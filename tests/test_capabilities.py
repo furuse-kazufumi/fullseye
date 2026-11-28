@@ -155,7 +155,14 @@ def test_the_hardening_index_is_not_stale():
 def test_the_top_pages_link_to_both_ledgers_near_the_top(path, head_lines):
     """★リンクは**先頭付近**に在ること。下の方に在るのは「無い」とほぼ同じ。"""
     text = io.open(os.path.join(ROOT, path), encoding="utf-8").read()
-    head = "\n".join(text.split("\n")[:head_lines])
+    lines = text.split("\n")
+    # ★Jekyll の front matter(--- で挟んだ題・説明)は画面に出ないので数えない
+    #   (2026-11-29、ページごとの title を足して docs/README.md の本文が 6 行下がった)。
+    if lines and lines[0].strip() == "---":
+        end = lines.index("---", 1)
+        lines = lines[end + 1:]
+    assert lines, path
+    head = "\n".join(lines[:head_lines])
     for target in ("CAPABILITIES", "HARDENING"):
         assert target in head, (
             "%s の先頭 %d 行に %s へのリンクが無い" % (path, head_lines, target))
