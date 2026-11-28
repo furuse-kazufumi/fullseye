@@ -36,10 +36,15 @@ def test_generated_indexes_only_name_declared_extras_and_public_history():
     assert len(INDEXES) == 6
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     optional = metadata["project"]["optional-dependencies"]
+    named = []
     for path in INDEXES:
         text = path.read_text(encoding="utf-8")
         assert "SESSION_SUMMARY.md" not in text, path.name
         assert "| title:" not in text, path.name
         assert "| id:" not in text, path.name
-        for extra in re.findall(r"fullseye\[([^\]]+)\]", text):
-            assert extra in optional, (path.name, extra)
+        # `fullseye[a]` と、チェックアウトからの `pip install -e ".[a,b]"` の両方の書き方を拾う。
+        for group in re.findall(r"(?:fullseye|\")\.?\[([a-z0-9_,\- ]+)\]", text):
+            named += [(path.name, extra.strip()) for extra in group.split(",")]
+    assert named, "索引に extra の指定が 1 つも無い(この試験が空振りする)"
+    for name, extra in named:
+        assert extra in optional, (name, extra)

@@ -18,7 +18,9 @@ def _translations(stem: str) -> list[Path]:
 
 
 def test_rag_translations_include_the_op_graph_contract():
-    for path in _translations("AI_RAG_GUIDE"):
+    pages = _translations("AI_RAG_GUIDE")
+    assert pages
+    for path in pages:
         text = path.read_text(encoding="utf-8")
         assert 'constraints={"executable_only": false}' in text, path.name
         assert "docs/op_knob.json" in text, path.name
@@ -34,16 +36,19 @@ def test_german_studio_shortcuts_match_the_current_actions():
 def test_translated_guides_link_to_an_available_translation():
     suffix = re.compile(r"\.(?:en|zh|tw|ko|de|hi)\.md$")
     links = re.compile(r"\[[^]]+\]\(([^)#?]+\.md)(?:#[^)]*)?\)")
+    found = []
     for family in FAMILIES:
         for path in _translations(family):
-            lang = path.name.rsplit(".", 2)[1]
             for line in path.read_text(encoding="utf-8").splitlines()[12:]:
-                for destination in links.findall(line):
-                    if suffix.search(destination):
-                        continue
-                    target = (path.parent / destination).resolve()
-                    localized = target.with_name(f"{target.stem}.{lang}{target.suffix}")
-                    assert not localized.is_file(), (path.name, destination, localized.name)
+                found += [(path, destination) for destination in links.findall(line)]
+    assert found, "訳ページに .md へのリンクが 1 本も無い(この試験が空振りする)"
+    for path, destination in found:
+        if suffix.search(destination):
+            continue
+        lang = path.name.rsplit(".", 2)[1]
+        target = (path.parent / destination).resolve()
+        localized = target.with_name(f"{target.stem}.{lang}{target.suffix}")
+        assert not localized.is_file(), (path.name, destination, localized.name)
 
 
 def test_install_shows_the_literal_message_the_program_prints():
