@@ -7317,6 +7317,54 @@ def _code_editor_class(QtWidgets, QtGui, QtCore):
     return CodeEditor
 
 
+#: ★2026-11-30 Program 欄は、エラーの文をその行の右側(行末の少し右)に 1 行で描く。文書には入れない
+#: (ビューポートに上から描くだけ: 行の高さ・折り返し・コピーは変わらない)。右の余りがこの文字数ぶん未満なら
+#: 描かない(波線とマウスの文は在る)。色はエラーの色を少し透かして、本文より控えめにする。
+INLINE_ERROR_MIN_CHARS = 8
+INLINE_ERROR_ALPHA = 0.86
+INLINE_ERROR_MARK = "\u2715 "
+
+
+def inline_error_line(message):
+    """エラーの文から、行の右側に出す 1 行を取る(最初の空でない行。タブは空白にし、前後の空白は落とす)。"""
+    for line in str("" if message is None else message).splitlines():
+        line = line.replace("\t", " ").strip()
+        if line:
+            return line
+    return ""
+
+
+def inline_error_text(message, line_no=None):
+    """行 *line_no* の右側に出す 1 行。その行自身を指す前置き ``line N: `` は落とす(その行に出しているので要らない。
+    別の行を指している時は残す)。"""
+    line = inline_error_line(message)
+    head = "line %d: " % int(line_no) if line_no is not None else ""
+    if head and line.startswith(head) and len(line) > len(head):
+        line = line[len(head):].lstrip()
+    return line
+
+
+def fit_inline_text(text, width, measure, ellipsis="\u2026"):
+    """*text* の 1 行目を幅 *width* に収めて返す。収まらなければ、末尾を *ellipsis* にして切る。
+
+    *measure* は 文字列 -> 幅(Qt なら ``QFontMetrics.horizontalAdvance``、試験なら ``len``)。*width* と同じ単位。
+    何も描けない(空の文・幅が 0 以下・「1 文字 + …」も入らない)なら ``""``。
+    """
+    line = inline_error_line(text)
+    if not line or width <= 0:
+        return ""
+    if measure(line) <= width:
+        return line
+    lo, hi = 0, len(line) - 1                    # 残す文字数。lo は「入ると確かめた数」(0 = 何も入らない)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if measure(line[:mid].rstrip() + ellipsis) <= width:
+            lo = mid
+        else:
+            hi = mid - 1
+    return (line[:lo].rstrip() + ellipsis) if lo > 0 else ""
+
+
 def _program_editor_class(QtWidgets, QtGui, QtCore):
     """A HDevelop/VS-style program editor widget factory.
 
@@ -7559,6 +7607,10 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             self._query = ""
             self._words = set(words)
             self._errors = {}                 # 1-based 行 -> 構文エラーの文(波線とガターの赤印)
+            self._runtime_errors = {}         # 1-based 行 -> 実行時エラーの文(行の右側とマウスの文。構文エラーとは別)
+            self._runtime_text = None         # その実行時エラーが出た時の文面(違う文面になったら消す)
+            self.document().contentsChanged.connect(self._inline_on_contents_changed)
+            self.horizontalScrollBar().valueChanged.connect(self._inline_repaint)
             self._ide_init()
 
         # -- gutter geometry / painting --
@@ -7827,9 +7879,119 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             self._errors = dict(errors or {})
             self._highlight()
             self._gutter.update()
+            self.viewport().update()                   # 行の右側の文(paintEvent)
 
         def errors(self):
             return dict(self._errors)
+
+        # ------------------------------------------------------------------ #
+        # ★2026-11-30 エラーの文を、その行の右側に出す(Error Lens 風)          #
+        # ------------------------------------------------------------------ #
+        def set_runtime_errors(self, errors):
+            """実行時エラーを 1-based 行 -> 文 で受ける(パイプラインのモードで、段が例外を出した行)。
+
+            構文エラー(:meth:`set_errors`)とは別に持つ: 構文検査は打つたびに ``_errors`` を入れ替えるので、混ぜると
+            消える。出るのは行の右側とマウスの文だけ(波線とガターの赤印は構文エラーの物)。その後に文面が変われば
+            自分で消える(行の対応が当てにならなくなるので)。空を渡せば消える。"""
+            self._runtime_errors = {int(k): str(v) for k, v in dict(errors or {}).items()}
+            self._runtime_text = self.toPlainText() if self._runtime_errors else None
+            self.viewport().update()
+
+        def clear_runtime_errors(self):
+            if self._runtime_errors:
+                self.set_runtime_errors({})
+
+        def runtime_errors(self):
+            return dict(self._runtime_errors)
+
+        def inline_messages(self):
+            """行の右側に出す文: 1-based 行 -> 1 行の文(先頭の印「✕ 」は含まない。幅で切る前の全文)。
+
+            同じ行に構文エラーと実行時エラーが在れば、構文エラー。複数行の文は 1 行目だけ。その行自身を指す前置き
+            ``line N: `` は落とす。試験と読み上げのための読み取り用の口。いま実際に描いている物(見えている行だけ・
+            幅で切った後)は :meth:`inline_layout`。"""
+            out = {}
+            for src in (self._runtime_errors, self._errors):       # 後の物が勝つ = 構文エラーを優先
+                for ln, msg in src.items():
+                    line = inline_error_text(msg, ln)
+                    if line:
+                        out[int(ln)] = line
+            return dict(sorted(out.items()))
+
+        def inline_layout(self):
+            """いま右側に文を描いている行: 1-based 行 -> (ビューポート座標の QRect, 描いている文字列)。
+
+            paintEvent はこの結果をそのまま描く(試験が見る物と画面が同じ)。入らない行: 見えていない行、右の余りが
+            ``INLINE_ERROR_MIN_CHARS`` 文字ぶん未満の行(長い行・狭い欄。波線とマウスの文は在る)。右端を超える分は
+            「…」で切る。行を折り返している時は、最後の見た目の行の末尾の右。"""
+            msgs = self.inline_messages()
+            out = {}
+            if not msgs:
+                return out
+            vp = self.viewport().rect()
+            fm = self.fontMetrics()
+            cw = max(1, fm.horizontalAdvance("9"))
+            gap, pad = 3 * cw, max(2, cw // 2)                  # 行末からの間 / 右端の余白
+            block = self.firstVisibleBlock()
+            top = self.blockBoundingGeometry(block).translated(self.contentOffset()).top()
+            while block.isValid() and top <= vp.bottom():       # 見えている行だけ(長いプログラムでも重くしない)
+                bottom = top + self.blockBoundingRect(block).height()
+                ln = block.blockNumber() + 1
+                if ln in msgs and block.isVisible() and bottom >= vp.top():
+                    c = QtGui.QTextCursor(block)
+                    c.movePosition(QtGui.QTextCursor.EndOfBlock)
+                    r = self.cursorRect(c)                      # 行末(折り返していれば最後の見た目の行の末尾)
+                    x0 = r.x() + gap
+                    avail = vp.width() - pad - x0
+                    if avail >= INLINE_ERROR_MIN_CHARS * cw:
+                        shown = fit_inline_text(INLINE_ERROR_MARK + msgs[ln], avail, fm.horizontalAdvance)
+                        if shown:
+                            out[ln] = (QtCore.QRect(x0, r.y(), avail, r.height()), shown)
+                block = block.next()
+                top = bottom
+            return out
+
+        def _inline_repaint(self, *_):
+            if self._errors or self._runtime_errors:
+                self.viewport().update()
+
+        def _inline_on_contents_changed(self):
+            """文面が変わった: 実行時エラーは、出た時の文面と違えば消す。右側の文は行末に付いて動くので描き直す。"""
+            if self._runtime_errors and self.toPlainText() != self._runtime_text:
+                self._runtime_errors, self._runtime_text = {}, None
+                self.viewport().update()
+            self._inline_repaint()
+
+        def setDocument(self, doc):
+            """文書ごとの差し替え(Python のモードとの行き来): 前の文書の実行時エラーは消し、文面の受け手を付け替える。"""
+            old = self.document()
+            if old is not None:
+                try:
+                    old.contentsChanged.disconnect(self._inline_on_contents_changed)
+                except (RuntimeError, TypeError):               # もう繋がっていない / 文書が先に消えた
+                    pass
+            super().setDocument(doc)
+            self.document().contentsChanged.connect(self._inline_on_contents_changed)
+            self._runtime_errors, self._runtime_text = {}, None
+            self.viewport().update()
+
+        def paintEvent(self, ev):
+            super().paintEvent(ev)
+            lay = self.inline_layout()
+            if not lay:
+                return
+            p = QtGui.QPainter(self.viewport())
+            try:
+                p.setFont(self.font())
+                col = QtGui.QColor(self.BREAK)                  # 波線・ガターの赤印と同じ、配色のエラーの色
+                col.setAlphaF(INLINE_ERROR_ALPHA)               # 少し透かして、本文より控えめに
+                p.setPen(col)
+                flags = int(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter | QtCore.Qt.TextSingleLine)
+                for rect, shown in lay.values():
+                    if rect.intersects(ev.rect()):
+                        p.drawText(rect, flags, shown)
+            finally:
+                p.end()
 
         def goto_line(self, ln, focus=True):
             """1-based の行へカーソルを移す(Problems の行を押したとき)。"""
@@ -7862,6 +8024,8 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             parts = []
             if ln in self._errors:
                 parts.append("\u2715 " + self._errors[ln])
+            elif ln in self._runtime_errors:           # 構文エラーが無い行の実行時エラー(右側の文は切れることがある)
+                parts.append("\u2715 " + self._runtime_errors[ln])
             if word and word in self._words and self._tip is not None:
                 try:
                     parts.append(self._tip(word))
@@ -7881,7 +8045,7 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
 
         def _tooltip_event(self, ev, vp_pos):
             word, ln = self._word_at(vp_pos)
-            if not word and ln not in self._errors:
+            if not word and ln not in self._errors and ln not in self._runtime_errors:
                 return False                           # 余白: 欄全体の汎用ヒントに任せる
             text = self.hover_text(word, ln)
             if text:
@@ -14431,6 +14595,10 @@ def build_window(model=None, start_mode="pipeline"):
         info["_traceback"] = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
         state["structured_errors"].append(info)
         state["program_error"] = (i, name, studio_errors.format_failure(info, _UI_LANG.get("code", "en")))
+        if not state.get("code_dirty"):           # 未適用の編集が在る間は、段と行の対応が当てにならない: 行には出さない
+            _lg = _UI_LANG.get("code", "en")      # その段の行の右側にも出す(★2026-11-30)。題と原因は Problems と同じ文
+            _parts = [studio_errors.localize(info.get(k_), _lg).strip() for k_ in ("title", "cause")]
+            code_edit.set_runtime_errors({ln: ": ".join(p_ for p_ in _parts if p_)})
         if state["dev_update"]["time"]:
             code_edit.set_timings(timings)
         if state["dev_update"]["pc"]:
@@ -14534,6 +14702,7 @@ def build_window(model=None, start_mode="pipeline"):
         mark_dirty()
         state["code_dirty"] = False           # the edits are now applied to the pipeline
         state["program_error"] = None
+        code_edit.clear_runtime_errors()
         # dev_* / set_system 行を退避 — sync_program の再生成後もエディタに残す
         # (以前は Apply でディレクティブ行が消え、再 Apply の意味が変わっていた)
         state["dev_lines"] = [ln.rstrip() for ln in text.splitlines()
@@ -14574,6 +14743,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             code_status.setText(tr("cannot run: %s") % e); return
         state["program_error"] = None
+        code_edit.clear_runtime_errors()
         timings, last, hit_bp = {}, -1, False
         for i, (name, a, b) in enumerate(model.stages):
             t0 = _time.perf_counter()
@@ -14607,6 +14777,7 @@ def build_window(model=None, start_mode="pipeline"):
         done = _stages_done(code_edit._exec_line)        # stages at/before the cursor line
         nxt = max(1, min(done + 1, len(model.stages)))   # 1-based stage to execute
         state["program_error"] = None
+        code_edit.clear_runtime_errors()
         tmap = dict(code_edit.timings)
         try:
             v = model.result_upto(-1)
@@ -14640,6 +14811,7 @@ def build_window(model=None, start_mode="pipeline"):
         exec_line = max(code_edit._exec_line, 0)        # 1-based last-executed EDITOR line
         start = _stages_done(exec_line)                 # stage index to resume from
         state["program_error"] = None
+        code_edit.clear_runtime_errors()
         try:
             v = model.result_upto(start - 1)            # recompute state up to that stage
         except Exception as e:
@@ -14701,6 +14873,7 @@ def build_window(model=None, start_mode="pipeline"):
             return
         first, last = idx[0], idx[-1]
         state["program_error"] = None
+        code_edit.clear_runtime_errors()
         try:
             v = model.result_upto(first - 1)          # 上流はキャッシュ(first == 0 なら入力画像)
         except Exception as e:

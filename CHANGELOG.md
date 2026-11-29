@@ -7,6 +7,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+### Studio: Program 欄で、エラーの文をその行の右側に出す(2026-11-30)
+
+- Program 欄のエラーの行は、波線・行番号の帯の赤い印・マウスを載せたときの文に加えて、行末の少し右に
+  「✕ 文」を 1 行で出す(パイプラインのモードと Python のモードの両方)。文書には入らない(行の高さ・
+  折り返し・コピーは変わらない)。右端を超える分は「…」で切り、右の余りが 8 文字ぶん未満なら出さない。
+  パイプラインのモードで Program の Run / Step / Continue が段の例外で止まったときも、その段の行に出る
+  (次の実行・文面の編集で消える)。門: `tests/test_studio_inline_errors_2026_11_30.py`。
+
 ## 1.2.0 — 2026-11-26
 
 1.2.0 は、Studio を標準インストールへ含め、Python 以外から使う C/C++ API と、環境診断の
