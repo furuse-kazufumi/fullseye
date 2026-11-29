@@ -96,14 +96,40 @@ def _isolated_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(tmp_path / "studio.ini"))
 
 
-def _qt_made_layout_items():
-    """PySide に登録されている、Qt が作った配置の項目の wrapper(Python で作った物と QLayout は除く)。"""
+#: 各試験の開始時に既に在った wrapper の id(下の autouse fixture が入れる)。
+_BASELINE: set = set()
+
+
+def _all_qt_made_layout_items():
     from PySide6 import QtCore, QtWidgets
     import shiboken6
 
     return [w for w in shiboken6.getAllValidWrappers()
             if isinstance(w, QtWidgets.QLayoutItem) and not isinstance(w, QtCore.QObject)
             and not shiboken6.createdByPython(w)]
+
+
+@pytest.fixture(autouse=True)
+def _layout_item_baseline():
+    """★数えるのは**この試験が残した物だけ**(2026-11-29)。
+
+    getAllValidWrappers() はプロセス全体を見るので、同じ shard で先に走った別の試験が残した
+    wrapper でも落ちていた(PR #376 は Studio に触れていないのに、CI の選択が変わって shard の
+    顔ぶれが変わっただけで shard 6/6 が赤)。試験の開始時に在った物を基準として除く。
+    """
+    try:
+        _BASELINE.clear()
+        _BASELINE.update(id(w) for w in _all_qt_made_layout_items())
+    except ImportError:
+        _BASELINE.clear()
+    yield
+    _BASELINE.clear()
+
+
+def _qt_made_layout_items():
+    """PySide に登録されている、Qt が作った配置の項目の wrapper のうち、この試験の開始後に増えた物
+    (Python で作った物と QLayout は除く)。"""
+    return [w for w in _all_qt_made_layout_items() if id(w) not in _BASELINE]
 
 
 def _pump(app, seconds=_PUMP_SECONDS):

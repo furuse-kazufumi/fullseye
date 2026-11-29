@@ -156,9 +156,19 @@ def test_site_png_is_the_same_bytes_as_the_assets_png():
 def test_each_top_page_shows_the_logo_right_under_the_title(lang):
     name = "README.md" if not lang else "README.%s.md" % lang
     lines = (DOCS / name).read_text(encoding="utf-8").splitlines()
+    # ★Jekyll の front matter(--- で挟んだ題・説明)は画面に出ないので本文に数えない
+    #   (2026-11-29、ページごとの title を front matter に足した)。
+    front = ""
+    if lines and lines[0].strip() == "---":
+        end = lines.index("---", 1)
+        front = "\n".join(lines[1:end])
+        lines = lines[end + 1:]
+    assert lines, name
     h1 = next(i for i, ln in enumerate(lines) if ln.startswith("# "))
     if not lang:
         assert h1 == 0, "ja のトップの本文の先頭が題でない(jekyll-titles-from-headings が <title> を取れなくなる)"
+        if front:
+            assert "title:" in front, "ja のトップの front matter に title が無い"
     after = [ln for ln in lines[h1 + 1:h1 + 4] if ln.strip()]
     assert after, "%s の題の後ろが空" % name
     logo = after[0]
