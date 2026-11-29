@@ -84,6 +84,7 @@ def c_api_callable_count() -> int:
         raise ValueError("C_API_OPS.json: n_callable does not match the per-op rows")
     return n
 JA_MARK = "_(ja)_"                     # tools/i18n_status.py の印と同じ
+JA_MARK_HTML = "<em>(ja)</em>"         # 生の HTML の塊の中(Markdown が効かず、上の印が記号のまま出る所)で使う同じ印
 STORIES = json.loads(STORY_DATA.read_text(encoding="utf-8"))["entries"] if STORY_DATA.is_file() else {}
 _KANA = re.compile(r"[぀-ヿ]")
 _GARBLE = re.compile(r"\ufffd|\?{3,}|(?<=\d)\?(?=\d)")
@@ -101,6 +102,8 @@ STYLE = """<style>
 @media (min-width: 600px) { .vg { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vg.vs { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .vg { grid-template-columns: repeat(4, minmax(0, 1fr)); } .vg.vs { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .vg a, .vser a { display: block; position: relative; text-decoration: none; color: inherit; }
+.vg a[id] { scroll-margin-top: 12px; }
+.vg a[id]:target { outline: 3px solid #F5A524; outline-offset: 2px; border-radius: 6px; }
 .vg img { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; background: #222; }
 .vg picture { display: block; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 6px; background: #fff; }
 .vg picture img { height: 100%; aspect-ratio: auto; object-fit: contain; border-radius: 0; background: #fff; }
@@ -147,6 +150,7 @@ li, p, code { overflow-wrap: anywhere; }
 #: おまけページだけで使う目次と詳細図。 / Contents and detail images used only on the extras page.
 MORE_STYLE = """<style>
 .vtoc { font-size: 14px; line-height: 1.8; margin: 8px 0 12px; }
+.vcredit { font-size: 12px; line-height: 1.6; color: #57606a; }
 .vmc details { border-top: 1px solid #d0d7de; padding-top: 4px; }
 .vmc details > summary { font-weight: 600; }
 .vyt span small { color: #57606a; }
@@ -790,7 +794,7 @@ def youtube_url_for(e: dict, lang: str) -> str:
 # サーバーを持たない版。来場者が課題を書くと、**来場者自身の AI**(ChatGPT / Claude)に渡す相談文を作る。
 # ・書いた文はこのサイトへ送らない(鍵も裏側も無い。API の費用と不正利用の心配が無い)。
 # ・主な動作は「相談文をコピーして AI を開く」。ChatGPT の ``?q=`` は利用者の報告で動くだけの非公式の
-#   仕組み(公式の文書が無い)なので補助。Claude のブラウザ版は ``?q=`` が効かない報告があるので付けない。
+#   仕組み(公式の文書が無い)なので補助。Claude も ``claude.ai/new?q=`` で入力欄に文が入る(作者が 11/29 に確認。送信は来場者が押す)。
 # ・相談文は、用途から引く索引(CAPABILITIES)と op の索引を読ませ、文書に無いことは無いと答えさせる。
 #   答えの質は来場者側の AI しだいで、こちらでは保証できない(欄の下に書く)。
 # ★入力した文を DOM に HTML として入れない(textContent / value / href だけ)。
@@ -826,7 +830,7 @@ ASK_TEXT = {
         "label": "相談したい課題",
         "ph": "例: 光沢のある金属部品の細い傷を見つけたい",
         "copy": "相談文をコピー", "ai": "どの AI で聞きますか", "go": "相談する",
-        "note": "書いた文はこのサイトには送られません。答えるのはお使いの AI です。答えは文書で確かめてください。",
+        "note": "書いた文は、押したときに選んだ AI のサービスへ渡ります(このサイトには送られません)。答えは文書で確かめてください。",
         "empty": "先に、相談したいことを書いてください。",
         "copied": "相談文をコピーしました。開いた AI に質問が入っていないとき、AI がページを読めないと答えたときは、貼り付けてください。",
         "failed": "コピーできませんでした。下の文を選んで写してください。",
@@ -841,7 +845,7 @@ ASK_TEXT = {
         "label": "What you want to do",
         "ph": "Example: find fine scratches on a glossy metal part",
         "copy": "Copy the question", "ai": "Which AI to ask", "go": "Ask",
-        "note": "Nothing you type is sent to this site. The answer comes from your own AI assistant; check it against the docs.",
+        "note": "What you type goes to the AI service you choose when you press the button (nothing is sent to this site). Check the answer against the docs.",
         "empty": "Write what you want to do first.",
         "copied": "Question copied. If the assistant that opened does not show it, or says it cannot read the pages, paste it in.",
         "failed": "Could not copy. Select the text below and copy it.",
@@ -856,12 +860,12 @@ ASK_TEXT = {
         "label": "想咨询的课题",
         "ph": "例:想在有光泽的金属零件上找出细小划痕",
         "copy": "复制咨询内容", "ai": "选择要咨询的 AI", "go": "咨询",
-        "note": "您输入的内容不会发送到本站。回答来自您自己的 AI 助手,请对照文档确认。",
+        "note": "您输入的内容会在点击时发送给所选的 AI 服务(不会发送到本站)。回答请对照文档确认。",
         "empty": "请先写下想咨询的内容。",
         "copied": "已复制咨询内容。若打开的 AI 中没有显示问题,或 AI 回答无法读取页面,请粘贴。",
         "failed": "无法复制。请选中下面的文字手动复制。",
-        "prompt": ("请告诉我如何用图像处理库 Fullseye({site})解决下面的课题。\n课题:{{q}}\n\n"
-                   "请阅读按用途整理的索引 {cap} 和算子索引 {ops},只依据其中的内容回答:"
+        "prompt": ("请告诉我如何用图像处理库 Fullseye({site})解决下面的问题。\n问题:{{q}}\n\n"
+                   "请阅读按用途整理的索引 {cap} 和算子索引 {ops} 。请只依据其中的内容回答:"
                    "(1) 使用的算子组合及顺序,(2) 局限与注意事项,(3) 参考页面的 URL。"
                    "文档中没有的内容请回答“文档中没有”,不要臆造算子名称。请用简体中文回答。"),
     },
@@ -871,12 +875,12 @@ ASK_TEXT = {
         "label": "想諮詢的課題",
         "ph": "例:想在有光澤的金屬零件上找出細小刮痕",
         "copy": "複製諮詢內容", "ai": "選擇要諮詢的 AI", "go": "諮詢",
-        "note": "您輸入的內容不會傳送到本站。回答來自您自己的 AI 助理,請對照文件確認。",
+        "note": "您輸入的內容會在點選時傳送給所選的 AI 服務(不會傳送到本站)。回答請對照文件確認。",
         "empty": "請先寫下想諮詢的內容。",
         "copied": "已複製諮詢內容。若開啟的 AI 中沒有顯示問題,或 AI 回答無法讀取頁面,請貼上。",
         "failed": "無法複製。請選取下方文字手動複製。",
-        "prompt": ("請告訴我如何用影像處理函式庫 Fullseye({site})解決下面的課題。\n課題:{{q}}\n\n"
-                   "請閱讀依用途整理的索引 {cap} 與運算子索引 {ops},只依據其中的內容回答:"
+        "prompt": ("請告訴我如何用影像處理函式庫 Fullseye({site})解決下面的問題。\n問題:{{q}}\n\n"
+                   "請閱讀依用途整理的索引 {cap} 與運算子索引 {ops} 。請只依據其中的內容回答:"
                    "(1) 使用的運算子組合與順序,(2) 限制與注意事項,(3) 參考頁面的 URL。"
                    "文件中沒有的內容請回答「文件中沒有」,不要自行編造運算子名稱。請用繁體中文回答。"),
     },
@@ -886,7 +890,7 @@ ASK_TEXT = {
         "label": "상담할 과제",
         "ph": "예: 광택 있는 금속 부품의 가는 흠집을 찾고 싶다",
         "copy": "상담 문장 복사", "ai": "어느 AI에게 물을까요", "go": "상담하기",
-        "note": "입력한 내용은 이 사이트로 전송되지 않습니다. 답하는 것은 사용 중인 AI이며, 답은 문서로 확인해 주세요.",
+        "note": "입력한 내용은 버튼을 누를 때 선택한 AI 서비스로 전달됩니다(이 사이트로는 전송되지 않습니다). 답은 문서로 확인해 주세요.",
         "empty": "먼저 상담할 내용을 적어 주세요.",
         "copied": "상담 문장을 복사했습니다. 열린 AI에 질문이 들어 있지 않거나 AI가 페이지를 읽을 수 없다고 답하면 붙여 넣으세요.",
         "failed": "복사하지 못했습니다. 아래 문장을 선택해 복사하세요.",
@@ -901,7 +905,7 @@ ASK_TEXT = {
         "label": "Ihre Aufgabe",
         "ph": "Beispiel: feine Kratzer auf einem glänzenden Metallteil finden",
         "copy": "Frage kopieren", "ai": "Welche KI fragen", "go": "Fragen",
-        "note": "Ihre Eingabe wird nicht an diese Website gesendet. Die Antwort kommt von Ihrem eigenen KI-Assistenten; bitte anhand der Dokumentation prüfen.",
+        "note": "Ihre Eingabe geht beim Klick an den gewählten KI-Dienst (nicht an diese Website). Bitte die Antwort anhand der Dokumentation prüfen.",
         "empty": "Bitte zuerst die Aufgabe beschreiben.",
         "copied": "Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint oder er die Seiten nicht lesen kann, bitte einfügen.",
         "failed": "Kopieren nicht möglich. Bitte den Text unten markieren und kopieren.",
@@ -916,7 +920,7 @@ ASK_TEXT = {
         "label": "आप क्या करना चाहते हैं",
         "ph": "उदाहरण: चमकदार धातु के पुर्ज़े पर बारीक खरोंच ढूँढनी है",
         "copy": "प्रश्न कॉपी करें", "ai": "किस AI से पूछें", "go": "पूछें",
-        "note": "आपका लिखा हुआ इस साइट को नहीं भेजा जाता। उत्तर आपके अपने AI सहायक से आता है; उसे दस्तावेज़ों से जाँच लें।",
+        "note": "आपका लिखा हुआ बटन दबाने पर चुनी हुई AI सेवा को जाता है (इस साइट को नहीं भेजा जाता)। उत्तर को दस्तावेज़ों से जाँच लें।",
         "empty": "पहले लिखें कि आप क्या करना चाहते हैं।",
         "copied": "प्रश्न कॉपी हो गया। यदि खुले हुए AI सहायक में प्रश्न न दिखे, या वह कहे कि पन्ने नहीं पढ़ सकता, तो इसे पेस्ट करें।",
         "failed": "कॉपी नहीं हो सका। नीचे का पाठ चुनकर कॉपी करें।",
@@ -931,7 +935,7 @@ ASK_TEXT = {
         "label": "Ce que vous voulez faire",
         "ph": "Exemple : trouver de fines rayures sur une pièce métallique brillante",
         "copy": "Copier la question", "ai": "Quelle IA interroger", "go": "Demander",
-        "note": "Ce que vous saisissez n’est pas envoyé à ce site. La réponse vient de votre propre assistant IA ; vérifiez-la dans la documentation.",
+        "note": "Ce que vous saisissez est transmis, au clic, au service d’IA choisi (rien n’est envoyé à ce site). Vérifiez la réponse dans la documentation.",
         "empty": "Décrivez d’abord ce que vous voulez faire.",
         "copied": "Question copiée. Si elle n’apparaît pas dans l’assistant ouvert, ou s’il dit ne pas pouvoir lire les pages, collez-la.",
         "failed": "Copie impossible. Sélectionnez le texte ci-dessous et copiez-le.",
@@ -1147,13 +1151,14 @@ ASK_INDEX_TEXT = {
 }
 ASK_STYLE = """<style>
 .vask{position:fixed;right:14px;bottom:14px;z-index:30}
+body{padding-bottom:72px}
 .vask>summary{list-style:none;display:block;width:48px;height:48px;border-radius:50%;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);user-select:none}
 .vask>summary::-webkit-details-marker{display:none}
 .vask>summary svg{display:block}
-.vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
+.vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 86px);overflow-y:auto;box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
 .vask-p p{margin:0 0 6px}
 .vask-p [hidden]{display:none}
-.vask-p textarea{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.vask-p textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
 .vask-p .vask-c{padding:6px 8px;border-radius:6px;background:#f6f8fa}
 .vask-c button{float:right;width:22px;height:22px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
@@ -1163,6 +1168,7 @@ ASK_STYLE = """<style>
 .vask-b a{background:#0D2039;color:#fff;font-weight:700}
 .vask-p .vask-k{margin:8px 0 2px;font-size:12px;color:#57606a}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
+.vask-p .vask-e{color:#9a6700}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
 .vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
 .vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
@@ -1216,7 +1222,10 @@ ASK_SCRIPT = """<script>
     v.note = note.slice(0, lo) + "\\u2026";
     return fill(tpl, v);
   }
-  function say(key) { msg.textContent = key ? (box.getAttribute("data-" + key) || "") : ""; }
+  function say(key) {
+    msg.textContent = key ? (box.getAttribute("data-" + key) || "") : "";
+    msg.className = key && key !== "copied" ? "vask-m vask-e" : "vask-m";
+  }
   function legacy(s) {
     var ta = document.createElement("textarea"), ok = false;
     ta.value = s; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
@@ -1276,7 +1285,12 @@ ASK_SCRIPT = """<script>
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
-  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && box.open) { box.open = false; } });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || !box.open) { return; }
+    box.open = false;
+    var s = box.querySelector("summary");
+    if (s && s.focus) { s.focus(); }
+  });
 })();
 </script>"""
 
@@ -1477,7 +1491,7 @@ def _youtube_block(d: dict, lang: str, up: str, docs: str, ledger: dict) -> list
     out = ["## " + heading, "", '<div class="vg vyt">']
     for row, e in selected:
         image = _representative_img(d, e, lang, up, docs, 320, alt=row["title"])
-        title = html.escape(row["title"]) + (" " + JA_MARK if lang != "ja" and _KANA.search(row["title"]) else "")
+        title = html.escape(row["title"]) + (" " + JA_MARK_HTML if lang != "ja" and _KANA.search(row["title"]) else "")
         out.append('<a class="vyt-link" href="%s" target="_blank" rel="noopener">%s<b>&#9654;</b>'
                    '<span>%s<br><small>%s · %s</small></span></a>' %
                    (row["url"], image, title, _duration(row["duration_seconds"]), watch))
@@ -1541,7 +1555,10 @@ _CODE_SKIP = re.compile(r"(`[^`]*`|\]\([^)]*\)|https?://\S+)")
 def _code_md(text: str) -> str:
     """Markdown の文の中のコードらしい語を `...` で囲む(既に囲ってある所・リンク先・URL は触らない)。"""
     parts = _CODE_SKIP.split(text)
-    return "".join(p if i % 2 else _CODE_WORD.sub(lambda m: "`%s`" % m.group(0), p) for i, p in enumerate(parts))
+    # ★地の文の | は \| にする。kramdown(GFM)は | を含む行を表として読み、絶対値の縦棒(|m|)が消える
+    # (2026-11-29 の独立レビュー: 「くわしく」の 11 展示が表に化けていた)。コードの印の中・リンク先・URL は触らない。
+    return "".join(p if i % 2 else _CODE_WORD.sub(lambda m: "`%s`" % m.group(0), p.replace("|", "\\|"))
+                   for i, p in enumerate(parts))
 
 
 def _code_html(escaped: str) -> str:
@@ -1792,19 +1809,30 @@ def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all
         for e in rows:
             lab = e["label"][lang]
             mark = "<b>&#9654;</b>" if e["motion"] else ""
-            cells.append('<a href="%s">%s<span id="a-%s"></span>%s<span>%s%s</span></a>'
-                         % (media(e), _representative_img(d, e, lang, up, docs, 200, True, still_only=True),
-                            e["id"].replace("_", "-"), mark, lab, _sa_small(e, lang)))
+            # 錨はリンク自身に付ける(画像の後ろの空の span に付けると、飛んだ先で画像が画面の上に外れる)
+            cells.append('<a id="a-%s" href="%s">%s%s<span>%s%s</span></a>'
+                         % (e["id"].replace("_", "-"), media(e),
+                            _representative_img(d, e, lang, up, docs, 200, True, still_only=True),
+                            mark, lab, _sa_small(e, lang)))
         out += ['<details class="vall" open><summary><b>%s</b> (%d)</summary>' % (g["name"][lang], len(rows)),
                 '<div class="vg vs">'] + cells + ["</div>", "</details>", ""]
     return out + ["</section>", ""]
 
 
+#: 名刺の絵の下に置く出典の行の見出し。出典そのもの(台帳の ``credit``)はデータの名前とライセンス名で、訳さない。
+CARD_CREDIT_LABEL = {
+    "ja": "絵の元データ", "en": "Data behind the pictures", "zh": "图片所用数据", "tw": "圖片所用資料",
+    "ko": "그림의 원자료", "de": "Daten hinter den Bildern", "hi": "चित्रों के पीछे का data", "fr": "Données à l’origine des images",
+}
+
+
 def _business_card_block(d: dict, lang: str, docs: str, ui: dict) -> list[str]:
-    """名刺裏の絵を、対応する公開展示へ結ぶ。 / Link the card pictures to verified public exhibits."""
+    """名刺裏の絵を、対応する公開展示へ結ぶ。 / Link the card pictures to verified public exhibits.
+    他者のデータから作った絵は、格子の下に出典を書く(2026-11-29 の独立レビュー: ハエの脳の絵 = CC BY 4.0 に
+    出典がどこにも無かった。押した先は図そのもので、出典に行き着かない)。"""
     exhibits = {e["id"]: e for e in d["exhibits"]}
     all_rows = {e["id"]: e for e in d["all"]}
-    cells = []
+    cells, credits = [], []
     for row in d["business_cards"]:
         if not row["published"]:
             continue
@@ -1812,9 +1840,15 @@ def _business_card_block(d: dict, lang: str, docs: str, ui: dict) -> list[str]:
         label = target["label"][lang]
         cells.append('<a class="vcard-picture" href="#%s"><img src="%s%s" alt="%s" loading="lazy" width="200" height="200"></a>' %
                      (row["target_anchor"], docs, row["thumb_path"], _esc(label)))
+        if row.get("credit"):
+            source = _code_html(_esc(row["credit"]))
+            if row.get("credit_url"):
+                source = '<a href="%s" target="_blank" rel="noopener">%s</a>' % (row["credit_url"], source)
+            credits.append('<a href="#%s">%s</a>: %s' % (row["target_anchor"], _esc(label), source))
+    tail = ['<p class="vcredit">%s — %s</p>' % (CARD_CREDIT_LABEL[lang], " · ".join(credits))] if credits else []
     return ['<section id="business-card-pictures" aria-labelledby="business-card-pictures-heading">',
             '<h2 id="business-card-pictures-heading">%s</h2>' % ui["business_cards_h"], "",
-            ui["business_cards_intro"], "", '<div class="vg vs">'] + cells + ["</div>", "</section>", ""]
+            ui["business_cards_intro"], "", '<div class="vg vs">'] + cells + ["</div>"] + tail + ["</section>", ""]
 
 
 def _series_block(d: dict, lang: str, up: str, ui: dict) -> list[str]:
@@ -2004,7 +2038,7 @@ def check_page(lang: str, text: str) -> list[str]:
     for i, line in enumerate(text.splitlines(), 1):
         if _LIQUID.search(line):
             bad.append("%s:%d Liquid の開き記号" % (lang, i))
-        if lang != "ja" and _KANA.search(line) and JA_MARK not in line:
+        if lang != "ja" and _KANA.search(line) and JA_MARK not in line and JA_MARK_HTML not in line:
             bad.append("%s:%d 印の無いかな: %s" % (lang, i, line[:60]))
     return bad
 

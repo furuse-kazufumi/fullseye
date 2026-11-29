@@ -28,6 +28,8 @@ image: /view2026/thumbs/fullseye_intro.jpg
 @media (min-width: 600px) { .vg { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vg.vs { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .vg { grid-template-columns: repeat(4, minmax(0, 1fr)); } .vg.vs { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .vg a, .vser a { display: block; position: relative; text-decoration: none; color: inherit; }
+.vg a[id] { scroll-margin-top: 12px; }
+.vg a[id]:target { outline: 3px solid #F5A524; outline-offset: 2px; border-radius: 6px; }
 .vg img { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; background: #222; }
 .vg picture { display: block; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 6px; background: #fff; }
 .vg picture img { height: 100%; aspect-ratio: auto; object-fit: contain; border-radius: 0; background: #fff; }
@@ -74,11 +76,11 @@ li, p, code { overflow-wrap: anywhere; }
 ## 观看视频
 
 <div class="vg vyt">
-<a class="vyt-link" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Unitree Go2、深度で足場を選んで 5 段の山道に挑む" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Unitree Go2、深度で足場を選んで 5 段の山道に挑む _(ja)_<br><small>4:59 · 在 YouTube 观看</small></span></a>
-<a class="vyt-link" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye) _(ja)_<br><small>11:06 · 在 YouTube 观看</small></span></a>
-<a class="vyt-link" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る" loading="lazy" width="320" height="320"><b>&#9654;</b><span>いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る _(ja)_<br><small>9:40 · 在 YouTube 观看</small></span></a>
-<a class="vyt-link" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで) _(ja)_<br><small>3:51 · 在 YouTube 观看</small></span></a>
-<a class="vyt-link" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ) _(ja)_<br><small>1:35 · 在 YouTube 观看</small></span></a>
+<a class="vyt-link" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Unitree Go2、深度で足場を選んで 5 段の山道に挑む" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Unitree Go2、深度で足場を選んで 5 段の山道に挑む <em>(ja)</em><br><small>4:59 · 在 YouTube 观看</small></span></a>
+<a class="vyt-link" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye) <em>(ja)</em><br><small>11:06 · 在 YouTube 观看</small></span></a>
+<a class="vyt-link" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る" loading="lazy" width="320" height="320"><b>&#9654;</b><span>いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る <em>(ja)</em><br><small>9:40 · 在 YouTube 观看</small></span></a>
+<a class="vyt-link" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで) <em>(ja)</em><br><small>3:51 · 在 YouTube 观看</small></span></a>
+<a class="vyt-link" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ) <em>(ja)</em><br><small>1:35 · 在 YouTube 观看</small></span></a>
 <a class="vyt-link" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth<br><small>7:19 · 在 YouTube 观看</small></span></a>
 </div>
 
@@ -208,13 +210,14 @@ python examples/poc_focus_stacking.py
 
 <style>
 .vask{position:fixed;right:14px;bottom:14px;z-index:30}
+body{padding-bottom:72px}
 .vask>summary{list-style:none;display:block;width:48px;height:48px;border-radius:50%;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);user-select:none}
 .vask>summary::-webkit-details-marker{display:none}
 .vask>summary svg{display:block}
-.vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
+.vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 86px);overflow-y:auto;box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
 .vask-p p{margin:0 0 6px}
 .vask-p [hidden]{display:none}
-.vask-p textarea{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.vask-p textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
 .vask-p .vask-c{padding:6px 8px;border-radius:6px;background:#f6f8fa}
 .vask-c button{float:right;width:22px;height:22px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
@@ -224,6 +227,7 @@ python examples/poc_focus_stacking.py
 .vask-b a{background:#0D2039;color:#fff;font-weight:700}
 .vask-p .vask-k{margin:8px 0 2px;font-size:12px;color:#57606a}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
+.vask-p .vask-e{color:#9a6700}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
 .vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
 .vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
@@ -231,7 +235,7 @@ python examples/poc_focus_stacking.py
 @media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="请告诉我如何用图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)解决下面的课题。&#10;课题:{q}&#10;&#10;请阅读按用途整理的索引 https://furuse.work/CAPABILITIES.en.html 和算子索引 https://furuse.work/ops/INDEX.zh.html,只依据其中的内容回答:(1) 使用的算子组合及顺序,(2) 局限与注意事项,(3) 参考页面的 URL。文档中没有的内容请回答“文档中没有”,不要臆造算子名称。请用简体中文回答。如果无法打开这些页面,且下面也没有附上索引的副本,请不要猜测,直接回答“无法读取页面”。" data-empty="请先写下想咨询的内容。" data-copied="已复制咨询内容。若打开的 AI 中没有显示问题,或 AI 回答无法读取页面,请粘贴。" data-failed="无法复制。请选中下面的文字手动复制。" data-poc-prompt="我想了解图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)的展示“{label}”。&#10;问题:{q}&#10;&#10;下面是作者确认过的该展示说明(英文,全文:{url})。&#10;---&#10;{note}&#10;---&#10;请只依据这段说明及其中链接页面的内容回答。说明中没有的内容请回答“说明中没有”,不要臆造数字或算子名称。请用非专业人士也能看懂的话,用简体中文回答。" data-poc-q="这个展示做了什么,能看出什么?也请说明它的局限。" data-poc-ph="例:这种方法的局限是什么?能用于其他材料吗?" data-poc-none="(说明全文见上面的 URL)" data-index="下面是按用途整理的索引的副本(英文,每行一项:依次使用的算子/示例脚本)。如果无法打开上面的 URL,请只依据这份副本回答。">
+<details class="vask" id="vask" data-prompt="请告诉我如何用图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)解决下面的问题。&#10;问题:{q}&#10;&#10;请阅读按用途整理的索引 https://furuse.work/CAPABILITIES.en.html 和算子索引 https://furuse.work/ops/INDEX.zh.html 。请只依据其中的内容回答:(1) 使用的算子组合及顺序,(2) 局限与注意事项,(3) 参考页面的 URL。文档中没有的内容请回答“文档中没有”,不要臆造算子名称。请用简体中文回答。如果无法打开这些页面,且下面也没有附上索引的副本,请不要猜测,直接回答“无法读取页面”。" data-empty="请先写下想咨询的内容。" data-copied="已复制咨询内容。若打开的 AI 中没有显示问题,或 AI 回答无法读取页面,请粘贴。" data-failed="无法复制。请选中下面的文字手动复制。" data-poc-prompt="我想了解图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)的展示“{label}”。&#10;问题:{q}&#10;&#10;下面是作者确认过的该展示说明(英文,全文:{url})。&#10;---&#10;{note}&#10;---&#10;请只依据这段说明及其中链接页面的内容回答。说明中没有的内容请回答“说明中没有”,不要臆造数字或算子名称。请用非专业人士也能看懂的话,用简体中文回答。" data-poc-q="这个展示做了什么,能看出什么?也请说明它的局限。" data-poc-ph="例:这种方法的局限是什么?能用于其他材料吗?" data-poc-none="(说明全文见上面的 URL)" data-index="下面是按用途整理的索引的副本(英文,每行一项:依次使用的算子/示例脚本)。如果无法打开上面的 URL,请只依据这份副本回答。">
 <summary title="向 AI 咨询" aria-label="向 AI 咨询"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>向 AI 咨询</b></p>
@@ -243,7 +247,7 @@ python examples/poc_focus_stacking.py
 <div class="vask-b"><a id="vask-go" href="https://www.perplexity.ai/" target="_blank" rel="noopener">咨询</a><button type="button" id="vask-copy">复制咨询内容</button></div>
 <p id="vask-msg" class="vask-m" role="status" aria-live="polite"></p>
 <textarea id="vask-out" rows="4" readonly hidden aria-label="复制咨询内容"></textarea>
-<p class="vask-n">您输入的内容不会发送到本站。回答来自您自己的 AI 助手,请对照文档确认。</p>
+<p class="vask-n">您输入的内容会在点击时发送给所选的 AI 服务(不会发送到本站)。回答请对照文档确认。</p>
 </div>
 </details>
 
@@ -294,7 +298,10 @@ python examples/poc_focus_stacking.py
     v.note = note.slice(0, lo) + "\u2026";
     return fill(tpl, v);
   }
-  function say(key) { msg.textContent = key ? (box.getAttribute("data-" + key) || "") : ""; }
+  function say(key) {
+    msg.textContent = key ? (box.getAttribute("data-" + key) || "") : "";
+    msg.className = key && key !== "copied" ? "vask-m vask-e" : "vask-m";
+  }
   function legacy(s) {
     var ta = document.createElement("textarea"), ok = false;
     ta.value = s; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
@@ -354,6 +361,11 @@ python examples/poc_focus_stacking.py
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
-  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && box.open) { box.open = false; } });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || !box.open) { return; }
+    box.open = false;
+    var s = box.querySelector("summary");
+    if (s && s.focus) { s.focus(); }
+  });
 })();
 </script>

@@ -530,22 +530,22 @@
   },
   "business_cards_h": {
    "ja": "名刺の絵",
-   "en": "Pictures on the card",
+   "en": "Pictures on the business card",
    "zh": "名片上的图片",
    "tw": "名片上的圖片",
    "ko": "명함의 그림",
    "de": "Bilder auf der Visitenkarte",
-   "hi": "कार्ड पर तस्वीरें",
+   "hi": "विज़िटिंग कार्ड की तस्वीरें",
    "fr": "Images de la carte de visite"
   },
   "business_cards_intro": {
    "ja": "名刺の裏の絵は、ここから辿れます。",
-   "en": "Follow the pictures on the back of the card from here.",
+   "en": "Follow the pictures on the back of the business card from here.",
    "zh": "名片背面的图片可从这里查看。",
    "tw": "名片背面的圖片可從這裡查看。",
    "ko": "명함 뒷면의 그림은 여기에서 찾아볼 수 있습니다.",
    "de": "Von hier aus gelangen Sie zu den Bildern auf der Rückseite der Visitenkarte.",
-   "hi": "कार्ड के पीछे की तस्वीरें यहाँ से देखी जा सकती हैं।",
+   "hi": "विज़िटिंग कार्ड के पीछे की तस्वीरें यहाँ से देखी जा सकती हैं।",
    "fr": "Retrouvez ici les images au dos de la carte de visite."
   },
   "all_count": {
@@ -4539,7 +4539,9 @@
    "target_id": "anatomical_hand",
    "target_anchor": "d-anatomical-hand",
    "thumb_path": "view2026/thumbs/anatomical_hand.jpg",
-   "card_source_path": "articles/assets/anatomical_hand_hero.png"
+   "card_source_path": "articles/assets/anatomical_hand_hero.png",
+   "credit": "MyoSuite myo_sim bone meshes (Apache-2.0)",
+   "credit_url": "https://github.com/MyoHub/myo_sim"
   },
   {
    "position": 2,
@@ -4548,7 +4550,8 @@
    "target_id": "poc_plateau_venue_lod2",
    "target_anchor": "a-poc-plateau-venue-lod2",
    "thumb_path": "articles/assets/thumbs/itokawa_regolith_hero_720.jpg",
-   "card_source_path": "articles/assets/itokawa_regolith_hero.png"
+   "card_source_path": "articles/assets/itokawa_regolith_hero.png",
+   "credit": "NASA PDS Gaskell Itokawa Shape Model V1.1 (public domain)"
   },
   {
    "position": 3,
@@ -4567,7 +4570,8 @@
    "target_id": "science_dino_three_views",
    "target_anchor": "d-science-dino-three-views",
    "thumb_path": "view2026/thumbs/science_dino_three_views.jpg",
-   "card_source_path": "articles/assets/science_dino_terrain.png"
+   "card_source_path": "articles/assets/science_dino_terrain.png",
+   "credit": "Smithsonian Institution, Triceratops horridus 3-D scan (CC0)"
   },
   {
    "position": 5,
@@ -4583,7 +4587,7 @@
    "id": "bin_picking",
    "published": false,
    "card_source_path": "articles/assets/phai_bin_pick_still.png",
-   "reason_ja": "生成経路で Fullseye の演算を確認できず、Franka Panda モデルのライセンス表示もリポジトリ内で確認できないため非公開。"
+   "reason_ja": "絵を作った処理が Fullseye の op を使っていない(物理シミュレータだけ)。Fullseye の op を通した絵に作り直し、Franka Panda のモデルの出典表示を通知に足してから載せる。"
   },
   {
    "position": 7,
@@ -4592,7 +4596,7 @@
    "target_id": "evis_stereo_depth",
    "target_anchor": "d-evis-stereo-depth",
    "thumb_path": "view2026/thumbs/evis_stereo_depth.jpg",
-   "card_source_path": "articles/assets/evis_muscle_heatmap.png",
+   "card_source_path": "articles/assets/evis_muscle_heatmap_still.png",
    "source_note_ja": "名刺の絵(700 筋の活性)は Fullseye の処理を通っていない(tools/gen_evis_media.py の legacy は再エンコードだけ)。ViEW のページには載せず、同じ筋骨格ヒューマノイドの目を Fullseye が担当した展示の絵で結ぶ。"
   },
   {
@@ -4602,7 +4606,7 @@
    "target_id": "poc_3d_sensor_modalities",
    "target_anchor": "d-poc-3d-sensor-modalities",
    "thumb_path": "view2026/thumbs/poc_3d_sensor_modalities.jpg",
-   "card_source_path": "articles/assets/structured_light.png"
+   "card_source_path": "articles/assets/hero_structured_light.png"
   },
   {
    "position": 9,
@@ -4612,7 +4616,9 @@
    "target_anchor": "a-poc-flybrain-pointcloud",
    "thumb_path": "articles/assets/poc/poc_flybrain_pointcloud/02_rotation_first_frame_720.jpg",
    "card_source_path": "",
-   "source_note_ja": "名刺原稿の画像はリポジトリ外。公開展示の回転動画先頭フレームを使う。"
+   "source_note_ja": "名刺原稿の画像はリポジトリ外。公開展示の回転動画先頭フレームを使う。",
+   "credit": "Male CNS dataset v1.0, Janelia FlyEM / Google Research (CC BY 4.0)",
+   "credit_url": "https://male-cns.janelia.org/"
   },
   {
    "position": 10,
@@ -4621,7 +4627,7 @@
    "target_id": "poc_driving_school",
    "target_anchor": "a-poc-driving-school",
    "thumb_path": "articles/assets/poc/poc_driving_school/03_lidar_sweep_720.jpg",
-   "card_source_path": "articles/assets/driving_lidar_sweep.png"
+   "card_source_path": "articles/assets/poc/poc_driving_school/03_lidar_sweep.png"
   },
   {
    "position": 11,
@@ -4637,7 +4643,8 @@
    "target_id": "poc_real_coin_metrology",
    "target_anchor": "a-poc-real-coin-metrology",
    "thumb_path": "articles/assets/science_watershed_foam_thumb.jpg",
-   "card_source_path": "articles/assets/science_watershed_foam.png"
+   "card_source_path": "articles/assets/science_watershed_foam.png",
+   "credit": "scikit-image sample image coins"
   }
  ],
  "series": [

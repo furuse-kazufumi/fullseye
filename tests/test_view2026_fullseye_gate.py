@@ -97,7 +97,8 @@ def test_fake_exhibit_without_fullseye_is_dropped_by_the_real_generator() -> Non
     assert fake_id not in G.build_more(broken, "ja")
 
 
-_ANCHOR = re.compile(r'<a href="[^"]*">(?:<picture>.*?</picture>|<img [^>]*>)', re.S)
+# 2026-11-29: 一覧のタイルは錨(id="a-…")をリンク自身に持つ(画像の後ろの span だと、飛んだ先で画像が画面の外に出る)。
+_ANCHOR = re.compile(r'<a (?:id="[^"]*" )?href="[^"]*">(?:<picture>.*?</picture>|<img [^>]*>)', re.S)
 # 2026-11-23: 英語版は英語に読める図が 1〜2 枚なら story GIF でなくその図(PNG)をタイルに出す。
 _TILE_ID = re.compile(r"thumbs/(?:all/)?([A-Za-z0-9_-]+)\.jpg|"
                       r"assets/poc/([A-Za-z0-9_-]+)/(?:story\.|[^\"/]+\.png)")
