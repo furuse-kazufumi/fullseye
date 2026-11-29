@@ -140,6 +140,7 @@ def test_more_cards_keep_the_visible_copy_short_and_fold_verbatim_details():
         assert len(briefs) == len(data["exhibits"])
         ceiling = 120 if lang == "ja" else 240
         assert max(len(text) for text in briefs) <= ceiling, (lang, max(map(len, briefs)))
+        assert len(data["exhibits"]) >= 50
         for exhibit in data["exhibits"]:
             detail_lang = (G._detail_content_lang(lang) if exhibit["tier"] in G.MAIN_TIERS else lang)
             assert G._code_md(exhibit["see"][detail_lang]) in page, (lang, exhibit["id"], "see")
@@ -346,7 +347,7 @@ def test_video_section_uses_only_measured_public_videos_without_embedding():
 
 
 def test_plain_text_pipes_are_escaped_so_kramdown_does_not_build_tables() -> None:
-    """地の文の | は \| で出す。kramdown(GFM)は | を含む行を表として読み、絶対値の縦棒(|m|)が消える。
+    r"""地の文の | は \| で出す。kramdown(GFM)は | を含む行を表として読み、絶対値の縦棒(|m|)が消える。
     2026-11-29 の独立レビュー: 「くわしく」の 11 展示が表に化けていた(.md の文字列を見る試験は緑のままだった)。"""
     data = G.load()
     escaped = 0
@@ -374,6 +375,7 @@ def test_untranslated_video_titles_carry_an_html_mark_not_a_markdown_one() -> No
     (2026-11-29 の独立レビュー: 7 言語の表紙の先頭に 5 件ずつ出ていた)。HTML の印を使う。"""
     data = G.load()
     marked = 0
+    assert len(data["langs"]) == 8
     for lang in data["langs"]:
         links = [line for line in G.build(data, lang).splitlines() if line.startswith('<a class="vyt-link"')]
         assert len(links) >= 4, (lang, len(links))

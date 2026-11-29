@@ -1629,16 +1629,25 @@ def _viewer_thumb(d: dict, it: dict, up: str, docs: str) -> str:
     raise FileNotFoundError("触って見る(%s)に添える画像が無い" % it["id"])
 
 
-def _viewer_cards(d: dict, items: list, lang: str, up: str, docs: str) -> list[str]:
-    """触って見る: 1 本 = 小さな画像 + 題 + 1 行の説明。items = (リンク先, 項目, 容量の注記)。"""
+def _viewer_cards(d: dict, items: list, lang: str, up: str, docs: str, need_img: bool = True) -> list[str]:
+    """触って見る: 1 本 = 小さな画像 + 題 + 1 行の説明。items = (リンク先, 項目, 容量の注記)。
+    ``need_img=False``(おまけページ)は、添える画像の無い 1 本を題と説明だけで出す。"""
     out = []
     for link, it, mb in items:
         title = it["title"].get(lang, it["title"]["en"])
         line = it["line"].get(lang, it["line"]["en"])
         alt = html.escape(title, quote=True)
+        try:
+            thumb = _viewer_thumb(d, it, up, docs)
+        except FileNotFoundError:
+            if need_img:
+                raise
+            out += ['<div class="vc vv"><div class="vt"><div class="vh"><a href="%s">%s</a></div><p>%s%s</p></div></div>'
+                    % (link, _esc(title), _code_html(_esc(line)), mb), ""]
+            continue
         out.append('<div class="vc vv"><a class="vvi" href="%s"><img src="%s" alt="%s" loading="lazy" width="96" height="96"></a>'
                    '<div class="vt"><div class="vh"><a href="%s">%s</a></div><p>%s%s</p></div></div>'
-                   % (link, _viewer_thumb(d, it, up, docs), alt, link, _esc(title), _code_html(_esc(line)), mb))
+                   % (link, thumb, alt, link, _esc(title), _code_html(_esc(line)), mb))
         out.append("")
     return out
 
@@ -1706,12 +1715,15 @@ def _more_exhibit_cards(d: dict, rows: list[dict], lang: str, up: str, docs: str
         mark = "<b>&#9654;</b>" if e["motion"] else ""
         if anchors:
             out += ['<a id="%s"></a>' % _anchor(e["id"])]
+        # 動く 3-D(触って見る HTML)は、題の横に種類と容量を出す(スマートフォンで開く前に重さが分かるように)
+        size = (" <small>(%s, %s)</small>" % (ui[_media_kind(_media_rel(d, e))], _viewer_mb(d, e))
+                if _is_viewer(d, e) else "")
         out += ['<div class="vc vmc">',
                 '<a class="vcard-media" href="%s"%s>%s%s</a>' %
                 (url, attrs, _representative_img(d, e, lang, up, docs, 260, alt=lab), mark),
                 '<div class="vt">',
-                '<div class="vh"><a href="%s"%s>%s</a>%s</div>' %
-                (url, attrs, _esc(lab), _sa_small(e, lang)),
+                '<div class="vh"><a href="%s"%s>%s</a>%s%s</div>' %
+                (url, attrs, _esc(lab), size, _sa_small(e, lang)),
                 '<p class="vbrief">%s%s</p>' % (_code_html(_esc(_first_sentence(e["lead"][lang]))),
                                                 _ask_button(e, lang))]
         youtube = youtube_url_for(e, lang)
@@ -1985,7 +1997,7 @@ def build_more(d: dict, lang: str) -> str:
     more_viewers = [it for it in vw["items"] if it["id"] not in on_main]
     cards = [("%sviewers/%s.html?lang=%s" % (up, it["id"], lang), it, "") for it in more_viewers]
     out += ['<a id="viewers-more"></a>', "## " + text["viewers_more"], ""]
-    out += _viewer_cards(d, cards, lang, up, docs)
+    out += _viewer_cards(d, cards, lang, up, docs, need_img=False)
     out += ['<a id="exhibit-details"></a>', "## " + text["detail_h"], ""]
     if lang not in DETAIL_CONTENT_LANGS:
         out += [ui["featured_detail_en_note"], ""]   # 題と lead は翻訳済み、逐語の詳細本文は英語。
