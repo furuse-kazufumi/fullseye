@@ -28,6 +28,8 @@ This page shows only 30 exhibits. The other 287 are on the [Extras page](more.md
 @media (min-width: 600px) { .vg { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vg.vs { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .vg { grid-template-columns: repeat(4, minmax(0, 1fr)); } .vg.vs { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .vg a, .vser a { display: block; position: relative; text-decoration: none; color: inherit; }
+.vg a[id] { scroll-margin-top: 12px; }
+.vg a[id]:target { outline: 3px solid #F5A524; outline-offset: 2px; border-radius: 6px; }
 .vg img { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; background: #222; }
 .vg picture { display: block; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 6px; background: #fff; }
 .vg picture img { height: 100%; aspect-ratio: auto; object-fit: contain; border-radius: 0; background: #fff; }
@@ -74,11 +76,11 @@ li, p, code { overflow-wrap: anywhere; }
 ## Watch the videos
 
 <div class="vg vyt">
-<a class="vyt-link" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Unitree Go2、深度で足場を選んで 5 段の山道に挑む" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Unitree Go2、深度で足場を選んで 5 段の山道に挑む _(ja)_<br><small>4:59 · Watch on YouTube</small></span></a>
-<a class="vyt-link" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye) _(ja)_<br><small>11:06 · Watch on YouTube</small></span></a>
-<a class="vyt-link" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る" loading="lazy" width="320" height="320"><b>&#9654;</b><span>いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る _(ja)_<br><small>9:40 · Watch on YouTube</small></span></a>
-<a class="vyt-link" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで) _(ja)_<br><small>3:51 · Watch on YouTube</small></span></a>
-<a class="vyt-link" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ) _(ja)_<br><small>1:35 · Watch on YouTube</small></span></a>
+<a class="vyt-link" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Unitree Go2、深度で足場を選んで 5 段の山道に挑む" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Unitree Go2、深度で足場を選んで 5 段の山道に挑む <em>(ja)</em><br><small>4:59 · Watch on YouTube</small></span></a>
+<a class="vyt-link" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye) <em>(ja)</em><br><small>11:06 · Watch on YouTube</small></span></a>
+<a class="vyt-link" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る" loading="lazy" width="320" height="320"><b>&#9654;</b><span>いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る <em>(ja)</em><br><small>9:40 · Watch on YouTube</small></span></a>
+<a class="vyt-link" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで) <em>(ja)</em><br><small>3:51 · Watch on YouTube</small></span></a>
+<a class="vyt-link" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ) <em>(ja)</em><br><small>1:35 · Watch on YouTube</small></span></a>
 <a class="vyt-link" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth<br><small>7:19 · Watch on YouTube</small></span></a>
 </div>
 
@@ -212,12 +214,13 @@ The focus-stacking PoC runs in about 20 seconds and prints its numbers against g
 
 <style>
 .vask{position:fixed;right:14px;bottom:14px;z-index:30}
+body{padding-bottom:72px}
 .vask>summary{list-style:none;display:block;width:48px;height:48px;border-radius:50%;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);user-select:none}
 .vask>summary::-webkit-details-marker{display:none}
 .vask>summary svg{display:block}
-.vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
+.vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 86px);overflow-y:auto;box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
 .vask-p p{margin:0 0 6px}
-.vask-p textarea{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.vask-p textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
 .vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
@@ -225,6 +228,7 @@ The focus-stacking PoC runs in about 20 seconds and prints its numbers against g
 .vask-b a{background:#0D2039;color:#fff;font-weight:700}
 .vask-p .vask-k{margin:8px 0 2px;font-size:12px;color:#57606a}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
+.vask-p .vask-e{color:#9a6700}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
 @media print{.vask{display:none}}
 </style>
@@ -240,7 +244,7 @@ The focus-stacking PoC runs in about 20 seconds and prints its numbers against g
 <div class="vask-b"><a id="vask-go" href="https://www.perplexity.ai/" target="_blank" rel="noopener">Ask</a><button type="button" id="vask-copy">Copy the question</button></div>
 <p id="vask-msg" class="vask-m" role="status" aria-live="polite"></p>
 <textarea id="vask-out" rows="4" readonly hidden aria-label="Copy the question"></textarea>
-<p class="vask-n">Nothing you type is sent to this site. The answer comes from your own AI assistant; check it against the docs.</p>
+<p class="vask-n">What you type goes to the AI service you choose when you press the button (nothing is sent to this site). Check the answer against the docs.</p>
 </div>
 </details>
 
@@ -258,10 +262,13 @@ The focus-stacking PoC runs in about 20 seconds and prints its numbers against g
   function text(max) {
     var t = (q.value || "").replace(/\s+/g, " ").trim();
     if (!t) { return ""; }
-    if (max && t.length > max) { t = t.slice(0, max) + "\u2026"; }
+    if (max && t.length > max) { t = t.slice(0, max).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
     return box.getAttribute("data-prompt").replace("{q}", function () { return t; });
   }
-  function say(key) { msg.textContent = key ? (box.getAttribute("data-" + key) || "") : ""; }
+  function say(key) {
+    msg.textContent = key ? (box.getAttribute("data-" + key) || "") : "";
+    msg.className = key && key !== "copied" ? "vask-m vask-e" : "vask-m";
+  }
   function legacy(s) {
     var ta = document.createElement("textarea"), ok = false;
     ta.value = s; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
@@ -299,6 +306,11 @@ The focus-stacking PoC runs in about 20 seconds and prints its numbers against g
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });
-  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && box.open) { box.open = false; } });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || !box.open) { return; }
+    box.open = false;
+    var s = box.querySelector("summary");
+    if (s && s.focus) { s.focus(); }
+  });
 })();
 </script>

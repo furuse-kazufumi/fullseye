@@ -133,3 +133,58 @@ def test_dinosaur_exhibit_keeps_three_views_and_bin_pick_stays_unpublished() -> 
         block = page[block_start:page.find('\n<a id="d-', block_start + 1)]
         for path in paths:
             assert path in block
+
+
+def test_gallery_anchors_sit_on_the_link_so_the_picture_stays_in_view() -> None:
+    """一覧のタイルの錨はリンク自身に付ける。画像の後ろの空の span に付けると、名刺の絵から飛んだ先で
+    画像が画面の上に外れる(2026-11-29 の独立レビュー: 10 枚中 5 枚で、見えている割合 0)。"""
+    rows = [row for row in _data()["business_cards"] if row["published"] and row["target_anchor"].startswith("a-")]
+    assert len(rows) >= 3
+    for lang in LANGS:
+        page = _page(lang)
+        assert '<span id="a-' not in page, lang
+        for row in rows:
+            assert page.count('<a id="%s" href="' % row["target_anchor"]) == 1, (lang, row["position"])
+        assert ".vg a[id] { scroll-margin-top:" in page and ".vg a[id]:target { outline:" in page, lang
+
+
+def test_pictures_made_from_other_peoples_data_name_their_source() -> None:
+    """他者のデータから作った絵は、格子の下に出典を書く(2026-11-29 の独立レビュー: ハエの脳 = CC BY 4.0 に出典が無かった)。"""
+    data = _data()
+    rows = [row for row in data["business_cards"] if row["published"]]
+    # 図の記録(figures.json)に出典が在る図を使う絵は、台帳にも出典が要る(新しい絵を足したときに落ちる)
+    checked = 0
+    for row in rows:
+        ledger = DOCS / "articles" / "assets" / "poc" / row["target_id"] / "figures.json"
+        if not ledger.is_file() or not row["thumb_path"].startswith("articles/assets/poc/%s/" % row["target_id"]):
+            continue
+        figures = json.loads(ledger.read_text(encoding="utf-8"))
+        figures = figures.get("figures", figures) if isinstance(figures, dict) else figures
+        stem = Path(row["thumb_path"]).name.replace("_720.jpg", "")
+        match = [f for f in figures if Path(f.get("file", "")).stem == stem]
+        assert match, (row["position"], stem)
+        checked += 1
+        if match[0].get("source"):
+            assert row.get("credit"), "%d 枚目: 図の記録に出典が在るのに、台帳に credit が無い" % row["position"]
+    assert checked >= 2
+    nine = [row for row in rows if row["position"] == 9][0]
+    assert "Male CNS dataset v1.0" in nine["credit"] and "CC BY 4.0" in nine["credit"]
+    assert nine["credit_url"] == "https://male-cns.janelia.org/"
+    inventory = (DOCS / "licenses" / "THIRD_PARTY_INVENTORY.md").read_text(encoding="utf-8")
+    assert "Male CNS dataset v1.0" in inventory and "CC BY 4.0" in inventory
+    credited = [row for row in rows if row.get("credit")]
+    assert len(credited) >= 5
+    for lang in LANGS:
+        section = _section(_page(lang))
+        assert section.count('<p class="vcredit">') == 1, lang
+        text = re.sub(r"<[^>]+>", "", section)              # 識別子は <code> で囲んで出る
+        for row in credited:
+            assert row["credit"].replace("&", "&amp;") in text, (lang, row["position"])
+            assert 'href="#%s"' % row["target_anchor"] in section, (lang, row["position"])
+        assert 'href="https://male-cns.janelia.org/" target="_blank" rel="noopener"' in section, lang
+
+
+def test_card_source_paths_point_at_files_that_exist() -> None:
+    for row in _data()["business_cards"]:
+        if row.get("card_source_path"):
+            assert (DOCS / row["card_source_path"]).is_file(), (row["position"], row["card_source_path"])

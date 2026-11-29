@@ -343,3 +343,43 @@ def test_video_section_uses_only_measured_public_videos_without_embedding():
         for row in ledger["videos"]:
             if row["url"] in linked:
                 assert G._duration(row["duration_seconds"]) in section
+
+
+def test_plain_text_pipes_are_escaped_so_kramdown_does_not_build_tables() -> None:
+    """地の文の | は \| で出す。kramdown(GFM)は | を含む行を表として読み、絶対値の縦棒(|m|)が消える。
+    2026-11-29 の独立レビュー: 「くわしく」の 11 展示が表に化けていた(.md の文字列を見る試験は緑のままだった)。"""
+    data = G.load()
+    escaped = 0
+    for lang in data["langs"]:
+        for name, page in (("index", G.build(data, lang)), ("more", G.build_more(data, lang))):
+            inside = None                                   # <script> / <style> の中は Markdown ではない
+            for no, line in enumerate(page.splitlines(), 1):
+                if inside:
+                    inside = None if "</%s>" % inside in line else inside
+                    continue
+                m = re.match(r"<(script|style)\b", line)
+                if m:
+                    inside = None if "</%s>" % m.group(1) in line else m.group(1)
+                    continue
+                if line.startswith("<"):
+                    continue                                # 生の HTML の行(kramdown は表として読まない)
+                bare = re.sub(r"`[^`]*`", "", line)         # コードの印の中の | は表にならない
+                escaped += bare.count("\\|")
+                assert not re.search(r"(?<!\\)\|", bare), (lang, name, no, line[:120])
+    assert escaped >= 100, "縦棒を含む文が 1 つも無い(門が空を見ている): %d" % escaped
+
+
+def test_untranslated_video_titles_carry_an_html_mark_not_a_markdown_one() -> None:
+    """「動画で見る」の題は生の HTML の中。Markdown の印 _(ja)_ は斜体にならず記号のまま出る
+    (2026-11-29 の独立レビュー: 7 言語の表紙の先頭に 5 件ずつ出ていた)。HTML の印を使う。"""
+    data = G.load()
+    marked = 0
+    for lang in data["langs"]:
+        links = [line for line in G.build(data, lang).splitlines() if line.startswith('<a class="vyt-link"')]
+        assert len(links) >= 4, (lang, len(links))
+        for line in links:
+            assert G.JA_MARK not in line, (lang, line[:120])
+            if lang != "ja" and re.search("[぀-ヿ]", line):
+                assert G.JA_MARK_HTML in line, (lang, line[:120])
+                marked += 1
+    assert marked >= 7, "日本語の題の動画が 1 本も無い(門が空を見ている)"

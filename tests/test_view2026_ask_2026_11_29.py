@@ -240,6 +240,10 @@ function pick(key) { picked = key; els["vask"].listeners.change.call(els["vask"]
   pick("claude");
   out.claudePrevented = await click("vask-go");
   out.claudeHref = els["vask-go"].href;
+  picked = "pplx";
+  els["vask-q"].value = "検".repeat(199) + "😀😀";      // 切れ目が絵文字(サロゲート対)の真ん中
+  out.emojiPrevented = await click("vask-go");
+  out.emojiHref = els["vask-go"].href;
   picked = "";
   await click("vask-go");
   out.nothingPickedHref = els["vask-go"].href;
@@ -285,3 +289,30 @@ def test_the_script_behaves_when_driven(tmp_path, mode):
     assert out["claudeHref"].startswith("https://claude.ai/new?q="), out["claudeHref"][:80]
     assert out["nothingPickedHref"].startswith("https://www.perplexity.ai/search?q="), "選択が読めなければ先頭の AI"
     assert out["closedByEscape"] is True
+    # 切れ目が絵文字の真ん中でも止まらない(片割れを残すと encodeURIComponent が例外を投げ、質問なしの AI が開いていた)
+    assert out["emojiPrevented"] is False and out["emojiHref"].startswith("https://www.perplexity.ai/search?q="), out
+    sent = urllib.parse.unquote(out["emojiHref"][len("https://www.perplexity.ai/search?q="):], errors="strict")
+    assert "検" * 199 + "…" in sent and "�" not in sent, sent[-80:]
+
+
+def test_the_box_stays_usable_on_a_phone():
+    """2026-11-29 の独立レビュー: 入力欄が 14 px(iOS は 16 px 未満の入力欄に焦点が当たるとページを拡大する)、
+    欄に高さの上限が無い、固定アイコンがページ末尾のリンクに重なる。"""
+    style = gen.ASK_STYLE
+    assert "font-size:16px" in re.search(r"\.vask-p textarea\{([^}]*)\}", style).group(1)
+    panel = re.search(r"\.vask-p\{([^}]*)\}", style).group(1)
+    assert "max-height:calc(100vh - 86px)" in panel and "overflow-y:auto" in panel
+    assert "body{padding-bottom:72px}" in style
+    assert ".vask-p .vask-e{color:" in style, "失敗の文が成功と同じ色"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_note_says_where_the_text_goes(lang):
+    """書いた文はこのサイトには送らないが、押すと選んだ AI のサービスへ渡る。両方を書く(独立レビュー B-12)。"""
+    note = gen.ASK_TEXT[lang]["note"]
+    assert html.escape(note) in _box(lang), lang
+    assert len(note) <= 190, (lang, len(note))        # 欄を大きくしない
+    if lang == "ja":
+        assert "選んだ AI のサービスへ渡ります" in note and "このサイトには送られません" in note
+    if lang == "en":
+        assert "AI service you choose" in note and "nothing is sent to this site" in note
