@@ -21,6 +21,16 @@ lang: zh-Hant
 
 *六幕，全部是真實的運算子輸出：邊緣方向 / 連通域篩選 / 次像素量測 / SDF 轉網格 / 點雲分群 / 鏡頭離焦。*
 
+**Fullseye**（開發代號 imgevolve）是一套 HALCON/HDevelop 等級的實用軟體：由 numpy 原生的影像處理運算子函式庫、HDevelop 風格的視覺化管線設計環境（Fullseye Studio），以及負責執行的 runtime（FullseyeEngine）三者組成。運算子約 **947** 個（以 registry 計），其中 **1016/2313** 個真實的 HALCON 運算子做到 genuine（真正等效）的實作，涵蓋 48 個類別。
+
+★ **在影像處理函式庫中少見，Fullseye 還內建「虛擬光學設計」** —— 薄/厚透鏡、光線追蹤、Seidel 像差與 PSF/MTF，並以阻尼最小二乘（Levenberg–Marquardt）最佳化透鏡處方本身（`optimize_lens`）。可從**設計成像系統，到用上述運算子檢查其成像，一氣呵成** —— 在半導體與精密計量中是明確的差異化。
+
+> **請從這裡開始 → [GETTING_STARTED.tw.md](GETTING_STARTED.tw.md)（5 分鐘跑起來）**
+
+> **功能一覽 → [CAPABILITIES.en.md](CAPABILITIES.en.md)**（依目的檢索）/ **PoC 提升的穩健性 → [HARDENING.en.md](HARDENING.en.md)**（發現、修復、設門）
+
+> **徵求實機與真實資料的驗證結果。** Fullseye 由個人開發，沒有實體量測設備，因此目前只能以虛擬光學系統與模擬真值來驗證。非常歡迎您在實機或真實資料上的結果。**資料不必公開** —— 只回報結果數值也可以；驗證工具包(`python -m fullseye.validation_kit`)只從本機資料輸出彙總數值。→ [回報表單](https://github.com/furuse-kazufumi/fullseye/issues/new?template=real_validation_report.yml) · [Discussions › Show and tell](https://github.com/furuse-kazufumi/fullseye/discussions/categories/show-and-tell) · [審查規則(英文)](VALIDATION_CONTRIBUTING.en.md)
+
 <!-- showcase:start -->
 
 <table class="vent"><tr>
@@ -62,16 +72,6 @@ lang: zh-Hant
 </table>
 
 <!-- showcase:end -->
-
-**Fullseye**（開發代號 imgevolve）是一套 HALCON/HDevelop 等級的實用軟體：由 numpy 原生的影像處理運算子函式庫、HDevelop 風格的視覺化管線設計環境（Fullseye Studio），以及負責執行的 runtime（FullseyeEngine）三者組成。運算子約 **947** 個（以 registry 計），其中 **1016/2313** 個真實的 HALCON 運算子做到 genuine（真正等效）的實作，涵蓋 48 個類別。
-
-★ **在影像處理函式庫中少見，Fullseye 還內建「虛擬光學設計」** —— 薄/厚透鏡、光線追蹤、Seidel 像差與 PSF/MTF，並以阻尼最小二乘（Levenberg–Marquardt）最佳化透鏡處方本身（`optimize_lens`）。可從**設計成像系統，到用上述運算子檢查其成像，一氣呵成** —— 在半導體與精密計量中是明確的差異化。
-
-> **請從這裡開始 → [GETTING_STARTED.tw.md](GETTING_STARTED.tw.md)（5 分鐘跑起來）**
-
-> **功能一覽 → [CAPABILITIES.en.md](CAPABILITIES.en.md)**（依目的檢索）/ **PoC 提升的穩健性 → [HARDENING.en.md](HARDENING.en.md)**（發現、修復、設門）
-
-> **徵求實機與真實資料的驗證結果。** Fullseye 由個人開發，沒有實體量測設備，因此目前只能以虛擬光學系統與模擬真值來驗證。非常歡迎您在實機或真實資料上的結果。**資料不必公開** —— 只回報結果數值也可以；驗證工具包(`python -m fullseye.validation_kit`)只從本機資料輸出彙總數值。→ [回報表單](https://github.com/furuse-kazufumi/fullseye/issues/new?template=real_validation_report.yml) · [Discussions › Show and tell](https://github.com/furuse-kazufumi/fullseye/discussions/categories/show-and-tell) · [審查規則(英文)](VALIDATION_CONTRIBUTING.en.md)
 
 ---
 

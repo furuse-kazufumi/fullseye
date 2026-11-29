@@ -169,6 +169,38 @@ def _thumb(pid: str) -> str:
     return rel
 
 
+#: 入口の節を置く場所の目印(この節の直前の区切り線 ``---`` の手前に入れる)。
+SHOWCASE_BEFORE = "<!-- trust-block:start -->"
+
+
+def place_showcase(text: str, block: str) -> str:
+    """入口の節を、決まった場所へ入れ直す: 冒頭の案内(はじめに読む文書・できること一覧へのリンク)の後ろ、
+    「どう確かめているか」の節の前の区切り線の直前。
+
+    ★2026-11-30: 初めは冒頭の動く絵の直後に入れた。約 40 行あるので、「できること一覧」へのリンクが先頭 30 行から
+    押し出され、tests/test_capabilities.py の「一覧へのリンクは、はじめの方に」(作者の要望)が全量の CI で赤になった。
+    入口の方を後ろへ動かす。置き場所の正本はここ: 生成のたびに節を抜いてから入れ直すので、手で動かしても戻る。
+    """
+    nl = chr(10)
+    if SSTART in text and SEND in text:
+        head, rest = text.split(SSTART, 1)
+        text = head.rstrip(nl) + nl + nl + rest.split(SEND, 1)[1].lstrip(nl)   # 前後の段落を空行 1 つで繋ぎ直す
+        if not head.strip():
+            raise RuntimeError("入口の節がファイルの先頭に在る(想定していない形)")
+    lines = text.split(nl)
+    at = next((k for k, line in enumerate(lines) if line.strip() == SHOWCASE_BEFORE), None)
+    if at is None:
+        raise RuntimeError("入口の節を置く目印が無い: %s" % SHOWCASE_BEFORE)
+    rule = max((k for k in range(at) if lines[k].strip() == "---"), default=None)
+    if rule is None or any(line.strip() for line in lines[rule + 1:at]):
+        raise RuntimeError("目印の前に区切り線 --- が無い(トップページの形が変わった)")
+    while rule > 0 and not lines[rule - 1].strip():
+        rule -= 1                       # 区切り線の前の空行は付け直す
+        del lines[rule]
+    lines[rule:rule] = [""] + block.split(nl) + [""]
+    return nl.join(lines)
+
+
 def build_showcase(lang: str = "") -> str:
     """トップページの冒頭に置く、絵つきの入口 4 枚と、見どころ(ViEW の目玉の展示)のタイル。
 
@@ -966,16 +998,7 @@ def main() -> int:
         block = build(lang)
         pblock = build_poc(lang)
         sblock = build_showcase(lang)
-        if SSTART in s and SEND in s:
-            h0, r0 = s.split(SSTART, 1)
-            s = h0 + sblock + r0.split(SEND, 1)[1]
-        else:
-            # 初回: 冒頭の動く絵(fullseye_hero.gif)と、その説明の段落の後ろ
-            ls = s.split(chr(10))
-            i0 = next(k for k, line in enumerate(ls) if "articles/assets/fullseye_hero.gif" in line)
-            j0 = next(k for k in range(i0 + 1, len(ls)) if ls[k].startswith("*") and ls[k].rstrip().endswith("*"))
-            ls[j0 + 1:j0 + 1] = [""] + sblock.split(chr(10))
-            s = chr(10).join(ls)
+        s = place_showcase(s, sblock)
         if PSTART in s and PEND in s:
             h2, r2 = s.split(PSTART, 1)
             s = h2 + pblock + r2.split(PEND, 1)[1]

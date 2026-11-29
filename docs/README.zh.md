@@ -21,6 +21,16 @@ lang: zh-CN
 
 *六幕，全部是真实算子输出：边缘方向 / 连通域筛选 / 亚像素测量 / SDF 转网格 / 点云聚类 / 镜头离焦。*
 
+**Fullseye**（工作代号 imgevolve）是一套 HALCON/HDevelop 级别的实用工具：由 numpy 原生的图像处理算子库、HDevelop 风格的可视化流水线设计环境（Fullseye Studio）以及执行运行时（FullseyeEngine）三者组成。算子约 **947** 个（以注册表计数），其中 **1016/2313** 个真实 HALCON 算子做到了 genuine（真正等效）实现，覆盖 48 个类别。
+
+★ **在图像处理库中少见，Fullseye 还内置「虚拟光学设计」** —— 薄/厚透镜、光线追迹、Seidel 像差与 PSF/MTF，并以阻尼最小二乘（Levenberg–Marquardt）优化透镜处方本身（`optimize_lens`）。可从**设计成像系统，到用上述算子检查其成像，一气呵成** —— 在半导体与精密计量中是明确的差异化。
+
+> **先从这里开始 → [GETTING_STARTED.zh.md](GETTING_STARTED.zh.md)（5 分钟跑起来）**
+
+> **功能一览 → [CAPABILITIES.en.md](CAPABILITIES.en.md)**（按目的检索）/ **PoC 提升的健壮性 → [HARDENING.en.md](HARDENING.en.md)**（发现、修复、加门）
+
+> **征集实机与真实数据的验证结果。** Fullseye 由个人开发，没有物理测量设备，因此目前只能用虚拟光学系统和模拟真值来验证。非常欢迎您在实机或真实数据上的结果。**数据不必公开** —— 只报告结果数值也可以；验证工具包(`python -m fullseye.validation_kit`)只从本地数据输出汇总数值。→ [报告表单](https://github.com/furuse-kazufumi/fullseye/issues/new?template=real_validation_report.yml) · [Discussions › Show and tell](https://github.com/furuse-kazufumi/fullseye/discussions/categories/show-and-tell) · [评审规则(英文)](VALIDATION_CONTRIBUTING.en.md)
+
 <!-- showcase:start -->
 
 <table class="vent"><tr>
@@ -62,16 +72,6 @@ lang: zh-CN
 </table>
 
 <!-- showcase:end -->
-
-**Fullseye**（工作代号 imgevolve）是一套 HALCON/HDevelop 级别的实用工具：由 numpy 原生的图像处理算子库、HDevelop 风格的可视化流水线设计环境（Fullseye Studio）以及执行运行时（FullseyeEngine）三者组成。算子约 **947** 个（以注册表计数），其中 **1016/2313** 个真实 HALCON 算子做到了 genuine（真正等效）实现，覆盖 48 个类别。
-
-★ **在图像处理库中少见，Fullseye 还内置「虚拟光学设计」** —— 薄/厚透镜、光线追迹、Seidel 像差与 PSF/MTF，并以阻尼最小二乘（Levenberg–Marquardt）优化透镜处方本身（`optimize_lens`）。可从**设计成像系统，到用上述算子检查其成像，一气呵成** —— 在半导体与精密计量中是明确的差异化。
-
-> **先从这里开始 → [GETTING_STARTED.zh.md](GETTING_STARTED.zh.md)（5 分钟跑起来）**
-
-> **功能一览 → [CAPABILITIES.en.md](CAPABILITIES.en.md)**（按目的检索）/ **PoC 提升的健壮性 → [HARDENING.en.md](HARDENING.en.md)**（发现、修复、加门）
-
-> **征集实机与真实数据的验证结果。** Fullseye 由个人开发，没有物理测量设备，因此目前只能用虚拟光学系统和模拟真值来验证。非常欢迎您在实机或真实数据上的结果。**数据不必公开** —— 只报告结果数值也可以；验证工具包(`python -m fullseye.validation_kit`)只从本地数据输出汇总数值。→ [报告表单](https://github.com/furuse-kazufumi/fullseye/issues/new?template=real_validation_report.yml) · [Discussions › Show and tell](https://github.com/furuse-kazufumi/fullseye/discussions/categories/show-and-tell) · [评审规则(英文)](VALIDATION_CONTRIBUTING.en.md)
 
 ---
 

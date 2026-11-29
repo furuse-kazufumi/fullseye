@@ -254,7 +254,13 @@ def test_the_showcase_block_is_current_and_points_at_real_things(lang):
     text = _readme(lang)
     want = G.build_showcase(lang)
     assert G.SSTART + _block(text, G.SSTART, G.SEND) + G.SEND == want, "%s の入口が古い —— py -3.11 tools/gen_docs_index_ops.py" % _name(lang)
-    assert text.index("articles/assets/fullseye_hero.gif") < text.index(G.SSTART) < text.index(G.PSTART), "入口は冒頭の動く絵の後ろ"
+    # 入口は、冒頭の案内(できること一覧・堅牢性の記録へのリンク)の後ろ、「どう確かめているか」の節の前。
+    # 冒頭の動く絵の直後に置くと、一覧へのリンクが先頭 30 行から押し出される(tests/test_capabilities.py、作者の要望)。
+    assert text.index("articles/assets/fullseye_hero.gif") < text.index("CAPABILITIES") < text.index(G.SSTART)
+    assert text.index(G.SEND) < text.index(G.SHOWCASE_BEFORE) < text.index(G.PSTART)
+    between = text[text.index(G.SEND) + len(G.SEND):text.index(G.SHOWCASE_BEFORE)]
+    assert between.strip() == "---", "入口の節と次の節の間は、区切り線だけ: %r" % between[:80]
+    assert G.place_showcase(text, want) == text, "入れ直しても同じ場所・同じ中身(生成を 2 回回しても動かない)"
     block = _block(text, G.SSTART, G.SEND)
     site = "https://furuse.work/view2026/" + ("" if v == "ja" else v + "/")
     cover = (VIEW / ("" if v == "ja" else v) / "index.md").read_text(encoding="utf-8")

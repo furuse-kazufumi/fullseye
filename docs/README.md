@@ -24,6 +24,16 @@ permalink: /
 
 *実際のオペレータ出力だけで作った 6 幕(エッジと方位 / 連結成分の選別 / サブピクセル計測 / SDF からのメッシュ化 / 点群クラスタリング / レンズのデフォーカス)。*
 
+**Fullseye**（作業名 imgevolve）は、numpy-native な画像処理オペレータ・ライブラリと、HDevelop 風のビジュアル・パイプライン設計環境（Fullseye Studio）+ 実行ランタイム（FullseyeEngine）を備えた、HALCON/HDevelop 級の実用ツールです。オペレータは約 **947**（レジストリ）、実 HALCON オペレータ **1016/2313** を genuine 実装、48 カテゴリをカバーします。
+
+★ **画像処理ライブラリでは珍しく「仮想の光学設計」まで内蔵** —— 薄肉/厚肉レンズ・光線追跡・Seidel 収差・PSF/MTF に加え、damped-least-squares（Levenberg–Marquardt）でレンズ処方そのものを最適化（`optimize_lens`）。**撮像系を設計して、その像を上のオペレータで検査するまでを一気通貫**でできる（半導体・精密計測で効く差別化）。
+
+> **まずはここから → [GETTING_STARTED.md](GETTING_STARTED.md)（5 分で動かす）**
+
+> **できること一覧 → [CAPABILITIES.md](CAPABILITIES.md)**（何をしたいかで引く索引）／**PoC が上げた堅牢性 → [HARDENING.md](HARDENING.md)**（見つけて直した記録）／**どこまで検証できているか → [MATURITY.md](MATURITY.md)**（手で書かず数えて出す成熟度台帳）
+
+> **実機・実データでの検証を募集しています。** Fullseye は個人開発で、物理の計測装置を持っていません。そのため検証は仮想の光学系と合成した真値で行っています。実機や実データで試した結果は大歓迎です。**データは共有しなくて構いません** —— 結果の数値だけの報告も受け付けます。手元のデータから集計値だけを出す検証キット(`python -m fullseye.validation_kit`)もあります。→ [検証報告フォーム](https://github.com/furuse-kazufumi/fullseye/issues/new?template=real_validation_report.yml) · [Discussions › Show and tell](https://github.com/furuse-kazufumi/fullseye/discussions/categories/show-and-tell) · [VALIDATION_CONTRIBUTING.md](VALIDATION_CONTRIBUTING.md)
+
 <!-- showcase:start -->
 
 <table class="vent"><tr>
@@ -65,16 +75,6 @@ permalink: /
 </table>
 
 <!-- showcase:end -->
-
-**Fullseye**（作業名 imgevolve）は、numpy-native な画像処理オペレータ・ライブラリと、HDevelop 風のビジュアル・パイプライン設計環境（Fullseye Studio）+ 実行ランタイム（FullseyeEngine）を備えた、HALCON/HDevelop 級の実用ツールです。オペレータは約 **947**（レジストリ）、実 HALCON オペレータ **1016/2313** を genuine 実装、48 カテゴリをカバーします。
-
-★ **画像処理ライブラリでは珍しく「仮想の光学設計」まで内蔵** —— 薄肉/厚肉レンズ・光線追跡・Seidel 収差・PSF/MTF に加え、damped-least-squares（Levenberg–Marquardt）でレンズ処方そのものを最適化（`optimize_lens`）。**撮像系を設計して、その像を上のオペレータで検査するまでを一気通貫**でできる（半導体・精密計測で効く差別化）。
-
-> **まずはここから → [GETTING_STARTED.md](GETTING_STARTED.md)（5 分で動かす）**
-
-> **できること一覧 → [CAPABILITIES.md](CAPABILITIES.md)**（何をしたいかで引く索引）／**PoC が上げた堅牢性 → [HARDENING.md](HARDENING.md)**（見つけて直した記録）／**どこまで検証できているか → [MATURITY.md](MATURITY.md)**（手で書かず数えて出す成熟度台帳）
-
-> **実機・実データでの検証を募集しています。** Fullseye は個人開発で、物理の計測装置を持っていません。そのため検証は仮想の光学系と合成した真値で行っています。実機や実データで試した結果は大歓迎です。**データは共有しなくて構いません** —— 結果の数値だけの報告も受け付けます。手元のデータから集計値だけを出す検証キット(`python -m fullseye.validation_kit`)もあります。→ [検証報告フォーム](https://github.com/furuse-kazufumi/fullseye/issues/new?template=real_validation_report.yml) · [Discussions › Show and tell](https://github.com/furuse-kazufumi/fullseye/discussions/categories/show-and-tell) · [VALIDATION_CONTRIBUTING.md](VALIDATION_CONTRIBUTING.md)
 
 ---
 

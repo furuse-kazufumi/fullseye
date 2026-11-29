@@ -21,6 +21,16 @@ lang: de
 
 *Sechs Akte, ausschließlich echte Operator-Ausgaben: Kantenorientierung, Blob-Auswahl, Subpixel-Messung, SDF zu Mesh, LiDAR-Clustering, Objektiv-Defokus.*
 
+**Fullseye** (Arbeitsname imgevolve) ist ein Werkzeug auf HALCON-/HDevelop-Niveau: eine numpy-native Bibliothek von Bildverarbeitungs-Operatoren, dazu eine visuelle Pipeline-Entwurfsumgebung im Stil von HDevelop (Fullseye Studio) und eine ausführende Laufzeitumgebung (FullseyeEngine). Es umfasst rund **947** Operatoren (gezählt in der Registry), bietet für **1016/2313** tatsächliche HALCON-Operatoren eine genuine (wirklich gleichwertige) Implementierung und deckt 48 Kategorien ab.
+
+★ **Selten für eine Bildverarbeitungsbibliothek, bringt Fullseye auch virtuelles optisches Design mit** — dünne/dicke Linsen, Raytracing, Seidel-Aberrationen und PSF/MTF, dazu eine Damped-Least-Squares-Optimierung (Levenberg–Marquardt) der Linsenverordnung selbst (`optimize_lens`). Man kann **das abbildende System entwerfen und sein Bild dann mit den obigen Operatoren prüfen — durchgängig**, ein Unterscheidungsmerkmal für Halbleiter und Präzisionsmesstechnik.
+
+> **Fangen Sie hier an → [GETTING_STARTED.de.md](GETTING_STARTED.de.md) (in 5 Minuten lauffähig)**
+
+> **Was es kann → [CAPABILITIES.en.md](CAPABILITIES.en.md)** (nach Vorhaben geordnet) / **Was die PoCs gehärtet haben → [HARDENING.en.md](HARDENING.en.md)** (gefunden, behoben, abgesichert)
+
+> **Ergebnisse von echter Hardware und echten Daten gesucht.** Fullseye wird ohne physische Messaufbauten entwickelt und deshalb gegen virtuelle optische Systeme und simulierte Referenzwerte validiert. Ergebnisse mit echter Hardware oder echten Daten sind sehr willkommen. **Ihre Daten müssen Sie nicht teilen** — reine Ergebnisberichte werden angenommen, und ein Validierungskit (`python -m fullseye.validation_kit`) gibt aus lokalen Daten nur aggregierte Zahlen aus. → [Berichtsformular](https://github.com/furuse-kazufumi/fullseye/issues/new?template=real_validation_report.yml) · [Discussions › Show and tell](https://github.com/furuse-kazufumi/fullseye/discussions/categories/show-and-tell) · [Bewertungsregeln (Englisch)](VALIDATION_CONTRIBUTING.en.md)
+
 <!-- showcase:start -->
 
 <table class="vent"><tr>
@@ -62,16 +72,6 @@ lang: de
 </table>
 
 <!-- showcase:end -->
-
-**Fullseye** (Arbeitsname imgevolve) ist ein Werkzeug auf HALCON-/HDevelop-Niveau: eine numpy-native Bibliothek von Bildverarbeitungs-Operatoren, dazu eine visuelle Pipeline-Entwurfsumgebung im Stil von HDevelop (Fullseye Studio) und eine ausführende Laufzeitumgebung (FullseyeEngine). Es umfasst rund **947** Operatoren (gezählt in der Registry), bietet für **1016/2313** tatsächliche HALCON-Operatoren eine genuine (wirklich gleichwertige) Implementierung und deckt 48 Kategorien ab.
-
-★ **Selten für eine Bildverarbeitungsbibliothek, bringt Fullseye auch virtuelles optisches Design mit** — dünne/dicke Linsen, Raytracing, Seidel-Aberrationen und PSF/MTF, dazu eine Damped-Least-Squares-Optimierung (Levenberg–Marquardt) der Linsenverordnung selbst (`optimize_lens`). Man kann **das abbildende System entwerfen und sein Bild dann mit den obigen Operatoren prüfen — durchgängig**, ein Unterscheidungsmerkmal für Halbleiter und Präzisionsmesstechnik.
-
-> **Fangen Sie hier an → [GETTING_STARTED.de.md](GETTING_STARTED.de.md) (in 5 Minuten lauffähig)**
-
-> **Was es kann → [CAPABILITIES.en.md](CAPABILITIES.en.md)** (nach Vorhaben geordnet) / **Was die PoCs gehärtet haben → [HARDENING.en.md](HARDENING.en.md)** (gefunden, behoben, abgesichert)
-
-> **Ergebnisse von echter Hardware und echten Daten gesucht.** Fullseye wird ohne physische Messaufbauten entwickelt und deshalb gegen virtuelle optische Systeme und simulierte Referenzwerte validiert. Ergebnisse mit echter Hardware oder echten Daten sind sehr willkommen. **Ihre Daten müssen Sie nicht teilen** — reine Ergebnisberichte werden angenommen, und ein Validierungskit (`python -m fullseye.validation_kit`) gibt aus lokalen Daten nur aggregierte Zahlen aus. → [Berichtsformular](https://github.com/furuse-kazufumi/fullseye/issues/new?template=real_validation_report.yml) · [Discussions › Show and tell](https://github.com/furuse-kazufumi/fullseye/discussions/categories/show-and-tell) · [Bewertungsregeln (Englisch)](VALIDATION_CONTRIBUTING.en.md)
 
 ---
 

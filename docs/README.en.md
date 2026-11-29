@@ -21,6 +21,16 @@ lang: en
 
 *Six acts, all real operator output: edge orientation, blob selection, sub-pixel calipers, SDF to mesh, LiDAR clustering, lens defocus.*
 
+**Fullseye** (working name: imgevolve) is a HALCON/HDevelop-class production tool. It combines a numpy-native library of image-processing operators with an HDevelop-style visual pipeline design environment (Fullseye Studio) and an execution runtime (FullseyeEngine). It carries roughly **947** operators (as counted in the registry), provides genuine implementations of **1016/2313** actual HALCON operators, and spans 48 categories.
+
+★ **Rare for an image-processing library, Fullseye also includes virtual optical design** — thin/thick lenses, ray tracing, Seidel aberrations and PSF/MTF, plus damped-least-squares (Levenberg–Marquardt) optimisation of the lens prescription itself (`optimize_lens`). You can **design the imaging system and then inspect its image with the operators above, end to end** — a differentiator that matters for semiconductor and precision metrology.
+
+> **Start here → [GETTING_STARTED.en.md](GETTING_STARTED.en.md) (up and running in 5 minutes)**
+
+> **What it can do → [CAPABILITIES.en.md](CAPABILITIES.en.md)** (indexed by what you want to do) / **What the PoCs hardened → [HARDENING.en.md](HARDENING.en.md)** (found, fixed, gated)
+
+> **Real-hardware and real-data results wanted.** Fullseye is developed without physical measurement rigs, so it is validated against virtual optical systems and simulated ground truth. Results from real hardware or real data are very welcome. **Your data does not have to be shared** — results-only reports are accepted, and a validation kit (`python -m fullseye.validation_kit`) writes only aggregate numbers from your local data. → [report form](https://github.com/furuse-kazufumi/fullseye/issues/new?template=real_validation_report.yml) · [Discussions › Show and tell](https://github.com/furuse-kazufumi/fullseye/discussions/categories/show-and-tell) · [how reports are judged](VALIDATION_CONTRIBUTING.en.md)
+
 <!-- showcase:start -->
 
 <table class="vent"><tr>
@@ -62,16 +72,6 @@ lang: en
 </table>
 
 <!-- showcase:end -->
-
-**Fullseye** (working name: imgevolve) is a HALCON/HDevelop-class production tool. It combines a numpy-native library of image-processing operators with an HDevelop-style visual pipeline design environment (Fullseye Studio) and an execution runtime (FullseyeEngine). It carries roughly **947** operators (as counted in the registry), provides genuine implementations of **1016/2313** actual HALCON operators, and spans 48 categories.
-
-★ **Rare for an image-processing library, Fullseye also includes virtual optical design** — thin/thick lenses, ray tracing, Seidel aberrations and PSF/MTF, plus damped-least-squares (Levenberg–Marquardt) optimisation of the lens prescription itself (`optimize_lens`). You can **design the imaging system and then inspect its image with the operators above, end to end** — a differentiator that matters for semiconductor and precision metrology.
-
-> **Start here → [GETTING_STARTED.en.md](GETTING_STARTED.en.md) (up and running in 5 minutes)**
-
-> **What it can do → [CAPABILITIES.en.md](CAPABILITIES.en.md)** (indexed by what you want to do) / **What the PoCs hardened → [HARDENING.en.md](HARDENING.en.md)** (found, fixed, gated)
-
-> **Real-hardware and real-data results wanted.** Fullseye is developed without physical measurement rigs, so it is validated against virtual optical systems and simulated ground truth. Results from real hardware or real data are very welcome. **Your data does not have to be shared** — results-only reports are accepted, and a validation kit (`python -m fullseye.validation_kit`) writes only aggregate numbers from your local data. → [report form](https://github.com/furuse-kazufumi/fullseye/issues/new?template=real_validation_report.yml) · [Discussions › Show and tell](https://github.com/furuse-kazufumi/fullseye/discussions/categories/show-and-tell) · [how reports are judged](VALIDATION_CONTRIBUTING.en.md)
 
 ---
 
