@@ -533,7 +533,8 @@ def test_the_index_tables_are_not_empty_anywhere():
     """★6 言語すべてで、生成した 3 つの表に**実際に行がある**こと。
 
     「0 本の op ノート」と書かれた空の表を 6 言語ぶん公開した日の再発防止。
-    行数の下限は実測(op 31 次元 + 見出し、PoC 分野 23、地図 71 本)。
+    行数の下限は実測(op 31 次元 + 見出し、PoC の分類 14、地図 71 本)。PoC の分類は、2026-11-30 から ViEW の
+    一覧と同じ分け方(公開の 13 分類 + 一覧に無い PoC の「そのほか」。それまでは例の台帳の task 37 種)—— 床は 12。
     """
     import re as _re
     for lang in LANGS:
@@ -541,7 +542,7 @@ def test_the_index_tables_are_not_empty_anywhere():
         s = (DOCS / name).read_text(encoding="utf-8")
         for a, b, floor, what in (
                 ("<!-- ops-index:start -->", "<!-- ops-index:end -->", 31, "次元"),
-                ("<!-- poc-index:start -->", "<!-- poc-index:end -->", 20, "PoC 分野"),
+                ("<!-- poc-index:start -->", "<!-- poc-index:end -->", 12, "PoC 分野"),
                 ("<!-- docmap:start -->", "<!-- docmap:end -->", 65, "文書")):
             blk = s.split(a, 1)[1].split(b, 1)[0]
             if a == "<!-- poc-index:start -->":

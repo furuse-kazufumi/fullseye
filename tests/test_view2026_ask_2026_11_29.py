@@ -19,6 +19,7 @@ from __future__ import annotations
 import html
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -178,7 +179,9 @@ def test_what_the_visitor_types_never_becomes_markup_and_is_not_sent_anywhere(la
     assert 'fetch(NOTES + name + "." + NOTE_LANG + ".txt", ctl ? {signal: ctl.signal} : undefined)' in js, lang
     assert "method:" not in js and "body:" not in js and "headers:" not in js, lang
     assert sorted(re.findall(r"\bload\(([^)]*)\)", js)) == ['"capabilities"', "id", "name"], "読みに行く先が増えた"
-    assert 'if (!/^[a-z0-9_]+$/.test(id)) { return; }' in js, lang
+    # 展示の id は 1〜64 字の英小文字・数字・_ で、索引の写しの名前でないもの(それ以外は読みに行かず、欄も開かない)
+    assert 'function okId(id) { return /^[a-z0-9_]{1,64}$/.test(id) && id !== "capabilities"; }' in js, lang
+    assert 'if (!okId(id)) { return; }' in js and gen.ASK_INDEX_NAME == "capabilities", lang
     assert "textContent" in js
     assert set(re.findall(r"https://([A-Za-z0-9.-]+)", box + js)) == _HOSTS, lang
     by_key = {k: (href, q) for k, _name, href, q in gen.ASK_SERVICES}
@@ -268,12 +271,31 @@ function pick(key) { picked = key; els["vask"].listeners.change.call(els["vask"]
 """
 
 
+def _node() -> str:
+    """Node の実行ファイル。手元に無ければ skip、GitHub Actions の上で無ければ失敗にする(どこでも skip にすると、
+    欄のスクリプトを動かす試験が走らないまま緑になる。tests/test_view2026_poc_ask_2026_11_29.py の ``_node`` と同じ)。"""
+    node = shutil.which("node")
+    if node is None:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            pytest.fail("node が無い: GitHub Actions では、欄のスクリプトを動かす試験を skip にしない(workflow に setup-node を足すこと)")
+        pytest.skip("node が無い(手元だけ skip。GitHub Actions では失敗にする)")
+    return node
+
+
+def test_a_missing_node_fails_on_github_actions_and_skips_only_at_home(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    with pytest.raises(pytest.fail.Exception, match="setup-node"):
+        _node()
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    with pytest.raises(pytest.skip.Exception):
+        _node()
+
+
 @pytest.mark.parametrize("mode", ["ok", "no-clipboard"])
 def test_the_script_behaves_when_driven(tmp_path, mode):
     """欄のスクリプトを Node で実際に動かす(空・コピー・写せる欄・AI の選択・質問つきのリンク・Esc で閉じる)。"""
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node が無い(CI には在る)")
+    node = _node()
     (tmp_path / "ask.js").write_text(_script("ja"), encoding="utf-8")
     (tmp_path / "prompt.txt").write_text(gen.ask_prompt("ja"), encoding="utf-8")
     (tmp_path / "run.js").write_text(_NODE, encoding="utf-8")

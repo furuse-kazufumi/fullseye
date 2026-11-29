@@ -1003,6 +1003,9 @@ ASK_NOTE_TEXT = {
                     "physical simulation. Site {site} · GitHub furuse-kazufumi/fullseye · PyPI fullseye")},
 }
 #: 展示の相談の文言。``prompt`` の {label} {q} {url} {note} は欄のスクリプトが 1 回の置換で埋める。
+#: ``unknown`` = 題の分からないまま開いて(``...?ask=<id>`` など)説明が見つからなかったとき、展示の指定を外して
+#: 課題からの相談に戻したことを知らせる文(2026-11-30 の独立レビュー: 任意の ``?ask=<文字列>`` が、展示の題として
+#: 公式の欄に太字で出ていた。id は題に出さない・64 字まで・索引の写しの名前は展示として開かない)。
 ASK_POC_TEXT = {
     "ja": {
         "btn": "この展示を AI に聞く",
@@ -1014,6 +1017,7 @@ ASK_POC_TEXT = {
         "cut": "(説明はここで切れています。続きは上の URL の全文にあります)",
         "wait": "説明を読み込んでいます。少し待って、もう一度押してください。",
         "nonote": "説明を読み込めませんでした。相談文には説明の URL だけが入っています。",
+        "unknown": "その展示の説明が見つかりませんでした。課題から相談できます。",
         "prompt": ("画像処理ライブラリ Fullseye({site})の展示「{{label}}」について教えてください。\n質問: {{q}}\n\n"
                    "この展示の公式の説明(展示の台帳の文)を下に貼ります(全文: {{url}})。\n---\n{{note}}\n---\n"
                    "この説明と、説明の中のリンク先に書かれていることだけを根拠に答えてください。"
@@ -1030,6 +1034,7 @@ ASK_POC_TEXT = {
         "cut": "(The description is cut here; the rest is in the full text at the URL above.)",
         "wait": "Loading the description. Wait a moment and press again.",
         "nonote": "The description could not be loaded. The question carries only its URL.",
+        "unknown": "No description was found for that exhibit. You can ask about your own task instead.",
         "prompt": ("I have a question about the exhibit \"{{label}}\" of Fullseye, an image-processing library ({site}).\n"
                    "Question: {{q}}\n\n"
                    "Below is the project's own description of this exhibit, from its exhibit ledger (full text: {{url}}).\n---\n{{note}}\n---\n"
@@ -1047,6 +1052,7 @@ ASK_POC_TEXT = {
         "cut": "(说明在此截断,其余内容见上面 URL 的全文)",
         "wait": "正在读取说明,请稍候再点一次。",
         "nonote": "未能读取说明。咨询内容中只包含说明的 URL。",
+        "unknown": "未找到该展示的说明。您可以直接就自己的课题咨询。",
         "prompt": ("我想了解图像处理库 Fullseye({site})的展示“{{label}}”。\n问题:{{q}}\n\n"
                    "下面是项目方对该展示的说明(摘自展示台账)(英文,全文:{{url}})。\n---\n{{note}}\n---\n"
                    "请只依据这段说明及其中链接页面的内容回答。说明中没有的内容请回答“说明中没有”,"
@@ -1062,6 +1068,7 @@ ASK_POC_TEXT = {
         "cut": "(說明在此截斷,其餘內容見上面 URL 的全文)",
         "wait": "正在讀取說明,請稍候再點一次。",
         "nonote": "未能讀取說明。諮詢內容中只包含說明的 URL。",
+        "unknown": "找不到該展示的說明。您可以直接就自己的課題諮詢。",
         "prompt": ("我想了解影像處理函式庫 Fullseye({site})的展示「{{label}}」。\n問題:{{q}}\n\n"
                    "下面是專案方對該展示的說明(摘自展示台帳)(英文,全文:{{url}})。\n---\n{{note}}\n---\n"
                    "請只依據這段說明及其中連結頁面的內容回答。說明中沒有的內容請回答「說明中沒有」,"
@@ -1077,6 +1084,7 @@ ASK_POC_TEXT = {
         "cut": "(설명은 여기서 잘렸습니다. 나머지는 위 URL의 전문에 있습니다)",
         "wait": "설명을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.",
         "nonote": "설명을 불러오지 못했습니다. 상담 문장에는 설명의 URL만 들어 있습니다.",
+        "unknown": "해당 전시의 설명을 찾지 못했습니다. 과제를 적어 상담할 수 있습니다.",
         "prompt": ("이미지 처리 라이브러리 Fullseye({site})의 전시 '{{label}}'에 대해 알려 주세요.\n질문: {{q}}\n\n"
                    "이 전시에 대한 프로젝트의 공식 설명(전시 대장의 글)을 아래에 붙입니다(영문, 전문: {{url}}).\n---\n{{note}}\n---\n"
                    "이 설명과 설명 안의 링크에 적힌 내용만을 근거로 답해 주세요. 설명에 없는 내용은 '설명에 없음'이라고 답하고, "
@@ -1092,6 +1100,7 @@ ASK_POC_TEXT = {
         "cut": "(Die Beschreibung ist hier abgeschnitten; der Rest steht im Volltext unter der URL oben.)",
         "wait": "Die Beschreibung wird geladen. Bitte kurz warten und erneut drücken.",
         "nonote": "Die Beschreibung konnte nicht geladen werden. Die Frage enthält nur ihre URL.",
+        "unknown": "Zu diesem Exponat wurde keine Beschreibung gefunden. Sie können stattdessen Ihre eigene Aufgabe beschreiben.",
         "prompt": ("Ich habe eine Frage zum Exponat „{{label}}“ der Bildverarbeitungsbibliothek Fullseye ({site}).\n"
                    "Frage: {{q}}\n\n"
                    "Unten steht die projekteigene Beschreibung dieses Exponats aus dem Exponatverzeichnis (englisch, Volltext: {{url}}).\n---\n{{note}}\n---\n"
@@ -1109,6 +1118,7 @@ ASK_POC_TEXT = {
         "cut": "(विवरण यहाँ कटा है; बाकी ऊपर दिए URL के पूरे पाठ में है)",
         "wait": "विवरण लोड हो रहा है। थोड़ा रुककर फिर दबाएँ।",
         "nonote": "विवरण लोड नहीं हो सका। प्रश्न में केवल उसका URL है।",
+        "unknown": "इस प्रदर्शन का विवरण नहीं मिला। आप अपने काम के बारे में पूछ सकते हैं।",
         "prompt": ("इमेज प्रोसेसिंग लाइब्रेरी Fullseye ({site}) के प्रदर्शन \"{{label}}\" के बारे में बताइए।\nप्रश्न: {{q}}\n\n"
                    "नीचे इस प्रदर्शन का project का अपना विवरण है, प्रदर्शन-सूची से (अंग्रेज़ी में, पूरा पाठ: {{url}})।\n---\n{{note}}\n---\n"
                    "केवल इस विवरण और इसमें दिए लिंक वाले पन्नों के आधार पर उत्तर दें। जो विवरण में नहीं है उसके लिए कहें कि "
@@ -1125,6 +1135,7 @@ ASK_POC_TEXT = {
         "cut": "(La description est coupée ici ; la suite se trouve dans le texte complet à l’URL ci-dessus.)",
         "wait": "Chargement de la description. Patientez un instant puis appuyez de nouveau.",
         "nonote": "La description n’a pas pu être chargée. La question ne contient que son URL.",
+        "unknown": "Aucune description n’a été trouvée pour cette démonstration. Vous pouvez poser une question sur votre propre tâche.",
         "prompt": ("J’ai une question sur la démonstration « {{label}} » de Fullseye, une bibliothèque de traitement d’images ({site}).\n"
                    "Question : {{q}}\n\n"
                    "Voici la description de cette démonstration fournie par le projet, tirée de son registre (en anglais, texte complet : {{url}}).\n---\n{{note}}\n---\n"
@@ -1337,21 +1348,27 @@ ASK_SCRIPT = """<script>
     var tip = e.getAttribute("title") || "", name = e.getAttribute("aria-label") || "";
     return tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "";
   }
+  // An exhibit id: 1 to 64 characters of [a-z0-9_], and not the name of the index copy (that file is not an exhibit).
+  function okId(id) { return /^[a-z0-9_]{1,64}$/.test(id) && id !== "%(index_name)s"; }
   function openFor(id, label, from) {
-    if (!/^[a-z0-9_]+$/.test(id)) { return; }
-    var p = {id: id, label: label || id, named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    if (!okId(id)) { return; }
+    // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
+    var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
     opener = from || null;
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
       p.note = s.split("\\n---\\n")[0].trim();
-      // Opened through a link that carries only the id: the name is the first line of the description.
-      if (!p.named && p.note) {
-        p.label = p.note.split("\\n")[0].trim() || id;
+      p.loading = false;
+      if (!p.named) {
+        // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back
+        // (unknown or withdrawn id, offline, timed out): go back to the general question and say so.
+        if (!p.note) { if (poc === p) { setPoc(null); say("unknown"); } return; }
+        // Otherwise the name is the first line of the description.
+        p.label = p.note.split("\\n")[0].trim();
         if (poc === p && pocName) { pocName.textContent = p.label; }
       }
-      p.loading = false;
       if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
     });
   }
@@ -1379,7 +1396,8 @@ ASK_SCRIPT = """<script>
     }
     // A "?" written as a plain link works where scripts do not run (GitHub, PyPI, articles). On this site it opens the box in place.
     var k = a ? askOf(a.getAttribute("href")) : null;
-    if (!k || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) { return; }
+    // An id this box would not open is left to the browser, like any other link. So is a click meant for a new tab or window.
+    if (!k || (k.id && !okId(k.id)) || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) { return; }
     ev.preventDefault();
     if (k.id) { openFor(k.id, named(a), a); } else { openGeneral(a); }
   });
@@ -1398,7 +1416,12 @@ ASK_SCRIPT = """<script>
   // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
   (function () {
     var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");
-    if (!k) { return; }
+    if (!k || (k.id && !okId(k.id))) { return; }
+    // Handled once: take "ask" out of the address, so that a reload does not open the box again. Other parameters and the fragment stay.
+    if (typeof history !== "undefined" && history.replaceState) {
+      var rest = location.search.slice(1).split("&").filter(function (x) { return x && !/^ask(=|$)/.test(x); }).join("&");
+      try { history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + (location.hash || "")); } catch (e) {}
+    }
     if (!k.id) { openGeneral(null); return; }
     var b = document.querySelector ? document.querySelector('button.vq[data-ask="' + k.id + '"]') : null;
     if (b && b.scrollIntoView) { b.scrollIntoView({block: "center"}); }
@@ -1600,10 +1623,10 @@ def _ask_block(lang: str, notes: str | None = None) -> list[str]:
     return [
         '<details class="vask" id="vask" data-prompt="%s" data-empty="%s" data-copied="%s" data-failed="%s" '
         'data-poc-prompt="%s" data-poc-q="%s" data-poc-ph="%s" data-poc-none="%s" data-index="%s" '
-        'data-poc-cut="%s" data-wait="%s" data-nonote="%s">'
+        'data-poc-cut="%s" data-wait="%s" data-nonote="%s" data-unknown="%s">'
         % (_attr(ask_prompt(lang)), _attr(t["empty"]), _attr(t["copied"]), _attr(t["failed"]),
            _attr(ask_poc_prompt(lang)), _attr(p["q"]), _attr(p["ph"]), _attr(p["none"]),
-           _attr(ASK_ROBUST_TEXT[lang]["index"]), _attr(p["cut"]), _attr(p["wait"]), _attr(p["nonote"])),
+           _attr(ASK_ROBUST_TEXT[lang]["index"]), _attr(p["cut"]), _attr(p["wait"]), _attr(p["nonote"]), _attr(p["unknown"])),
         '<summary title="%s" aria-label="%s">%s</summary>' % (_attr(t["h"]), _attr(t["h"]), ASK_ICON),
         '<div class="vask-p">',
         "<p><b>%s</b></p>" % html.escape(t["h"]),

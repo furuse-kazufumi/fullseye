@@ -1782,7 +1782,7 @@ body{padding-bottom:72px}
 @media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="Wie kann ich die folgende Aufgabe mit der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye) angehen?&#10;Aufgabe: {q}&#10;&#10;Lies den Anwendungsindex https://furuse.work/CAPABILITIES.en.html und den Operatorindex https://furuse.work/ops/INDEX.de.html und antworte nur auf dieser Grundlage: (1) welche Operatoren in welcher Reihenfolge, (2) Grenzen und Hinweise, (3) die URLs der verwendeten Seiten. Wenn die Dokumentation etwas nicht abdeckt, sag das; erfinde keine Operatornamen. Antworte auf Deutsch. Wenn du diese Seiten nicht öffnen kannst und unten keine Kopie des Index steht, rate nicht, sondern sag, dass du sie nicht lesen kannst." data-empty="Bitte zuerst die Aufgabe beschreiben." data-copied="Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint oder er die Seiten nicht lesen kann, bitte einfügen." data-failed="Kopieren nicht möglich. Bitte den Text unten markieren und kopieren." data-poc-prompt="Ich habe eine Frage zum Exponat „{label}“ der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye).&#10;Frage: {q}&#10;&#10;Unten steht die projekteigene Beschreibung dieses Exponats aus dem Exponatverzeichnis (englisch, Volltext: {url}).&#10;---&#10;{note}&#10;---&#10;Antworte nur auf Grundlage dieser Beschreibung und der darin verlinkten Seiten. Wenn etwas nicht in der Beschreibung steht, sag das; erfinde keine Zahlen oder Operatornamen. Erkläre es für Nichtfachleute verständlich und antworte auf Deutsch." data-poc-q="Was macht dieses Exponat und was zeigt es? Bitte auch die Grenzen erklären." data-poc-ph="Beispiel: Wo liegen die Grenzen dieser Methode? Funktioniert sie bei anderen Materialien?" data-poc-none="(die vollständige Beschreibung steht unter der URL oben)" data-index="Unten steht eine Kopie des Anwendungsindex (englisch, eine Zeile pro Fähigkeit: Operatoren in Reihenfolge / Beispielskripte). Wenn du die URLs oben nicht öffnen kannst, antworte nur auf Grundlage dieser Kopie." data-poc-cut="(Die Beschreibung ist hier abgeschnitten; der Rest steht im Volltext unter der URL oben.)" data-wait="Die Beschreibung wird geladen. Bitte kurz warten und erneut drücken." data-nonote="Die Beschreibung konnte nicht geladen werden. Die Frage enthält nur ihre URL.">
+<details class="vask" id="vask" data-prompt="Wie kann ich die folgende Aufgabe mit der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye) angehen?&#10;Aufgabe: {q}&#10;&#10;Lies den Anwendungsindex https://furuse.work/CAPABILITIES.en.html und den Operatorindex https://furuse.work/ops/INDEX.de.html und antworte nur auf dieser Grundlage: (1) welche Operatoren in welcher Reihenfolge, (2) Grenzen und Hinweise, (3) die URLs der verwendeten Seiten. Wenn die Dokumentation etwas nicht abdeckt, sag das; erfinde keine Operatornamen. Antworte auf Deutsch. Wenn du diese Seiten nicht öffnen kannst und unten keine Kopie des Index steht, rate nicht, sondern sag, dass du sie nicht lesen kannst." data-empty="Bitte zuerst die Aufgabe beschreiben." data-copied="Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint oder er die Seiten nicht lesen kann, bitte einfügen." data-failed="Kopieren nicht möglich. Bitte den Text unten markieren und kopieren." data-poc-prompt="Ich habe eine Frage zum Exponat „{label}“ der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye).&#10;Frage: {q}&#10;&#10;Unten steht die projekteigene Beschreibung dieses Exponats aus dem Exponatverzeichnis (englisch, Volltext: {url}).&#10;---&#10;{note}&#10;---&#10;Antworte nur auf Grundlage dieser Beschreibung und der darin verlinkten Seiten. Wenn etwas nicht in der Beschreibung steht, sag das; erfinde keine Zahlen oder Operatornamen. Erkläre es für Nichtfachleute verständlich und antworte auf Deutsch." data-poc-q="Was macht dieses Exponat und was zeigt es? Bitte auch die Grenzen erklären." data-poc-ph="Beispiel: Wo liegen die Grenzen dieser Methode? Funktioniert sie bei anderen Materialien?" data-poc-none="(die vollständige Beschreibung steht unter der URL oben)" data-index="Unten steht eine Kopie des Anwendungsindex (englisch, eine Zeile pro Fähigkeit: Operatoren in Reihenfolge / Beispielskripte). Wenn du die URLs oben nicht öffnen kannst, antworte nur auf Grundlage dieser Kopie." data-poc-cut="(Die Beschreibung ist hier abgeschnitten; der Rest steht im Volltext unter der URL oben.)" data-wait="Die Beschreibung wird geladen. Bitte kurz warten und erneut drücken." data-nonote="Die Beschreibung konnte nicht geladen werden. Die Frage enthält nur ihre URL." data-unknown="Zu diesem Exponat wurde keine Beschreibung gefunden. Sie können stattdessen Ihre eigene Aufgabe beschreiben.">
 <summary title="Eine KI fragen" aria-label="Eine KI fragen"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>Eine KI fragen</b></p>
@@ -1922,21 +1922,27 @@ body{padding-bottom:72px}
     var tip = e.getAttribute("title") || "", name = e.getAttribute("aria-label") || "";
     return tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "";
   }
+  // An exhibit id: 1 to 64 characters of [a-z0-9_], and not the name of the index copy (that file is not an exhibit).
+  function okId(id) { return /^[a-z0-9_]{1,64}$/.test(id) && id !== "capabilities"; }
   function openFor(id, label, from) {
-    if (!/^[a-z0-9_]+$/.test(id)) { return; }
-    var p = {id: id, label: label || id, named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    if (!okId(id)) { return; }
+    // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
+    var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
     opener = from || null;
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
       p.note = s.split("\n---\n")[0].trim();
-      // Opened through a link that carries only the id: the name is the first line of the description.
-      if (!p.named && p.note) {
-        p.label = p.note.split("\n")[0].trim() || id;
+      p.loading = false;
+      if (!p.named) {
+        // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back
+        // (unknown or withdrawn id, offline, timed out): go back to the general question and say so.
+        if (!p.note) { if (poc === p) { setPoc(null); say("unknown"); } return; }
+        // Otherwise the name is the first line of the description.
+        p.label = p.note.split("\n")[0].trim();
         if (poc === p && pocName) { pocName.textContent = p.label; }
       }
-      p.loading = false;
       if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
     });
   }
@@ -1964,7 +1970,8 @@ body{padding-bottom:72px}
     }
     // A "?" written as a plain link works where scripts do not run (GitHub, PyPI, articles). On this site it opens the box in place.
     var k = a ? askOf(a.getAttribute("href")) : null;
-    if (!k || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) { return; }
+    // An id this box would not open is left to the browser, like any other link. So is a click meant for a new tab or window.
+    if (!k || (k.id && !okId(k.id)) || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) { return; }
     ev.preventDefault();
     if (k.id) { openFor(k.id, named(a), a); } else { openGeneral(a); }
   });
@@ -1983,7 +1990,12 @@ body{padding-bottom:72px}
   // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
   (function () {
     var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");
-    if (!k) { return; }
+    if (!k || (k.id && !okId(k.id))) { return; }
+    // Handled once: take "ask" out of the address, so that a reload does not open the box again. Other parameters and the fragment stay.
+    if (typeof history !== "undefined" && history.replaceState) {
+      var rest = location.search.slice(1).split("&").filter(function (x) { return x && !/^ask(=|$)/.test(x); }).join("&");
+      try { history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + (location.hash || "")); } catch (e) {}
+    }
     if (!k.id) { openGeneral(null); return; }
     var b = document.querySelector ? document.querySelector('button.vq[data-ask="' + k.id + '"]') : null;
     if (b && b.scrollIntoView) { b.scrollIntoView({block: "center"}); }

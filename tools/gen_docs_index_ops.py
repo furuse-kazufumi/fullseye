@@ -70,6 +70,8 @@ POC_L10N = {
            ("Feld", "PoC und Befund"),
            "Ein Feld antippen, um es zu öffnen.")}
 
+#: 例の台帳(``examples2d.EXAMPLES``)の ``task`` -> (ja, en)。★2026-11-30 から PoC の節(``build_poc``)は使わない
+#: (分け方を ViEW の一覧の分類に替えた。``task`` 37 種のうち名前が在るのはこの 23 種)。いま読む所は無い。
 TASK_L = {"metrology": ("計測", "metrology"), "diagnostics": ("診断", "diagnostics"),
           "photometry": ("測光", "photometry"), "imaging_quality": ("撮像品質", "imaging quality"),
           "flow": ("動き", "motion"), "segmentation": ("領域分割", "segmentation"),
@@ -81,15 +83,7 @@ TASK_L = {"metrology": ("計測", "metrology"), "diagnostics": ("診断", "diagn
           "terrain": ("地形", "terrain"), "tomography": ("断層", "tomography"),
           "color": ("色", "colour"), "rectification": ("正対化", "rectification"),
           "vibration": ("振動", "vibration"), "ranging": ("測距", "ranging"),
-          "appearance": ("見え方", "appearance"),
-          # ★2026-11-30: 訳の無い分野は、台帳のキー(imgmetrics など)がそのままトップページに出ていた。
-          "imgmetrics": ("総合・そのほか", "mixed / other"), "optics_sensing": ("光学・センシング", "optics and sensing"),
-          "analysis": ("解析・数理", "analysis"), "inspection": ("検査", "inspection"),
-          "tomography_3d": ("断層・3-D", "tomography / 3-D"), "detection": ("検出", "detection"),
-          "visualization": ("可視化", "visualization"), "perception_templates": ("知覚の型", "perception templates"),
-          "optics": ("光学", "optics"), "verification": ("検証", "verification"),
-          "shape_descriptors": ("形の記述", "shape descriptors"), "signal_processing": ("信号処理", "signal processing"),
-          "tracking": ("追跡", "tracking"), "fileio": ("ファイル入出力", "file I/O"), "space": ("宇宙", "space")}
+          "appearance": ("見え方", "appearance")}
 
 #: ViEW2026 のページの生成物(tools/gen_view2026_pages.py と tools/gen_view2026_thumbs.py が書く)。トップページは
 #: これを借りる: 説明のテキスト(AI に読ませる小さな 1 枚)が在る PoC のリンクにだけ ``data-ask`` を付け(公開サイトでは
@@ -272,28 +266,72 @@ def _poc_item(rec, lang: str) -> str:
         GH % pid, img, pid, _html.escape(plain, quote=False), tail, ask)
 
 
+#: PoC の節の最後の分類(ViEW の一覧に無い PoC)の名前。ViEW のページの言語 -> 名前。
+POC_OTHER = {"ja": "そのほか", "en": "Other", "zh": "其他", "tw": "其他", "ko": "기타", "de": "Sonstiges"}
+
+
+def _poc_sections(pocs: list, lang: str) -> list:
+    """PoC を ViEW の一覧と同じ分類に分ける。``[(見出しの名前(HTML エスケープ前), [PoC の行(id 順)…])…]``。
+
+    分類とその順は ViEW の台帳(``docs/view2026/exhibits.json``)の ``groups``、どの分類かは ``all`` の行の
+    ``group``。``all`` に行が在り、かつ説明のテキストが公開されている(``_has_note``)PoC だけをその分類へ入れ、
+    それ以外は最後の「そのほか」へ入れる(この決め方の理由は ``build_poc`` の説明)。PoC が 1 本も無い分類と、
+    0 本の「そのほか」は返さない。台帳の ``groups`` に無い分類を指す行が在れば止める(黙って落とさない)。
+    """
+    data, _videos = _view_data()
+    v = VIEW_LANG[lang]
+    group_of = {row["id"]: row["group"] for row in data["all"]}
+    names = [(g["id"], g["name"][v]) for g in data["groups"]]
+    known = {gid for gid, _name in names}
+    by, other = {}, []
+    for r in sorted(pocs, key=lambda x: x["id"]):
+        gid = group_of.get(r["id"])
+        if gid is None or not _has_note(r["id"]):
+            other.append(r)
+            continue
+        if gid not in known:
+            raise RuntimeError("ViEW の台帳(exhibits.json)の groups に無い分類: %s(%s)" % (gid, r["id"]))
+        by.setdefault(gid, []).append(r)
+    out = [(name, by[gid]) for gid, name in names if gid in by]
+    if other:
+        out.append((POC_OTHER[v], other))
+    return out
+
+
 def build_poc(lang: str = "") -> str:
-    """トップページの PoC の節。分野ごとの折り畳みリスト(``<details>``)。
+    """トップページの PoC の節。分類ごとの折り畳みリスト(``<details>``)。
 
     ★2026-11-30(作者、スマートフォンで見て): 「表がサイズ的に見づらい。折り畳みできるリスト化をした方がいい」
     「PoC ごとに小さい「?」マークがあるといい」。それまでは 2 列の表で、1 つのセルに最大 75 本を ``<br>`` で
     並べていた。素の HTML だけで書く(このページは GitHub 上でも表示され、そこでは button / style / script が
     落ちる)。途中に空行を置かない(GitHub は空行で HTML の塊を終え、残りを Markdown として読む)。
     小さな「?」は、絵つきのリンク(``_ask_link``)。GitHub 上では公開サイトへ飛び、公開サイトの中ではその場で欄が開く。
+
+    ★分け方は ViEW の一覧(おまけページの「ぜんぶ見る」)と同じ(2026-11-30、公開前レビューの指摘を受けた作者の決定)。
+    それまでは例の台帳(``examples2d.EXAMPLES``)の ``task`` 37 種で分けていて、「光学 (2)」の中身が複眼の 2 本だけ、
+    「断層・3-D」と「断層」が別々、運転とコネクトームが「総合・そのほか (48)」に埋もれていた。
+
+    * 分類とその並びは、ViEW の台帳(``docs/view2026/exhibits.json``)の ``groups`` の順。見出しはその言語の
+      ``name``(HTML エスケープする)。分類の中は id 順。PoC が 1 本も無い分類(ロボットの 2 つなど)は出さない。
+    * どの分類へ入れるか: 台帳の ``all`` に行が在り、**かつ**説明のテキスト(ja と en)が公開されている
+      (``_has_note``。絵と「?」を付けるかどうかと同じ判定)PoC は、その行の ``group`` の分類へ。それ以外
+      (ViEW の一覧に無い PoC)は、最後の「そのほか」(``POC_OTHER``)へ。0 本なら「そのほか」は出さない。
+    * なぜ ``all`` に在るかどうかだけで決めないか: 生の ``all`` には、ViEW で取り下げた PoC も載っている。公開の
+      一覧は ``tools/gen_view2026_pages.py`` の ``public_data`` が、取り下げの台帳と Fullseye 使用の門で外して
+      作り、説明のテキストは公開した物にだけ書かれる(古い物は消される)。ここではその結果(説明の有無)を読み、
+      取り下げの台帳と門をもう一度読まない。公開の一覧と食い違わないことは、tests/test_top_page_2026_11_30.py が
+      ``public_data`` から数え直して見る(この関数の中身を期待値に使わない)。
     """
+    import html as _html
     import examples2d as EX
 
     title, intro, _cols, how = POC_L10N[lang]
     pocs = [r for r in EX.EXAMPLES if r["id"].startswith("poc_")]
-    by = {}
-    for r in pocs:
-        by.setdefault(r["task"], []).append(r)
     out = [PSTART, "", "## " + title.format(n=len(pocs)), "", intro + " " + how, ""]
-    for t in sorted(by, key=lambda k: (-len(by[k]), k)):
-        ja, en = TASK_L.get(t, (t, t))
-        label = ja if lang == "" else en
-        out += ['<details class="vpoc"><summary><b>%s</b> (%d)</summary>' % (label, len(by[t])), "<ul>"]
-        out += [_poc_item(r, lang) for r in sorted(by[t], key=lambda x: x["id"])]
+    for name, rows in _poc_sections(pocs, lang):
+        out += ['<details class="vpoc"><summary><b>%s</b> (%d)</summary>' % (_html.escape(name, quote=False), len(rows)),
+                "<ul>"]
+        out += [_poc_item(r, lang) for r in rows]
         out += ["</ul>", "</details>", ""]
     out += [PEND]
     return chr(10).join(out)

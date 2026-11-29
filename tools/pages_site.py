@@ -38,6 +38,17 @@ repo からは消さない(Qiita が読む)。配備物からだけ外す。
           (空を通さない)。アイコンには床を置かない(本数と見本のページの href を要約に出す)。
     門 6: assets 以外で解決できない内部リンクが、2026-11-27 の応急修正後の実測 6,554 件以下。
           残件は生成器を直す 1.2.2 の作業まで許すが、1 本でも増えれば落とす。
+    門 7: 相談の欄(右下の「?」= ``<details class="vask" id="vask">``)が、入るべきページにだけ入っている。
+          トップページ 6 本(``index.html`` = ja と ``README.<en|zh|tw|ko|de>.html``)にちょうど 1 個ずつ在り、
+          その見出し(欄の ``<summary>`` の ``title``・``aria-label`` と ``<p><b>…</b>``)が、``--source-docs`` の
+          ``_includes/ask/<lang>.html`` を同じ読み方で読んだものと一致し、``<head>`` の中に欄の様式(``.vask{`` を
+          含む ``<style>``)が在る。ViEW の 16 ページ(``view2026/`` の ``index.html``・``more.html`` と、
+          ``en zh tw ko de hi fr`` の下の同名 2 枚)にもちょうど 1 個ずつ。ほかの全ページには 0 個。
+          欄の様式が ``<head>`` に在るのはトップページだけ(ViEW のページは本文に持つ)。
+          この 22 ページのどれかがサイトに無い・``_includes/ask/<lang>.html`` から見出しを読めない・見出しが
+          言語どうしで同じ、も落とす(空を通さない)。共通レイアウトの Liquid は手元で実行できず、別の言語の
+          欄が出る・全ページに入る(ViEW で 2 個になる)壊し方を repo の側の試験は見つけなかった
+          (2026-11-30 の公開前レビューの指摘 4)。
 
 対象外(読まない): JS が文字列を組み立てて作る URL、fetch した JSON の中身から作る URL。prune は json・js の
 字句を緩く拾うので多くは残るが、check はそれを検めない(2026-11-11 の調査では view2026 に無かった)。
@@ -695,6 +706,210 @@ def page_wiring(site: str, files: dict[str, int]) -> dict:
     }
 
 
+# ---------------------------------------------------------------------------
+# 門 7: 相談の欄(右下の「?」)がどのページに入るか
+# ---------------------------------------------------------------------------
+
+#: 欄の要素は ``<details class="vask" id="vask">``。欄のスクリプトは ``getElementById("vask")`` で探すので、
+#: 1 ページに 2 個あると 2 個目は動かない。
+ASK_ID = "vask"
+ASK_CLASS = "vask"
+#: 共通レイアウト(docs/_layouts/default.html)が欄を差し込むトップページ = {組んだサイトのページ: 欄の言語}。
+#: 言語の一覧は道具に無かったのでここに書く(正本を持つ tools/gen_view2026_pages.py は import すると重い依存が
+#: 付いてくる。この道具は配備の job で stdlib だけで動かす)。
+ASK_TOP_PAGES = {
+    "index.html": "ja", "README.en.html": "en", "README.zh.html": "zh", "README.tw.html": "tw",
+    "README.ko.html": "ko", "README.de.html": "de",
+}
+#: 欄を本文に自分で持つ ViEW のページ: ``view2026/`` の直下(日本語)と、言語のディレクトリの下の index・more。
+ASK_VIEW_LANGS = ("en", "zh", "tw", "ko", "de", "hi", "fr")
+ASK_VIEW_PAGES = tuple(f"view2026/{sub}{name}.html" for sub in ("", *(lang + "/" for lang in ASK_VIEW_LANGS))
+                       for name in ("index", "more"))
+#: 欄の正本の写し(tools/gen_view2026_pages.py の生成物)の、``--source-docs`` からのパス。
+ASK_INCLUDE = "_includes/ask/{lang}.html"
+#: トップページの ``<head>`` の ``<style>`` に在るはずの、欄の様式の印(docs/_includes/ask/head.html の欄の規則の頭)。
+ASK_STYLE_MARK = ".vask{"
+#: 報告(JSON・要約・stderr)に載せる、門 7 に引っかかったものの上限(全ページに欄が入ると数千件になる)。
+#: 件数は ``ask_problems_count`` に全部数える。欄を持つはずのページの分を先に並べるので、切れるのは「ほかのページ」の分。
+ASK_PROBLEMS_SHOWN = 200
+
+
+class _AskParser(HTMLParser):
+    """門 7 用: 相談の欄と、その見出しと、``<head>`` の中の欄の様式を読む。
+
+    欄 = ``id`` が ``vask`` で ``class`` に ``vask`` の語を持つ ``<details>``。html.parser がタグとして読んだもの
+    だけを数える(スクリプトの中の ``getElementById("vask")`` や注釈の中の文字は数えない)。
+    見出し = 欄の中の最初の ``<summary>`` の ``title``・``aria-label`` と、最初の ``<p><b>…</b>`` の文字。
+    """
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.boxes: list[dict] = []  # 欄ごとの {"title", "label", "heading"}(読めた物だけ)
+        self.head_style = False  # <head> の中の <style> に ASK_STYLE_MARK が在る
+        self._box: dict | None = None  # いま中にいる欄
+        self._depth = 0  # その欄から数えた <details> の入れ子
+        self._after_p = False  # 直前に読んだタグが <p> の開始(間に空白以外の文字が無い)
+        self._heading: list[str] | None = None  # 見出しの <b> の中の文字(読んでいる間だけ)
+        self._in_head = False
+        self._style: list[str] | None = None  # <head> の中の <style> の本文(読んでいる間だけ)
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: (v or "") for k, v in attrs}
+        if tag == "head":
+            self._in_head = True
+        elif tag == "body":
+            self._in_head = False
+        elif tag == "style" and self._in_head:
+            self._style = []
+        if tag == "details" and a.get("id") == ASK_ID and ASK_CLASS in a.get("class", "").split():
+            self._box = {}
+            self.boxes.append(self._box)
+            self._depth = 1
+        elif self._box is not None:
+            if tag == "details":
+                self._depth += 1
+            elif tag == "summary" and "title" not in self._box:
+                self._box["title"] = a.get("title", "").strip()
+                self._box["label"] = a.get("aria-label", "").strip()
+            elif tag == "b" and self._after_p and "heading" not in self._box:
+                self._heading = []
+        self._after_p = tag == "p"
+
+    def handle_endtag(self, tag):
+        if tag == "head":
+            self._in_head = False
+        elif tag == "style" and self._style is not None:
+            self.head_style = self.head_style or ASK_STYLE_MARK in "".join(self._style)
+            self._style = None
+        if self._box is not None:
+            if tag == "b" and self._heading is not None:
+                self._box["heading"] = "".join(self._heading).strip()
+                self._heading = None
+            elif tag == "details":
+                self._depth -= 1
+                if self._depth == 0:
+                    self._box = None
+                    self._heading = None
+        self._after_p = False
+
+    def handle_data(self, data):
+        if self._style is not None:
+            self._style.append(data)
+        if self._heading is not None:
+            self._heading.append(data)
+        if data.strip():
+            self._after_p = False
+
+
+def read_ask(text: str) -> tuple[list[tuple[str, str, str]], bool]:
+    """html の文字列から、欄ごとの見出し ``(summary の title, aria-label, <p><b> の文字)`` の一覧と、
+    ``<head>`` の中に欄の様式が在るかを返す。読めなかった見出しは空文字。
+
+    組んだページと、欄の正本の写し(``_includes/ask/<lang>.html``)の両方をこれで読む
+    (文言を道具に写して持たない。写しを直せば門も付いてくる)。
+    """
+    p = _AskParser()
+    p.feed(text)
+    p.close()
+    return [(b.get("title", ""), b.get("label", ""), b.get("heading", "")) for b in p.boxes], p.head_style
+
+
+def _ask_show(heading: tuple[str, str, str]) -> str:
+    """失敗の文に出す見出し(title・aria-label・``<p><b>`` が同じ文なら 1 つにまとめる)。"""
+    return " / ".join(f"「{s}」" for s in dict.fromkeys(heading))
+
+
+def ask_source_headings(source_docs: str, src_files) -> tuple[dict[str, tuple[str, str, str]], list[dict]]:
+    """``--source-docs`` の ``_includes/ask/<lang>.html`` から読んだ ``{言語: 見出し}`` と、読めなかったものの一覧。
+
+    写しが無い・欄がちょうど 1 個でない・見出しのどれかが空・ほかの言語と同じ見出し、はどれも問題に数える
+    (空の見出しどうしが一致して通る形と、言語を取り違えても見分けられない形を作らない)。
+    """
+    want: dict[str, tuple[str, str, str]] = {}
+    problems: list[dict] = []
+    for lang in ASK_TOP_PAGES.values():
+        rel = ASK_INCLUDE.format(lang=lang)
+        if rel not in src_files:
+            problems.append({"page": rel, "problem": "--source-docs に無い(欄の見出しの正本を読めない)"})
+            continue
+        boxes, _head_style = read_ask(read_text(source_docs, rel))
+        if len(boxes) != 1 or not all(boxes[0]):
+            problems.append({"page": rel, "problem": f"欄の見出しを読めない(欄 {len(boxes)} 個。欄は 1 個で、"
+                             "<summary> の title・aria-label と <p><b> の文字がどれも空でないこと)"})
+            continue
+        same = [k for k, v in want.items() if v == boxes[0]]
+        if same:
+            problems.append({"page": rel, "problem": f"見出し{_ask_show(boxes[0])}が {same[0]} の物と同じ"
+                             "(言語を取り違えても見分けられない)"})
+            continue
+        want[lang] = boxes[0]
+    return want, problems
+
+
+def ask_placement(site: str, files: dict[str, int], source_docs: str, src_files) -> dict:
+    """門 7: 相談の欄が、入るべきページにちょうど 1 個ずつ在り、ほかのページには無いこと。
+
+    共通レイアウトの Liquid(どのページに・どの言語の欄を差し込むか)は手元で実行できず、repo の側の試験は
+    レイアウトの文字列しか見られない。組んだサイトの側で数える(2026-11-30 の公開前レビューの指摘 4)。
+
+    - トップページ(``ASK_TOP_PAGES``): 欄がちょうど 1 個。その見出しが、``source_docs`` の
+      ``_includes/ask/<lang>.html`` を同じ読み方(``read_ask``)で読んだ見出しと一致する。``<head>`` の中に
+      欄の様式(``ASK_STYLE_MARK`` を含む ``<style>``)が在る。
+    - ViEW のページ(``ASK_VIEW_PAGES``): 欄がちょうど 1 個(本文に自分で持つ分。レイアウトが足すと 2 個になる)。
+    - ほかの全ページ: 0 個。
+    - トップページのほかのページ(ViEW のページも): ``<head>`` の中に欄の様式が無い(ViEW のページは様式を本文に
+      持つ。head-custom.html の条件が外れると、body の余白などの規則が全ページの head に入る。欄と同じ型の壊れ方)。
+    - 範囲を黙って縮めない: 上の 22 ページのどれかがサイトに無ければ落とす(無いページを 0 個で通さない)。
+    """
+    want, problems = ask_source_headings(source_docs, src_files)
+    lang_of = {v: k for k, v in want.items()}  # 見出し → 言語(取り違えた相手を失敗の文に出す)
+    stray: list[dict] = []  # 欄を持たないはずのページの分(数千件になりうるので、報告では後ろに並べる)
+    n_boxes = n_top = n_view = n_stray = 0
+    for rel in files:
+        if not rel.lower().endswith(HTML_EXT):
+            continue
+        boxes, head_style = read_ask(read_text(site, rel))
+        n_boxes += len(boxes)
+        mine: list[str] = []  # このページが引っかかった理由
+        if rel in ASK_TOP_PAGES:
+            n_top += 1
+            lang = ASK_TOP_PAGES[rel]
+            if len(boxes) != 1:
+                mine.append(f"欄が {len(boxes)} 個(トップページにはちょうど 1 個)")
+            elif lang in want and boxes[0] != want[lang]:
+                other = lang_of.get(boxes[0])
+                mine.append(f"欄の見出しが {lang} の物でない: {_ask_show(boxes[0])}"
+                            + (f"(= {other} の見出し)" if other else "")
+                            + f"。{ASK_INCLUDE.format(lang=lang)} の見出しは{_ask_show(want[lang])}")
+            if not head_style:
+                mine.append(f"<head> の中に欄の様式({ASK_STYLE_MARK} を含む <style>)が無い")
+        else:
+            if rel in ASK_VIEW_PAGES:
+                n_view += 1
+                if len(boxes) != 1:
+                    mine.append(f"欄が {len(boxes)} 個(ViEW のページにはちょうど 1 個)")
+            elif boxes:
+                n_stray += 1
+                mine.append(f"欄が {len(boxes)} 個(欄を持たないはずのページ)")
+            if head_style:
+                mine.append(f"<head> の中に欄の様式({ASK_STYLE_MARK} を含む <style>)が在る(head に入るのはトップページだけ)")
+        expected = rel in ASK_TOP_PAGES or rel in ASK_VIEW_PAGES
+        (problems if expected else stray).extend({"page": rel, "problem": why} for why in mine)
+    for rel in (*ASK_TOP_PAGES, *ASK_VIEW_PAGES):
+        if rel not in files:
+            problems.append({"page": rel, "problem": "サイトに無い(欄を持つはずのページ)"})
+    problems += stray
+    return {
+        "ask_top_pages_found": n_top,
+        "ask_view_pages_found": n_view,
+        "ask_boxes": n_boxes,
+        "ask_stray_pages_count": n_stray,
+        "ask_problems_count": len(problems),
+        "ask_problems": problems[:ASK_PROBLEMS_SHOWN],
+        "ok": not problems,
+    }
+
+
 def read_list(path: str) -> set[str]:
     """``snapshot`` が書いた一覧(1 行 1 パス)を読む。空の一覧は誤りとして拒む(空を通さない)。"""
     try:
@@ -738,6 +953,9 @@ def run_check(site: str, source_docs: str, max_bytes: int, min_pages: int, min_k
     repo にある assets を prune が消したもの(組んだ直後には在った)は門 1、repo にあるが組んだ直後の
     サイトにも無いもの(Jekyll が配信しない ``_`` 始まりの名前)は ``not_built_assets``(報告だけ)、
     どこにも無いものだけが門 5。二重には数えない。assets 以外の解決できない内部リンクは報告だけ。
+
+    門 7(相談の欄がどのページに入るか)は ``ask_placement``。見出しの真値は ``source_docs`` の
+    ``_includes/ask/<lang>.html``(組んだサイトの側には無い。Jekyll は ``_includes`` を配信しない)。
     """
     _refuse_nested(site, source_docs)
     files = walk_files(site)
@@ -794,8 +1012,11 @@ def run_check(site: str, source_docs: str, max_bytes: int, min_pages: int, min_k
     broken_assets = [b for b in broken if b["target"].startswith(ASSETS_PREFIX)]
     gates["gate5_no_broken_asset_links"] = not broken_assets
     gates["gate6_internal_link_ratchet"] = len(broken) <= MAX_BROKEN_INTERNAL_LINKS
+    ask = ask_placement(site, files, source_docs, src_files)
+    gates["gate7_ask_placement"] = ask.pop("ok")
     return {
         **wiring,
+        **ask,
         "site": os.path.abspath(site),
         "html_pages": n_html,
         "strict_references": len(refs),
@@ -867,6 +1088,13 @@ def check_summary(rep: dict) -> str:
         + "".join(f"、`{b['page']}` → `{b['url']}`" for b in rep["broken_asset_links"][:3]) + ")",
         f"- 門 6 解決できない内部リンク {rep['broken_internal_links_count']:,} 件 ≤ "
         f"{MAX_BROKEN_INTERNAL_LINKS:,} 件: {mark[g['gate6_internal_link_ratchet']]}",
+        f"- 門 7 相談の欄がトップページ {len(ASK_TOP_PAGES)} 本(その言語の見出し・head の様式つき)と ViEW の "
+        f"{len(ASK_VIEW_PAGES)} ページにちょうど 1 個ずつ、ほかのページに 0 個(head の様式もトップページだけ): "
+        f"{mark[g['gate7_ask_placement']]}"
+        f"(サイトに在るトップページ {rep['ask_top_pages_found']}/{len(ASK_TOP_PAGES)}・"
+        f"ViEW {rep['ask_view_pages_found']}/{len(ASK_VIEW_PAGES)}、欄 {rep['ask_boxes']:,} 個、"
+        f"ほかのページで欄を持つもの {rep['ask_stray_pages_count']:,} ページ、"
+        f"引っかかったもの {rep['ask_problems_count']:,} 件)",
         f"- 報告だけ: repo にあるが組んだ直後のサイトにも無い assets への参照(Jekyll が配信しない名前)"
         f" {rep['not_built_assets_count']:,} 件",
         f"- 所要 {rep['seconds']:.1f} 秒",
@@ -889,6 +1117,13 @@ def check_summary(rep: dict) -> str:
             lines.append(f"- `{m['page']}` の {m['kind']} `{m['url']}` が無い(`{m['target']}`)")
         for m in rep["baseurl_prefixed_pages"][:100]:
             lines.append(f"- `{m['page']}` に `/fullseye/` 前置の参照 {m['count']} 本(例 `{m['first']}`)")
+        lines.append("")
+    if rep["ask_problems"]:
+        lines.append("### 門 7 に引っかかったもの(ページ: 理由)")
+        for m in rep["ask_problems"][:100]:
+            lines.append(f"- `{m['page']}`: {m['problem']}")
+        if rep["ask_problems_count"] > 100:
+            lines.append(f"- …ほか {rep['ask_problems_count'] - 100:,} 件")
         lines.append("")
     if rep["broken_asset_links"]:
         lines.append("### 門 5: repo にも無い assets への参照(参照元のページ → 参照)")
@@ -935,7 +1170,7 @@ def main(argv=None) -> int:
     n.add_argument("--site", required=True)
     n.add_argument("--out", required=True)
 
-    c = sub.add_parser("check", help="外した後のサイトを検める(厳密な読み方、門 1〜5)")
+    c = sub.add_parser("check", help="外した後のサイトを検める(厳密な読み方、門 1〜7)")
     c.add_argument("--site", required=True)
     c.add_argument("--source-docs", required=True, help="repo の docs(門 1 の真値)")
     c.add_argument("--max-bytes", required=True, type=_positive_int)
@@ -982,6 +1217,10 @@ def main(argv=None) -> int:
                 print(f"WIRING {m['page']} {m['kind']} -> {m['url']} ({m['target']})", file=sys.stderr)
             for m in rep["baseurl_prefixed_pages"]:
                 print(f"BASEURL {m['page']} -> {m['first']}", file=sys.stderr)
+            for m in rep["ask_problems"]:
+                print(f"ASK {m['page']}: {m['problem']}", file=sys.stderr)
+            if rep["ask_problems_count"] > len(rep["ask_problems"]):
+                print(f"ASK …ほか {rep['ask_problems_count'] - len(rep['ask_problems']):,} 件", file=sys.stderr)
             return 1
         return 0
     except SiteError as e:
