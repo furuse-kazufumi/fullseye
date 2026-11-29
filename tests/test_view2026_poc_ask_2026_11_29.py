@@ -448,8 +448,20 @@ globalThis.fetch = function (url, opts) {
   if (mode !== "slow") { return Promise.resolve(res); }
   return new Promise(function (r) { setTimeout(function () { r(res); }, url.indexOf("zzz_other") >= 0 ? 80 : 40); });
 };
+globalThis.location = {search: cfg.search || ""};       // ...?ask=<id> つきで開いたとき
 new Function(script)();
 const tick = function () { return new Promise(function (r) { setTimeout(r, 5); }); };
+async function clickLink(href, mods) {
+  // 「?」をリンクで書いた所(トップページの PoC のリストなど)。題はリンクの名前(aria-label)から説明文(title)を除いて取る
+  const attrs = {href: href, title: "TIP", "aria-label": "TIP: LINKED"};
+  const a = {getAttribute: function (k) { return attrs[k] === undefined ? null : attrs[k]; }, focused: 0,
+             focus: function () { a.focused += 1; },
+             closest: function (sel) { return sel === "a[href]" ? a : null; }};
+  let prevented = false;
+  docListeners.click(Object.assign({target: a, preventDefault() { prevented = true; }}, mods || {}));
+  await tick();
+  return {prevented: prevented, a: a};
+}
 async function click(id) {
   let prevented = false;
   els[id].listeners.click.call(els[id], {preventDefault() { prevented = true; }});
@@ -485,6 +497,33 @@ function state() {
     process.stdout.write(JSON.stringify(out));
     return;
   }
+  if (mode === "deep") {
+    await tick(); await tick();
+    out.deep = state(); out.fetched = fetched.slice();
+    await click("vask-go");
+    out.deepHref = els["vask-go"].href;
+    process.stdout.write(JSON.stringify(out));
+    return;
+  }
+  if (mode === "link") {
+    const site = "https://furuse.work/view2026/more.html";
+    const plain = await clickLink(site + "#a-" + cfg.id);                 // ask の付かないリンクには触らない
+    out.plain = {prevented: plain.prevented, state: state(), fetched: fetched.slice()};
+    const bad = await clickLink(site + "?ask=../x");                       // 台帳の id の形でない
+    out.bad = {prevented: bad.prevented, state: state(), fetched: fetched.slice()};
+    const other = await clickLink(site + "?task=" + cfg.id);               // 似た名前の別の引数
+    out.other = {prevented: other.prevented, fetched: fetched.slice()};
+    const held = await clickLink(site + "?ask=" + cfg.id, {ctrlKey: true}); // 新しいタブで開く操作は邪魔しない
+    out.held = {prevented: held.prevented, state: state(), fetched: fetched.slice()};
+    const hit = await clickLink(site + "?ask=" + cfg.id + "#x");
+    out.hit = {prevented: hit.prevented, state: state(), fetched: fetched.slice()};
+    docListeners.keydown({key: "Escape"});
+    out.hitEsc = {open: els["vask"].open, back: hit.a.focused};
+    const general = await clickLink("https://furuse.work/?ask");
+    out.general = {prevented: general.prevented, state: state(), fetched: fetched.slice()};
+    process.stdout.write(JSON.stringify(out));
+    return;
+  }
   if (mode === "never") {
     await ask(cfg.id, cfg.label);
     out.earlyPrevented = await click("vask-go"); out.earlyMsg = els["vask-msg"].textContent;
@@ -507,8 +546,11 @@ function state() {
     out.tile = state(); out.fetched = fetched.slice();
     await click("vask-go");
     out.tileHref = els["vask-go"].href;
-    await ask(cfg.id, cfg.label, "bare");
-    out.bare = state();
+    fetched.length = 0;
+    const loading = ask(cfg.id, cfg.label, "bare");           // 名前の取れないボタン
+    out.bareEarly = els["vask-poc-name"].textContent;         // 説明が届く前
+    await loading;
+    out.bare = state(); out.bareFetched = fetched.slice();
     await ask(cfg.id, "\u0915".repeat(400), "tile");
     await click("vask-go");
     out.longLabelHref = els["vask-go"].href; out.longLabelCopied = copied[copied.length - 1];
@@ -556,14 +598,15 @@ def _longest(lang: str) -> tuple[dict, str]:
     return e, gen.ask_note(public, e, lang)
 
 
-def _drive(tmp_path, lang: str, mode: str, wait_ms: int | None = None) -> tuple[dict, dict]:
+def _drive(tmp_path, lang: str, mode: str, wait_ms: int | None = None, search: str | None = None) -> tuple[dict, dict]:
     node = shutil.which("node")
     if node is None:
         pytest.skip("node が無い(CI には在る)")
     e, note = _longest(gen.ask_note_lang(lang))
     cfg = {"prompt": gen.ask_prompt(lang), "pocPrompt": gen.ask_poc_prompt(lang), "pocQ": gen.ASK_POC_TEXT[lang]["q"],
            "pocNone": gen.ASK_POC_TEXT[lang]["none"], "note": note, "id": e["id"], "label": e["label"][lang],
-           "index": gen.ask_capability_index(gen.ask_note_lang(lang))}
+           "index": gen.ask_capability_index(gen.ask_note_lang(lang)),
+           "search": "" if search is None else search.replace("{id}", e["id"])}
     script = _script(lang)
     if wait_ms is not None:              # 打ち切りを待つ試験だけ、待ち時間を短くして動かす
         slow = "var WAIT_MS = %d;" % gen.ASK_NOTE_TIMEOUT_MS
@@ -668,6 +711,45 @@ def test_pressing_before_the_description_arrives_waits_and_never_mixes_exhibits(
     assert body in out["slowCopied"] and "OTHER-NOTE" not in out["slowCopied"]
 
 
+def test_a_link_written_as_question_mark_opens_the_box_in_place(tmp_path):
+    """「?」をリンクで書いた所(トップページの PoC のリスト。スクリプトの動かない GitHub・PyPI でも使える形)。
+    公開サイトの中では、ページを移らずその場で欄を開く。ask の付かないリンク・台帳の id の形でない物には触らない。"""
+    cfg, out = _drive(tmp_path, "ja", "link")
+    closed = {"open": False, "pocHidden": True, "leadHidden": False, "name": "", "ph": "PH"}
+    rel = "ask/%s.ja.txt" % cfg["id"]
+    assert out["plain"] == {"prevented": False, "state": closed, "fetched": []}, out["plain"]
+    assert out["bad"] == {"prevented": False, "state": closed, "fetched": []}, out["bad"]
+    assert out["other"] == {"prevented": False, "fetched": []}, out["other"]
+    assert out["held"] == {"prevented": False, "state": closed, "fetched": []}, "Ctrl を押しながらの操作を横取りしている"
+    assert out["hit"]["prevented"] is True and out["hit"]["fetched"] == [rel], out["hit"]
+    assert out["hit"]["state"] == {"open": True, "pocHidden": False, "leadHidden": True, "name": "LINKED", "ph": "POC-PH"}
+    assert out["hitEsc"] == {"open": False, "back": 1}, "Esc のあと、押したリンクへ戻らない"
+    # ask だけのリンク(課題からの相談): 展示を選ばずに欄を開き、索引の写しを読みに行く
+    assert out["general"]["prevented"] is True and out["general"]["fetched"] == [rel, "ask/capabilities.ja.txt"]
+    assert out["general"]["state"] == {"open": True, "pocHidden": True, "leadHidden": False, "name": "", "ph": "PH"}
+
+
+@pytest.mark.parametrize("search, opened", [("?ask={id}", "poc"), ("?x=1&ask={id}&y=2", "poc"), ("?ask", "general"),
+                                            ("?ask=", "general"), ("?ask=../x", None), ("?asking={id}", None),
+                                            ("?task={id}", None), ("", None)])
+def test_a_page_opened_with_ask_in_its_address_opens_the_box(tmp_path, search, opened):
+    """スクリプトの動かない場所(GitHub・PyPI・記事)の「?」は、公開サイトの ...?ask=<id> へのリンク。
+    開いたページの欄が、その展示を選んだ状態で開く。題は説明のテキストの 1 行目(ページにその展示のボタンが無くても分かる)。"""
+    cfg, out = _drive(tmp_path, "ja", "deep", search=search)
+    rel = "ask/%s.ja.txt" % cfg["id"]
+    if opened == "poc":
+        assert out["fetched"] == [rel], out["fetched"]
+        assert out["deep"] == {"open": True, "pocHidden": False, "leadHidden": True, "name": cfg["label"], "ph": "POC-PH"}, out["deep"]
+        assert cfg["note"].split("\n")[0] == cfg["label"], "説明の 1 行目は展示の題(欄に出す題をここから取る)"
+        sent = _sent(out["deepHref"], "https://www.perplexity.ai/search?q=")
+        assert "「%s」" % cfg["label"] in sent and "https://furuse.work/view2026/ask/%s.ja.txt" % cfg["id"] in sent
+    elif opened == "general":
+        assert out["fetched"] == ["ask/capabilities.ja.txt"], out["fetched"]
+        assert out["deep"] == {"open": True, "pocHidden": True, "leadHidden": False, "name": "", "ph": "PH"}, out["deep"]
+    else:
+        assert out["fetched"] == [] and out["deep"]["open"] is False, (search, out["deep"])
+
+
 def test_a_stalled_download_gives_up_and_the_question_still_goes(tmp_path):
     """説明のテキストの応答が来ないとき(失敗でも成功でもない)、待ち時間で打ち切って、説明なしの相談文に切り替える
     (2026-11-29 の独立レビュー: 打ち切りが無く、「読み込んでいます」のまま相談もコピーもできなかった)。"""
@@ -692,13 +774,17 @@ def test_escape_goes_back_to_the_button_that_opened_the_box(tmp_path):
 
 
 def test_a_button_outside_any_card_takes_the_exhibit_name_from_its_own_label(tmp_path):
-    """一覧のタイルと動画の「?」はカードの中に無い。題はボタンの名前から取る(取れなければ id。空にはしない)。"""
+    """一覧のタイルと動画の「?」はカードの中に無い。題はボタンの名前から取る(取れなければ、説明の 1 行目。
+    説明が届くまでは id。空にはしない)。"""
     cfg, out = _drive(tmp_path, "ja", "tile")
     assert out["tile"] == {"open": True, "pocHidden": False, "leadHidden": True, "name": cfg["label"], "ph": "POC-PH"}, out
     assert out["fetched"] == ["ask/%s.ja.txt" % cfg["id"]], out["fetched"]
     sent = _sent(out["tileHref"], "https://www.perplexity.ai/search?q=")
     assert "「%s」" % cfg["label"] in sent and "TIP" not in sent, sent[:200]
-    assert out["bare"]["name"] == cfg["id"], "名前の取れないボタンで題が空になった: %r" % out["bare"]["name"]
+    # 名前の取れないボタン: 題は空にしない。説明が届く前は id、届いたら説明の 1 行目(展示の題)
+    assert out["bareEarly"] == cfg["id"], "名前の取れないボタンで題が空になった: %r" % out["bareEarly"]
+    assert out["bareFetched"] == ["ask/%s.ja.txt" % cfg["id"]]
+    assert out["bare"]["name"] == cfg["note"].split("\n")[0] == cfg["label"], out["bare"]["name"]
     # 長い題は、質問つきの URL の中でだけ切る(コピーする相談文は全文)
     room = gen.ASK_POC_URL_LABEL_MAX
     long_sent = _sent(out["longLabelHref"], "https://www.perplexity.ai/search?q=")

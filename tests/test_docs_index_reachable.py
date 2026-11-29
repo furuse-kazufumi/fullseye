@@ -544,6 +544,17 @@ def test_the_index_tables_are_not_empty_anywhere():
                 ("<!-- poc-index:start -->", "<!-- poc-index:end -->", 20, "PoC 分野"),
                 ("<!-- docmap:start -->", "<!-- docmap:end -->", 65, "文書")):
             blk = s.split(a, 1)[1].split(b, 1)[0]
+            if a == "<!-- poc-index:start -->":
+                # ★2026-11-30: PoC の節は表をやめ、分野ごとの折り畳みリスト(<details>)にした(スマートフォンで
+                # 表が読みにくかった)。分野の数と、中の行の数を数える。形の細かい検査は tests/test_top_page_2026_11_30.py。
+                groups = [l for l in blk.splitlines() if l.startswith('<details class="vpoc">')]
+                items = [l for l in blk.splitlines() if l.startswith("<li>")]
+                assert len(groups) >= floor, (
+                    "%s の %s のリストが %d 分野しかない(床 %d)" % (name, what, len(groups), floor))
+                assert len(items) >= 300, "%s の PoC が %d 本しか載っていない" % (name, len(items))
+                assert not [l for l in items if "<code></code>" in l or "</a> </li>" in l], (
+                    "%s の PoC のリストに、id か名前の無い行がある" % name)
+                continue
             rows = [l for l in blk.splitlines()
                     if l.startswith("| ") and not _re.match(r"^\|[-:\s|]+\|$", l)]
             assert len(rows) >= floor, (

@@ -18,4 +18,11 @@ tools/pages_site.py check の門 4 が見る。repo の側の試験は tests/tes
 <link rel="icon" type="image/png" href="{{ '/assets/img/fullseye_256.png' | relative_url }}" sizes="256x256">
 <link rel="apple-touch-icon" href="{{ '/apple-touch-icon.png' | relative_url }}" sizes="180x180">
 
+{% comment %}
+トップページ(README*.md)の様式: 絵つきの入口・PoC の折り畳みリスト・右下の「?」。
+tools/gen_view2026_pages.py が docs/_includes/ask/head.html に生成する(手で書かない)。
+{% endcomment %}
+{% assign ask_head = page.path | slice: 0, 7 %}
+{% if ask_head == 'README.' %}{% include ask/head.html %}{% endif %}
+
 <!-- end custom head snippets -->

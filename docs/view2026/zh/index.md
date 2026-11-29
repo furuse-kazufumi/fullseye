@@ -73,6 +73,7 @@ li, p, code { overflow-wrap: anywhere; }
 }
 </style>
 
+<a id="videos"></a>
 ## 观看视频
 
 <div class="vg vyt">
@@ -86,6 +87,7 @@ li, p, code { overflow-wrap: anywhere; }
 
 <p><a href="https://www.youtube.com/@puruyan" target="_blank" rel="noopener">查看频道</a></p>
 
+<a id="viewers"></a>
 ## 亲手试试
 
 可以亲手操作论文中的图(手机上也能用)。用标签页切换方法,3-D 视图可拖动旋转。
@@ -373,25 +375,56 @@ body{padding-bottom:72px}
     copy(s);
   });
   if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
-  document.addEventListener("click", function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest("button.vq") : null;
-    if (!b) { return; }
-    var id = b.getAttribute("data-ask") || "";
+  function named(e) {
+    // The accessible name is "<caption>: <name>" and the tooltip is the caption: what is left is the exhibit's name.
+    var tip = e.getAttribute("title") || "", name = e.getAttribute("aria-label") || "";
+    return tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "";
+  }
+  function openFor(id, label, from) {
     if (!/^[a-z0-9_]+$/.test(id)) { return; }
-    var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
-    // A tile or a video has no card heading: its name is the button's accessible name minus the button's own caption.
-    var tip = b.getAttribute("title") || "", name = b.getAttribute("aria-label") || "";
-    var label = head ? head.textContent.replace(/\s+/g, " ").trim() : (tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "");
-    var p = {id: id, label: label || id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
-    opener = b;
+    var p = {id: id, label: label || id, named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    opener = from || null;
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
       p.note = s.split("\n---\n")[0].trim();
+      // Opened through a link that carries only the id: the name is the first line of the description.
+      if (!p.named && p.note) {
+        p.label = p.note.split("\n")[0].trim() || id;
+        if (poc === p && pocName) { pocName.textContent = p.label; }
+      }
       p.loading = false;
       if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
     });
+  }
+  function openGeneral(from) {
+    opener = from || null;
+    setPoc(null);
+    box.open = true;
+    q.focus();
+    wantIndex();
+  }
+  function askOf(href) {
+    // "...?ask=<id>" asks about one exhibit, a bare "...?ask" opens the box. Anything else is not ours.
+    var m = /[?&]ask(?:=([a-z0-9_]*))?(?:[&#]|$)/.exec(href || "");
+    return m ? {id: m[1] || ""} : null;
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target : null;
+    if (!t) { return; }
+    var b = t.closest("button.vq"), a = b ? null : t.closest("a[href]");
+    if (b) {
+      var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
+      // A tile or a video has no card heading: take the name from the button itself.
+      openFor(b.getAttribute("data-ask") || "", head ? head.textContent.replace(/\s+/g, " ").trim() : named(b), b);
+      return;
+    }
+    // A "?" written as a plain link works where scripts do not run (GitHub, PyPI, articles). On this site it opens the box in place.
+    var k = a ? askOf(a.getAttribute("href")) : null;
+    if (!k || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) { return; }
+    ev.preventDefault();
+    if (k.id) { openFor(k.id, named(a), a); } else { openGeneral(a); }
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
@@ -405,5 +438,14 @@ body{padding-bottom:72px}
   });
   var own = box.querySelector("summary");
   if (own && own.addEventListener) { own.addEventListener("click", function () { opener = null; }); }
+  // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
+  (function () {
+    var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");
+    if (!k) { return; }
+    if (!k.id) { openGeneral(null); return; }
+    var b = document.querySelector ? document.querySelector('button.vq[data-ask="' + k.id + '"]') : null;
+    if (b && b.scrollIntoView) { b.scrollIntoView({block: "center"}); }
+    if (b && b.click) { b.click(); } else { openFor(k.id, "", null); }
+  })();
 })();
 </script>

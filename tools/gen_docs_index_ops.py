@@ -32,37 +32,43 @@ START, END = "<!-- ops-index:start -->", "<!-- ops-index:end -->"
 PSTART, PEND = "<!-- poc-index:start -->", "<!-- poc-index:end -->"
 GH = "https://github.com/furuse-kazufumi/fullseye/blob/master/examples/%s.py"
 
-#: 言語 -> (節題, 導入文, 表の見出し 2 つ)
+#: 言語 -> (節題, 導入文, 表の見出し 2 つ(2026-11-30 から未使用。表をやめて折り畳みリストにした), 開き方の 1 文)
 POC_L10N = {
     "": ("PoC シリーズ — 真値つきで実問題を解いた {n} 本",
          "どれも**真値を閉形式か合成で厳密に持ち、ゼロ点(何もしない場合)を必ず併記**"
          "します。壊れ方は 1 つの指標に畳まず別々に数え、原因は対照群で分けます。"
          "全文と実行手順は [examples/README.md](../examples/README.md)。",
-         ("分野", "PoC と、そこで分かったこと")),
+         ("分野", "PoC と、そこで分かったこと"),
+         "分野を押すと開きます。"),
     "en": ("PoC series — {n} real problems solved against a ground truth",
            "Every one carries a closed-form or synthetic ground truth and a null "
            "model. Failure modes are counted separately, never folded into one "
            "number, and causes are separated with a control group. Full list: "
            "[examples/README.md](../examples/README.md).",
-           ("field", "PoC and what it showed")),
+           ("field", "PoC and what it showed"),
+           "Press a field to open it."),
     "zh": ("PoC 系列 — 带真值求解的 {n} 个实际问题",
            "每一个都具有闭式或合成的真值，并必定附带零点(什么都不做)。失败模式分开计数，"
            "原因用对照组区分。完整列表: [examples/README.md](../examples/README.md)。",
-           ("领域", "PoC 与其结论")),
+           ("领域", "PoC 与其结论"),
+           "点按领域即可展开。"),
     "tw": ("PoC 系列 — 帶真值求解的 {n} 個實際問題",
            "每一個都具有閉式或合成的真值，並必定附上零點(什麼都不做)。失敗方式分開計數，"
            "原因以對照組區分。完整列表: [examples/README.md](../examples/README.md)。",
-           ("領域", "PoC 與其結論")),
+           ("領域", "PoC 與其結論"),
+           "點按領域即可展開。"),
     "ko": ("PoC 시리즈 — 참값을 두고 푼 실제 문제 {n}건",
            "모두 닫힌 형태 또는 합성으로 엄밀한 참값을 가지며, 제로 포인트(아무것도 하지 "
            "않는 경우)를 반드시 함께 적습니다. 전체 목록: "
            "[examples/README.md](../examples/README.md).",
-           ("분야", "PoC와 알아낸 것")),
+           ("분야", "PoC와 알아낸 것"),
+           "분야를 누르면 펼쳐집니다."),
     "de": ("PoC-Serie — {n} reale Aufgaben mit Grundwahrheit",
            "Jede hat eine geschlossene oder synthetische Grundwahrheit und ein "
            "Nullmodell. Fehlerarten werden getrennt gezählt. Vollständige Liste: "
            "[examples/README.md](../examples/README.md).",
-           ("Feld", "PoC und Befund"))}
+           ("Feld", "PoC und Befund"),
+           "Ein Feld antippen, um es zu öffnen.")}
 
 TASK_L = {"metrology": ("計測", "metrology"), "diagnostics": ("診断", "diagnostics"),
           "photometry": ("測光", "photometry"), "imaging_quality": ("撮像品質", "imaging quality"),
@@ -75,7 +81,141 @@ TASK_L = {"metrology": ("計測", "metrology"), "diagnostics": ("診断", "diagn
           "terrain": ("地形", "terrain"), "tomography": ("断層", "tomography"),
           "color": ("色", "colour"), "rectification": ("正対化", "rectification"),
           "vibration": ("振動", "vibration"), "ranging": ("測距", "ranging"),
-          "appearance": ("見え方", "appearance")}
+          "appearance": ("見え方", "appearance"),
+          # ★2026-11-30: 訳の無い分野は、台帳のキー(imgmetrics など)がそのままトップページに出ていた。
+          "imgmetrics": ("総合・そのほか", "mixed / other"), "optics_sensing": ("光学・センシング", "optics and sensing"),
+          "analysis": ("解析・数理", "analysis"), "inspection": ("検査", "inspection"),
+          "tomography_3d": ("断層・3-D", "tomography / 3-D"), "detection": ("検出", "detection"),
+          "visualization": ("可視化", "visualization"), "perception_templates": ("知覚の型", "perception templates"),
+          "optics": ("光学", "optics"), "verification": ("検証", "verification"),
+          "shape_descriptors": ("形の記述", "shape descriptors"), "signal_processing": ("信号処理", "signal processing"),
+          "tracking": ("追跡", "tracking"), "fileio": ("ファイル入出力", "file I/O"), "space": ("宇宙", "space")}
+
+#: ViEW2026 のページの生成物(tools/gen_view2026_pages.py と tools/gen_view2026_thumbs.py が書く)。トップページは
+#: これを借りる: 説明のテキスト(AI に読ませる小さな 1 枚)が在る PoC のリンクにだけ ``data-ask`` を付け(公開サイトでは
+#: そこに小さな「?」が出る)、小さな絵を添える。説明の無い PoC(ViEW で取り下げた物など)は、絵も「?」も出さない。
+VIEW = os.path.join(_ROOT, "docs", "view2026")
+VIEW_SITE = "https://furuse.work/view2026/"
+SSTART, SEND = "<!-- showcase:start -->", "<!-- showcase:end -->"
+#: 言語 -> ViEW のページの言語(README の言語コード "" は ja)。
+VIEW_LANG = {"": "ja", "en": "en", "zh": "zh", "tw": "tw", "ko": "ko", "de": "de"}
+#: 入口の「動画で見る」の題(tools/gen_view2026_pages.py の VIDEO_TEXT と同じ文。試験が一致を見る)。
+VIDEO_H = {"ja": "動画で見る", "en": "Watch the videos", "zh": "观看视频", "tw": "觀看影片", "ko": "동영상으로 보기",
+           "de": "Videos ansehen"}
+#: 入口の 4 枚目(絵だけの一覧)に使う絵。
+ALL_CARD_IMG = "poc_flybrain_pointcloud"
+#: 「?」のリンク(小さな絵つき)。GitHub・PyPI・記事ではスクリプトが動かないので、ボタンでなくリンクで書く。
+#: 行き先は公開サイトの ``…?ask=<id>``(開いたページの欄が、その展示を選んだ状態で開く)。公開サイトの中では、
+#: 欄のスクリプトがページを移らずその場で開く。文言は tools/gen_view2026_pages.py の ASK_POC_TEXT / ASK_TEXT と
+#: 同じ文(試験が一致を見る)。
+ASK_ICON = "assets/img/ask.svg"
+ASK_BTN = {"ja": "この展示を AI に聞く", "en": "Ask an AI about this exhibit", "zh": "向 AI 询问这个展示",
+           "tw": "向 AI 詢問這個展示", "ko": "이 전시를 AI에게 묻기", "de": "Eine KI zu diesem Exponat fragen"}
+ASK_H = {"ja": "AI に相談する", "en": "Ask an AI", "zh": "向 AI 咨询", "tw": "向 AI 諮詢", "ko": "AI에게 상담하기",
+         "de": "Eine KI fragen"}
+TOP_SITE = "https://furuse.work/"
+
+
+def _top_url(lang: str, tail: str = "") -> str:
+    """その言語のトップページ(公開サイト)。"""
+    return TOP_SITE + ("" if lang == "" else "README.%s.html" % lang) + tail
+
+
+def _ask_link(lang: str, pid: str, name: str) -> str:
+    """PoC 1 本の「?」のリンク。*name* は HTML エスケープ前の名前。"""
+    import html as _html
+    btn = ASK_BTN[VIEW_LANG[lang]]
+    return ('<a class="vqa" href="%s" title="%s" aria-label="%s"><img src="%s" alt="?" width="20" height="20"></a>'
+            % (_view_url(lang, "more.html?ask=" + pid), _html.escape(btn, quote=True),
+               _html.escape("%s: %s" % (btn, name), quote=True), ASK_ICON))
+
+
+_NOTE_CACHE: dict = {}
+
+
+def _has_note(pid: str) -> bool:
+    """その PoC の説明のテキスト(ja と en)が公開されているか。開いて確かめる(在るだけの空ファイルを数えない。
+    開くので、tools/regen_all.py の実測にも「ViEW の生成器の出力を読む」と出る —— 順序の門が効く)。"""
+    if pid not in _NOTE_CACHE:
+        ok = True
+        for x in ("ja", "en"):
+            try:
+                with io.open(os.path.join(VIEW, "ask", "%s.%s.txt" % (pid, x)), encoding="utf-8") as f:
+                    ok = ok and bool(f.read(1))
+            except OSError:
+                ok = False
+        _NOTE_CACHE[pid] = ok
+    return _NOTE_CACHE[pid]
+
+
+def _view_url(lang: str, tail: str = "") -> str:
+    v = VIEW_LANG[lang]
+    return VIEW_SITE + ("" if v == "ja" else v + "/") + tail
+
+
+def _view_anchor(pid: str) -> str:
+    """おまけページの展示の詳細の錨(tools/gen_view2026_pages.py の ``_anchor`` と同じ。試験が一致を見る)。"""
+    return "d-" + pid.replace("_", "-")
+
+
+def _view_data() -> tuple:
+    import json
+    with io.open(os.path.join(VIEW, "exhibits.json"), encoding="utf-8") as f:
+        data = json.load(f)
+    with io.open(os.path.join(VIEW, "youtube_videos.json"), encoding="utf-8") as f:
+        videos = json.load(f)
+    return data, videos
+
+
+def _thumb(pid: str) -> str:
+    """ViEW の表紙用の絵(docs/ からの相対)。無ければ生成を止める(空のタイルを出さない)。"""
+    rel = "view2026/thumbs/%s.jpg" % pid
+    if not os.path.isfile(os.path.join(_ROOT, "docs", rel)):
+        raise RuntimeError("トップページの入口に使う絵が無い: docs/%s" % rel)
+    return rel
+
+
+def build_showcase(lang: str = "") -> str:
+    """トップページの冒頭に置く、絵つきの入口 4 枚と、見どころ(ViEW の目玉の展示)のタイル。
+
+    ★2026-11-30(作者、スマートフォンで見て): 「トップページより ViEW2026 向けページの方がかなり完成度高い」
+    「トップページも画像いっぱい欲しくなる」「親切さが大事」。それまでは冒頭の動く絵の後、すぐ表が続いていた。
+    文言は ViEW の台帳(exhibits.json)の 8 言語の文をそのまま使う(新しく訳さない)。表で書くのは、GitHub 上では
+    普通の表として並ぶから。公開サイトでは様式(共通レイアウトが差し込む)が格子に変える。リンクは公開サイトの
+    絶対 URL(GitHub 上で見ても、公開サイトで見ても同じ所へ行く)。
+    """
+    import html as _html
+    data, videos = _view_data()
+    v = VIEW_LANG[lang]
+    shown = [e for e in data["exhibits"] if _has_note(e["id"])]          # 説明の在る展示だけ(取り下げを出さない)
+    video = next(r for r in videos["videos"] if r["language"] == "all" and _has_note(r["exhibit_id"]))
+    viewer = next(i for i in data["viewers"]["main_ids"] if _has_note(i))
+    if not _has_note(ALL_CARD_IMG):
+        raise RuntimeError("入口の 4 枚目の絵の展示が公開されていない: %s" % ALL_CARD_IMG)
+    cards = [(_view_url(lang), _thumb("fullseye_intro"), "Fullseye — ViEW2026"),
+             (_view_url(lang, "#videos"), _thumb(video["exhibit_id"]), VIDEO_H[v]),
+             (_view_url(lang, "#viewers"), _thumb(viewer), data["viewers"]["h"][v]),
+             (_view_url(lang, "more.html#vall-heading"), "view2026/thumbs/all/%s.jpg" % ALL_CARD_IMG,
+              data["ui"]["h_all"][v])]
+    out = [SSTART, "", '<table class="vent"><tr>']
+    out += ['<td align="center" width="25%%"><a href="%s"><img src="%s" alt="" width="200" height="200"><br><b>%s</b></a></td>'
+            % (url, img, _html.escape(title, quote=False)) for url, img, title in cards]
+    # 課題からの相談(右下の「?」と同じ欄)への入口。リンクなので GitHub 上でも使える(公開サイトのトップページで欄が開く)
+    out += ["</tr></table>", "",
+            '<p class="vaskline"><a href="%s"><img src="%s" alt="?" width="20" height="20"> %s</a></p>'
+            % (_top_url(lang, "?ask"), ASK_ICON, _html.escape(ASK_H[v], quote=False)), "",
+            "## " + data["ui"]["h_highlights"][v], "", '<table class="vhl">']
+    rows = [e for e in shown if e.get("tier") == "showcase"]
+    if len(rows) < 8:
+        raise RuntimeError("見どころの展示が %d 本しか無い(台帳の tier か、説明のテキストの生成を確かめること)" % len(rows))
+    for i in range(0, len(rows), 4):
+        out.append("<tr>")
+        out += ['<td align="center" width="25%%"><a href="%s"><img src="%s" alt="" width="160" height="160" loading="lazy">'
+                '<br>%s</a></td>' % (_view_url(lang, "more.html#" + _view_anchor(e["id"])), _thumb(e["id"]),
+                                     _html.escape(e["label"][v], quote=False)) for e in rows[i:i + 4]]
+        out.append("</tr>")
+    out += ["</table>", "", SEND]
+    return chr(10).join(out)
 
 
 #: 展示の字幕(`docs/articles/exhibits/poc_captions.json`)。ja/en の題を持つ。
@@ -115,26 +255,47 @@ def _poc_name(rec, lang: str) -> str:
     return rec["name"] + " _(ja)_"
 
 
+def _poc_item(rec, lang: str) -> str:
+    """折り畳みリストの 1 行(素の HTML): 小さな絵 + id + 名前 + 「?」のリンク。
+    絵と「?」は、説明のテキストが在る PoC にだけ付ける(説明の無い PoC を AI に聞かせない)。"""
+    import html as _html
+    plain = _poc_name(rec, lang)
+    mark = " _(ja)_"                      # 生の HTML の中では Markdown の斜体が効かない。HTML の印に替える
+    tail = " <em>(ja)</em>" if plain.endswith(mark) else ""
+    plain = plain[:-len(mark)] if tail else plain
+    pid, img, ask = rec["id"], "", ""
+    if _has_note(pid):
+        ask = " " + _ask_link(lang, pid, plain)
+        if os.path.isfile(os.path.join(VIEW, "thumbs", "all", pid + ".jpg")):
+            img = '<img src="view2026/thumbs/all/%s.jpg" alt="" width="64" height="64" loading="lazy"> ' % pid
+    return '<li><a href="%s">%s<code>%s</code></a> %s%s%s</li>' % (
+        GH % pid, img, pid, _html.escape(plain, quote=False), tail, ask)
+
+
 def build_poc(lang: str = "") -> str:
+    """トップページの PoC の節。分野ごとの折り畳みリスト(``<details>``)。
+
+    ★2026-11-30(作者、スマートフォンで見て): 「表がサイズ的に見づらい。折り畳みできるリスト化をした方がいい」
+    「PoC ごとに小さい「?」マークがあるといい」。それまでは 2 列の表で、1 つのセルに最大 75 本を ``<br>`` で
+    並べていた。素の HTML だけで書く(このページは GitHub 上でも表示され、そこでは button / style / script が
+    落ちる)。途中に空行を置かない(GitHub は空行で HTML の塊を終え、残りを Markdown として読む)。
+    小さな「?」は、絵つきのリンク(``_ask_link``)。GitHub 上では公開サイトへ飛び、公開サイトの中ではその場で欄が開く。
+    """
     import examples2d as EX
 
-    title, intro, cols = POC_L10N[lang]
+    title, intro, _cols, how = POC_L10N[lang]
     pocs = [r for r in EX.EXAMPLES if r["id"].startswith("poc_")]
     by = {}
     for r in pocs:
         by.setdefault(r["task"], []).append(r)
-    out = [PSTART, "", "## " + title.format(n=len(pocs)), "", intro, "",
-           "| %s | %s |" % cols, "|---|---|"]
+    out = [PSTART, "", "## " + title.format(n=len(pocs)), "", intro + " " + how, ""]
     for t in sorted(by, key=lambda k: (-len(by[k]), k)):
         ja, en = TASK_L.get(t, (t, t))
         label = ja if lang == "" else en
-        items = []
-        for r in sorted(by[t], key=lambda x: x["id"]):
-            items.append("[**%s**](%s) — %s" % (r["name"], GH % r["id"], r["name"]))
-        cell = "<br>".join("[`%s`](%s) %s" % (r["id"], GH % r["id"], _poc_name(r, lang))
-                           for r in sorted(by[t], key=lambda x: x["id"]))
-        out.append("| %s (%d) | %s |" % (label, len(by[t]), cell))
-    out += ["", PEND]
+        out += ['<details class="vpoc"><summary><b>%s</b> (%d)</summary>' % (label, len(by[t])), "<ul>"]
+        out += [_poc_item(r, lang) for r in sorted(by[t], key=lambda x: x["id"])]
+        out += ["</ul>", "</details>", ""]
+    out += [PEND]
     return chr(10).join(out)
 
 #: 言語 → (節題, 導入文, 表の見出し 3 つ, 検索の案内)
@@ -766,6 +927,17 @@ def main() -> int:
         s = io.open(p, encoding="utf-8").read()
         block = build(lang)
         pblock = build_poc(lang)
+        sblock = build_showcase(lang)
+        if SSTART in s and SEND in s:
+            h0, r0 = s.split(SSTART, 1)
+            s = h0 + sblock + r0.split(SEND, 1)[1]
+        else:
+            # 初回: 冒頭の動く絵(fullseye_hero.gif)と、その説明の段落の後ろ
+            ls = s.split(chr(10))
+            i0 = next(k for k, line in enumerate(ls) if "articles/assets/fullseye_hero.gif" in line)
+            j0 = next(k for k in range(i0 + 1, len(ls)) if ls[k].startswith("*") and ls[k].rstrip().endswith("*"))
+            ls[j0 + 1:j0 + 1] = [""] + sblock.split(chr(10))
+            s = chr(10).join(ls)
         if PSTART in s and PEND in s:
             h2, r2 = s.split(PSTART, 1)
             s = h2 + pblock + r2.split(PEND, 1)[1]
@@ -787,7 +959,7 @@ def main() -> int:
         else:
             s = s.rstrip() + chr(10) * 2 + dblock + chr(10)
         io.open(p, "w", encoding="utf-8", newline=chr(10)).write(s)
-        print("wrote ops+poc+docmap ->", name)
+        print("wrote showcase+ops+poc+docmap ->", name)
     write_articles()
     return 0
 
