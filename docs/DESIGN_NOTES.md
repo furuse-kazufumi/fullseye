@@ -3450,6 +3450,7 @@
 ## `tests/test_studio_logic.py`
 
 - **L24** — ★旧 setDefaultFormat 方式は Studio の QSettings(org, app) に効かなかった。 本体の入口 studio._settings() を ini に向ける(session 全体)。
+- **L284** — ★2026-11-30: この試験は「つまみを動かし、確定を待つタイマーが切れる前に Undo する」場面を作る。待ち時間は 160 ms(studio.KNOB_DEBOUNCE_MS)。遅い機械では、つまみを動かした中の描画と processEvents の間に 160 ms が過ぎて タイマーが先に切れる。すると変更が Undo の山に確定してから Undo することになり、山は undo0 - 1 でなく undo0 に戻る。 master の全量の CI で 2 回続けて赤になった(py3.12 と py3.14 の片 3、``assert 1 == (1 - 1)``)。手元でも つまみを動かした後に 0.3 秒待たせると同じ形で落ちる。本体の誤りではなく、試験が場面を作り損ねていた。 この試験の間だけ待ち時間を十分に長くして、Undo の直前にタイマーが動いていること(= 試験したい場面)を確かめる。
 
 ## `tests/test_studio_ops_browser.py`
 
