@@ -175,6 +175,7 @@ def test_the_assets_are_current_one_script_per_language_and_one_stylesheet():
     assert V.ASK_ASSET_DIR == DOCS / "assets" / "ask"
     assert set(V.ASK_ASSET_DIR.iterdir()) == want, "読み込む物に過不足がある —— py -3.11 tools/gen_view2026_pages.py"
     assert set(assets) <= set(V.ask_includes()), "生成と --check の対象に入っている"
+    assert assets
     for path, text in assets.items():
         assert path.read_bytes().decode("utf-8") == text, "%s が古い —— py -3.11 tools/gen_view2026_pages.py" % path.name
         assert not text.startswith("---"), "%s: 先頭が --- だと Jekyll が front matter と読む" % path.name

@@ -1663,6 +1663,7 @@ def test_gate7_ops_fails_when_the_layout_branch_is_lost_or_applies_everywhere(tm
     rep = _gate7(site, docs)
     probs = _ask_problems(rep)
     assert n == N_MOCK_PAGES and len(probs) == n and not rep["ok"]
+    assert probs
     assert all(v == [ASK_LOADS] for v in probs.values())
 
 
