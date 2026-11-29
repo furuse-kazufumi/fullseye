@@ -1,0 +1,13 @@
+系外惑星の通過
+
+系外惑星トランジットを開口測光で取り出す ―― 深さと継続時間は別々に壊れる
+
+説明: 合成星野 240 枚に目標星だけ 10 ppt の周辺減光つきトランジットを仕込み、透明度変動・副画素ドリフト・フラット不均一・光子雑音を別々の乱数で載せて、fullseye の star_detect → frame_align → aperture_photometry で光度曲線を取り出す。ゼロ点(目標星の開口積分)は雲で深さ +72 ppt に壊れ、比較星との比なら -0.13 ppt / T14 -0.9 fr。比較星の選び方で残差 rms は 1.91〜11.43 ppt(6.0 倍)、逆分散重みは生の分散で決めると雲に騙されて単純和より 1.52 倍悪い。開口 1σ の崖は予想した重心誤差ではなく op の開口マスクの階段(supersample=8、不動の星で理論比 1.69 → 32 で 0.93)。検出限界 SNR=5 は暦既知で実測 1.48 / 理論 1.45 ppt、暦未知は 2.0 ppt で深さより先に継続時間が壊れる。ドリフト 2 px とフラット 3 % は単独で 0.16 / 0.08 ppt だが掛け算で 0.94 ppt、4 px で 2.97 ppt(真値の 30 %)の偽の深さ。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_exoplanet_transit.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_exoplanet_transit.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_exoplanet_transit.py
+
+---
+これは Fullseye の ViEW2026 の展示「系外惑星の通過」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-exoplanet-transit)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

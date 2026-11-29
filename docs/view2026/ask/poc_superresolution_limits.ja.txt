@@ -1,0 +1,13 @@
+超解像の限界
+
+超解像は情報を増やすのか ―― 真値を持ったまま縮小して、戻して、数える
+
+説明: 真値を縮小して観測を作り、単一画像拡大・逆投影・drizzle を分解能の列で採点した図。単一画像の拡大は bicubic のゼロ点を最大 +0.036 dB しか上回れない。副画素ずれのある 16 枚の drizzle は標本化不足の条件で +13.96 dB、ナイキスト超えの周期 6 の変調度が 0.03 → 0.38 に立ち上がる。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_superresolution_limits.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_superresolution_limits.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_superresolution_limits.py
+
+---
+これは Fullseye の ViEW2026 の展示「超解像の限界」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-superresolution-limits)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

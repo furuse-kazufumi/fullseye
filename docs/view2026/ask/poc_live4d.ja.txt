@@ -1,0 +1,12 @@
+生体の 3D+t
+
+生きている組織の 3D+t を古典手法だけで短い 3D 動画像に ―― 増幅・流れ・補間・高さ場、全部に真値
+
+説明: 動画生成 AI は「もっともらしい動き」を発明する。新族 live4d(14 op、numpy + scipy のみ、新語は volseq = 体積の時系列 (T, Z, Y, X) の 1 つ)は内容を発明しない代わりに、実在する動きを見える形にする 4 つの道を用意し、どれも真値つきの合成系列で数字に固定した。(1) 増幅: 半径が 0.1 voxel(目に見えない)だけ拍動する殻を volseq_magnify_motion(Wu らの Eulerian 線形拡大の 3 次元版)で 8 倍にすると、読み取った半径の振幅は 7.89 倍、周期は不変。(2) 流れ: 既知の速さ ±0.75 voxel/frame で分かれる 2 つの塊の変位場(vol_flow_3d、3 次元 Lucas–Kanade)は勾配のある場所で +0.776 / −0.776、軌跡(volseq_pathline_render)は時刻の色で 1 枚の立体になる。(3) 補間: 2 倍のレートで作った系列を半分に間引いて volseq_interpolate_flow で埋めると、1 コマの動きが塊の大きさの 2 倍のとき抜いた真のフレームとの RMSE は 0.0016(線形ブレンドは 0.0207)—— ただし動きが約 0.8 σ より小さい領域ではブレンドで足り、warp の再標本化が少し損をする(正直に図にした)。(4) 高さ場: 焦点掃引の時系列(動く山)から focus_sweep_height_video が起こした高さは真値と RMSE 0.31 枚。Cell Tracking Challenge の生きた細胞の 3D+t(Fluo-N3DH-CHO、生データは commit しない)も同じ経路で回る。
+
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_live4d.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_live4d.py
+
+---
+これは Fullseye の ViEW2026 の展示「生体の 3D+t」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-live4d)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

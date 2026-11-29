@@ -1,0 +1,15 @@
+顕微鏡の粒子径分布
+
+薬学向け顕微鏡粒径 ―― 端と重なりを黙って1粒にせず、3基準と校正来歴を残す
+
+端で切れた粒子と重なった粒子を一粒として数えると、顕微鏡の粒度分布が変わる。合成真値では最大誤差 0.165 px を確かめた。採否理由と三つの基準を校正来歴とともに残す。
+
+説明: ステージミクロメータ、孤立円・楕円、低コントラスト、重なり、端切れを同じ合成画像に置き、真値と分割結果を比べた。孤立粒子の面積相当径の最大誤差は 0.165 px、端の1粒は理由付きで除外し、分割済みの重なり2粒を記録した。個数基準と体積基準のD50は 17.428 µm と 18.064 µm で別系列であり、レーザー回折と同一視しない。尺度 0.500000 ± 0.002500 µm/px を径と分位点へ伝播し、校正記録と粒子表のSHA-256を保存する。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_compendial_particle_microscopy.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_compendial_particle_microscopy.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_compendial_particle_microscopy.py
+
+---
+これは Fullseye の ViEW2026 の展示「顕微鏡の粒子径分布」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-compendial-particle-microscopy)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

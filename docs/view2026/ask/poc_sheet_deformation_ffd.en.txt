@@ -1,0 +1,11 @@
+FFD Tracks Sheet Deformation to 0.025 px, but Barcodes and Blank Margins Leave the Field Undetermined
+
+Description: A sheet with five regions (a dot grid, text, a crosshatch, a barcode of vertical bars only, and a blank margin) is deformed by a known field of two bumps and a stretch, up to 3.279 px. Over the three regions with two-directional texture, the mean EPE is 0.025 px for register_ffd, 0.125 px for the existing demons and 1.226 px for affine ECC. Because of the aperture problem, the barcode's dy error of 0.805 px is 25.2 times its dx error of 0.032 px, and the margin's median EPE of 1.321 px is 69.1 times that of the textured regions. For a wrinkle of wavelength 24 px, grids of 8, 12 and 16 px give 0.062, 0.329 and 0.505 px. With the bending penalty alone the estimate in the margin swings up to 34.26 px against a true amplitude of 1.5 px; membrane_weight = 0.1 holds it to 3.59 px at the cost of accuracy in the textured regions, so the default stays bending-only. registration_to_flow2d → piv_flow_magnitude gives a maximum of 3.291 px against the true 3.279 px.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_sheet_deformation_ffd.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_sheet_deformation_ffd.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_sheet_deformation_ffd.py
+
+---
+This is the description of the exhibit "FFD Tracks Sheet Deformation to 0.025 px, but Barcodes and Blank Margins Leave the Field Undetermined" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-sheet-deformation-ffd).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

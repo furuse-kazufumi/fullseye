@@ -173,7 +173,10 @@ def test_what_the_visitor_types_never_becomes_markup_and_is_not_sent_anywhere(la
         assert bad not in js and bad not in box, (lang, bad)
     assert 'replace("{q}", function' in js, "%s: 課題の文中の $& が置換の記号として解釈される" % lang
     # 読みに行くのは展示の説明のテキスト 1 種だけ。行き先は台帳の id(英小文字・数字・_ だけ)から作り、書いた文は載せない。
-    assert js.count("fetch(") == 1 and 'fetch(NOTES + name + "." + NOTE_LANG + ".txt")' in js, lang
+    # 2 つ目の引数は、応答が来ないときに打ち切るための合図だけ(送る中身も、送り方の指定も無い)。
+    assert js.count("fetch(") == 1, lang
+    assert 'fetch(NOTES + name + "." + NOTE_LANG + ".txt", ctl ? {signal: ctl.signal} : undefined)' in js, lang
+    assert "method:" not in js and "body:" not in js and "headers:" not in js, lang
     assert sorted(re.findall(r"\bload\(([^)]*)\)", js)) == ['"capabilities"', "id", "name"], "読みに行く先が増えた"
     assert 'if (!/^[a-z0-9_]+$/.test(id)) { return; }' in js, lang
     assert "textContent" in js

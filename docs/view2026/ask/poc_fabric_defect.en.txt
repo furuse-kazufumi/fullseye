@@ -1,0 +1,17 @@
+Fabric defects
+
+360 Real Fabric Defects — The Same Detector Scores an AUC of 0.56 or 0.66 Depending on How It Is Counted
+
+Real fabric defects are scored against the supplied masks to compare textbook detectors for weave flaws. Counting only the core of the wide masks raises the same detector to an AUC of 0.66. Removing low frequencies erases painted mura, but on real defects the drop is much smaller.
+
+Description: Three defect classes (thread break, stain, dim patch) buried in a weave of period 8 px, with the detector's score map and per-class ROC (true-positive versus false-positive curve) curves side by side. The everyday recipe 'notch out the grid, remove low frequencies' pools to an AUC of 0.8113 and looks like a pass, but the dim-patch class alone scores 0.4746, worse than chance. The one line that removes low frequencies was deleting the defect along with the lighting; drop it and the class recovers to 0.9998. On 360 real defects from public line-scan fabric images (RAW-FABRID, CC BY 4.0), the lattice-only AUC is 0.56 when every mask pixel counts and 0.66 when only the mask core counts. The zero point has its sign inverted (0.72 when flipped, a choice made after seeing the result, so it is not used to rank the detectors). Adding the low-frequency cut lowers the core AUC by 0.10 on average (worse for 290 of 360), the same direction as the synthetic result but much smaller; the 0.96 → 0.50 figure holds only for mura painted onto the real fabric.
+
+Caption of the gallery figure: Real defects from the public RAW-FABRID set (Mendeley Data, CC BY 4.0, line-scan, 4 px/mm), 360 of them, scored against the supplied masks (orange). The masks are wider than the defects (median 16 px), so the lattice-only AUC is 0.56 when every mask pixel counts and 0.66 when only the mask core counts. Core scoring drops the 6 px just outside the mask from the negatives, so it leans lenient; 0.66 is not the true value. Top: the defect closest to the median AUC; bottom: the largest dark defect.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_fabric_defect.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_fabric_defect.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_fabric_defect.py
+
+---
+This is the description of the exhibit "Fabric defects" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-fabric-defect).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

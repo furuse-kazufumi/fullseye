@@ -1,0 +1,13 @@
+微小振動の拡大
+
+構造物の微小振動を映像から測る ―― モーション拡大は「測る」役に立つのか
+
+説明: 既知振幅 0.02 px・3.7 Hz の振動を合成し、モーション拡大が測定に効くかを見た図。拡大率 α = 200 まで機械精度で厳密。だが拡大は測定精度を良くしない ―― 位相を α 倍すると雑音も α 倍。片持ち梁では位相相関が 0.30 と 0.00 px の面積平均 0.15 px という、どこにも存在しない数を返す。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_motion_magnification.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_motion_magnification.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_motion_magnification.py
+
+---
+これは Fullseye の ViEW2026 の展示「微小振動の拡大」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-motion-magnification)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,13 @@
+積層の反り
+
+積層の反りは層の履歴が決める —— 均した面積は置き場所を捨てる
+
+説明: 1 層あたり一定の収縮ひずみを仕込んだ合成形状 7 つを層に切り、断面積の履歴だけから梁の閉形式で反りを予測して、層を 1 枚ずつ生やす有限要素の実測と突き合わせた。最終形状だけを見る予測器は原理的にゼロ(2.712e-21)を返し、履歴の閉形式は 7 形状中 4 形状で 0.4 % 以内に当たるが、面積を長さ方向に均した瞬間に「どこに置いたか」が消える。層面積の履歴が 1 mm^2 も違わない三つ子でたわみは 0.4109 / 0.3809 / 0.3271 mm と 26 % 開き、基板を引き剥がす力に至っては 11.8 対 573.5 N の 48 倍違って合否まで割れた。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_print_warpage_risk.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_print_warpage_risk.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_print_warpage_risk.py
+
+---
+これは Fullseye の ViEW2026 の展示「積層の反り」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-print-warpage-risk)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

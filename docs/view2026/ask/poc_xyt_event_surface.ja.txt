@@ -1,0 +1,15 @@
+到達時刻面
+
+到達時刻面を (x, y, t) の等値面として取り出す
+
+説明: 点源から広がる波面の到達時刻面を (x, y, t) 体積の等値面として取り出した図。ゼロ点(初めて超えたフレーム番号)の偏りは Δt/2 で枚数では消えず、線形補間で 27 倍(0.0209 ms)。放物線補間は線形に負け、しきい値がガウス波形の変曲点 θ = 0.6065 にあるとき線形が最良(3.8 倍差)。
+
+展示館の図の説明: 主図の左は3 ms時点までの直近1 ms（移動量5.9 px）だけを表示し、移動縁の疎なONイベントを橙、OFFイベントを水色、無イベントを灰色で分ける。中央は時刻面、右は全期間の累積数。到達時刻動画は171フレーム、624×586、20 fps。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_xyt_event_surface.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_xyt_event_surface.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_xyt_event_surface.py
+
+---
+これは Fullseye の ViEW2026 の展示「到達時刻面」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-xyt-event-surface)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

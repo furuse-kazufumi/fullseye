@@ -1,0 +1,13 @@
+Chromatic confocal sensor (reading height from colour)
+
+Chromatic Confocal Displacement Sensor — A Rainbow Ruler from Glass Dispersion, Reading Height from the Colour that Comes Back
+
+Description: This numerical model builds a chromatic confocal sensor from a lens prescription and material dispersion. The 450–700 nm focus range is 1,191 um; paraxial focus and axial-response width match closed forms. Estimator biases are 0.060, 0.108, 0.293 and 2.04 um for Gaussian, parabolic, centroid and peak-bin methods; after synthetic moving-mirror calibration they are 0.014 and 0.090 um for Gaussian and parabolic fits. Plate readout uses apparent depth as seen from air and converts it back to physical thickness. After fixing an erroneous extra /n in first-layer spherical aberration and using an independent Snell-ray expression, the 500 um borosilicate-crown plate is −1.81 um with paraxial correction and −0.053 um after NA correction; the maximum relative error over four plates including sapphire and PMMA is 7.75e-4. The pupil-overlap formula differs from Monte Carlo by at most 0.0011. Dividing by gold reflectance or a white reference uses the same curve used in synthesis and is therefore an ideal upper bound, not validation of an instrument calibration. Values read from the public paper figures, including 66.095 um, are recorded values from a stage that runs only when its environment variable is provided and were not checked in this run. The numerical model alone does not establish real-instrument plate-correction accuracy.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_chromatic_confocal.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_chromatic_confocal.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_chromatic_confocal.py
+
+---
+This is the description of the exhibit "Chromatic confocal sensor (reading height from colour)" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-chromatic-confocal).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,15 @@
+Fly compound eye
+
+The Fly's Compound Eye Is a Light-Field Sensor — Neural Superposition Pays Only Up to the Knee
+
+A fly's compound eye can be treated as a light-field sensor that views each point through many ommatidia. Pooling more ommatidia on the same point stopped improving the noise gain at 5.33. The fly's own pooling sits below that knee.
+
+Description: A 9×9 plenoptic synthesis of the ommatidial array, measuring the SNR gain when the same point is pooled over N ommatidia. For small apertures √N holds almost exactly (N=5: 2.25 vs 2.24), but for large ones the gain saturates (N=49: 5.33 vs 7.00). The cause is not the noise but the error in the outer 4 pixels of the shifted views: the noise-only gain is 7.05 (√N holds), and excluding an 8-pixel border gives 7.19. The fly's six-fold pooling of R1–R6 sits below the knee. Depth comes from the array (near +1.998, far +0.499 against true 2.00 / 0.50), and a minority occluder is seen through by median pooling (RMS on hidden pixels: single view 0.237 → mean 0.065 → median 0.025).
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_compound_eye.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_compound_eye.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_compound_eye.py
+
+---
+This is the description of the exhibit "Fly compound eye" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-compound-eye).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

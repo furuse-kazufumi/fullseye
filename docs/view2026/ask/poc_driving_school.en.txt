@@ -1,0 +1,13 @@
+Driving school
+
+The Driving School Opens — Cars and Signals on a Regulation Loop Course, Seen by LiDAR (laser ranging) and Camera, Scored by Theorems and Identities
+
+Description: Self-driving demos move, so nobody measures whether they are right. Measuring needs a world that carries its own ground truth. A regulation loop course (oval, 80 m straights, 8 m wide) is built to the dimensions of Appendix 3 of the Road Traffic Act Enforcement Regulations (ordinary licence), with a cross of main roads (7 m, four signals) and the test elements inside — crank (3.5 m wide, 12 m between bends, 1 m fillet), S-curve (3.5 m, outer radius 7.5 m, 3/8 of a circle), slope (8 % / 11 %), parallel parking, turnaround, level crossing (1.1 m gauge) — whose exits rejoin the loop (drivecourse; truth = closed-form polygon areas). The 2-D course becomes a 3-D world with CC0 cars and signals and signs generated procedurally to Japanese standard dimensions (driveworld / roadjp; every face carries a label and a colour), a spinning LiDAR is fired at the mesh (lidarsim; Möller–Trumbore accelerated by azimuth/elevation bins, closed-form plane and box hits as the second implementation) and an in-car camera renders the same faces. Fourteen gates: polygon areas converge monotonically to the closed forms, flat-ground ranges equal h/(−sin e) to 1e-9, LiDAR points projected into the camera agree with the pixel depth and label (two sensors, one world), car points fall inside the placed car boxes (100 %), kerb points build an occupancy grid that is a subset of the true one, the Hybrid A* path (round 13) keeps every corner within half a cell of the kerb line, and the camera reads the signal as red or green (and cannot when the lamps are off). Honestly: the regulation 3.5 m width is unreachable forward-only for a 4.5 × 1.8 m car with max-steer-and-straight primitives; allowing reversing gets through.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_driving_school.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_driving_school.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_driving_school.py
+
+---
+This is the description of the exhibit "Driving school" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-driving-school).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

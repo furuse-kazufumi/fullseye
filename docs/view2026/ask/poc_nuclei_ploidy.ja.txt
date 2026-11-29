@@ -1,0 +1,13 @@
+核の倍数性
+
+蛍光核の積分輝度から倍数性を出す ―― 面積では分かれない
+
+説明: DNA 量 D と面積 A を別々のばらつきで撒いた蛍光核で、倍数性を面積と積分輝度から分けた図。真の面積でも誤分類 15.4 %、積分輝度は 0 %。背景を引き忘れると分類は生き残ったまま DNA 指数だけが 2.115 → 1.702(-20 %)壊れる ―― 分類だけを見ていたら気づけない。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_nuclei_ploidy.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_nuclei_ploidy.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_nuclei_ploidy.py
+
+---
+これは Fullseye の ViEW2026 の展示「核の倍数性」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-nuclei-ploidy)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

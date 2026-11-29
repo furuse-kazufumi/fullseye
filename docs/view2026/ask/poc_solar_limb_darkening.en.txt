@@ -1,0 +1,13 @@
+Limb darkening
+
+Where Is the Edge of a Limb-Darkened Disc? The 50 % Rule Reads the Radius Small
+
+Description: A limb-darkened solar disc seen through seeing, its radius measured by the 50 % rule, by gradient maximum and by model fitting. The prediction 'bias scales with the darkening coefficient' failed: at u = 0.8 the bias is -12.76 px (pure geometry predicts -13.14 px). The cancellation point near threshold 0.26, where blur appears to have no effect, moves to 0.38 when u changes.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_solar_limb_darkening.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_solar_limb_darkening.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_solar_limb_darkening.py
+
+---
+This is the description of the exhibit "Limb darkening" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-solar-limb-darkening).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

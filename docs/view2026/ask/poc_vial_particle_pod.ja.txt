@@ -1,0 +1,15 @@
+回転停止後のバイアル粒子検査
+
+回転停止後のバイアル異物検査 ―― 照明・コントラスト別の粒子 POD を独立 holdout で測る
+
+回転を止めた後も、粒子と気泡は流れ、傷は動かない。独立 holdout の全条件をまとめた粒径閾値は 164.20 µm だった。背面照明と側面照明で、真値と対応する軌跡、見逃し側を同じ画面に置く。
+
+説明: 停止後に指数減衰する旋回流へ、粒子・気泡・静止傷の既知の真値を重ね、背面照明と側面照明の入力から同じ座標系の軌跡を得た。独立 holdout 84 trial では 62 hit / 22 miss で、全条件をまとめた POD fit の a90 は 164.20 µm、片側 95% 上限は 231.20 µm だった。清浄 holdout の偽粒子は 0/20（95% 上限 0.1391）で、原寸の追跡図、径×コントラストの POD、条件別 a90、見逃し例を同じ実行から出した。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_vial_particle_pod.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_vial_particle_pod.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_vial_particle_pod.py
+
+---
+これは Fullseye の ViEW2026 の展示「回転停止後のバイアル粒子検査」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-vial-particle-pod)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

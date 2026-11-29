@@ -1,0 +1,13 @@
+星の位置精度
+
+星の位置は何分の 1 画素まで測れて、どこで崖に落ちるか
+
+説明: 既知の天球座標から描いた星の位置を 4 手法で測り、Fisher 情報の理論限界と比べた図。S/N 298 で重心(ゼロ点)は理論の 5.56 倍、背景引き重心は 1.03 倍で、限界を上回った手法は無い。暗い端でゼロ点が限界を下回って見える(0.2790 px 対 0.3471 px)のは、感度 0.038 で初期値の四捨五入を返しているだけ。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_star_astrometry.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_star_astrometry.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_star_astrometry.py
+
+---
+これは Fullseye の ViEW2026 の展示「星の位置精度」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-star-astrometry)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,13 @@
+カメラの熱ドリフト
+
+カメラの熱ドリフトが寸法計測に効く量
+
+説明: 温度 ΔT で焦点距離・架台・主点が漂うカメラで一辺 40 mm のワークを測り、誤差を半径の 1 次式 a + b·R に分けた図。ΔT = 15 K で定数項 a = +224.5 ppm(片方だけ動かした対照条件 +225.3 ppm)。雑音の床(25 枚平均で 23 ppm)を超えるのは ΔT = 1.6 K から ―― それ以下では「温度の影響は見えない」が正しい報告。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_thermal_drift_metrology.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_thermal_drift_metrology.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_thermal_drift_metrology.py
+
+---
+これは Fullseye の ViEW2026 の展示「カメラの熱ドリフト」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-thermal-drift-metrology)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

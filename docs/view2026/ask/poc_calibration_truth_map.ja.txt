@@ -1,0 +1,11 @@
+真値つきのカメラ校正 ―― 再投影 0.044 px でも隅では 0.568 px 誤る
+
+説明: 真の K・樽型歪み(k1 = −0.21)・6 姿勢でチェッカー板を描き、角 324 点を find_checkerboard_corners で拾った(描画の真値に rms 0.046 px)。fx の誤差は Zhang の閉形式(K だけ)で 12.89 %、K・歪み・全姿勢を同時に詰める camera_calibration_lm で 0.133 %。共分散の 1σ は 0.85 px で、推定 798.94 はその内に入る。再投影の rms は 0.044 px と小さいが、真値と比べた誤差の地図では中央 0.094 px、隅で最大 0.568 px(500 mm 先で 0.413 mm)になる。共分散を写した不確かさの地図は真値なしで平均 0.225 px。板を中心にしか置いていない 4 枚に次の 1 枚を推薦させると隅を選び、モンテカルロの実際の誤差は 1.41 px(中心に正対 3.13、遠い中心 3.98 px)。隅どうしの順位の差は雑音の内。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_calibration_truth_map.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_calibration_truth_map.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_calibration_truth_map.py
+
+---
+これは Fullseye の ViEW2026 の展示「真値つきのカメラ校正 ―― 再投影 0.044 px でも隅では 0.568 px 誤る」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-calibration-truth-map)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

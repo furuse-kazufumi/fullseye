@@ -1,0 +1,13 @@
+Panorama drift
+
+Chain the Neighbours Together and You Cannot Get Back Where You Started
+
+Description: 36 frames cut from a cylindrical panorama by a known rotation sequence and chained pairwise around a full turn. Adjacent seams agree to 0.12 px, yet the one closing seam opens by 1.5 px (13x). The buried `bundle_adjust_mosaic` did not beat the chain (30 of 36 frames were left as the identity); the worst pose error goes from 1.65 px for the chain to 0.56 px with global optimisation.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_panorama_drift.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_panorama_drift.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_panorama_drift.py
+
+---
+This is the description of the exhibit "Panorama drift" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-panorama-drift).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

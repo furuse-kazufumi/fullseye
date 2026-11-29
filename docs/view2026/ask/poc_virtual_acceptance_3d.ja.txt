@@ -1,0 +1,11 @@
+買う前に受入試験をかける ―― 同じ iToF でも黒い球 1 つで不合格になる
+
+説明: VDI/VDE 2634 Part 2 の考え方に沿い、探針の球 1・ダンベル 7 姿勢・平面 7 姿勢を 3 つの設計案のセンサで撮り、実機の点群と同じ評価 op で PF・PS・SD・F を数えた。雑音も誤差も無いセンサは全評価量 1e-6 mm 未満、距離の尺度 1.0005 で SD = 0.1572 mm = (s−1)L と閉形式どおり。仮の MPE(PF 3・PS 1・SD 0.5・F 3 mm)に対し、三角測量は PF 1.505 mm、白い試験体の iToF 50 MHz は PF 1.996 mm で合格、反射率 0.1 の黒い球では PF 5.941 mm(MPE の 1.98 倍)で不合格。球の残差 0.297 → 0.934 mm(3.15 倍)は、ショット雑音の √10 = 3.16 倍と合う。誤差の予算で単独で MPE を超えたのは黒い球だけ。SD の寄与は fx/fy +0.1 % が −0.308、多重反射 2 % が +0.385、距離の尺度 +0.05 % が +0.157 mm で、全部入れると +0.181 mm に打ち消し合う。1 つずつの順位は足し算にならない。規格の本文は写さず、考え方に沿った評価にとどめた。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_virtual_acceptance_3d.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_virtual_acceptance_3d.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_virtual_acceptance_3d.py
+
+---
+これは Fullseye の ViEW2026 の展示「買う前に受入試験をかける ―― 同じ iToF でも黒い球 1 つで不合格になる」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-virtual-acceptance-3d)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

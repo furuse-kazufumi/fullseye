@@ -1,0 +1,13 @@
+粒子追跡
+
+粒子追跡を (行, 列, 時刻) の体積として測る ―― 誤リンクの向きは 1 種類ではない
+
+説明: 400 個の粒子の動画を追跡し、軌跡から拡散係数 D を読んだ図。曖昧な誤リンクは D を 0.925 倍に下げ、欠測による誤リンクは同じ動画で 3.429 倍に上げる ―― 誤り率 1 本では向きが決まらない。効くのは 1 対 1 制約ではなく、上限距離のゲート 1 行(3.429 → 1.304)。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_particle_tracking.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_particle_tracking.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_particle_tracking.py
+
+---
+これは Fullseye の ViEW2026 の展示「粒子追跡」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-particle-tracking)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

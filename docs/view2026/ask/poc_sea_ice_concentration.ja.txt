@@ -1,0 +1,13 @@
+海氷密接度
+
+海氷密接度 ―― 混合画素をどう数えるかで答えが変わる
+
+説明: PSF(点広がり関数) でぼかした海氷/水の 2 バンド像から密接度を硬い分類と線形混合分解で出した図。硬い分類は -4.2 ポイント、分解は +0.02 ポイント。偏りは周長率で説明がつき(R² = 0.984)、密接度 0.49 付近でゼロを横切る ―― そこだけで検証すると合格する。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_sea_ice_concentration.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_sea_ice_concentration.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_sea_ice_concentration.py
+
+---
+これは Fullseye の ViEW2026 の展示「海氷密接度」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-sea-ice-concentration)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

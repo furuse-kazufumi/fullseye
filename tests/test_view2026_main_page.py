@@ -31,8 +31,9 @@ def test_main_page_is_short_and_has_no_full_captions() -> None:
         cut = page.index(G.ASK_STYLE)
         body, ask = page[:cut], page[cut:]
         assert len(body.splitlines()) < 240, lang  # 公開動画6枚とチャンネルの節を足した後の実測は226行。
-        # 実測は 161 行・11.5〜14.3 KB(展示ごとの相談と、独立レビューの直しを足した後。いちばん大きいのは hi)
-        assert len(ask.splitlines()) < 185 and len(ask.encode("utf-8")) < 17_000, lang
+        # 実測は 199 行・14.8〜18.1 KB(絵の角の「?」の様式、URL に載せる題の上限、読み込みの打ち切り、Esc の戻り先を
+        # 足した後。いちばん大きいのは hi)
+        assert len(ask.splitlines()) < 210 and len(ask.encode("utf-8")) < 19_000, lang
         visible = re.sub(r'alt="[^"]*"', "", page)          # 画像の代替文(目に見えない)は数えない
         assert "★" not in visible, "%s: 本ページに台帳のキャプション全文が残っている" % lang
         assert ("使った Fullseye の op" if lang == "ja" else "Fullseye ops used") not in page

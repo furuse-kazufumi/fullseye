@@ -1,0 +1,13 @@
+Yearly re-survey
+
+Re-surveying a structure year by year — when the vantage moves, decay appears to advance
+
+Description: A bridge girder (7 planes + 2 cylinders) carries known deflection, section loss, bearing settlement and a crack across three epochs, re-scanned each time from different positions, densities and poses. Re-measuring with zero deterioration already yields a nearest-neighbour "change" of 21.07 mm median and 42.64 mm max, and the false repair volume above a 1 mm threshold (5.098 L) reaches 87 % of the real one (5.882 L). Registering on all points absorbs 0.689 of the mid-span deflection (closed form 2/3) and invents a -1.737 mm uplift at the supports, while the undetermined along-span direction shows up not on the girder planes but only on the bearing cylinder, as a spurious 41.2 mm horizontal shift.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_structure_4d_deterioration.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_structure_4d_deterioration.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_structure_4d_deterioration.py
+
+---
+This is the description of the exhibit "Yearly re-survey" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-structure-4d-deterioration).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

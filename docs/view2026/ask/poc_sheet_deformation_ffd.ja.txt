@@ -1,0 +1,11 @@
+シートの変形を FFD は 0.025 px で追うが、バーコードと余白では場が決まらない
+
+説明: 点の格子・文字・格子縞・縦棒だけのバーコード・余白の 5 領域を持つシートに、異物の膨らみ 2 か所と引き伸ばしの既知の場(最大 3.279 px)を掛けた。2 方向の模様の 3 領域での EPE の平均は、register_ffd 0.025 px、既存の demons 0.125 px、アフィンの ECC 1.226 px。開口問題のため、バーコードでは dy の誤差 0.805 px が dx の 0.032 px の 25.2 倍になる。余白の EPE 中央値 1.321 px は、模様のある所の 69.1 倍。波長 24 px の皺では、格子 8 / 12 / 16 px の誤差が 0.062 / 0.329 / 0.505 px と増える。曲げの罰だけだと余白の推定は最大 34.26 px まで暴れる(真の振幅 1.5 px)。membrane_weight = 0.1 で 3.59 px に収まるが、模様のある所の精度と引き換えなので既定は曲げだけのまま。registration_to_flow2d → piv_flow_magnitude の最大は 3.291 px(真値 3.279 px)。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_sheet_deformation_ffd.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_sheet_deformation_ffd.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_sheet_deformation_ffd.py
+
+---
+これは Fullseye の ViEW2026 の展示「シートの変形を FFD は 0.025 px で追うが、バーコードと余白では場が決まらない」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-sheet-deformation-ffd)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,11 @@
+A Barcode Still Read 90 % of the Time at This Blur Grades F for Print Quality
+
+Description: EAN-13, ITF-14 and GS1-128 symbols for packaging are synthesised, imaged at arbitrary angles and read back 8/8 each, and the independent zxing-cpp returns the same strings. Print-quality grades follow the closed form: ink at 0.15 on corrugated board at 0.45 gives SC = 0.300 and grade D, and flexo spread of +0.25 X cuts EAN decodability to 0.512 (grade B) while GS1-128 stays A. The defocus POD for EAN-13 is d90 6.51 px, conservative d90/95 6.43 px and 0 misreads in 266 for Fullseye's reader, and d90 5.13 px with 2 misreads in 120 for zxing-cpp. A symbol captured at the d90 blur (a blur circle 2.2 modules across) grades F with modulation 0.103, so being readable and having a quality margin are separate questions. Re-imaging 1000 symbols around d90 matches the fitted POD curve within 1.6σ at most. The first gate written, re-imaging at d90 reads 0.9, failed at 0.791 because the point estimate was optimistic, so d90/95 is the figure to use.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_symbol_package_1d.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_symbol_package_1d.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_symbol_package_1d.py
+
+---
+This is the description of the exhibit "A Barcode Still Read 90 % of the Time at This Blur Grades F for Print Quality" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-symbol-package-1d).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

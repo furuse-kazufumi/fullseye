@@ -1,0 +1,13 @@
+Vessel network
+
+Extracting a Vessel Network — Spurs, Overestimated Radii Near Branches, and a Fragile Exponent
+
+Description: A synthetic vessel tree obeying Murray's law exactly, skeletonised and measured for branch points, radii and the exponent. Counting branch pixels directly gives 47 pixels for 25 branches; grouping them into connected components gives exactly 25. Spurs come not from the skeletonisation but from boundary roughness (spurious branches 0 → 72), and radii within 3 px of a branch are overestimated by +26.2 %.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_vessel_network.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_vessel_network.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_vessel_network.py
+
+---
+This is the description of the exhibit "Vessel network" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-vessel-network).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

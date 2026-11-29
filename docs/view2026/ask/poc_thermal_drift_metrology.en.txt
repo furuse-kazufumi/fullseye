@@ -1,0 +1,13 @@
+Thermal drift
+
+How Much Camera Thermal Drift Costs a Dimensional Measurement
+
+Description: A 40 mm square measured by a camera whose focal length, mount and principal point drift with temperature ΔT, the error split into a + b·R in image radius. At ΔT = 15 K the constant term is +224.5 ppm (the single-cause control gives +225.3 ppm). Drift rises above the noise floor (23 ppm for a 25-frame average) only from ΔT = 1.6 K; below that, the honest report is that no temperature effect is visible.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_thermal_drift_metrology.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_thermal_drift_metrology.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_thermal_drift_metrology.py
+
+---
+This is the description of the exhibit "Thermal drift" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-thermal-drift-metrology).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

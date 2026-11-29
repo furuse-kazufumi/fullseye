@@ -1,0 +1,13 @@
+書類をまっすぐに
+
+手持ちで撮った書類をまっすぐに戻す ―― 台形補正と影除去を、真値と突き合わせて測る
+
+説明: 既知のホモグラフィと照明で撮った書類を戻し、4 隅と格子の画素誤差で採点した図。推定は格子 RMS 1.091 px(何もしない 37.376 px)だが、名前が同じでモデルが違う関数(アフィン)を取り違えると 32 倍悪く、例外は出ない。影の強さ 0.45 で 4 隅 RMS 6.81 px、0.55 で 66.06 px と崖。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_document_scan.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_document_scan.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_document_scan.py
+
+---
+これは Fullseye の ViEW2026 の展示「書類をまっすぐに」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-document-scan)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,15 @@
+焦点合成
+
+深度合成 ―― 全焦点画像と深度地図は別物
+
+ピントをずらして撮った写真の束から、全焦点の画像と奥行きの地図を作る。全焦点の画像は 33.69 dB で、真ん中の写真よりきれいになった。同じ融合から作った深度は、模様の無い所では当てにならない。
+
+説明: 錯乱円の閉形式で深さに応じたぼけを掛けた 17 枚から、全焦点画像と深度地図を取り出した図。全焦点は 33.69 dB(ゼロ点 = 中央のフレーム 28.52 dB)なのに、同じ融合の深度は無テクスチャ領域でゼロ点に 6 倍負ける(0.16 倍)。相対量の信頼度は無テクスチャで 0.9575 と有テクスチャの 0.9381 より高く出る ―― 絶対値(1038 倍差)で棄却すると RMS 0.918 → 0.817 mm。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_focus_stacking.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_focus_stacking.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_focus_stacking.py
+
+---
+これは Fullseye の ViEW2026 の展示「焦点合成」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-focus-stacking)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

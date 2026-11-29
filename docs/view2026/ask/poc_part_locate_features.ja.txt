@@ -1,0 +1,11 @@
+37 度回した部品を SIFT は 0.367 px で見つけ、既存の Harris は 158 px 外す
+
+説明: 寸法表から描いた板金部品(穴 4・長穴・面取り・刻印、1 px = 0.1 mm)を回転 37 度・0.85 倍・わずかな遠近・照明 0.8 倍・ぼけ・雑音で散らかった背景に置いた。features_sift → features_match → ransac_homography の 4 隅誤差は 0.367 px、中心は 0.011 mm、回転は 0.062 度。ORB でも 0.733 px。既存の Harris + 正規化パッチ(回転・スケール不変ではない)は照合 5・内れ値 4 で 4 隅誤差 158.0 px と外す。features_accuracy_table で壊れる条件を表にすると、最悪はぼけ σ = 4 の 5.889 px。重なり 80 px の帯に正しい組が 9 つしか無い貼り合わせでは、8 自由度の射影は 4 隅誤差 9.384 px、並進の模型は 0.081 px。並進で貼った絵と真の絵の差は rms 0.0094 で、撮像の雑音 σ = 0.0100 を下回る。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_part_locate_features.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_part_locate_features.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_part_locate_features.py
+
+---
+これは Fullseye の ViEW2026 の展示「37 度回した部品を SIFT は 0.367 px で見つけ、既存の Harris は 158 px 外す」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-part-locate-features)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

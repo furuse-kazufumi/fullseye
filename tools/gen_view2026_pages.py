@@ -980,14 +980,23 @@ ASK_NOTE_SITE = ASK_SITE + "view2026/ask/"
 ASK_POC_URL_MAX = 5200
 #: 展示の相談で ``?q=`` に載せる質問の字数。題と説明が加わるので、課題からの相談(ASK_URL_QUESTION_MAX)より短くする。
 ASK_POC_URL_QUESTION_MAX = 100
+#: 展示の相談で ``?q=`` に載せる題の上限(URL エンコード後のバイト数)。一覧の題には 200 字を超えるものがあり
+#: (ヒンディー語は 1 字 = 9 バイト)、そのままだと説明を全部削っても 6000 字を超える。字数でなくバイト数で持つのは、
+#: ラテン文字の長い題まで切らないため。コピーする相談文と、貼る説明の 1 行目は全文のまま。
+ASK_POC_URL_LABEL_MAX = 1300
+#: 説明のテキストの読み込みを待つ時間(ミリ秒)。会場の無線が詰まって応答が来ないとき、ここで打ち切って、
+#: 説明なしの相談文(題と、説明のテキストの URL)に切り替える。打ち切りが無いと「読み込んでいます」のまま進めない。
+ASK_NOTE_TIMEOUT_MS = 6000
 ASK_NOTE_TEXT = {
     "ja": {"num": "測った数字", "see": "何が見えるか", "ops": "使った Fullseye の op", "src": "例のスクリプト",
-           "raw": "スクリプトの本文", "video": "動画",
+           "raw": "スクリプトの本文", "video": "動画", "desc": "説明", "fig": "展示館の図の説明",
+           "run": "動かし方(リポジトリを取得し、`pip install -e .` を済ませてから)",
            "foot": ("これは Fullseye の ViEW2026 の展示「{label}」の説明です(Fullseye の展示の台帳から生成。展示のページ: {page})。\n"
                     "Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。"
                     "公式サイト {site} · GitHub furuse-kazufumi/fullseye · PyPI fullseye")},
     "en": {"num": "Measured numbers", "see": "What it shows", "ops": "Fullseye ops used", "src": "Example script",
-           "raw": "Raw script", "video": "Video",
+           "raw": "Raw script", "video": "Video", "desc": "Description", "fig": "Caption of the gallery figure",
+           "run": "How to run (after cloning the repository and `pip install -e .`)",
            "foot": ("This is the description of the exhibit \"{label}\" that Fullseye shows at ViEW2026 "
                     "(generated from the project's exhibit ledger; exhibit page: {page}).\n"
                     "Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and "
@@ -1199,6 +1208,9 @@ body{padding-bottom:72px}
 .vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
 .vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
 .vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+.vcell{position:relative}
+.vcell>.vq{position:absolute;left:5px;top:5px;margin:0;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+.vcell>.vq::after{left:-5px;top:-5px;right:-11px;bottom:-11px}
 @media print{.vask,.vq{display:none}}
 </style>"""
 ASK_SCRIPT = """<script>
@@ -1211,7 +1223,9 @@ ASK_SCRIPT = """<script>
   var SERVICES = {%(services)s};
   var NOTES = "%(notes)s", NOTE_URL = "%(note_site)s", NOTE_LANG = "%(note_lang)s";
   var URL_Q = %(url_max)d, POC_Q = %(poc_q)d, ROOM = %(poc_room)d;
-  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false;
+  var POC_L = %(poc_l)d;
+  var WAIT_MS = %(wait_ms)d;
+  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false, opener = null;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["%(first)s"];
@@ -1221,8 +1235,15 @@ ASK_SCRIPT = """<script>
   function fill(tpl, v) { return tpl.replace(/\\{(label|q|url|note)\\}/g, function (m, k) { return v[k]; }); }
   function load(name) {
     if (typeof fetch !== "function") { return Promise.resolve(""); }
-    return fetch(NOTES + name + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
-      .then(function (s) { return s; }, function () { return ""; });
+    // Give up after a few seconds: a stalled venue network must not leave the visitor waiting. Then the question goes without the description.
+    return new Promise(function (resolve) {
+      var done = false, ctl = typeof AbortController === "function" ? new AbortController() : null;
+      var timer = setTimeout(function () { finish(""); if (ctl) { ctl.abort(); } }, WAIT_MS);
+      function finish(s) { if (!done) { done = true; clearTimeout(timer); resolve(s); } }
+      fetch(NOTES + name + "." + NOTE_LANG + ".txt", ctl ? {signal: ctl.signal} : undefined)
+        .then(function (r) { return r.ok ? r.text() : ""; })
+        .then(function (s) { finish(s.replace(/\\r\\n/g, "\\n")); }, function () { finish(""); });
+    });
   }
   function wantIndex() {
     if (wanted) { return; }
@@ -1238,8 +1259,13 @@ ASK_SCRIPT = """<script>
       var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
       return !forUrl && INDEX ? g + "\\n\\n" + box.getAttribute("data-index") + "\\n" + INDEX : g;
     }
-    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
-    var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
+    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none"), lab = poc.label;
+    // A very long title alone can overflow the link (a tile title may run past 200 characters): shorten it in the link only.
+    if (forUrl && size(lab) > POC_L) {
+      while (lab.length > 8 && size(lab) > POC_L) { lab = lab.slice(0, lab.length - 8); }
+      lab = lab.replace(/[\\uD800-\\uDBFF]$/, "") + "\\u2026";
+    }
+    var v = {label: lab, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
     var s = fill(tpl, v), lo = 0, hi = note.length, mid, part, at;
     var cut = "\\n" + (box.getAttribute("data-poc-cut") || "\\u2026");
     if (!forUrl || size(s) <= ROOM) { return s; }
@@ -1312,7 +1338,11 @@ ASK_SCRIPT = """<script>
     var id = b.getAttribute("data-ask") || "";
     if (!/^[a-z0-9_]+$/.test(id)) { return; }
     var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
-    var p = {id: id, label: head ? head.textContent.replace(/\\s+/g, " ").trim() : id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    // A tile or a video has no card heading: its name is the button's accessible name minus the button's own caption.
+    var tip = b.getAttribute("title") || "", name = b.getAttribute("aria-label") || "";
+    var label = head ? head.textContent.replace(/\\s+/g, " ").trim() : (tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "");
+    var p = {id: id, label: label || id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    opener = b;
     setPoc(p);
     box.open = true;
     q.focus();
@@ -1327,9 +1357,13 @@ ASK_SCRIPT = """<script>
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || !box.open) { return; }
     box.open = false;
-    var s = box.querySelector("summary");
+    // Go back to the "?" that opened the box. The box sits at the end of the page: focusing its own button would strand a keyboard user there.
+    var s = opener && opener.focus && opener.isConnected !== false ? opener : box.querySelector("summary");
+    opener = null;
     if (s && s.focus) { s.focus(); }
   });
+  var own = box.querySelector("summary");
+  if (own && own.addEventListener) { own.addEventListener("click", function () { opener = null; }); }
 })();
 </script>"""
 
@@ -1386,13 +1420,95 @@ def ask_note(d: dict, e: dict, lang: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out))
 
 
+def _tile_anchor(pid: str) -> str:
+    """絵だけの一覧(ぜんぶ見る)のタイルの錨。 / The anchor of one gallery tile."""
+    return "a-" + pid.replace("_", "-")
+
+
+def ask_caption_rows(d: dict) -> list[tuple[dict, dict]]:
+    """説明つきの展示でない一覧の PoC のうち、図の説明文の台帳(``all_source``)に文が在るもの [(一覧の行, 台帳の行)]。
+    *d* は公開範囲に絞ったもの(``public_data``)。台帳に無い行(ロボットの動画など)は説明を作らず、「?」も付けない。
+    / Gallery rows that are not described exhibits but have a text in the caption ledger."""
+    ledger = {e["id"]: e for e in json.loads((ROOT / d["all_source"]).read_text(encoding="utf-8"))["exhibits"]}
+    described = {e["id"] for e in d["exhibits"]}
+    return [(row, ledger[row["id"]]) for row in d["all"] if row["id"] not in described and row["id"] in ledger]
+
+
+def ask_ids(d: dict) -> set[str]:
+    """説明のテキストを配る id(= 「?」を付けられる id)。*d* は公開範囲に絞ったもの。 / Ids that have a note."""
+    return {e["id"] for e in d["exhibits"]} | {row["id"] for row, _cap in ask_caption_rows(d)}
+
+
+def _same_title(a: str, b: str) -> bool:
+    """大文字小文字と記号だけが違う題か(同じ題を 2 行並べない)。"""
+    def key(s):
+        return re.sub(r"\W+", "", s).casefold()
+    return key(a) == key(b)
+
+
+def ask_caption_note(d: dict, row: dict, cap: dict, lang: str) -> str:
+    """絵だけの一覧の PoC 1 本の説明。図の説明文の台帳の題・概要・説明をそのまま並べる(要約しない)。
+    形は ``ask_note`` と同じ(1 行目が題、``---`` より下がこの文の素性)。
+
+    台帳の ``caption_*`` は PoC 全体の説明板で、一覧のタイルに出ている絵の説明とは限らない(タイルの絵は別の図の
+    ことが多い)。だから「図の説明」と名乗らず「説明」として出す。看板の図を差し替えた展示には、その図を説明する
+    ``figure_caption_*`` が別に在る(展示館の生成器はこちらを先に使う)。在れば足す —— 落とすと、来場者が絵の中の
+    物(橙のマスクなど)を聞いたとき、渡した説明にその話が無い(2026-11-29 の独立レビュー)。
+    「動かし方」は台帳では Windows のランチャー ``py -3.11`` で書いてある。ほかの OS でも通じる ``python`` にする
+    (表紙の「試してみる」と同じ書き方)。 / One gallery PoC's note, verbatim from the caption ledger."""
+    if lang not in ASK_NOTE_LANGS:
+        raise ValueError("説明のテキストを作らない言語: %s" % lang)
+    t = ASK_NOTE_TEXT[lang]
+    label = row["label"][lang]
+    title, lead, caption = (cap["%s_%s" % (k, lang)].strip() for k in ("title", "lead", "caption"))
+    if not title or not caption:
+        raise ValueError("図の説明文の台帳の題か図の説明が空: %s (%s)" % (row["id"], lang))
+    out = [label, ""]
+    if not _same_title(title, label):
+        out += [title, ""]
+    if lead:                 # 概要は台帳の多くの行で空(題と説明は全部に在る)
+        out += [lead, ""]
+    out += ["%s: %s" % (t["desc"], caption), ""]
+    figure = (cap.get("figure_caption_" + lang) or "").strip()
+    if figure:
+        out += ["%s: %s" % (t["fig"], figure), ""]
+    if cap.get("ops"):
+        out.append("%s: %s" % (t["ops"], " · ".join("`%s`" % op for op in cap["ops"])))
+    if cap.get("run"):
+        out.append("%s: %s" % (t["run"], ask_run_command(cap["run"])))
+    src = _source(d, row)
+    if src:
+        out.append("%s: %s" % (t["src"], src))
+        if _raw_url(src):
+            out.append("%s: %s" % (t["raw"], _raw_url(src)))
+    page = ASK_SITE + "view2026/" + ("" if lang == "ja" else lang + "/") + "more.html#" + _tile_anchor(row["id"])
+    out += ["", "---", t["foot"].format(label=label, page=page, site=ASK_SITE), ""]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out))
+
+
+def ask_run_command(run: str) -> str:
+    """台帳の「動かし方」(Windows のランチャー ``py -3.11 …``)を、どの OS でも通じる ``python …`` に。"""
+    return re.sub(r"(?<![\w-])py -3\.11 ", "python ", run)
+
+
+def _viewer_ask_id(it: dict, asked) -> str | None:
+    """「触って見る」の 1 本が指す説明の id(場を掃引する 3-D ``*_field`` は、元の展示の説明を使う)。無ければ None。"""
+    base = it["id"][:-len("_field")] if it["id"].endswith("_field") else it["id"]
+    for cand in (it["id"], base, "poc_" + base):
+        if cand in asked:
+            return cand
+    return None
+
+
 def ask_notes(d: dict) -> dict:
-    """公開する展示の全部の説明のテキスト {経路: 本文}。 / Every public exhibit's note, keyed by output path."""
+    """公開する展示と一覧の PoC の、全部の説明のテキスト {経路: 本文}。 / Every public note, keyed by output path."""
     public = public_data(d)
-    if any(e["id"] == ASK_INDEX_NAME for e in public["exhibits"]):
+    if any(e["id"] == ASK_INDEX_NAME for e in public["exhibits"] + public["all"]):
         raise ValueError("展示の id が索引の写しのファイル名と重なる: %s" % ASK_INDEX_NAME)
     notes = {ASK_NOTE_DIR / ("%s.%s.txt" % (e["id"], lang)): ask_note(public, e, lang)
              for e in public["exhibits"] for lang in ASK_NOTE_LANGS}
+    notes.update({ASK_NOTE_DIR / ("%s.%s.txt" % (row["id"], lang)): ask_caption_note(public, row, cap, lang)
+                  for row, cap in ask_caption_rows(public) for lang in ASK_NOTE_LANGS})
     notes.update({ASK_NOTE_DIR / ("%s.%s.txt" % (ASK_INDEX_NAME, lang)): ask_capability_index(lang)
                   for lang in ASK_NOTE_LANGS})
     return notes
@@ -1467,6 +1583,7 @@ def _ask_block(lang: str) -> list[str]:
         "</details>",
         "",
         ASK_SCRIPT % {"url_max": ASK_URL_QUESTION_MAX, "poc_q": ASK_POC_URL_QUESTION_MAX,
+                      "poc_l": ASK_POC_URL_LABEL_MAX, "wait_ms": ASK_NOTE_TIMEOUT_MS,
                       "poc_room": ASK_POC_URL_MAX, "services": services,
                       "first": first[0], "notes": ("" if lang == "ja" else "../") + "ask/",
                       "note_site": ASK_NOTE_SITE, "note_lang": ask_note_lang(lang), "index_name": ASK_INDEX_NAME},
@@ -1521,8 +1638,9 @@ def _duration(seconds: int) -> str:
     return "%d:%02d" % divmod(seconds, 60)
 
 
-def _youtube_block(d: dict, lang: str, up: str, docs: str, ledger: dict) -> list[str]:
-    """表紙の、埋め込みを使わない公開動画カード。 / Non-embedded public-video cards for the cover."""
+def _youtube_block(d: dict, lang: str, up: str, docs: str, ledger: dict, asked=frozenset()) -> list[str]:
+    """表紙の、埋め込みを使わない公開動画カード。*asked* に在る展示には、絵の角に「?」を付ける。
+    / Non-embedded public-video cards for the cover."""
     heading, watch, channel = VIDEO_TEXT[lang]
     by_id = {e["id"]: e for e in d["exhibits"]}
     selected: list[tuple[dict, dict]] = []
@@ -1534,9 +1652,10 @@ def _youtube_block(d: dict, lang: str, up: str, docs: str, ledger: dict) -> list
     for row, e in selected:
         image = _representative_img(d, e, lang, up, docs, 320, alt=row["title"])
         title = html.escape(row["title"]) + (" " + JA_MARK_HTML if lang != "ja" and _KANA.search(row["title"]) else "")
-        out.append('<a class="vyt-link" href="%s" target="_blank" rel="noopener">%s<b>&#9654;</b>'
-                   '<span>%s<br><small>%s · %s</small></span></a>' %
-                   (row["url"], image, title, _duration(row["duration_seconds"]), watch))
+        out.append('<div class="vcell"><a class="vyt-link" href="%s" target="_blank" rel="noopener">%s<b>&#9654;</b>'
+                   '<span>%s<br><small>%s · %s</small></span></a>%s</div>' %
+                   (row["url"], image, title, _duration(row["duration_seconds"]), watch,
+                    _ask_button(e, lang).strip() if e["id"] in asked else ""))
     out += ["</div>", "", '<p><a href="%s" target="_blank" rel="noopener">%s</a></p>' %
             (ledger["channel_url"], channel), ""]
     return out
@@ -1671,14 +1790,18 @@ def _viewer_thumb(d: dict, it: dict, up: str, docs: str) -> str:
     raise FileNotFoundError("触って見る(%s)に添える画像が無い" % it["id"])
 
 
-def _viewer_cards(d: dict, items: list, lang: str, up: str, docs: str, need_img: bool = True) -> list[str]:
+def _viewer_cards(d: dict, items: list, lang: str, up: str, docs: str, need_img: bool = True,
+                  asked=frozenset()) -> list[str]:
     """触って見る: 1 本 = 小さな画像 + 題 + 1 行の説明。items = (リンク先, 項目, 容量の注記)。
-    ``need_img=False``(おまけページ)は、添える画像の無い 1 本を題と説明だけで出す。"""
+    ``need_img=False``(おまけページ)は、添える画像の無い 1 本を題と説明だけで出す。
+    *asked* に説明の在る 1 本には、説明の末尾に「?」を付ける(名前はカードの題)。"""
     out = []
     for link, it, mb in items:
         title = it["title"].get(lang, it["title"]["en"])
         line = it["line"].get(lang, it["line"]["en"])
         alt = html.escape(title, quote=True)
+        ask_id = _viewer_ask_id(it, asked)
+        mb += _ask_button({"id": ask_id, "label": {lang: title}}, lang) if ask_id else ""
         try:
             thumb = _viewer_thumb(d, it, up, docs)
         except FileNotFoundError:
@@ -1845,7 +1968,8 @@ def _caps_block(d: dict, lang: str, up: str, docs: str, ui: dict, media) -> list
                   ""]
 
 
-def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all: list[dict]) -> list[str]:
+def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all: list[dict],
+               asked=frozenset()) -> list[str]:
     """冒頭の「ぜんぶ見る」。分類は全部開いておき、絵は小さな静止画だけ(GIF は使わない)。
     / Top gallery: every group open, small still thumbnails only.
 
@@ -1863,11 +1987,13 @@ def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all
         for e in rows:
             lab = e["label"][lang]
             mark = "<b>&#9654;</b>" if e["motion"] else ""
-            # 錨はリンク自身に付ける(画像の後ろの空の span に付けると、飛んだ先で画像が画面の上に外れる)
-            cells.append('<a id="a-%s" href="%s">%s%s<span>%s%s</span></a>'
-                         % (e["id"].replace("_", "-"), media(e),
+            # 錨はリンク自身に付ける(画像の後ろの空の span に付けると、飛んだ先で画像が画面の上に外れる)。
+            # 「?」はリンクの外に置く(リンクの中にボタンは入れられない)。1 枚を div で包み、絵の左上の角に重ねる。
+            cells.append('<div class="vcell"><a id="%s" href="%s">%s%s<span>%s%s</span></a>%s</div>'
+                         % (_tile_anchor(e["id"]), media(e),
                             _representative_img(d, e, lang, up, docs, 200, True, still_only=True),
-                            mark, lab, _sa_small(e, lang)))
+                            mark, lab, _sa_small(e, lang),
+                            _ask_button(e, lang).strip() if e["id"] in asked else ""))
         out += ['<details class="vall" open><summary><b>%s</b> (%d)</summary>' % (g["name"][lang], len(rows)),
                 '<div class="vg vs">'] + cells + ["</div>", "</details>", ""]
     return out + ["</section>", ""]
@@ -1954,6 +2080,7 @@ def build(d: dict, lang: str) -> str:
     docs = up + "../"                              # ページから docs/ への相対
     media = _media_fn(d, lang, docs)
     main_rows = [e for e in d["exhibits"] if e.get("tier") in MAIN_TIERS]
+    asked = ask_ids(d)
 
     sw = []
     for l in d["langs"]:
@@ -1973,7 +2100,7 @@ def build(d: dict, lang: str) -> str:
             l for l in d["langs"] if l not in ("ja", "zh", "tw"))), ""]
 
     # 公開動画は埋め込まず、ローカルの既存サムネイルから新しいタブで開く。
-    out += _youtube_block(d, lang, up, docs, load_youtube_data())
+    out += _youtube_block(d, lang, up, docs, load_youtube_data(), asked)
 
     # 0. 触って見る(各ページは自分の言語で開く)。ja/en は場を掃引する動く 3-D(field_viewers)を先頭に置く
     #    (その HTML が ja/en だけなので、ほかの言語は 8 言語のビューアだけ)。
@@ -1986,7 +2113,7 @@ def build(d: dict, lang: str) -> str:
     by_id = {it["id"]: it for it in vw["items"]}
     shown = [by_id[i] for i in vw["main_ids"]]    # 先頭の数本だけ(残りはおまけページ)
     cards += [("%sviewers/%s.html?lang=%s" % (up, it["id"], lang), it, "") for it in shown]
-    out += _viewer_cards(d, cards, lang, up, docs)
+    out += _viewer_cards(d, cards, lang, up, docs, asked=asked)
 
     # 1. 目玉・準目玉(展示 1 本 = 画像 + 題 + lead + 真値 + くわしく)
     for tier in MAIN_TIERS:
@@ -2013,6 +2140,7 @@ def build_more(d: dict, lang: str) -> str:
     main_ids = {e["id"] for e in d["exhibits"] if e.get("tier") in MAIN_TIERS}
     rest = [e for e in d["exhibits"] if e["id"] not in main_ids]
     rows_all = [e for e in d["all"] if e["id"] not in main_ids]
+    asked = ask_ids(d)
     ui = {k: v.get(lang, "") for k, v in d["ui"].items()}
     up = "" if lang == "ja" else "../"
     docs = up + "../"
@@ -2032,14 +2160,14 @@ def build_more(d: dict, lang: str) -> str:
     out += ['<nav class="vtoc" aria-label="Contents">%s</nav>' % " · ".join(
         '<a href="#%s">%s</a>' % (anchor, html.escape(label)) for label, anchor in toc), ""]
     out += _business_card_block(d, lang, docs, ui)
-    out += _all_block(d, lang, up, docs, ui, media, rows_all)
+    out += _all_block(d, lang, up, docs, ui, media, rows_all, asked)
 
     vw = d["viewers"]
     on_main = set(vw["main_ids"])
     more_viewers = [it for it in vw["items"] if it["id"] not in on_main]
     cards = [("%sviewers/%s.html?lang=%s" % (up, it["id"], lang), it, "") for it in more_viewers]
     out += ['<a id="viewers-more"></a>', "## " + text["viewers_more"], ""]
-    out += _viewer_cards(d, cards, lang, up, docs, need_img=False)
+    out += _viewer_cards(d, cards, lang, up, docs, need_img=False, asked=asked)
     out += ['<a id="exhibit-details"></a>', "## " + text["detail_h"], ""]
     if lang not in DETAIL_CONTENT_LANGS:
         out += [ui["featured_detail_en_note"], ""]   # 題と lead は翻訳済み、逐語の詳細本文は英語。

@@ -1,0 +1,13 @@
+Surface roughness
+
+How Far Sa / Sq / Sz Survive Sampling and Cutoff
+
+Description: A prescribed-PSD synthetic surface is measured. Raw rms overstates Sq 20 times; plane removal still leaves 1.8 times. At 8 micrometre sampling Sa is -3.5% and Sz -19.8%. Sq changes little only for this setup; decimation does not generally preserve the second moment. Sz did not plateau over tested areas. Full-length peak-to-valley is Rt, not standardised Rz.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_surface_roughness.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_surface_roughness.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_surface_roughness.py
+
+---
+This is the description of the exhibit "Surface roughness" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-surface-roughness).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

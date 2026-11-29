@@ -1,0 +1,13 @@
+Dimensional check
+
+Dimensional Inspection of a Machined Part — Bias and Scatter as Two Numbers
+
+Description: A part defined by a signed distance function (slot width 50.50 px, 1 px = 12.5 µm), imaged through a known PSF (point spread function) and noise and measured by four caliper systems. Otsu's integer width (the null) has an RMS error of 0.464 px = 5.8 µm; the buried 1-D measuring implementation is biased by -0.0113 px = -0.14 µm, 41x better. Once the edge spacing drops below 3.09 PSF widths the width comes out systematically large, and the API keeps returning success.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_dimensional_inspection.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dimensional_inspection.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_dimensional_inspection.py
+
+---
+This is the description of the exhibit "Dimensional check" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-dimensional-inspection).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

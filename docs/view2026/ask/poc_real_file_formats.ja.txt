@@ -1,0 +1,15 @@
+実物の科学データファイルを読む
+
+実物の科学データファイルを 5 形式読む ―― 外の読み手と公表値で採点し、読み手の不具合を 1 つ直す
+
+説明: 公開されている実物の科学データファイルを Fullseye の読み込み op で読み、外の読み手(astropy / nibabel / mrcfile / tifffile)と配布元の公表値の両方で採点した。ファイルは配布されたバイト列のまま同梱し SHA-256 を固定した。★FITS: SDSS r バンドの散開星団 NGC 2420(400×400、SDSS のデータは public domain、SkyView の面積保存の再標本化)は 160,000 画素が astropy と完全一致、WCS 10 キーも一致。`star_detect` → `aperture_photometry` で 811 個を検出し、SDSS DR16 の星表のうち飽和の旗の無い 15〜20 等の星 127 個の 91.3 % を 1″ 以内(中央値 0.058″)で拾った。画素(ナノマギー)を零点 22.5 で等級にすると傾き 1.009、星表とのずれ +0.002 等、頑健なばらつき 0.028 等。星団の中心は SDSS の自動測光が混み合いで星表に載せていないので採点の外。★NIfTI: OpenNeuro ds000117(CC0)の磁場地図 64×64×33 は nibabel とボクセル完全一致。BIDS の撮像条件と照合し、スライス間隔 3.75 mm、傾き 26.40°(装置の記載 Tra>Cor(−26.4))。照合の途中で `nifti_read` の不具合を見つけて直した: 180° に近い回転の四元数で float32 の丸め屑 1.2e-8 から a = 1.1e-4 を作り、向きを 0.0125° 回していた(nibabel と 8e-4 の差)。参照実装 nifti1_io.c と同じ閾値 1e-7 にした。大津の領域は skimage と 99.83 % 一致、頭部は 2,091 mL。★MRC: EMDB EMD-3197(20³、11.4 Å)は mrcfile と完全一致、最小・最大・平均・標準偏差は EMDB の登録値と相対 3e-8。登録された等値面 1.9 の中身は 2 塊 2,876 + 1,901 nm³。ただし `em_mrc_read` は格子の起点(NXSTART = −2、22.8 Å)を返さない ―― 記録した穴として門に残した。★OME-TIFF: OME の公開見本 tubhiswt-2D(CC BY 4.0)は 2 チャネルを 2 ファイルに分けた組で、`ome_tiff_read` は片方だけでは拒否する。理由が事実であることを別に確かめた(XML は SizeC = 2 を 2 ファイルに宣言、各ファイルの頁は 1 枚)。参照実装の tifffile はバイト列だけを渡すと、もう 1 枚を警告のログだけで**ゼロで埋めて**返す(実物の C1 の最大は 255)。★E57: libE57 の試験点群 bunny を 6 つの数値型で読み、同じ点の PTS 文字版と 30,571 点が 1 対 1 で一致(整数・倍精度 3e-17 m、単精度 8.4e-9 m)。原本は再配布の条件が書かれていないので同梱せず取得道具に任せ、CI では同梱のイトカワ形状(CC0)を pye57 で書いた E57 で代える(25,350 頂点が float32 の格納値と完全一致)。★経緯: 最初の M67 では等級の傾きが 0.52 だった。SkyView の既定(最近傍)は星の光を保存せず、M67 の星は SDSS で飽和する。面積保存で取り直し、飽和しない NGC 2420 に替えた。
+
+展示館の図の説明: SDSS r バンドの NGC 2420。青 = star_detect の検出、緑 = SDSS DR16 の星表の星(飽和なし 15〜20 等)と 1″ 以内で対応、赤 = 対応なし。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_real_file_formats.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_real_file_formats.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_real_file_formats.py
+
+---
+これは Fullseye の ViEW2026 の展示「実物の科学データファイルを読む」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-real-file-formats)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

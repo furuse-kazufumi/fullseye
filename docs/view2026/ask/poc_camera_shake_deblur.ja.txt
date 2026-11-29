@@ -1,0 +1,15 @@
+手ブレ補正
+
+手ブレはどこまで戻せるか ―― 核を自分で作り、掛けて、戻して、元と比べる
+
+手ぶれ補正の限界は、復元処理よりもぶれの向きと長さを正しく見積もれるかで決まる。既知の直線ぶれを画像へ加え、SNR 20 dBで復元結果を元画像と比べた。推定角度が外れると無補正より悪くなり、場所で向きが変わる回転ぶれは一つの核では戻せない。
+
+説明: 既知の直線ブレ核を掛けて戻し、雑音と核の推定誤差で上限を測った図。無雑音なら 22.38 → 56.41 dB、SNR 20 dB では取り分 1.82 dB。核の角度が 19.4 度ずれると「何もしない」に抜かれ、回転ブレを 1 枚の核で戻すと回転中心が -49.41 dB 悪化する。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_camera_shake_deblur.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_camera_shake_deblur.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_camera_shake_deblur.py
+
+---
+これは Fullseye の ViEW2026 の展示「手ブレ補正」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-camera-shake-deblur)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

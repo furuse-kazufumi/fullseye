@@ -1,0 +1,13 @@
+Independent verification and inspection scoring of public .zmx prescriptions
+
+Verifying Public .zmx Prescriptions Independently and Scoring Them as Inspection Lenses
+
+Description: Four prescriptions are calculated with a separate reader and ray tracer, comparing EFL, BFL, real rays and RMS spots. At infinity focus with a 1 mm entrance pupil and a 256 by 256 sensor of 5.5 um pixels, illumination, distortion, colour shift, MTF and visibility of a three-pixel scratch are scored. The OPD reference-sphere and pupil-mapping convention difference is retained as a figure. No learning, no calibration, two gates.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_zmx_public_verify.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_zmx_public_verify.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_zmx_public_verify.py
+
+---
+This is the description of the exhibit "Independent verification and inspection scoring of public .zmx prescriptions" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-zmx-public-verify).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

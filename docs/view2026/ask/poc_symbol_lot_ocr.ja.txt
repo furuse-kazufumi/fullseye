@@ -1,0 +1,11 @@
+ロット番号の OCR は、学習の範囲を越えたぼけで棄却でなく誤読に変わる
+
+説明: 包装に CIJ で打つ 5x7 ドットのロット番号・期限と、熱転写の線の文字を合成し、古典の OCR(k 最近傍 + 区画濃度と射影の 88 次元の特徴量、学習の分布から決めた棄却)で読んだ。字種は 40 字、学習の型は書体ごとに 3840 個。きれいな印字は両方の書体で全件読め、切り出しの外接箱は真値と IoU 1.00。字種の外の '#' は '?' になり、別の字に化けない。13 字の行の可読性の POD は、ドットで d90 10.70 px・d90/95 10.40 px、線の書体で d90 11.62 px(字高 24 px)。字高の h90 は 9.61 px。誤読は別に数えた。d90 までのぼけでは誤読 0 行、直径 12.67 px では読めた 2 行に対して誤読 18 行、16.0 px では 6/6 行が誤読になる。ロット番号の誤読は回収の範囲を取り違える事故になるので、読めた率と誤読率を 1 つにしない。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_symbol_lot_ocr.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_symbol_lot_ocr.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_symbol_lot_ocr.py
+
+---
+これは Fullseye の ViEW2026 の展示「ロット番号の OCR は、学習の範囲を越えたぼけで棄却でなく誤読に変わる」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-symbol-lot-ocr)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

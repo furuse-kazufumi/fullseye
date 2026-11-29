@@ -1,0 +1,13 @@
+TTC and RSS
+
+Time to Collision and Safe Distance — Optical-Flow τ and the RSS Closed Forms, Scored by the Driving-School World's Truth
+
+Description: A car is coming the other way. How many seconds until impact (τ, Lee 1976) follows from how fast its image grows alone; how many metres to keep is what RSS (Shalev-Shwartz et al. 2017) gives in closed form from response time and acceleration bounds. On the driving-school loop (80 m straight, left-hand traffic) the ego car (8 m/s) films an oncoming car at the same speed with an in-car camera (60°, 640 × 400, 10 Hz), and τ is produced three ways: per pixel in closed form from the depth image and the rigid motion between two frames (truth), from optical flow (Lucas–Kanade, 5 levels) through time_to_contact (radius from the FoE over radial flow), and from the change of the apparent area's square root. Identity: for pure translation the true flow yields the τ one frame later, and adding one frame matches the true τ₀ to 1e-9 (every frame, every pixel). True τ falls from 5 s at exactly one second per second (slope −1). Flow-based τ sits on the truth while the car covers ≥ 150 px and drifts off at range where the flow is sub-pixel (reported honestly). RSS uses the ad-rss-lib parameter table (ρ 1/2 s, accel 3.5, braking 4/8/3, lateral 0.2/0.8, μ 0.1 m), matches its five lateral test values to ±0.01 and the published ≈ 40 / ≈ 80 m at 50 km/h. Lemma 2 agrees with a time integration of the worst case (lead brakes hard, follower accelerates for the response time then brakes) to 1e-6, with exactly zero gap at d₀ = d_min. In the school, braking the instant RSS flags the stopped car ahead leaves a final gap equal to gap(t_b) − (vρ + v²/2b) to 1e-9. The oncoming car in the other lane pushes τ down to 0.3 s yet RSS never flags it, because the lateral safe distance 0.73 m is below the 2.2 m lane gap; when it drifts over at 0.6 m/s the lateral check fails while the longitudinal gap is already inside the 83 m opposite-direction distance, and the worst case collides — the blame is on the drifting car.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_ttc_rss.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_ttc_rss.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_ttc_rss.py
+
+---
+This is the description of the exhibit "TTC and RSS" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-ttc-rss).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

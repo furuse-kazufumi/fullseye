@@ -1,0 +1,13 @@
+公開 .zmx 処方の独立照合と検査レンズ採点
+
+公開 .zmx 処方を独立計算で照合し、検査レンズとして採点する
+
+説明: 4 本の処方を別の読取器と光線追跡器で計算し、EFL、BFL、実光線、RMS スポットを照合する。無限遠、入口瞳径 1 mm、256×256 画素、5.5 µm の条件で照明、歪曲、色ずれ、MTF、3 画素傷の視認性を採点する。OPD の参照球と瞳写像の規約差は図に残す。学習 0、較正 0、門 2 件。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_zmx_public_verify.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_zmx_public_verify.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_zmx_public_verify.py
+
+---
+これは Fullseye の ViEW2026 の展示「公開 .zmx 処方の独立照合と検査レンズ採点」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-zmx-public-verify)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

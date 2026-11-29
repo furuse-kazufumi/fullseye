@@ -1,0 +1,13 @@
+A prescription-based plenoptic camera: raw microimages to refocusing and distance
+
+A Prescription-Based Plenoptic Camera
+
+Description: A main lens, square periodic MLA and sensor are reverse-traced to a raw frame, with a flat field captured through the same prescription. The flat field calibrates the MLA, the raw frame is decoded, and only that decoded light field feeds the EPI (epipolar-plane image), refocus and continuous metric-depth outputs. A causal gate changes raw data and requires all three outputs to change. Truth is not taken from the conversion formula: rays traced forward from an object point through the prescription give a parallax of +0.169 / -0.029 / -0.163 lenslets per view at 0.6 / 1.0 / 1.8 m (the 1.0 m plane is not at 0 because of spherical aberration at F/3.7), and the decoded light field's focus peaks at +0.175 / 0.000 / -0.150, within 0.03. The earlier formula took the image shift as slope x angular step x pitch, about 3000 times too small, and printed true slopes of +712 / 0 / -448; its only gate round-tripped the formula through its own inverse and passed. Depth uses the paraxial relation, so regional median errors of +51 / +22 / +224 mm remain. The camera section and F-number ratio panels are explicitly conceptual diagrams, not validation evidence.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_plenoptic_camera.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_plenoptic_camera.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_plenoptic_camera.py
+
+---
+This is the description of the exhibit "A prescription-based plenoptic camera: raw microimages to refocusing and distance" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-plenoptic-camera).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,13 @@
+Budget lens manufacturing tolerances by MTF, yield, and compensator travel
+
+Budgeting Lens Manufacturing Tolerances through MTF (modulation transfer function), Yield, and Compensator Travel
+
+Description: A public triplet prescription receives explicit rows for curvature, thickness, refractive index, Abbe number, decentre, tilt, astigmatic surface irregularity, wedge, and group decentre. Eight new operations combine distributions, central-difference sensitivity, Monte Carlo, a Wilson 95% yield interval, multiple compensators, and assembly travel. The weak-wedge image shift agrees with f(n-1)alpha to 6e-8; the real-ray OPD RMS of one fringe of astigmatic irregularity agrees with the closed form to 1.3%. In the 16-trial CI run yield is 0.688 and becomes 1.000 with inner-gap and image-plane compensation. Uniform, normal, and truncated-normal distributions at the same plus/minus tolerance yield 0.750 / 1.000 / 1.000; tightening the leading row while loosening low-sensitivity rows gives 0.833. Learning 0, calibration 0.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_lens_tolerancing.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_lens_tolerancing.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_lens_tolerancing.py
+
+---
+This is the description of the exhibit "Budget lens manufacturing tolerances by MTF, yield, and compensator travel" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-lens-tolerancing).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

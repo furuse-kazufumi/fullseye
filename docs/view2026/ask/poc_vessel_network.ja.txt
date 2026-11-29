@@ -1,0 +1,13 @@
+血管網の分岐
+
+血管網を抜いて分岐を測る ―― ヒゲ、分岐近傍の径の過大、そして指数の脆さ
+
+説明: Murray の法則に厳密に従う合成血管木を細線化し、分岐点・径・指数を測った図。分岐画素をそのまま数えると 25 個の分岐に 47 画素、連結成分にまとめれば 25 個ちょうど。ヒゲを作るのは細線化ではなく境界のざらつきで(余分な分岐 0 → 72 個)、径は分岐から 3 px 未満で +26.2 % 過大。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_vessel_network.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_vessel_network.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_vessel_network.py
+
+---
+これは Fullseye の ViEW2026 の展示「血管網の分岐」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-vessel-network)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

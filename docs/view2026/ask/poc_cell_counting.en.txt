@@ -1,0 +1,15 @@
+Cell counting
+
+Counting Overlapping Cells — Count, Over-Segmentation and Under-Segmentation as Three Numbers
+
+Overlapping cells can yield the right total without the right individuals. Overlap was increased in images with known counts, then segmentation was scored on the densest set of 78 cells. Split and merge errors remain where count bias nearly vanishes, so totals cannot select the best setting.
+
+Description: Synthetic overlapping cells with the count, over-segmentation and under-segmentation tallied separately. In the densest condition the null misses 25 of 78 cells, every one of them an under-segmentation. Sweeping the seed suppression finds a balance point where the count bias is +0.3 cells while 13.3 segmentation errors remain; report the count alone and it passes as the best setting.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_cell_counting.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_cell_counting.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_cell_counting.py
+
+---
+This is the description of the exhibit "Cell counting" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-cell-counting).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

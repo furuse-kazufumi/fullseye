@@ -377,7 +377,9 @@ def test_untranslated_video_titles_carry_an_html_mark_not_a_markdown_one() -> No
     marked = 0
     assert len(data["langs"]) == 8
     for lang in data["langs"]:
-        links = [line for line in G.build(data, lang).splitlines() if line.startswith('<a class="vyt-link"')]
+        # 動画の 1 本は、絵の角の「?」を置くための div に包まれている(リンクの中にボタンは置けない)
+        links = [line for line in G.build(data, lang).splitlines()
+                 if line.startswith('<div class="vcell"><a class="vyt-link"')]
         assert len(links) >= 4, (lang, len(links))
         for line in links:
             assert G.JA_MARK not in line, (lang, line[:120])

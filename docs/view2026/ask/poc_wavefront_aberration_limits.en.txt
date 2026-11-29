@@ -1,0 +1,13 @@
+Where the Maréchal approximation fails, by aberration shape
+
+The Marechal Approximation Breaks at Different RMS Errors for Different Aberration Shapes
+
+Description: Four Noll-normalised aberrations are swept over 484 conditions. Fixed-axis intensity ratio, same-plane peak ratio and peak location are defined separately. Coma at 0.2/0.3 waves gives fixed-axis ratios 0.1816/0.0127, peak ratios 0.2178/0.1437 and peak shifts of 8/17 pixels. The 5 percent Marechal boundaries quoted are for the fixed-axis definition. Mahajan (1982/1983) already reported aberration-specific results; this PoC is a definition and implementation reproduction.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_wavefront_aberration_limits.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_wavefront_aberration_limits.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_wavefront_aberration_limits.py
+
+---
+This is the description of the exhibit "Where the Maréchal approximation fails, by aberration shape" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-wavefront-aberration-limits).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye
