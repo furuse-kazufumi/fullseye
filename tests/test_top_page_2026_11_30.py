@@ -80,6 +80,11 @@ def test_the_two_generators_agree_on_languages_names_and_anchors():
 
 def test_the_includes_are_current_and_carry_no_liquid_marks():
     everything = V.ask_includes()
+    # ops/ の下のページが読み込む様式とスクリプト(assets/ask/)は tests/test_ops_pages_ask_2026_11_30.py が見る
+    assets = [path for path in everything if path.parent == V.ASK_ASSET_DIR]
+    assert len(assets) == 1 + len(V.ASK_OPS_LANGS)
+    for path in assets:
+        del everything[path]
     assert len(everything) == 2 + len(V.ASK_TOP_LANGS), "様式 1 枚 + 言語ごとの欄 + 「?」のリンクの絵"
     for path, text in everything.items():
         assert path.read_text(encoding="utf-8") == text, "%s が古い —— py -3.11 tools/gen_view2026_pages.py" % path.name
@@ -134,7 +139,7 @@ def test_each_include_is_the_box_of_its_own_language(lang):
         assert ">%s<" % html.escape(t[key]) in text, (lang, key)
     for key in ("ph", "label", "empty", "copied", "failed"):
         assert '="%s"' % V._attr(t[key]) in text, (lang, key)
-    assert "<br>%s</p>" % html.escape(p["lead"]) in text, lang
+    assert '<br><span id="vask-poc-lead">%s</span></p>' % html.escape(p["lead"]) in text, lang
     for key in ("clear", "q", "ph", "none", "cut", "wait", "nonote", "unknown"):
         assert '="%s"' % V._attr(p[key]) in text, (lang, key)
     assert 'data-prompt="%s"' % V._attr(V.ask_prompt(lang)) in text, lang

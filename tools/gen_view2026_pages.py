@@ -1182,6 +1182,145 @@ ASK_ROBUST_TEXT = {
                      "scripts d’exemple). Si vous ne pouvez pas ouvrir les URL ci-dessus, "
                      "répondez uniquement à partir de cette copie.")},
 }
+#: ── ページの相談(作者 2026-11-30) ─────────────────────────────────────────────────────────────────
+#: 「オペレータを探すの各INDEXのページにも「?」がほしいな」「operatorのhelpのページにもそれぞれ「?」があると尚よい」
+#: 「ガイドのページにも「?」があるほうが便利だよね」
+#: → ``ops/`` の下の全ページ(op の索引 68 本・op のヘルプ 3,859 本・ガイド 107 本ほか)に、右下の「?」を出す。
+#: ・op のヘルプとガイド: 欄は**そのページを選んだ状態**で開く。相談文には、来場者が見ているページの本文をその場で
+#:   読み取って貼る(展示の相談と同じく、AI に推測させず、書いてある文をそのまま渡す)。新しいファイルは作らず、
+#:   どこにも読みに行かない。× を押すと、課題からの相談に替わる(欄を閉じて開き直すと、またそのページから)。
+#: ・族の索引(``ops/<族>/INDEX.html``): 課題からの相談。相談文に「いま見ている一覧」の URL を 1 文で足す。
+#: ・根の索引(``ops/INDEX*.html``、7 言語): 課題からの相談のまま(相談文の op の索引が、もともとこのページ)。
+#: ・索引のページ(根も族も)の欄の説明には、op 1 本ずつの質問の仕方を 1 文で足す(``tip``)。op は 1 ページに
+#:   最大 964 本並ぶので、op ごとの小さな「?」は置かない(op の名前を押した先のヘルプのページが、その op の「?」)。
+#: ``prompt`` の {label} {q} {url} {note} は欄のスクリプトが 1 回の置換で埋める。``here`` の {url} も同じ。
+#: 貼る本文の上限(字)。長いガイド(約 2 万字)は頭だけを貼り、切ったことを書く。全文はページの URL に在る。
+ASK_PAGE_MAX = 12000
+ASK_PAGE_TEXT = {
+    "ja": {
+        "lead": "このページについて、お使いの AI に聞けます。質問を空のままにすると、概要を聞きます。やりたいことから相談するときは × を押してください。",
+        "ph": "例: この op はどんな場面で使う? 引数の意味は?",
+        "q": "このページの内容を、何ができるか・どう使うか・注意点の順に説明してください。",
+        "clear": "このページの指定を外す(やりたいことから相談する)",
+        "none": "(本文は上の URL のページにあります)",
+        "cut": "(本文はここで切れています。続きは上の URL のページにあります)",
+        "here": "いま見ている一覧 {url} も読んでください。",
+        "tip": "op 1 本ずつの質問は、op の名前を押して開くヘルプのページの「?」からどうぞ。",
+        "prompt": ("画像処理ライブラリ Fullseye({site})の文書のページ「{{label}}」について教えてください。\n質問: {{q}}\n\n"
+                   "このページ({{url}})の本文を下に貼ります。\n---\n{{note}}\n---\n"
+                   "この本文と、上の URL のページとそのリンク先に書かれていることだけを根拠に答えてください。"
+                   "本文に無いことは「文書に無い」と答え、数字や op の名前を推測で作らないでください。"
+                   "専門外の人にも分かる言葉で、日本語で答えてください。"),
+    },
+    "en": {
+        "lead": "Ask your own AI assistant about this page. Leave the box empty to ask for an overview. Press × to ask about a task of your own instead.",
+        "ph": "Example: when would I use this operator? What do the arguments mean?",
+        "q": "Explain this page: what it can do, how to use it, and what to watch out for.",
+        "clear": "Stop asking about this page (ask about a task instead)",
+        "none": "(the text is on the page at the URL above)",
+        "cut": "(The text is cut here; the rest is on the page at the URL above.)",
+        "here": "Also read the list I am looking at: {url}",
+        "tip": "To ask about a single operator, open its help page and press the \"?\" there.",
+        "prompt": ("Please tell me about the page \"{{label}}\" in the documentation of Fullseye, an image-processing library ({site}).\n"
+                   "Question: {{q}}\n\n"
+                   "The text of this page ({{url}}) is pasted below.\n---\n{{note}}\n---\n"
+                   "Answer only from this text, the page at the URL above and the pages it links to. "
+                   "If something is not covered, say so; do not invent numbers or operator names. "
+                   "Use plain words a non-specialist can follow, and answer in English."),
+    },
+    "zh": {
+        "lead": "可以就本页向您自己的 AI 助手提问。留空则询问概要。若想从自己的课题出发咨询,请点击 ×。",
+        "ph": "例:这个算子在什么场合使用?参数是什么意思?",
+        "q": "请按“能做什么、怎么用、注意事项”的顺序说明本页的内容。",
+        "clear": "取消指定本页(改为从课题咨询)",
+        "none": "(正文见上面 URL 的页面)",
+        "cut": "(正文在此处截断,其余内容见上面 URL 的页面)",
+        "here": "也请阅读我正在查看的列表 {url} 。",
+        "tip": "想了解单个算子,请点开它的帮助页面,再点击那里的“?”。",
+        "prompt": ("请介绍图像处理库 Fullseye({site})文档中的页面“{{label}}”。\n问题:{{q}}\n\n"
+                   "下面附上该页面({{url}})的正文。\n---\n{{note}}\n---\n"
+                   "请只依据这段正文、上面 URL 的页面及其链接页面的内容回答。"
+                   "正文中没有的内容请回答“文档中没有”,不要臆造数字或算子名称。"
+                   "请用非专业人士也能理解的语言,以简体中文回答。"),
+    },
+    "tw": {
+        "lead": "可以就本頁向您自己的 AI 助理提問。留空則詢問概要。若想從自己的課題出發諮詢,請點選 ×。",
+        "ph": "例:這個運算子在什麼場合使用?參數是什麼意思?",
+        "q": "請依「能做什麼、怎麼用、注意事項」的順序說明本頁的內容。",
+        "clear": "取消指定本頁(改為從課題諮詢)",
+        "none": "(正文請見上方 URL 的頁面)",
+        "cut": "(正文在此處截斷,其餘內容請見上方 URL 的頁面)",
+        "here": "也請閱讀我正在查看的清單 {url} 。",
+        "tip": "想了解單一運算子,請點開它的說明頁面,再點選那裡的「?」。",
+        "prompt": ("請介紹影像處理函式庫 Fullseye({site})文件中的頁面「{{label}}」。\n問題:{{q}}\n\n"
+                   "下面附上該頁面({{url}})的正文。\n---\n{{note}}\n---\n"
+                   "請只依據這段正文、上方 URL 的頁面及其連結頁面的內容回答。"
+                   "正文中沒有的內容請回答「文件中沒有」,不要自行編造數字或運算子名稱。"
+                   "請用非專業人士也能理解的語言,以繁體中文回答。"),
+    },
+    "ko": {
+        "lead": "이 페이지에 대해 사용 중인 AI에게 물어볼 수 있습니다. 질문을 비워 두면 개요를 묻습니다. 하고 싶은 과제로 상담하려면 ×를 누르세요.",
+        "ph": "예: 이 연산자는 어떤 경우에 쓰나요? 인수의 의미는?",
+        "q": "이 페이지의 내용을 무엇을 할 수 있는지, 어떻게 쓰는지, 주의점의 순서로 설명해 주세요.",
+        "clear": "이 페이지 지정 해제(과제로 상담하기)",
+        "none": "(본문은 위 URL의 페이지에 있습니다)",
+        "cut": "(본문은 여기서 잘렸습니다. 나머지는 위 URL의 페이지에 있습니다)",
+        "here": "지금 보고 있는 목록 {url} 도 읽어 주세요.",
+        "tip": "연산자 하나에 대한 질문은, 그 연산자의 도움말 페이지를 열어 거기의 '?'를 눌러 주세요.",
+        "prompt": ("이미지 처리 라이브러리 Fullseye({site}) 문서의 페이지 \"{{label}}\"에 대해 알려 주세요.\n질문: {{q}}\n\n"
+                   "이 페이지({{url}})의 본문을 아래에 붙입니다.\n---\n{{note}}\n---\n"
+                   "이 본문과 위 URL의 페이지, 그리고 그 링크 대상에 적힌 내용만을 근거로 답해 주세요. "
+                   "본문에 없는 내용은 '문서에 없음'이라고 답하고, 숫자나 연산자 이름을 지어내지 마세요. "
+                   "비전문가도 이해할 수 있는 말로, 한국어로 답해 주세요."),
+    },
+    "de": {
+        "lead": "Fragen Sie Ihren eigenen KI-Assistenten zu dieser Seite. Lassen Sie das Feld leer, um einen Überblick zu erhalten. Für eine Frage zu Ihrer eigenen Aufgabe drücken Sie ×.",
+        "ph": "Beispiel: Wann verwende ich diesen Operator? Was bedeuten die Argumente?",
+        "q": "Erkläre diese Seite: was sie kann, wie man sie verwendet und worauf zu achten ist.",
+        "clear": "Nicht mehr zu dieser Seite fragen (stattdessen zu einer Aufgabe)",
+        "none": "(der Text steht auf der Seite unter der URL oben)",
+        "cut": "(Der Text ist hier abgeschnitten; der Rest steht auf der Seite unter der URL oben.)",
+        "here": "Lies auch die Liste, die ich gerade ansehe: {url}",
+        "tip": "Für Fragen zu einem einzelnen Operator öffnen Sie dessen Hilfeseite und drücken dort das „?“.",
+        "prompt": ("Erkläre mir bitte die Seite „{{label}}“ aus der Dokumentation der Bildverarbeitungsbibliothek Fullseye ({site}).\n"
+                   "Frage: {{q}}\n\n"
+                   "Der Text dieser Seite ({{url}}) steht unten.\n---\n{{note}}\n---\n"
+                   "Antworte nur auf Grundlage dieses Textes, der Seite unter der URL oben und der dort verlinkten Seiten. "
+                   "Was dort nicht steht, benenne als nicht dokumentiert; erfinde keine Zahlen oder Operatornamen. "
+                   "Antworte allgemein verständlich und auf Deutsch."),
+    },
+    "hi": {
+        "lead": "इस पन्ने के बारे में अपने AI सहायक से पूछ सकते हैं। खाली छोड़ने पर सारांश पूछा जाएगा। अपने काम के बारे में पूछना हो तो × दबाएँ।",
+        "ph": "उदाहरण: यह ऑपरेटर कब काम आता है? आर्ग्युमेंट का क्या अर्थ है?",
+        "q": "इस पन्ने को समझाइए: यह क्या कर सकता है, कैसे उपयोग करें, और किन बातों का ध्यान रखें।",
+        "clear": "इस पन्ने के बारे में पूछना बंद करें (अपने काम के बारे में पूछें)",
+        "none": "(पाठ ऊपर दिए URL के पन्ने पर है)",
+        "cut": "(पाठ यहाँ कट गया है; बाकी ऊपर दिए URL के पन्ने पर है।)",
+        "here": "जो सूची अभी खुली है उसे भी पढ़ें: {url}",
+        "tip": "किसी एक ऑपरेटर के बारे में पूछना हो तो उसका सहायता पन्ना खोलें और वहाँ का \"?\" दबाएँ।",
+        "prompt": ("इमेज प्रोसेसिंग लाइब्रेरी Fullseye ({site}) के दस्तावेज़ के पन्ने \"{{label}}\" के बारे में बताइए।\nप्रश्न: {{q}}\n\n"
+                   "इस पन्ने ({{url}}) का पाठ नीचे चिपकाया गया है।\n---\n{{note}}\n---\n"
+                   "केवल इस पाठ, ऊपर दिए URL के पन्ने और उससे जुड़े पन्नों के आधार पर उत्तर दें। "
+                   "जो पाठ में नहीं है उसके लिए कहें कि 'दस्तावेज़ों में नहीं है'; संख्याएँ या ऑपरेटर के नाम गढ़ें नहीं। "
+                   "सरल शब्दों में, हिंदी में उत्तर दें।"),
+    },
+    "fr": {
+        "lead": "Interrogez votre propre assistant IA sur cette page. Laissez le champ vide pour demander une vue d’ensemble. Pour poser une question sur votre propre tâche, appuyez sur ×.",
+        "ph": "Exemple : quand utiliser cet opérateur ? Que signifient les arguments ?",
+        "q": "Expliquez cette page : ce qu’elle permet, comment l’utiliser et les points d’attention.",
+        "clear": "Ne plus interroger sur cette page (poser une question sur une tâche)",
+        "none": "(le texte se trouve sur la page à l’URL ci-dessus)",
+        "cut": "(Le texte est coupé ici ; la suite se trouve sur la page à l’URL ci-dessus.)",
+        "here": "Lisez aussi la liste que je consulte : {url}",
+        "tip": "Pour une question sur un seul opérateur, ouvrez sa page d’aide et appuyez sur le « ? » qui s’y trouve.",
+        "prompt": ("Parlez-moi de la page « {{label}} » de la documentation de Fullseye, une bibliothèque de traitement d’images ({site}).\n"
+                   "Question : {{q}}\n\n"
+                   "Le texte de cette page ({{url}}) est collé ci-dessous.\n---\n{{note}}\n---\n"
+                   "Répondez uniquement à partir de ce texte, de la page à l’URL ci-dessus et des pages qu’elle cite. "
+                   "Si un point n’est pas couvert, dites-le ; n’inventez ni chiffres ni noms d’opérateurs. "
+                   "Utilisez des mots simples et répondez en français."),
+    },
+}
 #: 用途別の索引の写しのファイル名(``ask/capabilities.<ja|en>.txt``)。展示の id と重ならないことは ``ask_notes`` が確かめる。
 ASK_INDEX_NAME = "capabilities"
 ASK_INDEX_TEXT = {
@@ -1237,6 +1376,20 @@ ASK_SCRIPT = """<script>
   var POC_L = %(poc_l)d;
   var WAIT_MS = %(wait_ms)d;
   var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false, opener = null;
+  var pocLead = document.getElementById("vask-poc-lead"), POC_LEAD = pocLead ? pocLead.textContent : "";
+  var POC_X = pocX ? pocX.getAttribute("title") || "" : "", cleared = false, PAGE_MAX = %(page_max)d, pageMemo;
+  // Under /ops/ (only the box made for those pages carries data-page-prompt): a help page or a guide is asked about as a page;
+  // the index of one family is named in the general question; the top index is the general question as it is.
+  var where = (function () {
+    var path = typeof location !== "undefined" && location.pathname ? location.pathname : "";
+    var m = /\\/ops\\/(?:(.*)\\/)?([^\\/]+?)(?:\\.html)?$/.exec(path);
+    if (!m || !box.getAttribute("data-page-prompt")) { return {}; }
+    var url = "%(site)s" + path.replace(/^\\/+/, "");
+    if (/^INDEX(\\.[a-z]+)?$/.test(m[2])) { return m[1] ? {index: true, here: url} : {index: true}; }
+    return {page: url};
+  })();
+  // On an index, say where one operator is asked about: on that operator's own help page.
+  if (where.index && lead && box.getAttribute("data-tip")) { lead.textContent = (lead.textContent || "") + box.getAttribute("data-tip"); }
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["%(first)s"];
@@ -1268,17 +1421,21 @@ ASK_SCRIPT = """<script>
     if (!poc) {
       if (!t) { return ""; }
       var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+      // On the index of one family, name that index too.
+      if (where.here) { g += (box.getAttribute("data-here") || "").replace("{url}", function () { return where.here; }); }
       return !forUrl && INDEX ? g + "\\n\\n" + box.getAttribute("data-index") + "\\n" + INDEX : g;
     }
-    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none"), lab = poc.label;
+    // An exhibit and a page (a help page or a guide under /ops/) are asked about the same way, each with its own wording.
+    var P = poc.page ? "data-page-" : "data-poc-";
+    var tpl = box.getAttribute(P + "prompt"), note = poc.note || box.getAttribute(P + "none"), lab = poc.label;
     // A very long title alone can overflow the link (a tile title may run past 200 characters): shorten it in the link only.
     if (forUrl && size(lab) > POC_L) {
       while (lab.length > 8 && size(lab) > POC_L) { lab = lab.slice(0, lab.length - 8); }
       lab = lab.replace(/[\\uD800-\\uDBFF]$/, "") + "\\u2026";
     }
-    var v = {label: lab, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
+    var v = {label: lab, q: t || box.getAttribute(P + "q"), url: poc.url, note: note};
     var s = fill(tpl, v), lo = 0, hi = note.length, mid, part, at;
-    var cut = "\\n" + (box.getAttribute("data-poc-cut") || "\\u2026");
+    var cut = "\\n" + (box.getAttribute(P + "cut") || "\\u2026");
     if (!forUrl || size(s) <= ROOM) { return s; }
     while (lo < hi) {
       mid = (lo + hi + 1) >> 1;
@@ -1328,7 +1485,13 @@ ASK_SCRIPT = """<script>
     if (pocRow) { pocRow.hidden = !p; }
     if (lead) { lead.hidden = !!p; }
     if (pocName) { pocName.textContent = p ? p.label : ""; }
-    q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
+    q.setAttribute("placeholder", p ? (box.getAttribute((p.page ? "data-page-" : "data-poc-") + "ph") || PH) : PH);
+    // The line under the name and the "x" say what is chosen: an exhibit, or (under /ops/) this page.
+    if (pocLead) { pocLead.textContent = p && p.page ? (box.getAttribute("data-page-lead") || POC_LEAD) : POC_LEAD; }
+    if (pocX && POC_X) {
+      var x = p && p.page ? (box.getAttribute("data-page-clear") || POC_X) : POC_X;
+      pocX.setAttribute("title", x); pocX.setAttribute("aria-label", x);
+    }
     say(""); out.hidden = true; go.href = chosen()[0];
     if (!p && box.open) { wantIndex(); }
   }
@@ -1342,7 +1505,7 @@ ASK_SCRIPT = """<script>
     go.href = row[1] ? row[1] + enc(text(true)) : row[0];
     copy(s);
   });
-  if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
+  if (pocX) { pocX.addEventListener("click", function () { cleared = true; setPoc(null); q.focus(); }); }
   function named(e) {
     // The accessible name is "<caption>: <name>" and the tooltip is the caption: what is left is the exhibit's name.
     var tip = e.getAttribute("title") || "", name = e.getAttribute("aria-label") || "";
@@ -1372,12 +1535,43 @@ ASK_SCRIPT = """<script>
       if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
     });
   }
+  function pageText() {
+    // The text of the page as the visitor sees it. Left out: the site title the layout puts first, the footer, scripts.
+    var root = document.querySelector ? document.querySelector(".markdown-body") : null, parts = [], label = "", i, c, s;
+    if (!root || !root.children) { return null; }
+    var h1s = root.querySelectorAll ? root.querySelectorAll("h1").length : 0;
+    for (i = 0; i < root.children.length; i++) {
+      c = root.children[i];
+      if ((i === 0 && c.tagName === "H1" && h1s > 1) || /(^|\\s)footer(\\s|$)/.test(c.className || "")
+          || c.tagName === "SCRIPT" || c.tagName === "STYLE") { continue; }
+      s = (typeof c.innerText === "string" ? c.innerText : c.textContent || "");
+      s = s.replace(/\\r\\n?/g, "\\n").replace(/[ \\t\\u00a0]+\\n/g, "\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
+      if (!label && c.tagName === "H1") { label = s.replace(/\\s+/g, " "); }
+      if (s) { parts.push(s); }
+    }
+    return {label: label, note: parts.join("\\n\\n")};
+  }
+  function home() {
+    // What the box asks about when no exhibit is chosen: this page (a help page or a guide), unless the visitor dropped it with the "x".
+    if (!where.page || cleared) { return null; }
+    if (pageMemo === undefined) { pageMemo = pageText() || null; }
+    var note = pageMemo ? pageMemo.note : "", part, at;
+    if (!pageMemo || !pageMemo.label || !note) { return null; }
+    if (note.length > PAGE_MAX) {
+      // A long guide: paste the head only, cut at the end of a line or a sentence, and say that it was cut.
+      part = note.slice(0, PAGE_MAX).replace(/[\\uD800-\\uDBFF]$/, "");
+      at = Math.max(part.lastIndexOf("\\n"), part.lastIndexOf("\\u3002"), part.lastIndexOf(". "));
+      if (at > PAGE_MAX / 2) { part = part.slice(0, at + 1); }
+      note = part.replace(/\\s+$/, "") + "\\n" + (box.getAttribute("data-page-cut") || "\\u2026");
+    }
+    return {id: "", label: pageMemo.label, named: true, note: note, loading: false, url: where.page, page: true};
+  }
   function openGeneral(from) {
     opener = from || null;
-    setPoc(null);
+    setPoc(home());
     box.open = true;
     q.focus();
-    wantIndex();
+    if (!poc) { wantIndex(); }
   }
   function askOf(href) {
     // "...?ask=<id>" asks about one exhibit, a bare "...?ask" opens the box. Anything else is not ours.
@@ -1402,7 +1596,13 @@ ASK_SCRIPT = """<script>
     if (k.id) { openFor(k.id, named(a), a); } else { openGeneral(a); }
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
-  box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
+  box.addEventListener("toggle", function () {
+    // Closing the box forgets the "x": the next opening starts from this page again (under /ops/).
+    if (!box.open) { cleared = false; return; }
+    q.focus();
+    if (!poc) { var h = home(); if (h) { setPoc(h); } }
+    if (!poc) { wantIndex(); }
+  });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || !box.open) { return; }
     box.open = false;
@@ -1441,6 +1641,21 @@ def ask_prompt(lang: str) -> str:
 def ask_poc_prompt(lang: str) -> str:
     """展示の相談文のひな形({label} {q} {url} {note} は欄のスクリプトが埋める)。 / The per-exhibit prompt template."""
     return ASK_POC_TEXT[lang]["prompt"].format(site=ASK_IDENT)
+
+
+def ask_page_prompt(lang: str) -> str:
+    """ページの相談文のひな形({label} {q} {url} {note} は欄のスクリプトが埋める)。 / The per-page prompt template."""
+    return ASK_PAGE_TEXT[lang]["prompt"].format(site=ASK_IDENT)
+
+
+def ask_here(lang: str) -> str:
+    """族の索引で、課題からの相談文の後ろに足す 1 文({url} は欄のスクリプトが埋める)。前の文との間の空白つき。"""
+    return ("" if lang in ("ja", "zh", "tw") else " ") + ASK_PAGE_TEXT[lang]["here"]
+
+
+def ask_tip(lang: str) -> str:
+    """索引のページで、欄の説明の後ろに足す 1 文(op 1 本ずつの質問の仕方)。前の文との間の空白つき。"""
+    return ("" if lang in ("ja", "zh", "tw") else " ") + ASK_PAGE_TEXT[lang]["tip"]
 
 
 def ask_note_lang(lang: str) -> str:
@@ -1611,11 +1826,18 @@ def _attr(text: str) -> str:
     return html.escape(text, quote=True).replace("\n", "&#10;")
 
 
-def _ask_block(lang: str, notes: str | None = None) -> list[str]:
+def _ask_block(lang: str, notes: str | None = None, page: bool = False) -> list[str]:
     """右下の「?」(押すと「AI に相談する」の欄が開く)。サーバー無し: 来場者自身の AI に渡す相談文を作るだけ。
     説明文の横の小さな「?」(``_ask_button``)を押すと、同じ欄がその展示を選んだ状態で開く。
-    *notes* は説明のテキストの置き場(既定は ViEW のページから見た相対の位置。ほかのページはサイトの根からの位置を渡す)。"""
+    *notes* は説明のテキストの置き場(既定は ViEW のページから見た相対の位置。ほかのページはサイトの根からの位置を渡す)。
+    *page* = ``ops/`` の下のページ用: ページの相談の文言(``data-page-*``・``data-here``・``data-tip``)を足す。"""
     t, p = ASK_TEXT[lang], ASK_POC_TEXT[lang]
+    g = ASK_PAGE_TEXT[lang]
+    extra = "" if not page else (
+        ' data-page-prompt="%s" data-page-q="%s" data-page-ph="%s" data-page-none="%s" data-page-cut="%s" '
+        'data-page-lead="%s" data-page-clear="%s" data-here="%s" data-tip="%s"'
+        % tuple(_attr(s) for s in (ask_page_prompt(lang), g["q"], g["ph"], g["none"], g["cut"], g["lead"], g["clear"],
+                                   ask_here(lang), ask_tip(lang))))
     first = ASK_SERVICES[0]
     radios = "".join('<label><input type="radio" name="vask-ai" value="%s"%s> %s</label>'
                      % (key, " checked" if key == first[0] else "", name) for key, name, _href, _q in ASK_SERVICES)
@@ -1623,16 +1845,18 @@ def _ask_block(lang: str, notes: str | None = None) -> list[str]:
     return [
         '<details class="vask" id="vask" data-prompt="%s" data-empty="%s" data-copied="%s" data-failed="%s" '
         'data-poc-prompt="%s" data-poc-q="%s" data-poc-ph="%s" data-poc-none="%s" data-index="%s" '
-        'data-poc-cut="%s" data-wait="%s" data-nonote="%s" data-unknown="%s">'
+        'data-poc-cut="%s" data-wait="%s" data-nonote="%s" data-unknown="%s"%s>'
         % (_attr(ask_prompt(lang)), _attr(t["empty"]), _attr(t["copied"]), _attr(t["failed"]),
            _attr(ask_poc_prompt(lang)), _attr(p["q"]), _attr(p["ph"]), _attr(p["none"]),
-           _attr(ASK_ROBUST_TEXT[lang]["index"]), _attr(p["cut"]), _attr(p["wait"]), _attr(p["nonote"]), _attr(p["unknown"])),
+           _attr(ASK_ROBUST_TEXT[lang]["index"]), _attr(p["cut"]), _attr(p["wait"]), _attr(p["nonote"]), _attr(p["unknown"]),
+           extra),
         '<summary title="%s" aria-label="%s">%s</summary>' % (_attr(t["h"]), _attr(t["h"]), ASK_ICON),
         '<div class="vask-p">',
         "<p><b>%s</b></p>" % html.escape(t["h"]),
         '<p id="vask-lead">%s</p>' % html.escape(t["lead"]),
         '<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="%s" aria-label="%s">&#215;</button>'
-        '<b id="vask-poc-name"></b><br>%s</p>' % (_attr(p["clear"]), _attr(p["clear"]), html.escape(p["lead"])),
+        '<b id="vask-poc-name"></b><br><span id="vask-poc-lead">%s</span></p>'
+        % (_attr(p["clear"]), _attr(p["clear"]), html.escape(p["lead"])),
         '<textarea id="vask-q" rows="3" maxlength="%d" placeholder="%s" aria-label="%s"></textarea>'
         % (ASK_QUESTION_MAX, _attr(t["ph"]), _attr(t["label"])),
         '<p class="vask-k" id="vask-ai-label">%s</p>' % html.escape(t["ai"]),
@@ -1648,7 +1872,7 @@ def _ask_block(lang: str, notes: str | None = None) -> list[str]:
         "",
         ASK_SCRIPT % {"url_max": ASK_URL_QUESTION_MAX, "poc_q": ASK_POC_URL_QUESTION_MAX,
                       "poc_l": ASK_POC_URL_LABEL_MAX, "wait_ms": ASK_NOTE_TIMEOUT_MS,
-                      "poc_room": ASK_POC_URL_MAX, "services": services,
+                      "poc_room": ASK_POC_URL_MAX, "services": services, "site": ASK_SITE, "page_max": ASK_PAGE_MAX,
                       "first": first[0],
                       "notes": notes if notes is not None else ("" if lang == "ja" else "../") + "ask/",
                       "note_site": ASK_NOTE_SITE, "note_lang": ask_note_lang(lang), "index_name": ASK_INDEX_NAME},
@@ -1719,10 +1943,61 @@ def ask_include(lang: str) -> str:
     return _liquid_raw("\n".join(_ask_block(lang, notes=ASK_TOP_NOTES)), lang)
 
 
+#: ``ops/`` の下のページ(op の索引・op のヘルプ・ガイド)の言語。根の索引 ``ops/INDEX.<lang>.md`` が 7 言語ある
+#: (op のヘルプは日本語、ガイドは ja / en / zh)。共通レイアウトが、経路の ``.<lang>.`` からこの中の 1 つを選ぶ。
+ASK_OPS_LANGS = ("ja", "en", "zh", "tw", "ko", "de", "hi")
+#: ``ops/`` の下のページが読み込む共通のファイルの置き場(``ask.css`` = 様式、``<lang>.js`` = 欄とスクリプト)。
+#: 約 4,000 ページあるので、トップページのように欄をページに埋め込まない(1 ページ約 20 KB、全部で約 80 MB になる。
+#: 配備物には 1 GB の上限が在る)。ページの側は読み込みの 2 行だけで、欄はスクリプトが本文の終わりに足す。
+ASK_ASSET_DIR = DOCS / "assets" / "ask"
+ASK_ASSET_HEAD = ('// Fullseye: the "?" box (Ask an AI) for the pages under /ops/ (operator indexes, help pages, guides).\n'
+                  "// Generated by tools/gen_view2026_pages.py; do not edit by hand.\n")
+
+
+def ask_asset_css() -> str:
+    """``ops/`` の下のページが読み込む様式(欄と「?」の様式。``<style>`` の中身だけ)。言語に依らない。"""
+    head, tail = "<style>\n", "</style>"
+    if not (ASK_STYLE.startswith(head) and ASK_STYLE.endswith(tail)):
+        raise ValueError("欄の様式が <style> で包まれていない")
+    return ASK_STYLE[len(head):-len(tail)]
+
+
+def ask_asset_js(lang: str) -> str:
+    """``ops/`` の下のページが読み込むスクリプト 1 本(欄を本文の終わりに足し、欄のスクリプトを動かす)。
+    / The script a page under ``ops/`` loads: it appends the box to the page and runs the box script."""
+    if lang not in ASK_OPS_LANGS:
+        raise ValueError("ops/ の下に無い言語: %s" % lang)
+    lines = _ask_block(lang, notes=ASK_TOP_NOTES, page=True)
+    cut = lines.index("")
+    box, script = "".join(lines[:cut]), lines[cut + 1]
+    head, tail = "<script>\n", "</script>"
+    if not (box.startswith("<details ") and box.endswith("</details>") and script.startswith(head) and script.endswith(tail)):
+        raise ValueError("欄の形が変わった(%s)" % lang)
+    if "\u2028" in box or "\u2029" in box:
+        raise ValueError("欄に行区切りの文字が入っている(%s)" % lang)
+    return (ASK_ASSET_HEAD
+            + "(function () {\n"
+            + '  if (!document.body || document.getElementById("vask")) { return; }\n'
+            + '  var holder = document.createElement("div");\n'
+            + "  holder.innerHTML = %s;\n" % json.dumps(box, ensure_ascii=False)
+            + "  if (holder.firstChild) { document.body.appendChild(holder.firstChild); }\n"
+            + "})();\n"
+            + script[len(head):-len(tail)])
+
+
+def ask_assets() -> dict:
+    """``ops/`` の下のページが読み込む全部 {経路: 本文}。 / Everything the pages under ``ops/`` load."""
+    out = {ASK_ASSET_DIR / "ask.css": ask_asset_css()}
+    out.update({ASK_ASSET_DIR / ("%s.js" % lang): ask_asset_js(lang) for lang in ASK_OPS_LANGS})
+    return out
+
+
 def ask_includes() -> dict:
-    """共通レイアウトが差し込む全部と、「?」のリンクの絵 {経路: 本文}。 / Every layout include and the link icon."""
+    """共通レイアウトが差し込む全部と、「?」のリンクの絵、``ops/`` の下のページが読み込む全部 {経路: 本文}。
+    / Every layout include, the link icon, and the assets of the pages under ``ops/``."""
     out = {ASK_INCLUDE_DIR / "head.html": ask_include_head(), ASK_LINK_ICON: ASK_LINK_ICON_SVG}
     out.update({ASK_INCLUDE_DIR / ("%s.html" % lang): ask_include(lang) for lang in ASK_TOP_LANGS})
+    out.update(ask_assets())
     return out
 
 
@@ -2405,7 +2680,9 @@ def main(argv=None) -> int:
             if not a.check:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(t, encoding="utf-8", newline="\n")
-    for p in sorted(ASK_INCLUDE_DIR.glob("*.html")) if ASK_INCLUDE_DIR.is_dir() else []:
+    stale = sorted(ASK_INCLUDE_DIR.glob("*.html")) if ASK_INCLUDE_DIR.is_dir() else []
+    stale += sorted(p for p in ASK_ASSET_DIR.iterdir() if p.is_file()) if ASK_ASSET_DIR.is_dir() else []
+    for p in stale:
         if p not in includes:
             note_drift.append(p.relative_to(ROOT).as_posix() + " (stale)")
             if not a.check:

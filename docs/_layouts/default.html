@@ -51,6 +51,26 @@
       {% assign ask_file = 'ask/' | append: ask_lang | append: '.html' %}
       {% include {{ ask_file }} %}
     {% endif %}
+    {% comment %}
+    ops/ の下のページ(op の索引・op のヘルプ・ガイド。約 4,000 ページ)にも同じ「?」を出す。こちらは欄を埋め込まず、
+    共通のスクリプト(assets/ask/<lang>.js)を 1 本読み込む。スクリプトが欄を本文の終わりに足す。op のヘルプとガイドでは
+    そのページを選んだ状態で開く(どのページかは、スクリプトがアドレスから読む)。中身は tools/gen_view2026_pages.py が
+    生成する(手で書かない)。様式は head-custom.html が assets/ask/ask.css を読み込む。どのページに・どの言語の物が
+    入ったかは、組んだサイトで tools/pages_site.py check の門 7 が見る。
+    {% endcomment %}
+    {% assign ask_ops = page.path | slice: 0, 4 %}
+    {% if ask_ops == 'ops/' %}
+      {% assign ask_lang = 'ja' %}
+      {% if page.path contains '.en.' %}{% assign ask_lang = 'en' %}
+      {% elsif page.path contains '.zh.' %}{% assign ask_lang = 'zh' %}
+      {% elsif page.path contains '.tw.' %}{% assign ask_lang = 'tw' %}
+      {% elsif page.path contains '.ko.' %}{% assign ask_lang = 'ko' %}
+      {% elsif page.path contains '.de.' %}{% assign ask_lang = 'de' %}
+      {% elsif page.path contains '.hi.' %}{% assign ask_lang = 'hi' %}
+      {% endif %}
+      {% assign ask_src = '/assets/ask/' | append: ask_lang | append: '.js?v=' | append: site.github.build_revision %}
+    <script src="{{ ask_src | relative_url }}" defer></script>
+    {% endif %}
     <script src="https://cdnjs.cloudflare.com/ajax/libs/anchor-js/4.1.0/anchor.min.js" integrity="sha256-lZaRhKri35AyJSypXXs4o6OPFTbTmUoltBbDCbdzegg=" crossorigin="anonymous"></script>
     <script>anchors.add();</script>
   </body>

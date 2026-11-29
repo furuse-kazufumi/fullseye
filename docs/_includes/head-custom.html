@@ -24,5 +24,11 @@ tools/gen_view2026_pages.py が docs/_includes/ask/head.html に生成する(手
 {% endcomment %}
 {% assign ask_head = page.path | slice: 0, 7 %}
 {% if ask_head == 'README.' %}{% include ask/head.html %}{% endif %}
+{% comment %}
+ops/ の下のページ(op の索引・op のヘルプ・ガイド)の右下の「?」の様式。約 4,000 ページあるので埋め込まず、
+共通の 1 枚(assets/ask/ask.css、tools/gen_view2026_pages.py の生成物)を読み込む。
+{% endcomment %}
+{% assign ask_ops = page.path | slice: 0, 4 %}
+{% if ask_ops == 'ops/' %}<link rel="stylesheet" href="{{ '/assets/ask/ask.css?v=' | append: site.github.build_revision | relative_url }}">{% endif %}
 
 <!-- end custom head snippets -->
