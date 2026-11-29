@@ -249,6 +249,17 @@ def line_label(line: int, tr: Callable) -> str:
     return (t if placeholders(t) == ["%d"] else LINE_LABEL) % int(line)
 
 
+def line_label_forms() -> list:
+    """「行 N」の言い方の型を全言語ぶん(``%d`` が 1 つの物だけ): 英語 + 訳の表の ``"line %d"`` の行。"""
+    forms = [LINE_LABEL]
+    try:
+        import studio_pyedit_i18n as pi
+        forms += [v for v in pi.load_table().get(LINE_LABEL, {}).values() if isinstance(v, str)]
+    except Exception:                                # noqa: BLE001 -- 表が読めなくても英語の形は読める
+        pass
+    return [f for f in dict.fromkeys(forms) if f.count("%d") == 1]
+
+
 def localize(text: str, tr: Callable) -> str:
     """``studio_program`` の英語の文 *text* を ``tr`` の言語へ。型に当たらなければそのまま返す。
 
@@ -279,16 +290,8 @@ def _line_patterns() -> list:
     """全言語の「行 N」の言い方を読む正規表現(英語 + 訳の表の ``"line %d"`` の行)。"""
     global _LINE_PATTERNS
     if _LINE_PATTERNS is None:
-        forms = [LINE_LABEL]
-        try:
-            import studio_pyedit_i18n as pi
-            forms += [v for v in pi.load_table().get(LINE_LABEL, {}).values() if isinstance(v, str)]
-        except Exception:                            # noqa: BLE001 -- 表が読めなくても英語の形は読める
-            pass
         pats = []
-        for f in dict.fromkeys(forms):
-            if f.count("%d") != 1:
-                continue
+        for f in line_label_forms():
             a, b = f.split("%d")
             pats.append(re.compile((r"\b" if a[:1].isascii() and a[:1].isalpha() else "") + re.escape(a) + r"(\d+)"
                                    + re.escape(b)))

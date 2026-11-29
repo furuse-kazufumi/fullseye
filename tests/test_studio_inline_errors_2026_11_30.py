@@ -10,6 +10,8 @@
 4. 文書は変わらない(行の高さ・文面・コピー)
 5. 実行時エラーは構文エラーと別に持つ(編集・次の実行・文書の差し替えで消える、同じ行なら構文エラー)
 6. Python のモードでも同じ表示が出る(PyEditAssist の波線と両立する)
+7. 独立レビュー(2026-11-30)の直し: 行の増減でエラーが行に付いて動く / 実行時エラーの文は次の実行・入力の差し替えで
+   消える / Python のモードの文書に段の文を出さない / マウスの文はイベントの経路で / 描き直しが要求される
 
 画素の検査は ``viewport().grab()`` の画像で行う(口が返す値だけでなく、描いた物を見る)。
 """
@@ -554,3 +556,618 @@ def test_colour_is_the_error_colour_made_quieter_and_still_readable(editor, them
     assert len(far) >= 100
     strongest = max(far)[1]                                        # 地から最も遠い画素 = 文字の芯
     assert sum(abs(p - q) for p, q in zip(strongest, mixed)) <= 36, (strongest, mixed)
+
+
+# --------------------------------------------------------------------------- 7. 独立レビュー(2026-11-30)の直し
+FIVE = "gaussian (0.4, 0.5)\ninvert (0.5, 0.5)\nnotanop (1, 2)\nmedian (0.3, 0.5)\notsu (0.5, 0.5)\n"
+RAW3 = "line 3: unknown op"
+
+
+def _cursor_at(ed, ln, col=0, end=False):
+    """行 *ln*(1 始まり)の *col* 文字目(*end* なら行末)に置いたカーソル。"""
+    from PySide6 import QtGui
+    blk = ed.document().findBlockByNumber(ln - 1)
+    c = QtGui.QTextCursor(blk)
+    if end:
+        c.movePosition(QtGui.QTextCursor.EndOfBlock)
+    else:
+        c.setPosition(blk.position() + col)
+    return c
+
+
+def _whole_lines(ed, first, last):
+    """行 *first*..*last* を行ごと選んだカーソル(*first* の頭から、*last* の次の行の頭まで)。"""
+    from PySide6 import QtGui
+    c = _cursor_at(ed, first)
+    c.setPosition(ed.document().findBlockByNumber(last).position(), QtGui.QTextCursor.KeepAnchor)
+    return c
+
+
+def _gutter_marks(ed):
+    """行番号の帯の右端に、エラーの赤い印が描かれている行(1 始まり)。描いた物を見る。"""
+    from PySide6 import QtGui
+    _pump(0.05)
+    img = ed._gutter.grab().toImage()
+    k = img.devicePixelRatio()
+    x = int((ed._gutter.width() - 3) * k)
+    out = []
+    blk = ed.firstVisibleBlock()
+    while blk.isValid():
+        geo = ed.blockBoundingGeometry(blk).translated(ed.contentOffset())
+        y = int((geo.top() + geo.height() / 2) * k)
+        if y >= img.height():
+            break
+        c = QtGui.QColor(img.pixel(x, y))
+        if y >= 0 and _is_err_ink(c.red(), c.green(), c.blue()):
+            out.append(blk.blockNumber() + 1)
+        blk = blk.next()
+    return out
+
+
+def _everything_points_at(ed, ln, old=3):
+    """文・波線・ガターの赤印・マウスの文が、そろって行 *ln* を指している(None = どこにも無い)。"""
+    want = [] if ln is None else [ln]
+    assert list(ed.errors()) == want
+    assert ed.inline_messages() == ({} if ln is None else {ln: "unknown op"})      # 前置きは落ちたまま(行番号は古い)
+    assert list(ed.inline_layout()) == want
+    assert _wave_lines(ed) == want
+    assert _gutter_marks(ed) == want
+    for n in range(1, ed.document().blockCount() + 1):              # 画素は、その行自身の行末より右を見る
+        if n == ln:
+            assert "unknown op" in ed.hover_text("", n)
+            assert _ink(ed, n)[0] >= 20, "no message drawn on line %d" % n
+        else:
+            assert ed.hover_text("", n) is None
+            assert _ink(ed, n)[0] == 0, "a message is drawn on line %d" % n
+
+
+def test_shift_error_lines_keeps_moves_and_drops():
+    e = {1: "a", 3: "c", 5: "e"}
+    f = studio.shift_error_lines
+    assert f(e, 3, 0, 1, False) == {1: "a", 3: "c", 6: "e"}          # 3 行目の途中・末尾で Enter: 3 は残り、後ろが動く
+    assert f(e, 3, 0, 1, True) == {1: "a", 4: "c", 6: "e"}           # 3 行目の頭で Enter: 3 行目ごと下へ
+    assert f(e, 2, 2, 0, True) == {1: "a", 3: "e"}                   # 2・3 行目を行ごと消す: 3 は落ち、5 -> 3
+    assert f(e, 2, 1, 0, False) == {1: "a", 4: "e"}                  # 2 行目の末尾で 3 行目を繋ぐ: 3 は落ちる
+    assert f(e, 3, 2, 3, True) == {1: "a", 6: "e"}                   # 3・4 行目を選んで 3 行を貼る
+    assert f(e, 1, 4, 2, True, to_end=True) == {}                    # 全体の入れ替え: 残る行は無い
+    assert f(e, 5, 0, 2, False, to_end=True) == e                    # 最終行の途中から末尾までを 3 行に: 5 は残る
+    assert f({}, 1, 0, 5, True) == {}
+    assert e == {1: "a", 3: "c", 5: "e"}                             # 受けた辞書は変えない
+
+
+EDITS = {
+    # 名前: (編集, エラーの行(3 行目)の行き先。None = 消えた行に在ったので落ちる)
+    "enter_at_the_end_of_line_1": (lambda ed: _cursor_at(ed, 1, end=True).insertBlock(), 4),
+    "enter_at_the_start_of_line_1": (lambda ed: _cursor_at(ed, 1).insertBlock(), 4),
+    "enter_at_the_start_of_the_error_line": (lambda ed: _cursor_at(ed, 3).insertBlock(), 4),
+    "enter_at_the_end_of_the_error_line": (lambda ed: _cursor_at(ed, 3, end=True).insertBlock(), 3),
+    "enter_inside_the_error_line": (lambda ed: _cursor_at(ed, 3, col=4).insertBlock(), 3),
+    "enter_below_the_error_line": (lambda ed: _cursor_at(ed, 4, end=True).insertBlock(), 3),
+    "append_after_the_last_line": (lambda ed: _cursor_at(ed, 6).insertText("otsu (0.5, 0.5)\nmore\n"), 3),
+    "paste_three_lines_above": (lambda ed: _cursor_at(ed, 2).insertText("* a\n* b\n* c\n"), 6),
+    "paste_three_lines_over_a_selected_line_above": (lambda ed: _whole_lines(ed, 1, 1).insertText("* a\n* b\n* c\n"), 5),
+    "delete_two_lines_above": (lambda ed: _whole_lines(ed, 1, 2).removeSelectedText(), 1),
+    "delete_a_line_below": (lambda ed: _whole_lines(ed, 4, 4).removeSelectedText(), 3),
+    "join_line_2_to_line_1": (lambda ed: _cursor_at(ed, 2).deletePreviousChar(), 2),
+    "delete_the_error_line": (lambda ed: _whole_lines(ed, 3, 3).removeSelectedText(), None),
+    "delete_from_above_through_the_error_line": (lambda ed: _whole_lines(ed, 2, 3).removeSelectedText(), None),
+    "join_the_error_line_to_the_line_above": (lambda ed: _cursor_at(ed, 3).deletePreviousChar(), None),
+    "replace_the_whole_text": (lambda ed: ed.setPlainText("* a\n* b\n* c\n* d\n* e\n* f"), None),
+    "paste_three_lines_over_the_selected_error_line": (lambda ed: _whole_lines(ed, 3, 3).insertText("* a\n* b\n* c\n"), None),
+    "replace_lines_2_and_3_with_three_lines_in_one_edit_block": (
+        lambda ed: _replace_in_one_edit_block(_whole_lines(ed, 2, 3), "* a\n* b\n* c\n"), None),
+    "replace_lines_1_and_2_with_three_lines_in_one_edit_block": (
+        lambda ed: _replace_in_one_edit_block(_whole_lines(ed, 1, 2), "* a\n* b\n* c\n"), 4),
+}
+
+
+def _replace_in_one_edit_block(cursor, text):
+    """選んだ範囲を消して *text* を入れる。1 つの編集の塊 = 文書の変更の通知は 1 回(消した分と足した分が一緒に来る)。"""
+    cursor.beginEditBlock()
+    cursor.removeSelectedText()
+    cursor.insertText(text)
+    cursor.endEditBlock()
+
+
+@pytest.mark.parametrize("name", sorted(EDITS))
+def test_adding_or_removing_lines_moves_the_error_with_its_line(editor, name):
+    """レビュー 1: 検査は打鍵が 250 ms 止まるまで走らない。その間も、文・波線・赤い印・マウスの文は、行の増減に
+    付いて正しい行へ動く(ここには検査が居ない = ``set_errors`` は誰も呼び直さない)。"""
+    ed = editor
+    ed.setPlainText(FIVE)
+    ed.set_errors({3: RAW3})
+    _everything_points_at(ed, 3)
+    edit, want = EDITS[name]
+    edit(ed)
+    _everything_points_at(ed, want)
+
+
+def test_replacing_the_whole_text_drops_an_error_on_the_last_line(editor):
+    """全体の入れ替えでは、最終行のエラーも残さない(末尾まで消した = その先に残る行は無い)。"""
+    from PySide6 import QtGui
+    ed = editor
+    two = "gaussian (0.4, 0.5)\nnotanop (1, 2)"
+    for how in ("setPlainText", "select_all_and_type"):
+        ed.setPlainText(two)
+        ed.set_errors({2: "line 2: unknown op"})
+        assert list(ed.inline_layout()) == [2]
+        if how == "setPlainText":
+            ed.setPlainText("* a\n* b\n* c")
+        else:
+            c = QtGui.QTextCursor(ed.document())
+            c.select(QtGui.QTextCursor.Document)
+            c.insertText("* a\n* b\n* c")
+        assert ed.errors() == {} and ed.inline_layout() == {} and _wave_lines(ed) == [], how
+    ed.setPlainText(two)                                            # 最終行の途中から末尾までを選んで、複数行を貼る:
+    ed.set_errors({2: "line 2: unknown op"})                        # 最終行の頭は残るので、エラーも残る
+    c = _cursor_at(ed, 2, col=4)
+    c.movePosition(QtGui.QTextCursor.End, QtGui.QTextCursor.KeepAnchor)
+    c.insertText("x\n* b\n* c")
+    assert ed.toPlainText() == "gaussian (0.4, 0.5)\nnotax\n* b\n* c"
+    assert list(ed.errors()) == [2] and list(ed.inline_layout()) == [2]
+
+
+def test_undo_redo_and_the_keys_move_the_error_back_and_forth(editor):
+    from PySide6 import QtCore
+    from PySide6.QtTest import QTest
+    ed = editor
+    ed.setPlainText(FIVE)
+    ed.set_errors({3: RAW3})
+    _cursor_at(ed, 1).insertText("* a\n* b\n")
+    _everything_points_at(ed, 5)
+    ed.undo()
+    _everything_points_at(ed, 3)
+    ed.redo()
+    _everything_points_at(ed, 5)
+    ed.undo()
+    _everything_points_at(ed, 3)
+    ed.setFocus()
+    ed.setTextCursor(_cursor_at(ed, 1, end=True))                   # キーで: 1 行目の末尾で Enter、Backspace で戻す
+    QTest.keyClick(ed, QtCore.Qt.Key_Return)
+    assert ed.document().blockCount() == 7
+    _everything_points_at(ed, 4)
+    QTest.keyClick(ed, QtCore.Qt.Key_Backspace)
+    assert ed.toPlainText() == FIVE
+    _everything_points_at(ed, 3)
+
+
+def test_runtime_errors_move_with_their_line_until_the_edit_removes_them(editor):
+    ed = editor
+    ed.setPlainText(FIVE)
+    ed.set_runtime_errors({3: "boom"})
+    seen = []
+    ed.document().contentsChange.connect(lambda *_a: seen.append(ed.runtime_errors()))
+    _cursor_at(ed, 1).insertText("* a\n")
+    assert seen == [{4: "boom"}]                 # 行番号はずらしてある(古い行番号のまま、という瞬間が無い)
+    assert ed.runtime_errors() == {} and ed.inline_messages() == {}     # その後、文面が変わったので消える
+
+
+def test_a_swapped_document_counts_its_own_lines(editor):
+    """文書を差し替えた後は、新しい文書の行数から数え直す(前の文書の行数との差でずらさない)。"""
+    from PySide6 import QtGui, QtWidgets
+    ed = editor
+    ed.setPlainText(FIVE)
+    other = QtGui.QTextDocument(ed)
+    other.setDocumentLayout(QtWidgets.QPlainTextDocumentLayout(other))
+    other.setPlainText("* a\n* b\nnotanop (1, 2)\n* d\n* e\n* f\n* g\n* h\n")
+    ed.setDocument(other)
+    ed.set_errors({3: RAW3})
+    _cursor_at(ed, 1, end=True).insertText(" x")                    # エラーより上を打つ。行数は変わらない: 動かない
+    assert list(ed.errors()) == [3]
+    _cursor_at(ed, 1).insertBlock()
+    assert list(ed.errors()) == [4] and list(ed.inline_layout()) == [4]
+
+
+def _type_on(ed, text, step=0.05):
+    for ch in text:
+        ed.textCursor().insertText(ch)
+        _pump(step)
+
+
+def test_typing_on_after_a_new_line_keeps_the_message_on_its_own_line(win):
+    """レビュー 1(パイプラインのモード): エラーの行より上で Enter を押して打ち続ける間、文は誤りの行に付いて動く。"""
+    from PySide6 import QtCore
+    from PySide6.QtTest import QTest
+    ed = win._program["edit"]
+    ed.setPlainText("gaussian (0.4, 0.5)\ninvert (0.5, 0.5)\nnotanop (1, 2)\n")
+    _pump(0.5)
+    assert list(ed.errors()) == [3]
+    text = ed.inline_messages()[3]
+    ed.setFocus()
+    ed.setTextCursor(_cursor_at(ed, 1, end=True))
+    QTest.keyClick(ed, QtCore.Qt.Key_Return)
+    assert ed.document().blockCount() == 5
+    for ch in "* note":
+        assert ed.inline_messages() == {4: text}                    # 検査を待たずに(イベントを回す前に)見る
+        assert list(ed.inline_layout()) == [4] and _wave_lines(ed) == [4]
+        _type_on(ed, ch)
+    right = max(_line_end(ed, n).x() for n in (2, 3, 4)) + 1
+    assert _ink(ed, 4, right)[0] >= 20 and _ink(ed, 3, right)[0] == 0
+    assert _gutter_marks(ed) == [4]
+    assert "notanop" in ed.document().findBlockByNumber(3).text()
+    _pump(0.6)                                                      # 検査が追いついても同じ行。文の中の行番号も新しい
+    assert list(ed.errors()) == [4] and "line 4" in ed.errors()[4]
+    assert ed.inline_messages() == {4: text}
+
+
+def test_an_error_line_deleted_and_undone_before_the_check_gets_its_message_back(win):
+    """消えた行のエラーは落とす。250 ms 以内に Undo で戻すと検査の結果は前回と同じだが、欄の持つ物とは違うので入れ直す。"""
+    ed = win._program["edit"]
+    ed.setPlainText("gaussian (0.4, 0.5)\nnotanop (1, 2)\ninvert (0.5, 0.5)\nalsonotanop (1, 2)\n")
+    _pump(0.5)
+    assert list(ed.errors()) == [2, 4]
+    _whole_lines(ed, 4, 4).removeSelectedText()
+    assert list(ed.errors()) == [2]
+    ed.undo()                                                       # イベントを回していない = 検査はまだ走っていない
+    assert list(ed.errors()) == [2]
+    _pump(0.6)
+    assert list(ed.errors()) == [2, 4] and list(ed.inline_layout()) == [2, 4]
+    assert _wave_lines(ed) == [2, 4]
+
+
+@pytest.fixture
+def pywin(tmp_path, monkeypatch):
+    """Python のモードで開いた窓。"""
+    _app()
+    monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(tmp_path / "py.ini"))
+    w, _model = studio.build_window(start_mode="python")
+    w.resize(1400, 860)
+    w.show()
+    w._docks["program"].show()
+    _pump(0.4)
+    yield w
+    studio._UI_LANG["code"] = "en"
+    w.close_guard = lambda: True
+    w.quiesce()
+    w.close()
+    _pump(0.1)
+
+
+def test_python_mode_typing_on_after_a_new_line_keeps_the_message_on_its_own_line(pywin):
+    """レビュー 1(Python のモード): 報告の例。1 行目の末尾で Enter を押した直後から、文は ``if x = 1:`` の行に付く。"""
+    from PySide6 import QtGui
+    assert pywin._pymode.active
+    ed = pywin._program["edit"]
+    c = QtGui.QTextCursor(ed.document())
+    c.select(QtGui.QTextCursor.Document)
+    c.insertText("# python\nx = 0\nif x = 1:\n    pass\n")
+    _pump(0.5)
+    assert list(ed.errors()) == [3]
+    text = ed.inline_messages()[3]
+    ed.setTextCursor(_cursor_at(ed, 1, end=True))
+    ed.textCursor().insertBlock()
+    for ch in "y = 2":
+        assert ed.inline_messages() == {4: text}
+        assert list(ed.inline_layout()) == [4]
+        _type_on(ed, ch)
+        assert _wave_lines(ed) == [4]                               # PyEditAssist の波線も同じ行
+    right = max(_line_end(ed, n).x() for n in (2, 3, 4, 5)) + 1
+    assert _ink(ed, 4, right)[0] >= 20 and _ink(ed, 3, right)[0] == 0
+    assert _gutter_marks(ed) == [4]
+    assert ed.document().findBlockByNumber(3).text() == "if x = 1:"
+    _pump(0.6)
+    assert list(ed.errors()) == [4] and ed.inline_messages() == {4: text}
+
+
+# ---- レビュー 2: 実行時エラーの文は、次に何かを走らせた時・入力を差し替えた時に残らない
+def _failed_run(win, monkeypatch):
+    """Program の Run が 2 行目の段で失敗した後(行の右側に文が出ている)の欄。失敗の仕掛けはもう外してある。"""
+    ed = win._program["edit"]
+    ed.setPlainText("gaussian (0.4, 0.5)\ninvert (0.5, 0.5)\notsu (0.5, 0.5)\n")
+    win._program["apply"]()
+    _pump(0.6)
+    with monkeypatch.context() as m:
+        _fail_on(m, "invert", "boom on purpose")
+        win._program["run"](True)
+        _pump(0.2)
+    assert list(ed.runtime_errors()) == [2] and list(ed.inline_layout()) == [2]
+    return ed
+
+
+STARTS = {
+    "apply": lambda w: w._program["apply"](),
+    "run": lambda w: w._program["run"](True),
+    "step": lambda w: w._program["step"](),
+    "continue": lambda w: w._program["continue"](),
+    "run_from": lambda w: w._program["run_from"](1),
+    "run_selection": lambda w: (w._program["edit"].selectAll(), w._program["run_selection"]()),
+    "run_all": lambda w: w._do_run_all(),                           # F5(同期の経路)
+    "run_all_async": lambda w: w._do_run_all_async(),               # Run all のボタンとメニュー(非同期の経路)
+}
+
+
+@pytest.mark.parametrize("start", sorted(STARTS))
+def test_every_way_of_starting_a_run_removes_the_old_runtime_message(win, monkeypatch, start):
+    ed = _failed_run(win, monkeypatch)
+    STARTS[start](win)
+    assert ed.runtime_errors() == {}, start                         # 始めた時に消える(終わりを待たない)
+    _pump(0.8)
+    assert ed.runtime_errors() == {} and ed.inline_layout() == {}
+    assert ed.toPlainText().startswith("gaussian (0.4, 0.5)\ninvert (0.5, 0.5)\notsu (0.5, 0.5)")   # 文面の変更で消えたのではない
+
+
+def test_a_run_that_cannot_start_does_not_keep_the_old_runtime_message(win, monkeypatch):
+    ed = _failed_run(win, monkeypatch)
+
+    def no_input(_i):
+        raise RuntimeError("no input on purpose")
+
+    with monkeypatch.context() as m:
+        m.setattr(win._test_model, "result_upto", no_input)
+        win._program["run"](True)
+        status = win._program["status"]().text()
+    assert "cannot run" in status and "no input on purpose" in status
+    assert ed.runtime_errors() == {}
+
+
+def test_replacing_the_input_image_removes_the_runtime_message(win, monkeypatch, tmp_path):
+    import numpy as np
+    import fullseye
+    ed = _failed_run(win, monkeypatch)
+    renders = win._state["renders"]
+    win._stage_list.setCurrentRow(0)                                # 同じ入力のままの描き直しでは消えない
+    _pump(0.3)
+    assert win._state["renders"] > renders and list(ed.runtime_errors()) == [2]
+    photo = tmp_path / "another_input.png"
+    fullseye.write_image(str(photo), np.clip(np.random.default_rng(3).random((48, 64)), 0, 1))
+    assert win._load_image_path(str(photo)) is True
+    _pump(0.5)
+    assert ed.runtime_errors() == {} and ed.inline_layout() == {}
+
+
+# ---- レビュー 3: Python のモードの文書に、パイプラインの段の文を出さない
+def test_a_pipeline_run_failing_in_python_mode_does_not_write_on_the_python_text(win, monkeypatch):
+    from PySide6 import QtGui
+    ed = win._program["edit"]
+    ed.setPlainText("gaussian (0.4, 0.5)\ninvert (0.5, 0.5)\notsu (0.5, 0.5)\n")
+    win._program["apply"]()
+    _pump(0.6)
+    win._pymode.set_mode("python")
+    _pump(0.3)
+    assert win._pymode.active
+    c = QtGui.QTextCursor(ed.document())
+    c.select(QtGui.QTextCursor.Document)
+    c.insertText("# python\nx = 1\ny = 2\nz = 3\n")
+    _pump(0.5)
+    assert ed.errors() == {}
+    win._state["program_error"] = None
+    with monkeypatch.context() as m:
+        _fail_on(m, "invert", "boom on purpose")
+        win._program["run"](True)                                   # 段の一覧の右クリック「Run from here」「Continue」の口
+        _pump(0.2)
+    assert win._state.get("program_error") is not None              # 失敗そのものは伝わる(状態行と Problems)
+    assert ed.runtime_errors() == {} and ed.inline_messages() == {} and ed.inline_layout() == {}
+    assert ed.toPlainText() == "# python\nx = 1\ny = 2\nz = 3\n"
+
+
+def test_switching_to_python_mode_drops_the_pipeline_runtime_message(win, monkeypatch):
+    ed = _failed_run(win, monkeypatch)
+    win._pymode.set_mode("python")
+    _pump(0.4)
+    assert win._pymode.active
+    assert ed.runtime_errors() == {}
+    drawn = " | ".join(t for _r, t in ed.inline_layout().values())  # Python の文書の側に何か出ていてもよい。段の文でなければ
+    assert "boom" not in drawn and "boom" not in " | ".join(ed.inline_messages().values())
+    win._pymode.set_mode("pipeline")
+    _pump(0.5)
+    assert not win._pymode.active and ed.runtime_errors() == {} and ed.inline_messages() == {}
+
+
+# ---- 試験の穴: マウスの文はイベントの経路で / 描き直しが要求されること
+def test_hovering_the_message_of_a_runtime_error_shows_the_full_text(editor, monkeypatch):
+    """マウスの文を、ToolTip のイベント -> ``viewportEvent`` -> ``_tooltip_event`` の経路で確かめる(右側の文は切れる)。"""
+    from PySide6 import QtCore, QtGui, QtWidgets
+    ed = editor
+    full = "boom on purpose, " + LONG
+    ed.set_runtime_errors({3: full})
+    _room_for(ed, 3, 14)
+    rect, shown = ed.inline_layout()[3]
+    assert shown.endswith("…") and len(shown) < len(full)
+    tips = []
+    monkeypatch.setattr(QtWidgets.QToolTip, "showText", staticmethod(lambda _pos, text, *_a: tips.append(text)))
+
+    def hover(pos):
+        del tips[:]
+        ev = QtGui.QHelpEvent(QtCore.QEvent.ToolTip, pos, ed.viewport().mapToGlobal(pos))
+        QtWidgets.QApplication.sendEvent(ed.viewport(), ev)
+        return list(tips)
+
+    on_message = QtCore.QPoint(rect.x() + 4, rect.center().y())     # 行末より右の余白 = 文の上
+    assert ed._word_at(on_message) == ("", 3)
+    assert hover(on_message) == ["✕ " + full]
+    ed.set_runtime_errors({})
+    ed.set_errors({3: "line 3: " + full})                           # 構文エラーの行も同じ経路
+    assert hover(on_message) == ["✕ line 3: " + full]
+    ed.set_errors({})
+    assert hover(on_message) == []                                  # エラーの無い行の余白: この経路は文を出さない
+
+
+class _Repaints:
+    """ビューポートに来た Paint イベントの範囲と、``viewport().update()`` の呼び出しを集める。"""
+
+    def __init__(self, ed, monkeypatch):
+        from PySide6 import QtCore, QtGui
+        self.ed, self.vp = ed, ed.viewport()                        # vp を持っておく(同じ Python の物が返り続ける)
+        self.region, self.updates = QtGui.QRegion(), 0
+        outer = self
+
+        class Spy(QtCore.QObject):
+            def eventFilter(self, _obj, ev):
+                if ev.type() == QtCore.QEvent.Paint:
+                    outer.region = outer.region.united(ev.region())
+                return False
+
+        self._spy = Spy()
+        self.vp.installEventFilter(self._spy)
+        real = self.vp.update
+
+        def update(*a):
+            outer.updates += 1
+            return real(*a)
+
+        monkeypatch.setattr(self.vp, "update", update, raising=False)
+
+    def reset(self):
+        from PySide6 import QtGui
+        _pump(0.1)
+        self.region, self.updates = QtGui.QRegion(), 0
+
+    def covers(self, rect):
+        from PySide6 import QtGui
+        _pump(0.1)
+        want = QtGui.QRegion(rect.intersected(self.vp.rect()))
+        return not want.isEmpty() and want.subtracted(self.region).isEmpty()
+
+
+def test_set_errors_asks_for_a_repaint_of_the_message(editor, monkeypatch):
+    """``grab()`` は毎回全面を描くので、描き直しの頼み忘れが見えない。頼んだこと(update)と、文の範囲に Paint が来ることを見る。"""
+    ed = editor
+    assert ed.textCursor().blockNumber() == 0                       # カーソルは 1 行目(その行の全幅の描き直しに紛れない)
+    rp = _Repaints(ed, monkeypatch)
+    rp.reset()
+    ed.set_errors({3: "line 3: " + LONG})
+    rect = ed.inline_layout()[3][0]
+    assert rp.updates >= 1
+    assert rp.covers(rect), "the message area was not repainted after set_errors"
+    rp.reset()
+    ed.set_errors({})                                               # 消す時も(文の跡を残さない)
+    assert rp.updates >= 1 and rp.covers(rect)
+    rp.reset()
+    ed.set_runtime_errors({3: LONG})
+    assert rp.updates >= 1 and rp.covers(rect)
+    rp.reset()
+    ed.clear_runtime_errors()
+    assert rp.updates >= 1 and rp.covers(rect)
+
+
+def test_a_text_change_asks_for_a_repaint_of_the_messages(editor, monkeypatch):
+    ed = editor
+    ed.set_errors({3: "line 3: " + LONG})
+    rp = _Repaints(ed, monkeypatch)
+    rp.reset()
+    _cursor_at(ed, 1, end=True).insertText(" ")                     # 別の行を打つ: 行数は変わらない
+    assert rp.updates >= 1, "no viewport().update() after a text change"
+    assert rp.covers(ed.inline_layout()[3][0])
+    rp.reset()
+    _cursor_at(ed, 1).insertBlock()                                 # 行が増える: 文は 4 行目へ動く
+    assert rp.updates >= 1
+    assert rp.covers(ed.inline_layout()[4][0])
+    rp.reset()
+    _cursor_at(ed, 2, end=True).insertText(" ")                     # エラーが無ければ頼まない(打つたびに全面を描かせない)
+    ed.set_errors({})
+    rp.reset()
+    _cursor_at(ed, 2, end=True).insertText(" ")
+    assert rp.updates == 0
+
+
+# ---- 公開後でよい物のうち、直した物
+def _text_right_px(ed, ln):
+    """行 *ln* の帯で、地の色でない画素の右端(描かれた本文の右端)。何も描かれていなければ None。"""
+    img = ed.viewport().grab().toImage()
+    k = img.devicePixelRatio()
+    end = _line_end(ed, ln)
+    best = None
+    for y in range(int(end.y() * k), min(img.height(), int((end.y() + end.height()) * k))):
+        bg = img.pixel(img.width() - 2, y)
+        for x in range(img.width() - 3, -1, -1):
+            if img.pixel(x, y) != bg:
+                best = x / k if best is None else max(best, x / k)
+                break
+    return best
+
+
+def _natural_right(ed, ln):
+    blk = ed.document().findBlockByNumber(ln - 1)
+    tl = blk.layout()
+    return (ed.blockBoundingGeometry(blk).translated(ed.contentOffset()).left()
+            + tl.lineAt(tl.lineCount() - 1).naturalTextRect().right())
+
+
+def test_message_does_not_overlap_a_line_that_ends_in_right_to_left_text(editor):
+    """右から左の文字で終わる行: 行末のカーソルは本文の右端に居ない。文は、描かれた本文の右端より右から始まる。"""
+    ed = editor
+    ed.setPlainText("gaussian (0.4, 0.5)\nfoo (0.5, 0.5) # שלום עולם\notsu (0.5, 0.5)\n")
+    _pump(0.1)
+    assert ed.textCursor().blockNumber() == 0
+    cw = _char_w(ed)
+    drawn = _text_right_px(ed, 2)                                   # エラーを付ける前に、本文だけの右端を画素で測る
+    assert drawn is not None
+    assert _line_end(ed, 2).x() < drawn - cw                        # 行末のカーソルは、本文の右端よりずっと左(前はここから測った)
+    ed.set_errors({2: "line 2: unknown op"})
+    rect, _shown = ed.inline_layout()[2]
+    assert rect.x() > drawn                                         # 画素: 本文に重ならない
+    assert _natural_right(ed, 2) + 3 * cw - 1 <= rect.x() <= _natural_right(ed, 2) + 3 * cw + 1
+    assert _ink(ed, 2, rect.x() - 1)[0] >= 20
+    # 左から右の行は今までと同じ位置(行末のカーソル + 3 文字)
+    ed.set_errors({1: "line 1: x", 3: "line 3: x"})
+    for ln in (1, 3):
+        assert ed.inline_layout()[ln][0].x() == _line_end(ed, ln).x() + 3 * cw
+
+
+def test_message_does_not_overlap_unconfirmed_input_method_text(editor):
+    """IME の未確定の文字(行末)で、未確定のカーソルが先頭に居る時も、文は未確定の文字の右から始まる。"""
+    from PySide6 import QtGui, QtWidgets
+    ed = editor
+    ed.set_errors({2: "line 2: unknown op"})
+    ed.setTextCursor(_cursor_at(ed, 2, end=True))
+    x_before = ed.inline_layout()[2][0].x()
+    attr = QtGui.QInputMethodEvent.Attribute(QtGui.QInputMethodEvent.Cursor, 0, 1, None)
+    QtWidgets.QApplication.sendEvent(ed, QtGui.QInputMethodEvent("にほんご", [attr]))
+    _pump(0.05)
+    assert ed.document().findBlockByNumber(1).layout().preeditAreaText() == "にほんご"
+    assert ed.toPlainText().splitlines()[1] == "notanop (1, 2)"     # 未確定の文字は文書に入っていない
+    right = _natural_right(ed, 2)
+    x = ed.inline_layout()[2][0].x()
+    assert x >= right + 3 * _char_w(ed) - 1 and x > x_before + 2 * _char_w(ed)
+    QtWidgets.QApplication.sendEvent(ed, QtGui.QInputMethodEvent())  # 未確定を取り消す
+    _pump(0.05)
+    assert ed.inline_layout()[2][0].x() == x_before
+
+
+def test_inline_error_text_drops_the_line_prefix_in_every_ui_language():
+    import studio_program_i18n as spi
+    forms = spi.line_label_forms()
+    assert len(forms) >= 4                                          # 訳の表が読めている(英語の形だけではない)
+    assert forms[0] == "line %d" and "%d 行目" in forms
+    for form in forms:
+        assert studio.inline_error_text(form % 7 + ": boom", 7) == "boom", form
+        assert studio.inline_error_text(form % 7 + ": boom", 8) == form % 7 + ": boom"     # 別の行を指す時は残す
+        assert studio.inline_error_text(form % 70 + ": boom", 7) == form % 70 + ": boom"
+    assert studio.inline_error_text("3 行目: ZeroDivisionError: division by zero", 3) == "ZeroDivisionError: division by zero"
+    assert studio.inline_error_text("3 行目: ", 3) == "3 行目:"                    # 前置きだけの文は空にしない
+
+
+def test_python_mode_runtime_error_in_japanese_drops_its_own_line_label(editor):
+    ed = editor
+    ed.set_errors({3: "3 行目: ZeroDivisionError: division by zero"})
+    assert ed.inline_messages() == {3: "ZeroDivisionError: division by zero"}
+    assert ed.inline_layout()[3][1] == "✕ ZeroDivisionError: division by zero"
+
+
+def test_control_characters_are_not_drawn(editor):
+    assert studio.inline_error_line("\x00ctl\x07\x1b[31mred\x7f\x9b") == "ctl[31mred"
+    assert studio.inline_error_text("line 2: a\tb\x00", 2) == "a b"
+    assert studio.fit_inline_text("\x1bfirst\nsecond", 99, len) == "first"
+    assert studio.inline_error_line("\x00\x1b\nreal") == "real"            # 制御文字だけの行は空の行
+    ed = editor
+    ed.set_errors({2: "line 2: \x1b[31mboom\x00"})
+    assert ed.inline_layout()[2][1] == "✕ [31mboom"
+
+
+def test_painting_looks_up_the_visible_lines_only(editor, monkeypatch):
+    """paintEvent はカーソルの点滅でも走る。そのたびに全エラーを整形しない(作るのは set_errors の時だけ)。"""
+    ed = editor
+    n = 3000
+    ed.setPlainText("\n".join(["gaussian (0.4, 0.5)"] * n))
+    ed.set_errors({ln: "line %d: e%d" % (ln, ln) for ln in range(1, n + 1)})
+    calls = []
+    real = studio.inline_error_text
+    monkeypatch.setattr(studio, "inline_error_text", lambda *a: (calls.append(a), real(*a))[1])
+    ed.viewport().repaint()
+    lay = ed.inline_layout()
+    ed.viewport().grab()
+    assert calls == []
+    assert 0 < len(lay) < 60 and lay[1][1] == "✕ e1"
+    assert _ink(ed, 1)[0] >= 5
+    ed.set_errors({1: "line 1: again"})                             # 入れ直した時は作る
+    assert len(calls) == 1 and ed.inline_layout()[1][1] == "✕ again"

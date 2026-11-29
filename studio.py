@@ -7326,21 +7326,54 @@ INLINE_ERROR_MARK = "\u2715 "
 
 
 def inline_error_line(message):
-    """エラーの文から、行の右側に出す 1 行を取る(最初の空でない行。タブは空白にし、前後の空白は落とす)。"""
+    """エラーの文から、行の右側に出す 1 行を取る(最初の空でない行。タブは空白にし、制御文字(ESC・NUL など)と前後の空白は落とす)。"""
     for line in str("" if message is None else message).splitlines():
-        line = line.replace("\t", " ").strip()
+        line = "".join(ch for ch in line.replace("\t", " ")
+                       if not (ch < " " or "\x7f" <= ch <= "\x9f")).strip()     # C0 / DEL / C1
         if line:
             return line
     return ""
 
 
+def _own_line_heads(line_no):
+    """行 *line_no* 自身を指す前置き(UI のどの言語の言い方でも): ``line 3: `` / ``3 行目: `` / ``Zeile 3: `` …"""
+    forms = ["line %d"]
+    try:
+        import studio_program_i18n
+        forms = studio_program_i18n.line_label_forms()
+    except Exception:                                # noqa: BLE001 - 表が読めなくても英語の形は落とせる
+        pass
+    return [str(int(line_no)).join(f.split("%d")) + ": " for f in forms]
+
+
+def shift_error_lines(errors, first, removed, added, at_start, to_end=False):
+    """行が増減したあとのエラーの行番号: ``{古い行: 文}`` -> ``{新しい行: 文}``(1-based)。
+
+    行 *first* で始まった編集が、改行を *removed* 個消して *added* 個足した。*at_start* = 編集位置が行頭
+    (その行ごと下へ動く。消したのなら、その行から消えた)。*to_end* = 消した範囲が文書の末尾まで届いた(その先に
+    残る行は無い)。編集位置より前の行はそのまま、消えた行に在ったエラーは落とし、後ろの行は増減した行数だけずらす。
+    """
+    first, removed, added = int(first), max(0, int(removed)), max(0, int(added))
+    gone_from = first if at_start else first + 1
+    gone_to = float("inf") if to_end else first + removed - (1 if at_start else 0)
+    out = {}
+    for ln, msg in errors.items():
+        ln = int(ln)
+        if ln < gone_from:
+            out[ln] = msg
+        elif ln > gone_to:
+            out[ln + added - removed] = msg
+    return out
+
+
 def inline_error_text(message, line_no=None):
     """行 *line_no* の右側に出す 1 行。その行自身を指す前置き ``line N: `` は落とす(その行に出しているので要らない。
-    別の行を指している時は残す)。"""
+    別の行を指している時は残す。日本語の UI の ``N 行目: `` など、他の言語の言い方も同じ)。"""
     line = inline_error_line(message)
-    head = "line %d: " % int(line_no) if line_no is not None else ""
-    if head and line.startswith(head) and len(line) > len(head):
-        line = line[len(head):].lstrip()
+    if line_no is not None:
+        for head in _own_line_heads(line_no):
+            if line.startswith(head) and len(line) > len(head):
+                return line[len(head):].lstrip()
     return line
 
 
@@ -7609,6 +7642,14 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             self._errors = {}                 # 1-based 行 -> 構文エラーの文(波線とガターの赤印)
             self._runtime_errors = {}         # 1-based 行 -> 実行時エラーの文(行の右側とマウスの文。構文エラーとは別)
             self._runtime_text = None         # その実行時エラーが出た時の文面(違う文面になったら消す)
+            self._inline_syntax = {}          # 1-based 行 -> 右側に出す 1 行(set_errors の時に作り置く。描くたびに整形しない)
+            self._runtime_as_set = {}         # 同じ物の、出た時のまま(行の増減でずらす前。同じ文面に戻ったら、これに戻す)
+            self._inline_runtime = {}         # 同じ物の、実行時エラーの分
+            self._inline_cache = None         # 上の 2 つを重ねた物(None = 作り直す)
+            self._inline_moved = False        # 行番号をずらした(波線とガターの赤印を contentsChanged で引き直す)
+            self._inline_blocks = self.document().blockCount()         # 直前の行数と文字数
+            self._inline_chars = self.document().characterCount()      # (行の増減と「末尾まで消した」を知る)
+            self.document().contentsChange.connect(self._inline_on_contents_change)
             self.document().contentsChanged.connect(self._inline_on_contents_changed)
             self.horizontalScrollBar().valueChanged.connect(self._inline_repaint)
             self._ide_init()
@@ -7877,6 +7918,7 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
         def set_errors(self, errors):
             """構文エラーを 1-based 行 -> 文 で受け、波線とガターの赤印を付け直す(空なら全部消える)。"""
             self._errors = dict(errors or {})
+            self._inline_syntax, self._inline_cache = self._inline_of(self._errors), None
             self._highlight()
             self._gutter.update()
             self.viewport().update()                   # 行の右側の文(paintEvent)
@@ -7893,12 +7935,17 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             構文エラー(:meth:`set_errors`)とは別に持つ: 構文検査は打つたびに ``_errors`` を入れ替えるので、混ぜると
             消える。出るのは行の右側とマウスの文だけ(波線とガターの赤印は構文エラーの物)。その後に文面が変われば
             自分で消える(行の対応が当てにならなくなるので)。空を渡せば消える。"""
-            self._runtime_errors = {int(k): str(v) for k, v in dict(errors or {}).items()}
-            self._runtime_text = self.toPlainText() if self._runtime_errors else None
+            errors = {int(k): str(v) for k, v in dict(errors or {}).items()}
+            self._set_runtime(errors, self.toPlainText() if errors else None)
+
+        def _set_runtime(self, errors, text):
+            self._runtime_errors, self._runtime_as_set = dict(errors), dict(errors)
+            self._runtime_text = text if errors else None
+            self._inline_runtime, self._inline_cache = self._inline_of(self._runtime_errors), None
             self.viewport().update()
 
         def clear_runtime_errors(self):
-            if self._runtime_errors:
+            if self._runtime_errors or self._runtime_text is not None:
                 self.set_runtime_errors({})
 
         def runtime_errors(self):
@@ -7910,13 +7957,25 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             同じ行に構文エラーと実行時エラーが在れば、構文エラー。複数行の文は 1 行目だけ。その行自身を指す前置き
             ``line N: `` は落とす。試験と読み上げのための読み取り用の口。いま実際に描いている物(見えている行だけ・
             幅で切った後)は :meth:`inline_layout`。"""
+            return dict(sorted(self._inline_texts().items()))
+
+        @staticmethod
+        def _inline_of(errors):
+            """``{行: 文}`` -> ``{行: 右側に出す 1 行}``(1 行が空になる文は入れない)。"""
             out = {}
-            for src in (self._runtime_errors, self._errors):       # 後の物が勝つ = 構文エラーを優先
-                for ln, msg in src.items():
-                    line = inline_error_text(msg, ln)
-                    if line:
-                        out[int(ln)] = line
-            return dict(sorted(out.items()))
+            for ln, msg in errors.items():
+                line = inline_error_text(msg, ln)
+                if line:
+                    out[int(ln)] = line
+            return out
+
+        def _inline_texts(self):
+            """行 -> 右側に出す 1 行(作り置き。読むだけで、変えない)。paintEvent はカーソルの点滅でも走るので、
+            そのたびに全エラーを整形して並べ替えない: 作るのは :meth:`set_errors` / :meth:`set_runtime_errors` の時だけ。
+            行の増減では、作った物を行番号ごとずらす(整形し直すと、文の中の古い行番号 ``line 3: `` が前置きとして残る)。"""
+            if self._inline_cache is None:
+                self._inline_cache = {**self._inline_runtime, **self._inline_syntax}   # 後の物が勝つ = 構文エラーを優先
+            return self._inline_cache
 
         def inline_layout(self):
             """いま右側に文を描いている行: 1-based 行 -> (ビューポート座標の QRect, 描いている文字列)。
@@ -7924,7 +7983,7 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             paintEvent はこの結果をそのまま描く(試験が見る物と画面が同じ)。入らない行: 見えていない行、右の余りが
             ``INLINE_ERROR_MIN_CHARS`` 文字ぶん未満の行(長い行・狭い欄。波線とマウスの文は在る)。右端を超える分は
             「…」で切る。行を折り返している時は、最後の見た目の行の末尾の右。"""
-            msgs = self.inline_messages()
+            msgs = self._inline_texts()                         # 見えている行だけを引く(全件を並べ替えない)
             out = {}
             if not msgs:
                 return out
@@ -7933,7 +7992,8 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             cw = max(1, fm.horizontalAdvance("9"))
             gap, pad = 3 * cw, max(2, cw // 2)                  # 行末からの間 / 右端の余白
             block = self.firstVisibleBlock()
-            top = self.blockBoundingGeometry(block).translated(self.contentOffset()).top()
+            geo = self.blockBoundingGeometry(block).translated(self.contentOffset())
+            top, x_left = geo.top(), geo.left()
             while block.isValid() and top <= vp.bottom():       # 見えている行だけ(長いプログラムでも重くしない)
                 bottom = top + self.blockBoundingRect(block).height()
                 ln = block.blockNumber() + 1
@@ -7941,7 +8001,15 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
                     c = QtGui.QTextCursor(block)
                     c.movePosition(QtGui.QTextCursor.EndOfBlock)
                     r = self.cursorRect(c)                      # 行末(折り返していれば最後の見た目の行の末尾)
-                    x0 = r.x() + gap
+                    x_end = r.x()
+                    tl = block.layout()
+                    if tl is not None and tl.lineCount() > 0:
+                        # 右から左の文字で終わる行・IME の未確定の文字では、行末のカーソルは本文の右端に居ない
+                        # (文が本文に重なった)。描かれている本文の右端から測る。左から右の行は今までと同じ位置
+                        nat = x_left + tl.lineAt(tl.lineCount() - 1).naturalTextRect().right()
+                        if nat > x_end + 1:
+                            x_end = int(math.ceil(nat))
+                    x0 = x_end + gap
                     avail = vp.width() - pad - x0
                     if avail >= INLINE_ERROR_MIN_CHARS * cw:
                         shown = fit_inline_text(INLINE_ERROR_MARK + msgs[ln], avail, fm.horizontalAdvance)
@@ -7955,25 +8023,66 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             if self._errors or self._runtime_errors:
                 self.viewport().update()
 
+        def _inline_on_contents_change(self, pos, removed, added):
+            """文面が変わる所(``contentsChanged`` より先に来る): 行が増減したら、編集位置より後ろのエラーの行番号を
+            同じ行数だけずらす(構文エラーと実行時エラーの両方。消えた行に在った物は落とす)。
+
+            検査は打鍵が 250 ms 止まるまで走らないので、ずらさないと、エラーの行より上で Enter を押して打ち続ける間、
+            文・波線・ガターの赤印が古い行番号の(正しい)行に付く。「次の ``set_errors`` まで隠す」は使えない:
+            検査の結果が前と同じなら ``set_errors`` は呼ばれない。ここでは辞書だけを直す(文書の配置はまだ古い)。
+            引き直しは :meth:`_inline_on_contents_changed`。"""
+            doc = self.document()
+            blocks, chars = doc.blockCount(), doc.characterCount()
+            old_blocks, old_chars = self._inline_blocks, self._inline_chars
+            self._inline_blocks, self._inline_chars = blocks, chars
+            delta = blocks - old_blocks
+            if not delta or not (self._errors or self._runtime_errors):
+                return
+            blk, end = doc.findBlock(pos), doc.findBlock(pos + added)
+            if not blk.isValid():
+                blk = doc.lastBlock()
+            if not end.isValid():                               # 足した範囲が末尾まで(Qt は全体の入れ替えで 1 多く言う)
+                end = doc.lastBlock()
+            n_removed = max(0, end.blockNumber() - blk.blockNumber() - delta)      # 消えた改行の数
+            how = (blk.blockNumber() + 1, n_removed, n_removed + delta, pos <= blk.position(),
+                   removed > 0 and pos + removed >= old_chars - 1)
+            self._errors = shift_error_lines(self._errors, *how)
+            self._runtime_errors = shift_error_lines(self._runtime_errors, *how)
+            self._inline_syntax = shift_error_lines(self._inline_syntax, *how)
+            self._inline_runtime = shift_error_lines(self._inline_runtime, *how)
+            self._inline_cache, self._inline_moved = None, True
+
         def _inline_on_contents_changed(self):
             """文面が変わった: 実行時エラーは、出た時の文面と違えば消す。右側の文は行末に付いて動くので描き直す。"""
-            if self._runtime_errors and self.toPlainText() != self._runtime_text:
-                self._runtime_errors, self._runtime_text = {}, None
+            if self._inline_moved:                              # 行番号をずらした: 波線とガターの赤印も同じ辞書から引き直す
+                self._inline_moved = False                      # (ここは文書の配置が新しくなった後。contentsChange の中は早い)
+                self._highlight()
+                self._gutter.update()
                 self.viewport().update()
+            if self._runtime_text is not None:                  # 実行時エラーは、出た時の文面にだけ付く
+                if self.toPlainText() != self._runtime_text:
+                    self._set_runtime({}, None)
+                elif self._runtime_errors != self._runtime_as_set:
+                    # 同じ文面への書き直し(段の列からの作り直し)で、いったん行番号を動かした・落とした: 出た時の行へ戻す
+                    self._set_runtime(self._runtime_as_set, self._runtime_text)
             self._inline_repaint()
 
         def setDocument(self, doc):
             """文書ごとの差し替え(Python のモードとの行き来): 前の文書の実行時エラーは消し、文面の受け手を付け替える。"""
             old = self.document()
             if old is not None:
-                try:
-                    old.contentsChanged.disconnect(self._inline_on_contents_changed)
-                except (RuntimeError, TypeError):               # もう繋がっていない / 文書が先に消えた
-                    pass
+                for name, slot in (("contentsChange", self._inline_on_contents_change),
+                                   ("contentsChanged", self._inline_on_contents_changed)):
+                    try:
+                        getattr(old, name).disconnect(slot)
+                    except (RuntimeError, TypeError):           # もう繋がっていない / 文書が先に消えた
+                        pass
             super().setDocument(doc)
+            self.document().contentsChange.connect(self._inline_on_contents_change)
             self.document().contentsChanged.connect(self._inline_on_contents_changed)
-            self._runtime_errors, self._runtime_text = {}, None
-            self.viewport().update()
+            self._inline_blocks, self._inline_chars = self.document().blockCount(), self.document().characterCount()
+            self._inline_moved = False
+            self._set_runtime({}, None)
 
         def paintEvent(self, ev):
             super().paintEvent(ev)
@@ -11646,12 +11755,21 @@ def build_window(model=None, start_mode="pipeline"):
             state["readout_input"] = img
             readout.setText(tr("hover over the image for pixel coordinates + value"))
 
+    def _drop_runtime_error_of_another_input():
+        """入力の画像を差し替えた後の描き直し: 前の入力で出た実行時エラーの文(Program 欄の行の右側)は消す。
+        差し替えの入口(開く・見本・デモ・確認つきの読み込み・スペクトログラム …)は幾つも在るので、どれも通るここで見る。"""
+        seen = state.get("runtime_error_input")
+        if seen is not None and seen is not model.image:
+            state["runtime_error_input"] = None
+            code_edit.clear_runtime_errors()
+
     def show_result(refresh_rows=True):
         """Render the current result. The whole body is guarded, not just the
         pipeline call: inspect_result / apply_display / _to_qimage / histogram_image
         all run on backend output and can raise on a degenerate array (e.g. a
         0-size result under 'shaded relief'). An exception escaping here used to
         escape the Qt callback entirely."""
+        _drop_runtime_error_of_another_input()
         if not state["dev_update"]["window"]:
             return                            # dev_update_window('off'): no auto-display
         state["renders"] += 1
@@ -14432,6 +14550,7 @@ def build_window(model=None, start_mode="pipeline"):
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # ★2026-11-13 Python のモード: F5 = 実行 / 続行
             _pm.run(); return
+        code_edit.clear_runtime_errors()                    # 全体の実行を始める: 前の Program の実行の文は残さない
         prog = getattr(win, "_program", None)
         if state.get("code_dirty") and prog:
             prog["apply"]()
@@ -14452,6 +14571,7 @@ def build_window(model=None, start_mode="pipeline"):
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:
             _pm.run(); return
+        code_edit.clear_runtime_errors()                    # 全体の実行を始める: 前の Program の実行の文は残さない
         prog = getattr(win, "_program", None)
         if state.get("code_dirty") and prog:
             prog["apply"]()
@@ -14484,6 +14604,7 @@ def build_window(model=None, start_mode="pipeline"):
         else:
             _say_run(tr("Run: done / Result: valid (as reported by the op)") + cache_line)
     win._do_step = _do_step; win._do_run_all = _do_run_all; win._do_reset = reset_to_raw
+    win._do_run_all_async = _do_run_all_async               # exposed for tests
     b_reset.clicked.connect(reset_to_raw)
     b_step.clicked.connect(_do_step)
     b_runall.clicked.connect(_do_run_all_async)
@@ -14595,10 +14716,12 @@ def build_window(model=None, start_mode="pipeline"):
         info["_traceback"] = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
         state["structured_errors"].append(info)
         state["program_error"] = (i, name, studio_errors.format_failure(info, _UI_LANG.get("code", "en")))
-        if not state.get("code_dirty"):           # 未適用の編集が在る間は、段と行の対応が当てにならない: 行には出さない
+        _pm = getattr(win, "_pymode", None)       # Python のモードの間も出さない: 欄に居るのは Python の文書で、段の行ではない
+        if not state.get("code_dirty") and not (_pm is not None and _pm.active):   # 未適用の編集が在る間は、段と行の対応が当てにならない: 行には出さない
             _lg = _UI_LANG.get("code", "en")      # その段の行の右側にも出す(★2026-11-30)。題と原因は Problems と同じ文
             _parts = [studio_errors.localize(info.get(k_), _lg).strip() for k_ in ("title", "cause")]
             code_edit.set_runtime_errors({ln: ": ".join(p_ for p_ in _parts if p_)})
+            state["runtime_error_input"] = model.image    # この入力での失敗(差し替えたら消す: show_result)
         if state["dev_update"]["time"]:
             code_edit.set_timings(timings)
         if state["dev_update"]["pc"]:
@@ -14738,12 +14861,12 @@ def build_window(model=None, start_mode="pipeline"):
                 flash(msg)
 
     def run_program(stop_at_breakpoints=True):
+        code_edit.clear_runtime_errors()  # 新しい実行を始める: 前の実行の文は、走れずに戻る時(cannot run)も残さない
         try:
             v = model.result_upto(-1)     # the raw base image
         except Exception as e:
             code_status.setText(tr("cannot run: %s") % e); return
         state["program_error"] = None
-        code_edit.clear_runtime_errors()
         timings, last, hit_bp = {}, -1, False
         for i, (name, a, b) in enumerate(model.stages):
             t0 = _time.perf_counter()
@@ -14971,12 +15094,14 @@ def build_window(model=None, start_mode="pipeline"):
             m_ = re.search(r"line (\d+)", e)
             ln_ = min(max(int(m_.group(1)), 1), code_edit.blockCount()) if m_ else 1
             rows.append((ln_, e))
-        if rows == state.get("program_syntax_errors", []) and bool(rows) == bool(code_edit.errors()):
-            return
-        state["program_syntax_errors"] = rows
         per_line = {}
         for ln_, e in rows:
             per_line[ln_] = (per_line[ln_] + "; " + e) if ln_ in per_line else e
+        # 欄は、行の増減でエラーの行番号を自分でずらし、消えた行の分を落とす(_inline_on_contents_change)。結果が前回と
+        # 同じでも、欄が持っている物と違えば入れ直す(エラーの行を消して 250 ms 以内に Undo で戻した時など)。
+        if rows == state.get("program_syntax_errors", []) and per_line == code_edit.errors():
+            return
+        state["program_syntax_errors"] = rows
         code_edit.set_errors(per_line)
         try:
             _refresh_problems_only()
