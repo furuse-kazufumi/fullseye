@@ -416,6 +416,8 @@ def test_every_text_that_goes_into_a_prompt_has_its_local_paths_hidden(lang):
                                      "and <…>/no_such_image.png too")
     clean = ask.build_prompt("error", lang, QUESTION, error=ERROR)
     assert note not in clean and clean.paths_hidden == 0
+    named = ask.build_prompt("op", lang, "", op=WIN_SECRET, op_help="x")       # op の名前の位置に入っていても
+    assert _no_secret(named) == [] and named.paths_hidden == 1 and "<…>/no_such_image.png" in named.split("\n")[0]
 
 
 def test_local_paths_are_hidden_before_the_text_is_cut():
@@ -1731,6 +1733,8 @@ def test_a_browser_that_does_not_start_is_said_and_the_window_stays(launch, monk
     assert dlg.open_in_service() is False and "Could not start the browser" in dlg.status.text()
     assert opened == [] and _clip() == SENTINEL                    # 開けなかった時、リンクに収まる文はコピーもしない
     assert dlg.btn_open.isEnabled()                                # 開けなかった: 間を置かずに、もう一度押せる
+    monkeypatch.setattr(studio_ask_qt, "OPEN_URL_HOOK", lambda url: opened.append(url) or True)
+    assert dlg.open_in_service() is True and len(opened) == 1      # (連打の間を置く決まりは、開けた時だけ)
 
 
 def test_the_command_is_in_the_palette_and_has_no_default_key(launch):
