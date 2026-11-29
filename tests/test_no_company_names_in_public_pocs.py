@@ -136,6 +136,12 @@ COMPANY_NAMES_JA: tuple[str, ...] = (
 ALLOWED_PHRASES: tuple[tuple[str, str], ...] = (
     (r"Google gemini-2\.5-flash-image",
      "AI 生成の模擬データの来歴の開示(どのモデルで作ったかを隠さない)。社名を消すと来歴が追えない"),
+    # 2026-11-29: docs/view2026/youtube_videos.json は、公開済みの自分の動画の題を YouTube の実測のまま持つ台帳。
+    # 題を書き換えると動画と対応が取れない(表紙の「動画で見る」は、開いた先の動画と同じ題を出す)。
+    (r"Unitree Go2、深度で足場を選んで 5 段の山道に挑む",
+     "公開済みの動画の題そのまま(youtube_videos.json = YouTube の実測の台帳)。題を変えると動画と対応が取れない"),
+    (r"人型ロボット Unitree G1 が地形データの山道を歩いて登る",
+     "公開済みの動画の題そのまま(youtube_videos.json = YouTube の実測の台帳)。題を変えると動画と対応が取れない"),
 )
 
 #: 出典表示の行(この行の中は数えない): DOI・URL・ライセンス名・明示の印。

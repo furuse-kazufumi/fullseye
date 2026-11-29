@@ -41,6 +41,7 @@ def test_business_card_ledger_preserves_twelve_positions_and_fail_closed_exclusi
     assert "Fullseye" in excluded[0]["reason_ja"]
     assert "Franka Panda" in excluded[0]["reason_ja"]
     assert "公開展示が無い" in excluded[1]["reason_ja"]
+    assert len(excluded) == 2
     assert all("target_id" not in row and "thumb_path" not in row for row in excluded)
 
 
@@ -75,6 +76,7 @@ def test_published_card_pictures_link_to_real_exhibits_in_every_language() -> No
 
 def test_card_thumbnails_are_lazy_sized_and_under_400_kb() -> None:
     rows = [row for row in _data()["business_cards"] if row["published"]]
+    assert len(rows) >= 8, "載せる名刺の絵が急に減った"
     total = 0
     for row in rows:
         path = DOCS / row["thumb_path"]
