@@ -5,7 +5,7 @@
 
 This repository records *why* things are the way they are in **comments in the source**. The ones marked `★` are the load-bearing ones — what was measured, what went wrong, why it is built this way. This page is collected from them mechanically; the source is the single copy of record, so the two cannot drift apart.
 
-**Translation status**: 661 of 2109. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
+**Translation status**: 661 of 2110. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
 
 
 ## `_archive_tarxz.py`
@@ -3453,6 +3453,7 @@ This repository records *why* things are the way they are in **comments in the s
 ## `tests/test_studio_logic.py`
 
 - **L24** — ★The old setDefaultFormat approach had no effect on Studio's QSettings(org, app). Point the main entry point studio._settings() at the ini (for the whole session).
+- **L284** _(ja)_ — ★2026-11-30: この試験は「つまみを動かし、確定を待つタイマーが切れる前に Undo する」場面を作る。待ち時間は 160 ms(studio.KNOB_DEBOUNCE_MS)。遅い機械では、つまみを動かした中の描画と processEvents の間に 160 ms が過ぎて タイマーが先に切れる。すると変更が Undo の山に確定してから Undo することになり、山は undo0 - 1 でなく undo0 に戻る。 master の全量の CI で 2 回続けて赤になった(py3.12 と py3.14 の片 3、``assert 1 == (1 - 1)``)。手元でも つまみを動かした後に 0.3 秒待たせると同じ形で落ちる。本体の誤りではなく、試験が場面を作り損ねていた。 この試験の間だけ待ち時間を十分に長くして、Undo の直前にタイマーが動いていること(= 試験したい場面)を確かめる。
 
 ## `tests/test_studio_ops_browser.py`
 
