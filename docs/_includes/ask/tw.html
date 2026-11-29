@@ -1,0 +1,223 @@
+{% raw %}
+<details class="vask" id="vask" data-prompt="請告訴我如何用影像處理函式庫 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)解決下面的問題。&#10;問題:{q}&#10;&#10;請閱讀依用途整理的索引 https://furuse.work/CAPABILITIES.en.html 與運算子索引 https://furuse.work/ops/INDEX.tw.html 。請只依據其中的內容回答:(1) 使用的運算子組合與順序,(2) 限制與注意事項,(3) 參考頁面的 URL。文件中沒有的內容請回答「文件中沒有」,不要自行編造運算子名稱。請用繁體中文回答。如果無法開啟這些頁面,且下面也沒有附上索引的副本,請不要猜測,直接回答「無法讀取頁面」。" data-empty="請先寫下想諮詢的內容。" data-copied="已複製諮詢內容。若開啟的 AI 中沒有顯示問題,或 AI 回答無法讀取頁面,請貼上。" data-failed="無法複製。請選取下方文字手動複製。" data-poc-prompt="我想了解影像處理函式庫 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)的展示「{label}」。&#10;問題:{q}&#10;&#10;下面是專案方對該展示的說明(摘自展示台帳)(英文,全文:{url})。&#10;---&#10;{note}&#10;---&#10;請只依據這段說明及其中連結頁面的內容回答。說明中沒有的內容請回答「說明中沒有」,不要自行編造數字或運算子名稱。請用非專業人士也能看懂的話,用繁體中文回答。" data-poc-q="這個展示做了什麼,能看出什麼?也請說明它的限制。" data-poc-ph="例:這種方法的限制是什麼?能用於其他材料嗎?" data-poc-none="(說明全文見上面的 URL)" data-index="下面是依用途整理的索引的副本(英文,每行一項:依序使用的運算子/範例腳本)。如果無法開啟上面的 URL,請只依據這份副本回答。" data-poc-cut="(說明在此截斷,其餘內容見上面 URL 的全文)" data-wait="正在讀取說明,請稍候再點一次。" data-nonote="未能讀取說明。諮詢內容中只包含說明的 URL。" data-unknown="找不到該展示的說明。您可以直接就自己的課題諮詢。">
+<summary title="向 AI 諮詢" aria-label="向 AI 諮詢"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
+<div class="vask-p">
+<p><b>向 AI 諮詢</b></p>
+<p id="vask-lead">寫下您想做的檢測或量測,您自己的 AI 助理(如 Perplexity、ChatGPT)會閱讀 Fullseye 文件,並給出運算子的組合。</p>
+<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="取消對展示的指定" aria-label="取消對展示的指定">&#215;</button><b id="vask-poc-name"></b><br>可以就這個展示向您自己的 AI 助理提問。留空則詢問概要。</p>
+<textarea id="vask-q" rows="3" maxlength="300" placeholder="例:想在有光澤的金屬零件上找出細小刮痕" aria-label="想諮詢的課題"></textarea>
+<p class="vask-k" id="vask-ai-label">選擇要諮詢的 AI</p>
+<div class="vask-s" role="radiogroup" aria-labelledby="vask-ai-label"><label><input type="radio" name="vask-ai" value="pplx" checked> Perplexity</label><label><input type="radio" name="vask-ai" value="gpt"> ChatGPT</label><label><input type="radio" name="vask-ai" value="claude"> Claude</label></div>
+<div class="vask-b"><a id="vask-go" href="https://www.perplexity.ai/" target="_blank" rel="noopener">諮詢</a><button type="button" id="vask-copy">複製諮詢內容</button></div>
+<p id="vask-msg" class="vask-m" role="status" aria-live="polite"></p>
+<textarea id="vask-out" rows="4" readonly hidden aria-label="複製諮詢內容"></textarea>
+<p class="vask-n">您輸入的內容會在點選時傳送給所選的 AI 服務(不會傳送到本站)。回答請對照文件確認。</p>
+</div>
+</details>
+
+<script>
+(function () {
+  var box = document.getElementById("vask");
+  if (!box) { return; }
+  var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
+  var go = document.getElementById("vask-go"), lead = document.getElementById("vask-lead");
+  var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
+  var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
+  var NOTES = "/view2026/ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "en";
+  var URL_Q = 150, POC_Q = 100, ROOM = 5200;
+  var POC_L = 1300;
+  var WAIT_MS = 6000;
+  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false, opener = null;
+  function chosen() {
+    var r = box.querySelector('input[name="vask-ai"]:checked');
+    return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
+  }
+  function size(s) { try { return encodeURIComponent(s).length; } catch (e) { return Infinity; } }
+  function enc(s) { try { return encodeURIComponent(s); } catch (e) { return encodeURIComponent(s.replace(/[\uD800-\uDFFF]/g, "")); } }
+  function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
+  function load(name) {
+    if (typeof fetch !== "function") { return Promise.resolve(""); }
+    // Give up after a few seconds: a stalled venue network must not leave the visitor waiting. Then the question goes without the description.
+    return new Promise(function (resolve) {
+      var done = false, ctl = typeof AbortController === "function" ? new AbortController() : null;
+      var timer = setTimeout(function () { finish(""); if (ctl) { ctl.abort(); } }, WAIT_MS);
+      function finish(s) { if (!done) { done = true; clearTimeout(timer); resolve(s); } }
+      fetch(NOTES + name + "." + NOTE_LANG + ".txt", ctl ? {signal: ctl.signal} : undefined)
+        .then(function (r) { return r.ok ? r.text() : ""; })
+        .then(function (s) { finish(s.replace(/\r\n/g, "\n")); }, function () { finish(""); });
+    });
+  }
+  function wantIndex() {
+    if (wanted) { return; }
+    wanted = true;
+    load("capabilities").then(function (s) { INDEX = s.trim(); if (!INDEX) { wanted = false; } });
+  }
+  function text(forUrl) {
+    var t = (q.value || "").replace(/\s+/g, " ").trim();
+    var lim = poc ? POC_Q : URL_Q;
+    if (forUrl && t.length > lim) { t = t.slice(0, lim).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
+    if (!poc) {
+      if (!t) { return ""; }
+      var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+      return !forUrl && INDEX ? g + "\n\n" + box.getAttribute("data-index") + "\n" + INDEX : g;
+    }
+    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none"), lab = poc.label;
+    // A very long title alone can overflow the link (a tile title may run past 200 characters): shorten it in the link only.
+    if (forUrl && size(lab) > POC_L) {
+      while (lab.length > 8 && size(lab) > POC_L) { lab = lab.slice(0, lab.length - 8); }
+      lab = lab.replace(/[\uD800-\uDBFF]$/, "") + "\u2026";
+    }
+    var v = {label: lab, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
+    var s = fill(tpl, v), lo = 0, hi = note.length, mid, part, at;
+    var cut = "\n" + (box.getAttribute("data-poc-cut") || "\u2026");
+    if (!forUrl || size(s) <= ROOM) { return s; }
+    while (lo < hi) {
+      mid = (lo + hi + 1) >> 1;
+      v.note = note.slice(0, mid) + cut;
+      if (size(fill(tpl, v)) <= ROOM) { lo = mid; } else { hi = mid - 1; }
+    }
+    // Never cut mid-sentence (a dropped negation or half a number changes the meaning): back up to a sentence end and say it was cut.
+    part = note.slice(0, lo);
+    at = Math.max(part.lastIndexOf("\u3002"), part.lastIndexOf("\n"), part.lastIndexOf(". "));
+    if (at > 60) { part = part.slice(0, at + 1); }
+    v.note = part.replace(/\s+$/, "") + cut;
+    return fill(tpl, v);
+  }
+  function say(key) {
+    msg.textContent = key ? (box.getAttribute("data-" + key) || "") : "";
+    msg.className = key && key !== "copied" ? "vask-m vask-e" : "vask-m";
+  }
+  function legacy(s) {
+    var ta = document.createElement("textarea"), ok = false;
+    ta.value = s; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copy(s) {
+    var done = function (ok) {
+      say(ok ? (poc && !poc.note ? "nonote" : "copied") : "failed");
+      out.hidden = ok;
+      if (!ok) { out.value = s; out.focus(); out.select(); }
+      return ok;
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(s).then(function () { return done(true); }, function () { return done(legacy(s)); });
+    }
+    return Promise.resolve(done(legacy(s)));
+  }
+  function need(ev) {
+    // Pressed before the description arrived: do not hand over a question without it; ask the visitor to wait.
+    if (poc && poc.loading) { if (ev) { ev.preventDefault(); } say("wait"); return ""; }
+    var s = text(false);
+    if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
+    return s;
+  }
+  function setPoc(p) {
+    poc = p;
+    if (pocRow) { pocRow.hidden = !p; }
+    if (lead) { lead.hidden = !!p; }
+    if (pocName) { pocName.textContent = p ? p.label : ""; }
+    q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
+    say(""); out.hidden = true; go.href = chosen()[0];
+    if (!p && box.open) { wantIndex(); }
+  }
+  document.getElementById("vask-copy").addEventListener("click", function () {
+    var s = need(null);
+    if (s) { copy(s); }
+  });
+  go.addEventListener("click", function (ev) {
+    var s = need(ev), row = chosen();
+    if (!s) { go.href = row[0]; return; }
+    go.href = row[1] ? row[1] + enc(text(true)) : row[0];
+    copy(s);
+  });
+  if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
+  function named(e) {
+    // The accessible name is "<caption>: <name>" and the tooltip is the caption: what is left is the exhibit's name.
+    var tip = e.getAttribute("title") || "", name = e.getAttribute("aria-label") || "";
+    return tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "";
+  }
+  // An exhibit id: 1 to 64 characters of [a-z0-9_], and not the name of the index copy (that file is not an exhibit).
+  function okId(id) { return /^[a-z0-9_]{1,64}$/.test(id) && id !== "capabilities"; }
+  function openFor(id, label, from) {
+    if (!okId(id)) { return; }
+    // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
+    var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    opener = from || null;
+    setPoc(p);
+    box.open = true;
+    q.focus();
+    load(id).then(function (s) {
+      p.note = s.split("\n---\n")[0].trim();
+      p.loading = false;
+      if (!p.named) {
+        // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back
+        // (unknown or withdrawn id, offline, timed out): go back to the general question and say so.
+        if (!p.note) { if (poc === p) { setPoc(null); say("unknown"); } return; }
+        // Otherwise the name is the first line of the description.
+        p.label = p.note.split("\n")[0].trim();
+        if (poc === p && pocName) { pocName.textContent = p.label; }
+      }
+      if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
+    });
+  }
+  function openGeneral(from) {
+    opener = from || null;
+    setPoc(null);
+    box.open = true;
+    q.focus();
+    wantIndex();
+  }
+  function askOf(href) {
+    // "...?ask=<id>" asks about one exhibit, a bare "...?ask" opens the box. Anything else is not ours.
+    var m = /[?&]ask(?:=([a-z0-9_]*))?(?:[&#]|$)/.exec(href || "");
+    return m ? {id: m[1] || ""} : null;
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target : null;
+    if (!t) { return; }
+    var b = t.closest("button.vq"), a = b ? null : t.closest("a[href]");
+    if (b) {
+      var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
+      // A tile or a video has no card heading: take the name from the button itself.
+      openFor(b.getAttribute("data-ask") || "", head ? head.textContent.replace(/\s+/g, " ").trim() : named(b), b);
+      return;
+    }
+    // A "?" written as a plain link works where scripts do not run (GitHub, PyPI, articles). On this site it opens the box in place.
+    var k = a ? askOf(a.getAttribute("href")) : null;
+    // An id this box would not open is left to the browser, like any other link. So is a click meant for a new tab or window.
+    if (!k || (k.id && !okId(k.id)) || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) { return; }
+    ev.preventDefault();
+    if (k.id) { openFor(k.id, named(a), a); } else { openGeneral(a); }
+  });
+  box.addEventListener("change", function () { go.href = chosen()[0]; });
+  box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || !box.open) { return; }
+    box.open = false;
+    // Go back to the "?" that opened the box. The box sits at the end of the page: focusing its own button would strand a keyboard user there.
+    var s = opener && opener.focus && opener.isConnected !== false ? opener : box.querySelector("summary");
+    opener = null;
+    if (s && s.focus) { s.focus(); }
+  });
+  var own = box.querySelector("summary");
+  if (own && own.addEventListener) { own.addEventListener("click", function () { opener = null; }); }
+  // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
+  (function () {
+    var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");
+    if (!k || (k.id && !okId(k.id))) { return; }
+    // Handled once: take "ask" out of the address, so that a reload does not open the box again. Other parameters and the fragment stay.
+    if (typeof history !== "undefined" && history.replaceState) {
+      var rest = location.search.slice(1).split("&").filter(function (x) { return x && !/^ask(=|$)/.test(x); }).join("&");
+      try { history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + (location.hash || "")); } catch (e) {}
+    }
+    if (!k.id) { openGeneral(null); return; }
+    var b = document.querySelector ? document.querySelector('button.vq[data-ask="' + k.id + '"]') : null;
+    if (b && b.scrollIntoView) { b.scrollIntoView({block: "center"}); }
+    if (b && b.click) { b.click(); } else { openFor(k.id, "", null); }
+  })();
+})();
+</script>
+{% endraw %}

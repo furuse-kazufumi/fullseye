@@ -4,6 +4,7 @@ legacy 方式の配備物が 1.54 GB になり、上限 1 GB を超えて deploy
 組んだ ``_site`` から参照されない ``articles/assets/**`` を外してから配備する(.github/workflows/pages.yml)。
 ここでは小さな偽のサイトで、緩い読み方(prune)と厳密な読み方(check)の両方を、内側の関数と CLI で通す。
 """
+import html
 import importlib.util
 import json
 import os
@@ -79,18 +80,89 @@ INDEX_HTML = """<!doctype html><html><head>
 NESTED_HTML = '<html><body><img src="../../articles/assets/deep/nested.png"></body></html>'
 CSS = ".bg{background:url(../assets/bg_css.png)}\n"
 
+# ---- 門 7 の模擬の部品(相談の欄。2026-11-30)----
+
+#: 共通レイアウトが欄を差し込むトップページ → 欄の言語。道具の定数(ps.ASK_TOP_PAGES)とは別に書き下す
+#: (同じ式から作ると、片方を縮めたときにもう片方も縮んで検算にならない)。
+TOP_PAGES = {"index.html": "ja", "README.en.html": "en", "README.zh.html": "zh", "README.tw.html": "tw",
+             "README.ko.html": "ko", "README.de.html": "de"}
+#: 欄を本文に自分で持つ ViEW の 16 ページ → 欄の言語。
+VIEW_PAGES = {
+    "view2026/index.html": "ja", "view2026/more.html": "ja",
+    "view2026/en/index.html": "en", "view2026/en/more.html": "en",
+    "view2026/zh/index.html": "zh", "view2026/zh/more.html": "zh",
+    "view2026/tw/index.html": "tw", "view2026/tw/more.html": "tw",
+    "view2026/ko/index.html": "ko", "view2026/ko/more.html": "ko",
+    "view2026/de/index.html": "de", "view2026/de/more.html": "de",
+    "view2026/hi/index.html": "hi", "view2026/hi/more.html": "hi",
+    "view2026/fr/index.html": "fr", "view2026/fr/more.html": "fr",
+}
+#: 模擬の欄の見出し(言語ごとに違うことだけが要る。道具は文言を持たず、docs の写しから読む)。
+ASK_H = {"ja": "AI に相談する", "en": "Ask an AI", "zh": "向 AI 咨询", "tw": "向 AI 諮詢", "ko": "AI에게 상담하기",
+         "de": "Eine KI fragen", "hi": "AI से पूछें", "fr": "Demander à une IA"}
+#: 欄の様式の模擬(本物は docs/_includes/ask/head.html。トップページでは head、ViEW のページでは本文に在る)。
+ASK_STYLE = "<style>\n.vask{position:fixed;right:14px;bottom:14px;z-index:30}\n.vask-p{position:absolute}\n</style>"
+#: 模擬のサイトの html のページ数: index.html・view2026/ja/page.html・トップページの残り 5 本・ViEW の 16 ページ。
+N_MOCK_PAGES = 23
+
+
+def ask_box(lang, heading=None):
+    """相談の欄の模擬。本物と同じ骨組み(details#vask.vask > summary[title, aria-label] と p > b、後ろに script)。"""
+    h = ASK_H[lang] if heading is None else heading
+    return (f'<details class="vask" id="vask" data-empty="x"><summary title="{h}" aria-label="{h}">'
+            '<svg viewBox="0 0 48 48"><text x="24" y="30">?</text></svg></summary>'
+            f'<div class="vask-p"><p><b>{h}</b></p>'
+            '<p id="vask-poc" hidden><button type="button" id="vask-poc-x">x</button><b id="vask-poc-name"></b></p>'
+            '</div></details>'
+            '<script>(function () { var box = document.getElementById("vask"); if (!box) { return; } })();</script>')
+
+
+def ask_include(lang):
+    """``docs/_includes/ask/<lang>.html`` の模擬(本物と同じく Liquid の raw で包む)。"""
+    return "{% raw %}\n" + ask_box(lang) + "\n{% endraw %}\n"
+
+
+def top_page(lang, style=ASK_STYLE, boxes=1):
+    """共通レイアウトが組んだトップページの模擬(head に欄の様式、本文の終わりに ``lang`` の欄を ``boxes`` 個)。"""
+    return (f'<!DOCTYPE html><html><head><meta charset="UTF-8"><title>T</title>{style}</head>'
+            f'<body><div class="markdown-body">top</div>{ask_box(lang) * boxes}</body></html>')
+
+
+def view_page(lang, body="ok", boxes=1):
+    """ViEW のページの模擬(欄と様式を本文に自分で持つ。head には無い)。"""
+    return f'<html><head><title>V</title></head><body>{body}{ASK_STYLE}{ask_box(lang) * boxes}</body></html>'
+
+
+def ask_tail(page):
+    """``page`` が欄を持つはずのページなら、本文の終わりに置く欄(ページを書き直す試験が門 7 を通るように)。"""
+    if page in TOP_PAGES:
+        return ask_box(TOP_PAGES[page])
+    if page in VIEW_PAGES:
+        return ASK_STYLE + ask_box(VIEW_PAGES[page])
+    return ""
+
+
+# index.html は ja のトップページ: head に欄の様式、本文の終わりに欄(共通レイアウトが差し込む形)。
+INDEX_HTML = INDEX_HTML.replace("</head>", ASK_STYLE + "\n</head>").replace("</body>", ask_box("ja") + "\n</body>")
+
 
 def make_site(root):
-    """偽のサイト(``_site``)と、同じ中身の repo の docs を作る。(site, docs) を返す。"""
+    """偽のサイト(``_site``)と、同じ中身の repo の docs を作る。(site, docs) を返す。
+
+    門 7 が通る形にしてある: トップページ 6 本(index.html は INDEX_HTML)と ViEW の 16 ページが欄を 1 個ずつ持ち、
+    ほかのページ(view2026/ja/page.html)は持たない。docs の側にだけ、欄の正本の写し
+    (``_includes/ask/<lang>.html``。Jekyll は配信しないのでサイトには無い)を置く。
+    """
     site = root / "_site"
     docs = root / "docs"
     files = {
         "index.html": INDEX_HTML,
-        "view2026/index.html": "<html><body>ok</body></html>",
         "view2026/ja/page.html": NESTED_HTML,
         "articles/css/site.css": CSS,
         "CNAME": "furuse.work\n",
     }
+    files.update({rel: top_page(lang) for rel, lang in TOP_PAGES.items() if rel != "index.html"})
+    files.update({rel: view_page(lang) for rel, lang in VIEW_PAGES.items()})
     blobs = list(REFERENCED.values()) + UNREFERENCED + OUTSIDE
     for base in (site, docs):
         for rel, text in files.items():
@@ -101,6 +173,10 @@ def make_site(root):
             p = base / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(b"x" * (100 + i))
+    for lang in TOP_PAGES.values():
+        p = docs / "_includes" / "ask" / (lang + ".html")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(ask_include(lang), encoding="utf-8")
     return site, docs
 
 
@@ -183,9 +259,9 @@ def test_prune_report_json_fields_cli(tmp_path):
                 "kept_largest"):
         assert key in rep, key
     assert rep["applied"] is True
-    assert rep["html_pages"] == 3
-    # html 3 + site.css + unreferenced.md.txt + assets の中の style.css・app.js・frag.svg(assets も読む)。CNAME は読まない。
-    assert rep["texts_read"] == 8
+    assert rep["html_pages"] == N_MOCK_PAGES
+    # html 23 + site.css + unreferenced.md.txt + assets の中の style.css・app.js・frag.svg(assets も読む)。CNAME は読まない。
+    assert rep["texts_read"] == N_MOCK_PAGES + 5
     assert rep["kept_assets"] == len(set(REFERENCED.values()))
     assert rep["removed_assets"] == len(UNREFERENCED)
     after = ps.walk_files(str(site))
@@ -211,7 +287,7 @@ def test_check_passes_after_prune(tmp_path):
     rep = ps.run_check(str(site), str(docs), 10**9, 1, 1)
     assert rep["ok"], rep["gates"]
     assert rep["missing_assets"] == []
-    assert rep["html_pages"] == 3
+    assert rep["html_pages"] == N_MOCK_PAGES
 
 
 @pytest.mark.parametrize("kind", sorted(REFERENCED))
@@ -276,8 +352,8 @@ def test_size_gate_boundary(tmp_path):
 
 def test_floor_gates(tmp_path):
     site, docs = make_site(tmp_path)
-    assert ps.run_check(str(site), str(docs), 10**9, 3, 1)["gates"]["gate3_min_pages"]
-    assert not ps.run_check(str(site), str(docs), 10**9, 4, 1)["gates"]["gate3_min_pages"]
+    assert ps.run_check(str(site), str(docs), 10**9, N_MOCK_PAGES, 1)["gates"]["gate3_min_pages"]
+    assert not ps.run_check(str(site), str(docs), 10**9, N_MOCK_PAGES + 1, 1)["gates"]["gate3_min_pages"]
     n_assets = sum(1 for p in ps.walk_files(str(site)) if p.startswith(A))
     assert ps.run_check(str(site), str(docs), 10**9, 1, n_assets)["gates"]["gate3_min_kept_assets"]
     (docs / "articles" / "assets" / "extra_in_repo.png").write_bytes(b"x")  # --source-docs の床を満たす
@@ -320,13 +396,15 @@ def test_check_report_json_fields_cli(tmp_path):
     rep = json.loads(rep_path.read_text(encoding="utf-8"))
     for key in ("html_pages", "strict_references", "strict_asset_references", "kept_assets", "kept_assets_bytes",
                 "site_bytes", "max_bytes", "margin_bytes", "missing_assets", "broken_internal_links_count",
-                "broken_internal_links", "broken_asset_links", "gates", "ok", "seconds"):
+                "broken_internal_links", "broken_asset_links", "ask_top_pages_found", "ask_view_pages_found",
+                "ask_boxes", "ask_stray_pages_count", "ask_problems_count", "ask_problems", "gates", "ok",
+                "seconds"):
         assert key in rep, key
         assert set(rep["gates"]) == {"gate1_assets_present", "gate2_size", "gate3_min_pages", "gate3_min_kept_assets",
                                      "gate4_page_wiring", "gate5_no_broken_asset_links",
-                                     "gate6_internal_link_ratchet"}
+                                     "gate6_internal_link_ratchet", "gate7_ask_placement"}
     assert rep["strict_asset_references"] >= len(set(REFERENCED.values()))
-    assert "門 1" in md.read_text(encoding="utf-8")
+    assert "門 1" in md.read_text(encoding="utf-8") and "門 7" in md.read_text(encoding="utf-8")
 
 
 # ---- 小道具 ----
@@ -501,7 +579,7 @@ def test_snapshot_and_built_list_separate_names_jekyll_never_served(tmp_path):
     site, docs = make_site(tmp_path)
     (docs / "articles" / "assets" / "_snippet.md").write_text("x", encoding="utf-8")
     page = site / "view2026" / "index.html"
-    page.write_text('<a href="../articles/assets/_snippet.md">s</a>', encoding="utf-8")
+    page.write_text(view_page("ja", body='<a href="../articles/assets/_snippet.md">s</a>'), encoding="utf-8")
     lst = tmp_path / "built.txt"
     r = run_cli("snapshot", "--site", str(site), "--out", str(lst))
     assert r.returncode == 0, r.stderr
@@ -538,7 +616,8 @@ THEME_HEAD = ('<html><head><title>T | fullseye</title><meta name="generator" con
               '<link rel="canonical" href="https://furuse.work/view2026/">'
               '<meta property="og:url" content="https://furuse.work/view2026/">'
               '<link rel="Stylesheet" href="/assets/css/style.css?v=abc#x">'  # rel は大文字小文字を区別しない
-              '<script src="https://cdn.example.com/x.js"></script></head><body>ok</body></html>')
+              '<script src="https://cdn.example.com/x.js"></script></head><body>ok'
+              + ask_tail("view2026/index.html") + '</body></html>')  # ViEW の表紙なので欄を本文に持つ(門 7)
 
 
 def make_themed_site(tmp_path):
@@ -826,9 +905,11 @@ def _prune_keeps_and_check_catches(tmp_path, page, body, target):
     site, docs = make_site(tmp_path)
     for base in (site, docs):
         _write(base, target, "<p>t</p>" if target.endswith(".html") else "T")
-        # 門 4 が要るテーマの CSS を付ける(index.html を書き換えても門 4 で落ちないように)
-        _write(base, page, '<html><head><link rel="stylesheet" href="/articles/css/site.css"></head><body>'
-               + body + "</body></html>")
+        # 門 4 が要るテーマの CSS を付ける(index.html を書き換えても門 4 で落ちないように)。
+        # 欄を持つはずのページ(index.html・view2026/index.html)には欄も付ける(門 7 で落ちないように)。
+        _write(base, page, '<html><head><link rel="stylesheet" href="/articles/css/site.css">'
+               + (ASK_STYLE if page in TOP_PAGES else "") + '</head><body>'
+               + body + ask_tail(page) + "</body></html>")
     plan = ps.plan_prune(str(site))
     assert target not in plan["remove"], (page, body)
     lst = tmp_path / "built.txt"
@@ -1063,3 +1144,379 @@ def test_x18_double_slash_after_the_host_is_kept_by_prune(tmp_path):
     # _norm の約束: // で始まるもの(別のホスト)は None
     assert ps._norm("//articles/assets/dd.png") is None
     assert ps._norm("/articles/assets/dd.png") == A + "dd.png"
+
+
+# ---- 門 7(相談の欄がどのページに入るか。2026-11-30 の公開前レビューの指摘 4)----
+# 共通レイアウト(docs/_layouts/default.html)と head-custom.html の Liquid は手元で実行できない。組んだ _site で、
+# 欄がトップページ 6 本(その言語の見出し・head の様式つき)と ViEW の 16 ページにちょうど 1 個ずつ在り、ほかの
+# ページに無いことを見る。模擬の _site は make_site(欄つき。部品は上の「門 7 の模擬の部品」)。
+
+REAL_DOCS = os.path.join(ROOT, "docs")
+
+
+def _gate7(site, docs):
+    """門 7 だけを回す(run_check と同じ渡し方)。"""
+    return ps.ask_placement(str(site), ps.walk_files(str(site)), str(docs), ps.walk_files(str(docs)))
+
+
+def _ask_problems(rep):
+    """門 7 に引っかかったものを {ページ: [理由, …]} にする。"""
+    out = {}
+    for m in rep["ask_problems"]:
+        out.setdefault(m["page"], []).append(m["problem"])
+    return out
+
+
+def test_gate7_page_lists_match_the_written_out_22_pages_and_the_real_docs():
+    """道具の持つページの一覧 = ここに書き下した 6 + 16 ページ = 作業木の docs で欄を持つ原稿(docs の側から数える)。"""
+    assert ps.ASK_TOP_PAGES == TOP_PAGES and len(TOP_PAGES) == 6
+    assert sorted(ps.ASK_VIEW_PAGES) == sorted(VIEW_PAGES)
+    assert len(ps.ASK_VIEW_PAGES) == len(set(ps.ASK_VIEW_PAGES)) == 16
+    assert not set(ps.ASK_TOP_PAGES) & set(ps.ASK_VIEW_PAGES)
+    # トップページ = docs の根の README.*(レイアウトは経路が README. で始まるページに差し込む)。
+    # README.md は front matter の permalink: / で index.html に出る。
+    tops = {}
+    for name in sorted(os.listdir(REAL_DOCS)):
+        if name.startswith("README.") and name.endswith((".md", ".html")):
+            lang = name[len("README."):].rsplit(".", 1)[0] if name.count(".") >= 2 else ""
+            tops["README.%s.html" % lang if lang else "index.html"] = lang or "ja"
+    assert tops == ps.ASK_TOP_PAGES
+    with open(os.path.join(REAL_DOCS, "README.md"), encoding="utf-8") as f:
+        assert "\npermalink: /\n" in f.read(600).replace("\r\n", "\n")
+    # ViEW のページ = 欄を本文に自分で持つ原稿(docs の md・html を全部読む。_includes は差し込む側なので除く)
+    holders = set()
+    n_read = 0
+    for dirpath, dirnames, filenames in os.walk(REAL_DOCS):
+        dirnames[:] = [d for d in dirnames if d not in ("_includes", "_layouts")]
+        for fn in filenames:
+            if fn.lower().endswith((".md", ".html", ".htm")):
+                n_read += 1
+                with open(os.path.join(dirpath, fn), "rb") as f:
+                    if b'<details class="vask" id="vask"' in f.read():
+                        rel = os.path.relpath(os.path.join(dirpath, fn), REAL_DOCS).replace(os.sep, "/")
+                        holders.add(os.path.splitext(rel)[0] + ".html")
+    assert n_read >= 2000, n_read  # 読む範囲が黙って縮まない(2026-11-30 の実測 4,519 本)
+    assert holders == set(ps.ASK_VIEW_PAGES)
+
+
+def test_gate7_passes_on_the_mock_site_and_reports_the_counts(tmp_path):
+    site, docs = make_site(tmp_path)
+    rep = ps.run_check(str(site), str(docs), 10**9, 1, 1)
+    assert rep["gates"]["gate7_ask_placement"] and rep["ok"]
+    assert (rep["ask_top_pages_found"], rep["ask_view_pages_found"], rep["ask_boxes"]) == (6, 16, 22)
+    assert rep["ask_problems"] == [] and rep["ask_problems_count"] == 0 and rep["ask_stray_pages_count"] == 0
+    md = tmp_path / "s.md"
+    r = run_cli(*check_args(site, docs, extra=("--summary-md", str(md))))
+    assert r.returncode == 0, r.stdout + r.stderr
+    text = md.read_text(encoding="utf-8")
+    assert "- 門 7 相談の欄がトップページ 6 本" in text and "ViEW の 16 ページにちょうど 1 個ずつ" in text
+    assert "サイトに在るトップページ 6/6・ViEW 16/16、欄 22 個" in text
+    assert "門 7 に引っかかったもの" not in text and "ASK " not in r.stderr
+
+
+def test_gate7_reader_counts_only_the_box_element_and_reads_its_heading():
+    assert ps.read_ask(top_page("tw")) == ([(ASK_H["tw"],) * 3], True)
+    # ViEW のページ: 欄は 1 個、様式は本文に在るので head の様式には数えない
+    assert ps.read_ask(view_page("fr")) == ([(ASK_H["fr"],) * 3], False)
+    # 属性の順・引用符・ほかの class の語が違っても同じ欄
+    assert len(ps.read_ask("<details id='vask' data-x=\"1\" class=\"a vask b\"><summary>?</summary></details>")[0]) == 1
+    # 欄でないもの: id だけ・class だけ・別の要素・class の語が違う・id が違う・スクリプトや注釈や地の文の中の文字
+    not_boxes = ('<details id="vask"></details><details class="vask"></details><div class="vask" id="vask"></div>'
+                 '<details class="vask-p" id="vask"></details><details class="vask" id="vask2"></details>'
+                 '<script>var s = \'<details class="vask" id="vask">\'; document.getElementById("vask");</script>'
+                 '<!-- <details class="vask" id="vask"> --><pre>&lt;details class="vask" id="vask"&gt;</pre>')
+    assert ps.read_ask(not_boxes) == ([], False)
+    assert len(ps.read_ask(not_boxes + ask_box("ja") + ask_box("en"))[0]) == 2
+    # 見出し = 欄の中の最初の summary と最初の <p><b>。欄の中の別の <details> が閉じても、欄はまだ続く
+    nested = ('<details class="vask" id="vask"><details><summary title="x" aria-label="y">inner</summary></details>'
+              '<p>lead <b>not a heading</b></p><p>\n<b>H &amp; h</b></p><p><b>second</b></p></details>'
+              '<p><b>outside</b></p>')
+    assert ps.read_ask(nested)[0] == [("x", "y", "H & h")]
+    assert ps.read_ask('<p><b>before</b></p><details class="vask" id="vask"><summary>?</summary></details>'
+                       '<p><b>after</b></p>')[0] == [("", "", "")]
+    # 欄の様式: head の中の <style> の本文だけを見る
+    assert ps.read_ask("<html><head><style>a{}</style><style>\n.vask{x:1}</style></head><body></body></html>")[1]
+    assert not ps.read_ask("<html><head><style>.vq{x:1}</style></head><body><style>.vask{x:1}</style></body></html>")[1]
+    assert not ps.read_ask("<html><head><meta name=\"x\" content=\".vask{\"><!-- <style>.vask{}</style> --></head>"
+                           "<body></body></html>")[1]
+
+
+def test_gate7_reads_the_headings_of_the_six_real_includes():
+    """作業木の実物の docs/_includes/ask/<lang>.html 6 本から、道具の読み方で見出しが取れる(模擬だけにしない)。"""
+    inc = os.path.join(REAL_DOCS, "_includes")
+    src_files = {"_includes/" + rel: size for rel, size in ps.walk_files(inc).items()}
+    want, problems = ps.ask_source_headings(REAL_DOCS, src_files)
+    assert problems == []
+    assert sorted(want) == sorted(TOP_PAGES.values()) and len(want) == 6
+    assert len(set(want.values())) == 6  # 言語ごとに違う(zh と tw も)
+    for lang in ("ja", "en", "zh", "tw", "ko", "de"):
+        with open(os.path.join(inc, "ask", lang + ".html"), encoding="utf-8") as f:
+            raw = f.read()
+        assert raw.count('<details class="vask" id="vask"') == 1, lang
+        # 別の読み方(正規表現)で読んだ見出しと一致し、どれも空でない
+        m_s = re.search(r'<summary title="([^"]+)" aria-label="([^"]+)">', raw)
+        m_h = re.search(r"<p><b>([^<]+)</b></p>", raw)
+        assert m_s and m_h, lang
+        assert want[lang] == tuple(html.unescape(s).strip() for s in (*m_s.groups(), m_h.group(1))), lang
+        assert "" not in want[lang], lang
+
+
+def _strip_raw(text):
+    """Liquid の raw の印を外す(Jekyll が差し込むときにすること)。"""
+    return text.replace("{% raw %}", "").replace("{% endraw %}", "")
+
+
+def make_site_from_real_includes(root, swap=None):
+    """トップページ 6 本を、作業木の実物の欄(_includes/ask/<lang>.html)と様式(ask/head.html)で組んだ模擬。
+
+    共通レイアウトが差し込む形(様式は head、欄は本文の終わり)。docs の写しも実物。
+    ``swap`` = {ページの言語: 代わりに差し込む欄の言語}(レイアウトの言語の分岐が壊れた形)。
+    """
+    site, docs = make_site(root)
+    real = os.path.join(REAL_DOCS, "_includes", "ask")
+
+    def read(name):
+        with open(os.path.join(real, name), encoding="utf-8") as f:
+            return f.read()
+
+    head = _strip_raw(read("head.html"))
+    for rel, lang in TOP_PAGES.items():
+        _write(docs, "_includes/ask/%s.html" % lang, read(lang + ".html"))
+        used = (swap or {}).get(lang, lang)
+        _write(site, rel, '<!DOCTYPE html><html lang="x"><head><meta charset="UTF-8"><title>T</title>'
+               '<link rel="stylesheet" href="/articles/css/site.css">' + head + '</head><body>'
+               '<div class="container-lg px-3 my-5 markdown-body">top</div>' + _strip_raw(read(used + ".html"))
+               + "</body></html>")
+    return site, docs
+
+
+def test_gate7_passes_with_the_real_includes_and_fails_when_zh_and_tw_are_swapped(tmp_path):
+    site, docs = make_site_from_real_includes(tmp_path / "ok")
+    rep = _gate7(site, docs)
+    assert rep["ok"] and rep["ask_problems"] == [], rep["ask_problems"]
+    assert (rep["ask_top_pages_found"], rep["ask_view_pages_found"], rep["ask_boxes"]) == (6, 16, 22)
+    site, docs = make_site_from_real_includes(tmp_path / "swapped", swap={"zh": "tw", "tw": "zh"})
+    rep = _gate7(site, docs)
+    probs = _ask_problems(rep)
+    assert not rep["ok"] and sorted(probs) == ["README.tw.html", "README.zh.html"]
+    assert "欄の見出しが tw の物でない" in probs["README.tw.html"][0] and "(= zh の見出し)" in probs["README.tw.html"][0]
+    assert "欄の見出しが zh の物でない" in probs["README.zh.html"][0] and "(= tw の見出し)" in probs["README.zh.html"][0]
+
+
+def test_gate7_fails_when_the_tw_page_carries_the_zh_box(tmp_path):
+    """レイアウトの言語の分岐が壊れて、tw のトップページに zh の欄が出た形。失敗の文にページの名前が出る。"""
+    site, docs = make_site(tmp_path)
+    _write(site, "README.tw.html", top_page("zh"))
+    rep = ps.run_check(str(site), str(docs), 10**9, 1, 1)
+    assert not rep["gates"]["gate7_ask_placement"] and not rep["ok"]
+    others = [v for k, v in rep["gates"].items() if k != "gate7_ask_placement"]
+    assert len(others) >= 6, others  # 空なら all() が無条件に通る
+    assert all(others)  # ほかの門には見えない(門 7 の役目)
+    problem = ("欄の見出しが tw の物でない: 「向 AI 咨询」(= zh の見出し)。"
+               "_includes/ask/tw.html の見出しは「向 AI 諮詢」")
+    assert rep["ask_problems"] == [{"page": "README.tw.html", "problem": problem}] and rep["ask_problems_count"] == 1
+    md = tmp_path / "s.md"
+    r = run_cli(*check_args(site, docs, extra=("--summary-md", str(md))))
+    assert r.returncode == 1
+    assert "ASK README.tw.html: " + problem in r.stderr
+    text = md.read_text(encoding="utf-8")
+    assert "ほかのページに 0 個(head の様式もトップページだけ): **落ちた**" in text and "引っかかったもの 1 件" in text
+    assert "### 門 7 に引っかかったもの" in text and "- `README.tw.html`: " + problem in text
+
+
+def test_gate7_fails_when_every_top_page_carries_the_ja_box(tmp_path):
+    """言語の分岐が効かず、全言語のトップページに ja の欄が出た形。"""
+    site, docs = make_site(tmp_path)
+    for page in ("README.en.html", "README.zh.html", "README.tw.html", "README.ko.html", "README.de.html"):
+        _write(site, page, top_page("ja"))
+    rep = _gate7(site, docs)
+    probs = _ask_problems(rep)
+    assert not rep["ok"] and rep["ask_problems_count"] == 5
+    assert sorted(probs) == ["README.de.html", "README.en.html", "README.ko.html", "README.tw.html", "README.zh.html"]
+    assert probs["README.de.html"] == ["欄の見出しが de の物でない: 「AI に相談する」(= ja の見出し)。"
+                                       "_includes/ask/de.html の見出しは「Eine KI fragen」"]
+
+
+@pytest.mark.parametrize("old, new", [
+    ('<summary title="Ask an AI"', '<summary title="Ask an Al"'),
+    (' aria-label="Ask an AI">', ' aria-label="向 AI 咨询">'),
+    ("<p><b>Ask an AI</b></p>", "<p><b>Ask AI</b></p>"),
+], ids=["summary_title", "summary_aria_label", "p_b_text"])
+def test_gate7_compares_each_part_of_the_heading(tmp_path, old, new):
+    site, docs = make_site(tmp_path)
+    page = top_page("en")
+    assert page.count(old) == 1
+    _write(site, "README.en.html", page.replace(old, new))
+    rep = _gate7(site, docs)
+    assert not rep["ok"] and list(_ask_problems(rep)) == ["README.en.html"]
+    assert rep["ask_problems"][0]["problem"].startswith("欄の見出しが en の物でない: ")
+
+
+def test_gate7_fails_when_the_layout_puts_the_box_on_every_page(tmp_path):
+    """レイアウトの条件が外れて全ページに差し込まれた形: ViEW のページは 2 個、欄を持たないはずのページは 1 個。"""
+    site, docs = make_site(tmp_path)
+    others = ["view2026/ja/page.html", "404.html", "ops/INDEX.html"]
+    _write(site, "404.html", "<html><head></head><body>404</body></html>")
+    _write(site, "ops/INDEX.html", "<html><head></head><body>ops</body></html>")
+    for page in [*VIEW_PAGES, *others]:  # トップページは元からレイアウトが差し込むので 1 個のまま
+        p = site.joinpath(*page.split("/"))
+        text = p.read_text(encoding="utf-8")
+        assert text.count("</body>") == 1, page
+        p.write_text(text.replace("</body>", ask_box("ja") + "</body>"), encoding="utf-8")
+    rep = ps.run_check(str(site), str(docs), 10**9, 1, 1)
+    assert not rep["gates"]["gate7_ask_placement"] and not rep["ok"]
+    probs = _ask_problems(rep)
+    assert sorted(probs) == sorted([*VIEW_PAGES, *others]) and len(probs) == 19
+    assert probs["view2026/more.html"] == ["欄が 2 個(ViEW のページにはちょうど 1 個)"]
+    assert probs["view2026/fr/index.html"] == ["欄が 2 個(ViEW のページにはちょうど 1 個)"]
+    assert probs["ops/INDEX.html"] == ["欄が 1 個(欄を持たないはずのページ)"]
+    assert probs["view2026/ja/page.html"] == ["欄が 1 個(欄を持たないはずのページ)"]
+    assert rep["ask_stray_pages_count"] == 3 and rep["ask_boxes"] == 6 + 32 + 3
+
+
+def test_gate7_fails_when_the_ask_style_is_put_in_the_head_of_every_page(tmp_path):
+    """head-custom.html の条件が外れて、欄の様式(body の余白など)が全ページの head に入った形。"""
+    site, docs = make_site(tmp_path)
+    others = ["view2026/ja/page.html", "404.html"]
+    _write(site, "404.html", "<html><head></head><body>404</body></html>")
+    _write(site, "view2026/ja/page.html", "<html><head></head><body>page</body></html>")
+    for page in [*VIEW_PAGES, *others]:  # トップページの head には元から在る
+        p = site.joinpath(*page.split("/"))
+        text = p.read_text(encoding="utf-8")
+        assert text.count("</head>") == 1, page
+        p.write_text(text.replace("</head>", ASK_STYLE + "</head>"), encoding="utf-8")
+    rep = ps.run_check(str(site), str(docs), 10**9, 1, 1)
+    assert not rep["gates"]["gate7_ask_placement"] and not rep["ok"]
+    probs = _ask_problems(rep)
+    problem = "<head> の中に欄の様式(.vask{ を含む <style>)が在る(head に入るのはトップページだけ)"
+    assert sorted(probs) == sorted([*VIEW_PAGES, *others]) and len(probs) == 18
+    assert probs["view2026/index.html"] == [problem] and probs["view2026/hi/more.html"] == [problem]
+    assert probs["404.html"] == [problem] and probs["view2026/ja/page.html"] == [problem]
+    assert rep["ask_stray_pages_count"] == 0 and rep["ask_boxes"] == 22  # 欄の数は正しいまま
+
+
+@pytest.mark.parametrize("page, text, problem", [
+    ("index.html", top_page("ja", boxes=0), "欄が 0 個(トップページにはちょうど 1 個)"),
+    ("README.de.html", top_page("de", boxes=2), "欄が 2 個(トップページにはちょうど 1 個)"),
+    ("view2026/hi/index.html", view_page("hi", boxes=0), "欄が 0 個(ViEW のページにはちょうど 1 個)"),
+    ("view2026/en/more.html", view_page("en", boxes=2), "欄が 2 個(ViEW のページにはちょうど 1 個)"),
+    ("view2026/about.html", view_page("ja"), "欄が 1 個(欄を持たないはずのページ)"),
+], ids=["top_page_has_none", "top_page_has_two", "view_page_has_none", "view_page_has_two", "other_page_has_one"])
+def test_gate7_fails_on_a_wrong_number_of_boxes(tmp_path, page, text, problem):
+    site, docs = make_site(tmp_path)
+    _write(site, page, text)
+    rep = _gate7(site, docs)
+    assert not rep["ok"]
+    assert _ask_problems(rep) == {page: [problem]}
+    r = run_cli(*check_args(site, docs))
+    assert r.returncode == 1 and "ASK %s: %s" % (page, problem) in r.stderr
+
+
+@pytest.mark.parametrize("style, body_style", [
+    ("", ""), ("", ASK_STYLE), ("<style>.vq{width:20px}\n.vask-p{position:absolute}</style>", ""),
+], ids=["no_style", "style_only_in_body", "another_style_in_head"])
+def test_gate7_fails_when_a_top_page_head_lacks_the_ask_style(tmp_path, style, body_style):
+    """head-custom.html が様式(ask/head.html)を差し込まなかった形。欄は在るが、右下に固定されず本文の後ろに出る。"""
+    site, docs = make_site(tmp_path)
+    page = top_page("ko", style=style)
+    assert page.count("<body>") == 1
+    _write(site, "README.ko.html", page.replace("<body>", "<body>" + body_style))
+    rep = _gate7(site, docs)
+    problem = "<head> の中に欄の様式(.vask{ を含む <style>)が無い"
+    assert not rep["ok"]
+    assert _ask_problems(rep) == {"README.ko.html": [problem]}
+    r = run_cli(*check_args(site, docs))
+    assert r.returncode == 1 and "ASK README.ko.html: " + problem in r.stderr
+
+
+def test_gate7_fails_when_any_of_the_22_pages_is_missing_from_the_site(tmp_path):
+    """範囲が黙って縮まない: 欄を持つはずのページが 1 枚でも無ければ落ちる(無いページを 0 個で通さない)。"""
+    site, docs = make_site(tmp_path)
+    pages = [*TOP_PAGES, *VIEW_PAGES]
+    assert len(pages) == len(set(pages)) == 22
+    n = 0
+    for page in pages:
+        p = site.joinpath(*page.split("/"))
+        text = p.read_text(encoding="utf-8")
+        p.unlink()
+        rep = _gate7(site, docs)
+        assert not rep["ok"], page
+        assert _ask_problems(rep) == {page: ["サイトに無い(欄を持つはずのページ)"]}, page
+        assert rep["ask_top_pages_found"] + rep["ask_view_pages_found"] == 21, page
+        p.write_text(text, encoding="utf-8")
+        n += 1
+    assert n == 22
+    assert _gate7(site, docs)["ok"]  # 戻せば通る
+    (site / "README.ko.html").unlink()
+    (site / "view2026" / "fr" / "more.html").unlink()
+    r = run_cli(*check_args(site, docs))
+    assert r.returncode == 1
+    assert "ASK README.ko.html: サイトに無い(欄を持つはずのページ)" in r.stderr
+    assert "ASK view2026/fr/more.html: サイトに無い(欄を持つはずのページ)" in r.stderr
+
+
+@pytest.mark.parametrize("include", [
+    None,
+    "{% raw %}\n<p><b>no box</b></p>\n{% endraw %}\n",
+    ask_include("tw").replace("<p><b>" + ASK_H["tw"] + "</b></p>", "<p><b> </b></p>"),
+    ask_include("tw").replace(' aria-label="' + ASK_H["tw"] + '"', ""),
+    ask_include("tw").replace(' title="' + ASK_H["tw"] + '"', ' title=""'),
+    "{% raw %}\n" + ask_box("tw") * 2 + "\n{% endraw %}\n",
+], ids=["missing_file", "no_box", "empty_p_b", "no_aria_label", "empty_title", "two_boxes"])
+def test_gate7_fails_when_a_heading_cannot_be_read_from_an_include(tmp_path, include):
+    """欄の正本の写し(docs/_includes/ask/<lang>.html)が読めない・見出しが取れないなら、ページを見る前に落ちる。"""
+    site, docs = make_site(tmp_path)
+    inc = docs / "_includes" / "ask" / "tw.html"
+    assert include is None or include != ask_include("tw")
+    if include is None:
+        inc.unlink()
+    else:
+        inc.write_text(include, encoding="utf-8")
+    rep = _gate7(site, docs)
+    assert not rep["ok"]
+    assert list(_ask_problems(rep)) == ["_includes/ask/tw.html"]
+    r = run_cli(*check_args(site, docs))
+    assert r.returncode == 1 and "ASK _includes/ask/tw.html: " in r.stderr
+
+
+def test_gate7_does_not_pass_on_empty_headings_that_match_each_other(tmp_path):
+    """写しとページの両方から見出しが消えた形(空の見出しどうしの一致)を通さない。"""
+    site, docs = make_site(tmp_path)
+    bare = '<details class="vask" id="vask"><summary>?</summary><div class="vask-p"><p>x</p></div></details>'
+    assert ps.read_ask(bare)[0] == [("", "", "")]
+    (docs / "_includes" / "ask" / "de.html").write_text("{% raw %}\n" + bare + "\n{% endraw %}\n", encoding="utf-8")
+    page = top_page("de")
+    assert page.count(ask_box("de")) == 1
+    _write(site, "README.de.html", page.replace(ask_box("de"), bare))
+    rep = _gate7(site, docs)
+    assert not rep["ok"] and list(_ask_problems(rep)) == ["_includes/ask/de.html"]
+
+
+def test_gate7_fails_when_two_languages_share_a_heading(tmp_path):
+    """zh と tw の写しが同じ見出しなら、取り違えても見分けられないので落とす(ページの側が同じ文で揃っていても)。"""
+    site, docs = make_site(tmp_path)
+    (docs / "_includes" / "ask" / "tw.html").write_text(ask_include("zh"), encoding="utf-8")
+    _write(site, "README.tw.html", top_page("zh"))
+    rep = _gate7(site, docs)
+    assert not rep["ok"]
+    assert _ask_problems(rep) == {"_includes/ask/tw.html": [
+        "見出し「向 AI 咨询」が zh の物と同じ(言語を取り違えても見分けられない)"]}
+
+
+def test_gate7_lists_the_22_pages_first_and_caps_what_it_prints(tmp_path):
+    """全ページに欄が入ると数千件になる: 件数は全部数え、載せるのは上限まで。欄を持つはずのページの分を先に並べる。"""
+    site, docs = make_site(tmp_path)
+    for i in range(205):  # 根の直下で、名前の順ではトップページより前に来る
+        _write(site, "0stray_%03d.html" % i, "<html><head></head><body>" + ask_box("ja") + "</body></html>")
+    _write(site, "README.zh.html", top_page("tw"))
+    rep = ps.run_check(str(site), str(docs), 10**9, 1, 1)
+    assert rep["ask_problems_count"] == 206 and rep["ask_stray_pages_count"] == 205
+    assert len(rep["ask_problems"]) == ps.ASK_PROBLEMS_SHOWN == 200
+    assert rep["ask_problems"][0]["page"] == "README.zh.html"
+    rep["seconds"] = 0.0
+    text = ps.check_summary(rep)
+    assert "引っかかったもの 206 件" in text and "- …ほか 106 件" in text
+    r = run_cli(*check_args(site, docs))
+    assert r.returncode == 1
+    ask_lines = [ln for ln in r.stderr.splitlines() if ln.startswith("ASK ")]
+    assert len(ask_lines) == 201 and ask_lines[0].startswith("ASK README.zh.html: ") and ask_lines[-1] == "ASK …ほか 6 件"

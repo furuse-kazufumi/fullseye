@@ -1782,7 +1782,7 @@ body{padding-bottom:72px}
 @media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="请告诉我如何用图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)解决下面的问题。&#10;问题:{q}&#10;&#10;请阅读按用途整理的索引 https://furuse.work/CAPABILITIES.en.html 和算子索引 https://furuse.work/ops/INDEX.zh.html 。请只依据其中的内容回答:(1) 使用的算子组合及顺序,(2) 局限与注意事项,(3) 参考页面的 URL。文档中没有的内容请回答“文档中没有”,不要臆造算子名称。请用简体中文回答。如果无法打开这些页面,且下面也没有附上索引的副本,请不要猜测,直接回答“无法读取页面”。" data-empty="请先写下想咨询的内容。" data-copied="已复制咨询内容。若打开的 AI 中没有显示问题,或 AI 回答无法读取页面,请粘贴。" data-failed="无法复制。请选中下面的文字手动复制。" data-poc-prompt="我想了解图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)的展示“{label}”。&#10;问题:{q}&#10;&#10;下面是项目方对该展示的说明(摘自展示台账)(英文,全文:{url})。&#10;---&#10;{note}&#10;---&#10;请只依据这段说明及其中链接页面的内容回答。说明中没有的内容请回答“说明中没有”,不要臆造数字或算子名称。请用非专业人士也能看懂的话,用简体中文回答。" data-poc-q="这个展示做了什么,能看出什么?也请说明它的局限。" data-poc-ph="例:这种方法的局限是什么?能用于其他材料吗?" data-poc-none="(说明全文见上面的 URL)" data-index="下面是按用途整理的索引的副本(英文,每行一项:依次使用的算子/示例脚本)。如果无法打开上面的 URL,请只依据这份副本回答。" data-poc-cut="(说明在此截断,其余内容见上面 URL 的全文)" data-wait="正在读取说明,请稍候再点一次。" data-nonote="未能读取说明。咨询内容中只包含说明的 URL。">
+<details class="vask" id="vask" data-prompt="请告诉我如何用图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)解决下面的问题。&#10;问题:{q}&#10;&#10;请阅读按用途整理的索引 https://furuse.work/CAPABILITIES.en.html 和算子索引 https://furuse.work/ops/INDEX.zh.html 。请只依据其中的内容回答:(1) 使用的算子组合及顺序,(2) 局限与注意事项,(3) 参考页面的 URL。文档中没有的内容请回答“文档中没有”,不要臆造算子名称。请用简体中文回答。如果无法打开这些页面,且下面也没有附上索引的副本,请不要猜测,直接回答“无法读取页面”。" data-empty="请先写下想咨询的内容。" data-copied="已复制咨询内容。若打开的 AI 中没有显示问题,或 AI 回答无法读取页面,请粘贴。" data-failed="无法复制。请选中下面的文字手动复制。" data-poc-prompt="我想了解图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)的展示“{label}”。&#10;问题:{q}&#10;&#10;下面是项目方对该展示的说明(摘自展示台账)(英文,全文:{url})。&#10;---&#10;{note}&#10;---&#10;请只依据这段说明及其中链接页面的内容回答。说明中没有的内容请回答“说明中没有”,不要臆造数字或算子名称。请用非专业人士也能看懂的话,用简体中文回答。" data-poc-q="这个展示做了什么,能看出什么?也请说明它的局限。" data-poc-ph="例:这种方法的局限是什么?能用于其他材料吗?" data-poc-none="(说明全文见上面的 URL)" data-index="下面是按用途整理的索引的副本(英文,每行一项:依次使用的算子/示例脚本)。如果无法打开上面的 URL,请只依据这份副本回答。" data-poc-cut="(说明在此截断,其余内容见上面 URL 的全文)" data-wait="正在读取说明,请稍候再点一次。" data-nonote="未能读取说明。咨询内容中只包含说明的 URL。" data-unknown="未找到该展示的说明。您可以直接就自己的课题咨询。">
 <summary title="向 AI 咨询" aria-label="向 AI 咨询"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>向 AI 咨询</b></p>
@@ -1917,25 +1917,63 @@ body{padding-bottom:72px}
     copy(s);
   });
   if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
-  document.addEventListener("click", function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest("button.vq") : null;
-    if (!b) { return; }
-    var id = b.getAttribute("data-ask") || "";
-    if (!/^[a-z0-9_]+$/.test(id)) { return; }
-    var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
-    // A tile or a video has no card heading: its name is the button's accessible name minus the button's own caption.
-    var tip = b.getAttribute("title") || "", name = b.getAttribute("aria-label") || "";
-    var label = head ? head.textContent.replace(/\s+/g, " ").trim() : (tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "");
-    var p = {id: id, label: label || id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
-    opener = b;
+  function named(e) {
+    // The accessible name is "<caption>: <name>" and the tooltip is the caption: what is left is the exhibit's name.
+    var tip = e.getAttribute("title") || "", name = e.getAttribute("aria-label") || "";
+    return tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "";
+  }
+  // An exhibit id: 1 to 64 characters of [a-z0-9_], and not the name of the index copy (that file is not an exhibit).
+  function okId(id) { return /^[a-z0-9_]{1,64}$/.test(id) && id !== "capabilities"; }
+  function openFor(id, label, from) {
+    if (!okId(id)) { return; }
+    // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
+    var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    opener = from || null;
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
       p.note = s.split("\n---\n")[0].trim();
       p.loading = false;
+      if (!p.named) {
+        // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back
+        // (unknown or withdrawn id, offline, timed out): go back to the general question and say so.
+        if (!p.note) { if (poc === p) { setPoc(null); say("unknown"); } return; }
+        // Otherwise the name is the first line of the description.
+        p.label = p.note.split("\n")[0].trim();
+        if (poc === p && pocName) { pocName.textContent = p.label; }
+      }
       if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
     });
+  }
+  function openGeneral(from) {
+    opener = from || null;
+    setPoc(null);
+    box.open = true;
+    q.focus();
+    wantIndex();
+  }
+  function askOf(href) {
+    // "...?ask=<id>" asks about one exhibit, a bare "...?ask" opens the box. Anything else is not ours.
+    var m = /[?&]ask(?:=([a-z0-9_]*))?(?:[&#]|$)/.exec(href || "");
+    return m ? {id: m[1] || ""} : null;
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target : null;
+    if (!t) { return; }
+    var b = t.closest("button.vq"), a = b ? null : t.closest("a[href]");
+    if (b) {
+      var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
+      // A tile or a video has no card heading: take the name from the button itself.
+      openFor(b.getAttribute("data-ask") || "", head ? head.textContent.replace(/\s+/g, " ").trim() : named(b), b);
+      return;
+    }
+    // A "?" written as a plain link works where scripts do not run (GitHub, PyPI, articles). On this site it opens the box in place.
+    var k = a ? askOf(a.getAttribute("href")) : null;
+    // An id this box would not open is left to the browser, like any other link. So is a click meant for a new tab or window.
+    if (!k || (k.id && !okId(k.id)) || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) { return; }
+    ev.preventDefault();
+    if (k.id) { openFor(k.id, named(a), a); } else { openGeneral(a); }
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
@@ -1949,5 +1987,19 @@ body{padding-bottom:72px}
   });
   var own = box.querySelector("summary");
   if (own && own.addEventListener) { own.addEventListener("click", function () { opener = null; }); }
+  // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
+  (function () {
+    var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");
+    if (!k || (k.id && !okId(k.id))) { return; }
+    // Handled once: take "ask" out of the address, so that a reload does not open the box again. Other parameters and the fragment stay.
+    if (typeof history !== "undefined" && history.replaceState) {
+      var rest = location.search.slice(1).split("&").filter(function (x) { return x && !/^ask(=|$)/.test(x); }).join("&");
+      try { history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + (location.hash || "")); } catch (e) {}
+    }
+    if (!k.id) { openGeneral(null); return; }
+    var b = document.querySelector ? document.querySelector('button.vq[data-ask="' + k.id + '"]') : null;
+    if (b && b.scrollIntoView) { b.scrollIntoView({block: "center"}); }
+    if (b && b.click) { b.click(); } else { openFor(k.id, "", null); }
+  })();
 })();
 </script>

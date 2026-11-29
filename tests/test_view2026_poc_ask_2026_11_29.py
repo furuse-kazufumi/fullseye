@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -390,7 +391,7 @@ def test_the_button_is_small_and_wears_the_icon_colours():
 
 def test_the_texts_exist_in_eight_languages_and_keep_their_placeholders():
     keys = set(gen.ASK_POC_TEXT["ja"])
-    assert keys == {"btn", "lead", "ph", "q", "clear", "none", "cut", "wait", "nonote", "prompt"}
+    assert keys == {"btn", "lead", "ph", "q", "clear", "none", "cut", "wait", "nonote", "unknown", "prompt"}
     for lang in LANGS:
         t = gen.ASK_POC_TEXT[lang]
         assert set(t) == keys and all(t[k].strip() for k in keys), lang
@@ -406,6 +407,11 @@ def test_the_texts_exist_in_eight_languages_and_keep_their_placeholders():
             assert all(t[k] != gen.ASK_POC_TEXT["en"][k] for k in keys), "%s: 英語のまま" % lang
     for k in keys:
         assert len({gen.ASK_POC_TEXT[lang][k] for lang in LANGS}) == len(LANGS), k
+    # 文言は欄の属性で渡る(スクリプトは data-unknown などを読む)。8 言語 × 2 ページ
+    for lang in LANGS:
+        for name in ("index.md", "more.md"):
+            assert _page(lang, name).count(' data-unknown="%s">' % gen._attr(gen.ASK_POC_TEXT[lang]["unknown"])) == 1, (lang, name)
+    assert "見つかりませんでした" in gen.ASK_POC_TEXT["ja"]["unknown"] and "課題から相談" in gen.ASK_POC_TEXT["ja"]["unknown"]
 
 
 _NODE = r"""
@@ -422,34 +428,64 @@ const els = {}, docListeners = {};
   .forEach(function (i) { els[i] = el(i); });
 els["vask"].attrs = {"data-prompt": cfg.prompt, "data-empty": "EMPTY", "data-copied": "COPIED", "data-failed": "FAILED",
                      "data-poc-prompt": cfg.pocPrompt, "data-poc-q": cfg.pocQ, "data-poc-ph": "POC-PH", "data-poc-none": cfg.pocNone,
-                     "data-index": "INDEX-INTRO", "data-poc-cut": "CUT-HERE", "data-wait": "WAIT", "data-nonote": "NONOTE"};
+                     "data-index": "INDEX-INTRO", "data-poc-cut": "CUT-HERE", "data-wait": "WAIT", "data-nonote": "NONOTE",
+                     "data-unknown": "UNKNOWN"};
 els["vask"].querySelector = function (sel) { return sel.indexOf(":checked") >= 0 && picked ? {value: picked} : null; };
 els["vask-q"].attrs.placeholder = "PH";
 els["vask-lead"].hidden = false;
 els["vask-go"].href = "https://www.perplexity.ai/";
 let picked = "pplx";
-const copied = [], fetched = [];
+const copied = [], fetched = [], selectors = [], replaced = [];
 let aborted = 0;
+const net = cfg.net || mode;                       // 通信の様子(既定は mode と同じ名前)
+const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+// ページに在る、その展示の「?」(cfg.pageButton のとき、document.querySelector がこれを返す)
+const pageBtn = (function () {
+  const attrs = {"data-ask": cfg.id, "title": "TIP: x", "aria-label": "TIP: x: " + cfg.label};
+  const b = {getAttribute: function (k) { return attrs[k] === undefined ? null : attrs[k]; }, focused: 0, scrolled: [], clicks: 0,
+             focus: function () { b.focused += 1; }, scrollIntoView: function (o) { b.scrolled.push(o); },
+             click: function () { b.clicks += 1; docListeners.click({target: b}); },
+             closest: function (sel) { return sel === "button.vq" ? b : null; }};
+  return b;
+})();
 globalThis.document = {getElementById: function (i) { return els[i] || null; }, createElement: function () { return el("tmp"); },
                        addEventListener: function (t, f) { docListeners[t] = f; },
+                       querySelector: function (sel) { selectors.push(sel); return cfg.pageButton ? pageBtn : null; },
                        body: {appendChild() {}, removeChild() {}}, execCommand: function () { return false; }};
 Object.defineProperty(globalThis, "navigator", {configurable: true, writable: true,
   value: {clipboard: {writeText: function (s) { copied.push(s); return Promise.resolve(); }}}});
 globalThis.fetch = function (url, opts) {
   fetched.push(url);
-  if (mode === "never") {            // 応答が来ない(会場の無線が詰まった)。打ち切りの合図だけ数える
+  if (net === "never") {             // 応答が来ない(会場の無線が詰まった)。打ち切りの合図だけ数える
     if (opts && opts.signal) { opts.signal.addEventListener("abort", function () { aborted += 1; }); }
     return new Promise(function () {});
   }
-  if (mode === "fetch-fails") { return Promise.reject(new Error("offline")); }
-  if (mode === "not-found") { return Promise.resolve({ok: false, text() { return Promise.resolve("<html>404</html>"); }}); }
+  if (net === "fetch-fails") { return Promise.reject(new Error("offline")); }
+  const missing = {ok: false, text() { return Promise.resolve("<html>404</html>"); }};
+  if (net === "not-found") { return Promise.resolve(missing); }
   const body = url.indexOf("capabilities.") >= 0 ? cfg.index : (url.indexOf("zzz_other") >= 0 ? "OTHER-NOTE\n---\nfoot" : cfg.note);
-  const res = {ok: true, text() { return Promise.resolve(body); }};
-  if (mode !== "slow") { return Promise.resolve(res); }
-  return new Promise(function (r) { setTimeout(function () { r(res); }, url.indexOf("zzz_other") >= 0 ? 80 : 40); });
+  // zzz_gone: 台帳に無い id(取り下げた展示・書き間違い・誰かが作ったリンク)。サーバーは 404 を返す
+  const res = url.indexOf("zzz_gone") >= 0 ? missing : {ok: true, text() { return Promise.resolve(body); }};
+  if (net.indexOf("slow") !== 0) { return Promise.resolve(res); }
+  return new Promise(function (r) { setTimeout(function () { r(res); }, url.indexOf("zzz_") >= 0 ? 80 : 40); });
 };
+// ...?ask=<id> つきで開いたとき。アドレスの書き換え(history.replaceState)は、渡された行き先だけを記録する
+globalThis.location = {search: cfg.search || "", pathname: "/view2026/more.html", hash: cfg.hash || ""};
+globalThis.history = {state: null, replaceState: function (state, title, url) { replaced.push(url); }};
 new Function(script)();
 const tick = function () { return new Promise(function (r) { setTimeout(r, 5); }); };
+async function clickLink(href, mods, bare) {
+  // 「?」をリンクで書いた所(トップページの PoC のリストなど)。題はリンクの名前(aria-label)から説明文(title)を除いて取る
+  // bare: 名前の取れないリンク(記事などに手で書かれた ...?ask=<id>)
+  const attrs = {href: href, title: "TIP", "aria-label": bare ? "nameless" : "TIP: LINKED"};
+  const a = {getAttribute: function (k) { return attrs[k] === undefined ? null : attrs[k]; }, focused: 0,
+             focus: function () { a.focused += 1; },
+             closest: function (sel) { return sel === "a[href]" ? a : null; }};
+  let prevented = false;
+  docListeners.click(Object.assign({target: a, preventDefault() { prevented = true; }}, mods || {}));
+  await tick();
+  return {prevented: prevented, a: a};
+}
 async function click(id) {
   let prevented = false;
   els[id].listeners.click.call(els[id], {preventDefault() { prevented = true; }});
@@ -485,6 +521,79 @@ function state() {
     process.stdout.write(JSON.stringify(out));
     return;
   }
+  if (mode === "deep") {
+    out.early = state();                           // 開いた直後(説明はまだ届いていない)
+    await sleep(cfg.settle || 10);
+    out.deep = state(); out.fetched = fetched.slice(); out.msg = els["vask-msg"].textContent;
+    out.replaced = replaced.slice(); out.selectors = selectors.slice();
+    out.button = {scrolled: pageBtn.scrolled.slice(), clicks: pageBtn.clicks};
+    out.goPrevented = await click("vask-go");      // 質問は空のまま
+    out.deepHref = els["vask-go"].href; out.goMsg = els["vask-msg"].textContent;
+    els["vask-q"].value = "general";
+    await click("vask-go");
+    out.typedHref = els["vask-go"].href; out.typedCopied = copied[copied.length - 1];
+    process.stdout.write(JSON.stringify(out));
+    return;
+  }
+  if (mode === "slow-link") {
+    // 題の分からない開き方(名前の取れないリンク。cfg.search が在れば 1 つ目は ...?ask=zzz_other つきで開いたページ)を、
+    // 説明が届く前に続けて 3 つ: 別の展示(応答は 80 ms 後)→ 台帳に無い id(80 ms 後に 404)→ 目当ての展示(40 ms 後)
+    const site = "https://furuse.work/view2026/more.html";
+    if (!cfg.search) { await clickLink(site + "?ask=zzz_other", null, true); }
+    out.first = state();
+    await clickLink(site + "?ask=zzz_gone", null, true);
+    await clickLink(site + "?ask=" + cfg.id, null, true);
+    out.loading = state();
+    out.waitPrevented = await click("vask-go");    // まだ読み込み中
+    out.waitMsg = els["vask-msg"].textContent; out.waitCopied = copied.length;
+    await sleep(200);                              // 前の 2 つの応答が、後から届く
+    out.after = state(); out.afterMsg = els["vask-msg"].textContent;
+    await click("vask-go");
+    out.href = els["vask-go"].href; out.copied = copied[copied.length - 1]; out.fetched = fetched.slice();
+    process.stdout.write(JSON.stringify(out));
+    return;
+  }
+  if (mode === "link") {
+    const site = "https://furuse.work/view2026/more.html";
+    const plain = await clickLink(site + "#a-" + cfg.id);                 // ask の付かないリンクには触らない
+    out.plain = {prevented: plain.prevented, state: state(), fetched: fetched.slice()};
+    const bad = await clickLink(site + "?ask=../x");                       // 台帳の id の形でない
+    out.bad = {prevented: bad.prevented, state: state(), fetched: fetched.slice()};
+    const other = await clickLink(site + "?task=" + cfg.id);               // 似た名前の別の引数
+    out.other = {prevented: other.prevented, fetched: fetched.slice()};
+    const held = await clickLink(site + "?ask=" + cfg.id, {ctrlKey: true}); // 新しいタブで開く操作は邪魔しない
+    out.held = {prevented: held.prevented, state: state(), fetched: fetched.slice()};
+    out.mods = {};                                 // Ctrl のほかの「別の所で開く」操作: Cmd・Shift・Alt・中ボタン
+    for (const m of [{metaKey: true}, {shiftKey: true}, {altKey: true}, {button: 1}]) {
+      const r = await clickLink(site + "?ask=" + cfg.id, m);
+      out.mods[Object.keys(m)[0]] = {prevented: r.prevented, state: state(), fetched: fetched.slice()};
+    }
+    out.refused = {};                              // 欄が開かない id のリンクは、ほかのリンクと同じく素通し
+    for (const id of ["a".repeat(65), "capabilities"]) {
+      const r = await clickLink(site + "?ask=" + id);
+      out.refused[id] = {prevented: r.prevented, state: state(), fetched: fetched.slice()};
+    }
+    const hit = await clickLink(site + "?ask=" + cfg.id + "#x");
+    out.hit = {prevented: hit.prevented, state: state(), fetched: fetched.slice()};
+    docListeners.keydown({key: "Escape"});
+    out.hitEsc = {open: els["vask"].open, back: hit.a.focused};
+    const general = await clickLink("https://furuse.work/?ask");
+    out.general = {prevented: general.prevented, state: state(), fetched: fetched.slice()};
+    const waiting = clickLink(site + "?ask=" + cfg.id, null, true);          // 名前の取れないリンク
+    out.bareEarly = state();                                                  // 説明が届く前
+    await waiting;
+    out.bare = state();
+    fetched.length = 0;
+    const gone = await clickLink(site + "?ask=zzz_gone", null, true);        // 名前が取れず、説明も無い
+    out.gone = {prevented: gone.prevented, state: state(), msg: els["vask-msg"].textContent, fetched: fetched.slice()};
+    fetched.length = 0;
+    const named = await clickLink(site + "?ask=zzz_gone");                   // 名前の分かっているリンクで、説明が無い
+    out.namedGone = {state: state(), msg: els["vask-msg"].textContent, fetched: fetched.slice()};
+    await click("vask-go");
+    out.namedGoneMsg = els["vask-msg"].textContent; out.namedGoneCopied = copied[copied.length - 1];
+    process.stdout.write(JSON.stringify(out));
+    return;
+  }
   if (mode === "never") {
     await ask(cfg.id, cfg.label);
     out.earlyPrevented = await click("vask-go"); out.earlyMsg = els["vask-msg"].textContent;
@@ -507,8 +616,11 @@ function state() {
     out.tile = state(); out.fetched = fetched.slice();
     await click("vask-go");
     out.tileHref = els["vask-go"].href;
-    await ask(cfg.id, cfg.label, "bare");
-    out.bare = state();
+    fetched.length = 0;
+    const loading = ask(cfg.id, cfg.label, "bare");           // 名前の取れないボタン
+    out.bareEarly = els["vask-poc-name"].textContent;         // 説明が届く前
+    await loading;
+    out.bare = state(); out.bareFetched = fetched.slice();
     await ask(cfg.id, "\u0915".repeat(400), "tile");
     await click("vask-go");
     out.longLabelHref = els["vask-go"].href; out.longLabelCopied = copied[copied.length - 1];
@@ -556,14 +668,38 @@ def _longest(lang: str) -> tuple[dict, str]:
     return e, gen.ask_note(public, e, lang)
 
 
-def _drive(tmp_path, lang: str, mode: str, wait_ms: int | None = None) -> tuple[dict, dict]:
+def _node() -> str:
+    """Node の実行ファイル。手元に無ければ skip、GitHub Actions の上で無ければ失敗にする。
+    どこでも skip にすると、欄のスクリプトを動かす試験が 1 本も走らないまま緑になる(2026-11-30 の独立レビュー:
+    PATH から node を外して CI=1 で回すと 42 passed, 18 skipped。workflow に setup-node は無く、ubuntu-latest に
+    入っている物に頼っている)。"""
     node = shutil.which("node")
     if node is None:
-        pytest.skip("node が無い(CI には在る)")
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            pytest.fail("node が無い: GitHub Actions では、欄のスクリプトを動かす試験を skip にしない(workflow に setup-node を足すこと)")
+        pytest.skip("node が無い(手元だけ skip。GitHub Actions では失敗にする)")
+    return node
+
+
+def test_a_missing_node_fails_on_github_actions_and_skips_only_at_home(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    with pytest.raises(pytest.fail.Exception, match="setup-node"):
+        _node()
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    with pytest.raises(pytest.skip.Exception):
+        _node()
+
+
+def _drive(tmp_path, lang: str, mode: str, wait_ms: int | None = None, search: str | None = None,
+           extra: dict | None = None) -> tuple[dict, dict]:
+    node = _node()
     e, note = _longest(gen.ask_note_lang(lang))
     cfg = {"prompt": gen.ask_prompt(lang), "pocPrompt": gen.ask_poc_prompt(lang), "pocQ": gen.ASK_POC_TEXT[lang]["q"],
            "pocNone": gen.ASK_POC_TEXT[lang]["none"], "note": note, "id": e["id"], "label": e["label"][lang],
-           "index": gen.ask_capability_index(gen.ask_note_lang(lang))}
+           "index": gen.ask_capability_index(gen.ask_note_lang(lang)),
+           "search": "" if search is None else search.replace("{id}", e["id"])}
+    cfg.update(extra or {})              # net = 通信の様子 / settle = 待つ時間 / hash / pageButton(台の冒頭を参照)
     script = _script(lang)
     if wait_ms is not None:              # 打ち切りを待つ試験だけ、待ち時間を短くして動かす
         slow = "var WAIT_MS = %d;" % gen.ASK_NOTE_TIMEOUT_MS
@@ -668,6 +804,154 @@ def test_pressing_before_the_description_arrives_waits_and_never_mixes_exhibits(
     assert body in out["slowCopied"] and "OTHER-NOTE" not in out["slowCopied"]
 
 
+def test_a_link_written_as_question_mark_opens_the_box_in_place(tmp_path):
+    """「?」をリンクで書いた所(トップページの PoC のリスト。スクリプトの動かない GitHub・PyPI でも使える形)。
+    公開サイトの中では、ページを移らずその場で欄を開く。ask の付かないリンク・台帳の id の形でない物には触らない。"""
+    cfg, out = _drive(tmp_path, "ja", "link")
+    closed = {"open": False, "pocHidden": True, "leadHidden": False, "name": "", "ph": "PH"}
+    rel = "ask/%s.ja.txt" % cfg["id"]
+    assert out["plain"] == {"prevented": False, "state": closed, "fetched": []}, out["plain"]
+    assert out["bad"] == {"prevented": False, "state": closed, "fetched": []}, out["bad"]
+    assert out["other"] == {"prevented": False, "fetched": []}, out["other"]
+    assert out["held"] == {"prevented": False, "state": closed, "fetched": []}, "Ctrl を押しながらの操作を横取りしている"
+    # Cmd(macOS の新しいタブ)・Shift(新しいウィンドウ)・Alt(保存)・中ボタンも横取りしない
+    assert sorted(out["mods"]) == ["altKey", "button", "metaKey", "shiftKey"], sorted(out["mods"])
+    for key in ("metaKey", "shiftKey", "altKey", "button"):
+        assert out["mods"][key] == {"prevented": False, "state": closed, "fetched": []}, "%s つきの操作を横取りしている" % key
+    # 欄が開かない id(65 字・索引の写しの名前)のリンクは、ほかのリンクと同じく素通し(押しても何も起きないリンクにしない)
+    assert sorted(out["refused"]) == ["a" * 65, "capabilities"], sorted(out["refused"])
+    for bad in ("a" * 65, "capabilities"):
+        assert out["refused"][bad] == {"prevented": False, "state": closed, "fetched": []}, bad
+    assert out["hit"]["prevented"] is True and out["hit"]["fetched"] == [rel], out["hit"]
+    assert out["hit"]["state"] == {"open": True, "pocHidden": False, "leadHidden": True, "name": "LINKED", "ph": "POC-PH"}
+    assert out["hitEsc"] == {"open": False, "back": 1}, "Esc のあと、押したリンクへ戻らない"
+    # ask だけのリンク(課題からの相談): 展示を選ばずに欄を開き、索引の写しを読みに行く
+    assert out["general"]["prevented"] is True and out["general"]["fetched"] == [rel, "ask/capabilities.ja.txt"]
+    assert out["general"]["state"] == _GENERAL
+    # 名前の取れないリンク: 説明が届くまで題は空(id を題として出さない)。届いたら説明の 1 行目
+    assert out["bareEarly"] == _WAITING, out["bareEarly"]
+    assert out["bare"] == dict(_WAITING, name=cfg["label"]), out["bare"]
+    # 名前が取れず、説明も無い(台帳に無い id): 展示の指定を外して課題からの相談に戻し、知らせを出す
+    assert out["gone"] == {"prevented": True, "state": _GENERAL, "msg": "UNKNOWN", "fetched": ["ask/zzz_gone.ja.txt"]}, out["gone"]
+    # 名前の分かっているリンク(ページの中のリスト)は、説明が読めなくても従来どおり: 題と URL つきの相談文に落ちる
+    assert out["namedGone"] == {"state": dict(_WAITING, name="LINKED"), "msg": "", "fetched": ["ask/zzz_gone.ja.txt"]}, out["namedGone"]
+    assert out["namedGoneMsg"] == "NONOTE" and "「LINKED」" in out["namedGoneCopied"], out["namedGoneMsg"]
+    assert "https://furuse.work/view2026/ask/zzz_gone.ja.txt" in out["namedGoneCopied"] and cfg["pocNone"] in out["namedGoneCopied"]
+
+
+@pytest.mark.parametrize("search, opened", [("?ask={id}", "poc"), ("?x=1&ask={id}&y=2", "poc"), ("?ask", "general"),
+                                            ("?ask=", "general"), ("?ask=../x", None), ("?asking={id}", None),
+                                            ("?task={id}", None), ("", None)])
+def test_a_page_opened_with_ask_in_its_address_opens_the_box(tmp_path, search, opened):
+    """スクリプトの動かない場所(GitHub・PyPI・記事)の「?」は、公開サイトの ...?ask=<id> へのリンク。
+    開いたページの欄が、その展示を選んだ状態で開く。題は説明のテキストの 1 行目(ページにその展示のボタンが無くても分かる)。"""
+    cfg, out = _drive(tmp_path, "ja", "deep", search=search)
+    rel = "ask/%s.ja.txt" % cfg["id"]
+    if opened == "poc":
+        assert out["fetched"] == [rel], out["fetched"]
+        # 説明が届くまで、題は空(アドレスの id を題として出さない)
+        assert out["early"] == _WAITING, out["early"]
+        # ページにその展示のボタンが在るかを、その id の「?」だけを指すセレクタで探す(無ければ id だけで開く)
+        assert out["selectors"] == ['button.vq[data-ask="%s"]' % cfg["id"]], out["selectors"]
+        assert out["button"] == {"scrolled": [], "clicks": 0}, out["button"]
+        assert out["deep"] == {"open": True, "pocHidden": False, "leadHidden": True, "name": cfg["label"], "ph": "POC-PH"}, out["deep"]
+        assert cfg["note"].split("\n")[0] == cfg["label"], "説明の 1 行目は展示の題(欄に出す題をここから取る)"
+        sent = _sent(out["deepHref"], "https://www.perplexity.ai/search?q=")
+        assert "「%s」" % cfg["label"] in sent and "https://furuse.work/view2026/ask/%s.ja.txt" % cfg["id"] in sent
+    elif opened == "general":
+        assert out["fetched"] == ["ask/capabilities.ja.txt"], out["fetched"]
+        assert out["deep"] == {"open": True, "pocHidden": True, "leadHidden": False, "name": "", "ph": "PH"}, out["deep"]
+    else:
+        assert out["fetched"] == [] and out["deep"]["open"] is False, (search, out["deep"])
+
+
+#: 欄の様子(台の state())。_WAITING = 展示を選んだ形で開いているが、題はまだ空 / _GENERAL = 課題からの相談 / _CLOSED = 閉じたまま
+_WAITING = {"open": True, "pocHidden": False, "leadHidden": True, "name": "", "ph": "POC-PH"}
+_GENERAL = {"open": True, "pocHidden": True, "leadHidden": False, "name": "", "ph": "PH"}
+_CLOSED = {"open": False, "pocHidden": True, "leadHidden": False, "name": "", "ph": "PH"}
+
+
+@pytest.mark.parametrize("net", ["ok", "fetch-fails", "never"])
+def test_an_id_without_a_description_is_never_shown_as_a_title_and_falls_back_to_the_general_question(tmp_path, net):
+    """``...?ask=<id>`` の id に説明が無い(台帳に無い id に 404・圏外・応答なし)。id を題として出さず、展示の指定を外して
+    課題からの相談に戻し、知らせを出す。作られる相談文に id も、説明の URL も入らない(2026-11-30 の独立レビュー:
+    ``?ask=zzz_nope`` で太字の題が zzz_nope になり、実在しない展示と 404 の URL を AI に渡す相談文が出来ていた)。"""
+    gone = net == "ok"                   # ok: 台帳に無い id(台は 404 を返す)。ほかは実在の id で、通信が失敗する
+    cfg, out = _drive(tmp_path, "ja", "deep", wait_ms=120 if net == "never" else None,
+                      search="?ask=zzz_gone" if gone else "?ask={id}",
+                      extra={"net": net, "settle": 400 if net == "never" else 10})
+    pid = "zzz_gone" if gone else cfg["id"]
+    assert out["early"] == _WAITING, "説明が届く前から題が出ている: %r" % out["early"]
+    assert out["deep"] == _GENERAL, out["deep"]
+    assert out["msg"] == "UNKNOWN", out["msg"]
+    assert out["fetched"] == ["ask/%s.ja.txt" % pid, "ask/capabilities.ja.txt"], out["fetched"]
+    # 課題が空なら相談文を作らない(展示の相談のように、空のまま概要を聞きに行かない)
+    assert out["goPrevented"] is True and out["goMsg"] == "EMPTY" and out["deepHref"] == "https://www.perplexity.ai/", out
+    sent = _sent(out["typedHref"], "https://www.perplexity.ai/search?q=")
+    assert sent.startswith(cfg["prompt"].split("{q}")[0]) and "general" in sent, "課題からの相談文になっていない: %s" % sent[:160]
+    for text in (sent, out["typedCopied"]):
+        assert pid not in text and "/view2026/ask/" not in text and "<html>" not in text, text[:300]
+    assert "「」" not in sent and cfg["pocNone"] not in sent, "展示の相談文のひな形が残っている"
+
+
+@pytest.mark.parametrize("pid, opens", [("a" * 64, True), ("a" * 65, False), ("capabilities", False)])
+def test_an_id_is_at_most_64_characters_and_never_the_name_of_the_index_copy(tmp_path, pid, opens):
+    """長さの上限が無いと、任意の長い文が公式の欄に出せる(3000 字が通っていた)。索引の写し ``capabilities`` は展示でない
+    (写し 2 万字が「展示の説明」として相談文に入っていた)。どちらも、何も開かず、アドレスにも触らない。"""
+    assert gen.ASK_INDEX_NAME == "capabilities"
+    cfg, out = _drive(tmp_path, "ja", "deep", search="?ask=" + pid)
+    if opens:
+        assert out["fetched"] == ["ask/%s.ja.txt" % pid] and out["deep"] == dict(_WAITING, name=cfg["label"]), out["deep"]
+        assert out["replaced"] == ["/view2026/more.html"], out["replaced"]
+    else:
+        assert out["early"] == _CLOSED and out["deep"] == _CLOSED, out["deep"]
+        assert out["fetched"] == [] and out["replaced"] == [] and out["selectors"] == [], out
+
+
+@pytest.mark.parametrize("search, fragment, address", [
+    ("?ask={id}", "", "/view2026/more.html"),
+    ("?ask={id}", "#d-x", "/view2026/more.html#d-x"),
+    ("?x=1&ask={id}&y=2", "#d-x", "/view2026/more.html?x=1&y=2#d-x"),
+    ("?ask&lang=en", "", "/view2026/more.html?lang=en"),
+    ("?ask=", "#d-x", "/view2026/more.html#d-x"),
+    ("?task={id}", "#d-x", None), ("?asking=1", "", None), ("?ask=../x", "", None), ("", "#d-x", None)])
+def test_the_ask_parameter_leaves_the_address_once_it_is_handled(tmp_path, search, fragment, address):
+    """``?ask=`` を処理したら、アドレスから ask の引数だけを消す(ほかの引数と # は残す)。残すと、再読み込みのたびに欄が開き、
+    × で外した展示も戻る。ask が無い・形が違うアドレスには触らない。"""
+    _cfg, out = _drive(tmp_path, "ja", "deep", search=search, extra={"hash": fragment})
+    assert out["replaced"] == ([] if address is None else [address]), out["replaced"]
+    assert out["deep"]["open"] is (address is not None), out["deep"]
+
+
+def test_a_deep_link_presses_the_button_of_that_exhibit_when_the_page_has_one(tmp_path):
+    """おまけページにはどの展示の「?」も在る。``...?ask=<id>`` で開いたら、**その展示の**ボタンまで動いて、それを押す
+    (2026-11-30 の独立レビュー: 別の展示のボタンを押す・動かない、に壊しても緑だった。台に querySelector が無かった)。"""
+    cfg, out = _drive(tmp_path, "ja", "deep", search="?ask={id}", extra={"pageButton": True})
+    assert out["selectors"] == ['button.vq[data-ask="%s"]' % cfg["id"]], out["selectors"]
+    assert out["button"] == {"scrolled": [{"block": "center"}], "clicks": 1}, out["button"]
+    assert out["fetched"] == ["ask/%s.ja.txt" % cfg["id"]], "同じ説明を 2 回読みに行っている: %s" % out["fetched"]
+    # 題はボタンの名前から取れるので、説明が届く前から出ている
+    assert out["early"] == dict(_WAITING, name=cfg["label"]) == out["deep"], out["early"]
+    assert out["replaced"] == ["/view2026/more.html"], out["replaced"]
+
+
+@pytest.mark.parametrize("search", [None, "?ask=zzz_other"])
+def test_openings_without_a_name_in_a_row_never_mix_titles_or_descriptions(tmp_path, search):
+    """題の分からない開き方(名前の取れないリンク・``...?ask=<id>`` つきで開いたページ)を、説明が届く前に続けて押す。
+    前の展示の説明が後から届いても、題にも相談文にも混ざらない。前の id に説明が無かったと後から分かっても、
+    いま選んでいる展示を外さない(2026-11-30 の独立レビュー: 題が A・相談文が B になる壊し方が緑のまま通った)。"""
+    cfg, out = _drive(tmp_path, "ja", "slow-link", search=search)
+    body = cfg["note"].split("\n---\n")[0].strip()
+    assert out["first"] == _WAITING and out["loading"] == _WAITING, (out["first"], out["loading"])
+    assert out["waitPrevented"] is True and out["waitMsg"] == "WAIT" and out["waitCopied"] == 0, out
+    assert out["after"] == dict(_WAITING, name=cfg["label"]), out["after"]
+    assert out["afterMsg"] == "", "前の id の知らせが、いまの展示に出ている: %r" % out["afterMsg"]
+    sent = _sent(out["href"], "https://www.perplexity.ai/search?q=")
+    assert "「%s」" % cfg["label"] in sent and body[:60] in sent and "OTHER" not in sent, sent[:300]
+    assert body in out["copied"] and "OTHER-NOTE" not in out["copied"]
+    assert out["fetched"] == ["ask/zzz_other.ja.txt", "ask/zzz_gone.ja.txt", "ask/%s.ja.txt" % cfg["id"]], out["fetched"]
+
+
 def test_a_stalled_download_gives_up_and_the_question_still_goes(tmp_path):
     """説明のテキストの応答が来ないとき(失敗でも成功でもない)、待ち時間で打ち切って、説明なしの相談文に切り替える
     (2026-11-29 の独立レビュー: 打ち切りが無く、「読み込んでいます」のまま相談もコピーもできなかった)。"""
@@ -692,13 +976,17 @@ def test_escape_goes_back_to_the_button_that_opened_the_box(tmp_path):
 
 
 def test_a_button_outside_any_card_takes_the_exhibit_name_from_its_own_label(tmp_path):
-    """一覧のタイルと動画の「?」はカードの中に無い。題はボタンの名前から取る(取れなければ id。空にはしない)。"""
+    """一覧のタイルと動画の「?」はカードの中に無い。題はボタンの名前から取る(取れなければ、説明の 1 行目。
+    説明が届くまでは空 —— id は題として出さない。2026-11-30 の独立レビュー: 任意の ``?ask=<文字列>`` が題に出ていた)。"""
     cfg, out = _drive(tmp_path, "ja", "tile")
     assert out["tile"] == {"open": True, "pocHidden": False, "leadHidden": True, "name": cfg["label"], "ph": "POC-PH"}, out
     assert out["fetched"] == ["ask/%s.ja.txt" % cfg["id"]], out["fetched"]
     sent = _sent(out["tileHref"], "https://www.perplexity.ai/search?q=")
     assert "「%s」" % cfg["label"] in sent and "TIP" not in sent, sent[:200]
-    assert out["bare"]["name"] == cfg["id"], "名前の取れないボタンで題が空になった: %r" % out["bare"]["name"]
+    # 名前の取れないボタン: 説明が届く前は空(id を出さない)、届いたら説明の 1 行目(展示の題)
+    assert out["bareEarly"] == "", "名前の取れないボタンで、説明が届く前に題が出ている: %r" % out["bareEarly"]
+    assert out["bareFetched"] == ["ask/%s.ja.txt" % cfg["id"]]
+    assert out["bare"]["name"] == cfg["note"].split("\n")[0] == cfg["label"], out["bare"]["name"]
     # 長い題は、質問つきの URL の中でだけ切る(コピーする相談文は全文)
     room = gen.ASK_POC_URL_LABEL_MAX
     long_sent = _sent(out["longLabelHref"], "https://www.perplexity.ai/search?q=")

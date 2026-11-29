@@ -1003,6 +1003,9 @@ ASK_NOTE_TEXT = {
                     "physical simulation. Site {site} · GitHub furuse-kazufumi/fullseye · PyPI fullseye")},
 }
 #: 展示の相談の文言。``prompt`` の {label} {q} {url} {note} は欄のスクリプトが 1 回の置換で埋める。
+#: ``unknown`` = 題の分からないまま開いて(``...?ask=<id>`` など)説明が見つからなかったとき、展示の指定を外して
+#: 課題からの相談に戻したことを知らせる文(2026-11-30 の独立レビュー: 任意の ``?ask=<文字列>`` が、展示の題として
+#: 公式の欄に太字で出ていた。id は題に出さない・64 字まで・索引の写しの名前は展示として開かない)。
 ASK_POC_TEXT = {
     "ja": {
         "btn": "この展示を AI に聞く",
@@ -1014,6 +1017,7 @@ ASK_POC_TEXT = {
         "cut": "(説明はここで切れています。続きは上の URL の全文にあります)",
         "wait": "説明を読み込んでいます。少し待って、もう一度押してください。",
         "nonote": "説明を読み込めませんでした。相談文には説明の URL だけが入っています。",
+        "unknown": "その展示の説明が見つかりませんでした。課題から相談できます。",
         "prompt": ("画像処理ライブラリ Fullseye({site})の展示「{{label}}」について教えてください。\n質問: {{q}}\n\n"
                    "この展示の公式の説明(展示の台帳の文)を下に貼ります(全文: {{url}})。\n---\n{{note}}\n---\n"
                    "この説明と、説明の中のリンク先に書かれていることだけを根拠に答えてください。"
@@ -1030,6 +1034,7 @@ ASK_POC_TEXT = {
         "cut": "(The description is cut here; the rest is in the full text at the URL above.)",
         "wait": "Loading the description. Wait a moment and press again.",
         "nonote": "The description could not be loaded. The question carries only its URL.",
+        "unknown": "No description was found for that exhibit. You can ask about your own task instead.",
         "prompt": ("I have a question about the exhibit \"{{label}}\" of Fullseye, an image-processing library ({site}).\n"
                    "Question: {{q}}\n\n"
                    "Below is the project's own description of this exhibit, from its exhibit ledger (full text: {{url}}).\n---\n{{note}}\n---\n"
@@ -1047,6 +1052,7 @@ ASK_POC_TEXT = {
         "cut": "(说明在此截断,其余内容见上面 URL 的全文)",
         "wait": "正在读取说明,请稍候再点一次。",
         "nonote": "未能读取说明。咨询内容中只包含说明的 URL。",
+        "unknown": "未找到该展示的说明。您可以直接就自己的课题咨询。",
         "prompt": ("我想了解图像处理库 Fullseye({site})的展示“{{label}}”。\n问题:{{q}}\n\n"
                    "下面是项目方对该展示的说明(摘自展示台账)(英文,全文:{{url}})。\n---\n{{note}}\n---\n"
                    "请只依据这段说明及其中链接页面的内容回答。说明中没有的内容请回答“说明中没有”,"
@@ -1062,6 +1068,7 @@ ASK_POC_TEXT = {
         "cut": "(說明在此截斷,其餘內容見上面 URL 的全文)",
         "wait": "正在讀取說明,請稍候再點一次。",
         "nonote": "未能讀取說明。諮詢內容中只包含說明的 URL。",
+        "unknown": "找不到該展示的說明。您可以直接就自己的課題諮詢。",
         "prompt": ("我想了解影像處理函式庫 Fullseye({site})的展示「{{label}}」。\n問題:{{q}}\n\n"
                    "下面是專案方對該展示的說明(摘自展示台帳)(英文,全文:{{url}})。\n---\n{{note}}\n---\n"
                    "請只依據這段說明及其中連結頁面的內容回答。說明中沒有的內容請回答「說明中沒有」,"
@@ -1077,6 +1084,7 @@ ASK_POC_TEXT = {
         "cut": "(설명은 여기서 잘렸습니다. 나머지는 위 URL의 전문에 있습니다)",
         "wait": "설명을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.",
         "nonote": "설명을 불러오지 못했습니다. 상담 문장에는 설명의 URL만 들어 있습니다.",
+        "unknown": "해당 전시의 설명을 찾지 못했습니다. 과제를 적어 상담할 수 있습니다.",
         "prompt": ("이미지 처리 라이브러리 Fullseye({site})의 전시 '{{label}}'에 대해 알려 주세요.\n질문: {{q}}\n\n"
                    "이 전시에 대한 프로젝트의 공식 설명(전시 대장의 글)을 아래에 붙입니다(영문, 전문: {{url}}).\n---\n{{note}}\n---\n"
                    "이 설명과 설명 안의 링크에 적힌 내용만을 근거로 답해 주세요. 설명에 없는 내용은 '설명에 없음'이라고 답하고, "
@@ -1092,6 +1100,7 @@ ASK_POC_TEXT = {
         "cut": "(Die Beschreibung ist hier abgeschnitten; der Rest steht im Volltext unter der URL oben.)",
         "wait": "Die Beschreibung wird geladen. Bitte kurz warten und erneut drücken.",
         "nonote": "Die Beschreibung konnte nicht geladen werden. Die Frage enthält nur ihre URL.",
+        "unknown": "Zu diesem Exponat wurde keine Beschreibung gefunden. Sie können stattdessen Ihre eigene Aufgabe beschreiben.",
         "prompt": ("Ich habe eine Frage zum Exponat „{{label}}“ der Bildverarbeitungsbibliothek Fullseye ({site}).\n"
                    "Frage: {{q}}\n\n"
                    "Unten steht die projekteigene Beschreibung dieses Exponats aus dem Exponatverzeichnis (englisch, Volltext: {{url}}).\n---\n{{note}}\n---\n"
@@ -1109,6 +1118,7 @@ ASK_POC_TEXT = {
         "cut": "(विवरण यहाँ कटा है; बाकी ऊपर दिए URL के पूरे पाठ में है)",
         "wait": "विवरण लोड हो रहा है। थोड़ा रुककर फिर दबाएँ।",
         "nonote": "विवरण लोड नहीं हो सका। प्रश्न में केवल उसका URL है।",
+        "unknown": "इस प्रदर्शन का विवरण नहीं मिला। आप अपने काम के बारे में पूछ सकते हैं।",
         "prompt": ("इमेज प्रोसेसिंग लाइब्रेरी Fullseye ({site}) के प्रदर्शन \"{{label}}\" के बारे में बताइए।\nप्रश्न: {{q}}\n\n"
                    "नीचे इस प्रदर्शन का project का अपना विवरण है, प्रदर्शन-सूची से (अंग्रेज़ी में, पूरा पाठ: {{url}})।\n---\n{{note}}\n---\n"
                    "केवल इस विवरण और इसमें दिए लिंक वाले पन्नों के आधार पर उत्तर दें। जो विवरण में नहीं है उसके लिए कहें कि "
@@ -1125,6 +1135,7 @@ ASK_POC_TEXT = {
         "cut": "(La description est coupée ici ; la suite se trouve dans le texte complet à l’URL ci-dessus.)",
         "wait": "Chargement de la description. Patientez un instant puis appuyez de nouveau.",
         "nonote": "La description n’a pas pu être chargée. La question ne contient que son URL.",
+        "unknown": "Aucune description n’a été trouvée pour cette démonstration. Vous pouvez poser une question sur votre propre tâche.",
         "prompt": ("J’ai une question sur la démonstration « {{label}} » de Fullseye, une bibliothèque de traitement d’images ({site}).\n"
                    "Question : {{q}}\n\n"
                    "Voici la description de cette démonstration fournie par le projet, tirée de son registre (en anglais, texte complet : {{url}}).\n---\n{{note}}\n---\n"
@@ -1332,25 +1343,63 @@ ASK_SCRIPT = """<script>
     copy(s);
   });
   if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
-  document.addEventListener("click", function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest("button.vq") : null;
-    if (!b) { return; }
-    var id = b.getAttribute("data-ask") || "";
-    if (!/^[a-z0-9_]+$/.test(id)) { return; }
-    var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
-    // A tile or a video has no card heading: its name is the button's accessible name minus the button's own caption.
-    var tip = b.getAttribute("title") || "", name = b.getAttribute("aria-label") || "";
-    var label = head ? head.textContent.replace(/\\s+/g, " ").trim() : (tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "");
-    var p = {id: id, label: label || id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
-    opener = b;
+  function named(e) {
+    // The accessible name is "<caption>: <name>" and the tooltip is the caption: what is left is the exhibit's name.
+    var tip = e.getAttribute("title") || "", name = e.getAttribute("aria-label") || "";
+    return tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "";
+  }
+  // An exhibit id: 1 to 64 characters of [a-z0-9_], and not the name of the index copy (that file is not an exhibit).
+  function okId(id) { return /^[a-z0-9_]{1,64}$/.test(id) && id !== "%(index_name)s"; }
+  function openFor(id, label, from) {
+    if (!okId(id)) { return; }
+    // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
+    var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    opener = from || null;
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
       p.note = s.split("\\n---\\n")[0].trim();
       p.loading = false;
+      if (!p.named) {
+        // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back
+        // (unknown or withdrawn id, offline, timed out): go back to the general question and say so.
+        if (!p.note) { if (poc === p) { setPoc(null); say("unknown"); } return; }
+        // Otherwise the name is the first line of the description.
+        p.label = p.note.split("\\n")[0].trim();
+        if (poc === p && pocName) { pocName.textContent = p.label; }
+      }
       if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
     });
+  }
+  function openGeneral(from) {
+    opener = from || null;
+    setPoc(null);
+    box.open = true;
+    q.focus();
+    wantIndex();
+  }
+  function askOf(href) {
+    // "...?ask=<id>" asks about one exhibit, a bare "...?ask" opens the box. Anything else is not ours.
+    var m = /[?&]ask(?:=([a-z0-9_]*))?(?:[&#]|$)/.exec(href || "");
+    return m ? {id: m[1] || ""} : null;
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target : null;
+    if (!t) { return; }
+    var b = t.closest("button.vq"), a = b ? null : t.closest("a[href]");
+    if (b) {
+      var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
+      // A tile or a video has no card heading: take the name from the button itself.
+      openFor(b.getAttribute("data-ask") || "", head ? head.textContent.replace(/\\s+/g, " ").trim() : named(b), b);
+      return;
+    }
+    // A "?" written as a plain link works where scripts do not run (GitHub, PyPI, articles). On this site it opens the box in place.
+    var k = a ? askOf(a.getAttribute("href")) : null;
+    // An id this box would not open is left to the browser, like any other link. So is a click meant for a new tab or window.
+    if (!k || (k.id && !okId(k.id)) || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) { return; }
+    ev.preventDefault();
+    if (k.id) { openFor(k.id, named(a), a); } else { openGeneral(a); }
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
@@ -1364,6 +1413,20 @@ ASK_SCRIPT = """<script>
   });
   var own = box.querySelector("summary");
   if (own && own.addEventListener) { own.addEventListener("click", function () { opener = null; }); }
+  // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
+  (function () {
+    var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");
+    if (!k || (k.id && !okId(k.id))) { return; }
+    // Handled once: take "ask" out of the address, so that a reload does not open the box again. Other parameters and the fragment stay.
+    if (typeof history !== "undefined" && history.replaceState) {
+      var rest = location.search.slice(1).split("&").filter(function (x) { return x && !/^ask(=|$)/.test(x); }).join("&");
+      try { history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + (location.hash || "")); } catch (e) {}
+    }
+    if (!k.id) { openGeneral(null); return; }
+    var b = document.querySelector ? document.querySelector('button.vq[data-ask="' + k.id + '"]') : null;
+    if (b && b.scrollIntoView) { b.scrollIntoView({block: "center"}); }
+    if (b && b.click) { b.click(); } else { openFor(k.id, "", null); }
+  })();
 })();
 </script>"""
 
@@ -1548,9 +1611,10 @@ def _attr(text: str) -> str:
     return html.escape(text, quote=True).replace("\n", "&#10;")
 
 
-def _ask_block(lang: str) -> list[str]:
+def _ask_block(lang: str, notes: str | None = None) -> list[str]:
     """右下の「?」(押すと「AI に相談する」の欄が開く)。サーバー無し: 来場者自身の AI に渡す相談文を作るだけ。
-    説明文の横の小さな「?」(``_ask_button``)を押すと、同じ欄がその展示を選んだ状態で開く。"""
+    説明文の横の小さな「?」(``_ask_button``)を押すと、同じ欄がその展示を選んだ状態で開く。
+    *notes* は説明のテキストの置き場(既定は ViEW のページから見た相対の位置。ほかのページはサイトの根からの位置を渡す)。"""
     t, p = ASK_TEXT[lang], ASK_POC_TEXT[lang]
     first = ASK_SERVICES[0]
     radios = "".join('<label><input type="radio" name="vask-ai" value="%s"%s> %s</label>'
@@ -1559,10 +1623,10 @@ def _ask_block(lang: str) -> list[str]:
     return [
         '<details class="vask" id="vask" data-prompt="%s" data-empty="%s" data-copied="%s" data-failed="%s" '
         'data-poc-prompt="%s" data-poc-q="%s" data-poc-ph="%s" data-poc-none="%s" data-index="%s" '
-        'data-poc-cut="%s" data-wait="%s" data-nonote="%s">'
+        'data-poc-cut="%s" data-wait="%s" data-nonote="%s" data-unknown="%s">'
         % (_attr(ask_prompt(lang)), _attr(t["empty"]), _attr(t["copied"]), _attr(t["failed"]),
            _attr(ask_poc_prompt(lang)), _attr(p["q"]), _attr(p["ph"]), _attr(p["none"]),
-           _attr(ASK_ROBUST_TEXT[lang]["index"]), _attr(p["cut"]), _attr(p["wait"]), _attr(p["nonote"])),
+           _attr(ASK_ROBUST_TEXT[lang]["index"]), _attr(p["cut"]), _attr(p["wait"]), _attr(p["nonote"]), _attr(p["unknown"])),
         '<summary title="%s" aria-label="%s">%s</summary>' % (_attr(t["h"]), _attr(t["h"]), ASK_ICON),
         '<div class="vask-p">',
         "<p><b>%s</b></p>" % html.escape(t["h"]),
@@ -1585,10 +1649,81 @@ def _ask_block(lang: str) -> list[str]:
         ASK_SCRIPT % {"url_max": ASK_URL_QUESTION_MAX, "poc_q": ASK_POC_URL_QUESTION_MAX,
                       "poc_l": ASK_POC_URL_LABEL_MAX, "wait_ms": ASK_NOTE_TIMEOUT_MS,
                       "poc_room": ASK_POC_URL_MAX, "services": services,
-                      "first": first[0], "notes": ("" if lang == "ja" else "../") + "ask/",
+                      "first": first[0],
+                      "notes": notes if notes is not None else ("" if lang == "ja" else "../") + "ask/",
                       "note_site": ASK_NOTE_SITE, "note_lang": ask_note_lang(lang), "index_name": ASK_INDEX_NAME},
         "",
     ]
+
+
+#: ── どこでも使える「?」(作者 2026-11-30) ────────────────────────────────────────────────────────────
+#: 「https://furuse.work/ にも各所に「?マーク」欲しくなるよ」「githubやPyPIでも「?」が使える所では使える様にしてた方が良い」
+#: → GitHub・PyPI・記事ではスクリプトが動かない。だから「?」を**小さな絵つきのリンク**にする。行き先は公開サイトの
+#:   ``…/view2026/more.html?ask=<id>``(展示 1 本)か ``…/?ask``(課題からの相談)。開いたページの欄のスクリプトが
+#:   ``?ask=`` を読み、その展示を選んだ状態で欄を開く。公開サイトの中のリンクは、ページを移らずその場で欄を開く。
+#: トップページ(docs/README*.md)の言語。README.md が ja、ほかは README.<lang>.md。
+ASK_TOP_LANGS = ("ja", "en", "zh", "tw", "ko", "de")
+#: 共通レイアウトがトップページに差し込むファイルの置き場(head.html = 様式、<lang>.html = 欄とスクリプト)。
+ASK_INCLUDE_DIR = DOCS / "_includes" / "ask"
+#: トップページから見た説明のテキストの置き場(サイトの根から)。
+ASK_TOP_NOTES = "/view2026/ask/"
+#: 「?」のリンクに使う小さな絵(説明文の横のボタン ``.vq`` と同じ見た目。20 px)。
+ASK_LINK_ICON = DOCS / "assets" / "img" / "ask.svg"
+ASK_LINK_ICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" role="img" aria-label="?">'
+    '<circle cx="10" cy="10" r="9" fill="%(navy)s" stroke="%(teal)s" stroke-width="2"/>'
+    '<text x="10" y="14.3" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="12" '
+    'font-weight="700" fill="%(pale)s">?</text></svg>\n') % ASK_ICON_COLORS
+#: トップページの様式。本文(README*.md)には書かない —— GitHub 上の表示は素の表とリストのまま。
+#: 入口(``table.vent``)と見どころ(``table.vhl``)は表で書いてあり、ここで格子に変える(スマートフォンは 2 列)。
+#: PoC の折り畳みリスト(``details.vpoc``)は、1 本 = 小さな絵 + id + 名前 + 「?」のリンク(``a.vqa``)。
+ASK_TOP_STYLE = """<style>
+.markdown-body table.vent,.markdown-body table.vhl{display:block;width:auto;max-width:none;overflow:visible;border:0;margin:12px 0 20px}
+.vent tbody,.vhl tbody{display:block}
+.markdown-body table.vent tr,.markdown-body table.vhl tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:0;background:none}
+.markdown-body table.vhl tr+tr{margin-top:8px}
+@media (min-width:600px){.markdown-body table.vent tr,.markdown-body table.vhl tr{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.markdown-body table.vent td,.markdown-body table.vhl td{display:block;width:auto;border:0;padding:0;text-align:center;font-size:13px;line-height:1.35}
+.vent a,.vhl a{display:block;text-decoration:none;color:inherit}
+.vent img,.vhl img{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#222;margin:0 0 4px}
+.vent b{font-size:15px}
+.vpoc>summary{cursor:pointer;padding:4px 0}
+.markdown-body .vpoc ul{list-style:none;margin:6px 0 14px;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+@media (min-width:700px){.markdown-body .vpoc ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px}}
+.markdown-body .vpoc li{display:flow-root;min-height:64px;margin:0;font-size:14px;line-height:1.45}
+.vpoc li>a:first-child img{float:left;width:64px;height:64px;margin:0 10px 0 0;object-fit:cover;border-radius:6px;background:#222}
+.vpoc li code{font-size:12px}
+.markdown-body a.vqa{display:inline-block;margin:0 0 0 2px;line-height:0;vertical-align:text-bottom}
+.markdown-body a.vqa img{display:block;width:20px;height:20px;background:none}
+.vaskline{font-size:14px}
+</style>"""
+
+
+def _liquid_raw(body: str, what: str) -> str:
+    """Jekyll の Liquid に解釈させない 1 枚にする(``raw`` で包む。中に Liquid の印が無いことも確かめる)。"""
+    if "{%" in body or "{{" in body:
+        raise ValueError("差し込む 1 枚に Liquid の印が入っている(%s)" % what)
+    return "{% raw %}\n" + body.rstrip("\n") + "\n{% endraw %}\n"
+
+
+def ask_include_head() -> str:
+    """トップページの head に差し込む様式(欄と「?」の様式 + トップページの格子とリスト)。言語に依らない。"""
+    return _liquid_raw(ASK_STYLE + "\n" + ASK_TOP_STYLE, "head")
+
+
+def ask_include(lang: str) -> str:
+    """トップページの本文の後ろに差し込む 1 枚(右下の「?」の欄 + そのスクリプト)。
+    / The consultation box that the site layout includes on the top page."""
+    if lang not in ASK_TOP_LANGS:
+        raise ValueError("トップページの無い言語: %s" % lang)
+    return _liquid_raw("\n".join(_ask_block(lang, notes=ASK_TOP_NOTES)), lang)
+
+
+def ask_includes() -> dict:
+    """共通レイアウトが差し込む全部と、「?」のリンクの絵 {経路: 本文}。 / Every layout include and the link icon."""
+    out = {ASK_INCLUDE_DIR / "head.html": ask_include_head(), ASK_LINK_ICON: ASK_LINK_ICON_SVG}
+    out.update({ASK_INCLUDE_DIR / ("%s.html" % lang): ask_include(lang) for lang in ASK_TOP_LANGS})
+    return out
 
 
 def load_youtube_data(path: Path = YOUTUBE_DATA) -> dict:
@@ -1648,7 +1783,7 @@ def _youtube_block(d: dict, lang: str, up: str, docs: str, ledger: dict, asked=f
         e = by_id[row["exhibit_id"]]
         if youtube_url_for(e, lang) == row["url"]:
             selected.append((row, e))
-    out = ["## " + heading, "", '<div class="vg vyt">']
+    out = ['<a id="videos"></a>', "## " + heading, "", '<div class="vg vyt">']
     for row, e in selected:
         image = _representative_img(d, e, lang, up, docs, 320, alt=row["title"])
         title = html.escape(row["title"]) + (" " + JA_MARK_HTML if lang != "ja" and _KANA.search(row["title"]) else "")
@@ -2105,7 +2240,7 @@ def build(d: dict, lang: str) -> str:
     # 0. 触って見る(各ページは自分の言語で開く)。ja/en は場を掃引する動く 3-D(field_viewers)を先頭に置く
     #    (その HTML が ja/en だけなので、ほかの言語は 8 言語のビューアだけ)。
     vw = d["viewers"]
-    out += ["## " + vw["h"][lang], "", vw["intro"][lang], ""]
+    out += ['<a id="viewers"></a>', "## " + vw["h"][lang], "", vw["intro"][lang], ""]
     cards = []
     if lang in FIELD_VIEWER_LANGS:
         for it in d["field_viewers"]["items"]:
@@ -2258,6 +2393,20 @@ def main(argv=None) -> int:
                 p.write_text(t, encoding="utf-8", newline="\n")
     for p in sorted(ASK_NOTE_DIR.glob("*.txt")) if ASK_NOTE_DIR.is_dir() else []:
         if p not in notes:
+            note_drift.append(p.relative_to(ROOT).as_posix() + " (stale)")
+            if not a.check:
+                p.unlink()
+    # トップページに共通レイアウトから差し込む様式と相談の欄(言語ごと)、「?」のリンクの絵。
+    includes = ask_includes()
+    for p, t in includes.items():
+        old = p.read_text(encoding="utf-8") if p.is_file() else None
+        if old != t:
+            note_drift.append(p.relative_to(ROOT).as_posix())
+            if not a.check:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(t, encoding="utf-8", newline="\n")
+    for p in sorted(ASK_INCLUDE_DIR.glob("*.html")) if ASK_INCLUDE_DIR.is_dir() else []:
+        if p not in includes:
             note_drift.append(p.relative_to(ROOT).as_posix() + " (stale)")
             if not a.check:
                 p.unlink()
