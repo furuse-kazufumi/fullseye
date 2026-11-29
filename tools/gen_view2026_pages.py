@@ -413,6 +413,10 @@ def validate(d: dict) -> list[str]:
                                (pid, youtube_lang, url))
         if e["category"] not in cats:
             bad.append("%s: category %r が categories に無い" % (pid, e["category"]))
+        for detail in e.get("detail_media", []):
+            full("%s.detail_media.%s" % (pid, detail.get("path", "?")), detail.get("label", {}))
+            if not (DOCS / detail.get("path", "")).is_file():
+                bad.append("%s: 詳細図が無い (%s)" % (pid, detail.get("path", "")))
         checks = [(DOCS / _media_rel(d, e), "図"), (BASE / "thumbs" / (pid + ".jpg"), "サムネイル")]
         if "source_url" not in e:
             checks.append((ROOT / "examples" / (pid + ".py"), "例のスクリプト"))
@@ -446,6 +450,25 @@ def validate(d: dict) -> list[str]:
                 if got != ref:
                     bad.append("%s [%s]: 数の並びが日本語と違う(日本語のみ %s / %s のみ %s)" % (
                         pid, l, sorted((ref - got).elements()), l, sorted((got - ref).elements())))
+
+    card_rows = d.get("business_cards", [])
+    if [row.get("position") for row in card_rows] != list(range(1, 13)):
+        bad.append("business_cards は名刺の順に 1〜12 の 12 件でなければならない")
+    exhibit_ids = set(ids)
+    all_ids = {e["id"] for e in d["all"]}
+    for row in card_rows:
+        if not row.get("published"):
+            if not str(row.get("reason_ja", "")).strip():
+                bad.append("business_cards.%s: 非公開理由が無い" % row.get("position"))
+            continue
+        target = row.get("target_id")
+        if target not in exhibit_ids | all_ids:
+            bad.append("business_cards.%s: リンク先 id が無い (%s)" % (row.get("position"), target))
+        if not str(row.get("target_anchor", "")).strip():
+            bad.append("business_cards.%s: リンク先 anchor が無い" % row.get("position"))
+        thumb = DOCS / row.get("thumb_path", "")
+        if not thumb.is_file():
+            bad.append("business_cards.%s: サムネイルが無い (%s)" % (row.get("position"), row.get("thumb_path", "")))
 
     for s in d["series"]:
         full("series.%s.label" % s["id"], s["label"])
@@ -1042,6 +1065,14 @@ def _more_exhibit_cards(d: dict, rows: list[dict], lang: str, up: str, docs: str
                     (youtube, VIDEO_TEXT[lang][1])]
         out += ['<details markdown="1">', '<summary>%s</summary>' % MAIN_TEXT[lang]["detail"], ""]
         out += _detail_copy_lines(d, e, lang, ui, glossary_ledger, glossary)
+        if e.get("detail_media"):
+            out += ["", '<div class="vg vs">']
+            for detail in e["detail_media"]:
+                src = docs + detail["path"]
+                label = detail["label"][lang]
+                out.append('<a href="%s"><img src="%s" alt="%s" loading="lazy" width="200" height="200"></a>' %
+                           (src, src, _esc(label)))
+            out += ["</div>"]
         out += ["", "</details>", "</div>", "</div>", ""]
     return out
 
@@ -1119,13 +1150,31 @@ def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all
         for e in rows:
             lab = e["label"][lang]
             mark = "<b>&#9654;</b>" if e["motion"] else ""
-            cells.append('<a href="%s">%s%s<span>%s%s</span></a>'
-                         % (media(e), _representative_img(d, e, lang, up, docs, 200, True), mark, lab, _sa_small(e, lang)))
+            cells.append('<a href="%s">%s<span id="a-%s"></span>%s<span>%s%s</span></a>'
+                         % (media(e), _representative_img(d, e, lang, up, docs, 200, True),
+                            e["id"].replace("_", "-"), mark, lab, _sa_small(e, lang)))
         open_attr = " open" if first else ""
         first = False
         out += ['<details class="vall"%s><summary><b>%s</b> (%d)</summary>' % (open_attr, g["name"][lang], len(rows)),
                 '<div class="vg vs">'] + cells + ["</div>", "</details>", ""]
     return out + ["</section>", ""]
+
+
+def _business_card_block(d: dict, lang: str, docs: str, ui: dict) -> list[str]:
+    """名刺裏の絵を、対応する公開展示へ結ぶ。 / Link the card pictures to verified public exhibits."""
+    exhibits = {e["id"]: e for e in d["exhibits"]}
+    all_rows = {e["id"]: e for e in d["all"]}
+    cells = []
+    for row in d["business_cards"]:
+        if not row["published"]:
+            continue
+        target = exhibits.get(row["target_id"], all_rows.get(row["target_id"]))
+        label = target["label"][lang]
+        cells.append('<a class="vcard-picture" href="#%s"><img src="%s%s" alt="%s" loading="lazy" width="200" height="200"></a>' %
+                     (row["target_anchor"], docs, row["thumb_path"], _esc(label)))
+    return ['<section id="business-card-pictures" aria-labelledby="business-card-pictures-heading">',
+            '<h2 id="business-card-pictures-heading">%s</h2>' % ui["business_cards_h"], "",
+            ui["business_cards_intro"], "", '<div class="vg vs">'] + cells + ["</div>", "</section>", ""]
 
 
 def _series_block(d: dict, lang: str, up: str, ui: dict) -> list[str]:
@@ -1253,6 +1302,7 @@ def build_more(d: dict, lang: str) -> str:
            (ui["h_list"], "more-exhibits")]
     out += ['<nav class="vtoc" aria-label="Contents">%s</nav>' % " · ".join(
         '<a href="#%s">%s</a>' % (anchor, html.escape(label)) for label, anchor in toc), ""]
+    out += _business_card_block(d, lang, docs, ui)
     out += _all_block(d, lang, up, docs, ui, media, rows_all)
 
     vw = d["viewers"]

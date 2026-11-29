@@ -528,6 +528,26 @@
    "hi": "सब कुछ देखें",
    "fr": "Tout voir"
   },
+  "business_cards_h": {
+   "ja": "名刺の絵",
+   "en": "Pictures on the card",
+   "zh": "名片上的图片",
+   "tw": "名片上的圖片",
+   "ko": "명함의 그림",
+   "de": "Bilder auf der Visitenkarte",
+   "hi": "कार्ड पर तस्वीरें",
+   "fr": "Images de la carte de visite"
+  },
+  "business_cards_intro": {
+   "ja": "名刺の裏の絵は、ここから辿れます。",
+   "en": "Follow the pictures on the back of the card from here.",
+   "zh": "名片背面的图片可从这里查看。",
+   "tw": "名片背面的圖片可從這裡查看。",
+   "ko": "명함 뒷면의 그림은 여기에서 찾아볼 수 있습니다.",
+   "de": "Von hier aus gelangen Sie zu den Bildern auf der Rückseite der Visitenkarte.",
+   "hi": "कार्ड के पीछे की तस्वीरें यहाँ से देखी जा सकती हैं।",
+   "fr": "Retrouvez ici les images au dos de la carte de visite."
+  },
   "all_count": {
    "ja": "PoC {n} 本と、ロボットの例 {m} 本。グループを開くとサムネイルが出ます。",
    "en": "{n} PoCs plus {m} robot demos. Open a group to load its thumbnails.",
@@ -4304,6 +4324,151 @@
     "lightfield.lf_refocus"
    ],
    "tier": "more"
+  },
+  {
+   "id": "anatomical_hand",
+   "category": "geometry3d",
+   "media": "",
+   "media_path": "articles/assets/anatomical_hand_hero.png",
+   "source_url": "https://github.com/furuse-kazufumi/fullseye/blob/master/examples_3d/anatomical_hand.py",
+   "motion": false,
+   "label": {
+    "ja": "実解剖メッシュから組み立てた手の骨格",
+    "en": "Hand skeleton assembled from real anatomy-derived meshes",
+    "zh": "由真实解剖网格组装的手部骨骼",
+    "tw": "由真實解剖網格組裝的手部骨骼",
+    "ko": "실제 해부학 메시로 조립한 손 골격",
+    "de": "Handskelett aus realen anatomischen Netzen",
+    "hi": "वास्तविक शरीररचना से मिले meshes से बना हाथ का कंकाल",
+    "fr": "Squelette de main assemblé à partir de maillages anatomiques réels"
+   },
+   "lead": {
+    "ja": "MyoSuite の実解剖由来の骨メッシュを MJCF の木から組み立て、Fullseye の render_beauty で描く例。輪郭が異なる簡略 GIF は使わず、静止画を載せる。",
+    "en": "An example that assembles real anatomy-derived MyoSuite bone meshes through the MJCF tree and draws them with Fullseye render_beauty. The simplified GIF has a different outline, so this exhibit uses the still image.",
+    "zh": "该示例沿 MJCF 树组装 MyoSuite 的真实解剖骨网格，并用 Fullseye render_beauty 绘制。简化 GIF 的轮廓不同，因此本展项使用静态图。",
+    "tw": "此範例沿 MJCF 樹組裝 MyoSuite 的真實解剖骨網格，並以 Fullseye render_beauty 繪製。簡化 GIF 的輪廓不同，因此本展項使用靜態圖。",
+    "ko": "MyoSuite의 실제 해부학 유래 뼈 메시를 MJCF 트리로 조립하고 Fullseye render_beauty로 그린 예입니다. 단순화한 GIF는 윤곽이 달라서 이 전시에는 정지 이미지를 사용합니다.",
+    "de": "Das Beispiel setzt reale anatomische Knochenmodelle aus MyoSuite über den MJCF-Baum zusammen und zeichnet sie mit Fullseye render_beauty. Das vereinfachte GIF hat eine andere Kontur, daher nutzt dieses Exponat das Standbild.",
+    "hi": "यह उदाहरण MyoSuite के वास्तविक शरीररचना-आधारित bone meshes को MJCF tree से जोड़कर Fullseye render_beauty से बनाता है। सरल GIF की outline अलग है, इसलिए यह प्रदर्शन still image इस्तेमाल करता है।",
+    "fr": "Cet exemple assemble des maillages osseux anatomiques réels de MyoSuite via l’arbre MJCF et les dessine avec Fullseye render_beauty. Le GIF simplifié a une silhouette différente ; cette démonstration emploie donc l’image fixe."
+   },
+   "see": {
+    "ja": "出典: MyoSuite myo_sim の実解剖骨メッシュ(Apache-2.0)。骨の配置は MJCF をたどる。",
+    "en": "Source: real anatomy-derived bone meshes from MyoSuite myo_sim (Apache-2.0). Bone placement follows the MJCF tree.",
+    "zh": "来源：MyoSuite myo_sim 的真实解剖骨网格(Apache-2.0)。骨骼位置沿 MJCF 树确定。",
+    "tw": "來源：MyoSuite myo_sim 的真實解剖骨網格(Apache-2.0)。骨骼位置沿 MJCF 樹決定。",
+    "ko": "출처: MyoSuite myo_sim의 실제 해부학 뼈 메시(Apache-2.0). 뼈 배치는 MJCF 트리를 따릅니다.",
+    "de": "Quelle: reale anatomische Knochenmodelle aus MyoSuite myo_sim (Apache-2.0). Die Platzierung folgt dem MJCF-Baum.",
+    "hi": "स्रोत: MyoSuite myo_sim के वास्तविक शरीररचना bone meshes (Apache-2.0)। हड्डियों की जगह MJCF tree से मिलती है।",
+    "fr": "Source : maillages osseux anatomiques réels de MyoSuite myo_sim (Apache-2.0). Le placement suit l’arbre MJCF."
+   },
+   "num": {
+    "ja": "",
+    "en": "",
+    "zh": "",
+    "tw": "",
+    "ko": "",
+    "de": "",
+    "hi": "",
+    "fr": ""
+   },
+   "youtube_url": "",
+   "ops": [
+    "mesh.read_mesh",
+    "render3d.look_at",
+    "render3d.intrinsics_from_fov",
+    "render_beauty.render_beauty"
+   ],
+   "tier": "more"
+  },
+  {
+   "id": "science_dino_three_views",
+   "category": "geometry3d",
+   "media": "",
+   "media_path": "articles/assets/science_dino_terrain.png",
+   "source_url": "https://github.com/furuse-kazufumi/fullseye/blob/master/tools/gen_science_gallery.py",
+   "motion": false,
+   "label": {
+    "ja": "Triceratops 骨格標本を三通りに見る",
+    "en": "Three views of a Triceratops skeleton specimen",
+    "zh": "以三种方式观察 Triceratops 骨骼标本",
+    "tw": "以三種方式觀看 Triceratops 骨骼標本",
+    "ko": "Triceratops 골격 표본을 세 가지로 보기",
+    "de": "Ein Triceratops-Skelett auf drei Arten",
+    "hi": "Triceratops कंकाल नमूने को तीन तरह से देखना",
+    "fr": "Trois vues d’un spécimen de squelette de Triceratops"
+   },
+   "lead": {
+    "ja": "Triceratops 骨格標本の実スキャンを、レントゲン風投影、標高地図、影絵から取り出す骨格の三通りで見る。三枚は同じ標本メッシュから作る。",
+    "en": "A real scan of a Triceratops skeleton specimen shown three ways: X-ray-like projection, elevation map, and a skeleton extracted from its silhouette. All three images come from the same specimen mesh.",
+    "zh": "以三种方式查看 Triceratops 骨骼标本的真实扫描：X 射线效果图、标高图，以及从影子中提取的骨架。三张图均来自同一个标本网格。",
+    "tw": "以三種方式觀看 Triceratops 骨骼標本的真實掃描：X 光效果圖、標高圖，以及從影子中擷取的骨架。三張圖均來自同一個標本網格。",
+    "ko": "Triceratops 골격 표본의 실제 스캔을 X선 사진처럼 보기, 표고 지도, 실루엣에서 추출한 골격의 세 가지로 보여 줍니다. 세 이미지는 모두 같은 표본 메시에서 만듭니다.",
+    "de": "Ein realer Scan eines Triceratops-Skeletts in drei Ansichten: röntgenähnliche Projektion, Höhenkarte und ein aus dem Schattenriss gewonnenes Skelett. Alle drei Bilder stammen aus demselben Exemplarnetz.",
+    "hi": "Triceratops कंकाल नमूने का वास्तविक scan तीन तरह से दिखता है: X-ray जैसा projection, elevation map और silhouette से निकला skeleton। तीनों images एक ही specimen mesh से बनी हैं।",
+    "fr": "Un scan réel d’un squelette de Triceratops présenté de trois façons : projection de type radiographie, carte d’altitude et squelette extrait de sa silhouette. Les trois images proviennent du même maillage du spécimen."
+   },
+   "see": {
+    "ja": "出典: Smithsonian Institution の Triceratops horridus 骨格標本スキャン(CC0)。",
+    "en": "Source: Triceratops horridus skeleton specimen scan from the Smithsonian Institution (CC0).",
+    "zh": "来源：Smithsonian Institution 的 Triceratops horridus 骨骼标本扫描(CC0)。",
+    "tw": "來源：Smithsonian Institution 的 Triceratops horridus 骨骼標本掃描(CC0)。",
+    "ko": "출처: Smithsonian Institution의 Triceratops horridus 골격 표본 스캔(CC0).",
+    "de": "Quelle: Scan eines Triceratops-horridus-Skeletts der Smithsonian Institution (CC0).",
+    "hi": "स्रोत: Smithsonian Institution का Triceratops horridus कंकाल नमूना scan (CC0)।",
+    "fr": "Source : scan d’un squelette de Triceratops horridus de la Smithsonian Institution (CC0)."
+   },
+   "num": {
+    "ja": "",
+    "en": "",
+    "zh": "",
+    "tw": "",
+    "ko": "",
+    "de": "",
+    "hi": "",
+    "fr": ""
+   },
+   "youtube_url": "",
+   "ops": [
+    "sample_surface",
+    "elevation_map",
+    "colorize_height",
+    "voxelize",
+    "vol_gaussian",
+    "vol_mip",
+    "look_at",
+    "render_mesh",
+    "sk_skeleton"
+   ],
+   "detail_media": [
+    {
+     "path": "articles/assets/science_dino_xray.png",
+     "label": {
+      "ja": "レントゲン風投影",
+      "en": "X-ray-like projection",
+      "zh": "X 射线效果图",
+      "tw": "X 光效果圖",
+      "ko": "X선 사진처럼 보기",
+      "de": "Röntgenähnliche Projektion",
+      "hi": "X-ray जैसा projection",
+      "fr": "Projection de type radiographie"
+     }
+    },
+    {
+     "path": "articles/assets/science_dino_skeleton.png",
+     "label": {
+      "ja": "影絵から骨格を取り出す",
+      "en": "Extracting a skeleton from the silhouette",
+      "zh": "从影子中提取骨架",
+      "tw": "從影子中擷取骨架",
+      "ko": "실루엣에서 골격 추출",
+      "de": "Skelett aus dem Schattenriss",
+      "hi": "silhouette से skeleton निकालना",
+      "fr": "Extraire un squelette de la silhouette"
+     }
+    }
+   ],
+   "tier": "more"
   }
  ],
  "featured_ids": [
@@ -4362,7 +4527,120 @@
   "carla_ginza_perception",
   "g1_iroha_climb",
   "go2_trail_footholds",
-  "inspection_poc_reel"
+  "inspection_poc_reel",
+  "anatomical_hand",
+  "science_dino_three_views"
+ ],
+ "business_cards": [
+  {
+   "position": 1,
+   "id": "anatomical_hand",
+   "published": true,
+   "target_id": "anatomical_hand",
+   "target_anchor": "d-anatomical-hand",
+   "thumb_path": "view2026/thumbs/anatomical_hand.jpg",
+   "card_source_path": "articles/assets/anatomical_hand_hero.png"
+  },
+  {
+   "position": 2,
+   "id": "itokawa_regolith",
+   "published": true,
+   "target_id": "poc_plateau_venue_lod2",
+   "target_anchor": "a-poc-plateau-venue-lod2",
+   "thumb_path": "articles/assets/thumbs/itokawa_regolith_hero_720.jpg",
+   "card_source_path": "articles/assets/itokawa_regolith_hero.png"
+  },
+  {
+   "position": 3,
+   "id": "photoelasticity",
+   "published": true,
+   "target_id": "poc_photoelasticity",
+   "target_anchor": "d-poc-photoelasticity",
+   "thumb_path": "view2026/thumbs/poc_photoelasticity.jpg",
+   "card_source_path": "",
+   "source_note_ja": "名刺原稿の画像はリポジトリ外。公開展示の同題サムネイルを使う。"
+  },
+  {
+   "position": 4,
+   "id": "science_dino_three_views",
+   "published": true,
+   "target_id": "science_dino_three_views",
+   "target_anchor": "d-science-dino-three-views",
+   "thumb_path": "view2026/thumbs/science_dino_three_views.jpg",
+   "card_source_path": "articles/assets/science_dino_terrain.png"
+  },
+  {
+   "position": 5,
+   "id": "material_optical_library",
+   "published": true,
+   "target_id": "poc_material_optical_library",
+   "target_anchor": "a-poc-material-optical-library",
+   "thumb_path": "view2026/thumbs/all/poc_material_optical_library.jpg",
+   "card_source_path": "articles/assets/hero_metals.png"
+  },
+  {
+   "position": 6,
+   "id": "bin_picking",
+   "published": false,
+   "card_source_path": "articles/assets/phai_bin_pick_still.png",
+   "reason_ja": "生成経路で Fullseye の演算を確認できず、Franka Panda モデルのライセンス表示もリポジトリ内で確認できないため非公開。"
+  },
+  {
+   "position": 7,
+   "id": "evis_muscle_heatmap",
+   "published": true,
+   "target_id": "evis_bean_track",
+   "target_anchor": "d-evis-bean-track",
+   "thumb_path": "articles/assets/evis_muscle_heatmap_thumb.jpg",
+   "card_source_path": "articles/assets/evis_muscle_heatmap.png"
+  },
+  {
+   "position": 8,
+   "id": "structured_light",
+   "published": true,
+   "target_id": "poc_3d_sensor_modalities",
+   "target_anchor": "d-poc-3d-sensor-modalities",
+   "thumb_path": "view2026/thumbs/poc_3d_sensor_modalities.jpg",
+   "card_source_path": "articles/assets/structured_light.png"
+  },
+  {
+   "position": 9,
+   "id": "flybrain_rotation",
+   "published": true,
+   "target_id": "poc_flybrain_pointcloud",
+   "target_anchor": "a-poc-flybrain-pointcloud",
+   "thumb_path": "articles/assets/poc/poc_flybrain_pointcloud/02_rotation_first_frame_720.jpg",
+   "card_source_path": "",
+   "source_note_ja": "名刺原稿の画像はリポジトリ外。公開展示の回転動画先頭フレームを使う。"
+  },
+  {
+   "position": 10,
+   "id": "lidar_sweep",
+   "published": true,
+   "target_id": "poc_driving_school",
+   "target_anchor": "a-poc-driving-school",
+   "thumb_path": "articles/assets/poc/poc_driving_school/03_lidar_sweep_720.jpg",
+   "card_source_path": "articles/assets/driving_lidar_sweep.png"
+  },
+  {
+   "position": 11,
+   "id": "flybrain_three_views",
+   "published": true,
+   "target_id": "poc_flybrain_pointcloud",
+   "target_anchor": "a-poc-flybrain-pointcloud",
+   "thumb_path": "articles/assets/poc/poc_flybrain_pointcloud/01_three_views_720.jpg",
+   "card_source_path": "",
+   "source_note_ja": "名刺原稿の画像はリポジトリ外。公開展示の三面図を使う。"
+  },
+  {
+   "position": 12,
+   "id": "watershed_foam",
+   "published": true,
+   "target_id": "poc_real_coin_metrology",
+   "target_anchor": "a-poc-real-coin-metrology",
+   "thumb_path": "articles/assets/science_watershed_foam_thumb.jpg",
+   "card_source_path": "articles/assets/science_watershed_foam.png"
+  }
  ],
  "series": [
   {
