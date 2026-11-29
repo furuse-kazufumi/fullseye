@@ -28,6 +28,8 @@ Cette page ne présente que 30 démonstrations. Les 287 autres se trouvent sur l
 @media (min-width: 600px) { .vg { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vg.vs { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .vg { grid-template-columns: repeat(4, minmax(0, 1fr)); } .vg.vs { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .vg a, .vser a { display: block; position: relative; text-decoration: none; color: inherit; }
+.vg a[id] { scroll-margin-top: 12px; }
+.vg a[id]:target { outline: 3px solid #F5A524; outline-offset: 2px; border-radius: 6px; }
 .vg img { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; background: #222; }
 .vg picture { display: block; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 6px; background: #fff; }
 .vg picture img { height: 100%; aspect-ratio: auto; object-fit: contain; border-radius: 0; background: #fff; }
@@ -70,6 +72,19 @@ li, p, code { overflow-wrap: anywhere; }
   .vc.vv > a:first-child { width: 80px; flex: 0 0 80px; }
 }
 </style>
+
+## Voir les vidéos
+
+<div class="vg vyt">
+<a class="vyt-link" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Unitree Go2、深度で足場を選んで 5 段の山道に挑む" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Unitree Go2、深度で足場を選んで 5 段の山道に挑む <em>(ja)</em><br><small>4:59 · Voir sur YouTube</small></span></a>
+<a class="vyt-link" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye) <em>(ja)</em><br><small>11:06 · Voir sur YouTube</small></span></a>
+<a class="vyt-link" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る" loading="lazy" width="320" height="320"><b>&#9654;</b><span>いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る <em>(ja)</em><br><small>9:40 · Voir sur YouTube</small></span></a>
+<a class="vyt-link" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで) <em>(ja)</em><br><small>3:51 · Voir sur YouTube</small></span></a>
+<a class="vyt-link" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ) <em>(ja)</em><br><small>1:35 · Voir sur YouTube</small></span></a>
+<a class="vyt-link" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth<br><small>7:19 · Voir sur YouTube</small></span></a>
+</div>
+
+<p><a href="https://www.youtube.com/@puruyan" target="_blank" rel="noopener">Voir la chaîne</a></p>
 
 ## Essayez par vous-même
 
@@ -192,3 +207,106 @@ Le PoC de fusion de mise au point s'exécute en environ 20 secondes et affiche s
 **Résumé**: Nous proposons Fullseye, une base open source qui assemble les traitements d'inspection d'images et de mesure 3D sous forme de chaînes d'opérateurs dont les types de données d'entrée et de sortie sont déclarés, les évalue quantitativement par rapport à une vérité terrain produite par simulation physique et d'imagerie, et enregistre la procédure de traitement, l'évaluation et les conditions d'échec afin de les réutiliser. Elle comprend environ 3,000 opérateurs typés, une vérification qui rejette les incohérences de types avant l'exécution, une recherche d'opérateurs multilingue (RAG) et plus de 200 programmes de démonstration dotés d'une vérité terrain ; nous présentons l'évaluation quantitative d'exemples représentatifs ainsi que la distinction entre les étapes de validation synthétique, mesurée et sur matériel réel.
 
 </details>
+
+<style>
+.vask{position:fixed;right:14px;bottom:14px;z-index:30}
+body{padding-bottom:72px}
+.vask>summary{list-style:none;display:block;width:48px;height:48px;border-radius:50%;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);user-select:none}
+.vask>summary::-webkit-details-marker{display:none}
+.vask>summary svg{display:block}
+.vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 86px);overflow-y:auto;box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
+.vask-p p{margin:0 0 6px}
+.vask-p textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
+.vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.vask-b button,.vask-b a{font:inherit;line-height:1.2;padding:8px 12px;border:1px solid #0D2039;border-radius:6px;background:#fff;color:#0D2039;text-decoration:none;cursor:pointer}
+.vask-b a{background:#0D2039;color:#fff;font-weight:700}
+.vask-p .vask-k{margin:8px 0 2px;font-size:12px;color:#57606a}
+.vask-p .vask-m{min-height:1.2em;color:#1a7f37}
+.vask-p .vask-e{color:#9a6700}
+.vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
+@media print{.vask{display:none}}
+</style>
+
+<details class="vask" id="vask" data-prompt="Comment aborder la tâche suivante avec Fullseye, une bibliothèque de traitement d’images (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye) ?&#10;Tâche : {q}&#10;&#10;Lisez l’index par usage https://furuse.work/CAPABILITIES.en.html et l’index des opérateurs https://furuse.work/ops/INDEX.en.html, et répondez uniquement à partir de leur contenu : (1) quels opérateurs enchaîner et dans quel ordre, (2) limites et précautions, (3) les URL des pages utilisées. Si la documentation ne couvre pas un point, dites-le ; n’inventez pas de noms d’opérateurs. Répondez en français." data-empty="Décrivez d’abord ce que vous voulez faire." data-copied="Question copiée. Si elle n’apparaît pas dans l’assistant ouvert, collez-la." data-failed="Copie impossible. Sélectionnez le texte ci-dessous et copiez-le.">
+<summary title="Demander à une IA" aria-label="Demander à une IA"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
+<div class="vask-p">
+<p><b>Demander à une IA</b></p>
+<p>Décrivez le contrôle ou la mesure à réaliser. Votre propre assistant IA (Perplexity, ChatGPT, etc.) lit la documentation de Fullseye et propose un enchaînement d’opérateurs.</p>
+<textarea id="vask-q" rows="3" maxlength="300" placeholder="Exemple : trouver de fines rayures sur une pièce métallique brillante" aria-label="Ce que vous voulez faire"></textarea>
+<p class="vask-k" id="vask-ai-label">Quelle IA interroger</p>
+<div class="vask-s" role="radiogroup" aria-labelledby="vask-ai-label"><label><input type="radio" name="vask-ai" value="pplx" checked> Perplexity</label><label><input type="radio" name="vask-ai" value="gpt"> ChatGPT</label><label><input type="radio" name="vask-ai" value="claude"> Claude</label></div>
+<div class="vask-b"><a id="vask-go" href="https://www.perplexity.ai/" target="_blank" rel="noopener">Demander</a><button type="button" id="vask-copy">Copier la question</button></div>
+<p id="vask-msg" class="vask-m" role="status" aria-live="polite"></p>
+<textarea id="vask-out" rows="4" readonly hidden aria-label="Copier la question"></textarea>
+<p class="vask-n">Ce que vous saisissez est transmis, au clic, au service d’IA choisi (rien n’est envoyé à ce site). Vérifiez la réponse dans la documentation.</p>
+</div>
+</details>
+
+<script>
+(function () {
+  var box = document.getElementById("vask");
+  if (!box) { return; }
+  var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
+  var go = document.getElementById("vask-go");
+  var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
+  function chosen() {
+    var r = box.querySelector('input[name="vask-ai"]:checked');
+    return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
+  }
+  function text(max) {
+    var t = (q.value || "").replace(/\s+/g, " ").trim();
+    if (!t) { return ""; }
+    if (max && t.length > max) { t = t.slice(0, max).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
+    return box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+  }
+  function say(key) {
+    msg.textContent = key ? (box.getAttribute("data-" + key) || "") : "";
+    msg.className = key && key !== "copied" ? "vask-m vask-e" : "vask-m";
+  }
+  function legacy(s) {
+    var ta = document.createElement("textarea"), ok = false;
+    ta.value = s; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copy(s) {
+    var done = function (ok) {
+      say(ok ? "copied" : "failed");
+      out.hidden = ok;
+      if (!ok) { out.value = s; out.focus(); out.select(); }
+      return ok;
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(s).then(function () { return done(true); }, function () { return done(legacy(s)); });
+    }
+    return Promise.resolve(done(legacy(s)));
+  }
+  function need(ev) {
+    var s = text(0);
+    if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
+    return s;
+  }
+  document.getElementById("vask-copy").addEventListener("click", function () {
+    var s = need(null);
+    if (s) { copy(s); }
+  });
+  go.addEventListener("click", function (ev) {
+    var s = need(ev), row = chosen();
+    if (!s) { go.href = row[0]; return; }
+    go.href = row[1] ? row[1] + encodeURIComponent(text(200)) : row[0];
+    copy(s);
+  });
+  box.addEventListener("change", function () { go.href = chosen()[0]; });
+  box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || !box.open) { return; }
+    box.open = false;
+    var s = box.querySelector("summary");
+    if (s && s.focus) { s.focus(); }
+  });
+})();
+</script>

@@ -1,0 +1,55 @@
+{
+  "checked_utc": "2026-11-29",
+  "channel_url": "https://www.youtube.com/@puruyan",
+  "videos": [
+    {
+      "url": "https://youtu.be/FZC3k6uGtZE",
+      "title": "Fullseye の op と PoC で 9 つの検査を測る —— 偏光から電子顕微鏡まで、真値と並べて見逃しまで",
+      "duration_seconds": 439,
+      "exhibit_id": "inspection_poc_reel",
+      "language": "ja"
+    },
+    {
+      "url": "https://youtu.be/FBtlYrHev74",
+      "title": "Unitree Go2、深度で足場を選んで 5 段の山道に挑む",
+      "duration_seconds": 299,
+      "exhibit_id": "go2_trail_footholds",
+      "language": "all"
+    },
+    {
+      "url": "https://youtu.be/oP1TBK9NwQM",
+      "title": "【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)",
+      "duration_seconds": 666,
+      "exhibit_id": "g1_iroha_climb",
+      "language": "all"
+    },
+    {
+      "url": "https://youtu.be/XN1mGAftSlY",
+      "title": "いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る",
+      "duration_seconds": 580,
+      "exhibit_id": "carla_iroha_haze",
+      "language": "all"
+    },
+    {
+      "url": "https://youtu.be/6J3chWv5yHg",
+      "title": "自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)",
+      "duration_seconds": 231,
+      "exhibit_id": "driving_evolution",
+      "language": "all"
+    },
+    {
+      "url": "https://youtu.be/jf1ToHYNGC0",
+      "title": "銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)",
+      "duration_seconds": 95,
+      "exhibit_id": "carla_ginza_perception",
+      "language": "all"
+    },
+    {
+      "url": "https://youtu.be/6XtEJW_w6Xk",
+      "title": "Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth",
+      "duration_seconds": 439,
+      "exhibit_id": "inspection_poc_reel",
+      "language": "en"
+    }
+  ]
+}

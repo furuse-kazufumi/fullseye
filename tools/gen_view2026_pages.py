@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""ViEW2026 の案内ページ(論文の QR コードの行き先)を 7 言語ぶん生成する。
+"""ViEW2026 の案内ページ(論文の QR コードの行き先)を 8 言語ぶん生成する。
+
+Generate the ViEW2026 landing and extras pages in eight languages.
 
     py -3.11 tools/gen_view2026_pages.py           # 書く
     py -3.11 tools/gen_view2026_pages.py --check   # 書かずに、commit 済みと食い違えば exit 1
@@ -23,11 +25,10 @@
    その下に PoC 以外の使用例の一覧(``examples/README.md``)へのリンクと本数。
    ★2026-10-11 まで PoC しか載せておらず、「生成 AI の画像の文字を直す」(fix-text-in-images)
    のような**PoC でない機能は案内ページから辿れなかった**(ユーザー指摘)。
-4. ぜんぶ見る —— ``all`` の全部を群ごとの ``<details>``(閉じた状態)に。本数は生成時に数える。
-   ★Chrome は閉じた ``<details>`` の中の ``loading="lazy"`` の画像も取りに行く(2026-10-11 に
-   手元の HTTP サーバのログで確認)。だからここのサムネイルは ``data-src`` に置き、開いたときに
-   小さな JS で ``src`` へ移す。JS が無ければサムネイルは出ないが、タイルの文字とリンクは働き、
-   ギャラリーのページへの案内を ``<noscript>`` で出す。
+4. ぜんぶ見る —— おまけページの冒頭で ``all`` の全部を群ごとの ``<details>`` に置く。
+   最初の群だけを開き、全画像は寸法つきの通常の ``loading="lazy"`` 画像にして、JS 無しでも読める。
+   See everything — put every ``all`` item at the top of the extras page, open only the first group,
+   and use ordinary sized lazy images that work without JavaScript.
 4. 見どころの説明と、真値に対する数字。5. Fullseye とは / 試す / リンク / 論文情報(畳む)。
 
 サムネイルは ``tools/gen_view2026_thumbs.py`` が作る。
@@ -68,6 +69,7 @@ DOCS = ROOT / "docs"
 BASE = DOCS / "view2026"
 DATA = BASE / "exhibits.json"
 STORY_DATA = BASE / "story_gifs.json"
+YOUTUBE_DATA = BASE / "youtube_videos.json"
 GH_EXAMPLE = "%s/blob/master/examples/%s.py"
 QIITA = "https://qiita.com/furuse-kazufumi/items/"
 C_API_DOC_URL = "https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md"
@@ -82,7 +84,7 @@ def c_api_callable_count() -> int:
         raise ValueError("C_API_OPS.json: n_callable does not match the per-op rows")
     return n
 JA_MARK = "_(ja)_"                     # tools/i18n_status.py の印と同じ
-PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+JA_MARK_HTML = "<em>(ja)</em>"         # 生の HTML の塊の中(Markdown が効かず、上の印が記号のまま出る所)で使う同じ印
 STORIES = json.loads(STORY_DATA.read_text(encoding="utf-8"))["entries"] if STORY_DATA.is_file() else {}
 _KANA = re.compile(r"[぀-ヿ]")
 _GARBLE = re.compile(r"\ufffd|\?{3,}|(?<=\d)\?(?=\d)")
@@ -100,6 +102,8 @@ STYLE = """<style>
 @media (min-width: 600px) { .vg { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vg.vs { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .vg { grid-template-columns: repeat(4, minmax(0, 1fr)); } .vg.vs { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .vg a, .vser a { display: block; position: relative; text-decoration: none; color: inherit; }
+.vg a[id] { scroll-margin-top: 12px; }
+.vg a[id]:target { outline: 3px solid #F5A524; outline-offset: 2px; border-radius: 6px; }
 .vg img { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; background: #222; }
 .vg picture { display: block; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 6px; background: #fff; }
 .vg picture img { height: 100%; aspect-ratio: auto; object-fit: contain; border-radius: 0; background: #fff; }
@@ -143,17 +147,14 @@ li, p, code { overflow-wrap: anywhere; }
 }
 </style>"""
 
-#: 「ぜんぶ見る」の群を開いたときに data-src を src へ移す(全ページ)。無くても読める。
-LAZY = """<script>
-document.querySelectorAll("details.vall").forEach(function (d) {
-  d.addEventListener("toggle", function () {
-    if (!d.open) return;
-    d.querySelectorAll("img[data-src]").forEach(function (i) {
-      i.src = i.getAttribute("data-src"); i.removeAttribute("data-src");
-    });
-  });
-});
-</script>"""
+#: おまけページだけで使う目次と詳細図。 / Contents and detail images used only on the extras page.
+MORE_STYLE = """<style>
+.vtoc { font-size: 14px; line-height: 1.8; margin: 8px 0 12px; }
+.vcredit { font-size: 12px; line-height: 1.6; color: #57606a; }
+.vmc details { border-top: 1px solid #d0d7de; padding-top: 4px; }
+.vmc details > summary { font-weight: 600; }
+.vyt span small { color: #57606a; }
+</style>"""
 
 #: ja の入口ページだけに置く。初回の訪問で、ブラウザの言語が ja 以外の言語なら 1 度だけそのページへ送る。
 #: サイト内から来た(言語の切り替えを押した)ときと、2 回目以降は送らない。JS が無くても全部読める。
@@ -230,10 +231,11 @@ def _media_rel(d: dict, e: dict) -> str:
 
 def _representative_img(d: dict, e: dict, lang: str, up: str, docs: str,
                         width: int, lazy_all: bool = False, alt: str | None = None,
-                        native_lazy: bool = False) -> str:
-    """台帳に GIF があればそれを使い、動きを減らす環境では元の代表図に戻す。"""
+                        still_only: bool = False) -> str:
+    """台帳に GIF があればそれを使い、動きを減らす環境では元の代表図に戻す。
+    ``still_only``(「ぜんぶ見る」の一覧)は GIF を使わず、小さな静止画 ``thumbs/all/<id>.jpg`` だけを返す。"""
     story = STORIES.get(e["id"], {})
-    if story.get("status") == "gif":
+    if story.get("status") == "gif" and not still_only:
         label_lang = "ja" if lang == "ja" else "en"
         gif = docs + story["variants"][label_lang]["path"]
         # 英語版の GIF は日本語の文字の無いコマで組むことがあるので、減速時の静止画も言語ごと(2026-11-23)。
@@ -243,12 +245,9 @@ def _representative_img(d: dict, e: dict, lang: str, up: str, docs: str,
                 '<img src="%s" alt="%s" loading="lazy" width="%d" height="%d"></picture>'
                 % (still, gif, alt, width, width))
     alt = (alt if alt is not None else e["label"][lang]).replace('"', "&quot;")
-    if lazy_all and native_lazy:    # 開いたままの一覧: 押さなくても、画面に近づけば読み込まれる
+    if lazy_all:
         return '<img src="%sthumbs/all/%s.jpg" alt="%s" loading="lazy" width="%d" height="%d">' % (
             up, e["id"], alt, width, width)
-    if lazy_all:
-        return '<img src="%s" data-src="%sthumbs/all/%s.jpg" alt="%s" width="%d" height="%d">' % (
-            PIXEL, up, e["id"], alt, width, width)
     return '<img src="%sthumbs/%s.jpg" alt="%s" loading="lazy" width="%d" height="%d">' % (
         up, e["id"], alt, width, width)
 
@@ -420,6 +419,10 @@ def validate(d: dict) -> list[str]:
                                (pid, youtube_lang, url))
         if e["category"] not in cats:
             bad.append("%s: category %r が categories に無い" % (pid, e["category"]))
+        for detail in e.get("detail_media", []):
+            full("%s.detail_media.%s" % (pid, detail.get("path", "?")), detail.get("label", {}))
+            if not (DOCS / detail.get("path", "")).is_file():
+                bad.append("%s: 詳細図が無い (%s)" % (pid, detail.get("path", "")))
         checks = [(DOCS / _media_rel(d, e), "図"), (BASE / "thumbs" / (pid + ".jpg"), "サムネイル")]
         if "source_url" not in e:
             checks.append((ROOT / "examples" / (pid + ".py"), "例のスクリプト"))
@@ -453,6 +456,25 @@ def validate(d: dict) -> list[str]:
                 if got != ref:
                     bad.append("%s [%s]: 数の並びが日本語と違う(日本語のみ %s / %s のみ %s)" % (
                         pid, l, sorted((ref - got).elements()), l, sorted((got - ref).elements())))
+
+    card_rows = d.get("business_cards", [])
+    if [row.get("position") for row in card_rows] != list(range(1, 13)):
+        bad.append("business_cards は名刺の順に 1〜12 の 12 件でなければならない")
+    exhibit_ids = set(ids)
+    all_ids = {e["id"] for e in d["all"]}
+    for row in card_rows:
+        if not row.get("published"):
+            if not str(row.get("reason_ja", "")).strip():
+                bad.append("business_cards.%s: 非公開理由が無い" % row.get("position"))
+            continue
+        target = row.get("target_id")
+        if target not in exhibit_ids | all_ids:
+            bad.append("business_cards.%s: リンク先 id が無い (%s)" % (row.get("position"), target))
+        if not str(row.get("target_anchor", "")).strip():
+            bad.append("business_cards.%s: リンク先 anchor が無い" % row.get("position"))
+        thumb = DOCS / row.get("thumb_path", "")
+        if not thumb.is_file():
+            bad.append("business_cards.%s: サムネイルが無い (%s)" % (row.get("position"), row.get("thumb_path", "")))
 
     for s in d["series"]:
         full("series.%s.label" % s["id"], s["label"])
@@ -499,6 +521,7 @@ def validate(d: dict) -> list[str]:
     missing = sorted({x["id"] for x in src["exhibits"]} - set(aids))
     if missing:
         bad.append("%s の展示が all に無い(%d 本): %s" % (d["all_source"], len(missing), missing[:10]))
+    bad += validate_youtube(d, load_youtube_data())
     return bad
 
 
@@ -647,6 +670,25 @@ MAIN_TEXT = {
         "viewers_more": "Essayez par vous-même (autres)",
     },
 }
+
+VIDEO_TEXT = {
+    "ja": ("動画で見る", "YouTube で見る", "チャンネルを見る"),
+    "en": ("Watch the videos", "Watch on YouTube", "Visit the channel"),
+    "zh": ("观看视频", "在 YouTube 观看", "查看频道"),
+    "tw": ("觀看影片", "在 YouTube 觀看", "查看頻道"),
+    "ko": ("동영상으로 보기", "YouTube에서 보기", "채널 보기"),
+    "de": ("Videos ansehen", "Auf YouTube ansehen", "Zum Kanal"),
+    "hi": ("वीडियो देखें", "YouTube पर देखें", "चैनल देखें"),
+    "fr": ("Voir les vidéos", "Voir sur YouTube", "Voir la chaîne"),
+}
+
+# 「できること」の各まとまりに、その機能を使う既存展示を1枚だけ添える。順は capabilities.categories と同じ。
+# One existing exhibit using each capability family; order matches capabilities.categories.
+CAPABILITY_EXHIBITS = (
+    "poc_surface_defect_classifiers", "poc_telecentric_metrology", "poc_polarization_specular",
+    "poc_industrial_oct", "poc_real_walnut_cbct", "poc_ai_built_inspection_scored",
+    "driving_evolution", "poc_optics_drawings",
+)
 #: 場を掃引する動く 3-D(field_viewers)を「触って見る」の先頭に置く言語。ビューアの HTML がこの 2 言語だけなので、ほかの言語には置かない。
 FIELD_VIEWER_LANGS = ("ja", "en")
 #: 英語と同じ文でも「未翻訳」と扱わない原文の言語。
@@ -746,6 +788,379 @@ def youtube_url_for(e: dict, lang: str) -> str:
     return value.get(lang) or value.get("en", "")
 
 
+# --------------------------------------------------------------------------- #
+# 「AI に相談する」(2026-11-29、作者: 「fullseyeのページにAIによる相談機能をつけたらどうかな」→ 簡易版)
+# --------------------------------------------------------------------------- #
+# サーバーを持たない版。来場者が課題を書くと、**来場者自身の AI**(ChatGPT / Claude)に渡す相談文を作る。
+# ・書いた文はこのサイトへ送らない(鍵も裏側も無い。API の費用と不正利用の心配が無い)。
+# ・主な動作は「相談文をコピーして AI を開く」。ChatGPT の ``?q=`` は利用者の報告で動くだけの非公式の
+#   仕組み(公式の文書が無い)なので補助。Claude も ``claude.ai/new?q=`` で入力欄に文が入る(作者が 11/29 に確認。送信は来場者が押す)。
+# ・相談文は、用途から引く索引(CAPABILITIES)と op の索引を読ませ、文書に無いことは無いと答えさせる。
+#   答えの質は来場者側の AI しだいで、こちらでは保証できない(欄の下に書く)。
+# ★入力した文を DOM に HTML として入れない(textContent / value / href だけ)。
+# ・置き方(作者 11/29): 「あくまで親切になるように補助的に置いておくものなので、あまりページに大きく占めない様に。
+#   ?マークのアイコンとかで置いておけばいい」→ 右下に固定した丸い ? だけ。押したときだけ欄が開く(``<details>``)。
+# ・Perplexity(作者 11/29: 「perplexityに送るとかも有るのかね?」): Web を検索して出典つきで答える作りで、この用途に
+#   合う。``/search?q=`` は検索エンジンとして登録する入口(解説記事に載る形。公式の文書は見つけていない)。
+# ・選び方(作者 11/29): 「相談の欄でどのAIで聞くか選べればいい」→ 欄の中で AI を 1 つ選び、ボタンは「相談する」1 つ。
+# ・アイコン(作者 11/29): 「fullseyeのアイコンをベースに?マークアイコンを作れば良い」→ 的(濃紺の地・ティールの輪・
+#   アンバーの輪。色は assets/make_icon.py と同じ)の中心の点を ? に替えた絵を、インライン SVG で描く(画像を足さない)。
+ASK_QUESTION_MAX = 300      # 欄に書ける字数
+ASK_URL_QUESTION_MAX = 200  # ``?q=`` に載せる課題の字数(URL が長くなりすぎない)
+ASK_SITE = "https://furuse.work/"
+#: 相談文の中の名乗り(作者 11/29: 「fullseyeの質問だと認識されるのだろうか?」)。Fullseye は新しい名前で、AI が
+#: 元から知っている見込みは低い。URL を読まずに検索へ回った場合でも正しいプロジェクトに行き着くよう、
+#: 公式サイトに加えて GitHub のリポジトリ名と PyPI の名前を書く(言語によらない書き方)。
+ASK_IDENT = ASK_SITE + " · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye"
+#: 言語 → (用途別の索引, op の索引)。訳の無い言語は英語版。
+ASK_DOCS = {
+    "ja": ("CAPABILITIES.html", "ops/INDEX.html"),
+    "en": ("CAPABILITIES.en.html", "ops/INDEX.en.html"),
+    "zh": ("CAPABILITIES.en.html", "ops/INDEX.zh.html"),
+    "tw": ("CAPABILITIES.en.html", "ops/INDEX.tw.html"),
+    "ko": ("CAPABILITIES.en.html", "ops/INDEX.ko.html"),
+    "de": ("CAPABILITIES.en.html", "ops/INDEX.de.html"),
+    "hi": ("CAPABILITIES.en.html", "ops/INDEX.hi.html"),
+    "fr": ("CAPABILITIES.en.html", "ops/INDEX.en.html"),
+}
+ASK_TEXT = {
+    "ja": {
+        "h": "AI に相談する",
+        "lead": "やりたい検査や計測を書くと、お使いの AI(Perplexity・ChatGPT など)が Fullseye の文書を読んで、op の組み合わせを答えます。",
+        "label": "相談したい課題",
+        "ph": "例: 光沢のある金属部品の細い傷を見つけたい",
+        "copy": "相談文をコピー", "ai": "どの AI で聞きますか", "go": "相談する",
+        "note": "書いた文は、押したときに選んだ AI のサービスへ渡ります(このサイトには送られません)。答えは文書で確かめてください。",
+        "empty": "先に、相談したいことを書いてください。",
+        "copied": "相談文をコピーしました。開いた AI に質問が入っていなければ、貼り付けてください。",
+        "failed": "コピーできませんでした。下の文を選んで写してください。",
+        "prompt": ("画像処理ライブラリ Fullseye({site})で、次の課題にどう取り組めるかを教えてください。\n課題: {{q}}\n\n"
+                   "用途別の索引 {cap} と op の索引 {ops} を読み、そこに書かれている内容だけを根拠に、"
+                   "(1) 使う op の組み合わせと順番、(2) 限界と注意、(3) 参考にしたページの URL を答えてください。"
+                   "文書に無いことは「文書に無い」と答え、op の名前を推測で作らないでください。日本語で答えてください。"),
+    },
+    "en": {
+        "h": "Ask an AI",
+        "lead": "Describe the inspection or measurement you need. Your own AI assistant (Perplexity, ChatGPT and the like) reads the Fullseye docs and suggests which operators to chain.",
+        "label": "What you want to do",
+        "ph": "Example: find fine scratches on a glossy metal part",
+        "copy": "Copy the question", "ai": "Which AI to ask", "go": "Ask",
+        "note": "What you type goes to the AI service you choose when you press the button (nothing is sent to this site). Check the answer against the docs.",
+        "empty": "Write what you want to do first.",
+        "copied": "Question copied. If the assistant that opened does not show it, paste it in.",
+        "failed": "Could not copy. Select the text below and copy it.",
+        "prompt": ("How can I approach the following task with Fullseye, an image-processing library ({site})?\nTask: {{q}}\n\n"
+                   "Read the capability index {cap} and the operator index {ops}, and answer only from what they say: "
+                   "(1) which operators to chain, in order, (2) limits and caveats, (3) the URLs of the pages you used. "
+                   "If the docs do not cover it, say so; do not invent operator names. Answer in English."),
+    },
+    "zh": {
+        "h": "向 AI 咨询",
+        "lead": "写下您想做的检测或测量,您自己的 AI 助手(如 Perplexity、ChatGPT)会阅读 Fullseye 文档,并给出算子的组合。",
+        "label": "想咨询的课题",
+        "ph": "例:想在有光泽的金属零件上找出细小划痕",
+        "copy": "复制咨询内容", "ai": "选择要咨询的 AI", "go": "咨询",
+        "note": "您输入的内容会在点击时发送给所选的 AI 服务(不会发送到本站)。回答请对照文档确认。",
+        "empty": "请先写下想咨询的内容。",
+        "copied": "已复制咨询内容。若打开的 AI 中没有显示问题,请粘贴。",
+        "failed": "无法复制。请选中下面的文字手动复制。",
+        "prompt": ("请告诉我如何用图像处理库 Fullseye({site})解决下面的问题。\n问题:{{q}}\n\n"
+                   "请阅读按用途整理的索引 {cap} 和算子索引 {ops} 。请只依据其中的内容回答:"
+                   "(1) 使用的算子组合及顺序,(2) 局限与注意事项,(3) 参考页面的 URL。"
+                   "文档中没有的内容请回答“文档中没有”,不要臆造算子名称。请用简体中文回答。"),
+    },
+    "tw": {
+        "h": "向 AI 諮詢",
+        "lead": "寫下您想做的檢測或量測,您自己的 AI 助理(如 Perplexity、ChatGPT)會閱讀 Fullseye 文件,並給出運算子的組合。",
+        "label": "想諮詢的課題",
+        "ph": "例:想在有光澤的金屬零件上找出細小刮痕",
+        "copy": "複製諮詢內容", "ai": "選擇要諮詢的 AI", "go": "諮詢",
+        "note": "您輸入的內容會在點選時傳送給所選的 AI 服務(不會傳送到本站)。回答請對照文件確認。",
+        "empty": "請先寫下想諮詢的內容。",
+        "copied": "已複製諮詢內容。若開啟的 AI 中沒有顯示問題,請貼上。",
+        "failed": "無法複製。請選取下方文字手動複製。",
+        "prompt": ("請告訴我如何用影像處理函式庫 Fullseye({site})解決下面的問題。\n問題:{{q}}\n\n"
+                   "請閱讀依用途整理的索引 {cap} 與運算子索引 {ops} 。請只依據其中的內容回答:"
+                   "(1) 使用的運算子組合與順序,(2) 限制與注意事項,(3) 參考頁面的 URL。"
+                   "文件中沒有的內容請回答「文件中沒有」,不要自行編造運算子名稱。請用繁體中文回答。"),
+    },
+    "ko": {
+        "h": "AI에게 상담하기",
+        "lead": "하고 싶은 검사나 계측을 적으면, 사용 중인 AI(Perplexity, ChatGPT 등)가 Fullseye 문서를 읽고 연산자 조합을 답합니다.",
+        "label": "상담할 과제",
+        "ph": "예: 광택 있는 금속 부품의 가는 흠집을 찾고 싶다",
+        "copy": "상담 문장 복사", "ai": "어느 AI에게 물을까요", "go": "상담하기",
+        "note": "입력한 내용은 버튼을 누를 때 선택한 AI 서비스로 전달됩니다(이 사이트로는 전송되지 않습니다). 답은 문서로 확인해 주세요.",
+        "empty": "먼저 상담할 내용을 적어 주세요.",
+        "copied": "상담 문장을 복사했습니다. 열린 AI에 질문이 들어 있지 않으면 붙여 넣으세요.",
+        "failed": "복사하지 못했습니다. 아래 문장을 선택해 복사하세요.",
+        "prompt": ("이미지 처리 라이브러리 Fullseye({site})로 다음 과제를 어떻게 풀 수 있는지 알려 주세요.\n과제: {{q}}\n\n"
+                   "용도별 색인 {cap} 과 연산자 색인 {ops} 을 읽고, 거기에 적힌 내용만을 근거로 "
+                   "(1) 사용할 연산자 조합과 순서, (2) 한계와 주의점, (3) 참고한 페이지의 URL을 답해 주세요. "
+                   "문서에 없는 내용은 '문서에 없음'이라고 답하고, 연산자 이름을 지어내지 마세요. 한국어로 답해 주세요."),
+    },
+    "de": {
+        "h": "Eine KI fragen",
+        "lead": "Beschreiben Sie die Prüfung oder Messung, die Sie brauchen. Ihr eigener KI-Assistent (Perplexity, ChatGPT o. Ä.) liest die Fullseye-Dokumentation und schlägt eine Operatorkette vor.",
+        "label": "Ihre Aufgabe",
+        "ph": "Beispiel: feine Kratzer auf einem glänzenden Metallteil finden",
+        "copy": "Frage kopieren", "ai": "Welche KI fragen", "go": "Fragen",
+        "note": "Ihre Eingabe geht beim Klick an den gewählten KI-Dienst (nicht an diese Website). Bitte die Antwort anhand der Dokumentation prüfen.",
+        "empty": "Bitte zuerst die Aufgabe beschreiben.",
+        "copied": "Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint, bitte einfügen.",
+        "failed": "Kopieren nicht möglich. Bitte den Text unten markieren und kopieren.",
+        "prompt": ("Wie kann ich die folgende Aufgabe mit der Bildverarbeitungsbibliothek Fullseye ({site}) angehen?\nAufgabe: {{q}}\n\n"
+                   "Lies den Anwendungsindex {cap} und den Operatorindex {ops} und antworte nur auf dieser Grundlage: "
+                   "(1) welche Operatoren in welcher Reihenfolge, (2) Grenzen und Hinweise, (3) die URLs der verwendeten Seiten. "
+                   "Wenn die Dokumentation etwas nicht abdeckt, sag das; erfinde keine Operatornamen. Antworte auf Deutsch."),
+    },
+    "hi": {
+        "h": "AI से पूछें",
+        "lead": "जो निरीक्षण या मापन करना है वह लिखें। आपका अपना AI सहायक (Perplexity, ChatGPT आदि) Fullseye के दस्तावेज़ पढ़कर ऑपरेटरों का क्रम सुझाएगा।",
+        "label": "आप क्या करना चाहते हैं",
+        "ph": "उदाहरण: चमकदार धातु के पुर्ज़े पर बारीक खरोंच ढूँढनी है",
+        "copy": "प्रश्न कॉपी करें", "ai": "किस AI से पूछें", "go": "पूछें",
+        "note": "आपका लिखा हुआ बटन दबाने पर चुनी हुई AI सेवा को जाता है (इस साइट को नहीं भेजा जाता)। उत्तर को दस्तावेज़ों से जाँच लें।",
+        "empty": "पहले लिखें कि आप क्या करना चाहते हैं।",
+        "copied": "प्रश्न कॉपी हो गया। खुले हुए AI सहायक में प्रश्न न दिखे तो पेस्ट करें।",
+        "failed": "कॉपी नहीं हो सका। नीचे का पाठ चुनकर कॉपी करें।",
+        "prompt": ("इमेज प्रोसेसिंग लाइब्रेरी Fullseye ({site}) से नीचे दिया गया काम कैसे किया जा सकता है, बताइए।\nकाम: {{q}}\n\n"
+                   "उपयोग के अनुसार बनी सूची {cap} और ऑपरेटर सूची {ops} पढ़ें और केवल उन्हीं के आधार पर उत्तर दें: "
+                   "(1) कौन-से ऑपरेटर किस क्रम में, (2) सीमाएँ और सावधानियाँ, (3) जिन पन्नों का उपयोग किया उनके URL। "
+                   "जो दस्तावेज़ों में नहीं है उसके लिए कहें कि 'दस्तावेज़ों में नहीं है'; ऑपरेटर के नाम गढ़ें नहीं। हिंदी में उत्तर दें।"),
+    },
+    "fr": {
+        "h": "Demander à une IA",
+        "lead": "Décrivez le contrôle ou la mesure à réaliser. Votre propre assistant IA (Perplexity, ChatGPT, etc.) lit la documentation de Fullseye et propose un enchaînement d’opérateurs.",
+        "label": "Ce que vous voulez faire",
+        "ph": "Exemple : trouver de fines rayures sur une pièce métallique brillante",
+        "copy": "Copier la question", "ai": "Quelle IA interroger", "go": "Demander",
+        "note": "Ce que vous saisissez est transmis, au clic, au service d’IA choisi (rien n’est envoyé à ce site). Vérifiez la réponse dans la documentation.",
+        "empty": "Décrivez d’abord ce que vous voulez faire.",
+        "copied": "Question copiée. Si elle n’apparaît pas dans l’assistant ouvert, collez-la.",
+        "failed": "Copie impossible. Sélectionnez le texte ci-dessous et copiez-le.",
+        "prompt": ("Comment aborder la tâche suivante avec Fullseye, une bibliothèque de traitement d’images ({site}) ?\nTâche : {{q}}\n\n"
+                   "Lisez l’index par usage {cap} et l’index des opérateurs {ops}, et répondez uniquement à partir de leur contenu : "
+                   "(1) quels opérateurs enchaîner et dans quel ordre, (2) limites et précautions, (3) les URL des pages utilisées. "
+                   "Si la documentation ne couvre pas un point, dites-le ; n’inventez pas de noms d’opérateurs. Répondez en français."),
+    },
+}
+ASK_SERVICES = (
+    # (選ぶ値, 欄に出す名前, 入口, 課題を載せて開く URL の頭 —— 無ければ載せない = 貼り付けてもらう)
+    # どれも非公式の入口(公式の文書が在るのは Claude のデスクトップ版の深いリンクだけ)。効かなくなっても、
+    # 相談文はコピーしてあるので貼り付ければ使える。Claude は入力欄に文が入るだけで、送信は来場者が押す。
+    ("pplx", "Perplexity", "https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="),
+    ("gpt", "ChatGPT", "https://chatgpt.com/", "https://chatgpt.com/?q="),
+    ("claude", "Claude", "https://claude.ai/new", "https://claude.ai/new?q="),
+)
+#: 的の色(assets/make_icon.py と同じ値。tests/test_view2026_ask_2026_11_29.py が突き合わせる)。
+ASK_ICON_COLORS = {"navy": "#0D2039", "teal": "#14B8A6", "amber": "#F5A524", "pale": "#FFF3D6"}
+ASK_ICON = ('<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false">'
+            '<circle cx="24" cy="24" r="24" fill="%(navy)s"/>'
+            '<circle cx="24" cy="24" r="20" fill="none" stroke="%(teal)s" stroke-width="5"/>'
+            '<circle cx="24" cy="24" r="14.2" fill="none" stroke="%(amber)s" stroke-width="3.2"/>'
+            '<circle cx="24" cy="24" r="10.6" fill="%(pale)s"/>'
+            '<text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" '
+            'font-size="18" font-weight="700" fill="%(navy)s">?</text></svg>') % ASK_ICON_COLORS
+ASK_STYLE = """<style>
+.vask{position:fixed;right:14px;bottom:14px;z-index:30}
+body{padding-bottom:72px}
+.vask>summary{list-style:none;display:block;width:48px;height:48px;border-radius:50%;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);user-select:none}
+.vask>summary::-webkit-details-marker{display:none}
+.vask>summary svg{display:block}
+.vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 86px);overflow-y:auto;box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
+.vask-p p{margin:0 0 6px}
+.vask-p textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
+.vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.vask-b button,.vask-b a{font:inherit;line-height:1.2;padding:8px 12px;border:1px solid #0D2039;border-radius:6px;background:#fff;color:#0D2039;text-decoration:none;cursor:pointer}
+.vask-b a{background:#0D2039;color:#fff;font-weight:700}
+.vask-p .vask-k{margin:8px 0 2px;font-size:12px;color:#57606a}
+.vask-p .vask-m{min-height:1.2em;color:#1a7f37}
+.vask-p .vask-e{color:#9a6700}
+.vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
+@media print{.vask{display:none}}
+</style>"""
+ASK_SCRIPT = """<script>
+(function () {
+  var box = document.getElementById("vask");
+  if (!box) { return; }
+  var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
+  var go = document.getElementById("vask-go");
+  var SERVICES = {%(services)s};
+  function chosen() {
+    var r = box.querySelector('input[name="vask-ai"]:checked');
+    return SERVICES[r ? r.value : ""] || SERVICES["%(first)s"];
+  }
+  function text(max) {
+    var t = (q.value || "").replace(/\\s+/g, " ").trim();
+    if (!t) { return ""; }
+    if (max && t.length > max) { t = t.slice(0, max).replace(/[\\uD800-\\uDBFF]$/, "") + "\\u2026"; }
+    return box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+  }
+  function say(key) {
+    msg.textContent = key ? (box.getAttribute("data-" + key) || "") : "";
+    msg.className = key && key !== "copied" ? "vask-m vask-e" : "vask-m";
+  }
+  function legacy(s) {
+    var ta = document.createElement("textarea"), ok = false;
+    ta.value = s; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copy(s) {
+    var done = function (ok) {
+      say(ok ? "copied" : "failed");
+      out.hidden = ok;
+      if (!ok) { out.value = s; out.focus(); out.select(); }
+      return ok;
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(s).then(function () { return done(true); }, function () { return done(legacy(s)); });
+    }
+    return Promise.resolve(done(legacy(s)));
+  }
+  function need(ev) {
+    var s = text(0);
+    if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
+    return s;
+  }
+  document.getElementById("vask-copy").addEventListener("click", function () {
+    var s = need(null);
+    if (s) { copy(s); }
+  });
+  go.addEventListener("click", function (ev) {
+    var s = need(ev), row = chosen();
+    if (!s) { go.href = row[0]; return; }
+    go.href = row[1] ? row[1] + encodeURIComponent(text(%(url_max)d)) : row[0];
+    copy(s);
+  });
+  box.addEventListener("change", function () { go.href = chosen()[0]; });
+  box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || !box.open) { return; }
+    box.open = false;
+    var s = box.querySelector("summary");
+    if (s && s.focus) { s.focus(); }
+  });
+})();
+</script>"""
+
+
+def ask_prompt(lang: str) -> str:
+    """相談文のひな形(``{q}`` に来場者の課題が入る)。 / The consultation prompt template for *lang*."""
+    cap, ops = ASK_DOCS[lang]
+    return ASK_TEXT[lang]["prompt"].format(site=ASK_IDENT, cap=ASK_SITE + cap, ops=ASK_SITE + ops)
+
+
+def _attr(text: str) -> str:
+    """属性値。改行は ``&#10;``(HTML の塊の中に空行を作ると、kramdown が塊をそこで切る)。"""
+    return html.escape(text, quote=True).replace("\n", "&#10;")
+
+
+def _ask_block(lang: str) -> list[str]:
+    """右下の「?」(押すと「AI に相談する」の欄が開く)。サーバー無し: 来場者自身の AI に渡す相談文を作るだけ。"""
+    t = ASK_TEXT[lang]
+    first = ASK_SERVICES[0]
+    radios = "".join('<label><input type="radio" name="vask-ai" value="%s"%s> %s</label>'
+                     % (key, " checked" if key == first[0] else "", name) for key, name, _href, _q in ASK_SERVICES)
+    services = ", ".join('"%s": ["%s", "%s"]' % (key, href, q) for key, _name, href, q in ASK_SERVICES)
+    return [
+        '<details class="vask" id="vask" data-prompt="%s" data-empty="%s" data-copied="%s" data-failed="%s">'
+        % (_attr(ask_prompt(lang)), _attr(t["empty"]), _attr(t["copied"]), _attr(t["failed"])),
+        '<summary title="%s" aria-label="%s">%s</summary>' % (_attr(t["h"]), _attr(t["h"]), ASK_ICON),
+        '<div class="vask-p">',
+        "<p><b>%s</b></p>" % html.escape(t["h"]),
+        "<p>%s</p>" % html.escape(t["lead"]),
+        '<textarea id="vask-q" rows="3" maxlength="%d" placeholder="%s" aria-label="%s"></textarea>'
+        % (ASK_QUESTION_MAX, _attr(t["ph"]), _attr(t["label"])),
+        '<p class="vask-k" id="vask-ai-label">%s</p>' % html.escape(t["ai"]),
+        '<div class="vask-s" role="radiogroup" aria-labelledby="vask-ai-label">%s</div>' % radios,
+        '<div class="vask-b"><a id="vask-go" href="%s" target="_blank" rel="noopener">%s</a>'
+        '<button type="button" id="vask-copy">%s</button></div>'
+        % (first[2], html.escape(t["go"]), html.escape(t["copy"])),
+        '<p id="vask-msg" class="vask-m" role="status" aria-live="polite"></p>',
+        '<textarea id="vask-out" rows="4" readonly hidden aria-label="%s"></textarea>' % _attr(t["copy"]),
+        '<p class="vask-n">%s</p>' % html.escape(t["note"]),
+        "</div>",
+        "</details>",
+        "",
+        ASK_SCRIPT % {"url_max": ASK_URL_QUESTION_MAX, "services": services, "first": first[0]},
+        "",
+    ]
+
+
+def load_youtube_data(path: Path = YOUTUBE_DATA) -> dict:
+    """公開動画の実測台帳を読む。 / Load the measured public-video ledger."""
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def validate_youtube(d: dict, ledger: dict) -> list[str]:
+    """展示URLと公開動画台帳が1本も漏れず対応するか検める。 / Validate exhibit-to-video coverage."""
+    bad: list[str] = []
+    rows = ledger.get("videos", [])
+    by_url = {row.get("url"): row for row in rows}
+    urls: set[str] = set()
+    exhibits = {e["id"]: e for e in d["exhibits"]}
+    for e in d["exhibits"]:
+        value = e.get("youtube_url", "")
+        urls.update(u for u in ([value] if isinstance(value, str) else value.values()) if u)
+    if len(by_url) != len(rows):
+        bad.append("youtube_videos.json: url が重複している")
+    if set(by_url) != urls:
+        bad.append("youtube_videos.json と exhibits.json の動画URLが違う(台帳のみ %s / 展示のみ %s)" %
+                   (sorted(set(by_url) - urls), sorted(urls - set(by_url))))
+    if not YOUTUBE_URL_RE.fullmatch(str(ledger.get("channel_url", ""))):
+        # チャンネルURLは動画URLとは形が違うので、https://www.youtube.com/ だけを別に見る。
+        if not re.fullmatch(r"https://www\.youtube\.com/@[A-Za-z0-9_.-]+", str(ledger.get("channel_url", ""))):
+            bad.append("youtube_videos.json: channel_url が YouTube のチャンネルURLでない")
+    for url, row in by_url.items():
+        if row.get("exhibit_id") not in exhibits:
+            bad.append("youtube_videos.json: exhibit_id が展示に無い: %s" % row.get("exhibit_id"))
+        if not str(row.get("title", "")).strip():
+            bad.append("youtube_videos.json: 題が空: %s" % url)
+        if not isinstance(row.get("duration_seconds"), int) or row["duration_seconds"] < 1:
+            bad.append("youtube_videos.json: 長さが正の秒数でない: %s" % url)
+        if row.get("language") not in ("all", "ja", "en"):
+            bad.append("youtube_videos.json: language は all/ja/en: %s" % url)
+    return bad
+
+
+def youtube_video_for(e: dict, lang: str, ledger: dict) -> dict | None:
+    """その言語で展示から開く公開動画の実測行。 / Measured video selected for an exhibit and language."""
+    url = youtube_url_for(e, lang)
+    return next((row for row in ledger["videos"] if row["url"] == url), None) if url else None
+
+
+def _duration(seconds: int) -> str:
+    """実測秒数を m:ss へ整形する。 / Format measured seconds as m:ss."""
+    return "%d:%02d" % divmod(seconds, 60)
+
+
+def _youtube_block(d: dict, lang: str, up: str, docs: str, ledger: dict) -> list[str]:
+    """表紙の、埋め込みを使わない公開動画カード。 / Non-embedded public-video cards for the cover."""
+    heading, watch, channel = VIDEO_TEXT[lang]
+    by_id = {e["id"]: e for e in d["exhibits"]}
+    selected: list[tuple[dict, dict]] = []
+    for row in ledger["videos"]:
+        e = by_id[row["exhibit_id"]]
+        if youtube_url_for(e, lang) == row["url"]:
+            selected.append((row, e))
+    out = ["## " + heading, "", '<div class="vg vyt">']
+    for row, e in selected:
+        image = _representative_img(d, e, lang, up, docs, 320, alt=row["title"])
+        title = html.escape(row["title"]) + (" " + JA_MARK_HTML if lang != "ja" and _KANA.search(row["title"]) else "")
+        out.append('<a class="vyt-link" href="%s" target="_blank" rel="noopener">%s<b>&#9654;</b>'
+                   '<span>%s<br><small>%s · %s</small></span></a>' %
+                   (row["url"], image, title, _duration(row["duration_seconds"]), watch))
+    out += ["</div>", "", '<p><a href="%s" target="_blank" rel="noopener">%s</a></p>' %
+            (ledger["channel_url"], channel), ""]
+    return out
+
+
 def _media_fn(d: dict, lang: str, docs: str):
     """タイルと行のリンク先。YouTube に本編があればそこへ、動く 3-D の HTML はそのページの言語で開く。"""
     def media(e):
@@ -801,7 +1216,10 @@ _CODE_SKIP = re.compile(r"(`[^`]*`|\]\([^)]*\)|https?://\S+)")
 def _code_md(text: str) -> str:
     """Markdown の文の中のコードらしい語を `...` で囲む(既に囲ってある所・リンク先・URL は触らない)。"""
     parts = _CODE_SKIP.split(text)
-    return "".join(p if i % 2 else _CODE_WORD.sub(lambda m: "`%s`" % m.group(0), p) for i, p in enumerate(parts))
+    # ★地の文の | は \| にする。kramdown(GFM)は | を含む行を表として読み、絶対値の縦棒(|m|)が消える
+    # (2026-11-29 の独立レビュー: 「くわしく」の 11 展示が表に化けていた)。コードの印の中・リンク先・URL は触らない。
+    return "".join(p if i % 2 else _CODE_WORD.sub(lambda m: "`%s`" % m.group(0), p.replace("|", "\\|"))
+                   for i, p in enumerate(parts))
 
 
 def _code_html(escaped: str) -> str:
@@ -831,10 +1249,12 @@ def _card(d: dict, e: dict, lang: str, up: str, docs: str, media, body: str, lab
     ``badge`` はタイル(画像)の左下に重ねる短い印(本ページでは真値の種類)。"""
     lab = label or e["label"][lang]
     url = media(e)
+    attrs = ' target="_blank" rel="noopener"' if YOUTUBE_URL_RE.fullmatch(url) else ""
     mark = "<b>&#9654;</b>" if e["motion"] else ""
     img = _representative_img(d, e, lang, up, docs, 260, alt=lab)
-    head = '<div class="vh"><a href="%s">%s</a>%s</div>' % (url, _esc(lab), _sa_small(e, lang))
-    return '<div class="vc"><a href="%s">%s%s%s</a><div class="vt">%s%s</div></div>' % (url, img, mark, badge, head, body)
+    head = '<div class="vh"><a href="%s"%s>%s</a>%s</div>' % (url, attrs, _esc(lab), _sa_small(e, lang))
+    return '<div class="vc"><a href="%s"%s>%s%s%s</a><div class="vt">%s%s</div></div>' % (
+        url, attrs, img, mark, badge, head, body)
 
 
 def truth_badge(e: dict, lang: str) -> str:
@@ -892,18 +1312,10 @@ def _viewer_cards(d: dict, items: list, lang: str, up: str, docs: str, need_img:
     return out
 
 
-def _viewer_lines(items: list[dict], lang: str, up: str) -> list[str]:
-    out = []
-    for it in items:
-        title = it["title"].get(lang, it["title"]["en"])
-        line = it["line"].get(lang, it["line"]["en"])
-        out.append("- **[%s](%sviewers/%s.html?lang=%s)**: %s" % (title, up, it["id"], lang, _code_md(line)))
-    return out
-
-
-def _item_lines(d: dict, e: dict, lang: str, ui: dict, media, glossary_ledger: dict, glossary: dict,
+def _item_lines(d: dict, e: dict, lang: str, up: str, docs: str, ui: dict, media,
+                glossary_ledger: dict, glossary: dict,
                 anchor: bool = False) -> list[str]:
-    """展示 1 本の説明の行(題と lead、見る所と数字、ja/en は使った op、用語)。"""
+    """展示 1 本を代表図、題、lead、数値、op、用語の順に出す。 / Render one exhibit with its image and text."""
     num = " **%s**" % _code_md(e["num"][lang]) if e["num"][lang].strip() else ""
     src = _source(d, e)
     link = " [%s](%s)" % (ui["source"], src) if src else ""
@@ -911,9 +1323,13 @@ def _item_lines(d: dict, e: dict, lang: str, ui: dict, media, glossary_ledger: d
     if _is_viewer(d, e):
         kind += ", " + _viewer_mb(d, e)
     youtube_url = youtube_url_for(e, lang)
-    youtube = " [YouTube](%s)" % youtube_url if youtube_url else ""
+    youtube = (' <a href="%s" target="_blank" rel="noopener">YouTube</a>' % youtube_url
+               if youtube_url else "")
+    visual = '<a class="vdetail" href="%s">%s</a>' % (
+        media(e), _representative_img(d, e, lang, up, docs, 160, alt=e["label"][lang]))
     out = ["- [%s](%s) (%s): %s%s" % (e["label"][lang], media(e), kind, _code_md(e["lead"][lang]),
                                         '<a id="%s"></a>' % _anchor(e["id"]) if anchor else ""),
+           "  " + visual,
            "  %s%s%s" % (_code_md(e["see"][lang]), num, link + youtube)]
     if lang in ("ja", "en") and e.get("ops"):
         label = "使った Fullseye の op" if lang == "ja" else "Fullseye ops used"
@@ -925,22 +1341,80 @@ def _item_lines(d: dict, e: dict, lang: str, ui: dict, media, glossary_ledger: d
     return out
 
 
-def _list_by_category(d: dict, rows: list[dict], lang: str, ui: dict, media) -> list[str]:
-    """「何が見えるか・測った数字」。分類ごとに並べる。"""
+def _first_sentence(text: str) -> str:
+    """既存の lead から先頭の1文だけを選ぶ(要約を書き足さない)。 / Select, never rewrite, its first sentence."""
+    match = re.match(r".*?[。！？।](?:[”’\"')】」])?|.*?[.!?](?=\s|$)", text)
+    return match.group(0).strip() if match else text.strip()
+
+
+def _detail_copy_lines(d: dict, e: dict, lang: str, ui: dict, glossary_ledger: dict, glossary: dict) -> list[str]:
+    """従来の逐語の説明・数字・限界を閉じた詳細へ移す。 / Preserve the former verbatim detail in a fold."""
+    num = " **%s**" % _code_md(e["num"][lang]) if e["num"][lang].strip() else ""
+    src = _source(d, e)
+    link = " [%s](%s)" % (ui["source"], src) if src else ""
+    out = ["- " + _code_md(e["lead"][lang]), "", "- " + _code_md(e["see"][lang]) + num + link]
+    if lang in ("ja", "en") and e.get("ops"):
+        label = "使った Fullseye の op" if lang == "ja" else "Fullseye ops used"
+        out += ["", "- %s: %s" % (label, " · ".join("`%s`" % op for op in e["ops"]))]
+    source_exhibit = glossary_ledger.get(e["id"])
+    term_line = glossary_line(source_exhibit, lang, glossary) if source_exhibit else ""
+    if term_line:
+        out += ["", "- " + term_line]
+    return out
+
+
+def _more_exhibit_cards(d: dict, rows: list[dict], lang: str, up: str, docs: str, ui: dict, media,
+                        *, anchors: bool = False) -> list[str]:
+    """おまけの展示を、絵・題・既存leadの1文・閉じた全文で出す。 / Visual extras cards with folded verbatim detail."""
     glossary_ledger, glossary = _glossary_inputs()
+    out: list[str] = []
+    for e in rows:
+        lab = e["label"][lang]
+        url = media(e)
+        attrs = ' target="_blank" rel="noopener"' if YOUTUBE_URL_RE.fullmatch(url) else ""
+        mark = "<b>&#9654;</b>" if e["motion"] else ""
+        if anchors:
+            out += ['<a id="%s"></a>' % _anchor(e["id"])]
+        # 動く 3-D(触って見る HTML)は、題の横に種類と容量を出す(スマートフォンで開く前に重さが分かるように)
+        size = (" <small>(%s, %s)</small>" % (ui[_media_kind(_media_rel(d, e))], _viewer_mb(d, e))
+                if _is_viewer(d, e) else "")
+        out += ['<div class="vc vmc">',
+                '<a class="vcard-media" href="%s"%s>%s%s</a>' %
+                (url, attrs, _representative_img(d, e, lang, up, docs, 260, alt=lab), mark),
+                '<div class="vt">',
+                '<div class="vh"><a href="%s"%s>%s</a>%s%s</div>' %
+                (url, attrs, _esc(lab), size, _sa_small(e, lang)),
+                '<p class="vbrief">%s</p>' % _code_html(_esc(_first_sentence(e["lead"][lang])))]
+        youtube = youtube_url_for(e, lang)
+        if youtube:
+            out += ['<p class="vm"><a href="%s" target="_blank" rel="noopener">%s</a></p>' %
+                    (youtube, VIDEO_TEXT[lang][1])]
+        out += ['<details markdown="1">', '<summary>%s</summary>' % MAIN_TEXT[lang]["detail"], ""]
+        out += _detail_copy_lines(d, e, lang, ui, glossary_ledger, glossary)
+        if e.get("detail_media"):
+            out += ["", '<div class="vg vs">']
+            for detail in e["detail_media"]:
+                src = docs + detail["path"]
+                label = detail["label"][lang]
+                out.append('<a href="%s"><img src="%s" alt="%s" loading="lazy" width="200" height="200"></a>' %
+                           (src, src, _esc(label)))
+            out += ["</div>"]
+        out += ["", "</details>", "</div>", "</div>", ""]
+    return out
+
+
+def _list_by_category(d: dict, rows: list[dict], lang: str, up: str, docs: str, ui: dict, media) -> list[str]:
+    """「何が見えるか・測った数字」。分類ごとに並べる。"""
     out = ["## " + ui["h_list"], "", ui["list_intro"], ""]
     if lang not in DETAIL_CONTENT_LANGS:
         out += [ui["poc_caption_lang_note"], ""]     # 訳の無い展示は英語のまま出る(訳は ja/en だけ)
-    out += ['<div class="vl" markdown="1">', ""]
     for cat in d["categories"]:
         part = [e for e in rows if e["category"] == cat["id"]]
         if not part:
             continue
         out += ["**%s**" % cat[lang], ""]
-        for e in part:
-            out += _item_lines(d, e, lang, ui, media, glossary_ledger, glossary)
-        out.append("")
-    return out + ["</div>", ""]
+        out += _more_exhibit_cards(d, part, lang, up, docs, ui, media, anchors=True)
+    return out
 
 
 def _share_alike_block(d: dict, lang: str, rows: list[dict]) -> list[str]:
@@ -959,35 +1433,45 @@ def _share_alike_block(d: dict, lang: str, rows: list[dict]) -> list[str]:
     return out + [""]
 
 
-def _caps_block(d: dict, lang: str, docs: str, ui: dict) -> list[str]:
-    """できること(docs/capabilities の全件)。"""
+def _caps_block(d: dict, lang: str, up: str, docs: str, ui: dict, media) -> list[str]:
+    """できることを8枚の絵カードにし、従来の全リンクは分類ごとの詳細に置く。"""
     caps = capabilities()
     ja_note = "" if lang == "ja" else " " + JA_MARK      # 説明のページは日本語だけ
-    out = ["## " + ui["h_caps"], "", ui["caps_intro"].format(n=len(caps)), "",
-           '<div class="vl" markdown="1">', ""]
-    for cat in d["capabilities"]["categories"]:
+    out = ["## " + ui["h_caps"], "", ui["caps_intro"].format(n=len(caps)), ""]
+    exhibits = {e["id"]: e for e in d["exhibits"]}
+    for cat, exhibit_id in zip(d["capabilities"]["categories"], CAPABILITY_EXHIBITS, strict=True):
         rows = [c for c in caps if c["category"] == cat["ja"]]
         if not rows:
             continue
-        out += ["**%s**" % cat[lang], ""]
+        e = exhibits[exhibit_id]
+        url = media(e)
+        attrs = ' target="_blank" rel="noopener"' if YOUTUBE_URL_RE.fullmatch(url) else ""
+        out += ['<div class="vc vmc">',
+                '<a class="vcard-media" href="%s"%s>%s</a>' %
+                (url, attrs, _representative_img(d, e, lang, up, docs, 260, alt=cat[lang])),
+                '<div class="vt">', '<div class="vh">%s</div>' % cat[lang],
+                '<details markdown="1">', '<summary>%s</summary>' % MAIN_TEXT[lang]["detail"], ""]
         for c in rows:
             title = c[lang] if lang in ("ja", "en") else d["capabilities"]["titles"][c["id"]][lang]
             exs = " · ".join("[`%s`](%s/blob/master/%s)" % (x, d["repo"], _example_path(x)) for x in c["examples"])
             out.append("- %s: [%s](%scapabilities/%s.md)%s · %s %s" % (
                 title, ui["caps_doc"], docs, c["id"], ja_note, ui["caps_ex"], exs))
-        out.append("")
-    return out + ["</div>", "",
+        out += ["", "</details>", "</div>", "</div>", ""]
+    return out + [
                   "[%s](%s/blob/master/examples/README.md)" % (ui["other_examples"].format(n=other_example_count()), d["repo"]),
                   ""]
 
 
-def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all: list[dict],
-               opened: bool = False) -> list[str]:
-    """ぜんぶ見る(グループごとのサムネイル)。``opened`` なら最初から開いておく(絵が開かずに見える)。"""
+def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all: list[dict]) -> list[str]:
+    """冒頭の「ぜんぶ見る」。分類は全部開いておき、絵は小さな静止画だけ(GIF は使わない)。
+    / Top gallery: every group open, small still thumbnails only.
+
+    作者(2026-11-29、全部開いた版を見て): 「画像が多く分かりやすくなってますね」→ 開いたままにする。
+    その版は一覧に GIF が 171 枚あり、見て回ると合計 69 MB だった(公開前の独立レビューの指摘)。
+    静止画なら 323 枚で約 2 MB。動く展示は ▶ の印で示し、押した先で動く。"""
     n_poc, n_other = counts({"all": rows_all})
-    out = ["## " + ui["h_all"], "", ui["all_count"].format(n=n_poc, m=n_other), "",
-           '<noscript><p><a href="%s%s">%s</a></p></noscript>' % (docs, _doc("GALLERY", lang).replace(".md", ".html"),
-                                                                  ui["all_nojs"]), ""]
+    out = ['<section aria-labelledby="vall-heading">', '<h2 id="vall-heading">%s</h2>' % ui["h_all"],
+           "", ui["all_count"].format(n=n_poc, m=n_other), ""]
     for g in d["groups"]:
         rows = [e for e in rows_all if e["group"] == g["id"]]
         if not rows:
@@ -996,12 +1480,46 @@ def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all
         for e in rows:
             lab = e["label"][lang]
             mark = "<b>&#9654;</b>" if e["motion"] else ""
-            cells.append('<a href="%s">%s%s<span>%s%s</span></a>'
-                         % (media(e), _representative_img(d, e, lang, up, docs, 200, True, native_lazy=opened),
+            # 錨はリンク自身に付ける(画像の後ろの空の span に付けると、飛んだ先で画像が画面の上に外れる)
+            cells.append('<a id="a-%s" href="%s">%s%s<span>%s%s</span></a>'
+                         % (e["id"].replace("_", "-"), media(e),
+                            _representative_img(d, e, lang, up, docs, 200, True, still_only=True),
                             mark, lab, _sa_small(e, lang)))
-        out += ['<details class="vall"%s><summary>' % (" open" if opened else "") + '<b>%s</b> (%d)</summary>' % (g["name"][lang], len(rows)),
+        out += ['<details class="vall" open><summary><b>%s</b> (%d)</summary>' % (g["name"][lang], len(rows)),
                 '<div class="vg vs">'] + cells + ["</div>", "</details>", ""]
-    return out + [LAZY, ""]
+    return out + ["</section>", ""]
+
+
+#: 名刺の絵の下に置く出典の行の見出し。出典そのもの(台帳の ``credit``)はデータの名前とライセンス名で、訳さない。
+CARD_CREDIT_LABEL = {
+    "ja": "絵の元データ", "en": "Data behind the pictures", "zh": "图片所用数据", "tw": "圖片所用資料",
+    "ko": "그림의 원자료", "de": "Daten hinter den Bildern", "hi": "चित्रों के पीछे का data", "fr": "Données à l’origine des images",
+}
+
+
+def _business_card_block(d: dict, lang: str, docs: str, ui: dict) -> list[str]:
+    """名刺裏の絵を、対応する公開展示へ結ぶ。 / Link the card pictures to verified public exhibits.
+    他者のデータから作った絵は、格子の下に出典を書く(2026-11-29 の独立レビュー: ハエの脳の絵 = CC BY 4.0 に
+    出典がどこにも無かった。押した先は図そのもので、出典に行き着かない)。"""
+    exhibits = {e["id"]: e for e in d["exhibits"]}
+    all_rows = {e["id"]: e for e in d["all"]}
+    cells, credits = [], []
+    for row in d["business_cards"]:
+        if not row["published"]:
+            continue
+        target = exhibits.get(row["target_id"], all_rows.get(row["target_id"]))
+        label = target["label"][lang]
+        cells.append('<a class="vcard-picture" href="#%s"><img src="%s%s" alt="%s" loading="lazy" width="200" height="200"></a>' %
+                     (row["target_anchor"], docs, row["thumb_path"], _esc(label)))
+        if row.get("credit"):
+            source = _code_html(_esc(row["credit"]))
+            if row.get("credit_url"):
+                source = '<a href="%s" target="_blank" rel="noopener">%s</a>' % (row["credit_url"], source)
+            credits.append('<a href="#%s">%s</a>: %s' % (row["target_anchor"], _esc(label), source))
+    tail = ['<p class="vcredit">%s — %s</p>' % (CARD_CREDIT_LABEL[lang], " · ".join(credits))] if credits else []
+    return ['<section id="business-card-pictures" aria-labelledby="business-card-pictures-heading">',
+            '<h2 id="business-card-pictures-heading">%s</h2>' % ui["business_cards_h"], "",
+            ui["business_cards_intro"], "", '<div class="vg vs">'] + cells + ["</div>"] + tail + ["</section>", ""]
 
 
 def _series_block(d: dict, lang: str, up: str, ui: dict) -> list[str]:
@@ -1071,6 +1589,9 @@ def build(d: dict, lang: str) -> str:
         out += [REDIRECT.replace("@LATIN@", "|".join(
             l for l in d["langs"] if l not in ("ja", "zh", "tw"))), ""]
 
+    # 公開動画は埋め込まず、ローカルの既存サムネイルから新しいタブで開く。
+    out += _youtube_block(d, lang, up, docs, load_youtube_data())
+
     # 0. 触って見る(各ページは自分の言語で開く)。ja/en は場を掃引する動く 3-D(field_viewers)を先頭に置く
     #    (その HTML が ja/en だけなので、ほかの言語は 8 言語のビューアだけ)。
     vw = d["viewers"]
@@ -1097,41 +1618,12 @@ def build(d: dict, lang: str) -> str:
     out += _share_alike_block(d, lang, main_rows)
     out += [MAIN_TEXT[lang]["more"], ""]
     out += _footer(d, lang, docs, ui)
+    out += [ASK_STYLE, ""] + _ask_block(lang)
     return "\n".join(out)
 
 
-#: 畳んだ節の中の項目へ錨で来たとき(本ページの「くわしく」)、その節を開いてから項目へ送る。
-#: JS が無くても、節を押せば全部読める。
-OPEN_HASH = """<script>
-(function () {
-  function openAt() {
-    var id = decodeURIComponent(location.hash.slice(1));
-    var el = id && document.getElementById(id);
-    if (!el) return;
-    for (var p = el.parentElement; p; p = p.parentElement) {
-      if (p.tagName === "DETAILS") p.open = true;
-    }
-    el.scrollIntoView();
-  }
-  window.addEventListener("hashchange", openAt);
-  openAt();
-}());
-</script>"""
-
-
-def _fold(section: list[str], lang: str, n: int, keep: int = 0) -> list[str]:
-    """長い説明の節を、見出しの下で畳む(既定は閉じる)。section = ["## 見出し", "", 本文…]。
-    来場者は 1 ページに数十秒しか使わない(2026-11-29)。絵と題を先に見せ、全文は押した人だけが読む。"""
-    if not section[0].startswith("## ") or section[1] != "":
-        raise ValueError("畳む節は見出しと空行で始まる: %r" % section[:2])
-    head = 2 + keep          # keep = 見出しの直後に、畳まずに残す行数(訳の断り書きなど)
-    return section[:head] + ['<details markdown="1">',
-                          "<summary><b>%s</b> (%d)</summary>" % (MAIN_TEXT[lang]["detail"], n), ""]         + section[head:] + ["</details>", ""]
-
-
 def build_more(d: dict, lang: str) -> str:
-    """おまけページ(8 言語)。本ページに載せない展示を置く。並びは「絵の一覧 → 触って見る → 畳んだ説明」
-    (2026-11-29。それまでは 7 万字の説明の下に絵が固まっていて、開いた画面に絵が 1 枚も無かった)。"""
+    """おまけページ(8 言語)。本ページに載せない展示(できること・ぜんぶ見る・残りの説明)を置く。"""
     if lang not in d["langs"]:
         raise ValueError("more.md の言語が exhibits.json の langs に無い: %s" % lang)
     d = public_data(d)
@@ -1149,23 +1641,27 @@ def build_more(d: dict, lang: str) -> str:
                   "[%s](%s)" % (name, up + ("more.md" if l == "ja" else l + "/more.md")))
     out = _front_matter(lang, more=True) + ['<div class="vlang" markdown="1">', "", " · ".join(sw), "", "</div>", "",
            "# " + MORE_TEXT[lang]["title"], "", MORE_TEXT[lang]["intro"], "", MORE_TEXT[lang]["back"], "",
-           STYLE, ""]
+           STYLE, MORE_STYLE, ""]
     text = MAIN_TEXT[lang]
-    out += _all_block(d, lang, up, docs, ui, media, rows_all, opened=True)
+    toc = [(ui["h_all"], "vall-heading"), (text["viewers_more"], "viewers-more"),
+           (text["detail_h"], "exhibit-details"), (ui["h_caps"], "capabilities"),
+           (ui["h_list"], "more-exhibits")]
+    out += ['<nav class="vtoc" aria-label="Contents">%s</nav>' % " · ".join(
+        '<a href="#%s">%s</a>' % (anchor, html.escape(label)) for label, anchor in toc), ""]
+    out += _business_card_block(d, lang, docs, ui)
+    out += _all_block(d, lang, up, docs, ui, media, rows_all)
+
     vw = d["viewers"]
     on_main = set(vw["main_ids"])
-    out += ["## " + text["viewers_more"], ""]
-    out += _viewer_cards(d, [("%sviewers/%s.html?lang=%s" % (up, it["id"], lang), it, "")
-                             for it in vw["items"] if it["id"] not in on_main], lang, up, docs, need_img=False)
-    out += _share_alike_block(d, lang, rest + rows_all)
-    glossary_ledger, glossary = _glossary_inputs()
-    det = ["## " + text["detail_h"], ""]
-    keep = 0
+    more_viewers = [it for it in vw["items"] if it["id"] not in on_main]
+    cards = [("%sviewers/%s.html?lang=%s" % (up, it["id"], lang), it, "") for it in more_viewers]
+    out += ['<a id="viewers-more"></a>', "## " + text["viewers_more"], ""]
+    out += _viewer_cards(d, cards, lang, up, docs, need_img=False)
+    out += ['<a id="exhibit-details"></a>', "## " + text["detail_h"], ""]
     if lang not in DETAIL_CONTENT_LANGS:
-        det += [ui["featured_detail_en_note"], ""]   # 題と lead は翻訳済み、逐語の詳細本文は英語。
-        keep = 2                                     # この断り書きは畳まない(節を開く前に読める)
-    det += ['<div class="vl" markdown="1">', ""]
+        out += [ui["featured_detail_en_note"], ""]   # 題と lead は翻訳済み、逐語の詳細本文は英語。
     detail_lang = _detail_content_lang(lang)
+    detail_rows = []
     for e in d["exhibits"]:
         if e["id"] in main_ids:
             shown = dict(e, **{
@@ -1174,12 +1670,15 @@ def build_more(d: dict, lang: str) -> str:
                 "see": {lang: e["see"][detail_lang]},
                 "num": {lang: e["num"][detail_lang]},
             })
-            det += _item_lines(d, shown, lang, ui, media, glossary_ledger, glossary, anchor=True)
-    det += ["", "</div>", ""]
-    out += _fold(det, lang, len(main_ids), keep)
-    out += _fold(_list_by_category(d, rest, lang, ui, media), lang, len(rest))
-    out += _fold(_caps_block(d, lang, docs, ui), lang, len(capabilities()))
-    out += [OPEN_HASH, "", MORE_TEXT[lang]["back"], ""]
+            detail_rows.append(shown)
+    out += _more_exhibit_cards(d, detail_rows, lang, up, docs, ui, media, anchors=True)
+    out += ['<a id="capabilities"></a>']
+    out += _caps_block(d, lang, up, docs, ui, media)
+    out += _share_alike_block(d, lang, rest + rows_all)
+    out += ['<a id="more-exhibits"></a>']
+    out += _list_by_category(d, rest, lang, up, docs, ui, media)
+    out += [MORE_TEXT[lang]["back"], ""]
+    out += [ASK_STYLE, ""] + _ask_block(lang)
     return "\n".join(out)
 
 
@@ -1210,7 +1709,7 @@ def check_page(lang: str, text: str) -> list[str]:
     for i, line in enumerate(text.splitlines(), 1):
         if _LIQUID.search(line):
             bad.append("%s:%d Liquid の開き記号" % (lang, i))
-        if lang != "ja" and _KANA.search(line) and JA_MARK not in line:
+        if lang != "ja" and _KANA.search(line) and JA_MARK not in line and JA_MARK_HTML not in line:
             bad.append("%s:%d 印の無いかな: %s" % (lang, i, line[:60]))
     return bad
 

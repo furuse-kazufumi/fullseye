@@ -76,7 +76,8 @@ def test_view2026_pages_show_the_attribution():
         text = page.read_text(encoding="utf-8")
         for ds in share_alike.DATASETS:
             for poc in ds["pocs"]:
-                tiles = re.findall(r'<a href="[^"]*%s[^"]*">.*?</a>' % re.escape(poc), text)
+                # 2026-11-29: 一覧のタイルは錨(id="a-…")をリンク自身に持つ
+                tiles = re.findall(r'<a (?:id="[^"]*" )?href="[^"]*%s[^"]*">.*?</a>' % re.escape(poc), text)
                 if not tiles:
                     continue
                 checked += 1

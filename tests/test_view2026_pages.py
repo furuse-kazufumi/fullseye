@@ -9,6 +9,7 @@ PoC でない機能(``docs/capabilities/``)は QR の先から辿れなかった
 from __future__ import annotations
 
 import copy
+import html
 import importlib.util
 import json
 import os
@@ -25,6 +26,13 @@ _spec.loader.exec_module(G)
 LEAD_NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
 #: 小数点を小数コンマへ置き換える言語。
 DECIMAL_COMMA_LANGS = ("de", "fr")
+
+
+def _section(page: str, heading: str, next_heading: str | None = None) -> str:
+    """見出しから次の見出しまでを取り出す。 / Slice one section between headings."""
+    start = page.index("## " + heading)
+    end = page.index("## " + next_heading, start) if next_heading else len(page)
+    return page[start:end]
 
 
 def _lead_numbers(text: str, lang: str) -> Counter:
@@ -50,6 +58,94 @@ def test_pages_have_localized_sharing_metadata():
             assert "description:" in front and "image: /view2026/thumbs/fullseye_intro.jpg" in front
             assert title in front or G.MORE_TEXT[lang]["title"] in front
             assert description in front or G.MORE_TEXT[lang]["intro"] in front
+
+
+def test_more_pages_show_every_exhibit_image_without_javascript():
+    """8 言語のおまけを絵から読める。 / All eight extras pages work visually without JS."""
+    source = G.load()
+    data = G.public_data(source)
+    main_ids = {e["id"] for e in data["exhibits"] if e.get("tier") in G.MAIN_TIERS}
+    detail_count = sum(e["id"] in main_ids for e in data["exhibits"])
+    rest_count = sum(e["id"] not in main_ids for e in data["exhibits"])
+    other_viewers = [it for it in data["viewers"]["items"] if it["id"] not in data["viewers"]["main_ids"]]
+    assert len(other_viewers) == 11
+
+    for lang in data["langs"]:
+        page = G.build_more(source, lang)
+        first_markdown_section = page.index("\n## ")
+        assert "<img " in page[:first_markdown_section], "%s: 最初の節より前に絵が無い" % lang
+        assert 'class="vtoc"' in page[:first_markdown_section]
+        assert "data-src" not in page
+        assert "querySelectorAll(\"img[data-src]\")" not in page
+
+        viewers = _section(page, G.MAIN_TEXT[lang]["viewers_more"], G.MAIN_TEXT[lang]["detail_h"])
+        assert viewers.count('class="vc vv"') == len(other_viewers)
+        assert viewers.count('class="vvi"') == len(other_viewers)
+        assert viewers.count("<img ") == len(other_viewers)
+
+        details = _section(page, G.MAIN_TEXT[lang]["detail_h"], data["ui"]["h_caps"][lang])
+        listing = _section(page, data["ui"]["h_list"][lang])
+        assert details.count('class="vc vmc"') == detail_count
+        assert listing.count('class="vc vmc"') == rest_count
+        assert details.count('<details markdown="1">') == detail_count
+        assert listing.count('<details markdown="1">') == rest_count
+        assert details.count('class="vbrief"') == detail_count
+        assert listing.count('class="vbrief"') == rest_count
+        assert details.count("<img ") >= detail_count
+        assert listing.count("<img ") >= rest_count
+
+        gallery_end = first_markdown_section
+        gallery = page[:gallery_end]
+        groups = re.findall(r'<details class="vall"(?: open)?>(.*?)</details>', gallery, re.DOTALL)
+        # 分類は全部開いておく(作者 2026-11-29、全部開いた版を見て: 「画像が多く分かりやすくなってますね」)。
+        assert len(groups) >= 10 and gallery.count('<details class="vall" open>') == len(groups)
+        n_gallery_images = gallery.count("<img ")
+        assert gallery.count('loading="lazy"') == n_gallery_images
+        assert gallery.count('width="') >= n_gallery_images
+        assert gallery.count('height="') >= n_gallery_images
+
+        # 開いたままでも重くしない: 一覧は小さな静止画だけ(GIF 171 枚・見て回ると 69 MB だった版を置き換えた)。
+        # / Open but light: the gallery carries small stills only.
+        cells = "".join(groups)
+        # 押した先(href)は GIF のことがある。確かめるのは一覧に並ぶ絵のほう。
+        assert "<picture" not in cells and "<source" not in cells, lang
+        refs = re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', cells)
+        assert len(refs) == cells.count("<img"), lang
+        assert len(refs) >= 280 and all("thumbs/all/" in ref and ref.endswith(".jpg") for ref in refs), lang
+        paths = [(G.more_page_path(lang).parent / html.unescape(ref)).resolve() for ref in refs]
+        assert all(path.is_file() for path in paths), [str(x) for x in paths if not x.is_file()][:5]
+        sizes = [path.stat().st_size for path in paths]
+        assert max(sizes) <= 40_000 and sum(sizes) <= 3_000_000, (max(sizes), sum(sizes))
+        if lang == "ja":
+            # 単色のタイルを通さない。静止画だけにした日、GIF の陰にあった灰色 1 色の絵(標準偏差 0.6)が見えた。
+            import numpy as np
+            from PIL import Image
+            flat = []
+            for path in sorted(set(paths)):
+                with Image.open(path) as im:
+                    std = float(np.asarray(im.convert("L"), dtype=float).std())
+                if std < 8.0:
+                    flat.append((path.name, round(std, 2)))
+            assert not flat, flat
+
+
+def test_more_cards_keep_the_visible_copy_short_and_fold_verbatim_details():
+    """カードは既存leadの1文だけ。全文・数字・限界は展示ごとの閉じた詳細に逐語で残す。"""
+    source = G.load()
+    data = G.public_data(source)
+    for lang in data["langs"]:
+        page = G.build_more(source, lang)
+        briefs = [html.unescape(re.sub(r"<[^>]+>", "", text)) for text in
+                  re.findall(r'<p class="vbrief">(.*?)</p>', page)]
+        assert len(briefs) == len(data["exhibits"])
+        ceiling = 120 if lang == "ja" else 240
+        assert max(len(text) for text in briefs) <= ceiling, (lang, max(map(len, briefs)))
+        assert len(data["exhibits"]) >= 50
+        for exhibit in data["exhibits"]:
+            detail_lang = (G._detail_content_lang(lang) if exhibit["tier"] in G.MAIN_TIERS else lang)
+            assert G._code_md(exhibit["see"][detail_lang]) in page, (lang, exhibit["id"], "see")
+            if exhibit["num"][detail_lang]:
+                assert G._code_md(exhibit["num"][detail_lang]) in page, (lang, exhibit["id"], "num")
 
 
 def test_every_capability_doc_is_on_every_page():
@@ -107,13 +203,14 @@ def test_every_highlight_has_lead_in_all_languages_and_renders_it_first():
         page = more_page            # 本ページの展示の全文(lead → 見る所と数字)もおまけページにある
         if exhibit["tier"] in G.MAIN_TIERS:
             assert exhibit["lead"]["ja"] in main_page   # 本ページには lead がある
-        marker = "- [%s]" % exhibit["label"]["ja"]
+        marker = '<a id="%s"></a>' % G._anchor(exhibit["id"])
         start = page.index(marker)
-        end = page.find("\n- [", start + len(marker))
+        end = page.find('\n<a id="d-', start + len(marker))
         block = page[start:end if end >= 0 else None]
         lead, see = G._code_md(exhibit["lead"]["ja"]), G._code_md(exhibit["see"]["ja"])   # ページではコードらしい語が等幅になる
         lead_at = block.index(lead)
         see_at = block.find(see, lead_at + len(lead))
+        assert block.index('<details markdown="1">') < lead_at
         assert lead_at < see_at, exhibit["id"]
 
 
@@ -132,19 +229,21 @@ def test_youtube_is_hidden_when_empty_and_invalid_urls_stop_generation():
     d = G.load()
     assert len(d["exhibits"]) >= 35   # 2026-11-08 ユーザーの決定で目玉を約 40 件に絞った(残りは all に移した)
     assert all("youtube_url" in e for e in d["exhibits"])
-    # 空なら出さない・空でなければその URL を 1 回だけ出す(2026-11-06 にいろは坂で最初の 1 本が入った)。
+    # 空なら動画カードを出さない・空でなければ表紙と対応展示から同じ公開URLへ辿れる。
     public_ids = {e["id"] for e in G.public_data(d)["exhibits"]}
     published = [G.youtube_url_for(e, "en") for e in d["exhibits"]
                  if G.youtube_url_for(e, "en") and e["id"] in public_ids]
     assert published, "youtube_url の入った公開の展示が 1 件も無い(2026-11-06 時点でいろは坂が入っている)"
     page = G.build(d, "en") + "\n" + G.build_more(d, "en")      # 本ページかおまけページのどちらかに載る
-    assert page.count("[YouTube](") == len(published)
     for url in published:
-        assert page.count("[YouTube](%s)" % url) == 1
+        assert page.count('href="%s"' % url) >= 2
+        assert all('target="_blank" rel="noopener"' in match for match in
+                   re.findall(r'<a\b[^>]*href="%s"[^>]*>' % re.escape(url), page))
     hidden = copy.deepcopy(d)
     for e in hidden["exhibits"]:
         e["youtube_url"] = ""
-    assert "[YouTube](" not in G.build(hidden, "en") + G.build_more(hidden, "en")
+    hidden_page = G.build(hidden, "en") + G.build_more(hidden, "en")
+    assert not any(url in hidden_page for url in published)
     broken = copy.deepcopy(d)
     broken["exhibits"][0]["youtube_url"] = "https://example.invalid/static.mp4"
     bad = G.validate(broken)
@@ -159,9 +258,10 @@ def test_no_exhibit_disappears_from_the_full_list():
     assert len(ids) == len(set(ids))
     assert len(ids) >= 285, "all の件数が %d —— 目玉から外した展示を all から消していないか" % len(ids)
     featured_only = sorted({e["id"] for e in d["exhibits"]} - set(ids))
-    # YouTube の本編へ飛ぶ動画の展示だけは all に無い(2026-11-10 に運転の進化動画、2026-11-23 に G1・Go2・検査の実演集・銀座を足した)
-    assert featured_only == ["carla_ginza_perception", "carla_iroha_haze", "driving_evolution", "g1_iroha_climb",
-                             "go2_trail_footholds", "inspection_poc_reel"], featured_only
+    # YouTube の本編へ飛ぶ動画と、名刺から辿るおまけ専用展示は all に重ねない。
+    assert featured_only == ["anatomical_hand", "carla_ginza_perception", "carla_iroha_haze", "driving_evolution",
+                             "g1_iroha_climb", "go2_trail_footholds", "inspection_poc_reel",
+                             "science_dino_three_views"], featured_only
     # 門(Fullseye の計算を呼ぶか)で公開から外れる展示は、外れる理由を数えて明示する(黙って消さない)。
     public = G.public_data(d)
     dropped = sorted(({e["id"] for e in d["all"]} | {e["id"] for e in d["exhibits"]})
@@ -220,4 +320,68 @@ def test_exhibit_with_youtube_opens_the_full_video_from_its_tile():
             url = G.youtube_url_for(e, lang)
             if e["tier"] in G.MAIN_TIERS:
                 assert page.count('href="%s"' % url) >= 1, (lang, e["id"])   # 本ページはタイルから飛ぶ
-            assert "](%s)" % url in page, (lang, e["id"])
+            assert 'href="%s"' % url in page, (lang, e["id"])
+            assert 'target="_blank" rel="noopener"' in page
+
+
+def test_video_section_uses_only_measured_public_videos_without_embedding():
+    """8言語の表紙から、実測台帳の公開動画とチャンネルだけへ新しいタブで辿れる。"""
+    d = G.load()
+    ledger = G.load_youtube_data()
+    assert G.validate_youtube(d, ledger) == []
+    allowed = {row["url"] for row in ledger["videos"]}
+    for lang in d["langs"]:
+        page = G.build(d, lang)
+        section_start = page.index("## " + G.VIDEO_TEXT[lang][0])
+        first_exhibit = page.index("## " + d["viewers"]["h"][lang])
+        assert section_start < first_exhibit
+        section = page[section_start:first_exhibit]
+        linked = set(re.findall(r'href="(https://youtu\.be/[A-Za-z0-9_-]{11})"', section))
+        assert linked and linked <= allowed
+        assert ledger["channel_url"] in section
+        assert "<iframe" not in section
+        assert section.count('target="_blank" rel="noopener"') == len(linked) + 1
+        for row in ledger["videos"]:
+            if row["url"] in linked:
+                assert G._duration(row["duration_seconds"]) in section
+
+
+def test_plain_text_pipes_are_escaped_so_kramdown_does_not_build_tables() -> None:
+    r"""地の文の | は \| で出す。kramdown(GFM)は | を含む行を表として読み、絶対値の縦棒(|m|)が消える。
+    2026-11-29 の独立レビュー: 「くわしく」の 11 展示が表に化けていた(.md の文字列を見る試験は緑のままだった)。"""
+    data = G.load()
+    escaped = 0
+    for lang in data["langs"]:
+        for name, page in (("index", G.build(data, lang)), ("more", G.build_more(data, lang))):
+            inside = None                                   # <script> / <style> の中は Markdown ではない
+            for no, line in enumerate(page.splitlines(), 1):
+                if inside:
+                    inside = None if "</%s>" % inside in line else inside
+                    continue
+                m = re.match(r"<(script|style)\b", line)
+                if m:
+                    inside = None if "</%s>" % m.group(1) in line else m.group(1)
+                    continue
+                if line.startswith("<"):
+                    continue                                # 生の HTML の行(kramdown は表として読まない)
+                bare = re.sub(r"`[^`]*`", "", line)         # コードの印の中の | は表にならない
+                escaped += bare.count("\\|")
+                assert not re.search(r"(?<!\\)\|", bare), (lang, name, no, line[:120])
+    assert escaped >= 100, "縦棒を含む文が 1 つも無い(門が空を見ている): %d" % escaped
+
+
+def test_untranslated_video_titles_carry_an_html_mark_not_a_markdown_one() -> None:
+    """「動画で見る」の題は生の HTML の中。Markdown の印 _(ja)_ は斜体にならず記号のまま出る
+    (2026-11-29 の独立レビュー: 7 言語の表紙の先頭に 5 件ずつ出ていた)。HTML の印を使う。"""
+    data = G.load()
+    marked = 0
+    assert len(data["langs"]) == 8
+    for lang in data["langs"]:
+        links = [line for line in G.build(data, lang).splitlines() if line.startswith('<a class="vyt-link"')]
+        assert len(links) >= 4, (lang, len(links))
+        for line in links:
+            assert G.JA_MARK not in line, (lang, line[:120])
+            if lang != "ja" and re.search("[぀-ヿ]", line):
+                assert G.JA_MARK_HTML in line, (lang, line[:120])
+                marked += 1
+    assert marked >= 7, "日本語の題の動画が 1 本も無い(門が空を見ている)"
