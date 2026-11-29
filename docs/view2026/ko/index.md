@@ -13,7 +13,7 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 # Fullseye — ViEW2026
 
-**발표: 2026년 12월 3일(목) 14:40–15:50(일본 시간), 인터랙티브 세션 2, IS2-19**(파시피코 요코하마 아넥스 홀)
+**발표: 2026년 12월 3일(목) 14:40–15:50(일본 시간), 인터랙티브 세션 2, IS2-19**(파시피코 요코하마 아넥스 홀) · [포스터(9장을 한 장에 배열한 PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [이미지](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 <div class="vintro"><img src="../thumbs/fullseye_intro.jpg" alt="하나의 3차원 장면에서 그림·깊이·법선·그림자·가장자리를 꺼내 처리한 그림" width="640" height="468"><div class="vt"><p>Fullseye는 영상 검사·3차원 계측·물리 시뮬레이션의 기반입니다. 타입을 가진 고전 영상 처리 연산자와 광학 설계 등 센싱을 포함한 물리 시뮬레이션을 MCP와 RAG로 AI에 넘겨, 과제마다 조합을 생각하게 하고, 타입 정합성과, 물리·촬상 시뮬레이션이 만든 참값에 비춘 평가로 확인하면서 대화형으로 과제를 풉니다. 오픈 소스(Apache-2.0).</p><p>C/C++에서도 호출할 수 있습니다(프리뷰): 805개 op를 C 함수로 호출하는 개발용 SDK(pybind11로 Python을 임베드하는 방식이며, Fullseye가 설치된 Python 환경을 지정해 사용). 설명 → <a href="https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md"><code>C_API.md</code></a></p></div></div>
 
@@ -205,6 +205,7 @@ python examples/poc_focus_stacking.py
 - **저자**: Kazufumi Furuse(개인 연구자)
 - **발표**: ViEW2026 비전 기술 실용 워크숍
 - **논문 PDF**: [日本語](../paper/101.pdf) · [English](../paper/101_en.pdf) · [简体中文](../paper/101_zh.pdf)
+- [포스터(9장을 한 장에 배열한 PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [이미지](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 **초록(일본어에서 번역)**: 영상 검사·3차원 계측 처리를 입출력 데이터 타입을 선언한 연산자의 연쇄로 구성하고, 물리·촬상 시뮬레이션으로 만든 참값에 대해 정량 평가하며, 처리 절차·평가·실패 조건을 기록해 재사용할 수 있는 오픈 소스 기반 Fullseye를 제안한다. 약 3,000개의 타입 연산자, 타입 불일치를 실행 전에 거부하는 검사, 다국어 연산자 검색(RAG), 참값을 갖춘 200개 이상의 실증 프로그램으로 이루어지며, 대표 사례의 정량 평가와 합성·실측·실기 검증 단계의 구분에 대해 보고한다.
 

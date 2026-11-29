@@ -13,7 +13,7 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 # Fullseye — ViEW2026
 
-**発表: 2026 年 12 月 3 日(木) 14:40〜15:50、インタラクティブセッション 2、IS2-19**(パシフィコ横浜 アネックスホール)
+**発表: 2026 年 12 月 3 日(木) 14:40〜15:50、インタラクティブセッション 2、IS2-19**(パシフィコ横浜 アネックスホール) · [ポスター(9 枚を 1 枚に並べた PDF)](poster/fullseye_view2026_poster_ja.pdf) · [画像](poster/fullseye_view2026_poster_ja.png)
 
 <div class="vintro"><img src="thumbs/fullseye_intro.jpg" alt="1 つの 3-D の場面から、絵・深度・法線・影・縁を取り出して処理した図" width="640" height="468"><div class="vt"><p>Fullseye は、画像検査・三次元計測・物理シミュレーションの基盤です。型を持つ古典画像処理の op と、光学設計などのセンシングを含む物理シミュレーションを MCP と RAG で AI に渡し、課題ごとに組み合わせを考えさせ、型整合性と、物理・撮像シミュレーションが作る真値に照らした評価で確かめながら、対話的に課題を解きます。オープンソース(Apache-2.0)。</p><p>C/C++ からも呼べます(プレビュー): 805 の op を C の関数として呼べる開発用 SDK(pybind11 で Python を埋め込む方式。Fullseye を入れた Python 環境を指定して使う)。説明 → <a href="https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md"><code>C_API.md</code></a></p><p><a href="about.html">Fullseye とは(読み物)</a></p></div></div>
 
@@ -224,6 +224,7 @@ python examples/poc_focus_stacking.py
 - **著者**: 古瀬 和文(個人研究者)
 - **発表**: ViEW2026 ビジョン技術の実利用ワークショップ
 - **論文 PDF**: [日本語](paper/101.pdf) · [English](paper/101_en.pdf) · [简体中文](paper/101_zh.pdf)
+- [ポスター(9 枚を 1 枚に並べた PDF)](poster/fullseye_view2026_poster_ja.pdf) · [画像](poster/fullseye_view2026_poster_ja.png)
 
 **概要**: 画像検査・三次元計測の処理を，入出力のデータ型を宣言した演算子の連鎖として組み立て，物理・撮像シミュレーションで作った真値に対して定量評価し，処理手順・評価・失敗条件を記録して再利用できるオープンソース基盤Fullseyeを提案する．約3,000の型付き演算子，型の不整合を実行前に退ける検査，多言語の演算子検索（RAG），真値つきの200本超の実証プログラムからなり，代表例の定量評価と，合成・実測・実機の検証段階の区別について報告する．
 

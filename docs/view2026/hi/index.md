@@ -13,7 +13,7 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 # Fullseye — ViEW2026
 
-**प्रस्तुति: गुरुवार 3 दिसंबर 2026, 14:40–15:50 JST, Interactive Session 2, IS2-19** (Pacifico Yokohama, Annex Hall)
+**प्रस्तुति: गुरुवार 3 दिसंबर 2026, 14:40–15:50 JST, Interactive Session 2, IS2-19** (Pacifico Yokohama, Annex Hall) · [पोस्टर (9 शीट एक पन्ने पर, PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [चित्र](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 <div class="vintro"><img src="../thumbs/fullseye_intro.jpg" alt="एक 3-D दृश्य से चित्र, depth, normals, shadow और edges निकालकर उन्हें आगे प्रोसेस करने का चित्र" width="640" height="468"><div class="vt"><p>Fullseye image inspection, 3-D measurement और physics simulation का foundation है। यह typed classic image-processing operators और physics simulation (optical design जैसी sensing सहित) को MCP और RAG के ज़रिए AI को देता है, हर task के लिए combination सोचने देता है, और type consistency तथा physics और imaging simulation से बने ground truth के evaluation से जाँचते हुए task को interactive तरीके से हल करता है। Open source (Apache-2.0)।</p><p>C/C++ से भी कॉल कर सकते हैं (प्रीव्यू): 805 op को C फ़ंक्शन के रूप में कॉल करने वाला डेवलपमेंट SDK (pybind11 से Python एम्बेड करता है; Fullseye इंस्टॉल किए हुए Python परिवेश को निर्दिष्ट करके इस्तेमाल करें)। विवरण → <a href="https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md"><code>C_API.md</code></a></p></div></div>
 
@@ -205,6 +205,7 @@ focus stacking PoC लगभग 20 सेकंड में चलता है
 - **लेखक**: Kazufumi Furuse (स्वतंत्र शोधकर्ता)
 - **प्रस्तुति**: ViEW2026, Workshop on Practical Use of Vision Technology
 - **Paper PDF**: [日本語](../paper/101.pdf) · [English](../paper/101_en.pdf) · [简体中文](../paper/101_zh.pdf)
+- [पोस्टर (9 शीट एक पन्ने पर, PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [चित्र](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 **सार (जापानी से अनुवाद)**: हम Fullseye प्रस्तुत करते हैं: एक open-source foundation जो image inspection और 3-D measurement processing को घोषित input/output data types वाले operators की chain के रूप में बनाता है, physics और imaging simulation से बने ground truth के सापेक्ष उसका quantitative evaluation करता है, और processing procedure, evaluation तथा failure conditions को दोबारा उपयोग के लिए दर्ज करता है। इसमें लगभग 3,000 typed operators, execution से पहले type mismatch को अस्वीकार करने वाला check, multilingual operator search (RAG), और ground truth वाले 200 से अधिक proof-of-concept programs हैं। हम प्रतिनिधि उदाहरणों का quantitative evaluation और synthetic, measured और real-hardware validation stages के अंतर पर रिपोर्ट करते हैं।
 

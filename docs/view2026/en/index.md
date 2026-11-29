@@ -13,7 +13,7 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 # Fullseye — ViEW2026
 
-**Presenting: Thu 3 Dec 2026, 14:40–15:50 JST, Interactive Session 2, IS2-19** (Pacifico Yokohama, Annex Hall)
+**Presenting: Thu 3 Dec 2026, 14:40–15:50 JST, Interactive Session 2, IS2-19** (Pacifico Yokohama, Annex Hall) · [Poster (9 sheets on one page, PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [image](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 <div class="vintro"><img src="../thumbs/fullseye_intro.jpg" alt="One 3-D scene turned into picture, depth, normals, shadow mask and edges, each processed further" width="640" height="468"><div class="vt"><p>Fullseye is a foundation for image inspection, 3-D measurement and physics simulation. It hands typed classic image-processing operators and physics simulation (including sensing such as optical design) to an AI through MCP and RAG, lets it work out a combination for each task, and solves the task interactively while checking type consistency and evaluating against ground truth that the physics and imaging simulation produces. Open source (Apache-2.0).</p><p>Also callable from C/C++ (preview): a development SDK that calls 805 op as C functions (it embeds Python with pybind11; use it by pointing it to a Python environment with Fullseye installed). Details → <a href="https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md"><code>C_API.md</code></a></p><p><a href="about.html">About Fullseye (reading)</a></p></div></div>
 
@@ -209,6 +209,7 @@ The focus-stacking PoC runs in about 20 seconds and prints its numbers against g
 - **Author**: Kazufumi Furuse (independent researcher)
 - **Venue**: ViEW2026, Workshop on Practical Use of Vision Technology
 - **Paper PDF**: [日本語](../paper/101.pdf) · [English](../paper/101_en.pdf) · [简体中文](../paper/101_zh.pdf)
+- [Poster (9 sheets on one page, PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [image](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 **Abstract (translated from Japanese)**: We propose Fullseye, an open-source foundation that builds image-inspection and 3-D measurement processing as chains of operators with declared input and output data types, evaluates it quantitatively against ground truth produced by physics and imaging simulation, and records the procedure, the evaluation and the failure conditions so they can be reused. It consists of about 3,000 typed operators, a check that rejects type mismatches before execution, multilingual operator search (RAG), and more than 200 proof-of-concept programs with ground truth. We report quantitative evaluation of representative examples and the distinction between synthetic, measured and real-hardware validation stages.
 

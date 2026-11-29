@@ -13,7 +13,7 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 # Fullseye — ViEW2026
 
-**Präsentation: Do., 3. Dez. 2026, 14:40–15:50 Uhr JST, Interaktive Session 2, IS2-19** (Pacifico Yokohama, Annex Hall)
+**Präsentation: Do., 3. Dez. 2026, 14:40–15:50 Uhr JST, Interaktive Session 2, IS2-19** (Pacifico Yokohama, Annex Hall) · [Poster (9 Blätter auf einer Seite, PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [Bild](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 <div class="vintro"><img src="../thumbs/fullseye_intro.jpg" alt="Eine 3-D-Szene, zerlegt in Bild, Tiefe, Normalen, Schattenmaske und Kanten, jeweils weiterverarbeitet" width="640" height="468"><div class="vt"><p>Fullseye ist eine Plattform für Bildprüfung, 3-D-Messung und Physiksimulation. Sie übergibt typisierte Operatoren der klassischen Bildverarbeitung und Physiksimulation (einschließlich Sensorik wie Optikdesign) über MCP und RAG an eine KI, lässt sie für jede Aufgabe eine Kombination ausarbeiten und löst die Aufgabe interaktiv, geprüft durch Typkonsistenz und Bewertung gegen Ground Truth, die die Physik- und Bildgebungssimulation erzeugt. Open Source (Apache-2.0).</p><p>Auch aus C/C++ aufrufbar (Vorschau): ein Entwicklungs-SDK, das 805 op als C-Funktionen aufruft (es bettet Python mit pybind11 ein; verwenden Sie dafür eine Python-Umgebung mit installiertem Fullseye). Beschreibung → <a href="https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md"><code>C_API.md</code></a></p></div></div>
 
@@ -205,6 +205,7 @@ Der Fokus-Stacking-PoC läuft etwa 20 Sekunden und gibt seine Zahlen gegen Groun
 - **Autor**: Kazufumi Furuse (unabhängiger Forscher)
 - **Veranstaltung**: ViEW2026, Workshop zur praktischen Anwendung von Bildverarbeitung
 - **Paper-PDF**: [日本語](../paper/101.pdf) · [English](../paper/101_en.pdf) · [简体中文](../paper/101_zh.pdf)
+- [Poster (9 Blätter auf einer Seite, PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [Bild](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 **Zusammenfassung (aus dem Japanischen übersetzt)**: Wir stellen Fullseye vor, eine Open-Source-Plattform, die Verarbeitungen für Bildprüfung und 3-D-Messung als Ketten von Operatoren mit deklarierten Ein- und Ausgabedatentypen aufbaut, sie quantitativ gegen eine durch Physik- und Abbildungssimulation erzeugte Ground Truth bewertet und Ablauf, Bewertung und Fehlerbedingungen zur Wiederverwendung festhält. Sie besteht aus rund 3,000 typisierten Operatoren, einer Prüfung, die Typfehler vor der Ausführung ablehnt, einer mehrsprachigen Operatorsuche (RAG) und über 200 Machbarkeitsprogrammen mit Ground Truth. Berichtet werden die quantitative Bewertung repräsentativer Beispiele und die Unterscheidung zwischen synthetischer, gemessener und Hardware-Validierung.
 

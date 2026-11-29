@@ -13,7 +13,7 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 # Fullseye — ViEW2026
 
-**Présentation : jeudi 3 décembre 2026, 14 h 40–15 h 50 JST, session interactive 2, IS2-19** (Pacifico Yokohama, Annex Hall)
+**Présentation : jeudi 3 décembre 2026, 14 h 40–15 h 50 JST, session interactive 2, IS2-19** (Pacifico Yokohama, Annex Hall) · [Poster (9 feuilles sur une page, PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [image](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 <div class="vintro"><img src="../thumbs/fullseye_intro.jpg" alt="Une scène 3-D décomposée en image, profondeur, normales, masque d&#x27;ombre et contours, chacun traité ensuite" width="640" height="468"><div class="vt"><p>Fullseye est une base pour l'inspection d'images, la mesure 3D et la simulation physique. Elle transmet à une IA, via MCP et RAG, des opérateurs typés de traitement d'images classique et la simulation physique (y compris la simulation de capteurs, comme la conception optique), lui fait déterminer une combinaison adaptée à chaque tâche, et résout la tâche de manière interactive tout en vérifiant la cohérence des types et en évaluant par rapport à la vérité terrain produite par la simulation physique et d'imagerie. Open source (Apache-2.0).</p><p>Également appelable depuis C/C++ (aperçu) : un SDK de développement qui appelle 805 op comme fonctions C (il embarque Python avec pybind11 ; utilisez-le en indiquant un environnement Python où Fullseye est installé). Détails → <a href="https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md"><code>C_API.md</code></a></p></div></div>
 
@@ -205,6 +205,7 @@ Le PoC de fusion de mise au point s'exécute en environ 20 secondes et affiche s
 - **Auteur**: Kazufumi Furuse (chercheur indépendant)
 - **Publication**: ViEW2026, atelier sur l'utilisation pratique des technologies de vision
 - **PDF de l'article**: [日本語](../paper/101.pdf) · [English](../paper/101_en.pdf) · [简体中文](../paper/101_zh.pdf)
+- [Poster (9 feuilles sur une page, PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [image](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 **Résumé**: Nous proposons Fullseye, une base open source qui assemble les traitements d'inspection d'images et de mesure 3D sous forme de chaînes d'opérateurs dont les types de données d'entrée et de sortie sont déclarés, les évalue quantitativement par rapport à une vérité terrain produite par simulation physique et d'imagerie, et enregistre la procédure de traitement, l'évaluation et les conditions d'échec afin de les réutiliser. Elle comprend environ 3,000 opérateurs typés, une vérification qui rejette les incohérences de types avant l'exécution, une recherche d'opérateurs multilingue (RAG) et plus de 200 programmes de démonstration dotés d'une vérité terrain ; nous présentons l'évaluation quantitative d'exemples représentatifs ainsi que la distinction entre les étapes de validation synthétique, mesurée et sur matériel réel.
 

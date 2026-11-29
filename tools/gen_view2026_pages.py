@@ -522,6 +522,39 @@ def validate(d: dict) -> list[str]:
     if missing:
         bad.append("%s の展示が all に無い(%d 本): %s" % (d["all_source"], len(missing), missing[:10]))
     bad += validate_youtube(d, load_youtube_data())
+    bad += validate_poster(d)
+    return bad
+
+
+#: ポスターの 1 本の大きさの上限(バイト)。ページから直に開く物なので、会場の回線でも待てる大きさに抑える。
+POSTER_MAX_BYTES = 4_000_000
+#: ポスターのファイルの頭(中身がその形式であること)。
+POSTER_MAGIC = {"pdf": b"%PDF-", "png": b"\x89PNG\r\n\x1a\n"}
+
+
+def validate_poster(d: dict) -> list[str]:
+    """台帳の ``poster``(現地の発表のポスターを 1 ページに並べた PDF と、その絵)の検査。無ければ何も見ない。
+    作者(2026-11-30): 「ポスターを並べて一枚にしたものも、ViEW2026向けページから取れるといいかもね」"""
+    p = d.get("poster")
+    if p is None:
+        return []
+    bad = []
+    for kind, magic in POSTER_MAGIC.items():
+        rel = str(p.get(kind, ""))
+        path = BASE / rel
+        if not re.fullmatch(r"poster/[a-z0-9_]+\.%s" % kind, rel):
+            bad.append("poster.%s: poster/ の下の %s でない: %r" % (kind, kind, rel))
+        elif not path.is_file():
+            bad.append("poster.%s: ファイルが無い: %s" % (kind, rel))
+        else:
+            data = path.read_bytes()
+            if not data.startswith(magic):
+                bad.append("poster.%s: 中身が %s でない: %s" % (kind, kind, rel))
+            if not 50_000 <= len(data) <= POSTER_MAX_BYTES:
+                bad.append("poster.%s: 大きさ %d バイトが範囲の外(5 万〜%d): %s" % (kind, len(data), POSTER_MAX_BYTES, rel))
+    for key in ("poster_pdf", "poster_png"):
+        if key not in d["ui"]:
+            bad.append("ui.%s が無い(ポスターのリンクの文言)" % key)
     return bad
 
 
@@ -2470,6 +2503,7 @@ def _footer(d: dict, lang: str, docs: str, ui: dict) -> list[str]:
             "- **%s**: %s" % (ui["f_author"], ui["author"]),
             "- **%s**: %s" % (ui["f_venue"], ui["venue"]),
             _pdf_line(d, ui, lang),
+            *(["- " + _poster_links(d, ui, lang)] if _poster_links(d, ui, lang) else []),
             "", "**%s**: %s" % (ui["f_abstract"], d["paper"]["abstract"][lang]),
             "", "</details>", ""]
     return out
@@ -2497,8 +2531,9 @@ def build(d: dict, lang: str) -> str:
         name = d["ui"]["lang_name"][l]
         sw.append("**%s**" % name if l == lang else
                   "[%s](%s)" % (name, up + ("index.md" if l == "ja" else l + "/index.md")))
+    poster = _poster_links(d, ui, lang)   # 発表の日時の行の後ろに、ポスターを取る入口
     out = _front_matter(lang) + ['<div class="vlang" markdown="1">', "", " · ".join(sw), "", "</div>", "",
-           "# Fullseye — ViEW2026", "", ui["session"], ""]
+           "# Fullseye — ViEW2026", "", ui["session"] + (" · " + poster if poster else ""), ""]
     out += _intro(d, lang, up, ui)
     out += [ui["tap"], ""]
     n_more = len(d["all"]) - len({e["id"] for e in main_rows})
@@ -2615,6 +2650,17 @@ def _pdf_line(d, ui, lang):
     if "ja" not in dict(avail):
         links += "(%s: %s)" % (d["ui"]["lang_name"]["ja"], ui["pdf_note"])
     return "- **%s**: %s" % (ui["f_pdf"], links)
+
+
+def _poster_links(d, ui, lang) -> str:
+    """ポスター(A3 横 9 枚を 1 ページに並べた PDF と、その絵)へのリンク。台帳に無いか、ファイルが無ければ空文字。
+    ポスターは日本語だけなので、ほかの言語のページでは (ja) の印を付ける。"""
+    p = d.get("poster") or {}
+    if not p or not all((BASE / str(p.get(k, ""))).is_file() for k in POSTER_MAGIC):
+        return ""
+    rel = "" if lang == "ja" else "../"
+    return "[%s](%s%s) · [%s](%s%s)%s" % (ui["poster_pdf"], rel, p["pdf"], ui["poster_png"], rel, p["png"],
+                                         "" if lang == "ja" else " " + JA_MARK)
 
 
 def page_path(lang: str) -> Path:
