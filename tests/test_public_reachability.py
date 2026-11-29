@@ -123,7 +123,10 @@ _INTERNAL = {
     #   not_insertable_text / starter_ops / entry_sort_of / op_is_ledger / sample_menu_order / format_pixel_readout /
     #   knob_dead_measured / knob_use / knob_role_text / help_plain_markup / plain_summary / help_query_target)、
     #   studio_search +1(samples_for)。どれも GUI の内側の部品で、試験が直接呼ぶ。
-    "studio": 107, "studio_errors": 3, "studio_search": 8, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
+    # studio 107 → 111 2026-11-30(Program 欄の行の右側のエラー文、f37e500dc6 / feb510d526): fit_inline_text(幅に収める)・
+    #   inline_error_text / inline_error_line(右側に出す 1 行)・shift_error_lines(行の増減でエラーの行番号をずらす)。
+    #   どれも ProgramEditor の内側の部品で、試験が直接呼ぶ。その 2 便は台帳を上げていなかった(門が赤のままだった)。
+    "studio": 111, "studio_errors": 3, "studio_search": 8, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
     # ★2026-09-14: この 13 本は 2026-09-05 から wheel に**入っていなかった**もので、
     #   py-modules へ足した結果ここに現れた。演算子としては `unified._3DGS_OPS` が
     #   `_lazy_call(モジュール名, 関数名)` で**文字列から**登録しているので、利用者には
@@ -167,7 +170,9 @@ _INTERNAL = {
     #   studio_pyedit_values 30 → 31(stray_threads: 残った __repr__ 用のスレッドの一覧)。
     "studio_project": 23, "studio_pymode": 22, "studio_pyedit_syntax": 22, "studio_pyedit_complete": 35,
     "studio_pyedit_values": 31, "studio_pyedit_i18n": 5, "studio_pyedit_qt": 9, "studio_pyedit_vars_qt": 14,
-    "studio_program_i18n": 4, "studio_pyedit_safe": 17,
+    # studio_program_i18n 4 → 5 2026-11-30(同じ便): line_label_forms(「line N: 」の UI の全言語の言い方。右側の 1 行から
+    #   その行自身を指す前置きを落とすのに使う)。
+    "studio_program_i18n": 5, "studio_pyedit_safe": 17,
     # ★2026-11-13(feat/studio-blockselect): コードエディタの矩形選択・複数カーソル・行の操作。Studio の GUI の内側の
     #   部品で、利用者の入口は Studio のエディタ(キー・右クリックのメニュー)。op にも facade にも出さない。
     #   studio_editops 43(Qt なし: 見た目の桁 ↔ 文字の位置・箱 → 行ごとの選択・編集の計画・括弧・キーの表・対訳)、
@@ -510,7 +515,11 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-11-25 origin/master(#347 の numpy_compat.trapezoid +1、上の _INTERNAL)を merge: 1572 + 1 = 1573。
 #   (master 統合前の値) _HIDDEN_FUNCTIONS_TODAY = 1573
 # 2026-11-26 origin/master(#373: PR #355 の opspharma.get / call / info +3)を merge: 1573 + 3 = 1576。
-_HIDDEN_FUNCTIONS_TODAY = 1576
+#   (行の右側のエラー文の便を数える前の値) _HIDDEN_FUNCTIONS_TODAY = 1576
+# 2026-11-30 Program 欄の行の右側のエラー文(f37e500dc6 / feb510d526)の 5 本(studio 4・studio_program_i18n 1、上の
+#   _INTERNAL の注記)。その 2 便はこの上限を上げていなかった: 1576 + 5 = 1581。この機械(Windows の fullseye の venv)の
+#   実測は 1573(1576 の時点で既に実測の方が 3 少なかった。理由は調べていない。上限は増えた本数だけ上げる)。
+_HIDDEN_FUNCTIONS_TODAY = 1581
 
 
 def _hidden_total():
