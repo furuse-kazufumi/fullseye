@@ -26,10 +26,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def test_registry_counts_and_every_command_has_a_scope_and_default_keys():
     cmds = km.COMMANDS
     # 件数を先に確かめる(足した・消したら、ここが知らせる)
-    assert len(cmds) == 152
-    assert sum(not c.fixed for c in cmds) == 139 and sum(c.fixed for c in cmds) == 13
-    assert sum(bool(c.keys) for c in cmds if not c.fixed) == 91
-    assert sum(len(c.keys) for c in cmds if not c.fixed) == 97
+    assert len(cmds) == 153                                               # 2026-11-30: + ask_ai(「?」= AI に聞く)
+    assert sum(not c.fixed for c in cmds) == 140 and sum(c.fixed for c in cmds) == 13
+    assert sum(bool(c.keys) for c in cmds if not c.fixed) == 92
+    assert sum(len(c.keys) for c in cmds if not c.fixed) == 98
     assert len({c.id for c in cmds}) == len(cmds)
     for c in cmds:
         assert re.fullmatch(r"[a-z][a-z0-9_]*", c.id), c.id
@@ -347,7 +347,7 @@ def test_rows_and_search():
     k = km.Keymap()
     rows = km.shortcut_rows(k)
     bound = [c for c in km.COMMANDS if c.keys]
-    assert len(rows) == len(bound) == 104
+    assert len(rows) == len(bound) == 105                                  # 2026-11-30: + ask_ai(Ctrl+Shift+F1)
     assert len(km.shortcut_rows(k, include_unbound=True)) == len(km.COMMANDS)
     assert [r[0] for r in km.search(rows, "ctrl+d")] == ["duplicate_stage", "editops_line_duplicate"]
     assert [r[0] for r in km.search(rows, "Ctrl+K")] == ["keyboard_settings"]               # 和音の 1 打目でも引ける
@@ -1957,7 +1957,8 @@ def test_f1_takes_over_the_firstrun_action_when_both_branches_are_merged(app, st
         assert "selected_help" not in w._actions                         # 採った旧名は外す(1 つの QAction に 1 つの名前)
         assert [k for k in w._actions if k not in km.BY_ID] == []
         assert km.ADOPTED == {"selected_help": "help_here"}
-        assert ctl.assign("help_here", ("Ctrl+Shift+F1",)) == [] and _keys_of(a) == ("Ctrl+Shift+F1",)
+        # 空いているキーを割り当てる(2026-11-30: Ctrl+Shift+F1 は「AI に聞く」の既定になったので、別の空きで)
+        assert ctl.assign("help_here", ("Ctrl+Shift+F12",)) == [] and _keys_of(a) == ("Ctrl+Shift+F12",)
         ctl.keymap = km.Keymap()
         ctl._commit()
         a.trigger()

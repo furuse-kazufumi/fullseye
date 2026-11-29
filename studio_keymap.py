@@ -422,6 +422,8 @@ COMMANDS = (
     _c("op_reference", "Operator reference…", _W, "Shift+F1"),
     _c("quick_guide", "Quick guide (en/ja/zh)", _W, "Shift+F2", "label:Quick guide (en/ja/zh)"),
     _c("shortcuts", "Keyboard shortcuts", _W, "Ctrl+F1"),
+    # 「?」(AI に聞く、2026-11-30): F1 の並びの空き。相談文を下見に出す窓を開くだけで、押しても外へは何も出ない
+    _c("ask_ai", "Ask an AI…", _W, "Ctrl+Shift+F1"),
     _c("about", "About Fullseye Studio", _W),
     # ---- 段の一覧(フォーカスがある時だけ) ----
     _c("remove", "Remove stage", _P, "Del"),

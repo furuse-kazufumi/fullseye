@@ -36,6 +36,7 @@ import motion
 import stereo
 import terrain
 from studio_search import samples_for, search_grouped, search_zero_results_help
+import studio_ask
 import studio_errors
 import studio_roundtrip
 import studio_batch
@@ -4770,6 +4771,7 @@ PALETTE_WORDS = {
     "program_font_bigger": "font size zoom in bigger larger text 文字サイズ 文字 拡大 大きく フォント ズーム",
     "program_font_smaller": "font size zoom out smaller text 文字サイズ 文字 縮小 小さく フォント ズーム",
     "run_selection": "run selection selected lines partial run 選んだ行 選択 部分実行 一部だけ 実行",
+    "ask_ai": "ask ai question assistant help perplexity chatgpt claude 聞く 質問 相談 AI に聞く ヘルプ",
 }
 
 
@@ -6545,6 +6547,10 @@ def _icon(QtGui, QtCore, name, color=TEXT, px=40):
         ell(9.2, 4.2, 1.7, 1.7, fill=True); ell(9.2, 9.2, 1.7, 1.7, fill=True); ell(9.2, 14.2, 1.7, 1.7, fill=True)
     elif name == "grid":                                 # sample gallery
         rect(4, 4, 5, 5, 0.8); rect(11, 4, 5, 5, 0.8); rect(4, 11, 5, 5, 0.8); rect(11, 11, 5, 5, 0.8)
+    elif name == "ask":                                  # speech bubble with a question mark: ask an AI
+        poly([(3.2, 3.6), (16.8, 3.6), (16.8, 12.8), (10.2, 12.8), (6.4, 16.6), (6.4, 12.8), (3.2, 12.8)], close=True)
+        _f = p.font(); _f.setPixelSize(int(8 * s)); _f.setBold(True); p.setFont(_f)
+        p.drawText(QtCore.QRectF(3.2 * s, 3.6 * s, 13.6 * s, 9.2 * s), QtCore.Qt.AlignCenter, "?")
     else:                                                # honest fallback: a dot
         ell(8.5, 8.5, 3, 3, fill=True)
     p.end()
@@ -8537,6 +8543,11 @@ def build_window(model=None, start_mode="pipeline"):
     act_op_help = _act("Operator reference…", "Shift+F1", "Browse every operator with its sorts + HALCON alias")
     act_samples = _act("Samples & code…", None, "Load a sample pipeline and see its code")
     act_about = _act("About Fullseye Studio", None, "About this application")
+    # 「?」(AI に聞く、2026-11-30)。中身は下の「AI に聞く」の節(open_ask)。キーは F1 の並び(F1 = ここのヘルプ、
+    # Shift+F1 = op の一覧、Ctrl+F1 = キーの一覧)の空き。
+    act_ask = _act("Ask an AI…", "Ctrl+Shift+F1",
+                   "Hand a question about a task, an operator, an error or the Program to your own AI assistant "
+                   "(Studio itself sends nothing)")
     # English is the source text; Japanese comes from studio_assets/i18n.json (the Japanese names of the
     # modes/panels are studio_layout's own labels -- a test keeps the two in step).  P-05, 2026-11-12.
     work_mode_actions = {}
@@ -8694,7 +8705,7 @@ def build_window(model=None, start_mode="pipeline"):
     act_feedback.triggered.connect(
         lambda _=False: QtGui.QDesktopServices.openUrl(QtCore.QUrl(_FEEDBACK_URL)))
     win._act_feedback = act_feedback; win._feedback_url = _FEEDBACK_URL
-    m.addAction(act_feedback); m.addSeparator()
+    m.addAction(act_ask); m.addAction(act_feedback); m.addSeparator()
     m.addAction(act_selected_help)
     m.addAction(act_shortcuts); m.addSeparator(); m.addAction(act_about)
 
@@ -10040,6 +10051,13 @@ def build_window(model=None, start_mode="pipeline"):
     _more_menu.addSeparator()
     for _a in (act_palette, act_holdout, act_samples, act_op_help, act_shortcuts, act_about):
         _more_menu.addAction(_a)
+    # 「?」= AI に聞く(2026-11-30)。ヘルプの入口(⋮ の中)の隣に置く。QAction を帯に載せず _tbtn にする
+    # (帯に載る QAction のボタンは 8 個: キーの門 D123 が数える)。押すと act_ask と同じ窓。
+    b_ask = _tbtn("ask", "Ask an AI — hand a question about a task, an operator, an error or the Program "
+                         "to your own AI assistant")
+    b_ask.setObjectName("ask_ai_button")
+    b_ask.clicked.connect(lambda _=False: act_ask.trigger())
+    tb.addWidget(b_ask); win._ask_button = b_ask
     b_more = _tbtn("more", "More — panels, command palette, help", menu=_more_menu)
     tb.addWidget(b_more)
 
@@ -15580,6 +15598,109 @@ def build_window(model=None, start_mode="pipeline"):
     win._code_sync = sync_panels
     sync_panels()
 
+    # ---- 「?」(AI に聞く、2026-11-30) ---------------------------------------------------------- #
+    # ★公開サイト https://furuse.work/ の「?」と同じ考え方を Studio に入れる(作者 2026-11-29:「この「?機能」は Studio にも
+    #   あると良いかもね」)。Studio 自身は何も送らない: 相談文を組み立てて窓の下見に出し(studio_ask)、利用者が
+    #   「<AI> で開く」を押したら、利用者のブラウザがその URL を開く(studio_ask_qt)。AI に推測させないために貼るのは、
+    #   Studio が手元に持つ確かな文だけ(op の説明・出たエラーの文・Program 欄の文面)。文面は、その文脈を選んだ時に
+    #   だけ読む。入口は Help ▸ AI に聞く…・上の帯の「?」・op の一覧と Problems 欄の右クリック・コマンドパレット。
+    def _ask_selected_op():
+        """選んでいる op(F1 = 選んでいる op のヘルプ と同じ決め方): 段の一覧に焦点があればその段、なければ op の
+        一覧で選んでいる op、どちらも無ければ選んでいる段。無ければ None。"""
+        i = selected_index()
+        if stage_list.hasFocus() and 0 <= i < len(model.stages):
+            return model.stages[i][0]
+        cur = op_list.currentItem()
+        name = cur.data(QtCore.Qt.UserRole) if cur is not None else None
+        if not name and 0 <= i < len(model.stages):
+            name = model.stages[i][0]
+        return name or None
+
+    def _ask_op_help(name):
+        """相談文に貼る op の説明: 署名の欄の文(sort・category・HALCON の別名・つまみの役割・実装の式)と、ヘルプの
+        ページの文(HTML を落とした物)。ページの書かれていない op に出す「生成したカード」は貼らない(「2 つの
+        つまみ a, b」と決めつけた文で、台帳の op には当てはまらない)。"""
+        lang = _UI_LANG.get("code", "en")
+        row = _op_row(name)
+        parts = [op_signature_detail(row)] if row else []
+        if row and row.get("desc"):
+            parts.append(str(row["desc"]))
+        dim = "2d"
+        if not help_langs_available(name, "2d", "op"):
+            dims = sorted({d for d, n_ in _help_entries.values() if n_ == name and d != "2d"})
+            dim = dims[0] if len(dims) == 1 else None       # 同じ名前が複数の族に在れば、どれの事か決められない
+            if dim is not None and not help_langs_available(name, dim, "op"):
+                dim = None
+        if dim is not None:
+            parts.append(studio_ask.plain_help(op_help_html(name, lang, meta=row, dim=dim)))
+        return "\n\n".join(p_ for p_ in parts if p_ and p_.strip())
+
+    def _ask_problem_row(item, errors_only=False):
+        """Problems 欄の 1 行 → ``{"text", "line"}``。印(✕ ! ⚠)の無い行(「問題なし」・入力の確認)は None。"""
+        if item is None:
+            return None
+        text = (item.text() or "").strip()
+        structured = item.data(QtCore.Qt.UserRole + 10) is not None      # 「原因・場所・次の行動」の行(印が無い)
+        if not text or not (structured or text.startswith(("✕",) if errors_only else ("✕", "!", "⚠"))):
+            return None
+        ln = item.data(QtCore.Qt.UserRole + 20)                          # Program の行(構文エラーの行だけが持つ)
+        ln = int(ln) if isinstance(ln, int) and not isinstance(ln, bool) and ln > 0 else None
+        full = code_edit.errors().get(ln) if ln else None                # 欄の行は 200 字で切ってある: 全文は Program 欄に
+        if full:
+            text = str(full)
+        elif not structured:
+            text = text.lstrip("✕!⚠").strip()
+        return {"text": text, "line": ln}
+
+    def _ask_current_error():
+        """いまのエラー ``{"text", "line"}``(無ければ None): Program 欄のエラーの 1 件目と行番号(構文エラー。Python の
+        モードでは実行の失敗も同じ表に入る)→ 行の右側に出した実行時エラー → 直近の Program の実行の失敗 →
+        「原因・場所・次の行動」つきの失敗 → Problems 欄の最初の ✕ の行。"""
+        for errs in (code_edit.errors(), code_edit.runtime_errors()):
+            if errs:
+                ln = min(errs)
+                return {"text": str(errs[ln]), "line": int(ln)}
+        rerr = state.get("program_error")
+        if rerr:
+            return {"text": "stage %d (%s): %s" % (rerr[0] + 1, rerr[1], rerr[2]), "line": None}
+        for info_ in state.get("structured_errors") or []:
+            return {"text": studio_errors.format_failure(info_, _UI_LANG.get("code", "en")), "line": None}
+        for k in range(problems_list.count()):
+            got = _ask_problem_row(problems_list.item(k), errors_only=True)
+            if got:
+                return got
+        return None
+
+    def _ask_program():
+        """Program 欄の文面と書き方。空のパイプラインに出している説明のコメントは、文面に数えない。"""
+        text = code_edit.toPlainText()
+        _pm = getattr(win, "_pymode", None)
+        python = _pm is not None and _pm.active
+        if not python and _is_empty_program_text(text):
+            text = ""
+        return text, ("python" if python else "pipeline")
+
+    def _ask_prepare(dlg):
+        tag_dialog(dlg, "reference")
+        persist_dialog_geometry(dlg, "ask", default_size=(660, 640))
+        _apply_density(dlg)                              # 余白と間隔は最初から密度の表で(配色・言語を切り替えた後と同じ見た目)
+        studio_theme.release_layout_item_wrappers()      # its filled layouts were put together in Python
+
+    def open_ask(kind=None, op=None, error=None):
+        """「AI に聞く」の窓を出す(本体を止めない窓。1 つを使い回す)。*kind* = general / op / error / program を渡すと、
+        その文脈を選んだ状態で開く。開くだけでは、外へは何も出ない。"""
+        import studio_ask_qt
+        return studio_ask_qt.open_dialog(win, {
+            "tr": tr, "lang": lambda: _UI_LANG.get("code", "en"),
+            "selected_op": _ask_selected_op, "op_help": _ask_op_help,
+            "current_error": _ask_current_error, "program": _ask_program,
+            "service": lambda: str(_settings().value(studio_ask_qt.SERVICE_KEY, "") or ""),
+            "set_service": lambda key: _write_settings({studio_ask_qt.SERVICE_KEY: key}, what="the AI service to ask"),
+            "log": _log_soft_failure,
+        }, kind, op=op, error=error, prepare=_ask_prepare)
+    act_ask.triggered.connect(lambda _=False: open_ask())
+    win._open_ask = open_ask
+
     # right-click context menus (dev-IDE density: act where you point) --------- #
     def _ctx_menu(widget, actions_fn, select_under_cursor=False):
         widget.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
@@ -15619,7 +15740,8 @@ def build_window(model=None, start_mode="pipeline"):
             items += [(tr("Insert into pipeline"), lambda: add_op(cur)), (tr("Run once (preview)"), run_op_once)]
         elif why == "ledger":
             items.append((tr("Open in Run a ledger op"), lambda: win._open_ledger_runner(name, prefer_image=True)))
-        items += [("---", None), (tr("Operator help…"), lambda: show_op_help(name))]
+        items += [("---", None), (tr("Operator help…"), lambda: show_op_help(name)),
+                  (tr("Ask an AI about this operator…"), lambda: open_ask("op", op=name))]
         return items
 
     def _stage_ctx():
@@ -15682,9 +15804,16 @@ def build_window(model=None, start_mode="pipeline"):
                 ("---", None),
                 ("Inspect (panel)", show_variable_inspection)]
 
+    def _problems_ctx():
+        got = _ask_problem_row(problems_list.currentItem())
+        if not got:
+            return []
+        return [(tr("Ask an AI about this error…"), lambda: open_ask("error", error=got))]
+
     win._ctx = {"operators": _ctx_menu(op_list, _op_ctx, select_under_cursor=True),
                 "pipeline": _ctx_menu(stage_list, _stage_ctx),
-                "variables": _ctx_menu(var_list, _var_ctx)}
+                "variables": _ctx_menu(var_list, _var_ctx),
+                "problems": _ctx_menu(problems_list, _problems_ctx, select_under_cursor=True)}
     win._variables["popup"] = inspect_variable_popup     # right-click "Inspect in popup…"
 
     act_palette.triggered.connect(show_palette)
@@ -17919,7 +18048,7 @@ def build_window(model=None, start_mode="pipeline"):
         "duplicate_stage": act_dup, "bypass": act_bypass, "move_top": act_top, "move_bottom": act_bottom,
         "focus_search": act_focus_search, "pin_a": act_pin, "run_selection": act_run_sel,
         "project_open": act_project_open, "project_new": act_project_new, "project_panel": act_project_panel,
-        "params_window": act_params_window,
+        "params_window": act_params_window, "ask_ai": act_ask,
     }
     win._actions.update(_palette_extra)                 # Tools ▸ Run a ledger op もパレットから
 
@@ -18351,6 +18480,12 @@ def build_window(model=None, start_mode="pipeline"):
             _pm = getattr(win, "_pymode", None)
             if _pm is not None:                              # ★2026-11-13 Python のモードの欄・入口も今の言語へ
                 _pm.retranslate()
+            _ask = getattr(win, "_ask_dlg", None)
+            if _ask is not None:                             # 「AI に聞く」の窓(開いた事があれば): 文と相談文の言語
+                try:
+                    _ask.retranslate()
+                except RuntimeError:                         # 閉じて消えていた
+                    win._ask_dlg = None
         except Exception as exc:                             # noqa: BLE001 -- 表示の再構築が窓を壊さない
             _log_soft_failure("could not rebuild translated texts after a language switch", exc)
 

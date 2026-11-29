@@ -192,6 +192,11 @@ _INTERNAL = {
     #   Outcome・列 / 行 / 木の型・読む read_bundle・原子的に書く write_bundle_atomic・編集の解釈 parse_edit・対訳 make_tr ほか)、
     #   studio_params_qt 5(ParamsPanel・ParamsWindow・ParamsTreeModel・show_params_window・main)。
     "studio_params_model": 17, "studio_params_qt": 5,
+    # ★2026-11-30(feat/studio-ask): Studio の「?」(AI に聞く)。Studio の GUI の内側の部品で、利用者の入口は Studio の窓
+    #   (Help ▸ AI に聞く…・上の帯の「?」・右クリック)。op にも facade にも出さない。studio_ask 7(Qt なし: 相談文
+    #   build_prompt・既定の質問 default_question・質問つきの URL ask_url と載せる文 url_text・ヘルプの HTML を貼る文に
+    #   する plain_help・型 Prompt / AskError)、studio_ask_qt 2(窓 AskDialog と、開く入口 open_dialog)。
+    "studio_ask": 7, "studio_ask_qt": 2,
 }
 
 #: **出すべきなのに出ていない**。ここは減らしていく側の台帳です。
@@ -519,7 +524,10 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-11-30 Program 欄の行の右側のエラー文(f37e500dc6 / feb510d526)の 5 本(studio 4・studio_program_i18n 1、上の
 #   _INTERNAL の注記)。その 2 便はこの上限を上げていなかった: 1576 + 5 = 1581。この機械(Windows の fullseye の venv)の
 #   実測は 1573(1576 の時点で既に実測の方が 3 少なかった。理由は調べていない。上限は増えた本数だけ上げる)。
-_HIDDEN_FUNCTIONS_TODAY = 1581
+#   (「?」の便の前の値) _HIDDEN_FUNCTIONS_TODAY = 1581
+# 2026-11-30 Studio の「?」(AI に聞く、feat/studio-ask): 上の _INTERNAL の studio_ask 7・studio_ask_qt 2 で
+#   1581 + 9 = 1590(この機械の実測は 1573 → 1582)。
+_HIDDEN_FUNCTIONS_TODAY = 1590
 
 
 def _hidden_total():
