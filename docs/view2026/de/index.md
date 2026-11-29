@@ -205,3 +205,96 @@ Der Fokus-Stacking-PoC läuft etwa 20 Sekunden und gibt seine Zahlen gegen Groun
 **Zusammenfassung (aus dem Japanischen übersetzt)**: Wir stellen Fullseye vor, eine Open-Source-Plattform, die Verarbeitungen für Bildprüfung und 3-D-Messung als Ketten von Operatoren mit deklarierten Ein- und Ausgabedatentypen aufbaut, sie quantitativ gegen eine durch Physik- und Abbildungssimulation erzeugte Ground Truth bewertet und Ablauf, Bewertung und Fehlerbedingungen zur Wiederverwendung festhält. Sie besteht aus rund 3,000 typisierten Operatoren, einer Prüfung, die Typfehler vor der Ausführung ablehnt, einer mehrsprachigen Operatorsuche (RAG) und über 200 Machbarkeitsprogrammen mit Ground Truth. Berichtet werden die quantitative Bewertung repräsentativer Beispiele und die Unterscheidung zwischen synthetischer, gemessener und Hardware-Validierung.
 
 </details>
+
+<style>
+.vask{position:fixed;right:14px;bottom:14px;z-index:30}
+.vask>summary{list-style:none;display:block;width:48px;height:48px;border-radius:50%;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);user-select:none}
+.vask>summary::-webkit-details-marker{display:none}
+.vask>summary svg{display:block}
+.vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
+.vask-p p{margin:0 0 6px}
+.vask-p textarea{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
+.vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.vask-b button,.vask-b a{font:inherit;line-height:1.2;padding:8px 12px;border:1px solid #0D2039;border-radius:6px;background:#fff;color:#0D2039;text-decoration:none;cursor:pointer}
+.vask-b a{background:#0D2039;color:#fff;font-weight:700}
+.vask-p .vask-k{margin:8px 0 2px;font-size:12px;color:#57606a}
+.vask-p .vask-m{min-height:1.2em;color:#1a7f37}
+.vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
+@media print{.vask{display:none}}
+</style>
+
+<details class="vask" id="vask" data-prompt="Wie kann ich die folgende Aufgabe mit der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye) angehen?&#10;Aufgabe: {q}&#10;&#10;Lies den Anwendungsindex https://furuse.work/CAPABILITIES.en.html und den Operatorindex https://furuse.work/ops/INDEX.de.html und antworte nur auf dieser Grundlage: (1) welche Operatoren in welcher Reihenfolge, (2) Grenzen und Hinweise, (3) die URLs der verwendeten Seiten. Wenn die Dokumentation etwas nicht abdeckt, sag das; erfinde keine Operatornamen. Antworte auf Deutsch." data-empty="Bitte zuerst die Aufgabe beschreiben." data-copied="Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint, bitte einfügen." data-failed="Kopieren nicht möglich. Bitte den Text unten markieren und kopieren.">
+<summary title="Eine KI fragen" aria-label="Eine KI fragen"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
+<div class="vask-p">
+<p><b>Eine KI fragen</b></p>
+<p>Beschreiben Sie die Prüfung oder Messung, die Sie brauchen. Ihr eigener KI-Assistent (Perplexity, ChatGPT o. Ä.) liest die Fullseye-Dokumentation und schlägt eine Operatorkette vor.</p>
+<textarea id="vask-q" rows="3" maxlength="300" placeholder="Beispiel: feine Kratzer auf einem glänzenden Metallteil finden" aria-label="Ihre Aufgabe"></textarea>
+<p class="vask-k" id="vask-ai-label">Welche KI fragen</p>
+<div class="vask-s" role="radiogroup" aria-labelledby="vask-ai-label"><label><input type="radio" name="vask-ai" value="pplx" checked> Perplexity</label><label><input type="radio" name="vask-ai" value="gpt"> ChatGPT</label><label><input type="radio" name="vask-ai" value="claude"> Claude</label></div>
+<div class="vask-b"><a id="vask-go" href="https://www.perplexity.ai/" target="_blank" rel="noopener">Fragen</a><button type="button" id="vask-copy">Frage kopieren</button></div>
+<p id="vask-msg" class="vask-m" role="status" aria-live="polite"></p>
+<textarea id="vask-out" rows="4" readonly hidden aria-label="Frage kopieren"></textarea>
+<p class="vask-n">Ihre Eingabe wird nicht an diese Website gesendet. Die Antwort kommt von Ihrem eigenen KI-Assistenten; bitte anhand der Dokumentation prüfen.</p>
+</div>
+</details>
+
+<script>
+(function () {
+  var box = document.getElementById("vask");
+  if (!box) { return; }
+  var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
+  var go = document.getElementById("vask-go");
+  var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
+  function chosen() {
+    var r = box.querySelector('input[name="vask-ai"]:checked');
+    return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
+  }
+  function text(max) {
+    var t = (q.value || "").replace(/\s+/g, " ").trim();
+    if (!t) { return ""; }
+    if (max && t.length > max) { t = t.slice(0, max) + "\u2026"; }
+    return box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+  }
+  function say(key) { msg.textContent = key ? (box.getAttribute("data-" + key) || "") : ""; }
+  function legacy(s) {
+    var ta = document.createElement("textarea"), ok = false;
+    ta.value = s; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copy(s) {
+    var done = function (ok) {
+      say(ok ? "copied" : "failed");
+      out.hidden = ok;
+      if (!ok) { out.value = s; out.focus(); out.select(); }
+      return ok;
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(s).then(function () { return done(true); }, function () { return done(legacy(s)); });
+    }
+    return Promise.resolve(done(legacy(s)));
+  }
+  function need(ev) {
+    var s = text(0);
+    if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
+    return s;
+  }
+  document.getElementById("vask-copy").addEventListener("click", function () {
+    var s = need(null);
+    if (s) { copy(s); }
+  });
+  go.addEventListener("click", function (ev) {
+    var s = need(ev), row = chosen();
+    if (!s) { go.href = row[0]; return; }
+    go.href = row[1] ? row[1] + encodeURIComponent(text(200)) : row[0];
+    copy(s);
+  });
+  box.addEventListener("change", function () { go.href = chosen()[0]; });
+  box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && box.open) { box.open = false; } });
+})();
+</script>

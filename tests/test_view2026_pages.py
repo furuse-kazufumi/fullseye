@@ -97,19 +97,36 @@ def test_more_pages_show_every_exhibit_image_without_javascript():
         gallery_end = first_markdown_section
         gallery = page[:gallery_end]
         groups = re.findall(r'<details class="vall"(?: open)?>(.*?)</details>', gallery, re.DOTALL)
-        assert groups and page[:gallery_end].count('<details class="vall" open>') == 1
+        # 分類は全部開いておく(作者 2026-11-29、全部開いた版を見て: 「画像が多く分かりやすくなってますね」)。
+        assert len(groups) >= 10 and gallery.count('<details class="vall" open>') == len(groups)
         n_gallery_images = gallery.count("<img ")
         assert gallery.count('loading="lazy"') == n_gallery_images
         assert gallery.count('width="') >= n_gallery_images
         assert gallery.count('height="') >= n_gallery_images
 
-        # 最初から開く分類だけを実測する。 / Measure only the initially open group.
-        initial = groups[0]
-        refs = re.findall(r'<(?:img|source)\b[^>]*\b(?:src|srcset)="([^"]+)"', initial)
-        assert 1 <= len(refs) <= 30
+        # 開いたままでも重くしない: 一覧は小さな静止画だけ(GIF 171 枚・見て回ると 69 MB だった版を置き換えた)。
+        # / Open but light: the gallery carries small stills only.
+        cells = "".join(groups)
+        # 押した先(href)は GIF のことがある。確かめるのは一覧に並ぶ絵のほう。
+        assert "<picture" not in cells and "<source" not in cells, lang
+        refs = re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', cells)
+        assert len(refs) == cells.count("<img"), lang
+        assert len(refs) >= 280 and all("thumbs/all/" in ref and ref.endswith(".jpg") for ref in refs), lang
         paths = [(G.more_page_path(lang).parent / html.unescape(ref)).resolve() for ref in refs]
-        assert all(path.is_file() for path in paths), paths
-        assert sum(path.stat().st_size for path in paths) <= 3_000_000
+        assert all(path.is_file() for path in paths), [str(x) for x in paths if not x.is_file()][:5]
+        sizes = [path.stat().st_size for path in paths]
+        assert max(sizes) <= 40_000 and sum(sizes) <= 3_000_000, (max(sizes), sum(sizes))
+        if lang == "ja":
+            # 単色のタイルを通さない。静止画だけにした日、GIF の陰にあった灰色 1 色の絵(標準偏差 0.6)が見えた。
+            import numpy as np
+            from PIL import Image
+            flat = []
+            for path in sorted(set(paths)):
+                with Image.open(path) as im:
+                    std = float(np.asarray(im.convert("L"), dtype=float).std())
+                if std < 8.0:
+                    flat.append((path.name, round(std, 2)))
+            assert not flat, flat
 
 
 def test_more_cards_keep_the_visible_copy_short_and_fold_verbatim_details():

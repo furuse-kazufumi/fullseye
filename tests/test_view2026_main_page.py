@@ -27,7 +27,11 @@ def test_main_page_is_short_and_has_no_full_captions() -> None:
     data = G.load()
     for lang in data["langs"]:
         page = G.build(data, lang)
-        assert len(page.splitlines()) < 240, lang  # 公開動画6枚とチャンネルの節を足した後の実測は226行。
+        # 右下の相談の欄(様式とスクリプト。画面では 48 px のアイコン 1 個)は本文の長さに数えず、大きさを別に抑える。
+        cut = page.index(G.ASK_STYLE)
+        body, ask = page[:cut], page[cut:]
+        assert len(body.splitlines()) < 240, lang  # 公開動画6枚とチャンネルの節を足した後の実測は226行。
+        assert len(ask.splitlines()) < 110 and len(ask.encode("utf-8")) < 16_000, lang  # 実測は 92 行前後
         visible = re.sub(r'alt="[^"]*"', "", page)          # 画像の代替文(目に見えない)は数えない
         assert "★" not in visible, "%s: 本ページに台帳のキャプション全文が残っている" % lang
         assert ("使った Fullseye の op" if lang == "ja" else "Fullseye ops used") not in page

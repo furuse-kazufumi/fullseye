@@ -226,10 +226,12 @@ def _media_rel(d: dict, e: dict) -> str:
 
 
 def _representative_img(d: dict, e: dict, lang: str, up: str, docs: str,
-                        width: int, lazy_all: bool = False, alt: str | None = None) -> str:
-    """台帳に GIF があればそれを使い、動きを減らす環境では元の代表図に戻す。"""
+                        width: int, lazy_all: bool = False, alt: str | None = None,
+                        still_only: bool = False) -> str:
+    """台帳に GIF があればそれを使い、動きを減らす環境では元の代表図に戻す。
+    ``still_only``(「ぜんぶ見る」の一覧)は GIF を使わず、小さな静止画 ``thumbs/all/<id>.jpg`` だけを返す。"""
     story = STORIES.get(e["id"], {})
-    if story.get("status") == "gif":
+    if story.get("status") == "gif" and not still_only:
         label_lang = "ja" if lang == "ja" else "en"
         gif = docs + story["variants"][label_lang]["path"]
         # 英語版の GIF は日本語の文字の無いコマで組むことがあるので、減速時の静止画も言語ごと(2026-11-23)。
@@ -782,6 +784,301 @@ def youtube_url_for(e: dict, lang: str) -> str:
     return value.get(lang) or value.get("en", "")
 
 
+# --------------------------------------------------------------------------- #
+# 「AI に相談する」(2026-11-29、作者: 「fullseyeのページにAIによる相談機能をつけたらどうかな」→ 簡易版)
+# --------------------------------------------------------------------------- #
+# サーバーを持たない版。来場者が課題を書くと、**来場者自身の AI**(ChatGPT / Claude)に渡す相談文を作る。
+# ・書いた文はこのサイトへ送らない(鍵も裏側も無い。API の費用と不正利用の心配が無い)。
+# ・主な動作は「相談文をコピーして AI を開く」。ChatGPT の ``?q=`` は利用者の報告で動くだけの非公式の
+#   仕組み(公式の文書が無い)なので補助。Claude のブラウザ版は ``?q=`` が効かない報告があるので付けない。
+# ・相談文は、用途から引く索引(CAPABILITIES)と op の索引を読ませ、文書に無いことは無いと答えさせる。
+#   答えの質は来場者側の AI しだいで、こちらでは保証できない(欄の下に書く)。
+# ★入力した文を DOM に HTML として入れない(textContent / value / href だけ)。
+# ・置き方(作者 11/29): 「あくまで親切になるように補助的に置いておくものなので、あまりページに大きく占めない様に。
+#   ?マークのアイコンとかで置いておけばいい」→ 右下に固定した丸い ? だけ。押したときだけ欄が開く(``<details>``)。
+# ・Perplexity(作者 11/29: 「perplexityに送るとかも有るのかね?」): Web を検索して出典つきで答える作りで、この用途に
+#   合う。``/search?q=`` は検索エンジンとして登録する入口(解説記事に載る形。公式の文書は見つけていない)。
+# ・選び方(作者 11/29): 「相談の欄でどのAIで聞くか選べればいい」→ 欄の中で AI を 1 つ選び、ボタンは「相談する」1 つ。
+# ・アイコン(作者 11/29): 「fullseyeのアイコンをベースに?マークアイコンを作れば良い」→ 的(濃紺の地・ティールの輪・
+#   アンバーの輪。色は assets/make_icon.py と同じ)の中心の点を ? に替えた絵を、インライン SVG で描く(画像を足さない)。
+ASK_QUESTION_MAX = 300      # 欄に書ける字数
+ASK_URL_QUESTION_MAX = 200  # ``?q=`` に載せる課題の字数(URL が長くなりすぎない)
+ASK_SITE = "https://furuse.work/"
+#: 相談文の中の名乗り(作者 11/29: 「fullseyeの質問だと認識されるのだろうか?」)。Fullseye は新しい名前で、AI が
+#: 元から知っている見込みは低い。URL を読まずに検索へ回った場合でも正しいプロジェクトに行き着くよう、
+#: 公式サイトに加えて GitHub のリポジトリ名と PyPI の名前を書く(言語によらない書き方)。
+ASK_IDENT = ASK_SITE + " · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye"
+#: 言語 → (用途別の索引, op の索引)。訳の無い言語は英語版。
+ASK_DOCS = {
+    "ja": ("CAPABILITIES.html", "ops/INDEX.html"),
+    "en": ("CAPABILITIES.en.html", "ops/INDEX.en.html"),
+    "zh": ("CAPABILITIES.en.html", "ops/INDEX.zh.html"),
+    "tw": ("CAPABILITIES.en.html", "ops/INDEX.tw.html"),
+    "ko": ("CAPABILITIES.en.html", "ops/INDEX.ko.html"),
+    "de": ("CAPABILITIES.en.html", "ops/INDEX.de.html"),
+    "hi": ("CAPABILITIES.en.html", "ops/INDEX.hi.html"),
+    "fr": ("CAPABILITIES.en.html", "ops/INDEX.en.html"),
+}
+ASK_TEXT = {
+    "ja": {
+        "h": "AI に相談する",
+        "lead": "やりたい検査や計測を書くと、お使いの AI(Perplexity・ChatGPT など)が Fullseye の文書を読んで、op の組み合わせを答えます。",
+        "label": "相談したい課題",
+        "ph": "例: 光沢のある金属部品の細い傷を見つけたい",
+        "copy": "相談文をコピー", "ai": "どの AI で聞きますか", "go": "相談する",
+        "note": "書いた文はこのサイトには送られません。答えるのはお使いの AI です。答えは文書で確かめてください。",
+        "empty": "先に、相談したいことを書いてください。",
+        "copied": "相談文をコピーしました。開いた AI に質問が入っていなければ、貼り付けてください。",
+        "failed": "コピーできませんでした。下の文を選んで写してください。",
+        "prompt": ("画像処理ライブラリ Fullseye({site})で、次の課題にどう取り組めるかを教えてください。\n課題: {{q}}\n\n"
+                   "用途別の索引 {cap} と op の索引 {ops} を読み、そこに書かれている内容だけを根拠に、"
+                   "(1) 使う op の組み合わせと順番、(2) 限界と注意、(3) 参考にしたページの URL を答えてください。"
+                   "文書に無いことは「文書に無い」と答え、op の名前を推測で作らないでください。日本語で答えてください。"),
+    },
+    "en": {
+        "h": "Ask an AI",
+        "lead": "Describe the inspection or measurement you need. Your own AI assistant (Perplexity, ChatGPT and the like) reads the Fullseye docs and suggests which operators to chain.",
+        "label": "What you want to do",
+        "ph": "Example: find fine scratches on a glossy metal part",
+        "copy": "Copy the question", "ai": "Which AI to ask", "go": "Ask",
+        "note": "Nothing you type is sent to this site. The answer comes from your own AI assistant; check it against the docs.",
+        "empty": "Write what you want to do first.",
+        "copied": "Question copied. If the assistant that opened does not show it, paste it in.",
+        "failed": "Could not copy. Select the text below and copy it.",
+        "prompt": ("How can I approach the following task with Fullseye, an image-processing library ({site})?\nTask: {{q}}\n\n"
+                   "Read the capability index {cap} and the operator index {ops}, and answer only from what they say: "
+                   "(1) which operators to chain, in order, (2) limits and caveats, (3) the URLs of the pages you used. "
+                   "If the docs do not cover it, say so; do not invent operator names. Answer in English."),
+    },
+    "zh": {
+        "h": "向 AI 咨询",
+        "lead": "写下您想做的检测或测量,您自己的 AI 助手(如 Perplexity、ChatGPT)会阅读 Fullseye 文档,并给出算子的组合。",
+        "label": "想咨询的课题",
+        "ph": "例:想在有光泽的金属零件上找出细小划痕",
+        "copy": "复制咨询内容", "ai": "选择要咨询的 AI", "go": "咨询",
+        "note": "您输入的内容不会发送到本站。回答来自您自己的 AI 助手,请对照文档确认。",
+        "empty": "请先写下想咨询的内容。",
+        "copied": "已复制咨询内容。若打开的 AI 中没有显示问题,请粘贴。",
+        "failed": "无法复制。请选中下面的文字手动复制。",
+        "prompt": ("请告诉我如何用图像处理库 Fullseye({site})解决下面的课题。\n课题:{{q}}\n\n"
+                   "请阅读按用途整理的索引 {cap} 和算子索引 {ops},只依据其中的内容回答:"
+                   "(1) 使用的算子组合及顺序,(2) 局限与注意事项,(3) 参考页面的 URL。"
+                   "文档中没有的内容请回答“文档中没有”,不要臆造算子名称。请用简体中文回答。"),
+    },
+    "tw": {
+        "h": "向 AI 諮詢",
+        "lead": "寫下您想做的檢測或量測,您自己的 AI 助理(如 Perplexity、ChatGPT)會閱讀 Fullseye 文件,並給出運算子的組合。",
+        "label": "想諮詢的課題",
+        "ph": "例:想在有光澤的金屬零件上找出細小刮痕",
+        "copy": "複製諮詢內容", "ai": "選擇要諮詢的 AI", "go": "諮詢",
+        "note": "您輸入的內容不會傳送到本站。回答來自您自己的 AI 助理,請對照文件確認。",
+        "empty": "請先寫下想諮詢的內容。",
+        "copied": "已複製諮詢內容。若開啟的 AI 中沒有顯示問題,請貼上。",
+        "failed": "無法複製。請選取下方文字手動複製。",
+        "prompt": ("請告訴我如何用影像處理函式庫 Fullseye({site})解決下面的課題。\n課題:{{q}}\n\n"
+                   "請閱讀依用途整理的索引 {cap} 與運算子索引 {ops},只依據其中的內容回答:"
+                   "(1) 使用的運算子組合與順序,(2) 限制與注意事項,(3) 參考頁面的 URL。"
+                   "文件中沒有的內容請回答「文件中沒有」,不要自行編造運算子名稱。請用繁體中文回答。"),
+    },
+    "ko": {
+        "h": "AI에게 상담하기",
+        "lead": "하고 싶은 검사나 계측을 적으면, 사용 중인 AI(Perplexity, ChatGPT 등)가 Fullseye 문서를 읽고 연산자 조합을 답합니다.",
+        "label": "상담할 과제",
+        "ph": "예: 광택 있는 금속 부품의 가는 흠집을 찾고 싶다",
+        "copy": "상담 문장 복사", "ai": "어느 AI에게 물을까요", "go": "상담하기",
+        "note": "입력한 내용은 이 사이트로 전송되지 않습니다. 답하는 것은 사용 중인 AI이며, 답은 문서로 확인해 주세요.",
+        "empty": "먼저 상담할 내용을 적어 주세요.",
+        "copied": "상담 문장을 복사했습니다. 열린 AI에 질문이 들어 있지 않으면 붙여 넣으세요.",
+        "failed": "복사하지 못했습니다. 아래 문장을 선택해 복사하세요.",
+        "prompt": ("이미지 처리 라이브러리 Fullseye({site})로 다음 과제를 어떻게 풀 수 있는지 알려 주세요.\n과제: {{q}}\n\n"
+                   "용도별 색인 {cap} 과 연산자 색인 {ops} 을 읽고, 거기에 적힌 내용만을 근거로 "
+                   "(1) 사용할 연산자 조합과 순서, (2) 한계와 주의점, (3) 참고한 페이지의 URL을 답해 주세요. "
+                   "문서에 없는 내용은 '문서에 없음'이라고 답하고, 연산자 이름을 지어내지 마세요. 한국어로 답해 주세요."),
+    },
+    "de": {
+        "h": "Eine KI fragen",
+        "lead": "Beschreiben Sie die Prüfung oder Messung, die Sie brauchen. Ihr eigener KI-Assistent (Perplexity, ChatGPT o. Ä.) liest die Fullseye-Dokumentation und schlägt eine Operatorkette vor.",
+        "label": "Ihre Aufgabe",
+        "ph": "Beispiel: feine Kratzer auf einem glänzenden Metallteil finden",
+        "copy": "Frage kopieren", "ai": "Welche KI fragen", "go": "Fragen",
+        "note": "Ihre Eingabe wird nicht an diese Website gesendet. Die Antwort kommt von Ihrem eigenen KI-Assistenten; bitte anhand der Dokumentation prüfen.",
+        "empty": "Bitte zuerst die Aufgabe beschreiben.",
+        "copied": "Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint, bitte einfügen.",
+        "failed": "Kopieren nicht möglich. Bitte den Text unten markieren und kopieren.",
+        "prompt": ("Wie kann ich die folgende Aufgabe mit der Bildverarbeitungsbibliothek Fullseye ({site}) angehen?\nAufgabe: {{q}}\n\n"
+                   "Lies den Anwendungsindex {cap} und den Operatorindex {ops} und antworte nur auf dieser Grundlage: "
+                   "(1) welche Operatoren in welcher Reihenfolge, (2) Grenzen und Hinweise, (3) die URLs der verwendeten Seiten. "
+                   "Wenn die Dokumentation etwas nicht abdeckt, sag das; erfinde keine Operatornamen. Antworte auf Deutsch."),
+    },
+    "hi": {
+        "h": "AI से पूछें",
+        "lead": "जो निरीक्षण या मापन करना है वह लिखें। आपका अपना AI सहायक (Perplexity, ChatGPT आदि) Fullseye के दस्तावेज़ पढ़कर ऑपरेटरों का क्रम सुझाएगा।",
+        "label": "आप क्या करना चाहते हैं",
+        "ph": "उदाहरण: चमकदार धातु के पुर्ज़े पर बारीक खरोंच ढूँढनी है",
+        "copy": "प्रश्न कॉपी करें", "ai": "किस AI से पूछें", "go": "पूछें",
+        "note": "आपका लिखा हुआ इस साइट को नहीं भेजा जाता। उत्तर आपके अपने AI सहायक से आता है; उसे दस्तावेज़ों से जाँच लें।",
+        "empty": "पहले लिखें कि आप क्या करना चाहते हैं।",
+        "copied": "प्रश्न कॉपी हो गया। खुले हुए AI सहायक में प्रश्न न दिखे तो पेस्ट करें।",
+        "failed": "कॉपी नहीं हो सका। नीचे का पाठ चुनकर कॉपी करें।",
+        "prompt": ("इमेज प्रोसेसिंग लाइब्रेरी Fullseye ({site}) से नीचे दिया गया काम कैसे किया जा सकता है, बताइए।\nकाम: {{q}}\n\n"
+                   "उपयोग के अनुसार बनी सूची {cap} और ऑपरेटर सूची {ops} पढ़ें और केवल उन्हीं के आधार पर उत्तर दें: "
+                   "(1) कौन-से ऑपरेटर किस क्रम में, (2) सीमाएँ और सावधानियाँ, (3) जिन पन्नों का उपयोग किया उनके URL। "
+                   "जो दस्तावेज़ों में नहीं है उसके लिए कहें कि 'दस्तावेज़ों में नहीं है'; ऑपरेटर के नाम गढ़ें नहीं। हिंदी में उत्तर दें।"),
+    },
+    "fr": {
+        "h": "Demander à une IA",
+        "lead": "Décrivez le contrôle ou la mesure à réaliser. Votre propre assistant IA (Perplexity, ChatGPT, etc.) lit la documentation de Fullseye et propose un enchaînement d’opérateurs.",
+        "label": "Ce que vous voulez faire",
+        "ph": "Exemple : trouver de fines rayures sur une pièce métallique brillante",
+        "copy": "Copier la question", "ai": "Quelle IA interroger", "go": "Demander",
+        "note": "Ce que vous saisissez n’est pas envoyé à ce site. La réponse vient de votre propre assistant IA ; vérifiez-la dans la documentation.",
+        "empty": "Décrivez d’abord ce que vous voulez faire.",
+        "copied": "Question copiée. Si elle n’apparaît pas dans l’assistant ouvert, collez-la.",
+        "failed": "Copie impossible. Sélectionnez le texte ci-dessous et copiez-le.",
+        "prompt": ("Comment aborder la tâche suivante avec Fullseye, une bibliothèque de traitement d’images ({site}) ?\nTâche : {{q}}\n\n"
+                   "Lisez l’index par usage {cap} et l’index des opérateurs {ops}, et répondez uniquement à partir de leur contenu : "
+                   "(1) quels opérateurs enchaîner et dans quel ordre, (2) limites et précautions, (3) les URL des pages utilisées. "
+                   "Si la documentation ne couvre pas un point, dites-le ; n’inventez pas de noms d’opérateurs. Répondez en français."),
+    },
+}
+ASK_SERVICES = (
+    # (選ぶ値, 欄に出す名前, 入口, 課題を載せて開く URL の頭 —— 無ければ載せない = 貼り付けてもらう)
+    # どれも非公式の入口(公式の文書が在るのは Claude のデスクトップ版の深いリンクだけ)。効かなくなっても、
+    # 相談文はコピーしてあるので貼り付ければ使える。Claude は入力欄に文が入るだけで、送信は来場者が押す。
+    ("pplx", "Perplexity", "https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="),
+    ("gpt", "ChatGPT", "https://chatgpt.com/", "https://chatgpt.com/?q="),
+    ("claude", "Claude", "https://claude.ai/new", "https://claude.ai/new?q="),
+)
+#: 的の色(assets/make_icon.py と同じ値。tests/test_view2026_ask_2026_11_29.py が突き合わせる)。
+ASK_ICON_COLORS = {"navy": "#0D2039", "teal": "#14B8A6", "amber": "#F5A524", "pale": "#FFF3D6"}
+ASK_ICON = ('<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false">'
+            '<circle cx="24" cy="24" r="24" fill="%(navy)s"/>'
+            '<circle cx="24" cy="24" r="20" fill="none" stroke="%(teal)s" stroke-width="5"/>'
+            '<circle cx="24" cy="24" r="14.2" fill="none" stroke="%(amber)s" stroke-width="3.2"/>'
+            '<circle cx="24" cy="24" r="10.6" fill="%(pale)s"/>'
+            '<text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" '
+            'font-size="18" font-weight="700" fill="%(navy)s">?</text></svg>') % ASK_ICON_COLORS
+ASK_STYLE = """<style>
+.vask{position:fixed;right:14px;bottom:14px;z-index:30}
+.vask>summary{list-style:none;display:block;width:48px;height:48px;border-radius:50%;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);user-select:none}
+.vask>summary::-webkit-details-marker{display:none}
+.vask>summary svg{display:block}
+.vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
+.vask-p p{margin:0 0 6px}
+.vask-p textarea{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
+.vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.vask-b button,.vask-b a{font:inherit;line-height:1.2;padding:8px 12px;border:1px solid #0D2039;border-radius:6px;background:#fff;color:#0D2039;text-decoration:none;cursor:pointer}
+.vask-b a{background:#0D2039;color:#fff;font-weight:700}
+.vask-p .vask-k{margin:8px 0 2px;font-size:12px;color:#57606a}
+.vask-p .vask-m{min-height:1.2em;color:#1a7f37}
+.vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
+@media print{.vask{display:none}}
+</style>"""
+ASK_SCRIPT = """<script>
+(function () {
+  var box = document.getElementById("vask");
+  if (!box) { return; }
+  var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
+  var go = document.getElementById("vask-go");
+  var SERVICES = {%(services)s};
+  function chosen() {
+    var r = box.querySelector('input[name="vask-ai"]:checked');
+    return SERVICES[r ? r.value : ""] || SERVICES["%(first)s"];
+  }
+  function text(max) {
+    var t = (q.value || "").replace(/\\s+/g, " ").trim();
+    if (!t) { return ""; }
+    if (max && t.length > max) { t = t.slice(0, max) + "\\u2026"; }
+    return box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+  }
+  function say(key) { msg.textContent = key ? (box.getAttribute("data-" + key) || "") : ""; }
+  function legacy(s) {
+    var ta = document.createElement("textarea"), ok = false;
+    ta.value = s; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copy(s) {
+    var done = function (ok) {
+      say(ok ? "copied" : "failed");
+      out.hidden = ok;
+      if (!ok) { out.value = s; out.focus(); out.select(); }
+      return ok;
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(s).then(function () { return done(true); }, function () { return done(legacy(s)); });
+    }
+    return Promise.resolve(done(legacy(s)));
+  }
+  function need(ev) {
+    var s = text(0);
+    if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
+    return s;
+  }
+  document.getElementById("vask-copy").addEventListener("click", function () {
+    var s = need(null);
+    if (s) { copy(s); }
+  });
+  go.addEventListener("click", function (ev) {
+    var s = need(ev), row = chosen();
+    if (!s) { go.href = row[0]; return; }
+    go.href = row[1] ? row[1] + encodeURIComponent(text(%(url_max)d)) : row[0];
+    copy(s);
+  });
+  box.addEventListener("change", function () { go.href = chosen()[0]; });
+  box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && box.open) { box.open = false; } });
+})();
+</script>"""
+
+
+def ask_prompt(lang: str) -> str:
+    """相談文のひな形(``{q}`` に来場者の課題が入る)。 / The consultation prompt template for *lang*."""
+    cap, ops = ASK_DOCS[lang]
+    return ASK_TEXT[lang]["prompt"].format(site=ASK_IDENT, cap=ASK_SITE + cap, ops=ASK_SITE + ops)
+
+
+def _attr(text: str) -> str:
+    """属性値。改行は ``&#10;``(HTML の塊の中に空行を作ると、kramdown が塊をそこで切る)。"""
+    return html.escape(text, quote=True).replace("\n", "&#10;")
+
+
+def _ask_block(lang: str) -> list[str]:
+    """右下の「?」(押すと「AI に相談する」の欄が開く)。サーバー無し: 来場者自身の AI に渡す相談文を作るだけ。"""
+    t = ASK_TEXT[lang]
+    first = ASK_SERVICES[0]
+    radios = "".join('<label><input type="radio" name="vask-ai" value="%s"%s> %s</label>'
+                     % (key, " checked" if key == first[0] else "", name) for key, name, _href, _q in ASK_SERVICES)
+    services = ", ".join('"%s": ["%s", "%s"]' % (key, href, q) for key, _name, href, q in ASK_SERVICES)
+    return [
+        '<details class="vask" id="vask" data-prompt="%s" data-empty="%s" data-copied="%s" data-failed="%s">'
+        % (_attr(ask_prompt(lang)), _attr(t["empty"]), _attr(t["copied"]), _attr(t["failed"])),
+        '<summary title="%s" aria-label="%s">%s</summary>' % (_attr(t["h"]), _attr(t["h"]), ASK_ICON),
+        '<div class="vask-p">',
+        "<p><b>%s</b></p>" % html.escape(t["h"]),
+        "<p>%s</p>" % html.escape(t["lead"]),
+        '<textarea id="vask-q" rows="3" maxlength="%d" placeholder="%s" aria-label="%s"></textarea>'
+        % (ASK_QUESTION_MAX, _attr(t["ph"]), _attr(t["label"])),
+        '<p class="vask-k" id="vask-ai-label">%s</p>' % html.escape(t["ai"]),
+        '<div class="vask-s" role="radiogroup" aria-labelledby="vask-ai-label">%s</div>' % radios,
+        '<div class="vask-b"><a id="vask-go" href="%s" target="_blank" rel="noopener">%s</a>'
+        '<button type="button" id="vask-copy">%s</button></div>'
+        % (first[2], html.escape(t["go"]), html.escape(t["copy"])),
+        '<p id="vask-msg" class="vask-m" role="status" aria-live="polite"></p>',
+        '<textarea id="vask-out" rows="4" readonly hidden aria-label="%s"></textarea>' % _attr(t["copy"]),
+        '<p class="vask-n">%s</p>' % html.escape(t["note"]),
+        "</div>",
+        "</details>",
+        "",
+        ASK_SCRIPT % {"url_max": ASK_URL_QUESTION_MAX, "services": services, "first": first[0]},
+        "",
+    ]
+
+
 def load_youtube_data(path: Path = YOUTUBE_DATA) -> dict:
     """公開動画の実測台帳を読む。 / Load the measured public-video ledger."""
     return json.loads(path.read_text(encoding="utf-8"))
@@ -1137,11 +1434,15 @@ def _caps_block(d: dict, lang: str, up: str, docs: str, ui: dict, media) -> list
 
 
 def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all: list[dict]) -> list[str]:
-    """冒頭の「ぜんぶ見る」。最初の分類だけ開く。 / Top gallery; open only its first group."""
+    """冒頭の「ぜんぶ見る」。分類は全部開いておき、絵は小さな静止画だけ(GIF は使わない)。
+    / Top gallery: every group open, small still thumbnails only.
+
+    作者(2026-11-29、全部開いた版を見て): 「画像が多く分かりやすくなってますね」→ 開いたままにする。
+    その版は一覧に GIF が 171 枚あり、見て回ると合計 69 MB だった(公開前の独立レビューの指摘)。
+    静止画なら 323 枚で約 2 MB。動く展示は ▶ の印で示し、押した先で動く。"""
     n_poc, n_other = counts({"all": rows_all})
     out = ['<section aria-labelledby="vall-heading">', '<h2 id="vall-heading">%s</h2>' % ui["h_all"],
            "", ui["all_count"].format(n=n_poc, m=n_other), ""]
-    first = True
     for g in d["groups"]:
         rows = [e for e in rows_all if e["group"] == g["id"]]
         if not rows:
@@ -1151,11 +1452,9 @@ def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all
             lab = e["label"][lang]
             mark = "<b>&#9654;</b>" if e["motion"] else ""
             cells.append('<a href="%s">%s<span id="a-%s"></span>%s<span>%s%s</span></a>'
-                         % (media(e), _representative_img(d, e, lang, up, docs, 200, True),
+                         % (media(e), _representative_img(d, e, lang, up, docs, 200, True, still_only=True),
                             e["id"].replace("_", "-"), mark, lab, _sa_small(e, lang)))
-        open_attr = " open" if first else ""
-        first = False
-        out += ['<details class="vall"%s><summary><b>%s</b> (%d)</summary>' % (open_attr, g["name"][lang], len(rows)),
+        out += ['<details class="vall" open><summary><b>%s</b> (%d)</summary>' % (g["name"][lang], len(rows)),
                 '<div class="vg vs">'] + cells + ["</div>", "</details>", ""]
     return out + ["</section>", ""]
 
@@ -1273,6 +1572,7 @@ def build(d: dict, lang: str) -> str:
     out += _share_alike_block(d, lang, main_rows)
     out += [MAIN_TEXT[lang]["more"], ""]
     out += _footer(d, lang, docs, ui)
+    out += [ASK_STYLE, ""] + _ask_block(lang)
     return "\n".join(out)
 
 
@@ -1332,6 +1632,7 @@ def build_more(d: dict, lang: str) -> str:
     out += ['<a id="more-exhibits"></a>']
     out += _list_by_category(d, rest, lang, up, docs, ui, media)
     out += [MORE_TEXT[lang]["back"], ""]
+    out += [ASK_STYLE, ""] + _ask_block(lang)
     return "\n".join(out)
 
 

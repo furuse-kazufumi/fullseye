@@ -37,15 +37,30 @@ def test_business_card_ledger_preserves_twelve_positions_and_fail_closed_exclusi
     assert len({row["position"] for row in rows}) == 12
 
     excluded = [row for row in rows if not row["published"]]
-    assert [(row["position"], row["id"]) for row in excluded] == [(6, "bin_picking")]
+    assert [(row["position"], row["id"]) for row in excluded] == [(6, "bin_picking"), (11, "fly_xray")]
     assert "Fullseye" in excluded[0]["reason_ja"]
     assert "Franka Panda" in excluded[0]["reason_ja"]
+    assert "公開展示が無い" in excluded[1]["reason_ja"]
+    assert all("target_id" not in row and "thumb_path" not in row for row in excluded)
+
+
+def test_no_card_picture_shows_media_that_fullseye_did_not_process() -> None:
+    """700 筋の活性の絵は再エンコードだけで Fullseye の処理を通っていない(tools/gen_evis_media.py の legacy)。
+    ViEW のページは Fullseye の事例だけを載せるので、名刺の絵でも出さない。同じヒューマノイドの展示の絵で結ぶ。"""
+    row = [r for r in _data()["business_cards"] if r["position"] == 7][0]
+    assert row["published"] and row["target_id"] == "evis_stereo_depth"
+    assert row["thumb_path"] == "view2026/thumbs/evis_stereo_depth.jpg"
+    assert "Fullseye の処理を通っていない" in row["source_note_ja"]
+    legacy = (ROOT / "tools" / "gen_evis_media.py").read_text(encoding="utf-8")
+    assert "no Fullseye processing" in legacy, "legacy の断り書きが変わった。7 枚目の扱いを見直す"
+    for lang in LANGS:
+        assert "evis_muscle_heatmap" not in _page(lang), lang
 
 
 def test_published_card_pictures_link_to_real_exhibits_in_every_language() -> None:
     data = _data()
     rows = [row for row in data["business_cards"] if row["published"]]
-    assert len(rows) == 11
+    assert len(rows) == 10
     for lang in LANGS:
         page = _page(lang)
         section = _section(page)

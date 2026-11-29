@@ -549,14 +549,14 @@
    "fr": "Retrouvez ici les images au dos de la carte de visite."
   },
   "all_count": {
-   "ja": "PoC {n} 本と、ロボットの例 {m} 本。グループを開くとサムネイルが出ます。",
-   "en": "{n} PoCs plus {m} robot demos. Open a group to load its thumbnails.",
-   "zh": "PoC {n} 个,另有机器人示例 {m} 个。展开分组即可加载缩略图。",
-   "tw": "PoC {n} 個,另有機器人範例 {m} 個。展開分組即可載入縮圖。",
-   "ko": "PoC {n}개와 로봇 예 {m}개. 그룹을 펼치면 썸네일이 나옵니다.",
-   "de": "{n} PoCs und {m} Roboter-Demos. Eine Gruppe aufklappen lädt ihre Vorschaubilder.",
-   "hi": "{n} PoCs और {m} robot demos। group खोलने पर thumbnails load होते हैं।",
-   "fr": "{n} PoC et {m} exemples de robots. Ouvrez un groupe pour afficher ses vignettes."
+   "ja": "PoC {n} 本と、ロボットの例 {m} 本。絵を押すと、図や動画が開きます。",
+   "en": "{n} PoCs plus {m} robot demos. Tap a picture to open its figure or video.",
+   "zh": "PoC {n} 个,另有机器人示例 {m} 个。点击图片即可打开图或视频。",
+   "tw": "PoC {n} 個,另有機器人範例 {m} 個。點選圖片即可開啟圖或影片。",
+   "ko": "PoC {n}개와 로봇 예 {m}개. 그림을 누르면 도판이나 동영상이 열립니다.",
+   "de": "{n} PoCs und {m} Roboter-Demos. Ein Bild antippen öffnet die Abbildung oder das Video.",
+   "hi": "{n} PoCs और {m} robot demos। चित्र दबाने पर उसका figure या video खुलता है।",
+   "fr": "{n} PoC et {m} exemples de robots. Touchez une image pour ouvrir sa figure ou sa vidéo."
   },
   "all_nojs": {
    "ja": "(JavaScript が無い環境では、ギャラリーのページで全部の図を見られます)",
@@ -4343,14 +4343,14 @@
     "fr": "Squelette de main assemblé à partir de maillages anatomiques réels"
    },
    "lead": {
-    "ja": "MyoSuite の実解剖由来の骨メッシュを MJCF の木から組み立て、Fullseye の render_beauty で描く例。輪郭が異なる簡略 GIF は使わず、静止画を載せる。",
-    "en": "An example that assembles real anatomy-derived MyoSuite bone meshes through the MJCF tree and draws them with Fullseye render_beauty. The simplified GIF has a different outline, so this exhibit uses the still image.",
-    "zh": "该示例沿 MJCF 树组装 MyoSuite 的真实解剖骨网格，并用 Fullseye render_beauty 绘制。简化 GIF 的轮廓不同，因此本展项使用静态图。",
-    "tw": "此範例沿 MJCF 樹組裝 MyoSuite 的真實解剖骨網格，並以 Fullseye render_beauty 繪製。簡化 GIF 的輪廓不同，因此本展項使用靜態圖。",
-    "ko": "MyoSuite의 실제 해부학 유래 뼈 메시를 MJCF 트리로 조립하고 Fullseye render_beauty로 그린 예입니다. 단순화한 GIF는 윤곽이 달라서 이 전시에는 정지 이미지를 사용합니다.",
-    "de": "Das Beispiel setzt reale anatomische Knochenmodelle aus MyoSuite über den MJCF-Baum zusammen und zeichnet sie mit Fullseye render_beauty. Das vereinfachte GIF hat eine andere Kontur, daher nutzt dieses Exponat das Standbild.",
-    "hi": "यह उदाहरण MyoSuite के वास्तविक शरीररचना-आधारित bone meshes को MJCF tree से जोड़कर Fullseye render_beauty से बनाता है। सरल GIF की outline अलग है, इसलिए यह प्रदर्शन still image इस्तेमाल करता है।",
-    "fr": "Cet exemple assemble des maillages osseux anatomiques réels de MyoSuite via l’arbre MJCF et les dessine avec Fullseye render_beauty. Le GIF simplifié a une silhouette différente ; cette démonstration emploie donc l’image fixe."
+    "ja": "MyoSuite の実解剖由来の骨メッシュを MJCF の木から組み立て、Fullseye の render_beauty で描く例。",
+    "en": "An example that assembles real anatomy-derived MyoSuite bone meshes through the MJCF tree and draws them with Fullseye render_beauty.",
+    "zh": "该示例沿 MJCF 树组装 MyoSuite 的真实解剖骨网格，并用 Fullseye render_beauty 绘制。",
+    "tw": "此範例沿 MJCF 樹組裝 MyoSuite 的真實解剖骨網格，並以 Fullseye render_beauty 繪製。",
+    "ko": "MyoSuite의 실제 해부학 유래 뼈 메시를 MJCF 트리로 조립하고 Fullseye render_beauty로 그린 예입니다.",
+    "de": "Das Beispiel setzt reale anatomische Knochenmodelle aus MyoSuite über den MJCF-Baum zusammen und zeichnet sie mit Fullseye render_beauty.",
+    "hi": "यह उदाहरण MyoSuite के वास्तविक शरीररचना-आधारित bone meshes को MJCF tree से जोड़कर Fullseye render_beauty से बनाता है।",
+    "fr": "Cet exemple assemble des maillages osseux anatomiques réels de MyoSuite via l’arbre MJCF et les dessine avec Fullseye render_beauty."
    },
    "see": {
     "ja": "出典: MyoSuite myo_sim の実解剖骨メッシュ(Apache-2.0)。骨の配置は MJCF をたどる。",
@@ -4589,10 +4589,11 @@
    "position": 7,
    "id": "evis_muscle_heatmap",
    "published": true,
-   "target_id": "evis_bean_track",
-   "target_anchor": "d-evis-bean-track",
-   "thumb_path": "articles/assets/evis_muscle_heatmap_thumb.jpg",
-   "card_source_path": "articles/assets/evis_muscle_heatmap.png"
+   "target_id": "evis_stereo_depth",
+   "target_anchor": "d-evis-stereo-depth",
+   "thumb_path": "view2026/thumbs/evis_stereo_depth.jpg",
+   "card_source_path": "articles/assets/evis_muscle_heatmap.png",
+   "source_note_ja": "名刺の絵(700 筋の活性)は Fullseye の処理を通っていない(tools/gen_evis_media.py の legacy は再エンコードだけ)。ViEW のページには載せず、同じ筋骨格ヒューマノイドの目を Fullseye が担当した展示の絵で結ぶ。"
   },
   {
    "position": 8,
@@ -4624,13 +4625,10 @@
   },
   {
    "position": 11,
-   "id": "flybrain_three_views",
-   "published": true,
-   "target_id": "poc_flybrain_pointcloud",
-   "target_anchor": "a-poc-flybrain-pointcloud",
-   "thumb_path": "articles/assets/poc/poc_flybrain_pointcloud/01_three_views_720.jpg",
+   "id": "fly_xray",
+   "published": false,
    "card_source_path": "",
-   "source_note_ja": "名刺原稿の画像はリポジトリ外。公開展示の三面図を使う。"
+   "reason_ja": "名刺の絵(ハエの全身メッシュを体積にして投影した X 線透過像)は原稿がリポジトリの外にあり、対応する公開展示が無い。ハエの脳の展示(9 枚目)へ別の絵で結ぶと名刺と違う絵が 2 枚並ぶので、載せない。"
   },
   {
    "position": 12,
@@ -5481,7 +5479,7 @@
    "group": "wing_industrial",
    "media": "01_raw_dark_flat_saturation.png",
    "motion": false,
-   "thumb_src": "01_raw_dark_flat_saturation_720.jpg",
+   "thumb_src": "03_highpass_prnu_720.jpg",
    "label": {
     "ja": "EMVA 1288 測定",
     "en": "EMVA 1288 sensor",
