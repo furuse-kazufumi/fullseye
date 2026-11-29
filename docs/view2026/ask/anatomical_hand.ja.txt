@@ -1,0 +1,13 @@
+実解剖メッシュから組み立てた手の骨格
+
+MyoSuite の実解剖由来の骨メッシュを MJCF の木から組み立て、Fullseye の render_beauty で描く例。
+
+何が見えるか: 出典: MyoSuite myo_sim の実解剖骨メッシュ(Apache-2.0)。骨の配置は MJCF をたどる。
+
+使った Fullseye の op: `mesh.read_mesh` · `render3d.look_at` · `render3d.intrinsics_from_fov` · `render_beauty.render_beauty`
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples_3d/anatomical_hand.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples_3d/anatomical_hand.py
+
+---
+これは Fullseye の ViEW2026 の展示「実解剖メッシュから組み立てた手の骨格」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-anatomical-hand)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,15 @@
+検査装置 9 種の PoC 実演
+
+偏光、白色干渉、OCT、フラッシュ・ロックイン熱画像、dToF、ライトフィールド、SEM/TEM、実写の地の欠陥を扱う 9 本の PoC を、易しい順につないだ。各章は推定を真値の横に置き、門と限界を示し、最後は見逃しで終わる。日本語版と英語版があり、日本語のページは日本語版、ほかの言語のページは英語版を YouTube で開く。
+
+測った数字: 第 3 章の透明層は 99.7 µm、顕微鏡の真値は 103.3 µm(見本と論文の表の行の対応は推定)。第 9 章の検出限界は実写の地で 38 %、同じ雑音量の合成の地で 13 %。
+真値: 主に合成(第 3 章は公開実測、第 9 章は実写の地に合成欠陥)
+
+何が見えるか: 9 章は偏光、白色干渉、OCT、フラッシュ・ロックイン熱画像、dToF、ライトフィールド、SEM/TEM、実写の地の欠陥を扱う。第 1・2・4〜8 章は合成、第 3 章は公開の自動車塗装 SD-OCT 生スペクトル(CC BY 4.0)、第 9 章は実写テクスチャ(CC0)に合成欠陥を加えたもの。
+
+使った Fullseye の op: `interferometry.csi_height_map` · `octscan.oct_from_spectra` · `photoncount.dtof_depth` · `lightfield.lf_refocus`
+動画: https://youtu.be/FZC3k6uGtZE
+
+---
+これは Fullseye の ViEW2026 の展示「検査装置 9 種の PoC 実演」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-inspection-poc-reel)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

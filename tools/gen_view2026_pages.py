@@ -958,6 +958,142 @@ ASK_ICON = ('<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" 
             '<circle cx="24" cy="24" r="10.6" fill="%(pale)s"/>'
             '<text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" '
             'font-size="18" font-weight="700" fill="%(navy)s">?</text></svg>') % ASK_ICON_COLORS
+#: ── 展示ごとの相談(作者 2026-11-29) ──────────────────────────────────────────────────────────────
+#: 「別に右下固定でなくても、PoCの説明文の横に?アイコンをつけてもよい」「小さめの?アイコンにしておけば問題ない」
+#: 「これで発表時に個別のPoCの説明がだいぶ省けるはずです。正直個別のPoCの中身はそこまで把握しきれていない」
+#: → 答えの正確さが第一。AI に推測させず、**台帳の確認済みの説明をそのまま渡す**。
+#: ・説明は展示 1 本につき小さなテキスト 1 枚(``view2026/ask/<id>.<ja|en>.txt``、数 KB)にして配る。おまけページは
+#:   約 40 万字で AI が読み切れないが、この 1 枚なら読める。相談文には同じ文を貼り、URL も書く。
+#: ・``?q=`` の URL には長さの上限があるので、URL に載せる説明は入る分だけ(題・lead・数字の順に先頭から)。
+#:   コピーする相談文には全文を入れる。
+#: ★説明のテキストを読みに行く ``fetch`` は 1 か所だけ。行き先は台帳の id から作る同じサイトの静的ファイルで、
+#:   来場者が書いた文は載せない(「書いた文はこのサイトには送られません」を保つ)。
+ASK_NOTE_DIR = BASE / "ask"
+#: 説明のテキストを作る言語(``see`` / ``num`` の原文がある言語。ほかの言語のページは英語版を読む)。
+ASK_NOTE_LANGS = ("ja", "en")
+ASK_NOTE_SITE = ASK_SITE + "view2026/ask/"
+#: 展示の相談で ``?q=`` に載せる相談文の上限(URL エンコード後のバイト数)。入口の URL と合わせて 6000 字未満に収める。
+ASK_POC_URL_MAX = 5200
+ASK_NOTE_TEXT = {
+    "ja": {"num": "測った数字", "see": "何が見えるか", "ops": "使った Fullseye の op", "src": "例のスクリプト",
+           "raw": "スクリプトの本文", "video": "動画",
+           "foot": ("これは Fullseye の ViEW2026 の展示「{label}」の説明です(作者が確かめた台帳から生成。展示のページ: {page})。\n"
+                    "Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。"
+                    "公式サイト {site} · GitHub furuse-kazufumi/fullseye · PyPI fullseye")},
+    "en": {"num": "Measured numbers", "see": "What it shows", "ops": "Fullseye ops used", "src": "Example script",
+           "raw": "Raw script", "video": "Video",
+           "foot": ("This is the description of the exhibit \"{label}\" that Fullseye shows at ViEW2026 "
+                    "(generated from the author's verified ledger; exhibit page: {page}).\n"
+                    "Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and "
+                    "physical simulation. Site {site} · GitHub furuse-kazufumi/fullseye · PyPI fullseye")},
+}
+#: 展示の相談の文言。``prompt`` の {label} {q} {url} {note} は欄のスクリプトが 1 回の置換で埋める。
+ASK_POC_TEXT = {
+    "ja": {
+        "btn": "この展示を AI に聞く",
+        "lead": "この展示について、お使いの AI に聞けます。質問を空のままにすると、概要を聞きます。",
+        "ph": "例: この方法の限界は? ほかの材料にも使える?",
+        "q": "この展示は何をしていて、何が分かるのですか。限界も教えてください。",
+        "clear": "展示の指定を外す",
+        "none": "(説明の本文は上の URL にあります)",
+        "prompt": ("画像処理ライブラリ Fullseye({site})の展示「{{label}}」について教えてください。\n質問: {{q}}\n\n"
+                   "作者が確かめたこの展示の説明を下に貼ります(全文: {{url}})。\n---\n{{note}}\n---\n"
+                   "この説明と、説明の中のリンク先に書かれていることだけを根拠に答えてください。"
+                   "説明に無いことは「説明に無い」と答え、数字や op の名前を推測で作らないでください。"
+                   "専門外の人にも分かる言葉で、日本語で答えてください。"),
+    },
+    "en": {
+        "btn": "Ask an AI about this exhibit",
+        "lead": "Ask your own AI assistant about this exhibit. Leave the box empty to ask for an overview.",
+        "ph": "Example: what are the limits of this method? Does it work on other materials?",
+        "q": "What does this exhibit do, and what does it show? Please explain its limits too.",
+        "clear": "Stop asking about this exhibit",
+        "none": "(the full description is at the URL above)",
+        "prompt": ("I have a question about the exhibit \"{{label}}\" of Fullseye, an image-processing library ({site}).\n"
+                   "Question: {{q}}\n\n"
+                   "Below is the author's verified description of this exhibit (full text: {{url}}).\n---\n{{note}}\n---\n"
+                   "Answer only from this description and the pages it links to. If something is not in the description, "
+                   "say so; do not invent numbers or operator names. Use plain words a non-specialist can follow, "
+                   "and answer in English."),
+    },
+    "zh": {
+        "btn": "向 AI 询问这个展示",
+        "lead": "可以就这个展示向您自己的 AI 助手提问。留空则询问概要。",
+        "ph": "例:这种方法的局限是什么?能用于其他材料吗?",
+        "q": "这个展示做了什么,能看出什么?也请说明它的局限。",
+        "clear": "取消对展示的指定",
+        "none": "(说明全文见上面的 URL)",
+        "prompt": ("我想了解图像处理库 Fullseye({site})的展示“{{label}}”。\n问题:{{q}}\n\n"
+                   "下面是作者确认过的该展示说明(英文,全文:{{url}})。\n---\n{{note}}\n---\n"
+                   "请只依据这段说明及其中链接页面的内容回答。说明中没有的内容请回答“说明中没有”,"
+                   "不要臆造数字或算子名称。请用非专业人士也能看懂的话,用简体中文回答。"),
+    },
+    "tw": {
+        "btn": "向 AI 詢問這個展示",
+        "lead": "可以就這個展示向您自己的 AI 助理提問。留空則詢問概要。",
+        "ph": "例:這種方法的限制是什麼?能用於其他材料嗎?",
+        "q": "這個展示做了什麼,能看出什麼?也請說明它的限制。",
+        "clear": "取消對展示的指定",
+        "none": "(說明全文見上面的 URL)",
+        "prompt": ("我想了解影像處理函式庫 Fullseye({site})的展示「{{label}}」。\n問題:{{q}}\n\n"
+                   "下面是作者確認過的該展示說明(英文,全文:{{url}})。\n---\n{{note}}\n---\n"
+                   "請只依據這段說明及其中連結頁面的內容回答。說明中沒有的內容請回答「說明中沒有」,"
+                   "不要自行編造數字或運算子名稱。請用非專業人士也能看懂的話,用繁體中文回答。"),
+    },
+    "ko": {
+        "btn": "이 전시를 AI에게 묻기",
+        "lead": "이 전시에 대해 사용 중인 AI에게 물을 수 있습니다. 비워 두면 개요를 묻습니다.",
+        "ph": "예: 이 방법의 한계는? 다른 재료에도 쓸 수 있나?",
+        "q": "이 전시는 무엇을 하고, 무엇을 알 수 있습니까? 한계도 알려 주세요.",
+        "clear": "전시 지정 해제",
+        "none": "(설명 전문은 위 URL에 있습니다)",
+        "prompt": ("이미지 처리 라이브러리 Fullseye({site})의 전시 '{{label}}'에 대해 알려 주세요.\n질문: {{q}}\n\n"
+                   "작성자가 확인한 이 전시의 설명을 아래에 붙입니다(영문, 전문: {{url}}).\n---\n{{note}}\n---\n"
+                   "이 설명과 설명 안의 링크에 적힌 내용만을 근거로 답해 주세요. 설명에 없는 내용은 '설명에 없음'이라고 답하고, "
+                   "숫자나 연산자 이름을 지어내지 마세요. 비전문가도 이해할 수 있는 말로, 한국어로 답해 주세요."),
+    },
+    "de": {
+        "btn": "Eine KI zu diesem Exponat fragen",
+        "lead": "Fragen Sie Ihren eigenen KI-Assistenten zu diesem Exponat. Bleibt das Feld leer, wird nach einem Überblick gefragt.",
+        "ph": "Beispiel: Wo liegen die Grenzen dieser Methode? Funktioniert sie bei anderen Materialien?",
+        "q": "Was macht dieses Exponat und was zeigt es? Bitte auch die Grenzen erklären.",
+        "clear": "Exponat abwählen",
+        "none": "(die vollständige Beschreibung steht unter der URL oben)",
+        "prompt": ("Ich habe eine Frage zum Exponat „{{label}}“ der Bildverarbeitungsbibliothek Fullseye ({site}).\n"
+                   "Frage: {{q}}\n\n"
+                   "Unten steht die vom Autor geprüfte Beschreibung dieses Exponats (englisch, Volltext: {{url}}).\n---\n{{note}}\n---\n"
+                   "Antworte nur auf Grundlage dieser Beschreibung und der darin verlinkten Seiten. Wenn etwas nicht in der "
+                   "Beschreibung steht, sag das; erfinde keine Zahlen oder Operatornamen. Erkläre es für Nichtfachleute "
+                   "verständlich und antworte auf Deutsch."),
+    },
+    "hi": {
+        "btn": "इस प्रदर्शन के बारे में AI से पूछें",
+        "lead": "इस प्रदर्शन के बारे में अपने AI सहायक से पूछ सकते हैं। खाली छोड़ने पर सारांश पूछा जाएगा।",
+        "ph": "उदाहरण: इस विधि की सीमाएँ क्या हैं? क्या यह दूसरी सामग्री पर भी चलती है?",
+        "q": "यह प्रदर्शन क्या करता है और इससे क्या पता चलता है? इसकी सीमाएँ भी बताइए।",
+        "clear": "प्रदर्शन का चयन हटाएँ",
+        "none": "(पूरा विवरण ऊपर दिए URL पर है)",
+        "prompt": ("इमेज प्रोसेसिंग लाइब्रेरी Fullseye ({site}) के प्रदर्शन \"{{label}}\" के बारे में बताइए।\nप्रश्न: {{q}}\n\n"
+                   "नीचे इस प्रदर्शन का लेखक द्वारा जाँचा गया विवरण है (अंग्रेज़ी में, पूरा पाठ: {{url}})।\n---\n{{note}}\n---\n"
+                   "केवल इस विवरण और इसमें दिए लिंक वाले पन्नों के आधार पर उत्तर दें। जो विवरण में नहीं है उसके लिए कहें कि "
+                   "'विवरण में नहीं है'; संख्याएँ या ऑपरेटर के नाम गढ़ें नहीं। ऐसे शब्दों में समझाएँ जो गैर-विशेषज्ञ भी समझ सके, "
+                   "और हिंदी में उत्तर दें।"),
+    },
+    "fr": {
+        "btn": "Interroger une IA sur cette démonstration",
+        "lead": "Interrogez votre propre assistant IA sur cette démonstration. Laissez le champ vide pour demander un aperçu.",
+        "ph": "Exemple : quelles sont les limites de cette méthode ? Fonctionne-t-elle sur d’autres matériaux ?",
+        "q": "Que fait cette démonstration et que montre-t-elle ? Expliquez aussi ses limites.",
+        "clear": "Ne plus cibler cette démonstration",
+        "none": "(la description complète se trouve à l’URL ci-dessus)",
+        "prompt": ("J’ai une question sur la démonstration « {{label}} » de Fullseye, une bibliothèque de traitement d’images ({site}).\n"
+                   "Question : {{q}}\n\n"
+                   "Voici la description de cette démonstration vérifiée par l’auteur (en anglais, texte complet : {{url}}).\n---\n{{note}}\n---\n"
+                   "Répondez uniquement à partir de cette description et des pages qu’elle cite. Si un point n’y figure pas, "
+                   "dites-le ; n’inventez ni chiffres ni noms d’opérateurs. Expliquez en termes simples pour un non-spécialiste "
+                   "et répondez en français."),
+    },
+}
 ASK_STYLE = """<style>
 .vask{position:fixed;right:14px;bottom:14px;z-index:30}
 .vask>summary{list-style:none;display:block;width:48px;height:48px;border-radius:50%;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);user-select:none}
@@ -965,7 +1101,10 @@ ASK_STYLE = """<style>
 .vask>summary svg{display:block}
 .vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
 .vask-p p{margin:0 0 6px}
+.vask-p [hidden]{display:none}
 .vask-p textarea{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.vask-p .vask-c{padding:6px 8px;border-radius:6px;background:#f6f8fa}
+.vask-c button{float:right;width:22px;height:22px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
 .vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
@@ -974,24 +1113,42 @@ ASK_STYLE = """<style>
 .vask-p .vask-k{margin:8px 0 2px;font-size:12px;color:#57606a}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
-@media print{.vask{display:none}}
+.vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
+.vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
+.vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+@media print{.vask,.vq{display:none}}
 </style>"""
 ASK_SCRIPT = """<script>
 (function () {
   var box = document.getElementById("vask");
   if (!box) { return; }
   var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
-  var go = document.getElementById("vask-go");
+  var go = document.getElementById("vask-go"), lead = document.getElementById("vask-lead");
+  var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
   var SERVICES = {%(services)s};
+  var NOTES = "%(notes)s", NOTE_URL = "%(note_site)s", NOTE_LANG = "%(note_lang)s";
+  var PH = q.getAttribute("placeholder") || "", poc = null;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["%(first)s"];
   }
-  function text(max) {
+  function size(s) { try { return encodeURIComponent(s).length; } catch (e) { return Infinity; } }
+  function fill(tpl, v) { return tpl.replace(/\\{(label|q|url|note)\\}/g, function (m, k) { return v[k]; }); }
+  function text(max, room) {
     var t = (q.value || "").replace(/\\s+/g, " ").trim();
-    if (!t) { return ""; }
-    if (max && t.length > max) { t = t.slice(0, max) + "\\u2026"; }
-    return box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+    if (max && t.length > max) { t = t.slice(0, max).replace(/[\\uD800-\\uDBFF]$/, "") + "\\u2026"; }
+    if (!poc) { return t ? box.getAttribute("data-prompt").replace("{q}", function () { return t; }) : ""; }
+    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
+    var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
+    var s = fill(tpl, v), lo = 0, hi = note.length, mid;
+    if (!room || size(s) <= room) { return s; }
+    while (lo < hi) {
+      mid = (lo + hi + 1) >> 1;
+      v.note = note.slice(0, mid) + "\\u2026";
+      if (size(fill(tpl, v)) <= room) { lo = mid; } else { hi = mid - 1; }
+    }
+    v.note = note.slice(0, lo) + "\\u2026";
+    return fill(tpl, v);
   }
   function say(key) { msg.textContent = key ? (box.getAttribute("data-" + key) || "") : ""; }
   function legacy(s) {
@@ -1015,9 +1172,17 @@ ASK_SCRIPT = """<script>
     return Promise.resolve(done(legacy(s)));
   }
   function need(ev) {
-    var s = text(0);
+    var s = text(0, 0);
     if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
     return s;
+  }
+  function setPoc(p) {
+    poc = p;
+    if (pocRow) { pocRow.hidden = !p; }
+    if (lead) { lead.hidden = !!p; }
+    if (pocName) { pocName.textContent = p ? p.label : ""; }
+    q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
+    say(""); out.hidden = true; go.href = chosen()[0];
   }
   document.getElementById("vask-copy").addEventListener("click", function () {
     var s = need(null);
@@ -1026,8 +1191,24 @@ ASK_SCRIPT = """<script>
   go.addEventListener("click", function (ev) {
     var s = need(ev), row = chosen();
     if (!s) { go.href = row[0]; return; }
-    go.href = row[1] ? row[1] + encodeURIComponent(text(%(url_max)d)) : row[0];
+    go.href = row[1] ? row[1] + encodeURIComponent(text(%(url_max)d, %(poc_room)d)) : row[0];
     copy(s);
+  });
+  if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button.vq") : null;
+    if (!b) { return; }
+    var id = b.getAttribute("data-ask") || "";
+    if (!/^[a-z0-9_]+$/.test(id)) { return; }
+    var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
+    var p = {id: id, label: head ? head.textContent.replace(/\\s+/g, " ").trim() : id, note: "", url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    setPoc(p);
+    box.open = true;
+    q.focus();
+    if (typeof fetch === "function") {
+      fetch(NOTES + id + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
+        .then(function (s) { p.note = s.split("\\n---\\n")[0].trim(); }, function () { p.note = ""; });
+    }
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });
@@ -1042,25 +1223,88 @@ def ask_prompt(lang: str) -> str:
     return ASK_TEXT[lang]["prompt"].format(site=ASK_IDENT, cap=ASK_SITE + cap, ops=ASK_SITE + ops)
 
 
+def ask_poc_prompt(lang: str) -> str:
+    """展示の相談文のひな形({label} {q} {url} {note} は欄のスクリプトが埋める)。 / The per-exhibit prompt template."""
+    return ASK_POC_TEXT[lang]["prompt"].format(site=ASK_IDENT)
+
+
+def ask_note_lang(lang: str) -> str:
+    """そのページの言語で読ませる説明のテキストの言語。 / Which note language a page of *lang* reads."""
+    return lang if lang in ASK_NOTE_LANGS else "en"
+
+
+def _raw_url(url: str) -> str:
+    """GitHub の blob の URL を、本文をそのまま返す raw の URL にする(ほかの URL は空文字)。"""
+    m = re.fullmatch(r"https://github\.com/([^/]+/[^/]+)/blob/(.+)", url)
+    return "https://raw.githubusercontent.com/%s/%s" % (m.group(1), m.group(2)) if m else ""
+
+
+def ask_note(d: dict, e: dict, lang: str) -> str:
+    """展示 1 本の確認済みの説明(AI に読ませる小さなテキスト)。台帳の文をそのまま並べる(要約しない)。
+    ``---`` より上が説明、下がこの文の素性。 / One exhibit's verified description as a small plain-text note."""
+    if lang not in ASK_NOTE_LANGS:
+        raise ValueError("説明のテキストを作らない言語: %s" % lang)
+    t = ASK_NOTE_TEXT[lang]
+    label = e["label"][lang]
+    out = [label, "", e["lead"][lang].strip(), ""]
+    if e["num"][lang].strip():
+        out.append("%s: %s" % (t["num"], e["num"][lang].strip()))
+    if e.get("truth"):
+        out.append("%s: %s" % (MAIN_TEXT[lang]["truth"], e["truth"][lang]))
+    out += ["", "%s: %s" % (t["see"], e["see"][lang].strip()), ""]
+    if e.get("ops"):
+        out.append("%s: %s" % (t["ops"], " · ".join("`%s`" % op for op in e["ops"])))
+    src = _source(d, e)
+    if src:
+        out.append("%s: %s" % (t["src"], src))
+        if _raw_url(src):
+            out.append("%s: %s" % (t["raw"], _raw_url(src)))
+    youtube = youtube_url_for(e, lang)
+    if youtube:
+        out.append("%s: %s" % (t["video"], youtube))
+    page = ASK_SITE + "view2026/" + ("" if lang == "ja" else lang + "/") + "more.html#" + _anchor(e["id"])
+    out += ["", "---", t["foot"].format(label=label, page=page, site=ASK_SITE), ""]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out))
+
+
+def ask_notes(d: dict) -> dict:
+    """公開する展示の全部の説明のテキスト {経路: 本文}。 / Every public exhibit's note, keyed by output path."""
+    public = public_data(d)
+    return {ASK_NOTE_DIR / ("%s.%s.txt" % (e["id"], lang)): ask_note(public, e, lang)
+            for e in public["exhibits"] for lang in ASK_NOTE_LANGS}
+
+
+def _ask_button(e: dict, lang: str) -> str:
+    """説明文の横の小さな「?」。押すと右下の欄が、この展示を選んだ状態で開く。 / The small per-exhibit "?" button."""
+    name = "%s: %s" % (ASK_POC_TEXT[lang]["btn"], e["label"][lang])
+    return ' <button type="button" class="vq" data-ask="%s" title="%s" aria-label="%s">?</button>' % (
+        e["id"], _attr(ASK_POC_TEXT[lang]["btn"]), _attr(name))
+
+
 def _attr(text: str) -> str:
     """属性値。改行は ``&#10;``(HTML の塊の中に空行を作ると、kramdown が塊をそこで切る)。"""
     return html.escape(text, quote=True).replace("\n", "&#10;")
 
 
 def _ask_block(lang: str) -> list[str]:
-    """右下の「?」(押すと「AI に相談する」の欄が開く)。サーバー無し: 来場者自身の AI に渡す相談文を作るだけ。"""
-    t = ASK_TEXT[lang]
+    """右下の「?」(押すと「AI に相談する」の欄が開く)。サーバー無し: 来場者自身の AI に渡す相談文を作るだけ。
+    説明文の横の小さな「?」(``_ask_button``)を押すと、同じ欄がその展示を選んだ状態で開く。"""
+    t, p = ASK_TEXT[lang], ASK_POC_TEXT[lang]
     first = ASK_SERVICES[0]
     radios = "".join('<label><input type="radio" name="vask-ai" value="%s"%s> %s</label>'
                      % (key, " checked" if key == first[0] else "", name) for key, name, _href, _q in ASK_SERVICES)
     services = ", ".join('"%s": ["%s", "%s"]' % (key, href, q) for key, _name, href, q in ASK_SERVICES)
     return [
-        '<details class="vask" id="vask" data-prompt="%s" data-empty="%s" data-copied="%s" data-failed="%s">'
-        % (_attr(ask_prompt(lang)), _attr(t["empty"]), _attr(t["copied"]), _attr(t["failed"])),
+        '<details class="vask" id="vask" data-prompt="%s" data-empty="%s" data-copied="%s" data-failed="%s" '
+        'data-poc-prompt="%s" data-poc-q="%s" data-poc-ph="%s" data-poc-none="%s">'
+        % (_attr(ask_prompt(lang)), _attr(t["empty"]), _attr(t["copied"]), _attr(t["failed"]),
+           _attr(ask_poc_prompt(lang)), _attr(p["q"]), _attr(p["ph"]), _attr(p["none"])),
         '<summary title="%s" aria-label="%s">%s</summary>' % (_attr(t["h"]), _attr(t["h"]), ASK_ICON),
         '<div class="vask-p">',
         "<p><b>%s</b></p>" % html.escape(t["h"]),
-        "<p>%s</p>" % html.escape(t["lead"]),
+        '<p id="vask-lead">%s</p>' % html.escape(t["lead"]),
+        '<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="%s" aria-label="%s">&#215;</button>'
+        '<b id="vask-poc-name"></b><br>%s</p>' % (_attr(p["clear"]), _attr(p["clear"]), html.escape(p["lead"])),
         '<textarea id="vask-q" rows="3" maxlength="%d" placeholder="%s" aria-label="%s"></textarea>'
         % (ASK_QUESTION_MAX, _attr(t["ph"]), _attr(t["label"])),
         '<p class="vask-k" id="vask-ai-label">%s</p>' % html.escape(t["ai"]),
@@ -1074,7 +1318,9 @@ def _ask_block(lang: str) -> list[str]:
         "</div>",
         "</details>",
         "",
-        ASK_SCRIPT % {"url_max": ASK_URL_QUESTION_MAX, "services": services, "first": first[0]},
+        ASK_SCRIPT % {"url_max": ASK_URL_QUESTION_MAX, "poc_room": ASK_POC_URL_MAX, "services": services,
+                      "first": first[0], "notes": ("" if lang == "ja" else "../") + "ask/",
+                      "note_site": ASK_NOTE_SITE, "note_lang": ask_note_lang(lang)},
         "",
     ]
 
@@ -1251,8 +1497,9 @@ def _main_cards(d: dict, rows: list[dict], lang: str, up: str, docs: str, media)
     text = MAIN_TEXT[lang]
     out = []
     for e in rows:
-        body = '<p>%s</p><p class="vm">%s: %s · <a href="more.html#%s">%s</a></p>' % (
-            _code_html(_esc(e["lead"][lang])), text["truth"], _esc(e["truth"][lang]), _anchor(e["id"]), text["detail"])
+        body = '<p>%s%s</p><p class="vm">%s: %s · <a href="more.html#%s">%s</a></p>' % (
+            _code_html(_esc(e["lead"][lang])), _ask_button(e, lang), text["truth"], _esc(e["truth"][lang]),
+            _anchor(e["id"]), text["detail"])
         out += [_card(d, e, lang, up, docs, media, body, label=e["label"][lang], badge=truth_badge(e, lang)), ""]
     return out
 
@@ -1355,7 +1602,8 @@ def _more_exhibit_cards(d: dict, rows: list[dict], lang: str, up: str, docs: str
                 '<div class="vt">',
                 '<div class="vh"><a href="%s"%s>%s</a>%s</div>' %
                 (url, attrs, _esc(lab), _sa_small(e, lang)),
-                '<p class="vbrief">%s</p>' % _code_html(_esc(_first_sentence(e["lead"][lang])))]
+                '<p class="vbrief">%s%s</p>' % (_code_html(_esc(_first_sentence(e["lead"][lang]))),
+                                                _ask_button(e, lang))]
         youtube = youtube_url_for(e, lang)
         if youtube:
             out += ['<p class="vm"><a href="%s" target="_blank" rel="noopener">%s</a></p>' %
@@ -1689,17 +1937,33 @@ def main(argv=None) -> int:
             if not a.check:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(t, encoding="utf-8", newline="\n")
+    # 展示ごとの説明のテキスト(AI に読ませる小さな 1 枚)。台帳から消えた展示のぶんは残さない。
+    notes = ask_notes(d)
+    note_drift = []
+    for p, t in notes.items():
+        old = p.read_text(encoding="utf-8") if p.is_file() else None
+        if old != t:
+            note_drift.append(p.relative_to(ROOT).as_posix())
+            if not a.check:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(t, encoding="utf-8", newline="\n")
+    for p in sorted(ASK_NOTE_DIR.glob("*.txt")) if ASK_NOTE_DIR.is_dir() else []:
+        if p not in notes:
+            note_drift.append(p.relative_to(ROOT).as_posix() + " (stale)")
+            if not a.check:
+                p.unlink()
     public = public_data(d)
     n_poc, n_other = counts(public)
     if a.check:
-        if drift:
-            print("生成物が古い: %s —— py -3.11 tools/gen_view2026_pages.py" % drift, file=sys.stderr)
+        if drift or note_drift:
+            print("生成物が古い: %s —— py -3.11 tools/gen_view2026_pages.py" % (drift + note_drift), file=sys.stderr)
             return 1
         print("ok: %d pages current (highlights %d, series %d, capabilities %d, all %d = PoC %d + %d)"
               % (len(pages), len(public["exhibits"]), len(d["series"]), len(capabilities()), len(public["all"]),
                  n_poc, n_other))
         return 0
     print("wrote %d / %d pages: %s" % (len(drift), len(pages), drift))
+    print("wrote %d / %d exhibit notes" % (len(note_drift), len(notes)))
     return 0
 
 

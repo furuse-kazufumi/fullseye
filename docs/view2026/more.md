@@ -491,7 +491,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><img src="../articles/assets/poc/poc_industrial_oct/story.ja.gif" alt="塗装の層の厚さを切らずに測る(工業用 OCT)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png">塗装の層の厚さを切らずに測る(工業用 OCT)</a></div>
-<p class="vbrief">塗装や多層フィルムの層の厚さを、切らずに奥行き方向から見たい。</p>
+<p class="vbrief">塗装や多層フィルムの層の厚さを、切らずに奥行き方向から見たい。 <button type="button" class="vq" data-ask="poc_industrial_oct" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 塗装の層の厚さを切らずに測る(工業用 OCT)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -512,7 +512,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><img src="../articles/assets/poc/poc_phase_measuring_deflectometry/story.ja.gif" alt="拡散照明の写真では見えない凹みが縞の鏡像で浮かぶ(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png">拡散照明の写真では見えない凹みが縞の鏡像で浮かぶ(合成)</a></div>
-<p class="vbrief">光沢のある塗装面のごく浅い凹みは、拡散照明の写真ではほぼ写らない。</p>
+<p class="vbrief">光沢のある塗装面のごく浅い凹みは、拡散照明の写真ではほぼ写らない。 <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 拡散照明の写真では見えない凹みが縞の鏡像で浮かぶ(合成)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -531,7 +531,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><img src="../articles/assets/poc/poc_thin_film_reflectometry/story.ja.gif" alt="顕微鏡写真の色から酸化膜の厚さを読む" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png">顕微鏡写真の色から酸化膜の厚さを読む</a></div>
-<p class="vbrief">シリコン上の酸化膜の厚さは、反射スペクトルの干渉縞や色から読み取れる。</p>
+<p class="vbrief">シリコン上の酸化膜の厚さは、反射スペクトルの干渉縞や色から読み取れる。 <button type="button" class="vq" data-ask="poc_thin_film_reflectometry" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 顕微鏡写真の色から酸化膜の厚さを読む">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -550,7 +550,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_registration_basin/07_real_scan_still.png"><img src="../articles/assets/poc/poc_registration_basin/story.ja.gif" alt="実物の深度では ICP の収束域が狭まる" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4">実物の深度では ICP の収束域が狭まる</a></div>
-<p class="vbrief">公開の実測の部品と合成の当て金で、反復最近点法が真値から始めたときと同じ行き先に戻れる初期回転の範囲を数えた。</p>
+<p class="vbrief">公開の実測の部品と合成の当て金で、反復最近点法が真値から始めたときと同じ行き先に戻れる初期回転の範囲を数えた。 <button type="button" class="vq" data-ask="poc_registration_basin" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 実物の深度では ICP の収束域が狭まる">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -571,7 +571,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_hyperspectral_foreign_matter/01_real_polymer_flakes.png"><img src="../articles/assets/poc/poc_hyperspectral_foreign_matter/story.ja.gif" alt="豚バラの上の異物を近赤外の分光画像で見つける" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png">豚バラの上の異物を近赤外の分光画像で見つける</a></div>
-<p class="vbrief">公開の実画像を近赤外の分光画像として使い、豚バラの上の異物を分類した。</p>
+<p class="vbrief">公開の実画像を近赤外の分光画像として使い、豚バラの上の異物を分類した。 <button type="button" class="vq" data-ask="poc_hyperspectral_foreign_matter" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 豚バラの上の異物を近赤外の分光画像で見つける">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -592,7 +592,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_cad_scan_deviation/01_scene.png"><img src="../articles/assets/poc/poc_cad_scan_deviation/story.ja.gif" alt="位置合わせの取り方で、外れて見える場所が変わる: CAD と点群の差(合成)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif">位置合わせの取り方で、外れて見える場所が変わる: CAD と点群の差(合成)</a></div>
-<p class="vbrief">点群を設計形状へ合わせてから検査すると、位置合わせが偏差の一部を吸収し、外れて見える場所が移る。</p>
+<p class="vbrief">点群を設計形状へ合わせてから検査すると、位置合わせが偏差の一部を吸収し、外れて見える場所が移る。 <button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 位置合わせの取り方で、外れて見える場所が変わる: CAD と点群の差(合成)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -611,7 +611,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><img src="../articles/assets/poc/poc_fourier_ptychography/story.ja.gif" alt="4 倍の対物で、単色の平行光で照らした 20 倍と同じ細かさ(フーリエ・タイコグラフィ、合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png">4 倍の対物で、単色の平行光で照らした 20 倍と同じ細かさ(フーリエ・タイコグラフィ、合成)</a></div>
-<p class="vbrief">低倍率の対物レンズは視野が広い代わりに、細かいところが見えない。</p>
+<p class="vbrief">低倍率の対物レンズは視野が広い代わりに、細かいところが見えない。 <button type="button" class="vq" data-ask="poc_fourier_ptychography" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 4 倍の対物で、単色の平行光で照らした 20 倍と同じ細かさ(フーリエ・タイコグラフィ、合成)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -630,7 +630,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_itof_multifreq/01_warehouse_unwrap.png"><img src="../articles/assets/poc/poc_itof_multifreq/story.ja.gif" alt="間接 ToF の距離はどこで壊れるか(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png">間接 ToF の距離はどこで壊れるか(合成)</a></div>
-<p class="vbrief">間接 ToF は、変調した光が戻るまでの位相のずれから距離を測る。</p>
+<p class="vbrief">間接 ToF は、変調した光が戻るまでの位相のずれから距離を測る。 <button type="button" class="vq" data-ask="poc_itof_multifreq" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 間接 ToF の距離はどこで壊れるか(合成)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -649,7 +649,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><img src="../articles/assets/poc/poc_telecentric_metrology/story.ja.gif" alt="公開のテレセン実画像で倍率を測り、論文の値と論文自身のばらつきの内で一致" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png">公開のテレセン実画像で倍率を測り、論文の値と論文自身のばらつきの内で一致</a></div>
-<p class="vbrief">段差のある部品を一枚の画像で測ると、普通のレンズでは近い面ほど大きく写る。</p>
+<p class="vbrief">段差のある部品を一枚の画像で測ると、普通のレンズでは近い面ほど大きく写る。 <button type="button" class="vq" data-ask="poc_telecentric_metrology" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 公開のテレセン実画像で倍率を測り、論文の値と論文自身のばらつきの内で一致">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -668,7 +668,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><img src="../articles/assets/poc/poc_virtual_sem_kv_cd_bse/story.ja.gif" alt="仮想 SEM: 加速電圧で像が変わる(模型を実測の反射電子の量で採点)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png">仮想 SEM: 加速電圧で像が変わる(模型を実測の反射電子の量で採点)</a></div>
-<p class="vbrief">SEM の像は表面の写真ではなく、固体の中で散乱した電子のうち外へ出てきたものの集計である。</p>
+<p class="vbrief">SEM の像は表面の写真ではなく、固体の中で散乱した電子のうち外へ出てきたものの集計である。 <button type="button" class="vq" data-ask="poc_virtual_sem_kv_cd_bse" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 仮想 SEM: 加速電圧で像が変わる(模型を実測の反射電子の量で採点)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -687,7 +687,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><img src="../articles/assets/poc/poc_real_tum_rgbd_slam/story.ja.gif" alt="公開の実測 RGB-D で隣り合う画像の位置合わせを採点する ―― 等速の予測に対する誤差の比は 0.45〜0.82(分割で選ばれる外れの捨て方しだい、1 系列 32 枚)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png">公開の実測 RGB-D で隣り合う画像の位置合わせを採点する ―― 等速の予測に対する誤差の比は 0.45〜0.82(分割で選ばれる外れの捨て方しだい、1 系列 32 枚)</a></div>
-<p class="vbrief">机の上を撮った公開データのひと続きの深度画像で、隣り合う画像の位置合わせをモーションキャプチャの真値と比べた。</p>
+<p class="vbrief">机の上を撮った公開データのひと続きの深度画像で、隣り合う画像の位置合わせをモーションキャプチャの真値と比べた。 <button type="button" class="vq" data-ask="poc_real_tum_rgbd_slam" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 公開の実測 RGB-D で隣り合う画像の位置合わせを採点する ―― 等速の予測に対する誤差の比は 0.45〜0.82(分割で選ばれる外れの捨て方しだい、1 系列 32 枚)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -706,7 +706,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_good_sample_variation_model/01_band_width_alignment.png"><img src="../articles/assets/poc/poc_good_sample_variation_model/story.ja.gif" alt="良品のばらつきで欠陥を探す: 実画像では誤検出率が守られない" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png">良品のばらつきで欠陥を探す: 実画像では誤検出率が守られない</a></div>
-<p class="vbrief">良品を何枚も撮り、画素ごとのいつものばらつきから外れた所を欠陥とするのは、外観検査の古典的な方法である。</p>
+<p class="vbrief">良品を何枚も撮り、画素ごとのいつものばらつきから外れた所を欠陥とするのは、外観検査の古典的な方法である。 <button type="button" class="vq" data-ask="poc_good_sample_variation_model" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 良品のばらつきで欠陥を探す: 実画像では誤検出率が守られない">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -725,7 +725,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><img src="../articles/assets/poc/poc_real_walnut_cbct/story.ja.gif" alt="実測 CT: 縦ずれを無視すると別の断面を再構成してしまい、その誤りは外の参照で初めて分かる" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png">実測 CT: 縦ずれを無視すると別の断面を再構成してしまい、その誤りは外の参照で初めて分かる</a></div>
-<p class="vbrief">公開されている実測のコーンビーム CT(クルミ)を、FDK と反復法で再構成した。</p>
+<p class="vbrief">公開されている実測のコーンビーム CT(クルミ)を、FDK と反復法で再構成した。 <button type="button" class="vq" data-ask="poc_real_walnut_cbct" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 実測 CT: 縦ずれを無視すると別の断面を再構成してしまい、その誤りは外の参照で初めて分かる">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -746,7 +746,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><img src="../articles/assets/poc/poc_bottle_pattern_inverse/story.ja.gif" alt="背景の縞の歪みからガラス瓶を逆に測る(シミュレーション): 同じ仮定の下の復元と、分けられない量" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png">背景の縞の歪みからガラス瓶を逆に測る(シミュレーション): 同じ仮定の下の復元と、分けられない量</a></div>
-<p class="vbrief">透明な瓶は後ろの縞を歪めて見せる。</p>
+<p class="vbrief">透明な瓶は後ろの縞を歪めて見せる。 <button type="button" class="vq" data-ask="poc_bottle_pattern_inverse" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 背景の縞の歪みからガラス瓶を逆に測る(シミュレーション): 同じ仮定の下の復元と、分けられない量">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -765,7 +765,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><img src="../articles/assets/poc/poc_ai_built_inspection_scored/story.ja.gif" alt="AI に検査を組ませ、公開実データで採点する(ローカル LLM が偶然を超える検査を組めたのはひび割れ 60 回中 5 回、ろうそく 0 回)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png">AI に検査を組ませ、公開実データで採点する(ローカル LLM が偶然を超える検査を組めたのはひび割れ 60 回中 5 回、ろうそく 0 回)</a></div>
-<p class="vbrief">課題を自然言語で渡し、ローカルの LLM に MCP だけでレシピを組ませ、公開の実画像の真値で採点した。</p>
+<p class="vbrief">課題を自然言語で渡し、ローカルの LLM に MCP だけでレシピを組ませ、公開の実画像の真値で採点した。 <button type="button" class="vq" data-ask="poc_ai_built_inspection_scored" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: AI に検査を組ませ、公開実データで採点する(ローカル LLM が偶然を超える検査を組めたのはひび割れ 60 回中 5 回、ろうそく 0 回)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -786,7 +786,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><img src="../articles/assets/poc/poc_3d_sensor_modalities/story.ja.gif" alt="同じ部品を 3-D センサ 5 方式で測るシミュレーション ―― 材質ごとにどこで壊れるか" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_3d_sensor_modalities/01_map.png">同じ部品を 3-D センサ 5 方式で測るシミュレーション ―― 材質ごとにどこで壊れるか</a></div>
-<p class="vbrief">同じ部品を、方式の違う立体センサの模型で、つや消し・金属光沢・半透明・黒の材質ごとに測ったシミュレーションである。</p>
+<p class="vbrief">同じ部品を、方式の違う立体センサの模型で、つや消し・金属光沢・半透明・黒の材質ごとに測ったシミュレーションである。 <button type="button" class="vq" data-ask="poc_3d_sensor_modalities" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 同じ部品を 3-D センサ 5 方式で測るシミュレーション ―― 材質ごとにどこで壊れるか">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -805,7 +805,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_photoelasticity/01_polariscope.png"><img src="../articles/assets/poc/poc_photoelasticity/story.ja.gif" alt="押した円板の応力が縞で見える(光弾性、合成)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4">押した円板の応力が縞で見える(光弾性、合成)</a></div>
-<p class="vbrief">透明な樹脂に力を加えて偏光を通すと、内部の応力が縞として見える。</p>
+<p class="vbrief">透明な樹脂に力を加えて偏光を通すと、内部の応力が縞として見える。 <button type="button" class="vq" data-ask="poc_photoelasticity" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 押した円板の応力が縞で見える(光弾性、合成)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -826,7 +826,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><img src="../articles/assets/poc/poc_equipment_selection_map/story.ja.gif" alt="照明 × カメラ × レンズ 60 通りで同じ傷を撮る機材選びの地図(合成の試験)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png">照明 × カメラ × レンズ 60 通りで同じ傷を撮る機材選びの地図(合成の試験)</a></div>
-<p class="vbrief">外観検査の機材選びを、同じ傷で事前に試した。</p>
+<p class="vbrief">外観検査の機材選びを、同じ傷で事前に試した。 <button type="button" class="vq" data-ask="poc_equipment_selection_map" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 照明 × カメラ × レンズ 60 通りで同じ傷を撮る機材選びの地図(合成の試験)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -847,7 +847,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><img src="../articles/assets/poc/poc_real_stereo_multiscanline/story.ja.gif" alt="実写のステレオで視差・面・円の姿勢" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png">実写のステレオで視差・面・円の姿勢</a></div>
-<p class="vbrief">実写のステレオ対から、視差・距離・面・円の姿勢まで求めた。</p>
+<p class="vbrief">実写のステレオ対から、視差・距離・面・円の姿勢まで求めた。 <button type="button" class="vq" data-ask="poc_real_stereo_multiscanline" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 実写のステレオで視差・面・円の姿勢">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -866,7 +866,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_polarization_specular/10_glare_cover.png"><img src="../articles/assets/poc/poc_polarization_specular/story.ja.gif" alt="フィルムの映り込みは偏光で 9 割消える。この照明では偏光フィルタ 1 枚で足りる(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png">フィルムの映り込みは偏光で 9 割消える。この照明では偏光フィルタ 1 枚で足りる(合成)</a></div>
-<p class="vbrief">包装フィルムの映り込みで読めない印字を、画素ごとに偏光子を持つカメラで拡散の成分と映り込みに分ける。</p>
+<p class="vbrief">包装フィルムの映り込みで読めない印字を、画素ごとに偏光子を持つカメラで拡散の成分と映り込みに分ける。 <button type="button" class="vq" data-ask="poc_polarization_specular" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: フィルムの映り込みは偏光で 9 割消える。この照明では偏光フィルタ 1 枚で足りる(合成)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -885,7 +885,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png"><img src="../articles/assets/poc/poc_solar_el_inspection/story.ja.gif" alt="太陽電池セルの EL 実画像: 遮光マスクの暗部は出力低下を追い、全体が暗くなる欠陥は追わない" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png">太陽電池セルの EL 実画像: 遮光マスクの暗部は出力低下を追い、全体が暗くなる欠陥は追わない</a></div>
-<p class="vbrief">公開の実セルの EL 像で暗部の面積を数え、I-V で測った出力の低下と順位を比べた。</p>
+<p class="vbrief">公開の実セルの EL 像で暗部の面積を数え、I-V で測った出力の低下と順位を比べた。 <button type="button" class="vq" data-ask="poc_solar_el_inspection" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 太陽電池セルの EL 実画像: 遮光マスクの暗部は出力低下を追い、全体が暗くなる欠陥は追わない">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -904,7 +904,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_interferometry_step/10_csi_scan_still.png"><img src="../articles/assets/poc/poc_interferometry_step/story.ja.gif" alt="白色干渉でナノメートルの段差を測る(合成)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4">白色干渉でナノメートルの段差を測る(合成)</a></div>
-<p class="vbrief">合成した走査の像で、白色干渉計が縞のコントラストのいちばん強い高さから読む段差を測り返した。</p>
+<p class="vbrief">合成した走査の像で、白色干渉計が縞のコントラストのいちばん強い高さから読む段差を測り返した。 <button type="button" class="vq" data-ask="poc_interferometry_step" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 白色干渉でナノメートルの段差を測る(合成)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -923,7 +923,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_tdi_linescan/01_tdi_stages_defects.png"><img src="../articles/assets/poc/poc_tdi_linescan/story.ja.gif" alt="暗いラインでも TDI を積むと薄い傷が浮く(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png">暗いラインでも TDI を積むと薄い傷が浮く(合成)</a></div>
-<p class="vbrief">フィルムや鋼板のように流れてくるものは、ラインセンサで撮る。</p>
+<p class="vbrief">フィルムや鋼板のように流れてくるものは、ラインセンサで撮る。 <button type="button" class="vq" data-ask="poc_tdi_linescan" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 暗いラインでも TDI を積むと薄い傷が浮く(合成)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -944,7 +944,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_illumination_cone_vs_na/02_works_by_cone.png"><img src="../articles/assets/poc/poc_illumination_cone_vs_na/story.ja.gif" alt="照明の円錐の開きで打痕や傷が見えたり消えたりする(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png">照明の円錐の開きで打痕や傷が見えたり消えたりする(合成)</a></div>
-<p class="vbrief">鏡面に近い金属部品の浅い打痕やヘアラインの傷は、光源を替える前に、各点に届く光の円錐の開きと向きで見え方を設計できる。</p>
+<p class="vbrief">鏡面に近い金属部品の浅い打痕やヘアラインの傷は、光源を替える前に、各点に届く光の円錐の開きと向きで見え方を設計できる。 <button type="button" class="vq" data-ask="poc_illumination_cone_vs_na" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 照明の円錐の開きで打痕や傷が見えたり消えたりする(合成)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -963,7 +963,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4"><img src="thumbs/poc_real_defect_floor.jpg" alt="雑音をそろえても、実写の地では弱い欠陥の検出限界が合成の 2.03〜3.47 倍に悪化する" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4">雑音をそろえても、実写の地では弱い欠陥の検出限界が合成の 2.03〜3.47 倍に悪化する</a></div>
-<p class="vbrief">検査の現場では、弱い欠陥がどこまで見えるかを平らな地に雑音を載せた合成画像で見積もることが多い。</p>
+<p class="vbrief">検査の現場では、弱い欠陥がどこまで見えるかを平らな地に雑音を載せた合成画像で見積もることが多い。 <button type="button" class="vq" data-ask="poc_real_defect_floor" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 雑音をそろえても、実写の地では弱い欠陥の検出限界が合成の 2.03〜3.47 倍に悪化する">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -982,7 +982,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_mixed_case_depalletizing/01_overview_same_pattern.png"><img src="../articles/assets/poc/poc_mixed_case_depalletizing/story.ja.gif" alt="混載パレットの箱を深度の段差・V 字・カラーの溝で分ける(シミュレーション)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4">混載パレットの箱を深度の段差・V 字・カラーの溝で分ける(シミュレーション)</a></div>
-<p class="vbrief">合成の場面で、詰めて並んだ同じ柄の段ボールを、天井の深度カメラとカラーで見分けて下ろす。</p>
+<p class="vbrief">合成の場面で、詰めて並んだ同じ柄の段ボールを、天井の深度カメラとカラーで見分けて下ろす。 <button type="button" class="vq" data-ask="poc_mixed_case_depalletizing" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 混載パレットの箱を深度の段差・V 字・カラーの溝で分ける(シミュレーション)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1001,7 +1001,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png"><img src="../articles/assets/poc/poc_tem_ctf_thon_rings/story.ja.gif" alt="実写の電顕像から焦点外れを推定、著者の値と 0.21 % 以内" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png">実写の電顕像から焦点外れを推定、著者の値と 0.21 % 以内</a></div>
-<p class="vbrief">透過電子顕微鏡の像は、焦点の外し方によって細部の明暗が反転する。</p>
+<p class="vbrief">透過電子顕微鏡の像は、焦点の外し方によって細部の明暗が反転する。 <button type="button" class="vq" data-ask="poc_tem_ctf_thon_rings" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 実写の電顕像から焦点外れを推定、著者の値と 0.21 % 以内">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1022,7 +1022,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><img src="../articles/assets/poc/poc_sam_hybrid_bonding_voids/story.ja.gif" alt="接合面のボイドを超音波の位相で見つける(シミュレーション)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png">接合面のボイドを超音波の位相で見つける(シミュレーション)</a></div>
-<p class="vbrief">積み重ねたチップの接合面にできる小さなボイドを超音波顕微鏡で探す、シミュレーションである。</p>
+<p class="vbrief">積み重ねたチップの接合面にできる小さなボイドを超音波顕微鏡で探す、シミュレーションである。 <button type="button" class="vq" data-ask="poc_sam_hybrid_bonding_voids" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 接合面のボイドを超音波の位相で見つける(シミュレーション)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1043,7 +1043,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_lidar_terrain_change/15_real_dod_still.png"><img src="../articles/assets/poc/poc_lidar_terrain_change/story.ja.gif" alt="2 時期の航空 LiDAR: 系統差を引かないと全面が掘れて見える" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png">2 時期の航空 LiDAR: 系統差を引かないと全面が掘れて見える</a></div>
-<p class="vbrief">公開の航空 LiDAR で同じ公園を別々の年に測った地面を引き算すると、区画全体が沈んだように見え、全面が掘れたことになった。</p>
+<p class="vbrief">公開の航空 LiDAR で同じ公園を別々の年に測った地面を引き算すると、区画全体が沈んだように見え、全面が掘れたことになった。 <button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 2 時期の航空 LiDAR: 系統差を引かないと全面が掘れて見える">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1064,7 +1064,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png"><img src="../articles/assets/poc/poc_moire_alignment/story.ja.gif" alt="見えない格子 2 枚を重ね、モアレ縞で nm のずれを読む(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png">見えない格子 2 枚を重ね、モアレ縞で nm のずれを読む(合成)</a></div>
-<p class="vbrief">半導体の露光では、マスクとウェハをナノメートルの精度で重ねる。</p>
+<p class="vbrief">半導体の露光では、マスクとウェハをナノメートルの精度で重ねる。 <button type="button" class="vq" data-ask="poc_moire_alignment" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 見えない格子 2 枚を重ね、モアレ縞で nm のずれを読む(合成)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1300,7 +1300,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_ct_casting_sparse_views/01_slices.png"><img src="../articles/assets/poc/poc_ct_casting_sparse_views/story.ja.gif" alt="鋳物の空隙の CT: RMSE で 1 位の再構成が、欠損で測る空隙の体積では 1 位でなかった(32³ の合成。2 値化した体積では逆)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png">鋳物の空隙の CT: RMSE で 1 位の再構成が、欠損で測る空隙の体積では 1 位でなかった(32³ の合成。2 値化した体積では逆)</a></div>
-<p class="vbrief">アルミの鋳物の空隙を合成し、コーンビーム CT で撮って、再構成の方法を並べ、真値の楕円体で採点した。</p>
+<p class="vbrief">アルミの鋳物の空隙を合成し、コーンビーム CT で撮って、再構成の方法を並べ、真値の楕円体で採点した。 <button type="button" class="vq" data-ask="poc_ct_casting_sparse_views" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 鋳物の空隙の CT: RMSE で 1 位の再構成が、欠損で測る空隙の体積では 1 位でなかった(32³ の合成。2 値化した体積では逆)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1321,7 +1321,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><img src="../articles/assets/poc/poc_surface_defect_classifiers/story.ja.gif" alt="金属の表面の欠陥を学習した分類器で仕分ける ―― 研削の筋に沿う傷は 4 本に 3 本を見落とし、知らない孔は 95 % 拒否する" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png">金属の表面の欠陥を学習した分類器で仕分ける ―― 研削の筋に沿う傷は 4 本に 3 本を見落とし、知らない孔は 95 % 拒否する</a></div>
-<p class="vbrief">研削した金属の小片を描画で合成し、傷・打痕・汚れを学習した分類器で仕分けた。</p>
+<p class="vbrief">研削した金属の小片を描画で合成し、傷・打痕・汚れを学習した分類器で仕分けた。 <button type="button" class="vq" data-ask="poc_surface_defect_classifiers" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 金属の表面の欠陥を学習した分類器で仕分ける ―― 研削の筋に沿う傷は 4 本に 3 本を見落とし、知らない孔は 95 % 拒否する">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1340,7 +1340,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_code_matching_breakdown/01_breakdown_occlusion.png"><img src="../articles/assets/poc/poc_code_matching_breakdown/story.ja.gif" alt="白飛びや隠れに強い符号の照合" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif">白飛びや隠れに強い符号の照合</a></div>
-<p class="vbrief">テンプレート照合でよく使う正規化相互相関は、対象の一部が隠れたり光沢で白く飛んだりすると外れやすい。</p>
+<p class="vbrief">テンプレート照合でよく使う正規化相互相関は、対象の一部が隠れたり光沢で白く飛んだりすると外れやすい。 <button type="button" class="vq" data-ask="poc_code_matching_breakdown" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 白飛びや隠れに強い符号の照合">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1361,7 +1361,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><img src="../articles/assets/poc/poc_simcal_telecentric/story.ja.gif" alt="テレセンの実画像 1 枚で較正し、合わない所も示す" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png">テレセンの実画像 1 枚で較正し、合わない所も示す</a></div>
-<p class="vbrief">公開されたテレセントリックレンズの実画像に、撮像の模型を合わせて係数を求めた。</p>
+<p class="vbrief">公開されたテレセントリックレンズの実画像に、撮像の模型を合わせて係数を求めた。 <button type="button" class="vq" data-ask="poc_simcal_telecentric" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: テレセンの実画像 1 枚で較正し、合わない所も示す">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1378,7 +1378,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><img src="../articles/assets/poc/poc_optics_drawings/story.ja.gif" alt="計算から装置の設置図とレンズの図面を描く" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png">計算から装置の設置図とレンズの図面を描く</a></div>
-<p class="vbrief">検査装置の打ち合わせでは、レンズの断面図と装置の設置図が共通の言葉になる。</p>
+<p class="vbrief">検査装置の打ち合わせでは、レンズの断面図と装置の設置図が共通の言葉になる。 <button type="button" class="vq" data-ask="poc_optics_drawings" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 計算から装置の設置図とレンズの図面を描く">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1395,7 +1395,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif"><img src="thumbs/poc_crack_width_timeseries.jpg" alt="ひび割れの伸び: 2 値化で数えると速さを 2.5 倍に見誤る" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif">ひび割れの伸び: 2 値化で数えると速さを 2.5 倍に見誤る</a></div>
-<p class="vbrief">同じ壁を年ごとに撮り直し、ひび割れの幅がどれだけ伸びたかを測る。</p>
+<p class="vbrief">同じ壁を年ごとに撮り直し、ひび割れの幅がどれだけ伸びたかを測る。 <button type="button" class="vq" data-ask="poc_crack_width_timeseries" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: ひび割れの伸び: 2 値化で数えると速さを 2.5 倍に見誤る">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1412,7 +1412,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><img src="../articles/assets/poc/poc_laser_line_speckle_floor/story.ja.gif" alt="レーザー光切断の粒々(スペックル)が高さ精度の床を決める" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png">レーザー光切断の粒々(スペックル)が高さ精度の床を決める</a></div>
-<p class="vbrief">溶接ビードを測るレーザーの光条は、光が干渉してできる粒々の模様で乱れる。</p>
+<p class="vbrief">溶接ビードを測るレーザーの光条は、光が干渉してできる粒々の模様で乱れる。 <button type="button" class="vq" data-ask="poc_laser_line_speckle_floor" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: レーザー光切断の粒々(スペックル)が高さ精度の床を決める">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1429,7 +1429,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><img src="../articles/assets/poc/poc_weld_bead_scan_angle/story.ja.gif" alt="溶接ビードの光切断: 角度を上げるとアンダーカットが自分の陰で欠ける" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png">溶接ビードの光切断: 角度を上げるとアンダーカットが自分の陰で欠ける</a></div>
-<p class="vbrief">レーザーの光切断で溶接ビードの形を測るとき、光とカメラの角度を大きくすると細かく測れる。</p>
+<p class="vbrief">レーザーの光切断で溶接ビードの形を測るとき、光とカメラの角度を大きくすると細かく測れる。 <button type="button" class="vq" data-ask="poc_weld_bead_scan_angle" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 溶接ビードの光切断: 角度を上げるとアンダーカットが自分の陰で欠ける">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1446,7 +1446,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png"><img src="thumbs/poc_glyph_typo_detection.jpg" alt="看板の誤字を読まずに見つけて直す" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png">看板の誤字を読まずに見つけて直す</a></div>
-<p class="vbrief">掲示の画像の正しい文字列を入力で与えれば、文字を読み取らなくても誤字を見つけられる。</p>
+<p class="vbrief">掲示の画像の正しい文字列を入力で与えれば、文字を読み取らなくても誤字を見つけられる。 <button type="button" class="vq" data-ask="poc_glyph_typo_detection" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 看板の誤字を読まずに見つけて直す">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1463,7 +1463,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><img src="../articles/assets/poc/poc_weed_rice_ratio/story.ja.gif" alt="ドローン写真で水田の雑草イネの広がりを判定" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png">ドローン写真で水田の雑草イネの広がりを判定</a></div>
-<p class="vbrief">水田の空撮写真から、稲に紛れた雑草イネがどれだけ広がっているかを段階で判定する。</p>
+<p class="vbrief">水田の空撮写真から、稲に紛れた雑草イネがどれだけ広がっているかを段階で判定する。 <button type="button" class="vq" data-ask="poc_weed_rice_ratio" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: ドローン写真で水田の雑草イネの広がりを判定">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1480,7 +1480,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_strain_history/01_speckle.png"><img src="thumbs/poc_strain_history.jpg" alt="画像相関のひずみ: 隣のコマと比べて足すと誤差が 31 分の 1" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_strain_history/01_speckle.png">画像相関のひずみ: 隣のコマと比べて足すと誤差が 31 分の 1</a></div>
-<p class="vbrief">部品が少しずつ伸びていく試験を、表面の斑点模様を撮って追いかけ、ひずみを測る。</p>
+<p class="vbrief">部品が少しずつ伸びていく試験を、表面の斑点模様を撮って追いかけ、ひずみを測る。 <button type="button" class="vq" data-ask="poc_strain_history" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 画像相関のひずみ: 隣のコマと比べて足すと誤差が 31 分の 1">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1497,7 +1497,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="https://youtu.be/FZC3k6uGtZE" target="_blank" rel="noopener"><img src="thumbs/inspection_poc_reel.jpg" alt="検査装置 9 種の PoC 実演" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/FZC3k6uGtZE" target="_blank" rel="noopener">検査装置 9 種の PoC 実演</a></div>
-<p class="vbrief">偏光、白色干渉、OCT、フラッシュ・ロックイン熱画像、dToF、ライトフィールド、SEM/TEM、実写の地の欠陥を扱う 9 本の PoC を、易しい順につないだ。</p>
+<p class="vbrief">偏光、白色干渉、OCT、フラッシュ・ロックイン熱画像、dToF、ライトフィールド、SEM/TEM、実写の地の欠陥を扱う 9 本の PoC を、易しい順につないだ。 <button type="button" class="vq" data-ask="inspection_poc_reel" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 検査装置 9 種の PoC 実演">?</button></p>
 <p class="vm"><a href="https://youtu.be/FZC3k6uGtZE" target="_blank" rel="noopener">YouTube で見る</a></p>
 <details markdown="1">
 <summary>くわしく</summary>
@@ -1519,7 +1519,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><img src="../articles/assets/poc/poc_caltab_chain_truth/story.ja.gif" alt="円マークの校正板を端から端まで ―― 雑音 0 でも fx は 0.45 % 外れ、その床は 2 値の重心が決める" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png">円マークの校正板を端から端まで ―― 雑音 0 でも fx は 0.45 % 外れ、その床は 2 値の重心が決める</a></div>
-<p class="vbrief">真のカメラで撮像した円マークの校正板から、点の検出・姿勢の推定・カメラ校正まで通して採点した。</p>
+<p class="vbrief">真のカメラで撮像した円マークの校正板から、点の検出・姿勢の推定・カメラ校正まで通して採点した。 <button type="button" class="vq" data-ask="poc_caltab_chain_truth" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 円マークの校正板を端から端まで ―― 雑音 0 でも fx は 0.45 % 外れ、その床は 2 値の重心が決める">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1538,7 +1538,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><img src="../articles/assets/poc/poc_real_stereo_depth/story.ja.gif" alt="実写ステレオ: 視差の探索幅が足りないと前景が全部外れる" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_real_stereo_depth/01_scene.png">実写ステレオ: 視差の探索幅が足りないと前景が全部外れる</a></div>
-<p class="vbrief">公開の実写ステレオ写真と真値視差で、距離の測り方を実際に確かめる。</p>
+<p class="vbrief">公開の実写ステレオ写真と真値視差で、距離の測り方を実際に確かめる。 <button type="button" class="vq" data-ask="poc_real_stereo_depth" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 実写ステレオ: 視差の探索幅が足りないと前景が全部外れる">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1555,7 +1555,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4"><img src="thumbs/poc_stockpile_volume.jpg" alt="堆積物の体積: 見えない底面と裏側が誤差を決める" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4">堆積物の体積: 見えない底面と裏側が誤差を決める</a></div>
-<p class="vbrief">鉱山や港の堆積物の在庫量は、山を立体スキャンして体積から出す。</p>
+<p class="vbrief">鉱山や港の堆積物の在庫量は、山を立体スキャンして体積から出す。 <button type="button" class="vq" data-ask="poc_stockpile_volume" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 堆積物の体積: 見えない底面と裏側が誤差を決める">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1572,7 +1572,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/anatomical_hand_hero.png"><img src="thumbs/anatomical_hand.jpg" alt="実解剖メッシュから組み立てた手の骨格" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/anatomical_hand_hero.png">実解剖メッシュから組み立てた手の骨格</a></div>
-<p class="vbrief">MyoSuite の実解剖由来の骨メッシュを MJCF の木から組み立て、Fullseye の <code>render_beauty</code> で描く例。</p>
+<p class="vbrief">MyoSuite の実解剖由来の骨メッシュを MJCF の木から組み立て、Fullseye の <code>render_beauty</code> で描く例。 <button type="button" class="vq" data-ask="anatomical_hand" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 実解剖メッシュから組み立てた手の骨格">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1591,7 +1591,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/science_dino_terrain.png"><img src="thumbs/science_dino_three_views.jpg" alt="Triceratops 骨格標本を三通りに見る" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/science_dino_terrain.png">Triceratops 骨格標本を三通りに見る</a></div>
-<p class="vbrief">Triceratops 骨格標本の実スキャンを、レントゲン風投影、標高地図、影絵から取り出す骨格の三通りで見る。</p>
+<p class="vbrief">Triceratops 骨格標本の実スキャンを、レントゲン風投影、標高地図、影絵から取り出す骨格の三通りで見る。 <button type="button" class="vq" data-ask="science_dino_three_views" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: Triceratops 骨格標本を三通りに見る">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1617,7 +1617,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><img src="../articles/assets/poc/poc_weld_radiograph_porosity/story.ja.gif" alt="溶接 X 線像の気孔: 固定しきい値は余盛の縁まで拾う" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png">溶接 X 線像の気孔: 固定しきい値は余盛の縁まで拾う</a></div>
-<p class="vbrief">溶接の X 線透過像で気孔を数え損なうと、溶接の等級を間違える。</p>
+<p class="vbrief">溶接の X 線透過像で気孔を数え損なうと、溶接の等級を間違える。 <button type="button" class="vq" data-ask="poc_weld_radiograph_porosity" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 溶接 X 線像の気孔: 固定しきい値は余盛の縁まで拾う">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1638,7 +1638,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png"><img src="thumbs/poc_am_thermal_to_ct.jpg" alt="積層造形品の実 CT で下向き面の荒れを測る" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png">積層造形品の実 CT で下向き面の荒れを測る</a></div>
-<p class="vbrief">金属の積層造形で作った部品を、公開の X 線 CT の断面で調べる。</p>
+<p class="vbrief">金属の積層造形で作った部品を、公開の X 線 CT の断面で調べる。 <button type="button" class="vq" data-ask="poc_am_thermal_to_ct" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 積層造形品の実 CT で下向き面の荒れを測る">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1657,7 +1657,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../articles/assets/poc/poc_sem_tem_same_particle/02_same_specimen_sem_tem.png"><img src="../articles/assets/poc/poc_sem_tem_same_particle/story.ja.gif" alt="同じ粒子でも SEM と TEM で粒径が数 nm ずれる" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif">同じ粒子でも SEM と TEM で粒径が数 nm ずれる</a></div>
-<p class="vbrief">同じナノ粒子を、表面をなぞる電子顕微鏡と透かして見る電子顕微鏡で撮り、粒径を比べる。</p>
+<p class="vbrief">同じナノ粒子を、表面をなぞる電子顕微鏡と透かして見る電子顕微鏡で撮り、粒径を比べる。 <button type="button" class="vq" data-ask="poc_sem_tem_same_particle" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 同じ粒子でも SEM と TEM で粒径が数 nm ずれる">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1676,7 +1676,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif"><img src="thumbs/poc_pegsim_insertion.jpg" alt="手首カメラで穴に寄せてペグを入れる(12 / 12 成功)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif">手首カメラで穴に寄せてペグを入れる(12 / 12 成功)</a></div>
-<p class="vbrief">柔らかい手首のロボットが、手首のカメラで穴の位置を測ってペグを差し込む。</p>
+<p class="vbrief">柔らかい手首のロボットが、手首のカメラで穴の位置を測ってペグを差し込む。 <button type="button" class="vq" data-ask="poc_pegsim_insertion" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 手首カメラで穴に寄せてペグを入れる(12 / 12 成功)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1693,7 +1693,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="thumbs/go2_trail_footholds.jpg" alt="Go2 が深度で足場を選び 5 段の山道に挑む" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">Go2 が深度で足場を選び 5 段の山道に挑む</a></div>
-<p class="vbrief">MuJoCo の Go2 が、後半ほど難しくなる 5 段の山道の段 1〜4 を進むが、段 5 は足場を選んでも 6 種すべてで転倒した。</p>
+<p class="vbrief">MuJoCo の Go2 が、後半ほど難しくなる 5 段の山道の段 1〜4 を進むが、段 5 は足場を選んでも 6 種すべてで転倒した。 <button type="button" class="vq" data-ask="go2_trail_footholds" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: Go2 が深度で足場を選び 5 段の山道に挑む">?</button></p>
 <p class="vm"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">YouTube で見る</a></p>
 <details markdown="1">
 <summary>くわしく</summary>
@@ -1715,7 +1715,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="thumbs/g1_iroha_climb.jpg" alt="G1 がつづら折りの山道を登る" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">G1 がつづら折りの山道を登る</a></div>
-<p class="vbrief">MuJoCo の G1 が、公開標高データ上に設計した 5 段のつづら折りを、頭の深度カメラから勾配と足場を読んで登る。</p>
+<p class="vbrief">MuJoCo の G1 が、公開標高データ上に設計した 5 段のつづら折りを、頭の深度カメラから勾配と足場を読んで登る。 <button type="button" class="vq" data-ask="g1_iroha_climb" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: G1 がつづら折りの山道を登る">?</button></p>
 <p class="vm"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">YouTube で見る</a></p>
 <details markdown="1">
 <summary>くわしく</summary>
@@ -1737,7 +1737,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="thumbs/carla_iroha_haze.jpg" alt="霞のヘアピンを登る(CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">霞のヘアピンを登る(CARLA)</a></div>
-<p class="vbrief">CARLA の模擬カメラと LiDAR を Fullseye で読み、ルールで操舵と速さを決めて霞の山道を登る。</p>
+<p class="vbrief">CARLA の模擬カメラと LiDAR を Fullseye で読み、ルールで操舵と速さを決めて霞の山道を登る。 <button type="button" class="vq" data-ask="carla_iroha_haze" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 霞のヘアピンを登る(CARLA)">?</button></p>
 <p class="vm"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">YouTube で見る</a></p>
 <details markdown="1">
 <summary>くわしく</summary>
@@ -1757,7 +1757,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="thumbs/driving_evolution.jpg" alt="部品を足す前と後(運転の 9 章)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">部品を足す前と後(運転の 9 章)</a></div>
-<p class="vbrief">Fullseye の運転の部品(すべてルールベース)を、2026-09-28 から 2026-11-05 までにどの場面で足したかを、時代順の 9 章にまとめた長尺動画の抜粋。</p>
+<p class="vbrief">Fullseye の運転の部品(すべてルールベース)を、2026-09-28 から 2026-11-05 までにどの場面で足したかを、時代順の 9 章にまとめた長尺動画の抜粋。 <button type="button" class="vq" data-ask="driving_evolution" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 部品を足す前と後(運転の 9 章)">?</button></p>
 <p class="vm"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">YouTube で見る</a></p>
 <details markdown="1">
 <summary>くわしく</summary>
@@ -1777,7 +1777,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="thumbs/carla_ginza_perception.jpg" alt="銀座の車載カメラから信号・車・距離を読む(CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">銀座の車載カメラから信号・車・距離を読む(CARLA)</a></div>
-<p class="vbrief">CARLA の中の銀座・中央通りを走る車のカメラ画像と深度だけから、Fullseye が信号の灯の色・車・距離を読む。</p>
+<p class="vbrief">CARLA の中の銀座・中央通りを走る車のカメラ画像と深度だけから、Fullseye が信号の灯の色・車・距離を読む。 <button type="button" class="vq" data-ask="carla_ginza_perception" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 銀座の車載カメラから信号・車・距離を読む(CARLA)">?</button></p>
 <p class="vm"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">YouTube で見る</a></p>
 <details markdown="1">
 <summary>くわしく</summary>
@@ -1799,7 +1799,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/media/evis_bean_track_fullseye.mp4"><img src="thumbs/evis_bean_track.jpg" alt="箸先カメラで豆を見失わずに追う(シミュレータ)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/media/evis_bean_track_fullseye.mp4">箸先カメラで豆を見失わずに追う(シミュレータ)</a></div>
-<p class="vbrief">シミュレータの中で、箸先に付けたカメラの映像から Fullseye が豆を見失わずに追う。</p>
+<p class="vbrief">シミュレータの中で、箸先に付けたカメラの映像から Fullseye が豆を見失わずに追う。 <button type="button" class="vq" data-ask="evis_bean_track" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 箸先カメラで豆を見失わずに追う(シミュレータ)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1816,7 +1816,7 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 <a class="vcard-media" href="../articles/assets/media/evis_stereo_fullseye.mp4"><img src="thumbs/evis_stereo_depth.jpg" alt="両眼ステレオで豆までの距離を測る(シミュレータ)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../articles/assets/media/evis_stereo_fullseye.mp4">両眼ステレオで豆までの距離を測る(シミュレータ)</a></div>
-<p class="vbrief">シミュレータの中の筋骨格ヒューマノイドが、自分の両眼のカメラで箸の先の豆までの距離を測る。</p>
+<p class="vbrief">シミュレータの中の筋骨格ヒューマノイドが、自分の両眼のカメラで箸の先の豆までの距離を測る。 <button type="button" class="vq" data-ask="evis_stereo_depth" title="この展示を AI に聞く" aria-label="この展示を AI に聞く: 両眼ステレオで豆までの距離を測る(シミュレータ)">?</button></p>
 <details markdown="1">
 <summary>くわしく</summary>
 
@@ -1837,7 +1837,10 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 .vask>summary svg{display:block}
 .vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
 .vask-p p{margin:0 0 6px}
+.vask-p [hidden]{display:none}
 .vask-p textarea{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.vask-p .vask-c{padding:6px 8px;border-radius:6px;background:#f6f8fa}
+.vask-c button{float:right;width:22px;height:22px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
 .vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
@@ -1846,14 +1849,18 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
 .vask-p .vask-k{margin:8px 0 2px;font-size:12px;color:#57606a}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
-@media print{.vask{display:none}}
+.vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
+.vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
+.vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+@media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="画像処理ライブラリ Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)で、次の課題にどう取り組めるかを教えてください。&#10;課題: {q}&#10;&#10;用途別の索引 https://furuse.work/CAPABILITIES.html と op の索引 https://furuse.work/ops/INDEX.html を読み、そこに書かれている内容だけを根拠に、(1) 使う op の組み合わせと順番、(2) 限界と注意、(3) 参考にしたページの URL を答えてください。文書に無いことは「文書に無い」と答え、op の名前を推測で作らないでください。日本語で答えてください。" data-empty="先に、相談したいことを書いてください。" data-copied="相談文をコピーしました。開いた AI に質問が入っていなければ、貼り付けてください。" data-failed="コピーできませんでした。下の文を選んで写してください。">
+<details class="vask" id="vask" data-prompt="画像処理ライブラリ Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)で、次の課題にどう取り組めるかを教えてください。&#10;課題: {q}&#10;&#10;用途別の索引 https://furuse.work/CAPABILITIES.html と op の索引 https://furuse.work/ops/INDEX.html を読み、そこに書かれている内容だけを根拠に、(1) 使う op の組み合わせと順番、(2) 限界と注意、(3) 参考にしたページの URL を答えてください。文書に無いことは「文書に無い」と答え、op の名前を推測で作らないでください。日本語で答えてください。" data-empty="先に、相談したいことを書いてください。" data-copied="相談文をコピーしました。開いた AI に質問が入っていなければ、貼り付けてください。" data-failed="コピーできませんでした。下の文を選んで写してください。" data-poc-prompt="画像処理ライブラリ Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)の展示「{label}」について教えてください。&#10;質問: {q}&#10;&#10;作者が確かめたこの展示の説明を下に貼ります(全文: {url})。&#10;---&#10;{note}&#10;---&#10;この説明と、説明の中のリンク先に書かれていることだけを根拠に答えてください。説明に無いことは「説明に無い」と答え、数字や op の名前を推測で作らないでください。専門外の人にも分かる言葉で、日本語で答えてください。" data-poc-q="この展示は何をしていて、何が分かるのですか。限界も教えてください。" data-poc-ph="例: この方法の限界は? ほかの材料にも使える?" data-poc-none="(説明の本文は上の URL にあります)">
 <summary title="AI に相談する" aria-label="AI に相談する"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>AI に相談する</b></p>
-<p>やりたい検査や計測を書くと、お使いの AI(Perplexity・ChatGPT など)が Fullseye の文書を読んで、op の組み合わせを答えます。</p>
+<p id="vask-lead">やりたい検査や計測を書くと、お使いの AI(Perplexity・ChatGPT など)が Fullseye の文書を読んで、op の組み合わせを答えます。</p>
+<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="展示の指定を外す" aria-label="展示の指定を外す">&#215;</button><b id="vask-poc-name"></b><br>この展示について、お使いの AI に聞けます。質問を空のままにすると、概要を聞きます。</p>
 <textarea id="vask-q" rows="3" maxlength="300" placeholder="例: 光沢のある金属部品の細い傷を見つけたい" aria-label="相談したい課題"></textarea>
 <p class="vask-k" id="vask-ai-label">どの AI で聞きますか</p>
 <div class="vask-s" role="radiogroup" aria-labelledby="vask-ai-label"><label><input type="radio" name="vask-ai" value="pplx" checked> Perplexity</label><label><input type="radio" name="vask-ai" value="gpt"> ChatGPT</label><label><input type="radio" name="vask-ai" value="claude"> Claude</label></div>
@@ -1869,17 +1876,32 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
   var box = document.getElementById("vask");
   if (!box) { return; }
   var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
-  var go = document.getElementById("vask-go");
+  var go = document.getElementById("vask-go"), lead = document.getElementById("vask-lead");
+  var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
   var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
+  var NOTES = "ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "ja";
+  var PH = q.getAttribute("placeholder") || "", poc = null;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
   }
-  function text(max) {
+  function size(s) { try { return encodeURIComponent(s).length; } catch (e) { return Infinity; } }
+  function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
+  function text(max, room) {
     var t = (q.value || "").replace(/\s+/g, " ").trim();
-    if (!t) { return ""; }
-    if (max && t.length > max) { t = t.slice(0, max) + "\u2026"; }
-    return box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+    if (max && t.length > max) { t = t.slice(0, max).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
+    if (!poc) { return t ? box.getAttribute("data-prompt").replace("{q}", function () { return t; }) : ""; }
+    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
+    var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
+    var s = fill(tpl, v), lo = 0, hi = note.length, mid;
+    if (!room || size(s) <= room) { return s; }
+    while (lo < hi) {
+      mid = (lo + hi + 1) >> 1;
+      v.note = note.slice(0, mid) + "\u2026";
+      if (size(fill(tpl, v)) <= room) { lo = mid; } else { hi = mid - 1; }
+    }
+    v.note = note.slice(0, lo) + "\u2026";
+    return fill(tpl, v);
   }
   function say(key) { msg.textContent = key ? (box.getAttribute("data-" + key) || "") : ""; }
   function legacy(s) {
@@ -1903,9 +1925,17 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
     return Promise.resolve(done(legacy(s)));
   }
   function need(ev) {
-    var s = text(0);
+    var s = text(0, 0);
     if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
     return s;
+  }
+  function setPoc(p) {
+    poc = p;
+    if (pocRow) { pocRow.hidden = !p; }
+    if (lead) { lead.hidden = !!p; }
+    if (pocName) { pocName.textContent = p ? p.label : ""; }
+    q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
+    say(""); out.hidden = true; go.href = chosen()[0];
   }
   document.getElementById("vask-copy").addEventListener("click", function () {
     var s = need(null);
@@ -1914,8 +1944,24 @@ PoC 285 本と、ロボットの例 2 本。絵を押すと、図や動画が開
   go.addEventListener("click", function (ev) {
     var s = need(ev), row = chosen();
     if (!s) { go.href = row[0]; return; }
-    go.href = row[1] ? row[1] + encodeURIComponent(text(200)) : row[0];
+    go.href = row[1] ? row[1] + encodeURIComponent(text(200, 5200)) : row[0];
     copy(s);
+  });
+  if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button.vq") : null;
+    if (!b) { return; }
+    var id = b.getAttribute("data-ask") || "";
+    if (!/^[a-z0-9_]+$/.test(id)) { return; }
+    var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
+    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    setPoc(p);
+    box.open = true;
+    q.focus();
+    if (typeof fetch === "function") {
+      fetch(NOTES + id + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
+        .then(function (s) { p.note = s.split("\n---\n")[0].trim(); }, function () { p.note = ""; });
+    }
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });

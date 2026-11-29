@@ -1,0 +1,14 @@
+Grading weedy rice in paddies from drone photos
+
+Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop. A linear discriminant with no neural network was scored once on 148 held-out test images. The grade matched the annotation a little over half the time, and it broke down on a date from another season.
+
+Measured numbers: Agreement is 0.574 (majority 0.345), kappa 0.424, cover correlation 0.826 and IoU 0.397 (random 0.189). Swapping R/G gives kappa -0.023. Holding out flight dates, one different-season date has within-date correlation 0.14; the bundled split measures other frames from seen flights.
+
+What it shows: UAV paddy RGB is divided into 16 px blocks. A supervised ten-feature Fisher LDA is fitted on train, the grid candidate selected on validation, and 148 test images scored once. Predeclared edges are 5/25/50%.
+
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_weed_rice_ratio.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_weed_rice_ratio.py
+
+---
+This is the description of the exhibit "Grading weedy rice in paddies from drone photos" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-poc-weed-rice-ratio).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

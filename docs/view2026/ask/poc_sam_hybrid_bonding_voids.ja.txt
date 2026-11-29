@@ -1,0 +1,15 @@
+接合面のボイドを超音波の位相で見つける(シミュレーション)
+
+積み重ねたチップの接合面にできる小さなボイドを超音波顕微鏡で探す、シミュレーションである。直径 16 µm 以上のボイドは、反射の位相の像で反転して光った。明るさの像では、小さなボイドの多くが良品に紛れる。
+
+真値: 自作合成
+
+何が見えるか: 厚さ 100 µm の Si のダイの下の接合面(SiO2 1 + 1 µm、直径 40 µm・ピッチ 80 µm の Cu パッド 1 + 1 µm)に直径 5〜24 µm のボイドを置き、水 1 mm・F# 3 の集束探触子の SAM(走査型超音波顕微鏡) で撮る。エコーは層の伝達行列(Airy の再帰・時間領域の経路の和・光学の薄膜の式と 1e-12 で照合済み)。★★接合面の期待時刻で読んだ位相は、誘電体 −91°・Cu パッド +84°(薄い層は直交)、ボイドは誘電体の中 −175°・パッドの上 +159°(反転)。★★振幅の像ではボイド 12 個中 8 個が良品の画素の明るさの範囲に隠れる。直交の背景に反転のエコーが直角に足されるので、9〜16 µm のボイドの振幅の変化は 0.4〜3.5σ、位相を使う変化は 3.0〜8.9σ。位相の像で反転と読む画素は 16 µm 以上のボイドすべてで、良品 26,724 画素中 1 画素。★従来の「|RF| 最大の 1 点の符号」は無傷の Cu パッドで 140〜400 MHz の間に 5 回転ぶ。★最適周波数は閉形式 (k/a)·sqrt(log2(1 + a² ln2/(β k²)))(10 µm で 139.16 MHz、総当たりと一致)、表面エコーの裾がゲートに入る下限 130 MHz。★★POD(â vs a、88 個): 位相を使う検出の a90/95 は 150 / 200 / 300 MHz で 12.4 / 13.9 / 57.6 µm、振幅だけは 16.6 / 19.3 / 101.6 µm(300 MHz の値はどちらも、試したボイドの最大 34 µm の外への外挿で、優劣を比べない。300 MHz の POD 曲線は 4〜24.5 µm で位相が振幅を下回る。位相が良いと言えるのは、試した範囲の内側の 150 / 200 MHz だけ。同じ基準・同じ閾値の規則。2026-11-15、外部レビューの指摘で優劣の門から 300 MHz を外した)。1-D 平面波・縦波だけ・ガウスの横 PSF・屈折の収差なし・Si の減衰 0(未確認)・kissing bond なしの合成であることは docstring に明記。検査 16 件・約 15 秒。数字の出どころ: 合成の値で、この PoC に縮小の版は無く CI も同じ実行をする(2026-11-13 の作者と独立の再実行で a90/95 が一致)。
+
+使った Fullseye の op: `acoustic_layer_stack` · `acoustic_interface_coefficients` · `acoustic_material_table` · `pulse_echo_ascan` · `echo_phase_polarity` · `sam_cscan` · `sam_frequency_tradeoff` · `pod_ahat_fit` · `pod_from_ahat` · `pod_false_call`
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_sam_hybrid_bonding_voids.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_sam_hybrid_bonding_voids.py
+
+---
+これは Fullseye の ViEW2026 の展示「接合面のボイドを超音波の位相で見つける(シミュレーション)」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-sam-hybrid-bonding-voids)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

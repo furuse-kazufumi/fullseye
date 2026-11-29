@@ -1,0 +1,13 @@
+Three views of a Triceratops skeleton specimen
+
+A real scan of a Triceratops skeleton specimen shown three ways: X-ray-like projection, elevation map, and a skeleton extracted from its silhouette. All three images come from the same specimen mesh.
+
+What it shows: Source: Triceratops horridus skeleton specimen scan from the Smithsonian Institution (CC0).
+
+Fullseye ops used: `sample_surface` · `elevation_map` · `colorize_height` · `voxelize` · `vol_gaussian` · `vol_mip` · `look_at` · `render_mesh` · `sk_skeleton`
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/tools/gen_science_gallery.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/tools/gen_science_gallery.py
+
+---
+This is the description of the exhibit "Three views of a Triceratops skeleton specimen" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-science-dino-three-views).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

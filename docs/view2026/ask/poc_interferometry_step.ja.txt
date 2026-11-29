@@ -1,0 +1,16 @@
+白色干渉でナノメートルの段差を測る(合成)
+
+合成した走査の像で、白色干渉計が縞のコントラストのいちばん強い高さから読む段差を測り返した。単発の測定のばらつき(標準偏差)は 10.5 nm 以上で、繰り返しの平均に残る偏りは雑音と区別できない。走査の刻みが粗すぎると、雑音が無くても誤差が残る。
+
+測った数字: 合成の走査(雑音 1 %)で段差 50〜500 nm を 40 回ずつ測り返すと、単発の測定の標準偏差は 10.5〜14.1 nm。40 回の平均の偏りは ±2.4 nm 以内だが、どの段差でも平均の標準誤差の 2 倍に届かず、雑音と区別できない(精度が 2.4 nm という意味ではない)。段差 100 nm を総合誤差 10 % 以内で測れるのは雑音 0.5 % まで。重心法(centroid)は雑音 1 % で標準偏差がガウス当てはめより小さい(4.2 対 11.8 nm)のに、段差を 19 % 縮める —— 再現性は精度ではない。位相シフト法は段差が λ/4 = 0.150 µm を越えると λ/2 跳ぶ(0.149 µm は正しく、0.151 µm で −0.300 µm)が、包絡線は跳ばない。動画の「差 +11 nm」は、段差 0.650 µm を画素の対で一度だけ読んだ値。画素ごとに独立した合成のモデルで、段差の縁のバットウイングや横方向の回折は入っていない(雑音なしの一致は同じモデルどうしの検算)。動画の文字は日本語のみ。
+真値: 自作合成
+
+何が見えるか: 雑音が増えると白色干渉の段差誤差が広がる
+
+使った Fullseye の op: `axes_frame` · `axes_transform` · `color_bar` · `csi_contrast_map` · `csi_design` · `csi_height_map` · `csi_stack_simulate` · `decode_fringe` · `ellipse` · `gaussian` · `measure_text` · `plot_series` · `synthesize_fringes` · `text_box` · `ticks`
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_interferometry_step.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_interferometry_step.py
+
+---
+これは Fullseye の ViEW2026 の展示「白色干渉でナノメートルの段差を測る(合成)」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-interferometry-step)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

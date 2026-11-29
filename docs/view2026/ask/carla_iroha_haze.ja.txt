@@ -1,0 +1,16 @@
+霞のヘアピンを登る(CARLA)
+
+CARLA の模擬カメラと LiDAR を Fullseye で読み、ルールで操舵と速さを決めて霞の山道を登る。白線が見える距離の中で止まれる速さまで落とす。本編は YouTube の長尺動画。
+
+測った数字: 本編(登り 3.38 km)で衝突 0、車線中央からのずれ 中央値 0.066 m・最大 0.418 m、標識 9 枚中 2 枚を読み読み違い 0(審判は地図と CARLA)。
+
+何が見えるか: 霞の中のヘアピンを登る 11.5 秒(本編 251.5〜263 秒)。白線が見える距離からその中で止まれる速さを出し、画面の「速さを決めた理由: 見通し」のとおり目標の速さを止まれる速さ 22.8 km/h に合わせる。 出典: 地形 国土地理院 DEM5A(PDL1.0。左右反転、道路と標識は自作)、CARLA(コード MIT・アセット CC-BY)。
+
+使った Fullseye の op: `driveenv.sight_stop_speed` · `driveenv.mor_from_beta` · `driveenv.road_row_distance` · `drivelateral.curve_speed_limit` · `drivelateral.pure_pursuit_curvature` · `drivettc.ttc_from_range` · `pcseg.remove_ground` · `pcseg.euclidean_clusters` · `matching.create_ncc_model` · `matching.find_ncc_model` · `carlabridge.carla_intrinsics`
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/driveenv.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/driveenv.py
+動画: https://youtu.be/XN1mGAftSlY
+
+---
+これは Fullseye の ViEW2026 の展示「霞のヘアピンを登る(CARLA)」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-carla-iroha-haze)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

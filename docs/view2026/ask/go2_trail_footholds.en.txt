@@ -1,0 +1,15 @@
+Go2 chooses footholds from depth on a 5-stage mountain trail
+
+In MuJoCo, Go2 progresses through stages 1–4 of a mountain trail that becomes harder toward the end, but on stage 5 all 6 variants fall even with foothold selection. Head-camera depth is converted into a point cloud and elevation map, then Fullseye terrain functions choose foothold candidates and landing points. Control is a rule-based trot with no learned weights. The full run is a long video on YouTube.
+
+Measured numbers: Across 5 stages, slope rises from 5° to 14.5°, rocks reach 11 cm and steps 10 cm. On stage 5, all 6 variants fell even with foothold selection, marking the limit of this rule-based trot. It uses no learned weights, and only the judge sees ground truth. Limits: noiseless depth, self-removal approximated with a rendering group, uniform friction, convex rocks, and rigid log-modelled steps.
+Ground truth: Simulator ground truth (judge only)
+
+What it shows: The elevation map built from depth is overlaid with traversable cells, step edges and flat foothold candidates to choose the next landing point. The image shows the robot, rocks and steps, foothold candidates, depth and elevation map together. The Go2 model comes from MuJoCo Menagerie (BSD-3-Clause). Terrain is derived from GSI Tiles (PDL1.0).
+
+Fullseye ops used: `terrain.elevation_map` · `terrain.fuse_elevation` · `terrain.traversability` · `terrain.foothold_score` · `terrain.step_edges` · `terrain.foothold_candidates` · `terrain.fill_gaps` · `terrain.ground_surface`
+Video: https://youtu.be/FBtlYrHev74
+
+---
+This is the description of the exhibit "Go2 chooses footholds from depth on a 5-stage mountain trail" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-go2-trail-footholds).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

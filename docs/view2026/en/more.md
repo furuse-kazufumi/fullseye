@@ -491,7 +491,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><img src="../../articles/assets/poc/poc_industrial_oct/story.en.gif" alt="Paint layer thickness without cutting (industrial OCT)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png">Paint layer thickness without cutting (industrial OCT)</a></div>
-<p class="vbrief">Paint and film layers are seen in depth without cutting.</p>
+<p class="vbrief">Paint and film layers are seen in depth without cutting. <button type="button" class="vq" data-ask="poc_industrial_oct" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Paint layer thickness without cutting (industrial OCT)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -512,7 +512,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><img src="../../articles/assets/poc/poc_phase_measuring_deflectometry/story.en.gif" alt="A dent invisible in a diffusely lit photo appears in a fringe mirror image (synthetic)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png">A dent invisible in a diffusely lit photo appears in a fringe mirror image (synthetic)</a></div>
-<p class="vbrief">A very shallow dent in glossy paint barely shows in a photograph under diffuse light.</p>
+<p class="vbrief">A very shallow dent in glossy paint barely shows in a photograph under diffuse light. <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: A dent invisible in a diffusely lit photo appears in a fringe mirror image (synthetic)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -531,7 +531,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><img src="../../articles/assets/poc/poc_thin_film_reflectometry/story.en.gif" alt="Reading oxide thickness from micrograph colours" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png">Reading oxide thickness from micrograph colours</a></div>
-<p class="vbrief">Oxide thickness on silicon can be read from interference fringes and colours in reflected light.</p>
+<p class="vbrief">Oxide thickness on silicon can be read from interference fringes and colours in reflected light. <button type="button" class="vq" data-ask="poc_thin_film_reflectometry" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Reading oxide thickness from micrograph colours">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -550,7 +550,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_registration_basin/07_real_scan_still.png"><img src="../../articles/assets/poc/poc_registration_basin/story.en.gif" alt="ICP's basin shrinks on real depth" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4">ICP's basin shrinks on real depth</a></div>
-<p class="vbrief">On a measured part and a synthetic bracket, we tested how far registration can start and return to the same endpoint.</p>
+<p class="vbrief">On a measured part and a synthetic bracket, we tested how far registration can start and return to the same endpoint. <button type="button" class="vq" data-ask="poc_registration_basin" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: ICP&#x27;s basin shrinks on real depth">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -571,7 +571,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_hyperspectral_foreign_matter/01_real_polymer_flakes.png"><img src="../../articles/assets/poc/poc_hyperspectral_foreign_matter/story.en.gif" alt="Finding foreign objects on pork belly with near-infrared spectral imaging" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png">Finding foreign objects on pork belly with near-infrared spectral imaging</a></div>
-<p class="vbrief">Public real images were used as near-infrared spectral data to classify debris lying on pork belly.</p>
+<p class="vbrief">Public real images were used as near-infrared spectral data to classify debris lying on pork belly. <button type="button" class="vq" data-ask="poc_hyperspectral_foreign_matter" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Finding foreign objects on pork belly with near-infrared spectral imaging">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -592,7 +592,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_cad_scan_deviation/01_scene.png"><img src="../../articles/assets/poc/poc_cad_scan_deviation/story.en.gif" alt="The alignment decides where a part looks out of tolerance: CAD versus scan (synthetic)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif">The alignment decides where a part looks out of tolerance: CAD versus scan (synthetic)</a></div>
-<p class="vbrief">Aligning a scan to its design absorbs part of the deviation and moves where it looks out of tolerance.</p>
+<p class="vbrief">Aligning a scan to its design absorbs part of the deviation and moves where it looks out of tolerance. <button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: The alignment decides where a part looks out of tolerance: CAD versus scan (synthetic)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -611,7 +611,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><img src="../../articles/assets/poc/poc_fourier_ptychography/story.en.gif" alt="A 4x objective matches a coherently lit 20x (Fourier ptychography, synthetic)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png">A 4x objective matches a coherently lit 20x (Fourier ptychography, synthetic)</a></div>
-<p class="vbrief">A low-power objective sees a wide field but misses fine detail.</p>
+<p class="vbrief">A low-power objective sees a wide field but misses fine detail. <button type="button" class="vq" data-ask="poc_fourier_ptychography" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: A 4x objective matches a coherently lit 20x (Fourier ptychography, synthetic)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -630,7 +630,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_itof_multifreq/01_warehouse_unwrap.png"><img src="../../articles/assets/poc/poc_itof_multifreq/story.en.gif" alt="Where indirect ToF depth breaks (synthetic)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png">Where indirect ToF depth breaks (synthetic)</a></div>
-<p class="vbrief">An indirect ToF camera measures distance from the phase delay of modulated light.</p>
+<p class="vbrief">An indirect ToF camera measures distance from the phase delay of modulated light. <button type="button" class="vq" data-ask="poc_itof_multifreq" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Where indirect ToF depth breaks (synthetic)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -649,7 +649,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><img src="../../articles/assets/poc/poc_telecentric_metrology/story.en.gif" alt="Magnification measured on public telecentric images agrees with the paper within the paper's own spread" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png">Magnification measured on public telecentric images agrees with the paper within the paper's own spread</a></div>
-<p class="vbrief">In one image, a stepped part looks larger where it is nearer through an ordinary lens.</p>
+<p class="vbrief">In one image, a stepped part looks larger where it is nearer through an ordinary lens. <button type="button" class="vq" data-ask="poc_telecentric_metrology" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Magnification measured on public telecentric images agrees with the paper within the paper&#x27;s own spread">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -668,7 +668,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><img src="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/story.en.gif" alt="Virtual SEM: the image changes with voltage (model scored against measured backscatter)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png">Virtual SEM: the image changes with voltage (model scored against measured backscatter)</a></div>
-<p class="vbrief">An SEM image is not a photo of the surface but a tally of electrons escaping after scattering in the solid.</p>
+<p class="vbrief">An SEM image is not a photo of the surface but a tally of electrons escaping after scattering in the solid. <button type="button" class="vq" data-ask="poc_virtual_sem_kv_cd_bse" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Virtual SEM: the image changes with voltage (model scored against measured backscatter)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -687,7 +687,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><img src="../../articles/assets/poc/poc_real_tum_rgbd_slam/story.en.gif" alt="Scoring frame-to-frame alignment on public RGB-D data: error 0.45-0.82 times a constant-velocity guess, depending on the outlier trimming each split selects (one 32-frame sequence)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png">Scoring frame-to-frame alignment on public RGB-D data: error 0.45-0.82 times a constant-velocity guess, depending on the outlier trimming each split selects (one 32-frame sequence)</a></div>
-<p class="vbrief">On one public desk depth sequence, frame-to-frame alignment was checked against motion-capture truth.</p>
+<p class="vbrief">On one public desk depth sequence, frame-to-frame alignment was checked against motion-capture truth. <button type="button" class="vq" data-ask="poc_real_tum_rgbd_slam" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Scoring frame-to-frame alignment on public RGB-D data: error 0.45-0.82 times a constant-velocity guess, depending on the outlier trimming each split selects (one 32-frame sequence)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -706,7 +706,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_good_sample_variation_model/01_band_width_alignment.png"><img src="../../articles/assets/poc/poc_good_sample_variation_model/story.en.gif" alt="Flagging defects from good-part variation: the declared false-alarm rate fails on real images" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png">Flagging defects from good-part variation: the declared false-alarm rate fails on real images</a></div>
-<p class="vbrief">A classic inspection learns the usual per-pixel variation from good parts and flags what falls outside.</p>
+<p class="vbrief">A classic inspection learns the usual per-pixel variation from good parts and flags what falls outside. <button type="button" class="vq" data-ask="poc_good_sample_variation_model" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Flagging defects from good-part variation: the declared false-alarm rate fails on real images">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -725,7 +725,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><img src="../../articles/assets/poc/poc_real_walnut_cbct/story.en.gif" alt="Measured CT: ignoring the vertical offset reconstructs a different slice, and only an outside reference reveals it" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png">Measured CT: ignoring the vertical offset reconstructs a different slice, and only an outside reference reveals it</a></div>
-<p class="vbrief">A walnut was really scanned in a cone beam and reconstructed with FDK and iterative methods.</p>
+<p class="vbrief">A walnut was really scanned in a cone beam and reconstructed with FDK and iterative methods. <button type="button" class="vq" data-ask="poc_real_walnut_cbct" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Measured CT: ignoring the vertical offset reconstructs a different slice, and only an outside reference reveals it">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -746,7 +746,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><img src="../../articles/assets/poc/poc_bottle_pattern_inverse/story.en.gif" alt="Reading a glass bottle back from background stripes (simulation): recovery under shared assumptions, and what cannot be separated" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png">Reading a glass bottle back from background stripes (simulation): recovery under shared assumptions, and what cannot be separated</a></div>
-<p class="vbrief">A transparent bottle distorts the stripes behind it.</p>
+<p class="vbrief">A transparent bottle distorts the stripes behind it. <button type="button" class="vq" data-ask="poc_bottle_pattern_inverse" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Reading a glass bottle back from background stripes (simulation): recovery under shared assumptions, and what cannot be separated">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -765,7 +765,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><img src="../../articles/assets/poc/poc_ai_built_inspection_scored/story.en.gif" alt="An AI assembles inspections, scored on public real data (local LLMs built an above-chance one for cracks in 5 of 60 runs, for candles in none)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png">An AI assembles inspections, scored on public real data (local LLMs built an above-chance one for cracks in 5 of 60 runs, for candles in none)</a></div>
-<p class="vbrief">A local LLM was given a task in words and built inspection recipes through MCP alone, scored on public real images.</p>
+<p class="vbrief">A local LLM was given a task in words and built inspection recipes through MCP alone, scored on public real images. <button type="button" class="vq" data-ask="poc_ai_built_inspection_scored" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: An AI assembles inspections, scored on public real data (local LLMs built an above-chance one for cracks in 5 of 60 runs, for candles in none)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -786,7 +786,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><img src="../../articles/assets/poc/poc_3d_sensor_modalities/story.en.gif" alt="Simulating five 3-D sensing methods on one part: where each breaks, by material" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png">Simulating five 3-D sensing methods on one part: where each breaks, by material</a></div>
-<p class="vbrief">In this simulation, models of several depth-sensing methods measure one part in matte, glossy metal, translucent and black materials.</p>
+<p class="vbrief">In this simulation, models of several depth-sensing methods measure one part in matte, glossy metal, translucent and black materials. <button type="button" class="vq" data-ask="poc_3d_sensor_modalities" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Simulating five 3-D sensing methods on one part: where each breaks, by material">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -805,7 +805,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_photoelasticity/01_polariscope.png"><img src="../../articles/assets/poc/poc_photoelasticity/story.en.gif" alt="Stress in a squeezed disc shows as fringes (photoelasticity, synthetic)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4">Stress in a squeezed disc shows as fringes (photoelasticity, synthetic)</a></div>
-<p class="vbrief">Viewed through polarisers, a loaded transparent plastic shows its internal stress as fringes.</p>
+<p class="vbrief">Viewed through polarisers, a loaded transparent plastic shows its internal stress as fringes. <button type="button" class="vq" data-ask="poc_photoelasticity" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Stress in a squeezed disc shows as fringes (photoelasticity, synthetic)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -826,7 +826,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><img src="../../articles/assets/poc/poc_equipment_selection_map/story.en.gif" alt="Equipment map: the same flaws through 60 light, camera and lens sets (synthetic test)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png">Equipment map: the same flaws through 60 light, camera and lens sets (synthetic test)</a></div>
-<p class="vbrief">We pre-tested visual inspection equipment on the same flaw.</p>
+<p class="vbrief">We pre-tested visual inspection equipment on the same flaw. <button type="button" class="vq" data-ask="poc_equipment_selection_map" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Equipment map: the same flaws through 60 light, camera and lens sets (synthetic test)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -847,7 +847,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><img src="../../articles/assets/poc/poc_real_stereo_multiscanline/story.en.gif" alt="Disparity, surface and circle pose from real stereo" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png">Disparity, surface and circle pose from real stereo</a></div>
-<p class="vbrief">Using a real pair of stereo images, we compute disparity, distance, surfaces and even the pose of a circle.</p>
+<p class="vbrief">Using a real pair of stereo images, we compute disparity, distance, surfaces and even the pose of a circle. <button type="button" class="vq" data-ask="poc_real_stereo_multiscanline" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Disparity, surface and circle pose from real stereo">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -866,7 +866,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_polarization_specular/01_raw_polarizer_mosaic.png"><img src="../../articles/assets/poc/poc_polarization_specular/story.en.gif" alt="Polarisation removes 90 % of film glare; under this light one fixed filter is enough (synthetic)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png">Polarisation removes 90 % of film glare; under this light one fixed filter is enough (synthetic)</a></div>
-<p class="vbrief">A camera with a polariser on every pixel splits a label behind shiny film into diffuse and glare components.</p>
+<p class="vbrief">A camera with a polariser on every pixel splits a label behind shiny film into diffuse and glare components. <button type="button" class="vq" data-ask="poc_polarization_specular" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Polarisation removes 90 % of film glare; under this light one fixed filter is enough (synthetic)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -885,7 +885,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png"><img src="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png" alt="Real solar-cell EL images: masked dark areas track the power loss, whole-cell dimming does not" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png">Real solar-cell EL images: masked dark areas track the power loss, whole-cell dimming does not</a></div>
-<p class="vbrief">On public EL images of real cells, the dark area was ranked against power loss from I-V curves.</p>
+<p class="vbrief">On public EL images of real cells, the dark area was ranked against power loss from I-V curves. <button type="button" class="vq" data-ask="poc_solar_el_inspection" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Real solar-cell EL images: masked dark areas track the power loss, whole-cell dimming does not">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -904,7 +904,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png"><img src="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png" alt="Nanometre steps by white-light interferometry (synthetic)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4">Nanometre steps by white-light interferometry (synthetic)</a></div>
-<p class="vbrief">On synthesised scans, the step a white-light interferometer reads from peak fringe contrast was measured back.</p>
+<p class="vbrief">On synthesised scans, the step a white-light interferometer reads from peak fringe contrast was measured back. <button type="button" class="vq" data-ask="poc_interferometry_step" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Nanometre steps by white-light interferometry (synthetic)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -923,7 +923,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tdi_linescan/01_tdi_stages_defects.png"><img src="../../articles/assets/poc/poc_tdi_linescan/story.en.gif" alt="Stacking TDI stages lifts faint flaws on a dark line (synthetic)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png">Stacking TDI stages lifts faint flaws on a dark line (synthetic)</a></div>
-<p class="vbrief">Moving film or steel strip is imaged with a line sensor.</p>
+<p class="vbrief">Moving film or steel strip is imaged with a line sensor. <button type="button" class="vq" data-ask="poc_tdi_linescan" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Stacking TDI stages lifts faint flaws on a dark line (synthetic)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -944,7 +944,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><img src="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png" alt="The cone of light decides whether dents and scratches show (synthetic)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png">The cone of light decides whether dents and scratches show (synthetic)</a></div>
-<p class="vbrief">On near-mirror metal, the width and axis of each light cone can show or hide shallow dents and hairline scratches.</p>
+<p class="vbrief">On near-mirror metal, the width and axis of each light cone can show or hide shallow dents and hairline scratches. <button type="button" class="vq" data-ask="poc_illumination_cone_vs_na" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: The cone of light decides whether dents and scratches show (synthetic)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -963,7 +963,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4"><img src="../thumbs/poc_real_defect_floor.jpg" alt="Matched noise, yet the detection limit for weak flaws is 2.03-3.47 times worse on real backgrounds" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4">Matched noise, yet the detection limit for weak flaws is 2.03-3.47 times worse on real backgrounds</a></div>
-<p class="vbrief">Inspection teams often estimate how weak a flaw they can catch on a synthetic image of a flat field plus noise.</p>
+<p class="vbrief">Inspection teams often estimate how weak a flaw they can catch on a synthetic image of a flat field plus noise. <button type="button" class="vq" data-ask="poc_real_defect_floor" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Matched noise, yet the detection limit for weak flaws is 2.03-3.47 times worse on real backgrounds">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -982,7 +982,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_mixed_case_depalletizing/01_overview_same_pattern.png"><img src="../../articles/assets/poc/poc_mixed_case_depalletizing/story.en.gif" alt="Mixed cartons: depth step, V-groove or colour groove (simulation)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4">Mixed cartons: depth step, V-groove or colour groove (simulation)</a></div>
-<p class="vbrief">In simulated scenes, look-alike cartons are told apart from overhead depth and colour, then unloaded.</p>
+<p class="vbrief">In simulated scenes, look-alike cartons are told apart from overhead depth and colour, then unloaded. <button type="button" class="vq" data-ask="poc_mixed_case_depalletizing" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Mixed cartons: depth step, V-groove or colour groove (simulation)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1001,7 +1001,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tem_ctf_thon_rings/02_thon_rings_four_defoci.png"><img src="../../articles/assets/poc/poc_tem_ctf_thon_rings/story.en.gif" alt="Defocus from real TEM images, within 0.21 % of the authors' values" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png">Defocus from real TEM images, within 0.21 % of the authors' values</a></div>
-<p class="vbrief">In a transmission electron microscope, defocus flips the sign of fine detail between bright and dark.</p>
+<p class="vbrief">In a transmission electron microscope, defocus flips the sign of fine detail between bright and dark. <button type="button" class="vq" data-ask="poc_tem_ctf_thon_rings" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Defocus from real TEM images, within 0.21 % of the authors&#x27; values">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1022,7 +1022,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><img src="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/story.en.gif" alt="Finding bond-plane voids by ultrasonic echo phase (simulation)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png">Finding bond-plane voids by ultrasonic echo phase (simulation)</a></div>
-<p class="vbrief">This simulation searches for small voids in the bonding plane of stacked chips with a scanning acoustic microscope.</p>
+<p class="vbrief">This simulation searches for small voids in the bonding plane of stacked chips with a scanning acoustic microscope. <button type="button" class="vq" data-ask="poc_sam_hybrid_bonding_voids" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Finding bond-plane voids by ultrasonic echo phase (simulation)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1043,7 +1043,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_lidar_terrain_change/01_geometry.png"><img src="../../articles/assets/poc/poc_lidar_terrain_change/story.en.gif" alt="Two-epoch airborne LiDAR: without removing the offset, everything looks dug out" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png">Two-epoch airborne LiDAR: without removing the offset, everything looks dug out</a></div>
-<p class="vbrief">Subtracting public airborne LiDAR of one park from two years makes the whole area look sunk, as if dug away.</p>
+<p class="vbrief">Subtracting public airborne LiDAR of one park from two years makes the whole area look sunk, as if dug away. <button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Two-epoch airborne LiDAR: without removing the offset, everything looks dug out">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1064,7 +1064,7 @@ Follow the pictures on the back of the card from here.
 <a class="vcard-media" href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_moire_alignment/02_one_nm_steps.png"><img src="../../articles/assets/poc/poc_moire_alignment/story.en.gif" alt="Two invisible gratings: moiré fringes read nanometre shifts (synthetic)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png">Two invisible gratings: moiré fringes read nanometre shifts (synthetic)</a></div>
-<p class="vbrief">Lithography must overlay a mask and a wafer to nanometres.</p>
+<p class="vbrief">Lithography must overlay a mask and a wafer to nanometres. <button type="button" class="vq" data-ask="poc_moire_alignment" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Two invisible gratings: moiré fringes read nanometre shifts (synthetic)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1300,7 +1300,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ct_casting_sparse_views/01_slices.png"><img src="../../articles/assets/poc/poc_ct_casting_sparse_views/story.en.gif" alt="CT of Casting Voids: The RMSE Winner Lost on Void Volume Measured by Deficit (32³ synthetic; binarised volume reverses it)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png">CT of Casting Voids: The RMSE Winner Lost on Void Volume Measured by Deficit (32³ synthetic; binarised volume reverses it)</a></div>
-<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods.</p>
+<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods. <button type="button" class="vq" data-ask="poc_ct_casting_sparse_views" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: CT of Casting Voids: The RMSE Winner Lost on Void Volume Measured by Deficit (32³ synthetic; binarised volume reverses it)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1321,7 +1321,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><img src="../../articles/assets/poc/poc_surface_defect_classifiers/story.en.gif" alt="Sorting Metal Surface Defects with Trained Classifiers: Scratches Along the Grinding Lay Are Missed 3 Times in 4, and Unseen Pits Are 95 % Rejected" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png">Sorting Metal Surface Defects with Trained Classifiers: Scratches Along the Grinding Lay Are Missed 3 Times in 4, and Unseen Pits Are 95 % Rejected</a></div>
-<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them.</p>
+<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them. <button type="button" class="vq" data-ask="poc_surface_defect_classifiers" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Sorting Metal Surface Defects with Trained Classifiers: Scratches Along the Grinding Lay Are Missed 3 Times in 4, and Unseen Pits Are 95 % Rejected">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1340,7 +1340,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_code_matching_breakdown/01_breakdown_occlusion.png"><img src="../../articles/assets/poc/poc_code_matching_breakdown/story.en.gif" alt="Code matching that survives glare and occlusion" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif">Code matching that survives glare and occlusion</a></div>
-<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out.</p>
+<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out. <button type="button" class="vq" data-ask="poc_code_matching_breakdown" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Code matching that survives glare and occlusion">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1361,7 +1361,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><img src="../../articles/assets/poc/poc_simcal_telecentric/story.en.gif" alt="Calibrating on one real telecentric image, misfits shown" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png">Calibrating on one real telecentric image, misfits shown</a></div>
-<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens.</p>
+<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens. <button type="button" class="vq" data-ask="poc_simcal_telecentric" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Calibrating on one real telecentric image, misfits shown">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1378,7 +1378,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><img src="../../articles/assets/poc/poc_optics_drawings/story.en.gif" alt="Setup and lens drawings straight from the optical calculation" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png">Setup and lens drawings straight from the optical calculation</a></div>
-<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language.</p>
+<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language. <button type="button" class="vq" data-ask="poc_optics_drawings" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Setup and lens drawings straight from the optical calculation">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1395,7 +1395,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif"><img src="../thumbs/poc_crack_width_timeseries.jpg" alt="Crack growth: pixel counting overstates the rate 2.5-fold" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif">Crack growth: pixel counting overstates the rate 2.5-fold</a></div>
-<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens.</p>
+<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens. <button type="button" class="vq" data-ask="poc_crack_width_timeseries" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Crack growth: pixel counting overstates the rate 2.5-fold">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1412,7 +1412,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><img src="../../articles/assets/poc/poc_laser_line_speckle_floor/story.en.gif" alt="Laser speckle sets the floor of light-section height accuracy" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png">Laser speckle sets the floor of light-section height accuracy</a></div>
-<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line.</p>
+<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line. <button type="button" class="vq" data-ask="poc_laser_line_speckle_floor" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Laser speckle sets the floor of light-section height accuracy">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1429,7 +1429,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><img src="../../articles/assets/poc/poc_weld_bead_scan_angle/story.en.gif" alt="Weld-bead light section: a steeper angle hides the undercut in its own shadow" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png">Weld-bead light section: a steeper angle hides the undercut in its own shadow</a></div>
-<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely.</p>
+<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely. <button type="button" class="vq" data-ask="poc_weld_bead_scan_angle" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Weld-bead light section: a steeper angle hides the undercut in its own shadow">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1446,7 +1446,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png"><img src="../thumbs/poc_glyph_typo_detection.jpg" alt="Finding and fixing typos in a sign without reading it" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png">Finding and fixing typos in a sign without reading it</a></div>
-<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text.</p>
+<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text. <button type="button" class="vq" data-ask="poc_glyph_typo_detection" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Finding and fixing typos in a sign without reading it">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1463,7 +1463,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><img src="../../articles/assets/poc/poc_weed_rice_ratio/story.en.gif" alt="Grading weedy rice in paddies from drone photos" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png">Grading weedy rice in paddies from drone photos</a></div>
-<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop.</p>
+<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop. <button type="button" class="vq" data-ask="poc_weed_rice_ratio" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Grading weedy rice in paddies from drone photos">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1480,7 +1480,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_strain_history/01_speckle.png"><img src="../thumbs/poc_strain_history.jpg" alt="Image-correlation strain: chaining neighbouring frames cuts the error 31-fold" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_strain_history/01_speckle.png">Image-correlation strain: chaining neighbouring frames cuts the error 31-fold</a></div>
-<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches.</p>
+<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches. <button type="button" class="vq" data-ask="poc_strain_history" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Image-correlation strain: chaining neighbouring frames cuts the error 31-fold">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1497,7 +1497,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Nine inspection-device PoCs" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">Nine inspection-device PoCs</a></div>
-<p class="vbrief">Nine PoCs progress from polarisation, white-light interferometry and OCT through flash and lock-in thermography, dToF, light field and SEM/TEM to defects on real ground.</p>
+<p class="vbrief">Nine PoCs progress from polarisation, white-light interferometry and OCT through flash and lock-in thermography, dToF, light field and SEM/TEM to defects on real ground. <button type="button" class="vq" data-ask="inspection_poc_reel" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Nine inspection-device PoCs">?</button></p>
 <p class="vm"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">Watch on YouTube</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1519,7 +1519,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><img src="../../articles/assets/poc/poc_caltab_chain_truth/story.en.gif" alt="A Circle-Mark Calibration Plate End to End: fx Is 0.45 % Off Even Without Noise, and the Binary Centroid Sets That Floor" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png">A Circle-Mark Calibration Plate End to End: fx Is 0.45 % Off Even Without Noise, and the Binary Centroid Sets That Floor</a></div>
-<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera.</p>
+<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera. <button type="button" class="vq" data-ask="poc_caltab_chain_truth" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: A Circle-Mark Calibration Plate End to End: fx Is 0.45 % Off Even Without Noise, and the Binary Centroid Sets That Floor">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1538,7 +1538,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><img src="../../articles/assets/poc/poc_real_stereo_depth/story.en.gif" alt="Real stereo: too small a disparity range loses the whole foreground" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png">Real stereo: too small a disparity range loses the whole foreground</a></div>
-<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement.</p>
+<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement. <button type="button" class="vq" data-ask="poc_real_stereo_depth" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Real stereo: too small a disparity range loses the whole foreground">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1555,7 +1555,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4"><img src="../thumbs/poc_stockpile_volume.jpg" alt="Stockpile volume: the unseen ground and back side set the error" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4">Stockpile volume: the unseen ground and back side set the error</a></div>
-<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume.</p>
+<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume. <button type="button" class="vq" data-ask="poc_stockpile_volume" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Stockpile volume: the unseen ground and back side set the error">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1572,7 +1572,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/anatomical_hand_hero.png"><img src="../thumbs/anatomical_hand.jpg" alt="Hand skeleton assembled from real anatomy-derived meshes" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/anatomical_hand_hero.png">Hand skeleton assembled from real anatomy-derived meshes</a></div>
-<p class="vbrief">An example that assembles real anatomy-derived MyoSuite bone meshes through the MJCF tree and draws them with Fullseye <code>render_beauty</code>.</p>
+<p class="vbrief">An example that assembles real anatomy-derived MyoSuite bone meshes through the MJCF tree and draws them with Fullseye <code>render_beauty</code>. <button type="button" class="vq" data-ask="anatomical_hand" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Hand skeleton assembled from real anatomy-derived meshes">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1591,7 +1591,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/science_dino_terrain.png"><img src="../thumbs/science_dino_three_views.jpg" alt="Three views of a Triceratops skeleton specimen" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/science_dino_terrain.png">Three views of a Triceratops skeleton specimen</a></div>
-<p class="vbrief">A real scan of a Triceratops skeleton specimen shown three ways: X-ray-like projection, elevation map, and a skeleton extracted from its silhouette.</p>
+<p class="vbrief">A real scan of a Triceratops skeleton specimen shown three ways: X-ray-like projection, elevation map, and a skeleton extracted from its silhouette. <button type="button" class="vq" data-ask="science_dino_three_views" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Three views of a Triceratops skeleton specimen">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1617,7 +1617,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><img src="../../articles/assets/poc/poc_weld_radiograph_porosity/story.en.gif" alt="Weld X-ray pores: a fixed threshold also picks the cap edge" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png">Weld X-ray pores: a fixed threshold also picks the cap edge</a></div>
-<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade.</p>
+<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade. <button type="button" class="vq" data-ask="poc_weld_radiograph_porosity" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Weld X-ray pores: a fixed threshold also picks the cap edge">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1638,7 +1638,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png"><img src="../thumbs/poc_am_thermal_to_ct.jpg" alt="Down-facing roughness on real CT of a metal AM part" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png">Down-facing roughness on real CT of a metal AM part</a></div>
-<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices.</p>
+<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices. <button type="button" class="vq" data-ask="poc_am_thermal_to_ct" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Down-facing roughness on real CT of a metal AM part">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1657,7 +1657,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sem_tem_same_particle/02_same_specimen_sem_tem.png"><img src="../../articles/assets/poc/poc_sem_tem_same_particle/story.en.gif" alt="Same particles, sizes differ by nanometres between SEM and TEM" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif">Same particles, sizes differ by nanometres between SEM and TEM</a></div>
-<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image.</p>
+<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image. <button type="button" class="vq" data-ask="poc_sem_tem_same_particle" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Same particles, sizes differ by nanometres between SEM and TEM">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1676,7 +1676,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif"><img src="../thumbs/poc_pegsim_insertion.jpg" alt="Wrist camera centres the peg on the hole (12 / 12 inserted)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif">Wrist camera centres the peg on the hole (12 / 12 inserted)</a></div>
-<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg.</p>
+<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg. <button type="button" class="vq" data-ask="poc_pegsim_insertion" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Wrist camera centres the peg on the hole (12 / 12 inserted)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1693,7 +1693,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Go2 chooses footholds from depth on a 5-stage mountain trail" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">Go2 chooses footholds from depth on a 5-stage mountain trail</a></div>
-<p class="vbrief">In MuJoCo, Go2 progresses through stages 1–4 of a mountain trail that becomes harder toward the end, but on stage 5 all 6 variants fall even with foothold selection.</p>
+<p class="vbrief">In MuJoCo, Go2 progresses through stages 1–4 of a mountain trail that becomes harder toward the end, but on stage 5 all 6 variants fall even with foothold selection. <button type="button" class="vq" data-ask="go2_trail_footholds" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Go2 chooses footholds from depth on a 5-stage mountain trail">?</button></p>
 <p class="vm"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">Watch on YouTube</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1715,7 +1715,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="G1 climbs a switchback mountain road" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">G1 climbs a switchback mountain road</a></div>
-<p class="vbrief">In MuJoCo, a G1 climbs a 5-stage switchback designed on public elevation data, reading slopes and footholds from its head depth camera.</p>
+<p class="vbrief">In MuJoCo, a G1 climbs a 5-stage switchback designed on public elevation data, reading slopes and footholds from its head depth camera. <button type="button" class="vq" data-ask="g1_iroha_climb" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: G1 climbs a switchback mountain road">?</button></p>
 <p class="vm"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">Watch on YouTube</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1737,7 +1737,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="Hazy hairpins (CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">Hazy hairpins (CARLA)</a></div>
-<p class="vbrief">Fullseye reads CARLA's simulated camera and LiDAR, and rules set steering and speed to climb a hazy mountain road.</p>
+<p class="vbrief">Fullseye reads CARLA's simulated camera and LiDAR, and rules set steering and speed to climb a hazy mountain road. <button type="button" class="vq" data-ask="carla_iroha_haze" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Hazy hairpins (CARLA)">?</button></p>
 <p class="vm"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">Watch on YouTube</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1757,7 +1757,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="Before and after each driving part (9 chapters)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">Before and after each driving part (9 chapters)</a></div>
-<p class="vbrief">An excerpt from a long video that shows in 9 chapters, in date order, the scenes where Fullseye's driving parts (all rule-based) were added from 2026-09-28 to 2026-11-05.</p>
+<p class="vbrief">An excerpt from a long video that shows in 9 chapters, in date order, the scenes where Fullseye's driving parts (all rule-based) were added from 2026-09-28 to 2026-11-05. <button type="button" class="vq" data-ask="driving_evolution" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Before and after each driving part (9 chapters)">?</button></p>
 <p class="vm"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">Watch on YouTube</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1777,7 +1777,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="Reading lights, cars and distance from a Ginza dashcam (CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">Reading lights, cars and distance from a Ginza dashcam (CARLA)</a></div>
-<p class="vbrief">From only the camera image and depth of a car driving Chuo-dori in Ginza inside CARLA, Fullseye reads the traffic-light colours, the cars and their distance.</p>
+<p class="vbrief">From only the camera image and depth of a car driving Chuo-dori in Ginza inside CARLA, Fullseye reads the traffic-light colours, the cars and their distance. <button type="button" class="vq" data-ask="carla_ginza_perception" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Reading lights, cars and distance from a Ginza dashcam (CARLA)">?</button></p>
 <p class="vm"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">Watch on YouTube</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1799,7 +1799,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/media/evis_bean_track_fullseye.mp4"><img src="../thumbs/evis_bean_track.jpg" alt="Chopstick-tip camera keeps the bean in sight (simulator)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_bean_track_fullseye.mp4">Chopstick-tip camera keeps the bean in sight (simulator)</a></div>
-<p class="vbrief">In a simulator, Fullseye keeps track of the bean in the video from a camera on the chopstick tip.</p>
+<p class="vbrief">In a simulator, Fullseye keeps track of the bean in the video from a camera on the chopstick tip. <button type="button" class="vq" data-ask="evis_bean_track" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Chopstick-tip camera keeps the bean in sight (simulator)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1816,7 +1816,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 <a class="vcard-media" href="../../articles/assets/media/evis_stereo_fullseye.mp4"><img src="../thumbs/evis_stereo_depth.jpg" alt="Stereo eyes measure the distance to a bean (simulator)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_stereo_fullseye.mp4">Stereo eyes measure the distance to a bean (simulator)</a></div>
-<p class="vbrief">A musculoskeletal humanoid in a simulator measures the distance to a bean at its chopstick tip with its own two eye cameras.</p>
+<p class="vbrief">A musculoskeletal humanoid in a simulator measures the distance to a bean at its chopstick tip with its own two eye cameras. <button type="button" class="vq" data-ask="evis_stereo_depth" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Stereo eyes measure the distance to a bean (simulator)">?</button></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1837,7 +1837,10 @@ Every number is measured against ground truth the PoC planted itself (closed for
 .vask>summary svg{display:block}
 .vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
 .vask-p p{margin:0 0 6px}
+.vask-p [hidden]{display:none}
 .vask-p textarea{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.vask-p .vask-c{padding:6px 8px;border-radius:6px;background:#f6f8fa}
+.vask-c button{float:right;width:22px;height:22px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
 .vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
@@ -1846,14 +1849,18 @@ Every number is measured against ground truth the PoC planted itself (closed for
 .vask-p .vask-k{margin:8px 0 2px;font-size:12px;color:#57606a}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
-@media print{.vask{display:none}}
+.vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
+.vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
+.vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+@media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="How can I approach the following task with Fullseye, an image-processing library (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)?&#10;Task: {q}&#10;&#10;Read the capability index https://furuse.work/CAPABILITIES.en.html and the operator index https://furuse.work/ops/INDEX.en.html, and answer only from what they say: (1) which operators to chain, in order, (2) limits and caveats, (3) the URLs of the pages you used. If the docs do not cover it, say so; do not invent operator names. Answer in English." data-empty="Write what you want to do first." data-copied="Question copied. If the assistant that opened does not show it, paste it in." data-failed="Could not copy. Select the text below and copy it.">
+<details class="vask" id="vask" data-prompt="How can I approach the following task with Fullseye, an image-processing library (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)?&#10;Task: {q}&#10;&#10;Read the capability index https://furuse.work/CAPABILITIES.en.html and the operator index https://furuse.work/ops/INDEX.en.html, and answer only from what they say: (1) which operators to chain, in order, (2) limits and caveats, (3) the URLs of the pages you used. If the docs do not cover it, say so; do not invent operator names. Answer in English." data-empty="Write what you want to do first." data-copied="Question copied. If the assistant that opened does not show it, paste it in." data-failed="Could not copy. Select the text below and copy it." data-poc-prompt="I have a question about the exhibit &quot;{label}&quot; of Fullseye, an image-processing library (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye).&#10;Question: {q}&#10;&#10;Below is the author&#x27;s verified description of this exhibit (full text: {url}).&#10;---&#10;{note}&#10;---&#10;Answer only from this description and the pages it links to. If something is not in the description, say so; do not invent numbers or operator names. Use plain words a non-specialist can follow, and answer in English." data-poc-q="What does this exhibit do, and what does it show? Please explain its limits too." data-poc-ph="Example: what are the limits of this method? Does it work on other materials?" data-poc-none="(the full description is at the URL above)">
 <summary title="Ask an AI" aria-label="Ask an AI"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>Ask an AI</b></p>
-<p>Describe the inspection or measurement you need. Your own AI assistant (Perplexity, ChatGPT and the like) reads the Fullseye docs and suggests which operators to chain.</p>
+<p id="vask-lead">Describe the inspection or measurement you need. Your own AI assistant (Perplexity, ChatGPT and the like) reads the Fullseye docs and suggests which operators to chain.</p>
+<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="Stop asking about this exhibit" aria-label="Stop asking about this exhibit">&#215;</button><b id="vask-poc-name"></b><br>Ask your own AI assistant about this exhibit. Leave the box empty to ask for an overview.</p>
 <textarea id="vask-q" rows="3" maxlength="300" placeholder="Example: find fine scratches on a glossy metal part" aria-label="What you want to do"></textarea>
 <p class="vask-k" id="vask-ai-label">Which AI to ask</p>
 <div class="vask-s" role="radiogroup" aria-labelledby="vask-ai-label"><label><input type="radio" name="vask-ai" value="pplx" checked> Perplexity</label><label><input type="radio" name="vask-ai" value="gpt"> ChatGPT</label><label><input type="radio" name="vask-ai" value="claude"> Claude</label></div>
@@ -1869,17 +1876,32 @@ Every number is measured against ground truth the PoC planted itself (closed for
   var box = document.getElementById("vask");
   if (!box) { return; }
   var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
-  var go = document.getElementById("vask-go");
+  var go = document.getElementById("vask-go"), lead = document.getElementById("vask-lead");
+  var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
   var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
+  var NOTES = "../ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "en";
+  var PH = q.getAttribute("placeholder") || "", poc = null;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
   }
-  function text(max) {
+  function size(s) { try { return encodeURIComponent(s).length; } catch (e) { return Infinity; } }
+  function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
+  function text(max, room) {
     var t = (q.value || "").replace(/\s+/g, " ").trim();
-    if (!t) { return ""; }
-    if (max && t.length > max) { t = t.slice(0, max) + "\u2026"; }
-    return box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+    if (max && t.length > max) { t = t.slice(0, max).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
+    if (!poc) { return t ? box.getAttribute("data-prompt").replace("{q}", function () { return t; }) : ""; }
+    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
+    var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
+    var s = fill(tpl, v), lo = 0, hi = note.length, mid;
+    if (!room || size(s) <= room) { return s; }
+    while (lo < hi) {
+      mid = (lo + hi + 1) >> 1;
+      v.note = note.slice(0, mid) + "\u2026";
+      if (size(fill(tpl, v)) <= room) { lo = mid; } else { hi = mid - 1; }
+    }
+    v.note = note.slice(0, lo) + "\u2026";
+    return fill(tpl, v);
   }
   function say(key) { msg.textContent = key ? (box.getAttribute("data-" + key) || "") : ""; }
   function legacy(s) {
@@ -1903,9 +1925,17 @@ Every number is measured against ground truth the PoC planted itself (closed for
     return Promise.resolve(done(legacy(s)));
   }
   function need(ev) {
-    var s = text(0);
+    var s = text(0, 0);
     if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
     return s;
+  }
+  function setPoc(p) {
+    poc = p;
+    if (pocRow) { pocRow.hidden = !p; }
+    if (lead) { lead.hidden = !!p; }
+    if (pocName) { pocName.textContent = p ? p.label : ""; }
+    q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
+    say(""); out.hidden = true; go.href = chosen()[0];
   }
   document.getElementById("vask-copy").addEventListener("click", function () {
     var s = need(null);
@@ -1914,8 +1944,24 @@ Every number is measured against ground truth the PoC planted itself (closed for
   go.addEventListener("click", function (ev) {
     var s = need(ev), row = chosen();
     if (!s) { go.href = row[0]; return; }
-    go.href = row[1] ? row[1] + encodeURIComponent(text(200)) : row[0];
+    go.href = row[1] ? row[1] + encodeURIComponent(text(200, 5200)) : row[0];
     copy(s);
+  });
+  if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button.vq") : null;
+    if (!b) { return; }
+    var id = b.getAttribute("data-ask") || "";
+    if (!/^[a-z0-9_]+$/.test(id)) { return; }
+    var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
+    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    setPoc(p);
+    box.open = true;
+    q.focus();
+    if (typeof fetch === "function") {
+      fetch(NOTES + id + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
+        .then(function (s) { p.note = s.split("\n---\n")[0].trim(); }, function () { p.note = ""; });
+    }
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });

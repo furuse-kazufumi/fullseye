@@ -1,0 +1,13 @@
+Hand skeleton assembled from real anatomy-derived meshes
+
+An example that assembles real anatomy-derived MyoSuite bone meshes through the MJCF tree and draws them with Fullseye render_beauty.
+
+What it shows: Source: real anatomy-derived bone meshes from MyoSuite myo_sim (Apache-2.0). Bone placement follows the MJCF tree.
+
+Fullseye ops used: `mesh.read_mesh` · `render3d.look_at` · `render3d.intrinsics_from_fov` · `render_beauty.render_beauty`
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples_3d/anatomical_hand.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples_3d/anatomical_hand.py
+
+---
+This is the description of the exhibit "Hand skeleton assembled from real anatomy-derived meshes" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-anatomical-hand).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

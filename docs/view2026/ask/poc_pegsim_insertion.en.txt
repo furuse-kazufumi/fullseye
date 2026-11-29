@@ -1,0 +1,14 @@
+Wrist camera centres the peg on the hole (12 / 12 inserted)
+
+A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg. Repeated measure-and-move steps brought the lateral offset down to 0.03 mm before lowering. Contact forces come from a physics simulator, and no learning is used.
+
+Measured numbers: 7 servo steps cut the true offset from 2.24 to 0.03 mm; corrected insertion succeeds 12 / 12.
+
+What it shows: A wrist camera measures the hole, the arm servos over it, and a compliant wrist inserts the peg (MuJoCo).
+
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_pegsim_insertion.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_pegsim_insertion.py
+
+---
+This is the description of the exhibit "Wrist camera centres the peg on the hole (12 / 12 inserted)" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-poc-pegsim-insertion).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

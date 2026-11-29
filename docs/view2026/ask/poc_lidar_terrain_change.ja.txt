@@ -1,0 +1,15 @@
+2 時期の航空 LiDAR: 系統差を引かないと全面が掘れて見える
+
+公開の航空 LiDAR で同じ公園を別々の年に測った地面を引き算すると、区画全体が沈んだように見え、全面が掘れたことになった。平坦部で 0.183 m の系統差を合わせると、残るのは建物まわりの変化だけ。合成の斜面では、変化した場所が視野の大きな割合を占めると、位置合わせが変化そのものを吸い込んで土量が潰れた。
+
+真値: 実データ
+
+何が見えるか: 公開の航空 LiDAR(USGS 3DEP、セントルイス Forest Park の 500 m 四方、2012 年と 2017 年、public domain)の地面点を、Fullseye の elevation_map で 1 m セルの平均標高にして引き算した。そのまま引くと区画全体が 0.183 m 沈んで見え、両時期に地面点のある 130595 セルで偽の正味 −23619 m3 が立つ。平坦部(傾斜 5 度未満)の中央値で合わせると正味は +280 m3(1 セルあたり NMAD 0.049 m の 4 %)まで落ち、残るのは美術館まわりの変化域(有効セルの 2.1 %)だけ。系統差の原因は決められず(ジオイドの差で説明できるのは +0.027 m だけ)、変化域が実の変化か分類の差かも決められない。合成の斜面(傾斜 25 度、既知体積の掘削と堆積)では、予想した「斜面では cos だけ体積が縮む」は外れで、掘削体積の誤差は傾斜 0〜40 度でどれも −0.011 %。壊れたのは合わせ方のほうで、変化域が視野の 33 % もあると全対応の位置合わせが変化そのものを吸い、正味土量は真値 −30.4 m3 に対し −3.8 m3 まで潰れた(変化なしの対照ですら偽の掘削 83.8 m3)。数字の出どころ: 合成の数はこの PoC の実行値で、見出しの数は記録と照合する門がある。実データの数は 2026-11-15 の手元の実行の記録値で、CI はデータを持たず記録値の形だけを見る。
+
+使った Fullseye の op: `chamfer_distance` · `color_bar` · `dem_hillshade` · `dem_slope` · `elevation_map` · `estimate_normals` · `estimate_oriented_normals` · `fit_plane_3d` · `icp_point2point_3d` · `median` · `ransac_plane` · `text_box` · `voxel_grid_downsample`
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_lidar_terrain_change.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_lidar_terrain_change.py
+
+---
+これは Fullseye の ViEW2026 の展示「2 時期の航空 LiDAR: 系統差を引かないと全面が掘れて見える」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-lidar-terrain-change)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

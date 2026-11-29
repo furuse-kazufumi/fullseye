@@ -1,0 +1,16 @@
+Hazy hairpins (CARLA)
+
+Fullseye reads CARLA's simulated camera and LiDAR, and rules set steering and speed to climb a hazy mountain road. The car slows to a speed at which it can stop within the distance where the white line is visible. The full run is a long video on YouTube.
+
+Measured numbers: Full video (3.38 km climb): 0 collisions, offset from lane centre median 0.066 m, max 0.418 m; read 2 of 9 signs, 0 misreads (judged by the map and CARLA).
+
+What it shows: 11.5 s of climbing hairpins in haze (251.5–263 s of the full video). The speed at which the car can stop within the distance where the white line is visible becomes the target, 22.8 km/h, as the on-screen "speed set by: sight distance" shows. Sources: terrain GSI DEM5A (PDL1.0; mirrored, road and signs our own); CARLA (code MIT, assets CC-BY).
+
+Fullseye ops used: `driveenv.sight_stop_speed` · `driveenv.mor_from_beta` · `driveenv.road_row_distance` · `drivelateral.curve_speed_limit` · `drivelateral.pure_pursuit_curvature` · `drivettc.ttc_from_range` · `pcseg.remove_ground` · `pcseg.euclidean_clusters` · `matching.create_ncc_model` · `matching.find_ncc_model` · `carlabridge.carla_intrinsics`
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/driveenv.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/driveenv.py
+Video: https://youtu.be/XN1mGAftSlY
+
+---
+This is the description of the exhibit "Hazy hairpins (CARLA)" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-carla-iroha-haze).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

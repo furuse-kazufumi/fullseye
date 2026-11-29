@@ -1,0 +1,13 @@
+Triceratops 骨格標本を三通りに見る
+
+Triceratops 骨格標本の実スキャンを、レントゲン風投影、標高地図、影絵から取り出す骨格の三通りで見る。三枚は同じ標本メッシュから作る。
+
+何が見えるか: 出典: Smithsonian Institution の Triceratops horridus 骨格標本スキャン(CC0)。
+
+使った Fullseye の op: `sample_surface` · `elevation_map` · `colorize_height` · `voxelize` · `vol_gaussian` · `vol_mip` · `look_at` · `render_mesh` · `sk_skeleton`
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/tools/gen_science_gallery.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/tools/gen_science_gallery.py
+
+---
+これは Fullseye の ViEW2026 の展示「Triceratops 骨格標本を三通りに見る」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-science-dino-three-views)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

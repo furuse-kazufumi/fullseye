@@ -86,7 +86,7 @@ def test_every_view_page_has_one_small_closed_help_icon(lang, name):
     assert not re.match(r"<details[^>]*\bopen\b", box), "%s %s: 欄が開いたまま出ている" % (lang, name)
     label = html.escape(t["h"], quote=True)
     assert '<summary title="%s" aria-label="%s"><svg ' % (label, label) in box, (lang, name)
-    assert ".vask{position:fixed;" in page and "@media print{.vask{display:none}}" in page, (lang, name)
+    assert ".vask{position:fixed;" in page and "@media print{.vask,.vq{display:none}}" in page, (lang, name)
     for key in ("h", "lead", "ai", "go", "copy", "note"):
         assert html.escape(t[key]) in box, (lang, name, key)
     # 2 つのページで同じ欄(片方だけ古い文が残らない)
@@ -120,7 +120,9 @@ def test_the_visitor_picks_one_assistant_and_presses_one_button(lang):
     assert 'role="radiogroup" aria-labelledby="vask-ai-label"' in box
     links = re.findall(r"<a [^>]*>", box)
     assert links == ['<a id="vask-go" href="%s" target="_blank" rel="noopener">' % gen.ASK_SERVICES[0][2]], links
-    assert box.count("<button") == 1 and 'id="vask-copy"' in box
+    # ボタンは「相談文をコピー」と、展示の指定を外す × の 2 つ(× は展示を選んだときだけ見える)
+    assert box.count("<button") == 2 and 'id="vask-copy"' in box and 'id="vask-poc-x"' in box
+    assert '<p id="vask-poc" class="vask-c" hidden>' in box, "%s: 展示の行が最初から見えている" % lang
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -164,10 +166,13 @@ def test_no_blank_line_inside_the_box(lang):
 def test_what_the_visitor_types_never_becomes_markup_and_is_not_sent_anywhere(lang):
     js, box = _script(lang), _box(lang)
     for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function",
-                "fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "new Image", "<form", "localStorage",
+                "XMLHttpRequest", "sendBeacon", "WebSocket", "new Image", "<form", "localStorage",
                 "sessionStorage", "document.cookie", "<img", "<iframe"):
         assert bad not in js and bad not in box, (lang, bad)
     assert 'replace("{q}", function' in js, "%s: 課題の文中の $& が置換の記号として解釈される" % lang
+    # 読みに行くのは展示の説明のテキスト 1 種だけ。行き先は台帳の id(英小文字・数字・_ だけ)から作り、書いた文は載せない。
+    assert js.count("fetch(") == 1 and 'fetch(NOTES + id + "." + NOTE_LANG + ".txt")' in js, lang
+    assert 'if (!/^[a-z0-9_]+$/.test(id)) { return; }' in js, lang
     assert "textContent" in js
     assert set(re.findall(r"https://([A-Za-z0-9.-]+)", box + js)) == _HOSTS, lang
     by_key = {k: (href, q) for k, _name, href, q in gen.ASK_SERVICES}
@@ -182,7 +187,7 @@ def test_what_the_visitor_types_never_becomes_markup_and_is_not_sent_anywhere(la
 def test_the_question_links_stay_short(lang):
     assert 0 < gen.ASK_URL_QUESTION_MAX <= gen.ASK_QUESTION_MAX
     assert 'maxlength="%d"' % gen.ASK_QUESTION_MAX in _box(lang)
-    assert "text(%d)" % gen.ASK_URL_QUESTION_MAX in _script(lang)
+    assert "text(%d, %d)" % (gen.ASK_URL_QUESTION_MAX, gen.ASK_POC_URL_MAX) in _script(lang)
     worst = gen.ask_prompt(lang).replace("{q}", "検" * gen.ASK_URL_QUESTION_MAX + "…")
     for _key, _name, _href, q in gen.ASK_SERVICES:
         if q:
@@ -200,7 +205,8 @@ function el(id) {
 }
 const els = {}, docListeners = {};
 let picked = "pplx";
-["vask", "vask-q", "vask-msg", "vask-out", "vask-copy", "vask-go"].forEach(function (i) { els[i] = el(i); });
+["vask", "vask-q", "vask-msg", "vask-out", "vask-copy", "vask-go", "vask-lead", "vask-poc", "vask-poc-name", "vask-poc-x"]
+  .forEach(function (i) { els[i] = el(i); });
 els["vask"].attrs = {"data-prompt": prompt, "data-empty": "EMPTY", "data-copied": "COPIED", "data-failed": "FAILED"};
 els["vask"].querySelector = function (sel) { return sel.indexOf(":checked") >= 0 && picked ? {value: picked} : null; };
 els["vask-go"].href = "https://www.perplexity.ai/";

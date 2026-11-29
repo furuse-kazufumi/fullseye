@@ -1,0 +1,16 @@
+押した円板の応力が縞で見える(光弾性、合成)
+
+透明な樹脂に力を加えて偏光を通すと、内部の応力が縞として見える。円板を押しつぶした応力場を偏光像にし、縞次数が 0.5 を超えて位相が巻いた画素から応力を戻した。巻き戻した後に外れた画素の大半は巻きではなく、位相シフト光弾性で以前から知られた符号のあいまいさと同じ画素だった。
+
+測った数字: 中心の縞次数 2.38(閉形式どおり)。op の偏光系は教科書の式と最大差 2.2e-16。巻き戻しの後の外れの大半が重なる符号の二義性は、位相シフト光弾性で以前から知られている問題(等色線と等傾線の相互作用。Ramji & Ramesh 2008, doi:10.61653/joast.v60i1.2008.811)で、この PoC の発見ではない。数字は、この PoC に縮小の版が無いので CI と同じ実行の値。
+真値: 自作合成
+
+何が見えるか: 検光子を回すと光弾性縞が動き、円板内の平均輝度が変わる(0〜135° の範囲)
+
+使った Fullseye の op: `axes_frame` · `axes_transform` · `brazilian_disc_stress` · `mueller_apply` · `mueller_element` · `photoelastic_phase_estimate` · `photoelastic_polarization_images` · `photoelastic_retardation` · `plot_series` · `polariscope_intensity` · `principal_stress` · `retardation_convert` · `text_box` · `ticks` · `unwrap_phase_2d`
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_photoelasticity.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_photoelasticity.py
+
+---
+これは Fullseye の ViEW2026 の展示「押した円板の応力が縞で見える(光弾性、合成)」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-photoelasticity)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

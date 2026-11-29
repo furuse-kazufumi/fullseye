@@ -1,0 +1,14 @@
+Stockpile volume: the unseen ground and back side set the error
+
+Stockpile inventory at mines and ports comes from scanning the pile and computing its volume. Filling the hidden back side by interpolation overstated the volume by +17.20 %. The answer hinges on an assumption about the ground beneath the pile, which nobody measures.
+
+Measured numbers: Volume error +17.20 % -> +0.05 % (true base; ground-truth volume is closed-form 3572.6089 m³).
+
+What it shows: Orbiting a stockpile while adding 3-D scan positions from 1 to 3; colour is interpolated minus true surface.
+
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_stockpile_volume.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_stockpile_volume.py
+
+---
+This is the description of the exhibit "Stockpile volume: the unseen ground and back side set the error" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-poc-stockpile-volume).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye
