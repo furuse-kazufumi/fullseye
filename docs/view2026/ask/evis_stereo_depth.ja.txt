@@ -1,0 +1,14 @@
+両眼ステレオで豆までの距離を測る(シミュレータ)
+
+シミュレータの中の筋骨格ヒューマノイドが、自分の両眼のカメラで箸の先の豆までの距離を測る。映像はシミュレータの描画で、実機のカメラ映像ではない。
+
+測った数字: 豆までの距離の誤差は中央値 0.66 %・最大 1.91 %(読める 229 / 241 コマ)。
+
+何が見えるか: シミュレータ上の筋骨格ヒューマノイドが箸で豆を打つ場面を、自分の両眼のカメラ(瞳孔間距離 64 mm)で描画し、Fullseye がステレオ視差 → 深度を毎コマ計算する。
+
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/tools/gen_evis_media.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/tools/gen_evis_media.py
+
+---
+これは Fullseye の ViEW2026 の展示「両眼ステレオで豆までの距離を測る(シミュレータ)」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-evis-stereo-depth)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

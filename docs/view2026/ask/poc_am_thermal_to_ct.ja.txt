@@ -1,0 +1,14 @@
+積層造形品の実 CT で下向き面の荒れを測る
+
+金属の積層造形で作った部品を、公開の X 線 CT の断面で調べる。張り出した下向きの面は、上向きの面より荒れが大きく 63 マイクロメートルだった。同じ傾きどうしで比べると差は小さく、熱画像の解析との対応付けはまだ示していない。
+
+測った数字: 表面は下向き63、上向き32マイクロメートルだが、同じ傾き同士では1.16倍。内部空隙は0個、検出下限は約63マイクロメートル。熱画像条件とCT欠陥の対応は示していない。
+
+何が見えるか: 熱画像は裸のIn718板上の単トラック、CTは別実験・別造形物のOverhang Part X4であり、工程前後を対応付けない。2026-10-02の記録値では、4095 DLは放射率1で1401℃、0.3で1641℃。CTと設計のDiceは0.981。
+
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_am_thermal_to_ct.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_am_thermal_to_ct.py
+
+---
+これは Fullseye の ViEW2026 の展示「積層造形品の実 CT で下向き面の荒れを測る」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-am-thermal-to-ct)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

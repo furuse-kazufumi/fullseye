@@ -1,0 +1,14 @@
+堆積物の体積: 見えない底面と裏側が誤差を決める
+
+鉱山や港の堆積物の在庫量は、山を立体スキャンして体積から出す。見えない裏側を補間で埋めると、在庫量は +17.20 % の過大に出た。答えを決めるのは、誰も測っていない山の下の地面の仮定である。
+
+測った数字: 在庫量の誤差は +17.20 % → +0.05 %(真の底面、体積の真値は閉形式 3572.6089 m³)。
+
+何が見えるか: 山の周りを回りながら、3-D スキャンの位置を 1 → 3 か所に増やす。色は補間面と真の面の差。
+
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_stockpile_volume.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_stockpile_volume.py
+
+---
+これは Fullseye の ViEW2026 の展示「堆積物の体積: 見えない底面と裏側が誤差を決める」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-stockpile-volume)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

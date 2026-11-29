@@ -1,0 +1,15 @@
+Nine inspection-device PoCs
+Ground truth: Mostly synthetic (chapter 3 public measurements; chapter 9 real ground with synthetic defects)
+
+Nine PoCs progress from polarisation, white-light interferometry and OCT through flash and lock-in thermography, dToF, light field and SEM/TEM to defects on real ground. Every chapter puts the estimate next to truth and shows its gate and limit, ending with misses. Japanese and English versions exist; the Japanese page links to the Japanese one on YouTube and every other page to the English one.
+
+Measured numbers: In chapter 3 the clear coat is 99.7 µm against the microscope truth of 103.3 µm (the match between samples and the paper's table rows is our estimate). In chapter 9 the detection limit is 38 % on real ground and 13 % on synthetic ground at the same noise level.
+
+What it shows: The 9 chapters cover polarisation, white-light interferometry, OCT, flash and lock-in thermography, dToF, light field, SEM/TEM, and defects on real ground. Chapters 1, 2 and 4–8 are synthetic; chapter 3 uses public raw automotive-paint SD-OCT spectra (CC BY 4.0), and chapter 9 uses real photo textures (CC0) with synthetic defects.
+
+Fullseye ops used: `interferometry.csi_height_map` · `octscan.oct_from_spectra` · `photoncount.dtof_depth` · `lightfield.lf_refocus`
+Video: https://youtu.be/6XtEJW_w6Xk
+
+---
+This is the description of the exhibit "Nine inspection-device PoCs" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-inspection-poc-reel).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

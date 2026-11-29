@@ -1,0 +1,14 @@
+手首カメラで穴に寄せてペグを入れる(12 / 12 成功)
+
+柔らかい手首のロボットが、手首のカメラで穴の位置を測ってペグを差し込む。測って寄せる動きを繰り返し、横のずれを 0.03 mm まで詰めてから下ろした。接触の力は物理シミュレータで計算し、学習は使っていない。
+
+測った数字: サーボ 7 回で真のずれ 2.24 → 0.03 mm。補正ありの挿入は 12 / 12 成功。
+
+何が見えるか: 手首カメラで穴の位置を測って寄せ、柔らかい手首でペグを入れる(MuJoCo)。
+
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_pegsim_insertion.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_pegsim_insertion.py
+
+---
+これは Fullseye の ViEW2026 の展示「手首カメラで穴に寄せてペグを入れる(12 / 12 成功)」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-pegsim-insertion)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

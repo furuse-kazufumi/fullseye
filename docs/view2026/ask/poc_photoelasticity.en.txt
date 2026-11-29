@@ -1,0 +1,16 @@
+Stress in a squeezed disc shows as fringes (photoelasticity, synthetic)
+Ground truth: Synthetic
+
+Viewed through polarisers, a loaded transparent plastic shows its internal stress as fringes. Stress in a squeezed disc was recovered from polarisation images, even where the fringe order exceeds 0.5 and the phase wraps. Most errors after unwrapping fall on a long-known sign flip, not the wrapping.
+
+Measured numbers: Centre fringe order 2.38, as the closed form says. The op's polariscope matches the textbook to 2.2e-16. The sign ambiguity behind most errors left after unwrapping is a long-known problem of phase-shifting photoelasticity (the isochromatic-isoclinic interaction; Ramji and Ramesh 2008, doi:10.61653/joast.v60i1.2008.811), not a finding of this PoC. This PoC has no reduced version, so the numbers come from the same run CI performs.
+
+What it shows: Rotating the analyser moves the photoelastic fringes and changes the mean intensity inside the disc (over 0–135°)
+
+Fullseye ops used: `axes_frame` · `axes_transform` · `brazilian_disc_stress` · `mueller_apply` · `mueller_element` · `photoelastic_phase_estimate` · `photoelastic_polarization_images` · `photoelastic_retardation` · `plot_series` · `polariscope_intensity` · `principal_stress` · `retardation_convert` · `text_box` · `ticks` · `unwrap_phase_2d`
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_photoelasticity.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_photoelasticity.py
+
+---
+This is the description of the exhibit "Stress in a squeezed disc shows as fringes (photoelasticity, synthetic)" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-poc-photoelasticity).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

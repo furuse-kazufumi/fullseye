@@ -1,0 +1,14 @@
+実写の電顕像から焦点外れを推定、著者の値と 0.21 % 以内
+真値: 実データ(参照は著者の CTFFIND3 の推定値)
+
+透過電子顕微鏡の像は、焦点の外し方によって細部の明暗が反転する。この結像を組み立てて公開の実写から焦点外れを推定すると、著者の解析ソフトの値と 0.21 % 以内で一致した。同じ推定は材料や半導体の電顕でも膜のリングから焦点を合わせるのに使うが、確かめたのは生物試料の公開データだけ。
+
+何が見えるか: 透過電子顕微鏡は薄い試料を透けた電子の位相を、球面収差 Cs と焦点外れ Δf で強度に変える。その変え方 CTF = −sin(χ + arcsin w) は周波数ごとに符号が入れ替わり、パワースペクトルに零点の同心円(Thon リング)を描く。op 11 本(`temsim`、`opsoptics` の `tem`): `tem_wavelength` / `tem_scherzer` / `tem_ctf` / `tem_ctf_profile` / `tem_projected_potential` / `tem_amorphous_film` / `tem_image_weak_phase` / `tem_multislice` / `tem_power_spectrum` / `tem_ctf_estimate` / `tem_ctf_correct`。結像は `coherent_image` に瞳 e^{iχ} を渡し、電子の散乱因子は `pxrd` の X 線の因子から Mott–Bethe で作り、リングの周期の初期値は k² について不等間隔の標本に `lomb_scargle`、フレームの位置合わせは `phase_correlation_fft`(どれも既存の op)。波長は公表値と 5 桁(300 kV で 1.9687 pm、補正なしは 13.7 % 長い)、零点は閉形式と 1.7E-12 Å⁻¹、Scherzer 焦点の最初の零点は 2.493 Å = 0.6580 Cs^¼ λ^¾、正弦位相格子の回折は J_n(φ₀)² と 1.6E-13。Si の平均内部ポテンシャルは中性原子の値 13.71 V に対して 13.83 V(実測 12.48 V より高いのは結合の分)。★Cu の f_e(0) は 10.5 % 小さい(X 線の当てはめの限界)。像が投影ポテンシャルに最もよく似る焦点は 900 Å で Scherzer 842 Å の 7 % 以内、正焦点では細部が反転する(相関 −0.30)。合成の写真 4 枚で Δf を 13 Å 以内、非点収差を 50 Å・5.2° 以内で回収し、jackknife の σ が誤差を覆う(|誤差| / σ は最大 2.6)。雑音だけ・線量不足・正焦点の近く・タイルが 9 枚しかなく別の谷に落ちた当てはめ、の 4 例はすべて拒否。画素寸法を 2 % 間違えると Δf は 1.039 倍(閉形式 1.0404)。ドリフトした 10 枚は和にするとずれの向きのリングが消え(当てはまりの分解能 15.6 Å)、合わせると戻る(5.3 Å)。位相反転で投影ポテンシャルとの相関は 0.09 → 0.84、ウィーナーで 0.87、Δf を 10 % 間違えると 0.10。★実写の非点収差は part2_001 で 304 対 110 Å と合わない。CTFFIND3 も推定のソフトで真値ではなく、下の差は解析ソフトどうしの差(part2_001 の CTFFIND3 対 RELION で 36.5 Å、Gctf 対 CTFFIND3 で平均 40 Å)と同じ桁。★実写(EMPIAR-10028、CC0)3 枚で、著者の CTFFIND3 の値と −55 / +65 / −0.5 Å(0.21 % 以内)。数字の出どころ: 合成の数は full の実行値で、見出しは full / CI の縮小実行それぞれの HEADLINE 記録と照合する。実写の数は手元の実行の記録値で、CI はデータを持たず記録値を照合して印字する。学習 0、較正 0、門 39 件(実写のデータがあるとき。CI は 34 件)。
+
+使った Fullseye の op: `tem_amorphous_film` · `tem_ctf` · `tem_ctf_correct` · `tem_ctf_estimate` · `tem_ctf_profile` · `tem_image_weak_phase` · `tem_multislice` · `tem_power_spectrum` · `tem_projected_potential` · `tem_scherzer` · `tem_wavelength` · `text_box`
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_tem_ctf_thon_rings.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_tem_ctf_thon_rings.py
+
+---
+これは Fullseye の ViEW2026 の展示「実写の電顕像から焦点外れを推定、著者の値と 0.21 % 以内」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-tem-ctf-thon-rings)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

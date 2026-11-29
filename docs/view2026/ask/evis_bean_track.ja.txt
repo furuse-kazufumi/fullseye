@@ -1,0 +1,14 @@
+箸先カメラで豆を見失わずに追う(シミュレータ)
+
+シミュレータの中で、箸先に付けたカメラの映像から Fullseye が豆を見失わずに追う。見えているコマではすべて検出し、重心の位置もほぼ真値どおりだった。
+
+測った数字: 見えている 163 コマすべてで検出(163 / 163)、重心の誤差は真値比で中央値 0.10 px。
+
+何が見えるか: 同じ場面の箸先カメラの映像で、Fullseye が豆を検出して追う。
+
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/tools/gen_evis_media.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/tools/gen_evis_media.py
+
+---
+これは Fullseye の ViEW2026 の展示「箸先カメラで豆を見失わずに追う(シミュレータ)」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-evis-bean-track)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,16 @@
+Nanometre steps by white-light interferometry (synthetic)
+Ground truth: Synthetic
+
+On synthesised scans, the step a white-light interferometer reads from peak fringe contrast was measured back. A single measurement scatters with a standard deviation of at least 10.5 nm, and the bias left in the mean of repeats is lost in noise. With too coarse a scan step, an error remains even without noise.
+
+Measured numbers: On synthetic scans (1 % noise), steps of 50-500 nm were each measured back 40 times: a single measurement scatters with a standard deviation of 10.5-14.1 nm. The mean bias over 40 runs stays within ±2.4 nm, but for every step it is below 2 standard errors of the mean, so it cannot be told from noise (this is not an accuracy of 2.4 nm). A 100 nm step is measured within 10 % total error only up to 0.5 % noise. At 1 % noise the centroid estimator scatters less than the Gaussian fit (4.2 versus 11.8 nm) yet shrinks the step by 19 % — repeatability is not accuracy. Phase shifting jumps by λ/2 once the step passes λ/4 = 0.150 µm (0.149 µm comes back right, 0.151 µm reads −0.300 µm off), while the envelope never jumps. The video's "difference +11 nm" is one reading of a 0.650 µm step from a pair of pixels. The synthetic model is independent per pixel: it has no batwing at the step edge and no lateral diffraction (the noise-free agreement only checks the model against itself). Video labels are in Japanese only.
+
+What it shows: More noise widens the step error in white-light interferometry
+
+Fullseye ops used: `axes_frame` · `axes_transform` · `color_bar` · `csi_contrast_map` · `csi_design` · `csi_height_map` · `csi_stack_simulate` · `decode_fringe` · `ellipse` · `gaussian` · `measure_text` · `plot_series` · `synthesize_fringes` · `text_box` · `ticks`
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_interferometry_step.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_interferometry_step.py
+
+---
+This is the description of the exhibit "Nanometre steps by white-light interferometry (synthetic)" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-poc-interferometry-step).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

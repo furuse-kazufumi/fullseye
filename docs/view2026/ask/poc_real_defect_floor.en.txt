@@ -1,0 +1,16 @@
+Matched noise, yet the detection limit for weak flaws is 2.03-3.47 times worse on real backgrounds
+Ground truth: Real background
+
+Inspection teams often estimate how weak a flaw they can catch on a synthetic image of a flat field plus noise. With matched noise, every real background raised the detection limit to at least 2.03 times the synthetic one. The limit was set not by noise but by structure in the background, such as mortar joints.
+
+Measured numbers: Even with matched noise, the detection limit on real textures is 2.03-3.47x the synthetic one (defects of known position and amplitude). This PoC has no reduced version, so the numbers come from the same run CI performs (an independent rerun on 2026-11-13 matched). The backgrounds are 3 CC0 textures bundled with scikit-image (brick, grass, gravel), not manufactured surfaces, and no prewhitened detector was compared.
+
+What it shows: The same planted defect grows on a real brick texture and on a synthetic background with matched noise.
+
+Fullseye ops used: `laplace_of_gauss` · `annotate_inset` · `annotate_legend` · `ellipse` · `reflect` · `median`
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_real_defect_floor.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_real_defect_floor.py
+
+---
+This is the description of the exhibit "Matched noise, yet the detection limit for weak flaws is 2.03-3.47 times worse on real backgrounds" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-poc-real-defect-floor).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

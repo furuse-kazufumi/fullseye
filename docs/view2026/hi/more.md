@@ -497,7 +497,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><img src="../../articles/assets/poc/poc_industrial_oct/story.en.gif" alt="बिना काटे paint layer की मोटाई (industrial OCT)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png">बिना काटे paint layer की मोटाई (industrial OCT)</a></div>
-<p class="vbrief">paint और film की परतों को बिना काटे गहराई में देखा जाता है।</p>
+<p class="vbrief">paint और film की परतों को बिना काटे गहराई में देखा जाता है। <button type="button" class="vq" data-ask="poc_industrial_oct" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: बिना काटे paint layer की मोटाई (industrial OCT)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -516,7 +516,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><img src="../../articles/assets/poc/poc_phase_measuring_deflectometry/story.en.gif" alt="diffuse रोशनी वाली तस्वीर में अदृश्य dent fringe के mirror image में दिखता है (सिंथेटिक)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png">diffuse रोशनी वाली तस्वीर में अदृश्य dent fringe के mirror image में दिखता है (सिंथेटिक)</a></div>
-<p class="vbrief">चमकीले paint में बहुत उथला dent diffuse रोशनी की तस्वीर में लगभग नहीं दिखता।</p>
+<p class="vbrief">चमकीले paint में बहुत उथला dent diffuse रोशनी की तस्वीर में लगभग नहीं दिखता। <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: diffuse रोशनी वाली तस्वीर में अदृश्य dent fringe के mirror image में दिखता है (सिंथेटिक)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -533,7 +533,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><img src="../../articles/assets/poc/poc_thin_film_reflectometry/story.en.gif" alt="micrograph के रंगों से oxide की मोटाई पढ़ना" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png">micrograph के रंगों से oxide की मोटाई पढ़ना</a></div>
-<p class="vbrief">silicon पर oxide की मोटाई reflected light के interference fringes और रंगों से पढ़ी जा सकती है।</p>
+<p class="vbrief">silicon पर oxide की मोटाई reflected light के interference fringes और रंगों से पढ़ी जा सकती है। <button type="button" class="vq" data-ask="poc_thin_film_reflectometry" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: micrograph के रंगों से oxide की मोटाई पढ़ना">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -550,7 +550,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_registration_basin/07_real_scan_still.png"><img src="../../articles/assets/poc/poc_registration_basin/story.en.gif" alt="असली depth पर ICP का convergence basin छोटा हो जाता है" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4">असली depth पर ICP का convergence basin छोटा हो जाता है</a></div>
-<p class="vbrief">एक मापे गए part और synthetic bracket पर जाँचा गया कि registration कितनी दूर से शुरू होकर उसी endpoint पर लौट सकता है।</p>
+<p class="vbrief">एक मापे गए part और synthetic bracket पर जाँचा गया कि registration कितनी दूर से शुरू होकर उसी endpoint पर लौट सकता है। <button type="button" class="vq" data-ask="poc_registration_basin" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: असली depth पर ICP का convergence basin छोटा हो जाता है">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -569,7 +569,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_hyperspectral_foreign_matter/01_real_polymer_flakes.png"><img src="../../articles/assets/poc/poc_hyperspectral_foreign_matter/story.en.gif" alt="near-infrared spectral imaging से pork belly पर बाहरी वस्तुएँ खोजना" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png">near-infrared spectral imaging से pork belly पर बाहरी वस्तुएँ खोजना</a></div>
-<p class="vbrief">सार्वजनिक वास्तविक images को near-infrared spectral data मानकर pork belly पर पड़े मलबे को classify किया गया।</p>
+<p class="vbrief">सार्वजनिक वास्तविक images को near-infrared spectral data मानकर pork belly पर पड़े मलबे को classify किया गया। <button type="button" class="vq" data-ask="poc_hyperspectral_foreign_matter" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: near-infrared spectral imaging से pork belly पर बाहरी वस्तुएँ खोजना">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -588,7 +588,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_cad_scan_deviation/01_scene.png"><img src="../../articles/assets/poc/poc_cad_scan_deviation/story.en.gif" alt="alignment तय करता है कि part कहाँ tolerance से बाहर दिखे: CAD बनाम scan (सिंथेटिक)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif">alignment तय करता है कि part कहाँ tolerance से बाहर दिखे: CAD बनाम scan (सिंथेटिक)</a></div>
-<p class="vbrief">scan को design से align करने पर deviation का कुछ भाग समा जाता है और tolerance से बाहर दिखने वाली जगह बदलती है।</p>
+<p class="vbrief">scan को design से align करने पर deviation का कुछ भाग समा जाता है और tolerance से बाहर दिखने वाली जगह बदलती है। <button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: alignment तय करता है कि part कहाँ tolerance से बाहर दिखे: CAD बनाम scan (सिंथेटिक)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -605,7 +605,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><img src="../../articles/assets/poc/poc_fourier_ptychography/story.en.gif" alt="4x objective से coherent रोशनी वाले 20x जितना resolution (Fourier ptychography, सिंथेटिक)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png">4x objective से coherent रोशनी वाले 20x जितना resolution (Fourier ptychography, सिंथेटिक)</a></div>
-<p class="vbrief">कम power वाला objective बड़ा field देखता है लेकिन बारीक detail छोड़ देता है।</p>
+<p class="vbrief">कम power वाला objective बड़ा field देखता है लेकिन बारीक detail छोड़ देता है। <button type="button" class="vq" data-ask="poc_fourier_ptychography" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: 4x objective से coherent रोशनी वाले 20x जितना resolution (Fourier ptychography, सिंथेटिक)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -622,7 +622,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_itof_multifreq/01_warehouse_unwrap.png"><img src="../../articles/assets/poc/poc_itof_multifreq/story.en.gif" alt="indirect ToF depth कहाँ विफल होती है (सिंथेटिक)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png">indirect ToF depth कहाँ विफल होती है (सिंथेटिक)</a></div>
-<p class="vbrief">indirect ToF camera modulated light के phase delay से दूरी मापता है।</p>
+<p class="vbrief">indirect ToF camera modulated light के phase delay से दूरी मापता है। <button type="button" class="vq" data-ask="poc_itof_multifreq" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: indirect ToF depth कहाँ विफल होती है (सिंथेटिक)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -639,7 +639,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><img src="../../articles/assets/poc/poc_telecentric_metrology/story.en.gif" alt="सार्वजनिक telecentric images पर मापा magnification paper की अपनी spread के भीतर मेल खाता है" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png">सार्वजनिक telecentric images पर मापा magnification paper की अपनी spread के भीतर मेल खाता है</a></div>
-<p class="vbrief">एक image में सामान्य lens से stepped part का नज़दीकी हिस्सा बड़ा दिखता है।</p>
+<p class="vbrief">एक image में सामान्य lens से stepped part का नज़दीकी हिस्सा बड़ा दिखता है। <button type="button" class="vq" data-ask="poc_telecentric_metrology" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: सार्वजनिक telecentric images पर मापा magnification paper की अपनी spread के भीतर मेल खाता है">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -656,7 +656,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><img src="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/story.en.gif" alt="Virtual SEM: voltage के साथ image बदलती है (model को measured backscatter से जाँचा गया)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png">Virtual SEM: voltage के साथ image बदलती है (model को measured backscatter से जाँचा गया)</a></div>
-<p class="vbrief">SEM image सतह की photo नहीं, बल्कि solid में scattering के बाद बाहर निकले electrons की गिनती है।</p>
+<p class="vbrief">SEM image सतह की photo नहीं, बल्कि solid में scattering के बाद बाहर निकले electrons की गिनती है। <button type="button" class="vq" data-ask="poc_virtual_sem_kv_cd_bse" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: Virtual SEM: voltage के साथ image बदलती है (model को measured backscatter से जाँचा गया)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -673,7 +673,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><img src="../../articles/assets/poc/poc_real_tum_rgbd_slam/story.en.gif" alt="सार्वजनिक RGB-D data पर frame-to-frame alignment का score: हर split की outlier trimming के अनुसार error constant-velocity अनुमान का 0.45-0.82 गुना (एक 32-frame sequence)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png">सार्वजनिक RGB-D data पर frame-to-frame alignment का score: हर split की outlier trimming के अनुसार error constant-velocity अनुमान का 0.45-0.82 गुना (एक 32-frame sequence)</a></div>
-<p class="vbrief">एक सार्वजनिक desk depth sequence पर frame-to-frame alignment को motion-capture ground truth से जाँचा गया।</p>
+<p class="vbrief">एक सार्वजनिक desk depth sequence पर frame-to-frame alignment को motion-capture ground truth से जाँचा गया। <button type="button" class="vq" data-ask="poc_real_tum_rgbd_slam" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: सार्वजनिक RGB-D data पर frame-to-frame alignment का score: हर split की outlier trimming के अनुसार error constant-velocity अनुमान का 0.45-0.82 गुना (एक 32-frame sequence)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -690,7 +690,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_good_sample_variation_model/01_band_width_alignment.png"><img src="../../articles/assets/poc/poc_good_sample_variation_model/story.en.gif" alt="अच्छे parts के variation से defect: असली images पर घोषित false-alarm rate नहीं टिकती" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png">अच्छे parts के variation से defect: असली images पर घोषित false-alarm rate नहीं टिकती</a></div>
-<p class="vbrief">एक पारंपरिक inspection अच्छे parts से सामान्य per-pixel variation सीखता है और बाहर पड़ने वाली जगहों को चिह्नित करता है।</p>
+<p class="vbrief">एक पारंपरिक inspection अच्छे parts से सामान्य per-pixel variation सीखता है और बाहर पड़ने वाली जगहों को चिह्नित करता है। <button type="button" class="vq" data-ask="poc_good_sample_variation_model" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: अच्छे parts के variation से defect: असली images पर घोषित false-alarm rate नहीं टिकती">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -707,7 +707,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><img src="../../articles/assets/poc/poc_real_walnut_cbct/story.en.gif" alt="मापा गया CT: vertical offset को अनदेखा करने पर अलग slice बनती है और केवल बाहरी reference त्रुटि दिखाता है" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png">मापा गया CT: vertical offset को अनदेखा करने पर अलग slice बनती है और केवल बाहरी reference त्रुटि दिखाता है</a></div>
-<p class="vbrief">एक walnut को वास्तव में cone beam से scan कर FDK और iterative methods से reconstruct किया गया।</p>
+<p class="vbrief">एक walnut को वास्तव में cone beam से scan कर FDK और iterative methods से reconstruct किया गया। <button type="button" class="vq" data-ask="poc_real_walnut_cbct" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: मापा गया CT: vertical offset को अनदेखा करने पर अलग slice बनती है और केवल बाहरी reference त्रुटि दिखाता है">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -726,7 +726,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><img src="../../articles/assets/poc/poc_bottle_pattern_inverse/story.en.gif" alt="background stripes से glass bottle को उल्टा मापना (simulation): साझा assumptions में recovery और अलग न होने वाली राशियाँ" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png">background stripes से glass bottle को उल्टा मापना (simulation): साझा assumptions में recovery और अलग न होने वाली राशियाँ</a></div>
-<p class="vbrief">एक पारदर्शी bottle अपने पीछे की stripes को विकृत करती है।</p>
+<p class="vbrief">एक पारदर्शी bottle अपने पीछे की stripes को विकृत करती है। <button type="button" class="vq" data-ask="poc_bottle_pattern_inverse" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: background stripes से glass bottle को उल्टा मापना (simulation): साझा assumptions में recovery और अलग न होने वाली राशियाँ">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -743,7 +743,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><img src="../../articles/assets/poc/poc_ai_built_inspection_scored/story.en.gif" alt="AI inspection बनाता है, सार्वजनिक वास्तविक data पर score (local LLM ने cracks के लिए 60 runs में 5 बार chance से बेहतर inspection बनाया, candle stains के लिए कभी नहीं)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png">AI inspection बनाता है, सार्वजनिक वास्तविक data पर score (local LLM ने cracks के लिए 60 runs में 5 बार chance से बेहतर inspection बनाया, candle stains के लिए कभी नहीं)</a></div>
-<p class="vbrief">एक local LLM को शब्दों में task दिया गया और उसने केवल MCP से inspection recipes बनाईं, जिन्हें सार्वजनिक वास्तविक images पर score किया गया।</p>
+<p class="vbrief">एक local LLM को शब्दों में task दिया गया और उसने केवल MCP से inspection recipes बनाईं, जिन्हें सार्वजनिक वास्तविक images पर score किया गया। <button type="button" class="vq" data-ask="poc_ai_built_inspection_scored" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: AI inspection बनाता है, सार्वजनिक वास्तविक data पर score (local LLM ने cracks के लिए 60 runs में 5 बार chance से बेहतर inspection बनाया, candle stains के लिए कभी नहीं)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -762,7 +762,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><img src="../../articles/assets/poc/poc_3d_sensor_modalities/story.en.gif" alt="एक part पर पाँच 3-D sensing methods का simulation: material के अनुसार हर method कहाँ विफल होता है" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png">एक part पर पाँच 3-D sensing methods का simulation: material के अनुसार हर method कहाँ विफल होता है</a></div>
-<p class="vbrief">इस simulation में कई depth-sensing methods के models एक ही part को matte, चमकीली metal, translucent और black materials में मापते हैं।</p>
+<p class="vbrief">इस simulation में कई depth-sensing methods के models एक ही part को matte, चमकीली metal, translucent और black materials में मापते हैं। <button type="button" class="vq" data-ask="poc_3d_sensor_modalities" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: एक part पर पाँच 3-D sensing methods का simulation: material के अनुसार हर method कहाँ विफल होता है">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -779,7 +779,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_photoelasticity/01_polariscope.png"><img src="../../articles/assets/poc/poc_photoelasticity/story.en.gif" alt="दबाई गई disc का stress fringes के रूप में दिखता है (photoelasticity, सिंथेटिक)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4">दबाई गई disc का stress fringes के रूप में दिखता है (photoelasticity, सिंथेटिक)</a></div>
-<p class="vbrief">polarisers से देखने पर भारित पारदर्शी plastic का अंदरूनी stress fringes के रूप में दिखता है।</p>
+<p class="vbrief">polarisers से देखने पर भारित पारदर्शी plastic का अंदरूनी stress fringes के रूप में दिखता है। <button type="button" class="vq" data-ask="poc_photoelasticity" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: दबाई गई disc का stress fringes के रूप में दिखता है (photoelasticity, सिंथेटिक)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -798,7 +798,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><img src="../../articles/assets/poc/poc_equipment_selection_map/story.en.gif" alt="equipment map: उसी flaw को 60 light, camera और lens sets से देखना (synthetic test)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png">equipment map: उसी flaw को 60 light, camera और lens sets से देखना (synthetic test)</a></div>
-<p class="vbrief">हमने उसी flaw पर visual inspection equipment का पहले परीक्षण किया।</p>
+<p class="vbrief">हमने उसी flaw पर visual inspection equipment का पहले परीक्षण किया। <button type="button" class="vq" data-ask="poc_equipment_selection_map" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: equipment map: उसी flaw को 60 light, camera और lens sets से देखना (synthetic test)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -817,7 +817,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><img src="../../articles/assets/poc/poc_real_stereo_multiscanline/story.en.gif" alt="वास्तविक stereo से disparity, सतह और वृत्त की pose" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png">वास्तविक stereo से disparity, सतह और वृत्त की pose</a></div>
-<p class="vbrief">वास्तविक stereo images की एक जोड़ी से हम disparity, दूरी, surfaces और circle की pose भी निकालते हैं।</p>
+<p class="vbrief">वास्तविक stereo images की एक जोड़ी से हम disparity, दूरी, surfaces और circle की pose भी निकालते हैं। <button type="button" class="vq" data-ask="poc_real_stereo_multiscanline" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: वास्तविक stereo से disparity, सतह और वृत्त की pose">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -834,7 +834,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_polarization_specular/01_raw_polarizer_mosaic.png"><img src="../../articles/assets/poc/poc_polarization_specular/story.en.gif" alt="polarization से film की चमक 90 % हटती है; इस रोशनी में एक fixed filter काफ़ी है (सिंथेटिक)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png">polarization से film की चमक 90 % हटती है; इस रोशनी में एक fixed filter काफ़ी है (सिंथेटिक)</a></div>
-<p class="vbrief">हर pixel पर polariser वाला camera चमकदार film के पीछे के label को diffuse और glare components में बाँटता है।</p>
+<p class="vbrief">हर pixel पर polariser वाला camera चमकदार film के पीछे के label को diffuse और glare components में बाँटता है। <button type="button" class="vq" data-ask="poc_polarization_specular" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: polarization से film की चमक 90 % हटती है; इस रोशनी में एक fixed filter काफ़ी है (सिंथेटिक)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -851,7 +851,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png"><img src="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png" alt="सोलर सेल की वास्तविक EL छवियाँ: मास्क के अंधेरे क्षेत्र पावर हानि के साथ चलते हैं, पूरे सेल का धुंधलापन नहीं" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png">सोलर सेल की वास्तविक EL छवियाँ: मास्क के अंधेरे क्षेत्र पावर हानि के साथ चलते हैं, पूरे सेल का धुंधलापन नहीं</a></div>
-<p class="vbrief">वास्तविक cells की सार्वजनिक EL images पर dark area की rank की तुलना I-V curves से मिले power loss की rank से हुई।</p>
+<p class="vbrief">वास्तविक cells की सार्वजनिक EL images पर dark area की rank की तुलना I-V curves से मिले power loss की rank से हुई। <button type="button" class="vq" data-ask="poc_solar_el_inspection" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: सोलर सेल की वास्तविक EL छवियाँ: मास्क के अंधेरे क्षेत्र पावर हानि के साथ चलते हैं, पूरे सेल का धुंधलापन नहीं">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -868,7 +868,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png"><img src="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png" alt="white-light interferometry से nanometre step (सिंथेटिक)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4">white-light interferometry से nanometre step (सिंथेटिक)</a></div>
-<p class="vbrief">synthetic scans पर उस step को वापस मापा गया जिसे white-light interferometer peak fringe contrast से पढ़ता है।</p>
+<p class="vbrief">synthetic scans पर उस step को वापस मापा गया जिसे white-light interferometer peak fringe contrast से पढ़ता है। <button type="button" class="vq" data-ask="poc_interferometry_step" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: white-light interferometry से nanometre step (सिंथेटिक)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -885,7 +885,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tdi_linescan/01_tdi_stages_defects.png"><img src="../../articles/assets/poc/poc_tdi_linescan/story.en.gif" alt="dark line पर TDI stages जोड़ने से हल्की खरोंच उभरती है (सिंथेटिक)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png">dark line पर TDI stages जोड़ने से हल्की खरोंच उभरती है (सिंथेटिक)</a></div>
-<p class="vbrief">चलती film या steel strip की image line sensor से ली जाती है।</p>
+<p class="vbrief">चलती film या steel strip की image line sensor से ली जाती है। <button type="button" class="vq" data-ask="poc_tdi_linescan" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: dark line पर TDI stages जोड़ने से हल्की खरोंच उभरती है (सिंथेटिक)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -904,7 +904,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><img src="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png" alt="रोशनी के cone का खुलाव तय करता है कि dent और scratch दिखें या नहीं (सिंथेटिक)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png">रोशनी के cone का खुलाव तय करता है कि dent और scratch दिखें या नहीं (सिंथेटिक)</a></div>
-<p class="vbrief">लगभग mirror जैसी metal पर हर light cone की चौड़ाई और axis उथले dents और hairline scratches को दिखा या छिपा सकती है।</p>
+<p class="vbrief">लगभग mirror जैसी metal पर हर light cone की चौड़ाई और axis उथले dents और hairline scratches को दिखा या छिपा सकती है। <button type="button" class="vq" data-ask="poc_illumination_cone_vs_na" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: रोशनी के cone का खुलाव तय करता है कि dent और scratch दिखें या नहीं (सिंथेटिक)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -921,7 +921,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4"><img src="../thumbs/poc_real_defect_floor.jpg" alt="noise समान होने पर भी वास्तविक backgrounds में कमजोर flaws की detection limit 2.03-3.47 गुना खराब है" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4">noise समान होने पर भी वास्तविक backgrounds में कमजोर flaws की detection limit 2.03-3.47 गुना खराब है</a></div>
-<p class="vbrief">inspection teams अक्सर flat field और noise वाली synthetic image से अनुमान लगाती हैं कि कितना कमजोर flaw पकड़ा जा सकता है।</p>
+<p class="vbrief">inspection teams अक्सर flat field और noise वाली synthetic image से अनुमान लगाती हैं कि कितना कमजोर flaw पकड़ा जा सकता है। <button type="button" class="vq" data-ask="poc_real_defect_floor" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: noise समान होने पर भी वास्तविक backgrounds में कमजोर flaws की detection limit 2.03-3.47 गुना खराब है">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -938,7 +938,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_mixed_case_depalletizing/01_overview_same_pattern.png"><img src="../../articles/assets/poc/poc_mixed_case_depalletizing/story.en.gif" alt="मिले-जुले cartons: depth step, V-groove या colour groove (simulation)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4">मिले-जुले cartons: depth step, V-groove या colour groove (simulation)</a></div>
-<p class="vbrief">simulated scenes में एक जैसे दिखने वाले cartons को ऊपर से मिले depth और colour से अलग कर उतारा जाता है।</p>
+<p class="vbrief">simulated scenes में एक जैसे दिखने वाले cartons को ऊपर से मिले depth और colour से अलग कर उतारा जाता है। <button type="button" class="vq" data-ask="poc_mixed_case_depalletizing" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: मिले-जुले cartons: depth step, V-groove या colour groove (simulation)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -955,7 +955,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tem_ctf_thon_rings/02_thon_rings_four_defoci.png"><img src="../../articles/assets/poc/poc_tem_ctf_thon_rings/story.en.gif" alt="असली TEM images से defocus, लेखकों के मान से 0.21 % के भीतर" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png">असली TEM images से defocus, लेखकों के मान से 0.21 % के भीतर</a></div>
-<p class="vbrief">transmission electron microscope में defocus बारीक detail के bright और dark संकेत को उलट देता है।</p>
+<p class="vbrief">transmission electron microscope में defocus बारीक detail के bright और dark संकेत को उलट देता है। <button type="button" class="vq" data-ask="poc_tem_ctf_thon_rings" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: असली TEM images से defocus, लेखकों के मान से 0.21 % के भीतर">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -974,7 +974,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><img src="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/story.en.gif" alt="ultrasonic echo phase से bonding-plane voids खोजना (simulation)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png">ultrasonic echo phase से bonding-plane voids खोजना (simulation)</a></div>
-<p class="vbrief">यह simulation scanning acoustic microscope से stacked chips के bonding plane में छोटे voids खोजता है।</p>
+<p class="vbrief">यह simulation scanning acoustic microscope से stacked chips के bonding plane में छोटे voids खोजता है। <button type="button" class="vq" data-ask="poc_sam_hybrid_bonding_voids" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: ultrasonic echo phase से bonding-plane voids खोजना (simulation)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -993,7 +993,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_lidar_terrain_change/01_geometry.png"><img src="../../articles/assets/poc/poc_lidar_terrain_change/story.en.gif" alt="दो समय का airborne LiDAR: offset हटाए बिना पूरा क्षेत्र खुदा दिखता है" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png">दो समय का airborne LiDAR: offset हटाए बिना पूरा क्षेत्र खुदा दिखता है</a></div>
-<p class="vbrief">एक park के दो वर्षों के सार्वजनिक airborne LiDAR को घटाने पर पूरा क्षेत्र धँसा और खुदा हुआ दिखता है।</p>
+<p class="vbrief">एक park के दो वर्षों के सार्वजनिक airborne LiDAR को घटाने पर पूरा क्षेत्र धँसा और खुदा हुआ दिखता है। <button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: दो समय का airborne LiDAR: offset हटाए बिना पूरा क्षेत्र खुदा दिखता है">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1012,7 +1012,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_moire_alignment/02_one_nm_steps.png"><img src="../../articles/assets/poc/poc_moire_alignment/story.en.gif" alt="दो अदृश्य gratings: moiré fringes से nm का खिसकाव (सिंथेटिक)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png">दो अदृश्य gratings: moiré fringes से nm का खिसकाव (सिंथेटिक)</a></div>
-<p class="vbrief">lithography में mask और wafer को nanometre precision से overlay करना होता है।</p>
+<p class="vbrief">lithography में mask और wafer को nanometre precision से overlay करना होता है। <button type="button" class="vq" data-ask="poc_moire_alignment" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: दो अदृश्य gratings: moiré fringes से nm का खिसकाव (सिंथेटिक)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1248,7 +1248,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ct_casting_sparse_views/01_slices.png"><img src="../../articles/assets/poc/poc_ct_casting_sparse_views/story.en.gif" alt="ढलाई के रिक्त स्थानों का CT: RMSE में सबसे अच्छा पुनर्निर्माण, कमी से मापे गए रिक्त आयतन में सबसे अच्छा नहीं था (32³ संश्लेषित; द्विआधारी आयतन में उलटा)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png">ढलाई के रिक्त स्थानों का CT: RMSE में सबसे अच्छा पुनर्निर्माण, कमी से मापे गए रिक्त आयतन में सबसे अच्छा नहीं था (32³ संश्लेषित; द्विआधारी आयतन में उलटा)</a></div>
-<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods.</p>
+<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods. <button type="button" class="vq" data-ask="poc_ct_casting_sparse_views" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: ढलाई के रिक्त स्थानों का CT: RMSE में सबसे अच्छा पुनर्निर्माण, कमी से मापे गए रिक्त आयतन में सबसे अच्छा नहीं था (32³ संश्लेषित; द्विआधारी आयतन में उलटा)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1267,7 +1267,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><img src="../../articles/assets/poc/poc_surface_defect_classifiers/story.en.gif" alt="प्रशिक्षित वर्गीकारकों से धातु सतह दोषों की छँटाई: घिसाई की धारियों के साथ की खरोंचें 4 में 3 छूटती हैं, अनदेखे गड्ढे 95 % अस्वीकृत" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png">प्रशिक्षित वर्गीकारकों से धातु सतह दोषों की छँटाई: घिसाई की धारियों के साथ की खरोंचें 4 में 3 छूटती हैं, अनदेखे गड्ढे 95 % अस्वीकृत</a></div>
-<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them.</p>
+<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them. <button type="button" class="vq" data-ask="poc_surface_defect_classifiers" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: प्रशिक्षित वर्गीकारकों से धातु सतह दोषों की छँटाई: घिसाई की धारियों के साथ की खरोंचें 4 में 3 छूटती हैं, अनदेखे गड्ढे 95 % अस्वीकृत">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1284,7 +1284,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_code_matching_breakdown/01_breakdown_occlusion.png"><img src="../../articles/assets/poc/poc_code_matching_breakdown/story.en.gif" alt="glare और occlusion झेलने वाली code matching" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif">glare और occlusion झेलने वाली code matching</a></div>
-<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out.</p>
+<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out. <button type="button" class="vq" data-ask="poc_code_matching_breakdown" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: glare और occlusion झेलने वाली code matching">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1303,7 +1303,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><img src="../../articles/assets/poc/poc_simcal_telecentric/story.en.gif" alt="एक असली telecentric image पर calibration, न मिलने वाली जगहें भी दिखाईं" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png">एक असली telecentric image पर calibration, न मिलने वाली जगहें भी दिखाईं</a></div>
-<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens.</p>
+<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens. <button type="button" class="vq" data-ask="poc_simcal_telecentric" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: एक असली telecentric image पर calibration, न मिलने वाली जगहें भी दिखाईं">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1320,7 +1320,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><img src="../../articles/assets/poc/poc_optics_drawings/story.en.gif" alt="optical calculation से सीधे setup और lens drawings" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png">optical calculation से सीधे setup और lens drawings</a></div>
-<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language.</p>
+<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language. <button type="button" class="vq" data-ask="poc_optics_drawings" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: optical calculation से सीधे setup और lens drawings">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1337,7 +1337,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif"><img src="../thumbs/poc_crack_width_timeseries.jpg" alt="crack का बढ़ना: pixel गिनने से rate 2.5 गुना ज़्यादा दिखता है" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif">crack का बढ़ना: pixel गिनने से rate 2.5 गुना ज़्यादा दिखता है</a></div>
-<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens.</p>
+<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens. <button type="button" class="vq" data-ask="poc_crack_width_timeseries" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: crack का बढ़ना: pixel गिनने से rate 2.5 गुना ज़्यादा दिखता है">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1354,7 +1354,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><img src="../../articles/assets/poc/poc_laser_line_speckle_floor/story.en.gif" alt="laser speckle light-section की height accuracy की निचली सीमा तय करता है" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png">laser speckle light-section की height accuracy की निचली सीमा तय करता है</a></div>
-<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line.</p>
+<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line. <button type="button" class="vq" data-ask="poc_laser_line_speckle_floor" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: laser speckle light-section की height accuracy की निचली सीमा तय करता है">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1371,7 +1371,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><img src="../../articles/assets/poc/poc_weld_bead_scan_angle/story.en.gif" alt="weld bead light section: angle बढ़ाने पर undercut अपनी ही छाया में छिपता है" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png">weld bead light section: angle बढ़ाने पर undercut अपनी ही छाया में छिपता है</a></div>
-<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely.</p>
+<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely. <button type="button" class="vq" data-ask="poc_weld_bead_scan_angle" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: weld bead light section: angle बढ़ाने पर undercut अपनी ही छाया में छिपता है">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1388,7 +1388,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png"><img src="../thumbs/poc_glyph_typo_detection.jpg" alt="बिना पढ़े sign के गलत अक्षर ढूँढना और ठीक करना" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png">बिना पढ़े sign के गलत अक्षर ढूँढना और ठीक करना</a></div>
-<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text.</p>
+<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text. <button type="button" class="vq" data-ask="poc_glyph_typo_detection" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: बिना पढ़े sign के गलत अक्षर ढूँढना और ठीक करना">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1405,7 +1405,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><img src="../../articles/assets/poc/poc_weed_rice_ratio/story.en.gif" alt="drone photos से धान के खेत में weedy rice का grade" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png">drone photos से धान के खेत में weedy rice का grade</a></div>
-<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop.</p>
+<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop. <button type="button" class="vq" data-ask="poc_weed_rice_ratio" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: drone photos से धान के खेत में weedy rice का grade">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1422,7 +1422,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_strain_history/01_speckle.png"><img src="../thumbs/poc_strain_history.jpg" alt="image correlation strain: पड़ोसी frames जोड़ने से error 31 गुना कम" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_strain_history/01_speckle.png">image correlation strain: पड़ोसी frames जोड़ने से error 31 गुना कम</a></div>
-<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches.</p>
+<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches. <button type="button" class="vq" data-ask="poc_strain_history" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: image correlation strain: पड़ोसी frames जोड़ने से error 31 गुना कम">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1439,7 +1439,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="9 inspection-device PoCs" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">9 inspection-device PoCs</a></div>
-<p class="vbrief">9 PoCs polarisation, white-light interferometry और OCT से शुरू होकर flash और lock-in thermography, dToF, light field तथा SEM/TEM से होते हुए real ground पर defects तक जाते हैं।</p>
+<p class="vbrief">9 PoCs polarisation, white-light interferometry और OCT से शुरू होकर flash और lock-in thermography, dToF, light field तथा SEM/TEM से होते हुए real ground पर defects तक जाते हैं। <button type="button" class="vq" data-ask="inspection_poc_reel" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: 9 inspection-device PoCs">?</button></p>
 <p class="vm"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">YouTube पर देखें</a></p>
 <details markdown="1">
 <summary>विवरण</summary>
@@ -1459,7 +1459,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><img src="../../articles/assets/poc/poc_caltab_chain_truth/story.en.gif" alt="वृत्त-चिह्न कैलिब्रेशन प्लेट शुरू से अंत तक: शोर के बिना भी fx 0.45 % हटता है, सीमा बाइनरी सेंट्रॉइड तय करता है" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png">वृत्त-चिह्न कैलिब्रेशन प्लेट शुरू से अंत तक: शोर के बिना भी fx 0.45 % हटता है, सीमा बाइनरी सेंट्रॉइड तय करता है</a></div>
-<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera.</p>
+<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera. <button type="button" class="vq" data-ask="poc_caltab_chain_truth" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: वृत्त-चिह्न कैलिब्रेशन प्लेट शुरू से अंत तक: शोर के बिना भी fx 0.45 % हटता है, सीमा बाइनरी सेंट्रॉइड तय करता है">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1476,7 +1476,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><img src="../../articles/assets/poc/poc_real_stereo_depth/story.en.gif" alt="असली stereo: disparity range कम हो तो पूरा foreground गलत" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png">असली stereo: disparity range कम हो तो पूरा foreground गलत</a></div>
-<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement.</p>
+<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement. <button type="button" class="vq" data-ask="poc_real_stereo_depth" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: असली stereo: disparity range कम हो तो पूरा foreground गलत">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1493,7 +1493,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4"><img src="../thumbs/poc_stockpile_volume.jpg" alt="stockpile volume: न दिखने वाली ज़मीन और पीछे की सतह error तय करती हैं" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4">stockpile volume: न दिखने वाली ज़मीन और पीछे की सतह error तय करती हैं</a></div>
-<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume.</p>
+<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume. <button type="button" class="vq" data-ask="poc_stockpile_volume" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: stockpile volume: न दिखने वाली ज़मीन और पीछे की सतह error तय करती हैं">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1510,7 +1510,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/anatomical_hand_hero.png"><img src="../thumbs/anatomical_hand.jpg" alt="वास्तविक शरीररचना से मिले meshes से बना हाथ का कंकाल" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/anatomical_hand_hero.png">वास्तविक शरीररचना से मिले meshes से बना हाथ का कंकाल</a></div>
-<p class="vbrief">यह उदाहरण MyoSuite के वास्तविक शरीररचना-आधारित bone meshes को MJCF tree से जोड़कर Fullseye <code>render_beauty</code> से बनाता है।</p>
+<p class="vbrief">यह उदाहरण MyoSuite के वास्तविक शरीररचना-आधारित bone meshes को MJCF tree से जोड़कर Fullseye <code>render_beauty</code> से बनाता है। <button type="button" class="vq" data-ask="anatomical_hand" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: वास्तविक शरीररचना से मिले meshes से बना हाथ का कंकाल">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1527,7 +1527,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/science_dino_terrain.png"><img src="../thumbs/science_dino_three_views.jpg" alt="Triceratops कंकाल नमूने को तीन तरह से देखना" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/science_dino_terrain.png">Triceratops कंकाल नमूने को तीन तरह से देखना</a></div>
-<p class="vbrief">Triceratops कंकाल नमूने का वास्तविक scan तीन तरह से दिखता है: X-ray जैसा projection, elevation map और silhouette से निकला skeleton।</p>
+<p class="vbrief">Triceratops कंकाल नमूने का वास्तविक scan तीन तरह से दिखता है: X-ray जैसा projection, elevation map और silhouette से निकला skeleton। <button type="button" class="vq" data-ask="science_dino_three_views" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: Triceratops कंकाल नमूने को तीन तरह से देखना">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1551,7 +1551,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><img src="../../articles/assets/poc/poc_weld_radiograph_porosity/story.en.gif" alt="weld X-ray में pores: fixed threshold cap के किनारे को भी गिन लेता है" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png">weld X-ray में pores: fixed threshold cap के किनारे को भी गिन लेता है</a></div>
-<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade.</p>
+<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade. <button type="button" class="vq" data-ask="poc_weld_radiograph_porosity" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: weld X-ray में pores: fixed threshold cap के किनारे को भी गिन लेता है">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1570,7 +1570,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png"><img src="../thumbs/poc_am_thermal_to_ct.jpg" alt="metal AM part के असली CT पर नीचे की ओर वाली सतह का खुरदरापन" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png">metal AM part के असली CT पर नीचे की ओर वाली सतह का खुरदरापन</a></div>
-<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices.</p>
+<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices. <button type="button" class="vq" data-ask="poc_am_thermal_to_ct" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: metal AM part के असली CT पर नीचे की ओर वाली सतह का खुरदरापन">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1589,7 +1589,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sem_tem_same_particle/02_same_specimen_sem_tem.png"><img src="../../articles/assets/poc/poc_sem_tem_same_particle/story.en.gif" alt="वही कण, SEM और TEM में size कुछ nm अलग" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif">वही कण, SEM और TEM में size कुछ nm अलग</a></div>
-<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image.</p>
+<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image. <button type="button" class="vq" data-ask="poc_sem_tem_same_particle" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: वही कण, SEM और TEM में size कुछ nm अलग">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1608,7 +1608,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif"><img src="../thumbs/poc_pegsim_insertion.jpg" alt="wrist camera से peg को छेद पर लाकर डालना (12 / 12 सफल)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif">wrist camera से peg को छेद पर लाकर डालना (12 / 12 सफल)</a></div>
-<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg.</p>
+<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg. <button type="button" class="vq" data-ask="poc_pegsim_insertion" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: wrist camera से peg को छेद पर लाकर डालना (12 / 12 सफल)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1625,7 +1625,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Go2 depth से footholds चुनकर 5-stage पहाड़ी रास्ते पर चलता है" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">Go2 depth से footholds चुनकर 5-stage पहाड़ी रास्ते पर चलता है</a></div>
-<p class="vbrief">MuJoCo में Go2 ऐसे 5-stage पहाड़ी रास्ते की stage 1–4 से गुजरता है जो आगे जाकर कठिन होता जाता है, लेकिन stage 5 में foothold चुनने पर भी सभी 6 variants गिर गए।</p>
+<p class="vbrief">MuJoCo में Go2 ऐसे 5-stage पहाड़ी रास्ते की stage 1–4 से गुजरता है जो आगे जाकर कठिन होता जाता है, लेकिन stage 5 में foothold चुनने पर भी सभी 6 variants गिर गए। <button type="button" class="vq" data-ask="go2_trail_footholds" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: Go2 depth से footholds चुनकर 5-stage पहाड़ी रास्ते पर चलता है">?</button></p>
 <p class="vm"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">YouTube पर देखें</a></p>
 <details markdown="1">
 <summary>विवरण</summary>
@@ -1645,7 +1645,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="G1 घुमावदार पहाड़ी सड़क चढ़ता है" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">G1 घुमावदार पहाड़ी सड़क चढ़ता है</a></div>
-<p class="vbrief">MuJoCo में G1 head depth camera से slope और footholds पढ़ते हुए public elevation data पर बनाई गई 5-stage घुमावदार सड़क चढ़ता है।</p>
+<p class="vbrief">MuJoCo में G1 head depth camera से slope और footholds पढ़ते हुए public elevation data पर बनाई गई 5-stage घुमावदार सड़क चढ़ता है। <button type="button" class="vq" data-ask="g1_iroha_climb" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: G1 घुमावदार पहाड़ी सड़क चढ़ता है">?</button></p>
 <p class="vm"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">YouTube पर देखें</a></p>
 <details markdown="1">
 <summary>विवरण</summary>
@@ -1665,7 +1665,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="धुंध में hairpin मोड़ (CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">धुंध में hairpin मोड़ (CARLA)</a></div>
-<p class="vbrief">Fullseye CARLA के simulated camera और LiDAR को पढ़ता है, और rules धुंध भरी पहाड़ी सड़क पर चढ़ाई के लिए steering और speed तय करते हैं।</p>
+<p class="vbrief">Fullseye CARLA के simulated camera और LiDAR को पढ़ता है, और rules धुंध भरी पहाड़ी सड़क पर चढ़ाई के लिए steering और speed तय करते हैं। <button type="button" class="vq" data-ask="carla_iroha_haze" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: धुंध में hairpin मोड़ (CARLA)">?</button></p>
 <p class="vm"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">YouTube पर देखें</a></p>
 <details markdown="1">
 <summary>विवरण</summary>
@@ -1683,7 +1683,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="हर driving part से पहले और बाद (9 chapters)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">हर driving part से पहले और बाद (9 chapters)</a></div>
-<p class="vbrief">एक लंबे video का अंश, जो समय के क्रम में 9 chapters में दिखाता है कि 2026-09-28 से 2026-11-05 तक Fullseye के driving parts (सभी rule-based) किन scenes में जोड़े गए।</p>
+<p class="vbrief">एक लंबे video का अंश, जो समय के क्रम में 9 chapters में दिखाता है कि 2026-09-28 से 2026-11-05 तक Fullseye के driving parts (सभी rule-based) किन scenes में जोड़े गए। <button type="button" class="vq" data-ask="driving_evolution" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: हर driving part से पहले और बाद (9 chapters)">?</button></p>
 <p class="vm"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">YouTube पर देखें</a></p>
 <details markdown="1">
 <summary>विवरण</summary>
@@ -1701,7 +1701,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="Ginza की car camera से signal, गाड़ियाँ और दूरी पढ़ना (CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">Ginza की car camera से signal, गाड़ियाँ और दूरी पढ़ना (CARLA)</a></div>
-<p class="vbrief">CARLA के अंदर Ginza की Chuo-dori पर चलती गाड़ी की camera image और depth से ही Fullseye signal के रंग, गाड़ियाँ और उनकी दूरी पढ़ता है।</p>
+<p class="vbrief">CARLA के अंदर Ginza की Chuo-dori पर चलती गाड़ी की camera image और depth से ही Fullseye signal के रंग, गाड़ियाँ और उनकी दूरी पढ़ता है। <button type="button" class="vq" data-ask="carla_ginza_perception" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: Ginza की car camera से signal, गाड़ियाँ और दूरी पढ़ना (CARLA)">?</button></p>
 <p class="vm"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">YouTube पर देखें</a></p>
 <details markdown="1">
 <summary>विवरण</summary>
@@ -1721,7 +1721,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/media/evis_bean_track_fullseye.mp4"><img src="../thumbs/evis_bean_track.jpg" alt="chopstick-tip camera bean को नज़र में रखता है (simulator)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_bean_track_fullseye.mp4">chopstick-tip camera bean को नज़र में रखता है (simulator)</a></div>
-<p class="vbrief">simulator में chopstick की नोक पर लगे camera के video से Fullseye bean को खोए बिना track करता है।</p>
+<p class="vbrief">simulator में chopstick की नोक पर लगे camera के video से Fullseye bean को खोए बिना track करता है। <button type="button" class="vq" data-ask="evis_bean_track" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: chopstick-tip camera bean को नज़र में रखता है (simulator)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1738,7 +1738,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a class="vcard-media" href="../../articles/assets/media/evis_stereo_fullseye.mp4"><img src="../thumbs/evis_stereo_depth.jpg" alt="stereo आँखों से bean तक की दूरी (simulator)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_stereo_fullseye.mp4">stereo आँखों से bean तक की दूरी (simulator)</a></div>
-<p class="vbrief">simulator के अंदर एक musculoskeletal humanoid अपनी दोनों आँखों के camera से chopstick की नोक पर रखे bean तक की दूरी मापता है।</p>
+<p class="vbrief">simulator के अंदर एक musculoskeletal humanoid अपनी दोनों आँखों के camera से chopstick की नोक पर रखे bean तक की दूरी मापता है। <button type="button" class="vq" data-ask="evis_stereo_depth" title="इस प्रदर्शन के बारे में AI से पूछें" aria-label="इस प्रदर्शन के बारे में AI से पूछें: stereo आँखों से bean तक की दूरी (simulator)">?</button></p>
 <details markdown="1">
 <summary>विवरण</summary>
 
@@ -1760,7 +1760,10 @@ body{padding-bottom:72px}
 .vask>summary svg{display:block}
 .vask-p{position:absolute;right:0;bottom:58px;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 86px);overflow-y:auto;box-sizing:border-box;border:1px solid #d0d7de;border-radius:8px;padding:10px 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
 .vask-p p{margin:0 0 6px}
+.vask-p [hidden]{display:none}
 .vask-p textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.vask-p .vask-c{padding:6px 8px;border-radius:6px;background:#f6f8fa}
+.vask-c button{float:right;width:22px;height:22px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
 .vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
@@ -1770,14 +1773,18 @@ body{padding-bottom:72px}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
 .vask-p .vask-e{color:#9a6700}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
-@media print{.vask{display:none}}
+.vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
+.vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
+.vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+@media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="इमेज प्रोसेसिंग लाइब्रेरी Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye) से नीचे दिया गया काम कैसे किया जा सकता है, बताइए।&#10;काम: {q}&#10;&#10;उपयोग के अनुसार बनी सूची https://furuse.work/CAPABILITIES.en.html और ऑपरेटर सूची https://furuse.work/ops/INDEX.hi.html पढ़ें और केवल उन्हीं के आधार पर उत्तर दें: (1) कौन-से ऑपरेटर किस क्रम में, (2) सीमाएँ और सावधानियाँ, (3) जिन पन्नों का उपयोग किया उनके URL। जो दस्तावेज़ों में नहीं है उसके लिए कहें कि &#x27;दस्तावेज़ों में नहीं है&#x27;; ऑपरेटर के नाम गढ़ें नहीं। हिंदी में उत्तर दें।" data-empty="पहले लिखें कि आप क्या करना चाहते हैं।" data-copied="प्रश्न कॉपी हो गया। खुले हुए AI सहायक में प्रश्न न दिखे तो पेस्ट करें।" data-failed="कॉपी नहीं हो सका। नीचे का पाठ चुनकर कॉपी करें।">
+<details class="vask" id="vask" data-prompt="इमेज प्रोसेसिंग लाइब्रेरी Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye) से नीचे दिया गया काम कैसे किया जा सकता है, बताइए।&#10;काम: {q}&#10;&#10;उपयोग के अनुसार बनी सूची https://furuse.work/CAPABILITIES.en.html और ऑपरेटर सूची https://furuse.work/ops/INDEX.hi.html पढ़ें और केवल उन्हीं के आधार पर उत्तर दें: (1) कौन-से ऑपरेटर किस क्रम में, (2) सीमाएँ और सावधानियाँ, (3) जिन पन्नों का उपयोग किया उनके URL। जो दस्तावेज़ों में नहीं है उसके लिए कहें कि &#x27;दस्तावेज़ों में नहीं है&#x27;; ऑपरेटर के नाम गढ़ें नहीं। हिंदी में उत्तर दें। यदि आप ये पन्ने नहीं खोल सकते और नीचे सूची की प्रति भी नहीं है, तो अनुमान न लगाएँ; कहें कि पन्ने पढ़े नहीं जा सके।" data-empty="पहले लिखें कि आप क्या करना चाहते हैं।" data-copied="प्रश्न कॉपी हो गया। यदि खुले हुए AI सहायक में प्रश्न न दिखे, या वह कहे कि पन्ने नहीं पढ़ सकता, तो इसे पेस्ट करें।" data-failed="कॉपी नहीं हो सका। नीचे का पाठ चुनकर कॉपी करें।" data-poc-prompt="इमेज प्रोसेसिंग लाइब्रेरी Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye) के प्रदर्शन &quot;{label}&quot; के बारे में बताइए।&#10;प्रश्न: {q}&#10;&#10;नीचे इस प्रदर्शन का project का अपना विवरण है, प्रदर्शन-सूची से (अंग्रेज़ी में, पूरा पाठ: {url})।&#10;---&#10;{note}&#10;---&#10;केवल इस विवरण और इसमें दिए लिंक वाले पन्नों के आधार पर उत्तर दें। जो विवरण में नहीं है उसके लिए कहें कि &#x27;विवरण में नहीं है&#x27;; संख्याएँ या ऑपरेटर के नाम गढ़ें नहीं। ऐसे शब्दों में समझाएँ जो गैर-विशेषज्ञ भी समझ सके, और हिंदी में उत्तर दें।" data-poc-q="यह प्रदर्शन क्या करता है और इससे क्या पता चलता है? इसकी सीमाएँ भी बताइए।" data-poc-ph="उदाहरण: इस विधि की सीमाएँ क्या हैं? क्या यह दूसरी सामग्री पर भी चलती है?" data-poc-none="(पूरा विवरण ऊपर दिए URL पर है)" data-index="नीचे उपयोग के अनुसार बनी सूची की प्रति है (अंग्रेज़ी में, हर पंक्ति में एक क्षमता: क्रम से ऑपरेटर / उदाहरण स्क्रिप्ट)। यदि ऊपर के URL नहीं खुलते, तो केवल इसी प्रति के आधार पर उत्तर दें।" data-poc-cut="(विवरण यहाँ कटा है; बाकी ऊपर दिए URL के पूरे पाठ में है)" data-wait="विवरण लोड हो रहा है। थोड़ा रुककर फिर दबाएँ।" data-nonote="विवरण लोड नहीं हो सका। प्रश्न में केवल उसका URL है।">
 <summary title="AI से पूछें" aria-label="AI से पूछें"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>AI से पूछें</b></p>
-<p>जो निरीक्षण या मापन करना है वह लिखें। आपका अपना AI सहायक (Perplexity, ChatGPT आदि) Fullseye के दस्तावेज़ पढ़कर ऑपरेटरों का क्रम सुझाएगा।</p>
+<p id="vask-lead">जो निरीक्षण या मापन करना है वह लिखें। आपका अपना AI सहायक (Perplexity, ChatGPT आदि) Fullseye के दस्तावेज़ पढ़कर ऑपरेटरों का क्रम सुझाएगा।</p>
+<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="प्रदर्शन का चयन हटाएँ" aria-label="प्रदर्शन का चयन हटाएँ">&#215;</button><b id="vask-poc-name"></b><br>इस प्रदर्शन के बारे में अपने AI सहायक से पूछ सकते हैं। खाली छोड़ने पर सारांश पूछा जाएगा।</p>
 <textarea id="vask-q" rows="3" maxlength="300" placeholder="उदाहरण: चमकदार धातु के पुर्ज़े पर बारीक खरोंच ढूँढनी है" aria-label="आप क्या करना चाहते हैं"></textarea>
 <p class="vask-k" id="vask-ai-label">किस AI से पूछें</p>
 <div class="vask-s" role="radiogroup" aria-labelledby="vask-ai-label"><label><input type="radio" name="vask-ai" value="pplx" checked> Perplexity</label><label><input type="radio" name="vask-ai" value="gpt"> ChatGPT</label><label><input type="radio" name="vask-ai" value="claude"> Claude</label></div>
@@ -1793,17 +1800,54 @@ body{padding-bottom:72px}
   var box = document.getElementById("vask");
   if (!box) { return; }
   var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
-  var go = document.getElementById("vask-go");
+  var go = document.getElementById("vask-go"), lead = document.getElementById("vask-lead");
+  var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
   var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
+  var NOTES = "../ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "en";
+  var URL_Q = 150, POC_Q = 100, ROOM = 5200;
+  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
   }
-  function text(max) {
+  function size(s) { try { return encodeURIComponent(s).length; } catch (e) { return Infinity; } }
+  function enc(s) { try { return encodeURIComponent(s); } catch (e) { return encodeURIComponent(s.replace(/[\uD800-\uDFFF]/g, "")); } }
+  function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
+  function load(name) {
+    if (typeof fetch !== "function") { return Promise.resolve(""); }
+    return fetch(NOTES + name + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (s) { return s; }, function () { return ""; });
+  }
+  function wantIndex() {
+    if (wanted) { return; }
+    wanted = true;
+    load("capabilities").then(function (s) { INDEX = s.trim(); if (!INDEX) { wanted = false; } });
+  }
+  function text(forUrl) {
     var t = (q.value || "").replace(/\s+/g, " ").trim();
-    if (!t) { return ""; }
-    if (max && t.length > max) { t = t.slice(0, max).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
-    return box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+    var lim = poc ? POC_Q : URL_Q;
+    if (forUrl && t.length > lim) { t = t.slice(0, lim).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
+    if (!poc) {
+      if (!t) { return ""; }
+      var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+      return !forUrl && INDEX ? g + "\n\n" + box.getAttribute("data-index") + "\n" + INDEX : g;
+    }
+    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
+    var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
+    var s = fill(tpl, v), lo = 0, hi = note.length, mid, part, at;
+    var cut = "\n" + (box.getAttribute("data-poc-cut") || "\u2026");
+    if (!forUrl || size(s) <= ROOM) { return s; }
+    while (lo < hi) {
+      mid = (lo + hi + 1) >> 1;
+      v.note = note.slice(0, mid) + cut;
+      if (size(fill(tpl, v)) <= ROOM) { lo = mid; } else { hi = mid - 1; }
+    }
+    // Never cut mid-sentence (a dropped negation or half a number changes the meaning): back up to a sentence end and say it was cut.
+    part = note.slice(0, lo);
+    at = Math.max(part.lastIndexOf("\u3002"), part.lastIndexOf("\n"), part.lastIndexOf(". "));
+    if (at > 60) { part = part.slice(0, at + 1); }
+    v.note = part.replace(/\s+$/, "") + cut;
+    return fill(tpl, v);
   }
   function say(key) {
     msg.textContent = key ? (box.getAttribute("data-" + key) || "") : "";
@@ -1819,7 +1863,7 @@ body{padding-bottom:72px}
   }
   function copy(s) {
     var done = function (ok) {
-      say(ok ? "copied" : "failed");
+      say(ok ? (poc && !poc.note ? "nonote" : "copied") : "failed");
       out.hidden = ok;
       if (!ok) { out.value = s; out.focus(); out.select(); }
       return ok;
@@ -1830,9 +1874,20 @@ body{padding-bottom:72px}
     return Promise.resolve(done(legacy(s)));
   }
   function need(ev) {
-    var s = text(0);
+    // Pressed before the description arrived: do not hand over a question without it; ask the visitor to wait.
+    if (poc && poc.loading) { if (ev) { ev.preventDefault(); } say("wait"); return ""; }
+    var s = text(false);
     if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
     return s;
+  }
+  function setPoc(p) {
+    poc = p;
+    if (pocRow) { pocRow.hidden = !p; }
+    if (lead) { lead.hidden = !!p; }
+    if (pocName) { pocName.textContent = p ? p.label : ""; }
+    q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
+    say(""); out.hidden = true; go.href = chosen()[0];
+    if (!p && box.open) { wantIndex(); }
   }
   document.getElementById("vask-copy").addEventListener("click", function () {
     var s = need(null);
@@ -1841,11 +1896,28 @@ body{padding-bottom:72px}
   go.addEventListener("click", function (ev) {
     var s = need(ev), row = chosen();
     if (!s) { go.href = row[0]; return; }
-    go.href = row[1] ? row[1] + encodeURIComponent(text(200)) : row[0];
+    go.href = row[1] ? row[1] + enc(text(true)) : row[0];
     copy(s);
   });
+  if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button.vq") : null;
+    if (!b) { return; }
+    var id = b.getAttribute("data-ask") || "";
+    if (!/^[a-z0-9_]+$/.test(id)) { return; }
+    var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
+    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    setPoc(p);
+    box.open = true;
+    q.focus();
+    load(id).then(function (s) {
+      p.note = s.split("\n---\n")[0].trim();
+      p.loading = false;
+      if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
+    });
+  });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
-  box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });
+  box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || !box.open) { return; }
     box.open = false;

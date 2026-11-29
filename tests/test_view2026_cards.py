@@ -34,6 +34,7 @@ def _visible(fragment: str) -> str:
     """タグ・属性・折りたたみの中身を除いた、目に見える文字。"""
     fragment = re.sub(r"<details>.*?</details>", "", fragment, flags=re.S)
     fragment = re.sub(r"<(style|script)\b.*?</\1>", "", fragment, flags=re.S)
+    fragment = re.sub(r' ?<button type="button" class="vq"[^>]*>\?</button>', "", fragment)   # 小さな「?」は絵の印
     return html.unescape(re.sub(r"<[^>]+>", "", fragment)).strip()
 
 
