@@ -231,7 +231,7 @@ Der Fokus-Stacking-PoC läuft etwa 20 Sekunden und gibt seine Zahlen gegen Groun
 @media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="Wie kann ich die folgende Aufgabe mit der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye) angehen?&#10;Aufgabe: {q}&#10;&#10;Lies den Anwendungsindex https://furuse.work/CAPABILITIES.en.html und den Operatorindex https://furuse.work/ops/INDEX.de.html und antworte nur auf dieser Grundlage: (1) welche Operatoren in welcher Reihenfolge, (2) Grenzen und Hinweise, (3) die URLs der verwendeten Seiten. Wenn die Dokumentation etwas nicht abdeckt, sag das; erfinde keine Operatornamen. Antworte auf Deutsch." data-empty="Bitte zuerst die Aufgabe beschreiben." data-copied="Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint, bitte einfügen." data-failed="Kopieren nicht möglich. Bitte den Text unten markieren und kopieren." data-poc-prompt="Ich habe eine Frage zum Exponat „{label}“ der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye).&#10;Frage: {q}&#10;&#10;Unten steht die vom Autor geprüfte Beschreibung dieses Exponats (englisch, Volltext: {url}).&#10;---&#10;{note}&#10;---&#10;Antworte nur auf Grundlage dieser Beschreibung und der darin verlinkten Seiten. Wenn etwas nicht in der Beschreibung steht, sag das; erfinde keine Zahlen oder Operatornamen. Erkläre es für Nichtfachleute verständlich und antworte auf Deutsch." data-poc-q="Was macht dieses Exponat und was zeigt es? Bitte auch die Grenzen erklären." data-poc-ph="Beispiel: Wo liegen die Grenzen dieser Methode? Funktioniert sie bei anderen Materialien?" data-poc-none="(die vollständige Beschreibung steht unter der URL oben)">
+<details class="vask" id="vask" data-prompt="Wie kann ich die folgende Aufgabe mit der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye) angehen?&#10;Aufgabe: {q}&#10;&#10;Lies den Anwendungsindex https://furuse.work/CAPABILITIES.en.html und den Operatorindex https://furuse.work/ops/INDEX.de.html und antworte nur auf dieser Grundlage: (1) welche Operatoren in welcher Reihenfolge, (2) Grenzen und Hinweise, (3) die URLs der verwendeten Seiten. Wenn die Dokumentation etwas nicht abdeckt, sag das; erfinde keine Operatornamen. Antworte auf Deutsch. Wenn du diese Seiten nicht öffnen kannst und unten keine Kopie des Index steht, rate nicht, sondern sag, dass du sie nicht lesen kannst." data-empty="Bitte zuerst die Aufgabe beschreiben." data-copied="Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint oder er die Seiten nicht lesen kann, bitte einfügen." data-failed="Kopieren nicht möglich. Bitte den Text unten markieren und kopieren." data-poc-prompt="Ich habe eine Frage zum Exponat „{label}“ der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye).&#10;Frage: {q}&#10;&#10;Unten steht die vom Autor geprüfte Beschreibung dieses Exponats (englisch, Volltext: {url}).&#10;---&#10;{note}&#10;---&#10;Antworte nur auf Grundlage dieser Beschreibung und der darin verlinkten Seiten. Wenn etwas nicht in der Beschreibung steht, sag das; erfinde keine Zahlen oder Operatornamen. Erkläre es für Nichtfachleute verständlich und antworte auf Deutsch." data-poc-q="Was macht dieses Exponat und was zeigt es? Bitte auch die Grenzen erklären." data-poc-ph="Beispiel: Wo liegen die Grenzen dieser Methode? Funktioniert sie bei anderen Materialien?" data-poc-none="(die vollständige Beschreibung steht unter der URL oben)" data-index="Unten steht eine Kopie des Anwendungsindex (englisch, eine Zeile pro Fähigkeit: Operatoren in Reihenfolge / Beispielskripte). Wenn du die URLs oben nicht öffnen kannst, antworte nur auf Grundlage dieser Kopie.">
 <summary title="Eine KI fragen" aria-label="Eine KI fragen"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>Eine KI fragen</b></p>
@@ -256,25 +256,40 @@ Der Fokus-Stacking-PoC läuft etwa 20 Sekunden und gibt seine Zahlen gegen Groun
   var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
   var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
   var NOTES = "../ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "en";
-  var PH = q.getAttribute("placeholder") || "", poc = null;
+  var URL_Q = 200, ROOM = 5200;
+  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
   }
   function size(s) { try { return encodeURIComponent(s).length; } catch (e) { return Infinity; } }
   function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
-  function text(max, room) {
+  function load(name) {
+    if (typeof fetch !== "function") { return Promise.resolve(""); }
+    return fetch(NOTES + name + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (s) { return s; }, function () { return ""; });
+  }
+  function wantIndex() {
+    if (wanted) { return; }
+    wanted = true;
+    load("capabilities").then(function (s) { INDEX = s.trim(); if (!INDEX) { wanted = false; } });
+  }
+  function text(forUrl) {
     var t = (q.value || "").replace(/\s+/g, " ").trim();
-    if (max && t.length > max) { t = t.slice(0, max).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
-    if (!poc) { return t ? box.getAttribute("data-prompt").replace("{q}", function () { return t; }) : ""; }
+    if (forUrl && t.length > URL_Q) { t = t.slice(0, URL_Q).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
+    if (!poc) {
+      if (!t) { return ""; }
+      var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+      return !forUrl && INDEX ? g + "\n\n" + box.getAttribute("data-index") + "\n" + INDEX : g;
+    }
     var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
     var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
     var s = fill(tpl, v), lo = 0, hi = note.length, mid;
-    if (!room || size(s) <= room) { return s; }
+    if (!forUrl || size(s) <= ROOM) { return s; }
     while (lo < hi) {
       mid = (lo + hi + 1) >> 1;
       v.note = note.slice(0, mid) + "\u2026";
-      if (size(fill(tpl, v)) <= room) { lo = mid; } else { hi = mid - 1; }
+      if (size(fill(tpl, v)) <= ROOM) { lo = mid; } else { hi = mid - 1; }
     }
     v.note = note.slice(0, lo) + "\u2026";
     return fill(tpl, v);
@@ -301,7 +316,7 @@ Der Fokus-Stacking-PoC läuft etwa 20 Sekunden und gibt seine Zahlen gegen Groun
     return Promise.resolve(done(legacy(s)));
   }
   function need(ev) {
-    var s = text(0, 0);
+    var s = text(false);
     if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
     return s;
   }
@@ -312,6 +327,7 @@ Der Fokus-Stacking-PoC läuft etwa 20 Sekunden und gibt seine Zahlen gegen Groun
     if (pocName) { pocName.textContent = p ? p.label : ""; }
     q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
     say(""); out.hidden = true; go.href = chosen()[0];
+    if (!p && box.open) { wantIndex(); }
   }
   document.getElementById("vask-copy").addEventListener("click", function () {
     var s = need(null);
@@ -320,7 +336,7 @@ Der Fokus-Stacking-PoC läuft etwa 20 Sekunden und gibt seine Zahlen gegen Groun
   go.addEventListener("click", function (ev) {
     var s = need(ev), row = chosen();
     if (!s) { go.href = row[0]; return; }
-    go.href = row[1] ? row[1] + encodeURIComponent(text(200, 5200)) : row[0];
+    go.href = row[1] ? row[1] + encodeURIComponent(text(true)) : row[0];
     copy(s);
   });
   if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
@@ -334,13 +350,10 @@ Der Fokus-Stacking-PoC läuft etwa 20 Sekunden und gibt seine Zahlen gegen Groun
     setPoc(p);
     box.open = true;
     q.focus();
-    if (typeof fetch === "function") {
-      fetch(NOTES + id + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
-        .then(function (s) { p.note = s.split("\n---\n")[0].trim(); }, function () { p.note = ""; });
-    }
+    load(id).then(function (s) { p.note = s.split("\n---\n")[0].trim(); });
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
-  box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });
+  box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && box.open) { box.open = false; } });
 })();
 </script>

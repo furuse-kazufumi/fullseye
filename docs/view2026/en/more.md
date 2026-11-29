@@ -1855,7 +1855,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
 @media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="How can I approach the following task with Fullseye, an image-processing library (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)?&#10;Task: {q}&#10;&#10;Read the capability index https://furuse.work/CAPABILITIES.en.html and the operator index https://furuse.work/ops/INDEX.en.html, and answer only from what they say: (1) which operators to chain, in order, (2) limits and caveats, (3) the URLs of the pages you used. If the docs do not cover it, say so; do not invent operator names. Answer in English." data-empty="Write what you want to do first." data-copied="Question copied. If the assistant that opened does not show it, paste it in." data-failed="Could not copy. Select the text below and copy it." data-poc-prompt="I have a question about the exhibit &quot;{label}&quot; of Fullseye, an image-processing library (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye).&#10;Question: {q}&#10;&#10;Below is the author&#x27;s verified description of this exhibit (full text: {url}).&#10;---&#10;{note}&#10;---&#10;Answer only from this description and the pages it links to. If something is not in the description, say so; do not invent numbers or operator names. Use plain words a non-specialist can follow, and answer in English." data-poc-q="What does this exhibit do, and what does it show? Please explain its limits too." data-poc-ph="Example: what are the limits of this method? Does it work on other materials?" data-poc-none="(the full description is at the URL above)">
+<details class="vask" id="vask" data-prompt="How can I approach the following task with Fullseye, an image-processing library (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)?&#10;Task: {q}&#10;&#10;Read the capability index https://furuse.work/CAPABILITIES.en.html and the operator index https://furuse.work/ops/INDEX.en.html, and answer only from what they say: (1) which operators to chain, in order, (2) limits and caveats, (3) the URLs of the pages you used. If the docs do not cover it, say so; do not invent operator names. Answer in English. If you cannot open these pages and no copy of the index is pasted below, say that you cannot read them instead of guessing." data-empty="Write what you want to do first." data-copied="Question copied. If the assistant that opened does not show it, or says it cannot read the pages, paste it in." data-failed="Could not copy. Select the text below and copy it." data-poc-prompt="I have a question about the exhibit &quot;{label}&quot; of Fullseye, an image-processing library (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye).&#10;Question: {q}&#10;&#10;Below is the author&#x27;s verified description of this exhibit (full text: {url}).&#10;---&#10;{note}&#10;---&#10;Answer only from this description and the pages it links to. If something is not in the description, say so; do not invent numbers or operator names. Use plain words a non-specialist can follow, and answer in English." data-poc-q="What does this exhibit do, and what does it show? Please explain its limits too." data-poc-ph="Example: what are the limits of this method? Does it work on other materials?" data-poc-none="(the full description is at the URL above)" data-index="Below is a copy of the capability index (one line per capability: operators in order / example scripts). If you cannot open the URLs above, answer from this copy only.">
 <summary title="Ask an AI" aria-label="Ask an AI"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>Ask an AI</b></p>
@@ -1880,25 +1880,40 @@ Every number is measured against ground truth the PoC planted itself (closed for
   var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
   var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
   var NOTES = "../ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "en";
-  var PH = q.getAttribute("placeholder") || "", poc = null;
+  var URL_Q = 200, ROOM = 5200;
+  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
   }
   function size(s) { try { return encodeURIComponent(s).length; } catch (e) { return Infinity; } }
   function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
-  function text(max, room) {
+  function load(name) {
+    if (typeof fetch !== "function") { return Promise.resolve(""); }
+    return fetch(NOTES + name + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (s) { return s; }, function () { return ""; });
+  }
+  function wantIndex() {
+    if (wanted) { return; }
+    wanted = true;
+    load("capabilities").then(function (s) { INDEX = s.trim(); if (!INDEX) { wanted = false; } });
+  }
+  function text(forUrl) {
     var t = (q.value || "").replace(/\s+/g, " ").trim();
-    if (max && t.length > max) { t = t.slice(0, max).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
-    if (!poc) { return t ? box.getAttribute("data-prompt").replace("{q}", function () { return t; }) : ""; }
+    if (forUrl && t.length > URL_Q) { t = t.slice(0, URL_Q).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
+    if (!poc) {
+      if (!t) { return ""; }
+      var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+      return !forUrl && INDEX ? g + "\n\n" + box.getAttribute("data-index") + "\n" + INDEX : g;
+    }
     var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
     var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
     var s = fill(tpl, v), lo = 0, hi = note.length, mid;
-    if (!room || size(s) <= room) { return s; }
+    if (!forUrl || size(s) <= ROOM) { return s; }
     while (lo < hi) {
       mid = (lo + hi + 1) >> 1;
       v.note = note.slice(0, mid) + "\u2026";
-      if (size(fill(tpl, v)) <= room) { lo = mid; } else { hi = mid - 1; }
+      if (size(fill(tpl, v)) <= ROOM) { lo = mid; } else { hi = mid - 1; }
     }
     v.note = note.slice(0, lo) + "\u2026";
     return fill(tpl, v);
@@ -1925,7 +1940,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
     return Promise.resolve(done(legacy(s)));
   }
   function need(ev) {
-    var s = text(0, 0);
+    var s = text(false);
     if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
     return s;
   }
@@ -1936,6 +1951,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
     if (pocName) { pocName.textContent = p ? p.label : ""; }
     q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
     say(""); out.hidden = true; go.href = chosen()[0];
+    if (!p && box.open) { wantIndex(); }
   }
   document.getElementById("vask-copy").addEventListener("click", function () {
     var s = need(null);
@@ -1944,7 +1960,7 @@ Every number is measured against ground truth the PoC planted itself (closed for
   go.addEventListener("click", function (ev) {
     var s = need(ev), row = chosen();
     if (!s) { go.href = row[0]; return; }
-    go.href = row[1] ? row[1] + encodeURIComponent(text(200, 5200)) : row[0];
+    go.href = row[1] ? row[1] + encodeURIComponent(text(true)) : row[0];
     copy(s);
   });
   if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
@@ -1958,13 +1974,10 @@ Every number is measured against ground truth the PoC planted itself (closed for
     setPoc(p);
     box.open = true;
     q.focus();
-    if (typeof fetch === "function") {
-      fetch(NOTES + id + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
-        .then(function (s) { p.note = s.split("\n---\n")[0].trim(); }, function () { p.note = ""; });
-    }
+    load(id).then(function (s) { p.note = s.split("\n---\n")[0].trim(); });
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
-  box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });
+  box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && box.open) { box.open = false; } });
 })();
 </script>

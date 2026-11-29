@@ -83,7 +83,9 @@ def test_every_view_page_has_one_small_closed_help_icon(lang, name):
     t = gen.ASK_TEXT[lang]
     # 場所を取らない: 既定で閉じていて、見えるのは右下に固定した丸いアイコンだけ
     assert box.startswith('<details class="vask" id="vask" data-prompt="'), box[:80]
-    assert not re.match(r"<details[^>]*\bopen\b", box), "%s %s: 欄が開いたまま出ている" % (lang, name)
+    # open は属性として見る(属性値の文言の中の語 —— 英語の "cannot open these pages" —— に当たらないよう、値を外してから)
+    tag = re.sub(r'="[^"]*"', "", box[:box.index(">") + 1])
+    assert tag.startswith("<details ") and not re.search(r"\bopen\b", tag), "%s %s: 欄が開いたまま出ている" % (lang, name)
     label = html.escape(t["h"], quote=True)
     assert '<summary title="%s" aria-label="%s"><svg ' % (label, label) in box, (lang, name)
     assert ".vask{position:fixed;" in page and "@media print{.vask,.vq{display:none}}" in page, (lang, name)
@@ -171,7 +173,8 @@ def test_what_the_visitor_types_never_becomes_markup_and_is_not_sent_anywhere(la
         assert bad not in js and bad not in box, (lang, bad)
     assert 'replace("{q}", function' in js, "%s: 課題の文中の $& が置換の記号として解釈される" % lang
     # 読みに行くのは展示の説明のテキスト 1 種だけ。行き先は台帳の id(英小文字・数字・_ だけ)から作り、書いた文は載せない。
-    assert js.count("fetch(") == 1 and 'fetch(NOTES + id + "." + NOTE_LANG + ".txt")' in js, lang
+    assert js.count("fetch(") == 1 and 'fetch(NOTES + name + "." + NOTE_LANG + ".txt")' in js, lang
+    assert sorted(re.findall(r"\bload\(([^)]*)\)", js)) == ['"capabilities"', "id", "name"], "読みに行く先が増えた"
     assert 'if (!/^[a-z0-9_]+$/.test(id)) { return; }' in js, lang
     assert "textContent" in js
     assert set(re.findall(r"https://([A-Za-z0-9.-]+)", box + js)) == _HOSTS, lang
@@ -187,7 +190,7 @@ def test_what_the_visitor_types_never_becomes_markup_and_is_not_sent_anywhere(la
 def test_the_question_links_stay_short(lang):
     assert 0 < gen.ASK_URL_QUESTION_MAX <= gen.ASK_QUESTION_MAX
     assert 'maxlength="%d"' % gen.ASK_QUESTION_MAX in _box(lang)
-    assert "text(%d, %d)" % (gen.ASK_URL_QUESTION_MAX, gen.ASK_POC_URL_MAX) in _script(lang)
+    assert "var URL_Q = %d, ROOM = %d;" % (gen.ASK_URL_QUESTION_MAX, gen.ASK_POC_URL_MAX) in _script(lang)
     worst = gen.ask_prompt(lang).replace("{q}", "検" * gen.ASK_URL_QUESTION_MAX + "…")
     for _key, _name, _href, q in gen.ASK_SERVICES:
         if q:

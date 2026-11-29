@@ -828,7 +828,7 @@ ASK_TEXT = {
         "copy": "相談文をコピー", "ai": "どの AI で聞きますか", "go": "相談する",
         "note": "書いた文はこのサイトには送られません。答えるのはお使いの AI です。答えは文書で確かめてください。",
         "empty": "先に、相談したいことを書いてください。",
-        "copied": "相談文をコピーしました。開いた AI に質問が入っていなければ、貼り付けてください。",
+        "copied": "相談文をコピーしました。開いた AI に質問が入っていないとき、AI がページを読めないと答えたときは、貼り付けてください。",
         "failed": "コピーできませんでした。下の文を選んで写してください。",
         "prompt": ("画像処理ライブラリ Fullseye({site})で、次の課題にどう取り組めるかを教えてください。\n課題: {{q}}\n\n"
                    "用途別の索引 {cap} と op の索引 {ops} を読み、そこに書かれている内容だけを根拠に、"
@@ -843,7 +843,7 @@ ASK_TEXT = {
         "copy": "Copy the question", "ai": "Which AI to ask", "go": "Ask",
         "note": "Nothing you type is sent to this site. The answer comes from your own AI assistant; check it against the docs.",
         "empty": "Write what you want to do first.",
-        "copied": "Question copied. If the assistant that opened does not show it, paste it in.",
+        "copied": "Question copied. If the assistant that opened does not show it, or says it cannot read the pages, paste it in.",
         "failed": "Could not copy. Select the text below and copy it.",
         "prompt": ("How can I approach the following task with Fullseye, an image-processing library ({site})?\nTask: {{q}}\n\n"
                    "Read the capability index {cap} and the operator index {ops}, and answer only from what they say: "
@@ -858,7 +858,7 @@ ASK_TEXT = {
         "copy": "复制咨询内容", "ai": "选择要咨询的 AI", "go": "咨询",
         "note": "您输入的内容不会发送到本站。回答来自您自己的 AI 助手,请对照文档确认。",
         "empty": "请先写下想咨询的内容。",
-        "copied": "已复制咨询内容。若打开的 AI 中没有显示问题,请粘贴。",
+        "copied": "已复制咨询内容。若打开的 AI 中没有显示问题,或 AI 回答无法读取页面,请粘贴。",
         "failed": "无法复制。请选中下面的文字手动复制。",
         "prompt": ("请告诉我如何用图像处理库 Fullseye({site})解决下面的课题。\n课题:{{q}}\n\n"
                    "请阅读按用途整理的索引 {cap} 和算子索引 {ops},只依据其中的内容回答:"
@@ -873,7 +873,7 @@ ASK_TEXT = {
         "copy": "複製諮詢內容", "ai": "選擇要諮詢的 AI", "go": "諮詢",
         "note": "您輸入的內容不會傳送到本站。回答來自您自己的 AI 助理,請對照文件確認。",
         "empty": "請先寫下想諮詢的內容。",
-        "copied": "已複製諮詢內容。若開啟的 AI 中沒有顯示問題,請貼上。",
+        "copied": "已複製諮詢內容。若開啟的 AI 中沒有顯示問題,或 AI 回答無法讀取頁面,請貼上。",
         "failed": "無法複製。請選取下方文字手動複製。",
         "prompt": ("請告訴我如何用影像處理函式庫 Fullseye({site})解決下面的課題。\n課題:{{q}}\n\n"
                    "請閱讀依用途整理的索引 {cap} 與運算子索引 {ops},只依據其中的內容回答:"
@@ -888,7 +888,7 @@ ASK_TEXT = {
         "copy": "상담 문장 복사", "ai": "어느 AI에게 물을까요", "go": "상담하기",
         "note": "입력한 내용은 이 사이트로 전송되지 않습니다. 답하는 것은 사용 중인 AI이며, 답은 문서로 확인해 주세요.",
         "empty": "먼저 상담할 내용을 적어 주세요.",
-        "copied": "상담 문장을 복사했습니다. 열린 AI에 질문이 들어 있지 않으면 붙여 넣으세요.",
+        "copied": "상담 문장을 복사했습니다. 열린 AI에 질문이 들어 있지 않거나 AI가 페이지를 읽을 수 없다고 답하면 붙여 넣으세요.",
         "failed": "복사하지 못했습니다. 아래 문장을 선택해 복사하세요.",
         "prompt": ("이미지 처리 라이브러리 Fullseye({site})로 다음 과제를 어떻게 풀 수 있는지 알려 주세요.\n과제: {{q}}\n\n"
                    "용도별 색인 {cap} 과 연산자 색인 {ops} 을 읽고, 거기에 적힌 내용만을 근거로 "
@@ -903,7 +903,7 @@ ASK_TEXT = {
         "copy": "Frage kopieren", "ai": "Welche KI fragen", "go": "Fragen",
         "note": "Ihre Eingabe wird nicht an diese Website gesendet. Die Antwort kommt von Ihrem eigenen KI-Assistenten; bitte anhand der Dokumentation prüfen.",
         "empty": "Bitte zuerst die Aufgabe beschreiben.",
-        "copied": "Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint, bitte einfügen.",
+        "copied": "Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint oder er die Seiten nicht lesen kann, bitte einfügen.",
         "failed": "Kopieren nicht möglich. Bitte den Text unten markieren und kopieren.",
         "prompt": ("Wie kann ich die folgende Aufgabe mit der Bildverarbeitungsbibliothek Fullseye ({site}) angehen?\nAufgabe: {{q}}\n\n"
                    "Lies den Anwendungsindex {cap} und den Operatorindex {ops} und antworte nur auf dieser Grundlage: "
@@ -918,7 +918,7 @@ ASK_TEXT = {
         "copy": "प्रश्न कॉपी करें", "ai": "किस AI से पूछें", "go": "पूछें",
         "note": "आपका लिखा हुआ इस साइट को नहीं भेजा जाता। उत्तर आपके अपने AI सहायक से आता है; उसे दस्तावेज़ों से जाँच लें।",
         "empty": "पहले लिखें कि आप क्या करना चाहते हैं।",
-        "copied": "प्रश्न कॉपी हो गया। खुले हुए AI सहायक में प्रश्न न दिखे तो पेस्ट करें।",
+        "copied": "प्रश्न कॉपी हो गया। यदि खुले हुए AI सहायक में प्रश्न न दिखे, या वह कहे कि पन्ने नहीं पढ़ सकता, तो इसे पेस्ट करें।",
         "failed": "कॉपी नहीं हो सका। नीचे का पाठ चुनकर कॉपी करें।",
         "prompt": ("इमेज प्रोसेसिंग लाइब्रेरी Fullseye ({site}) से नीचे दिया गया काम कैसे किया जा सकता है, बताइए।\nकाम: {{q}}\n\n"
                    "उपयोग के अनुसार बनी सूची {cap} और ऑपरेटर सूची {ops} पढ़ें और केवल उन्हीं के आधार पर उत्तर दें: "
@@ -933,7 +933,7 @@ ASK_TEXT = {
         "copy": "Copier la question", "ai": "Quelle IA interroger", "go": "Demander",
         "note": "Ce que vous saisissez n’est pas envoyé à ce site. La réponse vient de votre propre assistant IA ; vérifiez-la dans la documentation.",
         "empty": "Décrivez d’abord ce que vous voulez faire.",
-        "copied": "Question copiée. Si elle n’apparaît pas dans l’assistant ouvert, collez-la.",
+        "copied": "Question copiée. Si elle n’apparaît pas dans l’assistant ouvert, ou s’il dit ne pas pouvoir lire les pages, collez-la.",
         "failed": "Copie impossible. Sélectionnez le texte ci-dessous et copiez-le.",
         "prompt": ("Comment aborder la tâche suivante avec Fullseye, une bibliothèque de traitement d’images ({site}) ?\nTâche : {{q}}\n\n"
                    "Lisez l’index par usage {cap} et l’index des opérateurs {ops}, et répondez uniquement à partir de leur contenu : "
@@ -1094,6 +1094,57 @@ ASK_POC_TEXT = {
                    "et répondez en français."),
     },
 }
+#: ── AI が公開ページを読めないとき(作者 2026-11-29) ───────────────────────────────────────────────
+#: 「geminiとかはfullseyeのページは見えてなかったですね。同じような事は有るでしょう。」
+#: → URL を読ませるだけの相談文にしない。課題からの相談では、用途別の索引の写し(``view2026/ask/capabilities.<ja|en>.txt``、
+#:   1 行 = できること: 使う op の順/例)を、**コピーする相談文に貼る**。質問つきの URL には長さの上限があって
+#:   載らないので、URL の相談文は「読めず、写しも無ければ、読めないと答える」と頼み、来場者にはコピーした文を貼ってもらう。
+#:   展示の相談は、もとから説明の本文を貼っている。
+#: ``noread`` = 相談文の末尾に足す 1 文 / ``index`` = 貼った写しの前に置く 1 文。
+ASK_ROBUST_TEXT = {
+    "ja": {"noread": "ページを読めず、下に索引の写しも無い場合は、推測で答えずに「ページを読めない」と答えてください。",
+           "index": ("下は用途別の索引の写しです(1 行 = できること: 使う op の順/例のスクリプト/限界)。"
+                     "上の URL を読めない場合は、この写しだけを根拠に答えてください。")},
+    "en": {"noread": ("If you cannot open these pages and no copy of the index is pasted below, "
+                      "say that you cannot read them instead of guessing."),
+           "index": ("Below is a copy of the capability index (one line per capability: operators in order / example scripts)."
+                     " If you cannot open the URLs above, answer from this copy only.")},
+    "zh": {"noread": "如果无法打开这些页面,且下面也没有附上索引的副本,请不要猜测,直接回答“无法读取页面”。",
+           "index": ("下面是按用途整理的索引的副本(英文,每行一项:依次使用的算子/示例脚本)。"
+                     "如果无法打开上面的 URL,请只依据这份副本回答。")},
+    "tw": {"noread": "如果無法開啟這些頁面,且下面也沒有附上索引的副本,請不要猜測,直接回答「無法讀取頁面」。",
+           "index": ("下面是依用途整理的索引的副本(英文,每行一項:依序使用的運算子/範例腳本)。"
+                     "如果無法開啟上面的 URL,請只依據這份副本回答。")},
+    "ko": {"noread": "이 페이지들을 열 수 없고 아래에 색인 사본도 없다면, 추측하지 말고 '페이지를 읽을 수 없음'이라고 답해 주세요.",
+           "index": ("아래는 용도별 색인의 사본입니다(영문, 한 줄에 한 항목: 사용할 연산자 순서 / 예제 스크립트). "
+                     "위 URL을 열 수 없다면 이 사본만을 근거로 답해 주세요.")},
+    "de": {"noread": ("Wenn du diese Seiten nicht öffnen kannst und unten keine Kopie des Index steht, "
+                      "rate nicht, sondern sag, dass du sie nicht lesen kannst."),
+           "index": ("Unten steht eine Kopie des Anwendungsindex (englisch, eine Zeile pro Fähigkeit: Operatoren in Reihenfolge / "
+                     "Beispielskripte). Wenn du die URLs oben nicht öffnen kannst, "
+                     "antworte nur auf Grundlage dieser Kopie.")},
+    "hi": {"noread": "यदि आप ये पन्ने नहीं खोल सकते और नीचे सूची की प्रति भी नहीं है, तो अनुमान न लगाएँ; कहें कि पन्ने पढ़े नहीं जा सके।",
+           "index": ("नीचे उपयोग के अनुसार बनी सूची की प्रति है (अंग्रेज़ी में, हर पंक्ति में एक क्षमता: क्रम से ऑपरेटर / उदाहरण स्क्रिप्ट)। "
+                     "यदि ऊपर के URL नहीं खुलते, तो केवल इसी प्रति के आधार पर उत्तर दें।")},
+    "fr": {"noread": ("Si vous ne pouvez pas ouvrir ces pages et qu’aucune copie de l’index ne figure ci-dessous, "
+                      "ne devinez pas : dites que vous ne pouvez pas les lire."),
+           "index": ("Voici une copie de l’index par usage (en anglais, une ligne par capacité : opérateurs dans l’ordre / "
+                     "scripts d’exemple). Si vous ne pouvez pas ouvrir les URL ci-dessus, "
+                     "répondez uniquement à partir de cette copie.")},
+}
+#: 用途別の索引の写しのファイル名(``ask/capabilities.<ja|en>.txt``)。展示の id と重ならないことは ``ask_notes`` が確かめる。
+ASK_INDEX_NAME = "capabilities"
+ASK_INDEX_TEXT = {
+    "ja": {"head": ("Fullseye でできること(用途別の索引の写し。もとのページ: {cap})\n"
+                    "1 行 = できること: 使う op の順(→ で繋ぐ。順を決めていないものは「op:」)/例のスクリプト/限界\n"
+                    "op を名前から引く索引: {ops} ・ 例のスクリプトの置き場: {examples}"),
+           "ops": "op: ", "ex": "例: ", "limits": "限界: ", "sep": "/"},
+    "en": {"head": ("What Fullseye can do (a copy of the capability index; original page: {cap})\n"
+                    "One line per capability: operators in order (joined by →; \"ops:\" when no order is fixed) / "
+                    "example scripts\n"
+                    "Operator index by name: {ops} · example scripts: {examples}"),
+           "ops": "ops: ", "ex": "examples: ", "limits": "", "sep": " / "},
+}
 ASK_STYLE = """<style>
 .vask{position:fixed;right:14px;bottom:14px;z-index:30}
 .vask>summary{list-style:none;display:block;width:48px;height:48px;border-radius:50%;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);user-select:none}
@@ -1127,25 +1178,40 @@ ASK_SCRIPT = """<script>
   var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
   var SERVICES = {%(services)s};
   var NOTES = "%(notes)s", NOTE_URL = "%(note_site)s", NOTE_LANG = "%(note_lang)s";
-  var PH = q.getAttribute("placeholder") || "", poc = null;
+  var URL_Q = %(url_max)d, ROOM = %(poc_room)d;
+  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["%(first)s"];
   }
   function size(s) { try { return encodeURIComponent(s).length; } catch (e) { return Infinity; } }
   function fill(tpl, v) { return tpl.replace(/\\{(label|q|url|note)\\}/g, function (m, k) { return v[k]; }); }
-  function text(max, room) {
+  function load(name) {
+    if (typeof fetch !== "function") { return Promise.resolve(""); }
+    return fetch(NOTES + name + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (s) { return s; }, function () { return ""; });
+  }
+  function wantIndex() {
+    if (wanted) { return; }
+    wanted = true;
+    load("%(index_name)s").then(function (s) { INDEX = s.trim(); if (!INDEX) { wanted = false; } });
+  }
+  function text(forUrl) {
     var t = (q.value || "").replace(/\\s+/g, " ").trim();
-    if (max && t.length > max) { t = t.slice(0, max).replace(/[\\uD800-\\uDBFF]$/, "") + "\\u2026"; }
-    if (!poc) { return t ? box.getAttribute("data-prompt").replace("{q}", function () { return t; }) : ""; }
+    if (forUrl && t.length > URL_Q) { t = t.slice(0, URL_Q).replace(/[\\uD800-\\uDBFF]$/, "") + "\\u2026"; }
+    if (!poc) {
+      if (!t) { return ""; }
+      var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+      return !forUrl && INDEX ? g + "\\n\\n" + box.getAttribute("data-index") + "\\n" + INDEX : g;
+    }
     var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
     var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
     var s = fill(tpl, v), lo = 0, hi = note.length, mid;
-    if (!room || size(s) <= room) { return s; }
+    if (!forUrl || size(s) <= ROOM) { return s; }
     while (lo < hi) {
       mid = (lo + hi + 1) >> 1;
       v.note = note.slice(0, mid) + "\\u2026";
-      if (size(fill(tpl, v)) <= room) { lo = mid; } else { hi = mid - 1; }
+      if (size(fill(tpl, v)) <= ROOM) { lo = mid; } else { hi = mid - 1; }
     }
     v.note = note.slice(0, lo) + "\\u2026";
     return fill(tpl, v);
@@ -1172,7 +1238,7 @@ ASK_SCRIPT = """<script>
     return Promise.resolve(done(legacy(s)));
   }
   function need(ev) {
-    var s = text(0, 0);
+    var s = text(false);
     if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
     return s;
   }
@@ -1183,6 +1249,7 @@ ASK_SCRIPT = """<script>
     if (pocName) { pocName.textContent = p ? p.label : ""; }
     q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
     say(""); out.hidden = true; go.href = chosen()[0];
+    if (!p && box.open) { wantIndex(); }
   }
   document.getElementById("vask-copy").addEventListener("click", function () {
     var s = need(null);
@@ -1191,7 +1258,7 @@ ASK_SCRIPT = """<script>
   go.addEventListener("click", function (ev) {
     var s = need(ev), row = chosen();
     if (!s) { go.href = row[0]; return; }
-    go.href = row[1] ? row[1] + encodeURIComponent(text(%(url_max)d, %(poc_room)d)) : row[0];
+    go.href = row[1] ? row[1] + encodeURIComponent(text(true)) : row[0];
     copy(s);
   });
   if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
@@ -1205,13 +1272,10 @@ ASK_SCRIPT = """<script>
     setPoc(p);
     box.open = true;
     q.focus();
-    if (typeof fetch === "function") {
-      fetch(NOTES + id + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
-        .then(function (s) { p.note = s.split("\\n---\\n")[0].trim(); }, function () { p.note = ""; });
-    }
+    load(id).then(function (s) { p.note = s.split("\\n---\\n")[0].trim(); });
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
-  box.addEventListener("toggle", function () { if (box.open) { q.focus(); } });
+  box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && box.open) { box.open = false; } });
 })();
 </script>"""
@@ -1220,7 +1284,8 @@ ASK_SCRIPT = """<script>
 def ask_prompt(lang: str) -> str:
     """相談文のひな形(``{q}`` に来場者の課題が入る)。 / The consultation prompt template for *lang*."""
     cap, ops = ASK_DOCS[lang]
-    return ASK_TEXT[lang]["prompt"].format(site=ASK_IDENT, cap=ASK_SITE + cap, ops=ASK_SITE + ops)
+    base = ASK_TEXT[lang]["prompt"].format(site=ASK_IDENT, cap=ASK_SITE + cap, ops=ASK_SITE + ops)
+    return base + ("" if lang in ("ja", "zh", "tw") else " ") + ASK_ROBUST_TEXT[lang]["noread"]
 
 
 def ask_poc_prompt(lang: str) -> str:
@@ -1270,8 +1335,35 @@ def ask_note(d: dict, e: dict, lang: str) -> str:
 def ask_notes(d: dict) -> dict:
     """公開する展示の全部の説明のテキスト {経路: 本文}。 / Every public exhibit's note, keyed by output path."""
     public = public_data(d)
-    return {ASK_NOTE_DIR / ("%s.%s.txt" % (e["id"], lang)): ask_note(public, e, lang)
-            for e in public["exhibits"] for lang in ASK_NOTE_LANGS}
+    if any(e["id"] == ASK_INDEX_NAME for e in public["exhibits"]):
+        raise ValueError("展示の id が索引の写しのファイル名と重なる: %s" % ASK_INDEX_NAME)
+    notes = {ASK_NOTE_DIR / ("%s.%s.txt" % (e["id"], lang)): ask_note(public, e, lang)
+             for e in public["exhibits"] for lang in ASK_NOTE_LANGS}
+    notes.update({ASK_NOTE_DIR / ("%s.%s.txt" % (ASK_INDEX_NAME, lang)): ask_capability_index(lang)
+                  for lang in ASK_NOTE_LANGS})
+    return notes
+
+
+def ask_capability_index(lang: str) -> str:
+    """用途別の索引の写し(1 行 = できること)。AI が公開ページを読めないとき、相談文に貼って根拠にしてもらう。
+    中身は ``docs/capabilities/*.md``(op の実在と連鎖の型は tests/test_capabilities.py が検める)の題・連鎖・例を
+    そのまま並べる(日本語は限界も。概要の段落は入れない —— 入れると 1 枚 100 KB になり、貼るには重い)。 / A one-line-per-capability copy of the capability index, pasted into the copied question."""
+    if lang not in ASK_NOTE_LANGS:
+        raise ValueError("索引の写しを作らない言語: %s" % lang)
+    import gen_capabilities_index as cap_index
+    t = ASK_INDEX_TEXT[lang]
+    cap, ops = ASK_DOCS[lang]
+    out = [t["head"].format(cap=ASK_SITE + cap, ops=ASK_SITE + ops,
+                            examples="https://github.com/furuse-kazufumi/fullseye/tree/master/examples"), ""]
+    for c in cap_index.load_all():
+        chain = " → ".join(c.get("pipeline") or []) or t["ops"] + ", ".join(c["ops"])
+        parts = ["%s: %s" % (c["title"] if lang == "ja" else c["title_en"], chain)]
+        if c.get("examples"):
+            parts.append(t["ex"] + ", ".join(c["examples"][:2]))
+        if t["limits"] and c.get("limits"):
+            parts.append(t["limits"] + " ".join(str(c["limits"]).split()))
+        out.append("- " + t["sep"].join(parts))
+    return "\n".join(out) + "\n"
 
 
 def _ask_button(e: dict, lang: str) -> str:
@@ -1296,9 +1388,10 @@ def _ask_block(lang: str) -> list[str]:
     services = ", ".join('"%s": ["%s", "%s"]' % (key, href, q) for key, _name, href, q in ASK_SERVICES)
     return [
         '<details class="vask" id="vask" data-prompt="%s" data-empty="%s" data-copied="%s" data-failed="%s" '
-        'data-poc-prompt="%s" data-poc-q="%s" data-poc-ph="%s" data-poc-none="%s">'
+        'data-poc-prompt="%s" data-poc-q="%s" data-poc-ph="%s" data-poc-none="%s" data-index="%s">'
         % (_attr(ask_prompt(lang)), _attr(t["empty"]), _attr(t["copied"]), _attr(t["failed"]),
-           _attr(ask_poc_prompt(lang)), _attr(p["q"]), _attr(p["ph"]), _attr(p["none"])),
+           _attr(ask_poc_prompt(lang)), _attr(p["q"]), _attr(p["ph"]), _attr(p["none"]),
+           _attr(ASK_ROBUST_TEXT[lang]["index"])),
         '<summary title="%s" aria-label="%s">%s</summary>' % (_attr(t["h"]), _attr(t["h"]), ASK_ICON),
         '<div class="vask-p">',
         "<p><b>%s</b></p>" % html.escape(t["h"]),
@@ -1320,7 +1413,7 @@ def _ask_block(lang: str) -> list[str]:
         "",
         ASK_SCRIPT % {"url_max": ASK_URL_QUESTION_MAX, "poc_room": ASK_POC_URL_MAX, "services": services,
                       "first": first[0], "notes": ("" if lang == "ja" else "../") + "ask/",
-                      "note_site": ASK_NOTE_SITE, "note_lang": ask_note_lang(lang)},
+                      "note_site": ASK_NOTE_SITE, "note_lang": ask_note_lang(lang), "index_name": ASK_INDEX_NAME},
         "",
     ]
 
