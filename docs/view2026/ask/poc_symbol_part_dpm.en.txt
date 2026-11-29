@@ -1,0 +1,11 @@
+zxing-cpp Reads a Dot-Peen Data Matrix Only Once It Is Blurred
+
+Description: A dot-peen Data Matrix (16x16) on a metal part and a QR code (1-M) on a label are synthesised. Imaged at arbitrary rotations, Fullseye reads the marked DM 6/6 and the QR 6/6, and reads a crisp dot-peen mark in all 24 directions. zxing-cpp reads the QR and a square-module DM 24/24 but the dot-peen mark 0/24. Print-quality grades follow the closed forms: mark contrast SC = 0.65 − 0.30 = 0.35 gives D with a 0.4 X aperture (0.317 at 0.8 X, where the dot edge enters the aperture), a 15° tilt gives AN 0.0350 (closed form 0.0347), 24° gives 0.0904 (0.0904), and four damaged codewords give UEC 0.333 (0.333). For the square-module mark, d90 is 5.89 px for Fullseye and 5.78 px for zxing-cpp, a ratio of 0.981. For the dot-peen mark, zxing-cpp's read rate rises with blur, 0.14 at 2.0 px and 1.0 at 4.0 px; this breaks the monotonicity a POD assumes, and the op raises monotone = False. On a dim line (4000 e full well), the smallest readable contrast is c90/95 = 0.156.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_symbol_part_dpm.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_symbol_part_dpm.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_symbol_part_dpm.py
+
+---
+This is the description of the exhibit "zxing-cpp Reads a Dot-Peen Data Matrix Only Once It Is Blurred" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-symbol-part-dpm).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

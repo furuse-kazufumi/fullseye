@@ -76,12 +76,12 @@ li, p, code { overflow-wrap: anywhere; }
 ## 觀看影片
 
 <div class="vg vyt">
-<a class="vyt-link" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Unitree Go2、深度で足場を選んで 5 段の山道に挑む" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Unitree Go2、深度で足場を選んで 5 段の山道に挑む <em>(ja)</em><br><small>4:59 · 在 YouTube 觀看</small></span></a>
-<a class="vyt-link" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye) <em>(ja)</em><br><small>11:06 · 在 YouTube 觀看</small></span></a>
-<a class="vyt-link" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る" loading="lazy" width="320" height="320"><b>&#9654;</b><span>いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る <em>(ja)</em><br><small>9:40 · 在 YouTube 觀看</small></span></a>
-<a class="vyt-link" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで) <em>(ja)</em><br><small>3:51 · 在 YouTube 觀看</small></span></a>
-<a class="vyt-link" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ) <em>(ja)</em><br><small>1:35 · 在 YouTube 觀看</small></span></a>
-<a class="vyt-link" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth<br><small>7:19 · 在 YouTube 觀看</small></span></a>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Unitree Go2、深度で足場を選んで 5 段の山道に挑む" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Unitree Go2、深度で足場を選んで 5 段の山道に挑む <em>(ja)</em><br><small>4:59 · 在 YouTube 觀看</small></span></a><button type="button" class="vq" data-ask="go2_trail_footholds" title="向 AI 詢問這個展示" aria-label="向 AI 詢問這個展示: Go2 依深度選擇落腳點,挑戰 5 段山路">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye) <em>(ja)</em><br><small>11:06 · 在 YouTube 觀看</small></span></a><button type="button" class="vq" data-ask="g1_iroha_climb" title="向 AI 詢問這個展示" aria-label="向 AI 詢問這個展示: G1 攀登之字形山路">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る" loading="lazy" width="320" height="320"><b>&#9654;</b><span>いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る <em>(ja)</em><br><small>9:40 · 在 YouTube 觀看</small></span></a><button type="button" class="vq" data-ask="carla_iroha_haze" title="向 AI 詢問這個展示" aria-label="向 AI 詢問這個展示: 霧中的髮夾彎(CARLA)">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで) <em>(ja)</em><br><small>3:51 · 在 YouTube 觀看</small></span></a><button type="button" class="vq" data-ask="driving_evolution" title="向 AI 詢問這個展示" aria-label="向 AI 詢問這個展示: 加上部件之前與之後(駕駛的 9 章)">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ) <em>(ja)</em><br><small>1:35 · 在 YouTube 觀看</small></span></a><button type="button" class="vq" data-ask="carla_ginza_perception" title="向 AI 詢問這個展示" aria-label="向 AI 詢問這個展示: 從銀座的車載相機讀取號誌、車輛與距離(CARLA)">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth<br><small>7:19 · 在 YouTube 觀看</small></span></a><button type="button" class="vq" data-ask="inspection_poc_reel" title="向 AI 詢問這個展示" aria-label="向 AI 詢問這個展示: 9 種檢測裝置 PoC 實演">?</button></div>
 </div>
 
 <p><a href="https://www.youtube.com/@puruyan" target="_blank" rel="noopener">查看頻道</a></p>
@@ -90,11 +90,11 @@ li, p, code { overflow-wrap: anywhere; }
 
 可以親手操作論文中的圖(手機上也能用)。用分頁切換方法,3-D 視圖可拖曳旋轉。
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_cad_scan_deviation.html?lang=tw"><img src="../thumbs/poc_cad_scan_deviation.jpg" alt="CAD 與實測點雲的偏差檢查" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_cad_scan_deviation.html?lang=tw">CAD 與實測點雲的偏差檢查</a></div><p>對位會吸收缺陷:真值為 1.2 µm 的零件上出現了 121 µm 並不存在的凹坑。</p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_cad_scan_deviation.html?lang=tw"><img src="../thumbs/poc_cad_scan_deviation.jpg" alt="CAD 與實測點雲的偏差檢查" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_cad_scan_deviation.html?lang=tw">CAD 與實測點雲的偏差檢查</a></div><p>對位會吸收缺陷:真值為 1.2 µm 的零件上出現了 121 µm 並不存在的凹坑。 <button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="向 AI 詢問這個展示" aria-label="向 AI 詢問這個展示: CAD 與實測點雲的偏差檢查">?</button></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_photoelasticity.html?lang=tw"><img src="../thumbs/poc_photoelasticity.jpg" alt="光彈應力" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_photoelasticity.html?lang=tw">光彈應力</a></div><p>轉動檢偏器會移動光彈性條紋，圓盤內的平均亮度隨之變化（0–135° 範圍）</p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_photoelasticity.html?lang=tw"><img src="../thumbs/poc_photoelasticity.jpg" alt="光彈應力" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_photoelasticity.html?lang=tw">光彈應力</a></div><p>轉動檢偏器會移動光彈性條紋，圓盤內的平均亮度隨之變化（0–135° 範圍） <button type="button" class="vq" data-ask="poc_photoelasticity" title="向 AI 詢問這個展示" aria-label="向 AI 詢問這個展示: 光彈應力">?</button></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_polarization_specular.html?lang=tw"><img src="../thumbs/poc_polarization_specular.jpg" alt="偏光去鏡面反射" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_polarization_specular.html?lang=tw">偏光去鏡面反射</a></div><p>偏光可去除鏡面反光;殘留部分隨入射角變化,在布魯斯特角附近最小(掃描使用合成條紋場景)</p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_polarization_specular.html?lang=tw"><img src="../thumbs/poc_polarization_specular.jpg" alt="偏光去鏡面反射" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_polarization_specular.html?lang=tw">偏光去鏡面反射</a></div><p>偏光可去除鏡面反光;殘留部分隨入射角變化,在布魯斯特角附近最小(掃描使用合成條紋場景) <button type="button" class="vq" data-ask="poc_polarization_specular" title="向 AI 詢問這個展示" aria-label="向 AI 詢問這個展示: 偏光去鏡面反射">?</button></p></div></div>
 
 ## 重點展示
 
@@ -232,6 +232,9 @@ body{padding-bottom:72px}
 .vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
 .vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
 .vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+.vcell{position:relative}
+.vcell>.vq{position:absolute;left:5px;top:5px;margin:0;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+.vcell>.vq::after{left:-5px;top:-5px;right:-11px;bottom:-11px}
 @media print{.vask,.vq{display:none}}
 </style>
 
@@ -261,7 +264,9 @@ body{padding-bottom:72px}
   var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
   var NOTES = "../ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "en";
   var URL_Q = 150, POC_Q = 100, ROOM = 5200;
-  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false;
+  var POC_L = 1300;
+  var WAIT_MS = 6000;
+  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false, opener = null;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
@@ -271,8 +276,15 @@ body{padding-bottom:72px}
   function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
   function load(name) {
     if (typeof fetch !== "function") { return Promise.resolve(""); }
-    return fetch(NOTES + name + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
-      .then(function (s) { return s; }, function () { return ""; });
+    // Give up after a few seconds: a stalled venue network must not leave the visitor waiting. Then the question goes without the description.
+    return new Promise(function (resolve) {
+      var done = false, ctl = typeof AbortController === "function" ? new AbortController() : null;
+      var timer = setTimeout(function () { finish(""); if (ctl) { ctl.abort(); } }, WAIT_MS);
+      function finish(s) { if (!done) { done = true; clearTimeout(timer); resolve(s); } }
+      fetch(NOTES + name + "." + NOTE_LANG + ".txt", ctl ? {signal: ctl.signal} : undefined)
+        .then(function (r) { return r.ok ? r.text() : ""; })
+        .then(function (s) { finish(s.replace(/\r\n/g, "\n")); }, function () { finish(""); });
+    });
   }
   function wantIndex() {
     if (wanted) { return; }
@@ -288,8 +300,13 @@ body{padding-bottom:72px}
       var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
       return !forUrl && INDEX ? g + "\n\n" + box.getAttribute("data-index") + "\n" + INDEX : g;
     }
-    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
-    var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
+    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none"), lab = poc.label;
+    // A very long title alone can overflow the link (a tile title may run past 200 characters): shorten it in the link only.
+    if (forUrl && size(lab) > POC_L) {
+      while (lab.length > 8 && size(lab) > POC_L) { lab = lab.slice(0, lab.length - 8); }
+      lab = lab.replace(/[\uD800-\uDBFF]$/, "") + "\u2026";
+    }
+    var v = {label: lab, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
     var s = fill(tpl, v), lo = 0, hi = note.length, mid, part, at;
     var cut = "\n" + (box.getAttribute("data-poc-cut") || "\u2026");
     if (!forUrl || size(s) <= ROOM) { return s; }
@@ -362,7 +379,11 @@ body{padding-bottom:72px}
     var id = b.getAttribute("data-ask") || "";
     if (!/^[a-z0-9_]+$/.test(id)) { return; }
     var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
-    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    // A tile or a video has no card heading: its name is the button's accessible name minus the button's own caption.
+    var tip = b.getAttribute("title") || "", name = b.getAttribute("aria-label") || "";
+    var label = head ? head.textContent.replace(/\s+/g, " ").trim() : (tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "");
+    var p = {id: id, label: label || id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    opener = b;
     setPoc(p);
     box.open = true;
     q.focus();
@@ -377,8 +398,12 @@ body{padding-bottom:72px}
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || !box.open) { return; }
     box.open = false;
-    var s = box.querySelector("summary");
+    // Go back to the "?" that opened the box. The box sits at the end of the page: focusing its own button would strand a keyboard user there.
+    var s = opener && opener.focus && opener.isConnected !== false ? opener : box.querySelector("summary");
+    opener = null;
     if (s && s.focus) { s.focus(); }
   });
+  var own = box.querySelector("summary");
+  if (own && own.addEventListener) { own.addEventListener("click", function () { opener = null; }); }
 })();
 </script>

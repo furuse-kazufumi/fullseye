@@ -1,0 +1,13 @@
+全天球の検査撮影と立体表示
+
+全天球の検査撮影と立体表示を一つの測定工程として確かめる
+
+説明: 半径3 mの合成トンネルを魚眼2面から全天球へ戻し、継ぎ目誤差0.01569、死角0.000 %を測った。球面重み、視野移動、32枚中16枚のタイル範囲、3 mの距離を3.000000 mへ戻す立体視、回転補正によるWS-PSNR 20.13 dBから33.51 dB、円筒展開、赤シアン表示を同じ場面で確かめた。理想フィルターの漏れは0、10 %漏れでは左右0.0693/0.0014。画面上視差は1.80 mm。8章、静止画8枚、30フレームの動画。学習0、校正0。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_omni360_inspection.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_omni360_inspection.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_omni360_inspection.py
+
+---
+これは Fullseye の ViEW2026 の展示「全天球の検査撮影と立体表示」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-omni360-inspection)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

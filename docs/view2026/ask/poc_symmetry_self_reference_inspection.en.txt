@@ -1,0 +1,15 @@
+Self-referenced 2-D symmetry inspection
+
+Self-referenced 2-D symmetry inspection — isolating a defect without a golden image
+
+A symmetric part agrees with its own reflected or rotated copy when defect-free. After texture and illumination cancellation, mean residual in the defect region was 0.193. Robust centre estimation and rotational-order accuracy were checked as well.
+
+Description: A single asymmetric defect was added to a part with symmetric texture and a linear illumination gradient, then the part was subtracted from its own reflection. After removing a fitted plane, mean residual was 0.193 in the defect pair and 1.5e-15 over texture and illumination. For a bitten disc, centre error was 0.231 px from edge pairs versus 3.171 px from the area centroid, while the centroid was more precise without the bite. Rotational orders n=2,3,4,6 were correct in all 12 noise/blur cases.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_symmetry_self_reference_inspection.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_symmetry_self_reference_inspection.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_symmetry_self_reference_inspection.py
+
+---
+This is the description of the exhibit "Self-referenced 2-D symmetry inspection" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-symmetry-self-reference-inspection).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

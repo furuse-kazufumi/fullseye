@@ -1,0 +1,15 @@
+Only a 1 % correlation gap to an identical neighbour
+
+Template Tracking Drifts Quietly Before It Ever Loses the Target
+
+When identical parts sit side by side, template correlation differs only slightly between target and neighbour. With the camera sweeping over real candles, both in view, the target always scored higher, but by only 0.0097 on average. A cut-off set in advance to find every candle kept reporting 'found' after the jump.
+
+Description: A camera moved by a known similarity transform, exposing the three ways template tracking fails: losing the target, drifting quietly, and being confidently wrong. In the synthetic scene all 152 of the 152 drifted frames passed the peak threshold calibrated without occlusion and reported 'found'. On a real photo (4 identical candles from VisA, translated within a single photo), while both are in view the target always scores higher than its neighbour, but by only 0.0097 on average; once the target's template window leaves the frame (the full search does not test positions where the window sticks out) the tracker jumps to the neighbour, a threshold fixed in advance as the value at which all candles in 20 other photos are found reports 'found' in 14 of 14 frames (0 of 14 with a threshold set after seeing the answer). Since that threshold is built to pass all 80 identical candles, passing the identical neighbour is nearly guaranteed; the template is cut from the target itself, so the target's correlation runs high. The only absolute quantity measurable without ground truth is forward-backward inconsistency.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_template_tracking.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_template_tracking.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_template_tracking.py
+
+---
+This is the description of the exhibit "Only a 1 % correlation gap to an identical neighbour" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-template-tracking).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

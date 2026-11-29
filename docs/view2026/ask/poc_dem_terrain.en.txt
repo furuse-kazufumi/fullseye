@@ -1,0 +1,13 @@
+Terrain (DEM)
+
+Measuring Terrain — Slope, Flow and Insolation Against Closed Forms
+
+Description: Slope, curvature and sky-view factor checked against closed forms on a plane, a cone and a Gaussian hill. Halving the cell size cuts the hill's curvature error by about four — a discretisation error, not a wrong formula. The sky-view factor takes 2.03 s on a 513×513 grid with 8 directions; before the rewrite it took 41.9 s, and the tests had only ever checked that it runs.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_dem_terrain.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dem_terrain.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_dem_terrain.py
+
+---
+This is the description of the exhibit "Terrain (DEM)" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-dem-terrain).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

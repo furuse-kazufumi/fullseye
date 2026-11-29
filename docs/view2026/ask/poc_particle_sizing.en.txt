@@ -1,0 +1,13 @@
+Particle sizing
+
+Particle Size Distribution From Images — Merging and Edge Cuts Pull Opposite Ways and Cancel
+
+Description: D10 / D50 / D90 from a synthetic scatter of particles, with merges (pulling large) and edge cuts (pulling small) counted separately. At an area fraction of 13.8 % the D50 error is +0.55 % — because 28 merges and 19 edge cuts happen to balance. Number- and area-weighting give D50 values of 26.9 and 44.7 µm (1.66x) from the same blobs.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_particle_sizing.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_particle_sizing.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_particle_sizing.py
+
+---
+This is the description of the exhibit "Particle sizing" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-particle-sizing).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

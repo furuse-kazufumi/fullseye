@@ -1,0 +1,11 @@
+Camera Calibration with Ground Truth: 0.044 px Reprojection, Yet 0.568 px Wrong in the Corner
+
+Description: A checkerboard is rendered with a true K, barrel distortion (k1 = −0.21) and six poses; find_checkerboard_corners recovers 324 corners at 0.046 px rms from the rendered truth. The fx error is 12.89 % with Zhang's closed form (K only) and 0.133 % with camera_calibration_lm, which refines K, distortion and every pose together; the covariance gives 1σ = 0.85 px and the estimate of 798.94 lies inside it. Reprojection rms is a small 0.044 px, yet the error map against the truth is 0.094 px in the centre and up to 0.568 px in a corner (0.413 mm at 500 mm). The uncertainty map propagated from the covariance needs no truth and averages 0.225 px. Asked for the next view after four centred ones, the recommender picks a corner; Monte Carlo gives an actual error of 1.41 px, against 3.13 px for a frontal centre view and 3.98 px for a far centre view. The ranking among the corners is within the noise.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_calibration_truth_map.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_calibration_truth_map.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_calibration_truth_map.py
+
+---
+This is the description of the exhibit "Camera Calibration with Ground Truth: 0.044 px Reprojection, Yet 0.568 px Wrong in the Corner" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-calibration-truth-map).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

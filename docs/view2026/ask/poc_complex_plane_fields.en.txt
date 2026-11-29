@@ -1,0 +1,12 @@
+Complex plane
+
+Seeing the Complex Plane as an Area — When the Picture Proves the Theorem
+
+Description: Complex analysis makes beautiful pictures, and beautiful pictures are the ones nobody checks. This exhibit draws four of them — domain colouring, Newton's basins, escape time, and potential flow past an aerofoil — and scores each against a truth that is independent of the drawing. Zeros and poles are counted by this family's existing cplx_winding_number (+3, +1, -2, with an out-of-window control that counts 0). The hue winding read from the rendered pixels alone recovers the order of a zero: the argument principle, visible. Cayley's 1879 theorem gives the degree-2 basins in closed form as two half-planes, and all 262,144 pixels agree with zero unconverged; degree 3 is the case Cayley could not settle, and on the same grid the boundary grows from 1,026 to 13,348 pixels — yet the conjugate symmetry stays exact. The main cardioid and period-2 bulb prove interiority without iterating: 85,624 pixels, zero counterexamples, and honestly only 90.1 % of what actually stays. The flow field is holomorphic, so cplx_cr_residual reads 2.06e-04; circulation is path independent; the trailing edge stays finite only because the Kutta condition picked the circulation, and with zero circulation it diverges by more than 20x. The lift exceeds thin-aerofoil theory by exactly the thickness ratio a/b, to under 1e-9.
+
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_complex_plane_fields.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_complex_plane_fields.py
+
+---
+This is the description of the exhibit "Complex plane" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-complex-plane-fields).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

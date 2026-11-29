@@ -1,0 +1,15 @@
+1-D barcode
+
+Where a 1-D Barcode Stops Reading — Counting Misreads and Unreadables Separately
+
+Barcode tests must distinguish a wrong value from no value instead of counting returned answers alone. A simple code was degraded in four ways; strict reading gave a 7.3 % misread rate. A permissive reader appears more successful because it always returns digits, but creates far more wrong answers.
+
+Description: A home-made simple code (not a real standard) damaged four ways, with success, misread and unreadable counted as three separate outcomes. Over the 384 images past the onset of damage, the strict decoder that checks run structure misreads 7.3 %, while the lenient decoder that always returns nine digits misreads 46.1 % — and has the higher success rate (47.7 % versus 40.1 %). The tilt cliff is pure geometry (predicted 15.95 degrees) and lands between 15 and 16 degrees.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_barcode_1d.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_barcode_1d.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_barcode_1d.py
+
+---
+This is the description of the exhibit "1-D barcode" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-barcode-1d).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

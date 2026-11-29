@@ -1,0 +1,13 @@
+Particle tracking
+
+Particle Tracking as a (row, column, time) Volume — Mislinks Come in Two Directions
+
+Description: A video of 400 particles tracked, with the diffusion coefficient D read from the trajectories. Ambiguous mislinks pull D down to 0.925x; mislinks caused by missing targets push it up to 3.429x in the same video — one error rate cannot tell you the direction. What helps is not a one-to-one constraint but a single line imposing a maximum link distance (3.429 → 1.304).
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_particle_tracking.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_particle_tracking.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_particle_tracking.py
+
+---
+This is the description of the exhibit "Particle tracking" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-particle-tracking).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

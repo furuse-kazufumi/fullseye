@@ -1,0 +1,13 @@
+River stage
+
+River Stage From an Oblique Photo — Ignoring Perspective Bends the Row-Number Error Into an Arc
+
+Description: The waterline detected on an obliquely photographed staff gauge and converted to stage. Linear conversion from two gauge marks bends off by up to -6.4 cm (at 1.00 m), and the sign is decided not by the stage but by whether the reading interpolates (-6.6 cm) or extrapolates (+16.3 cm). A four-point homography brings it under 0.2 cm; what remains is waterline detection, not perspective.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_water_level.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_water_level.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_water_level.py
+
+---
+This is the description of the exhibit "River stage" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-water-level).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

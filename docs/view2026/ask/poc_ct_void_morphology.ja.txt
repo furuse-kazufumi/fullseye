@@ -1,0 +1,15 @@
+接合層のボイド
+
+接合層のボイドを 1 個の数字に畳む ―― 畳んだ分だけ、寿命に効く形が消える
+
+電子部品の接合層にできるボイドを、X 線 CT で撮ってボイド率という一つの数字にまとめる。扁平なボイドが界面を塞ぐ面積は、同じ体積の球の 2.09 倍になった。一つの数字に畳むと、寿命に効く形の違いが消える。
+
+説明: 合成のダイアタッチ接合層に、体積率を 3.000 % に厳密にそろえたまま位置・形・近接だけを変えた 5 条件のボイドを仕込み、PSF(点広がり関数)・雑音・カッピングつきの X 線 CT として撮り直した。2 値化してボイド率だけを出すゼロ点は 5 条件を 2.46〜2.63 %(開きは 0.17 ポイント)としか分けないのに、界面に接する扁平ボイドが界面を塞ぐ面積は同体積の球の 2.09 倍(14.49 対 6.92 %)、連なりの跨ぎ率は散在の 13.1 倍(80.0 対 6.1 %)になる。崖の予想は外れ、ボクセルを 60 µm まで粗くしてもボイド率は 3.21 % と崩れず(格子の位相の運で ±1.36 ポイント振れるだけ)、代わりに扁平度が測れなくなり界面欠損率が 14.16 → 9.78 % と『安全』側へ落ちた ―― 壊れる向きが合格の側なのがいちばん悪い。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_ct_void_morphology.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_ct_void_morphology.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_ct_void_morphology.py
+
+---
+これは Fullseye の ViEW2026 の展示「接合層のボイド」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-ct-void-morphology)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

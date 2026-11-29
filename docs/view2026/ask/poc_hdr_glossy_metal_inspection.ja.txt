@@ -1,0 +1,11 @@
+光沢金属の 2 本の傷は露出 1 回では両方見えず、応答を測った HDR で見える
+
+説明: 地 299、照明の映り込みの帯の頂 313755 光子/ms(比 1049 倍)の場面を、EMVA 1288 のセンサ(η 0.6・K 0.1 DN/e⁻・暗雑音 8 e⁻・8 ビット・γ 2.2)で 4 倍刻み 6 段の露出に撮った。露出 1 回では 2 本の傷(−20 %)を両方とも CNR ≥ 3 で見られない(地の傷の最良 2.93)。Debevec / Robertson の応答は真の逆応答と ln で rms 0.115 / 0.072、放射輝度は倍率 1 つを当てて中央値 11.8 / 9.5 %。応答を特性化し露出時間の重みで合成した HDR は CNR 4.96 / 3.86 で、1 枚の最良を超える。三角の重みでは地の傷が 3.54、自己校正した Debevec の応答では 2.11 に落ちるので、検査に使うなら応答は EMVA で測っておく。Mertens の露出融合は 3.31 / 3.92。ダイナミックレンジはシミュの実測で 1 枚 48.6 dB(閉形式 48.4)、6 枚 103.6 dB(103.6)。場面に要る 62.5 dB は 1 枚では足りない。場面は放射輝度の地図を直接描いたもので、BRDF からの描画ではない。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_hdr_glossy_metal_inspection.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_hdr_glossy_metal_inspection.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_hdr_glossy_metal_inspection.py
+
+---
+これは Fullseye の ViEW2026 の展示「光沢金属の 2 本の傷は露出 1 回では両方見えず、応答を測った HDR で見える」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-hdr-glossy-metal-inspection)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

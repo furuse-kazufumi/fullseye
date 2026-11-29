@@ -1,0 +1,15 @@
+1 次元バーコード
+
+1 次元バーコードが読めなくなる境界 ―― 誤読と読み取り不能を分けて数える
+
+バーコードの評価では、答えを返す回数だけでなく、誤読か読み取り不能かを区別したい。簡易符号を四通りに壊し、厳格な読み方で誤読率7.3 %を測った。図では、必ず桁を返す読み方は成功率が高く見える一方、誤読を大幅に増やしている。
+
+説明: 自作の簡易符号(実在規格ではない)を 4 通りに壊し、成功 / 誤読 / 読み取り不能を分けて数えた図。壊れ始めてからの 384 枚で、構造を検査する厳格デコーダは誤読 7.3 %、必ず 9 桁返す寛容デコーダは誤読 46.1 % ―― 成功率は寛容のほうが高い(47.7 % 対 40.1 %)。傾きの崖は幾何だけで決まり(予測 15.95 度)、実測は 15 度と 16 度のあいだ。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_barcode_1d.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_barcode_1d.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_barcode_1d.py
+
+---
+これは Fullseye の ViEW2026 の展示「1 次元バーコード」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-barcode-1d)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

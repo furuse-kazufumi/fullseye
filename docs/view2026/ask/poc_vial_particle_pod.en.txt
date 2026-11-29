@@ -1,0 +1,15 @@
+Vial particle inspection after spin stop
+
+Vial Particle Inspection After Spin Stop — Particle POD by Lighting and Contrast on an Independent Holdout
+
+After rotation stops, particles and bubbles keep moving while scratches remain still. The pooled independent holdout has a ninety-percent detection diameter of 164.20 µm. Back and side illumination place planted truth, matched tracks and a miss-side case in one view.
+
+Description: Known truth for particles, bubbles and stationary scratches is overlaid on a decaying post-stop swirl, and back- and side-lit inputs yield tracks in one coordinate system. In an independent holdout of 84 trials, 62 hit and 22 miss; the pooled POD fit has a90 164.20 µm and a one-sided 95% upper bound of 231.20 µm. The clean holdout has 0/20 false particles (95% upper bound 0.1391); the life-size tracking view, diameter-by-contrast POD, condition-specific a90 table and miss case come from the same run.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_vial_particle_pod.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_vial_particle_pod.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_vial_particle_pod.py
+
+---
+This is the description of the exhibit "Vial particle inspection after spin stop" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-vial-particle-pod).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

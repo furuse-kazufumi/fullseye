@@ -45,6 +45,21 @@ def _public() -> dict:
     return gen.public_data(gen.load())
 
 
+def _expected_ask_ids(public: dict) -> set:
+    """説明を配る id を、生成器と別の道筋で数える(台帳を読み直す。``gen.ask_ids`` を期待値に使うと、
+    生成器が黙って何本か落としても両辺が同じだけ減って通る —— 2026-11-29 の独立レビュー)。"""
+    ledger = json.loads((DOCS / "articles" / "exhibits" / "poc_captions.json").read_text(encoding="utf-8"))["exhibits"]
+    in_ledger = {e["id"] for e in ledger}
+    return {e["id"] for e in public["exhibits"]} | {r["id"] for r in public["all"] if r["id"] in in_ledger}
+
+
+def _expected_viewer_ask_id(it: dict, expected_asked: set):
+    """「触って見る」の 1 本が指すべき説明の id(生成器の ``_viewer_ask_id`` を使わずに書く)。
+    場を掃引する 3-D(``<名前>_field``)は、元の展示 ``poc_<名前>`` の説明。ほかは自分の id の説明。"""
+    want = "poc_" + it["id"][:-len("_field")] if it["id"].endswith("_field") else it["id"]
+    return want if want in expected_asked else None
+
+
 def _page(lang: str, name: str) -> str:
     sub = "" if lang == "ja" else lang + "/"
     return (DOCS / "view2026" / (sub + name)).read_text(encoding="utf-8")
@@ -60,8 +75,14 @@ def test_every_public_exhibit_has_a_note_in_ja_and_en_and_nothing_else_is_there(
     data = gen.load()
     public = gen.public_data(data)
     notes = gen.ask_notes(data)
+    captioned = gen.ask_caption_rows(public)
+    expected = _expected_ask_ids(public)
     assert len(public["exhibits"]) >= 50, "説明のある展示が急に減った(門の範囲が黙って縮んでいないか)"
-    assert len(notes) == 2 * len(public["exhibits"]) + 2, "展示 1 本につき ja と en、ほかに索引の写しが ja と en"
+    assert len(captioned) >= 250, "説明を配る一覧の PoC が急に減った(図の説明文の台帳を読めているか)"
+    assert gen.ask_ids(public) == expected, "説明を配る id が、台帳から数えたものと違う: %s" % sorted(gen.ask_ids(public) ^ expected)[:8]
+    assert {path.name.split(".")[0] for path in notes} == expected | {gen.ASK_INDEX_NAME}
+    assert len(notes) == 2 * (len(public["exhibits"]) + len(captioned)) + 2, \
+        "展示と一覧の PoC の 1 本につき ja と en、ほかに索引の写しが ja と en"
     assert set(NOTES.iterdir()) == set(notes), "台帳に無い展示のテキストが残っているか、足りない"
     for path, text in notes.items():
         assert path.read_text(encoding="utf-8") == text, "%s が古い —— py -3.11 tools/gen_view2026_pages.py" % path.name
@@ -151,6 +172,20 @@ def test_a_note_is_the_ledger_text_verbatim_with_the_short_parts_first(lang):
             assert not _KANA.search(text), "%s: 英語の説明にかなが残っている" % e["id"]
 
 
+def _buttons(page: str) -> dict:
+    """ページの「?」を置き場所ごとに分ける。card = 展示のカードの説明文の横、viewer = 触って見るの 1 本、
+    cell = 絵の角(一覧のタイルと動画)。各要素は (id, title, aria-label, そこまでの文脈)。"""
+    out = {"card": [], "viewer": [], "cell": []}
+    for m in _BUTTON.finditer(page):
+        line = page[page.rfind("\n", 0, m.start()) + 1:m.start()]
+        if line.startswith('<div class="vcell">'):
+            out["cell"].append((m.group(1), m.group(2), m.group(3), line))
+            continue
+        ctx = page[page.rindex('<div class="vc', 0, m.start()):m.start()]
+        out["viewer" if ctx.startswith('<div class="vc vv">') else "card"].append((m.group(1), m.group(2), m.group(3), ctx))
+    return out
+
+
 @pytest.mark.parametrize("lang", LANGS)
 def test_every_described_exhibit_has_one_small_button_that_names_it(lang):
     public = _public()
@@ -160,21 +195,177 @@ def test_every_described_exhibit_has_one_small_button_that_names_it(lang):
     assert note_lang == (lang if lang in ("ja", "en") else "en")
     for name, expected in (("index.md", main), ("more.md", list(by_id))):
         page = _page(lang, name)
-        found = _BUTTON.findall(page)
+        kinds = _buttons(page)
+        found = [(pid, title, aria) for pid, title, aria, _ctx in kinds["card"]]
         assert len(expected) >= 25 and sorted(pid for pid, _t, _a in found) == sorted(expected), (lang, name)
-        assert page.count('class="vq"') == len(expected), "%s %s: 形の違う「?」がある" % (lang, name)
-        for pid, title, aria in found:
+        assert page.count('class="vq"') == sum(len(v) for v in kinds.values()), "%s %s: 形の違う「?」がある" % (lang, name)
+        assert page.count("<button") == page.count('<button type="button"'), "%s %s: type の無いボタンがある" % (lang, name)
+        for pid, title, aria, card in kinds["card"]:
             label = by_id[pid]["label"][lang]
             assert title == gen._attr(gen.ASK_POC_TEXT[lang]["btn"]), (lang, pid)
             assert aria == gen._attr("%s: %s" % (gen.ASK_POC_TEXT[lang]["btn"], label)), (lang, pid)
             assert (NOTES / ("%s.%s.txt" % (pid, note_lang))).is_file(), (lang, pid)
             # 「?」は、その展示のカード(題が同じ)の中に在る。スクリプトは題をカードから読む。
-            at = page.index('class="vq" data-ask="%s"' % pid)
-            card = page[page.rindex('<div class="vc', 0, at):at]
             assert card.count('<div class="vh">') == 1 and ">%s</a>" % gen._esc(label) in card, (lang, name, pid)
         js = _script(lang, name)
         assert 'var NOTES = "%sask/"' % ("" if lang == "ja" else "../") in js, (lang, name)
         assert 'NOTE_URL = "https://furuse.work/view2026/ask/"' in js and 'NOTE_LANG = "%s"' % note_lang in js
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_every_gallery_tile_that_has_a_ledger_text_carries_its_own_button(lang):
+    """ぜんぶ見るのタイル 1 枚ずつに「?」(作者 2026-11-29: 「動画で見るや触って見るやぜんぶ見るには個別の?マークは無いのね」)。
+    ボタンはリンクの外(リンクの中にボタンは置けない)。説明の文が台帳に無いタイルには付けない。"""
+    public = _public()
+    main = {e["id"] for e in public["exhibits"] if e["tier"] in gen.MAIN_TIERS}
+    rows = [r for r in public["all"] if r["id"] not in main]
+    asked = _expected_ask_ids(public)
+    note_lang, btn = gen.ask_note_lang(lang), gen.ASK_POC_TEXT[lang]["btn"]
+    page = _page(lang, "more.md")
+    a = page.index('<section aria-labelledby="vall-heading">')
+    block = page[a:page.index("</section>", a)]
+    cells = {}
+    for line in block.split("\n"):
+        if "<a id=" not in line:
+            continue
+        m = re.fullmatch(r'<div class="vcell">(<a id="(a-[a-z0-9-]+)" href="[^"]*">.*</a>)(.*)</div>', line)
+        assert m, "タイルが 1 行 1 枚の形でない: %s" % line[:160]
+        assert "<button" not in m.group(1), "リンクの中にボタンがある: %s" % line[:160]
+        assert m.group(2) not in cells, "同じ錨のタイルが 2 枚: %s" % m.group(2)
+        cells[m.group(2)] = m.group(3)
+    assert len(rows) >= 250 and len(cells) == len(rows), (lang, len(rows), len(cells))
+    bare = []
+    for r in rows:
+        tail = cells[gen._tile_anchor(r["id"])]
+        if r["id"] not in asked:
+            assert tail == "", "%s: 説明の無いタイルに「?」がある" % r["id"]
+            bare.append(r["id"])
+            continue
+        m = _BUTTON.fullmatch(tail)
+        assert m and m.group(1) == r["id"], (lang, r["id"], tail[:120])
+        assert m.group(2) == gen._attr(btn), (lang, r["id"])
+        assert m.group(3) == gen._attr("%s: %s" % (btn, r["label"][lang])), (lang, r["id"])
+        assert (NOTES / ("%s.%s.txt" % (r["id"], note_lang))).is_file(), (lang, r["id"])
+    assert bare == [], "説明の無いタイルが出来た(図の説明文の台帳に足すか、ここに名前を書いて理由を残すこと): %s" % bare
+    assert len(_buttons(page)["cell"]) == len(rows) - len(bare), "一覧の外に、絵の角の「?」がある"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_every_video_and_viewer_card_has_a_button_for_its_exhibit(lang):
+    """動画で見る(表紙)は 1 本ずつ絵の角に、触って見る(表紙とおまけ)は 1 行の説明の末尾に「?」。"""
+    public = _public()
+    asked = _expected_ask_ids(public)
+    by_id = {e["id"]: e for e in public["exhibits"]}
+    note_lang, btn = gen.ask_note_lang(lang), gen.ASK_POC_TEXT[lang]["btn"]
+    cover, more = _page(lang, "index.md"), _page(lang, "more.md")
+    videos = [(row, by_id[row["exhibit_id"]]) for row in gen.load_youtube_data()["videos"]
+              if gen.youtube_url_for(by_id[row["exhibit_id"]], lang) == row["url"]]
+    lines = [line for line in cover.split("\n") if 'class="vyt-link"' in line]
+    assert len(videos) >= 5 and len(lines) == len(videos), (lang, len(videos), len(lines))
+    for (row, e), line in zip(videos, lines):
+        assert line.startswith('<div class="vcell"><a class="vyt-link" href="%s"' % row["url"]), line[:120]
+        m = _BUTTON.search(line)
+        assert m and line.endswith("</a>" + m.group(0) + "</div>") and m.group(1) == e["id"], (lang, e["id"])
+        assert m.group(3) == gen._attr("%s: %s" % (btn, e["label"][lang])), (lang, e["id"])
+        assert (NOTES / ("%s.%s.txt" % (e["id"], note_lang))).is_file(), (lang, e["id"])
+    assert len(_buttons(cover)["cell"]) == len(videos), "表紙の絵の角の「?」は動画だけ"
+
+    items = [(it, "viewers/%s.html?lang=%s" % (it["id"], lang)) for it in public["viewers"]["items"]]
+    if lang in gen.FIELD_VIEWER_LANGS:
+        items += [(it, "%s?lang=%s" % (it["path"], lang)) for it in public["field_viewers"]["items"]]
+    cards = [line for page in (cover, more) for line in page.split("\n") if line.startswith('<div class="vc vv">')]
+    assert len(items) >= 12 and len(cards) == len(items), (lang, len(items), len(cards))
+    bare = []
+    for it, link in items:
+        mine = [line for line in cards if link in line]
+        assert len(mine) == 1, (lang, it["id"], len(mine))
+        ask_id = _expected_viewer_ask_id(it, asked)
+        assert gen._viewer_ask_id(it, asked) == ask_id, "%s: 別の展示の説明を指している" % it["id"]
+        if ask_id is None:
+            assert 'class="vq"' not in mine[0], "%s: 説明の無い 1 本に「?」がある" % it["id"]
+            bare.append(it["id"])
+            continue
+        title = it["title"].get(lang, it["title"]["en"])
+        found = _BUTTON.findall(mine[0])
+        assert len(found) == 1 and found[0][0] == ask_id, (lang, it["id"], found)
+        assert found[0][2] == gen._attr("%s: %s" % (btn, title)), (lang, it["id"])
+        # スクリプトは題をカードの見出しから読む。見出しはボタンより前に 1 つ
+        head = mine[0][:mine[0].index('class="vq"')]
+        assert head.count('<div class="vh">') == 1 and ">%s</a></div>" % gen._esc(title) in head, (lang, it["id"])
+        assert (NOTES / ("%s.%s.txt" % (ask_id, note_lang))).is_file(), (lang, it["id"])
+    # 説明の文がどの台帳にも無い 1 本(一覧にも展示にも載っていない)。増えたら、ここに名前を書いて理由を残す
+    assert bare == ["poc_asteroid_curvature"], "説明の無い「触って見る」が変わった: %s" % bare
+    assert len(_buttons(cover)["viewer"]) + len(_buttons(more)["viewer"]) == len(items) - len(bare)
+    # 場を掃引する 3-D は、元の展示の説明を使う
+    assert gen._viewer_ask_id({"id": "industrial_oct_field"}, asked) == "poc_industrial_oct"
+    assert gen._viewer_ask_id({"id": "zzz_nothing_field"}, asked) is None
+
+
+@pytest.mark.parametrize("lang", gen.ASK_NOTE_LANGS)
+def test_a_gallery_note_is_the_caption_ledger_text_verbatim(lang):
+    """一覧の PoC の説明は、図の説明文の台帳(poc_captions.json)の題・概要・図の説明そのまま(要約しない)。"""
+    public = _public()
+    more = _page(lang, "more.md")
+    rows = gen.ask_caption_rows(public)
+    described = {e["id"] for e in public["exhibits"]}
+    assert len(rows) >= 250
+    with_figure, with_run = [], 0
+    for row, cap in rows:
+        assert row["id"] == cap["id"] and row["id"] not in described
+        text = gen.ask_caption_note(public, row, cap, lang)
+        assert text == (NOTES / ("%s.%s.txt" % (row["id"], lang))).read_text(encoding="utf-8"), row["id"]
+        assert text.count("\n---\n") == 1, row["id"]
+        body, foot = text.split("\n---\n")
+        title, lead, caption = (cap["%s_%s" % (k, lang)].strip() for k in ("title", "lead", "caption"))
+        assert text.startswith(row["label"][lang] + "\n"), row["id"]
+        words = gen.ASK_NOTE_TEXT[lang]
+        assert title and caption and "%s: %s" % (words["desc"], caption) in body, row["id"]
+        # 題は 1 行目(タイルの題)の次。大文字小文字と記号だけが違うなら 1 行目だけ(同じ題を 2 行並べない)
+        lines = body.split("\n")
+        if gen._same_title(title, row["label"][lang]):
+            assert title not in lines[1:], "%s: 同じ題が 2 行ある" % row["id"]
+        else:
+            assert lines[2] == title, row["id"]
+        # 看板の図を差し替えた展示は、その図の説明も入れる(台帳の caption は古い図の説明板のまま)
+        figure = (cap.get("figure_caption_" + lang) or "").strip()
+        if figure:
+            assert "%s: %s" % (words["fig"], figure) in body and body.index(caption) < body.index(figure), row["id"]
+            with_figure.append(row["id"])
+        else:
+            assert words["fig"] + ":" not in body, row["id"]
+        assert "図の説明: " not in body.replace(words["fig"] + ": ", "") and "Figure caption: " not in body, \
+            "%s: PoC 全体の説明を「図の説明」と名乗っている" % row["id"]
+        if lead:             # 概要は台帳の多くの行で空。在れば、長い図の説明より前に置く(URL には先頭から入る分だけ載る)
+            assert lead in body and body.index(lead) < body.rindex(caption), row["id"]
+        else:
+            assert "\n\n\n" not in text, "%s: 空の概要のぶんの空行が残っている" % row["id"]
+        for op in cap.get("ops") or []:
+            assert "`%s`" % op in body, (row["id"], op)
+        if cap.get("run"):
+            # 台帳は Windows のランチャー(py -3.11)。説明には、どの OS でも通じる python で出す
+            run = cap["run"].replace("py -3.11 ", "python ")
+            assert "py -3.11 " in cap["run"] and "%s: %s" % (words["run"], run) in body, row["id"]
+            assert "%s: %s" % (words["run"], cap["run"]) not in body, "%s: 動かし方が Windows のランチャーのまま" % row["id"]
+            assert "python examples/%s.py" % row["id"] in run and "py -3.11" not in run, (row["id"], run)
+            with_run += 1
+        src = gen._source(public, row)
+        head = public["repo"] + "/blob/master/"
+        assert src.startswith(head) and src in body, row["id"]
+        assert (ROOT / src[len(head):]).is_file(), "%s: 説明が指すスクリプトが無い %s" % (row["id"], src)
+        assert "https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/" + src[len(head):] in body
+        anchor = gen._tile_anchor(row["id"])
+        page = "https://furuse.work/view2026/%smore.html#%s" % ("" if lang == "ja" else lang + "/", anchor)
+        assert page in foot and 'id="%s"' % anchor in more, row["id"]
+        assert "furuse-kazufumi/fullseye" in foot and "Apache-2.0" in foot
+        assert not re.search(r"(?<![A-Za-z])[A-Za-z]:[\\/](?!/)|/home/|/Users/", text), "%s: 手元の経路が入っている" % row["id"]
+        if lang != "ja":
+            # 台帳の英語の文が引いている日本語(路面の文字など)のほかに、かなを足さない
+            allowed = set(_KANA.findall(cap["title_en"] + cap["lead_en"] + cap["caption_en"]
+                                        + (cap.get("figure_caption_en") or "")))
+            assert set(_KANA.findall(text)) <= allowed, "%s: 英語の説明にかなが残っている" % row["id"]
+    assert len(with_figure) >= 10, "看板の図の説明を持つ展示を数え損ねている: %d" % len(with_figure)
+    assert with_run >= 200, "動かし方の在る展示を数え損ねている: %d" % with_run
+    assert sum(1 for _row, cap in rows if cap["lead_" + lang].strip()) >= 20, "概要の在る行まで空として扱っていないか"
 
 
 def test_the_button_is_small_and_wears_the_icon_colours():
@@ -184,6 +375,17 @@ def test_the_button_is_small_and_wears_the_icon_colours():
     assert "border:2px solid %s" % c["teal"] in rule and "background:%s" % c["navy"] in rule and "color:%s" % c["pale"] in rule
     assert ".vq::after{" in gen.ASK_STYLE, "指で押せる広さ(見た目より広い当たり判定)が無い"
     assert "@media print{.vask,.vq{display:none}}" in gen.ASK_STYLE
+    # 絵の角に重ねる「?」: 包む div が基準。左上(右上は ▶ の印)。当たり判定は隣のタイルへはみ出さない
+    # 規則は全文で照合する。値を 1 つ変えるだけで、絵が開かなくなる(当たり判定が全面を覆う)か、「?」が押せなくなる
+    # (絵の裏に回る)。実際のブラウザで測った配置(2026-11-29 の独立レビュー: 8 言語 × 2 ページ × 3 幅)はこの値のもの。
+    rules = dict(re.findall(r"(\.vcell[^{]*)\{([^}]*)\}", gen.ASK_STYLE))
+    assert rules == {
+        ".vcell": "position:relative",
+        ".vcell>.vq": "position:absolute;left:5px;top:5px;margin:0;box-shadow:0 0 0 1px rgba(255,255,255,.8)",
+        ".vcell>.vq::after": "left:-5px;top:-5px;right:-11px;bottom:-11px",
+    }, rules
+    assert "z-index" not in gen.ASK_STYLE.split(".vq{")[1], "「?」の重なりの順は、文書の順(リンクの後ろ)で決まる"
+    assert gen.ASK_STYLE.index(".vq::after{") < gen.ASK_STYLE.index(".vcell>.vq::after{"), "後に書いた規則が勝つ"
 
 
 def test_the_texts_exist_in_eight_languages_and_keep_their_placeholders():
@@ -227,13 +429,18 @@ els["vask-lead"].hidden = false;
 els["vask-go"].href = "https://www.perplexity.ai/";
 let picked = "pplx";
 const copied = [], fetched = [];
+let aborted = 0;
 globalThis.document = {getElementById: function (i) { return els[i] || null; }, createElement: function () { return el("tmp"); },
                        addEventListener: function (t, f) { docListeners[t] = f; },
                        body: {appendChild() {}, removeChild() {}}, execCommand: function () { return false; }};
 Object.defineProperty(globalThis, "navigator", {configurable: true, writable: true,
   value: {clipboard: {writeText: function (s) { copied.push(s); return Promise.resolve(); }}}});
-globalThis.fetch = function (url) {
+globalThis.fetch = function (url, opts) {
   fetched.push(url);
+  if (mode === "never") {            // 応答が来ない(会場の無線が詰まった)。打ち切りの合図だけ数える
+    if (opts && opts.signal) { opts.signal.addEventListener("abort", function () { aborted += 1; }); }
+    return new Promise(function () {});
+  }
   if (mode === "fetch-fails") { return Promise.reject(new Error("offline")); }
   if (mode === "not-found") { return Promise.resolve({ok: false, text() { return Promise.resolve("<html>404</html>"); }}); }
   const body = url.indexOf("capabilities.") >= 0 ? cfg.index : (url.indexOf("zzz_other") >= 0 ? "OTHER-NOTE\n---\nfoot" : cfg.note);
@@ -249,12 +456,16 @@ async function click(id) {
   await tick();
   return prevented;
 }
-async function ask(id, title) {
+async function ask(id, title, tile) {
   const card = {querySelector: function (sel) { return sel === ".vh a" ? {textContent: title} : null; }};
-  const btn = {getAttribute: function (k) { return k === "data-ask" ? id : null; },
-               closest: function (sel) { return sel === "button.vq" ? btn : (sel === ".vc" ? card : null); }};
+  // tile: カードの外のボタン(一覧のタイル・動画)。題はボタンの名前(aria-label)から、説明文(title)を除いて取る
+  const attrs = tile ? {"data-ask": id, "title": "TIP: x", "aria-label": tile === "bare" ? "nameless" : "TIP: x: " + title} : {"data-ask": id};
+  const btn = {getAttribute: function (k) { return attrs[k] === undefined ? null : attrs[k]; }, focused: 0,
+               focus: function () { btn.focused += 1; },
+               closest: function (sel) { return sel === "button.vq" ? btn : (sel === ".vc" && !tile ? card : null); }};
   docListeners.click({target: btn});
   await tick();
+  return btn;
 }
 function state() {
   return {open: els["vask"].open, pocHidden: els["vask-poc"].hidden, leadHidden: els["vask-lead"].hidden,
@@ -271,6 +482,36 @@ function state() {
     out.afterMsg = els["vask-msg"].textContent;
     await click("vask-go");
     out.slowHref = els["vask-go"].href; out.slowCopied = copied[copied.length - 1];
+    process.stdout.write(JSON.stringify(out));
+    return;
+  }
+  if (mode === "never") {
+    await ask(cfg.id, cfg.label);
+    out.earlyPrevented = await click("vask-go"); out.earlyMsg = els["vask-msg"].textContent;
+    await new Promise(function (r) { setTimeout(r, 400); });
+    out.latePrevented = await click("vask-go"); out.lateMsg = els["vask-msg"].textContent;
+    out.lateHref = els["vask-go"].href; out.lateCopied = copied[copied.length - 1]; out.aborted = aborted;
+    process.stdout.write(JSON.stringify(out));
+    return;
+  }
+  if (mode === "tile") {
+    const first = await ask(cfg.id, cfg.label, "tile");
+    docListeners.keydown({key: "Tab"});                       // Esc でなければ何もしない
+    out.afterTab = {open: els["vask"].open, back: first.focused};
+    docListeners.keydown({key: "Escape"});                    // 閉じて、押した「?」へ戻る
+    out.afterEsc = {open: els["vask"].open, back: first.focused};
+    docListeners.keydown({key: "Escape"});                    // 閉じているときは何もしない
+    out.afterEsc2 = {back: first.focused};
+    fetched.length = 0;
+    await ask(cfg.id, cfg.label, "tile");
+    out.tile = state(); out.fetched = fetched.slice();
+    await click("vask-go");
+    out.tileHref = els["vask-go"].href;
+    await ask(cfg.id, cfg.label, "bare");
+    out.bare = state();
+    await ask(cfg.id, "\u0915".repeat(400), "tile");
+    await click("vask-go");
+    out.longLabelHref = els["vask-go"].href; out.longLabelCopied = copied[copied.length - 1];
     process.stdout.write(JSON.stringify(out));
     return;
   }
@@ -315,7 +556,7 @@ def _longest(lang: str) -> tuple[dict, str]:
     return e, gen.ask_note(public, e, lang)
 
 
-def _drive(tmp_path, lang: str, mode: str) -> tuple[dict, dict]:
+def _drive(tmp_path, lang: str, mode: str, wait_ms: int | None = None) -> tuple[dict, dict]:
     node = shutil.which("node")
     if node is None:
         pytest.skip("node が無い(CI には在る)")
@@ -323,7 +564,12 @@ def _drive(tmp_path, lang: str, mode: str) -> tuple[dict, dict]:
     cfg = {"prompt": gen.ask_prompt(lang), "pocPrompt": gen.ask_poc_prompt(lang), "pocQ": gen.ASK_POC_TEXT[lang]["q"],
            "pocNone": gen.ASK_POC_TEXT[lang]["none"], "note": note, "id": e["id"], "label": e["label"][lang],
            "index": gen.ask_capability_index(gen.ask_note_lang(lang))}
-    (tmp_path / "ask.js").write_text(_script(lang), encoding="utf-8")
+    script = _script(lang)
+    if wait_ms is not None:              # 打ち切りを待つ試験だけ、待ち時間を短くして動かす
+        slow = "var WAIT_MS = %d;" % gen.ASK_NOTE_TIMEOUT_MS
+        assert script.count(slow) == 1, "待ち時間の定数が見つからない"
+        script = script.replace(slow, "var WAIT_MS = %d;" % wait_ms)
+    (tmp_path / "ask.js").write_text(script, encoding="utf-8")
     (tmp_path / "cfg.json").write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
     (tmp_path / "run.js").write_text(_NODE, encoding="utf-8")
     r = subprocess.run([node, str(tmp_path / "run.js"), str(tmp_path / "ask.js"), str(tmp_path / "cfg.json"), mode],
@@ -422,6 +668,59 @@ def test_pressing_before_the_description_arrives_waits_and_never_mixes_exhibits(
     assert body in out["slowCopied"] and "OTHER-NOTE" not in out["slowCopied"]
 
 
+def test_a_stalled_download_gives_up_and_the_question_still_goes(tmp_path):
+    """説明のテキストの応答が来ないとき(失敗でも成功でもない)、待ち時間で打ち切って、説明なしの相談文に切り替える
+    (2026-11-29 の独立レビュー: 打ち切りが無く、「読み込んでいます」のまま相談もコピーもできなかった)。"""
+    assert 2000 <= gen.ASK_NOTE_TIMEOUT_MS <= 10000
+    cfg, out = _drive(tmp_path, "ja", "never", wait_ms=120)
+    assert out["earlyPrevented"] is True and out["earlyMsg"] == "WAIT", out
+    assert out["latePrevented"] is False and out["lateMsg"] == "NONOTE", out
+    sent = _sent(out["lateHref"], "https://www.perplexity.ai/search?q=")
+    url = "https://furuse.work/view2026/ask/%s.ja.txt" % cfg["id"]
+    assert cfg["label"] in sent and url in sent and cfg["pocNone"] in sent
+    assert cfg["label"] in out["lateCopied"] and url in out["lateCopied"]
+    assert out["aborted"] == 1, "止まった通信を打ち切っていない"
+
+
+def test_escape_goes_back_to_the_button_that_opened_the_box(tmp_path):
+    """Esc で欄を閉じたら、フォーカスは押した「?」へ戻る。欄は文書の末尾に在るので、欄の側へ返すと、キーボードの
+    利用者はページの末尾へ飛ばされる(2026-11-29 の独立レビュー: 押したタイルへ戻るのに Shift+Tab が 573 回)。"""
+    _cfg, out = _drive(tmp_path, "ja", "tile")
+    assert out["afterTab"] == {"open": True, "back": 0}, out["afterTab"]
+    assert out["afterEsc"] == {"open": False, "back": 1}, out["afterEsc"]
+    assert out["afterEsc2"] == {"back": 1}, "閉じている欄に Esc を押して、フォーカスを動かしている"
+
+
+def test_a_button_outside_any_card_takes_the_exhibit_name_from_its_own_label(tmp_path):
+    """一覧のタイルと動画の「?」はカードの中に無い。題はボタンの名前から取る(取れなければ id。空にはしない)。"""
+    cfg, out = _drive(tmp_path, "ja", "tile")
+    assert out["tile"] == {"open": True, "pocHidden": False, "leadHidden": True, "name": cfg["label"], "ph": "POC-PH"}, out
+    assert out["fetched"] == ["ask/%s.ja.txt" % cfg["id"]], out["fetched"]
+    sent = _sent(out["tileHref"], "https://www.perplexity.ai/search?q=")
+    assert "「%s」" % cfg["label"] in sent and "TIP" not in sent, sent[:200]
+    assert out["bare"]["name"] == cfg["id"], "名前の取れないボタンで題が空になった: %r" % out["bare"]["name"]
+    # 長い題は、質問つきの URL の中でだけ切る(コピーする相談文は全文)
+    room = gen.ASK_POC_URL_LABEL_MAX
+    long_sent = _sent(out["longLabelHref"], "https://www.perplexity.ai/search?q=")
+    kept = re.search("「(क+)…」", long_sent)
+    assert kept and len(out["longLabelHref"]) < 6000, long_sent[:120]
+    assert 9 * len(kept.group(1)) <= room < 9 * (len(kept.group(1)) + 8), "題を切りすぎか、切り足りない: %d 字" % len(kept.group(1))
+    assert kept.group(1) == _url_label("क" * 400)[:-1], "試験の写しと欄のスクリプトで、題の切り方が違う"
+    assert "「%s」" % ("क" * 400) in out["longLabelCopied"]
+    assert "var POC_L = %d;" % room in _script("ja")
+
+
+def _url_label(label: str) -> str:
+    """質問つきの URL に載せる題(欄のスクリプトと同じ切り方。``safe`` は encodeURIComponent が残す記号)。"""
+    def size(s):
+        return len(urllib.parse.quote(s, safe="!~*'()"))
+    if size(label) <= gen.ASK_POC_URL_LABEL_MAX:
+        return label
+    while len(label) > 8 and size(label) > gen.ASK_POC_URL_LABEL_MAX:
+        label = label[:-8]
+    return label + "…"
+
+
 @pytest.mark.parametrize("lang", LANGS)
 def test_question_links_stay_under_the_limit_for_every_exhibit(lang):
     """質問つきの URL は、8 言語・全展示・いちばん長い質問でも 6000 字未満(JavaScript と同じ計算を Python で)。
@@ -432,9 +731,20 @@ def test_question_links_stay_under_the_limit_for_every_exhibit(lang):
     longest = max(len(q) for _k, _n, _h, q in gen.ASK_SERVICES)
     worst = 0
     assert len(public["exhibits"]) >= 50
-    for e in public["exhibits"]:
-        fixed = tpl.replace("{label}", e["label"][lang]).replace("{q}", question).replace(
-            "{url}", "%s%s.%s.txt" % (gen.ASK_NOTE_SITE, e["id"], gen.ask_note_lang(lang))).replace(
+    # 「?」の付く全部: 展示・一覧の PoC・触って見る(題はカードの題)
+    asked = _expected_ask_ids(public)
+    targets = [(e["id"], e["label"][lang]) for e in public["exhibits"]]
+    targets += [(row["id"], row["label"][lang]) for row, _cap in gen.ask_caption_rows(public)]
+    for it in public["viewers"]["items"] + public["field_viewers"]["items"]:
+        if gen._viewer_ask_id(it, asked):
+            targets.append((gen._viewer_ask_id(it, asked), it["title"].get(lang, it["title"]["en"])))
+    assert len(targets) >= 300, len(targets)
+    cut = sorted({pid for pid, label in targets if _url_label(label) != label})
+    # 1 字が 9 バイトになる文字の、220 字の題。ほかの言語・ほかの展示で切られるようになったら、題を短くすること
+    assert cut == (["poc_cloth_towel_corners_synth"] if lang == "hi" else []), "題が長すぎて URL で切られる展示が変わった: %s" % cut
+    for pid, label in targets:
+        fixed = tpl.replace("{label}", _url_label(label)).replace("{q}", question).replace(
+            "{url}", "%s%s.%s.txt" % (gen.ASK_NOTE_SITE, pid, gen.ask_note_lang(lang))).replace(
             "{note}", "\n" + gen.ASK_POC_TEXT[lang]["cut"])
         worst = max(worst, longest + len(urllib.parse.quote(fixed, safe="")))
     assert worst < 6000, (lang, worst)

@@ -1,0 +1,13 @@
+Growth time-lapse
+
+A Growth Time-Lapse as Space-Time Connected Components
+
+Description: A video of colonies spreading and merging, read as a (t, y, x) volume with 3-D connected components. Pixel area makes merging look early (-1.16 frames for pair 0-1) while rounding onto the frame grid makes it look late (+0.94); the two oppose, so the sum looks small. The default 26-connectivity of `vol_label` merged a near miss with a gap of 0.92.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_timelapse_growth.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_timelapse_growth.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_timelapse_growth.py
+
+---
+This is the description of the exhibit "Growth time-lapse" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-timelapse-growth).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

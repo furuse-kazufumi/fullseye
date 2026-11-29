@@ -1,0 +1,13 @@
+Forgery ROC
+
+Forgery Detection as an ROC (true-positive versus false-positive curve) — Not the One Image Found, but Detection at a Fixed False-Positive Rate
+
+Description: Ten forgeries made by pasting a JPEG q60 patch onto a q92 background and saving at q95, scored with a per-pixel ROC (true-positive versus false-positive curve). ELA's single number points the opposite way from the textbook (paste / background = 0.58x), and an untouched image still yields an AUC of 0.797 from position bias alone. The ghost-valley depth reaches an AUC of 0.997, which falls to 0.975 after one whole-image recompression at q75.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_forensics_roc.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_forensics_roc.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_forensics_roc.py
+
+---
+This is the description of the exhibit "Forgery ROC" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-forensics-roc).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

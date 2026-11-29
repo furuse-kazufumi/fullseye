@@ -1,0 +1,13 @@
+処方から撮るプレノプティックカメラ: 生のマイクロ像から撮影後の再合焦と距離へ
+
+処方から撮るプレノプティックカメラ
+
+説明: 主レンズ、正方周期 MLA、センサを逆追跡した raw と、同じ処方で撮った白画像を使う。白画像を校正して raw を復号し、そのライトフィールドだけから EPI(エピポーラ平面画像)・リフォーカス・連続距離を計算する。raw を変えると三つの出力が変わる因果試験を置いた。真値は変換式から作らず、物体点から処方を順方向に光線追跡して測った視差で、0.6 / 1.0 / 1.8 m で +0.169 / -0.029 / -0.163 レンズレット毎視点(1.0 m が 0 でないのは F/3.7 の球面収差)。復号したライトフィールドのピント山は +0.175 / 0.000 / -0.150 で、0.03 以内で一致する。以前の変換式は像のずれを「傾き×角度ステップ×ピッチ」としていて約 3000 倍小さく、真値を +712 / 0 / -448 と出していたが、式を自分の逆で往復するだけの門は通っていた。距離は近軸の式なので、領域ごとの中央値誤差が +51 / +22 / +224 mm 残る。カメラ断面とF値比の図は検証ではない概念図と明記した。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_plenoptic_camera.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_plenoptic_camera.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_plenoptic_camera.py
+
+---
+これは Fullseye の ViEW2026 の展示「処方から撮るプレノプティックカメラ: 生のマイクロ像から撮影後の再合焦と距離へ」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-plenoptic-camera)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

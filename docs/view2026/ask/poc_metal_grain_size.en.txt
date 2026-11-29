@@ -1,0 +1,17 @@
+Grain size
+
+Metallographic Grain Size — The Planimetric and Intercept Methods Fall Off Different Cliffs
+
+Gaps are cut into hand-traced real grain boundaries to see where the two counting methods drift by a full step. The intercept count holds until 33.1 % of the traced lines are gone, far longer than the planimetric count. Image processing that expects dark boundaries finds almost none of them on tint-etched photos.
+
+Description: Grains are synthesized as a 2-D Voronoi tessellation with 2-px boundaries, then etching unevenness, noise and boundary gaps are added; ASTM E112 grain size G is measured by the planimetric method (Otsu + connected components) and the lineal-intercept method (local threshold + test lines in 4 directions). The planimetric method survives noise alone (-0.02) and etching unevenness alone (-0.40) but dies under both (+3.82), and loses one G step at 7.2 % boundary gaps; the intercept method holds to 40.7 % — the predicted 29.3 % was wrong because only 0.76 f of the boundary actually disappears in the mask. A duplex structure gives a whole-field G of 7.82 that matches neither the fine (9.01) nor the coarse (6.15) population; only 4 of 64 tiles fall within ±0.5 of it. Applying the same gaps directly to expert-traced real boundaries (TBM, CC BY 4.0, 320 tiles) puts the one-step cliff at 7.8 % (planimetric) and 33.1 % (intercept; closed form 29.3 %, Voronoi 36.8 %). The gap between Voronoi and the real tiles is explained by the boundary-mask thickness (thinning the Voronoi boundaries moves the cliff to 32.5 %, thickening the real ones to 40.7 %), but 3.2 points to the closed form remain for thinned Voronoi and 3.8 for the real tiles at their own thickness. On the photos themselves, dark-line tools find almost nothing (ΔG -8.52). A colour-edge path gives ΔG -0.46 (median over tiles; -0.59 from the crossings summed over all tiles), but only because a recall of 0.44 and 0.37 false crossings per true one cancel; without the false crossings it would be ΔG -2.34. It does not find the boundaries.
+
+Caption of the gallery figure: A public metallographic micrograph from TBM (Zenodo 8386997, CC BY 4.0) with expert hand-traced grain boundaries. Without any image processing, removing 5 % of the boundary (red) merges neighbouring grains (yellow); over 320 tiles the planimetric G shifts by -0.7 and the intercept G by -0.1.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_metal_grain_size.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_metal_grain_size.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_metal_grain_size.py
+
+---
+This is the description of the exhibit "Grain size" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-metal-grain-size).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

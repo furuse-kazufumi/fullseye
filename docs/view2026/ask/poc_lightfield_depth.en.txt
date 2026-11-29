@@ -1,0 +1,13 @@
+Light-field depth
+
+Depth From a Light Field — A Light Field of Known Depth, Confronted With Its Nulls
+
+Description: A 9×9 light field rendered by analytic inverse mapping, with focus-measure, EPI (epipolar-plane image)-slope and two-view block matching scored against the true slope map. The winner beats the constant null by 22x, but beats two-view matching — which uses only 2 of the 81 views — by just 1.6x, and only with cubic interpolation. The default linear interpolation snaps to integer slopes, reading a true 1.30 as 1.4750 (11.9 % in depth).
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_lightfield_depth.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_lightfield_depth.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_lightfield_depth.py
+
+---
+This is the description of the exhibit "Light-field depth" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-lightfield-depth).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

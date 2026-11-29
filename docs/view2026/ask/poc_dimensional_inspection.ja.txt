@@ -1,0 +1,13 @@
+部品の寸法検査
+
+産業部品の寸法検査 ―― 偏りと散らばりを別々に出す
+
+説明: 符号つき距離関数で描いた部品(スロット幅 50.50 px、1 px = 12.5 µm)を既知の PSF(点広がり関数) と雑音で撮り、4 系のキャリパーで測った図。大津の整数幅(ゼロ点)は RMS 0.464 px = 5.8 µm、埋もれていた 1-D 計測実装の偏りは -0.0113 px = -0.14 µm で 41 倍。エッジ間距離が PSF 幅の 3.09 倍を切ると幅は系統的に大きく出るのに、API は成功を返し続ける。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_dimensional_inspection.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dimensional_inspection.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_dimensional_inspection.py
+
+---
+これは Fullseye の ViEW2026 の展示「部品の寸法検査」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-dimensional-inspection)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

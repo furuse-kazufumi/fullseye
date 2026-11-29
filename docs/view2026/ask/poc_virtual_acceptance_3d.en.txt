@@ -1,0 +1,11 @@
+Acceptance-Test an Optical 3-D Sensor Before Buying It: One Black Sphere Fails the Same iToF
+
+Description: Following the idea of VDI/VDE 2634 Part 2, one probing sphere, a ball bar in seven positions and a flat in seven positions are imaged by three sensor designs, and PF, PS, SD and F are computed with the same evaluation ops used on real point clouds. A sensor with no noise and no error gives every quantity below 1e-6 mm, and a range scale of 1.0005 gives SD = 0.1572 mm = (s−1)L, as the closed form says. Against an illustrative MPE (PF 3, PS 1, SD 0.5, F 3 mm), triangulation passes with PF 1.505 mm and a 50 MHz iToF passes on white artefacts with PF 1.996 mm, but the same iToF fails on a matte black sphere of reflectance 0.1 with PF 5.941 mm, 1.98 times the MPE. The sphere residual grows from 0.297 to 0.934 mm, a factor of 3.15 that matches the shot-noise factor √10 = 3.16. In the error budget only the black sphere exceeds the MPE on its own. The SD contributions are −0.308 mm for fx/fy +0.1 %, +0.385 mm for 2 % multipath and +0.157 mm for range scale +0.05 %; together they partly cancel to +0.181 mm, so a one-at-a-time ranking does not add up. The standard's text is not reproduced; the evaluation follows its idea.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_virtual_acceptance_3d.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_virtual_acceptance_3d.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_virtual_acceptance_3d.py
+
+---
+This is the description of the exhibit "Acceptance-Test an Optical 3-D Sensor Before Buying It: One Black Sphere Fails the Same iToF" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-virtual-acceptance-3d).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

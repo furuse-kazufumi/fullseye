@@ -1,0 +1,13 @@
+河川の表面流速
+
+河川表面流速を斜め動画から測る ―― 流量proxyと実流量を分ける
+
+説明: 幅8 m・最大1.5 m/sの合成川面を正射化して表面流速を測る。報告値は表面流速による流量proxyで、実流量には別に測定・校正した水深と速度係数が必要である。速度係数の文献平均は約0.8だが条件に依存する。速度RMSは0.074 m/s、proxy誤差は-7.8%。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_river_surface_velocity.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_river_surface_velocity.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_river_surface_velocity.py
+
+---
+これは Fullseye の ViEW2026 の展示「河川の表面流速」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-river-surface-velocity)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

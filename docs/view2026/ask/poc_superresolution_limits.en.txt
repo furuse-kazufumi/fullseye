@@ -1,0 +1,13 @@
+Super-resolution
+
+Does Super-Resolution Add Information? Downsample With the Truth in Hand, Restore, Count
+
+Description: Observations made by downsampling the truth, with single-image upscaling, iterative back-projection and drizzle scored on a resolution table. No single-image upscaler beats the bicubic null by more than +0.036 dB. Drizzling 16 sub-pixel-shifted frames gains +13.96 dB in the undersampled condition, and the modulation of a period-6 pattern beyond Nyquist rises from 0.03 to 0.38.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_superresolution_limits.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_superresolution_limits.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_superresolution_limits.py
+
+---
+This is the description of the exhibit "Super-resolution" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-superresolution-limits).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

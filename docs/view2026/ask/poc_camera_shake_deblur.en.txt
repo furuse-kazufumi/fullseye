@@ -1,0 +1,15 @@
+Shake deblurring
+
+How Much Camera Shake Can Be Undone — Make the Kernel, Apply It, Invert It, Compare
+
+Deblurring depends on estimating motion direction and length correctly. Known linear motion was applied, and restoration was scored against the original at 20 dB SNR. A wrong angle loses to no correction, while one kernel cannot undo rotational shake whose direction changes across the frame.
+
+Description: A known linear blur kernel applied and inverted, with the ceiling set by noise and by kernel estimation error. Without noise the image recovers from 22.38 to 56.41 dB; at 20 dB SNR the gain is 1.82 dB. A kernel angle off by 19.4 degrees is beaten by doing nothing, and undoing rotational blur with a single kernel makes the centre of rotation worse by -49.41 dB.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_camera_shake_deblur.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_camera_shake_deblur.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_camera_shake_deblur.py
+
+---
+This is the description of the exhibit "Shake deblurring" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-camera-shake-deblur).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

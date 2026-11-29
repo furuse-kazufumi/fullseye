@@ -1,0 +1,13 @@
+White balance
+
+Colour Constancy (White Balance) — No Method Works, Only Conditions Do
+
+Description: Linear RGB synthesised from 24 known spectral reflectances and known illuminants, with illuminant estimation scored by recovery angular error. Max-RGB is best at a median of 1.06 degrees over 11 illuminants, but removing the single brightest patch takes it to 8.45 degrees, and tripling exposure to saturate 43 % of pixels takes it to 13.61 degrees, identical to doing nothing. Even a diagonal correction with the true illuminant leaves a mean ΔE00 of 5.07 at 2500 K.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_white_balance.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_white_balance.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_white_balance.py
+
+---
+This is the description of the exhibit "White balance" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-white-balance).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

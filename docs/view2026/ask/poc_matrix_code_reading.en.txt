@@ -1,0 +1,13 @@
+Matrix code
+
+Reading a Binary Matrix Code — Geometry Always Dies First
+
+Description: A code with QR-style layout and random data bits (no error correction), damaged by blur, tilt and occlusion, with the raw bit error rate counted directly. The nulls sit at chance (0.526 / 0.507) while the reader scores 0.0000. Cliffs: 78 degrees of tilt, two modules of finder-pattern occlusion; run beside the condition that receives the true homography, localisation is always the stage that fails first.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_matrix_code_reading.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_matrix_code_reading.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_matrix_code_reading.py
+
+---
+This is the description of the exhibit "Matrix code" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-matrix-code-reading).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

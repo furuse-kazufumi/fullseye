@@ -1,0 +1,13 @@
+Traffic counting
+
+Counting in (x, y, t) — Vehicles Passed, Occlusion, and One Constant: L/V
+
+Description: A synthetic traffic video counted per frame, by a virtual loop, and by connected components in a (t, x) slit image. The per-frame maximum reports 7 for 10 vehicles passed — it measures a different quantity. All three failure conditions are written with one constant, vehicle length over speed = L/V (9.0 frames); at a frame interval of 16 the bands fragment and 10 vehicles become 49.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_traffic_counting.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_traffic_counting.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_traffic_counting.py
+
+---
+This is the description of the exhibit "Traffic counting" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-traffic-counting).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

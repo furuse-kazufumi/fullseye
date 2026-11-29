@@ -1,0 +1,13 @@
+Vegetation cover
+
+Counting Crop Green — Ground Truth as Per-Pixel Leaf Area Fraction
+
+Description: Cover fraction from a four-band field image, scored against the per-pixel leaf area fraction. The null (Otsu on the green channel) overshoots by +16.3 pp at mid-season, and since every method scatters by under 0.5 pp, nearly all of the difference is bias. At emergence on wet soil the null's cover bias is -0.2 pp while precision and recall are both 0.000 — the number is right and not a single pixel is.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_vegetation_cover.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_vegetation_cover.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_vegetation_cover.py
+
+---
+This is the description of the exhibit "Vegetation cover" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-vegetation-cover).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

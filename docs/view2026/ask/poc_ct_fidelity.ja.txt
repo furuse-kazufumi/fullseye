@@ -1,0 +1,13 @@
+CT 再構成の限界
+
+投影数を減らすと CT 再構成はどこから壊れるか
+
+説明: Shepp-Logan を 180 → 12 本で撮り直し、FBP(フィルタ補正逆投影) を空白画像と無フィルタ逆投影の 2 つの零点と並べた図。12 本の FBP(RMSE 0.2576)は空白画像(0.2420)より悪い。サイノグラムの行和という再構成を見ない検算が、RMSE では見えない質量欠損 -3.34 % を捕まえ、ランプフィルタの DC ビンを直して -0.0099 % に。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_ct_fidelity.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_ct_fidelity.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_ct_fidelity.py
+
+---
+これは Fullseye の ViEW2026 の展示「CT 再構成の限界」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-ct-fidelity)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

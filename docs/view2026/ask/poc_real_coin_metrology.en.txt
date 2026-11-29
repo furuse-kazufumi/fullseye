@@ -1,0 +1,13 @@
+Real coins
+
+Counting and Measuring Real Coins — A Correct Answer Is Not a Safe One
+
+Description: The real photograph famous for 'a global threshold cannot work here, the lighting falls away across the frame' (scikit-image coins). The background does slope, 0.427 to 0.161 down the rows and 0.331 to 0.059 across the columns — and yet a plain global Otsu with hole filling and an area floor of 150 lands exactly on the true 24. The truth is fixed by three independent paths agreeing (an area plateau spanning 50 to 800, a Hough circle search with the radii stated explicitly, and Sobel plus hole filling) and then checked one-to-one, each circle falling inside exactly one component. The margin, however, is 0.05: adding a little more of the same slope drops the count to 23 (22 at +0.10). A correct answer is not evidence of a safe one. At +0.30 the median area moves by only -0.33 % while the worst single coin moves -27.48 %, and the drift correlates with row position at r = -0.84 (at +0.10) — true area does not depend on where a coin sits, so that correlation is error, entire. Flattening with gray_tophat keeps the count but shrinks the median area to 0.29x, and the raw component count differs by 30 % between 4- and 8-connectivity.
+
+Fullseye ops used: `otsu` · `fill_holes` · `blob_label` · `blob_features` · `blob_count` · `gray_tophat` · `sobel_amp` · `hough_circle_trans`
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_real_coin_metrology.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_real_coin_metrology.py
+
+---
+This is the description of the exhibit "Real coins" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-real-coin-metrology).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

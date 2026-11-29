@@ -1,0 +1,12 @@
+Theorems as gates
+
+Theorems as Gates — Apollonian Gaskets, Ford Circles, Geodesic Domes, Phyllotaxis, IFS, Space-Filling Curves
+
+Description: Mathematically beautiful figures are never checked, because they look right: a slightly wrong implementation still packs circles and still spirals. So six of them are drawn and scored only against a truth that lives outside the picture. Descartes' circle theorem: generation uses the reflection k' = 2(k1+k2+k3) - k4, so tangency is **re-discovered from distances** before being fed to the theorem — over the 164 circles of depth 4, every tangent quadruple agrees to 1e-13. An integral seed (-1, 2, 2, 3) keeps integer curvatures for ever (Lagarias-Mallows-Wilks), catching an error a picture can never show. Ford circles are tangent exactly when |ps - qr| = 1: zero disagreements over 1,081 pairs, and the count matches 1 + sum of Euler's totient. A geodesic dome has exactly 12 degree-5 vertices at every subdivision (V - E + F = 2) — and the degrees are counted by an existing, independent op (graph_degree_table), because counting them again yourself proves nothing. Phyllotactic spirals look like spirals at any angle, so the neighbour **index gaps** are counted instead: 7 of 7 peaks are Fibonacci at the golden angle, 2 of 7 for the controls. Moran's equation solves the dimension before anything is drawn (1.5850 = log3/log2 for Sierpinski) while the existing box-counting op reads 1.6164 off the points — different derivations, different inputs. Non-similarity maps (Barnsley's fern) are refused. Space-filling curves visit each of 4^n cells once with unit steps, and locality is reported as a table, not a slogan (Hilbert 6.38 at k=32 against sqrt(32) = 5.66; raster 16.07).
+
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_theorems_as_pictures.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_theorems_as_pictures.py
+
+---
+This is the description of the exhibit "Theorems as gates" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-theorems-as-pictures).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

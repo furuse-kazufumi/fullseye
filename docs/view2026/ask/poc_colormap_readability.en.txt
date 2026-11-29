@@ -1,0 +1,13 @@
+Colormap reading
+
+Pseudo-colour changes what the reader decides — counting edges that are not there
+
+Description: A smooth field with provably zero steps was painted and the false edges counted in CIE L* and CIEDE2000 (perceptual colour-difference formula): jet raises 3, hsv 4, while viridis and gray raise none. Their positions follow in closed form from the sRGB transfer function and the CIE Y weights — jet's lightness reversals are predicted at 0.3750 / 0.4490 / 0.6250 and measured at 0.3750 / 0.4492 / 0.6250 (max error 0.0002). A real step only out-shouts the false edges above 0.296 %FS with jet versus 0.050 %FS with viridis, matching a prediction made from the colormap LUT alone: jet demands a 5.9x taller step. The value-to-colour mapping matters more than the palette — over a 4.3-decade 1/r^2 field the effective number of distinguishable levels goes from 1.4 (linear) to 76.0 (rank) — and a single outlier costs log 41 % of them (27.4 to 16.3) while percentile and rank are untouched.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_colormap_readability.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_colormap_readability.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_colormap_readability.py
+
+---
+This is the description of the exhibit "Colormap reading" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-colormap-readability).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

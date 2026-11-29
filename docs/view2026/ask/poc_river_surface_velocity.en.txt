@@ -1,0 +1,13 @@
+River velocity
+
+River Surface Velocity — Separating a Discharge Proxy from Actual Discharge
+
+Description: An 8 m-wide synthetic river with 1.5 m/s peak is orthorectified to estimate u_s(y). Q_proxy=integral h(y)u_s(y)dy is a surface-velocity proxy; actual Q=integral h(y)alpha(y)u_s(y)dy requires separately measured depth and alpha(y) (literature mean about 0.8, condition-dependent). Velocity RMS is 0.074 m/s and proxy error -7.8%; -2.5 points of the -3.0% control come from bank trapezoidal integration. Removing the search limit leaves the dt cliff at k=4, consistent here with pair loss and within-window variation. Noise sigma=0.03 alone is below 0.001 m/s.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_river_surface_velocity.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_river_surface_velocity.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_river_surface_velocity.py
+
+---
+This is the description of the exhibit "River velocity" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-river-surface-velocity).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,13 @@
+DIC strain
+
+Strain From Speckle Images (DIC)
+
+Description: Displacement and strain read from a speckle pair in which 3000 Gaussian spots were moved by the deformation map and redrawn, not interpolated. For a true shift of 0.37 px the window-correlation estimator (piv) is biased by 0.0002 px with 0.0022 px scatter, 167x better than the null that answers 'no motion'. A rigid rotation manufactures several hundred µε of false strain under the small-strain definition; Green-Lagrange gives exactly 0.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_dic_strain.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dic_strain.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_dic_strain.py
+
+---
+This is the description of the exhibit "DIC strain" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-dic-strain).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

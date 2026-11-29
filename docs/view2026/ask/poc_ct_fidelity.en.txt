@@ -1,0 +1,13 @@
+CT reconstruction
+
+Where CT Reconstruction Starts to Break as Projections Are Removed
+
+Description: Shepp-Logan re-imaged with 180 down to 12 projections, FBP (filtered back-projection) placed beside two nulls: a blank image and unfiltered back-projection. With 12 projections FBP (RMSE 0.2576) is worse than the blank image (0.2420). A check that never looks at the reconstruction — the row sums of the sinogram — caught a -3.34 % mass loss that RMSE could not see; fixing the ramp filter's DC bin brought it to -0.0099 %.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_ct_fidelity.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_ct_fidelity.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_ct_fidelity.py
+
+---
+This is the description of the exhibit "CT reconstruction" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-ct-fidelity).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

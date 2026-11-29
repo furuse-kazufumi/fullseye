@@ -1,0 +1,17 @@
+Crack width
+
+Concrete Crack Width — Counting Versus Integrating, Compared on Real Photos at Coarser Pixels
+
+Real cracks are re-imaged with coarser pixels to compare thresholding with the integrated deficit. Across 159 public photos the typical width ratio stays closer to one for integration, but the quartiles overlap. Real crack cores are grey, so thresholding inflates thin cracks instead of losing them.
+
+Description: Cracks from 0.05 to 2.0 mm wide in a field where 1 px = 0.20 mm, measured by thresholding-and-counting and by integrating the intensity deficit across the crack. Thresholding returns nothing at or below 0.20 mm and reports 0.200 mm for all four true widths between 0.25 and 0.40 mm. Integration tracks continuously down to 0.05 mm (0.25 px), but curved illumination adds a +0.1741 mm offset under a first-order baseline (+0.0062 mm with second order). On 159 public real photos (CC BY 4.0) the sub-pixel claim could not be checked; what they show is the width ratio after 4x coarser pixels: medians 1.13 (integration) and 1.44 (thresholding), with overlapping interquartile ranges and only 0.03 apart at 3x. At the original pixels, the integral divided by the core deficit is 0.75 of the visible (half-maximum) width (the integrals within a photo are averaged; their median gives 0.82; why it falls below 1 is not settled), while thresholding returns 0.24 of it, catching only part of the grey crack core.
+
+Caption of the gallery figure: A public concrete-crack photo (Özgenel, Mendeley Data, CC BY 4.0) re-imaged with 4x coarser pixels; orange outlines the thresholded mask. Over 159 photos the median width ratio is 1.13 for integration and 1.44 for thresholding, but the interquartile ranges (0.97–1.44, 1.22–1.78) overlap.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_crack_width.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_crack_width.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_crack_width.py
+
+---
+This is the description of the exhibit "Crack width" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-crack-width).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

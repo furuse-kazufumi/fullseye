@@ -1,0 +1,15 @@
+PV thermal survey
+
+Drone Thermography of a PV Plant — You Think You Are Measuring Temperature Difference, but You Are Measuring Wind and Viewing Angle
+
+Public drone heat images of a real PV plant were screened for modules running hot. Soiled modules were flagged in 72 frames, just like electrical faults. Temperature alone does not tell soiling from an electrical fault.
+
+Description: On public real data (DTU PV plant drone thermography, CC BY 4.0, doi:10.11583/DTU.29665346.v1), a ΔT threshold detector (module median, 3 K, 4 px area) flags every short-circuited bypass diode at 600 W/m² and above (84 of 84 frames), but at 200 W/m² two of seven modules vanish at all four altitudes (maximum ΔT over the altitudes 1.1 / 2.0 K, 1.0 K at the 10 m shown; those two were flown on a cold day). Soiled modules (one of the distributor's categories, not an electrical fault) are flagged in 72 of 144 frames, The two soiled modules that come with on-site IV curves have performance factors (measured over modelled Pmax) of 47.3 % / 30.3 %, but the release has no before-and-after cleaning or healthy-module IV to compare against, so whether soiling caused the loss cannot be separated. A thermal threshold does not separate the cause, soiling or electrical fault. Cell cracks and interconnect faults confirmed by EL are flagged in 0 of 256 frames, a 100 % miss rate. The peak ΔT falls from 8 m to 20 m in 21 of 21 pairs (median ratio 0.77), but the whole module also shifts by a median -1.9 K, so altitude is not separated from capture conditions. A synthetic 3 × 3 array built from the closed-form steady-state heat balance counts the same failure modes: with no faults at all, a global-mean reference still yields 6 blobs (0 with the module median); the hotspot is still detected at 1.0 m/s and gone at 2.0 m/s (area-based prediction 1.1 m/s; the peak-based 3.0 m/s is wrong); inter-row shade heats the sunlit side of the same string by +4.68 K, only 0.87 K short of a real string fault (+5.55 K). Changes: the released temperature images were block-averaged 7 × 7 for detection and shown as the difference from the module median in an iron palette.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_pv_thermal_survey.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_pv_thermal_survey.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_pv_thermal_survey.py
+
+---
+This is the description of the exhibit "PV thermal survey" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-pv-thermal-survey).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

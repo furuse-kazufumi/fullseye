@@ -1,0 +1,13 @@
+Nuclear ploidy
+
+Ploidy From Integrated Nuclear Intensity — Area Cannot Separate It
+
+Description: Fluorescent nuclei whose DNA content D and area A were drawn with independent spread, classified by area and by integrated intensity. Even the true area misclassifies 15.4 %; integrated intensity misclassifies 0 %. Forgetting to subtract background leaves the classification intact while the DNA index alone breaks from 2.115 to 1.702 (-20 %) — invisible if you only watch the classification.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_nuclei_ploidy.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_nuclei_ploidy.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_nuclei_ploidy.py
+
+---
+This is the description of the exhibit "Nuclear ploidy" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-nuclei-ploidy).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

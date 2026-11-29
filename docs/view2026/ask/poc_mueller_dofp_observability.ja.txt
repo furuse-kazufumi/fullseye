@@ -1,0 +1,13 @@
+4 方位偏光カメラに見えない Mueller 行列の 7 次元
+
+4方位偏光カメラにはMueller行列(偏光変化を表す4×4行列)の7次元が見えない
+
+説明: 0/45/90/135度の線偏光マイクロアナライザだけで作る設計行列のrankは、手書きせずSVDで9/16と計算した。発生側と解析側にQWP状態を加えるとrank 16。FullseyeのMueller連鎖と独立なKronecker設計式は最大1.39e-17で一致した。読み出し雑音0.2 %、200試行でMueller行列の相対誤差中央値は線偏光だけの41.64 %からQWP追加で1.40 %へ下がる。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_mueller_dofp_observability.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_mueller_dofp_observability.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_mueller_dofp_observability.py
+
+---
+これは Fullseye の ViEW2026 の展示「4 方位偏光カメラに見えない Mueller 行列の 7 次元」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-mueller-dofp-observability)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

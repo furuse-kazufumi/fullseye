@@ -1,0 +1,11 @@
+Visible and Thermal Board Images Correlate at −0.74; Mutual Information Aligns Them to 0.170 px
+
+Description: A board drawn from a dimension table is imaged twice: as visible reflectance and as thermal emission εT⁴ + (1−ε)T_amb⁴. Copper is bright in the visible (0.80) and dark in the infrared (emissivity 0.07); the IC is dark in the visible (0.07) and bright in the infrared (emissivity 0.95 at 352 K). At the true alignment the correlation coefficient is −0.7435, so brightness does not map monotonically. register_mi (normalised mutual information, affine) recovers the true affine to a four-corner error of 0.170 px. register_ecc refuses because the denominator of its quadratic correlation approximation is −557, rather than reporting a false fit, and the phase-correlation aoi.register_image returns residual 2.12 with consistent=False. The MI success rate by initial offset (eight directions, corner error < 0.5 px) is 1.000 at 2 and 4 px, 0.875 at 8 px and 0.625 at 16 px.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_multimodal_mi_registration.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_multimodal_mi_registration.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_multimodal_mi_registration.py
+
+---
+This is the description of the exhibit "Visible and Thermal Board Images Correlate at −0.74; Mutual Information Aligns Them to 0.170 px" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-multimodal-mi-registration).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

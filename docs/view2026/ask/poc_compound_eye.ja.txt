@@ -1,0 +1,15 @@
+ハエの複眼
+
+ハエの複眼は光場センサ ―― 神経重ね合わせの「重ねると頑健」は膝の手前まで
+
+ハエの複眼は、たくさんの個眼で同じ点を見る光の場のセンサとみなせる。同じ点を重ねる個眼を増やしても、雑音を減らす利得は 5.33 で頭打ちになった。ハエが実際に重ねる数は、その頭打ちの手前にある。
+
+説明: 個眼アレイを 9×9 のプレノプティック系として合成し、同じ点を N 個眼で重ねたときの SNR 利得を測った図。小開口では √N がほぼ厳密(N=5 で 2.25 対 2.24)だが、大開口では飽和する(N=49 で 5.33 対 7.00)。原因は雑音でなく、ずらして重ねた像の周縁 4 画素の誤差で、雑音だけの利得は 7.05(√N どおり)、周縁 8 画素を除けば 7.19。ハエの R1–R6 の 6 重の重ね合わせは膝の手前にある。距離はアレイでこそ出て(手前 +1.998・奥 +0.499、真値 2.00 / 0.50)、少数派の遮蔽者は median 重ねなら貫ける(隠れ画素の RMS: 中心 1 枚 0.237 → mean 0.065 → median 0.025)。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_compound_eye.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_compound_eye.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_compound_eye.py
+
+---
+これは Fullseye の ViEW2026 の展示「ハエの複眼」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-compound-eye)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

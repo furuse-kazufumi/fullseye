@@ -1,0 +1,11 @@
+SIFT Locates a Part Rotated 37 Degrees to 0.367 px; the Existing Harris Matcher Misses by 158 px
+
+Description: A sheet-metal part drawn from a dimension table (four holes, a slot, a chamfer and an engraving; 1 px = 0.1 mm) is placed on a cluttered background rotated by 37 degrees, scaled by 0.85, with slight perspective, 0.8x lighting, blur and noise. features_sift → features_match → ransac_homography gives a four-corner error of 0.367 px, a centre error of 0.011 mm and a rotation error of 0.062 degrees; ORB gives 0.733 px. The existing Harris plus normalised-patch matcher, which is neither rotation- nor scale-invariant, finds 5 matches and 4 inliers and misses by 158.0 px. features_accuracy_table lists where matching breaks; the worst condition is blur σ = 4 at 5.889 px. When stitching two tiles whose only 9 correct pairs lie in an 80 px overlap, an 8-DoF homography has a corner error of 9.384 px while the translation model has 0.081 px, and the mosaic differs from the true image by 0.0094 rms, below the imaging noise σ = 0.0100.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_part_locate_features.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_part_locate_features.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_part_locate_features.py
+
+---
+This is the description of the exhibit "SIFT Locates a Part Rotated 37 Degrees to 0.367 px; the Existing Harris Matcher Misses by 158 px" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-part-locate-features).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

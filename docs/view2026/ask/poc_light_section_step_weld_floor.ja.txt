@@ -1,0 +1,11 @@
+光切断の高さは µm で合うが、実機を決めるのはスペックルの床 20.7 µm
+
+説明: ゲージブロック 0/3/6 mm の光条 912 点から光面を当て、法線の角度の誤差は 0.00196°。高さ 1 つだけの校正は拒む(雑音つきの点が特異値の判定をすり抜けたので、PoC の途中で門を足した)。段差 2.00 mm と溶接ビード 1.20 ± 0.10 mm を 40 フレーム走査すると、窓つき重心・ガウス・Steger の偏りは段差で 0.1〜2.0 µm、ビードで 0.5〜11 µm。窓なしで列全体の重心を取ると雑音 1 % で −0.666 mm ずれる。スペックルの床は、コヒーレント結像のシミュで 18.06 µm、Dorsch らの閉形式で 20.69 µm(比 0.873)。床は開口に対して傾き −0.988(閉形式 −1)、独立なパターン N 枚に対して傾き −0.499(閉形式 −0.5)で下がる。GUM の予算では合成 u_c = 20.82 µm、拡張 U = 40.81 µm(k = 1.96)で、支配的な成分はスペックル。走査の画像にはスペックルを入れていないので、実機の誤差の下限はこの床が決める。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_light_section_step_weld_floor.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_light_section_step_weld_floor.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_light_section_step_weld_floor.py
+
+---
+これは Fullseye の ViEW2026 の展示「光切断の高さは µm で合うが、実機を決めるのはスペックルの床 20.7 µm」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-light-section-step-weld-floor)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

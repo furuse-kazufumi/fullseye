@@ -1,0 +1,15 @@
+Joint voids (CT)
+
+Collapsing joint voids into one number — what the number drops is the shape that matters
+
+Voids in an electronics bond line are imaged by X-ray CT and summed up as a single void fraction. Flat voids block 2.09x the interface area of spheres with the same volume. Collapsing them into one number hides the shape that drives failure.
+
+Description: A synthetic die-attach bond line carries five void populations whose volume fraction is held exactly at 3.000 % while only their depth, shape and proximity change, re-imaged as an X-ray CT with a PSF (point spread function), noise and beam-hardening cupping. The naive zero point — threshold, then report void fraction — separates the five conditions by only 0.17 points (2.46 to 2.63 %), yet the interface area shadowed by flat voids is 2.09x that of volume-matched spheres (14.49 vs 6.92 %) and the largest cluster spans 13.1x further when the voids are chained (80.0 vs 6.1 %). The predicted cliff never arrives: at 60 um voxels the void fraction still reads 3.21 % (it only wobbles by 1.36 points with the grid phase), while flatness becomes unmeasurable and the interface-deficit metric drops from 14.16 to 9.78 % — the degradation runs toward 'pass', which is the worst possible direction.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_ct_void_morphology.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_ct_void_morphology.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_ct_void_morphology.py
+
+---
+This is the description of the exhibit "Joint voids (CT)" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-ct-void-morphology).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

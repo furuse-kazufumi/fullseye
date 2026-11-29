@@ -1,0 +1,13 @@
+交通量の計数
+
+(x, y, t) で数える ―― 通過台数とオクルージョン、そして L/V という 1 つの定数
+
+説明: 車を流した合成動画で、フレームごとの計数・仮想ループ・(t, x) スリット画像の連結成分を並べた図。フレームごとの最大値は通過 10 台に対し 7 ―― 別の量を測っている。破綻の条件は 3 つとも車長 ÷ 速度 = L/V(9.0 フレーム)で書け、フレーム間隔 16 では帯が千切れて 10 → 49 台。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_traffic_counting.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_traffic_counting.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_traffic_counting.py
+
+---
+これは Fullseye の ViEW2026 の展示「交通量の計数」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-traffic-counting)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,15 @@
+重なる細胞の計数
+
+重なった細胞をどう数えるか ―― 個数・過分割・過統合を別々に測る
+
+重なった細胞では、総数が合っても一個ずつ正しく分けられたとは限らない。既知個数の合成画像で重なりを増やし、最密条件で78個の分割結果を採点した。個数の偏りがほぼ消える設定にも過分割と過統合が残るため、総数だけでは最良条件を選べない。
+
+説明: 重なった細胞の合成画像で、個数・過分割・過統合を別々に数えた図。いちばん密な条件でゼロ点は 78 個中 25 個を取りこぼし、失点は全部過統合。種の間引きを振ると釣り合う点があり、個数の偏り +0.3 個なのに分割誤りは 13.3 件残る ―― 個数だけ報告すれば最良の設定として通る。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_cell_counting.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_cell_counting.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_cell_counting.py
+
+---
+これは Fullseye の ViEW2026 の展示「重なる細胞の計数」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-cell-counting)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

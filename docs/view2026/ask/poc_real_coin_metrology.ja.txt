@@ -1,0 +1,13 @@
+実写のコイン
+
+実写のコインを数えて測る ―― 当たっている答えに、余裕があるとは限らない
+
+説明: 「照明が斜めに落ちているから大域しきい値では駄目」で有名な実写(scikit-image coins)。背景は行 0.427→0.161 / 列 0.331→0.059 と確かに傾いているのに、★素の大域 Otsu + 穴埋め + 面積 150 が真値 24 枚をちょうど当てる(真値は面積の平坦域 50〜800・半径を明示した Hough・Sobel+穴埋めの 3 経路一致で決め、さらに円 1 個が成分 1 個に収まる 1 対 1 の検算まで通した)。★★ところが余裕は 0.05 しかない ―― 同じ形の勾配をわずかに足すだけで 24→23 枚(+0.10 で 22 枚)。答えが合っていることは、余裕があることの証明にならない。★★+0.30 では面積の中央値が -0.33 % しか動かないのに最悪のコインは -27.48 %(+0.40 で -46.29 %)、しかもずれは行位置と r=-0.84(+0.10)で相関する ―― 真の面積は置き場所に依らないので、この相関はまるごと誤差。★gray_tophat で平坦化すると枚数は粘るが面積の中央値が 0.29 倍になる(枚数の頑健さと寸法の頑健さは別)。★生の連結成分は 4 近傍 128 / 8 近傍 98 で 3 割違い、円形度 0.7 で絞ると 24→21 枚に減る。
+
+使った Fullseye の op: `otsu` · `fill_holes` · `blob_label` · `blob_features` · `blob_count` · `gray_tophat` · `sobel_amp` · `hough_circle_trans`
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_real_coin_metrology.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_real_coin_metrology.py
+
+---
+これは Fullseye の ViEW2026 の展示「実写のコイン」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-real-coin-metrology)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

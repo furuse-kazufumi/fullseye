@@ -1,0 +1,11 @@
+Past the Blur It Was Trained On, Lot-Number OCR Misreads Instead of Rejecting
+
+Description: Five-by-seven dot lot numbers and expiry dates printed by continuous inkjet, and stroke characters printed by thermal transfer, are synthesised and read with classical OCR: k-nearest neighbours on 88 zone-density and projection features, with a rejection threshold set from the training distribution. The character set has 40 symbols and there are 3840 training samples per font. Clean prints are read in full in both fonts, with segmentation boxes at IoU 1.00 against the truth. An out-of-set '#' becomes '?' instead of turning into another character. The legibility POD for a 13-character line is d90 10.70 px and d90/95 10.40 px for dots, and d90 11.62 px for strokes (character height 24 px); the character-height h90 is 9.61 px. Misreads are counted separately: none up to the d90 blur, 18 misread lines against 2 read correctly at a 12.67 px blur, and 6 of 6 lines misread at 16.0 px. A misread lot number points a recall at the wrong batch, so the read rate and the misread rate are not merged into one number.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_symbol_lot_ocr.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_symbol_lot_ocr.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_symbol_lot_ocr.py
+
+---
+This is the description of the exhibit "Past the Blur It Was Trained On, Lot-Number OCR Misreads Instead of Rejecting" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-symbol-lot-ocr).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye
