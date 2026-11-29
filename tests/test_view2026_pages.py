@@ -9,6 +9,7 @@ PoC でない機能(``docs/capabilities/``)は QR の先から辿れなかった
 from __future__ import annotations
 
 import copy
+import html
 import importlib.util
 import json
 import os
@@ -25,6 +26,13 @@ _spec.loader.exec_module(G)
 LEAD_NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
 #: 小数点を小数コンマへ置き換える言語。
 DECIMAL_COMMA_LANGS = ("de", "fr")
+
+
+def _section(page: str, heading: str, next_heading: str | None = None) -> str:
+    """見出しから次の見出しまでを取り出す。 / Slice one section between headings."""
+    start = page.index("## " + heading)
+    end = page.index("## " + next_heading, start) if next_heading else len(page)
+    return page[start:end]
 
 
 def _lead_numbers(text: str, lang: str) -> Counter:
@@ -50,6 +58,76 @@ def test_pages_have_localized_sharing_metadata():
             assert "description:" in front and "image: /view2026/thumbs/fullseye_intro.jpg" in front
             assert title in front or G.MORE_TEXT[lang]["title"] in front
             assert description in front or G.MORE_TEXT[lang]["intro"] in front
+
+
+def test_more_pages_show_every_exhibit_image_without_javascript():
+    """8 言語のおまけを絵から読める。 / All eight extras pages work visually without JS."""
+    source = G.load()
+    data = G.public_data(source)
+    main_ids = {e["id"] for e in data["exhibits"] if e.get("tier") in G.MAIN_TIERS}
+    detail_count = sum(e["id"] in main_ids for e in data["exhibits"])
+    rest_count = sum(e["id"] not in main_ids for e in data["exhibits"])
+    other_viewers = [it for it in data["viewers"]["items"] if it["id"] not in data["viewers"]["main_ids"]]
+    assert len(other_viewers) == 11
+
+    for lang in data["langs"]:
+        page = G.build_more(source, lang)
+        first_markdown_section = page.index("\n## ")
+        assert "<img " in page[:first_markdown_section], "%s: 最初の節より前に絵が無い" % lang
+        assert 'class="vtoc"' in page[:first_markdown_section]
+        assert "data-src" not in page
+        assert "querySelectorAll(\"img[data-src]\")" not in page
+
+        viewers = _section(page, G.MAIN_TEXT[lang]["viewers_more"], G.MAIN_TEXT[lang]["detail_h"])
+        assert viewers.count('class="vc vv"') == len(other_viewers)
+        assert viewers.count('class="vvi"') == len(other_viewers)
+        assert viewers.count("<img ") == len(other_viewers)
+
+        details = _section(page, G.MAIN_TEXT[lang]["detail_h"], data["ui"]["h_caps"][lang])
+        listing = _section(page, data["ui"]["h_list"][lang])
+        assert details.count('class="vc vmc"') == detail_count
+        assert listing.count('class="vc vmc"') == rest_count
+        assert details.count('<details markdown="1">') == detail_count
+        assert listing.count('<details markdown="1">') == rest_count
+        assert details.count('class="vbrief"') == detail_count
+        assert listing.count('class="vbrief"') == rest_count
+        assert details.count("<img ") >= detail_count
+        assert listing.count("<img ") >= rest_count
+
+        gallery_end = first_markdown_section
+        gallery = page[:gallery_end]
+        groups = re.findall(r'<details class="vall"(?: open)?>(.*?)</details>', gallery, re.DOTALL)
+        assert groups and page[:gallery_end].count('<details class="vall" open>') == 1
+        n_gallery_images = gallery.count("<img ")
+        assert gallery.count('loading="lazy"') == n_gallery_images
+        assert gallery.count('width="') >= n_gallery_images
+        assert gallery.count('height="') >= n_gallery_images
+
+        # 最初から開く分類だけを実測する。 / Measure only the initially open group.
+        initial = groups[0]
+        refs = re.findall(r'<(?:img|source)\b[^>]*\b(?:src|srcset)="([^"]+)"', initial)
+        assert 1 <= len(refs) <= 30
+        paths = [(G.more_page_path(lang).parent / html.unescape(ref)).resolve() for ref in refs]
+        assert all(path.is_file() for path in paths), paths
+        assert sum(path.stat().st_size for path in paths) <= 3_000_000
+
+
+def test_more_cards_keep_the_visible_copy_short_and_fold_verbatim_details():
+    """カードは既存leadの1文だけ。全文・数字・限界は展示ごとの閉じた詳細に逐語で残す。"""
+    source = G.load()
+    data = G.public_data(source)
+    for lang in data["langs"]:
+        page = G.build_more(source, lang)
+        briefs = [html.unescape(re.sub(r"<[^>]+>", "", text)) for text in
+                  re.findall(r'<p class="vbrief">(.*?)</p>', page)]
+        assert len(briefs) == len(data["exhibits"])
+        ceiling = 120 if lang == "ja" else 240
+        assert max(len(text) for text in briefs) <= ceiling, (lang, max(map(len, briefs)))
+        for exhibit in data["exhibits"]:
+            detail_lang = (G._detail_content_lang(lang) if exhibit["tier"] in G.MAIN_TIERS else lang)
+            assert G._code_md(exhibit["see"][detail_lang]) in page, (lang, exhibit["id"], "see")
+            if exhibit["num"][detail_lang]:
+                assert G._code_md(exhibit["num"][detail_lang]) in page, (lang, exhibit["id"], "num")
 
 
 def test_every_capability_doc_is_on_every_page():
@@ -107,13 +185,14 @@ def test_every_highlight_has_lead_in_all_languages_and_renders_it_first():
         page = more_page            # 本ページの展示の全文(lead → 見る所と数字)もおまけページにある
         if exhibit["tier"] in G.MAIN_TIERS:
             assert exhibit["lead"]["ja"] in main_page   # 本ページには lead がある
-        marker = "- [%s]" % exhibit["label"]["ja"]
+        marker = '<a id="%s"></a>' % G._anchor(exhibit["id"])
         start = page.index(marker)
-        end = page.find("\n- [", start + len(marker))
+        end = page.find('\n<a id="d-', start + len(marker))
         block = page[start:end if end >= 0 else None]
         lead, see = G._code_md(exhibit["lead"]["ja"]), G._code_md(exhibit["see"]["ja"])   # ページではコードらしい語が等幅になる
         lead_at = block.index(lead)
         see_at = block.find(see, lead_at + len(lead))
+        assert block.index('<details markdown="1">') < lead_at
         assert lead_at < see_at, exhibit["id"]
 
 
@@ -132,19 +211,21 @@ def test_youtube_is_hidden_when_empty_and_invalid_urls_stop_generation():
     d = G.load()
     assert len(d["exhibits"]) >= 35   # 2026-11-08 ユーザーの決定で目玉を約 40 件に絞った(残りは all に移した)
     assert all("youtube_url" in e for e in d["exhibits"])
-    # 空なら出さない・空でなければその URL を 1 回だけ出す(2026-11-06 にいろは坂で最初の 1 本が入った)。
+    # 空なら動画カードを出さない・空でなければ表紙と対応展示から同じ公開URLへ辿れる。
     public_ids = {e["id"] for e in G.public_data(d)["exhibits"]}
     published = [G.youtube_url_for(e, "en") for e in d["exhibits"]
                  if G.youtube_url_for(e, "en") and e["id"] in public_ids]
     assert published, "youtube_url の入った公開の展示が 1 件も無い(2026-11-06 時点でいろは坂が入っている)"
     page = G.build(d, "en") + "\n" + G.build_more(d, "en")      # 本ページかおまけページのどちらかに載る
-    assert page.count("[YouTube](") == len(published)
     for url in published:
-        assert page.count("[YouTube](%s)" % url) == 1
+        assert page.count('href="%s"' % url) >= 2
+        assert all('target="_blank" rel="noopener"' in match for match in
+                   re.findall(r'<a\b[^>]*href="%s"[^>]*>' % re.escape(url), page))
     hidden = copy.deepcopy(d)
     for e in hidden["exhibits"]:
         e["youtube_url"] = ""
-    assert "[YouTube](" not in G.build(hidden, "en") + G.build_more(hidden, "en")
+    hidden_page = G.build(hidden, "en") + G.build_more(hidden, "en")
+    assert not any(url in hidden_page for url in published)
     broken = copy.deepcopy(d)
     broken["exhibits"][0]["youtube_url"] = "https://example.invalid/static.mp4"
     bad = G.validate(broken)
@@ -220,4 +301,27 @@ def test_exhibit_with_youtube_opens_the_full_video_from_its_tile():
             url = G.youtube_url_for(e, lang)
             if e["tier"] in G.MAIN_TIERS:
                 assert page.count('href="%s"' % url) >= 1, (lang, e["id"])   # 本ページはタイルから飛ぶ
-            assert "](%s)" % url in page, (lang, e["id"])
+            assert 'href="%s"' % url in page, (lang, e["id"])
+            assert 'target="_blank" rel="noopener"' in page
+
+
+def test_video_section_uses_only_measured_public_videos_without_embedding():
+    """8言語の表紙から、実測台帳の公開動画とチャンネルだけへ新しいタブで辿れる。"""
+    d = G.load()
+    ledger = G.load_youtube_data()
+    assert G.validate_youtube(d, ledger) == []
+    allowed = {row["url"] for row in ledger["videos"]}
+    for lang in d["langs"]:
+        page = G.build(d, lang)
+        section_start = page.index("## " + G.VIDEO_TEXT[lang][0])
+        first_exhibit = page.index("## " + d["viewers"]["h"][lang])
+        assert section_start < first_exhibit
+        section = page[section_start:first_exhibit]
+        linked = set(re.findall(r'href="(https://youtu\.be/[A-Za-z0-9_-]{11})"', section))
+        assert linked and linked <= allowed
+        assert ledger["channel_url"] in section
+        assert "<iframe" not in section
+        assert section.count('target="_blank" rel="noopener"') == len(linked) + 1
+        for row in ledger["videos"]:
+            if row["url"] in linked:
+                assert G._duration(row["duration_seconds"]) in section

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""ViEW2026 の案内ページ(論文の QR コードの行き先)を 7 言語ぶん生成する。
+"""ViEW2026 の案内ページ(論文の QR コードの行き先)を 8 言語ぶん生成する。
+
+Generate the ViEW2026 landing and extras pages in eight languages.
 
     py -3.11 tools/gen_view2026_pages.py           # 書く
     py -3.11 tools/gen_view2026_pages.py --check   # 書かずに、commit 済みと食い違えば exit 1
@@ -23,11 +25,10 @@
    その下に PoC 以外の使用例の一覧(``examples/README.md``)へのリンクと本数。
    ★2026-10-11 まで PoC しか載せておらず、「生成 AI の画像の文字を直す」(fix-text-in-images)
    のような**PoC でない機能は案内ページから辿れなかった**(ユーザー指摘)。
-4. ぜんぶ見る —— ``all`` の全部を群ごとの ``<details>``(閉じた状態)に。本数は生成時に数える。
-   ★Chrome は閉じた ``<details>`` の中の ``loading="lazy"`` の画像も取りに行く(2026-10-11 に
-   手元の HTTP サーバのログで確認)。だからここのサムネイルは ``data-src`` に置き、開いたときに
-   小さな JS で ``src`` へ移す。JS が無ければサムネイルは出ないが、タイルの文字とリンクは働き、
-   ギャラリーのページへの案内を ``<noscript>`` で出す。
+4. ぜんぶ見る —— おまけページの冒頭で ``all`` の全部を群ごとの ``<details>`` に置く。
+   最初の群だけを開き、全画像は寸法つきの通常の ``loading="lazy"`` 画像にして、JS 無しでも読める。
+   See everything — put every ``all`` item at the top of the extras page, open only the first group,
+   and use ordinary sized lazy images that work without JavaScript.
 4. 見どころの説明と、真値に対する数字。5. Fullseye とは / 試す / リンク / 論文情報(畳む)。
 
 サムネイルは ``tools/gen_view2026_thumbs.py`` が作る。
@@ -68,6 +69,7 @@ DOCS = ROOT / "docs"
 BASE = DOCS / "view2026"
 DATA = BASE / "exhibits.json"
 STORY_DATA = BASE / "story_gifs.json"
+YOUTUBE_DATA = BASE / "youtube_videos.json"
 GH_EXAMPLE = "%s/blob/master/examples/%s.py"
 QIITA = "https://qiita.com/furuse-kazufumi/items/"
 C_API_DOC_URL = "https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md"
@@ -82,7 +84,6 @@ def c_api_callable_count() -> int:
         raise ValueError("C_API_OPS.json: n_callable does not match the per-op rows")
     return n
 JA_MARK = "_(ja)_"                     # tools/i18n_status.py の印と同じ
-PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
 STORIES = json.loads(STORY_DATA.read_text(encoding="utf-8"))["entries"] if STORY_DATA.is_file() else {}
 _KANA = re.compile(r"[぀-ヿ]")
 _GARBLE = re.compile(r"\ufffd|\?{3,}|(?<=\d)\?(?=\d)")
@@ -143,17 +144,13 @@ li, p, code { overflow-wrap: anywhere; }
 }
 </style>"""
 
-#: 「ぜんぶ見る」の群を開いたときに data-src を src へ移す(全ページ)。無くても読める。
-LAZY = """<script>
-document.querySelectorAll("details.vall").forEach(function (d) {
-  d.addEventListener("toggle", function () {
-    if (!d.open) return;
-    d.querySelectorAll("img[data-src]").forEach(function (i) {
-      i.src = i.getAttribute("data-src"); i.removeAttribute("data-src");
-    });
-  });
-});
-</script>"""
+#: おまけページだけで使う目次と詳細図。 / Contents and detail images used only on the extras page.
+MORE_STYLE = """<style>
+.vtoc { font-size: 14px; line-height: 1.8; margin: 8px 0 12px; }
+.vmc details { border-top: 1px solid #d0d7de; padding-top: 4px; }
+.vmc details > summary { font-weight: 600; }
+.vyt span small { color: #57606a; }
+</style>"""
 
 #: ja の入口ページだけに置く。初回の訪問で、ブラウザの言語が ja 以外の言語なら 1 度だけそのページへ送る。
 #: サイト内から来た(言語の切り替えを押した)ときと、2 回目以降は送らない。JS が無くても全部読める。
@@ -229,8 +226,7 @@ def _media_rel(d: dict, e: dict) -> str:
 
 
 def _representative_img(d: dict, e: dict, lang: str, up: str, docs: str,
-                        width: int, lazy_all: bool = False, alt: str | None = None,
-                        native_lazy: bool = False) -> str:
+                        width: int, lazy_all: bool = False, alt: str | None = None) -> str:
     """台帳に GIF があればそれを使い、動きを減らす環境では元の代表図に戻す。"""
     story = STORIES.get(e["id"], {})
     if story.get("status") == "gif":
@@ -243,12 +239,9 @@ def _representative_img(d: dict, e: dict, lang: str, up: str, docs: str,
                 '<img src="%s" alt="%s" loading="lazy" width="%d" height="%d"></picture>'
                 % (still, gif, alt, width, width))
     alt = (alt if alt is not None else e["label"][lang]).replace('"', "&quot;")
-    if lazy_all and native_lazy:    # 開いたままの一覧: 押さなくても、画面に近づけば読み込まれる
+    if lazy_all:
         return '<img src="%sthumbs/all/%s.jpg" alt="%s" loading="lazy" width="%d" height="%d">' % (
             up, e["id"], alt, width, width)
-    if lazy_all:
-        return '<img src="%s" data-src="%sthumbs/all/%s.jpg" alt="%s" width="%d" height="%d">' % (
-            PIXEL, up, e["id"], alt, width, width)
     return '<img src="%sthumbs/%s.jpg" alt="%s" loading="lazy" width="%d" height="%d">' % (
         up, e["id"], alt, width, width)
 
@@ -499,6 +492,7 @@ def validate(d: dict) -> list[str]:
     missing = sorted({x["id"] for x in src["exhibits"]} - set(aids))
     if missing:
         bad.append("%s の展示が all に無い(%d 本): %s" % (d["all_source"], len(missing), missing[:10]))
+    bad += validate_youtube(d, load_youtube_data())
     return bad
 
 
@@ -647,6 +641,25 @@ MAIN_TEXT = {
         "viewers_more": "Essayez par vous-même (autres)",
     },
 }
+
+VIDEO_TEXT = {
+    "ja": ("動画で見る", "YouTube で見る", "チャンネルを見る"),
+    "en": ("Watch the videos", "Watch on YouTube", "Visit the channel"),
+    "zh": ("观看视频", "在 YouTube 观看", "查看频道"),
+    "tw": ("觀看影片", "在 YouTube 觀看", "查看頻道"),
+    "ko": ("동영상으로 보기", "YouTube에서 보기", "채널 보기"),
+    "de": ("Videos ansehen", "Auf YouTube ansehen", "Zum Kanal"),
+    "hi": ("वीडियो देखें", "YouTube पर देखें", "चैनल देखें"),
+    "fr": ("Voir les vidéos", "Voir sur YouTube", "Voir la chaîne"),
+}
+
+# 「できること」の各まとまりに、その機能を使う既存展示を1枚だけ添える。順は capabilities.categories と同じ。
+# One existing exhibit using each capability family; order matches capabilities.categories.
+CAPABILITY_EXHIBITS = (
+    "poc_surface_defect_classifiers", "poc_telecentric_metrology", "poc_polarization_specular",
+    "poc_industrial_oct", "poc_real_walnut_cbct", "poc_ai_built_inspection_scored",
+    "driving_evolution", "poc_optics_drawings",
+)
 #: 場を掃引する動く 3-D(field_viewers)を「触って見る」の先頭に置く言語。ビューアの HTML がこの 2 言語だけなので、ほかの言語には置かない。
 FIELD_VIEWER_LANGS = ("ja", "en")
 #: 英語と同じ文でも「未翻訳」と扱わない原文の言語。
@@ -746,6 +759,74 @@ def youtube_url_for(e: dict, lang: str) -> str:
     return value.get(lang) or value.get("en", "")
 
 
+def load_youtube_data(path: Path = YOUTUBE_DATA) -> dict:
+    """公開動画の実測台帳を読む。 / Load the measured public-video ledger."""
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def validate_youtube(d: dict, ledger: dict) -> list[str]:
+    """展示URLと公開動画台帳が1本も漏れず対応するか検める。 / Validate exhibit-to-video coverage."""
+    bad: list[str] = []
+    rows = ledger.get("videos", [])
+    by_url = {row.get("url"): row for row in rows}
+    urls: set[str] = set()
+    exhibits = {e["id"]: e for e in d["exhibits"]}
+    for e in d["exhibits"]:
+        value = e.get("youtube_url", "")
+        urls.update(u for u in ([value] if isinstance(value, str) else value.values()) if u)
+    if len(by_url) != len(rows):
+        bad.append("youtube_videos.json: url が重複している")
+    if set(by_url) != urls:
+        bad.append("youtube_videos.json と exhibits.json の動画URLが違う(台帳のみ %s / 展示のみ %s)" %
+                   (sorted(set(by_url) - urls), sorted(urls - set(by_url))))
+    if not YOUTUBE_URL_RE.fullmatch(str(ledger.get("channel_url", ""))):
+        # チャンネルURLは動画URLとは形が違うので、https://www.youtube.com/ だけを別に見る。
+        if not re.fullmatch(r"https://www\.youtube\.com/@[A-Za-z0-9_.-]+", str(ledger.get("channel_url", ""))):
+            bad.append("youtube_videos.json: channel_url が YouTube のチャンネルURLでない")
+    for url, row in by_url.items():
+        if row.get("exhibit_id") not in exhibits:
+            bad.append("youtube_videos.json: exhibit_id が展示に無い: %s" % row.get("exhibit_id"))
+        if not str(row.get("title", "")).strip():
+            bad.append("youtube_videos.json: 題が空: %s" % url)
+        if not isinstance(row.get("duration_seconds"), int) or row["duration_seconds"] < 1:
+            bad.append("youtube_videos.json: 長さが正の秒数でない: %s" % url)
+        if row.get("language") not in ("all", "ja", "en"):
+            bad.append("youtube_videos.json: language は all/ja/en: %s" % url)
+    return bad
+
+
+def youtube_video_for(e: dict, lang: str, ledger: dict) -> dict | None:
+    """その言語で展示から開く公開動画の実測行。 / Measured video selected for an exhibit and language."""
+    url = youtube_url_for(e, lang)
+    return next((row for row in ledger["videos"] if row["url"] == url), None) if url else None
+
+
+def _duration(seconds: int) -> str:
+    """実測秒数を m:ss へ整形する。 / Format measured seconds as m:ss."""
+    return "%d:%02d" % divmod(seconds, 60)
+
+
+def _youtube_block(d: dict, lang: str, up: str, docs: str, ledger: dict) -> list[str]:
+    """表紙の、埋め込みを使わない公開動画カード。 / Non-embedded public-video cards for the cover."""
+    heading, watch, channel = VIDEO_TEXT[lang]
+    by_id = {e["id"]: e for e in d["exhibits"]}
+    selected: list[tuple[dict, dict]] = []
+    for row in ledger["videos"]:
+        e = by_id[row["exhibit_id"]]
+        if youtube_url_for(e, lang) == row["url"]:
+            selected.append((row, e))
+    out = ["## " + heading, "", '<div class="vg vyt">']
+    for row, e in selected:
+        image = _representative_img(d, e, lang, up, docs, 320, alt=row["title"])
+        title = html.escape(row["title"]) + (" " + JA_MARK if lang != "ja" and _KANA.search(row["title"]) else "")
+        out.append('<a class="vyt-link" href="%s" target="_blank" rel="noopener">%s<b>&#9654;</b>'
+                   '<span>%s<br><small>%s · %s</small></span></a>' %
+                   (row["url"], image, title, _duration(row["duration_seconds"]), watch))
+    out += ["</div>", "", '<p><a href="%s" target="_blank" rel="noopener">%s</a></p>' %
+            (ledger["channel_url"], channel), ""]
+    return out
+
+
 def _media_fn(d: dict, lang: str, docs: str):
     """タイルと行のリンク先。YouTube に本編があればそこへ、動く 3-D の HTML はそのページの言語で開く。"""
     def media(e):
@@ -831,10 +912,12 @@ def _card(d: dict, e: dict, lang: str, up: str, docs: str, media, body: str, lab
     ``badge`` はタイル(画像)の左下に重ねる短い印(本ページでは真値の種類)。"""
     lab = label or e["label"][lang]
     url = media(e)
+    attrs = ' target="_blank" rel="noopener"' if YOUTUBE_URL_RE.fullmatch(url) else ""
     mark = "<b>&#9654;</b>" if e["motion"] else ""
     img = _representative_img(d, e, lang, up, docs, 260, alt=lab)
-    head = '<div class="vh"><a href="%s">%s</a>%s</div>' % (url, _esc(lab), _sa_small(e, lang))
-    return '<div class="vc"><a href="%s">%s%s%s</a><div class="vt">%s%s</div></div>' % (url, img, mark, badge, head, body)
+    head = '<div class="vh"><a href="%s"%s>%s</a>%s</div>' % (url, attrs, _esc(lab), _sa_small(e, lang))
+    return '<div class="vc"><a href="%s"%s>%s%s%s</a><div class="vt">%s%s</div></div>' % (
+        url, attrs, img, mark, badge, head, body)
 
 
 def truth_badge(e: dict, lang: str) -> str:
@@ -869,41 +952,24 @@ def _viewer_thumb(d: dict, it: dict, up: str, docs: str) -> str:
     raise FileNotFoundError("触って見る(%s)に添える画像が無い" % it["id"])
 
 
-def _viewer_cards(d: dict, items: list, lang: str, up: str, docs: str, need_img: bool = True) -> list[str]:
-    """触って見る: 1 本 = 小さな画像 + 題 + 1 行の説明。items = (リンク先, 項目, 容量の注記)。
-    ``need_img=False``(おまけページ)は、添える画像の無い 1 本を題と説明だけで出す。"""
+def _viewer_cards(d: dict, items: list, lang: str, up: str, docs: str) -> list[str]:
+    """触って見る: 1 本 = 小さな画像 + 題 + 1 行の説明。items = (リンク先, 項目, 容量の注記)。"""
     out = []
     for link, it, mb in items:
         title = it["title"].get(lang, it["title"]["en"])
         line = it["line"].get(lang, it["line"]["en"])
         alt = html.escape(title, quote=True)
-        try:
-            thumb = _viewer_thumb(d, it, up, docs)
-        except FileNotFoundError:
-            if need_img:
-                raise
-            out += ['<div class="vc vv"><div class="vt"><div class="vh"><a href="%s">%s</a></div><p>%s%s</p></div></div>'
-                    % (link, _esc(title), _code_html(_esc(line)), mb), ""]
-            continue
         out.append('<div class="vc vv"><a class="vvi" href="%s"><img src="%s" alt="%s" loading="lazy" width="96" height="96"></a>'
                    '<div class="vt"><div class="vh"><a href="%s">%s</a></div><p>%s%s</p></div></div>'
-                   % (link, thumb, alt, link, _esc(title), _code_html(_esc(line)), mb))
+                   % (link, _viewer_thumb(d, it, up, docs), alt, link, _esc(title), _code_html(_esc(line)), mb))
         out.append("")
     return out
 
 
-def _viewer_lines(items: list[dict], lang: str, up: str) -> list[str]:
-    out = []
-    for it in items:
-        title = it["title"].get(lang, it["title"]["en"])
-        line = it["line"].get(lang, it["line"]["en"])
-        out.append("- **[%s](%sviewers/%s.html?lang=%s)**: %s" % (title, up, it["id"], lang, _code_md(line)))
-    return out
-
-
-def _item_lines(d: dict, e: dict, lang: str, ui: dict, media, glossary_ledger: dict, glossary: dict,
+def _item_lines(d: dict, e: dict, lang: str, up: str, docs: str, ui: dict, media,
+                glossary_ledger: dict, glossary: dict,
                 anchor: bool = False) -> list[str]:
-    """展示 1 本の説明の行(題と lead、見る所と数字、ja/en は使った op、用語)。"""
+    """展示 1 本を代表図、題、lead、数値、op、用語の順に出す。 / Render one exhibit with its image and text."""
     num = " **%s**" % _code_md(e["num"][lang]) if e["num"][lang].strip() else ""
     src = _source(d, e)
     link = " [%s](%s)" % (ui["source"], src) if src else ""
@@ -911,9 +977,13 @@ def _item_lines(d: dict, e: dict, lang: str, ui: dict, media, glossary_ledger: d
     if _is_viewer(d, e):
         kind += ", " + _viewer_mb(d, e)
     youtube_url = youtube_url_for(e, lang)
-    youtube = " [YouTube](%s)" % youtube_url if youtube_url else ""
+    youtube = (' <a href="%s" target="_blank" rel="noopener">YouTube</a>' % youtube_url
+               if youtube_url else "")
+    visual = '<a class="vdetail" href="%s">%s</a>' % (
+        media(e), _representative_img(d, e, lang, up, docs, 160, alt=e["label"][lang]))
     out = ["- [%s](%s) (%s): %s%s" % (e["label"][lang], media(e), kind, _code_md(e["lead"][lang]),
                                         '<a id="%s"></a>' % _anchor(e["id"]) if anchor else ""),
+           "  " + visual,
            "  %s%s%s" % (_code_md(e["see"][lang]), num, link + youtube)]
     if lang in ("ja", "en") and e.get("ops"):
         label = "使った Fullseye の op" if lang == "ja" else "Fullseye ops used"
@@ -925,22 +995,69 @@ def _item_lines(d: dict, e: dict, lang: str, ui: dict, media, glossary_ledger: d
     return out
 
 
-def _list_by_category(d: dict, rows: list[dict], lang: str, ui: dict, media) -> list[str]:
-    """「何が見えるか・測った数字」。分類ごとに並べる。"""
+def _first_sentence(text: str) -> str:
+    """既存の lead から先頭の1文だけを選ぶ(要約を書き足さない)。 / Select, never rewrite, its first sentence."""
+    match = re.match(r".*?[。！？।](?:[”’\"')】」])?|.*?[.!?](?=\s|$)", text)
+    return match.group(0).strip() if match else text.strip()
+
+
+def _detail_copy_lines(d: dict, e: dict, lang: str, ui: dict, glossary_ledger: dict, glossary: dict) -> list[str]:
+    """従来の逐語の説明・数字・限界を閉じた詳細へ移す。 / Preserve the former verbatim detail in a fold."""
+    num = " **%s**" % _code_md(e["num"][lang]) if e["num"][lang].strip() else ""
+    src = _source(d, e)
+    link = " [%s](%s)" % (ui["source"], src) if src else ""
+    out = ["- " + _code_md(e["lead"][lang]), "", "- " + _code_md(e["see"][lang]) + num + link]
+    if lang in ("ja", "en") and e.get("ops"):
+        label = "使った Fullseye の op" if lang == "ja" else "Fullseye ops used"
+        out += ["", "- %s: %s" % (label, " · ".join("`%s`" % op for op in e["ops"]))]
+    source_exhibit = glossary_ledger.get(e["id"])
+    term_line = glossary_line(source_exhibit, lang, glossary) if source_exhibit else ""
+    if term_line:
+        out += ["", "- " + term_line]
+    return out
+
+
+def _more_exhibit_cards(d: dict, rows: list[dict], lang: str, up: str, docs: str, ui: dict, media,
+                        *, anchors: bool = False) -> list[str]:
+    """おまけの展示を、絵・題・既存leadの1文・閉じた全文で出す。 / Visual extras cards with folded verbatim detail."""
     glossary_ledger, glossary = _glossary_inputs()
+    out: list[str] = []
+    for e in rows:
+        lab = e["label"][lang]
+        url = media(e)
+        attrs = ' target="_blank" rel="noopener"' if YOUTUBE_URL_RE.fullmatch(url) else ""
+        mark = "<b>&#9654;</b>" if e["motion"] else ""
+        if anchors:
+            out += ['<a id="%s"></a>' % _anchor(e["id"])]
+        out += ['<div class="vc vmc">',
+                '<a class="vcard-media" href="%s"%s>%s%s</a>' %
+                (url, attrs, _representative_img(d, e, lang, up, docs, 260, alt=lab), mark),
+                '<div class="vt">',
+                '<div class="vh"><a href="%s"%s>%s</a>%s</div>' %
+                (url, attrs, _esc(lab), _sa_small(e, lang)),
+                '<p class="vbrief">%s</p>' % _code_html(_esc(_first_sentence(e["lead"][lang])))]
+        youtube = youtube_url_for(e, lang)
+        if youtube:
+            out += ['<p class="vm"><a href="%s" target="_blank" rel="noopener">%s</a></p>' %
+                    (youtube, VIDEO_TEXT[lang][1])]
+        out += ['<details markdown="1">', '<summary>%s</summary>' % MAIN_TEXT[lang]["detail"], ""]
+        out += _detail_copy_lines(d, e, lang, ui, glossary_ledger, glossary)
+        out += ["", "</details>", "</div>", "</div>", ""]
+    return out
+
+
+def _list_by_category(d: dict, rows: list[dict], lang: str, up: str, docs: str, ui: dict, media) -> list[str]:
+    """「何が見えるか・測った数字」。分類ごとに並べる。"""
     out = ["## " + ui["h_list"], "", ui["list_intro"], ""]
     if lang not in DETAIL_CONTENT_LANGS:
         out += [ui["poc_caption_lang_note"], ""]     # 訳の無い展示は英語のまま出る(訳は ja/en だけ)
-    out += ['<div class="vl" markdown="1">', ""]
     for cat in d["categories"]:
         part = [e for e in rows if e["category"] == cat["id"]]
         if not part:
             continue
         out += ["**%s**" % cat[lang], ""]
-        for e in part:
-            out += _item_lines(d, e, lang, ui, media, glossary_ledger, glossary)
-        out.append("")
-    return out + ["</div>", ""]
+        out += _more_exhibit_cards(d, part, lang, up, docs, ui, media, anchors=True)
+    return out
 
 
 def _share_alike_block(d: dict, lang: str, rows: list[dict]) -> list[str]:
@@ -959,35 +1076,41 @@ def _share_alike_block(d: dict, lang: str, rows: list[dict]) -> list[str]:
     return out + [""]
 
 
-def _caps_block(d: dict, lang: str, docs: str, ui: dict) -> list[str]:
-    """できること(docs/capabilities の全件)。"""
+def _caps_block(d: dict, lang: str, up: str, docs: str, ui: dict, media) -> list[str]:
+    """できることを8枚の絵カードにし、従来の全リンクは分類ごとの詳細に置く。"""
     caps = capabilities()
     ja_note = "" if lang == "ja" else " " + JA_MARK      # 説明のページは日本語だけ
-    out = ["## " + ui["h_caps"], "", ui["caps_intro"].format(n=len(caps)), "",
-           '<div class="vl" markdown="1">', ""]
-    for cat in d["capabilities"]["categories"]:
+    out = ["## " + ui["h_caps"], "", ui["caps_intro"].format(n=len(caps)), ""]
+    exhibits = {e["id"]: e for e in d["exhibits"]}
+    for cat, exhibit_id in zip(d["capabilities"]["categories"], CAPABILITY_EXHIBITS, strict=True):
         rows = [c for c in caps if c["category"] == cat["ja"]]
         if not rows:
             continue
-        out += ["**%s**" % cat[lang], ""]
+        e = exhibits[exhibit_id]
+        url = media(e)
+        attrs = ' target="_blank" rel="noopener"' if YOUTUBE_URL_RE.fullmatch(url) else ""
+        out += ['<div class="vc vmc">',
+                '<a class="vcard-media" href="%s"%s>%s</a>' %
+                (url, attrs, _representative_img(d, e, lang, up, docs, 260, alt=cat[lang])),
+                '<div class="vt">', '<div class="vh">%s</div>' % cat[lang],
+                '<details markdown="1">', '<summary>%s</summary>' % MAIN_TEXT[lang]["detail"], ""]
         for c in rows:
             title = c[lang] if lang in ("ja", "en") else d["capabilities"]["titles"][c["id"]][lang]
             exs = " · ".join("[`%s`](%s/blob/master/%s)" % (x, d["repo"], _example_path(x)) for x in c["examples"])
             out.append("- %s: [%s](%scapabilities/%s.md)%s · %s %s" % (
                 title, ui["caps_doc"], docs, c["id"], ja_note, ui["caps_ex"], exs))
-        out.append("")
-    return out + ["</div>", "",
+        out += ["", "</details>", "</div>", "</div>", ""]
+    return out + [
                   "[%s](%s/blob/master/examples/README.md)" % (ui["other_examples"].format(n=other_example_count()), d["repo"]),
                   ""]
 
 
-def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all: list[dict],
-               opened: bool = False) -> list[str]:
-    """ぜんぶ見る(グループごとのサムネイル)。``opened`` なら最初から開いておく(絵が開かずに見える)。"""
+def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all: list[dict]) -> list[str]:
+    """冒頭の「ぜんぶ見る」。最初の分類だけ開く。 / Top gallery; open only its first group."""
     n_poc, n_other = counts({"all": rows_all})
-    out = ["## " + ui["h_all"], "", ui["all_count"].format(n=n_poc, m=n_other), "",
-           '<noscript><p><a href="%s%s">%s</a></p></noscript>' % (docs, _doc("GALLERY", lang).replace(".md", ".html"),
-                                                                  ui["all_nojs"]), ""]
+    out = ['<section aria-labelledby="vall-heading">', '<h2 id="vall-heading">%s</h2>' % ui["h_all"],
+           "", ui["all_count"].format(n=n_poc, m=n_other), ""]
+    first = True
     for g in d["groups"]:
         rows = [e for e in rows_all if e["group"] == g["id"]]
         if not rows:
@@ -997,11 +1120,12 @@ def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all
             lab = e["label"][lang]
             mark = "<b>&#9654;</b>" if e["motion"] else ""
             cells.append('<a href="%s">%s%s<span>%s%s</span></a>'
-                         % (media(e), _representative_img(d, e, lang, up, docs, 200, True, native_lazy=opened),
-                            mark, lab, _sa_small(e, lang)))
-        out += ['<details class="vall"%s><summary>' % (" open" if opened else "") + '<b>%s</b> (%d)</summary>' % (g["name"][lang], len(rows)),
+                         % (media(e), _representative_img(d, e, lang, up, docs, 200, True), mark, lab, _sa_small(e, lang)))
+        open_attr = " open" if first else ""
+        first = False
+        out += ['<details class="vall"%s><summary><b>%s</b> (%d)</summary>' % (open_attr, g["name"][lang], len(rows)),
                 '<div class="vg vs">'] + cells + ["</div>", "</details>", ""]
-    return out + [LAZY, ""]
+    return out + ["</section>", ""]
 
 
 def _series_block(d: dict, lang: str, up: str, ui: dict) -> list[str]:
@@ -1071,6 +1195,9 @@ def build(d: dict, lang: str) -> str:
         out += [REDIRECT.replace("@LATIN@", "|".join(
             l for l in d["langs"] if l not in ("ja", "zh", "tw"))), ""]
 
+    # 公開動画は埋め込まず、ローカルの既存サムネイルから新しいタブで開く。
+    out += _youtube_block(d, lang, up, docs, load_youtube_data())
+
     # 0. 触って見る(各ページは自分の言語で開く)。ja/en は場を掃引する動く 3-D(field_viewers)を先頭に置く
     #    (その HTML が ja/en だけなので、ほかの言語は 8 言語のビューアだけ)。
     vw = d["viewers"]
@@ -1100,38 +1227,8 @@ def build(d: dict, lang: str) -> str:
     return "\n".join(out)
 
 
-#: 畳んだ節の中の項目へ錨で来たとき(本ページの「くわしく」)、その節を開いてから項目へ送る。
-#: JS が無くても、節を押せば全部読める。
-OPEN_HASH = """<script>
-(function () {
-  function openAt() {
-    var id = decodeURIComponent(location.hash.slice(1));
-    var el = id && document.getElementById(id);
-    if (!el) return;
-    for (var p = el.parentElement; p; p = p.parentElement) {
-      if (p.tagName === "DETAILS") p.open = true;
-    }
-    el.scrollIntoView();
-  }
-  window.addEventListener("hashchange", openAt);
-  openAt();
-}());
-</script>"""
-
-
-def _fold(section: list[str], lang: str, n: int, keep: int = 0) -> list[str]:
-    """長い説明の節を、見出しの下で畳む(既定は閉じる)。section = ["## 見出し", "", 本文…]。
-    来場者は 1 ページに数十秒しか使わない(2026-11-29)。絵と題を先に見せ、全文は押した人だけが読む。"""
-    if not section[0].startswith("## ") or section[1] != "":
-        raise ValueError("畳む節は見出しと空行で始まる: %r" % section[:2])
-    head = 2 + keep          # keep = 見出しの直後に、畳まずに残す行数(訳の断り書きなど)
-    return section[:head] + ['<details markdown="1">',
-                          "<summary><b>%s</b> (%d)</summary>" % (MAIN_TEXT[lang]["detail"], n), ""]         + section[head:] + ["</details>", ""]
-
-
 def build_more(d: dict, lang: str) -> str:
-    """おまけページ(8 言語)。本ページに載せない展示を置く。並びは「絵の一覧 → 触って見る → 畳んだ説明」
-    (2026-11-29。それまでは 7 万字の説明の下に絵が固まっていて、開いた画面に絵が 1 枚も無かった)。"""
+    """おまけページ(8 言語)。本ページに載せない展示(できること・ぜんぶ見る・残りの説明)を置く。"""
     if lang not in d["langs"]:
         raise ValueError("more.md の言語が exhibits.json の langs に無い: %s" % lang)
     d = public_data(d)
@@ -1149,23 +1246,26 @@ def build_more(d: dict, lang: str) -> str:
                   "[%s](%s)" % (name, up + ("more.md" if l == "ja" else l + "/more.md")))
     out = _front_matter(lang, more=True) + ['<div class="vlang" markdown="1">', "", " · ".join(sw), "", "</div>", "",
            "# " + MORE_TEXT[lang]["title"], "", MORE_TEXT[lang]["intro"], "", MORE_TEXT[lang]["back"], "",
-           STYLE, ""]
+           STYLE, MORE_STYLE, ""]
     text = MAIN_TEXT[lang]
-    out += _all_block(d, lang, up, docs, ui, media, rows_all, opened=True)
+    toc = [(ui["h_all"], "vall-heading"), (text["viewers_more"], "viewers-more"),
+           (text["detail_h"], "exhibit-details"), (ui["h_caps"], "capabilities"),
+           (ui["h_list"], "more-exhibits")]
+    out += ['<nav class="vtoc" aria-label="Contents">%s</nav>' % " · ".join(
+        '<a href="#%s">%s</a>' % (anchor, html.escape(label)) for label, anchor in toc), ""]
+    out += _all_block(d, lang, up, docs, ui, media, rows_all)
+
     vw = d["viewers"]
     on_main = set(vw["main_ids"])
-    out += ["## " + text["viewers_more"], ""]
-    out += _viewer_cards(d, [("%sviewers/%s.html?lang=%s" % (up, it["id"], lang), it, "")
-                             for it in vw["items"] if it["id"] not in on_main], lang, up, docs, need_img=False)
-    out += _share_alike_block(d, lang, rest + rows_all)
-    glossary_ledger, glossary = _glossary_inputs()
-    det = ["## " + text["detail_h"], ""]
-    keep = 0
+    more_viewers = [it for it in vw["items"] if it["id"] not in on_main]
+    cards = [("%sviewers/%s.html?lang=%s" % (up, it["id"], lang), it, "") for it in more_viewers]
+    out += ['<a id="viewers-more"></a>', "## " + text["viewers_more"], ""]
+    out += _viewer_cards(d, cards, lang, up, docs)
+    out += ['<a id="exhibit-details"></a>', "## " + text["detail_h"], ""]
     if lang not in DETAIL_CONTENT_LANGS:
-        det += [ui["featured_detail_en_note"], ""]   # 題と lead は翻訳済み、逐語の詳細本文は英語。
-        keep = 2                                     # この断り書きは畳まない(節を開く前に読める)
-    det += ['<div class="vl" markdown="1">', ""]
+        out += [ui["featured_detail_en_note"], ""]   # 題と lead は翻訳済み、逐語の詳細本文は英語。
     detail_lang = _detail_content_lang(lang)
+    detail_rows = []
     for e in d["exhibits"]:
         if e["id"] in main_ids:
             shown = dict(e, **{
@@ -1174,12 +1274,14 @@ def build_more(d: dict, lang: str) -> str:
                 "see": {lang: e["see"][detail_lang]},
                 "num": {lang: e["num"][detail_lang]},
             })
-            det += _item_lines(d, shown, lang, ui, media, glossary_ledger, glossary, anchor=True)
-    det += ["", "</div>", ""]
-    out += _fold(det, lang, len(main_ids), keep)
-    out += _fold(_list_by_category(d, rest, lang, ui, media), lang, len(rest))
-    out += _fold(_caps_block(d, lang, docs, ui), lang, len(capabilities()))
-    out += [OPEN_HASH, "", MORE_TEXT[lang]["back"], ""]
+            detail_rows.append(shown)
+    out += _more_exhibit_cards(d, detail_rows, lang, up, docs, ui, media, anchors=True)
+    out += ['<a id="capabilities"></a>']
+    out += _caps_block(d, lang, up, docs, ui, media)
+    out += _share_alike_block(d, lang, rest + rows_all)
+    out += ['<a id="more-exhibits"></a>']
+    out += _list_by_category(d, rest, lang, up, docs, ui, media)
+    out += [MORE_TEXT[lang]["back"], ""]
     return "\n".join(out)
 
 

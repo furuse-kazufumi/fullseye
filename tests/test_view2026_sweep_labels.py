@@ -48,6 +48,18 @@ def test_metric_label_is_not_parameter_label(sweep):
     assert set(metric_label) == set(pv.LANGS)
 
 
+def test_committed_focus_viewer_uses_the_measured_metric_label():
+    """生成済み HTML も RMSE と表示する。 / The committed HTML also labels the measured RMSE."""
+    html = (ROOT / "docs" / "view2026" / "viewers" / "poc_focus_stacking.html").read_text(encoding="utf-8")
+    match = re.search(r"const D = (\{.*?\});\nconst \$ = ", html, re.DOTALL)
+    assert match
+    committed = json.loads(match.group(1))["tabs"][0]
+    expected = B.build_focus_sweep()["tabs"][0]
+    assert committed["series"][0]["label"] == expected["series"][0]["label"]
+    assert committed["axis"]["seg"][0]["label"] == expected["axis"]["segments"][0]["label"]
+    assert committed["series"][0]["label"] != committed["axis"]["seg"][0]["label"]
+
+
 def _expected_endpoints(name):
     """各 builder と同じ公開 PoC 関数から、入力値と評価値の両端を独立に求める。"""
     if name == "build_focus_sweep":

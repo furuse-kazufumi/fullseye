@@ -151,8 +151,9 @@ def test_page_order_is_the_same_in_every_language(lang: str) -> None:
     intro = page[at["intro"]:page.index("</div></div>", at["intro"])]
     assert intro.count("<img ") == 1 and 'alt="%s"' % html.escape(ui["intro_alt"], quote=True) in intro, lang
     assert 'loading="lazy"' not in intro, "最初の画面の画像は遅延読み込みにしない"
-    # 見出し(##)の並び: 触って見る → 目玉 → 準目玉 → シリーズ記事
+    # 見出し(##)の並び: 動画 → 触って見る → 目玉 → 準目玉 → シリーズ記事
     headings = [line[3:] for line in page.splitlines() if line.startswith("## ")]
-    want = [data["viewers"]["h"][lang], G.MAIN_TEXT[lang]["showcase"], G.MAIN_TEXT[lang]["featured"]]
+    want = [G.VIDEO_TEXT[lang][0], data["viewers"]["h"][lang],
+            G.MAIN_TEXT[lang]["showcase"], G.MAIN_TEXT[lang]["featured"]]
     assert headings[:len(want)] == want, (lang, headings[:6])
     assert headings[len(want)].startswith(ui["h_series"]), (lang, headings)

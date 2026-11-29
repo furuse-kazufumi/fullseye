@@ -27,7 +27,7 @@ def test_main_page_is_short_and_has_no_full_captions() -> None:
     data = G.load()
     for lang in data["langs"]:
         page = G.build(data, lang)
-        assert len(page.splitlines()) < 220, lang
+        assert len(page.splitlines()) < 240, lang  # 公開動画6枚とチャンネルの節を足した後の実測は226行。
         visible = re.sub(r'alt="[^"]*"', "", page)          # 画像の代替文(目に見えない)は数えない
         assert "★" not in visible, "%s: 本ページに台帳のキャプション全文が残っている" % lang
         assert ("使った Fullseye の op" if lang == "ja" else "Fullseye ops used") not in page
@@ -103,7 +103,7 @@ def test_translation_notes_follow_the_content_that_is_still_in_english() -> None
         assert main.count(fallback_note) == len(untranslated_tiers), lang
         assert detail.lstrip().startswith(detail_note), lang
         for e in rows:
-            assert "- [%s](" % e["label"][lang] in detail, (lang, e["id"])
+            assert ">%s</a>" % e["label"][lang] in detail, (lang, e["id"])
             assert G._code_md(e["lead"][lang]) in detail, (lang, e["id"])
 
         translated = copy.deepcopy(data)

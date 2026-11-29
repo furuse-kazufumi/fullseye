@@ -172,7 +172,7 @@ def test_every_registered_youtube_url_is_rendered_for_each_language() -> None:
         pages = G.build(data, lang) + "\n" + G.build_more(data, lang)
         for row in registered:
             url = G.youtube_url_for(row, lang)
-            assert "](%s)" % url in pages, (lang, row["id"], url)
+            assert 'href="%s"' % url in pages, (lang, row["id"], url)
         if lang == "ja":
             assert REEL_JA_URL in pages
         else:
