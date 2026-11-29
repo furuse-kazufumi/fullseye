@@ -10,5 +10,5 @@
 スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_optics_drawings.py
 
 ---
-これは Fullseye の ViEW2026 の展示「計算から装置の設置図とレンズの図面を描く」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-optics-drawings)。
+これは Fullseye の ViEW2026 の展示「計算から装置の設置図とレンズの図面を描く」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-optics-drawings)。
 Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

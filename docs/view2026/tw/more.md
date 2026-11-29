@@ -1779,7 +1779,7 @@ body{padding-bottom:72px}
 @media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="請告訴我如何用影像處理函式庫 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)解決下面的問題。&#10;問題:{q}&#10;&#10;請閱讀依用途整理的索引 https://furuse.work/CAPABILITIES.en.html 與運算子索引 https://furuse.work/ops/INDEX.tw.html 。請只依據其中的內容回答:(1) 使用的運算子組合與順序,(2) 限制與注意事項,(3) 參考頁面的 URL。文件中沒有的內容請回答「文件中沒有」,不要自行編造運算子名稱。請用繁體中文回答。如果無法開啟這些頁面,且下面也沒有附上索引的副本,請不要猜測,直接回答「無法讀取頁面」。" data-empty="請先寫下想諮詢的內容。" data-copied="已複製諮詢內容。若開啟的 AI 中沒有顯示問題,或 AI 回答無法讀取頁面,請貼上。" data-failed="無法複製。請選取下方文字手動複製。" data-poc-prompt="我想了解影像處理函式庫 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)的展示「{label}」。&#10;問題:{q}&#10;&#10;下面是作者確認過的該展示說明(英文,全文:{url})。&#10;---&#10;{note}&#10;---&#10;請只依據這段說明及其中連結頁面的內容回答。說明中沒有的內容請回答「說明中沒有」,不要自行編造數字或運算子名稱。請用非專業人士也能看懂的話,用繁體中文回答。" data-poc-q="這個展示做了什麼,能看出什麼?也請說明它的限制。" data-poc-ph="例:這種方法的限制是什麼?能用於其他材料嗎?" data-poc-none="(說明全文見上面的 URL)" data-index="下面是依用途整理的索引的副本(英文,每行一項:依序使用的運算子/範例腳本)。如果無法開啟上面的 URL,請只依據這份副本回答。">
+<details class="vask" id="vask" data-prompt="請告訴我如何用影像處理函式庫 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)解決下面的問題。&#10;問題:{q}&#10;&#10;請閱讀依用途整理的索引 https://furuse.work/CAPABILITIES.en.html 與運算子索引 https://furuse.work/ops/INDEX.tw.html 。請只依據其中的內容回答:(1) 使用的運算子組合與順序,(2) 限制與注意事項,(3) 參考頁面的 URL。文件中沒有的內容請回答「文件中沒有」,不要自行編造運算子名稱。請用繁體中文回答。如果無法開啟這些頁面,且下面也沒有附上索引的副本,請不要猜測,直接回答「無法讀取頁面」。" data-empty="請先寫下想諮詢的內容。" data-copied="已複製諮詢內容。若開啟的 AI 中沒有顯示問題,或 AI 回答無法讀取頁面,請貼上。" data-failed="無法複製。請選取下方文字手動複製。" data-poc-prompt="我想了解影像處理函式庫 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)的展示「{label}」。&#10;問題:{q}&#10;&#10;下面是專案方對該展示的說明(摘自展示台帳)(英文,全文:{url})。&#10;---&#10;{note}&#10;---&#10;請只依據這段說明及其中連結頁面的內容回答。說明中沒有的內容請回答「說明中沒有」,不要自行編造數字或運算子名稱。請用非專業人士也能看懂的話,用繁體中文回答。" data-poc-q="這個展示做了什麼,能看出什麼?也請說明它的限制。" data-poc-ph="例:這種方法的限制是什麼?能用於其他材料嗎?" data-poc-none="(說明全文見上面的 URL)" data-index="下面是依用途整理的索引的副本(英文,每行一項:依序使用的運算子/範例腳本)。如果無法開啟上面的 URL,請只依據這份副本回答。" data-poc-cut="(說明在此截斷,其餘內容見上面 URL 的全文)" data-wait="正在讀取說明,請稍候再點一次。" data-nonote="未能讀取說明。諮詢內容中只包含說明的 URL。">
 <summary title="向 AI 諮詢" aria-label="向 AI 諮詢"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>向 AI 諮詢</b></p>
@@ -1804,13 +1804,14 @@ body{padding-bottom:72px}
   var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
   var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
   var NOTES = "../ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "en";
-  var URL_Q = 200, ROOM = 5200;
+  var URL_Q = 150, POC_Q = 100, ROOM = 5200;
   var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
   }
   function size(s) { try { return encodeURIComponent(s).length; } catch (e) { return Infinity; } }
+  function enc(s) { try { return encodeURIComponent(s); } catch (e) { return encodeURIComponent(s.replace(/[\uD800-\uDFFF]/g, "")); } }
   function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
   function load(name) {
     if (typeof fetch !== "function") { return Promise.resolve(""); }
@@ -1824,7 +1825,8 @@ body{padding-bottom:72px}
   }
   function text(forUrl) {
     var t = (q.value || "").replace(/\s+/g, " ").trim();
-    if (forUrl && t.length > URL_Q) { t = t.slice(0, URL_Q).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
+    var lim = poc ? POC_Q : URL_Q;
+    if (forUrl && t.length > lim) { t = t.slice(0, lim).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
     if (!poc) {
       if (!t) { return ""; }
       var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
@@ -1832,14 +1834,19 @@ body{padding-bottom:72px}
     }
     var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
     var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
-    var s = fill(tpl, v), lo = 0, hi = note.length, mid;
+    var s = fill(tpl, v), lo = 0, hi = note.length, mid, part, at;
+    var cut = "\n" + (box.getAttribute("data-poc-cut") || "\u2026");
     if (!forUrl || size(s) <= ROOM) { return s; }
     while (lo < hi) {
       mid = (lo + hi + 1) >> 1;
-      v.note = note.slice(0, mid) + "\u2026";
+      v.note = note.slice(0, mid) + cut;
       if (size(fill(tpl, v)) <= ROOM) { lo = mid; } else { hi = mid - 1; }
     }
-    v.note = note.slice(0, lo) + "\u2026";
+    // Never cut mid-sentence (a dropped negation or half a number changes the meaning): back up to a sentence end and say it was cut.
+    part = note.slice(0, lo);
+    at = Math.max(part.lastIndexOf("\u3002"), part.lastIndexOf("\n"), part.lastIndexOf(". "));
+    if (at > 60) { part = part.slice(0, at + 1); }
+    v.note = part.replace(/\s+$/, "") + cut;
     return fill(tpl, v);
   }
   function say(key) {
@@ -1856,7 +1863,7 @@ body{padding-bottom:72px}
   }
   function copy(s) {
     var done = function (ok) {
-      say(ok ? "copied" : "failed");
+      say(ok ? (poc && !poc.note ? "nonote" : "copied") : "failed");
       out.hidden = ok;
       if (!ok) { out.value = s; out.focus(); out.select(); }
       return ok;
@@ -1867,6 +1874,8 @@ body{padding-bottom:72px}
     return Promise.resolve(done(legacy(s)));
   }
   function need(ev) {
+    // Pressed before the description arrived: do not hand over a question without it; ask the visitor to wait.
+    if (poc && poc.loading) { if (ev) { ev.preventDefault(); } say("wait"); return ""; }
     var s = text(false);
     if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
     return s;
@@ -1887,7 +1896,7 @@ body{padding-bottom:72px}
   go.addEventListener("click", function (ev) {
     var s = need(ev), row = chosen();
     if (!s) { go.href = row[0]; return; }
-    go.href = row[1] ? row[1] + encodeURIComponent(text(true)) : row[0];
+    go.href = row[1] ? row[1] + enc(text(true)) : row[0];
     copy(s);
   });
   if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
@@ -1897,11 +1906,15 @@ body{padding-bottom:72px}
     var id = b.getAttribute("data-ask") || "";
     if (!/^[a-z0-9_]+$/.test(id)) { return; }
     var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
-    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
     setPoc(p);
     box.open = true;
     q.focus();
-    load(id).then(function (s) { p.note = s.split("\n---\n")[0].trim(); });
+    load(id).then(function (s) {
+      p.note = s.split("\n---\n")[0].trim();
+      p.loading = false;
+      if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
+    });
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });

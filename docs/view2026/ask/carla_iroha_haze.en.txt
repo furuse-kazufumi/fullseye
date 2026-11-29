@@ -12,5 +12,5 @@ Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/dr
 Video: https://youtu.be/XN1mGAftSlY
 
 ---
-This is the description of the exhibit "Hazy hairpins (CARLA)" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-carla-iroha-haze).
+This is the description of the exhibit "Hazy hairpins (CARLA)" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-carla-iroha-haze).
 Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

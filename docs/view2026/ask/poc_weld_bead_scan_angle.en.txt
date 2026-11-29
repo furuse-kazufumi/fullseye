@@ -10,5 +10,5 @@ Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples
 Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_weld_bead_scan_angle.py
 
 ---
-This is the description of the exhibit "Weld-bead light section: a steeper angle hides the undercut in its own shadow" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-poc-weld-bead-scan-angle).
+This is the description of the exhibit "Weld-bead light section: a steeper angle hides the undercut in its own shadow" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-poc-weld-bead-scan-angle).
 Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

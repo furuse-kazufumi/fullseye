@@ -11,5 +11,5 @@
 スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_code_matching_breakdown.py
 
 ---
-これは Fullseye の ViEW2026 の展示「白飛びや隠れに強い符号の照合」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-code-matching-breakdown)。
+これは Fullseye の ViEW2026 の展示「白飛びや隠れに強い符号の照合」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-code-matching-breakdown)。
 Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

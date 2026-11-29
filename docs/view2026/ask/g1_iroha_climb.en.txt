@@ -1,9 +1,9 @@
 G1 climbs a switchback mountain road
+Ground truth: Simulation (terrain from public elevation data)
 
 In MuJoCo, a G1 climbs a 5-stage switchback designed on public elevation data, reading slopes and footholds from its head depth camera. The control is rule-based, and neither the fall nor the failed gates are hidden. The full run is a long video on YouTube.
 
 Measured numbers: The 1 fall is shown, then a fixed rule sets the robot up again before it reaches the goal at 213 m. Of 22 gates, 19 pass and 3 fail: left-right alternation (7 same-foot repeats), no self contact while walking, and robot shadow (6/125 frames below threshold; minimum shadow area divided by height to power 2 is 0.00 %, threshold 0.10 %).
-Ground truth: Simulation (terrain from public elevation data)
 
 What it shows: A MuJoCo Menagerie G1 climbs a switchback road designed on public 5 m elevation data (GSI DEM5A, PDL1.0). Fullseye terrain functions derive slope and footholds from idealised noisy head-camera depth; a rule-based DCM footstep plan and whole-body inverse-dynamics QP traverse 5 stages (grades 4 % to 15 %) without learned weights or motion capture. The road is a design on terrain data, not a survey.
 
@@ -11,5 +11,5 @@ Fullseye ops used: `terrain.ground_plane` · `terrain.foothold_score`
 Video: https://youtu.be/oP1TBK9NwQM
 
 ---
-This is the description of the exhibit "G1 climbs a switchback mountain road" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-g1-iroha-climb).
+This is the description of the exhibit "G1 climbs a switchback mountain road" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-g1-iroha-climb).
 Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

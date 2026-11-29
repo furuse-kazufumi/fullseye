@@ -1779,7 +1779,7 @@ body{padding-bottom:72px}
 @media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="Wie kann ich die folgende Aufgabe mit der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye) angehen?&#10;Aufgabe: {q}&#10;&#10;Lies den Anwendungsindex https://furuse.work/CAPABILITIES.en.html und den Operatorindex https://furuse.work/ops/INDEX.de.html und antworte nur auf dieser Grundlage: (1) welche Operatoren in welcher Reihenfolge, (2) Grenzen und Hinweise, (3) die URLs der verwendeten Seiten. Wenn die Dokumentation etwas nicht abdeckt, sag das; erfinde keine Operatornamen. Antworte auf Deutsch. Wenn du diese Seiten nicht öffnen kannst und unten keine Kopie des Index steht, rate nicht, sondern sag, dass du sie nicht lesen kannst." data-empty="Bitte zuerst die Aufgabe beschreiben." data-copied="Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint oder er die Seiten nicht lesen kann, bitte einfügen." data-failed="Kopieren nicht möglich. Bitte den Text unten markieren und kopieren." data-poc-prompt="Ich habe eine Frage zum Exponat „{label}“ der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye).&#10;Frage: {q}&#10;&#10;Unten steht die vom Autor geprüfte Beschreibung dieses Exponats (englisch, Volltext: {url}).&#10;---&#10;{note}&#10;---&#10;Antworte nur auf Grundlage dieser Beschreibung und der darin verlinkten Seiten. Wenn etwas nicht in der Beschreibung steht, sag das; erfinde keine Zahlen oder Operatornamen. Erkläre es für Nichtfachleute verständlich und antworte auf Deutsch." data-poc-q="Was macht dieses Exponat und was zeigt es? Bitte auch die Grenzen erklären." data-poc-ph="Beispiel: Wo liegen die Grenzen dieser Methode? Funktioniert sie bei anderen Materialien?" data-poc-none="(die vollständige Beschreibung steht unter der URL oben)" data-index="Unten steht eine Kopie des Anwendungsindex (englisch, eine Zeile pro Fähigkeit: Operatoren in Reihenfolge / Beispielskripte). Wenn du die URLs oben nicht öffnen kannst, antworte nur auf Grundlage dieser Kopie.">
+<details class="vask" id="vask" data-prompt="Wie kann ich die folgende Aufgabe mit der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye) angehen?&#10;Aufgabe: {q}&#10;&#10;Lies den Anwendungsindex https://furuse.work/CAPABILITIES.en.html und den Operatorindex https://furuse.work/ops/INDEX.de.html und antworte nur auf dieser Grundlage: (1) welche Operatoren in welcher Reihenfolge, (2) Grenzen und Hinweise, (3) die URLs der verwendeten Seiten. Wenn die Dokumentation etwas nicht abdeckt, sag das; erfinde keine Operatornamen. Antworte auf Deutsch. Wenn du diese Seiten nicht öffnen kannst und unten keine Kopie des Index steht, rate nicht, sondern sag, dass du sie nicht lesen kannst." data-empty="Bitte zuerst die Aufgabe beschreiben." data-copied="Frage kopiert. Falls sie im geöffneten Assistenten nicht erscheint oder er die Seiten nicht lesen kann, bitte einfügen." data-failed="Kopieren nicht möglich. Bitte den Text unten markieren und kopieren." data-poc-prompt="Ich habe eine Frage zum Exponat „{label}“ der Bildverarbeitungsbibliothek Fullseye (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye).&#10;Frage: {q}&#10;&#10;Unten steht die projekteigene Beschreibung dieses Exponats aus dem Exponatverzeichnis (englisch, Volltext: {url}).&#10;---&#10;{note}&#10;---&#10;Antworte nur auf Grundlage dieser Beschreibung und der darin verlinkten Seiten. Wenn etwas nicht in der Beschreibung steht, sag das; erfinde keine Zahlen oder Operatornamen. Erkläre es für Nichtfachleute verständlich und antworte auf Deutsch." data-poc-q="Was macht dieses Exponat und was zeigt es? Bitte auch die Grenzen erklären." data-poc-ph="Beispiel: Wo liegen die Grenzen dieser Methode? Funktioniert sie bei anderen Materialien?" data-poc-none="(die vollständige Beschreibung steht unter der URL oben)" data-index="Unten steht eine Kopie des Anwendungsindex (englisch, eine Zeile pro Fähigkeit: Operatoren in Reihenfolge / Beispielskripte). Wenn du die URLs oben nicht öffnen kannst, antworte nur auf Grundlage dieser Kopie." data-poc-cut="(Die Beschreibung ist hier abgeschnitten; der Rest steht im Volltext unter der URL oben.)" data-wait="Die Beschreibung wird geladen. Bitte kurz warten und erneut drücken." data-nonote="Die Beschreibung konnte nicht geladen werden. Die Frage enthält nur ihre URL.">
 <summary title="Eine KI fragen" aria-label="Eine KI fragen"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>Eine KI fragen</b></p>
@@ -1804,13 +1804,14 @@ body{padding-bottom:72px}
   var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
   var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
   var NOTES = "../ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "en";
-  var URL_Q = 200, ROOM = 5200;
+  var URL_Q = 150, POC_Q = 100, ROOM = 5200;
   var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
   }
   function size(s) { try { return encodeURIComponent(s).length; } catch (e) { return Infinity; } }
+  function enc(s) { try { return encodeURIComponent(s); } catch (e) { return encodeURIComponent(s.replace(/[\uD800-\uDFFF]/g, "")); } }
   function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
   function load(name) {
     if (typeof fetch !== "function") { return Promise.resolve(""); }
@@ -1824,7 +1825,8 @@ body{padding-bottom:72px}
   }
   function text(forUrl) {
     var t = (q.value || "").replace(/\s+/g, " ").trim();
-    if (forUrl && t.length > URL_Q) { t = t.slice(0, URL_Q).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
+    var lim = poc ? POC_Q : URL_Q;
+    if (forUrl && t.length > lim) { t = t.slice(0, lim).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
     if (!poc) {
       if (!t) { return ""; }
       var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
@@ -1832,14 +1834,19 @@ body{padding-bottom:72px}
     }
     var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
     var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
-    var s = fill(tpl, v), lo = 0, hi = note.length, mid;
+    var s = fill(tpl, v), lo = 0, hi = note.length, mid, part, at;
+    var cut = "\n" + (box.getAttribute("data-poc-cut") || "\u2026");
     if (!forUrl || size(s) <= ROOM) { return s; }
     while (lo < hi) {
       mid = (lo + hi + 1) >> 1;
-      v.note = note.slice(0, mid) + "\u2026";
+      v.note = note.slice(0, mid) + cut;
       if (size(fill(tpl, v)) <= ROOM) { lo = mid; } else { hi = mid - 1; }
     }
-    v.note = note.slice(0, lo) + "\u2026";
+    // Never cut mid-sentence (a dropped negation or half a number changes the meaning): back up to a sentence end and say it was cut.
+    part = note.slice(0, lo);
+    at = Math.max(part.lastIndexOf("\u3002"), part.lastIndexOf("\n"), part.lastIndexOf(". "));
+    if (at > 60) { part = part.slice(0, at + 1); }
+    v.note = part.replace(/\s+$/, "") + cut;
     return fill(tpl, v);
   }
   function say(key) {
@@ -1856,7 +1863,7 @@ body{padding-bottom:72px}
   }
   function copy(s) {
     var done = function (ok) {
-      say(ok ? "copied" : "failed");
+      say(ok ? (poc && !poc.note ? "nonote" : "copied") : "failed");
       out.hidden = ok;
       if (!ok) { out.value = s; out.focus(); out.select(); }
       return ok;
@@ -1867,6 +1874,8 @@ body{padding-bottom:72px}
     return Promise.resolve(done(legacy(s)));
   }
   function need(ev) {
+    // Pressed before the description arrived: do not hand over a question without it; ask the visitor to wait.
+    if (poc && poc.loading) { if (ev) { ev.preventDefault(); } say("wait"); return ""; }
     var s = text(false);
     if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
     return s;
@@ -1887,7 +1896,7 @@ body{padding-bottom:72px}
   go.addEventListener("click", function (ev) {
     var s = need(ev), row = chosen();
     if (!s) { go.href = row[0]; return; }
-    go.href = row[1] ? row[1] + encodeURIComponent(text(true)) : row[0];
+    go.href = row[1] ? row[1] + enc(text(true)) : row[0];
     copy(s);
   });
   if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
@@ -1897,11 +1906,15 @@ body{padding-bottom:72px}
     var id = b.getAttribute("data-ask") || "";
     if (!/^[a-z0-9_]+$/.test(id)) { return; }
     var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
-    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
     setPoc(p);
     box.open = true;
     q.focus();
-    load(id).then(function (s) { p.note = s.split("\n---\n")[0].trim(); });
+    load(id).then(function (s) {
+      p.note = s.split("\n---\n")[0].trim();
+      p.loading = false;
+      if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
+    });
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });

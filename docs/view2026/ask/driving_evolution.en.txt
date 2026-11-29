@@ -12,5 +12,5 @@ Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/op
 Video: https://youtu.be/6J3chWv5yHg
 
 ---
-This is the description of the exhibit "Before and after each driving part (9 chapters)" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-driving-evolution).
+This is the description of the exhibit "Before and after each driving part (9 chapters)" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-driving-evolution).
 Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

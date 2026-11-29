@@ -190,7 +190,8 @@ def test_what_the_visitor_types_never_becomes_markup_and_is_not_sent_anywhere(la
 def test_the_question_links_stay_short(lang):
     assert 0 < gen.ASK_URL_QUESTION_MAX <= gen.ASK_QUESTION_MAX
     assert 'maxlength="%d"' % gen.ASK_QUESTION_MAX in _box(lang)
-    assert "var URL_Q = %d, ROOM = %d;" % (gen.ASK_URL_QUESTION_MAX, gen.ASK_POC_URL_MAX) in _script(lang)
+    assert "var URL_Q = %d, POC_Q = %d, ROOM = %d;" % (
+        gen.ASK_URL_QUESTION_MAX, gen.ASK_POC_URL_QUESTION_MAX, gen.ASK_POC_URL_MAX) in _script(lang)
     worst = gen.ask_prompt(lang).replace("{q}", "検" * gen.ASK_URL_QUESTION_MAX + "…")
     for _key, _name, _href, q in gen.ASK_SERVICES:
         if q:
@@ -250,7 +251,7 @@ function pick(key) { picked = key; els["vask"].listeners.change.call(els["vask"]
   out.claudePrevented = await click("vask-go");
   out.claudeHref = els["vask-go"].href;
   picked = "pplx";
-  els["vask-q"].value = "検".repeat(199) + "😀😀";      // 切れ目が絵文字(サロゲート対)の真ん中
+  els["vask-q"].value = "検".repeat((+process.argv[5] || 200) - 1) + "😀😀";      // 切れ目が絵文字(サロゲート対)の真ん中
   out.emojiPrevented = await click("vask-go");
   out.emojiHref = els["vask-go"].href;
   picked = "";
@@ -273,7 +274,7 @@ def test_the_script_behaves_when_driven(tmp_path, mode):
     (tmp_path / "ask.js").write_text(_script("ja"), encoding="utf-8")
     (tmp_path / "prompt.txt").write_text(gen.ask_prompt("ja"), encoding="utf-8")
     (tmp_path / "run.js").write_text(_NODE, encoding="utf-8")
-    r = subprocess.run([node, str(tmp_path / "run.js"), str(tmp_path / "ask.js"), str(tmp_path / "prompt.txt"), mode],
+    r = subprocess.run([node, str(tmp_path / "run.js"), str(tmp_path / "ask.js"), str(tmp_path / "prompt.txt"), mode, str(gen.ASK_URL_QUESTION_MAX)],
                        capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr[-800:]
     out = json.loads(r.stdout)
@@ -301,7 +302,7 @@ def test_the_script_behaves_when_driven(tmp_path, mode):
     # 切れ目が絵文字の真ん中でも止まらない(片割れを残すと encodeURIComponent が例外を投げ、質問なしの AI が開いていた)
     assert out["emojiPrevented"] is False and out["emojiHref"].startswith("https://www.perplexity.ai/search?q="), out
     sent = urllib.parse.unquote(out["emojiHref"][len("https://www.perplexity.ai/search?q="):], errors="strict")
-    assert "検" * 199 + "…" in sent and "�" not in sent, sent[-80:]
+    assert "検" * (gen.ASK_URL_QUESTION_MAX - 1) + "…" in sent and "�" not in sent, sent[-80:]
 
 
 def test_the_box_stays_usable_on_a_phone():
@@ -324,4 +325,4 @@ def test_the_note_says_where_the_text_goes(lang):
     if lang == "ja":
         assert "選んだ AI のサービスへ渡ります" in note and "このサイトには送られません" in note
     if lang == "en":
-        assert "AI service you choose" in note and "nothing is sent to this site" in note
+        assert "AI service you choose" in note and "it is not sent to this site" in note

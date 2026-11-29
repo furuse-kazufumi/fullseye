@@ -1,9 +1,9 @@
 Reading lights, cars and distance from a Ginza dashcam (CARLA)
+Ground truth: Simulator ground truth (used only for scoring)
 
 From only the camera image and depth of a car driving Chuo-dori in Ginza inside CARLA, Fullseye reads the traffic-light colours, the cars and their distance. CARLA's own autopilot drives; Fullseye only looks. The simulator's ground truth is never given to Fullseye and is used only for scoring. The full video is on YouTube (in Japanese).
 
 Measured numbers: Across 5 chapters, 94.5 s and 5 intersections, lamp colour was shown for 92.5 % of matched readings; accuracy when shown was 98.6 %, or 91.2 % when withheld readings count as wrong. The signal ahead was decided in 98.6 % of scored frames; accuracy when decided was 99.4 %, or 98.0 % with abstentions counted wrong. Car recall was 86.6 % (cars within 60 m with at least 200 visible pixels), and median distance error was 0.22 m (against depth before noise). On seed 27, which was not used for tuning, frozen revision 011c161 (the rules-finalised revision) was run once: shown lamp colours were 99.1 % accurate, but signal-ahead accuracy was 89.3 % with abstentions counted wrong. These are not values from the final revision after subsequent fixes; distant signals remain a weakness.
-Ground truth: Simulator ground truth (used only for scoring)
 
 What it shows: The tracker assumes that Japanese signals change only green → yellow → red → green and keeps a history for each lamp. An out-of-order change is shown only after it persists for 0.5 s, while a distant lamp must hold the same colour for 3 frames. A signal head never shows two colours; while a safer colour is being checked, the old colour is removed and the state is marked “uncertain”. Cars are depth pixels standing above the road. Depth is simulator depth with stereo-like noise, not a real stereo calculation; there is no backlight, night or rain. Sources: map © OpenStreetMap contributors (ODbL), roadside buildings from the Project PLATEAU 3-D city model (PDL1.0), CARLA (code MIT, assets CC-BY).
 
@@ -11,5 +11,5 @@ Fullseye ops used: `carlabridge.carla_intrinsics` · `color_pca.trans_from_rgb` 
 Video: https://youtu.be/jf1ToHYNGC0
 
 ---
-This is the description of the exhibit "Reading lights, cars and distance from a Ginza dashcam (CARLA)" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-carla-ginza-perception).
+This is the description of the exhibit "Reading lights, cars and distance from a Ginza dashcam (CARLA)" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-carla-ginza-perception).
 Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

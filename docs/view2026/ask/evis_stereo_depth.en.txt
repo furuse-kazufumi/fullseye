@@ -10,5 +10,5 @@ Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/tools/ge
 Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/tools/gen_evis_media.py
 
 ---
-This is the description of the exhibit "Stereo eyes measure the distance to a bean (simulator)" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-evis-stereo-depth).
+This is the description of the exhibit "Stereo eyes measure the distance to a bean (simulator)" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-evis-stereo-depth).
 Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

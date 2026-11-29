@@ -9,5 +9,5 @@ Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples
 Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_caltab_chain_truth.py
 
 ---
-This is the description of the exhibit "A Circle-Mark Calibration Plate End to End: fx Is 0.45 % Off Even Without Noise, and the Binary Centroid Sets That Floor" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-poc-caltab-chain-truth).
+This is the description of the exhibit "A Circle-Mark Calibration Plate End to End: fx Is 0.45 % Off Even Without Noise, and the Binary Centroid Sets That Floor" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-poc-caltab-chain-truth).
 Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

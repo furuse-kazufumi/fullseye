@@ -1,8 +1,7 @@
 実写のステレオで視差・面・円の姿勢
+真値: 実データ
 
 実写のステレオ対から、視差・距離・面・円の姿勢まで求めた。Middlebury 2014 の真値の視差で平均誤差を採点し、OpenCV と比べた。両方が有効な画素だけで比べるとほぼ同等で、差の多くはどこを無効にするかの選び方から来る。
-
-真値: 実データ
 
 何が見えるか: 実写のステレオ対(Middlebury 2014 motorcycle、真値視差つき)から、binocular_disparity_ms で視差を、binocular_distance_ms と reconstruct_surface_stereo で距離と面を、get_circle_pose で後輪のリムの姿勢を出し、真値視差と OpenCV(SGBM・reprojectImageTo3D・matchTemplate)で採点した。★bad-2 は 1/4 解像度の画素で 2 px を超える割合で、原寸の画素では 8 px にあたる(原寸換算の呼び方なら bad 8.0)。Middlebury の公式の表は原寸で数えるので、公式の bad 2.0 とは直接は比べられない(2026-11-13、作者と独立の検証の指摘で明記)。★有効画素の bad-2 4.67 %・平均誤差 0.960 px・密度 90.0 %(SGBM 7.27 % / 1.315 px / 88.4 %)。無効も誤りに数えると 14.23 %(SGBM 18.00 %)で、両方が有効な画素だけなら 4.45 % 対 4.95 % —— 差の半分は「どこを無効にするか」から来る。同じ画素の平均誤差は SGBM の方がわずかに小さく(0.918 対 0.912 px)、処理時間は SGBM の数十〜百倍余り(55〜108 倍を観測、計測の環境で揺れる)かかる。★失敗する場所: 真値から幾何で数えた遮蔽(6.9 %)は 57 % が左右一致で無効に落ちる。誤りが残るのは奥行きの段差の近く(bad-2 14.1 %)と、真値の対応で左右の明るさが食い違う面(反射・光沢の代理、11.5 %)で、それ以外は 0.85 %。「無地で壊れる」は最も平らな 1.2 % にしか当たらないが、その無地では SGBM に大きく負ける(bad-2 4.14 % 対 0.31 %、無効 14.5 % 対 0.0 %)。床のコンクリートは 0.68 % で最もよく合う。★名前の ms は多重スケールではなく複数走査線: 集約の向きを 2 → 4 にすると 5.55 → 4.67 %、op の外で 1/2 に縮めた段は 8.31 %。★距離は doffs を渡して相対誤差 中央 0.37 %、点群は OpenCV と最大 0.0006 mm で一致。★★円の姿勢は op が正しく、問題は条件の悪さ: リム(半長軸 62 px、弧 223°)で中心 23.5 mm・法線 7.74° ずれるが、真値の円の上の点を渡すと 1.2e-6°。縁の点の食い違い 0.52 px と同じ雑音で法線の誤差は中央 5.79°・95 % 点 9.39°。2 つの解は再投影の差 0.007 px で選べず、法線は 50.7° 違う。同じ縁を推定した視差で 3-D にすると 2.3 mm・1.59°。★points_lepetit の点で crop_rectangle2 → create_ncc_model → find_ncc_models を引くと bad-2 13.8 %(でたらめな画素 16.3 %)、スコア 0.9 以上で 2.2 %。OpenCV の matchTemplate と最良位置が全点一致。★★MiddEval3 の訓練 15 場面(nocc)で bad-2 の中央 6.52 % 対 SGBM 10.20 %、有効画素では 14 場面で下回るが、無効も誤りに数えると 12 場面(Playroom・Playtable・Shelves は SGBM が上)。比べた SGBM は既定に近い設定で、参照側の設定は振っていない。露出・照明を変えても ms はほぼ動かない(−0.18 / +0.94 点、SGBM +4.99 / +18.08 点。照明では無効が増える)。逆に平行化だけが違う対(Playtable、縦の残差 平均 0.24 px)では ms が +12.1 点悪化し SGBM は +0.6 点 —— 縦のずれに弱い(理由は未確認)。★数字の出どころ: motorcycle の数は scikit-image 同梱の画像での実行で、CI も同じ値を出す(処理時間だけが違う)。MiddEval3 の 15 場面は手元のデータでの実行の記録値で、CI はその記録を印字する(測り直さない)。
 
@@ -11,5 +10,5 @@
 スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_real_stereo_multiscanline.py
 
 ---
-これは Fullseye の ViEW2026 の展示「実写のステレオで視差・面・円の姿勢」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-real-stereo-multiscanline)。
+これは Fullseye の ViEW2026 の展示「実写のステレオで視差・面・円の姿勢」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-real-stereo-multiscanline)。
 Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

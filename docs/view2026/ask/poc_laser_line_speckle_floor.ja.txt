@@ -10,5 +10,5 @@
 スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_laser_line_speckle_floor.py
 
 ---
-これは Fullseye の ViEW2026 の展示「レーザー光切断の粒々(スペックル)が高さ精度の床を決める」の説明です(作者が確かめた台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-laser-line-speckle-floor)。
+これは Fullseye の ViEW2026 の展示「レーザー光切断の粒々(スペックル)が高さ精度の床を決める」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#d-poc-laser-line-speckle-floor)。
 Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

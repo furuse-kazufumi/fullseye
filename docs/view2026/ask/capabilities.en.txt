@@ -1,6 +1,6 @@
 What Fullseye can do (a copy of the capability index; original page: https://furuse.work/CAPABILITIES.en.html)
 One line per capability: operators in order (joined by →; "ops:" when no order is fixed) / example scripts
-Operator index by name: https://furuse.work/ops/INDEX.en.html · example scripts: https://github.com/furuse-kazufumi/fullseye/tree/master/examples
+Operator index by name: https://furuse.work/ops/INDEX.en.html · example scripts: https://github.com/furuse-kazufumi/fullseye/tree/master/examples (a few are in examples_3d/)
 
 - Align and stack: align_frames → drizzle_resample → frame_quality / examples: poc_astro_photometry, poc_registration_basin
 - Beamform for direction, separate range from velocity: beamform_doa → range_doppler_map → range_doppler_peaks / examples: poc_multibeam_bathymetry, poc_bev_sensor_fusion

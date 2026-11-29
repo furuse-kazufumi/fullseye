@@ -9,5 +9,5 @@ Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples
 Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples_3d/anatomical_hand.py
 
 ---
-This is the description of the exhibit "Hand skeleton assembled from real anatomy-derived meshes" that Fullseye shows at ViEW2026 (generated from the author's verified ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-anatomical-hand).
+This is the description of the exhibit "Hand skeleton assembled from real anatomy-derived meshes" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#d-anatomical-hand).
 Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

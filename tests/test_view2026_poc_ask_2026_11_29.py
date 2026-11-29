@@ -76,7 +76,8 @@ def test_the_index_copy_lists_every_capability_with_its_operators(lang):
     caps = cap_index.load_all()
     text = gen.ask_capability_index(lang)
     lines = [line for line in text.splitlines() if line.startswith("- ")]
-    assert len(caps) >= 90 and len(lines) == len(caps), (len(caps), len(lines))
+    assert len(caps) >= 90
+    assert len(lines) == len(caps), (len(caps), len(lines))
     for c, line in zip(caps, lines):
         title = c["title"] if lang == "ja" else c["title_en"]
         assert line.startswith("- %s: " % title), c["id"]
@@ -85,8 +86,8 @@ def test_the_index_copy_lists_every_capability_with_its_operators(lang):
         else:
             assert ", ".join(c["ops"]) in line, c["id"]
         assert c["examples"][0] in line, c["id"]
-        if lang == "ja" and c.get("limits"):
-            assert " ".join(str(c["limits"]).split()) in line, c["id"]
+    # 写しは貼るには重くしない(限界の欄を入れると日本語で 3 万字になった)
+    assert len(text) < 30_000, len(text)
     cap, ops = gen.ASK_DOCS[lang]
     head = text.split("\n\n")[0]
     assert "https://furuse.work/" + cap in head and "https://furuse.work/" + ops in head
@@ -187,7 +188,7 @@ def test_the_button_is_small_and_wears_the_icon_colours():
 
 def test_the_texts_exist_in_eight_languages_and_keep_their_placeholders():
     keys = set(gen.ASK_POC_TEXT["ja"])
-    assert keys == {"btn", "lead", "ph", "q", "clear", "none", "prompt"}
+    assert keys == {"btn", "lead", "ph", "q", "clear", "none", "cut", "wait", "nonote", "prompt"}
     for lang in LANGS:
         t = gen.ASK_POC_TEXT[lang]
         assert set(t) == keys and all(t[k].strip() for k in keys), lang
@@ -219,7 +220,7 @@ const els = {}, docListeners = {};
   .forEach(function (i) { els[i] = el(i); });
 els["vask"].attrs = {"data-prompt": cfg.prompt, "data-empty": "EMPTY", "data-copied": "COPIED", "data-failed": "FAILED",
                      "data-poc-prompt": cfg.pocPrompt, "data-poc-q": cfg.pocQ, "data-poc-ph": "POC-PH", "data-poc-none": cfg.pocNone,
-                     "data-index": "INDEX-INTRO"};
+                     "data-index": "INDEX-INTRO", "data-poc-cut": "CUT-HERE", "data-wait": "WAIT", "data-nonote": "NONOTE"};
 els["vask"].querySelector = function (sel) { return sel.indexOf(":checked") >= 0 && picked ? {value: picked} : null; };
 els["vask-q"].attrs.placeholder = "PH";
 els["vask-lead"].hidden = false;
@@ -235,8 +236,10 @@ globalThis.fetch = function (url) {
   fetched.push(url);
   if (mode === "fetch-fails") { return Promise.reject(new Error("offline")); }
   if (mode === "not-found") { return Promise.resolve({ok: false, text() { return Promise.resolve("<html>404</html>"); }}); }
-  const body = url.indexOf("capabilities.") >= 0 ? cfg.index : cfg.note;
-  return Promise.resolve({ok: true, text() { return Promise.resolve(body); }});
+  const body = url.indexOf("capabilities.") >= 0 ? cfg.index : (url.indexOf("zzz_other") >= 0 ? "OTHER-NOTE\n---\nfoot" : cfg.note);
+  const res = {ok: true, text() { return Promise.resolve(body); }};
+  if (mode !== "slow") { return Promise.resolve(res); }
+  return new Promise(function (r) { setTimeout(function () { r(res); }, url.indexOf("zzz_other") >= 0 ? 80 : 40); });
 };
 new Function(script)();
 const tick = function () { return new Promise(function (r) { setTimeout(r, 5); }); };
@@ -259,6 +262,18 @@ function state() {
 }
 (async function () {
   const out = {};
+  if (mode === "slow") {
+    await ask("zzz_other", "OTHER");               // 別の展示を押し、応答(80 ms 後)が届く前に…
+    await ask(cfg.id, cfg.label);                  // …目当ての展示を押す(応答は 40 ms 後)
+    out.waitPrevented = await click("vask-go");    // まだ読み込み中
+    out.waitMsg = els["vask-msg"].textContent; out.waitHref = els["vask-go"].href; out.waitCopied = copied.length;
+    await new Promise(function (r) { setTimeout(r, 160); });
+    out.afterMsg = els["vask-msg"].textContent;
+    await click("vask-go");
+    out.slowHref = els["vask-go"].href; out.slowCopied = copied[copied.length - 1];
+    process.stdout.write(JSON.stringify(out));
+    return;
+  }
   docListeners.click({target: {closest: function () { return null; }}});         // 「?」でない所を押しても何も起きない
   await ask("../secret", "x");                                                      // 台帳の id の形でなければ読みに行かない
   out.afterBadId = state(); out.fetchedAfterBadId = fetched.slice();
@@ -267,6 +282,7 @@ function state() {
   out.emptyPrevented = await click("vask-go");                                    // 質問は空のまま
   out.emptyHref = els["vask-go"].href;
   out.emptyCopied = copied.slice();
+  out.emptyMsg = els["vask-msg"].textContent;
   els["vask-q"].value = "{note} {label} {url} $& <b>x</b>";
   picked = "gpt";
   await click("vask-go");
@@ -345,7 +361,12 @@ def test_pressing_the_button_asks_about_that_exhibit_with_its_verified_descripti
     pasted = sent[a:b]
     assert len(pasted) > 150, "URL に説明がほとんど載っていない: %d 字" % len(pasted)
     if pasted != body:
-        assert pasted.endswith("…") and body.startswith(pasted[:-1]), "切るなら先頭から(途中を抜かない)"
+        # 切るなら先頭から、文の切れ目で。切れたことを相談文に書く(否定や数字の途中で切れると意味が変わる)
+        assert pasted.endswith("\nCUT-HERE"), pasted[-60:]
+        part = pasted[:-len("\nCUT-HERE")]
+        assert body.startswith(part) and len(part) < len(body), "途中を抜いている"
+        assert part.endswith(("。", ".")) or body[len(part)] == "\n", "文の途中で切れている: %r" % part[-30:]
+    assert out["emptyMsg"] == "COPIED", out["emptyMsg"]
     full = out["emptyCopied"][-1]
     assert body in full and cfg["pocQ"] in full and url in full, "コピーする相談文に説明の全文が無い"
     assert "\n---\n" + body + "\n---\n" in full
@@ -355,7 +376,7 @@ def test_pressing_the_button_asks_about_that_exhibit_with_its_verified_descripti
     # 長い質問でも URL は上限の内。質問は切っても残り、説明のほうを縮める
     long_sent = _sent(out["longHref"], "https://claude.ai/new?q=")
     assert len(out["longHref"]) < 6000, len(out["longHref"])
-    n = gen.ASK_URL_QUESTION_MAX
+    n = gen.ASK_POC_URL_QUESTION_MAX          # 展示の相談では、URL に載せる質問をさらに短くする
     assert "検" * n + "…" in long_sent and "検" * (n + 1) not in long_sent
     assert "検" * 300 in out["longCopied"] and body in out["longCopied"]
     # × で展示の指定を外すと、元の相談(課題が要る)に戻る
@@ -381,6 +402,40 @@ def test_without_the_description_the_question_still_points_at_it(tmp_path, mode)
     assert out["afterAsk"]["open"] is True and out["afterAsk"]["name"] == cfg["label"]
     assert cfg["label"] in sent and url in sent and cfg["pocNone"] in sent
     assert "404" not in sent and cfg["note"][:40] not in sent
+    assert out["emptyMsg"] == "NONOTE", "説明を読めなかったのに「コピーしました」とだけ出る: %r" % out["emptyMsg"]
     # 索引の写しも読めなければ、貼らない(404 の本文を貼らない)。相談文そのものは作れる
     assert "INDEX-INTRO" not in out["generalCopied"] and "404" not in out["generalCopied"]
     assert "general" in out["generalCopied"] and out["generalCopied"].endswith(gen.ASK_ROBUST_TEXT["ja"]["noread"])
+
+
+
+def test_pressing_before_the_description_arrives_waits_and_never_mixes_exhibits(tmp_path):
+    """説明のテキストが届く前に押しても、説明の無い相談文を渡さない。前に押した展示の説明が、後から届いても混ざらない
+    (2026-11-29 の独立レビュー: どちらも、壊しても試験が緑のままだった)。"""
+    cfg, out = _drive(tmp_path, "ja", "slow")
+    body = cfg["note"].split("\n---\n")[0].strip()
+    assert out["waitPrevented"] is True and out["waitMsg"] == "WAIT" and out["waitCopied"] == 0, out
+    assert out["waitHref"] == "https://www.perplexity.ai/", "読み込み中なのに質問つきのリンクが出来ている"
+    assert out["afterMsg"] == "", "読み込みが済んだら「読み込んでいます」を消す"
+    sent = _sent(out["slowHref"], "https://www.perplexity.ai/search?q=")
+    assert cfg["label"] in sent and body[:60] in sent and "OTHER" not in sent, sent[:300]
+    assert body in out["slowCopied"] and "OTHER-NOTE" not in out["slowCopied"]
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_question_links_stay_under_the_limit_for_every_exhibit(lang):
+    """質問つきの URL は、8 言語・全展示・いちばん長い質問でも 6000 字未満(JavaScript と同じ計算を Python で)。
+    2026-11-29 の独立レビュー: ヒンディー語の 2 本が 6,122 字になっていた(試験は 3 言語の 1 本ずつしか見ていなかった)。"""
+    public = _public()
+    tpl = gen.ask_poc_prompt(lang)
+    question = "क" * gen.ASK_POC_URL_QUESTION_MAX + "…"
+    longest = max(len(q) for _k, _n, _h, q in gen.ASK_SERVICES)
+    worst = 0
+    assert len(public["exhibits"]) >= 50
+    for e in public["exhibits"]:
+        fixed = tpl.replace("{label}", e["label"][lang]).replace("{q}", question).replace(
+            "{url}", "%s%s.%s.txt" % (gen.ASK_NOTE_SITE, e["id"], gen.ask_note_lang(lang))).replace(
+            "{note}", "\n" + gen.ASK_POC_TEXT[lang]["cut"])
+        worst = max(worst, longest + len(urllib.parse.quote(fixed, safe="")))
+    assert worst < 6000, (lang, worst)
+

@@ -235,7 +235,7 @@ body{padding-bottom:72px}
 @media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="이미지 처리 라이브러리 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)로 다음 과제를 어떻게 풀 수 있는지 알려 주세요.&#10;과제: {q}&#10;&#10;용도별 색인 https://furuse.work/CAPABILITIES.en.html 과 연산자 색인 https://furuse.work/ops/INDEX.ko.html 을 읽고, 거기에 적힌 내용만을 근거로 (1) 사용할 연산자 조합과 순서, (2) 한계와 주의점, (3) 참고한 페이지의 URL을 답해 주세요. 문서에 없는 내용은 &#x27;문서에 없음&#x27;이라고 답하고, 연산자 이름을 지어내지 마세요. 한국어로 답해 주세요. 이 페이지들을 열 수 없고 아래에 색인 사본도 없다면, 추측하지 말고 &#x27;페이지를 읽을 수 없음&#x27;이라고 답해 주세요." data-empty="먼저 상담할 내용을 적어 주세요." data-copied="상담 문장을 복사했습니다. 열린 AI에 질문이 들어 있지 않거나 AI가 페이지를 읽을 수 없다고 답하면 붙여 넣으세요." data-failed="복사하지 못했습니다. 아래 문장을 선택해 복사하세요." data-poc-prompt="이미지 처리 라이브러리 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)의 전시 &#x27;{label}&#x27;에 대해 알려 주세요.&#10;질문: {q}&#10;&#10;작성자가 확인한 이 전시의 설명을 아래에 붙입니다(영문, 전문: {url}).&#10;---&#10;{note}&#10;---&#10;이 설명과 설명 안의 링크에 적힌 내용만을 근거로 답해 주세요. 설명에 없는 내용은 &#x27;설명에 없음&#x27;이라고 답하고, 숫자나 연산자 이름을 지어내지 마세요. 비전문가도 이해할 수 있는 말로, 한국어로 답해 주세요." data-poc-q="이 전시는 무엇을 하고, 무엇을 알 수 있습니까? 한계도 알려 주세요." data-poc-ph="예: 이 방법의 한계는? 다른 재료에도 쓸 수 있나?" data-poc-none="(설명 전문은 위 URL에 있습니다)" data-index="아래는 용도별 색인의 사본입니다(영문, 한 줄에 한 항목: 사용할 연산자 순서 / 예제 스크립트). 위 URL을 열 수 없다면 이 사본만을 근거로 답해 주세요.">
+<details class="vask" id="vask" data-prompt="이미지 처리 라이브러리 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)로 다음 과제를 어떻게 풀 수 있는지 알려 주세요.&#10;과제: {q}&#10;&#10;용도별 색인 https://furuse.work/CAPABILITIES.en.html 과 연산자 색인 https://furuse.work/ops/INDEX.ko.html 을 읽고, 거기에 적힌 내용만을 근거로 (1) 사용할 연산자 조합과 순서, (2) 한계와 주의점, (3) 참고한 페이지의 URL을 답해 주세요. 문서에 없는 내용은 &#x27;문서에 없음&#x27;이라고 답하고, 연산자 이름을 지어내지 마세요. 한국어로 답해 주세요. 이 페이지들을 열 수 없고 아래에 색인 사본도 없다면, 추측하지 말고 &#x27;페이지를 읽을 수 없음&#x27;이라고 답해 주세요." data-empty="먼저 상담할 내용을 적어 주세요." data-copied="상담 문장을 복사했습니다. 열린 AI에 질문이 들어 있지 않거나 AI가 페이지를 읽을 수 없다고 답하면 붙여 넣으세요." data-failed="복사하지 못했습니다. 아래 문장을 선택해 복사하세요." data-poc-prompt="이미지 처리 라이브러리 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)의 전시 &#x27;{label}&#x27;에 대해 알려 주세요.&#10;질문: {q}&#10;&#10;이 전시에 대한 프로젝트의 공식 설명(전시 대장의 글)을 아래에 붙입니다(영문, 전문: {url}).&#10;---&#10;{note}&#10;---&#10;이 설명과 설명 안의 링크에 적힌 내용만을 근거로 답해 주세요. 설명에 없는 내용은 &#x27;설명에 없음&#x27;이라고 답하고, 숫자나 연산자 이름을 지어내지 마세요. 비전문가도 이해할 수 있는 말로, 한국어로 답해 주세요." data-poc-q="이 전시는 무엇을 하고, 무엇을 알 수 있습니까? 한계도 알려 주세요." data-poc-ph="예: 이 방법의 한계는? 다른 재료에도 쓸 수 있나?" data-poc-none="(설명 전문은 위 URL에 있습니다)" data-index="아래는 용도별 색인의 사본입니다(영문, 한 줄에 한 항목: 사용할 연산자 순서 / 예제 스크립트). 위 URL을 열 수 없다면 이 사본만을 근거로 답해 주세요." data-poc-cut="(설명은 여기서 잘렸습니다. 나머지는 위 URL의 전문에 있습니다)" data-wait="설명을 불러오는 중입니다. 잠시 후 다시 눌러 주세요." data-nonote="설명을 불러오지 못했습니다. 상담 문장에는 설명의 URL만 들어 있습니다.">
 <summary title="AI에게 상담하기" aria-label="AI에게 상담하기"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>AI에게 상담하기</b></p>
@@ -260,13 +260,14 @@ body{padding-bottom:72px}
   var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
   var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
   var NOTES = "../ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "en";
-  var URL_Q = 200, ROOM = 5200;
+  var URL_Q = 150, POC_Q = 100, ROOM = 5200;
   var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false;
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
   }
   function size(s) { try { return encodeURIComponent(s).length; } catch (e) { return Infinity; } }
+  function enc(s) { try { return encodeURIComponent(s); } catch (e) { return encodeURIComponent(s.replace(/[\uD800-\uDFFF]/g, "")); } }
   function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
   function load(name) {
     if (typeof fetch !== "function") { return Promise.resolve(""); }
@@ -280,7 +281,8 @@ body{padding-bottom:72px}
   }
   function text(forUrl) {
     var t = (q.value || "").replace(/\s+/g, " ").trim();
-    if (forUrl && t.length > URL_Q) { t = t.slice(0, URL_Q).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
+    var lim = poc ? POC_Q : URL_Q;
+    if (forUrl && t.length > lim) { t = t.slice(0, lim).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"; }
     if (!poc) {
       if (!t) { return ""; }
       var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
@@ -288,14 +290,19 @@ body{padding-bottom:72px}
     }
     var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
     var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
-    var s = fill(tpl, v), lo = 0, hi = note.length, mid;
+    var s = fill(tpl, v), lo = 0, hi = note.length, mid, part, at;
+    var cut = "\n" + (box.getAttribute("data-poc-cut") || "\u2026");
     if (!forUrl || size(s) <= ROOM) { return s; }
     while (lo < hi) {
       mid = (lo + hi + 1) >> 1;
-      v.note = note.slice(0, mid) + "\u2026";
+      v.note = note.slice(0, mid) + cut;
       if (size(fill(tpl, v)) <= ROOM) { lo = mid; } else { hi = mid - 1; }
     }
-    v.note = note.slice(0, lo) + "\u2026";
+    // Never cut mid-sentence (a dropped negation or half a number changes the meaning): back up to a sentence end and say it was cut.
+    part = note.slice(0, lo);
+    at = Math.max(part.lastIndexOf("\u3002"), part.lastIndexOf("\n"), part.lastIndexOf(". "));
+    if (at > 60) { part = part.slice(0, at + 1); }
+    v.note = part.replace(/\s+$/, "") + cut;
     return fill(tpl, v);
   }
   function say(key) {
@@ -312,7 +319,7 @@ body{padding-bottom:72px}
   }
   function copy(s) {
     var done = function (ok) {
-      say(ok ? "copied" : "failed");
+      say(ok ? (poc && !poc.note ? "nonote" : "copied") : "failed");
       out.hidden = ok;
       if (!ok) { out.value = s; out.focus(); out.select(); }
       return ok;
@@ -323,6 +330,8 @@ body{padding-bottom:72px}
     return Promise.resolve(done(legacy(s)));
   }
   function need(ev) {
+    // Pressed before the description arrived: do not hand over a question without it; ask the visitor to wait.
+    if (poc && poc.loading) { if (ev) { ev.preventDefault(); } say("wait"); return ""; }
     var s = text(false);
     if (!s) { if (ev) { ev.preventDefault(); } say("empty"); q.focus(); }
     return s;
@@ -343,7 +352,7 @@ body{padding-bottom:72px}
   go.addEventListener("click", function (ev) {
     var s = need(ev), row = chosen();
     if (!s) { go.href = row[0]; return; }
-    go.href = row[1] ? row[1] + encodeURIComponent(text(true)) : row[0];
+    go.href = row[1] ? row[1] + enc(text(true)) : row[0];
     copy(s);
   });
   if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
@@ -353,11 +362,15 @@ body{padding-bottom:72px}
     var id = b.getAttribute("data-ask") || "";
     if (!/^[a-z0-9_]+$/.test(id)) { return; }
     var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
-    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
     setPoc(p);
     box.open = true;
     q.focus();
-    load(id).then(function (s) { p.note = s.split("\n---\n")[0].trim(); });
+    load(id).then(function (s) {
+      p.note = s.split("\n---\n")[0].trim();
+      p.loading = false;
+      if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
+    });
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
   box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
