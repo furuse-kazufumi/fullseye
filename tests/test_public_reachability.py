@@ -193,10 +193,13 @@ _INTERNAL = {
     #   studio_params_qt 5(ParamsPanel・ParamsWindow・ParamsTreeModel・show_params_window・main)。
     "studio_params_model": 17, "studio_params_qt": 5,
     # ★2026-11-30(feat/studio-ask): Studio の「?」(AI に聞く)。Studio の GUI の内側の部品で、利用者の入口は Studio の窓
-    #   (Help ▸ AI に聞く…・上の帯の「?」・右クリック)。op にも facade にも出さない。studio_ask 7(Qt なし: 相談文
-    #   build_prompt・既定の質問 default_question・質問つきの URL ask_url と載せる文 url_text・ヘルプの HTML を貼る文に
-    #   する plain_help・型 Prompt / AskError)、studio_ask_qt 2(窓 AskDialog と、開く入口 open_dialog)。
-    "studio_ask": 7, "studio_ask_qt": 2,
+    #   (Help ▸ AI に聞く…・上の帯の「?」・右クリック)。op にも facade にも出さない。studio_ask 9(Qt なし: 相談文
+    #   build_prompt・既定の質問 default_question・手元のパスを落とす hide_local_paths・質問つきの URL ask_url・その
+    #   長さの上限 url_max・「開く」で開く URL link_for・ヘルプの HTML を貼る文にする plain_help・型 Prompt / AskError)、
+    #   studio_ask_qt 2(窓 AskDialog と、開く入口 open_dialog)。
+    #   7 → 9 は同じ日の、公開前の独立レビューの直し: url_text(切って載せる)を外し、hide_local_paths・url_max・
+    #   link_for を足した。
+    "studio_ask": 9, "studio_ask_qt": 2,
 }
 
 #: **出すべきなのに出ていない**。ここは減らしていく側の台帳です。
@@ -527,7 +530,10 @@ def test_pending_exposure_shrinks_when_fixed():
 #   (「?」の便の前の値) _HIDDEN_FUNCTIONS_TODAY = 1581
 # 2026-11-30 Studio の「?」(AI に聞く、feat/studio-ask): 上の _INTERNAL の studio_ask 7・studio_ask_qt 2 で
 #   1581 + 9 = 1590(この機械の実測は 1573 → 1582)。
-_HIDDEN_FUNCTIONS_TODAY = 1590
+#   (独立レビューの直しの前の値) _HIDDEN_FUNCTIONS_TODAY = 1590
+# 2026-11-30 同じ便の、公開前の独立レビューの直し: studio_ask 7 → 9(上の _INTERNAL の注記)で 1590 + 2 = 1592
+#   (この機械の実測は 1582 → 1584。studio.py に足した _next_error_seq は _ で始まる内側の部品で、数えない)。
+_HIDDEN_FUNCTIONS_TODAY = 1592
 
 
 def _hidden_total():

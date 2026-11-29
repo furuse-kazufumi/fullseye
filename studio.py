@@ -536,6 +536,16 @@ def _fmt_or_english(translated, english, *args):
 
 
 ERROR_HOOK = _default_error       # (parent, title, text) -> None
+#: エラーが起きた順番。「AI に聞く」の「いまのエラー」が、いちばん新しい物を選ぶのに使う(2026-11-30)。Program 欄の
+#: エラーの表が変わった時(ProgramEditor.set_errors)と、失敗を知らせた時(report_error・段の実行の失敗)に 1 つ進む。
+_ERROR_SEQ = [0]
+
+
+def _next_error_seq():
+    _ERROR_SEQ[0] += 1
+    return _ERROR_SEQ[0]
+
+
 CONFIRM_HOOK = _default_confirm   # (parent, title, text) -> bool (True = go ahead)
 #: (parent, title, text, can_save) -> "save" | "discard" | "cancel"(終了の確認だけが使う)
 CLOSE_CONFIRM_HOOK = _default_close_confirm
@@ -7646,6 +7656,7 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             self._query = ""
             self._words = set(words)
             self._errors = {}                 # 1-based 行 -> 構文エラーの文(波線とガターの赤印)
+            self._errors_seq = 0              # その表が最後に変わった順番(_next_error_seq。「AI に聞く」が新しさを比べる)
             self._runtime_errors = {}         # 1-based 行 -> 実行時エラーの文(行の右側とマウスの文。構文エラーとは別)
             self._runtime_text = None         # その実行時エラーが出た時の文面(違う文面になったら消す)
             self._inline_syntax = {}          # 1-based 行 -> 右側に出す 1 行(set_errors の時に作り置く。描くたびに整形しない)
@@ -7923,7 +7934,10 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
 
         def set_errors(self, errors):
             """構文エラーを 1-based 行 -> 文 で受け、波線とガターの赤印を付け直す(空なら全部消える)。"""
-            self._errors = dict(errors or {})
+            new = dict(errors or {})
+            if new and new != self._errors:            # 中身が変わった時だけ(検査は、同じ結果でも呼ぶ事がある)
+                self._errors_seq = _next_error_seq()
+            self._errors = new
             self._inline_syntax, self._inline_cache = self._inline_of(self._errors), None
             self._highlight()
             self._gutter.update()
@@ -7931,6 +7945,10 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
 
         def errors(self):
             return dict(self._errors)
+
+        def errors_seq(self):
+            """エラーの表が最後に変わった順番(``_next_error_seq`` の値。まだ無ければ 0)。"""
+            return self._errors_seq
 
         # ------------------------------------------------------------------ #
         # ★2026-11-30 エラーの文を、その行の右側に出す(Error Lens 風)          #
@@ -8543,9 +8561,10 @@ def build_window(model=None, start_mode="pipeline"):
     act_op_help = _act("Operator reference…", "Shift+F1", "Browse every operator with its sorts + HALCON alias")
     act_samples = _act("Samples & code…", None, "Load a sample pipeline and see its code")
     act_about = _act("About Fullseye Studio", None, "About this application")
-    # 「?」(AI に聞く、2026-11-30)。中身は下の「AI に聞く」の節(open_ask)。キーは F1 の並び(F1 = ここのヘルプ、
-    # Shift+F1 = op の一覧、Ctrl+F1 = キーの一覧)の空き。
-    act_ask = _act("Ask an AI…", "Ctrl+Shift+F1",
+    # 「?」(AI に聞く、2026-11-30)。中身は下の「AI に聞く」の節(open_ask)。既定のキーは付けない: 新しい既定のキーは、
+    # 利用者が前の版で同じキーに割り当てていた命令を、設定の読み込みの時に落とす(studio_keymap._read は、当たった
+    # 上書きの側を捨てる)。入口は Help・上の帯の「?」・右クリック・コマンドパレット。キーは利用者が割り当てられる。
+    act_ask = _act("Ask an AI…", None,
                    "Hand a question about a task, an operator, an error or the Program to your own AI assistant "
                    "(Studio itself sends nothing)")
     # English is the source text; Japanese comes from studio_assets/i18n.json (the Japanese names of the
@@ -10319,6 +10338,7 @@ def build_window(model=None, start_mode="pipeline"):
                               if isinstance(text, BaseException) else str(text))
         info["_source_title"] = title
         state["structured_errors"].append(info)
+        _note_reported_failure(info)
         flash(studio_errors.localize(info["title"], _UI_LANG.get("code", "en")))
         try:
             refresh_problems(model.cached_step_states())
@@ -10331,6 +10351,19 @@ def build_window(model=None, start_mode="pipeline"):
             except Exception:             # a stubbed/absent dialog must never crash us
                 pass
     win._report_error = report_error
+
+    def _note_reported_failure(info, line=None):
+        """「AI に聞く」の「いまのエラー」の候補: いちばん新しく知らせた失敗(``_seq`` = 起きた順番、``_line`` = Program 欄の行。
+        分かる時だけ)と、その時の入力の画像(差し替えたら外す。画像は 1 枚だけ覚える: 失敗の記録ごとには持たない)。
+        Problems 欄の行(structured_errors)は別で、消えない。"""
+        info["_seq"], info["_line"] = _next_error_seq(), line
+        state["ask_failure"], state["ask_failure_input"] = info, model.image
+
+    def _forget_reported_failure():
+        """新しい実行を始めた・ファイルを開けた / 保存できた・入力を差し替えた: それより前に知らせた失敗は、もう
+        「いまのエラー」ではない(★2026-11-30 公開前の独立レビュー M1: 1 時間前の保存の失敗が、直した後も「いまのエラー」
+        として相談文に貼られていた)。この後で失敗すれば、それが新しい「いまのエラー」になる。"""
+        state["ask_failure"] = state["ask_failure_input"] = None
 
     def _unsaved_work():
         """``(pipe_dirty, code_dirty, ed_dirty, parts)``: 保存していない物と、それを言う句(UI の言語)。"""
@@ -11780,6 +11813,9 @@ def build_window(model=None, start_mode="pipeline"):
         if seen is not None and seen is not model.image:
             state["runtime_error_input"] = None
             code_edit.clear_runtime_errors()
+        # 「AI に聞く」の「いまのエラー」も、前の入力での失敗なら外す
+        if state.get("ask_failure") is not None and state.get("ask_failure_input") is not model.image:
+            _forget_reported_failure()
 
     def show_result(refresh_rows=True):
         """Render the current result. The whole body is guarded, not just the
@@ -14565,6 +14601,7 @@ def build_window(model=None, start_mode="pipeline"):
         # N13): Program に未適用の編集があるのに実行キーを押すと**古いパイプライン**が走り、画面は
         # 「● unapplied edits」のまま何も変わらなかった(Xvfb + xdotool の実測、s8 → s9 が同一画面)。
         # 先に Apply し、Apply が通らなければ(構文エラー等は Program の状態表示に出る)走らせない。
+        _forget_reported_failure()                          # 実行を始める: 前に知らせた失敗は「いまのエラー」でなくなる
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # ★2026-11-13 Python のモード: F5 = 実行 / 続行
             _pm.run(); return
@@ -14586,6 +14623,7 @@ def build_window(model=None, start_mode="pipeline"):
                  "or select one and press +)"))
 
     def _do_run_all_async():
+        _forget_reported_failure()
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:
             _pm.run(); return
@@ -14655,6 +14693,9 @@ def build_window(model=None, start_mode="pipeline"):
     code_edit.undoAvailable.connect(_sync_undo_actions); code_edit.redoAvailable.connect(_sync_undo_actions)
     def _focus_moved(*_a):
         try:
+            _now = _a[1] if len(_a) > 1 else None         # focusChanged(old, now)
+            if _now is stage_list or _now is op_list:     # 「AI に聞く」の「選んでいる op」: 最後に触った一覧の物
+                state["ask_op_from"] = "stage" if _now is stage_list else "ops"
             _sync_undo_actions()
         except RuntimeError:                              # 閉じた窓の部品(フォーカスの合図はアプリ全体で 1 本)
             _drop_focus_hook()
@@ -14735,7 +14776,9 @@ def build_window(model=None, start_mode="pipeline"):
         state["structured_errors"].append(info)
         state["program_error"] = (i, name, studio_errors.format_failure(info, _UI_LANG.get("code", "en")))
         _pm = getattr(win, "_pymode", None)       # Python のモードの間も出さない: 欄に居るのは Python の文書で、段の行ではない
-        if not state.get("code_dirty") and not (_pm is not None and _pm.active):   # 未適用の編集が在る間は、段と行の対応が当てにならない: 行には出さない
+        _on_line = not state.get("code_dirty") and not (_pm is not None and _pm.active)
+        _note_reported_failure(info, ln if _on_line else None)      # 「AI に聞く」の「いまのエラー」
+        if _on_line:                              # 未適用の編集が在る間は、段と行の対応が当てにならない: 行には出さない
             _lg = _UI_LANG.get("code", "en")      # その段の行の右側にも出す(★2026-11-30)。題と原因は Problems と同じ文
             _parts = [studio_errors.localize(info.get(k_), _lg).strip() for k_ in ("title", "cause")]
             code_edit.set_runtime_errors({ln: ": ".join(p_ for p_ in _parts if p_)})
@@ -14843,6 +14886,7 @@ def build_window(model=None, start_mode="pipeline"):
         mark_dirty()
         state["code_dirty"] = False           # the edits are now applied to the pipeline
         state["program_error"] = None
+        _forget_reported_failure()            # ここで(dev_* の行を当てるより前に): その行の失敗は、この適用の「いまのエラー」
         code_edit.clear_runtime_errors()
         # dev_* / set_system 行を退避 — sync_program の再生成後もエディタに残す
         # (以前は Apply でディレクティブ行が消え、再 Apply の意味が変わっていた)
@@ -14885,6 +14929,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             code_status.setText(tr("cannot run: %s") % e); return
         state["program_error"] = None
+        _forget_reported_failure()
         timings, last, hit_bp = {}, -1, False
         for i, (name, a, b) in enumerate(model.stages):
             t0 = _time.perf_counter()
@@ -14918,6 +14963,7 @@ def build_window(model=None, start_mode="pipeline"):
         done = _stages_done(code_edit._exec_line)        # stages at/before the cursor line
         nxt = max(1, min(done + 1, len(model.stages)))   # 1-based stage to execute
         state["program_error"] = None
+        _forget_reported_failure()
         code_edit.clear_runtime_errors()
         tmap = dict(code_edit.timings)
         try:
@@ -14952,6 +14998,7 @@ def build_window(model=None, start_mode="pipeline"):
         exec_line = max(code_edit._exec_line, 0)        # 1-based last-executed EDITOR line
         start = _stages_done(exec_line)                 # stage index to resume from
         state["program_error"] = None
+        _forget_reported_failure()
         code_edit.clear_runtime_errors()
         try:
             v = model.result_upto(start - 1)            # recompute state up to that stage
@@ -15014,6 +15061,7 @@ def build_window(model=None, start_mode="pipeline"):
             return
         first, last = idx[0], idx[-1]
         state["program_error"] = None
+        _forget_reported_failure()
         code_edit.clear_runtime_errors()
         try:
             v = model.result_upto(first - 1)          # 上流はキャッシュ(first == 0 なら入力画像)
@@ -15604,11 +15652,17 @@ def build_window(model=None, start_mode="pipeline"):
     #   「<AI> で開く」を押したら、利用者のブラウザがその URL を開く(studio_ask_qt)。AI に推測させないために貼るのは、
     #   Studio が手元に持つ確かな文だけ(op の説明・出たエラーの文・Program 欄の文面)。文面は、その文脈を選んだ時に
     #   だけ読む。入口は Help ▸ AI に聞く…・上の帯の「?」・op の一覧と Problems 欄の右クリック・コマンドパレット。
+    #   相談文に入る文は、手元のパスをファイル名だけにしてから入る(studio_ask.hide_local_paths。エラーの文には
+    #   開こうとしたファイルのフルパスが入る)。
     def _ask_selected_op():
-        """選んでいる op(F1 = 選んでいる op のヘルプ と同じ決め方): 段の一覧に焦点があればその段、なければ op の
-        一覧で選んでいる op、どちらも無ければ選んでいる段。無ければ None。"""
+        """選んでいる op: 最後に触った一覧が段の一覧ならその段、なければ op の一覧で選んでいる op、どちらも無ければ
+        選んでいる段。無ければ None。
+
+        ★2026-11-30(公開前の独立レビュー M5): F1 と同じく「段の一覧に焦点が在れば」で決めていた為、「AI に聞く」の窓に
+        焦点が移ると、段の op が op の一覧の別の op に入れ替わった。焦点でなく、最後に焦点を受けた一覧を覚えておく
+        (_focus_moved)。"""
         i = selected_index()
-        if stage_list.hasFocus() and 0 <= i < len(model.stages):
+        if state.get("ask_op_from") == "stage" and 0 <= i < len(model.stages):
             return model.stages[i][0]
         cur = op_list.currentItem()
         name = cur.data(QtCore.Qt.UserRole) if cur is not None else None
@@ -15648,24 +15702,62 @@ def build_window(model=None, start_mode="pipeline"):
         full = code_edit.errors().get(ln) if ln else None                # 欄の行は 200 字で切ってある: 全文は Program 欄に
         if full:
             text = str(full)
-        elif not structured:
+        elif structured:
+            text = _ask_failure_text(item.data(QtCore.Qt.UserRole + 10))
+        else:
             text = text.lstrip("✕!⚠").strip()
         return {"text": text, "line": ln}
 
+    def _ask_failure_text(info):
+        """「原因・場所・次の行動」つきの失敗の文(UI の言語)。1 行目は、何をしようとして失敗したか。
+
+        ★2026-11-30(公開前の独立レビュー M1): ファイルを開けなかった失敗も保存の失敗も、1 行目が「処理を実行できません
+        でした」(段の実行の失敗の題)になり、AI が段の話として答えた。知らせた時の題(``_source_title``。「Could not
+        open pipeline」など)を 1 行目にする。段の実行の失敗(題は元から正しい)は、そのまま。"""
+        text = studio_errors.format_failure(info, _UI_LANG.get("code", "en"))
+        what = str((info or {}).get("_source_title") or "").strip()
+        if not what:
+            return text
+        head, sep, rest = text.partition("\n")
+        place = info.get("place") or {}
+        if info.get("class") == "generic" and place.get("stage") is None and not place.get("op"):
+            return tr(what) + sep + rest                                 # 段の外の失敗: 「処理を…」は当たらない題
+        return "%s: %s" % (tr(what), head) + sep + rest
+
     def _ask_current_error():
-        """いまのエラー ``{"text", "line"}``(無ければ None): Program 欄のエラーの 1 件目と行番号(構文エラー。Python の
-        モードでは実行の失敗も同じ表に入る)→ 行の右側に出した実行時エラー → 直近の Program の実行の失敗 →
-        「原因・場所・次の行動」つきの失敗 → Problems 欄の最初の ✕ の行。"""
-        for errs in (code_edit.errors(), code_edit.runtime_errors()):
-            if errs:
-                ln = min(errs)
-                return {"text": str(errs[ln]), "line": int(ln)}
+        """いまのエラー ``{"text", "line"}``(無ければ None)。**いちばん新しい物**(``_next_error_seq`` の順番で比べる):
+
+        * Program 欄のエラーの 1 件目と行番号(構文エラー。Python のモードでは実行の失敗も同じ表に入る)。直せば消える。
+        * いちばん新しく知らせた失敗(report_error・段の実行の失敗)。新しい実行を始めた・ファイルを開けた / 保存できた・
+          入力を差し替えた、の後は数えない(_forget_reported_failure)。
+
+        どちらも無ければ: 行の右側に出ている実行時エラー → 直近の Program の実行の失敗 → Problems 欄の最初の ✕ の行
+        (どれも、いまの画面に出ている物)。
+
+        ★2026-11-30(公開前の独立レビュー M1): 知らせた失敗の表(structured_errors。消えない)の先頭 = セッションで
+        最初の失敗を返していて、直した後も「いまのエラー」として相談文に貼られていた。"""
+        found = []
+        errs = code_edit.errors()
+        if errs:
+            ln = min(errs)
+            found.append((code_edit.errors_seq(), {"text": str(errs[ln]), "line": int(ln)}))
+        info_ = state.get("ask_failure")
+        if info_ is not None:
+            ln = info_.get("_line")
+            ln = ln if ln in code_edit.runtime_errors() else None       # 文面が変わった後は、行の対応が当てにならない
+            found.append((info_.get("_seq", 0), {"text": _ask_failure_text(info_), "line": ln}))
+        if found:
+            return max(found, key=lambda pair: pair[0])[1]
+        errs = code_edit.runtime_errors()
+        if errs:
+            ln = min(errs)
+            return {"text": str(errs[ln]), "line": int(ln)}
         rerr = state.get("program_error")
         if rerr:
             return {"text": "stage %d (%s): %s" % (rerr[0] + 1, rerr[1], rerr[2]), "line": None}
-        for info_ in state.get("structured_errors") or []:
-            return {"text": studio_errors.format_failure(info_, _UI_LANG.get("code", "en")), "line": None}
         for k in range(problems_list.count()):
+            if problems_list.item(k).data(QtCore.Qt.UserRole + 10) is not None:
+                continue                                  # 知らせた失敗の行は、消えない記録: 「いま」には数えない(上の ask_failure が持つ)
             got = _ask_problem_row(problems_list.item(k), errors_only=True)
             if got:
                 return got
@@ -17865,6 +17957,7 @@ def build_window(model=None, start_mode="pipeline"):
         _rebuild_recent_menu()
 
     def _push_recent(path):
+        _forget_reported_failure()                # ファイルを開けた / 保存できた: 前に知らせた失敗は「いまのエラー」でなくなる
         ap = os.path.abspath(path)
         keep = [x for x in _recent_paths() if os.path.normcase(x) != os.path.normcase(ap)]
         _save_recent([ap] + keep)

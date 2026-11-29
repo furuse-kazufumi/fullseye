@@ -264,7 +264,7 @@ Studio の既定」という意味で、Visual Studio のキーを全部写し�
 | `op_reference` | op リファレンス… | 窓全体 | `Shift+F1` | `Shift+F1` |
 | `quick_guide` | クイックガイド (en/ja/zh) | 窓全体 | `Shift+F2` | `Shift+F2` |
 | `shortcuts` | キーボードショートカット ★ | 窓全体 | `Ctrl+F1` | `Ctrl+K, Ctrl+R` |
-| `ask_ai` | AI に聞く… | 窓全体 | `Ctrl+Shift+F1` | `Ctrl+Shift+F1` |
+| `ask_ai` | AI に聞く… | 窓全体 | — | — |
 | `about` | Fullseye Studio について | 窓全体 | — | — |
 | `remove` | 段を削除 | 段の一覧 | `Del` | `Del` |
 | `duplicate_stage` | 段を複製 | 段の一覧 | `Ctrl+D` | `Ctrl+D` |
