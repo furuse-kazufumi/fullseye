@@ -222,7 +222,7 @@ body{padding-bottom:72px}
 .vask-p [hidden]{display:none}
 .vask-p textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
 .vask-p .vask-c{padding:6px 8px;border-radius:6px;background:#f6f8fa}
-.vask-c button{float:right;width:22px;height:22px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
+.vask-c button{float:right;width:24px;height:24px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
 .vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
@@ -321,7 +321,7 @@ body{padding-bottom:72px}
     }
     // An exhibit and a page (a help page or a guide under /ops/) are asked about the same way, each with its own wording.
     var P = poc.page ? "data-page-" : "data-poc-";
-    var tpl = box.getAttribute(P + "prompt"), note = poc.note || box.getAttribute(P + "none"), lab = poc.label;
+    var tpl = box.getAttribute(P + "prompt"), note = (forUrl && poc.brief) || poc.note || box.getAttribute(P + "none"), lab = poc.label;
     // A very long title alone can overflow the link (a tile title may run past 200 characters): shorten it in the link only.
     if (forUrl && size(lab) > POC_L) {
       while (lab.length > 8 && size(lab) > POC_L) { lab = lab.slice(0, lab.length - 8); }
@@ -431,7 +431,7 @@ body{padding-bottom:72px}
   }
   function pageText() {
     // The text of the page as the visitor sees it. Left out: the site title the layout puts first, the footer, scripts.
-    var root = document.querySelector ? document.querySelector(".markdown-body") : null, parts = [], label = "", i, c, s;
+    var root = document.querySelector ? document.querySelector(".markdown-body") : null, parts = [], main = [], label = "", i, c, s, em;
     if (!root || !root.children) { return null; }
     var h1s = root.querySelectorAll ? root.querySelectorAll("h1").length : 0;
     for (i = 0; i < root.children.length; i++) {
@@ -441,24 +441,31 @@ body{padding-bottom:72px}
       s = (typeof c.innerText === "string" ? c.innerText : c.textContent || "");
       s = s.replace(/\r\n?/g, "\n").replace(/[ \t\u00a0]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
       if (!label && c.tagName === "H1") { label = s.replace(/\s+/g, " "); }
-      if (s) { parts.push(s); }
+      // A paragraph that is one emphasised note (the caption of a figure the assistant cannot see) is left out of the short version.
+      em = c.tagName === "P" && c.children && c.children.length === 1 && c.children[0].tagName === "EM"
+        && (c.children[0].textContent || "").replace(/\s+/g, "").length >= s.replace(/\s+/g, "").length;
+      if (s) { parts.push(s); if (!em) { main.push(s); } }
     }
-    return {label: label, note: parts.join("\n\n")};
+    return {label: label, note: parts.join("\n\n"), brief: main.join("\n\n")};
+  }
+  function capped(note) {
+    // A long guide: paste the head only, cut at the end of a line or a sentence, and say that it was cut.
+    if (note.length <= PAGE_MAX) { return note; }
+    var part = note.slice(0, PAGE_MAX).replace(/[\uD800-\uDBFF]$/, "");
+    var at = Math.max(part.lastIndexOf("\n"), part.lastIndexOf("\u3002"), part.lastIndexOf(". "));
+    if (at > PAGE_MAX / 2) { part = part.slice(0, at + 1); }
+    return part.replace(/\s+$/, "") + "\n" + (box.getAttribute("data-page-cut") || "\u2026");
   }
   function home() {
     // What the box asks about when no exhibit is chosen: this page (a help page or a guide), unless the visitor dropped it with the "x".
     if (!where.page || cleared) { return null; }
     if (pageMemo === undefined) { pageMemo = pageText() || null; }
-    var note = pageMemo ? pageMemo.note : "", part, at;
-    if (!pageMemo || !pageMemo.label || !note) { return null; }
-    if (note.length > PAGE_MAX) {
-      // A long guide: paste the head only, cut at the end of a line or a sentence, and say that it was cut.
-      part = note.slice(0, PAGE_MAX).replace(/[\uD800-\uDBFF]$/, "");
-      at = Math.max(part.lastIndexOf("\n"), part.lastIndexOf("\u3002"), part.lastIndexOf(". "));
-      if (at > PAGE_MAX / 2) { part = part.slice(0, at + 1); }
-      note = part.replace(/\s+$/, "") + "\n" + (box.getAttribute("data-page-cut") || "\u2026");
-    }
-    return {id: "", label: pageMemo.label, named: true, note: note, loading: false, url: where.page, page: true};
+    if (!pageMemo || !pageMemo.label || !pageMemo.note) { return null; }
+    var p = {id: "", label: pageMemo.label, named: true, note: capped(pageMemo.note), loading: false, url: where.page, page: true};
+    // The link has room for the head of the text only: it carries the short version (without the figure notes).
+    // The copied question carries everything.
+    if (pageMemo.brief && pageMemo.brief !== pageMemo.note) { p.brief = capped(pageMemo.brief); }
+    return p;
   }
   function openGeneral(from) {
     opener = from || null;
@@ -506,7 +513,13 @@ body{padding-bottom:72px}
     if (s && s.focus) { s.focus(); }
   });
   var own = box.querySelector("summary");
-  if (own && own.addEventListener) { own.addEventListener("click", function () { opener = null; }); }
+  if (own && own.addEventListener) {
+    own.addEventListener("click", function () {
+      opener = null;
+      // Under /ops/: choose the page before the box opens, so that its first frame already shows it ("toggle" arrives a moment later).
+      if (!box.open && !poc) { var h = home(); if (h) { setPoc(h); } }
+    });
+  }
   // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
   (function () {
     var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");

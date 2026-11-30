@@ -1232,7 +1232,7 @@ ASK_PAGE_MAX = 12000
 ASK_PAGE_TEXT = {
     "ja": {
         "lead": "このページについて、お使いの AI に聞けます。質問を空のままにすると、概要を聞きます。やりたいことから相談するときは × を押してください。",
-        "ph": "例: この op はどんな場面で使う? 引数の意味は?",
+        "ph": "例: どんな場面で使う? 引数や用語の意味は?",
         "q": "このページの内容を、何ができるか・どう使うか・注意点の順に説明してください。",
         "clear": "このページの指定を外す(やりたいことから相談する)",
         "none": "(本文は上の URL のページにあります)",
@@ -1242,12 +1242,13 @@ ASK_PAGE_TEXT = {
         "prompt": ("画像処理ライブラリ Fullseye({site})の文書のページ「{{label}}」について教えてください。\n質問: {{q}}\n\n"
                    "このページ({{url}})の本文を下に貼ります。\n---\n{{note}}\n---\n"
                    "この本文と、上の URL のページとそのリンク先に書かれていることだけを根拠に答えてください。"
-                   "本文に無いことは「文書に無い」と答え、数字や op の名前を推測で作らないでください。"
+                   "そこに無いことは「このページには無い」と答え、数字や op の名前を推測で作らないでください。"
+                   "上の URL を開けない場合は、貼った本文だけを根拠にし、本文が切れている先のことは推測せず「続きを読めない」と答えてください。"
                    "専門外の人にも分かる言葉で、日本語で答えてください。"),
     },
     "en": {
         "lead": "Ask your own AI assistant about this page. Leave the box empty to ask for an overview. Press × to ask about a task of your own instead.",
-        "ph": "Example: when would I use this operator? What do the arguments mean?",
+        "ph": "Example: when would I use this? What do the arguments and terms mean?",
         "q": "Explain this page: what it can do, how to use it, and what to watch out for.",
         "clear": "Stop asking about this page (ask about a task instead)",
         "none": "(the text is on the page at the URL above)",
@@ -1258,12 +1259,14 @@ ASK_PAGE_TEXT = {
                    "Question: {{q}}\n\n"
                    "The text of this page ({{url}}) is pasted below.\n---\n{{note}}\n---\n"
                    "Answer only from this text, the page at the URL above and the pages it links to. "
-                   "If something is not covered, say so; do not invent numbers or operator names. "
+                   "If something is not covered there, say so; do not invent numbers or operator names. "
+                   "If you cannot open the URL, answer from the pasted text only, and if that text was cut, "
+                   "say that you cannot read the rest instead of guessing. "
                    "Use plain words a non-specialist can follow, and answer in English."),
     },
     "zh": {
         "lead": "可以就本页向您自己的 AI 助手提问。留空则询问概要。若想从自己的课题出发咨询,请点击 ×。",
-        "ph": "例:这个算子在什么场合使用?参数是什么意思?",
+        "ph": "例:这在什么场合使用?参数和术语是什么意思?",
         "q": "请按“能做什么、怎么用、注意事项”的顺序说明本页的内容。",
         "clear": "取消指定本页(改为从课题咨询)",
         "none": "(正文见上面 URL 的页面)",
@@ -1273,12 +1276,13 @@ ASK_PAGE_TEXT = {
         "prompt": ("请介绍图像处理库 Fullseye({site})文档中的页面“{{label}}”。\n问题:{{q}}\n\n"
                    "下面附上该页面({{url}})的正文。\n---\n{{note}}\n---\n"
                    "请只依据这段正文、上面 URL 的页面及其链接页面的内容回答。"
-                   "正文中没有的内容请回答“文档中没有”,不要臆造数字或算子名称。"
+                   "其中没有的内容请回答“本页中没有”,不要臆造数字或算子名称。"
+                   "如果无法打开上面的 URL,请只依据所附正文回答;正文被截断之后的内容请不要猜测,直接回答“无法读取后续内容”。"
                    "请用非专业人士也能理解的语言,以简体中文回答。"),
     },
     "tw": {
         "lead": "可以就本頁向您自己的 AI 助理提問。留空則詢問概要。若想從自己的課題出發諮詢,請點選 ×。",
-        "ph": "例:這個運算子在什麼場合使用?參數是什麼意思?",
+        "ph": "例:這在什麼場合使用?參數和術語是什麼意思?",
         "q": "請依「能做什麼、怎麼用、注意事項」的順序說明本頁的內容。",
         "clear": "取消指定本頁(改為從課題諮詢)",
         "none": "(正文請見上方 URL 的頁面)",
@@ -1288,12 +1292,13 @@ ASK_PAGE_TEXT = {
         "prompt": ("請介紹影像處理函式庫 Fullseye({site})文件中的頁面「{{label}}」。\n問題:{{q}}\n\n"
                    "下面附上該頁面({{url}})的正文。\n---\n{{note}}\n---\n"
                    "請只依據這段正文、上方 URL 的頁面及其連結頁面的內容回答。"
-                   "正文中沒有的內容請回答「文件中沒有」,不要自行編造數字或運算子名稱。"
+                   "其中沒有的內容請回答「本頁中沒有」,不要自行編造數字或運算子名稱。"
+                   "如果無法開啟上方的 URL,請只依據所附正文回答;正文被截斷之後的內容請不要猜測,直接回答「無法讀取後續內容」。"
                    "請用非專業人士也能理解的語言,以繁體中文回答。"),
     },
     "ko": {
         "lead": "이 페이지에 대해 사용 중인 AI에게 물어볼 수 있습니다. 질문을 비워 두면 개요를 묻습니다. 하고 싶은 과제로 상담하려면 ×를 누르세요.",
-        "ph": "예: 이 연산자는 어떤 경우에 쓰나요? 인수의 의미는?",
+        "ph": "예: 어떤 경우에 쓰나요? 인수와 용어의 의미는?",
         "q": "이 페이지의 내용을 무엇을 할 수 있는지, 어떻게 쓰는지, 주의점의 순서로 설명해 주세요.",
         "clear": "이 페이지 지정 해제(과제로 상담하기)",
         "none": "(본문은 위 URL의 페이지에 있습니다)",
@@ -1303,12 +1308,14 @@ ASK_PAGE_TEXT = {
         "prompt": ("이미지 처리 라이브러리 Fullseye({site}) 문서의 페이지 \"{{label}}\"에 대해 알려 주세요.\n질문: {{q}}\n\n"
                    "이 페이지({{url}})의 본문을 아래에 붙입니다.\n---\n{{note}}\n---\n"
                    "이 본문과 위 URL의 페이지, 그리고 그 링크 대상에 적힌 내용만을 근거로 답해 주세요. "
-                   "본문에 없는 내용은 '문서에 없음'이라고 답하고, 숫자나 연산자 이름을 지어내지 마세요. "
+                   "거기에 없는 내용은 '이 페이지에 없음'이라고 답하고, 숫자나 연산자 이름을 지어내지 마세요. "
+                   "위 URL을 열 수 없다면 붙여 넣은 본문만을 근거로 하고, 본문이 잘린 뒤의 내용은 추측하지 말고 "
+                   "'나머지는 읽을 수 없음'이라고 답해 주세요. "
                    "비전문가도 이해할 수 있는 말로, 한국어로 답해 주세요."),
     },
     "de": {
         "lead": "Fragen Sie Ihren eigenen KI-Assistenten zu dieser Seite. Lassen Sie das Feld leer, um einen Überblick zu erhalten. Für eine Frage zu Ihrer eigenen Aufgabe drücken Sie ×.",
-        "ph": "Beispiel: Wann verwende ich diesen Operator? Was bedeuten die Argumente?",
+        "ph": "Beispiel: Wann verwende ich das? Was bedeuten die Argumente und Begriffe?",
         "q": "Erkläre diese Seite: was sie kann, wie man sie verwendet und worauf zu achten ist.",
         "clear": "Nicht mehr zu dieser Seite fragen (stattdessen zu einer Aufgabe)",
         "none": "(der Text steht auf der Seite unter der URL oben)",
@@ -1319,12 +1326,14 @@ ASK_PAGE_TEXT = {
                    "Frage: {{q}}\n\n"
                    "Der Text dieser Seite ({{url}}) steht unten.\n---\n{{note}}\n---\n"
                    "Antworte nur auf Grundlage dieses Textes, der Seite unter der URL oben und der dort verlinkten Seiten. "
-                   "Was dort nicht steht, benenne als nicht dokumentiert; erfinde keine Zahlen oder Operatornamen. "
+                   "Was dort nicht steht, benenne als auf dieser Seite nicht beschrieben; erfinde keine Zahlen oder Operatornamen. "
+                   "Wenn du die URL nicht öffnen kannst, antworte nur anhand des eingefügten Textes; ist er abgeschnitten, "
+                   "rate nicht, sondern sag, dass du den Rest nicht lesen kannst. "
                    "Antworte allgemein verständlich und auf Deutsch."),
     },
     "hi": {
         "lead": "इस पन्ने के बारे में अपने AI सहायक से पूछ सकते हैं। खाली छोड़ने पर सारांश पूछा जाएगा। अपने काम के बारे में पूछना हो तो × दबाएँ।",
-        "ph": "उदाहरण: यह ऑपरेटर कब काम आता है? आर्ग्युमेंट का क्या अर्थ है?",
+        "ph": "उदाहरण: यह कब काम आता है? आर्ग्युमेंट और शब्दों का क्या अर्थ है?",
         "q": "इस पन्ने को समझाइए: यह क्या कर सकता है, कैसे उपयोग करें, और किन बातों का ध्यान रखें।",
         "clear": "इस पन्ने के बारे में पूछना बंद करें (अपने काम के बारे में पूछें)",
         "none": "(पाठ ऊपर दिए URL के पन्ने पर है)",
@@ -1334,12 +1343,14 @@ ASK_PAGE_TEXT = {
         "prompt": ("इमेज प्रोसेसिंग लाइब्रेरी Fullseye ({site}) के दस्तावेज़ के पन्ने \"{{label}}\" के बारे में बताइए।\nप्रश्न: {{q}}\n\n"
                    "इस पन्ने ({{url}}) का पाठ नीचे चिपकाया गया है।\n---\n{{note}}\n---\n"
                    "केवल इस पाठ, ऊपर दिए URL के पन्ने और उससे जुड़े पन्नों के आधार पर उत्तर दें। "
-                   "जो पाठ में नहीं है उसके लिए कहें कि 'दस्तावेज़ों में नहीं है'; संख्याएँ या ऑपरेटर के नाम गढ़ें नहीं। "
+                   "जो इनमें नहीं है उसके लिए कहें कि 'इस पन्ने पर नहीं है'; संख्याएँ या ऑपरेटर के नाम गढ़ें नहीं। "
+                   "यदि ऊपर का URL नहीं खुलता, तो केवल चिपकाए गए पाठ के आधार पर उत्तर दें; पाठ जहाँ कटा है उसके आगे का अनुमान न लगाएँ, "
+                   "कहें कि 'आगे का भाग पढ़ा नहीं जा सका'। "
                    "सरल शब्दों में, हिंदी में उत्तर दें।"),
     },
     "fr": {
         "lead": "Interrogez votre propre assistant IA sur cette page. Laissez le champ vide pour demander une vue d’ensemble. Pour poser une question sur votre propre tâche, appuyez sur ×.",
-        "ph": "Exemple : quand utiliser cet opérateur ? Que signifient les arguments ?",
+        "ph": "Exemple : quand l’utiliser ? Que signifient les arguments et les termes ?",
         "q": "Expliquez cette page : ce qu’elle permet, comment l’utiliser et les points d’attention.",
         "clear": "Ne plus interroger sur cette page (poser une question sur une tâche)",
         "none": "(le texte se trouve sur la page à l’URL ci-dessus)",
@@ -1350,7 +1361,9 @@ ASK_PAGE_TEXT = {
                    "Question : {{q}}\n\n"
                    "Le texte de cette page ({{url}}) est collé ci-dessous.\n---\n{{note}}\n---\n"
                    "Répondez uniquement à partir de ce texte, de la page à l’URL ci-dessus et des pages qu’elle cite. "
-                   "Si un point n’est pas couvert, dites-le ; n’inventez ni chiffres ni noms d’opérateurs. "
+                   "Si un point n’y figure pas, dites-le ; n’inventez ni chiffres ni noms d’opérateurs. "
+                   "Si vous ne pouvez pas ouvrir l’URL, répondez uniquement à partir du texte collé ; s’il est coupé, "
+                   "ne devinez pas la suite et dites que vous ne pouvez pas la lire. "
                    "Utilisez des mots simples et répondez en français."),
     },
 }
@@ -1378,7 +1391,7 @@ body{padding-bottom:72px}
 .vask-p [hidden]{display:none}
 .vask-p textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
 .vask-p .vask-c{padding:6px 8px;border-radius:6px;background:#f6f8fa}
-.vask-c button{float:right;width:22px;height:22px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
+.vask-c button{float:right;width:24px;height:24px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
 .vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
@@ -1460,7 +1473,7 @@ ASK_SCRIPT = """<script>
     }
     // An exhibit and a page (a help page or a guide under /ops/) are asked about the same way, each with its own wording.
     var P = poc.page ? "data-page-" : "data-poc-";
-    var tpl = box.getAttribute(P + "prompt"), note = poc.note || box.getAttribute(P + "none"), lab = poc.label;
+    var tpl = box.getAttribute(P + "prompt"), note = (forUrl && poc.brief) || poc.note || box.getAttribute(P + "none"), lab = poc.label;
     // A very long title alone can overflow the link (a tile title may run past 200 characters): shorten it in the link only.
     if (forUrl && size(lab) > POC_L) {
       while (lab.length > 8 && size(lab) > POC_L) { lab = lab.slice(0, lab.length - 8); }
@@ -1570,7 +1583,7 @@ ASK_SCRIPT = """<script>
   }
   function pageText() {
     // The text of the page as the visitor sees it. Left out: the site title the layout puts first, the footer, scripts.
-    var root = document.querySelector ? document.querySelector(".markdown-body") : null, parts = [], label = "", i, c, s;
+    var root = document.querySelector ? document.querySelector(".markdown-body") : null, parts = [], main = [], label = "", i, c, s, em;
     if (!root || !root.children) { return null; }
     var h1s = root.querySelectorAll ? root.querySelectorAll("h1").length : 0;
     for (i = 0; i < root.children.length; i++) {
@@ -1580,24 +1593,31 @@ ASK_SCRIPT = """<script>
       s = (typeof c.innerText === "string" ? c.innerText : c.textContent || "");
       s = s.replace(/\\r\\n?/g, "\\n").replace(/[ \\t\\u00a0]+\\n/g, "\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
       if (!label && c.tagName === "H1") { label = s.replace(/\\s+/g, " "); }
-      if (s) { parts.push(s); }
+      // A paragraph that is one emphasised note (the caption of a figure the assistant cannot see) is left out of the short version.
+      em = c.tagName === "P" && c.children && c.children.length === 1 && c.children[0].tagName === "EM"
+        && (c.children[0].textContent || "").replace(/\\s+/g, "").length >= s.replace(/\\s+/g, "").length;
+      if (s) { parts.push(s); if (!em) { main.push(s); } }
     }
-    return {label: label, note: parts.join("\\n\\n")};
+    return {label: label, note: parts.join("\\n\\n"), brief: main.join("\\n\\n")};
+  }
+  function capped(note) {
+    // A long guide: paste the head only, cut at the end of a line or a sentence, and say that it was cut.
+    if (note.length <= PAGE_MAX) { return note; }
+    var part = note.slice(0, PAGE_MAX).replace(/[\\uD800-\\uDBFF]$/, "");
+    var at = Math.max(part.lastIndexOf("\\n"), part.lastIndexOf("\\u3002"), part.lastIndexOf(". "));
+    if (at > PAGE_MAX / 2) { part = part.slice(0, at + 1); }
+    return part.replace(/\\s+$/, "") + "\\n" + (box.getAttribute("data-page-cut") || "\\u2026");
   }
   function home() {
     // What the box asks about when no exhibit is chosen: this page (a help page or a guide), unless the visitor dropped it with the "x".
     if (!where.page || cleared) { return null; }
     if (pageMemo === undefined) { pageMemo = pageText() || null; }
-    var note = pageMemo ? pageMemo.note : "", part, at;
-    if (!pageMemo || !pageMemo.label || !note) { return null; }
-    if (note.length > PAGE_MAX) {
-      // A long guide: paste the head only, cut at the end of a line or a sentence, and say that it was cut.
-      part = note.slice(0, PAGE_MAX).replace(/[\\uD800-\\uDBFF]$/, "");
-      at = Math.max(part.lastIndexOf("\\n"), part.lastIndexOf("\\u3002"), part.lastIndexOf(". "));
-      if (at > PAGE_MAX / 2) { part = part.slice(0, at + 1); }
-      note = part.replace(/\\s+$/, "") + "\\n" + (box.getAttribute("data-page-cut") || "\\u2026");
-    }
-    return {id: "", label: pageMemo.label, named: true, note: note, loading: false, url: where.page, page: true};
+    if (!pageMemo || !pageMemo.label || !pageMemo.note) { return null; }
+    var p = {id: "", label: pageMemo.label, named: true, note: capped(pageMemo.note), loading: false, url: where.page, page: true};
+    // The link has room for the head of the text only: it carries the short version (without the figure notes).
+    // The copied question carries everything.
+    if (pageMemo.brief && pageMemo.brief !== pageMemo.note) { p.brief = capped(pageMemo.brief); }
+    return p;
   }
   function openGeneral(from) {
     opener = from || null;
@@ -1645,7 +1665,13 @@ ASK_SCRIPT = """<script>
     if (s && s.focus) { s.focus(); }
   });
   var own = box.querySelector("summary");
-  if (own && own.addEventListener) { own.addEventListener("click", function () { opener = null; }); }
+  if (own && own.addEventListener) {
+    own.addEventListener("click", function () {
+      opener = null;
+      // Under /ops/: choose the page before the box opens, so that its first frame already shows it ("toggle" arrives a moment later).
+      if (!box.open && !poc) { var h = home(); if (h) { setPoc(h); } }
+    });
+  }
   // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
   (function () {
     var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");
@@ -1982,6 +2008,7 @@ ASK_OPS_LANGS = ("ja", "en", "zh", "tw", "ko", "de", "hi")
 #: ``ops/`` の下のページが読み込む共通のファイルの置き場(``ask.css`` = 様式、``<lang>.js`` = 欄とスクリプト)。
 #: 約 4,000 ページあるので、トップページのように欄をページに埋め込まない(1 ページ約 20 KB、全部で約 80 MB になる。
 #: 配備物には 1 GB の上限が在る)。ページの側は読み込みの 2 行だけで、欄はスクリプトが本文の終わりに足す。
+#: この置き場は生成器の持ち物: ここに在って生成物でないファイルは、次の生成で消す(``_includes/ask/`` と同じ扱い)。
 ASK_ASSET_DIR = DOCS / "assets" / "ask"
 ASK_ASSET_HEAD = ('// Fullseye: the "?" box (Ask an AI) for the pages under /ops/ (operator indexes, help pages, guides).\n'
                   "// Generated by tools/gen_view2026_pages.py; do not edit by hand.\n")

@@ -3,7 +3,7 @@
 (function () {
   if (!document.body || document.getElementById("vask")) { return; }
   var holder = document.createElement("div");
-  holder.innerHTML = "<details class=\"vask\" id=\"vask\" data-prompt=\"请告诉我如何用图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)解决下面的问题。&#10;问题:{q}&#10;&#10;请阅读按用途整理的索引 https://furuse.work/CAPABILITIES.en.html 和算子索引 https://furuse.work/ops/INDEX.zh.html 。请只依据其中的内容回答:(1) 使用的算子组合及顺序,(2) 局限与注意事项,(3) 参考页面的 URL。文档中没有的内容请回答“文档中没有”,不要臆造算子名称。请用简体中文回答。如果无法打开这些页面,且下面也没有附上索引的副本,请不要猜测,直接回答“无法读取页面”。\" data-empty=\"请先写下想咨询的内容。\" data-copied=\"已复制咨询内容。若打开的 AI 中没有显示问题,或 AI 回答无法读取页面,请粘贴。\" data-failed=\"无法复制。请选中下面的文字手动复制。\" data-poc-prompt=\"我想了解图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)的展示“{label}”。&#10;问题:{q}&#10;&#10;下面是项目方对该展示的说明(摘自展示台账)(英文,全文:{url})。&#10;---&#10;{note}&#10;---&#10;请只依据这段说明及其中链接页面的内容回答。说明中没有的内容请回答“说明中没有”,不要臆造数字或算子名称。请用非专业人士也能看懂的话,用简体中文回答。\" data-poc-q=\"这个展示做了什么,能看出什么?也请说明它的局限。\" data-poc-ph=\"例:这种方法的局限是什么?能用于其他材料吗?\" data-poc-none=\"(说明全文见上面的 URL)\" data-index=\"下面是按用途整理的索引的副本(英文,每行一项:依次使用的算子/示例脚本)。如果无法打开上面的 URL,请只依据这份副本回答。\" data-poc-cut=\"(说明在此截断,其余内容见上面 URL 的全文)\" data-wait=\"正在读取说明,请稍候再点一次。\" data-nonote=\"未能读取说明。咨询内容中只包含说明的 URL。\" data-unknown=\"未找到该展示的说明。您可以直接就自己的课题咨询。\" data-page-prompt=\"请介绍图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)文档中的页面“{label}”。&#10;问题:{q}&#10;&#10;下面附上该页面({url})的正文。&#10;---&#10;{note}&#10;---&#10;请只依据这段正文、上面 URL 的页面及其链接页面的内容回答。正文中没有的内容请回答“文档中没有”,不要臆造数字或算子名称。请用非专业人士也能理解的语言,以简体中文回答。\" data-page-q=\"请按“能做什么、怎么用、注意事项”的顺序说明本页的内容。\" data-page-ph=\"例:这个算子在什么场合使用?参数是什么意思?\" data-page-none=\"(正文见上面 URL 的页面)\" data-page-cut=\"(正文在此处截断,其余内容见上面 URL 的页面)\" data-page-lead=\"可以就本页向您自己的 AI 助手提问。留空则询问概要。若想从自己的课题出发咨询,请点击 ×。\" data-page-clear=\"取消指定本页(改为从课题咨询)\" data-here=\"也请阅读我正在查看的列表 {url} 。\" data-tip=\"想了解单个算子,请点开它的帮助页面,再点击那里的“?”。\"><summary title=\"向 AI 咨询\" aria-label=\"向 AI 咨询\"><svg viewBox=\"0 0 48 48\" width=\"48\" height=\"48\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"24\" cy=\"24\" r=\"24\" fill=\"#0D2039\"/><circle cx=\"24\" cy=\"24\" r=\"20\" fill=\"none\" stroke=\"#14B8A6\" stroke-width=\"5\"/><circle cx=\"24\" cy=\"24\" r=\"14.2\" fill=\"none\" stroke=\"#F5A524\" stroke-width=\"3.2\"/><circle cx=\"24\" cy=\"24\" r=\"10.6\" fill=\"#FFF3D6\"/><text x=\"24\" y=\"30.4\" text-anchor=\"middle\" font-family=\"Segoe UI,Helvetica Neue,Arial,sans-serif\" font-size=\"18\" font-weight=\"700\" fill=\"#0D2039\">?</text></svg></summary><div class=\"vask-p\"><p><b>向 AI 咨询</b></p><p id=\"vask-lead\">写下您想做的检测或测量,您自己的 AI 助手(如 Perplexity、ChatGPT)会阅读 Fullseye 文档,并给出算子的组合。</p><p id=\"vask-poc\" class=\"vask-c\" hidden><button type=\"button\" id=\"vask-poc-x\" title=\"取消对展示的指定\" aria-label=\"取消对展示的指定\">&#215;</button><b id=\"vask-poc-name\"></b><br><span id=\"vask-poc-lead\">可以就这个展示向您自己的 AI 助手提问。留空则询问概要。</span></p><textarea id=\"vask-q\" rows=\"3\" maxlength=\"300\" placeholder=\"例:想在有光泽的金属零件上找出细小划痕\" aria-label=\"想咨询的课题\"></textarea><p class=\"vask-k\" id=\"vask-ai-label\">选择要咨询的 AI</p><div class=\"vask-s\" role=\"radiogroup\" aria-labelledby=\"vask-ai-label\"><label><input type=\"radio\" name=\"vask-ai\" value=\"pplx\" checked> Perplexity</label><label><input type=\"radio\" name=\"vask-ai\" value=\"gpt\"> ChatGPT</label><label><input type=\"radio\" name=\"vask-ai\" value=\"claude\"> Claude</label></div><div class=\"vask-b\"><a id=\"vask-go\" href=\"https://www.perplexity.ai/\" target=\"_blank\" rel=\"noopener\">咨询</a><button type=\"button\" id=\"vask-copy\">复制咨询内容</button></div><p id=\"vask-msg\" class=\"vask-m\" role=\"status\" aria-live=\"polite\"></p><textarea id=\"vask-out\" rows=\"4\" readonly hidden aria-label=\"复制咨询内容\"></textarea><p class=\"vask-n\">您输入的内容会在点击时发送给所选的 AI 服务(不会发送到本站)。回答请对照文档确认。</p></div></details>";
+  holder.innerHTML = "<details class=\"vask\" id=\"vask\" data-prompt=\"请告诉我如何用图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)解决下面的问题。&#10;问题:{q}&#10;&#10;请阅读按用途整理的索引 https://furuse.work/CAPABILITIES.en.html 和算子索引 https://furuse.work/ops/INDEX.zh.html 。请只依据其中的内容回答:(1) 使用的算子组合及顺序,(2) 局限与注意事项,(3) 参考页面的 URL。文档中没有的内容请回答“文档中没有”,不要臆造算子名称。请用简体中文回答。如果无法打开这些页面,且下面也没有附上索引的副本,请不要猜测,直接回答“无法读取页面”。\" data-empty=\"请先写下想咨询的内容。\" data-copied=\"已复制咨询内容。若打开的 AI 中没有显示问题,或 AI 回答无法读取页面,请粘贴。\" data-failed=\"无法复制。请选中下面的文字手动复制。\" data-poc-prompt=\"我想了解图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)的展示“{label}”。&#10;问题:{q}&#10;&#10;下面是项目方对该展示的说明(摘自展示台账)(英文,全文:{url})。&#10;---&#10;{note}&#10;---&#10;请只依据这段说明及其中链接页面的内容回答。说明中没有的内容请回答“说明中没有”,不要臆造数字或算子名称。请用非专业人士也能看懂的话,用简体中文回答。\" data-poc-q=\"这个展示做了什么,能看出什么?也请说明它的局限。\" data-poc-ph=\"例:这种方法的局限是什么?能用于其他材料吗?\" data-poc-none=\"(说明全文见上面的 URL)\" data-index=\"下面是按用途整理的索引的副本(英文,每行一项:依次使用的算子/示例脚本)。如果无法打开上面的 URL,请只依据这份副本回答。\" data-poc-cut=\"(说明在此截断,其余内容见上面 URL 的全文)\" data-wait=\"正在读取说明,请稍候再点一次。\" data-nonote=\"未能读取说明。咨询内容中只包含说明的 URL。\" data-unknown=\"未找到该展示的说明。您可以直接就自己的课题咨询。\" data-page-prompt=\"请介绍图像处理库 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)文档中的页面“{label}”。&#10;问题:{q}&#10;&#10;下面附上该页面({url})的正文。&#10;---&#10;{note}&#10;---&#10;请只依据这段正文、上面 URL 的页面及其链接页面的内容回答。其中没有的内容请回答“本页中没有”,不要臆造数字或算子名称。如果无法打开上面的 URL,请只依据所附正文回答;正文被截断之后的内容请不要猜测,直接回答“无法读取后续内容”。请用非专业人士也能理解的语言,以简体中文回答。\" data-page-q=\"请按“能做什么、怎么用、注意事项”的顺序说明本页的内容。\" data-page-ph=\"例:这在什么场合使用?参数和术语是什么意思?\" data-page-none=\"(正文见上面 URL 的页面)\" data-page-cut=\"(正文在此处截断,其余内容见上面 URL 的页面)\" data-page-lead=\"可以就本页向您自己的 AI 助手提问。留空则询问概要。若想从自己的课题出发咨询,请点击 ×。\" data-page-clear=\"取消指定本页(改为从课题咨询)\" data-here=\"也请阅读我正在查看的列表 {url} 。\" data-tip=\"想了解单个算子,请点开它的帮助页面,再点击那里的“?”。\"><summary title=\"向 AI 咨询\" aria-label=\"向 AI 咨询\"><svg viewBox=\"0 0 48 48\" width=\"48\" height=\"48\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"24\" cy=\"24\" r=\"24\" fill=\"#0D2039\"/><circle cx=\"24\" cy=\"24\" r=\"20\" fill=\"none\" stroke=\"#14B8A6\" stroke-width=\"5\"/><circle cx=\"24\" cy=\"24\" r=\"14.2\" fill=\"none\" stroke=\"#F5A524\" stroke-width=\"3.2\"/><circle cx=\"24\" cy=\"24\" r=\"10.6\" fill=\"#FFF3D6\"/><text x=\"24\" y=\"30.4\" text-anchor=\"middle\" font-family=\"Segoe UI,Helvetica Neue,Arial,sans-serif\" font-size=\"18\" font-weight=\"700\" fill=\"#0D2039\">?</text></svg></summary><div class=\"vask-p\"><p><b>向 AI 咨询</b></p><p id=\"vask-lead\">写下您想做的检测或测量,您自己的 AI 助手(如 Perplexity、ChatGPT)会阅读 Fullseye 文档,并给出算子的组合。</p><p id=\"vask-poc\" class=\"vask-c\" hidden><button type=\"button\" id=\"vask-poc-x\" title=\"取消对展示的指定\" aria-label=\"取消对展示的指定\">&#215;</button><b id=\"vask-poc-name\"></b><br><span id=\"vask-poc-lead\">可以就这个展示向您自己的 AI 助手提问。留空则询问概要。</span></p><textarea id=\"vask-q\" rows=\"3\" maxlength=\"300\" placeholder=\"例:想在有光泽的金属零件上找出细小划痕\" aria-label=\"想咨询的课题\"></textarea><p class=\"vask-k\" id=\"vask-ai-label\">选择要咨询的 AI</p><div class=\"vask-s\" role=\"radiogroup\" aria-labelledby=\"vask-ai-label\"><label><input type=\"radio\" name=\"vask-ai\" value=\"pplx\" checked> Perplexity</label><label><input type=\"radio\" name=\"vask-ai\" value=\"gpt\"> ChatGPT</label><label><input type=\"radio\" name=\"vask-ai\" value=\"claude\"> Claude</label></div><div class=\"vask-b\"><a id=\"vask-go\" href=\"https://www.perplexity.ai/\" target=\"_blank\" rel=\"noopener\">咨询</a><button type=\"button\" id=\"vask-copy\">复制咨询内容</button></div><p id=\"vask-msg\" class=\"vask-m\" role=\"status\" aria-live=\"polite\"></p><textarea id=\"vask-out\" rows=\"4\" readonly hidden aria-label=\"复制咨询内容\"></textarea><p class=\"vask-n\">您输入的内容会在点击时发送给所选的 AI 服务(不会发送到本站)。回答请对照文档确认。</p></div></details>";
   if (holder.firstChild) { document.body.appendChild(holder.firstChild); }
 })();
 (function () {
@@ -69,7 +69,7 @@
     }
     // An exhibit and a page (a help page or a guide under /ops/) are asked about the same way, each with its own wording.
     var P = poc.page ? "data-page-" : "data-poc-";
-    var tpl = box.getAttribute(P + "prompt"), note = poc.note || box.getAttribute(P + "none"), lab = poc.label;
+    var tpl = box.getAttribute(P + "prompt"), note = (forUrl && poc.brief) || poc.note || box.getAttribute(P + "none"), lab = poc.label;
     // A very long title alone can overflow the link (a tile title may run past 200 characters): shorten it in the link only.
     if (forUrl && size(lab) > POC_L) {
       while (lab.length > 8 && size(lab) > POC_L) { lab = lab.slice(0, lab.length - 8); }
@@ -179,7 +179,7 @@
   }
   function pageText() {
     // The text of the page as the visitor sees it. Left out: the site title the layout puts first, the footer, scripts.
-    var root = document.querySelector ? document.querySelector(".markdown-body") : null, parts = [], label = "", i, c, s;
+    var root = document.querySelector ? document.querySelector(".markdown-body") : null, parts = [], main = [], label = "", i, c, s, em;
     if (!root || !root.children) { return null; }
     var h1s = root.querySelectorAll ? root.querySelectorAll("h1").length : 0;
     for (i = 0; i < root.children.length; i++) {
@@ -189,24 +189,31 @@
       s = (typeof c.innerText === "string" ? c.innerText : c.textContent || "");
       s = s.replace(/\r\n?/g, "\n").replace(/[ \t\u00a0]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
       if (!label && c.tagName === "H1") { label = s.replace(/\s+/g, " "); }
-      if (s) { parts.push(s); }
+      // A paragraph that is one emphasised note (the caption of a figure the assistant cannot see) is left out of the short version.
+      em = c.tagName === "P" && c.children && c.children.length === 1 && c.children[0].tagName === "EM"
+        && (c.children[0].textContent || "").replace(/\s+/g, "").length >= s.replace(/\s+/g, "").length;
+      if (s) { parts.push(s); if (!em) { main.push(s); } }
     }
-    return {label: label, note: parts.join("\n\n")};
+    return {label: label, note: parts.join("\n\n"), brief: main.join("\n\n")};
+  }
+  function capped(note) {
+    // A long guide: paste the head only, cut at the end of a line or a sentence, and say that it was cut.
+    if (note.length <= PAGE_MAX) { return note; }
+    var part = note.slice(0, PAGE_MAX).replace(/[\uD800-\uDBFF]$/, "");
+    var at = Math.max(part.lastIndexOf("\n"), part.lastIndexOf("\u3002"), part.lastIndexOf(". "));
+    if (at > PAGE_MAX / 2) { part = part.slice(0, at + 1); }
+    return part.replace(/\s+$/, "") + "\n" + (box.getAttribute("data-page-cut") || "\u2026");
   }
   function home() {
     // What the box asks about when no exhibit is chosen: this page (a help page or a guide), unless the visitor dropped it with the "x".
     if (!where.page || cleared) { return null; }
     if (pageMemo === undefined) { pageMemo = pageText() || null; }
-    var note = pageMemo ? pageMemo.note : "", part, at;
-    if (!pageMemo || !pageMemo.label || !note) { return null; }
-    if (note.length > PAGE_MAX) {
-      // A long guide: paste the head only, cut at the end of a line or a sentence, and say that it was cut.
-      part = note.slice(0, PAGE_MAX).replace(/[\uD800-\uDBFF]$/, "");
-      at = Math.max(part.lastIndexOf("\n"), part.lastIndexOf("\u3002"), part.lastIndexOf(". "));
-      if (at > PAGE_MAX / 2) { part = part.slice(0, at + 1); }
-      note = part.replace(/\s+$/, "") + "\n" + (box.getAttribute("data-page-cut") || "\u2026");
-    }
-    return {id: "", label: pageMemo.label, named: true, note: note, loading: false, url: where.page, page: true};
+    if (!pageMemo || !pageMemo.label || !pageMemo.note) { return null; }
+    var p = {id: "", label: pageMemo.label, named: true, note: capped(pageMemo.note), loading: false, url: where.page, page: true};
+    // The link has room for the head of the text only: it carries the short version (without the figure notes).
+    // The copied question carries everything.
+    if (pageMemo.brief && pageMemo.brief !== pageMemo.note) { p.brief = capped(pageMemo.brief); }
+    return p;
   }
   function openGeneral(from) {
     opener = from || null;
@@ -254,7 +261,13 @@
     if (s && s.focus) { s.focus(); }
   });
   var own = box.querySelector("summary");
-  if (own && own.addEventListener) { own.addEventListener("click", function () { opener = null; }); }
+  if (own && own.addEventListener) {
+    own.addEventListener("click", function () {
+      opener = null;
+      // Under /ops/: choose the page before the box opens, so that its first frame already shows it ("toggle" arrives a moment later).
+      if (!box.open && !poc) { var h = home(); if (h) { setPoc(h); } }
+    });
+  }
   // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
   (function () {
     var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");
