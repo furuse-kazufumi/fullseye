@@ -296,6 +296,8 @@ _LOCAL_ROOT = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]{1,2}"
 _EXEMPT_FILES = {
     "tests/test_docs_no_local_paths.py": "門の破壊試験。綴りの見本を意図して本文に持つ",
     "tests/test_exhibits.py": "展示の生成器が手元パスを拒否することを確かめる fixture",
+    "tests/test_studio_ask_2026_11_30.py": ("Studio の「?」が、相談文に入る前に手元のパスをファイル名だけにすることを確かめる "
+                                            "fixture(架空の利用者名とフォルダ名の見本。この機械のパスは持たない)"),
 }
 
 
