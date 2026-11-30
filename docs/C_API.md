@@ -12,6 +12,114 @@ ABI 0.3. It is a development SDK: set
 | `fs_find_ops_json_n`, `fs_call_id_n`, and ID accessors | C SDK 0.2 | `fs_result_id_t`, released by `fs_result_release_n` |
 | `fs_input_n_t` contour/points tail and coordinate result accessors | C SDK 0.3 | Borrowed coordinate views, valid until `fs_result_release_n` |
 
+<a id="compilers"></a>
+
+## 対応コンパイラと確認の状況 / Compilers and how each was checked
+
+SDK は pybind11 で **CPython 3.11 を利用側のプロセスに埋め込む**。DLL は配らず、利用者のコンパイラが
+ブリッジをビルドする。だから「どのコンパイラで実際に確かめたか」を、確かめ方と一緒に書く。
+**この表に版が無い組み合わせは、確かめていない。**
+
+| 環境 / Platform | コンパイラ / Compiler | CMake とジェネレータ / CMake and generator | 確かめ方 / How it was checked |
+| --- | --- | --- | --- |
+| Linux(ubuntu-latest) | GCC(ランナーの既定) | ランナーの CMake、既定のジェネレータ | **CI**(`.github/workflows/c-api-natural.yml`)が push と PR のたびに `hello_c`・`hello_cpp`・`hello_pipeline` をビルド・実行し、Python と照合する / built, run and compared with Python by CI on every push and pull request |
+| Windows 11 x64 | MSVC 19.38.33145(Visual Studio 2022 17.14、toolset 14.38) | CMake 4.4.1、`Visual Studio 17 2022`(Release と Debug) | **実測 2026-11-30、1 台**: `hello_c`・`hello_cpp` をビルド・実行し、出力が Python と一致 / measured on one PC |
+| Windows 11 x64 | MSVC 19.44.35228(Build Tools 2022 17.14、toolset 14.44) | CMake 4.4.1、Ninja + `vcvars64` と `Visual Studio 17 2022`(Release と Debug) | 同上 / same |
+| Windows 11 x64 | MinGW-w64 gcc 16.1.0(WinLibs、POSIX スレッド・UCRT・SEH) | CMake 4.4.1、`MinGW Makefiles`(既定・Release・Debug)と Ninja | 同上。ソースにも CMake にも手を入れていない / same, with no change to the sources or the CMake files |
+| Windows 11 x64(参考 / for reference) | clang-cl・clang++ 22.1.8(`x86_64-pc-windows-msvc`) | CMake 4.4.1、Ninja + `vcvars64`、Release | 同じ日に 1 回通った(非推奨の警告が出る)。継続しては見ていない / passed once on the same day with deprecation warnings; not watched |
+
+- **実測の条件**: Windows 11 Pro x64、CPython 3.11.9 x64(python.org のインストーラ)、Fullseye 1.2.0(SDK ABI 0.3)、
+  pybind11 2.13.6、numpy 2.4.6、CMake 4.4.1(WinLibs に同梱の物。Kitware の配布物では測っていない)。
+  PyPI の wheel 1.2.0 に入っている SDK のファイルでも同じ結果だった(依存の導入は除く)。
+- **一致の中身**: `hello_c`・`hello_cpp` の出力(`result_count=1 output_sum=1.8`)が、Python の `fullseye.apply` の
+  結果と厳密に一致。加えて、gaussian・median・invert・threshold の出力の全値が、C からも C++ からも Python と
+  ビット単位で一致した(12×16 の画像)。
+- **Windows の CI**: 2026-11-30 に、同じ workflow へ windows-latest の job を足した(MSVC = Visual Studio の
+  ジェネレータ、MinGW-w64 の gcc = `MinGW Makefiles`)。この job が見るのはランナーに入っている版で、上の表の版では
+  ない(版は job のログに出る)。
+
+**確かめていない物 / Not verified**(動くとも動かないとも言えない):
+
+- MSYS2 の環境(MINGW64・UCRT64・CLANG64)のコンパイラ
+- MSVCRT 系の MinGW-w64、16.1.0 より古い gcc(Windows)
+- Visual Studio 2019 以前
+- ARM64
+- macOS(Apple Clang)、Linux の Clang
+- Python 3.12 以降 —— Config は Python 3.11 を `EXACT` で求めるので、configure が通らないはず(確かめてはいない)
+- Windows の CMake のうち、4.4.1 と 3.31.6(下の「CMake の版」)以外の版
+
+**対応していない物 / Not supported**: 32 bit(`-A Win32`)。64 bit の Python とリンクできず、LNK2019 で止まる
+(2026-11-30 に確認)。
+
+### Windows の最短の手順 / Shortest path on Windows
+
+1.2.0 では、先に `cmake --version` が 4 系であることを確かめる(理由は下の「CMake の版」)。
+`CMakeLists.txt` とソースは [`examples/c_api/hello_c`](../examples/c_api/hello_c) か
+[`examples/c_api/hello_cpp`](../examples/c_api/hello_cpp) を写す。
+
+MSVC(Visual Studio 2022 か Build Tools 2022。`cl` を PATH に置かない素の PowerShell から通った):
+
+```powershell
+py -3.11 -m pip install fullseye
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 "-Dfullseye_DIR=$(py -3.11 -m fullseye.sdk --cmakedir)"
+cmake --build build --config Release
+.\build\Release\app.exe
+```
+
+MinGW-w64(`gcc`・`g++`・`mingw32-make` が PATH に在ること):
+
+```powershell
+py -3.11 -m pip install fullseye
+cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release "-Dfullseye_DIR=$(py -3.11 -m fullseye.sdk --cmakedir)"
+cmake --build build
+.\build\app.exe
+```
+
+どちらも `hello_cpp` と `hello_c` の写しで `result_count=1 output_sum=1.8` が出た。`pip install` の行そのものは
+測っていない(wheel 1.2.0 を依存なしで入れた venv で測った)。
+
+### CMake の版 / CMake version
+
+- **1.2.0(いまの PyPI の版)は、Windows では CMake 4 系で使う。** 確かめたのは 4.4.1。
+- Visual Studio 2022 に同梱の CMake 3.31.6 は、1.2.0 では configure が `Invalid character escape` で止まる
+  (どのコンパイラでも同じ)。原因は Fullseye の側で、Config が `\` 区切りのパスをそのまま `add_library()` に渡して
+  いた。Linux のパスには `\` が無いので、CI では出なかった。
+- 直しは **1.2.0 の次の版**に入る。直した Config では、同梱の 3.31.6 でも、Visual Studio のジェネレータ(Debug と
+  Release、MSVC 19.38.33145)と `MinGW Makefiles`(gcc 16.1.0)で `hello_c`・`hello_cpp` がビルド・実行でき、
+  Python と一致した(2026-11-30、同じ PC)。
+- 1.2.0 のまま 3.31 系を使う回避は、[うまく動かないとき](#troubleshooting) の `Invalid character escape` の項。
+- 例の `CMakeLists.txt` は `cmake_minimum_required` で下限を宣言しているが、その下限の版で確かめたわけではない。
+
+### 実行にも Python が要る / Python is needed at run time too
+
+ブリッジは、利用側のプロセスの中で CPython 3.11 を動かす(純 C の実装ではない)。ビルドした実行ファイルを動かす PC
+にも、CPython 3.11(x64)と、Fullseye を入れた Python 環境が要る。Windows ではビルドのときに `python311.dll` が
+実行ファイルの横へ写される。どの Python 環境を使うかは、実行ファイルの横の `fullseye_runtime.json` が持つ
+(下の「SDK CLI」)。
+
+### Debug の成果物と、MinGW の成果物が読む DLL / Debug builds and DLL dependencies
+
+- MSVC の **Debug 構成**の成果物は、Debug 用のランタイム(`MSVCP140D.dll`・`ucrtbased.dll` など)を読む。Visual Studio
+  を入れた PC に在る物なので、ほかの PC へ持って行くと起動しない。ほかの PC で動かすのは Release の成果物。
+  Debug でも Python の側は Release の `python311.dll` にリンクする(`python311_d.lib` は要らない)。
+- MinGW-w64(WinLibs の gcc 16.1.0)で作った `libfullseye.dll` が読むのは、`python311.dll`・`KERNEL32`・`ADVAPI32`・
+  `api-ms-win-crt-*` だけ(`libstdc++-6.dll`・`libgcc_s_seh-1.dll` には依存しない)。`libwinpthread-1.dll` は Config が
+  実行ファイルの横へ置く。実行のときに MinGW を PATH に置かなくてよい。
+
+**In English.** The SDK embeds CPython 3.11 in your process through pybind11, so a Python 3.11 (x64) environment with
+Fullseye installed is needed to build *and* to run; this is not a pure-C implementation. The checked combinations are
+the rows of the table: GCC on Linux by CI on every push and pull request; on Windows 11 x64, MSVC 19.38.33145 and
+19.44.35228 (Release and Debug) and MinGW-w64 gcc 16.1.0 (WinLibs, UCRT), measured on one PC on 2026-11-30 with
+CPython 3.11.9, pybind11 2.13.6 and CMake 4.4.1; `hello_c` and `hello_cpp` printed exactly what Python computes, and
+every output value of gaussian, median, invert and threshold matched Python bit for bit. A windows-latest CI job for
+MSVC and for the runner's MinGW-w64 gcc was added on the same day; it checks the versions on the runner, not the ones
+in the table. **With the 1.2.0 release on Windows, use CMake 4.x**: the CMake 3.31.6 bundled with Visual Studio 2022
+stops at configure with `Invalid character escape`. The fix ships in the release after 1.2.0, and the fixed Config was
+checked with 3.31.6 as well. Not verified: MSYS2, MSVCRT-based MinGW-w64, gcc older than 16.1.0 on Windows, Visual
+Studio 2019 or older, ARM64, macOS, Clang on Linux, Python 3.12 or newer. Not supported: 32-bit builds (`-A Win32`
+cannot link against a 64-bit Python). MSVC Debug binaries need the debug runtime (`MSVCP140D.dll`, `ucrtbased.dll`)
+and are not meant for another PC.
+
 ## 5 分で動かす / Five-minute start
 
 `pip install fullseye` だけで C/C++ 用のヘッダ、pybind11 ブリッジのソース、CMake
@@ -191,6 +299,13 @@ SDK ABI が違う候補、`fullseye` の無い候補は使わない。`Runtime::
 Windows/Linux/macOS の導入コマンドを stderr に出す。CMake configure 自体でも同じく、
 compiler、Python 開発ヘッダ、pybind11 が無い理由と導入コマンドを出して止まる。
 
+1.2.0 の `--doctor` は、コンパイラを PATH の `cl`・`g++`・`clang++` だけで探す。Visual Studio だけを入れた PC の素の
+PowerShell では「MISSING: a C++ compiler」と出るが、Visual Studio のジェネレータでのビルドは通る(上の「Windows の
+最短の手順」)。1.2.0 の次の版からは、PATH に無ければ vswhere で Visual Studio の C++ の toolset を探し、見つけた物を
+`C++ compiler:` の行に出す。
+
+<a id="troubleshooting"></a>
+
 ## うまく動かないとき / Troubleshooting
 
 まず、実行ファイルと同じ directory を指定して manifest を更新する。これは再ビルドではない。
@@ -210,6 +325,33 @@ python3 -m fullseye.sdk relink ./build
 `fullseye::Error` に入り、アプリを起動せず表示したいときは
 `fullseye::Runtime::diagnose()` を呼ぶ。Windows で Python DLL や build tool が見つからない
 場合は `py -3.11 -m fullseye.sdk --doctor` を実行する。
+
+### `Invalid character escape` で configure が止まる(Windows)
+
+```text
+CMake Error at …/fullseyeConfig.cmake:72 (add_library):
+  Syntax error in cmake code when parsing string
+    …\fullseye_c_api.cpp
+  Invalid character escape '\U'.
+```
+
+Fullseye 1.2.0 と、4.0 より前の CMake(Visual Studio 2022 に同梱の 3.31.6 など)の組み合わせで出る。`\` の後の 1 文字は
+パスによって変わる。コンパイラの問題ではなく、MSVC でも MinGW でも同じ所で止まる。直し方は 3 つ。
+
+1. CMake 4 系を使う(`cmake --version` で確かめる。確かめた版は 4.4.1)。
+2. 1.2.0 の次の版の Fullseye を使う(この直しが入る)。
+3. 1.2.0 のまま回避する: `--cmakedir` が返すフォルダの `fullseyeConfig.cmake` を写し、ソースとインクルードの 2 行の
+   `\` を `/` に直して、写した場所を `-Dfullseye_DIR` に渡す(2026-11-30 に、wheel 1.2.0 と CMake 3.31.6 で確認)。
+
+```powershell
+$shim = py -3.11 -m fullseye.sdk --cmakedir
+New-Item -ItemType Directory -Force fullseye-cmake | Out-Null
+Get-Content (Join-Path $shim fullseyeConfig.cmake) -Encoding UTF8 | ForEach-Object {
+  if ($_ -match '^set\(fullseye_SDK_(SOURCE_FILE|INCLUDE_DIR) ') { $_ -replace '\\', '/' } else { $_ }
+} | Set-Content fullseye-cmake\fullseyeConfig.cmake -Encoding UTF8
+cmake -S . -B build "-Dfullseye_DIR=$PWD\fullseye-cmake"
+cmake --build build --config Release
+```
 
 ## C API
 

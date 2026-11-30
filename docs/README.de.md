@@ -620,6 +620,82 @@ Nach Namen suchen mit `py -3.11 imgevolve.py ops --search edge`; die vollständi
 
 <!-- ops-index:end -->
 
+<!-- capi:start -->
+
+## Aus C / C++ verwenden
+
+Fullseye-Operatoren lassen sich als C-Funktionen aufrufen (für C++ gibt es eine dünne RAII-Schicht, `fullseye.hpp`). Aus C aufrufbar sind **805** Operatoren (von 952 Zeilen des C-SDK-Ledgers: jene, deren Ein- und Ausgabe sich als C-Typen übergeben lassen). Das SDK **bettet CPython 3.11 über pybind11 in denselben Prozess ein**; zum Bauen und zum Ausführen ist daher eine Python-3.11-Umgebung mit installiertem Fullseye nötig (ohne Python läuft es nicht). Es wird keine DLL ausgeliefert: Header, Bridge-Quelltext und CMake-Konfiguration kommen mit `pip install fullseye`, und Ihr eigener Compiler baut die Bridge.
+
+Gebaut wird in drei Zeilen:
+
+```text
+pip install fullseye
+cmake -S . -B build -Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"
+cmake --build build
+```
+
+Das kleinste C-Programm (die echte Datei [`examples/c_api/hello_c/hello.c`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/hello.c); zusammen mit der [`CMakeLists.txt`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/CMakeLists.txt) daneben kopieren):
+
+```c
+#include <fullseye.h>
+
+#include <stdio.h>
+
+int main(void) {
+    const double pixels[] = {0.0, 0.2, 0.0, 0.2, 1.0, 0.2, 0.0, 0.2, 0.0};
+    fs_init_options_t options = FS_INIT_OPTIONS_INIT;
+    fs_runtime_t *runtime = NULL;
+    fs_result_id_t result = 0u;
+    fs_input_n_t image = FS_INPUT_N_INIT;
+    image.image.data = pixels;
+    image.image.data_bytes = sizeof(pixels);
+    image.image.width = 3;
+    image.image.height = 3;
+    image.image.row_stride_bytes = 3 * (int64_t)sizeof(double);
+
+    if (fs_runtime_create(&options, &runtime) != FS_OK
+        || fs_call_id_n(runtime, "registry:gaussian", sizeof("registry:gaussian") - 1u,
+                        &image, 1, "{\"a\":0.5}", sizeof("{\"a\":0.5}") - 1u,
+                        &result) != FS_OK) {
+        char message[1024] = {0};
+        fs_last_error(runtime, message, sizeof(message));
+        fprintf(stderr, "Fullseye error: %s\n", message);
+        fs_runtime_destroy(runtime);
+        return 1;
+    }
+    {
+        size_t count = 0u;
+        const fs_status_t status = fs_result_count_n(result, &count);
+        fs_image_view_t filtered = FS_IMAGE_VIEW_INIT;
+        double sum = 0.0;
+        if (status == FS_OK && fs_result_image_n(result, 0u, &filtered) == FS_OK) {
+            const double *values = (const double *)filtered.data;
+            for (int64_t row = 0; row < filtered.height; ++row)
+                for (int64_t column = 0; column < filtered.width; ++column)
+                    sum += values[row * (filtered.row_stride_bytes / (int64_t)sizeof(double)) + column];
+        }
+        printf("result_count=%zu output_sum=%.17g\n", count, sum);
+        (void)fs_result_release_n(result);
+        fs_runtime_destroy(runtime);
+        return status == FS_OK && count == 1u ? 0 : 1;
+    }
+}
+```
+
+| Umgebung | Compiler | Art der Prüfung |
+|---|---|---|
+| Linux | GCC | CI baut, startet und vergleicht mit Python bei jedem Push und Pull Request |
+| Windows 11 x64 | MSVC 19.38 und 19.44 (Visual Studio 2022 / Build Tools 2022, Release und Debug) | am 2026-11-30 auf einem PC gemessen: gebaut, ausgeführt, Ausgabe identisch mit Python |
+| Windows 11 x64 | MinGW-w64 gcc 16.1.0 (WinLibs, UCRT) | wie oben |
+
+Gemessen mit CPython 3.11.9 x64, pybind11 2.13.6 und CMake 4.4.1. Mit der Version 1.2.0 unter Windows bitte **CMake 4.x** verwenden (das mit Visual Studio 2022 gelieferte CMake 3.31 bricht beim Konfigurieren ab; Abhilfe und die noch nicht geprüften Umgebungen stehen in [C_API.md](C_API.md#compilers) _(ja)_).
+
+- Vollständige Anleitung (Compiler, Schritte unter Windows, Fehlersuche): [C_API.md](C_API.md) _(ja)_
+- Aus C aufrufbare Operatoren: [C_API_OPS.md](C_API_OPS.md)
+- Beispiele zum Kopieren: [examples/c_api](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api) — C: [hello_c](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_c), C++: [hello_cpp](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_cpp), eine in Studio gespeicherte Pipeline aus C++ ausführen: [hello_pipeline](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_pipeline)
+
+<!-- capi:end -->
+
 ## Benutzung (für Anwender — zuerst diese vier)
 
 | Dokument | Inhalt |

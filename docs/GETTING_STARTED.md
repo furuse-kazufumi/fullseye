@@ -200,4 +200,5 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 - **[INSTALL.md](INSTALL.md)** — 環境構築の完全ガイド（extras の使い分け、Windows/Linux インストーラ、最小構成・組み込み）
 - **[STUDIO_GUIDE.md](STUDIO_GUIDE.md)** — Fullseye Studio 完全ガイド
 - **[ENGINE.md](ENGINE.md)** — FullseyeEngine（設計 → 実行）ガイド
+- **[C_API.md](C_API.md)** — C / C++ から呼ぶ（対応コンパイラ、Windows の手順、最小の例）
 - **[README.md](README.md)** — ドキュメント索引

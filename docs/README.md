@@ -623,6 +623,82 @@ permalink: /
 
 <!-- ops-index:end -->
 
+<!-- capi:start -->
+
+## C / C++ から使う
+
+Fullseye の op を C の関数として呼べます(C++ には RAII の薄い層 `fullseye.hpp`)。C から呼べる op は **805**(C SDK の台帳 952 行のうち、入力と出力を C の型で渡せる物)。pybind11 で **CPython 3.11 を同じプロセスに埋め込む**方式なので、ビルドにも実行にも、Fullseye を入れた Python 3.11 の環境が要ります(Python 無しでは動きません)。DLL は配りません —— ヘッダ・ブリッジのソース・CMake の設定が `pip install fullseye` に入っていて、利用者のコンパイラでビルドします。
+
+ビルドは 3 行です:
+
+```text
+pip install fullseye
+cmake -S . -B build -Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"
+cmake --build build
+```
+
+最小の C の例([`examples/c_api/hello_c/hello.c`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/hello.c) の実物。同じフォルダの [`CMakeLists.txt`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/CMakeLists.txt) と一緒に写して使います):
+
+```c
+#include <fullseye.h>
+
+#include <stdio.h>
+
+int main(void) {
+    const double pixels[] = {0.0, 0.2, 0.0, 0.2, 1.0, 0.2, 0.0, 0.2, 0.0};
+    fs_init_options_t options = FS_INIT_OPTIONS_INIT;
+    fs_runtime_t *runtime = NULL;
+    fs_result_id_t result = 0u;
+    fs_input_n_t image = FS_INPUT_N_INIT;
+    image.image.data = pixels;
+    image.image.data_bytes = sizeof(pixels);
+    image.image.width = 3;
+    image.image.height = 3;
+    image.image.row_stride_bytes = 3 * (int64_t)sizeof(double);
+
+    if (fs_runtime_create(&options, &runtime) != FS_OK
+        || fs_call_id_n(runtime, "registry:gaussian", sizeof("registry:gaussian") - 1u,
+                        &image, 1, "{\"a\":0.5}", sizeof("{\"a\":0.5}") - 1u,
+                        &result) != FS_OK) {
+        char message[1024] = {0};
+        fs_last_error(runtime, message, sizeof(message));
+        fprintf(stderr, "Fullseye error: %s\n", message);
+        fs_runtime_destroy(runtime);
+        return 1;
+    }
+    {
+        size_t count = 0u;
+        const fs_status_t status = fs_result_count_n(result, &count);
+        fs_image_view_t filtered = FS_IMAGE_VIEW_INIT;
+        double sum = 0.0;
+        if (status == FS_OK && fs_result_image_n(result, 0u, &filtered) == FS_OK) {
+            const double *values = (const double *)filtered.data;
+            for (int64_t row = 0; row < filtered.height; ++row)
+                for (int64_t column = 0; column < filtered.width; ++column)
+                    sum += values[row * (filtered.row_stride_bytes / (int64_t)sizeof(double)) + column];
+        }
+        printf("result_count=%zu output_sum=%.17g\n", count, sum);
+        (void)fs_result_release_n(result);
+        fs_runtime_destroy(runtime);
+        return status == FS_OK && count == 1u ? 0 : 1;
+    }
+}
+```
+
+| 環境 | コンパイラ | 確かめ方 |
+|---|---|---|
+| Linux | GCC | CI が push と PR のたびにビルド・実行し、Python と照合 |
+| Windows 11 x64 | MSVC 19.38・19.44(Visual Studio 2022 / Build Tools 2022、Release と Debug) | 2026-11-30 に 1 台で実測: ビルド・実行し、出力が Python と一致 |
+| Windows 11 x64 | MinGW-w64 gcc 16.1.0(WinLibs、UCRT) | 同上 |
+
+実測の条件は CPython 3.11.9 x64・pybind11 2.13.6・CMake 4.4.1。PyPI の 1.2.0 を Windows で使うときは **CMake 4 系**で(Visual Studio 2022 に同梱の CMake 3.31 では configure が止まります。回避の仕方と、まだ確かめていない環境は [C_API.md](C_API.md#compilers) に)。
+
+- 使い方の全文(対応コンパイラ・Windows の手順・うまく動かないとき): [C_API.md](C_API.md)
+- C から呼べる op の一覧: [C_API_OPS.md](C_API_OPS.md)
+- そのまま写して使える例: [examples/c_api](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api) —— C は [hello_c](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_c)、C++ は [hello_cpp](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_cpp)、Studio で保存したパイプラインを C++ から動かす例は [hello_pipeline](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_pipeline)
+
+<!-- capi:end -->
+
 ## 使い方（ユーザー向け・まずこの 4 つ）
 
 | ドキュメント | 内容 |

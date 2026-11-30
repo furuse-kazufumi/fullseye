@@ -3,7 +3,7 @@ title: "시작하기 (5분 만에 실행하기)"
 description: "Fullseye를 설치하고5분 안에 첫 연산자를 실행하는 방법을 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: e8f52b68c5e9 -->
+<!-- i18n-source-sha: 3393a6944bf9 -->
 # 시작하기 (5분 만에 실행하기)
 
 <!-- i18n-switcher -->
@@ -244,4 +244,5 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 - **[INSTALL.md](INSTALL.ko.md)** — 환경 구축 완전 가이드(extras 사용 구분, Windows/Linux 설치 도구, 최소 구성·임베딩)
 - **[STUDIO_GUIDE.md](STUDIO_GUIDE.ko.md)** — Fullseye Studio 완전 가이드
 - **[ENGINE.md](ENGINE.ko.md)** — FullseyeEngine(설계 → 실행) 가이드
+- **[C_API.md](C_API.md)** — C / C++에서 호출하기(확인된 컴파일러, Windows 절차, 최소 예제) _(ja)_
 - **[README.md](README.ko.md)** — 문서 색인
