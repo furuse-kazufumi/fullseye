@@ -33,7 +33,10 @@ def test_main_page_is_short_and_has_no_full_captions() -> None:
         assert len(body.splitlines()) < 240, lang  # 公開動画6枚とチャンネルの節を足した後の実測は226行。
         # 実測は 251 行・18.0〜21.4 KB(リンクで書いた「?」をその場で開く処理、...?ask=<id> つきで開いたときの処理、
         # 説明の無い id を課題からの相談に戻す処理と、アドレスから ask を消す処理を足した後。いちばん大きいのは hi)
-        assert len(ask.splitlines()) < 262 and len(ask.encode("utf-8")) < 22_500, lang
+        # 2026-11-30: ops/ の下のページ(op のヘルプ・ガイド)でそのページを相談する処理を足した後の実測は 310 行・
+        # 21.9〜25.3 KB(欄のスクリプトは全ページ共通。ViEW のページでは働かない分が約 60 行)。
+        # 同日の独立レビューの直し(リンクに載せる短い版・押した時点で選ぶ処理)の後は 325 行・23.1〜26.5 KB。
+        assert len(ask.splitlines()) < 340 and len(ask.encode("utf-8")) < 27_500, lang
         visible = re.sub(r'alt="[^"]*"', "", page)          # 画像の代替文(目に見えない)は数えない
         assert "★" not in visible, "%s: 本ページに台帳のキャプション全文が残っている" % lang
         assert ("使った Fullseye の op" if lang == "ja" else "Fullseye ops used") not in page

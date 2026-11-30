@@ -13,7 +13,7 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 # Fullseye — ViEW2026
 
-**发表:2026 年 12 月 3 日(周四)14:40–15:50(日本时间),互动环节 2,IS2-19**(横滨 Pacifico,Annex Hall)
+**发表:2026 年 12 月 3 日(周四)14:40–15:50(日本时间),互动环节 2,IS2-19**(横滨 Pacifico,Annex Hall) · [海报(9 张拼成一页的 PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [图片](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 <div class="vintro"><img src="../thumbs/fullseye_intro.jpg" alt="从同一个三维场景取出图像、深度、法线、阴影和边缘并分别处理的示意图" width="640" height="468"><div class="vt"><p>Fullseye 是图像检测、三维测量与物理仿真的平台。通过 MCP 和 RAG,把类型化的经典图像处理算子与包含光学设计等传感在内的物理仿真交给 AI,让它针对每个课题考虑组合方式,并在类型一致性检查以及对照物理与成像仿真生成的真值的评估下,以对话方式解决课题。开源(Apache-2.0)。</p><p>也可从 C/C++ 调用（预览）：面向开发的 SDK，可将 805 个 op 作为 C 函数调用（通过 pybind11 嵌入 Python；指定已安装 Fullseye 的 Python 环境即可使用）。说明 → <a href="https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md"><code>C_API.md</code></a></p></div></div>
 
@@ -205,6 +205,7 @@ python examples/poc_focus_stacking.py
 - **作者**: 古瀬 和文(个人研究者)
 - **发表**: ViEW2026 视觉技术实际应用研讨会
 - **论文 PDF**: [日本語](../paper/101.pdf) · [English](../paper/101_en.pdf) · [简体中文](../paper/101_zh.pdf)
+- [海报(9 张拼成一页的 PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [图片](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 **摘要(由日文翻译)**: 本文提出开源平台 Fullseye:把图像检测与三维测量的处理组装成声明了输入输出数据类型的算子链,以物理与成像仿真生成的真值进行定量评估,并记录处理流程、评估和失败条件以便复用。它由约 3,000 个类型化算子、在执行前拒绝类型不一致的检查、多语言算子检索(RAG)以及 200 多个带真值的验证程序组成。本文报告代表例的定量评估,以及合成、实测、实机三个验证阶段的区分。
 
@@ -221,7 +222,7 @@ body{padding-bottom:72px}
 .vask-p [hidden]{display:none}
 .vask-p textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
 .vask-p .vask-c{padding:6px 8px;border-radius:6px;background:#f6f8fa}
-.vask-c button{float:right;width:22px;height:22px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
+.vask-c button{float:right;width:24px;height:24px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
 .vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
@@ -245,7 +246,7 @@ body{padding-bottom:72px}
 <div class="vask-p">
 <p><b>向 AI 咨询</b></p>
 <p id="vask-lead">写下您想做的检测或测量,您自己的 AI 助手(如 Perplexity、ChatGPT)会阅读 Fullseye 文档,并给出算子的组合。</p>
-<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="取消对展示的指定" aria-label="取消对展示的指定">&#215;</button><b id="vask-poc-name"></b><br>可以就这个展示向您自己的 AI 助手提问。留空则询问概要。</p>
+<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="取消对展示的指定" aria-label="取消对展示的指定">&#215;</button><b id="vask-poc-name"></b><br><span id="vask-poc-lead">可以就这个展示向您自己的 AI 助手提问。留空则询问概要。</span></p>
 <textarea id="vask-q" rows="3" maxlength="300" placeholder="例:想在有光泽的金属零件上找出细小划痕" aria-label="想咨询的课题"></textarea>
 <p class="vask-k" id="vask-ai-label">选择要咨询的 AI</p>
 <div class="vask-s" role="radiogroup" aria-labelledby="vask-ai-label"><label><input type="radio" name="vask-ai" value="pplx" checked> Perplexity</label><label><input type="radio" name="vask-ai" value="gpt"> ChatGPT</label><label><input type="radio" name="vask-ai" value="claude"> Claude</label></div>
@@ -269,6 +270,20 @@ body{padding-bottom:72px}
   var POC_L = 1300;
   var WAIT_MS = 6000;
   var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false, opener = null;
+  var pocLead = document.getElementById("vask-poc-lead"), POC_LEAD = pocLead ? pocLead.textContent : "";
+  var POC_X = pocX ? pocX.getAttribute("title") || "" : "", cleared = false, PAGE_MAX = 12000, pageMemo;
+  // Under /ops/ (only the box made for those pages carries data-page-prompt): a help page or a guide is asked about as a page;
+  // the index of one family is named in the general question; the top index is the general question as it is.
+  var where = (function () {
+    var path = typeof location !== "undefined" && location.pathname ? location.pathname : "";
+    var m = /\/ops\/(?:(.*)\/)?([^\/]+?)(?:\.html)?$/.exec(path);
+    if (!m || !box.getAttribute("data-page-prompt")) { return {}; }
+    var url = "https://furuse.work/" + path.replace(/^\/+/, "");
+    if (/^INDEX(\.[a-z]+)?$/.test(m[2])) { return m[1] ? {index: true, here: url} : {index: true}; }
+    return {page: url};
+  })();
+  // On an index, say where one operator is asked about: on that operator's own help page.
+  if (where.index && lead && box.getAttribute("data-tip")) { lead.textContent = (lead.textContent || "") + box.getAttribute("data-tip"); }
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
@@ -300,17 +315,21 @@ body{padding-bottom:72px}
     if (!poc) {
       if (!t) { return ""; }
       var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+      // On the index of one family, name that index too.
+      if (where.here) { g += (box.getAttribute("data-here") || "").replace("{url}", function () { return where.here; }); }
       return !forUrl && INDEX ? g + "\n\n" + box.getAttribute("data-index") + "\n" + INDEX : g;
     }
-    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none"), lab = poc.label;
+    // An exhibit and a page (a help page or a guide under /ops/) are asked about the same way, each with its own wording.
+    var P = poc.page ? "data-page-" : "data-poc-";
+    var tpl = box.getAttribute(P + "prompt"), note = (forUrl && poc.brief) || poc.note || box.getAttribute(P + "none"), lab = poc.label;
     // A very long title alone can overflow the link (a tile title may run past 200 characters): shorten it in the link only.
     if (forUrl && size(lab) > POC_L) {
       while (lab.length > 8 && size(lab) > POC_L) { lab = lab.slice(0, lab.length - 8); }
       lab = lab.replace(/[\uD800-\uDBFF]$/, "") + "\u2026";
     }
-    var v = {label: lab, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
+    var v = {label: lab, q: t || box.getAttribute(P + "q"), url: poc.url, note: note};
     var s = fill(tpl, v), lo = 0, hi = note.length, mid, part, at;
-    var cut = "\n" + (box.getAttribute("data-poc-cut") || "\u2026");
+    var cut = "\n" + (box.getAttribute(P + "cut") || "\u2026");
     if (!forUrl || size(s) <= ROOM) { return s; }
     while (lo < hi) {
       mid = (lo + hi + 1) >> 1;
@@ -360,7 +379,13 @@ body{padding-bottom:72px}
     if (pocRow) { pocRow.hidden = !p; }
     if (lead) { lead.hidden = !!p; }
     if (pocName) { pocName.textContent = p ? p.label : ""; }
-    q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
+    q.setAttribute("placeholder", p ? (box.getAttribute((p.page ? "data-page-" : "data-poc-") + "ph") || PH) : PH);
+    // The line under the name and the "x" say what is chosen: an exhibit, or (under /ops/) this page.
+    if (pocLead) { pocLead.textContent = p && p.page ? (box.getAttribute("data-page-lead") || POC_LEAD) : POC_LEAD; }
+    if (pocX && POC_X) {
+      var x = p && p.page ? (box.getAttribute("data-page-clear") || POC_X) : POC_X;
+      pocX.setAttribute("title", x); pocX.setAttribute("aria-label", x);
+    }
     say(""); out.hidden = true; go.href = chosen()[0];
     if (!p && box.open) { wantIndex(); }
   }
@@ -374,7 +399,7 @@ body{padding-bottom:72px}
     go.href = row[1] ? row[1] + enc(text(true)) : row[0];
     copy(s);
   });
-  if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
+  if (pocX) { pocX.addEventListener("click", function () { cleared = true; setPoc(null); q.focus(); }); }
   function named(e) {
     // The accessible name is "<caption>: <name>" and the tooltip is the caption: what is left is the exhibit's name.
     var tip = e.getAttribute("title") || "", name = e.getAttribute("aria-label") || "";
@@ -404,12 +429,50 @@ body{padding-bottom:72px}
       if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
     });
   }
+  function pageText() {
+    // The text of the page as the visitor sees it. Left out: the site title the layout puts first, the footer, scripts.
+    var root = document.querySelector ? document.querySelector(".markdown-body") : null, parts = [], main = [], label = "", i, c, s, em;
+    if (!root || !root.children) { return null; }
+    var h1s = root.querySelectorAll ? root.querySelectorAll("h1").length : 0;
+    for (i = 0; i < root.children.length; i++) {
+      c = root.children[i];
+      if ((i === 0 && c.tagName === "H1" && h1s > 1) || /(^|\s)footer(\s|$)/.test(c.className || "")
+          || c.tagName === "SCRIPT" || c.tagName === "STYLE") { continue; }
+      s = (typeof c.innerText === "string" ? c.innerText : c.textContent || "");
+      s = s.replace(/\r\n?/g, "\n").replace(/[ \t\u00a0]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+      if (!label && c.tagName === "H1") { label = s.replace(/\s+/g, " "); }
+      // A paragraph that is one emphasised note (the caption of a figure the assistant cannot see) is left out of the short version.
+      em = c.tagName === "P" && c.children && c.children.length === 1 && c.children[0].tagName === "EM"
+        && (c.children[0].textContent || "").replace(/\s+/g, "").length >= s.replace(/\s+/g, "").length;
+      if (s) { parts.push(s); if (!em) { main.push(s); } }
+    }
+    return {label: label, note: parts.join("\n\n"), brief: main.join("\n\n")};
+  }
+  function capped(note) {
+    // A long guide: paste the head only, cut at the end of a line or a sentence, and say that it was cut.
+    if (note.length <= PAGE_MAX) { return note; }
+    var part = note.slice(0, PAGE_MAX).replace(/[\uD800-\uDBFF]$/, "");
+    var at = Math.max(part.lastIndexOf("\n"), part.lastIndexOf("\u3002"), part.lastIndexOf(". "));
+    if (at > PAGE_MAX / 2) { part = part.slice(0, at + 1); }
+    return part.replace(/\s+$/, "") + "\n" + (box.getAttribute("data-page-cut") || "\u2026");
+  }
+  function home() {
+    // What the box asks about when no exhibit is chosen: this page (a help page or a guide), unless the visitor dropped it with the "x".
+    if (!where.page || cleared) { return null; }
+    if (pageMemo === undefined) { pageMemo = pageText() || null; }
+    if (!pageMemo || !pageMemo.label || !pageMemo.note) { return null; }
+    var p = {id: "", label: pageMemo.label, named: true, note: capped(pageMemo.note), loading: false, url: where.page, page: true};
+    // The link has room for the head of the text only: it carries the short version (without the figure notes).
+    // The copied question carries everything.
+    if (pageMemo.brief && pageMemo.brief !== pageMemo.note) { p.brief = capped(pageMemo.brief); }
+    return p;
+  }
   function openGeneral(from) {
     opener = from || null;
-    setPoc(null);
+    setPoc(home());
     box.open = true;
     q.focus();
-    wantIndex();
+    if (!poc) { wantIndex(); }
   }
   function askOf(href) {
     // "...?ask=<id>" asks about one exhibit, a bare "...?ask" opens the box. Anything else is not ours.
@@ -434,7 +497,13 @@ body{padding-bottom:72px}
     if (k.id) { openFor(k.id, named(a), a); } else { openGeneral(a); }
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
-  box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
+  box.addEventListener("toggle", function () {
+    // Closing the box forgets the "x": the next opening starts from this page again (under /ops/).
+    if (!box.open) { cleared = false; return; }
+    q.focus();
+    if (!poc) { var h = home(); if (h) { setPoc(h); } }
+    if (!poc) { wantIndex(); }
+  });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || !box.open) { return; }
     box.open = false;
@@ -444,7 +513,13 @@ body{padding-bottom:72px}
     if (s && s.focus) { s.focus(); }
   });
   var own = box.querySelector("summary");
-  if (own && own.addEventListener) { own.addEventListener("click", function () { opener = null; }); }
+  if (own && own.addEventListener) {
+    own.addEventListener("click", function () {
+      opener = null;
+      // Under /ops/: choose the page before the box opens, so that its first frame already shows it ("toggle" arrives a moment later).
+      if (!box.open && !poc) { var h = home(); if (h) { setPoc(h); } }
+    });
+  }
   // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
   (function () {
     var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");

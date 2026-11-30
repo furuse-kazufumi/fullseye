@@ -49,6 +49,12 @@ repo からは消さない(Qiita が読む)。配備物からだけ外す。
           言語どうしで同じ、も落とす(空を通さない)。共通レイアウトの Liquid は手元で実行できず、別の言語の
           欄が出る・全ページに入る(ViEW で 2 個になる)壊し方を repo の側の試験は見つけなかった
           (2026-11-30 の公開前レビューの指摘 4)。
+          ``ops/`` の下のページ(op の索引・op のヘルプ・ガイド。約 4,000 ページ)は欄を埋め込まず、共通の
+          スクリプト ``assets/ask/<lang>.js`` と様式 ``assets/ask/ask.css`` を読み込む(スクリプトが欄を足す)。
+          ``ops/`` の下の html はどれも、その言語(経路の ``.<lang>.``。無ければ ja)のスクリプトをちょうど 1 本・
+          様式を ``<head>`` にちょうど 1 本読み込み、ほかのページはどちらも読み込まない。``--source-docs`` の
+          ``ops/`` の下の md 1 本につき組んだページが 1 本在り(docs の側から数える)、読み込む 8 本のファイルが
+          サイトに在って ``--source-docs`` の物と同じ中身であること。
 
 対象外(読まない): JS が文字列を組み立てて作る URL、fetch した JSON の中身から作る URL。prune は json・js の
 字句を緩く拾うので多くは残るが、check はそれを検めない(2026-11-11 の調査では view2026 に無かった)。
@@ -729,6 +735,14 @@ ASK_VIEW_PAGES = tuple(f"view2026/{sub}{name}.html" for sub in ("", *(lang + "/"
 ASK_INCLUDE = "_includes/ask/{lang}.html"
 #: トップページの ``<head>`` の ``<style>`` に在るはずの、欄の様式の印(docs/_includes/ask/head.html の欄の規則の頭)。
 ASK_STYLE_MARK = ".vask{"
+#: ``ops/`` の下のページ(op の索引・op のヘルプ・ガイド)は欄を埋め込まず、共通のスクリプトと様式を読み込む。
+#: 言語は共通レイアウト(docs/_layouts/default.html)と同じ決め方: 経路に ``.<lang>.`` が在ればその言語、無ければ ja。
+ASK_OPS_DIR = "ops/"
+ASK_OPS_LANGS = ("ja", "en", "zh", "tw", "ko", "de", "hi")
+ASK_ASSET_CSS = "assets/ask/ask.css"
+ASK_ASSET_JS = "assets/ask/{lang}.js"
+_ASK_JS_RE = re.compile(r"(?:^|/)assets/ask/([^/]+)\.js$")
+_ASK_CSS_RE = re.compile(r"(?:^|/)assets/ask/ask\.css$")
 #: 報告(JSON・要約・stderr)に載せる、門 7 に引っかかったものの上限(全ページに欄が入ると数千件になる)。
 #: 件数は ``ask_problems_count`` に全部数える。欄を持つはずのページの分を先に並べるので、切れるのは「ほかのページ」の分。
 ASK_PROBLEMS_SHOWN = 200
@@ -752,9 +766,26 @@ class _AskParser(HTMLParser):
         self._heading: list[str] | None = None  # 見出しの <b> の中の文字(読んでいる間だけ)
         self._in_head = False
         self._style: list[str] | None = None  # <head> の中の <style> の本文(読んでいる間だけ)
+        self.scripts: list[str] = []  # 読み込んでいる欄のスクリプト assets/ask/<名前>.js の <名前>(出てきた順)
+        self.css_head = 0  # <head> の中の、欄の様式 assets/ask/ask.css の読み込みの本数
+        self.css_body = 0  # <head> の外の同じ読み込みの本数
+
+    def headings(self) -> list[tuple[str, str, str]]:
+        """欄ごとの見出し ``(summary の title, aria-label, <p><b> の文字)``。読めなかった所は空文字。"""
+        return [(b.get("title", ""), b.get("label", ""), b.get("heading", "")) for b in self.boxes]
 
     def handle_starttag(self, tag, attrs):
         a = {k: (v or "") for k, v in attrs}
+        if tag == "script" and a.get("src"):
+            m = _ASK_JS_RE.search(a["src"].split("#", 1)[0].split("?", 1)[0])
+            if m:
+                self.scripts.append(m.group(1))
+        elif (tag == "link" and "stylesheet" in a.get("rel", "").lower().split()
+              and _ASK_CSS_RE.search(a.get("href", "").split("#", 1)[0].split("?", 1)[0])):
+            if self._in_head:
+                self.css_head += 1
+            else:
+                self.css_body += 1
         if tag == "head":
             self._in_head = True
         elif tag == "body":
@@ -808,10 +839,24 @@ def read_ask(text: str) -> tuple[list[tuple[str, str, str]], bool]:
     組んだページと、欄の正本の写し(``_includes/ask/<lang>.html``)の両方をこれで読む
     (文言を道具に写して持たない。写しを直せば門も付いてくる)。
     """
+    p = read_ask_page(text)
+    return p.headings(), p.head_style
+
+
+def read_ask_page(text: str) -> _AskParser:
+    """html の文字列を門 7 の読み方で読んだもの(欄・head の様式・欄のスクリプトと様式の読み込み)。"""
     p = _AskParser()
     p.feed(text)
     p.close()
-    return [(b.get("title", ""), b.get("label", ""), b.get("heading", "")) for b in p.boxes], p.head_style
+    return p
+
+
+def ask_ops_lang(rel: str) -> str:
+    """``ops/`` の下のページの欄の言語。共通レイアウトと同じ決め方(経路に ``.<lang>.`` が在ればその言語、無ければ ja)。"""
+    for lang in ASK_OPS_LANGS[1:]:
+        if f".{lang}." in rel:
+            return lang
+    return ASK_OPS_LANGS[0]
 
 
 def _ask_show(heading: tuple[str, str, str]) -> str:
@@ -860,15 +905,22 @@ def ask_placement(site: str, files: dict[str, int], source_docs: str, src_files)
     - トップページのほかのページ(ViEW のページも): ``<head>`` の中に欄の様式が無い(ViEW のページは様式を本文に
       持つ。head-custom.html の条件が外れると、body の余白などの規則が全ページの head に入る。欄と同じ型の壊れ方)。
     - 範囲を黙って縮めない: 上の 22 ページのどれかがサイトに無ければ落とす(無いページを 0 個で通さない)。
+    - ``ops/`` の下のページ(``ASK_OPS_DIR``): 欄は埋め込まない(上の「ほかの全ページ: 0 個」のまま)。代わりに、
+      その言語(``ask_ops_lang``)の欄のスクリプト ``assets/ask/<lang>.js`` をちょうど 1 本、様式
+      ``assets/ask/ask.css`` を ``<head>`` にちょうど 1 本読み込む。``ops/`` の下でないページは、どちらも読み込まない。
+    - ``ops/`` の下も docs の側から数える: ``source_docs`` の ``ops/`` の下の md 1 本につき、組んだページが 1 本在る。
+      読み込む 8 本(様式 1 + 言語ごとのスクリプト 7)がサイトに在り、``source_docs`` の物と同じ中身。
     """
     want, problems = ask_source_headings(source_docs, src_files)
     lang_of = {v: k for k, v in want.items()}  # 見出し → 言語(取り違えた相手を失敗の文に出す)
     stray: list[dict] = []  # 欄を持たないはずのページの分(数千件になりうるので、報告では後ろに並べる)
-    n_boxes = n_top = n_view = n_stray = 0
+    ops_problems: list[dict] = []  # ops/ の下のページの分(約 4,000 ページ。トップページと ViEW の分の後ろに並べる)
+    n_boxes = n_top = n_view = n_stray = n_ops = n_ops_src = 0
     for rel in files:
         if not rel.lower().endswith(HTML_EXT):
             continue
-        boxes, head_style = read_ask(read_text(site, rel))
+        page = read_ask_page(read_text(site, rel))
+        boxes, head_style = page.headings(), page.head_style
         n_boxes += len(boxes)
         mine: list[str] = []  # このページが引っかかった理由
         if rel in ASK_TOP_PAGES:
@@ -893,15 +945,47 @@ def ask_placement(site: str, files: dict[str, int], source_docs: str, src_files)
                 mine.append(f"欄が {len(boxes)} 個(欄を持たないはずのページ)")
             if head_style:
                 mine.append(f"<head> の中に欄の様式({ASK_STYLE_MARK} を含む <style>)が在る(head に入るのはトップページだけ)")
+        is_ops = rel.startswith(ASK_OPS_DIR)
+        if is_ops:
+            n_ops += 1
+            lang = ask_ops_lang(rel)
+            if page.scripts != [lang]:
+                got = "、".join(ASK_ASSET_JS.format(lang=s) for s in page.scripts) or "無い"
+                mine.append(f"欄のスクリプトの読み込みが {got}(ops/ の下のページには "
+                            f"{ASK_ASSET_JS.format(lang=lang)} がちょうど 1 本)")
+            if (page.css_head, page.css_body) != (1, 0):
+                mine.append(f"欄の様式 {ASK_ASSET_CSS} の読み込みが <head> に {page.css_head} 本・<head> の外に "
+                            f"{page.css_body} 本(ops/ の下のページには <head> にちょうど 1 本)")
+        elif page.scripts or page.css_head or page.css_body:
+            mine.append("欄のスクリプトか様式(assets/ask/)を読み込んでいる(読み込むのは ops/ の下のページだけ)")
         expected = rel in ASK_TOP_PAGES or rel in ASK_VIEW_PAGES
-        (problems if expected else stray).extend({"page": rel, "problem": why} for why in mine)
+        (problems if expected else ops_problems if is_ops else stray).extend({"page": rel, "problem": why} for why in mine)
     for rel in (*ASK_TOP_PAGES, *ASK_VIEW_PAGES):
         if rel not in files:
             problems.append({"page": rel, "problem": "サイトに無い(欄を持つはずのページ)"})
+    # ops/ の下は docs の側から数える: md 1 本につき、組んだページが 1 本(無いページを「読み込み 0 本」で通さない)。
+    for src in sorted(src_files):
+        if src.startswith(ASK_OPS_DIR) and src.lower().endswith(".md"):
+            n_ops_src += 1
+            built = src[:-len(".md")] + ".html"
+            if built not in files:
+                ops_problems.append({"page": built, "problem": f"サイトに無い(--source-docs の {src} から組まれるはずのページ)"})
+    # 読み込む物そのもの: サイトに在り、docs の物(tools/gen_view2026_pages.py の生成物)と同じ中身。
+    if n_ops or n_ops_src:
+        for rel in (ASK_ASSET_CSS, *(ASK_ASSET_JS.format(lang=lang) for lang in ASK_OPS_LANGS)):
+            if rel not in src_files:
+                problems.append({"page": rel, "problem": "--source-docs に無い(ops/ の下のページが読み込む物の正本)"})
+            elif rel not in files:
+                problems.append({"page": rel, "problem": "サイトに無い(ops/ の下のページが読み込む)"})
+            elif read_text(site, rel) != read_text(source_docs, rel):
+                problems.append({"page": rel, "problem": "サイトの物が --source-docs の物と違う"})
+    problems += ops_problems
     problems += stray
     return {
         "ask_top_pages_found": n_top,
         "ask_view_pages_found": n_view,
+        "ask_ops_pages_found": n_ops,
+        "ask_ops_sources": n_ops_src,
         "ask_boxes": n_boxes,
         "ask_stray_pages_count": n_stray,
         "ask_problems_count": len(problems),
@@ -1095,6 +1179,9 @@ def check_summary(rep: dict) -> str:
         f"ViEW {rep['ask_view_pages_found']}/{len(ASK_VIEW_PAGES)}、欄 {rep['ask_boxes']:,} 個、"
         f"ほかのページで欄を持つもの {rep['ask_stray_pages_count']:,} ページ、"
         f"引っかかったもの {rep['ask_problems_count']:,} 件)",
+        f"- 門 7(続き)ops/ の下のページ(op の索引・op のヘルプ・ガイド)は、その言語の欄のスクリプトと様式を "
+        f"1 本ずつ読み込み、ほかのページは読み込まない(ops/ の下の html {rep['ask_ops_pages_found']:,} ページ、"
+        f"docs の md {rep['ask_ops_sources']:,} 本)",
         f"- 報告だけ: repo にあるが組んだ直後のサイトにも無い assets への参照(Jekyll が配信しない名前)"
         f" {rep['not_built_assets_count']:,} 件",
         f"- 所要 {rep['seconds']:.1f} 秒",

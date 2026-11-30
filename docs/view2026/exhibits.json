@@ -388,6 +388,26 @@
    "hi": "2026-11-26 से उपलब्ध",
    "fr": "disponible à partir du 2026-11-26"
   },
+  "poster_pdf": {
+   "ja": "ポスター(9 枚を 1 枚に並べた PDF)",
+   "en": "Poster (9 sheets on one page, PDF)",
+   "zh": "海报(9 张拼成一页的 PDF)",
+   "tw": "海報(9 張拼成一頁的 PDF)",
+   "ko": "포스터(9장을 한 장에 배열한 PDF)",
+   "de": "Poster (9 Blätter auf einer Seite, PDF)",
+   "hi": "पोस्टर (9 शीट एक पन्ने पर, PDF)",
+   "fr": "Poster (9 feuilles sur une page, PDF)"
+  },
+  "poster_png": {
+   "ja": "画像",
+   "en": "image",
+   "zh": "图片",
+   "tw": "圖片",
+   "ko": "이미지",
+   "de": "Bild",
+   "hi": "चित्र",
+   "fr": "image"
+  },
   "f_abstract": {
    "ja": "概要",
    "en": "Abstract (translated from Japanese)",
@@ -676,6 +696,12 @@
    "en": "paper/101_en.pdf",
    "zh": "paper/101_zh.pdf"
   }
+ },
+ "poster": {
+  "_": "現地の発表(IS2-19)のポスター第 9 版(2026-11-27、「現在」の数字は Fullseye 1.2.0)。A3 横 9 枚(3 列 × 3 段)を 1 ページに並べたもの。日本語だけ。組む道具と元の 9 枚はリポジトリの外(ポスターの作業フォルダ)に在り、ここには出来上がりだけを置く。差し替えるときは 2 本とも入れ替える。",
+  "pdf": "poster/fullseye_view2026_poster_ja.pdf",
+  "png": "poster/fullseye_view2026_poster_ja.png",
+  "sheets": 9
  },
  "exhibits": [
   {

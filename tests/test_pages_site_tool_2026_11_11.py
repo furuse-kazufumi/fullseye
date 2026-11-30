@@ -1355,9 +1355,9 @@ def test_gate7_compares_each_part_of_the_heading(tmp_path, old, new):
 def test_gate7_fails_when_the_layout_puts_the_box_on_every_page(tmp_path):
     """レイアウトの条件が外れて全ページに差し込まれた形: ViEW のページは 2 個、欄を持たないはずのページは 1 個。"""
     site, docs = make_site(tmp_path)
-    others = ["view2026/ja/page.html", "404.html", "ops/INDEX.html"]
+    others = ["view2026/ja/page.html", "404.html", "GETTING_STARTED.html"]
     _write(site, "404.html", "<html><head></head><body>404</body></html>")
-    _write(site, "ops/INDEX.html", "<html><head></head><body>ops</body></html>")
+    _write(site, "GETTING_STARTED.html", "<html><head></head><body>start</body></html>")
     for page in [*VIEW_PAGES, *others]:  # トップページは元からレイアウトが差し込むので 1 個のまま
         p = site.joinpath(*page.split("/"))
         text = p.read_text(encoding="utf-8")
@@ -1369,7 +1369,7 @@ def test_gate7_fails_when_the_layout_puts_the_box_on_every_page(tmp_path):
     assert sorted(probs) == sorted([*VIEW_PAGES, *others]) and len(probs) == 19
     assert probs["view2026/more.html"] == ["欄が 2 個(ViEW のページにはちょうど 1 個)"]
     assert probs["view2026/fr/index.html"] == ["欄が 2 個(ViEW のページにはちょうど 1 個)"]
-    assert probs["ops/INDEX.html"] == ["欄が 1 個(欄を持たないはずのページ)"]
+    assert probs["GETTING_STARTED.html"] == ["欄が 1 個(欄を持たないはずのページ)"]
     assert probs["view2026/ja/page.html"] == ["欄が 1 個(欄を持たないはずのページ)"]
     assert rep["ask_stray_pages_count"] == 3 and rep["ask_boxes"] == 6 + 32 + 3
 
@@ -1520,3 +1520,207 @@ def test_gate7_lists_the_22_pages_first_and_caps_what_it_prints(tmp_path):
     assert r.returncode == 1
     ask_lines = [ln for ln in r.stderr.splitlines() if ln.startswith("ASK ")]
     assert len(ask_lines) == 201 and ask_lines[0].startswith("ASK README.zh.html: ") and ask_lines[-1] == "ASK …ほか 6 件"
+
+
+# ---- 門 7 の続き: ops/ の下のページ(op の索引・op のヘルプ・ガイド)が読み込む欄のスクリプトと様式(2026-11-30) ----
+# 作者: 「オペレータを探すの各INDEXのページにも「?」がほしいな」「operatorのhelpのページにもそれぞれ「?」があると尚よい」
+# 「ガイドのページにも「?」があるほうが便利だよね」。約 4,000 ページあるので欄は埋め込まず、ページは共通のスクリプト
+# assets/ask/<lang>.js と様式 assets/ask/ask.css を読み込む(スクリプトが欄を足す)。どのページが・どの言語の物を
+# 読み込むかは共通レイアウトの Liquid が決めるので、組んだ _site で見る。
+
+OPS_PAGES = {
+    "ops/INDEX.html": "ja", "ops/INDEX.en.html": "en", "ops/INDEX.zh.html": "zh", "ops/INDEX.tw.html": "tw",
+    "ops/INDEX.ko.html": "ko", "ops/INDEX.de.html": "de", "ops/INDEX.hi.html": "hi",
+    "ops/2d/INDEX.html": "ja", "ops/2d/arithmetic/abs_image.html": "ja",
+    "ops/2d/guides/colorimetry.en.html": "en", "ops/2d/guides/colorimetry.zh.html": "zh",
+}
+ASK_LINK = '<link rel="stylesheet" href="/assets/ask/ask.css?v=abc123">'
+ASK_LOADS = "欄のスクリプトか様式(assets/ask/)を読み込んでいる(読み込むのは ops/ の下のページだけ)"
+
+
+def ask_script(lang):
+    return '<script src="/assets/ask/%s.js?v=abc123" defer></script>' % lang
+
+
+def ops_page(lang, scripts=None, css_head=1, css_body=0, tail=""):
+    """共通レイアウトが組んだ ops/ の下のページの模擬(head に様式の読み込み、本文の終わりに欄のスクリプトの読み込み)。"""
+    scripts = [lang] if scripts is None else scripts
+    return ('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>O</title>' + ASK_LINK * css_head + '</head><body>'
+            '<div class="markdown-body">op</div>' + ASK_LINK * css_body + "".join(ask_script(s) for s in scripts) + tail
+            + '<script src="https://cdnjs.cloudflare.com/ajax/libs/anchor-js/4.1.0/anchor.min.js"></script></body></html>')
+
+
+def add_ops(site, docs, pages=None):
+    """模擬のサイトに ops/ の下のページ(と、docs の側にそのもとの md)と、読み込む 8 本のファイルを足す。"""
+    for rel, lang in (OPS_PAGES if pages is None else pages).items():
+        _write(site, rel, ops_page(lang))
+        _write(docs, rel[:-len(".html")] + ".md", "# op\n")
+    for name in ("ask.css", *(lang + ".js" for lang in ps.ASK_OPS_LANGS)):
+        for base in (site, docs):
+            _write(base, "assets/ask/" + name, "/* %s */\n" % name)
+    return site, docs
+
+
+def test_gate7_ops_passes_and_reports_the_counts(tmp_path):
+    site, docs = add_ops(*make_site(tmp_path))
+    assert set(OPS_PAGES.values()) == set(ps.ASK_OPS_LANGS) and len(ps.ASK_OPS_LANGS) == 7 and len(OPS_PAGES) == 11
+    rep = ps.run_check(str(site), str(docs), 10**9, 1, 1)
+    assert rep["gates"]["gate7_ask_placement"] and rep["ok"], rep["ask_problems"]
+    assert (rep["ask_ops_pages_found"], rep["ask_ops_sources"]) == (11, 11)
+    assert (rep["ask_top_pages_found"], rep["ask_view_pages_found"], rep["ask_boxes"]) == (6, 16, 22)
+    md = tmp_path / "s.md"
+    r = run_cli(*check_args(site, docs, extra=("--summary-md", str(md))))
+    assert r.returncode == 0, r.stdout + r.stderr
+    text = md.read_text(encoding="utf-8")
+    assert "- 門 7(続き)ops/ の下のページ" in text and "ops/ の下の html 11 ページ、docs の md 11 本" in text
+    # ops/ の下のページが無い模擬(make_site)では 0 と 0(読み込む物も求めない)
+    site0, docs0 = make_site(tmp_path / "none")
+    rep0 = _gate7(site0, docs0)
+    assert rep0["ok"] and (rep0["ask_ops_pages_found"], rep0["ask_ops_sources"]) == (0, 0)
+
+
+def test_gate7_ops_language_follows_the_name_like_the_layout():
+    assert ps.ASK_OPS_DIR == "ops/" and ps.ASK_OPS_LANGS == ("ja", "en", "zh", "tw", "ko", "de", "hi")
+    for rel, lang in OPS_PAGES.items():
+        assert ps.ask_ops_lang(rel) == lang, rel
+    assert ps.ask_ops_lang("ops/2d/edges/sobel.html") == "ja" and ps.ask_ops_lang("ops/SAMPLES.html") == "ja"
+    assert ps.ask_ops_lang("ops/optics/guides/mv_cameras.en.html") == "en"
+    # 共通レイアウトの言語の分岐(経路に .<lang>. を含むか)と同じ並び
+    with open(os.path.join(REAL_DOCS, "_layouts", "default.html"), encoding="utf-8") as f:
+        block = f.read().split("{% if ask_ops == 'ops/' %}", 1)[1].split("<script src=", 1)[0]
+    order = re.findall(r"page\.path contains '\.([a-z]+)\.' %\}\{% assign ask_lang = '([a-z]+)' %\}", block)
+    assert order == [(lang, lang) for lang in ps.ASK_OPS_LANGS[1:]] and "{% assign ask_lang = 'ja' %}" in block
+
+
+def test_gate7_ops_reader_reads_the_script_and_the_stylesheet_loads():
+    p = ps.read_ask_page(ops_page("en"))
+    assert (p.scripts, p.css_head, p.css_body, p.headings(), p.head_style) == (["en"], 1, 0, [], False)
+    assert ps.read_ask(ops_page("ja")) == ([], False)
+    # 相対の参照・引数・断片・属性の順が違っても同じ物。head の外の様式は別に数える
+    p = ps.read_ask_page('<html><head><link href="../../assets/ask/ask.css#x" rel="preload stylesheet"></head><body>'
+                         '<script defer src="../../assets/ask/zh.js?v=1#y"></script>'
+                         '<link rel="stylesheet" href="assets/ask/ask.css"></body></html>')
+    assert (p.scripts, p.css_head, p.css_body) == (["zh"], 1, 1)
+    # 数えないもの: 別の rel・別の名前・似た置き場・下の階層・別の拡張子・スクリプトや注釈の中の文字・ただのリンク
+    not_loads = ('<html><head><link rel="preload" href="/assets/ask/ask.css"><link rel="stylesheet" href="/assets/ask/other.css">'
+                 '<link rel="stylesheet" href="/assets/asks/ask.css"><meta content="/assets/ask/ask.css"></head><body>'
+                 '<script src="/assets/asks/ja.js"></script><script src="/assets/ask/sub/ja.js"></script>'
+                 '<script src="/assets/ask/ja.json"></script><script>var s = "/assets/ask/ja.js";</script>'
+                 '<!-- <script src="/assets/ask/ja.js"></script> --><a href="/assets/ask/ja.js">x</a></body></html>')
+    p = ps.read_ask_page(not_loads)
+    assert (p.scripts, p.css_head, p.css_body) == ([], 0, 0)
+
+
+@pytest.mark.parametrize("page, text, problem", [
+    ("ops/2d/arithmetic/abs_image.html", ops_page("ja", scripts=[]),
+     "欄のスクリプトの読み込みが 無い(ops/ の下のページには assets/ask/ja.js がちょうど 1 本)"),
+    ("ops/2d/guides/colorimetry.en.html", ops_page("ja"),
+     "欄のスクリプトの読み込みが assets/ask/ja.js(ops/ の下のページには assets/ask/en.js がちょうど 1 本)"),
+    ("ops/INDEX.hi.html", ops_page("hi", scripts=["hi", "hi"]),
+     "欄のスクリプトの読み込みが assets/ask/hi.js、assets/ask/hi.js(ops/ の下のページには assets/ask/hi.js がちょうど 1 本)"),
+    ("ops/INDEX.html", ops_page("ja", css_head=0),
+     "欄の様式 assets/ask/ask.css の読み込みが <head> に 0 本・<head> の外に 0 本(ops/ の下のページには <head> にちょうど 1 本)"),
+    ("ops/2d/INDEX.html", ops_page("ja", css_head=0, css_body=1),
+     "欄の様式 assets/ask/ask.css の読み込みが <head> に 0 本・<head> の外に 1 本(ops/ の下のページには <head> にちょうど 1 本)"),
+    ("ops/2d/INDEX.html", ops_page("ja", tail=ask_box("ja")), "欄が 1 個(欄を持たないはずのページ)"),
+    ("view2026/ja/page.html", "<html><head></head><body>page" + ask_script("ja") + "</body></html>", ASK_LOADS),
+    ("404.html", "<html><head>" + ASK_LINK + "</head><body>404</body></html>", ASK_LOADS),
+], ids=["no_script", "script_of_another_language", "two_scripts", "no_stylesheet", "stylesheet_outside_head",
+        "box_embedded_too", "script_outside_ops", "stylesheet_outside_ops"])
+def test_gate7_ops_fails_when_a_page_loads_the_wrong_thing(tmp_path, page, text, problem):
+    site, docs = add_ops(*make_site(tmp_path))
+    assert _gate7(site, docs)["ok"]
+    _write(site, page, text)
+    rep = _gate7(site, docs)
+    assert not rep["ok"] and _ask_problems(rep) == {page: [problem]}
+
+
+def test_gate7_ops_fails_when_the_layout_branch_is_lost_or_applies_everywhere(tmp_path):
+    # 条件が外れて、ops/ の下のどのページも読み込まない
+    site, docs = add_ops(*make_site(tmp_path / "lost"))
+    for rel in OPS_PAGES:
+        _write(site, rel, "<html><head></head><body>op</body></html>")
+    rep = _gate7(site, docs)
+    probs = _ask_problems(rep)
+    assert not rep["ok"] and sorted(probs) == sorted(OPS_PAGES) and rep["ask_problems_count"] == 2 * len(OPS_PAGES)
+    assert all(len(v) == 2 for v in probs.values()) and len(probs) == 11
+    # 言語の分岐が効かず、どのページも ja の物を読み込む
+    site, docs = add_ops(*make_site(tmp_path / "ja_only"))
+    for rel in OPS_PAGES:
+        _write(site, rel, ops_page("ja"))
+    probs = _ask_problems(_gate7(site, docs))
+    assert sorted(probs) == sorted(rel for rel, lang in OPS_PAGES.items() if lang != "ja") and len(probs) == 8
+    # 条件が常に真で、全ページが読み込む(トップページと ViEW のページも)
+    site, docs = add_ops(*make_site(tmp_path / "everywhere"))
+    n = 0
+    for rel in sorted(ps.walk_files(str(site))):
+        if rel.endswith(".html") and not rel.startswith("ops/"):
+            path = site.joinpath(*rel.split("/"))
+            text = path.read_text(encoding="utf-8")
+            assert text.count("</body>") == 1, rel
+            path.write_text(text.replace("</body>", ask_script("ja") + "</body>"), encoding="utf-8")
+            n += 1
+    rep = _gate7(site, docs)
+    probs = _ask_problems(rep)
+    assert n == N_MOCK_PAGES and len(probs) == n and not rep["ok"]
+    assert probs
+    assert all(v == [ASK_LOADS] for v in probs.values())
+
+
+def test_gate7_ops_counts_from_the_docs_side_and_checks_the_loaded_files(tmp_path):
+    site, docs = add_ops(*make_site(tmp_path))
+    _write(docs, "ops/2d/smoothing/gaussian.md", "# op\n")  # md は在るのに、組んだページが無い
+    rep = _gate7(site, docs)
+    assert _ask_problems(rep) == {"ops/2d/smoothing/gaussian.html": [
+        "サイトに無い(--source-docs の ops/2d/smoothing/gaussian.md から組まれるはずのページ)"]}
+    assert (rep["ask_ops_sources"], rep["ask_ops_pages_found"]) == (12, 11)
+    (docs / "ops" / "2d" / "smoothing" / "gaussian.md").unlink()
+    # 読み込む物: サイトに無い / docs に無い / 中身が違う
+    (site / "assets" / "ask" / "hi.js").unlink()
+    (docs / "assets" / "ask" / "ko.js").unlink()
+    _write(site, "assets/ask/ask.css", "/* changed */\n")
+    assert _ask_problems(_gate7(site, docs)) == {
+        "assets/ask/hi.js": ["サイトに無い(ops/ の下のページが読み込む)"],
+        "assets/ask/ko.js": ["--source-docs に無い(ops/ の下のページが読み込む物の正本)"],
+        "assets/ask/ask.css": ["サイトの物が --source-docs の物と違う"]}
+    # docs に ops/ の md が在るのに、サイトに ops/ が丸ごと無い(空を通さない)
+    site2, docs2 = make_site(tmp_path / "gone")
+    _write(docs2, "ops/INDEX.md", "# ops\n")
+    probs = _ask_problems(_gate7(site2, docs2))
+    assert probs["ops/INDEX.html"] == ["サイトに無い(--source-docs の ops/INDEX.md から組まれるはずのページ)"]
+    assert len(probs) == 1 + 8  # と、読み込む 8 本が docs に無い
+
+
+def test_gate7_ops_passes_with_the_real_loaded_files(tmp_path):
+    """作業木の実物の docs/assets/ask/ の 8 本で組んだ模擬が通り、1 本を別の言語の物に替えると落ちる。"""
+    site, docs = add_ops(*make_site(tmp_path))
+    real = os.path.join(REAL_DOCS, "assets", "ask")
+    names = sorted(os.listdir(real))
+    assert names == sorted(["ask.css", *(lang + ".js" for lang in ps.ASK_OPS_LANGS)])
+    for name in names:
+        with open(os.path.join(real, name), encoding="utf-8") as f:
+            text = f.read()
+        _write(site, "assets/ask/" + name, text)
+        _write(docs, "assets/ask/" + name, text)
+    assert _gate7(site, docs)["ok"]
+    with open(os.path.join(real, "zh.js"), encoding="utf-8") as f:
+        _write(site, "assets/ask/tw.js", f.read())
+    assert _ask_problems(_gate7(site, docs)) == {"assets/ask/tw.js": ["サイトの物が --source-docs の物と違う"]}
+
+
+def test_gate7_ops_fails_on_two_stylesheets_in_the_head(tmp_path):
+    site, docs = add_ops(*make_site(tmp_path))
+    _write(site, "ops/INDEX.html", ops_page("ja", css_head=2))
+    rep = _gate7(site, docs)
+    assert not rep["ok"] and _ask_problems(rep) == {"ops/INDEX.html": [
+        "欄の様式 assets/ask/ask.css の読み込みが <head> に 2 本・<head> の外に 0 本(ops/ の下のページには <head> にちょうど 1 本)"]}
+
+
+def test_gate7_ops_means_the_top_directory_only(tmp_path):
+    """経路の途中に ops/ を含むだけのページは、ops/ の下のページではない(読み込みを求めない)。"""
+    site, docs = add_ops(*make_site(tmp_path))
+    _write(site, "articles/workshops/x.html", "<html><head></head><body>x</body></html>")
+    _write(site, "view2026/ops/y.html", "<html><head></head><body>y</body></html>")
+    rep = _gate7(site, docs)
+    assert rep["ok"], rep["ask_problems"]
+    assert rep["ask_ops_pages_found"] == len(OPS_PAGES)

@@ -112,7 +112,10 @@ def test_head_custom_keeps_the_theme_parts_and_links_the_three_icons():
                  "<!-- end custom head snippets -->"):
         assert keep in text, keep
     got = [(_attr(t, "rel"), _attr(t, "href")) for t in _link_tags(text)]
-    assert got == [(rel, _liquid_href(path)) for rel, path in ICON_LINKS], got
+    # 2026-11-30: アイコンの後ろに、ops/ の下のページにだけ読み込ませる右下の「?」の様式が 1 本
+    # (どのページに入るかは tests/test_ops_pages_ask_2026_11_30.py と、組んだサイトの門 7 が見る)。
+    ask = ("stylesheet", "{{ '/assets/ask/ask.css?v=' | append: site.github.build_revision | relative_url }}")
+    assert got == [(rel, _liquid_href(path)) for rel, path in ICON_LINKS] + [ask], got
 
 
 @pytest.mark.parametrize("rel,path", ICON_LINKS)

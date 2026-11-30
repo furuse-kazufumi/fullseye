@@ -218,7 +218,9 @@ OUTPUTS = {
                                      "docs/view2026/more.md", "docs/view2026/*/more.md",
                                      "docs/view2026/ask/*.txt",
                                      # トップページに共通レイアウトが差し込む欄と様式、「?」のリンクの絵
-                                     "docs/_includes/ask/*.html", "docs/assets/img/ask.svg"],
+                                     "docs/_includes/ask/*.html", "docs/assets/img/ask.svg",
+                                     # ops/ の下のページ(op の索引・ヘルプ・ガイド)が読み込む欄のスクリプトと様式
+                                     "docs/assets/ask/*"],
     "tools/gen_trust_block.py": ["README.md", "docs/README.md", "docs/README.*.md",
                                  "docs/OP_COUNT_HISTORY.md"],
     "tools/gen_examples3d_doc.py": ["docs/EXAMPLES_3D.md"],
