@@ -9,14 +9,20 @@
 Python と照合した)。その報告には「公開サイトに書いてよいこと・いけないこと」の一覧が在る。ここで見ること:
 
 * 6 言語のトップページに節が 1 つずつ在り、「オペレータを探す」の節の直後に置かれ、生成器の出力と同じ。
+* 節の最初の文が「開発用のプレビュー SDK」と位置づける(ViEW の表紙・docs/C_API.md の冒頭と同じ)。
 * 最小の C の例は ``examples/c_api/hello_c/hello.c`` の実物と 1 字も違わない(この試験が自分でファイルを読む)。
+  例は折り畳み(``<details markdown="1">``)の中に在り、見えている所は説明 3 文・ビルドの 3 行・表と条件・リンク。
 * C から呼べる op の数は、C SDK の台帳(``fullseye/data/C_API_OPS.json``)の行から数え直した数と同じ。
 * リンクの先が実在する(文書・錨・例の置き場)。
 * 確認済みのコンパイラの表は、Windows の行に版と日付を持ち、「CI」と書かない。版と日付は docs/C_API.md に在る物と同じ。
 * 書いてはいけない事を書いていない: 確かめていない環境(MSYS2・MSVCRT・ARM64・Visual Studio 2019・Python 3.12 など)を
   確認済みの側に並べない、「CMake 3.21 以上」と書かない、Python が要らないと読める書き方をしない、``--doctor`` を無条件に
   勧めない。
-* 本文は素の Markdown だけ(このページは GitHub 上でも表示され、Jekyll は Liquid として読む)。
+* 本文は、折り畳みの 3 つのタグのほかは素の Markdown だけ(このページは GitHub 上でも表示され、Jekyll は Liquid として
+  読む)。
+* 文言は「読んで確かめた物」に固定する(2026-11-30 の独立レビュー: 禁句の一覧は、一覧に無い言い方 —— 「Python 3.13 と
+  3.14 でも動きます」「Arm PCs, on a Mac, with older Visual Studio releases」「verified by automated builds on every push」
+  —— を通した)。版らしい数と西暦は許可した物だけ、表の「確かめ方」は言語ごとの文そのもの、節の地の文は指紋で固定。
 
 CI の workflow の形と、文書がその CI について書く文は、tests/test_c_api_ci_workflow_2026_11_30.py が見る。
 
@@ -25,9 +31,11 @@ CI の workflow の形と、文書がその CI について書く文は、tests/
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -59,6 +67,43 @@ NOT_ON_THE_TOP_PAGE = ("MSYS2", "MSVCRT", "ARM64", "Visual Studio 2019", "3.12",
 BUILD_LINES = ["pip install fullseye",
                'cmake -S . -B build -Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"',
                "cmake --build build"]
+#: 「開発用のプレビュー SDK」の位置づけ。ViEW の表紙(「C/C++ からも呼べます(プレビュー)… 開発用 SDK」)と docs/C_API.md の
+#: 冒頭("It is a development SDK")と同じ条件を、節の最初の文に書く。
+PREVIEW = {"": ("プレビュー", "開発用"), "en": ("preview", "development SDK"), "zh": ("预览", "开发用"),
+           "tw": ("預覽", "開發用"), "ko": ("프리뷰", "개발용"), "de": ("Vorschau", "Entwicklungs-SDK")}
+#: 表の「確かめ方」の欄(Linux・MSVC・MinGW の順)。読んで確かめた文そのもの。Windows の行に「毎回」「自動で」のような
+#: 言い足しをすると、CI の語を使っていなくても、ここで落ちる。
+HOW_CHECKED = {
+    "": ("CI が push と PR のたびにビルド・実行し、Python と照合",
+         "2026-11-30 に 1 台で実測: ビルド・実行し、出力が Python と一致", "同上"),
+    "en": ("CI builds, runs and compares with Python on every push and pull request",
+           "measured on one PC on 2026-11-30: built, run, output identical to Python", "same"),
+    "zh": ("CI 在每次 push 和 PR 时构建、运行并与 Python 比对",
+           "2026-11-30 在一台 PC 上实测：构建、运行，输出与 Python 一致", "同上"),
+    "tw": ("CI 在每次 push 與 PR 時建置、執行並與 Python 比對",
+           "2026-11-30 在一台 PC 上實測：建置、執行，輸出與 Python 一致", "同上"),
+    "ko": ("CI가 push와 PR마다 빌드·실행하고 Python과 대조",
+           "2026-11-30에 PC 1대에서 실측: 빌드·실행하고 출력이 Python과 일치", "위와 같음"),
+    "de": ("CI baut, startet und vergleicht mit Python bei jedem Push und Pull Request",
+           "am 2026-11-30 auf einem PC gemessen: gebaut, ausgeführt, Ausgabe identisch mit Python", "wie oben"),
+}
+#: 節の地の文に書いてよい「版らしい数」(点で区切った数): 実測の版(FACTS)と、CPython / Python の 3.11 だけ。
+VERSIONS_ON_THE_TOP_PAGE = {value for key, value in FACTS.items() if key != "date"} | {"3.11"}
+#: 節の地の文に書いてよい西暦らしい 4 桁: 実測の年と、Visual Studio 2022 / Build Tools 2022 の 2022。
+YEARS_ON_THE_TOP_PAGE = {"2026", "2022"}
+#: 節の地の文に在ってよい HTML は、例の折り畳みの 4 つだけ(この順)。
+FOLD = ['<details markdown="1">', "<summary>", "</summary>", "</details>"]
+#: 節の地の文の指紋(``_reviewed_text`` の SHA-256 の先頭 16 桁)。文言を 1 字でも変えると落ちる。
+#: 落ちたら: 変えた文を、実測の報告の「書いてはいけないこと」(確かめていない環境・版を「動く」と書かない、Windows を
+#: CI で確かめたと書かない、版を書かずに「MSVC で動く」と書かない、Python が要らないと読める書き方をしない、
+#: ``--doctor`` を無条件に勧めない、など)に照らして読み直し、それから新しい指紋(失敗の文に出る)に打ち直す。
+REVIEWED = {"": "8536715f483b6288", "en": "65f84a6a6c09a22f", "zh": "5676e6ec124a3b39", "tw": "beadfa595239e4d3",
+            "ko": "c56f2e7d7e5b61ca", "de": "ad3439f0375574b7"}
+#: docs/C_API.md の「対応コンパイラと確認の状況」に書いてよい「版らしい数」。確かめた版・条件の版・止まる版(3.31.6 と
+#: 「3.31 系」)・境の版(4.0)・ABI(0.3)と、「確かめていない物」に名前が出る 3.12。1.8 は版でなく、例の出力
+#: (``output_sum=1.8``)。ここに無い版を足すと落ちる。
+VERSIONS_IN_THE_GUIDE = {"3.11", "3.11.9", "19.38.33145", "17.14", "14.38", "19.44.35228", "14.44", "16.1.0", "22.1.8",
+                         "4.4.1", "1.2.0", "0.3", "2.13.6", "2.4.6", "3.31.6", "3.31", "4.0", "3.12", "1.8"}
 
 
 def _name(lang: str) -> str:
@@ -90,6 +135,38 @@ def _rows(block: str) -> list[list[str]]:
     lines = [line for line in _prose(block).split("\n") if line.startswith("|")]
     assert len(lines) >= 3 and set(lines[1]) <= set("|-: "), lines[:2]
     return [[cell.strip() for cell in line.strip("|").split("|")] for line in lines[2:]]
+
+
+def _hello_c() -> str:
+    """最小の C の例の実物(前後の空行を除く)。"""
+    real = (ROOT / "examples" / "c_api" / "hello_c" / "hello.c").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert real.count("\n") >= 30 and "fs_runtime_create" in real and '"registry:gaussian"' in real
+    return real.strip("\n")
+
+
+#: 西暦らしい 4 桁。英数字・点・ハイフンの直後の物は数えない(リンカの ``LNK2019`` や、日付の中の数)。
+_YEAR_LIKE = r"(?<![A-Za-z0-9.\-])(?:19|20)\d\d(?![\d.])"
+
+
+def _version_like(text: str) -> list[str]:
+    """点で区切った数(版らしい物)を全部返す。``4.x`` や日付(``2026-11-30``)は拾わない。"""
+    return re.findall(r"(?<![\d.])\d+(?:\.\d+)+(?![\d])", text)
+
+
+def _reviewed_text(lang: str) -> str:
+    """指紋を取る文面: 節の地の文(コードの囲みを除く)で、台帳と例で変わる 3 つの数を札に替えた物。
+
+    C から呼べる op の数・台帳の行数・例の行数は、台帳や例を直すと変わる(そのたびに指紋を打ち直させない)。
+    それ以外は 1 字ずつ指紋に入る。
+    """
+    n, total = _ledger_counts()
+    text = _prose(_block(lang))
+    for label, number in (("{n}", n), ("{total}", total), ("{lines}", len(_hello_c().split("\n")))):
+        pattern = r"(?<![\d.])%d(?![\d.])" % number
+        assert len(re.findall(pattern, text)) == 1, "%s: %s = %d が節に %d 回(1 回のはず)" % (
+            _name(lang), label, number, len(re.findall(pattern, text)))
+        text = re.sub(pattern, label, text)
+    return text
 
 
 def _ledger_counts() -> tuple[int, int]:
@@ -145,6 +222,12 @@ def test_the_section_has_its_own_heading_and_says_python_is_needed(lang):
     for word in ("pybind11", "CPython 3.11", "Python 3.11", "`pip install fullseye`", "DLL", "`fullseye.hpp`",
                  NEEDS_PYTHON[lang]):
         assert word in intro, "%s: 節の最初の段落に %r が無い" % (_name(lang), word)
+    # 「一目で分かる」: 説明は 3 文まで。最初の文で「開発用のプレビュー SDK」と位置づける
+    ends = [found.end() for found in re.finditer(r"。|[.](?=\s|$)", intro)]
+    assert 2 <= len(ends) <= 3, "%s: 説明が %d 文" % (_name(lang), len(ends))
+    first = intro[:ends[0]]
+    for word in PREVIEW[lang]:
+        assert word in first, "%s: 最初の文に「開発用のプレビュー SDK」の位置づけ(%r)が無い: %s" % (_name(lang), word, first)
     if lang:
         assert not _KANA.search(block), "%s: 節にかなが残っている" % _name(lang)
         assert block.count("[C_API.md](C_API.md) _(ja)_") == 1, "日本語の文書へのリンクには印を添える"
@@ -156,9 +239,7 @@ def test_the_section_has_its_own_heading_and_says_python_is_needed(lang):
 def test_the_example_is_the_real_hello_c_and_the_build_lines_are_the_documented_ones(lang):
     fences = _fences(_block(lang))
     assert [kind for kind, _body in fences] == ["text", "c"], [kind for kind, _body in fences]
-    real = (ROOT / "examples" / "c_api" / "hello_c" / "hello.c").read_text(encoding="utf-8").replace("\r\n", "\n")
-    assert real.count("\n") >= 30 and "fs_runtime_create" in real and '"registry:gaussian"' in real
-    assert fences[1][1] == real.strip("\n"), "%s: 例が examples/c_api/hello_c/hello.c の実物と違う" % _name(lang)
+    assert fences[1][1] == _hello_c(), "%s: 例が examples/c_api/hello_c/hello.c の実物と違う" % _name(lang)
     # Jekyll は Liquid として読む。例に二重の波括弧などが入ると、公開サイトでだけ崩れる
     for mark in ("{" + "{", "{" + "%"):
         assert mark not in _block(lang), "%s: 節に Liquid の印 %r が在る" % (_name(lang), mark)
@@ -166,6 +247,41 @@ def test_the_example_is_the_real_hello_c_and_the_build_lines_are_the_documented_
     assert fences[0][1].split("\n") == BUILD_LINES
     guide = (DOCS / "C_API.md").read_text(encoding="utf-8")
     assert "```text\n%s\n```" % "\n".join(BUILD_LINES) in guide, "C_API.md のビルドの行と食い違う"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_example_is_folded_and_the_visible_part_stays_short(lang):
+    """最小の C の例(40 行を超える)は折り畳みの中。見えている所は、説明・ビルドの 3 行・表と条件・リンクだけ。
+
+    作者と 2026-11-30 の独立レビュー: トップページは「一目で分かる」が方針で、節の 75 行のうち 45 行が C の例だった。
+    ``<details markdown="1">`` と前後の空行は、GitHub の表示でも Jekyll(kramdown)でも中の Markdown が解釈される形
+    (docs/view2026/index.md と同じ書き方)。
+    """
+    block = _block(lang)
+    assert re.findall(r"<[^>\n]*>", _prose(block)) == FOLD, "%s: 節の地の文の HTML は折り畳みの 4 つだけ" % _name(lang)
+    lines = block.split("\n")
+    opening, closing = lines.index(FOLD[0]), lines.index(FOLD[3])
+    summary = lines[opening + 1]
+    # 見出しは素の文字だけ(<summary> の中の Markdown は GitHub では解釈されない)。実物から数えた行数を書く
+    assert re.fullmatch(r"<summary>[^<>`*_\[\]&]+</summary>", summary), summary
+    assert "hello.c" in summary and re.search(r"(?<!\d)%d(?!\d)" % len(_hello_c().split("\n")), summary), summary
+    if lang:
+        assert not _KANA.search(summary)
+    assert [lines[opening - 1], lines[opening + 2], lines[closing - 1], lines[closing + 1]] == ["", "", "", ""], (
+        "%s: 折り畳みのタグの前後は空行" % _name(lang))
+    inside, outside = "\n".join(lines[opening:closing + 1]), "\n".join(lines[:opening] + lines[closing + 1:])
+    assert [kind for kind, _body in _fences(inside)] == ["c"] and _fences(inside)[0][1] == _hello_c()
+    assert [kind for kind, _body in _fences(outside)] == ["text"]
+    # 折り畳みの中は、例の前の 1 文(実物へのリンクつき)と例だけ。表とリンクの箇条は外
+    assert len([line for line in inside.split("\n") if line.strip()]) == 6 + len(
+        [line for line in _hello_c().split("\n") if line.strip()]), "タグ 2 行・見出し・1 文・囲みの 2 行 + 例"
+    assert not [line for line in _prose(inside).split("\n") if line.startswith(("|", "- ", "#"))]
+    assert len([line for line in outside.split("\n") if line.startswith("|")]) == 5
+    # 見えている所: 見出し 1・説明 1 段落・「ビルドは 3 行」+ 囲み 5 行・表 5 行・条件 1 段落・リンク 3 行 = 17 行
+    visible = [line for line in outside.split("\n") if line.strip()]
+    assert len(visible) == 17, "%s: 見えている所が %d 行" % (_name(lang), len(visible))
+    assert block.index("## ") < block.index("```text") < block.index("\n|") < block.index(FOLD[0]) < block.index("\n- "), (
+        "%s: 順は 説明 → ビルド → 表 → 例(折り畳み)→ リンク" % _name(lang))
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -222,6 +338,8 @@ def test_the_compiler_table_names_versions_and_how_each_was_checked(lang):
     assert "Visual Studio 2022" in msvc[1] and "Build Tools 2022" in msvc[1] and "Release" in msvc[1] and "Debug" in msvc[1]
     assert FACTS["date"] in msvc[2] and "Python" in msvc[2] and re.search(r"\b1\b|PC", msvc[2]), msvc[2]
     assert mingw[1].startswith("MinGW-w64 gcc " + FACTS["gcc"]) and "WinLibs" in mingw[1] and "UCRT" in mingw[1]
+    # 「確かめ方」は、読んで確かめた文そのもの(言い足し・言い換えを通さない)
+    assert (linux[2], msvc[2], mingw[2]) == HOW_CHECKED[lang], "%s: 「確かめ方」の欄が変わった" % _name(lang)
     # 表の後ろに、実測の条件と、1.2.0 を Windows で使うときの CMake の注意
     after = _prose(block).split("\n|")[-1].split("\n", 1)[1]
     cond = after.strip().split("\n\n", 1)[0]
@@ -237,9 +355,45 @@ def test_the_section_does_not_claim_what_was_not_measured(lang):
     low = prose.lower()
     found = [word for word in NOT_ON_THE_TOP_PAGE if word.lower() in low]
     assert not found, "%s: 確かめていない事・勧めない事が節に在る: %s" % (_name(lang), found)
-    # 素の Markdown だけ(地の文に HTML のタグを書かない。例の #include <...> はコードの囲みの中)
-    assert not re.search(r"<[A-Za-z/!]", prose), "%s: 節の地の文に HTML が在る" % _name(lang)
+    # 折り畳みの 4 つのタグのほかは素の Markdown(例の #include <...> はコードの囲みの中)
+    assert re.findall(r"<[^>\n]*>", prose) == FOLD, "%s: 節の地の文に、折り畳みのほかの HTML が在る" % _name(lang)
     assert block.count("```") == 4, "コードの囲みは 2 つ(ビルドの 3 行と C の例)"
+    # 版らしい数と西暦は、許可した物だけ(禁句の一覧に無い「Python 3.13」「CMake 3.16」「Visual Studio 2017」も通さない)
+    versions = _version_like(prose)
+    assert len(versions) >= 9 and not set(versions) - VERSIONS_ON_THE_TOP_PAGE, (
+        "%s: 確かめていない版が節に在る: %s" % (_name(lang), sorted(set(versions) - VERSIONS_ON_THE_TOP_PAGE)))
+    years = re.findall(_YEAR_LIKE, prose)
+    assert len(years) >= 4 and not set(years) - YEARS_ON_THE_TOP_PAGE, (
+        "%s: 実測の年と Visual Studio 2022 のほかの西暦が節に在る: %s" % (_name(lang), sorted(set(years) - YEARS_ON_THE_TOP_PAGE)))
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_wording_of_the_section_is_the_one_that_was_read_against_the_report(lang):
+    """節の地の文は、読んで確かめた文面のまま(指紋)。
+
+    版や環境の名前の許可リストは、数も固有名も使わない言い足し(「古い Visual Studio でも」「どの PC でも」)を通す。
+    だから文面そのものを固定する。指紋が合わないのは、文を変えたとき —— 変えた文を読み直す合図。
+    """
+    got = hashlib.sha256(_reviewed_text(lang).encode("utf-8")).hexdigest()[:16]
+    assert got == REVIEWED[lang], (
+        "%s: 節の文言が、読んで確かめた物と違う。実測の報告の「書いてはいけないこと」に照らして読み直してから、"
+        "REVIEWED[%r] を %r に打ち直す" % (_name(lang), lang, got))
+
+
+def test_the_release_the_pages_call_current_is_still_the_one_in_pyproject():
+    """文書は「1.2.0(いまの PyPI の版)」「直しは 1.2.0 の次の版に入る」と書く。版を上げたら、その文を直す合図。
+
+    2026-11-30 の独立レビュー: 文面を固定する試験は、版を上げても落ちない。次のリリースで「いまの版」は古くなり、
+    「次の版に入る」直しは「入った」になる。pyproject の版が変わったら、ここで落として書き直しを促す。
+    """
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    assert version == FACTS["release"], (
+        "pyproject.toml の版が %s になった。トップページの節(tools/gen_docs_index_ops.py の CAPI_FACTS と文言)・"
+        "docs/C_API.md の「%s(いまの PyPI の版)」「%s の次の版」・README.md の行を、新しい版での事実に書き直してから、"
+        "この試験の FACTS['release'] を合わせること" % (version, FACTS["release"], FACTS["release"]))
+    guide = (DOCS / "C_API.md").read_text(encoding="utf-8")
+    assert "**%s(いまの PyPI の版)は、Windows では CMake 4 系で使う。**" % version in guide
+    assert "直しは **%s の次の版**に入る" % version in guide
 
 
 def test_the_versions_on_the_top_page_are_the_ones_c_api_md_records():
@@ -268,6 +422,23 @@ def test_c_api_md_lists_what_is_not_verified_and_keeps_it_out_of_the_table():
         assert word in unverified, "確かめていない物の一覧に %s が無い" % word
         assert word not in table, "確かめていない %s が、確認の表に在る" % word
     assert "32 bit" in unsupported and "Win32" in unsupported and "LNK2019" in unsupported
+    # 版らしい数は許可した物だけ。3.12 が出るのは「確かめていない物」(日本語の一覧と英語の要約)の 2 か所だけ
+    versions = _version_like(section)
+    assert len(versions) >= 40 and not set(versions) - VERSIONS_IN_THE_GUIDE, sorted(set(versions) - VERSIONS_IN_THE_GUIDE)
+    assert not VERSIONS_IN_THE_GUIDE - set(versions), "許可リストに、もう使っていない版が残っている"
+    assert section.count("3.12") == 2 and "Python 3.12 以降 —— Config は Python 3.11 を `EXACT` で求める" in unverified
+    assert "Clang on Linux, Python 3.12 or newer. Not supported:" in section
+    years = re.findall(_YEAR_LIKE, section)
+    assert set(years) == {"2026", "2022", "2019"} and years.count("2019") == 2, years   # 2019 = 「Visual Studio 2019 以前」
+    assert "Visual Studio 2019 以前" in unverified and "Visual\nStudio 2019 or older" in section
+    # 既知の制約: ASCII 以外を含む置き場 + MinGW Makefiles(表は確認済みの組として MinGW Makefiles を載せている)
+    assert section.count("**既知の制約 / Known limitation**") == 1
+    known = section.split("**既知の制約 / Known limitation**", 1)[1].split("\n### ", 1)[0]
+    for phrase in ("ASCII 以外の文字が在ると、`MinGW Makefiles` はビルドで止まる", "Illegal byte sequence",
+                   "Visual Studio のジェネレータはビルド・実行できた", "Ninja は字による", "直す前の\nConfig でも同じ所で止まる",
+                   "(#troubleshooting)"):
+        assert phrase in known, "既知の制約に %r が無い" % phrase
+    assert "Known limitation: when the SDK sources sit under a path with non-ASCII" in section
     whole = (DOCS / "C_API.md").read_text(encoding="utf-8")
     # 「CMake 3.21 以上で動く」とは書かない(Windows の 3.31.6 は 1.2.0 で止まる。確かめた版だけを書く)
     assert "3.21" not in whole
@@ -297,6 +468,26 @@ def test_the_troubleshooting_entry_for_the_cmake_stop_exists_and_is_reachable():
     # 診断の注記: 1.2.0 の --doctor を無条件には勧めない
     sdk_cli = text.split("\n## SDK CLI\n", 1)[1].split("\n## ", 1)[0]
     assert "MISSING: a C++ compiler" in sdk_cli and "vswhere" in sdk_cli and "1.2.0 の次の版" in sdk_cli
+    assert "決まった場所" in sdk_cli and "PATH や作業フォルダに在る\n`vswhere` は実行しない" in sdk_cli
+    # --doctor を地の文に書く段落は、SDK CLI の節(上の注記が在る)の中か、その段落自身が 1.2.0 の条件を書く。
+    # 2026-11-30 の独立レビュー: 「うまく動かないとき」が、1.2.0 の診断を条件なしで勧めていた
+    prose = re.sub(r"^```[a-z]*\n.*?\n```$", "", text, flags=re.S | re.M)
+    mentions = [paragraph for paragraph in prose.split("\n\n") if "--doctor" in paragraph]
+    assert len(mentions) >= 3, len(mentions)
+    bare = [paragraph[:80] for paragraph in mentions if paragraph not in sdk_cli and "1.2.0" not in paragraph]
+    assert not bare, "1.2.0 の条件を書かずに --doctor を勧めている: %s" % bare
+    advice = [paragraph for paragraph in trouble.split("\n### ", 1)[0].split("\n\n") if "--doctor" in paragraph]
+    assert len(advice) == 1
+    for phrase in ("**1.2.0 の `--doctor` は、PATH にコンパイラ", "「MISSING: a C++ compiler」と言う**",
+                   "Build Tools を入れ直さず", "1.2.0 の次の版からは", "「SDK CLI」"):
+        assert phrase in advice[0], "診断を勧める段落に %r が無い" % phrase
+    # 導入先のパスに ASCII 以外が在るときの項
+    title = "### 導入先のパスに日本語などが在ると `MinGW Makefiles` のビルドが止まる(Windows)"
+    assert trouble.count(title) == 1
+    entry = trouble.split(title, 1)[1].split("\n## ", 1)[0]
+    for phrase in ("mingw32-make: stat: …: Illegal byte sequence", "ASCII 以外の文字", '-G "Visual Studio 17 2022" -A x64',
+                   "ASCII の文字だけのパス", "Ninja に替えるだけでは足りない"):
+        assert phrase in entry, "導入先のパスの項に %r が無い" % phrase
 
 
 def test_the_github_cover_names_the_checked_compilers_with_versions():
@@ -305,6 +496,7 @@ def test_the_github_cover_names_the_checked_compilers_with_versions():
     rows = [line for line in text.split("\n") if line.startswith("| **From C / C++ (native SDK)** |")]
     assert len(rows) == 1, len(rows)
     row = rows[0]
+    assert "| Preview: a development SDK. " in row, "README.md の C / C++ の行に、プレビューの位置づけが無い"
     for word in ("embeds CPython 3.11", "Python is needed at run time too", "GCC on Linux by CI on every push",
                  "on Windows 11 x64, MSVC %s / %s and MinGW-w64 gcc %s" % (FACTS["msvc0"], FACTS["msvc1"], FACTS["gcc"]),
                  "measured on one PC on " + FACTS["date"], "CMake " + FACTS["cmake"],

@@ -52,6 +52,19 @@ SDK は pybind11 で **CPython 3.11 を利用側のプロセスに埋め込む**
 **対応していない物 / Not supported**: 32 bit(`-A Win32`)。64 bit の Python とリンクできず、LNK2019 で止まる
 (2026-11-30 に確認)。
 
+**既知の制約 / Known limitation**: SDK のソースの置き場(Fullseye を入れた Python 環境の中。ユーザー名が日本語の PC の、
+ユーザーごとの Python や venv など)のパスに ASCII 以外の文字が在ると、`MinGW Makefiles` はビルドで止まる
+(`mingw32-make: stat: …: Illegal byte sequence`)。2026-11-30 に、SDK のソースとヘッダを日本語を含むフォルダへ置いて
+確かめた(gcc 16.1.0、コードページ 932、CMake 4.4.1 と 3.31.6)。下の「CMake の版」の直しとは関係が無く、直す前の
+Config でも同じ所で止まる(CMake 4.4.1 で確認)。
+
+- 同じ置き場で、Visual Studio のジェネレータはビルド・実行できた。
+- Ninja は字による: 「日本語」を含むパスは通り、「表」「ソ」「能」を含むパスは止まった(コードページ 932 で 2 バイト目が
+  `\` と同じ値になる字)。
+- Python の環境だけが日本語のパスに在り、SDK のソースが ASCII のパスに在る場合(editable 導入)は、3 つとも通った。
+
+直し方は [うまく動かないとき](#troubleshooting) の「導入先のパスに日本語などが在ると」の項。
+
 ### Windows の最短の手順 / Shortest path on Windows
 
 1.2.0 では、先に `cmake --version` が 4 系であることを確かめる(理由は下の「CMake の版」)。
@@ -120,8 +133,10 @@ fix described below stays exercised. **With the 1.2.0 release on Windows, use CM
 stops at configure with `Invalid character escape`. The fix ships in the release after 1.2.0, and the fixed Config was
 checked with 3.31.6 as well. Not verified: MSYS2, MSVCRT-based MinGW-w64, gcc older than 16.1.0 on Windows, Visual
 Studio 2019 or older, ARM64, macOS, Clang on Linux, Python 3.12 or newer. Not supported: 32-bit builds (`-A Win32`
-cannot link against a 64-bit Python). MSVC Debug binaries need the debug runtime (`MSVCP140D.dll`, `ucrtbased.dll`)
-and are not meant for another PC.
+cannot link against a 64-bit Python). Known limitation: when the SDK sources sit under a path with non-ASCII
+characters (a Python environment below a Japanese user name, for example), `MinGW Makefiles` stops at build time;
+the Visual Studio generators built and ran from the same place, and Ninja depends on the characters. MSVC Debug
+binaries need the debug runtime (`MSVCP140D.dll`, `ucrtbased.dll`) and are not meant for another PC.
 
 ## 5 分で動かす / Five-minute start
 
@@ -305,7 +320,9 @@ compiler、Python 開発ヘッダ、pybind11 が無い理由と導入コマン�
 1.2.0 の `--doctor` は、コンパイラを PATH の `cl`・`g++`・`clang++` だけで探す。Visual Studio だけを入れた PC の素の
 PowerShell では「MISSING: a C++ compiler」と出るが、Visual Studio のジェネレータでのビルドは通る(上の「Windows の
 最短の手順」)。1.2.0 の次の版からは、PATH に無ければ vswhere で Visual Studio の C++ の toolset を探し、見つけた物を
-`C++ compiler:` の行に出す。
+`C++ compiler:` の行に出す。vswhere は、Visual Studio Installer が置く決まった場所
+(`%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe`)の物だけを使う。PATH や作業フォルダに在る
+`vswhere` は実行しない。
 
 <a id="troubleshooting"></a>
 
@@ -327,7 +344,10 @@ python3 -m fullseye.sdk relink ./build
 全候補と結果（無い、`fullseye` が無い、ABI 版違い）が並ぶ。C++ では同じ本文が
 `fullseye::Error` に入り、アプリを起動せず表示したいときは
 `fullseye::Runtime::diagnose()` を呼ぶ。Windows で Python DLL や build tool が見つからない
-場合は `py -3.11 -m fullseye.sdk --doctor` を実行する。
+場合は `py -3.11 -m fullseye.sdk --doctor` を実行する。ただし **1.2.0 の `--doctor` は、PATH にコンパイラ
+(`cl`・`g++`・`clang++`)が無いと、Visual Studio が入っていても「MISSING: a C++ compiler」と言う**(Visual Studio の
+ジェネレータでのビルドは通る)。そのときは Build Tools を入れ直さず、上の「Windows の最短の手順」でビルドする。
+1.2.0 の次の版からは、PATH に無ければ Visual Studio を探す(上の「SDK CLI」)。
 
 ### `Invalid character escape` で configure が止まる(Windows)
 
@@ -355,6 +375,24 @@ Get-Content (Join-Path $shim fullseyeConfig.cmake) -Encoding UTF8 | ForEach-Obje
 cmake -S . -B build "-Dfullseye_DIR=$PWD\fullseye-cmake"
 cmake --build build --config Release
 ```
+
+### 導入先のパスに日本語などが在ると `MinGW Makefiles` のビルドが止まる(Windows)
+
+```text
+mingw32-make: stat: …: Illegal byte sequence
+```
+
+SDK のソースの置き場(Fullseye を入れた Python 環境の中)のパスに ASCII 以外の文字が在るときに出る。ユーザー名が日本語の
+PC で、ユーザーごとの Python や、その下の venv に Fullseye を入れた場合が当たる。configure は通り、ビルドで止まる。
+Fullseye の Config の直しとは関係が無い(直す前から同じ。確かめた範囲は「対応コンパイラと確認の状況」の「既知の制約」)。
+回避は 2 つ。
+
+1. Visual Studio のジェネレータでビルドする(`-G "Visual Studio 17 2022" -A x64`。日本語を含む置き場でビルド・実行
+   できた)。
+2. Fullseye を入れる Python 環境(venv)を、ASCII の文字だけのパスに作る(上の表の実測は、この形)。
+
+Ninja に替えるだけでは足りないことが在る: 「日本語」を含むパスは通ったが、「表」「ソ」「能」を含むパスは
+`ninja: error: … missing and no known rule to make it` で止まった。
 
 ## C API
 

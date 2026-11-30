@@ -656,17 +656,23 @@ CAPI_FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "
 #: 言語 -> 節の文言。``rows`` は確認済みのコンパイラの表(環境, コンパイラ, 確かめ方)。Windows の行は版と日付を必ず持ち、
 #: 「CI」と書かない(Windows の版つきの確認は手元 1 台の実測。CI の job が見るのはランナーの版)。
 #: 日本語の文書へのリンクには、ほかの言語では ``_(ja)_`` を添える(docmap と同じ印)。
+#: ``intro`` は 3 文まで: 何であるか(開発用のプレビュー SDK。ViEW の表紙・C_API.md の冒頭と同じ位置づけ)・Python が
+#: 要ること・DLL を配らないこと。``c_summary`` は折り畳みの見出しで、素の文字だけ(``<summary>`` の中の Markdown は
+#: GitHub では解釈されない)。``c_lead`` は折り畳みの中の、例の前の 1 文。
+#: 文言を変えたら、tests/test_top_page_capi_2026_11_30.py の指紋を、実測の報告の「書いてはいけないこと」に照らして
+#: 読み直してから打ち直すこと。
 CAPI_L10N = {
     "": {
         "h": "C / C++ から使う",
-        "intro": "Fullseye の op を C の関数として呼べます(C++ には RAII の薄い層 `fullseye.hpp`)。C から呼べる op は "
-                 "**{n}**(C SDK の台帳 {total} 行のうち、入力と出力を C の型で渡せる物)。pybind11 で **CPython 3.11 を"
-                 "同じプロセスに埋め込む**方式なので、ビルドにも実行にも、Fullseye を入れた Python 3.11 の環境が要ります"
-                 "(Python 無しでは動きません)。DLL は配りません —— ヘッダ・ブリッジのソース・CMake の設定が "
-                 "`pip install fullseye` に入っていて、利用者のコンパイラでビルドします。",
+        "intro": "Fullseye の op のうち **{n}** 個(C SDK の台帳 {total} 行中)を C の関数として呼べる、開発用のプレビュー SDK "
+                 "です(C++ には RAII の薄い層 `fullseye.hpp`)。pybind11 で **CPython 3.11 を同じプロセスに埋め込む**方式"
+                 "なので、ビルドにも実行にも、Fullseye を入れた Python 3.11 の環境が要ります(Python 無しでは動きません)。"
+                 "DLL は配りません —— ヘッダ・ブリッジのソース・CMake の設定が `pip install fullseye` に入っていて、"
+                 "利用者のコンパイラでビルドします。",
         "build": "ビルドは 3 行です:",
-        "c_lead": "最小の C の例([`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) の実物。同じフォルダの "
-                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) と一緒に写して使います):",
+        "c_summary": "最小の C の例を開く(hello.c の実物、{lines} 行)",
+        "c_lead": "[`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) の実物です。同じフォルダの "
+                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) と一緒に写して使います。",
         "cols": ("環境", "コンパイラ", "確かめ方"),
         "rows": (("Linux", "GCC", "CI が push と PR のたびにビルド・実行し、Python と照合"),
                  ("Windows 11 x64", "MSVC {msvc0}・{msvc1}(Visual Studio 2022 / Build Tools 2022、Release と Debug)",
@@ -683,15 +689,15 @@ CAPI_L10N = {
     },
     "en": {
         "h": "Use it from C / C++",
-        "intro": "Fullseye operators can be called as C functions (C++ gets a thin RAII layer, `fullseye.hpp`). "
-                 "**{n}** operators are callable from C (out of {total} rows in the C SDK ledger: the ones whose input "
-                 "and output can cross as C types). The SDK **embeds CPython 3.11 in the same process** through "
-                 "pybind11, so building and running both need a Python 3.11 environment with Fullseye installed (it "
-                 "does not run without Python). No DLL is shipped: the headers, the bridge source and the CMake config "
-                 "come with `pip install fullseye`, and your own compiler builds the bridge.",
+        "intro": "A preview development SDK: **{n}** Fullseye operators (of the {total} rows in the C SDK ledger) can be "
+                 "called as C functions, and C++ gets a thin RAII layer, `fullseye.hpp`. It **embeds CPython 3.11 in the "
+                 "same process** through pybind11, so building and running both need a Python 3.11 environment with "
+                 "Fullseye installed (it does not run without Python). No DLL is shipped: the headers, the bridge source "
+                 "and the CMake config come with `pip install fullseye`, and your own compiler builds the bridge.",
         "build": "Three lines build it:",
-        "c_lead": "The smallest C program (the real [`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c); copy it "
-                  "together with the [`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) beside it):",
+        "c_summary": "Show the smallest C program (the real hello.c, {lines} lines)",
+        "c_lead": "This is the real [`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c); copy it together with "
+                  "the [`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) beside it.",
         "cols": ("platform", "compiler", "how it was checked"),
         "rows": (("Linux", "GCC", "CI builds, runs and compares with Python on every push and pull request"),
                  ("Windows 11 x64", "MSVC {msvc0} and {msvc1} (Visual Studio 2022 / Build Tools 2022, Release and Debug)",
@@ -709,14 +715,14 @@ CAPI_L10N = {
     },
     "zh": {
         "h": "从 C / C++ 调用",
-        "intro": "Fullseye 的算子可以作为 C 函数调用（C++ 另有一层薄的 RAII 封装 `fullseye.hpp`）。可从 C 调用的算子有 "
-                 "**{n}** 个（C SDK 台账 {total} 行中，输入和输出都能以 C 类型传递的那些）。SDK 通过 pybind11 **在同一"
-                 "进程内嵌入 CPython 3.11**，因此构建和运行都需要装有 Fullseye 的 Python 3.11 环境（没有 Python 无法"
-                 "运行）。不发布 DLL：头文件、桥接源码和 CMake 配置随 `pip install fullseye` 一起安装，由使用者自己的"
-                 "编译器构建。",
-        "build": "构建只需三行：",
-        "c_lead": "最小的 C 示例（[`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) 的原文；请连同同一目录下的 "
-                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) 一起复制使用）：",
+        "intro": "这是开发用的预览版 SDK：Fullseye 的算子中有 **{n}** 个（C SDK 台账共 {total} 行）可以作为 C 函数调用，"
+                 "C++ 另有一层薄的 RAII 封装 `fullseye.hpp`。SDK 通过 pybind11 **在同一进程内嵌入 CPython 3.11**，"
+                 "因此构建和运行都需要装有 Fullseye 的 Python 3.11 环境（没有 Python 无法运行）。不发布 DLL：头文件、"
+                 "桥接源码和 CMake 配置随 `pip install fullseye` 一起安装，由使用者自己的编译器构建。",
+        "build": "构建分三行：",
+        "c_summary": "展开最小的 C 示例（hello.c 原文，{lines} 行）",
+        "c_lead": "这是 [`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) 的原文；请连同同一目录下的 "
+                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) 一起复制使用。",
         "cols": ("环境", "编译器", "确认方式"),
         "rows": (("Linux", "GCC", "CI 在每次 push 和 PR 时构建、运行并与 Python 比对"),
                  ("Windows 11 x64", "MSVC {msvc0}、{msvc1}（Visual Studio 2022 / Build Tools 2022，Release 与 Debug）",
@@ -733,14 +739,14 @@ CAPI_L10N = {
     },
     "tw": {
         "h": "從 C / C++ 呼叫",
-        "intro": "Fullseye 的運算子可以當作 C 函式呼叫（C++ 另有一層薄的 RAII 封裝 `fullseye.hpp`）。可從 C 呼叫的運算子有 "
-                 "**{n}** 個（C SDK 台帳 {total} 列中，輸入與輸出都能以 C 型別傳遞的那些）。SDK 透過 pybind11 **在同一"
-                 "行程內嵌入 CPython 3.11**，因此建置與執行都需要裝有 Fullseye 的 Python 3.11 環境（沒有 Python 無法"
-                 "執行）。不發布 DLL：標頭檔、橋接原始碼與 CMake 設定隨 `pip install fullseye` 一起安裝，由使用者自己的"
-                 "編譯器建置。",
-        "build": "建置只需三行：",
-        "c_lead": "最小的 C 範例（[`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) 的原文；請連同同一資料夾下的 "
-                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) 一起複製使用）：",
+        "intro": "這是開發用的預覽版 SDK：Fullseye 的運算子中有 **{n}** 個（C SDK 台帳共 {total} 列）可以當作 C 函式呼叫，"
+                 "C++ 另有一層薄的 RAII 封裝 `fullseye.hpp`。SDK 透過 pybind11 **在同一行程內嵌入 CPython 3.11**，"
+                 "因此建置與執行都需要裝有 Fullseye 的 Python 3.11 環境（沒有 Python 無法執行）。不發布 DLL：標頭檔、"
+                 "橋接原始碼與 CMake 設定隨 `pip install fullseye` 一起安裝，由使用者自己的編譯器建置。",
+        "build": "建置分三行：",
+        "c_summary": "展開最小的 C 範例（hello.c 原文，{lines} 行）",
+        "c_lead": "這是 [`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) 的原文；請連同同一資料夾下的 "
+                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) 一起複製使用。",
         "cols": ("環境", "編譯器", "確認方式"),
         "rows": (("Linux", "GCC", "CI 在每次 push 與 PR 時建置、執行並與 Python 比對"),
                  ("Windows 11 x64", "MSVC {msvc0}、{msvc1}（Visual Studio 2022 / Build Tools 2022，Release 與 Debug）",
@@ -757,15 +763,15 @@ CAPI_L10N = {
     },
     "ko": {
         "h": "C / C++에서 사용하기",
-        "intro": "Fullseye의 연산자를 C 함수로 호출할 수 있습니다(C++에는 얇은 RAII 계층 `fullseye.hpp`가 있습니다). "
-                 "C에서 호출할 수 있는 연산자는 **{n}**개입니다(C SDK 원장 {total}행 가운데 입력과 출력을 C 타입으로 "
-                 "주고받을 수 있는 것). pybind11로 **CPython 3.11을 같은 프로세스에 임베드**하는 방식이므로, 빌드와 "
-                 "실행 모두에 Fullseye가 설치된 Python 3.11 환경이 필요합니다(Python 없이는 동작하지 않습니다). "
-                 "DLL은 배포하지 않습니다. 헤더, 브리지 소스, CMake 설정이 `pip install fullseye`에 들어 있고, "
-                 "사용자의 컴파일러로 빌드합니다.",
+        "intro": "Fullseye의 연산자 가운데 **{n}**개(C SDK 대장 {total}행 중)를 C 함수로 호출할 수 있는 개발용 프리뷰 "
+                 "SDK입니다(C++에는 얇은 RAII 계층 `fullseye.hpp`). pybind11로 **CPython 3.11을 같은 프로세스에 "
+                 "임베드**하는 방식이므로, 빌드와 실행 모두에 Fullseye가 설치된 Python 3.11 환경이 필요합니다"
+                 "(Python 없이는 동작하지 않습니다). DLL은 배포하지 않으며, 헤더·브리지 소스·CMake 설정이 "
+                 "`pip install fullseye`에 들어 있어 사용자의 컴파일러로 빌드합니다.",
         "build": "빌드는 세 줄입니다:",
-        "c_lead": "가장 작은 C 예제([`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) 원본 그대로. 같은 폴더의 "
-                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt)와 함께 복사해 사용합니다):",
+        "c_summary": "가장 작은 C 예제 펼치기(hello.c 원본, {lines}줄)",
+        "c_lead": "[`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) 원본 그대로입니다. 같은 폴더의 "
+                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt)와 함께 복사해 사용합니다.",
         "cols": ("환경", "컴파일러", "확인 방법"),
         "rows": (("Linux", "GCC", "CI가 push와 PR마다 빌드·실행하고 Python과 대조"),
                  ("Windows 11 x64", "MSVC {msvc0}·{msvc1}(Visual Studio 2022 / Build Tools 2022, Release와 Debug)",
@@ -783,16 +789,16 @@ CAPI_L10N = {
     },
     "de": {
         "h": "Aus C / C++ verwenden",
-        "intro": "Fullseye-Operatoren lassen sich als C-Funktionen aufrufen (für C++ gibt es eine dünne RAII-Schicht, "
-                 "`fullseye.hpp`). Aus C aufrufbar sind **{n}** Operatoren (von {total} Zeilen des C-SDK-Ledgers: "
-                 "jene, deren Ein- und Ausgabe sich als C-Typen übergeben lassen). Das SDK **bettet CPython 3.11 über "
-                 "pybind11 in denselben Prozess ein**; zum Bauen und zum Ausführen ist daher eine Python-3.11-Umgebung "
-                 "mit installiertem Fullseye nötig (ohne Python läuft es nicht). Es wird keine DLL ausgeliefert: "
-                 "Header, Bridge-Quelltext und CMake-Konfiguration kommen mit `pip install fullseye`, und Ihr eigener "
-                 "Compiler baut die Bridge.",
+        "intro": "Ein Entwicklungs-SDK im Vorschaustatus: **{n}** Fullseye-Operatoren (von {total} Zeilen des "
+                 "C-SDK-Registers) lassen sich als C-Funktionen aufrufen, für C++ gibt es eine dünne RAII-Schicht, "
+                 "`fullseye.hpp`. Das SDK **bettet CPython 3.11 über pybind11 in denselben Prozess ein**; zum Bauen und "
+                 "zum Ausführen ist daher eine Python-3.11-Umgebung mit installiertem Fullseye nötig (ohne Python läuft "
+                 "es nicht). Es wird keine DLL ausgeliefert: Header, Bridge-Quelltext und CMake-Konfiguration kommen mit "
+                 "`pip install fullseye`, und Ihr eigener Compiler baut die Bridge.",
         "build": "Gebaut wird in drei Zeilen:",
-        "c_lead": "Das kleinste C-Programm (die echte Datei [`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c); "
-                  "zusammen mit der [`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) daneben kopieren):",
+        "c_summary": "Das kleinste C-Programm anzeigen (die echte hello.c, {lines} Zeilen)",
+        "c_lead": "Dies ist die echte Datei [`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c); zusammen mit der "
+                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) daneben kopieren.",
         "cols": ("Umgebung", "Compiler", "Art der Prüfung"),
         "rows": (("Linux", "GCC", "CI baut, startet und vergleicht mit Python bei jedem Push und Pull Request"),
                  ("Windows 11 x64", "MSVC {msvc0} und {msvc1} (Visual Studio 2022 / Build Tools 2022, Release und Debug)",
@@ -849,23 +855,33 @@ def build_capi(lang: str = "") -> str:
     3 行だけで、対応コンパイラ・最小例・ビルド手順への入口がトップページに無かった。
 
     * 何ができるか(pybind11 で CPython を埋め込む方式で、実行にも Python が要ることを先に書く)、ビルドの 3 行、
-      最小の C の例、確認済みのコンパイラの短い表、入口のリンク。
-    * 例は ``examples/c_api/hello_c/hello.c`` の実物を読んで差し込む。op の数は C SDK の台帳から読む。
+      確認済みのコンパイラの短い表、最小の C の例(折り畳み)、入口のリンク。
+    * ★2026-11-30(作者・独立レビュー): トップページは「一目で分かる」が方針。見えている所は、説明 3 文・ビルドの
+      3 行・コンパイラの表と条件・リンクに抑え、40 行を超える C の例は ``<details markdown="1">`` に畳む
+      (前後に空行。GitHub でも Jekyll の kramdown でも開閉できる形で、docs/view2026/index.md と同じ書き方)。
+      説明の最初の文で「開発用のプレビュー SDK」と位置づける(ViEW の表紙・C_API.md の冒頭と同じ)。
+    * 例は ``examples/c_api/hello_c/hello.c`` の実物を読んで差し込む(行数も実物から数える)。op の数は C SDK の
+      台帳から読む。
     * 表の版と日付(``CAPI_FACTS``)は 2026-11-30 の実測の物で、正本は docs/C_API.md。版を書かずに「MSVC で動く」
       「MinGW で動く」とは書かない。確かめていない環境(MSYS2・ARM64・Python 3.12 以降など)はここに並べず、
       C_API.md の一覧へ送る。
-    * 素の Markdown だけ(このページは GitHub 上でも表示される)。
+    * 折り畳みの 3 つのタグ(details / summary)のほかは、素の Markdown だけ(このページは GitHub 上でも表示される)。
     """
     t = CAPI_L10N[lang]
     n, total = _capi_counts()
-    facts = dict(CAPI_FACTS, tree=CAPI_TREE, blob=CAPI_BLOB)
+    example = _capi_example("hello.c")
+    facts = dict(CAPI_FACTS, tree=CAPI_TREE, blob=CAPI_BLOB, lines=example.count(chr(10)) + 1)
     fence = "`" * 3
     out = [CSTART, "", "## " + t["h"], "", t["intro"].format(n=n, total=total), "", t["build"], "",
            fence + "text", *CAPI_BUILD, fence, "",
-           t["c_lead"].format(**facts), "", fence + "c", _capi_example("hello.c"), fence, "",
            "| %s | %s | %s |" % t["cols"], "|---|---|---|"]
     out += ["| %s | %s | %s |" % tuple(cell.format(**facts) for cell in row) for row in t["rows"]]
-    out += ["", t["cond"].format(**facts), ""]
+    summary = t["c_summary"].format(**facts)
+    if any(mark in summary for mark in "`*_[]<>&"):
+        raise RuntimeError("折り畳みの見出しは素の文字だけにする(Markdown も HTML も書かない): %r" % summary)
+    out += ["", t["cond"].format(**facts), "",
+            '<details markdown="1">', "<summary>%s</summary>" % summary, "",
+            t["c_lead"].format(**facts), "", fence + "c", example, fence, "", "</details>", ""]
     out += ["- " + line.format(**facts) for line in t["links"]]
     out += ["", CEND]
     return chr(10).join(out)

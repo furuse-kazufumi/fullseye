@@ -624,7 +624,7 @@ Search by name with `py -3.11 imgevolve.py ops --search edge`; the full cross-li
 
 ## Use it from C / C++
 
-Fullseye operators can be called as C functions (C++ gets a thin RAII layer, `fullseye.hpp`). **805** operators are callable from C (out of 952 rows in the C SDK ledger: the ones whose input and output can cross as C types). The SDK **embeds CPython 3.11 in the same process** through pybind11, so building and running both need a Python 3.11 environment with Fullseye installed (it does not run without Python). No DLL is shipped: the headers, the bridge source and the CMake config come with `pip install fullseye`, and your own compiler builds the bridge.
+A preview development SDK: **805** Fullseye operators (of the 952 rows in the C SDK ledger) can be called as C functions, and C++ gets a thin RAII layer, `fullseye.hpp`. It **embeds CPython 3.11 in the same process** through pybind11, so building and running both need a Python 3.11 environment with Fullseye installed (it does not run without Python). No DLL is shipped: the headers, the bridge source and the CMake config come with `pip install fullseye`, and your own compiler builds the bridge.
 
 Three lines build it:
 
@@ -634,7 +634,18 @@ cmake -S . -B build -Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"
 cmake --build build
 ```
 
-The smallest C program (the real [`examples/c_api/hello_c/hello.c`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/hello.c); copy it together with the [`CMakeLists.txt`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/CMakeLists.txt) beside it):
+| platform | compiler | how it was checked |
+|---|---|---|
+| Linux | GCC | CI builds, runs and compares with Python on every push and pull request |
+| Windows 11 x64 | MSVC 19.38 and 19.44 (Visual Studio 2022 / Build Tools 2022, Release and Debug) | measured on one PC on 2026-11-30: built, run, output identical to Python |
+| Windows 11 x64 | MinGW-w64 gcc 16.1.0 (WinLibs, UCRT) | same |
+
+Measured with CPython 3.11.9 x64, pybind11 2.13.6 and CMake 4.4.1. With the 1.2.0 release on Windows, use **CMake 4.x** (the CMake 3.31 bundled with Visual Studio 2022 stops at configure; the workaround and the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).
+
+<details markdown="1">
+<summary>Show the smallest C program (the real hello.c, 43 lines)</summary>
+
+This is the real [`examples/c_api/hello_c/hello.c`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/hello.c); copy it together with the [`CMakeLists.txt`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/CMakeLists.txt) beside it.
 
 ```c
 #include <fullseye.h>
@@ -682,13 +693,7 @@ int main(void) {
 }
 ```
 
-| platform | compiler | how it was checked |
-|---|---|---|
-| Linux | GCC | CI builds, runs and compares with Python on every push and pull request |
-| Windows 11 x64 | MSVC 19.38 and 19.44 (Visual Studio 2022 / Build Tools 2022, Release and Debug) | measured on one PC on 2026-11-30: built, run, output identical to Python |
-| Windows 11 x64 | MinGW-w64 gcc 16.1.0 (WinLibs, UCRT) | same |
-
-Measured with CPython 3.11.9 x64, pybind11 2.13.6 and CMake 4.4.1. With the 1.2.0 release on Windows, use **CMake 4.x** (the CMake 3.31 bundled with Visual Studio 2022 stops at configure; the workaround and the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).
+</details>
 
 - Full guide (compilers, the Windows steps, troubleshooting): [C_API.md](C_API.md) _(ja)_
 - Operators callable from C: [C_API_OPS.md](C_API_OPS.md)

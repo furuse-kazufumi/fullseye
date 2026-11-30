@@ -624,9 +624,9 @@ lang: zh-CN
 
 ## 从 C / C++ 调用
 
-Fullseye 的算子可以作为 C 函数调用（C++ 另有一层薄的 RAII 封装 `fullseye.hpp`）。可从 C 调用的算子有 **805** 个（C SDK 台账 952 行中，输入和输出都能以 C 类型传递的那些）。SDK 通过 pybind11 **在同一进程内嵌入 CPython 3.11**，因此构建和运行都需要装有 Fullseye 的 Python 3.11 环境（没有 Python 无法运行）。不发布 DLL：头文件、桥接源码和 CMake 配置随 `pip install fullseye` 一起安装，由使用者自己的编译器构建。
+这是开发用的预览版 SDK：Fullseye 的算子中有 **805** 个（C SDK 台账共 952 行）可以作为 C 函数调用，C++ 另有一层薄的 RAII 封装 `fullseye.hpp`。SDK 通过 pybind11 **在同一进程内嵌入 CPython 3.11**，因此构建和运行都需要装有 Fullseye 的 Python 3.11 环境（没有 Python 无法运行）。不发布 DLL：头文件、桥接源码和 CMake 配置随 `pip install fullseye` 一起安装，由使用者自己的编译器构建。
 
-构建只需三行：
+构建分三行：
 
 ```text
 pip install fullseye
@@ -634,7 +634,18 @@ cmake -S . -B build -Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"
 cmake --build build
 ```
 
-最小的 C 示例（[`examples/c_api/hello_c/hello.c`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/hello.c) 的原文；请连同同一目录下的 [`CMakeLists.txt`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/CMakeLists.txt) 一起复制使用）：
+| 环境 | 编译器 | 确认方式 |
+|---|---|---|
+| Linux | GCC | CI 在每次 push 和 PR 时构建、运行并与 Python 比对 |
+| Windows 11 x64 | MSVC 19.38、19.44（Visual Studio 2022 / Build Tools 2022，Release 与 Debug） | 2026-11-30 在一台 PC 上实测：构建、运行，输出与 Python 一致 |
+| Windows 11 x64 | MinGW-w64 gcc 16.1.0（WinLibs，UCRT） | 同上 |
+
+实测条件为 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。在 Windows 上使用 PyPI 的 1.2.0 时，请用 **CMake 4 系列**（Visual Studio 2022 自带的 CMake 3.31 会在 configure 阶段停止；规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。
+
+<details markdown="1">
+<summary>展开最小的 C 示例（hello.c 原文，43 行）</summary>
+
+这是 [`examples/c_api/hello_c/hello.c`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/hello.c) 的原文；请连同同一目录下的 [`CMakeLists.txt`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/CMakeLists.txt) 一起复制使用。
 
 ```c
 #include <fullseye.h>
@@ -682,13 +693,7 @@ int main(void) {
 }
 ```
 
-| 环境 | 编译器 | 确认方式 |
-|---|---|---|
-| Linux | GCC | CI 在每次 push 和 PR 时构建、运行并与 Python 比对 |
-| Windows 11 x64 | MSVC 19.38、19.44（Visual Studio 2022 / Build Tools 2022，Release 与 Debug） | 2026-11-30 在一台 PC 上实测：构建、运行，输出与 Python 一致 |
-| Windows 11 x64 | MinGW-w64 gcc 16.1.0（WinLibs，UCRT） | 同上 |
-
-实测条件为 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。在 Windows 上使用 PyPI 的 1.2.0 时，请用 **CMake 4 系列**（Visual Studio 2022 自带的 CMake 3.31 会在 configure 阶段停止；规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。
+</details>
 
 - 完整用法（支持的编译器、Windows 步骤、故障排查）：[C_API.md](C_API.md) _(ja)_
 - 可从 C 调用的算子一览：[C_API_OPS.md](C_API_OPS.md)
