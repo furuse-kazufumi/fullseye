@@ -620,6 +620,87 @@ lang: zh-Hant
 
 <!-- ops-index:end -->
 
+<!-- capi:start -->
+
+## 從 C / C++ 呼叫
+
+這是開發用的預覽版 SDK：Fullseye 的運算子中有 **805** 個（C SDK 台帳共 952 列）可以當作 C 函式呼叫，C++ 另有一層薄的 RAII 封裝 `fullseye.hpp`。SDK 透過 pybind11 **在同一行程內嵌入 CPython 3.11**，因此建置與執行都需要裝有 Fullseye 的 Python 3.11 環境（沒有 Python 無法執行）。不發布 DLL：標頭檔、橋接原始碼與 CMake 設定隨 `pip install fullseye` 一起安裝，由使用者自己的編譯器建置。
+
+建置分三行：
+
+```text
+pip install fullseye
+cmake -S . -B build -Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"
+cmake --build build
+```
+
+| 環境 | 編譯器 | 確認方式 |
+|---|---|---|
+| Linux | GCC | CI 在每次 push 與 PR 時建置、執行並與 Python 比對 |
+| Windows 11 x64 | MSVC 19.38、19.44（Visual Studio 2022 / Build Tools 2022，Release 與 Debug） | 2026-11-30 在一台 PC 上實測：建置、執行，輸出與 Python 一致 |
+| Windows 11 x64 | MinGW-w64 gcc 16.1.0（WinLibs，UCRT） | 同上 |
+
+實測條件為 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。在 Windows 上使用 PyPI 的 1.2.0 時，請用 **CMake 4 系列**（Visual Studio 2022 內附的 CMake 3.31 會在 configure 階段停止；迴避方法與尚未確認的環境見 [C_API.md](C_API.md#compilers) _(ja)_）。
+
+<details markdown="1">
+<summary>展開最小的 C 範例（hello.c 原文，43 行）</summary>
+
+這是 [`examples/c_api/hello_c/hello.c`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/hello.c) 的原文；請連同同一資料夾下的 [`CMakeLists.txt`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/CMakeLists.txt) 一起複製使用。
+
+```c
+#include <fullseye.h>
+
+#include <stdio.h>
+
+int main(void) {
+    const double pixels[] = {0.0, 0.2, 0.0, 0.2, 1.0, 0.2, 0.0, 0.2, 0.0};
+    fs_init_options_t options = FS_INIT_OPTIONS_INIT;
+    fs_runtime_t *runtime = NULL;
+    fs_result_id_t result = 0u;
+    fs_input_n_t image = FS_INPUT_N_INIT;
+    image.image.data = pixels;
+    image.image.data_bytes = sizeof(pixels);
+    image.image.width = 3;
+    image.image.height = 3;
+    image.image.row_stride_bytes = 3 * (int64_t)sizeof(double);
+
+    if (fs_runtime_create(&options, &runtime) != FS_OK
+        || fs_call_id_n(runtime, "registry:gaussian", sizeof("registry:gaussian") - 1u,
+                        &image, 1, "{\"a\":0.5}", sizeof("{\"a\":0.5}") - 1u,
+                        &result) != FS_OK) {
+        char message[1024] = {0};
+        fs_last_error(runtime, message, sizeof(message));
+        fprintf(stderr, "Fullseye error: %s\n", message);
+        fs_runtime_destroy(runtime);
+        return 1;
+    }
+    {
+        size_t count = 0u;
+        const fs_status_t status = fs_result_count_n(result, &count);
+        fs_image_view_t filtered = FS_IMAGE_VIEW_INIT;
+        double sum = 0.0;
+        if (status == FS_OK && fs_result_image_n(result, 0u, &filtered) == FS_OK) {
+            const double *values = (const double *)filtered.data;
+            for (int64_t row = 0; row < filtered.height; ++row)
+                for (int64_t column = 0; column < filtered.width; ++column)
+                    sum += values[row * (filtered.row_stride_bytes / (int64_t)sizeof(double)) + column];
+        }
+        printf("result_count=%zu output_sum=%.17g\n", count, sum);
+        (void)fs_result_release_n(result);
+        fs_runtime_destroy(runtime);
+        return status == FS_OK && count == 1u ? 0 : 1;
+    }
+}
+```
+
+</details>
+
+- 完整用法（支援的編譯器、Windows 步驟、疑難排解）：[C_API.md](C_API.md) _(ja)_
+- 可從 C 呼叫的運算子一覽：[C_API_OPS.md](C_API_OPS.md)
+- 可直接複製使用的範例：[examples/c_api](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api) —— C：[hello_c](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_c)，C++：[hello_cpp](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_cpp)，從 C++ 執行 Studio 儲存的管線：[hello_pipeline](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_pipeline)
+
+<!-- capi:end -->
+
 ## 用法（給使用者 —— 先看這四篇）
 
 | 文件 | 內容 |

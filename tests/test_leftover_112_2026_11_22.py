@@ -316,7 +316,9 @@ def test_pypi_readme_has_no_relative_links_and_repo_urls_exist():
         elif target.startswith(prefix + "tree/master/"):
             repo_urls.append(target[len(prefix + "tree/master/"):])
     assert not relative, relative
-    missing = [path for path in repo_urls if not (ROOT / path).exists()]
+    # 「#見出し」はページの中の印で、ファイルの名前ではない(2026-11-30: C_API.md#compilers で落ちた)
+    missing = [path for path in repo_urls if not (ROOT / path.split("#", 1)[0]).exists()]
+    assert repo_urls, "README.md から repo のファイルへのリンクが 1 本も読めない(読み方が壊れた)"
     assert not missing, missing
 
 

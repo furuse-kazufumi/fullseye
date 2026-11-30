@@ -3,7 +3,7 @@ title: "快速上手（5 分鐘跑起來）"
 description: "本頁說明如何安裝Fullseye，並在五分鐘內執行第一個運算子。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: e8f52b68c5e9 -->
+<!-- i18n-source-sha: 3393a6944bf9 -->
 # 快速上手（5 分鐘跑起來）
 
 <!-- i18n-switcher -->
@@ -202,4 +202,5 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 - **[INSTALL.md](INSTALL.tw.md)** — 環境建置完全指南（extras 的使用區分、Windows/Linux 安裝程式、最小配置·嵌入）
 - **[STUDIO_GUIDE.md](STUDIO_GUIDE.tw.md)** — Fullseye Studio 完全指南
 - **[ENGINE.md](ENGINE.tw.md)** — FullseyeEngine（設計 → 執行）指南
+- **[C_API.md](C_API.md)** — 從 C / C++ 呼叫（已確認的編譯器、Windows 步驟、最小範例） _(ja)_
 - **[README.md](README.tw.md)** — 文件索引

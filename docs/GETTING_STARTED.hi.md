@@ -3,7 +3,7 @@ title: "शुरुआत करें (5 मिनट में चालू)"
 description: "Fullseye इंस्टॉल करके पाँच मिनट में अपना पहला operator चलाने की प्रक्रिया।"
 lang: hi
 ---
-<!-- i18n-source-sha: e8f52b68c5e9 -->
+<!-- i18n-source-sha: 3393a6944bf9 -->
 # शुरुआत करें (5 मिनट में चालू)
 
 <!-- i18n-switcher -->
@@ -260,4 +260,5 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 - **[INSTALL.md](INSTALL.hi.md)** — पूरी setup गाइड (extras चुनना, Windows/Linux installers, minimal/embedded configs)
 - **[STUDIO_GUIDE.md](STUDIO_GUIDE.hi.md)** — Fullseye Studio की पूरी गाइड
 - **[ENGINE.md](ENGINE.md)** — FullseyeEngine (design → run) गाइड
+- **[C_API.md](C_API.md)** — C / C++ से Fullseye को कॉल करना (जाँचे गए compilers, Windows के चरण, सबसे छोटा उदाहरण) _(ja)_
 - **[README.md](README.md)** — documentation index

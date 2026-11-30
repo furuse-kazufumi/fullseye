@@ -3,7 +3,7 @@ title: "Getting started (running in 5 minutes)"
 description: "Install Fullseye and run your first operator in five minutes."
 lang: en
 ---
-<!-- i18n-source-sha: e8f52b68c5e9 -->
+<!-- i18n-source-sha: 3393a6944bf9 -->
 # Getting started (running in 5 minutes)
 
 <!-- i18n-switcher -->
@@ -264,4 +264,5 @@ For fuller troubleshooting see [INSTALL.md](INSTALL.en.md).
 - **[INSTALL.md](INSTALL.en.md)** — complete setup guide (choosing extras, Windows/Linux installers, minimal/embedded configs)
 - **[STUDIO_GUIDE.md](STUDIO_GUIDE.en.md)** — complete Fullseye Studio guide
 - **[ENGINE.md](ENGINE.en.md)** — FullseyeEngine (design → run) guide
+- **[C_API.md](C_API.md)** — calling Fullseye from C / C++ (checked compilers, Windows steps, a minimal example) _(ja)_
 - **[README.md](README.en.md)** — documentation index

@@ -512,6 +512,9 @@ struct RuntimeDiscovery {
     bool found = false;
     std::string root;
     std::string home;
+    // The virtual environment the runtime was selected from (a directory holding pyvenv.cfg), or "".
+    // runtime を選んだ venv(pyvenv.cfg の在るディレクトリ)。venv でなければ空。
+    std::string venv;
     std::string source;
     std::vector<RuntimeAttempt> attempts;
 };
@@ -560,6 +563,18 @@ std::string trim_ascii(std::string value) {
     if (first == std::string::npos) return "";
     const auto last = value.find_last_not_of(" \t\r\n");
     return value.substr(first, last - first + 1u);
+}
+
+std::string venv_directory(const std::string &home) {
+    // A virtual environment root holds pyvenv.cfg. / venv の根には pyvenv.cfg が在る。
+    if (home.empty()) return "";
+    try {
+        std::error_code error;
+        const std::filesystem::path configured = utf8_path(home);
+        if (std::filesystem::is_regular_file(configured / "pyvenv.cfg", error) && !error) return home;
+    } catch (...) {
+    }
+    return "";
 }
 
 std::string embedding_python_home(const std::string &home) {
@@ -678,6 +693,7 @@ void try_runtime_root(RuntimeDiscovery *discovery, const std::string &source,
         discovery->found = true;
         discovery->root = root;
         discovery->home = embedding_python_home(home);
+        discovery->venv = venv_directory(home);
         discovery->source = source;
     }
 }
@@ -810,8 +826,15 @@ void try_runtime_manifest(RuntimeDiscovery *discovery) {
     }
     const auto home = json_string_field(text, "python_home");
     const auto python = json_string_field(text, "python_executable");
+    // python_home is sys.base_prefix (the base installation). When the Python that configured the build
+    // runs in a venv, pass the venv instead: embedding_python_home still starts CPython from the base
+    // installation, and the venv's site-packages is put first on sys.path (2026-11-30, PR #384).
+    // python_home は素の Python。ビルドを設定した Python が venv の物なら venv を渡す(起動は素の Python のまま、
+    // venv の site-packages を sys.path の先頭に置く)。
+    const std::string from_python = python ? home_from_python_executable(*python) : "";
     try_runtime_root(discovery, "adjacent fullseye_runtime.json", *root,
-                     home ? *home : (python ? home_from_python_executable(*python) : ""));
+                     !venv_directory(from_python).empty() ? from_python
+                     : (home ? *home : from_python));
 }
 
 #ifdef _WIN32
@@ -943,8 +966,41 @@ std::string discovery_report(const RuntimeDiscovery &discovery) {
     return output.str();
 }
 
+void add_venv_site_packages(const std::string &venv) {
+    // Put the venv's site-packages first (processing its .pth files, so editable installs work) and,
+    // unless pyvenv.cfg says include-system-site-packages = true, drop the base installation's
+    // site-packages, as a venv's own interpreter would. / venv の site-packages を先頭に(.pth も処理)。
+    // pyvenv.cfg が include-system-site-packages = true でなければ、素の Python の site-packages を外す。
+    if (venv.empty()) return;
+    py::dict scope;
+    scope["venv"] = venv;
+    py::exec(R"PY(
+import os, site, sys, sysconfig
+cfg = {}
+with open(os.path.join(venv, "pyvenv.cfg"), encoding="utf-8", errors="replace") as handle:
+    for line in handle:
+        if "=" in line:
+            key, value = line.split("=", 1)
+            cfg[key.strip().lower()] = value.strip().lower()
+if os.name == "nt":
+    dirs = [os.path.join(venv, "Lib", "site-packages")]
+else:
+    dirs = [os.path.join(venv, "lib", "python%d.%d" % sys.version_info[:2], "site-packages")]
+dirs = [d for d in dirs if os.path.isdir(d)]
+if dirs:
+    if cfg.get("include-system-site-packages") != "true":
+        base = {os.path.normcase(os.path.abspath(p)) for p in site.getsitepackages()}
+        sys.path[:] = [p for p in sys.path if os.path.normcase(os.path.abspath(p)) not in base]
+    before = list(sys.path)
+    for d in dirs:
+        site.addsitedir(d)
+    added = [p for p in sys.path if p not in before]
+    sys.path[:] = added + before
+)PY", scope);
+}
+
 PythonInitResult initialize_python(const std::string &root, const std::string &home,
-                                   bool allow_host) {
+                                   bool allow_host, const std::string &venv) {
     std::lock_guard<std::mutex> lock(g_python_mutex);
     if (g_python_ready) {
         if (g_python_root != root || g_python_home != home) {
@@ -1026,6 +1082,7 @@ PythonInitResult initialize_python(const std::string &root, const std::string &h
             g_python_root = root;
             g_python_home = home;
             try {
+                add_venv_site_packages(venv);
                 add_runtime_paths(root);
                 py::module_::import("fullseye.c_api_bridge");
             } catch (const std::exception &exc) {
@@ -1702,12 +1759,13 @@ FS_API fs_status_t FS_CALL fs_runtime_create(const fs_init_options_t *options, f
         }
         const PythonInitResult init = initialize_python(
             discovery.root, discovery.home,
-            (options->flags & FS_INIT_ALLOW_HOST_PYTHON_UNSAFE) != 0u);
+            (options->flags & FS_INIT_ALLOW_HOST_PYTHON_UNSAFE) != 0u, discovery.venv);
         if (init.status != FS_OK) {
             set_error(nullptr, init.error);
             return init.status;
         }
         std::clog << "Fullseye runtime: using " << discovery.source << ": " << discovery.root << '\n';
+        if (!discovery.venv.empty()) std::clog << "Fullseye runtime: venv: " << discovery.venv << '\n';
         auto *runtime = new fs_runtime_t();
         {
             std::lock_guard<std::mutex> lock(g_runtime_mutex);

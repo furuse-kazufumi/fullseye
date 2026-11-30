@@ -620,6 +620,87 @@ lang: ko
 
 <!-- ops-index:end -->
 
+<!-- capi:start -->
+
+## C / C++에서 사용하기
+
+Fullseye의 연산자 가운데 **805**개(C SDK 대장 952행 중)를 C 함수로 호출할 수 있는 개발용 프리뷰 SDK입니다(C++에는 얇은 RAII 계층 `fullseye.hpp`). pybind11로 **CPython 3.11을 같은 프로세스에 임베드**하는 방식이므로, 빌드와 실행 모두에 Fullseye가 설치된 Python 3.11 환경이 필요합니다(Python 없이는 동작하지 않습니다). DLL은 배포하지 않으며, 헤더·브리지 소스·CMake 설정이 `pip install fullseye`에 들어 있어 사용자의 컴파일러로 빌드합니다.
+
+빌드는 세 줄입니다:
+
+```text
+pip install fullseye
+cmake -S . -B build -Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"
+cmake --build build
+```
+
+| 환경 | 컴파일러 | 확인 방법 |
+|---|---|---|
+| Linux | GCC | CI가 push와 PR마다 빌드·실행하고 Python과 대조 |
+| Windows 11 x64 | MSVC 19.38·19.44(Visual Studio 2022 / Build Tools 2022, Release와 Debug) | 2026-11-30에 PC 1대에서 실측: 빌드·실행하고 출력이 Python과 일치 |
+| Windows 11 x64 | MinGW-w64 gcc 16.1.0(WinLibs, UCRT) | 위와 같음 |
+
+실측 조건은 CPython 3.11.9 x64, pybind11 2.13.6, CMake 4.4.1입니다. Windows에서 PyPI의 1.2.0 버전을 쓸 때는 **CMake 4 계열**을 사용하세요(Visual Studio 2022에 포함된 CMake 3.31에서는 configure가 멈춥니다. 우회 방법과 아직 확인하지 않은 환경은 [C_API.md](C_API.md#compilers) _(ja)_ 참고).
+
+<details markdown="1">
+<summary>가장 작은 C 예제 펼치기(hello.c 원본, 43줄)</summary>
+
+[`examples/c_api/hello_c/hello.c`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/hello.c) 원본 그대로입니다. 같은 폴더의 [`CMakeLists.txt`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/CMakeLists.txt)와 함께 복사해 사용합니다.
+
+```c
+#include <fullseye.h>
+
+#include <stdio.h>
+
+int main(void) {
+    const double pixels[] = {0.0, 0.2, 0.0, 0.2, 1.0, 0.2, 0.0, 0.2, 0.0};
+    fs_init_options_t options = FS_INIT_OPTIONS_INIT;
+    fs_runtime_t *runtime = NULL;
+    fs_result_id_t result = 0u;
+    fs_input_n_t image = FS_INPUT_N_INIT;
+    image.image.data = pixels;
+    image.image.data_bytes = sizeof(pixels);
+    image.image.width = 3;
+    image.image.height = 3;
+    image.image.row_stride_bytes = 3 * (int64_t)sizeof(double);
+
+    if (fs_runtime_create(&options, &runtime) != FS_OK
+        || fs_call_id_n(runtime, "registry:gaussian", sizeof("registry:gaussian") - 1u,
+                        &image, 1, "{\"a\":0.5}", sizeof("{\"a\":0.5}") - 1u,
+                        &result) != FS_OK) {
+        char message[1024] = {0};
+        fs_last_error(runtime, message, sizeof(message));
+        fprintf(stderr, "Fullseye error: %s\n", message);
+        fs_runtime_destroy(runtime);
+        return 1;
+    }
+    {
+        size_t count = 0u;
+        const fs_status_t status = fs_result_count_n(result, &count);
+        fs_image_view_t filtered = FS_IMAGE_VIEW_INIT;
+        double sum = 0.0;
+        if (status == FS_OK && fs_result_image_n(result, 0u, &filtered) == FS_OK) {
+            const double *values = (const double *)filtered.data;
+            for (int64_t row = 0; row < filtered.height; ++row)
+                for (int64_t column = 0; column < filtered.width; ++column)
+                    sum += values[row * (filtered.row_stride_bytes / (int64_t)sizeof(double)) + column];
+        }
+        printf("result_count=%zu output_sum=%.17g\n", count, sum);
+        (void)fs_result_release_n(result);
+        fs_runtime_destroy(runtime);
+        return status == FS_OK && count == 1u ? 0 : 1;
+    }
+}
+```
+
+</details>
+
+- 전체 사용법(지원 컴파일러, Windows 절차, 문제 해결): [C_API.md](C_API.md) _(ja)_
+- C에서 호출할 수 있는 연산자 목록: [C_API_OPS.md](C_API_OPS.md)
+- 그대로 복사해 쓸 수 있는 예제: [examples/c_api](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api) — C: [hello_c](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_c), C++: [hello_cpp](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_cpp), Studio에서 저장한 파이프라인을 C++에서 실행: [hello_pipeline](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_pipeline)
+
+<!-- capi:end -->
+
 ## 사용법 (사용자용 — 우선 이 네 가지)
 
 | 문서 | 내용 |
