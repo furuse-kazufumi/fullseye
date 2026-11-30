@@ -17,6 +17,20 @@ foreach(_fullseye_required IN ITEMS fullseye_PYTHON_EXECUTABLE fullseye_PYTHON_R
   endif()
 endforeach()
 
+# The generated shim records native paths (backslashes on Windows). CMake older than 4.0 expands
+# variables/escapes in target source entries (the CMP0049 compatibility code), so a backslash path
+# stops add_library() with "Invalid character escape" (measured 2026-11-30: CMake 3.31.6, the one
+# bundled with Visual Studio 2022, stops; 4.4.1 does not). The source file is the entry that stopped;
+# the include directory is given the same spelling (3.31.6 also built and ran without that second
+# line). Only these two build inputs are converted; the manifest values below keep their native spelling.
+# shim は OS の形のパス(Windows では \ 区切り)を記録する。4.0 より前の CMake は target のソースの
+# 中の変数とエスケープを展開する(CMP0049 の互換コード)ので、\ 区切りのパスは add_library() を
+# 「Invalid character escape」で止める。止まったのはソースの行で、インクルードの行は同じ綴りに揃える
+# ための物(3.31.6 は 2 行目が無くてもビルド・実行まで通った)。直すのはビルドの入力 2 つだけで、
+# 下の manifest の値は元の綴りのまま。
+file(TO_CMAKE_PATH "${fullseye_SDK_SOURCE_FILE}" fullseye_SDK_SOURCE_FILE)
+file(TO_CMAKE_PATH "${fullseye_SDK_INCLUDE_DIR}" fullseye_SDK_INCLUDE_DIR)
+
 if(NOT EXISTS "${fullseye_SDK_SOURCE_FILE}" OR NOT EXISTS "${fullseye_SDK_INCLUDE_DIR}/fullseye.hpp")
   message(FATAL_ERROR "Fullseye SDK source payload is missing; reinstall fullseye.")
 endif()
