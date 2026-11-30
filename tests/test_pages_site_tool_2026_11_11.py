@@ -1706,3 +1706,21 @@ def test_gate7_ops_passes_with_the_real_loaded_files(tmp_path):
     with open(os.path.join(real, "zh.js"), encoding="utf-8") as f:
         _write(site, "assets/ask/tw.js", f.read())
     assert _ask_problems(_gate7(site, docs)) == {"assets/ask/tw.js": ["サイトの物が --source-docs の物と違う"]}
+
+
+def test_gate7_ops_fails_on_two_stylesheets_in_the_head(tmp_path):
+    site, docs = add_ops(*make_site(tmp_path))
+    _write(site, "ops/INDEX.html", ops_page("ja", css_head=2))
+    rep = _gate7(site, docs)
+    assert not rep["ok"] and _ask_problems(rep) == {"ops/INDEX.html": [
+        "欄の様式 assets/ask/ask.css の読み込みが <head> に 2 本・<head> の外に 0 本(ops/ の下のページには <head> にちょうど 1 本)"]}
+
+
+def test_gate7_ops_means_the_top_directory_only(tmp_path):
+    """経路の途中に ops/ を含むだけのページは、ops/ の下のページではない(読み込みを求めない)。"""
+    site, docs = add_ops(*make_site(tmp_path))
+    _write(site, "articles/workshops/x.html", "<html><head></head><body>x</body></html>")
+    _write(site, "view2026/ops/y.html", "<html><head></head><body>y</body></html>")
+    rep = _gate7(site, docs)
+    assert rep["ok"], rep["ask_problems"]
+    assert rep["ask_ops_pages_found"] == len(OPS_PAGES)

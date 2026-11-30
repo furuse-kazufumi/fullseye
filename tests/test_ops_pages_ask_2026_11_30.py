@@ -112,7 +112,9 @@ def test_the_page_wording_exists_in_eight_languages_and_keeps_its_placeholders()
         assert len(vals) == len(LANGS), "%s: 言語どうしで同じ文が在る(写し間違い)" % k
     # 作らせない・無いことは無いと言わせる(展示の相談と同じ決まり)
     ja = V.ASK_PAGE_TEXT["ja"]["prompt"]
-    assert "だけを根拠に" in ja and "「文書に無い」" in ja and "推測で作らないでください" in ja
+    assert "だけを根拠に" in ja and "「このページには無い」" in ja and "推測で作らないでください" in ja
+    assert "「文書に無い」" not in ja, "貼った本文より広い範囲(文書の全体)を否定させない"
+    assert "上の URL を開けない場合は、貼った本文だけを根拠にし" in ja and "「続きを読めない」" in ja
     assert 4000 <= V.ASK_PAGE_MAX <= 20000
 
 
@@ -177,7 +179,8 @@ def test_the_assets_are_current_one_script_per_language_and_one_stylesheet():
     assert set(assets) <= set(V.ask_includes()), "生成と --check の対象に入っている"
     assert assets
     for path, text in assets.items():
-        assert path.read_bytes().decode("utf-8") == text, "%s が古い —— py -3.11 tools/gen_view2026_pages.py" % path.name
+        # read_text で比べる(改行を CRLF で取り出す作業木でも同じ判定。生成器の --check と同じ読み方)
+        assert path.read_text(encoding="utf-8") == text, "%s が古い —— py -3.11 tools/gen_view2026_pages.py" % path.name
         assert not text.startswith("---"), "%s: 先頭が --- だと Jekyll が front matter と読む" % path.name
         assert "\r" not in text, path.name
     css = assets[V.ASK_ASSET_DIR / "ask.css"]
@@ -307,6 +310,8 @@ const page = cfg.children ? {
   children: cfg.children.map(function (c) {
     const o = {tagName: c.tag, className: c.cls || "", textContent: c.text || ""};
     if (c.inner !== undefined) { o.innerText = c.inner; }
+    // "em": the paragraph is one emphasised note (<p><em>...</em></p>)
+    o.children = c.em ? [{tagName: "EM", textContent: c.inner !== undefined ? c.inner : (c.text || "")}] : [];
     return o;
   }),
   querySelectorAll: function (sel) { asked.push(sel); return this.children.filter(function (c) { return c.tagName === sel.toUpperCase(); }); }} : null;
@@ -338,7 +343,9 @@ async function click(id) {
   for (const step of cfg.steps) {
     const op = step[0];
     if (op === "state") { out.push(state()); }
+    else if (op === "press") { summary.listeners.click.call(summary, {}); out.push(null); }   // the click alone, before the box opens
     else if (op === "open" || op === "close") {      // the visitor presses the "?" of the box (the browser then fires "toggle")
+      summary.listeners.click.call(summary, {});
       els["vask"].open = op === "open"; els["vask"].listeners.toggle.call(els["vask"]); await tick(); out.push(null);
     }
     else if (op === "esc") { docListeners.keydown({key: "Escape"}); els["vask"].listeners.toggle.call(els["vask"]); await tick(); out.push(null); }
@@ -570,3 +577,121 @@ def test_an_index_says_where_one_operator_is_asked_about(tmp_path, lang, path, t
     # 文言を持たない欄(ViEW のページ・トップページ)では、ops/ の下に出ても足さない
     plain = _drive(tmp_path, lang, path, [["lead"]], children=OP_CHILDREN, page=False)
     assert plain[0] == "LEAD."
+
+
+# ---- 公開前の独立レビュー(2026-11-30)で、緑のまま通った壊し方を塞ぐ ----
+
+def test_the_page_is_chosen_at_the_press_before_the_box_opens(tmp_path):
+    """欄の「?」を押した時点で、そのページを選ぶ(開いてから替えると、最初の 1 コマだけ課題からの相談の説明が出る)。"""
+    out = _drive(tmp_path, "ja", OP_PATH, [["press"], ["state"], ["open"], ["state"]], children=OP_CHILDREN)
+    assert out[1] == dict(_chosen("ja"), open=False) and out[3] == _chosen("ja")
+    # 索引のページでは、押しても課題からの相談のまま
+    out = _drive(tmp_path, "ja", "/ops/2d/INDEX.html", [["press"], ["state"]], children=OP_CHILDREN)
+    assert out[1] == _CLOSED
+
+
+def test_closing_after_the_x_keeps_the_box_general_until_it_opens_again(tmp_path):
+    out = _drive(tmp_path, "ja", OP_PATH, [["open"], ["x"], ["close"], ["state"], ["open"], ["state"]], children=OP_CHILDREN)
+    assert out[3] == _CLOSED, "閉じた時点では選び直さない"
+    assert out[5] == _chosen("ja")
+
+
+def test_a_page_with_only_its_own_heading_keeps_that_heading(tmp_path):
+    """サイトの題の無いページ(レイアウトは、ページの題がサイトの題と同じとき題を置かない): 自分の H1 を捨てない。"""
+    children = [{"tag": "H1", "inner": "Only title"}, {"tag": "P", "inner": "body text"}]
+    out = _drive(tmp_path, "en", OP_PATH, [["open"], ["state"], ["go"]], children=children)
+    assert out[1] == _chosen("en", "Only title")
+    assert out[2]["copied"].split("\n---\n")[1] == "Only title\n\nbody text"
+
+
+def test_the_cut_never_leaves_half_a_character(tmp_path):
+    head = "T\n\n"
+    body = "a" * (V.ASK_PAGE_MAX - len(head) - 1) + "\U0001F600" + "b" * 200   # 切れ目が絵文字(2 単位)の真ん中に来る
+    children = [{"tag": "H1", "inner": "Fullseye"}, {"tag": "H1", "inner": "T"}, {"tag": "P", "inner": body}]
+    out = _drive(tmp_path, "en", "/ops/2d/guides/x.en.html", [["open"], ["go"]], children=children)
+    copied = out[1]["copied"]
+    copied.encode("utf-8")                                   # 半分だけ残った文字は符号化できない
+    assert copied.split("\n---\n")[1].endswith("a\n" + V.ASK_PAGE_TEXT["en"]["cut"])
+
+
+def test_an_exhibit_opened_under_ops_keeps_the_exhibit_wording(tmp_path):
+    """ops/ の下で展示を開いた(...?ask=<id>)とき: 説明文・×・例文は展示の物。× → 閉じる → 開く で、ページに戻る。"""
+    out = _drive(tmp_path, "ja", OP_PATH, [["state"], ["io"], ["x"], ["state"], ["close"], ["open"], ["state"]],
+                 children=OP_CHILDREN, search="?ask=some_exhibit")
+    assert out[0]["pocHidden"] is False and out[0]["pocLead"] == "POC-LEAD" and out[0]["x"] == ["POC-X", "POC-X"]
+    assert out[0]["ph"] == V.ASK_POC_TEXT["ja"]["ph"] and out[0]["name"] == "INDEX-COPY"
+    assert out[1]["fetched"] == ["/view2026/ask/some_exhibit.ja.txt"]
+    assert out[3] == _GENERAL
+    assert out[6] == _chosen("ja")
+
+
+@pytest.mark.parametrize("path, mode, url", [
+    ("/ops/2d/INDEXES.html", "page", "https://furuse.work/ops/2d/INDEXES.html"),     # INDEX で始まるだけの名前は、索引でない
+    ("//ops/2d/INDEX.html", "here", "https://furuse.work/ops/2d/INDEX.html"),        # AI に渡す URL に // を残さない
+])
+def test_odd_addresses(tmp_path, path, mode, url):
+    out = _drive(tmp_path, "en", path, [["open"], ["state"], ["type", "find edges"], ["go"]], children=OP_CHILDREN)
+    sent = _sent(out[3]["href"])
+    if mode == "page":
+        assert out[1] == _chosen("en") and "(" + url + ")" in sent
+    else:
+        assert out[1] == _GENERAL and sent.endswith(" Also read the list I am looking at: " + url)
+
+
+#: 言語ごとの決まりの句: (これだけを根拠に, 作らない, その言語で答える, 読めないときの歯止め)
+RULES = {
+    "ja": ("だけを根拠に答えてください", "推測で作らないでください", "日本語で答えてください", "「続きを読めない」と答えてください"),
+    "en": ("Answer only from this text", "do not invent numbers or operator names", "answer in English",
+           "say that you cannot read the rest instead of guessing"),
+    "zh": ("请只依据这段正文", "不要臆造数字或算子名称", "以简体中文回答", "直接回答“无法读取后续内容”"),
+    "tw": ("請只依據這段正文", "不要自行編造數字或運算子名稱", "以繁體中文回答", "直接回答「無法讀取後續內容」"),
+    "ko": ("내용만을 근거로 답해 주세요", "지어내지 마세요", "한국어로 답해 주세요", "'나머지는 읽을 수 없음'이라고 답해 주세요"),
+    "de": ("Antworte nur auf Grundlage dieses Textes", "erfinde keine Zahlen oder Operatornamen", "auf Deutsch",
+           "sag, dass du den Rest nicht lesen kannst"),
+    "hi": ("केवल इस पाठ", "गढ़ें नहीं", "हिंदी में उत्तर दें", "'आगे का भाग पढ़ा नहीं जा सका'"),
+    "fr": ("Répondez uniquement à partir de ce texte", "n’inventez ni chiffres ni noms d’opérateurs", "répondez en français",
+           "dites que vous ne pouvez pas la lire"),
+}
+#: 貼った本文より広い範囲(文書の全体)を否定させる言い方(2026-11-30 のレビュー B2。リンクに載るのは本文の頭だけ)。
+TOO_WIDE = ("「文書に無い」", "“文档中没有”", "「文件中沒有」", "'문서에 없음'", "nicht dokumentiert", "'दस्तावेज़ों में नहीं है'")
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_every_language_keeps_the_rules_and_its_own_answer_language(lang):
+    assert sorted(RULES) == sorted(LANGS)
+    p = V.ask_page_prompt(lang)
+    assert len(RULES[lang]) == 4
+    for part in RULES[lang]:
+        assert p.count(part) == 1, (lang, part)
+    answers = {k: v[2] for k, v in RULES.items()}
+    assert [k for k, a in answers.items() if a in p] == [lang], "%s: ほかの言語で答えさせている" % lang
+    assert not [w for w in TOO_WIDE if w in p], lang
+    g = V.ASK_PAGE_TEXT[lang]
+    for key in ("lead", "tip", "here", "q", "clear", "ph"):
+        assert len(g[key]) >= 12, (lang, key, "文になっていない")
+
+
+def test_the_link_leaves_out_the_figure_notes_and_the_copied_question_keeps_them(tmp_path):
+    """リンクに載るのは本文の頭だけ(日本語の op のヘルプで中央値 837 字)。図の注記(強調 1 つだけの段落。AI には図が
+    見えない)が先に予算を使って「使い方」の節が載らないページが在ったので、リンクには注記を外した短い版を載せる。"""
+    fig = "図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。"
+    knob = "つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。"
+    children = [
+        {"tag": "H1", "inner": "Fullseye"},
+        {"tag": "H1", "inner": "abs_image — 2D op"},
+        {"tag": "UL", "inner": "データ種: image → image"},
+        {"tag": "P", "inner": fig, "em": True},
+        {"tag": "P", "inner": knob, "em": True},
+        {"tag": "P", "inner": "別の画像でも(合成シーン / 写真 / 硬貨)。"},          # 強調で始まるだけの段落は残す
+        {"tag": "H2", "inner": "使い方"},
+        {"tag": "P", "inner": "画素値の絶対値を取る。"},
+        {"tag": "UL", "inner": "一覧の中の強調", "em": True},                          # 段落でない物は、強調 1 つでも残す
+    ]
+    full = "\n\n".join(c["inner"] for c in children[1:])
+    brief = "\n\n".join(c["inner"] for c in children[1:] if c["inner"] not in (fig, knob))
+    out = _drive(tmp_path, "ja", OP_PATH, [["open"], ["go"]], children=children)
+    g = V.ASK_PAGE_TEXT["ja"]
+    url = SITE + OP_PATH.lstrip("/")
+    assert out[1]["copied"] == _fill(V.ask_page_prompt("ja"), label="abs_image — 2D op", q=g["q"], url=url, note=full)
+    assert _sent(out[1]["href"]) == _fill(V.ask_page_prompt("ja"), label="abs_image — 2D op", q=g["q"], url=url, note=brief)
+    assert fig in full and fig not in brief and "使い方\n\n画素値の絶対値を取る。" in brief
