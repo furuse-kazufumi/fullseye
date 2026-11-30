@@ -1,0 +1,15 @@
+Microscopy particle sizing
+
+Compendial Microscopy Particle Sizing — Keep Border and Overlap Decisions, Three Bases, and Calibration Provenance
+
+Counting clipped or overlapping objects as one changes a microscopy size distribution. Synthetic truth shows a largest error of 0.165 px. Acceptance reasons and three bases remain with calibration provenance.
+
+Description: A stage micrometer, isolated circles and ellipses, low contrast, overlaps and clipped borders are put in one synthetic image and compared with planted truth. The largest area-equivalent-diameter error for isolated particles is 0.165 px; one border particle is excluded with its reason and two split overlap particles are recorded. Number- and volume-weighted D50 are separate series, 17.428 and 18.064 µm, and are not treated as laser-diffraction results. A scale of 0.500000 ± 0.002500 µm/px propagates to diameters and quantiles; the calibration record and particle table SHA-256 are retained.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_compendial_particle_microscopy.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_compendial_particle_microscopy.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_compendial_particle_microscopy.py
+
+---
+This is the description of the exhibit "Microscopy particle sizing" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-compendial-particle-microscopy).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,13 @@
+Dehazing
+
+Removing Haze — Ground Truth From the Scattering Model, Transmission and Airlight Scored Apart
+
+Description: A hazy image built from depth, airlight and extinction so that the true transmission and the true scene are both known, then dehazed and scored. The overall +4.04 dB hides a -1.49 dB degradation of the near field covered by +4.03 dB mid and +11.28 dB far. Above 782 m visibility dehazing does harm, and adding noise raises PSNR (an accidental cancellation).
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_dehazing.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dehazing.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_dehazing.py
+
+---
+This is the description of the exhibit "Dehazing" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-dehazing).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

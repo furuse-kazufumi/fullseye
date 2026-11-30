@@ -1,0 +1,13 @@
+ホワイトバランス
+
+色恒常性(ホワイトバランス)―― 「効く手法」は無い、あるのは効く条件だけ
+
+説明: 24 枚の既知分光反射率と既知光源から線形 RGB を合成し、光源推定の回復角度誤差を測った図。白パッチ法は 11 光源の中央値 1.06 度で最良だが、いちばん明るい 1 枚を外すと 8.45 度、露出 3 倍で 43 % を飽和させると 13.61 度で「何もしない」と一致。真の光源で対角補正しても 2500 K では ΔE00 平均 5.07 が残る。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_white_balance.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_white_balance.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_white_balance.py
+
+---
+これは Fullseye の ViEW2026 の展示「ホワイトバランス」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-white-balance)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

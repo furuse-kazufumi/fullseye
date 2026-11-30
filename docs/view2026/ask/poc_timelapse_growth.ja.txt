@@ -1,0 +1,13 @@
+成長のタイムラプス
+
+成長のタイムラプスを時空間の連結成分として測る
+
+説明: 広がって合体するコロニーの動画を (t, y, x) の体積として 3-D 連結成分で読んだ図。画素が面積を持つせいで合体は早く見え(組 0-1 で -1.16 フレーム)、フレーム格子への丸めは遅らせる(+0.94) ―― 逆向きなので合計は小さく見える。`vol_label` の既定 26 近傍は、隙間 0.92 のニアミスを合体させた。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_timelapse_growth.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_timelapse_growth.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_timelapse_growth.py
+
+---
+これは Fullseye の ViEW2026 の展示「成長のタイムラプス」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-timelapse-growth)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

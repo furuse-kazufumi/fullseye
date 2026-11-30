@@ -1,0 +1,11 @@
+相関 −0.74 の可視と赤外の基板像を、相互情報量は 0.170 px で合わせる
+
+説明: 寸法表の基板を、可視の反射率と赤外の放射 εT⁴ + (1−ε)T_amb⁴ の 2 通りに撮った。銅は可視で 0.80 と明るく、赤外では放射率 0.07 で暗い。IC は可視 0.07、赤外では放射率 0.95・352 K で明るい。真の位置での相関係数は −0.7435 で、明るさの対応が単調でない。register_mi(正規化相互情報量、アフィン)は真のアフィンを 4 隅誤差 0.170 px で取り戻した。register_ecc は相関の 2 次近似の分母が −557 になって拒否し、合ったふりをしない。位相相関の aoi.register_image は residual 2.12 で consistent=False。初期のずれごとの MI の成功率(8 方向、4 隅誤差 < 0.5 px)は 2・4 px で 1.000、8 px で 0.875、16 px で 0.625。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_multimodal_mi_registration.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_multimodal_mi_registration.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_multimodal_mi_registration.py
+
+---
+これは Fullseye の ViEW2026 の展示「相関 −0.74 の可視と赤外の基板像を、相互情報量は 0.170 px で合わせる」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-multimodal-mi-registration)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -13,7 +13,7 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 # Fullseye — ViEW2026
 
-**발표: 2026년 12월 3일(목) 14:40–15:50(일본 시간), 인터랙티브 세션 2, IS2-19**(파시피코 요코하마 아넥스 홀)
+**발표: 2026년 12월 3일(목) 14:40–15:50(일본 시간), 인터랙티브 세션 2, IS2-19**(파시피코 요코하마 아넥스 홀) · [포스터(9장을 한 장에 배열한 PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [이미지](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 <div class="vintro"><img src="../thumbs/fullseye_intro.jpg" alt="하나의 3차원 장면에서 그림·깊이·법선·그림자·가장자리를 꺼내 처리한 그림" width="640" height="468"><div class="vt"><p>Fullseye는 영상 검사·3차원 계측·물리 시뮬레이션의 기반입니다. 타입을 가진 고전 영상 처리 연산자와 광학 설계 등 센싱을 포함한 물리 시뮬레이션을 MCP와 RAG로 AI에 넘겨, 과제마다 조합을 생각하게 하고, 타입 정합성과, 물리·촬상 시뮬레이션이 만든 참값에 비춘 평가로 확인하면서 대화형으로 과제를 풉니다. 오픈 소스(Apache-2.0).</p><p>C/C++에서도 호출할 수 있습니다(프리뷰): 805개 op를 C 함수로 호출하는 개발용 SDK(pybind11로 Python을 임베드하는 방식이며, Fullseye가 설치된 Python 환경을 지정해 사용). 설명 → <a href="https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md"><code>C_API.md</code></a></p></div></div>
 
@@ -73,28 +73,30 @@ li, p, code { overflow-wrap: anywhere; }
 }
 </style>
 
+<a id="videos"></a>
 ## 동영상으로 보기
 
 <div class="vg vyt">
-<a class="vyt-link" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Unitree Go2、深度で足場を選んで 5 段の山道に挑む" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Unitree Go2、深度で足場を選んで 5 段の山道に挑む <em>(ja)</em><br><small>4:59 · YouTube에서 보기</small></span></a>
-<a class="vyt-link" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye) <em>(ja)</em><br><small>11:06 · YouTube에서 보기</small></span></a>
-<a class="vyt-link" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る" loading="lazy" width="320" height="320"><b>&#9654;</b><span>いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る <em>(ja)</em><br><small>9:40 · YouTube에서 보기</small></span></a>
-<a class="vyt-link" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで) <em>(ja)</em><br><small>3:51 · YouTube에서 보기</small></span></a>
-<a class="vyt-link" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ) <em>(ja)</em><br><small>1:35 · YouTube에서 보기</small></span></a>
-<a class="vyt-link" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth<br><small>7:19 · YouTube에서 보기</small></span></a>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Unitree Go2、深度で足場を選んで 5 段の山道に挑む" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Unitree Go2、深度で足場を選んで 5 段の山道に挑む <em>(ja)</em><br><small>4:59 · YouTube에서 보기</small></span></a><button type="button" class="vq" data-ask="go2_trail_footholds" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: Go2가 깊이로 디딤점을 골라 5단계 산길에 도전한다">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye) <em>(ja)</em><br><small>11:06 · YouTube에서 보기</small></span></a><button type="button" class="vq" data-ask="g1_iroha_climb" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: G1이 지그재그 산길을 오른다">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る" loading="lazy" width="320" height="320"><b>&#9654;</b><span>いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る <em>(ja)</em><br><small>9:40 · YouTube에서 보기</small></span></a><button type="button" class="vq" data-ask="carla_iroha_haze" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 안개 속 헤어핀(CARLA)">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで) <em>(ja)</em><br><small>3:51 · YouTube에서 보기</small></span></a><button type="button" class="vq" data-ask="driving_evolution" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 부품을 더하기 전과 후(운전의 9 장)">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ) <em>(ja)</em><br><small>1:35 · YouTube에서 보기</small></span></a><button type="button" class="vq" data-ask="carla_ginza_perception" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 긴자의 차량 카메라로 신호·차량·거리 읽기(CARLA)">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth<br><small>7:19 · YouTube에서 보기</small></span></a><button type="button" class="vq" data-ask="inspection_poc_reel" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 검사 장치 9종 PoC 실연">?</button></div>
 </div>
 
 <p><a href="https://www.youtube.com/@puruyan" target="_blank" rel="noopener">채널 보기</a></p>
 
+<a id="viewers"></a>
 ## 직접 만져 보기
 
 논문의 그림을 직접 움직여 확인할 수 있습니다(스마트폰에서도 동작합니다). 탭으로 방법을 바꾸고, 3-D는 드래그로 돌려 볼 수 있습니다.
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_cad_scan_deviation.html?lang=ko"><img src="../thumbs/poc_cad_scan_deviation.jpg" alt="CAD와 실측 점군의 편차 검사" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_cad_scan_deviation.html?lang=ko">CAD와 실측 점군의 편차 검사</a></div><p>정합이 결함을 흡수해, 참값이 1.2 µm인 부품에 존재하지 않는 121 µm의 오목이 나타납니다.</p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_cad_scan_deviation.html?lang=ko"><img src="../thumbs/poc_cad_scan_deviation.jpg" alt="CAD와 실측 점군의 편차 검사" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_cad_scan_deviation.html?lang=ko">CAD와 실측 점군의 편차 검사</a></div><p>정합이 결함을 흡수해, 참값이 1.2 µm인 부품에 존재하지 않는 121 µm의 오목이 나타납니다. <button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: CAD와 실측 점군의 편차 검사">?</button></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_photoelasticity.html?lang=ko"><img src="../thumbs/poc_photoelasticity.jpg" alt="광탄성 응력" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_photoelasticity.html?lang=ko">광탄성 응력</a></div><p>검광자를 돌리면 광탄성 무늬가 움직이고 원판 안의 평균 명암이 바뀐다(0–135° 범위)</p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_photoelasticity.html?lang=ko"><img src="../thumbs/poc_photoelasticity.jpg" alt="광탄성 응력" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_photoelasticity.html?lang=ko">광탄성 응력</a></div><p>검광자를 돌리면 광탄성 무늬가 움직이고 원판 안의 평균 명암이 바뀐다(0–135° 범위) <button type="button" class="vq" data-ask="poc_photoelasticity" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 광탄성 응력">?</button></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_polarization_specular.html?lang=ko"><img src="../thumbs/poc_polarization_specular.jpg" alt="편광 정반사 제거" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_polarization_specular.html?lang=ko">편광 정반사 제거</a></div><p>편광으로 정반사를 걷어 낼 수 있다. 남는 반사는 입사각에 따라 바뀌며 브루스터각 부근에서 가장 작다(스윕은 합성 줄무늬 장면)</p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_polarization_specular.html?lang=ko"><img src="../thumbs/poc_polarization_specular.jpg" alt="편광 정반사 제거" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_polarization_specular.html?lang=ko">편광 정반사 제거</a></div><p>편광으로 정반사를 걷어 낼 수 있다. 남는 반사는 입사각에 따라 바뀌며 브루스터각 부근에서 가장 작다(스윕은 합성 줄무늬 장면) <button type="button" class="vq" data-ask="poc_polarization_specular" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 편광 정반사 제거">?</button></p></div></div>
 
 ## 주요 전시
 
@@ -203,6 +205,7 @@ python examples/poc_focus_stacking.py
 - **저자**: Kazufumi Furuse(개인 연구자)
 - **발표**: ViEW2026 비전 기술 실용 워크숍
 - **논문 PDF**: [日本語](../paper/101.pdf) · [English](../paper/101_en.pdf) · [简体中文](../paper/101_zh.pdf)
+- [포스터(9장을 한 장에 배열한 PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [이미지](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 **초록(일본어에서 번역)**: 영상 검사·3차원 계측 처리를 입출력 데이터 타입을 선언한 연산자의 연쇄로 구성하고, 물리·촬상 시뮬레이션으로 만든 참값에 대해 정량 평가하며, 처리 절차·평가·실패 조건을 기록해 재사용할 수 있는 오픈 소스 기반 Fullseye를 제안한다. 약 3,000개의 타입 연산자, 타입 불일치를 실행 전에 거부하는 검사, 다국어 연산자 검색(RAG), 참값을 갖춘 200개 이상의 실증 프로그램으로 이루어지며, 대표 사례의 정량 평가와 합성·실측·실기 검증 단계의 구분에 대해 보고한다.
 
@@ -219,7 +222,7 @@ body{padding-bottom:72px}
 .vask-p [hidden]{display:none}
 .vask-p textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
 .vask-p .vask-c{padding:6px 8px;border-radius:6px;background:#f6f8fa}
-.vask-c button{float:right;width:22px;height:22px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
+.vask-c button{float:right;width:24px;height:24px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
 .vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
@@ -232,15 +235,18 @@ body{padding-bottom:72px}
 .vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
 .vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
 .vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+.vcell{position:relative}
+.vcell>.vq{position:absolute;left:5px;top:5px;margin:0;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+.vcell>.vq::after{left:-5px;top:-5px;right:-11px;bottom:-11px}
 @media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="이미지 처리 라이브러리 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)로 다음 과제를 어떻게 풀 수 있는지 알려 주세요.&#10;과제: {q}&#10;&#10;용도별 색인 https://furuse.work/CAPABILITIES.en.html 과 연산자 색인 https://furuse.work/ops/INDEX.ko.html 을 읽고, 거기에 적힌 내용만을 근거로 (1) 사용할 연산자 조합과 순서, (2) 한계와 주의점, (3) 참고한 페이지의 URL을 답해 주세요. 문서에 없는 내용은 &#x27;문서에 없음&#x27;이라고 답하고, 연산자 이름을 지어내지 마세요. 한국어로 답해 주세요. 이 페이지들을 열 수 없고 아래에 색인 사본도 없다면, 추측하지 말고 &#x27;페이지를 읽을 수 없음&#x27;이라고 답해 주세요." data-empty="먼저 상담할 내용을 적어 주세요." data-copied="상담 문장을 복사했습니다. 열린 AI에 질문이 들어 있지 않거나 AI가 페이지를 읽을 수 없다고 답하면 붙여 넣으세요." data-failed="복사하지 못했습니다. 아래 문장을 선택해 복사하세요." data-poc-prompt="이미지 처리 라이브러리 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)의 전시 &#x27;{label}&#x27;에 대해 알려 주세요.&#10;질문: {q}&#10;&#10;이 전시에 대한 프로젝트의 공식 설명(전시 대장의 글)을 아래에 붙입니다(영문, 전문: {url}).&#10;---&#10;{note}&#10;---&#10;이 설명과 설명 안의 링크에 적힌 내용만을 근거로 답해 주세요. 설명에 없는 내용은 &#x27;설명에 없음&#x27;이라고 답하고, 숫자나 연산자 이름을 지어내지 마세요. 비전문가도 이해할 수 있는 말로, 한국어로 답해 주세요." data-poc-q="이 전시는 무엇을 하고, 무엇을 알 수 있습니까? 한계도 알려 주세요." data-poc-ph="예: 이 방법의 한계는? 다른 재료에도 쓸 수 있나?" data-poc-none="(설명 전문은 위 URL에 있습니다)" data-index="아래는 용도별 색인의 사본입니다(영문, 한 줄에 한 항목: 사용할 연산자 순서 / 예제 스크립트). 위 URL을 열 수 없다면 이 사본만을 근거로 답해 주세요." data-poc-cut="(설명은 여기서 잘렸습니다. 나머지는 위 URL의 전문에 있습니다)" data-wait="설명을 불러오는 중입니다. 잠시 후 다시 눌러 주세요." data-nonote="설명을 불러오지 못했습니다. 상담 문장에는 설명의 URL만 들어 있습니다.">
+<details class="vask" id="vask" data-prompt="이미지 처리 라이브러리 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)로 다음 과제를 어떻게 풀 수 있는지 알려 주세요.&#10;과제: {q}&#10;&#10;용도별 색인 https://furuse.work/CAPABILITIES.en.html 과 연산자 색인 https://furuse.work/ops/INDEX.ko.html 을 읽고, 거기에 적힌 내용만을 근거로 (1) 사용할 연산자 조합과 순서, (2) 한계와 주의점, (3) 참고한 페이지의 URL을 답해 주세요. 문서에 없는 내용은 &#x27;문서에 없음&#x27;이라고 답하고, 연산자 이름을 지어내지 마세요. 한국어로 답해 주세요. 이 페이지들을 열 수 없고 아래에 색인 사본도 없다면, 추측하지 말고 &#x27;페이지를 읽을 수 없음&#x27;이라고 답해 주세요." data-empty="먼저 상담할 내용을 적어 주세요." data-copied="상담 문장을 복사했습니다. 열린 AI에 질문이 들어 있지 않거나 AI가 페이지를 읽을 수 없다고 답하면 붙여 넣으세요." data-failed="복사하지 못했습니다. 아래 문장을 선택해 복사하세요." data-poc-prompt="이미지 처리 라이브러리 Fullseye(https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)의 전시 &#x27;{label}&#x27;에 대해 알려 주세요.&#10;질문: {q}&#10;&#10;이 전시에 대한 프로젝트의 공식 설명(전시 대장의 글)을 아래에 붙입니다(영문, 전문: {url}).&#10;---&#10;{note}&#10;---&#10;이 설명과 설명 안의 링크에 적힌 내용만을 근거로 답해 주세요. 설명에 없는 내용은 &#x27;설명에 없음&#x27;이라고 답하고, 숫자나 연산자 이름을 지어내지 마세요. 비전문가도 이해할 수 있는 말로, 한국어로 답해 주세요." data-poc-q="이 전시는 무엇을 하고, 무엇을 알 수 있습니까? 한계도 알려 주세요." data-poc-ph="예: 이 방법의 한계는? 다른 재료에도 쓸 수 있나?" data-poc-none="(설명 전문은 위 URL에 있습니다)" data-index="아래는 용도별 색인의 사본입니다(영문, 한 줄에 한 항목: 사용할 연산자 순서 / 예제 스크립트). 위 URL을 열 수 없다면 이 사본만을 근거로 답해 주세요." data-poc-cut="(설명은 여기서 잘렸습니다. 나머지는 위 URL의 전문에 있습니다)" data-wait="설명을 불러오는 중입니다. 잠시 후 다시 눌러 주세요." data-nonote="설명을 불러오지 못했습니다. 상담 문장에는 설명의 URL만 들어 있습니다." data-unknown="해당 전시의 설명을 찾지 못했습니다. 과제를 적어 상담할 수 있습니다.">
 <summary title="AI에게 상담하기" aria-label="AI에게 상담하기"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>AI에게 상담하기</b></p>
 <p id="vask-lead">하고 싶은 검사나 계측을 적으면, 사용 중인 AI(Perplexity, ChatGPT 등)가 Fullseye 문서를 읽고 연산자 조합을 답합니다.</p>
-<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="전시 지정 해제" aria-label="전시 지정 해제">&#215;</button><b id="vask-poc-name"></b><br>이 전시에 대해 사용 중인 AI에게 물을 수 있습니다. 비워 두면 개요를 묻습니다.</p>
+<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="전시 지정 해제" aria-label="전시 지정 해제">&#215;</button><b id="vask-poc-name"></b><br><span id="vask-poc-lead">이 전시에 대해 사용 중인 AI에게 물을 수 있습니다. 비워 두면 개요를 묻습니다.</span></p>
 <textarea id="vask-q" rows="3" maxlength="300" placeholder="예: 광택 있는 금속 부품의 가는 흠집을 찾고 싶다" aria-label="상담할 과제"></textarea>
 <p class="vask-k" id="vask-ai-label">어느 AI에게 물을까요</p>
 <div class="vask-s" role="radiogroup" aria-labelledby="vask-ai-label"><label><input type="radio" name="vask-ai" value="pplx" checked> Perplexity</label><label><input type="radio" name="vask-ai" value="gpt"> ChatGPT</label><label><input type="radio" name="vask-ai" value="claude"> Claude</label></div>
@@ -261,7 +267,23 @@ body{padding-bottom:72px}
   var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
   var NOTES = "../ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "en";
   var URL_Q = 150, POC_Q = 100, ROOM = 5200;
-  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false;
+  var POC_L = 1300;
+  var WAIT_MS = 6000;
+  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false, opener = null;
+  var pocLead = document.getElementById("vask-poc-lead"), POC_LEAD = pocLead ? pocLead.textContent : "";
+  var POC_X = pocX ? pocX.getAttribute("title") || "" : "", cleared = false, PAGE_MAX = 12000, pageMemo;
+  // Under /ops/ (only the box made for those pages carries data-page-prompt): a help page or a guide is asked about as a page;
+  // the index of one family is named in the general question; the top index is the general question as it is.
+  var where = (function () {
+    var path = typeof location !== "undefined" && location.pathname ? location.pathname : "";
+    var m = /\/ops\/(?:(.*)\/)?([^\/]+?)(?:\.html)?$/.exec(path);
+    if (!m || !box.getAttribute("data-page-prompt")) { return {}; }
+    var url = "https://furuse.work/" + path.replace(/^\/+/, "");
+    if (/^INDEX(\.[a-z]+)?$/.test(m[2])) { return m[1] ? {index: true, here: url} : {index: true}; }
+    return {page: url};
+  })();
+  // On an index, say where one operator is asked about: on that operator's own help page.
+  if (where.index && lead && box.getAttribute("data-tip")) { lead.textContent = (lead.textContent || "") + box.getAttribute("data-tip"); }
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
@@ -271,8 +293,15 @@ body{padding-bottom:72px}
   function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
   function load(name) {
     if (typeof fetch !== "function") { return Promise.resolve(""); }
-    return fetch(NOTES + name + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
-      .then(function (s) { return s; }, function () { return ""; });
+    // Give up after a few seconds: a stalled venue network must not leave the visitor waiting. Then the question goes without the description.
+    return new Promise(function (resolve) {
+      var done = false, ctl = typeof AbortController === "function" ? new AbortController() : null;
+      var timer = setTimeout(function () { finish(""); if (ctl) { ctl.abort(); } }, WAIT_MS);
+      function finish(s) { if (!done) { done = true; clearTimeout(timer); resolve(s); } }
+      fetch(NOTES + name + "." + NOTE_LANG + ".txt", ctl ? {signal: ctl.signal} : undefined)
+        .then(function (r) { return r.ok ? r.text() : ""; })
+        .then(function (s) { finish(s.replace(/\r\n/g, "\n")); }, function () { finish(""); });
+    });
   }
   function wantIndex() {
     if (wanted) { return; }
@@ -286,12 +315,21 @@ body{padding-bottom:72px}
     if (!poc) {
       if (!t) { return ""; }
       var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+      // On the index of one family, name that index too.
+      if (where.here) { g += (box.getAttribute("data-here") || "").replace("{url}", function () { return where.here; }); }
       return !forUrl && INDEX ? g + "\n\n" + box.getAttribute("data-index") + "\n" + INDEX : g;
     }
-    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
-    var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
+    // An exhibit and a page (a help page or a guide under /ops/) are asked about the same way, each with its own wording.
+    var P = poc.page ? "data-page-" : "data-poc-";
+    var tpl = box.getAttribute(P + "prompt"), note = (forUrl && poc.brief) || poc.note || box.getAttribute(P + "none"), lab = poc.label;
+    // A very long title alone can overflow the link (a tile title may run past 200 characters): shorten it in the link only.
+    if (forUrl && size(lab) > POC_L) {
+      while (lab.length > 8 && size(lab) > POC_L) { lab = lab.slice(0, lab.length - 8); }
+      lab = lab.replace(/[\uD800-\uDBFF]$/, "") + "\u2026";
+    }
+    var v = {label: lab, q: t || box.getAttribute(P + "q"), url: poc.url, note: note};
     var s = fill(tpl, v), lo = 0, hi = note.length, mid, part, at;
-    var cut = "\n" + (box.getAttribute("data-poc-cut") || "\u2026");
+    var cut = "\n" + (box.getAttribute(P + "cut") || "\u2026");
     if (!forUrl || size(s) <= ROOM) { return s; }
     while (lo < hi) {
       mid = (lo + hi + 1) >> 1;
@@ -341,7 +379,13 @@ body{padding-bottom:72px}
     if (pocRow) { pocRow.hidden = !p; }
     if (lead) { lead.hidden = !!p; }
     if (pocName) { pocName.textContent = p ? p.label : ""; }
-    q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
+    q.setAttribute("placeholder", p ? (box.getAttribute((p.page ? "data-page-" : "data-poc-") + "ph") || PH) : PH);
+    // The line under the name and the "x" say what is chosen: an exhibit, or (under /ops/) this page.
+    if (pocLead) { pocLead.textContent = p && p.page ? (box.getAttribute("data-page-lead") || POC_LEAD) : POC_LEAD; }
+    if (pocX && POC_X) {
+      var x = p && p.page ? (box.getAttribute("data-page-clear") || POC_X) : POC_X;
+      pocX.setAttribute("title", x); pocX.setAttribute("aria-label", x);
+    }
     say(""); out.hidden = true; go.href = chosen()[0];
     if (!p && box.open) { wantIndex(); }
   }
@@ -355,30 +399,140 @@ body{padding-bottom:72px}
     go.href = row[1] ? row[1] + enc(text(true)) : row[0];
     copy(s);
   });
-  if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
-  document.addEventListener("click", function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest("button.vq") : null;
-    if (!b) { return; }
-    var id = b.getAttribute("data-ask") || "";
-    if (!/^[a-z0-9_]+$/.test(id)) { return; }
-    var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
-    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+  if (pocX) { pocX.addEventListener("click", function () { cleared = true; setPoc(null); q.focus(); }); }
+  function named(e) {
+    // The accessible name is "<caption>: <name>" and the tooltip is the caption: what is left is the exhibit's name.
+    var tip = e.getAttribute("title") || "", name = e.getAttribute("aria-label") || "";
+    return tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "";
+  }
+  // An exhibit id: 1 to 64 characters of [a-z0-9_], and not the name of the index copy (that file is not an exhibit).
+  function okId(id) { return /^[a-z0-9_]{1,64}$/.test(id) && id !== "capabilities"; }
+  function openFor(id, label, from) {
+    if (!okId(id)) { return; }
+    // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
+    var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    opener = from || null;
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
       p.note = s.split("\n---\n")[0].trim();
       p.loading = false;
+      if (!p.named) {
+        // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back
+        // (unknown or withdrawn id, offline, timed out): go back to the general question and say so.
+        if (!p.note) { if (poc === p) { setPoc(null); say("unknown"); } return; }
+        // Otherwise the name is the first line of the description.
+        p.label = p.note.split("\n")[0].trim();
+        if (poc === p && pocName) { pocName.textContent = p.label; }
+      }
       if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
     });
+  }
+  function pageText() {
+    // The text of the page as the visitor sees it. Left out: the site title the layout puts first, the footer, scripts.
+    var root = document.querySelector ? document.querySelector(".markdown-body") : null, parts = [], main = [], label = "", i, c, s, em;
+    if (!root || !root.children) { return null; }
+    var h1s = root.querySelectorAll ? root.querySelectorAll("h1").length : 0;
+    for (i = 0; i < root.children.length; i++) {
+      c = root.children[i];
+      if ((i === 0 && c.tagName === "H1" && h1s > 1) || /(^|\s)footer(\s|$)/.test(c.className || "")
+          || c.tagName === "SCRIPT" || c.tagName === "STYLE") { continue; }
+      s = (typeof c.innerText === "string" ? c.innerText : c.textContent || "");
+      s = s.replace(/\r\n?/g, "\n").replace(/[ \t\u00a0]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+      if (!label && c.tagName === "H1") { label = s.replace(/\s+/g, " "); }
+      // A paragraph that is one emphasised note (the caption of a figure the assistant cannot see) is left out of the short version.
+      em = c.tagName === "P" && c.children && c.children.length === 1 && c.children[0].tagName === "EM"
+        && (c.children[0].textContent || "").replace(/\s+/g, "").length >= s.replace(/\s+/g, "").length;
+      if (s) { parts.push(s); if (!em) { main.push(s); } }
+    }
+    return {label: label, note: parts.join("\n\n"), brief: main.join("\n\n")};
+  }
+  function capped(note) {
+    // A long guide: paste the head only, cut at the end of a line or a sentence, and say that it was cut.
+    if (note.length <= PAGE_MAX) { return note; }
+    var part = note.slice(0, PAGE_MAX).replace(/[\uD800-\uDBFF]$/, "");
+    var at = Math.max(part.lastIndexOf("\n"), part.lastIndexOf("\u3002"), part.lastIndexOf(". "));
+    if (at > PAGE_MAX / 2) { part = part.slice(0, at + 1); }
+    return part.replace(/\s+$/, "") + "\n" + (box.getAttribute("data-page-cut") || "\u2026");
+  }
+  function home() {
+    // What the box asks about when no exhibit is chosen: this page (a help page or a guide), unless the visitor dropped it with the "x".
+    if (!where.page || cleared) { return null; }
+    if (pageMemo === undefined) { pageMemo = pageText() || null; }
+    if (!pageMemo || !pageMemo.label || !pageMemo.note) { return null; }
+    var p = {id: "", label: pageMemo.label, named: true, note: capped(pageMemo.note), loading: false, url: where.page, page: true};
+    // The link has room for the head of the text only: it carries the short version (without the figure notes).
+    // The copied question carries everything.
+    if (pageMemo.brief && pageMemo.brief !== pageMemo.note) { p.brief = capped(pageMemo.brief); }
+    return p;
+  }
+  function openGeneral(from) {
+    opener = from || null;
+    setPoc(home());
+    box.open = true;
+    q.focus();
+    if (!poc) { wantIndex(); }
+  }
+  function askOf(href) {
+    // "...?ask=<id>" asks about one exhibit, a bare "...?ask" opens the box. Anything else is not ours.
+    var m = /[?&]ask(?:=([a-z0-9_]*))?(?:[&#]|$)/.exec(href || "");
+    return m ? {id: m[1] || ""} : null;
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target : null;
+    if (!t) { return; }
+    var b = t.closest("button.vq"), a = b ? null : t.closest("a[href]");
+    if (b) {
+      var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
+      // A tile or a video has no card heading: take the name from the button itself.
+      openFor(b.getAttribute("data-ask") || "", head ? head.textContent.replace(/\s+/g, " ").trim() : named(b), b);
+      return;
+    }
+    // A "?" written as a plain link works where scripts do not run (GitHub, PyPI, articles). On this site it opens the box in place.
+    var k = a ? askOf(a.getAttribute("href")) : null;
+    // An id this box would not open is left to the browser, like any other link. So is a click meant for a new tab or window.
+    if (!k || (k.id && !okId(k.id)) || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) { return; }
+    ev.preventDefault();
+    if (k.id) { openFor(k.id, named(a), a); } else { openGeneral(a); }
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
-  box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
+  box.addEventListener("toggle", function () {
+    // Closing the box forgets the "x": the next opening starts from this page again (under /ops/).
+    if (!box.open) { cleared = false; return; }
+    q.focus();
+    if (!poc) { var h = home(); if (h) { setPoc(h); } }
+    if (!poc) { wantIndex(); }
+  });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || !box.open) { return; }
     box.open = false;
-    var s = box.querySelector("summary");
+    // Go back to the "?" that opened the box. The box sits at the end of the page: focusing its own button would strand a keyboard user there.
+    var s = opener && opener.focus && opener.isConnected !== false ? opener : box.querySelector("summary");
+    opener = null;
     if (s && s.focus) { s.focus(); }
   });
+  var own = box.querySelector("summary");
+  if (own && own.addEventListener) {
+    own.addEventListener("click", function () {
+      opener = null;
+      // Under /ops/: choose the page before the box opens, so that its first frame already shows it ("toggle" arrives a moment later).
+      if (!box.open && !poc) { var h = home(); if (h) { setPoc(h); } }
+    });
+  }
+  // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
+  (function () {
+    var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");
+    if (!k || (k.id && !okId(k.id))) { return; }
+    // Handled once: take "ask" out of the address, so that a reload does not open the box again. Other parameters and the fragment stay.
+    if (typeof history !== "undefined" && history.replaceState) {
+      var rest = location.search.slice(1).split("&").filter(function (x) { return x && !/^ask(=|$)/.test(x); }).join("&");
+      try { history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + (location.hash || "")); } catch (e) {}
+    }
+    if (!k.id) { openGeneral(null); return; }
+    var b = document.querySelector ? document.querySelector('button.vq[data-ask="' + k.id + '"]') : null;
+    if (b && b.scrollIntoView) { b.scrollIntoView({block: "center"}); }
+    if (b && b.click) { b.click(); } else { openFor(k.id, "", null); }
+  })();
 })();
 </script>

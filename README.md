@@ -14,6 +14,13 @@ operators in the machine-readable index, `docs/OP_INDEX.json`: 947 single-input 
 17 n-ary + 2,889 in the typed ledgers, each with a per-operator note), the family guides, and the
 release notes.
 
+**Ask an AI: [![?](https://furuse.work/assets/img/ask.svg) which operators fit your problem](https://furuse.work/README.en.html?ask)** —
+opens a question box on the documentation site. It builds a prompt for your own assistant
+(Perplexity, ChatGPT or Claude) that points at the operator index and pastes Fullseye's own
+descriptions; what you type goes only to the assistant you pick. Each PoC that has a published
+description carries its own small **?** in the [picture gallery](https://furuse.work/view2026/en/more.html)
+and on the [documentation front page](https://furuse.work/README.en.html); it asks about that PoC.
+
 **What it can do: [CAPABILITIES.en.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/CAPABILITIES.en.md)** — an index organised by
 *what you want to do*, every entry tied to operators that exist and an example that runs.
 **What the PoCs hardened: [HARDENING.en.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/HARDENING.en.md)** — the ledger of defects

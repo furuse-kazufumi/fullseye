@@ -1,0 +1,13 @@
+顔料の層を分離
+
+多波長で層を剥がす ―― 下絵・地塗り・上塗り・褪色を、真値を握ったまま分離する
+
+説明: 地塗り・下絵・上塗り・褪色を重ねた分光キューブを合成し、層を分離した図。可視だけを 16 バンドに割っても RGB と同じ(再現率 0.118 対 0.119)で、勝ったのは近赤外を入れたこと。同じ検出器が群青で AUC 1.000、アズライトで 0.630、剥落部で 0.013 ―― 平均すると全部消える。褪色前の色の復元は ΔE00 16.79 → 16.46 で、ゼロ点にほぼ勝てなかった。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_pigment_unmixing.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_pigment_unmixing.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_pigment_unmixing.py
+
+---
+これは Fullseye の ViEW2026 の展示「顔料の層を分離」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-pigment-unmixing)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,13 @@
+絵画のひび割れ網
+
+絵画のひび割れ網 ―― 3 指標のうち撮影条件で壊れるのは分岐次数だけ
+
+説明: ボロノイ網を閉形式で描き、乾燥ひび(セル小・蛇行)と経年ひび(セル大・格子的)の 2 種に色斑・光沢むら・斜光・ぼけ・雑音を足して、リッジ op → 骨格 → 分岐点の op 列で網を測った。真値でセル径 18.0 vs 45.2 px、直線度 0.960 vs 1.000、次数 4 割合 0.20 vs 0.83 と 3 指標とも 2 種を分けるが、経年型の次数 4 割合は質感で 0.87 → 0.64、斜光で 0.70 と乾燥側へ動き、セル径と直線度は動かない。予想した崖は 2 つとも来なかった: 幅 0.15 px でも再現率 0.696、質感 c = 0.64 でも偽陽性 0.382。斜光は幅を +0.37 px 片側に太らせ、中心線を光源側へ 0.75 px 寄せる。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_fresco_craquelure.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_fresco_craquelure.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_fresco_craquelure.py
+
+---
+これは Fullseye の ViEW2026 の展示「絵画のひび割れ網」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-fresco-craquelure)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

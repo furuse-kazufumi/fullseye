@@ -1,0 +1,15 @@
+Modal ID from video
+
+Modal identification from video — frequency survives to the end, damping lies first
+
+A correct vibration frequency in video does not ensure correct damping. Noise and lighting flicker were added to a freely decaying cantilever; modal frequencies stayed within 0.06 Hz. At low amplitude, damping fails before frequency and varies with the estimator used on the same time series.
+
+Description: A cantilever beam (closed-form Euler–Bernoulli modes) decaying freely in three modes is rendered into video with sensor noise, 100 Hz lighting flicker, camera shake and rolling shutter, then identified with phase-based displacement (phase_displacement) and PIV (piv_cross_correlate). All three natural frequencies come out within 0.06 Hz, but the damping ratio of mode 1 from the very same series is 0.0778 (half-power), 0.0188 (envelope) or 0.0181 (fit) against a true 0.02. Sweeping the amplitude from 0.02 to 2 px, the quantities break in the order f → ζ → MAC_2 → MAC_3: at 0.02 px the phase method still has f_1 within +0.030 Hz while ζ_1 is 0.23 of the truth. At 48.5 fps the flicker alias lands exactly on f_1 = 3.00 Hz; a single-pixel brightness zero-point cannot report ζ at all, while the phase method survives at 0.0191.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_beam_modal_video.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_beam_modal_video.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_beam_modal_video.py
+
+---
+This is the description of the exhibit "Modal ID from video" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-beam-modal-video).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

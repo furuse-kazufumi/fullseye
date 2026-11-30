@@ -1,0 +1,13 @@
+配管の減肉
+
+配管内面の減肉を展開図で測る ―― 軸を決めた分だけ、管底の腐食が消える
+
+説明: 合成の管に孔食・全周減肉・管底腐食・溶接ビード・楕円化・曲がりを既知の深さで仕込み、管内を走る距離センサの軸を意図的にずらして展開図を作りました。軸が 4.0 mm ずれるだけで腐食ゼロの真円の管の 44.8 % が減肉と判定され(中心のずれは振幅 e の 1 周期の正弦波になる、という幾何の予測との差は 1.84 ポイント)、偽の減肉体積は本物の孔食の 149.9 倍になります。1 周期を消せば偽物は消えますが、下水管でいちばん多い管底の腐食もその 79 % が同じ 1 周期に居るので検出率が 100.0 → 34.4 % へ落ち、軸の動きを物理どおり(直線とたわみ)に縛って初めて両方が残ります。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_pipe_wall_loss.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_pipe_wall_loss.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_pipe_wall_loss.py
+
+---
+これは Fullseye の ViEW2026 の展示「配管の減肉」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-pipe-wall-loss)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

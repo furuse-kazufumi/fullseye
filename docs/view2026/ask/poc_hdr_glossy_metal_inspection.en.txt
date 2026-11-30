@@ -1,0 +1,11 @@
+No Single Exposure Shows Both Scratches on Glossy Metal; HDR with a Measured Response Does
+
+Description: A scene with a 299 photons/ms background and a specular band peaking at 313755 photons/ms (a ratio of 1049) is captured by an EMVA 1288 sensor (η 0.6, K 0.1 DN/e⁻, 8 e⁻ dark noise, 8 bits, γ 2.2) at six exposures in steps of four. No single exposure shows both −20 % scratches at CNR ≥ 3; the best background-scratch CNR is 2.93. The Debevec and Robertson responses differ from the true inverse response by 0.115 and 0.072 rms in ln, and the radiance, after fitting one scale factor, has median errors of 11.8 and 9.5 %. HDR with a characterised response and exposure-time weights reaches CNR 4.96 and 3.86, better than any single frame. With hat weights the background scratch drops to 3.54, and with a self-calibrated Debevec response to 2.11, so for inspection the response should be measured per EMVA. Mertens exposure fusion gives 3.31 and 3.92. The simulated dynamic range is 48.6 dB for one frame (closed form 48.4) and 103.6 dB for six (103.6); the 62.5 dB the scene needs is beyond one frame. The scene is a radiance map drawn directly, not rendered from a BRDF.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_hdr_glossy_metal_inspection.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_hdr_glossy_metal_inspection.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_hdr_glossy_metal_inspection.py
+
+---
+This is the description of the exhibit "No Single Exposure Shows Both Scratches on Glossy Metal; HDR with a Measured Response Does" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-hdr-glossy-metal-inspection).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

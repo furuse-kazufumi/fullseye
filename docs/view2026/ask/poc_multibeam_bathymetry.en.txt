@@ -1,0 +1,13 @@
+Multibeam sonar
+
+Why the Seafloor Smiles — Sound-Speed Error Remaining on Outer Beams After Nadir Calibration
+
+Description: In multibeam echosounding, a wrong sound-speed profile bends a flat bottom. Using surface sound speed directly also shifts nadir by +0.670 m; after calibrating mean sound speed at nadir, nadir error is zero but −2.697 m remains at 65 degrees. IHO S-44 Order 1a TVU at 50 m is 0.8201 m. The pre-fix TVU breach attributed to layer spacing was actually an omitted first-layer Snell conversion; after preserving the ray parameter from the first layer, the midpoint iso-velocity approximation is −0.016 m with two layers at 65 degrees, converges at about second order, and is within TVU. In this synthetic model amplitude-peak bias grows on outer beams, consistent with an advantage of phase detection, but it does not establish the design history of real instruments. The truth-free check implemented here is overlap comparison between adjacent lines (2.697 m at the edge). Under upward refraction, beams beyond the critical angle disappear while the reachable 65-degree beam still has +5.919 m depth error. A constant-gradient fit reduces the maximum error by 77%, from 5.357 m to 1.253 m, but leaves a TVU-breaching residual and worsens nadir by +0.262 m.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_multibeam_bathymetry.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_multibeam_bathymetry.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_multibeam_bathymetry.py
+
+---
+This is the description of the exhibit "Multibeam sonar" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-multibeam-bathymetry).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

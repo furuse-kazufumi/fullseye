@@ -1,0 +1,13 @@
+Star astrometry
+
+To What Fraction of a Pixel Can a Star Be Located, and Where Is the Cliff?
+
+Description: Stars rendered from known celestial coordinates, located by four methods and compared with the Fisher-information bound. At S/N 298 the centroid (null) sits at 5.56x the bound and the background-subtracted centroid at 1.03x; no method beats the bound. At the faint end the null appears to beat it (0.2790 px versus 0.3471 px), but with a sensitivity of 0.038 it is merely returning the rounded initial guess.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_star_astrometry.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_star_astrometry.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_star_astrometry.py
+
+---
+This is the description of the exhibit "Star astrometry" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-star-astrometry).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

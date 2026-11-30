@@ -1,0 +1,15 @@
+星の測光精度
+
+何枚重ねると、星の明るさは何 % の精度で測れるか
+
+星野を重ねる枚数を増やしたとき、測光誤差が理論どおり減るかを知りたい。既知の明るさを持つ星野を重ね、開口測光の中央誤差が0.1616 %まで下がる過程を測った。図では理論どおりに改善し、宇宙線が入る条件では棄却平均が単純平均より真値に近い。
+
+説明: 指定どおりに置いた星野を N 枚重ね、開口測光の誤差が 1/√N で落ちるかを見た図。N = 1 → 16 で中央誤差 0.6350 % → 0.1616 %、8 通りすべてで理論から 4.6 % 以内。宇宙線 1 発で単純平均は +5.89 %、κ-σ なら +0.30 % ―― 棄却率は動かないので「棄却率が上がったから効いた」とは言えない。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_astro_photometry.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_astro_photometry.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_astro_photometry.py
+
+---
+これは Fullseye の ViEW2026 の展示「星の測光精度」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-astro-photometry)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

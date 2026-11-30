@@ -1,0 +1,15 @@
+左右非対称性
+
+左右非対称性を測る ―― 対称面は変形に引きずられる
+
+左右差を測るための基準面が、片側の変形そのものに引かれないかを確かめる必要がある。左右対称な頭蓋へ既知の膨らみを入れ、残差を最小にする面が2.92 mm動く条件を測った。最適化した対称面は膨らみ側へ寄り、報告すべき非対称量の一部を消してしまう。
+
+説明: 厳密に左右対称な合成頭蓋の片側に既知の膨らみを入れ、鏡映して重ねた図。完全対称な標本でも床は 0 にならず、点対点 1.33 mm → 点対面 0.030 mm → 近傍平滑 0.012 mm。残差を最小にする面は 6.33 mm の膨らみで 2.92 mm / 1.72 度引きずられ、非対称量の 46 % が消える。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_bilateral_asymmetry.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_bilateral_asymmetry.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_bilateral_asymmetry.py
+
+---
+これは Fullseye の ViEW2026 の展示「左右非対称性」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-bilateral-asymmetry)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

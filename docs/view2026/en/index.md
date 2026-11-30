@@ -13,7 +13,7 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 # Fullseye — ViEW2026
 
-**Presenting: Thu 3 Dec 2026, 14:40–15:50 JST, Interactive Session 2, IS2-19** (Pacifico Yokohama, Annex Hall)
+**Presenting: Thu 3 Dec 2026, 14:40–15:50 JST, Interactive Session 2, IS2-19** (Pacifico Yokohama, Annex Hall) · [Poster (9 sheets on one page, PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [image](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 <div class="vintro"><img src="../thumbs/fullseye_intro.jpg" alt="One 3-D scene turned into picture, depth, normals, shadow mask and edges, each processed further" width="640" height="468"><div class="vt"><p>Fullseye is a foundation for image inspection, 3-D measurement and physics simulation. It hands typed classic image-processing operators and physics simulation (including sensing such as optical design) to an AI through MCP and RAG, lets it work out a combination for each task, and solves the task interactively while checking type consistency and evaluating against ground truth that the physics and imaging simulation produces. Open source (Apache-2.0).</p><p>Also callable from C/C++ (preview): a development SDK that calls 805 op as C functions (it embeds Python with pybind11; use it by pointing it to a Python environment with Fullseye installed). Details → <a href="https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md"><code>C_API.md</code></a></p><p><a href="about.html">About Fullseye (reading)</a></p></div></div>
 
@@ -73,32 +73,34 @@ li, p, code { overflow-wrap: anywhere; }
 }
 </style>
 
+<a id="videos"></a>
 ## Watch the videos
 
 <div class="vg vyt">
-<a class="vyt-link" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Unitree Go2、深度で足場を選んで 5 段の山道に挑む" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Unitree Go2、深度で足場を選んで 5 段の山道に挑む <em>(ja)</em><br><small>4:59 · Watch on YouTube</small></span></a>
-<a class="vyt-link" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye) <em>(ja)</em><br><small>11:06 · Watch on YouTube</small></span></a>
-<a class="vyt-link" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る" loading="lazy" width="320" height="320"><b>&#9654;</b><span>いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る <em>(ja)</em><br><small>9:40 · Watch on YouTube</small></span></a>
-<a class="vyt-link" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで) <em>(ja)</em><br><small>3:51 · Watch on YouTube</small></span></a>
-<a class="vyt-link" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ) <em>(ja)</em><br><small>1:35 · Watch on YouTube</small></span></a>
-<a class="vyt-link" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth<br><small>7:19 · Watch on YouTube</small></span></a>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Unitree Go2、深度で足場を選んで 5 段の山道に挑む" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Unitree Go2、深度で足場を選んで 5 段の山道に挑む <em>(ja)</em><br><small>4:59 · Watch on YouTube</small></span></a><button type="button" class="vq" data-ask="go2_trail_footholds" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Go2 chooses footholds from depth on a 5-stage mountain trail">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>【シミュレーション】人型ロボット Unitree G1 が地形データの山道を歩いて登る(試作・MuJoCo・Fullseye) <em>(ja)</em><br><small>11:06 · Watch on YouTube</small></span></a><button type="button" class="vq" data-ask="g1_iroha_climb" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: G1 climbs a switchback mountain road">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る" loading="lazy" width="320" height="320"><b>&#9654;</b><span>いろは坂 第 2 便――森と霞の山道を、Fullseye のカメラと LiDAR だけで登って下る <em>(ja)</em><br><small>9:40 · Watch on YouTube</small></span></a><button type="button" class="vq" data-ask="carla_iroha_haze" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Hazy hairpins (CARLA)">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>自動運転の部品を、場面ごとに一つずつ足してきた —— Fullseye の 9 章(2-D から CARLA まで) <em>(ja)</em><br><small>3:51 · Watch on YouTube</small></span></a><button type="button" class="vq" data-ask="driving_evolution" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Before and after each driving part (9 chapters)">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ)" loading="lazy" width="320" height="320"><b>&#9654;</b><span>銀座・中央通りの車載カメラから Fullseye が信号・車・距離を読む — 青→黄→赤の順を守り、遠い灯は確かめてから(運転は CARLA、正解は採点だけ) <em>(ja)</em><br><small>1:35 · Watch on YouTube</small></span></a><button type="button" class="vq" data-ask="carla_ginza_perception" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Reading lights, cars and distance from a Ginza dashcam (CARLA)">?</button></div>
+<div class="vcell"><a class="vyt-link" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth" loading="lazy" width="320" height="320"><b>&#9654;</b><span>Fullseye ops and PoCs measure nine inspections, from polarisation to electron microscopy, vs truth<br><small>7:19 · Watch on YouTube</small></span></a><button type="button" class="vq" data-ask="inspection_poc_reel" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Nine inspection-device PoCs">?</button></div>
 </div>
 
 <p><a href="https://www.youtube.com/@puruyan" target="_blank" rel="noopener">Visit the channel</a></p>
 
+<a id="viewers"></a>
 ## Try it yourself
 
 Run the paper's figures yourself, on a phone too. Switch methods with the tabs and drag the 3-D views to rotate them.
 
-<div class="vc vv"><a class="vvi" href="../viewers/industrial_oct_anim3d.html?lang=en"><img src="../thumbs/poc_industrial_oct.jpg" alt="Layer structure in industrial OCT" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/industrial_oct_anim3d.html?lang=en">Layer structure in industrial OCT</a></div><p>Sweep through depth and explore a coating B-scan and its layer-thickness measurement. (4.0 MB)</p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/industrial_oct_anim3d.html?lang=en"><img src="../thumbs/poc_industrial_oct.jpg" alt="Layer structure in industrial OCT" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/industrial_oct_anim3d.html?lang=en">Layer structure in industrial OCT</a></div><p>Sweep through depth and explore a coating B-scan and its layer-thickness measurement. (4.0 MB) <button type="button" class="vq" data-ask="poc_industrial_oct" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Layer structure in industrial OCT">?</button></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/phase_measuring_deflectometry_anim3d.html?lang=en"><img src="../thumbs/poc_phase_measuring_deflectometry.jpg" alt="Surface shape by deflectometry" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/phase_measuring_deflectometry_anim3d.html?lang=en">Surface shape by deflectometry</a></div><p>Sweep the fringe phase and watch a surface dent invisible in a photograph emerge. (14.9 MB)</p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/phase_measuring_deflectometry_anim3d.html?lang=en"><img src="../thumbs/poc_phase_measuring_deflectometry.jpg" alt="Surface shape by deflectometry" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/phase_measuring_deflectometry_anim3d.html?lang=en">Surface shape by deflectometry</a></div><p>Sweep the fringe phase and watch a surface dent invisible in a photograph emerge. (14.9 MB) <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Surface shape by deflectometry">?</button></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_cad_scan_deviation.html?lang=en"><img src="../thumbs/poc_cad_scan_deviation.jpg" alt="CAD versus a scanned point cloud" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_cad_scan_deviation.html?lang=en">CAD versus a scanned point cloud</a></div><p>Alignment absorbs defects: a part whose true value is 1.2 µm shows a 121 µm dent that does not exist.</p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_cad_scan_deviation.html?lang=en"><img src="../thumbs/poc_cad_scan_deviation.jpg" alt="CAD versus a scanned point cloud" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_cad_scan_deviation.html?lang=en">CAD versus a scanned point cloud</a></div><p>Alignment absorbs defects: a part whose true value is 1.2 µm shows a 121 µm dent that does not exist. <button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: CAD versus a scanned point cloud">?</button></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_photoelasticity.html?lang=en"><img src="../thumbs/poc_photoelasticity.jpg" alt="Photoelasticity" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_photoelasticity.html?lang=en">Photoelasticity</a></div><p>Rotating the analyser moves the photoelastic fringes and changes the mean intensity inside the disc (over 0–135°)</p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_photoelasticity.html?lang=en"><img src="../thumbs/poc_photoelasticity.jpg" alt="Photoelasticity" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_photoelasticity.html?lang=en">Photoelasticity</a></div><p>Rotating the analyser moves the photoelastic fringes and changes the mean intensity inside the disc (over 0–135°) <button type="button" class="vq" data-ask="poc_photoelasticity" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Photoelasticity">?</button></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_polarization_specular.html?lang=en"><img src="../thumbs/poc_polarization_specular.jpg" alt="Polarization" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_polarization_specular.html?lang=en">Polarization</a></div><p>Polarisation strips specular glare; what remains changes with incidence angle and is smallest near the Brewster angle (swept on a synthetic fringe scene)</p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_polarization_specular.html?lang=en"><img src="../thumbs/poc_polarization_specular.jpg" alt="Polarization" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_polarization_specular.html?lang=en">Polarization</a></div><p>Polarisation strips specular glare; what remains changes with incidence angle and is smallest near the Brewster angle (swept on a synthetic fringe scene) <button type="button" class="vq" data-ask="poc_polarization_specular" title="Ask an AI about this exhibit" aria-label="Ask an AI about this exhibit: Polarization">?</button></p></div></div>
 
 ## Showcase
 
@@ -207,6 +209,7 @@ The focus-stacking PoC runs in about 20 seconds and prints its numbers against g
 - **Author**: Kazufumi Furuse (independent researcher)
 - **Venue**: ViEW2026, Workshop on Practical Use of Vision Technology
 - **Paper PDF**: [日本語](../paper/101.pdf) · [English](../paper/101_en.pdf) · [简体中文](../paper/101_zh.pdf)
+- [Poster (9 sheets on one page, PDF)](../poster/fullseye_view2026_poster_ja.pdf) · [image](../poster/fullseye_view2026_poster_ja.png) _(ja)_
 
 **Abstract (translated from Japanese)**: We propose Fullseye, an open-source foundation that builds image-inspection and 3-D measurement processing as chains of operators with declared input and output data types, evaluates it quantitatively against ground truth produced by physics and imaging simulation, and records the procedure, the evaluation and the failure conditions so they can be reused. It consists of about 3,000 typed operators, a check that rejects type mismatches before execution, multilingual operator search (RAG), and more than 200 proof-of-concept programs with ground truth. We report quantitative evaluation of representative examples and the distinction between synthetic, measured and real-hardware validation stages.
 
@@ -223,7 +226,7 @@ body{padding-bottom:72px}
 .vask-p [hidden]{display:none}
 .vask-p textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
 .vask-p .vask-c{padding:6px 8px;border-radius:6px;background:#f6f8fa}
-.vask-c button{float:right;width:22px;height:22px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
+.vask-c button{float:right;width:24px;height:24px;margin:0 0 0 6px;padding:0;border:1px solid #d0d7de;border-radius:50%;background:#fff;color:#0D2039;font:inherit;line-height:1;cursor:pointer}
 .vask-s{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 8px}
 .vask-s label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .vask-b{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
@@ -236,15 +239,18 @@ body{padding-bottom:72px}
 .vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
 .vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
 .vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+.vcell{position:relative}
+.vcell>.vq{position:absolute;left:5px;top:5px;margin:0;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+.vcell>.vq::after{left:-5px;top:-5px;right:-11px;bottom:-11px}
 @media print{.vask,.vq{display:none}}
 </style>
 
-<details class="vask" id="vask" data-prompt="How can I approach the following task with Fullseye, an image-processing library (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)?&#10;Task: {q}&#10;&#10;Read the capability index https://furuse.work/CAPABILITIES.en.html and the operator index https://furuse.work/ops/INDEX.en.html, and answer only from what they say: (1) which operators to chain, in order, (2) limits and caveats, (3) the URLs of the pages you used. If the docs do not cover it, say so; do not invent operator names. Answer in English. If you cannot open these pages and no copy of the index is pasted below, say that you cannot read them instead of guessing." data-empty="Write what you want to do first." data-copied="Question copied. If the assistant that opened does not show it, or says it cannot read the pages, paste it in." data-failed="Could not copy. Select the text below and copy it." data-poc-prompt="I have a question about the exhibit &quot;{label}&quot; of Fullseye, an image-processing library (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye).&#10;Question: {q}&#10;&#10;Below is the project&#x27;s own description of this exhibit, from its exhibit ledger (full text: {url}).&#10;---&#10;{note}&#10;---&#10;Answer only from this description and the pages it links to. If something is not in the description, say so; do not invent numbers or operator names. Use plain words a non-specialist can follow, and answer in English." data-poc-q="What does this exhibit do, and what does it show? Please explain its limits too." data-poc-ph="Example: what are the limits of this method? Does it work on other materials?" data-poc-none="(the full description is at the URL above)" data-index="Below is a copy of the capability index (one line per capability: operators in order / example scripts). If you cannot open the URLs above, answer from this copy only." data-poc-cut="(The description is cut here; the rest is in the full text at the URL above.)" data-wait="Loading the description. Wait a moment and press again." data-nonote="The description could not be loaded. The question carries only its URL.">
+<details class="vask" id="vask" data-prompt="How can I approach the following task with Fullseye, an image-processing library (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye)?&#10;Task: {q}&#10;&#10;Read the capability index https://furuse.work/CAPABILITIES.en.html and the operator index https://furuse.work/ops/INDEX.en.html, and answer only from what they say: (1) which operators to chain, in order, (2) limits and caveats, (3) the URLs of the pages you used. If the docs do not cover it, say so; do not invent operator names. Answer in English. If you cannot open these pages and no copy of the index is pasted below, say that you cannot read them instead of guessing." data-empty="Write what you want to do first." data-copied="Question copied. If the assistant that opened does not show it, or says it cannot read the pages, paste it in." data-failed="Could not copy. Select the text below and copy it." data-poc-prompt="I have a question about the exhibit &quot;{label}&quot; of Fullseye, an image-processing library (https://furuse.work/ · GitHub: furuse-kazufumi/fullseye · PyPI: fullseye).&#10;Question: {q}&#10;&#10;Below is the project&#x27;s own description of this exhibit, from its exhibit ledger (full text: {url}).&#10;---&#10;{note}&#10;---&#10;Answer only from this description and the pages it links to. If something is not in the description, say so; do not invent numbers or operator names. Use plain words a non-specialist can follow, and answer in English." data-poc-q="What does this exhibit do, and what does it show? Please explain its limits too." data-poc-ph="Example: what are the limits of this method? Does it work on other materials?" data-poc-none="(the full description is at the URL above)" data-index="Below is a copy of the capability index (one line per capability: operators in order / example scripts). If you cannot open the URLs above, answer from this copy only." data-poc-cut="(The description is cut here; the rest is in the full text at the URL above.)" data-wait="Loading the description. Wait a moment and press again." data-nonote="The description could not be loaded. The question carries only its URL." data-unknown="No description was found for that exhibit. You can ask about your own task instead.">
 <summary title="Ask an AI" aria-label="Ask an AI"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="24" fill="#0D2039"/><circle cx="24" cy="24" r="20" fill="none" stroke="#14B8A6" stroke-width="5"/><circle cx="24" cy="24" r="14.2" fill="none" stroke="#F5A524" stroke-width="3.2"/><circle cx="24" cy="24" r="10.6" fill="#FFF3D6"/><text x="24" y="30.4" text-anchor="middle" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif" font-size="18" font-weight="700" fill="#0D2039">?</text></svg></summary>
 <div class="vask-p">
 <p><b>Ask an AI</b></p>
 <p id="vask-lead">Describe the inspection or measurement you need. Your own AI assistant (Perplexity, ChatGPT and the like) reads the Fullseye docs and suggests which operators to chain.</p>
-<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="Stop asking about this exhibit" aria-label="Stop asking about this exhibit">&#215;</button><b id="vask-poc-name"></b><br>Ask your own AI assistant about this exhibit. Leave the box empty to ask for an overview.</p>
+<p id="vask-poc" class="vask-c" hidden><button type="button" id="vask-poc-x" title="Stop asking about this exhibit" aria-label="Stop asking about this exhibit">&#215;</button><b id="vask-poc-name"></b><br><span id="vask-poc-lead">Ask your own AI assistant about this exhibit. Leave the box empty to ask for an overview.</span></p>
 <textarea id="vask-q" rows="3" maxlength="300" placeholder="Example: find fine scratches on a glossy metal part" aria-label="What you want to do"></textarea>
 <p class="vask-k" id="vask-ai-label">Which AI to ask</p>
 <div class="vask-s" role="radiogroup" aria-labelledby="vask-ai-label"><label><input type="radio" name="vask-ai" value="pplx" checked> Perplexity</label><label><input type="radio" name="vask-ai" value="gpt"> ChatGPT</label><label><input type="radio" name="vask-ai" value="claude"> Claude</label></div>
@@ -265,7 +271,23 @@ body{padding-bottom:72px}
   var SERVICES = {"pplx": ["https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="], "gpt": ["https://chatgpt.com/", "https://chatgpt.com/?q="], "claude": ["https://claude.ai/new", "https://claude.ai/new?q="]};
   var NOTES = "../ask/", NOTE_URL = "https://furuse.work/view2026/ask/", NOTE_LANG = "en";
   var URL_Q = 150, POC_Q = 100, ROOM = 5200;
-  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false;
+  var POC_L = 1300;
+  var WAIT_MS = 6000;
+  var PH = q.getAttribute("placeholder") || "", poc = null, INDEX = "", wanted = false, opener = null;
+  var pocLead = document.getElementById("vask-poc-lead"), POC_LEAD = pocLead ? pocLead.textContent : "";
+  var POC_X = pocX ? pocX.getAttribute("title") || "" : "", cleared = false, PAGE_MAX = 12000, pageMemo;
+  // Under /ops/ (only the box made for those pages carries data-page-prompt): a help page or a guide is asked about as a page;
+  // the index of one family is named in the general question; the top index is the general question as it is.
+  var where = (function () {
+    var path = typeof location !== "undefined" && location.pathname ? location.pathname : "";
+    var m = /\/ops\/(?:(.*)\/)?([^\/]+?)(?:\.html)?$/.exec(path);
+    if (!m || !box.getAttribute("data-page-prompt")) { return {}; }
+    var url = "https://furuse.work/" + path.replace(/^\/+/, "");
+    if (/^INDEX(\.[a-z]+)?$/.test(m[2])) { return m[1] ? {index: true, here: url} : {index: true}; }
+    return {page: url};
+  })();
+  // On an index, say where one operator is asked about: on that operator's own help page.
+  if (where.index && lead && box.getAttribute("data-tip")) { lead.textContent = (lead.textContent || "") + box.getAttribute("data-tip"); }
   function chosen() {
     var r = box.querySelector('input[name="vask-ai"]:checked');
     return SERVICES[r ? r.value : ""] || SERVICES["pplx"];
@@ -275,8 +297,15 @@ body{padding-bottom:72px}
   function fill(tpl, v) { return tpl.replace(/\{(label|q|url|note)\}/g, function (m, k) { return v[k]; }); }
   function load(name) {
     if (typeof fetch !== "function") { return Promise.resolve(""); }
-    return fetch(NOTES + name + "." + NOTE_LANG + ".txt").then(function (r) { return r.ok ? r.text() : ""; })
-      .then(function (s) { return s; }, function () { return ""; });
+    // Give up after a few seconds: a stalled venue network must not leave the visitor waiting. Then the question goes without the description.
+    return new Promise(function (resolve) {
+      var done = false, ctl = typeof AbortController === "function" ? new AbortController() : null;
+      var timer = setTimeout(function () { finish(""); if (ctl) { ctl.abort(); } }, WAIT_MS);
+      function finish(s) { if (!done) { done = true; clearTimeout(timer); resolve(s); } }
+      fetch(NOTES + name + "." + NOTE_LANG + ".txt", ctl ? {signal: ctl.signal} : undefined)
+        .then(function (r) { return r.ok ? r.text() : ""; })
+        .then(function (s) { finish(s.replace(/\r\n/g, "\n")); }, function () { finish(""); });
+    });
   }
   function wantIndex() {
     if (wanted) { return; }
@@ -290,12 +319,21 @@ body{padding-bottom:72px}
     if (!poc) {
       if (!t) { return ""; }
       var g = box.getAttribute("data-prompt").replace("{q}", function () { return t; });
+      // On the index of one family, name that index too.
+      if (where.here) { g += (box.getAttribute("data-here") || "").replace("{url}", function () { return where.here; }); }
       return !forUrl && INDEX ? g + "\n\n" + box.getAttribute("data-index") + "\n" + INDEX : g;
     }
-    var tpl = box.getAttribute("data-poc-prompt"), note = poc.note || box.getAttribute("data-poc-none");
-    var v = {label: poc.label, q: t || box.getAttribute("data-poc-q"), url: poc.url, note: note};
+    // An exhibit and a page (a help page or a guide under /ops/) are asked about the same way, each with its own wording.
+    var P = poc.page ? "data-page-" : "data-poc-";
+    var tpl = box.getAttribute(P + "prompt"), note = (forUrl && poc.brief) || poc.note || box.getAttribute(P + "none"), lab = poc.label;
+    // A very long title alone can overflow the link (a tile title may run past 200 characters): shorten it in the link only.
+    if (forUrl && size(lab) > POC_L) {
+      while (lab.length > 8 && size(lab) > POC_L) { lab = lab.slice(0, lab.length - 8); }
+      lab = lab.replace(/[\uD800-\uDBFF]$/, "") + "\u2026";
+    }
+    var v = {label: lab, q: t || box.getAttribute(P + "q"), url: poc.url, note: note};
     var s = fill(tpl, v), lo = 0, hi = note.length, mid, part, at;
-    var cut = "\n" + (box.getAttribute("data-poc-cut") || "\u2026");
+    var cut = "\n" + (box.getAttribute(P + "cut") || "\u2026");
     if (!forUrl || size(s) <= ROOM) { return s; }
     while (lo < hi) {
       mid = (lo + hi + 1) >> 1;
@@ -345,7 +383,13 @@ body{padding-bottom:72px}
     if (pocRow) { pocRow.hidden = !p; }
     if (lead) { lead.hidden = !!p; }
     if (pocName) { pocName.textContent = p ? p.label : ""; }
-    q.setAttribute("placeholder", p ? (box.getAttribute("data-poc-ph") || PH) : PH);
+    q.setAttribute("placeholder", p ? (box.getAttribute((p.page ? "data-page-" : "data-poc-") + "ph") || PH) : PH);
+    // The line under the name and the "x" say what is chosen: an exhibit, or (under /ops/) this page.
+    if (pocLead) { pocLead.textContent = p && p.page ? (box.getAttribute("data-page-lead") || POC_LEAD) : POC_LEAD; }
+    if (pocX && POC_X) {
+      var x = p && p.page ? (box.getAttribute("data-page-clear") || POC_X) : POC_X;
+      pocX.setAttribute("title", x); pocX.setAttribute("aria-label", x);
+    }
     say(""); out.hidden = true; go.href = chosen()[0];
     if (!p && box.open) { wantIndex(); }
   }
@@ -359,30 +403,140 @@ body{padding-bottom:72px}
     go.href = row[1] ? row[1] + enc(text(true)) : row[0];
     copy(s);
   });
-  if (pocX) { pocX.addEventListener("click", function () { setPoc(null); q.focus(); }); }
-  document.addEventListener("click", function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest("button.vq") : null;
-    if (!b) { return; }
-    var id = b.getAttribute("data-ask") || "";
-    if (!/^[a-z0-9_]+$/.test(id)) { return; }
-    var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
-    var p = {id: id, label: head ? head.textContent.replace(/\s+/g, " ").trim() : id, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+  if (pocX) { pocX.addEventListener("click", function () { cleared = true; setPoc(null); q.focus(); }); }
+  function named(e) {
+    // The accessible name is "<caption>: <name>" and the tooltip is the caption: what is left is the exhibit's name.
+    var tip = e.getAttribute("title") || "", name = e.getAttribute("aria-label") || "";
+    return tip && name.indexOf(tip + ": ") === 0 ? name.slice(tip.length + 2) : "";
+  }
+  // An exhibit id: 1 to 64 characters of [a-z0-9_], and not the name of the index copy (that file is not an exhibit).
+  function okId(id) { return /^[a-z0-9_]{1,64}$/.test(id) && id !== "capabilities"; }
+  function openFor(id, label, from) {
+    if (!okId(id)) { return; }
+    // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
+    var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
+    opener = from || null;
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
       p.note = s.split("\n---\n")[0].trim();
       p.loading = false;
+      if (!p.named) {
+        // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back
+        // (unknown or withdrawn id, offline, timed out): go back to the general question and say so.
+        if (!p.note) { if (poc === p) { setPoc(null); say("unknown"); } return; }
+        // Otherwise the name is the first line of the description.
+        p.label = p.note.split("\n")[0].trim();
+        if (poc === p && pocName) { pocName.textContent = p.label; }
+      }
       if (poc === p && msg.textContent === (box.getAttribute("data-wait") || "")) { say(""); }
     });
+  }
+  function pageText() {
+    // The text of the page as the visitor sees it. Left out: the site title the layout puts first, the footer, scripts.
+    var root = document.querySelector ? document.querySelector(".markdown-body") : null, parts = [], main = [], label = "", i, c, s, em;
+    if (!root || !root.children) { return null; }
+    var h1s = root.querySelectorAll ? root.querySelectorAll("h1").length : 0;
+    for (i = 0; i < root.children.length; i++) {
+      c = root.children[i];
+      if ((i === 0 && c.tagName === "H1" && h1s > 1) || /(^|\s)footer(\s|$)/.test(c.className || "")
+          || c.tagName === "SCRIPT" || c.tagName === "STYLE") { continue; }
+      s = (typeof c.innerText === "string" ? c.innerText : c.textContent || "");
+      s = s.replace(/\r\n?/g, "\n").replace(/[ \t\u00a0]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+      if (!label && c.tagName === "H1") { label = s.replace(/\s+/g, " "); }
+      // A paragraph that is one emphasised note (the caption of a figure the assistant cannot see) is left out of the short version.
+      em = c.tagName === "P" && c.children && c.children.length === 1 && c.children[0].tagName === "EM"
+        && (c.children[0].textContent || "").replace(/\s+/g, "").length >= s.replace(/\s+/g, "").length;
+      if (s) { parts.push(s); if (!em) { main.push(s); } }
+    }
+    return {label: label, note: parts.join("\n\n"), brief: main.join("\n\n")};
+  }
+  function capped(note) {
+    // A long guide: paste the head only, cut at the end of a line or a sentence, and say that it was cut.
+    if (note.length <= PAGE_MAX) { return note; }
+    var part = note.slice(0, PAGE_MAX).replace(/[\uD800-\uDBFF]$/, "");
+    var at = Math.max(part.lastIndexOf("\n"), part.lastIndexOf("\u3002"), part.lastIndexOf(". "));
+    if (at > PAGE_MAX / 2) { part = part.slice(0, at + 1); }
+    return part.replace(/\s+$/, "") + "\n" + (box.getAttribute("data-page-cut") || "\u2026");
+  }
+  function home() {
+    // What the box asks about when no exhibit is chosen: this page (a help page or a guide), unless the visitor dropped it with the "x".
+    if (!where.page || cleared) { return null; }
+    if (pageMemo === undefined) { pageMemo = pageText() || null; }
+    if (!pageMemo || !pageMemo.label || !pageMemo.note) { return null; }
+    var p = {id: "", label: pageMemo.label, named: true, note: capped(pageMemo.note), loading: false, url: where.page, page: true};
+    // The link has room for the head of the text only: it carries the short version (without the figure notes).
+    // The copied question carries everything.
+    if (pageMemo.brief && pageMemo.brief !== pageMemo.note) { p.brief = capped(pageMemo.brief); }
+    return p;
+  }
+  function openGeneral(from) {
+    opener = from || null;
+    setPoc(home());
+    box.open = true;
+    q.focus();
+    if (!poc) { wantIndex(); }
+  }
+  function askOf(href) {
+    // "...?ask=<id>" asks about one exhibit, a bare "...?ask" opens the box. Anything else is not ours.
+    var m = /[?&]ask(?:=([a-z0-9_]*))?(?:[&#]|$)/.exec(href || "");
+    return m ? {id: m[1] || ""} : null;
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target : null;
+    if (!t) { return; }
+    var b = t.closest("button.vq"), a = b ? null : t.closest("a[href]");
+    if (b) {
+      var card = b.closest(".vc"), head = card ? card.querySelector(".vh a") : null;
+      // A tile or a video has no card heading: take the name from the button itself.
+      openFor(b.getAttribute("data-ask") || "", head ? head.textContent.replace(/\s+/g, " ").trim() : named(b), b);
+      return;
+    }
+    // A "?" written as a plain link works where scripts do not run (GitHub, PyPI, articles). On this site it opens the box in place.
+    var k = a ? askOf(a.getAttribute("href")) : null;
+    // An id this box would not open is left to the browser, like any other link. So is a click meant for a new tab or window.
+    if (!k || (k.id && !okId(k.id)) || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) { return; }
+    ev.preventDefault();
+    if (k.id) { openFor(k.id, named(a), a); } else { openGeneral(a); }
   });
   box.addEventListener("change", function () { go.href = chosen()[0]; });
-  box.addEventListener("toggle", function () { if (box.open) { q.focus(); if (!poc) { wantIndex(); } } });
+  box.addEventListener("toggle", function () {
+    // Closing the box forgets the "x": the next opening starts from this page again (under /ops/).
+    if (!box.open) { cleared = false; return; }
+    q.focus();
+    if (!poc) { var h = home(); if (h) { setPoc(h); } }
+    if (!poc) { wantIndex(); }
+  });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || !box.open) { return; }
     box.open = false;
-    var s = box.querySelector("summary");
+    // Go back to the "?" that opened the box. The box sits at the end of the page: focusing its own button would strand a keyboard user there.
+    var s = opener && opener.focus && opener.isConnected !== false ? opener : box.querySelector("summary");
+    opener = null;
     if (s && s.focus) { s.focus(); }
   });
+  var own = box.querySelector("summary");
+  if (own && own.addEventListener) {
+    own.addEventListener("click", function () {
+      opener = null;
+      // Under /ops/: choose the page before the box opens, so that its first frame already shows it ("toggle" arrives a moment later).
+      if (!box.open && !poc) { var h = home(); if (h) { setPoc(h); } }
+    });
+  }
+  // Deep link "...?ask=<id>" (or a bare "...?ask"): a "?" on GitHub, PyPI or in an article is a plain link that lands here with the box open.
+  (function () {
+    var k = askOf(typeof location !== "undefined" && location.search ? location.search : "");
+    if (!k || (k.id && !okId(k.id))) { return; }
+    // Handled once: take "ask" out of the address, so that a reload does not open the box again. Other parameters and the fragment stay.
+    if (typeof history !== "undefined" && history.replaceState) {
+      var rest = location.search.slice(1).split("&").filter(function (x) { return x && !/^ask(=|$)/.test(x); }).join("&");
+      try { history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + (location.hash || "")); } catch (e) {}
+    }
+    if (!k.id) { openGeneral(null); return; }
+    var b = document.querySelector ? document.querySelector('button.vq[data-ask="' + k.id + '"]') : null;
+    if (b && b.scrollIntoView) { b.scrollIntoView({block: "center"}); }
+    if (b && b.click) { b.click(); } else { openFor(k.id, "", null); }
+  })();
 })();
 </script>

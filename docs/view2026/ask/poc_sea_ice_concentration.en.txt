@@ -1,0 +1,13 @@
+Sea-ice cover
+
+Sea-Ice Concentration — The Answer Depends on How Mixed Pixels Are Counted
+
+Description: Ice concentration from a PSF (point spread function)-blurred two-band ice/water image, by hard classification and by linear unmixing. Hard classification is off by -4.2 points, unmixing by +0.02. The bias is explained by the perimeter fraction (R² = 0.984) and crosses zero near a concentration of 0.49 — validate only there and it passes.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_sea_ice_concentration.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_sea_ice_concentration.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_sea_ice_concentration.py
+
+---
+This is the description of the exhibit "Sea-ice cover" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-sea-ice-concentration).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -533,7 +533,8 @@ def test_the_index_tables_are_not_empty_anywhere():
     """★6 言語すべてで、生成した 3 つの表に**実際に行がある**こと。
 
     「0 本の op ノート」と書かれた空の表を 6 言語ぶん公開した日の再発防止。
-    行数の下限は実測(op 31 次元 + 見出し、PoC 分野 23、地図 71 本)。
+    行数の下限は実測(op 31 次元 + 見出し、PoC の分類 14、地図 71 本)。PoC の分類は、2026-11-30 から ViEW の
+    一覧と同じ分け方(公開の 13 分類 + 一覧に無い PoC の「そのほか」。それまでは例の台帳の task 37 種)—— 床は 12。
     """
     import re as _re
     for lang in LANGS:
@@ -541,9 +542,20 @@ def test_the_index_tables_are_not_empty_anywhere():
         s = (DOCS / name).read_text(encoding="utf-8")
         for a, b, floor, what in (
                 ("<!-- ops-index:start -->", "<!-- ops-index:end -->", 31, "次元"),
-                ("<!-- poc-index:start -->", "<!-- poc-index:end -->", 20, "PoC 分野"),
+                ("<!-- poc-index:start -->", "<!-- poc-index:end -->", 12, "PoC 分野"),
                 ("<!-- docmap:start -->", "<!-- docmap:end -->", 65, "文書")):
             blk = s.split(a, 1)[1].split(b, 1)[0]
+            if a == "<!-- poc-index:start -->":
+                # ★2026-11-30: PoC の節は表をやめ、分野ごとの折り畳みリスト(<details>)にした(スマートフォンで
+                # 表が読みにくかった)。分野の数と、中の行の数を数える。形の細かい検査は tests/test_top_page_2026_11_30.py。
+                groups = [l for l in blk.splitlines() if l.startswith('<details class="vpoc">')]
+                items = [l for l in blk.splitlines() if l.startswith("<li>")]
+                assert len(groups) >= floor, (
+                    "%s の %s のリストが %d 分野しかない(床 %d)" % (name, what, len(groups), floor))
+                assert len(items) >= 300, "%s の PoC が %d 本しか載っていない" % (name, len(items))
+                assert not [l for l in items if "<code></code>" in l or "</a> </li>" in l], (
+                    "%s の PoC のリストに、id か名前の無い行がある" % name)
+                continue
             rows = [l for l in blk.splitlines()
                     if l.startswith("| ") and not _re.match(r"^\|[-:\s|]+\|$", l)]
             assert len(rows) >= floor, (

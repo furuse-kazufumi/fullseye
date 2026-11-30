@@ -1,0 +1,15 @@
+熱画像の欠陥深さ
+
+パルスサーモグラフィで内部欠陥の深さを測る
+
+フラッシュで表面を温め、冷えていく熱画像から内部の剥離の深さを読む、合成の実験である。長い時間窓では大きく外れた小さい欠陥の深さが、当てはめる窓を 4 秒に切り詰めると真値の近くに戻った。短すぎる窓では深い欠陥が外れるので、窓は深さに合わせて選ぶ。
+
+説明: フラッシュ加熱後の表面温度を 1 次元熱伝導の厳密解で作り、剥離の深さを画像から当てる図。直径が深さの 4 倍以上なら数 % で当たるが、深さ 0.5 mm・直径 2 mm では +627 %。原因は横拡散ではなく当てはめる時間窓で、窓を 25 s → 4 s に切り詰めると -9 % に戻る。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_thermography_ndt.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_thermography_ndt.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_thermography_ndt.py
+
+---
+これは Fullseye の ViEW2026 の展示「熱画像の欠陥深さ」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-thermography-ndt)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

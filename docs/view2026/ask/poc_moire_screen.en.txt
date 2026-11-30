@@ -1,0 +1,13 @@
+Display moiré
+
+Can Display-Inspection Moire (beat fringe between periodic patterns) Be Told From Real Non-Uniformity?
+
+Description: Moire (beat fringe between periodic patterns) from the interference of the display's stripes with the camera's pixel grid, overlaid on genuine luminance non-uniformity in one image. At a smoothing σ of 8 px the total error is +0.9 %, made of +8.3 % moire leakage cancelling -7.4 % attenuation of the real defect. At k = 0.67 the fundamental beat looks safe, yet the third harmonic lands in the defect band and the leakage reaches +202.6 % of the true value.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_moire_screen.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_moire_screen.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_moire_screen.py
+
+---
+This is the description of the exhibit "Display moiré" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-moire-screen).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

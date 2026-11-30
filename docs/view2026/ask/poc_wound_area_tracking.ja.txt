@@ -1,0 +1,13 @@
+創傷面積の変化
+
+創傷面積の経時変化 ―― 較正の誤差は面積に 2 乗で効く
+
+説明: mm 平面に置いた星形の創面(面積は閉形式)をピンホールカメラで日ごとに撮り、治癒定数 k を推定した図。距離が 4 % 違うだけで面積が 7.7 % 動き、日ごとに 1.2 % 漂うと真の k = 0.1200 に対しゼロ点は 0.1424(+18.7 %)。しかもその標準偏差 0.0049 は毎回較正の 0.0059 より小さい ―― いちばん安定して、いちばん間違った答え。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_wound_area_tracking.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_wound_area_tracking.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_wound_area_tracking.py
+
+---
+これは Fullseye の ViEW2026 の展示「創傷面積の変化」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-wound-area-tracking)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

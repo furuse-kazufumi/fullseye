@@ -1,0 +1,13 @@
+同じ3次元場面の間接ToFと直接ToF: 多経路・混合画素・pile-up・体積誤差
+
+同じ3次元場面を間接ToFと直接ToFで測る――多経路・混合画素・pile-up・体積誤差
+
+説明: 320×240画素の同じ場面を、IR振幅、1.5–6.0 mの色距離、点群で見比べる。合成と実測の振幅分布のW1距離は0.145（門0.594）。続く図は物理効果を順に加えた深度、振幅と距離雑音（対数傾きは実測 -0.878、合成 -1.027）、壁接合部の湾曲（実測 -551 mm、合成 +75 mm。プロファイルの向きを揃えると同符号）、透明板の1.35 m離れた二返り、細い柱の混合画素、直接方式の時間ヒストグラム、三つの箱の体積（誤差 +0.16 / +0.47 / +0.29 %）を示す。最後は48枚、576×432画素、8 fpsで1.4–6.2 mを進む光前線。実フレームは再配布せず、曲線と集計値だけを載せる。新しいop 0、学習0、較正0、門13件。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_tof_camera.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_tof_camera.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_tof_camera.py
+
+---
+これは Fullseye の ViEW2026 の展示「同じ3次元場面の間接ToFと直接ToF: 多経路・混合画素・pile-up・体積誤差」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-tof-camera)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

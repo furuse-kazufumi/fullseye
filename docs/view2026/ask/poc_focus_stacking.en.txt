@@ -1,0 +1,15 @@
+Focus stacking
+
+Focus Stacking — The All-in-Focus Image and the Depth Map Are Different Things
+
+A stack of photos focused at different depths is fused into an all-in-focus image and a depth map. The fused image reached 33.69 dB, sharper than the middle frame alone. Depth from the same fusion is unreliable where the surface has no texture.
+
+Description: An all-in-focus image and a depth map pulled from 17 frames blurred by the closed-form circle of confusion. The all-in-focus image reaches 33.69 dB (null = the middle frame, 28.52 dB), yet the depth from the same fusion loses to the null by 6x (0.16x) in textureless regions. A relative confidence scores 0.9575 there, higher than the 0.9381 of textured regions; rejecting by absolute value (1038x apart) brings the RMS from 0.918 to 0.817 mm.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_focus_stacking.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_focus_stacking.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_focus_stacking.py
+
+---
+This is the description of the exhibit "Focus stacking" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-focus-stacking).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

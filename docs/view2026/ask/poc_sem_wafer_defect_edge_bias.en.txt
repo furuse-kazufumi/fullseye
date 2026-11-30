@@ -1,0 +1,15 @@
+SEM edge inflation
+
+How Much the Bright SEM Edge Inflates a Dimension — the Shape Matches but the Area Grows
+
+Description: SEM slope contrast and a finite PSF (point spread function) broaden a step response. The second-moment width of the response itself matches the PSF, but that is not the effective edge displacement after thresholding. In the synthetic run, median Dice is 0.942 and area ratios span 0.755–1.698. The median relative difference between measured edge displacement and the closed form w = −sigma Phi^-1((t−1)/(sec theta−1)) is 0.138 / 0.260 / 0.653 at threshold/base 1.02 / 1.05 / 1.10 (0.260 overall), so this is not described as close agreement. The value 1.01 for effective width/PSF is specifically the median at threshold/base 1.02. Threshold-specific correction leaves median bias 0.035 / 0.030 / 0.033 at 1.02 / 1.05 / 1.10. At dose 45 e-/px, threshold 1.02 gives area ratios 8.42–8.74, where the noiseless correction is inapplicable. The real-data threshold was changed from one derived from ground-truth mask area to one using only background median and robust spread. That Carinthia-S stage runs only when its environment variable is set: the former Dice values 0.51 / 0.70 / 0.79 came from the old threshold and are not results of the revised method; revised real-data values were not available in this environment. This numerical model does not establish that subtracting a known PSF alone generally removes bias.
+
+Caption of the gallery figure: The lead figure puts two electron-image contrasts side by side and overlays truth, detections and edge bias. Ten times the dose gives 3.16x SNR; edge-area bias grows toward small defects.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_sem_wafer_defect_edge_bias.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_sem_wafer_defect_edge_bias.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_sem_wafer_defect_edge_bias.py
+
+---
+This is the description of the exhibit "SEM edge inflation" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-sem-wafer-defect-edge-bias).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

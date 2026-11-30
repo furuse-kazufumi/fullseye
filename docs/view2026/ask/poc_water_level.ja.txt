@@ -1,0 +1,13 @@
+河川の水位
+
+河川の水位を斜め写真から測る ―― 透視を無視した「行番号」は弓なりに外れる
+
+説明: 量水標を斜めから撮った像で水面線を検出し、水位に直した図。目盛り 2 点の線形換算は最大 -6.4 cm(水位 1.00 m)弓なりに外れ、符号は水位でなく内挿(-6.6 cm)か外挿(+16.3 cm)かで決まる。4 点ホモグラフィなら 0.2 cm 以下で、残るのは透視でなく水面線の検出誤差。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_water_level.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_water_level.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_water_level.py
+
+---
+これは Fullseye の ViEW2026 の展示「河川の水位」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-water-level)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

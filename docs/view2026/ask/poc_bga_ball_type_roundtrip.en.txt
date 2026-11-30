@@ -1,0 +1,11 @@
+Carried from Image to Point Cloud, Volume, Mesh and Graph, the Ball Count Stays 71 in Three Types
+
+Description: A height image of two BGA packages (6 x 6 each, 10 px pitch, 3.2 px radius, one ball missing) is synthesised and carried from type to type and back with 29 representation-conversion ops. Blob centroids sit within 0.066 px of the planted centres; an integer-position response image → keypoints → image matches pixel for pixel, and keypoints ↔ point cloud matches bit for bit. The volume of one Gaussian per ball (weight 1/N) sums to 1 − 1.4e-10 when truncated at 6σ, and to 0.99911 at 3σ — above the axis-aligned box limit 0.99192. Shifting the second inspection by (2, −3, 5) voxels puts the circular correlation peak exactly there, and keypoints read from its maximum-intensity projection give the same position. The iso-surface mesh has Euler characteristic 142 = 2 × 71, and its volume converges to the closed-form sum of spheres at −1.20 / −0.22 / −0.020 % for 1 / 0.5 / 0.25 voxel steps. The 4-nearest-neighbour graph has two components (35, 36), and the Laplacian has two zero eigenvalues. On a magnified single ball the median principal curvature × R is 1.001 and the shape index 0.9999. The height image's pointmap is (x, y, z); handed as-is to a (z, y, x) consumer it raises nothing and piles 15360 pixels into the four leftmost columns (bottom right).
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_bga_ball_type_roundtrip.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_bga_ball_type_roundtrip.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_bga_ball_type_roundtrip.py
+
+---
+This is the description of the exhibit "Carried from Image to Point Cloud, Volume, Mesh and Graph, the Ball Count Stays 71 in Three Types" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-bga-ball-type-roundtrip).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,15 @@
+Bilateral asymmetry
+
+Measuring Bilateral Asymmetry — The Symmetry Plane Gets Dragged by the Deformation
+
+A reference plane for left-right asymmetry may be pulled toward a one-sided deformation. A known bulge was added to a symmetric skull; the best-fit plane moved by 2.92 mm. The optimized plane shifts toward the bulge and removes part of the asymmetry that should be reported.
+
+Description: A perfectly symmetric synthetic skull with a known bulge added on one side, mirrored and overlaid. Even a perfectly symmetric specimen never scores 0: the floor drops from 1.33 mm (point-to-point) to 0.030 mm (point-to-plane) to 0.012 mm (neighbourhood smoothing). The residual-minimising plane is dragged 2.92 mm / 1.72 degrees by a 6.33 mm bulge, and 46 % of the asymmetry disappears.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_bilateral_asymmetry.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_bilateral_asymmetry.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_bilateral_asymmetry.py
+
+---
+This is the description of the exhibit "Bilateral asymmetry" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-bilateral-asymmetry).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

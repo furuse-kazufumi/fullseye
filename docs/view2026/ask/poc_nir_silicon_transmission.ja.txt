@@ -1,0 +1,13 @@
+Si ウェハ越しの近赤外透過(LED の波長を選ぶ)
+
+Si ウェハ越しの近赤外透過検査 ―― 光源 × ウェハ × センサの波長積分で LED の波長を選ぶ
+
+説明: Si のダイやウェハの裏側は、Si が透ける近赤外の光で見る。ところが Si が透ける波長は Si のセンサが感じない波長でもあり、同じ材料の吸収端が観察対象では窓・センサでは壁になる。材料表(`materials`)の 1 つの Si のレコード(Green 2008)を、ウェハの透過率とフォトダイオードの QE の両方に使った。新 op 9 本(`spectralrad`、`opsoptics` の `spectral`): `blackbody_spectrum` / `cie_illuminant_a` / `led_spectrum` / `bandpass_spectrum` / `silicon_photodiode_qe` / `energy_to_photons` / `spectral_product` / `spectral_integral` / `spectral_stats`、どれも材料の曲線と同じ pairs(λ nm, 値)。光源は CIE A の表を定義式で 1.6e-6、黒体は Wien と Stefan–Boltzmann、QE は閉形式と 4e-19。最良の LED のピークはウェハが厚いほど長波長へ動く(50 µm → 935 nm、775 µm → 1065 nm)。定番の 1050 nm の LED は厚いウェハでは最良と 5 % 差だが、50 µm のダイでは最良の 1/3.4 しか電子が出ない。ウェハが最もよく透ける 1200 nm は、Si センサでは最良の 1/28(Ohno 形・半値全幅 50 nm の LED の場合。1200 nm の LED の電子は分光の短波長の裾から来るので、半値全幅 30〜100 nm では 1/75〜1/6.6、Gauss 形 50 nm では 1/58 と桁が動く)。集める深さを 3 → 50 µm にすると電子は 16 倍だが、最良のピークは動かない(最適はウェハが決める)。775 µm 越しに CNR 20 を得るには開口 1 画素に 1.2e6 光子が要る。第 4 章の像(PSF を掛けない)から測った CNR は閉形式 e/√(e + 読出し²) と 10 % 以内。ウェハの厚さだけ機械的に焦点を下げると像は t(1 − 1/n) = 557 µm ずれ(W20 = 2.6 波長、回折の PSF)、縁の幅が 8 倍に崩れる。第 6 章(2026-10-15)は同じウェハと裏の配線を 3-D のシーンに置き、`optscene` の波長積分(LED のスペクトルを 15 本の波長に割り、材料表の Si の n と k、テレセンのレンズ、Si センサの QE)で光線で撮った。開口の画素は独立に書いた波長積分 ∫LED·λ·(1 − R)²e^{−αt}·QE と 0.3 %(1200 nm は 2.8 %)、850 nm ではウェハが不透明(5e-9)、配線の影は幾何の真値の画素と 1 画素も違わない。学習 0、較正 0、門 34 件(写真の無い CI は 33 件)。 ★第 7 章(2026-11-08): 公開のダイ写真(CC BY 3.0)から取った実物の配線をウェハの裏に置くと、775 µm では最良の LED と 1050 nm がほぼ同じ(形 IoU 0.943 / 0.943、σ 1 のぼかしの後。真値の mask は写真の粒 = 辺 8 µm 未満の穴と島を消した形)、1200 nm は 0.889 —— 同じ形(IoU 0.9)に要る光は 2 倍刻みの格子で最良の 32 倍。電子の比 28 倍だけ光を足すと開口の電子数が最良と同じになる(構成上そうなる。違いは PSF の λ だけなので門にはしない)。像の CNR は雑音の無い像 + Poisson の式と最大 1.0 % で合い、回折の PSF の裾の分だけ閉形式より 5〜30 % 低い。850 nm はウェハが不透明で測れない。50 µm のダイでは、同じ光子数で最良の 935 nm の CNR 60.6 に対し 1050 nm は 38.9。最良が IoU 0.9 に届く最小の光(第 4 章の 1/256)で撮ると 935 nm は 0.929、1050 nm は 0.839。焦点を機械的に下げると 0.172。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_nir_silicon_transmission.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_nir_silicon_transmission.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_nir_silicon_transmission.py
+
+---
+これは Fullseye の ViEW2026 の展示「Si ウェハ越しの近赤外透過(LED の波長を選ぶ)」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-nir-silicon-transmission)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

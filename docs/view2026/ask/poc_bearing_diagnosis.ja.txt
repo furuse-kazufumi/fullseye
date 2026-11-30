@@ -1,0 +1,15 @@
+軸受の異常診断
+
+合成軸受信号の7段階SNR掃引 ―― 生スペクトルと包絡線の検出率
+
+軸受の傷を振動から見つけるには、雑音の中で欠陥周波数をどこまで識別できるかを知りたい。既知の衝撃列を雑音へ沈め、包絡線スペクトルがSNR -18.4 dBでも全試行を検出する条件を測った。包絡線処理は生スペクトルより深い雑音に耐えるが、正常記録から決めたしきい値がなければ偽陽性を招く。
+
+説明: 閉形式BPFO 104.556 Hzの合成衝撃列を7段階SNR、各10 seedで評価した。10/10だった最小試験点は生-0.9 dB、包絡線-18.4 dBだが、経験的境界であり検出限界ではない。10/10でも母検出率の片側95%下限は74.1%。独立null 20本で誤警報0/20、片側95%上限13.9%。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_bearing_diagnosis.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_bearing_diagnosis.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_bearing_diagnosis.py
+
+---
+これは Fullseye の ViEW2026 の展示「軸受の異常診断」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-bearing-diagnosis)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

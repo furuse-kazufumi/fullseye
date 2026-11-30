@@ -1,0 +1,13 @@
+熱画像と温度
+
+熱画像は温度画像ではない ―― 放射率・反射・透過を取り違えたまま「温度」と呼ぶ
+
+説明: 画像DN雑音は黒レベルを光子数に含めず、EMVA 1288形の電子・暗・量子化分散を用い、NETDと二重計上しない。放射率0.60プラスマイナス0.05、反射温度300プラスマイナス5 K、未測定の相関0.7を仮定すると、相関を無視するRSSは4.5086 K、GUMの共分散項つき線形則は5.6518 K。20000試行の95%包含率はRSS 88.03%、相関を知るMonte Carlo 94.44%。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_thermal_radiometry.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_thermal_radiometry.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_thermal_radiometry.py
+
+---
+これは Fullseye の ViEW2026 の展示「熱画像と温度」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-thermal-radiometry)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

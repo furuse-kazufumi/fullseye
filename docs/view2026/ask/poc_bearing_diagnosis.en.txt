@@ -1,0 +1,15 @@
+Bearing diagnosis
+
+Seven-Level SNR Sweep on Synthetic Bearing Signals — Raw versus Envelope Detection Rates
+
+Bearing diagnosis needs a limit for finding fault impacts inside noise. A known impulse train was buried until the amplitude trace still detected every trial at -18.4 dB SNR. This processing reaches deeper than raw frequencies, but produces false alarms unless its cutoff comes from fault-free records.
+
+Description: A synthetic impulse train at closed-form BPFO 104.556 Hz is tested at seven SNR levels with ten seeds each. The lowest 10/10 points are -0.9 dB raw and -18.4 dB envelope (17.5 dB apart), empirical coarse-grid points rather than detection limits. Even 10/10 gives a 74.1% one-sided 95% lower bound. On 20 null records independent of threshold selection, false alarms are 0/20 with a 13.9% one-sided 95% upper bound.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_bearing_diagnosis.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_bearing_diagnosis.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_bearing_diagnosis.py
+
+---
+This is the description of the exhibit "Bearing diagnosis" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-bearing-diagnosis).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

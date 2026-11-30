@@ -1,0 +1,11 @@
+ドットピーンの Data Matrix は、ぼけると zxing-cpp に読めるようになる
+
+説明: 金属部品のドットピーン刻印の Data Matrix(16x16)と、ラベルの QR(1-M)を合成した。任意の回転で撮ると Fullseye は刻印の DM を 6/6、ラベルの QR を 6/6 読み、くっきりしたドットピーンも 24 方向すべて読む。zxing-cpp は QR と四角いモジュールの DM を 24/24 読むが、ドットピーンは 0/24。印字品質は閉形式どおりで、刻印のコントラスト SC = 0.65 − 0.30 = 0.35 で D(開口 0.4 X。0.8 X では点の縁が入って 0.317)、傾き 15° の AN 0.0350(閉形式 0.0347)、24° で 0.0904(0.0904)、4 語の欠けで UEC 0.333(0.333)。四角い刻印の d90 は Fullseye 5.89 px・zxing-cpp 5.78 px(比 0.981)で一致する。ドットピーンの zxing-cpp の読取率はぼけ 2.0 px で 0.14、4.0 px で 1.0 と、ぼけが増えると上がる。POD の前提(単調)が破れるので、op は monotone = False の旗を立てる。暗いライン(4000 e)で読める最小のコントラストは c90/95 = 0.156。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_symbol_part_dpm.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_symbol_part_dpm.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_symbol_part_dpm.py
+
+---
+これは Fullseye の ViEW2026 の展示「ドットピーンの Data Matrix は、ぼけると zxing-cpp に読めるようになる」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-symbol-part-dpm)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

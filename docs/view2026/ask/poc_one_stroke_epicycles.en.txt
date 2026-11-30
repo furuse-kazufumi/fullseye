@@ -1,0 +1,13 @@
+Epicycle drawing
+
+A Photograph as One Line, Drawn by Rotating Circles — Tone, Stipple, Tour, Fourier Series, G-code
+
+Description: Hokusai's Great Wave (Met Open Access, CC0) turned into one closed line and then redrawn as a chain of rotating circles. Stylisation always produces a plausible picture, so every stage is gated by a number instead. The stipple follows tone (0.9946 on a ramp, against an evenly spread control) — but correlation hides the exponent: a centroidal Voronoi tessellation puts density at sqrt(weight), not weight (Gersho), measured 0.61, rising to 0.77 with the weight squared. The tour is scored against the minimum spanning tree, which no closed tour can beat (1.142, against 41.3 for coordinate order). Tone correlation is 0.983 against +0.013 for random points. The pen width is solved in closed form and lands at 0.891 of the target ink — the missing 11 % is exactly the stroke overlap. Nyquist is checked before the Fourier step: equal-arc-length resampling cuts corners and shortens the stroke when the sample spacing is coarser than the segments (0.934 of the length at 16,384 samples, 0.984 at 65,536; the error falls as 1/N). Parseval then turns the number of circles into a prediction made before the drawing exists, and the GIF shows the real rotating arms: 1, 4, 16, 90, 600, 4000, with the picture giving itself away as they multiply. The same line leaves as G-code: 15.51 m of stroke, 8.6 minutes on a plotter. Run it on your own photograph with --image.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_one_stroke_epicycles.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_one_stroke_epicycles.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_one_stroke_epicycles.py
+
+---
+This is the description of the exhibit "Epicycle drawing" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-one-stroke-epicycles).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,13 @@
+粒度分布
+
+粒度分布を画像から測る ―― 融合と縁切れが逆向きに効き、途中で打ち消し合う
+
+説明: 粒子を撒いた合成画像から D10 / D50 / D90 を出し、融合(大きい側へ)と縁切れ(小さい側へ)を別々に数えた図。面積率 13.8 % で D50 誤差 +0.55 % ―― 融合 28 件と縁切れ 19 件が釣り合っているだけ。個数基準と面積基準では同じ塊から D50 が 26.9 µm と 44.7 µm(1.66 倍)。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_particle_sizing.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_particle_sizing.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_particle_sizing.py
+
+---
+これは Fullseye の ViEW2026 の展示「粒度分布」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-particle-sizing)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

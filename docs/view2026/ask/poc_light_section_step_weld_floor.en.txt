@@ -1,0 +1,11 @@
+Light-Section Heights Agree to Microns, but the Real Limit Is a 20.7 µm Speckle Floor
+
+Description: A light plane is fitted to 912 stripe points on 0, 3 and 6 mm gauge blocks with a normal-angle error of 0.00196°. A calibration at a single height is refused; noisy points had slipped past the singular-value check, so a gate was added during the PoC. Scanning a 2.00 mm step and a 1.20 ± 0.10 mm weld bead over 40 frames, the windowed centroid, Gaussian and Steger centres are biased by 0.1–2.0 µm on the step and 0.5–11 µm on the bead, while an unwindowed whole-column centroid is off by −0.666 mm at 1 % noise. The speckle floor is 18.06 µm from a coherent-imaging simulation and 20.69 µm from the Dorsch et al. closed form (ratio 0.873); it falls with aperture at slope −0.988 (closed form −1) and with N independent patterns at slope −0.499 (closed form −0.5). The GUM budget gives u_c = 20.82 µm and U = 40.81 µm (k = 1.96), dominated by speckle. The scan images contain no speckle, so on a real rig this floor sets the lower limit of the error.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_light_section_step_weld_floor.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_light_section_step_weld_floor.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_light_section_step_weld_floor.py
+
+---
+This is the description of the exhibit "Light-Section Heights Agree to Microns, but the Real Limit Is a 20.7 µm Speckle Floor" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-light-section-step-weld-floor).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

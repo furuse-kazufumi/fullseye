@@ -1,0 +1,15 @@
+Thermography NDT
+
+Depth of a Subsurface Defect by Pulsed Thermography
+
+In this synthetic experiment a flash warms the surface, and the cooling thermal images reveal how deep a delamination lies. The depth of small defects, far off with a long fit window, came back near the truth when the window was cut to 4 s. Too short a window fails on deep defects, so the window must follow the depth.
+
+Description: Surface temperature after a flash, generated from the exact 1-D heat-conduction solution, with delamination depth estimated from the image sequence. Where the diameter is at least four times the depth the estimate lands within a few percent; at 0.5 mm deep and 2 mm across it is off by +627 %. The cause is not lateral diffusion but the fitting window: shortening it from 25 s to 4 s brings that case back to -9 %.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_thermography_ndt.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_thermography_ndt.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_thermography_ndt.py
+
+---
+This is the description of the exhibit "Thermography NDT" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-thermography-ndt).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

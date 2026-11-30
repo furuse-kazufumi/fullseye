@@ -1,0 +1,13 @@
+メッシュ修復
+
+壊れたメッシュを直してから測る ―― 消えるのは欠陥の数で、戻るのは量ではない
+
+説明: 球とトーラスと角柱のブール和から閉じた三角メッシュを作り、穴・裏返った面・非多様体辺・退化三角形・重複頂点・自己交差を種類ごとに既知個数だけ仕込んで、位相の数字と体積・表面積の両方で追いました。オイラー標数は 6 種のうち 5 種にまったく反応せず、穴 6 個と重複面 6 枚を同時に入れると頂点・辺・面・χ が健全な部品と 1 つも違わなくなります。直したあとも量は戻らず、半頂角 45° の穴を塞いだ球は表面積が予測 -2.145 % に対して実測 +6.868 %(縁が円ではなく階段だから)、頂点を 6 個だけ突き刺したメッシュは位相の検査を 3 つとも通り抜けたまま表面積 +4.414 % / 体積 -0.332 % と 13 倍食い違いました。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_mesh_quality_repair.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_mesh_quality_repair.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_mesh_quality_repair.py
+
+---
+これは Fullseye の ViEW2026 の展示「メッシュ修復」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-mesh-quality-repair)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

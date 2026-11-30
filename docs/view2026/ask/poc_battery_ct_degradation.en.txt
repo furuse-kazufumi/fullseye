@@ -1,0 +1,15 @@
+Battery CT ageing
+
+Battery cell degradation by CT — the swelling shows outside, the cause stays inside
+
+In synthetic prismatic cells whose swelling was scaled so their exteriors match, CT slices still show closed clearance, waving layers or gas holes. Only 29.4 % of the electrode swelling reaches the outside. Outside dimensions alone cannot identify the cause.
+
+Description: A prismatic lithium-ion cell — stacked electrodes inside an aluminium can — is built with ground truth, degraded by known fields (uniform swelling, local swelling, inter-layer gas voids, electrode misalignment), and then imaged for real: forward projection, beam hardening, photon noise and FBP (filtered back-projection) reconstruction. Only 29.4 % of a 10 % electrode swelling reaches the outside, and a caliper across the centre reads 3.6 times the volume-equivalent mean (+0.235 vs +0.066 mm). Three cells whose bulge scales were set so that their exteriors match (local 0.2736, gas 0.3021) still separate internally (void fraction 0.00 vs 5.20 %, true 5.81 %, layer flatness 0.0156 vs 0.0784 mm), and the resolution cliff for those internal numbers is set by the 0.120 mm inter-layer gap, not the 0.200 mm electrode — voxel/thickness = 0.30, where the sampling-theorem prediction said 0.80. The headline figure shows grey FBP slices of synthetic prismatic cells with alternating bright cathode, darker graphite anode, bright Cu foil lines and the darkest gaps (separator and electrolyte). The numbers come from the single-material model; the material contrast exists only in this figure. Re-measured on the material-contrast images, the layers read 0.182 / 0.176 / 0.167 mm, void fraction 0.00 / 0.00 / 5.09 % and flatness 0.0114 / 0.0424 / 0.0662 mm, separating the cells the same way. A scaled-down model of a real cell (3.2 mm wide, 17 layers). The reconstruction agrees with an independent implementation (skimage iradon) at correlation 0.974, with the angle convention derived from both definitions.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_battery_ct_degradation.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_battery_ct_degradation.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_battery_ct_degradation.py
+
+---
+This is the description of the exhibit "Battery CT ageing" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-battery-ct-degradation).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,15 @@
+All-sky cloud cover
+
+All-Sky Cloud Cover — Counting Pixels Is Biased by Position
+
+One cloud occupies different pixel areas at different positions in an all-sky image. Spherical caps were projected through a fisheye model and counted out to a zenith angle of 82 degrees. Pixel counting increasingly overstates clouds near the horizon, while geometric and detection errors partly cancel.
+
+Description: Spherical-cap clouds (closed-form solid angle) placed in an equidistant fisheye sky, with cloud fraction counted by pixel ratio and by solid-angle weight. The same cloud reads 0.00789 at the zenith and 0.01142 at 82 degrees (1.45x). Geometry alone errs by -5.02 %, detection alone by +37.95 %, and the naive count cancels them to +29.73 %.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_allsky_cloud_cover.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_allsky_cloud_cover.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_allsky_cloud_cover.py
+
+---
+This is the description of the exhibit "All-sky cloud cover" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-allsky-cloud-cover).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

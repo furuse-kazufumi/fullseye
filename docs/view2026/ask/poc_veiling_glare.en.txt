@@ -1,0 +1,13 @@
+Veiling glare
+
+Veiling Glare Breaks Contrast Measurement — MTF (modulation transfer function) Passes While Black Level Fails
+
+Description: A PSF (point spread function) whose core stays sharp while only its tail is made heavier, with the slanted-edge MTF (modulation transfer function) and the black level of a dark square measured on the same image. Raising the tail fraction from 0 to 0.20 moves MTF50 from 0.2347 to 0.2249 cyc/px (-4.2 %, still passing) while the black level goes from 0.0 to 15.7 % (failing). A ±16 px measurement window captures only 6 % of the tail's energy; a glare figure means nothing until the measurement extent is declared.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_veiling_glare.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_veiling_glare.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_veiling_glare.py
+
+---
+This is the description of the exhibit "Veiling glare" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-veiling-glare).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

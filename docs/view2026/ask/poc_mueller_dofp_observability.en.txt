@@ -1,0 +1,13 @@
+Seven Mueller dimensions a four-angle polarisation camera cannot see
+
+A Four-Angle Polarization Camera Leaves Seven Mueller (4-by-4 polarization-transfer matrix) Dimensions Unseen
+
+Description: The design matrix formed by 0, 45, 90 and 135 degree linear micro-analysers has SVD-computed rank 9 of 16; the number is not hard-coded. Adding quarter-wave-plate states on generation and analysis raises the rank to 16. Fullseye's Mueller chain and an independent Kronecker design equation agree within 1.39e-17. Across 200 trials with 0.2 percent read noise, median relative Mueller error falls from 41.64 percent for linear-only measurements to 1.40 percent with the QWP states.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_mueller_dofp_observability.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_mueller_dofp_observability.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_mueller_dofp_observability.py
+
+---
+This is the description of the exhibit "Seven Mueller dimensions a four-angle polarisation camera cannot see" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-mueller-dofp-observability).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -216,7 +216,11 @@ OUTPUTS = {
     "tools/gen_view2026_story_gifs.py": ["docs/view2026/story_gifs.json"],
     "tools/gen_view2026_pages.py": ["docs/view2026/index.md", "docs/view2026/*/index.md",
                                      "docs/view2026/more.md", "docs/view2026/*/more.md",
-                                     "docs/view2026/ask/*.txt"],
+                                     "docs/view2026/ask/*.txt",
+                                     # トップページに共通レイアウトが差し込む欄と様式、「?」のリンクの絵
+                                     "docs/_includes/ask/*.html", "docs/assets/img/ask.svg",
+                                     # ops/ の下のページ(op の索引・ヘルプ・ガイド)が読み込む欄のスクリプトと様式
+                                     "docs/assets/ask/*"],
     "tools/gen_trust_block.py": ["README.md", "docs/README.md", "docs/README.*.md",
                                  "docs/OP_COUNT_HISTORY.md"],
     "tools/gen_examples3d_doc.py": ["docs/EXAMPLES_3D.md"],
@@ -320,7 +324,7 @@ READS = {
     "tools/gen_trust_block.py": ["docs/OP_INDEX.json", "docs/maturity.json",
                                  "docs/README.md", "docs/README.*.md"],
     "tools/gen_design_notes.py": ["auto_specs_data.py"],
-    "tools/gen_docs_index_ops.py": ["docs/OP_INDEX.json", "fullseye/data/DEVICE_RULES.json", "fullseye/data/GPU_ACCEL_USE.json", "docs/HALCON_GAP_2026-11-02.md", 
+    "tools/gen_docs_index_ops.py": ["docs/view2026/ask/*.txt", "docs/OP_INDEX.json", "fullseye/data/DEVICE_RULES.json", "fullseye/data/GPU_ACCEL_USE.json", "docs/HALCON_GAP_2026-11-02.md", 
         "docs/ops/*", "docs/OP_CATALOG.md", "docs/OP_CATALOG.*.md", "docs/CAPABILITIES.md", "docs/CAPABILITIES.*.md",
         "docs/HARDENING.md", "docs/HARDENING.*.md", "docs/MATURITY.md", "docs/FILE_FORMATS.md",
         "docs/articles/exhibits/wingpoc.*.md", "docs/articles/fullseye_poc_museum_qiita_*.md", "docs/articles/fullseye_poc_museum_*_qiita_*.md",

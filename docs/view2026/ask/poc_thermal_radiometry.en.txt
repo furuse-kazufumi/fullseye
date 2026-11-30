@@ -1,0 +1,13 @@
+Thermal radiometry
+
+A Thermal Image Is Not a Temperature Image — Emissivity, Reflection, and an Uncertainty That Does Not Add
+
+Description: DN noise uses EMVA-1288-style variance and is not double-counted with NETD. Assuming emissivity 0.60 plus or minus 0.05, reflected temperature 300 plus or minus 5 K and unmeasured rho=0.7, correlation-blind RSS gives 4.5086 K while GUM with covariance gives 5.6518 K. Nominal 95% coverage is 88.03% for RSS and 94.44% for correlation-aware Monte Carlo.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_thermal_radiometry.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_thermal_radiometry.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_thermal_radiometry.py
+
+---
+This is the description of the exhibit "Thermal radiometry" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-thermal-radiometry).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

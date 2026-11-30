@@ -1,0 +1,13 @@
+Document scan
+
+Straightening a Hand-Held Document Photo — Keystone Correction and Shadow Removal Against Ground Truth
+
+Description: A document imaged under a known homography and lighting, rectified, and scored by corner and grid error in pixels. The estimate reaches a grid RMS of 1.091 px (doing nothing: 37.376 px), but swapping in the same-named function with a different model (affine) is 32x worse and raises no exception. Shadow strength 0.45 gives a corner RMS of 6.81 px; 0.55 gives 66.06 px — a cliff.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_document_scan.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_document_scan.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_document_scan.py
+
+---
+This is the description of the exhibit "Document scan" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-document-scan).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

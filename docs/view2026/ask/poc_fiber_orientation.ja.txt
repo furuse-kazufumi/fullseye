@@ -1,0 +1,13 @@
+繊維の配向
+
+繊維の配向分布を測る ―― 角度は 180 度周期、素朴に平均すると 90 度ずれる
+
+説明: フォン・ミーゼス分布から撒いた繊維 140 本の配向を構造テンソルで読む図。真の平均 177.9 度を算術平均は 105.55 度と報告し(-72.33 度)、2 倍角の円形平均なら +0.17 度 ―― 画像も測定も 1 ビットも変えていない。全画素を等しく数えると配向度が -31.3 % 落ちる。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_fiber_orientation.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_fiber_orientation.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_fiber_orientation.py
+
+---
+これは Fullseye の ViEW2026 の展示「繊維の配向」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-fiber-orientation)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

@@ -1,0 +1,13 @@
+構造物の経年
+
+構造物を年ごとに測り返す —— 測る場所がずれると、劣化は進んだように見える
+
+説明: 橋桁(平面 7 枚 + 円柱 2 本)に既知のたわみ・断面欠損・支承沈下・ひび割れを 3 時点ぶん仕込み、走査位置も密度も姿勢も毎回変えて測り返した。劣化ゼロで測り直しただけで最近傍差分は中央値 21.07 mm・最大 42.64 mm の「変化」を返し、しきい値 1 mm で数えた偽の補修候補 5.098 L は本物 5.882 L の 87 % に達する。たわみを含めて全点で合わせると中央のたわみの 0.689(閉形式 2/3)が姿勢に吸われて支点に -1.737 mm の偽の隆起が出、決まらない橋軸方向は桁の平面ではなく支承の円柱にだけ「41.2 mm 水平に動いた」として現れる。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_structure_4d_deterioration.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_structure_4d_deterioration.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_structure_4d_deterioration.py
+
+---
+これは Fullseye の ViEW2026 の展示「構造物の経年」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-structure-4d-deterioration)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

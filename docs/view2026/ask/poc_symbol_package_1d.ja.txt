@@ -1,0 +1,11 @@
+90 % 読めるぼけでも、バーコードの印字品質は F
+
+説明: 包装で使う EAN-13・ITF-14・GS1-128 を合成し、任意の角度で撮って読むと 3 種とも 8/8 戻り、独立な zxing-cpp も同じ文字列を返した。印字品質の等級は閉形式どおりで、段ボールの地(0.45)にインク 0.15 なら SC = 0.300 で D、フレキソのにじみ +0.25 X は EAN の復号容易度を 0.512 に削って B、GS1-128 は A のまま。EAN-13 のデフォーカスの POD は、Fullseye の読み取り器で d90 6.51 px・保守側の d90/95 6.43 px・誤読 0/266、zxing-cpp で d90 5.13 px・誤読 2/120。d90 のぼけ(ぼけ円の直径 2.2 モジュール)で撮った記号の等級は F(変調 0.103)で、読めることと品質の余裕は別の問いになる。d90 のまわりを 1000 枚撮り直すと、当てた POD 曲線と最大 1.6σ で合った。最初に書いた門「d90 で撮り直すと 0.9」は点推定が楽観側で 0.791 に落ちたので、使うのは d90/95 にした。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_symbol_package_1d.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_symbol_package_1d.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_symbol_package_1d.py
+
+---
+これは Fullseye の ViEW2026 の展示「90 % 読めるぼけでも、バーコードの印字品質は F」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-symbol-package-1d)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

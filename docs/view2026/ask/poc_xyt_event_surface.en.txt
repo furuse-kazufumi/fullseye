@@ -1,0 +1,15 @@
+Arrival-time surface
+
+The Arrival-Time Surface as an Isosurface in (x, y, t)
+
+Description: The arrival-time surface of wavefronts spreading from point sources, extracted as an isosurface of the (x, y, t) volume. The null (first frame above threshold) is biased by Δt/2, which more frames cannot remove; linear sub-frame interpolation is 27x better (0.0209 ms). Parabolic interpolation loses to linear, and linear is at its best (a 3.8x margin) when the threshold sits at the Gaussian's inflection point θ = 0.6065.
+
+Caption of the gallery figure: The left panel of the lead image shows only the last 1 ms at a display time of 3 ms (5.9 px of travel): sparse moving-edge ON events are orange, OFF events cyan, and no-event pixels grey. The middle panel is the time surface and the right panel keeps the whole-clip count. The arrival video has 171 frames at 624 x 586 and 20 fps.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_xyt_event_surface.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_xyt_event_surface.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_xyt_event_surface.py
+
+---
+This is the description of the exhibit "Arrival-time surface" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-xyt-event-surface).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

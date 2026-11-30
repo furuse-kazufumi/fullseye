@@ -1,0 +1,13 @@
+Gear teeth
+
+Gear Tooth Metrology — Eccentricity Is Order 1, Teeth Are Order z
+
+Description: Eccentricity and tooth profile read from a gear drawn with the closed-form involute. The null's least-squares circle has a diameter of 47.278 mm, which is neither the pitch (48), tip (52) nor root (43) circle. One missing tooth turns an eccentricity of 0.050 mm into 0.1285 mm (+157 %); the traditional method of one sample per tooth returns 0.0501 mm (+0.2 %).
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_gear_tooth_metrology.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gear_tooth_metrology.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_gear_tooth_metrology.py
+
+---
+This is the description of the exhibit "Gear teeth" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-gear-tooth-metrology).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

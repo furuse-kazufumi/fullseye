@@ -1,0 +1,13 @@
+表面粗さ
+
+表面粗さ Sa / Sq / Sz は標本化とカットオフにどこまで耐えるか
+
+説明: 指定PSDから合成した表面を測った。生のrmsをSqと呼ぶと20倍、平面だけ除いても1.8倍の過大。標本間隔8マイクロメートルではSaが-3.5%、Szが-19.8%。Sqの変化が小さいのは今回のPSD・位相・標本条件であり、間引きが2次モーメントを一般に保存するわけではない。この合成面では試した評価領域でSzが頭打ちにならず、面積と帯域に依存しない単一値は得られなかった。最大高低差は標準RzではなくRt。
+
+動かし方(リポジトリを取得し、`pip install -e .` を済ませてから): python examples/poc_surface_roughness.py
+例のスクリプト: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_surface_roughness.py
+スクリプトの本文: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_surface_roughness.py
+
+---
+これは Fullseye の ViEW2026 の展示「表面粗さ」の説明です(Fullseye の展示の台帳から生成。展示のページ: https://furuse.work/view2026/more.html#a-poc-surface-roughness)。
+Fullseye は画像検査・三次元計測・物理シミュレーションの基盤(オープンソース、Apache-2.0)。公式サイト https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye

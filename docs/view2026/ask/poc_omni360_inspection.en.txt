@@ -1,0 +1,13 @@
+Omnidirectional inspection and stereo display
+
+Measurable Omnidirectional Inspection, Stereo Display and Moving Viewports
+
+Description: A synthetic 3 m-radius tunnel is captured by two fisheyes and stitched back to a panorama: measured seam error 0.01569 and 0.000 percent blind pixels. The same scene checks solid-angle weighting, moving viewports, 16 of 32 requested tiles, spherical stereo that recovers 3 m as 3.000000 m, rotation correction that raises WS-PSNR from 20.13 to 33.51 dB, cylindrical defect unwrapping, and an actual red/cyan pair. Ideal filters have zero leakage; 10 percent leakage measures 0.0693/0.0014 for the two eyes. On-screen parallax is 1.80 mm. Eight chapters, eight figures, and a 30-frame video. No learning and no calibration.
+
+How to run (after cloning the repository and `pip install -e .`): python examples/poc_omni360_inspection.py
+Example script: https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_omni360_inspection.py
+Raw script: https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/examples/poc_omni360_inspection.py
+
+---
+This is the description of the exhibit "Omnidirectional inspection and stereo display" that Fullseye shows at ViEW2026 (generated from the project's exhibit ledger; exhibit page: https://furuse.work/view2026/en/more.html#a-poc-omni360-inspection).
+Fullseye is an open-source (Apache-2.0) foundation for image inspection, 3-D measurement and physical simulation. Site https://furuse.work/ · GitHub furuse-kazufumi/fullseye · PyPI fullseye
