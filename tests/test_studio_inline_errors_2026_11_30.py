@@ -188,7 +188,10 @@ def test_unknown_op_shows_its_message_to_the_right_of_that_line(win):
     win._program["apply"]()
     _pump(0.3)
     assert ed.inline_messages() == {} and ed.inline_layout() == {}
-    assert _ink(ed, 2, right)[0] == 0
+    # 直した後の本文は元の行より長い: 境界は直した後の本文から測り直す(構文の色づけの画素を数えない。
+    # 2026-11-30、Linux の CI で古い境界の外に本文の色が 13 画素はみ出して落ちた)
+    right_after = max(_line_end(ed, n).x() for n in (1, 2, 3)) + 1
+    assert _ink(ed, 2, right_after)[0] == 0
 
 
 def test_two_error_lines_each_get_their_own_message(win):
@@ -309,11 +312,18 @@ def test_wrapped_line_puts_the_message_after_its_last_visual_line(editor):
     ed = editor
     ed.setLineWrapMode(QtWidgets.QPlainTextEdit.WidgetWidth)
     ed.setPlainText("gaussian (0.4, 0.5)\n" + "x" * 55 + " " + "y" * 55 + " tail\notsu (0.5, 0.5)\n")
-    _set_viewport_width(ed, 60 * _char_w(ed))
     blk = ed.document().findBlockByNumber(1)
-    assert blk.layout().lineCount() == 3                           # 折り返している(最後の見た目の行は「tail」だけ)
+    # 折り返しの行数はフォントの字幅で変わる(2026-11-30、Linux の CI では 2 行): 決め打ちせず、
+    # 「折り返されていて、最後の見た目の行の右に文を置ける」幅を探す
+    for chars in range(48, 81):
+        _set_viewport_width(ed, chars * _char_w(ed))
+        ed.set_errors({2: "wrapped"})
+        _pump(0.02)
+        if blk.layout().lineCount() >= 2 and 2 in ed.inline_layout():
+            break
+    else:
+        pytest.fail("折り返されて、最後の見た目の行に文を置ける幅が見つからない")
     height = ed.blockBoundingRect(blk).height()
-    ed.set_errors({2: "wrapped"})
     _pump(0.05)
     rect, shown = ed.inline_layout()[2]
     end = _line_end(ed, 2)
@@ -501,7 +511,9 @@ def test_python_mode_shows_the_syntax_error_to_the_right_of_its_line(tmp_path, m
         c.select(QtGui.QTextCursor.Document)
         c.insertText("# python\nx = 0\nif x == 1:\n    pass\n")    # 直すと消える
         _pump(0.5)
-        assert ed.errors() == {} and ed.inline_messages() == {} and _ink(ed, 3, right)[0] == 0
+        # 直した後の本文(= を 1 つ足した)は元より長い: 境界は直した後の本文から測り直す
+        right_after = max(_line_end(ed, n).x() for n in (2, 3, 4)) + 1
+        assert ed.errors() == {} and ed.inline_messages() == {} and _ink(ed, 3, right_after)[0] == 0
     finally:
         studio._UI_LANG["code"] = "en"
         w.close_guard = lambda: True
