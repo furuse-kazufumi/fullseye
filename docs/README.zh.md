@@ -637,10 +637,11 @@ cmake --build build
 | 环境 | 编译器 | 确认方式 |
 |---|---|---|
 | Linux | GCC | CI 在每次 push 和 PR 时构建、运行并与 Python 比对 |
+| Windows（CI，windows-2022） | MSVC（Visual Studio 2022）、MinGW-w64 gcc（运行器上的版本） | CI 在每次 push 和 PR 时构建、运行并与 Python 比对 |
 | Windows 11 x64 | MSVC 19.38、19.44（Visual Studio 2022 / Build Tools 2022，Release 与 Debug） | 2026-11-30 在一台 PC 上实测：构建、运行，输出与 Python 一致 |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0（WinLibs，UCRT） | 同上 |
 
-实测条件为 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。在 Windows 上使用 PyPI 的 1.2.0 时，请用 **CMake 4 系列**（Visual Studio 2022 自带的 CMake 3.31 会在 configure 阶段停止；规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。
+实测条件为 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。自 1.2.1 起，Visual Studio 2022 自带的 CMake 3.31 也能完成 configure（在 Windows 上使用 1.2.0 时，请用 **CMake 4 系列**；尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。
 
 <details markdown="1">
 <summary>展开最小的 C 示例（hello.c 原文，43 行）</summary>
