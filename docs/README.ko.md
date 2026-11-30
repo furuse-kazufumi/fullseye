@@ -82,7 +82,7 @@ lang: ko
 
 여기의 숫자는 손으로 쓰지 않습니다. `tools/gen_trust_block.py`가 `docs/`의 측정 데이터(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)로부터 이 절을 생성하며, 데이터와 어긋나면 `tests/test_trust_block.py`가 실패합니다. 모든 숫자에 측정한 버전과 날짜를 붙였습니다.
 
-**회귀 테스트 32,138건** — 1.2.0에 포함, commit `06ed5bcd72`, 2026-11-26에 `pytest --collect-only`로 센 값(선택적 백엔드를 모두 설치한 환경. 설치하지 않으면 해당 백엔드를 쓰는 테스트가 수집되지 않아 건수가 줄어듭니다).
+**회귀 테스트 32,874건** — 1.2.1에 포함, commit `ca2b5173a4`, 2026-12-01에 `pytest --collect-only`로 센 값(선택적 백엔드를 모두 설치한 환경. 설치하지 않으면 해당 백엔드를 쓰는 테스트가 수집되지 않아 건수가 줄어듭니다).
 
 ### 연산자를 하나 추가하면 무엇이 확인하는가
 
@@ -106,7 +106,7 @@ lang: ko
 
 ### 검증 단계
 
-능력 101건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.2.0)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
+능력 101건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.2.1)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
 
 | 단계 | 의미 | 능력 |
 |---|---|---|
@@ -136,6 +136,7 @@ lang: ko
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
+| 1.2.1 | 2026-12-01 | 3,853 | 2,889 | 1,017 | 318 | 32,874 |
 
 - 0.1.0–0.1.8의 HALCON 대응 323은 당시의 기록값이며, 0.1.9부터는 개정된 계수 방식으로 979입니다(656개의 구현이 새로 늘어난 것이 아님).
 - 0.2.0에서 처음으로 타입 대장을 색인에 포함했습니다. 918 → 1,942는 세는 범위의 변경이며 새 구현이 아닙니다(대장은 0.1.6부터 있었으나 색인 밖에 있었음).
@@ -637,10 +638,11 @@ cmake --build build
 | 환경 | 컴파일러 | 확인 방법 |
 |---|---|---|
 | Linux | GCC | CI가 push와 PR마다 빌드·실행하고 Python과 대조 |
+| Windows(CI, windows-2022) | MSVC(Visual Studio 2022)·MinGW-w64 gcc(러너에 설치된 버전) | CI가 push와 PR마다 빌드·실행하고 Python과 대조 |
 | Windows 11 x64 | MSVC 19.38·19.44(Visual Studio 2022 / Build Tools 2022, Release와 Debug) | 2026-11-30에 PC 1대에서 실측: 빌드·실행하고 출력이 Python과 일치 |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0(WinLibs, UCRT) | 위와 같음 |
 
-실측 조건은 CPython 3.11.9 x64, pybind11 2.13.6, CMake 4.4.1입니다. Windows에서 PyPI의 1.2.0 버전을 쓸 때는 **CMake 4 계열**을 사용하세요(Visual Studio 2022에 포함된 CMake 3.31에서는 configure가 멈춥니다. 우회 방법과 아직 확인하지 않은 환경은 [C_API.md](C_API.md#compilers) _(ja)_ 참고).
+실측 조건은 CPython 3.11.9 x64, pybind11 2.13.6, CMake 4.4.1입니다. 1.2.1부터는 Visual Studio 2022에 포함된 CMake 3.31로도 configure할 수 있습니다(Windows에서 1.2.0 버전을 쓸 때는 **CMake 4 계열**을 사용하세요. 우회 방법과 아직 확인하지 않은 환경은 [C_API.md](C_API.md#compilers) _(ja)_ 참고).
 
 <details markdown="1">
 <summary>가장 작은 C 예제 펼치기(hello.c 원본, 43줄)</summary>

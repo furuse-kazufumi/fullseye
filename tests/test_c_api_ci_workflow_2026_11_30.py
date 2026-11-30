@@ -250,17 +250,21 @@ def _squash(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
-#: docs/C_API.md が Windows の CI の job について書く文(日本語の箇条と、英語の要約の 1 文)。job の定義の言い換えで、
-#: 「通っている」「確認済み」とは書かない —— 版つきの確認は表の実測で、job が見るのはランナーの版。
-GUIDE_JA = ("- **Windows の CI の job**: 同じ workflow に、`windows-2022` のランナーで同じ利用側の試験を回す job が在る"
-            "(2026-11-30 に追加。MSVC = `Visual Studio 17 2022` のジェネレータ、ランナーに入っている MinGW-w64 の gcc = "
-            "`MinGW Makefiles`)。この job が見るのはランナーに入っている版で、上の表の版ではない(版は job のログに出る)。"
+#: docs/C_API.md が Windows の CI の job について書く文(日本語の箇条と、英語の要約の 1 文)。job の定義の言い換え。
+#: 2026-12-01: job が PR #384 と master で走って緑になったので、「push と PR のたびに」「Python と照合」を書く
+#: (作者:「それはアピールできる要素なのよ」)。「確認済み」「一致」とは書かない —— 版つきの確認は表の実測で、
+#: job が見るのはランナーの版。
+GUIDE_JA = ("- **Windows の CI の job**: 同じ workflow が、push と PR のたびに `windows-2022` のランナーでも同じ利用側の"
+            "試験を回し、ビルド・実行して Python と照合する(2026-11-30 に追加。MSVC = `Visual Studio 17 2022` の"
+            "ジェネレータ、ランナーに入っている MinGW-w64 の gcc = `MinGW Makefiles`。Fullseye は venv に入れる)。"
+            "この job が見るのはランナーに入っている版で、上の表の版ではない(版は job のログに出る)。"
             "下の「CMake の版」の不具合が出る条件で回すために、ランナーの CMake が 4.0 より前であることも確かめる"
             "(4 系に上がると、job は落ちて知らせる)。")
-GUIDE_EN = ("The same workflow also has a job on a windows-2022 runner (added on 2026-11-30) that runs these consumer "
-            "tests with MSVC (the `Visual Studio 17 2022` generator) and with the runner's MinGW-w64 gcc "
-            "(`MinGW Makefiles`); it sees the versions installed on the runner, not the ones in the table, and it fails "
-            "when the runner's CMake is 4.0 or newer, so that the fix described below stays exercised.")
+GUIDE_EN = ("On every push and pull request, the same workflow also runs these consumer tests on a windows-2022 runner "
+            "(added on 2026-11-30), with MSVC (the `Visual Studio 17 2022` generator) and with the runner's MinGW-w64 gcc "
+            "(`MinGW Makefiles`), and compares the output with Python; it sees the versions installed on the runner, not "
+            "the ones in the table, and it fails when the runner's CMake is 4.0 or newer, so that the fix described below "
+            "stays exercised.")
 
 
 def test_the_guide_describes_the_windows_job_as_it_is_defined_and_does_not_say_more():
@@ -268,8 +272,13 @@ def test_the_guide_describes_the_windows_job_as_it_is_defined_and_does_not_say_m
     squashed = _squash(guide)
     assert squashed.count(_squash(GUIDE_JA)) == 1, "docs/C_API.md: the Japanese sentence about the Windows job changed"
     assert squashed.count(_squash(GUIDE_EN)) == 1, "docs/C_API.md: the English sentence about the Windows job changed"
-    # ランナーの名前が出るのは、その 2 文だけ。古い名前は残っていない
-    assert guide.count(RUNNER) == 2 and "windows-latest" not in guide and "windows-2025" not in guide
+    # ランナーの名前が出るのは、その 2 文と、表の CI の Windows の行だけ。古い名前は残っていない
+    assert guide.count(RUNNER) == 3 and "windows-latest" not in guide and "windows-2025" not in guide
+    ci_rows = [line for line in guide.split("\n") if line.startswith("| Windows Server 2022(`%s` のランナー)" % RUNNER)]
+    assert len(ci_rows) == 1, "表に CI の Windows の行が無い"
+    # job は on: push と pull_request で、パスの絞り込みが無い(「push と PR のたびに」と書ける条件)
+    on = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))[True]
+    assert set(on) >= {"push", "pull_request"} and not (on.get("push") or {}) and not (on.get("pull_request") or {}), on
     # 文は job の定義と合っている
     data = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     job = data["jobs"][WINDOWS]
@@ -280,10 +289,10 @@ def test_the_guide_describes_the_windows_job_as_it_is_defined_and_does_not_say_m
     assert data["jobs"][LINUX]["runs-on"] == "ubuntu-latest"
     rows = [line for line in guide.split("\n") if line.startswith("| Linux(ubuntu-latest) | GCC")]
     assert len(rows) == 1 and "**CI**(`.github/workflows/c-api-natural.yml`)が push と PR のたびに" in rows[0]
-    # Windows の job を、動くことの証拠として書かない(まだ見ていない結果を言わない)
+    # Windows の job の文は、job が何をするかだけを書く(結果の言い切りは表の実測の側)
     for sentence in (GUIDE_JA, GUIDE_EN):
         claims = [word for word in ("通って", "通った", "通る", "緑", "確認済み", "一致", "passes", "passed", "green",
-                                    "verified", "identical", "every push", "push と PR のたび")
+                                    "verified", "identical")
                   if word in sentence]
         assert not claims, "the sentence about the Windows job claims a result: %s" % claims
 

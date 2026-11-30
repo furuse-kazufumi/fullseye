@@ -7,6 +7,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+## 1.2.1 — 2026-12-01
+
+1.2.1 は、Studio の Program 欄でエラーの文をその行の右側に出し、「?」(AI に聞く)を足した。C/C++ SDK は、
+Windows の MSVC と MinGW-w64 gcc で実測して見つかった 2 つの不具合(4.0 より前の CMake で configure が止まる・
+venv に入れた Fullseye を C から動かすと venv の site-packages を読まない)を直し、Windows の CI で MSVC と
+MinGW-w64 gcc を push と PR のたびに確かめるようにした。
+
 ### Studio: Program 欄で、エラーの文をその行の右側に出す(2026-11-30)
 
 - Program 欄のエラーの行は、波線・行番号の帯の赤い印・マウスを載せたときの文に加えて、行末の少し右に
@@ -99,6 +106,20 @@ MinGW-w64 gcc 16.1.0 から利用例をビルド・実行して Python と照合
 - **確かめていない事**: MSYS2・MSVCRT 系の MinGW-w64・Visual Studio 2019 以前・ARM64・macOS・Python 3.12 以降。Windows の版つきの確認は
   1 台の実測で、CI の Windows の job が見るのはランナーに入っている版。Linux・macOS で `:` を含む導入先から configure・ビルドする
   実走はしていない(変換の命令の分岐は、CI の Linux の job が script mode の門で見る)。
+- **直し — venv に入れた Fullseye を C から動かすと、venv の site-packages を読まない**: 1.2.0 のブリッジは、
+  埋め込んだ CPython を素の Python(`python_home`)から起動するだけで、venv の `site-packages` を `sys.path` に
+  入れていなかった。素の Python に numpy などが無ければ `FS_E_NO_PYTHON: ModuleNotFoundError: No module named
+  'numpy'` で止まり、在れば素の Python の版を黙って使う(windows-2022 の CI の初回の実走で見つかった。手元では
+  素の Python の numpy 1.26 が隠していた)。ビルドを設定した Python が venv の物なら、その venv の `site-packages`
+  を先頭に置き(`.pth` も読む)、`include-system-site-packages = true` でなければ素の Python の `site-packages` を
+  外す。使った venv は stderr に `Fullseye runtime: venv: <場所>` と書く。門: `tests/test_c_api_natural_sdk.py`
+  (全値の照合の試験が、stderr の venv の行が `sys.prefix` と一致すること、素の Python では行が無いことを見る)。
+  Linux・macOS の venv(`bin/python` がリンク)での実走は確かめていない(`docs/C_API.md`)。
+- **サイトの説明**: トップページ(6 言語)の対応コンパイラの表に「Windows(CI の windows-2022)」の行、ViEW の
+  表紙(8 言語)・`docs/C_API.md`・GitHub の表紙に、CI が push と PR のたびに Linux の GCC と Windows の MSVC・
+  MinGW-w64 gcc でビルド・実行し、Python と照合することを書いた(CI の行は版を書かない。版つきの確認は手元 1 台の
+  実測の行)。
+
 
 ## 1.2.0 — 2026-11-26
 

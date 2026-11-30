@@ -14,7 +14,9 @@ Python と照合した)。その報告には「公開サイトに書いてよい
   例は折り畳み(``<details markdown="1">``)の中に在り、見えている所は説明 3 文・ビルドの 3 行・表と条件・リンク。
 * C から呼べる op の数は、C SDK の台帳(``fullseye/data/C_API_OPS.json``)の行から数え直した数と同じ。
 * リンクの先が実在する(文書・錨・例の置き場)。
-* 確認済みのコンパイラの表は、Windows の行に版と日付を持ち、「CI」と書かない。版と日付は docs/C_API.md に在る物と同じ。
+* 確認済みのコンパイラの表は、Windows 11 x64 の行(手元 1 台の実測)に版と日付を持ち、「CI」と書かない。版と日付は
+  docs/C_API.md に在る物と同じ。CI の Windows の行(windows-2022)は版を書かず、確かめ方は Linux の行と同じ文
+  (2026-12-01、作者:「それはアピールできる要素なのよ」。PR #384 で windows-2022 の job が push と PR のたびに走る)。
 * 書いてはいけない事を書いていない: 確かめていない環境(MSYS2・MSVCRT・ARM64・Visual Studio 2019・Python 3.12 など)を
   確認済みの側に並べない、「CMake 3.21 以上」と書かない、Python が要らないと読める書き方をしない、``--doctor`` を無条件に
   勧めない。
@@ -60,7 +62,7 @@ NEEDS_PYTHON = {"": "Python 無しでは動きません", "en": "does not run wi
                 "tw": "沒有 Python 無法執行", "ko": "Python 없이는 동작하지 않습니다", "de": "ohne Python läuft es nicht"}
 #: 実測の版と日付(2026-11-30 の報告の値)。トップページの表と docs/C_API.md の両方に、この値で在る。
 FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.0", "bad_cmake": "3.31"}
+         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.1", "old_release": "1.2.0", "bad_cmake": "3.31"}
 #: 確かめていない環境と、確かめていない事を勧める言い回し。トップページの節には 1 つも書かない(一覧は C_API.md に在る)。
 NOT_ON_THE_TOP_PAGE = ("MSYS2", "MSVCRT", "ARM64", "Visual Studio 2019", "3.12", "3.21", "clang", "macOS", "--doctor",
                        "thread", "スレッド", "純 C", "pure C", "32 bit", "32-bit", "Win32")
@@ -94,16 +96,16 @@ YEARS_ON_THE_TOP_PAGE = {"2026", "2022"}
 #: 節の地の文に在ってよい HTML は、例の折り畳みの 4 つだけ(この順)。
 FOLD = ['<details markdown="1">', "<summary>", "</summary>", "</details>"]
 #: 節の地の文の指紋(``_reviewed_text`` の SHA-256 の先頭 16 桁)。文言を 1 字でも変えると落ちる。
-#: 落ちたら: 変えた文を、実測の報告の「書いてはいけないこと」(確かめていない環境・版を「動く」と書かない、Windows を
-#: CI で確かめたと書かない、版を書かずに「MSVC で動く」と書かない、Python が要らないと読める書き方をしない、
+#: 落ちたら: 変えた文を、実測の報告の「書いてはいけないこと」(確かめていない環境・版を「動く」と書かない、Windows 11 x64 の
+#: 実測の行に CI と書かない・CI の Windows の行に版を書かない、版を書かずに「MSVC で動く」と書かない、Python が要らないと読める書き方をしない、
 #: ``--doctor`` を無条件に勧めない、など)に照らして読み直し、それから新しい指紋(失敗の文に出る)に打ち直す。
-REVIEWED = {"": "8536715f483b6288", "en": "65f84a6a6c09a22f", "zh": "5676e6ec124a3b39", "tw": "beadfa595239e4d3",
-            "ko": "c56f2e7d7e5b61ca", "de": "ad3439f0375574b7"}
+REVIEWED = {"": "393a21e802373177", "en": "e7a040f4351c1183", "zh": "ec341c9f5f7dfcf4", "tw": "fee73633a106fbc7",
+            "ko": "9f984262defee12a", "de": "bc5382a71fe12cfb"}   # 2026-12-01: CI の Windows の行と 1.2.1 の条件の文
 #: docs/C_API.md の「対応コンパイラと確認の状況」に書いてよい「版らしい数」。確かめた版・条件の版・止まる版(3.31.6 と
 #: 「3.31 系」)・境の版(4.0)・ABI(0.3)と、「確かめていない物」に名前が出る 3.12。1.8 は版でなく、例の出力
 #: (``output_sum=1.8``)。ここに無い版を足すと落ちる。
 VERSIONS_IN_THE_GUIDE = {"3.11", "3.11.9", "19.38.33145", "17.14", "14.38", "19.44.35228", "14.44", "16.1.0", "22.1.8",
-                         "4.4.1", "1.2.0", "0.3", "2.13.6", "2.4.6", "3.31.6", "3.31", "4.0", "3.12", "1.8"}
+                         "4.4.1", "1.2.0", "1.2.1", "0.3", "2.13.6", "2.4.6", "3.31.6", "3.31", "4.0", "3.12", "1.8"}
 
 
 def _name(lang: str) -> str:
@@ -133,7 +135,7 @@ def _prose(block: str) -> str:
 def _rows(block: str) -> list[list[str]]:
     """節の表の行(見出しと区切りの行を除く)。"""
     lines = [line for line in _prose(block).split("\n") if line.startswith("|")]
-    assert len(lines) >= 3 and set(lines[1]) <= set("|-: "), lines[:2]
+    assert len(lines) >= 3 and set(lines[1]) <= set("|-: "), lines[:2]   # 見出し・区切りの後ろが行
     return [[cell.strip() for cell in line.strip("|").split("|")] for line in lines[2:]]
 
 
@@ -276,10 +278,10 @@ def test_the_example_is_folded_and_the_visible_part_stays_short(lang):
     assert len([line for line in inside.split("\n") if line.strip()]) == 6 + len(
         [line for line in _hello_c().split("\n") if line.strip()]), "タグ 2 行・見出し・1 文・囲みの 2 行 + 例"
     assert not [line for line in _prose(inside).split("\n") if line.startswith(("|", "- ", "#"))]
-    assert len([line for line in outside.split("\n") if line.startswith("|")]) == 5
-    # 見えている所: 見出し 1・説明 1 段落・「ビルドは 3 行」+ 囲み 5 行・表 5 行・条件 1 段落・リンク 3 行 = 17 行
+    assert len([line for line in outside.split("\n") if line.startswith("|")]) == 6
+    # 見えている所: 見出し 1・説明 1 段落・「ビルドは 3 行」+ 囲み 5 行・表 6 行・条件 1 段落・リンク 3 行 = 18 行
     visible = [line for line in outside.split("\n") if line.strip()]
-    assert len(visible) == 17, "%s: 見えている所が %d 行" % (_name(lang), len(visible))
+    assert len(visible) == 18, "%s: 見えている所が %d 行" % (_name(lang), len(visible))
     assert block.index("## ") < block.index("```text") < block.index("\n|") < block.index(FOLD[0]) < block.index("\n- "), (
         "%s: 順は 説明 → ビルド → 表 → 例(折り畳み)→ リンク" % _name(lang))
 
@@ -326,10 +328,16 @@ def test_every_link_points_at_a_real_thing(lang):
 def test_the_compiler_table_names_versions_and_how_each_was_checked(lang):
     block = _block(lang)
     rows = _rows(block)
-    assert len(rows) == 3 and all(len(row) == 3 for row in rows), rows
-    linux, msvc, mingw = rows
+    assert len(rows) == 4 and all(len(row) == 3 for row in rows), rows
+    linux, windows_ci, msvc, mingw = rows
     assert linux[0] == "Linux" and linux[1] == "GCC" and "CI" in linux[2] and "Python" in linux[2]
-    # Windows の行: 版つき。確かめ方は「いつ・1 台の実測」で、CI とは書かない(CI の job が見るのはランナーの版)
+    # CI の Windows の行: windows-2022 のランナーで、MSVC と MinGW-w64 gcc。版は書かない(ランナーの版)。確かめ方は
+    # Linux の行と同じ文(push と PR のたびに)
+    assert windows_ci[0].startswith("Windows") and "CI" in windows_ci[0] and "windows-2022" in windows_ci[0], windows_ci
+    assert windows_ci[1].startswith("MSVC") and "Visual Studio 2022" in windows_ci[1] and "MinGW-w64 gcc" in windows_ci[1]
+    assert not _version_like(windows_ci[1]), "CI の行に版を書いている(job が見るのはランナーの版): %s" % windows_ci[1]
+    assert windows_ci[2] == linux[2], "CI の Windows の行の確かめ方は、Linux の行と同じ文"
+    # Windows 11 x64 の行: 版つき。確かめ方は「いつ・1 台の実測」で、CI とは書かない
     for row in (msvc, mingw):
         assert row[0] == "Windows 11 x64", row
         assert re.search(r"\d+\.\d+", row[1]), "%s: 版を書かずにコンパイラの名前だけを書いている: %s" % (_name(lang), row[1])
@@ -340,10 +348,11 @@ def test_the_compiler_table_names_versions_and_how_each_was_checked(lang):
     assert mingw[1].startswith("MinGW-w64 gcc " + FACTS["gcc"]) and "WinLibs" in mingw[1] and "UCRT" in mingw[1]
     # 「確かめ方」は、読んで確かめた文そのもの(言い足し・言い換えを通さない)
     assert (linux[2], msvc[2], mingw[2]) == HOW_CHECKED[lang], "%s: 「確かめ方」の欄が変わった" % _name(lang)
-    # 表の後ろに、実測の条件と、1.2.0 を Windows で使うときの CMake の注意
+    # 表の後ろに、実測の条件と、1.2.1 からは同梱の CMake でもよいこと・1.2.0 を Windows で使うときの CMake の注意
     after = _prose(block).split("\n|")[-1].split("\n", 1)[1]
     cond = after.strip().split("\n\n", 1)[0]
-    for key in ("python", "pybind11", "cmake", "release", "bad_cmake"):
+    assert cond.index(FACTS["release"]) < cond.index(FACTS["old_release"]) < cond.index("**CMake 4"), cond
+    for key in ("python", "pybind11", "cmake", "release", "old_release", "bad_cmake"):
         assert FACTS[key] in cond, "%s: 条件の文に %s(%s)が無い" % (_name(lang), key, FACTS[key])
     assert "**CMake 4" in cond and "Visual Studio 2022" in cond and "(C_API.md#compilers)" in cond, cond
 
@@ -381,7 +390,8 @@ def test_the_wording_of_the_section_is_the_one_that_was_read_against_the_report(
 
 
 def test_the_release_the_pages_call_current_is_still_the_one_in_pyproject():
-    """文書は「1.2.0(いまの PyPI の版)」「直しは 1.2.0 の次の版に入る」と書く。版を上げたら、その文を直す合図。
+    """文書は「1.2.1 からは、同梱の CMake 3.31.6 でも使える」「1.2.0 は CMake 4 系で」と書く。版を上げたら、その文を
+    読み直す合図(2026-12-01 に 1.2.1 で読み直した。1.2.0 の時は「1.2.0(いまの PyPI の版)」「1.2.0 の次の版に入る」)。
 
     2026-11-30 の独立レビュー: 文面を固定する試験は、版を上げても落ちない。次のリリースで「いまの版」は古くなり、
     「次の版に入る」直しは「入った」になる。pyproject の版が変わったら、ここで落として書き直しを促す。
@@ -389,11 +399,18 @@ def test_the_release_the_pages_call_current_is_still_the_one_in_pyproject():
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     assert version == FACTS["release"], (
         "pyproject.toml の版が %s になった。トップページの節(tools/gen_docs_index_ops.py の CAPI_FACTS と文言)・"
-        "docs/C_API.md の「%s(いまの PyPI の版)」「%s の次の版」・README.md の行を、新しい版での事実に書き直してから、"
-        "この試験の FACTS['release'] を合わせること" % (version, FACTS["release"], FACTS["release"]))
+        "docs/C_API.md の「CMake の版」「venv に入れたとき」の文を、新しい版での事実に読み直してから、"
+        "この試験の FACTS['release'] を合わせること" % version)
     guide = (DOCS / "C_API.md").read_text(encoding="utf-8")
-    assert "**%s(いまの PyPI の版)は、Windows では CMake 4 系で使う。**" % version in guide
-    assert "直しは **%s の次の版**に入る" % version in guide
+    assert "**%s からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。**" % FACTS["release"] in guide
+    assert "**%s は、Windows では CMake 4 系で使う。**" % FACTS["old_release"] in guide
+    assert "直しは %s に入った" % FACTS["release"] in guide
+    assert "いまの PyPI の版" not in guide and "の次の版" not in guide, "1.2.0 の時の言い方が残っている"
+    # 「1.2.1 から」「1.2.1 に入った」と書く版は、CHANGELOG で日付つきの節として閉じている(Unreleased のままの版を、
+    # 出た版として書かない。2026-12-01 の独立レビューの指摘)
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert re.search(r"^## %s — \d{4}-\d{2}-\d{2}$" % re.escape(FACTS["release"]), changelog, flags=re.M), (
+        "CHANGELOG に %s の日付つきの節が無い" % FACTS["release"])
 
 
 def test_the_versions_on_the_top_page_are_the_ones_c_api_md_records():
@@ -401,14 +418,19 @@ def test_the_versions_on_the_top_page_are_the_ones_c_api_md_records():
     for key, value in FACTS.items():
         assert value in section, "docs/C_API.md の「対応コンパイラと確認の状況」に %s(%s)が無い" % (key, value)
     table = [line for line in section.split("\n") if line.startswith("| ")]
-    assert len(table) == 7, "見出し・区切り + Linux・MSVC 2 行・MinGW・clang(参考)"
+    assert len(table) == 8, "見出し・区切り + Linux(CI)・Windows(CI)・MSVC 2 行・MinGW・clang(参考)"
     body = table[2:]
     assert "ubuntu-latest" in body[0] and "GCC" in body[0] and "CI" in body[0] and "c-api-natural.yml" in body[0]
-    for row, version in zip(body[1:], ("MSVC 19.38.33145", "MSVC 19.44.35228", "MinGW-w64 gcc 16.1.0", "22.1.8")):
+    # CI の Windows の行: ランナーの名前と 2 つのジェネレータ。版は書かない(4.0 は「より前」の境)
+    assert "`windows-2022`" in body[1] and "**CI**" in body[1] and "push と PR のたびに" in body[1], body[1][:160]
+    assert "`Visual Studio 17 2022`" in body[1] and "`MinGW Makefiles`" in body[1] and "Python と照合" in body[1]
+    assert set(_version_like(body[1])) == {"4.0"}, _version_like(body[1])
+    measured = body[2:]
+    for row, version in zip(measured, ("MSVC 19.38.33145", "MSVC 19.44.35228", "MinGW-w64 gcc 16.1.0", "22.1.8")):
         assert "Windows 11 x64" in row and version in row and "CMake 4.4.1" in row, row[:120]
-    assert "2026-11-30" in body[1] and "1 台" in body[1], "実測の行は、いつ・何台かを書く"
-    assert "参考" in body[4] and "clang" in body[4], "clang は参考の行"
-    for row in body[1:]:
+    assert "2026-11-30" in measured[0] and "1 台" in measured[0], "実測の行は、いつ・何台かを書く"
+    assert "参考" in measured[3] and "clang" in measured[3], "clang は参考の行"
+    for row in measured:
         assert "CI" not in row, "版つきの Windows の行は実測。CI とは書かない: %s" % row[:80]
 
 
@@ -443,7 +465,8 @@ def test_c_api_md_lists_what_is_not_verified_and_keeps_it_out_of_the_table():
     # 「CMake 3.21 以上で動く」とは書かない(Windows の 3.31.6 は 1.2.0 で止まる。確かめた版だけを書く)
     assert "3.21" not in whole
     # 1.2.0 と CMake の版の注意、実行にも Python が要ること、Debug の成果物の注意
-    for phrase in ("**1.2.0(いまの PyPI の版)は、Windows では CMake 4 系で使う。**", "3.31.6", "1.2.0 の次の版",
+    for phrase in ("**1.2.0 は、Windows では CMake 4 系で使う。**", "3.31.6",
+                   "**1.2.1 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。**",
                    "純 C の実装ではない", "Debug 用のランタイム(`MSVCP140D.dll`・`ucrtbased.dll` など)を読む",
                    "ほかの PC へ持って行くと起動しない", "`python311.dll`",
                    "Kitware の配布物では測っていない", "`pip install` の行そのものは\n測っていない"):
@@ -463,11 +486,11 @@ def test_the_troubleshooting_entry_for_the_cmake_stop_exists_and_is_reachable():
     assert trouble.count("### `Invalid character escape` で configure が止まる(Windows)") == 1
     entry = trouble.split("### `Invalid character escape` で configure が止まる(Windows)", 1)[1].split("\n## ", 1)[0]
     for phrase in ("Invalid character escape '", "Fullseye 1.2.0", "4.0 より前の CMake", "3.31.6", "CMake 4 系",
-                   "1.2.0 の次の版", "-Dfullseye_DIR=$PWD", "fullseye_SDK_(SOURCE_FILE|INCLUDE_DIR)"):
+                   "Fullseye 1.2.1 以降を使う", "-Dfullseye_DIR=$PWD", "fullseye_SDK_(SOURCE_FILE|INCLUDE_DIR)"):
         assert phrase in entry, "うまく動かないときの項に %r が無い" % phrase
     # 診断の注記: 1.2.0 の --doctor を無条件には勧めない
     sdk_cli = text.split("\n## SDK CLI\n", 1)[1].split("\n## ", 1)[0]
-    assert "MISSING: a C++ compiler" in sdk_cli and "vswhere" in sdk_cli and "1.2.0 の次の版" in sdk_cli
+    assert "MISSING: a C++ compiler" in sdk_cli and "vswhere" in sdk_cli and "1.2.1 からは" in sdk_cli
     assert "決まった場所" in sdk_cli and "PATH や作業フォルダに在る\n`vswhere` は実行しない" in sdk_cli
     # --doctor を地の文に書く段落は、SDK CLI の節(上の注記が在る)の中か、その段落自身が 1.2.0 の条件を書く。
     # 2026-11-30 の独立レビュー: 「うまく動かないとき」が、1.2.0 の診断を条件なしで勧めていた
@@ -479,7 +502,7 @@ def test_the_troubleshooting_entry_for_the_cmake_stop_exists_and_is_reachable():
     advice = [paragraph for paragraph in trouble.split("\n### ", 1)[0].split("\n\n") if "--doctor" in paragraph]
     assert len(advice) == 1
     for phrase in ("**1.2.0 の `--doctor` は、PATH にコンパイラ", "「MISSING: a C++ compiler」と言う**",
-                   "Build Tools を入れ直さず", "1.2.0 の次の版からは", "「SDK CLI」"):
+                   "Build Tools を入れ直さず", "1.2.1 からは", "「SDK CLI」"):
         assert phrase in advice[0], "診断を勧める段落に %r が無い" % phrase
     # 導入先のパスに ASCII 以外が在るときの項
     title = "### 導入先のパスに日本語などが在ると `MinGW Makefiles` のビルドが止まる(Windows)"
@@ -498,9 +521,12 @@ def test_the_github_cover_names_the_checked_compilers_with_versions():
     row = rows[0]
     assert "| Preview: a development SDK. " in row, "README.md の C / C++ の行に、プレビューの位置づけが無い"
     for word in ("embeds CPython 3.11", "Python is needed at run time too", "GCC on Linux by CI on every push",
+                 "MSVC and MinGW-w64 gcc on a windows-2022 runner by CI on every push and pull request",
                  "on Windows 11 x64, MSVC %s / %s and MinGW-w64 gcc %s" % (FACTS["msvc0"], FACTS["msvc1"], FACTS["gcc"]),
                  "measured on one PC on " + FACTS["date"], "CMake " + FACTS["cmake"],
-                 "with the %s release on Windows use CMake 4.x" % FACTS["release"],
+                 "GCC on Linux by CI on every push and pull request",
+                 "from %s the CMake bundled with Visual Studio 2022 configures too; with %s on Windows use CMake 4.x" % (
+                     FACTS["release"], FACTS["old_release"]),
                  "(https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md#compilers)",
                  "(https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md)"):
         assert word in row, "README.md の C / C++ の行に %r が無い" % word

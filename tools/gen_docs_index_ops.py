@@ -651,10 +651,12 @@ CAPI_BUILD = ("pip install fullseye",
 #: 実測の版と日付。正本は docs/C_API.md の「対応コンパイラと確認の状況」(その元は 2026-11-30 の実測の報告)。
 #: tests/test_top_page_capi_2026_11_30.py が、ここの値が 1 つ残らず C_API.md のその節に在ることを見る。
 CAPI_FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-              "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.0", "bad_cmake": "3.31"}
+              "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.1", "old_release": "1.2.0", "bad_cmake": "3.31"}
 
-#: 言語 -> 節の文言。``rows`` は確認済みのコンパイラの表(環境, コンパイラ, 確かめ方)。Windows の行は版と日付を必ず持ち、
-#: 「CI」と書かない(Windows の版つきの確認は手元 1 台の実測。CI の job が見るのはランナーの版)。
+#: 言語 -> 節の文言。``rows`` は確認済みのコンパイラの表(環境, コンパイラ, 確かめ方)。Windows 11 x64 の行は版と日付を
+#: 必ず持ち、「CI」と書かない(版つきの確認は手元 1 台の実測)。CI の行(windows-2022)は版を書かない(job が見るのは
+#: ランナーに入っている版)。★2026-12-01(作者:「それはアピールできる要素なのよ」): PR #384 で windows-2022 の job
+#: (MSVC と MinGW-w64 gcc)が push と PR のたびに走るようになったので、表に CI の行を足した。
 #: 日本語の文書へのリンクには、ほかの言語では ``_(ja)_`` を添える(docmap と同じ印)。
 #: ``intro`` は 3 文まで: 何であるか(開発用のプレビュー SDK。ViEW の表紙・C_API.md の冒頭と同じ位置づけ)・Python が
 #: 要ること・DLL を配らないこと。``c_summary`` は折り畳みの見出しで、素の文字だけ(``<summary>`` の中の Markdown は
@@ -675,11 +677,13 @@ CAPI_L10N = {
                   "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) と一緒に写して使います。",
         "cols": ("環境", "コンパイラ", "確かめ方"),
         "rows": (("Linux", "GCC", "CI が push と PR のたびにビルド・実行し、Python と照合"),
+                 ("Windows(CI の windows-2022)", "MSVC(Visual Studio 2022)・MinGW-w64 gcc(ランナーに入っている版)",
+                  "CI が push と PR のたびにビルド・実行し、Python と照合"),
                  ("Windows 11 x64", "MSVC {msvc0}・{msvc1}(Visual Studio 2022 / Build Tools 2022、Release と Debug)",
                   "{date} に 1 台で実測: ビルド・実行し、出力が Python と一致"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}(WinLibs、UCRT)", "同上")),
-        "cond": "実測の条件は CPython {python} x64・pybind11 {pybind11}・CMake {cmake}。PyPI の {release} を Windows で使う"
-                "ときは **CMake 4 系**で(Visual Studio 2022 に同梱の CMake {bad_cmake} では configure が止まります。"
+        "cond": "実測の条件は CPython {python} x64・pybind11 {pybind11}・CMake {cmake}。{release} からは、Visual Studio 2022 "
+                "に同梱の CMake {bad_cmake} でも configure できます({old_release} を Windows で使うときは **CMake 4 系**で。"
                 "回避の仕方と、まだ確かめていない環境は [C_API.md](C_API.md#compilers) に)。",
         "links": ("使い方の全文(対応コンパイラ・Windows の手順・うまく動かないとき): [C_API.md](C_API.md)",
                   "C から呼べる op の一覧: [C_API_OPS.md](C_API_OPS.md)",
@@ -700,12 +704,14 @@ CAPI_L10N = {
                   "the [`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) beside it.",
         "cols": ("platform", "compiler", "how it was checked"),
         "rows": (("Linux", "GCC", "CI builds, runs and compares with Python on every push and pull request"),
+                 ("Windows (CI, windows-2022)", "MSVC (Visual Studio 2022) and MinGW-w64 gcc (the versions on the runner)",
+                  "CI builds, runs and compares with Python on every push and pull request"),
                  ("Windows 11 x64", "MSVC {msvc0} and {msvc1} (Visual Studio 2022 / Build Tools 2022, Release and Debug)",
                   "measured on one PC on {date}: built, run, output identical to Python"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc} (WinLibs, UCRT)", "same")),
-        "cond": "Measured with CPython {python} x64, pybind11 {pybind11} and CMake {cmake}. With the {release} release "
-                "on Windows, use **CMake 4.x** (the CMake {bad_cmake} bundled with Visual Studio 2022 stops at "
-                "configure; the workaround and the environments not verified yet are listed in "
+        "cond": "Measured with CPython {python} x64, pybind11 {pybind11} and CMake {cmake}. From {release}, the CMake "
+                "{bad_cmake} bundled with Visual Studio 2022 configures too (with {old_release} on Windows, use "
+                "**CMake 4.x**; the workaround and the environments not verified yet are listed in "
                 "[C_API.md](C_API.md#compilers) _(ja)_).",
         "links": ("Full guide (compilers, the Windows steps, troubleshooting): [C_API.md](C_API.md) _(ja)_",
                   "Operators callable from C: [C_API_OPS.md](C_API_OPS.md)",
@@ -725,12 +731,14 @@ CAPI_L10N = {
                   "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) 一起复制使用。",
         "cols": ("环境", "编译器", "确认方式"),
         "rows": (("Linux", "GCC", "CI 在每次 push 和 PR 时构建、运行并与 Python 比对"),
+                 ("Windows（CI，windows-2022）", "MSVC（Visual Studio 2022）、MinGW-w64 gcc（运行器上的版本）",
+                  "CI 在每次 push 和 PR 时构建、运行并与 Python 比对"),
                  ("Windows 11 x64", "MSVC {msvc0}、{msvc1}（Visual Studio 2022 / Build Tools 2022，Release 与 Debug）",
                   "{date} 在一台 PC 上实测：构建、运行，输出与 Python 一致"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}（WinLibs，UCRT）", "同上")),
-        "cond": "实测条件为 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。在 Windows 上使用 PyPI 的 {release} "
-                "时，请用 **CMake 4 系列**（Visual Studio 2022 自带的 CMake {bad_cmake} 会在 configure 阶段停止；规避方法与"
-                "尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。",
+        "cond": "实测条件为 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。自 {release} 起，Visual Studio 2022 "
+                "自带的 CMake {bad_cmake} 也能完成 configure（在 Windows 上使用 {old_release} 时，请用 **CMake 4 系列**；"
+                "规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。",
         "links": ("完整用法（支持的编译器、Windows 步骤、故障排查）：[C_API.md](C_API.md) _(ja)_",
                   "可从 C 调用的算子一览：[C_API_OPS.md](C_API_OPS.md)",
                   "可直接复制使用的示例：[examples/c_api]({tree}) —— C：[hello_c]({tree}/hello_c)，C++："
@@ -749,12 +757,14 @@ CAPI_L10N = {
                   "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) 一起複製使用。",
         "cols": ("環境", "編譯器", "確認方式"),
         "rows": (("Linux", "GCC", "CI 在每次 push 與 PR 時建置、執行並與 Python 比對"),
+                 ("Windows（CI，windows-2022）", "MSVC（Visual Studio 2022）、MinGW-w64 gcc（執行器上的版本）",
+                  "CI 在每次 push 與 PR 時建置、執行並與 Python 比對"),
                  ("Windows 11 x64", "MSVC {msvc0}、{msvc1}（Visual Studio 2022 / Build Tools 2022，Release 與 Debug）",
                   "{date} 在一台 PC 上實測：建置、執行，輸出與 Python 一致"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}（WinLibs，UCRT）", "同上")),
-        "cond": "實測條件為 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。在 Windows 上使用 PyPI 的 {release} "
-                "時，請用 **CMake 4 系列**（Visual Studio 2022 內附的 CMake {bad_cmake} 會在 configure 階段停止；迴避方法與"
-                "尚未確認的環境見 [C_API.md](C_API.md#compilers) _(ja)_）。",
+        "cond": "實測條件為 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。自 {release} 起，Visual Studio 2022 "
+                "內附的 CMake {bad_cmake} 也能完成 configure（在 Windows 上使用 {old_release} 時，請用 **CMake 4 系列**；"
+                "迴避方法與尚未確認的環境見 [C_API.md](C_API.md#compilers) _(ja)_）。",
         "links": ("完整用法（支援的編譯器、Windows 步驟、疑難排解）：[C_API.md](C_API.md) _(ja)_",
                   "可從 C 呼叫的運算子一覽：[C_API_OPS.md](C_API_OPS.md)",
                   "可直接複製使用的範例：[examples/c_api]({tree}) —— C：[hello_c]({tree}/hello_c)，C++："
@@ -774,12 +784,14 @@ CAPI_L10N = {
                   "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt)와 함께 복사해 사용합니다.",
         "cols": ("환경", "컴파일러", "확인 방법"),
         "rows": (("Linux", "GCC", "CI가 push와 PR마다 빌드·실행하고 Python과 대조"),
+                 ("Windows(CI, windows-2022)", "MSVC(Visual Studio 2022)·MinGW-w64 gcc(러너에 설치된 버전)",
+                  "CI가 push와 PR마다 빌드·실행하고 Python과 대조"),
                  ("Windows 11 x64", "MSVC {msvc0}·{msvc1}(Visual Studio 2022 / Build Tools 2022, Release와 Debug)",
                   "{date}에 PC 1대에서 실측: 빌드·실행하고 출력이 Python과 일치"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}(WinLibs, UCRT)", "위와 같음")),
-        "cond": "실측 조건은 CPython {python} x64, pybind11 {pybind11}, CMake {cmake}입니다. Windows에서 PyPI의 "
-                "{release} 버전을 쓸 때는 **CMake 4 계열**을 사용하세요(Visual Studio 2022에 포함된 CMake {bad_cmake}"
-                "에서는 configure가 멈춥니다. 우회 방법과 아직 확인하지 않은 환경은 "
+        "cond": "실측 조건은 CPython {python} x64, pybind11 {pybind11}, CMake {cmake}입니다. {release}부터는 "
+                "Visual Studio 2022에 포함된 CMake {bad_cmake}로도 configure할 수 있습니다(Windows에서 {old_release} "
+                "버전을 쓸 때는 **CMake 4 계열**을 사용하세요. 우회 방법과 아직 확인하지 않은 환경은 "
                 "[C_API.md](C_API.md#compilers) _(ja)_ 참고).",
         "links": ("전체 사용법(지원 컴파일러, Windows 절차, 문제 해결): [C_API.md](C_API.md) _(ja)_",
                   "C에서 호출할 수 있는 연산자 목록: [C_API_OPS.md](C_API_OPS.md)",
@@ -801,12 +813,14 @@ CAPI_L10N = {
                   "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) daneben kopieren.",
         "cols": ("Umgebung", "Compiler", "Art der Prüfung"),
         "rows": (("Linux", "GCC", "CI baut, startet und vergleicht mit Python bei jedem Push und Pull Request"),
+                 ("Windows (CI, windows-2022)", "MSVC (Visual Studio 2022) und MinGW-w64 gcc (die Versionen des Runners)",
+                  "CI baut, startet und vergleicht mit Python bei jedem Push und Pull Request"),
                  ("Windows 11 x64", "MSVC {msvc0} und {msvc1} (Visual Studio 2022 / Build Tools 2022, Release und Debug)",
                   "am {date} auf einem PC gemessen: gebaut, ausgeführt, Ausgabe identisch mit Python"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc} (WinLibs, UCRT)", "wie oben")),
-        "cond": "Gemessen mit CPython {python} x64, pybind11 {pybind11} und CMake {cmake}. Mit der Version {release} "
-                "unter Windows bitte **CMake 4.x** verwenden (das mit Visual Studio 2022 gelieferte CMake {bad_cmake} "
-                "bricht beim Konfigurieren ab; Abhilfe und die noch nicht geprüften Umgebungen stehen in "
+        "cond": "Gemessen mit CPython {python} x64, pybind11 {pybind11} und CMake {cmake}. Ab {release} lässt sich "
+                "auch mit dem in Visual Studio 2022 enthaltenen CMake {bad_cmake} konfigurieren (mit {old_release} unter "
+                "Windows bitte **CMake 4.x** verwenden; Abhilfe und die noch nicht geprüften Umgebungen stehen in "
                 "[C_API.md](C_API.md#compilers) _(ja)_).",
         "links": ("Vollständige Anleitung (Compiler, Schritte unter Windows, Fehlersuche): [C_API.md](C_API.md) _(ja)_",
                   "Aus C aufrufbare Operatoren: [C_API_OPS.md](C_API_OPS.md)",
