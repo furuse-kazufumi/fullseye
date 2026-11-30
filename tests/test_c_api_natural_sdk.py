@@ -256,8 +256,19 @@ def test_c_consumer_matches_python_on_every_value_of_ops_that_change_the_image(t
           "-Dfullseye_DIR=" + cmake_dir], cwd=tmp_path, env=env)
     _assert_expected_compiler(build)
     _run([cmake, "--build", str(build)], cwd=tmp_path, env=env)
-    stdout = _run([str(_executable(build))], cwd=tmp_path, env=_runtime_env_without_python_path(env)).stdout
+    ran = _run([str(_executable(build))], cwd=tmp_path, env=_runtime_env_without_python_path(env))
+    stdout = ran.stdout
     assert compare_all_values(stdout) == []
+    # 2026-11-30(PR #384 の windows-2022 の CI): venv に入れた fullseye を C から動かすと、埋め込んだ Python が venv の
+    # site-packages を読まず `No module named 'numpy'` で落ちた(手元では素の Python の numpy が隠していた)。
+    # ビルドを設定した Python が venv の物なら、ブリッジはその venv を使ったと stderr に書く。素の Python なら書かない。
+    venv_line = "Fullseye runtime: venv: "
+    if sys.prefix != sys.base_prefix:
+        lines = [line for line in ran.stderr.splitlines() if line.startswith(venv_line)]
+        assert len(lines) == 1, ran.stderr
+        assert os.path.normcase(os.path.abspath(lines[0][len(venv_line):])) == os.path.normcase(os.path.abspath(sys.prefix)), lines
+    else:
+        assert venv_line not in ran.stderr, ran.stderr
     # 照合そのものが利くこと: 1 ビットの違い・入力そのまま・op の欠け・断られなかった呼び出しを、どれも食い違いと言う
     lines = stdout.splitlines()
     assert len(lines) == len(_ALL_VALUES_OPS) + 1, lines

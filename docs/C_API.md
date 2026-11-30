@@ -90,7 +90,9 @@ cmake --build build
 ```
 
 どちらも `hello_cpp` と `hello_c` の写しで `result_count=1 output_sum=1.8` が出た。`pip install` の行そのものは
-測っていない(wheel 1.2.0 を依存なしで入れた venv で測った)。
+測っていない(wheel 1.2.0 を依存なしで入れた venv で測った。ただし 1.2.0 では、C から動いた Python は venv の
+site-packages を読まず、素の Python の site-packages を読んでいた —— この PC の素の Python に numpy が入っていたので
+通った。下の「venv に入れたとき」の項)。
 
 ### CMake の版 / CMake version
 
@@ -110,6 +112,21 @@ cmake --build build
 にも、CPython 3.11(x64)と、Fullseye を入れた Python 環境が要る。Windows ではビルドのときに `python311.dll` が
 実行ファイルの横へ写される。どの Python 環境を使うかは、実行ファイルの横の `fullseye_runtime.json` が持つ
 (下の「SDK CLI」)。
+
+### venv に入れたとき / When Fullseye is installed in a venv
+
+ビルドを設定した Python(`fullseye_runtime.json` の `python_executable`)が venv の物なら、ブリッジは CPython を素の
+Python から起動したうえで、その venv の `site-packages` を `sys.path` の先頭に置く(`.pth` も読むので editable install も
+効く)。`pyvenv.cfg` が `include-system-site-packages = true` でなければ、素の Python の `site-packages` は外す(venv の
+python.exe と同じ見え方)。使った venv は、起動時に stderr へ `Fullseye runtime: venv: <venv の場所>` と書く。
+
+**1.2.0 ではこれが無く**、C から動いた Python は venv の `site-packages` を読まなかった。素の Python に numpy などが
+入っていなければ `FS_E_NO_PYTHON: ModuleNotFoundError: No module named 'numpy'` で止まり、入っていれば素の Python の
+版を黙って使う(2026-11-30、Windows の CI の初回の実走で見つかった)。直しは 1.2.0 の次の版に入る。1.2.0 で venv を使うときは、
+venv でなく素の Python に `pip install fullseye` する。
+
+Linux・macOS の venv では、`python_executable` が素の Python を指す(venv の `bin/python` はリンクなので、記録するときに
+辿られる)ことが在り、その場合は venv を見つけられない。Linux・macOS の venv での実走は確かめていない。
 
 ### Debug の成果物と、MinGW の成果物が読む DLL / Debug builds and DLL dependencies
 
