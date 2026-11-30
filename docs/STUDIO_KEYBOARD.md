@@ -161,7 +161,7 @@ Studio の既定」という意味で、Visual Studio のキーを全部写し�
 | `editops_line_duplicate` | 行を複製 | `Ctrl+D` | `Alt+Shift+Down` |
 | `editops_bracket_jump` | 対応する括弧へ移動 | `Ctrl+]` | `Ctrl+Shift+\` |
 
-全部のコマンド(152 個。★ は 2 つの型で違う行。「—」はキー無し = 自分で割り当てられる):
+全部のコマンド(153 個。★ は 2 つの型で違う行。「—」はキー無し = 自分で割り当てられる):
 
 | ID | 操作 | 範囲 | Visual Studio 風(既定) | VS Code 風 |
 |---|---|---|---|---|
@@ -264,6 +264,7 @@ Studio の既定」という意味で、Visual Studio のキーを全部写し�
 | `op_reference` | op リファレンス… | 窓全体 | `Shift+F1` | `Shift+F1` |
 | `quick_guide` | クイックガイド (en/ja/zh) | 窓全体 | `Shift+F2` | `Shift+F2` |
 | `shortcuts` | キーボードショートカット ★ | 窓全体 | `Ctrl+F1` | `Ctrl+K, Ctrl+R` |
+| `ask_ai` | AI に聞く… | 窓全体 | — | — |
 | `about` | Fullseye Studio について | 窓全体 | — | — |
 | `remove` | 段を削除 | 段の一覧 | `Del` | `Del` |
 | `duplicate_stage` | 段を複製 | 段の一覧 | `Ctrl+D` | `Ctrl+D` |

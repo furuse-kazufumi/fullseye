@@ -813,7 +813,7 @@ def test_l11_right_click_on_an_op_row_opens_its_menu(launch):
     rect = lst.visualItemRect(item)
     lst.customContextMenuRequested.emit(rect.center()); _pump(0.5)
     assert lst.currentItem() is item
-    assert shown == [["処理手順に入れる", "1 回だけ実行(試し)", "op のヘルプ…"]], shown
+    assert shown == [["処理手順に入れる", "1 回だけ実行(試し)", "op のヘルプ…", "この op を AI に聞く…"]], shown
     # 入れられない行は「入れる」を出さない
     win._ops_fit["check"].setChecked(False); _pump(0.1)
     bad = [lst.item(i) for i in range(lst.count()) if lst.item(i).data(QtCore.Qt.UserRole) == "abs_diff_image"][0]

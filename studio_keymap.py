@@ -422,6 +422,10 @@ COMMANDS = (
     _c("op_reference", "Operator reference…", _W, "Shift+F1"),
     _c("quick_guide", "Quick guide (en/ja/zh)", _W, "Shift+F2", "label:Quick guide (en/ja/zh)"),
     _c("shortcuts", "Keyboard shortcuts", _W, "Ctrl+F1"),
+    # 「?」(AI に聞く、2026-11-30): 相談文を下見に出す窓を開くだけで、開いても外へは何も出ない。既定のキーは付けない
+    # (公開前の独立レビュー): 新しい既定のキーは、利用者が前の版で同じキーに割り当てていた命令を、設定を読む時に
+    # 落とす(下の _read は、当たった上書きの側を捨てる)。キーは利用者が割り当てられる。
+    _c("ask_ai", "Ask an AI…", _W),
     _c("about", "About Fullseye Studio", _W),
     # ---- 段の一覧(フォーカスがある時だけ) ----
     _c("remove", "Remove stage", _P, "Del"),

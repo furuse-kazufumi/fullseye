@@ -36,6 +36,7 @@ import motion
 import stereo
 import terrain
 from studio_search import samples_for, search_grouped, search_zero_results_help
+import studio_ask
 import studio_errors
 import studio_roundtrip
 import studio_batch
@@ -535,6 +536,16 @@ def _fmt_or_english(translated, english, *args):
 
 
 ERROR_HOOK = _default_error       # (parent, title, text) -> None
+#: エラーが起きた順番。「AI に聞く」の「いまのエラー」が、いちばん新しい物を選ぶのに使う(2026-11-30)。Program 欄の
+#: エラーの表が変わった時(ProgramEditor.set_errors)と、失敗を知らせた時(report_error・段の実行の失敗)に 1 つ進む。
+_ERROR_SEQ = [0]
+
+
+def _next_error_seq():
+    _ERROR_SEQ[0] += 1
+    return _ERROR_SEQ[0]
+
+
 CONFIRM_HOOK = _default_confirm   # (parent, title, text) -> bool (True = go ahead)
 #: (parent, title, text, can_save) -> "save" | "discard" | "cancel"(終了の確認だけが使う)
 CLOSE_CONFIRM_HOOK = _default_close_confirm
@@ -4770,6 +4781,7 @@ PALETTE_WORDS = {
     "program_font_bigger": "font size zoom in bigger larger text 文字サイズ 文字 拡大 大きく フォント ズーム",
     "program_font_smaller": "font size zoom out smaller text 文字サイズ 文字 縮小 小さく フォント ズーム",
     "run_selection": "run selection selected lines partial run 選んだ行 選択 部分実行 一部だけ 実行",
+    "ask_ai": "ask ai question assistant help perplexity chatgpt claude 聞く 質問 相談 AI に聞く ヘルプ",
 }
 
 
@@ -6545,6 +6557,10 @@ def _icon(QtGui, QtCore, name, color=TEXT, px=40):
         ell(9.2, 4.2, 1.7, 1.7, fill=True); ell(9.2, 9.2, 1.7, 1.7, fill=True); ell(9.2, 14.2, 1.7, 1.7, fill=True)
     elif name == "grid":                                 # sample gallery
         rect(4, 4, 5, 5, 0.8); rect(11, 4, 5, 5, 0.8); rect(4, 11, 5, 5, 0.8); rect(11, 11, 5, 5, 0.8)
+    elif name == "ask":                                  # speech bubble with a question mark: ask an AI
+        poly([(3.2, 3.6), (16.8, 3.6), (16.8, 12.8), (10.2, 12.8), (6.4, 16.6), (6.4, 12.8), (3.2, 12.8)], close=True)
+        _f = p.font(); _f.setPixelSize(int(8 * s)); _f.setBold(True); p.setFont(_f)
+        p.drawText(QtCore.QRectF(3.2 * s, 3.6 * s, 13.6 * s, 9.2 * s), QtCore.Qt.AlignCenter, "?")
     else:                                                # honest fallback: a dot
         ell(8.5, 8.5, 3, 3, fill=True)
     p.end()
@@ -7317,6 +7333,87 @@ def _code_editor_class(QtWidgets, QtGui, QtCore):
     return CodeEditor
 
 
+#: ★2026-11-30 Program 欄は、エラーの文をその行の右側(行末の少し右)に 1 行で描く。文書には入れない
+#: (ビューポートに上から描くだけ: 行の高さ・折り返し・コピーは変わらない)。右の余りがこの文字数ぶん未満なら
+#: 描かない(波線とマウスの文は在る)。色はエラーの色を少し透かして、本文より控えめにする。
+INLINE_ERROR_MIN_CHARS = 8
+INLINE_ERROR_ALPHA = 0.86
+INLINE_ERROR_MARK = "\u2715 "
+
+
+def inline_error_line(message):
+    """エラーの文から、行の右側に出す 1 行を取る(最初の空でない行。タブは空白にし、制御文字(ESC・NUL など)と前後の空白は落とす)。"""
+    for line in str("" if message is None else message).splitlines():
+        line = "".join(ch for ch in line.replace("\t", " ")
+                       if not (ch < " " or "\x7f" <= ch <= "\x9f")).strip()     # C0 / DEL / C1
+        if line:
+            return line
+    return ""
+
+
+def _own_line_heads(line_no):
+    """行 *line_no* 自身を指す前置き(UI のどの言語の言い方でも): ``line 3: `` / ``3 行目: `` / ``Zeile 3: `` …"""
+    forms = ["line %d"]
+    try:
+        import studio_program_i18n
+        forms = studio_program_i18n.line_label_forms()
+    except Exception:                                # noqa: BLE001 - 表が読めなくても英語の形は落とせる
+        pass
+    return [str(int(line_no)).join(f.split("%d")) + ": " for f in forms]
+
+
+def shift_error_lines(errors, first, removed, added, at_start, to_end=False):
+    """行が増減したあとのエラーの行番号: ``{古い行: 文}`` -> ``{新しい行: 文}``(1-based)。
+
+    行 *first* で始まった編集が、改行を *removed* 個消して *added* 個足した。*at_start* = 編集位置が行頭
+    (その行ごと下へ動く。消したのなら、その行から消えた)。*to_end* = 消した範囲が文書の末尾まで届いた(その先に
+    残る行は無い)。編集位置より前の行はそのまま、消えた行に在ったエラーは落とし、後ろの行は増減した行数だけずらす。
+    """
+    first, removed, added = int(first), max(0, int(removed)), max(0, int(added))
+    gone_from = first if at_start else first + 1
+    gone_to = float("inf") if to_end else first + removed - (1 if at_start else 0)
+    out = {}
+    for ln, msg in errors.items():
+        ln = int(ln)
+        if ln < gone_from:
+            out[ln] = msg
+        elif ln > gone_to:
+            out[ln + added - removed] = msg
+    return out
+
+
+def inline_error_text(message, line_no=None):
+    """行 *line_no* の右側に出す 1 行。その行自身を指す前置き ``line N: `` は落とす(その行に出しているので要らない。
+    別の行を指している時は残す。日本語の UI の ``N 行目: `` など、他の言語の言い方も同じ)。"""
+    line = inline_error_line(message)
+    if line_no is not None:
+        for head in _own_line_heads(line_no):
+            if line.startswith(head) and len(line) > len(head):
+                return line[len(head):].lstrip()
+    return line
+
+
+def fit_inline_text(text, width, measure, ellipsis="\u2026"):
+    """*text* の 1 行目を幅 *width* に収めて返す。収まらなければ、末尾を *ellipsis* にして切る。
+
+    *measure* は 文字列 -> 幅(Qt なら ``QFontMetrics.horizontalAdvance``、試験なら ``len``)。*width* と同じ単位。
+    何も描けない(空の文・幅が 0 以下・「1 文字 + …」も入らない)なら ``""``。
+    """
+    line = inline_error_line(text)
+    if not line or width <= 0:
+        return ""
+    if measure(line) <= width:
+        return line
+    lo, hi = 0, len(line) - 1                    # 残す文字数。lo は「入ると確かめた数」(0 = 何も入らない)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if measure(line[:mid].rstrip() + ellipsis) <= width:
+            lo = mid
+        else:
+            hi = mid - 1
+    return (line[:lo].rstrip() + ellipsis) if lo > 0 else ""
+
+
 def _program_editor_class(QtWidgets, QtGui, QtCore):
     """A HDevelop/VS-style program editor widget factory.
 
@@ -7559,6 +7656,19 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             self._query = ""
             self._words = set(words)
             self._errors = {}                 # 1-based 行 -> 構文エラーの文(波線とガターの赤印)
+            self._errors_seq = 0              # その表が最後に変わった順番(_next_error_seq。「AI に聞く」が新しさを比べる)
+            self._runtime_errors = {}         # 1-based 行 -> 実行時エラーの文(行の右側とマウスの文。構文エラーとは別)
+            self._runtime_text = None         # その実行時エラーが出た時の文面(違う文面になったら消す)
+            self._inline_syntax = {}          # 1-based 行 -> 右側に出す 1 行(set_errors の時に作り置く。描くたびに整形しない)
+            self._runtime_as_set = {}         # 同じ物の、出た時のまま(行の増減でずらす前。同じ文面に戻ったら、これに戻す)
+            self._inline_runtime = {}         # 同じ物の、実行時エラーの分
+            self._inline_cache = None         # 上の 2 つを重ねた物(None = 作り直す)
+            self._inline_moved = False        # 行番号をずらした(波線とガターの赤印を contentsChanged で引き直す)
+            self._inline_blocks = self.document().blockCount()         # 直前の行数と文字数
+            self._inline_chars = self.document().characterCount()      # (行の増減と「末尾まで消した」を知る)
+            self.document().contentsChange.connect(self._inline_on_contents_change)
+            self.document().contentsChanged.connect(self._inline_on_contents_changed)
+            self.horizontalScrollBar().valueChanged.connect(self._inline_repaint)
             self._ide_init()
 
         # -- gutter geometry / painting --
@@ -7824,12 +7934,197 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
 
         def set_errors(self, errors):
             """構文エラーを 1-based 行 -> 文 で受け、波線とガターの赤印を付け直す(空なら全部消える)。"""
-            self._errors = dict(errors or {})
+            new = dict(errors or {})
+            if new and new != self._errors:            # 中身が変わった時だけ(検査は、同じ結果でも呼ぶ事がある)
+                self._errors_seq = _next_error_seq()
+            self._errors = new
+            self._inline_syntax, self._inline_cache = self._inline_of(self._errors), None
             self._highlight()
             self._gutter.update()
+            self.viewport().update()                   # 行の右側の文(paintEvent)
 
         def errors(self):
             return dict(self._errors)
+
+        def errors_seq(self):
+            """エラーの表が最後に変わった順番(``_next_error_seq`` の値。まだ無ければ 0)。"""
+            return self._errors_seq
+
+        # ------------------------------------------------------------------ #
+        # ★2026-11-30 エラーの文を、その行の右側に出す(Error Lens 風)          #
+        # ------------------------------------------------------------------ #
+        def set_runtime_errors(self, errors):
+            """実行時エラーを 1-based 行 -> 文 で受ける(パイプラインのモードで、段が例外を出した行)。
+
+            構文エラー(:meth:`set_errors`)とは別に持つ: 構文検査は打つたびに ``_errors`` を入れ替えるので、混ぜると
+            消える。出るのは行の右側とマウスの文だけ(波線とガターの赤印は構文エラーの物)。その後に文面が変われば
+            自分で消える(行の対応が当てにならなくなるので)。空を渡せば消える。"""
+            errors = {int(k): str(v) for k, v in dict(errors or {}).items()}
+            self._set_runtime(errors, self.toPlainText() if errors else None)
+
+        def _set_runtime(self, errors, text):
+            self._runtime_errors, self._runtime_as_set = dict(errors), dict(errors)
+            self._runtime_text = text if errors else None
+            self._inline_runtime, self._inline_cache = self._inline_of(self._runtime_errors), None
+            self.viewport().update()
+
+        def clear_runtime_errors(self):
+            if self._runtime_errors or self._runtime_text is not None:
+                self.set_runtime_errors({})
+
+        def runtime_errors(self):
+            return dict(self._runtime_errors)
+
+        def inline_messages(self):
+            """行の右側に出す文: 1-based 行 -> 1 行の文(先頭の印「✕ 」は含まない。幅で切る前の全文)。
+
+            同じ行に構文エラーと実行時エラーが在れば、構文エラー。複数行の文は 1 行目だけ。その行自身を指す前置き
+            ``line N: `` は落とす。試験と読み上げのための読み取り用の口。いま実際に描いている物(見えている行だけ・
+            幅で切った後)は :meth:`inline_layout`。"""
+            return dict(sorted(self._inline_texts().items()))
+
+        @staticmethod
+        def _inline_of(errors):
+            """``{行: 文}`` -> ``{行: 右側に出す 1 行}``(1 行が空になる文は入れない)。"""
+            out = {}
+            for ln, msg in errors.items():
+                line = inline_error_text(msg, ln)
+                if line:
+                    out[int(ln)] = line
+            return out
+
+        def _inline_texts(self):
+            """行 -> 右側に出す 1 行(作り置き。読むだけで、変えない)。paintEvent はカーソルの点滅でも走るので、
+            そのたびに全エラーを整形して並べ替えない: 作るのは :meth:`set_errors` / :meth:`set_runtime_errors` の時だけ。
+            行の増減では、作った物を行番号ごとずらす(整形し直すと、文の中の古い行番号 ``line 3: `` が前置きとして残る)。"""
+            if self._inline_cache is None:
+                self._inline_cache = {**self._inline_runtime, **self._inline_syntax}   # 後の物が勝つ = 構文エラーを優先
+            return self._inline_cache
+
+        def inline_layout(self):
+            """いま右側に文を描いている行: 1-based 行 -> (ビューポート座標の QRect, 描いている文字列)。
+
+            paintEvent はこの結果をそのまま描く(試験が見る物と画面が同じ)。入らない行: 見えていない行、右の余りが
+            ``INLINE_ERROR_MIN_CHARS`` 文字ぶん未満の行(長い行・狭い欄。波線とマウスの文は在る)。右端を超える分は
+            「…」で切る。行を折り返している時は、最後の見た目の行の末尾の右。"""
+            msgs = self._inline_texts()                         # 見えている行だけを引く(全件を並べ替えない)
+            out = {}
+            if not msgs:
+                return out
+            vp = self.viewport().rect()
+            fm = self.fontMetrics()
+            cw = max(1, fm.horizontalAdvance("9"))
+            gap, pad = 3 * cw, max(2, cw // 2)                  # 行末からの間 / 右端の余白
+            block = self.firstVisibleBlock()
+            geo = self.blockBoundingGeometry(block).translated(self.contentOffset())
+            top, x_left = geo.top(), geo.left()
+            while block.isValid() and top <= vp.bottom():       # 見えている行だけ(長いプログラムでも重くしない)
+                bottom = top + self.blockBoundingRect(block).height()
+                ln = block.blockNumber() + 1
+                if ln in msgs and block.isVisible() and bottom >= vp.top():
+                    c = QtGui.QTextCursor(block)
+                    c.movePosition(QtGui.QTextCursor.EndOfBlock)
+                    r = self.cursorRect(c)                      # 行末(折り返していれば最後の見た目の行の末尾)
+                    x_end = r.x()
+                    tl = block.layout()
+                    if tl is not None and tl.lineCount() > 0:
+                        # 右から左の文字で終わる行・IME の未確定の文字では、行末のカーソルは本文の右端に居ない
+                        # (文が本文に重なった)。描かれている本文の右端から測る。左から右の行は今までと同じ位置
+                        nat = x_left + tl.lineAt(tl.lineCount() - 1).naturalTextRect().right()
+                        if nat > x_end + 1:
+                            x_end = int(math.ceil(nat))
+                    x0 = x_end + gap
+                    avail = vp.width() - pad - x0
+                    if avail >= INLINE_ERROR_MIN_CHARS * cw:
+                        shown = fit_inline_text(INLINE_ERROR_MARK + msgs[ln], avail, fm.horizontalAdvance)
+                        if shown:
+                            out[ln] = (QtCore.QRect(x0, r.y(), avail, r.height()), shown)
+                block = block.next()
+                top = bottom
+            return out
+
+        def _inline_repaint(self, *_):
+            if self._errors or self._runtime_errors:
+                self.viewport().update()
+
+        def _inline_on_contents_change(self, pos, removed, added):
+            """文面が変わる所(``contentsChanged`` より先に来る): 行が増減したら、編集位置より後ろのエラーの行番号を
+            同じ行数だけずらす(構文エラーと実行時エラーの両方。消えた行に在った物は落とす)。
+
+            検査は打鍵が 250 ms 止まるまで走らないので、ずらさないと、エラーの行より上で Enter を押して打ち続ける間、
+            文・波線・ガターの赤印が古い行番号の(正しい)行に付く。「次の ``set_errors`` まで隠す」は使えない:
+            検査の結果が前と同じなら ``set_errors`` は呼ばれない。ここでは辞書だけを直す(文書の配置はまだ古い)。
+            引き直しは :meth:`_inline_on_contents_changed`。"""
+            doc = self.document()
+            blocks, chars = doc.blockCount(), doc.characterCount()
+            old_blocks, old_chars = self._inline_blocks, self._inline_chars
+            self._inline_blocks, self._inline_chars = blocks, chars
+            delta = blocks - old_blocks
+            if not delta or not (self._errors or self._runtime_errors):
+                return
+            blk, end = doc.findBlock(pos), doc.findBlock(pos + added)
+            if not blk.isValid():
+                blk = doc.lastBlock()
+            if not end.isValid():                               # 足した範囲が末尾まで(Qt は全体の入れ替えで 1 多く言う)
+                end = doc.lastBlock()
+            n_removed = max(0, end.blockNumber() - blk.blockNumber() - delta)      # 消えた改行の数
+            how = (blk.blockNumber() + 1, n_removed, n_removed + delta, pos <= blk.position(),
+                   removed > 0 and pos + removed >= old_chars - 1)
+            self._errors = shift_error_lines(self._errors, *how)
+            self._runtime_errors = shift_error_lines(self._runtime_errors, *how)
+            self._inline_syntax = shift_error_lines(self._inline_syntax, *how)
+            self._inline_runtime = shift_error_lines(self._inline_runtime, *how)
+            self._inline_cache, self._inline_moved = None, True
+
+        def _inline_on_contents_changed(self):
+            """文面が変わった: 実行時エラーは、出た時の文面と違えば消す。右側の文は行末に付いて動くので描き直す。"""
+            if self._inline_moved:                              # 行番号をずらした: 波線とガターの赤印も同じ辞書から引き直す
+                self._inline_moved = False                      # (ここは文書の配置が新しくなった後。contentsChange の中は早い)
+                self._highlight()
+                self._gutter.update()
+                self.viewport().update()
+            if self._runtime_text is not None:                  # 実行時エラーは、出た時の文面にだけ付く
+                if self.toPlainText() != self._runtime_text:
+                    self._set_runtime({}, None)
+                elif self._runtime_errors != self._runtime_as_set:
+                    # 同じ文面への書き直し(段の列からの作り直し)で、いったん行番号を動かした・落とした: 出た時の行へ戻す
+                    self._set_runtime(self._runtime_as_set, self._runtime_text)
+            self._inline_repaint()
+
+        def setDocument(self, doc):
+            """文書ごとの差し替え(Python のモードとの行き来): 前の文書の実行時エラーは消し、文面の受け手を付け替える。"""
+            old = self.document()
+            if old is not None:
+                for name, slot in (("contentsChange", self._inline_on_contents_change),
+                                   ("contentsChanged", self._inline_on_contents_changed)):
+                    try:
+                        getattr(old, name).disconnect(slot)
+                    except (RuntimeError, TypeError):           # もう繋がっていない / 文書が先に消えた
+                        pass
+            super().setDocument(doc)
+            self.document().contentsChange.connect(self._inline_on_contents_change)
+            self.document().contentsChanged.connect(self._inline_on_contents_changed)
+            self._inline_blocks, self._inline_chars = self.document().blockCount(), self.document().characterCount()
+            self._inline_moved = False
+            self._set_runtime({}, None)
+
+        def paintEvent(self, ev):
+            super().paintEvent(ev)
+            lay = self.inline_layout()
+            if not lay:
+                return
+            p = QtGui.QPainter(self.viewport())
+            try:
+                p.setFont(self.font())
+                col = QtGui.QColor(self.BREAK)                  # 波線・ガターの赤印と同じ、配色のエラーの色
+                col.setAlphaF(INLINE_ERROR_ALPHA)               # 少し透かして、本文より控えめに
+                p.setPen(col)
+                flags = int(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter | QtCore.Qt.TextSingleLine)
+                for rect, shown in lay.values():
+                    if rect.intersects(ev.rect()):
+                        p.drawText(rect, flags, shown)
+            finally:
+                p.end()
 
         def goto_line(self, ln, focus=True):
             """1-based の行へカーソルを移す(Problems の行を押したとき)。"""
@@ -7862,6 +8157,8 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             parts = []
             if ln in self._errors:
                 parts.append("\u2715 " + self._errors[ln])
+            elif ln in self._runtime_errors:           # 構文エラーが無い行の実行時エラー(右側の文は切れることがある)
+                parts.append("\u2715 " + self._runtime_errors[ln])
             if word and word in self._words and self._tip is not None:
                 try:
                     parts.append(self._tip(word))
@@ -7881,7 +8178,7 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
 
         def _tooltip_event(self, ev, vp_pos):
             word, ln = self._word_at(vp_pos)
-            if not word and ln not in self._errors:
+            if not word and ln not in self._errors and ln not in self._runtime_errors:
                 return False                           # 余白: 欄全体の汎用ヒントに任せる
             text = self.hover_text(word, ln)
             if text:
@@ -8264,6 +8561,12 @@ def build_window(model=None, start_mode="pipeline"):
     act_op_help = _act("Operator reference…", "Shift+F1", "Browse every operator with its sorts + HALCON alias")
     act_samples = _act("Samples & code…", None, "Load a sample pipeline and see its code")
     act_about = _act("About Fullseye Studio", None, "About this application")
+    # 「?」(AI に聞く、2026-11-30)。中身は下の「AI に聞く」の節(open_ask)。既定のキーは付けない: 新しい既定のキーは、
+    # 利用者が前の版で同じキーに割り当てていた命令を、設定の読み込みの時に落とす(studio_keymap._read は、当たった
+    # 上書きの側を捨てる)。入口は Help・上の帯の「?」・右クリック・コマンドパレット。キーは利用者が割り当てられる。
+    act_ask = _act("Ask an AI…", None,
+                   "Hand a question about a task, an operator, an error or the Program to your own AI assistant "
+                   "(Studio itself sends nothing)")
     # English is the source text; Japanese comes from studio_assets/i18n.json (the Japanese names of the
     # modes/panels are studio_layout's own labels -- a test keeps the two in step).  P-05, 2026-11-12.
     work_mode_actions = {}
@@ -8421,7 +8724,7 @@ def build_window(model=None, start_mode="pipeline"):
     act_feedback.triggered.connect(
         lambda _=False: QtGui.QDesktopServices.openUrl(QtCore.QUrl(_FEEDBACK_URL)))
     win._act_feedback = act_feedback; win._feedback_url = _FEEDBACK_URL
-    m.addAction(act_feedback); m.addSeparator()
+    m.addAction(act_ask); m.addAction(act_feedback); m.addSeparator()
     m.addAction(act_selected_help)
     m.addAction(act_shortcuts); m.addSeparator(); m.addAction(act_about)
 
@@ -9767,6 +10070,13 @@ def build_window(model=None, start_mode="pipeline"):
     _more_menu.addSeparator()
     for _a in (act_palette, act_holdout, act_samples, act_op_help, act_shortcuts, act_about):
         _more_menu.addAction(_a)
+    # 「?」= AI に聞く(2026-11-30)。ヘルプの入口(⋮ の中)の隣に置く。QAction を帯に載せず _tbtn にする
+    # (帯に載る QAction のボタンは 8 個: キーの門 D123 が数える)。押すと act_ask と同じ窓。
+    b_ask = _tbtn("ask", "Ask an AI — hand a question about a task, an operator, an error or the Program "
+                         "to your own AI assistant")
+    b_ask.setObjectName("ask_ai_button")
+    b_ask.clicked.connect(lambda _=False: act_ask.trigger())
+    tb.addWidget(b_ask); win._ask_button = b_ask
     b_more = _tbtn("more", "More — panels, command palette, help", menu=_more_menu)
     tb.addWidget(b_more)
 
@@ -10028,6 +10338,7 @@ def build_window(model=None, start_mode="pipeline"):
                               if isinstance(text, BaseException) else str(text))
         info["_source_title"] = title
         state["structured_errors"].append(info)
+        _note_reported_failure(info)
         flash(studio_errors.localize(info["title"], _UI_LANG.get("code", "en")))
         try:
             refresh_problems(model.cached_step_states())
@@ -10040,6 +10351,19 @@ def build_window(model=None, start_mode="pipeline"):
             except Exception:             # a stubbed/absent dialog must never crash us
                 pass
     win._report_error = report_error
+
+    def _note_reported_failure(info, line=None):
+        """「AI に聞く」の「いまのエラー」の候補: いちばん新しく知らせた失敗(``_seq`` = 起きた順番、``_line`` = Program 欄の行。
+        分かる時だけ)と、その時の入力の画像(差し替えたら外す。画像は 1 枚だけ覚える: 失敗の記録ごとには持たない)。
+        Problems 欄の行(structured_errors)は別で、消えない。"""
+        info["_seq"], info["_line"] = _next_error_seq(), line
+        state["ask_failure"], state["ask_failure_input"] = info, model.image
+
+    def _forget_reported_failure():
+        """新しい実行を始めた・ファイルを開けた / 保存できた・入力を差し替えた: それより前に知らせた失敗は、もう
+        「いまのエラー」ではない(★2026-11-30 公開前の独立レビュー M1: 1 時間前の保存の失敗が、直した後も「いまのエラー」
+        として相談文に貼られていた)。この後で失敗すれば、それが新しい「いまのエラー」になる。"""
+        state["ask_failure"] = state["ask_failure_input"] = None
 
     def _unsaved_work():
         """``(pipe_dirty, code_dirty, ed_dirty, parts)``: 保存していない物と、それを言う句(UI の言語)。"""
@@ -11482,12 +11806,24 @@ def build_window(model=None, start_mode="pipeline"):
             state["readout_input"] = img
             readout.setText(tr("hover over the image for pixel coordinates + value"))
 
+    def _drop_runtime_error_of_another_input():
+        """入力の画像を差し替えた後の描き直し: 前の入力で出た実行時エラーの文(Program 欄の行の右側)は消す。
+        差し替えの入口(開く・見本・デモ・確認つきの読み込み・スペクトログラム …)は幾つも在るので、どれも通るここで見る。"""
+        seen = state.get("runtime_error_input")
+        if seen is not None and seen is not model.image:
+            state["runtime_error_input"] = None
+            code_edit.clear_runtime_errors()
+        # 「AI に聞く」の「いまのエラー」も、前の入力での失敗なら外す
+        if state.get("ask_failure") is not None and state.get("ask_failure_input") is not model.image:
+            _forget_reported_failure()
+
     def show_result(refresh_rows=True):
         """Render the current result. The whole body is guarded, not just the
         pipeline call: inspect_result / apply_display / _to_qimage / histogram_image
         all run on backend output and can raise on a degenerate array (e.g. a
         0-size result under 'shaded relief'). An exception escaping here used to
         escape the Qt callback entirely."""
+        _drop_runtime_error_of_another_input()
         if not state["dev_update"]["window"]:
             return                            # dev_update_window('off'): no auto-display
         state["renders"] += 1
@@ -14265,9 +14601,11 @@ def build_window(model=None, start_mode="pipeline"):
         # N13): Program に未適用の編集があるのに実行キーを押すと**古いパイプライン**が走り、画面は
         # 「● unapplied edits」のまま何も変わらなかった(Xvfb + xdotool の実測、s8 → s9 が同一画面)。
         # 先に Apply し、Apply が通らなければ(構文エラー等は Program の状態表示に出る)走らせない。
+        _forget_reported_failure()                          # 実行を始める: 前に知らせた失敗は「いまのエラー」でなくなる
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # ★2026-11-13 Python のモード: F5 = 実行 / 続行
             _pm.run(); return
+        code_edit.clear_runtime_errors()                    # 全体の実行を始める: 前の Program の実行の文は残さない
         prog = getattr(win, "_program", None)
         if state.get("code_dirty") and prog:
             prog["apply"]()
@@ -14285,9 +14623,11 @@ def build_window(model=None, start_mode="pipeline"):
                  "or select one and press +)"))
 
     def _do_run_all_async():
+        _forget_reported_failure()
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:
             _pm.run(); return
+        code_edit.clear_runtime_errors()                    # 全体の実行を始める: 前の Program の実行の文は残さない
         prog = getattr(win, "_program", None)
         if state.get("code_dirty") and prog:
             prog["apply"]()
@@ -14320,6 +14660,7 @@ def build_window(model=None, start_mode="pipeline"):
         else:
             _say_run(tr("Run: done / Result: valid (as reported by the op)") + cache_line)
     win._do_step = _do_step; win._do_run_all = _do_run_all; win._do_reset = reset_to_raw
+    win._do_run_all_async = _do_run_all_async               # exposed for tests
     b_reset.clicked.connect(reset_to_raw)
     b_step.clicked.connect(_do_step)
     b_runall.clicked.connect(_do_run_all_async)
@@ -14352,6 +14693,9 @@ def build_window(model=None, start_mode="pipeline"):
     code_edit.undoAvailable.connect(_sync_undo_actions); code_edit.redoAvailable.connect(_sync_undo_actions)
     def _focus_moved(*_a):
         try:
+            _now = _a[1] if len(_a) > 1 else None         # focusChanged(old, now)
+            if _now is stage_list or _now is op_list:     # 「AI に聞く」の「選んでいる op」: 最後に触った一覧の物
+                state["ask_op_from"] = "stage" if _now is stage_list else "ops"
             _sync_undo_actions()
         except RuntimeError:                              # 閉じた窓の部品(フォーカスの合図はアプリ全体で 1 本)
             _drop_focus_hook()
@@ -14431,6 +14775,14 @@ def build_window(model=None, start_mode="pipeline"):
         info["_traceback"] = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
         state["structured_errors"].append(info)
         state["program_error"] = (i, name, studio_errors.format_failure(info, _UI_LANG.get("code", "en")))
+        _pm = getattr(win, "_pymode", None)       # Python のモードの間も出さない: 欄に居るのは Python の文書で、段の行ではない
+        _on_line = not state.get("code_dirty") and not (_pm is not None and _pm.active)
+        _note_reported_failure(info, ln if _on_line else None)      # 「AI に聞く」の「いまのエラー」
+        if _on_line:                              # 未適用の編集が在る間は、段と行の対応が当てにならない: 行には出さない
+            _lg = _UI_LANG.get("code", "en")      # その段の行の右側にも出す(★2026-11-30)。題と原因は Problems と同じ文
+            _parts = [studio_errors.localize(info.get(k_), _lg).strip() for k_ in ("title", "cause")]
+            code_edit.set_runtime_errors({ln: ": ".join(p_ for p_ in _parts if p_)})
+            state["runtime_error_input"] = model.image    # この入力での失敗(差し替えたら消す: show_result)
         if state["dev_update"]["time"]:
             code_edit.set_timings(timings)
         if state["dev_update"]["pc"]:
@@ -14534,6 +14886,8 @@ def build_window(model=None, start_mode="pipeline"):
         mark_dirty()
         state["code_dirty"] = False           # the edits are now applied to the pipeline
         state["program_error"] = None
+        _forget_reported_failure()            # ここで(dev_* の行を当てるより前に): その行の失敗は、この適用の「いまのエラー」
+        code_edit.clear_runtime_errors()
         # dev_* / set_system 行を退避 — sync_program の再生成後もエディタに残す
         # (以前は Apply でディレクティブ行が消え、再 Apply の意味が変わっていた)
         state["dev_lines"] = [ln.rstrip() for ln in text.splitlines()
@@ -14569,11 +14923,13 @@ def build_window(model=None, start_mode="pipeline"):
                 flash(msg)
 
     def run_program(stop_at_breakpoints=True):
+        code_edit.clear_runtime_errors()  # 新しい実行を始める: 前の実行の文は、走れずに戻る時(cannot run)も残さない
         try:
             v = model.result_upto(-1)     # the raw base image
         except Exception as e:
             code_status.setText(tr("cannot run: %s") % e); return
         state["program_error"] = None
+        _forget_reported_failure()
         timings, last, hit_bp = {}, -1, False
         for i, (name, a, b) in enumerate(model.stages):
             t0 = _time.perf_counter()
@@ -14607,6 +14963,8 @@ def build_window(model=None, start_mode="pipeline"):
         done = _stages_done(code_edit._exec_line)        # stages at/before the cursor line
         nxt = max(1, min(done + 1, len(model.stages)))   # 1-based stage to execute
         state["program_error"] = None
+        _forget_reported_failure()
+        code_edit.clear_runtime_errors()
         tmap = dict(code_edit.timings)
         try:
             v = model.result_upto(-1)
@@ -14640,6 +14998,8 @@ def build_window(model=None, start_mode="pipeline"):
         exec_line = max(code_edit._exec_line, 0)        # 1-based last-executed EDITOR line
         start = _stages_done(exec_line)                 # stage index to resume from
         state["program_error"] = None
+        _forget_reported_failure()
+        code_edit.clear_runtime_errors()
         try:
             v = model.result_upto(start - 1)            # recompute state up to that stage
         except Exception as e:
@@ -14701,6 +15061,8 @@ def build_window(model=None, start_mode="pipeline"):
             return
         first, last = idx[0], idx[-1]
         state["program_error"] = None
+        _forget_reported_failure()
+        code_edit.clear_runtime_errors()
         try:
             v = model.result_upto(first - 1)          # 上流はキャッシュ(first == 0 なら入力画像)
         except Exception as e:
@@ -14798,12 +15160,14 @@ def build_window(model=None, start_mode="pipeline"):
             m_ = re.search(r"line (\d+)", e)
             ln_ = min(max(int(m_.group(1)), 1), code_edit.blockCount()) if m_ else 1
             rows.append((ln_, e))
-        if rows == state.get("program_syntax_errors", []) and bool(rows) == bool(code_edit.errors()):
-            return
-        state["program_syntax_errors"] = rows
         per_line = {}
         for ln_, e in rows:
             per_line[ln_] = (per_line[ln_] + "; " + e) if ln_ in per_line else e
+        # 欄は、行の増減でエラーの行番号を自分でずらし、消えた行の分を落とす(_inline_on_contents_change)。結果が前回と
+        # 同じでも、欄が持っている物と違えば入れ直す(エラーの行を消して 250 ms 以内に Undo で戻した時など)。
+        if rows == state.get("program_syntax_errors", []) and per_line == code_edit.errors():
+            return
+        state["program_syntax_errors"] = rows
         code_edit.set_errors(per_line)
         try:
             _refresh_problems_only()
@@ -15282,6 +15646,153 @@ def build_window(model=None, start_mode="pipeline"):
     win._code_sync = sync_panels
     sync_panels()
 
+    # ---- 「?」(AI に聞く、2026-11-30) ---------------------------------------------------------- #
+    # ★公開サイト https://furuse.work/ の「?」と同じ考え方を Studio に入れる(作者 2026-11-29:「この「?機能」は Studio にも
+    #   あると良いかもね」)。Studio 自身は何も送らない: 相談文を組み立てて窓の下見に出し(studio_ask)、利用者が
+    #   「<AI> で開く」を押したら、利用者のブラウザがその URL を開く(studio_ask_qt)。AI に推測させないために貼るのは、
+    #   Studio が手元に持つ確かな文だけ(op の説明・出たエラーの文・Program 欄の文面)。文面は、その文脈を選んだ時に
+    #   だけ読む。入口は Help ▸ AI に聞く…・上の帯の「?」・op の一覧と Problems 欄の右クリック・コマンドパレット。
+    #   相談文に入る文は、手元のパスをファイル名だけにしてから入る(studio_ask.hide_local_paths。エラーの文には
+    #   開こうとしたファイルのフルパスが入る)。
+    def _ask_selected_op():
+        """選んでいる op: 最後に触った一覧が段の一覧ならその段、なければ op の一覧で選んでいる op、どちらも無ければ
+        選んでいる段。無ければ None。
+
+        ★2026-11-30(公開前の独立レビュー M5): F1 と同じく「段の一覧に焦点が在れば」で決めていた為、「AI に聞く」の窓に
+        焦点が移ると、段の op が op の一覧の別の op に入れ替わった。焦点でなく、最後に焦点を受けた一覧を覚えておく
+        (_focus_moved)。"""
+        i = selected_index()
+        if state.get("ask_op_from") == "stage" and 0 <= i < len(model.stages):
+            return model.stages[i][0]
+        cur = op_list.currentItem()
+        name = cur.data(QtCore.Qt.UserRole) if cur is not None else None
+        if not name and 0 <= i < len(model.stages):
+            name = model.stages[i][0]
+        return name or None
+
+    def _ask_op_help(name):
+        """相談文に貼る op の説明: 署名の欄の文(sort・category・HALCON の別名・つまみの役割・実装の式)と、ヘルプの
+        ページの文(HTML を落とした物)。ページの書かれていない op に出す「生成したカード」は貼らない(「2 つの
+        つまみ a, b」と決めつけた文で、台帳の op には当てはまらない)。"""
+        lang = _UI_LANG.get("code", "en")
+        row = _op_row(name)
+        parts = [op_signature_detail(row)] if row else []
+        if row and row.get("desc"):
+            parts.append(str(row["desc"]))
+        dim = "2d"
+        if not help_langs_available(name, "2d", "op"):
+            dims = sorted({d for d, n_ in _help_entries.values() if n_ == name and d != "2d"})
+            dim = dims[0] if len(dims) == 1 else None       # 同じ名前が複数の族に在れば、どれの事か決められない
+            if dim is not None and not help_langs_available(name, dim, "op"):
+                dim = None
+        if dim is not None:
+            parts.append(studio_ask.plain_help(op_help_html(name, lang, meta=row, dim=dim)))
+        return "\n\n".join(p_ for p_ in parts if p_ and p_.strip())
+
+    def _ask_problem_row(item, errors_only=False):
+        """Problems 欄の 1 行 → ``{"text", "line"}``。印(✕ ! ⚠)の無い行(「問題なし」・入力の確認)は None。"""
+        if item is None:
+            return None
+        text = (item.text() or "").strip()
+        structured = item.data(QtCore.Qt.UserRole + 10) is not None      # 「原因・場所・次の行動」の行(印が無い)
+        if not text or not (structured or text.startswith(("✕",) if errors_only else ("✕", "!", "⚠"))):
+            return None
+        ln = item.data(QtCore.Qt.UserRole + 20)                          # Program の行(構文エラーの行だけが持つ)
+        ln = int(ln) if isinstance(ln, int) and not isinstance(ln, bool) and ln > 0 else None
+        full = code_edit.errors().get(ln) if ln else None                # 欄の行は 200 字で切ってある: 全文は Program 欄に
+        if full:
+            text = str(full)
+        elif structured:
+            text = _ask_failure_text(item.data(QtCore.Qt.UserRole + 10))
+        else:
+            text = text.lstrip("✕!⚠").strip()
+        return {"text": text, "line": ln}
+
+    def _ask_failure_text(info):
+        """「原因・場所・次の行動」つきの失敗の文(UI の言語)。1 行目は、何をしようとして失敗したか。
+
+        ★2026-11-30(公開前の独立レビュー M1): ファイルを開けなかった失敗も保存の失敗も、1 行目が「処理を実行できません
+        でした」(段の実行の失敗の題)になり、AI が段の話として答えた。知らせた時の題(``_source_title``。「Could not
+        open pipeline」など)を 1 行目にする。段の実行の失敗(題は元から正しい)は、そのまま。"""
+        text = studio_errors.format_failure(info, _UI_LANG.get("code", "en"))
+        what = str((info or {}).get("_source_title") or "").strip()
+        if not what:
+            return text
+        head, sep, rest = text.partition("\n")
+        place = info.get("place") or {}
+        if info.get("class") == "generic" and place.get("stage") is None and not place.get("op"):
+            return tr(what) + sep + rest                                 # 段の外の失敗: 「処理を…」は当たらない題
+        return "%s: %s" % (tr(what), head) + sep + rest
+
+    def _ask_current_error():
+        """いまのエラー ``{"text", "line"}``(無ければ None)。**いちばん新しい物**(``_next_error_seq`` の順番で比べる):
+
+        * Program 欄のエラーの 1 件目と行番号(構文エラー。Python のモードでは実行の失敗も同じ表に入る)。直せば消える。
+        * いちばん新しく知らせた失敗(report_error・段の実行の失敗)。新しい実行を始めた・ファイルを開けた / 保存できた・
+          入力を差し替えた、の後は数えない(_forget_reported_failure)。
+
+        どちらも無ければ: 行の右側に出ている実行時エラー → 直近の Program の実行の失敗 → Problems 欄の最初の ✕ の行
+        (どれも、いまの画面に出ている物)。
+
+        ★2026-11-30(公開前の独立レビュー M1): 知らせた失敗の表(structured_errors。消えない)の先頭 = セッションで
+        最初の失敗を返していて、直した後も「いまのエラー」として相談文に貼られていた。"""
+        found = []
+        errs = code_edit.errors()
+        if errs:
+            ln = min(errs)
+            found.append((code_edit.errors_seq(), {"text": str(errs[ln]), "line": int(ln)}))
+        info_ = state.get("ask_failure")
+        if info_ is not None:
+            ln = info_.get("_line")
+            ln = ln if ln in code_edit.runtime_errors() else None       # 文面が変わった後は、行の対応が当てにならない
+            found.append((info_.get("_seq", 0), {"text": _ask_failure_text(info_), "line": ln}))
+        if found:
+            return max(found, key=lambda pair: pair[0])[1]
+        errs = code_edit.runtime_errors()
+        if errs:
+            ln = min(errs)
+            return {"text": str(errs[ln]), "line": int(ln)}
+        rerr = state.get("program_error")
+        if rerr:
+            return {"text": "stage %d (%s): %s" % (rerr[0] + 1, rerr[1], rerr[2]), "line": None}
+        for k in range(problems_list.count()):
+            if problems_list.item(k).data(QtCore.Qt.UserRole + 10) is not None:
+                continue                                  # 知らせた失敗の行は、消えない記録: 「いま」には数えない(上の ask_failure が持つ)
+            got = _ask_problem_row(problems_list.item(k), errors_only=True)
+            if got:
+                return got
+        return None
+
+    def _ask_program():
+        """Program 欄の文面と書き方。空のパイプラインに出している説明のコメントは、文面に数えない。"""
+        text = code_edit.toPlainText()
+        _pm = getattr(win, "_pymode", None)
+        python = _pm is not None and _pm.active
+        if not python and _is_empty_program_text(text):
+            text = ""
+        return text, ("python" if python else "pipeline")
+
+    def _ask_prepare(dlg):
+        tag_dialog(dlg, "reference")
+        persist_dialog_geometry(dlg, "ask", default_size=(660, 640))
+        _apply_density(dlg)                              # 余白と間隔は最初から密度の表で(配色・言語を切り替えた後と同じ見た目)
+        studio_theme.release_layout_item_wrappers()      # its filled layouts were put together in Python
+
+    def open_ask(kind=None, op=None, error=None):
+        """「AI に聞く」の窓を出す(本体を止めない窓。1 つを使い回す)。*kind* = general / op / error / program を渡すと、
+        その文脈を選んだ状態で開く。開くだけでは、外へは何も出ない。"""
+        import studio_ask_qt
+        return studio_ask_qt.open_dialog(win, {
+            "tr": tr, "lang": lambda: _UI_LANG.get("code", "en"),
+            "selected_op": _ask_selected_op, "op_help": _ask_op_help,
+            "current_error": _ask_current_error, "program": _ask_program,
+            "service": lambda: str(_settings().value(studio_ask_qt.SERVICE_KEY, "") or ""),
+            "set_service": lambda key: _write_settings({studio_ask_qt.SERVICE_KEY: key}, what="the AI service to ask"),
+            "log": _log_soft_failure,
+        }, kind, op=op, error=error, prepare=_ask_prepare)
+    act_ask.triggered.connect(lambda _=False: open_ask())
+    win._open_ask = open_ask
+
     # right-click context menus (dev-IDE density: act where you point) --------- #
     def _ctx_menu(widget, actions_fn, select_under_cursor=False):
         widget.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
@@ -15321,7 +15832,8 @@ def build_window(model=None, start_mode="pipeline"):
             items += [(tr("Insert into pipeline"), lambda: add_op(cur)), (tr("Run once (preview)"), run_op_once)]
         elif why == "ledger":
             items.append((tr("Open in Run a ledger op"), lambda: win._open_ledger_runner(name, prefer_image=True)))
-        items += [("---", None), (tr("Operator help…"), lambda: show_op_help(name))]
+        items += [("---", None), (tr("Operator help…"), lambda: show_op_help(name)),
+                  (tr("Ask an AI about this operator…"), lambda: open_ask("op", op=name))]
         return items
 
     def _stage_ctx():
@@ -15384,9 +15896,16 @@ def build_window(model=None, start_mode="pipeline"):
                 ("---", None),
                 ("Inspect (panel)", show_variable_inspection)]
 
+    def _problems_ctx():
+        got = _ask_problem_row(problems_list.currentItem())
+        if not got:
+            return []
+        return [(tr("Ask an AI about this error…"), lambda: open_ask("error", error=got))]
+
     win._ctx = {"operators": _ctx_menu(op_list, _op_ctx, select_under_cursor=True),
                 "pipeline": _ctx_menu(stage_list, _stage_ctx),
-                "variables": _ctx_menu(var_list, _var_ctx)}
+                "variables": _ctx_menu(var_list, _var_ctx),
+                "problems": _ctx_menu(problems_list, _problems_ctx, select_under_cursor=True)}
     win._variables["popup"] = inspect_variable_popup     # right-click "Inspect in popup…"
 
     act_palette.triggered.connect(show_palette)
@@ -17438,6 +17957,7 @@ def build_window(model=None, start_mode="pipeline"):
         _rebuild_recent_menu()
 
     def _push_recent(path):
+        _forget_reported_failure()                # ファイルを開けた / 保存できた: 前に知らせた失敗は「いまのエラー」でなくなる
         ap = os.path.abspath(path)
         keep = [x for x in _recent_paths() if os.path.normcase(x) != os.path.normcase(ap)]
         _save_recent([ap] + keep)
@@ -17621,7 +18141,7 @@ def build_window(model=None, start_mode="pipeline"):
         "duplicate_stage": act_dup, "bypass": act_bypass, "move_top": act_top, "move_bottom": act_bottom,
         "focus_search": act_focus_search, "pin_a": act_pin, "run_selection": act_run_sel,
         "project_open": act_project_open, "project_new": act_project_new, "project_panel": act_project_panel,
-        "params_window": act_params_window,
+        "params_window": act_params_window, "ask_ai": act_ask,
     }
     win._actions.update(_palette_extra)                 # Tools ▸ Run a ledger op もパレットから
 
@@ -18053,6 +18573,12 @@ def build_window(model=None, start_mode="pipeline"):
             _pm = getattr(win, "_pymode", None)
             if _pm is not None:                              # ★2026-11-13 Python のモードの欄・入口も今の言語へ
                 _pm.retranslate()
+            _ask = getattr(win, "_ask_dlg", None)
+            if _ask is not None:                             # 「AI に聞く」の窓(開いた事があれば): 文と相談文の言語
+                try:
+                    _ask.retranslate()
+                except RuntimeError:                         # 閉じて消えていた
+                    win._ask_dlg = None
         except Exception as exc:                             # noqa: BLE001 -- 表示の再構築が窓を壊さない
             _log_soft_failure("could not rebuild translated texts after a language switch", exc)
 
