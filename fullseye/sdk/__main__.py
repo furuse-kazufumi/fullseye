@@ -86,7 +86,9 @@ def _platform_commands(component: str) -> dict[str, str]:
 def _print_prerequisite_table(missing: list[str], *, stream) -> None:
     """Print every missing native prerequisite with three OS remedies / 不足ごとの三 OS 対処表。"""
     labels = {
-        "cmake": "CMake 3.21 or newer",
+        # 版の下限は書かない: 確かめた版は 3.31.6 と 4.4.1 だけ(2026-11-30)。利用例が宣言する下限 3.21 は、
+        # その版で確かめたという意味ではない。
+        "cmake": "CMake (the cmake command on PATH)",
         "compiler": "a C++ compiler",
         "python_headers": "Python development headers (Python.h)",
         "pybind11": "the pybind11 headers shipped with fullseye",
@@ -101,21 +103,34 @@ def _print_prerequisite_table(missing: list[str], *, stream) -> None:
 
 #: vswhere に渡す、x64 の MSVC(C++ の toolset)を持つ導入だけを選ぶ部品の名前。
 _VC_TOOLS_COMPONENT = "Microsoft.VisualStudio.Component.VC.Tools.x86.x64"
+#: Windows の上かどうか(試験が差し替える。``os.name`` そのものを差し替えると pathlib が壊れる)。
+_ON_WINDOWS = os.name == "nt"
+#: 環境変数 ``ProgramFiles(x86)`` が無いときに見る、既定の場所。
+_DEFAULT_PROGRAM_FILES_X86 = "C:\\Program Files (x86)"
+#: vswhere の答えを待つ秒数。過ぎたら止めて「見つからなかった」事にする。
+_VSWHERE_TIMEOUT_S = 15.0
 
 
 def _vswhere() -> str | None:
-    """Locate vswhere.exe / vswhere の場所(PATH、次に Visual Studio Installer の決まった場所)。
+    """Locate vswhere.exe at its one fixed place / vswhere の場所(Visual Studio Installer の決まった場所だけ)。
 
     Visual Studio 2017 以降のインストーラは、vswhere を
-    ``%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe`` に置く。Windows 以外にはどちらも無い。
+    ``%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe`` に置く(環境変数が無ければ既定の
+    ``C:\\Program Files (x86)``)。そこに在るファイルだけを、絶対パスで返す。無ければ None。
+
+    **名前では探さない**(``shutil.which("vswhere")`` を使わない)。Windows の名前の探索は、カレントディレクトリを
+    PATH より先に見る。作業フォルダに置かれた ``vswhere.bat`` / ``.cmd`` / ``.exe`` が実行され、その答えを信じる
+    ことになる(2026-11-30 の独立レビューで実演された。この診断は ``fullseye doctor`` からも呼ばれる)。
+    PATH に在る vswhere も使わない。相対のパスになる値(相対の環境変数、Windows 以外)も使わない ——
+    カレントディレクトリからの相対になるため。
     """
-    found = shutil.which("vswhere")
-    if found:
-        return found
-    base = os.environ.get("ProgramFiles(x86)") or os.environ.get("ProgramFiles")
-    if not base:
+    if not _ON_WINDOWS:
         return None
-    return shutil.which(str(Path(base) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"))
+    base = os.environ.get("ProgramFiles(x86)") or _DEFAULT_PROGRAM_FILES_X86
+    candidate = Path(base) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    if not candidate.is_absolute() or not candidate.is_file():
+        return None
+    return str(candidate)
 
 
 def _query_vswhere(argv: list[str]) -> str | None:
@@ -123,12 +138,16 @@ def _query_vswhere(argv: list[str]) -> str | None:
 
     問い合わせだけで、何も configure・ビルドしない(``--doctor --json`` からも呼ぶ)。``subprocess.run`` は
     利用側のビルドの入口として使っているので、ここは分けて ``Popen`` で書く。
+    起動するのは絶対パスで渡された物だけ(裸の名前は、カレントディレクトリや PATH から探されるので起動しない)。
+    shell は通さず、``_VSWHERE_TIMEOUT_S`` 秒で打ち切る。
     """
+    if not argv or not Path(argv[0]).is_absolute():
+        return None
     try:
         with subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL) as process:
+                              stderr=subprocess.DEVNULL, shell=False) as process:
             try:
-                raw, _unused = process.communicate(timeout=15)
+                raw, _unused = process.communicate(timeout=_VSWHERE_TIMEOUT_S)
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.communicate()
@@ -171,7 +190,8 @@ def _visual_studio_cxx() -> list[dict[str, str]]:
 def _cxx_compiler() -> dict[str, str] | None:
     """A C++ compiler CMake can use: one on PATH, else Visual Studio's / CMake が使える C++ コンパイラ。
 
-    PATH のコンパイラが先(そのシェルで CMake が最初に見つけるのはそちら)。無ければ Visual Studio を探す。
+    PATH のコンパイラが先(そのシェルで CMake が最初に見つけるのはそちら)。無ければ Visual Studio を探す
+    (vswhere は Visual Studio Installer の決まった場所の物だけを使う。``_vswhere``)。
     """
     names = ("cl", "g++", "clang++") if os.name == "nt" else ("c++", "g++", "clang++")
     for name in names:
