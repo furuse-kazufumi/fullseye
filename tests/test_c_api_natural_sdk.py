@@ -278,6 +278,145 @@ def test_c_consumer_matches_python_on_every_value_of_ops_that_change_the_image(t
         unrejected)
 
 
+def test_the_executable_is_found_in_single_and_multi_configuration_build_trees(tmp_path):
+    """``_executable`` を、偽のビルドの配置で確かめる(どの OS でも走る) / the lookup on mock build trees.
+
+    複数構成の配置(``build/<構成>/app``)を実際に作るのは Visual Studio のジェネレータだけで、それを回すのは CI の
+    Windows の MSVC の脚 1 つ。2026-11-30 の独立レビューで、探し方を ``*/*/*/`` に壊した写しが、既定のジェネレータ
+    (単一構成)の試験では緑のままだった。ここでは配置を手で作って、探し方そのものを見る。
+    """
+    name = "app.exe" if sys.platform == "win32" else "app"
+
+    def tree(label: str, *places: str) -> Path:
+        build = tmp_path / label
+        (build / "CMakeFiles" / "4.4.1").mkdir(parents=True)            # 実行ファイルの無い、隣のフォルダ
+        for place in places:
+            (build / place).mkdir(parents=True, exist_ok=True)
+            (build / place / name).write_bytes(b"")
+        return build
+
+    single = tree("single", ".")
+    assert _executable(single) == single / name
+    multi = tree("multi", "Release")
+    assert _executable(multi) == multi / "Release" / name
+    debug = tree("debug", "Debug")
+    assert _executable(debug) == debug / "Debug" / name
+    # 単一構成の置き場に在れば、そちらを返す(構成のフォルダは見ない)
+    both = tree("both", ".", "Release")
+    assert _executable(both) == both / name
+    # 2 つの構成が並ぶと 1 つに決められない。1 段より深い所は探さない。無ければ失敗(どれも黙って別の物を返さない)
+    for label, places in (("two", ("Debug", "Release")), ("deep", ("x64/Release",)), ("deeper", ("a/b/c",)), ("none", ())):
+        with pytest.raises(AssertionError, match="exactly one configuration directory"):
+            _executable(tree(label, *places))
+    # 実行ファイルの名前のフォルダは、実行ファイルではない
+    folder = tree("folder")
+    (folder / "Release" / name).mkdir(parents=True)
+    with pytest.raises(AssertionError, match="exactly one configuration directory"):
+        _executable(folder)
+
+
+def test_the_all_values_gate_covers_the_four_operators_the_guide_names():
+    """全値の試験が見る op は、文書が名前を挙げる 4 つ / the four operators are pinned here, apart from main.c.
+
+    全値の試験は、C の側(tests/c_api_all_values/main.c)が出した op と、この試験の表 ``_ALL_VALUES_OPS`` を突き合わせる。
+    2026-11-30 の独立レビュー: invert を main.c と表の両方から抜くと、突き合わせは合ったまま緑になった。
+    op の名前は、ここに 3 つ目の写しとして書き下す(表からも main.c からも作らない)。docs/C_API.md は同じ 4 つを
+    「全値がビット単位で一致した」と書いている。
+    """
+    fixed = ["registry:gaussian", "registry:invert", "registry:median", "registry:threshold"]
+    assert sorted(_ALL_VALUES_OPS) == fixed
+    main_c = (ROOT / "tests" / "c_api_all_values" / "main.c").read_text(encoding="utf-8")
+    assert sorted(re.findall(r'run_op\(runtime, &image, "(registry:[a-z_0-9]+)"', main_c)) == fixed
+    guide = (ROOT / "docs" / "C_API.md").read_text(encoding="utf-8")
+    assert "gaussian・median・invert・threshold の出力の全値" in guide
+    assert "every output value of gaussian, median, invert and threshold matched Python bit for bit" in guide
+
+
+def _cmake_version(cmake: str) -> tuple[int, ...]:
+    """The version ``cmake --version`` prints / ``cmake --version`` の版(``3.31.6-msvc6`` なら ``(3, 31, 6)``)。"""
+    first = subprocess.run([cmake, "--version"], capture_output=True, text=True, check=False,
+                           timeout=60).stdout.splitlines()[:1]
+    found = re.match(r"cmake version (\d+)\.(\d+)\.(\d+)", first[0]) if first else None
+    assert found, "could not read the version of %s: %r" % (cmake, first)
+    return tuple(int(part) for part in found.groups())
+
+
+def _config_path_conversion_commands() -> str:
+    """The Config's path-conversion commands / Config の「パスを直す」所の命令(注記を除く)。
+
+    必須の変数の確認(最上位の ``endforeach()``)の後から、ソースの存在確認(``if(NOT EXISTS …``)の手前まで。
+    その間に在る命令を、形を問わず全部取る(``file(TO_CMAKE_PATH)`` に戻した写しでも、その命令が実行される)。
+    """
+    config = (sdk.package_root() / "sdk" / "cmake" / "fullseyeConfig.cmake").read_text(encoding="utf-8")
+    _head, found, rest = config.partition("\nendforeach()\n")
+    block, found_end, _tail = rest.partition('\nif(NOT EXISTS "${fullseye_SDK_SOURCE_FILE}"')
+    assert found and found_end, "the two anchors around the path conversion are not in the Config"
+    code = [line for line in block.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    assert code, "the Config has no command between the required-variable check and the payload check"
+    return "\n".join(code)
+
+
+def run_path_conversion(cmake: str, work: Path, commands: str, *, windows_host: bool, source: str,
+                        include: str) -> dict[str, tuple[int, str]]:
+    """Run only the conversion commands in CMake's script mode / 変換の命令だけを CMake の script mode で実行する。
+
+    ``CMAKE_HOST_WIN32`` は普通の変数なので、実行の前に置き換えて「Windows のホスト」と「そうでないホスト」の両方を
+    どの OS の上でも通す。返すのは ``{"SOURCE": (リストの要素数, 値), "INCLUDE": (…)}``。
+    """
+    work.mkdir(parents=True, exist_ok=True)
+    script = work / "convert.cmake"
+    script.write_text("\n".join((
+        "set(fullseye_SDK_SOURCE_FILE %s)" % sdk_cli._bracket(source),
+        "set(fullseye_SDK_INCLUDE_DIR %s)" % sdk_cli._bracket(include),
+        "set(CMAKE_HOST_WIN32 %s)" % ("1" if windows_host else '""'),
+        commands,
+        "list(LENGTH fullseye_SDK_SOURCE_FILE _fullseye_n_source)",
+        "list(LENGTH fullseye_SDK_INCLUDE_DIR _fullseye_n_include)",
+        'message(STATUS "SOURCE[${_fullseye_n_source}]=${fullseye_SDK_SOURCE_FILE}")',
+        'message(STATUS "INCLUDE[${_fullseye_n_include}]=${fullseye_SDK_INCLUDE_DIR}")',
+        "",
+    )), encoding="utf-8", newline="\n")
+    done = subprocess.run([cmake, "-P", str(script)], cwd=work, text=True, capture_output=True, check=False, timeout=120)
+    assert done.returncode == 0, "cmake -P stopped (exit %d):\n%s\n%s" % (done.returncode, done.stdout, done.stderr)
+    found = re.findall(r"^-- (SOURCE|INCLUDE)\[(\d+)\]=(.*)$", done.stdout + "\n" + done.stderr, flags=re.M)
+    assert sorted(key for key, _count, _value in found) == ["INCLUDE", "SOURCE"], (done.stdout, done.stderr)
+    return {key: (int(count), value) for key, count, value in found}
+
+
+#: Windows 以外の形のパス: 「:」と「\」と空白を名前に含む(どれも Linux・macOS ではファイル名に使える字)。
+_POSIX_PAYLOAD = "/opt/py:3.11/odd\\name dir/site-packages/fullseye/sdk"
+#: Windows の形のパス(shim が記録する綴り)。
+_WINDOWS_PAYLOAD = "C:\\Program Files\\Py 3.11\\Lib\\site-packages\\fullseye\\sdk"
+
+
+@pytest.mark.parametrize("windows_host", (False, True), ids=("other-host", "windows-host"))
+def test_the_config_converts_backslashes_on_a_windows_host_only_and_never_splits_a_path(tmp_path, windows_host):
+    """The conversion commands, run by CMake: a Windows host gets ``/``, any other host keeps the path byte for byte.
+
+    2026-11-30 の独立レビュー: 最初の直し ``file(TO_CMAKE_PATH)`` は、Windows 以外で導入先の ``:`` を区切りとして割り
+    (2 要素のリストになり、直後の存在確認で「payload is missing」)、``\\`` を含む名前も書き換える。Windows の不具合の
+    直しが、ほかの OS の挙動を変えていた。ここでは Config の変換の命令だけを取り出して CMake に実行させる:
+
+    * Windows でないホスト: ``:`` も ``\\`` も空白もそのまま、要素は 1 つ(Linux の CI では、これが本物のホスト)。
+    * Windows のホスト: ``\\`` だけが ``/`` になり、``:`` はそのまま、要素は 1 つ(Windows の CI では、これが本物)。
+
+    本物でない側は ``CMAKE_HOST_WIN32`` を置き換えて通す。これは命令の分岐を見る門で、``:`` を含む導入先からの
+    configure とビルドの全体を Linux で回した物ではない(その実走は、どの CI にも手元にも無い)。
+    """
+    cmake = shutil.which("cmake")
+    if cmake is None:
+        raise AssertionError("CMake is required for the standard C/C++ SDK gate")
+    commands = _config_path_conversion_commands()
+    for label, payload, separator in (("posix", _POSIX_PAYLOAD, "/"), ("windows", _WINDOWS_PAYLOAD, "\\")):
+        source = payload + separator + "src" + separator + "fullseye_c_api.cpp"
+        include = payload + separator + "include"
+        got = run_path_conversion(cmake, tmp_path / label, commands, windows_host=windows_host, source=source,
+                                  include=include)
+        wanted = (source.replace("\\", "/"), include.replace("\\", "/")) if windows_host else (source, include)
+        assert got == {"SOURCE": (1, wanted[0]), "INCLUDE": (1, wanted[1])}, (label, got)
+        assert ":" in got["SOURCE"][1] and ":" in got["INCLUDE"][1], "the ':' of the path must survive"
+
+
 def _visual_studio_cmake() -> Path | None:
     """The CMake that ships inside Visual Studio, if any / Visual Studio に同梱の CMake(在れば)。
 
@@ -327,9 +466,10 @@ def configure_from_a_native_path_shim(cmake: str, config: Path, work: Path) -> s
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason=(
-    "the Windows path form only: off Windows the shim records no backslash and file(TO_CMAKE_PATH) leaves the "
-    "path as it is, so there is nothing to observe. The static gate in tests/test_c_api_sdk_static.py runs on "
-    "every OS. / Windows の形のパスだけの門。ほかの OS の shim には \\ が無く、見る物が無い"))
+    "the Windows path form only: off Windows the shim records no backslash and the Config converts nothing, "
+    "so there is nothing to observe. The static gate in tests/test_c_api_sdk_static.py and the script-mode gate "
+    "above run on every OS; this one runs in the Windows job of c-api-natural.yml. / Windows の形のパスだけの門。"
+    "ほかの OS の shim には \\ が無く、見る物が無い(CI では c-api-natural.yml の Windows の job が回す)"))
 @pytest.mark.parametrize("which", ("path", "visual-studio"))
 def test_configure_accepts_the_backslash_paths_the_windows_shim_records(tmp_path, which):
     """A backslash shim configures with the CMake on PATH and with Visual Studio's / \\ 区切りの shim で configure が通る。
@@ -338,6 +478,11 @@ def test_configure_accepts_the_backslash_paths_the_windows_shim_records(tmp_path
     add_library() で「Invalid character escape」と断って止まった(PyPI の 1.2.0 でも同じ。CMake 4.4.1 は通る)。
     Linux の CI で出なかったのは、パスに ``\\`` が無いから。PATH 上の CMake が 4 系の PC ではそちらの組は直しの
     有無に関わらず通るので、Visual Studio に同梱の CMake でも回す。
+
+    2026-11-30 の独立レビュー: CI のランナーの CMake が 4 系だけなら、この門は直しを消しても緑のまま(空振り)。
+    だから使った CMake の版を出力に出し(``-s`` で CI のログに残る)、``FULLSEYE_EXPECT_CMAKE_BEFORE_4=1`` が在る
+    とき(CI の Windows の job)は、その版が 4.0 より前でなければ失敗にする。ランナーの CMake が 4 系に上がったら、
+    黙って素通りせずにここで落ちる(そのときは、4.0 より前の CMake を job に用意する)。
     """
     if which == "path":
         cmake = shutil.which("cmake")
@@ -349,8 +494,13 @@ def test_configure_accepts_the_backslash_paths_the_windows_shim_records(tmp_path
             pytest.skip("no CMake bundled with a Visual Studio installation was found through vswhere / "
                         "Visual Studio に同梱の CMake が見つからない")
         cmake = str(bundled)
-    version = subprocess.run([cmake, "--version"], capture_output=True, text=True, check=False,
-                             timeout=60).stdout.splitlines()[:1]
+    version = _cmake_version(cmake)
+    print("fullseye backslash-shim cmake (%s): %s at %s" % (which, ".".join(str(part) for part in version), cmake))
+    if os.environ.get("FULLSEYE_EXPECT_CMAKE_BEFORE_4") == "1":
+        assert version < (4, 0), (
+            "this run must exercise the backslash fix with a CMake older than 4.0 (the versions that stopped), but "
+            "the %s CMake is %s at %s. A CMake 4.x passes with or without the fix, so this gate would prove nothing; "
+            "give the job a CMake older than 4.0." % (which, ".".join(str(part) for part in version), cmake))
     config = sdk.package_root() / "sdk" / "cmake" / "fullseyeConfig.cmake"
     result = configure_from_a_native_path_shim(cmake, config, tmp_path)
     assert result.returncode == 0, "configure stopped with %s (%s):\n%s\n%s" % (cmake, version, result.stdout, result.stderr)

@@ -23,13 +23,24 @@ endforeach()
 # bundled with Visual Studio 2022, stops; 4.4.1 does not). The source file is the entry that stopped;
 # the include directory is given the same spelling (3.31.6 also built and ran without that second
 # line). Only these two build inputs are converted; the manifest values below keep their native spelling.
+# The conversion is a character replacement and runs on a Windows host only. Do not use
+# file(TO_CMAKE_PATH) for it: that command reads its input as a search path and splits it at ":" off
+# Windows (at ";" on Windows), so an install location with ":" in it would become a two-element list
+# and the payload check below would stop (read in CMake 3.31.6's cmFileCommand.cxx and its manual; not
+# run on Linux or macOS). Off Windows "\" is an ordinary file-name character and must stay as it is.
 # shim は OS の形のパス(Windows では \ 区切り)を記録する。4.0 より前の CMake は target のソースの
 # 中の変数とエスケープを展開する(CMP0049 の互換コード)ので、\ 区切りのパスは add_library() を
 # 「Invalid character escape」で止める。止まったのはソースの行で、インクルードの行は同じ綴りに揃える
 # ための物(3.31.6 は 2 行目が無くてもビルド・実行まで通った)。直すのはビルドの入力 2 つだけで、
 # 下の manifest の値は元の綴りのまま。
-file(TO_CMAKE_PATH "${fullseye_SDK_SOURCE_FILE}" fullseye_SDK_SOURCE_FILE)
-file(TO_CMAKE_PATH "${fullseye_SDK_INCLUDE_DIR}" fullseye_SDK_INCLUDE_DIR)
+# 直すのは Windows のホストだけで、文字の置換で行う。file(TO_CMAKE_PATH) は使わない: 入力を探索パスとして
+# 読み、Windows 以外では「:」で(Windows では「;」で)割るので、導入先に「:」が在ると 2 要素のリストになり、
+# 下の存在確認で止まる(CMake 3.31.6 のソースと説明書で確認。Linux・macOS では走らせていない)。Windows 以外
+# では \ はファイル名に使える普通の文字なので、そのまま残す。
+if(CMAKE_HOST_WIN32)
+  string(REPLACE "\\" "/" fullseye_SDK_SOURCE_FILE "${fullseye_SDK_SOURCE_FILE}")
+  string(REPLACE "\\" "/" fullseye_SDK_INCLUDE_DIR "${fullseye_SDK_INCLUDE_DIR}")
+endif()
 
 if(NOT EXISTS "${fullseye_SDK_SOURCE_FILE}" OR NOT EXISTS "${fullseye_SDK_INCLUDE_DIR}/fullseye.hpp")
   message(FATAL_ERROR "Fullseye SDK source payload is missing; reinstall fullseye.")
