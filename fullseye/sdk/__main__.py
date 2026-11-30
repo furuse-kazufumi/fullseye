@@ -99,8 +99,103 @@ def _print_prerequisite_table(missing: list[str], *, stream) -> None:
         print("  macOS:   %s" % commands["macOS"], file=stream)
 
 
-def _missing_prerequisites() -> tuple[list[str], str | None]:
-    """Inspect prerequisites without configuring a project / configure 前に必要物を確認する。"""
+#: vswhere に渡す、x64 の MSVC(C++ の toolset)を持つ導入だけを選ぶ部品の名前。
+_VC_TOOLS_COMPONENT = "Microsoft.VisualStudio.Component.VC.Tools.x86.x64"
+
+
+def _vswhere() -> str | None:
+    """Locate vswhere.exe / vswhere の場所(PATH、次に Visual Studio Installer の決まった場所)。
+
+    Visual Studio 2017 以降のインストーラは、vswhere を
+    ``%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe`` に置く。Windows 以外にはどちらも無い。
+    """
+    found = shutil.which("vswhere")
+    if found:
+        return found
+    base = os.environ.get("ProgramFiles(x86)") or os.environ.get("ProgramFiles")
+    if not base:
+        return None
+    return shutil.which(str(Path(base) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"))
+
+
+def _query_vswhere(argv: list[str]) -> str | None:
+    """Run vswhere and return its UTF-8 output, or None / vswhere を回して出力を返す(失敗は None)。
+
+    問い合わせだけで、何も configure・ビルドしない(``--doctor --json`` からも呼ぶ)。``subprocess.run`` は
+    利用側のビルドの入口として使っているので、ここは分けて ``Popen`` で書く。
+    """
+    try:
+        with subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL) as process:
+            try:
+                raw, _unused = process.communicate(timeout=15)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+                return None
+            if process.returncode != 0:
+                return None
+    except OSError:
+        return None
+    return raw.decode("utf-8", errors="replace")
+
+
+def _visual_studio_cxx() -> list[dict[str, str]]:
+    """Visual Studio installations that carry the x64 C++ toolset / C++ の toolset を持つ Visual Studio の導入。
+
+    CMake の Visual Studio ジェネレータは、PATH でなく導入そのものから MSVC を見つける。だから「PATH に ``cl`` が
+    無い」は「コンパイラが無い」ではない(2026-11-30 の実測: 素の PowerShell から、Visual Studio 17 2022 の
+    ジェネレータで利用例がビルド・実行できたのに、この診断は MISSING: a C++ compiler と言っていた)。
+    vswhere が無い・答えが読めない・導入先のフォルダが無いときは、見つからなかった事にする(在ると言わない)。
+    ``-products *`` は Build Tools も数えるため(既定は Community / Professional / Enterprise だけ)。
+    """
+    vswhere = _vswhere()
+    if vswhere is None:
+        return []
+    text = _query_vswhere([vswhere, "-products", "*", "-requires", _VC_TOOLS_COMPONENT,
+                           "-format", "json", "-utf8", "-nologo"])
+    try:
+        rows = json.loads(text) if text else []
+    except ValueError:
+        return []
+    found: list[dict[str, str]] = []
+    for row in rows if isinstance(rows, list) else []:
+        path = row.get("installationPath") if isinstance(row, dict) else None
+        if not isinstance(path, str) or not path or not Path(path).is_dir():
+            continue
+        found.append({"name": str(row.get("displayName") or "Visual Studio"),
+                      "version": str(row.get("installationVersion") or ""), "path": path})
+    return found
+
+
+def _cxx_compiler() -> dict[str, str] | None:
+    """A C++ compiler CMake can use: one on PATH, else Visual Studio's / CMake が使える C++ コンパイラ。
+
+    PATH のコンパイラが先(そのシェルで CMake が最初に見つけるのはそちら)。無ければ Visual Studio を探す。
+    """
+    names = ("cl", "g++", "clang++") if os.name == "nt" else ("c++", "g++", "clang++")
+    for name in names:
+        path = shutil.which(name)
+        if path:
+            return {"found_by": "PATH", "name": name, "path": path}
+    for studio in _visual_studio_cxx():
+        return {"found_by": "vswhere", **studio}
+    return None
+
+
+def _describe_compiler(compiler: dict[str, str] | None) -> str:
+    """One line for the text report / 文の報告に出す 1 行。"""
+    if compiler is None:
+        return "missing"
+    if compiler["found_by"] == "PATH":
+        return compiler["path"]
+    # ASCII だけで書く: stdout をパイプで受ける環境(cp1252 など)では、ここに日本語が在ると print が落ちる。
+    return ("%s %s at %s (found by vswhere; not on PATH, CMake's Visual Studio generators use it)"
+            % (compiler["name"], compiler["version"], compiler["path"]))
+
+
+def _inspect_prerequisites() -> dict:
+    """Inspect prerequisites without configuring a project / configure 前に必要物を確認する(何も出力しない)。"""
     missing: list[str] = []
     try:
         import pybind11
@@ -111,17 +206,24 @@ def _missing_prerequisites() -> tuple[list[str], str | None]:
     cmake = shutil.which("cmake")
     if cmake is None:
         missing.append("cmake")
-    compiler_names = ("cl", "g++", "clang++") if os.name == "nt" else ("c++", "g++", "clang++")
-    if not any(shutil.which(name) for name in compiler_names):
+    compiler = _cxx_compiler()
+    if compiler is None:
         missing.append("compiler")
     include = sysconfig.get_path("include")
     if not include or not (Path(include) / "Python.h").is_file():
         missing.append("python_headers")
+    return {"missing": missing, "cmake": cmake, "compiler": compiler, "pybind11": pybind, "include": include}
+
+
+def _missing_prerequisites() -> tuple[list[str], str | None]:
+    """Print what was found and return (missing, cmake) / 見つけた物を出し、(足りない物, cmake) を返す。"""
+    found = _inspect_prerequisites()
     print("Python: %s" % sys.executable)
-    print("Python headers: %s" % (include or "missing"))
-    print("pybind11: %s" % (pybind or "missing"))
-    print("CMake: %s" % (cmake or "missing"))
-    return missing, cmake
+    print("Python headers: %s" % (found["include"] or "missing"))
+    print("pybind11: %s" % (found["pybind11"] or "missing"))
+    print("CMake: %s" % (found["cmake"] or "missing"))
+    print("C++ compiler: %s" % _describe_compiler(found["compiler"]))
+    return found["missing"], found["cmake"]
 
 
 def _doctor() -> int:
@@ -174,14 +276,14 @@ def _doctor_json() -> int:
 
     ``fullseye doctor`` が使う軽い入口。利用側のビルドまで確かめるのは ``python -m fullseye.sdk --doctor``。
     C/C++ SDK は任意の機能なので、部品が足りなくても終了コードは 0(足りない物は ``missing`` に入る)。"""
-    import contextlib
-    import io
-    with contextlib.redirect_stdout(io.StringIO()):
-        missing, cmake = _missing_prerequisites()
+    found = _inspect_prerequisites()
+    missing = found["missing"]
     print(json.dumps({
         "schema": 1,
         "python": sys.executable,
-        "cmake": cmake,
+        "cmake": found["cmake"],
+        # 見つけた C++ コンパイラ(PATH の物か、vswhere が答えた Visual Studio)。無ければ null。
+        "compiler": found["compiler"],
         "missing": missing,
         "remedies": {component: _platform_commands(component) for component in missing},
         "build_probe": "not_run",
