@@ -17,3 +17,103 @@ jobs:
         run: python -m pip install -e . pytest
       - name: Build external C and C++ consumers without runtime environment variables
         run: python -m pytest tests/test_c_api_sdk_static.py tests/test_c_api_natural_sdk.py -q
+
+  # Windows の 2 つのコンパイラ(2026-11-30)。作者:「msvcとgccの両方から呼べるはずだよね」。
+  # それまでこの workflow は ubuntu の GCC だけで、Windows は手元 1 台の実測しか無かった。その実測で、
+  # Visual Studio 同梱の CMake 3.31 が \ 区切りのパスで configure を止める不具合(Linux のパスには \ が無いので
+  # CI は緑のまま)と、Visual Studio のジェネレータが置く build/<構成>/ を試験が探していない不具合が見つかった。
+  # * msvc: Visual Studio のジェネレータ(PATH に cl を置かない。複数構成)。
+  # * mingw-gcc: ランナーに入っている MinGW-w64 の gcc と MinGW Makefiles。
+  # どのコンパイラで組んだかは job の名前を信じず、試験が CMake の記録(CMAKE_CXX_COMPILER_ID)を
+  # FULLSEYE_EXPECT_CXX_COMPILER_ID と照合する。skip は成功として通さない。
+  # venv に入れるのは、実測した形(venv の Python)に合わせるためと、レジストリに登録された素の Python に
+  # fullseye を入れると「どの候補にも無い」を確かめる試験の前提が崩れるため。
+  #
+  # ランナーは windows-2022 に固定する(windows-latest にしない)。2026-11-30 の独立レビューの指摘:
+  # * Visual Studio 17 2022 のジェネレータには Visual Studio 2022 が要る。そのときの windows-latest
+  #   (windows-2025-vs2026)には Visual Studio 2026 しか無く、このジェネレータでは configure できない。
+  # * 直した不具合(\ 区切りのパスで止まる)は 4.0 より前の CMake でだけ出る。4 系だけのランナーでは、直しを消しても
+  #   緑になる。windows-2022 のイメージの説明(2026-11-23 版)では、PATH の CMake は 3.31.6、Visual Studio 2022 は 17.14。
+  # ランナーの CMake が 4 系に上がったら、この job は落ちる(下の step と、試験の FULLSEYE_EXPECT_CMAKE_BEFORE_4)。
+  # そのときは 4.0 より前の CMake を job に用意する。確かめるのをやめて緑にしない。
+  # この workflow には if: と continue-on-error: を書かない。形は tests/test_c_api_ci_workflow_2026_11_30.py が見る。
+  c-api-natural-consumer-windows:
+    name: C API natural consumer (windows-2022, ${{ matrix.toolchain }})
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - toolchain: msvc
+            generator: Visual Studio 17 2022
+            compiler_id: MSVC
+          - toolchain: mingw-gcc
+            generator: MinGW Makefiles
+            compiler_id: GNU
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.11'
+      # pip と証明書の床は ci.yml の全 job と同じ(eMudhra / emSign の中間 CA 失効 = pip>=26.2.2・certifi>=2026.10.19)。
+      # pwsh は最後のコマンドの終了コードしか見ないので、1 行ごとに確かめる。
+      - name: Install the default package only, into a venv
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP\fullseye-venv"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP\fullseye-venv\Scripts\python.exe" -m pip install --upgrade "pip>=26.2.2" "certifi>=2026.10.19"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP\fullseye-venv\Scripts\python.exe" -m pip install -e . pytest
+      # 版を log に出す。PATH の CMake が 4.0 以上なら、ここで止める(直した不具合を踏まない job を緑にしない)。
+      - name: Show the tools of this runner; the CMake on PATH must be older than 4.0
+        shell: pwsh
+        run: |
+          cmake --version
+          $first = (cmake --version | Select-Object -First 1)
+          if ($first -notmatch '^cmake version ([0-9]+)\.([0-9]+)') {
+            Write-Output "could not read the CMake version from: $first"
+            exit 1
+          }
+          if ([int]$Matches[1] -ge 4) {
+            Write-Output "the CMake on PATH is 4.0 or newer ($first); this job must build with a CMake older than 4.0"
+            exit 1
+          }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          & $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json -utf8 -nologo
+          & "$env:RUNNER_TEMP\fullseye-venv\Scripts\python.exe" -m fullseye.sdk --doctor --json
+          if ('${{ matrix.toolchain }}' -eq 'mingw-gcc') {
+            (Get-Command gcc).Source
+            gcc --version
+            g++ --version
+            (Get-Command mingw32-make).Source
+            mingw32-make --version
+          }
+      # 試験は 3 ファイル: 文面の門・利用側のビルド・診断(本物の vswhere への問い合わせと、作業フォルダに置いた
+      # vswhere.bat を実行しないことは、Windows でだけ走る)。-s で試験の出力を log に残し、下で照合する。
+      - name: Build external C and C++ consumers; the compiler and the CMake version are checked and skips are failures
+        shell: pwsh
+        env:
+          CMAKE_GENERATOR: ${{ matrix.generator }}
+          FULLSEYE_EXPECT_CXX_COMPILER_ID: ${{ matrix.compiler_id }}
+          FULLSEYE_EXPECT_CMAKE_BEFORE_4: '1'
+        run: |
+          & "$env:RUNNER_TEMP\fullseye-venv\Scripts\python.exe" -m pytest tests/test_c_api_sdk_static.py tests/test_c_api_natural_sdk.py tests/test_sdk_doctor_visual_studio_2026_11_30.py -q -rs -s | Tee-Object -FilePath pytest-c-api-natural.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Select-String -Path pytest-c-api-natural.log -Pattern 'SKIPPED' -SimpleMatch -Quiet) {
+            Write-Output 'the Windows consumer gates must not skip'
+            exit 1
+          }
+          if (-not (Select-String -Path pytest-c-api-natural.log -Pattern 'fullseye consumer compiler: ${{ matrix.compiler_id }} ' -SimpleMatch -Quiet)) {
+            Write-Output 'the log does not show the compiler the consumers were built with'
+            exit 1
+          }
+          if (-not (Select-String -Path pytest-c-api-natural.log -Pattern 'fullseye backslash-shim cmake (path): 3.' -SimpleMatch -Quiet)) {
+            Write-Output 'the log does not show the backslash-shim gate running with a CMake 3.x from PATH'
+            exit 1
+          }
+          if (-not (Select-String -Path pytest-c-api-natural.log -Pattern 'fullseye backslash-shim cmake (visual-studio): 3.' -SimpleMatch -Quiet)) {
+            Write-Output 'the log does not show the backslash-shim gate running with the CMake 3.x bundled with Visual Studio'
+            exit 1
+          }

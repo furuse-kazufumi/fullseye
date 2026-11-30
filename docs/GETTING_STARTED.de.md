@@ -3,7 +3,7 @@ title: "Erste Schritte (in 5 Minuten startklar)"
 description: "Installieren Sie Fullseye und führen Sie in fünf Minuten Ihren ersten Operator aus."
 lang: de
 ---
-<!-- i18n-source-sha: e8f52b68c5e9 -->
+<!-- i18n-source-sha: 3393a6944bf9 -->
 # Erste Schritte (in 5 Minuten startklar)
 
 <!-- i18n-switcher -->
@@ -263,4 +263,5 @@ Eine ausführlichere Fehlersuche findet sich in [INSTALL.md](INSTALL.de.md).
 - **[INSTALL.md](INSTALL.de.md)** — vollständiger Leitfaden zur Einrichtung (Einsatz der Extras, Installationsprogramme für Windows/Linux, Minimalkonfiguration · Einbettung)
 - **[STUDIO_GUIDE.md](STUDIO_GUIDE.de.md)** — vollständiger Leitfaden zu Fullseye Studio
 - **[ENGINE.md](ENGINE.de.md)** — Leitfaden zu FullseyeEngine (Entwurf → Ausführung)
+- **[C_API.md](C_API.md)** — Fullseye aus C / C++ aufrufen (geprüfte Compiler, Schritte unter Windows, ein Minimalbeispiel) _(ja)_
 - **[README.md](README.de.md)** — Dokumentationsindex

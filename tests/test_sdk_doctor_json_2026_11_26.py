@@ -34,6 +34,9 @@ def test_sdk_doctor_json_is_one_json_document_and_does_not_build(monkeypatch, ca
 
 def test_sdk_doctor_json_lists_what_is_missing_with_remedies(monkeypatch, capsys):
     monkeypatch.setattr(sdk_cli.shutil, "which", lambda name: None)
+    # PATH に何も無く、Visual Studio も無い PC。vswhere は名前で探さず、Visual Studio Installer の決まった場所を
+    # 直に見る(2026-11-30)ので、shutil.which を差し替えるだけでは、Visual Studio の在る PC でコンパイラが見つかる。
+    monkeypatch.setattr(sdk_cli, "_vswhere", lambda: None)
     assert sdk_cli.main(["--doctor", "--json"]) == 0          # 任意の機能: 足りなくても失敗にしない
     data = json.loads(capsys.readouterr().out)
     assert {"cmake", "compiler"} <= set(data["missing"])

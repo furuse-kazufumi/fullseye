@@ -620,6 +620,87 @@ Search by name with `py -3.11 imgevolve.py ops --search edge`; the full cross-li
 
 <!-- ops-index:end -->
 
+<!-- capi:start -->
+
+## Use it from C / C++
+
+A preview development SDK: **805** Fullseye operators (of the 952 rows in the C SDK ledger) can be called as C functions, and C++ gets a thin RAII layer, `fullseye.hpp`. It **embeds CPython 3.11 in the same process** through pybind11, so building and running both need a Python 3.11 environment with Fullseye installed (it does not run without Python). No DLL is shipped: the headers, the bridge source and the CMake config come with `pip install fullseye`, and your own compiler builds the bridge.
+
+Three lines build it:
+
+```text
+pip install fullseye
+cmake -S . -B build -Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"
+cmake --build build
+```
+
+| platform | compiler | how it was checked |
+|---|---|---|
+| Linux | GCC | CI builds, runs and compares with Python on every push and pull request |
+| Windows 11 x64 | MSVC 19.38 and 19.44 (Visual Studio 2022 / Build Tools 2022, Release and Debug) | measured on one PC on 2026-11-30: built, run, output identical to Python |
+| Windows 11 x64 | MinGW-w64 gcc 16.1.0 (WinLibs, UCRT) | same |
+
+Measured with CPython 3.11.9 x64, pybind11 2.13.6 and CMake 4.4.1. With the 1.2.0 release on Windows, use **CMake 4.x** (the CMake 3.31 bundled with Visual Studio 2022 stops at configure; the workaround and the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).
+
+<details markdown="1">
+<summary>Show the smallest C program (the real hello.c, 43 lines)</summary>
+
+This is the real [`examples/c_api/hello_c/hello.c`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/hello.c); copy it together with the [`CMakeLists.txt`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api/hello_c/CMakeLists.txt) beside it.
+
+```c
+#include <fullseye.h>
+
+#include <stdio.h>
+
+int main(void) {
+    const double pixels[] = {0.0, 0.2, 0.0, 0.2, 1.0, 0.2, 0.0, 0.2, 0.0};
+    fs_init_options_t options = FS_INIT_OPTIONS_INIT;
+    fs_runtime_t *runtime = NULL;
+    fs_result_id_t result = 0u;
+    fs_input_n_t image = FS_INPUT_N_INIT;
+    image.image.data = pixels;
+    image.image.data_bytes = sizeof(pixels);
+    image.image.width = 3;
+    image.image.height = 3;
+    image.image.row_stride_bytes = 3 * (int64_t)sizeof(double);
+
+    if (fs_runtime_create(&options, &runtime) != FS_OK
+        || fs_call_id_n(runtime, "registry:gaussian", sizeof("registry:gaussian") - 1u,
+                        &image, 1, "{\"a\":0.5}", sizeof("{\"a\":0.5}") - 1u,
+                        &result) != FS_OK) {
+        char message[1024] = {0};
+        fs_last_error(runtime, message, sizeof(message));
+        fprintf(stderr, "Fullseye error: %s\n", message);
+        fs_runtime_destroy(runtime);
+        return 1;
+    }
+    {
+        size_t count = 0u;
+        const fs_status_t status = fs_result_count_n(result, &count);
+        fs_image_view_t filtered = FS_IMAGE_VIEW_INIT;
+        double sum = 0.0;
+        if (status == FS_OK && fs_result_image_n(result, 0u, &filtered) == FS_OK) {
+            const double *values = (const double *)filtered.data;
+            for (int64_t row = 0; row < filtered.height; ++row)
+                for (int64_t column = 0; column < filtered.width; ++column)
+                    sum += values[row * (filtered.row_stride_bytes / (int64_t)sizeof(double)) + column];
+        }
+        printf("result_count=%zu output_sum=%.17g\n", count, sum);
+        (void)fs_result_release_n(result);
+        fs_runtime_destroy(runtime);
+        return status == FS_OK && count == 1u ? 0 : 1;
+    }
+}
+```
+
+</details>
+
+- Full guide (compilers, the Windows steps, troubleshooting): [C_API.md](C_API.md) _(ja)_
+- Operators callable from C: [C_API_OPS.md](C_API_OPS.md)
+- Examples to copy: [examples/c_api](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api) — C: [hello_c](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_c), C++: [hello_cpp](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_cpp), a pipeline saved in Studio run from C++: [hello_pipeline](https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api/hello_pipeline)
+
+<!-- capi:end -->
+
 ## Usage (for users — these four first)
 
 | Document | Contents |

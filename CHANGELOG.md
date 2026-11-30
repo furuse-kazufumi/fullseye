@@ -7,6 +7,55 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+### 直し — C/C++ SDK: Windows の MSVC と MinGW-w64 gcc での実測と、そこで見つかった不具合(2026-11-30)
+
+作者の言葉:「msvcとgccの両方から呼べるはずだよね」「C/C++関連の説明がちょっと少ないな」。Windows 11 x64 の 1 台で、MSVC 19.38 / 19.44 と
+MinGW-w64 gcc 16.1.0 から利用例をビルド・実行して Python と照合し(CPython 3.11.9・pybind11 2.13.6・CMake 4.4.1 では、ソースの修正なしで
+一致)、その途中で見つかった不具合を直した。
+
+- **直し — Visual Studio 同梱の CMake で configure が止まる**: 1.2.0 は、Windows で 4.0 より前の CMake(Visual Studio 2022 に同梱の
+  3.31.6)を使うと、どのコンパイラでも `add_library()` が `Invalid character escape` で止まった。Config
+  (`fullseye/sdk/cmake/fullseyeConfig.cmake`)が、shim の `\` 区切りのパスをそのままソースとして渡していたため(Linux のパスには `\` が
+  無いので CI では出なかった)。ビルドの入力 2 つの `\` を、Windows のホストでだけ `/` に置き換えてから使う(`if(CMAKE_HOST_WIN32)` の中の
+  `string(REPLACE)`。`file(TO_CMAKE_PATH)` は入力を探索パスとして読み、Windows 以外では導入先の `:` で割るので使わない —— 公開前の
+  独立レビューの指摘)。直した後、3.31.6 + MSVC 19.38(Visual Studio のジェネレータ、Debug と Release)、3.31.6 + gcc 16.1.0
+  (MinGW Makefiles)、4.4.1 + MSVC / gcc で `hello_c`・`hello_cpp` がビルド・実行でき、Python と一致した。**1.2.0 のままの回避**は `docs/C_API.md` の「うまく動かないとき」(CMake 4 系を使う、または shim を
+  写して 2 行を直す。後者は wheel 1.2.0 と CMake 3.31.6 で確かめた)。
+- **直し — 診断が Visual Studio を見つけない**: `python -m fullseye.sdk --doctor` は PATH の `cl`・`g++`・`clang++` だけを見ていて、
+  Visual Studio だけを入れた PC の素の PowerShell で「MISSING: a C++ compiler」と言った(ビルドは Visual Studio のジェネレータで通る)。
+  PATH に無ければ vswhere で C++ の toolset を持つ導入を探し、見つけた物を `C++ compiler:` の行に出す。`--doctor --json` には
+  `compiler` の欄が増えた(ほかの欄と `schema` は同じ)。vswhere は、Visual Studio Installer が置く決まった場所
+  (`%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe`)の物だけを、絶対パスで・shell を通さず・15 秒の上限つきで
+  起動する。名前では探さない: Windows の名前の探索はカレントディレクトリを PATH より先に見るので、作業フォルダに置かれた
+  `vswhere.bat` が実行されてしまう(公開前の独立レビューで実演された。公開した版には入っていない)。足りない物の札の
+  「CMake 3.21 or newer」は「CMake (the cmake command on PATH)」にした(確かめた版は 3.31.6 と 4.4.1 だけ)。
+- **試験**: 利用側の試験が `build/app.exe` を決め打ちしていて、Visual Studio(複数構成)のジェネレータでは通ったビルドを失敗にしていた。
+  `build/<構成>/` も探す。C で得た全値が Python と一致することを見る試験を足した(それまでの期待値 `output_sum == 1.8` は入力の総和と
+  同じ値で、入力をそのまま返す橋でも通った)。Config の直しの門は 3 つ: 文面を見る門(どの OS でも走る。直しを実行されない所へ
+  入れた写し・直後に戻した写しなど 19 通りを断ることも確かめる)、変換の命令だけを CMake の script mode で実行する門(どの OS でも
+  走る。Windows でないホストでは `:` も `\` もそのまま、Windows のホストでは `\` だけが `/` になる)、`\` 区切りの shim から実際に
+  configure する門(Windows。PATH 上の CMake と、Visual Studio に同梱の CMake。CI では 4.0 より前の CMake で回っていなければ失敗)。
+  複数構成の配置の探し方は偽のビルドの配置でも確かめ、全値の試験が見る op 4 つは試験の表とも C の側とも別に固定した。
+- **CI**: `c-api-natural.yml` に windows-2022 の job を足した(MSVC = `Visual Studio 17 2022` のジェネレータ、ランナーの MinGW-w64 gcc =
+  MinGW Makefiles)。ランナーを windows-2022 に固定するのは、このジェネレータに Visual Studio 2022 が要ることと、直した不具合が
+  4.0 より前の CMake でだけ出ること(4 系だけのランナーでは、直しを消しても緑になる)のため。job は PATH の CMake が 4.0 より前で
+  あることを確かめ(4 系に上がると落ちる)、どのコンパイラで組んだかを CMake の記録と照合し、skip を失敗にする。診断の試験
+  (本物の vswhere への問い合わせ、作業フォルダに置いた `vswhere.bat` を実行しないこと)もこの job が回す。workflow の形は
+  `tests/test_c_api_ci_workflow_2026_11_30.py` が YAML として読んで確かめる(`if:`・`continue-on-error:` が無い、skip の後は
+  失敗で終わる、Linux の job が試験を実際に回す、など)。
+- **文書**: `docs/C_API.md` に「対応コンパイラと確認の状況」(確かめ方つきの表・確かめていない物の一覧・既知の制約・Windows の最短の
+  手順・CMake の版・実行にも Python が要ること・Debug の成果物の注意)。トップページ(6 言語)に「C / C++ から使う」の節: 最初の文で
+  「開発用のプレビュー SDK」と位置づけ、見えている所は説明 3 文・ビルドの 3 行・確認済みのコンパイラの表と条件・リンクに抑え、
+  最小の C の例(`examples/c_api/hello_c/hello.c` の実物)は折り畳みに入れた。C から呼べる op の数は C SDK の台帳から。README と
+  「はじめかた」(7 言語)にも入口。「うまく動かないとき」の、診断を勧める文には 1.2.0 の条件を書いた(PATH にコンパイラが無いと、
+  Visual Studio が在っても「無い」と言う)。
+- **既知の制約**: SDK のソースの置き場(Fullseye を入れた Python 環境の中)のパスに ASCII 以外の文字が在ると、`MinGW Makefiles` は
+  ビルドで止まる(`Illegal byte sequence`。gcc 16.1.0・コードページ 932。Config の直しの前から同じ)。同じ置き場で Visual Studio の
+  ジェネレータは通り、Ninja は字による。回避は `docs/C_API.md` の「うまく動かないとき」。
+- **確かめていない事**: MSYS2・MSVCRT 系の MinGW-w64・Visual Studio 2019 以前・ARM64・macOS・Python 3.12 以降。Windows の版つきの確認は
+  1 台の実測で、CI の Windows の job が見るのはランナーに入っている版。Linux・macOS で `:` を含む導入先から configure・ビルドする
+  実走はしていない(変換の命令の分岐は、CI の Linux の job が script mode の門で見る)。
+
 ## 1.2.0 — 2026-11-26
 
 1.2.0 は、Studio を標準インストールへ含め、Python 以外から使う C/C++ API と、環境診断の

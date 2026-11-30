@@ -14,6 +14,9 @@
 
 数(op 数・族の数)は動くので、**台帳から生成**してマーカーの間に差し込む。
 `<!-- ops-index:start -->` と `<!-- ops-index:end -->` の外は手書きのまま残す。
+
+同じファイルに、絵つきの入口(showcase)・PoC の折り畳みリスト(poc-index)・「C / C++ から使う」(capi、
+2026-11-30)・文書の地図(docmap)の節も差し込む。どれも目印の間だけを書き換える。
 """
 from __future__ import annotations
 
@@ -631,6 +634,277 @@ def build(lang: str = "") -> str:
 
 
 # --------------------------------------------------------------------------- #
+# C / C++ から使う —— トップページに、対応コンパイラ・最小例・ビルド手順への入口を置く   #
+# --------------------------------------------------------------------------- #
+CSTART, CEND = "<!-- capi:start -->", "<!-- capi:end -->"
+#: C SDK の台帳(tools/gen_c_api_ops.py の生成物)。C から呼べる op の数はここから読む。
+CAPI_OPS_JSON = os.path.join(_ROOT, "fullseye", "data", "C_API_OPS.json")
+#: トップページに差し込む最小の例(実物)の置き場。横の CMakeLists.txt はリンクだけにする(差し込まない: その 1 行目の
+#: cmake_minimum_required の版は「宣言した下限」で、その版で確かめたという意味ではない)。
+CAPI_EXAMPLE_DIR = ("examples", "c_api", "hello_c")
+CAPI_TREE = "https://github.com/furuse-kazufumi/fullseye/tree/master/examples/c_api"
+CAPI_BLOB = "https://github.com/furuse-kazufumi/fullseye/blob/master/examples/c_api"
+#: ビルドの 3 行(docs/C_API.md の「5 分で動かす」と同じ行。試験が一致を見る)。
+CAPI_BUILD = ("pip install fullseye",
+              'cmake -S . -B build -Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"',
+              "cmake --build build")
+#: 実測の版と日付。正本は docs/C_API.md の「対応コンパイラと確認の状況」(その元は 2026-11-30 の実測の報告)。
+#: tests/test_top_page_capi_2026_11_30.py が、ここの値が 1 つ残らず C_API.md のその節に在ることを見る。
+CAPI_FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
+              "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.0", "bad_cmake": "3.31"}
+
+#: 言語 -> 節の文言。``rows`` は確認済みのコンパイラの表(環境, コンパイラ, 確かめ方)。Windows の行は版と日付を必ず持ち、
+#: 「CI」と書かない(Windows の版つきの確認は手元 1 台の実測。CI の job が見るのはランナーの版)。
+#: 日本語の文書へのリンクには、ほかの言語では ``_(ja)_`` を添える(docmap と同じ印)。
+#: ``intro`` は 3 文まで: 何であるか(開発用のプレビュー SDK。ViEW の表紙・C_API.md の冒頭と同じ位置づけ)・Python が
+#: 要ること・DLL を配らないこと。``c_summary`` は折り畳みの見出しで、素の文字だけ(``<summary>`` の中の Markdown は
+#: GitHub では解釈されない)。``c_lead`` は折り畳みの中の、例の前の 1 文。
+#: 文言を変えたら、tests/test_top_page_capi_2026_11_30.py の指紋を、実測の報告の「書いてはいけないこと」に照らして
+#: 読み直してから打ち直すこと。
+CAPI_L10N = {
+    "": {
+        "h": "C / C++ から使う",
+        "intro": "Fullseye の op のうち **{n}** 個(C SDK の台帳 {total} 行中)を C の関数として呼べる、開発用のプレビュー SDK "
+                 "です(C++ には RAII の薄い層 `fullseye.hpp`)。pybind11 で **CPython 3.11 を同じプロセスに埋め込む**方式"
+                 "なので、ビルドにも実行にも、Fullseye を入れた Python 3.11 の環境が要ります(Python 無しでは動きません)。"
+                 "DLL は配りません —— ヘッダ・ブリッジのソース・CMake の設定が `pip install fullseye` に入っていて、"
+                 "利用者のコンパイラでビルドします。",
+        "build": "ビルドは 3 行です:",
+        "c_summary": "最小の C の例を開く(hello.c の実物、{lines} 行)",
+        "c_lead": "[`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) の実物です。同じフォルダの "
+                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) と一緒に写して使います。",
+        "cols": ("環境", "コンパイラ", "確かめ方"),
+        "rows": (("Linux", "GCC", "CI が push と PR のたびにビルド・実行し、Python と照合"),
+                 ("Windows 11 x64", "MSVC {msvc0}・{msvc1}(Visual Studio 2022 / Build Tools 2022、Release と Debug)",
+                  "{date} に 1 台で実測: ビルド・実行し、出力が Python と一致"),
+                 ("Windows 11 x64", "MinGW-w64 gcc {gcc}(WinLibs、UCRT)", "同上")),
+        "cond": "実測の条件は CPython {python} x64・pybind11 {pybind11}・CMake {cmake}。PyPI の {release} を Windows で使う"
+                "ときは **CMake 4 系**で(Visual Studio 2022 に同梱の CMake {bad_cmake} では configure が止まります。"
+                "回避の仕方と、まだ確かめていない環境は [C_API.md](C_API.md#compilers) に)。",
+        "links": ("使い方の全文(対応コンパイラ・Windows の手順・うまく動かないとき): [C_API.md](C_API.md)",
+                  "C から呼べる op の一覧: [C_API_OPS.md](C_API_OPS.md)",
+                  "そのまま写して使える例: [examples/c_api]({tree}) —— C は [hello_c]({tree}/hello_c)、C++ は "
+                  "[hello_cpp]({tree}/hello_cpp)、Studio で保存したパイプラインを C++ から動かす例は "
+                  "[hello_pipeline]({tree}/hello_pipeline)"),
+    },
+    "en": {
+        "h": "Use it from C / C++",
+        "intro": "A preview development SDK: **{n}** Fullseye operators (of the {total} rows in the C SDK ledger) can be "
+                 "called as C functions, and C++ gets a thin RAII layer, `fullseye.hpp`. It **embeds CPython 3.11 in the "
+                 "same process** through pybind11, so building and running both need a Python 3.11 environment with "
+                 "Fullseye installed (it does not run without Python). No DLL is shipped: the headers, the bridge source "
+                 "and the CMake config come with `pip install fullseye`, and your own compiler builds the bridge.",
+        "build": "Three lines build it:",
+        "c_summary": "Show the smallest C program (the real hello.c, {lines} lines)",
+        "c_lead": "This is the real [`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c); copy it together with "
+                  "the [`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) beside it.",
+        "cols": ("platform", "compiler", "how it was checked"),
+        "rows": (("Linux", "GCC", "CI builds, runs and compares with Python on every push and pull request"),
+                 ("Windows 11 x64", "MSVC {msvc0} and {msvc1} (Visual Studio 2022 / Build Tools 2022, Release and Debug)",
+                  "measured on one PC on {date}: built, run, output identical to Python"),
+                 ("Windows 11 x64", "MinGW-w64 gcc {gcc} (WinLibs, UCRT)", "same")),
+        "cond": "Measured with CPython {python} x64, pybind11 {pybind11} and CMake {cmake}. With the {release} release "
+                "on Windows, use **CMake 4.x** (the CMake {bad_cmake} bundled with Visual Studio 2022 stops at "
+                "configure; the workaround and the environments not verified yet are listed in "
+                "[C_API.md](C_API.md#compilers) _(ja)_).",
+        "links": ("Full guide (compilers, the Windows steps, troubleshooting): [C_API.md](C_API.md) _(ja)_",
+                  "Operators callable from C: [C_API_OPS.md](C_API_OPS.md)",
+                  "Examples to copy: [examples/c_api]({tree}) — C: [hello_c]({tree}/hello_c), C++: "
+                  "[hello_cpp]({tree}/hello_cpp), a pipeline saved in Studio run from C++: "
+                  "[hello_pipeline]({tree}/hello_pipeline)"),
+    },
+    "zh": {
+        "h": "从 C / C++ 调用",
+        "intro": "这是开发用的预览版 SDK：Fullseye 的算子中有 **{n}** 个（C SDK 台账共 {total} 行）可以作为 C 函数调用，"
+                 "C++ 另有一层薄的 RAII 封装 `fullseye.hpp`。SDK 通过 pybind11 **在同一进程内嵌入 CPython 3.11**，"
+                 "因此构建和运行都需要装有 Fullseye 的 Python 3.11 环境（没有 Python 无法运行）。不发布 DLL：头文件、"
+                 "桥接源码和 CMake 配置随 `pip install fullseye` 一起安装，由使用者自己的编译器构建。",
+        "build": "构建分三行：",
+        "c_summary": "展开最小的 C 示例（hello.c 原文，{lines} 行）",
+        "c_lead": "这是 [`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) 的原文；请连同同一目录下的 "
+                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) 一起复制使用。",
+        "cols": ("环境", "编译器", "确认方式"),
+        "rows": (("Linux", "GCC", "CI 在每次 push 和 PR 时构建、运行并与 Python 比对"),
+                 ("Windows 11 x64", "MSVC {msvc0}、{msvc1}（Visual Studio 2022 / Build Tools 2022，Release 与 Debug）",
+                  "{date} 在一台 PC 上实测：构建、运行，输出与 Python 一致"),
+                 ("Windows 11 x64", "MinGW-w64 gcc {gcc}（WinLibs，UCRT）", "同上")),
+        "cond": "实测条件为 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。在 Windows 上使用 PyPI 的 {release} "
+                "时，请用 **CMake 4 系列**（Visual Studio 2022 自带的 CMake {bad_cmake} 会在 configure 阶段停止；规避方法与"
+                "尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。",
+        "links": ("完整用法（支持的编译器、Windows 步骤、故障排查）：[C_API.md](C_API.md) _(ja)_",
+                  "可从 C 调用的算子一览：[C_API_OPS.md](C_API_OPS.md)",
+                  "可直接复制使用的示例：[examples/c_api]({tree}) —— C：[hello_c]({tree}/hello_c)，C++："
+                  "[hello_cpp]({tree}/hello_cpp)，从 C++ 运行 Studio 保存的流水线："
+                  "[hello_pipeline]({tree}/hello_pipeline)"),
+    },
+    "tw": {
+        "h": "從 C / C++ 呼叫",
+        "intro": "這是開發用的預覽版 SDK：Fullseye 的運算子中有 **{n}** 個（C SDK 台帳共 {total} 列）可以當作 C 函式呼叫，"
+                 "C++ 另有一層薄的 RAII 封裝 `fullseye.hpp`。SDK 透過 pybind11 **在同一行程內嵌入 CPython 3.11**，"
+                 "因此建置與執行都需要裝有 Fullseye 的 Python 3.11 環境（沒有 Python 無法執行）。不發布 DLL：標頭檔、"
+                 "橋接原始碼與 CMake 設定隨 `pip install fullseye` 一起安裝，由使用者自己的編譯器建置。",
+        "build": "建置分三行：",
+        "c_summary": "展開最小的 C 範例（hello.c 原文，{lines} 行）",
+        "c_lead": "這是 [`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) 的原文；請連同同一資料夾下的 "
+                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) 一起複製使用。",
+        "cols": ("環境", "編譯器", "確認方式"),
+        "rows": (("Linux", "GCC", "CI 在每次 push 與 PR 時建置、執行並與 Python 比對"),
+                 ("Windows 11 x64", "MSVC {msvc0}、{msvc1}（Visual Studio 2022 / Build Tools 2022，Release 與 Debug）",
+                  "{date} 在一台 PC 上實測：建置、執行，輸出與 Python 一致"),
+                 ("Windows 11 x64", "MinGW-w64 gcc {gcc}（WinLibs，UCRT）", "同上")),
+        "cond": "實測條件為 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。在 Windows 上使用 PyPI 的 {release} "
+                "時，請用 **CMake 4 系列**（Visual Studio 2022 內附的 CMake {bad_cmake} 會在 configure 階段停止；迴避方法與"
+                "尚未確認的環境見 [C_API.md](C_API.md#compilers) _(ja)_）。",
+        "links": ("完整用法（支援的編譯器、Windows 步驟、疑難排解）：[C_API.md](C_API.md) _(ja)_",
+                  "可從 C 呼叫的運算子一覽：[C_API_OPS.md](C_API_OPS.md)",
+                  "可直接複製使用的範例：[examples/c_api]({tree}) —— C：[hello_c]({tree}/hello_c)，C++："
+                  "[hello_cpp]({tree}/hello_cpp)，從 C++ 執行 Studio 儲存的管線："
+                  "[hello_pipeline]({tree}/hello_pipeline)"),
+    },
+    "ko": {
+        "h": "C / C++에서 사용하기",
+        "intro": "Fullseye의 연산자 가운데 **{n}**개(C SDK 대장 {total}행 중)를 C 함수로 호출할 수 있는 개발용 프리뷰 "
+                 "SDK입니다(C++에는 얇은 RAII 계층 `fullseye.hpp`). pybind11로 **CPython 3.11을 같은 프로세스에 "
+                 "임베드**하는 방식이므로, 빌드와 실행 모두에 Fullseye가 설치된 Python 3.11 환경이 필요합니다"
+                 "(Python 없이는 동작하지 않습니다). DLL은 배포하지 않으며, 헤더·브리지 소스·CMake 설정이 "
+                 "`pip install fullseye`에 들어 있어 사용자의 컴파일러로 빌드합니다.",
+        "build": "빌드는 세 줄입니다:",
+        "c_summary": "가장 작은 C 예제 펼치기(hello.c 원본, {lines}줄)",
+        "c_lead": "[`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c) 원본 그대로입니다. 같은 폴더의 "
+                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt)와 함께 복사해 사용합니다.",
+        "cols": ("환경", "컴파일러", "확인 방법"),
+        "rows": (("Linux", "GCC", "CI가 push와 PR마다 빌드·실행하고 Python과 대조"),
+                 ("Windows 11 x64", "MSVC {msvc0}·{msvc1}(Visual Studio 2022 / Build Tools 2022, Release와 Debug)",
+                  "{date}에 PC 1대에서 실측: 빌드·실행하고 출력이 Python과 일치"),
+                 ("Windows 11 x64", "MinGW-w64 gcc {gcc}(WinLibs, UCRT)", "위와 같음")),
+        "cond": "실측 조건은 CPython {python} x64, pybind11 {pybind11}, CMake {cmake}입니다. Windows에서 PyPI의 "
+                "{release} 버전을 쓸 때는 **CMake 4 계열**을 사용하세요(Visual Studio 2022에 포함된 CMake {bad_cmake}"
+                "에서는 configure가 멈춥니다. 우회 방법과 아직 확인하지 않은 환경은 "
+                "[C_API.md](C_API.md#compilers) _(ja)_ 참고).",
+        "links": ("전체 사용법(지원 컴파일러, Windows 절차, 문제 해결): [C_API.md](C_API.md) _(ja)_",
+                  "C에서 호출할 수 있는 연산자 목록: [C_API_OPS.md](C_API_OPS.md)",
+                  "그대로 복사해 쓸 수 있는 예제: [examples/c_api]({tree}) — C: [hello_c]({tree}/hello_c), C++: "
+                  "[hello_cpp]({tree}/hello_cpp), Studio에서 저장한 파이프라인을 C++에서 실행: "
+                  "[hello_pipeline]({tree}/hello_pipeline)"),
+    },
+    "de": {
+        "h": "Aus C / C++ verwenden",
+        "intro": "Ein Entwicklungs-SDK im Vorschaustatus: **{n}** Fullseye-Operatoren (von {total} Zeilen des "
+                 "C-SDK-Registers) lassen sich als C-Funktionen aufrufen, für C++ gibt es eine dünne RAII-Schicht, "
+                 "`fullseye.hpp`. Das SDK **bettet CPython 3.11 über pybind11 in denselben Prozess ein**; zum Bauen und "
+                 "zum Ausführen ist daher eine Python-3.11-Umgebung mit installiertem Fullseye nötig (ohne Python läuft "
+                 "es nicht). Es wird keine DLL ausgeliefert: Header, Bridge-Quelltext und CMake-Konfiguration kommen mit "
+                 "`pip install fullseye`, und Ihr eigener Compiler baut die Bridge.",
+        "build": "Gebaut wird in drei Zeilen:",
+        "c_summary": "Das kleinste C-Programm anzeigen (die echte hello.c, {lines} Zeilen)",
+        "c_lead": "Dies ist die echte Datei [`examples/c_api/hello_c/hello.c`]({blob}/hello_c/hello.c); zusammen mit der "
+                  "[`CMakeLists.txt`]({blob}/hello_c/CMakeLists.txt) daneben kopieren.",
+        "cols": ("Umgebung", "Compiler", "Art der Prüfung"),
+        "rows": (("Linux", "GCC", "CI baut, startet und vergleicht mit Python bei jedem Push und Pull Request"),
+                 ("Windows 11 x64", "MSVC {msvc0} und {msvc1} (Visual Studio 2022 / Build Tools 2022, Release und Debug)",
+                  "am {date} auf einem PC gemessen: gebaut, ausgeführt, Ausgabe identisch mit Python"),
+                 ("Windows 11 x64", "MinGW-w64 gcc {gcc} (WinLibs, UCRT)", "wie oben")),
+        "cond": "Gemessen mit CPython {python} x64, pybind11 {pybind11} und CMake {cmake}. Mit der Version {release} "
+                "unter Windows bitte **CMake 4.x** verwenden (das mit Visual Studio 2022 gelieferte CMake {bad_cmake} "
+                "bricht beim Konfigurieren ab; Abhilfe und die noch nicht geprüften Umgebungen stehen in "
+                "[C_API.md](C_API.md#compilers) _(ja)_).",
+        "links": ("Vollständige Anleitung (Compiler, Schritte unter Windows, Fehlersuche): [C_API.md](C_API.md) _(ja)_",
+                  "Aus C aufrufbare Operatoren: [C_API_OPS.md](C_API_OPS.md)",
+                  "Beispiele zum Kopieren: [examples/c_api]({tree}) — C: [hello_c]({tree}/hello_c), C++: "
+                  "[hello_cpp]({tree}/hello_cpp), eine in Studio gespeicherte Pipeline aus C++ ausführen: "
+                  "[hello_pipeline]({tree}/hello_pipeline)"),
+    },
+}
+
+
+def _capi_counts() -> tuple:
+    """C SDK の台帳の (C から呼べる op の数, 台帳の行数)。ページの数は手で書かず、ここから差し込む。
+
+    台帳の要約の数(``n_callable`` / ``n_ops``)と行の数が食い違えば止める(片方だけ古い台帳を写さない)。
+    """
+    import json
+    with io.open(CAPI_OPS_JSON, encoding="utf-8") as f:
+        ledger = json.load(f)
+    n, total = ledger["n_callable"], ledger["n_ops"]
+    if n != sum(1 for row in ledger["ops"] if row["callable"]) or total != len(ledger["ops"]) or not 0 < n <= total:
+        raise RuntimeError("C_API_OPS.json: n_callable / n_ops が行の数と合わない —— py -3.11 tools/gen_c_api_ops.py")
+    return n, total
+
+
+def _capi_example(name: str) -> str:
+    """最小の例の実物(``examples/c_api/hello_c/<name>``)。写して手で書かない —— 例を直せばページも変わる。
+
+    このページは Jekyll が Liquid として読むので、二重の波括弧などの印を含む例は止める(黙って崩れたページを出さない)。
+    コードの囲み(バッククォート 3 つ)を含む例も止める。
+    """
+    with io.open(os.path.join(_ROOT, *CAPI_EXAMPLE_DIR, name), encoding="utf-8", newline="") as f:
+        text = f.read().replace(chr(13) + chr(10), chr(10)).strip(chr(10))
+    for mark in ("{" + "{", "{" + "%", "`" * 3):
+        if mark in text:
+            raise RuntimeError("%s に %r が在る(トップページに差し込めない)" % (name, mark))
+    if not text.strip():
+        raise RuntimeError("%s が空" % name)
+    return text
+
+
+def build_capi(lang: str = "") -> str:
+    """トップページの「C / C++ から使う」の節。
+
+    ★2026-11-30(作者): 「C/C++関連の説明がちょっと少ないな」「msvcとgccの両方から呼べるはずだよね」
+    「C/C++SDKの使い方とかも載ってると良いね」。それまでサイト上の説明は、ViEW の表紙の 1 文と、文書地図の表の
+    3 行だけで、対応コンパイラ・最小例・ビルド手順への入口がトップページに無かった。
+
+    * 何ができるか(pybind11 で CPython を埋め込む方式で、実行にも Python が要ることを先に書く)、ビルドの 3 行、
+      確認済みのコンパイラの短い表、最小の C の例(折り畳み)、入口のリンク。
+    * ★2026-11-30(作者・独立レビュー): トップページは「一目で分かる」が方針。見えている所は、説明 3 文・ビルドの
+      3 行・コンパイラの表と条件・リンクに抑え、40 行を超える C の例は ``<details markdown="1">`` に畳む
+      (前後に空行。GitHub でも Jekyll の kramdown でも開閉できる形で、docs/view2026/index.md と同じ書き方)。
+      説明の最初の文で「開発用のプレビュー SDK」と位置づける(ViEW の表紙・C_API.md の冒頭と同じ)。
+    * 例は ``examples/c_api/hello_c/hello.c`` の実物を読んで差し込む(行数も実物から数える)。op の数は C SDK の
+      台帳から読む。
+    * 表の版と日付(``CAPI_FACTS``)は 2026-11-30 の実測の物で、正本は docs/C_API.md。版を書かずに「MSVC で動く」
+      「MinGW で動く」とは書かない。確かめていない環境(MSYS2・ARM64・Python 3.12 以降など)はここに並べず、
+      C_API.md の一覧へ送る。
+    * 折り畳みの 3 つのタグ(details / summary)のほかは、素の Markdown だけ(このページは GitHub 上でも表示される)。
+    """
+    t = CAPI_L10N[lang]
+    n, total = _capi_counts()
+    example = _capi_example("hello.c")
+    facts = dict(CAPI_FACTS, tree=CAPI_TREE, blob=CAPI_BLOB, lines=example.count(chr(10)) + 1)
+    fence = "`" * 3
+    out = [CSTART, "", "## " + t["h"], "", t["intro"].format(n=n, total=total), "", t["build"], "",
+           fence + "text", *CAPI_BUILD, fence, "",
+           "| %s | %s | %s |" % t["cols"], "|---|---|---|"]
+    out += ["| %s | %s | %s |" % tuple(cell.format(**facts) for cell in row) for row in t["rows"]]
+    summary = t["c_summary"].format(**facts)
+    if any(mark in summary for mark in "`*_[]<>&"):
+        raise RuntimeError("折り畳みの見出しは素の文字だけにする(Markdown も HTML も書かない): %r" % summary)
+    out += ["", t["cond"].format(**facts), "",
+            '<details markdown="1">', "<summary>%s</summary>" % summary, "",
+            t["c_lead"].format(**facts), "", fence + "c", example, fence, "", "</details>", ""]
+    out += ["- " + line.format(**facts) for line in t["links"]]
+    out += ["", CEND]
+    return chr(10).join(out)
+
+
+def place_capi(text: str, block: str) -> str:
+    """「C / C++ から使う」の節を入れ直す: 「オペレータを探す」の節(``<!-- ops-index:end -->``)の直後。
+
+    置き場所の正本はここ(``place_showcase`` と同じ作り): 生成のたびに節を抜いてから入れ直すので、手で動かしても戻る。
+    """
+    nl = chr(10)
+    if text.count(CSTART) != text.count(CEND) or text.count(CSTART) > 1:
+        raise RuntimeError("capi の目印の数が合わない(start %d / end %d)" % (text.count(CSTART), text.count(CEND)))
+    if CSTART in text:
+        head, rest = text.split(CSTART, 1)
+        text = head.rstrip(nl) + nl + nl + rest.split(CEND, 1)[1].lstrip(nl)
+    if text.count(END) != 1:
+        raise RuntimeError("「オペレータを探す」の節の終わりの目印が 1 つでない: %s" % END)
+    head, rest = text.split(END, 1)
+    return head + END + nl + nl + block + nl + nl + rest.lstrip(nl)
+
+
+# --------------------------------------------------------------------------- #
 # ドキュメント地図 —— 索引から 1 本も辿れない文書を作らない                       #
 # --------------------------------------------------------------------------- #
 DSTART, DEND = "<!-- docmap:start -->", "<!-- docmap:end -->"
@@ -1013,6 +1287,7 @@ def main() -> int:
             # 「使い方」表の直前(最初の `---` の後)へ入れる
             i = s.index("\n---\n") + len("\n---\n")
             s = s[:i] + "\n" + block + "\n" + s[i:]
+        s = place_capi(s, build_capi(lang))
         dblock = build_docmap(lang)
         if DSTART in s and DEND in s:
             h3, r3 = s.split(DSTART, 1)
@@ -1020,7 +1295,7 @@ def main() -> int:
         else:
             s = s.rstrip() + chr(10) * 2 + dblock + chr(10)
         io.open(p, "w", encoding="utf-8", newline=chr(10)).write(s)
-        print("wrote showcase+ops+poc+docmap ->", name)
+        print("wrote showcase+ops+capi+poc+docmap ->", name)
     write_articles()
     return 0
 
