@@ -406,6 +406,11 @@ def test_the_release_the_pages_call_current_is_still_the_one_in_pyproject():
     assert "**%s は、Windows では CMake 4 系で使う。**" % FACTS["old_release"] in guide
     assert "直しは %s に入った" % FACTS["release"] in guide
     assert "いまの PyPI の版" not in guide and "の次の版" not in guide, "1.2.0 の時の言い方が残っている"
+    # 「1.2.1 から」「1.2.1 に入った」と書く版は、CHANGELOG で日付つきの節として閉じている(Unreleased のままの版を、
+    # 出た版として書かない。2026-12-01 の独立レビューの指摘)
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert re.search(r"^## %s — \d{4}-\d{2}-\d{2}$" % re.escape(FACTS["release"]), changelog, flags=re.M), (
+        "CHANGELOG に %s の日付つきの節が無い" % FACTS["release"])
 
 
 def test_the_versions_on_the_top_page_are_the_ones_c_api_md_records():
