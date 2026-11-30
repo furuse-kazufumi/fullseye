@@ -26,9 +26,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def test_registry_counts_and_every_command_has_a_scope_and_default_keys():
     cmds = km.COMMANDS
     # 件数を先に確かめる(足した・消したら、ここが知らせる)
-    assert len(cmds) == 152
-    assert sum(not c.fixed for c in cmds) == 139 and sum(c.fixed for c in cmds) == 13
-    assert sum(bool(c.keys) for c in cmds if not c.fixed) == 91
+    assert len(cmds) == 153                                               # 2026-11-30: + ask_ai(「?」= AI に聞く)
+    assert sum(not c.fixed for c in cmds) == 140 and sum(c.fixed for c in cmds) == 13
+    assert sum(bool(c.keys) for c in cmds if not c.fixed) == 91           # ask_ai に既定のキーは無い
     assert sum(len(c.keys) for c in cmds if not c.fixed) == 97
     assert len({c.id for c in cmds}) == len(cmds)
     for c in cmds:
@@ -347,7 +347,7 @@ def test_rows_and_search():
     k = km.Keymap()
     rows = km.shortcut_rows(k)
     bound = [c for c in km.COMMANDS if c.keys]
-    assert len(rows) == len(bound) == 104
+    assert len(rows) == len(bound) == 104                                  # ask_ai(2026-11-30)に既定のキーは無い
     assert len(km.shortcut_rows(k, include_unbound=True)) == len(km.COMMANDS)
     assert [r[0] for r in km.search(rows, "ctrl+d")] == ["duplicate_stage", "editops_line_duplicate"]
     assert [r[0] for r in km.search(rows, "Ctrl+K")] == ["keyboard_settings"]               # 和音の 1 打目でも引ける

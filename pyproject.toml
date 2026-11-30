@@ -332,6 +332,8 @@ py-modules = ["numpy_compat", "pharmaparticle",
   "recipes", "measure", "studio", "studio_search", "studio_errors", "studio_roundtrip", "studio_batch", "studio_display", "studio_layout",
   # Studio 1.2.0 の部品と定義ファイルの層(master 取り込みで py-modules から落ちていた 22 本を戻す。2026-11-26)
   "defs_io", "json_strict", "studio_editops", "studio_editops_qt", "studio_keymap", "studio_keymap_qt", "studio_panels", "studio_params_model", "studio_params_qt", "studio_program", "studio_program_i18n", "studio_project", "studio_pyedit_complete", "studio_pyedit_i18n", "studio_pyedit_qt", "studio_pyedit_safe", "studio_pyedit_syntax", "studio_pyedit_values", "studio_pyedit_vars_qt", "studio_pymode", "studio_settings", "studio_theme",
+  # Studio の「?」(AI に聞く、2026-11-30): 相談文と URL を作る論理(Qt なし)と、その窓。studio.py が import する
+  "studio_ask", "studio_ask_qt",
   "studio_result", "sample_images", "sample_data", "accuracy_bench",
   "evolve", "problems", "baseline", "robust",
   "verify_auto", "honest_summary", "dispositions", "catalog", "report",
