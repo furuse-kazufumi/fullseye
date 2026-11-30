@@ -18,7 +18,8 @@ ABI 0.3. It is a development SDK: set
 
 SDK は pybind11 で **CPython 3.11 を利用側のプロセスに埋め込む**。DLL は配らず、利用者のコンパイラが
 ブリッジをビルドする。だから「どのコンパイラで実際に確かめたか」を、確かめ方と一緒に書く。
-**この表に版が無い組み合わせは、確かめていない。**
+**この表に版が無い組み合わせは、確かめていない**(CI の行は除く。CI の行はランナーに入っている版で回り、版は job の
+ログに出る)。
 
 | 環境 / Platform | コンパイラ / Compiler | CMake とジェネレータ / CMake and generator | 確かめ方 / How it was checked |
 | --- | --- | --- | --- |
@@ -44,7 +45,7 @@ SDK は pybind11 で **CPython 3.11 を利用側のプロセスに埋め込む**
 **確かめていない物 / Not verified**(動くとも動かないとも言えない):
 
 - MSYS2 の環境(MINGW64・UCRT64・CLANG64)のコンパイラ
-- MSVCRT 系の MinGW-w64、16.1.0 より古い gcc(Windows)
+- MSVCRT 系の MinGW-w64、16.1.0 より古い gcc(Windows。CI のランナーに入っている版は除く)
 - Visual Studio 2019 以前
 - ARM64
 - macOS(Apple Clang)、Linux の Clang
@@ -152,7 +153,7 @@ request, the same workflow also runs these consumer tests on a windows-2022 runn
 output with Python; it sees the versions installed on the runner, not the ones in the table, and it fails when the
 runner's CMake is 4.0 or newer, so that the fix described below stays exercised. **From 1.2.1, the CMake 3.31.6
 bundled with Visual Studio 2022 works too** (the fixed Config was checked with it on the same PC). **With 1.2.0 on
-Windows, use CMake 4.x**: 3.31.6 stops at configure with `Invalid character escape`. Not verified: MSYS2, MSVCRT-based MinGW-w64, gcc older than 16.1.0 on Windows, Visual
+Windows, use CMake 4.x**: 3.31.6 stops at configure with `Invalid character escape`. Not verified: MSYS2, MSVCRT-based MinGW-w64, gcc older than 16.1.0 on Windows (apart from the CI runner's), Visual
 Studio 2019 or older, ARM64, macOS, Clang on Linux, Python 3.12 or newer. Not supported: 32-bit builds (`-A Win32`
 cannot link against a 64-bit Python). Known limitation: when the SDK sources sit under a path with non-ASCII
 characters (a Python environment below a Japanese user name, for example), `MinGW Makefiles` stops at build time;

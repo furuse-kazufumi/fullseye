@@ -684,7 +684,7 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}(WinLibs、UCRT)", "同上")),
         "cond": "実測の条件は CPython {python} x64・pybind11 {pybind11}・CMake {cmake}。{release} からは、Visual Studio 2022 "
                 "に同梱の CMake {bad_cmake} でも configure できます({old_release} を Windows で使うときは **CMake 4 系**で。"
-                "まだ確かめていない環境は [C_API.md](C_API.md#compilers) に)。",
+                "回避の仕方と、まだ確かめていない環境は [C_API.md](C_API.md#compilers) に)。",
         "links": ("使い方の全文(対応コンパイラ・Windows の手順・うまく動かないとき): [C_API.md](C_API.md)",
                   "C から呼べる op の一覧: [C_API_OPS.md](C_API_OPS.md)",
                   "そのまま写して使える例: [examples/c_api]({tree}) —— C は [hello_c]({tree}/hello_c)、C++ は "
@@ -711,7 +711,8 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc} (WinLibs, UCRT)", "same")),
         "cond": "Measured with CPython {python} x64, pybind11 {pybind11} and CMake {cmake}. From {release}, the CMake "
                 "{bad_cmake} bundled with Visual Studio 2022 configures too (with {old_release} on Windows, use "
-                "**CMake 4.x**; the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).",
+                "**CMake 4.x**; the workaround and the environments not verified yet are listed in "
+                "[C_API.md](C_API.md#compilers) _(ja)_).",
         "links": ("Full guide (compilers, the Windows steps, troubleshooting): [C_API.md](C_API.md) _(ja)_",
                   "Operators callable from C: [C_API_OPS.md](C_API_OPS.md)",
                   "Examples to copy: [examples/c_api]({tree}) — C: [hello_c]({tree}/hello_c), C++: "
@@ -737,7 +738,7 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}（WinLibs，UCRT）", "同上")),
         "cond": "实测条件为 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。自 {release} 起，Visual Studio 2022 "
                 "自带的 CMake {bad_cmake} 也能完成 configure（在 Windows 上使用 {old_release} 时，请用 **CMake 4 系列**；"
-                "尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。",
+                "规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。",
         "links": ("完整用法（支持的编译器、Windows 步骤、故障排查）：[C_API.md](C_API.md) _(ja)_",
                   "可从 C 调用的算子一览：[C_API_OPS.md](C_API_OPS.md)",
                   "可直接复制使用的示例：[examples/c_api]({tree}) —— C：[hello_c]({tree}/hello_c)，C++："
@@ -763,7 +764,7 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}（WinLibs，UCRT）", "同上")),
         "cond": "實測條件為 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。自 {release} 起，Visual Studio 2022 "
                 "內附的 CMake {bad_cmake} 也能完成 configure（在 Windows 上使用 {old_release} 時，請用 **CMake 4 系列**；"
-                "尚未確認的環境見 [C_API.md](C_API.md#compilers) _(ja)_）。",
+                "迴避方法與尚未確認的環境見 [C_API.md](C_API.md#compilers) _(ja)_）。",
         "links": ("完整用法（支援的編譯器、Windows 步驟、疑難排解）：[C_API.md](C_API.md) _(ja)_",
                   "可從 C 呼叫的運算子一覽：[C_API_OPS.md](C_API_OPS.md)",
                   "可直接複製使用的範例：[examples/c_api]({tree}) —— C：[hello_c]({tree}/hello_c)，C++："
@@ -790,7 +791,7 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}(WinLibs, UCRT)", "위와 같음")),
         "cond": "실측 조건은 CPython {python} x64, pybind11 {pybind11}, CMake {cmake}입니다. {release}부터는 "
                 "Visual Studio 2022에 포함된 CMake {bad_cmake}로도 configure할 수 있습니다(Windows에서 {old_release} "
-                "버전을 쓸 때는 **CMake 4 계열**을 사용하세요. 아직 확인하지 않은 환경은 "
+                "버전을 쓸 때는 **CMake 4 계열**을 사용하세요. 우회 방법과 아직 확인하지 않은 환경은 "
                 "[C_API.md](C_API.md#compilers) _(ja)_ 참고).",
         "links": ("전체 사용법(지원 컴파일러, Windows 절차, 문제 해결): [C_API.md](C_API.md) _(ja)_",
                   "C에서 호출할 수 있는 연산자 목록: [C_API_OPS.md](C_API_OPS.md)",
@@ -819,7 +820,7 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc} (WinLibs, UCRT)", "wie oben")),
         "cond": "Gemessen mit CPython {python} x64, pybind11 {pybind11} und CMake {cmake}. Ab {release} lässt sich "
                 "auch mit dem in Visual Studio 2022 enthaltenen CMake {bad_cmake} konfigurieren (mit {old_release} unter "
-                "Windows bitte **CMake 4.x** verwenden; die noch nicht geprüften Umgebungen stehen in "
+                "Windows bitte **CMake 4.x** verwenden; Abhilfe und die noch nicht geprüften Umgebungen stehen in "
                 "[C_API.md](C_API.md#compilers) _(ja)_).",
         "links": ("Vollständige Anleitung (Compiler, Schritte unter Windows, Fehlersuche): [C_API.md](C_API.md) _(ja)_",
                   "Aus C aufrufbare Operatoren: [C_API_OPS.md](C_API_OPS.md)",

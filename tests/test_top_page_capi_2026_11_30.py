@@ -96,11 +96,11 @@ YEARS_ON_THE_TOP_PAGE = {"2026", "2022"}
 #: 節の地の文に在ってよい HTML は、例の折り畳みの 4 つだけ(この順)。
 FOLD = ['<details markdown="1">', "<summary>", "</summary>", "</details>"]
 #: 節の地の文の指紋(``_reviewed_text`` の SHA-256 の先頭 16 桁)。文言を 1 字でも変えると落ちる。
-#: 落ちたら: 変えた文を、実測の報告の「書いてはいけないこと」(確かめていない環境・版を「動く」と書かない、Windows を
-#: CI で確かめたと書かない、版を書かずに「MSVC で動く」と書かない、Python が要らないと読める書き方をしない、
+#: 落ちたら: 変えた文を、実測の報告の「書いてはいけないこと」(確かめていない環境・版を「動く」と書かない、Windows 11 x64 の
+#: 実測の行に CI と書かない・CI の Windows の行に版を書かない、版を書かずに「MSVC で動く」と書かない、Python が要らないと読める書き方をしない、
 #: ``--doctor`` を無条件に勧めない、など)に照らして読み直し、それから新しい指紋(失敗の文に出る)に打ち直す。
-REVIEWED = {"": "634aae8842dbf5e7", "en": "9748a4a0abf242e4", "zh": "1c8cf0839b4eba05", "tw": "35b2842cda5ef85b",
-            "ko": "5473aef09f6aaea0", "de": "b217b9144752c349"}   # 2026-12-01: CI の Windows の行と 1.2.1 の条件の文
+REVIEWED = {"": "393a21e802373177", "en": "e7a040f4351c1183", "zh": "ec341c9f5f7dfcf4", "tw": "fee73633a106fbc7",
+            "ko": "9f984262defee12a", "de": "bc5382a71fe12cfb"}   # 2026-12-01: CI の Windows の行と 1.2.1 の条件の文
 #: docs/C_API.md の「対応コンパイラと確認の状況」に書いてよい「版らしい数」。確かめた版・条件の版・止まる版(3.31.6 と
 #: 「3.31 系」)・境の版(4.0)・ABI(0.3)と、「確かめていない物」に名前が出る 3.12。1.8 は版でなく、例の出力
 #: (``output_sum=1.8``)。ここに無い版を足すと落ちる。
@@ -519,7 +519,8 @@ def test_the_github_cover_names_the_checked_compilers_with_versions():
                  "MSVC and MinGW-w64 gcc on a windows-2022 runner by CI on every push and pull request",
                  "on Windows 11 x64, MSVC %s / %s and MinGW-w64 gcc %s" % (FACTS["msvc0"], FACTS["msvc1"], FACTS["gcc"]),
                  "measured on one PC on " + FACTS["date"], "CMake " + FACTS["cmake"],
-                 "from %s the CMake bundled with Visual Studio 2022 works too; with %s use CMake 4.x" % (
+                 "GCC on Linux by CI on every push and pull request",
+                 "from %s the CMake bundled with Visual Studio 2022 configures too; with %s on Windows use CMake 4.x" % (
                      FACTS["release"], FACTS["old_release"]),
                  "(https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md#compilers)",
                  "(https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md)"):
