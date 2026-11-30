@@ -28,8 +28,13 @@ MinGW-w64 gcc 16.1.0 から利用例をビルド・実行して Python と照合
   `build/<構成>/` も探す。C で得た全値が Python と一致することを見る試験を足した(それまでの期待値 `output_sum == 1.8` は入力の総和と
   同じ値で、入力をそのまま返す橋でも通った)。Config の直しの門は 2 つ: 文面を見る門(どの OS でも走る)と、`\` 区切りの shim から
   実際に configure する門(Windows。PATH 上の CMake と、Visual Studio に同梱の CMake)。
-- **CI**: `c-api-natural.yml` に windows-latest の job を足した(MSVC = Visual Studio のジェネレータ、ランナーの MinGW-w64 gcc =
-  MinGW Makefiles)。どのコンパイラで組んだかは、試験が CMake の記録と照合する。skip は失敗にする。
+- **CI**: `c-api-natural.yml` に windows-2022 の job を足した(MSVC = `Visual Studio 17 2022` のジェネレータ、ランナーの MinGW-w64 gcc =
+  MinGW Makefiles)。ランナーを windows-2022 に固定するのは、このジェネレータに Visual Studio 2022 が要ることと、直した不具合が
+  4.0 より前の CMake でだけ出ること(4 系だけのランナーでは、直しを消しても緑になる)のため。job は PATH の CMake が 4.0 より前で
+  あることを確かめ(4 系に上がると落ちる)、どのコンパイラで組んだかを CMake の記録と照合し、skip を失敗にする。診断の試験
+  (本物の vswhere への問い合わせ、作業フォルダに置いた `vswhere.bat` を実行しないこと)もこの job が回す。workflow の形は
+  `tests/test_c_api_ci_workflow_2026_11_30.py` が YAML として読んで確かめる(`if:`・`continue-on-error:` が無い、skip の後は
+  失敗で終わる、Linux の job が試験を実際に回す、など)。
 - **文書**: `docs/C_API.md` に「対応コンパイラと確認の状況」(確かめ方つきの表・確かめていない物の一覧・Windows の最短の手順・CMake の
   版・実行にも Python が要ること・Debug の成果物の注意)。トップページ(6 言語)に「C / C++ から使う」の節(最小の C の例は
   `examples/c_api/hello_c/hello.c` の実物、C から呼べる op の数は C SDK の台帳から)。README と「はじめかた」(7 言語)にも入口。

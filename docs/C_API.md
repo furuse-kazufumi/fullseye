@@ -34,9 +34,10 @@ SDK は pybind11 で **CPython 3.11 を利用側のプロセスに埋め込む**
 - **一致の中身**: `hello_c`・`hello_cpp` の出力(`result_count=1 output_sum=1.8`)が、Python の `fullseye.apply` の
   結果と厳密に一致。加えて、gaussian・median・invert・threshold の出力の全値が、C からも C++ からも Python と
   ビット単位で一致した(12×16 の画像)。
-- **Windows の CI**: 2026-11-30 に、同じ workflow へ windows-latest の job を足した(MSVC = Visual Studio の
-  ジェネレータ、MinGW-w64 の gcc = `MinGW Makefiles`)。この job が見るのはランナーに入っている版で、上の表の版では
-  ない(版は job のログに出る)。
+- **Windows の CI の job**: 同じ workflow に、`windows-2022` のランナーで同じ利用側の試験を回す job が在る(2026-11-30 に
+  追加。MSVC = `Visual Studio 17 2022` のジェネレータ、ランナーに入っている MinGW-w64 の gcc = `MinGW Makefiles`)。
+  この job が見るのはランナーに入っている版で、上の表の版ではない(版は job のログに出る)。下の「CMake の版」の
+  不具合が出る条件で回すために、ランナーの CMake が 4.0 より前であることも確かめる(4 系に上がると、job は落ちて知らせる)。
 
 **確かめていない物 / Not verified**(動くとも動かないとも言えない):
 
@@ -111,9 +112,11 @@ Fullseye installed is needed to build *and* to run; this is not a pure-C impleme
 the rows of the table: GCC on Linux by CI on every push and pull request; on Windows 11 x64, MSVC 19.38.33145 and
 19.44.35228 (Release and Debug) and MinGW-w64 gcc 16.1.0 (WinLibs, UCRT), measured on one PC on 2026-11-30 with
 CPython 3.11.9, pybind11 2.13.6 and CMake 4.4.1; `hello_c` and `hello_cpp` printed exactly what Python computes, and
-every output value of gaussian, median, invert and threshold matched Python bit for bit. A windows-latest CI job for
-MSVC and for the runner's MinGW-w64 gcc was added on the same day; it checks the versions on the runner, not the ones
-in the table. **With the 1.2.0 release on Windows, use CMake 4.x**: the CMake 3.31.6 bundled with Visual Studio 2022
+every output value of gaussian, median, invert and threshold matched Python bit for bit. The same workflow also has
+a job on a windows-2022 runner (added on 2026-11-30) that runs these consumer tests with MSVC (the
+`Visual Studio 17 2022` generator) and with the runner's MinGW-w64 gcc (`MinGW Makefiles`); it sees the versions
+installed on the runner, not the ones in the table, and it fails when the runner's CMake is 4.0 or newer, so that the
+fix described below stays exercised. **With the 1.2.0 release on Windows, use CMake 4.x**: the CMake 3.31.6 bundled with Visual Studio 2022
 stops at configure with `Invalid character escape`. The fix ships in the release after 1.2.0, and the fixed Config was
 checked with 3.31.6 as well. Not verified: MSYS2, MSVCRT-based MinGW-w64, gcc older than 16.1.0 on Windows, Visual
 Studio 2019 or older, ARM64, macOS, Clang on Linux, Python 3.12 or newer. Not supported: 32-bit builds (`-A Win32`

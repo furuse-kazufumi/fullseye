@@ -18,6 +18,8 @@ Python と照合した)。その報告には「公開サイトに書いてよい
   勧めない。
 * 本文は素の Markdown だけ(このページは GitHub 上でも表示され、Jekyll は Liquid として読む)。
 
+CI の workflow の形と、文書がその CI について書く文は、tests/test_c_api_ci_workflow_2026_11_30.py が見る。
+
 期待値は、生成器(tools/gen_docs_index_ops.py)の表を写さずにここへ書く(節題・言い回し・版)。生成器と同じかどうかは
 最初の試験 1 本だけが見て、残りは生成器を読まない —— 生成器の文言を書き換えて作り直しても、残りの試験が落とす。
 """
@@ -279,22 +281,6 @@ def test_c_api_md_lists_what_is_not_verified_and_keeps_it_out_of_the_table():
     assert section.count("```powershell\n") == 2
     assert '-G "Visual Studio 17 2022" -A x64 "-Dfullseye_DIR=$(py -3.11 -m fullseye.sdk --cmakedir)"' in section
     assert '-G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release "-Dfullseye_DIR=$(py -3.11 -m fullseye.sdk --cmakedir)"' in section
-
-
-def test_the_ci_the_documents_point_at_really_builds_on_linux_and_on_windows():
-    """文書は「CI が push と PR のたびに」「windows-latest の job を足した」と書く。workflow が実際にそうなっていること。"""
-    workflow = (ROOT / ".github" / "workflows" / "c-api-natural.yml").read_text(encoding="utf-8")
-    assert re.search(r"^on:\n  pull_request:\n  push:\n", workflow, flags=re.M), "push と PR の両方で走る"
-    assert workflow.count("runs-on: ubuntu-latest") == 1 and workflow.count("runs-on: windows-latest") == 1
-    assert workflow.count("tests/test_c_api_natural_sdk.py") == 2, "Linux と Windows の両方が同じ試験を回す"
-    for generator, compiler in (("Visual Studio 17 2022", "MSVC"), ("MinGW Makefiles", "GNU")):
-        assert "generator: %s\n            compiler_id: %s\n" % (generator, compiler) in workflow, generator
-    # どのコンパイラで組んだかを試験に確かめさせ、skip を成功にしない
-    assert "FULLSEYE_EXPECT_CXX_COMPILER_ID: ${{ matrix.compiler_id }}" in workflow
-    assert "CMAKE_GENERATOR: ${{ matrix.generator }}" in workflow and "'SKIPPED'" in workflow
-    section = _compilers_section()
-    assert "windows-latest" in section and "`MinGW Makefiles`" in section
-    assert "ランナーに入っている版で、上の表の版では\n  ない" in section, "CI が見る版と実測の版を混ぜない"
 
 
 def test_the_troubleshooting_entry_for_the_cmake_stop_exists_and_is_reachable():
