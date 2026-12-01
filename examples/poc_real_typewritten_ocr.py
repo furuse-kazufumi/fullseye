@@ -444,9 +444,15 @@ def otsu_from_histogram(g: np.ndarray) -> float:
 def level_page(g: np.ndarray) -> tuple[np.ndarray, float]:
     """``text_line_orientation`` で頁の傾きを測り、その分だけ回して戻す。"""
     angle = L.text_line_orientation(g, max_angle=5.0, step=0.05)
-    # 1 次補間は凸結合でも丸めで 1 を 1 ulp 超える画素が出る(実測 1+2.2e-16)→ gray_histo の [0, 1] の門へ収める
-    flat = np.clip(ndi.rotate(g, angle, reshape=False, order=1, mode="constant", cval=1.0), 0.0, 1.0)
-    return flat, angle
+    rot = ndi.rotate(g, angle, reshape=False, order=1, mode="constant", cval=1.0)
+    # 1 次補間は凸結合でも丸めで 1 を 1 ulp 超える画素が出る(実測 1+2.2e-16)→ gray_histo の [0, 1] の門へ収める。
+    # 収めてよいのは丸めの幅(4 eps)まで。それより外れた値や非有限は隠さず止める(assert は -O で消えるので使わない)。
+    tol = 4.0 * float(np.finfo(rot.dtype).eps)
+    lo, hi = float(np.min(rot)), float(np.max(rot))
+    if not np.all(np.isfinite(rot)) or lo < -tol or hi > 1.0 + tol:
+        raise ValueError("level_page: 回した頁が [0, 1] から丸めの幅 %.3g を超えて外れた(min %r, max %r、非有限 %d 画素)"
+                         % (tol, lo, hi, int(np.count_nonzero(~np.isfinite(rot)))))
+    return np.clip(rot, 0.0, 1.0), angle
 
 
 def find_lines(g: np.ndarray) -> list[tuple[int, int]]:
