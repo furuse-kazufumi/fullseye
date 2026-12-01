@@ -1,18 +1,29 @@
-"""A text cursor freed inside Qt's QTextDocumentPrivate::clear() is left dangling (2026-12-01).
+"""Extra selections are not made or replaced inside Qt's QTextDocumentPrivate::clear() (2026-12-01).
 
 The native crash of CI shard 5/6 (``free(): invalid pointer`` / ``malloc(): smallbin double linked list
-corrupted`` / access violation, at random, often after "N passed"): ``setPlainText`` -> ``clear()`` saves the
-document's set of text cursors, empties it, rebuilds the document (contentsChange / contentsChanged /
-blockCountChanged run our slots) and puts the OLD set back. The Studio editors re-set their extra selections
-from those slots; the current-line cursor they drop sits at position 0, which ``clear()`` does not protect, so
-Qt kept a pointer to freed memory and wrote into it at the next ``setPlainText`` (valgrind: invalid writes at
-the position / anchor / format fields of a freed QTextCursorPrivate).
+corrupted`` / access violation, at random, often after "N passed"). ``clear()`` saves the document's set of text
+cursors, empties it, rebuilds the document and puts the OLD set back. Only when clear() is not inside an edit
+block -- ``QPlainTextEdit.setPlainText("")`` / ``clear()``, ``QTextDocument.clear()`` (a non-empty setPlainText is
+wrapped in one) -- does ``init() -> insertBlock() -> endEditBlock() -> finishEdit()`` emit contentsChange /
+contentsChanged / blockCountChanged inside that window, while the document is empty. There:
 
-``studio_editops_qt.retire_selection_cursors`` keeps the replaced cursors until the event loop turns again.
+* replacing the extra selections frees the old cursors; the restore puts the freed pointer back and the next
+  clear() writes into it (valgrind: the position / anchor / format fields of a freed QTextCursorPrivate). clear()
+  holds an extra reference only to cursors not at position 0, and only since Qt 6.11.2; the current-line cursor
+  sits at 0. The Studio editors re-set their selections from exactly those signals.
+* a cursor made there is dropped from the set by the restore, so the document does not detach it when it dies;
+  kept past a synchronous delete of the editor, freeing it writes into the freed document (this is what the first
+  fix, 159edc2a8a, did by keeping the replaced cursors until the next turn of the event loop).
 
-Measured on WSL (Ubuntu 24.04, PySide6 6.11.3), the child below: 19/20 and 20/20 runs crashed before the fix,
-0/20 after; the editops test file under glibc's malloc debug: 10/18 before, 0/18 after.
-The crash is in a child process, so a regression fails this test instead of killing the suite."""
+So ``studio_editops_qt.selections_unsafe_now`` (the document is empty) holds the redraw back and
+``defer_selection_refresh`` runs it on the next turn; EditOps keeps the owner's selections handed over in that
+state as a recipe (format, anchor, position), not as their cursors.
+
+The crashes are in child processes, so a regression fails these tests instead of killing the suite. Measured on
+WSL (Ubuntu 24.04, PySide6 6.11.3) with glibc's malloc debug -- see the commit message for the counts. The
+``window_delete`` cases reproduce reliably on Linux only (under glibc the freed document is reused or checked at
+once); on Windows they mostly survive even without the fix, so there they guard little. The ``editops`` and
+``pattern`` cases crash on Windows too without the fix."""
 import os
 import subprocess
 import sys
@@ -35,40 +46,108 @@ def _child(case: str, rounds: int) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, timeout=300)
 
 
+def _assert_ok(case: str, rounds: int, attempts: int = 2) -> None:
+    for attempt in range(attempts):                              # several processes: one run can be lucky
+        p = _child(case, rounds)
+        assert p.returncode == 0 and "OK %s %d" % (case, rounds) in p.stdout, (
+            "%s attempt %d: rc=%s\nstdout:\n%s\nstderr (tail):\n%s"
+            % (case, attempt, p.returncode, p.stdout[-800:], p.stderr[-3000:]))
+
+
 def test_replacing_the_current_line_selection_during_set_plain_text_does_not_corrupt_the_heap():
-    """The ProgramEditor pattern through Studio's EditOps: 1,500 setPlainText with the current line
-    re-selected from cursorPositionChanged and contentsChanged. Before the fix almost every run crashed."""
-    for attempt in range(2):                                     # two processes: one run can be lucky
-        p = _child("editops", 1500)
-        assert p.returncode == 0 and "OK editops 1500" in p.stdout, (
-            "attempt %d: rc=%s\nstdout:\n%s\nstderr (tail):\n%s"
-            % (attempt, p.returncode, p.stdout[-800:], p.stderr[-3000:]))
+    """A naive owner through Studio's EditOps: 1,500 setPlainText with the current line re-selected from
+    cursorPositionChanged and contentsChanged. Before the fix almost every run crashed (Linux and Windows)."""
+    _assert_ok("editops", 1500)
 
 
-def test_retired_cursors_are_kept_until_the_event_loop_turns_and_then_let_go():
-    from PySide6 import QtCore, QtGui, QtWidgets
+def test_an_owner_following_the_studio_pattern_does_not_corrupt_the_heap():
+    """A plain QPlainTextEdit whose owner asks selections_unsafe_now / defer_selection_refresh (what
+    ProgramEditor._highlight and PyEditAssist do)."""
+    _assert_ok("pattern", 1500)
+
+
+def test_a_selection_made_inside_clear_does_not_outlive_a_synchronously_deleted_editor():
+    """The shapes of the review probes: a selection made inside clear()'s window (through EditOps, or held back
+    by the pattern), then the editor deleted with shiboken6.delete before -- or right after -- the event loop
+    turns. Linux only reproduces these reliably (see the module docstring)."""
+    _assert_ok("window_delete", 300)
+    _assert_ok("window_delete_pattern", 300)
+
+
+def _app():
+    from PySide6 import QtWidgets
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def _turn(app, until, ms: int = 2000) -> None:
+    from PySide6 import QtCore
+    deadline = QtCore.QDeadlineTimer(ms)
+    while not until() and not deadline.hasExpired():
+        app.processEvents()
+
+
+def test_selections_unsafe_now_and_defer_selection_refresh():
+    import shiboken6
+    from PySide6 import QtWidgets
 
     import studio_editops_qt as eq
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    app = _app()
     ed = QtWidgets.QPlainTextEdit()
-    ed.setPlainText("a\nb\nc")
-    sels = []
-    for pos in (0, 2):
-        s = QtWidgets.QTextEdit.ExtraSelection()
-        c = QtGui.QTextCursor(ed.document()); c.setPosition(pos)
-        s.cursor = c
-        sels.append(s)
-    QtWidgets.QPlainTextEdit.setExtraSelections(ed, sels)
-    eq._RETIRED_CURSORS.clear(); eq._RETIRE_PENDING[0] = False
-    assert eq.retire_selection_cursors(ed) == 2
-    kept = eq._RETIRED_CURSORS[-1]
-    assert [c.position() for _s, c in kept] == [0, 2]            # real copies, not views of the selections
-    QtWidgets.QPlainTextEdit.setExtraSelections(ed, [])
-    assert eq._RETIRED_CURSORS and eq._RETIRE_PENDING[0]         # still held right after the replacement
-    deadline = QtCore.QDeadlineTimer(2000)
-    while eq._RETIRED_CURSORS and not deadline.hasExpired():
-        app.processEvents()
-    assert eq._RETIRED_CURSORS == [] and not eq._RETIRE_PENDING[0]
-    assert eq.retire_selection_cursors(ed) == 0                  # nothing to keep: no timer either
-    assert not eq._RETIRE_PENDING[0]
+    assert eq.selections_unsafe_now(ed)                          # empty document: maybe inside clear()
+    ed.setPlainText("a")
+    assert not eq.selections_unsafe_now(ed)
+    calls, seen = [], []
+
+    def fn():
+        calls.append(1)
+        seen.append(eq.selections_unsafe_now(ed))                # inside the deferred run: allowed
+
+    ed.setPlainText("")
+    assert eq.defer_selection_refresh(ed, fn) is True
+    assert eq.defer_selection_refresh(ed, fn) is False           # the same editor and fn: merged
+    assert calls == []                                           # not now
+    _turn(app, lambda: calls)
+    assert calls == [1] and seen == [False]
+    _turn(app, lambda: False, 50)
+    assert calls == [1]                                          # once
+    assert eq.defer_selection_refresh(ed, fn) is True            # scheduled again after it ran
+    shiboken6.delete(ed)
+    _turn(app, lambda: False, 50)
+    assert calls == [1]                                          # the editor is gone: not called
+    assert not eq._DEFERRED and eq._IN_DEFERRED[0] == 0
+
+
+def test_editops_redraws_after_clear_without_keeping_cursors_made_inside_it():
+    from PySide6 import QtGui, QtWidgets
+
+    import studio_editops_qt as eq
+    app = _app()
+    ed = QtWidgets.QPlainTextEdit()
+    ops = eq.install(ed)
+    ed.setPlainText("ab\ncd")
+    _turn(app, lambda: False, 50)
+    before = list(QtWidgets.QPlainTextEdit.extraSelections(ed))
+    assert before                                                # the current line of an editor without owner
+    inside = []
+
+    def slot():
+        if ed.document().isEmpty():                              # inside clear()'s window
+            s = QtWidgets.QTextEdit.ExtraSelection()
+            s.format.setBackground(QtGui.QColor("#abc"))
+            s.cursor = QtGui.QTextCursor(ed.document())
+            ed.setExtraSelections([s])                           # the wrapped one: EditOps._set_base_selections
+            inside.append(len(QtWidgets.QPlainTextEdit.extraSelections(ed)))
+
+    ed.document().contentsChanged.connect(slot)
+    ed.setPlainText("")
+    ed.document().contentsChanged.disconnect(slot)
+    assert inside == [len(before)]                               # nothing replaced inside the window
+    assert ops._base_pending is not None and len(ops._base_pending) == 1
+    assert ops._base == []                                       # the cursor made inside was not kept
+    _turn(app, lambda: ops._base_pending is None)
+    assert ops._base_pending is None and len(ops._base) == 1
+    sels = QtWidgets.QPlainTextEdit.extraSelections(ed)
+    assert any(s.format.background().color() == QtGui.QColor("#abc") for s in sels)
+    ops.detach()
     ed.deleteLater()
+    _turn(app, lambda: False, 50)

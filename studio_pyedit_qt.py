@@ -562,6 +562,10 @@ class PyEditAssist(QtCore.QObject):
     def refresh_decorations(self) -> None:
         if not self.active:
             return
+        import studio_editops_qt as _eq                        # noqa: PLC0415
+        if _eq.selections_unsafe_now(self.editor):             # 空の文書 = clear() の途中かも: 次の一回りで描く(2026-12-01)
+            _eq.defer_selection_refresh(self.editor, self.refresh_decorations)
+            return
         th = self.theme
         ed = self.editor
         doc = ed.document()
@@ -648,8 +652,6 @@ class PyEditAssist(QtCore.QObject):
                 sels.extend(self.external_selections())
             except Exception:                                   # noqa: BLE001
                 pass
-        import studio_editops_qt as _eq                    # noqa: PLC0415
-        _eq.retire_selection_cursors(ed)   # 2026-12-01: the old cursors outlive a clear() in progress
         ed.setExtraSelections(sels)
 
     def _occurrence_selections(self, word: str) -> list:

@@ -7758,6 +7758,10 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             self._gutter.update()
 
         def _highlight(self):
+            import studio_editops_qt as _eq                    # noqa: PLC0415
+            if _eq.selections_unsafe_now(self):                # 空の文書 = clear() の途中かも: 次の一回りで描く(2026-12-01)
+                _eq.defer_selection_refresh(self, self._highlight)
+                return
             hook = self.assist_hook
             if hook is not None and hook():                 # Python のモード: 印は PyEditAssist が 1 回で描く
                 return
@@ -7788,8 +7792,6 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
                 c.select(QtGui.QTextCursor.LineUnderCursor)
                 sq.cursor = c
                 sels.append(sq)
-            import studio_editops_qt as _eq                    # noqa: PLC0415
-            _eq.retire_selection_cursors(self)   # 2026-12-01: the old cursors outlive a clear() in progress
             self.setExtraSelections(sels)
 
         # -- autocomplete --
