@@ -66,6 +66,49 @@ def _detach_all_at_exit() -> None:
 atexit.register(_detach_all_at_exit)
 
 
+# --------------------------------------------------------------------------- #
+# Text cursors outlive the call that replaces them (2026-12-01, the native crash of CI shard 5/6)
+#
+# Qt's QTextDocumentPrivate::clear() -- every setPlainText -- saves the document's set of text cursors, empties
+# it, rebuilds the document (emitting contentsChange, contentsChanged and blockCountChanged) and then puts the
+# OLD set back. A cursor that a slot frees inside that window is taken out of the empty set, and the restore
+# puts its pointer back: the document now lists freed memory, and the next setPlainText writes into it (valgrind:
+# writes at the position / anchor / format fields of a freed QTextCursorPrivate). clear() keeps an extra
+# reference only to cursors whose position is not 0, so the victim is typically the current-line highlight
+# right after a setPlainText. Studio's editors re-set their extra selections from exactly those signals.
+#
+# So the cursors of the selections being replaced are kept here until the event loop turns again (outside
+# any clear()). Minimal reproduction: C:/dev/data/fullseye_improve/qtcrash/repro/repro_cursor.py (plain
+# PySide6: 20/20 crashed, 0/20 with this), regression test: tests/test_studio_textcursor_lifetime_2026_12_01.py.
+# --------------------------------------------------------------------------- #
+_RETIRED_CURSORS: list = []
+_RETIRE_PENDING: list = [False]
+
+
+def _release_retired_cursors() -> None:
+    _RETIRE_PENDING[0] = False
+    _RETIRED_CURSORS.clear()
+
+
+def retire_selection_cursors(editor) -> int:
+    """Call right before ``setExtraSelections`` replaces *editor*'s extra selections: their text cursors are
+    kept alive until the next turn of the event loop instead of being freed now (which, inside a slot of the
+    document's change signals during ``setPlainText``, leaves Qt with a dangling cursor). Returns how many."""
+    try:
+        # the selections themselves and a real copy of each cursor (a copy shares Qt's cursor data, so it keeps
+        # it alive; the ``.cursor`` field alone is not enough)
+        cursors = [(s, QtGui.QTextCursor(s.cursor)) for s in QtWidgets.QPlainTextEdit.extraSelections(editor)]
+    except (RuntimeError, TypeError):                           # the editor is gone / not a QPlainTextEdit
+        return 0
+    if not cursors:
+        return 0
+    _RETIRED_CURSORS.append(cursors)
+    if not _RETIRE_PENDING[0] and QtCore.QCoreApplication.instance() is not None:
+        _RETIRE_PENDING[0] = True
+        QtCore.QTimer.singleShot(0, _release_retired_cursors)
+    return len(cursors)
+
+
 class _DocLines:
     """文書の行を、行番号で引ける並びとして見せる(文面全体を毎回コピーしない)。"""
 
@@ -237,6 +280,7 @@ class EditOps(QtCore.QObject):
                     sig.disconnect(slot)
                 except (RuntimeError, TypeError):
                     pass
+            retire_selection_cursors(ed)
             ed.setExtraSelections(self._base)
             self._overlay.hide()
             self._overlay.setParent(None)
@@ -1066,6 +1110,7 @@ class EditOps(QtCore.QObject):
         self._push()
 
     def _push(self) -> None:
+        retire_selection_cursors(self.editor)                  # see retire_selection_cursors (2026-12-01)
         QtWidgets.QPlainTextEdit.setExtraSelections(self.editor, self._base + self._idle + self.box_selections())
 
     def box_selections(self) -> list:

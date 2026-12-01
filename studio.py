@@ -7788,6 +7788,8 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
                 c.select(QtGui.QTextCursor.LineUnderCursor)
                 sq.cursor = c
                 sels.append(sq)
+            import studio_editops_qt as _eq                    # noqa: PLC0415
+            _eq.retire_selection_cursors(self)   # 2026-12-01: the old cursors outlive a clear() in progress
             self.setExtraSelections(sels)
 
         # -- autocomplete --

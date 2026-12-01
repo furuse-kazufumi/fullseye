@@ -648,6 +648,8 @@ class PyEditAssist(QtCore.QObject):
                 sels.extend(self.external_selections())
             except Exception:                                   # noqa: BLE001
                 pass
+        import studio_editops_qt as _eq                    # noqa: PLC0415
+        _eq.retire_selection_cursors(ed)   # 2026-12-01: the old cursors outlive a clear() in progress
         ed.setExtraSelections(sels)
 
     def _occurrence_selections(self, word: str) -> list:
