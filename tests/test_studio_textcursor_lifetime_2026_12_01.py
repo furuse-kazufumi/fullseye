@@ -74,6 +74,25 @@ def test_a_selection_made_inside_clear_does_not_outlive_a_synchronously_deleted_
     _assert_ok("window_delete_pattern", 300)
 
 
+def test_studio_program_editor_does_not_redraw_its_marks_inside_clear():
+    """The shipped path: Studio's own ProgramEditor (the shipped Studio installs no EditOps), with syntax errors
+    shown so that setPlainText("") changes the line count and _highlight runs from contentsChanged inside the
+    window. Without the guard at the top of ProgramEditor._highlight the child crashed on Windows too (3,000
+    rounds: 5/5 runs; 1,500 rounds: 2/3, hence 3,000 here)."""
+    _assert_ok("program", 3000)
+
+
+def test_studio_program_editor_in_python_mode_does_not_redraw_its_marks_inside_clear():
+    """The same in Python mode: _highlight hands the marks to PyEditAssist.refresh_decorations (as
+    studio_pymode's assist_hook does), so this runs the shipped Python-mode wiring through clear()'s window.
+    It is a smoke test, not a gate for refresh_decorations' guard: _highlight's guard comes first, and
+    PyEditAssist's own signals (textChanged / cursorPositionChanged) do not fire inside the window. Measured on
+    Windows (2026-12-02): with refresh_decorations' guard removed, or with both guards removed, the child still
+    survived (0/3 runs, up to 5,000 rounds) -- refresh_decorations does run inside the window then, but this
+    shape did not corrupt the heap. The program case above is the gate for the shipped guard."""
+    _assert_ok("pyedit", 1500)
+
+
 def _app():
     from PySide6 import QtWidgets
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])

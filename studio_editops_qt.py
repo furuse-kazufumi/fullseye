@@ -84,8 +84,9 @@ atexit.register(_detach_all_at_exit)
 #     calls removeCursor on a freed document (the editor deleted before the selections are replaced).
 # So while the document is empty, the Studio editors neither make nor replace extra selections: they update
 # their state now and redraw on the next turn of the event loop (outside any clear()). An empty document at
-# rest only delays its (current-line) highlight by one turn. Minimal reproduction:
-# C:/dev/data/fullseye_improve/qtcrash/repro/repro_cursor.py; regression test:
+# rest only delays its (current-line) highlight by one turn. Minimal reproduction (plain PySide6, no Studio): a
+# slot on contentsChanged that replaces the current-line extra selection, and a loop of setPlainText(text) /
+# setPlainText("") -- it crashed every run on Linux and Windows. Regression test (child processes):
 # tests/test_studio_textcursor_lifetime_2026_12_01.py.
 # --------------------------------------------------------------------------- #
 #: Deferred redraws not yet run: ``{key: id of the QCoreApplication that holds the timer}``.
@@ -351,7 +352,8 @@ class EditOps(QtCore.QObject):
             pass
 
     def _restore_base(self) -> None:
-        """``detach`` の後の 1 回り: 持ち主の印だけへ戻す(取り付け直していれば何もしない)。"""
+        """``detach`` の後の 1 回り: 持ち主の印だけへ戻す。この EditOps が外れたままの時だけ戻す
+        (``install`` で同じ編集窓に新しい EditOps を付けた場合は、この判定では止まらない)。"""
         if not self._on:
             self._apply_base_pending()
             QtWidgets.QPlainTextEdit.setExtraSelections(self.editor, self._base)

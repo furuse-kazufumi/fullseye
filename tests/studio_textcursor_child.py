@@ -23,6 +23,16 @@ usage: python studio_textcursor_child.py <repo> <case> [rounds]
                        turned once (odd rounds: then a selection is put outside the window first, the shape that
                        crashed the retire fix of 159edc2a8a) or with nothing in between (even rounds)
         window_delete_pattern  the same with a plain editor and the Studio-pattern owner
+        program        Studio's own ProgramEditor (studio._program_editor_class, no EditOps: as the shipped
+                       Studio); each round setPlainText(3 lines), set_errors on all 3 lines, setPlainText("") --
+                       the line count changes with errors shown, so _inline_on_contents_changed -> _highlight runs
+                       inside clear()'s window (the guard at the top of _highlight holds it back)
+        pyedit         the same ProgramEditor in Python mode: PyEditAssist draws the marks through assist_hook
+                       (as studio_pymode does), so inside the window _highlight hands over to
+                       PyEditAssist.refresh_decorations. _highlight's guard holds it back first; refresh_decorations'
+                       own guard is reached inside the window only without it (PyEditAssist listens to textChanged /
+                       cursorPositionChanged, which do not fire there). Without either guard this shape did not
+                       crash on Windows, so it is a smoke test of the Python-mode wiring, not a gate
 Exit 0 and the line "OK <case> <rounds>" = no crash."""
 import os
 import sys
@@ -32,7 +42,7 @@ repo, case = sys.argv[1], sys.argv[2]
 rounds = int(sys.argv[3]) if len(sys.argv) > 3 else 1500
 sys.path.insert(0, repo)
 import shiboken6  # noqa: E402
-from PySide6 import QtGui, QtWidgets  # noqa: E402
+from PySide6 import QtCore, QtGui, QtWidgets  # noqa: E402
 
 import studio_editops_qt  # noqa: E402
 
@@ -103,6 +113,28 @@ elif case in ("window_delete", "window_delete_pattern"):
         shiboken6.delete(ed)                                      # synchronous, before the event loop turns
         app.processEvents()
         app.processEvents()
+elif case in ("program", "pyedit"):
+    import studio  # noqa: E402
+    ed = studio._program_editor_class(QtWidgets, QtGui, QtCore)(["blur", "otsu", "median"])
+    if case == "pyedit":
+        import studio_pyedit_qt  # noqa: E402
+        assist = studio_pyedit_qt.PyEditAssist(ed)
+
+        def paint_marks():                                        # studio_pymode.PyModeController._paint_marks
+            assist.marks.errors = dict(ed.errors())
+            assist.refresh_decorations()
+            return True
+        ed.assist_hook = paint_marks
+    ed.show()
+    app.processEvents()
+    errors = {1: "e1", 2: "e2", 3: "e3"}
+    for r in range(rounds):
+        ed.setPlainText(TEXT % r)
+        ed.set_errors(errors)
+        ed.setPlainText("")                                       # line count changes inside clear()'s window
+        if r % 50 == 0:
+            app.processEvents()
+    app.processEvents()
 else:
     raise SystemExit("unknown case %r" % case)
 print("OK", case, rounds, flush=True)
