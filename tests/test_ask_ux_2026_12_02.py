@@ -99,7 +99,9 @@ def test_every_inline_question_mark_on_the_view_pages_is_glued(lang):
     for name in ("index.md", "more.md"):
         page = _page(lang, name)
         glued = corner = 0
-        for m in _BUTTON.finditer(page):
+        buttons = list(_BUTTON.finditer(page))
+        assert buttons, "%s %s: 「?」のボタンが 1 つも無い(生成物か正規表現が壊れた)" % (lang, name)
+        for m in buttons:
             line = page[page.rfind("\n", 0, m.start()) + 1:m.start()]
             if line.startswith('<div class="vcell">'):
                 assert not line.endswith(GLUE_HEAD) and page[m.end():m.end() + 6] == "</div>", (lang, name, line[-80:])
