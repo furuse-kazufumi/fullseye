@@ -166,6 +166,7 @@ def test_editops_redraws_after_clear_without_keeping_cursors_made_inside_it():
     _turn(app, lambda: ops._base_pending is None)
     assert ops._base_pending is None and len(ops._base) == 1
     sels = QtWidgets.QPlainTextEdit.extraSelections(ed)
+    assert sels                                                  # the deferred redraw put the selections back
     assert any(s.format.background().color() == QtGui.QColor("#abc") for s in sels)
     ops.detach()
     ed.deleteLater()
