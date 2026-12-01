@@ -465,27 +465,27 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a id="viewers-more"></a>
 ## 직접 만져 보기(그 밖)
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_lidar_terrain_change.html?lang=ko"><img src="../thumbs/poc_lidar_terrain_change.jpg" alt="LiDAR 지형 변화" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_lidar_terrain_change.html?lang=ko">LiDAR 지형 변화</a></div><p>단순히 빼면 변하지 않은 구획 전체가 0.183 m 가라앉은 것처럼 보입니다. 보정하면 실제 변화만 남습니다. <button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: LiDAR 지형 변화">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_lidar_terrain_change.html?lang=ko"><img src="../thumbs/poc_lidar_terrain_change.jpg" alt="LiDAR 지형 변화" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_lidar_terrain_change.html?lang=ko">LiDAR 지형 변화</a></div><p>단순히 빼면 변하지 않은 구획 전체가 0.183 m 가라앉은 것처럼 보입니다. 보정하면 실제 변화만 남습니다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: LiDAR 지형 변화">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_template_tracking.html?lang=ko"><img src="../thumbs/all/poc_template_tracking.jpg" alt="템플릿 추적" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_template_tracking.html?lang=ko">템플릿 추적</a></div><p>비슷한 다른 물체로 갈아탄 뒤에도 추적기는 계속 '찾았다'고 보고합니다. <button type="button" class="vq" data-ask="poc_template_tracking" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 템플릿 추적">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_template_tracking.html?lang=ko"><img src="../thumbs/all/poc_template_tracking.jpg" alt="템플릿 추적" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_template_tracking.html?lang=ko">템플릿 추적</a></div><p>비슷한 다른 물체로 갈아탄 뒤에도 추적기는 계속 '찾았다'고 보고합니다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_template_tracking" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 템플릿 추적">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_thermography_ndt.html?lang=ko"><img src="../thumbs/all/poc_thermography_ndt.jpg" alt="펄스 서모그래피의 깊이 추정" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_thermography_ndt.html?lang=ko">펄스 서모그래피의 깊이 추정</a></div><p>맞추는 시간 창을 25초에서 4초로 줄이기만 해도 작은 결함 8개의 깊이 오차의 최악값이 +612 %에서 −14 %로 줄어듭니다. 원인은 물리가 아니라 창의 선택이었습니다. <button type="button" class="vq" data-ask="poc_thermography_ndt" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 펄스 서모그래피의 깊이 추정">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_thermography_ndt.html?lang=ko"><img src="../thumbs/all/poc_thermography_ndt.jpg" alt="펄스 서모그래피의 깊이 추정" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_thermography_ndt.html?lang=ko">펄스 서모그래피의 깊이 추정</a></div><p>맞추는 시간 창을 25초에서 4초로 줄이기만 해도 작은 결함 8개의 깊이 오차의 최악값이 +612 %에서 −14 %로 줄어듭니다. 원인은 물리가 아니라 창의 선택이었습니다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_thermography_ndt" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 펄스 서모그래피의 깊이 추정">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_grating_interferometry.html?lang=ko"><img src="../thumbs/all/poc_grating_interferometry.jpg" alt="탈보 카펫과 격자 X선 영상" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_grating_interferometry.html?lang=ko">탈보 카펫과 격자 X선 영상</a></div><p>흡수 영상에서는 균열의 대비 잡음비가 1.34에 불과하지만 암시야에서는 13.5로 올라가고, 격자를 돌리면 섬유의 방향까지 읽을 수 있습니다. <button type="button" class="vq" data-ask="poc_grating_interferometry" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 탈보 카펫과 격자 X선 영상">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_grating_interferometry.html?lang=ko"><img src="../thumbs/all/poc_grating_interferometry.jpg" alt="탈보 카펫과 격자 X선 영상" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_grating_interferometry.html?lang=ko">탈보 카펫과 격자 X선 영상</a></div><p>흡수 영상에서는 균열의 대비 잡음비가 1.34에 불과하지만 암시야에서는 13.5로 올라가고, 격자를 돌리면 섬유의 방향까지 읽을 수 있습니다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_grating_interferometry" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 탈보 카펫과 격자 X선 영상">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_phase_measuring_deflectometry.html?lang=ko"><img src="../thumbs/poc_phase_measuring_deflectometry.jpg" alt="줄무늬 거울상으로 보는 µm 오목" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_phase_measuring_deflectometry.html?lang=ko">줄무늬 거울상으로 보는 µm 오목</a></div><p>사진의 신호는 잡음의 0.17배라 아무것도 보이지 않지만, 줄무늬 거울상으로 만든 곡률 지도에서는 깊이 1 µm의 오목이 잡음의 57배로 솟아 보입니다. <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 줄무늬 거울상으로 보는 µm 오목">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_phase_measuring_deflectometry.html?lang=ko"><img src="../thumbs/poc_phase_measuring_deflectometry.jpg" alt="줄무늬 거울상으로 보는 µm 오목" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_phase_measuring_deflectometry.html?lang=ko">줄무늬 거울상으로 보는 µm 오목</a></div><p>사진의 신호는 잡음의 0.17배라 아무것도 보이지 않지만, 줄무늬 거울상으로 만든 곡률 지도에서는 깊이 1 µm의 오목이 잡음의 57배로 솟아 보입니다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 줄무늬 거울상으로 보는 µm 오목">?</button></span></p></div></div>
 
 <div class="vc vv"><a class="vvi" href="../viewers/poc_asteroid_curvature.html?lang=ko"><img src="../thumbs/poc_asteroid_curvature.jpg" alt="소행성 표면은 얼마나 휘어 있는가" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_asteroid_curvature.html?lang=ko">소행성 표면은 얼마나 휘어 있는가</a></div><p>실제 소행성의 점군에서 곡률을 구해 능선과 큰 바위의 가장자리를 색으로 봅니다. 답을 아는 구에서 먼저 잣대를 확인했습니다.</p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_focus_stacking.html?lang=ko"><img src="../thumbs/poc_focus_stacking.jpg" alt="초점 합성" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_focus_stacking.html?lang=ko">초점 합성</a></div><p>조리개값을 높일수록 초점 합성 영상이 실제 텍스처에 가까워진다 <button type="button" class="vq" data-ask="poc_focus_stacking" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 초점 합성">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_focus_stacking.html?lang=ko"><img src="../thumbs/poc_focus_stacking.jpg" alt="초점 합성" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_focus_stacking.html?lang=ko">초점 합성</a></div><p>조리개값을 높일수록 초점 합성 영상이 실제 텍스처에 가까워진다<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_focus_stacking" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 초점 합성">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_interferometry_step.html?lang=ko"><img src="../thumbs/poc_interferometry_step.jpg" alt="백색광 간섭 단차" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_interferometry_step.html?lang=ko">백색광 간섭 단차</a></div><p>잡음이 커지면 백색광 간섭의 단차 오차가 벌어진다 <button type="button" class="vq" data-ask="poc_interferometry_step" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 백색광 간섭 단차">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_interferometry_step.html?lang=ko"><img src="../thumbs/poc_interferometry_step.jpg" alt="백색광 간섭 단차" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_interferometry_step.html?lang=ko">백색광 간섭 단차</a></div><p>잡음이 커지면 백색광 간섭의 단차 오차가 벌어진다<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_interferometry_step" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 백색광 간섭 단차">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_compound_eye.html?lang=ko"><img src="../thumbs/poc_compound_eye.jpg" alt="파리 겹눈" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_compound_eye.html?lang=ko">파리 겹눈</a></div><p>시점별 SNR을 높일수록 겹눈 영상이 무잡음 영상에 가까워진다 <button type="button" class="vq" data-ask="poc_compound_eye" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 파리 겹눈">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_compound_eye.html?lang=ko"><img src="../thumbs/poc_compound_eye.jpg" alt="파리 겹눈" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_compound_eye.html?lang=ko">파리 겹눈</a></div><p>시점별 SNR을 높일수록 겹눈 영상이 무잡음 영상에 가까워진다<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_compound_eye" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 파리 겹눈">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_ct_void_morphology.html?lang=ko"><img src="../thumbs/poc_ct_void_morphology.jpg" alt="접합층 보이드" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_ct_void_morphology.html?lang=ko">접합층 보이드</a></div><p>임계값을 높일수록 보이드 판정이 넓어지고 체적률이 커진다 <button type="button" class="vq" data-ask="poc_ct_void_morphology" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 접합층 보이드">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_ct_void_morphology.html?lang=ko"><img src="../thumbs/poc_ct_void_morphology.jpg" alt="접합층 보이드" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_ct_void_morphology.html?lang=ko">접합층 보이드</a></div><p>임계값을 높일수록 보이드 판정이 넓어지고 체적률이 커진다<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ct_void_morphology" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 접합층 보이드">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_active_contours.html?lang=ko"><img src="../thumbs/poc_active_contours.jpg" alt="능동 윤곽" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_active_contours.html?lang=ko">능동 윤곽</a></div><p>반복할수록 GVF 윤곽이 최종 형상에 가까워진다 <button type="button" class="vq" data-ask="poc_active_contours" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 능동 윤곽">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_active_contours.html?lang=ko"><img src="../thumbs/poc_active_contours.jpg" alt="능동 윤곽" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_active_contours.html?lang=ko">능동 윤곽</a></div><p>반복할수록 GVF 윤곽이 최종 형상에 가까워진다<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_active_contours" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 능동 윤곽">?</button></span></p></div></div>
 
 <a id="exhibit-details"></a>
 ## 본 페이지 전시의 자세한 설명(전문)
@@ -497,7 +497,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><img src="../../articles/assets/poc/poc_industrial_oct/story.en.gif" alt="자르지 않고 도장층 두께 측정(산업용 OCT)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png">자르지 않고 도장층 두께 측정(산업용 OCT)</a></div>
-<p class="vbrief">절단하지 않고 도장과 필름 층을 깊이 방향으로 본다. <button type="button" class="vq" data-ask="poc_industrial_oct" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 자르지 않고 도장층 두께 측정(산업용 OCT)">?</button></p>
+<p class="vbrief">절단하지 않고 도장과 필름 층을 깊이 방향으로 본다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_industrial_oct" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 자르지 않고 도장층 두께 측정(산업용 OCT)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -516,7 +516,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><img src="../../articles/assets/poc/poc_phase_measuring_deflectometry/story.en.gif" alt="확산 조명 사진에서 보이지 않는 찍힘이 줄무늬 거울상에 나타난다(합성)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png">확산 조명 사진에서 보이지 않는 찍힘이 줄무늬 거울상에 나타난다(합성)</a></div>
-<p class="vbrief">광택 도장면의 매우 얕은 찍힘은 확산광 사진에서 거의 보이지 않는다. <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 확산 조명 사진에서 보이지 않는 찍힘이 줄무늬 거울상에 나타난다(합성)">?</button></p>
+<p class="vbrief">광택 도장면의 매우 얕은 찍힘은 확산광 사진에서 거의 보이지 않는다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 확산 조명 사진에서 보이지 않는 찍힘이 줄무늬 거울상에 나타난다(합성)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -533,7 +533,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><img src="../../articles/assets/poc/poc_thin_film_reflectometry/story.en.gif" alt="현미경 사진의 색으로 산화막 두께 읽기" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png">현미경 사진의 색으로 산화막 두께 읽기</a></div>
-<p class="vbrief">실리콘 위 산화막 두께는 반사광의 간섭무늬와 색으로 읽을 수 있다. <button type="button" class="vq" data-ask="poc_thin_film_reflectometry" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 현미경 사진의 색으로 산화막 두께 읽기">?</button></p>
+<p class="vbrief">실리콘 위 산화막 두께는 반사광의 간섭무늬와 색으로 읽을 수 있다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_thin_film_reflectometry" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 현미경 사진의 색으로 산화막 두께 읽기">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -550,7 +550,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_registration_basin/07_real_scan_still.png"><img src="../../articles/assets/poc/poc_registration_basin/story.en.gif" alt="실측 깊이에서는 ICP 수렴 영역이 좁아진다" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4">실측 깊이에서는 ICP 수렴 영역이 좁아진다</a></div>
-<p class="vbrief">실측 부품과 합성 브래킷에서 정합이 얼마나 먼 초기 위치에서 같은 종점으로 돌아오는지 시험했다. <button type="button" class="vq" data-ask="poc_registration_basin" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실측 깊이에서는 ICP 수렴 영역이 좁아진다">?</button></p>
+<p class="vbrief">실측 부품과 합성 브래킷에서 정합이 얼마나 먼 초기 위치에서 같은 종점으로 돌아오는지 시험했다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_registration_basin" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실측 깊이에서는 ICP 수렴 영역이 좁아진다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -569,7 +569,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_hyperspectral_foreign_matter/01_real_polymer_flakes.png"><img src="../../articles/assets/poc/poc_hyperspectral_foreign_matter/story.en.gif" alt="근적외선 분광 영상으로 삼겹살 위 이물질 찾기" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png">근적외선 분광 영상으로 삼겹살 위 이물질 찾기</a></div>
-<p class="vbrief">공개된 실제 영상을 근적외선 분광 데이터로 사용해 삼겹살 위 이물질을 분류했다. <button type="button" class="vq" data-ask="poc_hyperspectral_foreign_matter" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 근적외선 분광 영상으로 삼겹살 위 이물질 찾기">?</button></p>
+<p class="vbrief">공개된 실제 영상을 근적외선 분광 데이터로 사용해 삼겹살 위 이물질을 분류했다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_hyperspectral_foreign_matter" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 근적외선 분광 영상으로 삼겹살 위 이물질 찾기">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -588,7 +588,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_cad_scan_deviation/01_scene.png"><img src="../../articles/assets/poc/poc_cad_scan_deviation/story.en.gif" alt="정합 방식이 부품의 어느 곳이 공차를 벗어나 보일지 결정한다: CAD와 스캔(합성)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif">정합 방식이 부품의 어느 곳이 공차를 벗어나 보일지 결정한다: CAD와 스캔(합성)</a></div>
-<p class="vbrief">스캔을 설계에 정합하면 편차 일부를 흡수해 공차를 벗어나 보이는 위치가 이동한다. <button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 정합 방식이 부품의 어느 곳이 공차를 벗어나 보일지 결정한다: CAD와 스캔(합성)">?</button></p>
+<p class="vbrief">스캔을 설계에 정합하면 편차 일부를 흡수해 공차를 벗어나 보이는 위치가 이동한다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 정합 방식이 부품의 어느 곳이 공차를 벗어나 보일지 결정한다: CAD와 스캔(합성)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -605,7 +605,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><img src="../../articles/assets/poc/poc_fourier_ptychography/story.en.gif" alt="4배 대물렌즈로 단색 평행광 조명의 20배와 같은 분해능(푸리에 타이코그래피, 합성)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png">4배 대물렌즈로 단색 평행광 조명의 20배와 같은 분해능(푸리에 타이코그래피, 합성)</a></div>
-<p class="vbrief">저배율 대물렌즈는 넓은 시야를 보지만 미세한 세부를 놓친다. <button type="button" class="vq" data-ask="poc_fourier_ptychography" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 4배 대물렌즈로 단색 평행광 조명의 20배와 같은 분해능(푸리에 타이코그래피, 합성)">?</button></p>
+<p class="vbrief">저배율 대물렌즈는 넓은 시야를 보지만 미세한 세부를 놓친다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_fourier_ptychography" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 4배 대물렌즈로 단색 평행광 조명의 20배와 같은 분해능(푸리에 타이코그래피, 합성)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -622,7 +622,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_itof_multifreq/01_warehouse_unwrap.png"><img src="../../articles/assets/poc/poc_itof_multifreq/story.en.gif" alt="간접 ToF 깊이가 무너지는 지점(합성)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png">간접 ToF 깊이가 무너지는 지점(합성)</a></div>
-<p class="vbrief">간접 ToF 카메라는 변조광의 위상 지연으로 거리를 측정한다. <button type="button" class="vq" data-ask="poc_itof_multifreq" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 간접 ToF 깊이가 무너지는 지점(합성)">?</button></p>
+<p class="vbrief">간접 ToF 카메라는 변조광의 위상 지연으로 거리를 측정한다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_itof_multifreq" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 간접 ToF 깊이가 무너지는 지점(합성)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -639,7 +639,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><img src="../../articles/assets/poc/poc_telecentric_metrology/story.en.gif" alt="공개 텔레센트릭 영상에서 측정한 배율이 논문 자체의 산포 범위 안에서 논문 값과 일치" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png">공개 텔레센트릭 영상에서 측정한 배율이 논문 자체의 산포 범위 안에서 논문 값과 일치</a></div>
-<p class="vbrief">일반 렌즈로 단차가 있는 부품을 한 영상에 담으면 가까운 면일수록 더 크게 보인다. <button type="button" class="vq" data-ask="poc_telecentric_metrology" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 공개 텔레센트릭 영상에서 측정한 배율이 논문 자체의 산포 범위 안에서 논문 값과 일치">?</button></p>
+<p class="vbrief">일반 렌즈로 단차가 있는 부품을 한 영상에 담으면 가까운 면일수록 더 크게 보인다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_telecentric_metrology" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 공개 텔레센트릭 영상에서 측정한 배율이 논문 자체의 산포 범위 안에서 논문 값과 일치">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -656,7 +656,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><img src="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/story.en.gif" alt="가상 SEM: 전압에 따라 영상이 달라진다(실측 후방 산란으로 모델 평가)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png">가상 SEM: 전압에 따라 영상이 달라진다(실측 후방 산란으로 모델 평가)</a></div>
-<p class="vbrief">SEM 영상은 표면 사진이 아니라 고체 안에서 산란한 뒤 빠져나온 전자를 집계한 것이다. <button type="button" class="vq" data-ask="poc_virtual_sem_kv_cd_bse" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 가상 SEM: 전압에 따라 영상이 달라진다(실측 후방 산란으로 모델 평가)">?</button></p>
+<p class="vbrief">SEM 영상은 표면 사진이 아니라 고체 안에서 산란한 뒤 빠져나온 전자를 집계한 것이다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_virtual_sem_kv_cd_bse" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 가상 SEM: 전압에 따라 영상이 달라진다(실측 후방 산란으로 모델 평가)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -673,7 +673,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><img src="../../articles/assets/poc/poc_real_tum_rgbd_slam/story.en.gif" alt="공개 RGB-D 데이터의 프레임 간 정합 평가: 각 분할이 선택한 이상치 제거에 따라 오차는 등속 추정의 0.45-0.82배(32프레임 시퀀스 하나)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png">공개 RGB-D 데이터의 프레임 간 정합 평가: 각 분할이 선택한 이상치 제거에 따라 오차는 등속 추정의 0.45-0.82배(32프레임 시퀀스 하나)</a></div>
-<p class="vbrief">공개된 책상 깊이 시퀀스 하나에서 프레임 간 정합을 모션 캡처 참값과 비교했다. <button type="button" class="vq" data-ask="poc_real_tum_rgbd_slam" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 공개 RGB-D 데이터의 프레임 간 정합 평가: 각 분할이 선택한 이상치 제거에 따라 오차는 등속 추정의 0.45-0.82배(32프레임 시퀀스 하나)">?</button></p>
+<p class="vbrief">공개된 책상 깊이 시퀀스 하나에서 프레임 간 정합을 모션 캡처 참값과 비교했다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_tum_rgbd_slam" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 공개 RGB-D 데이터의 프레임 간 정합 평가: 각 분할이 선택한 이상치 제거에 따라 오차는 등속 추정의 0.45-0.82배(32프레임 시퀀스 하나)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -690,7 +690,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_good_sample_variation_model/01_band_width_alignment.png"><img src="../../articles/assets/poc/poc_good_sample_variation_model/story.en.gif" alt="양품 변동으로 결함 찾기: 실영상에서는 선언한 오검출률이 지켜지지 않는다" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png">양품 변동으로 결함 찾기: 실영상에서는 선언한 오검출률이 지켜지지 않는다</a></div>
-<p class="vbrief">고전적인 검사는 양품에서 일반적인 화소별 변동을 학습하고 그 범위를 벗어난 곳을 표시한다. <button type="button" class="vq" data-ask="poc_good_sample_variation_model" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 양품 변동으로 결함 찾기: 실영상에서는 선언한 오검출률이 지켜지지 않는다">?</button></p>
+<p class="vbrief">고전적인 검사는 양품에서 일반적인 화소별 변동을 학습하고 그 범위를 벗어난 곳을 표시한다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_good_sample_variation_model" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 양품 변동으로 결함 찾기: 실영상에서는 선언한 오검출률이 지켜지지 않는다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -707,7 +707,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><img src="../../articles/assets/poc/poc_real_walnut_cbct/story.en.gif" alt="실측 CT: 수직 오프셋을 무시하면 다른 단면이 재구성되며 외부 기준만이 오류를 드러낸다" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png">실측 CT: 수직 오프셋을 무시하면 다른 단면이 재구성되며 외부 기준만이 오류를 드러낸다</a></div>
-<p class="vbrief">호두를 실제로 원뿔 빔으로 스캔하고 FDK와 반복법으로 재구성했다. <button type="button" class="vq" data-ask="poc_real_walnut_cbct" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실측 CT: 수직 오프셋을 무시하면 다른 단면이 재구성되며 외부 기준만이 오류를 드러낸다">?</button></p>
+<p class="vbrief">호두를 실제로 원뿔 빔으로 스캔하고 FDK와 반복법으로 재구성했다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_walnut_cbct" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실측 CT: 수직 오프셋을 무시하면 다른 단면이 재구성되며 외부 기준만이 오류를 드러낸다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -726,7 +726,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><img src="../../articles/assets/poc/poc_bottle_pattern_inverse/story.en.gif" alt="배경 줄무늬로 유리병을 역추정하기(시뮬레이션): 같은 가정 아래의 복원과 분리할 수 없는 양" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png">배경 줄무늬로 유리병을 역추정하기(시뮬레이션): 같은 가정 아래의 복원과 분리할 수 없는 양</a></div>
-<p class="vbrief">투명한 병은 뒤쪽 줄무늬를 왜곡한다. <button type="button" class="vq" data-ask="poc_bottle_pattern_inverse" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 배경 줄무늬로 유리병을 역추정하기(시뮬레이션): 같은 가정 아래의 복원과 분리할 수 없는 양">?</button></p>
+<p class="vbrief">투명한 병은 뒤쪽 줄무늬를 왜곡한다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_bottle_pattern_inverse" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 배경 줄무늬로 유리병을 역추정하기(시뮬레이션): 같은 가정 아래의 복원과 분리할 수 없는 양">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -743,7 +743,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><img src="../../articles/assets/poc/poc_ai_built_inspection_scored/story.en.gif" alt="AI가 검사를 구성하고 공개 실측 데이터로 평가(로컬 LLM이 균열에서 우연보다 나은 검사를 만든 것은 60회 중 5회, 촛농 얼룩에서는 전무)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png">AI가 검사를 구성하고 공개 실측 데이터로 평가(로컬 LLM이 균열에서 우연보다 나은 검사를 만든 것은 60회 중 5회, 촛농 얼룩에서는 전무)</a></div>
-<p class="vbrief">로컬 LLM에 말로 과제를 주고 MCP만으로 검사 절차를 만들게 한 뒤 공개된 실제 영상으로 평가했다. <button type="button" class="vq" data-ask="poc_ai_built_inspection_scored" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: AI가 검사를 구성하고 공개 실측 데이터로 평가(로컬 LLM이 균열에서 우연보다 나은 검사를 만든 것은 60회 중 5회, 촛농 얼룩에서는 전무)">?</button></p>
+<p class="vbrief">로컬 LLM에 말로 과제를 주고 MCP만으로 검사 절차를 만들게 한 뒤 공개된 실제 영상으로 평가했다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ai_built_inspection_scored" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: AI가 검사를 구성하고 공개 실측 데이터로 평가(로컬 LLM이 균열에서 우연보다 나은 검사를 만든 것은 60회 중 5회, 촛농 얼룩에서는 전무)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -762,7 +762,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><img src="../../articles/assets/poc/poc_3d_sensor_modalities/story.en.gif" alt="한 부품에서 다섯 가지 3-D 센싱 방식 시뮬레이션: 재질별로 무너지는 지점" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png">한 부품에서 다섯 가지 3-D 센싱 방식 시뮬레이션: 재질별로 무너지는 지점</a></div>
-<p class="vbrief">이 시뮬레이션에서는 여러 깊이 센싱 방식의 모델로 같은 부품의 무광, 광택 금속, 반투명, 검정 재질을 측정한다. <button type="button" class="vq" data-ask="poc_3d_sensor_modalities" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 한 부품에서 다섯 가지 3-D 센싱 방식 시뮬레이션: 재질별로 무너지는 지점">?</button></p>
+<p class="vbrief">이 시뮬레이션에서는 여러 깊이 센싱 방식의 모델로 같은 부품의 무광, 광택 금속, 반투명, 검정 재질을 측정한다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_3d_sensor_modalities" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 한 부품에서 다섯 가지 3-D 센싱 방식 시뮬레이션: 재질별로 무너지는 지점">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -779,7 +779,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_photoelasticity/01_polariscope.png"><img src="../../articles/assets/poc/poc_photoelasticity/story.en.gif" alt="압축된 원판의 응력이 줄무늬로 보인다(광탄성, 합성)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4">압축된 원판의 응력이 줄무늬로 보인다(광탄성, 합성)</a></div>
-<p class="vbrief">편광자를 통해 보면 하중을 받은 투명 플라스틱의 내부 응력이 줄무늬로 나타난다. <button type="button" class="vq" data-ask="poc_photoelasticity" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 압축된 원판의 응력이 줄무늬로 보인다(광탄성, 합성)">?</button></p>
+<p class="vbrief">편광자를 통해 보면 하중을 받은 투명 플라스틱의 내부 응력이 줄무늬로 나타난다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_photoelasticity" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 압축된 원판의 응력이 줄무늬로 보인다(광탄성, 합성)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -798,7 +798,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><img src="../../articles/assets/poc/poc_equipment_selection_map/story.en.gif" alt="장비 지도: 같은 결함을 60가지 조명·카메라·렌즈 조합으로 촬영(합성 시험)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png">장비 지도: 같은 결함을 60가지 조명·카메라·렌즈 조합으로 촬영(합성 시험)</a></div>
-<p class="vbrief">같은 결함을 대상으로 외관 검사 장비를 미리 시험했다. <button type="button" class="vq" data-ask="poc_equipment_selection_map" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 장비 지도: 같은 결함을 60가지 조명·카메라·렌즈 조합으로 촬영(합성 시험)">?</button></p>
+<p class="vbrief">같은 결함을 대상으로 외관 검사 장비를 미리 시험했다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_equipment_selection_map" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 장비 지도: 같은 결함을 60가지 조명·카메라·렌즈 조합으로 촬영(합성 시험)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -817,7 +817,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><img src="../../articles/assets/poc/poc_real_stereo_multiscanline/story.en.gif" alt="실제 스테레오로 시차·면·원의 자세" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png">실제 스테레오로 시차·면·원의 자세</a></div>
-<p class="vbrief">실제 스테레오 영상 한 쌍으로 시차, 거리, 표면과 원의 자세까지 계산한다. <button type="button" class="vq" data-ask="poc_real_stereo_multiscanline" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실제 스테레오로 시차·면·원의 자세">?</button></p>
+<p class="vbrief">실제 스테레오 영상 한 쌍으로 시차, 거리, 표면과 원의 자세까지 계산한다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_stereo_multiscanline" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실제 스테레오로 시차·면·원의 자세">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -834,7 +834,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_polarization_specular/01_raw_polarizer_mosaic.png"><img src="../../articles/assets/poc/poc_polarization_specular/story.en.gif" alt="편광으로 필름 반사를 90 % 제거, 이 조명에서는 고정 편광 필터 한 장으로 충분(합성)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png">편광으로 필름 반사를 90 % 제거, 이 조명에서는 고정 편광 필터 한 장으로 충분(합성)</a></div>
-<p class="vbrief">각 화소에 편광자가 있는 카메라는 광택 필름 뒤의 라벨을 확산 성분과 눈부심 성분으로 나눈다. <button type="button" class="vq" data-ask="poc_polarization_specular" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 편광으로 필름 반사를 90 % 제거, 이 조명에서는 고정 편광 필터 한 장으로 충분(합성)">?</button></p>
+<p class="vbrief">각 화소에 편광자가 있는 카메라는 광택 필름 뒤의 라벨을 확산 성분과 눈부심 성분으로 나눈다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_polarization_specular" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 편광으로 필름 반사를 90 % 제거, 이 조명에서는 고정 편광 필터 한 장으로 충분(합성)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -851,7 +851,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png"><img src="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png" alt="태양전지 셀의 실제 EL 영상: 차광 마스크의 어두운 영역은 출력 저하를 따르지만, 셀 전체가 어두워지는 결함은 따르지 않는다" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png">태양전지 셀의 실제 EL 영상: 차광 마스크의 어두운 영역은 출력 저하를 따르지만, 셀 전체가 어두워지는 결함은 따르지 않는다</a></div>
-<p class="vbrief">실제 셀의 공개 EL 영상에서 어두운 영역의 순위를 I-V 곡선으로 측정한 출력 손실 순위와 비교했다. <button type="button" class="vq" data-ask="poc_solar_el_inspection" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 태양전지 셀의 실제 EL 영상: 차광 마스크의 어두운 영역은 출력 저하를 따르지만, 셀 전체가 어두워지는 결함은 따르지 않는다">?</button></p>
+<p class="vbrief">실제 셀의 공개 EL 영상에서 어두운 영역의 순위를 I-V 곡선으로 측정한 출력 손실 순위와 비교했다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_solar_el_inspection" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 태양전지 셀의 실제 EL 영상: 차광 마스크의 어두운 영역은 출력 저하를 따르지만, 셀 전체가 어두워지는 결함은 따르지 않는다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -868,7 +868,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png"><img src="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png" alt="백색광 간섭으로 나노미터 단차 측정(합성)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4">백색광 간섭으로 나노미터 단차 측정(합성)</a></div>
-<p class="vbrief">합성 스캔에서 백색광 간섭계가 줄무늬 대비의 최댓값으로 읽은 단차를 다시 측정했다. <button type="button" class="vq" data-ask="poc_interferometry_step" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 백색광 간섭으로 나노미터 단차 측정(합성)">?</button></p>
+<p class="vbrief">합성 스캔에서 백색광 간섭계가 줄무늬 대비의 최댓값으로 읽은 단차를 다시 측정했다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_interferometry_step" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 백색광 간섭으로 나노미터 단차 측정(합성)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -885,7 +885,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tdi_linescan/01_tdi_stages_defects.png"><img src="../../articles/assets/poc/poc_tdi_linescan/story.en.gif" alt="어두운 라인에서도 TDI를 쌓으면 옅은 흠이 드러난다(합성)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png">어두운 라인에서도 TDI를 쌓으면 옅은 흠이 드러난다(합성)</a></div>
-<p class="vbrief">이동하는 필름이나 강판은 라인 센서로 촬영한다. <button type="button" class="vq" data-ask="poc_tdi_linescan" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 어두운 라인에서도 TDI를 쌓으면 옅은 흠이 드러난다(합성)">?</button></p>
+<p class="vbrief">이동하는 필름이나 강판은 라인 센서로 촬영한다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_tdi_linescan" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 어두운 라인에서도 TDI를 쌓으면 옅은 흠이 드러난다(합성)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -904,7 +904,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><img src="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png" alt="조명 원뿔의 벌어짐에 따라 찍힘과 흠이 보이거나 사라진다(합성)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png">조명 원뿔의 벌어짐에 따라 찍힘과 흠이 보이거나 사라진다(합성)</a></div>
-<p class="vbrief">거울에 가까운 금속에서는 각 빛 원뿔의 폭과 축이 얕은 찍힘과 헤어라인 흠을 보이거나 숨길 수 있다. <button type="button" class="vq" data-ask="poc_illumination_cone_vs_na" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 조명 원뿔의 벌어짐에 따라 찍힘과 흠이 보이거나 사라진다(합성)">?</button></p>
+<p class="vbrief">거울에 가까운 금속에서는 각 빛 원뿔의 폭과 축이 얕은 찍힘과 헤어라인 흠을 보이거나 숨길 수 있다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_illumination_cone_vs_na" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 조명 원뿔의 벌어짐에 따라 찍힘과 흠이 보이거나 사라진다(합성)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -921,7 +921,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4"><img src="../thumbs/poc_real_defect_floor.jpg" alt="잡음을 맞춰도 실제 배경의 약한 결함 검출 한계는 합성보다 2.03-3.47배 나쁘다" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4">잡음을 맞춰도 실제 배경의 약한 결함 검출 한계는 합성보다 2.03-3.47배 나쁘다</a></div>
-<p class="vbrief">검사 현장에서는 평탄한 바탕에 잡음을 더한 합성 영상으로 얼마나 약한 결함까지 잡을 수 있는지 흔히 추정한다. <button type="button" class="vq" data-ask="poc_real_defect_floor" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 잡음을 맞춰도 실제 배경의 약한 결함 검출 한계는 합성보다 2.03-3.47배 나쁘다">?</button></p>
+<p class="vbrief">검사 현장에서는 평탄한 바탕에 잡음을 더한 합성 영상으로 얼마나 약한 결함까지 잡을 수 있는지 흔히 추정한다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_defect_floor" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 잡음을 맞춰도 실제 배경의 약한 결함 검출 한계는 합성보다 2.03-3.47배 나쁘다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -938,7 +938,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_mixed_case_depalletizing/01_overview_same_pattern.png"><img src="../../articles/assets/poc/poc_mixed_case_depalletizing/story.en.gif" alt="혼재 상자: 깊이 단차, V 홈 또는 색상 홈(시뮬레이션)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4">혼재 상자: 깊이 단차, V 홈 또는 색상 홈(시뮬레이션)</a></div>
-<p class="vbrief">시뮬레이션 장면에서 겉모습이 비슷한 상자를 위쪽의 깊이와 색상으로 구분해 내린다. <button type="button" class="vq" data-ask="poc_mixed_case_depalletizing" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 혼재 상자: 깊이 단차, V 홈 또는 색상 홈(시뮬레이션)">?</button></p>
+<p class="vbrief">시뮬레이션 장면에서 겉모습이 비슷한 상자를 위쪽의 깊이와 색상으로 구분해 내린다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_mixed_case_depalletizing" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 혼재 상자: 깊이 단차, V 홈 또는 색상 홈(시뮬레이션)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -955,7 +955,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tem_ctf_thon_rings/02_thon_rings_four_defoci.png"><img src="../../articles/assets/poc/poc_tem_ctf_thon_rings/story.en.gif" alt="실제 전자현미경 영상으로 초점 이탈 추정, 저자 값과 0.21 % 이내" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png">실제 전자현미경 영상으로 초점 이탈 추정, 저자 값과 0.21 % 이내</a></div>
-<p class="vbrief">투과전자현미경에서는 초점 이탈이 미세 구조의 밝고 어두운 부호를 뒤집는다. <button type="button" class="vq" data-ask="poc_tem_ctf_thon_rings" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실제 전자현미경 영상으로 초점 이탈 추정, 저자 값과 0.21 % 이내">?</button></p>
+<p class="vbrief">투과전자현미경에서는 초점 이탈이 미세 구조의 밝고 어두운 부호를 뒤집는다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_tem_ctf_thon_rings" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실제 전자현미경 영상으로 초점 이탈 추정, 저자 값과 0.21 % 이내">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -974,7 +974,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><img src="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/story.en.gif" alt="초음파 에코 위상으로 접합면의 공극 찾기(시뮬레이션)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png">초음파 에코 위상으로 접합면의 공극 찾기(시뮬레이션)</a></div>
-<p class="vbrief">이 시뮬레이션은 주사 음향 현미경으로 적층 칩의 접합면에 있는 작은 공극을 찾는다. <button type="button" class="vq" data-ask="poc_sam_hybrid_bonding_voids" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 초음파 에코 위상으로 접합면의 공극 찾기(시뮬레이션)">?</button></p>
+<p class="vbrief">이 시뮬레이션은 주사 음향 현미경으로 적층 칩의 접합면에 있는 작은 공극을 찾는다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_sam_hybrid_bonding_voids" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 초음파 에코 위상으로 접합면의 공극 찾기(시뮬레이션)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -993,7 +993,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_lidar_terrain_change/01_geometry.png"><img src="../../articles/assets/poc/poc_lidar_terrain_change/story.en.gif" alt="두 시기 항공 LiDAR: 계통 차를 빼지 않으면 전면이 파인 것처럼 보인다" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png">두 시기 항공 LiDAR: 계통 차를 빼지 않으면 전면이 파인 것처럼 보인다</a></div>
-<p class="vbrief">같은 공원을 두 해에 걸쳐 측정한 공개 항공 LiDAR를 빼면 전체 지역이 파낸 것처럼 가라앉아 보인다. <button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 두 시기 항공 LiDAR: 계통 차를 빼지 않으면 전면이 파인 것처럼 보인다">?</button></p>
+<p class="vbrief">같은 공원을 두 해에 걸쳐 측정한 공개 항공 LiDAR를 빼면 전체 지역이 파낸 것처럼 가라앉아 보인다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 두 시기 항공 LiDAR: 계통 차를 빼지 않으면 전면이 파인 것처럼 보인다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1012,7 +1012,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_moire_alignment/02_one_nm_steps.png"><img src="../../articles/assets/poc/poc_moire_alignment/story.en.gif" alt="보이지 않는 격자 두 장을 겹쳐 모아레 무늬로 nm 어긋남을 읽는다(합성)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png">보이지 않는 격자 두 장을 겹쳐 모아레 무늬로 nm 어긋남을 읽는다(합성)</a></div>
-<p class="vbrief">리소그래피에서는 마스크와 웨이퍼를 나노미터 정밀도로 겹쳐야 한다. <button type="button" class="vq" data-ask="poc_moire_alignment" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 보이지 않는 격자 두 장을 겹쳐 모아레 무늬로 nm 어긋남을 읽는다(합성)">?</button></p>
+<p class="vbrief">리소그래피에서는 마스크와 웨이퍼를 나노미터 정밀도로 겹쳐야 한다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_moire_alignment" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 보이지 않는 격자 두 장을 겹쳐 모아레 무늬로 nm 어긋남을 읽는다(합성)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1248,7 +1248,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ct_casting_sparse_views/01_slices.png"><img src="../../articles/assets/poc/poc_ct_casting_sparse_views/story.en.gif" alt="주물 기공 CT: RMSE 1위 재구성이 결손량으로 잰 기공 부피에서는 1위가 아니었다(32³ 합성, 이진화 부피에서는 반대)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png">주물 기공 CT: RMSE 1위 재구성이 결손량으로 잰 기공 부피에서는 1위가 아니었다(32³ 합성, 이진화 부피에서는 반대)</a></div>
-<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods. <button type="button" class="vq" data-ask="poc_ct_casting_sparse_views" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 주물 기공 CT: RMSE 1위 재구성이 결손량으로 잰 기공 부피에서는 1위가 아니었다(32³ 합성, 이진화 부피에서는 반대)">?</button></p>
+<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ct_casting_sparse_views" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 주물 기공 CT: RMSE 1위 재구성이 결손량으로 잰 기공 부피에서는 1위가 아니었다(32³ 합성, 이진화 부피에서는 반대)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1267,7 +1267,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><img src="../../articles/assets/poc/poc_surface_defect_classifiers/story.en.gif" alt="학습한 분류기로 금속 표면 결함을 가른다: 연삭 결을 따르는 긁힘은 4개 중 3개를 놓치고, 처음 보는 부식 구멍은 95 % 거부한다" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png">학습한 분류기로 금속 표면 결함을 가른다: 연삭 결을 따르는 긁힘은 4개 중 3개를 놓치고, 처음 보는 부식 구멍은 95 % 거부한다</a></div>
-<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them. <button type="button" class="vq" data-ask="poc_surface_defect_classifiers" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 학습한 분류기로 금속 표면 결함을 가른다: 연삭 결을 따르는 긁힘은 4개 중 3개를 놓치고, 처음 보는 부식 구멍은 95 % 거부한다">?</button></p>
+<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_surface_defect_classifiers" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 학습한 분류기로 금속 표면 결함을 가른다: 연삭 결을 따르는 긁힘은 4개 중 3개를 놓치고, 처음 보는 부식 구멍은 95 % 거부한다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1284,7 +1284,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_code_matching_breakdown/01_breakdown_occlusion.png"><img src="../../articles/assets/poc/poc_code_matching_breakdown/story.en.gif" alt="하이라이트·가림에 강한 부호 매칭" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif">하이라이트·가림에 강한 부호 매칭</a></div>
-<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out. <button type="button" class="vq" data-ask="poc_code_matching_breakdown" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 하이라이트·가림에 강한 부호 매칭">?</button></p>
+<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_code_matching_breakdown" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 하이라이트·가림에 강한 부호 매칭">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1303,7 +1303,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><img src="../../articles/assets/poc/poc_simcal_telecentric/story.en.gif" alt="텔레센트릭 실영상 1장으로 보정하고 안 맞는 곳도 표시" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png">텔레센트릭 실영상 1장으로 보정하고 안 맞는 곳도 표시</a></div>
-<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens. <button type="button" class="vq" data-ask="poc_simcal_telecentric" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 텔레센트릭 실영상 1장으로 보정하고 안 맞는 곳도 표시">?</button></p>
+<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_simcal_telecentric" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 텔레센트릭 실영상 1장으로 보정하고 안 맞는 곳도 표시">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1320,7 +1320,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><img src="../../articles/assets/poc/poc_optics_drawings/story.en.gif" alt="광학 계산에서 장치 배치도와 렌즈 도면을 그린다" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png">광학 계산에서 장치 배치도와 렌즈 도면을 그린다</a></div>
-<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language. <button type="button" class="vq" data-ask="poc_optics_drawings" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 광학 계산에서 장치 배치도와 렌즈 도면을 그린다">?</button></p>
+<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_optics_drawings" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 광학 계산에서 장치 배치도와 렌즈 도면을 그린다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1337,7 +1337,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif"><img src="../thumbs/poc_crack_width_timeseries.jpg" alt="균열 성장: 이진화로 세면 속도를 2.5배로 잘못 본다" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif">균열 성장: 이진화로 세면 속도를 2.5배로 잘못 본다</a></div>
-<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens. <button type="button" class="vq" data-ask="poc_crack_width_timeseries" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 균열 성장: 이진화로 세면 속도를 2.5배로 잘못 본다">?</button></p>
+<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_crack_width_timeseries" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 균열 성장: 이진화로 세면 속도를 2.5배로 잘못 본다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1354,7 +1354,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><img src="../../articles/assets/poc/poc_laser_line_speckle_floor/story.en.gif" alt="레이저 광절단의 알갱이(스페클)가 높이 정밀도의 바닥을 정한다" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png">레이저 광절단의 알갱이(스페클)가 높이 정밀도의 바닥을 정한다</a></div>
-<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line. <button type="button" class="vq" data-ask="poc_laser_line_speckle_floor" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 레이저 광절단의 알갱이(스페클)가 높이 정밀도의 바닥을 정한다">?</button></p>
+<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_laser_line_speckle_floor" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 레이저 광절단의 알갱이(스페클)가 높이 정밀도의 바닥을 정한다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1371,7 +1371,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><img src="../../articles/assets/poc/poc_weld_bead_scan_angle/story.en.gif" alt="용접 비드 광절단: 각도를 올리면 언더컷이 자기 그림자에 가려진다" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png">용접 비드 광절단: 각도를 올리면 언더컷이 자기 그림자에 가려진다</a></div>
-<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely. <button type="button" class="vq" data-ask="poc_weld_bead_scan_angle" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 용접 비드 광절단: 각도를 올리면 언더컷이 자기 그림자에 가려진다">?</button></p>
+<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weld_bead_scan_angle" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 용접 비드 광절단: 각도를 올리면 언더컷이 자기 그림자에 가려진다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1388,7 +1388,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png"><img src="../thumbs/poc_glyph_typo_detection.jpg" alt="글자를 읽지 않고 표지판 오자를 찾아 고친다" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png">글자를 읽지 않고 표지판 오자를 찾아 고친다</a></div>
-<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text. <button type="button" class="vq" data-ask="poc_glyph_typo_detection" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 글자를 읽지 않고 표지판 오자를 찾아 고친다">?</button></p>
+<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_glyph_typo_detection" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 글자를 읽지 않고 표지판 오자를 찾아 고친다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1405,7 +1405,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><img src="../../articles/assets/poc/poc_weed_rice_ratio/story.en.gif" alt="드론 사진으로 논의 잡초벼 피도 판정" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png">드론 사진으로 논의 잡초벼 피도 판정</a></div>
-<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop. <button type="button" class="vq" data-ask="poc_weed_rice_ratio" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 드론 사진으로 논의 잡초벼 피도 판정">?</button></p>
+<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weed_rice_ratio" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 드론 사진으로 논의 잡초벼 피도 판정">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1422,7 +1422,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_strain_history/01_speckle.png"><img src="../thumbs/poc_strain_history.jpg" alt="영상 상관 변형률: 이웃 프레임끼리 비교해 더하면 오차가 31분의 1" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_strain_history/01_speckle.png">영상 상관 변형률: 이웃 프레임끼리 비교해 더하면 오차가 31분의 1</a></div>
-<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches. <button type="button" class="vq" data-ask="poc_strain_history" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 영상 상관 변형률: 이웃 프레임끼리 비교해 더하면 오차가 31분의 1">?</button></p>
+<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_strain_history" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 영상 상관 변형률: 이웃 프레임끼리 비교해 더하면 오차가 31분의 1">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1439,7 +1439,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="검사 장치 9종 PoC 실연" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">검사 장치 9종 PoC 실연</a></div>
-<p class="vbrief">9개의 PoC가 편광, 백색광 간섭계와 OCT에서 시작해 플래시·록인 열화상, dToF, 라이트 필드, SEM/TEM을 거쳐 실제 바닥의 결함으로 이어진다. <button type="button" class="vq" data-ask="inspection_poc_reel" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 검사 장치 9종 PoC 실연">?</button></p>
+<p class="vbrief">9개의 PoC가 편광, 백색광 간섭계와 OCT에서 시작해 플래시·록인 열화상, dToF, 라이트 필드, SEM/TEM을 거쳐 실제 바닥의 결함으로 이어진다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="inspection_poc_reel" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 검사 장치 9종 PoC 실연">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">YouTube에서 보기</a></p>
 <details markdown="1">
 <summary>자세히</summary>
@@ -1459,7 +1459,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><img src="../../articles/assets/poc/poc_caltab_chain_truth/story.en.gif" alt="원형 마크 보정판 전 과정: 잡음이 없어도 fx는 0.45 % 벗어나며, 그 바닥은 이진 무게중심이 정한다" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png">원형 마크 보정판 전 과정: 잡음이 없어도 fx는 0.45 % 벗어나며, 그 바닥은 이진 무게중심이 정한다</a></div>
-<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera. <button type="button" class="vq" data-ask="poc_caltab_chain_truth" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 원형 마크 보정판 전 과정: 잡음이 없어도 fx는 0.45 % 벗어나며, 그 바닥은 이진 무게중심이 정한다">?</button></p>
+<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_caltab_chain_truth" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 원형 마크 보정판 전 과정: 잡음이 없어도 fx는 0.45 % 벗어나며, 그 바닥은 이진 무게중심이 정한다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1476,7 +1476,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><img src="../../articles/assets/poc/poc_real_stereo_depth/story.en.gif" alt="실사 스테레오: 시차 탐색 폭이 모자라면 전경이 전부 틀린다" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png">실사 스테레오: 시차 탐색 폭이 모자라면 전경이 전부 틀린다</a></div>
-<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement. <button type="button" class="vq" data-ask="poc_real_stereo_depth" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실사 스테레오: 시차 탐색 폭이 모자라면 전경이 전부 틀린다">?</button></p>
+<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_stereo_depth" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실사 스테레오: 시차 탐색 폭이 모자라면 전경이 전부 틀린다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1493,7 +1493,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4"><img src="../thumbs/poc_stockpile_volume.jpg" alt="적치물 부피: 보이지 않는 바닥과 뒷면이 오차를 정한다" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4">적치물 부피: 보이지 않는 바닥과 뒷면이 오차를 정한다</a></div>
-<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume. <button type="button" class="vq" data-ask="poc_stockpile_volume" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 적치물 부피: 보이지 않는 바닥과 뒷면이 오차를 정한다">?</button></p>
+<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_stockpile_volume" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 적치물 부피: 보이지 않는 바닥과 뒷면이 오차를 정한다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1510,7 +1510,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/anatomical_hand_hero.png"><img src="../thumbs/anatomical_hand.jpg" alt="실제 해부학 메시로 조립한 손 골격" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/anatomical_hand_hero.png">실제 해부학 메시로 조립한 손 골격</a></div>
-<p class="vbrief">MyoSuite의 실제 해부학 유래 뼈 메시를 MJCF 트리로 조립하고 Fullseye render_beauty로 그린 예입니다. <button type="button" class="vq" data-ask="anatomical_hand" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실제 해부학 메시로 조립한 손 골격">?</button></p>
+<p class="vbrief">MyoSuite의 실제 해부학 유래 뼈 메시를 MJCF 트리로 조립하고 Fullseye render_beauty로 그린 예입니다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="anatomical_hand" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 실제 해부학 메시로 조립한 손 골격">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1527,7 +1527,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/science_dino_terrain.png"><img src="../thumbs/science_dino_three_views.jpg" alt="Triceratops 골격 표본을 세 가지로 보기" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/science_dino_terrain.png">Triceratops 골격 표본을 세 가지로 보기</a></div>
-<p class="vbrief">Triceratops 골격 표본의 실제 스캔을 X선 사진처럼 보기, 표고 지도, 실루엣에서 추출한 골격의 세 가지로 보여 줍니다. <button type="button" class="vq" data-ask="science_dino_three_views" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: Triceratops 골격 표본을 세 가지로 보기">?</button></p>
+<p class="vbrief">Triceratops 골격 표본의 실제 스캔을 X선 사진처럼 보기, 표고 지도, 실루엣에서 추출한 골격의 세 가지로 보여 줍니다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="science_dino_three_views" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: Triceratops 골격 표본을 세 가지로 보기">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1551,7 +1551,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><img src="../../articles/assets/poc/poc_weld_radiograph_porosity/story.en.gif" alt="용접 X선 영상의 기공: 고정 임계값은 덧살 가장자리까지 잡는다" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png">용접 X선 영상의 기공: 고정 임계값은 덧살 가장자리까지 잡는다</a></div>
-<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade. <button type="button" class="vq" data-ask="poc_weld_radiograph_porosity" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 용접 X선 영상의 기공: 고정 임계값은 덧살 가장자리까지 잡는다">?</button></p>
+<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weld_radiograph_porosity" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 용접 X선 영상의 기공: 고정 임계값은 덧살 가장자리까지 잡는다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1570,7 +1570,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png"><img src="../thumbs/poc_am_thermal_to_ct.jpg" alt="적층 제조품의 실제 CT로 아래 향한 면의 거칠기 측정" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png">적층 제조품의 실제 CT로 아래 향한 면의 거칠기 측정</a></div>
-<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices. <button type="button" class="vq" data-ask="poc_am_thermal_to_ct" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 적층 제조품의 실제 CT로 아래 향한 면의 거칠기 측정">?</button></p>
+<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_am_thermal_to_ct" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 적층 제조품의 실제 CT로 아래 향한 면의 거칠기 측정">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1589,7 +1589,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sem_tem_same_particle/02_same_specimen_sem_tem.png"><img src="../../articles/assets/poc/poc_sem_tem_same_particle/story.en.gif" alt="같은 입자도 SEM과 TEM에서 입경이 수 nm 다르다" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif">같은 입자도 SEM과 TEM에서 입경이 수 nm 다르다</a></div>
-<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image. <button type="button" class="vq" data-ask="poc_sem_tem_same_particle" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 같은 입자도 SEM과 TEM에서 입경이 수 nm 다르다">?</button></p>
+<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_sem_tem_same_particle" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 같은 입자도 SEM과 TEM에서 입경이 수 nm 다르다">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1608,7 +1608,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif"><img src="../thumbs/poc_pegsim_insertion.jpg" alt="손목 카메라로 구멍에 맞춰 페그 삽입(12 / 12 성공)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif">손목 카메라로 구멍에 맞춰 페그 삽입(12 / 12 성공)</a></div>
-<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg. <button type="button" class="vq" data-ask="poc_pegsim_insertion" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 손목 카메라로 구멍에 맞춰 페그 삽입(12 / 12 성공)">?</button></p>
+<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_pegsim_insertion" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 손목 카메라로 구멍에 맞춰 페그 삽입(12 / 12 성공)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1625,7 +1625,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Go2가 깊이로 디딤점을 골라 5단계 산길에 도전한다" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">Go2가 깊이로 디딤점을 골라 5단계 산길에 도전한다</a></div>
-<p class="vbrief">MuJoCo에서 Go2가 뒤로 갈수록 어려워지는 5단계 산길의 1~4단계를 지나지만, 5단계에서는 디딤점을 골라도 6가지 모두 넘어졌다. <button type="button" class="vq" data-ask="go2_trail_footholds" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: Go2가 깊이로 디딤점을 골라 5단계 산길에 도전한다">?</button></p>
+<p class="vbrief">MuJoCo에서 Go2가 뒤로 갈수록 어려워지는 5단계 산길의 1~4단계를 지나지만, 5단계에서는 디딤점을 골라도 6가지 모두 넘어졌다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="go2_trail_footholds" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: Go2가 깊이로 디딤점을 골라 5단계 산길에 도전한다">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">YouTube에서 보기</a></p>
 <details markdown="1">
 <summary>자세히</summary>
@@ -1645,7 +1645,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="G1이 지그재그 산길을 오른다" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">G1이 지그재그 산길을 오른다</a></div>
-<p class="vbrief">MuJoCo에서 G1이 머리의 깊이 카메라로 경사와 디딤점을 읽으며 공개 표고 데이터에 설계한 5 단계 지그재그 길을 오른다. <button type="button" class="vq" data-ask="g1_iroha_climb" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: G1이 지그재그 산길을 오른다">?</button></p>
+<p class="vbrief">MuJoCo에서 G1이 머리의 깊이 카메라로 경사와 디딤점을 읽으며 공개 표고 데이터에 설계한 5 단계 지그재그 길을 오른다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="g1_iroha_climb" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: G1이 지그재그 산길을 오른다">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">YouTube에서 보기</a></p>
 <details markdown="1">
 <summary>자세히</summary>
@@ -1665,7 +1665,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="안개 속 헤어핀(CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">안개 속 헤어핀(CARLA)</a></div>
-<p class="vbrief">Fullseye가 CARLA의 모의 카메라와 LiDAR를 읽고, 규칙으로 조향과 속도를 정해 안개 낀 산길을 오른다. <button type="button" class="vq" data-ask="carla_iroha_haze" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 안개 속 헤어핀(CARLA)">?</button></p>
+<p class="vbrief">Fullseye가 CARLA의 모의 카메라와 LiDAR를 읽고, 규칙으로 조향과 속도를 정해 안개 낀 산길을 오른다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="carla_iroha_haze" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 안개 속 헤어핀(CARLA)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">YouTube에서 보기</a></p>
 <details markdown="1">
 <summary>자세히</summary>
@@ -1683,7 +1683,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="부품을 더하기 전과 후(운전의 9 장)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">부품을 더하기 전과 후(운전의 9 장)</a></div>
-<p class="vbrief">Fullseye의 운전 부품(모두 규칙 기반)을 2026-09-28부터 2026-11-05까지 어떤 장면에서 더했는지를 시간순 9 장으로 정리한 장편 영상의 발췌. <button type="button" class="vq" data-ask="driving_evolution" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 부품을 더하기 전과 후(운전의 9 장)">?</button></p>
+<p class="vbrief">Fullseye의 운전 부품(모두 규칙 기반)을 2026-09-28부터 2026-11-05까지 어떤 장면에서 더했는지를 시간순 9 장으로 정리한 장편 영상의 발췌.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="driving_evolution" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 부품을 더하기 전과 후(운전의 9 장)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">YouTube에서 보기</a></p>
 <details markdown="1">
 <summary>자세히</summary>
@@ -1701,7 +1701,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="긴자의 차량 카메라로 신호·차량·거리 읽기(CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">긴자의 차량 카메라로 신호·차량·거리 읽기(CARLA)</a></div>
-<p class="vbrief">CARLA 속 긴자 주오도리를 달리는 차의 카메라 영상과 깊이만으로 Fullseye가 신호등 색·차량·거리를 읽는다. <button type="button" class="vq" data-ask="carla_ginza_perception" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 긴자의 차량 카메라로 신호·차량·거리 읽기(CARLA)">?</button></p>
+<p class="vbrief">CARLA 속 긴자 주오도리를 달리는 차의 카메라 영상과 깊이만으로 Fullseye가 신호등 색·차량·거리를 읽는다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="carla_ginza_perception" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 긴자의 차량 카메라로 신호·차량·거리 읽기(CARLA)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">YouTube에서 보기</a></p>
 <details markdown="1">
 <summary>자세히</summary>
@@ -1721,7 +1721,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/media/evis_bean_track_fullseye.mp4"><img src="../thumbs/evis_bean_track.jpg" alt="젓가락 끝 카메라로 콩을 놓치지 않고 추적(시뮬레이터)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_bean_track_fullseye.mp4">젓가락 끝 카메라로 콩을 놓치지 않고 추적(시뮬레이터)</a></div>
-<p class="vbrief">시뮬레이터에서 젓가락 끝에 단 카메라 영상으로 Fullseye가 콩을 놓치지 않고 추적한다. <button type="button" class="vq" data-ask="evis_bean_track" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 젓가락 끝 카메라로 콩을 놓치지 않고 추적(시뮬레이터)">?</button></p>
+<p class="vbrief">시뮬레이터에서 젓가락 끝에 단 카메라 영상으로 Fullseye가 콩을 놓치지 않고 추적한다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="evis_bean_track" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 젓가락 끝 카메라로 콩을 놓치지 않고 추적(시뮬레이터)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1738,7 +1738,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 <a class="vcard-media" href="../../articles/assets/media/evis_stereo_fullseye.mp4"><img src="../thumbs/evis_stereo_depth.jpg" alt="양안 스테레오로 콩까지 거리 측정(시뮬레이터)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_stereo_fullseye.mp4">양안 스테레오로 콩까지 거리 측정(시뮬레이터)</a></div>
-<p class="vbrief">시뮬레이터 속 근골격 휴머노이드가 자기 두 눈의 카메라로 젓가락 끝 콩까지의 거리를 잰다. <button type="button" class="vq" data-ask="evis_stereo_depth" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 양안 스테레오로 콩까지 거리 측정(시뮬레이터)">?</button></p>
+<p class="vbrief">시뮬레이터 속 근골격 휴머노이드가 자기 두 눈의 카메라로 젓가락 끝 콩까지의 거리를 잰다.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="evis_stereo_depth" title="이 전시를 AI에게 묻기" aria-label="이 전시를 AI에게 묻기: 양안 스테레오로 콩까지 거리 측정(시뮬레이터)">?</button></span></p>
 <details markdown="1">
 <summary>자세히</summary>
 
@@ -1773,9 +1773,11 @@ body{padding-bottom:72px}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
 .vask-p .vask-e{color:#9a6700}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
-.vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
+.vq{position:relative;display:none;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
 .vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
 .vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+@media screen{.vjs .vq{display:inline-block}}
+.vqw{white-space:nowrap}
 .vcell{position:relative}
 .vcell>.vq{position:absolute;left:5px;top:5px;margin:0;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
 .vcell>.vq::after{left:-5px;top:-5px;right:-11px;bottom:-11px}
@@ -1802,6 +1804,9 @@ body{padding-bottom:72px}
 (function () {
   var box = document.getElementById("vask");
   if (!box) { return; }
+  // The small "?" buttons (button.vq) do nothing without this script, so the style hides them until it runs.
+  var root = document.documentElement;
+  if (root && root.classList) { root.classList.add("vjs"); }
   var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
   var go = document.getElementById("vask-go"), lead = document.getElementById("vask-lead");
   var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
@@ -1953,11 +1958,14 @@ body{padding-bottom:72px}
     // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
     var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
     opener = from || null;
+    // A question written for another exhibit (or for this page) is not about this one: start empty.
+    // Kept: text written with nothing chosen (a problem first, then the exhibit), and text for the same exhibit opened again.
+    if (poc && poc.id !== id) { q.value = ""; }
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
-      p.note = s.split("\n---\n")[0].trim();
+      p.note = s.split(/\r?\n---\r?\n/)[0].trim();
       p.loading = false;
       if (!p.named) {
         // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back

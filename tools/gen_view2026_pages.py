@@ -1401,9 +1401,11 @@ body{padding-bottom:72px}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
 .vask-p .vask-e{color:#9a6700}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
-.vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
+.vq{position:relative;display:none;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
 .vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
 .vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+@media screen{.vjs .vq{display:inline-block}}
+.vqw{white-space:nowrap}
 .vcell{position:relative}
 .vcell>.vq{position:absolute;left:5px;top:5px;margin:0;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
 .vcell>.vq::after{left:-5px;top:-5px;right:-11px;bottom:-11px}
@@ -1413,6 +1415,9 @@ ASK_SCRIPT = """<script>
 (function () {
   var box = document.getElementById("vask");
   if (!box) { return; }
+  // The small "?" buttons (button.vq) do nothing without this script, so the style hides them until it runs.
+  var root = document.documentElement;
+  if (root && root.classList) { root.classList.add("vjs"); }
   var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
   var go = document.getElementById("vask-go"), lead = document.getElementById("vask-lead");
   var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
@@ -1564,11 +1569,14 @@ ASK_SCRIPT = """<script>
     // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
     var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
     opener = from || null;
+    // A question written for another exhibit (or for this page) is not about this one: start empty.
+    // Kept: text written with nothing chosen (a problem first, then the exhibit), and text for the same exhibit opened again.
+    if (poc && poc.id !== id) { q.value = ""; }
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
-      p.note = s.split("\\n---\\n")[0].trim();
+      p.note = s.split(/\\r?\\n---\\r?\\n/)[0].trim();
       p.loading = false;
       if (!p.named) {
         // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back
@@ -1873,11 +1881,23 @@ def ask_capability_index(lang: str) -> str:
     return "\n".join(out) + "\n"
 
 
-def _ask_button(e: dict, lang: str) -> str:
-    """説明文の横の小さな「?」。押すと右下の欄が、この展示を選んだ状態で開く。 / The small per-exhibit "?" button."""
+def _ask_button_bare(e: dict, lang: str) -> str:
+    """小さな「?」のボタンそのもの。押すと右下の欄が、この展示を選んだ状態で開く。絵の角に重ねる所(一覧のタイル・動画)はこれ。
+    / The small per-exhibit "?" button alone (used on the corner of a picture)."""
     name = "%s: %s" % (ASK_POC_TEXT[lang]["btn"], e["label"][lang])
-    return ' <button type="button" class="vq" data-ask="%s" title="%s" aria-label="%s">?</button>' % (
+    return '<button type="button" class="vq" data-ask="%s" title="%s" aria-label="%s">?</button>' % (
         e["id"], _attr(ASK_POC_TEXT[lang]["btn"]), _attr(name))
+
+
+#: 文の末尾の「?」を、直前の文字と同じ行に留める包み(改行しない空白 + 「?」を ``white-space:nowrap`` の span に入れる)。
+#: 素の半角空白や ``&nbsp;`` だけでは、Chrome は「?」の前で行を折る(2026-12-02 実測: 幅 360 の日本語の表紙で 35 個中 6 個が
+#: 行頭に孤立。``&nbsp;`` だけでも幅 150〜420 px の掃引で 35/271 が孤立。この包みで 0)。``vqw`` の様式は ``ASK_STYLE``。
+ASK_GLUE = '<span class="vqw">&nbsp;%s</span>'
+
+
+def _ask_button(e: dict, lang: str) -> str:
+    """説明文の横の小さな「?」(文の末尾に付ける形。「?」だけが次の行の先頭に落ちない)。 / The inline per-exhibit "?"."""
+    return ASK_GLUE % _ask_button_bare(e, lang)
 
 
 def _attr(text: str) -> str:
@@ -2125,7 +2145,7 @@ def _youtube_block(d: dict, lang: str, up: str, docs: str, ledger: dict, asked=f
         out.append('<div class="vcell"><a class="vyt-link" href="%s" target="_blank" rel="noopener">%s<b>&#9654;</b>'
                    '<span>%s<br><small>%s · %s</small></span></a>%s</div>' %
                    (row["url"], image, title, _duration(row["duration_seconds"]), watch,
-                    _ask_button(e, lang).strip() if e["id"] in asked else ""))
+                    _ask_button_bare(e, lang) if e["id"] in asked else ""))
     out += ["</div>", "", '<p><a href="%s" target="_blank" rel="noopener">%s</a></p>' %
             (ledger["channel_url"], channel), ""]
     return out
@@ -2463,7 +2483,7 @@ def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all
                          % (_tile_anchor(e["id"]), media(e),
                             _representative_img(d, e, lang, up, docs, 200, True, still_only=True),
                             mark, lab, _sa_small(e, lang),
-                            _ask_button(e, lang).strip() if e["id"] in asked else ""))
+                            _ask_button_bare(e, lang) if e["id"] in asked else ""))
         out += ['<details class="vall" open><summary><b>%s</b> (%d)</summary>' % (g["name"][lang], len(rows)),
                 '<div class="vg vs">'] + cells + ["</div>", "</details>", ""]
     return out + ["</section>", ""]

@@ -365,8 +365,8 @@ def test_the_poc_series_is_a_collapsible_list_with_a_picture_per_poc(lang):
     item = re.compile(r'<li><a href="https://github\.com/furuse-kazufumi/fullseye/blob/master/examples/(poc_[a-z0-9_]+)\.py">'
                       r'(<img src="view2026/thumbs/all/\1\.jpg" alt="" width="64" height="64" loading="lazy"> )?'
                       r'<code>\1</code></a> ([^<]+?)(?: <em>\(ja\)</em>)?'
-                      r'( <a class="vqa" href="([^"]+)" title="([^"]*)" aria-label="([^"]*)">'
-                      r'<img src="assets/img/ask\.svg" alt="\?" width="20" height="20"></a>)?</li>')
+                      r'(<span class="vqw">&nbsp;<a class="vqa" href="([^"]+)" title="([^"]*)" aria-label="([^"]*)">'
+                      r'<img src="assets/img/ask\.svg" alt="\?" width="20" height="20"></a></span>)?</li>')
     seen, with_note, got_groups = [], 0, []
     for label, n, body in groups:
         lines = body.split("\n")
@@ -378,7 +378,8 @@ def test_the_poc_series_is_a_collapsible_list_with_a_picture_per_poc(lang):
             pid, img, name, ask = m.group(1), bool(m.group(2)), m.group(3), bool(m.group(4))
             has = all((VIEW / "ask" / ("%s.%s.txt" % (pid, x))).is_file() for x in ("ja", "en"))
             assert ask == has, "%s: 説明のテキストの有無と「?」のリンクが合わない" % pid
-            assert img == has, "%s: 絵は、説明の在る PoC にだけ添える" % pid
+            # 絵は在れば添える(説明の無い PoC も。絵が無いと行頭がそろわない —— 2026-12-02、review_view6 #14)
+            assert img == (VIEW / "thumbs" / "all" / (pid + ".jpg")).is_file(), "%s: 在る絵が添えられていない" % pid
             assert has == (pid in group_of), "%s: 説明のテキストの有無と、ViEW の公開の一覧に在るかどうかが食い違う(生成器は説明の有無で分類を決める)" % pid
             if img:
                 assert (VIEW / "thumbs" / "all" / (pid + ".jpg")).is_file(), pid
