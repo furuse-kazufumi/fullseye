@@ -465,27 +465,27 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a id="viewers-more"></a>
 ## 亲手试试(其他)
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_lidar_terrain_change.html?lang=zh"><img src="../thumbs/poc_lidar_terrain_change.jpg" alt="LiDAR 地形变化" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_lidar_terrain_change.html?lang=zh">LiDAR 地形变化</a></div><p>朴素相减会让没有变化的整个地块看起来下沉了 0.183 m。校正之后,只剩下真正的变化。 <button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: LiDAR 地形变化">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_lidar_terrain_change.html?lang=zh"><img src="../thumbs/poc_lidar_terrain_change.jpg" alt="LiDAR 地形变化" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_lidar_terrain_change.html?lang=zh">LiDAR 地形变化</a></div><p>朴素相减会让没有变化的整个地块看起来下沉了 0.183 m。校正之后,只剩下真正的变化。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: LiDAR 地形变化">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_template_tracking.html?lang=zh"><img src="../thumbs/all/poc_template_tracking.jpg" alt="模板跟踪" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_template_tracking.html?lang=zh">模板跟踪</a></div><p>即使已经切换到相似的另一个物体,跟踪器仍然报告“找到了”。 <button type="button" class="vq" data-ask="poc_template_tracking" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 模板跟踪">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_template_tracking.html?lang=zh"><img src="../thumbs/all/poc_template_tracking.jpg" alt="模板跟踪" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_template_tracking.html?lang=zh">模板跟踪</a></div><p>即使已经切换到相似的另一个物体,跟踪器仍然报告“找到了”。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_template_tracking" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 模板跟踪">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_thermography_ndt.html?lang=zh"><img src="../thumbs/all/poc_thermography_ndt.jpg" alt="脉冲热成像的深度估计" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_thermography_ndt.html?lang=zh">脉冲热成像的深度估计</a></div><p>只把拟合的时间窗从 25 秒缩到 4 秒,8 个小缺陷深度误差的最差值就从 +612 % 缩小到 −14 %。问题出在窗口的选择,而不是物理。 <button type="button" class="vq" data-ask="poc_thermography_ndt" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 脉冲热成像的深度估计">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_thermography_ndt.html?lang=zh"><img src="../thumbs/all/poc_thermography_ndt.jpg" alt="脉冲热成像的深度估计" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_thermography_ndt.html?lang=zh">脉冲热成像的深度估计</a></div><p>只把拟合的时间窗从 25 秒缩到 4 秒,8 个小缺陷深度误差的最差值就从 +612 % 缩小到 −14 %。问题出在窗口的选择,而不是物理。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_thermography_ndt" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 脉冲热成像的深度估计">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_grating_interferometry.html?lang=zh"><img src="../thumbs/all/poc_grating_interferometry.jpg" alt="塔尔博特地毯与光栅 X 射线像" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_grating_interferometry.html?lang=zh">塔尔博特地毯与光栅 X 射线像</a></div><p>在吸收像中裂纹的对比噪声比只有 1.34,在暗场像中升到 13.5,转动光栅还能读出纤维的方向。 <button type="button" class="vq" data-ask="poc_grating_interferometry" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 塔尔博特地毯与光栅 X 射线像">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_grating_interferometry.html?lang=zh"><img src="../thumbs/all/poc_grating_interferometry.jpg" alt="塔尔博特地毯与光栅 X 射线像" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_grating_interferometry.html?lang=zh">塔尔博特地毯与光栅 X 射线像</a></div><p>在吸收像中裂纹的对比噪声比只有 1.34,在暗场像中升到 13.5,转动光栅还能读出纤维的方向。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_grating_interferometry" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 塔尔博特地毯与光栅 X 射线像">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_phase_measuring_deflectometry.html?lang=zh"><img src="../thumbs/poc_phase_measuring_deflectometry.jpg" alt="用条纹镜像看微米级凹坑" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_phase_measuring_deflectometry.html?lang=zh">用条纹镜像看微米级凹坑</a></div><p>照片中的信号只有噪声的 0.17 倍,什么也看不见;而由条纹镜像做出的曲率图中,深 1 µm 的凹坑高出噪声 57 倍。 <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用条纹镜像看微米级凹坑">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_phase_measuring_deflectometry.html?lang=zh"><img src="../thumbs/poc_phase_measuring_deflectometry.jpg" alt="用条纹镜像看微米级凹坑" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_phase_measuring_deflectometry.html?lang=zh">用条纹镜像看微米级凹坑</a></div><p>照片中的信号只有噪声的 0.17 倍,什么也看不见;而由条纹镜像做出的曲率图中,深 1 µm 的凹坑高出噪声 57 倍。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用条纹镜像看微米级凹坑">?</button></span></p></div></div>
 
 <div class="vc vv"><a class="vvi" href="../viewers/poc_asteroid_curvature.html?lang=zh"><img src="../thumbs/poc_asteroid_curvature.jpg" alt="小行星表面的弯曲程度" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_asteroid_curvature.html?lang=zh">小行星表面的弯曲程度</a></div><p>由真实小行星的点云算出曲率,用颜色看山脊和巨石边缘。先在答案已知的球面上验证了方法。</p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_focus_stacking.html?lang=zh"><img src="../thumbs/poc_focus_stacking.jpg" alt="景深合成" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_focus_stacking.html?lang=zh">景深合成</a></div><p>提高光圈值，景深合成图像越接近真实纹理 <button type="button" class="vq" data-ask="poc_focus_stacking" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 景深合成">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_focus_stacking.html?lang=zh"><img src="../thumbs/poc_focus_stacking.jpg" alt="景深合成" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_focus_stacking.html?lang=zh">景深合成</a></div><p>提高光圈值，景深合成图像越接近真实纹理<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_focus_stacking" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 景深合成">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_interferometry_step.html?lang=zh"><img src="../thumbs/poc_interferometry_step.jpg" alt="白光干涉台阶" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_interferometry_step.html?lang=zh">白光干涉台阶</a></div><p>噪声增大时，白光干涉的台阶误差扩大 <button type="button" class="vq" data-ask="poc_interferometry_step" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 白光干涉台阶">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_interferometry_step.html?lang=zh"><img src="../thumbs/poc_interferometry_step.jpg" alt="白光干涉台阶" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_interferometry_step.html?lang=zh">白光干涉台阶</a></div><p>噪声增大时，白光干涉的台阶误差扩大<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_interferometry_step" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 白光干涉台阶">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_compound_eye.html?lang=zh"><img src="../thumbs/poc_compound_eye.jpg" alt="苍蝇复眼" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_compound_eye.html?lang=zh">苍蝇复眼</a></div><p>提高每视点信噪比，复眼图像越接近无噪声图像 <button type="button" class="vq" data-ask="poc_compound_eye" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 苍蝇复眼">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_compound_eye.html?lang=zh"><img src="../thumbs/poc_compound_eye.jpg" alt="苍蝇复眼" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_compound_eye.html?lang=zh">苍蝇复眼</a></div><p>提高每视点信噪比，复眼图像越接近无噪声图像<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_compound_eye" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 苍蝇复眼">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_ct_void_morphology.html?lang=zh"><img src="../thumbs/poc_ct_void_morphology.jpg" alt="接合层空洞" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_ct_void_morphology.html?lang=zh">接合层空洞</a></div><p>提高阈值会扩大空洞分割并增加体积分数 <button type="button" class="vq" data-ask="poc_ct_void_morphology" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 接合层空洞">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_ct_void_morphology.html?lang=zh"><img src="../thumbs/poc_ct_void_morphology.jpg" alt="接合层空洞" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_ct_void_morphology.html?lang=zh">接合层空洞</a></div><p>提高阈值会扩大空洞分割并增加体积分数<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ct_void_morphology" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 接合层空洞">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_active_contours.html?lang=zh"><img src="../thumbs/poc_active_contours.jpg" alt="主动轮廓" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_active_contours.html?lang=zh">主动轮廓</a></div><p>迭代越多，GVF 轮廓越接近最终形状 <button type="button" class="vq" data-ask="poc_active_contours" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 主动轮廓">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_active_contours.html?lang=zh"><img src="../thumbs/poc_active_contours.jpg" alt="主动轮廓" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_active_contours.html?lang=zh">主动轮廓</a></div><p>迭代越多，GVF 轮廓越接近最终形状<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_active_contours" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 主动轮廓">?</button></span></p></div></div>
 
 <a id="exhibit-details"></a>
 ## 本页展品的详情(全文)
@@ -497,7 +497,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><img src="../../articles/assets/poc/poc_industrial_oct/story.en.gif" alt="不切割测量涂层厚度(工业 OCT)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png">不切割测量涂层厚度(工业 OCT)</a></div>
-<p class="vbrief">无需切割即可从深度方向观察油漆和薄膜层。 <button type="button" class="vq" data-ask="poc_industrial_oct" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 不切割测量涂层厚度(工业 OCT)">?</button></p>
+<p class="vbrief">无需切割即可从深度方向观察油漆和薄膜层。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_industrial_oct" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 不切割测量涂层厚度(工业 OCT)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -516,7 +516,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><img src="../../articles/assets/poc/poc_phase_measuring_deflectometry/story.en.gif" alt="漫射照明照片中不可见的凹痕出现在条纹镜像中(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png">漫射照明照片中不可见的凹痕出现在条纹镜像中(合成)</a></div>
-<p class="vbrief">光泽漆面上很浅的凹痕在漫射光照片中几乎看不见。 <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 漫射照明照片中不可见的凹痕出现在条纹镜像中(合成)">?</button></p>
+<p class="vbrief">光泽漆面上很浅的凹痕在漫射光照片中几乎看不见。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 漫射照明照片中不可见的凹痕出现在条纹镜像中(合成)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -533,7 +533,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><img src="../../articles/assets/poc/poc_thin_film_reflectometry/story.en.gif" alt="从显微照片颜色读取氧化层厚度" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png">从显微照片颜色读取氧化层厚度</a></div>
-<p class="vbrief">硅上氧化层的厚度可从反射光中的干涉条纹和颜色读取。 <button type="button" class="vq" data-ask="poc_thin_film_reflectometry" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 从显微照片颜色读取氧化层厚度">?</button></p>
+<p class="vbrief">硅上氧化层的厚度可从反射光中的干涉条纹和颜色读取。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_thin_film_reflectometry" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 从显微照片颜色读取氧化层厚度">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -550,7 +550,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_registration_basin/07_real_scan_still.png"><img src="../../articles/assets/poc/poc_registration_basin/story.en.gif" alt="真实深度下 ICP 收敛域变窄" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4">真实深度下 ICP 收敛域变窄</a></div>
-<p class="vbrief">在一个实测零件和一个合成支架上，我们测试了配准能从多远的初始位置回到同一终点。 <button type="button" class="vq" data-ask="poc_registration_basin" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 真实深度下 ICP 收敛域变窄">?</button></p>
+<p class="vbrief">在一个实测零件和一个合成支架上，我们测试了配准能从多远的初始位置回到同一终点。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_registration_basin" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 真实深度下 ICP 收敛域变窄">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -569,7 +569,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_hyperspectral_foreign_matter/01_real_polymer_flakes.png"><img src="../../articles/assets/poc/poc_hyperspectral_foreign_matter/story.en.gif" alt="用近红外光谱成像寻找猪五花肉上的异物" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png">用近红外光谱成像寻找猪五花肉上的异物</a></div>
-<p class="vbrief">公开的真实图像被用作近红外光谱数据，对猪五花肉上的碎屑分类。 <button type="button" class="vq" data-ask="poc_hyperspectral_foreign_matter" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用近红外光谱成像寻找猪五花肉上的异物">?</button></p>
+<p class="vbrief">公开的真实图像被用作近红外光谱数据，对猪五花肉上的碎屑分类。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_hyperspectral_foreign_matter" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用近红外光谱成像寻找猪五花肉上的异物">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -588,7 +588,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_cad_scan_deviation/01_scene.png"><img src="../../articles/assets/poc/poc_cad_scan_deviation/story.en.gif" alt="对齐方式决定零件何处看似超差：CAD 与扫描(合成)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif">对齐方式决定零件何处看似超差：CAD 与扫描(合成)</a></div>
-<p class="vbrief">将扫描与设计对齐会吸收一部分偏差，并移动看似超差的位置。 <button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 对齐方式决定零件何处看似超差：CAD 与扫描(合成)">?</button></p>
+<p class="vbrief">将扫描与设计对齐会吸收一部分偏差，并移动看似超差的位置。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 对齐方式决定零件何处看似超差：CAD 与扫描(合成)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -605,7 +605,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><img src="../../articles/assets/poc/poc_fourier_ptychography/story.en.gif" alt="4 倍物镜达到单色平行光照明下 20 倍物镜的分辨率(傅里叶叠层成像,合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png">4 倍物镜达到单色平行光照明下 20 倍物镜的分辨率(傅里叶叠层成像,合成)</a></div>
-<p class="vbrief">低倍物镜视野宽，但会漏掉精细细节。 <button type="button" class="vq" data-ask="poc_fourier_ptychography" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 4 倍物镜达到单色平行光照明下 20 倍物镜的分辨率(傅里叶叠层成像,合成)">?</button></p>
+<p class="vbrief">低倍物镜视野宽，但会漏掉精细细节。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_fourier_ptychography" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 4 倍物镜达到单色平行光照明下 20 倍物镜的分辨率(傅里叶叠层成像,合成)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -622,7 +622,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_itof_multifreq/01_warehouse_unwrap.png"><img src="../../articles/assets/poc/poc_itof_multifreq/story.en.gif" alt="间接 ToF 深度在何处失效(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png">间接 ToF 深度在何处失效(合成)</a></div>
-<p class="vbrief">间接 ToF 相机根据调制光的相位延迟测量距离。 <button type="button" class="vq" data-ask="poc_itof_multifreq" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 间接 ToF 深度在何处失效(合成)">?</button></p>
+<p class="vbrief">间接 ToF 相机根据调制光的相位延迟测量距离。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_itof_multifreq" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 间接 ToF 深度在何处失效(合成)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -639,7 +639,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><img src="../../articles/assets/poc/poc_telecentric_metrology/story.en.gif" alt="在公开远心图像上测得的放大率与论文值在其自身离散范围内一致" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png">在公开远心图像上测得的放大率与论文值在其自身离散范围内一致</a></div>
-<p class="vbrief">在一幅图像中，通过普通镜头观察有台阶的零件时，越近的部分看起来越大。 <button type="button" class="vq" data-ask="poc_telecentric_metrology" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 在公开远心图像上测得的放大率与论文值在其自身离散范围内一致">?</button></p>
+<p class="vbrief">在一幅图像中，通过普通镜头观察有台阶的零件时，越近的部分看起来越大。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_telecentric_metrology" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 在公开远心图像上测得的放大率与论文值在其自身离散范围内一致">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -656,7 +656,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><img src="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/story.en.gif" alt="虚拟 SEM：图像随电压变化(模型按实测背散射评分)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png">虚拟 SEM：图像随电压变化(模型按实测背散射评分)</a></div>
-<p class="vbrief">SEM 图像不是表面的照片，而是电子在固体中散射后逸出的计数。 <button type="button" class="vq" data-ask="poc_virtual_sem_kv_cd_bse" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 虚拟 SEM：图像随电压变化(模型按实测背散射评分)">?</button></p>
+<p class="vbrief">SEM 图像不是表面的照片，而是电子在固体中散射后逸出的计数。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_virtual_sem_kv_cd_bse" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 虚拟 SEM：图像随电压变化(模型按实测背散射评分)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -673,7 +673,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><img src="../../articles/assets/poc/poc_real_tum_rgbd_slam/story.en.gif" alt="在公开 RGB-D 数据上评估逐帧对齐：误差为恒速猜测的 0.45-0.82 倍，取决于各分割选择的异常值裁剪(一个 32 帧序列)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png">在公开 RGB-D 数据上评估逐帧对齐：误差为恒速猜测的 0.45-0.82 倍，取决于各分割选择的异常值裁剪(一个 32 帧序列)</a></div>
-<p class="vbrief">在一段公开的桌面深度序列上，逐帧对齐与动作捕捉真值进行了核对。 <button type="button" class="vq" data-ask="poc_real_tum_rgbd_slam" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 在公开 RGB-D 数据上评估逐帧对齐：误差为恒速猜测的 0.45-0.82 倍，取决于各分割选择的异常值裁剪(一个 32 帧序列)">?</button></p>
+<p class="vbrief">在一段公开的桌面深度序列上，逐帧对齐与动作捕捉真值进行了核对。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_tum_rgbd_slam" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 在公开 RGB-D 数据上评估逐帧对齐：误差为恒速猜测的 0.45-0.82 倍，取决于各分割选择的异常值裁剪(一个 32 帧序列)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -690,7 +690,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_good_sample_variation_model/01_band_width_alignment.png"><img src="../../articles/assets/poc/poc_good_sample_variation_model/story.en.gif" alt="用良品波动找缺陷:实拍图像上守不住宣称的误检率" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png">用良品波动找缺陷:实拍图像上守不住宣称的误检率</a></div>
-<p class="vbrief">一种经典检测方法从良品学习通常的逐像素波动，并标记超出范围的部分。 <button type="button" class="vq" data-ask="poc_good_sample_variation_model" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用良品波动找缺陷:实拍图像上守不住宣称的误检率">?</button></p>
+<p class="vbrief">一种经典检测方法从良品学习通常的逐像素波动，并标记超出范围的部分。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_good_sample_variation_model" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用良品波动找缺陷:实拍图像上守不住宣称的误检率">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -707,7 +707,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><img src="../../articles/assets/poc/poc_real_walnut_cbct/story.en.gif" alt="实测 CT：忽略垂直偏移会重建出不同切片，只有外部参考才能揭示错误" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png">实测 CT：忽略垂直偏移会重建出不同切片，只有外部参考才能揭示错误</a></div>
-<p class="vbrief">一个核桃经真实锥束扫描，并用 FDK 和迭代方法重建。 <button type="button" class="vq" data-ask="poc_real_walnut_cbct" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 实测 CT：忽略垂直偏移会重建出不同切片，只有外部参考才能揭示错误">?</button></p>
+<p class="vbrief">一个核桃经真实锥束扫描，并用 FDK 和迭代方法重建。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_walnut_cbct" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 实测 CT：忽略垂直偏移会重建出不同切片，只有外部参考才能揭示错误">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -726,7 +726,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><img src="../../articles/assets/poc/poc_bottle_pattern_inverse/story.en.gif" alt="从背景条纹反推玻璃瓶(模拟)：共享假设下的恢复与不可分离量" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png">从背景条纹反推玻璃瓶(模拟)：共享假设下的恢复与不可分离量</a></div>
-<p class="vbrief">透明瓶会扭曲其后的条纹。 <button type="button" class="vq" data-ask="poc_bottle_pattern_inverse" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 从背景条纹反推玻璃瓶(模拟)：共享假设下的恢复与不可分离量">?</button></p>
+<p class="vbrief">透明瓶会扭曲其后的条纹。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_bottle_pattern_inverse" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 从背景条纹反推玻璃瓶(模拟)：共享假设下的恢复与不可分离量">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -743,7 +743,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><img src="../../articles/assets/poc/poc_ai_built_inspection_scored/story.en.gif" alt="AI 组装检测并在公开真实数据上评分(本地 LLM 在 60 次运行中有 5 次为裂纹构建出优于随机的检测，对蜡烛污渍则一次也没有)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png">AI 组装检测并在公开真实数据上评分(本地 LLM 在 60 次运行中有 5 次为裂纹构建出优于随机的检测，对蜡烛污渍则一次也没有)</a></div>
-<p class="vbrief">一个本地 LLM 接收文字任务，仅通过 MCP 构建检测流程，并在公开真实图像上评分。 <button type="button" class="vq" data-ask="poc_ai_built_inspection_scored" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: AI 组装检测并在公开真实数据上评分(本地 LLM 在 60 次运行中有 5 次为裂纹构建出优于随机的检测，对蜡烛污渍则一次也没有)">?</button></p>
+<p class="vbrief">一个本地 LLM 接收文字任务，仅通过 MCP 构建检测流程，并在公开真实图像上评分。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ai_built_inspection_scored" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: AI 组装检测并在公开真实数据上评分(本地 LLM 在 60 次运行中有 5 次为裂纹构建出优于随机的检测，对蜡烛污渍则一次也没有)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -762,7 +762,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><img src="../../articles/assets/poc/poc_3d_sensor_modalities/story.en.gif" alt="在一个零件上模拟五种 3-D 传感方法：各方法因材料而失效之处" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png">在一个零件上模拟五种 3-D 传感方法：各方法因材料而失效之处</a></div>
-<p class="vbrief">在此模拟中，数种深度传感方法的模型测量同一零件的哑光、亮面金属、半透明和黑色材质版本。 <button type="button" class="vq" data-ask="poc_3d_sensor_modalities" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 在一个零件上模拟五种 3-D 传感方法：各方法因材料而失效之处">?</button></p>
+<p class="vbrief">在此模拟中，数种深度传感方法的模型测量同一零件的哑光、亮面金属、半透明和黑色材质版本。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_3d_sensor_modalities" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 在一个零件上模拟五种 3-D 传感方法：各方法因材料而失效之处">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -779,7 +779,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_photoelasticity/01_polariscope.png"><img src="../../articles/assets/poc/poc_photoelasticity/story.en.gif" alt="受压圆盘中的应力显示为条纹(光弹性，合成)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4">受压圆盘中的应力显示为条纹(光弹性，合成)</a></div>
-<p class="vbrief">通过偏振片观察时，受载透明塑料的内部应力显示为条纹。 <button type="button" class="vq" data-ask="poc_photoelasticity" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 受压圆盘中的应力显示为条纹(光弹性，合成)">?</button></p>
+<p class="vbrief">通过偏振片观察时，受载透明塑料的内部应力显示为条纹。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_photoelasticity" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 受压圆盘中的应力显示为条纹(光弹性，合成)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -798,7 +798,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><img src="../../articles/assets/poc/poc_equipment_selection_map/story.en.gif" alt="设备图谱：同一缺陷在 60 组光源、相机和镜头中的表现(合成测试)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png">设备图谱：同一缺陷在 60 组光源、相机和镜头中的表现(合成测试)</a></div>
-<p class="vbrief">我们用同一缺陷预先测试了外观检测设备。 <button type="button" class="vq" data-ask="poc_equipment_selection_map" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 设备图谱：同一缺陷在 60 组光源、相机和镜头中的表现(合成测试)">?</button></p>
+<p class="vbrief">我们用同一缺陷预先测试了外观检测设备。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_equipment_selection_map" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 设备图谱：同一缺陷在 60 组光源、相机和镜头中的表现(合成测试)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -817,7 +817,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><img src="../../articles/assets/poc/poc_real_stereo_multiscanline/story.en.gif" alt="用真实立体像对求视差、曲面与圆的位姿" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png">用真实立体像对求视差、曲面与圆的位姿</a></div>
-<p class="vbrief">使用一对真实立体图像，我们计算视差、距离、表面甚至圆的位姿。 <button type="button" class="vq" data-ask="poc_real_stereo_multiscanline" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用真实立体像对求视差、曲面与圆的位姿">?</button></p>
+<p class="vbrief">使用一对真实立体图像，我们计算视差、距离、表面甚至圆的位姿。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_stereo_multiscanline" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用真实立体像对求视差、曲面与圆的位姿">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -834,7 +834,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_polarization_specular/01_raw_polarizer_mosaic.png"><img src="../../articles/assets/poc/poc_polarization_specular/story.en.gif" alt="偏振可消除 90 % 的薄膜反光,此照明下一片固定偏振滤镜就够(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png">偏振可消除 90 % 的薄膜反光,此照明下一片固定偏振滤镜就够(合成)</a></div>
-<p class="vbrief">每个像素带偏振片的相机把亮膜后的标签分解为漫射和眩光分量。 <button type="button" class="vq" data-ask="poc_polarization_specular" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 偏振可消除 90 % 的薄膜反光,此照明下一片固定偏振滤镜就够(合成)">?</button></p>
+<p class="vbrief">每个像素带偏振片的相机把亮膜后的标签分解为漫射和眩光分量。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_polarization_specular" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 偏振可消除 90 % 的薄膜反光,此照明下一片固定偏振滤镜就够(合成)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -851,7 +851,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png"><img src="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png" alt="太阳能电池片的真实 EL 图像:遮光掩模的暗区跟随功率损失,整片变暗的缺陷则不跟随" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png">太阳能电池片的真实 EL 图像:遮光掩模的暗区跟随功率损失,整片变暗的缺陷则不跟随</a></div>
-<p class="vbrief">在真实电池片的公开 EL 图像上，将暗区面积的排序与 I-V 曲线测得的功率损失排序比较。 <button type="button" class="vq" data-ask="poc_solar_el_inspection" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 太阳能电池片的真实 EL 图像:遮光掩模的暗区跟随功率损失,整片变暗的缺陷则不跟随">?</button></p>
+<p class="vbrief">在真实电池片的公开 EL 图像上，将暗区面积的排序与 I-V 曲线测得的功率损失排序比较。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_solar_el_inspection" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 太阳能电池片的真实 EL 图像:遮光掩模的暗区跟随功率损失,整片变暗的缺陷则不跟随">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -868,7 +868,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png"><img src="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png" alt="用白光干涉测纳米级台阶(合成)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4">用白光干涉测纳米级台阶(合成)</a></div>
-<p class="vbrief">在合成扫描中，重新测量了白光干涉仪从条纹对比度峰值读取的台阶。 <button type="button" class="vq" data-ask="poc_interferometry_step" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用白光干涉测纳米级台阶(合成)">?</button></p>
+<p class="vbrief">在合成扫描中，重新测量了白光干涉仪从条纹对比度峰值读取的台阶。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_interferometry_step" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用白光干涉测纳米级台阶(合成)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -885,7 +885,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tdi_linescan/01_tdi_stages_defects.png"><img src="../../articles/assets/poc/poc_tdi_linescan/story.en.gif" alt="在暗的产线上叠加 TDI 级数,浅伤浮现(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png">在暗的产线上叠加 TDI 级数,浅伤浮现(合成)</a></div>
-<p class="vbrief">移动的薄膜或钢带用线阵传感器成像。 <button type="button" class="vq" data-ask="poc_tdi_linescan" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 在暗的产线上叠加 TDI 级数,浅伤浮现(合成)">?</button></p>
+<p class="vbrief">移动的薄膜或钢带用线阵传感器成像。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_tdi_linescan" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 在暗的产线上叠加 TDI 级数,浅伤浮现(合成)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -904,7 +904,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><img src="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png" alt="照明光锥的张角决定凹痕和划伤是否可见(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png">照明光锥的张角决定凹痕和划伤是否可见(合成)</a></div>
-<p class="vbrief">对于近似镜面的金属，每个光锥的宽度和轴向可让浅凹痕与发丝划痕显现或消失。 <button type="button" class="vq" data-ask="poc_illumination_cone_vs_na" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 照明光锥的张角决定凹痕和划伤是否可见(合成)">?</button></p>
+<p class="vbrief">对于近似镜面的金属，每个光锥的宽度和轴向可让浅凹痕与发丝划痕显现或消失。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_illumination_cone_vs_na" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 照明光锥的张角决定凹痕和划伤是否可见(合成)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -921,7 +921,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4"><img src="../thumbs/poc_real_defect_floor.jpg" alt="噪声匹配后，真实背景上的微弱缺陷检测极限仍比合成背景差 2.03-3.47 倍" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4">噪声匹配后，真实背景上的微弱缺陷检测极限仍比合成背景差 2.03-3.47 倍</a></div>
-<p class="vbrief">检测团队常用平坦背景加噪声的合成图像估计能捕捉到多弱的缺陷。 <button type="button" class="vq" data-ask="poc_real_defect_floor" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 噪声匹配后，真实背景上的微弱缺陷检测极限仍比合成背景差 2.03-3.47 倍">?</button></p>
+<p class="vbrief">检测团队常用平坦背景加噪声的合成图像估计能捕捉到多弱的缺陷。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_defect_floor" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 噪声匹配后，真实背景上的微弱缺陷检测极限仍比合成背景差 2.03-3.47 倍">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -938,7 +938,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_mixed_case_depalletizing/01_overview_same_pattern.png"><img src="../../articles/assets/poc/poc_mixed_case_depalletizing/story.en.gif" alt="混装纸箱：深度台阶、V 形槽或颜色槽(模拟)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4">混装纸箱：深度台阶、V 形槽或颜色槽(模拟)</a></div>
-<p class="vbrief">在模拟场景中，外观相似的纸箱通过顶部深度和彩色图像区分，然后卸下。 <button type="button" class="vq" data-ask="poc_mixed_case_depalletizing" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 混装纸箱：深度台阶、V 形槽或颜色槽(模拟)">?</button></p>
+<p class="vbrief">在模拟场景中，外观相似的纸箱通过顶部深度和彩色图像区分，然后卸下。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_mixed_case_depalletizing" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 混装纸箱：深度台阶、V 形槽或颜色槽(模拟)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -955,7 +955,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tem_ctf_thon_rings/02_thon_rings_four_defoci.png"><img src="../../articles/assets/poc/poc_tem_ctf_thon_rings/story.en.gif" alt="从真实电镜像推定离焦,与作者值相差 0.21 % 以内" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png">从真实电镜像推定离焦,与作者值相差 0.21 % 以内</a></div>
-<p class="vbrief">在透射电子显微镜中，离焦会使精细细节的明暗符号反转。 <button type="button" class="vq" data-ask="poc_tem_ctf_thon_rings" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 从真实电镜像推定离焦,与作者值相差 0.21 % 以内">?</button></p>
+<p class="vbrief">在透射电子显微镜中，离焦会使精细细节的明暗符号反转。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_tem_ctf_thon_rings" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 从真实电镜像推定离焦,与作者值相差 0.21 % 以内">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -974,7 +974,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><img src="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/story.en.gif" alt="用超声回波相位寻找接合面空洞(模拟)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png">用超声回波相位寻找接合面空洞(模拟)</a></div>
-<p class="vbrief">此模拟使用扫描声学显微镜寻找堆叠芯片接合面中的微小空洞。 <button type="button" class="vq" data-ask="poc_sam_hybrid_bonding_voids" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用超声回波相位寻找接合面空洞(模拟)">?</button></p>
+<p class="vbrief">此模拟使用扫描声学显微镜寻找堆叠芯片接合面中的微小空洞。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_sam_hybrid_bonding_voids" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用超声回波相位寻找接合面空洞(模拟)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -993,7 +993,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_lidar_terrain_change/01_geometry.png"><img src="../../articles/assets/poc/poc_lidar_terrain_change/story.en.gif" alt="两期航空 LiDAR:不减去系统差,整片都像被挖掉" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png">两期航空 LiDAR:不减去系统差,整片都像被挖掉</a></div>
-<p class="vbrief">将同一公园相隔两年的公开航空 LiDAR 相减，会使整个区域看起来下沉，仿佛全被挖走。 <button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 两期航空 LiDAR:不减去系统差,整片都像被挖掉">?</button></p>
+<p class="vbrief">将同一公园相隔两年的公开航空 LiDAR 相减，会使整个区域看起来下沉，仿佛全被挖走。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 两期航空 LiDAR:不减去系统差,整片都像被挖掉">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1012,7 +1012,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_moire_alignment/02_one_nm_steps.png"><img src="../../articles/assets/poc/poc_moire_alignment/story.en.gif" alt="叠加两片看不见的光栅,用莫尔条纹读出 nm 级偏移(合成)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png">叠加两片看不见的光栅,用莫尔条纹读出 nm 级偏移(合成)</a></div>
-<p class="vbrief">光刻必须以纳米精度叠加掩模和晶圆。 <button type="button" class="vq" data-ask="poc_moire_alignment" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 叠加两片看不见的光栅,用莫尔条纹读出 nm 级偏移(合成)">?</button></p>
+<p class="vbrief">光刻必须以纳米精度叠加掩模和晶圆。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_moire_alignment" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 叠加两片看不见的光栅,用莫尔条纹读出 nm 级偏移(合成)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1248,7 +1248,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ct_casting_sparse_views/01_slices.png"><img src="../../articles/assets/poc/poc_ct_casting_sparse_views/story.en.gif" alt="铸件气孔 CT:RMSE 第一的重建,在按缺损量测的气孔体积上不是第一(32³ 合成;二值化体积则相反)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png">铸件气孔 CT:RMSE 第一的重建,在按缺损量测的气孔体积上不是第一(32³ 合成;二值化体积则相反)</a></div>
-<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods. <button type="button" class="vq" data-ask="poc_ct_casting_sparse_views" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 铸件气孔 CT:RMSE 第一的重建,在按缺损量测的气孔体积上不是第一(32³ 合成;二值化体积则相反)">?</button></p>
+<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ct_casting_sparse_views" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 铸件气孔 CT:RMSE 第一的重建,在按缺损量测的气孔体积上不是第一(32³ 合成;二值化体积则相反)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1267,7 +1267,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><img src="../../articles/assets/poc/poc_surface_defect_classifiers/story.en.gif" alt="用训练的分类器分拣金属表面缺陷:沿磨削纹的划痕四条漏三条,未见过的蚀坑拒识 95 %" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png">用训练的分类器分拣金属表面缺陷:沿磨削纹的划痕四条漏三条,未见过的蚀坑拒识 95 %</a></div>
-<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them. <button type="button" class="vq" data-ask="poc_surface_defect_classifiers" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用训练的分类器分拣金属表面缺陷:沿磨削纹的划痕四条漏三条,未见过的蚀坑拒识 95 %">?</button></p>
+<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_surface_defect_classifiers" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用训练的分类器分拣金属表面缺陷:沿磨削纹的划痕四条漏三条,未见过的蚀坑拒识 95 %">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1284,7 +1284,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_code_matching_breakdown/01_breakdown_occlusion.png"><img src="../../articles/assets/poc/poc_code_matching_breakdown/story.en.gif" alt="耐过曝与遮挡的符号匹配" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif">耐过曝与遮挡的符号匹配</a></div>
-<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out. <button type="button" class="vq" data-ask="poc_code_matching_breakdown" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 耐过曝与遮挡的符号匹配">?</button></p>
+<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_code_matching_breakdown" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 耐过曝与遮挡的符号匹配">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1303,7 +1303,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><img src="../../articles/assets/poc/poc_simcal_telecentric/story.en.gif" alt="用一张远心实拍图像标定,不吻合处也标出" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png">用一张远心实拍图像标定,不吻合处也标出</a></div>
-<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens. <button type="button" class="vq" data-ask="poc_simcal_telecentric" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用一张远心实拍图像标定,不吻合处也标出">?</button></p>
+<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_simcal_telecentric" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用一张远心实拍图像标定,不吻合处也标出">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1320,7 +1320,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><img src="../../articles/assets/poc/poc_optics_drawings/story.en.gif" alt="从光学计算直接画出装置布置图和透镜图纸" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png">从光学计算直接画出装置布置图和透镜图纸</a></div>
-<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language. <button type="button" class="vq" data-ask="poc_optics_drawings" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 从光学计算直接画出装置布置图和透镜图纸">?</button></p>
+<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_optics_drawings" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 从光学计算直接画出装置布置图和透镜图纸">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1337,7 +1337,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif"><img src="../thumbs/poc_crack_width_timeseries.jpg" alt="裂缝扩展:二值化计数把速度高估到 2.5 倍" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif">裂缝扩展:二值化计数把速度高估到 2.5 倍</a></div>
-<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens. <button type="button" class="vq" data-ask="poc_crack_width_timeseries" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 裂缝扩展:二值化计数把速度高估到 2.5 倍">?</button></p>
+<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_crack_width_timeseries" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 裂缝扩展:二值化计数把速度高估到 2.5 倍">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1354,7 +1354,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><img src="../../articles/assets/poc/poc_laser_line_speckle_floor/story.en.gif" alt="激光光切的颗粒(散斑)决定高度精度的下限" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png">激光光切的颗粒(散斑)决定高度精度的下限</a></div>
-<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line. <button type="button" class="vq" data-ask="poc_laser_line_speckle_floor" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 激光光切的颗粒(散斑)决定高度精度的下限">?</button></p>
+<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_laser_line_speckle_floor" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 激光光切的颗粒(散斑)决定高度精度的下限">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1371,7 +1371,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><img src="../../articles/assets/poc/poc_weld_bead_scan_angle/story.en.gif" alt="焊道光切:角度变大,咬边被自身阴影遮住" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png">焊道光切:角度变大,咬边被自身阴影遮住</a></div>
-<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely. <button type="button" class="vq" data-ask="poc_weld_bead_scan_angle" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 焊道光切:角度变大,咬边被自身阴影遮住">?</button></p>
+<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weld_bead_scan_angle" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 焊道光切:角度变大,咬边被自身阴影遮住">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1388,7 +1388,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png"><img src="../thumbs/poc_glyph_typo_detection.jpg" alt="不识别文字也能找出并改正标牌的错字" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png">不识别文字也能找出并改正标牌的错字</a></div>
-<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text. <button type="button" class="vq" data-ask="poc_glyph_typo_detection" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 不识别文字也能找出并改正标牌的错字">?</button></p>
+<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_glyph_typo_detection" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 不识别文字也能找出并改正标牌的错字">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1405,7 +1405,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><img src="../../articles/assets/poc/poc_weed_rice_ratio/story.en.gif" alt="用无人机照片判定稻田杂草稻的覆盖" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png">用无人机照片判定稻田杂草稻的覆盖</a></div>
-<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop. <button type="button" class="vq" data-ask="poc_weed_rice_ratio" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用无人机照片判定稻田杂草稻的覆盖">?</button></p>
+<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weed_rice_ratio" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用无人机照片判定稻田杂草稻的覆盖">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1422,7 +1422,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_strain_history/01_speckle.png"><img src="../thumbs/poc_strain_history.jpg" alt="图像相关应变:与相邻帧比较再累加,误差降为 1/31" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_strain_history/01_speckle.png">图像相关应变:与相邻帧比较再累加,误差降为 1/31</a></div>
-<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches. <button type="button" class="vq" data-ask="poc_strain_history" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 图像相关应变:与相邻帧比较再累加,误差降为 1/31">?</button></p>
+<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_strain_history" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 图像相关应变:与相邻帧比较再累加,误差降为 1/31">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1439,7 +1439,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="9 种检测装置 PoC 实演" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">9 种检测装置 PoC 实演</a></div>
-<p class="vbrief">9 个 PoC 从偏振、白光干涉和 OCT,依次进入闪光与锁相热成像、dToF、光场、SEM/TEM,最后处理真实地面上的缺陷。 <button type="button" class="vq" data-ask="inspection_poc_reel" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 9 种检测装置 PoC 实演">?</button></p>
+<p class="vbrief">9 个 PoC 从偏振、白光干涉和 OCT,依次进入闪光与锁相热成像、dToF、光场、SEM/TEM,最后处理真实地面上的缺陷。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="inspection_poc_reel" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 9 种检测装置 PoC 实演">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">在 YouTube 观看</a></p>
 <details markdown="1">
 <summary>详情</summary>
@@ -1459,7 +1459,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><img src="../../articles/assets/poc/poc_caltab_chain_truth/story.en.gif" alt="圆点标定板全流程:无噪声时 fx 仍偏 0.45 %,底限由二值质心决定" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png">圆点标定板全流程:无噪声时 fx 仍偏 0.45 %,底限由二值质心决定</a></div>
-<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera. <button type="button" class="vq" data-ask="poc_caltab_chain_truth" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 圆点标定板全流程:无噪声时 fx 仍偏 0.45 %,底限由二值质心决定">?</button></p>
+<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_caltab_chain_truth" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 圆点标定板全流程:无噪声时 fx 仍偏 0.45 %,底限由二值质心决定">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1476,7 +1476,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><img src="../../articles/assets/poc/poc_real_stereo_depth/story.en.gif" alt="实拍立体:视差搜索范围不够,前景全错" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png">实拍立体:视差搜索范围不够,前景全错</a></div>
-<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement. <button type="button" class="vq" data-ask="poc_real_stereo_depth" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 实拍立体:视差搜索范围不够,前景全错">?</button></p>
+<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_stereo_depth" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 实拍立体:视差搜索范围不够,前景全错">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1493,7 +1493,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4"><img src="../thumbs/poc_stockpile_volume.jpg" alt="堆料体积:看不见的底面和背面决定误差" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4">堆料体积:看不见的底面和背面决定误差</a></div>
-<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume. <button type="button" class="vq" data-ask="poc_stockpile_volume" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 堆料体积:看不见的底面和背面决定误差">?</button></p>
+<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_stockpile_volume" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 堆料体积:看不见的底面和背面决定误差">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1510,7 +1510,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/anatomical_hand_hero.png"><img src="../thumbs/anatomical_hand.jpg" alt="由真实解剖网格组装的手部骨骼" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/anatomical_hand_hero.png">由真实解剖网格组装的手部骨骼</a></div>
-<p class="vbrief">该示例沿 MJCF 树组装 MyoSuite 的真实解剖骨网格，并用 Fullseye <code>render_beauty</code> 绘制。 <button type="button" class="vq" data-ask="anatomical_hand" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 由真实解剖网格组装的手部骨骼">?</button></p>
+<p class="vbrief">该示例沿 MJCF 树组装 MyoSuite 的真实解剖骨网格，并用 Fullseye <code>render_beauty</code> 绘制。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="anatomical_hand" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 由真实解剖网格组装的手部骨骼">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1527,7 +1527,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/science_dino_terrain.png"><img src="../thumbs/science_dino_three_views.jpg" alt="以三种方式观察 Triceratops 骨骼标本" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/science_dino_terrain.png">以三种方式观察 Triceratops 骨骼标本</a></div>
-<p class="vbrief">以三种方式查看 Triceratops 骨骼标本的真实扫描：X 射线效果图、标高图，以及从影子中提取的骨架。 <button type="button" class="vq" data-ask="science_dino_three_views" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 以三种方式观察 Triceratops 骨骼标本">?</button></p>
+<p class="vbrief">以三种方式查看 Triceratops 骨骼标本的真实扫描：X 射线效果图、标高图，以及从影子中提取的骨架。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="science_dino_three_views" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 以三种方式观察 Triceratops 骨骼标本">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1551,7 +1551,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><img src="../../articles/assets/poc/poc_weld_radiograph_porosity/story.en.gif" alt="焊缝 X 射线像的气孔:固定阈值连余高边缘也算进去" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png">焊缝 X 射线像的气孔:固定阈值连余高边缘也算进去</a></div>
-<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade. <button type="button" class="vq" data-ask="poc_weld_radiograph_porosity" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 焊缝 X 射线像的气孔:固定阈值连余高边缘也算进去">?</button></p>
+<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weld_radiograph_porosity" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 焊缝 X 射线像的气孔:固定阈值连余高边缘也算进去">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1570,7 +1570,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png"><img src="../thumbs/poc_am_thermal_to_ct.jpg" alt="用真实 CT 测量金属增材件朝下表面的粗糙" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png">用真实 CT 测量金属增材件朝下表面的粗糙</a></div>
-<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices. <button type="button" class="vq" data-ask="poc_am_thermal_to_ct" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用真实 CT 测量金属增材件朝下表面的粗糙">?</button></p>
+<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_am_thermal_to_ct" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用真实 CT 测量金属增材件朝下表面的粗糙">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1589,7 +1589,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sem_tem_same_particle/02_same_specimen_sem_tem.png"><img src="../../articles/assets/poc/poc_sem_tem_same_particle/story.en.gif" alt="同一颗粒,SEM 与 TEM 的粒径相差数 nm" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif">同一颗粒,SEM 与 TEM 的粒径相差数 nm</a></div>
-<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image. <button type="button" class="vq" data-ask="poc_sem_tem_same_particle" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 同一颗粒,SEM 与 TEM 的粒径相差数 nm">?</button></p>
+<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_sem_tem_same_particle" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 同一颗粒,SEM 与 TEM 的粒径相差数 nm">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1608,7 +1608,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif"><img src="../thumbs/poc_pegsim_insertion.jpg" alt="用手腕相机对准孔位插入销钉(12 / 12 成功)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif">用手腕相机对准孔位插入销钉(12 / 12 成功)</a></div>
-<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg. <button type="button" class="vq" data-ask="poc_pegsim_insertion" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用手腕相机对准孔位插入销钉(12 / 12 成功)">?</button></p>
+<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_pegsim_insertion" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用手腕相机对准孔位插入销钉(12 / 12 成功)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1625,7 +1625,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Go2 根据深度选择落脚点,挑战 5 段山路" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">Go2 根据深度选择落脚点,挑战 5 段山路</a></div>
-<p class="vbrief">在 MuJoCo 中,Go2 通过一条越到后段越难的 5 段山路的第 1 至第 4 段,但第 5 段即使选择落脚点,6 种情况也全部跌倒。 <button type="button" class="vq" data-ask="go2_trail_footholds" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: Go2 根据深度选择落脚点,挑战 5 段山路">?</button></p>
+<p class="vbrief">在 MuJoCo 中,Go2 通过一条越到后段越难的 5 段山路的第 1 至第 4 段,但第 5 段即使选择落脚点,6 种情况也全部跌倒。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="go2_trail_footholds" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: Go2 根据深度选择落脚点,挑战 5 段山路">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">在 YouTube 观看</a></p>
 <details markdown="1">
 <summary>详情</summary>
@@ -1645,7 +1645,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="G1 攀登之字形山路" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">G1 攀登之字形山路</a></div>
-<p class="vbrief">在 MuJoCo 中,G1 从头部深度相机读取坡度和落脚点,攀登基于公开高程数据设计的 5 段之字形道路。 <button type="button" class="vq" data-ask="g1_iroha_climb" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: G1 攀登之字形山路">?</button></p>
+<p class="vbrief">在 MuJoCo 中,G1 从头部深度相机读取坡度和落脚点,攀登基于公开高程数据设计的 5 段之字形道路。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="g1_iroha_climb" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: G1 攀登之字形山路">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">在 YouTube 观看</a></p>
 <details markdown="1">
 <summary>详情</summary>
@@ -1665,7 +1665,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="雾中的发夹弯(CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">雾中的发夹弯(CARLA)</a></div>
-<p class="vbrief">用 Fullseye 读取 CARLA 的模拟相机和 LiDAR,以规则决定转向和速度,在雾中的山路上爬坡。 <button type="button" class="vq" data-ask="carla_iroha_haze" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 雾中的发夹弯(CARLA)">?</button></p>
+<p class="vbrief">用 Fullseye 读取 CARLA 的模拟相机和 LiDAR,以规则决定转向和速度,在雾中的山路上爬坡。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="carla_iroha_haze" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 雾中的发夹弯(CARLA)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">在 YouTube 观看</a></p>
 <details markdown="1">
 <summary>详情</summary>
@@ -1683,7 +1683,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="加上部件之前与之后(驾驶的 9 章)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">加上部件之前与之后(驾驶的 9 章)</a></div>
-<p class="vbrief">一段长视频的节选:按时间顺序分 9 章,记录从 2026-09-28 到 2026-11-05 在哪些场景里加上了 Fullseye 的驾驶部件(全部基于规则)。 <button type="button" class="vq" data-ask="driving_evolution" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 加上部件之前与之后(驾驶的 9 章)">?</button></p>
+<p class="vbrief">一段长视频的节选:按时间顺序分 9 章,记录从 2026-09-28 到 2026-11-05 在哪些场景里加上了 Fullseye 的驾驶部件(全部基于规则)。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="driving_evolution" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 加上部件之前与之后(驾驶的 9 章)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">在 YouTube 观看</a></p>
 <details markdown="1">
 <summary>详情</summary>
@@ -1701,7 +1701,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="从银座的车载相机读取信号灯、车辆与距离(CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">从银座的车载相机读取信号灯、车辆与距离(CARLA)</a></div>
-<p class="vbrief">Fullseye 仅凭在 CARLA 中银座中央通行驶的汽车的相机图像和深度,读取信号灯颜色、车辆及其距离。 <button type="button" class="vq" data-ask="carla_ginza_perception" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 从银座的车载相机读取信号灯、车辆与距离(CARLA)">?</button></p>
+<p class="vbrief">Fullseye 仅凭在 CARLA 中银座中央通行驶的汽车的相机图像和深度,读取信号灯颜色、车辆及其距离。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="carla_ginza_perception" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 从银座的车载相机读取信号灯、车辆与距离(CARLA)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">在 YouTube 观看</a></p>
 <details markdown="1">
 <summary>详情</summary>
@@ -1721,7 +1721,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/media/evis_bean_track_fullseye.mp4"><img src="../thumbs/evis_bean_track.jpg" alt="筷尖相机持续追踪豆子(模拟器)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_bean_track_fullseye.mp4">筷尖相机持续追踪豆子(模拟器)</a></div>
-<p class="vbrief">在模拟器中,Fullseye 从装在筷尖的相机画面里持续追踪豆子而不跟丢。 <button type="button" class="vq" data-ask="evis_bean_track" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 筷尖相机持续追踪豆子(模拟器)">?</button></p>
+<p class="vbrief">在模拟器中,Fullseye 从装在筷尖的相机画面里持续追踪豆子而不跟丢。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="evis_bean_track" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 筷尖相机持续追踪豆子(模拟器)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1738,7 +1738,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 <a class="vcard-media" href="../../articles/assets/media/evis_stereo_fullseye.mp4"><img src="../thumbs/evis_stereo_depth.jpg" alt="用双眼立体测到豆子的距离(模拟器)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_stereo_fullseye.mp4">用双眼立体测到豆子的距离(模拟器)</a></div>
-<p class="vbrief">模拟器中的肌肉骨骼人形机器人用自己双眼的相机测量到筷尖豆子的距离。 <button type="button" class="vq" data-ask="evis_stereo_depth" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用双眼立体测到豆子的距离(模拟器)">?</button></p>
+<p class="vbrief">模拟器中的肌肉骨骼人形机器人用自己双眼的相机测量到筷尖豆子的距离。<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="evis_stereo_depth" title="向 AI 询问这个展示" aria-label="向 AI 询问这个展示: 用双眼立体测到豆子的距离(模拟器)">?</button></span></p>
 <details markdown="1">
 <summary>详情</summary>
 
@@ -1773,9 +1773,11 @@ body{padding-bottom:72px}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
 .vask-p .vask-e{color:#9a6700}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
-.vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
+.vq{position:relative;display:none;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
 .vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
 .vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+@media screen{.vjs .vq{display:inline-block}}
+.vqw{white-space:nowrap}
 .vcell{position:relative}
 .vcell>.vq{position:absolute;left:5px;top:5px;margin:0;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
 .vcell>.vq::after{left:-5px;top:-5px;right:-11px;bottom:-11px}
@@ -1802,6 +1804,9 @@ body{padding-bottom:72px}
 (function () {
   var box = document.getElementById("vask");
   if (!box) { return; }
+  // The small "?" buttons (button.vq) do nothing without this script, so the style hides them until it runs.
+  var root = document.documentElement;
+  if (root && root.classList) { root.classList.add("vjs"); }
   var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
   var go = document.getElementById("vask-go"), lead = document.getElementById("vask-lead");
   var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
@@ -1953,11 +1958,14 @@ body{padding-bottom:72px}
     // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
     var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
     opener = from || null;
+    // A question written for another exhibit (or for this page) is not about this one: start empty.
+    // Kept: text written with nothing chosen (a problem first, then the exhibit), and text for the same exhibit opened again.
+    if (poc && poc.id !== id) { q.value = ""; }
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
-      p.note = s.split("\n---\n")[0].trim();
+      p.note = s.split(/\r?\n---\r?\n/)[0].trim();
       p.loading = false;
       if (!p.named) {
         // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back

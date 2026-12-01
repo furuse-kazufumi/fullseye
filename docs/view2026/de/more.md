@@ -465,27 +465,27 @@ Von hier aus gelangen Sie zu den Bildern auf der Rückseite der Visitenkarte.
 <a id="viewers-more"></a>
 ## Selbst ausprobieren (weitere)
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_lidar_terrain_change.html?lang=de"><img src="../thumbs/poc_lidar_terrain_change.jpg" alt="LiDAR-Geländeänderung" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_lidar_terrain_change.html?lang=de">LiDAR-Geländeänderung</a></div><p>Einfaches Abziehen lässt den ganzen unveränderten Block um 0.183 m abgesunken wirken. Nach der Korrektur bleibt nur die echte Änderung. <button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: LiDAR-Geländeänderung">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_lidar_terrain_change.html?lang=de"><img src="../thumbs/poc_lidar_terrain_change.jpg" alt="LiDAR-Geländeänderung" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_lidar_terrain_change.html?lang=de">LiDAR-Geländeänderung</a></div><p>Einfaches Abziehen lässt den ganzen unveränderten Block um 0.183 m abgesunken wirken. Nach der Korrektur bleibt nur die echte Änderung.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: LiDAR-Geländeänderung">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_template_tracking.html?lang=de"><img src="../thumbs/all/poc_template_tracking.jpg" alt="Template-Tracking" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_template_tracking.html?lang=de">Template-Tracking</a></div><p>Auch nachdem er auf ein ähnliches anderes Objekt gesprungen ist, meldet der Tracker weiter „gefunden“. <button type="button" class="vq" data-ask="poc_template_tracking" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Template-Tracking">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_template_tracking.html?lang=de"><img src="../thumbs/all/poc_template_tracking.jpg" alt="Template-Tracking" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_template_tracking.html?lang=de">Template-Tracking</a></div><p>Auch nachdem er auf ein ähnliches anderes Objekt gesprungen ist, meldet der Tracker weiter „gefunden“.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_template_tracking" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Template-Tracking">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_thermography_ndt.html?lang=de"><img src="../thumbs/all/poc_thermography_ndt.jpg" alt="Tiefenschätzung mit Impuls-Thermografie" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_thermography_ndt.html?lang=de">Tiefenschätzung mit Impuls-Thermografie</a></div><p>Allein das Kürzen des Anpassungsfensters von 25 s auf 4 s verkleinert den größten Tiefenfehler der 8 kleinen Defekte von +612 % auf −14 %. Die Ursache war die Wahl des Fensters, nicht die Physik. <button type="button" class="vq" data-ask="poc_thermography_ndt" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Tiefenschätzung mit Impuls-Thermografie">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_thermography_ndt.html?lang=de"><img src="../thumbs/all/poc_thermography_ndt.jpg" alt="Tiefenschätzung mit Impuls-Thermografie" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_thermography_ndt.html?lang=de">Tiefenschätzung mit Impuls-Thermografie</a></div><p>Allein das Kürzen des Anpassungsfensters von 25 s auf 4 s verkleinert den größten Tiefenfehler der 8 kleinen Defekte von +612 % auf −14 %. Die Ursache war die Wahl des Fensters, nicht die Physik.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_thermography_ndt" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Tiefenschätzung mit Impuls-Thermografie">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_grating_interferometry.html?lang=de"><img src="../thumbs/all/poc_grating_interferometry.jpg" alt="Talbot-Teppich und Gitter-Röntgenbilder" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_grating_interferometry.html?lang=de">Talbot-Teppich und Gitter-Röntgenbilder</a></div><p>In der Absorption beträgt das Kontrast-Rausch-Verhältnis des Risses nur 1.34, im Dunkelfeld steigt es auf 13.5, und beim Drehen des Gitters lässt sich sogar die Faserrichtung ablesen. <button type="button" class="vq" data-ask="poc_grating_interferometry" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Talbot-Teppich und Gitter-Röntgenbilder">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_grating_interferometry.html?lang=de"><img src="../thumbs/all/poc_grating_interferometry.jpg" alt="Talbot-Teppich und Gitter-Röntgenbilder" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_grating_interferometry.html?lang=de">Talbot-Teppich und Gitter-Röntgenbilder</a></div><p>In der Absorption beträgt das Kontrast-Rausch-Verhältnis des Risses nur 1.34, im Dunkelfeld steigt es auf 13.5, und beim Drehen des Gitters lässt sich sogar die Faserrichtung ablesen.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_grating_interferometry" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Talbot-Teppich und Gitter-Röntgenbilder">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_phase_measuring_deflectometry.html?lang=de"><img src="../thumbs/poc_phase_measuring_deflectometry.jpg" alt="Mikrometerdellen im Spiegelbild von Streifen" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_phase_measuring_deflectometry.html?lang=de">Mikrometerdellen im Spiegelbild von Streifen</a></div><p>Im Foto ist das Signal nur das 0.17-Fache des Rauschens und nichts zu sehen; in der aus dem Spiegelbild der Streifen erzeugten Krümmungskarte ragt eine 1 µm tiefe Delle 57-mal über das Rauschen. <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Mikrometerdellen im Spiegelbild von Streifen">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_phase_measuring_deflectometry.html?lang=de"><img src="../thumbs/poc_phase_measuring_deflectometry.jpg" alt="Mikrometerdellen im Spiegelbild von Streifen" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_phase_measuring_deflectometry.html?lang=de">Mikrometerdellen im Spiegelbild von Streifen</a></div><p>Im Foto ist das Signal nur das 0.17-Fache des Rauschens und nichts zu sehen; in der aus dem Spiegelbild der Streifen erzeugten Krümmungskarte ragt eine 1 µm tiefe Delle 57-mal über das Rauschen.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Mikrometerdellen im Spiegelbild von Streifen">?</button></span></p></div></div>
 
 <div class="vc vv"><a class="vvi" href="../viewers/poc_asteroid_curvature.html?lang=de"><img src="../thumbs/poc_asteroid_curvature.jpg" alt="Wie stark sich die Oberfläche eines Asteroiden krümmt" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_asteroid_curvature.html?lang=de">Wie stark sich die Oberfläche eines Asteroiden krümmt</a></div><p>Die Krümmung wird aus den Punkten eines echten Asteroiden berechnet; Grate und Felsblockkanten erscheinen in Farbe. Der Maßstab wurde zuerst an einer Kugel mit bekannter Antwort geprüft.</p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_focus_stacking.html?lang=de"><img src="../thumbs/poc_focus_stacking.jpg" alt="Fokus-Stacking" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_focus_stacking.html?lang=de">Fokus-Stacking</a></div><p>Mit steigender Blendenzahl nähert sich das Fokusbild der wahren Textur <button type="button" class="vq" data-ask="poc_focus_stacking" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Fokus-Stacking">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_focus_stacking.html?lang=de"><img src="../thumbs/poc_focus_stacking.jpg" alt="Fokus-Stacking" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_focus_stacking.html?lang=de">Fokus-Stacking</a></div><p>Mit steigender Blendenzahl nähert sich das Fokusbild der wahren Textur<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_focus_stacking" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Fokus-Stacking">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_interferometry_step.html?lang=de"><img src="../thumbs/poc_interferometry_step.jpg" alt="Weißlicht-Stufen" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_interferometry_step.html?lang=de">Weißlicht-Stufen</a></div><p>Mehr Rauschen vergrößert den Stufenfehler der Weißlichtinterferometrie <button type="button" class="vq" data-ask="poc_interferometry_step" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Weißlicht-Stufen">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_interferometry_step.html?lang=de"><img src="../thumbs/poc_interferometry_step.jpg" alt="Weißlicht-Stufen" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_interferometry_step.html?lang=de">Weißlicht-Stufen</a></div><p>Mehr Rauschen vergrößert den Stufenfehler der Weißlichtinterferometrie<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_interferometry_step" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Weißlicht-Stufen">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_compound_eye.html?lang=de"><img src="../thumbs/poc_compound_eye.jpg" alt="Fliegen-Facettenauge" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_compound_eye.html?lang=de">Fliegen-Facettenauge</a></div><p>Mit höherem SNR je Ansicht nähert sich das Facettenaugenbild dem rauschfreien Bild <button type="button" class="vq" data-ask="poc_compound_eye" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Fliegen-Facettenauge">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_compound_eye.html?lang=de"><img src="../thumbs/poc_compound_eye.jpg" alt="Fliegen-Facettenauge" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_compound_eye.html?lang=de">Fliegen-Facettenauge</a></div><p>Mit höherem SNR je Ansicht nähert sich das Facettenaugenbild dem rauschfreien Bild<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_compound_eye" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Fliegen-Facettenauge">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_ct_void_morphology.html?lang=de"><img src="../thumbs/poc_ct_void_morphology.jpg" alt="Poren in Fügeschicht" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_ct_void_morphology.html?lang=de">Poren in Fügeschicht</a></div><p>Ein höherer Schwellenwert vergrößert die segmentierten Poren und ihren Volumenanteil <button type="button" class="vq" data-ask="poc_ct_void_morphology" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Poren in Fügeschicht">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_ct_void_morphology.html?lang=de"><img src="../thumbs/poc_ct_void_morphology.jpg" alt="Poren in Fügeschicht" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_ct_void_morphology.html?lang=de">Poren in Fügeschicht</a></div><p>Ein höherer Schwellenwert vergrößert die segmentierten Poren und ihren Volumenanteil<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ct_void_morphology" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Poren in Fügeschicht">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_active_contours.html?lang=de"><img src="../thumbs/poc_active_contours.jpg" alt="Aktive Konturen" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_active_contours.html?lang=de">Aktive Konturen</a></div><p>Mit mehr Iterationen nähert sich die GVF-Kontur ihrer Endform <button type="button" class="vq" data-ask="poc_active_contours" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Aktive Konturen">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_active_contours.html?lang=de"><img src="../thumbs/poc_active_contours.jpg" alt="Aktive Konturen" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_active_contours.html?lang=de">Aktive Konturen</a></div><p>Mit mehr Iterationen nähert sich die GVF-Kontur ihrer Endform<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_active_contours" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Aktive Konturen">?</button></span></p></div></div>
 
 <a id="exhibit-details"></a>
 ## Details zu den Exponaten der Hauptseite (Volltext)
@@ -497,7 +497,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><img src="../../articles/assets/poc/poc_industrial_oct/story.en.gif" alt="Lackschichtdicke ohne Schnitt (industrielle OCT)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png">Lackschichtdicke ohne Schnitt (industrielle OCT)</a></div>
-<p class="vbrief">Lack- und Filmschichten werden ohne Schneiden in der Tiefe betrachtet. <button type="button" class="vq" data-ask="poc_industrial_oct" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Lackschichtdicke ohne Schnitt (industrielle OCT)">?</button></p>
+<p class="vbrief">Lack- und Filmschichten werden ohne Schneiden in der Tiefe betrachtet.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_industrial_oct" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Lackschichtdicke ohne Schnitt (industrielle OCT)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -516,7 +516,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><img src="../../articles/assets/poc/poc_phase_measuring_deflectometry/story.en.gif" alt="Eine bei diffusem Licht unsichtbare Delle erscheint im Spiegelbild von Streifen (synthetisch)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png">Eine bei diffusem Licht unsichtbare Delle erscheint im Spiegelbild von Streifen (synthetisch)</a></div>
-<p class="vbrief">Eine sehr flache Delle in glänzendem Lack ist auf einem Foto unter diffusem Licht kaum zu sehen. <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Eine bei diffusem Licht unsichtbare Delle erscheint im Spiegelbild von Streifen (synthetisch)">?</button></p>
+<p class="vbrief">Eine sehr flache Delle in glänzendem Lack ist auf einem Foto unter diffusem Licht kaum zu sehen.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Eine bei diffusem Licht unsichtbare Delle erscheint im Spiegelbild von Streifen (synthetisch)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -533,7 +533,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><img src="../../articles/assets/poc/poc_thin_film_reflectometry/story.en.gif" alt="Oxidschichtdicke aus Mikrografiefarben ablesen" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png">Oxidschichtdicke aus Mikrografiefarben ablesen</a></div>
-<p class="vbrief">Die Dicke einer Oxidschicht auf Silizium lässt sich aus Interferenzstreifen und Farben im reflektierten Licht ablesen. <button type="button" class="vq" data-ask="poc_thin_film_reflectometry" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Oxidschichtdicke aus Mikrografiefarben ablesen">?</button></p>
+<p class="vbrief">Die Dicke einer Oxidschicht auf Silizium lässt sich aus Interferenzstreifen und Farben im reflektierten Licht ablesen.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_thin_film_reflectometry" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Oxidschichtdicke aus Mikrografiefarben ablesen">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -550,7 +550,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_registration_basin/07_real_scan_still.png"><img src="../../articles/assets/poc/poc_registration_basin/story.en.gif" alt="Auf echter Tiefe schrumpft das ICP-Konvergenzgebiet" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4">Auf echter Tiefe schrumpft das ICP-Konvergenzgebiet</a></div>
-<p class="vbrief">An einem gemessenen Bauteil und einer synthetischen Halterung wurde geprüft, aus welcher Entfernung eine Registrierung noch zum selben Endpunkt zurückkehren kann. <button type="button" class="vq" data-ask="poc_registration_basin" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Auf echter Tiefe schrumpft das ICP-Konvergenzgebiet">?</button></p>
+<p class="vbrief">An einem gemessenen Bauteil und einer synthetischen Halterung wurde geprüft, aus welcher Entfernung eine Registrierung noch zum selben Endpunkt zurückkehren kann.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_registration_basin" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Auf echter Tiefe schrumpft das ICP-Konvergenzgebiet">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -569,7 +569,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_hyperspectral_foreign_matter/01_real_polymer_flakes.png"><img src="../../articles/assets/poc/poc_hyperspectral_foreign_matter/story.en.gif" alt="Fremdkörper auf Schweinebauch mit nahinfraroter Spektralbildgebung finden" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png">Fremdkörper auf Schweinebauch mit nahinfraroter Spektralbildgebung finden</a></div>
-<p class="vbrief">Öffentliche reale Bilder dienten als nahinfrarote Spektraldaten, um Fremdkörper auf Schweinebauch zu klassifizieren. <button type="button" class="vq" data-ask="poc_hyperspectral_foreign_matter" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Fremdkörper auf Schweinebauch mit nahinfraroter Spektralbildgebung finden">?</button></p>
+<p class="vbrief">Öffentliche reale Bilder dienten als nahinfrarote Spektraldaten, um Fremdkörper auf Schweinebauch zu klassifizieren.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_hyperspectral_foreign_matter" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Fremdkörper auf Schweinebauch mit nahinfraroter Spektralbildgebung finden">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -588,7 +588,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_cad_scan_deviation/01_scene.png"><img src="../../articles/assets/poc/poc_cad_scan_deviation/story.en.gif" alt="Die Ausrichtung bestimmt, wo ein Teil außerhalb der Toleranz erscheint: CAD gegen Scan (synthetisch)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif">Die Ausrichtung bestimmt, wo ein Teil außerhalb der Toleranz erscheint: CAD gegen Scan (synthetisch)</a></div>
-<p class="vbrief">Das Ausrichten eines Scans am Entwurf nimmt einen Teil der Abweichung auf und verschiebt die scheinbar toleranzwidrige Stelle. <button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Die Ausrichtung bestimmt, wo ein Teil außerhalb der Toleranz erscheint: CAD gegen Scan (synthetisch)">?</button></p>
+<p class="vbrief">Das Ausrichten eines Scans am Entwurf nimmt einen Teil der Abweichung auf und verschiebt die scheinbar toleranzwidrige Stelle.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Die Ausrichtung bestimmt, wo ein Teil außerhalb der Toleranz erscheint: CAD gegen Scan (synthetisch)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -605,7 +605,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><img src="../../articles/assets/poc/poc_fourier_ptychography/story.en.gif" alt="Ein 4x-Objektiv erreicht ein kohärent beleuchtetes 20x (Fourier-Ptychographie, synthetisch)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png">Ein 4x-Objektiv erreicht ein kohärent beleuchtetes 20x (Fourier-Ptychographie, synthetisch)</a></div>
-<p class="vbrief">Ein schwaches Objektiv erfasst ein weites Feld, verfehlt aber feine Details. <button type="button" class="vq" data-ask="poc_fourier_ptychography" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Ein 4x-Objektiv erreicht ein kohärent beleuchtetes 20x (Fourier-Ptychographie, synthetisch)">?</button></p>
+<p class="vbrief">Ein schwaches Objektiv erfasst ein weites Feld, verfehlt aber feine Details.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_fourier_ptychography" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Ein 4x-Objektiv erreicht ein kohärent beleuchtetes 20x (Fourier-Ptychographie, synthetisch)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -622,7 +622,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_itof_multifreq/01_warehouse_unwrap.png"><img src="../../articles/assets/poc/poc_itof_multifreq/story.en.gif" alt="Wo indirekte ToF-Tiefe versagt (synthetisch)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png">Wo indirekte ToF-Tiefe versagt (synthetisch)</a></div>
-<p class="vbrief">Eine indirekte ToF-Kamera misst die Entfernung aus der Phasenverzögerung modulierten Lichts. <button type="button" class="vq" data-ask="poc_itof_multifreq" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Wo indirekte ToF-Tiefe versagt (synthetisch)">?</button></p>
+<p class="vbrief">Eine indirekte ToF-Kamera misst die Entfernung aus der Phasenverzögerung modulierten Lichts.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_itof_multifreq" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Wo indirekte ToF-Tiefe versagt (synthetisch)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -639,7 +639,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><img src="../../articles/assets/poc/poc_telecentric_metrology/story.en.gif" alt="An öffentlichen telezentrischen Bildern gemessene Vergrößerung stimmt innerhalb der Streuung der Veröffentlichung überein" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png">An öffentlichen telezentrischen Bildern gemessene Vergrößerung stimmt innerhalb der Streuung der Veröffentlichung überein</a></div>
-<p class="vbrief">In einem Bild erscheint ein abgestuftes Bauteil durch ein gewöhnliches Objektiv dort größer, wo es näher ist. <button type="button" class="vq" data-ask="poc_telecentric_metrology" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: An öffentlichen telezentrischen Bildern gemessene Vergrößerung stimmt innerhalb der Streuung der Veröffentlichung überein">?</button></p>
+<p class="vbrief">In einem Bild erscheint ein abgestuftes Bauteil durch ein gewöhnliches Objektiv dort größer, wo es näher ist.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_telecentric_metrology" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: An öffentlichen telezentrischen Bildern gemessene Vergrößerung stimmt innerhalb der Streuung der Veröffentlichung überein">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -656,7 +656,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><img src="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/story.en.gif" alt="Virtuelles SEM: Das Bild ändert sich mit der Spannung (Modell anhand gemessener Rückstreuung bewertet)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png">Virtuelles SEM: Das Bild ändert sich mit der Spannung (Modell anhand gemessener Rückstreuung bewertet)</a></div>
-<p class="vbrief">Ein SEM-Bild ist kein Foto der Oberfläche, sondern eine Zählung der Elektronen, die nach Streuung im Festkörper austreten. <button type="button" class="vq" data-ask="poc_virtual_sem_kv_cd_bse" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Virtuelles SEM: Das Bild ändert sich mit der Spannung (Modell anhand gemessener Rückstreuung bewertet)">?</button></p>
+<p class="vbrief">Ein SEM-Bild ist kein Foto der Oberfläche, sondern eine Zählung der Elektronen, die nach Streuung im Festkörper austreten.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_virtual_sem_kv_cd_bse" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Virtuelles SEM: Das Bild ändert sich mit der Spannung (Modell anhand gemessener Rückstreuung bewertet)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -673,7 +673,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><img src="../../articles/assets/poc/poc_real_tum_rgbd_slam/story.en.gif" alt="Bild-zu-Bild-Ausrichtung an öffentlichen RGB-D-Daten bewertet: Fehler 0,45-0,82-mal so groß wie bei konstantem Tempo, je nach der pro Teilung gewählten Ausreißerkappung (eine Folge mit 32 Bildern)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png">Bild-zu-Bild-Ausrichtung an öffentlichen RGB-D-Daten bewertet: Fehler 0,45-0,82-mal so groß wie bei konstantem Tempo, je nach der pro Teilung gewählten Ausreißerkappung (eine Folge mit 32 Bildern)</a></div>
-<p class="vbrief">An einer öffentlichen Tiefenfolge eines Schreibtischs wurde die Bild-zu-Bild-Ausrichtung mit Motion-Capture-Ground-Truth verglichen. <button type="button" class="vq" data-ask="poc_real_tum_rgbd_slam" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Bild-zu-Bild-Ausrichtung an öffentlichen RGB-D-Daten bewertet: Fehler 0,45-0,82-mal so groß wie bei konstantem Tempo, je nach der pro Teilung gewählten Ausreißerkappung (eine Folge mit 32 Bildern)">?</button></p>
+<p class="vbrief">An einer öffentlichen Tiefenfolge eines Schreibtischs wurde die Bild-zu-Bild-Ausrichtung mit Motion-Capture-Ground-Truth verglichen.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_tum_rgbd_slam" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Bild-zu-Bild-Ausrichtung an öffentlichen RGB-D-Daten bewertet: Fehler 0,45-0,82-mal so groß wie bei konstantem Tempo, je nach der pro Teilung gewählten Ausreißerkappung (eine Folge mit 32 Bildern)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -690,7 +690,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_good_sample_variation_model/01_band_width_alignment.png"><img src="../../articles/assets/poc/poc_good_sample_variation_model/story.en.gif" alt="Fehler aus Gutteil-Streuung: die erklärte Fehlalarmrate hält bei echten Bildern nicht" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png">Fehler aus Gutteil-Streuung: die erklärte Fehlalarmrate hält bei echten Bildern nicht</a></div>
-<p class="vbrief">Eine klassische Prüfung lernt die übliche pixelweise Streuung aus Gutteilen und markiert Abweichungen davon. <button type="button" class="vq" data-ask="poc_good_sample_variation_model" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Fehler aus Gutteil-Streuung: die erklärte Fehlalarmrate hält bei echten Bildern nicht">?</button></p>
+<p class="vbrief">Eine klassische Prüfung lernt die übliche pixelweise Streuung aus Gutteilen und markiert Abweichungen davon.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_good_sample_variation_model" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Fehler aus Gutteil-Streuung: die erklärte Fehlalarmrate hält bei echten Bildern nicht">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -707,7 +707,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><img src="../../articles/assets/poc/poc_real_walnut_cbct/story.en.gif" alt="Gemessene CT: Wird der vertikale Versatz ignoriert, entsteht eine andere Schicht, und nur eine externe Referenz zeigt den Fehler" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png">Gemessene CT: Wird der vertikale Versatz ignoriert, entsteht eine andere Schicht, und nur eine externe Referenz zeigt den Fehler</a></div>
-<p class="vbrief">Eine Walnuss wurde tatsächlich mit einem Kegelstrahl gescannt und mit FDK sowie iterativen Verfahren rekonstruiert. <button type="button" class="vq" data-ask="poc_real_walnut_cbct" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Gemessene CT: Wird der vertikale Versatz ignoriert, entsteht eine andere Schicht, und nur eine externe Referenz zeigt den Fehler">?</button></p>
+<p class="vbrief">Eine Walnuss wurde tatsächlich mit einem Kegelstrahl gescannt und mit FDK sowie iterativen Verfahren rekonstruiert.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_walnut_cbct" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Gemessene CT: Wird der vertikale Versatz ignoriert, entsteht eine andere Schicht, und nur eine externe Referenz zeigt den Fehler">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -726,7 +726,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><img src="../../articles/assets/poc/poc_bottle_pattern_inverse/story.en.gif" alt="Eine Glasflasche aus Hintergrundstreifen zurücklesen (Simulation): Rekonstruktion unter gemeinsamen Annahmen und untrennbare Größen" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png">Eine Glasflasche aus Hintergrundstreifen zurücklesen (Simulation): Rekonstruktion unter gemeinsamen Annahmen und untrennbare Größen</a></div>
-<p class="vbrief">Eine transparente Flasche verzerrt die Streifen hinter ihr. <button type="button" class="vq" data-ask="poc_bottle_pattern_inverse" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Eine Glasflasche aus Hintergrundstreifen zurücklesen (Simulation): Rekonstruktion unter gemeinsamen Annahmen und untrennbare Größen">?</button></p>
+<p class="vbrief">Eine transparente Flasche verzerrt die Streifen hinter ihr.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_bottle_pattern_inverse" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Eine Glasflasche aus Hintergrundstreifen zurücklesen (Simulation): Rekonstruktion unter gemeinsamen Annahmen und untrennbare Größen">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -743,7 +743,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><img src="../../articles/assets/poc/poc_ai_built_inspection_scored/story.en.gif" alt="Eine AI erstellt Prüfungen, bewertet an öffentlichen realen Daten (lokale LLMs lieferten bei Rissen in 5 von 60 Durchläufen eine über dem Zufall liegende Prüfung, bei Kerzenflecken nie)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png">Eine AI erstellt Prüfungen, bewertet an öffentlichen realen Daten (lokale LLMs lieferten bei Rissen in 5 von 60 Durchläufen eine über dem Zufall liegende Prüfung, bei Kerzenflecken nie)</a></div>
-<p class="vbrief">Ein lokales LLM erhielt eine sprachlich formulierte Aufgabe, erstellte Prüfrezepte allein über MCP und wurde an öffentlichen realen Bildern bewertet. <button type="button" class="vq" data-ask="poc_ai_built_inspection_scored" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Eine AI erstellt Prüfungen, bewertet an öffentlichen realen Daten (lokale LLMs lieferten bei Rissen in 5 von 60 Durchläufen eine über dem Zufall liegende Prüfung, bei Kerzenflecken nie)">?</button></p>
+<p class="vbrief">Ein lokales LLM erhielt eine sprachlich formulierte Aufgabe, erstellte Prüfrezepte allein über MCP und wurde an öffentlichen realen Bildern bewertet.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ai_built_inspection_scored" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Eine AI erstellt Prüfungen, bewertet an öffentlichen realen Daten (lokale LLMs lieferten bei Rissen in 5 von 60 Durchläufen eine über dem Zufall liegende Prüfung, bei Kerzenflecken nie)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -762,7 +762,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><img src="../../articles/assets/poc/poc_3d_sensor_modalities/story.en.gif" alt="Simulation von fünf 3-D-Messverfahren an einem Bauteil: materialspezifische Ausfälle" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png">Simulation von fünf 3-D-Messverfahren an einem Bauteil: materialspezifische Ausfälle</a></div>
-<p class="vbrief">In dieser Simulation messen Modelle mehrerer Tiefenmessverfahren dasselbe Bauteil aus mattem, glänzendem metallischem, durchscheinendem und schwarzem Material. <button type="button" class="vq" data-ask="poc_3d_sensor_modalities" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Simulation von fünf 3-D-Messverfahren an einem Bauteil: materialspezifische Ausfälle">?</button></p>
+<p class="vbrief">In dieser Simulation messen Modelle mehrerer Tiefenmessverfahren dasselbe Bauteil aus mattem, glänzendem metallischem, durchscheinendem und schwarzem Material.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_3d_sensor_modalities" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Simulation von fünf 3-D-Messverfahren an einem Bauteil: materialspezifische Ausfälle">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -779,7 +779,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_photoelasticity/01_polariscope.png"><img src="../../articles/assets/poc/poc_photoelasticity/story.en.gif" alt="Spannung in einer gedrückten Scheibe erscheint als Streifen (Photoelastizität, synthetisch)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4">Spannung in einer gedrückten Scheibe erscheint als Streifen (Photoelastizität, synthetisch)</a></div>
-<p class="vbrief">Durch Polarisatoren betrachtet zeigt ein belasteter transparenter Kunststoff seine inneren Spannungen als Streifen. <button type="button" class="vq" data-ask="poc_photoelasticity" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Spannung in einer gedrückten Scheibe erscheint als Streifen (Photoelastizität, synthetisch)">?</button></p>
+<p class="vbrief">Durch Polarisatoren betrachtet zeigt ein belasteter transparenter Kunststoff seine inneren Spannungen als Streifen.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_photoelasticity" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Spannung in einer gedrückten Scheibe erscheint als Streifen (Photoelastizität, synthetisch)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -798,7 +798,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><img src="../../articles/assets/poc/poc_equipment_selection_map/story.en.gif" alt="Ausrüstungskarte: dieselben Fehler mit 60 Licht-, Kamera- und Objektivkombinationen (synthetischer Test)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png">Ausrüstungskarte: dieselben Fehler mit 60 Licht-, Kamera- und Objektivkombinationen (synthetischer Test)</a></div>
-<p class="vbrief">Wir haben Ausrüstung für die Sichtprüfung vorab am selben Fehler getestet. <button type="button" class="vq" data-ask="poc_equipment_selection_map" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Ausrüstungskarte: dieselben Fehler mit 60 Licht-, Kamera- und Objektivkombinationen (synthetischer Test)">?</button></p>
+<p class="vbrief">Wir haben Ausrüstung für die Sichtprüfung vorab am selben Fehler getestet.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_equipment_selection_map" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Ausrüstungskarte: dieselben Fehler mit 60 Licht-, Kamera- und Objektivkombinationen (synthetischer Test)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -817,7 +817,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><img src="../../articles/assets/poc/poc_real_stereo_multiscanline/story.en.gif" alt="Disparität, Fläche und Kreislage aus echtem Stereo" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png">Disparität, Fläche und Kreislage aus echtem Stereo</a></div>
-<p class="vbrief">Aus einem realen Stereobildpaar berechnen wir Disparität, Entfernung, Flächen und sogar die Lage eines Kreises. <button type="button" class="vq" data-ask="poc_real_stereo_multiscanline" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Disparität, Fläche und Kreislage aus echtem Stereo">?</button></p>
+<p class="vbrief">Aus einem realen Stereobildpaar berechnen wir Disparität, Entfernung, Flächen und sogar die Lage eines Kreises.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_stereo_multiscanline" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Disparität, Fläche und Kreislage aus echtem Stereo">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -834,7 +834,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_polarization_specular/01_raw_polarizer_mosaic.png"><img src="../../articles/assets/poc/poc_polarization_specular/story.en.gif" alt="Polarisation entfernt 90 % der Folienreflexe; bei diesem Licht genügt ein fester Filter (synthetisch)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png">Polarisation entfernt 90 % der Folienreflexe; bei diesem Licht genügt ein fester Filter (synthetisch)</a></div>
-<p class="vbrief">Eine Kamera mit Polarisator auf jedem Pixel zerlegt ein Etikett hinter glänzender Folie in diffuse und Glanzanteile. <button type="button" class="vq" data-ask="poc_polarization_specular" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Polarisation entfernt 90 % der Folienreflexe; bei diesem Licht genügt ein fester Filter (synthetisch)">?</button></p>
+<p class="vbrief">Eine Kamera mit Polarisator auf jedem Pixel zerlegt ein Etikett hinter glänzender Folie in diffuse und Glanzanteile.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_polarization_specular" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Polarisation entfernt 90 % der Folienreflexe; bei diesem Licht genügt ein fester Filter (synthetisch)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -851,7 +851,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png"><img src="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png" alt="Echte EL-Bilder von Solarzellen: Dunkelflächen unter Masken folgen dem Leistungsverlust, eine ganzflächige Abdunklung nicht" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png">Echte EL-Bilder von Solarzellen: Dunkelflächen unter Masken folgen dem Leistungsverlust, eine ganzflächige Abdunklung nicht</a></div>
-<p class="vbrief">An öffentlichen EL-Bildern realer Zellen wurde die Rangfolge der dunklen Fläche mit dem Leistungsverlust aus I-V-Kurven verglichen. <button type="button" class="vq" data-ask="poc_solar_el_inspection" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Echte EL-Bilder von Solarzellen: Dunkelflächen unter Masken folgen dem Leistungsverlust, eine ganzflächige Abdunklung nicht">?</button></p>
+<p class="vbrief">An öffentlichen EL-Bildern realer Zellen wurde die Rangfolge der dunklen Fläche mit dem Leistungsverlust aus I-V-Kurven verglichen.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_solar_el_inspection" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Echte EL-Bilder von Solarzellen: Dunkelflächen unter Masken folgen dem Leistungsverlust, eine ganzflächige Abdunklung nicht">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -868,7 +868,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png"><img src="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png" alt="Nanometerstufen per Weißlichtinterferometrie (synthetisch)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4">Nanometerstufen per Weißlichtinterferometrie (synthetisch)</a></div>
-<p class="vbrief">An synthetisierten Scans wurde die Stufe zurückgemessen, die ein Weißlichtinterferometer aus dem maximalen Streifenkontrast abliest. <button type="button" class="vq" data-ask="poc_interferometry_step" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Nanometerstufen per Weißlichtinterferometrie (synthetisch)">?</button></p>
+<p class="vbrief">An synthetisierten Scans wurde die Stufe zurückgemessen, die ein Weißlichtinterferometer aus dem maximalen Streifenkontrast abliest.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_interferometry_step" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Nanometerstufen per Weißlichtinterferometrie (synthetisch)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -885,7 +885,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tdi_linescan/01_tdi_stages_defects.png"><img src="../../articles/assets/poc/poc_tdi_linescan/story.en.gif" alt="TDI-Stufen heben schwache Fehler auf dunkler Linie hervor (synthetisch)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png">TDI-Stufen heben schwache Fehler auf dunkler Linie hervor (synthetisch)</a></div>
-<p class="vbrief">Bewegte Folie oder Stahlbänder werden mit einem Zeilensensor abgebildet. <button type="button" class="vq" data-ask="poc_tdi_linescan" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: TDI-Stufen heben schwache Fehler auf dunkler Linie hervor (synthetisch)">?</button></p>
+<p class="vbrief">Bewegte Folie oder Stahlbänder werden mit einem Zeilensensor abgebildet.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_tdi_linescan" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: TDI-Stufen heben schwache Fehler auf dunkler Linie hervor (synthetisch)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -904,7 +904,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><img src="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png" alt="Der Lichtkegel entscheidet, ob Dellen und Kratzer sichtbar sind (synthetisch)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png">Der Lichtkegel entscheidet, ob Dellen und Kratzer sichtbar sind (synthetisch)</a></div>
-<p class="vbrief">Bei nahezu spiegelndem Metall können Breite und Achse jedes Lichtkegels flache Dellen und Haarkratzer zeigen oder verbergen. <button type="button" class="vq" data-ask="poc_illumination_cone_vs_na" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Der Lichtkegel entscheidet, ob Dellen und Kratzer sichtbar sind (synthetisch)">?</button></p>
+<p class="vbrief">Bei nahezu spiegelndem Metall können Breite und Achse jedes Lichtkegels flache Dellen und Haarkratzer zeigen oder verbergen.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_illumination_cone_vs_na" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Der Lichtkegel entscheidet, ob Dellen und Kratzer sichtbar sind (synthetisch)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -921,7 +921,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4"><img src="../thumbs/poc_real_defect_floor.jpg" alt="Trotz angeglichenem Rauschen ist die Nachweisgrenze für schwache Fehler auf realen Hintergründen 2,03-3,47-mal schlechter" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4">Trotz angeglichenem Rauschen ist die Nachweisgrenze für schwache Fehler auf realen Hintergründen 2,03-3,47-mal schlechter</a></div>
-<p class="vbrief">Prüfteams schätzen oft an einem synthetischen Bild aus flachem Feld und Rauschen, wie schwache Fehler sie erkennen können. <button type="button" class="vq" data-ask="poc_real_defect_floor" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Trotz angeglichenem Rauschen ist die Nachweisgrenze für schwache Fehler auf realen Hintergründen 2,03-3,47-mal schlechter">?</button></p>
+<p class="vbrief">Prüfteams schätzen oft an einem synthetischen Bild aus flachem Feld und Rauschen, wie schwache Fehler sie erkennen können.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_defect_floor" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Trotz angeglichenem Rauschen ist die Nachweisgrenze für schwache Fehler auf realen Hintergründen 2,03-3,47-mal schlechter">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -938,7 +938,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_mixed_case_depalletizing/01_overview_same_pattern.png"><img src="../../articles/assets/poc/poc_mixed_case_depalletizing/story.en.gif" alt="Gemischte Kartons: Tiefenstufe, V-Nut oder Farbrille (Simulation)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4">Gemischte Kartons: Tiefenstufe, V-Nut oder Farbrille (Simulation)</a></div>
-<p class="vbrief">In simulierten Szenen werden ähnlich aussehende Kartons anhand von Tiefen- und Farbdaten von oben unterschieden und anschließend abgeladen. <button type="button" class="vq" data-ask="poc_mixed_case_depalletizing" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Gemischte Kartons: Tiefenstufe, V-Nut oder Farbrille (Simulation)">?</button></p>
+<p class="vbrief">In simulierten Szenen werden ähnlich aussehende Kartons anhand von Tiefen- und Farbdaten von oben unterschieden und anschließend abgeladen.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_mixed_case_depalletizing" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Gemischte Kartons: Tiefenstufe, V-Nut oder Farbrille (Simulation)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -955,7 +955,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tem_ctf_thon_rings/02_thon_rings_four_defoci.png"><img src="../../articles/assets/poc/poc_tem_ctf_thon_rings/story.en.gif" alt="Defokus aus echten TEM-Bildern, bis auf 0,21 % an den Werten der Autoren" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png">Defokus aus echten TEM-Bildern, bis auf 0,21 % an den Werten der Autoren</a></div>
-<p class="vbrief">In einem Transmissionselektronenmikroskop kehrt Defokus das Vorzeichen feiner Details zwischen hell und dunkel um. <button type="button" class="vq" data-ask="poc_tem_ctf_thon_rings" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Defokus aus echten TEM-Bildern, bis auf 0,21 % an den Werten der Autoren">?</button></p>
+<p class="vbrief">In einem Transmissionselektronenmikroskop kehrt Defokus das Vorzeichen feiner Details zwischen hell und dunkel um.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_tem_ctf_thon_rings" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Defokus aus echten TEM-Bildern, bis auf 0,21 % an den Werten der Autoren">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -974,7 +974,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><img src="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/story.en.gif" alt="Hohlräume in der Bondfläche über die Phase des Ultraschallechos finden (Simulation)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png">Hohlräume in der Bondfläche über die Phase des Ultraschallechos finden (Simulation)</a></div>
-<p class="vbrief">Diese Simulation sucht mit einem akustischen Rastermikroskop nach kleinen Hohlräumen in der Bondfläche gestapelter Chips. <button type="button" class="vq" data-ask="poc_sam_hybrid_bonding_voids" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Hohlräume in der Bondfläche über die Phase des Ultraschallechos finden (Simulation)">?</button></p>
+<p class="vbrief">Diese Simulation sucht mit einem akustischen Rastermikroskop nach kleinen Hohlräumen in der Bondfläche gestapelter Chips.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_sam_hybrid_bonding_voids" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Hohlräume in der Bondfläche über die Phase des Ultraschallechos finden (Simulation)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -993,7 +993,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_lidar_terrain_change/01_geometry.png"><img src="../../articles/assets/poc/poc_lidar_terrain_change/story.en.gif" alt="Airborne-LiDAR zweier Jahre: ohne Offset-Abzug wirkt alles abgetragen" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png">Airborne-LiDAR zweier Jahre: ohne Offset-Abzug wirkt alles abgetragen</a></div>
-<p class="vbrief">Beim Subtrahieren öffentlicher Airborne-LiDAR-Daten desselben Parks aus zwei Jahren wirkt das ganze Gebiet abgesunken, als wäre es abgetragen worden. <button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Airborne-LiDAR zweier Jahre: ohne Offset-Abzug wirkt alles abgetragen">?</button></p>
+<p class="vbrief">Beim Subtrahieren öffentlicher Airborne-LiDAR-Daten desselben Parks aus zwei Jahren wirkt das ganze Gebiet abgesunken, als wäre es abgetragen worden.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Airborne-LiDAR zweier Jahre: ohne Offset-Abzug wirkt alles abgetragen">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1012,7 +1012,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 <a class="vcard-media" href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_moire_alignment/02_one_nm_steps.png"><img src="../../articles/assets/poc/poc_moire_alignment/story.en.gif" alt="Zwei unsichtbare Gitter: Moiré-Streifen zeigen Nanometer-Versatz (synthetisch)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png">Zwei unsichtbare Gitter: Moiré-Streifen zeigen Nanometer-Versatz (synthetisch)</a></div>
-<p class="vbrief">In der Lithografie müssen Maske und Wafer nanometergenau überlagert werden. <button type="button" class="vq" data-ask="poc_moire_alignment" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Zwei unsichtbare Gitter: Moiré-Streifen zeigen Nanometer-Versatz (synthetisch)">?</button></p>
+<p class="vbrief">In der Lithografie müssen Maske und Wafer nanometergenau überlagert werden.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_moire_alignment" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Zwei unsichtbare Gitter: Moiré-Streifen zeigen Nanometer-Versatz (synthetisch)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1248,7 +1248,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ct_casting_sparse_views/01_slices.png"><img src="../../articles/assets/poc/poc_ct_casting_sparse_views/story.en.gif" alt="CT von Gussporen: Die beste Rekonstruktion nach RMSE war beim über das Defizit gemessenen Porenvolumen nicht die beste (32³-Synthese; binarisiertes Volumen kehrt es um)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png">CT von Gussporen: Die beste Rekonstruktion nach RMSE war beim über das Defizit gemessenen Porenvolumen nicht die beste (32³-Synthese; binarisiertes Volumen kehrt es um)</a></div>
-<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods. <button type="button" class="vq" data-ask="poc_ct_casting_sparse_views" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: CT von Gussporen: Die beste Rekonstruktion nach RMSE war beim über das Defizit gemessenen Porenvolumen nicht die beste (32³-Synthese; binarisiertes Volumen kehrt es um)">?</button></p>
+<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ct_casting_sparse_views" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: CT von Gussporen: Die beste Rekonstruktion nach RMSE war beim über das Defizit gemessenen Porenvolumen nicht die beste (32³-Synthese; binarisiertes Volumen kehrt es um)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1267,7 +1267,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><img src="../../articles/assets/poc/poc_surface_defect_classifiers/story.en.gif" alt="Metalloberflächenfehler mit trainierten Klassifikatoren sortiert: Kratzer entlang der Schleifriefen werden zu drei Vierteln übersehen, unbekannte Poren zu 95 % abgelehnt" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png">Metalloberflächenfehler mit trainierten Klassifikatoren sortiert: Kratzer entlang der Schleifriefen werden zu drei Vierteln übersehen, unbekannte Poren zu 95 % abgelehnt</a></div>
-<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them. <button type="button" class="vq" data-ask="poc_surface_defect_classifiers" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Metalloberflächenfehler mit trainierten Klassifikatoren sortiert: Kratzer entlang der Schleifriefen werden zu drei Vierteln übersehen, unbekannte Poren zu 95 % abgelehnt">?</button></p>
+<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_surface_defect_classifiers" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Metalloberflächenfehler mit trainierten Klassifikatoren sortiert: Kratzer entlang der Schleifriefen werden zu drei Vierteln übersehen, unbekannte Poren zu 95 % abgelehnt">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1284,7 +1284,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_code_matching_breakdown/01_breakdown_occlusion.png"><img src="../../articles/assets/poc/poc_code_matching_breakdown/story.en.gif" alt="Code-Matching, robust gegen Glanz und Verdeckung" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif">Code-Matching, robust gegen Glanz und Verdeckung</a></div>
-<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out. <button type="button" class="vq" data-ask="poc_code_matching_breakdown" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Code-Matching, robust gegen Glanz und Verdeckung">?</button></p>
+<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_code_matching_breakdown" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Code-Matching, robust gegen Glanz und Verdeckung">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1303,7 +1303,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><img src="../../articles/assets/poc/poc_simcal_telecentric/story.en.gif" alt="Kalibrierung an einem echten telezentrischen Bild, Abweichungen gezeigt" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png">Kalibrierung an einem echten telezentrischen Bild, Abweichungen gezeigt</a></div>
-<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens. <button type="button" class="vq" data-ask="poc_simcal_telecentric" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Kalibrierung an einem echten telezentrischen Bild, Abweichungen gezeigt">?</button></p>
+<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_simcal_telecentric" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Kalibrierung an einem echten telezentrischen Bild, Abweichungen gezeigt">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1320,7 +1320,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><img src="../../articles/assets/poc/poc_optics_drawings/story.en.gif" alt="Aufbau- und Linsenzeichnungen direkt aus der Optikrechnung" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png">Aufbau- und Linsenzeichnungen direkt aus der Optikrechnung</a></div>
-<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language. <button type="button" class="vq" data-ask="poc_optics_drawings" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Aufbau- und Linsenzeichnungen direkt aus der Optikrechnung">?</button></p>
+<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_optics_drawings" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Aufbau- und Linsenzeichnungen direkt aus der Optikrechnung">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1337,7 +1337,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif"><img src="../thumbs/poc_crack_width_timeseries.jpg" alt="Risswachstum: Pixelzählen überschätzt die Rate 2.5-fach" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif">Risswachstum: Pixelzählen überschätzt die Rate 2.5-fach</a></div>
-<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens. <button type="button" class="vq" data-ask="poc_crack_width_timeseries" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Risswachstum: Pixelzählen überschätzt die Rate 2.5-fach">?</button></p>
+<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_crack_width_timeseries" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Risswachstum: Pixelzählen überschätzt die Rate 2.5-fach">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1354,7 +1354,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><img src="../../articles/assets/poc/poc_laser_line_speckle_floor/story.en.gif" alt="Laser-Speckle bestimmt die Untergrenze der Lichtschnitt-Höhengenauigkeit" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png">Laser-Speckle bestimmt die Untergrenze der Lichtschnitt-Höhengenauigkeit</a></div>
-<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line. <button type="button" class="vq" data-ask="poc_laser_line_speckle_floor" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Laser-Speckle bestimmt die Untergrenze der Lichtschnitt-Höhengenauigkeit">?</button></p>
+<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_laser_line_speckle_floor" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Laser-Speckle bestimmt die Untergrenze der Lichtschnitt-Höhengenauigkeit">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1371,7 +1371,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><img src="../../articles/assets/poc/poc_weld_bead_scan_angle/story.en.gif" alt="Lichtschnitt an Schweißraupe: steilerer Winkel verbirgt die Einbrandkerbe im Eigenschatten" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png">Lichtschnitt an Schweißraupe: steilerer Winkel verbirgt die Einbrandkerbe im Eigenschatten</a></div>
-<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely. <button type="button" class="vq" data-ask="poc_weld_bead_scan_angle" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Lichtschnitt an Schweißraupe: steilerer Winkel verbirgt die Einbrandkerbe im Eigenschatten">?</button></p>
+<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weld_bead_scan_angle" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Lichtschnitt an Schweißraupe: steilerer Winkel verbirgt die Einbrandkerbe im Eigenschatten">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1388,7 +1388,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png"><img src="../thumbs/poc_glyph_typo_detection.jpg" alt="Tippfehler auf Schildern finden und korrigieren, ohne zu lesen" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png">Tippfehler auf Schildern finden und korrigieren, ohne zu lesen</a></div>
-<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text. <button type="button" class="vq" data-ask="poc_glyph_typo_detection" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Tippfehler auf Schildern finden und korrigieren, ohne zu lesen">?</button></p>
+<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_glyph_typo_detection" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Tippfehler auf Schildern finden und korrigieren, ohne zu lesen">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1405,7 +1405,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><img src="../../articles/assets/poc/poc_weed_rice_ratio/story.en.gif" alt="Unkrautreis im Reisfeld aus Drohnenfotos einstufen" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png">Unkrautreis im Reisfeld aus Drohnenfotos einstufen</a></div>
-<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop. <button type="button" class="vq" data-ask="poc_weed_rice_ratio" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Unkrautreis im Reisfeld aus Drohnenfotos einstufen">?</button></p>
+<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weed_rice_ratio" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Unkrautreis im Reisfeld aus Drohnenfotos einstufen">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1422,7 +1422,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_strain_history/01_speckle.png"><img src="../thumbs/poc_strain_history.jpg" alt="Bildkorrelations-Dehnung: Nachbarbilder verketten senkt den Fehler 31-fach" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_strain_history/01_speckle.png">Bildkorrelations-Dehnung: Nachbarbilder verketten senkt den Fehler 31-fach</a></div>
-<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches. <button type="button" class="vq" data-ask="poc_strain_history" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Bildkorrelations-Dehnung: Nachbarbilder verketten senkt den Fehler 31-fach">?</button></p>
+<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_strain_history" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Bildkorrelations-Dehnung: Nachbarbilder verketten senkt den Fehler 31-fach">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1439,7 +1439,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Neun PoCs für Prüfgeräte" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">Neun PoCs für Prüfgeräte</a></div>
-<p class="vbrief">Neun PoCs führen von Polarisation, Weißlichtinterferometrie und OCT über Blitz- und Lock-in-Thermografie, dToF, Lichtfeld und SEM/TEM bis zu Fehlern auf realem Untergrund. <button type="button" class="vq" data-ask="inspection_poc_reel" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Neun PoCs für Prüfgeräte">?</button></p>
+<p class="vbrief">Neun PoCs führen von Polarisation, Weißlichtinterferometrie und OCT über Blitz- und Lock-in-Thermografie, dToF, Lichtfeld und SEM/TEM bis zu Fehlern auf realem Untergrund.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="inspection_poc_reel" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Neun PoCs für Prüfgeräte">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">Auf YouTube ansehen</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1459,7 +1459,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><img src="../../articles/assets/poc/poc_caltab_chain_truth/story.en.gif" alt="Kreismarken-Kalibrierplatte durchgängig: fx liegt ohne Rauschen 0,45 % daneben, der Binärschwerpunkt setzt den Boden" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png">Kreismarken-Kalibrierplatte durchgängig: fx liegt ohne Rauschen 0,45 % daneben, der Binärschwerpunkt setzt den Boden</a></div>
-<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera. <button type="button" class="vq" data-ask="poc_caltab_chain_truth" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Kreismarken-Kalibrierplatte durchgängig: fx liegt ohne Rauschen 0,45 % daneben, der Binärschwerpunkt setzt den Boden">?</button></p>
+<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_caltab_chain_truth" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Kreismarken-Kalibrierplatte durchgängig: fx liegt ohne Rauschen 0,45 % daneben, der Binärschwerpunkt setzt den Boden">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1476,7 +1476,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><img src="../../articles/assets/poc/poc_real_stereo_depth/story.en.gif" alt="Echte Stereoaufnahme: zu kleiner Disparitätsbereich verliert den Vordergrund" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png">Echte Stereoaufnahme: zu kleiner Disparitätsbereich verliert den Vordergrund</a></div>
-<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement. <button type="button" class="vq" data-ask="poc_real_stereo_depth" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Echte Stereoaufnahme: zu kleiner Disparitätsbereich verliert den Vordergrund">?</button></p>
+<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_stereo_depth" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Echte Stereoaufnahme: zu kleiner Disparitätsbereich verliert den Vordergrund">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1493,7 +1493,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4"><img src="../thumbs/poc_stockpile_volume.jpg" alt="Haldenvolumen: unsichtbarer Boden und Rückseite bestimmen den Fehler" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4">Haldenvolumen: unsichtbarer Boden und Rückseite bestimmen den Fehler</a></div>
-<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume. <button type="button" class="vq" data-ask="poc_stockpile_volume" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Haldenvolumen: unsichtbarer Boden und Rückseite bestimmen den Fehler">?</button></p>
+<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_stockpile_volume" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Haldenvolumen: unsichtbarer Boden und Rückseite bestimmen den Fehler">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1510,7 +1510,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/anatomical_hand_hero.png"><img src="../thumbs/anatomical_hand.jpg" alt="Handskelett aus realen anatomischen Netzen" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/anatomical_hand_hero.png">Handskelett aus realen anatomischen Netzen</a></div>
-<p class="vbrief">Das Beispiel setzt reale anatomische Knochenmodelle aus MyoSuite über den MJCF-Baum zusammen und zeichnet sie mit Fullseye <code>render_beauty</code>. <button type="button" class="vq" data-ask="anatomical_hand" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Handskelett aus realen anatomischen Netzen">?</button></p>
+<p class="vbrief">Das Beispiel setzt reale anatomische Knochenmodelle aus MyoSuite über den MJCF-Baum zusammen und zeichnet sie mit Fullseye <code>render_beauty</code>.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="anatomical_hand" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Handskelett aus realen anatomischen Netzen">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1527,7 +1527,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/science_dino_terrain.png"><img src="../thumbs/science_dino_three_views.jpg" alt="Ein Triceratops-Skelett auf drei Arten" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/science_dino_terrain.png">Ein Triceratops-Skelett auf drei Arten</a></div>
-<p class="vbrief">Ein realer Scan eines Triceratops-Skeletts in drei Ansichten: röntgenähnliche Projektion, Höhenkarte und ein aus dem Schattenriss gewonnenes Skelett. <button type="button" class="vq" data-ask="science_dino_three_views" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Ein Triceratops-Skelett auf drei Arten">?</button></p>
+<p class="vbrief">Ein realer Scan eines Triceratops-Skeletts in drei Ansichten: röntgenähnliche Projektion, Höhenkarte und ein aus dem Schattenriss gewonnenes Skelett.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="science_dino_three_views" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Ein Triceratops-Skelett auf drei Arten">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1551,7 +1551,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><img src="../../articles/assets/poc/poc_weld_radiograph_porosity/story.en.gif" alt="Poren im Schweiß-Röntgenbild: fester Schwellwert erfasst auch den Nahtrand" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png">Poren im Schweiß-Röntgenbild: fester Schwellwert erfasst auch den Nahtrand</a></div>
-<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade. <button type="button" class="vq" data-ask="poc_weld_radiograph_porosity" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Poren im Schweiß-Röntgenbild: fester Schwellwert erfasst auch den Nahtrand">?</button></p>
+<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weld_radiograph_porosity" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Poren im Schweiß-Röntgenbild: fester Schwellwert erfasst auch den Nahtrand">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1570,7 +1570,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png"><img src="../thumbs/poc_am_thermal_to_ct.jpg" alt="Rauheit nach unten weisender Flächen im echten CT eines AM-Teils" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png">Rauheit nach unten weisender Flächen im echten CT eines AM-Teils</a></div>
-<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices. <button type="button" class="vq" data-ask="poc_am_thermal_to_ct" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Rauheit nach unten weisender Flächen im echten CT eines AM-Teils">?</button></p>
+<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_am_thermal_to_ct" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Rauheit nach unten weisender Flächen im echten CT eines AM-Teils">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1589,7 +1589,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sem_tem_same_particle/02_same_specimen_sem_tem.png"><img src="../../articles/assets/poc/poc_sem_tem_same_particle/story.en.gif" alt="Gleiche Partikel, Größen weichen zwischen SEM und TEM um Nanometer ab" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif">Gleiche Partikel, Größen weichen zwischen SEM und TEM um Nanometer ab</a></div>
-<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image. <button type="button" class="vq" data-ask="poc_sem_tem_same_particle" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Gleiche Partikel, Größen weichen zwischen SEM und TEM um Nanometer ab">?</button></p>
+<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_sem_tem_same_particle" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Gleiche Partikel, Größen weichen zwischen SEM und TEM um Nanometer ab">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1608,7 +1608,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif"><img src="../thumbs/poc_pegsim_insertion.jpg" alt="Handgelenkkamera zentriert den Stift über dem Loch (12 / 12 gefügt)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif">Handgelenkkamera zentriert den Stift über dem Loch (12 / 12 gefügt)</a></div>
-<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg. <button type="button" class="vq" data-ask="poc_pegsim_insertion" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Handgelenkkamera zentriert den Stift über dem Loch (12 / 12 gefügt)">?</button></p>
+<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_pegsim_insertion" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Handgelenkkamera zentriert den Stift über dem Loch (12 / 12 gefügt)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1625,7 +1625,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Go2 wählt Trittstellen aus Tiefendaten auf einem Bergpfad mit 5 Stufen" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">Go2 wählt Trittstellen aus Tiefendaten auf einem Bergpfad mit 5 Stufen</a></div>
-<p class="vbrief">In MuJoCo bewältigt Go2 die Stufen 1–4 eines zum Ende hin schwierigeren Bergpfads mit 5 Stufen, doch in Stufe 5 stürzen alle 6 Varianten trotz Trittstellenwahl. <button type="button" class="vq" data-ask="go2_trail_footholds" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Go2 wählt Trittstellen aus Tiefendaten auf einem Bergpfad mit 5 Stufen">?</button></p>
+<p class="vbrief">In MuJoCo bewältigt Go2 die Stufen 1–4 eines zum Ende hin schwierigeren Bergpfads mit 5 Stufen, doch in Stufe 5 stürzen alle 6 Varianten trotz Trittstellenwahl.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="go2_trail_footholds" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Go2 wählt Trittstellen aus Tiefendaten auf einem Bergpfad mit 5 Stufen">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">Auf YouTube ansehen</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1645,7 +1645,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="G1 steigt eine Serpentinenstraße hinauf" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">G1 steigt eine Serpentinenstraße hinauf</a></div>
-<p class="vbrief">In MuJoCo steigt ein G1 eine auf öffentlichen Höhendaten entworfene Serpentinenstraße mit 5 Stufen hinauf und liest Neigung und Trittflächen aus der Tiefenkamera am Kopf. <button type="button" class="vq" data-ask="g1_iroha_climb" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: G1 steigt eine Serpentinenstraße hinauf">?</button></p>
+<p class="vbrief">In MuJoCo steigt ein G1 eine auf öffentlichen Höhendaten entworfene Serpentinenstraße mit 5 Stufen hinauf und liest Neigung und Trittflächen aus der Tiefenkamera am Kopf.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="g1_iroha_climb" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: G1 steigt eine Serpentinenstraße hinauf">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">Auf YouTube ansehen</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1665,7 +1665,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="Haarnadeln im Dunst (CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">Haarnadeln im Dunst (CARLA)</a></div>
-<p class="vbrief">Fullseye liest Kamera und LiDAR von CARLA; Regeln setzen Lenkung und Tempo für den Anstieg auf einer dunstigen Bergstraße. <button type="button" class="vq" data-ask="carla_iroha_haze" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Haarnadeln im Dunst (CARLA)">?</button></p>
+<p class="vbrief">Fullseye liest Kamera und LiDAR von CARLA; Regeln setzen Lenkung und Tempo für den Anstieg auf einer dunstigen Bergstraße.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="carla_iroha_haze" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Haarnadeln im Dunst (CARLA)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">Auf YouTube ansehen</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1683,7 +1683,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="Vor und nach jedem Fahrbaustein (9 Kapitel)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">Vor und nach jedem Fahrbaustein (9 Kapitel)</a></div>
-<p class="vbrief">Ausschnitt aus einem langen Video, das in 9 Kapiteln in zeitlicher Reihenfolge zeigt, in welchen Szenen von 2026-09-28 bis 2026-11-05 die Fahrbausteine von Fullseye (alle regelbasiert) hinzukamen. <button type="button" class="vq" data-ask="driving_evolution" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Vor und nach jedem Fahrbaustein (9 Kapitel)">?</button></p>
+<p class="vbrief">Ausschnitt aus einem langen Video, das in 9 Kapiteln in zeitlicher Reihenfolge zeigt, in welchen Szenen von 2026-09-28 bis 2026-11-05 die Fahrbausteine von Fullseye (alle regelbasiert) hinzukamen.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="driving_evolution" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Vor und nach jedem Fahrbaustein (9 Kapitel)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">Auf YouTube ansehen</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1701,7 +1701,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="Ampeln, Autos und Abstand aus einer Ginza-Fahrzeugkamera (CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">Ampeln, Autos und Abstand aus einer Ginza-Fahrzeugkamera (CARLA)</a></div>
-<p class="vbrief">Nur aus Kamerabild und Tiefe eines Autos, das in CARLA die Chuo-dori in Ginza entlangfährt, liest Fullseye Ampelfarben, Autos und deren Abstand. <button type="button" class="vq" data-ask="carla_ginza_perception" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Ampeln, Autos und Abstand aus einer Ginza-Fahrzeugkamera (CARLA)">?</button></p>
+<p class="vbrief">Nur aus Kamerabild und Tiefe eines Autos, das in CARLA die Chuo-dori in Ginza entlangfährt, liest Fullseye Ampelfarben, Autos und deren Abstand.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="carla_ginza_perception" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Ampeln, Autos und Abstand aus einer Ginza-Fahrzeugkamera (CARLA)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">Auf YouTube ansehen</a></p>
 <details markdown="1">
 <summary>Details</summary>
@@ -1721,7 +1721,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/media/evis_bean_track_fullseye.mp4"><img src="../thumbs/evis_bean_track.jpg" alt="Stäbchenkamera behält die Bohne im Blick (Simulator)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_bean_track_fullseye.mp4">Stäbchenkamera behält die Bohne im Blick (Simulator)</a></div>
-<p class="vbrief">Im Simulator verfolgt Fullseye die Bohne im Video einer Kamera an der Stäbchenspitze, ohne sie zu verlieren. <button type="button" class="vq" data-ask="evis_bean_track" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Stäbchenkamera behält die Bohne im Blick (Simulator)">?</button></p>
+<p class="vbrief">Im Simulator verfolgt Fullseye die Bohne im Video einer Kamera an der Stäbchenspitze, ohne sie zu verlieren.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="evis_bean_track" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Stäbchenkamera behält die Bohne im Blick (Simulator)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1738,7 +1738,7 @@ Einige PoC-Beschreibungen sind auf Englisch.
 <a class="vcard-media" href="../../articles/assets/media/evis_stereo_fullseye.mp4"><img src="../thumbs/evis_stereo_depth.jpg" alt="Stereoaugen messen den Abstand zur Bohne (Simulator)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_stereo_fullseye.mp4">Stereoaugen messen den Abstand zur Bohne (Simulator)</a></div>
-<p class="vbrief">Ein Muskel-Skelett-Humanoid im Simulator misst mit seinen eigenen zwei Augenkameras den Abstand zur Bohne an der Stäbchenspitze. <button type="button" class="vq" data-ask="evis_stereo_depth" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Stereoaugen messen den Abstand zur Bohne (Simulator)">?</button></p>
+<p class="vbrief">Ein Muskel-Skelett-Humanoid im Simulator misst mit seinen eigenen zwei Augenkameras den Abstand zur Bohne an der Stäbchenspitze.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="evis_stereo_depth" title="Eine KI zu diesem Exponat fragen" aria-label="Eine KI zu diesem Exponat fragen: Stereoaugen messen den Abstand zur Bohne (Simulator)">?</button></span></p>
 <details markdown="1">
 <summary>Details</summary>
 
@@ -1773,9 +1773,11 @@ body{padding-bottom:72px}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
 .vask-p .vask-e{color:#9a6700}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
-.vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
+.vq{position:relative;display:none;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
 .vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
 .vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+@media screen{.vjs .vq{display:inline-block}}
+.vqw{white-space:nowrap}
 .vcell{position:relative}
 .vcell>.vq{position:absolute;left:5px;top:5px;margin:0;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
 .vcell>.vq::after{left:-5px;top:-5px;right:-11px;bottom:-11px}
@@ -1802,6 +1804,9 @@ body{padding-bottom:72px}
 (function () {
   var box = document.getElementById("vask");
   if (!box) { return; }
+  // The small "?" buttons (button.vq) do nothing without this script, so the style hides them until it runs.
+  var root = document.documentElement;
+  if (root && root.classList) { root.classList.add("vjs"); }
   var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
   var go = document.getElementById("vask-go"), lead = document.getElementById("vask-lead");
   var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
@@ -1953,11 +1958,14 @@ body{padding-bottom:72px}
     // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
     var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
     opener = from || null;
+    // A question written for another exhibit (or for this page) is not about this one: start empty.
+    // Kept: text written with nothing chosen (a problem first, then the exhibit), and text for the same exhibit opened again.
+    if (poc && poc.id !== id) { q.value = ""; }
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
-      p.note = s.split("\n---\n")[0].trim();
+      p.note = s.split(/\r?\n---\r?\n/)[0].trim();
       p.loading = false;
       if (!p.named) {
         // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back

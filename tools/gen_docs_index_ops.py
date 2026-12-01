@@ -106,6 +106,9 @@ ALL_CARD_IMG = "poc_flybrain_pointcloud"
 #: 欄のスクリプトがページを移らずその場で開く。文言は tools/gen_view2026_pages.py の ASK_POC_TEXT / ASK_TEXT と
 #: 同じ文(試験が一致を見る)。
 ASK_ICON = "assets/img/ask.svg"
+#: 「?」を直前の名前と同じ行に留める包み(tools/gen_view2026_pages.py の ASK_GLUE と同じ。試験が一致を見る。
+#: 様式 ``.vqw{white-space:nowrap}`` はトップページに差し込む ask/head.html に在る。GitHub では class が落ち、ただの空白になる)。
+ASK_GLUE = '<span class="vqw">&nbsp;%s</span>'
 ASK_BTN = {"ja": "この展示を AI に聞く", "en": "Ask an AI about this exhibit", "zh": "向 AI 询问这个展示",
            "tw": "向 AI 詢問這個展示", "ko": "이 전시를 AI에게 묻기", "de": "Eine KI zu diesem Exponat fragen"}
 ASK_H = {"ja": "AI に相談する", "en": "Ask an AI", "zh": "向 AI 咨询", "tw": "向 AI 諮詢", "ko": "AI에게 상담하기",
@@ -286,7 +289,8 @@ def _poc_name(rec, lang: str) -> str:
 
 def _poc_item(rec, lang: str) -> str:
     """折り畳みリストの 1 行(素の HTML): 小さな絵 + id + 名前 + 「?」のリンク。
-    絵と「?」は、説明のテキストが在る PoC にだけ付ける(説明の無い PoC を AI に聞かせない)。"""
+    「?」は、説明のテキストが在る PoC にだけ付ける(説明の無い PoC を AI に聞かせない)。絵は在れば付ける
+    (説明の無い PoC も、絵が無いと行頭がそろわない。2026-12-02)。「?」は直前の名前と同じ行に留める(``ASK_GLUE``)。"""
     import html as _html
     plain = _poc_name(rec, lang)
     mark = " _(ja)_"                      # 生の HTML の中では Markdown の斜体が効かない。HTML の印に替える
@@ -294,9 +298,9 @@ def _poc_item(rec, lang: str) -> str:
     plain = plain[:-len(mark)] if tail else plain
     pid, img, ask = rec["id"], "", ""
     if _has_note(pid):
-        ask = " " + _ask_link(lang, pid, plain)
-        if os.path.isfile(os.path.join(VIEW, "thumbs", "all", pid + ".jpg")):
-            img = '<img src="view2026/thumbs/all/%s.jpg" alt="" width="64" height="64" loading="lazy"> ' % pid
+        ask = ASK_GLUE % _ask_link(lang, pid, plain)
+    if os.path.isfile(os.path.join(VIEW, "thumbs", "all", pid + ".jpg")):
+        img = '<img src="view2026/thumbs/all/%s.jpg" alt="" width="64" height="64" loading="lazy"> ' % pid
     return '<li><a href="%s">%s<code>%s</code></a> %s%s%s</li>' % (
         GH % pid, img, pid, _html.escape(plain, quote=False), tail, ask)
 
@@ -349,7 +353,7 @@ def build_poc(lang: str = "") -> str:
     * 分類とその並びは、ViEW の台帳(``docs/view2026/exhibits.json``)の ``groups`` の順。見出しはその言語の
       ``name``(HTML エスケープする)。分類の中は id 順。PoC が 1 本も無い分類(ロボットの 2 つなど)は出さない。
     * どの分類へ入れるか: 台帳の ``all`` に行が在り、**かつ**説明のテキスト(ja と en)が公開されている
-      (``_has_note``。絵と「?」を付けるかどうかと同じ判定)PoC は、その行の ``group`` の分類へ。それ以外
+      (``_has_note``。「?」を付けるかどうかと同じ判定)PoC は、その行の ``group`` の分類へ。それ以外
       (ViEW の一覧に無い PoC)は、最後の「そのほか」(``POC_OTHER``)へ。0 本なら「そのほか」は出さない。
     * なぜ ``all`` に在るかどうかだけで決めないか: 生の ``all`` には、ViEW で取り下げた PoC も載っている。公開の
       一覧は ``tools/gen_view2026_pages.py`` の ``public_data`` が、取り下げの台帳と Fullseye 使用の門で外して
