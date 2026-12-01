@@ -5,7 +5,7 @@
 
 This repository records *why* things are the way they are in **comments in the source**. The ones marked `★` are the load-bearing ones — what was measured, what went wrong, why it is built this way. This page is collected from them mechanically; the source is the single copy of record, so the two cannot drift apart.
 
-**Translation status**: 661 of 2115. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
+**Translation status**: 661 of 2116. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
 
 
 ## `_archive_tarxz.py`
@@ -575,12 +575,13 @@ This repository records *why* things are the way they are in **comments in the s
 - **L792** — 5b. ★ Gap (c3): the closed form is systematically off by the amount of distortion (initial-value only)
 - **L796** — 6. ★ Gap (b): reprojection_error does not know about distortion -> even passing the ground-truth values, it stays large
 - **L802** — 7. ★ Hole (a) [Resolved 2026-09-19]: intrinsic estimation is now exposed on the facade. It used to be invisible from `fs`, and this tripwire kept firing "once it is closed, update the docstring". Now it is callable as `fs.camera_calibration` (capability note `camera-intrinsics-calibration`). It is a facade function, though, not an op in the registry (it is not the fixed `(image, a, b)` form).
-- **L1058** _(ja)_ — ★ここは記録値どうしの門で、記録の形と結論の向きしか見ない(記録が古いかはデータありの実行が見る)。
-- **L1099** _(ja)_ — (a) 4 枚の部分集合 715 通り。★2026-11-08 の再レビュー: 13 枚の推定を基準にした「相関 +0.03」は基準の 取り方の産物だった —— 再投影の外れた 1 枚(left02)が 13 枚の推定を引っ張り、その 1 枚を含む組は全部 RMS が大きい。基準と組を変えると相関が +0.03 にも +0.54 にもなる。ここでは外れの 1 枚をデータから 決めて明示し、その 1 枚を除いた 12 枚の推定を基準に、除いた組(495 通り)で見る。
-- **L1136** _(ja)_ — ★再々レビュー: 外れを含まない組の RMS は 0.2 と 0.3 の 2 つの塊に分かれる。0.3 の塊は 2 番目に外れた写真を 含む組。外れの数を 1 → 2 → 3 枚と増やして除き、そのたびに基準も残りの写真で推定し直した相関も出す。
-- **L1159** _(ja)_ — (b) 実写の質感で描いた板: 真の K・歪み = 13 枚の自前の推定値(★外から来た真値ではない —— 描いた板の 真値として置いただけ。外から来ているのは板の質感・部屋の背景と OpenCV の角点検出)。
-- **L1210** _(ja)_ — ★展示台帳の lead の「28 倍以上」は 1 回の実現の値(門は 10 倍)。データありの実行で REAL_RECORDED が変わったら、lead も見直すこと。
-- **L1231** _(ja)_ — ★データがあるときは、測った値と埋め込みの記録値を突き合わせる。CI(データ無し)の門は記録値どうしの 比較なので、記録が古くなっても気づけない —— その穴はここで塞ぐ(決定的な計算なので許容幅は丸めの分だけ)。
+- **L834** _(ja)_ — ★描いた板の値(render_*)は環境で動く: 同じコードでも numpy 1.26.4・scipy 1.15.2・OpenCV 5.0.0 では render_fx が 32 / 8 / 2 度で 0.052 / 0.232 / 5.685(2026-12-01 実測)。突き合わせの門はこの記録と同じ版でしか通らない。
+- **L1061** _(ja)_ — ★ここは記録値どうしの門で、記録の形と結論の向きしか見ない(記録が古いかはデータありの実行が見る)。
+- **L1102** _(ja)_ — (a) 4 枚の部分集合 715 通り。★2026-11-08 の再レビュー: 13 枚の推定を基準にした「相関 +0.03」は基準の 取り方の産物だった —— 再投影の外れた 1 枚(left02)が 13 枚の推定を引っ張り、その 1 枚を含む組は全部 RMS が大きい。基準と組を変えると相関が +0.03 にも +0.54 にもなる。ここでは外れの 1 枚をデータから 決めて明示し、その 1 枚を除いた 12 枚の推定を基準に、除いた組(495 通り)で見る。
+- **L1139** _(ja)_ — ★再々レビュー: 外れを含まない組の RMS は 0.2 と 0.3 の 2 つの塊に分かれる。0.3 の塊は 2 番目に外れた写真を 含む組。外れの数を 1 → 2 → 3 枚と増やして除き、そのたびに基準も残りの写真で推定し直した相関も出す。
+- **L1162** _(ja)_ — (b) 実写の質感で描いた板: 真の K・歪み = 13 枚の自前の推定値(★外から来た真値ではない —— 描いた板の 真値として置いただけ。外から来ているのは板の質感・部屋の背景と OpenCV の角点検出)。
+- **L1213** _(ja)_ — ★展示台帳の lead の「28 倍以上」は実現の値の下限(門は 10 倍)。2026-12-01 の実測で 35 倍(numpy 2.4)・ 67 倍(numpy 1.26)。データありの実行で REAL_RECORDED が変わったら、lead も見直すこと。
+- **L1235** _(ja)_ — ★データがあるときは、測った値と埋め込みの記録値を突き合わせる。CI(データ無し)の門は記録値どうしの 比較なので、記録が古くなっても気づけない —— その穴はここで塞ぐ(決定的な計算なので許容幅は丸めの分だけ)。
 
 ## `examples/poc_cell_counting.py`
 
