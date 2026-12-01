@@ -465,27 +465,27 @@ Retrouvez ici les images au dos de la carte de visite.
 <a id="viewers-more"></a>
 ## Essayez par vous-même (autres)
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_lidar_terrain_change.html?lang=fr"><img src="../thumbs/poc_lidar_terrain_change.jpg" alt="Changement de terrain par LiDAR" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_lidar_terrain_change.html?lang=fr">Changement de terrain par LiDAR</a></div><p>Une simple soustraction fait paraître tout le bloc inchangé 0.183 m plus bas. Une fois corrigé, seul le vrai changement reste. <button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Changement de terrain par LiDAR">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_lidar_terrain_change.html?lang=fr"><img src="../thumbs/poc_lidar_terrain_change.jpg" alt="Changement de terrain par LiDAR" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_lidar_terrain_change.html?lang=fr">Changement de terrain par LiDAR</a></div><p>Une simple soustraction fait paraître tout le bloc inchangé 0.183 m plus bas. Une fois corrigé, seul le vrai changement reste.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Changement de terrain par LiDAR">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_template_tracking.html?lang=fr"><img src="../thumbs/all/poc_template_tracking.jpg" alt="Suivi par modèle" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_template_tracking.html?lang=fr">Suivi par modèle</a></div><p>Même après avoir basculé sur un objet qui lui ressemble, le suivi continue de signaler « trouvé ». <button type="button" class="vq" data-ask="poc_template_tracking" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Suivi par modèle">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_template_tracking.html?lang=fr"><img src="../thumbs/all/poc_template_tracking.jpg" alt="Suivi par modèle" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_template_tracking.html?lang=fr">Suivi par modèle</a></div><p>Même après avoir basculé sur un objet qui lui ressemble, le suivi continue de signaler « trouvé ».<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_template_tracking" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Suivi par modèle">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_thermography_ndt.html?lang=fr"><img src="../thumbs/all/poc_thermography_ndt.jpg" alt="Profondeur par thermographie pulsée" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_thermography_ndt.html?lang=fr">Profondeur par thermographie pulsée</a></div><p>Raccourcir la fenêtre d'ajustement de 25 s à 4 s ramène la pire erreur de profondeur des 8 petits défauts de +612 % à −14 %. La cause était le choix de la fenêtre, pas la physique. <button type="button" class="vq" data-ask="poc_thermography_ndt" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Profondeur par thermographie pulsée">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_thermography_ndt.html?lang=fr"><img src="../thumbs/all/poc_thermography_ndt.jpg" alt="Profondeur par thermographie pulsée" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_thermography_ndt.html?lang=fr">Profondeur par thermographie pulsée</a></div><p>Raccourcir la fenêtre d'ajustement de 25 s à 4 s ramène la pire erreur de profondeur des 8 petits défauts de +612 % à −14 %. La cause était le choix de la fenêtre, pas la physique.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_thermography_ndt" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Profondeur par thermographie pulsée">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_grating_interferometry.html?lang=fr"><img src="../thumbs/all/poc_grating_interferometry.jpg" alt="Tapis de Talbot et images X par réseaux" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_grating_interferometry.html?lang=fr">Tapis de Talbot et images X par réseaux</a></div><p>En absorption, le rapport contraste/bruit de la fissure n'est que de 1.34 ; en champ sombre il monte à 13.5, et en tournant le réseau on lit même la direction des fibres. <button type="button" class="vq" data-ask="poc_grating_interferometry" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Tapis de Talbot et images X par réseaux">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_grating_interferometry.html?lang=fr"><img src="../thumbs/all/poc_grating_interferometry.jpg" alt="Tapis de Talbot et images X par réseaux" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_grating_interferometry.html?lang=fr">Tapis de Talbot et images X par réseaux</a></div><p>En absorption, le rapport contraste/bruit de la fissure n'est que de 1.34 ; en champ sombre il monte à 13.5, et en tournant le réseau on lit même la direction des fibres.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_grating_interferometry" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Tapis de Talbot et images X par réseaux">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_phase_measuring_deflectometry.html?lang=fr"><img src="../thumbs/poc_phase_measuring_deflectometry.jpg" alt="Creux de quelques µm dans l&#x27;image-miroir de franges" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_phase_measuring_deflectometry.html?lang=fr">Creux de quelques µm dans l'image-miroir de franges</a></div><p>Dans une photo, le signal vaut 0.17 fois le bruit et rien n'apparaît ; dans la carte de courbure issue de l'image-miroir de franges, un creux de 1 µm dépasse le bruit de 57 fois. <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Creux de quelques µm dans l&#x27;image-miroir de franges">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_phase_measuring_deflectometry.html?lang=fr"><img src="../thumbs/poc_phase_measuring_deflectometry.jpg" alt="Creux de quelques µm dans l&#x27;image-miroir de franges" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_phase_measuring_deflectometry.html?lang=fr">Creux de quelques µm dans l'image-miroir de franges</a></div><p>Dans une photo, le signal vaut 0.17 fois le bruit et rien n'apparaît ; dans la carte de courbure issue de l'image-miroir de franges, un creux de 1 µm dépasse le bruit de 57 fois.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Creux de quelques µm dans l&#x27;image-miroir de franges">?</button></span></p></div></div>
 
 <div class="vc vv"><a class="vvi" href="../viewers/poc_asteroid_curvature.html?lang=fr"><img src="../thumbs/poc_asteroid_curvature.jpg" alt="À quel point la surface d&#x27;un astéroïde se courbe" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_asteroid_curvature.html?lang=fr">À quel point la surface d'un astéroïde se courbe</a></div><p>La courbure est calculée à partir des points d'un astéroïde réel ; crêtes et bords de blocs apparaissent en couleur. La règle a d'abord été vérifiée sur une sphère dont la réponse est connue.</p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_focus_stacking.html?lang=fr"><img src="../thumbs/poc_focus_stacking.jpg" alt="Empilement de mise au point" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_focus_stacking.html?lang=fr">Empilement de mise au point</a></div><p>Augmenter le nombre d’ouverture rapproche l’image empilée de la texture vraie <button type="button" class="vq" data-ask="poc_focus_stacking" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Empilement de mise au point">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_focus_stacking.html?lang=fr"><img src="../thumbs/poc_focus_stacking.jpg" alt="Empilement de mise au point" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_focus_stacking.html?lang=fr">Empilement de mise au point</a></div><p>Augmenter le nombre d’ouverture rapproche l’image empilée de la texture vraie<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_focus_stacking" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Empilement de mise au point">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_interferometry_step.html?lang=fr"><img src="../thumbs/poc_interferometry_step.jpg" alt="Marches en interférométrie en lumière blanche" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_interferometry_step.html?lang=fr">Marches en interférométrie en lumière blanche</a></div><p>Le bruit élargit l’erreur de marche en interférométrie en lumière blanche <button type="button" class="vq" data-ask="poc_interferometry_step" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Marches en interférométrie en lumière blanche">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_interferometry_step.html?lang=fr"><img src="../thumbs/poc_interferometry_step.jpg" alt="Marches en interférométrie en lumière blanche" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_interferometry_step.html?lang=fr">Marches en interférométrie en lumière blanche</a></div><p>Le bruit élargit l’erreur de marche en interférométrie en lumière blanche<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_interferometry_step" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Marches en interférométrie en lumière blanche">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_compound_eye.html?lang=fr"><img src="../thumbs/poc_compound_eye.jpg" alt="Œil composé de la mouche" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_compound_eye.html?lang=fr">Œil composé de la mouche</a></div><p>Augmenter le SNR par vue rapproche l’image de l’œil composé de l’image sans bruit <button type="button" class="vq" data-ask="poc_compound_eye" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Œil composé de la mouche">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_compound_eye.html?lang=fr"><img src="../thumbs/poc_compound_eye.jpg" alt="Œil composé de la mouche" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_compound_eye.html?lang=fr">Œil composé de la mouche</a></div><p>Augmenter le SNR par vue rapproche l’image de l’œil composé de l’image sans bruit<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_compound_eye" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Œil composé de la mouche">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_ct_void_morphology.html?lang=fr"><img src="../thumbs/poc_ct_void_morphology.jpg" alt="Vides dans la couche de jonction" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_ct_void_morphology.html?lang=fr">Vides dans la couche de jonction</a></div><p>Relever le seuil étend les vides segmentés et augmente leur fraction volumique <button type="button" class="vq" data-ask="poc_ct_void_morphology" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Vides dans la couche de jonction">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_ct_void_morphology.html?lang=fr"><img src="../thumbs/poc_ct_void_morphology.jpg" alt="Vides dans la couche de jonction" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_ct_void_morphology.html?lang=fr">Vides dans la couche de jonction</a></div><p>Relever le seuil étend les vides segmentés et augmente leur fraction volumique<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ct_void_morphology" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Vides dans la couche de jonction">?</button></span></p></div></div>
 
-<div class="vc vv"><a class="vvi" href="../viewers/poc_active_contours.html?lang=fr"><img src="../thumbs/poc_active_contours.jpg" alt="Contours actifs" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_active_contours.html?lang=fr">Contours actifs</a></div><p>Les itérations rapprochent le contour GVF de sa forme finale <button type="button" class="vq" data-ask="poc_active_contours" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Contours actifs">?</button></p></div></div>
+<div class="vc vv"><a class="vvi" href="../viewers/poc_active_contours.html?lang=fr"><img src="../thumbs/poc_active_contours.jpg" alt="Contours actifs" loading="lazy" width="96" height="96"></a><div class="vt"><div class="vh"><a href="../viewers/poc_active_contours.html?lang=fr">Contours actifs</a></div><p>Les itérations rapprochent le contour GVF de sa forme finale<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_active_contours" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Contours actifs">?</button></span></p></div></div>
 
 <a id="exhibit-details"></a>
 ## Détails des démonstrations de la page principale (texte intégral)
@@ -497,7 +497,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png"><img src="../../articles/assets/poc/poc_industrial_oct/story.en.gif" alt="Épaisseur des couches de peinture sans découpe (OCT industrielle)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_industrial_oct/01_real_paint_bscans.png">Épaisseur des couches de peinture sans découpe (OCT industrielle)</a></div>
-<p class="vbrief">Les couches de peinture et de film sont observées en profondeur sans découpe. <button type="button" class="vq" data-ask="poc_industrial_oct" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Épaisseur des couches de peinture sans découpe (OCT industrielle)">?</button></p>
+<p class="vbrief">Les couches de peinture et de film sont observées en profondeur sans découpe.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_industrial_oct" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Épaisseur des couches de peinture sans découpe (OCT industrielle)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -516,7 +516,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png"><img src="../../articles/assets/poc/poc_phase_measuring_deflectometry/story.en.gif" alt="Un creux invisible sur une photo en lumière diffuse apparaît dans l'image miroir de franges (synthétique)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_phase_measuring_deflectometry/03_photo_vs_pmd.png">Un creux invisible sur une photo en lumière diffuse apparaît dans l'image miroir de franges (synthétique)</a></div>
-<p class="vbrief">Un creux très peu profond dans une peinture brillante se voit à peine sur une photo sous lumière diffuse. <button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Un creux invisible sur une photo en lumière diffuse apparaît dans l&#x27;image miroir de franges (synthétique)">?</button></p>
+<p class="vbrief">Un creux très peu profond dans une peinture brillante se voit à peine sur une photo sous lumière diffuse.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_phase_measuring_deflectometry" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Un creux invisible sur une photo en lumière diffuse apparaît dans l&#x27;image miroir de franges (synthétique)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -533,7 +533,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png"><img src="../../articles/assets/poc/poc_thin_film_reflectometry/story.en.gif" alt="Lire l'épaisseur d'oxyde dans les couleurs d'une micrographie" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_thin_film_reflectometry/01_real_micrograph_thickness.png">Lire l'épaisseur d'oxyde dans les couleurs d'une micrographie</a></div>
-<p class="vbrief">L'épaisseur d'oxyde sur le silicium se lit dans les franges d'interférence et les couleurs de la lumière réfléchie. <button type="button" class="vq" data-ask="poc_thin_film_reflectometry" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Lire l&#x27;épaisseur d&#x27;oxyde dans les couleurs d&#x27;une micrographie">?</button></p>
+<p class="vbrief">L'épaisseur d'oxyde sur le silicium se lit dans les franges d'interférence et les couleurs de la lumière réfléchie.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_thin_film_reflectometry" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Lire l&#x27;épaisseur d&#x27;oxyde dans les couleurs d&#x27;une micrographie">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -550,7 +550,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_registration_basin/07_real_scan_still.png"><img src="../../articles/assets/poc/poc_registration_basin/story.en.gif" alt="Sur une vraie profondeur, le bassin de l'ICP rétrécit" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_registration_basin/06_real_scan_icp.mp4">Sur une vraie profondeur, le bassin de l'ICP rétrécit</a></div>
-<p class="vbrief">Sur une pièce mesurée et un support synthétique, nous avons testé jusqu'où le recalage peut démarrer et revenir au même point final. <button type="button" class="vq" data-ask="poc_registration_basin" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Sur une vraie profondeur, le bassin de l&#x27;ICP rétrécit">?</button></p>
+<p class="vbrief">Sur une pièce mesurée et un support synthétique, nous avons testé jusqu'où le recalage peut démarrer et revenir au même point final.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_registration_basin" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Sur une vraie profondeur, le bassin de l&#x27;ICP rétrécit">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -569,7 +569,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_hyperspectral_foreign_matter/01_real_polymer_flakes.png"><img src="../../articles/assets/poc/poc_hyperspectral_foreign_matter/story.en.gif" alt="Détecter des corps étrangers sur de la poitrine de porc par imagerie spectrale proche infrarouge" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_hyperspectral_foreign_matter/04_real_pork_belly.png">Détecter des corps étrangers sur de la poitrine de porc par imagerie spectrale proche infrarouge</a></div>
-<p class="vbrief">Des images réelles publiques ont servi de données spectrales proche infrarouge pour classer des débris posés sur de la poitrine de porc. <button type="button" class="vq" data-ask="poc_hyperspectral_foreign_matter" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Détecter des corps étrangers sur de la poitrine de porc par imagerie spectrale proche infrarouge">?</button></p>
+<p class="vbrief">Des images réelles publiques ont servi de données spectrales proche infrarouge pour classer des débris posés sur de la poitrine de porc.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_hyperspectral_foreign_matter" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Détecter des corps étrangers sur de la poitrine de porc par imagerie spectrale proche infrarouge">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -588,7 +588,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_cad_scan_deviation/01_scene.png"><img src="../../articles/assets/poc/poc_cad_scan_deviation/story.en.gif" alt="L'alignement décide où une pièce semble hors tolérance : CAD contre scan (synthétique)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_cad_scan_deviation/14_align_orbit.gif">L'alignement décide où une pièce semble hors tolérance : CAD contre scan (synthétique)</a></div>
-<p class="vbrief">Aligner un scan sur sa conception absorbe une partie de l'écart et déplace la zone qui paraît hors tolérance. <button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: L&#x27;alignement décide où une pièce semble hors tolérance : CAD contre scan (synthétique)">?</button></p>
+<p class="vbrief">Aligner un scan sur sa conception absorbe une partie de l'écart et déplace la zone qui paraît hors tolérance.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_cad_scan_deviation" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: L&#x27;alignement décide où une pièce semble hors tolérance : CAD contre scan (synthétique)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -605,7 +605,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png"><img src="../../articles/assets/poc/poc_fourier_ptychography/story.en.gif" alt="Un objectif 4x égale un 20x en éclairage cohérent (ptychographie de Fourier, synthétique)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_fourier_ptychography/01_usaf_4x_fp_20x.png">Un objectif 4x égale un 20x en éclairage cohérent (ptychographie de Fourier, synthétique)</a></div>
-<p class="vbrief">Un objectif de faible puissance couvre un grand champ, mais perd les détails fins. <button type="button" class="vq" data-ask="poc_fourier_ptychography" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Un objectif 4x égale un 20x en éclairage cohérent (ptychographie de Fourier, synthétique)">?</button></p>
+<p class="vbrief">Un objectif de faible puissance couvre un grand champ, mais perd les détails fins.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_fourier_ptychography" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Un objectif 4x égale un 20x en éclairage cohérent (ptychographie de Fourier, synthétique)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -622,7 +622,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_itof_multifreq/01_warehouse_unwrap.png"><img src="../../articles/assets/poc/poc_itof_multifreq/story.en.gif" alt="Où la profondeur ToF indirecte échoue (synthétique)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_itof_multifreq/12_public_raw_unwrap.png">Où la profondeur ToF indirecte échoue (synthétique)</a></div>
-<p class="vbrief">Une caméra ToF indirecte mesure la distance à partir du retard de phase d'une lumière modulée. <button type="button" class="vq" data-ask="poc_itof_multifreq" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Où la profondeur ToF indirecte échoue (synthétique)">?</button></p>
+<p class="vbrief">Une caméra ToF indirecte mesure la distance à partir du retard de phase d'une lumière modulée.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_itof_multifreq" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Où la profondeur ToF indirecte échoue (synthétique)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -639,7 +639,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png"><img src="../../articles/assets/poc/poc_telecentric_metrology/story.en.gif" alt="Le grandissement mesuré sur des images télécentriques publiques concorde avec l'article dans sa propre dispersion" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_telecentric_metrology/08_real_alignment_plate.png">Le grandissement mesuré sur des images télécentriques publiques concorde avec l'article dans sa propre dispersion</a></div>
-<p class="vbrief">Dans une même image prise avec un objectif ordinaire, une pièce à gradins paraît plus grande là où elle est plus proche. <button type="button" class="vq" data-ask="poc_telecentric_metrology" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Le grandissement mesuré sur des images télécentriques publiques concorde avec l&#x27;article dans sa propre dispersion">?</button></p>
+<p class="vbrief">Dans une même image prise avec un objectif ordinaire, une pièce à gradins paraît plus grande là où elle est plus proche.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_telecentric_metrology" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Le grandissement mesuré sur des images télécentriques publiques concorde avec l&#x27;article dans sa propre dispersion">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -656,7 +656,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png"><img src="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/story.en.gif" alt="SEM virtuel : l'image change avec la tension (modèle évalué sur la rétrodiffusion mesurée)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_virtual_sem_kv_cd_bse/05_sem_same_part_3kv_3detectors.png">SEM virtuel : l'image change avec la tension (modèle évalué sur la rétrodiffusion mesurée)</a></div>
-<p class="vbrief">Une image SEM n'est pas une photo de la surface, mais le décompte des électrons qui s'échappent après diffusion dans le solide. <button type="button" class="vq" data-ask="poc_virtual_sem_kv_cd_bse" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: SEM virtuel : l&#x27;image change avec la tension (modèle évalué sur la rétrodiffusion mesurée)">?</button></p>
+<p class="vbrief">Une image SEM n'est pas une photo de la surface, mais le décompte des électrons qui s'échappent après diffusion dans le solide.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_virtual_sem_kv_cd_bse" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: SEM virtuel : l&#x27;image change avec la tension (modèle évalué sur la rétrodiffusion mesurée)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -673,7 +673,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png"><img src="../../articles/assets/poc/poc_real_tum_rgbd_slam/story.en.gif" alt="Alignement image à image évalué sur des données RGB-D publiques : erreur 0,45-0,82 fois celle d'une estimation à vitesse constante, selon l'élagage des aberrants choisi par découpage (une séquence de 32 images)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_tum_rgbd_slam/02_trajectory.png">Alignement image à image évalué sur des données RGB-D publiques : erreur 0,45-0,82 fois celle d'une estimation à vitesse constante, selon l'élagage des aberrants choisi par découpage (une séquence de 32 images)</a></div>
-<p class="vbrief">Sur une séquence publique de profondeur d'un bureau, l'alignement image à image a été comparé à la vérité terrain de capture de mouvement. <button type="button" class="vq" data-ask="poc_real_tum_rgbd_slam" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Alignement image à image évalué sur des données RGB-D publiques : erreur 0,45-0,82 fois celle d&#x27;une estimation à vitesse constante, selon l&#x27;élagage des aberrants choisi par découpage (une séquence de 32 images)">?</button></p>
+<p class="vbrief">Sur une séquence publique de profondeur d'un bureau, l'alignement image à image a été comparé à la vérité terrain de capture de mouvement.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_tum_rgbd_slam" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Alignement image à image évalué sur des données RGB-D publiques : erreur 0,45-0,82 fois celle d&#x27;une estimation à vitesse constante, selon l&#x27;élagage des aberrants choisi par découpage (une séquence de 32 images)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -690,7 +690,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_good_sample_variation_model/01_band_width_alignment.png"><img src="../../articles/assets/poc/poc_good_sample_variation_model/story.en.gif" alt="Défauts d'après la variabilité des bonnes pièces : le taux de fausses alarmes annoncé ne tient pas sur images réelles" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_good_sample_variation_model/04_visa_explanation.png">Défauts d'après la variabilité des bonnes pièces : le taux de fausses alarmes annoncé ne tient pas sur images réelles</a></div>
-<p class="vbrief">Une inspection classique apprend la variation habituelle de chaque pixel sur de bonnes pièces et signale ce qui en sort. <button type="button" class="vq" data-ask="poc_good_sample_variation_model" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Défauts d&#x27;après la variabilité des bonnes pièces : le taux de fausses alarmes annoncé ne tient pas sur images réelles">?</button></p>
+<p class="vbrief">Une inspection classique apprend la variation habituelle de chaque pixel sur de bonnes pièces et signale ce qui en sort.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_good_sample_variation_model" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Défauts d&#x27;après la variabilité des bonnes pièces : le taux de fausses alarmes annoncé ne tient pas sur images réelles">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -707,7 +707,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png"><img src="../../articles/assets/poc/poc_real_walnut_cbct/story.en.gif" alt="CT mesurée : ignorer le décalage vertical reconstruit une autre coupe, et seule une référence externe révèle l'erreur" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_walnut_cbct/07_geometry_mistakes.png">CT mesurée : ignorer le décalage vertical reconstruit une autre coupe, et seule une référence externe révèle l'erreur</a></div>
-<p class="vbrief">Une noix a réellement été balayée par un faisceau conique puis reconstruite par FDK et par des méthodes itératives. <button type="button" class="vq" data-ask="poc_real_walnut_cbct" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: CT mesurée : ignorer le décalage vertical reconstruit une autre coupe, et seule une référence externe révèle l&#x27;erreur">?</button></p>
+<p class="vbrief">Une noix a réellement été balayée par un faisceau conique puis reconstruite par FDK et par des méthodes itératives.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_walnut_cbct" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: CT mesurée : ignorer le décalage vertical reconstruit une autre coupe, et seule une référence externe révèle l&#x27;erreur">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -726,7 +726,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png"><img src="../../articles/assets/poc/poc_bottle_pattern_inverse/story.en.gif" alt="Retrouver une bouteille en verre à partir de bandes de fond (simulation) : récupération sous des hypothèses communes et grandeurs inséparables" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_bottle_pattern_inverse/01_checker_through_bottle.png">Retrouver une bouteille en verre à partir de bandes de fond (simulation) : récupération sous des hypothèses communes et grandeurs inséparables</a></div>
-<p class="vbrief">Une bouteille transparente déforme les bandes placées derrière elle. <button type="button" class="vq" data-ask="poc_bottle_pattern_inverse" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Retrouver une bouteille en verre à partir de bandes de fond (simulation) : récupération sous des hypothèses communes et grandeurs inséparables">?</button></p>
+<p class="vbrief">Une bouteille transparente déforme les bandes placées derrière elle.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_bottle_pattern_inverse" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Retrouver une bouteille en verre à partir de bandes de fond (simulation) : récupération sous des hypothèses communes et grandeurs inséparables">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -743,7 +743,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png"><img src="../../articles/assets/poc/poc_ai_built_inspection_scored/story.en.gif" alt="Une IA assemble des inspections, évaluées sur des données réelles publiques (LLM locaux : mieux que le hasard pour les fissures dans 5 essais sur 60, jamais pour les taches de bougie)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ai_built_inspection_scored/01_crack_real.png">Une IA assemble des inspections, évaluées sur des données réelles publiques (LLM locaux : mieux que le hasard pour les fissures dans 5 essais sur 60, jamais pour les taches de bougie)</a></div>
-<p class="vbrief">Un LLM local a reçu une tâche en mots et a construit des procédures d'inspection par le seul MCP, évaluées sur des images réelles publiques. <button type="button" class="vq" data-ask="poc_ai_built_inspection_scored" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Une IA assemble des inspections, évaluées sur des données réelles publiques (LLM locaux : mieux que le hasard pour les fissures dans 5 essais sur 60, jamais pour les taches de bougie)">?</button></p>
+<p class="vbrief">Un LLM local a reçu une tâche en mots et a construit des procédures d'inspection par le seul MCP, évaluées sur des images réelles publiques.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ai_built_inspection_scored" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Une IA assemble des inspections, évaluées sur des données réelles publiques (LLM locaux : mieux que le hasard pour les fissures dans 5 essais sur 60, jamais pour les taches de bougie)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -762,7 +762,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png"><img src="../../articles/assets/poc/poc_3d_sensor_modalities/story.en.gif" alt="Simulation de cinq méthodes de mesure 3-D sur une pièce : où chacune échoue selon le matériau" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_3d_sensor_modalities/01_map.png">Simulation de cinq méthodes de mesure 3-D sur une pièce : où chacune échoue selon le matériau</a></div>
-<p class="vbrief">Dans cette simulation, des modèles de plusieurs méthodes de mesure de profondeur examinent la même pièce en matériaux mat, métallique brillant, translucide et noir. <button type="button" class="vq" data-ask="poc_3d_sensor_modalities" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Simulation de cinq méthodes de mesure 3-D sur une pièce : où chacune échoue selon le matériau">?</button></p>
+<p class="vbrief">Dans cette simulation, des modèles de plusieurs méthodes de mesure de profondeur examinent la même pièce en matériaux mat, métallique brillant, translucide et noir.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_3d_sensor_modalities" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Simulation de cinq méthodes de mesure 3-D sur une pièce : où chacune échoue selon le matériau">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -779,7 +779,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_photoelasticity/01_polariscope.png"><img src="../../articles/assets/poc/poc_photoelasticity/story.en.gif" alt="La contrainte d'un disque comprimé apparaît en franges (photoélasticité, synthétique)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_photoelasticity/03_load_and_isoclinics.mp4">La contrainte d'un disque comprimé apparaît en franges (photoélasticité, synthétique)</a></div>
-<p class="vbrief">Vue à travers des polariseurs, une matière plastique transparente chargée révèle ses contraintes internes sous forme de franges. <button type="button" class="vq" data-ask="poc_photoelasticity" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: La contrainte d&#x27;un disque comprimé apparaît en franges (photoélasticité, synthétique)">?</button></p>
+<p class="vbrief">Vue à travers des polariseurs, une matière plastique transparente chargée révèle ses contraintes internes sous forme de franges.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_photoelasticity" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: La contrainte d&#x27;un disque comprimé apparaît en franges (photoélasticité, synthétique)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -798,7 +798,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png"><img src="../../articles/assets/poc/poc_equipment_selection_map/story.en.gif" alt="Carte d'équipement : les mêmes défauts avec 60 ensembles d'éclairage, caméra et objectif (test synthétique)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_equipment_selection_map/02_equipment_at_a_glance.png">Carte d'équipement : les mêmes défauts avec 60 ensembles d'éclairage, caméra et objectif (test synthétique)</a></div>
-<p class="vbrief">Nous avons prétesté du matériel d'inspection visuelle sur le même défaut. <button type="button" class="vq" data-ask="poc_equipment_selection_map" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Carte d&#x27;équipement : les mêmes défauts avec 60 ensembles d&#x27;éclairage, caméra et objectif (test synthétique)">?</button></p>
+<p class="vbrief">Nous avons prétesté du matériel d'inspection visuelle sur le même défaut.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_equipment_selection_map" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Carte d&#x27;équipement : les mêmes défauts avec 60 ensembles d&#x27;éclairage, caméra et objectif (test synthétique)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -817,7 +817,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png"><img src="../../articles/assets/poc/poc_real_stereo_multiscanline/story.en.gif" alt="Disparité, surface et pose de cercle en stéréo réelle" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_multiscanline/02_failure_map.png">Disparité, surface et pose de cercle en stéréo réelle</a></div>
-<p class="vbrief">À partir d'une paire réelle d'images stéréo, nous calculons la disparité, la distance, les surfaces et même la pose d'un cercle. <button type="button" class="vq" data-ask="poc_real_stereo_multiscanline" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Disparité, surface et pose de cercle en stéréo réelle">?</button></p>
+<p class="vbrief">À partir d'une paire réelle d'images stéréo, nous calculons la disparité, la distance, les surfaces et même la pose d'un cercle.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_stereo_multiscanline" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Disparité, surface et pose de cercle en stéréo réelle">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -834,7 +834,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_polarization_specular/01_raw_polarizer_mosaic.png"><img src="../../articles/assets/poc/poc_polarization_specular/story.en.gif" alt="La polarisation retire 90 % des reflets du film ; sous cet éclairage, un seul filtre fixe suffit (synthétique)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_polarization_specular/09_glare_removed_label.png">La polarisation retire 90 % des reflets du film ; sous cet éclairage, un seul filtre fixe suffit (synthétique)</a></div>
-<p class="vbrief">Une caméra munie d'un polariseur sur chaque pixel sépare une étiquette derrière un film brillant en composantes diffuse et spéculaire. <button type="button" class="vq" data-ask="poc_polarization_specular" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: La polarisation retire 90 % des reflets du film ; sous cet éclairage, un seul filtre fixe suffit (synthétique)">?</button></p>
+<p class="vbrief">Une caméra munie d'un polariseur sur chaque pixel sépare une étiquette derrière un film brillant en composantes diffuse et spéculaire.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_polarization_specular" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: La polarisation retire 90 % des reflets du film ; sous cet éclairage, un seul filtre fixe suffit (synthétique)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -851,7 +851,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png"><img src="../../articles/assets/poc/poc_solar_el_inspection/15_real_cover.png" alt="Images EL réelles de cellules solaires : les zones sombres sous masque suivent la perte de puissance, l'assombrissement de toute la cellule non" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_solar_el_inspection/10_real_el_overlay.png">Images EL réelles de cellules solaires : les zones sombres sous masque suivent la perte de puissance, l'assombrissement de toute la cellule non</a></div>
-<p class="vbrief">Sur des images EL publiques de cellules réelles, la surface sombre a été classée par rapport à la perte de puissance issue des courbes I-V. <button type="button" class="vq" data-ask="poc_solar_el_inspection" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Images EL réelles de cellules solaires : les zones sombres sous masque suivent la perte de puissance, l&#x27;assombrissement de toute la cellule non">?</button></p>
+<p class="vbrief">Sur des images EL publiques de cellules réelles, la surface sombre a été classée par rapport à la perte de puissance issue des courbes I-V.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_solar_el_inspection" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Images EL réelles de cellules solaires : les zones sombres sous masque suivent la perte de puissance, l&#x27;assombrissement de toute la cellule non">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -868,7 +868,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png"><img src="../../articles/assets/poc/poc_interferometry_step/01_surface_interferograms.png" alt="Marches nanométriques par interférométrie en lumière blanche (synthétique)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_interferometry_step/09_csi_scan_explained.mp4">Marches nanométriques par interférométrie en lumière blanche (synthétique)</a></div>
-<p class="vbrief">Sur des balayages synthétisés, la marche lue par un interféromètre en lumière blanche au maximum de contraste des franges a été remesurée. <button type="button" class="vq" data-ask="poc_interferometry_step" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Marches nanométriques par interférométrie en lumière blanche (synthétique)">?</button></p>
+<p class="vbrief">Sur des balayages synthétisés, la marche lue par un interféromètre en lumière blanche au maximum de contraste des franges a été remesurée.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_interferometry_step" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Marches nanométriques par interférométrie en lumière blanche (synthétique)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -885,7 +885,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tdi_linescan/01_tdi_stages_defects.png"><img src="../../articles/assets/poc/poc_tdi_linescan/story.en.gif" alt="Empiler les étages TDI fait ressortir les défauts faibles sur une ligne sombre (synthétique)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tdi_linescan/11_tdi_1_vs_64_closeup.png">Empiler les étages TDI fait ressortir les défauts faibles sur une ligne sombre (synthétique)</a></div>
-<p class="vbrief">Un film ou une bande d'acier en mouvement est imagé par un capteur linéaire. <button type="button" class="vq" data-ask="poc_tdi_linescan" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Empiler les étages TDI fait ressortir les défauts faibles sur une ligne sombre (synthétique)">?</button></p>
+<p class="vbrief">Un film ou une bande d'acier en mouvement est imagé par un capteur linéaire.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_tdi_linescan" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Empiler les étages TDI fait ressortir les défauts faibles sur une ligne sombre (synthétique)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -904,7 +904,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png"><img src="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png" alt="Le cône de lumière décide si creux et rayures sont visibles (synthétique)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_illumination_cone_vs_na/07_cone_cover.png">Le cône de lumière décide si creux et rayures sont visibles (synthétique)</a></div>
-<p class="vbrief">Sur un métal presque spéculaire, la largeur et l'axe de chaque cône lumineux peuvent montrer ou masquer les creux peu profonds et les rayures capillaires. <button type="button" class="vq" data-ask="poc_illumination_cone_vs_na" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Le cône de lumière décide si creux et rayures sont visibles (synthétique)">?</button></p>
+<p class="vbrief">Sur un métal presque spéculaire, la largeur et l'axe de chaque cône lumineux peuvent montrer ou masquer les creux peu profonds et les rayures capillaires.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_illumination_cone_vs_na" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Le cône de lumière décide si creux et rayures sont visibles (synthétique)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -921,7 +921,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4"><img src="../thumbs/poc_real_defect_floor.jpg" alt="Même avec un bruit égalisé, la limite de détection des faibles défauts est 2,03-3,47 fois pire sur des fonds réels" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_defect_floor/03_defect_floor_explained.mp4">Même avec un bruit égalisé, la limite de détection des faibles défauts est 2,03-3,47 fois pire sur des fonds réels</a></div>
-<p class="vbrief">Les équipes d'inspection estiment souvent la faiblesse des défauts détectables sur une image synthétique composée d'un champ plat et de bruit. <button type="button" class="vq" data-ask="poc_real_defect_floor" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Même avec un bruit égalisé, la limite de détection des faibles défauts est 2,03-3,47 fois pire sur des fonds réels">?</button></p>
+<p class="vbrief">Les équipes d'inspection estiment souvent la faiblesse des défauts détectables sur une image synthétique composée d'un champ plat et de bruit.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_defect_floor" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Même avec un bruit égalisé, la limite de détection des faibles défauts est 2,03-3,47 fois pire sur des fonds réels">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -938,7 +938,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_mixed_case_depalletizing/01_overview_same_pattern.png"><img src="../../articles/assets/poc/poc_mixed_case_depalletizing/story.en.gif" alt="Cartons mélangés : marche de profondeur, rainure en V ou rainure de couleur (simulation)" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_mixed_case_depalletizing/08_depal_robot_video.mp4">Cartons mélangés : marche de profondeur, rainure en V ou rainure de couleur (simulation)</a></div>
-<p class="vbrief">Dans des scènes simulées, des cartons semblables sont distingués par la profondeur et la couleur vues du dessus, puis déchargés. <button type="button" class="vq" data-ask="poc_mixed_case_depalletizing" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Cartons mélangés : marche de profondeur, rainure en V ou rainure de couleur (simulation)">?</button></p>
+<p class="vbrief">Dans des scènes simulées, des cartons semblables sont distingués par la profondeur et la couleur vues du dessus, puis déchargés.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_mixed_case_depalletizing" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Cartons mélangés : marche de profondeur, rainure en V ou rainure de couleur (simulation)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -955,7 +955,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_tem_ctf_thon_rings/02_thon_rings_four_defoci.png"><img src="../../articles/assets/poc/poc_tem_ctf_thon_rings/story.en.gif" alt="Défocalisation estimée sur images MET réelles, à 0,21 % près des valeurs des auteurs" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_tem_ctf_thon_rings/17_real_cover.png">Défocalisation estimée sur images MET réelles, à 0,21 % près des valeurs des auteurs</a></div>
-<p class="vbrief">Dans un microscope électronique en transmission, la défocalisation inverse le signe des fins détails entre clair et sombre. <button type="button" class="vq" data-ask="poc_tem_ctf_thon_rings" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Défocalisation estimée sur images MET réelles, à 0,21 % près des valeurs des auteurs">?</button></p>
+<p class="vbrief">Dans un microscope électronique en transmission, la défocalisation inverse le signe des fins détails entre clair et sombre.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_tem_ctf_thon_rings" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Défocalisation estimée sur images MET réelles, à 0,21 % près des valeurs des auteurs">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -974,7 +974,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png"><img src="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/story.en.gif" alt="Détecter les vides du plan de liaison par la phase de l'écho ultrasonore (simulation)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sam_hybrid_bonding_voids/03_amplitude_vs_phase.png">Détecter les vides du plan de liaison par la phase de l'écho ultrasonore (simulation)</a></div>
-<p class="vbrief">Cette simulation recherche de petits vides dans le plan de liaison de puces empilées au moyen d'un microscope acoustique à balayage. <button type="button" class="vq" data-ask="poc_sam_hybrid_bonding_voids" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Détecter les vides du plan de liaison par la phase de l&#x27;écho ultrasonore (simulation)">?</button></p>
+<p class="vbrief">Cette simulation recherche de petits vides dans le plan de liaison de puces empilées au moyen d'un microscope acoustique à balayage.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_sam_hybrid_bonding_voids" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Détecter les vides du plan de liaison par la phase de l&#x27;écho ultrasonore (simulation)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -993,7 +993,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_lidar_terrain_change/01_geometry.png"><img src="../../articles/assets/poc/poc_lidar_terrain_change/story.en.gif" alt="LiDAR aéroporté à deux dates : sans retirer le décalage, tout semble creusé" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_lidar_terrain_change/13_real_dod.png">LiDAR aéroporté à deux dates : sans retirer le décalage, tout semble creusé</a></div>
-<p class="vbrief">La soustraction de relevés LiDAR aéroportés publics du même parc à deux années d'intervalle fait paraître toute la zone affaissée, comme excavée. <button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: LiDAR aéroporté à deux dates : sans retirer le décalage, tout semble creusé">?</button></p>
+<p class="vbrief">La soustraction de relevés LiDAR aéroportés publics du même parc à deux années d'intervalle fait paraître toute la zone affaissée, comme excavée.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_lidar_terrain_change" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: LiDAR aéroporté à deux dates : sans retirer le décalage, tout semble creusé">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1012,7 +1012,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a class="vcard-media" href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_moire_alignment/02_one_nm_steps.png"><img src="../../articles/assets/poc/poc_moire_alignment/story.en.gif" alt="Deux réseaux invisibles : les franges de moiré lisent des décalages nanométriques (synthétique)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_moire_alignment/09_overlay_cover.png">Deux réseaux invisibles : les franges de moiré lisent des décalages nanométriques (synthétique)</a></div>
-<p class="vbrief">La lithographie doit superposer un masque et une tranche avec une précision nanométrique. <button type="button" class="vq" data-ask="poc_moire_alignment" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Deux réseaux invisibles : les franges de moiré lisent des décalages nanométriques (synthétique)">?</button></p>
+<p class="vbrief">La lithographie doit superposer un masque et une tranche avec une précision nanométrique.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_moire_alignment" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Deux réseaux invisibles : les franges de moiré lisent des décalages nanométriques (synthétique)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1248,7 +1248,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_ct_casting_sparse_views/01_slices.png"><img src="../../articles/assets/poc/poc_ct_casting_sparse_views/story.en.gif" alt="CT des porosités de fonderie : la meilleure reconstruction en RMSE n'était pas la meilleure en volume mesuré par déficit (synthèse 32³ ; le volume binarisé inverse l'ordre)" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_ct_casting_sparse_views/04_dual_energy.png">CT des porosités de fonderie : la meilleure reconstruction en RMSE n'était pas la meilleure en volume mesuré par déficit (synthèse 32³ ; le volume binarisé inverse l'ordre)</a></div>
-<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods. <button type="button" class="vq" data-ask="poc_ct_casting_sparse_views" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: CT des porosités de fonderie : la meilleure reconstruction en RMSE n&#x27;était pas la meilleure en volume mesuré par déficit (synthèse 32³ ; le volume binarisé inverse l&#x27;ordre)">?</button></p>
+<p class="vbrief">Voids in a synthetic aluminium casting were scanned with cone-beam CT and rebuilt by several methods.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_ct_casting_sparse_views" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: CT des porosités de fonderie : la meilleure reconstruction en RMSE n&#x27;était pas la meilleure en volume mesuré par déficit (synthèse 32³ ; le volume binarisé inverse l&#x27;ordre)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1267,7 +1267,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><img src="../../articles/assets/poc/poc_surface_defect_classifiers/story.en.gif" alt="Trier les défauts de surface métallique par classifieurs appris : les rayures le long des stries de meulage sont manquées trois fois sur quatre, les piqûres inconnues rejetées à 95 %" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png">Trier les défauts de surface métallique par classifieurs appris : les rayures le long des stries de meulage sont manquées trois fois sur quatre, les piqûres inconnues rejetées à 95 %</a></div>
-<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them. <button type="button" class="vq" data-ask="poc_surface_defect_classifiers" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Trier les défauts de surface métallique par classifieurs appris : les rayures le long des stries de meulage sont manquées trois fois sur quatre, les piqûres inconnues rejetées à 95 %">?</button></p>
+<p class="vbrief">Synthetic ground-metal patches carry scratches, dents and stains, and learned models sort them.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_surface_defect_classifiers" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Trier les défauts de surface métallique par classifieurs appris : les rayures le long des stries de meulage sont manquées trois fois sur quatre, les piqûres inconnues rejetées à 95 %">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1284,7 +1284,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_code_matching_breakdown/01_breakdown_occlusion.png"><img src="../../articles/assets/poc/poc_code_matching_breakdown/story.en.gif" alt="Appariement par codes résistant aux reflets et à l'occultation" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_code_matching_breakdown/05_highlight_sweep.gif">Appariement par codes résistant aux reflets et à l'occultation</a></div>
-<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out. <button type="button" class="vq" data-ask="poc_code_matching_breakdown" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Appariement par codes résistant aux reflets et à l&#x27;occultation">?</button></p>
+<p class="vbrief">Normalised cross-correlation, the usual template matcher, fails when part of the target is hidden or glare washes it out.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_code_matching_breakdown" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Appariement par codes résistant aux reflets et à l&#x27;occultation">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1303,7 +1303,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png"><img src="../../articles/assets/poc/poc_simcal_telecentric/story.en.gif" alt="Étalonnage sur une image télécentrique réelle, écarts montrés" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_simcal_telecentric/02_real_model_residuals.png">Étalonnage sur une image télécentrique réelle, écarts montrés</a></div>
-<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens. <button type="button" class="vq" data-ask="poc_simcal_telecentric" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Étalonnage sur une image télécentrique réelle, écarts montrés">?</button></p>
+<p class="vbrief">An imaging model was fitted to a published real image of a tilted alignment plate seen through a telecentric lens.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_simcal_telecentric" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Étalonnage sur une image télécentrique réelle, écarts montrés">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1320,7 +1320,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png"><img src="../../articles/assets/poc/poc_optics_drawings/story.en.gif" alt="Plans d'installation et de lentilles issus directement du calcul optique" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_optics_drawings/06_setup_ring_coaxial.png">Plans d'installation et de lentilles issus directement du calcul optique</a></div>
-<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language. <button type="button" class="vq" data-ask="poc_optics_drawings" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Plans d&#x27;installation et de lentilles issus directement du calcul optique">?</button></p>
+<p class="vbrief">In meetings about inspection systems, the lens layout and the setup drawing are the common language.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_optics_drawings" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Plans d&#x27;installation et de lentilles issus directement du calcul optique">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1337,7 +1337,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif"><img src="../thumbs/poc_crack_width_timeseries.jpg" alt="Croissance de fissure : compter les pixels surestime la vitesse de 2.5 fois" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_crack_width_timeseries/11_series_video.gif">Croissance de fissure : compter les pixels surestime la vitesse de 2.5 fois</a></div>
-<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens. <button type="button" class="vq" data-ask="poc_crack_width_timeseries" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Croissance de fissure : compter les pixels surestime la vitesse de 2.5 fois">?</button></p>
+<p class="vbrief">The same wall is photographed again over the years to measure how fast a crack widens.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_crack_width_timeseries" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Croissance de fissure : compter les pixels surestime la vitesse de 2.5 fois">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1354,7 +1354,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png"><img src="../../articles/assets/poc/poc_laser_line_speckle_floor/story.en.gif" alt="Le speckle laser fixe le plancher de précision en hauteur de la triangulation laser" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_laser_line_speckle_floor/01_line.png">Le speckle laser fixe le plancher de précision en hauteur de la triangulation laser</a></div>
-<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line. <button type="button" class="vq" data-ask="poc_laser_line_speckle_floor" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Le speckle laser fixe le plancher de précision en hauteur de la triangulation laser">?</button></p>
+<p class="vbrief">When a laser line measures height, speckle, the grainy pattern of interfering light, breaks up the line.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_laser_line_speckle_floor" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Le speckle laser fixe le plancher de précision en hauteur de la triangulation laser">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1371,7 +1371,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png"><img src="../../articles/assets/poc/poc_weld_bead_scan_angle/story.en.gif" alt="Coupe laser d'un cordon : un angle plus raide cache le caniveau dans sa propre ombre" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_bead_scan_angle/02_frames.png">Coupe laser d'un cordon : un angle plus raide cache le caniveau dans sa propre ombre</a></div>
-<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely. <button type="button" class="vq" data-ask="poc_weld_bead_scan_angle" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Coupe laser d&#x27;un cordon : un angle plus raide cache le caniveau dans sa propre ombre">?</button></p>
+<p class="vbrief">When a laser line traces a weld bead, a steeper camera angle measures height more finely.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weld_bead_scan_angle" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Coupe laser d&#x27;un cordon : un angle plus raide cache le caniveau dans sa propre ombre">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1388,7 +1388,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png"><img src="../thumbs/poc_glyph_typo_detection.jpg" alt="Trouver et corriger les coquilles d'un panneau sans le lire" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_glyph_typo_detection/01_sign_before_after.png">Trouver et corriger les coquilles d'un panneau sans le lire</a></div>
-<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text. <button type="button" class="vq" data-ask="poc_glyph_typo_detection" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Trouver et corriger les coquilles d&#x27;un panneau sans le lire">?</button></p>
+<p class="vbrief">Given the intended text, wrong characters in a sign image can be found without reading the text.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_glyph_typo_detection" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Trouver et corriger les coquilles d&#x27;un panneau sans le lire">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1405,7 +1405,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png"><img src="../../articles/assets/poc/poc_weed_rice_ratio/story.en.gif" alt="Évaluer le riz adventice des rizières sur photos de drone" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weed_rice_ratio/05_real_examples.png">Évaluer le riz adventice des rizières sur photos de drone</a></div>
-<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop. <button type="button" class="vq" data-ask="poc_weed_rice_ratio" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Évaluer le riz adventice des rizières sur photos de drone">?</button></p>
+<p class="vbrief">Aerial photos of rice paddies are graded by how much weedy rice is mixed into the crop.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weed_rice_ratio" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Évaluer le riz adventice des rizières sur photos de drone">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1422,7 +1422,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_strain_history/01_speckle.png"><img src="../thumbs/poc_strain_history.jpg" alt="Déformation par corrélation d'images : enchaîner les images voisines divise l'erreur par 31" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_strain_history/01_speckle.png">Déformation par corrélation d'images : enchaîner les images voisines divise l'erreur par 31</a></div>
-<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches. <button type="button" class="vq" data-ask="poc_strain_history" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Déformation par corrélation d&#x27;images : enchaîner les images voisines divise l&#x27;erreur par 31">?</button></p>
+<p class="vbrief">A creep test is followed by photographing a speckle pattern on the part as it slowly stretches.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_strain_history" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Déformation par corrélation d&#x27;images : enchaîner les images voisines divise l&#x27;erreur par 31">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1439,7 +1439,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener"><img src="../thumbs/inspection_poc_reel.jpg" alt="Neuf PoC de dispositifs d'inspection" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">Neuf PoC de dispositifs d'inspection</a></div>
-<p class="vbrief">Neuf PoC vont de la polarisation, de l'interférométrie en lumière blanche et de l'OCT à la thermographie flash et lock-in, au dToF, au champ lumineux et au SEM/TEM, puis aux défauts sur fond réel. <button type="button" class="vq" data-ask="inspection_poc_reel" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Neuf PoC de dispositifs d&#x27;inspection">?</button></p>
+<p class="vbrief">Neuf PoC vont de la polarisation, de l'interférométrie en lumière blanche et de l'OCT à la thermographie flash et lock-in, au dToF, au champ lumineux et au SEM/TEM, puis aux défauts sur fond réel.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="inspection_poc_reel" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Neuf PoC de dispositifs d&#x27;inspection">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/6XtEJW_w6Xk" target="_blank" rel="noopener">Voir sur YouTube</a></p>
 <details markdown="1">
 <summary>Détails</summary>
@@ -1459,7 +1459,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png"><img src="../../articles/assets/poc/poc_caltab_chain_truth/story.en.gif" alt="Mire à pastilles de bout en bout : fx dévie de 0,45 % même sans bruit, et le barycentre binaire fixe ce plancher" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_caltab_chain_truth/01_caltab_chain.png">Mire à pastilles de bout en bout : fx dévie de 0,45 % même sans bruit, et le barycentre binaire fixe ce plancher</a></div>
-<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera. <button type="button" class="vq" data-ask="poc_caltab_chain_truth" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Mire à pastilles de bout en bout : fx dévie de 0,45 % même sans bruit, et le barycentre binaire fixe ce plancher">?</button></p>
+<p class="vbrief">A calibration plate with circular marks is imaged and taken from point detection to camera calibration, then scored against the true camera.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_caltab_chain_truth" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Mire à pastilles de bout en bout : fx dévie de 0,45 % même sans bruit, et le barycentre binaire fixe ce plancher">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1476,7 +1476,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png"><img src="../../articles/assets/poc/poc_real_stereo_depth/story.en.gif" alt="Stéréo réelle : une plage de disparité trop courte perd tout le premier plan" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_real_stereo_depth/01_scene.png">Stéréo réelle : une plage de disparité trop courte perd tout le premier plan</a></div>
-<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement. <button type="button" class="vq" data-ask="poc_real_stereo_depth" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Stéréo réelle : une plage de disparité trop courte perd tout le premier plan">?</button></p>
+<p class="vbrief">A public real stereo photograph with true disparity is used to check depth measurement.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_real_stereo_depth" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Stéréo réelle : une plage de disparité trop courte perd tout le premier plan">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1493,7 +1493,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4"><img src="../thumbs/poc_stockpile_volume.jpg" alt="Volume d'un stock : le sol et l'arrière invisibles fixent l'erreur" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_stockpile_volume/07_scan_orbit.mp4">Volume d'un stock : le sol et l'arrière invisibles fixent l'erreur</a></div>
-<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume. <button type="button" class="vq" data-ask="poc_stockpile_volume" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Volume d&#x27;un stock : le sol et l&#x27;arrière invisibles fixent l&#x27;erreur">?</button></p>
+<p class="vbrief">Stockpile inventory at mines and ports comes from scanning the pile and computing its volume.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_stockpile_volume" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Volume d&#x27;un stock : le sol et l&#x27;arrière invisibles fixent l&#x27;erreur">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1510,7 +1510,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/anatomical_hand_hero.png"><img src="../thumbs/anatomical_hand.jpg" alt="Squelette de main assemblé à partir de maillages anatomiques réels" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/anatomical_hand_hero.png">Squelette de main assemblé à partir de maillages anatomiques réels</a></div>
-<p class="vbrief">Cet exemple assemble des maillages osseux anatomiques réels de MyoSuite via l’arbre MJCF et les dessine avec Fullseye <code>render_beauty</code>. <button type="button" class="vq" data-ask="anatomical_hand" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Squelette de main assemblé à partir de maillages anatomiques réels">?</button></p>
+<p class="vbrief">Cet exemple assemble des maillages osseux anatomiques réels de MyoSuite via l’arbre MJCF et les dessine avec Fullseye <code>render_beauty</code>.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="anatomical_hand" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Squelette de main assemblé à partir de maillages anatomiques réels">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1527,7 +1527,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/science_dino_terrain.png"><img src="../thumbs/science_dino_three_views.jpg" alt="Trois vues d’un spécimen de squelette de Triceratops" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/science_dino_terrain.png">Trois vues d’un spécimen de squelette de Triceratops</a></div>
-<p class="vbrief">Un scan réel d’un squelette de Triceratops présenté de trois façons : projection de type radiographie, carte d’altitude et squelette extrait de sa silhouette. <button type="button" class="vq" data-ask="science_dino_three_views" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Trois vues d’un spécimen de squelette de Triceratops">?</button></p>
+<p class="vbrief">Un scan réel d’un squelette de Triceratops présenté de trois façons : projection de type radiographie, carte d’altitude et squelette extrait de sa silhouette.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="science_dino_three_views" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Trois vues d’un spécimen de squelette de Triceratops">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1551,7 +1551,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png"><img src="../../articles/assets/poc/poc_weld_radiograph_porosity/story.en.gif" alt="Pores sur radiographie de soudure : un seuil fixe prend aussi le bord du cordon" loading="lazy" width="260" height="260"></picture></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_weld_radiograph_porosity/02_map_detections.png">Pores sur radiographie de soudure : un seuil fixe prend aussi le bord du cordon</a></div>
-<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade. <button type="button" class="vq" data-ask="poc_weld_radiograph_porosity" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Pores sur radiographie de soudure : un seuil fixe prend aussi le bord du cordon">?</button></p>
+<p class="vbrief">Miscounting pores in a weld radiograph leads to the wrong weld grade.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_weld_radiograph_porosity" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Pores sur radiographie de soudure : un seuil fixe prend aussi le bord du cordon">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1570,7 +1570,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png"><img src="../thumbs/poc_am_thermal_to_ct.jpg" alt="Rugosité des faces orientées vers le bas sur un vrai scanner d'une pièce de fabrication additive" loading="lazy" width="260" height="260"></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_am_thermal_to_ct/07_ct_hole_crown.png">Rugosité des faces orientées vers le bas sur un vrai scanner d'une pièce de fabrication additive</a></div>
-<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices. <button type="button" class="vq" data-ask="poc_am_thermal_to_ct" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Rugosité des faces orientées vers le bas sur un vrai scanner d&#x27;une pièce de fabrication additive">?</button></p>
+<p class="vbrief">Parts made by metal additive manufacturing are examined in public X-ray CT slices.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_am_thermal_to_ct" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Rugosité des faces orientées vers le bas sur un vrai scanner d&#x27;une pièce de fabrication additive">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1589,7 +1589,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_sem_tem_same_particle/02_same_specimen_sem_tem.png"><img src="../../articles/assets/poc/poc_sem_tem_same_particle/story.en.gif" alt="Mêmes particules, tailles différentes de quelques nm entre MEB et MET" loading="lazy" width="260" height="260"></picture><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_sem_tem_same_particle/08_tem_focus_sweep.gif">Mêmes particules, tailles différentes de quelques nm entre MEB et MET</a></div>
-<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image. <button type="button" class="vq" data-ask="poc_sem_tem_same_particle" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Mêmes particules, tailles différentes de quelques nm entre MEB et MET">?</button></p>
+<p class="vbrief">The same nanoparticles are sized in both a scanning and a transmission electron image.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_sem_tem_same_particle" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Mêmes particules, tailles différentes de quelques nm entre MEB et MET">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1608,7 +1608,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif"><img src="../thumbs/poc_pegsim_insertion.jpg" alt="Une caméra au poignet centre la goupille sur le trou (12 / 12 insérées)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/poc/poc_pegsim_insertion/04_pegsim_insert_corrected.gif">Une caméra au poignet centre la goupille sur le trou (12 / 12 insérées)</a></div>
-<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg. <button type="button" class="vq" data-ask="poc_pegsim_insertion" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Une caméra au poignet centre la goupille sur le trou (12 / 12 insérées)">?</button></p>
+<p class="vbrief">A robot whose wrist is compliant measures the hole with its wrist camera and inserts a peg.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="poc_pegsim_insertion" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Une caméra au poignet centre la goupille sur le trou (12 / 12 insérées)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1625,7 +1625,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener"><img src="../thumbs/go2_trail_footholds.jpg" alt="Go2 choisit ses appuis par la profondeur sur un sentier de montagne en 5 étapes" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">Go2 choisit ses appuis par la profondeur sur un sentier de montagne en 5 étapes</a></div>
-<p class="vbrief">Dans MuJoCo, Go2 franchit les étapes 1 à 4 d'un sentier de montagne en 5 étapes, de plus en plus difficile, mais à l'étape 5 les 6 variantes chutent malgré le choix des appuis. <button type="button" class="vq" data-ask="go2_trail_footholds" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Go2 choisit ses appuis par la profondeur sur un sentier de montagne en 5 étapes">?</button></p>
+<p class="vbrief">Dans MuJoCo, Go2 franchit les étapes 1 à 4 d'un sentier de montagne en 5 étapes, de plus en plus difficile, mais à l'étape 5 les 6 variantes chutent malgré le choix des appuis.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="go2_trail_footholds" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Go2 choisit ses appuis par la profondeur sur un sentier de montagne en 5 étapes">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/FBtlYrHev74" target="_blank" rel="noopener">Voir sur YouTube</a></p>
 <details markdown="1">
 <summary>Détails</summary>
@@ -1645,7 +1645,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener"><img src="../thumbs/g1_iroha_climb.jpg" alt="G1 gravit une route de montagne en lacets" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">G1 gravit une route de montagne en lacets</a></div>
-<p class="vbrief">Dans MuJoCo, un G1 gravit une route en lacets de 5 étapes conçue sur des données d'altitude publiques, en lisant la pente et les appuis avec sa caméra de profondeur placée sur la tête. <button type="button" class="vq" data-ask="g1_iroha_climb" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: G1 gravit une route de montagne en lacets">?</button></p>
+<p class="vbrief">Dans MuJoCo, un G1 gravit une route en lacets de 5 étapes conçue sur des données d'altitude publiques, en lisant la pente et les appuis avec sa caméra de profondeur placée sur la tête.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="g1_iroha_climb" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: G1 gravit une route de montagne en lacets">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/oP1TBK9NwQM" target="_blank" rel="noopener">Voir sur YouTube</a></p>
 <details markdown="1">
 <summary>Détails</summary>
@@ -1665,7 +1665,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener"><img src="../thumbs/carla_iroha_haze.jpg" alt="Épingles dans la brume (CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">Épingles dans la brume (CARLA)</a></div>
-<p class="vbrief">Fullseye lit la caméra et le LiDAR simulés de CARLA, et des règles fixent la direction et la vitesse pour gravir une route de montagne dans la brume. <button type="button" class="vq" data-ask="carla_iroha_haze" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Épingles dans la brume (CARLA)">?</button></p>
+<p class="vbrief">Fullseye lit la caméra et le LiDAR simulés de CARLA, et des règles fixent la direction et la vitesse pour gravir une route de montagne dans la brume.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="carla_iroha_haze" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Épingles dans la brume (CARLA)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/XN1mGAftSlY" target="_blank" rel="noopener">Voir sur YouTube</a></p>
 <details markdown="1">
 <summary>Détails</summary>
@@ -1683,7 +1683,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener"><img src="../thumbs/driving_evolution.jpg" alt="Avant et après chaque pièce de conduite (9 chapitres)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">Avant et après chaque pièce de conduite (9 chapitres)</a></div>
-<p class="vbrief">Extrait d'une longue vidéo qui retrace en 9 chapitres, dans l'ordre chronologique, les scènes où les pièces de conduite de Fullseye (toutes à base de règles) ont été ajoutées du 2026-09-28 au 2026-11-05. <button type="button" class="vq" data-ask="driving_evolution" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Avant et après chaque pièce de conduite (9 chapitres)">?</button></p>
+<p class="vbrief">Extrait d'une longue vidéo qui retrace en 9 chapitres, dans l'ordre chronologique, les scènes où les pièces de conduite de Fullseye (toutes à base de règles) ont été ajoutées du 2026-09-28 au 2026-11-05.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="driving_evolution" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Avant et après chaque pièce de conduite (9 chapitres)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/6J3chWv5yHg" target="_blank" rel="noopener">Voir sur YouTube</a></p>
 <details markdown="1">
 <summary>Détails</summary>
@@ -1701,7 +1701,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener"><img src="../thumbs/carla_ginza_perception.jpg" alt="Feux, voitures et distances lus depuis une caméra embarquée à Ginza (CARLA)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">Feux, voitures et distances lus depuis une caméra embarquée à Ginza (CARLA)</a></div>
-<p class="vbrief">À partir de la seule image caméra et de la profondeur d'une voiture qui roule sur Chuo-dori à Ginza dans CARLA, Fullseye lit la couleur des feux, les voitures et leur distance. <button type="button" class="vq" data-ask="carla_ginza_perception" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Feux, voitures et distances lus depuis une caméra embarquée à Ginza (CARLA)">?</button></p>
+<p class="vbrief">À partir de la seule image caméra et de la profondeur d'une voiture qui roule sur Chuo-dori à Ginza dans CARLA, Fullseye lit la couleur des feux, les voitures et leur distance.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="carla_ginza_perception" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Feux, voitures et distances lus depuis une caméra embarquée à Ginza (CARLA)">?</button></span></p>
 <p class="vm"><a href="https://youtu.be/jf1ToHYNGC0" target="_blank" rel="noopener">Voir sur YouTube</a></p>
 <details markdown="1">
 <summary>Détails</summary>
@@ -1721,7 +1721,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/media/evis_bean_track_fullseye.mp4"><img src="../thumbs/evis_bean_track.jpg" alt="La caméra au bout des baguettes ne perd pas le haricot (simulateur)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_bean_track_fullseye.mp4">La caméra au bout des baguettes ne perd pas le haricot (simulateur)</a></div>
-<p class="vbrief">Dans un simulateur, Fullseye suit le haricot sans le perdre dans la vidéo d'une caméra fixée au bout des baguettes. <button type="button" class="vq" data-ask="evis_bean_track" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: La caméra au bout des baguettes ne perd pas le haricot (simulateur)">?</button></p>
+<p class="vbrief">Dans un simulateur, Fullseye suit le haricot sans le perdre dans la vidéo d'une caméra fixée au bout des baguettes.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="evis_bean_track" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: La caméra au bout des baguettes ne perd pas le haricot (simulateur)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1738,7 +1738,7 @@ Certaines descriptions de PoC sont en anglais.
 <a class="vcard-media" href="../../articles/assets/media/evis_stereo_fullseye.mp4"><img src="../thumbs/evis_stereo_depth.jpg" alt="Des yeux stéréo mesurent la distance au haricot (simulateur)" loading="lazy" width="260" height="260"><b>&#9654;</b></a>
 <div class="vt">
 <div class="vh"><a href="../../articles/assets/media/evis_stereo_fullseye.mp4">Des yeux stéréo mesurent la distance au haricot (simulateur)</a></div>
-<p class="vbrief">Dans un simulateur, un humanoïde musculo-squelettique mesure avec ses deux caméras-yeux la distance au haricot au bout de ses baguettes. <button type="button" class="vq" data-ask="evis_stereo_depth" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Des yeux stéréo mesurent la distance au haricot (simulateur)">?</button></p>
+<p class="vbrief">Dans un simulateur, un humanoïde musculo-squelettique mesure avec ses deux caméras-yeux la distance au haricot au bout de ses baguettes.<span class="vqw">&nbsp;<button type="button" class="vq" data-ask="evis_stereo_depth" title="Interroger une IA sur cette démonstration" aria-label="Interroger une IA sur cette démonstration: Des yeux stéréo mesurent la distance au haricot (simulateur)">?</button></span></p>
 <details markdown="1">
 <summary>Détails</summary>
 
@@ -1773,9 +1773,11 @@ body{padding-bottom:72px}
 .vask-p .vask-m{min-height:1.2em;color:#1a7f37}
 .vask-p .vask-e{color:#9a6700}
 .vask-p .vask-n{font-size:12px;color:#57606a;margin:0}
-.vq{position:relative;display:inline-block;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
+.vq{position:relative;display:none;box-sizing:border-box;width:20px;height:20px;margin:0 0 0 4px;padding:0;border:2px solid #14B8A6;border-radius:50%;background:#0D2039;color:#FFF3D6;font:700 12px/16px "Segoe UI","Helvetica Neue",Arial,sans-serif;text-align:center;vertical-align:text-bottom;cursor:pointer;-webkit-appearance:none;appearance:none}
 .vq::after{content:"";position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px}
 .vq:hover,.vq:focus-visible{background:#14B8A6;color:#0D2039}
+@media screen{.vjs .vq{display:inline-block}}
+.vqw{white-space:nowrap}
 .vcell{position:relative}
 .vcell>.vq{position:absolute;left:5px;top:5px;margin:0;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
 .vcell>.vq::after{left:-5px;top:-5px;right:-11px;bottom:-11px}
@@ -1802,6 +1804,9 @@ body{padding-bottom:72px}
 (function () {
   var box = document.getElementById("vask");
   if (!box) { return; }
+  // The small "?" buttons (button.vq) do nothing without this script, so the style hides them until it runs.
+  var root = document.documentElement;
+  if (root && root.classList) { root.classList.add("vjs"); }
   var q = document.getElementById("vask-q"), msg = document.getElementById("vask-msg"), out = document.getElementById("vask-out");
   var go = document.getElementById("vask-go"), lead = document.getElementById("vask-lead");
   var pocRow = document.getElementById("vask-poc"), pocName = document.getElementById("vask-poc-name"), pocX = document.getElementById("vask-poc-x");
@@ -1953,11 +1958,14 @@ body{padding-bottom:72px}
     // The id is never shown as a title (anyone can write one into a link). Until the name is known the title stays empty.
     var p = {id: id, label: label || "", named: !!label, note: "", loading: true, url: NOTE_URL + id + "." + NOTE_LANG + ".txt"};
     opener = from || null;
+    // A question written for another exhibit (or for this page) is not about this one: start empty.
+    // Kept: text written with nothing chosen (a problem first, then the exhibit), and text for the same exhibit opened again.
+    if (poc && poc.id !== id) { q.value = ""; }
     setPoc(p);
     box.open = true;
     q.focus();
     load(id).then(function (s) {
-      p.note = s.split("\n---\n")[0].trim();
+      p.note = s.split(/\r?\n---\r?\n/)[0].trim();
       p.loading = false;
       if (!p.named) {
         // Opened with only an id (a link without a name, or "?ask=<id>" in the address) and no description came back
