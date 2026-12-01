@@ -1210,8 +1210,8 @@ def real_chessboard_chapter(syn_fx):
     assert corr < 0.3, "外れを除いた部分集合で再投影 RMS が fx のずれを言い当てた —— 結論を書き直せ"
     assert 0.5 < b["rms"] / g["rms"] < 2.0, "描いた板で再投影 RMS が同程度でない"
     assert b["fx"] > 10.0 * g["fx"], "描いた板で fx 誤差が桁で違わない"
-    # ★展示台帳の lead の「28 倍以上」は実現の値の下限(門は 10 倍)。2026-12-01 の実測で 35 倍(numpy 2.4)・
-    #   67 倍(numpy 1.26)。データありの実行で REAL_RECORDED が変わったら、lead も見直すこと。
+    # ★展示台帳の lead の「35 倍以上」は caption と同じ 1 回の実現の値(numpy 2.4、門は 10 倍)。numpy 1.26 では 67 倍
+    #   (2026-12-01 実測)。データありの実行で REAL_RECORDED が変わったら、caption と lead も見直すこと。
     assert b["fx_lo"] > 10.0 * g["fx_hi"], "描いた板で fx 誤差の範囲が桁で離れていない(主張は範囲で書いている)"
     assert b["sigma"] > 10.0 * g["sigma"], "描いた板で sigma_fx が配置の差を映さない"
     assert seen_frac < 0.05, "埋めた背景が 5 %% 以上見えている(%.3f)—— 背景の作り方を見直す" % seen_frac

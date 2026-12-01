@@ -7171,7 +7171,7 @@ A trap in the measuring procedure itself is kept on display: fix one point cloud
 
 ## No.2026.006 —— A Reprojection Error of 0.05 px Guarantees Nothing
 
-A small reprojection error does not guarantee a correct focal length. Re-rendering a real board nearly face-on kept the reprojection error about the same, but the focal-length error grew at least 28-fold over a tilted board. The warning is the spread of the focal-length estimate, not the reprojection error.
+A small reprojection error does not guarantee a correct focal length. Re-rendering a real board nearly face-on kept the reprojection error about the same, but the focal-length error grew at least 35-fold over a tilted board. The warning is the spread of the focal-length estimate, not the reprojection error.
 
 [![A Reprojection Error of 0.05 px Guarantees Nothing](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/poc/poc_camera_calibration/06_real_board_720.jpg)](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/poc/poc_camera_calibration/06_real_board.png)
 

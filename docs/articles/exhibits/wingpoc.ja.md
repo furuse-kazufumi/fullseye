@@ -7169,7 +7169,7 @@ py -3.11 examples/poc_real_bg_kalman_tracking.py
 
 ## No.2026.006 —— 再投影誤差 0.05 px は何も保証しない
 
-再投影誤差が小さいことは、焦点距離が正しいことの保証にならない。実写の校正板の質感で板をほぼ正面に描き直すと、再投影誤差はほぼ同じまま、焦点距離の誤差は斜めに置いた板の 28 倍以上になった。警報になるのは再投影誤差ではなく、焦点距離の推定のばらつきのほうだ。
+再投影誤差が小さいことは、焦点距離が正しいことの保証にならない。実写の校正板の質感で板をほぼ正面に描き直すと、再投影誤差はほぼ同じまま、焦点距離の誤差は斜めに置いた板の 35 倍以上になった。警報になるのは再投影誤差ではなく、焦点距離の推定のばらつきのほうだ。
 
 [![再投影誤差 0.05 px は何も保証しない](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/poc/poc_camera_calibration/06_real_board_720.jpg)](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/poc/poc_camera_calibration/06_real_board.png)
 
