@@ -66,6 +66,105 @@ def _detach_all_at_exit() -> None:
 atexit.register(_detach_all_at_exit)
 
 
+# --------------------------------------------------------------------------- #
+# Extra selections are not touched inside QTextDocument::clear() (2026-12-01, the native crash of CI shard 5/6)
+#
+# Qt's QTextDocumentPrivate::clear() saves the document's set of text cursors, empties it, rebuilds the
+# document and then puts the OLD set back. Our slots run inside that window only when clear() is not wrapped in
+# an edit block: QPlainTextEdit.setPlainText("") / clear() and QTextDocument.clear() (a non-empty setPlainText
+# is wrapped, and its signals come after the restore). The signals come from init() -> insertBlock() ->
+# endEditBlock() -> finishEdit() (contentsChange, contentsChanged, blockCountChanged), so inside the window the
+# document is empty. Two ways to corrupt the heap there:
+#   * replacing extra selections frees the old cursors: each is taken out of the (empty) set, and the restore
+#     puts the freed pointer back -- the next clear() writes into it (valgrind: the position / anchor / format
+#     fields of a freed QTextCursorPrivate). clear() holds an extra reference only to cursors whose position
+#     is not 0, and only since Qt 6.11.2 (QTBUG-146884); the current-line cursor sits at 0.
+#   * a cursor made inside the window is registered in the empty set and dropped from it by the restore: the
+#     document no longer knows it, so it is not detached when the document dies, and freeing it after that
+#     calls removeCursor on a freed document (the editor deleted before the selections are replaced).
+# So while the document is empty, the Studio editors neither make nor replace extra selections: they update
+# their state now and redraw on the next turn of the event loop (outside any clear()). An empty document at
+# rest only delays its (current-line) highlight by one turn. Minimal reproduction (plain PySide6, no Studio): a
+# slot on contentsChanged that replaces the current-line extra selection, and a loop of setPlainText(text) /
+# setPlainText("") -- it crashed every run on Linux and Windows. Regression test (child processes):
+# tests/test_studio_textcursor_lifetime_2026_12_01.py.
+# --------------------------------------------------------------------------- #
+#: Deferred redraws not yet run: ``{key: id of the QCoreApplication that holds the timer}``.
+_DEFERRED: dict = {}
+#: > 0 while a deferred redraw runs (then the document is not inside clear(): selections may be set).
+_IN_DEFERRED: list = [0]
+
+
+def selections_unsafe_now(editor) -> bool:
+    """True when *editor* must not make or replace extra selections right now, because its document may be
+    inside ``QTextDocument::clear()`` (the document is empty). Then call :func:`defer_selection_refresh` and
+    return. False inside a deferred redraw, and when the editor is gone (the caller's own call then fails or does
+    nothing, as before)."""
+    if _IN_DEFERRED[0]:
+        return False
+    try:
+        return bool(editor.document().isEmpty())
+    except (RuntimeError, AttributeError):                      # the editor is gone / has no document
+        return False
+
+
+def _deferred_key(editor, fn) -> tuple:
+    owner = getattr(fn, "__self__", None)
+    return (id(editor), id(owner) if owner is not None else None, getattr(fn, "__func__", fn))
+
+
+def defer_selection_refresh(editor, fn: Callable[[], object]) -> bool:
+    """Call ``fn()`` once on the next turn of the event loop (the redraw of *editor*'s extra selections that
+    :func:`selections_unsafe_now` held back). Several requests for the same editor and ``fn`` before it runs
+    become one. Nothing is called if the editor is gone by then. Returns whether a new call was scheduled."""
+    app = QtCore.QCoreApplication.instance()
+    if app is None:                                             # no event loop: no editor can exist either
+        return False
+    key = _deferred_key(editor, fn)
+    if _DEFERRED.get(key) == id(app):                           # already scheduled on this application
+        return False
+    _DEFERRED[key] = id(app)
+
+    def run() -> None:
+        _DEFERRED.pop(key, None)
+        if not _alive(editor):
+            return
+        _IN_DEFERRED[0] += 1
+        try:
+            fn()
+        except RuntimeError:                                    # a Qt object of fn went away in the meantime
+            pass
+        finally:
+            _IN_DEFERRED[0] -= 1
+
+    QtCore.QTimer.singleShot(0, run)
+    return True
+
+
+def _selection_recipe(sel) -> tuple:
+    """What an ExtraSelection says, without its cursor: ``(format, anchor, position)`` (None, None for a null
+    cursor). Used for selections handed over inside clear(), whose cursors must not be kept."""
+    cur = sel.cursor
+    fmt = QtGui.QTextCharFormat(sel.format)
+    if cur.isNull():
+        return fmt, None, None
+    return fmt, cur.anchor(), cur.position()
+
+
+def _selection_from_recipe(doc: QtGui.QTextDocument, recipe: tuple):
+    """The ExtraSelection of :func:`_selection_recipe` again, with a new cursor in *doc* (positions clamped)."""
+    fmt, anchor, pos = recipe
+    s = QtWidgets.QTextEdit.ExtraSelection()
+    s.format = fmt
+    if anchor is not None:
+        last = max(0, doc.characterCount() - 1)
+        cur = QtGui.QTextCursor(doc)
+        cur.setPosition(max(0, min(last, anchor)))
+        cur.setPosition(max(0, min(last, pos)), QtGui.QTextCursor.KeepAnchor)
+        s.cursor = cur
+    return s
+
+
 class _DocLines:
     """文書の行を、行番号で引ける並びとして見せる(文面全体を毎回コピーしない)。"""
 
@@ -177,6 +276,8 @@ class EditOps(QtCore.QObject):
         self._editing = False
         self._sending = False
         self._base: list = list(editor.extraSelections())
+        #: 文書が空の間(clear() の途中かも)に持ち主が渡した印の中身。次の一回りで _base に作り直す。
+        self._base_pending: list | None = None
         self._idle: list = []
         self._saved_cursor_width: int | None = None
         self._bracket_cache: tuple = (-1, None, [])
@@ -237,7 +338,11 @@ class EditOps(QtCore.QObject):
                     sig.disconnect(slot)
                 except (RuntimeError, TypeError):
                     pass
-            ed.setExtraSelections(self._base)
+            if selections_unsafe_now(ed):                      # inside clear() perhaps: restore on the next turn
+                defer_selection_refresh(ed, self._restore_base)
+            else:
+                self._apply_base_pending()
+                ed.setExtraSelections(self._base)
             self._overlay.hide()
             self._overlay.setParent(None)
             self._overlay.deleteLater()
@@ -245,6 +350,13 @@ class EditOps(QtCore.QObject):
                 self._howto.close()
         except RuntimeError:                                    # C++ 側が先に消えた
             pass
+
+    def _restore_base(self) -> None:
+        """``detach`` の後の 1 回り: 持ち主の印だけへ戻す。この EditOps が外れたままの時だけ戻す
+        (``install`` で同じ編集窓に新しい EditOps を付けた場合は、この判定では止まらない)。"""
+        if not self._on:
+            self._apply_base_pending()
+            QtWidgets.QPlainTextEdit.setExtraSelections(self.editor, self._base)
 
     # ------------------------------------------------------------------ #
     # 設定
@@ -1061,12 +1173,35 @@ class EditOps(QtCore.QObject):
     # 見た目(ExtraSelection と重ねた部品)
     # ------------------------------------------------------------------ #
     def _set_base_selections(self, selections) -> None:
-        """エディタの持ち主が ``setExtraSelections`` を呼んだ: 覚えて、箱の印を後ろに足して出す。"""
+        """エディタの持ち主が ``setExtraSelections`` を呼んだ: 覚えて、箱の印を後ろに足して出す。
+
+        文書が空の間(``clear()`` の途中かも)は、渡された印のカーソルを持たない(``clear()`` の中で作られた
+        カーソルは戻しで文書の一覧から消え、文書より長生きすると落ちる)。中身だけを控え、古い印もまだ捨てずに、
+        次の一回りで作り直して出す(2026-12-01)。"""
+        if selections_unsafe_now(self.editor):
+            self._base_pending = [_selection_recipe(s) for s in selections]
+            defer_selection_refresh(self.editor, self._push_later)
+            return
+        self._base_pending = None
         self._base = list(selections)
         self._push()
 
+    def _apply_base_pending(self) -> None:
+        if self._base_pending is not None:
+            doc = self.editor.document()
+            self._base = [_selection_from_recipe(doc, r) for r in self._base_pending]
+            self._base_pending = None
+
     def _push(self) -> None:
+        if selections_unsafe_now(self.editor):                # inside clear() perhaps (2026-12-01): next turn
+            defer_selection_refresh(self.editor, self._push_later)
+            return
+        self._apply_base_pending()
         QtWidgets.QPlainTextEdit.setExtraSelections(self.editor, self._base + self._idle + self.box_selections())
+
+    def _push_later(self) -> None:
+        if self._on:                                            # detach が持ち主の印へ戻した後は描かない
+            self._push()
 
     def box_selections(self) -> list:
         """箱の印(幅のある選びごとに 1 つの ``ExtraSelection``)。"""
@@ -1125,9 +1260,17 @@ class EditOps(QtCore.QObject):
         return out
 
     def _refresh(self) -> None:
+        if selections_unsafe_now(self.editor):                # the idle marks make cursors: not inside clear()
+            defer_selection_refresh(self.editor, self._refresh_later)
+            self._overlay.update()
+            return
         self._idle = self._idle_selections()
         self._push()
         self._overlay.update()
+
+    def _refresh_later(self) -> None:
+        if self._on:
+            self._refresh()
 
     def _place_overlay(self) -> None:
         if not self._on:

@@ -184,7 +184,12 @@ _INTERNAL = {
     #   studio_keymap 25(Qt なし: 登録簿・範囲・正規化・型・Keymap・当たりの判定・保存の形・読み込みの検査・文の書き換え・
     #   一覧と検索・対訳)、studio_keymap_qt 8(install / apply_keymap / get / 設定の窓と記録の欄 / 制御役 /
     #   窓の組み込みのキーを集める collect_fixed / キーの出来事の読み方 event_keys)。
-    "studio_editops": 43, "studio_editops_qt": 9,
+    #   2026-12-01 fix/studio-qt-crash: studio_editops_qt 9 → 11(selections_unsafe_now / defer_selection_refresh:
+    #   文書が空の間 = QTextDocument の clear() の途中かもしれない間は ExtraSelection を作りも差し替えもせず、
+    #   描き直しを次の一回りへ遅らせる。clear() の中で差し替えると解放済みのカーソルが文書の一覧に戻り、中で作ると
+    #   文書の一覧から消えたカーソルが文書より長生きする。CI の分割 5/6 の native crash の原因。最初の直しの
+    #   retire_selection_cursors(9 → 10)は、中で作られたカーソルまで延命して新しい落ち方を作ったので外した)。
+    "studio_editops": 43, "studio_editops_qt": 11,
     "studio_keymap": 29, "studio_keymap_qt": 8,
     # ★2026-11-13(feat/studio-params): パラメータの束を並べて見る・直す窓(受け入れ表 D3)。Studio の GUI の内側の部品で、
     #   利用者の入口は窓(python -m studio_params_qt / Studio のメニュー)。束そのものの入口は fullseye.load_params ほか
@@ -533,7 +538,9 @@ def test_pending_exposure_shrinks_when_fixed():
 #   (独立レビューの直しの前の値) _HIDDEN_FUNCTIONS_TODAY = 1590
 # 2026-11-30 同じ便の、公開前の独立レビューの直し: studio_ask 7 → 9(上の _INTERNAL の注記)で 1590 + 2 = 1592
 #   (この機械の実測は 1582 → 1584。studio.py に足した _next_error_seq は _ で始まる内側の部品で、数えない)。
-_HIDDEN_FUNCTIONS_TODAY = 1592
+# 2026-12-01 Studio の native crash の直し: studio_editops_qt.selections_unsafe_now と defer_selection_refresh の
+#   2 本(上の _INTERNAL の注記)で 1592 + 2 = 1594(同じ便の最初の直しで足した retire_selection_cursors は外した)。
+_HIDDEN_FUNCTIONS_TODAY = 1594
 
 
 def _hidden_total():
