@@ -32,9 +32,10 @@ SIZE64 = [(64, 64, "64")]
 @pytest.fixture(scope="module")
 def smoke_report():
     """3 op × 64² × repeat 1 の実 run。5 s 未満で終わることも契約(CI で毎回回すため)。"""
-    t0 = time.perf_counter()
+    t0, c0 = time.perf_counter(), time.process_time()
     rep = B.run(SMOKE_OPS, SIZE64, ["float64"], ["noisy"], warm=1, repeat=1, verbose=False)
     rep["_wall_s"] = time.perf_counter() - t0
+    rep["_cpu_s"] = time.process_time() - c0          # this process, all threads (bench_ops spawns none)
     return rep
 
 
@@ -50,13 +51,17 @@ def test_smoke_run_measures_every_op(smoke_report):
 
 
 def test_smoke_run_is_fast_enough_for_ci(smoke_report):
-    """< 5 s。遅くなったら harness が重くなった合図(op が遅いのとは別問題)。
+    """CPU 時間 < 5 s。遅くなったら harness が重くなった合図(op が遅いのとは別問題)。
+
+    壁時計は混んだ機械で伸びる(2026-12-03、門の 6 組同時で 5.69 s)ので判定は自分のプロセスの CPU 時間、
+    壁時計は止まり(ハング)を拾う緩い上限だけ。
 
     速さの判定なので、カバレッジなど外のトレーサの下では skip し、--cov 無しの CI のジョブ untraced で測る
     (2026-11-23、full suite の --cov の下で 5.21 s)。"""
     import studio_timingkit as timing
     timing.requires_no_external_tracer()
-    assert smoke_report["_wall_s"] < 5.0, "smoke took %.2f s" % smoke_report["_wall_s"]
+    assert smoke_report["_cpu_s"] < 5.0, "smoke used %.2f s of CPU" % smoke_report["_cpu_s"]
+    assert smoke_report["_wall_s"] < 30.0, "smoke took %.2f s of wall time (hung?)" % smoke_report["_wall_s"]
 
 
 def test_row_carries_the_full_contract_record(smoke_report):

@@ -139,6 +139,20 @@ def test_a_machine_with_none_of_the_listed_families_still_gets_fixed_pitch(qapp,
     assert fixed, "fell back to %r, which is not fixed pitch" % family
 
 
+def test_a_name_the_database_does_not_list_is_never_code_pitch(qapp, monkeypatch):
+    """2026-12-03 gate: "monospace" was judged (and cached) fixed pitch while the database was empty,
+    then resolved to Arial. A stale True in the cache must not make an unlisted name usable."""
+    from PySide6 import QtGui
+    listed = {f.casefold() for f in QtGui.QFontDatabase.families()}
+    for alias in ("monospace", "No Such Face 3"):
+        assert alias.casefold() not in listed
+        monkeypatch.setitem(studio_theme._CODE_PITCH_CACHE, alias, True)        # the stale verdict
+        assert studio_theme.is_code_pitch(alias) is False
+    monkeypatch.setattr(studio_theme, "CODE_FONTS", ("No Such Face 1",))
+    family, fixed, _pt = _resolved(studio_theme.code_font())
+    assert fixed and family.casefold() in listed, family
+
+
 def test_the_users_own_family_is_used_only_when_it_is_installed_and_fixed_pitch(qapp):
     from PySide6 import QtGui
     table = studio_theme.code_family()

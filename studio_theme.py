@@ -521,6 +521,12 @@ def is_code_pitch(family):
     """
     from PySide6 import QtGui   # noqa: PLC0415
     family = str(family)
+    # A name the database does not list (an alias such as "monospace", an uninstalled face) is drawn
+    # with some other family; measuring it judges that stand-in, and the verdict goes stale when the
+    # database changes (2026-12-03: cached True with an empty database, Arial afterwards). Never code
+    # pitch, never cached.
+    if family.casefold() not in {str(f).casefold() for f in QtGui.QFontDatabase.families()}:
+        return False
     cached = _CODE_PITCH_CACHE.get(family)
     if cached is not None:
         return cached
@@ -565,7 +571,8 @@ def code_families():
                 fam = hit
                 break
     if fam is None:
-        fam = QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont).family()
+        # the family Qt really draws the system fixed font with (its own name may be an alias)
+        fam = QtGui.QFontInfo(QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont)).family()
         if not is_code_pitch(fam):
             fixed = [f for f in families if is_code_pitch(f)]
             fam = fixed[0] if fixed else fam
