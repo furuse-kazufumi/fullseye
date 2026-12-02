@@ -10,7 +10,7 @@ repository-code: "https://github.com/furuse-kazufumi/fullseye"
 url: "https://furuse.work/"
 repository-artifact: "https://pypi.org/project/fullseye/"
 version: 1.2.1
-date-released: "2026-12-01"
+date-released: "2026-12-02"
 doi: 10.5281/zenodo.22761195
 identifiers:
   - type: doi
