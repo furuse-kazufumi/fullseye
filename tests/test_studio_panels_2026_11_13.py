@@ -112,6 +112,14 @@ def _pump(app, sec=0.25):
         time.sleep(0.01)
 
 
+def _pump_until(app, cond, limit):
+    """Pump events until ``cond()`` holds or ``limit`` seconds pass (the caller asserts afterwards)."""
+    end = time.monotonic() + limit
+    while time.monotonic() < end and not cond():
+        app.processEvents()
+        time.sleep(0.01)
+
+
 def _launch(monkeypatch, ini, persist=False):
     pytest.importorskip("PySide6")
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -911,7 +919,8 @@ def test_status_items_follow_the_panel(tmp_path, monkeypatch):
         assert not ops["label"].isHidden() and ops["label"].text() == ops["now"]
         before = ops["now"]
         search = [e for e in win._docks["operators"].findChildren(QtWidgets.QLineEdit) if e.placeholderText()][0]
-        search.setText("otsu"); _pump(app, 0.7)                                # no call from the test: the 4 Hz tick
+        search.setText("otsu")                                  # no call from the test: the 4 Hz tick
+        _pump_until(app, lambda: ops["now"] != before, 10.0)   # a busy CI runner can miss 0.7 s (12/01 master)
         shown = sum(1 for i in range(win._op_list.count()) if not win._op_list.item(i).isHidden())
         assert 0 < shown < total or win._op_list.count() < total
         assert ops["now"] != before and ops["label"].text() == ops["now"]
