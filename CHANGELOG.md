@@ -7,12 +7,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
-## 1.2.1 — 2026-12-01
+## 1.2.1 — 2026-12-02
 
 1.2.1 は、Studio の Program 欄でエラーの文をその行の右側に出し、「?」(AI に聞く)を足した。C/C++ SDK は、
 Windows の MSVC と MinGW-w64 gcc で実測して見つかった 2 つの不具合(4.0 より前の CMake で configure が止まる・
 venv に入れた Fullseye を C から動かすと venv の site-packages を読まない)を直し、Windows の CI で MSVC と
-MinGW-w64 gcc を push と PR のたびに確かめるようにした。
+MinGW-w64 gcc を push と PR のたびに確かめるようにした。Studio がまれに落ちる不具合も直した。
 
 ### Studio: Program 欄で、エラーの文をその行の右側に出す(2026-11-30)
 
@@ -120,6 +120,14 @@ MinGW-w64 gcc 16.1.0 から利用例をビルド・実行して Python と照合
   MinGW-w64 gcc でビルド・実行し、Python と照合することを書いた(CI の行は版を書かない。版つきの確認は手元 1 台の
   実測の行)。
 
+
+### 直し — Studio: Program 欄の文面を丸ごと入れ替えるときに、まれに落ちる(2026-12-02)
+
+- Program 欄の文面を丸ごと入れ替える間(Qt が文書を空にしている途中)に、エラーの印や選んだ行の色付けを
+  差し替えると、Qt の中で消えかけのカーソルを触り、まれに Studio ごと落ちることがあった(CI の Linux で
+  試験の後に Segmentation fault として出ていた)。その間の差し替えは次のイベントループの回へ後回しにする。
+  門: `tests/test_studio_textcursor_lifetime_2026_12_01.py`。CI では `PYTHONFAULTHANDLER=1` で、落ちたときの
+  スタックが残るようにした。
 
 ## 1.2.0 — 2026-11-26
 
