@@ -9,6 +9,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - MCP の `import_json` は、埋め込み JSON の重複キーを曖昧に解釈せず入力エラーとして断る。
 - MCP の `import_json` は、contour の入れ子配列を含む復号後の非有限値を取り込まない。
+- MCP の stack/template 読み込みは、後続の検査に失敗したファイルをハンドルとして残さない。
 
 ## 1.2.1 — 2026-12-02
 

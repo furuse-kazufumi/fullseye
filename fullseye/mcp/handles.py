@@ -415,7 +415,9 @@ class HandleStore:
             self._drop(next(iter(self._meta)))
         return dict(meta)
 
-    def load(self, path: str, *, color: bool = False, force_color: bool = False) -> dict:
+    def load(self, path: str, *, color: bool = False, force_color: bool = False,
+             _register: bool = True) -> dict:
+        """Read one file, optionally delaying handle registration / 1 件を読み、登録を遅延できる。"""
         named=next((r["path"] for r in self.samples() if r["name"]==path),None)
         if named is not None: path=named
         real = self._check_path(path)
@@ -474,7 +476,14 @@ class HandleStore:
         except Exception as exc:                                # noqa: BLE001 - 中身は untrusted
             raise HandleError("読めない画像: %s(%s: %s)"
                               % (self.display_path(real), type(exc).__name__, str(exc)[:200])) from None
-        meta = self.put(arr, sort=sort, provenance=[{"load": self.display_path(real)}])
+        loaded = {"sort": sort, "shape": list(arr.shape), "dtype": str(arr.dtype),
+                  "array": True, "bytes": int(arr.nbytes),
+                  "provenance": [{"load": self.display_path(real)}], "_value": arr}
+        if note:
+            loaded["note"] = note
+        if not _register:
+            return loaded
+        meta = self.put(arr, sort=sort, provenance=loaded["provenance"])
         if note:
             meta["note"] = note
             self._meta[meta["handle"]]["note"] = note

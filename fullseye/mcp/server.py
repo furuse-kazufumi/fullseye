@@ -1080,12 +1080,26 @@ def _maybe_thumb(store: HandleStore, meta: dict, inp, out, *, vision: str, escal
     return [_file_link(path, os.path.basename(path), "image/png", desc)]
 
 
-def _load_image(a: dict, store: HandleStore) -> dict:
-    meta = store.load(a["path"], color=bool(a.get("color", False)),
-                      force_color=bool(a.get("force_color", False)))
-    _, arr = store.get(meta["handle"])
+def _read_image(a: dict, store: HandleStore) -> tuple[dict, object, dict, dict]:
+    """Read and describe an image without changing the handle store / 登録前に読み、記述する。"""
+    loaded = store.load(a["path"], color=bool(a.get("color", False)),
+                        force_color=bool(a.get("force_color", False)), _register=False)
+    arr = loaded["_value"]
     _enforce_pixel_limit(arr, "load_image")
-    st, vd = _describe(meta, arr)
+    st, vd = _describe(loaded, arr)
+    return loaded, arr, st, vd
+
+
+def _commit_loaded(store: HandleStore, loaded: dict) -> dict:
+    """Register a successfully validated read / 検証済みの読み込みだけを登録する。"""
+    meta = store.put(loaded["_value"], sort=loaded["sort"], provenance=loaded["provenance"])
+    if loaded.get("note"):
+        meta["note"] = loaded["note"]
+        store._meta[meta["handle"]]["note"] = loaded["note"]
+    return meta
+
+
+def _image_result(a: dict, store: HandleStore, meta: dict, arr, st: dict, vd: dict) -> dict:
     links = _maybe_thumb(store, meta, None, arr, vision=a.get("vision", "auto"),
                          escalate=vd["escalate"], quantity=False, tag="load")
     structured = {"handle": meta["handle"], "sort": meta["sort"], "shape": meta["shape"],
@@ -1097,27 +1111,36 @@ def _load_image(a: dict, store: HandleStore) -> dict:
     return tool_result(text, structured, links=links)
 
 
+def _load_image(a: dict, store: HandleStore) -> dict:
+    loaded, arr, st, vd = _read_image(a, store)
+    meta = _commit_loaded(store, loaded)
+    return _image_result(a, store, meta, arr, st, vd)
+
+
 def _load_template(a: dict, store: HandleStore) -> dict:
     """Load a 2-D registration template without hidden global registration."""
-    loaded = _load_image({"path": a["path"], "vision": a.get("vision", "auto")}, store)
-    structured = loaded["structuredContent"]
-    if structured["sort"] != "image" or len(structured["shape"]) != 2:
+    image_args = {"path": a["path"], "vision": a.get("vision", "auto")}
+    loaded, arr, st, vd = _read_image(image_args, store)
+    if loaded["sort"] != "image" or len(loaded["shape"]) != 2:
         raise ArgError("template must be a 2-D grayscale image; got sort=%s shape=%s" %
-                       (structured["sort"], structured["shape"]))
+                       (loaded["sort"], loaded["shape"]))
+    meta = _commit_loaded(store, loaded)
+    result = _image_result(image_args, store, meta, arr, st, vd)
+    structured = result["structuredContent"]
     structured["role"] = "template"
     structured["next_call"] = ("fullseye_pipeline(handle=<scene_handle>, "
                                "template_handle=%s, stages=[{op:ncc_locate}])" %
                                structured["handle"])
-    loaded["content"][0]["text"] += "\nrole=template; pass this handle as pipeline.template_handle"
-    return loaded
+    result["content"][0]["text"] += "\nrole=template; pass this handle as pipeline.template_handle"
+    return result
 
 def _load_stack(a: dict, store: HandleStore) -> dict:
     arrays, provenance, notes = [], [], []
     pixels = 0; limit = int(get_system("mcp_stack_max_pixels"))
     for path in a["paths"]:
         meta = store.load(path, color=bool(a.get("color", False)),
-                          force_color=bool(a.get("force_color", False)))
-        _, arr = store.get(meta["handle"])
+                          force_color=bool(a.get("force_color", False)), _register=False)
+        arr = meta["_value"]
         arrays.append(arr); provenance.extend(meta["provenance"])
         if meta.get("note"):
             notes.append(meta["note"])
