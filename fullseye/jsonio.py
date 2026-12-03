@@ -434,11 +434,27 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
             raise ValueError("from_jsonable: contour payload needs shape and cs")
         if not isinstance(p["cs"], list):
             raise ValueError("from_jsonable: contour cs must be a list")
+        shape = _payload_shape(p, "contour")
+        if len(shape) != 2:
+            raise ValueError("from_jsonable: contour shape must be (H, W), got %r" % (shape,))
+        declared = _check_declared(shape, 8, "from_jsonable: contour", max_bytes, max_pixels)
+        for index, payload in enumerate(p["cs"]):
+            point_shape = _payload_shape(payload, "from_jsonable: contour cs[%d]" % index)
+            if len(point_shape) != 2 or point_shape[1] != 2:
+                raise ValueError("from_jsonable: each contour must be (N, 2), got %r" % (point_shape,))
+            declared += _check_declared(
+                point_shape, 8, "from_jsonable: contour cs[%d]" % index, max_bytes, max_pixels)
+            if max_pixels is not None and declared > max_pixels:
+                raise ValueError("from_jsonable: contour needs %d values, above the limit %d"
+                                 % (declared, max_pixels))
+            if max_bytes is not None and declared * 8 > max_bytes:
+                raise ValueError("from_jsonable: contour needs %d bytes, above the limit %d"
+                                 % (declared * 8, max_bytes))
         cs = [_decode_array(c, "contour") for c in p["cs"]]
         for c in cs:
             if c.ndim != 2 or c.shape[1] != 2:
                 raise ValueError("from_jsonable: each contour must be (N, 2), got %r" % (c.shape,))
-        return {"shape": _payload_shape(p, "contour"), "cs": cs}, sort
+        return {"shape": shape, "cs": cs}, sort
     if sort == "table":
         return p, sort
     raise ValueError("from_jsonable: unhandled sort %r" % sort)     # pragma: no cover

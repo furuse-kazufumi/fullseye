@@ -2972,6 +2972,25 @@ def _has_non_finite(value, depth: int = 0) -> bool:
     return False
 
 
+def _non_finite_count(value) -> int:
+    """Count non-finite values in decoded arrays and nested containers / 復号後の木を数える。"""
+    import numpy as np
+
+    if isinstance(value, np.ndarray):
+        if value.dtype.kind in "fc":
+            return int(np.count_nonzero(~np.isfinite(value)))
+        if value.dtype.kind == "O":
+            return sum(_non_finite_count(item) for item in value.flat)
+        return 0
+    if isinstance(value, dict):
+        return sum(_non_finite_count(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        return sum(_non_finite_count(item) for item in value)
+    if isinstance(value, (float, np.floating, complex, np.complexfloating)):
+        return int(not bool(np.isfinite(value)))
+    return 0
+
+
 def _import_json(a: dict, store: HandleStore) -> dict:
     """JSON 封筒(引数)→ 配列 sort はハンドル、非配列は値。壊れた封筒は -32602。"""
     import numpy as np
@@ -3009,9 +3028,10 @@ def _import_json(a: dict, store: HandleStore) -> dict:
                        else fullseye.from_jsonable(a["envelope"], **limits))
     except ValueError as exc:                                    # 信頼境界: 封筒を再検証
         raise ArgError("JSON 封筒が読めない: %s" % exc) from None
-    if isinstance(value, np.ndarray) and value.dtype.kind in "fc" and not np.isfinite(value).all():
+    nonfinite_count = _non_finite_count(value)
+    if nonfinite_count:
         raise ArgError("取り込む配列に非有限の値(NaN / Inf)が %d 個ある。取り込まない(有限の値にしてから渡す)"
-                       % int((~np.isfinite(value)).sum()))
+                       % nonfinite_count)
     if isinstance(value, np.ndarray):
         meta = store.put(value, sort=sort, provenance=[{"import_json": sort}])
         text = "取り込んだ: %s  sort=%s  shape=%s%s" % (
