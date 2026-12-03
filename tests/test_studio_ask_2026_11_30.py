@@ -764,6 +764,25 @@ def test_help_action_and_the_question_mark_button_open_one_modeless_window(launc
     assert opened == [] and _clip() == SENTINEL
 
 
+def test_operator_help_read_failure_is_not_presented_as_missing_description(launch):
+    win, _opened = launch()
+    _select_op(win, "median")
+    dlg = win._open_ask("op")
+    _pump()
+
+    def broken_help(_name):
+        raise RuntimeError("help backend failed")
+
+    dlg._ctx["op_help"] = broken_help
+    dlg.refresh()
+    _pump()
+    preview = dlg.preview.toPlainText()
+    assert dlg.prompt() is None
+    assert "help backend failed" in preview
+    assert "no description" not in preview.lower()
+    assert not dlg.btn_copy.isEnabled() and not dlg.btn_open.isEnabled()
+
+
 def test_opening_changing_the_context_and_typing_send_nothing(launch):
     """相談文が在る状態で: 開く・閉じる・開き直す・文脈を変える・打つ・AI を替える・読み直す・窓が前に来る・後ろへ行く・
     言語を替える、のどれでも、口もクリップボードも呼ばれない。"""

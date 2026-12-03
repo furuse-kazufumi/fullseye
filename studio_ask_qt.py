@@ -102,6 +102,7 @@ S_NOTE_PATHS = ("Local file paths were reduced to the file name (written as <…
                 "Folder names and user names are not handed over.")
 S_NEED_QUESTION = "Write your question first."
 S_NEED_PROGRAM = "The Program is empty."
+S_CONTEXT_READ_FAILED = "Could not read the context for this consultation: %s"
 S_COPIED = "Copied the question to the clipboard."
 S_OPENED = "Asked your browser to open %s. If the question is not there, copy it and paste it."
 S_OPENED_PASTE = ("Copied the question and asked your browser to open %s. "
@@ -115,7 +116,7 @@ UI_STRINGS = (S_TITLE, S_LEAD, S_ABOUT, S_KIND_GENERAL, S_KIND_OP, S_KIND_OP_PIN
               S_QUESTION, S_Q_PH_GENERAL, S_Q_PH_DEFAULT, S_Q_TIP, S_SERVICE, S_SERVICE_TIP, S_PREVIEW,
               S_PREVIEW_TIP, S_COPY, S_COPY_TIP, S_OPEN, S_OPEN_TIP, S_OPEN_PASTE, S_OPEN_PASTE_TIP, S_CLOSE,
               S_CLOSE_TIP, S_NOTE, S_NOTE_PASTE, S_NOTE_PROGRAM, S_NOTE_PROGRAM_CUT, S_NOTE_PASTED_CUT,
-              S_NOTE_PATHS, S_NEED_QUESTION, S_NEED_PROGRAM, S_COPIED, S_OPENED, S_OPENED_PASTE, S_OPEN_FAILED,
+              S_NOTE_PATHS, S_NEED_QUESTION, S_NEED_PROGRAM, S_CONTEXT_READ_FAILED, S_COPIED, S_OPENED, S_OPENED_PASTE, S_OPEN_FAILED,
               S_OPEN_FAILED_PASTE)
 
 #: 設定の鍵: 最後に選んだ AI(次に開いたときの既定)。
@@ -149,6 +150,17 @@ def _open_url(url: str) -> bool:
     return bool(QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromEncoded(url.encode("ascii"))))
 
 
+class _ContextReadFailure:
+    """False-y marker for a failed context read / 文脈の読み込み失敗を表す false-y 印。"""
+
+    def __init__(self, name, error):
+        self.name = name
+        self.error = error
+
+    def __bool__(self):
+        return False
+
+
 class AskDialog(QtWidgets.QDialog):
     """「AI に聞く」の窓。``ctx`` の鍵:
 
@@ -171,6 +183,7 @@ class AskDialog(QtWidgets.QDialog):
         self._basis = None                                      # 読んだ時の Studio の側(古くなったかを比べる物)
         self._prompt = None                                     # 下見に出している相談文(無ければ None)
         self._link = None                                       # 「開く」で開く (URL, 全文が載っているか)。下見と一緒に作る
+        self._context_failure = None                            # 読めなかった口(あれば相談を作らない)
         self._opened = None                                     # 直前に開いた (相談文, AI)
         self._cool_until = 0.0
         self._message = ("",)                                   # 状態行: (英語の鍵, 埋める値 …)。言語を変えたら訳し直す
@@ -391,7 +404,9 @@ class AskDialog(QtWidgets.QDialog):
             return fn(*args)
         except Exception as exc:                               # noqa: BLE001 -- 文脈を読めなくても窓は開く
             self._log("Ask an AI could not read %s" % name, exc)
-            return None
+            failure = _ContextReadFailure(name, exc)
+            self._context_failure = failure
+            return failure
 
     def _lang(self) -> str:
         return str(self._call("lang") or "en")
@@ -412,6 +427,7 @@ class AskDialog(QtWidgets.QDialog):
     def _read(self, kind=None):
         """Studio から読む: 選べる文脈(op の名前・エラー)→ 選択肢の文 → いまの文脈の貼る文 → 下見。ここを通った時に
         だけ、下見に出る文の中身が入れ替わる。*kind* を渡すと、その文脈へ(選べなければ課題から)。"""
+        self._context_failure = None
         self._found["op"] = self._pinned["op"] or self._call("selected_op") or None
         self._found["error"] = self._error_of(self._pinned["error"] or self._call("current_error"))
         self._label_kinds()
@@ -473,17 +489,28 @@ class AskDialog(QtWidgets.QDialog):
         """本体の今の側を、``_basis`` と同じ形で(比べるだけ。下見には入れない)。いまの文脈の物だけを読む。"""
         kind = self._basis[0]
         if kind == "op":
-            return ("op", self._call("selected_op") or None)
+            value = self._call("selected_op")
+            return value if isinstance(value, _ContextReadFailure) else ("op", value or None)
         if kind == "error":
-            err = self._error_of(self._call("current_error")) or {"text": "", "line": None}
+            value = self._call("current_error")
+            if isinstance(value, _ContextReadFailure):
+                return value
+            err = self._error_of(value) or {"text": "", "line": None}
             return ("error", err["text"], err["line"])
-        got = self._call("program") or ("", None)
+        got = self._call("program")
+        if isinstance(got, _ContextReadFailure):
+            return got
+        got = got or ("", None)
         return ("program", got[0] or "", got[1])
 
     def _check_stale(self):
         """本体の側が、読んだ時から変わったか。変わっていれば 1 行で知らせる(下見・渡る文は触らない)。右クリックで
         指した対象と、課題からの文脈は、本体の選択と関係が無いので、古くならない。"""
-        self.stale.setVisible(self._basis is not None and self._peek() != self._basis)
+        current = self._peek() if self._basis is not None else None
+        if isinstance(current, _ContextReadFailure):
+            self._update_preview()
+            return
+        self.stale.setVisible(self._basis is not None and current != self._basis)
 
     def _on_kind_changed(self, _index=None):
         self._say("")
@@ -505,11 +532,17 @@ class AskDialog(QtWidgets.QDialog):
         tr, kind, name = self._tr, self.kind(), self._service_name()
         self.question.setPlaceholderText(tr(S_Q_PH_GENERAL if kind == "general" else S_Q_PH_DEFAULT))
         why = ""
-        try:
-            self._prompt = ask.build_prompt(kind, self._lang(), self.question.text(), **self._payload)
-        except ask.AskError as exc:
+        failure = self._context_failure
+        if failure is not None:
             self._prompt = None
-            why = tr(S_NEED_PROGRAM if exc.code == "program" else S_NEED_QUESTION)
+            detail = ask.hide_local_paths(str(failure.error)).strip() or type(failure.error).__name__
+            why = tr(S_CONTEXT_READ_FAILED) % ("%s: %s" % (failure.name, detail))
+        else:
+            try:
+                self._prompt = ask.build_prompt(kind, self._lang(), self.question.text(), **self._payload)
+            except ask.AskError as exc:
+                self._prompt = None
+                why = tr(S_NEED_PROGRAM if exc.code == "program" else S_NEED_QUESTION)
         ok = self._prompt is not None
         text = str(self._prompt) if ok else why
         if self.preview.toPlainText() != text:
