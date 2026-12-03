@@ -3295,8 +3295,12 @@ def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
         try:
             tasks.audit({"task_id": task_id, "passed": False, "reason": reason, "attempt": extra.get("attempts_used"),
                          "mode": tasks.mode, "stages": a.get("stages"), "time": time.time()})
-        except OSError:
-            pass
+        except TaskError as exc:
+            if exc.reason != "audit_store_unavailable":
+                raise
+            body["reason"] = exc.reason
+            body["message"] = str(exc)
+            return _tool_error("採点を開始できない(%s): %s" % (exc.reason, exc), body)
         return _tool_error("不合格(%s): %s" % (reason, message), body)
 
     try:
@@ -3334,6 +3338,10 @@ def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
     if not checked["valid"]:
         return refuse("type_gate", "型の門で不合格(1 段も走らせていない。採点の回数に数えない)",
                       errors=checked["errors"], **base)
+    try:
+        tasks.ensure_audit_available()
+    except TaskError as exc:
+        return refuse(exc.reason, str(exc), **base)
     try:
         rec = tasks.claim(task_id)                    # ここから 1 回に数える(従来どおり、出力の型の検査も含む)
     except TaskError as exc:
@@ -3410,8 +3418,11 @@ def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
             hidden_passed = all(m["passed"] for m in twin_metrics)
         except Exception:                                       # noqa: BLE001 - 双子で採点できない形も不合格
             hidden_passed = False
-        tasks.audit({"task_id": task_id, "hidden_seed_check": "passed" if hidden_passed else "failed",
-                     "attempt": rec.attempts, "time": time.time()})
+        try:
+            tasks.audit({"task_id": task_id, "hidden_seed_check": "passed" if hidden_passed else "failed",
+                         "attempt": rec.attempts, "time": time.time()})
+        except TaskError as exc:
+            return refuse(exc.reason, str(exc), stages=summary, **base)
         if not hidden_passed and level == "detailed":
             return refuse("hidden_check_failed", "隠れた双子の課題(真値の違う同じ族)では合格しなかった"
                           "(固定の答え・課題の 1 枚にだけ合う処理は合格にしない)", stages=summary, **base)
@@ -3426,10 +3437,13 @@ def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
     # ★2026-11-10(独立レビュー第 2 巡 N2): 以前は stderr の score-audit 行に誤差を書いていた。MCP の
     #   クライアントは stdio サーバの stderr をファイルに残すので、ファイルを読める agent が pass_fail の
     #   上限を迂回して誤差を読めた。
-    tasks.audit({"task_id": task_id, "kind": rec.kind, "seed": rec.seed, "mode": tasks.mode,
-                 "attempt": rec.attempts, "passed": passed, "feedback_level": level,
-                 "metrics": [{k: m[k] for k in ("name", "error", "tolerance", "passed")} for m in metrics],
-                 "stages": stages, "time": time.time()})
+    try:
+        tasks.audit({"task_id": task_id, "kind": rec.kind, "seed": rec.seed, "mode": tasks.mode,
+                     "attempt": rec.attempts, "passed": passed, "feedback_level": level,
+                     "metrics": [{k: m[k] for k in ("name", "error", "tolerance", "passed")} for m in metrics],
+                     "stages": stages, "time": time.time()})
+    except TaskError as exc:
+        return refuse(exc.reason, str(exc), stages=summary, **base)
     _log("score", task_id, "attempt=%d" % rec.attempts, "passed" if passed else "failed")
     shown, explanation = render_feedback(shown_source, level)
     body = {"task_id": task_id, "passed": passed, "feedback_level": level, "metrics": shown,
@@ -3831,9 +3845,9 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
     except CatalogError as exc:
         return None if is_notification else _err(req_id, -32603, "カタログ: %s" % exc)
     except Exception as exc:                                    # noqa: BLE001 - 最後の網: ループを殺さない
-        _log(str(method)[:40], "-32603", "%s: %s" % (type(exc).__name__, str(exc)[:200]))
+        _log(str(method)[:40], "-32603", type(exc).__name__)
         return None if is_notification else _err(
-            req_id, -32603, "内部エラー(%s): %s" % (type(exc).__name__, str(exc)[:400]))
+            req_id, -32603, "内部エラー(%s)" % type(exc).__name__)
     return None if is_notification else _ok(req_id, res)
 
 

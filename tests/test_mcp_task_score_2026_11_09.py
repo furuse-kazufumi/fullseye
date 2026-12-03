@@ -515,6 +515,21 @@ def test_the_truth_key_table_is_bounded(cat):
         call_tool("fullseye_make_task", {"kind": "blob_count", "seed": 1}, cat, store)
 
 
+def test_unwritable_audit_is_rejected_before_claim_without_a_path(cat, tmp_path):
+    store = _store()
+    audit_dir = tmp_path / "audit-dir"
+    audit_dir.mkdir()
+    store._fullseye_tasks = T.TaskStore(audit_path=str(audit_dir))
+    task = _make(cat, store, "blob_count", 0)["structuredContent"]
+    result = _score(cat, store, task["task_id"], PIPELINES["blob_count"][0])
+    payload = json.dumps(result, ensure_ascii=False)
+    assert result["isError"] is True
+    assert result["structuredContent"]["reason"] == "audit_store_unavailable"
+    assert result["structuredContent"]["attempt_counted"] is False
+    assert store._fullseye_tasks.attempts_of("blob_count", 0) == 0
+    assert str(tmp_path) not in payload and "audit-dir" not in payload
+
+
 # --------------------------------------------------------------------------- #
 # 7. feedback の段階(F3)と実験モード(F4)                                       #
 # --------------------------------------------------------------------------- #
