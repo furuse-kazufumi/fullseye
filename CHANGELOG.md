@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+- MCP の `import_json` は、埋め込み JSON の重複キーを曖昧に解釈せず入力エラーとして断る。
+
 ## 1.2.1 — 2026-12-02
 
 1.2.1 は、Studio の Program 欄でエラーの文をその行の右側に出し、「?」(AI に聞く)を足した。C/C++ SDK は、

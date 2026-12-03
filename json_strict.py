@@ -6,7 +6,7 @@ import json
 import os
 from typing import Any
 
-from json_safety import MAX_JSON_DEPTH, _check_json_depth
+from json_safety import MAX_JSON_DEPTH, _check_json_depth, reject_duplicate_keys
 
 __all__ = ["DEFAULT_MAX_JSON_BYTES", "UntrustedJSONError", "loads_untrusted", "read_untrusted"]
 
@@ -28,12 +28,10 @@ def _reject_constant(name: str) -> Any:
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     """同じ object key を後勝ちにしない。Reject duplicate object keys."""
-    out: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in out:
-            raise UntrustedJSONError("duplicate key %r in JSON object" % key)
-        out[key] = value
-    return out
+    try:
+        return reject_duplicate_keys(pairs)
+    except ValueError as exc:
+        raise UntrustedJSONError(str(exc)) from None
 
 
 def loads_untrusted(body: str | bytes, *, label: str = "JSON",

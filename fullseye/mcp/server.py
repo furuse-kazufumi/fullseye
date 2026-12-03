@@ -33,7 +33,7 @@ from typing import Any
 
 import numpy as np
 
-from json_safety import MAX_JSON_DEPTH, _json_depth as json_depth
+from json_safety import MAX_JSON_DEPTH, _json_depth as json_depth, reject_duplicate_keys
 from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_message
 
 from .catalog import Catalog, CatalogError, SOURCES
@@ -656,12 +656,7 @@ def _refuse_constant(token: str):
 
 def _refuse_duplicate_keys(pairs: list) -> dict:
     """同じ鍵が 2 回ある辞書は断る(json.loads の既定は後の方を取り、前の方を見た中継と解釈が割れる)。"""
-    obj: dict = {}
-    for key, value in pairs:
-        if key in obj:
-            raise ValueError("鍵 %r が 2 回ある" % key[:80])
-        obj[key] = value
-    return obj
+    return reject_duplicate_keys(pairs)
 
 
 def _has_unpaired_surrogate(value) -> bool:
@@ -3010,7 +3005,7 @@ def _import_json(a: dict, store: HandleStore) -> dict:
     if has_env and _has_non_finite(a["envelope"]):
         raise ArgError("envelope に非有限の数(NaN / Infinity)がある。取り込まない")
     try:
-        value, sort = (fullseye.from_json(a["json"], **limits) if has_json
+        value, sort = (fullseye.from_json(a["json"], strict=True, **limits) if has_json
                        else fullseye.from_jsonable(a["envelope"], **limits))
     except ValueError as exc:                                    # 信頼境界: 封筒を再検証
         raise ArgError("JSON 封筒が読めない: %s" % exc) from None

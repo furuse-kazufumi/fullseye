@@ -45,6 +45,14 @@ def test_import_accepts_a_json_string_argument(cat):
     assert np.array_equal(arr, np.eye(3))
 
 
+def test_import_rejects_duplicate_keys_in_an_embedded_json_string(cat):
+    store = HandleStore()
+    embedded = ('{"fullseye_sort":"feature","version":1,'
+                '"payload":{"value":1},"payload":{"value":2}}')
+    with pytest.raises(ArgError, match="JSON"):
+        call_tool("fullseye_import_json", {"json": embedded}, cat, store)
+
+
 def test_import_of_a_non_array_sort_returns_a_value_not_a_handle(cat):
     store = HandleStore()
     r = call_tool("fullseye_import_json", {"envelope": fullseye.to_jsonable(2.5, "feature")}, cat, store)

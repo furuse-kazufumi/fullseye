@@ -59,6 +59,8 @@ import math
 
 import numpy as np
 
+from json_safety import reject_duplicate_keys
+
 __all__ = ["JSON_SORTS", "to_jsonable", "to_json", "from_jsonable", "from_json",
            "save_json", "load_json", "to_json_lines", "from_json_lines",
            "is_envelope", "as_value", "apply_json"]
@@ -442,11 +444,14 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
     raise ValueError("from_jsonable: unhandled sort %r" % sort)     # pragma: no cover
 
 
-def from_json(text, *, max_bytes=None, max_pixels=None):
+def from_json(text, *, max_bytes=None, max_pixels=None, strict=False):
     """``(value, sort)`` from a JSON string written by :func:`to_json` (limits as in
-    :func:`from_jsonable`)."""
+    :func:`from_jsonable`).  With ``strict=True``, duplicate object keys are
+    rejected at the JSON boundary; the default preserves the public API's
+    historical last-key-wins behaviour."""
     try:
-        env = json.loads(text)
+        kwargs = {"object_pairs_hook": reject_duplicate_keys} if strict else {}
+        env = json.loads(text, **kwargs)
     except (TypeError, ValueError) as exc:
         raise ValueError("from_json: not JSON (%s)" % exc) from None
     return from_jsonable(env, max_bytes=max_bytes, max_pixels=max_pixels)
