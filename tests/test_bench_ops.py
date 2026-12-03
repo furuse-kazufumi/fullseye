@@ -32,10 +32,12 @@ SIZE64 = [(64, 64, "64")]
 @pytest.fixture(scope="module")
 def smoke_report():
     """3 op × 64² × repeat 1 の実 run。5 s 未満で終わることも契約(CI で毎回回すため)。"""
-    t0, c0 = time.perf_counter(), time.process_time()
+    t0, c0 = time.perf_counter(), time.thread_time()
     rep = B.run(SMOKE_OPS, SIZE64, ["float64"], ["noisy"], warm=1, repeat=1, verbose=False)
     rep["_wall_s"] = time.perf_counter() - t0
-    rep["_cpu_s"] = time.process_time() - c0          # this process, all threads (bench_ops spawns none)
+    # 呼んだスレッドだけの CPU 時間。process_time は bench_ops の RSS 見張りのスレッド(0.4 ms ごとに読む)も
+    # 足すので、混んだ機械で壁時計が延びると一緒に延びる(2026-12-03、門の 6 組同時で 6.02 s)。
+    rep["_cpu_s"] = time.thread_time() - c0
     return rep
 
 
@@ -51,7 +53,8 @@ def test_smoke_run_measures_every_op(smoke_report):
 
 
 def test_smoke_run_is_fast_enough_for_ci(smoke_report):
-    """CPU 時間 < 5 s。遅くなったら harness が重くなった合図(op が遅いのとは別問題)。
+    """呼んだスレッドの CPU 時間 < 5 s(手元の単独実行で約 1 s)。遅くなったら harness が重くなった合図
+    (op が遅いのとは別問題)。
 
     壁時計は混んだ機械で伸びる(2026-12-03、門の 6 組同時で 5.69 s)ので判定は自分のプロセスの CPU 時間、
     壁時計は止まり(ハング)を拾う緩い上限だけ。
