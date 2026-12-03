@@ -593,7 +593,12 @@ ev = QtGui.QCloseEvent(); ev.accept()
 QtWidgets.QApplication.sendEvent(win, ev)
 print("SECOND accepted=%s asked=%d" % (ev.isAccepted(), len(asked)))
 sys.stdout.flush()
-os._exit(0)
+# 本物の Studio と同じく普通に畳む。os._exit は生きた Qt の部品ごと ExitProcess に入り、
+# 4〜8 回に 1 回 access violation で落ちた(2026-12-03、門と手元で再現。普通に畳めば 24 回とも 0)。
+app.processEvents()
+del win, model
+import gc; gc.collect()
+app.processEvents()
 '''
 
 
