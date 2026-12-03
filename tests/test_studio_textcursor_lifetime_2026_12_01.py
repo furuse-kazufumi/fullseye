@@ -171,3 +171,40 @@ def test_editops_redraws_after_clear_without_keeping_cursors_made_inside_it():
     ops.detach()
     ed.deleteLater()
     _turn(app, lambda: False, 50)
+
+
+def test_old_editops_deferred_restore_cannot_overwrite_a_new_controller():
+    from PySide6 import QtGui, QtWidgets
+
+    import studio_editops_qt as eq
+    app = _app()
+    ed = QtWidgets.QPlainTextEdit()
+    ed.setPlainText("old")
+    old_ops = eq.install(ed)
+    old_selection = QtWidgets.QTextEdit.ExtraSelection()
+    old_cursor = QtGui.QTextCursor(ed.document())
+    old_cursor.setPosition(0)
+    old_selection.cursor = old_cursor
+    ed.setExtraSelections([old_selection])
+    detached = []
+
+    def detach_while_empty():
+        if ed.document().isEmpty():
+            detached.append(True)
+            old_ops.detach()
+
+    ed.document().contentsChanged.connect(detach_while_empty)
+    ed.setPlainText("")
+    ed.document().contentsChanged.disconnect(detach_while_empty)
+    ed.setPlainText("new")
+    new_ops = eq.install(ed)
+    new_selection = QtWidgets.QTextEdit.ExtraSelection()
+    new_cursor = QtGui.QTextCursor(ed.document())
+    new_cursor.setPosition(2)
+    new_selection.cursor = new_cursor
+    ed.setExtraSelections([new_selection])
+    _turn(app, lambda: False, 100)
+    assert detached and any(s.cursor.position() == 2 for s in ed.extraSelections())
+    new_ops.detach()
+    ed.deleteLater()
+    _turn(app, lambda: False, 50)

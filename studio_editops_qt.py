@@ -352,9 +352,8 @@ class EditOps(QtCore.QObject):
             pass
 
     def _restore_base(self) -> None:
-        """``detach`` の後の 1 回り: 持ち主の印だけへ戻す。この EditOps が外れたままの時だけ戻す
-        (``install`` で同じ編集窓に新しい EditOps を付けた場合は、この判定では止まらない)。"""
-        if not self._on:
+        """Restore only while this is still the editor's controller / 現在の制御役の時だけ戻す。"""
+        if not self._on and get(self.editor) is None:
             self._apply_base_pending()
             QtWidgets.QPlainTextEdit.setExtraSelections(self.editor, self._base)
 
