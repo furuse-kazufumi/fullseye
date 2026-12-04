@@ -42,6 +42,8 @@ def _check_bounds(bounds: Bounds) -> np.ndarray:
     if b.shape != (3, 2):
         raise ValueError("bounds must be ((xmin,xmax),(ymin,ymax),(zmin,zmax)); got shape %r"
                          % (b.shape,))
+    if not np.isfinite(b).all():
+        raise ValueError("bounds must contain only finite values; got %r" % (b.tolist(),))
     if not np.all(b[:, 1] > b[:, 0]):
         # fail-closed: 退化した(幅ゼロ/反転)bounds では voxel サイズが未定義。
         raise ValueError("bounds must be non-degenerate (max > min per axis); got %r" % (b.tolist(),))
@@ -81,6 +83,8 @@ def _as_K(K) -> Tuple[float, float, float, float]:
     K = np.asarray(K, dtype=np.float64)
     if K.shape != (3, 3):
         raise ValueError("K must be 3x3 intrinsic matrix; got shape %r" % (K.shape,))
+    if not np.isfinite(K).all():
+        raise ValueError("K must contain only finite values")
     return float(K[0, 0]), float(K[1, 1]), float(K[0, 2]), float(K[1, 2])
 
 
@@ -178,6 +182,8 @@ def integrate(tsdf: np.ndarray, weight: np.ndarray, depth: np.ndarray,
     tv = np.asarray(t, dtype=np.float64).ravel()
     if Rm.shape != (3, 3) or tv.shape != (3,):
         raise ValueError("R must be 3x3 and t length-3")
+    if not np.isfinite(Rm).all() or not np.isfinite(tv).all():
+        raise ValueError("R and t must contain only finite values")
 
     _integrate_visible_blocks(tsdf, weight, d, fx, fy, cx, cy, Rm, tv, trunc, bounds)
     return

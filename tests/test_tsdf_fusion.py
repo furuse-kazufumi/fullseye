@@ -182,6 +182,8 @@ def test_new_volume_and_integrate_validation():
     # 退化 bounds / 非正 res / 非正 trunc は fail-closed
     with pytest.raises(ValueError):
         tsdf_fusion.new_volume(((0, 0), (0, 1), (0, 1)), 8)      # 幅 0 の軸
+    with pytest.raises(ValueError, match="finite"):
+        tsdf_fusion.new_volume(((-np.inf, np.inf), (-1, 1), (-1, 1)), 8)
     with pytest.raises(ValueError):
         tsdf_fusion.new_volume(((0, 1), (0, 1), (0, 1)), 0)      # res=0
     tsdf, weight = tsdf_fusion.new_volume(((0, 1), (0, 1), (0, 1)), 8)
@@ -191,6 +193,15 @@ def test_new_volume_and_integrate_validation():
     with pytest.raises(ValueError):
         tsdf_fusion.integrate(tsdf, weight, np.zeros((10, 10)), K, np.eye(3),
                               np.array([0, 0, 1.0]), trunc=0.0, bounds=((0, 1), (0, 1), (0, 1)))
+    with pytest.raises(ValueError, match="finite"):
+        tsdf_fusion.integrate(tsdf, weight, np.ones((10, 10)), K, np.eye(3),
+                              np.zeros(3), trunc=0.5,
+                              bounds=((-np.inf, np.inf), (-1, 1), (-1, 1)))
+    with pytest.raises(ValueError, match="finite"):
+        tsdf_fusion.integrate(tsdf, weight, np.ones((10, 10)),
+                              np.array([[np.inf, 0, 0], [0, 1, 0], [0, 0, 1.0]]),
+                              np.eye(3), np.zeros(3), trunc=0.5,
+                              bounds=((0, 1), (0, 1), (0, 1)))
 
 
 # ──────────────────────────────────────────────────────────────────────────

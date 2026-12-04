@@ -9,6 +9,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - 登録で空の点群を渡したとき、NaN の姿勢や RMSE を返さず、入力が空だと分かる `ValueError` を返すようにした。
 - 点群 augmentation の `jitter` と `elastic_deform` が、NaN/無限大のパラメータから非有限な点を作らないよう入力を拒否するようにした。
+- TSDF 融合が無限大の bounds やカメラ行列・姿勢の非有限値を受け付けず、未更新の volume を有効な結果として返さないようにした。
 
 ## 1.2.1 — 2026-12-02
 
