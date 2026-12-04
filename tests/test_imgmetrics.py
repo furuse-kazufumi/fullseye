@@ -149,6 +149,13 @@ def test_rgb_inputs_must_have_three_channels():
         M.delta_e_2000(np.zeros((4, 2)), np.zeros((4, 2)))
 
 
+def test_xyz_to_lab_rejects_nonfinite_xyz_and_white_point():
+    with pytest.raises(M.MetricContractError, match="finite"):
+        M.xyz_to_lab(np.array([[np.nan, 1.0, 1.0]]))
+    with pytest.raises(M.MetricContractError, match="finite"):
+        M.xyz_to_lab(np.array([[1.0, 1.0, 1.0]]), white=np.array([np.inf, 1.0, 1.0]))
+
+
 # =========================================================================
 # data_range —— この族で最も黙って間違う場所
 # =========================================================================
