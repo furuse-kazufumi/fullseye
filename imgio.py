@@ -1012,6 +1012,8 @@ def save_ply(path: str, points, colors=None) -> None:
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
+    if not np.isfinite(P).all():
+        raise ValueError("points must contain only finite values")
     n = len(P)
     lines = ["ply", "format ascii 1.0", "element vertex %d" % n,
              "property double x", "property double y", "property double z"]
@@ -1019,7 +1021,12 @@ def save_ply(path: str, points, colors=None) -> None:
     if colors is not None:
         # PLY colour channels are integers.  Round to nearest instead of truncating:
         # 0.5 is the midpoint and must become 128, not 127.
-        C = np.clip(np.rint(np.asarray(colors, np.float64) * 255), 0, 255).astype(int)
+        colors = np.asarray(colors, np.float64)
+        if colors.shape != P.shape:
+            raise ValueError("colors must have shape (N, 3) matching points")
+        if not np.isfinite(colors).all() or np.any(colors < 0.0) or np.any(colors > 1.0):
+            raise ValueError("colors must contain finite values in [0, 1]")
+        C = np.rint(colors * 255).astype(int)
         lines += ["property uchar red", "property uchar green", "property uchar blue"]
     lines.append("end_header")
     body = []

@@ -40,6 +40,18 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - camera/stereo calibration が自由度不足や退化 Jacobian から NaN/Inf の共分散を成功値として返さないよう、LM 前後の検査を fail-closed にしました。
 - stereo の map/subpixel/census matcher と confidence でも、入力の NaN/Inf を高信頼 disparity 0 として返さず、欠測を NaN/0 の invalid 値として保持するようにしました。
 - `vector_to_hom_mat3d` が一直線の点群に任意の回転を返さないよう、有限な非共線対応点と rank を検証して退化入力を拒否します。
+- イベント画像 API が空のフレームを明示的に拒否し、`event_rate` の NaN と `event_image` の reduction 例外を防ぐようにしました。
+- 動画書き出しが NaN/Inf の画素をエンコード前に拒否し、黒画素や最大値への黙った変換を防ぐようにしました。
+- ストリーム動画 API が契約外の符号付き整数フレームを拒否し、`int8` の符号差分を誤った強度として返さないようにしました。
+- `dsp` と `signal1d` が complex 信号の虚部を捨てず、実数信号の契約違反として明示的に拒否するようにしました。
+- `dsp.rms` と `dsp.spectrogram` が窓長 1 でも既定 hop=1 で動作し、0 以下の窓長・hop は明示的に拒否するようにしました。
+- レンズ処方の保存を一時ファイルから原子的に置き換える方式にし、書き込み失敗時も既存の `.zmx` を保持するようにしました。
+- ボリュームの NIfTI/NRRD/TIFF/NumPy 書き出しも一時ファイルから原子的に置き換え、保存途中の失敗で既存ファイルを壊さないようにしました。
+- PLY の色配列を点数・有限性・`[0,1]` 範囲まで検証し、NaN 色や長さ不一致を `ValueError` として知らせるようにしました。
+- 名前付きイベント入力の x/y 座標を int64 化する前に有限な整数値として検証し、小数画素を別の画素へ黙って移さないようにしました。
+- イベント時刻を読み込み時とフレーム化時に有限値として検証し、NaN/Inf が負の配列添字へ変わる経路を閉じました。
+- BVH の frame time・offset・motion 値を有限値として検証し、非有限の姿勢を返さないようにしました。
+- NIfTI-1 書き出しで各次元の signed 16-bit 上限を事前検証し、超過時に低レベルの `struct.error` ではなく入力エラーを返すようにしました。
 
 ## 1.2.1 — 2026-12-02
 

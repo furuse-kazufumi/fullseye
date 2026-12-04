@@ -42,6 +42,8 @@ def _img(v):
         x = x.mean(axis=-1)
     elif x.ndim != 2:
         x = np.atleast_2d(x).astype(np.float64)
+    if x.ndim != 2 or x.shape[0] < 1 or x.shape[1] < 1:
+        raise ValueError("event image must have positive height and width")
     x = np.nan_to_num(x, nan=0.0, posinf=1.0, neginf=0.0)
     return np.clip(x, 0.0, 1.0)
 

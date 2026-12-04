@@ -38,6 +38,8 @@ __all__ = [
 def _as_1d(y, name="y"):
     """1D 実数配列に正規化。(N,1)/(1,N) の列・行ベクトルは ravel、それ以外の多次元は
     ValueError(2026-09-02: 以前は (4,4) も 16 サンプルとして黙って通していた)。"""
+    if np.iscomplexobj(y):
+        raise ValueError(f"{name} must be real-valued; complex samples are not supported")
     raw = np.asarray(y, dtype=np.float64)
     if raw.ndim > 1 and sum(1 for s in raw.shape if s != 1) > 1:
         raise ValueError(f"{name} must be a 1D signal (or an (N,1)/(1,N) vector); got shape {raw.shape}")
