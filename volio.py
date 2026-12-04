@@ -588,13 +588,10 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
         if side_suffix is None:
             defs_io.atomic_write(path, lambda tmp: sitk.WriteImage(img, str(tmp)))
         else:
-            folder = os.path.dirname(os.path.abspath(str(path)))
-            fd, tmp_main = tempfile.mkstemp(prefix=".tmp-", suffix=os.path.basename(str(path)), dir=folder)
-            os.close(fd)
-            tmp_side = os.path.splitext(tmp_main)[0] + side_suffix
-            try:
+            final_side = os.path.splitext(str(path))[0] + side_suffix
+
+            def _write_pair(tmp_main, tmp_side):
                 sitk.WriteImage(img, str(tmp_main))
-                final_side = os.path.splitext(str(path))[0] + side_suffix
                 if side_suffix == ".raw":
                     with open(tmp_main, "rb") as fh:
                         header = fh.read()
@@ -604,18 +601,8 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
                         fh.write(header)
                         fh.flush()
                         os.fsync(fh.fileno())
-                for staged in (tmp_main, tmp_side):
-                    with open(staged, "r+b") as fh:
-                        fh.flush()
-                        os.fsync(fh.fileno())
-                os.replace(tmp_side, final_side)
-                os.replace(tmp_main, str(path))
-            finally:
-                for staged in (tmp_main, tmp_side):
-                    try:
-                        os.unlink(staged)
-                    except OSError:
-                        pass
+
+            defs_io.atomic_write_pair(path, final_side, _write_pair)
     except Exception as e:
         raise _bad_write(str(path), e) from None
 

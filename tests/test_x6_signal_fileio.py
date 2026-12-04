@@ -1,5 +1,7 @@
 """Regression tests for the 2026-12-04 signal/file-I/O bug-hunt fixes."""
 
+import os
+
 import numpy as np
 import pytest
 
@@ -101,6 +103,40 @@ def test_volume_writer_keeps_existing_npy_when_numpy_write_fails(tmp_path, monke
     with pytest.raises(OSError, match="simulated disk full"):
         volio.write_volume(str(target), np.zeros((2, 2, 2), dtype=np.float32))
     assert target.read_bytes() == before
+
+
+@pytest.mark.parametrize("extension, side_extension", [
+    (".mhd", ".raw"), (".nhdr", ".raw"), (".hdr", ".img")])
+def test_volume_writer_rolls_back_both_sidecar_files_on_second_replace_failure(
+        tmp_path, monkeypatch, extension, side_extension):
+    """A failed second commit leaves the old header/data pair byte-for-byte intact."""
+    pytest.importorskip("SimpleITK")
+    target = tmp_path / ("existing" + extension)
+    side = tmp_path / ("existing" + side_extension)
+    old = np.ones((2, 3, 4), dtype=np.float32)
+    new = np.zeros_like(old)
+    volio.write_volume(str(target), old)
+    before = {p: p.read_bytes() for p in (target, side)}
+    real_replace = defs_io.os.replace
+    commit_targets = {os.path.realpath(str(target)), os.path.realpath(str(side))}
+    calls = []
+
+    def fail_second(source, destination):
+        if (os.path.realpath(str(destination)) in commit_targets
+                and os.path.basename(str(source)).startswith(".fullseye-write-")):
+            calls.append((source, destination))
+            if len(calls) == 2:
+                raise OSError("simulated second replace failure")
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(defs_io.os, "replace", fail_second)
+    with pytest.raises(ValueError, match="could not write volume"):
+        volio.write_volume(str(target), new)
+
+    assert len(calls) == 2
+    assert {p: p.read_bytes() for p in (target, side)} == before
+    assert not [p for p in tmp_path.iterdir()
+                if p.name.startswith((".fullseye-write-", ".fullseye-backup-"))]
 
 
 def test_ply_writer_rejects_invalid_or_mismatched_colors(tmp_path):
