@@ -597,6 +597,9 @@ def hdr_radiance_error(estimate, truth, mask=None, fit_scale=True):
     真値が 0 以下・推定が 0 以下の画素は使わない(``n_excluded`` に数える)。
     """
     op = "hdr_radiance_error"
+    if not isinstance(fit_scale, (bool, np.bool_)):
+        raise ValueError("%s: fit_scale must be a boolean, got %r" % (op, fit_scale))
+    fit_scale = bool(fit_scale)
     E = np.asarray(estimate, dtype=np.float64)
     T = np.asarray(truth, dtype=np.float64)
     if E.shape != T.shape or E.ndim != 2:

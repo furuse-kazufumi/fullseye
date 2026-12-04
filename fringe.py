@@ -27,6 +27,7 @@ limitations(正直な制約):
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite
 
 try:  # skimage は必須依存だが、無い環境では unwrap のみ graceful に失敗させる
     from skimage.restoration import unwrap_phase as _sk_unwrap_phase
@@ -254,8 +255,8 @@ def graycode_decode(bit_images, thresh=0.5) -> np.ndarray:
     返り値: dtype int64 の 2D 次数マップ(値域 0..2**K-1)。
 
     検証(``ValueError``): ``None`` / ``(K, H, W)`` に変換できない / ``K < 1`` /
-    ``K > 62``(int64 に収まらない) / NaN・Inf を含む。``thresh`` は検査しない
-    (画素値と同じスケールで与える。``[0, 1]`` 画像なら 0.5 が既定)。
+    ``K > 62``(int64 に収まらない) / NaN・Inf を含む。``thresh`` は有限の実数なら
+    任意の値を受ける(画素値と同じスケールで与える。``[0, 1]`` 画像なら 0.5 が既定)。
 
     二値化は固定閾値 ``>= thresh`` のみ — 反転パターン(ネガ画像)との比較や
     局所閾値は行わない。影・低反射で暗く出た画素は 0 ビットとして復号され、
@@ -281,6 +282,11 @@ def graycode_decode(bit_images, thresh=0.5) -> np.ndarray:
         raise ValueError(f"too many bits (int64 requires K<=62): K={k}")
     if not np.all(np.isfinite(bits_stack)):
         raise ValueError("bit_images contain non-finite values (NaN/Inf)")
+    try:
+        thresh = float(thresh)
+    except (TypeError, ValueError):
+        raise ValueError("graycode_decode: thresh must be a finite real number") from None
+    require_finite(thresh, "graycode_decode: thresh")
 
     # 二値化 → Gray 整数(MSB first)
     binimg = (bits_stack >= thresh).astype(np.int64)

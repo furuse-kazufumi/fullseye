@@ -23,7 +23,7 @@ medial surface に、細い管は線状の骨格に潰れる——同じ抽出�
 from __future__ import annotations
 
 import numpy as np
-from backend_safe import require_finite, require_positive_finite
+from backend_safe import require_finite, require_int_param, require_positive_finite
 from scipy.ndimage import convolve, distance_transform_edt, maximum_filter
 
 __all__ = [
@@ -254,8 +254,8 @@ def skeleton_prune3d(vol, length=1):
     孤立点)をすべて同時に取り除く。骨格が空になるか端点が無くなれば(閉ループ
     だけになれば)途中で止まる。
 
-    引数: ``length`` は ``int(length)`` にして負なら 0 に丸める(0 なら細線化した
-    骨格をそのまま返す)。1 回の反復で各枝の先端 1 voxel が消えるので、
+    引数: ``length`` は 0 以上の整数(0 なら細線化した骨格をそのまま返す)。
+    1 回の反復で各枝の先端 1 voxel が消えるので、
     長さ ``<= length`` voxel の枝(ヒゲ)は根元まで消える。
 
     返り値: 入力と同形の bool 配列。
@@ -272,8 +272,8 @@ def skeleton_prune3d(vol, length=1):
     scikit-image が無ければ ``ImportError``。後段は ``skeleton_endpoints3d`` /
     ``skeleton_junctions3d`` / ``skeleton_branches3d`` / ``topology_signature``。
     """
+    n = require_int_param(length, "length", "skeleton_prune3d", minimum=0)
     skel = _ensure_skeleton(vol)
-    n = max(0, int(length))
     for _ in range(n):
         if not skel.any():
             break
@@ -300,7 +300,7 @@ def skeleton_branches3d(vol, min_length=0):
     分岐点 voxel そのものは結果に含まれないので、枝の両端は分岐点の 1 voxel 手前で
     終わる。
 
-    引数と検証: ``min_length`` は voxel 数(``int()`` で切り捨て。0 なら除去しない)。
+    引数と検証: ``min_length`` は 0 以上の整数 voxel 数(0 なら除去しない)。
     入力が 3-D でない・空・NaN/Inf は ``ValueError``。細線化が必要で
     scikit-image が無ければ ``ImportError``。前景が無ければ全 False。
 
@@ -308,6 +308,7 @@ def skeleton_branches3d(vol, min_length=0):
     塊として除かれるため、枝が実際より短く出ることがある。閉ループだけの骨格は
     分岐点が無く、全体が 1 本の枝として残る。
     """
+    min_length = require_int_param(min_length, "min_length", "skeleton_branches3d", minimum=0)
     skel = _ensure_skeleton(vol)
     if not skel.any():
         return np.zeros_like(skel)
@@ -318,7 +319,7 @@ def skeleton_branches3d(vol, min_length=0):
         if n:
             sizes = np.bincount(lab.ravel())
             keep = np.zeros_like(sizes, dtype=bool)
-            keep[1:] = sizes[1:] >= int(min_length)
+            keep[1:] = sizes[1:] >= min_length
             branches = keep[lab]
     return branches
 

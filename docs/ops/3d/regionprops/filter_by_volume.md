@@ -14,7 +14,7 @@ version: 1.2.1  # fullseye lib version this note was generated for
 # filter_by_volume — 3D `regionprops` op
 
 - **データ種**: `voxel` → `voxel`
-- **呼び出し**: `import fullseye as fs; fs.ledger.filter_by_volume(vol, min_voxels: 'int', connectivity: 'int' = 26) -> 'np.ndarray'` (実装を直接呼ぶなら `import regionprops3d; regionprops3d.filter_by_volume(vol, min_voxels: 'int', connectivity: 'int' = 26) -> 'np.ndarray'`、台帳から引くなら `ops3d.get("filter_by_volume")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.filter_by_volume(vol, min_voxels: 'float', connectivity: 'int' = 26) -> 'np.ndarray'` (実装を直接呼ぶなら `import regionprops3d; regionprops3d.filter_by_volume(vol, min_voxels: 'float', connectivity: 'int' = 26) -> 'np.ndarray'`、台帳から引くなら `ops3d.get("filter_by_volume")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -25,7 +25,7 @@ Parameters
 ----------
 vol : array_like
     bool または 0/1 の 3D 配列。
-min_voxels : int
+min_voxels : float
     この閾値「未満」(< min_voxels)の成分を落とす。閾値 "以上" は残す。
 connectivity : int
     6 / 18 / 26。
@@ -36,7 +36,7 @@ ndarray(bool)
     条件を満たす成分のみ True。前景無しや全成分除去なら全 False。
 
 補足:
-- ``min_voxels`` は ``int()`` で丸めてから比較する。1 以下ならすべての成分が残る。
+- ``min_voxels`` は有限の実数として比較する。1 以下ならすべての成分が残る。
 - 内部で ``label_components`` → ``bincount`` → ``counts >= min_voxels`` のラベルを残す。ラベルの再番号付けは行わず bool マスクだけ返すので、番号が要るなら結果をもう一度 ``label_components`` に通す。
 - 入力は 0 以外を前景として bool 化する(NaN も前景)。軸順 (z, y, x)。
 - Raises ``ValueError``: 3 次元でない入力、``connectivity`` が 6/18/26 以外。

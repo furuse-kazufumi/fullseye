@@ -34,7 +34,7 @@ version: 1.2.1  # fullseye lib version this note was generated for
 分岐点 voxel そのものは結果に含まれないので、枝の両端は分岐点の 1 voxel 手前で
 終わる。
 
-引数と検証: ``min_length`` は voxel 数(``int()`` で切り捨て。0 なら除去しない)。
+引数と検証: ``min_length`` は 0 以上の整数 voxel 数(0 なら除去しない)。
 入力が 3-D でない・空・NaN/Inf は ``ValueError``。細線化が必要で
 scikit-image が無ければ ``ImportError``。前景が無ければ全 False。
 
