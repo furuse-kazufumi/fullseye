@@ -1,6 +1,7 @@
 """Ground-truth tests for point-cloud geometry: analytic surfaces (plane, sphere,
 cylinder) have known normals, and a regular grid has a known downsample count."""
 import numpy as np
+import pytest
 
 import pointcloud as pc
 
@@ -61,6 +62,18 @@ def test_estimate_normals_handles_empty_cloud():
     empty = pc.voxel_downsample(np.zeros((0, 3)), voxel=0.02)
     n = pc.estimate_normals(empty, k=16)
     assert n.shape == (0, 3)
+
+
+def test_estimate_normals_rejects_underdetermined_or_collinear_clouds():
+    with pytest.raises(ValueError, match="at least 3"):
+        pc.estimate_normals(np.zeros((1, 3)), k=16)
+    with pytest.raises(ValueError, match="at least 3"):
+        pc.estimate_normals(np.zeros((2, 3)), k=16)
+    with pytest.raises(ValueError, match="non-collinear"):
+        pc.estimate_normals(np.array([[0., 0., 0.], [1., 0., 0.], [2., 0., 0.]]), k=16)
+    bad = np.zeros((3, 3)); bad[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        pc.estimate_normals(bad, k=16)
 
 
 def test_statistical_outlier_removal_drops_strays():

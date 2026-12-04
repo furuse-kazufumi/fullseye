@@ -30,9 +30,13 @@ def estimate_normals(points, k: int = 16, viewpoint=None) -> np.ndarray:
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
+    if not np.isfinite(P).all():
+        raise ValueError("points must contain only finite values")
     n = P.shape[0]
     if n == 0:                              # empty cloud (nothing in view) -> empty normals
         return np.empty((0, 3), np.float64)
+    if n < 3:
+        raise ValueError("estimate_normals needs at least 3 points")
     kk = int(min(max(3, k), n))
     _, idx = cKDTree(P).query(P, k=kk)
     if kk == 1:                                   # degenerate: only one point
@@ -41,9 +45,14 @@ def estimate_normals(points, k: int = 16, viewpoint=None) -> np.ndarray:
     c = nb - nb.mean(1, keepdims=True)
     cov = np.einsum("nki,nkj->nij", c, c)         # (N, 3, 3) covariance per point
     _, V = np.linalg.eigh(cov)                    # ascending eigenvalues
+    rank = np.linalg.matrix_rank(cov)
+    if np.any(rank < 2):
+        raise ValueError("estimate_normals needs locally non-collinear points")
     normals = V[:, :, 0]                          # smallest-eigenvalue direction
     if viewpoint is not None:
         d = np.asarray(viewpoint, np.float64) - P
+        if not np.isfinite(d).all():
+            raise ValueError("viewpoint must contain only finite values")
         flip = np.einsum("ni,ni->n", normals, d) < 0
         normals[flip] *= -1.0
     norm = np.linalg.norm(normals, axis=1, keepdims=True)
