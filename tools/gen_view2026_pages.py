@@ -62,6 +62,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
 from exhibit_glossary import LEDGER as GLOSSARY_LEDGER, glossary_line, load_glossary
+from poc_collection import validate_view_roster, view_roster
+from poc_collection_pages import sync_pages
 from view2026_fullseye_gate import inspect_catalog, withdrawn_ids
 import share_alike
 
@@ -283,7 +285,7 @@ def _viewer_langs(path: Path) -> list[str]:
 
 def validate(d: dict) -> list[str]:
     """問題の一覧(空なら合格)。"""
-    bad = []
+    bad = validate_view_roster(d)
     langs = d["langs"]
     if langs[0] != "ja":
         bad.append("langs の先頭は ja(QR の行き先)でなければならない")
@@ -518,7 +520,8 @@ def validate(d: dict) -> list[str]:
     if extra:
         bad.append("capabilities.titles に、もう無い説明の訳が残っている: %s" % extra)
     src = json.loads((ROOT / d["all_source"]).read_text(encoding="utf-8"))
-    missing = sorted({x["id"] for x in src["exhibits"]} - set(aids))
+    frozen_caption_ids = {x["id"] for x in src["exhibits"]} & set(view_roster(d))
+    missing = sorted(frozen_caption_ids - set(aids))
     if missing:
         bad.append("%s の展示が all に無い(%d 本): %s" % (d["all_source"], len(missing), missing[:10]))
     bad += validate_youtube(d, load_youtube_data())
@@ -2741,14 +2744,7 @@ def main(argv=None) -> int:
     if bad:
         print("exhibits.json の検査に落ちた(何も書いていない):\n  " + "\n  ".join(bad), file=sys.stderr)
         return 1
-    drift = []
-    for p, (_, t) in pages.items():
-        old = p.read_text(encoding="utf-8") if p.is_file() else None
-        if old != t:
-            drift.append(p.relative_to(ROOT).as_posix())
-            if not a.check:
-                p.parent.mkdir(parents=True, exist_ok=True)
-                p.write_text(t, encoding="utf-8", newline="\n")
+    drift = sync_pages({p: t for p, (_, t) in pages.items()}, check=a.check, root=ROOT)
     # 展示ごとの説明のテキスト(AI に読ませる小さな 1 枚)。台帳から消えた展示のぶんは残さない。
     notes = ask_notes(d)
     note_drift = []
