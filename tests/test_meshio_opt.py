@@ -256,6 +256,18 @@ def test_read_las_coords_and_attrs(tmp_path):
     assert np.allclose(rgb[1], [0.0, 32768 / 65535.0, 0.0])
 
 
+def test_read_las_rejects_nonfinite_gps_time(tmp_path):
+    import laspy
+
+    source = _write_las(tmp_path, "finite.las")
+    bad = laspy.read(source)
+    bad.gps_time[0] = np.nan
+    path = str(tmp_path / "nan-time.las")
+    bad.write(path)
+    with pytest.raises(ValueError, match="gps_time"):
+        meshio_opt.read_las(path)
+
+
 def test_read_laz_roundtrip(tmp_path):
     """The lazrs backend must read a compressed .laz to the same coordinates."""
     import laspy

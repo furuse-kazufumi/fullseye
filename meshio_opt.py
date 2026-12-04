@@ -481,6 +481,9 @@ def read_gltf_merged(path: str, apply_transforms: bool = True):
 def _scale_rgb(channels: list, src: str) -> np.ndarray:
     """Stack r/g/b -> (N,3) float64 in [0,1] with the 16-bit/8-bit heuristic."""
     C = np.column_stack([np.asarray(c, np.float64) for c in channels])
+    if C.size and not np.isfinite(C).all():
+        bad = int((~np.isfinite(C)).sum())
+        raise ValueError("%s: RGB contains %d non-finite value(s)" % (src, bad))
     # The bit depth is a property of the file, not of each channel: decide it
     # ONCE from all three. ★ Per-channel, a 16-bit orange scene whose blue stays
     # <= 255 (in 16-bit units) had blue divided by 255 -> 0.78 instead of 0.003.
@@ -537,7 +540,13 @@ def read_las(path: str):
     if {"red", "green", "blue"} <= dims:
         attrs["rgb"] = _scale_rgb([las.red, las.green, las.blue], src)
     if "gps_time" in dims:
-        attrs["gps_time"] = np.asarray(las.gps_time, np.float64)
+        gps_time = np.asarray(las.gps_time, np.float64)
+        if gps_time.size and not np.isfinite(gps_time).all():
+            bad = int((~np.isfinite(gps_time)).sum())
+            first = int(np.flatnonzero(~np.isfinite(gps_time))[0])
+            raise ValueError("%s: gps_time contains %d non-finite value(s) (first at index %d)"
+                             % (src, bad, first))
+        attrs["gps_time"] = gps_time
     return P, attrs
 
 
