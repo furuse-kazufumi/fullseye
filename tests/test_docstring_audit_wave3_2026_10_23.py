@@ -131,7 +131,7 @@ def test_corrected_contracts_match_behavior():
     reference = np.array([[0, 0], [1, 0], [2, 0.0]])
     with pytest.raises(ValueError, match="reference covariance is singular"):
         colortransport.gaussian_transport_map(source, reference)
-    with pytest.raises(ValueError, match="clip must be > 0"):
+    with pytest.raises(ValueError, match=r"clip must be (finite and )?> 0"):
         pcl_augment.jitter(np.empty((0, 3)), 1, clip=0)
     with pytest.raises(ValueError, match="real and unmasked"):
         optics.mueller_checks(np.eye(4, dtype=complex))

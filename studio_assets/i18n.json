@@ -990,6 +990,22 @@
    "de": "Bereich suchen…",
    "hi": "पैनल खोजें…"
   },
+  "Type a panel name…": {
+   "ja": "パネルの名前を入力…",
+   "zh": "输入面板名称…",
+   "tw": "輸入面板名稱…",
+   "ko": "패널 이름 입력…",
+   "de": "Bereichsnamen eingeben…",
+   "hi": "पैनल का नाम लिखें…"
+  },
+  "Type a panel name to bring a hidden panel back": {
+   "ja": "名前を入力して、隠したパネルを呼び戻す",
+   "zh": "输入面板名称,把隐藏的面板找回来",
+   "tw": "輸入面板名稱,把隱藏的面板找回來",
+   "ko": "이름을 입력해 숨긴 패널을 다시 불러옵니다",
+   "de": "Bereichsnamen eingeben, um einen ausgeblendeten Bereich zurückzuholen",
+   "hi": "छिपे हुए पैनल को वापस लाने के लिए उसका नाम लिखें"
+  },
   "Leave image focus": {
    "ja": "画像だけ大きくを終了",
    "zh": "退出图像放大",

@@ -144,8 +144,12 @@ def test_a_name_the_database_does_not_list_is_never_code_pitch(qapp, monkeypatch
     then resolved to Arial. A stale True in the cache must not make an unlisted name usable."""
     from PySide6 import QtGui
     listed = {f.casefold() for f in QtGui.QFontDatabase.families()}
-    for alias in ("monospace", "No Such Face 3"):
-        assert alias.casefold() not in listed
+    # Linux の fontconfig は "monospace" を実在の家族として一覧に出すことがある(CI の
+    # ubuntu で実測)。そのときは本物の家族なので、この試験の対象は一覧に無い名前だけ。
+    # On Linux fontconfig may list "monospace" as a real family; only unlisted names apply.
+    aliases = [a for a in ("monospace", "No Such Face 3") if a.casefold() not in listed]
+    assert "No Such Face 3" in aliases
+    for alias in aliases:
         monkeypatch.setitem(studio_theme._CODE_PITCH_CACHE, alias, True)        # the stale verdict
         assert studio_theme.is_code_pitch(alias) is False
     monkeypatch.setattr(studio_theme, "CODE_FONTS", ("No Such Face 1",))
