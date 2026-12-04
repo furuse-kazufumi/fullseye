@@ -232,6 +232,13 @@ def test_extra_argument_to_a_registry_op_is_an_error_not_a_silent_drop():
         run("R := gaussian(Image, 0.3, 0.7)", Image=img)["R"]) == "image"
 
 
+@pytest.mark.parametrize("op", ["area_frac", "fill_up", "roundness"])
+def test_registry_region_ops_reject_an_image_sort(op):
+    image = np.array([[0.2, 0.8], [0.9, 0.1]], dtype=np.float64)
+    with pytest.raises(fscript.FScriptError, match="expects a region"):
+        fscript.run("R := %s(Image)" % op, images={"Image": image})
+
+
 def test_binary_valued_image_is_not_mistaken_for_a_region():
     """The sort is carried by the type, not inferred from content: a grey image
     that happens to be binary-valued is still an image, never a Region."""

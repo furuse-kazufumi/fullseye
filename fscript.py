@@ -1419,6 +1419,16 @@ def _call_registry_op(name, args):
             "op '%s' takes at most 3 arguments (input, a, b); got %d"
             % (name, len(args)))
     inp = args[0]
+    expected_sort = getattr(op, "in_sort", None)
+    try:
+        actual_sort = fslib.sort_of(inp)
+    except fslib.FsTypeError as exc:
+        raise FScriptError("op '%s' needs a typed %s input; got %s"
+                           % (name, expected_sort or "value", type(inp).__name__)) from exc
+    if expected_sort not in (None, "any") and actual_sort != expected_sort:
+        raise FScriptError(
+            "op '%s' expects a %s, got %s; use an explicit conversion first"
+            % (name, expected_sort, actual_sort))
     a = float(_as_number(args[1], "op '%s' argument a" % name)) if len(args) > 1 else 0.5
     b = float(_as_number(args[2], "op '%s' argument b" % name)) if len(args) > 2 else 0.5
     # Through the facade (api.apply, fail-closed): the canonical op (an alias such as
