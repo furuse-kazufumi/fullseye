@@ -6,6 +6,8 @@ import pytest
 import events
 import video
 import videostream
+import dsp
+import signal1d
 
 
 def test_event_apis_reject_empty_images_before_reduction():
@@ -28,3 +30,11 @@ def test_videostream_rejects_signed_integer_frames():
     clip = np.array([[[-128]], [[127]]], dtype=np.int8)
     with pytest.raises(ValueError, match="signed integers"):
         videostream.frame_difference_causal(clip)
+
+
+def test_signal_apis_reject_complex_samples_before_float_cast():
+    signal = np.array([1.0 + 2.0j, 2.0 + 3.0j, 3.0 + 4.0j])
+    with pytest.raises(ValueError, match="real-valued"):
+        dsp.spectrum(signal, rate=1.0)
+    with pytest.raises(ValueError, match="real-valued"):
+        signal1d.fft_spectrum(signal)

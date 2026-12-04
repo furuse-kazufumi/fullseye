@@ -52,6 +52,8 @@ def _require_finite(x, name: str = "signal") -> np.ndarray:
     ``rfft`` row by row and silently produced a "spectrum" of per-sample |x|."""
     if x is None:
         raise TypeError("%s is None — pass a 1-D array of samples" % name)
+    if np.iscomplexobj(x):
+        raise ValueError("%s must be real-valued; complex samples are not supported" % name)
     a = np.asarray(x, np.float64)
     if a.ndim > 1:
         if sum(1 for s in a.shape if s != 1) > 1:
