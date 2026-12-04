@@ -285,6 +285,14 @@ def test_runtime_rejects_an_invalid_deadline(bad_deadline):
         fsruntime.FullseyeRuntime(ready, deadline_ms=bad_deadline)
 
 
+def test_runtime_normalizes_a_string_deadline_before_inspect():
+    rt = fsruntime.FullseyeRuntime.start(
+        fsruntime.sign(RECIPE_SRC, goldens=[golden(3)]), profile="reference", deadline_ms="1000")
+    verdict = rt.inspect({"Image": scene()})
+    assert verdict.status == "ok"
+    assert rt.deadline_ms == 1000.0
+
+
 def test_zero_d_array_result_honours_tolerance():
     # A 0-d ndarray got (numpy reduction) must use tol, not an exact compare.
     assert fsruntime._compare("x", np.array(0.5000001), 0.5, 1e-3) is None

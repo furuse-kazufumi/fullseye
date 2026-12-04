@@ -429,7 +429,7 @@ class FullseyeRuntime:
                 raise ValueError("deadline_ms must be a finite positive number or "
                                  "None, got %r" % (deadline_ms,))
         self.ready = ready
-        self.deadline_ms = deadline_ms
+        self.deadline_ms = None if deadline_ms is None else d
         self.cv2_threads_bounded = False
         self.high_priority = False
 

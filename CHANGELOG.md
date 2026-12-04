@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## Unreleased
 
 - 同時に別の課題を作る MCP 呼び出しでも、真値の上限を超えず、空き枠が無ければ明示的に断るようにした。
+- C API の Runtime に文字列で期限を渡しても、検証した数値を保存して通常の判定を返すようにした。
 
 ## 1.2.1 — 2026-12-02
 
