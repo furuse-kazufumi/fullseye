@@ -18,7 +18,7 @@
     ]
   },
   "counts": {
-    "fail_closed": 4,
+    "fail_closed": 6,
     "documented_fallback": 10,
     "silent_fallback": 1,
     "legitimate_empty": 20,
@@ -86,6 +86,28 @@
       "returned_or_assigned": "np.nan_to_num(real, nan=0.0, posinf=1.0, neginf=0.0)",
       "classification": "documented_fallback",
       "reason": "早期 return で np.nan_to_num の結果を返す経路(どの関数にも効く一般規則): 非有限値を代替値へ置き換えるのであって空入力ではない(置換値は呼び出しの引数どおり)"
+    },
+    {
+      "module": "backend_safe.py",
+      "function": "require_int_param",
+      "line": 682,
+      "exception_types": [
+        "TypeError, ValueError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "backend_safe.py",
+      "function": "require_positive_finite",
+      "line": 696,
+      "exception_types": [
+        "TypeError, ValueError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
     },
     {
       "module": "blob2d.py",
