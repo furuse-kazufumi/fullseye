@@ -1,5 +1,6 @@
 """Studio slice 8: deterministic folder batch application."""
 import csv
+import os
 from pathlib import Path
 
 import numpy as np
@@ -58,6 +59,27 @@ def test_skip_never_runs_or_writes_existing_target(tmp_path):
     assert called == []
     assert target.read_bytes() == b"keep"
     assert result.statuses[files[0]] == "skipped"
+
+
+def test_overwrite_refuses_output_symlink_without_touching_outside_file(tmp_path):
+    root, files = _images(tmp_path, 1)
+    out = tmp_path / "out"
+    out.mkdir()
+    outside = tmp_path / "outside.bin"
+    original = b"KEEP OUTSIDE"
+    outside.write_bytes(original)
+    link = out / files[0].name
+    try:
+        os.symlink(outside, link)
+    except (AttributeError, NotImplementedError, OSError) as exc:
+        pytest.skip("file symlinks unavailable: %s" % exc)
+    result = batch.run_batch(
+        batch.BatchPlan(files, out, "overwrite", folder=root),
+        lambda _path: {"final_image": np.full((2, 2), 255, np.uint8)},
+        should_stop=lambda: False, on_progress=lambda *_: None)
+    assert result.statuses[files[0]] == "failed"
+    assert link.is_symlink()
+    assert outside.read_bytes() == original
 
 
 def test_failure_continues_numeric_csv_and_suffix(tmp_path):

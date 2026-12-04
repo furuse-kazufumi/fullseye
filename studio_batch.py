@@ -164,6 +164,15 @@ def _numeric_values(result):
 
 def _save_image(path, value):
     import imgio
+    try:
+        stat = os.lstat(path)
+    except FileNotFoundError:
+        stat = None
+    except OSError as exc:
+        raise OSError("could not inspect output path before saving: %s" % path) from exc
+    if stat is not None and (os.path.islink(path)
+                             or bool(getattr(stat, "st_file_attributes", 0) & 0x400)):
+        raise ValueError("refusing to overwrite a symbolic link or reparse point: %s" % path)
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic_write(path, lambda temporary: imgio.save(temporary, np.asarray(value)),
                  suffix=path.suffix or ".tmp")
