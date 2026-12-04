@@ -3,7 +3,7 @@ title: "快速上手（5 分钟运行起来）"
 description: "本页介绍如何安装Fullseye并在五分钟内运行第一个算子。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 3393a6944bf9 -->
+<!-- i18n-source-sha: 78a1bef461d6 -->
 # 快速上手（5 分钟运行起来）
 
 <!-- i18n-switcher -->
@@ -63,13 +63,20 @@ py -3.11 -m pip install -e .
 
 ---
 
-### 第一次运行提示
+### 在 Windows PowerShell 中运行代码示例
 
-在 PowerShell 中，把多行代码保存为 `first_run.py` 后运行 `py -3.11 first_run.py`，或使用
-`@' ... '@ | python -` here-string。`uint8`/`uint16`/`bool` 默认转换到 float64 `[0,1]` 并发出
-警告；验证时使用 `fullseye.apply(img, "gaussian", on_error="raise")`。`cannot read <path>`
-会区分路径不存在、权限和不支持的格式；检查路径/权限与 PNG/JPEG/BMP/TIFF，再运行
-`fullseye doctor`。Wheel 中的 `examples/quickstart.py` 会跳过 checkout 专用脚本，API 阶段仍成功结束。
+在 PowerShell 中直接粘贴多行 Python 代码时，shell 可能会解释其中的引号。请使用以下一种可靠形式。
+
+```powershell
+# いちばん確実: 例を first_run.py として保存
+py -3.11 first_run.py
+
+# 保存したくない場合: here-string を Python の標準入力へ渡す
+@'
+import fullseye
+print(fullseye.op_names()[:3])
+'@ | python -
+```
 
 ## 2. 先运行 1 个算子（Python）
 
@@ -93,6 +100,17 @@ print(n)                                       # 例如: 25.0
 - `a`、`b` 是每个算子拥有的 **2 个旋钮（0.0～1.0）**。含义因算子而异（半径、阈值、σ 等）。
 - 输出的类型（sort）由算子决定: `image`（灰度）/ `region`（二值）/ `feature`（标量 float）/ `color`（RGB）/ `contour`（XLD）/ `volume`（3D）。
 - **失败时会怎样**（自 2026-09-03 起）: 默认 `on_error="fallback"` 下，即使算子内部失败，也会返回与类型相符的无害值（例如图像会返回输入的副本），并且**每个算子只会弹出一次** `FullseyeFallbackWarning`。什么发生了多少次回退，可以用 `fullseye.fallbacks()` / `fullseye.fallback_counts()` 确认。传入 `on_error="raise"`（或设置环境变量 `FULLSEYE_ON_ERROR=raise`）则变为**fail-closed**，算子真正的异常、dtype 违约（整数/bool 图像）、GPU 内核失败都会原样抛出。**sort 不一致只会被部分检测到**（例如把 RGB `(H,W,3)` 传给一个 2-D 算子会被当作体数据处理，即使在 `raise` 模式下也不会报错 —— 见 `docs/KNOWN_ISSUES.md` #32-4）。在 CI 或验证中建议使用 `raise`。
+整数图像的处理方式如下。
+
+| 输入 | 默认 `on_error="fallback"` | 验证时 `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | 转换为 float64 `[0,1]` 后继续，并在警告和台账中记录 | 在入口拒绝；例如 `fullseye.apply(img, "gaussian", on_error="raise")` |
+| float64 `[0,1]` | 原样运行 | 原样运行 |
+
+`examples/quickstart.py` 会先运行 API 阶段。wheel 不包含 checkout 专用的
+`baseline.py` / `evolve.py` / `codegen.py` / `difftest.py`，因此会显示
+`checkout-only stages skipped`，完成 API 阶段后成功退出；checkout 会运行全部四个阶段。
+
 - **多输入算子**（`add_image` / `union2` 等，在 `list_ops()` 中 `tier == "nary"`）需要**以列表形式**传入输入: `fullseye.apply([img1, img2], "add_image")`。
 - **模板匹配**（`ncc_locate` / `shape_locate`）通过 `template=` 传入要查找的图像: `corr, row, col = fullseye.apply(img, "ncc_locate", template=patch)`（返回的 row/col 是匹配位置的**中心**）。没有模板时会返回 no-match 的 `[0, 0, 0]`。
 
@@ -200,7 +218,7 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | `ModuleNotFoundError: No module named 'fullseye'` | 执行 `pip install -e .`，或把仓库根目录加入 `PYTHONPATH` |
 | 没有 `fullseye` / `fullseye-studio` 命令 | 控制台脚本是通过 `pip install -e .` 注册的。未安装时用 `py -3.11 imgevolve.py ...` / `py -3.11 studio.py` |
 | Studio 无法启动 | 标准依赖损坏。`pip install --force-reinstall fullseye` |
-| `apply` / `pipeline` 报 `cannot read ...` | 标准 Pillow 依赖损坏或图像损坏。重装 Fullseye 后检查图像 |
+| `apply` / `pipeline` 报 `cannot read ...` | 消息会区分路径不存在、权限失败和不支持/无法解码的格式。检查路径/当前目录、权限及 PNG/JPEG/BMP/TIFF（或其他已安装的读取器格式），然后运行 `fullseye doctor` |
 | 额外后端的算子显示为"unknown" | 该后端未安装。追加 `.[skimage]` `.[wavelets]` `.[extra]` 等 |
 
 更详细的故障排查请参见 [INSTALL.md](INSTALL.zh.md)。

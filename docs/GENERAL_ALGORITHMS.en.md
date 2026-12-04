@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: bd321cfbdaaa -->
+<!-- i18n-source-sha: 754a168ab369 -->
 # Making general algorithms implementable — the algo-c support roadmap
 
 <!-- i18n-switcher -->
@@ -331,7 +331,7 @@ ops are a separate compute model of seq/scalar, so **read-only** (can't be put i
 **Added 3 graph algorithms to the algo tier** (out of the candidate set but a bonus in line with the user's
 "proceed with all of it" + 7-8h of autonomy). Pack the graph into an input seq (`[n, m, (u,v,w)*m]`,
 undirected; dijkstra prefixes src as `[n, m, src, ...]`) to ride the existing float64 harness.
-- **op (3)**: `graph_component_count` (union-find, the number of connected components = KIND_REDUCE, exact
+- **ops (3)**: `graph_component_count` (union-find, the number of connected components = KIND_REDUCE, exact
   integer) / `graph_mst_weight` (Kruskal, the total weight of the minimum spanning forest = KIND_REDUCE) /
   `graph_dijkstra` (single-source shortest distances = **KIND_MAP**, -1.0 = unreachable). A deterministic
   union rule + a (weight,index) sort + a settle order of min-distance·min-index make **C == Python bit

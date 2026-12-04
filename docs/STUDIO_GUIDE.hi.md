@@ -3,7 +3,7 @@ title: "Fullseye Studio की पूरी गाइड"
 description: "Fullseye Studio की सुविधाओं और keyboard controls की मार्गदर्शिका।"
 lang: hi
 ---
-<!-- i18n-source-sha: ff004dd0e885 -->
+<!-- i18n-source-sha: 01d5d2e1110a -->
 # Fullseye Studio की पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -45,7 +45,7 @@ Launch करने पर 1320×860 की main window खुलती है (
 `QT_QPA_PLATFORM=offscreen` केवल बिना display के startup check के लिए है। वहाँ file dialogs काम न करें
 तो Save/Open के लिए सामान्य window या JSON/CLI/API इस्तेमाल करें। Qt को font directory न मिले तो Studio
 एक बार `fullseye-studio: Qt font files are unavailable; using system fonts and continuing.` दिखाकर
-system fonts के साथ जारी रहता है।
+system fonts के साथ जारी रहता है। यह startup failure नहीं है।
 
 ## Screen layout (3 panels)
 

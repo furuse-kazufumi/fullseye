@@ -5,23 +5,21 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.2.3（未公開）
+## 1.2.3 — 2026-12-05
 
-- P1 対象演算子の個数・反復回数・解像度・乱数種などの整数引数を入口で検証し、分数値の暗黙切捨てを拒否するようにしました。NaN/Inf が物理量や入力配列へ混入した場合も、伝播させず明確なエラーにします。
-- 個数・刻み・半径などの引数で小数を黙って切り捨てず、NaN/Inf を明確な入力エラーとして返すようにしました。
-- 物理量の不正入力を早い段階で知らせるため、既定値と正しい入力の結果は変えていません。
-- P1 の契約探針で見つかった整数引数の暗黙切り捨てを拒否し、整数値の浮動小数は従来どおり受け付けるようにしました。
-- 物理量・画像・点群の NaN/Inf・複素入力を入口で検証し、黙って非有限値を返さないようにしました。
+- 小数を渡すと黙って切り捨てていた整数引数と、NaN/Inf の物理量を、258 op で明確な入力エラーにしました。
+- 主な対象は `film_color`・`blob_select_largest`・`world_blobs_touching`・`apex_sequence`・`gray_histo`・`lidar_spec` などです。
+- 仕様どおりの連続量・座標と、整数値を表す浮動小数点入力は従来どおり受け付けます。
 
-## 1.2.2（案）
+## 1.2.2 — 2026-12-05
+
+1.2.2 は、2 回目の不具合探しで見つかった M1・M2・X9 の不具合を直し、ViEW2026 の台帳を CL1〜CL3 として凍結した。汎用アルゴリズムの同名 op を改名し、手元だけの PoC 2 本と点群 op の説明・訳を整え、MCP・C API・Studio・入出力の fail-closed の回帰を追加した。
 
 - 汎用アルゴリズムの `graph_components` は `graph_component_count`、`convex_hull` は `convex_hull_2d` に改名しました。公開カタログ・検索・MCPでは旧名はそれぞれ台帳の op だけを指し、`algo` を直接呼ぶ旧名は新名へ委譲して `DeprecationWarning` を出します。旧名は 1.4.0 で削除予定です。
 - トップページから PoC の事例を見られるようにしました。ViEW2026 のページは発表の時点で凍結し、その後の事例は別の一覧に載せます。
 - MCP pipeline の resource-limit 失敗時に、中間ハンドルを残したり既存の live handle を追い出したりしないようにしました。
 - MCP task 作成で入力ハンドルの保存に失敗した場合、TaskStore に未公開の task や試行状態を残さないようにしました。
 - MCP score の type-gate 拒否では、採点前に task 入力を再保存して別の live handle を追い出さないようにしました。
-- 整数パラメータの小数切捨てをやめ、物理量の NaN/Inf を入口で拒否する入力契約を強化しました。
-- 正しい整数値の浮動小数点入力と、仕様上の連続量・座標の扱いは維持しています。
 - Rust C ABI の画像生成で、1 行の実データ幅より短い正の row stride を形状エラーとして拒否するようにしました。
 - C API の明示長テキスト入力で、不正な UTF-8 の operator ID を Python 例外ではなく `FS_E_INVALID_ARG` として拒否するようにしました。
 - 2-D channel-axis 回帰テストで、各対象 op の戻り値と shape を実際に検証するようにしました。

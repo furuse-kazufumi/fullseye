@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: bd321cfbdaaa -->
+<!-- i18n-source-sha: 754a168ab369 -->
 # 범용 알고리즘을 구현 가능하게 만들기 — algo-c 대응 로드맵
 
 <!-- i18n-switcher -->
@@ -266,7 +266,7 @@ breadth는 work-graph의 difftest 게이트, 적대적 findings 채택 여부·p
 ## P4 완수 기록 — 그래프 op(2026-08-17, Opus5[1m]/ultracode, bonus)
 **그래프 알고리즘 3종을 algo tier에 추가**(후보 외지만 사용자 「전부 진행해」+7-8h 자율에 따른 보너스). 그래프를
 입력 seq에 팩(`[n, m, (u,v,w)*m]`, 무방향; dijkstra는 src 전치 `[n, m, src, ...]`)해 기존 float64 harness에 싣는다.
-- **op(3)**: `graph_component_count`(union-find·연결성분 수=KIND_REDUCE 엄밀 정수) / `graph_mst_weight`(Kruskal·최소
+- **op 3개**: `graph_component_count`(union-find·연결성분 수=KIND_REDUCE 엄밀 정수) / `graph_mst_weight`(Kruskal·최소
   전역삼림의 총 가중치=KIND_REDUCE) / `graph_dijkstra`(단일시작점 최단거리=**KIND_MAP**·-1.0=도달불가). 결정적 union 규칙 +
   (weight,index) 정렬 + 최소거리·최소 index의 settle 순서로 **C==Python bit 일치**.
 - **★KIND_MAP driver를 2단계화(size-probe)**: dijkstra는 출력길이 n이 입력길이 3+3m을 **초과할 수 있다**(희소 그래프). 구 driver

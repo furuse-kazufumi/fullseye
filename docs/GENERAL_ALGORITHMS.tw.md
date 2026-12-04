@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: bd321cfbdaaa -->
+<!-- i18n-source-sha: 754a168ab369 -->
 # 讓通用演算法也能實作 — algo-c 對應路線圖
 
 <!-- i18n-switcher -->
@@ -284,7 +284,7 @@ difftest gate 負責,對抗性 findings 的採納與 push 是工作階段內的�
 **為 algo tier 新增 3 種圖演算法**(不在候選之內,但順應使用者「全部推進」+ 7-8h 自律的方針作為 bonus)。
 將圖打包進輸入 seq(`[n, m, (u,v,w)*m]`,無向;dijkstra 會在前面加上 src 前綴 `[n, m, src, ...]`),
 搭載既有的 float64 harness。
-- **op(3 個)**:`graph_component_count`(union-find · 連通分量數 = KIND_REDUCE 嚴格整數) /
+- **3 個 op**:`graph_component_count`(union-find · 連通分量數 = KIND_REDUCE 嚴格整數) /
   `graph_mst_weight`(Kruskal · 最小生成森林總權重 = KIND_REDUCE) / `graph_dijkstra`(單源最短距離 =
   **KIND_MAP** · -1.0 = 不可達)。用確定性的 union 規則 + (weight, index) 排序 + 最小距離 · 最小
   index 的 settle 順序,實現 **C==Python 逐位元一致**。

@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # tb_radius_outlier_removal — 2D `typed` op
@@ -60,9 +60,9 @@ keep_mask : ndarray of bool, shape (N,)
 Notes
 -----
 ``radius <= 0`` は ValueError。空入力は空を返す(graceful)。
-非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
-
 空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
+
+非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
 
 2-D 進化レジストリへ橋渡しした 3d の op ``radius_outlier_removal``。実装は同じで、呼び出し規約だけ ``op(v, a, b)`` に合わせてある。``a`` が ``min_neighbors``(既定 8)を振る。``b`` は未使用。
 

@@ -73,9 +73,9 @@ def statistical_outlier_removal(points, k: int = 16, std_ratio: float = 2.0,
     -----
     点数 < 3 では統計が立たないため、全点を残す(graceful)。
 
-    非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
-
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
+
+    非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
     """
     from scipy.spatial import cKDTree
 
@@ -131,9 +131,9 @@ def radius_outlier_removal(points, radius: float, min_neighbors: int = 8):
     Notes
     -----
     ``radius <= 0`` は ValueError。空入力は空を返す(graceful)。
-    非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
-
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
+
+    非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
     """
     from scipy.spatial import cKDTree
 
@@ -249,9 +249,9 @@ def mls_smooth(points, radius: float, order: int = 2, chunk: int | None = None,
     -----
     近似手法である。近傍数が項数未満/局所平面が縮退する点は動かさず原位置を維持する
     (穴や境界で暴れないための安全策)。``radius <= 0`` は ValueError、空入力は空を返す。
-    非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
-
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
+
+    非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
     """
     from scipy.spatial import cKDTree
 

@@ -3,7 +3,7 @@ title: "Vollständiger Leitfaden zu Fullseye Studio"
 description: "Ein Leitfaden zu den Funktionen und Tastaturbefehlen von Fullseye Studio."
 lang: de
 ---
-<!-- i18n-source-sha: ff004dd0e885 -->
+<!-- i18n-source-sha: 01d5d2e1110a -->
 # Vollständiger Leitfaden zu Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -44,7 +44,7 @@ es als Fenster-/Taskleistensymbol verwendet. Im Ausgangszustand ist bereits ein 
 `QT_QPA_PLATFORM=offscreen` dient nur dem Starttest ohne Bildschirm. Dateidialoge können dort nicht
 bedienbar sein; für Save/Open bitte ein normales Fenster oder JSON/CLI/API verwenden. Wenn Qt sein
 Font-Verzeichnis nicht findet, meldet Studio einmal `fullseye-studio: Qt font files are unavailable;
-using system fonts and continuing.` und fährt mit Systemschriften fort.
+using system fonts and continuing.` und fährt mit Systemschriften fort. Das ist kein Startfehler.
 
 ## Bildschirmaufbau (3 Bereiche)
 

@@ -3,7 +3,7 @@ title: "The complete guide to Fullseye Studio"
 description: "A guide to Fullseye Studio features and keyboard controls."
 lang: en
 ---
-<!-- i18n-source-sha: ff004dd0e885 -->
+<!-- i18n-source-sha: 01d5d2e1110a -->
 # The complete guide to Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -44,7 +44,7 @@ present it is used as the window/taskbar icon. Initially a synthetic demo image 
 Qt file dialogs may not be operable in offscreen mode; use a normal display, or use the JSON/CLI/API
 path, when checking save/open. If Qt cannot find its font directory, Studio emits one clear line,
 `fullseye-studio: Qt font files are unavailable; using system fonts and continuing.`, and continues
-with system fonts. This is not a startup failure.
+with system fonts. This does not indicate a startup failure.
 
 ---
 

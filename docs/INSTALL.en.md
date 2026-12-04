@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — Complete Guide"
 description: "Fullseye installation options, optional dependencies, and verification steps."
 lang: en
 ---
-<!-- i18n-source-sha: 9f0dbf51f0cb -->
+<!-- i18n-source-sha: 81cfa620b388 -->
 # Installation / Environment Setup — Complete Guide
 
 <!-- i18n-switcher -->
@@ -259,7 +259,7 @@ The backend required for reading and writing files differs by path.
 `apply` / `run_pipeline` / `FullseyeEngine.run`, which take a numpy array directly, need **no image
 I/O backend at all** (they run on the core numpy + scipy alone).
 
-### Integer-image validation mode
+### Integer-image validation mode (explicit)
 
 | Input | Default `on_error="fallback"` | Validation `on_error="raise"` |
 |---|---|---|

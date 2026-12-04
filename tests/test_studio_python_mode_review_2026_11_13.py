@@ -393,7 +393,9 @@ def test_h4_every_restored_item_is_restored_and_named(tmp_path):
             "os.environ['ZZ_STUDIO_LEAK'] = '1'\n"
             "os.chdir(%r)\n"
             "builtins.ZZ_STUDIO_LEAK = 1\n"
-            "warnings.simplefilter('ignore')\n"
+            # simplefilter('ignore') は先頭に同じ絞りが既にあると一覧が変わらず「戻した」に載らない
+            # (前の試験次第で落ちた、2026-12-03)。固有の message で必ず新しい 1 項目を足す。
+            "warnings.filterwarnings('ignore', message='ZZ_STUDIO_LEAK')\n"
             "sys.stdout = io.StringIO()\nsys.stderr = io.StringIO()\nsys.stdin = io.StringIO()\n"
             "sys.excepthook = lambda *a: None\nsys.displayhook = lambda v: None\n"
             "sys.unraisablehook = lambda u: None\nthreading.excepthook = lambda a: None\n"
