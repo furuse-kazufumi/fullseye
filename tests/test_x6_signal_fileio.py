@@ -116,3 +116,15 @@ def test_named_event_coordinates_reject_fractional_pixels(tmp_path):
              t=np.array([3.0]), p=np.array([1.0]))
     with pytest.raises(ValueError, match="coordinates must be finite integers"):
         motionio.read_events(path)
+
+
+def test_event_times_reject_nonfinite_values_at_read_and_bin_boundaries(tmp_path):
+    path = tmp_path / "nan-time.npz"
+    np.savez(path, x=np.array([1]), y=np.array([2]),
+             t=np.array([np.nan]), p=np.array([1.0]))
+    with pytest.raises(ValueError, match="event times must be finite"):
+        motionio.read_events(path)
+    events = {"x": np.array([1]), "y": np.array([2]), "t": np.array([np.nan]),
+              "p": np.array([1]), "shape": (3, 3)}
+    with pytest.raises(ValueError, match="event times must be finite"):
+        motionio.events_to_frames(events)

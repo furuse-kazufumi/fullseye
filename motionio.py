@@ -212,6 +212,8 @@ def read_events(path) -> dict:
     x = x_raw.astype(np.int64)
     y = y_raw.astype(np.int64)
     t = np.asarray(named["t"], np.float64)
+    if not np.isfinite(t).all():
+        raise ValueError("read_events: event times must be finite")
     pol = np.where(np.asarray(named["p"], np.float64) > 0, 1, -1).astype(np.int8)
     if x.size and (x.min() < 0 or y.min() < 0):
         raise ValueError("read_events: 座標が負(列の取り違え?)")
@@ -237,6 +239,8 @@ def events_to_frames(events: dict, n_frames: int = 32, shape=None) -> np.ndarray
     out = np.zeros((T, H, W), np.float64)
     if t.size == 0:
         return out
+    if not np.isfinite(t).all():
+        raise ValueError("events_to_frames: event times must be finite")
     span = float(t.max() - t.min())
     k = np.zeros(t.size, np.int64) if span <= 0 else np.minimum(((t - t.min()) / span * T).astype(np.int64), T - 1)
     ok = (x >= 0) & (x < W) & (y >= 0) & (y < H)
