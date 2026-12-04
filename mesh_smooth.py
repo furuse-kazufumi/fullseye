@@ -35,6 +35,7 @@ from typing import Sequence, Tuple
 
 import numpy as np
 from scipy.sparse import coo_matrix
+from mesh import _integer_faces
 
 __all__ = ["laplacian_smooth", "taubin_smooth"]
 
@@ -52,7 +53,7 @@ def _as_mesh(mesh: Sequence) -> Mesh:
             "mesh must be a sequence of length >=2 containing (verts, faces)"
             f" (got: {type(mesh).__name__})")
     V = np.asarray(mesh[0], dtype=np.float64)
-    F = np.asarray(mesh[1], dtype=np.int64)
+    F = _integer_faces(mesh[1], "faces", "mesh_smooth")
     if V.ndim != 2 or V.shape[1] != 3:
         raise ValueError(f"verts must be (N,3) (got shape={V.shape})")
     if F.ndim != 2 or F.shape[1] != 3:
