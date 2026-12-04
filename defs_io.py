@@ -202,7 +202,8 @@ def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, su
     requested = os.fspath(path)
     target = os.path.realpath(requested)
     folder = os.path.dirname(target)
-    temp_suffix = suffix if suffix is not None else (os.path.splitext(target)[1] or ".tmp")
+    # Keep compound formats such as ``.nii.gz`` recognizable by the backend.
+    temp_suffix = suffix if suffix is not None else (os.path.basename(target) or ".tmp")
     fd, temporary = tempfile.mkstemp(prefix=".fullseye-write-", suffix=temp_suffix, dir=folder)
     os.close(fd)
     try:
