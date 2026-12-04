@@ -41,6 +41,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - GUM の optional 列は不確かさ成分と同じ行数を要求し、dof・分布・値・べきの暗黙 broadcast を拒否するようにした。
 - スペクトル・特徴量・リサンプリング・FFT のサンプリング率/間隔は、負値・0・非有限値を計算前に拒否するようにした。
 - `videops` は uint8 などの整数動画を未スケールで処理せず、complex の虚部も暗黙に捨てないようにした。
+- `measuring1d` は complex 画像を実数化して虚部を失わせず、プロファイル計算前に拒否するようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。

@@ -5,6 +5,7 @@ from scipy import stats
 import anomeval
 import dsp
 import lighttransport
+import measuring1d
 import photometric
 import pod
 import signal1d
@@ -168,3 +169,17 @@ def test_videops_rejects_integer_and_complex_video_dtypes():
         videops.temporal_mean(uint8_video)
     with pytest.raises(ValueError, match="complex"):
         videops.temporal_mean(complex_video)
+
+
+def test_measuring1d_rejects_complex_images_before_profile_cast():
+    measure = measuring1d.gen_measure_rectangle2(
+        row=20, col=15, phi=0.0, length1=10.0, length2=3, shape=(41, 41)
+    )
+    edge = np.clip(np.arange(41, dtype=np.float64) + 0.5 - 10.37, 0.0, 1.0)
+    real = np.tile(edge[None, :], (41, 1))
+    complex_image = real.astype(np.complex128) + 1.0j * np.tile(
+        np.linspace(0.0, 100.0, 41)[None, :], (41, 1)
+    )
+
+    with pytest.raises(ValueError, match="complex"):
+        measuring1d.measure_pos(complex_image, measure, sigma=0.0, threshold=0.1)

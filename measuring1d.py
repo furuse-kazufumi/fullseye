@@ -149,6 +149,8 @@ def _lobe_amplitude(sm, ag, i):
 def _check_measure_input(image, measure, sigma, op):
     """measure_pos 族の入力の門: 非有限の画素・負の sigma は拒否、画像の外の測定線は警告/拒否。"""
     im = np.asarray(image)
+    if np.iscomplexobj(im):
+        raise ValueError("%s: image must be real-valued; complex images are not supported" % op)
     if im.dtype.kind in "fc" and not np.isfinite(im).all():
         raise ValueError("%s: image has %d non-finite value(s) (nan/inf) — an edge next to one "
                          "vanishes without a sign; fill or mask them first"
