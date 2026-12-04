@@ -201,8 +201,16 @@ def read_events(path) -> dict:
         colmap = cols
     else:
         colmap = "by name"
-    x = np.asarray(named["x"]).astype(np.int64)
-    y = np.asarray(named["y"]).astype(np.int64)
+    x_raw = np.asarray(named["x"], np.float64)
+    y_raw = np.asarray(named["y"], np.float64)
+    if x_raw.ndim != 1 or y_raw.ndim != 1 or x_raw.shape != y_raw.shape:
+        raise ValueError("read_events: named x and y must be 1-D arrays of equal length")
+    if (not np.isfinite(x_raw).all() or not np.isfinite(y_raw).all()
+            or not np.array_equal(x_raw, np.rint(x_raw))
+            or not np.array_equal(y_raw, np.rint(y_raw))):
+        raise ValueError("read_events: named x and y coordinates must be finite integers")
+    x = x_raw.astype(np.int64)
+    y = y_raw.astype(np.int64)
     t = np.asarray(named["t"], np.float64)
     pol = np.where(np.asarray(named["p"], np.float64) > 0, 1, -1).astype(np.int8)
     if x.size and (x.min() < 0 or y.min() < 0):

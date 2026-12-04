@@ -12,6 +12,7 @@ import defs_io
 import lensfile
 import volio
 import imgio
+import motionio
 
 
 def test_event_apis_reject_empty_images_before_reduction():
@@ -107,3 +108,11 @@ def test_ply_writer_rejects_invalid_or_mismatched_colors(tmp_path):
         imgio.save_ply(tmp_path / "nan.ply", points, [[np.nan, 0.0, 0.0], [0.0, 0.0, 0.0]])
     with pytest.raises(ValueError, match=r"shape \(N, 3\)"):
         imgio.save_ply(tmp_path / "mismatch.ply", points, [[0.0, 0.0, 0.0]])
+
+
+def test_named_event_coordinates_reject_fractional_pixels(tmp_path):
+    path = tmp_path / "fractional.npz"
+    np.savez(path, x=np.array([1.9]), y=np.array([2.9]),
+             t=np.array([3.0]), p=np.array([1.0]))
+    with pytest.raises(ValueError, match="coordinates must be finite integers"):
+        motionio.read_events(path)
