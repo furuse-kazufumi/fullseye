@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_water_transparent_media]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.2  # fullseye lib version this note was generated for
+version: 1.2.3  # fullseye lib version this note was generated for
 ---
 
 # ocean_spectrum — OPTICS `watermedia` op
