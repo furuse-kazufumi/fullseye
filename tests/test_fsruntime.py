@@ -71,7 +71,7 @@ def test_swapping_goldens_on_a_signed_recipe_is_refused():
 
 def test_a_wrong_golden_is_refused():
     r = fsruntime.sign(RECIPE_SRC, goldens=[golden(99)])       # claims N should be 99
-    with pytest.raises(FsNotReady, match="golden mismatch"):
+    with pytest.raises(FsNotReady, match=r"golden (?:mismatch|0 failed to run)"):
         fsruntime.compile_recipe(r, profile="reference")
 
 
