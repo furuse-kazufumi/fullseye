@@ -13,6 +13,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 特徴量の探針が、登録済み feature の全入力失敗を「対象外」として SKIP せず、実装エラーとして報告するようにした。
 - 決定性試験に固定された正解を併記し、同じ入力を二度呼ぶだけの偽実装でも通る穴を塞いだ。
 - GPU の float32 転送でしきい値の直上の値が CPU と反転しないよう、境界判定は CPU の正本と同じ結果を返すようにした。
+- `xkor_clahe` が小さい画像でも、入力を黙って fallback にせず CLAHE の結果を返すようにした。
 
 ## 1.2.1 — 2026-12-02
 

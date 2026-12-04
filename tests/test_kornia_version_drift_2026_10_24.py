@@ -167,6 +167,16 @@ def test_clahe_refuses_or_matches_opencv():
         assert d.mean() < 0.02 and d.max() < 0.06, (d.mean(), d.max())
 
 
+@pytest.mark.parametrize("shape", [(1, 1), (1, 4), (4, 1), (4, 4), (7, 8), (8, 8)])
+def test_clahe_accepts_small_image_contract(shape):
+    if _VER < (0, 9):
+        pytest.skip("kornia 0.9 未満では xkor_clahe を仕様上受けない")
+    v = np.linspace(0.1, 0.9, num=shape[0] * shape[1], dtype=np.float64).reshape(shape)
+    got = _call("xkor_clahe", v)
+    assert got.shape == shape and np.isfinite(got).all()
+    assert got.min() >= 0.0 and got.max() <= 1.0
+
+
 # ------------------------------------------------------------------ golden(全 xkor_* op)
 def _golden_image():
     yy, xx = np.mgrid[0:24, 0:28].astype(np.float64)
