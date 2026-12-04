@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## Unreleased
 
 - CT の明示角度列で終端 360° を始端と重複視野として受け入れ、再構成密度を二重に積分する問題を、360°を超える列の明示的なエラーに修正しました。
+- helical CT が明示角度を無視して `n_views` から別の角度・テーブル位置を生成する問題を修正しました。`turns` との併用は明示的に拒否します。
 
 ## 1.2.1 — 2026-12-02
 

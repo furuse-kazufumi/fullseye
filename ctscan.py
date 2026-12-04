@@ -175,21 +175,25 @@ def _vol_shape(vol_shape, op):
     return shape
 
 
+def _explicit_orbit(angles_deg, op, max_arc_deg=None):
+    ang = np.deg2rad(np.asarray(angles_deg, dtype=np.float64).ravel())
+    if ang.size < 1 or not np.all(np.isfinite(ang)):
+        raise ValueError("%s: angles_deg must be finite and non-empty" % (op,))
+    if ang.size > 1 and not np.all(np.diff(ang) > 0.0):
+        raise ValueError("%s: angles_deg must be strictly increasing" % (op,))
+    if ang.size == 1:
+        return ang, np.array([2.0 * np.pi]), 360.0
+    steps = np.gradient(ang)
+    arc = float(np.rad2deg(ang[-1] - ang[0] + np.median(np.diff(ang))))
+    if max_arc_deg is not None and arc > max_arc_deg + 1e-9:
+        raise ValueError("%s: explicit angles_deg must cover at most 360 degrees; "
+                         "an endpoint overlapping the first view is invalid" % op)
+    return ang, steps, arc
+
+
 def _orbit(angles_deg, arc_deg, start_deg, n_views, op):
     if angles_deg is not None:
-        ang = np.deg2rad(np.asarray(angles_deg, dtype=np.float64).ravel())
-        if ang.size < 1 or not np.all(np.isfinite(ang)):
-            raise ValueError("%s: angles_deg must be finite and non-empty" % (op,))
-        if ang.size > 1 and not np.all(np.diff(ang) > 0.0):
-            raise ValueError("%s: angles_deg must be strictly increasing" % (op,))
-        if ang.size == 1:
-            return ang, np.array([2.0 * np.pi]), 360.0
-        steps = np.gradient(ang)
-        arc = float(np.rad2deg(ang[-1] - ang[0] + np.median(np.diff(ang))))
-        if arc > 360.0 + 1e-9:
-            raise ValueError("%s: explicit angles_deg must cover at most 360 degrees; "
-                             "an endpoint overlapping the first view is invalid" % op)
-        return ang, steps, arc
+        return _explicit_orbit(angles_deg, op, max_arc_deg=360.0)
     arc = _positive(arc_deg, "arc_deg", op)
     if arc > 360.0 + 1e-9:
         raise ValueError("%s: arc_deg must be at most 360, got %g; a helix is scan="
@@ -237,6 +241,7 @@ def ct_scan_geometry(scan="cone", n_views=360, n_u=256, n_v=256, vol_shape=(256,
         for ``"tomosynthesis"``.
     :param start_deg: first view angle.
     :param angles_deg: explicit increasing view angles; overrides *n_views* and *arc_deg*.
+        For a helical scan, z positions follow this column and *turns* must be omitted.
     :param offset_u: detector shift in bins along u, for an extended field of view.
     :param pitch: helical table feed per turn, in detector heights at the isocentre.
     :param turns: helical turns; ``None`` covers the volume height.
@@ -293,17 +298,23 @@ def ct_scan_geometry(scan="cone", n_views=360, n_u=256, n_v=256, vol_shape=(256,
         "cu": (n_u - 1) / 2.0 - off, "cv": (n_v - 1) / 2.0, "offset_u": off,
     }
     if kind == "helical":
+        if angles_deg is not None:
+            if turns is not None:
+                raise ValueError("%s: turns cannot be combined with explicit angles_deg "
+                                 "for a helical scan" % op)
+            beta, steps, arc_val = _explicit_orbit(angles_deg, op)
         height = n_v * d_v / mag
         feed = _positive(pitch, "pitch", op) * height
         if turns is None:
             n_turns = (shape[0] * voxel + height) / feed
         else:
             n_turns = _positive(turns, "turns", op)
-        beta = np.deg2rad(_tomo._finite_scalar(start_deg, "start_deg")
-                          + 360.0 * n_turns * np.arange(n_views) / n_views)
-        steps = np.full(n_views, 2.0 * np.pi * n_turns / n_views)
+        if angles_deg is None:
+            beta = np.deg2rad(_tomo._finite_scalar(start_deg, "start_deg")
+                              + 360.0 * n_turns * np.arange(n_views) / n_views)
+            steps = np.full(n_views, 2.0 * np.pi * n_turns / n_views)
+            arc_val = 360.0 * n_turns
         z = feed * (beta - beta.mean()) / (2.0 * np.pi)
-        arc_val = 360.0 * n_turns
         geom.update({"pitch": float(pitch), "turns": n_turns})
     else:
         beta, steps, arc_val = _orbit(angles_deg, arc, start_deg, n_views, op)
