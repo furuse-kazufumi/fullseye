@@ -1,8 +1,10 @@
 import numpy as np
 import pytest
+from scipy import stats
 
 import lighttransport
 import photometric
+import pod
 import tomography
 import volgray
 import volops
@@ -93,3 +95,16 @@ def test_photometric_stereo_rejects_nonfinite_images():
 
     with pytest.raises(ValueError, match="finite"):
         photometric.photometric_stereo(images, lights, lit_only=True)
+
+
+@pytest.mark.parametrize("k, n", [(0, 20), (20, 20)])
+def test_jeffreys_interval_uses_beta_endpoints(k, n):
+    got = pod.proportion_interval(
+        k, n, confidence=0.95, sides="two", method="jeffreys"
+    )
+    expected = (
+        float(stats.beta.ppf(0.025, k + 0.5, n - k + 0.5)),
+        float(stats.beta.ppf(0.975, k + 0.5, n - k + 0.5)),
+    )
+    assert got["lower"] == pytest.approx(expected[0])
+    assert got["upper"] == pytest.approx(expected[1])

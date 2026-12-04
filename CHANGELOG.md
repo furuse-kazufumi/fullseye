@@ -35,6 +35,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 多経路光の合成振幅が浮動小数点の丸め床しかないとき、位相・深度を返さず入力エラーにするようにした。
 - フォトメトリックステレオは、独立な3方向を張れない退化光源配置から擬似的な法線を返さないようにした。
 - フォトメトリックステレオは、NaN/Inf や complex の観測画像を計算前に拒否するようにした。
+- Jeffreys 二項比率区間は、成功数0/全成功数でも Beta 事後分布の有限な端点を返すようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。
