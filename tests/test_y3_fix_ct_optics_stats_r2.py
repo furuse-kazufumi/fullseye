@@ -10,6 +10,7 @@ import pod
 import signal1d
 import spc
 import tomography
+import videops
 import volgray
 import volops
 
@@ -157,3 +158,13 @@ def test_sampling_rates_and_spacing_must_be_positive_finite():
         signal1d.fft_spectrum([0.0, 1.0, 0.0, -1.0], -0.5)
     with pytest.raises(ValueError, match="new_rate"):
         dsp.resample([0.0, 1.0], 10.0, -1.0)
+
+
+def test_videops_rejects_integer_and_complex_video_dtypes():
+    uint8_video = np.array([[[0, 255]], [[0, 255]]], dtype=np.uint8)
+    complex_video = np.array([[[1.0 + 2.0j]], [[1.0 + 2.0j]]])
+
+    with pytest.raises(ValueError, match="floating-point"):
+        videops.temporal_mean(uint8_video)
+    with pytest.raises(ValueError, match="complex"):
+        videops.temporal_mean(complex_video)

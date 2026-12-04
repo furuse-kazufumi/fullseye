@@ -39,6 +39,19 @@ __all__ = [
 ]
 
 
+def _as_float_video_input(value):
+    """動画入力の dtype を検査して float64 へ変換する。
+
+    Check the declared floating-point video contract before coercion.
+    """
+    raw = np.asarray(value)
+    if np.iscomplexobj(raw):
+        raise ValueError("video must be real-valued; complex samples are not supported")
+    if raw.dtype.kind != "f":
+        raise ValueError("video must use a floating-point dtype; integer/object samples are not supported")
+    return np.asarray(raw, dtype=np.float64)
+
+
 def _as_video(video) -> np.ndarray:
     """Coerce *video* to a validated ``(T, H, W)`` float64 array.
 
@@ -47,7 +60,7 @@ def _as_video(video) -> np.ndarray:
     any non-finite sample — nothing downstream ever sees a NaN/Inf or a bad rank.
     """
     if isinstance(video, (list, tuple)):
-        frames = [np.asarray(f, np.float64) for f in video]
+        frames = [_as_float_video_input(f) for f in video]
         if not frames:
             raise ValueError("video is an empty frame list (need T >= 1)")
         if any(f.ndim != 2 for f in frames):
@@ -57,7 +70,7 @@ def _as_video(video) -> np.ndarray:
             raise ValueError(f"frames have differing shapes: {sorted(shapes)!r}")
         vid = np.stack(frames, axis=0)
     else:
-        vid = np.asarray(video, np.float64)
+        vid = _as_float_video_input(video)
     if vid.ndim != 3:
         raise ValueError(f"video must be (T, H, W); got ndim={vid.ndim} "
                          f"shape={getattr(vid, 'shape', None)!r}")
