@@ -45,7 +45,7 @@ Launch करने पर 1320×860 की main window खुलती है (
 `QT_QPA_PLATFORM=offscreen` केवल बिना display के startup check के लिए है। वहाँ file dialogs काम न करें
 तो Save/Open के लिए सामान्य window या JSON/CLI/API इस्तेमाल करें। Qt को font directory न मिले तो Studio
 एक बार `fullseye-studio: Qt font files are unavailable; using system fonts and continuing.` दिखाकर
-system fonts के साथ जारी रहता है।
+system fonts के साथ जारी रहता है। यह startup failure नहीं है।
 
 ## Screen layout (3 panels)
 

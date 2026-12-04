@@ -44,7 +44,7 @@ present it is used as the window/taskbar icon. Initially a synthetic demo image 
 Qt file dialogs may not be operable in offscreen mode; use a normal display, or use the JSON/CLI/API
 path, when checking save/open. If Qt cannot find its font directory, Studio emits one clear line,
 `fullseye-studio: Qt font files are unavailable; using system fonts and continuing.`, and continues
-with system fonts. This is not a startup failure.
+with system fonts. This does not indicate a startup failure.
 
 ---
 

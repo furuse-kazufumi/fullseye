@@ -77,14 +77,20 @@ py -3.11 -m pip install -e .
 
 ---
 
-### पहली बार चलाने के नोट्स
+### Windows PowerShell में code examples चलाना
 
-PowerShell में कई पंक्तियों के code को `first_run.py` में save करके `py -3.11 first_run.py` चलाएँ,
-या `@' ... '@ | python -` here-string इस्तेमाल करें। `uint8`/`uint16`/`bool` को default में float64
-`[0,1]` में बदलकर warning दी जाती है; validation के लिए `fullseye.apply(img, "gaussian",
-on_error="raise")` चलाएँ। `cannot read <path>` missing path, permission और unsupported format अलग
-बताता है; path/permission और PNG/JPEG/BMP/TIFF जाँचकर `fullseye doctor` चलाएँ। Wheel में
-`examples/quickstart.py` checkout-only scripts को छोड़कर API चरणों के बाद सफल होता है।
+PowerShell में multi-line Python block सीधे paste करने पर shell quotes को interpret कर सकता है। नीचे दिए गए reliable forms में से एक इस्तेमाल करें।
+
+```powershell
+# いちばん確実: 例を first_run.py として保存
+py -3.11 first_run.py
+
+# 保存したくない場合: here-string を Python の標準入力へ渡す
+@'
+import fullseye
+print(fullseye.op_names()[:3])
+'@ | python -
+```
 
 ## 2. पहले एक अकेला operator चलाएँ (Python)
 
@@ -120,6 +126,17 @@ print(n)                                       # e.g. 25.0
   GPU-kernel failures जैसे के तैसे propagate होते हैं। **Sort mismatches सिर्फ़ आंशिक रूप से जाँचे जाते हैं** (जैसे
   2-D op को RGB `(H,W,3)` pass करने पर उसे volume माना जाता है और `raise` में भी error नहीं आता —
   `docs/KNOWN_ISSUES.md` #32-4)। CI और validation के लिए `raise` सुझाया जाता है।
+Integer images का handling इस प्रकार है।
+
+| Input | Default `on_error="fallback"` | Validation `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | float64 `[0,1]` में बदलकर जारी रखता है और warning/ledger में record करता है | entry पर reject करता है; उदाहरण: `fullseye.apply(img, "gaussian", on_error="raise")` |
+| float64 `[0,1]` | बिना बदलाव चलाता है | बिना बदलाव चलाता है |
+
+`examples/quickstart.py` पहले API stages चलाता है। Wheel में checkout-only
+`baseline.py` / `evolve.py` / `codegen.py` / `difftest.py` नहीं होते, इसलिए यह
+`checkout-only stages skipped` दिखाकर API stages के बाद सफलतापूर्वक समाप्त होता है; checkout में चारों stages चलते हैं।
+
 - **Multi-input ops** (`add_image` / `union2` आदि, `list_ops()` में `tier == "nary"`) अपने
   **inputs list के रूप में** लेते हैं: `fullseye.apply([img1, img2], "add_image")`।
 - **Template matching** (`ncc_locate` / `shape_locate`) खोजी जाने वाली image
@@ -259,7 +276,7 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | `ModuleNotFoundError: No module named 'fullseye'` | `pip install -e .` चलाएँ, या repo root को `PYTHONPATH` में डालें |
 | `fullseye` / `fullseye-studio` command नहीं है | console scripts `pip install -e .` से register होती हैं। Install नहीं किया है तो `py -3.11 imgevolve.py ...` / `py -3.11 studio.py` इस्तेमाल करें |
 | Studio शुरू नहीं होता | standard dependency टूटी हुई है। `pip install --force-reinstall fullseye` |
-| `apply` / `pipeline` में `cannot read ...` | standard Pillow dependency या image टूटी है। Fullseye reinstall करके image जाँचें |
+| `apply` / `pipeline` में `cannot read ...` | message missing path, permission failure और unsupported/undecodable format में अंतर बताता है। path/current directory, permissions और PNG/JPEG/BMP/TIFF (या installed reader का कोई अन्य format) जाँचकर `fullseye doctor` चलाएँ |
 | किसी extra backend का operator "unknown" है | वह backend install नहीं है। `.[skimage]` `.[wavelets]` `.[extra]` आदि जोड़ें |
 
 ज़्यादा विस्तृत troubleshooting के लिए [INSTALL.md](INSTALL.hi.md) देखें।

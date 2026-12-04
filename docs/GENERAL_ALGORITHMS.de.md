@@ -350,7 +350,7 @@ Bild-Pipeline eingefügt).
 gemäß Nutzerwunsch „alles vorantreiben" + 7-8h Autonomie). Graphen werden in eine Eingabe-seq gepackt
 (`[n, m, (u,v,w)*m]`, ungerichtet; bei dijkstra wird src vorangestellt: `[n, m, src, ...]`) und laufen so auf
 dem bestehenden Float64-Harness.
-- **op (3)**: `graph_component_count` (Union-Find · Anzahl der Zusammenhangskomponenten = KIND_REDUCE, exakte
+- **3 op**: `graph_component_count` (Union-Find · Anzahl der Zusammenhangskomponenten = KIND_REDUCE, exakte
   Ganzzahl) / `graph_mst_weight` (Kruskal · Gesamtgewicht eines minimalen Spannwaldes = KIND_REDUCE) /
   `graph_dijkstra` (kürzeste Distanzen von einer Startquelle = **KIND_MAP** · -1.0 = nicht erreichbar).
   Deterministische Union-Regel + Sortierung nach (Gewicht,Index) + Settle-Reihenfolge nach minimaler

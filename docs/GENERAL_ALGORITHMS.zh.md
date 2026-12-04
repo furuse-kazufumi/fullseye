@@ -284,7 +284,7 @@ difftest gate 负责,对抗性 findings 的采纳与 push 是会话内的人工�
 **为 algo tier 新增 3 种图算法**(不在候选之内,但顺应用户"全部推进"+ 7-8h 自律的方针作为 bonus)。
 将图打包进输入 seq(`[n, m, (u,v,w)*m]`,无向;dijkstra 会在前面加上 src 前缀 `[n, m, src, ...]`),
 搭载既有的 float64 harness。
-- **op(3 个)**:`graph_component_count`(union-find · 连通分量数 = KIND_REDUCE 严格整数) /
+- **3 个 op**:`graph_component_count`(union-find · 连通分量数 = KIND_REDUCE 严格整数) /
   `graph_mst_weight`(Kruskal · 最小生成森林总权重 = KIND_REDUCE) / `graph_dijkstra`(单源最短距离 =
   **KIND_MAP** · -1.0 = 不可达)。用确定性的 union 规则 + (weight, index) 排序 + 最小距离 · 最小
   index 的 settle 顺序,实现 **C==Python 按位一致**。

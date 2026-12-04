@@ -67,13 +67,13 @@ are empty compatibility aliases for existing install commands.
 ### Running code examples in Windows PowerShell
 
 Pasting a multi-line Python block directly into PowerShell can let the shell consume its quotes.
-Use one of these reliable forms:
+Use one of the following reliable forms:
 
 ```powershell
-# Most reliable: save the example as first_run.py
+# いちばん確実: 例を first_run.py として保存
 py -3.11 first_run.py
 
-# Or pipe a PowerShell here-string to Python's standard input
+# 保存したくない場合: here-string を Python の標準入力へ渡す
 @'
 import fullseye
 print(fullseye.op_names()[:3])
@@ -130,7 +130,7 @@ print(n)                                       # e.g. 25.0
   an RGB `(H,W,3)` to a 2-D op is treated as a volume and does not raise even under `raise` —
   `docs/KNOWN_ISSUES.md` #32-4). `raise` is recommended for CI and validation.
 
-Integer-image handling is explicit:
+Integer-image handling is as follows:
 
 | Input | Default `on_error="fallback"` | Validation `on_error="raise"` |
 |---|---|---|

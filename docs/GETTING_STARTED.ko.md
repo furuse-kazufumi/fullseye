@@ -73,14 +73,20 @@ py -3.11 -m pip install -e .
 
 ---
 
-### 첫 실행 참고
+### Windows PowerShell에서 코드 예제 실행
 
-PowerShell의 여러 줄 코드는 `first_run.py`로 저장해 `py -3.11 first_run.py`로 실행하거나
-`@' ... '@ | python -` Here-string을 사용한다. `uint8`/`uint16`/`bool`은 기본적으로 float64
-`[0,1]`로 변환하고 경고하므로 검증 때는 `fullseye.apply(img, "gaussian", on_error="raise")`를
-사용한다. `cannot read <path>`는 경로 없음/권한/지원하지 않는 형식을 구분하므로 경로와 권한,
-PNG/JPEG/BMP/TIFF를 확인하고 `fullseye doctor`를 실행한다. Wheel의 `examples/quickstart.py`는
-checkout 전용 스크립트를 건너뛰고 API 단계 후 성공한다.
+PowerShell에 여러 줄 Python 코드를 직접 붙여 넣으면 셸이 따옴표를 해석할 수 있다. 다음 중 한 가지 확실한 형식을 사용한다.
+
+```powershell
+# いちばん確実: 例を first_run.py として保存
+py -3.11 first_run.py
+
+# 保存したくない場合: here-string を Python の標準入力へ渡す
+@'
+import fullseye
+print(fullseye.op_names()[:3])
+'@ | python -
+```
 
 ## 2. 먼저 연산자 1개를 실행해 본다 (Python)
 
@@ -113,6 +119,17 @@ print(n)                                       # 예: 25.0
   예외·dtype 계약 위반(정수/bool 이미지)·GPU 커널 실패가 그대로 발생합니다. **sort 불일치는 부분적으로만 검사됩니다**
   (예: RGB `(H,W,3)`을 2-D 연산자에 넘기면 볼륨으로 처리되어, `raise`에서도 예외가 되지 않습니다 —
   `docs/KNOWN_ISSUES.md` #32-4). CI나 검증에서는 `raise`를 권장합니다.
+정수 이미지 처리는 다음과 같다.
+
+| 입력 | 기본 `on_error="fallback"` | 검증 시 `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | float64 `[0,1]`로 변환해 계속하고 경고와 원장에 기록 | 입구에서 거부한다. 예: `fullseye.apply(img, "gaussian", on_error="raise")` |
+| float64 `[0,1]` | 그대로 실행한다 | 그대로 실행한다 |
+
+`examples/quickstart.py`는 API 단계를 먼저 실행한다. Wheel에는 checkout 전용
+`baseline.py` / `evolve.py` / `codegen.py` / `difftest.py`가 없으므로
+`checkout-only stages skipped`를 출력하고 API 단계 후 성공 종료하며, checkout에서는 네 단계를 모두 실행한다.
+
 - **다중 입력 연산자**(`add_image` / `union2` 등, `list_ops()`에서 `tier == "nary"`)는 **입력을 리스트로** 전달합니다:
   `fullseye.apply([img1, img2], "add_image")`.
 - **템플릿 매칭**(`ncc_locate` / `shape_locate`)은 `template=`으로 찾을 이미지를 전달합니다:
@@ -243,7 +260,7 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | `ModuleNotFoundError: No module named 'fullseye'` | `pip install -e .`를 실행하거나, 저장소 최상위 디렉터리를 `PYTHONPATH`에 등록 |
 | `fullseye` / `fullseye-studio` 명령이 없음 | 콘솔 스크립트는 `pip install -e .`로 등록됩니다. 설치하지 않았다면 `py -3.11 imgevolve.py ...` / `py -3.11 studio.py`를 사용 |
 | Studio가 실행되지 않음 | 표준 의존성이 손상됨. `pip install --force-reinstall fullseye` |
-| `apply` / `pipeline`에서 `cannot read ...` | 표준 Pillow 의존성 또는 이미지가 손상됨. Fullseye 재설치 후 이미지를 확인 |
+| `apply` / `pipeline`에서 `cannot read ...` | 메시지가 경로 없음, 권한 실패, 지원하지 않거나 디코드할 수 없는 형식을 구분한다. 경로/현재 디렉터리, 권한과 PNG/JPEG/BMP/TIFF(또는 설치된 다른 리더 형식)를 확인한 뒤 `fullseye doctor`를 실행한다 |
 | 추가 백엔드의 연산자가 "unknown"으로 표시됨 | 해당 백엔드가 미설치. `.[skimage]` `.[wavelets]` `.[extra]` 등을 추가 |
 
 더 상세한 문제 해결은 [INSTALL.md](INSTALL.ko.md)를 참조하세요.
