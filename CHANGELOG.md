@@ -33,6 +33,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 開いたままの Studio の Operator Help も、言語切替時に題・固定部品・現在の本文を更新するようにした。
 - Studio の Python ファイルを一度確認した後に編集した場合、編集後の文面も再確認するようにした。
 - Studio の自動判定は、`print("hello")` や未知の helper 呼出しを HDevelop の op と誤認しないようにした。
+- FScript の `trace` は、ループ本体ではなく完了したトップレベル文を一度ずつ通知するようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。

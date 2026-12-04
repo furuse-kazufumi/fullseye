@@ -94,6 +94,14 @@ def test_break_and_continue():
                "  S := S + I\nendfor")["S"] == 6
 
 
+def test_trace_reports_each_completed_top_level_statement_once():
+    source = "S := 0\nfor I := 0 to 2\n  S := S + I\nendfor\nR := S"
+    seen = []
+    env = fscript.run(source, trace=lambda line, current: seen.append((line, dict(current.vars))))
+    assert env.vars == {"S": 3, "I": 2, "R": 3}
+    assert [line for line, _vars in seen] == [1, 2, 5]
+
+
 def test_step_budget_stops_runaway_loops():
     with pytest.raises(fscript.FScriptError):
         fscript.run("I := 0\nwhile (1)\n  I := I + 1\nendwhile", max_steps=5000)
