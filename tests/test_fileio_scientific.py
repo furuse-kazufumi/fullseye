@@ -376,7 +376,16 @@ def test_ome_tiff_write_is_byte_deterministic():
             "physical_size_x_unit": "um", "physical_size_y": 0.6,
             "physical_size_y_unit": "um", "physical_size_z": 1.2,
             "physical_size_z_unit": "um", "channel_names": ["A", "B"]}
-    assert fileio.ome_tiff_write(stack, meta=meta) == fileio.ome_tiff_write(stack, meta=meta)
+    first = fileio.ome_tiff_write(stack, meta=meta)
+    pages, root = _pillow_pages_and_ome_xml(first)
+    np.testing.assert_array_equal(pages, stack.reshape(-1, *stack.shape[-2:]))
+    ns = "{http://www.openmicroscopy.org/Schemas/OME/2016-06}"
+    pixels = root.find(f".//{ns}Pixels")
+    assert pixels is not None
+    assert {key: pixels.attrib[key] for key in ("SizeC", "SizeZ", "SizeY", "SizeX")} == {
+        "SizeC": "2", "SizeZ": "2", "SizeY": "3", "SizeX": "4"}
+    assert [ch.attrib["Name"] for ch in pixels.findall(f"{ns}Channel")] == ["A", "B"]
+    assert first == fileio.ome_tiff_write(stack, meta=meta)
 
 
 def test_ome_tiff_corrupt_non_ome_and_metadata_mismatch_rejected():
