@@ -45,6 +45,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 import segcompare
+from backend_safe import require_int_param
 
 __all__ = [
     "MAX_TABLE_CELLS",
@@ -87,13 +88,7 @@ def _pair(pred, true, op: str) -> Tuple[np.ndarray, np.ndarray]:
 
 
 def _background(v, op: str) -> int:
-    try:
-        b = int(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: background must be an integer (got %r)" % (op, v)) from None
-    if b < 0:
-        raise ValueError("%s: background must be >= 0 (got %d)" % (op, b))
-    return b
+    return require_int_param(v, "background", op, minimum=0)
 
 
 def _dense_table(p: np.ndarray, t: np.ndarray, op: str):

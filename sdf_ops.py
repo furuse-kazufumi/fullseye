@@ -33,6 +33,7 @@ cv2/skimage は使わない。numpy + 標準ライブラリのみ。
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_positive_finite
 
 __all__ = [
     "sdf_union", "sdf_intersect", "sdf_subtract", "sdf_smooth_union", "sdf_offset",
@@ -141,7 +142,7 @@ def sdf_smooth_union(a, b, k):
     Raises ValueError for k<=0(0 除算を避けるため fail-closed)。"""
     a = np.asarray(a, np.float64)
     b = np.asarray(b, np.float64)
-    k = float(k)
+    k = require_positive_finite(k, "k", "sdf_smooth_union")
     if not (k > 0.0):                           # fail-closed: k=0 は sdf_union、k<0 は無意味
         raise ValueError("k must be positive; use sdf_union for the hard (k->0) min")
     # inf を含む要素は smooth 式が inf-inf / inf*0 = NaN に化ける(連鎖ファザー

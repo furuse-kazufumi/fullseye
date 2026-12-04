@@ -92,6 +92,7 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
+from backend_safe import require_finite, require_int_param, require_positive_finite
 
 __all__ = [
     "mat_solve", "mat_lstsq", "mat_svd", "mat_eigh", "mat_pinv", "mat_cond",
@@ -828,6 +829,8 @@ def interp_scattered(points, values, query, method="linear",
     --------
     interp_linear : the sorted 1-D case, which is cheaper and needs no hull.
     """
+    if neighbors is not None:
+        neighbors = require_int_param(neighbors, "neighbors", "interp_scattered", minimum=1)
     pts = np.asarray(points, np.float64)
     if pts.ndim == 1:
         pts = pts[:, None]
@@ -2309,6 +2312,7 @@ def joukowski_circulation(alpha_deg=5.0, speed=1.0, chord_b=1.0,
     counter-clockwise around the body (clockwise circulation is what lifts).
     """
     op = "joukowski_circulation"
+    alpha_deg = float(require_finite(alpha_deg, "alpha_deg"))
     b, mu, a, beta = _joukowski_circle(op, chord_b, centre_offset)
     u = float(speed)
     if not np.isfinite(u) or u <= 0.0:
@@ -2418,7 +2422,7 @@ def circle_packing_apollonian(curvatures=(-1.0, 2.0, 2.0, 3.0), depth=4,
                          % (op, lhs, rhs, abs(lhs - rhs) / scale))
     if np.all(k <= 0):
         raise ValueError("%s: every curvature is <= 0 — there is nothing to pack" % op)
-    d = int(depth)
+    d = require_int_param(depth, "depth", "circle_packing_apollonian", minimum=0)
     if d < 0:
         raise ValueError("%s: depth must be >= 0, got %r" % (op, depth))
     total = 2 * 3 ** d + 2
@@ -2514,7 +2518,7 @@ def ford_circles(max_denominator=12, lo=0, hi=1):
     HALCON: no operator.
     """
     op = "ford_circles"
-    n = int(max_denominator)
+    n = require_int_param(max_denominator, "max_denominator", "ford_circles", minimum=1)
     if n < 1:
         raise ValueError("%s: max_denominator must be >= 1, got %r" % (op, max_denominator))
     a, b = int(lo), int(hi)
@@ -2568,7 +2572,7 @@ def phyllotaxis_pattern(n_points=400, angle_deg=None, scale=1.0, power=0.5):
     HALCON: no operator.
     """
     op = "phyllotaxis_pattern"
-    n = int(n_points)
+    n = require_int_param(n_points, "n_points", "phyllotaxis_pattern", minimum=1)
     if n < 1:
         raise ValueError("%s: n_points must be >= 1, got %r" % (op, n_points))
     if n > _THM_MAX_POINTS:
@@ -2715,7 +2719,7 @@ def ifs_fractal(preset="sierpinski", maps=None, n_points=60000, seed=0, burn_in=
             raise ValueError("%s: map #%d has spectral norm %.4f >= 1 — it is not a "
                              "contraction, so the chaos game has no attractor to "
                              "land on and the orbit escapes." % (op, i, s))
-    n = int(n_points)
+    n = require_int_param(n_points, "n_points", "ifs_fractal", minimum=1)
     if n < 1:
         raise ValueError("%s: n_points must be >= 1, got %r" % (op, n_points))
     if n > _THM_MAX_POINTS:
@@ -2754,6 +2758,7 @@ def ifs_similarity_dimension(preset="sierpinski", maps=None, tol=1e-13):
     to 0.85, so no ``r_i`` exists).
     """
     op = "ifs_similarity_dimension"
+    tol = require_positive_finite(tol, "tol", op)
     if maps is None:
         if preset not in IFS_PRESETS:
             raise ValueError("%s: preset must be one of %r, got %r"
@@ -2829,7 +2834,7 @@ def space_filling_curve(kind="hilbert", order=4):
     op = "space_filling_curve"
     if kind not in CURVE_KINDS:
         raise ValueError("%s: kind must be one of %r, got %r" % (op, CURVE_KINDS, kind))
-    o = int(order)
+    o = require_int_param(order, "order", op, minimum=1)
     if o < 1:
         raise ValueError("%s: order must be >= 1, got %r" % (op, order))
     n = 1 << o
@@ -3044,7 +3049,8 @@ def wave_membrane_mode(kind="rectangular", m=2, n=3, shape=(256, 256), aspect=1.
     a = float(aspect)
     if not np.isfinite(a) or a <= 0:
         raise ValueError("%s: aspect must be finite and > 0, got %r" % (op, aspect))
-    mm, nn = int(m), int(n)
+    mm = require_int_param(m, "m", op, minimum=0)
+    nn = require_int_param(n, "n", op, minimum=0)
 
     # ★2026-10-07: 矩形は [0,1] x [0,aspect](wave_mode_frequencies の
     # pi**2 (m**2 + n**2/aspect**2) と同じ規約)。以前は y を [0,1] で取りつつ n pi y/aspect を
@@ -3117,7 +3123,7 @@ def wave_mode_frequencies(kind="rectangular", count=10, aspect=1.0):
     if kind not in ("rectangular", "circular"):
         raise ValueError("%s: kind must be 'rectangular' or 'circular', got %r"
                          % (op, kind))
-    c = int(count)
+    c = require_int_param(count, "count", op, minimum=1)
     if c < 1:
         raise ValueError("%s: count must be >= 1, got %r" % (op, count))
     a = float(aspect)
@@ -3393,7 +3399,15 @@ def wave_grating_orders(pitch_um=1.6, wavelength_nm=550.0, sin_in=0.0,
         raise ValueError("%s: wavelength_nm must be finite and > 0" % op)
     if not np.isfinite(si) or abs(si) > 1.0:
         raise ValueError("%s: sin_in must lie in [-1, 1], got %r" % (op, sin_in))
-    m = np.asarray(orders, dtype=np.int64).ravel()
+    raw_orders = np.asarray(orders)
+    if raw_orders.ndim == 0:
+        m = np.asarray([require_int_param(raw_orders.item(), "orders", op)])
+    else:
+        if raw_orders.dtype.kind not in "iuf" or not np.all(np.isfinite(raw_orders)):
+            raise ValueError("%s: orders must be finite integers" % op)
+        if not np.all(raw_orders == np.floor(raw_orders)):
+            raise ValueError("%s: orders must be integers" % op)
+        m = raw_orders.astype(np.int64, copy=False).ravel()
     if m.size == 0:
         raise ValueError("%s: orders is empty" % op)
     so = si + m * lam / d
@@ -3861,7 +3875,8 @@ def dynsys_bifurcation_map(kind="logistic", r_lo=2.5, r_hi=4.0, n_r=800,
     lo, hi = float(r_lo), float(r_hi)
     if not (np.isfinite(lo) and np.isfinite(hi)) or hi <= lo:
         raise ValueError("%s: need r_lo < r_hi, got %r and %r" % (op, r_lo, r_hi))
-    nr, nb, nk = int(n_r), int(burn_in), int(keep)
+    nr = require_int_param(n_r, "n_r", op, minimum=1)
+    nb, nk = int(burn_in), int(keep)
     if min(nr, nk) < 1 or nb < 0:
         raise ValueError("%s: n_r and keep must be >= 1 and burn_in >= 0" % op)
     if nr * nk > _DYN_MAX_GRID:

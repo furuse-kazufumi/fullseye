@@ -4,6 +4,7 @@ import numpy as np
 # torch は optional(gpu/threed extra)かつ import が重い(~700 ms)ため遅延。
 # torch_lazy が初回属性アクセスで実 torch を読み、不在なら同じ ImportError を出す。
 from torch_lazy import torch  # noqa: F401
+from backend_safe import require_positive_finite
 
 
 def _estimate_normals(points, k=18, orient_ref=None):
@@ -182,6 +183,8 @@ def register_spin(src, dst, device="cpu", n_keypoints=220, normal_k=18,
     if S.ndim != 2 or S.shape[1] != 3 or D.ndim != 2 or D.shape[1] != 3:
         raise ValueError("register_spin: src/dst must be (N, 3) point arrays, "
                          "got %r / %r" % (S.shape, D.shape))
+    if support_radius is not None:
+        support_radius = require_positive_finite(support_radius, "support_radius", "register_spin")
     if len(S) < 3 or len(D) < 3:
         raise ValueError("register_spin: need at least 3 points on each side "
                          "(got %d / %d) — a rigid pose is undefined below that; "

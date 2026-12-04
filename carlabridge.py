@@ -50,6 +50,7 @@ import os
 from pathlib import Path
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "CARLA_TAGS", "TAG_TO_LABEL", "LABEL_TO_TAG", "DEPTH_SCALE_M", "DEPTH_CODE_MAX",
@@ -204,7 +205,8 @@ def carla_intrinsics(fov_deg: float, width: int, height: int) -> np.ndarray:
     """CARLA のカメラの K(**水平**画角 fov、f = W / (2 tan(fov/2))、主点 (W/2, H/2))。"""
     op = "carla_intrinsics"
     fov = float(fov_deg)
-    W, H = int(width), int(height)
+    W = require_int_param(width, "width", op, minimum=1)
+    H = require_int_param(height, "height", op, minimum=1)
     if not (0.0 < fov < 180.0) or W <= 0 or H <= 0:
         raise ValueError("%s: need 0 < fov < 180 and positive size" % op)
     f = W / (2.0 * math.tan(math.radians(fov) / 2.0))
@@ -441,7 +443,8 @@ def carla_scene_synthetic(lead_distance_m: float = 20.0, *, width: int = 320, he
     import driveworld
     op = "carla_scene_synthetic"
     d = float(lead_distance_m)
-    W, H = int(width), int(height)
+    W = require_int_param(width, "width", op, minimum=1)
+    H = require_int_param(height, "height", op, minimum=1)
     if W <= 0 or H <= 0 or not np.isfinite(d) or cam_height <= 0:
         raise ValueError("%s: need positive size, finite distance and positive camera height" % op)
     if lead_asset not in driveworld.ASSETS:
