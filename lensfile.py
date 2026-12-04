@@ -151,6 +151,7 @@ import re
 
 import numpy as np
 
+from backend_safe import require_int_param
 import defs_io
 import lensconfig as LC
 import raytrace as RT
@@ -274,6 +275,11 @@ def _num(tok, what, op="lens_file_read"):
     if not math.isfinite(v):
         raise ValueError("%s: %s: %r is not finite" % (op, what, tok))
     return v
+
+
+def _int_num(tok, what, op="lens_file_read"):
+    """Parse a finite integer-valued numeric field without truncating decimals."""
+    return require_int_param(_num(tok, what, op), what, op)
 
 
 def _decode(raw: bytes, op: str):
@@ -401,7 +407,7 @@ def _parse(text, op):
         if kw == "SURF":
             if len(toks) < 2:
                 raise ValueError("%s: line %d: SURF without a number" % (op, lineno))
-            idx = int(_num(toks[1], "SURF number", op))
+            idx = _int_num(toks[1], "SURF number", op)
             if idx != len(surfs):
                 raise ValueError("%s: line %d: SURF %d out of order (expected %d)" % (op, lineno, idx, len(surfs)))
             cur = _new_surface(idx)
@@ -415,7 +421,7 @@ def _parse(text, op):
                 cur["type"] = args[0].upper() if args else ""
             elif kw == "CURV":
                 cur["curv"] = _num(args[0], "%s CURV" % where, op)
-                st = int(_num(args[1], "%s CURV solve" % where, op)) if len(args) > 1 else 0
+                st = _int_num(args[1], "%s CURV solve" % where, op) if len(args) > 1 else 0
                 if st not in (0, 1):
                     cur["curv_solve"] = [a for a in args[1:5]]
             elif kw == "DISZ":
@@ -430,10 +436,10 @@ def _parse(text, op):
             elif kw == "PARM":
                 if len(args) < 2:
                     raise ValueError("%s: %s: PARM needs an index and a value" % (op, where))
-                cur["parm"][int(_num(args[0], "%s PARM index" % where, op))] = _num(args[1], "%s PARM" % where, op)
+                cur["parm"][_int_num(args[0], "%s PARM index" % where, op)] = _num(args[1], "%s PARM" % where, op)
             elif kw == "DIAM":
                 cur["diam"] = _num(args[0], "%s DIAM" % where, op)
-                cur["diam_type"] = int(_num(args[1], "%s DIAM type" % where, op)) if len(args) > 1 else 0
+                cur["diam_type"] = _int_num(args[1], "%s DIAM type" % where, op) if len(args) > 1 else 0
             elif kw == "STOP":
                 cur["stop"] = True
             elif kw == "COMM":
@@ -450,8 +456,8 @@ def _parse(text, op):
                 if len(args) < 4:
                     raise ValueError("%s: %s: PPAR needs a parameter number, a source surface, a scale and an offset"
                                      % (op, where))
-                cur["ppar"].append([int(_num(args[0], "%s PPAR parameter" % where, op)),
-                                    int(_num(args[1], "%s PPAR source" % where, op)),
+                cur["ppar"].append([_int_num(args[0], "%s PPAR parameter" % where, op),
+                                    _int_num(args[1], "%s PPAR source" % where, op),
                                     _num(args[2], "%s PPAR scale" % where, op),
                                     _num(args[3], "%s PPAR offset" % where, op)])
             elif kw == "OBDC":
@@ -481,14 +487,14 @@ def _parse(text, op):
                 top["aperture"] = ("ENPD", _num(args[0], "ENPD", op), 0)
             elif kw == "FNUM":
                 top["aperture"] = ("FNUM", _num(args[0], "FNUM", op),
-                                   int(_num(args[1], "FNUM kind", op)) if len(args) > 1 else 0)
+                                   _int_num(args[1], "FNUM kind", op) if len(args) > 1 else 0)
             elif kw == "OBNA":
                 top["aperture"] = ("OBNA", _num(args[0], "OBNA", op),
-                                   int(_num(args[1], "OBNA kind", op)) if len(args) > 1 else 0)
+                                   _int_num(args[1], "OBNA kind", op) if len(args) > 1 else 0)
             elif kw == "FLOA":
                 top["aperture"] = ("FLOA", 0.0, 0)
             elif kw == "FTYP":
-                vals = [int(_num(a, "FTYP", op)) for a in args]
+                vals = [_int_num(a, "FTYP", op) for a in args]
                 top["ftyp"] = vals
                 if len(vals) > 1 and vals[1] == 1:
                     top["telecentric"] = True
@@ -499,21 +505,21 @@ def _parse(text, op):
             elif kw in ("FWGN", "FWGT"):
                 top["w"] = [_num(a, kw, op) for a in args]
             elif kw == "WAVM":
-                top["wavm"][int(_num(args[0], "WAVM slot", op))] = (
+                top["wavm"][_int_num(args[0], "WAVM slot", op)] = (
                     _num(args[1], "WAVM wavelength", op), _num(args[2], "WAVM weight", op) if len(args) > 2 else 1.0)
             elif kw == "WAVL":
                 top["wavl"] = [_num(a, "WAVL", op) for a in args]
             elif kw == "WWGT":
                 top["wwgt"] = [_num(a, "WWGT", op) for a in args]
             elif kw == "PWAV":
-                top["pwav"] = int(_num(args[0], "PWAV", op))
+                top["pwav"] = _int_num(args[0], "PWAV", op)
             elif kw in ("VDXN", "VDYN", "VCXN", "VCYN", "VANN"):
                 top["vign"][kw] = [_num(a, kw, op) for a in args]
             elif kw == "ENVD":
                 top["envd"] = [_num(a, "ENVD", op) for a in args[:3]]
             elif kw == "MNUM":
-                top["mnum"] = int(_num(args[0], "MNUM", op)) if args else 1
-                top["mcur"] = int(_num(args[1], "MNUM active configuration", op)) if len(args) > 1 else 1
+                top["mnum"] = _int_num(args[0], "MNUM", op) if args else 1
+                top["mcur"] = _int_num(args[1], "MNUM active configuration", op) if len(args) > 1 else 1
                 if top["mnum"] < 1 or not 1 <= top["mcur"] <= top["mnum"]:
                     raise ValueError("%s: line %d: MNUM %d %d — the active configuration must be 1..%d"
                                      % (op, lineno, top["mnum"], top["mcur"], max(top["mnum"], 1)))
@@ -557,15 +563,15 @@ def _parse_mce_row(top, rep, toks, kw, lineno, op):
         return
     if len(toks) < 3:
         raise ValueError("%s: %s: %s row needs a surface and a configuration number" % (op, where, kw))
-    surf = int(_num(toks[1], "%s %s surface" % (where, kw), op))
-    cfg = int(_num(toks[2], "%s %s configuration" % (where, kw), op))
+    surf = _int_num(toks[1], "%s %s surface" % (where, kw), op)
+    cfg = _int_num(toks[2], "%s %s configuration" % (where, kw), op)
     value = toks[3] if len(toks) > 3 else ""
     p2 = None
     if kw == "PRAM":
         if len(toks) < 6:
             raise ValueError("%s: %s: PRAM row needs its parameter number (the 2nd number after the value)"
                              % (op, where))
-        p2 = int(_num(toks[5], "%s PRAM parameter" % where, op))
+        p2 = _int_num(toks[5], "%s PRAM parameter" % where, op)
     elif parn:
         p2 = int(parn.group(1))
         kw = "PRAM"
@@ -910,9 +916,9 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
         jl = sf["index"] - 1
         in_lens = 1 <= sf["index"] <= n_lens
         if sf["curv_solve"]:
-            st = int(_num(sf["curv_solve"][0], "%s CURV solve" % where, op))
+            st = _int_num(sf["curv_solve"][0], "%s CURV solve" % where, op)
             if st == 4:
-                src = int(_num(sf["curv_solve"][1], "%s pickup source" % where, op))
+                src = _int_num(sf["curv_solve"][1], "%s pickup source" % where, op)
                 scale = _num(sf["curv_solve"][2], "%s pickup scale" % where, op) if len(sf["curv_solve"]) > 2 else 1.0
                 off = _num(sf["curv_solve"][3], "%s pickup offset" % where, op) if len(sf["curv_solve"]) > 3 else 0.0
                 if not 0 <= src < len(surfs):
@@ -936,7 +942,7 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
                 solves.append({"surface": sf["index"], "what": "curvature", "kind": "solve type %d" % st,
                                "status": "frozen at the stored value"})
         if sf["pzup"]:
-            src = int(_num(sf["pzup"][0], "%s PZUP source" % where, op))
+            src = _int_num(sf["pzup"][0], "%s PZUP source" % where, op)
             scale = _num(sf["pzup"][1], "%s PZUP scale" % where, op) if len(sf["pzup"]) > 1 else 1.0
             off = _num(sf["pzup"][2], "%s PZUP offset" % where, op) * s if len(sf["pzup"]) > 2 else 0.0
             if not 0 <= src < len(surfs):
