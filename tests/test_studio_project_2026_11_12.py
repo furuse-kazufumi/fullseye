@@ -72,6 +72,14 @@ def test_big_json_reads_only_the_head_and_yaml_is_never_loaded(tmp_path):
     assert sp.classify_file(_w(t + "/broken.yaml", "a: [unclosed\n  - : :")) == "params"   # YAML は読み込まず拡張子で
 
 
+def test_big_json_does_not_treat_nested_kind_marker_as_pipeline(tmp_path):
+    body = {"metadata": {"fullseye_kind": "pipeline"}, "padding": "x" * 70000,
+            "camera": {"fx": 1.0}}
+    path = _w(str(tmp_path / "parameters.json"), json.dumps(body))
+    assert os.path.getsize(path) > sp.HEAD_BYTES
+    assert sp.classify_file(path) == "params"
+
+
 def test_python_files_are_never_run_by_classification_or_listing(tmp_path):
     marker = str(tmp_path / "ran.txt")
     _w(str(tmp_path / "x.py"), "open(%r, 'w').write('ran')\nraise SystemExit(3)\n" % marker)
