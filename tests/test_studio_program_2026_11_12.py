@@ -53,6 +53,8 @@ def _gray(seed=0, size=48):
     ("for 3\ngaussian (0.4, 0.5)\nendfor", "hdevelop"),
     ("* comment\nif 1\nmedian (0.3)\nendif", "hdevelop"),
     ("dev_update_off ()\ndev_set_color ('red')\ngaussian (0.4)", "hdevelop"),
+    ('print("hello")', "python"),
+    ("helper(1)", "python"),
     ("img = gaussian(img, 0.4)", "python"),
     ("x = 1", "python"),
     ("gaussian(img, 0.4)", "python"),                                 # 入力の変数を渡している
@@ -65,6 +67,16 @@ def _gray(seed=0, size=48):
 def test_detect_syntax(text, want):
     syn, errs = sp.detect_syntax(text)
     assert syn == want and errs == [], (text, syn, errs)
+
+
+def test_constant_only_python_call_runs_as_python_not_hdevelop():
+    syntax, errors = sp.detect_syntax('print("hello")')
+    result = sp.run_program('print("hello")', np.zeros((8, 8), dtype=np.float32), trusted=True)
+    checked = sp.check_program('print("hello")')
+    assert syntax == sp.SYNTAX_PYTHON and errors == []
+    assert result.ran and result.errors == []
+    assert [problem.code for problem in checked] == []
+    assert result.stdout_total == len("hello\n")
 
 
 def test_mixed_syntax_is_an_error_with_both_line_numbers():
