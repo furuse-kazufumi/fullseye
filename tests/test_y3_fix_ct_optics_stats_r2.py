@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 import lighttransport
+import photometric
 import tomography
 import volgray
 import volops
@@ -67,3 +68,16 @@ def test_multipath_phase_rejects_zero_resultant_phasors():
             np.array([4.0, 4.0 + half_wavelength]),
             20e6,
         )
+
+
+def test_photometric_stereo_rejects_rank_deficient_lights():
+    lights = np.array(
+        [[1.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]],
+        dtype=float,
+    )
+    unit_lights = lights / np.linalg.norm(lights, axis=1, keepdims=True)
+    images = np.array([[[float(np.array([0.0, 0.0, 1.0]) @ unit_lights[k])]]
+                       for k in range(len(lights))])
+
+    with pytest.raises(ValueError, match="rank deficient"):
+        photometric.photometric_stereo(images, lights, lit_only=True)
