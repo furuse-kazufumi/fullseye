@@ -198,6 +198,28 @@ def test_h1_a_converted_pipeline_file_asks_before_the_first_run(tmp_path, monkey
         _close(win)
 
 
+def test_editing_a_confirmed_file_program_requires_confirmation_again(tmp_path, monkeypatch):
+    source = tmp_path / "safe.py"
+    marker = tmp_path / "edited-code-ran.txt"
+    source.write_text("value = 1\n", encoding="utf-8")
+    asked = []
+    answer = {"v": True}
+    monkeypatch.setattr(pm_mod, "TRUST_HOOK", lambda *a: asked.append(a) or answer["v"])
+    win, _m = _launch(tmp_path, monkeypatch, start_mode="python")
+    try:
+        pm = win._pymode
+        assert pm.open_program(str(source))
+        assert pm.run() and pm.wait_idle(10)
+        assert len(asked) == 1 and pm.session_trusted
+        _set_text(win, "open(%r, 'w').write('edited')\n" % marker)
+        assert pm.session_trusted is False
+        answer["v"] = False
+        assert pm.run() is False
+        assert len(asked) == 2 and not marker.exists()
+    finally:
+        _close(win)
+
+
 # --------------------------------------------------------------------------- #
 # H2: 変数の表は利用者のコードを呼ばない                                          #
 # --------------------------------------------------------------------------- #

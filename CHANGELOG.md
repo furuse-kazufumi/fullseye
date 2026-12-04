@@ -31,6 +31,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Studio の Run all / Run current は、実行中に同じパイプラインを二重起動せず、停止または完了を待つようにした。
 - 開いたままの Studio の Find panel も、言語を切り替えると題・入力欄・一覧を更新するようにした。
 - 開いたままの Studio の Operator Help も、言語切替時に題・固定部品・現在の本文を更新するようにした。
+- Studio の Python ファイルを一度確認した後に編集した場合、編集後の文面も再確認するようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。
