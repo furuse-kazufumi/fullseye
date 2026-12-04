@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+import lighttransport
 import tomography
 import volgray
 import volops
@@ -53,3 +54,16 @@ def test_vol_equalize_rejects_fractional_nbins():
 
     with pytest.raises(ValueError, match="integer"):
         volgray.vol_equalize(volume, nbins=2.5)
+
+
+def test_multipath_phase_rejects_zero_resultant_phasors():
+    with pytest.raises(ValueError, match="phase is undefined"):
+        lighttransport.fringe_multipath_phase_error(1.0, 0.7, 1.0, 0.7 + np.pi)
+
+    half_wavelength = lighttransport.C_LIGHT / (2.0 * 20e6)
+    with pytest.raises(ValueError, match="phase is undefined"):
+        lighttransport.tof_multipath_phase(
+            np.array([1.0, 1.0]),
+            np.array([4.0, 4.0 + half_wavelength]),
+            20e6,
+        )

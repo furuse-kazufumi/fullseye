@@ -32,6 +32,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - CT の多項式ビームハードニング補正も、負の線積分をモデル経路と同じく拒否するようにした。
 - `vol_local_maxima` は小数の `min_distance` を切り捨てず、正の整数だけを受け付けるようにした。
 - `vol_equalize` は小数の `nbins` を切り捨てず、2 以上の整数だけを受け付けるようにした。
+- 多経路光の合成振幅が浮動小数点の丸め床しかないとき、位相・深度を返さず入力エラーにするようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。
