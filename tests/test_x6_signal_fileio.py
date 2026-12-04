@@ -11,6 +11,7 @@ import signal1d
 import defs_io
 import lensfile
 import volio
+import imgio
 
 
 def test_event_apis_reject_empty_images_before_reduction():
@@ -98,3 +99,11 @@ def test_volume_writer_keeps_existing_npy_when_numpy_write_fails(tmp_path, monke
     with pytest.raises(OSError, match="simulated disk full"):
         volio.write_volume(str(target), np.zeros((2, 2, 2), dtype=np.float32))
     assert target.read_bytes() == before
+
+
+def test_ply_writer_rejects_invalid_or_mismatched_colors(tmp_path):
+    points = np.zeros((2, 3))
+    with pytest.raises(ValueError, match=r"finite values in \[0, 1\]"):
+        imgio.save_ply(tmp_path / "nan.ply", points, [[np.nan, 0.0, 0.0], [0.0, 0.0, 0.0]])
+    with pytest.raises(ValueError, match=r"shape \(N, 3\)"):
+        imgio.save_ply(tmp_path / "mismatch.ply", points, [[0.0, 0.0, 0.0]])
