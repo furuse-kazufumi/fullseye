@@ -36,6 +36,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - mesh の面 index に小数・NaN・Inf を渡したとき、int64 へ黙って変換せず入力エラーにするようにした。
 - 点群の外れ値除去が NaN の閾値や少数点の NaN 座標を空結果・そのままの結果として返さず、入力エラーにするようにした。
 - 2D ホモグラフィ推定が対応点不足・共線対応から有限だが誤った行列を返さず、退化入力を明確に拒否するようにした。
+- 射影変換が同次分母 0 の無限遠点を入力値へ置き換えず、投影不能な点を明確に拒否するようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。
