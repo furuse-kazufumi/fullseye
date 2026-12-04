@@ -28,6 +28,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 数値境界値: `radial_periodogram`・点群フィルタ・セグメンテーション分類は NaN/±inf を明確なエラーで拒否し、`learn_ndim_norm` は1サンプルの共分散も拒否するようにした。
 - Studio のバッチ上書きは、出力先の symlink / Windows reparse point を辿らず、外部ファイルを変更しないようにした。
 - Studio の大きな JSON は、入れ子の `fullseye_kind` をトップレベルのパイプライン印と誤認しないようにした。
+- Studio の Run all / Run current は、実行中に同じパイプラインを二重起動せず、停止または完了を待つようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。

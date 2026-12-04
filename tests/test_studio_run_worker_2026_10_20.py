@@ -93,6 +93,32 @@ def test_worker_keeps_event_loop_alive_and_reports_stage_progress(monkeypatch):
     win.close()
 
 
+def test_run_all_refuses_a_second_worker_while_the_first_is_active(monkeypatch):
+    win, _model = _window(1)
+    entered, release = threading.Event(), threading.Event()
+    calls = []
+
+    def slow(value, _stages, **_kwargs):
+        calls.append(1)
+        entered.set()
+        assert release.wait(5)
+        return np.asarray(value)
+
+    monkeypatch.setattr(studio.api, "run_pipeline", slow)
+    win._do_run_all_async()
+    _wait(entered.is_set)
+    generation = win._run_controller.generation
+    win._do_run_all_async()
+    assert win._run_controller.generation == generation
+    assert len(win._run_controller.threads) == 1
+    assert not win._buttons["run_all"].isEnabled()
+    release.set()
+    _wait(lambda: not win._run_controller.running)
+    assert calls == [1]
+    assert win._buttons["run_all"].isEnabled()
+    win.close()
+
+
 def test_older_generation_finishing_late_never_applies(monkeypatch):
     win, model = _window(1)
     first_entered, release_first = threading.Event(), threading.Event()

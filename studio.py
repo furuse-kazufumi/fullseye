@@ -10800,6 +10800,7 @@ def build_window(model=None, start_mode="pipeline"):
         """Retire a worker on the GUI thread, never from QThread.finished's emitter."""
         run_ctl.threads.pop(gen, None)
         run_stop_events.pop(gen, None)
+        update_actions()
 
     def _worker_done(gen, stopped):
         thread_worker = run_ctl.threads.get(gen)
@@ -10957,7 +10958,22 @@ def build_window(model=None, start_mode="pipeline"):
         for widget in (run_banner, run_show, run_current):
             widget.hide()
         thread.start()
+        update_actions()
         return gen
+
+    def _start_run_if_idle():
+        """Start one GUI run, refusing a second one while a worker is active.
+
+        UI の開始入口は実行中の重複を断る / GUI entry points fail closed while a
+        worker is active; the lower-level helper remains available for generation tests.
+        """
+        if run_ctl.running:
+            message = tr("A program is running: stop it first (Ctrl+F2)")
+            run_status.setText(message)
+            run_ctl.status_history.append(message)
+            flash(message)
+            return None
+        return start_run_async()
 
     def request_stop():
         gen = run_ctl.latest_generation
@@ -10978,7 +10994,7 @@ def build_window(model=None, start_mode="pipeline"):
     run_ctl.request_stop = request_stop
     run_stop.clicked.connect(request_stop)
     run_show.clicked.connect(show_completed_result)
-    run_current.clicked.connect(start_run_async)
+    run_current.clicked.connect(_start_run_if_idle)
     def quiesce_run_workers(timeout_ms=5000):
         """全 worker の停止を要求し、上限付きで待って GUI 側から退役する。
 
@@ -11886,7 +11902,9 @@ def build_window(model=None, start_mode="pipeline"):
         _enable(has_sel and i < n - 1, act_down, b_dn)
         _enable(has_res, act_save_res, b_save, act_3d, b_3d)
         _enable(n > 0, act_export, b_export, act_save_pipe, b_savep, act_clear)
-        _enable(n > 0, act_step, b_step, act_runall, b_runall)
+        _enable(n > 0, act_step)
+        _enable(n > 0 and not run_ctl.running, act_runall, b_runall)
+        _enable(not run_ctl.running, run_current)
 
     def sync_stage_ui():
         """Sync the knob sliders / stage description / action states to the current
@@ -14643,6 +14661,9 @@ def build_window(model=None, start_mode="pipeline"):
                  "or select one and press +)"))
 
     def _do_run_all_async():
+        if run_ctl.running:
+            _start_run_if_idle()
+            return None
         _forget_reported_failure()
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:
@@ -14657,7 +14678,7 @@ def build_window(model=None, start_mode="pipeline"):
             _say_pipeline_is_empty()                    # L10
             return
         stage_list.setCurrentRow(len(model.stages) - 1)
-        start_run_async()
+        return _start_run_if_idle()
 
     def _flash_run_validity():
         """Status bar after a run: 'ran' and 'valid' are two facts. Reports only; never fixes."""
