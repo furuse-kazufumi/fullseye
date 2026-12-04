@@ -13,9 +13,8 @@
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>CLAHE (Contrast Limited Adaptive Histogram Equalization). Calls <code style="color:#22d3bf">kornia.enhance.equalize_clahe</code>.</p>
-<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
-<p>a がクリップ制限（<code style="color:#22d3bf">1.0 + 4.0 * a</code>、範囲 1.0〜5.0）を振る。値が大きいほどコントラストが強く持ち上がる代わりにノイズも強調されやすい。b は未使用。</p>
-<p><b>kornia 0.9 以上が要る</b>。0.8 以前の <code style="color:#22d3bf">equalize_clahe</code> は OpenCV の CLAHE と平均 0.04〜0.17、最大 0.46 ずれる（0.9 でヒストグラムの bin・切った余りの配り方・ LUT の丸め・タイル補間が直った）。版で値が黙って変わらないよう、0.9 未満では理由つきで断る。タイルの格子は通常 8x8 とし、小さい画像では各辺に収まる最大の格子へ縮める。</p>
+<p>a sweeps the clip limit (<code style="color:#22d3bf">1.0 + 4.0 * a</code>, range 1.0-5.0). The larger the value, the more strongly the contrast is lifted, but the more easily noise is emphasised as well. b is unused.</p>
+<p><b>Requires kornia 0.9 or later</b>. <code style="color:#22d3bf">equalize_clahe</code> in 0.8 and earlier differs from OpenCV&#x27;s CLAHE by 0.04-0.17 on average and up to 0.46 (0.9 fixed the histogram bins, the way the clipped excess is redistributed, the rounding of the LUT and the tile interpolation). So that the values do not change silently with the version, the op refuses with a reason below 0.9. The tile grid is normally 8x8, but for small images it is reduced to the largest grid that fits each axis.</p>
 <p><b>Knobs (measured)</b>: sweeping <code style="color:#22d3bf">a</code> from 0 to 1 <b>does not change the output</b> (measured on five different inputs).</p>
 <p><b>Other implementations of the same operation (measured; <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: on the same inputs and the same a, b, the interior difference (relative to the value range; below 5e-3 counts as a match) is <code style="color:#22d3bf">clahe</code> 0.61, <code style="color:#22d3bf">cv_clahe</code> 0.087. Why the mismatching ones differ (knob mapping, window, border, quantisation, a different definition) is in the table.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>

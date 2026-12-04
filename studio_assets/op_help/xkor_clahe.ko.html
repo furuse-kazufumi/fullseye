@@ -13,9 +13,8 @@
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>CLAHE(대비 제한 적응형 히스토그램 균등화). <code style="color:#22d3bf">kornia.enhance.equalize_clahe</code>를 호출한다.</p>
-<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
-<p>a がクリップ制限（<code style="color:#22d3bf">1.0 + 4.0 * a</code>、範囲 1.0〜5.0）を振る。値が大きいほどコントラストが強く持ち上がる代わりにノイズも強調されやすい。b は未使用。</p>
-<p><b>kornia 0.9 以上が要る</b>。0.8 以前の <code style="color:#22d3bf">equalize_clahe</code> は OpenCV の CLAHE と平均 0.04〜0.17、最大 0.46 ずれる（0.9 でヒストグラムの bin・切った余りの配り方・ LUT の丸め・タイル補間が直った）。版で値が黙って変わらないよう、0.9 未満では理由つきで断る。タイルの格子は通常 8x8 とし、小さい画像では各辺に収まる最大の格子へ縮める。</p>
+<p>a가 클립 제한(<code style="color:#22d3bf">1.0 + 4.0 * a</code>, 범위 1.0~5.0)을 바꾼다. 값이 클수록 대비가 강하게 올라가는 대신 잡음도 강조되기 쉽다. b는 사용하지 않는다.</p>
+<p><b>kornia 0.9 이상이 필요하다</b>. 0.8 이전의 <code style="color:#22d3bf">equalize_clahe</code>는 OpenCV의 CLAHE와평균 0.04~0.17, 최대 0.46 어긋난다(0.9에서 히스토그램의 bin, 잘라 낸 나머지의 분배 방식, LUT의 반올림, 타일 보간이 고쳐졌다). 버전에 따라 값이 조용히 바뀌지 않도록 0.9 미만에서는이유를 붙여 거부한다. 타일 격자는 보통 8x8이지만, 작은 이미지에서는 각 축에 들어가는 가장 큰 격자로 줄인다.</p>
 <p><b>노브(실측)</b>: <code style="color:#22d3bf">a</code>를 0에서 1까지 변화시켜도 <b>출력이 바뀌지 않는다</b>(5가지 입력으로 실측).</p>
 <p><b>같은 처리의 다른 구현(실측, <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: 같은 입력·같은 a, b에서의 내부 차이(값 범위 대비 비율, 5e-3 미만이면 일치)는 <code style="color:#22d3bf">clahe</code> 0.61, <code style="color:#22d3bf">cv_clahe</code> 0.087. 어긋나는 이유(노브 매핑·창·가장자리·양자화·정의 차이)는 표에 있다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
