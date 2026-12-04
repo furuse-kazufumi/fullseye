@@ -43,6 +43,7 @@ def test_dict_inputs_are_still_accepted_where_the_sort_is_a_dict():
     assert set(contour) == {"shape", "cs"}
     assert isinstance(contour["shape"], tuple) and len(contour["shape"]) == 2
     assert isinstance(contour["cs"], list)
+    assert len(contour["cs"]) > 0                                          # 空なら下の all は無条件に通る
     assert all(isinstance(points, np.ndarray) and points.ndim == 2 and points.shape[1] == 2
                for points in contour["cs"])
     rows = [r for r in fs.list_ops() if r["in_sort"] == "contour"]
@@ -51,6 +52,7 @@ def test_dict_inputs_are_still_accepted_where_the_sort_is_a_dict():
     assert isinstance(out, dict)
     assert set(out) == {"shape", "cs"}
     assert out["shape"] == contour["shape"]
+    assert len(out["cs"]) > 0
     assert all(isinstance(points, np.ndarray) and points.ndim == 2 and points.shape[1] == 2
                for points in out["cs"])
 

@@ -68,6 +68,10 @@ _INTERNAL = {
     # numpy_compat.trapezoid is a shipped internal compatibility shim for the
     # NumPy 1/2 integration-name change; it is not a public API and remains one hidden function.
     "numpy_compat": 1,
+    # 2026-12-04(1.2.2): gpu_tier_rules は wheel の `fullseye index` が checkout の tools 無しで GPU tier を
+    # 付けるための依存なしの写し(正本は tools/gpu_tier_rules.py)。json_safety.reject_duplicate_keys は MCP の
+    # import_json が埋め込み JSON の重複キーを断るための object_pairs_hook。どちらも内部の部品で、利用者の入口ではない。
+    "gpu_tier_rules": 5, "json_safety": 1,
     "algo_codegen": 4, "algo_difftest": 8, "backends": 4, "backends_auto": 2,
     "backends_color": 3, "backends_cv2b": 1, "backends_dl": 3, "backends_extra": 1,
     "backends_halcon_ext": 1, "backends_kornia": 1, "backends_macro": 1,
@@ -540,7 +544,10 @@ def test_pending_exposure_shrinks_when_fixed():
 #   (この機械の実測は 1582 → 1584。studio.py に足した _next_error_seq は _ で始まる内側の部品で、数えない)。
 # 2026-12-01 Studio の native crash の直し: studio_editops_qt.selections_unsafe_now と defer_selection_refresh の
 #   2 本(上の _INTERNAL の注記)で 1592 + 2 = 1594(同じ便の最初の直しで足した retire_selection_cursors は外した)。
-_HIDDEN_FUNCTIONS_TODAY = 1594
+# 2026-12-04 1.2.2(不具合探し 2 巡目の直しの統合): 1594 + 10 = 1604(この機械の実測は 1586 → 1596)。足した 10 本は
+#   backend_safe.require_int_param / require_positive_finite(op 入力の共通の検査)、defs_io.atomic_write /
+#   atomic_write_pair(書き込みの原子性)、gpu_tier_rules の 5 本と json_safety.reject_duplicate_keys(上の _INTERNAL)。
+_HIDDEN_FUNCTIONS_TODAY = 1604
 
 
 def _hidden_total():

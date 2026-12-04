@@ -53,11 +53,14 @@ def test_post_view_ledger_cannot_overlap_view_roster():
         "title": {"ja": "試験", "en": "Test"},
         "summary": {"ja": "試験", "en": "Test"},
     }]
-    assert any("both collection ledgers" in message for message in validate_split(view, broken, ROOT))
+    messages = validate_split(view, broken, ROOT)
+    assert len(messages) > 0
+    assert any("both collection ledgers" in message for message in messages)
 
 
 def test_post_view_page_uses_the_shared_renderer_and_has_both_languages():
     _view, post = _data()
+    assert post["langs"]                                                   # 空なら下の for は何も確かめない
     for lang in post["langs"]:
         page = render_post_view_page(post, lang, depth=0 if lang == "ja" else 1)
         assert page.startswith("---\n")
@@ -83,9 +86,11 @@ def test_view_generated_sidecars_have_no_post_view_ids():
             ask_ids.add(path.name.rsplit(".", 2)[0])
     assert ask_ids <= frozen | {"capabilities"}
 
-    for pid in post_ids:
-        for path in (ROOT / "docs/view2026").glob("**/*.md"):
-            assert pid not in path.read_text(encoding="utf-8"), (pid, path)
+    view_pages = list((ROOT / "docs/view2026").glob("**/*.md"))
+    assert view_pages
+    leaks = [(pid, path) for path in view_pages for pid in post_ids
+             if pid in path.read_text(encoding="utf-8")]
+    assert not leaks, leaks
 
 
 @pytest.mark.parametrize("lang,relative", [("ja", "docs/pocs/index.md"), ("en", "docs/pocs/en/index.md")])
