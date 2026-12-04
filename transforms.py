@@ -352,7 +352,9 @@ def vector_to_proj_hom_mat2d(src_points, dst_points):
         raise ValueError("vector_to_proj_hom_mat2d: estimated homography is non-finite")
     if abs(scale) <= np.finfo(np.float64).eps:
         scale = float(np.linalg.norm(H))
-    if not np.isfinite(scale) or scale <= 0.0:
+        if not np.isfinite(scale) or scale <= 0.0:
+            raise ValueError("vector_to_proj_hom_mat2d: estimated homography cannot be normalized")
+    if not np.isfinite(scale):
         raise ValueError("vector_to_proj_hom_mat2d: estimated homography cannot be normalized")
     return H / scale
 
