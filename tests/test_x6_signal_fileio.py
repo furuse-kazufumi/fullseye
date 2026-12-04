@@ -10,6 +10,7 @@ import dsp
 import signal1d
 import defs_io
 import lensfile
+import volio
 
 
 def test_event_apis_reject_empty_images_before_reduction():
@@ -80,4 +81,20 @@ def test_atomic_writer_keeps_existing_file_when_staging_fails(tmp_path):
 
     with pytest.raises(OSError, match="simulated disk full"):
         defs_io.write_file_atomic(target, fail_writer)
+    assert target.read_bytes() == before
+
+
+def test_volume_writer_keeps_existing_npy_when_numpy_write_fails(tmp_path, monkeypatch):
+    target = tmp_path / "existing.npy"
+    before = b"KEEP_THIS_FILE\n" * 8
+    target.write_bytes(before)
+
+    def fail_save(path, array, *args, **kwargs):
+        with open(path, "wb") as fh:
+            fh.write(b"PARTIAL_NEW_DATA")
+        raise OSError("simulated disk full")
+
+    monkeypatch.setattr(volio.np, "save", fail_save)
+    with pytest.raises(OSError, match="simulated disk full"):
+        volio.write_volume(str(target), np.zeros((2, 2, 2), dtype=np.float32))
     assert target.read_bytes() == before

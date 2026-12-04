@@ -13,6 +13,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `dsp` と `signal1d` が complex 信号の虚部を捨てず、実数信号の契約違反として明示的に拒否するようにしました。
 - `dsp.rms` と `dsp.spectrogram` が窓長 1 でも既定 hop=1 で動作し、0 以下の窓長・hop は明示的に拒否するようにしました。
 - レンズ処方の保存を一時ファイルから原子的に置き換える方式にし、書き込み失敗時も既存の `.zmx` を保持するようにしました。
+- ボリュームの NIfTI/NRRD/TIFF/NumPy 書き出しも一時ファイルから原子的に置き換え、保存途中の失敗で既存ファイルを壊さないようにしました。
 
 ## 1.2.1 — 2026-12-02
 

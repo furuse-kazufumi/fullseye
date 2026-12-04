@@ -82,11 +82,14 @@ names the path — never a partially decoded volume.
 from __future__ import annotations
 
 import os
+import tempfile
 import zipfile
 from dataclasses import dataclass, field
 from typing import Optional
 
 import numpy as np
+
+import defs_io
 
 __all__ = [
     "read_volume", "write_volume", "list_dicom_series", "VolumeMeta",
@@ -578,8 +581,39 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
         img.SetSpacing((float(sp[2]), float(sp[1]), float(sp[0])))   # -> ITK (sx, sy, sz)
         img.SetOrigin((float(o[0]), float(o[1]), float(o[2])))
         img.SetDirection(tuple(float(x) for x in d.ravel()))
+    side_suffix = {".hdr": ".img", ".mhd": ".raw", ".nhdr": ".raw"}.get(_suffix(str(path)))
     try:
-        sitk.WriteImage(img, str(path))
+        if side_suffix is None:
+            defs_io.write_file_atomic(path, lambda tmp: sitk.WriteImage(img, str(tmp)))
+        else:
+            folder = os.path.dirname(os.path.abspath(str(path)))
+            fd, tmp_main = tempfile.mkstemp(prefix=".tmp-", suffix=os.path.basename(str(path)), dir=folder)
+            os.close(fd)
+            tmp_side = os.path.splitext(tmp_main)[0] + side_suffix
+            try:
+                sitk.WriteImage(img, str(tmp_main))
+                final_side = os.path.splitext(str(path))[0] + side_suffix
+                if side_suffix == ".raw":
+                    with open(tmp_main, "rb") as fh:
+                        header = fh.read()
+                    header = header.replace(os.path.basename(tmp_side).encode("ascii"),
+                                            os.path.basename(final_side).encode("ascii"))
+                    with open(tmp_main, "wb") as fh:
+                        fh.write(header)
+                        fh.flush()
+                        os.fsync(fh.fileno())
+                for staged in (tmp_main, tmp_side):
+                    with open(staged, "r+b") as fh:
+                        fh.flush()
+                        os.fsync(fh.fileno())
+                os.replace(tmp_side, final_side)
+                os.replace(tmp_main, str(path))
+            finally:
+                for staged in (tmp_main, tmp_side):
+                    try:
+                        os.unlink(staged)
+                    except OSError:
+                        pass
     except Exception as e:
         raise _bad_write(str(path), e) from None
 
@@ -587,7 +621,7 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
 def _write_tiff(path: str, vol: np.ndarray) -> None:
     tf = _tifffile()
     try:
-        tf.imwrite(str(path), np.ascontiguousarray(vol))
+        defs_io.write_file_atomic(path, lambda tmp: tf.imwrite(str(tmp), np.ascontiguousarray(vol)))
     except Exception as e:
         raise _bad_write(str(path), e) from None
 
@@ -623,9 +657,9 @@ def write_volume(path: str, vol, meta: Optional["VolumeMeta"] = None) -> None:
     elif suf in TIFF_FORMATS:
         _write_tiff(p, v)
     elif suf == ".npy":
-        np.save(p, v)
+        defs_io.write_file_atomic(p, lambda tmp: np.save(tmp, v))
     elif suf == ".npz":
-        np.savez(p, volume=v)
+        defs_io.write_file_atomic(p, lambda tmp: np.savez(tmp, volume=v))
     elif suf in DICOM_FORMATS:
         raise ValueError("%s: DICOM series writing is out of scope for write_volume — "
                          "write NIfTI / NRRD / MetaImage instead" % p)
