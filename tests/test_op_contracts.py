@@ -48,6 +48,24 @@ def _equal(x, y) -> bool:
         return repr(x) == repr(y)
 
 
+def test_all_public_operator_names_are_unique_across_tiers():
+    """The catalog/search/MCP name space must never reintroduce a tier collision."""
+    from collections import Counter
+
+    import fullseye
+
+    rows = fullseye.list_ops(include_ledger=True, include_algo=True)
+    counts = Counter(row["name"] for row in rows)
+    collisions = {name: count for name, count in counts.items() if count > 1}
+    assert collisions == {}, collisions
+    for old in ("graph_components", "convex_hull"):
+        hits = [row for row in rows if row["name"] == old]
+        assert len(hits) == 1 and hits[0]["tier"] == "ledger", hits
+    assert {row["name"] for row in rows if row["tier"] == "z_algo"} >= {
+        "graph_component_count", "convex_hull_2d"
+    }
+
+
 #: 探針バンク(``conftest.BANKS``)が持たない in_sort。ここに載る op は下の 3 つの
 #: 契約ゲート(例外を投げない / 非有限を出さない / 決定的)を **一度も実行されない**。
 #: ★2026-09-14 実測: 901 op 中 **151 本(16.8 %)** がこの状態で、空ループを 1 周

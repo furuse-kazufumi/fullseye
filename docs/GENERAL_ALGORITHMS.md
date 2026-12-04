@@ -264,7 +264,7 @@ breadth は work-graph の difftest ゲート、敵対 findings 採否・push �
 ## P4 完遂記録 — グラフ op(2026-08-17, Opus5[1m]/ultracode, bonus)
 **グラフアルゴリズム 3 種を algo tier に追加**(候補外だがユーザー「全部進めて」+7-8h 自律に沿うボーナス)。グラフを
 入力 seq にパック(`[n, m, (u,v,w)*m]`、無向; dijkstra は src 前置 `[n, m, src, ...]`)し既存 float64 harness に載せる。
-- **op(3)**: `graph_components`(union-find・連結成分数=KIND_REDUCE 厳密整数)/ `graph_mst_weight`(Kruskal・最小
+- **op(3)**: `graph_component_count`(union-find・連結成分数=KIND_REDUCE 厳密整数)/ `graph_mst_weight`(Kruskal・最小
   全域森の総重み=KIND_REDUCE)/ `graph_dijkstra`(単一始点最短距離=**KIND_MAP**・-1.0=到達不可)。決定的 union 則 +
   (weight,index) ソート + 最小距離·最小 index の settle 順で **C==Python bit 一致**。
 - **★KIND_MAP driver を 2 段化(size-probe)**: dijkstra は出力長 n が入力長 3+3m を**超え得る**(疎グラフ)。旧 driver
@@ -357,10 +357,10 @@ Python==独立 oracle tol 0。
   - `point_in_polygon`(KIND_REDUCE): 交差数(レイキャスティング)で内外判定。整数の外積で交差を決める(除算なし)。
     oracle=**巻き数アルゴリズム**(交差数とは別手法・両者は単純多角形の厳密内外で一致)。凹多角形も正しい(notch=outside を検証)。
     **境界(辺上)の点は実装依存**と開示し holdout から除外(交差 vs 巻き数が境界で分岐しうるため)。
-  - `convex_hull`(**KIND_MAP**): Andrew の monotone chain で凸包。出力=**lex-min 頂点から CCW 順**の頂点列(共線点は除外
+  - `convex_hull_2d`(**KIND_MAP**): Andrew の monotone chain で凸包。出力=**lex-min 頂点から CCW 順**の頂点列(共線点は除外
     =strict hull・scipy と一致)。oracle=`scipy.spatial.ConvexHull` の**頂点集合**比較(順序は C-vs-Python bit 一致で別途担保)。
     退化(3 未満の distinct / 全共線)は両者 [] で fail-soft。**2000 ランダム点集合で scipy と mismatch 0**を事前実測。
-- **KIND_MAP**: convex_hull は出力 ≤ 入力長(頂点 ≤ n)だが 2 段 size-probe(上界 2n)を踏襲。
+- **KIND_MAP**: convex_hull_2d は出力 ≤ 入力長(頂点 ≤ n)だが 2 段 size-probe(上界 2n)を踏襲。
 - **honest gate 実測(3 op とも passed=True・c_verified=true・ziglang cc)**: Python==独立 oracle diff 0.0 / C==Python bit 一致 diff 0.0。
 - **work-graph op 波**: 3 幾何 op も `algo_gate` ノード化(`1 op=1 ノード`)→ `run-once` で無人 done(全 algo op 23 が gate 化)。
 - **回帰**: `tests/test_algo.py` に幾何テスト群(既知解・scipy/numpy/matplotlib/巻き数の複数独立 oracle 照合・凸性/CCW/点内包の
@@ -371,7 +371,7 @@ Python==独立 oracle tol 0。
 - **P6a(polygon_area2 / point_in_polygon、4 レンズ・102 tool uses)= findings 0**。geometry-correctness / C-safety /
   gate-honesty / integration-focus すべてゼロ(整数厳密・境界開示・2^53 域を事前実測済み)。私も最悪ケース(box 周回スパイラル
   n=1e5)で 2×面積=2.0e15 < 2^53 を実測し op==numpy==C 一致を確認済み。
-- **P6b(convex_hull、3 レンズ・85 tool uses)= 1 raw → 0 CONFIRMED**(1 REFUTED)。唯一の指摘「dedup 削除変異が difftest を
+- **P6b(convex_hull_2d、3 レンズ・85 tool uses)= 1 raw → 0 CONFIRMED**(1 REFUTED)。唯一の指摘「dedup 削除変異が difftest を
   通過」は**非欠陥**と検証で棄却: dedup は strict `<=0` monotone-chain pop + `hv<3` 後置チェックで既に保証される**防御的冗長**
   (両 backend で削除しても等価=200,000 重複多点集合で divergence 0)。検証エージェントが独立に確認=**2n size-probe はタイト
   非超過上界**(放物線入力で out_len=2n)/ **ASan+UBSan が 1104 hostile cases でクリーン**(out[] 書込 OOB なし・long long 外積
@@ -698,7 +698,7 @@ fail-soft、空/単一→0.0。等値は転倒でない(tie で左を先取り=`
   `clamp01()` を出力(二重の保険)。修正後 ≤ 3e-7。
 - `difftest.py` が gcc/cc/clang しか探さず **この環境では C ゲートが黙って skip** していた(= 上の乖離が見えなかった)。
   `algo_difftest.find_c_compiler()`(ziglang fallback)を共用。結果 dict に `compiler` を記録。
-- グラフ op の `n` が int32 上限まで無制限(`graph_components([2147483000,0])` で 17 GB 確保)→ **`n ≤ 5,000,000`**(sieve と同じ
+- グラフ op の `n` が int32 上限まで無制限(`graph_component_count([2147483000,0])` で 17 GB 確保)→ **`n ≤ 5,000,000`**(sieve と同じ
   明示上限)、`m ≤ 2147483000`、Python/C とも。
 - 端点を `(int)` キャストしてから範囲検査(float→int overflow UB、UBSan トラップ)→ 生の double で範囲・整数性を先に検査。
   UBSan トラップ 3 → 0、39/39 ビット一致。

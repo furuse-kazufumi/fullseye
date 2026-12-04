@@ -284,7 +284,7 @@ difftest gate 負責,對抗性 findings 的採納與 push 是工作階段內的�
 **為 algo tier 新增 3 種圖演算法**(不在候選之內,但順應使用者「全部推進」+ 7-8h 自律的方針作為 bonus)。
 將圖打包進輸入 seq(`[n, m, (u,v,w)*m]`,無向;dijkstra 會在前面加上 src 前綴 `[n, m, src, ...]`),
 搭載既有的 float64 harness。
-- **op(3 個)**:`graph_components`(union-find · 連通分量數 = KIND_REDUCE 嚴格整數) /
+- **op(3 個)**:`graph_component_count`(union-find · 連通分量數 = KIND_REDUCE 嚴格整數) /
   `graph_mst_weight`(Kruskal · 最小生成森林總權重 = KIND_REDUCE) / `graph_dijkstra`(單源最短距離 =
   **KIND_MAP** · -1.0 = 不可達)。用確定性的 union 規則 + (weight, index) 排序 + 最小距離 · 最小
   index 的 settle 順序,實現 **C==Python 逐位元一致**。
@@ -404,11 +404,11 @@ seq,用**整數座標**(各 [-100000, 100000])使全部方向判定/鞋帶和都
     除法)。oracle=**卷繞數演算法**(與交點數不同的方法,兩者在簡單多邊形的嚴格內外判定上一致)。
     對凹多邊形也正確(已驗證 notch=outside)。**邊界(邊上)的點視為實作相關**,故已從 holdout 中
     排除(因交點數與卷繞數在邊界處可能分歧,已揭露)。
-  - `convex_hull`(**KIND_MAP**):用 Andrew 的 monotone chain 求凸包。輸出為**從字典序最小頂點開始的
+  - `convex_hull_2d`(**KIND_MAP**):用 Andrew 的 monotone chain 求凸包。輸出為**從字典序最小頂點開始的
     CCW 順序**頂點列表(共線點被排除 = strict hull · 與 scipy 一致)。oracle=`scipy.spatial.ConvexHull`
     的**頂點集合**比較(順序另由 C-vs-Python 逐位元一致來保證)。退化情形(distinct 點數不足 3 / 全部
     共線)兩者均回傳 [] 做 fail-soft。已提前用**2000 組隨機點集**實測與 scipy 的不一致數為 0。
-- **KIND_MAP**:convex_hull 的輸出 ≤ 輸入長度(頂點數 ≤ n),但仍沿用兩段式 size-probe(上界 2n)。
+- **KIND_MAP**:convex_hull_2d 的輸出 ≤ 輸入長度(頂點數 ≤ n),但仍沿用兩段式 size-probe(上界 2n)。
 - **honest gate 實測(3 個 op 均 passed=True · c_verified=true · ziglang cc)**:Python==獨立 oracle
   diff 0.0 / C==Python 逐位元一致 diff 0.0。
 - **work-graph op 波**:3 個幾何 op 也做成 `algo_gate` 節點(`1 op = 1 節點`)→ 用 `run-once` 實現
@@ -424,7 +424,7 @@ seq,用**整數座標**(各 [-100000, 100000])使全部方向判定/鞋帶和都
   correctness / C-safety / gate-honesty / integration-focus 全部為零(整數嚴格 · 邊界已揭露 · 2^53
   域已事先實測)。我也已用最壞情形(箱形繞行螺旋 n=1e5)實測 2×面積=2.0e15 < 2^53,確認 op==numpy==C
   一致。
-- **P6b(convex_hull,3 個視角 · 85 次工具呼叫)= 1 項原始 → 0 項 CONFIRMED**(1 項 REFUTED)。唯一的
+- **P6b(convex_hull_2d,3 個視角 · 85 次工具呼叫)= 1 項原始 → 0 項 CONFIRMED**(1 項 REFUTED)。唯一的
   指摘「刪除 dedup 的變異體能通過 difftest」經驗證被**駁回為非缺陷**:去重本來就已由 strict `<=0` 的
   monotone-chain pop 以及 `hv<3` 的後置檢查保證,是**防禦性冗餘**(兩個 backend 即使都刪除去重效果也
   等價,在 200,000 個重複多點集合上分歧數為 0)。驗證代理獨立確認了**2n 的 size-probe 是緊湊不
@@ -862,7 +862,7 @@ gate-honesty)/ refuted 0**。驗證代理在隔離 worktree 中完整重現,並�
 - `difftest.py` 只尋找 gcc/cc/clang,導致**在本環境下 C gate 被靜默 skip**(因此上述偏差一直未被
   發現)。改為共用 `algo_difftest.find_c_compiler()`(帶 ziglang fallback)。結果字典中新增記錄
   `compiler`。
-- 圖 op 的 `n` 在 int32 上限內不受限制(`graph_components([2147483000,0])` 會配置 17 GB)→ 改為
+- 圖 op 的 `n` 在 int32 上限內不受限制(`graph_component_count([2147483000,0])` 會配置 17 GB)→ 改為
   **`n ≤ 5,000,000`**(與 sieve 相同的明確上限),`m ≤ 2147483000`,Python/C 均如此。
 - 曾先將端點 `(int)` cast 後才做範圍檢查(float→int 溢位 UB,會被 UBSan trap)→ 改為先用原始
   double 檢查範圍與整數性。UBSan trap 從 3 處降為 0,39/39 位元一致。

@@ -55,6 +55,7 @@ P17 maximum subarray sum (Kadane's reset scan; empty allowed so the result is >=
 from __future__ import annotations
 
 import operator
+import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -939,7 +940,7 @@ double lcs_length(const double* a, int n_in) {
 # --------------------------------------------------------------------------- #
 # P4 — graph ops. A graph is packed into the input seq: a = [n, m, edge triples...]
 # where n = node count (0..n-1), m = edge count, then m * (u, v, w) = (endpoint,
-# endpoint, weight); undirected. graph_components counts connected components
+# endpoint, weight); undirected. graph_component_count counts connected components
 # (KIND_REDUCE, exact integer). graph_mst_weight = total minimum-spanning-forest
 # weight (KIND_REDUCE; sums edge weights, so tol like the numeric ops). graph_dijkstra
 # packs a source too — a = [n, m, src, edges...] — and returns the length-n shortest-
@@ -948,7 +949,7 @@ double lcs_length(const double* a, int n_in) {
 # Domain guards (2026-09-03 review), identical in Python and C:
 #   * n is an INTEGER in [1, 5,000,000] — the same explicit, disclosed cap as
 #     sieve_primes. n bounds the parent/dist arrays, and the old 2^31 bound let
-#     graph_components([2147483000, 0]) try to allocate ~17 GB (Python) / 8 GB (C).
+#     graph_component_count([2147483000, 0]) try to allocate ~17 GB (Python) / 8 GB (C).
 #   * m is an integer in [0, 2147483000] and the edge list must not be truncated.
 #   * every endpoint (and src) is checked on the RAW double — range first, then
 #     integrality — BEFORE any int()/(int) cast: 3e9 / 1e300 are float-cast-overflow UB
@@ -959,7 +960,7 @@ double lcs_length(const double* a, int n_in) {
 # bit-for-bit; the independent oracle is scipy.sparse.csgraph. See
 # docs/GENERAL_ALGORITHMS.md P4.
 # --------------------------------------------------------------------------- #
-_PY_GRAPH_COMPONENTS = '''\
+_PY_GRAPH_COMPONENT_COUNT = '''\
 def run(a):
     """Number of connected components of an undirected graph a = [n, m, (u,v,w)*m].
 
@@ -1011,13 +1012,13 @@ def run(a):
     return float(c)
 '''
 
-_C_GRAPH_COMPONENTS = '''\
+_C_GRAPH_COMPONENT_COUNT = '''\
 /* Connected-component count of an undirected graph a = [n, m, (u,v,w)*m] (union-find). */
 static int _uf_find(int* parent, int x) {
     while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
     return x;
 }
-double graph_components(const double* a, int n_in) {
+double graph_component_count(const double* a, int n_in) {
     if (n_in < 2) return 0.0;
     double nd = a[0], md = a[1];
     if (!(nd >= 1.0 && nd <= 5000000.0 && nd == (double)(int)nd)) return 0.0;   /* node cap (as sieve) */
@@ -1041,6 +1042,10 @@ double graph_components(const double* a, int n_in) {
     for (int x = 0; x < n; x++) if (_uf_find(parent, x) == x) c++;
     free(parent);
     return (double)c;
+}
+/* Deprecated compatibility alias: use graph_component_count. */
+double graph_components(const double* a, int n_in) {
+    return graph_component_count(a, n_in);
 }
 '''
 
@@ -1663,7 +1668,7 @@ double point_in_polygon(const double* a, int n_in) {
 '''
 
 
-_PY_CONVEX_HULL = '''\
+_PY_CONVEX_HULL_2D = '''\
 def run(a):
     """Convex hull of a 2-D integer point set (Andrew's monotone chain). Input packs the points:
     a = [n, x0, y0, x1, y1, ..., x_{n-1}, y_{n-1}] (n points). Returns the hull vertices as
@@ -1714,7 +1719,7 @@ def run(a):
     return res
 '''
 
-_C_CONVEX_HULL = '''\
+_C_CONVEX_HULL_2D = '''\
 /* Convex hull of a 2-D integer point set (Andrew's monotone chain). a = [n, x0,y0,...]; writes the
  * hull vertices [hx,hy,...] CCW from the lex-min vertex to `out` and returns the count (2 per vertex).
  * Collinear edge points excluded. Fail-soft 0 on malformed / out-of-domain / degenerate. Integer
@@ -1730,7 +1735,7 @@ static int _hull_cmp(const void* pa, const void* pb) {
 static long long _hull_cross(_HullPt o, _HullPt p, _HullPt q) {
     return (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
 }
-int convex_hull(const double* a, int n_in, double* out) {
+int convex_hull_2d(const double* a, int n_in, double* out) {
     if (n_in < 1) return 0;
     double nd = a[0];
     if (!(nd >= 3.0 && nd <= 100000.0 && nd == (double)(long long)nd)) return 0;
@@ -1770,6 +1775,10 @@ int convex_hull(const double* a, int n_in, double* out) {
     for (int i = 0; i < hv; i++) { out[2 * i] = (double)h[i].x; out[2 * i + 1] = (double)h[i].y; }
     free(pts); free(h);
     return 2 * hv;
+}
+/* Deprecated compatibility alias: use convex_hull_2d. */
+int convex_hull(const double* a, int n_in, double* out) {
+    return convex_hull_2d(a, n_in, out);
 }
 '''
 
@@ -2942,8 +2951,8 @@ ALGO_REGISTRY: list[AlgoOp] = [
            _PY_LCS_LENGTH, _C_LCS_LENGTH,
            "Longest-common-subsequence length of two strings [na, A(na), B] (two-row DP).",
            "longest common subsequence; two-row dynamic programming"),
-    AlgoOp("graph_components", "graph", SEQ, SCALAR, KIND_REDUCE, "graph_components",
-           _PY_GRAPH_COMPONENTS, _C_GRAPH_COMPONENTS,
+    AlgoOp("graph_component_count", "graph", SEQ, SCALAR, KIND_REDUCE, "graph_component_count",
+           _PY_GRAPH_COMPONENT_COUNT, _C_GRAPH_COMPONENT_COUNT,
            "Connected-component count of an undirected graph [n, m, (u,v,w)*m] (union-find).",
            "union-find (path halving); connected components"),
     AlgoOp("graph_mst_weight", "graph", SEQ, SCALAR, KIND_REDUCE, "graph_mst_weight",
@@ -2988,8 +2997,8 @@ ALGO_REGISTRY: list[AlgoOp] = [
            "Point-in-polygon test of [px, py, n, x0,y0,...] by crossing number "
            "(ray casting; 1.0 inside / 0.0 outside; integer coordinates).",
            "crossing-number / ray-casting point-in-polygon (integer cross products)"),
-    AlgoOp("convex_hull", "geometry", SEQ, SEQ, KIND_MAP, "convex_hull",
-           _PY_CONVEX_HULL, _C_CONVEX_HULL,
+    AlgoOp("convex_hull_2d", "geometry", SEQ, SEQ, KIND_MAP, "convex_hull_2d",
+           _PY_CONVEX_HULL_2D, _C_CONVEX_HULL_2D,
            "Convex hull of a 2-D integer point set [n, x0,y0,...] by Andrew's monotone "
            "chain -> hull vertices CCW from the lex-min vertex (variable-length seq -> seq).",
            "Andrew's monotone-chain convex hull (integer orientation cross products)"),
@@ -3080,7 +3089,37 @@ ALGO_REGISTRY: list[AlgoOp] = [
            "Manacher's algorithm (e-maxx d1/d2) for the longest palindromic substring length; O(n)"),
 ]
 
-ALGO_BY_NAME: dict[str, AlgoOp] = {op.name: op for op in ALGO_REGISTRY}
+_DEPRECATED_ALGO_NAMES: dict[str, str] = {
+    "graph_components": "graph_component_count",
+    "convex_hull": "convex_hull_2d",
+}
+
+
+def _canonical_algo_name(name: str) -> str:
+    """Resolve a renamed general algorithm and warn at the direct-module boundary."""
+    target = _DEPRECATED_ALGO_NAMES.get(name)
+    if target is not None:
+        warnings.warn(
+            "algo.%s is deprecated; use algo.%s instead; the old name will be removed in Fullseye 1.4.0"
+            % (name, target),
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        return target
+    return name
+
+
+class _AlgoByName(dict[str, AlgoOp]):
+    """Canonical AlgoOp mapping with warning-emitting legacy lookups."""
+
+    def __getitem__(self, name: str) -> AlgoOp:
+        return super().__getitem__(_canonical_algo_name(name))
+
+    def get(self, name: str, default=None):
+        return super().get(_canonical_algo_name(name), default)
+
+
+ALGO_BY_NAME: dict[str, AlgoOp] = _AlgoByName({op.name: op for op in ALGO_REGISTRY})
 
 # Compiled reference callables, cached (compiled from the very source string the
 # codegen also emits, so oracle and artifact cannot drift).

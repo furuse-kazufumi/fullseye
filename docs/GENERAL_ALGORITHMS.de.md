@@ -350,7 +350,7 @@ Bild-Pipeline eingefügt).
 gemäß Nutzerwunsch „alles vorantreiben" + 7-8h Autonomie). Graphen werden in eine Eingabe-seq gepackt
 (`[n, m, (u,v,w)*m]`, ungerichtet; bei dijkstra wird src vorangestellt: `[n, m, src, ...]`) und laufen so auf
 dem bestehenden Float64-Harness.
-- **op (3)**: `graph_components` (Union-Find · Anzahl der Zusammenhangskomponenten = KIND_REDUCE, exakte
+- **op (3)**: `graph_component_count` (Union-Find · Anzahl der Zusammenhangskomponenten = KIND_REDUCE, exakte
   Ganzzahl) / `graph_mst_weight` (Kruskal · Gesamtgewicht eines minimalen Spannwaldes = KIND_REDUCE) /
   `graph_dijkstra` (kürzeste Distanzen von einer Startquelle = **KIND_MAP** · -1.0 = nicht erreichbar).
   Deterministische Union-Regel + Sortierung nach (Gewicht,Index) + Settle-Reihenfolge nach minimaler
@@ -497,13 +497,13 @@ Oracle Toleranz 0.
     exakt in Innen/Außen überein). Auch bei konkaven Polygonen korrekt (Kerbe=außen wird verifiziert).
     **Punkte auf dem Rand sind implementierungsabhängig**, dies wird offengelegt und aus dem Holdout
     ausgeschlossen (da Schnittzahl vs. Umlaufzahl am Rand divergieren können).
-  - `convex_hull` (**KIND_MAP**): konvexe Hülle über Andrews Monotone-Chain. Ausgabe = **Eckenfolge im
+  - `convex_hull_2d` (**KIND_MAP**): konvexe Hülle über Andrews Monotone-Chain. Ausgabe = **Eckenfolge im
     Gegenuhrzeigersinn ab dem lexikografisch kleinsten Punkt** (kollineare Punkte werden ausgeschlossen =
     Strict Hull, konsistent mit scipy). Oracle = Vergleich der **Eckpunktmenge** von
     `scipy.spatial.ConvexHull` (die Reihenfolge wird separat über C-vs-Python-Bit-Übereinstimmung
     abgesichert). Bei Entartung (weniger als 3 verschiedene Punkte / alle kollinear) liefern beide Seiten
     fail-soft []. **Vorab real gemessen: 0 Abweichungen zu scipy bei 2000 zufälligen Punktmengen**.
-- **KIND_MAP**: Bei convex_hull ist die Ausgabe ≤ Eingabelänge (Eckpunkte ≤ n), dennoch wird die
+- **KIND_MAP**: Bei convex_hull_2d ist die Ausgabe ≤ Eingabelänge (Eckpunkte ≤ n), dennoch wird die
   zweistufige Size-Probe (Obergrenze 2n) beibehalten.
 - **Reale Messung des Honest Gate (alle 3 op passed=True · c_verified=true · ziglang cc)**: Python==
   unabhängiges Oracle Diff 0,0 / C==Python bitgenau Diff 0,0.
@@ -521,7 +521,7 @@ Kompilierung/Ausführung/Stresstest reproduziert):
   Korrektheit / C-Sicherheit / Gate-Ehrlichkeit / Integration-Fokus allesamt null (Ganzzahl-Exaktheit,
   offengelegte Randfälle und vorab vermessener 2^53-Bereich). Auch ich habe im schlimmsten Fall (kastenförmig
   umlaufende Spirale n=1e5) real gemessen 2×Fläche=2,0e15 < 2^53, mit op==numpy==C übereinstimmend bestätigt.
-- **P6b (convex_hull, 3 Linsen · 85 Tool-Aufrufe) = 1 Rohbefund → 0 CONFIRMED** (1 REFUTED). Der einzige
+- **P6b (convex_hull_2d, 3 Linsen · 85 Tool-Aufrufe) = 1 Rohbefund → 0 CONFIRMED** (1 REFUTED). Der einzige
   Hinweis „ein Mutant, der die Dedup entfernt, besteht difftest" wurde durch Verifikation als **kein Mangel**
   verworfen: Die Dedup ist bereits durch das strikte `<=0`-Monotone-Chain-Pop + die nachgelagerte
   `hv<3`-Prüfung als **defensive Redundanz** garantiert (in beiden Backends liefert Entfernen dasselbe
@@ -1071,7 +1071,7 @@ automatische SESSION_SUMMARY). Korrektheit/Integration 0 (die op ist korrekt):
 - `difftest.py` suchte nur nach gcc/cc/clang, sodass **das C-Gate in dieser Umgebung stillschweigend
   übersprungen wurde** (= die obige Abweichung blieb unsichtbar). `algo_difftest.find_c_compiler()`
   (ziglang-Fallback) wird nun gemeinsam genutzt. Das Ergebnis-Dict vermerkt jetzt `compiler`.
-- Das `n` bei Graph-op war bis zur int32-Obergrenze unbegrenzt (`graph_components([2147483000,0])`
+- Das `n` bei Graph-op war bis zur int32-Obergrenze unbegrenzt (`graph_component_count([2147483000,0])`
   allokierte 17 GB) → **`n ≤ 5.000.000`** (dieselbe explizite Obergrenze wie bei sieve), `m ≤ 2147483000`,
   sowohl in Python als auch in C.
 - Endpunkte wurden vor der Bereichsprüfung nach `(int)` gecastet (Float→Int-Overflow-UB, UBSan-Trap) →

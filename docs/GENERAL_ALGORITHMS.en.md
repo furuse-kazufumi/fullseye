@@ -331,7 +331,7 @@ ops are a separate compute model of seq/scalar, so **read-only** (can't be put i
 **Added 3 graph algorithms to the algo tier** (out of the candidate set but a bonus in line with the user's
 "proceed with all of it" + 7-8h of autonomy). Pack the graph into an input seq (`[n, m, (u,v,w)*m]`,
 undirected; dijkstra prefixes src as `[n, m, src, ...]`) to ride the existing float64 harness.
-- **op (3)**: `graph_components` (union-find, the number of connected components = KIND_REDUCE, exact
+- **op (3)**: `graph_component_count` (union-find, the number of connected components = KIND_REDUCE, exact
   integer) / `graph_mst_weight` (Kruskal, the total weight of the minimum spanning forest = KIND_REDUCE) /
   `graph_dijkstra` (single-source shortest distances = **KIND_MAP**, -1.0 = unreachable). A deterministic
   union rule + a (weight,index) sort + a settle order of min-distance·min-index make **C == Python bit
@@ -465,12 +465,12 @@ floating-point division at all) = C bit match, and Python == an independent orac
     polygon too (verified notch = outside). Discloses that **a point on the boundary (on an edge) is
     implementation-dependent** and excludes it from the holdout (crossing vs winding can diverge on the
     boundary).
-  - `convex_hull` (**KIND_MAP**): a convex hull by Andrew's monotone chain. Output = the vertex list **CCW from
+  - `convex_hull_2d` (**KIND_MAP**): a convex hull by Andrew's monotone chain. Output = the vertex list **CCW from
     the lex-min vertex** (collinear points excluded = a strict hull, agreeing with scipy). oracle = a comparison
     of the **vertex set** of `scipy.spatial.ConvexHull` (the order is separately guaranteed by the C-vs-Python
     bit match). Degenerate (fewer than 3 distinct / all collinear) is fail-soft with [] for both. **Measured 0
     mismatches vs scipy on 2000 random point sets** beforehand.
-- **KIND_MAP**: convex_hull's output ≤ input length (vertices ≤ n) but follows the two-stage size-probe (upper
+- **KIND_MAP**: convex_hull_2d's output ≤ input length (vertices ≤ n) but follows the two-stage size-probe (upper
   bound 2n).
 - **honest gate measured (all 3 ops passed=True, c_verified=true, ziglang cc)**: Python == the independent
   oracle diff 0.0 / C == Python bit match diff 0.0.
@@ -488,7 +488,7 @@ via real compile/run/stress):
   C-safety / gate-honesty / integration-focus all zero (integer-exact, boundary disclosed, the 2^53 domain
   measured beforehand). I too measured on the worst case (a box-circling spiral n=1e5) that 2× area = 2.0e15 <
   2^53 and confirmed op==numpy==C agree.
-- **P6b (convex_hull, 3 lenses, 85 tool uses) = 1 raw → 0 CONFIRMED** (1 REFUTED). The sole finding "a
+- **P6b (convex_hull_2d, 3 lenses, 85 tool uses) = 1 raw → 0 CONFIRMED** (1 REFUTED). The sole finding "a
   dedup-removal mutant passes difftest" was rejected on verification as **a non-defect**: dedup is
   **defensive redundancy** already guaranteed by the strict `<=0` monotone-chain pop + the `hv<3` post-check
   (removing it in either backend is equivalent = 0 divergence on a 200,000-duplicate point set). The
@@ -938,7 +938,7 @@ correct):
 - `difftest.py` looked only for gcc/cc/clang, so **the C gate silently skipped in this environment** (= the divergence
   above was invisible). Shared `algo_difftest.find_c_compiler()` (ziglang fallback). Records `compiler` in the result
   dict.
-- graph ops' `n` was unbounded up to the int32 limit (`graph_components([2147483000,0])` allocates 17 GB) → **`n ≤
+- graph ops' `n` was unbounded up to the int32 limit (`graph_component_count([2147483000,0])` allocates 17 GB) → **`n ≤
   5,000,000`** (the same explicit limit as sieve), `m ≤ 2147483000`, both Python/C.
 - endpoints were `(int)`-cast before the range check (float→int overflow UB, a UBSan trap) → check the range/integrality
   on the raw double first. UBSan traps 3 → 0, 39/39 bit match.

@@ -7,6 +7,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.2（案）
 
+- 汎用アルゴリズムの `graph_components` は `graph_component_count`、`convex_hull` は `convex_hull_2d` に改名しました。公開カタログ・検索・MCPでは旧名はそれぞれ台帳の op だけを指し、`algo` を直接呼ぶ旧名は新名へ委譲して `DeprecationWarning` を出します。旧名は 1.4.0 で削除予定です。
 - トップページから PoC の事例を見られるようにしました。ViEW2026 のページは発表の時点で凍結し、その後の事例は別の一覧に載せます。
 - MCP pipeline の resource-limit 失敗時に、中間ハンドルを残したり既存の live handle を追い出したりしないようにしました。
 - MCP task 作成で入力ハンドルの保存に失敗した場合、TaskStore に未公開の task や試行状態を残さないようにしました。
