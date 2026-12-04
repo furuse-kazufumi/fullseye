@@ -83,7 +83,7 @@ def test_atomic_writer_keeps_existing_file_when_staging_fails(tmp_path):
         raise OSError("simulated disk full")
 
     with pytest.raises(OSError, match="simulated disk full"):
-        defs_io.write_file_atomic(target, fail_writer)
+        defs_io.atomic_write(target, fail_writer)
     assert target.read_bytes() == before
 
 

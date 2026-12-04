@@ -33,7 +33,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 import studio_editops_qt as eq
 import studio_keymap as km
-from studio_io import atomic_write
+from defs_io import atomic_write
 import studio_settings
 
 _K = QtCore.Qt

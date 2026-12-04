@@ -16,7 +16,7 @@ import imgio
 import studio
 import studio_batch
 import studio_display
-import studio_io
+import defs_io
 import studio_layout
 import studio_params_model as params
 import studio_pyedit_values as values
@@ -26,14 +26,14 @@ import studio_roundtrip
 def test_export_text_keeps_old_file_when_replace_fails(tmp_path, monkeypatch):
     target = tmp_path / "export.py"
     target.write_text("KEEP_ME = True\n", encoding="utf-8")
-    real_replace = studio_io.os.replace
+    real_replace = defs_io.os.replace
 
     def fail_replace(source, destination):
         if Path(destination).resolve() == target.resolve():
             raise OSError("simulated disk full")
         return real_replace(source, destination)
 
-    monkeypatch.setattr(studio_io.os, "replace", fail_replace)
+    monkeypatch.setattr(defs_io.os, "replace", fail_replace)
     with pytest.raises(OSError, match="simulated disk full"):
         studio._atomic_write_text(str(target), "replacement\n")
     assert target.read_text(encoding="utf-8") == "KEEP_ME = True\n"
@@ -65,14 +65,14 @@ def test_batch_summary_keeps_old_file_when_replace_fails(tmp_path, monkeypatch):
     summary = output_dir / "summary.csv"; summary.write_bytes(b"OLD SUMMARY\n")
     plan = studio_batch.BatchPlan([source], output_dir, "skip", folder=tmp_path,
                                   what_to_save={"final_image": False, "numeric_csv": True})
-    real_replace = studio_io.os.replace
+    real_replace = defs_io.os.replace
 
     def fail_replace(src, dst):
         if Path(dst).resolve() == summary.resolve():
             raise OSError("simulated disk full")
         return real_replace(src, dst)
 
-    monkeypatch.setattr(studio_io.os, "replace", fail_replace)
+    monkeypatch.setattr(defs_io.os, "replace", fail_replace)
     with pytest.raises(OSError, match="simulated disk full"):
         studio_batch.run_batch(plan, lambda _path: {"numeric": {"score": 1}},
                                should_stop=lambda: False, on_progress=lambda *_: None)

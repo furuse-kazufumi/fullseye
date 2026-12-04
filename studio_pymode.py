@@ -50,7 +50,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 import studio_program as sp
 import studio_settings
 import studio_program_i18n as spi
-from studio_io import atomic_write
+from defs_io import atomic_write
 
 MODE_PYTHON = "python"
 MODE_PIPELINE = "pipeline"

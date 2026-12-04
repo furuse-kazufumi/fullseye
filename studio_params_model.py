@@ -44,7 +44,7 @@ from typing import Any
 import safe_xml
 from fullseye import parambundle
 from fullseye.parambundle import ParamBundle, ParamError, ParamFileError, Quantity
-from studio_io import atomic_write
+from defs_io import atomic_write
 
 __all__ = [
     "ParamsModel", "Outcome", "Column", "Row", "Node", "FileStamp", "EditRefused",

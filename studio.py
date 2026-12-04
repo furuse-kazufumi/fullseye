@@ -44,7 +44,7 @@ import studio_display
 import studio_layout
 import studio_project
 import studio_settings
-from studio_io import atomic_write
+from defs_io import atomic_write
 
 
 # --------------------------------------------------------------------------- #

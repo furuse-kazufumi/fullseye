@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 import imgio
-from studio_io import atomic_write
+from defs_io import atomic_write
 
 
 _MODES = {"auto_each", "shared", "manual"}

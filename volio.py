@@ -584,7 +584,7 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
     side_suffix = {".hdr": ".img", ".mhd": ".raw", ".nhdr": ".raw"}.get(_suffix(str(path)))
     try:
         if side_suffix is None:
-            defs_io.write_file_atomic(path, lambda tmp: sitk.WriteImage(img, str(tmp)))
+            defs_io.atomic_write(path, lambda tmp: sitk.WriteImage(img, str(tmp)))
         else:
             folder = os.path.dirname(os.path.abspath(str(path)))
             fd, tmp_main = tempfile.mkstemp(prefix=".tmp-", suffix=os.path.basename(str(path)), dir=folder)
@@ -621,7 +621,7 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
 def _write_tiff(path: str, vol: np.ndarray) -> None:
     tf = _tifffile()
     try:
-        defs_io.write_file_atomic(path, lambda tmp: tf.imwrite(str(tmp), np.ascontiguousarray(vol)))
+        defs_io.atomic_write(path, lambda tmp: tf.imwrite(str(tmp), np.ascontiguousarray(vol)))
     except Exception as e:
         raise _bad_write(str(path), e) from None
 
@@ -657,9 +657,9 @@ def write_volume(path: str, vol, meta: Optional["VolumeMeta"] = None) -> None:
     elif suf in TIFF_FORMATS:
         _write_tiff(p, v)
     elif suf == ".npy":
-        defs_io.write_file_atomic(p, lambda tmp: np.save(tmp, v))
+        defs_io.atomic_write(p, lambda tmp: np.save(tmp, v))
     elif suf == ".npz":
-        defs_io.write_file_atomic(p, lambda tmp: np.savez(tmp, volume=v))
+        defs_io.atomic_write(p, lambda tmp: np.savez(tmp, volume=v))
     elif suf in DICOM_FORMATS:
         raise ValueError("%s: DICOM series writing is out of scope for write_volume — "
                          "write NIfTI / NRRD / MetaImage instead" % p)

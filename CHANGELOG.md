@@ -5,7 +5,7 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## Unreleased
+## 1.2.2（案）
 
 - MCP の `import_json` は、埋め込み JSON の重複キーを曖昧に解釈せず入力エラーとして断る。
 - MCP の `import_json` は、contour の入れ子配列を含む復号後の非有限値を取り込まない。
@@ -26,11 +26,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Watch のタイムアウトや停止不能時も、式が変更した環境変数と作業フォルダを復元します。
 - Program の先頭空行を含む選択実行で、エラー行をエディタの行番号どおりに表示します。
 - 数値境界値: `radial_periodogram`・点群フィルタ・セグメンテーション分類は NaN/±inf を明確なエラーで拒否し、`learn_ndim_norm` は1サンプルの共分散も拒否するようにした。
-### 初回利用者の停止点を解消（X4）
+### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。
 - `examples/quickstart.py` は `__file__` から checkout 専用スクリプトを探し、wheel ではその段を理由つきでスキップして API 部分を成功終了する。CLI/API の `cannot read` も、存在しないパス・権限・形式不正を分けて次の手を示す。
 - Studio は Qt のフォントディレクトリ警告を「システムフォントで続行」と一行にまとめ、`uint8` の自動変換警告には `on_error='raise'` の完全な呼び出し例を含める。README / INSTALL / 入門 / Studio ガイドに 1.2.1 wheel と依存・`all-cpu` / `all` の実測容量、PowerShell の確実な実行方法を追記した。
+- Studio、レンズ処方、ボリューム、CLI の保存処理は共通の原子的な書き込み経路を使い、途中で失敗しても既存ファイルを残すようにした。
 - CT の明示角度列で終端 360° を始端と重複視野として受け入れ、再構成密度を二重に積分する問題を、360°を超える列の明示的なエラーに修正しました。
 - helical CT が明示角度を無視して `n_views` から別の角度・テーブル位置を生成する問題を修正しました。`turns` との併用は明示的に拒否します。
 - `volume_downsample` が小数の factor を整数へ切り捨てて元の volume を返す問題を修正し、整数値でない factor を明示的に拒否します。

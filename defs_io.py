@@ -191,59 +191,44 @@ def to_jsonable(v, where: str = "$") -> Any:
     raise DefinitionError("%s: a %s cannot be written to a definition file" % (where, type(v).__name__))
 
 
-def write_file_atomic(path: str, writer: Callable[[str], None]) -> None:
-    """Write a path through a same-directory temporary file and ``os.replace``.
+def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, suffix: str | None = None):
+    """原子的に保存する唯一の共通入口 / The shared atomic-write primitive.
 
-    The callback receives the temporary path and must close its output before
-    returning.  The temporary file is flushed and fsynced before replacement,
-    so a failed write leaves an existing destination untouched.
+    ``writer`` は同じフォルダの一時パスへ書き込み、閉じてから戻る。
+    The temporary file is fsynced before ``os.replace``; a writer, fsync, or
+    replace failure removes only the temporary file and leaves the old target
+    untouched.  A top-level symlink is resolved so the link itself remains.
     """
-    path = os.fspath(path)
-    folder = os.path.dirname(os.path.abspath(path))
-    suffix = os.path.basename(path)
-    fd, tmp = tempfile.mkstemp(prefix=".tmp-", suffix=suffix, dir=folder)
+    requested = os.fspath(path)
+    target = os.path.realpath(requested)
+    folder = os.path.dirname(target)
+    temp_suffix = suffix if suffix is not None else (os.path.splitext(target)[1] or ".tmp")
+    fd, temporary = tempfile.mkstemp(prefix=".fullseye-write-", suffix=temp_suffix, dir=folder)
+    os.close(fd)
     try:
-        os.close(fd)
-        writer(tmp)
-        with open(tmp, "r+b") as fh:
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        writer(temporary)
+        with open(temporary, "r+b") as handle:
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, target)
     except BaseException:
         try:
-            os.unlink(tmp)
+            os.unlink(temporary)
         except OSError:
             pass
         raise
-
-
-def write_bytes_atomic(path: str, data: bytes) -> None:
-    """Write bytes atomically beside *path* and preserve any old destination."""
-    payload = bytes(data)
-
-    def _write(tmp):
-        with open(tmp, "wb") as fh:
-            fh.write(payload)
-
-    write_file_atomic(path, _write)
+    return requested
 
 
 def write_json_atomic(path: str, d: dict) -> None:
     """*d* を JSON で原子的に書く(同じ場所の一時ファイル → ``os.replace``)。"""
-    path = os.fspath(path)
     body = json.dumps(to_jsonable(d), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-    folder = os.path.dirname(os.path.abspath(path))
-    fd, tmp = tempfile.mkstemp(prefix=".tmp-", suffix=".json", dir=folder)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+
+    def _write(tmp):
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(body)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+
+    atomic_write(path, _write, suffix=".json")
 
 
 def read_json(path: str) -> dict:

@@ -38,7 +38,7 @@ import weakref
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Sequence
 
-from studio_io import atomic_write
+from defs_io import atomic_write
 
 import numpy as np
 

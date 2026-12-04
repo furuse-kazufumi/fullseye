@@ -10,7 +10,7 @@ from typing import Callable, Iterable
 
 import numpy as np
 
-from studio_io import atomic_write
+from defs_io import atomic_write
 
 
 _POLICIES = {"skip", "overwrite", "suffix"}

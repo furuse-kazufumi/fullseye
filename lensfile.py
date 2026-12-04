@@ -160,6 +160,11 @@ INF = float("inf")
 
 __all__ = ["ZMX_EXAMPLE", "lens_file_read", "lens_file_system", "lens_file_write", "lens_file_report"]
 
+
+def _write_bytes(path, data):
+    with open(path, "wb") as handle:
+        handle.write(data)
+
 #: Length of one file unit in millimetres.
 _UNITS = {"MM": 1.0, "CM": 10.0, "IN": 25.4, "INCH": 25.4, "METER": 1000.0, "M": 1000.0}
 
@@ -2068,7 +2073,7 @@ def _write_multi(p, sysd, path, encoding, op):
     text = "\n".join(lines) + "\n"
     if path is not None:
         data = text.encode("utf-16") if encoding == "utf-16" else text.encode("ascii", errors="strict")
-        defs_io.write_bytes_atomic(path, data)
+        defs_io.atomic_write(path, lambda tmp: _write_bytes(tmp, data))
     return {"text": text, "path": path, "n_surfaces": len(surfs0), "encoding": encoding,
             "dropped_solves": dropped, "n_configurations": n,
             "rows": {kw: len(v) for kw, v in rows.items()}}
@@ -2230,7 +2235,7 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
     text = "\n".join(lines) + "\n"
     if path is not None:
         data = text.encode("utf-16") if encoding == "utf-16" else text.encode("ascii", errors="strict")
-        defs_io.write_bytes_atomic(path, data)
+        defs_io.atomic_write(path, lambda tmp: _write_bytes(tmp, data))
     return {"text": text, "path": path, "n_surfaces": len(surfs), "encoding": encoding, "dropped_solves": dropped}
 
 
