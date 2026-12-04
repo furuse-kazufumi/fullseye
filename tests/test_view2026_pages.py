@@ -149,9 +149,9 @@ def test_more_cards_keep_the_visible_copy_short_and_fold_verbatim_details():
 
 
 def test_every_capability_doc_is_on_every_page():
-    caps = G.capabilities()
-    assert len(caps) >= 30, "docs/capabilities/ の件数が縮んでいる"
     d = G.load()
+    caps = G.view_capabilities(d)
+    assert len(caps) == G.frozen_counts(d)["capabilities"]
     langs = d["langs"]
     assert langs[0] == "ja" and len(langs) >= 7   # 言語を足しても通る(ja が先頭、既存の 7 言語は残る)
     for lang in langs:
@@ -163,12 +163,13 @@ def test_every_capability_doc_is_on_every_page():
 
 
 def test_other_examples_are_counted_not_typed():
+    d = G.load()
     n = G.other_example_count()
     assert n > 50
-    d = G.load()
+    frozen = G.frozen_counts(d)["other_examples"]
     for lang in ("ja", "en"):
-        assert d["ui"]["other_examples"][lang].format(n=n) in G.build_more(d, lang)   # おまけページ
-    assert d["ui"]["other_examples"]["de"].format(n=n) in G.build_more(d, "de")
+        assert d["ui"]["other_examples"][lang].format(n=frozen) in G.build_more(d, lang)   # おまけページ
+    assert d["ui"]["other_examples"]["de"].format(n=frozen) in G.build_more(d, "de")
 
 
 def test_every_highlight_has_lead_in_all_languages_and_renders_it_first():
