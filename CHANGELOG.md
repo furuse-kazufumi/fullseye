@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.2（案）
 
 - MCP pipeline の resource-limit 失敗時に、中間ハンドルを残したり既存の live handle を追い出したりしないようにしました。
+- Rust C ABI の画像生成で、1 行の実データ幅より短い正の row stride を形状エラーとして拒否するようにしました。
 
 - MCP の `import_json` は、埋め込み JSON の重複キーを曖昧に解釈せず入力エラーとして断る。
 - MCP の `import_json` は、contour の入れ子配列を含む復号後の非有限値を取り込まない。

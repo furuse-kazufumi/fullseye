@@ -130,15 +130,42 @@ pub extern "C" fn fs_image_create(
     if !(range_hi > range_lo) {
         return FS_E_INVALID_ARG; // 値域が潰れている画像は受けない(R-3)
     }
-    let stride = if row_stride_bytes > 0 {
-        row_stride_bytes as usize
-    } else {
-        (width as usize) * std::mem::size_of::<f64>()
+    let width_usize = match usize::try_from(width) {
+        Ok(value) => value,
+        Err(_) => return FS_E_SHAPE,
     };
-    let mut px = Vec::with_capacity((height as usize) * (width as usize));
+    let height_usize = match usize::try_from(height) {
+        Ok(value) => value,
+        Err(_) => return FS_E_SHAPE,
+    };
+    let row_bytes = match width_usize.checked_mul(std::mem::size_of::<f64>()) {
+        Some(value) => value,
+        None => return FS_E_SHAPE,
+    };
+    let stride = if row_stride_bytes > 0 {
+        let value = match usize::try_from(row_stride_bytes) {
+            Ok(value) => value,
+            Err(_) => return FS_E_SHAPE,
+        };
+        // A positive stride must cover the complete row / 正の stride は行全体を含まなければならない。
+        if value < row_bytes || value % std::mem::align_of::<f64>() != 0 {
+            return FS_E_SHAPE;
+        }
+        value
+    } else {
+        row_bytes
+    };
+    let capacity = match height_usize.checked_mul(width_usize) {
+        Some(value) => value,
+        None => return FS_E_SHAPE,
+    };
+    if height_usize > 1 && stride.checked_mul(height_usize - 1).is_none() {
+        return FS_E_SHAPE;
+    }
+    let mut px = Vec::with_capacity(capacity);
     unsafe {
         let base = pixels as *const u8;
-        for r in 0..height as usize {
+        for r in 0..height_usize {
             let row = base.add(r * stride) as *const f64;
             for c in 0..width as usize {
                 px.push(*row.add(c));
