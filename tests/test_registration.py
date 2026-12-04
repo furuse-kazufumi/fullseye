@@ -146,6 +146,14 @@ def test_kabsch_rejects_empty():
         reg.kabsch(np.empty((0, 3)), np.empty((0, 3)))
 
 
+def test_registration_rejects_empty_clouds_before_nan_pose():
+    empty = np.empty((0, 3))
+    with pytest.raises(ValueError, match="must not be empty"):
+        reg.pca_align(empty, empty)
+    with pytest.raises(ValueError, match="must not be empty"):
+        reg.icp(empty, empty, max_iter=0)
+
+
 def _two_bumps(n=26):
     """An asymmetric, distinctive surface (two Gaussian bumps) — unique registration."""
     xs, ys = np.meshgrid(np.linspace(-2, 2, n), np.linspace(-2, 2, n))
