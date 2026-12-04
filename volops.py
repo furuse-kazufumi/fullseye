@@ -728,9 +728,7 @@ def vol_local_maxima(vol, min_distance, threshold=None):
         raise ValueError("vol_local_maxima: vol is empty — pass at least one element")
     v = _require_volume(vol)
     _check_voxels(v, MAX_VOXELS, "vol_local_maxima", "MAX_VOXELS")
-    md = int(min_distance)
-    if md < 1:
-        raise ValueError("min_distance must be a positive integer, got %r" % (min_distance,))
+    md = require_int_param(min_distance, "min_distance", "vol_local_maxima", minimum=1)
     size = 2 * md + 1
     mx = ndimage.maximum_filter(v, size=size, mode="nearest")
     mn = ndimage.minimum_filter(v, size=size, mode="nearest")

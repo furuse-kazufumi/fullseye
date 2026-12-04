@@ -37,3 +37,11 @@ def test_beam_hardening_polynomial_rejects_negative_sinogram():
 
     with pytest.raises(ValueError, match="negative"):
         tomography.beam_hardening_correct(sinogram, poly_coeffs=[1.0])
+
+
+def test_vol_local_maxima_rejects_fractional_min_distance():
+    volume = np.zeros((5, 5, 5), dtype=np.float64)
+    volume[2, 2, 2] = 1.0
+
+    with pytest.raises(ValueError, match="integer"):
+        volops.vol_local_maxima(volume, min_distance=1.5)
