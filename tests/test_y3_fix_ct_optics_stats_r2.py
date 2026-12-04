@@ -10,3 +10,12 @@ def test_vol_local_std_rejects_nonfinite_volume_before_calculation():
 
     with pytest.raises(ValueError, match="non-finite"):
         volops.vol_local_std(volume, size=3)
+
+
+@pytest.mark.parametrize("label", [1.5, np.nan, np.inf])
+def test_vol_region_props_rejects_non_integer_or_nonfinite_labels(label):
+    labels = np.zeros((2, 2, 2), dtype=np.float64)
+    labels[0, 0, 0] = label
+
+    with pytest.raises(ValueError):
+        volops.vol_region_props(labels, surface="faces")
