@@ -128,3 +128,25 @@ def test_event_times_reject_nonfinite_values_at_read_and_bin_boundaries(tmp_path
               "p": np.array([1]), "shape": (3, 3)}
     with pytest.raises(ValueError, match="event times must be finite"):
         motionio.events_to_frames(events)
+
+
+def test_bvh_reader_rejects_nonfinite_motion_and_offsets(tmp_path):
+    template = """HIERARCHY
+ROOT root
+{{
+  OFFSET {offset}
+  CHANNELS 3 Xposition Yposition Zposition
+}}
+MOTION
+Frames: 1
+Frame Time: 0.01
+{motion}
+"""
+    for name, text in (
+        ("motion", template.format(offset="0 0 0", motion="nan 0 0")),
+        ("offset", template.format(offset="nan 0 0", motion="0 0 0")),
+    ):
+        path = tmp_path / (name + ".bvh")
+        path.write_text(text, encoding="ascii")
+        with pytest.raises(ValueError, match="must be finite"):
+            motionio.read_bvh(path)

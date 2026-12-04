@@ -86,7 +86,11 @@ def read_bvh(path) -> dict:
         frame_time = float(mt[k + 1])
     except (ValueError, IndexError):
         raise ValueError("read_bvh: MOTION に 'Frames:' と 'Frame Time:' が要る") from None
+    if not math.isfinite(frame_time):
+        raise ValueError("read_bvh: frame time must be finite")
     vals = np.array([float(v) for v in mt[k + 2:]], dtype=np.float64)
+    if not np.isfinite(vals).all():
+        raise ValueError("read_bvh: motion values must be finite")
     n_ch = sum(len(c) for c in channels)
     if n_ch == 0 or vals.size != n_frames * n_ch:
         raise ValueError("read_bvh: 値が %d 個(コマ %d × CHANNELS %d = %d のはず)"
@@ -94,6 +98,8 @@ def read_bvh(path) -> dict:
     M = vals.reshape(n_frames, n_ch)
     J = len(names)
     off = np.array(offsets)
+    if not np.isfinite(off).all():
+        raise ValueError("read_bvh: offsets must be finite")
     pos = np.zeros((n_frames, J, 3))
     for fr in range(n_frames):
         c = 0
