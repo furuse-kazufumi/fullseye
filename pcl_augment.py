@@ -89,13 +89,13 @@ def jitter(points, sigma: float, clip: Optional[float] = None, seed: int = 0) ->
     """
     P = _as_points(points)
     sigma = float(sigma)
-    if sigma < 0.0:
-        raise ValueError("sigma must be >= 0")
+    if not np.isfinite(sigma) or sigma < 0.0:
+        raise ValueError("sigma must be finite and >= 0")
     c = None
     if clip is not None:
         c = float(clip)
-        if c <= 0.0:
-            raise ValueError("clip must be > 0 when given")
+        if not np.isfinite(c) or c <= 0.0:
+            raise ValueError("clip must be finite and > 0 when given")
     if P.shape[0] == 0 or sigma == 0.0:
         return P.copy()
     rng = np.random.default_rng(int(seed))
@@ -247,8 +247,9 @@ def elastic_deform(points, sigma: float, alpha: float, seed: int = 0) -> np.ndar
     注意(honest): 近傍探索は ``cKDTree.query_pairs(r=3σ)``。``σ`` が雲の直径に近いほど
     ペア数は O(N²) に近づくため、大規模雲では ``σ`` を局所スケールに保つこと。
 
-    ``sigma < 0`` は ``ValueError``。``sigma == 0`` または 1 点だけの雲では平滑化せず各点
-    独立の変位になる。``alpha`` は検証しない(0 なら無変位、負なら場が反転するだけ)。
+    ``sigma`` は有限で ``>= 0``、``alpha`` は有限であることを要求し、違反は ``ValueError``。
+    ``sigma == 0`` または 1 点だけの雲では平滑化せず各点独立の変位になる。負の ``alpha`` は
+    場が反転するだけなので許される。
     ``seed`` で決定論的。返り値は float64 ``(N,3)`` で点数・順序は保たれる(変形前後の
     対応が添字で分かるので、非剛体位置合わせの誤差を直接測れる)。空入力は空を返す。
 
@@ -257,8 +258,10 @@ def elastic_deform(points, sigma: float, alpha: float, seed: int = 0) -> np.ndar
     P = _as_points(points)
     sigma = float(sigma)
     alpha = float(alpha)
-    if sigma < 0.0:
-        raise ValueError("sigma must be >= 0")
+    if not np.isfinite(sigma) or sigma < 0.0:
+        raise ValueError("sigma must be finite and >= 0")
+    if not np.isfinite(alpha):
+        raise ValueError("alpha must be finite")
     n = P.shape[0]
     if n == 0:
         return P.copy()
