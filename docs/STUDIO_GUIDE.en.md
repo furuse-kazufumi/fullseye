@@ -3,7 +3,7 @@ title: "The complete guide to Fullseye Studio"
 description: "A guide to Fullseye Studio features and keyboard controls."
 lang: en
 ---
-<!-- i18n-source-sha: ff004dd0e885 -->
+<!-- i18n-source-sha: 01d5d2e1110a -->
 # The complete guide to Fullseye Studio
 
 <!-- i18n-switcher -->

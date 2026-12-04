@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: bd321cfbdaaa -->
+<!-- i18n-source-sha: 754a168ab369 -->
 # 让通用算法也能实现 — algo-c 对应路线图
 
 <!-- i18n-switcher -->

@@ -3,7 +3,7 @@ title: "Erste Schritte (in 5 Minuten startklar)"
 description: "Installieren Sie Fullseye und führen Sie in fünf Minuten Ihren ersten Operator aus."
 lang: de
 ---
-<!-- i18n-source-sha: 3393a6944bf9 -->
+<!-- i18n-source-sha: 78a1bef461d6 -->
 # Erste Schritte (in 5 Minuten startklar)
 
 <!-- i18n-switcher -->

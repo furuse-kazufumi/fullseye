@@ -3,7 +3,7 @@ title: "Fullseye Studio 완전 가이드"
 description: "Fullseye Studio 기능과 키보드 조작을 설명하는 안내서입니다."
 lang: ko
 ---
-<!-- i18n-source-sha: ff004dd0e885 -->
+<!-- i18n-source-sha: 01d5d2e1110a -->
 # Fullseye Studio 완전 가이드
 
 <!-- i18n-switcher -->

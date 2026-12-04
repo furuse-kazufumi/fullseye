@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: bd321cfbdaaa -->
+<!-- i18n-source-sha: 754a168ab369 -->
 # 讓通用演算法也能實作 — algo-c 對應路線圖
 
 <!-- i18n-switcher -->

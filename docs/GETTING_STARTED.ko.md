@@ -3,7 +3,7 @@ title: "시작하기 (5분 만에 실행하기)"
 description: "Fullseye를 설치하고5분 안에 첫 연산자를 실행하는 방법을 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 3393a6944bf9 -->
+<!-- i18n-source-sha: 78a1bef461d6 -->
 # 시작하기 (5분 만에 실행하기)
 
 <!-- i18n-switcher -->

@@ -3,7 +3,7 @@ title: "快速上手（5 分鐘跑起來）"
 description: "本頁說明如何安裝Fullseye，並在五分鐘內執行第一個運算子。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: 3393a6944bf9 -->
+<!-- i18n-source-sha: 78a1bef461d6 -->
 # 快速上手（5 分鐘跑起來）
 
 <!-- i18n-switcher -->

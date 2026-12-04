@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: bd321cfbdaaa -->
+<!-- i18n-source-sha: 754a168ab369 -->
 # Allgemeine Algorithmen implementierbar machen — algo-c Kompatibilitäts-Roadmap
 
 <!-- i18n-switcher -->

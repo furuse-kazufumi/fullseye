@@ -3,7 +3,7 @@ title: "Fullseye Studio 完全指南"
 description: "本指南介绍Fullseye Studio的功能和键盘操作。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: ff004dd0e885 -->
+<!-- i18n-source-sha: 01d5d2e1110a -->
 # Fullseye Studio 完全指南
 
 <!-- i18n-switcher -->

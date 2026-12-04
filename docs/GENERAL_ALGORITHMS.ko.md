@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: bd321cfbdaaa -->
+<!-- i18n-source-sha: 754a168ab369 -->
 # 범용 알고리즘을 구현 가능하게 만들기 — algo-c 대응 로드맵
 
 <!-- i18n-switcher -->
