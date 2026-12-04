@@ -62,6 +62,7 @@ import numpy as np
 import glassmirror as _gm
 import metalfinish as _mf
 import raytrace as _rt
+from backend_safe import require_int_param
 
 __all__ = [
     "scene_material", "scene_plane", "scene_sphere", "scene_box", "scene_cylinder", "scene_difference",
@@ -2670,7 +2671,7 @@ def sensor_spec(pixel_um: float = None, resolution=None,
     dk = float(dark_e_per_s)
     if not np.isfinite(dk) or dk < 0.0:
         raise ValueError(f"dark_e_per_s must be finite and >= 0, got {dark_e_per_s!r}")
-    bits = int(bit_depth)
+    bits = require_int_param(bit_depth, "bit_depth", "sensor_spec", minimum=1)
     if not (1 <= bits <= 16):
         raise ValueError(f"bit_depth must be in [1, 16], got {bit_depth!r}")
     rn = float(read_noise_e)
@@ -3038,8 +3039,9 @@ def light_spec(kind: str = None, source: str = None,
                              f"R + T <= 1 (energy conservation), got R={splitter_reflectance!r}, "
                              f"T={splitter_transmittance!r}")
     import illumdesign as _id
+    n = require_int_param(n, "n", "light_spec", minimum=1)
     geo = _id.light_source(kind=kind, radius_mm=_pos(radius_mm, "radius_mm"),
-                           height_mm=_pos(height_mm, "height_mm"), n=int(n),
+                           height_mm=_pos(height_mm, "height_mm"), n=n,
                            intensity=emitted * (r_bs if r_bs is not None else 1.0),
                            cos_exponent=float(cos_exponent))
     geo["size_mm"] = float(size_mm) if size_mm is not None else float(radius_mm) * 0.5
@@ -3631,7 +3633,7 @@ def sensor_capture(radiance, exposure_ms: float = 10.0, gain_e_per_unit: float =
     rn = float(read_noise_e)
     if rn < 0.0 or not np.isfinite(rn):
         raise ValueError(f"read_noise_e must be finite and >= 0, got {read_noise_e!r}")
-    bits = int(bit_depth)
+    bits = require_int_param(bit_depth, "bit_depth", "sensor_capture", minimum=1)
     if not (1 <= bits <= 16):
         raise ValueError(f"bit_depth must be in [1, 16], got {bit_depth!r}")
     rng = np.random.default_rng(int(seed))

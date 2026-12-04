@@ -11,6 +11,7 @@ import numpy as np
 from scipy import ndimage
 
 import stereo
+from backend_safe import require_int_param, require_positive_finite
 
 
 def _pair(left, right, op):
@@ -62,9 +63,13 @@ def binocular_disparity_ms(left, right, max_disp=32, window=5, P1=5.0, P2=50.0, 
     """
     op = "binocular_disparity_ms"
     L, R = _pair(left, right, op)
-    D, win = int(max_disp), int(window)
+    D = require_int_param(max_disp, "max_disp", op, minimum=1)
+    win = require_int_param(window, "window", op, minimum=1)
     if D < 1 or win < 1 or win % 2 == 0:
         raise ValueError("%s: max_disp must be >= 1 and window a positive odd number" % op)
+    P1 = require_positive_finite(P1, "P1", op, allow_zero=True)
+    P2 = require_positive_finite(P2, "P2", op, allow_zero=True)
+    paths = require_int_param(paths, "paths", op, minimum=1)
     if not np.isfinite(float(lr_tolerance)) or float(lr_tolerance) < 0:
         raise ValueError("%s: lr_tolerance must be finite and non-negative" % op)
     H, W = L.shape
@@ -127,7 +132,9 @@ def binocular_distance_ms(left, right, focal, baseline, doffs=0.0, max_disp=32, 
         ``distance``(無効は NaN)、``disparity``、``valid``、``score`` を持つ dict。
     """
     op = "binocular_distance_ms"
-    f, b, off = float(focal), float(baseline), float(doffs)
+    f = require_positive_finite(focal, "focal", op)
+    b = require_positive_finite(baseline, "baseline", op)
+    off = float(doffs)
     if not np.isfinite([f, b, off]).all() or f <= 0 or b <= 0:
         raise ValueError("%s: focal and baseline must be positive and finite" % op)
     res = binocular_disparity_ms(left, right, max_disp=max_disp, window=window, P1=P1, P2=P2,

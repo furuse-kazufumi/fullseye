@@ -58,6 +58,7 @@ import re
 import numpy as np
 
 import materials_data as _md
+from backend_safe import require_int_param
 
 __all__ = [
     "MATERIALS", "CLASSES", "AGF_EXAMPLE",
@@ -261,7 +262,8 @@ def _nk(rec: dict, lam_um, op: str):
 
 
 def _grid_nm(wl_min_nm, wl_max_nm, n_points, op):
-    lo, hi, n = float(wl_min_nm), float(wl_max_nm), int(n_points)
+    lo, hi = float(wl_min_nm), float(wl_max_nm)
+    n = require_int_param(n_points, "n_points", op, minimum=2)
     if not (np.isfinite(lo) and np.isfinite(hi)) or lo <= 0.0 or hi <= lo:
         raise ValueError("%s: need 0 < wl_min_nm < wl_max_nm, got %r, %r" % (op, wl_min_nm, wl_max_nm))
     if n < 2:
@@ -1257,8 +1259,9 @@ def material_xray_attenuation(material="CU", e_min_kev: float = 10.0, e_max_kev:
     op = "material_xray_attenuation"
     if quantity not in ("mu_rho", "mu_en_rho", "mu"):
         raise ValueError("%s: quantity must be 'mu_rho', 'mu_en_rho' or 'mu', got %r" % (op, quantity))
-    lo, hi, n = float(e_min_kev), float(e_max_kev), int(n_points)
-    if not (np.isfinite(lo) and np.isfinite(hi) and 0.0 < lo < hi) or n < 2 or n > 100000:
+    lo, hi = float(e_min_kev), float(e_max_kev)
+    n = require_int_param(n_points, "n_points", op, minimum=2)
+    if not (np.isfinite(lo) and np.isfinite(hi) and 0.0 < lo < hi) or n > 100000:
         raise ValueError("%s: need 0 < e_min_kev < e_max_kev and 2 <= n_points <= 100000" % op)
     src = _xray_source(material, op, density_g_cm3)
     E = np.geomspace(lo, hi, n)

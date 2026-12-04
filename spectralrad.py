@@ -30,6 +30,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "PLANCK_H", "LIGHT_C", "BOLTZMANN_K",
@@ -51,7 +52,8 @@ BOLTZMANN_K = 1.380649e-23     # J/K
 # 共通                                                                          #
 # --------------------------------------------------------------------------- #
 def _grid_nm(wl_min_nm, wl_max_nm, n_points, op):
-    lo, hi, n = float(wl_min_nm), float(wl_max_nm), int(n_points)
+    lo, hi = float(wl_min_nm), float(wl_max_nm)
+    n = require_int_param(n_points, "n_points", op, minimum=2)
     if not (math.isfinite(lo) and math.isfinite(hi)) or lo <= 0.0 or hi <= lo:
         raise ValueError("%s: need 0 < wl_min_nm < wl_max_nm, got %r, %r" % (op, wl_min_nm, wl_max_nm))
     if n < 2:

@@ -116,6 +116,7 @@ from __future__ import annotations
 import numpy as np
 
 import mesh
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "render_mesh", "look_at", "intrinsics_from_fov", "auto_view",
@@ -1891,12 +1892,8 @@ def geodesic_dome(frequency=3, radius=1.0, hemisphere=False):
     poles are degenerate — a different object).
     """
     op = "geodesic_dome"
-    f = int(frequency)
-    if f < 1:
-        raise ValueError("%s: frequency must be >= 1, got %r" % (op, frequency))
-    r = float(radius)
-    if not np.isfinite(r) or r <= 0.0:
-        raise ValueError("%s: radius must be finite and positive, got %r" % (op, radius))
+    f = require_int_param(frequency, "frequency", op, minimum=1)
+    r = require_positive_finite(radius, "radius", op)
     if 10 * f * f + 2 > _DOME_MAX_VERTICES:
         raise ValueError("%s: frequency %d would make %d vertices, over the %d cap"
                          % (op, f, 10 * f * f + 2, _DOME_MAX_VERTICES))

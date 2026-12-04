@@ -20,6 +20,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "ball_params", "impact_params", "flight_vacuum", "flight_ode", "flight_simulate", "flight_state_at", "magnus_lift_coefficient",
@@ -81,8 +82,11 @@ def ball_params(radius: float = 0.02, mass: float = 0.0027, cd=0.4, cl=None, rho
     ``cd`` = 抗力係数(数、または "sphere" で Re 依存の経験式 :func:`drag_coefficient_sphere`)、``cl`` = 揚力(マグヌス)係数
     (None なら :func:`magnus_lift_coefficient` のスピン比モデル、数なら定数)、``rho`` = 空気密度 [kg/m³]、
     ``spin_decay`` = スピンの減衰率 [1/s] (dω/dt = −spin_decay·ω。0 なら減衰なし。実測から同定する量)。"""
-    if radius <= 0 or mass <= 0 or rho < 0 or g <= 0 or spin_decay < 0:
-        raise ValueError("radius, mass, g must be positive; rho, spin_decay ≥ 0")
+    radius = require_positive_finite(radius, "radius", "ball_params")
+    mass = require_positive_finite(mass, "mass", "ball_params")
+    rho = require_positive_finite(rho, "rho", "ball_params", allow_zero=True)
+    g = require_positive_finite(g, "g", "ball_params")
+    spin_decay = require_positive_finite(spin_decay, "spin_decay", "ball_params", allow_zero=True)
     if isinstance(cd, str):
         if cd != "sphere":
             raise ValueError("cd must be a number or 'sphere'")
@@ -560,7 +564,9 @@ def flight_simulate(p0, v0, omega, bp: dict, ip: dict, t_end: float, dt: float =
 
 def apex_sequence(h0: float, e: float, n: int) -> np.ndarray:
     """落として跳ねる列の頂点高さ h_k = e^{2k} h₀(k = 0..n)。"""
-    if h0 < 0 or not (0 <= e <= 1) or n < 0:
+    h0 = require_positive_finite(h0, "h0", "apex_sequence", allow_zero=True)
+    n = require_int_param(n, "n", "apex_sequence", minimum=0)
+    if not (0 <= e <= 1):
         raise ValueError("need h0 ≥ 0, 0 ≤ e ≤ 1, n ≥ 0")
     return h0 * e ** (2.0 * np.arange(n + 1))
 
