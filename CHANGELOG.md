@@ -26,6 +26,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Watch のタイムアウトや停止不能時も、式が変更した環境変数と作業フォルダを復元します。
 - Program の先頭空行を含む選択実行で、エラー行をエディタの行番号どおりに表示します。
 - 数値境界値: `radial_periodogram`・点群フィルタ・セグメンテーション分類は NaN/±inf を明確なエラーで拒否し、`learn_ndim_norm` は1サンプルの共分散も拒否するようにした。
+- `vol_local_std` は NaN/Inf voxel を計算前に拒否し、局所標準偏差全体を NaN に汚染しないようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。

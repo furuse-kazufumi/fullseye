@@ -96,6 +96,7 @@ import numpy as np
 from scipy import ndimage
 
 import arrayguard as _arrayguard
+from backend_safe import require_int_param
 
 __all__ = [
     "vol_frangi", "vol_sato", "vol_hessian_blobness",
@@ -629,6 +630,15 @@ def vol_region_props(labels, spacing=None, surface="auto"):
     if L.ndim != 3:
         raise ValueError("labels must be a 3-D (D, H, W) label volume, got a %d-D array"
                          % L.ndim)
+    if np.iscomplexobj(L) or L.dtype.kind not in "biuf":
+        raise ValueError("vol_region_props: labels must be a real numeric label volume")
+    if not np.isfinite(L).all():
+        raise ValueError("vol_region_props: labels contains NaN / inf")
+    if not np.all(L == np.round(L)):
+        raise ValueError("vol_region_props: labels must contain whole numbers; refusing to round labels")
+    i64 = np.iinfo(np.int64)
+    if (L < i64.min).any() or (L > i64.max).any():
+        raise ValueError("vol_region_props: labels are outside the int64 range")
     if L.size > MAX_VOXELS:
         raise ValueError("vol_region_props: %d-voxel label volume exceeds the %d cap "
                          "(volops.MAX_VOXELS)" % (L.size, MAX_VOXELS))
@@ -1163,11 +1173,8 @@ def vol_local_std(vol, size=5):
     """
     if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("vol_local_std: vol is empty — pass at least one element")
-    x = np.asarray(vol, dtype=np.float64)
-    if x.ndim != 3:
-        raise ValueError("vol_local_std expects a (D, H, W) volume, got shape %r"
-                         % (x.shape,))
-    k = int(size)
+    x = _require_volume(vol, op="vol_local_std")
+    k = require_int_param(size, "size", "vol_local_std", minimum=3)
     if k < 3 or k % 2 == 0:
         raise ValueError("size must be an odd integer >= 3, got %r" % (size,))
     _check_voxels(x, MAX_VOXELS, "vol_local_std", "MAX_VOXELS")
