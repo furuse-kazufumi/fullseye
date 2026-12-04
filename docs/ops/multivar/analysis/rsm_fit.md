@@ -39,6 +39,11 @@ coded and natural units, the predicted response there, the eigenvalues of B
 (canonical analysis: all negative = maximum, all positive = minimum, mixed = saddle,
 any near zero = ridge) and whether x_s lies inside the explored region.
 
+When the residual variance is exactly zero, a zero coefficient has the explicit
+non-significant result ``t=0, p=1`` rather than ``0/0 -> inf``. A non-zero
+exactly fitted coefficient remains ``t=+/-inf, p=0``; a model with zero model
+sum of squares reports ``F=0, p=1``.
+
 ## 詳しい使い方ガイド
 
 - [design_of_experiments ファミリ ガイド](../guides/design_of_experiments.md)
