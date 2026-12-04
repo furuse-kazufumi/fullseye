@@ -15529,9 +15529,18 @@ def build_window(model=None, start_mode="pipeline"):
     def _cur_help_lang():
         return _help_lang["code"] or getattr(win, "_lang", "en")
 
+    def _help_title():
+        return "%s — Fullseye Studio" % tr("Operator help")
+
+    def _localize_help():
+        """Register the lazy help dialog before showing it / 遅延生成したヘルプ窓を表示前に登録する。"""
+        win._localize(help_dialog)
+
     def show_op_help(name, dim="2d"):
         if not name:
             return
+        _localize_help()
+        help_dialog.setWindowTitle(_help_title())
         _lang = _cur_help_lang()
         _help_cur.update(kind="op", name=name, dim=dim)
         bar = help_lang_bar(name, dim, _lang, "op")
@@ -15556,6 +15565,8 @@ def build_window(model=None, start_mode="pipeline"):
 
     def show_guide_page(stem):
         """族ガイド / 背景知識ガイドを開く(言語の切替リンクつき)。"""
+        _localize_help()
+        help_dialog.setWindowTitle(_help_title())
         lang = _cur_help_lang()
         base = _help_root()
         for fn in ("guide_%s.%s.html" % (stem, lang), "guide_%s.html" % stem):
@@ -18616,6 +18627,15 @@ def build_window(model=None, start_mode="pipeline"):
             _pm = getattr(win, "_pymode", None)
             if _pm is not None:                              # ★2026-11-13 Python のモードの欄・入口も今の言語へ
                 _pm.retranslate()
+            try:
+                if help_dialog.isVisible():                  # 開いたページはその場で本文も作り直す
+                    help_dialog.setWindowTitle(_help_title())
+                    if _help_cur["kind"] == "guide":
+                        show_guide_page(_help_cur["name"])
+                    elif _help_cur["name"]:
+                        show_op_help(_help_cur["name"], _help_cur["dim"])
+            except RuntimeError:                             # ヘルプ窓の破棄中
+                pass
             _ask = getattr(win, "_ask_dlg", None)
             if _ask is not None:                             # 「AI に聞く」の窓(開いた事があれば): 文と相談文の言語
                 try:

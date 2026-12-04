@@ -736,6 +736,22 @@ def test_m15_typing_in_the_help_picker_opens_the_exact_page(launch):
     win._help["dialog"].close()
 
 
+def test_open_operator_help_rebuilds_after_language_switch(launch):
+    win, _model = launch()
+    win._help["show"]("gaussian")
+    _pump(0.2)
+    dialog = win._help["dialog"]
+    picker = win._help["pick"]
+    browser = win._help["browser"]
+    before = (dialog.windowTitle(), picker.toolTip(), browser.toPlainText())
+    win._apply_language("ja")
+    _pump(0.2)
+    after = (dialog.windowTitle(), picker.toolTip(), browser.toPlainText())
+    assert before[0] != after[0] and before[1] != after[1] and before[2] != after[2]
+    assert dialog.isVisible() and "gaussian" in after[2]
+    dialog.close()
+
+
 def test_m14_the_evis_item_is_listed_only_with_its_material(launch, monkeypatch, tmp_path):
     win, _model = launch()
     act = win._act_physical_ai
