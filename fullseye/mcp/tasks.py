@@ -517,6 +517,7 @@ class TaskStore:
         self.feedback_cap = cap
         self._items: OrderedDict[str, TaskRecord] = OrderedDict()
         self._attempts: dict[tuple[str, int], int] = {}        # 追い出さない(正本)
+        self._pending_truth_keys: set[tuple[str, int]] = set()  # 生成中の真値も上限の枠を予約する
         self._lock = threading.RLock()
 
     @property
@@ -695,15 +696,24 @@ class TaskStore:
         tid = task_id_of(kind, seed, resolved, self._secret)
         key = (kind, int(seed))                     # 真値の鍵(params は真値を変えない)
         with self._lock:
-            if key is not None and key not in self._attempts and len(self._attempts) >= self.max_truth_keys:
+            if (key not in self._attempts and key not in self._pending_truth_keys
+                    and len(self._attempts) + len(self._pending_truth_keys) >= self.max_truth_keys):
                 raise TaskError("too_many_tasks", "このセッションで作れる真値の数(%d)を超えた" % self.max_truth_keys)
             rec = self._items.get(tid)
             if rec is not None and self.clock() - rec.created <= self.ttl_s:
                 self._items.move_to_end(tid)
                 rec.attempts = self._count(key)
                 return rec
-        arr, truth, resolved = generate(kind, seed, params, secret=self._secret)
+            if key not in self._attempts:
+                self._pending_truth_keys.add(key)
+        try:
+            arr, truth, resolved = generate(kind, seed, params, secret=self._secret)
+        except BaseException:
+            with self._lock:
+                self._pending_truth_keys.discard(key)
+            raise
         with self._lock:
+            self._pending_truth_keys.discard(key)
             self._attempts.setdefault(key, 0)
             rec = TaskRecord(tid, kind, int(seed), resolved, arr, truth, self.clock(), self._count(key))
             self._items[tid] = rec

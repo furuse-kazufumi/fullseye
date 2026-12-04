@@ -25,7 +25,17 @@ def test_decode_threads_sort_through_stages():
 
 def test_decode_is_deterministic():
     g = np.random.default_rng(1).random(ops.GENOME_LEN)
-    assert [s.op for s in ops.decode(g)] == [s.op for s in ops.decode(g)]
+    expected = [
+        ("xsk_unwrap_phase", "image"),
+        ("hx_gen_lowpass", "image"),
+        ("tf_radon_sinogram", "image"),
+        ("runlength_smear", "image"),
+        ("sobel_dir", "image"),
+        ("zero_crossing_sub_pix", "image"),
+    ]
+    first = [(s.op, s.sort) for s in ops.decode(g)]
+    assert first == expected
+    assert first == [(s.op, s.sort) for s in ops.decode(g)]
 
 
 def _same(a, b) -> bool:

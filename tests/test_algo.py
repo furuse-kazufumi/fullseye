@@ -844,7 +844,10 @@ def test_reductions_match_oracle(name):
 @pytest.mark.parametrize("name", _ALL)
 def test_reference_is_deterministic(name):
     a = [3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0]
-    assert algo.run_algo(name, a) == algo.run_algo(name, a)
+    expected = sorted(a) if name in _SORTS else (max(a) if name == "seq_max" else min(a))
+    first = algo.run_algo(name, a)
+    assert first == expected
+    assert first == algo.run_algo(name, a)
 
 
 # --------------------------------------------------------------------------- #

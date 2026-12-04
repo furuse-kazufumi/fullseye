@@ -112,8 +112,10 @@ def test_legacy_calls_are_bit_identical(name):
 
 
 def test_repeated_calls_are_deterministic():
-    for fn in LEGACY_CALLS.values():
-        assert _sha(fn()) == _sha(fn())
+    for name, fn in LEGACY_CALLS.items():
+        first = fn()
+        assert _sha(first) == LEGACY_SHA256[name]
+        assert _sha(first) == _sha(fn())
 
 
 # --------------------------------------------------------------------------

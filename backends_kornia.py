@@ -333,7 +333,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         **kornia 0.9 以上が要る**。0.8 以前の ``equalize_clahe`` は OpenCV の CLAHE と
         平均 0.04〜0.17、最大 0.46 ずれる（0.9 でヒストグラムの bin・切った余りの配り方・
         LUT の丸め・タイル補間が直った）。版で値が黙って変わらないよう、0.9 未満では
-        理由つきで断る。タイルの格子は 8x8 を明示して渡す。
+        理由つきで断る。タイルの格子は通常 8x8 とし、小さい画像では各辺に収まる最大の格子へ縮める。
         """
         ver = _kornia_version()
         if ver < (0, 9):
@@ -341,8 +341,13 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                 "xkor_clahe は kornia 0.9 以上が要る(入っているのは %d.%d): 0.8 以前の "
                 "equalize_clahe は OpenCV の CLAHE と最大 0.46 ずれ、0.9 で直った。"
                 "版で値が変わる結果は出さない —— kornia を 0.9 以上に上げる" % ver)
-        return np.clip(_np(_m()["KE"].equalize_clahe(
-            _t(v), clip_limit=1.0 + 4.0 * a, grid_size=(8, 8))), 0, 1)
+        image = np.asarray(v, np.float64)
+        h, w = image.shape[:2]
+        padded = np.pad(image, ((0, int(h < 2)), (0, int(w < 2))), mode="edge")
+        grid_size = (min(8, padded.shape[0] - 1), min(8, padded.shape[1] - 1))
+        out = _np(_m()["KE"].equalize_clahe(
+            _t(padded), clip_limit=1.0 + 4.0 * a, grid_size=grid_size))
+        return np.clip(out[:h, :w], 0, 1)
 
     def _laplacian(v, a, b):
         """ラプラシアン（2 階微分）によるエッジ・ブロブ応答。

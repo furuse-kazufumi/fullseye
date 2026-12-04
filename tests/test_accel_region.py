@@ -34,6 +34,14 @@ def _bin_imgs(n=4, s=32, seed=0):
 
 
 @skip
+def test_threshold_keeps_cpu_boundary_values():
+    image = np.array([[0.50000001]], dtype=np.float64)
+    expected = np.asarray(ops.RT["threshold"](image.copy(), 0.5, 0.4))
+    actual = accel.run_batch("threshold", [image], 0.5, 0.4, "cpu")[0]
+    assert np.array_equal(actual, expected)
+
+
+@skip
 @pytest.mark.parametrize("core_op", REGION_OPS)
 @pytest.mark.parametrize("a", [0.2, 0.56, 0.82])
 def test_region_op_bit_exact(core_op, a):

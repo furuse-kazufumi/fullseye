@@ -529,6 +529,39 @@ def test_unwritable_audit_is_rejected_before_claim_without_a_path(cat, tmp_path)
     assert store._fullseye_tasks.attempts_of("blob_count", 0) == 0
     assert str(tmp_path) not in payload and "audit-dir" not in payload
 
+def test_the_truth_key_table_is_bounded_under_concurrent_generation(monkeypatch):
+    store = T.TaskStore(max_truth_keys=1)
+    original_generate = T.generate
+    barrier = threading.Barrier(2)
+
+    def synchronized_generate(*args, **kwargs):
+        try:
+            barrier.wait(timeout=1.0)
+        except threading.BrokenBarrierError:
+            # 修正版は第2キーを生成前に拒否する / The fixed store rejects the second key before generation.
+            pass
+        return original_generate(*args, **kwargs)
+
+    monkeypatch.setattr(T, "generate", synchronized_generate)
+    successes = []
+    errors = []
+
+    def make(seed):
+        try:
+            successes.append(store.make("blob_count", seed).seed)
+        except T.TaskError as exc:
+            errors.append((seed, exc.reason))
+
+    threads = [threading.Thread(target=make, args=(seed,)) for seed in (0, 1)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10.0)
+
+    assert sorted(successes) in ([0], [1])
+    assert errors == [((1 if successes == [0] else 0), "too_many_tasks")]
+    assert len(store._attempts) == 1
+
 
 # --------------------------------------------------------------------------- #
 # 7. feedback の段階(F3)と実験モード(F4)                                       #

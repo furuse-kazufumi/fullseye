@@ -124,9 +124,17 @@ def test_driver_style_ordering_and_determinism():
     assert c["reaction_delay"] < n["reaction_delay"] < s["reaction_delay"]
     sd = [x["wobble_sigma"] / math.sqrt(2 * x["wobble_theta"]) for x in (c, n, s)]
     assert sd[0] < sd[1] < sd[2]
-    assert D.driver_style("normal", seed=3) == D.driver_style("normal", seed=3)
-    assert D.driver_style("normal", seed=3) != D.driver_style("normal", seed=4)
     j = D.driver_style("normal", seed=3)
+    expected = {
+        "v0": 12.748104684659276, "T": 1.42104315197883,
+        "a": 1.484356850257791, "b": 2.0328648144257473,
+        "s0": 1.8376514568961597, "reaction_delay": 0.8879628492425654,
+        "wobble_theta": 0.39832410385126676, "wobble_sigma": 0.09319477829274159,
+    }
+    for key, value in expected.items():
+        assert j[key] == pytest.approx(value, rel=0, abs=1e-12)
+    assert j == D.driver_style("normal", seed=3)
+    assert j != D.driver_style("normal", seed=4)
     assert 0.9 * n["T"] <= j["T"] <= 1.1 * n["T"]
     with pytest.raises(ValueError, match="driver_style"):
         D.driver_style("reckless")

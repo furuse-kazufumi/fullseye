@@ -30,6 +30,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 
 import numpy as np
 
@@ -180,24 +181,45 @@ def _imread(path, sort):
 
 
 def _imwrite(path, v):
+    path = os.fspath(path)
+    parent = os.path.dirname(os.path.abspath(path)) or "."
+    ext = os.path.splitext(path)[1].lower()
+    if not ext:
+        raise SystemExit("cannot write %s (output path has no image extension)" % path)
+    if not os.path.isdir(parent):
+        raise SystemExit("cannot write %s (parent directory does not exist)" % path)
     codec = _image_codec()
     v = np.asarray(v)
-    if codec == "pil":
-        if v.ndim == 3 and v.shape[-1] == 1:
-            v = v[:, :, 0]
-        out = np.clip(np.asarray(v, np.float64) * 255, 0, 255).astype(np.uint8)    # RGB のまま(Pillow は RGB)
-        from PIL import Image
+    fd, tmp = tempfile.mkstemp(prefix=".%s." % os.path.basename(path), suffix=ext, dir=parent)
+    os.close(fd)
+    try:
+        if codec == "pil":
+            if v.ndim == 3 and v.shape[-1] == 1:
+                v = v[:, :, 0]
+            out = np.clip(np.asarray(v, np.float64) * 255, 0, 255).astype(np.uint8)    # RGB のまま(Pillow は RGB)
+            from PIL import Image
+            Image.fromarray(out).save(tmp)
+        else:
+            import cv2
+            if v.ndim == 3 and v.shape[-1] == 3:
+                out = np.clip(v * 255, 0, 255).astype(np.uint8)[:, :, ::-1]     # RGB->BGR
+            else:
+                out = np.clip(np.asarray(v, np.float64) * 255, 0, 255).astype(np.uint8)
+            try:
+                ok, encoded = cv2.imencode(ext, out)
+            except cv2.error as e:
+                raise OSError(str(e).strip().splitlines()[-1][:160]) from None
+            if not ok:
+                raise OSError("encoder returned false")
+            with open(tmp, "wb") as fh:
+                fh.write(np.asarray(encoded, np.uint8).tobytes())
+        os.replace(tmp, path)
+    except (OSError, ValueError, KeyError, TypeError) as e:
         try:
-            Image.fromarray(out).save(path)
-        except (OSError, ValueError, KeyError, TypeError) as e:    # 未対応の拡張子・書けない場所・形
-            raise SystemExit("cannot write %s (%s)" % (path, e)) from None
-        return
-    import cv2
-    if v.ndim == 3 and v.shape[-1] == 3:
-        out = np.clip(v * 255, 0, 255).astype(np.uint8)[:, :, ::-1]     # RGB->BGR
-    else:
-        out = np.clip(np.asarray(v, np.float64) * 255, 0, 255).astype(np.uint8)
-    cv2.imwrite(path, out)
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise SystemExit("cannot write %s (%s)" % (path, e)) from None
 
 
 # ---- subcommands ----------------------------------------------------------- #

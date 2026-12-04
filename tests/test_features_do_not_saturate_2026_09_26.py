@@ -131,24 +131,28 @@ def _feature_ops(in_sort):
 def _scan(name, to_contour):
     """(動いた族, 止まった族)。"""
     moved, stuck = [], []
+    errors = []
     for key, family in _FAMILIES.items():
         try:
             vals = _series(name, family, to_contour=to_contour)
-        except Exception:                                    # noqa: BLE001
+        except (TypeError, ValueError) as exc:
+            errors.append((key, type(exc).__name__, str(exc)))
             continue
         verdict = _moves(vals)
         if verdict is None:
             continue
         (moved if verdict else stuck).append((key, vals))
-    return moved, stuck
+    return moved, stuck, errors
 
 
 @pytest.mark.parametrize("name", _feature_ops("region"))
 def test_a_region_feature_responds_to_at_least_one_deformation(name):
     if name in _CONSTANT_BY_DESIGN:
         pytest.skip(_CONSTANT_BY_DESIGN[name])
-    moved, stuck = _scan(name, to_contour=False)
+    moved, stuck, errors = _scan(name, to_contour=False)
     if not moved and not stuck:
+        if errors:
+            pytest.fail("%s は全ての族で例外になった: %s" % (name, errors))
         pytest.skip("%s はどの族も受け取れない" % name)
     assert moved, (
         "%s がどの族でも止まっている —— 形が違うのに同じ数を返している: %s"
@@ -161,8 +165,10 @@ def test_a_contour_feature_responds_to_at_least_one_deformation(name):
         pytest.skip(_CONSTANT_BY_DESIGN[name])
     if "gen_contour_region_xld" not in ops.RT:
         pytest.skip("輪郭への変換 op が無い")
-    moved, stuck = _scan(name, to_contour=True)
+    moved, stuck, errors = _scan(name, to_contour=True)
     if not moved and not stuck:
+        if errors:
+            pytest.fail("%s は全ての族で例外になった: %s" % (name, errors))
         pytest.skip("%s はどの族も受け取れない" % name)
     assert moved, (
         "%s がどの族でも止まっている: %s"
@@ -176,7 +182,7 @@ def test_the_constant_ledger_names_ops_that_really_are_constant():
         if name not in ops.RT:
             continue
         to_c = ops._BY_NAME[name].in_sort == "contour"
-        moved, _stuck = _scan(name, to_contour=to_c)
+        moved, _stuck, _errors = _scan(name, to_contour=to_c)
         if moved:
             stale.append((name, moved[0][0]))
     assert not stale, "もう一定ではない: %s —— 免除台帳から外すこと" % stale

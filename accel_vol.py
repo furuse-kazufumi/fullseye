@@ -177,6 +177,10 @@ VOL_ACCEL = {
     "vol_opening_ball_g": (_vol_opening_ball, "vol_opening_ball"),
 }
 
+# float32 への変換で二値判定の境界を跨ぐ op は、CPU の float64 正本へ戻す。
+# Predicate kernels whose float32 transfer can flip a boundary use the float64 CPU reference.
+_PRECISION_SENSITIVE_CORES = frozenset(("vol_threshold",))
+
 
 #: ``b > 0.5`` で端の扱い(``ops._border``)を選ぶ core volume op。kernel は reflect しか実装していない。
 _B_BORDER_CORES = frozenset(("vol_gaussian",))
@@ -203,6 +207,8 @@ def _core_vol_batch(name, vols, a, b):
 
 
 def run_batch_vol(name, vols, a=0.5, b=0.4, device="cpu"):
+    if VOL_ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:
+        return _core_vol_batch(name, vols, a, b)
     if _b_falls_back(name, a, b):
         return _core_vol_batch(name, vols, a, b)
     t = _to_vol_batch(vols, device)
@@ -211,8 +217,18 @@ def run_batch_vol(name, vols, a=0.5, b=0.4, device="cpu"):
 
 def run_pipeline_vol(steps, vols, device="cpu"):
     """volume 版の常駐パイプライン。steps=[(vol_accel名,a,b),...]。転送1回で 3D op 連鎖。"""
-    t = _to_vol_batch(vols, device)
-    for name, a, b in steps:
+    steps = list(steps)
+    t = None
+    for i, (name, a, b) in enumerate(steps):
+        if VOL_ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:
+            source = vols if t is None else _from_vol_batch(t)
+            result = _core_vol_batch(name, source, a, b)
+            if i == len(steps) - 1:
+                return result
+            t = _to_vol_batch(result, device)
+            continue
+        if t is None:
+            t = _to_vol_batch(vols, device)
         if _b_falls_back(name, a, b):
             t = _to_vol_batch(_core_vol_batch(name, _from_vol_batch(t), a, b), device)
             continue
