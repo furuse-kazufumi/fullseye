@@ -68,6 +68,16 @@ def _require_finite(x, name: str = "signal") -> np.ndarray:
     return a
 
 
+def _positive_int(value, name: str) -> int:
+    """Validate a positive integer window parameter without truncating floats."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        raise ValueError("%s must be a positive integer, got %r" % (name, value))
+    value = int(value)
+    if value < 1:
+        raise ValueError("%s must be a positive integer, got %r" % (name, value))
+    return value
+
+
 # --------------------------------------------------------------------------- #
 # I/O
 # --------------------------------------------------------------------------- #
@@ -246,8 +256,8 @@ def spectrogram(x, rate=1.0, win=256, hop=None):
     if (len(x) if isinstance(x, (list, tuple)) else np.asarray(x).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("spectrogram: x is empty — pass at least one element")
     x = _require_finite(x)
-    win = int(win)
-    hop = win // 2 if hop is None else int(hop)
+    win = _positive_int(win, "win")
+    hop = max(1, win // 2) if hop is None else _positive_int(hop, "hop")
     if len(x) < win:
         x = np.pad(x, (0, win - len(x)))
     window = np.hanning(win)
@@ -338,8 +348,8 @@ def rms(x, frame=None, hop=None):
     x = _require_finite(x)
     if frame is None:
         return float(np.sqrt(np.mean(x * x))) if x.size else 0.0
-    frame = int(frame)
-    hop = frame // 2 if hop is None else int(hop)
+    frame = _positive_int(frame, "frame")
+    hop = max(1, frame // 2) if hop is None else _positive_int(hop, "hop")
     if hop == frame:
         n = max(1, (len(x) - frame) // hop + 1)
         if len(x) >= frame:

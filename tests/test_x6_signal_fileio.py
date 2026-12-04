@@ -38,3 +38,14 @@ def test_signal_apis_reject_complex_samples_before_float_cast():
         dsp.spectrum(signal, rate=1.0)
     with pytest.raises(ValueError, match="real-valued"):
         signal1d.fft_spectrum(signal)
+
+
+def test_dsp_window_one_uses_a_nonzero_default_hop():
+    framed = dsp.rms([1.0], frame=1)
+    assert framed.shape == (1,) and framed[0] == pytest.approx(1.0)
+    freqs, times, values = dsp.spectrogram([1.0], win=1)
+    assert freqs.shape == (1,) and times.shape == (1,) and values.shape == (1, 1)
+    for fn, kwargs in ((dsp.rms, {"frame": 2, "hop": 0}),
+                       (dsp.spectrogram, {"win": 2, "hop": -1})):
+        with pytest.raises(ValueError, match="hop"):
+            fn([1.0, 2.0], **kwargs)
