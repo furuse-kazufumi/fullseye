@@ -7,7 +7,7 @@
 <p>1 つの動作点での 2 値の欠陥予測と真値の領域ごとの重なり(<code style="color:#22d3bf">table</code>)。</p>
 <p>&gt; 以下の詳細説明は原文のままです —— 要約と見出しは訳出済み。</p>
 <p><code style="color:#22d3bf">predicted</code> and <code style="color:#22d3bf">masks</code> are binary (n, H, W) (or 2-D). For every 8-connected ground-truth region C: <code style="color:#22d3bf">overlap = |predicted ∩ C| / |C|</code>; a region counts as detected when <code style="color:#22d3bf">overlap &gt;= min_overlap</code>. Returns <code style="color:#22d3bf">overlap</code> (per region, in mask order), <code style="color:#22d3bf">pro</code> (their mean = one point of the PRO curve), <code style="color:#22d3bf">detected_fraction</code>, <code style="color:#22d3bf">hit_any</code> (fraction of regions touched by at least one predicted pixel), <code style="color:#22d3bf">fpr</code> (predicted good pixels / good pixels), <code style="color:#22d3bf">n_regions</code>, <code style="color:#22d3bf">min_overlap</code>.</p>
-<p>Raises <code style="color:#22d3bf">ValueError</code> on empty / mismatched / non-binary input, no ground-truth region, or <code style="color:#22d3bf">min_overlap</code> outside (0, 1].</p>
+<p>Raises <code style="color:#22d3bf">ValueError</code> on empty / mismatched / non-binary input, no ground-truth region, no good pixel, or <code style="color:#22d3bf">min_overlap</code> outside (0, 1].</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
 <p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
 <p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
