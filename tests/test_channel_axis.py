@@ -122,7 +122,9 @@ def test_extra_checks_refuses_a_colour_image_even_under_default_policy():
 def test_two_dimensional_input_is_never_refused(name):
     """2-D は ``raise`` でも通ること —— 門が本業を邪魔していないこと。"""
     gray = np.zeros((16, 16)); gray[:, 8:] = 1.0
-    fs.apply(gray, name, on_error="raise")
+    out = fs.apply(gray, name, on_error="raise")
+    assert isinstance(out, np.ndarray)
+    assert out.shape == gray.shape
 
 
 @pytest.mark.parametrize("name", _CLEAN_SAMPLE)
