@@ -243,10 +243,7 @@ def test_the_two_nonfinite_ledgers_agree():
     path = os.path.join(HERE, "test_backends_typed_liveness.py")
     spec = importlib.util.spec_from_file_location("_liveness", path)
     mod = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(mod)
-    except Exception as exc:                              # noqa: BLE001
-        pytest.skip("liveness テストが読めない: %s" % exc)
+    spec.loader.exec_module(mod)
     a = set(ops.NONFINITE_IS_MEANINGFUL)
     b = set(mod.KNOWN_NONFINITE_BY_CONTRACT)
     assert a == b, ("非有限の除外表がずれている —— ops 側だけ: %s / テスト側だけ: %s"
