@@ -1179,6 +1179,10 @@ def vol_local_std(vol, size=5):
     """
     if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("vol_local_std: vol is empty — pass at least one element")
+    raw = np.asarray(vol)
+    if raw.ndim != 3:
+        raise ValueError("vol_local_std expects a (D, H, W) volume, got shape %r"
+                         % (raw.shape,))
     x = _require_volume(vol, op="vol_local_std")
     k = require_int_param(size, "size", "vol_local_std", minimum=3)
     if k < 3 or k % 2 == 0:
