@@ -54,6 +54,12 @@ def test_project_backproject_roundtrip():
     assert np.allclose(rec, Xc, atol=1e-8)
 
 
+@pytest.mark.parametrize("z", [0.0, np.nan, np.inf])
+def test_project_points_rejects_nonprojectable_depth(z):
+    with pytest.raises(ValueError, match="depth|infinity|finite"):
+        camera.project_points(np.array([[1.0, 2.0, z]]), np.eye(3))
+
+
 def test_depth_to_points_recovers_plane():
     K = camera.intrinsic_matrix(400.0, 400.0, 160.0, 120.0)
     H, W = 60, 80
