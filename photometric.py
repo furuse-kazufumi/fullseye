@@ -15,9 +15,13 @@ import accel_seam
 
 
 def _as_stack(images):
+    if np.iscomplexobj(images):
+        raise ValueError("images must be real-valued; complex observations are not supported")
     a = np.asarray(images, dtype=np.float64)
     if a.ndim != 3:
         raise ValueError("images must have shape (N,H,W)")
+    if not np.isfinite(a).all():
+        raise ValueError("images must contain only finite values")
     return a
 
 
@@ -61,16 +65,25 @@ def photometric_stereo(images, lights, mask=None, normalize=True, *,
     lit_thresh: 「点灯している」とみなす輝度の下限。撮影ノイズより上に置く。
     """
     I = _as_stack(images)                       # (N,H,W)
+    if np.iscomplexobj(lights):
+        raise ValueError("lights must be real-valued; complex directions are not supported")
     L = np.asarray(lights, dtype=np.float64)    # (N,3)
     if L.ndim != 2 or L.shape[1] != 3:
         raise ValueError("lights must have shape (N,3)")
+    if not np.isfinite(L).all():
+        raise ValueError("lights must contain only finite values")
     N, H, W = I.shape
     if L.shape[0] != N:
         raise ValueError("images and lights count mismatch")
     if N < 3:
         raise ValueError("at least 3 light directions are required")
+    norms = np.linalg.norm(L, axis=1, keepdims=True)
+    if (norms <= 0.0).any():
+        raise ValueError("lights must not contain a zero direction")
     if normalize:
-        L = L / (np.linalg.norm(L, axis=1, keepdims=True) + 1e-12)
+        L = L / norms
+    if np.linalg.matrix_rank(L) < 3:
+        raise ValueError("lights are rank deficient; three independent directions are required")
     Iv = I.reshape(N, H * W)                     # (N,P)
     Lpinv = np.linalg.pinv(L)                    # (3,N)  最小二乗
     gpu = accel_seam.kernel("photometric.solve")

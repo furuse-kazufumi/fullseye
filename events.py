@@ -60,6 +60,22 @@ def _delta_log(prev, nxt, eps):
     return _log(n, eps) - _log(p, eps), p.shape
 
 
+def _as_float_stack(frames, op):
+    """スタック入力の dtype と有限性を検査して float64 へ変換する。
+
+    Validate the floating-point stack contract before frame-wise clipping.
+    """
+    raw = np.asarray(frames)
+    if np.iscomplexobj(raw):
+        raise ValueError("%s: frames must be real-valued; complex samples are not supported" % op)
+    if raw.dtype.kind != "f":
+        raise ValueError("%s: frames must use a floating-point dtype; integer/object samples are not supported" % op)
+    f = np.asarray(raw, dtype=np.float64)
+    if not np.isfinite(f).all():
+        raise ValueError("%s: frames contain NaN / inf" % op)
+    return f
+
+
 def _resize(x, H, W):
     x = np.asarray(x, np.float64)
     h, w = x.shape[:2]
@@ -154,7 +170,7 @@ def time_surface(frames, tau=2.0, thr=0.1, eps=_EPS):
     in [0,1] — the standard low-latency event representation for corner/flow front
     ends. With only two frames this reduces to the last interval's event mask.
     """
-    f = np.asarray(frames, np.float64)
+    f = _as_float_stack(frames, "time_surface")
     if f.ndim != 3 or f.shape[0] < 2:
         raise ValueError("time_surface needs a (T,H,W) stack with T>=2")
     T, H, W = f.shape
@@ -217,7 +233,7 @@ def contrast_maximization(frames, max_v=4, thr=0.1, eps=_EPS):
     integer velocity grid; T>=3 disambiguates the blur (T=2 sees a single interval,
     so any velocity of the right displacement scores alike — pass a real short clip).
     """
-    f = np.asarray(frames, np.float64)
+    f = _as_float_stack(frames, "contrast_maximization")
     if f.ndim != 3 or f.shape[0] < 2:
         raise ValueError("contrast_maximization needs a (T,H,W) stack with T>=2")
     T, H, W = f.shape

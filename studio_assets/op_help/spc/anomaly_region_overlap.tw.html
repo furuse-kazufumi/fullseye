@@ -7,7 +7,7 @@
 <p>單一工作點下二值缺陷預測與真值各區域的重疊率(<code style="color:#22d3bf">table</code>)。</p>
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
 <p><code style="color:#22d3bf">predicted</code> and <code style="color:#22d3bf">masks</code> are binary (n, H, W) (or 2-D). For every 8-connected ground-truth region C: <code style="color:#22d3bf">overlap = |predicted ∩ C| / |C|</code>; a region counts as detected when <code style="color:#22d3bf">overlap &gt;= min_overlap</code>. Returns <code style="color:#22d3bf">overlap</code> (per region, in mask order), <code style="color:#22d3bf">pro</code> (their mean = one point of the PRO curve), <code style="color:#22d3bf">detected_fraction</code>, <code style="color:#22d3bf">hit_any</code> (fraction of regions touched by at least one predicted pixel), <code style="color:#22d3bf">fpr</code> (predicted good pixels / good pixels), <code style="color:#22d3bf">n_regions</code>, <code style="color:#22d3bf">min_overlap</code>.</p>
-<p>Raises <code style="color:#22d3bf">ValueError</code> on empty / mismatched / non-binary input, no ground-truth region, or <code style="color:#22d3bf">min_overlap</code> outside (0, 1].</p>
+<p>Raises <code style="color:#22d3bf">ValueError</code> on empty / mismatched / non-binary input, no ground-truth region, no good pixel, or <code style="color:#22d3bf">min_overlap</code> outside (0, 1].</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

@@ -96,6 +96,7 @@ import numpy as np
 from scipy import ndimage
 
 import arrayguard as _arrayguard
+from backend_safe import require_int_param
 
 __all__ = [
     "vol_frangi", "vol_sato", "vol_hessian_blobness",
@@ -629,6 +630,15 @@ def vol_region_props(labels, spacing=None, surface="auto"):
     if L.ndim != 3:
         raise ValueError("labels must be a 3-D (D, H, W) label volume, got a %d-D array"
                          % L.ndim)
+    if np.iscomplexobj(L) or L.dtype.kind not in "biuf":
+        raise ValueError("vol_region_props: labels must be a real numeric label volume")
+    if not np.isfinite(L).all():
+        raise ValueError("vol_region_props: labels contains NaN / inf")
+    if not np.all(L == np.round(L)):
+        raise ValueError("vol_region_props: labels must contain whole numbers; refusing to round labels")
+    i64 = np.iinfo(np.int64)
+    if (L < i64.min).any() or (L > i64.max).any():
+        raise ValueError("vol_region_props: labels are outside the int64 range")
     if L.size > MAX_VOXELS:
         raise ValueError("vol_region_props: %d-voxel label volume exceeds the %d cap "
                          "(volops.MAX_VOXELS)" % (L.size, MAX_VOXELS))
@@ -718,9 +728,7 @@ def vol_local_maxima(vol, min_distance, threshold=None):
         raise ValueError("vol_local_maxima: vol is empty — pass at least one element")
     v = _require_volume(vol)
     _check_voxels(v, MAX_VOXELS, "vol_local_maxima", "MAX_VOXELS")
-    md = int(min_distance)
-    if md < 1:
-        raise ValueError("min_distance must be a positive integer, got %r" % (min_distance,))
+    md = require_int_param(min_distance, "min_distance", "vol_local_maxima", minimum=1)
     size = 2 * md + 1
     mx = ndimage.maximum_filter(v, size=size, mode="nearest")
     mn = ndimage.minimum_filter(v, size=size, mode="nearest")
@@ -749,12 +757,20 @@ def vol_watershed(vol, markers, mask=None):
     if mk.shape != v.shape:
         raise ValueError("markers must match the volume shape %r, got %r"
                          % (v.shape, mk.shape))
+    if np.iscomplexobj(mk) or mk.dtype.kind not in "biuf":
+        raise ValueError("vol_watershed: markers must be a real numeric label volume")
+    if not np.isfinite(mk).all():
+        raise ValueError("vol_watershed: markers contains NaN / inf")
+    if not np.all(mk == np.round(mk)):
+        raise ValueError("vol_watershed: markers must contain whole numbers; refusing to round labels")
+    if (mk < 0).any() or (mk > np.iinfo(np.int32).max).any():
+        raise ValueError("vol_watershed: markers must be in the int32 range and non-negative")
     try:
         from skimage.segmentation import watershed      # lazy: optional dependency
     except ImportError:
         raise ImportError("vol_watershed needs scikit-image — "
                           "`pip install scikit-image`") from None
-    msk = None if mask is None else (_require_volume(mask, "mask", check_finite=False) > 0.5)
+    msk = None if mask is None else (_require_volume(mask, "mask") > 0.5)
     labels = watershed(v, markers=mk.astype(np.int32), mask=msk)
     return labels.astype(np.int32, copy=False)
 
@@ -1163,11 +1179,12 @@ def vol_local_std(vol, size=5):
     """
     if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("vol_local_std: vol is empty — pass at least one element")
-    x = np.asarray(vol, dtype=np.float64)
-    if x.ndim != 3:
+    raw = np.asarray(vol)
+    if raw.ndim != 3:
         raise ValueError("vol_local_std expects a (D, H, W) volume, got shape %r"
-                         % (x.shape,))
-    k = int(size)
+                         % (raw.shape,))
+    x = _require_volume(vol, op="vol_local_std")
+    k = require_int_param(size, "size", "vol_local_std", minimum=3)
     if k < 3 or k % 2 == 0:
         raise ValueError("size must be an odd integer >= 3, got %r" % (size,))
     _check_voxels(x, MAX_VOXELS, "vol_local_std", "MAX_VOXELS")

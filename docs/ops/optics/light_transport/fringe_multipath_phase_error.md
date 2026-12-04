@@ -36,7 +36,7 @@ Returns a dict (a ``table``): ``phase`` (wrapped to ``(-π, π]``),
 and ``worst_case`` (``asin(min(r, 1))``, π where ``r >= 1``).
 
 **Raises** ``ValueError``: non-finite inputs, a negative amplitude or a
-zero direct amplitude, shapes that do not broadcast.
+zero direct amplitude/resultant, shapes that do not broadcast.
 
 ## ファミリ共通の入力契約(fail-closed)
 

@@ -28,8 +28,8 @@ when ``overlap >= min_overlap``. Returns ``overlap`` (per region, in mask order)
 (fraction of regions touched by at least one predicted pixel), ``fpr`` (predicted good
 pixels / good pixels), ``n_regions``, ``min_overlap``.
 
-Raises ``ValueError`` on empty / mismatched / non-binary input, no ground-truth region, or
-``min_overlap`` outside (0, 1].
+Raises ``ValueError`` on empty / mismatched / non-binary input, no ground-truth region,
+no good pixel, or ``min_overlap`` outside (0, 1].
 
 ## 参考(サンプルデータ・文献)
 

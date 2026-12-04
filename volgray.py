@@ -56,6 +56,7 @@ from __future__ import annotations
 import numpy as np
 
 import arrayguard as _arrayguard
+from backend_safe import require_int_param
 
 __all__ = [
     "vol_window_level", "vol_equalize", "vol_gamma", "vol_stretch",
@@ -218,9 +219,7 @@ def vol_equalize(vol, nbins=256, mask=None):
     """
     v = _require_volume(vol)
     _check_voxels(v, MAX_VOXELS, "vol_equalize", "MAX_VOXELS")
-    nb = int(nbins)
-    if nb < 2:
-        raise ValueError("nbins must be an integer >= 2, got %r" % (nbins,))
+    nb = require_int_param(nbins, "nbins", "vol_equalize", minimum=2)
     m = None
     if mask is not None:                              # validate *before* any shortcut
         m = _require_volume(mask, "mask") > 0.5
