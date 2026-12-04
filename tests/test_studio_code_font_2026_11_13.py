@@ -148,6 +148,7 @@ def test_a_name_the_database_does_not_list_is_never_code_pitch(qapp, monkeypatch
     # ubuntu で実測)。そのときは本物の家族なので、この試験の対象は一覧に無い名前だけ。
     # On Linux fontconfig may list "monospace" as a real family; only unlisted names apply.
     aliases = [a for a in ("monospace", "No Such Face 3") if a.casefold() not in listed]
+    assert aliases                                   # 空のループで素通りさせない
     assert "No Such Face 3" in aliases
     for alias in aliases:
         monkeypatch.setitem(studio_theme._CODE_PITCH_CACHE, alias, True)        # the stale verdict
