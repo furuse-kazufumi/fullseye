@@ -4,6 +4,7 @@ from scipy import stats
 
 import anomeval
 import dsp
+import events
 import lighttransport
 import measuring1d
 import photometric
@@ -183,3 +184,14 @@ def test_measuring1d_rejects_complex_images_before_profile_cast():
 
     with pytest.raises(ValueError, match="complex"):
         measuring1d.measure_pos(complex_image, measure, sigma=0.0, threshold=0.1)
+
+
+def test_events_stack_rejects_integer_dtype_before_clipping():
+    float_frames = np.array([[[100.0 / 255.0]], [[128.0 / 255.0]]], dtype=np.float64)
+    uint8_frames = np.array([[[100]], [[128]]], dtype=np.uint8)
+
+    assert events.time_surface(float_frames, tau=2.0, thr=0.1).tolist() == [[1.0]]
+    with pytest.raises(ValueError, match="floating-point"):
+        events.time_surface(uint8_frames, tau=2.0, thr=0.1)
+    with pytest.raises(ValueError, match="floating-point"):
+        events.contrast_maximization(uint8_frames, max_v=1, thr=0.1)
