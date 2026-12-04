@@ -90,7 +90,6 @@ def folder_display(folder, tr=lambda s: s):
 
 
 # --------------------------------------------------------------------------- 種類の判定(中身で。Qt なし)
-_KIND_RE = re.compile(rb'"fullseye_kind"\s*:\s*"([A-Za-z0-9_\-]+)"')
 
 
 def _json_kind(d):
@@ -102,6 +101,70 @@ def _json_kind(d):
         return "pipeline" if k == "pipeline" else "params"
     if "fullseye_pipeline" in d or isinstance(d.get("stages"), list):
         return "pipeline"
+    return "params"
+
+
+def _large_json_kind(head):
+    """Return a kind only for a marker proved to be a top-level JSON key.
+
+    大きな JSON は先頭だけ読む / Large JSON is head-only: track JSON string and
+    nesting depth so a nested ``metadata.fullseye_kind`` cannot masquerade as the
+    document envelope.  An incomplete or malformed prefix remains ``params``.
+    """
+    size = len(head)
+    depth = 0
+    i = 0
+    while i < size:
+        byte = head[i]
+        if byte == 0x22:  # JSON string
+            start = i
+            i += 1
+            while i < size:
+                if head[i] == 0x5c:  # escaped byte
+                    i += 2
+                elif head[i] == 0x22:
+                    i += 1
+                    break
+                else:
+                    i += 1
+            token = head[start:i]
+            if depth == 1:
+                j = i
+                while j < size and head[j] in b" \t\r\n":
+                    j += 1
+                if j < size and head[j] == 0x3a:  # this string is an object key
+                    try:
+                        key = json.loads(token.decode("utf-8"))
+                    except (UnicodeDecodeError, ValueError):
+                        key = None
+                    if key == "fullseye_pipeline":
+                        return "pipeline"
+                    if key == "fullseye_kind":
+                        j += 1
+                        while j < size and head[j] in b" \t\r\n":
+                            j += 1
+                        if j < size and head[j] == 0x22:
+                            value_start = j
+                            j += 1
+                            while j < size:
+                                if head[j] == 0x5c:
+                                    j += 2
+                                elif head[j] == 0x22:
+                                    j += 1
+                                    break
+                                else:
+                                    j += 1
+                            try:
+                                value = json.loads(head[value_start:j].decode("utf-8"))
+                            except (UnicodeDecodeError, ValueError):
+                                value = None
+                            return "pipeline" if value == "pipeline" else "params"
+            continue
+        if byte in (0x7b, 0x5b):  # { or [
+            depth += 1
+        elif byte in (0x7d, 0x5d):  # } or ]
+            depth = max(0, depth - 1)
+        i += 1
     return "params"
 
 
@@ -128,10 +191,7 @@ def classify_file(path, image_exts=DEFAULT_IMAGE_EXTS, head_bytes=HEAD_BYTES):
                 return _json_kind(json.loads(head.decode("utf-8-sig")))
             except (ValueError, UnicodeDecodeError):
                 return "params"
-        m = _KIND_RE.search(head)
-        if m:
-            return "pipeline" if m.group(1) == b"pipeline" else "params"
-        return "pipeline" if b'"fullseye_pipeline"' in head else "params"
+        return _large_json_kind(head)
     if ext in PARAMS_EXTS:
         return "params"
     return "other"

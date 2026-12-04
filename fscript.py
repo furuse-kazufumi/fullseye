@@ -715,7 +715,7 @@ class Interp:
         was built by hand, so the private signal never escapes as a bare
         exception."""
         try:
-            return self.run(body)
+            return self.run(body, trace_top_level=True)
         except _Break as e:
             raise FScriptError("'break' outside loop", e.line)
         except _Continue as e:
@@ -723,10 +723,11 @@ class Interp:
         except RecursionError:
             raise FScriptError("nesting too deep (limit %d)" % MAX_NESTING)
 
-    def run(self, body):
+    def run(self, body, *, trace_top_level=False):
         for stmt in body:
             self._exec(stmt)
-            if isinstance(stmt, (Assign, ExprStmt)) and self.env.trace:
+            if trace_top_level and self.env.trace:
+                # Trace completed top-level statements only / 制御文の本体は通知しない。
                 self.env.trace(stmt.line, self.env)
         return self.env
 

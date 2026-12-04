@@ -1039,22 +1039,35 @@ def _first_code_line(text: str):
     return 0, ""
 
 
-def _is_plain_hdev_tree(tree: ast.Module) -> bool:
-    """文が全部「名前(定数…)」か「名前」だけ = HDevelop 風としても同じ意味に読める。"""
+def _is_plain_hdev_tree(tree: ast.Module, known_names=None) -> bool:
+    """既知の HDevelop op / directive だけの裸呼出しなら HDevelop と判定する。
+
+    Unknown constant-only calls stay Python / 未知の定数呼出しは Python のままにする。
+    """
+    known = set(op_table() if known_names is None else known_names)
+    try:
+        directives = set(_directive_names())
+    except Exception:                                # noqa: BLE001 -- unknown means Python
+        directives = set()
+    known.update(directives)
     for st in tree.body:
         if not isinstance(st, ast.Expr):
             return False
         v = st.value
         if isinstance(v, ast.Name):
+            if v.id not in known:
+                return False
             continue
         if not (isinstance(v, ast.Call) and isinstance(v.func, ast.Name) and not v.keywords):
             return False
-        directive = v.func.id.startswith(("dev_", "disp_", "set_system"))
+        if v.func.id not in known:
+            return False
         for arg in v.args:
             node = arg.operand if isinstance(arg, ast.UnaryOp) and isinstance(arg.op, (ast.USub, ast.UAdd)) else arg
             if isinstance(node, ast.Constant) and isinstance(node.value, (int, float, str)):
                 continue
-            if isinstance(node, ast.Name) and (directive or node.id.lower() in ("nan", "inf", "infinity")):
+            if isinstance(node, ast.Name) and (v.func.id in directives or
+                                               node.id.lower() in ("nan", "inf", "infinity")):
                 continue                              # HDevelop 風は float('nan') と読んで行番号つきで断る
             return False
     return True
@@ -1088,6 +1101,11 @@ def detect_syntax(text: str) -> tuple:
             w = re.match(r"([A-Za-z_]\w*)\s+([^\s(=])", s)
             if w and w.group(1) in names:
                 line_hd = (ln, "terse 'op a b' call")
+            else:
+                spaced = re.match(r"([A-Za-z_]\w*)\s+\(", s)
+                if py is None and spaced and (spaced.group(1) in names
+                               or spaced.group(1).startswith(("dev_", "disp_", "set_system"))):
+                    line_hd = (ln, "HDevelop-style spaced call")
         if line_hd is not None:
             hd = hd or line_hd
             continue                                  # HDevelop の印の行は Python の印に数えない
@@ -1108,7 +1126,7 @@ def detect_syntax(text: str) -> tuple:
     except (SyntaxError, ValueError, MemoryError, RecursionError):
         tree = None
     if tree is not None:
-        return (SYNTAX_HDEVELOP if _is_plain_hdev_tree(tree) else SYNTAX_PYTHON), []
+        return (SYNTAX_HDEVELOP if _is_plain_hdev_tree(tree, names) else SYNTAX_PYTHON), []
     return (SYNTAX_PYTHON if py else SYNTAX_HDEVELOP), []
 
 

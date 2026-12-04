@@ -10001,9 +10001,9 @@ def build_window(model=None, start_mode="pipeline"):
                 return old
         except RuntimeError:
             pass
-        dialog = QtWidgets.QDialog(win); dialog.setWindowTitle(tr("Find panel"))
+        dialog = QtWidgets.QDialog(win); dialog.setWindowTitle("Find panel")
         layout = QtWidgets.QVBoxLayout(dialog)
-        query = QtWidgets.QLineEdit(); query.setPlaceholderText(tr("Type a panel name…"))
+        query = QtWidgets.QLineEdit(); query.setPlaceholderText("Type a panel name…")
         found = QtWidgets.QListWidget(); layout.addWidget(query); layout.addWidget(found)
         def refill(text=""):
             found.clear()
@@ -10026,7 +10026,9 @@ def build_window(model=None, start_mode="pipeline"):
             dialog.accept()
         query.textChanged.connect(refill); found.itemActivated.connect(reveal)
         query.returnPressed.connect(lambda: reveal(found.currentItem()))
-        refill(); dialog.resize(380, 300); query.setFocus(); dialog.show()
+        win._localize(dialog)
+        win._panel_search_refill = refill
+        refill(); dialog.setWindowTitle(tr("Find panel")); dialog.resize(380, 300); query.setFocus(); dialog.show()
         win._panel_search_dialog = dialog
         return dialog
 
@@ -10800,6 +10802,7 @@ def build_window(model=None, start_mode="pipeline"):
         """Retire a worker on the GUI thread, never from QThread.finished's emitter."""
         run_ctl.threads.pop(gen, None)
         run_stop_events.pop(gen, None)
+        update_actions()
 
     def _worker_done(gen, stopped):
         thread_worker = run_ctl.threads.get(gen)
@@ -10957,7 +10960,22 @@ def build_window(model=None, start_mode="pipeline"):
         for widget in (run_banner, run_show, run_current):
             widget.hide()
         thread.start()
+        update_actions()
         return gen
+
+    def _start_run_if_idle():
+        """Start one GUI run, refusing a second one while a worker is active.
+
+        UI の開始入口は実行中の重複を断る / GUI entry points fail closed while a
+        worker is active; the lower-level helper remains available for generation tests.
+        """
+        if run_ctl.running:
+            message = tr("A program is running: stop it first (Ctrl+F2)")
+            run_status.setText(message)
+            run_ctl.status_history.append(message)
+            flash(message)
+            return None
+        return start_run_async()
 
     def request_stop():
         gen = run_ctl.latest_generation
@@ -10978,7 +10996,7 @@ def build_window(model=None, start_mode="pipeline"):
     run_ctl.request_stop = request_stop
     run_stop.clicked.connect(request_stop)
     run_show.clicked.connect(show_completed_result)
-    run_current.clicked.connect(start_run_async)
+    run_current.clicked.connect(_start_run_if_idle)
     def quiesce_run_workers(timeout_ms=5000):
         """全 worker の停止を要求し、上限付きで待って GUI 側から退役する。
 
@@ -11886,7 +11904,9 @@ def build_window(model=None, start_mode="pipeline"):
         _enable(has_sel and i < n - 1, act_down, b_dn)
         _enable(has_res, act_save_res, b_save, act_3d, b_3d)
         _enable(n > 0, act_export, b_export, act_save_pipe, b_savep, act_clear)
-        _enable(n > 0, act_step, b_step, act_runall, b_runall)
+        _enable(n > 0, act_step)
+        _enable(n > 0 and not run_ctl.running, act_runall, b_runall)
+        _enable(not run_ctl.running, run_current)
 
     def sync_stage_ui():
         """Sync the knob sliders / stage description / action states to the current
@@ -14643,6 +14663,9 @@ def build_window(model=None, start_mode="pipeline"):
                  "or select one and press +)"))
 
     def _do_run_all_async():
+        if run_ctl.running:
+            _start_run_if_idle()
+            return None
         _forget_reported_failure()
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:
@@ -14657,7 +14680,7 @@ def build_window(model=None, start_mode="pipeline"):
             _say_pipeline_is_empty()                    # L10
             return
         stage_list.setCurrentRow(len(model.stages) - 1)
-        start_run_async()
+        return _start_run_if_idle()
 
     def _flash_run_validity():
         """Status bar after a run: 'ran' and 'valid' are two facts. Reports only; never fixes."""
@@ -15506,9 +15529,18 @@ def build_window(model=None, start_mode="pipeline"):
     def _cur_help_lang():
         return _help_lang["code"] or getattr(win, "_lang", "en")
 
+    def _help_title():
+        return "%s — Fullseye Studio" % tr("Operator help")
+
+    def _localize_help():
+        """Register the lazy help dialog before showing it / 遅延生成したヘルプ窓を表示前に登録する。"""
+        win._localize(help_dialog)
+
     def show_op_help(name, dim="2d"):
         if not name:
             return
+        _localize_help()
+        help_dialog.setWindowTitle(_help_title())
         _lang = _cur_help_lang()
         _help_cur.update(kind="op", name=name, dim=dim)
         bar = help_lang_bar(name, dim, _lang, "op")
@@ -15533,6 +15565,8 @@ def build_window(model=None, start_mode="pipeline"):
 
     def show_guide_page(stem):
         """族ガイド / 背景知識ガイドを開く(言語の切替リンクつき)。"""
+        _localize_help()
+        help_dialog.setWindowTitle(_help_title())
         lang = _cur_help_lang()
         base = _help_root()
         for fn in ("guide_%s.%s.html" % (stem, lang), "guide_%s.html" % stem):
@@ -18593,12 +18627,32 @@ def build_window(model=None, start_mode="pipeline"):
             _pm = getattr(win, "_pymode", None)
             if _pm is not None:                              # ★2026-11-13 Python のモードの欄・入口も今の言語へ
                 _pm.retranslate()
+            try:
+                if help_dialog.isVisible():                  # 開いたページはその場で本文も作り直す
+                    help_dialog.setWindowTitle(_help_title())
+                    if _help_cur["kind"] == "guide":
+                        show_guide_page(_help_cur["name"])
+                    elif _help_cur["name"]:
+                        show_op_help(_help_cur["name"], _help_cur["dim"])
+            except RuntimeError:                             # ヘルプ窓の破棄中
+                pass
             _ask = getattr(win, "_ask_dlg", None)
             if _ask is not None:                             # 「AI に聞く」の窓(開いた事があれば): 文と相談文の言語
                 try:
                     _ask.retranslate()
                 except RuntimeError:                         # 閉じて消えていた
                     win._ask_dlg = None
+            _find = getattr(win, "_panel_search_dialog", None)
+            if _find is not None:
+                try:
+                    if _find.isVisible():                    # 開いた検索窓だけを、今の検索語で再構築
+                        _find.setWindowTitle(tr("Find panel"))
+                        _refill = getattr(win, "_panel_search_refill", None)
+                        if _refill is not None:
+                            _query = _find.findChild(QtWidgets.QLineEdit)
+                            _refill(_query.text() if _query is not None else "")
+                except RuntimeError:                         # 閉じた窓は次に開く時に作り直す
+                    win._panel_search_dialog = None
         except Exception as exc:                             # noqa: BLE001 -- 表示の再構築が窓を壊さない
             _log_soft_failure("could not rebuild translated texts after a language switch", exc)
 

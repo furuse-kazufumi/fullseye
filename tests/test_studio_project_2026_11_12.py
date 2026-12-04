@@ -72,6 +72,14 @@ def test_big_json_reads_only_the_head_and_yaml_is_never_loaded(tmp_path):
     assert sp.classify_file(_w(t + "/broken.yaml", "a: [unclosed\n  - : :")) == "params"   # YAML は読み込まず拡張子で
 
 
+def test_big_json_does_not_treat_nested_kind_marker_as_pipeline(tmp_path):
+    body = {"metadata": {"fullseye_kind": "pipeline"}, "padding": "x" * 70000,
+            "camera": {"fx": 1.0}}
+    path = _w(str(tmp_path / "parameters.json"), json.dumps(body))
+    assert os.path.getsize(path) > sp.HEAD_BYTES
+    assert sp.classify_file(path) == "params"
+
+
 def test_python_files_are_never_run_by_classification_or_listing(tmp_path):
     marker = str(tmp_path / "ran.txt")
     _w(str(tmp_path / "x.py"), "open(%r, 'w').write('ran')\nraise SystemExit(3)\n" % marker)
@@ -487,6 +495,21 @@ def test_entries_menu_palette_panel_list_find_panel_and_key(win):
     assert not taken                                                                                      # 既存と重ならない
     assert win._project["widget"].parent() is win._docks["project"]                                      # ドック
     assert "project" in win._layout_panels
+
+
+def test_open_find_panel_follows_language_switch(win):
+    from PySide6 import QtWidgets
+    dialog = win._find_panel_dialog()
+    _pump(0.1)
+    query = dialog.findChild(QtWidgets.QLineEdit)
+    found = dialog.findChild(QtWidgets.QListWidget)
+    before = (dialog.windowTitle(), query.placeholderText(), found.item(0).text())
+    win._apply_language("ja")
+    _pump(0.1)
+    after = (dialog.windowTitle(), query.placeholderText(), found.item(0).text())
+    assert before[0] != after[0] and before[1] != after[1] and before[2] != after[2]
+    assert dialog.isVisible()
+    dialog.close()
 
 
 @pytest.mark.parametrize("query, key", [
