@@ -186,6 +186,9 @@ def _orbit(angles_deg, arc_deg, start_deg, n_views, op):
             return ang, np.array([2.0 * np.pi]), 360.0
         steps = np.gradient(ang)
         arc = float(np.rad2deg(ang[-1] - ang[0] + np.median(np.diff(ang))))
+        if arc > 360.0 + 1e-9:
+            raise ValueError("%s: explicit angles_deg must cover at most 360 degrees; "
+                             "an endpoint overlapping the first view is invalid" % op)
         return ang, steps, arc
     arc = _positive(arc_deg, "arc_deg", op)
     if arc > 360.0 + 1e-9:

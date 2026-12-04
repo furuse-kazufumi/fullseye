@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+- CT の明示角度列で終端 360° を始端と重複視野として受け入れ、再構成密度を二重に積分する問題を、360°を超える列の明示的なエラーに修正しました。
+
 ## 1.2.1 — 2026-12-02
 
 1.2.1 は、Studio の Program 欄でエラーの文をその行の右側に出し、「?」(AI に聞く)を足した。C/C++ SDK は、
