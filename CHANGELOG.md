@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+- イベント画像 API が空のフレームを明示的に拒否し、`event_rate` の NaN と `event_image` の reduction 例外を防ぐようにしました。
+
 ## 1.2.1 — 2026-12-02
 
 1.2.1 は、Studio の Program 欄でエラーの文をその行の右側に出し、「?」(AI に聞く)を足した。C/C++ SDK は、
