@@ -315,7 +315,10 @@ def vector_to_proj_hom_mat2d(src_points, dst_points):
     両側の点を Hartley 正規化(重心を原点、平均距離 √2)してから解き、逆正規化する
     (2026-11-05 敵対的検証 geometry: calib._homography_dlt と同じく、正規化なしでは座標が原点から
     遠いと条件が悪かった)。"""
-    src = _m(src_points).reshape(-1, 2); dst = _m(dst_points).reshape(-1, 2)
+    from calib import _validate_homography_correspondences
+
+    src, dst = _validate_homography_correspondences(
+        src_points, dst_points, "vector_to_proj_hom_mat2d")
 
     def hartley(p):
         c = p.mean(0)
@@ -333,7 +336,14 @@ def vector_to_proj_hom_mat2d(src_points, dst_points):
     A = _m(A)
     _, _, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
     H = np.linalg.inv(Td) @ Vt[-1].reshape(3, 3) @ Ts
-    return H / H[2, 2]
+    scale = float(H[2, 2])
+    if not np.isfinite(H).all() or not np.isfinite(scale):
+        raise ValueError("vector_to_proj_hom_mat2d: estimated homography is non-finite")
+    if abs(scale) <= np.finfo(np.float64).eps:
+        scale = float(np.linalg.norm(H))
+    if not np.isfinite(scale) or scale <= 0.0:
+        raise ValueError("vector_to_proj_hom_mat2d: estimated homography cannot be normalized")
+    return H / scale
 
 
 def vector_to_aniso(src_points, dst_points):
