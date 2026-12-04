@@ -16,6 +16,9 @@ from __future__ import annotations
 
 import copy
 import json
+import os
+import subprocess
+import sys
 import time
 
 import numpy as np
@@ -31,11 +34,24 @@ SIZE64 = [(64, 64, "64")]
 
 @pytest.fixture(scope="module")
 def smoke_report():
-    """3 op × 64² × repeat 1 の実 run。5 s 未満で終わることも契約(CI で毎回回すため)。"""
+    """3 op × 64² × repeat 1 の実 run(行の契約を見る)。速さの契約は別プロセスで測る(下の試験)。"""
     t0 = time.perf_counter()
     rep = B.run(SMOKE_OPS, SIZE64, ["float64"], ["noisy"], warm=1, repeat=1, verbose=False)
-    rep["_wall_s"] = time.perf_counter() - t0
+    rep["_wall_s"] = time.perf_counter() - t0                 # 壁時計: 止まり(ハング)の検出だけ
     return rep
+
+
+# 速さの契約を測る子プロセス。1 回目で遅延 import を済ませ、2 回目の呼んだスレッドの CPU 時間を出す。
+_SMOKE_CPU_CHILD = r"""
+import json, sys, time
+sys.path.insert(0, sys.argv[1])
+from tools import bench_ops as B
+args = (["gaussian", "threshold", "invert"], [(64, 64, "64")], ["float64"], ["noisy"])
+B.run(*args, warm=1, repeat=1, verbose=False)
+c0 = time.thread_time()
+B.run(*args, warm=1, repeat=1, verbose=False)
+print(json.dumps({"cpu_s": time.thread_time() - c0}))
+"""
 
 
 # --------------------------------------------------------------------------- #
@@ -50,13 +66,25 @@ def test_smoke_run_measures_every_op(smoke_report):
 
 
 def test_smoke_run_is_fast_enough_for_ci(smoke_report):
-    """< 5 s。遅くなったら harness が重くなった合図(op が遅いのとは別問題)。
+    """新しい子プロセスで、温まった 2 回目の run の、呼んだスレッドの CPU 時間 < 5 s(約 0.27 s)。
+    遅くなったら harness が重くなった合図(op が遅いのとは別問題)。
+
+    試験のプロセスの中で測らない: harness は計測前に ``gc.collect()`` を呼び、その費用は**同じプロセスの
+    heap の大きさ**に比例する(1,200 万オブジェクト積むと 0.27 → 3.95 s、門の長いプロセスでは 17.5 s、
+    2026-12-03)。CPU 時間は呼んだスレッドだけ —— process_time は RSS 見張りのスレッドも足し、
+    混んだ機械で壁時計と一緒に延びる(6 組同時で 6.02 s)。壁時計は止まり(ハング)を拾う緩い上限だけ。
 
     速さの判定なので、カバレッジなど外のトレーサの下では skip し、--cov 無しの CI のジョブ untraced で測る
     (2026-11-23、full suite の --cov の下で 5.21 s)。"""
     import studio_timingkit as timing
     timing.requires_no_external_tracer()
-    assert smoke_report["_wall_s"] < 5.0, "smoke took %.2f s" % smoke_report["_wall_s"]
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    r = subprocess.run([sys.executable, "-c", _SMOKE_CPU_CHILD, root], cwd=root, capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", timeout=300)
+    assert r.returncode == 0, (r.returncode, r.stderr[-1500:])
+    cpu_s = json.loads(r.stdout.strip().splitlines()[-1])["cpu_s"]
+    assert cpu_s < 5.0, "smoke used %.2f s of CPU in a fresh process" % cpu_s
+    assert smoke_report["_wall_s"] < 30.0, "smoke took %.2f s of wall time (hung?)" % smoke_report["_wall_s"]
 
 
 def test_row_carries_the_full_contract_record(smoke_report):
