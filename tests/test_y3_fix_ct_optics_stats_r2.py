@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+import tomography
 import volops
 
 
@@ -29,3 +30,10 @@ def test_vol_watershed_rejects_invalid_markers(marker):
 
     with pytest.raises(ValueError):
         volops.vol_watershed(landscape, markers)
+
+
+def test_beam_hardening_polynomial_rejects_negative_sinogram():
+    sinogram = np.full((2, 4), -1.0, dtype=np.float64)
+
+    with pytest.raises(ValueError, match="negative"):
+        tomography.beam_hardening_correct(sinogram, poly_coeffs=[1.0])

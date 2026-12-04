@@ -29,6 +29,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `vol_local_std` は NaN/Inf voxel を計算前に拒否し、局所標準偏差全体を NaN に汚染しないようにした。
 - `vol_region_props` は小数・NaN・Inf のラベルを整数へ丸めず、入力エラーとして知らせるようにした。
 - `vol_watershed` は小数・NaN・負値の marker を int32 へ変換せず、無効なラベルを返さないようにした。
+- CT の多項式ビームハードニング補正も、負の線積分をモデル経路と同じく拒否するようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。
