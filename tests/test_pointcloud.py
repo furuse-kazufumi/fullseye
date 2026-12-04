@@ -76,6 +76,21 @@ def test_estimate_normals_rejects_underdetermined_or_collinear_clouds():
         pc.estimate_normals(bad, k=16)
 
 
+def test_estimate_normals_is_per_point_on_mixed_degenerate_cloud():
+    """A locally collinear bridge must not invalidate normals on the rest of a cloud."""
+    rng = np.random.default_rng(1204)
+    sphere = rng.standard_normal((48, 3))
+    sphere /= np.linalg.norm(sphere, axis=1, keepdims=True)
+    sphere *= 3.0
+    plane = np.column_stack([rng.uniform(0, 10, 48), rng.uniform(0, 10, 48), np.zeros(48)])
+    bridge = np.column_stack([np.linspace(0, 5, 12), np.linspace(0, 5, 12), np.linspace(0, 3, 12)])
+    P = np.vstack([sphere + 5.0, plane, bridge])
+    N = pc.estimate_normals(P, k=5)
+    valid = np.isfinite(N).all(axis=1)
+    assert valid.any() and (~valid).any()
+    assert np.allclose(np.linalg.norm(N[valid], axis=1), 1.0)
+
+
 def test_statistical_outlier_removal_drops_strays():
     rng = np.random.default_rng(5)
     v = rng.standard_normal((500, 3))

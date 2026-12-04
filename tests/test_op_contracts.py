@@ -112,8 +112,8 @@ KNOWN_FALLS_BACK_ON_EDGE: dict = {
         "k=22 近傍に足りない点数(明示拒否)"),
     "tb_estimate_point_normals": (BY_DESIGN, frozenset({"single"}),
         "1 点の雲は 3 近傍が取れず法線が定義されない(明示拒否。2026-10-07 まで einsum の内部エラーだった)"),
-    "tb_region_growing": (BY_DESIGN, frozenset({"normal", "coincident", "collinear"}),
-        "region growing の法線推定は、橋を含む局所共線点・一致点・共線点群では法線を定められず拒否"),
+    "tb_region_growing": (BY_DESIGN, frozenset({"coincident", "collinear"}),
+        "全点一致・共線点群では法線を定められず拒否"),
     "tb_fit_spline_curve": (BACKEND, frozenset({"coincident", "single"}),
         "全点一致の雲は scipy splprep が Invalid inputs で拒否、1 点は点数 <= k の明示拒否"
         "(2026-10-07 に knob (1,1) → k=6 の写しを k ∈ [1,5] へ直した)"),

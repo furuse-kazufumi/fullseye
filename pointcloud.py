@@ -24,7 +24,12 @@ def estimate_normals(points, k: int = 16, viewpoint=None) -> np.ndarray:
     The normal is the eigenvector of the neighbourhood covariance with the
     smallest eigenvalue (the direction of least spread = perpendicular to the
     local surface). Normals are sign-ambiguous; pass *viewpoint* (e.g. the camera
-    position) to orient them consistently toward it. Returns unit normals (N, 3)."""
+    position) to orient them consistently toward it. Returns unit normals (N, 3).
+
+    局所近傍が共線で法線を定められない点は、その行だけ NaN として返す。
+    Points whose local neighbourhood is collinear are returned as NaN rows only;
+    callers that consume a normal field must leave those points unassigned. If no
+    point has a defined normal, a ``ValueError`` is raised."""
     from scipy.spatial import cKDTree
 
     P = np.asarray(points, np.float64)
@@ -46,9 +51,11 @@ def estimate_normals(points, k: int = 16, viewpoint=None) -> np.ndarray:
     cov = np.einsum("nki,nkj->nij", c, c)         # (N, 3, 3) covariance per point
     _, V = np.linalg.eigh(cov)                    # ascending eigenvalues
     rank = np.linalg.matrix_rank(cov)
-    if np.any(rank < 2):
+    valid = rank >= 2
+    if not np.any(valid):
         raise ValueError("estimate_normals needs locally non-collinear points")
-    normals = V[:, :, 0]                          # smallest-eigenvalue direction
+    normals = np.full((n, 3), np.nan, np.float64)
+    normals[valid] = V[valid, :, 0]               # smallest-eigenvalue direction
     if viewpoint is not None:
         d = np.asarray(viewpoint, np.float64) - P
         if not np.isfinite(d).all():
@@ -56,7 +63,8 @@ def estimate_normals(points, k: int = 16, viewpoint=None) -> np.ndarray:
         flip = np.einsum("ni,ni->n", normals, d) < 0
         normals[flip] *= -1.0
     norm = np.linalg.norm(normals, axis=1, keepdims=True)
-    return normals / np.maximum(norm, 1e-12)
+    normals[valid] /= np.maximum(norm[valid], 1e-12)
+    return normals
 
 
 def voxel_downsample(points, voxel: float = 0.05) -> np.ndarray:

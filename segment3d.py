@@ -102,7 +102,13 @@ def region_growing(points, normals=None, angle_thresh_deg: float = 15.0,
             raise ValueError(f"region_growing: normals must have the same shape as points"
                              f" (points={P.shape}, normals={Nrm.shape})")
         nrm = np.linalg.norm(Nrm, axis=1, keepdims=True)
+        normal_valid = np.isfinite(Nrm).all(axis=1) & (nrm[:, 0] > 0.0)
+        if not np.any(normal_valid):
+            raise ValueError("region_growing needs at least one finite non-zero normal")
         Nrm = Nrm / np.maximum(nrm, 1e-12)   # 単位化(入力が非正規化でも安全)
+
+    if normals is None:
+        normal_valid = np.isfinite(Nrm).all(axis=1)
 
     idx = _knn_index(P, k)
     cos_thr = np.cos(np.radians(float(angle_thresh_deg)))
@@ -110,14 +116,14 @@ def region_growing(points, normals=None, angle_thresh_deg: float = 15.0,
     cur = 0
     # 決定論のため seed は昇順 index で選ぶ
     for seed in range(n):
-        if labels[seed] != -1:
+        if labels[seed] != -1 or not normal_valid[seed]:
             continue
         labels[seed] = cur
         stack = [seed]
         while stack:
             p = stack.pop()
             for q in idx[p, 1:]:             # 自己 [0] を除く近傍
-                if labels[q] != -1:
+                if labels[q] != -1 or not normal_valid[q]:
                     continue
                 if abs(float(Nrm[p] @ Nrm[q])) < cos_thr:
                     continue                 # 法線が開きすぎ → 境界、連結しない
@@ -126,14 +132,15 @@ def region_growing(points, normals=None, angle_thresh_deg: float = 15.0,
         cur += 1
     # 統一契約(-1=ノイズ/未割当)を守る: min_region_size 未満の小領域(孤立点・ゴミ)は -1 に。
     if int(min_region_size) > 1 and cur > 0:
-        counts = np.bincount(labels, minlength=cur)
+        counts = np.bincount(labels[labels >= 0], minlength=cur)
         remap = np.full(cur, -1, np.int64)
         nxt = 0
         for r in range(cur):
             if counts[r] >= int(min_region_size):
                 remap[r] = nxt
                 nxt += 1
-        labels = remap[labels]
+        assigned = labels >= 0
+        labels[assigned] = remap[labels[assigned]]
     return labels
 
 
