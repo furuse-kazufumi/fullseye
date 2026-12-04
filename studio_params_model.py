@@ -36,7 +36,6 @@ import json
 import math
 import os
 import re
-import tempfile
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -45,6 +44,7 @@ from typing import Any
 import safe_xml
 from fullseye import parambundle
 from fullseye.parambundle import ParamBundle, ParamError, ParamFileError, Quantity
+from studio_io import atomic_write
 
 __all__ = [
     "ParamsModel", "Outcome", "Column", "Row", "Node", "FileStamp", "EditRefused",
@@ -476,6 +476,9 @@ def _xml_value(el: ET.Element, key: str, where: str) -> Any:
                 raise _xml_fail(where, "%s: a list holds <item> elements, found <%s>" % (key, ch.tag))
             _xml_attrs(ch, ("type",), where)
             out.append(_xml_value(ch, "%s[%d]" % (key, i), where))
+            if (ch.tail or "").strip():
+                raise _xml_fail(where, "%s: non-whitespace text after <%s>" %
+                                (key, ch.tag))
         return out
     if len(el):
         raise _xml_fail(where, "%s: <%s> inside a value of type %s (only type=\"list\" has children)" % (key, el[0].tag, typ))
@@ -500,6 +503,9 @@ def _xml_section(el: ET.Element, prefix: str, where: str) -> dict[str, Any]:
         else:
             raise _xml_fail(where, "unknown element <%s> under %s (known: <section>, <param>)"
                             % (ch.tag, prefix or "<params>"))
+        if (ch.tail or "").strip():
+            raise _xml_fail(where, "%s: non-whitespace text after <%s>" %
+                            (prefix or "<params>", ch.tag))
     return out
 
 
@@ -674,16 +680,12 @@ def write_bundle_atomic(leaves: Mapping[str, Any], path: str | os.PathLike) -> s
         raise ParamError("folder does not exist: %s" % folder)
     want = dict(leaves)
     bundle = ParamBundle(want, name=os.path.basename(p))        # 束の門(型・キーの衝突)を書く前にも通す
-    fd, tmp = tempfile.mkstemp(prefix=".params-", suffix=ext, dir=folder)
-    try:
+    def write_and_verify(tmp):
         if fmt == "json":
-            os.close(fd)
             parambundle.save_params(bundle, tmp)
         else:
-            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-                fh.write(bundle_text(want, fmt))
-                fh.flush()
-                os.fsync(fh.fileno())
+            with open(tmp, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(bundle_text(want, fmt))
         back = read_bundle(tmp)
         got = {k: back[k] for k in back}
         for k in want:
@@ -692,13 +694,7 @@ def write_bundle_atomic(leaves: Mapping[str, Any], path: str | os.PathLike) -> s
         for k in got:
             if k not in want:
                 raise _VerifyError(k)
-        os.replace(tmp, p)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    atomic_write(p, write_and_verify, suffix=ext)
     return p
 
 

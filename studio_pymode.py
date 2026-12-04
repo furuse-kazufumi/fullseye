@@ -50,6 +50,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 import studio_program as sp
 import studio_settings
 import studio_program_i18n as spi
+from studio_io import atomic_write
 
 MODE_PYTHON = "python"
 MODE_PIPELINE = "pipeline"
@@ -289,18 +290,10 @@ def run_plan(action: str, session: DebugSession | None, text: str, breakpoints, 
 
 def atomic_write_text(path: str, text: str) -> None:
     """同じ場所の一時ファイル → ``os.replace``(書きかけのファイルを残さない)。"""
-    d = os.path.dirname(os.path.abspath(path)) or "."
-    fd, tmp = tempfile.mkstemp(prefix=".~", suffix=".py", dir=d)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
-            fh.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    def write(temporary):
+        with open(temporary, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+    atomic_write(path, write, suffix=".py")
 
 
 def _bytes_stamp(data: bytes) -> tuple:
@@ -1722,7 +1715,9 @@ class PyModeController(QtCore.QObject):
             lines.append(b.text())
             b = b.next()
         import textwrap
-        src = textwrap.dedent("\n".join(lines)).strip("\n")
+        # Keep leading blank lines so traceback line numbers remain in the
+        # editor's coordinate system; only trailing padding is irrelevant.
+        src = textwrap.dedent("\n".join(lines)).rstrip("\n")
         if not src.strip():
             self.flash(self.tr("No code in the selected lines"))
             return False

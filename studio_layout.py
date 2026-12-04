@@ -73,6 +73,10 @@ def apply_mode(state, mode_id):
 
 def toggle_focus_image(state):
     if state.focus_image:
+        if not isinstance(state.previous, dict) or set(state.previous) != set(PANELS):
+            # A state assembled by an older/corrupt settings reader must not make
+            # leaving image focus crash; restore the current mode's safe defaults.
+            return apply_mode(replace(state, focus_image=False, previous=None), state.mode)
         return replace(state, panels={k: dict(v) for k, v in state.previous.items()},
                        focus_image=False, previous=None)
     previous = {k: dict(v) for k, v in state.panels.items()}
@@ -114,25 +118,70 @@ def _from_json(value):
         data = json.loads(value)
     except (TypeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid layout JSON") from exc
+    if not isinstance(data, dict):
+        raise ValueError("layout JSON must be an object")
     mode = data.get("mode", "build")
+    if not isinstance(mode, str):
+        raise ValueError("layout mode must be text")
     _mode(mode)
     overrides = data.get("overrides", {})
+    if not isinstance(overrides, dict):
+        raise ValueError("layout overrides must be an object")
     for override_mode, values in overrides.items():
+        if not isinstance(override_mode, str) or not isinstance(values, dict):
+            raise ValueError("layout overrides must map modes to objects")
         _mode(override_mode)
-        for panel in values:
+        for panel, flags in values.items():
             _panel(panel)
+            if not isinstance(flags, dict):
+                raise ValueError("layout override for %s must be an object" % panel)
+            _validate_flags(flags, "layout override for %s" % panel)
     state = LayoutState(mode=mode, overrides=overrides)
     state = apply_mode(state, mode)
     supplied = data.get("panels", {})
+    if not isinstance(supplied, dict):
+        raise ValueError("layout panels must be an object")
     for panel, values in supplied.items():
         _panel(panel)
-        state.panels[panel].update({key: bool(val) for key, val in values.items()
-                                    if key in {"visible", "collapsed"}})
+        if not isinstance(values, dict):
+            raise ValueError("layout panel %s must be an object" % panel)
+        _validate_flags(values, "layout panel %s" % panel)
+        state.panels[panel].update(values)
     previous = data.get("previous")
+    focus_image = data.get("focus_image", False)
+    if not isinstance(focus_image, bool):
+        raise ValueError("layout focus_image must be true or false")
     if previous is not None:
-        for panel in previous:
-            _panel(panel)
-    return replace(state, focus_image=bool(data.get("focus_image", False)), previous=previous)
+        if not isinstance(previous, dict):
+            raise ValueError("layout previous must be an object")
+        _validate_panel_map(previous, "layout previous")
+    if focus_image:
+        if previous is None:
+            raise ValueError("focused layout has no previous panel state")
+        if set(previous) != set(PANELS):
+            raise ValueError("focused layout previous must contain every panel")
+        if any(set(flags) != {"visible", "collapsed"} for flags in previous.values()):
+            raise ValueError("focused layout previous must contain visible and collapsed flags")
+    return replace(state, focus_image=focus_image, previous=previous)
+
+
+def _validate_flags(values, where):
+    if not isinstance(values, dict):
+        raise ValueError("%s must be an object" % where)
+    unknown = set(values) - {"visible", "collapsed"}
+    if unknown:
+        raise ValueError("%s has unknown flag %r" % (where, sorted(unknown)[0]))
+    for key, value in values.items():
+        if not isinstance(value, bool):
+            raise ValueError("%s.%s must be true or false" % (where, key))
+
+
+def _validate_panel_map(values, where):
+    for panel, flags in values.items():
+        _panel(panel)
+        if not isinstance(flags, dict):
+            raise ValueError("%s.%s must be an object" % (where, panel))
+        _validate_flags(flags, "%s.%s" % (where, panel))
 
 
 # Keep the deliberately small public API names without making generic ``to_json`` /

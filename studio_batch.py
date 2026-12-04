@@ -10,6 +10,8 @@ from typing import Callable, Iterable
 
 import numpy as np
 
+from studio_io import atomic_write
+
 
 _POLICIES = {"skip", "overwrite", "suffix"}
 _POLICY_LABELS = {
@@ -98,6 +100,8 @@ class BatchPlan:
         self.out_dir = Path(self.out_dir).expanduser().resolve()
         if any(path == self.out_dir or self.out_dir in path.parents for path in self.files):
             raise ValueError("output folder is inside the selected input set")
+        if self.out_dir.exists() and not self.out_dir.is_dir():
+            raise ValueError("output folder is an existing file, not a folder: %s" % self.out_dir)
         if self.folder is None:
             common = Path(os.path.commonpath([str(path.parent) for path in self.files]))
             self.folder = common.resolve()
@@ -161,7 +165,8 @@ def _numeric_values(result):
 def _save_image(path, value):
     import imgio
     path.parent.mkdir(parents=True, exist_ok=True)
-    imgio.save(str(path), np.asarray(value))
+    atomic_write(path, lambda temporary: imgio.save(temporary, np.asarray(value)),
+                 suffix=path.suffix or ".tmp")
 
 
 def run_batch(plan, run_one: Callable, *, should_stop: Callable, on_progress: Callable):
@@ -217,12 +222,14 @@ def run_batch(plan, run_one: Callable, *, should_stop: Callable, on_progress: Ca
     columns = (sorted({key for _path, _status, _ms, nums, _err in rows for key in nums})
                if plan.what_to_save.get("numeric_csv", True) else [])
     summary_path = plan.out_dir / "summary.csv"
-    with summary_path.open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["file", "status", "ms", *columns, "error"])
-        writer.writeheader()
-        for source, status, ms, numbers, error in rows:
-            row = {"file": str(source), "status": status, "ms": "%.3f" % ms,
-                   "error": error}
-            row.update({key: numbers[key] for key in columns if key in numbers})
-            writer.writerow(row)
+    def write_summary(temporary):
+        with open(temporary, "w", encoding="utf-8-sig", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=["file", "status", "ms", *columns, "error"])
+            writer.writeheader()
+            for source, status, ms, numbers, error in rows:
+                row = {"file": str(source), "status": status, "ms": "%.3f" % ms,
+                       "error": error}
+                row.update({key: numbers[key] for key in columns if key in numbers})
+                writer.writerow(row)
+    atomic_write(summary_path, write_summary, suffix=".csv")
     return BatchResult(done, failed, stopped, elapsed, numeric, statuses, summary_path)

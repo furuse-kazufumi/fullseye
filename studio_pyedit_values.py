@@ -1098,6 +1098,7 @@ class WatchJob:
         g = evaluator.namespace()                      # 名前空間の写しは UI スレッドで取る(辞書の反復中の変更を避ける)
         g.setdefault("__builtins__", builtins)
         box = self._box
+        self._snap = _env_snapshot()
 
         def target():
             try:
@@ -1106,6 +1107,11 @@ class WatchJob:
                 box["timeout"] = True
             except BaseException as exc:               # noqa: BLE001
                 box["e"] = exc
+            finally:
+                try:
+                    _env_restore(self._snap)
+                except Exception:
+                    pass
 
         self._thread = threading.Thread(target=target, name="pyedit-watch", daemon=True)
         self._thread.start()
@@ -1143,7 +1149,7 @@ class WatchJob:
                 except Exception:                       # noqa: BLE001
                     pass
             elif now - self._killed_at > STOP_GRACE_S:
-                STUCK_THREADS.append(th)
+                _remember_stray(th, self._snap)
                 ev._last.pop(self.expr, None)
                 self.result = WatchResult(self.expr, False, error=ev.tr("timed out (could not be stopped)"),
                                           timed_out=True, elapsed_ms=ms, stuck=True)
