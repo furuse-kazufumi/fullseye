@@ -31,6 +31,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。
 - `examples/quickstart.py` は `__file__` から checkout 専用スクリプトを探し、wheel ではその段を理由つきでスキップして API 部分を成功終了する。CLI/API の `cannot read` も、存在しないパス・権限・形式不正を分けて次の手を示す。
 - Studio は Qt のフォントディレクトリ警告を「システムフォントで続行」と一行にまとめ、`uint8` の自動変換警告には `on_error='raise'` の完全な呼び出し例を含める。README / INSTALL / 入門 / Studio ガイドに 1.2.1 wheel と依存・`all-cpu` / `all` の実測容量、PowerShell の確実な実行方法を追記した。
+- CT の明示角度列で終端 360° を始端と重複視野として受け入れ、再構成密度を二重に積分する問題を、360°を超える列の明示的なエラーに修正しました。
+- helical CT が明示角度を無視して `n_views` から別の角度・テーブル位置を生成する問題を修正しました。`turns` との併用は明示的に拒否します。
+- `volume_downsample` が小数の factor を整数へ切り捨てて元の volume を返す問題を修正し、整数値でない factor を明示的に拒否します。
+- `volume_downsample(mode="stride")` でも端の部分ブロックを捨て、mean/max と同じ `(D//fz, H//fy, W//fx)` shape 契約を守るようにしました。
+- RLE decoder の重複 run カウンタを int8 から int64 に変更し、128 本以上の重複 run でも有効 voxel が消えないようにしました。
+- ToF 輸送で直接光がない patch を位相 0・深度 0 として返さず、全 patch が無信号ならエラー、一部なら深度・bias・ratio を NaN として返すようにしました。
+- camera/stereo calibration が自由度不足や退化 Jacobian から NaN/Inf の共分散を成功値として返さないよう、LM 前後の検査を fail-closed にしました。
+- stereo の map/subpixel/census matcher と confidence でも、入力の NaN/Inf を高信頼 disparity 0 として返さず、欠測を NaN/0 の invalid 値として保持するようにしました。
+- `vector_to_hom_mat3d` が一直線の点群に任意の回転を返さないよう、有限な非共線対応点と rank を検証して退化入力を拒否します。
 
 ## 1.2.1 — 2026-12-02
 

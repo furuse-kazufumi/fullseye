@@ -845,9 +845,11 @@ def tof_transport_depth(transport, camera_xz=(0.0, 1.0), modulation_hz=20e6, n_b
     ``ratio``, ``x`` (patch centres) and ``ambiguity_range``.
 
     **Raises** ``ValueError``: not a transport table; *camera_xz* not two finite
-    numbers inside the region or a patch facing away from it;
-    *modulation_hz* outside ``(0, 1e10]``; *n_bounces* not ``None`` or an
-    integer in ``[0, 10000]``.
+    numbers inside the region or a patch facing away from it; all patches having
+    no direct optical signal; *modulation_hz* outside ``(0, 1e10]``;
+    *n_bounces* not ``None`` or an
+    integer in ``[0, 10000]``. Patches with no direct signal return ``NaN`` for
+    depth, bias and ratio when other patches still have a measurable return.
     """
     op = "tof_transport_depth"
     geo, _, rho, _ = _transport(transport, op)
@@ -870,6 +872,11 @@ def tof_transport_depth(transport, camera_xz=(0.0, 1.0), modulation_hz=20e6, n_b
     k = 2.0 * np.pi * f / C_LIGHT
     E = cos_i / r * np.exp(1j * k * r)
     direct = rho * E
+    direct_amplitude = np.abs(direct)
+    signal_floor = np.finfo(np.float64).eps * max(1.0, float(direct_amplitude.max()))
+    valid = direct_amplitude > signal_floor
+    if not np.any(valid):
+        raise ValueError("%s: no direct optical signal is available for any patch" % op)
     if n_bounces == 0:
         B = direct
     else:
@@ -888,8 +895,14 @@ def tof_transport_depth(transport, camera_xz=(0.0, 1.0), modulation_hz=20e6, n_b
     seen_d = direct * np.exp(1j * k * r)
     scale = C_LIGHT / (4.0 * np.pi * f)
     gl = seen - seen_d
-    return {"depth": np.mod(np.angle(seen), 2.0 * np.pi) * scale, "true_depth": r,
-            "bias": _wrap(np.angle(seen) - 2.0 * k * r) * scale,
-            "direct_amplitude": np.abs(seen_d), "global_amplitude": np.abs(gl),
-            "ratio": np.abs(gl) / np.abs(seen_d), "x": c[:, 0].copy(),
+    depth = np.full(r.shape, np.nan, dtype=np.float64)
+    bias = np.full(r.shape, np.nan, dtype=np.float64)
+    ratio = np.full(r.shape, np.nan, dtype=np.float64)
+    depth[valid] = np.mod(np.angle(seen[valid]), 2.0 * np.pi) * scale
+    bias[valid] = _wrap(np.angle(seen[valid]) - 2.0 * k * r[valid]) * scale
+    np.divide(np.abs(gl), np.abs(seen_d), out=ratio, where=valid)
+    return {"depth": depth, "true_depth": r,
+            "bias": bias,
+            "direct_amplitude": direct_amplitude, "global_amplitude": np.abs(gl),
+            "ratio": ratio, "x": c[:, 0].copy(),
             "ambiguity_range": C_LIGHT / (2.0 * f)}

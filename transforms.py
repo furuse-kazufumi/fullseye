@@ -274,9 +274,30 @@ def vector_to_hom_mat3d(src_points, dst_points):
     ★2026-11-05(敵対的検証 G6): 以前の docstring は「剛体/相似」と書いていたが、実装は
     倍率を推定しない(dst = 2 R src + t を渡すと残差 2.6 のまま)。仕様は剛体として明記した。
     """
-    P = _m(src_points).reshape(-1, 3); Q = _m(dst_points).reshape(-1, 3)
+    def points(value, name):
+        try:
+            raw = np.asarray(value)
+        except (TypeError, ValueError):
+            raise ValueError("vector_to_hom_mat3d: %s must be a numeric (N, 3) array" % name) from None
+        if raw.ndim != 2 or raw.shape[1] != 3 or raw.shape[0] < 3:
+            raise ValueError("vector_to_hom_mat3d: %s must have shape (N, 3) with N >= 3" % name)
+        if raw.dtype.kind not in "biuf":
+            raise ValueError("vector_to_hom_mat3d: %s must contain real numbers" % name)
+        out = raw.astype(np.float64, copy=False)
+        if not np.isfinite(out).all():
+            raise ValueError("vector_to_hom_mat3d: %s contains NaN or inf" % name)
+        return out
+
+    P = points(src_points, "src_points")
+    Q = points(dst_points, "dst_points")
+    if P.shape != Q.shape:
+        raise ValueError("vector_to_hom_mat3d: src_points and dst_points must have the same shape")
     mp = P.mean(0); mq = Q.mean(0)
     Pc = P - mp; Qc = Q - mq
+    for name, centered in (("src_points", Pc), ("dst_points", Qc)):
+        singular = np.linalg.svd(centered, compute_uv=False)
+        if singular[0] <= 0.0 or singular[1] <= 1e-9 * singular[0]:
+            raise ValueError("vector_to_hom_mat3d: %s must span a non-collinear 3-D set" % name)
     H = Pc.T @ Qc / len(P)
     U, S, Vt = np.linalg.svd(H)
     D = np.eye(3)
