@@ -22,6 +22,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 from scipy import sparse
 from scipy.sparse import linalg as splinalg
 
@@ -203,10 +204,12 @@ def geodesic_heat_grid(mask, source=None, *, spacing=1.0, t: float | None = None
     門: 障害物の無い空間ではユークリッド距離へ収束する。画素の Dijkstra(4/8 近傍)は格子の向きの誤差
     (4 近傍で最大 41%、8 近傍で最大 8%)が細かくしても消えないが、熱法は消えていく。
     """
+    require_finite(mask, "geodesic_heat_grid: mask")
     M = np.asarray(mask, dtype=bool)
     if M.ndim not in (2, 3) or M.size < 4:
         raise ValueError("geodesic_heat_grid: mask は 2-D か 3-D の bool 配列")
     sp = np.broadcast_to(np.asarray(spacing, dtype=np.float64), (M.ndim,)).copy()
+    require_finite(sp, "geodesic_heat_grid: spacing")
     if np.any(sp <= 0):
         raise ValueError("geodesic_heat_grid: spacing は正")
     if source is None:
@@ -450,20 +453,22 @@ def nurbs_curve(control_points, weights=None, *, degree: int = 3, knots=None, n:
     例: 9 点の 2 次 NURBS で円を **厳密に** 描く(``nurbs_circle`` が制御点・重み・節点を返す)。多項式の
     B スプラインでは円は近似しかできない —— 重みが要る理由がここにある。
     """
+    require_finite(control_points, "nurbs_curve: control_points")
     P = np.asarray(control_points, dtype=np.float64)
     if P.ndim != 2 or P.shape[0] < 2 or P.shape[1] not in (2, 3):
         raise ValueError("nurbs_curve: 制御点は (m, 2) か (m, 3) で 2 個以上")
     m = P.shape[0]
-    p = int(degree)
+    p = require_int_param(degree, "degree", "nurbs_curve", minimum=1)
     if not 1 <= p <= m - 1:
         raise ValueError(f"nurbs_curve: 次数は 1〜{m - 1}(制御点 {m} 個)")
     w = np.ones(m) if weights is None else np.asarray(weights, dtype=np.float64).ravel()
     if w.size != m or np.any(~np.isfinite(w)) or np.any(w <= 0):
         raise ValueError("nurbs_curve: 重みは制御点と同じ数の正の有限値")
     U = _clamped_knots(m, p) if knots is None else _check_knots(knots, m, p)
-    if int(n) < 2:
+    n = require_int_param(n, "n", "nurbs_curve", minimum=2)
+    if n < 2:
         raise ValueError("nurbs_curve: n は 2 以上")
-    u = np.linspace(U[p], U[m], int(n))
+    u = np.linspace(U[p], U[m], n)
     N = _bspline_basis(U, p, m, u)
     Nw = N * w[None, :]
     R = Nw / Nw.sum(axis=1, keepdims=True)

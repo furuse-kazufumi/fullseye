@@ -50,6 +50,7 @@ import threading
 
 import numpy as np
 from scipy import ndimage as _ndi
+from backend_safe import require_int_param
 
 __all__ = ["sem_render", "sem_electron_mc", "sem_se_universal_curve", "sem_yield_curve",
            "sem_line_profile", "sem_cd_measure", "sem_image", "sem_se_escape_fraction",
@@ -129,6 +130,7 @@ def sem_render(height, *, pixel_nm: float = 1.0, psf_px: float = 1.5,
     """
     op = "sem_render"
     h = _as_height(height, op)
+    seed = require_int_param(seed, "seed", op, minimum=0)
     pixel_nm = _positive(pixel_nm, "pixel_nm", op)
     psf_px = _positive(psf_px, "psf_px", op)
     base = float(base)
@@ -158,7 +160,7 @@ def sem_render(height, *, pixel_nm: float = 1.0, psf_px: float = 1.5,
 
     if dose > 0.0:
         lam = np.clip(inten * float(dose), 0.0, None)
-        rng = np.random.default_rng(int(seed))
+        rng = np.random.default_rng(seed)
         inten = rng.poisson(lam).astype(np.float64) / float(dose)
 
     return np.clip(inten * base, 0.0, 1.0)
@@ -1067,6 +1069,8 @@ def sem_yield_curve(material="SI", energies_kev=None, *, n_electrons: int = 2000
     True
     """
     op = "sem_yield_curve"
+    n_electrons = require_int_param(n_electrons, "n_electrons", op, minimum=1)
+    seed = require_int_param(seed, "seed", op, minimum=0)
     if energies_kev is None:
         energies_kev = np.geomspace(0.1, 20.0, 16)
     es = np.array([_check_energy(e, op) for e in np.atleast_1d(energies_kev)])
@@ -1077,8 +1081,8 @@ def sem_yield_curve(material="SI", energies_kev=None, *, n_electrons: int = 2000
     geom = _ProfileGeom([0.0, 1.0], [0.0, 0.0], coll_window=1.0)
     eta, dl = [], []
     for i, e in enumerate(es):
-        rng = np.random.default_rng(int(seed) + i)
-        res = _transport([mat, mat], geom, np.zeros(int(n_electrons)), np.zeros(int(n_electrons)), e, rng)
+        rng = np.random.default_rng(seed + i)
+        res = _transport([mat, mat], geom, np.zeros(n_electrons), np.zeros(n_electrons), e, rng)
         eta.append(float(res["bse"].mean())); dl.append(float(res["se"][:, 0].mean()))
     eta = np.array(eta); dl = np.array(dl)
     i = int(np.argmax(dl))
@@ -1149,9 +1153,8 @@ def sem_line_profile(line_material="PMMA", substrate="SI", energy_kev: float = 1
     if not np.isfinite(sig) or sig < 0:
         raise ValueError("%s: beam_sigma_nm must be >= 0, got %r" % (op, beam_sigma_nm))
     step = _positive(x_step_nm, "x_step_nm", op)
-    npp = int(electrons_per_point)
-    if npp < 1:
-        raise ValueError("%s: electrons_per_point must be >= 1" % op)
+    npp = require_int_param(electrons_per_point, "electrons_per_point", op, minimum=1)
+    seed = require_int_param(seed, "seed", op, minimum=0)
     mats = [_electron_material(line_material, op), _electron_material(substrate, op)]
     rows = []
     for b in (buried or ()):
@@ -1168,7 +1171,7 @@ def sem_line_profile(line_material="PMMA", substrate="SI", energy_kev: float = 1
     geom = _ProfileGeom(xk, zk, buried=rows)
     half = float(x_half_range_nm) if x_half_range_nm is not None else width
     xs = np.arange(-half, half + 0.5 * step, step)
-    rng = np.random.default_rng(int(seed))
+    rng = np.random.default_rng(seed)
     x0 = np.repeat(xs, npp) + (sig * rng.standard_normal(xs.size * npp) if sig > 0 else 0.0)
     res = _transport(mats, geom, x0, np.zeros(x0.size), e0, rng)
     sg = _signals(res, e0).reshape(xs.size, npp, 4).mean(axis=1)

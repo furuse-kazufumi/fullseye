@@ -39,6 +39,7 @@ import math
 
 import numpy as np
 from scipy import linalg, ndimage, sparse
+from backend_safe import require_int_param
 
 __all__ = [
     "surface_params", "profile_params", "surface_filter",
@@ -529,9 +530,7 @@ def profile_params(p, dx=1.0, n_sampling=5):
     op = "profile_params"
     a = _as_profile(p, op)
     fx, _ = _pitch(dx, None, op)
-    ns = int(n_sampling)
-    if ns < 1:
-        raise ValueError(f"{op}: n_sampling must be >= 1, got {n_sampling!r}")
+    ns = require_int_param(n_sampling, "n_sampling", op, minimum=1)
     seg = a.size // ns
     if seg < 4:
         raise ValueError(

@@ -3,6 +3,7 @@ geometry, the "measure" tools a vision IDE provides. Points are (row, col)."""
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = ["line_profile", "distance", "angle", "profile_stats",
            "region_perimeter_estimate",
@@ -256,7 +257,7 @@ def fit_curve_principal_axis(points, degree: int = 2,
     undefined.
     """
     p = _as_points(points, 3, "points")
-    degree = int(degree)
+    degree = require_int_param(degree, "degree", "fit_curve_principal_axis", minimum=1)
     if degree < 1 or len(p) <= degree:
         raise ValueError("degree must be >= 1 with more points than coefficients")
     ratio_limit = float(isotropy_ratio)

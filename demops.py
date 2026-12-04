@@ -65,6 +65,7 @@ from __future__ import annotations
 import heapq
 
 import numpy as np
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "SLOPE_METHODS", "ASPECT_FLAT", "NODATA_POLICIES",
@@ -280,7 +281,8 @@ def dem_aspect(dem, cell_size, method="horn", flat_tol=1e-12):
     # 下り勾配の向き = -grad。北 0 度・東回りへ変換する。
     ang = np.degrees(np.arctan2(-dzdx, -dzdy))
     out = np.mod(ang, 360.0)
-    flat = np.hypot(dzdx, dzdy) <= float(flat_tol)
+    flat_tol = require_positive_finite(flat_tol, "flat_tol", "dem_aspect", allow_zero=True)
+    flat = np.hypot(dzdx, dzdy) <= flat_tol
     out[flat] = ASPECT_FLAT
     return out
 
@@ -635,7 +637,7 @@ def dem_sky_view_factor(dem, cell_size, n_azimuth=16, max_distance_m=None):
     (等方輝度の空を仮定した標準的な近似)。**平坦面では厳密に 1**。
     都市の暑熱や谷底の冷え込みで効く量。
     """
-    n = int(n_azimuth)
+    n = require_int_param(n_azimuth, "n_azimuth", "dem_sky_view_factor", minimum=4)
     if n < 4:
         raise ValueError(f"n_azimuth must be >= 4 (fewer directions cannot bound "
                          f"the sky), got {n_azimuth}")

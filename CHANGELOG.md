@@ -5,6 +5,10 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+- P1 対象演算子の個数・反復回数・解像度・乱数種などの整数引数を入口で検証し、分数値の暗黙切捨てを拒否するようにしました。NaN/Inf が物理量や入力配列へ混入した場合も、伝播させず明確なエラーにします。
+
 ## 1.2.2（案）
 
 - 汎用アルゴリズムの `graph_components` は `graph_component_count`、`convex_hull` は `convex_hull_2d` に改名しました。公開カタログ・検索・MCPでは旧名はそれぞれ台帳の op だけを指し、`algo` を直接呼ぶ旧名は新名へ委譲して `DeprecationWarning` を出します。旧名は 1.4.0 で削除予定です。

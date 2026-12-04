@@ -29,6 +29,7 @@
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 
 import glassmirror
 import matappear
@@ -48,9 +49,10 @@ _FINISH_DEFAULTS = {
 
 
 def _shape2(shape, op: str):
-    s = tuple(int(v) for v in shape)
-    if len(s) != 2 or min(s) < 1:
+    raw = tuple(shape)
+    if len(raw) != 2:
         raise ValueError(f"{op}: shape must be (H, W) with positive sides: got {shape!r}")
+    s = tuple(require_int_param(v, f"shape[{i}]", op, minimum=1) for i, v in enumerate(raw))
     return s
 
 
@@ -111,6 +113,9 @@ def tangent_field(shape, kind="linear", angle_deg=0.0, center=None) -> np.ndarra
     """
     op = "tangent_field"
     h, w = _shape2(shape, op)
+    h = require_int_param(h, "shape[0]", op, minimum=1)
+    w = require_int_param(w, "shape[1]", op, minimum=1)
+    angle_deg = require_finite(angle_deg, f"{op}: angle_deg")
     k = _finish(kind, op)
     if k in ("linear", "crosshatch"):
         a = np.radians(float(angle_deg))
@@ -217,6 +222,7 @@ def blast_normals(normals, grain=0.03, cell_px=3.0, seed=0) -> np.ndarray:
     if (len(normals) if isinstance(normals, (list, tuple)) else np.asarray(normals).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("blast_normals: normals is empty — pass at least one element")
     op = "blast_normals"
+    seed = require_int_param(seed, "seed", op, minimum=0)
     N, mask = matappear._normal_map(normals, op)
     g = float(grain)
     if not np.isfinite(g) or g < 0.0:
@@ -225,7 +231,7 @@ def blast_normals(normals, grain=0.03, cell_px=3.0, seed=0) -> np.ndarray:
     if not np.isfinite(c) or c <= 0.0:
         raise ValueError(f"{op}: cell_px must be positive: got {cell_px!r}")
     h, w = N.shape[:2]
-    rng = np.random.default_rng(int(seed))
+    rng = np.random.default_rng(seed)
     gh, gw = max(int(h / c), 2), max(int(w / c), 2)
     noise = rng.normal(0.0, 1.0, (gh, gw, 2))
     yi = np.clip((np.arange(h) * gh / h).astype(int), 0, gh - 1)
@@ -251,6 +257,9 @@ def finish_shade(normals, kind="linear", metal="al", light=(0.3, 0.4, 0.87),
     返り値: (H, W, 3) 線形 sRGB(拡散項は含まない — 金属に拡散反射は無い)。
     """
     op = "finish_shade"
+    seed = require_int_param(seed, "seed", op, minimum=0)
+    require_finite(light, f"{op}: light")
+    require_finite(view, f"{op}: view")
     N, mask = matappear._normal_map(normals, op)
     k = _finish(kind, op)
     h, w = N.shape[:2]

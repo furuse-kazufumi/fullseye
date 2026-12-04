@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 from scipy import ndimage
+from backend_safe import require_finite, require_int_param, require_positive_finite
 
 __all__ = ["elevation_map", "fill_gaps", "traversability", "foothold_score",
            "ground_surface", "ground_plane", "detect_obstacles",
@@ -162,6 +163,10 @@ def ground_plane(grid, trim: float = 0.3, iters: int = 3):
     discarded each iteration.
 
     空の入力(``grid`` が 0 要素)は形を保った空の配列を返す(理由: 当てはめる高さが無く、形だけを保つ。観測が 3 セル未満の地図は nan の平面)。"""
+    trim = require_finite(trim, "ground_plane: trim")
+    if not 0.0 <= trim < 1.0:
+        raise ValueError(f"ground_plane: trim must be in [0, 1), got {trim!r}")
+    iters = require_int_param(iters, "iters", "ground_plane", minimum=1)
     filled = fill_gaps(np.asarray(grid, np.float64))
     ny, nx = filled.shape
     yy, xx = np.mgrid[0:ny, 0:nx].astype(np.float64)
@@ -172,7 +177,7 @@ def ground_plane(grid, trim: float = 0.3, iters: int = 3):
         return np.full((ny, nx), np.nan)  # not a fake z=0 ground that reads as "clear"
     keep = finite.copy()
     coef = np.zeros(3)
-    for _ in range(max(1, int(iters))):
+    for _ in range(iters):
         coef, *_ = np.linalg.lstsq(A[keep], z[keep], rcond=None)
         resid = z - A @ coef
         thresh = np.quantile(resid[finite], 1.0 - float(trim))
@@ -241,6 +246,8 @@ def foothold_score(grid, cell: float = 0.05, window: int = 3):
 
     Combines local roughness (height std) and slope into a single score; useful
     to rank candidate step locations for a legged robot."""
+    cell = require_positive_finite(cell, "cell", "foothold_score")
+    window = require_int_param(window, "window", "foothold_score", minimum=1)
     g0 = np.asarray(grid, np.float64)
     if g0.size == 0:                      # 以前は np.gradient の ValueError だった空の格子を、同じ型で名指しして断る
         raise ValueError("grid is empty: no cell to score")
@@ -308,6 +315,7 @@ def roughness_map(grid, window: int = 3):
     では TRI の約 0.7 倍(実測の中央値)。:func:`foothold_score` の粗さの項はこの量。
     空の入力(``grid`` が 0 要素)は形を保った空の配列を返す(理由: 観測の無い地図は形を保った空の地図で、どの格子も測っていない)。
     A different quantity from ``dem_roughness`` (TRI): a windowed standard deviation."""
+    window = require_int_param(window, "window", "roughness_map", minimum=1)
     filled = fill_gaps(np.asarray(grid, np.float64))
     m = ndimage.uniform_filter(filled, window, mode="nearest")
     m2 = ndimage.uniform_filter(filled * filled, window, mode="nearest")
@@ -335,6 +343,10 @@ def elevation_traversability(grid, cell: float = 0.05, max_step: float = 0.1,
     step = 窓 ``window`` の中の高さの幅、slope = 勾配の大きさ。どちらかが上限を超えるセルと
     観測していない(``nan``)セルは False。幅 1 の軸の格子も受ける。
     """
+    cell = require_positive_finite(cell, "cell", "elevation_traversability")
+    max_step = require_positive_finite(max_step, "max_step", "elevation_traversability", allow_zero=True)
+    max_slope = require_positive_finite(max_slope, "max_slope", "elevation_traversability", allow_zero=True)
+    window = require_int_param(window, "window", "elevation_traversability", minimum=1)
     return traversability(grid, cell=cell, max_step=max_step, max_slope=max_slope, window=window)
 
 
@@ -358,6 +370,8 @@ def elevation_step_edges(grid, min_rise: float = 0.05, window: int = 3):
     (素の関数の引数は公開の約束なので外さない)。台帳の宣言 out は mask(``edge_mask``)。
     空の入力(``grid`` が 0 要素)は空の 2 枚の配列を返す(理由: 観測の無い地図には段差も無く、形だけを保つ)。
     """
+    min_rise = require_positive_finite(min_rise, "min_rise", "elevation_step_edges", allow_zero=True)
+    window = require_int_param(window, "window", "elevation_step_edges", minimum=1)
     return step_edges(grid, min_rise=min_rise, window=window)
 
 
@@ -395,6 +409,11 @@ def foothold_candidates(grid, cell: float = 0.05, window: int = 3,
     "here are places you may put a foot". Returns a list of dicts sorted best-first,
     each with ``cell`` (row, col), ``score``, and ``xy`` (world) when *extent* is
     given. The actionable output a foot-placement planner consumes."""
+    cell = require_positive_finite(cell, "cell", "foothold_candidates")
+    window = require_int_param(window, "window", "foothold_candidates", minimum=1)
+    max_n = require_int_param(max_n, "max_n", "foothold_candidates", minimum=1)
+    min_score = require_finite(min_score, "foothold_candidates: min_score")
+    min_dist = require_positive_finite(min_dist, "min_dist", "foothold_candidates", allow_zero=True)
     g = np.asarray(grid, np.float64)
     observed = np.isfinite(g)                       # never propose a foot where the
     score = foothold_score(g, cell=cell, window=window)   # terrain was not observed
@@ -411,7 +430,7 @@ def foothold_candidates(grid, cell: float = 0.05, window: int = 3,
         if any((y - cy) ** 2 + (x - cx) ** 2 < min_cells ** 2 for cy, cx, _ in chosen):
             continue
         chosen.append((y, x, v))
-        if len(chosen) >= int(max_n):
+        if len(chosen) >= max_n:
             break
     out = []
     for y, x, v in chosen:
