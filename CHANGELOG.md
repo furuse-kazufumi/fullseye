@@ -15,6 +15,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - ToF 輸送で直接光がない patch を位相 0・深度 0 として返さず、全 patch が無信号ならエラー、一部なら深度・bias・ratio を NaN として返すようにしました。
 - camera/stereo calibration が自由度不足や退化 Jacobian から NaN/Inf の共分散を成功値として返さないよう、LM 前後の検査を fail-closed にしました。
 - stereo の map/subpixel/census matcher と confidence でも、入力の NaN/Inf を高信頼 disparity 0 として返さず、欠測を NaN/0 の invalid 値として保持するようにしました。
+- `vector_to_hom_mat3d` が一直線の点群に任意の回転を返さないよう、有限な非共線対応点と rank を検証して退化入力を拒否します。
 
 ## 1.2.1 — 2026-12-02
 
