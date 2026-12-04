@@ -13,6 +13,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `volume_downsample(mode="stride")` でも端の部分ブロックを捨て、mean/max と同じ `(D//fz, H//fy, W//fx)` shape 契約を守るようにしました。
 - RLE decoder の重複 run カウンタを int8 から int64 に変更し、128 本以上の重複 run でも有効 voxel が消えないようにしました。
 - ToF 輸送で直接光がない patch を位相 0・深度 0 として返さず、全 patch が無信号ならエラー、一部なら深度・bias・ratio を NaN として返すようにしました。
+- camera/stereo calibration が自由度不足や退化 Jacobian から NaN/Inf の共分散を成功値として返さないよう、LM 前後の検査を fail-closed にしました。
 
 ## 1.2.1 — 2026-12-02
 

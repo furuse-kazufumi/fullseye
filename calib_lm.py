@@ -703,12 +703,26 @@ def _pack_result(prob, r, J):
     P = prob.n_params()
     m = len(r)
     dof = m - P
-    sigma2 = float(r @ r / dof) if dof > 0 else float("nan")
+    if dof <= 0:
+        raise ValueError("calibration: residual degrees of freedom must be positive "
+                         "before estimating covariance (got %d)" % dof)
+    r = np.asarray(r, dtype=np.float64)
+    J = np.asarray(J, dtype=np.float64)
+    if not np.isfinite(r).all() or not np.isfinite(J).all():
+        raise ValueError("calibration: residuals and Jacobian must be finite")
+    rank = np.linalg.matrix_rank(J)
+    if rank < P:
+        raise ValueError("calibration: Jacobian is rank deficient (rank %d < %d)" % (rank, P))
+    sigma2 = float(r @ r / dof)
     A = J.T @ J
+    if not np.isfinite(A).all():
+        raise ValueError("calibration: J.T @ J is non-finite")
     try:
         cov = sigma2 * np.linalg.inv(A)
     except np.linalg.LinAlgError:
-        cov = np.full((P, P), np.inf)
+        raise ValueError("calibration: J.T @ J is singular; covariance is undefined") from None
+    if not np.isfinite(cov).all():
+        raise ValueError("calibration: covariance is non-finite")
     return sigma2, cov, dof
 
 
@@ -735,7 +749,7 @@ def camera_calibration_lm(object_points, image_points_list, dist_model="k1k2p1p2
     ``param_std`` と :func:`calibration_uncertainty_map` で見る。
 
     **Raises** ``ValueError``: 視点が 3 未満、点の数が合わない・4 未満・非有限、未知の ``dist_model``、
-    初期値が作れない、LM の途中で板が背後へ回る。
+    残差自由度が足りない、Jacobian が退化している、初期値が作れない、LM の途中で板が背後へ回る。
     """
     op = "camera_calibration_lm"
     obj = _arr(object_points, "object_points", op, cols=2, min_rows=4)
@@ -744,9 +758,14 @@ def camera_calibration_lm(object_points, image_points_list, dist_model="k1k2p1p2
     uv = _views_uv(image_points_list, len(obj), op)
     if len(uv) < 3:
         raise ValueError("%s: needs >= 3 views (got %d)" % (op, len(uv)))
+    free = _DIST_MODELS[dist_model]
+    residuals = 2 * len(uv) * len(obj)
+    parameters = 4 + len(free) + 6 * len(uv)
+    if residuals <= parameters:
+        raise ValueError("%s: insufficient residual degrees of freedom (%d residuals <= %d parameters)"
+                         % (op, residuals, parameters))
     mi = _MAX_ITER
     K, poses, init = _init_mono(obj, uv, image_shape, op)
-    free = _DIST_MODELS[dist_model]
     prob = _Problem(obj, [uv], [[np.array([K[0, 0], K[1, 1], K[0, 2], K[1, 2]]), np.zeros(5)]], poses, None,
                     (), False)
     prob, _, _, it0, _ = _lm(prob, mi)                    # 歪みなしで粗く / first without distortion
@@ -810,6 +829,14 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
     mi = _MAX_ITER
     if not isinstance(fix_intrinsics, (bool, np.bool_)):
         raise ValueError("%s: fix_intrinsics must be a bool" % op)
+    if dist_model not in _DIST_MODELS:
+        raise ValueError("%s: unknown dist_model %r" % (op, dist_model))
+    free = _DIST_MODELS[dist_model]
+    residuals = 4 * len(uvL) * len(obj)
+    parameters = (0 if fix_intrinsics else 2 * (4 + len(free))) + 6 * len(uvL) + 6
+    if residuals <= parameters:
+        raise ValueError("%s: insufficient residual degrees of freedom (%d residuals <= %d parameters)"
+                         % (op, residuals, parameters))
     cl = calib_left if calib_left is not None else camera_calibration_lm(
         obj, image_points_left, dist_model, image_shape)
     cr = calib_right if calib_right is not None else camera_calibration_lm(
@@ -836,9 +863,7 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
     KL, KR = _kmat(cl["K"], op), _kmat(cr["K"], op)
     cams = [[np.array([KL[0, 0], KL[1, 1], KL[0, 2], KL[1, 2]]), _dist(cl["dist"], op)],
             [np.array([KR[0, 0], KR[1, 1], KR[0, 2], KR[1, 2]]), _dist(cr["dist"], op)]]
-    if dist_model not in _DIST_MODELS:
-        raise ValueError("%s: unknown dist_model %r" % (op, dist_model))
-    prob = _Problem(obj, [uvL, uvR], cams, posesL, (R0, T0), _DIST_MODELS[dist_model], bool(fix_intrinsics))
+    prob = _Problem(obj, [uvL, uvR], cams, posesL, (R0, T0), free, bool(fix_intrinsics))
     prob, r, J, it, conv = _lm(prob, mi)
     sigma2, cov, _dof = _pack_result(prob, r, J)
     n = len(uvL) * len(obj) * 2
