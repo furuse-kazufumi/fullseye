@@ -93,6 +93,7 @@ numpy + scipy(``scipy.ndimage`` / ``scipy.spatial``)まで。torch は使わな�
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param, require_positive_finite
 
 
 def _fssystem():
@@ -634,6 +635,9 @@ def points_zyx_to_keypoints_uv(points):
     Raises:
         ValueError: 形状不正 / 非有限。
     """
+    if np.iscomplexobj(points):
+        raise ValueError("points: must be real-valued")
+    require_finite(points, "points")
     p = _n3(points, "points")
     return np.stack([p[:, 2], p[:, 1]], axis=1)
 
@@ -1089,16 +1093,15 @@ def points_to_gaussians(points, k=6, scale=1.0):
     """
     from scipy.spatial import cKDTree                      # noqa: PLC0415
 
+    if np.iscomplexobj(points):
+        raise ValueError("points_to_gaussians: points must be real-valued")
+    require_finite(points, "points_to_gaussians: points")
     p = _n3(points, "points")
     n = p.shape[0]
     if n < 2:
         raise ValueError(f"points: need at least 2 points to estimate spacing; got {n}")
-    kk = int(k)
-    if kk < 1:
-        raise ValueError(f"k: must be >= 1; got {kk}")
-    sc = float(scale)
-    if sc <= 0.0:
-        raise ValueError(f"scale: must be > 0; got {sc}")
+    kk = require_int_param(k, "k", "points_to_gaussians", minimum=1)
+    sc = require_positive_finite(scale, "scale", "points_to_gaussians")
     kk = min(kk, n - 1)
     d, _ = cKDTree(p).query(p, k=kk + 1)                   # 自分自身を含むので +1
     sigma = np.asarray(d, float)[:, 1:].mean(axis=1) * sc

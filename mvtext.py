@@ -8,10 +8,14 @@ L. Piegl and W. Tiller, The NURBS Book, 2nd ed., Springer (1997), sec. 9.2.1。
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 from scipy import ndimage
 
 
 def _ink(image_or_region, op):
+    if np.iscomplexobj(image_or_region):
+        raise ValueError("%s: image must be real-valued" % op)
+    require_finite(image_or_region, "%s: image" % op)
     a = np.asarray(image_or_region)
     if a.size == 0:
         raise ValueError("%s: image is empty — pass at least one pixel" % op)
@@ -132,20 +136,20 @@ def segment_characters(image, min_area=4, max_gap=1):
     """
     op = "segment_characters"
     ink = _ink(image, op)
-    if int(min_area) < 1 or int(max_gap) < 0:
-        raise ValueError("%s: min_area must be >= 1 and max_gap >= 0" % op)
+    min_area = require_int_param(min_area, "min_area", op, minimum=1)
+    max_gap = require_int_param(max_gap, "max_gap", op, minimum=0)
     labels, n = ndimage.label(ink, structure=np.ones((3, 3), bool))
     out = np.zeros(ink.shape, dtype=np.int32)
     if n == 0:
         return out
     spans = []
     for i, sl in enumerate(ndimage.find_objects(labels), 1):
-        if int((labels[sl] == i).sum()) >= int(min_area):
+        if int((labels[sl] == i).sum()) >= min_area:
             spans.append((sl[1].start, sl[1].stop, i))
     spans.sort()
     glyph, right = 0, None
     for start, stop, i in spans:
-        if right is None or start - right > int(max_gap):
+        if right is None or start - right > max_gap:
             glyph += 1
             right = stop
         else:
@@ -231,12 +235,15 @@ def gen_nurbs_interp(points, degree=3):
         ``control_points`` (N, d)、``knots`` (N+degree+1,)、``weights``、``degree``、``u`` を持つ dict。
     """
     op = "gen_nurbs_interp"
+    if np.iscomplexobj(points):
+        raise ValueError("%s: points must be real-valued" % op)
+    require_finite(points, "%s: points" % op)
     Q = np.asarray(points, dtype=np.float64)
     if Q.size == 0:
         raise ValueError("%s: points are empty — pass at least degree + 1 points" % op)
     if Q.ndim != 2 or not np.isfinite(Q).all():
         raise ValueError("%s: points must be a finite (N, d) array" % op)
-    p = int(degree)
+    p = require_int_param(degree, "degree", op, minimum=1)
     n = Q.shape[0]
     if p < 1 or n <= p:
         raise ValueError("%s: need degree >= 1 and more than degree points" % op)

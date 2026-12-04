@@ -26,7 +26,7 @@ import wave
 from functools import lru_cache
 
 import numpy as np
-from backend_safe import require_positive_finite
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "read_wav", "write_wav", "read_audio",
@@ -392,6 +392,8 @@ def find_peaks(x, height=None, distance=None):
     if (len(x) if isinstance(x, (list, tuple)) else np.asarray(x).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("find_peaks: x is empty — pass at least one element")
     from scipy.signal import find_peaks as _fp
+    if distance is not None:
+        distance = require_positive_finite(distance, "distance", "find_peaks")
     idx, _ = _fp(_require_finite(x), height=height, distance=distance)
     return idx
 
@@ -769,7 +771,7 @@ def quantize(x, bits=8, mode="round", dither=None, seed=0):
     x = _require_finite(x)
     if x.size == 0:
         return np.asarray(x, np.float64)
-    bits = int(bits)
+    bits = require_int_param(bits, "bits", "quantize", minimum=1)
     if not 1 <= bits <= 24:
         raise ValueError("bits must be 1..24, got %r" % (bits,))
     lo, hi = float(np.min(x)), float(np.max(x))

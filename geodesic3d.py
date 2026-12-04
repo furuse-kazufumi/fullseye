@@ -16,6 +16,7 @@ geodesics on embedded manifolds"): サンプリングが十分密なら kNN グ�
 from typing import Tuple
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 from scipy.spatial import cKDTree
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
@@ -39,11 +40,15 @@ def knn_graph(points: np.ndarray, k: int = 8) -> Tuple[np.ndarray, np.ndarray]:
 
     空の入力(``points`` が 0 要素)は空を返す(理由: 2 点未満の点群の近傍グラフは空が正しい答え)。
     """
+    if np.iscomplexobj(points):
+        raise ValueError("knn_graph: points must be real-valued")
+    require_finite(points, "knn_graph: points")
+    k = require_int_param(k, "k", "knn_graph", minimum=1)
     P = np.asarray(points, dtype=float)
     n = P.shape[0]
     if n < 2:
         return np.zeros((n, 0), dtype=int), np.zeros((n, 0), dtype=float)
-    k = int(min(k, n - 1))
+    k = min(k, n - 1)
     tree = cKDTree(P)
     dist, idx = tree.query(P, k=k + 1)
     dist = np.atleast_2d(dist)
@@ -93,8 +98,11 @@ def geodesic_distances(points: np.ndarray, source: int, k: int = 8) -> np.ndarra
     docstring の Bernstein らの挟み込み評価を参照)。三角メッシュがあるなら近傍数に依存しない
     ``geodesic_mesh`` を使う。この距離で均等に間引くには ``farthest_point_sampling``。
     """
+    source = require_int_param(source, "source", "geodesic_distances", minimum=0)
     g = _knn_csr(points, k)
-    d = dijkstra(g, directed=False, indices=int(source))
+    if source >= g.shape[0]:
+        raise ValueError("geodesic_distances: source is outside the point set")
+    d = dijkstra(g, directed=False, indices=source)
     return np.asarray(d, dtype=float)
 
 
@@ -166,12 +174,16 @@ def farthest_point_sampling(points: np.ndarray, n: int, k: int = 8, start: int =
     """
     if (len(points) if isinstance(points, (list, tuple)) else np.asarray(points).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("farthest_point_sampling: points is empty — pass at least one element")
+    if np.iscomplexobj(points):
+        raise ValueError("farthest_point_sampling: points must be real-valued")
+    require_finite(points, "farthest_point_sampling: points")
     P = np.asarray(points, dtype=float)
     N = P.shape[0]
-    n = int(max(0, min(n, N)))
+    n = require_int_param(n, "n", "farthest_point_sampling")
+    n = max(0, min(n, N))
     if n == 0:
         return np.zeros((0,), dtype=int)
-    start = int(start) % N
+    start = require_int_param(start, "start", "farthest_point_sampling") % N
     g = _knn_csr(P, k)
     selected = [start]
     # mind[i] = 既選択集合への測地距離の最小値(集合距離 = 各メンバ単源距離の要素毎 min)。

@@ -49,6 +49,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "talbot_grating_design", "grating_stepping_simulate", "grating_three_image_retrieve",
@@ -146,6 +147,8 @@ def _map(a, name, op, shape=None):
 def _stack(a, name, op):
     if a is None or isinstance(a, (str, bytes)):
         raise ValueError("%s: %s must be a phase-stepping stack (N, H, W)" % (op, name))
+    if np.iscomplexobj(a):
+        raise ValueError("%s: %s must be real-valued" % (op, name))
     arr = np.asarray(a, dtype=np.float64)
     if arr.ndim != 3:
         raise ValueError("%s: %s must be 3-D (N, H, W), got shape %s" % (op, name, arr.shape))
@@ -361,8 +364,8 @@ def grating_three_image_retrieve(sample_stack, reference_stack=None, steps_per_p
     vmin = _finite(min_visibility, "min_visibility", op)
     if not 0.0 <= vmin < 1.0:
         raise ValueError("%s: min_visibility must be in [0, 1), got %r" % (op, min_visibility))
-    ps = float(s.shape[0]) if steps_per_period_sample is None else _pos(steps_per_period_sample,
-                                                                        "steps_per_period_sample", op)
+    ps = (int(s.shape[0]) if steps_per_period_sample is None else
+          require_int_param(steps_per_period_sample, "steps_per_period_sample", op, minimum=1))
     if (distance_mm is None) != (analyzer_period_um is None):
         raise ValueError("%s: give both distance_mm and analyzer_period_um (or neither)" % op)
     a_s, b_s, phi_s, res_s = _sine_fit(s, ps, op, "sample_stack")
@@ -375,8 +378,8 @@ def grating_three_image_retrieve(sample_stack, reference_stack=None, steps_per_p
     r = _stack(reference_stack, "reference_stack", op)
     if r.shape[1:] != s.shape[1:]:
         raise ValueError("%s: sample (%s) and reference (%s) images differ in size" % (op, s.shape[1:], r.shape[1:]))
-    pr = float(r.shape[0]) if steps_per_period_reference is None else _pos(steps_per_period_reference,
-                                                                           "steps_per_period_reference", op)
+    pr = (int(r.shape[0]) if steps_per_period_reference is None else
+          require_int_param(steps_per_period_reference, "steps_per_period_reference", op, minimum=1))
     a_r, b_r, phi_r, res_r = _sine_fit(r, pr, op, "reference_stack")
     expo = _pos(reference_exposure, "reference_exposure", op)
     with np.errstate(divide="ignore", invalid="ignore"):

@@ -35,6 +35,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "sph_kernel", "sph_density_pressure", "swarm_simulate", "swarm_render_overhead", "swarm_field_from_tracks",
@@ -286,13 +287,12 @@ def swarm_simulate(obstacle=None, speed: float = 1.0, box=(8.0, 5.0), spacing: f
     tw = _pos(t_warm, "t_warm", op, allow_zero=True)
     fd = _pos(frame_dt, "frame_dt", op)
     nz = _pos(noise, "noise", op, allow_zero=True)
-    nf = int(n_frames)
-    if nf < 2:
-        raise ValueError("%s: n_frames must be >= 2, got %r" % (op, n_frames))
+    nf = require_int_param(n_frames, "n_frames", op, minimum=2)
     if Lx < 8 * hh or Ly < 8 * hh:
         raise ValueError("%s: box %r is too small for h = %g (need >= 8h each side)" % (op, box, hh))
     obs = None if obstacle is None else _cyl(obstacle, op)
-    rng = np.random.default_rng(int(seed))
+    seed_i = require_int_param(seed, "seed", op, minimum=0)
+    rng = np.random.default_rng(seed_i)
     nx, ny = int(round(Lx / sp)), int(round(Ly / sp))
     gx, gy = np.meshgrid((np.arange(nx) + 0.5) * Lx / nx - Lx / 2, (np.arange(ny) + 0.5) * Ly / ny - Ly / 2)
     pos = np.column_stack([gx.ravel(), gy.ravel()]) + rng.normal(0.0, 0.05 * sp, (nx * ny, 2))

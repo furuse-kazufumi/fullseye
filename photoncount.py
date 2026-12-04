@@ -1138,6 +1138,8 @@ def tcspc_background_subtract(hist, method="median", leading_bins=None,
     *method*, a *leading_bins* outside ``[1, len(hist)]``, a *quantile* outside
     ``[0, 1]``, and a negative *scale*.
     """
+    if np.iscomplexobj(hist):
+        raise ValueError("tcspc_background_subtract: input[0] (hist) must be real-valued")
     h = _require_hist(hist, "hist", "tcspc_background_subtract")
     m = _check_mode(method, BACKGROUND_METHODS, "method",
                     "tcspc_background_subtract")
