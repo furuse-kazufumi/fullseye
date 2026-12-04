@@ -70,6 +70,30 @@ def test_without_cv2_an_unreadable_file_is_a_one_line_exit(tmp_path, monkeypatch
     assert "cannot read" in str(ei.value.code) and "not_an_image.png" in str(ei.value.code)
 
 
+def test_image_write_failure_is_a_one_line_exit(tmp_path):
+    with pytest.raises(SystemExit) as ei:
+        imgevolve._imwrite(str(tmp_path / "missing" / "out.png"), _gray())
+    assert "cannot write" in str(ei.value.code)
+    assert not (tmp_path / "missing").exists()
+
+
+def test_image_write_replaces_the_target_from_a_same_folder_temp(tmp_path, monkeypatch):
+    target = tmp_path / "out.png"
+    target.write_bytes(b"old")
+    replaced = []
+    original_replace = imgevolve.os.replace
+
+    def record_replace(source, destination):
+        replaced.append((Path(source), Path(destination)))
+        return original_replace(source, destination)
+
+    monkeypatch.setattr(imgevolve.os, "replace", record_replace)
+    imgevolve._imwrite(str(target), _gray())
+    assert replaced and replaced[0][1] == target
+    assert replaced[0][0].parent == target.parent and replaced[0][0] != target
+    assert target.is_file()
+
+
 @pytest.mark.parametrize("argv", [
     ["fullseye", "apply", "gauss_filter", "IN", "OUT", "--a", "0.6"],
     ["fullseye", "pipeline", "IN", "OUT", "--ops", "gauss_filter"],
