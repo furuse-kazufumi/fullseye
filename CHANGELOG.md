@@ -81,7 +81,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。
 - `examples/quickstart.py` は `__file__` から checkout 専用スクリプトを探し、wheel ではその段を理由つきでスキップして API 部分を成功終了する。CLI/API の `cannot read` も、存在しないパス・権限・形式不正を分けて次の手を示す。
 - Studio は Qt のフォントディレクトリ警告を「システムフォントで続行」と一行にまとめ、`uint8` の自動変換警告には `on_error='raise'` の完全な呼び出し例を含める。README / INSTALL / 入門 / Studio ガイドに 1.2.1 wheel と依存・`all-cpu` / `all` の実測容量、PowerShell の確実な実行方法を追記した。
-- Studio、レンズ処方、ボリューム、CLI の保存処理は共通の原子的な書き込み経路を使い、途中で失敗しても既存ファイルを残すようにした。
+- Studio、レンズ処方、ボリュームの単一ファイル形式は `defs_io.atomic_write` を使い、ボリュームの二ファイル形式はペア用の退避・ロールバック、CLI は同じフォルダの一時ファイルからの置換を使う。書き込み途中の失敗では既存ファイル（ペア形式では既存の組）を残すようにした。
 - CT の明示角度列で終端 360° を始端と重複視野として受け入れ、再構成密度を二重に積分する問題を、360°を超える列の明示的なエラーに修正しました。
 - helical CT が明示角度を無視して `n_views` から別の角度・テーブル位置を生成する問題を修正しました。`turns` との併用は明示的に拒否します。
 - `volume_downsample` が小数の factor を整数へ切り捨てて元の volume を返す問題を修正し、整数値でない factor を明示的に拒否します。
