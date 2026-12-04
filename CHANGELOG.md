@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## Unreleased
 
 - イベント画像 API が空のフレームを明示的に拒否し、`event_rate` の NaN と `event_image` の reduction 例外を防ぐようにしました。
+- 動画書き出しが NaN/Inf の画素をエンコード前に拒否し、黒画素や最大値への黙った変換を防ぐようにしました。
 
 ## 1.2.1 — 2026-12-02
 
