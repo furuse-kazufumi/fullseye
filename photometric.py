@@ -15,9 +15,13 @@ import accel_seam
 
 
 def _as_stack(images):
+    if np.iscomplexobj(images):
+        raise ValueError("images must be real-valued; complex observations are not supported")
     a = np.asarray(images, dtype=np.float64)
     if a.ndim != 3:
         raise ValueError("images must have shape (N,H,W)")
+    if not np.isfinite(a).all():
+        raise ValueError("images must contain only finite values")
     return a
 
 

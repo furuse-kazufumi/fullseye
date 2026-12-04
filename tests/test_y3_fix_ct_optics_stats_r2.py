@@ -81,3 +81,15 @@ def test_photometric_stereo_rejects_rank_deficient_lights():
 
     with pytest.raises(ValueError, match="rank deficient"):
         photometric.photometric_stereo(images, lights, lit_only=True)
+
+
+def test_photometric_stereo_rejects_nonfinite_images():
+    lights = np.array(
+        [[1.0, 0.0, 1.0], [-1.0, 0.0, 1.0], [0.0, 1.0, 1.0]],
+        dtype=float,
+    )
+    images = np.ones((3, 2, 2), dtype=float)
+    images[0, 0, 0] = np.nan
+
+    with pytest.raises(ValueError, match="finite"):
+        photometric.photometric_stereo(images, lights, lit_only=True)
