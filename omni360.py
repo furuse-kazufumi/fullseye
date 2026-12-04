@@ -13,6 +13,7 @@ from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
 import arrayguard as _arrayguard
+from backend_safe import require_int_param, require_positive_finite
 
 
 def _unit(d):
@@ -350,6 +351,8 @@ def s_psnr(a,b,n=10000,data_range=1.0):
 
     Identical inputs return ``inf``, the PSNR of zero mean-squared error.
     """
+    n = require_int_param(n, "n", "s_psnr", minimum=1)
+    data_range = require_positive_finite(data_range, "data_range", "s_psnr")
     i=np.arange(n); y=1-2*(i+.5)/n; lon=(np.pi*(3-np.sqrt(5))*i+np.pi)%(2*np.pi)-np.pi
     d=np.stack((np.sqrt(1-y*y)*np.sin(lon),y,np.sqrt(1-y*y)*np.cos(lon)),axis=-1)
     aa=_sample(a,dir_to_equirect(d,*a.shape[:2]),True); bb=_sample(b,dir_to_equirect(d,*b.shape[:2]),True); mse=np.mean((aa-bb)**2)

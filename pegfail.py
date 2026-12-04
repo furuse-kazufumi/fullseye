@@ -41,6 +41,7 @@ from safe_xml import safe_xml_parse
 import numpy as np
 
 import pegsim as P
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "FAILURE_CLASSES", "SIGNATURE_FIELDS", "insertion_failure_table", "insertion_failure_validate",
@@ -346,10 +347,11 @@ def insertion_stall_detect(depth, window: int = 30, min_advance: float = 0.05e-3
     −1 なら武装せず = 一度も進まなかった)、``n_stalled``。単調降下(速度 ≥ min_advance/window)では鳴らない(門)。
     **Raises** ``ValueError``: window < 1、min_advance ≤ 0、系列が空。"""
     z = np.asarray(depth, np.float64).reshape(-1)
-    w = int(window)
+    w = require_int_param(window, "window", "insertion_stall_detect", minimum=1)
+    min_advance = require_positive_finite(min_advance, "min_advance", "insertion_stall_detect")
     if z.size == 0:
         raise ValueError("insertion_stall_detect: empty depth series")
-    if w < 1 or float(min_advance) <= 0.0:
+    if w < 1 or min_advance <= 0.0:
         raise ValueError("insertion_stall_detect: window >= 1 and min_advance > 0 required")
     st = np.zeros(z.size, bool)
     armed_at = -1
@@ -358,10 +360,10 @@ def insertion_stall_detect(depth, window: int = 30, min_advance: float = 0.05e-3
         if armed_at < 0 and z[i] - z0 >= float(arm_advance):
             armed_at = i
         if armed_at >= 0 and i >= armed_at + w:
-            st[i] = (z[i] - z[i - w]) < float(min_advance)
+            st[i] = (z[i] - z[i - w]) < min_advance
     idx = np.nonzero(st)[0]
     return {"stalled": st, "onset": int(idx[0]) if idx.size else -1, "armed_at": int(armed_at), "n_stalled": int(st.sum()),
-            "window": w, "min_advance": float(min_advance)}
+            "window": w, "min_advance": min_advance}
 
 
 def wrist_load_from_deflection(kp, q_slide, q_hinge, q_hinge_rest, tip_xyz, axis, lg: float | None = None,

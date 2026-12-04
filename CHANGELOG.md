@@ -12,6 +12,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - MCP pipeline の resource-limit 失敗時に、中間ハンドルを残したり既存の live handle を追い出したりしないようにしました。
 - MCP task 作成で入力ハンドルの保存に失敗した場合、TaskStore に未公開の task や試行状態を残さないようにしました。
 - MCP score の type-gate 拒否では、採点前に task 入力を再保存して別の live handle を追い出さないようにしました。
+- 整数パラメータの小数切捨てをやめ、物理量の NaN/Inf を入口で拒否する入力契約を強化しました。
+- 正しい整数値の浮動小数点入力と、仕様上の連続量・座標の扱いは維持しています。
 - Rust C ABI の画像生成で、1 行の実データ幅より短い正の row stride を形状エラーとして拒否するようにしました。
 - C API の明示長テキスト入力で、不正な UTF-8 の operator ID を Python 例外ではなく `FS_E_INVALID_ARG` として拒否するようにしました。
 - 2-D channel-axis 回帰テストで、各対象 op の戻り値と shape を実際に検証するようにしました。

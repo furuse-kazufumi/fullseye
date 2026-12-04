@@ -37,19 +37,27 @@ Velodyne/Ouster のような**回転式(spinning)LiDAR** は、水平に 360° �
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 
 __all__ = ["project_spherical", "unproject_spherical", "project_cylindrical"]
 
 
-def _validate_res(h_res: int, v_res: int) -> None:
+def _validate_res(h_res: int, v_res: int) -> tuple[int, int]:
     """分解能が正の整数かを検査(fail-closed)。"""
-    if int(h_res) <= 0 or int(v_res) <= 0:
-        raise ValueError(f"resolution must be positive, got h_res={h_res}, v_res={v_res}")
+    return (require_int_param(h_res, "h_res", "spherical_proj", minimum=1),
+            require_int_param(v_res, "v_res", "spherical_proj", minimum=1))
 
 
 def _validate_fov(v_fov) -> tuple[float, float]:
     """v_fov=(min,max)[度] を検査して (v_min, v_max) を返す(min<max 必須, fail-closed)。"""
-    v_min, v_max = float(v_fov[0]), float(v_fov[1])
+    try:
+        fov = np.asarray(v_fov, dtype=np.float64)
+    except (TypeError, ValueError):
+        raise ValueError(f"v_fov must be a finite (v_min, v_max) sequence, got {v_fov!r}") from None
+    if fov.shape != (2,):
+        raise ValueError(f"v_fov must be a finite (v_min, v_max) sequence, got {v_fov!r}")
+    require_finite(fov, "v_fov")
+    v_min, v_max = float(fov[0]), float(fov[1])
     if not (v_min < v_max):
         raise ValueError(f"v_fov must be (v_min, v_max) with v_min < v_max, got {v_fov}")
     return v_min, v_max
@@ -92,9 +100,8 @@ def project_spherical(points, h_res: int = 1024, v_res: int = 64,
 
     空の入力(``points`` が 0 要素)は空を返す(理由: 返りの無いスキャンは正当で、全セルが 0 の像が正しい答え)。
     """
-    _validate_res(h_res, v_res)
+    h_res, v_res = _validate_res(h_res, v_res)
     v_min, v_max = _validate_fov(v_fov)
-    h_res, v_res = int(h_res), int(v_res)
     P = _as_points(points)
 
     img = np.zeros((v_res, h_res), dtype=np.float64)
@@ -184,8 +191,7 @@ def project_cylindrical(points, h_res: int = 1024, z_bins: int = 64,
 
     空の入力(``points`` が 0 要素)は空を返す(理由: 返りの無いスキャンは正当で、全セルが 0 の像が正しい答え)。
     """
-    _validate_res(h_res, z_bins)
-    h_res, z_bins = int(h_res), int(z_bins)
+    h_res, z_bins = _validate_res(h_res, z_bins)
     P = _as_points(points)
 
     img = np.zeros((z_bins, h_res), dtype=np.float64)

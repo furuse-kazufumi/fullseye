@@ -20,6 +20,7 @@ shape index(Koenderink)= 球(凸)+1・円柱 +0.5・鞍点 0・平面 不定(0 �
 """
 import numpy as np
 from scipy.spatial import cKDTree
+from backend_safe import require_int_param
 
 
 def _knn_idx(points, k):
@@ -97,6 +98,7 @@ def _curvatures(points, k, normals=None, *, method="exact"):
 
     normals(向き付き参照法線, (N,3))を渡すと各点の局所法線をそれへ整合させ凹/凸符号を正しく出す。
     """
+    k = require_int_param(k, "k", "curvature3d", minimum=1)
     if method not in {"exact", "fast"}:
         raise ValueError("method must be 'exact' or 'fast'")
     p = np.asarray(points, float)
