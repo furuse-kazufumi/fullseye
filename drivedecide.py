@@ -96,6 +96,7 @@ import math
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "SOURCES", "CHECK_DEDUCTIONS", "PASS_SCORE", "WALK_SPEED_SIGNAL", "SIREN_HIGH_HZ", "SIREN_LOW_HZ", "SIREN_PERIOD_S",
@@ -761,7 +762,7 @@ def flash_frequency(intensity_series, fps, *, f_min: float = 0.0, pad: int = 8) 
         raise ValueError("%s: intensity_series must be 1-D with at least 8 samples" % op)
     fs = _positive(fps, "fps", op)
     f_min = _nonneg(f_min, "f_min", op)
-    pad = int(pad)
+    pad = require_int_param(pad, "pad", op, minimum=1)
     if pad < 1:
         raise ValueError("%s: pad must be >= 1" % op)
     x = x - x.mean()
@@ -997,7 +998,7 @@ def tdoa_bearing(sig_left, sig_right, fs, mic_spacing, *, c: float = SPEED_OF_SO
     fs = _positive(fs, "fs", op)
     d = _positive(mic_spacing, "mic_spacing", op)
     cc = _positive(c, "c", op)
-    up = int(upsample)
+    up = require_int_param(upsample, "upsample", op, minimum=1)
     if up < 1:
         raise ValueError("%s: upsample must be >= 1" % op)
     a = a - a.mean()

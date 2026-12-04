@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 
 __all__ = [
     "ROAD_TYPES", "LANE_WIDTH_JP", "DEFAULT_LANES", "NODE_FEATURES", "JP_SIGN_STOP_SIDE_M", "JP_STOP_LINE_WIDTH_M",
@@ -95,10 +96,16 @@ def osm_synthetic(kind: str = "grid", *, origin=(35.6716, 139.7650), n: int = 3,
     "line" = 東西 1 本の residential(長さ pitch × (n − 1))。**Raises** ``ValueError``: kind が未知、n < 2、pitch ≤ 0。"""
     if kind not in ("grid", "line"):
         raise ValueError("osm_synthetic: kind must be 'grid' or 'line', got %r" % (kind,))
-    n = int(n)
+    n = require_int_param(n, "n", "osm_synthetic", minimum=2)
     if n < 2 or not (float(pitch) > 0):
         raise ValueError("osm_synthetic: n >= 2 and pitch > 0")
-    lat0, lon0 = float(origin[0]), float(origin[1])
+    origin = require_finite(origin, "osm_synthetic: origin")
+    try:
+        lat0, lon0 = float(origin[0]), float(origin[1])
+    except (TypeError, IndexError, ValueError):
+        raise ValueError("osm_synthetic: origin must be a finite (latitude, longitude) pair") from None
+    if not (-90.0 <= lat0 <= 90.0 and -180.0 <= lon0 <= 180.0):
+        raise ValueError("osm_synthetic: origin must be within latitude/longitude bounds")
     k = 180.0 / math.pi
     dlat = pitch / R_EARTH_M * k
     dlon = pitch / (R_EARTH_M * math.cos(lat0 / k)) * k

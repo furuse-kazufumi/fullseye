@@ -77,6 +77,7 @@ from scipy.interpolate import RectBivariateSpline
 from scipy.sparse import linalg as spla
 
 import segeval
+from backend_safe import require_int_param
 
 __all__ = [
     "MAX_PIXELS", "MAX_ITER", "MAX_POINTS",
@@ -285,6 +286,7 @@ def gvf_field(image, *, mu: float = 0.2, sigma: float = 1.0, method: str = "dire
     返り値: ``u`` / ``v``、``edge_map``、``fx`` / ``fy``、``residual_max``(Euler 方程式の残差の最大)、``residual_rel``
     (残差 / max(b |∇f|))、``n_iter``、``method``、``mu``。f が平坦なら場は 0(残差 0)。"""
     op = "gvf_field"
+    n_iter = require_int_param(n_iter, "n_iter", op, minimum=1)
     im = _image(image, "image", op)
     m = _num(mu, "mu", op, 0.0, 1e6, lo_open=True)
     sg = _num(sigma, "sigma", op, 0.0, 100.0)
@@ -315,7 +317,7 @@ def gvf_field(image, *, mu: float = 0.2, sigma: float = 1.0, method: str = "dire
         u = lu.solve(-(b * fx).ravel()).reshape(h, w)
         v = lu.solve(-(b * fy).ravel()).reshape(h, w)
     else:
-        ni = _int(n_iter, "n_iter", op, 1)
+        ni = n_iter
         bmax = float(b.max())
         step = 1.0 / (4.0 * m + bmax) if dt is None else _num(dt, "dt", op, 0.0, 1e6, lo_open=True)
         if step * (8.0 * m + bmax) > 2.0:
