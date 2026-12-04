@@ -329,10 +329,13 @@ def ppf_model(points, normals=None, dist_step: float = None, angle_bins: int = 3
     and the aligning angle ``alpha`` — the model half of Drost 2010. Reuse the
     returned descriptor across many scenes (build once, match many). ``dist_step``
     defaults to 1/20 of the model diameter; ``angle_bins`` sets the angular
-    resolution. If *normals* is None they are estimated."""
+    resolution. If *normals* is None they are estimated. Points, supplied normals,
+    and scalar parameters must be finite; invalid inputs raise ``ValueError``."""
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
+    if not np.isfinite(P).all():
+        raise ValueError("points must contain only finite values")
     M = P.shape[0]
     if M < 5:
         raise ValueError("need >= 5 model points")
@@ -345,13 +348,28 @@ def ppf_model(points, normals=None, dist_step: float = None, angle_bins: int = 3
         from normals_orient import estimate_oriented_normals
         N = estimate_oriented_normals(P, k=k_normals)
     else:
-        N = _unit(np.asarray(normals, np.float64))
+        N = np.asarray(normals, np.float64)
+        if N.shape != P.shape:
+            raise ValueError("normals must have the same shape as points")
+        if not np.isfinite(N).all():
+            raise ValueError("normals must contain only finite values")
+        N = _unit(N)
     diam = _invariant_diameter(P)
     if dist_step is None:
         dist_step = diam / 20.0 if diam > 0 else 1.0
-    table = _pair_table(P, N, float(dist_step), int(angle_bins))
+    try:
+        step = float(dist_step)
+    except (TypeError, ValueError):
+        raise ValueError("dist_step must be a positive finite number") from None
+    if not np.isfinite(step) or step <= 0.0:
+        raise ValueError("dist_step must be a positive finite number")
+    if (isinstance(angle_bins, (bool, np.bool_)) or
+            int(angle_bins) != angle_bins or int(angle_bins) < 2):
+        raise ValueError("angle_bins must be an integer >= 2")
+    bins = int(angle_bins)
+    table = _pair_table(P, N, step, bins)
     return {"points": P, "normals": N, "table": table,
-            "dist_step": float(dist_step), "angle_bins": int(angle_bins),
+            "dist_step": step, "angle_bins": bins,
             "diameter": diam}
 
 
