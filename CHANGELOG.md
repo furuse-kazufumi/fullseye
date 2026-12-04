@@ -10,6 +10,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - CT の明示角度列で終端 360° を始端と重複視野として受け入れ、再構成密度を二重に積分する問題を、360°を超える列の明示的なエラーに修正しました。
 - helical CT が明示角度を無視して `n_views` から別の角度・テーブル位置を生成する問題を修正しました。`turns` との併用は明示的に拒否します。
 - `volume_downsample` が小数の factor を整数へ切り捨てて元の volume を返す問題を修正し、整数値でない factor を明示的に拒否します。
+- `volume_downsample(mode="stride")` でも端の部分ブロックを捨て、mean/max と同じ `(D//fz, H//fy, W//fx)` shape 契約を守るようにしました。
 
 ## 1.2.1 — 2026-12-02
 

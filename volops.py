@@ -781,8 +781,8 @@ def volume_downsample(vol, factor, mode="mean"):
           anti-aliasing choice); the right default for grey CT / MRI.
         * ``'max'``  — max-pool. Preserves thin bright structures (bone, vessel,
           defect voxels) that averaging would wash out.
-        * ``'stride'`` — plain subsample ``vol[::fz, ::fy, ::fx]`` (fastest,
-          but aliases — no pre-filter).
+        * ``'stride'`` — plain subsample of complete blocks (fastest, but aliases
+          — no pre-filter).
 
     Returns
     -------
@@ -825,9 +825,9 @@ def volume_downsample(vol, factor, mode="mean"):
                          % (fz, fy, fx, v.shape))
     if fz == fy == fx == 1:
         return v.copy()
-    if mode == "stride":
-        return np.ascontiguousarray(v[::fz, ::fy, ::fx])
     d, h, w = D // fz, H // fy, W // fx
+    if mode == "stride":
+        return np.ascontiguousarray(v[:d * fz:fz, :h * fy:fy, :w * fx:fx])
     vt = v[:d * fz, :h * fy, :w * fx].reshape(d, fz, h, fy, w, fx)
     out = vt.mean(axis=(1, 3, 5)) if mode == "mean" else vt.max(axis=(1, 3, 5))
     return np.ascontiguousarray(out)
