@@ -991,7 +991,7 @@
    "hi": "पैनल खोजें…"
   },
   "Type a panel name…": {
-   "ja": "パネルの名前を入力…",
+   "ja": "パネル名を入力…",
    "zh": "输入面板名称…",
    "tw": "輸入面板名稱…",
    "ko": "패널 이름 입력…",
@@ -999,7 +999,7 @@
    "hi": "पैनल का नाम लिखें…"
   },
   "Type a panel name to bring a hidden panel back": {
-   "ja": "名前を入力して、隠したパネルを呼び戻す",
+   "ja": "パネル名を入力して、隠れているパネルを呼び戻します",
    "zh": "输入面板名称,把隐藏的面板找回来",
    "tw": "輸入面板名稱,把隱藏的面板找回來",
    "ko": "이름을 입력해 숨긴 패널을 다시 불러옵니다",
@@ -4074,7 +4074,6 @@
     "select an operator to see its signature": {"ja": "op を選ぶと署名が見えます"},
     "set a, b · Insert into pipeline or Run once · double-click = insert": {"ja": "a, b を決めて「追加」か「1 回実行」· ダブルクリックで追加"},
     "ready": {"ja": "準備完了"},
-    "Type a panel name…": {"ja": "パネル名を入力…"},
     "Apply this pipeline to a folder": {"ja": "この処理をフォルダに適用"},
     "Choose…": {"ja": "選択…"},
     "Include subfolders": {"ja": "サブフォルダも含める"},
@@ -4133,7 +4132,6 @@
   "Shows Display · Analysis (large) and Variables & Objects next to the image, for reading values": {"ja": "「表示と分析」を大きく、「変数とオブジェクト」を画像の横に出します。値を読み取るときに使います"},
   "Shows the Program (code) panel large next to the image, for editing the pipeline as text": {"ja": "「コード」欄を画像の横に大きく出します。パイプラインを文章として編集するときに使います"},
   "Hide every panel and show only the image, keeping your work. Esc brings the panels back": {"ja": "パネルをすべて隠して画像だけを表示します(作業内容は保たれます)。Esc でパネルが戻ります"},
-  "Type a panel name to bring a hidden panel back": {"ja": "パネル名を入力して、隠れているパネルを呼び戻します"},
   "Return to the previous panel layout": {"ja": "前のパネル配置に戻します"},
   "Freeze the current pipeline and input settings, then apply them to every image in a folder, one by one": {"ja": "いまの処理と入力設定を固定して、フォルダ内の画像へ順番に適用します"},
   "First steps": {"ja": "最初の 3 手"},
