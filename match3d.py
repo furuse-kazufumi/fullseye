@@ -2598,7 +2598,7 @@ def _vec(v, op, name):
     """幾何プリミティブ引数の検証: 数値の 2/3 ベクトルへ fail-closed に正規化。
 
     連鎖ファザー実測(wave-4): プール産物の dict がそのまま座標引数へ流れ込み、
-    np.asarray(…, float) が生 TypeError で落ちていた。型・形状不正は明確な
+    np.asarray(…, float) が生 TypeError で落ちていた。型・形状不正と非有限値は明確な
     ValueError で拒否する(契約=CONTRACT に変える)。
     """
     try:
@@ -2610,6 +2610,8 @@ def _vec(v, op, name):
     if a.ndim != 1 or a.shape[0] not in (2, 3):
         raise ValueError("%s: %s must be a 2- or 3-vector (got shape %r) — "
                          "pass (x, y) or (x, y, z)" % (op, name, a.shape))
+    if not np.isfinite(a).all():
+        raise ValueError("%s: %s must contain only finite values" % (op, name))
     return a
 
 
@@ -2635,6 +2637,8 @@ def _pts(points, op, min_pts, name="points"):
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("%s: %s must be an (N, 3) point array, got %r"
                          % (op, name, P.shape))
+    if not np.isfinite(P).all():
+        raise ValueError("%s: %s must contain only finite values" % (op, name))
     if len(P) < min_pts:
         raise ValueError("%s: need at least %d points (got %d) — the fit is "
                          "undefined below that" % (op, min_pts, len(P)))
@@ -2978,11 +2982,21 @@ def fit_poly_surface(x, y, z, degree=2):
     返り値 dict: ``coef`` (T,) 係数、``powers`` は各係数の ``(i, j)``(項 ``x**i * y**j``)、
     ``degree``、``rms`` は残差 RMS、``pv`` は残差の peak-to-valley(max − min)。単位は z。
     - 点数が項数より少ないと最小ノルム解が黙って返る。x, y の桁が大きいと高次で条件が悪くなる
-    (座標を中心化・正規化してから)。NaN の検証は無い。
+    (座標を中心化・正規化してから)。x, y, z は有限値でなければならない。
     後段: ``eval_poly_surface(model, x, y)`` で任意点を評価。格子の高さ場なら ``surface_form_error``
     / ``background_flatten`` がこれを内部で呼ぶ。
     """
-    A, powers = _poly_terms(x, y, degree); zz = np.asarray(z, float).ravel()
+    try:
+        xx = np.asarray(x, float).ravel()
+        yy = np.asarray(y, float).ravel()
+        zz = np.asarray(z, float).ravel()
+    except (TypeError, ValueError) as exc:
+        raise ValueError("fit_poly_surface: x, y, z must be numeric arrays") from exc
+    if not (xx.size == yy.size == zz.size):
+        raise ValueError("fit_poly_surface: x, y, z must have the same number of values")
+    if not (np.isfinite(xx).all() and np.isfinite(yy).all() and np.isfinite(zz).all()):
+        raise ValueError("fit_poly_surface: x, y, z must contain only finite values")
+    A, powers = _poly_terms(xx, yy, degree)
     coef, *_ = np.linalg.lstsq(A, zz, rcond=None)
     resid = zz - A @ coef
     return {"coef": coef, "powers": powers, "degree": degree,
