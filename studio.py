@@ -44,6 +44,7 @@ import studio_display
 import studio_layout
 import studio_project
 import studio_settings
+from studio_io import atomic_write
 
 
 # --------------------------------------------------------------------------- #
@@ -285,21 +286,10 @@ def _log_line(msg):
 def _atomic_write_text(path, text):
     """Write *text* to *path* atomically: temp file in the SAME directory, fsync,
     then ``os.replace`` — a crash / full disk mid-write leaves the old file intact."""
-    import tempfile
-    d = os.path.dirname(os.path.abspath(path)) or "."
-    fd, tmp = tempfile.mkstemp(prefix=".fs-pipe-", suffix=".tmp", dir=d)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, path)
-    except Exception:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    def write(temporary):
+        with open(temporary, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+    atomic_write(path, write, suffix=".tmp")
 
 
 def _figures_tab(QtWidgets, QtCore, QtGui):
@@ -344,7 +334,8 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
             parent, "Save", os.path.basename(src), filt)
         if dst:
             try:
-                shutil.copyfile(src, dst)
+                atomic_write(dst, lambda temporary: shutil.copyfile(src, temporary),
+                             suffix=os.path.splitext(dst)[1] or ".tmp")
             except OSError:
                 pass
 
@@ -5559,10 +5550,12 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
             if not path:
                 return
             try:
-                if self._data is not None and np.asarray(self._data).ndim in (2, 3):
-                    imgio.save(path, self._data)
-                else:
-                    pm.save(path)
+                def write(temporary):
+                    if self._data is not None and np.asarray(self._data).ndim in (2, 3):
+                        imgio.save(temporary, self._data)
+                    elif not pm.save(temporary):
+                        raise OSError("image encoder refused the temporary output")
+                atomic_write(path, write, suffix=os.path.splitext(path)[1] or ".tmp")
             except Exception as e:
                 ERROR_HOOK(self, "Could not save image", "%s\n\n%s" % (path, e))
 
@@ -5946,8 +5939,11 @@ def _viewer3d_class(QtWidgets, QtGui, QtCore):
             if not path:
                 return
             try:
-                if not self.grab().save(path):
-                    raise OSError("could not write %s" % path)
+                pixmap = self.grab()
+                def write(temporary):
+                    if not pixmap.save(temporary):
+                        raise OSError("could not write %s" % path)
+                atomic_write(path, write, suffix=os.path.splitext(path)[1] or ".tmp")
             except Exception as e:
                 ERROR_HOOK(self, "Could not save screenshot", "%s\n\n%s" % (path, e))
 
@@ -11061,11 +11057,16 @@ def build_window(model=None, start_mode="pipeline"):
 
         @QtCore.Slot()
         def run(self):
-            result = studio_batch.run_batch(
-                self.plan, lambda path: _run_batch_value(self.snapshot, path),
-                should_stop=self.stop_event.is_set,
-                on_progress=lambda i, n, path, status: self.progress.emit(
-                    self.generation, i, n, os.path.basename(str(path)), status))
+            try:
+                result = studio_batch.run_batch(
+                    self.plan, lambda path: _run_batch_value(self.snapshot, path),
+                    should_stop=self.stop_event.is_set,
+                    on_progress=lambda i, n, path, status: self.progress.emit(
+                        self.generation, i, n, os.path.basename(str(path)), status))
+            except BaseException as exc:               # noqa: BLE001 - worker boundary
+                result = studio_batch.BatchResult(
+                    0, [(self.plan.out_dir, "%s: %s" % (type(exc).__name__, exc))],
+                    False, {}, {}, {}, None)
             self.complete.emit(self.generation, result)
 
     class _BatchBridge(QtCore.QObject):
@@ -11088,6 +11089,13 @@ def build_window(model=None, start_mode="pipeline"):
             win._run_outcome = "stopped" if result.stopped else ("failed" if result.failed else "done")   # D99
             run_progress.hide(); run_stop.hide(); run_stop.setEnabled(False)
             win._last_batch_result = result
+            fields = getattr(win, "_batch_dialog_fields", {})
+            execute = fields.get("execute") if isinstance(fields, dict) else None
+            if execute is not None:
+                try:
+                    execute.setEnabled(True)
+                except RuntimeError:
+                    pass
             skipped = sum(status_name == "skipped" for status_name in result.statuses.values())
             successful = result.done
             text = tr("%d images: %d succeeded / %d failed / %d skipped, summary.csv") % (
@@ -12573,7 +12581,8 @@ def build_window(model=None, start_mode="pipeline"):
         if not path:
             return
         try:
-            imgio.save(path, arr)                 # permission / bad extension / full disk
+            atomic_write(path, lambda temporary: imgio.save(temporary, arr),
+                         suffix=os.path.splitext(path)[1] or ".tmp")
         except Exception as e:
             report_error("Could not save %s" % what, "%s\n\n%s" % (path, e)); return
         # Ctrl+S saves a PNG of the RESULT; the dirty '*' tracks the PIPELINE. If the
@@ -12649,8 +12658,13 @@ def build_window(model=None, start_mode="pipeline"):
                                                         "PNG (*.png);;All files (*)")
         if not path:
             return
-        if not pm.save(path):
-            report_error("Could not save graphics window", path); return
+        try:
+            def write(temporary):
+                if not pm.save(temporary):
+                    raise OSError("image encoder refused the temporary output")
+            atomic_write(path, write, suffix=os.path.splitext(path)[1] or ".tmp")
+        except Exception as exc:
+            report_error("Could not save graphics window", exc); return
         flash(tr("saved %s") % os.path.basename(path))
     win._save_secondary_view = _save_secondary_view
 
@@ -12689,8 +12703,10 @@ def build_window(model=None, start_mode="pipeline"):
             if not path:
                 return
             try:
-                with open(path, "w", encoding="utf-8") as fh:
-                    fh.write(_script())
+                def write(temporary):
+                    with open(temporary, "w", encoding="utf-8", newline="") as handle:
+                        handle.write(_script())
+                atomic_write(path, write, suffix=".py")
             except Exception as e:
                 report_error("Could not save Python", "%s\n\n%s" % (path, e)); return
             flash("saved " + os.path.basename(path))
@@ -18773,6 +18789,13 @@ def build_window(model=None, start_mode="pipeline"):
                 saved = json.loads(saved) if saved else {}
             except (TypeError, ValueError):
                 saved = {}
+            if not isinstance(saved, dict):
+                _log_soft_failure("ignored invalid saved CSV column mapping",
+                                  ValueError("expected an object, got %s" % type(saved).__name__))
+                saved = {}
+            else:
+                saved = {key: value for key, value in saved.items()
+                         if isinstance(key, str) and isinstance(value, str)}
             st["csv"] = {"path": os.path.abspath(path), "name": os.path.basename(path),
                          "table": table, "signature": signature, "input": input_name}
             source = st["sources"].get(input_name)
@@ -19121,6 +19144,7 @@ def build_window(model=None, start_mode="pipeline"):
             win._layout_state = studio_layout.from_json(str(_saved_work_layout))
             _restore_work_layout = True
     except (TypeError, ValueError) as exc:
+        win._layout_state = studio_panels.initial_state()
         _log_soft_failure("could not restore work-mode layout", exc)
     try:                                     # restore the user's remembered geometry + layout
         if studio_panels.persist_enabled():

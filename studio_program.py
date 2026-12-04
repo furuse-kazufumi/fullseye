@@ -38,6 +38,8 @@ import weakref
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Sequence
 
+from studio_io import atomic_write
+
 import numpy as np
 
 __all__ = [
@@ -785,7 +787,8 @@ class Pipeline:
         import engine
         src = self.source if self.source is not None else engine.PipelineFile(
             [list(s) for s in self.stages], name=self.name)
-        src.save(path)
+        atomic_write(path, lambda temporary: src.save(temporary),
+                     suffix=os.path.splitext(path)[1] or ".json")
 
 
 def _pipeline_stage(rec: Recorder, v, name, a, b, first):
@@ -980,10 +983,12 @@ def _studio_output(path: str | None = None) -> str | None:
     if path.lower().endswith(".npy") or not isinstance(value, np.ndarray):
         if not path.lower().endswith(".npy"):
             path = os.path.splitext(path)[0] + ".npy"
-        np.save(path, np.asarray(value), allow_pickle=False)
+        atomic_write(path, lambda temporary: np.save(temporary, np.asarray(value), allow_pickle=False),
+                     suffix=".npy")
     else:
         import fullseye
-        fullseye.write_image(path, value)
+        atomic_write(path, lambda temporary: fullseye.write_image(temporary, value),
+                     suffix=os.path.splitext(path)[1] or ".tmp")
     print(path)
     return path
 
@@ -2879,8 +2884,10 @@ class TrustStore:
         d = program_digest(text)
         self._d.add(d)
         if self.path:
-            with open(self.path, "w", encoding="utf-8") as fh:
-                json.dump({"trusted": sorted(self._d)}, fh)
+            def write(temporary):
+                with open(temporary, "w", encoding="utf-8", newline="") as handle:
+                    json.dump({"trusted": sorted(self._d)}, handle)
+            atomic_write(self.path, write, suffix=".json")
         return d
 
 
