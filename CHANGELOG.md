@@ -12,6 +12,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `volume_downsample` が小数の factor を整数へ切り捨てて元の volume を返す問題を修正し、整数値でない factor を明示的に拒否します。
 - `volume_downsample(mode="stride")` でも端の部分ブロックを捨て、mean/max と同じ `(D//fz, H//fy, W//fx)` shape 契約を守るようにしました。
 - RLE decoder の重複 run カウンタを int8 から int64 に変更し、128 本以上の重複 run でも有効 voxel が消えないようにしました。
+- ToF 輸送で直接光がない patch を位相 0・深度 0 として返さず、全 patch が無信号ならエラー、一部なら深度・bias・ratio を NaN として返すようにしました。
 
 ## 1.2.1 — 2026-12-02
 
