@@ -3,6 +3,7 @@ import pytest
 from scipy import stats
 
 import lighttransport
+import anomeval
 import photometric
 import pod
 import tomography
@@ -108,3 +109,11 @@ def test_jeffreys_interval_uses_beta_endpoints(k, n):
     )
     assert got["lower"] == pytest.approx(expected[0])
     assert got["upper"] == pytest.approx(expected[1])
+
+
+def test_anomaly_region_overlap_rejects_all_defect_masks():
+    mask = np.ones((1, 2, 2), dtype=bool)
+    predicted = np.zeros_like(mask)
+
+    with pytest.raises(ValueError, match="good pixel"):
+        anomeval.anomaly_region_overlap(predicted, mask)
