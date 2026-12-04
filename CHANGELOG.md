@@ -34,6 +34,19 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Studio の Python ファイルを一度確認した後に編集した場合、編集後の文面も再確認するようにした。
 - Studio の自動判定は、`print("hello")` や未知の helper 呼出しを HDevelop の op と誤認しないようにした。
 - FScript の `trace` は、ループ本体ではなく完了したトップレベル文を一度ずつ通知するようにした。
+- 点群の局所近傍が共線でも、法線を定められない点だけを未割当として残し、法線が定まる点の領域成長を続けるようにした。
+- glTF の面 index に浮動小数 accessor を渡したとき、整数へ切り捨てず入力エラーとして知らせるようにした。
+- glTF の node transform に NaN/Inf が含まれる scene を、非有限行列のまま返さず入力エラーにするようにした。
+- LAS の GPS time と RGB 属性に NaN/Inf が含まれる場合、属性をそのまま返さず入力エラーにするようにした。
+- headerless raw volume の shape に小数を指定したとき、切り捨てず明確な入力エラーにするようにした。
+- レンズ処方の SURF 番号など整数欄に小数を指定したとき、切り捨てず入力エラーとして知らせるようにした。
+- NIfTI-1 の float32 header に表現できない affine 値を渡したとき、OverflowError ではなく要素を示す入力エラーにするようにした。
+- mesh の面 index に小数・NaN・Inf を渡したとき、int64 へ黙って変換せず入力エラーにするようにした。
+- 点群の外れ値除去が NaN の閾値や少数点の NaN 座標を空結果・そのままの結果として返さず、入力エラーにするようにした。
+- 2D ホモグラフィ推定が対応点不足・共線対応から有限だが誤った行列を返さず、退化入力を明確に拒否するようにした。
+- 射影変換が同次分母 0 の無限遠点を入力値へ置き換えず、投影不能な点を明確に拒否するようにした。
+- カメラ投影が深度 0・非有限の点を極小深度へ置き換えず、無限遠の投影として明確に拒否するようにした。
+- GPU NCC が偶数サイズのテンプレートでも入力画像・ボリュームと同じ形状の相関マップを返すようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。

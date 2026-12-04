@@ -100,9 +100,20 @@ def affine_trans_point_2d(H, px, py):
     return np.array([r[0], r[1]])
 
 
+def _checked_homogeneous_denominator(w, op: str) -> np.ndarray:
+    """Reject a point on the projective horizon instead of inventing a finite result."""
+    den = np.asarray(w, dtype=np.float64)
+    bad = ~np.isfinite(den) | (np.abs(den) <= 1e-12)
+    if np.any(bad):
+        count = int(np.count_nonzero(bad))
+        raise ValueError("%s: %d point(s) have a zero homogeneous coordinate; their image is at infinity"
+                         % (op, count))
+    return den
+
+
 def projective_trans_point_2d(H, px, py):
     r = _m(H) @ np.array([px, py, 1.0])
-    w = r[2] if abs(r[2]) > 1e-12 else 1.0
+    w = _checked_homogeneous_denominator(r[2], "projective_trans_point_2d")
     return np.array([r[0] / w, r[1] / w])
 
 
@@ -199,7 +210,7 @@ def pose_to_hom_mat3d(pose):
 
 def projective_trans_point_3d(H, px, py, pz):
     r = _m(H) @ np.array([px, py, pz, 1.0])
-    w = r[3] if abs(r[3]) > 1e-12 else 1.0
+    w = _checked_homogeneous_denominator(r[3], "projective_trans_point_3d")
     return r[:3] / w
 
 
@@ -233,14 +244,14 @@ def hom_mat3d_scale_local(H, sx=1.0, sy=1.0, sz=1.0):
 def hom_mat3d_project(H, px, py, pz):
     """4x4 の透視投影行列で 3D 点を 2D 画像点へ(hom_mat3d_project)。"""
     r = _m(H) @ np.array([px, py, pz, 1.0])
-    w = r[2] if abs(r[2]) > 1e-12 else 1.0
+    w = _checked_homogeneous_denominator(r[2], "hom_mat3d_project")
     return np.array([r[0] / w, r[1] / w])
 
 
 def projective_trans_pixel(H, row, col):
     """画素 (row,col) に射影変換を適用(HALCON (row,col) 順)。"""
     r = _m(H) @ np.array([col, row, 1.0])
-    w = r[2] if abs(r[2]) > 1e-12 else 1.0
+    w = _checked_homogeneous_denominator(r[2], "projective_trans_pixel")
     return np.array([r[1] / w, r[0] / w])
 
 
@@ -315,7 +326,10 @@ def vector_to_proj_hom_mat2d(src_points, dst_points):
     両側の点を Hartley 正規化(重心を原点、平均距離 √2)してから解き、逆正規化する
     (2026-11-05 敵対的検証 geometry: calib._homography_dlt と同じく、正規化なしでは座標が原点から
     遠いと条件が悪かった)。"""
-    src = _m(src_points).reshape(-1, 2); dst = _m(dst_points).reshape(-1, 2)
+    from calib import _validate_homography_correspondences
+
+    src, dst = _validate_homography_correspondences(
+        src_points, dst_points, "vector_to_proj_hom_mat2d")
 
     def hartley(p):
         c = p.mean(0)
@@ -333,7 +347,14 @@ def vector_to_proj_hom_mat2d(src_points, dst_points):
     A = _m(A)
     _, _, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
     H = np.linalg.inv(Td) @ Vt[-1].reshape(3, 3) @ Ts
-    return H / H[2, 2]
+    scale = float(H[2, 2])
+    if not np.isfinite(H).all() or not np.isfinite(scale):
+        raise ValueError("vector_to_proj_hom_mat2d: estimated homography is non-finite")
+    if abs(scale) <= np.finfo(np.float64).eps:
+        scale = float(np.linalg.norm(H))
+    if not np.isfinite(scale) or scale <= 0.0:
+        raise ValueError("vector_to_proj_hom_mat2d: estimated homography cannot be normalized")
+    return H / scale
 
 
 def vector_to_aniso(src_points, dst_points):
@@ -390,7 +411,11 @@ def projective_trans_hom_point_3d(points_hom, hom_mat):
     """同次 3D 点に 4x4 射影変換を適用(projective_trans_hom_point_3d)。"""
     P = _m(points_hom).reshape(-1, 4)
     out = P @ _m(hom_mat).T
-    return out / out[:, 3:4]
+    den = _checked_homogeneous_denominator(out[:, 3], "projective_trans_hom_point_3d")
+    result = out / den[:, None]
+    if not np.isfinite(result).all():
+        raise ValueError("projective_trans_hom_point_3d: transformed points are non-finite")
+    return result
 
 
 def set_origin_pose(pose, dx, dy, dz):
@@ -432,7 +457,10 @@ def gen_image_warp_map(hom_mat2d, shape):
     Hh, Ww = shape
     rr, cc = np.mgrid[0:Hh, 0:Ww]
     hom = np.column_stack([cc.ravel(), rr.ravel(), np.ones(Hh * Ww)]) @ H.T
-    xy = hom[:, :2] / hom[:, 2:3]
+    den = _checked_homogeneous_denominator(hom[:, 2], "gen_image_warp_map")
+    xy = hom[:, :2] / den[:, None]
+    if not np.isfinite(xy).all():
+        raise ValueError("gen_image_warp_map: transformed coordinates are non-finite")
     return {"row_map": xy[:, 1].reshape(Hh, Ww), "col_map": xy[:, 0].reshape(Hh, Ww)}
 
 

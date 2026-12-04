@@ -49,6 +49,7 @@ from __future__ import annotations
 import heapq
 
 import numpy as np
+from mesh import _integer_faces
 
 __all__ = ["decimate_qem_manifold"]
 
@@ -72,7 +73,7 @@ def _as_mesh(vertices, faces) -> tuple[np.ndarray, np.ndarray]:
     形状不正・非有限・インデックス範囲外・空メッシュは ValueError。
     """
     V = np.asarray(vertices, dtype=np.float64)
-    F = np.asarray(faces, dtype=np.int64)
+    F = _integer_faces(faces, "faces", "decimate_qem_manifold")
     if V.ndim != 2 or V.shape[1] != 3:
         raise ValueError(f"vertices must be (N,3) (received shape={V.shape})")
     if F.ndim != 2 or F.shape[1] != 3:

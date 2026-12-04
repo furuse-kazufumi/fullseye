@@ -226,6 +226,13 @@ def test_raw_wrong_declared_size_raises(tmp_path):
         volio.read_volume(p)
 
 
+def test_raw_fractional_shape_is_rejected(tmp_path):
+    p = str(tmp_path / "fractional.raw")
+    np.arange(4, dtype=np.uint16).tofile(p)
+    with pytest.raises(ValueError, match="integer"):
+        volio.read_volume(p, shape=(1.9, 2.1, 2), dtype=np.uint16)
+
+
 def test_oversized_shape_hits_max_volume_bytes(tmp_path):
     p = str(tmp_path / "v.raw")
     REF.tofile(p)

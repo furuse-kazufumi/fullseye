@@ -59,6 +59,12 @@ def test_round_trip_is_identity(name):
         assert L.lens_file_write(q, encoding=enc)["text"] == w["text"]
 
 
+def test_fractional_surface_number_is_rejected():
+    text = L.ZMX_EXAMPLE.replace("SURF 1", "SURF 1.9", 1)
+    with pytest.raises(ValueError, match="SURF number.*integer"):
+        L.lens_file_read(text)
+
+
 def test_round_trip_of_an_edited_system_keeps_fields_and_drops_stale_solves():
     p = L.lens_file_read(None)
     s = p["system"]

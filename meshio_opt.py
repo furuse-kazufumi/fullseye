@@ -178,18 +178,42 @@ def _node_local_matrix(node) -> np.ndarray:
     glTF stores either an explicit column-major ``matrix`` or a
     translation/rotation/scale triple; when both are absent the transform is
     identity. TRS composes as T @ R @ S per the spec."""
-    if getattr(node, "matrix", None):
-        return np.asarray(node.matrix, np.float64).reshape(4, 4).T   # column-major -> row-major
+    matrix = getattr(node, "matrix", None)
+    if matrix is not None:
+        A = np.asarray(matrix, np.float64)
+        if A.size != 16:
+            raise ValueError("glTF node matrix must contain 16 values, got %d" % A.size)
+        if not np.isfinite(A).all():
+            raise ValueError("glTF node matrix must contain only finite values")
+        return A.reshape(4, 4).T                         # column-major -> row-major
     M = np.eye(4)
-    if getattr(node, "scale", None):
-        M = M @ np.diag(list(node.scale) + [1.0])
-    if getattr(node, "rotation", None):
+    scale = getattr(node, "scale", None)
+    if scale is not None:
+        S = np.asarray(scale, np.float64)
+        if S.shape != (3,):
+            raise ValueError("glTF node scale must have 3 values, got shape %r" % (S.shape,))
+        if not np.isfinite(S).all():
+            raise ValueError("glTF node scale must contain only finite values")
+        M = M @ np.diag(list(S) + [1.0])
+    rotation = getattr(node, "rotation", None)
+    if rotation is not None:
+        Q = np.asarray(rotation, np.float64)
+        if Q.shape != (4,):
+            raise ValueError("glTF node rotation must have 4 values, got shape %r" % (Q.shape,))
+        if not np.isfinite(Q).all():
+            raise ValueError("glTF node rotation must contain only finite values")
         R = np.eye(4)
-        R[:3, :3] = _quat_to_mat(node.rotation)
+        R[:3, :3] = _quat_to_mat(Q)
         M = R @ M
-    if getattr(node, "translation", None):
+    translation = getattr(node, "translation", None)
+    if translation is not None:
+        T = np.asarray(translation, np.float64)
+        if T.shape != (3,):
+            raise ValueError("glTF node translation must have 3 values, got shape %r" % (T.shape,))
+        if not np.isfinite(T).all():
+            raise ValueError("glTF node translation must contain only finite values")
         T = np.eye(4)
-        T[:3, 3] = node.translation
+        T[:3, 3] = translation
         M = T @ M
     return M
 
@@ -229,7 +253,7 @@ def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
     return out
 
 
-def _read_accessor(gltf, buffers, ai: int, src: str) -> np.ndarray:
+def _read_accessor(gltf, buffers, ai: int, src: str, *, indices: bool = False) -> np.ndarray:
     """Decode accessor *ai* -> (count, ncomp) array (honours interleaving/stride).
 
     Sparse accessors are not supported (they carry no dense geometry in the meshes
@@ -249,6 +273,12 @@ def _read_accessor(gltf, buffers, ai: int, src: str) -> np.ndarray:
     atype = getattr(acc, "type", None)
     if atype not in _GLTF_NCOMP:
         raise ValueError("%s: accessor %d unknown type %r" % (src, ai, atype))
+    if indices and ctype not in (5121, 5123, 5125):
+        raise ValueError("%s: index accessor %d must use an unsigned integer componentType, got %r"
+                         % (src, ai, ctype))
+    if indices and atype != "SCALAR":
+        raise ValueError("%s: index accessor %d must have type SCALAR, got %r"
+                         % (src, ai, atype))
     comp = np.dtype(_GLTF_COMPONENT[ctype])
     ncomp = _GLTF_NCOMP[atype]
     count = int(getattr(acc, "count", 0) or 0)
@@ -332,6 +362,8 @@ def _iter_mesh_nodes(gltf, src: str):
         visited.add(ni)                                 # guard against cyclic graphs
         node = nodes[ni]
         world = parent @ _node_local_matrix(node)
+        if not np.isfinite(world).all():
+            raise ValueError("glTF node %d world transform contains non-finite values" % ni)
         mi = getattr(node, "mesh", None)
         if mi is not None:
             yield node, int(mi), world
@@ -379,10 +411,11 @@ def read_gltf(path: str) -> list:
     scene = []
     accessor_cache = {}
 
-    def accessor(ai):
-        if ai not in accessor_cache:
-            accessor_cache[ai] = _read_accessor(gltf, buffers, ai, src)
-        return accessor_cache[ai]
+    def accessor(ai, *, indices=False):
+        key = (ai, indices)
+        if key not in accessor_cache:
+            accessor_cache[key] = _read_accessor(gltf, buffers, ai, src, indices=indices)
+        return accessor_cache[key]
     for node, mi, world in _iter_mesh_nodes(gltf, src):
         if mi < 0 or mi >= len(meshes):
             raise ValueError("%s: node references missing mesh %d" % (src, mi))
@@ -397,7 +430,7 @@ def read_gltf(path: str) -> list:
                                .astype(np.float64), "vertices", src)
             idx_ai = getattr(prim, "indices", None)
             if idx_ai is not None:
-                idx = accessor(int(idx_ai)).astype(np.int64).ravel()
+                idx = accessor(int(idx_ai), indices=True).astype(np.int64).ravel()
             else:
                 idx = np.arange(V.shape[0], dtype=np.int64)
             F = _triangulate_indices(idx, getattr(prim, "mode", None), src)
@@ -448,6 +481,9 @@ def read_gltf_merged(path: str, apply_transforms: bool = True):
 def _scale_rgb(channels: list, src: str) -> np.ndarray:
     """Stack r/g/b -> (N,3) float64 in [0,1] with the 16-bit/8-bit heuristic."""
     C = np.column_stack([np.asarray(c, np.float64) for c in channels])
+    if C.size and not np.isfinite(C).all():
+        bad = int((~np.isfinite(C)).sum())
+        raise ValueError("%s: RGB contains %d non-finite value(s)" % (src, bad))
     # The bit depth is a property of the file, not of each channel: decide it
     # ONCE from all three. ★ Per-channel, a 16-bit orange scene whose blue stays
     # <= 255 (in 16-bit units) had blue divided by 255 -> 0.78 instead of 0.003.
@@ -504,7 +540,13 @@ def read_las(path: str):
     if {"red", "green", "blue"} <= dims:
         attrs["rgb"] = _scale_rgb([las.red, las.green, las.blue], src)
     if "gps_time" in dims:
-        attrs["gps_time"] = np.asarray(las.gps_time, np.float64)
+        gps_time = np.asarray(las.gps_time, np.float64)
+        if gps_time.size and not np.isfinite(gps_time).all():
+            bad = int((~np.isfinite(gps_time)).sum())
+            first = int(np.flatnonzero(~np.isfinite(gps_time))[0])
+            raise ValueError("%s: gps_time contains %d non-finite value(s) (first at index %d)"
+                             % (src, bad, first))
+        attrs["gps_time"] = gps_time
     return P, attrs
 
 

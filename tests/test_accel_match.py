@@ -75,6 +75,17 @@ def test_ncc_map_matches_core():
 
 
 @skip
+def test_ncc_even_template_preserves_image_shape_and_core_values():
+    rng = np.random.default_rng(1204)
+    image = rng.random((5, 7))
+    template = rng.random((4, 6))
+    got = M.ncc_map_batch([image], template, "cpu")[0]
+    ref = ops._ncc_map(image.astype(np.float64), template.astype(np.float64))
+    assert got.shape == image.shape
+    assert np.max(np.abs(ref - got)) < 5e-3
+
+
+@skip
 def test_ncc_locate_argmax_exact():
     imgs, T, _ = _locate_imgs()
     gpu = M.ncc_locate_batch(imgs, T, "cpu")

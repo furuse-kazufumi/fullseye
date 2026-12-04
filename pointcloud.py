@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from backend_safe import require_positive_finite
+
 __all__ = ["estimate_normals", "voxel_downsample",
            "remove_statistical_outliers", "remove_radius_outliers", "fpfh"]
 
@@ -24,7 +26,12 @@ def estimate_normals(points, k: int = 16, viewpoint=None) -> np.ndarray:
     The normal is the eigenvector of the neighbourhood covariance with the
     smallest eigenvalue (the direction of least spread = perpendicular to the
     local surface). Normals are sign-ambiguous; pass *viewpoint* (e.g. the camera
-    position) to orient them consistently toward it. Returns unit normals (N, 3)."""
+    position) to orient them consistently toward it. Returns unit normals (N, 3).
+
+    局所近傍が共線で法線を定められない点は、その行だけ NaN として返す。
+    Points whose local neighbourhood is collinear are returned as NaN rows only;
+    callers that consume a normal field must leave those points unassigned. If no
+    point has a defined normal, a ``ValueError`` is raised."""
     from scipy.spatial import cKDTree
 
     P = np.asarray(points, np.float64)
@@ -46,9 +53,11 @@ def estimate_normals(points, k: int = 16, viewpoint=None) -> np.ndarray:
     cov = np.einsum("nki,nkj->nij", c, c)         # (N, 3, 3) covariance per point
     _, V = np.linalg.eigh(cov)                    # ascending eigenvalues
     rank = np.linalg.matrix_rank(cov)
-    if np.any(rank < 2):
+    valid = rank >= 2
+    if not np.any(valid):
         raise ValueError("estimate_normals needs locally non-collinear points")
-    normals = V[:, :, 0]                          # smallest-eigenvalue direction
+    normals = np.full((n, 3), np.nan, np.float64)
+    normals[valid] = V[valid, :, 0]               # smallest-eigenvalue direction
     if viewpoint is not None:
         d = np.asarray(viewpoint, np.float64) - P
         if not np.isfinite(d).all():
@@ -56,7 +65,8 @@ def estimate_normals(points, k: int = 16, viewpoint=None) -> np.ndarray:
         flip = np.einsum("ni,ni->n", normals, d) < 0
         normals[flip] *= -1.0
     norm = np.linalg.norm(normals, axis=1, keepdims=True)
-    return normals / np.maximum(norm, 1e-12)
+    normals[valid] /= np.maximum(norm[valid], 1e-12)
+    return normals
 
 
 def voxel_downsample(points, voxel: float = 0.05) -> np.ndarray:
@@ -103,13 +113,17 @@ def remove_statistical_outliers(points, k: int = 16, std_ratio: float = 2.0):
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
+    if not np.isfinite(P).all():
+        raise ValueError("points must contain only finite values")
     n = P.shape[0]
+    ratio = require_positive_finite(std_ratio, "std_ratio", "remove_statistical_outliers",
+                                    allow_zero=True)
     if n < 3:
         return P.copy(), np.ones(n, bool)
     kk = int(min(max(1, k), n - 1))
     d, _ = cKDTree(P).query(P, k=kk + 1)          # +1: the first neighbour is self (d=0)
     mean_d = d[:, 1:].mean(axis=1)
-    thr = float(mean_d.mean() + float(std_ratio) * mean_d.std())
+    thr = float(mean_d.mean() + ratio * mean_d.std())
     keep = mean_d <= thr
     return P[keep], keep
 
@@ -123,12 +137,13 @@ def remove_radius_outliers(points, radius: float, min_neighbors: int = 4):
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
-    if float(radius) <= 0.0:
-        raise ValueError("radius must be > 0, got %r" % (radius,))
+    if not np.isfinite(P).all():
+        raise ValueError("points must contain only finite values")
+    radius_value = require_positive_finite(radius, "radius", "remove_radius_outliers")
     n = P.shape[0]
     if n == 0:
         return P.copy(), np.ones(0, bool)
-    counts = cKDTree(P).query_ball_point(P, r=float(radius), return_length=True)
+    counts = cKDTree(P).query_ball_point(P, r=radius_value, return_length=True)
     keep = (np.asarray(counts) - 1) >= int(min_neighbors)   # -1 excludes the point itself
     return P[keep], keep
 

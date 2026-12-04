@@ -34,6 +34,57 @@ def tri_set(V, F):
 REF = tri_set(CUBE_V, CUBE_F)
 
 
+def _write_minimal_gltf(tmp_path, component_type=5123, translation=None):
+    import json
+    import struct
+
+    if component_type == 5126:
+        raw = struct.pack(
+            "<12f",
+            0.0, 0.0, 0.0,
+            1.0, 0.0, 0.0,
+            0.0, 1.0, 0.0,
+            0.9, 1.1, 2.0,
+        )
+    else:
+        raw = struct.pack(
+            "<9f3H",
+            0.0, 0.0, 0.0,
+            1.0, 0.0, 0.0,
+            0.0, 1.0, 0.0,
+            0, 1, 2,
+        )
+    if component_type == 5126:
+        position_bytes = 36
+        index_bytes = 12
+    else:
+        position_bytes = 36
+        index_bytes = 6
+    (tmp_path / "buffer.bin").write_bytes(raw)
+    node = {"mesh": 0}
+    if translation is not None:
+        node["translation"] = translation
+    document = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"uri": "buffer.bin", "byteLength": len(raw)}],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": 36},
+            {"buffer": 0, "byteOffset": position_bytes, "byteLength": index_bytes},
+        ],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+            {"bufferView": 1, "componentType": component_type, "count": 3, "type": "SCALAR"},
+        ],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+        "nodes": [node],
+        "scenes": [{"nodes": [0]}],
+        "scene": 0,
+    }
+    path = tmp_path / "scene.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return path
+
+
 # --------------------------------------------------------------------------- #
 # glTF fixtures, built with pygltflib.                                        #
 # --------------------------------------------------------------------------- #
@@ -152,6 +203,18 @@ def test_read_gltf_triangle_strip_is_triangulated(tmp_path):
     assert abs(area - 1.0) < 1e-6                        # the unit quad's area
 
 
+def test_read_gltf_rejects_float_index_accessor(tmp_path):
+    path = _write_minimal_gltf(tmp_path, component_type=5126)
+    with pytest.raises(ValueError, match="index accessor"):
+        meshio_opt.read_gltf(path)
+
+
+def test_read_gltf_rejects_nonfinite_node_transform(tmp_path):
+    path = _write_minimal_gltf(tmp_path, translation=[float("nan"), 0.0, 0.0])
+    with pytest.raises(ValueError, match="finite"):
+        meshio_opt.read_gltf(path)
+
+
 # --------------------------------------------------------------------------- #
 # read_las                                                                     #
 # --------------------------------------------------------------------------- #
@@ -191,6 +254,18 @@ def test_read_las_coords_and_attrs(tmp_path):
     assert rgb.shape == (3, 3) and rgb.min() >= 0.0 and rgb.max() <= 1.0
     assert np.allclose(rgb[0], [1.0, 0.0, 0.0])         # 65535 -> 1.0 (16-bit path)
     assert np.allclose(rgb[1], [0.0, 32768 / 65535.0, 0.0])
+
+
+def test_read_las_rejects_nonfinite_gps_time(tmp_path):
+    import laspy
+
+    source = _write_las(tmp_path, "finite.las")
+    bad = laspy.read(source)
+    bad.gps_time[0] = np.nan
+    path = str(tmp_path / "nan-time.las")
+    bad.write(path)
+    with pytest.raises(ValueError, match="gps_time"):
+        meshio_opt.read_las(path)
 
 
 def test_read_laz_roundtrip(tmp_path):

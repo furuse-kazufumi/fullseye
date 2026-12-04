@@ -184,6 +184,20 @@ def _finite_points(P, what: str, src: str) -> np.ndarray:
     return A
 
 
+def _integer_faces(values, what: str, src: str) -> np.ndarray:
+    """Coerce face indices only after rejecting bool, non-finite, and fractional values."""
+    A = np.asarray(values)
+    if A.dtype.kind in "iu":
+        return A.astype(np.int64, copy=False)
+    if A.dtype.kind == "f":
+        if not np.isfinite(A).all():
+            raise ValueError("%s: %s contain non-finite values" % (src, what))
+        if not np.equal(A, np.floor(A)).all():
+            raise ValueError("%s: %s must contain integer-valued indices" % (src, what))
+        return A.astype(np.int64)
+    raise ValueError("%s: %s must contain integer-valued indices" % (src, what))
+
+
 def _fan_triangulate(faces, src: str) -> np.ndarray:
     """Polygon faces -> (nf, 3) int64 triangles by fan triangulation.
 
@@ -191,24 +205,24 @@ def _fan_triangulate(faces, src: str) -> np.ndarray:
     A ``k``-gon becomes ``k-2`` triangles ``(f0, fi, fi+1)``; face order is kept.
     """
     if isinstance(faces, np.ndarray) and faces.ndim == 2:
-        P, k = faces.astype(np.int64), int(faces.shape[1])
+        P, k = _integer_faces(faces, "faces", src), int(faces.shape[1])
         if k < 3:
             raise ValueError("%s: face with %d vertices (need >= 3)" % (src, k))
     else:
         if len(faces) == 0:
             return np.zeros((0, 3), np.int64)
-        sizes = np.fromiter((len(f) for f in faces), np.int64, len(faces))
+        converted = [_integer_faces(f, "faces", src) for f in faces]
+        sizes = np.fromiter((len(f) for f in converted), np.int64, len(converted))
         if int(sizes.min()) < 3:
             raise ValueError("%s: face with %d vertices (need >= 3)" % (src, int(sizes.min())))
         if int(sizes.min()) != int(sizes.max()):
             out = []
-            for f in faces:
-                f = np.asarray(f, np.int64)
+            for f in converted:
                 for i in range(1, len(f) - 1):
                     out.append((f[0], f[i], f[i + 1]))
             return np.asarray(out, np.int64).reshape(-1, 3)
         k = int(sizes[0])
-        P = np.asarray([np.asarray(f, np.int64) for f in faces], np.int64).reshape(-1, k)
+        P = np.asarray(converted, np.int64).reshape(-1, k)
     if P.shape[0] == 0:
         return np.zeros((0, 3), np.int64)
     tris = np.stack([np.stack([P[:, 0], P[:, i], P[:, i + 1]], axis=1)
@@ -1142,7 +1156,7 @@ def write_mesh(path: str, vertices, faces, binary: bool = False) -> None:
         raise ValueError("unsupported mesh write format %r for %s — write_mesh handles %s"
                          % (ext, src, ", ".join(WRITE_MESH_FORMATS)))
     V = _finite_points(vertices, "vertices", src)
-    F = np.asarray(faces, np.int64)
+    F = _integer_faces(faces, "faces", src)
     if F.size == 0:
         F = np.zeros((0, 3), np.int64)
     if F.ndim != 2 or F.shape[1] != 3:
@@ -1328,7 +1342,7 @@ def _write_ply_points(src: str, P: np.ndarray, C, binary: bool) -> None:
 def _tri_corners(V, F, src: str = "mesh"):
     """(V, F) -> the three corner arrays A, B, C, each (nf, 3), after validation."""
     V = _finite_points(V, "vertices", src)
-    F = np.asarray(F, np.int64)
+    F = _integer_faces(F, "faces", src)
     if F.size == 0:
         raise ValueError("mesh has no faces")
     if F.ndim != 2 or F.shape[1] != 3:
