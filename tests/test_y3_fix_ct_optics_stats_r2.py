@@ -6,6 +6,7 @@ import lighttransport
 import anomeval
 import photometric
 import pod
+import spc
 import tomography
 import volgray
 import volops
@@ -117,3 +118,11 @@ def test_anomaly_region_overlap_rejects_all_defect_masks():
 
     with pytest.raises(ValueError, match="good pixel"):
         anomeval.anomaly_region_overlap(predicted, mask)
+
+
+@pytest.mark.parametrize("estimate", [np.nan, np.inf, -np.inf])
+def test_gum_expanded_rejects_nonfinite_estimate(estimate):
+    table = {"u": [1.0], "sensitivity": [1.0], "dof": [4.0]}
+
+    with pytest.raises(ValueError, match="estimate"):
+        spc.gum_expanded(table, estimate=estimate)

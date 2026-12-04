@@ -1247,7 +1247,28 @@ def gum_expanded(table, u="u", sensitivity="sensitivity", dof="dof", level=0.95,
         "expanded": np.array([k * uc]),
     }
     if estimate is not None:
-        y = float(estimate)
+        try:
+            y = float(estimate)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("%s: estimate must be a finite real number, got %r" % (op, estimate)) from None
+        if not np.isfinite(y):
+            raise ValueError("%s: estimate must be a finite real number, got %r" % (op, estimate))
+        bounds = {}
+        for name, bound in (("lower_bound", lower_bound), ("upper_bound", upper_bound)):
+            if bound is None:
+                continue
+            try:
+                value = float(bound)
+            except (TypeError, ValueError, OverflowError):
+                raise ValueError("%s: %s must be a finite real number, got %r" %
+                                 (op, name, bound)) from None
+            if not np.isfinite(value):
+                raise ValueError("%s: %s must be a finite real number, got %r" %
+                                 (op, name, bound))
+            bounds[name] = value
+        if ("lower_bound" in bounds and "upper_bound" in bounds and
+                bounds["lower_bound"] > bounds["upper_bound"]):
+            raise ValueError("%s: lower_bound must not exceed upper_bound" % op)
         lo, hi = y - k * uc, y + k * uc
         out["low"] = np.array([lo])
         out["high"] = np.array([hi])
@@ -1256,9 +1277,8 @@ def gum_expanded(table, u="u", sensitivity="sensitivity", dof="dof", level=0.95,
         #   区間が [-96, +296]e-6 と負側へ張り出す。伝播則は出力を正規と見なすので
         #   境界を知らない —— 知っているのは呼ぶ側だけなので、境界を渡されたときに
         #   限って検査する(既定で勝手に 0 を下限と仮定はしない)。
-        if lower_bound is not None and lo < float(lower_bound) - 1e-15:
-            reasons.append("infeasible_interval")
-        elif upper_bound is not None and hi > float(upper_bound) + 1e-15:
+        if (("lower_bound" in bounds and lo < bounds["lower_bound"] - 1e-15) or
+                ("upper_bound" in bounds and hi > bounds["upper_bound"] + 1e-15)):
             reasons.append("infeasible_interval")
     out["guf_valid"] = np.array([not reasons])
     out["invalid_reasons"] = np.array(reasons, dtype=object)
