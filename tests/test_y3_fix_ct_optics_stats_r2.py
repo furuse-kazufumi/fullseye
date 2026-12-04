@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 import tomography
+import volgray
 import volops
 
 
@@ -45,3 +46,10 @@ def test_vol_local_maxima_rejects_fractional_min_distance():
 
     with pytest.raises(ValueError, match="integer"):
         volops.vol_local_maxima(volume, min_distance=1.5)
+
+
+def test_vol_equalize_rejects_fractional_nbins():
+    volume = np.arange(8, dtype=np.float64).reshape(2, 2, 2)
+
+    with pytest.raises(ValueError, match="integer"):
+        volgray.vol_equalize(volume, nbins=2.5)
