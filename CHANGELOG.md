@@ -15,6 +15,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - TCSPC の photon budget 回帰テストで、総和だけでなく物理的な pulse bin も検証するようにしました。
 - non-finite ledger 回帰テストで、依存関係や import の例外を広い skip で隠さないようにしました。
 - PyPI wheel の `fullseye index` が checkout の tools に依存せず GPU tier 台帳を読めるようにしました。
+- PyPI wheel の `fullseye parity` が site-packages 配下ではなく、指定先または current directory に結果を atomic に出力するようにしました。
 
 - MCP の `import_json` は、埋め込み JSON の重複キーを曖昧に解釈せず入力エラーとして断る。
 - MCP の `import_json` は、contour の入れ子配列を含む復号後の非有限値を取り込まない。

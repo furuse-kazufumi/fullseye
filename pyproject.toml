@@ -440,7 +440,7 @@ py-modules = ["numpy_compat", "pharmaparticle",
               # docs/C_API_OPS.md と同じ run から生成し、wheel でも検索・監査できるよう同梱する。
               "data/C_API_OPS.json",
               # 実測で採用した機械的 GPU の許可リスト(gpu_shadow.run_allowed が読む)
-              "data/gpu_auto_allow.json",
+              "data/gpu_auto_allow.json", "data/gpu_required.json",
               # gpu_route が読む実測の台帳: 手書き経路の場面(領域の解析の族、tools/gen_gpu_routes.py)と
               # op 自身の device 引数の経路(native)。無いと前者は全部 single、後者は 1 件も選ばれない。
               "data/GPU_ACCEL_USE.json", "data/GPU_NATIVE.json",
