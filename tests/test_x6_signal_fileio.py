@@ -8,6 +8,8 @@ import video
 import videostream
 import dsp
 import signal1d
+import defs_io
+import lensfile
 
 
 def test_event_apis_reject_empty_images_before_reduction():
@@ -49,3 +51,33 @@ def test_dsp_window_one_uses_a_nonzero_default_hop():
                        (dsp.spectrogram, {"win": 2, "hop": -1})):
         with pytest.raises(ValueError, match="hop"):
             fn([1.0, 2.0], **kwargs)
+
+
+def test_lens_writer_keeps_existing_file_when_replace_fails(tmp_path, monkeypatch):
+    target = tmp_path / "existing.zmx"
+    before = b"KEEP_THIS_FILE\n" * 8
+    target.write_bytes(before)
+    prescription = lensfile.lens_file_read(None)
+
+    def fail_replace(source, destination):
+        raise OSError("simulated disk full")
+
+    monkeypatch.setattr(defs_io.os, "replace", fail_replace)
+    with pytest.raises(OSError, match="simulated disk full"):
+        lensfile.lens_file_write(prescription, path=str(target))
+    assert target.read_bytes() == before
+
+
+def test_atomic_writer_keeps_existing_file_when_staging_fails(tmp_path):
+    target = tmp_path / "existing.bin"
+    before = b"KEEP_THIS_FILE"
+    target.write_bytes(before)
+
+    def fail_writer(path):
+        with open(path, "wb") as fh:
+            fh.write(b"PARTIAL_NEW_DATA")
+        raise OSError("simulated disk full")
+
+    with pytest.raises(OSError, match="simulated disk full"):
+        defs_io.write_file_atomic(target, fail_writer)
+    assert target.read_bytes() == before

@@ -151,6 +151,7 @@ import re
 
 import numpy as np
 
+import defs_io
 import lensconfig as LC
 import raytrace as RT
 import raytrace3d as R3
@@ -2067,8 +2068,7 @@ def _write_multi(p, sysd, path, encoding, op):
     text = "\n".join(lines) + "\n"
     if path is not None:
         data = text.encode("utf-16") if encoding == "utf-16" else text.encode("ascii", errors="strict")
-        with io.open(path, "wb") as fh:
-            fh.write(data)
+        defs_io.write_bytes_atomic(path, data)
     return {"text": text, "path": path, "n_surfaces": len(surfs0), "encoding": encoding,
             "dropped_solves": dropped, "n_configurations": n,
             "rows": {kw: len(v) for kw, v in rows.items()}}
@@ -2230,8 +2230,7 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
     text = "\n".join(lines) + "\n"
     if path is not None:
         data = text.encode("utf-16") if encoding == "utf-16" else text.encode("ascii", errors="strict")
-        with io.open(path, "wb") as fh:
-            fh.write(data)
+        defs_io.write_bytes_atomic(path, data)
     return {"text": text, "path": path, "n_surfaces": len(surfs), "encoding": encoding, "dropped_solves": dropped}
 
 

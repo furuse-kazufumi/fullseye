@@ -191,6 +191,43 @@ def to_jsonable(v, where: str = "$") -> Any:
     raise DefinitionError("%s: a %s cannot be written to a definition file" % (where, type(v).__name__))
 
 
+def write_file_atomic(path: str, writer: Callable[[str], None]) -> None:
+    """Write a path through a same-directory temporary file and ``os.replace``.
+
+    The callback receives the temporary path and must close its output before
+    returning.  The temporary file is flushed and fsynced before replacement,
+    so a failed write leaves an existing destination untouched.
+    """
+    path = os.fspath(path)
+    folder = os.path.dirname(os.path.abspath(path))
+    suffix = os.path.basename(path)
+    fd, tmp = tempfile.mkstemp(prefix=".tmp-", suffix=suffix, dir=folder)
+    try:
+        os.close(fd)
+        writer(tmp)
+        with open(tmp, "r+b") as fh:
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def write_bytes_atomic(path: str, data: bytes) -> None:
+    """Write bytes atomically beside *path* and preserve any old destination."""
+    payload = bytes(data)
+
+    def _write(tmp):
+        with open(tmp, "wb") as fh:
+            fh.write(payload)
+
+    write_file_atomic(path, _write)
+
+
 def write_json_atomic(path: str, d: dict) -> None:
     """*d* を JSON で原子的に書く(同じ場所の一時ファイル → ``os.replace``)。"""
     path = os.fspath(path)
