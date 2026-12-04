@@ -628,15 +628,31 @@ class TaskStore:
         with self._lock:
             return self._count((kind, int(seed)))
 
+    def ensure_audit_available(self) -> None:
+        """Preflight the audit destination / 監査記録の書き込み先を先に検査する。"""
+        if not self.audit_path:
+            return
+        try:
+            os.makedirs(os.path.dirname(self.audit_path) or ".", exist_ok=True)
+            with open(self.audit_path, "a", encoding="utf-8"):
+                pass
+        except OSError as exc:
+            raise TaskError("audit_store_unavailable",
+                            "監査記録を保存できない(%s)" % type(exc).__name__) from None
+
     def audit(self, record: dict[str, Any]) -> None:
         """詳しい採点の記録を監査ファイル(JSON Lines)にだけ書く。場所が無ければ書かない。"""
         if not self.audit_path:
             return
         line = json.dumps(record, ensure_ascii=False, sort_keys=True)
         with self._lock:
-            os.makedirs(os.path.dirname(self.audit_path) or ".", exist_ok=True)
-            with open(self.audit_path, "a", encoding="utf-8") as fh:
-                fh.write(line + "\n")
+            try:
+                os.makedirs(os.path.dirname(self.audit_path) or ".", exist_ok=True)
+                with open(self.audit_path, "a", encoding="utf-8") as fh:
+                    fh.write(line + "\n")
+            except OSError as exc:
+                raise TaskError("audit_store_unavailable",
+                                "監査記録を保存できない(%s)" % type(exc).__name__) from None
 
     def alternate(self, rec: "TaskRecord") -> "TaskRecord":
         """隠れた双子の課題: 同じ族・同じつまみで、真値の違う隠れた seed の課題(実行時の検査用)。

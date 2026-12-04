@@ -33,7 +33,7 @@ from typing import Any
 
 import numpy as np
 
-from json_safety import MAX_JSON_DEPTH, _json_depth as json_depth
+from json_safety import MAX_JSON_DEPTH, _json_depth as json_depth, reject_duplicate_keys
 from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_message
 
 from .catalog import Catalog, CatalogError, SOURCES
@@ -656,12 +656,7 @@ def _refuse_constant(token: str):
 
 def _refuse_duplicate_keys(pairs: list) -> dict:
     """同じ鍵が 2 回ある辞書は断る(json.loads の既定は後の方を取り、前の方を見た中継と解釈が割れる)。"""
-    obj: dict = {}
-    for key, value in pairs:
-        if key in obj:
-            raise ValueError("鍵 %r が 2 回ある" % key[:80])
-        obj[key] = value
-    return obj
+    return reject_duplicate_keys(pairs)
 
 
 def _has_unpaired_surrogate(value) -> bool:
@@ -1085,12 +1080,26 @@ def _maybe_thumb(store: HandleStore, meta: dict, inp, out, *, vision: str, escal
     return [_file_link(path, os.path.basename(path), "image/png", desc)]
 
 
-def _load_image(a: dict, store: HandleStore) -> dict:
-    meta = store.load(a["path"], color=bool(a.get("color", False)),
-                      force_color=bool(a.get("force_color", False)))
-    _, arr = store.get(meta["handle"])
+def _read_image(a: dict, store: HandleStore) -> tuple[dict, object, dict, dict]:
+    """Read and describe an image without changing the handle store / 登録前に読み、記述する。"""
+    loaded = store.load(a["path"], color=bool(a.get("color", False)),
+                        force_color=bool(a.get("force_color", False)), _register=False)
+    arr = loaded["_value"]
     _enforce_pixel_limit(arr, "load_image")
-    st, vd = _describe(meta, arr)
+    st, vd = _describe(loaded, arr)
+    return loaded, arr, st, vd
+
+
+def _commit_loaded(store: HandleStore, loaded: dict) -> dict:
+    """Register a successfully validated read / 検証済みの読み込みだけを登録する。"""
+    meta = store.put(loaded["_value"], sort=loaded["sort"], provenance=loaded["provenance"])
+    if loaded.get("note"):
+        meta["note"] = loaded["note"]
+        store._meta[meta["handle"]]["note"] = loaded["note"]
+    return meta
+
+
+def _image_result(a: dict, store: HandleStore, meta: dict, arr, st: dict, vd: dict) -> dict:
     links = _maybe_thumb(store, meta, None, arr, vision=a.get("vision", "auto"),
                          escalate=vd["escalate"], quantity=False, tag="load")
     structured = {"handle": meta["handle"], "sort": meta["sort"], "shape": meta["shape"],
@@ -1102,27 +1111,36 @@ def _load_image(a: dict, store: HandleStore) -> dict:
     return tool_result(text, structured, links=links)
 
 
+def _load_image(a: dict, store: HandleStore) -> dict:
+    loaded, arr, st, vd = _read_image(a, store)
+    meta = _commit_loaded(store, loaded)
+    return _image_result(a, store, meta, arr, st, vd)
+
+
 def _load_template(a: dict, store: HandleStore) -> dict:
     """Load a 2-D registration template without hidden global registration."""
-    loaded = _load_image({"path": a["path"], "vision": a.get("vision", "auto")}, store)
-    structured = loaded["structuredContent"]
-    if structured["sort"] != "image" or len(structured["shape"]) != 2:
+    image_args = {"path": a["path"], "vision": a.get("vision", "auto")}
+    loaded, arr, st, vd = _read_image(image_args, store)
+    if loaded["sort"] != "image" or len(loaded["shape"]) != 2:
         raise ArgError("template must be a 2-D grayscale image; got sort=%s shape=%s" %
-                       (structured["sort"], structured["shape"]))
+                       (loaded["sort"], loaded["shape"]))
+    meta = _commit_loaded(store, loaded)
+    result = _image_result(image_args, store, meta, arr, st, vd)
+    structured = result["structuredContent"]
     structured["role"] = "template"
     structured["next_call"] = ("fullseye_pipeline(handle=<scene_handle>, "
                                "template_handle=%s, stages=[{op:ncc_locate}])" %
                                structured["handle"])
-    loaded["content"][0]["text"] += "\nrole=template; pass this handle as pipeline.template_handle"
-    return loaded
+    result["content"][0]["text"] += "\nrole=template; pass this handle as pipeline.template_handle"
+    return result
 
 def _load_stack(a: dict, store: HandleStore) -> dict:
     arrays, provenance, notes = [], [], []
     pixels = 0; limit = int(get_system("mcp_stack_max_pixels"))
     for path in a["paths"]:
         meta = store.load(path, color=bool(a.get("color", False)),
-                          force_color=bool(a.get("force_color", False)))
-        _, arr = store.get(meta["handle"])
+                          force_color=bool(a.get("force_color", False)), _register=False)
+        arr = meta["_value"]
         arrays.append(arr); provenance.extend(meta["provenance"])
         if meta.get("note"):
             notes.append(meta["note"])
@@ -2977,6 +2995,25 @@ def _has_non_finite(value, depth: int = 0) -> bool:
     return False
 
 
+def _non_finite_count(value) -> int:
+    """Count non-finite values in decoded arrays and nested containers / 復号後の木を数える。"""
+    import numpy as np
+
+    if isinstance(value, np.ndarray):
+        if value.dtype.kind in "fc":
+            return int(np.count_nonzero(~np.isfinite(value)))
+        if value.dtype.kind == "O":
+            return sum(_non_finite_count(item) for item in value.flat)
+        return 0
+    if isinstance(value, dict):
+        return sum(_non_finite_count(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        return sum(_non_finite_count(item) for item in value)
+    if isinstance(value, (float, np.floating, complex, np.complexfloating)):
+        return int(not bool(np.isfinite(value)))
+    return 0
+
+
 def _import_json(a: dict, store: HandleStore) -> dict:
     """JSON 封筒(引数)→ 配列 sort はハンドル、非配列は値。壊れた封筒は -32602。"""
     import numpy as np
@@ -3010,13 +3047,14 @@ def _import_json(a: dict, store: HandleStore) -> dict:
     if has_env and _has_non_finite(a["envelope"]):
         raise ArgError("envelope に非有限の数(NaN / Infinity)がある。取り込まない")
     try:
-        value, sort = (fullseye.from_json(a["json"], **limits) if has_json
+        value, sort = (fullseye.from_json(a["json"], strict=True, **limits) if has_json
                        else fullseye.from_jsonable(a["envelope"], **limits))
     except ValueError as exc:                                    # 信頼境界: 封筒を再検証
         raise ArgError("JSON 封筒が読めない: %s" % exc) from None
-    if isinstance(value, np.ndarray) and value.dtype.kind in "fc" and not np.isfinite(value).all():
+    nonfinite_count = _non_finite_count(value)
+    if nonfinite_count:
         raise ArgError("取り込む配列に非有限の値(NaN / Inf)が %d 個ある。取り込まない(有限の値にしてから渡す)"
-                       % int((~np.isfinite(value)).sum()))
+                       % nonfinite_count)
     if isinstance(value, np.ndarray):
         meta = store.put(value, sort=sort, provenance=[{"import_json": sort}])
         text = "取り込んだ: %s  sort=%s  shape=%s%s" % (
@@ -3257,8 +3295,12 @@ def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
         try:
             tasks.audit({"task_id": task_id, "passed": False, "reason": reason, "attempt": extra.get("attempts_used"),
                          "mode": tasks.mode, "stages": a.get("stages"), "time": time.time()})
-        except OSError:
-            pass
+        except TaskError as exc:
+            if exc.reason != "audit_store_unavailable":
+                raise
+            body["reason"] = exc.reason
+            body["message"] = str(exc)
+            return _tool_error("採点を開始できない(%s): %s" % (exc.reason, exc), body)
         return _tool_error("不合格(%s): %s" % (reason, message), body)
 
     try:
@@ -3296,6 +3338,10 @@ def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
     if not checked["valid"]:
         return refuse("type_gate", "型の門で不合格(1 段も走らせていない。採点の回数に数えない)",
                       errors=checked["errors"], **base)
+    try:
+        tasks.ensure_audit_available()
+    except TaskError as exc:
+        return refuse(exc.reason, str(exc), **base)
     try:
         rec = tasks.claim(task_id)                    # ここから 1 回に数える(従来どおり、出力の型の検査も含む)
     except TaskError as exc:
@@ -3372,8 +3418,11 @@ def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
             hidden_passed = all(m["passed"] for m in twin_metrics)
         except Exception:                                       # noqa: BLE001 - 双子で採点できない形も不合格
             hidden_passed = False
-        tasks.audit({"task_id": task_id, "hidden_seed_check": "passed" if hidden_passed else "failed",
-                     "attempt": rec.attempts, "time": time.time()})
+        try:
+            tasks.audit({"task_id": task_id, "hidden_seed_check": "passed" if hidden_passed else "failed",
+                         "attempt": rec.attempts, "time": time.time()})
+        except TaskError as exc:
+            return refuse(exc.reason, str(exc), stages=summary, **base)
         if not hidden_passed and level == "detailed":
             return refuse("hidden_check_failed", "隠れた双子の課題(真値の違う同じ族)では合格しなかった"
                           "(固定の答え・課題の 1 枚にだけ合う処理は合格にしない)", stages=summary, **base)
@@ -3388,10 +3437,13 @@ def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
     # ★2026-11-10(独立レビュー第 2 巡 N2): 以前は stderr の score-audit 行に誤差を書いていた。MCP の
     #   クライアントは stdio サーバの stderr をファイルに残すので、ファイルを読める agent が pass_fail の
     #   上限を迂回して誤差を読めた。
-    tasks.audit({"task_id": task_id, "kind": rec.kind, "seed": rec.seed, "mode": tasks.mode,
-                 "attempt": rec.attempts, "passed": passed, "feedback_level": level,
-                 "metrics": [{k: m[k] for k in ("name", "error", "tolerance", "passed")} for m in metrics],
-                 "stages": stages, "time": time.time()})
+    try:
+        tasks.audit({"task_id": task_id, "kind": rec.kind, "seed": rec.seed, "mode": tasks.mode,
+                     "attempt": rec.attempts, "passed": passed, "feedback_level": level,
+                     "metrics": [{k: m[k] for k in ("name", "error", "tolerance", "passed")} for m in metrics],
+                     "stages": stages, "time": time.time()})
+    except TaskError as exc:
+        return refuse(exc.reason, str(exc), stages=summary, **base)
     _log("score", task_id, "attempt=%d" % rec.attempts, "passed" if passed else "failed")
     shown, explanation = render_feedback(shown_source, level)
     body = {"task_id": task_id, "passed": passed, "feedback_level": level, "metrics": shown,
@@ -3793,9 +3845,9 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
     except CatalogError as exc:
         return None if is_notification else _err(req_id, -32603, "カタログ: %s" % exc)
     except Exception as exc:                                    # noqa: BLE001 - 最後の網: ループを殺さない
-        _log(str(method)[:40], "-32603", "%s: %s" % (type(exc).__name__, str(exc)[:200]))
+        _log(str(method)[:40], "-32603", type(exc).__name__)
         return None if is_notification else _err(
-            req_id, -32603, "内部エラー(%s): %s" % (type(exc).__name__, str(exc)[:400]))
+            req_id, -32603, "内部エラー(%s)" % type(exc).__name__)
     return None if is_notification else _ok(req_id, res)
 
 
