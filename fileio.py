@@ -2242,6 +2242,13 @@ def nifti_write(volume, *, meta, compressed):
     array = np.asarray(volume)
     if array.ndim not in (3, 4) or array.size == 0:
         raise ValueError(f"{op}: data must be a non-empty 3-D or 4-D array, got {array.shape!r}")
+    nifti_dim_max = np.iinfo(np.int16).max
+    for axis, dimension in enumerate(array.shape):
+        if dimension > nifti_dim_max:
+            raise ValueError(
+                f"{op}: dimension {axis}={dimension} exceeds the NIfTI-1 signed "
+                f"16-bit limit {nifti_dim_max}"
+            )
     native_dtype = array.dtype.newbyteorder("=")
     datatype_by_dtype = {dtype: code for code, dtype in _NIFTI_DTYPES.items()}
     if native_dtype not in datatype_by_dtype:

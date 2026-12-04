@@ -13,6 +13,7 @@ import lensfile
 import volio
 import imgio
 import motionio
+import fileio
 
 
 def test_event_apis_reject_empty_images_before_reduction():
@@ -150,3 +151,10 @@ Frame Time: 0.01
         path.write_text(text, encoding="ascii")
         with pytest.raises(ValueError, match="must be finite"):
             motionio.read_bvh(path)
+
+
+def test_nifti_writer_rejects_dimensions_above_nifti1_limit():
+    volume = np.zeros((32768, 1, 1), dtype=np.uint8)
+    with pytest.raises(ValueError, match="NIfTI-1 signed 16-bit limit"):
+        fileio.nifti_write(volume, meta={"affine": np.eye(4), "spatial_unit": "mm"},
+                           compressed=False)
