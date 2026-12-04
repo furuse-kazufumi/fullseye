@@ -32,7 +32,7 @@ Parameters
 vol : array_like, shape (D, H, W)
     Input volume (coerced to float64; NaN/Inf rejected).
 factor : int or (fz, fy, fx)
-    Block size per axis, each ``>= 1``. The output shape is
+    Block size per axis, each a finite integer-valued real ``>= 1``. The output shape is
     ``(D//fz, H//fy, W//fx)``; a trailing partial block that cannot fill a
     full factor is dropped (deterministic, no edge bias).
 mode : {'mean', 'max', 'stride'}
@@ -40,8 +40,8 @@ mode : {'mean', 'max', 'stride'}
       anti-aliasing choice); the right default for grey CT / MRI.
     * ``'max'``  — max-pool. Preserves thin bright structures (bone, vessel,
       defect voxels) that averaging would wash out.
-    * ``'stride'`` — plain subsample ``vol[::fz, ::fy, ::fx]`` (fastest,
-      but aliases — no pre-filter).
+    * ``'stride'`` — plain subsample of complete blocks (fastest, but aliases
+      — no pre-filter).
 
 Returns
 -------

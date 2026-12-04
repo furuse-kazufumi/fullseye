@@ -53,6 +53,7 @@ offset detector ``offset_u`` bins. Those are parameters of the orbit, not new sc
     for ``"tomosynthesis"``.
 :param start_deg: first view angle.
 :param angles_deg: explicit increasing view angles; overrides *n_views* and *arc_deg*.
+    For a helical scan, z positions follow this column and *turns* must be omitted.
 :param offset_u: detector shift in bins along u, for an extended field of view.
 :param pitch: helical table feed per turn, in detector heights at the isocentre.
 :param turns: helical turns; ``None`` covers the volume height.
