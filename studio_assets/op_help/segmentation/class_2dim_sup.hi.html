@@ -6,7 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>2-channel feature space में ref_region के distribution के अंदर आने वाले pixel का classification (supervised) (class_2dim_sup)।</p>
-<p>खाली input (<code style="color:#22d3bf">image1</code> में 0 elements) पर ValueError आता है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>空の入力(<code style="color:#22d3bf">image1</code> が 0 要素)は ValueError。NaN/±inf は ValueError で拒否する。Empty input is invalid, and non-finite features are rejected with <code style="color:#22d3bf">ValueError</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">halcon_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

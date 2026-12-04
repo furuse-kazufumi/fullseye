@@ -24,6 +24,9 @@ version: 1.2.1  # fullseye lib version this note was generated for
 ND 特徴画像を学習済み正規分布クラスで分類(Mahalanobis 距離 < thresh)(class_ndim_norm)。
 feature_images: (H,W,D) or D 枚の 2D。
 
+NaN/±inf は ``ValueError`` で拒否する。
+Feature images must be finite before Mahalanobis distances are evaluated.
+
 ## 詳しい使い方ガイド
 
 - [halcon_segmentation ファミリ ガイド](../guides/halcon_segmentation.md)

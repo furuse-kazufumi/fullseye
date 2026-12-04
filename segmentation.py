@@ -18,6 +18,36 @@ def _img(a):
     return np.asarray(a, dtype=np.float64)
 
 
+def _finite_img(a, name: str) -> np.ndarray:
+    """有限な画像配列へ変換する。Convert an image-like value and reject non-finite data."""
+    try:
+        out = _img(a)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a numeric array") from exc
+    if not np.isfinite(out).all():
+        raise ValueError(f"{name} must contain only finite values")
+    return out
+
+
+def _feature_table(features, name: str, min_samples: int) -> np.ndarray:
+    """特徴表を検査する。Validate a sample-first feature table for model learning."""
+    try:
+        raw = np.asarray(features, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a numeric array") from exc
+    if raw.ndim == 0:
+        raise ValueError(f"{name} must have a sample axis")
+    n = raw.shape[0]
+    if n < min_samples:
+        raise ValueError(f"{name} must contain at least {min_samples} samples")
+    out = raw.reshape(n, -1)
+    if out.shape[1] == 0:
+        raise ValueError(f"{name} must contain at least one feature")
+    if not np.isfinite(out).all():
+        raise ValueError(f"{name} must contain only finite values")
+    return out
+
+
 def check_difference(image, ref_image, tol=0.1):
     """基準画像との差が tol を超える画素を領域として返す(check_difference)。"""
     return np.abs(_img(image) - _img(ref_image)) > float(tol)
@@ -26,32 +56,52 @@ def check_difference(image, ref_image, tol=0.1):
 def class_2dim_sup(image1, image2, ref_region):
     """2 チャネル特徴空間で ref_region の分布に入る画素を分類(教師つき)(class_2dim_sup)。
 
-    空の入力(``image1`` が 0 要素)は ValueError。"""
+    空の入力(``image1`` が 0 要素)は ValueError。NaN/±inf は ValueError で拒否する。
+    Empty input is invalid, and non-finite features are rejected with ``ValueError``.
+    """
     if np.asarray(image1).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("class_2dim_sup: image1 is empty — pass at least one element")
-    a = _img(image1); b = _img(image2); m = np.asarray(ref_region, bool)
+    a = _finite_img(image1, "image1"); b = _finite_img(image2, "image2")
+    m = np.asarray(_finite_img(ref_region, "ref_region"), bool)
     fa = a[m]; fb = b[m]
     lo_a, hi_a = fa.min(), fa.max(); lo_b, hi_b = fb.min(), fb.max()
     return (a >= lo_a) & (a <= hi_a) & (b >= lo_b) & (b <= hi_b)
 
 
 def learn_ndim_norm(features_fg, features_bg=None):
-    """特徴ベクトル群から正規分布クラス(平均・共分散)を学習(learn_ndim_norm)。"""
-    X = np.asarray(features_fg, float).reshape(len(features_fg), -1)
+    """特徴ベクトル群から正規分布クラス(平均・共分散)を学習(learn_ndim_norm)。
+
+    前景は有限値の2サンプル以上、背景(指定時)も有限値を要求する。1サンプルの
+    共分散は定義できないため ``ValueError`` とする。The foreground needs at least
+    two finite samples; non-finite input or a non-finite model fails closed with ``ValueError``.
+    """
+    X = _feature_table(features_fg, "features_fg", min_samples=2)
     mu = X.mean(0); cov = np.cov(X.T) + 1e-6 * np.eye(X.shape[1])
-    model = {"mean": mu, "cov": cov, "inv": np.linalg.inv(cov)}
+    try:
+        inv = np.linalg.inv(cov)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError("learn_ndim_norm: covariance is not invertible") from exc
+    if not (np.isfinite(mu).all() and np.isfinite(cov).all() and np.isfinite(inv).all()):
+        raise ValueError("learn_ndim_norm: model must contain only finite values")
+    model = {"mean": mu, "cov": cov, "inv": inv}
     if features_bg is not None:
-        Xb = np.asarray(features_bg, float).reshape(len(features_bg), -1)
+        Xb = _feature_table(features_bg, "features_bg", min_samples=1)
         model["bg_mean"] = Xb.mean(0)
     return model
 
 
 def class_ndim_norm(feature_images, model, thresh=3.0):
     """ND 特徴画像を学習済み正規分布クラスで分類(Mahalanobis 距離 < thresh)(class_ndim_norm)。
-    feature_images: (H,W,D) or D 枚の 2D。"""
+    feature_images: (H,W,D) or D 枚の 2D。
+
+    NaN/±inf は ``ValueError`` で拒否する。
+    Feature images must be finite before Mahalanobis distances are evaluated.
+    """
     F = feature_images
     if isinstance(F, (list, tuple)):
-        F = np.stack([_img(f) for f in F], axis=-1)
+        F = np.stack([_finite_img(f, f"feature_images[{i}]") for i, f in enumerate(F)], axis=-1)
+    else:
+        F = _finite_img(F, "feature_images")
     F = np.asarray(F, float)
     H, W, D = F.shape
     diff = F.reshape(-1, D) - model["mean"]
@@ -60,8 +110,12 @@ def class_ndim_norm(feature_images, model, thresh=3.0):
 
 
 def class_2dim_unsup(image1, image2, n_clusters=3, iters=20):
-    """2 チャネル特徴空間を k-means で教師なし分類(class_2dim_unsup)。ラベル画像を返す。"""
-    a = _img(image1); b = _img(image2)
+    """2 チャネル特徴空間を k-means で教師なし分類(class_2dim_unsup)。ラベル画像を返す。
+
+    NaN/±inf は ``ValueError`` で拒否する。Non-finite features are rejected before
+    clustering so invalid coordinates cannot silently choose a cluster.
+    """
+    a = _finite_img(image1, "image1"); b = _finite_img(image2, "image2")
     X = np.column_stack([a.ravel(), b.ravel()])
     rng = np.random.default_rng(0)
     C = X[rng.choice(len(X), int(n_clusters), replace=False)]

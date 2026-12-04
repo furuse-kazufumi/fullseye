@@ -181,6 +181,16 @@ def test_radial_periodogram_peaks_at_the_cosine_frequency():
         DT.radial_periodogram(Z, 0.0)
 
 
+def test_periodogram_family_rejects_nonfinite_fields():
+    """NaN は全 bin を汚染せず、周期図ファミリで明示的に拒否する。"""
+    bad = np.zeros((64, 64), dtype=float)
+    bad[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        DT.radial_periodogram(bad, 1.0)
+    with pytest.raises(ValueError, match="finite"):
+        DT.spectral_slope(bad, 1.0, 0.01, 0.2)
+
+
 # ─────────────────────────────── 距離場 ─────────────────────────────────────
 
 def test_course_distance_is_closed_form_and_eikonal(course):

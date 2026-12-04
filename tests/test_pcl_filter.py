@@ -181,3 +181,22 @@ def test_shape_validation():
                 fn(bad, radius=0.1)
             else:
                 fn(bad)
+
+
+@pytest.mark.parametrize(
+    "fn, kwargs",
+    [
+        (F.statistical_outlier_removal, {"k": 2}),
+        (F.radius_outlier_removal, {"radius": 1.0, "min_neighbors": 1}),
+        (F.voxel_grid_downsample, {"voxel_size": 1.0}),
+        (F.mls_smooth, {"radius": 1.0, "order": 0}),
+        (F.estimate_resolution, {}),
+    ],
+    ids=["statistical", "radius", "voxel", "mls", "resolution"],
+)
+def test_all_point_filters_reject_nonfinite_coordinates(fn, kwargs):
+    """共有入口は NaN を各点群 op から同じ明確なエラーで断る。"""
+    points = np.zeros((4, 3), dtype=float)
+    points[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        fn(points, **kwargs)

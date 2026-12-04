@@ -21,7 +21,8 @@ version: 1.2.1  # fullseye lib version this note was generated for
 
 動径周期図の log–log 直線当てはめ: ``{"beta", "intercept", "n"}``(power ∝ f^{−beta})。
 
-定理: fBm 面(H)なら β = 2H + 2(Saupe 1988)。
+定理: fBm 面(H)なら β = 2H + 2(Saupe 1988)。``field`` は有限値だけを受け付ける。
+The delegated periodogram rejects NaN and ±inf with ``ValueError`` before fitting.
 
 ## 参考(サンプルデータ・文献)
 

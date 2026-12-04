@@ -23,6 +23,9 @@ version: 1.2.1  # fullseye lib version this note was generated for
 
 2 チャネル特徴空間を k-means で教師なし分類(class_2dim_unsup)。ラベル画像を返す。
 
+NaN/±inf は ``ValueError`` で拒否する。Non-finite features are rejected before
+clustering so invalid coordinates cannot silently choose a cluster.
+
 ## 詳しい使い方ガイド
 
 - [halcon_segmentation ファミリ ガイド](../guides/halcon_segmentation.md)
