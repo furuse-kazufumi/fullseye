@@ -549,7 +549,7 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 
 **Measured coverage**: evolvable ops 947/947, typed ledger 2889/2889, one-line facade `fullseye.<name>` 774/1629 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
 
-**Measured substance**: of 3859 notes, **3820** link at least one runnable example (39 have none) and **3660** have a usage section of 120+ characters (199 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 3859.
+**Measured substance**: of 3859 notes, **3820** link at least one runnable example (39 have none) and **3666** have a usage section of 120+ characters (193 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 3859.
 
 | dimension | ops | entry |
 |---|---:|---|
