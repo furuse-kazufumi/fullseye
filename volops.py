@@ -759,12 +759,20 @@ def vol_watershed(vol, markers, mask=None):
     if mk.shape != v.shape:
         raise ValueError("markers must match the volume shape %r, got %r"
                          % (v.shape, mk.shape))
+    if np.iscomplexobj(mk) or mk.dtype.kind not in "biuf":
+        raise ValueError("vol_watershed: markers must be a real numeric label volume")
+    if not np.isfinite(mk).all():
+        raise ValueError("vol_watershed: markers contains NaN / inf")
+    if not np.all(mk == np.round(mk)):
+        raise ValueError("vol_watershed: markers must contain whole numbers; refusing to round labels")
+    if (mk < 0).any() or (mk > np.iinfo(np.int32).max).any():
+        raise ValueError("vol_watershed: markers must be in the int32 range and non-negative")
     try:
         from skimage.segmentation import watershed      # lazy: optional dependency
     except ImportError:
         raise ImportError("vol_watershed needs scikit-image — "
                           "`pip install scikit-image`") from None
-    msk = None if mask is None else (_require_volume(mask, "mask", check_finite=False) > 0.5)
+    msk = None if mask is None else (_require_volume(mask, "mask") > 0.5)
     labels = watershed(v, markers=mk.astype(np.int32), mask=msk)
     return labels.astype(np.int32, copy=False)
 

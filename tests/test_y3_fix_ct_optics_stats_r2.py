@@ -19,3 +19,13 @@ def test_vol_region_props_rejects_non_integer_or_nonfinite_labels(label):
 
     with pytest.raises(ValueError):
         volops.vol_region_props(labels, surface="faces")
+
+
+@pytest.mark.parametrize("marker", [1.5, np.nan])
+def test_vol_watershed_rejects_invalid_markers(marker):
+    landscape = np.zeros((2, 2, 2), dtype=np.float64)
+    markers = np.zeros_like(landscape)
+    markers[0, 0, 0] = marker
+
+    with pytest.raises(ValueError):
+        volops.vol_watershed(landscape, markers)
