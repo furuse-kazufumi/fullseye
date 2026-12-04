@@ -29,8 +29,8 @@ version: 1.2.1  # fullseye lib version this note was generated for
   ``R_est == R_gt`` なら 0。
 - 並進: ``|t_est - t_gt|``(ユークリッドノルム、座標と同じ単位)。
 
-引数: ``R_est``, ``R_gt`` は ``(3, 3)``、``t_est``, ``t_gt`` は長さ 3。float に
-変換するだけで **形・直交性の検査はしない** — ``R`` が回転行列でない(反射・
+引数: ``R_est``, ``R_gt`` は有限な ``(3, 3)``、``t_est``, ``t_gt`` は有限な長さ 3。
+形と有限性を検査するが、**直交性の検査はしない** — ``R`` が回転行列でない(反射・
 スケール入り)と ``trace`` の式は意味を失い、``(3, 3)`` 以外は行列積の
 ``ValueError`` か無意味な値になる。``register_fpfh`` / ``icp_point2point_3d`` /
 ``register_cross`` の返り値 ``(R, t)`` と GT の ``(R, t)`` を、同じ慣習

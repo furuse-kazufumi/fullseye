@@ -232,6 +232,25 @@ def test_extra_argument_to_a_registry_op_is_an_error_not_a_silent_drop():
         run("R := gaussian(Image, 0.3, 0.7)", Image=img)["R"]) == "image"
 
 
+@pytest.mark.parametrize("op", ["area_frac", "fill_up", "roundness"])
+def test_registry_region_ops_reject_an_image_sort(op):
+    image = np.array([[0.2, 0.8], [0.9, 0.1]], dtype=np.float64)
+    with pytest.raises(fscript.FScriptError, match="expects a region"):
+        fscript.run("R := %s(Image)" % op, images={"Image": image})
+
+
+def test_raw_images_reject_complex_and_nonfinite_pixels():
+    complex_image = np.array([[0.2 + 10j, 0.8 - 5j]], dtype=np.complex128)
+    with pytest.raises(fscript.FScriptError, match="real numeric"):
+        fscript.run("R := invert_image(Image)", images={"Image": complex_image})
+    with pytest.raises(fscript.FScriptError, match="real numeric"):
+        fscript.run("G := rgb1_to_gray(Image)",
+                    images={"Image": complex_image.reshape(1, 2, 1)})
+    nan_image = np.array([[0.2, np.nan], [0.8, 0.4]], dtype=np.float64)
+    with pytest.raises(fscript.FScriptError, match="non-finite"):
+        fscript.run("R := threshold(Image, 0.5, 1.0)", images={"Image": nan_image})
+
+
 def test_binary_valued_image_is_not_mistaken_for_a_region():
     """The sort is carried by the type, not inferred from content: a grey image
     that happens to be binary-valued is still an image, never a Region."""

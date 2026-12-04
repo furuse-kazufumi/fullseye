@@ -745,6 +745,16 @@ def test_metrology_rejects_bad_vector_shape():
     assert abs(X.distance_point_plane([1, 2, 3], [0, 0, 0], [0, 0, 1]) - 3) < 1e-6
 
 
+def test_metrology_rejects_nonfinite_geometry():
+    nan_point = np.array([np.nan, 0.0, 0.0])
+    with pytest.raises(ValueError, match="finite"):
+        X.line_from_2points(nan_point, [1, 0, 0])
+    with pytest.raises(ValueError, match="finite"):
+        X.distance_point_plane(nan_point, [0, 0, 0], [0, 0, 1])
+    with pytest.raises(ValueError, match="finite"):
+        X.fit_poly_surface([0, 1, 0], [0, 0, 1], [0, np.nan, 1], degree=2)
+
+
 def test_fit_ops_reject_bad_points():
     """Regression (chain fuzz wave-4 兄弟一掃): fit 系 op の dict / 空 / 点数不足。"""
     bad = {"a": 1}

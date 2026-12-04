@@ -363,7 +363,13 @@ def test_invalid_params_raise():
     with pytest.raises(ValueError):
         A.jitter(P, 0.1, clip=0.0)           # clip <= 0
     with pytest.raises(ValueError):
+        A.jitter(P, np.nan)
+    with pytest.raises(ValueError):
+        A.jitter(P, 0.1, clip=np.inf)
+    with pytest.raises(ValueError):
         A.elastic_deform(P, -0.1, 0.05)      # sigma < 0
+    with pytest.raises(ValueError):
+        A.elastic_deform(P, 0.1, np.nan)
     with pytest.raises(ValueError):
         A.augment(P, {"bogus": {}})          # unknown stage
 

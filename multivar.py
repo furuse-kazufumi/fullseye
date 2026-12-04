@@ -592,6 +592,11 @@ def rsm_fit(design=None, y=None, model="quadratic") -> dict:
     coded and natural units, the predicted response there, the eigenvalues of B
     (canonical analysis: all negative = maximum, all positive = minimum, mixed = saddle,
     any near zero = ridge) and whether x_s lies inside the explored region.
+
+    When the residual variance is exactly zero, a zero coefficient has the explicit
+    non-significant result ``t=0, p=1`` rather than ``0/0 -> inf``. A non-zero
+    exactly fitted coefficient remains ``t=+/-inf, p=0``; a model with zero model
+    sum of squares reports ``F=0, p=1``.
     """
     op = "rsm_fit"
     if design is None or y is None:
@@ -633,11 +638,20 @@ def rsm_fit(design=None, y=None, model="quadratic") -> dict:
     ss_mod = ss_tot - ss_res
     mse = ss_res / df_res
     se = np.sqrt(np.maximum(np.diag(XtX_inv) * mse, 0.0))
+    tval = np.zeros_like(b)
+    positive_se = se > 0.0
     with np.errstate(divide="ignore", invalid="ignore"):
-        tval = np.where(se > 0, b / se, np.inf)
+        tval[positive_se] = b[positive_se] / se[positive_se]
+    zero_se_nonzero_coef = (~positive_se) & (b != 0.0)
+    tval[zero_se_nonzero_coef] = np.copysign(np.inf, b[zero_se_nonzero_coef])
     pval = 2 * st.t.sf(np.abs(tval), df_res)
-    f_mod = (ss_mod / df_mod) / mse if df_mod > 0 and mse > 0 else float("inf")
-    p_mod = float(st.f.sf(f_mod, df_mod, df_res)) if df_mod > 0 and mse > 0 else 0.0
+    if df_mod > 0 and mse > 0.0:
+        f_mod = (ss_mod / df_mod) / mse
+        p_mod = float(st.f.sf(f_mod, df_mod, df_res))
+    elif df_mod > 0 and ss_mod > 0.0:
+        f_mod, p_mod = float("inf"), 0.0
+    else:
+        f_mod, p_mod = 0.0, 1.0
     # pure error from replicated points
     keys = [tuple(np.round(r, 9)) for r in C]
     groups = {}

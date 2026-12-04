@@ -61,7 +61,7 @@
 | WebM video | `.webm` | — | `video.write_video` | — | optional: PIL, imageio | `tests/test_gen_visionlab_video.py`<br>`tests/test_perf_batch20_2026_10_20.py`<br>+2 | — |
 | Excel workbook | `.xlsx` | — | `fullseye.xlsxio.save_xlsx_report` | — | optional: openpyxl | `tests/test_inspect_batch.py`<br>`tests/test_redteam_io_2026_11_05.py`<br>+2 | — |
 | XML | `.xml` | `safe_xml.safe_xml_parse`<br>`safe_xml.safe_xml_parse_zip_member`<br>`studio_params_model.read_bundle` | `studio_params_model.write_bundle_atomic` | — | optional: yaml | `tests/test_anatomical_hand.py`<br>`tests/test_ci_folded_run_no_comment_2026_11_03.py`<br>+17 | — |
-| XYZ point cloud | `.xyz` | `fileio.points_read_xyz`<br>`mesh.read_points` | `fileio.points_write_xyz`<br>`mesh.write_points` | `points_read_xyz`<br>`points_write_xyz` | stdlib / core | `tests/test_anim3d_raster_gate_2026_10_26.py`<br>`tests/test_audit_file_formats.py`<br>+11 | — |
+| XYZ point cloud | `.xyz` | `fileio.points_read_xyz`<br>`mesh.read_points` | `fileio.points_write_xyz`<br>`mesh.write_points` | `points_read_xyz`<br>`points_write_xyz` | stdlib / core | `tests/test_anim3d_raster_gate_2026_10_26.py`<br>`tests/test_audit_file_formats.py`<br>+12 | — |
 | YAML | `.yaml` | `studio_params_model.read_bundle` | `studio_params_model.write_bundle_atomic` | — | optional: yaml | `tests/test_ci_folded_run_no_comment_2026_11_03.py`<br>`tests/test_pages_site_tool_2026_11_11.py`<br>+6 | — |
 | YML | `.yml` | `studio_params_model.read_bundle` | `studio_params_model.write_bundle_atomic` | — | optional: yaml | `tests/test_abi_wheel.py`<br>`tests/test_c_api_ci_workflow_2026_11_30.py`<br>+22 | — |
 

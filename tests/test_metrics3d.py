@@ -125,3 +125,17 @@ def test_empty_cloud_rejected_not_silent_nan():
         M.chamfer_distance(np.zeros((5, 2)), good)
     # 健全な入力の値は不変(既知オフセット 0.1 の平行移動)
     assert M.chamfer_distance(good, good) == pytest.approx(0.0, abs=1e-12)
+
+
+def test_nonfinite_metric_inputs_are_rejected():
+    good = _cloud(51, 3)
+    bad_points = good.copy(); bad_points[0, 0] = np.nan
+    with pytest.raises(ValueError, match="non-finite"):
+        M.rmse_correspondence(bad_points, good)
+    normals = np.ones_like(good)
+    bad_normals = normals.copy(); bad_normals[0, 1] = np.inf
+    with pytest.raises(ValueError, match="non-finite"):
+        M.normal_consistency(good, normals, good, bad_normals)
+    with pytest.raises(ValueError, match="finite"):
+        M.pose_error(np.eye(3), np.array([np.nan, 0.0, 0.0]),
+                     np.eye(3), np.zeros(3))

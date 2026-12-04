@@ -364,7 +364,8 @@ def xyz_to_lab(xyz, white=D65_WHITE):
       ``(0.95047, 1.0, 1.08883)``。別の光源(D50 など)で撮った XYZ ならここを変える。
     - 返り値: 入力と同じ形の float64。``L`` は白で 100、黒で 0。``a``/``b`` は符号つき。
     - 失敗(``MetricContractError``): 最後の軸が 3 でない / ``white`` が 3 要素でない、
-      または 0 以下を含む。XYZ の値域は検査しない(負や 1 超もそのまま計算する)。
+      白色点または XYZ が非有限 / 0 以下の白色点。XYZ の値域は検査しない(負や 1 超も
+      そのまま計算する)。
 
     ``delta_e_76`` / ``delta_e_2000`` はこの Lab を入力にする。
 
@@ -373,11 +374,13 @@ def xyz_to_lab(xyz, white=D65_WHITE):
     if (len(xyz) if isinstance(xyz, (list, tuple)) else np.asarray(xyz).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("xyz_to_lab: xyz is empty — pass at least one element")
     xyz = np.asarray(xyz, dtype=np.float64)
-    if xyz.shape[-1] != 3:
+    if xyz.ndim == 0 or xyz.shape[-1] != 3:
         raise MetricContractError(f"xyz must have 3 channels in the last axis, got shape {xyz.shape}")
+    if not np.isfinite(xyz).all():
+        raise MetricContractError("xyz must be finite; NaN/Inf would propagate into Lab")
     wn = np.asarray(white, dtype=np.float64)
-    if wn.shape != (3,) or np.any(wn <= 0):
-        raise MetricContractError(f"white point must be 3 positive numbers, got {white!r}")
+    if wn.shape != (3,) or not np.isfinite(wn).all() or np.any(wn <= 0):
+        raise MetricContractError(f"white point must be 3 positive finite numbers, got {white!r}")
     t = xyz / wn
     delta = 6.0 / 29.0
     f = np.where(t > delta ** 3, np.cbrt(t), t / (3.0 * delta ** 2) + 4.0 / 29.0)

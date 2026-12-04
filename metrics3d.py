@@ -34,6 +34,8 @@ def _require_cloud(pts, name):
         raise ValueError("%s is empty — an upstream filter (outlier removal / "
                          "cropping / downsampling) probably removed every "
                          "point; the metric would be a silent NaN" % (name,))
+    if not np.isfinite(p).all():
+        raise ValueError("%s contains non-finite values" % name)
     return p
 
 
@@ -150,17 +152,16 @@ def rmse_correspondence(a, b):
     ``a[i]`` と ``b[i]`` が同じ点の対応であることを呼び手が保証する(登録で変換した
     ``src @ R.T + t`` と、対応する ``dst`` の点列、合成データの GT 対応など)。
 
-    引数と検証: ``a.shape != b.shape`` なら ``ValueError``。それ以外の検査はない:
-    空の ``(0, 3)`` 同士は ``mean`` が空で NaN(警告付き)を返し、``(N, 3)`` 以外でも
-    ``axis=1`` で足せる形なら値を返す。3 列の点群を渡すこと。
+    引数と検証: ``a`` と ``b`` は非空で有限な ``(N, 3)`` 点群で、shape が一致しなければ
+    ``ValueError``。非有限値や空配列から NaN を返さない。
 
     返り値: Python ``float``、単位は座標の単位、``[0, inf)``。同一なら 0。
 
     注意: 対応がずれている(index が並び替わった)雲に使うと、姿勢が正しくても
     大きな値が出る。対応不明なら ``chamfer_distance`` / ``fscore``、姿勢そのものを
     GT と比べるなら ``pose_error``。"""
-    a = np.asarray(a, float)
-    b = np.asarray(b, float)
+    a = _require_cloud(a, "a")
+    b = _require_cloud(b, "b")
     if a.shape != b.shape:
         raise ValueError("correspondence points must have equal count and shape")
     return float(np.sqrt(np.mean(np.sum((a - b) ** 2, axis=1))))
@@ -266,8 +267,8 @@ def pose_error(R_est, t_est, R_gt, t_gt):
       ``R_est == R_gt`` なら 0。
     - 並進: ``|t_est - t_gt|``(ユークリッドノルム、座標と同じ単位)。
 
-    引数: ``R_est``, ``R_gt`` は ``(3, 3)``、``t_est``, ``t_gt`` は長さ 3。float に
-    変換するだけで **形・直交性の検査はしない** — ``R`` が回転行列でない(反射・
+    引数: ``R_est``, ``R_gt`` は有限な ``(3, 3)``、``t_est``, ``t_gt`` は有限な長さ 3。
+    形と有限性を検査するが、**直交性の検査はしない** — ``R`` が回転行列でない(反射・
     スケール入り)と ``trace`` の式は意味を失い、``(3, 3)`` 以外は行列積の
     ``ValueError`` か無意味な値になる。``register_fpfh`` / ``icp_point2point_3d`` /
     ``register_cross`` の返り値 ``(R, t)`` と GT の ``(R, t)`` を、同じ慣習
@@ -280,9 +281,18 @@ def pose_error(R_est, t_est, R_gt, t_gt):
     ``rmse_correspondence``(対応既知)か ``chamfer_distance`` で比べる。"""
     Re = np.asarray(R_est, float)
     Rg = np.asarray(R_gt, float)
+    te = np.asarray(t_est, float)
+    tg = np.asarray(t_gt, float)
+    if Re.shape != (3, 3) or Rg.shape != (3, 3):
+        raise ValueError("R_est and R_gt must be (3, 3) matrices")
+    if te.shape != (3,) or tg.shape != (3,):
+        raise ValueError("t_est and t_gt must be length-3 vectors")
+    if not (np.isfinite(Re).all() and np.isfinite(Rg).all() and
+            np.isfinite(te).all() and np.isfinite(tg).all()):
+        raise ValueError("pose matrices and translations must contain only finite values")
     dR = Re.T @ Rg
     rot = _rotation_angle_deg(dR)
-    trans = float(np.linalg.norm(np.asarray(t_est, float) - np.asarray(t_gt, float)))
+    trans = float(np.linalg.norm(te - tg))
     return rot, trans
 
 
