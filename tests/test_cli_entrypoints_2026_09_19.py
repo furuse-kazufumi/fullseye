@@ -90,9 +90,9 @@ def test_samples_defaults_to_list(monkeypatch):
 def test_coverage_explains_the_missing_reference_data_instead_of_crashing(monkeypatch, tmp_path, capsys):
     import honest_summary
     monkeypatch.setattr(honest_summary, "HERE", str(tmp_path))     # wheel 相当: data/ が無い
-    assert honest_summary.main() == 1
+    assert honest_summary.main() == 0
     out = capsys.readouterr().out
-    assert "not shipped" in out and "HALCON_PARITY.md" in out and "halcon_names_data" in out
+    assert "not shipped" in out and "fullseye ops" in out and "halcon_names_data" in out
 
 
 def test_registry_does_not_shrink_when_warnings_are_errors():

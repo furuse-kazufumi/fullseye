@@ -54,13 +54,22 @@ def main() -> int:
     ops_json = os.path.join(HERE, "data", "halcon_operators.json")
     if not os.path.exists(ops_json):
         # ★wheel には data/halcon_operators.json を**同梱しない**(MVTec のリファレンスの説明文を含むため。
-        # 名前だけは halcon_names_data として出荷している)。`fullseye coverage` が FileNotFoundError で落ちていた
-        # (GenSpark 第 6 報 N5)ので、無いなら何が要るかと数字の在処を言って終える。
-        print("coverage: this command needs the checkout's data/halcon_operators.json (the HALCON reference "
-              "list with chapters and descriptions), which is not shipped in the wheel. The current numbers are "
-              "in docs/HALCON_PARITY.md of the repository (https://github.com/furuse-kazufumi/fullseye); "
-              "the shipped name list alone is halcon_names_data.HALCON_NAMES.")
-        return 1
+        # 名前だけは halcon_names_data として出荷している)。詳細な章別集計は checkout 専用だが、
+        # wheel で代表 CLI を exit 1 にしない。説明と、次に使える同梱 CLI を同じ出力にする。
+        try:
+            from halcon_names_data import HALCON_NAMES, HALCON_VERSION
+            name_count = len(HALCON_NAMES)
+        except Exception:  # pragma: no cover - a damaged wheel should still explain the next step
+            name_count, HALCON_VERSION = None, "unknown"
+        count_text = ("%d names" % name_count) if name_count is not None else "the shipped name list"
+        print("coverage: detailed HALCON coverage needs the checkout-only reference table "
+              "data/halcon_operators.json (chapters and descriptions); it is not shipped in the wheel.")
+        print("coverage: wheel mode completed with the %s from halcon_names_data.HALCON_NAMES "
+              "(HALCON v%s), but cannot produce the chapter-by-chapter parity report."
+              % (count_text, HALCON_VERSION))
+        print("next: use `fullseye ops --search <word>`, `fullseye has <op>`, or `fullseye doctor`; "
+              "run coverage from a repository checkout for the detailed report.")
+        return 0
     data = HC.load_operators(ops_json)
     vers = HC.load_versions(os.path.join(HERE, "data", "halcon_versions.json"))
     a = HC.analyze(data, R.REGISTRY, vers)

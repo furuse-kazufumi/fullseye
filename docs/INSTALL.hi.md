@@ -20,6 +20,16 @@ Fullseye का Python API core **numpy + scipy** पर चलता है। 
 
 ---
 
+### 1.2.1 wheel और standard dependencies (मापी हुई)
+
+स्थानीय रूप से बनाया गया `fullseye-1.2.1-py3-none-any.whl` **50,287,281 bytes (47.96 MiB)** था।
+Standard install में सीधे `numpy`, `scipy`, `threadpoolctl`, `PySide6-Essentials`, `Pillow`,
+`scikit-image`, `imageio`, `imageio-ffmpeg`, `tifffile`, `soundfile`, `pygltflib`, `laspy`,
+`lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`,
+`matplotlib`, `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua`, `pybind11` आते हैं।
+`all-cpu` स्पष्ट CPU-only समूह है। मौजूदा `all` का अर्थ वही है और उसमें Torch/Kornia/CuPy भी हैं;
+मापी हुई `all` environment **2.237 GiB (लगभग 2.2 GiB)** थी।
+
 ## (a) Prerequisites
 
 | Item | ज़रूरत |

@@ -19,6 +19,20 @@ installs Studio (PySide6-Essentials) and Pillow; the heavy image-processing back
 optional. Without an extra backend, only the operators specific to that backend are disabled
 (graceful degradation).
 
+### 1.2.1 wheel and standard dependencies (measured)
+
+The locally built `fullseye-1.2.1-py3-none-any.whl` was **50,287,281 bytes (47.96 MiB)**.
+The standard install's direct dependencies are: `numpy`, `scipy`, `threadpoolctl`,
+`PySide6-Essentials`, `Pillow`, `scikit-image`, `imageio`, `imageio-ffmpeg`, `tifffile`,
+`soundfile`, `pygltflib`, `laspy`, `lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`,
+`numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`, `matplotlib`, `pyserial`, `pymodbus`, `zxing-cpp`,
+`paho-mqtt`, `asyncua`, and `pybind11` (the required versions are in `pyproject.toml`).
+
+`[all-cpu]` is the explicit CPU-only collection. The existing `[all]` keeps its compatibility
+meaning and includes the CUDA-oriented `torch` / `kornia` / CuPy group. The measured `[all]`
+environment occupied **2,401,711,170 bytes (2.237 GiB, about 2.2 GiB)**. Choose
+`py -3.11 -m pip install "fullseye[all-cpu]"` on a machine without CUDA.
+
 ---
 
 ## (a) Prerequisites
@@ -226,7 +240,7 @@ Key points for embedded use:
 | `fullseye` / `fullseye-studio` command not found | console scripts not registered | run `pip install -e .`. If not installed, use `py -3.11 imgevolve.py` / `py -3.11 studio.py` |
 | PySide6 ImportError when launching Studio | broken standard dependency | `pip install --force-reinstall fullseye` |
 | `ImportError: libEGL.so.1` (or similar) when launching Studio on Linux | system libraries Qt needs are missing (pip cannot install them) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0` (`libxcb-cursor0` is needed to show the window on screen via xcb; CI checks the offscreen start with the other four). Other distributions: the corresponding packages |
-| `cannot read <path>` on `apply` / `pipeline` | broken standard Pillow dependency, or a damaged image | `pip install --force-reinstall fullseye`; if that does not help, inspect the image |
+| `cannot read <path>` on `apply` / `pipeline` | the message distinguishes a missing path, permission failure, and unsupported/undecodable image | check the path/current directory, read permission, and PNG/JPEG/BMP/TIFF (or another installed-reader format), then run `fullseye doctor` |
 | cv2 ImportError from `read_image` / `write_image` (API) | these are **OpenCV-only** | `pip install -e ".[opencv]"`. If you want to get by with Pillow, use `fullseye.load` / `fullseye.save` |
 | An operator you expected is missing from `list_ops` / `has` returns unknown | the relevant backend is not installed | add the matching extras (`skimage`/`wavelets`/`extra`, etc.) |
 | GPU batch (`accel`/`bench`) is slow on the CPU | `torch` is the CPU build | on GPU use `--device cuda`. On CPU, trivially pointwise work loses to the conversion cost (by design) |
@@ -245,6 +259,13 @@ The backend required for reading and writing files differs by path.
 `apply` / `run_pipeline` / `FullseyeEngine.run`, which take a numpy array directly, need **no image
 I/O backend at all** (they run on the core numpy + scipy alone).
 
+### Integer-image validation mode
+
+| Input | Default `on_error="fallback"` | Validation `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | convert to float64 `[0,1]`, continue, and record a warning/ledger event | refuse at the boundary; call `fullseye.apply(img, "gaussian", on_error="raise")` |
+| float64 `[0,1]` | run unchanged | run unchanged |
+
 ---
 
 ## Sanity check
@@ -254,6 +275,11 @@ py -3.11 imgevolve.py coverage        # honest coverage count (979/2313 HALCON o
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```
+
+In a PyPI wheel, `coverage` exits 0 and explains that the checkout-only
+`data/halcon_operators.json` is needed for the detailed chapter report. It points to
+`fullseye ops`, `fullseye has`, and `fullseye doctor` as wheel-safe next steps; use a checkout for
+the detailed report.
 
 `fullseye.version()` returns `0.1.0`, and `op_names()` returns the 860 registry operators
 (as of 2026-09-03).

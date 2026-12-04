@@ -40,6 +40,12 @@ On launch a 1320×860 main window opens (title: Fullseye Studio). If `assets/ful
 present it is used as the window/taskbar icon. Initially a synthetic demo image is loaded
 (`demo_image`, a 256×256 that includes edges, blobs and a gradient).
 
+`QT_QPA_PLATFORM=offscreen` is for **startup checks only** on CI or a machine without a display.
+Qt file dialogs may not be operable in offscreen mode; use a normal display, or use the JSON/CLI/API
+path, when checking save/open. If Qt cannot find its font directory, Studio emits one clear line,
+`fullseye-studio: Qt font files are unavailable; using system fonts and continuing.`, and continues
+with system fonts. This is not a startup failure.
+
 ---
 
 ## Screen layout (3 panels)

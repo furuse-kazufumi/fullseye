@@ -197,6 +197,22 @@ Studio A/B run reproduced a process-level SIGABRT only with that release.
 
 `export-verify` is deliberately outside the full default: it contains `plyfile` (GPL-3.0-or-later) solely for independent export verification; install it only when needed with `pip install "fullseye[export-verify]"`.
 
+### What the 1.2.1 wheel installs (measured)
+
+The locally built `fullseye-1.2.1-py3-none-any.whl` was **50,287,281 bytes
+(47.96 MiB)**. A standard install includes these direct dependencies: `numpy`, `scipy`,
+`threadpoolctl`, `PySide6-Essentials`, `Pillow`, `scikit-image`, `imageio`, `imageio-ffmpeg`,
+`tifffile`, `soundfile`, `pygltflib`, `laspy`, `lazrs`, `pypcd4`, `openpyxl`, `pandas`,
+`trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`, `matplotlib`, `pyserial`, `pymodbus`,
+`zxing-cpp`, `paho-mqtt`, `asyncua`, and `pybind11` (versions are pinned by the requirements
+in `pyproject.toml`).
+
+`fullseye[all-cpu]` is the explicit CPU-only collection. The existing `fullseye[all]` keeps its
+compatibility meaning and adds the CUDA-oriented `torch`, `kornia`, and CuPy group. The measured
+`[all]` environment occupied **2,401,711,170 bytes (2.237 GiB)**, so reserve about **2.2 GiB**
+and expect a longer download when choosing it. Use `all-cpu` on a machine without CUDA; neither
+extra changes the meaning of the existing `all` spelling.
+
 ### Fintraffic and OpenStreetMap attribution
 
 The wheel distributes `examples/data/fintraffic_sun_2026_09_20.json`, a small analysis aggregate: it has no raw camera-image bytes or OpenStreetMap geometry, but it retains one nearest-road attribute record (bearing, reference, name and highway class). Treat that retained OSM-derived record conservatively as a possible Derivative Database. Keep **© OpenStreetMap contributors** and the [ODbL 1.0 notice](https://opendatacommons.org/licenses/odbl/1-0/) with any redistribution; Fintraffic requires the attribution “Source: Fintraffic / digitraffic.fi, license CC 4.0 BY” and a [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) link. See the source and modification detail in `docs/licenses/THIRD_PARTY_INVENTORY.md`.
@@ -360,6 +376,11 @@ py -3.11 imgevolve.py apply gaussian in.png out.png --a 0.6
 py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 py -3.11 imgevolve.py coverage               # honest coverage numbers
 ```
+
+In the PyPI wheel, `coverage` exits successfully but explains that the detailed HALCON chapter
+report needs the checkout-only `data/halcon_operators.json`. Use `fullseye ops --search <word>`,
+`fullseye has <op>`, or `fullseye doctor` in a wheel installation; run `coverage` from a checkout
+when the detailed report is needed.
 
 Adding one operator makes evolution, code generation, the catalog, and the
 machine-readable index (`docs/OP_INDEX.json`) follow automatically.

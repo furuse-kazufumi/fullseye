@@ -16,6 +16,16 @@ Der Python-API-Kern von Fullseye läuft mit **numpy + scipy**. Ein normales `pip
 
 ---
 
+### Wheel und Standardabhängigkeiten (1.2.1, gemessen)
+
+Das lokal gebaute `fullseye-1.2.1-py3-none-any.whl` hatte **50.287.281 Bytes (47,96 MiB)**.
+Die Standardinstallation enthält direkt `numpy`, `scipy`, `threadpoolctl`, `PySide6-Essentials`,
+`Pillow`, `scikit-image`, `imageio`, `imageio-ffmpeg`, `tifffile`, `soundfile`, `pygltflib`,
+`laspy`, `lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`,
+`nibabel`, `matplotlib`, `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua` und `pybind11`.
+`all-cpu` ist die CPU-only-Sammlung. `all` behält seine bisherige Bedeutung und enthält zusätzlich
+Torch/Kornia/CuPy; eine gemessene `all`-Umgebung belegte **2.237 GiB (etwa 2,2 GiB)**.
+
 ## (a) Voraussetzungen
 
 | Punkt | Anforderung |

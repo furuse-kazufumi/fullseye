@@ -81,6 +81,35 @@ def _to01_by_dtype(im):
 _NO_IMAGE_CODEC = ("%s: reading and writing image files needs OpenCV or Pillow, and neither is installed here. "
                    'Install one:  pip install "fullseye[opencv]"   (or:  pip install "fullseye[pil]")')
 
+_SUPPORTED_IMAGE_FORMATS = "PNG, JPEG, BMP, TIFF (and formats supported by the installed reader)"
+
+
+def _check_cli_input_readable(path):
+    """Classify a CLI input path before a decoder sees it / デコーダの前に入力を分類する。"""
+    if not os.path.exists(path):
+        raise SystemExit("cannot read %s: the path does not exist; check the path and current directory, "
+                         "then run `fullseye doctor`." % path)
+    if os.path.isdir(path):
+        raise SystemExit("cannot read %s: the path is a directory; choose an image file, "
+                         "then run `fullseye doctor` if the problem remains." % path)
+    try:
+        with open(path, "rb") as fh:
+            fh.read(1)
+    except PermissionError:
+        raise SystemExit("cannot read %s: permission denied; check file permissions, "
+                         "then run `fullseye doctor`." % path) from None
+    except OSError as exc:
+        raise SystemExit("cannot read %s: the file is not readable (%s); check permissions and "
+                         "run `fullseye doctor`." % (path, exc)) from None
+
+
+def _cli_decode_error(path, exc=None):
+    """Explain a readable file that no installed image decoder accepts / 読めるが画像でない場合の案内。"""
+    detail = " (%s)" % exc if exc else ""
+    raise SystemExit("cannot read %s: the file is not a supported or decodable image%s. "
+                     "Supported formats include %s; check the file and run `fullseye doctor`."
+                     % (path, detail, _SUPPORTED_IMAGE_FORMATS)) from None
+
 
 def _image_codec() -> str:
     """CLI の画像の読み書きに使う部品: ``"cv2"``(在れば)か ``"pil"``(cv2 が無い時)。
@@ -110,6 +139,7 @@ def _imread_pil(path, sort):
     """cv2 の無い環境の読み込み(Pillow)。約束は cv2 の経路と同じ: color は RGB、灰は 16 bit の標本を保って
     dtype の最大値で割る、region は 0.5 で 2 値、EXIF の向きを守る(``cv2.imread`` と同じ)。"""
     from PIL import Image, ImageOps
+    _check_cli_input_readable(path)
     try:
         with Image.open(path) as im0:
             im = ImageOps.exif_transpose(im0)
@@ -124,12 +154,13 @@ def _imread_pil(path, sort):
                 return _to01_by_dtype(np.asarray(im.convert("RGB")))
             else:
                 g = _to01_by_dtype(np.asarray(im.convert("L")))
-    except (OSError, ValueError) as e:              # 無い・壊れた・画像でない(UnidentifiedImageError も OSError)
-        raise SystemExit("cannot read %s (%s)" % (path, e)) from None
+    except (OSError, ValueError) as e:              # 壊れた・画像でない(UnidentifiedImageError も OSError)
+        _cli_decode_error(path, e)
     return (g > 0.5).astype(np.float64) if sort == "region" else g
 
 
 def _imread(path, sort):
+    _check_cli_input_readable(path)
     if _image_codec() == "pil":
         return _imread_pil(path, sort)
     # ★2026-10-24: IMREAD_COLOR / IMREAD_GRAYSCALE alone demote a 16-bit file to
@@ -139,11 +170,11 @@ def _imread(path, sort):
     if sort == "color":
         im = cv2.imread(path, cv2.IMREAD_COLOR | cv2.IMREAD_ANYDEPTH)
         if im is None:
-            raise SystemExit("cannot read %s" % path)
+            _cli_decode_error(path)
         return _to01_by_dtype(im[:, :, ::-1])                  # BGR->RGB
     im = cv2.imread(path, cv2.IMREAD_GRAYSCALE | cv2.IMREAD_ANYDEPTH)
     if im is None:
-        raise SystemExit("cannot read %s" % path)
+        _cli_decode_error(path)
     g = _to01_by_dtype(im)
     return (g > 0.5).astype(np.float64) if sort == "region" else g
 

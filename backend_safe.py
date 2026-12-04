@@ -258,8 +258,8 @@ def record(name, exc, out_sort=None, source: str = "op") -> dict:
             #   記録(fallbacks() / fallback_counts())は据え置き。本当の劣化の文面は下のまま。
             warnings.warn("fullseye: %r input converted (%s). Further conversions of this op "
                           "are counted silently - see fullseye.fallbacks(); pass float64 in [0,1] "
-                          "or on_error='raise' to refuse integer input."
-                          % (key, ev["error"].split("dtype_converted:", 1)[1].strip()),
+                          "or use fullseye.apply(img, %r, on_error='raise') to refuse integer input."
+                          % (key, ev["error"].split("dtype_converted:", 1)[1].strip(), key),
                           FullseyeFallbackWarning, stacklevel=3)
         else:
             warnings.warn("fullseye: %r degraded to a fallback (%s; %s). Further fallbacks "
