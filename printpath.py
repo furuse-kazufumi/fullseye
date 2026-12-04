@@ -30,6 +30,7 @@ from safe_xml import safe_xml_parse_zip_member
 
 import numpy as np
 from scipy import ndimage as ndi
+from backend_safe import require_int_param
 
 __all__ = [
     "MAX_GCODE_SEGMENTS", "MAX_LAYER_PIXELS",
@@ -1284,9 +1285,7 @@ def hatch_field(image, spacing_px=8.0, sigma=2.0, levels=3, cross_deg=90.0):
     d = float(spacing_px)
     if not np.isfinite(d) or d < 2.0:
         raise ValueError("%s: spacing_px must be >= 2, got %r" % (op, spacing_px))
-    k = int(levels)
-    if k < 1:
-        raise ValueError("%s: levels must be >= 1, got %r" % (op, levels))
+    k = require_int_param(levels, "levels", op, minimum=1)
     s = float(sigma)
     if not np.isfinite(s) or s <= 0:
         raise ValueError("%s: sigma must be finite and > 0, got %r" % (op, sigma))

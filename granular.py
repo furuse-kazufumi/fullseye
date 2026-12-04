@@ -41,6 +41,7 @@ import numpy as np
 import demops
 import measure
 from numpy_compat import trapezoid
+from backend_safe import require_int_param
 
 __all__ = [
     "USP1174_REPOSE_TABLE", "USP1174_LOWER_BOUND", "GLASS_BEADS_REPOSE_PUBLISHED", "G_STD",
@@ -356,9 +357,8 @@ def heap_synth_cone(phi_deg: float, radius_px: float, pitch: float = 1e-3, *, to
     beta = float(ground_tilt_deg)
     if not math.isfinite(beta) or not (-45.0 < beta < 45.0):
         raise ValueError("ground_tilt_deg must be within (-45, 45), got %r" % ground_tilt_deg)
-    ss = int(supersample)
-    if ss < 1:
-        raise ValueError("supersample must be >= 1")
+    margin_px = require_int_param(margin_px, "margin_px", "heap_synth_cone", minimum=0)
+    ss = require_int_param(supersample, "supersample", "heap_synth_cone", minimum=1)
     H = R * math.tan(math.radians(phi))
     tb = math.tan(math.radians(beta))
     xt = R + _nonneg(toe_round_px, "toe_round_px") * math.tan(math.radians(phi) / 2.0)
@@ -729,7 +729,7 @@ def spheres_to_silhouette(pos, radius: float, pitch: float, extent: float, heigh
         raise ValueError("spheres_to_silhouette: pos is empty — pass at least one element")
     P = np.asarray(pos, dtype=np.float64)
     r = _pos(radius, "radius")
-    ss = int(supersample)
+    ss = require_int_param(supersample, "supersample", "spheres_to_silhouette", minimum=1)
     p = _pos(pitch, "pitch") / ss
     cols, rows = ss * int(round(2.0 * extent / pitch)), ss * int(round(height / pitch))
     img = np.zeros((rows, cols), dtype=bool)

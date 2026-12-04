@@ -25,6 +25,7 @@ import numpy as np
 from scipy import special
 
 from numpy_compat import trapezoid
+from backend_safe import require_int_param
 
 __all__ = [
     "material_group_index", "material_gvd", "fiber_numerical_aperture", "fiber_v_number",
@@ -42,7 +43,8 @@ def _pos(v, name, op):
 
 
 def _grid(wl_min_nm, wl_max_nm, n_points, op):
-    lo, hi, n = float(wl_min_nm), float(wl_max_nm), int(n_points)
+    lo, hi = float(wl_min_nm), float(wl_max_nm)
+    n = require_int_param(n_points, "n_points", op, minimum=2)
     if not (math.isfinite(lo) and math.isfinite(hi)) or lo <= 0.0 or hi <= lo or n < 2:
         raise ValueError("%s: need 0 < wl_min_nm < wl_max_nm and n_points >= 2" % op)
     return np.linspace(lo, hi, n)

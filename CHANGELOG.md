@@ -5,9 +5,11 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## Unreleased
+## 1.2.3（未公開）
 
 - P1 対象演算子の個数・反復回数・解像度・乱数種などの整数引数を入口で検証し、分数値の暗黙切捨てを拒否するようにしました。NaN/Inf が物理量や入力配列へ混入した場合も、伝播させず明確なエラーにします。
+- 個数・刻み・半径などの引数で小数を黙って切り捨てず、NaN/Inf を明確な入力エラーとして返すようにしました。
+- 物理量の不正入力を早い段階で知らせるため、既定値と正しい入力の結果は変えていません。
 
 ## 1.2.2（案）
 

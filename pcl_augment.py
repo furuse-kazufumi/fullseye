@@ -26,6 +26,7 @@ from __future__ import annotations
 from typing import Optional, Union, Mapping, Any, Tuple
 
 import numpy as np
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "jitter",
@@ -88,6 +89,7 @@ def jitter(points, sigma: float, clip: Optional[float] = None, seed: int = 0) ->
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
     """
     P = _as_points(points)
+    seed = require_int_param(seed, "seed", "jitter")
     sigma = float(sigma)
     if not np.isfinite(sigma) or sigma < 0.0:
         raise ValueError("sigma must be finite and >= 0")
@@ -98,7 +100,7 @@ def jitter(points, sigma: float, clip: Optional[float] = None, seed: int = 0) ->
             raise ValueError("clip must be finite and > 0 when given")
     if P.shape[0] == 0 or sigma == 0.0:
         return P.copy()
-    rng = np.random.default_rng(int(seed))
+    rng = np.random.default_rng(seed)
     noise = rng.normal(0.0, sigma, size=P.shape)
     if c is not None:
         noise = np.clip(noise, -c, c)
@@ -138,7 +140,8 @@ def random_rotation(points, seed: int = 0,
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
     """
     P = _as_points(points)
-    rng = np.random.default_rng(int(seed))
+    seed = require_int_param(seed, "seed", "random_rotation")
+    rng = np.random.default_rng(seed)
 
     if max_angle is None:
         # Shoemake: 単位クォータニオンを一様サンプル → det=+1 の Haar 回転。
@@ -151,9 +154,7 @@ def random_rotation(points, seed: int = 0,
         ], dtype=np.float64)
         R = _quat_to_matrix(q)
     else:
-        ma = float(max_angle)
-        if ma < 0.0:
-            raise ValueError("max_angle must be >= 0")
+        ma = require_positive_finite(max_angle, "max_angle", "random_rotation", allow_zero=True)
         # 軸: 3D ガウスを正規化して球面一様。角: [0, max_angle] 一様。
         axis = rng.standard_normal(3)
         nrm = np.linalg.norm(axis)
@@ -192,13 +193,14 @@ def random_scale(points, lo: float, hi: float, seed: int = 0) -> Tuple[np.ndarra
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
     """
     P = _as_points(points)
+    seed = require_int_param(seed, "seed", "random_scale")
     lo = float(lo)
     hi = float(hi)
     if not (lo > 0.0):
         raise ValueError("lo must be > 0 (scale factor)")
     if hi < lo:
         raise ValueError("hi must be >= lo")
-    rng = np.random.default_rng(int(seed))
+    rng = np.random.default_rng(seed)
     s = float(rng.uniform(lo, hi))
     return P * s, s
 
@@ -222,13 +224,14 @@ def random_dropout(points, ratio: float, seed: int = 0) -> Tuple[np.ndarray, np.
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
     """
     P = _as_points(points)
+    seed = require_int_param(seed, "seed", "random_dropout")
     ratio = float(ratio)
     if not (0.0 <= ratio <= 1.0):
         raise ValueError("ratio must be in [0, 1]")
     n = P.shape[0]
     keep = int(round((1.0 - ratio) * n))
     keep = max(0, min(n, keep))
-    rng = np.random.default_rng(int(seed))
+    rng = np.random.default_rng(seed)
     kept_idx = np.sort(rng.permutation(n)[:keep]).astype(np.int64)
     return P[kept_idx], kept_idx
 
@@ -256,6 +259,7 @@ def elastic_deform(points, sigma: float, alpha: float, seed: int = 0) -> np.ndar
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
     """
     P = _as_points(points)
+    seed = require_int_param(seed, "seed", "elastic_deform")
     sigma = float(sigma)
     alpha = float(alpha)
     if not np.isfinite(sigma) or sigma < 0.0:
@@ -265,7 +269,7 @@ def elastic_deform(points, sigma: float, alpha: float, seed: int = 0) -> np.ndar
     n = P.shape[0]
     if n == 0:
         return P.copy()
-    rng = np.random.default_rng(int(seed))
+    rng = np.random.default_rng(seed)
     raw = rng.standard_normal((n, 3))
 
     if sigma == 0.0 or n == 1:

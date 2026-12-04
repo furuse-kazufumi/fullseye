@@ -43,6 +43,7 @@
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "perpetual_ten_print",
@@ -357,6 +358,14 @@ def perpetual_chaos_game(points: int = 400_000, size: int = 520,
     次元は真値から **−0.032** ずれるのに、双一次 + asinh で描くと **−0.0030**
     —— **10 倍**正確になる(しきい値 0.1、実測)。濃淡は飾りではない。
     """
+    points = require_int_param(points, "points", "perpetual_chaos_game", minimum=0)
+    size = require_int_param(size, "size", "perpetual_chaos_game", minimum=1)
+    seed = require_int_param(seed, "seed", "perpetual_chaos_game")
+    vertices = require_int_param(vertices, "vertices", "perpetual_chaos_game", minimum=3)
+    ratio = require_positive_finite(ratio, "ratio", "perpetual_chaos_game", allow_zero=True)
+    if ratio > 1.0:
+        raise ValueError("perpetual_chaos_game: ratio must be in [0, 1], got %r" % (ratio,))
+    sub = require_int_param(sub, "sub", "perpetual_chaos_game", minimum=1)
     rng = np.random.default_rng(seed)
     n_sub = size * sub
     th = np.linspace(-np.pi / 2, 1.5 * np.pi, vertices, endpoint=False)

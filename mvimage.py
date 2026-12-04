@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 from scipy import ndimage
+from backend_safe import require_int_param
 
 
 def _image2d(image, op):
@@ -231,8 +232,8 @@ def points_lepetit(image, radius=3, check_neighbor=1, min_check_neighbor_diff=0.
     """
     op = "points_lepetit"
     im = _image2d(image, op)
-    R = int(radius)
-    nb = int(check_neighbor)
+    R = require_int_param(radius, "radius", op, minimum=1)
+    nb = require_int_param(check_neighbor, "check_neighbor", op, minimum=0)
     if R < 1 or nb < 0:
         raise ValueError("%s: radius must be >= 1 and check_neighbor >= 0" % op)
     tau = float(min_check_neighbor_diff)

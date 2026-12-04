@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "BALL_LABELS", "table_params", "table_world", "ball_mesh", "add_ball", "ball_set_pose", "rotation_from_omega",
@@ -21,8 +22,13 @@ BALL_LABELS = {20: "table", 21: "line", 22: "net", 23: "ball", 24: "marker", 25:
 def table_params(length: float = 2.74, width: float = 1.525, height: float = 0.76, net_height: float = 0.1525,
                  net_length: float = 1.83, line_width: float = 0.02, centre_line: float = 0.003) -> dict:
     """卓球台の表(既定 = ITTF 規格)。"""
-    if min(length, width, height, net_height, net_length, line_width, centre_line) <= 0:
-        raise ValueError("all table dimensions must be positive")
+    length = require_positive_finite(length, "length", "table_params")
+    width = require_positive_finite(width, "width", "table_params")
+    height = require_positive_finite(height, "height", "table_params")
+    net_height = require_positive_finite(net_height, "net_height", "table_params")
+    net_length = require_positive_finite(net_length, "net_length", "table_params")
+    line_width = require_positive_finite(line_width, "line_width", "table_params")
+    centre_line = require_positive_finite(centre_line, "centre_line", "table_params")
     return {"length": float(length), "width": float(width), "height": float(height), "net_height": float(net_height),
             "net_length": float(net_length), "line_width": float(line_width), "centre_line": float(centre_line)}
 
@@ -84,8 +90,8 @@ def table_world(tp: dict = None, *, floor: bool = True, floor_size: float = 8.0)
 
 def icosphere(radius: float = 1.0, subdiv: int = 3):
     """正 20 面体を ``subdiv`` 回 4 分割して球面へ射影したメッシュ (V, F)(外向き)。"""
-    if radius <= 0 or subdiv < 0:
-        raise ValueError("radius > 0, subdiv ≥ 0")
+    radius = require_positive_finite(radius, "radius", "icosphere")
+    subdiv = require_int_param(subdiv, "subdiv", "icosphere", minimum=0)
     t = (1.0 + np.sqrt(5.0)) / 2.0
     V = np.array([[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
                   [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]], np.float64)

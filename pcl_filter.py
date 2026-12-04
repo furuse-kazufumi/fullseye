@@ -18,7 +18,7 @@ from __future__ import annotations
 import numpy as np
 
 import accel_seam
-from backend_safe import require_positive_finite
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "statistical_outlier_removal",
@@ -80,22 +80,21 @@ def statistical_outlier_removal(points, k: int = 16, std_ratio: float = 2.0,
     from scipy.spatial import cKDTree
 
     P = _as_points(points)
+    k = require_int_param(k, "k", "statistical_outlier_removal", minimum=1)
     ratio = require_positive_finite(std_ratio, "std_ratio", "statistical_outlier_removal",
                                     allow_zero=True)
     n = P.shape[0]
     if n < 3:
         return P.copy(), np.ones(n, dtype=bool)
 
-    kk = int(min(max(1, k), n - 1))
+    kk = min(k, n - 1)
     # k+1 を引くのは 0 番目に必ず自分自身(距離 0)が入るため。
     tree = cKDTree(P)
     if chunk is None:
         dist, _ = tree.query(P, k=kk + 1)
         mean_d = dist[:, 1:].mean(axis=1)
     else:
-        block = int(chunk)
-        if block < 1:
-            raise ValueError("chunk must be >= 1 or None")
+        block = require_int_param(chunk, "chunk", "statistical_outlier_removal", minimum=1)
         mean_d = np.empty(n, dtype=np.float64)
         for start in range(0, n, block):
             stop = min(start + block, n)
@@ -140,13 +139,14 @@ def radius_outlier_removal(points, radius: float, min_neighbors: int = 8):
 
     P = _as_points(points)
     radius_value = require_positive_finite(radius, "radius", "radius_outlier_removal")
+    min_neighbors = require_int_param(min_neighbors, "min_neighbors", "radius_outlier_removal", minimum=0)
     n = P.shape[0]
     if n == 0:
         return P.copy(), np.ones(0, dtype=bool)
 
     counts = cKDTree(P).query_ball_point(P, r=radius_value, return_length=True)
     # -1 で自分自身を数えない。
-    keep = (np.asarray(counts, dtype=np.int64) - 1) >= int(min_neighbors)
+    keep = (np.asarray(counts, dtype=np.int64) - 1) >= min_neighbors
     return P[keep], keep
 
 
@@ -179,15 +179,14 @@ def voxel_grid_downsample(points, voxel_size: float):
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
     """
     P = _as_points(points)
-    if float(voxel_size) <= 0.0:
-        raise ValueError("voxel_size must be > 0, got %r" % (voxel_size,))
+    voxel_size = require_positive_finite(voxel_size, "voxel_size", "voxel_grid_downsample")
     if P.shape[0] == 0:
         return P.copy()
 
     gpu = accel_seam.kernel("pcl_filter.voxel")
     if gpu is not None:
-        return gpu(P, float(voxel_size))
-    keys = np.floor((P - P.min(axis=0)) / float(voxel_size)).astype(np.int64)
+        return gpu(P, voxel_size)
+    keys = np.floor((P - P.min(axis=0)) / voxel_size).astype(np.int64)
     # 辞書順の一意キー(axis=0)→ inverse で各点の代表セル番号。順序は決定論的。
     _, inv = np.unique(keys, axis=0, return_inverse=True)
     inv = np.asarray(inv).ravel()
@@ -257,24 +256,23 @@ def mls_smooth(points, radius: float, order: int = 2, chunk: int | None = None,
     from scipy.spatial import cKDTree
 
     P = _as_points(points)
-    if float(radius) <= 0.0:
-        raise ValueError("radius must be > 0, got %r" % (radius,))
+    radius = require_positive_finite(radius, "radius", "mls_smooth")
     n = P.shape[0]
     if n == 0:
         return P.copy()
 
-    order = int(max(0, order))
+    order = require_int_param(order, "order", "mls_smooth", minimum=0)
     if method not in ("exact", "mean"):
         raise ValueError("method must be 'exact' or 'mean'")
     if method == "mean" and order != 0:
         raise ValueError("method='mean' is available only when order=0")
     n_terms = _n_poly_terms(order)
-    r = float(radius)
+    r = radius
     sigma2 = (r * 0.5) ** 2 + 1e-30      # ガウス重みの帯域(半径の半分を目安)
 
     tree = cKDTree(P)
     out = P.copy()
-    block = n if chunk is None else int(chunk)
+    block = n if chunk is None else require_int_param(chunk, "chunk", "mls_smooth", minimum=1)
     if block < 1:
         raise ValueError("chunk must be >= 1 or None")
     for start in range(0, n, block):

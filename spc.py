@@ -62,7 +62,7 @@ rule forbids any product or company name):
 from __future__ import annotations
 
 import numpy as np
-from backend_safe import require_int_param
+from backend_safe import require_int_param, require_positive_finite
 
 #: The largest measurement series / matrix we coerce, before float64 promotion.
 MAX_SPC_POINTS = 1 << 22
@@ -1814,8 +1814,7 @@ def spc_mt_distance(data, mean=None, std=None, inv_corr=None, threshold=3.0):
         raise ValueError(op + ": data must not be empty")
     if p < 1:
         raise ValueError("%s: need at least 1 feature, got p=%d" % (op, p))
-    if not (float(threshold) > 0.0):
-        raise ValueError("%s: threshold must be positive, got %r" % (op, threshold))
+    threshold = require_positive_finite(threshold, "threshold", op)
     given = [x is not None for x in (mean, std, inv_corr)]
     if any(given) and not all(given):
         # ★A unit space given in part is the dangerous case: the missing piece
@@ -1848,13 +1847,13 @@ def spc_mt_distance(data, mean=None, std=None, inv_corr=None, threshold=3.0):
                              "inv_corr)" % (op, m))
         mu, sd, _corr, inv, _flat, _sing = _mt_unit_space(arr, op)
     md = _mt_md(arr, mu, sd, inv)
-    over = md > float(threshold)
+    over = md > threshold
     return {
         "md": md,
         "md_sq": md ** 2,
         "flagged": np.flatnonzero(over).astype(int),
         "inside": np.flatnonzero(~over).astype(int),
-        "threshold": float(threshold),
+        "threshold": threshold,
         "md_sq_mean": float(np.mean(md ** 2)),
         "n": int(m),
         "p": int(p),

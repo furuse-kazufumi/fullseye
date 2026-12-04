@@ -6,6 +6,7 @@ image = 2D float64 [0,1]、region = bool 2D(省略時は全域)。
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param
 
 
 def _img(a):
@@ -89,7 +90,8 @@ def gray_histo(image, region=None, bins=256):
     if vals.size and (vals.min() < 0.0 or vals.max() > 1.0):
         raise ValueError("gray_histo: gray values must lie in [0, 1], got %.6g .. %.6g"
                          % (vals.min(), vals.max()))
-    hist, edges = np.histogram(vals, bins=int(bins), range=(0.0, 1.0))
+    bins = require_int_param(bins, "bins", "gray_histo", minimum=1)
+    hist, edges = np.histogram(vals, bins=bins, range=(0.0, 1.0))
     rel = hist / max(1, hist.sum())
     return {"absolute": hist, "relative": rel, "edges": edges}
 
