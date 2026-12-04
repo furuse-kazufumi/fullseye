@@ -78,7 +78,7 @@ def test_a_uniform_frame_never_becomes_a_full_frame_detection(op):
     """
     try:
         _apply(op, np.full((24, 24), 0.5))
-    except Exception as e:                      # 依存が無い環境(kornia 等)は飛ばす
+    except ImportError as e:                    # optional backend の import 不在だけ / only missing optional imports
         pytest.skip(f"{op} を呼べない: {type(e).__name__}")
     worst, worst_c = 0.0, None
     for c in LEVELS:
@@ -101,7 +101,7 @@ def test_the_fix_did_not_make_the_op_blind(op):
     """
     try:
         _apply(op, np.full((24, 24), 0.5))
-    except Exception as e:
+    except ImportError as e:
         pytest.skip(f"{op} を呼べない: {type(e).__name__}")
     # **明暗の両方**を置く。明るい塊しか無い画像だと、暗い側を取る op
     # (`hx_char_threshold` は「暗い文字」を取る)が何も返さず、直したせいで盲目に
@@ -183,7 +183,7 @@ def test_a_second_derivative_ignores_the_overall_brightness(op):
     x = np.clip(rng.random((32, 32)) * 0.3 + 0.15, 0, 1)
     try:
         base = _apply(op, x)
-    except Exception as e:
+    except ImportError as e:
         pytest.skip(f"{op} を呼べない: {type(e).__name__}")
     for k in (0.1, 0.2, 0.5):
         shifted = _apply(op, x + k)
