@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+- 同時に別の課題を作る MCP 呼び出しでも、真値の上限を超えず、空き枠が無ければ明示的に断るようにした。
+
 ## 1.2.1 — 2026-12-02
 
 1.2.1 は、Studio の Program 欄でエラーの文をその行の右側に出し、「?」(AI に聞く)を足した。C/C++ SDK は、
