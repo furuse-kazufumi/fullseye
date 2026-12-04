@@ -382,6 +382,9 @@ def test_tcspc_simulate_puts_the_pulse_at_two_d_over_c():
 def test_tcspc_simulate_expectation_is_the_photon_budget():
     h = PC.tcspc_simulate(1.5, bins=256, bin_ps=100.0, signal_photons=800.0,
                           ambient_photons=200.0, irf_fwhm_ps=300.0, noise=False)
+    expected_bin = int((2.0 * 1.5 / C * 1e12) // 100.0)
+    assert h.shape == (256,)
+    assert int(np.argmax(h)) == expected_bin
     assert float(h.sum()) == pytest.approx(1000.0, rel=1e-9)
 
 

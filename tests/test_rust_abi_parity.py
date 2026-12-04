@@ -136,6 +136,16 @@ def _rust_run(lib, px, lo, hi, vrange):
             "n_comp": int(ncomp.value), "comp_areas": sorted(areas)}
 
 
+def test_rust_image_create_rejects_a_positive_stride_shorter_than_one_row(rust):
+    """A short positive stride must fail closed / 1 行未満の stride は FS_E_SHAPE で拒否する。"""
+    pixels = np.arange(4, dtype=np.float64).reshape(2, 2)
+    image = C.c_void_p()
+    status = rust.fs_image_create(pixels.ctypes.data_as(C.c_void_p), 2, 2, 8,
+                                  FS_DTYPE_F64, 0.0, 3.0, C.byref(image))
+    assert status == 3
+    assert not image.value
+
+
 def _python_run(px, lo, hi, vrange):
     img = fslib.FImage(np.ascontiguousarray(px, dtype=np.float64), value_range=vrange)
     try:

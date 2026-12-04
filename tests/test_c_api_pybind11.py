@@ -954,6 +954,18 @@ def test_null_input_array_unknown_ops_and_extra_json_are_rejected(abi):
     assert _call(abi, "registry:threshold", [_image(pixels)], '{"a":0.2,"extra":1}')[0] == FS_E_BAD_PARAMS
 
 
+def test_named_call_rejects_invalid_utf8_before_entering_python(abi):
+    """Invalid UTF-8 is an argument error, not a Python decode exception / 不正 UTF-8 は引数エラーにする。"""
+    lib, runtime = abi
+    bad_op = (C.c_ubyte * 1)(0xff)
+    result = C.c_uint64()
+    status = lib.fs_call_id_n(runtime, C.cast(bad_op, C.c_void_p), 1,
+                              None, 0, b"{}", 2, C.byref(result))
+    assert status == FS_E_INVALID_ARG
+    assert not result.value
+    assert "valid UTF-8" in _error(lib, runtime)
+
+
 def test_last_error_is_isolated_per_os_thread(abi):
     lib, runtime = abi
 

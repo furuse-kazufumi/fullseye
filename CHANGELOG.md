@@ -7,6 +7,18 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.2（案）
 
+- MCP pipeline の resource-limit 失敗時に、中間ハンドルを残したり既存の live handle を追い出したりしないようにしました。
+- MCP task 作成で入力ハンドルの保存に失敗した場合、TaskStore に未公開の task や試行状態を残さないようにしました。
+- MCP score の type-gate 拒否では、採点前に task 入力を再保存して別の live handle を追い出さないようにしました。
+- Rust C ABI の画像生成で、1 行の実データ幅より短い正の row stride を形状エラーとして拒否するようにしました。
+- C API の明示長テキスト入力で、不正な UTF-8 の operator ID を Python 例外ではなく `FS_E_INVALID_ARG` として拒否するようにしました。
+- 2-D channel-axis 回帰テストで、各対象 op の戻り値と shape を実際に検証するようにしました。
+- dict sort の回帰テストで、producer と consumer の contour 構造を skip せず検証するようにしました。
+- TCSPC の photon budget 回帰テストで、総和だけでなく物理的な pulse bin も検証するようにしました。
+- non-finite ledger 回帰テストで、依存関係や import の例外を広い skip で隠さないようにしました。
+- PyPI wheel の `fullseye index` が checkout の tools に依存せず GPU tier 台帳を読めるようにしました。
+- PyPI wheel の `fullseye parity` が site-packages 配下ではなく、指定先または current directory に結果を atomic に出力するようにしました。
+
 - MCP の `import_json` は、埋め込み JSON の重複キーを曖昧に解釈せず入力エラーとして断る。
 - MCP の `import_json` は、contour の入れ子配列を含む復号後の非有限値を取り込まない。
 - MCP の stack/template 読み込みは、後続の検査に失敗したファイルをハンドルとして残さない。

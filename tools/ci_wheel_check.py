@@ -207,11 +207,7 @@ PACKAGE_DATA_ROOT = "fullseye/"
 #: git で追跡しているが**意図して**同梱しない ``fullseye/`` の下のファイルと、その理由。
 #: 足すときは「wheel に入る .py が読まない」ことを確かめてから。同梱に変えたら、ここから消して
 #: pyproject の package-data に足す。ここに在るのに git が追跡しなくなった物は NG(古い除外を残さない)。
-NOT_SHIPPED = {
-    "fullseye/data/gpu_required.json":
-        "GPU 必須 op の正本名簿。読むのは tools/gpu_tier_rules.py と tools/gen_gpu_fill3_report.py(checkout の"
-        "道具。imgevolve の索引づくりも tools/ を探して呼ぶ)だけで、wheel の実行時には読まない",
-}
+NOT_SHIPPED = {}
 
 #: ソースから見つけた examples の実行時データのうち wheel に同梱する物。
 EXAMPLE_SHIPPED = (

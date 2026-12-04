@@ -204,14 +204,15 @@ def test_every_tracked_runtime_file_under_fullseye_is_declared_in_package_data()
     assert not stale, "NOT_SHIPPED に挙げたのに git が追跡していない: %s" % stale
 
 
-def test_tuning_cards_ship_and_the_unshipped_roster_is_not_read_by_the_package():
-    """S2 の当事者を名指しで固定する(上の一般則が緩められても、この 2 つは見える)。"""
+def test_tuning_cards_and_gpu_roster_ship_for_wheel_runtime():
+    """S2 の当事者を名指しで固定し、wheel の index が GPU 台帳を読めることを確認する。"""
     globs = _package_data()["fullseye"]
     assert "data/TUNING_CARDS.json" in globs
-    assert "fullseye/data/gpu_required.json" in _not_shipped()
-    readers = [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "fullseye").rglob("*.py"))
+    assert "data/gpu_required.json" in globs
+    assert "fullseye/data/gpu_required.json" not in _not_shipped()
+    readers = [p.relative_to(ROOT).as_posix() for p in sorted(ROOT.glob("*.py"))
                if "gpu_required" in p.read_text(encoding="utf-8")]
-    assert not readers, "同梱しないはずの gpu_required.json を fullseye/ の .py が読んでいる: %s" % readers
+    assert "gpu_tier_rules.py" in readers, "wheel runtime の gpu_tier_rules.py が正本名簿を読まない: %s" % readers
 
 
 def test_explicitly_named_package_data_entries_exist_in_the_checkout():

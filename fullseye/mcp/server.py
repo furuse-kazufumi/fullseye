@@ -1765,7 +1765,8 @@ def _validation_text(checked: dict, stages: list) -> str:
 
 def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, *,
                       max_stages: int | None = None, bindings: dict | None = None,
-                      store: HandleStore | None = None, outputs: list[str] | None = None) -> dict:
+                      store: HandleStore | None = None, outputs: list[str] | None = None,
+                      binding_values: dict | None = None) -> dict:
     """Shared non-executing pipeline validator used by both MCP entry points."""
     # The system parameter may make the MCP boundary stricter, but no caller can
     # loosen the shared Studio/engine hard cap.
@@ -1796,10 +1797,18 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
         for e in _graph()["edges"]
     }
     physical_catalog = physical_parameter_catalog()
+    provided_values = dict(binding_values or {})
     binding_sorts = {}; binding_values = {}
     for ref, handle in bindings.items():
         if not ref.startswith("have:"):
             errors.append({"layer":"binding","stage":0,"reason":"invalid_binding_name","value":ref,"candidates":[]})
+        elif ref in provided_values:
+            binding_values[ref] = provided_values[ref]
+            binding_sorts[ref] = normalize_sort(binding_values[ref][0]["sort"])
+            declared=normalize_sort(ref.split(":",1)[1])
+            if declared != binding_sorts[ref]:
+                errors.append({"layer":"binding","stage":0,"reason":"binding_sort_mismatch",
+                               "value":binding_sorts[ref],"expected":declared,"candidates":[]})
         elif store is None:
             binding_sorts[ref] = ref.split(":",1)[1]
             binding_values[ref] = ({"sort":binding_sorts[ref],"handle":handle},None)
@@ -2332,6 +2341,28 @@ def _pipeline_dry_run(a: dict, store: HandleStore, max_structured_bytes: int) ->
 
 
 def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int) -> dict:
+    """Run a pipeline transactionally / 失敗時は生成物と追い出しを元に戻す。"""
+    checkpoint = store.checkpoint()
+    try:
+        result = _pipeline_dag_impl(a, cat, store, max_structured_bytes=max_structured_bytes)
+    except BaseException:
+        store.restore(checkpoint)
+        raise
+    if result.get("isError"):
+        store.restore(checkpoint)
+        structured = result.get("structuredContent")
+        if isinstance(structured, dict):
+            structured["outputs"] = []
+            for key in ("handle", "out_sort", "output_ref", "value"):
+                structured.pop(key, None)
+            for row in structured.get("stages", []):
+                if isinstance(row, dict):
+                    for key in ("handle", "value_handle", "field_handles"):
+                        row.pop(key, None)
+    return result
+
+
+def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int) -> dict:
     """Execute the same reference vocabulary emitted by the planner."""
     import importlib
     import fullseye
@@ -3202,12 +3233,17 @@ def _make_task(a: dict, store: HandleStore) -> dict:
     """真値付きの課題を作る。真値は保管庫に残し、返り値には入力のハンドルと課題文だけを載せる。"""
     from .tasks import FAMILIES, TaskError, public_task
     tasks = _task_store(store)
+    checkpoint = tasks.checkpoint()
     try:
         rec = tasks.make(a["kind"], a["seed"], a.get("params"))
     except TaskError as exc:                                 # 知らない族・つまみ・範囲外は引数違反
         raise ArgError("%s: %s" % (exc.reason, exc)) from None
     fam = FAMILIES[rec.kind]
-    meta = store.put(rec.input, sort=fam.input_sort, provenance=[{"task": rec.task_id}])
+    try:
+        meta = store.put(rec.input, sort=fam.input_sort, provenance=[{"task": rec.task_id}])
+    except BaseException:
+        tasks.restore(checkpoint)
+        raise
     body = public_task(rec, tasks.ttl_s, tasks.max_attempts)
     body["input"]["handle"] = meta["handle"]
     body["attempts_used"] = rec.attempts
@@ -3331,13 +3367,17 @@ def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
         return refuse("input_independent", "入力の中身を読まない op がある(生成の op など): %s"
                       % ", ".join("段 %d %s" % (r["stage"], r["op"]) for r in independent),
                       ops=independent, **base)
-    handle = store.put(rec.input, sort=fam.input_sort, provenance=[{"task": rec.task_id}])["handle"]
+    input_meta = {"sort": fam.input_sort, "handle": None,
+                  "shape": list(np.shape(rec.input)), "dtype": str(rec.input.dtype)}
     # 1. 型の門(1 段も走らせない)。fullseye_pipeline と同じ検査器・同じ束縛名を使う。
     checked = validate_pipeline(stages, fam.input_sort, cat,
-                                bindings={"have:%s" % fam.input_sort: handle}, store=store)
+                                bindings={"have:%s" % fam.input_sort: None},
+                                binding_values={"have:%s" % fam.input_sort: (input_meta, rec.input)},
+                                store=store)
     if not checked["valid"]:
         return refuse("type_gate", "型の門で不合格(1 段も走らせていない。採点の回数に数えない)",
                       errors=checked["errors"], **base)
+    handle = store.put(rec.input, sort=fam.input_sort, provenance=[{"task": rec.task_id}])["handle"]
     try:
         tasks.ensure_audit_available()
     except TaskError as exc:

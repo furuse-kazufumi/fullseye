@@ -520,6 +520,25 @@ class TaskStore:
         self._pending_truth_keys: set[tuple[str, int]] = set()  # 生成中の真値も上限の枠を予約する
         self._lock = threading.RLock()
 
+    def checkpoint(self) -> dict:
+        """Capture in-memory task state for an atomic caller / 呼び出しを原子的に戻すため保存する。"""
+        with self._lock:
+            return {
+                "items": OrderedDict((key, (rec, rec.attempts)) for key, rec in self._items.items()),
+                "attempts": self._attempts.copy(),
+                "pending": self._pending_truth_keys.copy(),
+            }
+
+    def restore(self, checkpoint: dict) -> None:
+        """Restore a task checkpoint / タスクと試行回数をチェックポイントへ戻す。"""
+        with self._lock:
+            self._items = OrderedDict()
+            for key, (rec, attempts) in checkpoint["items"].items():
+                rec.attempts = attempts
+                self._items[key] = rec
+            self._attempts = checkpoint["attempts"].copy()
+            self._pending_truth_keys = checkpoint["pending"].copy()
+
     @property
     def scoring_version(self) -> str:
         return SCORING_VERSION + ("+secret" if self.mode == "secret" else "")

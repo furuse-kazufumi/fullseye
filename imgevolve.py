@@ -503,7 +503,7 @@ def cmd_parity(a):
     # ★parity.main() は自分で sys.argv を読む —— サブコマンド名 "parity" が残っていると
     # 「unrecognized arguments: parity」で落ちていた(GenSpark 第 6 報 N6)。accel / bench と同じく argv を差し替える。
     import sys as _s
-    _s.argv = ["parity.py"]
+    _s.argv = ["parity.py"] + (["--out", a.out] if a.out else [])
     import parity
     return parity.main()
 
@@ -921,6 +921,7 @@ def _main() -> int:
     p.set_defaults(fn=cmd_index)
 
     p = sub.add_parser("parity", help="cross-backend parity evidence (independent impls agree)")
+    p.add_argument("--out", default="", help="output directory")
     p.set_defaults(fn=cmd_parity)
 
     p = sub.add_parser("accel", help="GPU-ready batch backend: parity vs CPU registry ops")
