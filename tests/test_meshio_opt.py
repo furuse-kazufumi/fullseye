@@ -34,6 +34,54 @@ def tri_set(V, F):
 REF = tri_set(CUBE_V, CUBE_F)
 
 
+def _write_minimal_gltf(tmp_path, component_type=5123):
+    import json
+    import struct
+
+    if component_type == 5126:
+        raw = struct.pack(
+            "<12f",
+            0.0, 0.0, 0.0,
+            1.0, 0.0, 0.0,
+            0.0, 1.0, 0.0,
+            0.9, 1.1, 2.0,
+        )
+    else:
+        raw = struct.pack(
+            "<9f3H",
+            0.0, 0.0, 0.0,
+            1.0, 0.0, 0.0,
+            0.0, 1.0, 0.0,
+            0, 1, 2,
+        )
+    if component_type == 5126:
+        position_bytes = 36
+        index_bytes = 12
+    else:
+        position_bytes = 36
+        index_bytes = 6
+    (tmp_path / "buffer.bin").write_bytes(raw)
+    document = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"uri": "buffer.bin", "byteLength": len(raw)}],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": 36},
+            {"buffer": 0, "byteOffset": position_bytes, "byteLength": index_bytes},
+        ],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+            {"bufferView": 1, "componentType": component_type, "count": 3, "type": "SCALAR"},
+        ],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+        "nodes": [{"mesh": 0}],
+        "scenes": [{"nodes": [0]}],
+        "scene": 0,
+    }
+    path = tmp_path / "scene.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return path
+
+
 # --------------------------------------------------------------------------- #
 # glTF fixtures, built with pygltflib.                                        #
 # --------------------------------------------------------------------------- #
@@ -150,6 +198,12 @@ def test_read_gltf_triangle_strip_is_triangulated(tmp_path):
     area = 0.5 * np.linalg.norm(
         np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum()
     assert abs(area - 1.0) < 1e-6                        # the unit quad's area
+
+
+def test_read_gltf_rejects_float_index_accessor(tmp_path):
+    path = _write_minimal_gltf(tmp_path, component_type=5126)
+    with pytest.raises(ValueError, match="index accessor"):
+        meshio_opt.read_gltf(path)
 
 
 # --------------------------------------------------------------------------- #

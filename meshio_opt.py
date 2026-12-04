@@ -229,7 +229,7 @@ def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
     return out
 
 
-def _read_accessor(gltf, buffers, ai: int, src: str) -> np.ndarray:
+def _read_accessor(gltf, buffers, ai: int, src: str, *, indices: bool = False) -> np.ndarray:
     """Decode accessor *ai* -> (count, ncomp) array (honours interleaving/stride).
 
     Sparse accessors are not supported (they carry no dense geometry in the meshes
@@ -249,6 +249,12 @@ def _read_accessor(gltf, buffers, ai: int, src: str) -> np.ndarray:
     atype = getattr(acc, "type", None)
     if atype not in _GLTF_NCOMP:
         raise ValueError("%s: accessor %d unknown type %r" % (src, ai, atype))
+    if indices and ctype not in (5121, 5123, 5125):
+        raise ValueError("%s: index accessor %d must use an unsigned integer componentType, got %r"
+                         % (src, ai, ctype))
+    if indices and atype != "SCALAR":
+        raise ValueError("%s: index accessor %d must have type SCALAR, got %r"
+                         % (src, ai, atype))
     comp = np.dtype(_GLTF_COMPONENT[ctype])
     ncomp = _GLTF_NCOMP[atype]
     count = int(getattr(acc, "count", 0) or 0)
@@ -379,10 +385,11 @@ def read_gltf(path: str) -> list:
     scene = []
     accessor_cache = {}
 
-    def accessor(ai):
-        if ai not in accessor_cache:
-            accessor_cache[ai] = _read_accessor(gltf, buffers, ai, src)
-        return accessor_cache[ai]
+    def accessor(ai, *, indices=False):
+        key = (ai, indices)
+        if key not in accessor_cache:
+            accessor_cache[key] = _read_accessor(gltf, buffers, ai, src, indices=indices)
+        return accessor_cache[key]
     for node, mi, world in _iter_mesh_nodes(gltf, src):
         if mi < 0 or mi >= len(meshes):
             raise ValueError("%s: node references missing mesh %d" % (src, mi))
@@ -397,7 +404,7 @@ def read_gltf(path: str) -> list:
                                .astype(np.float64), "vertices", src)
             idx_ai = getattr(prim, "indices", None)
             if idx_ai is not None:
-                idx = accessor(int(idx_ai)).astype(np.int64).ravel()
+                idx = accessor(int(idx_ai), indices=True).astype(np.int64).ravel()
             else:
                 idx = np.arange(V.shape[0], dtype=np.int64)
             F = _triangulate_indices(idx, getattr(prim, "mode", None), src)
