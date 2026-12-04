@@ -68,6 +68,15 @@ def test_ncc_3d_no_template_zeros():
 
 
 @skip
+def test_ncc_3d_even_template_preserves_volume_shape():
+    rng = np.random.default_rng(1204)
+    volume = rng.random((5, 6, 7))
+    template = rng.random((4, 2, 6))
+    got = M.ncc_map_3d([volume], template, "cpu")[0]
+    assert got.shape == volume.shape
+
+
+@skip
 @pytest.mark.parametrize("a", [0.2, 0.56])
 def test_vol_region_morphology_bit_exact(a):
     rad = 1 + int(a * 3)

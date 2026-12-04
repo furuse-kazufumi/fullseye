@@ -38,6 +38,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 2D ホモグラフィ推定が対応点不足・共線対応から有限だが誤った行列を返さず、退化入力を明確に拒否するようにした。
 - 射影変換が同次分母 0 の無限遠点を入力値へ置き換えず、投影不能な点を明確に拒否するようにした。
 - カメラ投影が深度 0・非有限の点を極小深度へ置き換えず、無限遠の投影として明確に拒否するようにした。
+- GPU NCC が偶数サイズのテンプレートでも入力画像・ボリュームと同じ形状の相関マップを返すようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。

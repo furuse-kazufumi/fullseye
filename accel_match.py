@@ -58,7 +58,7 @@ def ncc_map_batch(images, template, device="cpu"):
     mask = torch.zeros_like(out)
     if hi_r > lo_r and hi_c > lo_c:
         mask[:, :, lo_r:hi_r, lo_c:hi_c] = 1.0
-    out = out * mask
+    out = (out * mask)[:, :, :H, :W]
     return [o[0] for o in out.detach().cpu().numpy().astype(np.float64)]
 
 
@@ -107,7 +107,7 @@ def ncc_map_3d(volumes, template, device="cpu"):
     mask = torch.zeros_like(out)
     if all(h > l for l, h in zip(lo, hi)):
         mask[:, :, lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]] = 1.0
-    out = out * mask
+    out = (out * mask)[:, :, :D, :H, :W]
     return [o[0] for o in out.detach().cpu().numpy().astype(np.float64)]
 
 
