@@ -34,7 +34,7 @@ def tri_set(V, F):
 REF = tri_set(CUBE_V, CUBE_F)
 
 
-def _write_minimal_gltf(tmp_path, component_type=5123):
+def _write_minimal_gltf(tmp_path, component_type=5123, translation=None):
     import json
     import struct
 
@@ -61,6 +61,9 @@ def _write_minimal_gltf(tmp_path, component_type=5123):
         position_bytes = 36
         index_bytes = 6
     (tmp_path / "buffer.bin").write_bytes(raw)
+    node = {"mesh": 0}
+    if translation is not None:
+        node["translation"] = translation
     document = {
         "asset": {"version": "2.0"},
         "buffers": [{"uri": "buffer.bin", "byteLength": len(raw)}],
@@ -73,7 +76,7 @@ def _write_minimal_gltf(tmp_path, component_type=5123):
             {"bufferView": 1, "componentType": component_type, "count": 3, "type": "SCALAR"},
         ],
         "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
-        "nodes": [{"mesh": 0}],
+        "nodes": [node],
         "scenes": [{"nodes": [0]}],
         "scene": 0,
     }
@@ -203,6 +206,12 @@ def test_read_gltf_triangle_strip_is_triangulated(tmp_path):
 def test_read_gltf_rejects_float_index_accessor(tmp_path):
     path = _write_minimal_gltf(tmp_path, component_type=5126)
     with pytest.raises(ValueError, match="index accessor"):
+        meshio_opt.read_gltf(path)
+
+
+def test_read_gltf_rejects_nonfinite_node_transform(tmp_path):
+    path = _write_minimal_gltf(tmp_path, translation=[float("nan"), 0.0, 0.0])
+    with pytest.raises(ValueError, match="finite"):
         meshio_opt.read_gltf(path)
 
 

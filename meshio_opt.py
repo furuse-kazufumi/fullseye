@@ -178,18 +178,42 @@ def _node_local_matrix(node) -> np.ndarray:
     glTF stores either an explicit column-major ``matrix`` or a
     translation/rotation/scale triple; when both are absent the transform is
     identity. TRS composes as T @ R @ S per the spec."""
-    if getattr(node, "matrix", None):
-        return np.asarray(node.matrix, np.float64).reshape(4, 4).T   # column-major -> row-major
+    matrix = getattr(node, "matrix", None)
+    if matrix is not None:
+        A = np.asarray(matrix, np.float64)
+        if A.size != 16:
+            raise ValueError("glTF node matrix must contain 16 values, got %d" % A.size)
+        if not np.isfinite(A).all():
+            raise ValueError("glTF node matrix must contain only finite values")
+        return A.reshape(4, 4).T                         # column-major -> row-major
     M = np.eye(4)
-    if getattr(node, "scale", None):
-        M = M @ np.diag(list(node.scale) + [1.0])
-    if getattr(node, "rotation", None):
+    scale = getattr(node, "scale", None)
+    if scale is not None:
+        S = np.asarray(scale, np.float64)
+        if S.shape != (3,):
+            raise ValueError("glTF node scale must have 3 values, got shape %r" % (S.shape,))
+        if not np.isfinite(S).all():
+            raise ValueError("glTF node scale must contain only finite values")
+        M = M @ np.diag(list(S) + [1.0])
+    rotation = getattr(node, "rotation", None)
+    if rotation is not None:
+        Q = np.asarray(rotation, np.float64)
+        if Q.shape != (4,):
+            raise ValueError("glTF node rotation must have 4 values, got shape %r" % (Q.shape,))
+        if not np.isfinite(Q).all():
+            raise ValueError("glTF node rotation must contain only finite values")
         R = np.eye(4)
-        R[:3, :3] = _quat_to_mat(node.rotation)
+        R[:3, :3] = _quat_to_mat(Q)
         M = R @ M
-    if getattr(node, "translation", None):
+    translation = getattr(node, "translation", None)
+    if translation is not None:
+        T = np.asarray(translation, np.float64)
+        if T.shape != (3,):
+            raise ValueError("glTF node translation must have 3 values, got shape %r" % (T.shape,))
+        if not np.isfinite(T).all():
+            raise ValueError("glTF node translation must contain only finite values")
         T = np.eye(4)
-        T[:3, 3] = node.translation
+        T[:3, 3] = translation
         M = T @ M
     return M
 
@@ -338,6 +362,8 @@ def _iter_mesh_nodes(gltf, src: str):
         visited.add(ni)                                 # guard against cyclic graphs
         node = nodes[ni]
         world = parent @ _node_local_matrix(node)
+        if not np.isfinite(world).all():
+            raise ValueError("glTF node %d world transform contains non-finite values" % ni)
         mi = getattr(node, "mesh", None)
         if mi is not None:
             yield node, int(mi), world

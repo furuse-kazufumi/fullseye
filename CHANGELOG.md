@@ -28,6 +28,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 数値境界値: `radial_periodogram`・点群フィルタ・セグメンテーション分類は NaN/±inf を明確なエラーで拒否し、`learn_ndim_norm` は1サンプルの共分散も拒否するようにした。
 - 点群の局所近傍が共線でも、法線を定められない点だけを未割当として残し、法線が定まる点の領域成長を続けるようにした。
 - glTF の面 index に浮動小数 accessor を渡したとき、整数へ切り捨てず入力エラーとして知らせるようにした。
+- glTF の node transform に NaN/Inf が含まれる scene を、非有限行列のまま返さず入力エラーにするようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。
