@@ -10001,9 +10001,9 @@ def build_window(model=None, start_mode="pipeline"):
                 return old
         except RuntimeError:
             pass
-        dialog = QtWidgets.QDialog(win); dialog.setWindowTitle(tr("Find panel"))
+        dialog = QtWidgets.QDialog(win); dialog.setWindowTitle("Find panel")
         layout = QtWidgets.QVBoxLayout(dialog)
-        query = QtWidgets.QLineEdit(); query.setPlaceholderText(tr("Type a panel name…"))
+        query = QtWidgets.QLineEdit(); query.setPlaceholderText("Type a panel name…")
         found = QtWidgets.QListWidget(); layout.addWidget(query); layout.addWidget(found)
         def refill(text=""):
             found.clear()
@@ -10026,7 +10026,9 @@ def build_window(model=None, start_mode="pipeline"):
             dialog.accept()
         query.textChanged.connect(refill); found.itemActivated.connect(reveal)
         query.returnPressed.connect(lambda: reveal(found.currentItem()))
-        refill(); dialog.resize(380, 300); query.setFocus(); dialog.show()
+        win._localize(dialog)
+        win._panel_search_refill = refill
+        refill(); dialog.setWindowTitle(tr("Find panel")); dialog.resize(380, 300); query.setFocus(); dialog.show()
         win._panel_search_dialog = dialog
         return dialog
 
@@ -18620,6 +18622,17 @@ def build_window(model=None, start_mode="pipeline"):
                     _ask.retranslate()
                 except RuntimeError:                         # 閉じて消えていた
                     win._ask_dlg = None
+            _find = getattr(win, "_panel_search_dialog", None)
+            if _find is not None:
+                try:
+                    if _find.isVisible():                    # 開いた検索窓だけを、今の検索語で再構築
+                        _find.setWindowTitle(tr("Find panel"))
+                        _refill = getattr(win, "_panel_search_refill", None)
+                        if _refill is not None:
+                            _query = _find.findChild(QtWidgets.QLineEdit)
+                            _refill(_query.text() if _query is not None else "")
+                except RuntimeError:                         # 閉じた窓は次に開く時に作り直す
+                    win._panel_search_dialog = None
         except Exception as exc:                             # noqa: BLE001 -- 表示の再構築が窓を壊さない
             _log_soft_failure("could not rebuild translated texts after a language switch", exc)
 

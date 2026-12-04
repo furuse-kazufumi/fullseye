@@ -497,6 +497,21 @@ def test_entries_menu_palette_panel_list_find_panel_and_key(win):
     assert "project" in win._layout_panels
 
 
+def test_open_find_panel_follows_language_switch(win):
+    from PySide6 import QtWidgets
+    dialog = win._find_panel_dialog()
+    _pump(0.1)
+    query = dialog.findChild(QtWidgets.QLineEdit)
+    found = dialog.findChild(QtWidgets.QListWidget)
+    before = (dialog.windowTitle(), query.placeholderText(), found.item(0).text())
+    win._apply_language("ja")
+    _pump(0.1)
+    after = (dialog.windowTitle(), query.placeholderText(), found.item(0).text())
+    assert before[0] != after[0] and before[1] != after[1] and before[2] != after[2]
+    assert dialog.isVisible()
+    dialog.close()
+
+
 @pytest.mark.parametrize("query, key", [
     ("project", "project_open"), ("folder", "project_open"), ("files", "project_panel"), ("explorer", "project_panel"),
     ("tree", "project_panel"), ("プロジェクト", "project_open"), ("フォルダ", "project_open"), ("ファイル", "project_panel"),
