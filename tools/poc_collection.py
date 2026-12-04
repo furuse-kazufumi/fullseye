@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEW_DATA = ROOT / "docs" / "view2026" / "exhibits.json"
 POST_DATA = ROOT / "docs" / "pocs" / "exhibits.json"
 _ID = re.compile(r"poc_[a-z0-9_]+\Z")
+_ADDED = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
 _LANGS = ("ja", "en")
 
 
@@ -60,6 +62,13 @@ def post_poc_ids(data: dict) -> set[str]:
                 raise ValueError("docs/pocs/exhibits.json: %s needs ja/en %s" % (pid, field))
         if not str(row.get("category", "")).strip():
             raise ValueError("docs/pocs/exhibits.json: %s needs category" % pid)
+        added = row.get("added")
+        if not isinstance(added, str) or not _ADDED.fullmatch(added):
+            raise ValueError("docs/pocs/exhibits.json: %s needs added as YYYY-MM-DD" % pid)
+        try:
+            date.fromisoformat(added)
+        except ValueError:
+            raise ValueError("docs/pocs/exhibits.json: %s has invalid added date: %s" % (pid, added))
         media = row.get("media_path", "")
         if media:
             path = str(media).replace("\\", "/")
@@ -71,6 +80,17 @@ def post_poc_ids(data: dict) -> set[str]:
     if len(ids) != len(set(ids)):
         raise ValueError("docs/pocs/exhibits.json: duplicate PoC id")
     return set(ids)
+
+
+def post_exhibits(data: dict) -> list[dict]:
+    """Return post-ViEW rows newest first, with a deterministic id tie-break.
+
+    `added` is the ledger's display-order key.  The list page and the top-page
+    cards share this order so a new case appears in the same place everywhere.
+    `added` は台帳の表示順キーで、一覧とトップのタイルを同じ順序にする。
+    """
+    post_poc_ids(data)
+    return sorted(data["exhibits"], key=lambda row: (row["added"], row["id"]), reverse=True)
 
 
 def example_poc_ids(root: Path = ROOT) -> set[str]:

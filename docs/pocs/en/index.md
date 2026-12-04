@@ -1,12 +1,12 @@
 ---
 layout: default
-title: "PoCs after ViEW2026"
-description: "A separate collection for PoCs built after the ViEW2026 exhibit."
+title: "PoC Cases"
+description: "A collection of Fullseye PoC cases, shown newest first."
 lang: en
 ---
 
-# PoCs after ViEW2026
+# PoC Cases
 
-Entries in this ledger are not added to the frozen ViEW2026 pages. If a PoC is later written up for the museum article, its caption and accession number are managed independently of this collection destination.
+These cases are reachable directly from the top page. The ViEW2026 presentation remains a frozen historical collection; new cases are not added there.
 
-This checkout has no post-ViEW2026 PoC registered yet. Add a new PoC to this ledger.
+No PoC cases are registered yet. Add a new case to this ledger.

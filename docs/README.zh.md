@@ -145,6 +145,20 @@ lang: zh-CN
 
 <!-- trust-block:end -->
 
+<!-- poc-cases:start -->
+
+## PoC 案例
+
+与 ViEW2026 发布分开的 PoC 案例，按最新顺序显示。
+
+<table class="vent">
+<tr>
+<td align="center" width="25%"><a href="pocs/en/"><img src="assets/img/fullseye_256.png" alt="" width="160" height="160" loading="lazy"><br><b>查看全部 PoC 案例</b></a></td>
+</tr>
+</table>
+
+<!-- poc-cases:end -->
+
 <!-- poc-index:start -->
 
 ## PoC 系列 — 带真值求解的 318 个实际问题
@@ -1214,8 +1228,8 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`perf/op_time_ranking_2026-11-02.md`](perf/op_time_ranking_2026-11-02.md) | Op time ranking — 2026-11-02 |
 | [`perf/pipeline_routes.md`](perf/pipeline_routes.md) | レシピの GPU 経路(生成物) _(ja)_ |
 | [`poc_compendial_particle_microscopy_quality.md`](poc_compendial_particle_microscopy_quality.md) | 顕微鏡粒径 PoC の質の門 _(ja)_ |
-| [`pocs/en/index.md`](pocs/en/index.md) | PoCs after ViEW2026 |
-| [`pocs/index.md`](pocs/index.md) | ViEW2026 後の PoC _(ja)_ |
+| [`pocs/en/index.md`](pocs/en/index.md) | PoC Cases |
+| [`pocs/index.md`](pocs/index.md) | PoC の事例 _(ja)_ |
 | [`view2026/about.md`](view2026/about.md) | Fullseye |
 | [`view2026/de/index.md`](view2026/de/index.md) | ViEW2026-Präsentation — Fullseye |
 | [`view2026/de/more.md`](view2026/de/more.md) | Zusatzseite: weitere PoCs — ViEW2026 |

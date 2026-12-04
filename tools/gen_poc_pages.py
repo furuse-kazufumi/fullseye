@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from poc_collection import POST_DATA, VIEW_DATA, load, validate_split  # noqa: E402
+from poc_collection import POST_DATA, VIEW_DATA, load, post_exhibits, validate_split  # noqa: E402
 from poc_collection_pages import render_post_view_page, sync_pages  # noqa: E402
 
 OUT = ROOT / "docs" / "pocs"
@@ -26,6 +26,7 @@ def main(argv=None) -> int:
     if bad:
         print("PoC collection split failed:\n  " + "\n  ".join(bad), file=sys.stderr)
         return 1
+    post["exhibits"] = post_exhibits(post)
     pages = {
         OUT / "index.md": render_post_view_page(post, "ja", depth=0),
         OUT / "en" / "index.md": render_post_view_page(post, "en", depth=1),

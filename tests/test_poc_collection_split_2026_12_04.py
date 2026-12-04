@@ -48,6 +48,7 @@ def test_post_view_ledger_cannot_overlap_view_roster():
     pid = next(iter(view_poc_ids(view)))
     broken["exhibits"] = [{
         "id": pid,
+        "added": "2026-12-04",
         "category": "test",
         "title": {"ja": "試験", "en": "Test"},
         "summary": {"ja": "試験", "en": "Test"},

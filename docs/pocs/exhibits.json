@@ -1,22 +1,22 @@
 {
-  "_": "正本。ViEW2026 の凍結名簿に入らない、ViEW2026 後の PoC だけを登録する。ページは tools/gen_poc_pages.py が生成する。",
+  "_": "正本。PoC の事例を登録する。added は追加日で、トップの新着タイルと一覧は新しい順に生成する。ViEW2026 の凍結名簿には戻さない。",
   "schema": 1,
   "langs": ["ja", "en"],
   "title": {
-    "ja": "ViEW2026 後の PoC",
-    "en": "PoCs after ViEW2026"
+    "ja": "PoC の事例",
+    "en": "PoC Cases"
   },
   "description": {
-    "ja": "ViEW2026 の展示とは別に作り溜める PoC の一覧です。",
-    "en": "A separate collection for PoCs built after the ViEW2026 exhibit."
+    "ja": "Fullseye の PoC の事例を、新しいものからまとめています。",
+    "en": "A collection of Fullseye PoC cases, shown newest first."
   },
   "intro": {
-    "ja": "この台帳の PoC は ViEW2026 の案内ページには追加しません。展示館の記事に載せる場合の字幕と収蔵番号は、展示先とは独立した記事用台帳で管理します。",
-    "en": "Entries in this ledger are not added to the frozen ViEW2026 pages. If a PoC is later written up for the museum article, its caption and accession number are managed independently of this collection destination."
+    "ja": "トップページから直接たどれる PoC の事例です。ViEW2026 の発表ページは過去の展示として凍結し、こちらの台帳からは追加しません。",
+    "en": "These cases are reachable directly from the top page. The ViEW2026 presentation remains a frozen historical collection; new cases are not added there."
   },
   "empty": {
-    "ja": "この clone には、まだ ViEW2026 後の PoC は登録されていません。新しい PoC はこの台帳に追加してください。",
-    "en": "This checkout has no post-ViEW2026 PoC registered yet. Add a new PoC to this ledger."
+    "ja": "まだ登録された PoC の事例はありません。新しい PoC はこの台帳に追加してください。",
+    "en": "No PoC cases are registered yet. Add a new case to this ledger."
   },
   "exhibits": []
 }

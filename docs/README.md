@@ -148,6 +148,20 @@ permalink: /
 
 <!-- trust-block:end -->
 
+<!-- poc-cases:start -->
+
+## PoC の事例
+
+ViEW2026 の発表とは別に追加した PoC の事例です。新しいものから表示します。
+
+<table class="vent">
+<tr>
+<td align="center" width="25%"><a href="pocs/"><img src="assets/img/fullseye_256.png" alt="" width="160" height="160" loading="lazy"><br><b>PoC の事例を一覧で見る</b></a></td>
+</tr>
+</table>
+
+<!-- poc-cases:end -->
+
 <!-- poc-index:start -->
 
 ## PoC シリーズ — 真値つきで実問題を解いた 318 本
@@ -1258,8 +1272,8 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`perf/op_time_ranking_2026-11-02.md`](perf/op_time_ranking_2026-11-02.md) | Op time ranking — 2026-11-02 |
 | [`perf/pipeline_routes.md`](perf/pipeline_routes.md) | レシピの GPU 経路(生成物) |
 | [`poc_compendial_particle_microscopy_quality.md`](poc_compendial_particle_microscopy_quality.md) | 顕微鏡粒径 PoC の質の門 |
-| [`pocs/en/index.md`](pocs/en/index.md) | PoCs after ViEW2026 |
-| [`pocs/index.md`](pocs/index.md) | ViEW2026 後の PoC |
+| [`pocs/en/index.md`](pocs/en/index.md) | PoC Cases |
+| [`pocs/index.md`](pocs/index.md) | PoC の事例 |
 | [`view2026/about.md`](view2026/about.md) | Fullseye |
 | [`view2026/de/index.md`](view2026/de/index.md) | ViEW2026-Präsentation — Fullseye |
 | [`view2026/de/more.md`](view2026/de/more.md) | Zusatzseite: weitere PoCs — ViEW2026 |

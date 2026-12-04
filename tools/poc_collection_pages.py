@@ -60,7 +60,8 @@ def render_post_view_page(data: dict, lang: str, *, depth: int = 0) -> str:
             label = html.escape(row["title"][lang])
             source = row.get("source_url") or (
                 "https://github.com/furuse-kazufumi/fullseye/blob/master/examples/%s.py" % row["id"])
-            lines += ["### %s" % label, "", row["summary"][lang], "",
+            lines += ['<a id="%s"></a>' % html.escape(row["id"], quote=True), "",
+                      "### %s" % label, "", row["summary"][lang], "",
                       "- [`%s`](%s)" % (row["id"], source)]
             if row.get("media_path"):
                 media = docs_up + row["media_path"]
