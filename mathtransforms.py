@@ -26,6 +26,7 @@ import math
 from functools import lru_cache
 
 import numpy as np
+from backend_safe import require_finite, require_int_param, require_positive_finite
 from scipy import interpolate, linalg, special
 
 __all__ = [
@@ -41,6 +42,9 @@ __all__ = [
 # Abel
 # ---------------------------------------------------------------------------- #
 def _radial_grid(f, dr):
+    if np.iscomplexobj(f):
+        raise ValueError("abel/hankel input must be real-valued")
+    require_finite(f, "abel/hankel input")
     f = np.asarray(f, dtype=np.float64).ravel()
     if f.size < 4:
         raise ValueError("abel: 動径の標本は 4 点以上が要る(得たのは %d)" % f.size)
@@ -62,10 +66,11 @@ def abel_transform(f, dr: float = 1.0, *, n_quad: int = 64) -> np.ndarray:
     門: f = exp(−r²/σ²) なら A(y) = √π σ exp(−y²/σ²)(R が十分大きいとき)。
     返り値は f と同じ長さ・同じ格子(y = 0, dr, 2dr, …)。
     """
+    n_quad = require_int_param(n_quad, "n_quad", "abel_transform", minimum=2)
     f, dr, r = _radial_grid(f, dr)
     R = r[-1]
     spl = interpolate.CubicSpline(r, f, bc_type=((1, 0.0), "not-a-knot"))   # f'(0) = 0(軸対称)
-    x, w = np.polynomial.legendre.leggauss(int(n_quad))
+    x, w = np.polynomial.legendre.leggauss(n_quad)
     out = np.zeros_like(f)
     for i, y in enumerate(r):
         U = math.sqrt(max(R * R - y * y, 0.0))
@@ -100,6 +105,7 @@ def abel_inverse(A, dr: float = 1.0, *, method: str = "derivative", n_quad: int 
     2 つは独立な離散化なので、**同じ投影に両方を当てて食い違いを見る**のが検算になる。
     門: A(y) = √π σ exp(−y²/σ²) から f(r) = exp(−r²/σ²)。
     """
+    n_quad = require_int_param(n_quad, "n_quad", "abel_inverse", minimum=2)
     A, dr, y = _radial_grid(A, dr)
     if method == "onion":
         M = _onion_matrix(A.size, dr)
@@ -109,7 +115,7 @@ def abel_inverse(A, dr: float = 1.0, *, method: str = "derivative", n_quad: int 
     R = y[-1]
     spl = interpolate.CubicSpline(y, A, bc_type=((1, 0.0), "not-a-knot"))
     dA = spl.derivative()
-    x, w = np.polynomial.legendre.leggauss(int(n_quad))
+    x, w = np.polynomial.legendre.leggauss(n_quad)
     out = np.zeros_like(A)
     for i, r in enumerate(y):
         U = math.sqrt(max(R * R - r * r, 0.0))
@@ -239,17 +245,17 @@ def hankel_transform(r, f, *, r_max: float | None = None, order: int = 0, n: int
     2 次元フーリエ変換の動径断面に等しい。
     返り値: ``{"r", "f", "nu", "F", "T_involution_error"}``(最後は ‖T·T − I‖_max)。
     """
-    p = int(order)
+    p = require_int_param(order, "order", "hankel_transform", minimum=0)
     if p < 0:
         raise ValueError("hankel_transform: order は 0 以上")
-    n = int(n)
+    n = require_int_param(n, "n", "hankel_transform", minimum=8)
     if n < 8:
         raise ValueError("hankel_transform: n は 8 以上")
     if r_max is None:
         if callable(f):
             raise ValueError("hankel_transform: f が呼び出し可能なら r_max を渡す")
         r_max = float(np.max(r))
-    R = float(r_max)
+    R = require_positive_finite(r_max, "r_max", "hankel_transform")
     if not R > 0:
         raise ValueError("hankel_transform: r_max は正")
     plan = HankelPlan(p, n) if plan is None else plan
@@ -257,14 +263,19 @@ def hankel_transform(r, f, *, r_max: float | None = None, order: int = 0, n: int
         raise ValueError("hankel_transform: plan does not match order and n")
     S, jk = plan.S, plan.jk
     rin = r
+    if np.iscomplexobj(rin) or (not callable(f) and np.iscomplexobj(f)):
+        raise ValueError("hankel_transform: r and f must be real-valued")
+    require_finite(rin, "r")
     r = jk * R / S
     nu = jk / (2.0 * math.pi * R)
     V = S / (2.0 * math.pi * R)
     if callable(f):
         fr = np.asarray(f(r), dtype=np.float64)
+        require_finite(fr, "f(r)")
     else:
         rr = np.asarray(rin, dtype=np.float64).ravel()
         ff = np.asarray(f, dtype=np.float64).ravel()
+        require_finite(ff, "f")
         if rr.shape != ff.shape or rr.size < 2 or np.any(np.diff(rr) <= 0):
             raise ValueError("hankel_transform: r と f は同じ長さ(2 以上)で r は狭義単調増加")
         fr = np.interp(r, rr, ff, right=0.0)
@@ -566,7 +577,7 @@ def wavelet_filters(order: int = 2) -> dict:
         ``lowpass`` h(長さ 2N、和 √2)、``highpass`` g[n] = (−1)^n h[2N−1−n]、``order``、
         ``vanishing_moments`` = N(次数 N−1 までの多項式を詳細係数で消す)。order=1 は Haar。
     """
-    N = int(order)
+    N = require_int_param(order, "order", "wavelet_filters", minimum=1)
     if not 1 <= N <= 10:
         raise ValueError("wavelet_filters: order は 1〜10(それより上はスペクトル分解の丸めが効く)")
     P = np.array([_binom(N - 1 + k, k) for k in range(N)], dtype=np.float64)    # y^0 .. y^{N-1}
@@ -632,11 +643,14 @@ def dwt_transform(x, *, order: int = 2, levels: int = 1, axes=None) -> dict:
         'ad'・'da'・'dd')、``energy_in``・``energy_out``(Parseval で一致)、``order``・``levels``・``axes``。
         ``dwt_inverse`` に丸ごと渡すと元に戻る。
     """
+    if np.iscomplexobj(x):
+        raise ValueError("dwt_transform: x must be a real-valued array")
+    require_finite(x, "dwt_transform: x")
     a = np.asarray(x, dtype=np.float64)
     if a.ndim == 0 or a.size == 0 or not np.all(np.isfinite(a)):
         raise ValueError("dwt_transform: 有限値の 1 次元以上の配列")
     ax = tuple(range(a.ndim)) if axes is None else tuple(int(i) % a.ndim for i in np.atleast_1d(axes))
-    lv = int(levels)
+    lv = require_int_param(levels, "levels", "dwt_transform", minimum=1)
     if lv < 1:
         raise ValueError("dwt_transform: levels は 1 以上")
     for i in ax:

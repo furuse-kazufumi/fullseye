@@ -83,6 +83,7 @@ import math
 from typing import Any, Optional
 
 import numpy as np
+from backend_safe import require_int_param
 from scipy import ndimage
 
 __all__ = [
@@ -556,9 +557,7 @@ def blob_select_largest(labels: Any, count: int = 1) -> np.ndarray:
     物体数より多くても**あるだけ**返す(足りないことを例外にはしない ——
     「上位 3 個」を頼んで 2 個しか無いのは異常ではない)。
     """
-    c = int(count)
-    if c < 1:
-        raise ValueError(f"blob_select_largest: count must be >= 1, got {count!r}")
+    c = require_int_param(count, "count", "blob_select_largest", minimum=1)
     lab = _as_labels(labels, "blob_select_largest")
     counts = np.bincount(lab.ravel(), minlength=int(lab.max()) + 1)
     labels_present = np.flatnonzero(counts[1:]) + 1
@@ -592,7 +591,7 @@ def blob_region(labels: Any, index: int) -> np.ndarray:
     ``annotate_outline`` の輪郭描画にそのまま渡せる。
     """
     lab = _as_labels(labels, "blob_region")
-    i = int(index)
+    i = require_int_param(index, "index", "blob_region", minimum=1)
     n = int(lab.max())
     if i < 1 or i > n:
         raise ValueError(

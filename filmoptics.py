@@ -44,6 +44,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "multilayer_reflectance", "film_color", "film_thickness_fft", "film_thickness_fit", "film_thickness_map",
@@ -76,7 +77,8 @@ def _wavelengths(wavelengths_nm, wl_min_nm, wl_max_nm, n_points, op):
         if w.size > 1 and np.any(np.diff(w) <= 0.0):
             raise ValueError("%s: wavelengths_nm must be strictly increasing" % op)
         return w
-    lo, hi, n = float(wl_min_nm), float(wl_max_nm), int(n_points)
+    lo, hi = float(wl_min_nm), float(wl_max_nm)
+    n = require_int_param(n_points, "n_points", op, minimum=2)
     if not (math.isfinite(lo) and math.isfinite(hi)) or lo <= 0.0 or hi <= lo or n < 2:
         raise ValueError("%s: need 0 < wl_min_nm < wl_max_nm and n_points >= 2" % op)
     return np.linspace(lo, hi, n)
@@ -316,7 +318,8 @@ def film_color(film="SIO2", substrate="SI", thickness_min_nm=0.0, thickness_max_
     —— 色だけでは膜厚が一意に決まらない(:func:`film_thickness_map` の ``n_candidates``)。
     """
     op = "film_color"
-    lo, hi, n = float(thickness_min_nm), float(thickness_max_nm), int(n_points)
+    lo, hi = float(thickness_min_nm), float(thickness_max_nm)
+    n = require_int_param(n_points, "n_points", op, minimum=2)
     if not (math.isfinite(lo) and math.isfinite(hi)) or lo < 0.0 or hi <= lo or n < 2:
         raise ValueError("%s: need 0 <= thickness_min_nm < thickness_max_nm and n_points >= 2" % op)
     d = np.linspace(lo, hi, n)

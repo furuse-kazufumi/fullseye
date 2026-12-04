@@ -29,6 +29,7 @@ Reference (public): H. Hoppe, T. DeRose, T. Duchamp, J. McDonald, W. Stuetzle,
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 from scipy.spatial import cKDTree
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import minimum_spanning_tree, connected_components
@@ -49,6 +50,9 @@ _COHERENCE = 0.5
 
 def _as_points(points) -> np.ndarray:
     """入力を (N,3) の float 配列へ検証。fail-closed(形状不正/非有限は ValueError)。"""
+    if np.iscomplexobj(points):
+        raise ValueError("points must be real-valued")
+    require_finite(points, "normals_orient: points")
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError(f"points must be (N, 3), got shape {P.shape}")
@@ -90,6 +94,7 @@ def estimate_normals(points, k: int = 20) -> np.ndarray:
     Returns:
         (N,3) の単位法線(向き未定)。
     """
+    k = require_int_param(k, "k", "estimate_normals", minimum=1)
     P = _as_points(points)
     n = len(P)
     if n < k:
@@ -267,6 +272,7 @@ def estimate_oriented_normals(points, k: int = 20, seed_dir=None) -> np.ndarray:
     Returns:
         (N,3) の大域一貫・向き付き単位法線。
     """
+    k = require_int_param(k, "k", "estimate_oriented_normals", minimum=1)
     P = _as_points(points)
     if len(P) < k:
         raise ValueError(f"need at least k={k} points for normal estimation, got {len(P)}")

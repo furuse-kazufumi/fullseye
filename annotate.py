@@ -65,6 +65,7 @@ import math
 import warnings
 
 import numpy as np
+from backend_safe import require_finite, require_int_param, require_positive_finite
 
 import imagedraw
 import palette
@@ -149,6 +150,12 @@ def _prep(img):
 
     Raises ValueError: 次元・空・非有限。
     """
+    if np.iscomplexobj(img):
+        raise ValueError("img must be a real-valued array")
+    try:
+        require_finite(img, "annotate: img")
+    except ValueError as exc:
+        raise ValueError("annotate: img contains non-finite values") from exc
     a = np.array(img, dtype=np.float64)
     if a.ndim not in (2, 3):
         raise ValueError(f"img must be (H,W) or (H,W,C) (got: {a.shape})")
@@ -1622,6 +1629,12 @@ def _mask_weights(a, mask):
     :func:`overlay_mask` と :func:`annotate_invert` が同じ規則を使うための
     共有ヘルパ。片方だけ緩い、が起きないようにここ 1 か所に置く。
     """
+    if np.iscomplexobj(mask):
+        raise ValueError("annotate: mask must be a real-valued array")
+    try:
+        require_finite(mask, "annotate: mask")
+    except ValueError as exc:
+        raise ValueError("annotate: mask contains non-finite values") from exc
     m = np.asarray(mask)
     if m.shape != a.shape[:2]:
         raise ValueError(
@@ -1658,7 +1671,9 @@ def overlay_mask(img, mask, color="wrong", alpha=0.45, outline=0,
     """
     a = _prep(img)
     wgt = _mask_weights(a, mask)
-    if not (0.0 <= float(alpha) <= 1.0):
+    alpha = require_positive_finite(alpha, "alpha", "overlay_mask", allow_zero=True)
+    outline = require_int_param(outline, "outline", "overlay_mask", minimum=0)
+    if alpha > 1.0:
         raise ValueError(f"alpha must be within [0,1] (got: {alpha})")
     col = _channel_color(a, color, scheme)
     out = _blend(a, wgt, col, alpha)
@@ -3088,6 +3103,7 @@ def annotate_outline(img, mask, label=None, color="emphasis", width=1.5, alpha=1
         raise ValueError(f"mask shape {m.shape} does not match the image {a.shape[:2]} — "
                          "masks are indexed [row, col]")
     al = _num(alpha, "alpha", lo=0.0, hi=1.0)
+    fs = require_int_param(font_size, "font_size", "annotate_outline", minimum=1)
     w = _num(width, "width", lo=0.5)
     if layout is None:
         layout = annotate_outline_layout(m)
@@ -3097,7 +3113,7 @@ def annotate_outline(img, mask, label=None, color="emphasis", width=1.5, alpha=1
         ox, oy = _pt(label_offset, "label_offset")
         cx, cy = layout["centroid"]
         a = text_box(a, str(label), (cx + ox, cy + oy), color=color, anchor="cm", pad=3,
-                     font_size=font_size, min_font_size=min(9, int(font_size)), box_alpha=box_alpha, text_color=text_color,
+                     font_size=fs, min_font_size=min(9, fs), box_alpha=box_alpha, text_color=text_color,
                      font_path=font_path, scheme=scheme)
     return a
 
@@ -3524,9 +3540,11 @@ def annotate_invert_visibility(img, mask, mode="complement", alpha=1.0,
     True
     """
     a = _prep(img)
-    if not (0.0 <= float(alpha) <= 1.0):
+    bits = require_int_param(bits, "bits", "annotate_invert_visibility", minimum=1)
+    alpha = require_positive_finite(alpha, "alpha", "annotate_invert_visibility", allow_zero=True)
+    if alpha > 1.0:
         raise ValueError(f"alpha must be within [0,1] (got: {alpha})")
-    claim = _mask_weights(a, mask) * float(alpha)
+    claim = _mask_weights(a, mask) * alpha
     return _invert_report(a, _invert_blend(a, claim, mode, bits), claim)
 
 
@@ -3599,10 +3617,12 @@ def annotate_invert(img, mask, draw="fill", width=1.5, mode="complement", alpha=
     1.0
     """
     a = _prep(img)
+    bits = require_int_param(bits, "bits", "annotate_invert", minimum=1)
     wgt = _mask_weights(a, mask)
     if draw not in ("fill", "margin"):
         raise ValueError(f'draw must be "fill" or "margin" (got: {draw!r})')
-    if not (0.0 <= float(alpha) <= 1.0):
+    alpha = require_positive_finite(alpha, "alpha", "annotate_invert", allow_zero=True)
+    if alpha > 1.0:
         raise ValueError(f"alpha must be within [0,1] (got: {alpha})")
     if draw == "margin":
         from scipy import ndimage
@@ -3610,7 +3630,7 @@ def annotate_invert(img, mask, draw="fill", width=1.5, mode="complement", alpha=
         b = wgt > 0.5
         ring = ndimage.binary_dilation(b, iterations=n) ^ ndimage.binary_erosion(b, iterations=n)
         wgt = ring.astype(np.float64)
-    claim = wgt * float(alpha)
+    claim = wgt * alpha
     out = _invert_blend(a, claim, mode, bits)
     _invert_guard(_invert_report(a, out, claim), mode, min_contrast, on_invisible,
                   "annotate_invert")

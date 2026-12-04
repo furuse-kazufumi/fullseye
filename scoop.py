@@ -40,6 +40,7 @@ import math
 import warnings
 
 import numpy as np
+from backend_safe import require_int_param
 
 import granular as _G
 import pivops
@@ -161,10 +162,10 @@ def scoop_synth_side(a_px: float, h_px: float, *, fill: float = 1.0, heap_frac: 
     b = hf * a
     Hb = b * t
     p = _pos(pitch, "pitch")
-    ss = int(supersample)
-    if ss < 1:
-        raise ValueError("supersample must be >= 1")
-    m = int(margin_px)
+    ss = require_int_param(supersample, "supersample", "scoop_synth_side", minimum=1)
+    m = require_int_param(margin_px, "margin_px", "scoop_synth_side", minimum=0)
+    if seed is not None:
+        seed = require_int_param(seed, "seed", "scoop_synth_side", minimum=0)
     cols = int(math.ceil(2.0 * a)) + 2 * m
     rows = int(math.ceil(h + Hb)) + 2 * m
     axis = cols / 2.0

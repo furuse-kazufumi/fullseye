@@ -23,6 +23,7 @@ medial surface に、細い管は線状の骨格に潰れる——同じ抽出�
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_positive_finite
 from scipy.ndimage import convolve, distance_transform_edt, maximum_filter
 
 __all__ = [
@@ -45,13 +46,14 @@ def _as_binary_volume(vol, name="vol"):
     bool / 0-1 / 任意の数値配列を受け、非ゼロを前景とみなす。3D 以外・空配列・NaN/Inf 混入は
     fail-closed で ValueError。返り値は連続な bool 配列(以降のシフト/畳み込みが安全)。
     """
+    if np.iscomplexobj(vol):
+        raise ValueError(f"{name} must be real-valued")
+    require_finite(vol, name)
     arr = np.asarray(vol)
     if arr.ndim != 3:
         raise ValueError(f"{name} must be a 3D voxel array (got ndim={arr.ndim}, shape={arr.shape})")
     if arr.size == 0:
         raise ValueError(f"{name} is empty (shape={arr.shape})")
-    if np.issubdtype(arr.dtype, np.floating) and not np.all(np.isfinite(arr)):
-        raise ValueError(f"{name} contains NaN/Inf (pass a binary voxel array)")
     return np.ascontiguousarray(arr).astype(bool)
 
 
@@ -75,13 +77,12 @@ def distance_ridge(vol, min_radius=0.0):
         edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。
     """
     mask = _as_binary_volume(vol)
-    if float(min_radius) < 0.0:
-        raise ValueError(f"min_radius must be non-negative (got: {min_radius})")
+    min_radius = require_positive_finite(min_radius, "min_radius", "distance_ridge", allow_zero=True)
     edt = distance_transform_edt(mask).astype(np.float64)
     # 3x3x3 の最大値フィルタ(外側 = 背景 = 0)。自分自身を含むので edt >= local_max は
     # 「26 近傍で最大(タイ許容)」= 局所極大を意味する。
     local_max = maximum_filter(edt, size=3, mode="constant", cval=0.0)
-    ridge_mask = mask & (edt >= local_max) & (edt > float(min_radius))
+    ridge_mask = mask & (edt >= local_max) & (edt > min_radius)
     return ridge_mask, edt
 
 
