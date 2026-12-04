@@ -1042,12 +1042,25 @@ def _range_for_dtype(dt) -> tuple[float, float]:
     return (0.0, 1.0)                       # float: the 0..1 sensor convention
 
 
+def _validate_raw_image_array(a, name="image"):
+    """Reject non-real or non-finite raw pixels. / 生画像の実数・有限性を検証する。"""
+    if a.dtype.kind == "c":
+        raise FScriptError(
+            "%s must be a real numeric image; complex pixels need an explicit conversion"
+            % name)
+    if a.dtype.kind not in "biuf":
+        raise FScriptError("%s must have a real numeric dtype, got %s" % (name, a.dtype))
+    if a.dtype.kind == "f" and not np.isfinite(a).all():
+        raise FScriptError("%s contains non-finite values" % name)
+
+
 def _wrap_array_as_image(a) -> FImage:
     a = np.asarray(a)
     if a.ndim != 2:
         raise FScriptError("expected a 2-D image; call to_gray first (got %dD)" % a.ndim)
     if a.dtype == bool:
         raise FScriptError("a boolean array is a region, not an image")
+    _validate_raw_image_array(a)
     return FImage(a, value_range=_range_for_dtype(a.dtype))
 
 
@@ -1140,6 +1153,7 @@ def _b_rgb1_to_gray(env, img):
     if isinstance(img, FImage):
         return img
     raw = np.asarray(img)
+    _validate_raw_image_array(raw)
     # The range comes from the dtype, like every other seeded array (_range_for_dtype).
     # 2026-10-11: a uint8 colour frame became 0..255 grey labelled (0, 1), so
     # mean_gray read ~126 and threshold(G, 0.5, 1.0) selected every pixel.
