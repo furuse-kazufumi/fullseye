@@ -1892,7 +1892,7 @@ FS_API fs_status_t FS_CALL fs_find_ops_json_n(fs_runtime_t *runtime, const char 
     try {
         std::string query;
         if (!copy_text_span(query_json, query_json_bytes, true, &query)) {
-            set_error(runtime, "query_json is NULL with a non-zero byte length");
+            set_error(runtime, "query_json is NULL with a non-zero byte length or a text span is not valid UTF-8");
             return FS_E_INVALID_ARG;
         }
         RuntimeCall call(runtime);

@@ -966,6 +966,31 @@ def test_named_call_rejects_invalid_utf8_before_entering_python(abi):
     assert "valid UTF-8" in _error(lib, runtime)
 
 
+def test_find_ops_json_n_rejects_null_invalid_utf8_and_oversized_input(abi):
+    """The explicit-length search entry diagnoses all three invalid input forms."""
+    lib, runtime = abi
+
+    found = C.c_void_p()
+    found_bytes = C.c_size_t()
+    assert lib.fs_find_ops_json_n(runtime, None, 1,
+                                  C.byref(found), C.byref(found_bytes)) == FS_E_INVALID_ARG
+    assert not found.value and found_bytes.value == 0
+    assert "NULL with a non-zero byte length" in _error(lib, runtime)
+
+    bad = (C.c_ubyte * 1)(0xff)
+    assert lib.fs_find_ops_json_n(runtime, C.cast(bad, C.c_void_p), 1,
+                                  C.byref(found), C.byref(found_bytes)) == FS_E_INVALID_ARG
+    assert not found.value and found_bytes.value == 0
+    assert "valid UTF-8" in _error(lib, runtime)
+
+    too_large = (C.c_char * (1024 * 1024 + 1)).from_buffer_copy(
+        b" " * (1024 * 1024 + 1))
+    assert lib.fs_find_ops_json_n(runtime, too_large, 1024 * 1024 + 1,
+                                  C.byref(found), C.byref(found_bytes)) == FS_E_INVALID_ARG
+    assert not found.value and found_bytes.value == 0
+    assert "1 MiB C API byte limit" in _error(lib, runtime)
+
+
 def test_last_error_is_isolated_per_os_thread(abi):
     lib, runtime = abi
 
