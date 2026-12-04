@@ -39,6 +39,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `anomaly_region_overlap` は良品画素がないとき、未定義の FPR を 0.0 として返さず入力エラーにするようにした。
 - GUM の拡張区間は NaN/Inf の推定値や不正な境界を有効な区間として返さないようにした。
 - GUM の optional 列は不確かさ成分と同じ行数を要求し、dof・分布・値・べきの暗黙 broadcast を拒否するようにした。
+- スペクトル・特徴量・リサンプリング・FFT のサンプリング率/間隔は、負値・0・非有限値を計算前に拒否するようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。

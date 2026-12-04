@@ -26,6 +26,7 @@ import wave
 from functools import lru_cache
 
 import numpy as np
+from backend_safe import require_positive_finite
 
 __all__ = [
     "read_wav", "write_wav", "read_audio",
@@ -220,6 +221,7 @@ def spectrum(x, rate=1.0):
     amplitudes (they apply their own ``2/N`` internally) — do **not** apply the
     factor twice when comparing their output with this one.
     """
+    rate = require_positive_finite(rate, "rate", "spectrum")
     x = _require_finite(x)
     mag = np.abs(np.fft.rfft(x))
     freqs = np.fft.rfftfreq(len(x), d=1.0 / float(rate))
@@ -255,6 +257,7 @@ def spectrogram(x, rate=1.0, win=256, hop=None):
     """
     if (len(x) if isinstance(x, (list, tuple)) else np.asarray(x).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("spectrogram: x is empty — pass at least one element")
+    rate = require_positive_finite(rate, "rate", "spectrogram")
     x = _require_finite(x)
     win = _positive_int(win, "win")
     hop = max(1, win // 2) if hop is None else _positive_int(hop, "hop")
@@ -618,8 +621,10 @@ def point_spectrum(positions, extent=None, n_freq=2048, f_max=None,
 def resample(x, rate, new_rate):
     """Resample a signal to *new_rate* (Fourier method)."""
     from scipy.signal import resample as _rs
+    rate = require_positive_finite(rate, "rate", "resample")
+    new_rate = require_positive_finite(new_rate, "new_rate", "resample")
     x = _require_finite(x)
-    n = int(round(len(x) * float(new_rate) / float(rate)))
+    n = int(round(len(x) * new_rate / rate))
     return _rs(x, max(1, n)), new_rate
 
 
@@ -652,6 +657,7 @@ def signal_features(x, rate=1.0):
     """
     if (len(x) if isinstance(x, (list, tuple)) else np.asarray(x).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("signal_features: x is empty — pass at least one element")
+    rate = require_positive_finite(rate, "rate", "signal_features")
     x = _require_finite(x)
     if x.size == 0:
         return {k: 0.0 for k in ("rms", "peak", "crest_factor", "zcr",

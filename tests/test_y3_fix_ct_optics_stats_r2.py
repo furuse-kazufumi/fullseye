@@ -2,10 +2,12 @@ import numpy as np
 import pytest
 from scipy import stats
 
-import lighttransport
 import anomeval
+import dsp
+import lighttransport
 import photometric
 import pod
+import signal1d
 import spc
 import tomography
 import volgray
@@ -142,3 +144,16 @@ def test_gum_optional_columns_must_match_component_count():
     with pytest.raises(ValueError, match="optional column"):
         spc.gum_monte_carlo({**base, "power": np.array([1.0])},
                             n=1000, power="power")
+
+
+def test_sampling_rates_and_spacing_must_be_positive_finite():
+    with pytest.raises(ValueError, match="rate"):
+        dsp.spectrum([0.0, 1.0, 0.0, -1.0], -10.0)
+    with pytest.raises(ValueError, match="rate"):
+        dsp.spectrogram([0.0, 1.0, 0.0, -1.0], -10.0, win=2)
+    with pytest.raises(ValueError, match="rate"):
+        dsp.signal_features([0.0, 1.0, 0.0, -1.0], -10.0)
+    with pytest.raises(ValueError, match="sample_spacing"):
+        signal1d.fft_spectrum([0.0, 1.0, 0.0, -1.0], -0.5)
+    with pytest.raises(ValueError, match="new_rate"):
+        dsp.resample([0.0, 1.0], 10.0, -1.0)
