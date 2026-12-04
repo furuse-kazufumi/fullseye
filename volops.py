@@ -773,7 +773,7 @@ def volume_downsample(vol, factor, mode="mean"):
     vol : array_like, shape (D, H, W)
         Input volume (coerced to float64; NaN/Inf rejected).
     factor : int or (fz, fy, fx)
-        Block size per axis, each ``>= 1``. The output shape is
+        Block size per axis, each a finite integer-valued real ``>= 1``. The output shape is
         ``(D//fz, H//fy, W//fx)``; a trailing partial block that cannot fill a
         full factor is dropped (deterministic, no edge bias).
     mode : {'mean', 'max', 'stride'}
@@ -800,16 +800,23 @@ def volume_downsample(vol, factor, mode="mean"):
     _check_voxels(v, MAX_VOXELS, "volume_downsample", "MAX_VOXELS")
     if mode not in ("mean", "max", "stride"):
         raise ValueError("mode must be 'mean', 'max' or 'stride', got %r" % (mode,))
-    f = np.atleast_1d(np.asarray(factor))
-    if f.size == 1:
-        f = np.repeat(f, 3)
-    if f.size != 3:
+    try:
+        raw = np.atleast_1d(np.asarray(factor))
+    except (TypeError, ValueError):
+        raise ValueError("factor must contain finite real integer values, got %r" % (factor,)) from None
+    if raw.size == 1:
+        raw = np.repeat(raw, 3)
+    if raw.size != 3:
         raise ValueError("factor must be an int or a length-3 (fz, fy, fx), got %r"
                          % (factor,))
-    try:
-        fz, fy, fx = (int(x) for x in f)
-    except (TypeError, ValueError):
-        raise ValueError("factor components must be integers, got %r" % (factor,)) from None
+    if raw.dtype.kind == "b" or any(isinstance(x, (bool, np.bool_)) for x in raw.flat):
+        raise ValueError("factor components must be finite real integers, got %r" % (factor,))
+    if raw.dtype.kind not in "iuf":
+        raise ValueError("factor components must be finite real integers, got %r" % (factor,))
+    f = raw.astype(np.float64, copy=False)
+    if not np.isfinite(f).all() or np.any(f != np.floor(f)):
+        raise ValueError("factor components must be finite real integers, got %r" % (factor,))
+    fz, fy, fx = (int(x) for x in f)
     if min(fz, fy, fx) < 1:
         raise ValueError("factor components must be >= 1, got (%d, %d, %d)" % (fz, fy, fx))
     D, H, W = v.shape
