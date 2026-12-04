@@ -33,6 +33,10 @@ fullseye-studio             # 若已 pip install -e .，可用主控台腳本
 
 ---
 
+`QT_QPA_PLATFORM=offscreen` 只用於無畫面的啟動確認。該模式的檔案對話框可能無法操作；確認
+Save/Open 時請使用一般視窗，或改用 JSON/CLI/API。若 Qt 找不到字型目錄，Studio 會顯示一行
+`fullseye-studio: Qt font files are unavailable; using system fonts and continuing.`，改用系統字型繼續。
+
 ## 畫面配置（3 個面板）
 
 上方是**選單列**（File / Edit / View / Run / Help）與**品牌工具列**，下方是**狀態列**（滑鼠停留時的座標+像素值，`flash()` 的暫時訊息）。中央為左右分割的 3 個面板。

@@ -77,6 +77,15 @@ py -3.11 -m pip install -e .
 
 ---
 
+### पहली बार चलाने के नोट्स
+
+PowerShell में कई पंक्तियों के code को `first_run.py` में save करके `py -3.11 first_run.py` चलाएँ,
+या `@' ... '@ | python -` here-string इस्तेमाल करें। `uint8`/`uint16`/`bool` को default में float64
+`[0,1]` में बदलकर warning दी जाती है; validation के लिए `fullseye.apply(img, "gaussian",
+on_error="raise")` चलाएँ। `cannot read <path>` missing path, permission और unsupported format अलग
+बताता है; path/permission और PNG/JPEG/BMP/TIFF जाँचकर `fullseye doctor` चलाएँ। Wheel में
+`examples/quickstart.py` checkout-only scripts को छोड़कर API चरणों के बाद सफल होता है।
+
 ## 2. पहले एक अकेला operator चलाएँ (Python)
 
 ```python

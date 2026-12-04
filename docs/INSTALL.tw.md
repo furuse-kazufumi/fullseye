@@ -16,6 +16,16 @@ Fullseye 的 Python API 核心使用 **numpy + scipy**。標準的 `pip install 
 
 ---
 
+### 1.2.1 wheel 與標準相依套件（實測）
+
+本次建立的 `fullseye-1.2.1-py3-none-any.whl` 是 **50,287,281 bytes（47.96 MiB）**。
+標準安裝直接包含 `numpy`、`scipy`、`threadpoolctl`、`PySide6-Essentials`、`Pillow`、
+`scikit-image`、`imageio`、`imageio-ffmpeg`、`tifffile`、`soundfile`、`pygltflib`、`laspy`、
+`lazrs`、`pypcd4`、`openpyxl`、`pandas`、`trimesh`、`numpy-stl`、`mrcfile`、`pynrrd`、
+`nibabel`、`matplotlib`、`pyserial`、`pymodbus`、`zxing-cpp`、`paho-mqtt`、`asyncua`、`pybind11`。
+`all-cpu` 是明確的 CPU 集合；既有的 `all` 仍包含 Torch/Kornia/CuPy。實測 `all` 環境為
+**2.237 GiB（約 2.2 GiB）**。
+
 ## (a) 前提條件
 
 | 項目 | 需求 |

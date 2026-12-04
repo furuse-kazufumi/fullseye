@@ -29,6 +29,12 @@ fullseye-studio             # pip install -e . 済みなら、コンソールス
 
 起動すると 1320×860 のメインウィンドウが開きます（タイトル: Fullseye Studio）。`assets/fullseye.ico` があればウィンドウ/タスクバーアイコンとして付きます。初期状態では合成デモ画像（`demo_image`、エッジ・ブロブ・グラデーションを含む 256×256）が読み込まれています。
 
+`QT_QPA_PLATFORM=offscreen` は画面のない CI や端末で**起動確認をするためだけ**の設定です。
+offscreen では Qt のファイルダイアログを操作できないことがあるため、保存/読込の確認には
+通常の画面を使うか、JSON/CLI/API を使ってください。Qt がフォントディレクトリを見つけられない
+環境では、Studio が `fullseye-studio: Qt font files are unavailable; using system fonts and continuing.`
+という一行を出してシステムフォントで続行します。これは起動失敗ではありません。
+
 ---
 
 ## 画面構成（3 パネル）

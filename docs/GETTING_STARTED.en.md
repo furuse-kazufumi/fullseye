@@ -64,6 +64,22 @@ fullseye-studio                            # Studio starts after the standard in
 The list of extras and what each means is collected in [INSTALL.md](INSTALL.en.md). `gui` and `pil`
 are empty compatibility aliases for existing install commands.
 
+### Running code examples in Windows PowerShell
+
+Pasting a multi-line Python block directly into PowerShell can let the shell consume its quotes.
+Use one of these reliable forms:
+
+```powershell
+# Most reliable: save the example as first_run.py
+py -3.11 first_run.py
+
+# Or pipe a PowerShell here-string to Python's standard input
+@'
+import fullseye
+print(fullseye.op_names()[:3])
+'@ | python -
+```
+
 Developers working on Fullseye should clone the repository and use an editable install:
 
 ```powershell
@@ -113,6 +129,18 @@ print(n)                                       # e.g. 25.0
   GPU-kernel failures propagate as-is. **Sort mismatches are only partially checked** (e.g. passing
   an RGB `(H,W,3)` to a 2-D op is treated as a volume and does not raise even under `raise` —
   `docs/KNOWN_ISSUES.md` #32-4). `raise` is recommended for CI and validation.
+
+Integer-image handling is explicit:
+
+| Input | Default `on_error="fallback"` | Validation `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | convert to float64 `[0,1]`, continue, and record a warning/ledger event | refuse at the boundary; e.g. `fullseye.apply(img, "gaussian", on_error="raise")` |
+| float64 `[0,1]` | run unchanged | run unchanged |
+
+`examples/quickstart.py` runs its API stages first. A wheel does not contain the checkout-only
+`baseline.py` / `evolve.py` / `codegen.py` / `difftest.py`, so it prints
+`checkout-only stages skipped` and exits successfully after the API stages. A checkout runs all
+four stages.
 - **Multi-input ops** (`add_image` / `union2` etc., `tier == "nary"` in `list_ops()`) take their
   **inputs as a list**: `fullseye.apply([img1, img2], "add_image")`.
 - **Template matching** (`ncc_locate` / `shape_locate`) takes the image to search for via
@@ -254,7 +282,7 @@ stage, use `run_pipeline` (Python) above, or Studio.
 | `ModuleNotFoundError: No module named 'fullseye'` | run `pip install -e .`, or put the repo root on `PYTHONPATH` |
 | no `fullseye` / `fullseye-studio` command | console scripts are registered by `pip install -e .`. If not installed, use `py -3.11 imgevolve.py ...` / `py -3.11 studio.py` |
 | Studio won't start | broken standard dependency. `pip install --force-reinstall fullseye` |
-| `cannot read ...` in `apply` / `pipeline` | broken standard Pillow dependency, or a damaged image. Reinstall Fullseye, then inspect the image |
+| `cannot read ...` in `apply` / `pipeline` | the message distinguishes a missing path, permission failure, and unsupported/undecodable format. Check the path/current directory, permissions, and PNG/JPEG/BMP/TIFF (or another installed-reader format), then run `fullseye doctor` |
 | an extra backend's operator is "unknown" | that backend isn't installed. Add `.[skimage]` `.[wavelets]` `.[extra]`, etc. |
 
 For fuller troubleshooting see [INSTALL.md](INSTALL.en.md).

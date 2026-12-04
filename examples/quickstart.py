@@ -19,7 +19,9 @@ import ops  # noqa: E402
 import problems  # noqa: E402
 
 PY = sys.executable
-ROOT = Path(__file__).resolve().parents[1]
+EXAMPLES_DIR = Path(__file__).resolve().parent
+ROOT = EXAMPLES_DIR.parent
+CHECKOUT_STAGES = ("baseline.py", "evolve.py", "codegen.py", "difftest.py")
 
 
 def main() -> None:
@@ -53,19 +55,26 @@ def main() -> None:
     print(f"random genome scores {prob.score(g, data):.3f} {prob.unit} | pipeline: {ops.pipeline_str(g)}")
 
     # 6. drive evolve -> codegen -> difftest (writes into a scratch workdir)
+    # These four programs belong to a source checkout, not to the wheel's examples.
     wd = ROOT / "out" / "quickstart"
-    for argv in (["baseline.py", "--problem", "edge", "--workdir", str(wd), "--seed", "0"],
-                 # ★世代は 8(以前は 30)。見せるのは 4 段が通ることで、探索の質ではない。
-                 #   30 世代は進化だけで手元 147 秒、CI の py3.12/3.14 では例全体が 600 秒を超えた(2026-11-04)。
-                 ["evolve.py", "--problem", "edge", "--workdir", str(wd), "--gens", "8", "--seed", "0"],
-                 ["codegen.py", "--problem", "edge", "--workdir", str(wd)],
-                 ["difftest.py", "--problem", "edge", "--workdir", str(wd)]):
-        r = subprocess.run([PY, str(ROOT / argv[0]), *argv[1:]], cwd=str(ROOT), capture_output=True, text=True)
+    missing = [name for name in CHECKOUT_STAGES if not (ROOT / name).is_file()]
+    if missing:
+        print("\nquickstart: checkout-only stages skipped (not present beside examples): "
+              + ", ".join(missing))
+        print("PASS: registry/API stages completed; the wheel has no checkout-only evolution scripts.")
+        return
+
+    stage_args = (["baseline.py", "--problem", "edge", "--workdir", str(wd), "--seed", "0"],
+                  # ★世代は 8(以前は 30)。見せるのは 4 段が通ることで、探索の質ではない。
+                  #   30 世代は進化だけで手元 147 秒、CI の py3.12/3.14 では例全体が 600 秒を超えた(2026-11-04)。
+                  ["evolve.py", "--problem", "edge", "--workdir", str(wd), "--gens", "8", "--seed", "0"],
+                  ["codegen.py", "--problem", "edge", "--workdir", str(wd)],
+                  ["difftest.py", "--problem", "edge", "--workdir", str(wd)])
+    for argv in stage_args:
+        script = ROOT / argv[0]  # Resolve from this file, never from the caller's cwd.
+        r = subprocess.run([PY, str(script), *argv[1:]], cwd=str(ROOT), capture_output=True, text=True)
         print("  " + (r.stdout.strip().splitlines() or [""])[-1])
-        # **終了コードを見る。** 2026-09-02 まで見ておらず、4 段すべてが落ちても
-        # 空行を出して exit 0 になっていた —— この本には assert も参照テストも
-        # 無いので、壊れても誰にも分からない状態だった。「入門の 1 本目」が
-        # 黙って失敗するのは、壊れた op より質が悪い。
+        # **終了コードを見る。** 4 段すべてが落ちても空行を出して exit 0 にしない。
         if r.returncode != 0:
             tail = (r.stderr.strip().splitlines() or [""])[-1]
             raise SystemExit(

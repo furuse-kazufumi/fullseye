@@ -63,6 +63,14 @@ py -3.11 -m pip install -e .
 
 ---
 
+### 第一次运行提示
+
+在 PowerShell 中，把多行代码保存为 `first_run.py` 后运行 `py -3.11 first_run.py`，或使用
+`@' ... '@ | python -` here-string。`uint8`/`uint16`/`bool` 默认转换到 float64 `[0,1]` 并发出
+警告；验证时使用 `fullseye.apply(img, "gaussian", on_error="raise")`。`cannot read <path>`
+会区分路径不存在、权限和不支持的格式；检查路径/权限与 PNG/JPEG/BMP/TIFF，再运行
+`fullseye doctor`。Wheel 中的 `examples/quickstart.py` 会跳过 checkout 专用脚本，API 阶段仍成功结束。
+
 ## 2. 先运行 1 个算子（Python）
 
 ```python

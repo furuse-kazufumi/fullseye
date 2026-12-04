@@ -49,6 +49,22 @@ fullseye-studio                            # Studio は標準インストール�
 
 extras の一覧と意味は [INSTALL.md](INSTALL.md) にまとめてあります。`gui` と `pil` は既存の install 指定を壊さない空の互換別名です。
 
+### Windows PowerShell でコード例を実行する
+
+複数行の Python を PowerShell に直接貼ると、シェルが引用符を解釈してコードを壊すことがあります。
+次のどちらかを使ってください。
+
+```powershell
+# いちばん確実: 例を first_run.py として保存
+py -3.11 first_run.py
+
+# 保存したくない場合: here-string を Python の標準入力へ渡す
+@'
+import fullseye
+print(fullseye.op_names()[:3])
+'@ | python -
+```
+
 開発する人は、リポジトリを checkout して editable install を使います。
 
 ```powershell
@@ -83,6 +99,17 @@ print(n)                                       # 例: 25.0
 - `a`、`b` は各オペレータが持つ **2 つのつまみ（0.0〜1.0）**。意味はオペレータごとに異なります（半径・しきい値・σ など）。
 - 出力の型（sort）はオペレータで決まります: `image`（gray）/ `region`（二値）/ `feature`（スカラ float）/ `color`（RGB）/ `contour`（XLD）/ `volume`（3D）。
 - **失敗したらどうなるか**（2026-09-03〜）: 既定 `on_error="fallback"` では、op が内部で失敗しても型に合った無害な値（画像なら入力のコピー等）が返り、**同じ op につき 1 回だけ `FullseyeFallbackWarning`** が出ます。何が何回フォールバックしたかは `fullseye.fallbacks()` / `fullseye.fallback_counts()` で確認できます。`on_error="raise"` を渡す（または環境変数 `FULLSEYE_ON_ERROR=raise`）と **fail-closed** になり、op の本当の例外・dtype の契約違反（整数/bool 画像）・GPU カーネルの失敗がそのまま送出されます。**sort の不一致は部分的にしか検査されません**（例: RGB `(H,W,3)` を 2-D op に渡すと体積として処理され、`raise` でも例外になりません — `docs/KNOWN_ISSUES.md` #32-4）。CI や検証では `raise` を推奨します。
+
+整数画像の扱いは次の表のとおりです。
+
+| 入力 | 既定 `on_error="fallback"` | 検証時 `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | float64 `[0,1]` へ変換して続行し、警告と台帳に記録 | 入口で拒否。例: `fullseye.apply(img, "gaussian", on_error="raise")` |
+| float64 `[0,1]` | そのまま実行 | そのまま実行 |
+
+`examples/quickstart.py` は API の段を先に実行します。wheel には checkout 専用の
+`baseline.py` / `evolve.py` / `codegen.py` / `difftest.py` が無いため、その 4 段は
+`checkout-only stages skipped` と表示して成功終了します。checkout では同じ段を実行します。
 - **多入力 op**（`add_image` / `union2` など、`list_ops()` で `tier == "nary"`）は **入力をリストで**渡します: `fullseye.apply([img1, img2], "add_image")`。
 - **テンプレートマッチ**（`ncc_locate` / `shape_locate`）は `template=` で探す画像を渡します: `corr, row, col = fullseye.apply(img, "ncc_locate", template=patch)`（戻り値の row/col は一致位置の**中心**）。テンプレート無しでは no-match の `[0, 0, 0]` が返ります。
 
@@ -190,7 +217,7 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | `ModuleNotFoundError: No module named 'fullseye'` | `pip install -e .` を実行するか、リポジトリ直下を `PYTHONPATH` に通す |
 | `fullseye` / `fullseye-studio` コマンドが無い | コンソールスクリプトは `pip install -e .` で登録される。未インストールなら `py -3.11 imgevolve.py ...` / `py -3.11 studio.py` を使う |
 | Studio が起動しない | 標準依存の破損。`pip install --force-reinstall fullseye` |
-| `apply` / `pipeline` で `cannot read ...` | Pillow を含む標準依存の破損、または壊れた画像。`pip install --force-reinstall fullseye` の後に画像を確認 |
+| `apply` / `pipeline` で `cannot read ...` | 文面で「存在しない」「権限」「対応形式でない」を区別する。パス/カレントディレクトリ、読み取り権限、PNG/JPEG/BMP/TIFF 等の形式を確認し、最後に `fullseye doctor` |
 | 追加バックエンドのオペレータが「unknown」 | そのバックンドが未導入。`.[skimage]` `.[wavelets]` `.[extra]` などを足す |
 
 より詳しいトラブルシュートは [INSTALL.md](INSTALL.md) を参照してください。

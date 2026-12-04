@@ -19308,6 +19308,25 @@ Runs the GUI. On a machine without a display set QT_QPA_PLATFORM=offscreen
 """
 
 
+def _install_qt_message_handler(QtCore):
+    """Make the missing-font Qt warning useful and quiet / Qt のフォント警告を一行に整える。"""
+    state = {"missing_fonts": False}
+
+    def _handler(_mode, _context, message):
+        text = str(message)
+        if "QFontDatabase: Cannot find font directory" in text:
+            if not state["missing_fonts"]:
+                sys.stderr.write("fullseye-studio: Qt font files are unavailable; using system fonts and continuing.\n")
+                state["missing_fonts"] = True
+            return
+        if state["missing_fonts"] and text.strip() == "Note that Qt no longer ships fonts.":
+            return
+        sys.stderr.write(text + "\n")
+
+    QtCore.qInstallMessageHandler(_handler)
+    return _handler
+
+
 def main(argv=None) -> int:
     # ★2026-09-20(GenSpark 第 43 報 N154): `fullseye-studio --help` が表示の無い Linux で SIGABRT。QApplication
     #   を作る前に --help / --version を答え、表示が無ければ Qt を起こさず 1 文で止まる(abort は説明にならない)。
@@ -19390,6 +19409,8 @@ def main(argv=None) -> int:
     sys.excepthook = _hook
 
     try:
+        from PySide6 import QtCore
+        _install_qt_message_handler(QtCore)
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
         win, _ = build_window(start_mode="auto")   # 初回は設定に従う / honour the saved first-launch mode
         win.show()

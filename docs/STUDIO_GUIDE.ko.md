@@ -33,6 +33,11 @@ fullseye-studio             # pip install -e .가 되어 있다면 콘솔 스크
 
 ---
 
+`QT_QPA_PLATFORM=offscreen`은 화면이 없는 환경에서의 시작 확인 전용이다. 이 모드에서는 파일
+대화상자를 조작하지 못할 수 있으므로 Save/Open은 일반 화면이나 JSON/CLI/API로 확인한다. Qt가
+font directory를 찾지 못하면 Studio는 `fullseye-studio: Qt font files are unavailable; using system fonts and continuing.`
+한 줄을 내고 시스템 글꼴로 계속한다.
+
 ## 화면 구성 (3개 패널)
 
 상단에는 **메뉴 바**(File / Edit / View / Run / Help)와 **브랜드 툴바**, 하단에는 **상태 표시줄**(마우스를 올렸을 때의 좌표+픽셀 값, `flash()`의 일시적 메시지)이 있습니다. 중앙은 좌우로 나뉜 3개 패널입니다.

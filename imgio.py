@@ -931,8 +931,9 @@ def _load_via_fallback(path: str, color: bool):
         except Exception:
             f = None
     if f is None:
-        raise ValueError("cannot decode image: %s (no backend among opencv / raster / "
-                         "Pillow could read it)" % path)
+        raise ValueError("load: cannot decode image %s: unsupported or corrupt image format "
+                         "(tried OpenCV, raster and Pillow); supported formats include PNG, "
+                         "JPEG, BMP and TIFF. Check the file and run `fullseye doctor`." % path)
     return _as_gray_or_color(f, color)
 
 
@@ -964,7 +965,17 @@ def load(path: str, color: bool = False):
     if os.path.isdir(path):
         raise IsADirectoryError("load: %r is a directory, not an image file" % path)
     if not os.path.exists(path):
-        raise FileNotFoundError("load: no such image file: %r" % path)
+        raise FileNotFoundError("load: no such image file: %r; check the path and current directory, "
+                                "then run `fullseye doctor`" % path)
+    try:
+        with open(path, "rb") as fh:
+            fh.read(1)
+    except PermissionError as exc:
+        raise PermissionError("load: permission denied for %r; check file permissions and "
+                              "run `fullseye doctor`" % path) from exc
+    except OSError as exc:
+        raise OSError("load: cannot read %r (%s); check file permissions and run `fullseye doctor`"
+                      % (path, exc)) from exc
     _check_jpeg_complete(path)                  # before ANY backend touches it
     cv2 = _cv2()
     if cv2 is not None:

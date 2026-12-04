@@ -78,6 +78,16 @@ py -3.11 -m pip install -e .
 
 ---
 
+### Hinweise für den ersten Lauf
+
+In PowerShell mehrzeiligen Code als `first_run.py` speichern und mit `py -3.11 first_run.py` starten,
+oder einen Here-String mit `@' ... '@ | python -` an Python pipen. Bei `uint8`/`uint16`/`bool` wird
+standardmäßig nach float64 `[0,1]` umgewandelt und gewarnt; für die Prüfung `fullseye.apply(img,
+"gaussian", on_error="raise")` verwenden. `cannot read <path>` unterscheidet fehlenden Pfad,
+Berechtigung und nicht unterstütztes Format; Pfad, Rechte und PNG/JPEG/BMP/TIFF prüfen und danach
+`fullseye doctor` ausführen. Im Wheel überspringt `examples/quickstart.py` die checkout-only-Skripte
+und beendet die API-Phase erfolgreich.
+
 ## 2. Zunächst einen einzelnen Operator ausführen (Python)
 
 ```python

@@ -7,6 +7,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+### 初回利用者の停止点を解消（X4）
+
+- PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。
+- `examples/quickstart.py` は `__file__` から checkout 専用スクリプトを探し、wheel ではその段を理由つきでスキップして API 部分を成功終了する。CLI/API の `cannot read` も、存在しないパス・権限・形式不正を分けて次の手を示す。
+- Studio は Qt のフォントディレクトリ警告を「システムフォントで続行」と一行にまとめ、`uint8` の自動変換警告には `on_error='raise'` の完全な呼び出し例を含める。README / INSTALL / 入門 / Studio ガイドに 1.2.1 wheel と依存・`all-cpu` / `all` の実測容量、PowerShell の確実な実行方法を追記した。
+
 ## 1.2.1 — 2026-12-02
 
 1.2.1 は、Studio の Program 欄でエラーの文をその行の右側に出し、「?」(AI に聞く)を足した。C/C++ SDK は、

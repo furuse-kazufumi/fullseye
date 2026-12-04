@@ -16,6 +16,16 @@ Fullseye의 Python API 코어는 **numpy + scipy**로 동작합니다. 표준 `p
 
 ---
 
+### 1.2.1 wheel과 표준 의존성(측정값)
+
+직접 빌드한 `fullseye-1.2.1-py3-none-any.whl`은 **50,287,281 bytes(47.96 MiB)**였다.
+표준 설치에는 `numpy`, `scipy`, `threadpoolctl`, `PySide6-Essentials`, `Pillow`, `scikit-image`,
+`imageio`, `imageio-ffmpeg`, `tifffile`, `soundfile`, `pygltflib`, `laspy`, `lazrs`, `pypcd4`,
+`openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`, `matplotlib`,
+`pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua`, `pybind11`이 직접 들어간다.
+`all-cpu`는 명시적인 CPU 전용 모음이고, 기존 `all`은 Torch/Kornia/CuPy를 포함하는 의미를 유지한다.
+측정한 `all` 환경은 **2.237 GiB(약 2.2 GiB)**였다.
+
 ## (a) 전제 조건
 
 | 항목 | 요구 사항 |

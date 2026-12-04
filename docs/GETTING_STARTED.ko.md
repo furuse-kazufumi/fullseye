@@ -73,6 +73,15 @@ py -3.11 -m pip install -e .
 
 ---
 
+### 첫 실행 참고
+
+PowerShell의 여러 줄 코드는 `first_run.py`로 저장해 `py -3.11 first_run.py`로 실행하거나
+`@' ... '@ | python -` Here-string을 사용한다. `uint8`/`uint16`/`bool`은 기본적으로 float64
+`[0,1]`로 변환하고 경고하므로 검증 때는 `fullseye.apply(img, "gaussian", on_error="raise")`를
+사용한다. `cannot read <path>`는 경로 없음/권한/지원하지 않는 형식을 구분하므로 경로와 권한,
+PNG/JPEG/BMP/TIFF를 확인하고 `fullseye doctor`를 실행한다. Wheel의 `examples/quickstart.py`는
+checkout 전용 스크립트를 건너뛰고 API 단계 후 성공한다.
+
 ## 2. 먼저 연산자 1개를 실행해 본다 (Python)
 
 ```python

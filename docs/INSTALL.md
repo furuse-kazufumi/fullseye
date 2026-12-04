@@ -13,6 +13,21 @@ Fullseye（作業名 imgevolve）を、開発機から組み込み Linux まで�
 Fullseye の Python API の核は **numpy + scipy** で動きます。標準の `pip install fullseye` は Studio
 （PySide6-Essentials）と Pillow も導入し、重い画像処理バックエンドは optional のままです。追加バックエンドが無くても、そのバックエンド固有のオペレータだけが無効になります（graceful degradation）。
 
+### 1.2.1 wheel と標準依存（実測）
+
+今回作った `fullseye-1.2.1-py3-none-any.whl` は **50,287,281 bytes（47.96 MiB）**でした。
+標準インストールの直接依存は次のとおりです。
+
+`numpy`, `scipy`, `threadpoolctl`, `PySide6-Essentials`, `Pillow`, `scikit-image`, `imageio`,
+`imageio-ffmpeg`, `tifffile`, `soundfile`, `pygltflib`, `laspy`, `lazrs`, `pypcd4`, `openpyxl`,
+`pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`, `matplotlib`, `pyserial`,
+`pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua`, `pybind11`（必要な版は `pyproject.toml`）。
+
+`[all-cpu]` は CPU だけの明示的な集合です。既存の `[all]` は互換性のため意味を変えず、
+CUDA 用の `torch` / `kornia` / CuPy も含みます。`[all]` を入れた venv の容量は実測で
+**2,401,711,170 bytes（2.237 GiB、約 2.2 GiB）**でした。CUDA の無い PC では
+`py -3.11 -m pip install "fullseye[all-cpu]"` を選んでください。
+
 ---
 
 ## (a) 前提
@@ -198,7 +213,7 @@ python3.11 -m pip install -e .        # numpy + scipy のみ。GUI/torch/opencv 
 | `fullseye` / `fullseye-studio` コマンドが見つからない | コンソールスクリプト未登録 | `pip install -e .` を実行。未インストールなら `py -3.11 imgevolve.py` / `py -3.11 studio.py` |
 | Studio 起動時に PySide6 の ImportError | 標準依存の破損 | `pip install --force-reinstall fullseye` |
 | Linux で Studio 起動時に `ImportError: libEGL.so.1` など | Qt が使うシステムライブラリの不足(pip では入らない) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0`(`libxcb-cursor0` は画面に窓を出す xcb 起動に要る。CI は残りの 4 つで offscreen 起動を確かめている)。他のディストリでは対応するパッケージ |
-| `apply` / `pipeline` で `cannot read <path>` | Pillow を含む標準依存の破損、または壊れた画像 | `pip install --force-reinstall fullseye`。直らなければ画像を確認 |
+| `apply` / `pipeline` で `cannot read <path>` | メッセージで、存在しないパス・権限不足・対応形式でない/壊れた画像を区別 | パスとカレントディレクトリ、読み取り権限、PNG/JPEG/BMP/TIFF 等を確認し、`fullseye doctor` を実行 |
 | `read_image` / `write_image`（API）で cv2 の ImportError | これらは **OpenCV 専用** | `pip install -e ".[opencv]"`。Pillow で済ませたいなら `fullseye.load` / `fullseye.save` を使う |
 | `list_ops` に期待したオペレータが無い / `has` が unknown | 該当バックエンド未導入 | 対応する extras（`skimage`/`wavelets`/`extra` 等）を追加 |
 | GPU バッチ（`accel`/`bench`）が CPU で遅い | `torch` が CPU 版 | GPU では `--device cuda`。CPU では自明な pointwise は変換コストで不利（設計どおり） |
@@ -216,6 +231,13 @@ python3.11 -m pip install -e .        # numpy + scipy のみ。GUI/torch/opencv 
 
 numpy 配列を直接渡す `apply` / `run_pipeline` / `FullseyeEngine.run` は、**画像 I/O バックエンドを一切必要としません**（コアの numpy + scipy だけで動く）。
 
+### 整数画像の確認モード
+
+| 入力 | 既定 `on_error="fallback"` | 検証 `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | float64 `[0,1]` に変換して続行し、警告と台帳に記録 | 入口で拒否。`fullseye.apply(img, "gaussian", on_error="raise")` のように呼ぶ |
+| float64 `[0,1]` | そのまま実行 | そのまま実行 |
+
 ---
 
 ## 動作確認
@@ -225,5 +247,9 @@ py -3.11 imgevolve.py coverage        # honest な被覆数（979/2313 HALCON op
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```
+
+PyPI wheel の `coverage` は exit 0 で、詳細な章別集計に必要な checkout 専用の
+`data/halcon_operators.json` が無いことと、代わりに使える `fullseye ops` / `fullseye has` /
+`fullseye doctor` を表示します。詳細レポートが必要なときだけ checkout で実行してください。
 
 `fullseye.version()` は `0.1.0`、`op_names()` は 860 個のレジストリ・オペレータを返します(2026-09-03 時点)。

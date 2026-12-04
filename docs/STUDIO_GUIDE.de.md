@@ -41,6 +41,11 @@ es als Fenster-/Taskleistensymbol verwendet. Im Ausgangszustand ist bereits ein 
 
 ---
 
+`QT_QPA_PLATFORM=offscreen` dient nur dem Starttest ohne Bildschirm. Dateidialoge können dort nicht
+bedienbar sein; für Save/Open bitte ein normales Fenster oder JSON/CLI/API verwenden. Wenn Qt sein
+Font-Verzeichnis nicht findet, meldet Studio einmal `fullseye-studio: Qt font files are unavailable;
+using system fonts and continuing.` und fährt mit Systemschriften fort.
+
 ## Bildschirmaufbau (3 Bereiche)
 
 Oben befinden sich die **Menüleiste** (File / Edit / View / Run / Help) und eine **Marken-Werkzeugleiste**, unten
