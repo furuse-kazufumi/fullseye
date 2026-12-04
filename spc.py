@@ -62,6 +62,7 @@ rule forbids any product or company name):
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param
 
 #: The largest measurement series / matrix we coerce, before float64 promotion.
 MAX_SPC_POINTS = 1 << 22
@@ -514,6 +515,18 @@ def _cols(table, op: str, needed: tuple[str, ...]) -> dict[str, np.ndarray]:
     if not n:
         raise ValueError("%s: the table is empty" % op)
     return out
+
+
+def _component_col(table, op: str, name: str, n: int) -> np.ndarray:
+    """GUM の optional 列を読み、成分ごとに 1 行あることを要求する。
+
+    Read an optional GUM column and require one row per uncertainty component.
+    """
+    col = _cols(table, op, (name,))[name]
+    if col.size != n:
+        raise ValueError("%s: optional column %r has %d rows but the uncertainty budget "
+                         "has %d components" % (op, name, col.size, n))
+    return col
 
 
 def _numeric(a: np.ndarray, col: str, op: str) -> np.ndarray:
@@ -1200,8 +1213,7 @@ def gum_expanded(table, u="u", sensitivity="sensitivity", dof="dof", level=0.95,
     """
     op = "gum_expanded"
     base = gum_propagate(table, u=u, sensitivity=sensitivity, correlation=correlation)
-    c = _cols(table, op, (dof,))
-    nu = np.asarray(c[dof], dtype=np.float64)
+    nu = np.asarray(_component_col(table, op, dof, base["u"].size), dtype=np.float64)
     # ★ NaN は ``nu <= 0`` をすり抜け、下の isfinite で「無限大」扱いになっていた
     #   (dof=[4, nan] で nu_eff 16 = 自由度を水増しし k を小さく)。欠測は拒否する。
     if np.isnan(nu).any():
@@ -1440,13 +1452,10 @@ def gum_monte_carlo(table, u="u", sensitivity="sensitivity", n=200_000, seed=0,
     op = "gum_monte_carlo"
     uu, cc = _uncertainty_terms(table, op, u, sensitivity)
     m = uu.size
-    n = int(n)
-    if n < 1000:
-        raise ValueError("%s: n must be at least 1000 to make a coverage interval "
-                         "meaningful, got %d" % (op, n))
+    n = require_int_param(n, "n", op, minimum=1000)
     kinds = ["normal"] * m
     if distribution is not None:
-        col = _cols(table, op, (distribution,))[distribution]
+        col = _component_col(table, op, distribution, m)
         kinds = [str(k).lower() for k in col]
         known = set(_GUM_DIVISOR) | {"normal"}
         bad = sorted({k for k in kinds if k not in known})
@@ -1455,10 +1464,10 @@ def gum_monte_carlo(table, u="u", sensitivity="sensitivity", n=200_000, seed=0,
 
     xs = np.zeros(m, dtype=np.float64)
     if value is not None:
-        xs = _numeric(_cols(table, op, (value,))[value], value, op)
+        xs = _numeric(_component_col(table, op, value, m), value, op)
     ps = np.ones(m, dtype=np.float64)
     if power is not None:
-        ps = _numeric(_cols(table, op, (power,))[power], power, op)
+        ps = _numeric(_component_col(table, op, power, m), power, op)
         if (ps <= 0).any() or not np.allclose(ps, np.round(ps)):
             raise ValueError("%s: power must be a positive whole number per component "
                              "(fractional powers of a negative sample are undefined)" % op)

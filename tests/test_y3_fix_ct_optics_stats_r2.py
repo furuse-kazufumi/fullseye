@@ -126,3 +126,19 @@ def test_gum_expanded_rejects_nonfinite_estimate(estimate):
 
     with pytest.raises(ValueError, match="estimate"):
         spc.gum_expanded(table, estimate=estimate)
+
+
+def test_gum_optional_columns_must_match_component_count():
+    base = {"u": np.array([1.0, 2.0]), "sensitivity": np.array([1.0, 1.0])}
+
+    with pytest.raises(ValueError, match="optional column"):
+        spc.gum_expanded({**base, "dof": np.array([4.0])})
+    with pytest.raises(ValueError, match="optional column"):
+        spc.gum_monte_carlo({**base, "distribution": np.array(["normal"])},
+                            n=1000, distribution="distribution")
+    with pytest.raises(ValueError, match="optional column"):
+        spc.gum_monte_carlo({**base, "value": np.array([10.0])},
+                            n=1000, value="value")
+    with pytest.raises(ValueError, match="optional column"):
+        spc.gum_monte_carlo({**base, "power": np.array([1.0])},
+                            n=1000, power="power")
