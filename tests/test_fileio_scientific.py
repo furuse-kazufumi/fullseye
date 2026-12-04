@@ -275,6 +275,15 @@ def test_nifti_4d_time_pixdim_roundtrip():
     assert meta["time_unit"] == "s"
 
 
+def test_nifti_rejects_affine_outside_float32_header_range():
+    affine = np.eye(4, dtype=np.float64)
+    affine[0, 3] = 1.0e40
+    with pytest.raises(ValueError, match="float32"):
+        fileio.nifti_write(np.zeros((1, 1, 1), dtype=np.float32),
+                           meta={"affine": affine, "spatial_unit": "mm"},
+                           compressed=False)
+
+
 def test_nifti_corrupt_input_is_rejected_by_name():
     data = np.arange(24, dtype=np.int16).reshape(2, 3, 4)
     meta = {"affine": np.eye(4), "spatial_unit": "mm"}

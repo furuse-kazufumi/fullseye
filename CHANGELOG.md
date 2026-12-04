@@ -32,6 +32,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - LAS の GPS time と RGB 属性に NaN/Inf が含まれる場合、属性をそのまま返さず入力エラーにするようにした。
 - headerless raw volume の shape に小数を指定したとき、切り捨てず明確な入力エラーにするようにした。
 - レンズ処方の SURF 番号など整数欄に小数を指定したとき、切り捨てず入力エラーとして知らせるようにした。
+- NIfTI-1 の float32 header に表現できない affine 値を渡したとき、OverflowError ではなく要素を示す入力エラーにするようにした。
 ### 導入・CLI・Studio の案内
 
 - PyPI wheel の `fullseye coverage` は checkout 専用の HALCON 詳細表が無くても exit 0 で、できないことと `fullseye ops` / `fullseye has` / `fullseye doctor` を案内するようにした。
