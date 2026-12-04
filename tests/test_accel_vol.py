@@ -31,6 +31,14 @@ def _vols(n=2, s=32, seed=0):
 
 
 @skip
+def test_threshold_keeps_cpu_boundary_values():
+    volume = np.array([[[0.50000001]]], dtype=np.float64)
+    expected = np.asarray(ops.RT["vol_threshold"](volume.copy(), 0.5, 0.4))
+    actual = V.run_batch_vol("vol_threshold_g", [volume], 0.5, 0.4, "cpu")[0]
+    assert np.array_equal(actual, expected)
+
+
+@skip
 @pytest.mark.parametrize("name", list(V.VOL_ACCEL))
 def test_parity_interior(name):
     core = V.VOL_ACCEL[name][1]
