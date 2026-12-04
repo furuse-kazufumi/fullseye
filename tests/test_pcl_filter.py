@@ -94,6 +94,22 @@ def test_radius_bad_arg():
         F.radius_outlier_removal(np.zeros((5, 3)), radius=0.0)
 
 
+@pytest.mark.parametrize("fn, kwargs", [
+    (F.statistical_outlier_removal, {"k": 2, "std_ratio": np.nan}),
+    (F.radius_outlier_removal, {"radius": np.nan, "min_neighbors": 1}),
+])
+def test_outlier_parameters_reject_nonfinite(fn, kwargs):
+    with pytest.raises(ValueError, match="finite"):
+        fn(np.zeros((6, 3)), **kwargs)
+
+
+def test_statistical_filter_rejects_nonfinite_small_cloud():
+    points = np.zeros((2, 3))
+    points[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        F.statistical_outlier_removal(points, k=2)
+
+
 # --------------------------------------------------------------------------- #
 # 3. voxel_grid_downsample                                                    #
 # --------------------------------------------------------------------------- #

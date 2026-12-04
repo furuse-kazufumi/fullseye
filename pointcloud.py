@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from backend_safe import require_positive_finite
+
 __all__ = ["estimate_normals", "voxel_downsample",
            "remove_statistical_outliers", "remove_radius_outliers", "fpfh"]
 
@@ -111,13 +113,17 @@ def remove_statistical_outliers(points, k: int = 16, std_ratio: float = 2.0):
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
+    if not np.isfinite(P).all():
+        raise ValueError("points must contain only finite values")
     n = P.shape[0]
+    ratio = require_positive_finite(std_ratio, "std_ratio", "remove_statistical_outliers",
+                                    allow_zero=True)
     if n < 3:
         return P.copy(), np.ones(n, bool)
     kk = int(min(max(1, k), n - 1))
     d, _ = cKDTree(P).query(P, k=kk + 1)          # +1: the first neighbour is self (d=0)
     mean_d = d[:, 1:].mean(axis=1)
-    thr = float(mean_d.mean() + float(std_ratio) * mean_d.std())
+    thr = float(mean_d.mean() + ratio * mean_d.std())
     keep = mean_d <= thr
     return P[keep], keep
 
@@ -131,12 +137,13 @@ def remove_radius_outliers(points, radius: float, min_neighbors: int = 4):
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
-    if float(radius) <= 0.0:
-        raise ValueError("radius must be > 0, got %r" % (radius,))
+    if not np.isfinite(P).all():
+        raise ValueError("points must contain only finite values")
+    radius_value = require_positive_finite(radius, "radius", "remove_radius_outliers")
     n = P.shape[0]
     if n == 0:
         return P.copy(), np.ones(0, bool)
-    counts = cKDTree(P).query_ball_point(P, r=float(radius), return_length=True)
+    counts = cKDTree(P).query_ball_point(P, r=radius_value, return_length=True)
     keep = (np.asarray(counts) - 1) >= int(min_neighbors)   # -1 excludes the point itself
     return P[keep], keep
 

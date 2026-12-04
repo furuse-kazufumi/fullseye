@@ -116,6 +116,22 @@ def test_radius_outlier_removal_drops_isolated():
         pc.remove_radius_outliers(P, radius=0.0)
 
 
+@pytest.mark.parametrize("fn, kwargs", [
+    (pc.remove_statistical_outliers, {"k": 2, "std_ratio": np.nan}),
+    (pc.remove_radius_outliers, {"radius": np.nan, "min_neighbors": 1}),
+])
+def test_pointcloud_outlier_parameters_reject_nonfinite(fn, kwargs):
+    with pytest.raises(ValueError, match="finite"):
+        fn(np.zeros((6, 3)), **kwargs)
+
+
+def test_pointcloud_statistical_filter_rejects_nonfinite_small_cloud():
+    points = np.zeros((2, 3))
+    points[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        pc.remove_statistical_outliers(points, k=2)
+
+
 def test_fpfh_shape_and_discriminative():
     xs, ys = np.meshgrid(np.linspace(-1, 1, 16), np.linspace(-1, 1, 16))
     # a saddle: local geometry varies across the surface, so descriptors must differ

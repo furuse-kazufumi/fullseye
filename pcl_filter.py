@@ -18,6 +18,7 @@ from __future__ import annotations
 import numpy as np
 
 import accel_seam
+from backend_safe import require_positive_finite
 
 __all__ = [
     "statistical_outlier_removal",
@@ -79,6 +80,8 @@ def statistical_outlier_removal(points, k: int = 16, std_ratio: float = 2.0,
     from scipy.spatial import cKDTree
 
     P = _as_points(points)
+    ratio = require_positive_finite(std_ratio, "std_ratio", "statistical_outlier_removal",
+                                    allow_zero=True)
     n = P.shape[0]
     if n < 3:
         return P.copy(), np.ones(n, dtype=bool)
@@ -98,7 +101,7 @@ def statistical_outlier_removal(points, k: int = 16, std_ratio: float = 2.0,
             stop = min(start + block, n)
             dist, _ = tree.query(P[start:stop], k=kk + 1)
             mean_d[start:stop] = dist[:, 1:].mean(axis=1)
-    thr = float(mean_d.mean() + float(std_ratio) * mean_d.std())
+    thr = float(mean_d.mean() + ratio * mean_d.std())
     keep = mean_d <= thr
     return P[keep], keep
 
@@ -136,13 +139,12 @@ def radius_outlier_removal(points, radius: float, min_neighbors: int = 8):
     from scipy.spatial import cKDTree
 
     P = _as_points(points)
-    if float(radius) <= 0.0:
-        raise ValueError("radius must be > 0, got %r" % (radius,))
+    radius_value = require_positive_finite(radius, "radius", "radius_outlier_removal")
     n = P.shape[0]
     if n == 0:
         return P.copy(), np.ones(0, dtype=bool)
 
-    counts = cKDTree(P).query_ball_point(P, r=float(radius), return_length=True)
+    counts = cKDTree(P).query_ball_point(P, r=radius_value, return_length=True)
     # -1 で自分自身を数えない。
     keep = (np.asarray(counts, dtype=np.int64) - 1) >= int(min_neighbors)
     return P[keep], keep
