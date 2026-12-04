@@ -49,6 +49,8 @@ Notes
 -----
 点数 < 3 では統計が立たないため、全点を残す(graceful)。
 
+非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
+
 空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
 
 ## 背景知識ガイド(この op の手前にある物理・規約)

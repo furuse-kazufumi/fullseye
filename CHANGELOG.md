@@ -25,6 +25,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 壊れた CSV 列対応の保存値を無視し、台帳 op の読み込みを続けます。
 - Watch のタイムアウトや停止不能時も、式が変更した環境変数と作業フォルダを復元します。
 - Program の先頭空行を含む選択実行で、エラー行をエディタの行番号どおりに表示します。
+- 数値境界値: `radial_periodogram`・点群フィルタ・セグメンテーション分類は NaN/±inf を明確なエラーで拒否し、`learn_ndim_norm` は1サンプルの共分散も拒否するようにした。
 
 ## 1.2.1 — 2026-12-02
 

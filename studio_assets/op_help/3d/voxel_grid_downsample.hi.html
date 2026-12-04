@@ -5,18 +5,19 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>voxel_size भुजा वाले grid से point cloud को पतला करता है, हर cell को 1 centroid point में समेटता है (deterministic)।</p>
-<p>space को <code style="color:#22d3bf">voxel_size</code> भुजा वाले cube cells में बाँटता है, और एक ही cell में गिरे points को उनके centroid के 1 point से दर्शाता है। density की असमानता को बराबर करने और downstream (ICP, features) की गणना को points की संख्या से सीमित करने का standard तरीका। output का क्रम voxel coordinates के lexicographic क्रम में तय है (एक ही input पर हमेशा एक ही output = deterministic)।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>空間を一辺 <code style="color:#22d3bf">voxel_size</code> の立方体セルに区切り、同じセルに落ちた点をその重心 1 点で代表させる。密度ムラを均し、下流(ICP・特徴量)の計算量を点数で抑える標準手法。出力順はボクセル座標の辞書順で固定(同じ入力なら常に同じ出力=決定論的)。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
 <p>points : array_like, shape (N, 3)</p>
-<p>input point cloud।</p>
+<p>入力点群。</p>
 <p>voxel_size : float</p>
-<p>cell की भुजा (&gt; 0)। जितनी बड़ी, उतना ज़्यादा thinning।</p>
+<p>セルの一辺(&gt; 0)。大きいほど強く間引く。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>ndarray, shape (M, 3)</p>
-<p>हर भरे हुए cell का centroid (M &lt;= N)। सभी input के axis-aligned bounding box के अंदर रहते हैं।</p>
+<p>各占有セルの重心(M &lt;= N)。すべて入力の軸並行 bounding box 内に収まる。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
-<p><code style="color:#22d3bf">voxel_size &lt;= 0</code> पर ValueError। खाली input पर खाली (0,3) लौटाया जाता है (graceful)। centroid cell के points का औसत है, इसलिए वह हमेशा input points के convex hull (और इसलिए bbox) के अंदर होता है।</p>
-<p>खाली इनपुट (<code style="color:#22d3bf">points</code> में 0 तत्व) पर खाली परिणाम लौटता है (कारण: पॉइंट क्लाउड का विरलन, आउटलायर हटाना और ड्रॉपआउट खाली परिणाम दे सकते हैं; खाली क्लाउड एक वैध मान है और शृंखला का अगला चरण उस पर नहीं रुकना चाहिए)।</p>
+<p><code style="color:#22d3bf">voxel_size &lt;= 0</code> は ValueError。空入力は空 (0,3) を返す(graceful)。重心はセル内の点の平均なので、必ず入力点の凸包(ゆえに bbox)内に入る。非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise <code style="color:#22d3bf">ValueError</code> before voxel keys or centroids are computed.</p>
+<p>空の入力(<code style="color:#22d3bf">points</code> が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">पृष्ठभूमि guides (इस op के पीछे की physics और conventions)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:depth_sensors">depth_sensors</a> — Depth sensors — ranging के सिद्धांत, असली devices के आँकड़े, dropouts कैसे दिखते हैं</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

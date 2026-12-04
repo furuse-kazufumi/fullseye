@@ -172,6 +172,35 @@ def test_learn_ndim_norm_model_contract():
     assert np.allclose(m2["mean"], m["mean"])                              # 背景は前景の推定を変えない
 
 
+def test_learn_ndim_norm_rejects_nonfinite_and_single_sample_inputs():
+    """共分散を作れない入力は NaN モデルにせず、理由のある ValueError にする。"""
+    X = np.arange(12, dtype=float).reshape(4, 3)
+    bad = X.copy()
+    bad[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        S.learn_ndim_norm(bad)
+    with pytest.raises(ValueError, match="at least 2 samples"):
+        S.learn_ndim_norm(X[:1])
+    with pytest.raises(ValueError, match="finite"):
+        S.learn_ndim_norm(X, features_bg=np.array([[np.nan, 0.0, 1.0]]))
+
+
+def test_segmentation_classifier_family_rejects_nonfinite_features():
+    """4 本の関連分類 op は NaN を受け取って黙って判定しない。"""
+    a = np.zeros((8, 8), dtype=float)
+    b = np.ones((8, 8), dtype=float)
+    bad = a.copy()
+    bad[0, 0] = np.nan
+    ref = np.ones((8, 8), dtype=bool)
+    with pytest.raises(ValueError, match="finite"):
+        S.class_2dim_sup(bad, b, ref)
+    model = S.learn_ndim_norm(np.arange(40, dtype=float).reshape(20, 2))
+    with pytest.raises(ValueError, match="finite"):
+        S.class_ndim_norm([bad, b], model)
+    with pytest.raises(ValueError, match="finite"):
+        S.class_2dim_unsup(bad, b, n_clusters=2)
+
+
 def test_class_ndim_norm_roundtrip_is_the_mahalanobis_ellipsoid():
     """学習した正規分布の等高線(マハラノビス距離 = thresh)で内外が決まる(定理の門)。"""
     rng = _rng()

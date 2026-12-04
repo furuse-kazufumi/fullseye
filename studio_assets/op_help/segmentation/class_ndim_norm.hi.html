@@ -6,6 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: हाँ (allow-list का mechanical GPU path, CuPy)। <code style="color:#22d3bf">device=&quot;auto&quot;</code> मापे गए आकार (4,194,304 pixel) और उससे बड़े पर GPU चुनता है</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>ND feature image को सीखी गई normal distribution class से classify करता है (Mahalanobis दूरी &lt; thresh) (class_ndim_norm)। feature_images: (H,W,D) या D 2D image।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>NaN/±inf は <code style="color:#22d3bf">ValueError</code> で拒否する。Feature images must be finite before Mahalanobis distances are evaluated.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">halcon_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

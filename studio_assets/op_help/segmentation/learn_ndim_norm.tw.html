@@ -6,6 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>從特徵向量集合學習常態分布類別(平均與共變異數)(learn_ndim_norm)。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>前景は有限値の2サンプル以上、背景(指定時)も有限値を要求する。1サンプルの共分散は定義できないため <code style="color:#22d3bf">ValueError</code> とする。The foreground needs at least two finite samples; non-finite input or a non-finite model fails closed with <code style="color:#22d3bf">ValueError</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">halcon_segmentation 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

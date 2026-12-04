@@ -7,6 +7,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>ND 特徴画像を学習済み正規分布クラスで分類(Mahalanobis 距離 &lt; thresh)(class_ndim_norm)。</p>
 <p>feature_images: (H,W,D) or D 枚の 2D。</p>
+<p>NaN/±inf は <code style="color:#22d3bf">ValueError</code> で拒否する。Feature images must be finite before Mahalanobis distances are evaluated.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">halcon_segmentation ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

@@ -5,7 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(許可清單中的機械式 GPU 路徑,CuPy)。<code style="color:#22d3bf">device=&quot;auto&quot;</code> 在實測尺寸(4,194,304 像素)以上選擇 GPU</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>將網格上高度場 (H, W) 的週期圖沿徑向平均：<code style="color:#22d3bf">{&quot;f&quot;, &quot;power&quot;, &quot;count&quot;}</code>(f 單位為 週期/m)。</p>
-<p>是平均值而非環上的積分(積分會多乘一個 f,使斜率改變)。不含 DC。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>平均であって環の積分ではない(積分すると f を 1 つ掛けた傾きになる)。DC は除く。NaN/±inf を含む場は <code style="color:#22d3bf">ValueError</code> で拒否する(fail-closed)。Non-finite fields are rejected with <code style="color:#22d3bf">ValueError</code> so one bad sample cannot contaminate every power bin.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
