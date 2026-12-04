@@ -7,6 +7,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.2（案）
 
+- トップページから PoC の事例を見られるようにしました。ViEW2026 のページは発表の時点で凍結し、その後の事例は別の一覧に載せます。
 - MCP pipeline の resource-limit 失敗時に、中間ハンドルを残したり既存の live handle を追い出したりしないようにしました。
 - MCP task 作成で入力ハンドルの保存に失敗した場合、TaskStore に未公開の task や試行状態を残さないようにしました。
 - MCP score の type-gate 拒否では、採点前に task 入力を再保存して別の live handle を追い出さないようにしました。

@@ -62,6 +62,7 @@ _INDEX_RE = re.compile(r"^INDEX(\.[a-z]{2})?\.md$")
 
 #: 生成ブロックのマーカー。**外したら索引が腐る**ので存在も確かめる。
 MARKERS = ["<!-- ops-index:start -->", "<!-- ops-index:end -->",
+           "<!-- poc-cases:start -->", "<!-- poc-cases:end -->",
            "<!-- poc-index:start -->", "<!-- poc-index:end -->",
            "<!-- docmap:start -->", "<!-- docmap:end -->"]
 

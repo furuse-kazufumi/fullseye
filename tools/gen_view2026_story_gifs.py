@@ -36,6 +36,11 @@ import numpy as np
 from PIL import Image, ImageSequence
 
 try:
+    from tools.poc_collection import validate_view_roster
+except ModuleNotFoundError:  # ``py tools/gen_view2026_story_gifs.py``
+    from poc_collection import validate_view_roster  # type: ignore[no-redef]
+
+try:
     from tools.gen_view2026_thumbs import (
         DOCS as THUMB_DOCS,
         SIZE as THUMB_SIZE,
@@ -581,6 +586,9 @@ def _english_rows(pid: str, cover: str, figures: list[dict], folder: Path, capti
 
 def main() -> int:
     data = _json(EXHIBITS)
+    bad_roster = validate_view_roster(data)
+    if bad_roster:
+        raise SystemExit("ViEW2026 roster validation failed: " + "; ".join(bad_roster))
     all_rows = {e["id"]: e for e in data["all"]}
     cap_rows = {x["id"]: x for x in _json(CAPTIONS)["exhibits"]}
     excluded_anim3d = {e["id"] for e in data["exhibits"] if e.get("category") == "anim3d"}

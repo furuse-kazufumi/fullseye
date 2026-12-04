@@ -101,6 +101,7 @@ CHAIN = [
     (["tools/gen_mcp_data.py"], "fullseye/data operator search, cards, and probe metadata"),
     (["tools/gen_c_api_ops.py"], "C SDK の型閉包 op 台帳(JSON + help)"),
     (["tools/gen_view2026_pages.py"], "docs/view2026/**/{index,more}.md(論文の QR の行き先、正本は exhibits.json)"),
+    (["tools/gen_poc_pages.py"], "docs/pocs/{index,en/index}.md(ViEW2026 後 PoC の別一覧、正本は docs/pocs/exhibits.json)"),
     # gen_maturity の後(maturity.json を読む)、索引の後(docs/OP_INDEX.json と照合する)。
     # README*.md は gen_docs_index_ops も書くが、マーカーが別なので互いの中身には触れない
     # (ORDER_EXEMPT)。
@@ -221,6 +222,7 @@ OUTPUTS = {
                                      "docs/_includes/ask/*.html", "docs/assets/img/ask.svg",
                                      # ops/ の下のページ(op の索引・ヘルプ・ガイド)が読み込む欄のスクリプトと様式
                                      "docs/assets/ask/*"],
+    "tools/gen_poc_pages.py": ["docs/pocs/index.md", "docs/pocs/*/index.md"],
     "tools/gen_trust_block.py": ["README.md", "docs/README.md", "docs/README.*.md",
                                  "docs/OP_COUNT_HISTORY.md"],
     "tools/gen_examples3d_doc.py": ["docs/EXAMPLES_3D.md"],
@@ -341,6 +343,7 @@ READS = {
         "docs/AI_RAG_GUIDE.md", "docs/AI_RAG_GUIDE.*.md", "docs/RECIPE_COVERAGE.md",
         "docs/view2026/index.md", "docs/view2026/*/index.md",
         "docs/view2026/more.md", "docs/view2026/*/more.md",
+        "docs/pocs/index.md", "docs/pocs/*/index.md",
         "docs/perf/pipeline_routes.md",                 # 題だけ(ORDER_EXEMPT)
         "docs/MCP.md"],                                 # 題だけ(ORDER_EXEMPT、2026-11-05)
     # op ノートの GPU 欄・索引の gpu 欄は gpu_route(規則表の許可リストの道と場面の台帳)から書く
@@ -808,6 +811,7 @@ EXCLUDED = {
 #: だから**釣れたものは全部ここに名前と理由を書いて外す**(印は緩めない)。
 _OUT_REASON = "出力は out/(gitignore)で、コミット物を書かない。"
 NOT_A_GENERATOR = {
+    "tools/poc_collection_pages.py": "共有ページ部品。生成器から呼ばれる同期・描画関数だけを持ち、単体ではリポジトリの生成物を書かない。",
     # ---- 2026-11-10: CI の道具(PR のテストの選択・依存の版の比較・全数の失敗の記録)。CI の作業場にだけ書く ----
     "tools/installer_e2e.py": ("配布 wheel を使い捨ての CI 作業場で検査する道具。venv・ログ・"
                                  "メニュー・台帳は --workdir の外部一時領域だけに作り、"
