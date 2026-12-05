@@ -12,10 +12,11 @@ per-frame facade ops with stateful stages and reports what it did.
 
 Contract
 --------
-* A *frame* is ``(H, W)`` gray or ``(H, W, C)`` colour. All live stateful ops
-  except :class:`OpticalFlowStream` process colour channel-wise; optical flow
-  deliberately remains gray-only. The
-  first frame fixes the shape and dtype; a later frame with another shape or
+* A *frame* is normally gray ``(H, W)``. The ring and channel-wise live stateful
+  ops also accept colour ``(H, W, C)`` frames. :class:`OpticalFlowStream` is
+  deliberately gray-only; :class:`Deflicker` uses one gain shared by all
+  channels, and :class:`SceneCutDetection` builds one histogram over all
+  channels. The first frame fixes the shape and dtype; a later frame with another shape or
   dtype is **refused** (``ValueError``) — a dropped or resized frame silently
   poisoning a temporal window is exactly the failure a stream must not hide.
 * Frames may be float64 ``[0, 1]`` (the library contract) **or** ``uint8`` /
@@ -303,7 +304,9 @@ class _RingOp(StatefulOp):
 
 
 class TemporalMedianWindow(_RingOp):
-    """Per-channel median of the last *window* frames (causal) → ``(H, W[, C])`` float64.
+    """Per-channel median of gray or colour frames over the last *window* (causal).
+
+    The output is float64 with shape ``(H, W)`` or ``(H, W, C)``.
 
     Integer frames are medianed as integers (exact; the median of a uint8 window
     is a representable value or the mean of two) and scaled once at the end.
@@ -319,7 +322,9 @@ class TemporalMedianWindow(_RingOp):
 
 
 class MovingAverageWindow(_RingOp):
-    """Per-channel mean of the last *window* frames (causal) → ``(H, W[, C])`` float64.
+    """Per-channel mean of gray or colour frames over the last *window* (causal).
+
+    The output is float64 with shape ``(H, W)`` or ``(H, W, C)``.
 
     Causal counterpart of :func:`videops.moving_average` (which is centred and
     edge-replicated); the two agree only in the interior of a clip.
@@ -333,7 +338,9 @@ class MovingAverageWindow(_RingOp):
 
 
 class BackgroundSubtractionWindow(_RingOp):
-    """Per-channel foreground mask → 0/1 float64 with shape ``(H, W[, C])``.
+    """Per-channel foreground mask for gray or colour frames → float64 ``(H, W[, C])``.
+
+    The mask is ``|frame − median(last window)| > threshold`` and contains 0/1.
 
     The background is the causal window median (this frame included, as in
     :func:`videops.background_subtraction` where the median includes every
@@ -358,7 +365,10 @@ class BackgroundSubtractionWindow(_RingOp):
 
 
 class FrameDifference(StatefulOp):
-    """Per-channel ``|frame − previous frame|`` → ``(H, W[, C])`` float64.
+    """Per-channel ``|frame − previous frame|`` for gray or colour frames.
+
+    The float64 output has shape ``(H, W)`` or ``(H, W, C)``; it is zeros for the
+    first frame.
 
     Keeps exactly one frame of state (in the frame's dtype). Integer frames use
     an exact integer absolute difference.
@@ -387,7 +397,10 @@ class FrameDifference(StatefulOp):
 
 
 class ExponentialBackground(StatefulOp):
-    """Per-channel recursive background → float64 with shape ``(H, W[, C])``.
+    """Per-channel recursive background for gray or colour frames.
+
+    The float64 output has shape ``(H, W)`` or ``(H, W, C)`` and updates as
+    ``bg ← (1−α)·bg + α·frame``.
 
     The classic O(1)-memory background model (one float64 image of state, no
     window). ``foreground()`` gives ``|frame − bg| > threshold`` for the last
@@ -422,7 +435,10 @@ class ExponentialBackground(StatefulOp):
 
 
 class RunningStats(StatefulOp):
-    """Per-channel Welford mean/variance → ``{"mean", "std", "n"}`` arrays of ``(H, W[, C])``.
+    """Per-channel Welford mean/variance for gray or colour frames.
+
+    The result is ``{"mean", "std", "n"}`` with arrays of ``(H, W)`` or
+    ``(H, W, C)``.
 
     Two float64 images of state regardless of how long the stream is; the
     result after T frames equals ``video.mean(0)`` / ``video.std(0)`` (population
@@ -453,7 +469,9 @@ class RunningStats(StatefulOp):
 
 
 class OpticalFlowStream(StatefulOp):
-    """Dense flow for gray ``(H, W)`` frames → speed ``(H, W)`` float64.
+    """Dense flow between the previous and current gray ``(H, W)`` frames.
+
+    The speed output is float64 with shape ``(H, W)``.
 
     Uses :func:`flow.optical_flow_lk` (pyramidal Lucas–Kanade; keyword arguments
     are passed through). Zeros for the first frame. ``last_flow`` holds the
@@ -490,7 +508,10 @@ class OpticalFlowStream(StatefulOp):
 
 
 class MotionHistoryImage(StatefulOp):
-    """Per-channel Motion History Image → ``(H, W[, C])`` float64 in ``[0, 1]``.
+    """Per-channel Motion History Image (Bobick & Davis 2001).
+
+    It accepts gray or colour frames and returns float64 ``(H, W)`` or
+    ``(H, W, C)`` in ``[0, 1]``.
 
     Where motion happens now the image is set to 1; elsewhere it decays linearly
     by ``1/tau`` per frame, so a bright-to-dark gradient records *where* motion
@@ -529,7 +550,10 @@ class MotionHistoryImage(StatefulOp):
 
 
 class ThreeFrameDifference(StatefulOp):
-    """Per-channel three-frame difference mask → 0/1 float64 ``(H, W[, C])``.
+    """Per-channel three-frame difference mask (Collins et al., VSAM 2000).
+
+    Gray or colour input produces a 0/1 float64 mask of shape ``(H, W)`` or
+    ``(H, W, C)``.
 
     ``(|f_t − f_{t−1}| > threshold) AND (|f_t − f_{t−2}| > threshold)`` — both
     differences are taken **against the current frame** (Collins' form). The AND
@@ -570,7 +594,10 @@ class ThreeFrameDifference(StatefulOp):
 
 
 class RunningGaussianForeground(StatefulOp):
-    """Per-channel adaptive Gaussian foreground → 0/1 ``(H, W[, C])``.
+    """Per-channel adaptive Gaussian foreground (Wren *Pfinder* 1997).
+
+    Gray or colour input produces a 0/1 float64 mask of shape ``(H, W)`` or
+    ``(H, W, C)``.
 
     Each pixel keeps a running mean and variance. A pixel is foreground when it
     is more than ``k`` standard deviations from its mean
@@ -620,7 +647,9 @@ class RunningGaussianForeground(StatefulOp):
 
 
 class TemporalBilateral(_RingOp):
-    """Per-channel causal temporal bilateral denoise → ``(H, W[, C])`` float64.
+    """Per-channel causal temporal bilateral denoise for gray or colour frames.
+
+    The float64 output has shape ``(H, W)`` or ``(H, W, C)``.
 
     A per-pixel weighted average of the recent frames where the weight of frame
     ``i`` is a Gaussian in *time* (older frames count less, ``sigma_t`` in frames)
@@ -655,7 +684,10 @@ class TemporalBilateral(_RingOp):
 
 
 class Deflicker(StatefulOp):
-    """Luminance deflicker using one all-channel mean → ``(H, W[, C])`` float64.
+    """Luminance deflicker using one all-channel mean and shared gain.
+
+    Gray or colour input produces float64 ``(H, W)`` or ``(H, W, C)`` output;
+    colour channels receive the same multiplier.
 
     Old film, auto-exposure hunting and mains-frequency lighting make a clip's
     overall brightness pump frame to frame. Each frame is multiplied by
@@ -689,7 +721,9 @@ class Deflicker(StatefulOp):
 
 
 class SceneCutDetection(StatefulOp):
-    """Shot-boundary detection from one histogram over all channels → a result dict.
+    """Shot detection from one histogram over all channels → ``{"distance", "cut"}``.
+
+    The result is a table-style dict for gray or colour frames.
 
     Each frame's intensity histogram (``bins`` bins over ``[0, 1]``, area-normalised)
     is compared to the previous frame's with the chi-square distance
@@ -784,12 +818,16 @@ class VideoPipeline:
 
     def reset(self) -> None:
         """Reset every stateful stage and the counters."""
-        for kind, _, _, _, obj in self._stages:
-            if kind == "state":
-                obj.reset()
+        self._reset_state_stages()
         self.frames = 0
         self._t[:] = 0.0
         self._shape = None
+
+    def _reset_state_stages(self) -> None:
+        """Reset all stateful stages without changing pipeline counters."""
+        for kind, _, _, _, obj in self._stages:
+            if kind == "state":
+                obj.reset()
 
     # -- execution --------------------------------------------------------- #
     def _record(self, name, exc):
@@ -833,9 +871,13 @@ class VideoPipeline:
                 self._t[i] += time.perf_counter() - t0
         except Exception:
             if first:
+                self._reset_state_stages()
                 self._shape = None
             raise
-        if first and not failed:
+        if first and failed:
+            self._reset_state_stages()
+            self._shape = None
+        elif first:
             self._shape = a.shape
         self.frames += 1
         return x

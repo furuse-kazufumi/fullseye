@@ -510,10 +510,13 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
     *frames* is any iterable of gray ``(H, W)`` or RGB ``(H, W, 3)`` arrays, each
     float ``[0, 1]`` or already uint8. Every frame must have the same spatial
     ``(H, W)`` shape; a mismatch raises ``ValueError`` with the frame index and
-    both shapes before that frame is encoded. RGBA ``(H, W, 4)`` is rejected with
-    a ``ValueError``; composite it onto a background such as white first. mp4
-    needs even width/height (H.264): odd dimensions are padded by one pixel
-    (edge-replicated) so encoding never fails silently.
+    both shapes before that frame is encoded. GIF may mix gray and RGB frames
+    of that spatial size (gray is expanded to RGB without losing pixels).
+    RGBA ``(H, W, 4)`` is rejected with a ``ValueError``; composite it onto a
+    background such as white first. mp4 needs even width/height (H.264): odd
+    dimensions are padded by one pixel (edge-replicated) after the spatial
+    check. A mid-stream mp4 error may leave a partial file, as with other
+    encoding errors.
 
     **Every frame is kept.** Pillow's GIF writer normally merges a frame that is
     pixel-identical to its predecessor into it, which silently collapses a held

@@ -42,11 +42,32 @@ def test_write_video_rejects_rgba_for_both_encoders(tmp_path, suffix):
         video.write_video(tmp_path / ("rgba" + suffix), [rgba], verify=False)
 
 
-@pytest.mark.parametrize("suffix", [".gif", ".mp4"])
-def test_write_video_rejects_ragged_spatial_shapes(tmp_path, suffix):
-    frames = [np.zeros((2, 2), dtype=np.float64), np.ones((3, 3), dtype=np.float64)]
-    with pytest.raises(ValueError, match=r"frame 1.*\(3, 3\).*frame 0.*\(2, 2\)"):
-        video.write_video(tmp_path / ("ragged" + suffix), frames, verify=False)
+def test_gif_rejects_all_ragged_spatial_orders_before_creating_file(tmp_path):
+    cases = [
+        ("small_then_large", (2, 2), (3, 3)),
+        ("large_then_small", (3, 3), (2, 2)),
+        ("width_plus_one", (3, 3), (3, 4)),
+    ]
+    for name, first_shape, second_shape in cases:
+        path = tmp_path / (name + ".gif")
+        frames = [np.zeros(first_shape, dtype=np.float64), np.ones(second_shape, dtype=np.float64)]
+        with pytest.raises(ValueError, match=r"frame 1.*\(.*\).*frame 0.*\(.*\)"):
+            video.write_video(path, frames, verify=False)
+        assert not path.exists()
+
+
+def test_mp4_rejects_ragged_shapes_before_odd_padding(tmp_path):
+    for name, first_shape, second_shape in (
+        ("odd_padding_would_hide", (3, 3), (4, 4)),
+        ("large_then_small", (4, 4), (3, 3)),
+    ):
+        path = tmp_path / (name + ".mp4")
+        frames = [np.zeros(first_shape, dtype=np.float64), np.ones(second_shape, dtype=np.float64)]
+        try:
+            with pytest.raises(ValueError, match=r"frame 1.*\(.*\).*frame 0.*\(.*\)"):
+                video.write_video(path, frames, verify=False)
+        except RuntimeError as exc:
+            pytest.skip("mp4 encoder unavailable: %s" % exc)
 
 
 def test_coerce_gray_from_rgb_uses_luma():
@@ -225,6 +246,19 @@ def test_color_read_roundtrip(tmp_path):
     video.write_video(p, rgb, fps=10)
     back = video.read_frames(p, gray=False)
     assert back.shape == (5, 16, 20, 3)
+
+
+@pytest.mark.parametrize("rgb_first", [False, True])
+def test_gif_gray_rgb_mixture_roundtrips_without_pixel_loss(tmp_path, rgb_first):
+    gray = np.array([[0, 85, 170], [255, 0, 85]], dtype=np.uint8)
+    rgb = np.stack([gray, np.roll(gray, 1, axis=1), np.flipud(gray)], axis=-1)
+    frames = [gray, rgb] if not rgb_first else [rgb, gray]
+    path = tmp_path / ("mixed_rgb_first_%s.gif" % rgb_first)
+    video.write_video(path, frames, fps=10)
+    back = video.read_frames(path, gray=False, dtype="uint8")
+    expected = np.stack([np.repeat(f[..., None], 3, axis=-1) if f.ndim == 2 else f for f in frames])
+    assert np.array_equal(back, expected)
+    assert np.abs(back.astype(np.int16) - expected.astype(np.int16)).max() == 0
 
 
 def test_probe_keys(tmp_path):

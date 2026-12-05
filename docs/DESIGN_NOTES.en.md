@@ -3498,7 +3498,7 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `tests/test_videostream.py`
 
-- **L415** — ★Collins (VSAM 2000): **both are relative to the current frame**. Until 2026-09-05 this test expected the consecutive pair |f[t-1]-f[t-2]|, freezing an implementation bug as the spec (always all-zero for a uniform object moving at constant velocity -- the regression test below).
+- **L461** — ★Collins (VSAM 2000): **both are relative to the current frame**. Until 2026-09-05 this test expected the consecutive pair |f[t-1]-f[t-2]|, freezing an implementation bug as the spec (always all-zero for a uniform object moving at constant velocity -- the regression test below).
 
 ## `tests/test_volops.py`
 
