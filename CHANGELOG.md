@@ -12,6 +12,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 3-D refinement and scene-flow pyramid paths now fail closed on singleton axes and impossible downsampling levels.
 - QEM mesh decimation now rejects link-condition, duplicate-face, and open-boundary pinch collapses before commit.
 - MIP projection and 2-D matching now reject ambiguous volume dimensions while preserving RGB channel-wise projections.
+- 短い辺の等方リメッシュで、閉曲面を重複面と体積 0 の平面へ潰す縮約を事前に拒否する回帰検査を追加しました。
 
 ## 1.2.2 — 2026-12-05
 
