@@ -484,6 +484,7 @@ def build_panel(parent, hooks):
             kind_box.setItemText(i, tr(lbl))
         b_close.setText("✕"); b_close.setToolTip(tr("Close the project folder"))
         tree.setToolTip(tr("The project folder. Double-click a file to open it; right-click for more"))
+        _retranslate_tree()
         _title()
     parent.retranslate = retranslate
 
@@ -548,6 +549,46 @@ def build_panel(parent, hooks):
                 it.setData(want, UR + 4)
             it.setToolTip(tip)
         return it
+
+    def _retranslate_item(it, depth):
+        """Update translated tree text/tooltips without replacing the model item.
+
+        言語切替は表示だけを更新し、model item は置き換えない / A language switch
+        changes presentation only; keeping the item preserves selection and current index.
+        """
+        path = it.data(UR)
+        if not path or path == PLACEHOLDER:
+            return
+        is_dir = bool(it.data(UR + 2))
+        if is_dir:
+            name = os.path.basename(os.path.normpath(path))
+            it.setText(folder_display(name, tr) if depth == 0 else name)
+            if it.data(UR + 3):
+                it.setToolTip(tr("A link: shown, but not followed (the tree stays inside the project folder)"))
+            elif depth == 0 and name in STANDARD_FOLDER_NAMES:
+                it.setToolTip(tr("Standard folder (images / pipelines / programs / params / results)"))
+        else:
+            name = os.path.basename(path)
+            it.setText(name + "  ⚠" if it.data(UR + 4) else name)
+            tip = kind_tip(it.data(UR + 1))
+            want = it.data(UR + 4)
+            if want:
+                tip = (tr("The content is a %s but it sits in %s/. Move it to %s/?")
+                       % (tr(label_for(it.data(UR + 1))), top_folder(S["root"], path), want)) + "\n" + tip
+            it.setToolTip(tip)
+        for row in range(it.rowCount()):
+            child = it.child(row)
+            if child is not None:
+                _retranslate_item(child, depth + 1)
+
+    def _retranslate_tree():
+        """表示文字列だけを更新し、project tree model は作り直さない。
+
+        Update visible strings only; never rebuild the project tree model.
+        """
+        root = model.invisibleRootItem()
+        for row in range(root.rowCount()):
+            _retranslate_item(root.child(row), 0)
 
     def _populate(parent_item, path, depth):
         rows = list_dir(path, S["kind"], S["query"], H["image_exts"])
