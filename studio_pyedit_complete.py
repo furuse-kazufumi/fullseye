@@ -866,6 +866,29 @@ class FallbackProvider:
             k for k in self.namespace() if _isinst(k, str) and not k.startswith("_") and k in self.prelude)
 
     # ---- 補完 ----
+    @staticmethod
+    def _in_fstring_expression(tokens, text: str, col: int) -> bool:
+        """Return whether the cursor is in an unfinished f-string expression.
+
+        ``scan_line_detail`` marks replacement-field delimiters and format
+        separators as ``interp``.  Track those delimiters instead of treating
+        every unfinished f-string as a string: text after a format ``:`` is
+        still a literal, except for a nested replacement field.
+        """
+        fields = []
+        for start, _end, category in tokens:
+            if start >= col or category != "interp":
+                continue
+            token = text[start:_end]
+            if token == "{":
+                fields.append(False)                       # expression, not format text
+            elif token == "}":
+                if fields:
+                    fields.pop()
+            elif token == ":" and fields:
+                fields[-1] = True
+        return bool(fields) and not fields[-1]
+
     def complete(self, text: str, line: int, col: int) -> list:
         lines = split_lines(text)
         if not (0 <= line < len(lines)):
@@ -878,7 +901,8 @@ class FallbackProvider:
         # コメントの中は出さない
         if toks and toks[-1][2] == "comment" and toks[-1][1] >= len(before):
             return []
-        if open_str is not None:
+        if open_str is not None and not (
+                open_str[2] and self._in_fstring_expression(toks, before, len(before))):
             return self._complete_string(lines, line, col, before, open_str)
         m = _IMPORT_LINE.match(before)
         if m:

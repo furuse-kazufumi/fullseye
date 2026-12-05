@@ -491,6 +491,21 @@ def test_complete_after_triple_quote_is_string():
     assert at_end(p, 'x = """\ngaus') == []
 
 
+def test_complete_inside_unfinished_f_string_replacement_fields():
+    p = provider()
+    assert "gaussian" in names(at_end(p, 'f"{gaus'))
+    assert "gaussian" in names(at_end(p, 'rf"{gaus'))
+    assert "gaussian" in names(at_end(p, "F'{gaus"))
+    assert "gaussian" in names(at_end(p, 'f"""{gaus'))
+    assert "gaussian" in names(at_end(p, 'f"{x!r:{gaus'))
+
+    # Literal text, escaped braces, and a format specification are not Python
+    # expressions and must not fall through to name completion.
+    assert at_end(p, 'f"gaus') == []
+    assert at_end(p, 'f"{{gaus') == []
+    assert at_end(p, 'f"{x!r:gaus') == []
+
+
 def test_complete_works_without_jedi(no_optional):
     p = provider(ns={"np": np}, use_jedi=True)          # jedi を要求しても無ければ自前だけ
     assert not comp.jedi_available()
