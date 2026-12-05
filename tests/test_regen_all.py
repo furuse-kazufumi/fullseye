@@ -161,6 +161,11 @@ def test_the_order_gate_catches_the_old_order():
         ("tools/gen_docs_index_ops.py", "tools/gen_recipe_coverage.py"),
         # 索引はレシピの型を OP_GRAPH で検査する(2026-11-03 に READS へ足した実測の読み)。
         ("tools/gen_recipe_index.py", "tools/gen_op_facets.py"),
+        # 2026-12-05: 配布用データの型名を OP_GRAPH の別名表(sort_aliases)で正規化するので、
+        # gen_mcp_data と gen_recipe_retrieval_report は OP_GRAPH を読む。旧順では gen_op_facets が後ろにある。
+        # The package data normalises sort names with OP_GRAPH's alias table, so these stages read OP_GRAPH.
+        ("tools/gen_mcp_data.py", "tools/gen_op_facets.py"),
+        ("tools/gen_recipe_retrieval_report.py", "tools/gen_op_facets.py"),
         # 2026-11-13: plan が入力の中身を読まない op(MCP_INPUT_INDEPENDENT)を経路から外す実測の読み。
         ("tools/gen_rag_benchmark_report.py", "tools/gen_mcp_input_independent.py"),
         # pyproject.toml はこれらの後段でも実測で読む。旧順では gen_doc_counts が後ろで
@@ -201,6 +206,17 @@ def test_the_literature_counts_stage_must_follow_the_notes_it_counts():
     bad = RA.order_violations(order)
     assert bad
     assert any(r == "tools/gen_literature_counts.py" and w == "tools/opdocs.py" for r, _rp, w, _wp in bad), bad
+
+
+def test_package_data_stage_must_follow_the_op_graph_facets_stage():
+    """配布用データが古い OP_GRAPH の別名表を使わない順序を壊して確かめる。"""
+    order = _chain_order()
+    assert "tools/gen_op_facets.py" in order
+    order.remove("tools/gen_op_facets.py")
+    order.insert(order.index("tools/type_connectivity.py") + 1, "tools/gen_op_facets.py")
+    bad = RA.order_violations(order)
+    assert ("tools/gen_mcp_data.py", "fullseye/data/OP_GRAPH.json",
+            "tools/gen_op_facets.py", "fullseye/data/OP_GRAPH.json") in bad
 
 
 def test_exemptions_are_not_a_blanket():
