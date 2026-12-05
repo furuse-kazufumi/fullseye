@@ -61,8 +61,8 @@ def test_python_mode_insert_writes_executable_assignment(tmp_path, monkeypatch):
         text = win._program["edit"].toPlainText()
         assert "img = gaussian(img, 0.5)" in text
         assert model.stages == []
-        assert "Python mode: write the op as a statement" in win._op_param.text()
-        assert "Python mode: write the op as a statement" in win.statusBar().currentMessage()
+        assert "Inserted `img = gaussian(img, 0.5)` on line" in win._op_param.text()
+        assert "Press F5 to run it." in win.statusBar().currentMessage()
     finally:
         _close(win)
 

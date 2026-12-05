@@ -2072,6 +2072,7 @@ class PyModeController(QtCore.QObject):
             path = OPEN_HOOK(self.win, self.tr("Open Python program"), start)
             if not path:
                 return False
+            self.ctx.get("remember_dialog_path", lambda _k, _p: None)("python", path)
         if not self._confirm_unsaved(self.tr("Open Python program")):
             return False
         try:
@@ -2081,8 +2082,8 @@ class PyModeController(QtCore.QObject):
                 raise OSError("the file is larger than 4 MB")
             text = raw.decode("utf-8-sig")
         except (OSError, UnicodeDecodeError) as e:
-            self.ctx.get("report_error", lambda t, x: self.flash(str(x)))(self.tr("Could not open file"),
-                                                                           "%s\n\n%s" % (path, e))
+            self.ctx.get("report_error", lambda t, x, **_kw: self.flash(str(x)))(
+                self.tr("Could not open Python file"), e, open_path=path, file_kind="python")
             return False
         if origin is None:
             root = self.ctx.get("project_root", lambda: None)()
@@ -2148,6 +2149,7 @@ class PyModeController(QtCore.QObject):
                     self.tr("%s already exists. Saving replaces it; the old file cannot be brought back.")
                     % os.path.basename(path), self.tr("Overwrite the file")):
                 return False
+        self.ctx.get("remember_dialog_path", lambda _k, _p: None)("python", path)
         return self._write(path)
 
     def _write(self, path) -> bool:
@@ -2155,8 +2157,8 @@ class PyModeController(QtCore.QObject):
         try:
             atomic_write_text(path, text)
         except OSError as e:
-            self.ctx.get("report_error", lambda t, x: self.flash(str(x)))(self.tr("Could not save"),
-                                                                           "%s\n\n%s" % (path, e))
+            self.ctx.get("report_error", lambda t, x, **_kw: self.flash(str(x)))(
+                self.tr("Could not save Python file"), e, save_path=path, file_kind="python")
             return False
         self.file = os.path.abspath(path)
         self.saved_digest = sp.program_digest(text)

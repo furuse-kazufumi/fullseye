@@ -33,11 +33,14 @@ def _fold_panel_name(value):
     return " ".join(text.split())
 
 
-def set_panel_search_names(names):
-    """Add live dock and translated names to the panel search index.
+def _set_panel_search_names(names):
+    """Replace the live dock-name index for one Studio window.
 
-    現在の dock 題と英語・翻訳名を、既存の検索名へ追加する。
+    現在の dock 題と英語・翻訳名を置き換える。同じプロセスで窓を
+    作り直しても、前の言語や Python モードの名前を残さない。
     """
+    for panel in _PANEL_SEARCH_NAMES:
+        _PANEL_SEARCH_NAMES[panel].clear()
     for panel, values in names.items():
         if panel not in PANELS:
             continue
@@ -126,12 +129,38 @@ def set_override(state, panel, visible=None, collapsed=None):
 
 
 def find_panels(query):
-    needle = _fold_panel_name(query)
+    raw = str(query or "").strip().casefold()
+    needle = _fold_panel_name(raw)
     if not needle:
-        return list(PANELS)
-    return [panel for panel, info in PANELS.items()
-            if any(needle in _fold_panel_name(text)
-                   for text in [panel, info["name"], *info["aliases"], *_PANEL_SEARCH_NAMES[panel]])]
+        # A separator-only query must not become the empty substring (which
+        # matches every panel).  '/' is the deliberate short alias for A/B.
+        if raw == "/":
+            return ["ab"]
+        return [] if raw else list(PANELS)
+
+    def score(panel, info):
+        texts = [panel, info["name"], *info["aliases"], *_PANEL_SEARCH_NAMES[panel]]
+        best = None
+        for text in texts:
+            folded = _fold_panel_name(text)
+            if folded == needle:
+                rank = 0                         # exact name / alias
+            elif folded.startswith(needle):
+                rank = 1                         # prefix
+            elif needle in folded.split():
+                rank = 2                         # whole word
+            elif needle in folded:
+                rank = 3                         # substring
+            else:
+                continue
+            best = rank if best is None else min(best, rank)
+        return best
+
+    ranked = [(score(panel, info), order, panel)
+              for order, (panel, info) in enumerate(PANELS.items())
+              if score(panel, info) is not None]
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    return [panel for _rank, _order, panel in ranked]
 
 
 def _to_json(state):

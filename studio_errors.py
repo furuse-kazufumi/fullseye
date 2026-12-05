@@ -34,7 +34,7 @@ __all__ = [
 
 #: 提案できる行動の種類(これ以外は作らない。自動修復・自動リサイズの類は意図して無い)。
 ACTION_KINDS = frozenset({
-    "reselect_input", "show_inputs_side_by_side", "open_log", "edit_knob", "insert_stage",
+    "reselect_input", "reselect_output", "show_inputs_side_by_side", "open_log", "edit_knob", "insert_stage",
 })
 
 #: 認識する失敗の種類(``title["key"]`` は ``err.<種類>``)。
@@ -366,7 +366,7 @@ def explain_failure(exc: Any, *, op_name: Optional[str] = None, stage_index: Opt
     """
     try:
         if save_path is not None:
-            return _explain_write_failure(exc, save_path)
+            return _explain_write_failure(exc, save_path, file_kind)
         if open_path is not None:
             return _explain_open_failure(exc, open_path, file_kind)
         return _explain(exc, op_name, stage_index, inputs)
@@ -440,7 +440,7 @@ def _explain_open_failure(exc: Any, path: str, file_kind: str = "image") -> dict
 
 
 def _write_failure_cause(exc: Any, path: str) -> dict:
-    """書き込み失敗を、親フォルダー・権限・容量の違いまで説明する。"""
+    """書き込み失敗を、親フォルダー名を漏らさず説明する。"""
     shown = str(path)
     parent = os.path.dirname(os.path.abspath(shown)) or os.curdir
     if isinstance(exc, PermissionError):
@@ -450,21 +450,23 @@ def _write_failure_cause(exc: Any, path: str) -> dict:
         return _pair("ディスクの空き容量がありません: %s" % shown,
                      "There is not enough disk space to write: %s" % shown)
     if isinstance(exc, FileNotFoundError) or not os.path.isdir(parent):
-        return _pair("保存先のフォルダーがありません: %s (保存先 %s)" % (parent, shown),
-                     "The destination folder does not exist: %s (target: %s)" % (parent, shown))
+        return _pair("保存先のフォルダーがありません(保存先: %s)" % shown,
+                     "The destination folder does not exist (target: %s)" % shown)
     return _pair("ファイルを書き込めませんでした: %s (%s)" % (shown, _safe_text(exc)),
                  "The file could not be written: %s (%s)" % (shown, _safe_text(exc)))
 
 
-def _explain_write_failure(exc: Any, path: str) -> dict:
+def _explain_write_failure(exc: Any, path: str, file_kind: str = "result") -> dict:
     cause = _write_failure_cause(exc, path)
     ti = _TITLES["unwritable_file"]
     return {
         "class": "unwritable_file", "title": {"key": "err.unwritable_file", "ja": ti[0], "en": ti[1]},
         "cause": cause,
         "place": {"stage": None, "op": None, "arg": None},
-        "evidence": [{"kind": "file", "file_kind": "save", "path": str(path)}],
-        "actions": [_act("open_log", "詳細ログを開く", "Open the detailed log")],
+        "evidence": [{"kind": "file", "file_kind": file_kind, "path": str(path)}],
+        "actions": [_act("reselect_output", "別のフォルダーを選んで保存し直す", "Choose another folder and save again",
+                          file_kind=file_kind),
+                    _act("open_log", "詳細ログを開く", "Open the detailed log")],
         "raw": _safe_text(exc), "exc_type": type(exc).__name__,
     }
 

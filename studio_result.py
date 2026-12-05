@@ -358,9 +358,13 @@ def _read_confirmed_input(ref, base_dir):
     try:
         with open(path, "rb") as fh:
             data = fh.read()
-    except OSError as exc:
+    except FileNotFoundError as exc:
         return {"status": "missing", "path": None, "given": given,
                 "message": "input could not be read after confirmation: %s" % given,
+                "error": exc}
+    except OSError as exc:
+        return {"status": "unreadable", "path": None, "given": given,
+                "message": "input could not be read after confirmation: %s (%s)" % (given, exc),
                 "error": exc}
     digest = hashlib.sha256(data).hexdigest()
     if digest == ref.get("sha256"):
