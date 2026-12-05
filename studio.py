@@ -21,6 +21,7 @@ import os
 import tempfile
 import re
 import sys
+import time
 import traceback
 import weakref
 
@@ -8363,6 +8364,7 @@ def build_window(model=None, start_mode="pipeline"):
         ``close_guard`` is installed below; it returns False to veto the close."""
         close_guard = None
         quiesce = None     # 実行ワーカーの QThread を止めて待つ(閉じる前に必ず)
+        stop_children = None  # close が確定した時だけ、補助窓の子プロセスを止める
         _closing = False   # closeEvent が通った後は dock の可視変化を利用者操作として記録しない
         first_layout_pending = False   # 保存済みのレイアウトが無い初回: 最初に表示された後で画像欄:コード欄の比を整える
         apply_first_layout = None
@@ -8457,6 +8459,14 @@ def build_window(model=None, start_mode="pipeline"):
                     # process-aborting "Destroyed while thread is still running".
                     ev.ignore()
                     return
+            # close_guard と run-worker の待機を通った後だけ、補助窓の子プロセスを止める。
+            # Stop child processes only after the close has passed both veto gates.
+            stopper = self.stop_children
+            if stopper is not None:
+                try:
+                    stopper()
+                except Exception as e:                         # noqa: BLE001
+                    _log_soft_failure("could not stop child processes before close", e)
             # ★2026-11-12(P-01): 窓を閉じると Qt が dock を全部 hide し visibilityChanged(False) を撃つ。
             #   それを「利用者が閉じた」と記録していたので、**何も触らず終了→再起動**でパネルが消えた。
             #   以後の visibilityChanged は利用者の操作ではないので記録しない。
@@ -10024,7 +10034,18 @@ def build_window(model=None, start_mode="pipeline"):
                 old.raise_(); old.activateWindow()
                 return old
         except RuntimeError:
-            pass
+            old = None
+        if old is not None:
+            # A closed modeless dialog remains a child until explicitly deleted.  Remove
+            # only this dialog's localisation entries before scheduling its deletion.
+            _unlocalize(old)
+            try:
+                old.deleteLater()
+            except RuntimeError:                         # C++ side already disappeared
+                pass
+            if getattr(win, "_panel_search_dialog", None) is old:
+                win._panel_search_dialog = None
+            win._panel_search_refill = None
         dialog = QtWidgets.QDialog(win); dialog.setWindowTitle(tr("Find panel"))
         layout = QtWidgets.QVBoxLayout(dialog)
         query = QtWidgets.QLineEdit(); query.setPlaceholderText(tr("Type a panel name…"))
@@ -10052,6 +10073,7 @@ def build_window(model=None, start_mode="pipeline"):
         query.textChanged.connect(refill); found.itemActivated.connect(reveal)
         query.returnPressed.connect(lambda: reveal(found.currentItem()))
         win._localize(dialog)
+        dialog._panel_search_refill = refill
         win._panel_search_refill = refill
         refill(); dialog.setWindowTitle(tr("Find panel")); dialog.resize(380, 300); query.setFocus(); dialog.show()
         win._panel_search_dialog = dialog
@@ -18738,6 +18760,25 @@ def build_window(model=None, start_mode="pipeline"):
             except Exception:
                 pass
 
+    def _unlocalize(root):
+        """Forget one lazy window's localisation entries before it is deleted.
+
+        遅延生成した窓を削除する前に、その窓の部品だけを言語台帳から外す。
+        Dock/action entries owned by the main window are deliberately untouched.
+        """
+        try:
+            objects = set(root.findChildren(QtCore.QObject))
+            objects.add(root)
+        except Exception:
+            return
+        for table in (win._tt_en, win._label_en, win._label_shown):
+            for obj in list(table):
+                try:
+                    if obj in objects:
+                        table.pop(obj, None)
+                except RuntimeError:
+                    table.pop(obj, None)
+
     def localize(root):
         """Register a lazily-built dialog/window subtree for localisation and apply
         the current language to it immediately (English snapshot = first sight)."""
@@ -19512,6 +19553,41 @@ def build_window(model=None, start_mode="pipeline"):
                               palette_words=PALETTE_WORDS, model=model)
     _quiesce_runs = win.quiesce
 
+    def _stop_child_processes(timeout_ms=3000):
+        """Stop the Editor/Examples QProcesses during an accepted Studio close.
+
+        closeEvent calls this only after its close guard and run-worker quiesce have
+        succeeded.  Each process gets the remaining part of one bounded wait, so a
+        misbehaving child cannot veto or hang Studio shutdown.
+        Studio の終了が確定した時だけ、Editor/Examples の子プロセスを止める。
+        """
+        dialogs = tuple(getattr(win, name, None)
+                        for name in ("_pyedit_dlg", "_ex2d_dlg", "_ex3d_dlg"))
+        deadline = time.monotonic() + max(0, int(timeout_ms)) / 1000.0
+        for dialog in dialogs:
+            if dialog is None:
+                continue
+            try:
+                proc = getattr(dialog, "_proc", None)
+                if proc is None:
+                    continue
+                if proc.state() == QtCore.QProcess.ProcessState.Running:
+                    proc.kill()
+                    remaining = max(1, int((deadline - time.monotonic()) * 1000))
+                    proc.waitForFinished(remaining)
+            except RuntimeError:
+                # The dialog or process may already have been destroyed.
+                continue
+            except Exception as exc:                         # noqa: BLE001
+                _log_soft_failure("could not stop a Studio child process", exc)
+        for dialog in dialogs:
+            if dialog is None:
+                continue
+            try:
+                dialog.hide()
+            except RuntimeError:
+                pass
+
     def _quiesce_all(timeout_ms=5000):
         try:
             win._pymode.shutdown()
@@ -19519,6 +19595,7 @@ def build_window(model=None, start_mode="pipeline"):
             _log_soft_failure("could not stop the Python program before close", exc)
         return _quiesce_runs(timeout_ms)
     win.quiesce = _quiesce_all
+    win.stop_children = _stop_child_processes
     refresh_stage_list(); show_result()      # refresh_stage_list syncs the knob panel
     state["dirty"] = False                   # a freshly-built window has nothing to lose
     state["renders"] = 0

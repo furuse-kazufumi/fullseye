@@ -11,6 +11,8 @@ Studio は実行中の重複操作を拒否し、言語を切り替えてもプ�
 Studio のバッチ実行を共有 busy guard で直列化し、raw と display の Both 保存を一括コミットします。
 Studio の Run・F5・Apply・Program・batch・検証入口を一つの busy gate に通し、実行中の重複を拒否します。
 Studio の Graphics 窓を通常の close で追跡一覧と Qt オブジェクトから解放し、検索中の op とパネルの選択を言語切替後も名前で復元します。
+Studio の終了時に Python Editor・2-D/3-D Examples の子プロセスを停止し、実行済みスクラッチと終了時の偽の例外を残さないようにしました。
+Find panel の閉じた窓と翻訳台帳を開き直し時に破棄し、反復操作で隠れた QDialog が蓄積しないようにしました。
 
 ## 1.2.2 — 2026-12-05
 
