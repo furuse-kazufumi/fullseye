@@ -66,6 +66,17 @@ def _sep_conv3d(t, k):
     return t
 
 
+def _pad_sym3(t, r):
+    """Pad all three spatial axes with SciPy reflect indices.
+
+    torch reflect padding excludes the edge voxel and rejects singleton axes.
+    scipy.ndimage includes that voxel, so index padding is required for parity.
+    """
+    for axis in range(3):
+        t = t.index_select(2 + axis, _sym_idx(t.shape[2 + axis], r, t.device))
+    return t
+
+
 def _vol_kmorph(a):
     return 1 + 2 * (1 + int(a))                       # core: 3(a<1) / 5(a==1)
 
@@ -76,7 +87,7 @@ def _vol_gaussian(t, a, b, dev):
 
 
 def _vol_median(t, a, b, dev):
-    p = F.pad(t, (1, 1, 1, 1, 1, 1), mode="reflect")
+    p = _pad_sym3(t, 1)
     D, H, W = t.shape[2], t.shape[3], t.shape[4]
     nb = [p[:, :, dz:dz + D, dy:dy + H, dx:dx + W]
           for dz in range(3) for dy in range(3) for dx in range(3)]
@@ -85,12 +96,12 @@ def _vol_median(t, a, b, dev):
 
 def _vol_erode(t, a, b, dev):
     k = _vol_kmorph(a)
-    return -F.max_pool3d(-t, k, stride=1, padding=k // 2)
+    return -F.max_pool3d(-_pad_sym3(t, k // 2), k, stride=1, padding=0)
 
 
 def _vol_dilate(t, a, b, dev):
     k = _vol_kmorph(a)
-    return F.max_pool3d(t, k, stride=1, padding=k // 2)
+    return F.max_pool3d(_pad_sym3(t, k // 2), k, stride=1, padding=0)
 
 
 def _vol_threshold(t, a, b, dev):

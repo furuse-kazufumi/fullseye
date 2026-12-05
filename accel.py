@@ -161,18 +161,17 @@ def _threshold(t, a, b, dev):
 
 def _erode_rect(t, a, b, dev):
     k = _k(a)
-    return -F.max_pool2d(-t, k, stride=1, padding=k // 2)
+    return -_maxpool_sym(-t, k)
 
 
 def _dilate_rect(t, a, b, dev):
     k = _k(a)
-    return F.max_pool2d(t, k, stride=1, padding=k // 2)
+    return _maxpool_sym(t, k)
 
 
 def _range_rect(t, a, b, dev):
     k = _k(a)
-    return _norm_b(F.max_pool2d(t, k, stride=1, padding=k // 2)
-                   + F.max_pool2d(-t, k, stride=1, padding=k // 2))
+    return _norm_b(_maxpool_sym(t, k) + _maxpool_sym(-t, k))
 
 
 # ── wave 1: 密画素並列で core と <5e-3 一致する追加 op(2026-08-26)───────────── #
@@ -229,14 +228,14 @@ def _dog(t, a, b, dev):
 
 def _open_rect(t, a, b, dev):
     k = _k(a)
-    e = -F.max_pool2d(-t, k, stride=1, padding=k // 2)
-    return F.max_pool2d(e, k, stride=1, padding=k // 2)
+    e = -_maxpool_sym(-t, k)
+    return _maxpool_sym(e, k)
 
 
 def _close_rect(t, a, b, dev):
     k = _k(a)
-    d = F.max_pool2d(t, k, stride=1, padding=k // 2)
-    return -F.max_pool2d(-d, k, stride=1, padding=k // 2)
+    d = _maxpool_sym(t, k)
+    return -_maxpool_sym(-d, k)
 
 
 def _tophat(t, a, b, dev):

@@ -2927,6 +2927,19 @@ def _accel_reverse(accel) -> dict:
     return _ACCEL_REV[1]
 
 
+def _mark_gpu_decision_cpu(reason="gpu_failure"):
+    """Record the CPU path when a selected GPU backend did not actually run."""
+    dec = getattr(_DECISION, "value", None)
+    if not dec or dec.get("device") != "cuda":
+        return
+    dec = dict(dec)
+    dec.update(resolved="cpu", device="cpu", path="cpu", reason=reason,
+               _paths=["cpu"], _reasons=[reason])
+    if "stages" in dec:
+        dec["stages"] = [dict(row, path="cpu", reason=reason) for row in dec["stages"]]
+    _DECISION.value = dec
+
+
 def _try_fast(op, v, a, b):
     """CPU fast-twin path (``fast.py``, cv2/IPP). ``_NOACCEL`` when there is no twin.
 
@@ -2964,34 +2977,55 @@ def _try_accel(op, v, a, b, device):
     try:
         import accel
     except ImportError:
+        _mark_gpu_decision_cpu("no_accel_backend")
         return _NOACCEL
+    backend = accel
     try:
-        accel_name = _accel_reverse(accel).get(op.name)
+        if op.in_sort == "volume":
+            import accel_vol
+            accel_name = {core: name for name, (_fn, core) in accel_vol.VOL_ACCEL.items()}.get(op.name)
+            backend = accel_vol
+        elif op.name == "ncc_locate":
+            import accel_match
+            accel_name = accel_match.MATCH_ACCEL.get(op.name)
+            backend = accel_match
+        else:
+            accel_name = _accel_reverse(accel).get(op.name)
     except Exception as e:               # noqa: BLE001 - malformed table is a bug, not an absence
         if _bs.is_strict():
             raise
         _bs.record(op.name, e, op.out_sort, source="gpu")
+        _mark_gpu_decision_cpu("gpu_backend_error")
         return _NOACCEL
     if accel_name is None or (op.name in _GPU_OPEN and not _bs.is_strict()):
+        if accel_name is not None:
+            _mark_gpu_decision_cpu("gpu_breaker_open")
         return _NOACCEL                  # breaker open; strict mode retries so "raise" can raise
-    _falls_back = getattr(accel, "_b_falls_back", None)
+    _falls_back = getattr(backend, "_b_falls_back", None)
     if _falls_back is not None and _falls_back(accel_name, a, b):
         # 敵対的検証 2026-11-05 第 2 巡 T6: kernel は b の選ぶ端の扱い・構造要素を実装していない → core
+        _mark_gpu_decision_cpu("backend_contract")
         return _NOACCEL
     try:
-        if str(device) == "cuda" and getattr(accel, "_HAS_TORCH", False) and not cuda_available():
+        if str(device) == "cuda" and getattr(backend, "_HAS_TORCH", False) and not cuda_available():
             # torch が「CUDA なし」と答える機械では torch の kernel を起こさない(N117 の説明で記録して CPU へ)。
             # 以前は torch の生の例外に任せていたので、torch.cuda.is_available() だけが False の機械
             # (GPU のある loco で is_available を差し替えた門)では kernel が走ってしまい門が落ちていた。
             # torch を持たない差し替えの accel 表(故障注入の門)は従来どおり kernel を呼ぶ。
             raise RuntimeError("torch.cuda.is_available() is False")
-        return accel.run_batch(accel_name, [v], a, b, device)[0]
+        if backend is accel:
+            return backend.run_batch(accel_name, [v], a, b, device)[0]
+        if op.in_sort == "volume":
+            return backend.run_batch_vol(accel_name, [v], a, b, device)[0]
+        template = _ops._MATCH_CTX.get("template")
+        return backend.ncc_locate_batch([v], template, device)[0]
     except Exception as e:               # noqa: BLE001
         e = _explain_gpu_failure(device, e)
         if _bs.is_strict():
             raise e
         _GPU_OPEN.add(op.name)           # breaker opens: no more GPU attempts until reset_gpu()
         _bs.record(op.name, e, op.out_sort, source="gpu")
+        _mark_gpu_decision_cpu("gpu_failure")
         return _NOACCEL
 
 
