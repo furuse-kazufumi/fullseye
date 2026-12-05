@@ -1,5 +1,9 @@
 # Changelog — fullseye
 
+## 1.2.4 — (未定)
+
+- `fullseye run <pipeline> --describe` now returns a non-zero exit code when pipeline validation reports an error.
+
 All notable changes to the PyPI package `fullseye`. Dates are release dates (JST).
 Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/release.yml`).
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
