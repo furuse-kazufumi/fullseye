@@ -82,6 +82,7 @@ def rust():
                                     C.c_int32,          # ★fs_dtype_t(契約の第 5 引数)
                                     C.c_double, C.c_double, C.POINTER(C.c_void_p)]
     lib.fs_threshold.argtypes = [C.c_void_p, C.c_double, C.c_double, C.POINTER(C.c_void_p)]
+    lib.fs_image_absolute.argtypes = [C.c_void_p, C.c_double, C.POINTER(C.c_double)]
     lib.fs_region_area.argtypes = [C.c_void_p, C.POINTER(C.c_int64)]
     lib.fs_region_run_count.argtypes = [C.c_void_p, C.POINTER(C.c_int64)]
     lib.fs_connection.argtypes = [C.c_void_p, C.POINTER(C.c_void_p)]
@@ -144,6 +145,27 @@ def test_rust_image_create_rejects_a_positive_stride_shorter_than_one_row(rust):
                                   FS_DTYPE_F64, 0.0, 3.0, C.byref(image))
     assert status == 3
     assert not image.value
+
+
+@pytest.mark.parametrize("relative", [-1.0, 2.0, float("nan"), float("inf")])
+def test_rust_and_python_reject_out_of_domain_relative_values(rust, relative):
+    """Rust and Python reject the same invalid relative values / 両経路で拒否する。"""
+    pixels = np.full((2, 2), 0.5, dtype=np.float64)
+    image = C.c_void_p()
+    assert rust.fs_image_create(pixels.ctypes.data_as(C.c_void_p), 2, 2,
+                                pixels.strides[0], FS_DTYPE_F64, 0.0, 1.0,
+                                C.byref(image)) == 0
+    try:
+        absolute = C.c_double()
+        assert rust.fs_image_absolute(image, relative, C.byref(absolute)) == 1
+        region = C.c_void_p()
+        assert rust.fs_threshold(image, relative, 1.0, C.byref(region)) == 1
+        with pytest.raises((fslib.FsValueError, fslib.FsTypeError)):
+            fslib.FImage(pixels).absolute(relative)
+        with pytest.raises((fslib.FsValueError, fslib.FsTypeError)):
+            fslib.threshold(fslib.FImage(pixels), relative, 1.0)
+    finally:
+        rust.fs_image_release(image)
 
 
 def _python_run(px, lo, hi, vrange):

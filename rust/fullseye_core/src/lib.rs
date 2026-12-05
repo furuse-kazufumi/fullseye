@@ -227,7 +227,7 @@ pub extern "C" fn fs_image_absolute(
     if img.is_null() || out.is_null() {
         return FS_E_INVALID_ARG;
     }
-    if !relative.is_finite() {
+    if !relative.is_finite() || !(0.0 <= relative && relative <= 1.0) {
         return FS_E_INVALID_ARG;
     }
     unsafe {
@@ -259,7 +259,10 @@ pub extern "C" fn fs_threshold(
     if img.is_null() || out.is_null() {
         return FS_E_INVALID_ARG;
     }
-    if !lo.is_finite() || !hi.is_finite() || hi < lo {
+    if !lo.is_finite() || !hi.is_finite()
+        || !(0.0 <= lo && lo <= 1.0)
+        || !(0.0 <= hi && hi <= 1.0)
+        || hi < lo {
         return FS_E_INVALID_ARG;
     }
     let im = unsafe { &*img };

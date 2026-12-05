@@ -568,6 +568,54 @@ def test_contract_threshold_matches_python_and_objectset_contract_is_explicitly_
     assert lib.fs_result_release_n(region) == FS_OK
 
 
+@pytest.mark.parametrize("params", [
+    '{"lo":-1.0,"hi":1.0}',
+    '{"lo":0.0,"hi":2.0}',
+    '{"lo":1e309,"hi":1.0}',
+])
+def test_contract_threshold_rejects_relative_values_outside_unit_interval(abi, params):
+    """The C schema rejects invalid relative thresholds / C API の schema で先に拒否する。"""
+    status, result = _call(abi, "contract:threshold", [_image(np.ones((2, 2)))], params)
+    assert status == FS_E_BAD_PARAMS
+    assert not result.value
+
+
+@pytest.mark.parametrize("params", [
+    '{"lo":0.0,"hi":0.0}',
+    '{"lo":1.0,"hi":1.0}',
+    '{"lo":0.0,"hi":1.0}',
+])
+def test_contract_threshold_accepts_relative_boundaries(abi, params):
+    """The C contract accepts both unit endpoints / C API の境界値を受け付ける。"""
+    status, result = _call(abi, "contract:threshold", [_image(np.ones((2, 2)))], params)
+    assert status == FS_OK and result.value
+    assert abi[0].fs_result_release_n(result) == FS_OK
+
+
+def test_contract_threshold_rejects_an_inverted_relative_interval(abi):
+    """An inverted relative interval is rejected by the contract schema."""
+    status, result = _call(abi, "contract:threshold", [_image(np.ones((2, 2)))],
+                           '{"lo":0.8,"hi":0.2}')
+    assert status == FS_E_BAD_PARAMS
+    assert not result.value
+
+
+def test_contract_gauss_preserves_declared_image_range(abi):
+    """An image result carries the input FImage declared range through the C ABI."""
+    lib, _runtime = abi
+    pixels = np.array([[100.0, 150.0], [250.0, 300.0]], dtype=np.float64)
+    status, result = _call(abi, "contract:gauss", [_image(pixels, lo=100.0, hi=300.0)],
+                           '{"sigma":0.5}')
+    assert status == FS_OK and result.value
+    try:
+        view = ImageView()
+        view.struct_size = C.sizeof(ImageView)
+        assert lib.fs_result_image_n(result, 0, C.byref(view)) == FS_OK
+        assert (view.range_lo, view.range_hi) == (100.0, 300.0)
+    finally:
+        assert lib.fs_result_release_n(result) == FS_OK
+
+
 def test_empty_region_and_registry_results_match_direct_python(abi):
     lib, _runtime = abi
     pixels = np.zeros((3, 4), dtype=np.float64)
@@ -963,6 +1011,18 @@ def test_named_call_rejects_invalid_utf8_before_entering_python(abi):
                               None, 0, b"{}", 2, C.byref(result))
     assert status == FS_E_INVALID_ARG
     assert not result.value
+    assert "valid UTF-8" in _error(lib, runtime)
+
+
+def test_pipeline_json_rejects_invalid_utf8_at_the_c_boundary(abi):
+    """Explicit pipeline JSON spans reject invalid UTF-8 as FS_E_INVALID_ARG."""
+    lib, runtime = abi
+    invalid_utf8 = (C.c_ubyte * 1)(0xff)
+    pipeline = C.c_void_p(0x1234)
+    status = lib.fs_pipeline_load_json_n(runtime, C.cast(invalid_utf8, C.c_void_p), 1,
+                                         C.byref(pipeline))
+    assert status == FS_E_INVALID_ARG
+    assert not pipeline.value
     assert "valid UTF-8" in _error(lib, runtime)
 
 

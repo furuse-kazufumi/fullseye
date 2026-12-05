@@ -139,6 +139,8 @@ inline const char *status_name(fs_status_t status) noexcept {
         case FS_E_NO_BACKEND: return "FS_E_NO_BACKEND";
         case FS_E_UNSUPPORTED: return "FS_E_UNSUPPORTED";
         case FS_E_OUT_OF_MEMORY: return "FS_E_OUT_OF_MEMORY";
+        case FS_E_DEADLINE: return "FS_E_DEADLINE";
+        case FS_E_INTERNAL: return "FS_E_INTERNAL";
         case FS_E_NO_PYTHON: return "FS_E_NO_PYTHON";
         case FS_E_UNKNOWN_OP: return "FS_E_UNKNOWN_OP";
         case FS_E_BAD_PARAMS: return "FS_E_BAD_PARAMS";

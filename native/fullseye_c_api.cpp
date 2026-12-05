@@ -2176,6 +2176,11 @@ FS_API fs_status_t FS_CALL fs_pipeline_load_json_n(fs_runtime_t *runtime,
         set_error(runtime, "pipeline JSON contains a NUL byte and is not UTF-8 JSON; save it again from Studio as a UTF-8 .json file");
         return FS_E_INVALID_ARG;
     }
+    std::string json;
+    if (!copy_text_span(pipeline_json, pipeline_json_bytes, false, &json)) {
+        set_error(runtime, "pipeline JSON is not valid UTF-8; pass UTF-8 JSON bytes and save the Studio pipeline again");
+        return FS_E_INVALID_ARG;
+    }
     try {
         RuntimeCall call(runtime);
         if (call.status() != FS_OK) {
@@ -2186,7 +2191,6 @@ FS_API fs_status_t FS_CALL fs_pipeline_load_json_n(fs_runtime_t *runtime,
             set_error(runtime, "the runtime is closing, so the pipeline cannot be loaded; keep Runtime alive until loading finishes");
             return FS_E_BUSY;
         }
-        std::string json(pipeline_json, pipeline_json_bytes);
         py::gil_scoped_acquire acquire;
         const py::object bridge = py::module_::import("fullseye.c_api_bridge");
         const py::dict schema = py::cast<py::dict>(bridge.attr("pipeline_load_json")(json));
