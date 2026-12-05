@@ -1,6 +1,7 @@
 """Fullseye Studio: headless PipelineModel logic + an offscreen Qt smoke test."""
 import json
 import os
+import time
 
 import numpy as np
 import pytest
@@ -608,6 +609,7 @@ def test_reset_shows_raw_image():
     m.add_stage("invert")                                # a visibly different single stage
     win, model = studio.build_window(m)
     win._actions["run_all"].trigger()                    # show the final (inverted) result
+    _wait_studio_worker(win)
     win._actions["reset"].trigger()                      # Reset must show the RAW image
     assert win._state["view_raw"] is True
     assert np.allclose(win._state["raw"], model.result_upto(-1))   # the pre-pipeline image
@@ -752,6 +754,20 @@ def _app():
     pytest.importorskip("PySide6")
     from PySide6 import QtWidgets
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def _wait_studio_worker(win, timeout=10.0):
+    """Wait for the asynchronous Studio completion signal before reading UI state.
+
+    非同期 Studio worker の完了通知を受けてから UI の状態を読む。
+    """
+    app = _app()
+    deadline = time.monotonic() + timeout
+    while win._run_controller.running and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    app.processEvents()
+    assert not win._run_controller.running
 
 
 def _slider_handle_amber_px(enabled):
