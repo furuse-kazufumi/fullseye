@@ -664,12 +664,12 @@ class TaskStore:
         """詳しい採点の記録を監査ファイル(JSON Lines)にだけ書く。場所が無ければ書かない。"""
         if not self.audit_path:
             return
+        from defs_io import append_text_record
         line = json.dumps(record, ensure_ascii=False, sort_keys=True)
         with self._lock:
             try:
                 os.makedirs(os.path.dirname(self.audit_path) or ".", exist_ok=True)
-                with open(self.audit_path, "a", encoding="utf-8") as fh:
-                    fh.write(line + "\n")
+                append_text_record(self.audit_path, line + "\n")
             except OSError as exc:
                 raise TaskError("audit_store_unavailable",
                                 "監査記録を保存できない(%s)" % type(exc).__name__) from None

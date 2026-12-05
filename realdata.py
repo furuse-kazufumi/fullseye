@@ -202,8 +202,8 @@ def mark_read(dataset: str) -> None:
     path = os.environ.get(REAL_DATA_LOG_ENV, "").strip()
     if not path:
         return
-    with open(path, "a", encoding="utf-8") as fh:
-        fh.write(dataset.strip() + "\n")
+    from defs_io import append_text_record
+    append_text_record(path, dataset.strip() + "\n")
 
 
 def _data():
