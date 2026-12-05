@@ -44,5 +44,6 @@ def test_input_validation():
     with pytest.raises(ValueError):
         Z.read_symbols_zxing(np.full((10, 10), 2.0))
     if Z.zxing_available():
-        with pytest.raises(ValueError):
-            Z.read_symbols_zxing(np.ones((10, 10)), ["NotAFormat"])
+        for formats in ([], (), ["NONE"], ["numerator"], ["bit_length"], ["NotAFormat"]):
+            with pytest.raises(ValueError):
+                Z.read_symbols_zxing(np.ones((10, 10)), formats)

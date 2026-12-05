@@ -27,7 +27,11 @@ Read an image with one of the family's readers (``"barcode1d"`` =
 restricted to ``symbologies`` mapped by :data:`ZXING_FORMATS`; its UPC-A answer is
 normalised to 12 digits) and return ``ok`` (decoded at all), ``text`` (None if not) and
 ``error`` (the reader's message on a no-read). A no-read is not an exception here —
-it is an outcome to be counted.
+it is an outcome to be counted. The result also contains ``conflict``: ``ok``
+means that something was decoded, while ``conflict=True`` means different
+candidate strings were decoded and measurement code must treat the trial as a
+no-read. Duplicate reads of the same string are not a conflict; the key is
+always present and is ``False`` for ordinary single reads and no-reads.
 
 空の入力は ``ValueError``(読み取り器の検査をそのまま通す)。
 拒否(``ValueError``): 未知の ``reader``、2-D でない、非有限。

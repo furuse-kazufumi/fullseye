@@ -112,3 +112,43 @@ def test_fail_closed():
         P.symbol_read_pod(all_read)                               # 全部読めた = 曲線が立たない
     with pytest.raises(ValueError):
         P.symbol_read(np.ones((10, 10)), reader="ocr")
+
+
+def test_conflict_is_a_noread_and_is_reported(monkeypatch):
+    enc = B.encode_barcode1d("12345678", "itf")
+    calls = iter((
+        {"ok": True, "text": enc["text"], "error": None, "conflict": False},
+        {"ok": True, "text": enc["text"], "error": None, "conflict": True},
+        {"ok": True, "text": enc["text"], "error": None, "conflict": False},
+    ))
+    monkeypatch.setattr(P._sr, "render_symbol", lambda *args, **kwargs: np.ones((2, 2)))
+    monkeypatch.setattr(P._sr, "capture_degrade", lambda image, **kwargs: image)
+    monkeypatch.setattr(P, "symbol_read", lambda *args, **kwargs: next(calls))
+    tr = P.symbol_read_trials(enc, "defocus_px", [1.0, 2.0, 3.0], trials=1, seed=0)
+    assert tr["hit"].tolist() == [1, 0, 1]
+    assert tr["misread"].tolist() == [0, 0, 0]
+    assert tr["noread"].tolist() == [0, 1, 0]
+    assert tr["conflict"].tolist() == [0, 1, 0]
+
+    pod_table = {
+        "level": np.array([1.0, 1.0, 2.0, 2.0]),
+        "hit": np.array([1, 1, 0, 0]),
+        "misread": np.zeros(4, dtype=int),
+        "noread": np.array([0, 0, 1, 1]),
+        "conflict": np.array([0, 0, 1, 1]),
+        "worse_when_larger": True,
+        "factor": "defocus_px",
+    }
+    result = P.symbol_read_pod(pod_table)
+    assert result["conflict_total"] == 2
+
+
+def test_same_text_votes_are_not_a_conflict(monkeypatch):
+    import symzxing as Z
+
+    monkeypatch.setattr(Z, "read_symbols_zxing", lambda *args, **kwargs: {
+        "n": 2, "texts": ["0123456789050", "123456789050"],
+        "formats": ["EAN13", "UPCA"],
+    })
+    result = P.symbol_read(np.ones((10, 10)), "zxing", ("ean13", "upca"))
+    assert result["ok"] and not result["conflict"]
