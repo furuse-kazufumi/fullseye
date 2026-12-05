@@ -405,6 +405,21 @@ def _to_uint8_frame(f) -> np.ndarray:
     return np.round(a01 * 255.0).astype(np.uint8)
 
 
+def _validate_frame_shapes(seq) -> tuple:
+    """Require every encoded frame to share the first frame's spatial shape."""
+    first = seq[0]
+    expected = first.shape[:2]
+    for i, frame in enumerate(seq[1:], 1):
+        actual = frame.shape[:2]
+        if actual != expected:
+            raise ValueError(
+                "write_video: frame %d is %r but frame 0 is %r; all frames must "
+                "share (H, W) (a GIF would silently crop or pad it)"
+                % (i, actual, expected)
+            )
+    return expected
+
+
 # Pillow's GIF encoder is patched in-process for the duration of one save (see
 # _write_gif_all_frames); serialise those saves so concurrent writers cannot see
 # a half-installed patch.
@@ -493,11 +508,12 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
     """Encode a sequence of frames to *path* (``.mp4`` or ``.gif``).
 
     *frames* is any iterable of gray ``(H, W)`` or RGB ``(H, W, 3)`` arrays, each
-    float ``[0, 1]`` or already uint8. RGBA ``(H, W, 4)`` is rejected with a
-    ``ValueError``; composite it onto a background such as white first. mp4 needs
-    even width/height (H.264): odd dimensions are padded by one pixel
-    (edge-replicated) so encoding never fails
-    silently.
+    float ``[0, 1]`` or already uint8. Every frame must have the same spatial
+    ``(H, W)`` shape; a mismatch raises ``ValueError`` with the frame index and
+    both shapes before that frame is encoded. RGBA ``(H, W, 4)`` is rejected with
+    a ``ValueError``; composite it onto a background such as white first. mp4
+    needs even width/height (H.264): odd dimensions are padded by one pixel
+    (edge-replicated) so encoding never fails silently.
 
     **Every frame is kept.** Pillow's GIF writer normally merges a frame that is
     pixel-identical to its predecessor into it, which silently collapses a held
@@ -536,9 +552,18 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
     if path.lower().endswith(_VIDEO_EXTS):
         writer = imageio.get_writer(path, fps=fps, macro_block_size=1)
         n_written = 0
+        expected_shape = None
         try:
             for frame in frames:
                 a = _to_uint8_frame(frame)
+                if expected_shape is None:
+                    expected_shape = a.shape[:2]
+                elif a.shape[:2] != expected_shape:
+                    raise ValueError(
+                        "write_video: frame %d is %r but frame 0 is %r; all frames "
+                        "must share (H, W) (a video encoder cannot preserve ragged frames)"
+                        % (n_written, a.shape[:2], expected_shape)
+                    )
                 ph = a.shape[0] % 2
                 pw = a.shape[1] % 2
                 if ph or pw:
@@ -554,6 +579,7 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
         seq = [_to_uint8_frame(f) for f in frames]
         if not seq:
             raise ValueError("no frames to write")
+        _validate_frame_shapes(seq)
         n_written = len(seq)
         # GIF: the per-frame delay is `duration` in MILLISECONDS. Passing
         # duration=1/fps (seconds) truncates to a 0 ms delay (fps inert); `fps=`

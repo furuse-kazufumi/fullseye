@@ -42,6 +42,13 @@ def test_write_video_rejects_rgba_for_both_encoders(tmp_path, suffix):
         video.write_video(tmp_path / ("rgba" + suffix), [rgba], verify=False)
 
 
+@pytest.mark.parametrize("suffix", [".gif", ".mp4"])
+def test_write_video_rejects_ragged_spatial_shapes(tmp_path, suffix):
+    frames = [np.zeros((2, 2), dtype=np.float64), np.ones((3, 3), dtype=np.float64)]
+    with pytest.raises(ValueError, match=r"frame 1.*\(3, 3\).*frame 0.*\(2, 2\)"):
+        video.write_video(tmp_path / ("ragged" + suffix), frames, verify=False)
+
+
 def test_coerce_gray_from_rgb_uses_luma():
     rgb = np.zeros((4, 5, 3), np.uint8)
     rgb[..., 0] = 255                                    # pure red

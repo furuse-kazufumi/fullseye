@@ -3498,7 +3498,7 @@ Dieses Repository hält das *Warum* in **Kommentaren im Quellcode** fest. Die mi
 
 ## `tests/test_videostream.py`
 
-- **L331** — ★Collins (VSAM 2000): **beide beziehen sich auf den aktuellen Frame**. Bis 2026-09-05 erwartete dieser Test das aufeinanderfolgende Paar |f[t-1]-f[t-2]| und zementierte damit einen Implementierungsfehler als Spezifikation (stets komplett null fuer ein gleichfoermig mit konstanter Geschwindigkeit bewegtes Objekt -- der Regressionstest unten).
+- **L415** — ★Collins (VSAM 2000): **beide beziehen sich auf den aktuellen Frame**. Bis 2026-09-05 erwartete dieser Test das aufeinanderfolgende Paar |f[t-1]-f[t-2]| und zementierte damit einen Implementierungsfehler als Spezifikation (stets komplett null fuer ein gleichfoermig mit konstanter Geschwindigkeit bewegtes Objekt -- der Regressionstest unten).
 
 ## `tests/test_volops.py`
 

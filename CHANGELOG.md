@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
+- Fixed first-frame live-stream rollback, channel-wise colour stateful ops, temporal bilateral broadcasting, and early rejection of ragged GIF/MP4 frames.
+
 - `events` は画素格子の異なるフレームを補間せず、`ValueError` で拒否します。
 - `video` はデコードした NaN / ±inf を読み込み時に拒否します。imageio・cv2・深度保持 PNG の共通経路で同じ検査を行います。
 - `measuring1d` は長さ 0 の測定弧と非正の測定間隔を `ValueError` で拒否します。
