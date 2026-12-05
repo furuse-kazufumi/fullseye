@@ -55,6 +55,57 @@ def test_coerce_rgba_drops_alpha():
     assert video._coerce(rgba, gray=False).shape == (3, 3, 3)
 
 
+@pytest.mark.parametrize("dtype", ["float64", "uint8", "uint16"])
+def test_coerce_rejects_nonfinite_decoded_samples(dtype):
+    bad = np.array([[0.0, np.nan], [np.inf, -np.inf]], dtype=np.float64)
+    with pytest.raises(ValueError, match="NaN or infinity"):
+        video._coerce(bad, gray=True, dtype=dtype)
+
+
+def test_imageio_decode_rejects_nonfinite_frame(tmp_path, monkeypatch):
+    class Reader:
+        def __iter__(self):
+            yield np.array([[0.0, np.nan], [np.inf, -np.inf]], dtype=np.float64)
+
+        def close(self):
+            pass
+
+    class ImageIO:
+        @staticmethod
+        def get_reader(path):
+            return Reader()
+
+    path = tmp_path / "bad.gif"
+    path.touch()
+    monkeypatch.setattr(video, "_imageio", lambda: ImageIO)
+    monkeypatch.setattr(video, "_cv2", lambda: None)
+    with pytest.raises(ValueError, match="NaN or infinity"):
+        video.read_frames(path, gray=True, dtype="uint8")
+
+
+def test_cv2_decode_rejects_nonfinite_frame(tmp_path, monkeypatch):
+    path = tmp_path / "bad.mp4"
+    path.touch()
+    bad = np.array([[0.0, np.nan], [np.inf, -np.inf]], dtype=np.float64)
+    monkeypatch.setattr(video, "_imageio", lambda: None)
+    monkeypatch.setattr(video, "_cv2", lambda: object())
+    monkeypatch.setattr(video, "_iter_cv2", lambda ignored: iter([bad]))
+    with pytest.raises(ValueError, match="NaN or infinity"):
+        video.read_frames(path, gray=True, dtype="float64")
+
+
+def test_deep_png_decode_rejects_nonfinite_frame(tmp_path, monkeypatch):
+    import raster
+
+    path = tmp_path / "bad.png"
+    path.touch()
+    bad = np.array([[0.0, np.nan], [np.inf, -np.inf]], dtype=np.float64)
+    monkeypatch.setattr(raster, "_declared_bits_per_sample", lambda ignored: 16)
+    monkeypatch.setattr(raster, "read_raster", lambda ignored, keep_dtype: (bad, {}))
+    with pytest.raises(ValueError, match="NaN or infinity"):
+        video.read_frames(path, gray=True, dtype="float64")
+
+
 # ---- round-trip integration ---------------------------------------------- #
 def test_roundtrip_gif(tmp_path):
     frames = _frames()

@@ -107,6 +107,8 @@ def _coerce(frame, gray: bool, dtype: str = "float64", gray_backend: str = "auto
     honoured. Integer gray conversion uses :func:`_gray_u8`.
     """
     a = np.asarray(frame)
+    if np.issubdtype(a.dtype, np.inexact) and not np.isfinite(a).all():
+        raise ValueError("decoded frame contains NaN or infinity")
     if a.ndim == 3 and a.shape[2] == 4:          # RGBA → drop alpha
         a = a[:, :, :3]
     if dtype != "float64":
@@ -257,6 +259,8 @@ def iter_frames(path: str, gray: bool = True, step: int = 1, start: int = 0,
                     kept += 1
                     if cap is not None and kept >= cap:
                         break
+            except ValueError:
+                raise
             except Exception:
                 ok = False                      # decode failure part-way through
             finally:
