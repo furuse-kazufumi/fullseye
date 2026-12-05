@@ -78,10 +78,10 @@ py -3.11 -m pip install -e .
 PowerShell에 여러 줄 Python 코드를 직접 붙여 넣으면 셸이 따옴표를 해석할 수 있다. 다음 중 한 가지 확실한 형식을 사용한다.
 
 ```powershell
-# いちばん確実: 例を first_run.py として保存 _(ja)_
+# 가장 확실한 방법: 예제를 first_run.py로 저장
 py -3.11 first_run.py
 
-# 保存したくない場合: here-string を Python の標準入力へ渡す _(ja)_
+# 파일로 저장하지 않으려면: here-string을 Python 표준 입력으로 전달
 @'
 import fullseye
 print(fullseye.op_names()[:3])

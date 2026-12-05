@@ -5,8 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: ja (mechanischer GPU-Pfad aus der Allow-List, CuPy). <code style="color:#22d3bf">device=&quot;auto&quot;</code> wählt die GPU ab der gemessenen Größe (4,194,304 Pixel)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Mittelt das Periodogramm eines Höhenfelds (H, W) auf einem Gitter radial: <code style="color:#22d3bf">{&quot;f&quot;, &quot;power&quot;, &quot;count&quot;}</code> (f in Perioden/m).</p>
-<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
-<p>平均であって環の積分ではない(積分すると f を 1 つ掛けた傾きになる)。DC は除く。NaN/±inf を含む場は <code style="color:#22d3bf">ValueError</code> で拒否する(fail-closed)。Non-finite fields are rejected with <code style="color:#22d3bf">ValueError</code> so one bad sample cannot contaminate every power bin.</p>
+<p>Es ist der Mittelwert, nicht das Integral über den Ring (Integrieren würde einmal mit f multiplizieren und die Steigung ändern). DC wird ausgeschlossen.</p>
+<p>Nichtendliche Felder werden mit <code style="color:#22d3bf">ValueError</code> abgewiesen, damit ein fehlerhaftes Sample nicht jedes Leistungsbin verunreinigt.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

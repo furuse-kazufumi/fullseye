@@ -83,10 +83,10 @@ py -3.11 -m pip install -e .
 Beim direkten Einfügen eines mehrzeiligen Python-Blocks in PowerShell kann die Shell die Anführungszeichen verarbeiten. Verwenden Sie eine der folgenden zuverlässigen Formen.
 
 ```powershell
-# いちばん確実: 例を first_run.py として保存 _(ja)_
+# Am zuverlässigsten: das Beispiel als first_run.py speichern
 py -3.11 first_run.py
 
-# 保存したくない場合: here-string を Python の標準入力へ渡す _(ja)_
+# Ohne Datei: einen Here-String an die Standardeingabe von Python übergeben
 @'
 import fullseye
 print(fullseye.op_names()[:3])

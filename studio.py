@@ -10001,9 +10001,9 @@ def build_window(model=None, start_mode="pipeline"):
                 return old
         except RuntimeError:
             pass
-        dialog = QtWidgets.QDialog(win); dialog.setWindowTitle("Find panel")
+        dialog = QtWidgets.QDialog(win); dialog.setWindowTitle(tr("Find panel"))
         layout = QtWidgets.QVBoxLayout(dialog)
-        query = QtWidgets.QLineEdit(); query.setPlaceholderText("Type a panel name…")
+        query = QtWidgets.QLineEdit(); query.setPlaceholderText(tr("Type a panel name…"))
         found = QtWidgets.QListWidget(); layout.addWidget(query); layout.addWidget(found)
         def refill(text=""):
             found.clear()
@@ -18648,8 +18648,10 @@ def build_window(model=None, start_mode="pipeline"):
                     if _find.isVisible():                    # 開いた検索窓だけを、今の検索語で再構築
                         _find.setWindowTitle(tr("Find panel"))
                         _refill = getattr(win, "_panel_search_refill", None)
+                        _query = _find.findChild(QtWidgets.QLineEdit)
+                        if _query is not None:               # 入力欄の案内文も今の言語へ
+                            _query.setPlaceholderText(tr("Type a panel name…"))
                         if _refill is not None:
-                            _query = _find.findChild(QtWidgets.QLineEdit)
                             _refill(_query.text() if _query is not None else "")
                 except RuntimeError:                         # 閉じた窓は次に開く時に作り直す
                     win._panel_search_dialog = None

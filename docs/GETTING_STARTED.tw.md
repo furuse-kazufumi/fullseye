@@ -68,10 +68,10 @@ py -3.11 -m pip install -e .
 在 PowerShell 中直接貼上多行 Python 程式碼時，shell 可能會解讀其中的引號。請使用以下其中一種可靠形式。
 
 ```powershell
-# いちばん確実: 例を first_run.py として保存 _(ja)_
+# 最可靠：將範例儲存為 first_run.py
 py -3.11 first_run.py
 
-# 保存したくない場合: here-string を Python の標準入力へ渡す _(ja)_
+# 不想儲存檔案時：把 here-string 傳給 Python 的標準輸入
 @'
 import fullseye
 print(fullseye.op_names()[:3])

@@ -1,6 +1,7 @@
 """性能レビュー batch 17-B の同値性ゲート。"""
 
 import numpy as np
+import pytest
 
 import events
 import astrostack
@@ -33,13 +34,19 @@ def test_07_08_time_surface_matches_forward_scan_bit_for_bit():
     cases = [
         rng.random((17, 31, 29)),
         np.repeat(rng.random((1, 31, 29)), 17, axis=0),
-        rng.choice([0.0, 0.1, 1.0, np.nan, np.inf], (9, 7, 11)),
+        rng.choice([0.0, 0.1, 1.0], (9, 7, 11)),
     ]
     cases[1][::5, ::7, ::9] += 0.2
     for frames in cases:
         got = events.time_surface(frames, tau=1.7, thr=0.13)
         expected = _time_surface_old(frames, tau=1.7, thr=0.13)
         assert np.array_equal(got, expected)
+    # 1.2.2 から非有限の画素は黙って通さず拒否する(旧実装との一致は有限の入力だけ)。
+    # Since 1.2.2 non-finite frames are refused instead of silently scanned.
+    bad = rng.choice([0.0, 0.1, 1.0, np.nan, np.inf], (9, 7, 11))
+    bad[0, 0, 0] = np.nan
+    with pytest.raises(ValueError, match="NaN / inf"):
+        events.time_surface(bad, tau=1.7, thr=0.13)
 
 
 def _rigid_scalar_lstsq_old(fx, fy, ux, uy):

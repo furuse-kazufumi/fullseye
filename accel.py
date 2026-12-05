@@ -1445,6 +1445,8 @@ def run_pipeline(steps, imgs, device="cpu"):
             t = _to_batch(_core_batch(name, _from_batch(t), a, b), device)
             continue
         t = ACCEL[name][0](t, a, b, device).clamp(0, 1)
+    if t is None:                       # 空の列: 入力を 1 往復させて返す(恒等)
+        t = _to_batch(imgs, device)
     return _from_batch(t)
 
 

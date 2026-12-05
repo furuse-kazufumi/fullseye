@@ -5,8 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>对径向周期图做 log–log 直线拟合：<code style="color:#22d3bf">{&quot;beta&quot;, &quot;intercept&quot;, &quot;n&quot;}</code>(power ∝ f^{−beta})。</p>
-<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
-<p>定理: fBm 面(H)なら β = 2H + 2(Saupe 1988)。<code style="color:#22d3bf">field</code> は有限値だけを受け付ける。The delegated periodogram rejects NaN and ±inf with <code style="color:#22d3bf">ValueError</code> before fitting.</p>
+<p>定理：对于 fBm 曲面(H)，β = 2H + 2(Saupe 1988)。<code style="color:#22d3bf">field</code> 只接受有限值。委托的周期图会在拟合前用 <code style="color:#22d3bf">ValueError</code> 拒绝 NaN 和 ±inf。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
