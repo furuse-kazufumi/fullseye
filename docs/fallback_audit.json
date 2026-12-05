@@ -322,7 +322,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2680,
+      "line": 2686,
       "exception_types": [
         "Exception"
       ],
@@ -333,7 +333,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2749,
+      "line": 2755,
       "exception_types": [
         "Exception"
       ],
@@ -344,7 +344,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2757,
+      "line": 2763,
       "exception_types": [
         "Exception"
       ],
@@ -355,7 +355,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3036,
+      "line": 3042,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -366,7 +366,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3150,
+      "line": 3156,
       "exception_types": [
         "Exception"
       ],

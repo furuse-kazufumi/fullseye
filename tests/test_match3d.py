@@ -76,6 +76,7 @@ def test_voxel_to_mips_rejects_ambiguous_dimensions_and_keeps_rgb_channels():
 
     rgb = np.arange(2 * 3 * 4 * 3, dtype=np.float64).reshape(2, 3, 4, 3)
     got = X.voxel_to_mips(rgb)
+    assert len(got) == 3
     expected = [rgb.max(axis=0), rgb.max(axis=1), rgb.max(axis=2)]
     assert all(np.array_equal(actual, wanted) for actual, wanted in zip(got, expected))
 

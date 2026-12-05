@@ -12,6 +12,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 3-D refinement and scene-flow pyramid paths now fail closed on singleton axes and impossible downsampling levels.
 - QEM mesh decimation now rejects link-condition, duplicate-face, and open-boundary pinch collapses before commit.
 - MIP projection and 2-D matching now reject ambiguous volume dimensions while preserving RGB channel-wise projections.
+- RGB の MIP 回帰試験で 3 軸分の投影枚数も明示的に検査し、空の全称判定が試験を素通りしないようにした。あわせて 3-D op 8 本の詳細説明訳を現行の docstring に同期した。
 - 短い辺の等方リメッシュで、閉曲面を重複面と体積 0 の平面へ潰す縮約を事前に拒否するようにし、公開 op `mesh_isotropic_remesh` の立方体出力を 2 面・重複 1・体積 0 から 4 面の四面体へ正しました。重複面の検査は候補の面扇だけを調べるため、通常のメッシュでの出力を保ったまま大きなメッシュの計算量を抑えます。
 
 ## 1.2.2 — 2026-12-05
