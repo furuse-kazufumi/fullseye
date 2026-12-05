@@ -9,8 +9,7 @@ fixtures.
 Examples::
 
     py -3.11 tools/gpu_parity_audit.py --subset gauss_filter,threshold --out audit.json
-    C:/dev/venvs/gpu_np2/Scripts/python.exe tools/gpu_parity_audit.py \
-        --cuda --gpu-lock C:/dev/tools/gpu_in_use.lock --out audit-cuda.json
+    python tools/gpu_parity_audit.py --cuda --gpu-lock <lock file> --out audit-cuda.json
 
 The JSON is the source for ``docs/design/GPU_PARITY_TABLE.md``.  The report
 generator is deliberately separate from the product registries: importing this
@@ -31,7 +30,8 @@ from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / "out" / "gpu_parity_audit.json"
-DEFAULT_LOCK = Path(r"C:\dev\tools\gpu_in_use.lock")
+DEFAULT_LOCK = (Path(os.environ["FULLSEYE_GPU_LOCK"])
+                if os.environ.get("FULLSEYE_GPU_LOCK") else None)
 ABS_BUDGET = 5e-3
 REL_BUDGET = 5e-3
 ULP_EXACT = 1
@@ -352,6 +352,9 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     device = "cuda" if args.cuda else "cpu"
     subset = [x.strip() for x in args.subset.split(",") if x.strip()] if args.subset else None
+    if args.cuda and args.gpu_lock is None:
+        print("CUDA requires --gpu-lock or FULLSEYE_GPU_LOCK", file=sys.stderr)
+        return 2
     if args.cuda:
         try:
             import torch
