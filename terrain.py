@@ -20,6 +20,10 @@ from __future__ import annotations
 import numpy as np
 from scipy import ndimage
 
+from backend_safe import require_int_param
+
+from backend_safe import require_int_param
+
 __all__ = ["elevation_map", "fill_gaps", "traversability", "foothold_score",
            "ground_surface", "ground_plane", "detect_obstacles",
            "fuse_elevation", "slope_map", "roughness_map", "surface_normals",
@@ -112,12 +116,17 @@ def traversability(grid, cell: float = 0.05, max_step: float = 0.1,
                    max_slope: float = 0.6, window: int = 3):
     """Boolean mask (True = traversable) from step and slope limits.
 
+    window must be an integer at least 1; zero has no terrain-filter meaning.
+
+    window must be an integer at least 1; zero has no terrain-filter meaning.
+
     step  = local (max - min) height over a ``window`` neighbourhood -> a curb /
             ledge / obstacle edge.
     slope = |gradient| of the height per unit distance.
     A cell is non-traversable where either exceeds its limit. ``nan`` cells
     (unobserved) are filled first and marked non-traversable.
     """
+    window = require_int_param(window, "window", "traversability", minimum=1)
     g = np.asarray(grid, np.float64)
     if g.size == 0:                       # 以前は np.gradient の ValueError だった空の格子を、同じ型で名指しして断る
         raise ValueError("grid is empty: no cell to judge")
@@ -239,8 +248,13 @@ def detect_obstacles(grid, cell: float = 0.05, clearance: float = 0.12,
 def foothold_score(grid, cell: float = 0.05, window: int = 3):
     """Per-cell flatness score in [0, 1] (1 = flat & level = good foothold).
 
+    window must be an integer at least 1; zero has no terrain-filter meaning.
+
+    window must be an integer at least 1; zero has no terrain-filter meaning.
+
     Combines local roughness (height std) and slope into a single score; useful
     to rank candidate step locations for a legged robot."""
+    window = require_int_param(window, "window", "foothold_score", minimum=1)
     g0 = np.asarray(grid, np.float64)
     if g0.size == 0:                      # 以前は np.gradient の ValueError だった空の格子を、同じ型で名指しして断る
         raise ValueError("grid is empty: no cell to score")
@@ -302,12 +316,17 @@ def roughness_map(grid, window: int = 3):
     """Per-cell surface roughness = local height standard deviation over a
     ``window`` neighbourhood. High on rubble / vegetation, ~0 on smooth ground.
 
+    window must be an integer at least 1; zero has no terrain-filter meaning.
+
+    window must be an integer at least 1; zero has no terrain-filter meaning.
+
     ★``dem_roughness``(Riley 1999 の TRI = 8 近傍との差の二乗平均平方根、近傍 1 セル固定)
     とは**別の量**なので別の op として残す: こちらは窓の中の標準偏差(中心を含む、窓の幅が
     つまみ)。傾き a の平面では ``a·cell·√(2/3)`` と TRI の ``a·cell·√(3/4)`` で、乱れた地形
     では TRI の約 0.7 倍(実測の中央値)。:func:`foothold_score` の粗さの項はこの量。
     空の入力(``grid`` が 0 要素)は形を保った空の配列を返す(理由: 観測の無い地図は形を保った空の地図で、どの格子も測っていない)。
     A different quantity from ``dem_roughness`` (TRI): a windowed standard deviation."""
+    window = require_int_param(window, "window", "roughness_map", minimum=1)
     filled = fill_gaps(np.asarray(grid, np.float64))
     m = ndimage.uniform_filter(filled, window, mode="nearest")
     m2 = ndimage.uniform_filter(filled * filled, window, mode="nearest")
@@ -364,11 +383,16 @@ def elevation_step_edges(grid, min_rise: float = 0.05, window: int = 3):
 def step_edges(grid, cell: float = 0.05, min_rise: float = 0.05, window: int = 3):
     """Detect step edges (curbs / stair nosings) in the heightmap.
 
+    window must be an integer at least 1; zero has no terrain-filter meaning.
+
+    window must be an integer at least 1; zero has no terrain-filter meaning.
+
     A step is a cell whose neighbourhood height range (max - min over *window*)
     exceeds *min_rise*. Returns ``(edge_mask, signed_rise)`` where ``signed_rise``
     is the along-gradient height change per cell (positive = step **up** in the
     +gradient direction, negative = step down) — the terrain feature a climbing
     gait keys on. The stair/curb detector locomotion asked for."""
+    window = require_int_param(window, "window", "step_edges", minimum=1)
     filled = fill_gaps(np.asarray(grid, np.float64))
     lo = ndimage.minimum_filter(filled, window, mode="nearest")
     hi = ndimage.maximum_filter(filled, window, mode="nearest")
@@ -389,12 +413,17 @@ def foothold_candidates(grid, cell: float = 0.05, window: int = 3,
                         max_n: int = 50, extent=None):
     """Pick discrete safe stepping targets from the terrain.
 
+    window must be an integer at least 1; zero has no terrain-filter meaning.
+
+    window must be an integer at least 1; zero has no terrain-filter meaning.
+
     Scores every cell with :func:`foothold_score`, keeps local maxima above
     *min_score*, and greedily suppresses candidates within *min_dist* (world units)
     of a better one — turning the continuous flatness field into a short list of
     "here are places you may put a foot". Returns a list of dicts sorted best-first,
     each with ``cell`` (row, col), ``score``, and ``xy`` (world) when *extent* is
     given. The actionable output a foot-placement planner consumes."""
+    window = require_int_param(window, "window", "foothold_candidates", minimum=1)
     g = np.asarray(grid, np.float64)
     observed = np.isfinite(g)                       # never propose a foot where the
     score = foothold_score(g, cell=cell, window=window)   # terrain was not observed

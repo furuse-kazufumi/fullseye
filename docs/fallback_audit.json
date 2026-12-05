@@ -377,7 +377,7 @@
     {
       "module": "regions_setops.py",
       "function": "_bbox",
-      "line": 65,
+      "line": 67,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -386,7 +386,7 @@
     {
       "module": "regions_setops.py",
       "function": "select_region_spatial",
-      "line": 114,
+      "line": 119,
       "exception_types": [],
       "returned_or_assigned": "[]",
       "classification": "legitimate_empty",
@@ -395,7 +395,7 @@
     {
       "module": "regions_setops.py",
       "function": "get_region_polygon",
-      "line": 187,
+      "line": 192,
       "exception_types": [],
       "returned_or_assigned": "np.zeros((0, 2))",
       "classification": "legitimate_empty",

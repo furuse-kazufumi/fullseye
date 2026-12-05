@@ -361,7 +361,8 @@ def vector_to_proj_hom_mat2d(src_points, dst_points):
 
 def vector_to_aniso(src_points, dst_points):
     """2D 点対応から異方性(非等方スケール)アフィン変換を推定(vector_to_aniso)。"""
-    src = _m(src_points).reshape(-1, 2); dst = _m(dst_points).reshape(-1, 2)
+    from calib import _validate_affine_correspondences
+    src, dst = _validate_affine_correspondences(src_points, dst_points, "vector_to_aniso")
     A = np.column_stack([src, np.ones(len(src))])
     coef, *_ = np.linalg.lstsq(A, dst, rcond=None)
     H = np.eye(3); H[0, :] = coef[:, 0]; H[1, :] = coef[:, 1]

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from backend_safe import require_int_param, require_positive_finite
+
 
 def _img(a):
     return np.asarray(a, dtype=np.float64)
@@ -161,17 +163,38 @@ def phase_correlation_shift(image1, image2, window: str | None = "hann",
 
 
 def gen_gauss_filter(sigma=1.0, size=None):
-    """正規化 2D ガウスフィルタマスク(gen_gauss_filter)。"""
-    s = float(sigma)
-    n = int(size) if size else int(2 * np.ceil(3 * s) + 1)
+    """正規化 2D ガウスフィルタマスク(gen_gauss_filter)。
+
+    sigma は有限な 0 以上、size は None/0 なら sigma から自動、それ以外は
+    1 以上の整数。sigma=0 または数値計算が下位あふれした時は極限のデルタ核を返す。
+    """
+    s = require_positive_finite(sigma, "sigma", "gen_gauss_filter", allow_zero=True)
+    if size:
+        n = require_int_param(size, "size", "gen_gauss_filter", minimum=1)
+    else:
+        n = int(2 * np.ceil(3 * s) + 1)
+    if s == 0.0:
+        ax = np.arange(n) - (n - 1) / 2
+        weights = np.isclose(np.abs(ax), np.abs(ax).min())
+        line = weights.astype(np.float64) / weights.sum()
+        return line[:, None] * line[None, :]
     ax = np.arange(n) - (n - 1) / 2
-    g = np.exp(-(ax[:, None] ** 2 + ax[None, :] ** 2) / (2 * s * s))
-    return g / g.sum()
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore", under="ignore"):
+        g = np.exp(-(ax[:, None] ** 2 + ax[None, :] ** 2) / (2 * s * s))
+        total = g.sum()
+    if not np.isfinite(g).all() or not np.isfinite(total) or total <= 0.0:
+        weights = np.isclose(np.abs(ax), np.abs(ax).min())
+        line = weights.astype(np.float64) / weights.sum()
+        return line[:, None] * line[None, :]
+    return g / total
 
 
 def gen_mean_filter(size=3):
-    """平均(box)フィルタマスク(gen_mean_filter)。"""
-    n = int(size)
+    """平均(box)フィルタマスク(gen_mean_filter)。
+
+    size は 1 以上の整数。
+    """
+    n = require_int_param(size, "size", "gen_mean_filter", minimum=1)
     return np.ones((n, n)) / (n * n)
 
 
@@ -181,8 +204,13 @@ def gen_filter_mask(coeffs):
 
 
 def gen_psf_motion(length=9, angle=0.0):
-    """直線ブラー(モーション)PSF(gen_psf_motion)。"""
-    L = int(length)
+    """直線ブラー(モーション)PSF(gen_psf_motion)。
+
+    length=0 はブレなしのデルタ。
+    """
+    L = require_int_param(length, "length", "gen_psf_motion", minimum=0)
+    if L == 0:
+        return np.array([[1.0]])
     psf = np.zeros((L, L))
     a = np.deg2rad(angle)
     c = (L - 1) / 2
@@ -195,8 +223,11 @@ def gen_psf_motion(length=9, angle=0.0):
 
 
 def gen_psf_defocus(radius=3):
-    """円形ボケ(デフォーカス)PSF(gen_psf_defocus)。"""
-    r = int(radius); n = 2 * r + 1
+    """円形ボケ(デフォーカス)PSF(gen_psf_defocus)。
+
+    radius は 0 以上の整数。
+    """
+    r = require_int_param(radius, "radius", "gen_psf_defocus", minimum=0); n = 2 * r + 1
     yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
     psf = (xx * xx + yy * yy <= r * r).astype(float)
     return psf / psf.sum()
@@ -211,6 +242,8 @@ def gen_savitzky_golay_filter(size=5, order=2, deriv=0):
 def wiener_filter(image, psf, noise=0.01):
     """Wiener デコンボリューション(wiener_filter)。"""
     im = _img(image); h = _img(psf)
+    if h.size == 0:
+        raise ValueError("wiener_filter: psf must not be empty")
     H = np.fft.fft2(h, s=im.shape)
     row_phase = np.exp(-2j * np.pi * np.fft.fftfreq(im.shape[0]) * ((h.shape[0] - 1) / 2))
     col_phase = np.exp(-2j * np.pi * np.fft.fftfreq(im.shape[1]) * ((h.shape[1] - 1) / 2))
@@ -224,7 +257,9 @@ def wiener_filter(image, psf, noise=0.01):
 
 def harmonic_interpolation(image, region):
     """穴(region=True)を Laplace 方程式(調和関数)で埋める(harmonic_interpolation)。"""
-    im = _img(image).copy(); m = np.asarray(region, bool)
+    im = _img(image).copy(); m = np.broadcast_to(np.asarray(region, bool), im.shape)
+    if not m.any():
+        return im
     for _ in range(500):
         avg = 0.25 * (np.roll(im, 1, 0) + np.roll(im, -1, 0)
                       + np.roll(im, 1, 1) + np.roll(im, -1, 1))
@@ -247,15 +282,53 @@ def energy_gabor(image_real, image_imag):
 
 
 def gauss_distribution(sigma, n=256):
-    """正規分布の確率密度テーブル(gauss_distribution)。ノイズモデル用。"""
-    x = np.linspace(-4 * sigma, 4 * sigma, int(n))
-    return np.exp(-x ** 2 / (2 * sigma ** 2)) / (np.sqrt(2 * np.pi) * sigma)
+    """正規分布の確率密度テーブル(gauss_distribution)。ノイズモデル用。
+
+    sigma は正の有限値、n は 2 以上の整数。sigma=0 は密度表ではないため拒否する。
+    """
+    s = require_positive_finite(sigma, "sigma", "gauss_distribution")
+    count = require_int_param(n, "n", "gauss_distribution", minimum=2)
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore", under="ignore"):
+        x = np.linspace(-4 * s, 4 * s, count)
+        out = np.exp(-x ** 2 / (2 * s ** 2)) / (np.sqrt(2 * np.pi) * s)
+    if not np.isfinite(out).all():
+        raise ValueError("gauss_distribution: sigma is too small to represent a finite table")
+    return out
 
 
 def sp_distribution(p_salt=0.05, p_pepper=0.05, n=256):
-    """salt-and-pepper ノイズ分布(両端に質量、中央一様)(sp_distribution)。"""
-    d = np.full(int(n), (1 - p_salt - p_pepper) / max(1, n - 2))
-    d[0] = p_pepper; d[-1] = p_salt
+    """salt-and-pepper ノイズ分布(両端に質量、中央一様)(sp_distribution)。
+
+    p_salt/p_pepper は [0,1] 内で和が 1 以下、n は 2 以上の整数。HALCON の
+    percent を渡す場合は /100 してから指定する。
+    """
+    try:
+        salt = require_positive_finite(p_salt, "p_salt", "sp_distribution", allow_zero=True)
+        pepper = require_positive_finite(p_pepper, "p_pepper", "sp_distribution", allow_zero=True)
+    except ValueError as exc:
+        raise ValueError(
+            "sp_distribution: probabilities must be finite values in [0,1]; "
+            "HALCON percent values must be divided by 100"
+        ) from exc
+    count = require_int_param(n, "n", "sp_distribution", minimum=2)
+    if not (0.0 <= salt <= 1.0) or not (0.0 <= pepper <= 1.0):
+        raise ValueError(
+            "sp_distribution: probabilities must be in [0,1]; "
+            "HALCON percent values must be divided by 100"
+        )
+    total = salt + pepper
+    if total > 1.0 + 1e-12:
+        raise ValueError(
+            "sp_distribution: p_salt + p_pepper must be <= 1; "
+            "HALCON percent values must be divided by 100"
+        )
+    if count == 2 and abs(total - 1.0) > 1e-12:
+        raise ValueError("sp_distribution: n=2 requires p_salt + p_pepper == 1")
+    # Keep the original left-associative expression for ordinary inputs so its
+    # floating-point result remains bit-identical.
+    central = max(0.0, (1.0 - salt - pepper) / (count - 2)) if count > 2 else 0.0
+    d = np.full(count, central)
+    d[0] = pepper; d[-1] = salt
     return d
 
 

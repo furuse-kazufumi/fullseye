@@ -251,6 +251,29 @@ def _validate_homography_correspondences(src, dst, op):
     return src, dst
 
 
+def _validate_affine_correspondences(src, dst, op):
+    """Validate finite 2-D affine pairs with a rank-3 source design matrix."""
+    try:
+        src = np.asarray(src, dtype=np.float64)
+        dst = np.asarray(dst, dtype=np.float64)
+    except (TypeError, ValueError):
+        raise ValueError("%s: point correspondences must be numeric (N, 2) arrays" % op) from None
+    if src.ndim != 2 or dst.ndim != 2 or src.shape[1:] != (2,) or dst.shape[1:] != (2,):
+        raise ValueError("%s: point correspondences must have shape (N, 2)" % op)
+    if src.shape != dst.shape:
+        raise ValueError("%s: source and destination correspondences must have the same shape" % op)
+    if src.shape[0] < 3:
+        raise ValueError("%s: at least 3 point correspondences are required" % op)
+    if not np.isfinite(src).all() or not np.isfinite(dst).all():
+        raise ValueError("%s: point correspondences must contain only finite values" % op)
+    centered = src - src.mean(axis=0)
+    singular = np.linalg.svd(centered, compute_uv=False)
+    ratio = singular[-1] / singular[0] if singular[0] > 0.0 else 0.0
+    if ratio <= 1e-12:
+        raise ValueError("%s: src point correspondences are affine-rank deficient" % op)
+    return src, dst
+
+
 def _homography_dlt(src, dst):
     """4+ 点対応から正規化 DLT でホモグラフィ H (dst = H src) を推定。
 

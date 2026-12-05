@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from backend_safe import require_int_param
+
 
 def _r(x):
     return np.asarray(x, dtype=bool)
@@ -68,16 +70,19 @@ def _bbox(region):
 
 
 def find_neighbors(regions, max_distance=1):
-    """領域リストの隣接ペア index を返す(膨張して交差判定)(find_neighbors)。"""
+    """領域リストの隣接ペア index を返す(膨張して交差判定)(find_neighbors)。
+
+    max_distance=0 は膨張せず、重なりだけを調べる。
+    """
     from scipy.ndimage import binary_dilation
     masks = [_r(x) for x in regions]
-    distance = int(max_distance)
-    dil = [binary_dilation(m, iterations=distance) for m in masks]
+    distance = require_int_param(max_distance, "max_distance", "find_neighbors", minimum=0)
+    dil = masks if distance == 0 else [binary_dilation(m, iterations=distance) for m in masks]
     boxes = [_bbox(m) for m in masks]
     out = []
     for i in range(len(masks)):
         for j in range(i + 1, len(masks)):
-            # scipy の iterations <= 0 は安定するまで膨張する特殊指定なので絞らない。
+            # distance=0 は膨張せず、領域そのものの重なりだけを隣接とする。
             if distance > 0:
                 bi, bj = boxes[i], boxes[j]
                 if bi is None or bj is None:
