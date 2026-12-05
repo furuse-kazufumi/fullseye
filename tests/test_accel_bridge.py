@@ -65,6 +65,8 @@ def test_all_accel_equals_run_pipeline():
     ref = accel.run_pipeline(
         [("median_image", 0.5, 0.4), ("gauss_filter", 0.4, 0.4),
          ("scale_image", 0.6, 0.4)], imgs, device="cpu")
+    assert len(out) == len(imgs)
+    assert len(ref) == len(imgs)
     for a, b in zip(out, ref):
         assert np.array_equal(a, b)
 
@@ -73,6 +75,7 @@ def test_all_cpu_equals_core():
     st = [ops.stage("kuwahara", 0.5, 0.4)]
     imgs = _imgs()
     out = B.run(st, imgs, device="cpu")
+    assert len(out) == len(imgs)
     for a, im in zip(out, imgs):
         assert np.allclose(a, ops.run_stages(st, im))
 
