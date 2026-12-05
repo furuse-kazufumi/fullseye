@@ -165,10 +165,9 @@ def register_spin(src, dst, device="cpu", n_keypoints=220, normal_k=18,
           ``inlier_ratio`` ゲートの併用を推奨)。
     """
     from scipy.spatial import cKDTree
-    dev = torch.device(device)
 
     def _np(a):
-        if isinstance(a, torch.Tensor):
+        if torch.is_tensor(a):
             return a.detach().cpu().numpy().astype(np.float64)
         return np.asarray(a, np.float64)
 
@@ -190,6 +189,7 @@ def register_spin(src, dst, device="cpu", n_keypoints=220, normal_k=18,
                          "(got %d / %d) — a rigid pose is undefined below that; "
                          "an upstream filter may have emptied the cloud"
                          % (len(S), len(D)))
+    dev = torch.device(device)
     rng = np.random.default_rng(seed)
 
     # スケール自動決定: 各点群個別の bbox 対角の大きい方(未知並進に汚されない)

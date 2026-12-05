@@ -338,8 +338,8 @@ def register_shot(src, dst, radius=None, normal_k=16, ratio=0.9,
     """
     from scipy.spatial import cKDTree
     try:
-        src = np.asarray(src.cpu().numpy() if isinstance(src, torch.Tensor) else src, np.float64)
-        dst = np.asarray(dst.cpu().numpy() if isinstance(dst, torch.Tensor) else dst, np.float64)
+        src = np.asarray(src.cpu().numpy() if torch.is_tensor(src) else src, np.float64)
+        dst = np.asarray(dst.cpu().numpy() if torch.is_tensor(dst) else dst, np.float64)
     except (TypeError, ValueError) as e:
         # 連鎖ファザー wave-4 兄弟一掃: dict 等の非数値プール産物が np.asarray で
         # 生 TypeError 化する穴(register_fpfh と同クラス)。fail-closed に拒否。
@@ -405,7 +405,7 @@ def register_shot(src, dst, radius=None, normal_k=16, ratio=0.9,
         Ri, ti, icp_info = icp_point2point_3d(
             src, dst, iters=60, init_R=R, init_t=t,
             trim_ratio=0.6, max_corr_dist=3 * inlier_thr, device=device)
-        R = Ri.cpu().numpy() if isinstance(Ri, torch.Tensor) else np.asarray(Ri)
-        t = ti.cpu().numpy() if isinstance(ti, torch.Tensor) else np.asarray(ti)
+        R = Ri.cpu().numpy() if torch.is_tensor(Ri) else np.asarray(Ri)
+        t = ti.cpu().numpy() if torch.is_tensor(ti) else np.asarray(ti)
         info["icp_rmse"] = float(icp_info.get("rmse", float("nan")))
     return R, t, info
