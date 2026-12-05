@@ -750,6 +750,34 @@ def test_vol_granulometry_recovers_the_sizes_and_their_volume_fractions():
         assert abs(peaks[s] - want[s]) < 1e-9, f"直径 {s} の体積分率が合わない"
 
 
+@pytest.mark.parametrize("radii", ([3, 2, 1], [2, 1, 3], [1, 1, 2]))
+def test_vol_granulometry_rejects_non_increasing_explicit_radii(radii):
+    """Explicit radii must preserve the ascending bin meaning of density."""
+    volume = np.zeros((9, 9, 9), dtype=np.float64)
+    volume[2:7, 2:7, 2:7] = 1.0
+
+    with pytest.raises(ValueError, match="strictly increasing"):
+        volops.vol_granulometry(volume, radii=radii)
+
+
+@pytest.mark.parametrize("radii", ([0, 1, 2], [2], []))
+def test_vol_granulometry_accepts_valid_boundary_radii(radii):
+    """Empty, singleton, and zero-starting radius sequences remain valid."""
+    volume = np.zeros((9, 9, 9), dtype=np.float64)
+    volume[2:7, 2:7, 2:7] = 1.0
+
+    result = volops.vol_granulometry(volume, radii=radii)
+    assert result["sizes"] == [2.0 * radius for radius in radii]
+
+
+def test_vol_granulometry_rejects_nonfinite_explicit_radii():
+    """Non-finite explicit radii remain fail-closed."""
+    volume = np.ones((3, 3, 3), dtype=np.float64)
+
+    with pytest.raises(ValueError, match="finite"):
+        volops.vol_granulometry(volume, radii=[np.nan, 1.0])
+
+
 def test_vol_orientation_coherence_separates_one_direction_from_none():
     """一方向の構造は 1 に近く、等方雑音は低く、一様ブロックはちょうど 0。
 

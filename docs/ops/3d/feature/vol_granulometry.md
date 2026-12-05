@@ -36,8 +36,12 @@ local thickness is at least ``2r``) and one distance transform replaces N
 morphological passes.
 
 *radii* are in the units of *spacing* (millimetres when *spacing* is given,
-voxels otherwise); leave it ``None`` for ``min(spacing)``-steps up to the
-largest thickness present.  Returns ``{"radii": [...], "surviving_fraction":
+voxels otherwise); when provided, they must be a finite, non-negative,
+one-dimensional, strictly increasing sequence (repeated or decreasing
+values raise ``ValueError``).  明示した ``radii`` は有限な非負値の一次元・
+strictly increasing 列でなければならず、重複・降順は ``ValueError`` になります。
+Leave it ``None`` for ``min(spacing)``-steps up to the largest thickness
+present.  Returns ``{"sizes": [...], "surviving_fraction":
 [...], "density": [...], "mean_size": float, "d50": float, "units": "mm"|"voxel"}``
 where sizes are **diameters** (``2r``), because that is what a pore diameter
 means.

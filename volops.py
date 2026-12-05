@@ -1453,8 +1453,12 @@ def vol_granulometry(vol_binary, radii=None, spacing=None):
     morphological passes.
 
     *radii* are in the units of *spacing* (millimetres when *spacing* is given,
-    voxels otherwise); leave it ``None`` for ``min(spacing)``-steps up to the
-    largest thickness present.  Returns ``{"radii": [...], "surviving_fraction":
+    voxels otherwise); when provided, they must be a finite, non-negative,
+    one-dimensional, strictly increasing sequence (repeated or decreasing
+    values raise ``ValueError``).  明示した ``radii`` は有限な非負値の一次元・
+    strictly increasing 列でなければならず、重複・降順は ``ValueError`` になります。
+    Leave it ``None`` for ``min(spacing)``-steps up to the largest thickness
+    present.  Returns ``{"sizes": [...], "surviving_fraction":
     [...], "density": [...], "mean_size": float, "d50": float, "units": "mm"|"voxel"}``
     where sizes are **diameters** (``2r``), because that is what a pore diameter
     means.
@@ -1479,6 +1483,8 @@ def vol_granulometry(vol_binary, radii=None, spacing=None):
         if radii.ndim != 1 or not np.isfinite(radii).all() or (radii < 0.0).any():
             raise ValueError("radii must be a finite one-dimensional sequence of non-negative values, got %r"
                              % (radii,))
+        if radii.size > 1 and (np.diff(radii) <= 0.0).any():
+            raise ValueError("radii must be strictly increasing, got %r" % (radii,))
     if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:
         raise ValueError("vol_granulometry: vol_binary is empty — pass at least one element")
     m = _as_binary(vol_binary)
