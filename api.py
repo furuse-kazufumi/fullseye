@@ -3229,6 +3229,10 @@ def _apply_unrecorded(image, name, a, b, coerce, device, on_error, template, fas
         # 鎖の枠だけの経路(常駐でしか CPU に勝たない)は、明示の cuda でも単独では GPU に送らない。
         # 送ると「cpu / chain_only」と説明しながら GPU で走る(説明と実行が食い違う)。
         device = "cpu"
+    elif decision.get("device") != "cuda" and decision.get("reason") != "no_cuda":
+        # A parity-demoted route must not be sent to the bridge merely because
+        # the caller explicitly requested CUDA (CPU に戻した経路は明示 cuda でも橋へ送らない)。
+        device = "cpu"
     shadow = decision.get("path") == "allow_single" and decision["device"] == "cuda"
     if template is None:
         return _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow)
@@ -3821,6 +3825,10 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
             if decision["device"] == "cuda" and decision["_paths"]:
                 # 段ごとの経路(allow_* は影の区間、chain_only で cpu になった手書き経路は CPU 区間)
                 shadow_paths = list(decision["_paths"])
+            elif decision.get("reason") != "no_cuda":
+                # A CUDA request with only CPU/parity stages stays on the CPU.
+                # (CPU/境界経路だけの CUDA 要求は CPU で実行する。)
+                device = "cpu"
 
     if isinstance(image, PrecisionUnion) and device != "cpu":
         image = image.to_dense()      # the lazy union path is CPU-only; the GPU bridge needs a dense array

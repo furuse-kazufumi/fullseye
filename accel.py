@@ -1349,6 +1349,10 @@ NARY_ACCEL = {n: NARY_KERNELS[n] for n in NARY_ADOPTED}
 # only the comparison dtype cannot recover the original float64 value.
 _PRECISION_SENSITIVE_CORES = frozenset((
     "threshold", "fill_holes", "fill_up", "invert_region", "dilation_rectangle1",
+    # These registered routes also change at the float32 entry boundary; keep
+    # their CPU truth rather than silently returning a rounded GPU result.
+    # (この 3 経路も float32 転送の境界で答えが変わるため、丸めた GPU 値を返さず CPU 正本を使う。)
+    "equ_histo_image", "elliptic_axis", "moments_region_central_invar",
 ))
 
 # Operators whose first input is a region.  Their strict predicate must run on
@@ -1412,11 +1416,15 @@ def _b_falls_back(name, a, b) -> bool:
 
 
 def _core_batch(name, imgs, a, b):
-    """:func:`_b_falls_back` の受け皿: core op を 1 枚ずつ float64 で走らせ、kernel と同じく 0..1 に切る。"""
+    """:func:`_b_falls_back` の受け皿: core op を 1 枚ずつ float64 で走らせる。
+
+    画像/領域は kernel と同じく 0..1 に切るが、領域特徴の reducer は
+    個数・座標などの値域を保持する(画像・領域は 0..1 に切り、特徴 reducer は個数や座標を保持する)。
+    """
     import ops
     core = ops.RT[ACCEL[name][1]]
-    return [np.clip(np.asarray(core(np.asarray(im, np.float64).copy(), a, b), np.float64), 0.0, 1.0)
-            for im in imgs]
+    out = [np.asarray(core(np.asarray(im, np.float64).copy(), a, b), np.float64) for im in imgs]
+    return out if name in REDUCERS else [np.clip(value, 0.0, 1.0) for value in out]
 
 
 def run_batch(name, imgs, a=0.5, b=0.4, device="cpu"):

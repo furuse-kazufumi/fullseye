@@ -11,6 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import gpu_parity_audit as audit  # noqa: E402
+import accel  # noqa: E402
+
+
+TORCH = pytest.mark.skipif(not accel._HAS_TORCH, reason="torch is unavailable")
 
 
 PARITY_CPU_ONLY = {
@@ -20,7 +24,12 @@ PARITY_CPU_ONLY = {
     "projective_trans_region",
 }
 
+REGISTERED_CPU_ONLY = {
+    "equ_histo_image", "elliptic_axis", "moments_region_central_invar", "otsu",
+}
 
+
+@TORCH
 def test_small_accel_subset_has_three_way_measurement_shape():
     """A small subset must produce classifications and measured error fields / 小集合を実測する。"""
     data = audit.audit(device="cpu", subset=["gauss_filter", "threshold"])
@@ -32,11 +41,33 @@ def test_small_accel_subset_has_three_way_measurement_shape():
     assert data["counts"]["mismatch"] == 0
 
 
+@TORCH
 def test_parity_probes_include_float32_rounding_boundaries():
-    """The audit must exercise both adjacent float64 values around 0.5."""
+    """The audit must exercise all four float64 boundary values / 4 境界値を全て監査する。"""
     data = audit.audit(device="cpu", subset=["threshold", "vol_reg_dilate_g"])
-    cases = {case["case"] for row in data["rows"] for case in row["cases"]}
-    assert "threshold-f64" in cases
+    boundary = {np.nextafter(0.5, 0.0), np.nextafter(0.5, 1.0), 1.1 - 0.6, 0.5}
+    for row in data["rows"]:
+        edge = next(case[1] for case in audit._image_cases(np)
+                    if case[0] == "threshold-f64") if row["family"] == "accel" else \
+            next(case[1] for case in audit._volume_cases(np)
+                 if case[0] == "threshold-f64")
+        assert boundary <= set(np.asarray(edge).reshape(-1).tolist())
+
+
+def test_cpu_only_registered_routes_are_explained(monkeypatch):
+    """Boundary-demoted registrations report CPU / 境界で降格した登録は CPU と説明する。"""
+    import api
+    import device_policy
+    import gpu_route
+
+    monkeypatch.setattr(api, "cuda_available", lambda: True)
+    monkeypatch.setattr(device_policy, "vram_ok", lambda: (True, None, 0))
+    gpu_route.clear_cache()
+    for name in sorted(REGISTERED_CPU_ONLY):
+        decision = api.explain_device("cuda", stages=[name])
+        assert decision["device"] == "cpu", name
+        assert decision["path"] == "cpu", name
+        assert decision["reason"] == "parity", name
 
 
 def test_compare_outputs_rejects_signed_integer_difference():
@@ -45,6 +76,7 @@ def test_compare_outputs_rejects_signed_integer_difference():
     assert result["classification"] == "mismatch"
 
 
+@TORCH
 def test_all_registered_routes_pass_the_parity_gate():
     """Every currently registered hand-written route is measured on bounded probes."""
     data = audit.audit(device="cpu")
@@ -54,7 +86,7 @@ def test_all_registered_routes_pass_the_parity_gate():
     assert PARITY_CPU_ONLY.isdisjoint({row["name"] for row in measured})
 
 
-@pytest.mark.parametrize("name", sorted(PARITY_CPU_ONLY))
+@pytest.mark.parametrize("name", sorted(PARITY_CPU_ONLY | REGISTERED_CPU_ONLY))
 def test_parity_exclusions_are_explained_as_cpu(monkeypatch, name):
     """A measured parity exclusion is CPU-only and carries the explicit reason."""
     import api

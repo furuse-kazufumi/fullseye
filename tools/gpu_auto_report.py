@@ -27,6 +27,10 @@ CLASSES = (("adopted", "採用(一致 + 転送込み 5 倍以上)"),
 
 WRAP_LIBS = ("cv2", "skimage", "PIL", "sklearn", "pywt", "mahotas", "SimpleITK")
 
+# Otsu is deliberately kept on the CPU public path; it must not re-enter the
+# measured auto-allow ledgers. (大津法は公開経路を CPU に固定し、自動許可台帳へ戻さない。)
+CPU_ONLY_AUTO_OPS = frozenset({"otsu"})
+
 
 def classify(c, p, s, is_python_loop, min_ratio):
     """(分類, 理由) を返す。c / p / s は cpu / parity / scale の行(無ければ None)。"""
@@ -398,15 +402,15 @@ def report(out, targets, root, is_python_loop, tol, min_ratio) -> int:
     allow = {"generated_by": "tools/gpu_auto_sweep.py report", "min_ratio": min_ratio,
              "ops": {r["name"]: {"ratio": round(r["s"]["ratio"], 2), "family": r["family"],
                                  "hand_written_gpu": r["name"] in hand}
-                     for r in rows if r["class"] == "adopted"},
+                     for r in rows if r["class"] == "adopted" and r["name"] not in CPU_ONLY_AUTO_OPS},
              "resident_ops": {r["name"]: {"ratio_resident": round(r["r"]["ratio"], 3),
                                           "ratio_single": round(r["s"].get("ratio") or 0, 3),
                                           "chain": r["r"].get("chain"), "family": r["family"]}
-                              for r in rows if r["class"] == "adopted_resident"},
+                              for r in rows if r["class"] == "adopted_resident" and r["name"] not in CPU_ONLY_AUTO_OPS},
              "pipeline_ops": {r["name"]: {"ratio_resident": round(r["r"]["ratio"], 3),
                                           "ratio_single": round(r["s"].get("ratio") or 0, 3),
                                           "chain": r["r"].get("chain"), "family": r["family"]}
-                              for r in rows if r["class"] == "pipeline"},
+                              for r in rows if r["class"] == "pipeline" and r["name"] not in CPU_ONLY_AUTO_OPS},
              "note": "ops = single-call adoption; resident_ops = adopted only when inputs and "
                      "outputs stay on the GPU across a chain (never mixed with ops)."}
     (Path(root) / "fullseye" / "data" / "gpu_auto_allow.json").write_text(

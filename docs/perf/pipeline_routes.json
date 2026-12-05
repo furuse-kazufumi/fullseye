@@ -162,8 +162,8 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
+    "n_gpu_stages": 2,
+    "n_switches": 1,
     "n_transfers": 1,
     "stages": [
      {
@@ -179,18 +179,26 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 2,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     }
+    ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
+    "n_gpu_stages": 2,
+    "n_switches": 1,
     "n_transfers": 1,
     "stages": [
      {
@@ -206,13 +214,21 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 2,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     }
+    ],
     "type_breaks": []
    },
    "recipe": "Edge — Sobel + Otsu",
@@ -273,9 +289,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 4,
-    "n_switches": 0,
-    "n_transfers": 1,
+    "n_gpu_stages": 3,
+    "n_switches": 2,
+    "n_transfers": 2,
     "stages": [
      {
       "on": "gpu",
@@ -284,10 +300,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -302,13 +318,28 @@
       "reason": null
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     },
+     {
+      "at": 2,
+      "from": "cpu",
+      "op": "fill_up",
+      "reason": null,
+      "to": "accel"
+     }
+    ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 3,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 2,
+    "n_switches": 3,
+    "n_transfers": 2,
     "stages": [
      {
       "on": "gpu",
@@ -317,10 +348,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -336,6 +367,20 @@
      }
     ],
     "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     },
+     {
+      "at": 2,
+      "from": "cpu",
+      "op": "fill_up",
+      "reason": null,
+      "to": "accel"
+     },
      {
       "at": 3,
       "from": "accel",
@@ -356,9 +401,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 4,
-    "n_switches": 0,
-    "n_transfers": 1,
+    "n_gpu_stages": 3,
+    "n_switches": 2,
+    "n_transfers": 2,
     "stages": [
      {
       "on": "gpu",
@@ -367,10 +412,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -385,13 +430,28 @@
       "reason": null
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     },
+     {
+      "at": 2,
+      "from": "cpu",
+      "op": "fill_up",
+      "reason": null,
+      "to": "accel"
+     }
+    ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 3,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 2,
+    "n_switches": 3,
+    "n_transfers": 2,
     "stages": [
      {
       "on": "gpu",
@@ -400,10 +460,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -419,6 +479,20 @@
      }
     ],
     "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     },
+     {
+      "at": 2,
+      "from": "cpu",
+      "op": "fill_up",
+      "reason": null,
+      "to": "accel"
+     },
      {
       "at": 3,
       "from": "accel",
@@ -835,8 +909,8 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 1,
+    "n_gpu_stages": 2,
+    "n_switches": 2,
     "n_transfers": 2,
     "stages": [
      {
@@ -846,10 +920,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -860,18 +934,25 @@
     ],
     "switches": [
      {
-      "at": 2,
+      "at": 1,
       "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     },
+     {
+      "at": 2,
+      "from": "cpu",
       "op": "distance_transform",
-      "reason": "engine_change",
+      "reason": null,
       "to": "shadow"
      }
     ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 3,
-    "n_switches": 1,
+    "n_gpu_stages": 2,
+    "n_switches": 2,
     "n_transfers": 2,
     "stages": [
      {
@@ -881,10 +962,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -895,10 +976,17 @@
     ],
     "switches": [
      {
-      "at": 2,
+      "at": 1,
       "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     },
+     {
+      "at": 2,
+      "from": "cpu",
       "op": "distance_transform",
-      "reason": "engine_change",
+      "reason": null,
       "to": "shadow"
      }
     ],
@@ -1173,9 +1261,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
-    "n_transfers": 1,
+    "n_gpu_stages": 2,
+    "n_switches": 2,
+    "n_transfers": 2,
     "stages": [
      {
       "on": "gpu",
@@ -1184,10 +1272,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -1196,11 +1284,26 @@
       "reason": null
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     },
+     {
+      "at": 2,
+      "from": "cpu",
+      "op": "select_shape",
+      "reason": null,
+      "to": "accel"
+     }
+    ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 1,
     "n_transfers": 1,
     "stages": [
@@ -1211,10 +1314,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -1225,10 +1328,10 @@
     ],
     "switches": [
      {
-      "at": 2,
+      "at": 1,
       "from": "accel",
-      "op": "select_shape",
-      "reason": "not_listed",
+      "op": "otsu",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -1243,65 +1346,65 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
-    "n_transfers": 1,
-    "stages": [
-     {
-      "on": "gpu",
-      "op": "otsu",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "sk_clear_border",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "count_obj",
-      "path": "accel",
-      "reason": null
-     }
-    ],
-    "switches": [],
-    "type_breaks": []
-   },
-   "before": {
-    "n_gpu_stages": 1,
+    "n_gpu_stages": 2,
     "n_switches": 1,
     "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
+     },
+     {
+      "on": "gpu",
+      "op": "sk_clear_border",
       "path": "accel",
       "reason": null
      },
      {
-      "on": "cpu",
-      "op": "sk_clear_border",
-      "path": "cpu",
-      "reason": "not_listed"
-     },
-     {
-      "on": "cpu",
+      "on": "gpu",
       "op": "count_obj",
-      "path": "cpu",
-      "reason": "not_listed"
+      "path": "accel",
+      "reason": null
      }
     ],
     "switches": [
      {
       "at": 1,
-      "from": "accel",
+      "from": "cpu",
       "op": "sk_clear_border",
-      "reason": "not_listed",
-      "to": "cpu"
+      "reason": null,
+      "to": "accel"
      }
     ],
+    "type_breaks": []
+   },
+   "before": {
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
+    "stages": [
+     {
+      "on": "cpu",
+      "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
+     },
+     {
+      "on": "cpu",
+      "op": "sk_clear_border",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "count_obj",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "FA — count holes in a back-lit plate",
@@ -1398,9 +1501,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 2,
+    "n_switches": 3,
+    "n_transfers": 2,
     "stages": [
      {
       "on": "gpu",
@@ -1409,10 +1512,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -1428,6 +1531,20 @@
      }
     ],
     "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     },
+     {
+      "at": 2,
+      "from": "cpu",
+      "op": "fill_up",
+      "reason": null,
+      "to": "accel"
+     },
      {
       "at": 3,
       "from": "accel",
@@ -1439,9 +1556,9 @@
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 3,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 2,
+    "n_switches": 3,
+    "n_transfers": 2,
     "stages": [
      {
       "on": "gpu",
@@ -1450,10 +1567,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -1469,6 +1586,20 @@
      }
     ],
     "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     },
+     {
+      "at": 2,
+      "from": "cpu",
+      "op": "fill_up",
+      "reason": null,
+      "to": "accel"
+     },
      {
       "at": 3,
       "from": "accel",
@@ -1489,15 +1620,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
+    "n_gpu_stages": 2,
+    "n_switches": 1,
     "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -1512,19 +1643,27 @@
       "reason": null
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 1,
+      "from": "cpu",
+      "op": "fill_up",
+      "reason": null,
+      "to": "accel"
+     }
+    ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 2,
-    "n_switches": 1,
+    "n_gpu_stages": 1,
+    "n_switches": 2,
     "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -1540,6 +1679,13 @@
      }
     ],
     "switches": [
+     {
+      "at": 1,
+      "from": "cpu",
+      "op": "fill_up",
+      "reason": null,
+      "to": "accel"
+     },
      {
       "at": 2,
       "from": "accel",
@@ -1559,34 +1705,7 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
-    "n_transfers": 1,
-    "stages": [
-     {
-      "on": "gpu",
-      "op": "median",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "otsu",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "area_center",
-      "path": "accel",
-      "reason": null
-     }
-    ],
-    "switches": [],
-    "type_breaks": []
-   },
-   "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 1,
     "n_transfers": 1,
     "stages": [
@@ -1597,10 +1716,45 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
+     },
+     {
+      "on": "cpu",
+      "op": "area_center",
+      "path": "cpu",
+      "reason": "chain_only"
+     }
+    ],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     }
+    ],
+    "type_breaks": []
+   },
+   "before": {
+    "n_gpu_stages": 1,
+    "n_switches": 1,
+    "n_transfers": 1,
+    "stages": [
+     {
+      "on": "gpu",
+      "op": "median",
       "path": "accel",
       "reason": null
+     },
+     {
+      "on": "cpu",
+      "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -1611,10 +1765,10 @@
     ],
     "switches": [
      {
-      "at": 2,
+      "at": 1,
       "from": "accel",
-      "op": "area_center",
-      "reason": "not_listed",
+      "op": "otsu",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -1779,9 +1933,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
+    "n_gpu_stages": 1,
     "n_switches": 1,
-    "n_transfers": 2,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "gpu",
@@ -1790,16 +1944,16 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "count_obj",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "chain_only"
      }
     ],
     "switches": [
@@ -1807,16 +1961,16 @@
       "at": 1,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
+      "reason": "parity",
+      "to": "cpu"
      }
     ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 2,
-    "n_switches": 2,
-    "n_transfers": 2,
+    "n_gpu_stages": 1,
+    "n_switches": 1,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "gpu",
@@ -1825,10 +1979,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -1842,14 +1996,7 @@
       "at": 1,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
-     },
-     {
-      "at": 2,
-      "from": "accel",
-      "op": "count_obj",
-      "reason": "not_listed",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -1864,15 +2011,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 2,
-    "n_transfers": 2,
+    "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -1896,9 +2043,9 @@
     "switches": [
      {
       "at": 1,
-      "from": "accel",
+      "from": "cpu",
       "op": "dist_transform",
-      "reason": "engine_change",
+      "reason": null,
       "to": "shadow"
      },
      {
@@ -1912,15 +2059,15 @@
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 2,
-    "n_transfers": 2,
+    "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -1944,9 +2091,9 @@
     "switches": [
      {
       "at": 1,
-      "from": "accel",
+      "from": "cpu",
       "op": "dist_transform",
-      "reason": "engine_change",
+      "reason": null,
       "to": "shadow"
      },
      {
@@ -2112,36 +2259,36 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 0,
     "n_switches": 0,
-    "n_transfers": 1,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "area_holes",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "chain_only"
      }
     ],
     "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2150,15 +2297,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "area_holes",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Measure — hole area fraction of a washer",
@@ -2169,15 +2308,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2186,27 +2325,19 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "euler_number",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2215,15 +2346,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "euler_number",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Inspect — count punched holes in a plate (Euler number)",
@@ -2234,15 +2357,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
-    "n_switches": 0,
+    "n_gpu_stages": 1,
+    "n_switches": 1,
     "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -2251,19 +2374,27 @@
       "reason": null
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 1,
+      "from": "cpu",
+      "op": "orientation_region",
+      "reason": null,
+      "to": "accel"
+     }
+    ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2272,15 +2403,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "orientation_region",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Measure — orientation angle of an elongated part",
@@ -2291,53 +2414,45 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 0,
     "n_switches": 0,
-    "n_transfers": 1,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "elliptic_axis",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
     "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
       "op": "elliptic_axis",
       "path": "cpu",
-      "reason": "not_listed"
+      "reason": "parity"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "elliptic_axis",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Measure — equivalent-ellipse semi-axes of an oval part",
@@ -2348,53 +2463,45 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 0,
     "n_switches": 0,
-    "n_transfers": 1,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "elliptic_axis",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
     "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
       "op": "elliptic_axis",
       "path": "cpu",
-      "reason": "not_listed"
+      "reason": "parity"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "elliptic_axis",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Measure — equivalent-ellipse angle Phi of a turned bar (elliptic_axis)",
@@ -2405,34 +2512,7 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
-    "n_transfers": 1,
-    "stages": [
-     {
-      "on": "gpu",
-      "op": "gaussian",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "otsu",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "eccentricity",
-      "path": "accel",
-      "reason": null
-     }
-    ],
-    "switches": [],
-    "type_breaks": []
-   },
-   "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 1,
     "n_transfers": 1,
     "stages": [
@@ -2443,10 +2523,45 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
+     },
+     {
+      "on": "cpu",
+      "op": "eccentricity",
+      "path": "cpu",
+      "reason": "chain_only"
+     }
+    ],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     }
+    ],
+    "type_breaks": []
+   },
+   "before": {
+    "n_gpu_stages": 1,
+    "n_switches": 1,
+    "n_transfers": 1,
+    "stages": [
+     {
+      "on": "gpu",
+      "op": "gaussian",
       "path": "accel",
       "reason": null
+     },
+     {
+      "on": "cpu",
+      "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2457,10 +2572,10 @@
     ],
     "switches": [
      {
-      "at": 2,
+      "at": 1,
       "from": "accel",
-      "op": "eccentricity",
-      "reason": "not_listed",
+      "op": "otsu",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -2475,65 +2590,65 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
-    "n_transfers": 1,
-    "stages": [
-     {
-      "on": "gpu",
-      "op": "otsu",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "select_largest",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "area_center",
-      "path": "accel",
-      "reason": null
-     }
-    ],
-    "switches": [],
-    "type_breaks": []
-   },
-   "before": {
-    "n_gpu_stages": 1,
+    "n_gpu_stages": 2,
     "n_switches": 1,
     "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
+     },
+     {
+      "on": "gpu",
+      "op": "select_largest",
       "path": "accel",
       "reason": null
      },
      {
-      "on": "cpu",
-      "op": "select_largest",
-      "path": "cpu",
-      "reason": "not_listed"
-     },
-     {
-      "on": "cpu",
+      "on": "gpu",
       "op": "area_center",
-      "path": "cpu",
-      "reason": "not_listed"
+      "path": "accel",
+      "reason": null
      }
     ],
     "switches": [
      {
       "at": 1,
-      "from": "accel",
+      "from": "cpu",
       "op": "select_largest",
-      "reason": "not_listed",
-      "to": "cpu"
+      "reason": null,
+      "to": "accel"
      }
     ],
+    "type_breaks": []
+   },
+   "before": {
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
+    "stages": [
+     {
+      "on": "cpu",
+      "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
+     },
+     {
+      "on": "cpu",
+      "op": "select_largest",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "area_center",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Measure — area and position of the largest part in a cluttered scene",
@@ -2545,15 +2660,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2568,27 +2683,19 @@
       "reason": "chain_only"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "get_region_convex",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2603,15 +2710,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "get_region_convex",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Measure — convex-hull area of a C-shaped part",
@@ -2623,15 +2722,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2640,27 +2739,19 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "convexity",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2669,15 +2760,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "convexity",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Inspect — convexity of a C-shaped clip (gap detection)",
@@ -2688,15 +2771,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2705,27 +2788,19 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "diameter_region",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2734,15 +2809,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "diameter_region",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Measure — length of a thin wire or scratch",
@@ -2753,15 +2820,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2770,27 +2837,19 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "get_region_thickness",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -2799,15 +2858,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "get_region_thickness",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Measure — wall thickness of a bar-shaped part",
@@ -2818,15 +2869,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
-    "n_switches": 1,
+    "n_gpu_stages": 1,
+    "n_switches": 2,
     "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -2855,6 +2906,13 @@
     ],
     "switches": [
      {
+      "at": 1,
+      "from": "cpu",
+      "op": "opening_circle",
+      "reason": null,
+      "to": "accel"
+     },
+     {
       "at": 2,
       "from": "accel",
       "op": "skeleton",
@@ -2865,15 +2923,15 @@
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 2,
-    "n_switches": 1,
+    "n_gpu_stages": 1,
+    "n_switches": 2,
     "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -2901,6 +2959,13 @@
      }
     ],
     "switches": [
+     {
+      "at": 1,
+      "from": "cpu",
+      "op": "opening_circle",
+      "reason": null,
+      "to": "accel"
+     },
      {
       "at": 2,
       "from": "accel",
@@ -2922,65 +2987,65 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
-    "n_transfers": 1,
-    "stages": [
-     {
-      "on": "gpu",
-      "op": "otsu",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "remove_small",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "count_obj",
-      "path": "accel",
-      "reason": null
-     }
-    ],
-    "switches": [],
-    "type_breaks": []
-   },
-   "before": {
-    "n_gpu_stages": 1,
+    "n_gpu_stages": 2,
     "n_switches": 1,
     "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
+     },
+     {
+      "on": "gpu",
+      "op": "remove_small",
       "path": "accel",
       "reason": null
      },
      {
-      "on": "cpu",
-      "op": "remove_small",
-      "path": "cpu",
-      "reason": "not_listed"
-     },
-     {
-      "on": "cpu",
+      "on": "gpu",
       "op": "count_obj",
-      "path": "cpu",
-      "reason": "not_listed"
+      "path": "accel",
+      "reason": null
      }
     ],
     "switches": [
      {
       "at": 1,
-      "from": "accel",
+      "from": "cpu",
       "op": "remove_small",
-      "reason": "not_listed",
-      "to": "cpu"
+      "reason": null,
+      "to": "accel"
      }
     ],
+    "type_breaks": []
+   },
+   "before": {
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
+    "stages": [
+     {
+      "on": "cpu",
+      "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
+     },
+     {
+      "on": "cpu",
+      "op": "remove_small",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "count_obj",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Preprocess — remove dust specks, then count the real parts",
@@ -3062,34 +3127,7 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
-    "n_transfers": 1,
-    "stages": [
-     {
-      "on": "gpu",
-      "op": "gray_tophat",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "otsu",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "count_obj",
-      "path": "accel",
-      "reason": null
-     }
-    ],
-    "switches": [],
-    "type_breaks": []
-   },
-   "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 1,
     "n_transfers": 1,
     "stages": [
@@ -3100,10 +3138,45 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
+     },
+     {
+      "on": "cpu",
+      "op": "count_obj",
+      "path": "cpu",
+      "reason": "chain_only"
+     }
+    ],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     }
+    ],
+    "type_breaks": []
+   },
+   "before": {
+    "n_gpu_stages": 1,
+    "n_switches": 1,
+    "n_transfers": 1,
+    "stages": [
+     {
+      "on": "gpu",
+      "op": "gray_tophat",
       "path": "accel",
       "reason": null
+     },
+     {
+      "on": "cpu",
+      "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -3114,10 +3187,10 @@
     ],
     "switches": [
      {
-      "at": 2,
+      "at": 1,
       "from": "accel",
-      "op": "count_obj",
-      "reason": "not_listed",
+      "op": "otsu",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -4564,9 +4637,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
-    "n_transfers": 1,
+    "n_gpu_stages": 2,
+    "n_switches": 2,
+    "n_transfers": 2,
     "stages": [
      {
       "on": "gpu",
@@ -4575,10 +4648,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -4587,11 +4660,26 @@
       "reason": null
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     },
+     {
+      "at": 2,
+      "from": "cpu",
+      "op": "orientation_region",
+      "reason": null,
+      "to": "accel"
+     }
+    ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 1,
     "n_transfers": 1,
     "stages": [
@@ -4602,10 +4690,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -4616,10 +4704,10 @@
     ],
     "switches": [
      {
-      "at": 2,
+      "at": 1,
       "from": "accel",
-      "op": "orientation_region",
-      "reason": "not_listed",
+      "op": "otsu",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -4634,34 +4722,7 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
-    "n_transfers": 1,
-    "stages": [
-     {
-      "on": "gpu",
-      "op": "zoom_image_factor",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "otsu",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "area_center",
-      "path": "accel",
-      "reason": null
-     }
-    ],
-    "switches": [],
-    "type_breaks": []
-   },
-   "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 1,
     "n_transfers": 1,
     "stages": [
@@ -4672,10 +4733,45 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
+     },
+     {
+      "on": "cpu",
+      "op": "area_center",
+      "path": "cpu",
+      "reason": "chain_only"
+     }
+    ],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     }
+    ],
+    "type_breaks": []
+   },
+   "before": {
+    "n_gpu_stages": 1,
+    "n_switches": 1,
+    "n_transfers": 1,
+    "stages": [
+     {
+      "on": "gpu",
+      "op": "zoom_image_factor",
       "path": "accel",
       "reason": null
+     },
+     {
+      "on": "cpu",
+      "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -4686,10 +4782,10 @@
     ],
     "switches": [
      {
-      "at": 2,
+      "at": 1,
       "from": "accel",
-      "op": "area_center",
-      "reason": "not_listed",
+      "op": "otsu",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -4704,9 +4800,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
       "on": "cpu",
@@ -4715,33 +4811,25 @@
       "reason": "not_listed"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "area_center",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "chain_only"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "cpu",
-      "op": "otsu",
-      "reason": null,
-      "to": "accel"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 2,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
       "on": "cpu",
@@ -4750,10 +4838,10 @@
       "reason": "not_listed"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -4762,22 +4850,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "cpu",
-      "op": "otsu",
-      "reason": null,
-      "to": "accel"
-     },
-     {
-      "at": 2,
-      "from": "accel",
-      "op": "area_center",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Preprocess — mirror an image upside down (row flip)",
@@ -4854,9 +4927,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
       "on": "cpu",
@@ -4865,33 +4938,25 @@
       "reason": "not_listed"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "area_center",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "chain_only"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "cpu",
-      "op": "otsu",
-      "reason": null,
-      "to": "accel"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 2,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
       "on": "cpu",
@@ -4900,10 +4965,10 @@
       "reason": "not_listed"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -4912,22 +4977,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "cpu",
-      "op": "otsu",
-      "reason": null,
-      "to": "accel"
-     },
-     {
-      "at": 2,
-      "from": "accel",
-      "op": "area_center",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Preprocess — inpaint scratch lines before measuring part area",
@@ -4939,9 +4989,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
+    "n_gpu_stages": 1,
     "n_switches": 1,
-    "n_transfers": 2,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "gpu",
@@ -4950,16 +5000,16 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "area_center",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "chain_only"
      }
     ],
     "switches": [
@@ -4967,16 +5017,16 @@
       "at": 1,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
+      "reason": "parity",
+      "to": "cpu"
      }
     ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 2,
-    "n_switches": 2,
-    "n_transfers": 2,
+    "n_gpu_stages": 1,
+    "n_switches": 1,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "gpu",
@@ -4985,10 +5035,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -5002,14 +5052,7 @@
       "at": 1,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
-     },
-     {
-      "at": 2,
-      "from": "accel",
-      "op": "area_center",
-      "reason": "not_listed",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -5024,34 +5067,7 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
-    "n_transfers": 1,
-    "stages": [
-     {
-      "on": "gpu",
-      "op": "lowpass",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "otsu",
-      "path": "accel",
-      "reason": null
-     },
-     {
-      "on": "gpu",
-      "op": "area_center",
-      "path": "accel",
-      "reason": null
-     }
-    ],
-    "switches": [],
-    "type_breaks": []
-   },
-   "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 1,
     "n_transfers": 1,
     "stages": [
@@ -5062,10 +5078,45 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
+     },
+     {
+      "on": "cpu",
+      "op": "area_center",
+      "path": "cpu",
+      "reason": "chain_only"
+     }
+    ],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "otsu",
+      "reason": "parity",
+      "to": "cpu"
+     }
+    ],
+    "type_breaks": []
+   },
+   "before": {
+    "n_gpu_stages": 1,
+    "n_switches": 1,
+    "n_transfers": 1,
+    "stages": [
+     {
+      "on": "gpu",
+      "op": "lowpass",
       "path": "accel",
       "reason": null
+     },
+     {
+      "on": "cpu",
+      "op": "otsu",
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -5076,10 +5127,10 @@
     ],
     "switches": [
      {
-      "at": 2,
+      "at": 1,
       "from": "accel",
-      "op": "area_center",
-      "reason": "not_listed",
+      "op": "otsu",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -5636,9 +5687,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
       "on": "cpu",
@@ -5647,33 +5698,25 @@
       "reason": "chain_only"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "area_center",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "chain_only"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "cpu",
-      "op": "otsu",
-      "reason": null,
-      "to": "accel"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 2,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
       "on": "cpu",
@@ -5682,10 +5725,10 @@
       "reason": "chain_only"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -5694,22 +5737,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "cpu",
-      "op": "otsu",
-      "reason": null,
-      "to": "accel"
-     },
-     {
-      "at": 2,
-      "from": "accel",
-      "op": "area_center",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Preprocess — flat-field correction by dividing by a white reference",
@@ -5806,15 +5834,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -5829,27 +5857,19 @@
       "reason": "chain_only"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "difference",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -5864,15 +5884,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "difference",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": []
    },
    "recipe": "Inspect — missing material against the nominal shape (region difference)",
@@ -5884,15 +5896,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -5907,15 +5919,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": [
      {
       "expected": null,
@@ -5934,15 +5938,15 @@
     ]
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -5957,15 +5961,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": [
      {
       "expected": null,
@@ -5992,15 +5988,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
-    "n_switches": 3,
-    "n_transfers": 2,
+    "n_gpu_stages": 1,
+    "n_switches": 2,
+    "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -6028,13 +6024,6 @@
      }
     ],
     "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
-      "to": "cpu"
-     },
      {
       "at": 2,
       "from": "cpu",
@@ -6082,15 +6071,15 @@
     ]
    },
    "before": {
-    "n_gpu_stages": 2,
-    "n_switches": 3,
-    "n_transfers": 2,
+    "n_gpu_stages": 1,
+    "n_switches": 2,
+    "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -6118,13 +6107,6 @@
      }
     ],
     "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
-      "to": "cpu"
-     },
      {
       "at": 2,
       "from": "cpu",
@@ -6182,15 +6164,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -6199,15 +6181,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "blob_count_interval",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": [
      {
       "expected": null,
@@ -6219,15 +6193,15 @@
     ]
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -6236,15 +6210,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "blob_count_interval",
-      "reason": "not_listed",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": [
      {
       "expected": null,
@@ -6263,15 +6229,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -6286,15 +6252,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": [
      {
       "expected": null,
@@ -6313,15 +6271,15 @@
     ]
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 1,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -6336,15 +6294,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": [
      {
       "expected": null,
@@ -6371,15 +6321,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
+    "n_gpu_stages": 2,
     "n_switches": 3,
-    "n_transfers": 3,
+    "n_transfers": 2,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -6409,9 +6359,9 @@
     "switches": [
      {
       "at": 1,
-      "from": "accel",
+      "from": "cpu",
       "op": "blob_distance",
-      "reason": "engine_change",
+      "reason": null,
       "to": "shadow"
      },
      {
@@ -6454,15 +6404,15 @@
     ]
    },
    "before": {
-    "n_gpu_stages": 3,
+    "n_gpu_stages": 2,
     "n_switches": 3,
-    "n_transfers": 3,
+    "n_transfers": 2,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -6492,9 +6442,9 @@
     "switches": [
      {
       "at": 1,
-      "from": "accel",
+      "from": "cpu",
       "op": "blob_distance",
-      "reason": "engine_change",
+      "reason": null,
       "to": "shadow"
      },
      {
@@ -7652,9 +7602,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
-    "n_switches": 2,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
       "on": "cpu",
@@ -7663,10 +7613,10 @@
       "reason": "not_listed"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -7681,22 +7631,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "cpu",
-      "op": "otsu",
-      "reason": null,
-      "to": "accel"
-     },
-     {
-      "at": 2,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": [
      {
       "expected": null,
@@ -7722,9 +7657,9 @@
     ]
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 2,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
       "on": "cpu",
@@ -7733,10 +7668,10 @@
       "reason": "not_listed"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -7751,22 +7686,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "cpu",
-      "op": "otsu",
-      "reason": null,
-      "to": "accel"
-     },
-     {
-      "at": 2,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": [
      {
       "expected": null,
@@ -8227,9 +8147,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
-    "n_switches": 2,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
       "on": "cpu",
@@ -8238,10 +8158,10 @@
       "reason": "below_measured_size"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -8256,22 +8176,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "cpu",
-      "op": "otsu",
-      "reason": null,
-      "to": "accel"
-     },
-     {
-      "at": 2,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": [
      {
       "expected": null,
@@ -8297,9 +8202,9 @@
     ]
    },
    "before": {
-    "n_gpu_stages": 1,
-    "n_switches": 2,
-    "n_transfers": 1,
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
     "stages": [
      {
       "on": "cpu",
@@ -8308,10 +8213,10 @@
       "reason": "below_measured_size"
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -8326,22 +8231,7 @@
       "reason": "not_listed"
      }
     ],
-    "switches": [
-     {
-      "at": 1,
-      "from": "cpu",
-      "op": "otsu",
-      "reason": null,
-      "to": "accel"
-     },
-     {
-      "at": 2,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
-      "to": "cpu"
-     }
-    ],
+    "switches": [],
     "type_breaks": [
      {
       "expected": null,
@@ -8613,9 +8503,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
-    "n_switches": 2,
-    "n_transfers": 2,
+    "n_gpu_stages": 1,
+    "n_switches": 1,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "gpu",
@@ -8624,10 +8514,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -8647,14 +8537,7 @@
       "at": 1,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
-     },
-     {
-      "at": 2,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -8683,9 +8566,9 @@
     ]
    },
    "before": {
-    "n_gpu_stages": 2,
-    "n_switches": 2,
-    "n_transfers": 2,
+    "n_gpu_stages": 1,
+    "n_switches": 1,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "gpu",
@@ -8694,10 +8577,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -8717,14 +8600,7 @@
       "at": 1,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
-     },
-     {
-      "at": 2,
-      "from": "accel",
-      "op": "blob_label",
-      "reason": "below_measured_size",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -12062,9 +11938,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 2,
-    "n_transfers": 2,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "cpu",
@@ -12079,10 +11955,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
     "switches": [
@@ -12097,8 +11973,8 @@
       "at": 2,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
+      "reason": "parity",
+      "to": "cpu"
      }
     ],
     "type_breaks": [
@@ -12119,9 +11995,9 @@
     ]
    },
    "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 2,
-    "n_transfers": 2,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "cpu",
@@ -12136,10 +12012,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
     "switches": [
@@ -12154,8 +12030,8 @@
       "at": 2,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
+      "reason": "parity",
+      "to": "cpu"
      }
     ],
     "type_breaks": [
@@ -12236,9 +12112,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 2,
-    "n_transfers": 2,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "cpu",
@@ -12253,10 +12129,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
     "switches": [
@@ -12271,8 +12147,8 @@
       "at": 2,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
+      "reason": "parity",
+      "to": "cpu"
      }
     ],
     "type_breaks": [
@@ -12293,9 +12169,9 @@
     ]
    },
    "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 2,
-    "n_transfers": 2,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "cpu",
@@ -12310,10 +12186,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
     "switches": [
@@ -12328,8 +12204,8 @@
       "at": 2,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
+      "reason": "parity",
+      "to": "cpu"
      }
     ],
     "type_breaks": [
@@ -12358,9 +12234,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 2,
-    "n_transfers": 2,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "cpu",
@@ -12381,10 +12257,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
     "switches": [
@@ -12399,8 +12275,8 @@
       "at": 3,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
+      "reason": "parity",
+      "to": "cpu"
      }
     ],
     "type_breaks": [
@@ -12428,9 +12304,9 @@
     ]
    },
    "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 2,
-    "n_transfers": 2,
+    "n_transfers": 1,
     "stages": [
      {
       "on": "cpu",
@@ -12451,10 +12327,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "otsu",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
     "switches": [
@@ -12469,8 +12345,8 @@
       "at": 3,
       "from": "shadow",
       "op": "otsu",
-      "reason": "engine_change",
-      "to": "accel"
+      "reason": "parity",
+      "to": "cpu"
      }
     ],
     "type_breaks": [
@@ -22447,20 +22323,20 @@
  ],
  "summary": {
   "after": {
-   "all_gpu_recipes": 30,
-   "gpu_stages": 197,
+   "all_gpu_recipes": 9,
+   "gpu_stages": 140,
    "recipes": 225,
    "stages": 589,
-   "switches": 107,
-   "transfers": 128
+   "switches": 112,
+   "transfers": 107
   },
   "before": {
-   "all_gpu_recipes": 7,
-   "gpu_stages": 160,
+   "all_gpu_recipes": 5,
+   "gpu_stages": 116,
    "recipes": 225,
    "stages": 589,
-   "switches": 138,
-   "transfers": 127
+   "switches": 118,
+   "transfers": 100
   }
  }
 }

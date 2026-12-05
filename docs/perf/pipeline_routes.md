@@ -6,18 +6,18 @@
 
 | 2 段以上のレシピ 225 本・589 段 | GPU の段 | 全段 GPU | 切り替わり | 往復の見込み |
 |---|---:|---:|---:|---:|
-| 前 | 160 | 7 | 138 | 127 |
-| 後 | 197 | 30 | 107 | 128 |
+| 前 | 116 | 5 | 118 | 100 |
+| 後 | 140 | 9 | 112 | 107 |
 
 | レシピ | 前: 切替 / 往復 | 後: 切替 / 往復 | 後の段(CPU の段は理由つき) |
 |---|---:|---:|---|
 | Denoise — bilateral + unsharp | 0 / 1 | 0 / 1 | bilateral[GPU] → unsharp[GPU] |
 | Denoise — total variation | 0 / 1 | 0 / 1 | sk_tv[GPU] |
 | Denoise — median | 0 / 1 | 0 / 1 | median[GPU] |
-| Edge — Sobel + Otsu | 0 / 1 | 0 / 1 | gaussian[GPU] → sobel_amp[GPU] → otsu[GPU] |
+| Edge — Sobel + Otsu | 1 / 1 | 1 / 1 | gaussian[GPU] → sobel_amp[GPU] → otsu[CPU:parity] |
 | Edge — Canny | 0 / 1 | 0 / 1 | gaussian[GPU] → canny[GPU] |
-| Segment — blob / coin | 1 / 1 | 0 / 1 | gaussian[GPU] → otsu[GPU] → fill_up[GPU] → remove_small[GPU] |
-| Count — blobs | 1 / 1 | 0 / 1 | gaussian[GPU] → otsu[GPU] → fill_up[GPU] → count_obj[GPU] |
+| Segment — blob / coin | 3 / 2 | 2 / 2 | gaussian[GPU] → otsu[CPU:parity] → fill_up[GPU] → remove_small[GPU] |
+| Count — blobs | 3 / 2 | 2 / 2 | gaussian[GPU] → otsu[CPU:parity] → fill_up[GPU] → count_obj[GPU] |
 | Binarize — document (adaptive) | 0 / 1 | 0 / 1 | adaptive_gauss_thresh[GPU] |
 | Enhance — CLAHE contrast | 0 / 1 | 0 / 1 | clahe[GPU] |
 | Enhance — histogram equalize | 0 / 0 | 0 / 0 | equalize[CPU:chain_only] |
@@ -29,37 +29,37 @@
 | Keypoints — Harris corners | 0 / 0 | 0 / 0 | sk_corner_harris[CPU:not_listed] |
 | Blobs — Difference of Gaussians | 0 / 0 | 0 / 0 | sk_dog[CPU:not_listed] |
 | Morphology — gradient | 0 / 1 | 0 / 1 | morph_grad[GPU] |
-| Shape — distance transform | 1 / 2 | 1 / 2 | gaussian[GPU] → otsu[GPU] → distance_transform[GPU] |
+| Shape — distance transform | 2 / 2 | 2 / 2 | gaussian[GPU] → otsu[CPU:parity] → distance_transform[GPU] |
 | Spots — local maxima | 1 / 1 | 1 / 1 | gaussian[GPU] → local_max[CPU:parity] |
 | FA — scratch on hairline metal | 1 / 1 | 0 / 1 | gaussian[GPU] → sk_rolling_ball[GPU] → threshold[GPU] → select_shape[GPU] |
 | FA — dent and foreign fibre on resin | 3 / 3 | 2 / 3 | gaussian[GPU] → hx_plane_deviation[GPU] → threshold[GPU] → select_shape[GPU] |
-| FA — engraved lot code (binarize for OCR) | 1 / 1 | 0 / 1 | gaussian[GPU] → otsu[GPU] → select_shape[GPU] |
-| FA — count holes in a back-lit plate | 1 / 1 | 0 / 1 | otsu[GPU] → sk_clear_border[GPU] → count_obj[GPU] |
+| FA — engraved lot code (binarize for OCR) | 1 / 1 | 2 / 2 | gaussian[GPU] → otsu[CPU:parity] → select_shape[GPU] |
+| FA — count holes in a back-lit plate | 0 / 0 | 1 / 1 | otsu[CPU:parity] → sk_clear_border[GPU] → count_obj[GPU] |
 | FA — weld porosity (X-ray) | 1 / 1 | 2 / 2 | gaussian[GPU] → local_threshold[CPU:parity] → select_shape[GPU] |
-| Measure — diameter of a bright round part | 1 / 1 | 1 / 1 | gaussian[GPU] → otsu[GPU] → fill_up[GPU] → diameter_region[CPU:not_listed] |
-| Inspect — roundness of a punched disk (circularity) | 1 / 1 | 0 / 1 | otsu[GPU] → fill_up[GPU] → circularity[GPU] |
-| Preprocess — remove salt-and-pepper impulses before measuring part area | 1 / 1 | 0 / 1 | median[GPU] → otsu[GPU] → area_center[GPU] |
+| Measure — diameter of a bright round part | 3 / 2 | 3 / 2 | gaussian[GPU] → otsu[CPU:parity] → fill_up[GPU] → diameter_region[CPU:not_listed] |
+| Inspect — roundness of a punched disk (circularity) | 2 / 1 | 1 / 1 | otsu[CPU:parity] → fill_up[GPU] → circularity[GPU] |
+| Preprocess — remove salt-and-pepper impulses before measuring part area | 1 / 1 | 1 / 1 | median[GPU] → otsu[CPU:parity] → area_center[CPU:chain_only] |
 | Preprocess — denoise a flat field and verify the residual noise level | 1 / 1 | 1 / 1 | median[GPU] → estimate_noise[CPU:not_listed] |
 | Inspect — count parts under strongly uneven illumination (local threshold) | 2 / 1 | 1 / 1 | local_threshold[CPU:parity] → opening_circle[GPU] → count_obj[GPU] |
-| Preprocess — flatten an illumination gradient with a plane fit, then count parts | 2 / 2 | 1 / 2 | hx_plane_deviation[GPU] → otsu[GPU] → count_obj[GPU] |
-| Inspect — split touching round parts and count them (distance-transform peaks) | 2 / 2 | 2 / 2 | otsu[GPU] → dist_transform[GPU] → xsk2_h_maxima[CPU:not_listed] → count_obj[CPU:chain_only] |
+| Preprocess — flatten an illumination gradient with a plane fit, then count parts | 1 / 1 | 1 / 1 | hx_plane_deviation[GPU] → otsu[CPU:parity] → count_obj[CPU:chain_only] |
+| Inspect — split touching round parts and count them (distance-transform peaks) | 2 / 1 | 2 / 1 | otsu[CPU:parity] → dist_transform[GPU] → xsk2_h_maxima[CPU:not_listed] → count_obj[CPU:chain_only] |
 | Measure — part area with a k-means intensity segmentation | 1 / 1 | 1 / 1 | sg_kmeans_intensity[GPU] → area_center[CPU:chain_only] |
 | Measure — part area with hysteresis thresholding | 1 / 1 | 1 / 1 | gaussian[GPU] → hysteresis_threshold[CPU:not_listed] → area_center[CPU:chain_only] |
-| Measure — hole area fraction of a washer | 1 / 1 | 0 / 1 | otsu[GPU] → area_holes[GPU] |
-| Inspect — count punched holes in a plate (Euler number) | 1 / 1 | 1 / 1 | otsu[GPU] → euler_number[CPU:not_listed] |
-| Measure — orientation angle of an elongated part | 1 / 1 | 0 / 1 | otsu[GPU] → orientation_region[GPU] |
-| Measure — equivalent-ellipse semi-axes of an oval part | 1 / 1 | 0 / 1 | otsu[GPU] → elliptic_axis[GPU] |
-| Measure — equivalent-ellipse angle Phi of a turned bar (elliptic_axis) | 1 / 1 | 0 / 1 | otsu[GPU] → elliptic_axis[GPU] |
-| Measure — anisometry (aspect ratio) of an oval part | 1 / 1 | 0 / 1 | gaussian[GPU] → otsu[GPU] → eccentricity[GPU] |
-| Measure — area and position of the largest part in a cluttered scene | 1 / 1 | 0 / 1 | otsu[GPU] → select_largest[GPU] → area_center[GPU] |
-| Measure — convex-hull area of a C-shaped part | 1 / 1 | 1 / 1 | otsu[GPU] → get_region_convex[CPU:not_listed] → area_center[CPU:chain_only] |
-| Inspect — convexity of a C-shaped clip (gap detection) | 1 / 1 | 1 / 1 | otsu[GPU] → convexity[CPU:not_listed] |
-| Measure — length of a thin wire or scratch | 1 / 1 | 1 / 1 | otsu[GPU] → diameter_region[CPU:not_listed] |
-| Measure — wall thickness of a bar-shaped part | 1 / 1 | 1 / 1 | otsu[GPU] → get_region_thickness[CPU:not_listed] |
-| Inspect — count the arms of a branched part (skeleton end points) | 1 / 1 | 1 / 1 | otsu[GPU] → opening_circle[GPU] → skeleton[CPU:not_listed] → r2_endpoints_skeleton[CPU:not_listed] → count_obj[CPU:chain_only] |
-| Preprocess — remove dust specks, then count the real parts | 1 / 1 | 0 / 1 | otsu[GPU] → remove_small[GPU] → count_obj[GPU] |
+| Measure — hole area fraction of a washer | 0 / 0 | 0 / 0 | otsu[CPU:parity] → area_holes[CPU:chain_only] |
+| Inspect — count punched holes in a plate (Euler number) | 0 / 0 | 0 / 0 | otsu[CPU:parity] → euler_number[CPU:not_listed] |
+| Measure — orientation angle of an elongated part | 0 / 0 | 1 / 1 | otsu[CPU:parity] → orientation_region[GPU] |
+| Measure — equivalent-ellipse semi-axes of an oval part | 0 / 0 | 0 / 0 | otsu[CPU:parity] → elliptic_axis[CPU:parity] |
+| Measure — equivalent-ellipse angle Phi of a turned bar (elliptic_axis) | 0 / 0 | 0 / 0 | otsu[CPU:parity] → elliptic_axis[CPU:parity] |
+| Measure — anisometry (aspect ratio) of an oval part | 1 / 1 | 1 / 1 | gaussian[GPU] → otsu[CPU:parity] → eccentricity[CPU:chain_only] |
+| Measure — area and position of the largest part in a cluttered scene | 0 / 0 | 1 / 1 | otsu[CPU:parity] → select_largest[GPU] → area_center[GPU] |
+| Measure — convex-hull area of a C-shaped part | 0 / 0 | 0 / 0 | otsu[CPU:parity] → get_region_convex[CPU:not_listed] → area_center[CPU:chain_only] |
+| Inspect — convexity of a C-shaped clip (gap detection) | 0 / 0 | 0 / 0 | otsu[CPU:parity] → convexity[CPU:not_listed] |
+| Measure — length of a thin wire or scratch | 0 / 0 | 0 / 0 | otsu[CPU:parity] → diameter_region[CPU:not_listed] |
+| Measure — wall thickness of a bar-shaped part | 0 / 0 | 0 / 0 | otsu[CPU:parity] → get_region_thickness[CPU:not_listed] |
+| Inspect — count the arms of a branched part (skeleton end points) | 2 / 1 | 2 / 1 | otsu[CPU:parity] → opening_circle[GPU] → skeleton[CPU:not_listed] → r2_endpoints_skeleton[CPU:not_listed] → count_obj[CPU:chain_only] |
+| Preprocess — remove dust specks, then count the real parts | 0 / 0 | 1 / 1 | otsu[CPU:parity] → remove_small[GPU] → count_obj[GPU] |
 | Inspect — dark pits on a bright surface (black top-hat) | 1 / 1 | 0 / 1 | bothat[GPU] → threshold[GPU] → count_obj[GPU] |
-| Inspect — bright spots on a vignetted background (white top-hat) | 1 / 1 | 0 / 1 | gray_tophat[GPU] → otsu[GPU] → count_obj[GPU] |
+| Inspect — bright spots on a vignetted background (white top-hat) | 1 / 1 | 1 / 1 | gray_tophat[GPU] → otsu[CPU:parity] → count_obj[CPU:chain_only] |
 | Inspect — count bright round blobs (Laplacian-of-Gaussian detector) | 1 / 1 | 1 / 1 | gaussian[GPU] → xsk_blob_log[CPU:not_listed] |
 | Inspect — count circular holes with the Hough circle transform | 1 / 1 | 1 / 1 | gaussian[GPU] → cv_hough_circles[CPU:not_listed] |
 | Inspect — count corners of rectangular parts | 1 / 1 | 1 / 1 | gaussian[GPU] → cv_good_features[CPU:not_listed] |
@@ -82,13 +82,13 @@
 | Locate — find a rotated part and its angle (shape-based matching) | 1 / 1 | 1 / 1 | gaussian[GPU] → shape_locate[CPU:not_listed] |
 | Inspect — segment a coloured part by saturation (HSV) | 2 / 1 | 1 / 1 | trans_from_rgb[CPU:not_listed] → access_channel[CPU:not_listed] → threshold[GPU] → area_center[GPU] |
 | Inspect — pick a blue part by its colour channel | 2 / 1 | 1 / 1 | access_channel[CPU:not_listed] → threshold[GPU] → area_center[GPU] |
-| Preprocess — rotate an image by a known angle and check the part angle | 1 / 1 | 0 / 1 | rotate_img[GPU] → otsu[GPU] → orientation_region[GPU] |
-| Preprocess — zoom about the centre and verify the area scale | 1 / 1 | 0 / 1 | zoom_image_factor[GPU] → otsu[GPU] → area_center[GPU] |
-| Preprocess — mirror an image upside down (row flip) | 2 / 1 | 1 / 1 | mirror_image[CPU:not_listed] → otsu[GPU] → area_center[GPU] |
+| Preprocess — rotate an image by a known angle and check the part angle | 1 / 1 | 2 / 2 | rotate_img[GPU] → otsu[CPU:parity] → orientation_region[GPU] |
+| Preprocess — zoom about the centre and verify the area scale | 1 / 1 | 1 / 1 | zoom_image_factor[GPU] → otsu[CPU:parity] → area_center[CPU:chain_only] |
+| Preprocess — mirror an image upside down (row flip) | 0 / 0 | 0 / 0 | mirror_image[CPU:not_listed] → otsu[CPU:parity] → area_center[CPU:chain_only] |
 | Measure — ring radius by polar unwrapping | 1 / 1 | 1 / 1 | polar_trans_image[CPU:not_listed] → img_to_projection_profile[GPU] |
-| Preprocess — inpaint scratch lines before measuring part area | 2 / 1 | 1 / 1 | xcv_inpaint[CPU:not_listed] → otsu[GPU] → area_center[GPU] |
-| Preprocess — Richardson-Lucy deblur of a defocused part, then measure | 2 / 2 | 1 / 2 | iv_richardson_lucy[GPU] → otsu[GPU] → area_center[GPU] |
-| Preprocess — suppress periodic interference stripes with an FFT low-pass | 1 / 1 | 0 / 1 | lowpass[GPU] → otsu[GPU] → area_center[GPU] |
+| Preprocess — inpaint scratch lines before measuring part area | 0 / 0 | 0 / 0 | xcv_inpaint[CPU:not_listed] → otsu[CPU:parity] → area_center[CPU:chain_only] |
+| Preprocess — Richardson-Lucy deblur of a defocused part, then measure | 1 / 1 | 1 / 1 | iv_richardson_lucy[GPU] → otsu[CPU:parity] → area_center[CPU:chain_only] |
+| Preprocess — suppress periodic interference stripes with an FFT low-pass | 1 / 1 | 1 / 1 | lowpass[GPU] → otsu[CPU:parity] → area_center[CPU:chain_only] |
 | Measure — period of a stripe texture by zero crossings | 1 / 1 | 1 / 1 | img_to_projection_profile[GPU] → tb_stat_zscore[GPU] → tb_zero_crossings_funct_1d[CPU:not_listed] → tb_num_points_funct_1d[CPU:not_listed] |
 | Measure — direction of a grating or brushed texture (structure tensor) | 1 / 2 | 1 / 2 | gaussian[GPU] → structure_tensor_orientation[GPU] |
 | Inspect — length of a dark scratch on brushed metal | 1 / 1 | 1 / 1 | bothat[GPU] → threshold[GPU] → select_largest[GPU] → diameter_region[CPU:not_listed] |
@@ -96,14 +96,14 @@
 | Identify — count the bars of a 1-D barcode | 1 / 1 | 1 / 1 | bilateral[GPU] → decode_barcode[CPU:not_listed] |
 | Preprocess — segment dark characters on shaded paper for OCR | 0 / 0 | 0 / 0 | hx_char_threshold[CPU:not_listed] → count_obj[CPU:chain_only] |
 | Inspect — defects by golden-template difference against a good part | 2 / 1 | 1 / 1 | abs_diff_image[CPU:chain_only] → threshold[GPU] → opening_circle[GPU] → count_obj[GPU] |
-| Preprocess — flat-field correction by dividing by a white reference | 2 / 1 | 1 / 1 | div_image[CPU:chain_only] → otsu[GPU] → area_center[GPU] |
+| Preprocess — flat-field correction by dividing by a white reference | 0 / 0 | 0 / 0 | div_image[CPU:chain_only] → otsu[CPU:parity] → area_center[CPU:chain_only] |
 | Preprocess — subtract a background frame, then measure the part area | 2 / 1 | 1 / 1 | sub_image[CPU:chain_only] → threshold[GPU] → area_center[GPU] |
-| Inspect — missing material against the nominal shape (region difference) | 1 / 1 | 1 / 1 | otsu[GPU] → difference[CPU:not_listed] → area_center[CPU:chain_only] |
-| Inspect — count bright particles and their total area | 1 / 1 | 1 / 1 | otsu[GPU] → blob_label[CPU:below_measured_size] → blob_features[CPU:not_listed] |
-| Inspect — split touching particles with distance-transform seeds | 3 / 2 | 3 / 2 | otsu[GPU] → blob_label[CPU:below_measured_size] → blob_distance[GPU] → blob_seeds[CPU:not_listed] → blob_split[CPU:not_listed] |
-| Inspect — particle count with an honest lower/upper interval | 1 / 1 | 1 / 1 | otsu[GPU] → blob_count_interval[CPU:not_listed] |
-| Inspect — score a segmentation against the ground-truth mask (Dice / Jaccard) | 1 / 1 | 1 / 1 | otsu[GPU] → blob_label[CPU:below_measured_size] → seg_dice_jaccard[CPU:not_listed] |
-| Inspect — separate touching parts with marker-controlled watershed | 3 / 3 | 3 / 3 | otsu[GPU] → blob_distance[GPU] → invert[GPU] → blob_seeds[CPU:not_listed] → watersheds_marker[CPU:not_listed] |
+| Inspect — missing material against the nominal shape (region difference) | 0 / 0 | 0 / 0 | otsu[CPU:parity] → difference[CPU:not_listed] → area_center[CPU:chain_only] |
+| Inspect — count bright particles and their total area | 0 / 0 | 0 / 0 | otsu[CPU:parity] → blob_label[CPU:below_measured_size] → blob_features[CPU:not_listed] |
+| Inspect — split touching particles with distance-transform seeds | 2 / 1 | 2 / 1 | otsu[CPU:parity] → blob_label[CPU:below_measured_size] → blob_distance[GPU] → blob_seeds[CPU:not_listed] → blob_split[CPU:not_listed] |
+| Inspect — particle count with an honest lower/upper interval | 0 / 0 | 0 / 0 | otsu[CPU:parity] → blob_count_interval[CPU:not_listed] |
+| Inspect — score a segmentation against the ground-truth mask (Dice / Jaccard) | 0 / 0 | 0 / 0 | otsu[CPU:parity] → blob_label[CPU:below_measured_size] → seg_dice_jaccard[CPU:not_listed] |
+| Inspect — separate touching parts with marker-controlled watershed | 3 / 2 | 3 / 2 | otsu[CPU:parity] → blob_distance[GPU] → invert[GPU] → blob_seeds[CPU:not_listed] → watersheds_marker[CPU:not_listed] |
 | Preprocess — automatic gray threshold between two intensity classes (ISODATA) | 1 / 1 | 1 / 1 | gaussian[GPU] → threshold_isodata[CPU:not_listed] |
 | Measure — subpixel edge position along a caliper line | 0 / 0 | 0 / 0 | gen_measure_rectangle2[CPU:not_listed] → measure_pos[CPU:not_listed] |
 | Measure — width of a bright bar in millimetres (edge pair + scale) | 0 / 0 | 0 / 0 | gen_measure_rectangle2[CPU:not_listed] → measure_pairs[CPU:not_listed] → table_px_to_mm[CPU:not_listed] |
@@ -116,17 +116,17 @@
 | Simulate — SEM secondary-electron image of a sloped facet | 0 / 1 | 0 / 1 | sem_render[GPU] |
 | Simulate — photoluminescence carrier-diffusion PSF | 0 / 0 | 0 / 0 | pl_diffusion_psf[CPU:not_listed] |
 | Visualize — plot a measured series on data axes (data -> pixel mapping) | 0 / 0 | 0 / 0 | axes_transform[CPU:not_listed] → data_to_pixel[CPU:below_measured_size] → plot_series[CPU:not_listed] |
-| Visualize — draw a filled ellipse marker and verify its pixel area | 2 / 1 | 2 / 1 | ellipse[CPU:not_listed] → otsu[GPU] → blob_label[CPU:below_measured_size] → blob_features[CPU:not_listed] |
+| Visualize — draw a filled ellipse marker and verify its pixel area | 0 / 0 | 0 / 0 | ellipse[CPU:not_listed] → otsu[CPU:parity] → blob_label[CPU:below_measured_size] → blob_features[CPU:not_listed] |
 | Inspect — image fidelity report of a noisy capture (PSNR / RMSE with conditions) | 0 / 0 | 0 / 0 | compare_images[CPU:not_listed] → metrics_table[CPU:not_listed] |
 | Inspect — perceptual colour difference ΔE*ab against a reference colour | 0 / 0 | 0 / 0 | rgb_to_lab[CPU:not_listed] → rgb_to_lab[CPU:not_listed] → delta_e_76[CPU:not_listed] |
 | Inspect — mutual information of a multimodal pair (inverted contrast) | 1 / 1 | 1 / 1 | invert[GPU] → mutual_information[CPU:not_listed] |
 | Inspect — embed and blindly recover an integrity watermark | 0 / 0 | 0 / 0 | watermark_embed[CPU:not_listed] → watermark_extract[CPU:not_listed] |
 | Inspect — detect a copy-move forgery and its displacement | 1 / 1 | 1 / 1 | gaussian[GPU] → copy_move_regions[CPU:not_listed] |
-| Inspect — locate a spliced patch with different sensor noise | 2 / 1 | 2 / 1 | noise_inconsistency_map[CPU:below_measured_size] → otsu[GPU] → blob_label[CPU:below_measured_size] → blob_features[CPU:not_listed] |
+| Inspect — locate a spliced patch with different sensor noise | 0 / 0 | 0 / 0 | noise_inconsistency_map[CPU:below_measured_size] → otsu[CPU:parity] → blob_label[CPU:below_measured_size] → blob_features[CPU:not_listed] |
 | Preprocess — colour transfer of a product photo to a reference look | 0 / 0 | 0 / 0 | color_transfer[CPU:not_listed] |
 | Measure — 1-D optimal transport plan between two sample sets | 0 / 0 | 0 / 0 | transport_plan_1d[CPU:not_listed] → apply_transport[CPU:not_listed] |
 | Measure — radius of a round part from its contour (elliptic Fourier) | 0 / 0 | 0 / 0 | fourier_smooth[CPU:not_listed] → elliptic_fourier[CPU:not_listed] → invariants[CPU:not_listed] |
-| Preprocess — thin-plate-spline warp from control points, check the part moved | 2 / 2 | 2 / 2 | warp_tps_image[GPU] → otsu[GPU] → blob_label[CPU:below_measured_size] → blob_features[CPU:not_listed] |
+| Preprocess — thin-plate-spline warp from control points, check the part moved | 1 / 1 | 1 / 1 | warp_tps_image[GPU] → otsu[CPU:parity] → blob_label[CPU:below_measured_size] → blob_features[CPU:not_listed] |
 | Analyze — statistical shape model: variance explained by the first mode | 0 / 0 | 0 / 0 | shape_synth_family[CPU:not_listed] → shape_pca[CPU:not_listed] → shape_explained_variance[CPU:not_listed] |
 | Inspect — form error after best-fit similarity alignment of landmarks | 0 / 0 | 0 / 0 | procrustes_align[CPU:not_listed] → procrustes_distance[CPU:not_listed] |
 | Inspect — airfoil blade profile deviation from the nominal NACA section | 0 / 0 | 0 / 0 | profile_synth_naca4[CPU:not_listed] → profile_perturb[CPU:not_listed] → profile_deviation[CPU:not_listed] |
@@ -168,10 +168,10 @@
 | Inspect — diameter of a dense inclusion along a probe line (CT volume) | 0 / 0 | 0 / 0 | vol_window_level[CPU:below_measured_size] → vol_wall_thickness[CPU:not_listed] |
 | DEM — slope of a hillside after filling sinks | 1 / 1 | 1 / 1 | dem_fill_sinks[CPU:not_listed] → dem_slope[GPU] |
 | DEM — hillshade of a tilted terrain | 0 / 1 | 0 / 1 | dem_hillshade[GPU] |
-| CT — reconstruct a disk phantom and measure its area | 2 / 2 | 2 / 2 | radon_transform[CPU:not_listed] → filtered_backprojection[GPU] → otsu[GPU] |
+| CT — reconstruct a disk phantom and measure its area | 2 / 1 | 2 / 1 | radon_transform[CPU:not_listed] → filtered_backprojection[GPU] → otsu[CPU:parity] |
 | CT — find the rotation-axis offset of a scanner | 0 / 0 | 0 / 0 | sinogram_center_of_rotation[CPU:not_listed] |
-| CT — correct an off-centre axis, reconstruct and measure | 2 / 2 | 2 / 2 | sinogram_center_shift[CPU:not_listed] → filtered_backprojection[GPU] → otsu[GPU] |
-| CT — suppress ring artefacts from a bad detector, then measure | 2 / 2 | 2 / 2 | ring_artifact_apply[CPU:not_listed] → ring_artifact_remove[CPU:not_listed] → filtered_backprojection[GPU] → otsu[GPU] |
+| CT — correct an off-centre axis, reconstruct and measure | 2 / 1 | 2 / 1 | sinogram_center_shift[CPU:not_listed] → filtered_backprojection[GPU] → otsu[CPU:parity] |
+| CT — suppress ring artefacts from a bad detector, then measure | 2 / 1 | 2 / 1 | ring_artifact_apply[CPU:not_listed] → ring_artifact_remove[CPU:not_listed] → filtered_backprojection[GPU] → otsu[CPU:parity] |
 | Calibrate — camera focal length from views of a planar target | 0 / 0 | 0 / 0 | caltab_points[CPU:not_listed] → camera_calibration[CPU:not_listed] |
 | Measure — circle on a plane in millimetres from pixels (homography) | 0 / 0 | 0 / 0 | image_to_world_plane[CPU:not_listed] → fit_circle_geometric[CPU:not_listed] |
 | Measure — image radius of a 3-D ring seen by a camera | 0 / 0 | 0 / 0 | project_3d_point[CPU:not_listed] → fit_circle_geometric[CPU:not_listed] |

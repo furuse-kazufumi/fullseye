@@ -2,10 +2,14 @@
 
 import numpy as np
 import pytest
+from pathlib import Path
+import json
 
 import accel
 import accel_bridge
 import api
+import gpu_route
+import ops
 
 
 def test_non_binary_transfer_writes_directly_into_destination(monkeypatch):
@@ -44,3 +48,27 @@ def test_pipeline_bridge_failure_preserves_original_exception(monkeypatch):
     image = np.zeros((4, 4), dtype=np.float64)
     with pytest.raises(ValueError, match="cpu interval boom"):
         api.run_pipeline(image, ["gaussian"], device="cuda", on_error="raise")
+
+
+def test_otsu_is_cpu_only_and_removed_from_auto_ledgers(monkeypatch):
+    """Otsu reports its CPU truth / otsu は CPU 正本の経路として説明される。"""
+    monkeypatch.setattr(api, "cuda_available", lambda: True)
+    gpu_route.clear_cache()
+    assert gpu_route.route("otsu", "single") is None
+    decision = api.explain_device("cuda", stages=["otsu"])
+    assert (decision["device"], decision["path"], decision["reason"]) == ("cpu", "cpu", "parity")
+
+    called = []
+    monkeypatch.setattr(api, "_try_accel", lambda *args: called.append(True))
+    image = np.array([[0.1, 0.5], [0.5000000000000001, 0.9]], dtype=np.float64)
+    actual = api.apply(image, "otsu", device="cuda", on_error="raise")
+    expected = ops.RT["otsu"](image.copy(), 0.5, 0.5)
+    assert np.array_equal(actual, expected)
+    assert called == []
+
+    root = Path(__file__).resolve().parents[1]
+    allow = json.loads((root / "fullseye/data/gpu_auto_allow.json").read_text(encoding="utf-8"))
+    rules = json.loads((root / "fullseye/data/DEVICE_RULES.json").read_text(encoding="utf-8"))
+    assert all("otsu" not in allow.get(section, {}) for section in ("ops", "resident_ops", "pipeline_ops"))
+    assert "otsu" not in rules["ops"]
+    assert "otsu" not in rules["shadow"]["ops"]

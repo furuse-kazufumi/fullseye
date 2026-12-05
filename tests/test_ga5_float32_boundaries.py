@@ -6,21 +6,23 @@ import pytest
 import accel
 import accel_vol
 import api
+import accel_bridge
+import device_policy
 import ops
 from accel import prepare_host_input
 
 
 TORCH = pytest.mark.skipif(not accel._HAS_TORCH, reason="torch is unavailable")
 
+BOUNDARY_VALUES = (np.nextafter(0.5, 1.0), np.nextafter(0.5, 0.0), 1.1 - 0.6, 0.5)
+
 
 def _binary_2d_names():
     probes = []
-    for value in (np.nextafter(0.5, 1.0), np.nextafter(0.5, 0.0), 1.1 - 0.6, 0.5):
+    for value in BOUNDARY_VALUES:
         probes.append(_boundary_image(value))
     names = []
     for name, row in accel.ACCEL.items():
-        if name in accel.REDUCERS:
-            continue
         core = row[1]
         try:
             if all(np.array_equal(np.asarray(ops.RT[core](image.copy(), 0.5, 0.5)),
@@ -30,8 +32,10 @@ def _binary_2d_names():
                 names.append(name)
         except (KeyError, TypeError, ValueError):
             continue
-    return sorted(set(names) | {name for name, row in accel.ACCEL.items()
-                                 if row[1] == "otsu"})
+    # Otsu is deliberately CPU-first and therefore does not satisfy the
+    # binary-predicate probe, but it remains in this boundary contract.
+    # (otsu は値そのものを使うため探針には一致しないが、境界契約の対象として残す。)
+    return sorted(set(names) | {name for name, row in accel.ACCEL.items() if row[1] == "otsu"})
 
 
 def _binary_3d_names():
@@ -45,6 +49,12 @@ def _boundary_image(value):
     return image
 
 
+def _boundary_volume(value):
+    volume = np.full((5, 5, 5), 0.4, dtype=np.float64)
+    volume[2, 2, 2] = value
+    return volume
+
+
 @TORCH
 def test_binary_registration_sweep_is_complete_and_bit_exact():
     """Every binary-entry registration agrees at float64 boundaries.
@@ -52,11 +62,11 @@ def test_binary_registration_sweep_is_complete_and_bit_exact():
     登録簿を直接走査し、新しい登録がこの回帰試験から漏れないようにする。
     """
     names = _binary_2d_names()
-    assert names
+    assert len(names) >= 40
+    assert set(accel.REDUCERS) <= set(names)
     for name in names:
         core = accel.ACCEL[name][1]
-        for value in (np.nextafter(0.5, 1.0), np.nextafter(0.5, 0.0),
-                      1.1 - 0.6, 0.5):
+        for value in BOUNDARY_VALUES:
             image = _boundary_image(value)
             expected = np.asarray(ops.RT[core](image.copy(), 0.5, 0.5))
             actual = np.asarray(accel.run_batch(name, [image], 0.5, 0.5, "cpu")[0])
@@ -72,12 +82,13 @@ def test_binary_volume_registration_sweep_is_bit_exact():
     """All five 3-D binary registrations preserve the host predicate (3-Dも同じ)."""
     names = _binary_3d_names()
     assert len(names) == 5
-    volume = np.full((5, 5, 5), np.nextafter(0.5, 1.0), dtype=np.float64)
     for name in names:
         core = accel_vol.VOL_ACCEL[name][1]
-        expected = np.asarray(ops.RT[core](volume.copy(), 0.2, 0.5))
-        actual = np.asarray(accel_vol.run_batch_vol(name, [volume], 0.2, 0.5, "cpu")[0])
-        assert np.array_equal(actual, expected), name
+        for value in BOUNDARY_VALUES:
+            volume = _boundary_volume(value)
+            expected = np.asarray(ops.RT[core](volume.copy(), 0.2, 0.5))
+            actual = np.asarray(accel_vol.run_batch_vol(name, [volume], 0.2, 0.5, "cpu")[0])
+            assert np.array_equal(actual, expected), (name, value)
 
 
 def test_nonfinite_input_is_not_host_binarized():
@@ -87,6 +98,19 @@ def test_nonfinite_input_is_not_host_binarized():
     assert np.isnan(prepared[0, 0])
     assert np.isposinf(prepared[0, 1])
     assert np.isneginf(prepared[0, 2])
+
+
+@TORCH
+def test_binary_entry_sweep_has_a_negative_control(monkeypatch):
+    """Removing one registration makes the boundary fail / 登録を 1 件外すと境界で落ちる。"""
+    name = "lbl_count_obj"
+    image = _boundary_image(np.nextafter(0.5, 1.0))
+    core = accel.ACCEL[name][1]
+    expected = np.asarray(ops.RT[core](image.copy(), 0.5, 0.5))
+    monkeypatch.setattr(accel, "_BINARY_ENTRY_CORES",
+                        frozenset(set(accel._BINARY_ENTRY_CORES) - {core}))
+    actual = np.asarray(accel.run_batch(name, [image], 0.5, 0.5, "cpu")[0])
+    assert not np.array_equal(actual, expected)
 
 
 @TORCH
@@ -127,6 +151,40 @@ def test_entry_preparation_covers_single_and_resident_pipeline(monkeypatch):
     accel_vol.run_pipeline_vol([("vol_reg_dilate_g", 0.2, 0.5)],
                                [volume], device="cpu")
     assert volume_seen == [True]
+
+
+@TORCH
+def test_public_api_and_auto_chain_preserve_float64_boundary(monkeypatch):
+    """Public apply/pipeline paths retain the same boundary / 公開 API も同じ正本を返す。"""
+    image = _boundary_image(np.nextafter(0.5, 1.0))
+    monkeypatch.setattr(api, "cuda_available", lambda: True)
+    monkeypatch.setattr(api, "_GPU_OPEN", set())
+    monkeypatch.setattr(device_policy, "vram_ok", lambda: (True, None, 0))
+
+    def fake_single(op, value, a, b, device):
+        accel_name = next(name for name, row in accel.ACCEL.items() if row[1] == op.name)
+        return accel.run_batch(accel_name, [value], a, b, "cpu")[0]
+
+    monkeypatch.setattr(api, "_try_accel", fake_single)
+    expected_single = np.asarray(ops.RT["reg_dilate"](image.copy(), 0.2, 0.5))
+    actual_single = api.apply(image, "reg_dilate", 0.2, 0.5, device="cuda", on_error="raise")
+    assert np.array_equal(actual_single, expected_single)
+
+    steps = [("reg_dilate", 0.2, 0.5), ("reg_erode", 0.2, 0.5)]
+    expected_chain = ops.run_stages([ops.stage(*step) for step in steps], image.copy())
+
+    def fake_bridge(norm, values, device, shadow=None):
+        return accel.run_pipeline(norm, values, device="cpu")
+
+    monkeypatch.setattr(accel_bridge, "run", fake_bridge)
+    actual_chain = api.run_pipeline(image, steps, device="cuda", on_error="raise")
+    assert np.array_equal(actual_chain, expected_chain)
+
+    # A small input is enough because this test forces the measured auto branch;
+    # no production-sized allocation is needed. (小さな入力で auto 分岐だけを差し替え、大画像は確保しない。)
+    monkeypatch.setattr(device_policy, "route", lambda *args, **kwargs: "cuda")
+    actual_auto = api.run_pipeline(image, steps, device="auto", on_error="raise")
+    assert np.array_equal(actual_auto, expected_chain)
 
 
 @TORCH

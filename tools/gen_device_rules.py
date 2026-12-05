@@ -26,6 +26,11 @@ TOLERANCE = 0.10
 # これ未満の差は判断に使わない(タイマーと OS の揺れの大きさ)。
 FLOOR_S = 50e-6
 
+# ``otsu`` is retained as a hand-written CPU-reference stage, but it is no
+# longer an auto GPU route because its histogram consumes the original values.
+# (``otsu`` は手書き CPU 正本段として残すが、値そのものを使うため auto GPU 経路から外す。)
+CPU_ONLY_AUTO_OPS = frozenset({"otsu"})
+
 # accel の kernel 関数 -> 族。単 op の閾値には使わず(op ごとに測ってある)、枚数方向の閾値の束ね方にだけ使う。
 FAMILY_OF_KERNEL = {
     "_gamma": "point", "_invert": "point", "_scale": "point", "_threshold": "point", "_sigmoid": "point",
@@ -286,7 +291,8 @@ def build(logs: Path = LOGS, accel_kernels: dict | None = None, accelerated=None
         "basis": "docs/perf/gpu_crossover_2026-11-02.md",
         "tolerance": TOLERANCE,
         "floor_s": FLOOR_S,
-        "ops": {op: {"family": family_of.get(op, "other"), "min_pixels": thresholds[op]} for op in sorted(thresholds)},
+        "ops": {op: {"family": family_of.get(op, "other"), "min_pixels": thresholds[op]}
+                for op in sorted(thresholds) if op not in CPU_ONLY_AUTO_OPS},
         "batch": batch_thresholds(read_logs("cpu_*.jsonl", logs), read_logs("gpu.jsonl", logs), grid_family),
     }
     table["pipeline"] = pipeline_rule(table, pipeline_points(logs), _chains(), accelerated)

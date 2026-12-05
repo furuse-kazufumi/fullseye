@@ -394,10 +394,6 @@
    "family": "label",
    "min_pixels": 263169
   },
-  "otsu": {
-   "family": "iterative",
-   "min_pixels": 66049
-  },
   "percentile": {
    "family": "nonseparable",
    "min_pixels": 0
@@ -3133,13 +3129,6 @@
     "measured_shape": "2048×2048",
     "min_elements": 4194304,
     "ratio": 66.31
-   },
-   "otsu": {
-    "list": "resident_ops",
-    "measured_shape": "2048×2048",
-    "min_elements": 4194304,
-    "ratio": 10.126,
-    "ratio_single": 4.103
    },
    "overlay_labels": {
     "list": "ops",

@@ -70,7 +70,9 @@ def _volume_cases(np):
     """Return tiny volumes only; no production-sized allocation is allowed / 3D は小容量だけ。"""
     z, y, x = np.mgrid[0:3, 0:3, 0:3]
     v = (0.2 + 0.1 * x + 0.05 * y + 0.02 * z).astype(np.float64)
-    edge = np.full((3, 3, 3), np.nextafter(0.5, 1.0), dtype=np.float64)
+    edge = np.full((3, 3, 3), 0.4, dtype=np.float64)
+    edge.flat[:4] = (np.nextafter(0.5, 0.0), np.nextafter(0.5, 1.0),
+                     1.1 - 0.6, 0.5)
     return [("normal-f64", v), ("threshold-f64", edge),
             ("axis-1-u8", (v * 10).astype(np.uint8))]
 
@@ -176,11 +178,6 @@ def _timed(call: Callable[[], Any], np):
 def _audit_accel(name, device, np, accel, ops, cases):
     """Audit one 2-D ACCEL row against ``ops.RT`` / ACCEL の CPU 正本と比較する。"""
     core = accel.ACCEL[name][1]
-    boundary_cores = (set(getattr(accel, "_BINARY_ENTRY_CORES", ())) |
-                      set(getattr(accel, "_PRECISION_SENSITIVE_CORES", ())) | {"otsu"})
-    if core not in boundary_cores:
-        cases = [(case_name, source) for case_name, source in cases
-                 if case_name != "threshold-f64"]
     rows = []
     for case_name, source in cases:
         try:

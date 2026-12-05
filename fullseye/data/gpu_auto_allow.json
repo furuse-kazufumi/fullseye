@@ -3346,12 +3346,6 @@
    "ratio_single": 3.243,
    "tier_swept": "partial,none"
   },
-  "otsu": {
-   "chain": 8,
-   "family": "segmentation",
-   "ratio_resident": 10.126,
-   "ratio_single": 4.103
-  },
   "panel_grid": {
    "chain": 8,
    "family": "compose",

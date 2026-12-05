@@ -9,6 +9,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - GPU binary-entry predicates now preserve float64 boundary decisions before float32 transfer; strict pipeline CUDA failures use the same explanatory fallback contract as `apply`.
 - `otsu` の単独実行・鎖の先頭では、値そのものを使う float64 の CPU 正本を実行してから後段へ渡します。後段の二値処理は GPU に常駐させ、境界値での CPU/GPU 不一致を避けます。
+- GPU parity 監査を全登録経路の float32 境界へ広げ、境界で一致しない経路は float64 の CPU 正本へ戻しました。3-D 探針と公開 API の回帰も追加し、`otsu` は自動許可台帳から外して CPU 正本に固定しました。
 
 - GPU の joint bilateral を 1〜3 px の小画像でも CPU の reflect 境界と一致させ、2D/3D の空の常駐 pipeline を恒等写像として扱う。
 

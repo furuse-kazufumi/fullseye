@@ -39,7 +39,11 @@ def test_table_covers_the_gpu_ops_it_was_measured_on():
     assert len({r["op"] for r in gen.read_logs("sweep_gpu.jsonl")}) >= 85
     assert len(RULES["ops"]) >= 85
     assert sum(r["min_pixels"] > 0 for r in RULES["ops"].values()) >= 50
-    assert set(RULES["ops"]) <= api._gpu_op_names()
+    # The table contains both hand-written and allow-list GPU measurements;
+    # (表には手書き経路と許可リスト経路の両方があるため、両方の台帳で照合する。)
+    import gpu_route
+    assert set(RULES["ops"]) <= (api._gpu_op_names() | set(RULES["shadow"]["ops"])
+                                  | set(gpu_route._PARITY_CPU_ONLY))
     assert set(RULES["batch"]) >= {"point", "separable", "nonseparable", "morphology", "frequency", "iterative"}
     # 鎖の規則は「測った全点で試した」記録を持つ。試した点・CPU に回した点が空なら、採否は判断ではない。
     pipe = RULES["pipeline"]
@@ -191,12 +195,18 @@ def test_before_after_on_the_shipped_table():
     import gpu_route
     # 鎖の枠だけの手書き経路(GPU_ACCEL_USE.json の use="pipeline")は、単独の呼び出しを規則表でなく採用の門が
     # CPU に決める(before も after も同じ CPU の道)。測る点から外し、代わりに単独で CPU になることを決定的に見る。
-    chain_only = {op for op, _kind in sweep_ops() if gpu_route.route(op, "single") is None}
+    chain_only = {op for op, _kind in sweep_ops()
+                  if gpu_route.route(op, "single") is None}
     assert len(chain_only) >= 13
     for op in chain_only:
-        assert gpu_route.route(op, "pipeline").kind == "accel", op
+        route = gpu_route.route(op, "pipeline")
+        if op in gpu_route._PARITY_CPU_ONLY:
+            assert route is None, op
+        else:
+            assert route.kind == "accel", op
     expected = {(op, side, a) for op, _kind in sweep_ops() for side in BA_SIDES for a in BA_KNOBS
                 if op not in chain_only
+                and op not in gpu_route._PARITY_CPU_ONLY
                 and device_policy.route([op], (side, side), rules=RULES, accelerated=accelerated) == "cpu"}
     measured = {(r["name"], r["side"], r["a"]) for r in rows if r["kind"] == "op"}
     assert len(expected) >= 300
