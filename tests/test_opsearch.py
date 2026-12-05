@@ -104,7 +104,7 @@ def test_tokenizer_splits_cjk_into_bigrams_and_stems_latin():
 def test_kana_interior_fragments_do_not_match_as_search_evidence():
     """単独のかな語は語頭だけを検索証拠にし、内部 2-gram の偶然一致を許さない。"""
     tokens = tokenize("フリッカー")
-    assert tokens == ["フリ", "リッ", "ッカ", "カー"]
+    assert tokens == ["フリ", "リツ", "ツカ"]
     assert opsearch._kana_head_query("フリッカー", tokens) == ["フリ"]
 
 

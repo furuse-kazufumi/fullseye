@@ -195,13 +195,13 @@ def op_contexts() -> dict:
 
 
 def build_search() -> dict:
-    """``fullseye.opsearch`` の索引。要約は opdocs と同じ切り方(``summary_and_rest``)、訳は指紋が合うものだけ。
+    """Build the search index from the existing operator help fields.
 
-    ``ja_index`` is the Japanese text already present in the operator help:
-    the current Japanese summary (including a valid ``op_summary`` translation)
-    followed by the current Japanese detailed body (including ``op_rest``).
-    It is kept separate from ``s`` so result display remains a short summary.
-    索引専用の ``ja_index`` は既存のヘルプ本文だけから作り、表示用の短い要約とは分ける。
+    ``ja_summary`` and ``ja_detail`` are separate retrieval fields.  The
+    compatibility field ``ja_index`` keeps their concatenation for consumers
+    that only need to inspect the Japanese coverage; result display remains
+    the short ``s`` summary.  日本語の要約と詳細は検索時の重みを分けるため、
+    既存のヘルプから別々の欄として出力する。
     """
     tools_dir = os.path.join(_ROOT, "tools")
     if tools_dir not in sys.path:
@@ -218,9 +218,11 @@ def build_search() -> dict:
         src = (OD.summary_and_rest(r.get("doc"))[0] or "").strip()
         ja_summary = OD.op_summary(r, "ja")[0].strip()
         ja_rest = OD.op_rest(r, "ja")[0].strip()
-        # ``s.ja`` already contains the source summary.  Keep only the
-        # translated summary when the source was English, plus the detailed
-        # body, so the search index does not count a Japanese summary twice.
+        # ``ja_summary`` is the current Japanese summary, including the source
+        # text when that source is already Japanese.  Keep the detail separate
+        # so long bodies cannot dilute the summary field at retrieval time.
+        # ``ja_index`` retains RG5's non-duplicating compatibility payload so
+        # the normal BM25 layer keeps its established document statistics.
         ja_summary_extra = ja_summary if ja_summary != src else ""
         ja_index = "\n\n".join(x for x in (ja_summary_extra, ja_rest) if x)
         summ = {}
@@ -241,6 +243,7 @@ def build_search() -> dict:
         row = {"n": r["name"], "d": r["dim"], "c": r.get("category"), "i": r.get("in"), "o": r.get("out"),
                "h": r.get("halcon") or None, "p": path, "s": summ, "t": ctx.get(r["name"]) or None,
                "te": ctx_en.get(r["name"]) or None, "gpu": r.get("gpu_status", "なし"),
+               "ja_summary": ja_summary or None, "ja_detail": ja_rest or None,
                "ja_index": ja_index or None}
         rows.append({k: v for k, v in row.items() if v not in (None, "", {})})
     if not rows:
@@ -252,7 +255,11 @@ def build_search() -> dict:
     return {"generated_by": "tools/gen_mcp_data.py", "languages": list(LANGS), "n_ops": len(rows),
             "summaries_per_language": n_tr,
             "japanese_index_chars": {"total": sum(len(r.get("ja_index") or "") for r in rows),
-                                     "with_text": sum(bool(r.get("ja_index")) for r in rows)},
+                                     "with_text": sum(bool(r.get("ja_index")) for r in rows),
+                                     "summary": sum(len(r.get("ja_summary") or "") for r in rows),
+                                     "detail": sum(len(r.get("ja_detail") or "") for r in rows),
+                                     "summary_with_text": sum(bool(r.get("ja_summary")) for r in rows),
+                                     "detail_with_text": sum(bool(r.get("ja_detail")) for r in rows)},
             "ops_with_context": sum(1 for r in rows if r.get("t")),
             "ops": rows}
 

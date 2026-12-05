@@ -48,6 +48,9 @@ PKG_SHAPES = "OP_SHAPES.json"
 PKG_TUNING = "TUNING_CARDS.json"
 _STEM = 6
 _K1, _B = 1.2, 0.75
+_RRF_K = 60.0
+_RRF_BASE_WEIGHT = 3.0
+_W_JA_SUMMARY = 2.0
 #: 場ごとの重み: 名前に入っている語は要約の語より強い手掛かり
 _W_NAME, _W_HALCON, _W_META, _W_SUMMARY, _W_IO = 3, 2, 1, 1, 3
 #: 文脈(文献層のテーマ表で人がその op に書いた行)の重み。要約と同じ。
@@ -1019,8 +1022,10 @@ _JA_REQUEST = __import__("re").compile(
     r"(?:の)?当て方|やり方|方法")
 
 
-def _ja_query(query: str) -> tuple[str, list[str], set[str]]:
+def _ja_query(query: str, tokenizer=None) -> tuple[str, list[str], set[str]]:
     """日本語の問い合わせから、依頼の言い回しを外した本文・橋渡しの英語の語・外す片仮名の切れ端を作る。"""
+    if tokenizer is None:
+        tokenizer = tokenize
     normalized = _norm(query)
     has_japanese_bridge = any(
         not word.isascii() and _fold(word) in _fold(normalized)
@@ -1039,11 +1044,11 @@ def _ja_query(query: str) -> tuple[str, list[str], set[str]]:
             continue
         for w in group:
             if w.isascii():
-                bridged.extend(tokenize(w))
+                bridged.extend(tokenizer(w))
         for w in hits:
-            drop |= set(tokenize(w))
+            drop |= set(tokenizer(w))
             if _KATAKANA_WORD.fullmatch(w) and len(w) >= 4:
-                drop |= set(tokenize(w))         # 片仮名の語の 2 文字の切れ端は使わない(英語の語で引く)
+                drop |= set(tokenizer(w))         # 片仮名の語の 2 文字の切れ端は使わない(英語の語で引く)
     return body, list(dict.fromkeys(bridged)), drop
 
 
@@ -1179,14 +1184,52 @@ def _norm(text: str) -> str:
     return unicodedata.normalize("NFKC", text or "").lower()
 
 
+_SEARCH_KANA = str.maketrans({
+    **dict(zip("ぁぃぅぇぉっゃゅょゎゕゖ", "あいうえおつやゆよわかけ")),
+    **dict(zip("ァィゥェォッャュョヮヵヶ", "アイウエオツヤユヨワカケ")),
+    "ー": None,
+})
+
+
+def _search_norm(text: str) -> str:
+    """Normalize Japanese length/small-kana spelling for both sides of search.
+
+    This is orthographic normalization, not a vocabulary or synonym table:
+    ``ー`` is omitted and small kana use their ordinary kana form.  The same
+    function is called while indexing and querying.  索引と問い合わせの
+    両方に同じ長音・小書き仮名の正規化をかけ、語彙表は持たない。
+    """
+    return _norm(text).translate(_SEARCH_KANA)
+
+
 def tokenize(text: str) -> list[str]:
     """検索語に切る: ラテン文字は語(長い語は先頭 6 文字)、漢字・仮名・ハングルは 2 文字ずつ。"""
-    t = _norm(text).replace("_", " ")
+    t = _search_norm(text).replace("_", " ")
     out: list[str] = []
     for w in _LATIN.findall(t):
         if w.isdigit():
             continue
         out.append(w[:_STEM] if len(w) > _STEM else w)
+    out.extend(w for w in _DEVANAGARI.findall(t) if w not in ("।", "॥") and w not in _HI_STOP)
+    for rx in (_CJK, _HANGUL):
+        for run in rx.findall(t):
+            if len(run) == 1:
+                out.append(run)
+            else:
+                out.extend(run[i:i + 2] for i in range(len(run) - 1))
+    return out
+
+
+def _legacy_tokenize(text: str) -> list[str]:
+    """Tokenize the established general layer without spelling folding.
+
+    既存の通常層の順位を保つため、正規化前の分割を使う。
+    """
+    t = _norm(text).replace("_", " ")
+    out: list[str] = []
+    for w in _LATIN.findall(t):
+        if not w.isdigit():
+            out.append(w[:_STEM] if len(w) > _STEM else w)
     out.extend(w for w in _DEVANAGARI.findall(t) if w not in ("।", "॥") and w not in _HI_STOP)
     for rx in (_CJK, _HANGUL):
         for run in rx.findall(t):
@@ -1241,20 +1284,20 @@ def _fold(text: str) -> str:
     return "".join(c for c in t if not unicodedata.combining(c)).replace("ß", "ss")
 
 
-def _synonym_tokens(query: str, have: set) -> list[str]:
+def _synonym_tokens(query: str, have: set, tokenizer=tokenize) -> list[str]:
     """問い合わせに含まれる言い換え表の語について、同じ組の他の語の検索語(既にあるものは除く)。"""
     fq = _fold(query)
     out: list[str] = []
     for group in SYNONYMS + HI_TERMS:
         if any(_fold(w) in fq for w in group):
             for w in group:
-                for tok in tokenize(w):
+                for tok in tokenizer(w):
                     if tok not in have and tok not in out:
                         out.append(tok)
     return out
 
 
-def _phrase_tokens(query: str, have: set) -> list[str]:
+def _phrase_tokens(query: str, have: set, tokenizer=tokenize) -> list[str]:
     """Return full-weight tokens for a matched compound synonym.
 
     A compound such as ``light field`` should count as one semantic bridge,
@@ -1269,13 +1312,13 @@ def _phrase_tokens(query: str, have: set) -> list[str]:
         for word in group:
             if " " in word and _fold(word) in fq:
                 continue
-            for tok in tokenize(word):
+            for tok in tokenizer(word):
                 if tok not in have and tok not in out:
                     out.append(tok)
     return out
 
 
-def _phrase_parts(query: str) -> set[str]:
+def _phrase_parts(query: str, tokenizer=tokenize) -> set[str]:
     """Return component tokens replaced by a matched compound synonym.
 
     This prevents ``light`` + ``field`` from outranking the exact ``lightfield``
@@ -1287,8 +1330,26 @@ def _phrase_parts(query: str) -> set[str]:
     for group in SYNONYMS:
         for word in group:
             if " " in word and _fold(word) in fq:
-                parts.update(tokenize(word))
+                parts.update(tokenizer(word))
     return parts
+
+
+def _query_tokens(query: str, tokenizer=tokenize) -> tuple[list[str], list[str]]:
+    """Build query tokens for one layer using its tokenizer.
+
+    層ごとの tokenizer を使って検索語を組み立てる。
+    """
+    body, bridged, drop = _ja_query(query, tokenizer=tokenizer)
+    q = [t for t in dict.fromkeys(tokenizer(body) + bridged) if t not in drop]
+    q = _kana_head_query(query, q)
+    if not q:
+        q = list(dict.fromkeys(tokenizer(query)))
+    phrase_parts = _phrase_parts(query, tokenizer=tokenizer)
+    if phrase_parts:
+        q = [token for token in q if token not in phrase_parts and token not in _COMPOUND_STOP]
+    q.extend(_phrase_tokens(query, set(q), tokenizer=tokenizer))
+    q = list(dict.fromkeys(q))
+    return q, _synonym_tokens(query, set(q), tokenizer=tokenizer)
 
 
 def _pick_lang(query: str, qtok: list, top_rows: list) -> str:
@@ -1334,28 +1395,38 @@ def load_index(path: str | None = None) -> dict:
         raise ValueError("%s に op が 0 件(生成が壊れている)" % PKG_SEARCH)
     docs: list[Counter] = []
     ja_docs: list[Counter] = []
+    ja_summary_docs: list[Counter] = []
+    ja_detail_docs: list[Counter] = []
+    ja_summary_df: Counter = Counter()
+    ja_detail_df: Counter = Counter()
     df: Counter = Counter()
     for r in rows:
         tf: Counter = Counter()
-        for tok in tokenize(r["n"]):
+        for tok in _legacy_tokenize(r["n"]):
             tf[tok] += _W_NAME
-        for tok in tokenize(r.get("h") or ""):
+        for tok in _legacy_tokenize(r.get("h") or ""):
             tf[tok] += _W_HALCON
-        for tok in tokenize(" ".join(x for x in (r.get("d"), r.get("c")) if x)):
+        for tok in _legacy_tokenize(" ".join(x for x in (r.get("d"), r.get("c")) if x)):
             tf[tok] += _W_META
-        for tok in tokenize(" ".join(x for x in (r.get("i"), r.get("o")) if x)):
+        for tok in _legacy_tokenize(" ".join(x for x in (r.get("i"), r.get("o")) if x)):
             tf[tok] += _W_IO
         for txt in (r.get("s") or {}).values():
-            for tok in tokenize(txt):
+            for tok in _legacy_tokenize(txt):
                 tf[tok] += _W_SUMMARY
         for txt in list(r.get("t") or ()) + list(r.get("te") or ()):
-            for tok in tokenize(txt):
+            for tok in _legacy_tokenize(txt):
                 tf[tok] += _W_CONTEXT
         docs.append(tf)
         ja_tf = tf.copy()
-        for tok in tokenize(r.get("ja_index") or ""):
+        for tok in _legacy_tokenize(r.get("ja_index") or ""):
             ja_tf[tok] += _W_SUMMARY
         ja_docs.append(ja_tf)
+        ja_summary_tf = Counter(tokenize(r.get("ja_summary") or ""))
+        ja_detail_tf = Counter(tokenize(r.get("ja_detail") or ""))
+        ja_summary_docs.append(ja_summary_tf)
+        ja_detail_docs.append(ja_detail_tf)
+        ja_summary_df.update(ja_summary_tf.keys())
+        ja_detail_df.update(ja_detail_tf.keys())
         df.update(ja_tf.keys())
     lens = [sum(tf.values()) for tf in docs]
     avg = sum(lens) / len(lens)
@@ -1365,13 +1436,111 @@ def load_index(path: str | None = None) -> dict:
     ja_lens = lens
     n = len(rows)
     idf = {t: math.log(1.0 + (n - c + 0.5) / (c + 0.5)) for t, c in df.items()}
+    ja_summary_idf = {t: math.log(1.0 + (n - c + 0.5) / (c + 0.5))
+                      for t, c in ja_summary_df.items()}
+    ja_detail_idf = {t: math.log(1.0 + (n - c + 0.5) / (c + 0.5))
+                     for t, c in ja_detail_df.items()}
     names, aliases = _name_tables(rows)
     built = {"rows": rows, "docs": docs, "lens": lens, "avg": avg, "idf": idf, "names": names,
              "ja_docs": ja_docs, "ja_lens": ja_lens,
+             "ja_summary_docs": ja_summary_docs, "ja_summary_lens": [sum(x.values()) for x in ja_summary_docs],
+             "ja_summary_avg": sum(sum(x.values()) for x in ja_summary_docs) / n,
+             "ja_summary_idf": ja_summary_idf,
+             "ja_detail_docs": ja_detail_docs, "ja_detail_lens": [sum(x.values()) for x in ja_detail_docs],
+             "ja_detail_avg": sum(sum(x.values()) for x in ja_detail_docs) / n,
+             "ja_detail_idf": ja_detail_idf,
              "aliases": aliases,
              "n_ops": n, "languages": raw.get("languages") or list(LANGS)}
     _CACHE[key] = built
     return built
+
+
+def _bm25_scores(docs: list[Counter], lens: list[int], avg: float, idf: dict,
+                 q: list[str], extra: list[str] | tuple[str, ...] = ()) -> tuple[dict[int, float], Counter]:
+    """Score one retrieval field with deterministic BM25.
+
+    1 つの索引欄を既存の決定的な BM25 規則で採点する。
+    """
+    scores: dict[int, float] = {}
+    matched: Counter = Counter()
+    avg = max(float(avg), 1e-12)
+    for tok in q:
+        w = idf.get(tok)
+        if w is None:
+            continue
+        for i, tf in enumerate(docs):
+            f = tf.get(tok)
+            if f:
+                scores[i] = scores.get(i, 0.0) + w * f * (_K1 + 1) / (
+                    f + _K1 * (1 - _B + _B * lens[i] / avg))
+                matched[i] += 1
+    for tok in extra:
+        w = idf.get(tok)
+        if w is None:
+            continue
+        for i, tf in enumerate(docs):
+            f = tf.get(tok)
+            if f:
+                scores[i] = scores.get(i, 0.0) + _W_SYNONYM * w * f * (_K1 + 1) / (
+                    f + _K1 * (1 - _B + _B * lens[i] / avg))
+    return scores, matched
+
+
+def _apply_search_boosts(scores: dict[int, float], matched: Counter, rows: list[dict], q: list[str],
+                         query: str, purpose: set[str], exact: int | None,
+                         api_family: tuple[tuple[str, ...], tuple[str, ...]]) -> None:
+    """Apply ranking adjustments shared by both layers.
+
+    通常層と日本語層に共通する順位補正を適用する。
+    """
+    for i in scores:
+        scores[i] *= max(matched[i], 0.5) / max(len(q), 1)
+    for i in scores:
+        name_terms = [tok for tok in _legacy_tokenize(rows[i]["n"]) if tok not in _NAME_ORDER_STOP]
+        pos = -1
+        ordered = 0
+        for term in name_terms:
+            try:
+                pos = q.index(term, pos + 1)
+            except ValueError:
+                break
+            ordered += 1
+        if ordered >= 2:
+            scores[i] += 10.0 * (ordered - 1)
+    if purpose:
+        for i in scores:
+            scores[i] += _W_PURPOSE * len(purpose & _row_purpose_groups(rows[i]))
+    query_mentions_metric = bool(_METRIC_TEXT.search(query) or _METRIC_NAME.search(_norm(query)))
+    action_intent = purpose & _ACTION_PURPOSES
+    if action_intent and (query_mentions_metric or len(action_intent) >= 2):
+        for i in scores:
+            if _is_metric_operator(rows[i]) and matched[i] >= 2:
+                scores[i] *= 0.75
+    if exact is not None:
+        scores[exact] = scores.get(exact, 0.0) + 1e6
+    preferred = set(api_family[1])
+    if exact is None and api_family[0]:
+        for api_op in api_family[0]:
+            api_i = next((i for i, row in enumerate(rows) if _norm(row["n"]) == _norm(api_op)), None)
+            if api_i is not None:
+                scores[api_i] = scores.get(api_i, 0.0) + _W_API_FAMILY
+                if api_op in preferred:
+                    scores[api_i] += _W_API_VARIANT
+
+
+def _filtered_order(scores: dict[int, float], rows: list[dict], in_sort: str | None,
+                    out_sort: str | None, dim: str | None) -> list[int]:
+    """Return stable relevance order after public filters.
+
+    公開の型・次元フィルタを適用した決定的な関連度順を返す。
+    """
+    return sorted(
+        (i for i in scores
+         if (not in_sort or normalize_sort(rows[i].get("i")) == in_sort)
+         and (not out_sort or normalize_sort(rows[i].get("o")) == out_sort)
+         and (not dim or rows[i].get("d") == dim)),
+        key=lambda i: (-scores[i], rows[i]["n"], i),
+    )
 
 
 def _name_tables(rows: list) -> tuple[dict, dict]:
@@ -1437,121 +1606,57 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         raise ValueError("search_ops: k must be a positive int, got %r" % (k,))
     in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
     ix = load_index(index_path)
-    body, bridged, drop = _ja_query(query)
-    q = [t for t in dict.fromkeys(tokenize(body) + bridged) if t not in drop]
-    q = _kana_head_query(query, q)
-    if not q:                                            # 言い回しだけの問い合わせ: 元の語で引く
-        q = list(dict.fromkeys(tokenize(query)))
-    phrase_parts = _phrase_parts(query)
-    if phrase_parts:
-        q = [token for token in q if token not in phrase_parts and token not in _COMPOUND_STOP]
-    q.extend(_phrase_tokens(query, set(q)))
-    q = list(dict.fromkeys(q))
-    extra = _synonym_tokens(query, set(q))
+    q, extra = _query_tokens(query)
+    base_q, base_extra = _query_tokens(query, tokenizer=_legacy_tokenize)
     rows = ix["rows"]
-    use_ja_index = (lang == "ja" or (lang is None and detect_lang(query) == "ja"))
-    # Keep the established ranking whenever the normal summary index has any
-    # evidence.  The detailed Japanese field is a fail-open retrieval tier for
-    # queries whose words would otherwise produce no candidate; it cannot
-    # reorder known hits merely because a long help body contains common words.
-    base_docs = ix["docs"]
-    base_evidence = any(tok in tf for tok in q for tf in base_docs)
-    docs = ix["ja_docs"] if use_ja_index and not base_evidence else base_docs
-    lens = ix["ja_lens"] if docs is ix["ja_docs"] else ix["lens"]
-    avg = sum(lens) / len(lens)
-    idf = ix["idf"]
-    scores: dict[int, float] = {}
-    matched: Counter = Counter()
-    for tok in q:
-        w = idf.get(tok)
-        if w is None:
-            continue
-        for i, tf in enumerate(docs):
-            f = tf.get(tok)
-            if f:
-                scores[i] = scores.get(i, 0.0) + w * f * (_K1 + 1) / (f + _K1 * (1 - _B + _B * lens[i] / avg))
-                matched[i] += 1
-    for tok in extra:
-        w = idf.get(tok)
-        if w is None:
-            continue
-        for i, tf in enumerate(docs):
-            f = tf.get(tok)
-            if f:
-                scores[i] = scores.get(i, 0.0) + _W_SYNONYM * w * f * (_K1 + 1) / (
-                    f + _K1 * (1 - _B + _B * lens[i] / avg))
-    # 語を多く含む op を上に(一般語 1 つだけで当たった op が、語を全部含む op を追い越さない)。
-    # 言い換えだけで当たった op も 0 にはしない(問い合わせの語が索引に無い言い方でも引けるように)
-    for i in scores:
-        scores[i] *= max(matched[i], 0.5) / max(len(q), 1)
-    # If two or more operator-name terms occur in query order, prefer that
-    # directional name over a row that merely shares the same vocabulary.
-    # op 名の 2 語以上が問い合わせの順序で現れるとき、同じ語を持つ逆方向の op より優先する。
-    for i in scores:
-        name_terms = [tok for tok in tokenize(rows[i]["n"]) if tok not in _NAME_ORDER_STOP]
-        pos = -1
-        ordered = 0
-        for term in name_terms:
-            try:
-                pos = q.index(term, pos + 1)
-            except ValueError:
-                break
-            ordered += 1
-        if ordered >= 2:
-            scores[i] += 10.0 * (ordered - 1)
-    # A purpose word in the question should beat a generic Japanese/English
-    # bridge when the operator summary states the same purpose.  This is kept
-    # after BM25 normalization so it cannot turn every row sharing one bridge
-    # into an apparent exact match.
-    # 問いの目的語と要約の目的語が一致したとき、一般語の橋より強くする。
-    purpose = set(_purpose_groups(query))
-    if purpose:
-        for i in scores:
-            scores[i] += _W_PURPOSE * len(purpose & _row_purpose_groups(rows[i]))
-    # When the question asks for an operation, do not let a name-shaped
-    # measurement op outrank the operator that performs it.  The rule is
-    # general: it is based on reusable purpose words and metric suffixes, not
-    # on a table of benchmark or operator names.
-    # 問いが動作を求めるとき、名前が指標型の op に動作 op を追い越させない。
-    # The action-vs-metric adjustment is applied below only when both sides
-    # have comparable evidence; a weak metric hit must not disappear merely
-    # because a broad action word was present.
-    query_mentions_metric = bool(_METRIC_TEXT.search(query) or _METRIC_NAME.search(_norm(query)))
-    action_intent = purpose & _ACTION_PURPOSES
-    if action_intent and (query_mentions_metric or len(action_intent) >= 2):
-        for i in scores:
-            if _is_metric_operator(rows[i]) and matched[i] >= 2:
-                scores[i] *= 0.75
+    inferred_lang = detect_lang(query)
+    ja_cjk_evidence = False
+    if lang is None and inferred_lang == "zh":
+        ja_hits = sum(sum(doc.get(token, 0) for token in q) for doc in ix["ja_summary_docs"])
+        zh_hits = sum(sum(tokenize((row.get("s") or {}).get("zh", "")).count(token)
+                          for token in q) for row in rows)
+        # Kanji-only Japanese cannot be separated from Chinese by character
+        # class; choose the side whose generated language fields contain more
+        # evidence.  Explicit ``lang="zh"`` remains Chinese-only.
+        ja_cjk_evidence = ja_hits > zh_hits
+    use_ja_index = (lang == "ja" or
+                    (lang is None and (inferred_lang == "ja" or ja_cjk_evidence)))
     key = _norm(query.strip()).replace(" ", "_")
     exact = ix["names"].get(key)                                       # op 名そのものが先
     if exact is None:
         exact = ix.get("aliases", {}).get(key)                         # 次に、apply が走らせる別名先
-    if exact is not None:
-        scores[exact] = scores.get(exact, 0.0) + 1e6                   # 名前そのものなら先頭
     api_family, preferred = _api_family(query)
-    if exact is None and api_family:
-        # An API spelling earns a small family boost.  The rest of the query
-        # (including flags and purpose) still decides which family member is
-        # first; no outside operator is forced below every family member.
-        # API 名は族を少し押し上げるだけにし、残りの語で族内順位を決める。
-        preferred_set = set(preferred)
-        for api_op in api_family:
-            api_i = ix["names"].get(_norm(api_op))
-            if api_i is not None:
-                scores[api_i] = scores.get(api_i, 0.0) + _W_API_FAMILY
-                if api_op in preferred_set:
-                    scores[api_i] += _W_API_VARIANT
-    hits = []
-    for i, s in scores.items():
-        r = rows[i]
-        if in_sort and normalize_sort(r.get("i")) != in_sort:
-            continue
-        if out_sort and normalize_sort(r.get("o")) != out_sort:
-            continue
-        if dim and r.get("d") != dim:
-            continue
-        hits.append((-s, r["n"], i))
-    hits.sort()
+    purpose = set(_purpose_groups(query))
+    base_scores, base_matched = _bm25_scores(ix["docs"], ix["lens"], ix["avg"], ix["idf"], base_q, base_extra)
+    _apply_search_boosts(base_scores, base_matched, rows, base_q, query, purpose, exact, (api_family, preferred))
+    base_order = _filtered_order(base_scores, rows, in_sort, out_sort, dim)
+    if use_ja_index:
+        # Japanese queries always consult both layers.  Summary/detail are
+        # independent BM25 fields; the short summary has a stable, general
+        # weight instead of relying on per-operator vocabulary exceptions.
+        # 日本語の問いでは通常層と補助層を常に引き、要約を重くして融合する。
+        # Keep the ordinary score as the prior in the auxiliary layer.  This
+        # lets Japanese evidence add candidates without discarding strong
+        # name/type/purpose evidence that both layers already share.
+        ja_scores: dict[int, float] = dict(base_scores)
+        ja_matched: Counter = Counter(base_matched)
+        for field, weight in (("ja_summary", _W_JA_SUMMARY), ("ja_detail", 1.0)):
+            part, field_matched = _bm25_scores(
+                ix[field + "_docs"], ix[field + "_lens"], ix[field + "_avg"],
+                ix[field + "_idf"], q, extra)
+            for i, value in part.items():
+                coverage = max(field_matched[i], 0.5) / max(len(q), 1)
+                ja_scores[i] = ja_scores.get(i, 0.0) + weight * value * coverage
+                ja_matched[i] += field_matched[i]
+        ja_order = _filtered_order(ja_scores, rows, in_sort, out_sort, dim)
+        fused: dict[int, float] = {}
+        for rank, i in enumerate(base_order, 1):
+            fused[i] = fused.get(i, 0.0) + _RRF_BASE_WEIGHT / (_RRF_K + rank)
+        for rank, i in enumerate(ja_order, 1):
+            fused[i] = fused.get(i, 0.0) + 1.0 / (_RRF_K + rank)
+        hits = sorted((-score, rows[i]["n"], i) for i, score in fused.items())
+    else:
+        hits = [(-base_scores[i], rows[i]["n"], i) for i in base_order]
     show = lang or _pick_lang(query, q, [rows[i] for _, _, i in hits[:10]])
     out = []
     identity, groups = _identity_tables()
@@ -1591,7 +1696,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     retry_queries: list[str] = []
     retry_ops: list[dict] = []
     if not out:
-        known = [t for t in q if t in idf]
+        known = [t for t in q if t in ix["idf"]]
         hint = ("どの語も索引に無い。別の言い方・英語・op 名の一部を試す" if not known else
                 "語は当たったが絞り込み(in_sort / out_sort / dim)で 0 件")
         if known and (in_sort or out_sort or dim):
