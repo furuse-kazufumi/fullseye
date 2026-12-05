@@ -236,11 +236,21 @@ def voxel_to_mips(vol):
     それぞれ ``(H,W)``(軸 0=D を潰す)、``(D,W)``(軸 1=H を潰す)、``(D,H)``(軸 2=W を潰す)、
     dtype float64。値は入力の最大値そのまま(正規化しない)。負の値も max なので通り、
     密度 0 の背景は 0 のまま。
-    形の検証は無い(2-D は ``axis=2`` で失敗し、4-D 以上は動いてしまう)ので、呼び手で次元を確かめる。
+    形の検証を行い、空配列や 3-D 以外は形を含む ``ValueError`` で拒否する。
+    ``(D,H,W,3)`` の RGB 体積だけは例外として許し、最後のチャンネルを保ったまま
+    チャンネル別に 3 枚の MIP を返す。``(D,H,W,1)`` や ``(1,D,H,W)`` は許さない。
     ``match_mip_2d`` はこの 3 枚に 2D NCC を掛けて 3D 位置を冗長推定する。任意視点の投影は
     ``render_volume_projection``(mode="mip")。
     """
     v = np.asarray(vol, np.float64)
+    if v.ndim == 3:
+        v = _require_3d_volume(v, "voxel_to_mips")
+    elif v.ndim == 4 and v.shape[-1] == 3:
+        _require_3d_volume(v[..., 0], "voxel_to_mips")
+    else:
+        raise ValueError(
+            "voxel_to_mips: expected a non-empty (D,H,W) volume or "
+            "an RGB (D,H,W,3) volume, got shape %r" % (v.shape,))
     return [v.max(axis=0), v.max(axis=1), v.max(axis=2)]
 
 
@@ -543,6 +553,8 @@ def match_mip_2d(scene_vol, model_vol, device="cpu"):
     - MIP は重なりで奥行き情報を失うので、複数物体・クラッタには弱い。
     後段: この粗位置を ``refine_translation_lk`` / ``refine_lm`` に渡す。
     """
+    _require_3d_volume(scene_vol, "match_mip_2d: scene_vol")
+    _require_3d_volume(model_vol, "match_mip_2d: model_vol")
     sm = voxel_to_mips(scene_vol)
     mm = voxel_to_mips(model_vol)
     # 各投影で model MIP の bbox を切り出しテンプレ化 → 2D NCC

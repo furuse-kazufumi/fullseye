@@ -57,6 +57,41 @@ def test_points_to_voxel_and_mip():
     assert len(mips) == 3 and all(m.shape == (24, 24) for m in mips)
 
 
+def test_voxel_to_mips_rejects_ambiguous_dimensions_and_keeps_rgb_channels():
+    """MIP input shapes fail closed / 曖昧な次元を拒否し RGB はチャンネル別に投影する。"""
+    invalid = (
+        np.zeros((2, 3, 4, 5)),
+        np.zeros((2, 3, 4, 1)),
+        np.zeros((1, 2, 3, 4)),
+        np.zeros((2, 3, 4, 3, 1)),
+        np.zeros((2, 3)),
+        np.zeros((0, 3, 4)),
+    )
+    for value in invalid:
+        with pytest.raises(ValueError, match=r"voxel_to_mips.*shape"):
+            X.voxel_to_mips(value)
+
+    single = X.voxel_to_mips(np.zeros((1, 3, 4)))
+    assert [item.shape for item in single] == [(3, 4), (1, 4), (1, 3)]
+
+    rgb = np.arange(2 * 3 * 4 * 3, dtype=np.float64).reshape(2, 3, 4, 3)
+    got = X.voxel_to_mips(rgb)
+    expected = [rgb.max(axis=0), rgb.max(axis=1), rgb.max(axis=2)]
+    assert all(np.array_equal(actual, wanted) for actual, wanted in zip(got, expected))
+
+
+def test_match_mip_2d_rejects_non_3d_scene_or_model():
+    """2-D MIP matching names bad volumes / 2-D MIP マッチングは不正な体積を名指しで拒否する。"""
+    scene = np.zeros((4, 5, 6))
+    for model in (np.zeros((2, 3, 4, 1)), np.zeros((2, 3, 4, 3)), np.zeros((1, 2, 3, 4))):
+        with pytest.raises(ValueError, match=r"match_mip_2d: model_vol.*3-D"):
+            X.match_mip_2d(scene, model)
+    with pytest.raises(ValueError, match=r"match_mip_2d: scene_vol.*3-D"):
+        X.match_mip_2d(np.zeros((2, 3, 4, 1)), scene)
+    with pytest.raises(ValueError, match=r"match_mip_2d: scene_vol.*3-D"):
+        X.match_mip_2d(np.zeros((2, 3, 4, 1)), np.zeros((2, 3, 4, 1)))
+
+
 @skip
 def test_pca_recovers_rotation():
     """異方性雲を既知の回転+並進 → PCA 主軸整列で復元(残差≈0)。回転を扱う列。"""

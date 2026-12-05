@@ -11,6 +11,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Point-cloud matching now rejects non-3-D phase inputs and too-small log-polar projections, while geometry and QEM normalization remains scale-relative.
 - 3-D refinement and scene-flow pyramid paths now fail closed on singleton axes and impossible downsampling levels.
 - QEM mesh decimation now rejects link-condition, duplicate-face, and open-boundary pinch collapses before commit.
+- MIP projection and 2-D matching now reject ambiguous volume dimensions while preserving RGB channel-wise projections.
 
 ## 1.2.2 — 2026-12-05
 
