@@ -12,6 +12,7 @@ ImportError にする(黙って別形式にしない)。画像の埋め込みに
 """
 from __future__ import annotations
 
+import math
 import os
 import tempfile
 
@@ -158,8 +159,15 @@ def save_xlsx_report(sections, path, *, title=None, float_fmt="%.6g", max_rows=1
                     v = v.item()
                 elif isinstance(v, np.ndarray) and v.ndim == 0 and v.dtype.kind in "biuf":
                     v = v.item()
-                if isinstance(v, (int, float)):
-                    cell_value = float(v) if np.isfinite(v) else str(v)
+                if isinstance(v, bool):
+                    # Keep the historical numeric representation for booleans.
+                    cell_value = float(v)
+                elif isinstance(v, int):
+                    # openpyxl cannot store arbitrary Python integers directly;
+                    # this is also the pre-CL1 path for values beyond int64.
+                    cell_value = float(v)
+                elif isinstance(v, float):
+                    cell_value = float(v) if math.isfinite(v) else str(v)
                 else:
                     cell_value = str(v)
                 _put(ws, r, 1, cell_value)

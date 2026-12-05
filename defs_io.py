@@ -215,6 +215,13 @@ def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, su
         os.replace(temporary, target)
     except BaseException:
         try:
+            # On Windows a failed replace can leave the staging file read-only
+            # (write_output preserves the destination mode).  Make cleanup
+            # possible before unlinking it; POSIX ignores this extra chmod.
+            os.chmod(temporary, 0o600)
+        except OSError:
+            pass
+        try:
             os.unlink(temporary)
         except OSError:
             pass

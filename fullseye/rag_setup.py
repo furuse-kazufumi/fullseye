@@ -170,6 +170,8 @@ def install(target_dir: Path, repo: Path | None = None, _auto_repo: bool = True,
         saved = _backup_existing(dest)
         if saved is not None:
             print("existing skill backed up to: %s" % saved)
+    else:
+        saved = None
     from defs_io import write_output
 
     def _cleanup_new_destination() -> None:
@@ -202,11 +204,17 @@ def install(target_dir: Path, repo: Path | None = None, _auto_repo: bool = True,
         write_output(dest / MARKER_NAME, lambda temporary: Path(temporary).write_text(
             "installed by fullseye-rag; fullseye setup --uninstall may remove this folder\n",
             encoding="utf-8"))
-    except Exception:
+    except Exception as exc:
         _cleanup_new_destination()
+        if saved is not None:
+            print("RAG skill install failed after backing up the previous version to %s: %s; "
+                  "run fullseye-rag again to retry" % (saved, exc), file=sys.stderr)
         raise
-    except SystemExit:
+    except SystemExit as exc:
         _cleanup_new_destination()
+        if saved is not None:
+            print("RAG skill install failed after backing up the previous version to %s: %s; "
+                  "run fullseye-rag again to retry" % (saved, exc), file=sys.stderr)
         raise
     return dest
 

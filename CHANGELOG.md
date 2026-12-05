@@ -7,7 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
-RAG の直接 CLI は編集済み skill を skills 外へ退避し、install は link を辿らず部分導入を残しません。報告を原子的に保存し、golden の非有限 knob、XLSX の NumPy 数、監査ログの行境界を fail-closed に扱います。
+- RAG の直接 CLI は編集済み skill を skills 外へ退避し、install は link を辿らず部分導入を残しません。既存 skill の更新に失敗したときは退避先と再実行方法を示します。
+- 報告を原子的に保存し、golden の非有限 knob、XLSX の NumPy 数と scalar/feature の NaN・inf、監査ログの行境界を fail-closed に扱います。`required_inputs` の整数検査、動画 fps の非有限値検査、`accel_bridge` の NumPy 整数 genome 対応も含みます。
 
 ## 1.2.2 — 2026-12-05
 

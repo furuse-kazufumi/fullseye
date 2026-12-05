@@ -7,6 +7,7 @@ the rejected input and the nearby, previously supported input for each fix.
 import json
 import os
 import stat
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,8 @@ import pytest
 import defs_io
 import realdata
 from fullseye import rag_setup
+from fullseye import setup_cmd
+from fullseye import validation_kit
 from fullseye.evaluation.manifest import summarize_video_frames, write_manifest
 from fullseye.golden import compare_to_golden, golden_measure, golden_spec
 from fullseye.inspect_batch import inspect_batch
@@ -111,6 +114,43 @@ def test_rag_install_refuses_destination_symlink(tmp_path, broken, capsys):
     assert not list(target.glob("fullseye-ops.bak-*"))
 
 
+def test_rag_install_refuses_destination_junction(tmp_path, capsys):
+    if os.name != "nt":
+        pytest.skip("Windows junctions are unavailable")
+    target = tmp_path / "skills"
+    target.mkdir()
+    external = tmp_path / "external"
+    external.mkdir()
+    (external / "SKILL.md").write_text("do not touch", encoding="utf-8")
+    destination = target / rag_setup.SKILL_NAME
+    result = subprocess.run(["cmd", "/c", "mklink", "/J", str(destination), str(external)],
+                            capture_output=True, text=True)
+    if result.returncode:
+        pytest.skip("directory junctions are unavailable")
+    assert rag_setup.main(["--target", str(target)]) != 0
+    assert "link" in capsys.readouterr().err
+    assert (external / "SKILL.md").read_text(encoding="utf-8") == "do not touch"
+    assert not list(target.glob("fullseye-ops.bak-*"))
+
+
+def test_update_fullseye_skips_linked_skill(tmp_path, monkeypatch):
+    from tools import update_fullseye
+
+    external = tmp_path / "external"
+    external.mkdir()
+    (external / "SKILL.md").write_text("do not touch", encoding="utf-8")
+    target = tmp_path / "skills"
+    target.mkdir()
+    try:
+        os.symlink(external, target / rag_setup.SKILL_NAME, target_is_directory=True)
+    except OSError:
+        pytest.skip("directory symlinks are unavailable")
+    monkeypatch.setattr(update_fullseye.rag, "default_target", lambda: target)
+    result = update_fullseye.update_rag_skill(check=False)
+    assert "skipped" in result and "link" in result
+    assert (external / "SKILL.md").read_text(encoding="utf-8") == "do not touch"
+
+
 def test_rag_install_allows_linked_ancestor(tmp_path):
     real_parent = tmp_path / "real-parent"
     real_parent.mkdir()
@@ -154,17 +194,45 @@ def test_rag_install_manifest_failure_cleans_new_and_preserves_existing(tmp_path
     dest = rag_setup.install(target, repo=_repo(), _auto_repo=False)
     before = {name: (dest / name).read_bytes() for name in ("SKILL.md", rag_setup.MARKER_NAME,
                                                              rag_setup.MANIFEST_NAME)}
-    monkeypatch.setattr(defs_io, "write_output", fail_manifest)
+
+    original = defs_io.write_output
+    def fail_skill(path, writer, **kwargs):
+        if Path(path).name == "SKILL.md" and Path(path).parent.name == rag_setup.SKILL_NAME:
+            def partial(destination):
+                Path(destination).write_bytes(b"PARTIAL")
+                raise OSError("simulated disk full")
+            return original(path, partial, **kwargs)
+        return original(path, writer, **kwargs)
+
+    monkeypatch.setattr(defs_io, "write_output", fail_skill)
     with pytest.raises(OSError):
         rag_setup.install(target, repo=_repo(), _auto_repo=False)
     for name, old in before.items():
         current = (dest / name).read_bytes()
-        assert current == old or current
-    assert "backed up" in capsys.readouterr().out
+        assert current == old
+    captured = capsys.readouterr()
+    assert "backed up" in captured.out
+    assert "run fullseye-rag again to retry" in captured.err
 
     monkeypatch.setattr(defs_io, "write_output", original_write_output)
     rag_setup.install(target, repo=_repo(), _auto_repo=False)
     assert (dest / rag_setup.MANIFEST_NAME).is_file() and (dest / rag_setup.MARKER_NAME).is_file()
+
+
+def test_setup_continues_after_rag_link_rejection(tmp_path):
+    from test_studio_shortcuts_2026_11_12 import Fakes, _info
+
+    fakes = Fakes()
+    kwargs = fakes.kw(tty=False)
+    kwargs["info"] = _info()
+
+    def refuse_rag():
+        raise rag_setup.SkillLinkError("destination is a link")
+
+    kwargs["rag_fn"] = refuse_rag
+    result = setup_cmd.main(["--yes", "--lang", "en"], **kwargs)
+    assert result == 1
+    assert "destination is a link" in kwargs["out"].getvalue()
 
 
 def test_shared_output_writer_preserves_old_file_and_cleans_temporary(tmp_path):
@@ -177,6 +245,21 @@ def test_shared_output_writer_preserves_old_file_and_cleans_temporary(tmp_path):
 
     with pytest.raises(OSError):
         defs_io.write_output(path, fail)
+    assert path.read_bytes() == b"ORIGINAL"
+    assert not list(tmp_path.glob(".fullseye-write-*"))
+
+
+def test_shared_output_writer_cleans_read_only_temporary(tmp_path):
+    path = tmp_path / "report.json"
+    path.write_bytes(b"ORIGINAL")
+
+    def fail_with_read_only_temporary(destination):
+        Path(destination).write_bytes(b"PARTIAL")
+        os.chmod(destination, stat.S_IREAD)
+        raise OSError("simulated disk full")
+
+    with pytest.raises(OSError):
+        defs_io.write_output(path, fail_with_read_only_temporary)
     assert path.read_bytes() == b"ORIGINAL"
     assert not list(tmp_path.glob(".fullseye-write-*"))
 
@@ -218,6 +301,40 @@ def test_report_outputs_and_nan_report_failure_are_atomic(tmp_path):
         inspect_batch(folder, measure=lambda image: {"bad": np.nan}, report_path=report_path)
     assert report_path.read_bytes() == b"ORIGINAL"
     assert not list(folder.glob(".fullseye-write-*"))
+
+
+def test_all_six_report_outputs_preserve_bytes_when_replace_fails(tmp_path, monkeypatch):
+    pytest.importorskip("openpyxl")
+    from fullseye.inspect_batch import _write_report
+
+    def fail_replace(_source, _target):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(defs_io.os, "replace", fail_replace)
+    rows = []
+    cases = []
+    for suffix, callback in (
+        ("json", lambda path: save_json({"value": 3}, "table", path)),
+        ("validation", lambda path: validation_kit.main(
+            ["run", "blob-count", "--manifest", str(tmp_path / "truth.csv"), "--out", str(path)])),
+        ("md", lambda path: _write_report(str(path), "title", {}, rows, {}, {})),
+        ("jsonl", lambda path: _write_report(str(path), "title", {}, rows, {}, {})),
+        ("xlsx", lambda path: __import__("fullseye.xlsxio", fromlist=["save_xlsx_report"])
+         .save_xlsx_report([("value", 3, "scalar")], path)),
+        ("manifest", lambda path: write_manifest(path, {"evaluation_manifest_schema": 1})),
+    ):
+        if suffix == "validation":
+            monkeypatch.setattr(validation_kit, "run_kit", lambda *args, **kwargs: {"value": 3})
+        ext = ".jsonl" if suffix == "jsonl" else "." + suffix
+        path = tmp_path / (suffix + ext)
+        path.write_bytes(b"ORIGINAL")
+        cases.append((path, callback))
+
+    for path, callback in cases:
+        with pytest.raises(OSError):
+            callback(path)
+        assert path.read_bytes() == b"ORIGINAL"
+    assert not list(tmp_path.glob(".fullseye-write-*"))
 
 
 def test_non_regular_output_and_fd_stay_direct(tmp_path):
@@ -291,6 +408,19 @@ def test_xlsx_scalar_numpy_values_are_numeric_and_strings_stay_text(tmp_path):
     assert all(ws.cell(row + 3 * i, 1).data_type == "s" for i in range(3))
 
 
+def test_xlsx_python_integers_beyond_int64_keep_numeric_scalar_path(tmp_path):
+    pytest.importorskip("openpyxl")
+    from fullseye.xlsxio import save_xlsx_report
+
+    values = [2 ** 70, -(2 ** 70)]
+    path = tmp_path / "large-ints.xlsx"
+    save_xlsx_report([(str(i), value, "scalar") for i, value in enumerate(values)], path)
+    ws = __import__("openpyxl").load_workbook(path, data_only=False)["Report"]
+    for row, value in zip((2, 5), values):
+        assert ws.cell(row, 1).data_type == "n"
+        assert np.isclose(ws.cell(row, 1).value, float(value), rtol=1e-15)
+
+
 def test_accel_bridge_accepts_numpy_integer_genome():
     import accel_bridge
     python_stages = accel_bridge._as_stages([0] * 18)
@@ -324,9 +454,43 @@ def test_audit_append_adds_only_missing_boundary(tmp_path, monkeypatch):
         defs_io.append_text_record(path, payload + "\n")
         expected = before + payload.encode("utf-8") + os.linesep.encode("ascii")
         assert path.read_bytes() == expected
-        assert path.read_bytes().count(b"\n") == (2 if suffix == "\n" else 2)
+        assert path.read_bytes().count(b"\n") == before.count(b"\n") + 1
     broken = tmp_path / "broken.jsonl"
     broken.write_text(payload + "\n{broken", encoding="utf-8")
     defs_io.append_text_record(broken, payload + "\n")
     with pytest.raises(ValueError):
         from_json_lines(broken.read_text(encoding="utf-8"))
+
+
+def test_audit_append_twice_is_the_historical_byte_sequence_and_handles_empty_targets(tmp_path, monkeypatch):
+    from fullseye.inspect_batch import _append_audit
+    import importlib
+    inspect_module = importlib.import_module("fullseye.inspect_batch")
+
+    import datetime as _datetime
+    class FixedDateTime(_datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 6, 12, 0, 0, tzinfo=tz)
+    monkeypatch.setattr(inspect_module._dt, "datetime", FixedDateTime)
+
+    path = tmp_path / "audit.jsonl"
+    row = {"path": "x", "hash": "h", "measurements": {}, "verdict": None, "elapsed_ms": 0.0}
+    first = to_json_lines([(row, "table")]) + "\n"
+    path.write_bytes(first[:-1].encode("utf-8"))
+    _append_audit(path, "batch", None, None, [row])
+    once = path.read_bytes()
+    appended = once[len(first) - 1 + len(os.linesep):]
+    _append_audit(path, "batch", None, None, [row])
+    twice = path.read_bytes()
+    assert twice == once + appended
+    assert b"\n\n" not in twice
+    assert len(twice.splitlines()) == 3
+
+    empty = tmp_path / "empty.jsonl"
+    empty.write_bytes(b"")
+    defs_io.append_text_record(empty, "{}\n")
+    missing = tmp_path / "missing.jsonl"
+    defs_io.append_text_record(missing, "{}\n")
+    assert empty.read_bytes() == missing.read_bytes() == (b"{}" + os.linesep.encode("ascii"))
+    TaskStore(audit_path=os.devnull).audit({"new": 2})
