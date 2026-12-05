@@ -10,6 +10,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 Studio round-trip now rejects lossy or duplicate stage keys, and file listings use total-order tie-breakers after case folding.
 Studio round-trip tolerances now reject non-finite values instead of accepting mismatched results.
 
+Studio now detects external edits even when size and mtime are restored, so normal saves do not silently overwrite them.
+JSON save paths escape lone surrogates while XML returns a reasoned failure; this also updates `parambundle.save_params` and `defs_io.write_json_atomic`.
+
 Studio の深い JSON、失敗途中の新規パイプライン作成、リンクを経由するバッチ出力、入力配下の出力先を安全に扱うようにしました。
 Studio の大きな JSON は全体の構文とトップレベルの印を確認し、同じ実体のパラメータ別名を二重登録せず、バッチの画像と要約は同じリンク拒否規則で保存します。
 

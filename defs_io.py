@@ -37,6 +37,8 @@ from typing import Any, Callable
 
 import numpy as np
 
+from json_safety import escape_json_surrogates
+
 KIND_KEY = "fullseye_kind"
 VERSION_KEY = "version"
 CREATED_BY_KEY = "created_by"
@@ -390,7 +392,9 @@ def atomic_write_pair(path_a: str | os.PathLike, path_b: str | os.PathLike,
 
 def write_json_atomic(path: str, d: dict) -> None:
     """*d* を JSON で原子的に書く(同じ場所の一時ファイル → ``os.replace``)。"""
-    body = json.dumps(to_jsonable(d), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    body = escape_json_surrogates(
+        json.dumps(to_jsonable(d), indent=2, ensure_ascii=False, allow_nan=False)
+    ) + "\n"
 
     def _write(tmp):
         with open(tmp, "w", encoding="utf-8", newline="\n") as fh:

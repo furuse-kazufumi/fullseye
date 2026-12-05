@@ -42,7 +42,7 @@ from typing import Any, Callable, NamedTuple
 
 import numpy as np
 
-from json_safety import MAX_JSON_DEPTH, _loads_limited
+from json_safety import MAX_JSON_DEPTH, _loads_limited, escape_json_surrogates
 
 __all__ = [
     "ParamBundle", "ParamSection", "Quantity", "Origin", "ParamReport", "ReportEntry",
@@ -1640,7 +1640,9 @@ def save_params(bundle: ParamBundle, path: str | os.PathLike) -> str:
         raise ParamError("save_params writes JSON only (got %r); TOML / YAML are read-only here" % p)
     if not isinstance(bundle, ParamBundle):
         raise TypeError("save_params takes a ParamBundle")
-    text = json.dumps(bundle.to_dict(), allow_nan=False, ensure_ascii=False, indent=2) + "\n"
+    text = escape_json_surrogates(
+        json.dumps(bundle.to_dict(), allow_nan=False, ensure_ascii=False, indent=2)
+    ) + "\n"
     folder = os.path.dirname(os.path.abspath(p))
     if not os.path.isdir(folder):
         raise ParamError("folder does not exist: %s" % folder)

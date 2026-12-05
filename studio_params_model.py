@@ -45,7 +45,7 @@ import safe_xml
 from fullseye import parambundle
 from fullseye.parambundle import ParamBundle, ParamError, ParamFileError, Quantity
 from defs_io import atomic_write
-from json_safety import _loads_limited
+from json_safety import _loads_limited, escape_json_surrogates
 
 __all__ = [
     "ParamsModel", "Outcome", "Column", "Row", "Node", "FileStamp", "EditRefused",
@@ -409,11 +409,44 @@ class FileStamp:
     sha256: str
 
 
+_HASH_CHUNK_BYTES = 1024 * 1024
+
+
+class _FileChangedWhileHashing(OSError):
+    """The file changed size while its bounded digest was being read."""
+
+
+def _hash_file(path: str, expected_size: int) -> tuple[str, os.stat_result]:
+    """Hash at most ``expected_size + 1`` bytes and return the final stat.
+
+    Reading one extra byte detects a file that grows during the read without
+    allocating based on an untrusted size.  The final stat catches shrinkage.
+    """
+    digest = hashlib.sha256()
+    total = 0
+    limit = expected_size + 1
+    with open(path, "rb") as handle:
+        while total < limit:
+            chunk = handle.read(min(_HASH_CHUNK_BYTES, limit - total))
+            if not chunk:
+                break
+            digest.update(chunk)
+            total += len(chunk)
+    current = os.stat(path)
+    if total > expected_size or current.st_size != expected_size:
+        raise _FileChangedWhileHashing(path)
+    return digest.hexdigest(), current
+
+
 def _stamp(path: str) -> FileStamp:
-    st = os.stat(path)
-    with open(path, "rb") as fh:
-        digest = hashlib.sha256(fh.read()).hexdigest()
-    return FileStamp(st.st_mtime_ns, st.st_size, digest)
+    for _ in range(3):
+        st = os.stat(path)
+        try:
+            digest, current = _hash_file(path, st.st_size)
+        except _FileChangedWhileHashing:
+            continue
+        return FileStamp(current.st_mtime_ns, current.st_size, digest)
+    raise _FileChangedWhileHashing(path)
 
 
 def _same_file(left: str | os.PathLike, right: str | os.PathLike) -> bool:
@@ -645,7 +678,30 @@ def _xml_put(parent: ET.Element, tag: str, name: str | None, value: Any) -> None
         el.text = format_value(value)
 
 
+def _surrogate_codepoint(value: Any) -> int | None:
+    """Return the first UTF-16 surrogate code point in a bundle value."""
+    if isinstance(value, str):
+        for char in value:
+            codepoint = ord(char)
+            if 0xD800 <= codepoint <= 0xDFFF:
+                return codepoint
+        return None
+    if isinstance(value, (tuple, list)):
+        for item in value:
+            codepoint = _surrogate_codepoint(item)
+            if codepoint is not None:
+                return codepoint
+    return None
+
+
 def _xml_text(leaves: Mapping[str, Any]) -> str:
+    for key, value in leaves.items():
+        codepoint = _surrogate_codepoint(key)
+        if codepoint is None:
+            codepoint = _surrogate_codepoint(value)
+        if codepoint is not None:
+            raise ParamError("cannot write XML at %r: surrogate U+%04X is not allowed by XML 1.0"
+                             % (key, codepoint))
     root = ET.Element(_XML_ROOT, {"fullseye_kind": _XML_KIND, "version": str(_XML_VERSION)})
     nodes: dict[str, ET.Element] = {}
     for key, v in leaves.items():
@@ -664,7 +720,9 @@ def _xml_text(leaves: Mapping[str, Any]) -> str:
 def bundle_text(leaves: Mapping[str, Any], fmt: str) -> str:
     """葉の表を ``fmt``(json / yaml / xml)の本文にする(書く前の姿。ファイルには触らない)。"""
     if fmt == "json":
-        return json.dumps(_nested(leaves), allow_nan=False, ensure_ascii=False, indent=2) + "\n"
+        return escape_json_surrogates(
+            json.dumps(_nested(leaves), allow_nan=False, ensure_ascii=False, indent=2)
+        ) + "\n"
     if fmt == "yaml":
         return _yaml_text(leaves)
     if fmt == "xml":
@@ -680,7 +738,7 @@ class _VerifyError(ParamError):
         self.key = key
 
 
-def write_bundle_atomic(leaves: Mapping[str, Any], path: str | os.PathLike) -> str:
+def _write_bundle_atomic(leaves: Mapping[str, Any], path: str | os.PathLike) -> tuple[str, str]:
     """葉の表を ``path`` の拡張子の形式で**原子的に**書く。書いたパスを返す。
 
     同じフォルダの一時ファイルへ書く → 読み手(:func:`read_bundle`)で読み直し、**値も型も**同じことを確かめる →
@@ -697,12 +755,16 @@ def write_bundle_atomic(leaves: Mapping[str, Any], path: str | os.PathLike) -> s
         raise ParamError("folder does not exist: %s" % folder)
     want = dict(leaves)
     bundle = ParamBundle(want, name=os.path.basename(p))        # 束の門(型・キーの衝突)を書く前にも通す
+    written_sha256: str | None = None
+
     def write_and_verify(tmp):
+        nonlocal written_sha256
         if fmt == "json":
             parambundle.save_params(bundle, tmp)
         else:
             with open(tmp, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(bundle_text(want, fmt))
+        written_sha256, _ = _hash_file(tmp, os.stat(tmp).st_size)
         back = read_bundle(tmp)
         got = {k: back[k] for k in back}
         for k in want:
@@ -712,7 +774,18 @@ def write_bundle_atomic(leaves: Mapping[str, Any], path: str | os.PathLike) -> s
             if k not in want:
                 raise _VerifyError(k)
     atomic_write(p, write_and_verify, suffix=ext)
-    return p
+    assert written_sha256 is not None
+    return p, written_sha256
+
+
+def write_bundle_atomic(leaves: Mapping[str, Any], path: str | os.PathLike) -> str:
+    """Write a parameter bundle (``.json``, ``.yaml`` / ``.yml``, or ``.xml``) atomically and return its path.
+
+    The bundle is staged in the same folder, read back to verify values and
+    types, then committed with ``os.replace``.  The public arguments and
+    return value are intentionally kept stable for Studio and library callers.
+    """
+    return _write_bundle_atomic(leaves, path)[0]
 
 
 # ----------------------------------------------------------------------------------------------
@@ -830,6 +903,9 @@ class ParamsModel:
 
     def _read_column(self, path: str, cid: int, name: str | None) -> Column:
         ext = os.path.splitext(path)[1].lower()
+        if not os.path.isfile(path):
+            raise ParamFileError("not a file: %s" % path)
+        stamp = _stamp(path)
         bundle = read_bundle(path, max_bytes=self._max_bytes)
         fmt = FORMATS[ext]
         leaves = {k: bundle[k] for k in bundle}
@@ -842,7 +918,6 @@ class ParamsModel:
                 includes.setdefault(o.source, None)
             if o.ref:
                 refs += 1
-        stamp = _stamp(path)
         try:
             with open(path, "rb") as fh:
                 text = fh.read().decode("utf-8-sig", "replace")
@@ -1180,17 +1255,20 @@ class ParamsModel:
         if any(block for _, _, block in losses) and not accept:
             return Outcome(False, "save.confirm", (col.name,), notes=notes, needs_confirm=True, column=index, path=path)
         try:
-            write_bundle_atomic(col.leaves, path)
+            _, written_sha256 = _write_bundle_atomic(col.leaves, path)
         except _VerifyError as e:
             return Outcome(False, "save.verify", (os.path.basename(path), e.key), column=index, path=path)
         except (ParamError, OSError) as e:
+            return Outcome(False, "save.failed", (os.path.basename(path), str(e)), column=index, path=path)
+        except UnicodeError as e:
             return Outcome(False, "save.failed", (os.path.basename(path), str(e)), column=index, path=path)
         col.path = os.path.abspath(path)
         col.fmt = fmt
         col.bundle_name = os.path.basename(path)
         col.saved = dict(col.leaves)
         col.includes, col.refs, col.comments, col.anchors = (), 0, 0, 0
-        col.stamp = _stamp(col.path)
+        stat = os.stat(col.path)
+        col.stamp = FileStamp(stat.st_mtime_ns, stat.st_size, written_sha256)
         if not same_file:
             old = col.name
             col.name = ""
@@ -1209,14 +1287,16 @@ class ParamsModel:
             st = os.stat(col.path)
         except OSError:
             return "missing"
-        if st.st_mtime_ns == col.stamp.mtime_ns and st.st_size == col.stamp.size:
-            return ""
+        if st.st_size != col.stamp.size:
+            return "changed"
         try:
-            now = _stamp(col.path)
+            digest, now = _hash_file(col.path, st.st_size)
+        except _FileChangedWhileHashing:
+            return "changed"
         except OSError:
             return "missing"
-        if now.sha256 == col.stamp.sha256:
-            col.stamp = now
+        if digest == col.stamp.sha256:
+            col.stamp = FileStamp(now.st_mtime_ns, now.st_size, digest)
             return ""
         return "changed"
 

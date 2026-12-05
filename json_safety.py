@@ -10,11 +10,22 @@ import json
 import re
 from typing import Any
 
-__all__ = ["MAX_JSON_DEPTH", "reject_duplicate_keys"]
+__all__ = ["MAX_JSON_DEPTH", "reject_duplicate_keys", "escape_json_surrogates"]
 
 #: 配列と辞書を合わせた JSON の入れ子の上限。MCP・定義ファイル・パラメータ束で共有する。
 #: Maximum combined array/object nesting, shared by MCP, definitions, and parameter bundles.
 MAX_JSON_DEPTH = 64
+
+
+def escape_json_surrogates(text: str) -> str:
+    """Escape isolated UTF-16 surrogate code points in JSON text.
+
+    JSON permits ``\\uXXXX`` escapes for these code points, while UTF-8 cannot
+    encode them directly.  Other characters remain unchanged so normal JSON
+    output keeps its existing UTF-8 representation.
+    """
+    return "".join("\\u%04x" % ord(char) if 0xD800 <= ord(char) <= 0xDFFF else char
+                   for char in text)
 
 
 def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
