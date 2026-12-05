@@ -124,6 +124,22 @@ def test_wrapped_phase_nstep_variants_agree():
     assert np.allclose(results[1], results[2], atol=1e-9)
 
 
+@pytest.mark.parametrize("n_steps", (3, 4, 5, 8))
+@pytest.mark.parametrize("level", (0.5, 1.0e-6, 1.0e6))
+def test_zero_modulation_is_zero_for_all_nstep_paths(n_steps, level):
+    """A constant stack has zero phase at every tested scale and N. / 一定値の変調ゼロは全ての N と尺度で位相 0。"""
+    images = np.full((n_steps, 2, 2), level, dtype=np.float64)
+    expected = np.zeros((2, 2), dtype=np.float64)
+
+    assert np.array_equal(fringe.modulation(images), expected)
+    assert np.array_equal(fringe.wrapped_phase(images), expected)
+    if n_steps == 4:
+        assert np.array_equal(
+            fringe.wrapped_phase(images, method="four_step"), expected
+        )
+    assert np.array_equal(fringe.decode_fringe(images), expected)
+
+
 # --------------------------------------------------------------------------- #
 # modulation                                                                   #
 # --------------------------------------------------------------------------- #
@@ -360,6 +376,29 @@ def test_triangulate_column_rejects_zero_baseline():
     k_cam, k_proj, rot, _ = _rig()
     with pytest.raises(ValueError, match="baseline"):
         fringe.triangulate_column(np.zeros((4, 4)), k_cam, k_proj, rot, np.zeros(3))
+
+
+@pytest.mark.parametrize("rot", (np.diag([2.0, 1.0, 1.0]), np.diag([-1.0, 1.0, 1.0])))
+def test_triangulate_column_rejects_non_rotation(rot):
+    """Scale and reflection matrices fail closed instead of producing depth. / 拡大縮小と反転は深度を返さず拒否する。"""
+    k = np.diag([100.0, 100.0, 1.0])
+    col = np.zeros((1, 26), dtype=np.float64)
+    col[0, 10] = 25.0
+    with pytest.raises(ValueError, match="proper rotation"):
+        fringe.triangulate_column(col, k, k, rot, np.array([1.0, 0.0, 0.0]))
+
+
+def test_triangulate_column_accepts_rotation_within_tolerance():
+    """The documented tolerance admits a near-rotation. / 文書化した許容差内の行列は受け付ける。"""
+    k = np.diag([100.0, 100.0, 1.0])
+    col = np.zeros((1, 26), dtype=np.float64)
+    col[0, 10] = 25.0
+    near_rotation = np.eye(3, dtype=np.float64)
+    near_rotation[0, 0] += 1.0e-8
+    out = fringe.triangulate_column(
+        col, k, k, near_rotation, np.array([1.0, 0.0, 0.0])
+    )
+    assert np.isfinite(out[0, 10]) and out[0, 10] > 0.0
 
 
 def test_triangulate_column_argument_validation():
