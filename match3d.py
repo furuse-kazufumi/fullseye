@@ -2086,6 +2086,10 @@ def icp_point2plane(src, dst, dst_normals, iters=30, tol=1e-9,
     返り値:
         R (3,3), t (3,), aligned (N,3)=R·src+t, rmse(採用点の点-面 RMSE),
         n_iter(実反復数)。
+
+    Zero or non-finite rows in ``dst_normals`` are excluded before nearest-neighbour
+    selection and trimming; fewer than three usable rows raise ``ValueError``.
+    / 零・非有限の法線行は対応選択前に除外し、3 行未満なら ``ValueError``。
     """
     try:
         _s, _d = np.asarray(src, float), np.asarray(dst, float)
@@ -2124,9 +2128,14 @@ def icp_point2plane(src, dst, dst_normals, iters=30, tol=1e-9,
             "(the numpy path runs on the CPU only)" % (device,))
     from scipy.spatial import cKDTree
 
+    from geometry_validation import usable_normal_rows
     P0 = np.ascontiguousarray(_s, np.float64)
-    Q = np.ascontiguousarray(_d, np.float64)
-    Nn = np.ascontiguousarray(_n, np.float64)
+    raw_Q = np.ascontiguousarray(_d, np.float64)
+    raw_N = np.ascontiguousarray(_n, np.float64)
+    Nn, normal_mask = usable_normal_rows(
+        raw_N, name="icp_point2plane dst_normals", expected_rows=raw_Q.shape[0])
+    Q = raw_Q[normal_mask]
+    Nn = np.ascontiguousarray(Nn[normal_mask], np.float64)
     normal_norms = np.linalg.norm(Nn, axis=1, keepdims=True)
     Nn = np.divide(Nn, normal_norms, out=np.zeros_like(Nn), where=normal_norms != 0.0)
     # ★2026-10-07 レビュー修正: 小角線形化 R ≈ I+[ω]× は「原点まわり」の回転。原点から遠い

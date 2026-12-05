@@ -9,6 +9,7 @@
 <p>画像内・<code style="color:#22d3bf">d_meas&gt;0</code> かつ有限・<code style="color:#22d3bf">(d_meas - d_voxel) &gt;= -trunc</code>(表面より trunc 以上奥= 遮蔽領域は観測不能として <b>更新しない</b>)。この valid 集合では sdf ∈ [-1,1]。</p>
 <p>更新: <code style="color:#22d3bf">tsdf = (w*tsdf + sdf)/(w+1)</code>、<code style="color:#22d3bf">weight = w+1</code>(1 フレーム重み 1)。</p>
 <p>bounds を渡すと voxel 中心を world で解釈し (K,R,t) は world→camera。bounds=None(既定) では voxel 中心を grid-index フレーム((i+0.5,...))で解釈し (K,R,t) は grid→camera とする(<code style="color:#22d3bf">fuse</code> は bounds を渡すので world 座標で融合される)。</p>
+<p><code style="color:#22d3bf">tsdf</code> は浮動小数の ndarray、<code style="color:#22d3bf">weight</code> は浮動小数または整数の ndarray で、どちらも in-place 更新される。整数 weight は次の +1 が型の最大値を超える場合に <code style="color:#22d3bf">ValueError</code> とする。<code style="color:#22d3bf">fx</code>/<code style="color:#22d3bf">fy</code> が 0 の K は断るが、負の焦点距離は許す。R は回転に限らず、grid→camera の縮尺・異方性 voxel・単位系の変換も受け付ける。 / 入力配列は変換せず更新する。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識ガイド(この op の手前にある物理・規約)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:depth_sensors">depth_sensors</a> — 深度センサの知識 — 測距原理・実機の値・欠測の出方</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

@@ -426,6 +426,11 @@ def surface_match(model: dict, scene_points, scene_normals=None,
     refines each with :func:`registration.icp`, and returns the best.
     Returns ``{R, t, rmse, votes, inlier_fraction}`` where ``(R, t)`` maps the model
     into the scene. ``ref_fraction`` sets how many scene points seed a vote.
+    With ``refine=True`` ``rmse`` is the trimmed ICP residual; with
+    ``refine=False`` it is the all-model-point nearest-neighbour RMSE measured
+    from the voted pose. These definitions differ and should not be compared
+    with one common threshold. / ``refine`` により RMSE の定義が異なるため、
+    同じ閾値で比較しない。
     If *scene_normals* is None they are estimated with the same oriented
     estimator as the model side (``normals_orient.estimate_oriented_normals``,
     ``k_normals`` neighbours) so that model and scene normals agree in sign;
@@ -495,9 +500,11 @@ def surface_match(model: dict, scene_points, scene_normals=None,
         if refine:
             R, t, _aln, rmse = icp(model["points"], S, init=(R0, t0), trim=0.2)
         else:
-            R, t, rmse = R0, t0, float("nan")
+            R, t = R0, t0
         moved = apply_transform(model["points"], R, t)
         dist, _ = tree.query(moved, k=1)
+        if not refine:
+            rmse = float(np.sqrt(np.mean(dist * dist)))
         inlier = float((dist <= tol).mean())
         score = (inlier, -(rmse if np.isfinite(rmse) else 1e9))
         if best is None or score > best[0]:
@@ -576,6 +583,8 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
     (残りは ``.raw``)。``(R, t)`` はモデルを場面へ写す: ``scene ≈ model @ R.T + t``(点は
     (N, 3)、単位はそのまま)。法線を渡さなければ ``k_normals`` 近傍で向きつき法線を推定する。
     ``dist_step`` の既定はモデルの直径の 1/20、``angle_bins`` は角度の分割数。
+    ``refine=True`` の RMSE は trimmed ICP 残差、``refine=False`` は投票姿勢から
+    測ったモデル全点の最近傍 RMSE で、定義が異なるため同じ閾値で比較しない。
 
     ★回転対称な物体(球・円柱・平板)は姿勢が一意に決まらない —— 対称の分だけ別の答えが
     同じ票を取る。照合が外れたとき(仮説が 1 つも立たない)は ``rmse`` が inf、``votes`` が 0。
