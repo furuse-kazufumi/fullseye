@@ -154,7 +154,15 @@ def save_xlsx_report(sections, path, *, title=None, float_fmt="%.6g", max_rows=1
                 r = _write_tabular(ws, r, value, sort, Font, float_fmt, max_rows)
             elif sort in _SCALARISH:
                 v = _J.as_value(value) if _J.is_envelope(value) else value
-                _put(ws, r, 1, float(v) if isinstance(v, (int, float, np.floating)) else str(v))
+                if isinstance(v, np.generic) and v.dtype.kind in "biuf":
+                    v = v.item()
+                elif isinstance(v, np.ndarray) and v.ndim == 0 and v.dtype.kind in "biuf":
+                    v = v.item()
+                if isinstance(v, (int, float)):
+                    cell_value = float(v) if np.isfinite(v) else str(v)
+                else:
+                    cell_value = str(v)
+                _put(ws, r, 1, cell_value)
                 r += 2
             elif sort in _IMAGELIKE:
                 placed = False
@@ -178,7 +186,8 @@ def save_xlsx_report(sections, path, *, title=None, float_fmt="%.6g", max_rows=1
                     r += 2
             else:
                 raise ValueError("xlsxio: unknown sort %r (heading %r)" % (sort, heading))
-        wb.save(path)
+        from defs_io import write_output
+        write_output(path, wb.save, suffix=".xlsx")
     finally:
         for p in tmpfiles:
             try:
