@@ -138,7 +138,7 @@
   "G15(a')": {
    "title": "text shown untranslated in a non-English UI language (6 languages, matched against the source)",
    "owners": "D14 D15 D30 D35 D107 D108 D119",
-   "count": 545,
+   "count": 520,
    "examined_at_creation": 2569,
    "items": [
     {
@@ -410,11 +410,6 @@
     {
      "d": "D108",
      "where": "de menu",
-     "text": "Graphics window"
-    },
-    {
-     "d": "D108",
-     "where": "de menu",
      "text": "Graphics windows"
     },
     {
@@ -551,16 +546,6 @@
     {
      "d": "D108",
      "where": "de menu",
-     "text": "Reset to start"
-    },
-    {
-     "d": "D108",
-     "where": "de menu",
-     "text": "Run all"
-    },
-    {
-     "d": "D108",
-     "where": "de menu",
      "text": "Sample images"
     },
     {
@@ -582,11 +567,6 @@
      "d": "D108",
      "where": "de menu",
      "text": "Save view as shown…"
-    },
-    {
-     "d": "D108",
-     "where": "de menu",
-     "text": "Step forward"
     },
     {
      "d": "D108",
@@ -956,11 +936,6 @@
     {
      "d": "D108",
      "where": "hi menu",
-     "text": "Graphics window"
-    },
-    {
-     "d": "D108",
-     "where": "hi menu",
      "text": "Graphics windows"
     },
     {
@@ -1097,16 +1072,6 @@
     {
      "d": "D108",
      "where": "hi menu",
-     "text": "Reset to start"
-    },
-    {
-     "d": "D108",
-     "where": "hi menu",
-     "text": "Run all"
-    },
-    {
-     "d": "D108",
-     "where": "hi menu",
      "text": "Sample images"
     },
     {
@@ -1128,11 +1093,6 @@
      "d": "D108",
      "where": "hi menu",
      "text": "Save view as shown…"
-    },
-    {
-     "d": "D108",
-     "where": "hi menu",
-     "text": "Step forward"
     },
     {
      "d": "D108",
@@ -1232,16 +1192,6 @@
      "where": "hi tooltip",
      "text": "Zoom out (Ctrl+-)",
      "reason": "merged with [初回] fix/studio-firstrun-2026-11-13 (PR #316): its quit box (Cancel by default, B4 D50 folds it into confirm_action kind=unsaved) / its ja-only rows (its policy: no machine translation) made these English texts i18n sources; zh/tw/ko/de/hi showed the same English before the merge"
-    },
-    {
-     "d": "D119",
-     "where": "hi window title",
-     "text": "untitled — Fullseye Studio - [Graphics 1]"
-    },
-    {
-     "d": "D119",
-     "where": "ja window title",
-     "text": "untitled — Fullseye Studio - [Graphics 1]"
     },
     {
      "d": "D15",
@@ -1512,11 +1462,6 @@
     {
      "d": "D108",
      "where": "ko menu",
-     "text": "Graphics window"
-    },
-    {
-     "d": "D108",
-     "where": "ko menu",
      "text": "Graphics windows"
     },
     {
@@ -1653,16 +1598,6 @@
     {
      "d": "D108",
      "where": "ko menu",
-     "text": "Reset to start"
-    },
-    {
-     "d": "D108",
-     "where": "ko menu",
-     "text": "Run all"
-    },
-    {
-     "d": "D108",
-     "where": "ko menu",
      "text": "Sample images"
     },
     {
@@ -1684,11 +1619,6 @@
      "d": "D108",
      "where": "ko menu",
      "text": "Save view as shown…"
-    },
-    {
-     "d": "D108",
-     "where": "ko menu",
-     "text": "Step forward"
     },
     {
      "d": "D108",
@@ -1788,11 +1718,6 @@
      "where": "ko tooltip",
      "text": "Zoom out (Ctrl+-)",
      "reason": "merged with [初回] fix/studio-firstrun-2026-11-13 (PR #316): its quit box (Cancel by default, B4 D50 folds it into confirm_action kind=unsaved) / its ja-only rows (its policy: no machine translation) made these English texts i18n sources; zh/tw/ko/de/hi showed the same English before the merge"
-    },
-    {
-     "d": "D119",
-     "where": "ko window title",
-     "text": "untitled — Fullseye Studio - [Graphics 1]"
     },
     {
      "d": "D15",
@@ -2063,11 +1988,6 @@
     {
      "d": "D108",
      "where": "tw menu",
-     "text": "Graphics window"
-    },
-    {
-     "d": "D108",
-     "where": "tw menu",
      "text": "Graphics windows"
     },
     {
@@ -2204,16 +2124,6 @@
     {
      "d": "D108",
      "where": "tw menu",
-     "text": "Reset to start"
-    },
-    {
-     "d": "D108",
-     "where": "tw menu",
-     "text": "Run all"
-    },
-    {
-     "d": "D108",
-     "where": "tw menu",
      "text": "Sample images"
     },
     {
@@ -2235,11 +2145,6 @@
      "d": "D108",
      "where": "tw menu",
      "text": "Save view as shown…"
-    },
-    {
-     "d": "D108",
-     "where": "tw menu",
-     "text": "Step forward"
     },
     {
      "d": "D108",
@@ -2339,11 +2244,6 @@
      "where": "tw tooltip",
      "text": "Zoom out (Ctrl+-)",
      "reason": "merged with [初回] fix/studio-firstrun-2026-11-13 (PR #316): its quit box (Cancel by default, B4 D50 folds it into confirm_action kind=unsaved) / its ja-only rows (its policy: no machine translation) made these English texts i18n sources; zh/tw/ko/de/hi showed the same English before the merge"
-    },
-    {
-     "d": "D119",
-     "where": "tw window title",
-     "text": "untitled — Fullseye Studio - [Graphics 1]"
     },
     {
      "d": "D15",
@@ -2614,11 +2514,6 @@
     {
      "d": "D108",
      "where": "zh menu",
-     "text": "Graphics window"
-    },
-    {
-     "d": "D108",
-     "where": "zh menu",
      "text": "Graphics windows"
     },
     {
@@ -2755,16 +2650,6 @@
     {
      "d": "D108",
      "where": "zh menu",
-     "text": "Reset to start"
-    },
-    {
-     "d": "D108",
-     "where": "zh menu",
-     "text": "Run all"
-    },
-    {
-     "d": "D108",
-     "where": "zh menu",
      "text": "Sample images"
     },
     {
@@ -2786,11 +2671,6 @@
      "d": "D108",
      "where": "zh menu",
      "text": "Save view as shown…"
-    },
-    {
-     "d": "D108",
-     "where": "zh menu",
-     "text": "Step forward"
     },
     {
      "d": "D108",
@@ -2890,66 +2770,15 @@
      "where": "zh tooltip",
      "text": "Zoom out (Ctrl+-)",
      "reason": "merged with [初回] fix/studio-firstrun-2026-11-13 (PR #316): its quit box (Cancel by default, B4 D50 folds it into confirm_action kind=unsaved) / its ja-only rows (its policy: no machine translation) made these English texts i18n sources; zh/tw/ko/de/hi showed the same English before the merge"
-    },
-    {
-     "d": "D119",
-     "where": "zh window title",
-     "text": "untitled — Fullseye Studio - [Graphics 1]"
     }
    ]
   },
   "G15(b)": {
    "title": "display texts whose '&' Qt eats as a mnemonic",
    "owners": "D14",
-   "count": 9,
+   "count": 0,
    "examined_at_creation": 2647,
-   "items": [
-    {
-     "d": "D14",
-     "where": "de menu",
-     "text": "Samples & code…"
-    },
-    {
-     "d": "D14",
-     "where": "de menu",
-     "text": "Öffnebare Dateien (Drag & Drop)…"
-    },
-    {
-     "d": "D14",
-     "where": "en menu",
-     "text": "Files you can open (drag & drop)…"
-    },
-    {
-     "d": "D14",
-     "where": "en menu",
-     "text": "Samples & code…"
-    },
-    {
-     "d": "D14",
-     "where": "hi menu",
-     "text": "Samples & code…"
-    },
-    {
-     "d": "D14",
-     "where": "hi menu",
-     "text": "खोली जा सकने वाली फ़ाइलें (drag & drop)…"
-    },
-    {
-     "d": "D14",
-     "where": "ko menu",
-     "text": "Samples & code…"
-    },
-    {
-     "d": "D14",
-     "where": "tw menu",
-     "text": "Samples & code…"
-    },
-    {
-     "d": "D14",
-     "where": "zh menu",
-     "text": "Samples & code…"
-    }
-   ]
+   "items": []
   },
   "G04(c')(d')": {
    "title": "missing or non-distinct QSS rules QToolButton:checked / :disabled, QPushButton:disabled",

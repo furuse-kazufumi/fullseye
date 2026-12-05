@@ -296,7 +296,7 @@ def _atomic_write_text(path, text):
     atomic_write(path, write, suffix=".tmp")
 
 
-def _figures_tab(QtWidgets, QtCore, QtGui, localize=None):
+def _figures_tab(QtWidgets, QtCore, QtGui, localize=None, error_hook=None):
     """例が吐いた図(``FULLSEYE_FIGURE_DIR``)を縦に並べ、**持ち出せる**ようにする。
 
     ★2026-09-06、ユーザー 3 連の指摘でこうなった:
@@ -331,8 +331,8 @@ def _figures_tab(QtWidgets, QtCore, QtGui, localize=None):
             with open(path, encoding="utf-8") as fh:
                 QtWidgets.QApplication.clipboard().setText(fh.read())
         except OSError as e:
-            QtWidgets.QMessageBox.warning(
-                area, tr("Could not save"), "%s\n\n%s" % (path, e))
+            hook = error_hook or ERROR_HOOK
+            hook(area, tr("Could not copy"), "%s\n\n%s" % (path, e))
 
     def _save_as(parent, src, filt):
         dst, _ = QtWidgets.QFileDialog.getSaveFileName(
@@ -342,8 +342,8 @@ def _figures_tab(QtWidgets, QtCore, QtGui, localize=None):
                 atomic_write(dst, lambda temporary: shutil.copyfile(src, temporary),
                              suffix=os.path.splitext(dst)[1] or ".tmp")
             except OSError as e:
-                QtWidgets.QMessageBox.warning(
-                    parent, tr("Could not save"), "%s\n\n%s" % (dst, e))
+                hook = error_hook or ERROR_HOOK
+                hook(parent, tr("Could not save"), "%s\n\n%s" % (dst, e))
             else:
                 status = getattr(area, "_save_status", None)
                 if status is not None:
@@ -4244,26 +4244,56 @@ def _did_you_mean(name, names, limit=3):
     return (" \u2014 " + tr("did you mean %s?") % ", ".join(out)) if out else ""
 
 
+class _HdevError(str):
+    """A translated HDevelop error that retains its source line."""
+
+    def __new__(cls, line, text):
+        obj = str.__new__(cls, text)
+        obj.line = int(line)
+        return obj
+
+
+def _hdev_error(errs, line, text):
+    errs.append(_HdevError(line, text))
+
+
+_HDEV_NOTICES: dict = {}
+
+
+def hdev_last_notices():
+    """Return non-fatal parser notices from the last parse."""
+    return [msg for ln in sorted(_HDEV_NOTICES) for msg in dict.fromkeys(_HDEV_NOTICES[ln])]
+
+
 def _hdev_parse_op(line, lineno, errs, names):
     """Parse one operator statement — HDevelop `op (a, b)` or the terse `op a b`.
     Returns (name, a, b) clamped to [0,1], or None (appending an error)."""
     line = line.strip()
-    if "(" in line and not line.endswith(")"):
-        errs.append(tr("line %d: missing ')'") % lineno)
-        return None
-    if "(" in line:
-        name = line[:line.index("(")].strip()
-        inner = line[line.index("(") + 1:-1].strip()
+    open_pos = line.find("(")
+    inner = ""
+    if open_pos >= 0:
+        close_pos = line.rfind(")")
+        if close_pos < open_pos:
+            _hdev_error(errs, lineno, tr("line %d: missing ')'") % lineno)
+            return None
+        trailing = line[close_pos + 1:].strip()
+        if trailing:
+            _hdev_error(errs, lineno, tr("line %d: unexpected text after ')': %r") % (lineno, trailing))
+            return None
+        name = line[:open_pos].strip()
+        inner = line[open_pos + 1:close_pos].strip()
         args = [p.strip() for p in inner.split(",")] if inner else []
+        while args and not args[-1]:
+            args.pop()
     else:
         parts = line.split()
         name, args = parts[0], parts[1:]
     if name not in names:
-        errs.append(tr("line %d: unknown op '%s'%s") % (lineno, name, _did_you_mean(name, names)))
+        _hdev_error(errs, lineno, tr("line %d: unknown op '%s'%s") % (lineno, name, _did_you_mean(name, names)))
         return None
     if len(args) > 2:
-        decimal_hint = tr(" Use '.' for decimal points.") if len(args) == 4 else ""
-        errs.append(tr("line %d: %s takes at most 2 arguments (a, b), got %d%s") %
+        decimal_hint = tr(" Use '.' for decimal points.") if re.search(r"\d,\d", inner if open_pos >= 0 else line) else ""
+        _hdev_error(errs, lineno, tr("line %d: %s takes at most 2 arguments (a, b), got %d%s") %
                     (lineno, name, len(args), decimal_hint))
         return None
     values = []
@@ -4274,12 +4304,12 @@ def _hdev_parse_op(line, lineno, errs, names):
         try:
             values.append(float(raw))
         except (TypeError, ValueError):
-            errs.append(tr("line %d: argument %s is not a number: %r") % (lineno, key, raw))
+            _hdev_error(errs, lineno, tr("line %d: argument %s is not a number: %r") % (lineno, key, raw))
             return None
     a, b = values
     if not (math.isfinite(a) and math.isfinite(b)):
         # ★2026-11-12: `gaussian (nan, 0.5)` が a=1.0 として黙って走っていた(max/min が NaN を素通しする)
-        errs.append(tr("line %d: args must be finite numbers") % lineno)
+        _hdev_error(errs, lineno, tr("line %d: args must be finite numbers") % lineno)
         return None
     # ★P-13(2026-11-12): 0..1 の外の値はここで黙って丸めていた。丸めた事実を行ごとに残す(apply_program が画面に出す)。
     for key, val in (("a", a), ("b", b)):
@@ -4287,6 +4317,10 @@ def _hdev_parse_op(line, lineno, errs, names):
             shown, used = "%.6g" % val, "%.6g" % max(0.0, min(1.0, val))
             if shown != used:                          # 1.0000000001 のような丸め誤差は知らせない
                 _HDEV_CLAMPED.setdefault(lineno, []).append("%s %s=%s → %s" % (name, key, shown, used))
+    if open_pos >= 0 and re.search(r"\d,\d", inner):
+        _HDEV_NOTICES.setdefault(lineno, []).append(
+            tr("line %d: read '%s' as two arguments; if you meant a decimal, write '%s'.") %
+            (lineno, inner, inner.replace(",", ".", 1)))
     return (name, max(0.0, min(1.0, a)), max(0.0, min(1.0, b)))
 
 
@@ -4349,6 +4383,22 @@ def _hdev_eval_cond(expr):
     caller can fail closed instead of silently treating it as true.
     """
     expr = expr.strip().replace("#", "!=")
+    while expr.startswith("(") and expr.endswith(")"):
+        depth = 0
+        enclosed = True
+        for i, ch in enumerate(expr):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0 and i != len(expr) - 1:
+                    enclosed = False
+                    break
+        if not enclosed or depth != 0:
+            break
+        expr = expr[1:-1].strip()
+    if expr.lower() in ("true", "false"):
+        return expr.lower() == "true"
     for sym, fn in (("<=", lambda a, b: a <= b), (">=", lambda a, b: a >= b),
                     ("==", lambda a, b: a == b), ("!=", lambda a, b: a != b),
                     ("<", lambda a, b: a < b), (">", lambda a, b: a > b),
@@ -4388,6 +4438,7 @@ def parse_hdev_program_lines(text, names):
     stage index == editor line (F2 review finding)."""
     names = set(names)
     _HDEV_CLAMPED.clear()
+    _HDEV_NOTICES.clear()
     errs = []
     toks = []
     byp_lines = set()
@@ -4415,7 +4466,7 @@ def parse_hdev_program_lines(text, names):
         """
         expanded = len(out) + len(items)
         if expanded > MAX_PROGRAM_STAGES:
-            errs.append(_program_plain_stage_limit_message(line, expanded))
+            _hdev_error(errs, line, _program_plain_stage_limit_message(line, expanded))
             return False
         out.extend(items)
         return True
@@ -4424,7 +4475,7 @@ def parse_hdev_program_lines(text, names):
         if pos[0] < len(toks) and toks[pos[0]][0] == kw:
             pos[0] += 1
         else:
-            errs.append(tr("missing '%s' (opened at line %d)") % (kw, openln))
+            _hdev_error(errs, openln, tr("missing '%s' (opened at line %d)") % (kw, openln))
 
     def parse_block(terminators):
         out = []
@@ -4437,7 +4488,7 @@ def parse_hdev_program_lines(text, names):
                 try:
                     count = int(float(line.split()[1]))
                 except (IndexError, OverflowError, ValueError):
-                    errs.append(tr("line %d: 'for' needs a count, e.g. 'for 3'") % n); count = 0
+                    _hdev_error(errs, n, tr("line %d: 'for' needs a count, e.g. 'for 3'") % n); count = 0
                 body = parse_block(("endfor",))
                 expect("endfor", n)
                 # Do the multiplication only after checking the expanded size.  The old
@@ -4449,7 +4500,7 @@ def parse_hdev_program_lines(text, names):
                 repeats = max(0, count)
                 expanded = len(out) + len(body) * repeats
                 if expanded > MAX_PROGRAM_STAGES:
-                    errs.append(_program_stage_limit_message(n, repeats, expanded))
+                    _hdev_error(errs, n, _program_stage_limit_message(n, repeats, expanded))
                 elif body:
                     # ``expanded`` was checked before this loop.  Extending one
                     # bounded body at a time avoids materialising a second list.
@@ -4464,22 +4515,22 @@ def parse_hdev_program_lines(text, names):
                     else_body = parse_block(("endif",))
                 expect("endif", n)
                 if cond is None:
-                    errs.append(tr("line %d: 'if' needs a constant condition, e.g. 'if 1' or 'if 2 > 1'") % n)
+                    _hdev_error(errs, n, tr("line %d: 'if' needs a constant condition, e.g. 'if 1' or 'if 2 > 1'") % n)
                 else:
                     append_stages(out, then_body if cond else else_body, n)
             elif kind == "while":
-                errs.append(tr("line %d: 'while' not supported — use 'for N'") % n)
+                _hdev_error(errs, n, tr("line %d: 'while' not supported — use 'for N'") % n)
                 parse_block(("endwhile",)); expect("endwhile", n)
             elif kind in ("endfor", "endif", "endwhile", "else", "elseif"):
-                errs.append(tr("line %d: unexpected '%s'") % (n, kind))
+                _hdev_error(errs, n, tr("line %d: unexpected '%s'") % (n, kind))
             else:  # op — or a dev_*/set_system directive, which is not a pipeline stage
                 head = _dev_op_head(line)
                 if (head.startswith("dev_") or head in _CONFIG_DIRECTIVES
                         or head.startswith("disp_")):
                     if head.startswith("dev_") and head not in _DEV_DIRECTIVES:
-                        errs.append(tr("line %d: unsupported dev_ operator '%s'") % (n, head))
+                        _hdev_error(errs, n, tr("line %d: unsupported dev_ operator '%s'") % (n, head))
                     if head.startswith("disp_") and head not in _DISP_DIRECTIVES:
-                        errs.append(tr("line %d: unsupported disp_ operator '%s'") % (n, head))
+                        _hdev_error(errs, n, tr("line %d: unsupported disp_ operator '%s'") % (n, head))
                     continue                       # applied via extract_dev_directives
                 st = _hdev_parse_op(line, n, errs, names)
                 if st:
@@ -4493,7 +4544,7 @@ def parse_hdev_program_lines(text, names):
     # Defensive final gate: each append above is bounded, but keep the parser's
     # public result fail-closed if a future control-flow form forgets that rule.
     if len(pairs) > MAX_PROGRAM_STAGES:
-        errs.append(_program_plain_stage_limit_message(
+        _hdev_error(errs, pairs[MAX_PROGRAM_STAGES][1], _program_plain_stage_limit_message(
             pairs[MAX_PROGRAM_STAGES][1], len(pairs)))
         pairs = pairs[:MAX_PROGRAM_STAGES]
     live = {n for st, n in pairs if not getattr(st, "bypass", False)}   # 実際に走る段の行だけ
@@ -10422,7 +10473,7 @@ def build_window(model=None, start_mode="pipeline"):
         _track_graphics_window(sub, view=gv)
         win._current_gfx = sub                     # a freshly opened window becomes current
         _update_current_indicator()
-        win._flash and win._flash("opened %s" % sub.windowTitle())
+        win._flash and win._flash(tr("opened %s") % sub.windowTitle())
         return sub
     win._new_graphics_window = new_graphics_window
 
@@ -10455,7 +10506,7 @@ def build_window(model=None, start_mode="pipeline"):
     def _update_current_indicator():
         lbl = getattr(win, "_current_label", None)
         if lbl is not None:
-            lbl.setText(tr("current: Graphics %d") % _current_handle())
+            lbl.setText(tr("current: %s") % (tr("Graphics %d") % _current_handle()))
 
     def _set_current_gfx(sub):
         """Follow the active MDI sub-window: clicking a graphics window makes it the
@@ -12866,7 +12917,8 @@ def build_window(model=None, start_mode="pipeline"):
                 # repeated Run-once tuning doesn't spawn a new window every time
                 v = _current_view()
                 v.set_pixmap(pm); v.fit(); v.set_data(out)
-                flash(tr("ran %s once → Graphics %d (pipeline unchanged)") % (name, _current_handle()))
+                flash(tr("ran %s once → %s (pipeline unchanged)") %
+                      (name, tr("Graphics %d") % _current_handle()))
         else:                                   # scalar feature / contour: no raster preview
             d = inspect_result(out)
             flash(tr("ran %s once → %s (pipeline unchanged)") % (name, d.get("value", d.get("kind", "result"))))
@@ -13318,8 +13370,8 @@ def build_window(model=None, start_mode="pipeline"):
         atol = QtWidgets.QDoubleSpinBox(); atol.setDecimals(12); atol.setRange(0, 1e9); atol.setValue(1e-8)
         rtol = QtWidgets.QDoubleSpinBox(); rtol.setDecimals(12); rtol.setRange(0, 1e9); rtol.setValue(1e-5)
         nan = QtWidgets.QComboBox(); nan.addItems(["same_positions", "ignore", "strict"])
-        form.addRow("Absolute tolerance", atol); form.addRow("Relative tolerance", rtol)
-        form.addRow("NaN policy", nan); lay.addLayout(form)
+        form.addRow(tr("Absolute tolerance"), atol); form.addRow(tr("Relative tolerance"), rtol)
+        form.addRow(tr("NaN policy"), nan); lay.addLayout(form)
         result = QtWidgets.QLabel(tr("Ready to compare every stage.")); result.setWordWrap(True)
         lay.addWidget(result)
         row = QtWidgets.QHBoxLayout()
@@ -13507,10 +13559,7 @@ def build_window(model=None, start_mode="pipeline"):
                     % (n_img, tr("summary.csv") if has_summary else tr("no summary.csv")),
                     tr("Overwrite and run")):
                 return
-            summary.setText(tr("Target %d images, output %s, same-name policy: %s") % (
-                len(plan.files), plan.out_dir.name + "/", tr(studio_batch._POLICY_LABELS[plan.policy])))
-            execute.setEnabled(False)
-            summary.setText(plan.summary(_UI_LANG.get("code", "en"))); execute.setEnabled(False)
+            summary.setText(plan.summary()); execute.setEnabled(False)
             start_batch_async(plan)
 
         def show_failures():
@@ -14038,7 +14087,9 @@ def build_window(model=None, start_mode="pipeline"):
         out = QtWidgets.QPlainTextEdit(); out.setReadOnly(True)
         out.setStyleSheet("font-family:Consolas,'Cascadia Mono',monospace;")
         out.setPlaceholderText(tr("press Run to execute this example and see its ground-truth output here"))
-        figs_area, figs_show = _figures_tab(QtWidgets, QtCore, QtGui, win._localize)
+        figs_area, figs_show = _figures_tab(
+            QtWidgets, QtCore, QtGui, win._localize,
+            lambda _parent, title, text: report_error(title, text))
         tabs.addTab(code, tr("Code")); tabs.addTab(out, tr("Output"))
         tabs.addTab(figs_area, tr("Figures"))
         status = QtWidgets.QLabel(tr("ready")); status.setProperty("hint", True)
@@ -14084,7 +14135,7 @@ def build_window(model=None, start_mode="pipeline"):
                 report_error("editor", e)
         b_edit.clicked.connect(lambda _=False: edit_code())
 
-        b_mdiw = QtWidgets.QPushButton("Open in window")
+        b_mdiw = QtWidgets.QPushButton(tr("Open in window"))
         b_mdiw.setToolTip(tr("Open this example's code as its own MDI window — open several "
                              "samples side by side and copy fragments between them"))
         btnrow.insertWidget(1, b_mdiw)
@@ -14131,10 +14182,8 @@ def build_window(model=None, start_mode="pipeline"):
                 on_out()
                 ok = (code_ == 0)
                 n_fig = figs_show(getattr(dlg, "_figdir", ""))
-                status.setText(("PASS ✓" if ok else "FAIL (exit %d)" % code_)
+                status.setText((tr("PASS ✓") if ok else tr("FAIL (exit %d)") % code_)
                                + ("   " + tr("%d figure(s)") % n_fig if n_fig else ""))
-                if n_fig:
-                    tabs.setCurrentWidget(figs_area)
                 dlg._proc = None
                 b_run.setEnabled(True); b_run.setText(tr("Run"))
             proc.readyRead.connect(on_out)
@@ -14199,7 +14248,9 @@ def build_window(model=None, start_mode="pipeline"):
         out = QtWidgets.QPlainTextEdit(); out.setReadOnly(True)
         out.setStyleSheet("font-family:Consolas,'Cascadia Mono',monospace;")
         out.setPlaceholderText(tr("press Run to execute this example and see its ground-truth output here"))
-        figs_area, figs_show = _figures_tab(QtWidgets, QtCore, QtGui, win._localize)
+        figs_area, figs_show = _figures_tab(
+            QtWidgets, QtCore, QtGui, win._localize,
+            lambda _parent, title, text: report_error(title, text))
         tabs.addTab(code, tr("Code")); tabs.addTab(out, tr("Output"))
         tabs.addTab(figs_area, tr("Figures"))
         status = QtWidgets.QLabel(tr("ready")); status.setProperty("hint", True)
@@ -14244,7 +14295,7 @@ def build_window(model=None, start_mode="pipeline"):
                 report_error("editor", e)
         b_edit.clicked.connect(lambda _=False: edit_code())
 
-        b_mdiw = QtWidgets.QPushButton("Open in window")
+        b_mdiw = QtWidgets.QPushButton(tr("Open in window"))
         b_mdiw.setToolTip(tr("Open this example's code as its own MDI window — open several "
                              "samples side by side and copy fragments between them"))
         btnrow.insertWidget(1, b_mdiw)
@@ -14287,7 +14338,7 @@ def build_window(model=None, start_mode="pipeline"):
             def on_done(code_, _st=None):
                 on_out(); ok = (code_ == 0)
                 n_fig = figs_show(getattr(dlg, "_figdir", ""))
-                status.setText(("PASS ✓" if ok else "FAIL (exit %d)" % code_)
+                status.setText((tr("PASS ✓") if ok else tr("FAIL (exit %d)") % code_)
                                + ("   " + tr("%d figure(s)") % n_fig if n_fig else ""))
                 if n_fig:
                     tabs.setCurrentWidget(figs_area)
@@ -14848,9 +14899,9 @@ def build_window(model=None, start_mode="pipeline"):
                 if st == QtCore.QProcess.CrashExit:
                     status.setText("stopped")
                 elif code_ == 0:
-                    status.setText("PASS ✓ (exit 0)")
+                    status.setText(tr("PASS ✓ (exit 0)"))
                 else:
-                    status.setText("FAIL (exit %d)" % code_)
+                    status.setText(tr("FAIL (exit %d)") % code_)
                 dlg._proc = None
                 b_run.setEnabled(True); b_stop.setEnabled(False)
                 if scratch is not None:       # 実行済みスクラッチは残さない(コード残留防止)
@@ -15615,7 +15666,7 @@ def build_window(model=None, start_mode="pipeline"):
         _set_title()                          # 題の * は dev_* の行も見る(上の mark_dirty の時点では、まだ前の行)
         _set_stage_lines(src_lines)           # gutter <-> stage map for THIS text
         code_edit.clear_exec()                # 旧実行位置は新パイプラインと不整合 — Continue の誤表示防止
-        code_status.setText("applied %d stage(s)" % len(stages))
+        code_status.setText(tr("applied %d stage(s)") % len(stages))
         # Apply 済みの Program は、展開前のテキストと段→行マップをすでに持っている。
         # The applied Program already owns its unexpanded text and stage-to-line map.
         # ここで同期すると for/if のソース行と実行位置を段の連番へ作り直してしまう。
@@ -15629,15 +15680,21 @@ def build_window(model=None, start_mode="pipeline"):
         # _worker_done renders the result and then reapplies dev_disp_text.
         apply_gen = _start_run_if_idle(apply=True)
         if len(state["errors"]) > n_err:      # a directive was rejected (bad set_system …)
-            code_status.setText("applied %d stage(s)  ·  ✕ %s"
+            code_status.setText(tr("applied %d stage(s)  ·  ✕ %s")
                                 % (len(stages), truncate(state["errors"][-1][1], 100)))
         else:
+            notices = hdev_last_notices()
+            if notices:
+                msg = "  ·  ".join(notices[:3])
+                code_status.setText(tr("applied %d stage(s)  ·  %s") % (len(stages), msg))
+                flash(msg)
+                return
             # ★P-13(2026-11-12): `gaussian (9.0, -3.0)` は通り、ライブラリが 0..1 に丸めて走らせる
             # (FullseyeFallbackWarning が出るだけで、画面は何も言わなかった)。どの値を何として走らせたかを言う。
             clamped = hdev_last_clamped()
             if clamped:
                 msg = tr("⚠ knob outside 0..1, ran with the nearest limit: %s") % "  ·  ".join(clamped[:3])
-                code_status.setText("applied %d stage(s)  ·  %s" % (len(stages), msg))
+                code_status.setText(tr("applied %d stage(s)  ·  %s") % (len(stages), msg))
                 flash(msg)
         return apply_gen
 
@@ -15888,8 +15945,9 @@ def build_window(model=None, start_mode="pipeline"):
             _HDEV_CLAMPED.clear(); _HDEV_CLAMPED.update(saved)
         rows = []
         for e in errs_:
-            m_ = re.search(r"line (\d+)", e)
-            ln_ = min(max(int(m_.group(1)), 1), code_edit.blockCount()) if m_ else 1
+            line_ = getattr(e, "line", None)
+            m_ = re.search(r"line (\d+)", e) if line_ is None else None
+            ln_ = min(max(int(line_ if line_ is not None else m_.group(1)), 1), code_edit.blockCount()) if (line_ is not None or m_) else 1
             rows.append((ln_, e))
         per_line = {}
         for ln_, e in rows:
@@ -18004,7 +18062,6 @@ def build_window(model=None, start_mode="pipeline"):
         win._eye_brain_dialog = dlg
         dlg.resize(900, 560)
         win._localize(dlg)
-        win._localize(dlg)
         dlg.show()
         return dlg
     win._open_eye_brain_panel = open_eye_brain_panel
@@ -18627,7 +18684,16 @@ def build_window(model=None, start_mode="pipeline"):
         win._layout_state = studio_layout.set_override(win._layout_state, "project", visible=True, collapsed=False)
         _apply_layout_state(); dock_project.show(); dock_project.raise_(); _save_layout_state()
         win._project["tree"].setFocus()
-    act_project_panel.triggered.connect(lambda _=False: _show_project_panel())
+    act_project_panel.setCheckable(True)
+
+    def _toggle_project_panel(_checked=False):
+        if dock_project.isVisible():
+            dock_project.hide()
+        else:
+            _show_project_panel()
+
+    act_project_panel.triggered.connect(_toggle_project_panel)
+    dock_project.visibilityChanged.connect(act_project_panel.setChecked)
 
     def _params_strip_rule(w_, h_, now_):
         return studio_panels.strip_side(w_, h_, now_, win._panels.get("strip_mode", "auto"))
@@ -18932,6 +18998,7 @@ def build_window(model=None, start_mode="pipeline"):
         "open_image": act_open_img, "demo": act_demo, "save_result": act_save_res,
         "save_view": act_save_view, "copy_result": act_copy_res,
         "open_pipeline": act_open_pipe, "save_pipeline": act_save_pipe, "export": act_export,
+        "code_to_editor": act_code_to_editor, "result_to_ledger": act_result_to_ledger,
         "quit": act_quit, "remove": act_remove, "move_up": act_up, "move_down": act_down,
         "clear": act_clear, "undo": act_undo, "redo": act_redo,
         "zoom_in": act_zin, "zoom_out": act_zout, "fit": act_fit,
@@ -18941,6 +19008,7 @@ def build_window(model=None, start_mode="pipeline"):
         "verify_exported": act_roundtrip, "batch_apply": act_batch,
         "feature_inspection": act_featins, "viewer_3d": act_viewer3d,
         "op_reference": act_op_help, "samples": act_samples, "about": act_about,
+        "image_focus": act_focus_image, "find_panel": act_find_panel,
         "dbg_run": act_dbg_run, "dbg_step": act_dbg_step, "dbg_reset": act_dbg_reset,
         "duplicate_stage": act_dup, "bypass": act_bypass, "move_top": act_top, "move_bottom": act_bottom,
         "focus_search": act_focus_search, "pin_a": act_pin, "run_selection": act_run_sel,
@@ -19055,7 +19123,9 @@ def build_window(model=None, start_mode="pipeline"):
             top = QtWidgets.QMainWindow(win)
             top.setWindowFlag(QtCore.Qt.Window, True)
             top.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
-            top.setWindowTitle((title or "Graphics") + " — detached")
+            top._fs_auto_title = getattr(sub, "_fs_auto_title", False)
+            top._fs_handle = getattr(sub, "_fs_handle", 0)
+            top.setWindowTitle(tr("%s — detached") % (title or (tr("Graphics %d") % top._fs_handle)))
             top.setStyleSheet(win.styleSheet())
             if os.path.exists(_ICON_PATH):
                 top.setWindowIcon(QtGui.QIcon(_ICON_PATH))
@@ -19067,7 +19137,7 @@ def build_window(model=None, start_mode="pipeline"):
                 lambda _obj=None, ref=top_ref: _forget_detached_graphics(ref()))
             top.show()
             win._detached_graphics.append(top)
-            win._flash and win._flash("detached %s from the workspace" % (title or "graphics"))
+            win._flash and win._flash(tr("detached %s from the workspace") % (title or tr("Graphics window")))
             return top
         except Exception as e:                     # never let a window op crash the app
             report_error("Detach graphics", e)
@@ -19088,7 +19158,10 @@ def build_window(model=None, start_mode="pipeline"):
                 win._flash and win._flash("no detached graphics window to reattach")
                 return None
             inner = top.takeCentralWidget()
-            title = top.windowTitle().replace(" — detached", "")
+            title = top.windowTitle()
+            if title.endswith(tr(" — detached")):
+                title = title[:-len(tr(" — detached"))]
+            auto_title = getattr(top, "_fs_auto_title", False)
             if top in win._detached_graphics:
                 win._detached_graphics.remove(top)
             top.close(); top.deleteLater()
@@ -19097,10 +19170,11 @@ def build_window(model=None, start_mode="pipeline"):
             sub = mdi.addSubWindow(inner)
             win._gfx_handle_seq += 1
             sub._fs_handle = win._gfx_handle_seq        # a reattached window gets a fresh handle
-            sub.setWindowTitle(title or (tr("Graphics %d") % sub._fs_handle))
+            sub._fs_auto_title = auto_title
+            sub.setWindowTitle(tr("Graphics %d") % sub._fs_handle if auto_title else title)
             sub.resize(440, 360); sub.show()
             _track_graphics_window(sub, view=inner)
-            win._flash and win._flash("reattached %s to the workspace" % (title or "graphics"))
+            win._flash and win._flash(tr("reattached %s to the workspace") % (title or tr("Graphics window")))
             return sub
         except Exception as e:
             report_error("Reattach graphics", e)
@@ -19485,6 +19559,10 @@ def build_window(model=None, start_mode="pipeline"):
         for sub in win._graphics_windows:
             if getattr(sub, "_fs_auto_title", False):
                 sub.setWindowTitle(tr("Graphics %d") % sub._fs_handle)
+        for top in list(getattr(win, "_detached_graphics", []) or []):
+            if getattr(top, "_fs_auto_title", False):
+                base = tr("Graphics %d") % getattr(top, "_fs_handle", 0)
+                top.setWindowTitle(tr("%s — detached") % base)
 
     def apply_language(lang):
         # 受け付ける言語は i18n.json の 'languages' が決める —— ここに固定の許可リストを

@@ -1439,8 +1439,9 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *,
     result.clamped = studio.hdev_last_clamped()
     if errs:
         result.errors = list(errs)
-        m = re.match(r"line (\d+):", errs[0])
-        result.error_line = int(m.group(1)) if m else None
+        line = getattr(errs[0], "line", None)
+        m = re.match(r"line (\d+):", errs[0]) if line is None else None
+        result.error_line = int(line if line is not None else m.group(1)) if (line is not None or m) else None
         return result
     rec = Recorder(memo=memo, device=device)
     rec.current_stages = list(current_stages or [])
@@ -2851,8 +2852,9 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
     result = ProgramResult(syntax=syn, config=config)
     if errs:
         result.errors = errs
-        m = re.match(r"line (\d+):", errs[0])
-        result.error_line = int(m.group(1)) if m else None
+        line = getattr(errs[0], "line", None)
+        m = re.match(r"line (\d+):", errs[0]) if line is None else None
+        result.error_line = int(line if line is not None else m.group(1)) if (line is not None or m) else None
         return result
     if syn == SYNTAX_HDEVELOP:
         return _hdev_run(text, image, names, result, current_stages, memo=memo,
@@ -3227,7 +3229,7 @@ def hdev_to_python(text: str, names: Sequence[str] | None = None) -> tuple:
     (行 N の段は書き換えた後も行 N にある。ブレークポイントがそのまま使える)。
 
     ``op (a, b)`` → ``img = op(img, a, b)`` / ``for N`` → ``for _ in range(N):`` /
-    ``if c`` → ``if c:``(``=`` → ``==``、``#`` → ``!=``。数の比較でなければ HDevelop と同じ真偽の定数)/
+    ``if c`` → ``if c:``(``=`` → ``==``、``#`` → ``!=``。条件は定数比較だけを受理し、動的な式は変換しない)/
     ``else`` → ``else:`` / ``endfor``・``endif`` → コメント / ``*`` コメント → ``#`` /
     ``# bypassed: …`` はそのまま(Python 風に切った段は無い)/ 表示指示は呼び出しのまま。
     中身の無いブロックは開く行に ``: pass`` を付ける。"""
@@ -4179,8 +4181,10 @@ def check_program(text: str, *, known_ops: Iterable[str] | None = None, lang: st
         _st, errs, _ln = studio.parse_hdev_program_lines(text, sorted(known_ops))
         out = []
         for e in errs:
-            m = re.match(r"line (\d+): (.*)", e) or re.match(r".*\(opened at line (\d+)\)()", e)
-            ln = int(m.group(1)) if m else 1
+            line = getattr(e, "line", None)
+            m = re.match(r"line (\d+): (.*)", e) if line is None else None
+            m = m or re.match(r".*\(opened at line (\d+)\)()", e) if line is None else None
+            ln = int(line if line is not None else (m.group(1) if m else 1))
             out.append(_P(ln, 0, ln, len(lines[ln - 1]) if 0 < ln <= len(lines) else 0, "error",
                           "pipeline_syntax", e, ""))
         return out

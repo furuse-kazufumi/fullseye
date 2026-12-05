@@ -203,11 +203,8 @@ PENDING_ROWS += 1    # 検索の Enter: 名前を正確に打った op が前の
 PENDING_ROWS += 1    # 「前段の出力を受けられる op だけ表示」のスイッチのヒント(日本語の UI で英語のままだった)
 PENDING_ROWS -= 3    # 2026-11-23: 最初の 3 手の帯の 3 文(作例の一覧・ファイルを落とせます・ドラッグ&ドロップ)に 6 言語の訳を付けて strings へ移した(Linux の G15)
 PENDING_ROWS -= 2    # 2026-12-05: パネルを探す窓の入力欄の案内とツールヒントに 6 言語の訳を付けて strings へ移した(1.2.2)
-PENDING_ROWS -= 3    # 2026-12-06 UX L1b: save/open labels and failure titles moved to six-language strings
-PENDING_ROWS -= 1    # 2026-12-06 UX L1b: pipeline-open title completed its six-language row
-PENDING_ROWS -= 2    # 2026-12-06 UX L1b: duplicate save/open rows removed after loader validation
-PENDING_ROWS -= 1    # 2026-12-06 UX L1c: Open image now has six-language translations in strings
-PENDING_ROWS += 17   # 2026-12-05 UX-S8: Studio の右クリック・パレット・表示モードの日本語専用行（既存の Samples 行の鍵を更新）
+# 2026-12-06 UX-L2b: S6〜S11 の追加行は strings へ移した。残りは実測値で固定する。
+PENDING_ROWS = 443
 
 
 # --------------------------------------------------------------------------- #

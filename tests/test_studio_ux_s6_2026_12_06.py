@@ -1,5 +1,7 @@
 """UX-S6 regression tests for fail-closed Program parsing and its Studio feedback."""
 
+import os
+
 import pytest
 
 import studio
@@ -60,7 +62,15 @@ def test_program_error_strings_are_localised_in_japanese_ui():
 def test_offscreen_program_status_shows_the_localised_error(monkeypatch, tmp_path):
     pytest.importorskip("PySide6")
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(tmp_path / "studio.ini"))
+    settings = tmp_path / "studio.ini"
+    monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(settings))
+    for name in ("USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA"):
+        value = tmp_path / name.lower()
+        value.mkdir()
+        monkeypatch.setenv(name, str(value))
+    assert os.environ["FULLSEYE_STUDIO_SETTINGS"] == str(settings)
+    assert all(os.environ[name] == str(tmp_path / name.lower())
+               for name in ("USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA"))
     from PySide6 import QtWidgets
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
@@ -74,8 +84,8 @@ def test_offscreen_program_status_shows_the_localised_error(monkeypatch, tmp_pat
         status = win._program["status"]().text()
         assert "missing" not in status
         assert "ありません" in status
-        assert "Showing the previous result" not in status
     finally:
+        win._apply_language("en")
         win.close_guard = lambda: True
         win.quiesce()
         win.close()

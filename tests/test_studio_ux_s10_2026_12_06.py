@@ -67,7 +67,11 @@ def test_figures_save_reports_failure_and_success(monkeypatch, tmp_path):
 
     _app(monkeypatch, tmp_path)
     _figure_dir(tmp_path)
-    area, show = __import__("studio")._figures_tab(QtWidgets, QtCore, QtGui)
+    area, show = __import__("studio")._figures_tab(
+        QtWidgets, QtCore, QtGui,
+        error_hook=lambda parent, title, message: QtWidgets.QMessageBox.warning(
+            parent, title, message),
+    )
     status = QtWidgets.QLabel()
     area._save_status = status
     assert show(str(tmp_path)) == 1
@@ -104,17 +108,17 @@ def test_figures_save_reports_failure_and_success(monkeypatch, tmp_path):
     excel = next(b for b in area.findChildren(QtWidgets.QPushButton) if b.text() == "Copy for Excel")
     excel.click()
     assert len(warnings) == 2
+    assert warnings[1][0] == "Could not copy"
     assert warnings[1][1].startswith(tsv + "\n\n")
 
 
-def test_batch_summary_has_english_and_japanese_forms(tmp_path):
+def test_batch_summary_keeps_the_1_2_4_default(tmp_path):
     input_dir = tmp_path / "input"
     input_dir.mkdir()
     source = input_dir / "input.png"
     source.write_bytes(b"not an image, only a plan fixture")
     plan = studio_batch.BatchPlan([source], tmp_path / "results", "skip", folder=input_dir)
-    assert plan.summary("en") == "1 image(s), output results/, existing files: do not overwrite"
-    assert plan.summary("ja") == "1 画像、出力先 results/、同名: 上書きしない"
+    assert plan.summary() == "対象 1 画像、出力先 results/、同名: 上書きしない"
 
 
 def test_lazy_studio_windows_use_one_language(monkeypatch, tmp_path):

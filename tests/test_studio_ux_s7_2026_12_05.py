@@ -70,6 +70,26 @@ def test_menus_show_registry_actions_and_current_shortcuts(win):
     assert projects[0].shortcut().toString() == win._keymap.keymap.keys("project_panel")[0]
 
 
+def test_project_panel_action_toggles_the_real_dock(win):
+    """Window > Panels > Project is a real show/hide action, not a one-way opener."""
+    from PySide6 import QtWidgets
+
+    dock = win._docks["project"]
+    dock.hide()
+    _app().processEvents()
+    action = win._actions["project_panel"]
+    assert not dock.isVisible() and not action.isChecked()
+    action.trigger()
+    _app().processEvents()
+    assert dock.isVisible() and action.isChecked()
+    action.trigger()
+    _app().processEvents()
+    assert not dock.isVisible() and not action.isChecked()
+    action.trigger()
+    _app().processEvents()
+    assert dock.isVisible() and action.isChecked()
+
+
 def test_panel_menu_is_fixed_and_alt_m_assignment_is_rejected(win):
     """The visible panel Alt+M binding participates in conflict detection."""
     fixed = km.BY_ID["fixed_panel_menu"]
@@ -113,7 +133,7 @@ def test_tooltips_and_palette_follow_assignments(win):
 
 def test_python_editor_context_menu_reads_registry_key(monkeypatch, win):
     """The Python Editor context-menu label follows a reassigned ledger key."""
-    from PySide6 import QtGui
+    from PySide6 import QtCore, QtGui, QtWidgets
 
     win._act_pyedit.trigger()
     _app().processEvents()
@@ -122,36 +142,23 @@ def test_python_editor_context_menu_reads_registry_key(monkeypatch, win):
     cursor.setPosition(len("a3_distribution"))
     editor.setTextCursor(cursor)
 
-    class Signal:
-        def connect(self, _slot):
-            pass
+    labels = []
 
-    class Action:
-        def __init__(self):
-            self.triggered = Signal()
+    def close_real_menu():
+        menu = QtWidgets.QApplication.activePopupWidget()
+        if menu is not None:
+            labels.extend(action.text() for action in menu.actions())
+            menu.close()
 
-    class Menu:
-        def __init__(self):
-            self.labels = []
-
-        def addSeparator(self):
-            self.labels.append("---")
-
-        def addAction(self, label):
-            self.labels.append(label)
-            return Action()
-
-        def exec(self, _pos):
-            return None
-
-    menu = Menu()
-    monkeypatch.setattr(editor, "createStandardContextMenu", lambda: menu, raising=False)
-    editor.contextMenuEvent(type("Event", (), {"globalPos": lambda _self: None})())
-    assert any("Ctrl+Shift+L" in label for label in menu.labels)
+    QtCore.QTimer.singleShot(0, close_real_menu)
+    event = QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Mouse, QtCore.QPoint(4, 4))
+    editor.contextMenuEvent(event)
+    assert any("Ctrl+Shift+L" in label for label in labels)
 
     assert not any(p.level == "error" for p in win._keymap.assign(
         "python_editor_ledger_op", ("Ctrl+Alt+Shift+L",)))
-    menu.labels.clear()
-    editor.contextMenuEvent(type("Event", (), {"globalPos": lambda _self: None})())
-    assert any("Ctrl+Alt+Shift+L" in label for label in menu.labels)
-    assert not any("Ctrl+Shift+L" in label for label in menu.labels)
+    labels.clear()
+    QtCore.QTimer.singleShot(0, close_real_menu)
+    editor.contextMenuEvent(event)
+    assert any("Ctrl+Alt+Shift+L" in label for label in labels)
+    assert not any("Ctrl+Shift+L" in label for label in labels)

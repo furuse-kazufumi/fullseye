@@ -1,134 +1,474 @@
 {
- "_note": "日本語の UI で英語のまま出る文の台帳(tests/test_studio_untranslated_ledger_2026_11_13.py が数える)。literals = studio.py の中で、16 種の呼び出し(flash・report_error・ERROR_HOOK・CONFIRM_HOOK・QMessageBox の 5 つ・setWindowTitle・setText・setPlainText・setPlaceholderText・set_message・showMessage・addButton)に直書きした、tr() を通らない文 [呼び出し, 文の先頭]。変数に入れてから渡した文・.format・条件式は見ない(全部ではない)。tooltips = 起動した窓を日本語に切り替えた時に英語のままのツールヒント(隠れている部品も含む。後から開く窓の部品は入らない。op の一覧の行(QListWidgetItem、部品ではない)のツールヒントも入らない: op 名・HALCON の別名・category・sort の英語で、2026-11-15 に日本語の UI で 706 行の全部が英語のまま)。訳したら台帳から外す。2026-11-13: ツールヒント 99 → 4(見えている部品だけ)、文 161 → 113。2026-11-15: 隠れている部品も数えて 17、部品の字の呼び出しを足して文 175。",
- "tooltips": [],
- "literals": [
-  ["ERROR_HOOK", "Could not save image"],
-  ["ERROR_HOOK", "Could not save screenshot"],
-  ["flash", "%s %s: %s vertices, %s triangles (joints at qpos = 0)"],
-  ["flash", "3-D surface needs OpenGL — unavailable in this display session"],
-  ["flash", "3D viewer: %s (%s, %d pts)"],
-  ["flash", "3DGS %s: %s gaussians (%s shown, opacity ≥ 0.05) — centres coloured by SH DC"],
-  ["flash", "BVH %s: %d joints × %d frames (%.1f s) — joint paths coloured by time (blue → red)"],
-  ["flash", "SWC %s: %d nodes (soma yellow, axon blue, dendrites red/purple)"],
-  ["flash", "build a pipeline first, then validate it on a holdout set"],
-  ["flash", "cannot display: %s"],
-  ["flash", "cannot render variable"],
-  ["flash", "cluster table copied as CSV (%d rows)"],
-  ["flash", "code has %d error(s)"],
-  ["flash", "copied %s form of '%s' to the clipboard"],
-  ["flash", "copied '%s' to the clipboard"],
-  ["flash", "copied 2-D example '%s' to the clipboard"],
-  ["flash", "copied 3-D example '%s' to the clipboard"],
-  ["flash", "copied export to the clipboard"],
-  ["QPushButton", "Adopt B"],
-  ["QPushButton", "Adopt this value"],
-  ["QPushButton", "Copy"],
-  ["QPushButton", "Copy sig"],
-  ["QPushButton", "Keep both"],
-  ["QPushButton", "Open in window"],
-  ["QPushButton", "Open in window"],
-  ["QPushButton", "Play"],
-  ["QPushButton", "Play"],
-  ["QPushButton", "Restore A"],
-  ["QPushButton", "Stop"],
-  ["QPushButton", "Save .py…"],
-  ["QPushButton", "Use spectrogram as pipeline input"],
-  ["flash", "copied signature: "],
-  ["flash", "copied signature: "],
-  ["flash", "frame B loaded: "],
-  ["flash", "opened example source: "],
-  ["flash", "opened guide: "],
-  ["flash", "perception: "],
-  ["flash", "saved "],
-  ["flash", "saved "],
-  ["report_error", "3-D operators"],
-  ["report_error", "Apply layout"],
-  ["report_error", "Could not pin"],
-  ["report_error", "Detach graphics"],
-  ["report_error", "Holdout folder"],
-  ["report_error", "Reattach graphics"],
-  ["report_error", "Run ledger op"],
-  ["report_error", "clustering"],
-  ["report_error", "code window"],
-  ["report_error", "code window"],
-  ["report_error", "copy"],
-  ["report_error", "copy"],
-  ["report_error", "dev_set_line_width"],
-  ["report_error", "dev_set_part"],
-  ["report_error", "editor"],
-  ["report_error", "editor"],
-  ["report_error", "inspect"],
-  ["report_error", "qpos does not fit the model"],
-  ["report_error", "set_system"],
-  ["report_error", "set_system"],
-  ["setPlaceholderText", "add watch…  (v = selected variable, np = numpy)"],
-  ["setPlaceholderText", "search / autocomplete operators…"],
-  ["setPlainText", "$ py examples/%s.py%s%s"],
-  ["setPlainText", "$ py examples_3d/%s.py%s%s"],
-  ["setPlainText", "display error: %s"],
-  ["setPlainText", "inspect error: %s"],
-  ["setPlainText", "perception failed (%s):\n\n%s"],
-  ["setPlainText", "perception: %s  ->  RGB %s"],
-  ["setPlainText", "pipeline error: %s"],
-  ["setText", "%d cluster(s) of %d points (tol %.4g, min %d) — select a row to highlight its cluster in the viewer"],
-  ["setText", "%d region(s) from the current result (%s)%s  ·  click a row to highlight its region; click the image to select its row"],
-  ["setText", "%s · %s · yaw %.0f° pitch %.0f° · frame %d / %d"],
-  ["setText", "%s — %d rows"],
-  ["setText", "%s: %d points — press Cluster"],
-  ["setText", "FAIL (exit %d)"],
-  ["setText", "PASS ✓ (exit 0)"],
-  ["setText", "Pause"],
-  ["setText", "Play"],
-  ["setText", "applied %d stage(s)"],
-  ["setText", "applied %d stage(s)  ·  %s"],
-  ["setText", "applied %d stage(s)  ·  ✕ %s"],
-  ["setText", "cannot continue: %s"],
-  ["setText", "cannot step: %s"],
-  ["setText", "continued line %d → %d%s"],
-  ["setText", "could not read %s: %s"],
-  ["setText", "could not read %s: %s — showing the demo clip"],
-  ["setText", "frame %d / %d"],
-  ["setText", "no 2-D result — load an image / run a pipeline, then Refresh"],
-  ["setText", "no cloud loaded — Load point cloud… or Demo clusters"],
-  ["setText", "no image in Studio"],
-  ["setText", "no stages to run"],
-  ["setText", "no stages to step"],
-  ["setText", "pipeline error"],
-  ["setText", "ran %d line(s) in %.1f ms%s%s"],
-  ["setText", "stepped to line %d (stage %d)"],
-  ["setText", "stimulated %d neurons · response peak %.4f · %s · step 0"],
-  ["setText", "stopped"],
-  ["setText", "wrote "],
-  ["setText", "x=  y=   RGB=(,,)"],
-  ["setText", "x=  y=   value="],
-  ["setText", "● inserted %s on line %d — Apply to run the program"],
-  ["setText", "● unapplied edits — Apply to run, or Reset to discard"],
-  ["setText", "✕ general-algorithm op(s) can't run in an image pipeline: "],
-  ["setToolTip", "Copy the export text to the clipboard"],
-  ["setToolTip", "Double-click an operator to insert it into the pipeline"],
-  ["setToolTip", "Euclidean cluster tolerance (pcseg.euclidean_clusters); auto-suggested from the cloud's nearest-neighbour spacing on load"],
-  ["setToolTip", "Every pipeline variable: the input frame and each stage's output.\nSelect one to inspect it; the buttons display it in a graphics window."],
-  ["setToolTip", "Filter by op name, HALCON alias or category"],
-  ["setToolTip", "Filter operators by category"],
-  ["setToolTip", "Knob %s (0..1) — meaning depends on the selected op"],
-  ["setToolTip", "Remove the selected watch row"],
-  ["setToolTip", "Save the runnable pipeline as a Python file"],
-  ["setToolTip", "runtime error: "],
-  ["setToolTip", "⚠ result needs review: %s\n(Studio only reports this; the result is shown as computed.)\n\n%s"],
-  ["setWindowTitle", "Audio — %s"],
-  ["setWindowTitle", "Document — %s"],
-  ["setWindowTitle", "Export"],
-  ["setWindowTitle", "Fullseye Studio"],
-  ["setWindowTitle", "Fullseye Studio - 3D surface"],
-  ["setWindowTitle", "Holdout validation"],
-  ["setWindowTitle", "Operator help — Fullseye Studio"],
-  ["setWindowTitle", "Physical AI — evis RL walk, perceived by Fullseye"],
-  ["setWindowTitle", "Robot player — %s (%d frames)"],
-  ["setWindowTitle", "Variable — %s"],
-  ["set_message", "No image loaded\n\nuse File ▸ Open image  or  Synthetic demo"],
-  ["set_message", "Nothing to display"],
-  ["set_message", "Result is a contour set (%d contour(s))\n\nno raster preview"],
-  ["set_message", "Result is a scalar feature\n\nvalue = %s\n\n(see the Inspector below)"],
-  ["set_message", "no 2-D result to inspect\n\nrun a pipeline, then Refresh"]
- ]
+  "_note": "日本語の UI で英語のまま出る文の台帳(tests/test_studio_untranslated_ledger_2026_11_13.py が数える)。literals = studio.py の中で、16 種の呼び出し(flash・report_error・ERROR_HOOK・CONFIRM_HOOK・QMessageBox の 5 つ・setWindowTitle・setText・setPlainText・setPlaceholderText・set_message・showMessage・addButton)に直書きした、tr() を通らない文 [呼び出し, 文の先頭]。変数に入れてから渡した文・.format・条件式は見ない(全部ではない)。tooltips = 起動した窓を日本語に切り替えた時に英語のままのツールヒント(隠れている部品も含む。後から開く窓の部品は入らない。op の一覧の行(QListWidgetItem、部品ではない)のツールヒントも入らない: op 名・HALCON の別名・category・sort の英語で、2026-11-15 に日本語の UI で 706 行の全部が英語のまま)。訳したら台帳から外す。2026-11-13: ツールヒント 99 → 4(見えている部品だけ)、文 161 → 113。2026-11-15: 隠れている部品も数えて 17、部品の字の呼び出しを足して文 175。",
+  "tooltips": [],
+  "literals": [
+    [
+      "ERROR_HOOK",
+      "Could not save image"
+    ],
+    [
+      "ERROR_HOOK",
+      "Could not save screenshot"
+    ],
+    [
+      "QPushButton",
+      "Adopt B"
+    ],
+    [
+      "QPushButton",
+      "Adopt this value"
+    ],
+    [
+      "QPushButton",
+      "Copy"
+    ],
+    [
+      "QPushButton",
+      "Copy sig"
+    ],
+    [
+      "QPushButton",
+      "Keep both"
+    ],
+    [
+      "QPushButton",
+      "Play"
+    ],
+    [
+      "QPushButton",
+      "Play"
+    ],
+    [
+      "QPushButton",
+      "Restore A"
+    ],
+    [
+      "QPushButton",
+      "Stop"
+    ],
+    [
+      "QPushButton",
+      "Save .py…"
+    ],
+    [
+      "QPushButton",
+      "Use spectrogram as pipeline input"
+    ],
+    [
+      "flash",
+      "copied signature: "
+    ],
+    [
+      "flash",
+      "copied signature: "
+    ],
+    [
+      "flash",
+      "frame B loaded: "
+    ],
+    [
+      "flash",
+      "opened example source: "
+    ],
+    [
+      "flash",
+      "opened guide: "
+    ],
+    [
+      "flash",
+      "perception: "
+    ],
+    [
+      "flash",
+      "saved "
+    ],
+    [
+      "flash",
+      "saved "
+    ],
+    [
+      "report_error",
+      "3-D operators"
+    ],
+    [
+      "report_error",
+      "3D viewer"
+    ],
+    [
+      "report_error",
+      "Apply layout"
+    ],
+    [
+      "report_error",
+      "Could not open array"
+    ],
+    [
+      "report_error",
+      "Could not open audio"
+    ],
+    [
+      "report_error",
+      "Could not open document"
+    ],
+    [
+      "report_error",
+      "Could not open events"
+    ],
+    [
+      "report_error",
+      "Could not open frame B"
+    ],
+    [
+      "report_error",
+      "Could not open robot model"
+    ],
+    [
+      "report_error",
+      "Could not pin"
+    ],
+    [
+      "report_error",
+      "Could not save %s"
+    ],
+    [
+      "report_error",
+      "Could not save Python"
+    ],
+    [
+      "report_error",
+      "Detach graphics"
+    ],
+    [
+      "report_error",
+      "Holdout folder"
+    ],
+    [
+      "report_error",
+      "Reattach graphics"
+    ],
+    [
+      "report_error",
+      "Run ledger op"
+    ],
+    [
+      "report_error",
+      "clustering"
+    ],
+    [
+      "report_error",
+      "code window"
+    ],
+    [
+      "report_error",
+      "code window"
+    ],
+    [
+      "report_error",
+      "copy"
+    ],
+    [
+      "report_error",
+      "copy"
+    ],
+    [
+      "report_error",
+      "dev_set_line_width"
+    ],
+    [
+      "report_error",
+      "dev_set_part"
+    ],
+    [
+      "report_error",
+      "editor"
+    ],
+    [
+      "report_error",
+      "editor"
+    ],
+    [
+      "report_error",
+      "inspect"
+    ],
+    [
+      "report_error",
+      "open"
+    ],
+    [
+      "report_error",
+      "point cloud"
+    ],
+    [
+      "report_error",
+      "qpos does not fit the model"
+    ],
+    [
+      "report_error",
+      "save"
+    ],
+    [
+      "report_error",
+      "set_system"
+    ],
+    [
+      "report_error",
+      "set_system"
+    ],
+    [
+      "setPlaceholderText",
+      "add watch…  (v = selected variable, np = numpy)"
+    ],
+    [
+      "setPlaceholderText",
+      "search / autocomplete operators…"
+    ],
+    [
+      "setPlainText",
+      "$ py examples/%s.py%s%s"
+    ],
+    [
+      "setPlainText",
+      "$ py examples_3d/%s.py%s%s"
+    ],
+    [
+      "setPlainText",
+      "display error: %s"
+    ],
+    [
+      "setPlainText",
+      "inspect error: %s"
+    ],
+    [
+      "setPlainText",
+      "perception failed (%s):\n\n%s"
+    ],
+    [
+      "setPlainText",
+      "perception: %s  ->  RGB %s"
+    ],
+    [
+      "setPlainText",
+      "pipeline error: %s"
+    ],
+    [
+      "setText",
+      "%d cluster(s) of %d points (tol %.4g, min %d) — select a row to highlight its cluster in the viewer"
+    ],
+    [
+      "setText",
+      "%d region(s) from the current result (%s)%s  ·  click a row to highlight its region; click the image to select its row"
+    ],
+    [
+      "setText",
+      "%s · %s · yaw %.0f° pitch %.0f° · frame %d / %d"
+    ],
+    [
+      "setText",
+      "%s — %d rows"
+    ],
+    [
+      "setText",
+      "%s: %d points — press Cluster"
+    ],
+    [
+      "setText",
+      "Pause"
+    ],
+    [
+      "setText",
+      "Play"
+    ],
+    [
+      "setText",
+      "cannot continue: %s"
+    ],
+    [
+      "setText",
+      "cannot step: %s"
+    ],
+    [
+      "setText",
+      "continued line %d → %d%s"
+    ],
+    [
+      "setText",
+      "could not read %s: %s"
+    ],
+    [
+      "setText",
+      "could not read %s: %s — showing the demo clip"
+    ],
+    [
+      "setText",
+      "frame %d / %d"
+    ],
+    [
+      "setText",
+      "no 2-D result — load an image / run a pipeline, then Refresh"
+    ],
+    [
+      "setText",
+      "no cloud loaded — Load point cloud… or Demo clusters"
+    ],
+    [
+      "setText",
+      "no image in Studio"
+    ],
+    [
+      "setText",
+      "no stages to run"
+    ],
+    [
+      "setText",
+      "no stages to step"
+    ],
+    [
+      "setText",
+      "pipeline error"
+    ],
+    [
+      "setText",
+      "ran %d line(s) in %.1f ms%s%s"
+    ],
+    [
+      "setText",
+      "stepped to line %d (stage %d)"
+    ],
+    [
+      "setText",
+      "stimulated %d neurons · response peak %.4f · %s · step 0"
+    ],
+    [
+      "setText",
+      "stopped"
+    ],
+    [
+      "setText",
+      "wrote "
+    ],
+    [
+      "setText",
+      "x=  y=   RGB=(,,)"
+    ],
+    [
+      "setText",
+      "x=  y=   value="
+    ],
+    [
+      "setText",
+      "● inserted %s on line %d — Apply to run the program"
+    ],
+    [
+      "setText",
+      "● unapplied edits — Apply to run, or Reset to discard"
+    ],
+    [
+      "setText",
+      "✕ general-algorithm op(s) can't run in an image pipeline: "
+    ],
+    [
+      "setToolTip",
+      "Copy the export text to the clipboard"
+    ],
+    [
+      "setToolTip",
+      "Double-click an operator to insert it into the pipeline"
+    ],
+    [
+      "setToolTip",
+      "Euclidean cluster tolerance (pcseg.euclidean_clusters); auto-suggested from the cloud's nearest-neighbour spacing on load"
+    ],
+    [
+      "setToolTip",
+      "Every pipeline variable: the input frame and each stage's output.\nSelect one to inspect it; the buttons display it in a graphics window."
+    ],
+    [
+      "setToolTip",
+      "Filter by op name, HALCON alias or category"
+    ],
+    [
+      "setToolTip",
+      "Filter operators by category"
+    ],
+    [
+      "setToolTip",
+      "Knob %s (0..1) — meaning depends on the selected op"
+    ],
+    [
+      "setToolTip",
+      "Remove the selected watch row"
+    ],
+    [
+      "setToolTip",
+      "Save the runnable pipeline as a Python file"
+    ],
+    [
+      "setToolTip",
+      "runtime error: "
+    ],
+    [
+      "setToolTip",
+      "⚠ result needs review: %s\n(Studio only reports this; the result is shown as computed.)\n\n%s"
+    ],
+    [
+      "setWindowTitle",
+      "Audio — %s"
+    ],
+    [
+      "setWindowTitle",
+      "Document — %s"
+    ],
+    [
+      "setWindowTitle",
+      "Export"
+    ],
+    [
+      "setWindowTitle",
+      "Fullseye Studio"
+    ],
+    [
+      "setWindowTitle",
+      "Fullseye Studio - 3D surface"
+    ],
+    [
+      "setWindowTitle",
+      "Holdout validation"
+    ],
+    [
+      "setWindowTitle",
+      "Operator help — Fullseye Studio"
+    ],
+    [
+      "setWindowTitle",
+      "Physical AI — evis RL walk, perceived by Fullseye"
+    ],
+    [
+      "setWindowTitle",
+      "Robot player — %s (%d frames)"
+    ],
+    [
+      "setWindowTitle",
+      "Variable — %s"
+    ],
+    [
+      "set_message",
+      "No image loaded\n\nuse File ▸ Open image  or  Synthetic demo"
+    ],
+    [
+      "set_message",
+      "Nothing to display"
+    ],
+    [
+      "set_message",
+      "Result is a contour set (%d contour(s))\n\nno raster preview"
+    ],
+    [
+      "set_message",
+      "Result is a scalar feature\n\nvalue = %s\n\n(see the Inspector below)"
+    ],
+    [
+      "set_message",
+      "no 2-D result to inspect\n\nrun a pipeline, then Refresh"
+    ]
+  ]
 }

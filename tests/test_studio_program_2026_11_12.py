@@ -244,8 +244,9 @@ def test_hdev_to_python_examples():
     assert errs == []
     assert py.splitlines() == ["# smooth", "for _ in range(2):", "    img = gaussian(img, 0.4, 0.5)",
                                "# endfor", "if 1 == 2:", "    img = median(img, 0.2)", "else: pass", "# endif"]
-    py, _ = sp.hdev_to_python("if foo\ngaussian (0.4)\nendif")    # 定数でない条件は従来と同じ真偽
-    assert py.splitlines()[0] == "if True:  # was: if foo"
+    py, errs = sp.hdev_to_python("if foo\ngaussian (0.4)\nendif")
+    assert py == ""
+    assert errs and "constant condition" in errs[0]
     _, errs = sp.hdev_to_python("while 1\nendwhile")
     assert errs and "while" in errs[0]
 

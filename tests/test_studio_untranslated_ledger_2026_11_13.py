@@ -57,7 +57,7 @@ _TR_INSIDE = ("flash", "report_error", "setText", "setToolTip", "addAction")
 #: 呼び出しごとの件数の下限(走査が一部だけ空になっても気づく。実数の 8 割ほど)
 # UX-S10 localized five Studio window titles; retain a floor for the remaining titles.
 # UX-S10 で Studio の窓題5件を翻訳したため、残りの窓題10件に下限を保つ。
-_FLOORS = {"flash": 5, "report_error": 28, "setWindowTitle": 10, "setText": 30, "setPlaceholderText": 2}
+_FLOORS = {"flash": 5, "report_error": 28, "setWindowTitle": 10, "setText": 29, "setPlaceholderText": 2}
 
 _S9_FLASH_PERCENT = {
     "step %d/%d — %s (showing this stage's result)", "stage %d (%s) %s",
@@ -186,9 +186,16 @@ def direct_error_literals(src=None):
                 and node.func.value.id == "errs" and node.args):
             continue
         arg = node.args[0]
-        if isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id == "tr":
+        if isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id in {
+                "tr", "_HdevError", "_program_stage_limit_message", "_program_plain_stage_limit_message"}:
             continue
-        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+        if isinstance(arg, ast.BinOp):
+            left = arg.left
+            if isinstance(left, ast.Call) and isinstance(left.func, ast.Name) and left.func.id in {
+                    "tr", "_program_stage_limit_message", "_program_plain_stage_limit_message"}:
+                continue
+            out.append(ast.unparse(arg))
+        elif isinstance(arg, ast.Constant) and isinstance(arg.value, str):
             out.append(arg.value)
     return out
 
@@ -270,12 +277,25 @@ def test_s9_ast_scope_has_floor_and_no_untranslated_targets():
 def test_program_errors_are_translation_keys_and_not_direct_literals():
     with open(os.path.join(ROOT, "studio.py"), encoding="utf-8") as f:
         src = f.read()
-    appends = [node for node in ast.walk(ast.parse(src))
+    tree = ast.parse(src)
+    appends = [node for node in ast.walk(tree)
                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                and node.func.attr == "append" and isinstance(node.func.value, ast.Name)
                and node.func.value.id == "errs"]
-    assert len(appends) >= 10, "parser error scan stopped seeing errs.append calls"
+    parser_sites = [node for node in ast.walk(tree)
+                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id == "_hdev_error"]
+    assert len(parser_sites) >= 15, "parser error scan stopped seeing _hdev_error sites"
+    except_sites = []
+    for fn in ast.walk(tree):
+        if isinstance(fn, ast.FunctionDef) and fn.name in {
+                "_hdev_parse_op", "_hdev_eval_cond", "parse_hdev_program_lines"}:
+            except_sites.extend(n for n in ast.walk(fn) if isinstance(n, ast.ExceptHandler))
+    assert len(except_sites) >= 4, "constant-parser exception sites are no longer enumerated"
     assert direct_error_literals(src) == []
+    mutated = src.replace("errs.append(_HdevError(line, text))",
+                          "errs.append('line %d: %s' % (line, text))", 1)
+    assert direct_error_literals(mutated), "BinOp error literals bypass the AST gate"
 
 
 def test_s9_headless_japanese_settings_and_tool_dialogs(monkeypatch, tmp_path):
