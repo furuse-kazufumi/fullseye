@@ -195,7 +195,14 @@ def op_contexts() -> dict:
 
 
 def build_search() -> dict:
-    """``fullseye.opsearch`` の索引。要約は opdocs と同じ切り方(``summary_and_rest``)、訳は指紋が合うものだけ。"""
+    """``fullseye.opsearch`` の索引。要約は opdocs と同じ切り方(``summary_and_rest``)、訳は指紋が合うものだけ。
+
+    ``ja_index`` is the Japanese text already present in the operator help:
+    the current Japanese summary (including a valid ``op_summary`` translation)
+    followed by the current Japanese detailed body (including ``op_rest``).
+    It is kept separate from ``s`` so result display remains a short summary.
+    索引専用の ``ja_index`` は既存のヘルプ本文だけから作り、表示用の短い要約とは分ける。
+    """
     tools_dir = os.path.join(_ROOT, "tools")
     if tools_dir not in sys.path:
         sys.path.insert(0, tools_dir)
@@ -209,6 +216,13 @@ def build_search() -> dict:
     rows, n_tr = [], {lang: 0 for lang in LANGS}
     for r in recs:
         src = (OD.summary_and_rest(r.get("doc"))[0] or "").strip()
+        ja_summary = OD.op_summary(r, "ja")[0].strip()
+        ja_rest = OD.op_rest(r, "ja")[0].strip()
+        # ``s.ja`` already contains the source summary.  Keep only the
+        # translated summary when the source was English, plus the detailed
+        # body, so the search index does not count a Japanese summary twice.
+        ja_summary_extra = ja_summary if ja_summary != src else ""
+        ja_index = "\n\n".join(x for x in (ja_summary_extra, ja_rest) if x)
         summ = {}
         if src:
             summ["ja"] = src
@@ -226,7 +240,8 @@ def build_search() -> dict:
                 break
         row = {"n": r["name"], "d": r["dim"], "c": r.get("category"), "i": r.get("in"), "o": r.get("out"),
                "h": r.get("halcon") or None, "p": path, "s": summ, "t": ctx.get(r["name"]) or None,
-               "te": ctx_en.get(r["name"]) or None, "gpu": r.get("gpu_status", "なし")}
+               "te": ctx_en.get(r["name"]) or None, "gpu": r.get("gpu_status", "なし"),
+               "ja_index": ja_index or None}
         rows.append({k: v for k, v in row.items() if v not in (None, "", {})})
     if not rows:
         raise SystemExit("opdocs の記録が 0 件 —— 検索索引を書かない")
@@ -235,7 +250,10 @@ def build_search() -> dict:
     if unknown:                                        # 表が名指しする op は実在する(gen_literature_notes と同じ規約)
         raise SystemExit("文献層の表に実在しない op: %s" % ", ".join(unknown))
     return {"generated_by": "tools/gen_mcp_data.py", "languages": list(LANGS), "n_ops": len(rows),
-            "summaries_per_language": n_tr, "ops_with_context": sum(1 for r in rows if r.get("t")),
+            "summaries_per_language": n_tr,
+            "japanese_index_chars": {"total": sum(len(r.get("ja_index") or "") for r in rows),
+                                     "with_text": sum(bool(r.get("ja_index")) for r in rows)},
+            "ops_with_context": sum(1 for r in rows if r.get("t")),
             "ops": rows}
 
 

@@ -10,7 +10,8 @@
 ``docs/i18n/op_summary.json`` に en / zh / tw / ko / de の訳がある —— それを検索面にする。
 
 **何を照合するか**: op 名(``_`` で区切った語)・HALCON 名・族 / 分類・入出力の型と、
-要約の多言語訳(ja 原文 + en / zh / tw / ko / de / hi)、それに人が書いた**文脈**(文献層のテーマ → op の
+要約の多言語訳(ja 原文 + en / zh / tw / ko / de / hi)、索引専用の既存日本語ヘルプ本文、
+それに人が書いた**文脈**(文献層のテーマ → op の
 対応表の「テーマ: なぜ使うか」、日本語の原文 ``t`` と英訳 ``te``、2026-10-15)。順位は BM25(語の希少さで重み付け)。
 文脈は要約と同じ重み —— 現場の言い方(「溶接ビード」/ "weld bead")を、表がその op に付けたときだけ拾う。
 
@@ -1108,16 +1109,42 @@ def _api_alias(query: str) -> str | None:
 # 目的語は個別設問の表ではなく再利用できる小さな組にする。橋より強く、
 # op 名の完全一致より弱い加点なので、検出などの目的が一般語橋に負けない。
 _PURPOSE_GROUPS = (
-    ("align", ("位置合わせ", "レジストレーション", "整列", "align", "alignment", "registration", "register")),
-    ("detect", ("検出", "見つけ", "detect", "detection", "find")),
-    ("remove", ("除去", "取り除", "消し", "remove", "denoise", "inpaint")),
+    ("align", ("位置合わせ", "レジストレーション", "整列", "照合", "合わせる", "align", "alignment", "registration", "register")),
+    ("detect", ("検出", "見つけ", "探す", "detect", "detection", "find")),
+    ("remove", ("除去", "取り除", "除く", "消し", "remove", "denoise", "inpaint")),
     ("measure", ("測定", "計測", "測り", "measure", "measurement")),
     ("count", ("数え", "個数", "count", "number of")),
     ("transform", ("変換", "convert", "transform", "warp")),
     ("fit", ("当てはめ", "フィット", "fit", "fitting")),
     ("calibrate", ("校正", "較正", "calibrat")),
     ("estimate", ("推定", "求め", "estimate", "recover", "solve")),
+    ("split", ("分ける", "分離", "split", "separate")),
 )
+
+_ACTION_PURPOSES = frozenset(("align", "detect", "remove", "count", "transform", "split"))
+_METRIC_NAME = re.compile(
+    r"(?:^|_)(?:error|metric|score|quality|similarity|mutual_information|"
+    r"measure|measurement|residual|loss|rmse|mae|mse|correlation)(?:_|$)"
+)
+_METRIC_TEXT = re.compile(
+    r"(?:\u6307\u6a19|\u985e\u4f3c\u5ea6|\u76f8\u4e92\u60c5\u5831\u91cf|\u504f\u5dee|\u5e73\u5766\u5ea6|"
+    r"\u8a55\u4fa1|\u8ddd\u96e2|\u30b9\u30b3\u30a2|\u985e\u4f3c|metric|similarity|"
+    r"mutual information|deviation|distance|score|quality|error|residual)", re.IGNORECASE
+)
+
+
+def _is_metric_operator(row: dict) -> bool:
+    """Classify measurement/score operators from their reusable name shape.
+
+    This deliberately uses suffix families rather than a list of operator names,
+    so a newly added ``*_metric`` or ``*_error`` op receives the same ordering
+    rule.  指標・誤差の名前の型だけで判定し、個別 op 名の表は持たない。
+    """
+    if _METRIC_NAME.search(_norm(str(row.get("n") or ""))):
+        return True
+    text = " ".join(str(x) for x in ((row.get("s") or {}).values()))
+    text += " " + str(row.get("ja_index") or "")
+    return bool(_METRIC_TEXT.search(text))
 
 
 def _purpose_groups(query: str) -> tuple[str, ...]:
@@ -1130,6 +1157,7 @@ def _purpose_groups(query: str) -> tuple[str, ...]:
 def _row_purpose_groups(row: dict) -> set[str]:
     """Return purpose groups stated by an op's summaries and context / op の目的語を返す。"""
     text = " ".join(str(x) for x in ((row.get("s") or {}).values()))
+    text += " " + str(row.get("ja_index") or "")
     text += " " + " ".join(str(x) for x in (row.get("t") or ()))
     text += " " + " ".join(str(x) for x in (row.get("te") or ()))
     folded = _fold(text)
@@ -1167,6 +1195,22 @@ def tokenize(text: str) -> list[str]:
             else:
                 out.extend(run[i:i + 2] for i in range(len(run) - 1))
     return out
+
+
+def _kana_head_query(query: str, tokens: list[str]) -> list[str]:
+    """For a standalone kana word, keep only its word-head n-gram.
+
+    A short interior kana fragment is not enough evidence for a Japanese query.
+    The public tokenizer remains backward-compatible for mixed Japanese text;
+    this guard applies the boundary rule where the query itself is one kana
+    word.  単独のかな語では語頭だけを証拠にし、既存の混在文の分割契約は保つ。
+    """
+    if not re.fullmatch(r"[぀-ヿ\s]+", _norm(query)):
+        return tokens
+    runs = re.findall(r"[぀-ヿ]+", _norm(query))
+    if not runs or any(len(run) < 4 for run in runs):
+        return tokens
+    return [run[:2] if len(run) > 1 else run for run in runs]
 
 
 def detect_lang(query: str) -> str:
@@ -1289,6 +1333,7 @@ def load_index(path: str | None = None) -> dict:
     if not rows:
         raise ValueError("%s に op が 0 件(生成が壊れている)" % PKG_SEARCH)
     docs: list[Counter] = []
+    ja_docs: list[Counter] = []
     df: Counter = Counter()
     for r in rows:
         tf: Counter = Counter()
@@ -1307,13 +1352,22 @@ def load_index(path: str | None = None) -> dict:
             for tok in tokenize(txt):
                 tf[tok] += _W_CONTEXT
         docs.append(tf)
-        df.update(tf.keys())
+        ja_tf = tf.copy()
+        for tok in tokenize(r.get("ja_index") or ""):
+            ja_tf[tok] += _W_SUMMARY
+        ja_docs.append(ja_tf)
+        df.update(ja_tf.keys())
     lens = [sum(tf.values()) for tf in docs]
     avg = sum(lens) / len(lens)
+    # Keep the historical BM25 document length.  The detailed Japanese help is
+    # an auxiliary retrieval field, not a reason to dilute the established
+    # name/summary ranking for every Japanese query.
+    ja_lens = lens
     n = len(rows)
     idf = {t: math.log(1.0 + (n - c + 0.5) / (c + 0.5)) for t, c in df.items()}
     names, aliases = _name_tables(rows)
     built = {"rows": rows, "docs": docs, "lens": lens, "avg": avg, "idf": idf, "names": names,
+             "ja_docs": ja_docs, "ja_lens": ja_lens,
              "aliases": aliases,
              "n_ops": n, "languages": raw.get("languages") or list(LANGS)}
     _CACHE[key] = built
@@ -1385,6 +1439,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     ix = load_index(index_path)
     body, bridged, drop = _ja_query(query)
     q = [t for t in dict.fromkeys(tokenize(body) + bridged) if t not in drop]
+    q = _kana_head_query(query, q)
     if not q:                                            # 言い回しだけの問い合わせ: 元の語で引く
         q = list(dict.fromkeys(tokenize(query)))
     phrase_parts = _phrase_parts(query)
@@ -1393,7 +1448,18 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     q.extend(_phrase_tokens(query, set(q)))
     q = list(dict.fromkeys(q))
     extra = _synonym_tokens(query, set(q))
-    rows, docs, lens, avg, idf = ix["rows"], ix["docs"], ix["lens"], ix["avg"], ix["idf"]
+    rows = ix["rows"]
+    use_ja_index = (lang == "ja" or (lang is None and detect_lang(query) == "ja"))
+    # Keep the established ranking whenever the normal summary index has any
+    # evidence.  The detailed Japanese field is a fail-open retrieval tier for
+    # queries whose words would otherwise produce no candidate; it cannot
+    # reorder known hits merely because a long help body contains common words.
+    base_docs = ix["docs"]
+    base_evidence = any(tok in tf for tok in q for tf in base_docs)
+    docs = ix["ja_docs"] if use_ja_index and not base_evidence else base_docs
+    lens = ix["ja_lens"] if docs is ix["ja_docs"] else ix["lens"]
+    avg = sum(lens) / len(lens)
+    idf = ix["idf"]
     scores: dict[int, float] = {}
     matched: Counter = Counter()
     for tok in q:
@@ -1442,6 +1508,20 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     if purpose:
         for i in scores:
             scores[i] += _W_PURPOSE * len(purpose & _row_purpose_groups(rows[i]))
+    # When the question asks for an operation, do not let a name-shaped
+    # measurement op outrank the operator that performs it.  The rule is
+    # general: it is based on reusable purpose words and metric suffixes, not
+    # on a table of benchmark or operator names.
+    # 問いが動作を求めるとき、名前が指標型の op に動作 op を追い越させない。
+    # The action-vs-metric adjustment is applied below only when both sides
+    # have comparable evidence; a weak metric hit must not disappear merely
+    # because a broad action word was present.
+    query_mentions_metric = bool(_METRIC_TEXT.search(query) or _METRIC_NAME.search(_norm(query)))
+    action_intent = purpose & _ACTION_PURPOSES
+    if action_intent and (query_mentions_metric or len(action_intent) >= 2):
+        for i in scores:
+            if _is_metric_operator(rows[i]) and matched[i] >= 2:
+                scores[i] *= 0.75
     key = _norm(query.strip()).replace(" ", "_")
     exact = ix["names"].get(key)                                       # op 名そのものが先
     if exact is None:

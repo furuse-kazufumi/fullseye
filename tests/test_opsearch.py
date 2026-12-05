@@ -101,6 +101,31 @@ def test_tokenizer_splits_cjk_into_bigrams_and_stems_latin():
     assert tokenize("gauss_filter") == ["gauss", "filter"]
 
 
+def test_kana_interior_fragments_do_not_match_as_search_evidence():
+    """単独のかな語は語頭だけを検索証拠にし、内部 2-gram の偶然一致を許さない。"""
+    tokens = tokenize("フリッカー")
+    assert tokens == ["フリ", "リッ", "ッカ", "カー"]
+    assert opsearch._kana_head_query("フリッカー", tokens) == ["フリ"]
+
+
+def test_metric_operator_gate_is_name_shape_and_text_based():
+    assert opsearch._is_metric_operator({"n": "plane_error"})
+    assert opsearch._is_metric_operator({"n": "similarity_score"})
+    assert opsearch._is_metric_operator({"n": "shape_locate", "s": {"ja": "形状の類似度を返す"}})
+    assert not opsearch._is_metric_operator({"n": "plane_segmentation", "s": {"ja": "平面を抽出する"}})
+
+
+def test_index_has_existing_japanese_help_text_separate_from_display_summary():
+    with open(os.path.join(ROOT, "fullseye", "data", "OP_SEARCH.json"), encoding="utf-8") as f:
+        ix = json.load(f)
+    rows = {row["n"]: row for row in ix["ops"]}
+    row = rows["depth_to_points"]
+    assert row["s"]["ja"]
+    assert row["ja_index"]
+    assert "画素" in row["ja_index"]
+    assert ix["japanese_index_chars"]["with_text"] / ix["n_ops"] >= 0.90
+
+
 def test_index_covers_the_same_ops_as_the_notes():
     """検索層が自分の範囲を正直に数えること: 索引の op 数 = 出荷ノートの枚数。"""
     with open(os.path.join(ROOT, "fullseye", "data", "OP_NOTES.json"), encoding="utf-8") as f:

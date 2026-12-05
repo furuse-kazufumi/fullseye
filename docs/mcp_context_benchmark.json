@@ -36,8 +36,8 @@
     {
       "task": "recover projected fringe height",
       "tool_schema_tokens": 1496,
-      "response_tokens": 273,
-      "total_tokens": 1769,
+      "response_tokens": 272,
+      "total_tokens": 1768,
       "planned": true,
       "expected": "decode_fringe",
       "expected_rank": 1,
@@ -72,8 +72,8 @@
     {
       "task": "switch product and detect corners",
       "tool_schema_tokens": 1496,
-      "response_tokens": 437,
-      "total_tokens": 1933,
+      "response_tokens": 431,
+      "total_tokens": 1927,
       "planned": true,
       "expected": "cv_good_features",
       "expected_rank": 1,
