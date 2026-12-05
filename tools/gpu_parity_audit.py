@@ -11,9 +11,11 @@ Examples::
     py -3.11 tools/gpu_parity_audit.py --subset gauss_filter,threshold --out audit.json
     python tools/gpu_parity_audit.py --cuda --gpu-lock <lock file> --out audit-cuda.json
 
-The JSON is the source for ``docs/design/GPU_PARITY_TABLE.md``.  The report
-generator is deliberately separate from the product registries: importing this
-module must not mutate ``ACCEL`` or any shipped ledger.
+The JSON is an audit result written to ``out/`` by default; an optional
+Markdown report is written only to the path supplied by the caller.  These are
+not shipped ledgers.  The report generator is deliberately separate from the
+product registries: importing this module must not mutate ``ACCEL`` or any
+shipped ledger.
 """
 from __future__ import annotations
 
@@ -194,6 +196,8 @@ def _timed(call: Callable[[], Any], np):
 def _audit_accel(name, device, np, accel, ops, cases):
     """Audit one 2-D ACCEL row against ``ops.RT`` / ACCEL の CPU 正本と比較する。"""
     core = accel.ACCEL[name][1]
+    if not _can_measure_without_torch(accel, name, core):
+        return _unavailable(name, "accel", device, "torch is unavailable for this route")
     # This connected shape is intentionally aimed at the three region routes
     # whose reducers otherwise make a uniform boundary probe vacuous. Other
     # kernels have their own border/shape contracts and must not inherit this
@@ -223,6 +227,8 @@ def _audit_accel(name, device, np, accel, ops, cases):
 def _audit_volume(name, device, np, accel_vol, ops, cases):
     """Audit one 3-D volume row against ``ops.RT`` / 3D ACCEL を比較する。"""
     core = accel_vol.VOL_ACCEL[name][1]
+    if not _can_measure_without_torch(accel_vol, name, core):
+        return _unavailable(name, "volume", device, "torch is unavailable for this route")
     rows = []
     for case_name, source in cases:
         try:
@@ -244,6 +250,8 @@ def _aggregate(name, family, device, rows):
     classes = [r["classification"] for r in rows]
     if "mismatch" in classes:
         classification = "mismatch"
+    elif all(c == "unavailable" for c in classes):
+        classification = "unavailable"
     elif all(c == "exact" for c in classes):
         classification = "exact"
     else:
@@ -254,6 +262,24 @@ def _aggregate(name, family, device, rows):
     return {"name": name, "family": family, "device": device, "classification": classification,
             "max_abs": max(maxima) if maxima else None, "p95_abs": max(p95s) if p95s else None,
             "max_ulp": max(ulps) if ulps else None, "cases": rows}
+
+
+def _can_measure_without_torch(module, name, core):
+    """Return whether this row has a CPU fallback without torch / torch 無しの CPU fallback。"""
+    if getattr(module, "_HAS_TORCH", True):
+        return True
+    sensitive = getattr(module, "_PRECISION_SENSITIVE_CORES", ())
+    if core in sensitive or core == "otsu":
+        return True
+    fallback = getattr(module, "_b_falls_back", None)
+    return bool(fallback and fallback(name, 0.5, 0.4))
+
+
+def _unavailable(name, family, device, reason):
+    """Represent a route that cannot be measured in this environment / 環境不足。"""
+    return {"name": name, "family": family, "device": device,
+            "classification": "unavailable", "max_abs": None, "p95_abs": None,
+            "max_ulp": None, "reason": reason, "cases": []}
 
 
 def _route_inventory(np, accel, accel_vol):
@@ -291,6 +317,10 @@ def audit(device="cpu", subset=None):
     """Audit all hand-written 2-D/3-D entries and inventory route ledgers / 全件監査。"""
     np, accel, accel_vol, ops, _lens_gpu, _polar_gpu = _imports()
     wanted = set(subset or ())
+    known = set(accel.ACCEL) | set(accel_vol.VOL_ACCEL)
+    unknown = sorted(wanted - known)
+    if unknown:
+        raise ValueError("unknown parity audit subset: " + ", ".join(unknown))
     image_cases, volume_cases = _image_cases(np), _volume_cases(np)
     rows = []
     for name in sorted(accel.ACCEL):
@@ -304,7 +334,8 @@ def audit(device="cpu", subset=None):
     if not wanted:
         rows.extend(_route_inventory(np, accel, accel_vol))
     counts = {k: sum(1 for r in rows if r.get("classification") == k)
-              for k in ("exact", "within_budget", "mismatch", "ledger-record", "inventory-only")}
+              for k in ("exact", "within_budget", "mismatch", "unavailable",
+                        "ledger-record", "inventory-only")}
     return {"schema": 1, "generated_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
             "root": str(ROOT), "device": device, "budget": {"abs": ABS_BUDGET, "rel": REL_BUDGET,
             "exact_ulp": ULP_EXACT}, "counts": counts, "rows": rows}
@@ -338,7 +369,7 @@ def write_markdown(data: dict, path: Path, other: dict | None = None) -> None:
                   if r.get("classification") != "ledger-record"}
     lines = ["# GPU parity table / CPU・GPU 一致表", "", "この表は `tools/gpu_parity_audit.py` の実行結果。",
              "`exact` は bit 一致または float64 で 1 ULP 以下、`within_budget` は最大差が "
-             f"abs ≤ {ABS_BUDGET:g} かつ rel ≤ {REL_BUDGET:g}、`mismatch` は例外・形の差・予算超過。", "",
+              f"abs ≤ {ABS_BUDGET:g} かつ rel ≤ {REL_BUDGET:g}、`mismatch` は例外・形の差・予算超過、`unavailable` は必要な backend が無く測れない行。", "",
              f"- device: `{data['device']}`", f"- generated_at: `{data['generated_at']}`",
              f"- counts: `{data['counts']}`", "", "| family | entry | CPU | CUDA | max abs (CPU/CUDA) | p95 abs (CPU/CUDA) |", "|---|---|---:|---:|---:|---:|"]
     for row in sorted(rows, key=lambda r: (r.get("family", ""), r.get("name", ""))):
@@ -348,7 +379,8 @@ def write_markdown(data: dict, path: Path, other: dict | None = None) -> None:
         lines.append(f"| {row.get('family','')} | `{row.get('name','')}` | {row.get('classification','')} | "
                      f"{peer.get('classification', '—')} | {fmt(row.get('max_abs'))} / {fmt(peer.get('max_abs'))} | "
                      f"{fmt(row.get('p95_abs'))} / {fmt(peer.get('p95_abs'))} |")
-    lines += ["", "## Scope notes", "", "- `route-ledger` entries are listed in the JSON inventory and are not silently treated as parity measurements.",
+    lines += ["", "## Scope notes", "", "- `unavailable` means a required backend was absent; it is not a CPU/GPU mismatch.",
+              "- `route-ledger` entries are listed in the JSON inventory and are not silently treated as parity measurements.",
               "- `lens_gpu` and `polar_gpu` public entries are inventory-only here because their CPU truths are domain records, not `(image, a, b)` registry calls; the existing optics bake-off is cited in the design document.",
               "- CUDA rows are produced only by a CUDA-enabled interpreter and only while the shared lock is held.",
               "- The probes are intentionally small; no production-sized allocation is made by this tool.", ""]
@@ -384,9 +416,13 @@ def main(argv=None) -> int:
     try:
         with cm:
             data = audit(device=device, subset=subset)
-    except RuntimeError as exc:
+    except (RuntimeError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 4
+    measured = [r for r in data["rows"] if r.get("family") in {"accel", "volume"}]
+    if measured and all(r.get("classification") == "unavailable" for r in measured):
+        print("Parity audit unavailable: no registered route could be measured", file=sys.stderr)
+        return 3
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     if args.markdown:

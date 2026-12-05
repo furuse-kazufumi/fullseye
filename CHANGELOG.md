@@ -16,7 +16,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - GPU の joint bilateral を 1〜3 px の小画像でも CPU の reflect 境界と一致させ、2D/3D の空の常駐 pipeline を恒等写像として扱う。
 
 - GPU の volume median・境界規約と単発 apply の volume/NCC backend 接続を修正しました。
-- GPU の二値境界を float64 正本へ戻し、レンズ一括処理の面姿勢を案ごとに保持するようにしました。
+- `lens_gpu.compile_many` は案ごとの面の R・t・k・非球面係数・偏心・傾きを保持します。一方、波長・物体側屈折率・像面位置・視野・aim・口径食・像面曲率・afocal、面の a2・奇数次・zernike_sag が案の間で違う列は `ValueError` で断り、以前のように先頭案の設定を黙って流用しません。
 - 小さい偏光 mosaic の境界処理と、不正な空き VRAM 閾値の既定値 fallback を修正しました。
 - CPU 正本との一致を測定できない 12 件の GPU 経路を外し、`explain_device` に `parity` 理由を表示するようにしました。
 - 小形・dtype・CUDA の GPU parity 監査を追加し、登録済み経路が abs/rel 0.005 の門を通ることを確認します。

@@ -43,6 +43,8 @@ def test_volume_median_pipeline_matches_single_batch():
     steps = [("vol_median_g", 0.5, 0.4)]
     got = accel_vol.run_pipeline_vol(steps, volumes, device="cpu")
     expected = accel_vol.run_batch_vol("vol_median_g", volumes, 0.5, 0.4, device="cpu")
+    assert got
+    assert expected
     for actual, reference in zip(got, expected):
         assert np.array_equal(actual, reference)
 
