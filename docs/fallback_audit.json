@@ -21,7 +21,7 @@
     "fail_closed": 6,
     "documented_fallback": 11,
     "silent_fallback": 3,
-    "legitimate_empty": 20,
+    "legitimate_empty": 21,
     "undecided": 1
   },
   "sites": [
@@ -365,8 +365,17 @@
     },
     {
       "module": "ops.py",
+      "function": "mark_runtime_unavailable",
+      "line": 3100,
+      "exception_types": [],
+      "returned_or_assigned": "None",
+      "classification": "legitimate_empty",
+      "reason": "空入力を明示的に検査して空の値を返す経路"
+    },
+    {
+      "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3095,
+      "line": 3160,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -377,7 +386,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3097,
+      "line": 3162,
       "exception_types": [
         "Exception"
       ],
@@ -388,7 +397,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3142,
+      "line": 3207,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -399,7 +408,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3233,
+      "line": 3304,
       "exception_types": [
         "Exception"
       ],

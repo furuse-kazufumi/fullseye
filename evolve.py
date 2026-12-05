@@ -60,6 +60,9 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
         problem = prob.name
     else:
         prob = problems.PROBLEMS[problem]
+    # A failed optional branch is quarantined only for this evolution run.
+    # 依存欠けをこの進化実行だけの候補除外として開始する。
+    ops.reset_runtime_unavailable()
     wd = Path(workdir); wd.mkdir(parents=True, exist_ok=True)
     bpath = wd / f"baseline_{problem}.json"
     base = json.loads(bpath.read_text(encoding="utf-8")) if bpath.exists() else {}
@@ -135,6 +138,8 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
     if verbose:
         print(f"[evolve:{problem}] champion: {champion['pipeline']} | train {champ_tr:.3f} "
               f"holdout {champion['holdout']:.3f} ({prob.unit})")
+        if (notice := ops.runtime_unavailable_summary()) is not None:
+            print(f"[evolve:{problem}] {notice}")
     return champion
 
 

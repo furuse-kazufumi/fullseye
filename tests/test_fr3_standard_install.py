@@ -59,6 +59,28 @@ def test_public_examples_finish_without_cv2(tmp_path):
         assert "traceback" not in (run.stdout + run.stderr).lower()
 
 
+def test_quickstart_three_seeds_without_optional_backends(tmp_path):
+    """CI quickstart survives real-input dependency misses for three seeds."""
+    blocker = tmp_path / "sitecustomize.py"
+    blocker.write_text(
+        'import sys\n'
+        'sys.modules["cv2"] = None\n'
+        'sys.modules["torch"] = None\n'
+        'sys.modules["kornia"] = None\n',
+        encoding="utf-8",
+    )
+    for seed in (0, 1, 2):
+        env = _env(block_cv2=tmp_path, ci=True)
+        env["FULLSEYE_QUICKSTART_SEED"] = str(seed)
+        run = subprocess.run(
+            [sys.executable, str(ROOT / "examples" / "quickstart.py")],
+            cwd=ROOT, env=env, capture_output=True, text=True, check=False, timeout=300,
+        )
+        output = run.stdout + run.stderr
+        assert run.returncode == 0, "seed %d\n%s" % (seed, output)
+        assert "traceback" not in output.lower()
+
+
 def test_rag_cli_rejects_nonpositive_k_without_traceback():
     """CLI validation turns API range errors into argparse exit 2 messages."""
     for value in ("0", "-1"):

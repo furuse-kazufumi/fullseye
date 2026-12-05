@@ -92,6 +92,10 @@ def main() -> int:
     ap.add_argument("--random-samples", type=int, default=300)
     a = ap.parse_args()
 
+    # Runtime dependency failures are scoped to this baseline run.  They are
+    # discovered on real inputs and then removed from later random candidates.
+    # 依存欠けの隔離は baseline 実行ごとに開始する。
+    ops.reset_runtime_unavailable()
     prob = problems.PROBLEMS[a.problem]
     wd = Path(a.workdir); wd.mkdir(parents=True, exist_ok=True)
     cfg = {"n_train": a.n_train, "n_holdout": a.n_holdout, "size": a.size, "seed": a.seed}
@@ -102,11 +106,11 @@ def main() -> int:
 
     hand = prob.hand_stages()
     rng = np.random.default_rng(a.seed + 777)
-    best_g, best_tr = None, -1e18
+    best_g, best_tr = None, -np.inf
     for _ in range(a.random_samples):
         g = rng.random(ops.GENOME_LEN)
         s = prob.score(g, tr)
-        if s > best_tr:
+        if best_g is None or s > best_tr:
             best_tr, best_g = s, g
 
     result = {
@@ -129,6 +133,8 @@ def main() -> int:
         Path(p).write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(f"[baseline:{a.problem}] trivial {result['trivial']['holdout']:.3f} | "
           f"hand {result['hand']['holdout']:.3f} | random {result['random']['holdout']:.3f} ({prob.unit})")
+    if (notice := ops.runtime_unavailable_summary()) is not None:
+        print(f"[baseline:{a.problem}] {notice}")
     return 0
 
 

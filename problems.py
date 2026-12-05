@@ -21,6 +21,11 @@ import numpy as np
 from scipy import ndimage
 
 import ops
+from backend_safe import MissingDependencyError
+from api import MissingBackendError
+
+
+_MISSING_OPTIONAL_ERRORS = (MissingDependencyError, MissingBackendError)
 
 
 def _synth(rng, size):
@@ -90,13 +95,33 @@ class Problem:
     in_sort: str = "image"  # pipeline start sort (image | volume | ...)
 
     def score(self, genome, data) -> float:
+        """Score a genome, quarantining only optional-dependency failures.
+
+        A backend may take a dependency-dependent branch only for real input,
+        so the candidate probe cannot prove that every evaluation is safe.  If
+        that branch raises ``MissingDependencyError`` or ``MissingBackendError``,
+        this individual receives the worst possible fitness and the operator is
+        removed from later candidates in this run.  Other exceptions still
+        propagate as programming/data errors.
+        実入力で判明した依存欠けだけを個体単位で fail-soft に扱い、他の例外は伝播させる。
+        """
         inp, items = data["input"], data["items"]
-        return float(np.mean([self.score_value(ops.run_genome(genome, inp[i], self.in_sort), items[i])
-                              for i in range(len(inp))]))
+        try:
+            return float(np.mean([self.score_value(ops.run_genome(genome, inp[i], self.in_sort), items[i])
+                                  for i in range(len(inp))]))
+        except _MISSING_OPTIONAL_ERRORS as exc:
+            ops.mark_runtime_unavailable(getattr(exc, "op", None), exc)
+            return -np.inf
 
     def score_stages(self, stages, data) -> float:
+        """Score fixed stages with the same dependency-only fail-soft contract."""
         inp, items = data["input"], data["items"]
-        return float(np.mean([self.score_value(ops.run_stages(stages, inp[i]), items[i]) for i in range(len(inp))]))
+        try:
+            return float(np.mean([self.score_value(ops.run_stages(stages, inp[i]), items[i])
+                                  for i in range(len(inp))]))
+        except _MISSING_OPTIONAL_ERRORS as exc:
+            ops.mark_runtime_unavailable(getattr(exc, "op", None), exc)
+            return -np.inf
 
     @classmethod
     def from_pairs(cls, inputs, targets, name="pairs", metric=None, unit=None,

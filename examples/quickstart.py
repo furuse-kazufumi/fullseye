@@ -8,6 +8,7 @@ differential test. Run from the repo root (so `import ops` resolves).
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -25,6 +26,8 @@ CHECKOUT_STAGES = ("baseline.py", "evolve.py", "codegen.py", "difftest.py")
 
 
 def main() -> None:
+    seed = int(os.environ.get("FULLSEYE_QUICKSTART_SEED", "0"))
+    ci = os.environ.get("CI", "") == "1"
     # 1. what's in the registry
     cats = ops.categories()
     print(f"registry: {ops.N_OPS} ops, {len(cats)} categories, "
@@ -51,7 +54,7 @@ def main() -> None:
     # 5. score a random genome on a task, then decode it to a readable pipeline
     prob = problems.PROBLEMS["count"]
     data = prob.make(6, 64, 0)
-    g = np.random.default_rng(0).random(ops.GENOME_LEN)
+    g = np.random.default_rng(seed).random(ops.GENOME_LEN)
     print(f"random genome scores {prob.score(g, data):.3f} {prob.unit} | pipeline: {ops.pipeline_str(g)}")
 
     # 6. drive evolve -> codegen -> difftest (writes into a scratch workdir)
@@ -64,10 +67,20 @@ def main() -> None:
         print("PASS: registry/API stages completed; the wheel has no checkout-only evolution scripts.")
         return
 
-    stage_args = (["baseline.py", "--problem", "edge", "--workdir", str(wd), "--seed", "0"],
+    baseline_args = ["baseline.py", "--problem", "edge", "--workdir", str(wd),
+                     "--seed", str(seed)]
+    evolve_args = ["evolve.py", "--problem", "edge", "--workdir", str(wd),
+                   "--gens", "2" if ci else "8", "--seed", str(seed)]
+    if ci:
+        # CI=1 keeps every workflow stage but bounds the smoke-run workload.
+        # CI=1 でも全 stage を実行しつつ、smoke test の仕事量だけを抑える。
+        baseline_args += ["--n-train", "4", "--n-holdout", "3", "--size", "32",
+                          "--random-samples", "24"]
+        evolve_args += ["--pop", "8"]
+    stage_args = (baseline_args,
                   # ★世代は 8(以前は 30)。見せるのは 4 段が通ることで、探索の質ではない。
                   #   30 世代は進化だけで手元 147 秒、CI の py3.12/3.14 では例全体が 600 秒を超えた(2026-11-04)。
-                  ["evolve.py", "--problem", "edge", "--workdir", str(wd), "--gens", "8", "--seed", "0"],
+                  evolve_args,
                   ["codegen.py", "--problem", "edge", "--workdir", str(wd)],
                   ["difftest.py", "--problem", "edge", "--workdir", str(wd)])
     for argv in stage_args:

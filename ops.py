@@ -3065,6 +3065,71 @@ def categories() -> dict[str, list[str]]:
 #: がこの除外を固定する。
 _NOT_A_CANDIDATE = frozenset({"bridge"})
 
+# Operators that failed because an optional dependency was missing during this
+# evaluation run.  Keep this separate from ``REGISTRY`` and ``_OP_AVAILABILITY_CACHE``:
+# an input-dependent backend can pass the zero-input probe and fail on real data.
+# 入力によって経路が変わる optional backend は probe を通っても実データで失敗するため、
+# 同じ実行中だけ候補から外す別台帳を持つ。
+_RUNTIME_UNAVAILABLE: set[str] = set()
+_RUNTIME_UNAVAILABLE_REASONS: dict[str, str] = {}
+_RUNTIME_UNAVAILABLE_LOCK = threading.Lock()
+
+
+def reset_runtime_unavailable() -> None:
+    """Clear dependency failures remembered by the current evaluation run.
+
+    The registry and its availability cache are intentionally untouched.  This
+    is a run-scoped quarantine for operators that failed on a real input, not a
+    permanent change to genome-to-operator decoding.
+    現在の評価実行だけの隔離を消し、registry と decode の順序は変更しない。
+    """
+    with _RUNTIME_UNAVAILABLE_LOCK:
+        _RUNTIME_UNAVAILABLE.clear()
+        _RUNTIME_UNAVAILABLE_REASONS.clear()
+
+
+def mark_runtime_unavailable(name: str | None, exc: BaseException | None = None) -> None:
+    """Quarantine one operator after a missing optional dependency failure.
+
+    Only callers handling :class:`MissingDependencyError` or
+    ``MissingBackendError`` should call this function; programming errors must
+    remain visible.  The reason is retained only for diagnostics.
+    Missing dependency だけを呼び出し側で記録し、本物のバグは隠さない。
+    """
+    if not isinstance(name, str) or not name:
+        return
+    reason = getattr(exc, "module", None) if exc is not None else None
+    reason = reason or (type(exc).__name__ if exc is not None else "optional dependency")
+    with _RUNTIME_UNAVAILABLE_LOCK:
+        _RUNTIME_UNAVAILABLE.add(name)
+        _RUNTIME_UNAVAILABLE_REASONS.setdefault(name, reason)
+
+
+def runtime_unavailable() -> tuple[str, ...]:
+    """Return the sorted operators quarantined in this evaluation run."""
+    with _RUNTIME_UNAVAILABLE_LOCK:
+        return tuple(sorted(_RUNTIME_UNAVAILABLE))
+
+
+def runtime_unavailable_summary() -> str | None:
+    """Return the one-line user notice for runtime dependency skips, if any.
+
+    The OpenCV extra is included explicitly because the motivating failure is
+    the cv2 contour path; the GPU extra is also named when torch/kornia were
+    the missing dependency.
+    実行中に見つかった依存欠けを、利用者向けの一行にまとめる。
+    """
+    names = runtime_unavailable()
+    if not names:
+        return None
+    with _RUNTIME_UNAVAILABLE_LOCK:
+        reasons = set(_RUNTIME_UNAVAILABLE_REASONS.values())
+    commands = ['pip install "fullseye[opencv]"']
+    if any(reason in {"torch", "kornia"} for reason in reasons):
+        commands.append('pip install "fullseye[gpu]"')
+    return ("optional backends: skipped %d unavailable op(s); run %s to enable them."
+            % (len(names), " or ".join(commands)))
+
 
 _OP_AVAILABILITY_CACHE: dict[str, bool] = {}
 
@@ -3151,6 +3216,7 @@ def _candidates(sort: str) -> list[Op]:
     return [op for op in REGISTRY
             if (op.in_sort == sort or op.in_sort == ANY)
             and op.category not in _NOT_A_CANDIDATE
+            and op.name not in _RUNTIME_UNAVAILABLE
             and op_available(op)]
 
 
@@ -3205,7 +3271,12 @@ def _effective_out_sort(st):
 def _apply(stages, img):
     v = np.asarray(img, np.float64)
     for st in stages:
-        v = RT[st.op](v, st.a, st.b)
+        # Attribute dependency errors raised below a backend wrapper to the
+        # stage that was actually running.  Some older wrappers call
+        # ``missing_dependency`` without passing their op name.
+        import backend_safe
+        with backend_safe.current_op(st.op):
+            v = RT[st.op](v, st.a, st.b)
         if isinstance(v, np.ndarray) and v.ndim in (2, 3):
             if _effective_out_sort(st) not in _UNCLIPPED_SORTS:
                 v = np.clip(v, 0.0, 1.0)
