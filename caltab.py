@@ -309,7 +309,7 @@ def gen_image_to_world_plane_map(cam_par, pose, shape, scale=1.0):
     rr, cc = np.mgrid[0:H, 0:W]
     px = np.column_stack([rr.ravel(), cc.ravel()])
     world = image_points_to_world_plane(cam_par, pose, px, scale)
-    return {"x_map": world[:, 1].reshape(H, W), "y_map": world[:, 0].reshape(H, W)}
+    return {"x_map": world[:, 0].reshape(H, W), "y_map": world[:, 1].reshape(H, W)}
 
 
 def binocular_calibration(object_points, image_points_left, image_points_right):

@@ -9,6 +9,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - Geometry selectors now reject unknown enum values, checkerboard simulation preserves intrinsic skew, and stereo block matching rejects even windows at the shared cost-volume boundary.
 - camera/twoview は退化した三角測量・8 点法を NaN/明示例外で止め、pnp3d は座標単位の倍率に不変な深度判定を行うようにしました。
+- 校正の画像→世界平面 map の x/y 軸を正し、非ゼロ skew の K を歪みの点・画像・推定経路で保持するようにしました。既存の skew=0 の結果は維持します。
 
 ## 1.2.2 — 2026-12-05
 

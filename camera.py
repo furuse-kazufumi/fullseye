@@ -927,6 +927,32 @@ def _dist_coeffs(dist):
     return k1, k2, k3, p1, p2
 
 
+def _pixels_to_normalized(uv, K):
+    """Convert pixels to normalized rays, retaining a non-zero K skew term.
+
+    画素を完全な内部行列の逆行列で正規化する。Zero-skew keeps the historical
+    scalar operation order so the established result remains bit-for-bit stable.
+    """
+    if K[0, 1] == 0.0:
+        return ((uv[:, 0] - K[0, 2]) / K[0, 0],
+                (uv[:, 1] - K[1, 2]) / K[1, 1])
+    q = np.column_stack([uv, np.ones(len(uv))]) @ np.linalg.inv(K).T
+    q = q[:, :2] / q[:, 2:3]
+    return q[:, 0], q[:, 1]
+
+
+def _normalized_to_pixels(x, y, K):
+    """Project normalized coordinates through the complete intrinsic matrix.
+
+    正規化座標を同じ K で画素へ戻す。The zero-skew branch preserves the
+    historical scalar operation order for exact backwards compatibility.
+    """
+    if K[0, 1] == 0.0:
+        return np.stack([K[0, 0] * x + K[0, 2], K[1, 1] * y + K[1, 2]], 1)
+    q = np.column_stack([x, y, np.ones(len(x))]) @ K.T
+    return q[:, :2] / q[:, 2:3]
+
+
 def distort_points(uv, K, dist) -> np.ndarray:
     """Apply radial-tangential lens distortion to ideal pixels (Brown 1971).
 
@@ -936,16 +962,14 @@ def distort_points(uv, K, dist) -> np.ndarray:
     uv = _pts2(uv)
     K = _K3(K)
     k1, k2, k3, p1, p2 = _dist_coeffs(dist)
-    fx, fy, cx, cy = K[0, 0], K[1, 1], K[0, 2], K[1, 2]
-    x = (uv[:, 0] - cx) / fx
-    y = (uv[:, 1] - cy) / fy
+    x, y = _pixels_to_normalized(uv, K)
     r2 = x * x + y * y
     radial = 1.0 + k1 * r2 + k2 * r2 ** 2 + k3 * r2 ** 3
     dx = 2 * p1 * x * y + p2 * (r2 + 2 * x * x)
     dy = p1 * (r2 + 2 * y * y) + 2 * p2 * x * y
     xd = x * radial + dx
     yd = y * radial + dy
-    return np.stack([fx * xd + cx, fy * yd + cy], 1)
+    return _normalized_to_pixels(xd, yd, K)
 
 
 def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
@@ -956,9 +980,7 @@ def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
     uv = _pts2(uv)
     K = _K3(K)
     k1, k2, k3, p1, p2 = _dist_coeffs(dist)
-    fx, fy, cx, cy = K[0, 0], K[1, 1], K[0, 2], K[1, 2]
-    xd = (uv[:, 0] - cx) / fx
-    yd = (uv[:, 1] - cy) / fy
+    xd, yd = _pixels_to_normalized(uv, K)
     x, y = xd.copy(), yd.copy()
     # track the best iterate by how well it re-distorts back onto the input, so a
     # non-contractive fixed point (extreme distortion where |g'|>1 gives a period-2
@@ -985,7 +1007,7 @@ def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
         best_res = np.where(upd, res, best_res)
         best_x = np.where(upd, x, best_x)
         best_y = np.where(upd, y, best_y)
-    return np.stack([fx * best_x + cx, fy * best_y + cy], 1)
+    return _normalized_to_pixels(best_x, best_y, K)
 
 
 def _distortion_field(shape, K, dist, *, forward):
