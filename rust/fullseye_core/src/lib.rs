@@ -361,9 +361,13 @@ pub extern "C" fn fs_region_runs(
     }
     let r = unsafe { &*reg };
     let n = r.runs.len() as i64;
-    if buf.is_null() || buf_len < n {
+    if buf_len < 0 || (buf.is_null() && buf_len > 0) || buf_len < n {
         unsafe { *written = n }; // 必要な長さを教えて、書かずに戻る
         return FS_E_INVALID_ARG;
+    }
+    if n == 0 {
+        unsafe { *written = 0 };
+        return FS_OK;
     }
     unsafe {
         std::ptr::copy_nonoverlapping(r.runs.as_ptr(), buf, r.runs.len());

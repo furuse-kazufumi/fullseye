@@ -144,6 +144,12 @@ void        fs_image_release(fs_image_t *img);
  * -------------------------------------------------------------------------- */
 fs_status_t fs_region_area(const fs_region_t *reg, int64_t *out);
 fs_status_t fs_region_run_count(const fs_region_t *reg, int64_t *out);
+/*
+ * `buf` may be NULL when buf_len is zero. An empty region accepts NULL + 0
+ * and writes 0 to `written`; a non-empty region requires storage for all runs
+ * and returns FS_E_INVALID_ARG with the required count in `written`.
+ * buf_len < 0 is also invalid. / buf_len < 0 も不正です。
+ */
 fs_status_t fs_region_runs(const fs_region_t *reg, fs_run_t *buf,
                            int64_t buf_len, int64_t *written);
 void        fs_region_release(fs_region_t *reg);

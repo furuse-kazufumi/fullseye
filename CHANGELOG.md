@@ -1,6 +1,7 @@
 # Changelog — fullseye
 
 All notable changes to the PyPI package `fullseye`. Dates are release dates (JST).
+- CA4: Clarify that empty C API point/contour results are rejected, and allow `fs_region_runs` to represent an empty region as `NULL` + 0 with `FS_OK`.
 Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/release.yml`).
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.

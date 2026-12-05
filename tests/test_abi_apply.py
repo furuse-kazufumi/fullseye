@@ -411,6 +411,7 @@ def test_gauss_native_and_python_agree_to_the_edge(s, name, make, sigma):
 
 @pytest.mark.parametrize("name,make", PROBES, ids=[p[0] for p in PROBES])
 @pytest.mark.parametrize("lo,hi", [(0.5, 1.0), (0.5, 0.5), (0.0, 1.0)])
+@pytest.mark.parametrize("name,make", PROBES, ids=[p[0] for p in PROBES])
 def test_threshold_native_and_python_agree_run_for_run(s, name, make, lo, hi):
     """契約: 閉区間。run の並びまで一致する(R-2 の唯一の観測窓)。"""
     a = make()
@@ -424,7 +425,44 @@ def test_threshold_native_and_python_agree_run_for_run(s, name, make, lo, hi):
         "%s [%g,%g]: run が違う native %d 本 / python %d 本" % (name, lo, hi, len(r1), len(r2)))
 
 
-@pytest.mark.parametrize("name,make", PROBES, ids=[p[0] for p in PROBES])
+def test_empty_region_runs_accepts_null_zero_and_rejects_missing_storage(s):
+    """An empty region accepts NULL+0, while a non-empty region still needs storage."""
+    empty = s.image(np.zeros((2, 2), dtype=np.float64))
+    st, outputs, info = s.apply("threshold", [empty], '{"lo": 0.5, "hi": 1.0}', ROUTE_NATIVE)
+    assert st == FS_OK, _msg(info)
+    region = outputs[0].ptr
+
+    count = C.c_int64()
+    assert s.lib.fs_region_run_count(region, C.byref(count)) == FS_OK
+    assert count.value == 0
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, None, 0, C.byref(written)) == FS_OK
+    assert written.value == 0
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, None, 1, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == 0
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, None, -1, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == 0
+
+    nonempty = s.image(np.ones((2, 2), dtype=np.float64))
+    st, outputs, info = s.apply("threshold", [nonempty], '{"lo": 0.5, "hi": 1.0}', ROUTE_NATIVE)
+    assert st == FS_OK, _msg(info)
+    region = outputs[0].ptr
+    assert s.lib.fs_region_run_count(region, C.byref(count)) == FS_OK
+    assert count.value > 0
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, None, 0, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == count.value
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, None, count.value, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == count.value
+    written = C.c_int64(-1)
+    short = (FsRun * max(1, count.value - 1))()
+    assert s.lib.fs_region_runs(region, short, count.value - 1, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == count.value
+
+
 def test_connection_measure_select_native_and_python_agree(s, name, make):
     """契約: 8 連結 / 最初の run の (row, col) 昇順 / 面積と重心 / 閉区間の select。
     両経路とも fs_apply で走らせ、**並びをソートせずに**突き合わせる。"""

@@ -200,10 +200,14 @@ machine-readable ledger and complete help are generated in
 ABI 0.3 appends `contour` and `points` fields to `fs_input_n_t`; no existing
 field or numeric enum value moved. `fs_points_view_t` is the same stable array
 layout as `fs_array_view_t`, restricted on direct input to a dense `(N,2)` or
-`(N,3)` matrix with `N > 0`; results may be an empty `(0,2)` or `(0,3)` matrix.
+`(N,3)` matrix with `N > 0`; C ABI results must also contain at least one
+non-empty point sequence, so empty `(0,2)` or `(0,3)` results are rejected with
+`FS_E_UNSUPPORTED` and no result ID is created.
 A direct contour input is an image `(height,width)` plus one or more
-`fs_contour_part_t` values; an operator result may contain no parts. Every part
-is a non-empty `(N,2)` coordinate matrix and carries an explicit `closed` flag.
+`fs_contour_part_t` values; C ABI operator results must contain at least one
+part, so a result with no parts is rejected with `FS_E_UNSUPPORTED` and no
+result ID is created. Every part is a non-empty `(N,2)` coordinate matrix and
+carries an explicit `closed` flag.
 `contours_bytes` and `contour_stride_bytes` bound the descriptor array. The flag is semantic: a
 closed C contour has an implicit last-to-first segment. The bridge maps it to
 the Python contour convention by repeating the first point when needed, and
