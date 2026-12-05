@@ -557,7 +557,8 @@ def _child_main(tmp: str) -> int:
         except Exception as exc:                                   # noqa: BLE001
             send({"id": jid, "phase": "done", "ok": False,
                   "error": {"type": type(exc).__name__,
-                             "message": safe_exception_detail(exc, roots=error_roots)[:400],
+                             "message": safe_exception_detail(exc, roots=error_roots,
+                                                               include_type=False, max_chars=400),
                              "stage": "prepare"}})
             continue
         send({"id": jid, "phase": "ready"})
@@ -606,7 +607,8 @@ def _child_main(tmp: str) -> int:
         except BaseException as exc:                               # noqa: BLE001 - op の失敗は結果として返す
             reply = {"id": jid, "phase": "done", "ok": False,
                      "error": {"type": type(exc).__name__,
-                                "message": safe_exception_detail(exc, roots=error_roots)[:400],
+                                "message": safe_exception_detail(exc, roots=error_roots,
+                                                                  include_type=False, max_chars=400),
                                 "stage": "run"}}
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 reply["error"]["message"] = "the op tried to stop the interpreter"

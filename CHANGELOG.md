@@ -9,6 +9,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - MCP のローダーと隔離 worker の例外詳細を、絶対パス・相対名・repr 形を含めて共通の fail-closed 処理に通すよう修正。
 - MCP の primitive inspect は、変換できない値や循環を本文の表示で raise せず、JSON-RPC の dispatch と stdio 書き込みまで成功させるよう修正。
+- MCP の例外詳細は既知の root/home の raw・slash・repr 形を伏せ、隔離 worker の型名を message に二重付与せず、URL・相対名の理由を残すよう修正。プロセス内 pipeline の op 例外も同じ fail-closed 処理に通す。
 - MCP load failures now redact host paths from decoder details, and primitive inspect values are strict-JSON safe without creating extra handles.
 - MCP response serialization now drops unencodable structured content fail-closed instead of terminating the stdio loop.
 - MCP pipeline now carries canonical sort aliases through execution and output references, rejects oversized JSON before materialization, and rolls back task quota when audit-counter reads fail.

@@ -38,7 +38,7 @@ from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_messag
 
 from .catalog import Catalog, CatalogError, SOURCES
 from .diagnose import side_by_side, stats_of, verdict_of
-from .handles import HandleError, HandleStore, value_nbytes
+from .handles import HandleError, HandleStore, safe_exception_detail, value_nbytes
 
 #: Supported revisions live here so discovery, rejection, and legacy negotiation
 #: cannot drift / 対応版はここだけに置き、発見・拒否・旧版交渉の食い違いを防ぐ。
@@ -2713,7 +2713,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         except Exception as exc:  # noqa: BLE001
             failed.add("stage:%d"%i)
             reason = "execution_failed"
-            error = {"type":type(exc).__name__,"message":str(exc)[:300]}
+            error = {"type": type(exc).__name__,
+                     "message": safe_exception_detail(exc, roots=store.roots,
+                                                       include_type=False, max_chars=300)}
             if getattr(exc, "reason", None) in ("time_limit", "memory_limit", "output_limit"):
                 # 隔離実行の上限: どの上限に当たったかと、その値を返す(黙って長く走らせない)
                 reason = "resource_limit"

@@ -6,7 +6,9 @@ import numpy as np
 import pytest
 
 from fullseye.mcp import Catalog, call_tool, dispatch
+from fullseye.mcp import handles as handles_module
 from fullseye.mcp.handles import HandleStore, safe_exception_detail
+from fullseye.mcp.opworker import OpWorker, OpWorkerError
 from fullseye.mcp.server import tool_result, write_message
 
 
@@ -46,14 +48,53 @@ def test_mc4_safe_exception_detail_handles_repr_and_home_forms(tmp_path, monkeyp
     monkeypatch.setenv("HOME", str(home))
     root_file = str(root / "nested" / "locked.npy")
     home_file = str(home / "nested" / "home.npy")
-    forms = (root_file, root_file.replace(os.sep, "/"), repr(root_file),
-             root_file.replace("\\", "\\\\"), home_file.replace(os.sep, "/"))
-    for form in forms:
+    forms = (
+        ("raw", root_file),
+        ("slash", root_file.replace(os.sep, "/")),
+        ("repr", repr(root_file)),
+        ("escaped", root_file.replace("\\", "\\\\")),
+        ("home-slash", home_file.replace(os.sep, "/")),
+        ("home-repr", repr(home_file)),
+    )
+    for label, form in forms:
         detail = store.safe_exception_detail(PermissionError("denied %s" % form))
-        assert str(root) not in detail
-        assert str(home) not in detail
+        assert form not in detail, (label, form, detail)
+        assert str(root) not in detail and str(home) not in detail, (label, detail)
         assert "PermissionError" in detail
-    assert "locked.npy" in store.safe_exception_detail(PermissionError(root_file))
+        assert ("home.npy" if "home" in label else "locked.npy") in detail
+
+
+@pytest.mark.parametrize("form_kind", ["raw", "slash", "repr", "escaped", "home"])
+def test_mc6_loader_permission_error_redacts_each_path_form_and_keeps_decoder_context(
+        tmp_path, monkeypatch, form_kind):
+    root = tmp_path / "private-root"
+    root.mkdir()
+    path = root / "permission.npy"
+    np.save(path, np.zeros((2, 2), dtype=np.float64))
+    home = tmp_path / "home"
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("HOME", str(home))
+    forms = {
+        "raw": str(path),
+        "slash": str(path).replace(os.sep, "/"),
+        "repr": repr(str(path)),
+        "escaped": str(path).replace("\\", "\\\\"),
+        "home": str(home / "permission.npy").replace(os.sep, "/"),
+    }
+
+    def denied_load(_path, **_kwargs):
+        raise PermissionError("cannot read %s" % forms[form_kind])
+
+    monkeypatch.setattr(handles_module.np, "load", denied_load)
+    store = HandleStore(roots=[str(root)], thumb_dir=str(tmp_path / "thumbs"))
+    with pytest.raises(Exception) as caught:
+        store.load(str(path))
+    message = str(caught.value)
+    assert forms[form_kind] not in message, (form_kind, message)
+    assert str(path) not in message and str(home) not in message
+    assert "PermissionError" in message
+    assert "読めない画像" in message
+    assert "permission.npy" in message
 
 
 def test_mc5_unknown_absolute_exception_detail_fails_closed(tmp_path):
@@ -62,6 +103,64 @@ def test_mc5_unknown_absolute_exception_detail_fails_closed(tmp_path):
     unknown = os.path.join(tmp_path.anchor or os.sep, "unconfigured", "secret.npy")
     detail = safe_exception_detail(OSError("cannot open " + unknown), roots=store.roots)
     assert detail == "OSError: details omitted"
+
+
+def test_mc6_worker_exception_detail_keeps_type_separate_and_reason_bounded(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    exc = ValueError("could not convert; see https://example.com/a/b and ../relative")
+    typed = safe_exception_detail(exc, roots=[str(root)])
+    message = safe_exception_detail(exc, roots=[str(root)], include_type=False, max_chars=400)
+    assert typed.startswith("ValueError: ")
+    assert not message.startswith("ValueError:")
+    assert message == str(exc)
+    assert "https://example.com/a/b" in message and "../relative" in message
+    unknown = safe_exception_detail(
+        exc.__class__("cannot open " + str(tmp_path.anchor or os.sep) + "unconfigured/data.bin"),
+        roots=[str(root)], include_type=False, max_chars=400)
+    assert unknown == "details omitted"
+
+
+def test_mc6_worker_error_keeps_exception_type_in_metadata_only(tmp_path):
+    target = str(tmp_path / "outside" / "secret.npy")
+    worker = OpWorker()
+    try:
+        with pytest.raises(OpWorkerError) as caught:
+            worker.run({"ledger_module": "mcp_worker_fixture_ledger", "ledger_table": "TABLE",
+                        "key": "read_outside", "data_names": []}, [], {"target": target},
+                       time_limit_s=30, max_rss=1 << 30)
+        assert caught.value.error_type == "PermissionError"
+        assert not str(caught.value).startswith("PermissionError:")
+        assert "worker does not read files outside" in str(caught.value)
+        assert target not in str(caught.value)
+    finally:
+        worker.close()
+
+
+def test_mc6_in_process_pipeline_exception_redacts_path_without_double_type(tmp_path, monkeypatch):
+    import fullseye
+
+    image = np.zeros((4, 4), dtype=np.float64)
+    store = HandleStore(roots=[str(tmp_path)], max_bytes=1_000_000, thumb_dir=str(tmp_path / "thumbs"))
+    source = store.put(image, sort="image", provenance=[]) ["handle"]
+    secret = str(tmp_path / "private" / "input.npy")
+
+    def fail_in_process(*_args, **_kwargs):
+        raise PermissionError("cannot read " + secret)
+
+    monkeypatch.setattr(fullseye, "apply", fail_in_process)
+    result = dispatch({
+        "jsonrpc": "2.0", "id": 6, "method": "tools/call",
+        "params": {"name": "fullseye_pipeline", "arguments": {
+            "handle": source,
+            "stages": [{"op": "threshold", "a": 0.5, "b": 0.5}],
+            "vision": "none"}}}, Catalog.load(), store)
+    assert result["result"]["isError"] is True
+    stage = result["result"]["structuredContent"]["stages"][0]
+    assert stage["error"]["type"] == "PermissionError"
+    assert stage["error"]["message"].replace("\\", "/") == "cannot read <root>/private/input.npy"
+    assert "PermissionError: PermissionError" not in json.dumps(result)
+    assert secret not in json.dumps(result)
 
 
 @pytest.fixture
@@ -177,6 +276,15 @@ def test_mc5_inspect_unrepresentable_keys_is_fail_soft(value, tmp_path):
     assert result.get("isError") is not True
     assert result["structuredContent"]["value"] == {str(key): value[key] for key in value}
     json.dumps(result["structuredContent"], allow_nan=False)
+    response = dispatch({
+        "jsonrpc": "2.0", "id": 8, "method": "tools/call",
+        "params": {"name": "fullseye_inspect",
+                    "arguments": {"handle": handle, "vision": "none"}}},
+        Catalog.load(), store)
+    assert response.get("error") is None, response
+    output = io.BytesIO()
+    write_message(output, response, framing="lines")
+    assert json.loads(output.getvalue()) == response
 
 
 def test_mc5_inspect_cyclic_value_is_fail_soft(tmp_path):
@@ -189,6 +297,15 @@ def test_mc5_inspect_cyclic_value_is_fail_soft(tmp_path):
     assert result.get("isError") is not True
     assert "structuredContent" not in result
     assert result["_meta"]["fullseye"]["structured_dropped"] is True
+    response = dispatch({
+        "jsonrpc": "2.0", "id": 9, "method": "tools/call",
+        "params": {"name": "fullseye_inspect",
+                    "arguments": {"handle": handle, "vision": "none"}}},
+        Catalog.load(), store)
+    assert response.get("error") is None, response
+    output = io.BytesIO()
+    write_message(output, response, framing="lines")
+    assert json.loads(output.getvalue()) == response
 
 
 @pytest.mark.parametrize("value", [1.5, {"answer": 3}])

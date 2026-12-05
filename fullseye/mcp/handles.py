@@ -651,7 +651,7 @@ _WINDOWS_ABSOLUTE_PATH = re.compile(
     r"(?<![A-Za-z0-9_>])(?:[A-Za-z]:[\\/]|\\\\[A-Za-z0-9._~-]+[\\/])[^\s'\"`()\[\]{}<>]+"
 )
 _POSIX_ABSOLUTE_PATH = re.compile(
-    r"(?<![A-Za-z0-9_>])/(?:[A-Za-z0-9._~-]+/)+(?:[A-Za-z0-9._~-]+)?"
+    r"(?<![:/A-Za-z0-9_>])/(?:[A-Za-z0-9._~-]+/)+(?:[A-Za-z0-9._~-]+)?"
 )
 
 
@@ -691,12 +691,15 @@ def _contains_absolute_path(text: str) -> bool:
     return bool(_WINDOWS_ABSOLUTE_PATH.search(text) or _POSIX_ABSOLUTE_PATH.search(text))
 
 
-def safe_exception_detail(exc: BaseException, *, roots=()) -> str:
+def safe_exception_detail(exc: BaseException, *, roots=(), include_type: bool = True,
+                          max_chars: int = 200) -> str:
     """Return a bounded exception detail with all known host paths redacted.
 
     ``roots`` is shared by the in-process handle store and the isolated worker.
     Raw, slash-normalized, repr-escaped, and home-directory forms are replaced
     before truncation.  An absolute path that is not known is fail-closed.
+    ``include_type=False`` returns only the sanitized reason when the caller
+    already carries the exception type in a separate field.
     """
     try:
         text = str(exc)
@@ -720,4 +723,5 @@ def safe_exception_detail(exc: BaseException, *, roots=()) -> str:
                       text, flags=re.IGNORECASE if os.name == "nt" else 0)
     if _contains_absolute_path(text):
         text = "details omitted"
-    return "%s: %s" % (type(exc).__name__, text[:200])
+    detail = text[:max(0, int(max_chars))]
+    return ("%s: %s" % (type(exc).__name__, detail)) if include_type else detail
