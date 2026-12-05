@@ -445,6 +445,110 @@ def test_point_source_of_an_ideal_lens_is_one_pixel_with_the_closed_form_photon_
     assert e_closed > 1000 and abs(reps.mean() - e_closed) < 3.0 * math.sqrt(e_closed / 50.0) + 0.5
 
 
+def _disc_solid_angle_reference(rho, d_axial, radius):
+    """Independent area integral used only as a reference for the boundary quadrature."""
+    from scipy.integrate import dblquad
+
+    def integrand(phi, r):
+        den = (d_axial * d_axial + r * r + rho * rho - 2.0 * r * rho * math.cos(phi)) ** 1.5
+        return d_axial * r / den
+
+    value, _ = dblquad(integrand, 0.0, radius, lambda _: 0.0, lambda _: 2.0 * math.pi,
+                       epsabs=1e-12, epsrel=1e-11)
+    return float(value)
+
+
+def test_solid_angle_on_axis_is_closed_form_and_deterministic():
+    rho, d_axial, radius = 0.0, 10.0, 4.0
+    expected = 2.0 * math.pi * radius * radius / (math.hypot(d_axial, radius) * (math.hypot(d_axial, radius) + d_axial))
+    first = LR._solid_angle(rho, d_axial, radius)
+    second = LR._solid_angle(rho, d_axial, radius)
+    assert first == second and abs(first / expected - 1.0) < 1e-12
+
+
+@pytest.mark.parametrize("rho, d_axial, radius", [
+    (2.0, 10.0, 4.0),       # rho < R
+    (4.0, 10.0, 4.0),       # rho = R
+    (8.0, 10.0, 4.0),       # rho > R
+    (4000.0, 10.0, 4.0),    # rho / R = 1000
+    (2.0, 10000.0, 1.0),    # R << d
+    (4.0, 0.004, 4.0),      # d / R = 1e-3 at the rim
+    (200.0, 1000.0, 12.5),  # ordinary far-field photography
+])
+def test_solid_angle_off_axis_matches_independent_area_integral(rho, d_axial, radius):
+    pytest.importorskip("scipy.integrate")
+    first = LR._solid_angle(rho, d_axial, radius)
+    second = LR._solid_angle(rho, d_axial, radius)
+    reference = _disc_solid_angle_reference(rho, d_axial, radius)
+    assert first == second
+    assert abs(first / reference - 1.0) < 1e-9, (rho, d_axial, radius, first, reference)
+    dist = math.hypot(rho, d_axial)
+    old = math.pi * radius * radius * (d_axial / dist) / (dist * dist)
+    angle = math.atan(radius / dist)
+    old *= 2.0 * (1.0 - math.cos(angle)) / math.tan(angle) ** 2
+    if (rho, d_axial, radius) == (200.0, 1000.0, 12.5):
+        assert abs(first / old - 1.0) <= 2e-5
+
+
+def test_off_axis_point_source_renderer_preserves_exact_flux():
+    pytest.importorskip("scipy.integrate")
+    f, d_obj, aperture, rho = 5.0, 10.0, 4.0, 4.0
+    wl, band_nm, exposure_s, qe = 0.588, 10.0, 1.0, 0.5
+    s = RT.lens_system([{"f": f, "t": None, "n": 1.0, "ap": aperture}], stop=0, object_mm=d_obj)
+    geo = LR._geometry(s, wl, op="test")
+    d_axial = d_obj + geo["para"]["ep_position"]
+    exact = _disc_solid_angle_reference(rho, d_axial, geo["para"]["ep_radius"])
+    pos = (0.0, rho, -d_obj)
+    forward = LR._source_forward(s, geo, pos, wl, rings=40)
+    scene = LR.lens_scene([], [], sources=[{"position_mm": pos, "intensity_W_sr_nm": 1.0}])
+    sensor = {"size": (101, 101), "pixel_pitch_um": 1000.0, "qe": qe, "full_well": 1e20,
+              "read_noise_e": 0.0, "bits": 16, "center_mm": (0.0, 0.0)}
+    rendered = LR.render_scene_through_lens(s, scene, sensor, pupil_samples=8, wavelengths=[wl],
+                                            exposure_s=exposure_s, add_noise=False, band_nm=band_nm, source_rings=40)
+    conversion = band_nm * exposure_s * (wl * 1e-6 / LR.HC) * qe
+    actual = float(rendered["electrons_mean"].sum())
+    assert abs(forward["omega_sr"] / exact - 1.0) < 1e-9
+    assert abs(actual / (exact * conversion) - 1.0) < 1e-6, (actual, exact * conversion)
+
+
+def test_off_axis_ghost_image_uses_exact_flux_and_power_ratio_is_intensity_invariant():
+    pytest.importorskip("scipy.integrate")
+    f, d_obj, aperture, rho = 5.0, 10.0, 4.0, 4.0
+    wl, band_nm, exposure_s, qe = 0.588, 10.0, 1.0, 0.5
+    s = RT.lens_system([{"f": f, "t": None, "n": 1.0, "ap": aperture}], stop=0, object_mm=d_obj)
+    pos = (0.0, rho, -d_obj)
+    sensor = {"size": (101, 101), "pixel_pitch_um": 1000.0, "qe": qe, "full_well": 1e20,
+              "read_noise_e": 0.0, "bits": 16, "center_mm": (0.0, 0.0)}
+    z = LR.render_ghost_overlay(s, light_xy_mm=pos[:2], distance_mm=d_obj, intensity_W_sr_nm=1.0,
+                                sensor=sensor, wavelengths=[wl], exposure_s=exposure_s, band_nm=band_nm,
+                                reflectance=0.0, rings=12)
+    geo = LR._geometry(s, wl, op="test")
+    exact = _disc_solid_angle_reference(rho, d_obj + geo["para"]["ep_position"], geo["para"]["ep_radius"])
+    forward = LR._source_forward(s, geo, pos, wl, rings=12)
+    import raytrace3d as R3
+    sysw = RT.with_wavelength(LR._with_object(s, d_obj), wl)
+    pupil = R3._bundle(R3.noncoaxial_system(sysw), pos[:2], rings=12, pupil_fill=0.98)
+    frac_ok = float(pupil["valid"].mean())
+    conversion = band_nm * exposure_s * (wl * 1e-6 / LR.HC) * qe
+    expected = exact * frac_ok * conversion
+    assert z["overlay_electrons"].max() == 0.0 and abs(z["image_electrons"].sum() / expected - 1.0) < 1e-6
+    curved = RT.lens_system([{"R": 60.0, "t": 6.0, "n": 1.5168, "ap": 8.0},
+                             {"R": -60.0, "t": None, "n": 1.0, "ap": 8.0}], stop=0, object_mm=1000.0)
+    kw = dict(light_xy_mm=(0.0, 12.0), distance_mm=1000.0, sensor={"size": (300, 300), "pixel_pitch_um": 40.0},
+               wavelengths=[wl], reflectance=0.04, rings=8, max_ghosts=1)
+    g1 = LR.render_ghost_overlay(curved, intensity_W_sr_nm=1.0, **kw)
+    g2 = LR.render_ghost_overlay(curved, intensity_W_sr_nm=3.0, **kw)
+    assert len(g1["ghosts"]) == len(g2["ghosts"]) > 0
+    assert np.allclose([g["power_ratio"] for g in g1["ghosts"]], [g["power_ratio"] for g in g2["ghosts"]], rtol=0.0, atol=0.0)
+
+
+def test_point_source_behind_pupil_is_still_rejected():
+    s = ideal(f=5.0, ap=4.0, object_mm=10.0)
+    geo = LR._geometry(s, 0.588, op="test")
+    with pytest.raises(ValueError):
+        LR._source_forward(s, geo, (0.0, 0.0, 1.0), 0.588, rings=8)
+
+
 def _edges(row, level=None):
     lo, hi = row.min(), row.max()
     mid = 0.5 * (lo + hi) if level is None else level

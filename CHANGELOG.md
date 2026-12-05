@@ -10,6 +10,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `fringe.triangulate_column` now rejects non-rotation and reflection matrices with tolerance-based checks.
 - Zero-modulation fringe stacks now return phase and modulation zero before `arctan2` can amplify round-off.
 - Polarisation demosaicing now rejects `layout` values with extra rows/columns or duplicate/missing angles on CPU, GPU, and colour paths.
+- `lensrender` now integrates the exact off-axis entrance-pupil solid angle, preserving point-source and ghost flux for near, wide-aperture views.
 
 ## 1.2.2 — 2026-12-05
 
