@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
+from fslib import FsValueError, check_count
 import ops
 import problems
 
@@ -30,6 +31,11 @@ def _refine(genome, fit_fn, rng, steps=15, sigma=0.05):
         if s > best:
             g, best = cand, s
     return g, best
+
+
+def _json_score(value):
+    """Round finite scores; represent non-finite history values as JSON null."""
+    return round(value, 4) if np.isfinite(value) else None
 
 
 def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=None,
@@ -55,6 +61,7 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
     guard: selection is still train-only and the locked split is still untouched;
     it only starts the search from a known point instead of from noise.
     """
+    pop = check_count(pop, "pop", "evolve.run")
     if isinstance(problem, problems.Problem):
         prob = problem
         problem = prob.name
@@ -76,7 +83,16 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
     # additive. Size defaults to n_holdout; override via config "n_locked".
     n_locked = cfg.get("n_locked", cfg["n_holdout"])
     locked = prob.make(n_locked, cfg["size"], cfg["seed"] + 20_000)
-    train_fit = lambda g: prob.score(g, tr)  # noqa: E731
+    n_nonfinite_train = 0
+
+    def train_fit(g):
+        nonlocal n_nonfinite_train
+        value = prob.score(g, tr)
+        if not np.isfinite(value):
+            n_nonfinite_train += 1
+            return -np.inf
+        return value
+
     holdout_fit = lambda g: prob.score(g, ho)  # noqa: E731
 
     rng = np.random.default_rng(seed)
@@ -109,29 +125,49 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
             parent = elite[int(rng.integers(0, mu))]
             children.append(np.clip(parent + rng.normal(0, 0.12, ops.GENOME_LEN), 0.0, 1.0))
         popm = np.vstack([elite, np.array(children)]) if children else elite.copy()
-        history.append({"gen": gen, "best_train": round(champ_tr, 4),
-                        "best_holdout": round(holdout_fit(champ), 4)})
+        history.append({"gen": gen, "best_train": _json_score(champ_tr),
+                        "best_holdout": _json_score(holdout_fit(champ))})
         if verbose and (gen % 10 == 0 or gen == gens - 1):
             print(f"  [{problem}] gen {gen:3d} train {champ_tr:.3f} holdout {holdout_fit(champ):.3f}", flush=True)
 
     # Touch the LOCKED holdout exactly once, on the final champion only.
-    locked_holdout = round(prob.score(champ, locked), 4)
+    holdout_value = holdout_fit(champ)
+    locked_value = prob.score(champ, locked)
+    bad_scores = [("train", champ_tr), ("holdout", holdout_value),
+                  ("locked_holdout", locked_value)]
+    bad = [(name, value) for name, value in bad_scores if not np.isfinite(value)]
+    if bad:
+        fields = ", ".join(f"{name}={value!r}" for name, value in bad)
+        raise FsValueError(
+            "evolve.run: champion has non-finite score(s) "
+            f"({fields}); n_nonfinite_train={n_nonfinite_train}. "
+            "Review the metric or targets before writing artifacts"
+        )
+
+    locked_holdout = round(locked_value, 4)
     champion = {
         "problem": problem, "unit": prob.unit,
         "genome": champ.tolist(), "pipeline": ops.pipeline_str(champ, prob.in_sort),
         # Name-pinned, index-independent champion record (cross-install reload via
         # ops.decode_by_names) — additive; does not affect selection or scoring.
         "pipeline_stages": ops.pipeline_stages(champ, prob.in_sort),
-        "train": round(champ_tr, 4), "holdout": round(holdout_fit(champ), 4),
+        "train": round(champ_tr, 4), "holdout": round(holdout_value, 4),
         "locked_holdout": locked_holdout,
         "config": cfg, "seed": seed, "gens": gens, "pop": pop,
     }
-    (wd / f"champion_{problem}.json").write_text(json.dumps(champion, indent=2), encoding="utf-8")
+    if n_nonfinite_train:
+        champion["n_nonfinite_train"] = n_nonfinite_train
     pareto = {"problem": problem, "config": cfg, "seed": seed, "history": history, "champion": champion}
-    (wd / f"pareto_{problem}.json").write_text(json.dumps(pareto, indent=2), encoding="utf-8")
+    if n_nonfinite_train:
+        pareto["n_nonfinite_train"] = n_nonfinite_train
+    champion_json = json.dumps(champion, indent=2, allow_nan=False)
+    pareto_json = json.dumps(pareto, indent=2, allow_nan=False)
+    out_json = json.dumps(pareto, indent=2, allow_nan=False) if out else None
+    (wd / f"champion_{problem}.json").write_text(champion_json, encoding="utf-8")
+    (wd / f"pareto_{problem}.json").write_text(pareto_json, encoding="utf-8")
     if out:
         p = out if out.endswith(".json") else out + ".json"
-        Path(p).write_text(json.dumps(pareto, indent=2), encoding="utf-8")
+        Path(p).write_text(out_json, encoding="utf-8")
     if verbose:
         print(f"[evolve:{problem}] champion: {champion['pipeline']} | train {champ_tr:.3f} "
               f"holdout {champion['holdout']:.3f} ({prob.unit})")
@@ -147,7 +183,11 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
-    run(a.problem, a.workdir, a.gens, a.pop, a.seed, a.out)
+    try:
+        pop = check_count(a.pop, "pop", "evolve.main")
+    except FsValueError as exc:
+        ap.error(str(exc))
+    run(a.problem, a.workdir, a.gens, pop, a.seed, a.out)
     return 0
 
 
