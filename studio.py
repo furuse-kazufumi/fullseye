@@ -10898,7 +10898,7 @@ def build_window(model=None, start_mode="pipeline"):
         for fields in list(batch_dialog_fields):
             execute = fields.get("execute")
             try:
-                execute.setEnabled(bool(enabled and fields.get("ready", False)))
+                execute.setEnabled(bool(enabled and model.stages and fields.get("ready", False)))
             except RuntimeError:
                 batch_dialog_fields.remove(fields)
 
@@ -11384,6 +11384,9 @@ def build_window(model=None, start_mode="pipeline"):
         実行中は二重投入を拒否する / Reject a second batch while any Studio
         worker is active, including callers that bypass the dialog.
         """
+        if not model.stages:
+            _say_pipeline_is_empty(getattr(win, "_batch_summary_label", None))
+            return None
         if not _run_gate():
             return None
         import threading
@@ -13161,6 +13164,11 @@ def build_window(model=None, start_mode="pipeline"):
 
         def refresh_files(set_default=False):
             nonlocal current_files
+            if not folder.text().strip():
+                current_files = []; fields["ready"] = False
+                count.setText(tr("Please choose an input folder first"))
+                execute.setEnabled(False)
+                return current_files
             try:
                 current_files = studio_batch.list_inputs(
                     folder.text(), pattern_values(), recursive.isChecked())
@@ -13171,7 +13179,7 @@ def build_window(model=None, start_mode="pipeline"):
             else:
                 fields["ready"] = True
                 count.setText(tr("%d image(s) to process") % len(current_files))
-                execute.setEnabled(not run_ctl.running)
+                execute.setEnabled(not run_ctl.running and bool(model.stages))
                 if set_default or not output.text().strip():
                     output.setText(str(os.path.join(folder.text(), "results")))
             return current_files
@@ -13194,6 +13202,9 @@ def build_window(model=None, start_mode="pipeline"):
                 output.setText(selected)
 
         def run_preview(which):
+            if not model.stages:
+                _say_pipeline_is_empty(summary)
+                return
             if not _run_gate():
                 return
             try:
@@ -13212,6 +13223,9 @@ def build_window(model=None, start_mode="pipeline"):
                 run_preview(selected)
 
         def execute_batch():
+            if not model.stages:
+                _say_pipeline_is_empty(summary)
+                return
             if not _run_gate():
                 return
             try:
@@ -13226,7 +13240,9 @@ def build_window(model=None, start_mode="pipeline"):
                     % (n_img, tr("summary.csv") if has_summary else tr("no summary.csv")),
                     tr("Overwrite and run")):
                 return
-            summary.setText(plan.summary()); execute.setEnabled(False)
+            summary.setText(tr("Target %d images, output %s, same-name policy: %s") % (
+                len(plan.files), plan.out_dir.name + "/", tr(studio_batch._POLICY_LABELS[plan.policy])))
+            execute.setEnabled(False)
             start_batch_async(plan)
 
         def show_failures():
@@ -13245,6 +13261,7 @@ def build_window(model=None, start_mode="pipeline"):
         preview_buttons["select"].clicked.connect(select_preview)
         execute.clicked.connect(execute_batch); failures.clicked.connect(show_failures)
         win._batch_plan_from_dialog = build_plan
+        refresh_files()
         dlg.setModal(False); dlg.resize(620, 400); dlg.show(); win._batch_dlg = dlg
 
     win._show_batch_dialog = show_batch_dialog
@@ -14979,10 +14996,14 @@ def build_window(model=None, start_mode="pipeline"):
         """
         return _do_run_all_async()
 
-    def _say_pipeline_is_empty():
+    def _say_pipeline_is_empty(summary_label=None):
         """L10(2026-11-13、初回起動の点検): 空のパイプラインで F5 を押しても何も起きず、何も言わなかった。"""
-        flash(tr("Nothing to run yet: add an operator first (type in the operator search box and press Enter, "
-                 "or select one and press +)"))
+        message = tr("Nothing to run yet: add an operator first (type in the operator search box and press Enter, "
+                      "or select one and press +)")
+        if summary_label is not None:
+            summary_label.setText(message)
+        run_status.setText(message)
+        flash(message)
 
     def _do_run_all_async():
         if not _run_gate():

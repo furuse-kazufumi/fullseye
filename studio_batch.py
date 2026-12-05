@@ -15,9 +15,9 @@ from defs_io import _reject_linked_path, atomic_write
 
 _POLICIES = {"skip", "overwrite", "suffix"}
 _POLICY_LABELS = {
-    "skip": "上書きしない",
-    "overwrite": "上書き",
-    "suffix": "連番を付ける",
+    "skip": "Do not overwrite",
+    "overwrite": "Overwrite",
+    "suffix": "Add a number",
 }
 
 
@@ -37,6 +37,8 @@ def _path_is_within(path, root):
 def list_inputs(folder, patterns=("*.png", "*.jpg", "*.jpeg", "*.tif", "*.tiff", "*.bmp"),
                 recursive=False):
     """Return matching files in deterministic relative-path order."""
+    if folder is None or not str(folder).strip():
+        raise ValueError("choose an input folder first")
     root = Path(folder).expanduser()
     if not root.is_dir():
         raise ValueError("input folder does not exist: %s" % root)
@@ -138,7 +140,7 @@ class BatchPlan:
 
     def summary(self):
         shown = self.out_dir.name + "/"
-        return "対象 %d 画像、出力先 %s、同名: %s" % (
+        return "Target %d images, output %s, same-name policy: %s" % (
             len(self.files), shown, _POLICY_LABELS[self.policy])
 
 

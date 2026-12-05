@@ -295,7 +295,9 @@ def test_dialog_plan_and_worker_submission_use_one_generation(tmp_path, monkeypa
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     root, files = _images(tmp_path, 2)
-    win, model = studio.build_window()
+    model = studio.PipelineModel(np.ones((8, 8)))
+    model.stages = [["gaussian", 0.5, 0.5]]
+    win, model = studio.build_window(model=model)
     win._actions["batch_apply"].trigger(); app.processEvents()
     fields = win._batch_dialog_fields
     original = {path: path.read_bytes() for path in files}

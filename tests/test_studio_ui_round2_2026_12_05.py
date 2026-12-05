@@ -53,7 +53,9 @@ def test_batch_busy_guard_covers_open_dialogs_and_direct_entry(tmp_path, monkeyp
     input_dir.mkdir()
     imgio.save(str(input_dir / "a.png"), np.zeros((2, 2), np.uint8))
     output_dir = tmp_path / "output"
-    win, _model = studio.build_window()
+    model = studio.PipelineModel(np.ones((2, 2)))
+    model.stages = [["gaussian", 0.5, 0.5]]
+    win, _model = studio.build_window(model=model)
     dialogs = []
     started = []
     release = threading.Event()
