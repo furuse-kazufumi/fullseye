@@ -960,7 +960,15 @@ def _studio_input(path: str | None = None):
             raise SystemExit("usage: %s INPUT_IMAGE [OUTPUT]" % os.path.basename(sys.argv[0]))
         path = sys.argv[1]
     if path.lower().endswith(".npy"):
-        arr = np.load(path, allow_pickle=False)
+        try:
+            arr = np.load(path, allow_pickle=False)
+        except (ValueError, OSError, EOFError) as e:
+            raise ValueError("%s: expected a readable NPY ndarray (%s: %s)"
+                             % (path, type(e).__name__, e)) from e
+        if not isinstance(arr, np.ndarray):
+            arr.close()
+            raise ValueError("%s: expected an NPY ndarray, got %s" %
+                             (path, type(arr).__name__))
     else:
         import fullseye
         arr = fullseye.read_image(path)

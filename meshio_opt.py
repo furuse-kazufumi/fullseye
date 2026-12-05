@@ -63,15 +63,19 @@ Point Cloud Data file format).
 """
 from __future__ import annotations
 
+import binascii
+import io
 import os
 import operator
+import struct
 
 import numpy as np
 
 __all__ = [
     "read_gltf", "read_gltf_merged", "read_las", "read_pcd",
     "formats_available", "OPT_FORMATS",
-    "MAX_FILE_BYTES", "MAX_VERTICES", "MAX_FACES", "MAX_POINTS",
+    "MAX_FILE_BYTES", "MAX_VERTICES", "MAX_FACES", "MAX_POINTS", "MAX_PCD_COUNT",
+    "MAX_DECODED_BYTES",
     "MAX_GLTF_BYTE_STRIDE",
 ]
 
@@ -83,6 +87,12 @@ MAX_VERTICES = 50_000_000
 MAX_FACES = 100_000_000
 #: Refuse a declared point count (LAS/PCD) larger than this.
 MAX_POINTS = 200_000_000
+#: Refuse a PCD field-count sum that would make pypcd4 manufacture too many names.
+MAX_PCD_COUNT = 4096
+#: Refuse a decoded binary-compressed PCD payload over 4 GiB before LZF allocates
+#: it.  This leaves room for the documented 2e8-point xyz float32 cloud (2.4 GiB)
+#: while still bounding decompression of a small hostile input.
+MAX_DECODED_BYTES = 4 * (1 << 30)
 #: glTF 2.0 byteStride is a 4-byte multiple no larger than 255 bytes.
 MAX_GLTF_BYTE_STRIDE = 255
 
@@ -254,10 +264,17 @@ def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
             comma = uri.find(",")
             if comma < 0:
                 raise ValueError("%s: buffer %d has a malformed data URI" % (src, i))
+            if not uri[:comma].lower().endswith(";base64"):
+                raise ValueError("%s: buffer %d data URI must end its header with ;base64"
+                                 % (src, i))
+            encoded = uri[comma + 1:]
+            for whitespace in "\t\n\f\r ":
+                encoded = encoded.replace(whitespace, "")
             try:
-                data = base64.b64decode(uri[comma + 1:])
-            except Exception as e:
-                raise ValueError("%s: buffer %d data URI is not valid base64: %s" % (src, i, e))
+                data = base64.b64decode(encoded, validate=True)
+            except (UnicodeEncodeError, binascii.Error) as e:
+                raise ValueError("%s: buffer %d data URI is not valid base64: %s"
+                                 % (src, i, e)) from e
         else:
             ext = os.path.normpath(os.path.join(gltf_dir, unquote(uri)))
             if not os.path.isfile(ext):
@@ -631,6 +648,84 @@ def read_las(path: str):
 # =========================================================================== #
 # PCD (ascii / binary / binary_compressed)                                     #
 # =========================================================================== #
+def _read_pcd_bytes(src: str) -> bytes:
+    """Read one PCD file into bounded bytes, without a second path open."""
+    if not os.path.isfile(src):
+        raise FileNotFoundError(src)
+    with open(src, "rb") as fh:
+        data = fh.read(MAX_FILE_BYTES + 1)
+    if not data:
+        raise ValueError("%s is empty" % src)
+    if len(data) > MAX_FILE_BYTES:
+        raise ValueError("%s is %d bytes, over the %d-byte cap (meshio_opt.MAX_FILE_BYTES)"
+                         % (src, len(data), MAX_FILE_BYTES))
+    return data
+
+
+def _pcd_metadata(data: bytes, src: str):
+    """Parse the same bounded header prefix that pypcd4 reads."""
+    from pypcd4.pypcd4 import MetaData
+
+    lines = []
+    stream = io.BytesIO(data)
+    header_end = 0
+    try:
+        for bline in stream:
+            line = bline.decode(encoding="utf-8").strip()
+            if line.startswith("#") or not line:
+                continue
+            lines.append(line)
+            header_end = stream.tell()
+            if line.startswith("DATA") or len(lines) >= 10:
+                break
+        metadata = MetaData.parse_header(lines)
+    except (UnicodeDecodeError, TypeError, ValueError) as e:
+        raise ValueError("%s: not a valid PCD file (%s: %s)" %
+                         (src, type(e).__name__, e)) from None
+    return metadata, header_end
+
+
+def _check_pcd_header(data: bytes, src: str, metadata, header_end: int) -> None:
+    """Reject PCD declarations that would make pypcd4 allocate too much."""
+    fields = tuple(metadata.fields)
+    sizes = tuple(int(value) for value in metadata.size)
+    types = tuple(metadata.type)
+    counts = tuple(int(value) for value in metadata.count)
+    if not (len(fields) == len(sizes) == len(types) == len(counts)):
+        raise ValueError("%s: PCD FIELDS, SIZE, TYPE, and COUNT lengths must match" % src)
+    count_total = sum(counts)
+    if count_total > MAX_PCD_COUNT:
+        raise ValueError("%s: PCD COUNT total %d over the %d cap "
+                         "(meshio_opt.MAX_PCD_COUNT)"
+                         % (src, count_total, MAX_PCD_COUNT))
+    points = _check_count(int(metadata.points), "points", MAX_POINTS, "MAX_POINTS", src)
+    itemsize = sum(size * count for size, count in zip(sizes, counts))
+    payload_bytes = len(data) - header_end
+    encoding = str(metadata.data.value if hasattr(metadata.data, "value") else metadata.data)
+    if points == 0 or encoding == "ascii":
+        return
+    expected = points * itemsize
+    if encoding == "binary":
+        if expected > payload_bytes:
+            raise ValueError("%s: PCD binary payload has %d bytes, needs %d (size mismatch)"
+                             % (src, payload_bytes, expected))
+        return
+    if payload_bytes < 8:
+        raise ValueError("%s: PCD binary_compressed payload is missing its 8-byte size header"
+                         % src)
+    compressed_size, uncompressed_size = struct.unpack_from("<II", data, header_end)
+    if compressed_size > payload_bytes - 8:
+        raise ValueError("%s: PCD compressed payload declares %d bytes, only %d remain"
+                         % (src, compressed_size, payload_bytes - 8))
+    if uncompressed_size != expected:
+        raise ValueError("%s: PCD uncompressed size %d != %d (points x itemsize)"
+                         % (src, uncompressed_size, expected))
+    if uncompressed_size > MAX_DECODED_BYTES:
+        raise ValueError("%s: PCD decoded payload %d bytes over the %d-byte cap "
+                         "(meshio_opt.MAX_DECODED_BYTES)"
+                         % (src, uncompressed_size, MAX_DECODED_BYTES))
+
+
 def read_pcd(path: str):
     """Read a PCD point cloud -> ``(P, attrs)``.
 
@@ -645,17 +740,20 @@ def read_pcd(path: str):
 
     Raises ``FileNotFoundError`` if the path is missing, ``RuntimeError`` if pypcd4
     is not installed, and ``ValueError`` (naming the path) on a broken file, a point
-    count over ``MAX_POINTS``, or a cloud lacking x/y/z fields.
+    count over ``MAX_POINTS``, a decoded payload over ``MAX_DECODED_BYTES``, or a
+    cloud lacking x/y/z fields.  PCD headers are checked before pypcd4 allocates;
+    ``MAX_DECODED_BYTES`` is 4 GiB so the documented 2e8-point xyz float32 payload
+    remains admissible while compressed hostile inputs remain bounded.
     """
     src = str(path)
-    _stat_or_raise(src)
+    data = _read_pcd_bytes(src)
     _need("pypcd4", "read_pcd", "pypcd4")
     from pypcd4 import PointCloud
 
+    metadata, header_end = _pcd_metadata(data, src)
+    _check_pcd_header(data, src, metadata, header_end)
     try:
-        pc = PointCloud.from_path(src)
-    except (ValueError, FileNotFoundError, RuntimeError):
-        raise
+        pc = PointCloud.from_fileobj(io.BytesIO(data))
     except Exception as e:
         raise ValueError("%s: not a valid PCD file (%s: %s)"
                          % (src, type(e).__name__, e)) from None

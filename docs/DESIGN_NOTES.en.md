@@ -1837,12 +1837,12 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `fullseye/mcp/opworker.py`
 
-- **L240** _(ja)_ — ★2026-11-22(独立レビュー): 生の UTF-8 長さでは NUL など JSON で増える文字を数えられなかった。
-- **L571** _(ja)_ — ★2026-11-15(外部レビュー、Codex): 見張りと囲いを op が返った所で止めていて、結果を数える・JSON にする・ 送る間は上限の外だった(8 MB の NUL の文字列が、JSON で 48 MB になる)。送り終えるまで掛けたままにする。
-- **L575** _(ja)_ — ★2026-11-15(独立レビュー): 結果を .npy に書き出して親が全部読んでから断っていた。書かずに断る。
-- **L580** _(ja)_ — ★2026-11-22(独立レビュー 2 回目): 共有された list の木は、送る JSON では同じ値を 毎回展開する。上界の計数自体が返事の上限を超えた所で止まるようにする。
-- **L584** _(ja)_ — ★2026-11-22(独立レビュー): json.dumps が GIL を持つ間は見張りが回らない。応答の JSON バイト数の上界が枠を超える時は、大きな写しを作る前に output_limit で断る。
-- **L655** _(ja)_ — ★2026-11-15(外部レビュー、Codex): 子へ親の sys.path を全部渡し、子は ``-I`` 無しで起動していた。``python -m`` は cwd を sys.path に置くので、起動したフォルダ(信頼しない repo など)の ``scipy.py`` が、囲いを掛ける前に 子で import された(手元で再現)。子は ``-I``(PYTHONPATH・ユーザの site・cwd を読まない)で起動し、 sys.path には Python の本体・site-packages・fullseye の置き場所の中の場所だけを渡す。
+- **L253** _(ja)_ — ★2026-11-22(独立レビュー): 生の UTF-8 長さでは NUL など JSON で増える文字を数えられなかった。
+- **L584** _(ja)_ — ★2026-11-15(外部レビュー、Codex): 見張りと囲いを op が返った所で止めていて、結果を数える・JSON にする・ 送る間は上限の外だった(8 MB の NUL の文字列が、JSON で 48 MB になる)。送り終えるまで掛けたままにする。
+- **L588** _(ja)_ — ★2026-11-15(独立レビュー): 結果を .npy に書き出して親が全部読んでから断っていた。書かずに断る。
+- **L593** _(ja)_ — ★2026-11-22(独立レビュー 2 回目): 共有された list の木は、送る JSON では同じ値を 毎回展開する。上界の計数自体が返事の上限を超えた所で止まるようにする。
+- **L597** _(ja)_ — ★2026-11-22(独立レビュー): json.dumps が GIL を持つ間は見張りが回らない。応答の JSON バイト数の上界が枠を超える時は、大きな写しを作る前に output_limit で断る。
+- **L668** _(ja)_ — ★2026-11-15(外部レビュー、Codex): 子へ親の sys.path を全部渡し、子は ``-I`` 無しで起動していた。``python -m`` は cwd を sys.path に置くので、起動したフォルダ(信頼しない repo など)の ``scipy.py`` が、囲いを掛ける前に 子で import された(手元で再現)。子は ``-I``(PYTHONPATH・ユーザの site・cwd を読まない)で起動し、 sys.path には Python の本体・site-packages・fullseye の置き場所の中の場所だけを渡す。
 
 ## `fullseye/mcp/server.py`
 
@@ -2159,7 +2159,7 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `meshio_opt.py`
 
-- **L566** — ONCE from all three. ★ Per-channel, a 16-bit orange scene whose blue stays <= 255 (in 16-bit units) had blue divided by 255 -> 0.78 instead of 0.003.
+- **L583** — ONCE from all three. ★ Per-channel, a 16-bit orange scene whose blue stays <= 255 (in 16-bit units) had blue divided by 255 -> 0.78 instead of 0.003.
 
 ## `metrics3d.py`
 
@@ -2171,7 +2171,7 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `motionio.py`
 
-- **L150** _(ja)_ — ★ 値域(ptp)最大の単調列を時刻にすると、左→右に掃く縁の x(0..239 px)が 秒単位の t(0..0.1)に勝って x と t が入れ替わった(2026-10-07)。 x・y は画素座標なので整数値。時刻は「整数でない単調列」を優先し、 決まらなければ推測せず拒否する(見出しを付ければ名前で読める)。
+- **L180** _(ja)_ — ★ 値域(ptp)最大の単調列を時刻にすると、左→右に掃く縁の x(0..239 px)が 秒単位の t(0..0.1)に勝って x と t が入れ替わった(2026-10-07)。 x・y は画素座標なので整数値。時刻は「整数でない単調列」を優先し、 決まらなければ推測せず拒否する(見出しを付ければ名前で読める)。
 
 ## `multivar.py`
 

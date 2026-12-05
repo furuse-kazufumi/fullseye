@@ -7,6 +7,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
+- FI5 file I/O を fail-closed に強化しました。体積 shape の正確な積算と NPZ の dtype/itemsize 検査、PCD の `MAX_PCD_COUNT` / `MAX_DECODED_BYTES`、厳密な glTF base64、BVH の未知 CHANNELS 名と順運動学の非有限値、NPY sidecar の型検査を追加しました。新たに complex128 の上限近くの NPZ、未知の CHANNELS 名、4 GiB 超の PCD decoded payload を拒否します。
 - Ordinary file writers accept user-selected symlink/reparse-point ancestors; archive extraction alone canonicalizes its destination and still fails closed on unsafe archive paths and links. NIfTI affines, glTF scene/buffer references, and CSV multiline cells remain fail-closed or lossless as appropriate.
 - Archive extraction validates canonical staged member paths immediately before writing, while accepting a symlink/reparse-point parent chosen for the destination. NIfTI metadata records whether the selected affine came from sform, qform, or pixdim.
 

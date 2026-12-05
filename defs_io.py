@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import io
 import json
 import math
 import os
@@ -372,7 +373,8 @@ def find_file(name: str, search_dirs) -> str:
 
 def resolve_sidecar(ref, base_dir: str, where: str = "$") -> np.ndarray:
     """``{"$array": "x.npy", "sha256": "…"}`` を読む。定義ファイルの場所の内側にあること・SHA-256 が
-    合うことを確かめ(合わなければ DefinitionError)、``np.load(allow_pickle=False)`` で読む。"""
+    合うことを確かめ(合わなければ DefinitionError)、NPY の bytes を一度だけ
+    ``np.load(allow_pickle=False)`` で読む。NPZ や壊れたファイルは受けない。"""
     if not (isinstance(ref, dict) and isinstance(ref.get("$array"), str) and isinstance(ref.get("sha256"), str)):
         raise DefinitionError("%s: an array reference needs {\"$array\": name, \"sha256\": hex}" % where)
     base = os.path.realpath(base_dir)
@@ -382,11 +384,23 @@ def resolve_sidecar(ref, base_dir: str, where: str = "$") -> np.ndarray:
     if not os.path.isfile(p):
         raise DefinitionError("%s: array file %r is missing" % (where, ref["$array"]))
     with open(p, "rb") as fh:
-        h = hashlib.sha256(fh.read()).hexdigest()
+        data = fh.read()
+    h = hashlib.sha256(data).hexdigest()
     if h != ref["sha256"].lower():
         raise DefinitionError("%s: array file %r does not match its sha256 (changed after the definition was saved)"
                               % (where, ref["$array"]))
-    return np.load(p, allow_pickle=False)
+    if not data.startswith(b"\x93NUMPY"):
+        raise DefinitionError("%s: array file %r is not an NPY file" % (where, ref["$array"]))
+    try:
+        arr = np.load(io.BytesIO(data), allow_pickle=False)
+    except (ValueError, OSError, EOFError) as e:
+        raise DefinitionError("%s: array file %r is not a valid NPY array (%s: %s)"
+                              % (where, ref["$array"], type(e).__name__, e)) from e
+    if not isinstance(arr, np.ndarray):
+        arr.close()
+        raise DefinitionError("%s: array file %r is not an NPY ndarray (got %s)"
+                              % (where, ref["$array"], type(arr).__name__))
+    return arr
 
 
 def read_def(path: str, kind: str | None = None, search_dirs=None):

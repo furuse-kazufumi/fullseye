@@ -38,7 +38,9 @@ def _rot(axis: str, deg: float) -> np.ndarray:
         return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
     if axis == "Y":
         return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
-    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    if axis == "Z":
+        return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    raise ValueError("read_bvh: unknown rotation axis %r" % axis)
 
 
 def read_bvh(path) -> dict:
@@ -50,7 +52,9 @@ def read_bvh(path) -> dict:
         ``motion`` (T, C) の生の値。
 
     Raises:
-        ValueError: HIERARCHY / MOTION が無い、括弧の対応が崩れている、コマの値の数が CHANNELS の合計と違う。
+        ValueError: HIERARCHY / MOTION が無い、括弧の対応が崩れている、未知の
+        CHANNELS 名がある、コマの値の数が CHANNELS の合計と違う、または順運動学の
+        結果が有限でない。
     """
     with open(os.fspath(path), "r", encoding="utf-8", errors="replace") as f:
         text = f.read()
@@ -58,18 +62,18 @@ def read_bvh(path) -> dict:
     if "HIERARCHY" not in head or not sep:
         raise ValueError("read_bvh: HIERARCHY と MOTION の両方が要る")
     tok = head.split()
-    names, parents, offsets, channels = [], [], [], []
+    names, parents, offsets, channels, channel_specs = [], [], [], [], []
     stack: list[int] = []
     i = tok.index("HIERARCHY") + 1
     while i < len(tok):
         t = tok[i]
         if t in ("ROOT", "JOINT"):
             names.append(tok[i + 1]); parents.append(stack[-1] if stack else -1)
-            offsets.append(np.zeros(3)); channels.append([])
+            offsets.append(np.zeros(3)); channels.append([]); channel_specs.append([])
             i += 2
         elif t == "End":                                             # End Site
             names.append(names[stack[-1]] + "_end"); parents.append(stack[-1])
-            offsets.append(np.zeros(3)); channels.append([])
+            offsets.append(np.zeros(3)); channels.append([]); channel_specs.append([])
             i += 2
         elif t == "{":
             stack.append(len(names) - 1); i += 1
@@ -81,7 +85,30 @@ def read_bvh(path) -> dict:
             offsets[stack[-1]] = np.array([float(v) for v in tok[i + 1:i + 4]])   # 開いている節(End Site も)
             i += 4
         elif t == "CHANNELS":
-            n = int(tok[i + 1]); channels[stack[-1]] = tok[i + 2:i + 2 + n]; i += 2 + n
+            joint = names[stack[-1]]
+            try:
+                n = int(tok[i + 1])
+            except (IndexError, TypeError, ValueError):
+                raise ValueError("read_bvh: joint %r has an invalid CHANNELS count %r"
+                                 % (joint, tok[i + 1] if i + 1 < len(tok) else None)) from None
+            if n < 0:
+                raise ValueError("read_bvh: joint %r has a negative CHANNELS count %d" % (joint, n))
+            written = tok[i + 2:i + 2 + n]
+            if len(written) != n:
+                raise ValueError("read_bvh: joint %r declares %d CHANNELS but only %d names remain"
+                                 % (joint, n, len(written)))
+            specs = []
+            for name in written:
+                lower = name.lower()
+                if lower not in {"xposition", "yposition", "zposition",
+                                 "xrotation", "yrotation", "zrotation"}:
+                    raise ValueError("read_bvh: joint %r has unknown CHANNELS name %r"
+                                     % (joint, name))
+                kind = "position" if lower.endswith("position") else "rotation"
+                specs.append((kind, lower[0].upper()))
+            channels[stack[-1]] = written
+            channel_specs[stack[-1]] = specs
+            i += 2 + n
         else:
             i += 1
     if stack:
@@ -108,25 +135,28 @@ def read_bvh(path) -> dict:
     if not np.isfinite(off).all():
         raise ValueError("read_bvh: offsets must be finite")
     pos = np.zeros((n_frames, J, 3))
-    for fr in range(n_frames):
-        c = 0
-        R_w = [None] * J
-        for j in range(J):
-            R = np.eye(3)
-            tr = off[j].copy()
-            for ch in channels[j]:
-                v = M[fr, c]; c += 1
-                if ch.endswith("position"):                         # 平行移動 = OFFSET + 値(根の位置もこれ)
-                    tr["XYZ".index(ch[0])] += v
-                elif ch.endswith("rotation"):
-                    R = R @ _rot(ch[0], v)
-            p = parents[j]
-            if p < 0:
-                R_w[j] = R
-                pos[fr, j] = tr
-            else:
-                R_w[j] = R_w[p] @ R
-                pos[fr, j] = pos[fr, p] + R_w[p] @ tr
+    with np.errstate(over="ignore", invalid="ignore"):
+        for fr in range(n_frames):
+            c = 0
+            R_w = [None] * J
+            for j in range(J):
+                R = np.eye(3)
+                tr = off[j].copy()
+                for kind, axis in channel_specs[j]:
+                    v = M[fr, c]; c += 1
+                    if kind == "position":                         # 平行移動 = OFFSET + 値(根の位置もこれ)
+                        tr["XYZ".index(axis)] += v
+                    else:
+                        R = R @ _rot(axis, v)
+                p = parents[j]
+                if p < 0:
+                    R_w[j] = R
+                    pos[fr, j] = tr
+                else:
+                    R_w[j] = R_w[p] @ R
+                    pos[fr, j] = pos[fr, p] + R_w[p] @ tr
+    if not np.isfinite(pos).all():
+        raise ValueError("read_bvh: joint positions must be finite (forward kinematics overflowed)")
     return {"names": names, "parents": np.array(parents), "offsets": off, "positions": pos,
             "frame_time": frame_time, "channels": channels, "motion": M}
 
