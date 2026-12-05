@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
+- GPU の joint bilateral を 1〜3 px の小画像でも CPU の reflect 境界と一致させ、2D/3D の空の常駐 pipeline を恒等写像として扱う。
+
 - GPU の volume median・境界規約と単発 apply の volume/NCC backend 接続を修正しました。
 - GPU の二値境界を float64 正本へ戻し、レンズ一括処理の面姿勢を案ごとに保持するようにしました。
 - 小さい偏光 mosaic の境界処理と、不正な空き VRAM 閾値の既定値 fallback を修正しました。

@@ -19,6 +19,7 @@ core 意味論(ops.py):
 from __future__ import annotations
 
 import numpy as np
+from accel_reflect import sym_idx as _sym_idx
 
 try:
     import torch
@@ -45,7 +46,7 @@ def _gauss_kernel(sigma, device):
     return k / k.sum()
 
 
-def _sym_idx(n, r, device):
+def _sym_idx_legacy(n, r, device):
     """symmetric(半標本)反射 gather index。scipy.ndimage 既定 mode='reflect'(端複製)を
     torch で再現。torch の 'reflect' は端非複製の鏡映で別物。r>n でも周期 2n で正しく折る。"""
     j = torch.arange(-r, n + r, device=device)
@@ -229,6 +230,10 @@ def run_batch_vol(name, vols, a=0.5, b=0.4, device="cpu"):
 def run_pipeline_vol(steps, vols, device="cpu"):
     """volume 版の常駐パイプライン。steps=[(vol_accel名,a,b),...]。転送1回で 3D op 連鎖。"""
     steps = list(steps)
+    if not vols:
+        return []
+    if not steps:
+        return list(vols)
     t = None
     for i, (name, a, b) in enumerate(steps):
         if VOL_ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:

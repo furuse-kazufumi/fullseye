@@ -24,6 +24,7 @@ import argparse
 import os
 
 import numpy as np
+from accel_reflect import sym_idx as _sym_idx
 
 try:
     import torch
@@ -73,7 +74,7 @@ def _sep_conv(t, k):
     return F.conv2d(_pad_sym(t, r, 2), k.view(1, 1, -1, 1))
 
 
-def _sym_idx(n, r, device):
+def _sym_idx_legacy(n, r, device):
     """symmetric(半標本)反射の gather index。scipy.ndimage の既定 mode='reflect'
     (= numpy 'symmetric'、端サンプルを複製 (d c b a | a b c d))を torch で再現する。
     torch の F.pad 'reflect' は端非複製の鏡映(numpy 'reflect' = scipy 'mirror')で別物。
@@ -1416,6 +1417,10 @@ def run_pipeline(steps, imgs, device="cpu"):
     ``pipeline_parity``); the only difference is border conventions (reflect/pool).
     """
     steps = list(steps)
+    if not imgs:
+        return []
+    if not steps:
+        return list(imgs)
     t = None
     for i, (name, a, b) in enumerate(steps):
         if ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:
