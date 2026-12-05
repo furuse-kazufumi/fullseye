@@ -94,3 +94,28 @@ def test_rank_deficient_fundamental_and_essential_inputs_fail_closed():
     ):
         with pytest.raises(ValueError, match="degenerate"):
             fn()
+
+
+def test_coplanar_correspondences_fail_closed_at_all_eight_point_entries():
+    """平面ホモグラフィ対応では八点法の F/E は一意に定まらない。
+
+    Planar homography matches do not define a unique eight-point F or E.
+    """
+    rng = np.random.default_rng(6)
+    K = camera.intrinsic_matrix(700.0, 710.0, 320.0, 240.0)
+    X = rng.normal(size=(40, 3))
+    X[:, 2] = 6.0
+    R = camera.rodrigues([0.1, -0.2, 0.05])
+    t = np.array([0.6, -0.1, 0.2])
+    uv1, _ = camera.project_points(X, K)
+    uv2, _ = camera.project_points(X, K, R, t)
+
+    entries = (
+        lambda: camera.fundamental_matrix(uv1, uv2),
+        lambda: camera.essential_matrix(uv1, uv2, K),
+        lambda: twoview.fundamental_8point(uv1, uv2),
+        lambda: twoview.essential_8point(uv1, uv2, K),
+    )
+    for entry in entries:
+        with pytest.raises(ValueError, match=r"degenerate|rank < 8"):
+            entry()

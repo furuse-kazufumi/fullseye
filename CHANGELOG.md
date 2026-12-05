@@ -6,6 +6,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
 ## 1.2.4 — (未定)
+- camera と twoview の 8 点法は rank < 8 の対応点を共通に退化入力として拒否し、平面ホモグラフィ対応から任意の F/E を返さないようにした。
 - `crlb_gaussian` は座標単位に依存しない列正規化で rank と共分散を計算するようになり、観測可能な大きな単位の入力では有限の標準偏差を返します。観測不能な入力は引き続き fail-closed で断ります。
 - 剛体でない行列を姿勢・回転の入口で断り、`pose_invert` の一般行列フォールバックを外しました。`transforms.hom_mat3d_to_pose` も HALCON と違い非剛体を断り、校正 LM の rank 判定は座標単位に依存しない列正規化を使います。
 
