@@ -35,6 +35,7 @@ import threading
 import time
 import types
 import weakref
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Sequence
 
@@ -1627,6 +1628,106 @@ QT_PROGRAM_REFUSED = ("line %d: not run: this program imports Qt directly, and Q
                       "Program (use the Python Editor window, or run it outside Studio)")
 
 
+def _is_refused_gui_module(name) -> bool:
+    """Return whether *name* is a GUI module hidden from a worker program; 作業側で隠す名前を判定する。"""
+    if type(name) is not str:
+        return False
+    if name.split(".")[0] in GUI_TOOLKIT_MODULES:
+        return True
+    if name.startswith("matplotlib.backends.backend_"):
+        tail = name[len("matplotlib.backends.backend_"):].lower()
+        return any(word in tail for word in _MPL_GUI_BACKEND_WORDS)
+    return False
+
+
+class _RestrictedModules(Mapping):
+    """Read-only worker view of ``sys.modules``; GUI entries fail closed. / 作業側の読み取り専用写像。"""
+
+    __slots__ = ("_real", "_sys_proxy")
+
+    def __init__(self, real):
+        object.__setattr__(self, "_real", real)
+        object.__setattr__(self, "_sys_proxy", None)
+
+    def __getattribute__(self, name):
+        if name in {"_real", "_sys_proxy"}:
+            raise AttributeError(name)
+        return object.__getattribute__(self, name)
+
+    def _real_modules(self):
+        return object.__getattribute__(self, "_real")
+
+    def _proxy(self):
+        return object.__getattribute__(self, "_sys_proxy")
+
+    def _check(self, key):
+        if _is_refused_gui_module(key):
+            raise ImportError(GUI_IMPORT_REFUSED % key)
+
+    def __getitem__(self, key):
+        self._check(key)
+        if key == "sys" and self._proxy() is not None:
+            return self._proxy()
+        return self._real_modules()[key]
+
+    def get(self, key, default=None):
+        """Look up an ordinary module, but reject GUI names instead of returning a live GUI module."""
+        self._check(key)
+        if key == "sys" and self._proxy() is not None:
+            return self._proxy()
+        return self._real_modules().get(key, default)
+
+    def __iter__(self):
+        return (key for key in self._real_modules() if not _is_refused_gui_module(key))
+
+    def __len__(self):
+        return sum(1 for key in self._real_modules() if not _is_refused_gui_module(key))
+
+    def __contains__(self, key):
+        return not _is_refused_gui_module(key) and key in self._real_modules()
+
+
+class _RestrictedSys:
+    """Proxy for ``sys`` that cannot expose the real module table to a worker program. / 作業側の sys 代理。"""
+
+    __slots__ = ("_real", "_modules", "_snapshot")
+
+    def __init__(self):
+        real = sys
+        modules = _RestrictedModules(real.modules)
+        object.__setattr__(self, "_real", real)
+        object.__setattr__(self, "_modules", modules)
+        object.__setattr__(self, "_snapshot", dict(vars(real)))
+        object.__setattr__(modules, "_sys_proxy", self)
+
+    def __getattribute__(self, name):
+        if name in {"_real", "_modules", "_snapshot"}:
+            raise AttributeError(name)
+        if name == "modules":
+            return object.__getattribute__(self, "_modules")
+        if name == "__dict__":
+            view = dict(object.__getattribute__(self, "_snapshot"))
+            view["modules"] = object.__getattribute__(self, "_modules")
+            return view
+        real = object.__getattribute__(self, "_real")
+        return getattr(real, name)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("the worker sys proxy is read-only")
+
+    def __dir__(self):
+        return sorted(set(object.__getattribute__(self, "_snapshot")) | {"modules"})
+
+
+def _restore_sys_views(namespace: dict) -> None:
+    """Replace worker-only ``sys`` views after a completed run; 終了後は本物の名前空間へ戻す。"""
+    for name, value in list(namespace.items()):
+        if type(value) is _RestrictedSys:
+            namespace[name] = sys
+        elif type(value) is _RestrictedModules:
+            namespace[name] = sys.modules
+
+
 def _figure_to_array(fig):
     """matplotlib の図を画像の配列(H×W×3、0..1 の float)にする(Agg で描く。窓は作らない)。"""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -1651,7 +1752,8 @@ class _ImportGuard:
     * **プログラムの作業スレッド**からの GUI の部品(:data:`GUI_TOOLKIT_MODULES`、matplotlib の窓を出す backend)の
       import を ``ImportError`` で断る。``import`` 文(相対 import も: ``__package__`` / ``__spec__`` / ``__name__``
       から絶対の名前にして調べる)・``__import__``・``importlib.import_module``・``importlib.__import__``・``exec``
-      した文字列の中の import、ライブラリ(matplotlib)の中からの import を拾う。``sys.modules`` から直接引く道と、
+      した文字列の中の import、ライブラリ(matplotlib)の中からの import を拾う。作業スレッドへ渡す ``sys`` は
+      ``sys.modules`` の読み取り専用代理で、GUI の entry を隠し、直接の参照も ``ImportError`` で断る。
       プログラムが起こした別のスレッドは拾えない(既知の制約)。他のスレッド(Studio の GUI)の import は通す。
     * matplotlib は Agg(窓を出さない)で動かし、``plt.show()`` は今の図を画像の欄へ出す。
 
@@ -1682,18 +1784,12 @@ class _ImportGuard:
         self.mpl_env = None
         self.shown_figures = 0
         self.detached_figures = 0                    # pyplot の一覧から外した、窓を出す backend の図の数
+        self.sys_proxy = None                        # worker-only sys view; never installed process-wide
 
     # ---- 断る名前 ----
     @staticmethod
     def refused(name) -> bool:
-        if type(name) is not str:
-            return False
-        if name.split(".")[0] in GUI_TOOLKIT_MODULES:
-            return True
-        if name.startswith("matplotlib.backends.backend_"):
-            tail = name[len("matplotlib.backends.backend_"):].lower()
-            return any(w in tail for w in _MPL_GUI_BACKEND_WORDS)
-        return False
+        return _is_refused_gui_module(name)
 
     def _check(self, name):
         if self.refused(name):
@@ -1776,6 +1872,11 @@ class _ImportGuard:
         self.orig_import = builtins.__import__
         self.orig_import_module = importlib.import_module
         self.orig_importlib_import = importlib.__import__
+        self.sys_proxy = _RestrictedSys()
+
+        def restricted_result(mod, mine):
+            # ``import sys`` must not put the process-global module in the worker namespace.
+            return self.sys_proxy if mine and mod is sys else mod
 
         def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
             mine = threading.get_ident() in guard.recs
@@ -1784,7 +1885,7 @@ class _ImportGuard:
             mod = (guard.orig_import or _REAL_IMPORTS[0])(name, globals, locals, fromlist, level)
             if mine:
                 guard._after_import()
-            return mod
+            return restricted_result(mod, mine)
 
         def guarded_importlib_import(name, globals=None, locals=None, fromlist=(), level=0):
             mine = threading.get_ident() in guard.recs
@@ -1793,7 +1894,7 @@ class _ImportGuard:
             mod = (guard.orig_importlib_import or _REAL_IMPORTS[2])(name, globals, locals, fromlist, level)
             if mine:
                 guard._after_import()
-            return mod
+            return restricted_result(mod, mine)
 
         def guarded_import_module(name, package=None):
             mine = threading.get_ident() in guard.recs
@@ -1805,7 +1906,7 @@ class _ImportGuard:
             mod = (guard.orig_import_module or _REAL_IMPORTS[1])(name, package)
             if mine:
                 guard._after_import()
-            return mod
+            return restricted_result(mod, mine)
 
         builtins.__import__ = guarded_import
         importlib.import_module = guarded_import_module
@@ -1871,6 +1972,7 @@ class _ImportGuard:
             os.environ.pop("MPLBACKEND", None)
         else:
             os.environ["MPLBACKEND"] = self.mpl_env
+        self.sys_proxy = None
 
     # ---- matplotlib の show ----
     def _after_import(self):
@@ -2398,6 +2500,8 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
                 ns.pop("print", None)
             else:
                 ns["print"] = prev_print
+    if not run.abandoned:
+        _restore_sys_views(ns)
     if run.refused is not None:
         return {"value": None, "stdout": "", "calls": [], "error": run.refused, "notes": [], "shown": None}
     if run.abandoned:
@@ -2800,6 +2904,8 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
     run = _guarded_user_call(guarded, text, recorder=rec, outcome=outcome, time_limit_s=time_limit_s,
                              slack_s=0.0 if release else _WATCHDOG_DEBUG_SLACK_S, stop_event=stop_event,
                              clock=clock, user_dirs=user_dirs)
+    if not run.abandoned:
+        _restore_sys_views(ns)
     if run.refused is not None:                      # 上で確かめた後に、残した実行・残ったスレッドが増えていた
         return refuse((run.refused, run.refused_line))
     abandoned, deadline = run.abandoned, outcome.get("deadline")
