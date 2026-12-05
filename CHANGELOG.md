@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.4 — (未定)
 
 - file I/O の glTF byteStride と event 列を fail-closed に検証し、破損入力による静かな変換や過大確保を拒否します。
+- binary STL exports now reject finite coordinates or normals outside float32 range, and pipeline JSON loading rejects duplicate keys through the bounded strict JSON gate.
 
 ## 1.2.2 — 2026-12-05
 

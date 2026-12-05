@@ -615,7 +615,8 @@ def mesh_write_stl(mesh, *, binary):
             lines += ["    endloop", "  endfacet"]
         return "\n".join(lines + ["endsolid fullseye", ""])
     rec = np.zeros(len(faces), _mesh._STL_DTYPE)
-    rec["normal"], rec["v"] = normals.astype("<f4"), triangles.astype("<f4")
+    rec["normal"] = _mesh._stl_float32(normals, "normals", "mesh_write_stl")
+    rec["v"] = _mesh._stl_float32(triangles, "coordinates", "mesh_write_stl")
     header = b"Fullseye binary STL".ljust(80, b"\0")
     return header + struct.pack("<I", len(faces)) + rec.tobytes()
 

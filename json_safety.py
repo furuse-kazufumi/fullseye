@@ -15,6 +15,7 @@ __all__ = ["MAX_JSON_DEPTH", "reject_duplicate_keys"]
 #: 配列と辞書を合わせた JSON の入れ子の上限。MCP・定義ファイル・パラメータ束で共有する。
 #: Maximum combined array/object nesting, shared by MCP, definitions, and parameter bundles.
 MAX_JSON_DEPTH = 64
+MAX_JSON_BYTES = 2 * 1024 * 1024
 
 
 def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -50,7 +51,13 @@ def _check_json_depth(body: str | bytes, *, max_depth: int = MAX_JSON_DEPTH, lab
 
 def _loads_limited(body: str | bytes, *, max_depth: int = MAX_JSON_DEPTH, label: str = "JSON", **kwargs: Any):
     """深さを先に検査する。Validate depth before parsing and hide raw ``RecursionError``."""
+    raw = body.encode("utf-8") if isinstance(body, str) else body
+    if len(raw) > MAX_JSON_BYTES:
+        raise ValueError("%s is %d bytes; limit is %d bytes" % (label, len(raw), MAX_JSON_BYTES))
     _check_json_depth(body, max_depth=max_depth, label=label)
+    kwargs.setdefault("parse_constant", lambda value: (_ for _ in ()).throw(
+        ValueError("JSON constant %s is not allowed" % value)))
+    kwargs.setdefault("object_pairs_hook", reject_duplicate_keys)
     try:
         return json.loads(body, **kwargs)
     except RecursionError as exc:
