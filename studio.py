@@ -563,6 +563,7 @@ KNOB_DEBOUNCE_MS = 160            # coalesce knob drags before re-running step_s
 RUN_WORKER_I18N_KEYS = (
     "Run in progress %d/%d stages: %s", "Request stop", "Stop requested",
     "Stop requested (the current stage cannot be interrupted)", "Stopped (%d/%d stages completed)",
+    "A pipeline run is in progress: wait for it or press Request stop",
     "Current settings: unchanged / displayed result: generation %d",
     "Current settings: changed / displayed result: generation %d",
     "The completed result used settings from before the change",
@@ -11202,7 +11203,12 @@ def build_window(model=None, start_mode="pipeline"):
                 return False
         if run_ctl.sync_evaluation or run_ctl.waiting_for_apply:
             if announce:
-                _announce_busy()
+                _pm = getattr(win, "_pymode", None)
+                message = tr("A program is running: stop it first (Ctrl+F2)" if _pm is not None and _pm.active
+                             else "A pipeline run is in progress: wait for it or press Request stop")
+                run_status.setText(message)
+                run_ctl.status_history.append(message)
+                flash(message)
             return False
         return True if action is None else action()
 
@@ -12158,18 +12164,20 @@ def build_window(model=None, start_mode="pipeline"):
         has_sel = 0 <= i < n
         has_res = isinstance(state.get("result"), np.ndarray)
         idle = not run_ctl.running
+        _pm = getattr(win, "_pymode", None)
+        execution_ready = n > 0 or (_pm is not None and _pm.active)
         _set_batch_execute_enabled(idle)
         _enable(has_sel, act_remove, b_rm, act_bypass)
         _enable(has_sel and i > 0, act_up, b_up)
         _enable(has_sel and i < n - 1, act_down, b_dn)
         _enable(has_res, act_save_res, b_save, act_3d, b_3d)
         _enable(n > 0, act_export, b_export, act_save_pipe, b_savep, act_clear)
-        _enable(n > 0 and idle, act_step, b_step, act_reset, b_reset)
-        _enable(n > 0 and idle, act_runall, b_runall)
+        _enable(execution_ready and idle, act_step, b_step, act_dbg_step)
+        _enable(n > 0 and idle, act_reset, b_reset, act_dbg_reset)
+        _enable(execution_ready and idle, act_runall, b_runall, act_dbg_run)
         # Debugger shortcuts remain useful in Python mode and on an empty
         # pipeline; the pipeline toolbar/menu still requires a selected stage.
         # デバッガーの操作は Python モード・段 0 個でも有効にし、帯の操作は従来どおり段を要求する。
-        _enable(idle, act_dbg_run, act_dbg_step, act_dbg_reset)
         _enable(idle and state.get("run_once_available", False), b_run_once)
         _enable(idle, run_current, b_percep, c_run, c_cont, c_step, act_run_sel, act_batch)
 
@@ -12400,6 +12408,17 @@ def build_window(model=None, start_mode="pipeline"):
     win._sync_undo_actions = _sync_undo_actions
     win._push_undo = push_undo
 
+    def _update_next_stage_hint(*_args):
+        """Show the knob values that the next pipeline insertion will use."""
+        if not model.stages or getattr(getattr(win, "_pymode", None), "active", False):
+            return
+        op_hint.setText(tr("Next stage values: a=%s, b=%s") %
+                        (repr(float(op_a_spin.value())), repr(float(op_b_spin.value()))))
+        op_hint.show()
+
+    op_a_spin.valueChanged.connect(_update_next_stage_hint)
+    op_b_spin.valueChanged.connect(_update_next_stage_hint)
+
     def add_op(item, raise_tab=True):
         """Insert the op of *item* after the insertion point. ``raise_tab=False`` (Enter in the search box)
         leaves the tabs as they are — see ``_show_pipeline_tab_once``. True when a stage (or, with unapplied
@@ -12418,6 +12437,21 @@ def build_window(model=None, start_mode="pipeline"):
             return False
         a_val, b_val = op_a_spin.value(), op_b_spin.value()
         line = "%s (%r, %r)" % (name, float(a_val), float(b_val))   # repr: full precision
+        _pm = getattr(win, "_pymode", None)
+        if _pm is not None and _pm.active:
+            # Python mode owns the Program text.  Insert an executable assignment instead
+            # of a HDevelop stage, so F5 applies the newly selected operation to ``img``.
+            py_args = [repr(float(a_val))]
+            if param_specs.spec_for(name)["b"].get("kind") != "unused" and not math.isclose(float(b_val), 0.5):
+                py_args.append(repr(float(b_val)))
+            py_line = "img = %s(img, %s)" % (name, ", ".join(py_args))
+            _insert_program_line(py_line, code_edit.textCursor().blockNumber() + 1)
+            _pm.on_text_changed()
+            _pm.check_now()
+            _say = tr("Python mode: write the op as a statement (for example, img = gaussian(img, 0.5)); "
+                      "switch to Pipeline mode to add a stage with +")
+            op_param.setText(_say); op_param_fit.refresh(); flash(_say)
+            return True
         if state.get("code_dirty"):
             # The Program window holds unapplied hand edits: the pipeline and the text
             # are already out of step, so insert the LINE only (at the cursor, HDevelop
@@ -12455,6 +12489,9 @@ def build_window(model=None, start_mode="pipeline"):
         _place_program_cursor(_stage_line(newpos))
         if raise_tab:
             _show_pipeline_tab_once()
+        _update_next_stage_hint()
+        _say = tr("Stage added. Adjust its values in the Pipeline · Parameters panel.")
+        flash(_say)
         return True
 
     def _show_pipeline_tab_once():
@@ -12469,11 +12506,11 @@ def build_window(model=None, start_mode="pipeline"):
             return
         state["pipeline_tab_shown"] = True
         try:
-            if dock_pipe in win.tabifiedDockWidgets(dock_ops) and dock_pipe.visibleRegion().isEmpty():
-                dock_pipe.raise_()
-                _fw = win.focusWidget()
-                if _fw is not None and (_fw is dock_ops or dock_ops.isAncestorOf(_fw)):
-                    stage_list.setFocus(QtCore.Qt.OtherFocusReason)
+            dock_pipe.show()
+            dock_pipe.raise_()
+            _fw = win.focusWidget()
+            if _fw is not None and (_fw is dock_ops or dock_ops.isAncestorOf(_fw)):
+                stage_list.setFocus(QtCore.Qt.OtherFocusReason)
         except Exception as exc:                            # noqa: BLE001 -- 入口のために段の追加を落とさない
             _log_soft_failure("could not bring the pipeline tab forward", exc)
 
@@ -12591,6 +12628,7 @@ def build_window(model=None, start_mode="pipeline"):
     win._op_buttons = {"insert": b_insert, "run_once": b_run_once, "help": b_help}
     win._op_list = op_list            # exposed for tests (verify the general tier is read-only)
     win._op_param = op_param          # the line above the + button (signature / why an op was not added)
+    win._op_hint = op_hint             # next-stage values / first insertion guidance
 
     class _OpTipFilter(QtCore.QObject):
         """Hovering an op row shows that op's own one-sentence description (first sentence of its help page in the
@@ -14923,9 +14961,12 @@ def build_window(model=None, start_mode="pipeline"):
     # ONE handler each for Reset / Step / Run all — the pipeline-strip buttons, the Run
     # menu actions and the debugger F-keys below all share them (no duplicated lambdas)
     def _do_step():
+        _pm = getattr(win, "_pymode", None)
+        if (_pm is None or not _pm.active) and not model.stages:
+            _say_pipeline_is_empty()
+            return
         if not _run_gate(wait_apply=True):
             return
-        _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # ★2026-11-13 Python のモード: F6 = 1 行実行
             _pm.step(); return
         step_to(min(selected_index() + 1, len(model.stages) - 1))

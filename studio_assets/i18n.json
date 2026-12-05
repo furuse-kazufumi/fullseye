@@ -1,4 +1,36 @@
 {
+  "Python mode: write the op as a statement (for example, img = gaussian(img, 0.5)); switch to Pipeline mode to add a stage with +": {
+    "ja": "Pythonモードでは op を文として書きます（例: img = gaussian(img, 0.5)）。段を + で足すにはパイプラインモードに切り替えてください。",
+    "zh": "Python 模式请将 op 写成语句（例如 img = gaussian(img, 0.5)）；切换到管线模式后才能用 + 添加阶段。",
+    "tw": "Python 模式請將 op 寫成敘述（例如 img = gaussian(img, 0.5)）；切換到管線模式後才能用 + 新增階段。",
+    "ko": "Python 모드에서는 op를 문장으로 작성하세요(예: img = gaussian(img, 0.5)). +로 단계를 추가하려면 파이프라인 모드로 전환하세요.",
+    "de": "Im Python-Modus schreiben Sie den op als Anweisung (z. B. img = gaussian(img, 0.5)); zum Hinzufügen einer Stufe mit + wechseln Sie in den Pipeline-Modus.",
+    "hi": "Python मोड में op को कथन के रूप में लिखें (उदाहरण: img = gaussian(img, 0.5)); + से चरण जोड़ने के लिए Pipeline मोड चुनें।"
+  },
+  "Stage added. Adjust its values in the Pipeline · Parameters panel.": {
+    "ja": "段を追加しました。値は「処理手順と調整」パネルで調整できます。",
+    "zh": "已添加阶段。可在“管线 · 参数”面板中调整其值。",
+    "tw": "已新增階段。可在「管線 · 參數」面板中調整其值。",
+    "ko": "단계를 추가했습니다. 파이프라인 · 매개변수 패널에서 값을 조정할 수 있습니다.",
+    "de": "Stufe hinzugefügt. Passen Sie ihre Werte im Bereich Pipeline · Parameter an.",
+    "hi": "चरण जोड़ा गया। Pipeline · Parameters पैनल में इसके मान समायोजित करें।"
+  },
+  "Next stage values: a=%s, b=%s": {
+    "ja": "次に足す段の値: a=%s, b=%s",
+    "zh": "下一阶段的值：a=%s，b=%s",
+    "tw": "下一階段的值：a=%s，b=%s",
+    "ko": "다음 단계 값: a=%s, b=%s",
+    "de": "Werte der nächsten Stufe: a=%s, b=%s",
+    "hi": "अगले चरण के मान: a=%s, b=%s"
+  },
+  "A pipeline run is in progress: wait for it or press Request stop": {
+    "ja": "パイプラインを実行中です。完了を待つか「停止要求」を押してください",
+    "zh": "管线正在运行：请等待完成或按“请求停止”。",
+    "tw": "管線正在執行：請等待完成或按「要求停止」。",
+    "ko": "파이프라인을 실행 중입니다. 완료를 기다리거나 ‘중지 요청’을 누르세요.",
+    "de": "Eine Pipeline läuft: warten Sie oder drücken Sie Stopp anfordern.",
+    "hi": "पाइपलाइन चल रही है: प्रतीक्षा करें या रोकने का अनुरोध दबाएँ।"
+  },
   "Verify exported Python": {
     "ja": "エクスポートしたPythonを検証", "zh": "验证导出的 Python", "tw": "驗證匯出的 Python",
     "ko": "내보낸 Python 검증", "de": "Exportiertes Python prüfen", "hi": "निर्यातित Python जाँचें"

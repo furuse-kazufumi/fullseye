@@ -151,7 +151,8 @@ def test_every_studio_entry_refuses_overlap_with_active_worker(
         assert len(events) == before
         assert active == 1
         assert max_active == 1
-        assert win._run_ui["status"].text() == "A program is running: stop it first (Ctrl+F2)"
+        assert win._run_ui["status"].text() == (
+            "A pipeline run is in progress: wait for it or press Request stop")
     finally:
         release.set()
         _wait(lambda: not win._run_controller.running)
