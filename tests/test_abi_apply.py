@@ -622,6 +622,16 @@ def test_int_and_float_are_kept_apart_on_the_way_to_python(s):
     assert type(abi_bridge.validate("gauss", '{"sigma": 2.0}')["sigma"]) is float
 
 
+def test_python_route_preserves_gauss_zero_sigma_behavior(s):
+    """The Python contract route keeps sigma=0 as the backend identity operation. / Python 経路の sigma=0 は従来どおり恒等変換。"""
+    image = _gradient()
+    with fslib.profile("reference"):
+        st, outputs, info = s.apply("gauss", [s.image(image)], '{"sigma": 0}', ROUTE_PYTHON)
+        want = fslib.gauss(fslib.FImage(image, value_range=(0.0, 1.0)), 0).pixels
+    assert st == FS_OK and outputs and info.route == b"python", _msg(info)
+    assert np.array_equal(s.pixels(outputs[0]), want)
+
+
 def test_forcing_native_on_a_registry_op_is_unsupported_not_silent(s):
     st, o, i = s.apply("gaussian", [s.image(_checker())], "{}", ROUTE_NATIVE)
     assert st == FS_E_UNSUPPORTED and not o and "gaussian" in _msg(i)

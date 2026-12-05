@@ -116,6 +116,16 @@ def test_gauss_rejects_out_of_domain_sigma_before_backend(monkeypatch):
                 fslib.gauss(img, sigma)
 
 
+def test_gauss_preserves_backend_behavior_outside_the_radius_check():
+    """Only the finite radius limit is new; old backend results remain valid. / 半径の有限値域だけを追加し、従来の backend の結果を保つ。"""
+    pixels = np.array([[1.0, 2.0], [3.0, 4.0]])
+    img = fslib.FImage(pixels, value_range=(0.0, 1.0))
+    with fslib.profile("reference"):
+        for sigma in (0.0, -1.0, float("nan")):
+            got = fslib.gauss(img, sigma)
+            np.testing.assert_array_equal(got.pixels, pixels)
+
+
 # --------------------------------------------------------------------------- #
 # Claim 2: one operator, several backends, selected by profile
 # --------------------------------------------------------------------------- #

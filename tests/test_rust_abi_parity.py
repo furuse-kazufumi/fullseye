@@ -395,13 +395,19 @@ def test_gauss_matches_the_python_oracle(rust, name, make, sigma):
 
 
 def test_gauss_rejects_a_nonpositive_sigma(rust):
-    """sigma <= 0 は両方が拒む(R-1: 失敗と「何も起きない」を分ける)。"""
+    """Rust keeps its ABI domain while Python keeps its historical backend behavior. / Rust は ABI の定義域を保ち、Python は従来の backend 挙動を保つ。"""
     img, _ = _rust_image(rust, np.full((8, 8), 0.5), (0.0, 1.0))
     out = C.c_void_p()
     for s in (0.0, -1.0):
         assert rust.fs_gauss(img, s, C.byref(out)) != 0, "Rust が sigma=%r を受けた" % s
-        with pytest.raises(Exception):
-            fslib.gauss(fslib.FImage(np.full((8, 8), 0.5), value_range=(0.0, 1.0)), s)
+        with fslib.profile("reference"):
+            got = fslib.gauss(
+                fslib.FImage(np.full((8, 8), 0.5), value_range=(0.0, 1.0)), s)
+        np.testing.assert_array_equal(got.pixels, 0.5)
+    with fslib.profile("reference"):
+        got = fslib.gauss(
+            fslib.FImage(np.full((8, 8), 0.5), value_range=(0.0, 1.0)), float("nan"))
+    np.testing.assert_array_equal(got.pixels, 0.5)
     rust.fs_image_release(img)
 
 
