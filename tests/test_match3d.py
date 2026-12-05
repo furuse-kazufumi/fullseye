@@ -827,6 +827,23 @@ def test_refine_lk_lm_reject_bad_init_pos():
             fn(vol, vol, [1.0, 2.0])                               # 2 成分
 
 
+@pytest.mark.parametrize("shape, expected", [
+    ((0, 16, 16), "scene is empty"),
+    ((16, 0, 16), "scene is empty"),
+    ((0, 1, 8), "scene is empty"),
+])
+def test_refinement_empty_volume_names_argument_before_axis_validation(shape, expected):
+    """Empty scene/score volumes report their named argument before axis checks."""
+    empty = np.zeros(shape, dtype=np.float32)
+    template = np.ones((2, 2, 2), dtype=np.float32)
+    assert expected.endswith("is empty")
+    for fn in (X.refine_translation_lk, X.refine_lm):
+        with pytest.raises(ValueError, match=expected):
+            fn(empty, template, [1, 1, 1], iters=1)
+    with pytest.raises(ValueError, match="score is empty"):
+        X.refine_peak_newton(empty, [1, 1, 1], max_iter=1)
+
+
 @skip
 def test_3d_volume_singletons_and_pyramid_levels_fail_closed():
     """3-D operators reject singleton grid axes and impossible pyramid depths."""

@@ -63,7 +63,8 @@ Notes
   (線形ランプで実測 32.0)。真の勾配へ正規化して Δp のスケールを正す。
 - H には微小 Levenberg 正則化を加え、勾配の乏しい平坦テンプレートでの数値破綻を防ぐ。
 
-空の入力(``scene``/``template`` が 0 要素)と、scene の軸長 1 は ValueError。
+空の入力(``scene`` が 0 要素)は ValueError。空の ``template`` も ValueError。
+scene の軸長 1 も ValueError。
 The scene must have at least two samples on every axis because the corner-aligned
 trilinear grid divides by ``D-1``, ``H-1`` and ``W-1``; singleton scene axes are
 rejected instead of leaking a backend division error. Template axes may be 1.

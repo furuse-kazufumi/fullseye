@@ -35,11 +35,14 @@ def _f32_finite(arr, name):
     return a
 
 
-def _require_3d_volume(arr, name, *, min_axis=1):
+def _require_3d_volume(arr, name, *, arg=None, min_axis=1):
     """Validate a volume shape before a backend sees it / backend 前に体積形状を検査する。"""
     a = np.asarray(arr)
     if a.ndim != 3:
         raise ValueError("%s: volume must be a 3-D array (got shape %r)" % (name, a.shape))
+    if arg is not None and a.size == 0:
+        empty_name = arg if arg is not None else "volume"
+        raise ValueError("%s: %s is empty — pass at least one element" % (name, empty_name))
     if any(int(s) < min_axis for s in a.shape):
         raise ValueError(
             "%s: volume axes must be at least %d samples (got shape %r); "
@@ -1375,7 +1378,7 @@ def refine_peak_newton(score, idx, device="cpu", max_iter=12, tol=1e-4):
     a singleton axis is rejected because the normalized trilinear grid divides by
     ``axis_length - 1``.
     """
-    score_a = _require_3d_volume(score, "refine_peak_newton", min_axis=2)
+    score_a = _require_3d_volume(score, "refine_peak_newton", arg="score", min_axis=2)
     vol = torch.as_tensor(score_a.astype(np.float32), device=device)
     D, H, W = vol.shape
     vol_t = vol[None, None]                                   # (1,1,D,H,W)
@@ -1501,13 +1504,14 @@ def refine_translation_lk(scene, template, init_pos, device="cpu", iters=30, tol
       (線形ランプで実測 32.0)。真の勾配へ正規化して Δp のスケールを正す。
     - H には微小 Levenberg 正則化を加え、勾配の乏しい平坦テンプレートでの数値破綻を防ぐ。
 
-    空の入力(``scene``/``template`` が 0 要素)と、scene の軸長 1 は ValueError。
+    空の入力(``scene`` が 0 要素)は ValueError。空の ``template`` も ValueError。
+    scene の軸長 1 も ValueError。
     The scene must have at least two samples on every axis because the corner-aligned
     trilinear grid divides by ``D-1``, ``H-1`` and ``W-1``; singleton scene axes are
     rejected instead of leaking a backend division error. Template axes may be 1.
     """
-    scene_a = _require_3d_volume(scene, "refine_translation_lk", min_axis=2)
-    template_a = _require_3d_volume(template, "refine_translation_lk: template")
+    scene_a = _require_3d_volume(scene, "refine_translation_lk", arg="scene", min_axis=2)
+    template_a = _require_3d_volume(template, "refine_translation_lk", arg="template")
     init_pos = _init_pos3(init_pos, "refine_translation_lk")
     D, H, W = scene_a.shape
     Td, Th, Tw = template_a.shape
@@ -1593,14 +1597,15 @@ def refine_lm(scene, template, init_pos, device="cpu", iters=50,
         gain  : 輝度ゲイン(gain=False なら 1.0)
         cost  : 最終 SSD、rms: 1voxel あたり残差 RMS、iters: 実行反復数
 
-    空の入力(``scene``/``template`` が 0 要素)と、scene の軸長 1 は ValueError。
+    空の入力(``scene`` が 0 要素)は ValueError。空の ``template`` も ValueError。
+    scene の軸長 1 も ValueError。
     The scene must have at least two samples on every axis because the normalized
     sampling grid divides by ``D-1``, ``H-1`` and ``W-1``; singleton scene axes are
     rejected with a clear ValueError rather than a backend ``ZeroDivisionError``.
     Template axes may be 1 because only the scene is normalized.
     """
-    scene_a = _require_3d_volume(scene, "refine_lm", min_axis=2)
-    template_a = _require_3d_volume(template, "refine_lm: template")
+    scene_a = _require_3d_volume(scene, "refine_lm", arg="scene", min_axis=2)
+    template_a = _require_3d_volume(template, "refine_lm", arg="template")
     init_pos = _init_pos3(init_pos, "refine_lm")
     dev = device
     sc = torch.as_tensor(scene_a.astype(np.float64)[None, None], device=dev)   # (1,1,D,H,W)

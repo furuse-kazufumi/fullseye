@@ -7,9 +7,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
-- 3-D mesh, circle, PPF, and segment geometry now reject degenerate inputs or use scale-relative tolerances.
+- 3-D メッシュ平滑化は、等値面抽出などが出す零面積面を 1.2.2 と同じように受け付ける一方、同じ頂点番号を繰り返す面と全ての面が零面積のメッシュは断る。円・PPF・線分の幾何は退化入力を断るか、尺度相対の許容差を使う。
 - Point-cloud matching now rejects non-3-D phase inputs and too-small log-polar projections, while geometry and QEM normalization remains scale-relative.
-- 3-D refinement and scene-flow pyramid paths now fail closed on singleton axes and impossible downsampling levels.
+- 3-D 精密化と scene-flow のピラミッド経路は singleton 軸と不可能な downsampling level を引き続き fail-closed で断り、空入力のメッセージは 1.2.2 の引数名を保つ。
+- 小さい `dl_guided_filter` 画像では、窓が辺を越えると端の複製を使い、有限な結果を返す。
 - QEM mesh decimation now rejects link-condition, duplicate-face, and open-boundary pinch collapses before commit.
 - MIP projection and 2-D matching now reject ambiguous volume dimensions while preserving RGB channel-wise projections.
 - RGB の MIP 回帰試験で 3 軸分の投影枚数も明示的に検査し、空の全称判定が試験を素通りしないようにした。あわせて 3-D op 8 本の詳細説明訳を現行の docstring に同期した。

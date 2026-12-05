@@ -8,17 +8,85 @@ import pytest
 
 import match3d
 import mesh_smooth
+import render3d
 from mesh_decimate import decimate_qem_manifold
 import ppf
 
 
 @pytest.mark.parametrize("operator", [mesh_smooth.laplacian_smooth, mesh_smooth.taubin_smooth])
-def test_mesh_smoothing_rejects_zero_area_face(operator):
+@pytest.mark.parametrize("scale", [1e-9, 1.0, 1e9])
+def test_mesh_smoothing_rejects_zero_area_face(operator, scale):
     """Zero-area faces are not valid smoothing input. / 零面積面を拒否する。"""
-    vertices = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]])
+    vertices = scale * np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]])
     faces = np.array([[0, 1, 2]], dtype=np.int64)
     with pytest.raises(ValueError, match="zero-area"):
         operator((vertices, faces), iters=1)
+
+
+@pytest.mark.parametrize("operator", [mesh_smooth.laplacian_smooth, mesh_smooth.taubin_smooth])
+def test_mesh_smoothing_keeps_partial_zero_area_faces_and_legacy_adjacency(operator):
+    """Some extracted zero-area faces are accepted and use the 1.2.2 edge graph."""
+    vertices = np.array([
+        [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0], [2.0, 0.0, 0.0],
+    ])
+    faces = np.array([[0, 1, 2], [0, 2, 3], [0, 1, 4]], dtype=np.int64)
+
+    dense = np.zeros((len(vertices), len(vertices)), dtype=np.float64)
+    for a, b, c in faces:
+        for i, j in ((a, b), (b, c), (c, a)):
+            dense[i, j] = dense[j, i] = 1.0
+    degree = dense.sum(axis=1)
+    dense[degree > 0] /= degree[degree > 0, None]
+    expected = vertices.copy()
+    if operator is mesh_smooth.laplacian_smooth:
+        expected += 0.5 * (dense @ expected - expected)
+    else:
+        expected += 0.33 * (dense @ expected - expected)
+        expected += -0.34 * (dense @ expected - expected)
+
+    out_vertices, out_faces = operator((vertices, faces), iters=1)
+    assert np.isfinite(out_vertices).all()
+    np.testing.assert_array_equal(out_faces, faces)
+    np.testing.assert_allclose(out_vertices, expected, rtol=0.0, atol=1e-14)
+
+
+@pytest.mark.parametrize("operator", [mesh_smooth.laplacian_smooth, mesh_smooth.taubin_smooth])
+def test_mesh_smoothing_rejects_repeated_vertex_indices(operator):
+    """Repeated indices remain a topological error and name the repair."""
+    vertices = np.array([
+        [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0],
+    ])
+    faces = np.array([[0, 0, 1], [0, 1, 3]], dtype=np.int64)
+    with pytest.raises(ValueError, match="repeated-vertex.*meshrepair.remove_degenerate_faces"):
+        operator((vertices, faces), iters=1)
+
+
+@pytest.mark.parametrize("source", [
+    "render3d_distance",
+    "render3d_round_distance",
+    "voxel_to_mesh_three_tuple",
+])
+@pytest.mark.parametrize("operator", [mesh_smooth.laplacian_smooth, mesh_smooth.taubin_smooth])
+def test_mesh_smoothing_accepts_fullseye_extracted_meshes(source, operator):
+    """Fullseye mesh producers do not feed repeated-index faces to smoothing."""
+    pytest.importorskip("skimage")
+    grid = np.mgrid[-12:13, -12:13, -12:13]
+    distance = np.sqrt(np.sum(grid * grid, axis=0))
+    if source == "render3d_distance":
+        mesh = render3d.marching_cubes(10.0 - distance, 0.0)
+    elif source == "render3d_round_distance":
+        mesh = render3d.marching_cubes(-np.round(distance), -8.0)
+    else:
+        mesh = match3d.voxel_to_mesh(-np.round(distance), iso=-8.0)
+    vertices, faces = mesh[:2]
+    assert len(faces) > 0
+    assert not np.any((faces[:, 0] == faces[:, 1]) |
+                      (faces[:, 1] == faces[:, 2]) |
+                      (faces[:, 2] == faces[:, 0]))
+    out_vertices, out_faces = operator(mesh, iters=1)
+    assert np.isfinite(out_vertices).all()
+    np.testing.assert_array_equal(out_faces, faces)
 
 
 def test_fit_circle_3d_rejects_collinear_points():

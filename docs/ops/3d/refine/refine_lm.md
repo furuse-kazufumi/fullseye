@@ -47,7 +47,8 @@ LM           Δp = -(H + λ·diag(H))⁻¹ b、成功(コスト減)で λ×0.4 �
     gain  : 輝度ゲイン(gain=False なら 1.0)
     cost  : 最終 SSD、rms: 1voxel あたり残差 RMS、iters: 実行反復数
 
-空の入力(``scene``/``template`` が 0 要素)と、scene の軸長 1 は ValueError。
+空の入力(``scene`` が 0 要素)は ValueError。空の ``template`` も ValueError。
+scene の軸長 1 も ValueError。
 The scene must have at least two samples on every axis because the normalized
 sampling grid divides by ``D-1``, ``H-1`` and ``W-1``; singleton scene axes are
 rejected with a clear ValueError rather than a backend ``ZeroDivisionError``.
