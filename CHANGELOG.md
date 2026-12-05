@@ -7,7 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
-- 非有限の適応度では `evolve.run` が成果物を書かずに停止し、既定 metric の `from_pairs` は非有限の目標を拒否するようにしました。pop と random_samples の 0 以下、および長さの異なる genome も入口で拒否します。
+- 進化の途中で非有限の適応度になった個体は最低順位として扱って探索を続け、champion の train・holdout・locked が非有限のときだけ `evolve.run` が成果物を書かずに停止するようにしました。champion・pareto には非有限 train の件数を記録し、履歴の値は `null` で保存します。
+- 既定 metric の `from_pairs` は非有限の目標を拒否し、baseline・robust は非有限の床で `[abort]` 終了します。pop と random_samples の 0 以下、および長さの異なる genome も入口で拒否し、`accel_bridge._as_stages` の数値列は genome の decode 経路で検査します。
 
 ## 1.2.2 — 2026-12-05
 

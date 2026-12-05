@@ -73,9 +73,10 @@ def check_count(value, name: str, where: str) -> int:
     try:
         count = int(value)
         valid = count == value and count >= 1
-    except (TypeError, ValueError, OverflowError):
-        valid = False
-        count = None
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise FsValueError(
+            f"{where}: {name} must be an integer >= 1; got {value!r}"
+        ) from exc
     if not valid:
         raise FsValueError(f"{where}: {name} must be an integer >= 1; got {value!r}")
     return count
