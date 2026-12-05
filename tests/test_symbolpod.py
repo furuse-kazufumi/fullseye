@@ -25,6 +25,20 @@ import pod  # noqa: E402
 import symbolpod as P  # noqa: E402
 
 
+def _stacked_symbols(*symbols, module_px=4.0):
+    """Render symbols on separate rows, preserving a common white canvas."""
+    rendered = [P._sr.render_symbol(s, module_px) for s in symbols]
+    shape = (max(x.shape[0] for x in rendered), max(x.shape[1] for x in rendered))
+    rows = []
+    for image in rendered:
+        row = np.ones(shape, dtype=np.float64)
+        y = (shape[0] - image.shape[0]) // 2
+        x = (shape[1] - image.shape[1]) // 2
+        row[y:y + image.shape[0], x:x + image.shape[1]] = image
+        rows.append(row)
+    return np.vstack(rows)
+
+
 @pytest.fixture(scope="module")
 def defocus_trials():
     enc = B.encode_barcode1d("4901234567894", "ean13")
@@ -152,3 +166,96 @@ def test_same_text_votes_are_not_a_conflict(monkeypatch):
     })
     result = P.symbol_read(np.ones((10, 10)), "zxing", ("ean13", "upca"))
     assert result["ok"] and not result["conflict"]
+
+
+def test_real_image_conflict_is_a_noread(monkeypatch):
+    """The acceptance repro must exercise barcode1d and the trials classifier."""
+    first = B.encode_barcode1d("AAAA", "code39")
+    second = B.encode_barcode1d("BBBB", "code39")
+    image = _stacked_symbols(first, second)
+
+    low_level = B.read_barcode1d(image, ("code39",))
+    assert low_level["conflict"]
+    direct = P.symbol_read(image, "barcode1d", ("code39",))
+    assert direct["ok"] and direct["conflict"]
+
+    monkeypatch.setattr(P._sr, "render_symbol", lambda *args, **kwargs: image)
+    monkeypatch.setattr(P._sr, "capture_degrade", lambda rendered, **kwargs: rendered)
+    trials = P.symbol_read_trials(first, "defocus_px", [0.3, 0.4, 0.5], trials=1,
+                                  reader="barcode1d", symbologies=("code39",), truth="AAAA",
+                                  seed=0)
+    assert trials["conflict"].tolist() == [1, 1, 1]
+    assert trials["hit"].tolist() == [0, 0, 0]
+    assert trials["misread"].tolist() == [0, 0, 0]
+    assert trials["noread"].tolist() == [1, 1, 1]
+    assert np.all(trials["hit"] + trials["misread"] + trials["noread"] == 1)
+
+
+def test_real_image_duplicate_labels_are_not_a_conflict():
+    symbol = B.encode_barcode1d("AAAA", "code39")
+    image = _stacked_symbols(symbol, symbol)
+    barcode = P.symbol_read(image, "barcode1d", ("code39",))
+    assert barcode["ok"] and barcode["text"] == "AAAA" and not barcode["conflict"]
+    zxing = pytest.importorskip("zxingcpp")
+    del zxing
+    result = P.symbol_read(image, "zxing", ("code39",))
+    assert result["ok"] and result["text"] == "AAAA" and not result["conflict"]
+
+
+def test_real_image_ean_upc_votes_are_same_value(monkeypatch):
+    """EAN-13 with a leading zero and its UPC-A form are one decoded value."""
+    image = P._sr.render_symbol(B.encode_barcode1d("0123456789050", "ean13"), 4.0)
+    monkeypatch.setattr(B, "read_barcode1d", lambda *_args: {
+        "text": "123456789050",
+        "conflict": True,
+        "votes": {"ean13:0123456789050": 1, "upca:123456789050": 1},
+    })
+    result = P.symbol_read(image, "barcode1d", ("ean13", "upca"))
+    assert result["ok"] and not result["conflict"]
+
+
+@pytest.mark.parametrize(
+    "sym,text",
+    [("ean13", "4006381333931"), ("upca", "036000291452"),
+     ("code128", "FULLSEYE"), ("code39", "FULLSEYE"), ("itf", "12345678")],
+)
+def test_real_single_barcode_reads_have_no_conflict(sym, text):
+    encoded = B.encode_barcode1d(text, sym)
+    image = P._sr.render_symbol(encoded, 4.0)
+    allowed = ("ean13", "upca") if sym == "upca" else (sym,)
+    result = P.symbol_read(image, "barcode1d", allowed)
+    expected = text[-12:] if sym == "upca" and len(text) == 13 and text.startswith("0") else text
+    assert result["ok"] and result["text"] == expected and not result["conflict"]
+
+
+@pytest.mark.parametrize("reader", ["qr", "datamatrix"])
+def test_real_matrix_reads_ignore_symbologies(reader):
+    maker = __import__("qrsym" if reader == "qr" else "dmsym")
+    symbol = maker.qr_encode("FULLSEYE") if reader == "qr" else maker.dm_encode("FULLSEYE")
+    image = P._sr.render_symbol(symbol, 4.0)
+    result = P.symbol_read(image, reader, 7)
+    assert result["ok"] and result["text"] == "FULLSEYE" and not result["conflict"]
+
+
+@pytest.mark.parametrize(
+    "reader,symbologies",
+    [("zxing", ()), ("zxing", ("ean8",)), ("zxing", ("not-a-zxing-format",)),
+     ("zxing", ("qr", "code-128")), ("barcode1d", ("code-128",)),
+     ("barcode1d", ())],
+)
+def test_symbol_read_rejects_empty_or_unknown_symbologies(reader, symbologies):
+    with pytest.raises(ValueError):
+        P.symbol_read(np.ones((40, 40)), reader, symbologies)
+
+
+def test_symbol_read_pod_accepts_legacy_table_without_conflict_column():
+    table = {
+        "level": np.array([1.0, 1.0, 2.0, 2.0]),
+        "hit": np.array([1, 1, 0, 0]),
+        "misread": np.zeros(4, dtype=int),
+        "noread": np.array([0, 0, 1, 1]),
+        "worse_when_larger": True,
+        "factor": "defocus_px",
+    }
+    result = P.symbol_read_pod(table)
+    assert "conflict_total" not in result

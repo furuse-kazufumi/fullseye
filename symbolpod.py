@@ -92,7 +92,7 @@ def _reader_for(symbol, reader):
 
 
 def symbol_read(image, reader="barcode1d", symbologies=None):
-    """画像を指定の読み取り器で読み、``{"ok", "text", "error"}`` を返す(``table``)。
+    """画像を指定の読み取り器で読み、``{"ok", "text", "error", "conflict"}`` を返す(``table``)。
 
     Read an image with one of the family's readers (``"barcode1d"`` =
     :func:`barcode1d.read_barcode1d`, ``"qr"`` = ``qrsym.qr_read``, ``"datamatrix"`` =
@@ -107,20 +107,23 @@ def symbol_read(image, reader="barcode1d", symbologies=None):
     always present and is ``False`` for ordinary single reads and no-reads.
 
     空の入力は ``ValueError``(読み取り器の検査をそのまま通す)。
-    拒否(``ValueError``): 未知の ``reader``、2-D でない、非有限。
+    拒否(``ValueError``): 未知の ``reader``、2-D でない、非有限、または
+    ``barcode1d`` / ``zxing`` の空・未知の ``symbologies``。QR と Data Matrix
+    は ``symbologies`` を使わないため、この引数を検査しない。
     """
     if reader not in READERS:
         raise ValueError("symbol_read: reader must be one of %s, got %r" % (READERS, reader))
     a = np.asarray(image, dtype=np.float64)
     if a.ndim != 2 or a.size == 0 or not np.isfinite(a).all():
         raise ValueError("symbol_read: image must be a finite, non-empty 2-D array")
-    if isinstance(symbologies, str):
-        symbologies = (symbologies,)
-    elif symbologies is not None:
-        try:
-            symbologies = tuple(symbologies)
-        except TypeError as exc:
-            raise ValueError("symbol_read: symbologies must be a name or iterable of names") from exc
+    if reader in ("barcode1d", "zxing"):
+        if isinstance(symbologies, str):
+            symbologies = (symbologies,)
+        elif symbologies is not None:
+            try:
+                symbologies = tuple(symbologies)
+            except TypeError as exc:
+                raise ValueError("symbol_read: symbologies must be a name or iterable of names") from exc
     if reader in ("barcode1d", "zxing") and symbologies is not None:
         if reader == "barcode1d":
             import barcode1d

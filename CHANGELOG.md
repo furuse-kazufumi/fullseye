@@ -7,7 +7,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
-- Symbol reads now expose distinct-text conflicts, count them as no-reads in POD trials, and reject empty or unknown format filters with `ValueError`.
+- 記号読み取りは候補文字列の食い違いを `conflict` として返し、POD 試行では読めなかったものに数えるようにしました。空・未知の形式指定は `ValueError` で拒否し、実画像の回帰試験と公開 op 文書を挙動に合わせました。
 
 ## 1.2.2 — 2026-12-05
 

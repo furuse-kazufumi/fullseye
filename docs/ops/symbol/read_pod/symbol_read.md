@@ -19,7 +19,7 @@ version: 1.2.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-画像を指定の読み取り器で読み、``{"ok", "text", "error"}`` を返す(``table``)。
+画像を指定の読み取り器で読み、``{"ok", "text", "error", "conflict"}`` を返す(``table``)。
 
 Read an image with one of the family's readers (``"barcode1d"`` =
 :func:`barcode1d.read_barcode1d`, ``"qr"`` = ``qrsym.qr_read``, ``"datamatrix"`` =
@@ -34,7 +34,9 @@ no-read. Duplicate reads of the same string are not a conflict; the key is
 always present and is ``False`` for ordinary single reads and no-reads.
 
 空の入力は ``ValueError``(読み取り器の検査をそのまま通す)。
-拒否(``ValueError``): 未知の ``reader``、2-D でない、非有限。
+拒否(``ValueError``): 未知の ``reader``、2-D でない、非有限、または
+``barcode1d`` / ``zxing`` の空・未知の ``symbologies``。QR と Data Matrix
+は ``symbologies`` を使わないため、この引数を検査しない。
 
 ## 詳しい使い方ガイド
 
