@@ -9,5 +9,7 @@
   "image must be 2-D grayscale (got shape {shape})": "画像は 2 次元グレースケールが必要です(受領 shape={shape})",
   "volume must be 3-D (got shape {shape})": "volume は 3 次元が必要です(受領 shape={shape})",
   "index out of range (expected [0, {n}), got {got})": "インデックスが範囲外です([0, {n}) を期待、実際 {got})",
-  "unknown operator '{name}'": "未知のオペレータ '{name}' です"
+  "unknown operator '{name}'": "未知のオペレータ '{name}' です",
+  "{knob} is unused by {op} (the result does not change).": "{knob} は {op} では使われない(結果は変わらない)。",
+  "Caution: {caution}": "注意: {caution}"
 }

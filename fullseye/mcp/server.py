@@ -1757,6 +1757,7 @@ def _ok_cautions(records: list, a: dict, store: HandleStore) -> list[str]:
     ok = [r for r in records if r.get("status") == "ok"]
     blind = _input_independent_ops()
     for r in ok:
+        cautions.extend(_unused_knob_cautions(r.get("op"), r.get("a", 0.5), r.get("b", 0.5)))
         if a.get("handle") and r.get("op") in blind:
             cautions.append("段 %d %s は入力の中身を読まない op(結果は入力の画像に依らない)" % (r["stage"], r["op"]))
     last = next((r for r in reversed(ok) if r.get("value_handle")), None)
@@ -1876,12 +1877,84 @@ def _validation_text(checked: dict, stages: list) -> str:
     if checked.get("valid"):
         lines = ["検証: 合格(%d 段、1 段も走らせていない)。最終の型 %s" % (len(checked["stages"]), checked.get("out_sort"))]
         lines += ["段 %d %s: %s -> %s" % (s["stage"], s["op"], ", ".join(s.get("in_sorts") or []) or "(入力なし)",
-                                          s["out_sort"]) for s in checked["stages"]]
+                                           s["out_sort"]) for s in checked["stages"]]
+        lines += [_caution_line(caution) for caution in checked.get("cautions", [])]
         return "\n".join(lines)
     errors = checked.get("errors", [])
     lines = ["検証: 不合格(誤り %d 件、1 段も走らせていない)" % len(errors)]
     lines += [_error_line(e, stages) for e in errors]
     return "\n".join(lines)
+
+
+_TEMPLATE_REQUIRED_OPS = frozenset({"ncc_locate", "shape_locate"})
+_UNUSED_KNOB_CAUTION = "{knob} is unused by {op} (the result does not change)."
+
+
+def _caution_line(caution: str) -> str:
+    from fsi18n import msg
+    return msg("Caution: {caution}", caution=caution)
+
+
+def _template_required_ops(stages: list[dict]) -> set[str]:
+    """Return the template-dependent ops used by a pipeline or apply call."""
+    return {stage.get("op") for stage in stages if stage.get("op") in _TEMPLATE_REQUIRED_OPS}
+
+
+def _template_gate(stages: list[dict], template_handle: str | None, store: HandleStore) -> tuple[dict | None, object | None]:
+    """Share the template requirement and diagnostic between pipeline and apply."""
+    matching = _template_required_ops(stages)
+    if not matching:
+        return None, None
+    if not template_handle:
+        detail = {"valid": False, "reason": "missing_template_handle",
+                  "actual": None, "expected": "2-D image template handle",
+                  "fixes": [{"tool": "fullseye_load_template",
+                             "call": "fullseye_load_template(path=<template path>)"},
+                            {"tool": "fullseye_pipeline",
+                             "call": "fullseye_pipeline(template_handle=<template_handle>, stages=[...])"}]}
+        return detail, None
+    tmeta, template_value = store.get(template_handle)
+    if tmeta.get("sort") != "image" or np.asarray(template_value).ndim != 2:
+        detail = {"valid": False, "reason": "template_sort_mismatch",
+                  "actual": tmeta.get("sort"), "expected": "image",
+                  "fixes": [{"tool": "fullseye_load_template",
+                             "call": "fullseye_load_template(path=<template path>)"}]}
+        return detail, None
+    return None, template_value
+
+
+def _op_card_knobs(op_name: str) -> dict:
+    """Read the generated op-card knob declarations without duplicating them here."""
+    cache = _op_card_knobs.__dict__
+    cards = cache.get("cards")
+    if cards is None:
+        from fullseye.opsearch import PKG_CARDS, _load_data
+        cards = {row["name"]: row.get("knobs", {}) for row in _load_data(PKG_CARDS)["ops"]}
+        cache["cards"] = cards
+    return cards.get(op_name, {})
+
+
+def _unused_knob_cautions(op_name: str, a: object = 0.5, b: object = 0.5) -> list[str]:
+    """Warn only when a generated card marks a supplied knob unused and non-default."""
+    cautions = []
+    for knob, value in (("a", a), ("b", b)):
+        if _op_card_knobs(op_name).get(knob) != "unused":
+            continue
+        try:
+            non_default = float(value) != 0.5
+        except (TypeError, ValueError):
+            continue
+        if non_default:
+            from fsi18n import msg
+            cautions.append(msg(_UNUSED_KNOB_CAUTION, knob=knob, op=op_name))
+    return cautions
+
+
+def _unused_knob_cautions_for_stages(stages: list[dict]) -> list[str]:
+    cautions = []
+    for stage in stages:
+        cautions.extend(_unused_knob_cautions(stage.get("op"), stage.get("a", 0.5), stage.get("b", 0.5)))
+    return cautions
 
 
 def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, *,
@@ -2159,9 +2232,13 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
         except (ArgError,HandleError) as exc:
             errors.append({"layer":"pipeline","stage":0,"reason":"unknown_output_ref",
                            "value":ref,"detail":str(exc),"candidates":[]})
-    return {"valid": not errors, "start_sort": start_sort, "bindings":bindings, "out_sort": cur,
-            "stages": normalized, "outputs": normalized_outputs,
-            "execution_order":[x[0] for x in ordered], "errors": errors}
+    result = {"valid": not errors, "start_sort": start_sort, "bindings": bindings, "out_sort": cur,
+              "stages": normalized, "outputs": normalized_outputs,
+              "execution_order": [x[0] for x in ordered], "errors": errors}
+    cautions = _unused_knob_cautions_for_stages(stages)
+    if cautions:
+        result["cautions"] = cautions
+    return result
 
 
 def _python_stage_inputs(args, in_sorts, name):
@@ -2586,6 +2663,9 @@ def _apply_isolated(a: dict, edge: dict, cat: Catalog, store: HandleStore, *,
 def _apply(a: dict, cat: Catalog, store: HandleStore, *,
            max_structured_bytes: int | None = None) -> dict:
     max_structured_bytes = _response_budget(max_structured_bytes)
+    template_detail, _ = _template_gate([{"op": a["op"]}], None, store)
+    if template_detail is not None:
+        return _tool_error(json.dumps(template_detail, ensure_ascii=False), template_detail)
     import ops
     if a["op"] not in ops._BY_NAME:
         from fullseye.opsearch import _graph
@@ -2625,6 +2705,10 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
             rec["acceleration"]["max_abs_diff_vs_cpu"] = float(
                 np.max(np.abs(np.asarray(out, np.float64) - np.asarray(cpu, np.float64))))
     text = _stage_text(rec)
+    cautions = _unused_knob_cautions(op.name, ka, kb)
+    if cautions:
+        rec["cautions"] = cautions
+        text += "\n" + "\n".join(_caution_line(caution) for caution in cautions)
     addon = _typed_json_addon(out, _out_sort(op, meta["sort"]), max_structured_bytes)
     if addon is not None:
         env, md = addon
@@ -2726,21 +2810,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
     bindings=dict(a.get("bindings",{}))
     if a.get("handle") and start_sort:
         bindings.setdefault("have:%s"%start_sort,a["handle"])
-    matching = {stage.get("op") for stage in a["stages"]} & {"ncc_locate", "shape_locate"}
-    template_value = None
-    if matching:
-        if not a.get("template_handle"):
-            detail = {"valid":False, "reason":"missing_template_handle",
-                      "actual":None, "expected":"2-D image template handle",
-                      "fixes":[{"tool":"fullseye_load_template",
-                                "call":"fullseye_load_template(path=<template path>)"}]}
-            return _tool_error(json.dumps(detail, ensure_ascii=False), detail)
-        tmeta, template_value = store.get(a["template_handle"])
-        if tmeta.get("sort") != "image" or np.asarray(template_value).ndim != 2:
-            detail = {"valid":False, "reason":"template_sort_mismatch",
-                      "actual":tmeta.get("sort"), "expected":"image",
-                      "fixes":[{"tool":"fullseye_load_template"}]}
-            return _tool_error(json.dumps(detail, ensure_ascii=False), detail)
+    template_detail, template_value = _template_gate(a["stages"], a.get("template_handle"), store)
+    if template_detail is not None:
+        return _tool_error(json.dumps(template_detail, ensure_ascii=False), template_detail)
     checked=validate_pipeline(a["stages"],start_sort,cat,bindings=bindings,store=store,
                               outputs=a.get("outputs"),
                               available_tools=_profile_tool_names(os.environ.get("FULLSEYE_MCP_PROFILE", "full")))
