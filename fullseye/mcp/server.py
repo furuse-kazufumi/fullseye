@@ -76,16 +76,36 @@ def _normalize_pipeline_ref(ref):
     return ref
 
 
-def _estimated_json_bytes(value) -> int | None:
-    """Estimate JSON materialization from shape and element width / 配列化前の JSON サイズを見積もる。"""
+def _estimated_json_bytes(value, sort, *, readable=False) -> int | None:
+    """Return a JSON-size lower bound without materialising a Python list.
+
+    符号化形式ごとの下限を数え、実際の JSON が収まる値を事前に落とさない。
+    The result omits envelope overhead, so it cannot exceed supported JSON bytes.
+    """
     if not isinstance(value, np.ndarray):
         return None
-    # JSON numbers are normally wider than their in-memory representation.  Eight
-    # bytes per element is a cheap lower bound that rejects clearly oversized
-    # arrays before to_jsonable can allocate a Python-list envelope.
     n = int(value.size)
-    per_element = max(8, int(value.dtype.itemsize))
-    return 128 + n * per_element + max(0, n - 1) + len(str(tuple(value.shape)))
+    if sort in ("region", "mask"):
+        flat = value.reshape(-1) > 0.5
+        if not n:
+            return 0
+        changes = int(np.count_nonzero(flat[1:] != flat[:-1]))
+        runs = changes + 1 + int(bool(flat[0]))
+        # Every run has at least one digit; this is a conservative payload bound.
+        return 3 * runs
+    if readable:
+        if value.dtype.kind == "f" and not np.isfinite(value).all():
+            payload_bytes = 8 * n
+            return 4 * ((payload_bytes + 2) // 3)
+        if value.dtype.kind in "iu":
+            return max(0, 3 * n - 2)
+        if value.dtype.kind == "b":
+            return max(0, 6 * n - 2)
+        if value.dtype.kind == "f":
+            return max(0, 5 * n - 2)
+        return 0
+    payload_bytes = n if value.dtype.kind == "b" else 8 * n
+    return 4 * ((payload_bytes + 2) // 3)
 
 def _execution_policy() -> dict:
     return {"status":"declared_not_applied"}
@@ -2198,7 +2218,7 @@ def _typed_json_addon(arr, sort, max_bytes):
     import fullseye
     if sort not in fullseye.JSON_SORTS or sort in _BULKY_SORTS:
         return None
-    estimated = _estimated_json_bytes(arr)
+    estimated = _estimated_json_bytes(arr, sort, readable=True)
     if estimated is not None and estimated > max_bytes:
         return None
     try:
@@ -2288,20 +2308,58 @@ class _InspectValueIssue(Exception):
 
 
 def _estimate_inspect_json_bytes(value, limit: int, active: set[int] | None = None) -> int:
-    """Bound the JSON size before materializing nested ndarray values."""
+    """Return a lower bound before materializing nested ndarray values.
+
+    JSON の最小表現幅を使い、structuredContent に収まる値を先に捨てない。
+    """
     if limit < 0:
         return limit + 1
     active = set() if active is None else active
     if isinstance(value, np.ndarray):
         if value.dtype.kind == "O":
-            if value.size > limit:
+            oid = id(value)
+            if oid in active:
                 return limit + 1
-            return 2 + sum(_estimate_inspect_json_bytes(x, limit, active) + 1 for x in value.flat)
-        return 32 + int(value.size) * max(8, int(value.dtype.itemsize) + 2)
+            active.add(oid)
+            try:
+                return (2 + sum(_estimate_inspect_json_bytes(x, limit, active)
+                                for x in value.flat)
+                        + 2 * max(0, int(value.size) - 1))
+            finally:
+                active.remove(oid)
+        n = int(value.size)
+        if not n:
+            return 2
+        if value.dtype.kind in "iu":
+            item_bytes = n
+        elif value.dtype.kind == "b":
+            item_bytes = 4 * n
+        elif value.dtype.kind == "f":
+            finite = int(np.count_nonzero(np.isfinite(value)))
+            item_bytes = 3 * finite + 4 * (n - finite)
+        elif value.dtype.kind == "c":
+            real_finite = int(np.count_nonzero(np.isfinite(value.real)))
+            imag_finite = int(np.count_nonzero(np.isfinite(value.imag)))
+            item_bytes = (16 + 3 * (real_finite + imag_finite)
+                          + 4 * (2 * n - real_finite - imag_finite))
+        else:
+            return 0
+        # ``tolist`` followed by json.dumps uses two bytes for each separator.
+        return 2 + item_bytes + 2 * (n - 1)
     if isinstance(value, np.generic):
         return _estimate_inspect_json_bytes(value.item(), limit, active)
-    if value is None or isinstance(value, (bool, int, float, complex)):
-        return 32
+    if value is None:
+        return 4
+    if isinstance(value, bool):
+        return 4
+    if isinstance(value, int):
+        return 1
+    if isinstance(value, float):
+        return 4 if not math.isfinite(value) else 3
+    if isinstance(value, complex):
+        real = 4 if not math.isfinite(value.real) else 3
+        imag = 4 if not math.isfinite(value.imag) else 3
+        return 16 + real + imag
     if isinstance(value, str):
         return len(value.encode("utf-8", "replace")) + 2
     if isinstance(value, (dict, list, tuple)):
@@ -2313,8 +2371,10 @@ def _estimate_inspect_json_bytes(value, limit: int, active: set[int] | None = No
             if isinstance(value, dict):
                 return 2 + sum(len(str(k).encode("utf-8", "replace")) +
                                _estimate_inspect_json_bytes(v, limit, active) + 4
-                               for k, v in value.items())
-            return 2 + sum(_estimate_inspect_json_bytes(v, limit, active) + 1 for v in value)
+                               for k, v in value.items()) + 2 * max(0, len(value) - 1)
+            return (2 + sum(_estimate_inspect_json_bytes(v, limit, active)
+                            for v in value)
+                    + 2 * max(0, len(value) - 1))
         finally:
             active.remove(oid)
     return 0
@@ -3313,7 +3373,7 @@ def _export_json(a: dict, store: HandleStore, *, max_structured_bytes: int) -> d
         return _tool_error(
             "handle の sort=%r は JSON 橋が無い(JSON にできるのは %s)。"
             % (sort, ", ".join(fullseye.JSON_SORTS)))
-    estimated = _estimated_json_bytes(arr)
+    estimated = _estimated_json_bytes(arr, sort, readable=bool(a.get("readable", False)))
     if estimated is not None and estimated > max_structured_bytes:
         return _tool_error(
             "estimated JSON size %d bytes exceeds limit %d (sort=%s, shape=%s); "
