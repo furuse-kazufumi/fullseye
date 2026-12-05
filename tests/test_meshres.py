@@ -206,6 +206,15 @@ def test_short_edge_collapse_stops_before_flattening_a_closed_cube():
         assert meshrepair._signed_volume(Vr, Fr) != pytest.approx(0.0)
 
 
+def test_duplicate_face_guard_reads_only_the_endpoint_face_fans():
+    """面扇外の面を重複検査へ読み込まない。 / Keep the duplicate-face check local to endpoint fans."""
+    F = np.array([[0, 1, 2], [99, 100, 101]], dtype=np.int64)
+    target = np.arange(3, dtype=np.int64)
+    face_fans = [[0], [0], [0]]
+
+    assert M._adds_duplicate_face(F, target, face_fans, 0, 1) is False
+
+
 def test_split_long_edges_is_exact_and_t_junction_free():
     V, F = uv_sphere(nu=8, nv=16)
     V2, F2 = M.mesh_split_long_edges(V, F, 0.15)
