@@ -112,7 +112,7 @@
     {
       "module": "blob2d.py",
       "function": "_convex_area",
-      "line": 273,
+      "line": 279,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -121,7 +121,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select",
-      "line": 541,
+      "line": 547,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -130,7 +130,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select_largest",
-      "line": 566,
+      "line": 572,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -377,7 +377,7 @@
     {
       "module": "regions_setops.py",
       "function": "_bbox",
-      "line": 65,
+      "line": 84,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -386,7 +386,7 @@
     {
       "module": "regions_setops.py",
       "function": "select_region_spatial",
-      "line": 114,
+      "line": 133,
       "exception_types": [],
       "returned_or_assigned": "[]",
       "classification": "legitimate_empty",
@@ -395,7 +395,7 @@
     {
       "module": "regions_setops.py",
       "function": "get_region_polygon",
-      "line": 187,
+      "line": 211,
       "exception_types": [],
       "returned_or_assigned": "np.zeros((0, 2))",
       "classification": "legitimate_empty",

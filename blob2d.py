@@ -174,6 +174,12 @@ def _as_labels(labels: Any, op: str, name: str = "labels") -> np.ndarray:
             "without a rounding rule")
     if int(a.min()) < 0:
         raise ValueError(f"{op}: {name} has negative labels (min={int(a.min())})")
+    mx = int(a.max())
+    if mx > np.iinfo(np.int32).max:
+        raise ValueError(
+            f"{op}: {name} has labels above the int32 range "
+            f"(max={mx} > {np.iinfo(np.int32).max}); renumber them to 1..n first, "
+            "e.g. np.unique(labels, return_inverse=True)")
     return np.asarray(a, np.int32)
 
 
@@ -657,14 +663,23 @@ def blob_distance(region: Any, spacing: float = 1.0) -> np.ndarray:
     return np.asarray(ndimage.distance_transform_edt(m), np.float64) * sp
 
 
-def _reconstruct_by_dilation(seed: np.ndarray, mask: np.ndarray) -> np.ndarray:
+def _reconstruct_by_dilation(seed: np.ndarray, mask: np.ndarray,
+                             structure: np.ndarray | None = None) -> np.ndarray:
     """測地膨張による再構成(seed <= mask)。``mask`` の外へは広がらない。"""
     from collections import deque
 
+    if structure is None:
+        structure = ndimage.generate_binary_structure(2, 2)
     out = np.minimum(seed, mask).copy()
     h, w = out.shape
-    before = ((-1, -1), (-1, 0), (-1, 1), (0, -1))
-    after = ((0, 1), (1, -1), (1, 0), (1, 1))
+    offsets = tuple(
+        (dr, dc)
+        for dr, dc in ((-1, -1), (-1, 0), (-1, 1), (0, -1),
+                       (0, 1), (1, -1), (1, 0), (1, 1))
+        if structure[dr + 1, dc + 1]
+    )
+    before = tuple((dr, dc) for dr, dc in offsets if dr < 0 or (dr == 0 and dc < 0))
+    after = tuple((dr, dc) for dr, dc in offsets if dr > 0 or (dr == 0 and dc > 0))
 
     # Hybrid reconstruction: the two raster scans perform the cheap directed
     # propagation first. The FIFO then visits only pixels on a still-growing
@@ -762,7 +777,7 @@ def blob_seeds(distance: Any, h: float, connectivity: int = 8) -> np.ndarray:
         raise ValueError(
             f"blob_seeds: connectivity must be 4 or 8, got {connectivity!r}")
 
-    st = np.ones((3, 3), bool)
+    st = ndimage.generate_binary_structure(2, 1 if connectivity == 4 else 2)
     lab, _ = ndimage.label(f > 0, structure=st)
     out = np.zeros(f.shape, bool)
     for idx, sl in enumerate(ndimage.find_objects(lab), start=1):
@@ -771,10 +786,8 @@ def blob_seeds(distance: Any, h: float, connectivity: int = 8) -> np.ndarray:
         pad = (slice(max(sl[0].start - 1, 0), sl[0].stop + 1),
                slice(max(sl[1].start - 1, 0), sl[1].stop + 1))
         sub = np.where(lab[pad] == idx, f[pad], 0.0)
-        out[pad] |= (sub - _reconstruct_by_dilation(sub - hh, sub)) > 0
-    seed_st = (st if connectivity == 8
-               else ndimage.generate_binary_structure(2, 1))
-    return np.asarray(ndimage.label(out, structure=seed_st)[0], np.int32)
+        out[pad] |= (sub - _reconstruct_by_dilation(sub - hh, sub, st)) > 0
+    return np.asarray(ndimage.label(out, structure=st)[0], np.int32)
 
 
 def blob_split(labels: Any, seeds: Any, distance: Any) -> np.ndarray:

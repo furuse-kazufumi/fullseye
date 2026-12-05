@@ -7,30 +7,48 @@ from __future__ import annotations
 
 import numpy as np
 
+from regions_gen import _clip_inclusive
+
 
 def _r(x):
     return np.asarray(x, dtype=bool)
 
 
+def _same_shape(op, *regions):
+    """Return exact-shape 2-D masks for elementwise region operations."""
+    masks = tuple(_r(region) for region in regions)
+    shapes = tuple(mask.shape for mask in masks)
+    if masks and (any(mask.ndim != 2 for mask in masks) or len(set(shapes)) != 1):
+        count = "2" if len(masks) == 2 else "all"
+        raise ValueError(
+            f"{op!r}: its {count} region inputs must share one shape, got {shapes} "
+            "— crop, pad or resize explicitly first")
+    return masks
+
+
 # ── 集合代数 ─────────────────────────────────────────────────────────────────── #
 def difference(region, sub):
     """領域差 region \\ sub(difference)。"""
-    return _r(region) & ~_r(sub)
+    region, sub = _same_shape("difference", region, sub)
+    return region & ~sub
 
 
 def intersection(region1, region2):
     """領域積(intersection)。"""
-    return _r(region1) & _r(region2)
+    region1, region2 = _same_shape("intersection", region1, region2)
+    return region1 & region2
 
 
 def union2(region1, region2):
     """領域和(union2)。"""
-    return _r(region1) | _r(region2)
+    region1, region2 = _same_shape("union2", region1, region2)
+    return region1 | region2
 
 
 def symm_difference(region1, region2):
     """対称差(symm_difference)。"""
-    return _r(region1) ^ _r(region2)
+    region1, region2 = _same_shape("symm_difference", region1, region2)
+    return region1 ^ region2
 
 
 # ── 述語 ─────────────────────────────────────────────────────────────────────── #
@@ -41,18 +59,19 @@ def test_equal_region(region1, region2):
 
 def test_subset_region(region1, region2):
     """region1 ⊆ region2 か(test_subset_region)。"""
-    r1 = _r(region1)
-    return bool((r1 & ~_r(region2)).sum() == 0)
+    r1, r2 = _same_shape("test_subset_region", region1, region2)
+    return bool((r1 & ~r2).sum() == 0)
 
 
 def hamming_distance(region1, region2):
     """2 領域の Hamming 距離(異なる画素数)(hamming_distance)。"""
-    return int((_r(region1) ^ _r(region2)).sum())
+    r1, r2 = _same_shape("hamming_distance", region1, region2)
+    return int((r1 ^ r2).sum())
 
 
 def hamming_distance_norm(region1, region2):
     """正規化 Hamming 距離(差分画素 / 和集合画素)(hamming_distance_norm)。"""
-    r1 = _r(region1); r2 = _r(region2)
+    r1, r2 = _same_shape("hamming_distance_norm", region1, region2)
     uni = (r1 | r2).sum()
     return float((r1 ^ r2).sum() / uni) if uni else 0.0
 
@@ -70,7 +89,7 @@ def _bbox(region):
 def find_neighbors(regions, max_distance=1):
     """領域リストの隣接ペア index を返す(膨張して交差判定)(find_neighbors)。"""
     from scipy.ndimage import binary_dilation
-    masks = [_r(x) for x in regions]
+    masks = list(_same_shape("find_neighbors", *regions))
     distance = int(max_distance)
     dil = [binary_dilation(m, iterations=distance) for m in masks]
     boxes = [_bbox(m) for m in masks]
@@ -132,7 +151,10 @@ def select_region_spatial(regions, ref_region, relation="above"):
 def gen_rectangle1(shape, row1, col1, row2, col2):
     """軸並行矩形領域を生成(gen_rectangle1)。"""
     m = np.zeros(shape, bool)
-    m[int(row1):int(row2) + 1, int(col1):int(col2) + 1] = True
+    rows = _clip_inclusive(row1, row2, m.shape[0])
+    cols = _clip_inclusive(col1, col2, m.shape[1])
+    if rows is not None and cols is not None:
+        m[rows[0]:rows[1] + 1, cols[0]:cols[1] + 1] = True
     return m
 
 
@@ -140,7 +162,9 @@ def gen_region_hline(shape, rows):
     """水平線分の領域を生成(gen_region_hline)。rows: 行 index の列。"""
     m = np.zeros(shape, bool)
     for r in np.atleast_1d(rows):
-        m[int(r), :] = True
+        r = int(r)
+        if 0 <= r < m.shape[0]:
+            m[r, :] = True
     return m
 
 

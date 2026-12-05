@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from regions_gen import _clip_inclusive
+
 
 def _img(a):
     return np.asarray(a, dtype=np.float64)
@@ -100,7 +102,12 @@ def merge_regions_line_scan(runs_list, shape):
     runs_list: [(row, col_start, col_end), ...]。"""
     m = np.zeros(shape, bool)
     for row, c0, c1 in runs_list:
-        m[int(row), int(c0):int(c1) + 1] = True
+        row = int(row)
+        if not 0 <= row < m.shape[0]:
+            continue
+        cols = _clip_inclusive(c0, c1, m.shape[1])
+        if cols is not None:
+            m[row, cols[0]:cols[1] + 1] = True
     from scipy import ndimage
     lab, n = ndimage.label(m)
     return {"region": m, "labels": lab, "num": n}
