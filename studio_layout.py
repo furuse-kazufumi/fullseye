@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field, replace
 from functools import partial
 import json
+import re
 from json_safety import _loads_limited
 
 
@@ -12,11 +13,35 @@ PANELS = {
     "display": {"name": "表示と分析", "aliases": ["display range", "histogram", "inspector", "problems", "ヒストグラム", "検査", "問題"]},
     "program": {"name": "コード", "aliases": ["code", "code pane", "program", "プログラム"]},
     "variables": {"name": "変数とオブジェクト", "aliases": ["variables", "objects", "watch", "変数"]},
-    "compare": {"name": "段階の前後比較", "aliases": ["compare", "stage in out", "before after", "比較"]},
+    "compare": {"name": "段の前後", "aliases": ["段階の前後比較", "compare", "stage in out", "before after", "比較"]},
     "project": {"name": "プロジェクト", "aliases": ["project", "folder", "files", "explorer", "tree", "フォルダ", "ファイル", "ツリー", "エクスプローラ"]},
     "ab": {"name": "A/B 比較", "aliases": ["a/b", "ab compare", "result compare", "結果比較"]},
     "result": {"name": "結果画像", "aliases": ["result", "result view", "image", "画像", "graphics"]},
 }
+
+
+_PANEL_SEARCH_NAMES = {panel: set() for panel in PANELS}
+
+
+def _fold_panel_name(value):
+    """Normalize panel-name separators, spacing, and case for search.
+
+    パネル名の区切り・空白・大文字小文字を検索用にそろえる。
+    """
+    text = str(value).casefold()
+    text = re.sub(r"[·—&/]", " ", text)
+    return " ".join(text.split())
+
+
+def set_panel_search_names(names):
+    """Add live dock and translated names to the panel search index.
+
+    現在の dock 題と英語・翻訳名を、既存の検索名へ追加する。
+    """
+    for panel, values in names.items():
+        if panel not in PANELS:
+            continue
+        _PANEL_SEARCH_NAMES[panel].update(str(value) for value in values if value)
 
 
 @dataclass(frozen=True)
@@ -101,11 +126,12 @@ def set_override(state, panel, visible=None, collapsed=None):
 
 
 def find_panels(query):
-    needle = str(query).strip().casefold()
+    needle = _fold_panel_name(query)
     if not needle:
         return list(PANELS)
     return [panel for panel, info in PANELS.items()
-            if any(needle in text.casefold() for text in [panel, info["name"], *info["aliases"]])]
+            if any(needle in _fold_panel_name(text)
+                   for text in [panel, info["name"], *info["aliases"], *_PANEL_SEARCH_NAMES[panel]])]
 
 
 def _to_json(state):

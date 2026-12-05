@@ -1159,6 +1159,31 @@ def test_panel_lists_same_set_and_order(tmp_path, monkeypatch):
         _close(app, win)
 
 
+def test_find_panel_matches_every_dock_title_in_every_language(tmp_path, monkeypatch):
+    from PySide6 import QtWidgets
+    import studio
+    import studio_layout
+
+    app, win = _launch(monkeypatch, tmp_path / "s.ini")
+    try:
+        docks = win.findChildren(QtWidgets.QDockWidget)
+        assert len(docks) >= 8
+        assert set(docks) == set(win._docks.values())
+        for lang in studio.LANGUAGES:
+            win._apply_language(lang); _pump(app, 0.05)
+            for panel, dock in win._docks.items():
+                matches = studio_layout.find_panels(dock.windowTitle())
+                assert matches and matches[0] == panel, (lang, panel, dock.windowTitle(), matches)
+
+        win._apply_language("en"); _pump(app, 0.05)
+        assert studio_layout.find_panels("Display · Analysis")[0] == "display"
+        assert studio_layout.find_panels("Display Analysis")[0] == "display"
+        win._apply_language("ja"); _pump(app, 0.05)
+        assert studio_layout.find_panels("段の前後")[0] == "compare"
+    finally:
+        _close(app, win)
+
+
 def test_float_near_the_window_and_float_all_only_what_is_shown(tmp_path, monkeypatch):
     from PySide6 import QtGui
     app, win = _launch(monkeypatch, tmp_path / "s.ini")

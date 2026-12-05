@@ -10105,6 +10105,7 @@ def build_window(model=None, start_mode="pipeline"):
         found = QtWidgets.QListWidget(); layout.addWidget(query); layout.addWidget(found)
         def refill(text=""):
             keep = _list_selection_key(found)
+            _sync_panel_search_names()
             found.clear()
             for panel in studio_panels.panel_order(win, studio_layout.find_panels(text)):   # D21: the bar's order
                 item = QtWidgets.QListWidgetItem(win._docks[panel].windowTitle())
@@ -19019,6 +19020,16 @@ def build_window(model=None, start_mode="pipeline"):
             except Exception:
                 pass                                   # a deleted widget is skipped
 
+    def _sync_panel_search_names():
+        """Keep Find panel matching in step with the visible dock titles."""
+        names = {}
+        for panel, dock in win._docks.items():
+            english_title = win._label_en.get(dock, ("wtitle", dock.windowTitle()))[1]
+            english_name = PANEL_NAME_EN.get(panel)
+            names[panel] = (dock.windowTitle(), english_title, english_name,
+                            tr(english_title), tr(english_name) if english_name else None)
+        studio_layout.set_panel_search_names(names)
+
     def _apply_tooltips(items=None):
         for w, en in list((items or win._tt_en).items()):
             try:
@@ -19138,6 +19149,7 @@ def build_window(model=None, start_mode="pipeline"):
         _apply_labels()
         _update_current_indicator()
         _relocalize_dynamic()
+        _sync_panel_search_names()
         if getattr(win, "_apply_theme", None) is not None:
             win._apply_theme(save=False)          # the UI font stack is per language
         for code, a in win._lang_actions.items():
@@ -19871,6 +19883,7 @@ def build_window(model=None, start_mode="pipeline"):
     refresh_stage_list(); show_result()      # refresh_stage_list syncs the knob panel
     state["dirty"] = False                   # a freshly-built window has nothing to lose
     state["renders"] = 0
+    _sync_panel_search_names()
     studio_theme.release_layout_item_wrappers()   # the build put filled layouts together (studio_theme.LayoutEntry)
     return win, model
 
