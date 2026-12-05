@@ -959,10 +959,11 @@ class FallbackProvider:
             head, _, tail = cur.rpartition(".")
             mod = sys.modules.get(head)
             subs = []
-            if mod is not None and hasattr(mod, "__path__"):
+            path = _static_attr(mod, "__path__") if mod is not None else _MISSING
+            if path is not _MISSING:
                 try:
                     import pkgutil
-                    subs = [m.name for m in pkgutil.iter_modules(mod.__path__)]
+                    subs = [m.name for m in pkgutil.iter_modules(path)]
                 except Exception:                            # noqa: BLE001
                     subs = []
             cands = [Completion(s, "module", self.tr("module"), score=10.0, replace_len=len(tail)) for s in subs]

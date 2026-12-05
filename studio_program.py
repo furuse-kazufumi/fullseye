@@ -1596,7 +1596,7 @@ def _restore_when_done(waits, snapshot, guard=None) -> None:
                 guard.uninstall()
         except Exception:                            # noqa: BLE001 -- 見張りのスレッドを落とさない
             pass
-    reaper = threading.Thread(target=body, name="studio-program-late-restore", daemon=True)
+    reaper = _studio_thread(target=body, name="studio-program-late-restore", daemon=True)
     reaper.start()
     for r in rows:                                   # 始めてから差し替える(始める前は is_alive() が偽で、行が消される)
         r["thread"] = reaper
@@ -1899,12 +1899,12 @@ class _ImportGuard:
 
 def _program_threads_alive(before: set) -> list:
     """実行の前(*before* = その時のスレッドの集合)には無く、今も生きているスレッド(プログラムが起こした物)。
-    Studio 自身の作業用のスレッド(名前が ``studio-`` / ``pyedit-`` で始まる物)は数えない。"""
+    Studio 自身が作ったスレッドは除く。利用者が付けたスレッド名は判定に使わない。"""
     out = []
     for th in threading.enumerate():
         if th in before or not th.is_alive() or th is threading.current_thread():
             continue
-        if str(th.name).startswith(("studio-", "pyedit-")):
+        if th in _STUDIO_THREADS:
             continue
         out.append(th)
     return out
@@ -1912,9 +1912,18 @@ def _program_threads_alive(before: set) -> list:
 
 #: プログラムが起こして、実行の後も動いているスレッド(生きている物だけ残す)。``program_threads()`` で一覧。
 _PROGRAM_THREADS: list = []
+# 利用者が同じ名前を付けても残留判定から隠れないよう、内部スレッドは実体で記録する。
+_STUDIO_THREADS = weakref.WeakSet()
 PROGRAM_THREADS_NOTE = ("the program started %d thread(s) that are still running after it ended: %s — they keep "
                         "running in Studio and can change files, the environment and the working folder; what "
                         "they change is not restored")
+
+
+def _studio_thread(*args, **kwargs):
+    """Studio 内部のスレッドを作り、名前に頼らない残留判定用の集合へ登録する。"""
+    th = threading.Thread(*args, **kwargs)
+    _STUDIO_THREADS.add(th)
+    return th
 
 
 def program_threads() -> list:
@@ -1963,7 +1972,7 @@ def _run_with_watchdog(fn, outcome: dict, deadline, stop_event, in_caller: bool,
                 if shots < _MAX_SHOTS and now - last >= _SHOT_INTERVAL_S:
                     _shoot(target, exc)
                     shots, last = shots + 1, now
-        w = threading.Thread(target=watch, name="studio-program-watchdog", daemon=True)
+        w = _studio_thread(target=watch, name="studio-program-watchdog", daemon=True)
         w.start()
         try:
             fn()
@@ -1977,7 +1986,7 @@ def _run_with_watchdog(fn, outcome: dict, deadline, stop_event, in_caller: bool,
             threading.stack_size(_WORKER_STACK_BYTES)
         except (ValueError, RuntimeError):
             pass
-        th = threading.Thread(target=fn, name="studio-program", daemon=True)
+        th = _studio_thread(target=fn, name="studio-program", daemon=True)
         th.start()
         try:
             threading.stack_size(old)
