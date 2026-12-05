@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from geometry_validation import check_rigid_pose
+from geometry_validation import check_rigid_pose, integral_value
 
 
 def _m(a):
@@ -22,9 +22,10 @@ def _selector(value, allowed, name):
     values are rejected so an invalid selector cannot silently choose a default
     transform. / 整数の列挙値だけを受け付け、誤った分岐を黙って実行しない。
     """
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+    try:
+        value = integral_value(value, name)
+    except ValueError:
         raise ValueError("%s must be one of %s (got %r)" % (name, tuple(allowed), value))
-    value = int(value)
     if value not in allowed:
         raise ValueError("%s must be one of %s (got %r)" % (name, tuple(allowed), value))
     return value

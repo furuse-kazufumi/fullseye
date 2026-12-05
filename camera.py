@@ -46,7 +46,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from geometry_validation import check_rotation
+from geometry_validation import check_rotation, integral_value
 
 __all__ = [
     "intrinsic_matrix", "decompose_intrinsics", "projection_matrix",
@@ -911,9 +911,11 @@ def epipolar_lines(F, uv, which: int = 2) -> np.ndarray:
     image 1. ``which=1``: lines ``l1 = F^T @ x2`` in image 1 for points in image 2.
     Each returned row ``[a, b, c]`` is the line ``a*u + b*v + c = 0``, normalized so
     ``a^2 + b^2 = 1``."""
-    invalid = (isinstance(which, (bool, np.bool_))
-               or not isinstance(which, (int, np.integer)) or which not in (1, 2))
-    if invalid:
+    try:
+        which = integral_value(which, "epipolar_lines which")
+    except ValueError:
+        raise ValueError("epipolar_lines which must be 1 or 2 (got %r)" % (which,))
+    if which not in (1, 2):
         raise ValueError("epipolar_lines which must be 1 or 2 (got %r)" % (which,))
     F = np.asarray(F, np.float64)
     p = _pts2(uv)

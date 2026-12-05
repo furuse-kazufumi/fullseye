@@ -10,7 +10,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `crlb_gaussian` は座標単位に依存しない列正規化で rank と共分散を計算するようになり、観測可能な大きな単位の入力では有限の標準偏差を返します。観測不能な入力は引き続き fail-closed で断ります。
 - 剛体でない行列を姿勢・回転の入口で断り、`pose_invert` の一般行列フォールバックを外しました。`transforms.hom_mat3d_to_pose` も HALCON と違い非剛体を断り、校正 LM の rank 判定は座標単位に依存しない列正規化を使います。
 
-- Geometry selectors now reject unknown enum values, checkerboard simulation preserves intrinsic skew, and stereo block matching rejects even windows at the shared cost-volume boundary.
+- 幾何の選択子（`hom_mat2d_reflect` などの `axis`・`epipolar_lines` の `which`）は未知の値を断りますが、`1.0` のような整数値の float は受け付けます。checkerboard simulation は intrinsic skew を保持し、stereo の `block` は正の奇数の整数値に限って `7.0` は受け付け、偶数・非整数・bool・文字列は断ります。
 - camera/twoview は退化した三角測量・8 点法を NaN/明示例外で止め、pnp3d は座標単位の倍率に不変な深度判定を行うようにしました。
 - 校正の画像→世界平面 map の x/y 軸を正し、非ゼロ skew の K を歪みの点・画像・推定経路で保持するようにしました。既存の skew=0 の結果は維持します。
 - アフィン推定（`vector_to_aniso`・`vector_to_hom_mat2d`・`vector_field_to_hom_mat2d` と `frame_align` の affine）は、一直線・点不足の対応と 1 行/1 列の場を `ValueError` で断り、`point_line_to_hom_mat2d` はゼロ・非有限の方向を断るようにしました。

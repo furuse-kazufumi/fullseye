@@ -5,6 +5,8 @@ This module deliberately has no imports from the geometry modules, avoiding impo
 """
 from __future__ import annotations
 
+import numbers
+
 import numpy as np
 
 
@@ -14,6 +16,26 @@ import numpy as np
 # 倍率混入は断りつつ、この交換精度は受ける。
 ROTATION_ATOL = 1e-5
 HOMOGENEOUS_ROW_ATOL = 1e-9
+
+
+def integral_value(value, name: str) -> int:
+    """Return a scalar integer-valued parameter, rejecting ambiguous values.
+
+    ``bool``/``np.bool_`` and non-integral real values are rejected; integral
+    Python/NumPy integers and finite real values such as ``7.0`` are accepted.
+    This keeps numeric configuration inputs fail-closed without rejecting a
+    harmless representation change from JSON or NumPy arithmetic. / 数値の型が
+    変わっても整数値なら受け付け、真偽値・小数・非有限値は明示的に断る。
+    """
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("%s must be an integer (got %r)" % (name, value))
+    if isinstance(value, numbers.Integral):
+        return int(value)
+    if isinstance(value, numbers.Real):
+        numeric = float(value)
+        if np.isfinite(numeric) and numeric.is_integer():
+            return int(numeric)
+    raise ValueError("%s must be an integer (got %r)" % (name, value))
 
 
 def _repair_hint(name: str, *, projective: bool) -> str:

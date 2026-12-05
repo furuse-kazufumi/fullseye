@@ -5,7 +5,10 @@ import pytest
 
 import camera
 import pnp3d
+import stereo
+import transforms
 import twoview
+from tools import chain_fuzz
 
 
 def test_parallel_triangulation_is_nan_and_reports_degeneracy():
@@ -153,14 +156,97 @@ def test_exactly_eight_points_check_the_eighth_design_singular_value(bad_scene):
     uv1, _ = camera.project_points(X, K)
     uv2, _ = camera.project_points(X, K, R, t)
 
-    for entry in _eight_point_entries(uv1, uv2, K):
+    degenerate_entries = _eight_point_entries(uv1, uv2, K)
+    assert degenerate_entries
+    for entry in degenerate_entries:
         with pytest.raises(ValueError, match=r"degenerate|rank < 8"):
             entry()
 
     X_general = rng.normal(size=(8, 3)) + np.array([0.0, 0.0, 6.0])
     uv1_general, _ = camera.project_points(X_general, K)
     uv2_general, _ = camera.project_points(X_general, K, R, t)
-    for entry in _eight_point_entries(uv1_general, uv2_general, K):
+    general_entries = _eight_point_entries(uv1_general, uv2_general, K)
+    assert general_entries
+    for entry in general_entries:
         result = entry()
         assert result.shape == (3, 3)
         assert np.isfinite(result).all()
+
+
+@pytest.mark.parametrize("fn", [stereo.disparity_map, stereo.disparity_subpixel,
+                                 stereo.disparity_confidence])
+def test_stereo_accepts_integer_valued_float_block(fn):
+    left = np.random.default_rng(1206).random((16, 24))
+    right = left.copy()
+    for block in (7.0, np.float64(7.0), np.float32(9.0)):
+        got = fn(left, right, max_disp=4, block=block)
+        reference = fn(left, right, max_disp=4, block=int(block))
+        assert np.array_equal(got, reference)
+
+
+@pytest.mark.parametrize("bad", [4, 4.0, 7.5, 0, -1, True, np.bool_(True),
+                                  np.nan, np.inf, "7"])
+def test_stereo_rejects_ambiguous_block_values(bad):
+    image = np.random.default_rng(1207).random((12, 16))
+    with pytest.raises(ValueError, match="positive odd integer"):
+        stereo.disparity_map(image, image, max_disp=4, block=bad)
+
+
+def test_float_geometry_selectors_match_integer_selectors():
+    F = np.array([[0.0, -1.0, 2.0], [1.0, 0.0, -3.0], [-2.0, 3.0, 1.0]])
+    uv = np.array([[2.0, 3.0], [5.0, 7.0]])
+    assert np.array_equal(camera.epipolar_lines(F, uv, which=1.0),
+                          camera.epipolar_lines(F, uv, which=1))
+    assert np.array_equal(camera.epipolar_lines(F, uv, which=2.0),
+                          camera.epipolar_lines(F, uv, which=2))
+    for fn, args, axes in (
+        (transforms.hom_mat2d_reflect, (np.eye(3),), (0.0, 1.0)),
+        (transforms.hom_mat2d_reflect_local, (np.eye(3),), (0.0, 1.0)),
+        (transforms.hom_mat3d_rotate, (np.eye(4), 0.3), (0.0, 1.0, 2.0)),
+        (transforms.hom_mat3d_rotate_local, (np.eye(4), 0.3), (0.0, 1.0, 2.0)),
+    ):
+        assert len(axes) >= 2
+        for axis in axes:
+            assert np.array_equal(
+                fn(*args, axis=axis), fn(*args, axis=int(axis)))
+
+
+def test_two_view_builder_is_real_and_deterministic():
+    for name in ("essential_8point", "fundamental_8point", "recover_pose"):
+        builder = chain_fuzz.OP_ARG_BUILDERS[name]
+        args1, kw1 = builder({}, np.random.default_rng(1208))
+        args2, kw2 = builder({}, np.random.default_rng(1208))
+        assert np.array_equal(args1[0], args2[0])
+        assert np.array_equal(args1[1], args2[1])
+        assert kw1.keys() == kw2.keys()
+        out = getattr(twoview, name)(*args1, **kw1)
+        values = out if isinstance(out, tuple) else (out,)
+        assert values
+        assert all(np.isfinite(np.asarray(value)).all() for value in values)
+
+
+def test_old_two_view_translation_probe_still_fails():
+    p1 = np.random.default_rng(1209).random((12, 2))
+    p2 = p1 + [1.5, 0.0]
+    for name in ("essential_8point", "fundamental_8point", "recover_pose"):
+        kwargs = {} if name == "fundamental_8point" else {"K1": chain_fuzz._K32}
+        with pytest.raises(ValueError):
+            getattr(twoview, name)(p1, p2, **kwargs)
+
+
+def test_planar_tol_changes_recover_pose_acceptance():
+    K = np.array([[500.0, 0.0, 320.0], [0.0, 500.0, 240.0], [0.0, 0.0, 1.0]])
+    rng = np.random.default_rng(0)
+    points = np.column_stack([rng.uniform(-1, 1, 40), rng.uniform(-1, 1, 40),
+                              rng.uniform(4, 8, 40)])
+    R = camera.rodrigues([0.02, -0.03, 0.01])
+    t = np.array([-0.1, 0.0, 0.0])
+    uv1, _ = camera.project_points(points, K)
+    uv2, _ = camera.project_points(points, K, R, t)
+    uv1 += rng.normal(0.0, 0.5, uv1.shape)
+    uv2 += rng.normal(0.0, 0.5, uv2.shape)
+    with pytest.raises(ValueError):
+        twoview.recover_pose(uv1, uv2, K)
+    pose = twoview.recover_pose(uv1, uv2, K, planar_tol=2.0)
+    assert len(pose) == 3
+    assert all(np.isfinite(np.asarray(value)).all() for value in pose)

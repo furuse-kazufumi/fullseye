@@ -20,6 +20,8 @@ from __future__ import annotations
 import numpy as np
 from scipy import ndimage
 
+from geometry_validation import integral_value
+
 __all__ = ["disparity_map", "disparity_subpixel", "lr_consistency",
            "depth_from_disparity", "reproject_to_points",
            "census_transform", "disparity_census", "disparity_sgm",
@@ -53,9 +55,10 @@ def _prepare_pair(left, right, op):
 
 def _validate_block(block):
     """Require a positive odd integer matching window. / 窓幅は正の奇数整数に限る。"""
-    if isinstance(block, (bool, np.bool_)) or not isinstance(block, (int, np.integer)):
+    try:
+        block = integral_value(block, "block")
+    except ValueError:
         raise ValueError("block must be a positive odd integer (got %r)" % (block,))
-    block = int(block)
     if block < 1 or block % 2 == 0:
         raise ValueError("block must be a positive odd integer (got %r)" % (block,))
     return block
