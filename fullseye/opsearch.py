@@ -34,7 +34,8 @@ from collections import Counter
 
 __all__ = ["search_ops", "plan", "describe", "choose", "plan_chain", "op_cards", "tuning_cards", "choose_op", "required_inputs", "param_space",
            "pipeline_shape", "pattern_skeleton", "sort_guide",
-           "load_index", "tokenize", "detect_lang", "normalize_sort", "sort_aliases", "known_sorts", "LANGS", "main"]
+           "load_index", "tokenize", "detect_lang", "normalize_sort", "sort_aliases", "known_sorts", "known_dims",
+           "known_categories", "check_vocab", "LANGS", "main"]
 
 #: 要約を持つ言語(ja = 原文)。表示言語の既定は問い合わせの文字種から決める(:func:`detect_lang`)。
 LANGS = ("ja", "en", "zh", "tw", "ko", "de", "hi")
@@ -176,6 +177,50 @@ def known_sorts() -> set[str]:
     graph = _graph()
     return ({normalize_sort(x) for edge in graph["edges"] for x in [edge.get("output"), *edge.get("inputs", [])] if x}
             | {normalize_sort(x["sort"]) for x in graph.get("acquirable_sorts", [])})
+
+
+def known_dims() -> set[str]:
+    """Return the generated operator-index dimension vocabulary / 次元語彙。"""
+    return {str(row.get("d")).lower() for row in load_index().get("rows", ()) if row.get("d")}
+
+
+def known_categories() -> set[str]:
+    """Return sample-data manifest categories / サンプル台帳のカテゴリ語彙。"""
+    import sample_data
+    return {str(row.get("category")) for row in sample_data.MANIFEST if row.get("category")}
+
+
+def _vocab_error(label: str, value: str, choices: set[str]) -> ValueError:
+    from difflib import get_close_matches
+    ordered = sorted(choices)
+    close = get_close_matches(value.lower(), ordered, n=3, cutoff=0.4)
+    detail = "; did you mean: %s?" % ", ".join(repr(x) for x in close) if close else ""
+    return ValueError("unknown %s %r (choose from: %s%s)" % (label, value, ", ".join(ordered), detail))
+
+
+def check_vocab(value: str | None, field: str) -> str | None:
+    """Validate and canonicalize a public filter vocabulary / 公開フィルタ語彙を検査する。"""
+    if value is None or value == "":
+        return value
+    if not isinstance(value, str):
+        raise ValueError("%s must be a string, got %r" % (field, value))
+    label = "sort" if field.endswith("_sort") else field
+    if label in {"sort", "in", "out", "start", "goal"}:
+        canonical = normalize_sort(value.lower())
+        if canonical == "any":
+            return canonical
+        choices = known_sorts()
+    elif label == "dim":
+        canonical = value.lower()
+        choices = known_dims()
+    elif label == "category":
+        canonical = value.lower()
+        choices = known_categories()
+    else:
+        raise ValueError("unknown vocabulary field %r" % field)
+    if canonical not in choices:
+        raise _vocab_error(label, value, choices)
+    return canonical
 
 
 # Kept for internal callers and old imports; all boundaries use the same function.
@@ -350,14 +395,14 @@ def plan(have, want: str, direction: str = "forward", pattern: str | None = None
     from fssystem import PLAN_MAX_GENERATED_DEFAULT, get_system
     if direction not in ("forward", "backward"):
         return _result(False, "direction must be forward or backward", hint="use direction='forward' or 'backward'", next_tool="plan")
-    want = _sort(want)
-    starts = [_sort(x) for x in (have if isinstance(have, (list, tuple, set)) else [have]) if x]
+    want = check_vocab(want, "sort")
+    starts = [check_vocab(x, "sort") for x in (have if isinstance(have, (list, tuple, set)) else [have]) if x]
     query = str(goal or constraints.get("goal") or constraints.get("query") or want)
     max_depth = int(constraints.get("max_depth", get_system("plan_max_depth")))
     k = int(constraints.get("k", get_system("plan_k")))
     executable_only = constraints.get("executable_only", True)
     if direction == "backward":
-        starts = sorted({_sort(x["sort"]) for x in _graph().get("acquirable_sorts", [])})
+        starts = sorted({check_vocab(x["sort"], "sort") for x in _graph().get("acquirable_sorts", [])})
     solutions, meta = _hypergraph_plans(starts, want, query, executable_only=executable_only, k=k,
                                         max_depth=max_depth,
                                         max_expansions=int(constraints.get("max_expansions", get_system("plan_max_expansions"))),
@@ -447,7 +492,7 @@ def _gpu_paths(name: str) -> dict | None:
 def describe(kind: str, name: str, budget_tokens: int = 800) -> dict:
     """Describe one sort, op, or family; never dump the complete inventory."""
     if kind == "sort":
-        r = sort_guide(_sort(name))
+        r = sort_guide(check_vocab(name, "sort"))
     elif kind == "op":
         edge = next((e for e in _graph()["edges"] if e["op"] == name), None)
         if edge is not None:
@@ -539,7 +584,7 @@ def required_inputs(goal_sort: str, max_depth: int = 4, k: int = 10) -> dict:
 
     max_depth = integer_knob("max_depth", max_depth, 0)
     k = integer_knob("k", k, 1)
-    g = _graph(); goal_sort = _sort(goal_sort)
+    g = _graph(); goal_sort = check_vocab(goal_sort, "goal_sort")
     sorts = {n["sort"] for n in g["nodes"]}
     if goal_sort not in sorts:
         return {"goal_sort": goal_sort, "solutions": [], "blocked_at": [goal_sort], "reason": "unknown sort"}
@@ -654,8 +699,8 @@ def pipeline_shape(input_form: str, output_form: str) -> dict:
 
 def pattern_skeleton(name: str, start_sort: str, goal_sort: str) -> dict:
     """Fill a typed pattern slot with candidates from the one op graph."""
-    return {"name":name,"found":False,"grounded":False,"start_sort":_sort(start_sort),
-            "goal_sort":_sort(goal_sort),"candidates":[],
+    return {"name":name,"found":False,"grounded":False,"start_sort":check_vocab(start_sort, "start_sort"),
+            "goal_sort":check_vocab(goal_sort, "goal_sort"),"candidates":[],
             "reason":"no mechanically verified pattern example in OP_GRAPH"}
 
 
@@ -667,7 +712,7 @@ def sort_guide(sort: str | None = None) -> dict:
         return {"sorts": shown, "total":len(rows), "truncated":len(rows)>len(shown),
                 "documented_choose_when": sum(r["choose_when"] != "undocumented" for r in rows),
                 "undocumented_choose_when": sum(r["choose_when"] == "undocumented" for r in rows)}
-    sort = _sort(sort)
+    sort = check_vocab(sort, "sort")
     row = next((r for r in rows if r["sort"] == sort), None)
     return {"found": row is not None, "sort": row, "known": [] if row else [r["sort"] for r in rows]}
 
@@ -1159,7 +1204,8 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         raise ValueError("search_ops: lang must be one of %s, got %r" % (LANGS, lang))
     if not (isinstance(k, int) and k > 0):
         raise ValueError("search_ops: k must be a positive int, got %r" % (k,))
-    in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
+    in_sort, out_sort = check_vocab(in_sort, "in_sort"), check_vocab(out_sort, "out_sort")
+    dim = check_vocab(dim, "dim")
     ix = load_index(index_path)
     body, bridged, drop = _ja_query(query)
     q = [t for t in dict.fromkeys(tokenize(body) + bridged) if t not in drop]
@@ -1459,10 +1505,20 @@ def _format(res: dict) -> str:
     return "\n".join(lines)
 
 
+def _vocab_arg(field):
+    """Return an argparse adapter for the shared vocabulary gate / CLI共通語彙検査。"""
+    import argparse
+    def parse(value):
+        try:
+            return check_vocab(value, field)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(str(exc)) from None
+    return parse
+
+
 def main(argv=None) -> int:
     """``fullseye-rag search <query>`` / ``py -m fullseye.opsearch <query>`` の本体。"""
     import argparse
-
     def positive_k(value):
         try:
             value = int(value)
@@ -1472,14 +1528,22 @@ def main(argv=None) -> int:
             raise argparse.ArgumentTypeError("-k must be greater than or equal to 1")
         return value
 
-    ap = argparse.ArgumentParser(prog="fullseye-rag search",
+    class _VocabularyArgumentParser(argparse.ArgumentParser):
+        """Emit one concise validation line / 語彙エラーを一行で出力する。"""
+        def error(self, message):
+            self.exit(2, "%s: error: %s\n" % (self.prog, message))
+
+    ap = _VocabularyArgumentParser(prog="fullseye-rag search",
                                  description="Find Fullseye operators by what they do (ja/en/zh/tw/ko/de/hi).")
     ap.add_argument("query", nargs="+", help="what you want to do, in any supported language")
     ap.add_argument("-k", type=positive_k, default=None, help="how many diverse rows (must be at least 1)")
     ap.add_argument("--lang", choices=LANGS, default=None, help="summary language (default: from the query)")
-    ap.add_argument("--in-sort", default=None)
-    ap.add_argument("--out-sort", default=None)
-    ap.add_argument("--dim", default=None, help="family, e.g. 2d / 3d / optics / piv")
+    ap.add_argument("--in-sort", type=_vocab_arg("in_sort"), default=None,
+                     help="input sort (choices: %s)" % ", ".join(sorted(known_sorts() | {"any"})))
+    ap.add_argument("--out-sort", type=_vocab_arg("out_sort"), default=None,
+                     help="output sort (choices: %s)" % ", ".join(sorted(known_sorts() | {"any"})))
+    ap.add_argument("--dim", type=_vocab_arg("dim"), default=None,
+                     help="family (choices: %s)" % ", ".join(sorted(known_dims())))
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")
     a = ap.parse_args(argv)
     res = search_ops(" ".join(a.query), a.k, lang=a.lang, in_sort=a.in_sort, out_sort=a.out_sort, dim=a.dim)

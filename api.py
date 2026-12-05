@@ -4014,6 +4014,9 @@ def list_ops(sort: str | None = None, search: str | None = None,
     *sort* and *search* are both case-insensitive, and *search* ignores accents
     (``"ötsu"`` finds ``otsu``; 2026-09-20, GenSpark N85 — ``sort="IMAGE"`` used to match nothing)."""
     kw = _fold(search or "")
+    if sort and _fold(sort) != "any":
+        from fullseye.opsearch import check_vocab
+        sort = check_vocab(sort, "sort")
     sort_key = _fold(sort or "")
     rows = (_rows() + (algo_rows() if include_algo else [])
             #: ``knobs`` はここで足す —— 台帳の行は**機械可読索引と 1 バイト同じ形**に

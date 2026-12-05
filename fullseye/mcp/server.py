@@ -156,6 +156,7 @@ TOOLS: dict[str, dict] = {
                           "description": "空白区切りの語。全部含む op が該当"},
                 "in_sort": {"type": "string", "description": _SORT_DESC},
                 "out_sort": {"type": "string", "description": _SORT_DESC},
+                "dim": {"type": "string", "description": "operator dimension (2d / 3d / optics / piv)"},
                 "source": {"type": "string", "enum": list(SOURCES),
                            "description": "この層に居る op だけに絞る"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": MAX_SEARCH_LIMIT},
@@ -174,6 +175,7 @@ TOOLS: dict[str, dict] = {
                           "description": "やりたいこと(例: ノイズ除去 / remove noise / 边缘检测)"},
                 "in_sort": {"type": "string", "description": _SORT_DESC},
                 "out_sort": {"type": "string", "description": _SORT_DESC},
+                "dim": {"type": "string", "description": "operator dimension (2d / 3d / optics / piv)"},
                 "limit": {"type":"integer","minimum":1,"maximum":MAX_SEARCH_LIMIT,"default":7},
                 "detail": {"type":"boolean","default":False,
                            "description":"true なら候補の要約・出典を本文にも展開する"},
@@ -579,6 +581,23 @@ class ArgError(ValueError):
     def __init__(self, message: str, *, data: dict | None = None):
         super().__init__(message)
         self.data = data
+
+
+def _check_vocab(value: str | None, field: str) -> str | None:
+    """Apply the shared public vocabulary gate / 共通公開語彙ゲートを適用する。"""
+    if value is None or value == "":
+        return value
+    from fullseye.opsearch import check_vocab, known_sorts
+    try:
+        return check_vocab(value, field)
+    except ValueError as exc:
+        label = field.removesuffix("_sort") if field.endswith("_sort") else field
+        choices = (known_sorts() if label in {"sort", "in", "out", "start", "goal"} else None)
+        data = {"field": field, "value": value}
+        if choices is not None:
+            from difflib import get_close_matches
+            data["candidates"] = get_close_matches(value, sorted(choices), n=3, cutoff=0.4)
+        raise ArgError(str(exc), data=data) from None
 
 
 class ProtocolRequestError(ValueError):
@@ -1839,12 +1858,17 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
     max_stages = min(int(max_stages or get_system("pipeline_max_stages")), MAX_PROGRAM_STAGES)
     errors, normalized = [], []
     from fullseye.opsearch import _graph, known_sorts, normalize_sort
-    start_sort = normalize_sort(start_sort)
+    try:
+        start_sort = _check_vocab(start_sort, "start_sort")
+    except ArgError as exc:
+        errors.append({"layer": "pipeline", "stage": 0, "reason": "unknown_sort", "value": start_sort,
+                       "candidates": (exc.data or {}).get("candidates", []), "detail": str(exc)})
+        start_sort = normalize_sort(start_sort)
     bindings = {
         _normalize_pipeline_ref(ref): handle
         for ref, handle in dict(bindings or {}).items()
     }
-    if start_sort is not None and start_sort not in known_sorts():
+    if start_sort is not None and start_sort not in known_sorts() and not any(e.get("reason") == "unknown_sort" for e in errors):
         errors.append({"layer": "pipeline", "stage": 0, "reason": "unknown_sort", "value": start_sort,
                        "candidates": []})
     if not stages:
@@ -3864,8 +3888,13 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             for key in ("want", "goal"):
                 if isinstance(a.get(key), str) and not a[key].strip():
                     raise ArgError("%s が空(空白だけ)の文字列" % key)
+            a["want"] = _check_vocab(a["want"], "sort")
+            a["have"] = ([_check_vocab(value, "sort") for value in a["have"]]
+                          if isinstance(a["have"], list) else _check_vocab(a["have"], "sort"))
             r = plan(a["have"], a["want"], a.get("direction", "forward"), a.get("pattern"), goal=a.get("goal"))
         elif name == "fullseye_describe":
+            if a["kind"] == "sort":
+                a["name"] = _check_vocab(a["name"], "sort")
             r = describe(a["kind"], a["name"])
         else:
             r = choose(a["candidates"], a.get("constraints"))
@@ -3888,6 +3917,9 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         # 0 件を返していた。search_ops と同じ門を通す。
         from fullseye.opsearch import known_sorts, normalize_sort
         for k in ("in_sort", "out_sort"):
+            a[k] = _check_vocab(a.get(k), k)
+        a["dim"] = _check_vocab(a.get("dim"), "dim")
+        for k in ("in_sort", "out_sort"):
             if a.get(k):
                 a[k] = normalize_sort(a[k])
             if a.get(k) and a[k] not in known_sorts():
@@ -3895,6 +3927,10 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
     if name == "fullseye_search_ops":
         r = cat.search(a.get("query", ""), in_sort=a.get("in_sort"), out_sort=a.get("out_sort"),
                        source=a.get("source"), limit=a.get("limit", 20))
+        if a.get("dim"):
+            r["ops"] = [row for row in r.get("ops", [])
+                         if str(row.get("dim", row.get("d", ""))).lower() == a["dim"]]
+            r["total"] = len(r["ops"])
         return tool_result(_search_text(r), r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_find_ops":
         from fullseye.opsearch import (_format, _graph, mcp_search_pool, prefer_mcp_executable,
@@ -3919,7 +3955,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             # executable_only: 多めに引いて MCP で走る op だけを残す(順位は検索のまま)
             r = search_ops(a["query"], min(MAX_SEARCH_LIMIT, op_limit * 8) if executable_only
                            else mcp_search_pool(op_limit),
-                           lang=a.get("lang"), in_sort=a.get("in_sort"), out_sort=a.get("out_sort"))
+                           lang=a.get("lang"), in_sort=a.get("in_sort"), out_sort=a.get("out_sort"),
+                           dim=a.get("dim"))
             if executable_only:
                 r["ops"] = [dict(row, executable=True) for row in r["ops"]
                             if row["name"] in runnable][:op_limit]
@@ -3986,8 +4023,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                            for row in r["recipes"]])[:total_limit]
         return tool_result(text, r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_suggest_pipeline":
-        from fullseye.opsearch import normalize_sort, search_ops, op_cards
-        start, goal = normalize_sort(a["start_sort"]), normalize_sort(a["goal_sort"])
+        from fullseye.opsearch import search_ops, op_cards
+        start, goal = _check_vocab(a["start_sort"], "start_sort"), _check_vocab(a["goal_sort"], "goal_sort")
         if not a["query"].strip():                       # D10: blank query = -32602, not an internal error
             raise ArgError("query が空白だけの文字列")
         found = search_ops(a["query"], 5, in_sort=start, out_sort=goal)
@@ -4015,6 +4052,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         return tool_result(text, result, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_plan_chain":
         from fullseye.opsearch import plan_chain
+        a["start_sort"] = _check_vocab(a["start_sort"], "start_sort")
+        a["goal_sort"] = _check_vocab(a["goal_sort"], "goal_sort")
         try:
             r = plan_chain(a["query"], a["start_sort"], a["goal_sort"], a.get("k", 5), a.get("max_depth", 4))
         except ValueError as exc:
@@ -4026,6 +4065,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             if name == "fullseye_choose_op":
                 r = choose_op(a["family"], a.get("constraints"))
             elif name == "fullseye_required_inputs":
+                a["goal_sort"] = _check_vocab(a["goal_sort"], "goal_sort")
                 r = required_inputs(a["goal_sort"], a.get("max_depth", 4), a.get("k", 10))
             else:
                 r = param_space(a["op"], a.get("input_context"))
@@ -4039,9 +4079,11 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         if name == "fullseye_pipeline_shape":
             r = pipeline_shape(a["input_form"], a["output_form"])
         elif name == "fullseye_patterns":
+            a["start_sort"] = _check_vocab(a["start_sort"], "start_sort")
+            a["goal_sort"] = _check_vocab(a["goal_sort"], "goal_sort")
             r = pattern_skeleton(a["name"], a["start_sort"], a["goal_sort"])
         else:
-            r = sort_guide(a.get("sort"))
+            r = sort_guide(_check_vocab(a.get("sort"), "sort") if a.get("sort") else None)
         text = json.dumps(r, ensure_ascii=False, indent=2)
         return (_tool_error(text, r) if r.get("found") is False else
                 tool_result(text, r, max_structured_bytes=max_structured_bytes))

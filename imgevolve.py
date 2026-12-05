@@ -851,6 +851,19 @@ def _auto_register_studio_shortcut(argv) -> None:
         pass
 
 
+def _vocab_type(field):
+    """argparse adapter for the shared vocabulary gate / CLI共通語彙検査。"""
+    from fullseye.opsearch import _vocab_arg
+    return _vocab_arg(field)
+
+
+class _CliArgumentParser(argparse.ArgumentParser):
+    """Keep invalid vocabulary diagnostics to one stderr line / CLIエラーを一行にする。"""
+
+    def error(self, message):
+        self.exit(2, "%s: error: %s\n" % (self.prog, message))
+
+
 def _main() -> int:
     _tolerate_unencodable_output()
     _auto_register_studio_shortcut(sys.argv[1:])
@@ -871,13 +884,22 @@ def _main() -> int:
     if sys.argv[1] == "doctor":
         from fullseye import doctor as _doctor
         return _doctor.main(sys.argv[2:])
-    ap = argparse.ArgumentParser(prog=_prog() if _prog().startswith("python -m") else None,
+    ap = _CliArgumentParser(prog=_prog() if _prog().startswith("python -m") else None,
                                  description=__doc__.replace("py -3.11 imgevolve.py", _prog())
                                  .replace("imgevolve — single CLI", "fullseye — single CLI", 1),
                                  formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog="(installed: `fullseye <cmd>` or `python -m fullseye <cmd>`; "
                                         "for developers, in a checkout: `py -3.11 imgevolve.py <cmd>`)")
     import api as _api
+    # The index generator runs before OP_GRAPH is generated; avoid making that
+    # maintenance entry point depend on a later generated file.
+    if sys.argv[1] == "index":
+        sort_choices = "generated operator vocabulary"
+        category_choices = "mesh, volume, reference, image"
+    else:
+        from fullseye.opsearch import known_categories, known_sorts
+        sort_choices = ", ".join(sorted(known_sorts() | {"any"}))
+        category_choices = ", ".join(sorted(known_categories()))
     ap.add_argument("--version", action="version", version="fullseye %s" % _api.__version__)   # N19: 無かった
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -887,7 +909,8 @@ def _main() -> int:
     p.add_argument("action", nargs="?", choices=["list"], default="list",
                    help="`list` (the default; accepted for symmetry with `fullseye algo list`)")
     p.add_argument("--search", default="")
-    p.add_argument("--sort", default="")
+    p.add_argument("--sort", type=_vocab_type("sort"), default="",
+                   help="input sort (choices: %s)" % sort_choices)
     p.add_argument("--include-ledger", action="store_true",
                    help="型付き台帳の op も並べる(既定は画像の語彙だけ)")
     p.set_defaults(fn=cmd_ops)
@@ -962,7 +985,8 @@ def _main() -> int:
                         "download/verify: optional convenience")
     p.add_argument("id", nargs="?", default=None, help="a sample id (see `samples list`)")
     p.add_argument("--all", action="store_true", help="apply to all direct-download entries")
-    p.add_argument("--category", default="", help="filter by category (mesh/volume/image/...)")
+    p.add_argument("--category", type=_vocab_type("category"), default="",
+                   help="sample category (choices: %s)" % category_choices)
     p.add_argument("--yes", action="store_true",
                    help="opt in to actually download (otherwise only prints what would be fetched)")
     p.set_defaults(fn=cmd_samples)
