@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.3 — 2026-12-05
 
+- torch 未導入環境で SHOT / Spin Image の入力検査が optional backend の読み込みより先に動くよう修正した。
+
 - `blob_region` の 0 や範囲外の番号のエラーに `1-origin` を明記しました。
 
 - 1.2.2 は公開していません。master の CI が torch の無い Python 3.12/3.14 の行列で赤になった(試験が optional backend の不在を想定していなかった)ため、その中身はこの版にまとめて含めました。
