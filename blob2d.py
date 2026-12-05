@@ -591,7 +591,7 @@ def blob_region(labels: Any, index: int) -> np.ndarray:
     ``annotate_outline`` の輪郭描画にそのまま渡せる。
     """
     lab = _as_labels(labels, "blob_region")
-    i = require_int_param(index, "index", "blob_region", minimum=1)
+    i = require_int_param(index, "index", "blob_region")
     n = int(lab.max())
     if i < 1 or i > n:
         raise ValueError(

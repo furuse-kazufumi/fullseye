@@ -108,8 +108,8 @@ VERSIONS_IN_THE_GUIDE = {"3.11", "3.11.9", "19.38.33145", "17.14", "14.38", "19.
                          "4.4.1", "1.2.0", "1.2.1", "0.3", "2.13.6", "2.4.6", "3.31.6", "3.31", "4.0", "3.12", "1.8"}
 
 
-REVIEWED = {"": "f0cc7e5b74091ea3", "en": "5cc478554bd0e3cd", "zh": "b75db396ad34deaa", "tw": "38948db988be1166",
-            "ko": "ff140551da1d94ff", "de": "1e0754d9fd55c017"}
+REVIEWED = {"": "7eeb7cb185d6bbb9", "en": "4d08d605edcbd8a6", "zh": "6d7b4536f8ea10d1", "tw": "bd8d0a9b91778f22",
+            "ko": "adeae0a594a333d8", "de": "03c33299faa84fde"}
 VERSIONS_IN_THE_GUIDE.add("1.2.3")
 
 def _name(lang: str) -> str:
