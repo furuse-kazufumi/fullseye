@@ -43,6 +43,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Program の先頭空行を含む選択実行で、エラー行をエディタの行番号どおりに表示します。
 - 数値境界値: `radial_periodogram`・点群フィルタ・セグメンテーション分類は NaN/±inf を明確なエラーで拒否し、`learn_ndim_norm` は1サンプルの共分散も拒否するようにした。
 - Studio のバッチ上書きは、出力先の symlink / Windows reparse point を辿らず、外部ファイルを変更しないようにした。
+
 - Studio の大きな JSON は、入れ子の `fullseye_kind` をトップレベルのパイプライン印と誤認しないようにした。
 - Studio の Run all / Run current は、実行中に同じパイプラインを二重起動せず、停止または完了を待つようにした。
 - 開いたままの Studio の Find panel も、言語を切り替えると題・入力欄・一覧を更新するようにした。
@@ -126,6 +127,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - GPU の float32 転送でしきい値の直上の値が CPU と反転しないよう、境界判定は CPU の正本と同じ結果を返すようにした。
 - `xkor_clahe` が小さい画像でも、入力を黙って fallback にせず CLAHE の結果を返すようにした。
 - CLI の `apply` / `pipeline` は、画像を書けなかったとき成功終了せず、同じフォルダの一時ファイルから原子的に出力を置き換えるようにした。
+
+## 1.2.4 — (未定)
+
+- 交差する図形の距離 3 種類が 0 を返し、輪郭の内外判定が座標尺度に依存しないようにしました。輪郭断片の統合は向きを保つため統合後の本数が変わることがあり、`curvature_flow` は `t_end` で停止します。
 
 ## 1.2.1 — 2026-12-02
 

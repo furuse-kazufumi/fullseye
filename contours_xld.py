@@ -177,7 +177,7 @@ def test_xld_point(contour, row, col):
         for i in range(n):
             ri, ci = a[i]; rj, cj = a[j]
             if ((ci > col) != (cj > col)) and \
-               (row < (rj - ri) * (col - ci) / (cj - ci + 1e-12) + ri):
+               (row < (rj - ri) * (col - ci) / (cj - ci) + ri):
                 inside = not inside
             j = i
         res.append(inside)

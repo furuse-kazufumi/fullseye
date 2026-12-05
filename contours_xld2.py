@@ -102,7 +102,8 @@ def intersection_circle_contour_xld(center, radius, contour):
 # ── 輪郭の統合(幾何基準)────────────────────────────────────────────────────── #
 def _dir(a):
     d = a[-1] - a[0]
-    return d / (np.linalg.norm(d) + 1e-12)
+    norm = np.linalg.norm(d)
+    return np.divide(d, norm, out=np.zeros_like(d, dtype=float), where=norm > 0.0)
 
 
 def _endpoints(a):
@@ -118,10 +119,21 @@ def union_collinear_contours_xld(contour, max_dist=5.0, max_angle=0.15):
         for i in range(len(cs)):
             for j in range(i + 1, len(cs)):
                 ang = np.arccos(np.clip(abs(_dir(cs[i]) @ _dir(cs[j])), -1, 1))
-                gap = min(np.linalg.norm(p - q)
-                          for p in _endpoints(cs[i]) for q in _endpoints(cs[j]))
+                endpoints = [(np.linalg.norm(pi - pj), ei, ej)
+                             for ei, pi in ((0, cs[i][0]), (1, cs[i][-1]))
+                             for ej, pj in ((0, cs[j][0]), (1, cs[j][-1]))]
+                gap, ei, ej = min(endpoints, key=lambda item: item[0])
                 if ang < max_angle and gap < max_dist:
-                    cs[i] = np.vstack([cs[i], cs[j]]); cs.pop(j); merged = True
+                    left, right = cs[i], cs[j]
+                    if ei == 1 and ej == 0:
+                        joined = np.concatenate([left, right])
+                    elif ei == 1 and ej == 1:
+                        joined = np.concatenate([left, right[::-1]])
+                    elif ei == 0 and ej == 1:
+                        joined = np.concatenate([right, left])
+                    else:
+                        joined = np.concatenate([right[::-1], left])
+                    cs[i] = joined; cs.pop(j); merged = True
                     break
             if merged:
                 break
@@ -165,7 +177,24 @@ def union_cocircular_contours_xld(contour, max_radius_diff=5.0):
                     continue
                 ci, ri = fits[i]; cj, rj = fits[j]
                 if abs(ri - rj) < max_radius_diff and np.linalg.norm(ci - cj) < max_radius_diff:
-                    cs[i] = np.vstack([cs[i], cs[j]])
+                    first, second = cs[i], cs[j]
+                    center = ci
+                    first_angles = np.unwrap(np.arctan2(first[:, 0] - center[0],
+                                                        first[:, 1] - center[1]))
+                    second_angles = np.unwrap(np.arctan2(second[:, 0] - center[0],
+                                                         second[:, 1] - center[1]))
+                    first_direction = np.sign(first_angles[-1] - first_angles[0])
+                    second_direction = np.sign(second_angles[-1] - second_angles[0])
+                    if first_direction != 0 and second_direction != 0 and first_direction != second_direction:
+                        second = second[::-1]
+                    second_angles = np.unwrap(np.arctan2(second[:, 0] - center[0],
+                                                         second[:, 1] - center[1]))
+                    forward_gap = (second_angles[0] - first_angles[-1]) % (2.0 * np.pi)
+                    backward_gap = (first_angles[0] - second_angles[-1]) % (2.0 * np.pi)
+                    if forward_gap <= backward_gap:
+                        cs[i] = np.concatenate([first, second])
+                    else:
+                        cs[i] = np.concatenate([second, first])
                     fits[i] = _fit_circle(cs[i])
                     cs.pop(j); fits.pop(j); merged = True
                     break

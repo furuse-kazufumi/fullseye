@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import numpy as np
 
+import predicates
+
 
 def distance_pp(row1, col1, row2, col2) -> float:
     """2 点間の距離(distance_pp)。"""
@@ -56,21 +58,66 @@ def distance_ps(row, col, r1, c1, r2, c2) -> float:
     return float(np.hypot(*(p - (A + t * ab))))
 
 
-def _seg_pts(r1, c1, r2, c2, n=20):
-    t = np.linspace(0, 1, n)[:, None]
-    return np.array([r1, c1]) + t * np.array([r2 - r1, c2 - c1])
+def _on_segment(a, b, p) -> bool:
+    """Return whether the collinear point p lies on the closed segment a--b."""
+    return (min(a[0], b[0]) <= p[0] <= max(a[0], b[0]) and
+            min(a[1], b[1]) <= p[1] <= max(a[1], b[1]))
+
+
+def _segments_intersect(a, b, c, d) -> bool:
+    """Return whether two finite segments intersect, including endpoints."""
+    o1 = predicates.orient2d(a, b, c)
+    o2 = predicates.orient2d(a, b, d)
+    o3 = predicates.orient2d(c, d, a)
+    o4 = predicates.orient2d(c, d, b)
+    if o1 == 0 and _on_segment(a, b, c):
+        return True
+    if o2 == 0 and _on_segment(a, b, d):
+        return True
+    if o3 == 0 and _on_segment(c, d, a):
+        return True
+    if o4 == 0 and _on_segment(c, d, b):
+        return True
+    return o1 != o2 and o3 != o4
 
 
 def distance_ss(a1, b1, a2, b2, a3, b3, a4, b4) -> float:
     """2 線分間の最小距離(distance_ss)。"""
-    s1 = _seg_pts(a1, b1, a2, b2)
-    d = min(distance_ps(p[0], p[1], a3, b3, a4, b4) for p in s1)
-    s2 = _seg_pts(a3, b3, a4, b4)
-    return float(min(d, min(distance_ps(p[0], p[1], a1, b1, a2, b2) for p in s2)))
+    points = np.asarray([a1, b1, a2, b2, a3, b3, a4, b4], dtype=float)
+    if not np.isfinite(points).all():
+        return float("nan")
+    first = np.array([a1, b1], dtype=float)
+    second = np.array([a2, b2], dtype=float)
+    third = np.array([a3, b3], dtype=float)
+    fourth = np.array([a4, b4], dtype=float)
+    if _segments_intersect(first, second, third, fourth):
+        return 0.0
+    return float(min(
+        distance_ps(a1, b1, a3, b3, a4, b4),
+        distance_ps(a2, b2, a3, b3, a4, b4),
+        distance_ps(a3, b3, a1, b1, a2, b2),
+        distance_ps(a4, b4, a1, b1, a2, b2),
+    ))
 
 
 def distance_sl(a1, b1, a2, b2, r1, c1, r2, c2) -> float:
-    """線分から直線までの最小距離(端点の垂直距離の小さい方、distance_sl)。"""
+    """線分から直線までの最小距離(distance_sl)。交差または接触なら 0。"""
+    try:
+        _line_ab(r1, c1, r2, c2)
+    except ValueError:
+        if not np.isfinite(np.asarray([a1, b1, a2, b2, r1, c1, r2, c2], dtype=float)).all():
+            return float("nan")
+        raise
+    if not np.isfinite(np.asarray([a1, b1, a2, b2, r1, c1, r2, c2], dtype=float)).all():
+        return float("nan")
+    line_a = np.array([r1, c1], dtype=float)
+    line_b = np.array([r2, c2], dtype=float)
+    seg_a = np.array([a1, b1], dtype=float)
+    seg_b = np.array([a2, b2], dtype=float)
+    side_a = predicates.orient2d(line_a, line_b, seg_a)
+    side_b = predicates.orient2d(line_a, line_b, seg_b)
+    if side_a == 0 or side_b == 0 or side_a != side_b:
+        return 0.0
     return float(min(distance_pl(a1, b1, r1, c1, r2, c2), distance_pl(a2, b2, r1, c1, r2, c2)))
 
 
@@ -370,11 +417,37 @@ def area_intersection_rectangle2(row1, col1, phi1, l1a, l1b,
 
 
 def distance_lc(r1, c1, r2, c2, contour) -> float:
-    """直線から contour までの最小距離(distance_lc)。"""
-    p = _cs_pts(contour)
-    if len(p) == 0:
+    """直線から contour の折れ線までの最小距離(distance_lc)。交差なら 0。"""
+    try:
+        _line_ab(r1, c1, r2, c2)
+    except ValueError:
+        values = [r1, c1, r2, c2]
+        if isinstance(contour, dict):
+            values.extend(np.asarray(c, dtype=float).ravel() for c in contour.get("cs", []))
+        else:
+            values.append(np.asarray(contour, dtype=float))
+        if not np.isfinite(np.concatenate([np.asarray(v, dtype=float).ravel() for v in values])).all():
+            return float("nan")
+        raise
+    if isinstance(contour, dict):
+        fragments = [np.asarray(c, dtype=float).reshape(-1, 2) for c in contour.get("cs", [])]
+    else:
+        fragments = [np.asarray(contour, dtype=float).reshape(-1, 2)]
+    if any(not np.isfinite(a).all() for a in fragments):
+        return float("nan")
+    if not fragments or all(len(a) == 0 for a in fragments):
         return 0.0
-    return float(min(distance_pl(pt[0], pt[1], r1, c1, r2, c2) for pt in p))
+    line_a = np.array([r1, c1], dtype=float)
+    line_b = np.array([r2, c2], dtype=float)
+    distances = []
+    for fragment in fragments:
+        distances.extend(distance_pl(pt[0], pt[1], r1, c1, r2, c2) for pt in fragment)
+        for p, q in zip(fragment[:-1], fragment[1:]):
+            side_p = predicates.orient2d(line_a, line_b, p)
+            side_q = predicates.orient2d(line_a, line_b, q)
+            if side_p == 0 or side_q == 0 or side_p != side_q:
+                return 0.0
+    return float(min(distances))
 
 
 def distance_lr(r1, c1, r2, c2, region) -> float:
