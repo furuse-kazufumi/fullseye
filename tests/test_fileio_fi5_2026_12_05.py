@@ -145,6 +145,21 @@ def _pcd_header(*, points, fields="x y z", sizes="4 4 4", types="F F F",
             f"POINTS {points}\nDATA {data}\n{extra}").encode("ascii")
 
 
+def _lzf_zero_payload(size):
+    """Build a valid LZF stream whose decoded bytes are all zero."""
+    assert size >= 2
+    payload = bytearray(b"\x01\0\0")
+    blocks, remainder = divmod(size - 2, 264)
+    payload.extend(b"\xe0\xff\0" * blocks)
+    if remainder == 1:
+        payload.extend(b"\0\0")
+    elif 2 <= remainder <= 8:
+        payload.extend(bytes([remainder - 1]) + b"\0" * remainder)
+    elif remainder:
+        payload.extend(bytes([0xe0, remainder - 9, 0]))
+    return bytes(payload)
+
+
 def test_pcd_checks_point_cap_before_backend(tmp_path, monkeypatch):
     path = tmp_path / "too-many.pcd"
     path.write_bytes(_pcd_header(points=meshio_opt.MAX_POINTS + 1, data="binary_compressed")
@@ -203,9 +218,44 @@ def test_pcd_hostile_uint32_payload_does_not_reach_lzf(tmp_path, monkeypatch):
     called = []
     monkeypatch.setattr(pypcd_module.lzf, "decompress",
                         lambda *args: called.append(args))
-    with pytest.raises(ValueError, match="MAX_DECODED_BYTES"):
+    with pytest.raises(ValueError, match="LZF expansion bound"):
         meshio_opt.read_pcd(str(path))
     assert not called
+
+
+@pytest.mark.parametrize("points, itemsize", [(40_000_000, 16), (200_000_000, 12)])
+def test_pcd_large_valid_compressed_payload_passes_preflight(tmp_path, monkeypatch,
+                                                             points, itemsize):
+    """Large valid clouds are not rejected by the hostile-input ratio guard."""
+    expected = points * itemsize
+    compressed = _lzf_zero_payload(expected)
+    compressed_size = len(compressed)
+    fields = "x y z intensity" if itemsize == 16 else "x y z"
+    sizes = "4 4 4 4" if itemsize == 16 else "4 4 4"
+    path = tmp_path / ("large-%d.pcd" % points)
+    path.write_bytes(
+        _pcd_header(points=points, fields=fields, sizes=sizes,
+                    types="F F F F" if itemsize == 16 else "F F F",
+                    counts="1 1 1 1" if itemsize == 16 else "1 1 1",
+                    data="binary_compressed")
+        + struct.pack("<II", compressed_size, expected)
+        + compressed
+    )
+    from pypcd4 import PointCloud
+
+    called = []
+
+    class BackendReached(Exception):
+        pass
+
+    def backend_guard(*args, **kwargs):
+        called.append(True)
+        raise BackendReached
+
+    monkeypatch.setattr(PointCloud, "from_fileobj", backend_guard)
+    with pytest.raises(ValueError, match="not a valid PCD file"):
+        meshio_opt.read_pcd(str(path))
+    assert called
 
 
 def test_pcd_count_cap_and_duplicate_points_use_parsed_metadata(tmp_path):

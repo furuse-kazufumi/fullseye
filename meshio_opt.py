@@ -54,11 +54,11 @@ Fail-closed on untrusted input (a hostile file must not exhaust memory): the fil
 size is capped (``MAX_FILE_BYTES``), PCD field counts are capped
 (``MAX_PCD_COUNT``), and declared vertex / face / point counts are checked against
 ``MAX_VERTICES`` / ``MAX_FACES`` / ``MAX_POINTS`` **before** any large array is
-allocated; binary-compressed PCD sizes are checked against
-``MAX_DECODED_BYTES``; buffer byte ranges are bounds-checked against the data
-actually present; parsed coordinates must be finite and every face index must be
-in range. A missing file raises ``FileNotFoundError``; a broken or unsupported
-file raises ``ValueError`` naming the path.
+allocated; binary-compressed PCD sizes and the LZF expansion ratio are checked
+against ``MAX_DECODED_BYTES``; buffer byte ranges are bounds-checked against the
+data actually present; parsed coordinates must be finite and every face index
+must be in range. A missing file raises ``FileNotFoundError``; a broken or
+unsupported file raises ``ValueError`` naming the path.
 
 Public specs: glTF 2.0 (Khronos Group); LAS (ASPRS LAS Specification); PCD (PCL,
 Point Cloud Data file format).
@@ -91,11 +91,16 @@ MAX_FACES = 100_000_000
 MAX_POINTS = 200_000_000
 #: Refuse a PCD field-count sum that would make pypcd4 manufacture too many names.
 MAX_PCD_COUNT = 4096
-#: Refuse a decoded binary-compressed PCD payload over the file-size memory
-#: budget before LZF allocates it.  This is deliberately below uint32's full
-#: range, so the guard remains effective for hostile compressed inputs.
-#: ファイルサイズ相当の上限を展開前に適用し、uint32 全域ではない実効的な防御にする。
-MAX_DECODED_BYTES = MAX_FILE_BYTES
+#: Refuse a decoded binary-compressed PCD payload over this memory budget
+#: before LZF allocates it.  It is large enough for the documented 2e8-point
+#: XYZ cloud, while remaining below uint32's full range.
+#: 展開後の上限。2 億点の XYZ 点群を許しつつ、uint32 全域より小さくする。
+MAX_DECODED_BYTES = 3 * (1 << 30)  # 3 GiB
+#: Maximum expansion ratio of a valid LZF stream (264 output bytes / 3 input
+#: bytes), plus a small allowance for stream bookkeeping.
+#: 正しい LZF の最大展開率(264 / 3)と、形式上の小さな余裕。
+_LZF_MAX_EXPANSION = 88
+_LZF_EXPANSION_ALLOWANCE = 32
 #: glTF 2.0 byteStride is a 4-byte multiple no larger than 255 bytes.
 MAX_GLTF_BYTE_STRIDE = 255
 
@@ -727,6 +732,11 @@ def _check_pcd_header(data: bytes, src: str, metadata, header_end: int) -> None:
     if uncompressed_size != expected:
         raise ValueError("%s: PCD uncompressed size %d != %d (points x itemsize)"
                          % (src, uncompressed_size, expected))
+    if uncompressed_size > (_LZF_MAX_EXPANSION * compressed_size
+                            + _LZF_EXPANSION_ALLOWANCE):
+        raise ValueError("%s: PCD decoded payload %d bytes exceeds the LZF "
+                         "expansion bound for %d compressed bytes"
+                         % (src, uncompressed_size, compressed_size))
     if uncompressed_size > MAX_DECODED_BYTES:
         raise ValueError("%s: PCD decoded payload %d bytes over the %d-byte cap "
                          "(meshio_opt.MAX_DECODED_BYTES)"
@@ -749,9 +759,10 @@ def read_pcd(path: str):
     is not installed, and ``ValueError`` (naming the path) on a broken file, a point
     count over ``MAX_POINTS``, a decoded payload over ``MAX_DECODED_BYTES``, or a
     cloud lacking x/y/z fields.  PCD headers are checked before pypcd4 allocates;
-    The declared ``points * itemsize`` must match the compressed header's
-    uncompressed size before the backend is called, and the decoded-size cap is
-    enforced before LZF allocates.  圧縮データは展開前に宣言サイズを検査し、上限を超える入力を拒否する。
+    the declared ``points * itemsize`` must match the compressed header's
+    uncompressed size before the backend is called, the LZF expansion ratio is
+    bounded, and the decoded-size cap is enforced before LZF allocates.
+    圧縮データは展開前に宣言サイズ・LZF 展開率・上限を検査し、危険な入力を拒否する。
     """
     src = str(path)
     data = _read_pcd_bytes(src)
