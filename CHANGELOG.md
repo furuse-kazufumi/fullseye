@@ -7,7 +7,7 @@
 - baseline と accuracy benchmark の random genome の held-out 報告を固定 pipeline として採点し、依存欠けを `-Infinity` にせず呼び出し元へ返す経路を、呼び出し口と image / volume / points の実問題で回帰試験にしました。
 - `fullseye-rag search` reports invalid `-k` values through argparse, `setup --dry-run` leaves backend-probe caches untouched, and INSTALL guides use live verification commands instead of stale counts.
 - `fullseye run <pipeline> --describe` now returns a non-zero exit code when pipeline validation reports an error.
-- Getting-started examples now use PyPI-safe `python -m examples.<name>` entry points and write default figures to the caller's working directory.
+- 入門の最初の例を、PyPIで入れた人もそのまま打てる `python -m examples.<名前>` の形にしました。PyPIのwheelから走らせたPoCの既定の図はsite-packagesではなく作業フォルダの `out/figures/<PoC名>/` に出し、cloneから走らせたときは従来どおりcloneの `out/figures/<PoC名>/` に出します。
 
 All notable changes to the PyPI package `fullseye`. Dates are release dates (JST).
 Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/release.yml`).

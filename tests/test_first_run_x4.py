@@ -103,6 +103,50 @@ def test_first_documented_example_runs_from_wheel_layout_and_writes_to_cwd(tmp_p
     assert not (stage / "out").exists(), "wheel staging に図を書いた: %s" % (stage / "out")
 
 
+def test_first_documented_example_runs_from_checkout_layout_and_writes_to_checkout(tmp_path):
+    """Run the first guide command from a checkout-like staging directory.
+
+    A checkout marker keeps default figures beside ``examples`` even when the
+    caller changes directory. / clone の目印があれば、作業フォルダではなく
+    checkout 側へ既定の図を書く。
+    """
+    modules = _documented_first_example_modules()
+    assert len(set(modules)) == 1, modules
+    module = modules[0]
+
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    for source in ROOT.glob("*.py"):
+        shutil.copy2(source, checkout / source.name)
+    for package in ("examples", "fullseye", "studio_assets"):
+        shutil.copytree(ROOT / package, checkout / package)
+    shutil.copy2(ROOT / "pyproject.toml", checkout / "pyproject.toml")
+
+    work = tmp_path / "empty-workdir"
+    work.mkdir()
+    env = {key: value for key, value in os.environ.items()
+           if key not in {"PYTHONPATH", "PYTHONHOME", "FULLSEYE_FIGURE_DIR", "FULLSEYE_FIGURES"}}
+    env.update({
+        "PYTHONPATH": str(checkout),
+        "PYTHONUTF8": "1",
+        "CI": "1",
+        "FULLSEYE_NO_SHORTCUTS": "1",
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "NUMBA_NUM_THREADS": "1",
+    })
+    script = checkout / "examples" / (module.rsplit(".", 1)[-1] + ".py")
+    run = subprocess.run(
+        [sys.executable, str(script)], cwd=work, env=env,
+        capture_output=True, text=True, check=False, timeout=300,
+    )
+    assert run.returncode == 0, run.stderr[-4000:]
+    output = checkout / "out" / "figures" / module.rsplit(".", 1)[-1]
+    assert output.is_dir(), run.stdout
+    assert (output / "figures.json").is_file(), run.stdout
+    assert not (work / "out").exists(), "checkout の例が作業フォルダへ図を書いた: %s" % (work / "out")
+
+
 def test_examples_have_one_file_relative_companion_runner():
     """Count the only sibling-script runner and pin its file-relative lookup."""
     source_hits = []

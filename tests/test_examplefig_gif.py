@@ -112,16 +112,22 @@ def test_poc_scripts_get_a_default_figure_dir_when_run_directly(monkeypatch, tmp
 
     monkeypatch.delenv(examplefig.ENV_DIR, raising=False)
     monkeypatch.delenv(examplefig.ENV_SWITCH, raising=False)
-    fake = tmp_path / "repo" / "examples" / "poc_fake.py"
+    repo = tmp_path / "repo"
+    work = tmp_path / "work"
+    fake = repo / "examples" / "poc_fake.py"
     fake.parent.mkdir(parents=True)
     fake.write_text("", encoding="utf-8")
-    stale = tmp_path / "repo" / "out" / "figures" / "poc_fake"
+    (repo / "pyproject.toml").write_text("[build-system]\n", encoding="utf-8")
+    work.mkdir()
+    monkeypatch.chdir(work)
+    stale = repo / "out" / "figures" / "poc_fake"
     stale.mkdir(parents=True)
     (stale / "01_old.png").write_bytes(b"x"); (stale / "figures.json").write_text("[]"); (stale / "notes.txt").write_text("keep")
     monkeypatch.setattr(sys, "argv", [str(fake)])
     examplefig._auto_default()
     assert os.environ[examplefig.ENV_DIR] == str(stale)
     assert sorted(f.name for f in stale.iterdir()) == ["notes.txt"]          # 前回の番号つき図と台帳は消える、他は残る
+    assert not (work / "out").exists()
     monkeypatch.delenv(examplefig.ENV_DIR, raising=False)
     monkeypatch.setenv(examplefig.ENV_SWITCH, "off")
     examplefig._auto_default()
@@ -133,6 +139,36 @@ def test_poc_scripts_get_a_default_figure_dir_when_run_directly(monkeypatch, tmp
     monkeypatch.setattr(sys, "argv", [str(tmp_path / "repo" / "examples" / "demo_not_poc.py")])
     examplefig._auto_default()
     assert examplefig.ENV_DIR not in os.environ
+
+
+def test_poc_scripts_from_wheel_layout_write_default_figures_to_cwd(monkeypatch, tmp_path):
+    """wheel 風の配置では site-packages ではなく作業フォルダへ図を置く。
+
+    An installation has no checkout marker, so the caller's working directory
+    is the safe default. / wheel 風の配置には目印が無く、呼び出し側へ書く。
+    """
+    import sys
+    import examplefig
+
+    monkeypatch.delenv(examplefig.ENV_DIR, raising=False)
+    monkeypatch.delenv(examplefig.ENV_SWITCH, raising=False)
+    site_packages = tmp_path / "site-packages"
+    fake = site_packages / "examples" / "poc_fake.py"
+    fake.parent.mkdir(parents=True)
+    fake.write_text("", encoding="utf-8")
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    stale = work / "out" / "figures" / "poc_fake"
+    stale.mkdir(parents=True)
+    (stale / "01_old.png").write_bytes(b"x"); (stale / "figures.json").write_text("[]"); (stale / "notes.txt").write_text("keep")
+    monkeypatch.setattr(sys, "argv", [str(fake)])
+
+    examplefig._auto_default()
+
+    assert os.environ[examplefig.ENV_DIR] == str(stale)
+    assert sorted(f.name for f in stale.iterdir()) == ["notes.txt"]
+    assert not (site_packages / "out").exists()
 
 
 # ─────────────────────────────── 動画(MP4 + 軽い GIF の対) ───────────────────────────────
