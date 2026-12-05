@@ -128,6 +128,7 @@ def test_list_ops_general_tier_is_opt_in():
     # opt-in: the general tier appears, tagged backend="general" and category "algo:*"
     rows = api.list_ops(include_algo=True)
     algo_rows = [r for r in rows if r.get("backend") == "general"]
+    assert len(algo_rows) > 0
     assert {r["name"] for r in algo_rows} == set(algo.algo_names())
     assert all(r["category"].startswith("algo:") for r in algo_rows)
     assert all(r["halcon"] is None and r["provenance"] for r in algo_rows)

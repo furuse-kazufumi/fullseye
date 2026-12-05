@@ -326,6 +326,7 @@ def test_studio_figures_tab_says_so_when_there_are_none(tmp_path):
     area, show = studio._figures_tab(QtWidgets, QtCore, QtGui)
     assert show(str(tmp_path)) == 0
     said = [w.text() for w in area.findChildren(QtWidgets.QLabel) if w.text()]
+    assert said
     assert any("図を出しません" in t for t in said), said
     app.processEvents()
 

@@ -255,6 +255,7 @@ def test_every_listed_nary_op_is_callable_from_the_facade():
         pytest.skip("n-ary tier unavailable")
     a = _img()
     reg = (a > 0.5).astype(np.float64)
+    assert rows
     for r in rows:
         ins = [a if s == "image" else reg for s in r["in_sorts"]]
         out = api.apply(ins, r["name"], 0.5, 0.5, on_error="raise")

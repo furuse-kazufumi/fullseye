@@ -241,6 +241,7 @@ def test_video_set_is_present_and_measures_per_frame():
     rep = B.run(["frame_difference_causal", "deflicker"], [(48, 64, "48x64")],
                 ["float64"], ["noisy"], warm=0, repeat=1, verbose=False)
     assert rep["summary"]["errors"] == 0, [r.get("error") for r in rep["rows"]]
+    assert len(rep["rows"]) > 0
     for r in rep["rows"]:
         assert r["streaming"] is True and r["kind"] == "video"
         assert r["frames"] == B.VIDEO_FRAMES and r["ms_frame"] > 0.0 and r["fps"] > 0.0

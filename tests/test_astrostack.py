@@ -903,6 +903,7 @@ class TestRegistry:
         for name in opsastrostack.list_ops():
             meta = opsastrostack.info(name)
             assert meta["out"] in known, (name, meta["out"])
+            assert len(meta["in"]) > 0
             for s in meta["in"]:
                 assert s in known, (name, s)
 
@@ -1148,6 +1149,8 @@ def test_star_detect_refuses_instead_of_silently_finding_nothing():
     # 「ぴったり」に見せず、許容差で書く(0 個だったものが 2 個出るのが要点)。
     got = sorted(tuple(p) for p in pts)
     want = [(50.0, 50.0), (120.0, 30.0)]
+    assert len(got) > 0
+    assert len(want) > 0
     for (gr, gc), (wr, wc) in zip(got, want):
         assert abs(gr - wr) < 1.5 and abs(gc - wc) < 1.5, (got, want)
 

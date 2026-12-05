@@ -62,6 +62,8 @@ def test_noise_is_deterministic_and_reported():
     a = lensimage.calibration_views(sg, noise_px=0.3, seed=3)
     b = lensimage.calibration_views(sg, noise_px=0.3, seed=3)
     c = lensimage.calibration_views(sg, noise_px=0.3, seed=4)
+    assert len(a["image_points"]) > 0
+    assert len(b["image_points"]) > 0
     assert all(np.array_equal(x, y) for x, y in zip(a["image_points"], b["image_points"]))
     assert not np.array_equal(a["image_points"][0], c["image_points"][0])
     assert a["noise_px"] == 0.3 and a["seed"] == 3
@@ -72,6 +74,7 @@ def test_noise_is_deterministic_and_reported():
 def test_output_shapes_and_conventions():
     v = lensimage.calibration_views(RT.example_system("doublet"), target=(6, 4, 8.0))
     assert v["object_points"].shape == (24, 2)
+    assert len(v["image_points"]) > 0
     assert all(ip.shape == (24, 2) for ip in v["image_points"])
     # frontal pose: the target centre projects to the sensor centre (row, col)
     r, c = v["image_points"][0].mean(0)

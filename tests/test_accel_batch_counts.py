@@ -6,6 +6,7 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+import numpy as np
 
 
 ROOT = Path(__file__).parent.parent
@@ -65,6 +66,11 @@ def _run_count_regression(monkeypatch, truncate: bool) -> None:
             with pytest.raises(AssertionError):
                 test()
 
+    with monkeypatch.context() as patch:
+        patch.setattr(volume.V, "run_batch_vol", lambda *args, **kwargs: [])
+        with pytest.raises(AssertionError):
+            volume.test_run_pipeline_vol_equals_perop()
+
 
 pytest.importorskip("torch", reason="batch-output regressions exercise torch acceleration paths")
 
@@ -75,3 +81,46 @@ def test_batch_count_checks_reject_empty_outputs(monkeypatch):
 
 def test_batch_count_checks_reject_truncated_outputs(monkeypatch):
     _run_count_regression(monkeypatch, truncate=True)
+
+
+@pytest.mark.skipif(not _load_test("test_accel_pipeline.py").HAS_TORCH,
+                    reason="torch acceleration paths are unavailable")
+def test_batch_apis_return_three_items_with_the_documented_element_shape():
+    """Exercise every batch API with n=3 and assert count plus element shape."""
+    pipeline = _load_test("test_accel_pipeline.py")
+    bridge = _load_test("test_accel_bridge.py")
+    volume = _load_test("test_accel_vol.py")
+    match = _load_test("test_accel_match.py")
+    toolkit = _load_test("test_accel_3d_toolkit.py")
+    ops = __import__("ops")
+
+    rng = np.random.default_rng(1205)
+    imgs = [rng.random((24, 24)) for _ in range(3)]
+    vols = [rng.random((20, 20, 20)) for _ in range(3)]
+    template = toolkit._template(rad=3)
+    scenes = [toolkit._scene(template, size=20, seed=i)[0] for i in range(3)]
+    image_cases = [
+        ("run_batch", lambda: pipeline.accel.run_batch("gauss_filter", imgs, 0.4, 0.4, "cpu"), (24, 24)),
+        ("run_pipeline", lambda: pipeline.accel.run_pipeline([], imgs, device="cpu"), (24, 24)),
+        ("bridge.run", lambda: bridge.B.run([ops.stage("kuwahara", 0.5, 0.4)], imgs, device="cpu"), (24, 24)),
+        ("run_batch_vol", lambda: volume.V.run_batch_vol("vol_threshold_g", vols, 0.5, 0.4, "cpu"), (20, 20, 20)),
+        ("run_pipeline_vol", lambda: volume.V.run_pipeline_vol(
+            [("vol_threshold_g", 0.5, 0.4)], vols, device="cpu"), (20, 20, 20)),
+        ("ncc_map_batch", lambda: match.M.ncc_map_batch(imgs, match._template(5), "cpu"), (24, 24)),
+    ]
+    for name, call, shape in image_cases:
+        got = call()
+        assert len(got) == 3, name
+        assert all(np.asarray(item).shape == shape for item in got), name
+
+    locate = match.M.ncc_locate_batch(imgs, match._template(5), "cpu")
+    assert len(locate) == 3
+    assert all(np.asarray(item).shape == (3,) for item in locate)
+
+    locate_3d = toolkit.M.ncc_locate_3d(scenes, template, "cpu", subvoxel=False)
+    assert len(locate_3d) == 3
+    assert all(np.asarray(item).shape == (4,) for item in locate_3d)
+
+    pyramid = toolkit.M.ncc_locate_3d_pyramid(scenes, template, "cpu", levels=2, win=3)
+    assert len(pyramid) == 3
+    assert all(np.asarray(item).shape == (4,) for item in pyramid)

@@ -329,7 +329,9 @@ def test_descriptor_never_emits_nan_or_inf(y):
            if isinstance(v, float) and not np.isfinite(v)]
     assert bad == [], bad
     json.dumps(d, allow_nan=False)                  # strict JSON であること
-    for slot in bin_key(d):
+    slots = bin_key(d)
+    assert slots
+    for slot in slots:
         assert not (isinstance(slot, float) and not np.isfinite(slot))
 
 

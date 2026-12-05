@@ -175,6 +175,7 @@ def test_the_hot_path_is_the_one_that_is_capped(survey):
     ここが外れたら、他がどれだけ整っていても効果はほぼ消える。
     """
     inside = {k for k, v in survey["limited"].items() if v}
+    assert inside
     assert any(k.startswith("backends_decomp.py:") for k in inside), (
         "backends_decomp の分解が上限の中で走っていない。"
         "観測できた場所: %s" % sorted(inside))

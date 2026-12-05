@@ -180,6 +180,7 @@ def test_the_exemptions_are_spelled_out_and_actually_used():
     served = _served_files()
     for spelling, why in EXEMPT_SPELLINGS.items():
         assert why.strip(), "免除の理由が空: %r" % spelling
+        assert served
         assert any(spelling in io.open(os.path.join(DOCS, r), encoding="utf-8",
                                        errors="replace").read() for r in served), (
             "免除に在るが、どの公開ページにも出てこない: %r" % spelling)

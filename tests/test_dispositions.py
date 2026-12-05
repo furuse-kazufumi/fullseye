@@ -68,6 +68,7 @@ def _disp_map():
 def test_every_operator_has_a_truthful_status():
     out = D.build()
     assert out["n_total"] == out["n_dispositioned"] == 2313
+    assert out["dispositions"]
     for name, v in out["dispositions"].items():
         assert v["status"] in VALID_STATUS, f"{name}: bad status {v['status']}"
         assert v["reason"], f"{name}: empty reason"

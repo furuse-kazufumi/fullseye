@@ -202,6 +202,7 @@ def test_measure_all_returns_the_three_declared_tuples():
     objs = fslib.connection(fslib.threshold(_scene(), 0.5, 1.0))
     out = fslib.measure_all(objs)
     assert isinstance(out, tuple) and len(out) == len(OPS["measure_all"]["out"]) == 3
+    assert out
     for arr in out:
         assert isinstance(arr, np.ndarray) and arr.shape == (len(objs),)
 

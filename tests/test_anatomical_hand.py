@@ -56,6 +56,7 @@ def test_finger_lengths_are_anatomically_ordered(bones):
     assert fl["middle"] > fl["index"] > fl["little"], fl
     assert fl["middle"] > fl["ring"] > fl["little"], fl
     # real hand scale: fingertips 90-140 mm from the metacarpal centroid
+    assert fl
     assert all(0.09 < v < 0.14 for v in fl.values()), fl
 
 

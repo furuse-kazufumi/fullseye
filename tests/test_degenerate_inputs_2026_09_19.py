@@ -62,6 +62,7 @@ def test_raw_error_from_inside_an_op_gets_an_op_and_shape_note():
     with pytest.raises(ValueError) as ei:
         fs.apply(np.full((1, 1), 0.5), "structure_tensor_orientation", on_error="raise")
     notes = getattr(ei.value, "__notes__", [])
+    assert notes
     assert any("structure_tensor_orientation" in n and "(1, 1)" in n for n in notes), (str(ei.value), notes)
 
 

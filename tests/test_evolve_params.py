@@ -60,6 +60,7 @@ def test_params_within_bounds():
     # 進化した genome の param は各 op の [lo,hi] 内(clip が効いている)
     task = pe.make_denoise_task(seed=2)
     ev = ep.evolve_params(task, pop=20, gens=8, seed=2)
+    assert len(ev["best"]) > 0
     for op, a in ev["best"]:
         lo, hi, _ = ep._PSPACE[op]
         assert lo - 1e-9 <= a <= hi + 1e-9, (op, a, lo, hi)

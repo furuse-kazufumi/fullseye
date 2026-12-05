@@ -25,6 +25,7 @@ def test_from_ops_and_introspection():
     assert len(eng) == 3
     d = eng.describe()
     assert d[0]["in_sort"] == "image" and d[2]["out_sort"] == "region"
+    assert d
     assert all(s["known"] for s in d)
 
 
@@ -60,6 +61,7 @@ def test_validate_good_and_bad():
     assert FullseyeEngine.from_ops("gaussian,otsu").validate() == []
     bad = FullseyeEngine([("gaussian", .5, .5), ("nope_op", .5, .5)])
     probs = bad.validate()
+    assert probs
     assert any(p["severity"] == "error" and p["op"] == "nope_op" for p in probs)
     assert not bad.is_runnable()
     assert FullseyeEngine.from_ops("gaussian").is_runnable()

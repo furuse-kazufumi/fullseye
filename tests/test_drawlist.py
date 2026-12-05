@@ -176,6 +176,7 @@ def test_drawing_outside_the_image_is_refused():
     # allow_clip=True なら警告へ降りて、描ける(ラスタ層のクランプに任せる)
     dl2 = DrawList((H, W, 3), allow_clip=True).line((5, 5), (500, 500), color=1.0)
     assert dl2.flush().shape == (H, W, 3)
+    assert dl2.inspect()
     assert any(i["code"] == "out_of_bounds" and i["severity"] == "warning"
                for i in dl2.inspect())
 
@@ -203,6 +204,7 @@ def test_label_collision_and_low_contrast_are_warnings_not_errors():
     dl.text_box((10, 60), "ghost", font_size=12, text_color=0.10, box_color=0.12)
     codes = {i["code"] for i in dl.inspect()}
     assert "label_collision" in codes and "low_contrast" in codes
+    assert dl.inspect()
     assert all(i["severity"] == "warning" for i in dl.inspect())
     dl.flush()                                             # 既定は通る
     with pytest.raises(DrawListError) as e:

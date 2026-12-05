@@ -790,6 +790,7 @@ def test_dash_pieces_cover_exactly_the_on_fraction():
     pieces = A._dash_pieces([(0.0, 0.0), (100.0, 0.0)], False, (6.0, 4.0))
     on = sum(q[0] - p[0] for p, q in pieces)
     assert on == pytest.approx(60.0)                            # 10 周期 x 6
+    assert pieces
     assert all(q[0] > p[0] for p, q in pieces)
 
 
@@ -948,6 +949,7 @@ def test_text_path_layout_positions_follow_arc_length():
     lay = A.annotate_text_path_layout("abc", path, font_size=12)
     assert lay["length"] == pytest.approx(150.0)
     s = 0.0
+    assert len(lay["chars"]) > 0
     for it in lay["chars"]:
         assert it["s"] == pytest.approx(s + it["width"] / 2.0)
         assert it["angle_deg"] == pytest.approx(0.0)          # 最初の水平区間
@@ -1012,6 +1014,7 @@ def test_figure_grid_layout_matches_panel_grid_formula_and_output_size():
                                  caption_h=32, font_size=12)
     assert fig.shape[:2] == lay["size"]
     # パネルの画素はそのまま(拡大しない)
+    assert len(lay["panels"]) > 0
     for (x, y, w, h), v in zip(lay["panels"], (0.3, 0.6, 0.9)):
         assert np.allclose(fig[y + 2:y + h - 2, x + 2:x + w - 2], v)
     with pytest.raises(ValueError, match="letters"):
