@@ -4,67 +4,89 @@
       "name": "gradient",
       "file": "gradient.png",
       "source": "synthetic (Fullseye)",
-      "licence": "own work"
+      "licence": "own work",
+      "description": "A smooth synthetic grayscale intensity gradient for checking illumination, filtering, and monotonic responses.",
+      "description_ja": "照明・フィルタ・単調な応答を確かめるための、なめらかな合成グレースケール濃淡画像。"
     },
     {
       "name": "blobs",
       "file": "blobs.png",
       "source": "synthetic (Fullseye)",
-      "licence": "own work"
+      "licence": "own work",
+      "description": "A synthetic grayscale image of separated bright and dark blobs on a background for object and edge tests.",
+      "description_ja": "背景上に明暗の分離した円形の塊を置いた合成グレースケール画像。物体検出とエッジの試験向け。"
     },
     {
       "name": "shapes",
       "file": "shapes.png",
       "source": "synthetic (Fullseye)",
-      "licence": "own work"
+      "licence": "own work",
+      "description": "Synthetic geometric shapes with contrasting regions for thresholding, segmentation, and contour tests.",
+      "description_ja": "しきい値処理・領域分割・輪郭の試験に使える、明暗を変えた合成幾何図形。"
     },
     {
       "name": "checker_noisy",
       "file": "checker_noisy.png",
       "source": "synthetic (Fullseye)",
-      "licence": "own work"
+      "licence": "own work",
+      "description": "A noisy synthetic checkerboard for denoising, texture, and spatial-frequency tests.",
+      "description_ja": "ノイズを加えた合成チェッカーボード。雑音除去・テクスチャ・空間周波数の試験向け。"
     },
     {
       "name": "coins",
       "file": "coins.png",
       "source": "skimage.data",
-      "licence": "BSD / public domain (see scikit-image)"
+      "licence": "BSD / public domain (see scikit-image)",
+      "description": "A grayscale photograph of separate coins on a dark background for thresholding, connected components, and counting.",
+      "description_ja": "暗い背景に硬貨が分離して写るグレースケール画像。しきい値処理・連結成分・個数計測向け。"
     },
     {
       "name": "camera",
       "file": "camera.png",
       "source": "skimage.data",
-      "licence": "BSD / public domain (see scikit-image)"
+      "licence": "BSD / public domain (see scikit-image)",
+      "description": "A grayscale camera portrait with broad shading, edges, and fine texture for filtering and feature tests.",
+      "description_ja": "大きな濃淡・輪郭・細かな質感を含むグレースケールの人物画像。フィルタと特徴量の試験向け。"
     },
     {
       "name": "page",
       "file": "page.png",
       "source": "skimage.data",
-      "licence": "BSD / public domain (see scikit-image)"
+      "licence": "BSD / public domain (see scikit-image)",
+      "description": "A grayscale printed page with uneven illumination and text-like marks for document and thresholding tests.",
+      "description_ja": "照明むらと文字状の印刷を含むグレースケール文書画像。文書処理としきい値の試験向け。"
     },
     {
       "name": "cell",
       "file": "cell.png",
       "source": "skimage.data",
-      "licence": "BSD / public domain (see scikit-image)"
+      "licence": "BSD / public domain (see scikit-image)",
+      "description": "A grayscale microscopy image of cells, including touching objects, for segmentation and region-measurement tests.",
+      "description_ja": "接触した細胞を含むグレースケール顕微鏡画像。領域分割と領域計測の試験向け。"
     },
     {
       "name": "grain_synth",
       "file": "grain_synth.png",
       "source": "synthesized (Fullseye synth.synthesize_like, 1/f grain (spectral synthesis))",
-      "licence": "own work"
+      "licence": "own work",
+      "description": "A synthesized 1/f grain texture for testing texture statistics, smoothing, and frequency responses.",
+      "description_ja": "テクスチャ統計・平滑化・周波数応答の試験に使える、合成 1/f 粒状テクスチャ。"
     },
     {
       "name": "weave_synth",
       "file": "weave_synth.png",
       "source": "synthesized (Fullseye synth.synthesize_like, fabric weave (spectral synthesis))",
-      "licence": "own work"
+      "licence": "own work",
+      "description": "A synthesized fabric-weave texture with directional structure for texture and orientation tests.",
+      "description_ja": "方向性のある構造を持つ、合成した布の織り目テクスチャ。テクスチャと向きの試験向け。"
     },
     {
       "name": "brick_quilt",
       "file": "brick_quilt.png",
       "source": "synthesized (Fullseye synth.synthesize_like, brick wall, enlarged (image quilting))",
-      "licence": "own work"
+      "licence": "own work",
+      "description": "A synthesized quilted brick-wall texture with repeated blocks and seams for pattern and defect tests.",
+      "description_ja": "繰り返す煉瓦と継ぎ目を持つ、合成した煉瓦壁テクスチャ。パターンと欠陥の試験向け。"
     },
     {
       "name": "metal_hairline_scratch",

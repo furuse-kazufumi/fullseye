@@ -22,6 +22,7 @@
 """
 from __future__ import annotations
 
+import difflib
 import json
 import math
 import os
@@ -620,6 +621,38 @@ class ProtocolRequestError(ValueError):
 MAX_SCHEMA_DEPTH = 64
 
 
+_SCHEMA_ONE_OF = "{path} must match exactly one of the oneOf schemas (received: {received})"
+_SCHEMA_TYPE = "{path} must be a {expected} (received: {received})"
+_SCHEMA_UNKNOWN_ARGUMENT = (
+    "{path} has unknown argument(s): {extra}; allowed arguments: {allowed}{near}"
+)
+_SCHEMA_REQUIRED = "{path}.{name} is required (received: missing)"
+_SCHEMA_MIN_ITEMS = "{path} needs at least {minimum} {unit} (received: {received})"
+_SCHEMA_MAX_ITEMS = (
+    "{path} has {received} {unit}; the maximum is {maximum} {unit}"
+)
+_SCHEMA_ENUM = "{path} must be one of {allowed} (received: {received})"
+_SCHEMA_MINIMUM = "{path} must be at least {minimum} (received: {received})"
+_SCHEMA_MAXIMUM = "{path} must be at most {maximum} (received: {received})"
+_SCHEMA_MIN_LENGTH = (
+    "{path} must contain at least {minimum} characters (received: {received})"
+)
+_SCHEMA_MAX_LENGTH = (
+    "{path} must contain at most {maximum} characters (received: {received})"
+)
+
+
+def _schema_message(template: str, **values: object) -> str:
+    """Translate one MCP schema diagnostic before formatting it."""
+    from fsi18n import msg
+    return msg(template, **values)
+
+
+def _json_value(value: object) -> str:
+    """Render an untrusted schema value without locale-dependent repr output."""
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+
+
 def _validate(schema: dict, args: Any) -> dict:
     """Recursively validate the JSON-schema subset used by MCP tools."""
     def check(spec, value, path, depth=0):
@@ -633,7 +666,8 @@ def _validate(schema: dict, args: Any) -> dict:
                 except ArgError:
                     pass
             if matches != 1:
-                raise ArgError("%s は oneOf のどれか一つに一致する必要がある" % path)
+                raise ArgError(_schema_message(
+                    _SCHEMA_ONE_OF, path=path, received=_json_value(value)))
             return
         kind = spec.get("type")
         predicates = {
@@ -643,30 +677,45 @@ def _validate(schema: dict, args: Any) -> dict:
             "number": lambda x: isinstance(x, (int, float)) and not isinstance(x, bool),
         }
         if kind in predicates and not predicates[kind](value):
-            labels={"object":"オブジェクト","array":"配列","string":"文字列","boolean":"真偽値",
-                    "integer":"整数","number":"数"}
-            raise ArgError("%s は%sでなければならない: %s" % (path,labels[kind],type(value).__name__))
+            labels={name: _schema_message(name) for name in predicates}
+            raise ArgError(_schema_message(
+                _SCHEMA_TYPE, path=path, expected=labels[kind], received=_json_value(value)))
         if isinstance(value, float) and not math.isfinite(value):
             raise ArgError("%s は有限値でなければならない (must be finite)" % path)
         if kind == "object":
             props = spec.get("properties", {}); additional = spec.get("additionalProperties", True)
             extra = set(value) - set(props)
             if additional is False and extra:
-                raise ArgError("%s に知らない引数がある: %s" % (path, sorted(extra)))
+                allowed = list(props)
+                near = []
+                for name in sorted(extra):
+                    near.extend(difflib.get_close_matches(name, allowed, n=3, cutoff=0.5))
+                near = list(dict.fromkeys(near))
+                near_text = (_schema_message("; close names: {names}", names=", ".join(near))
+                             if near else "")
+                raise ArgError(_schema_message(
+                    _SCHEMA_UNKNOWN_ARGUMENT, path=path, extra=_json_value(sorted(extra)),
+                    allowed=_json_value(allowed), near=near_text))
             for name in spec.get("required", ()):
                 if name not in value:
-                    raise ArgError("%s.%s は必須" % (path, name))
+                    raise ArgError(_schema_message(
+                        _SCHEMA_REQUIRED, path=path, name=name))
             for name, item in value.items():
                 child = props.get(name, additional if isinstance(additional, dict) else {})
                 check(child, item, "%s.%s" % (path, name), depth + 1)
         elif kind == "array":
             if len(value) < spec.get("minItems", 0):
-                raise ArgError("%s は%d 段以上" % (path,spec["minItems"]))
+                unit = _schema_message("stages" if path.split(".")[-1] == "stages" else "items")
+                raise ArgError(_schema_message(
+                    _SCHEMA_MIN_ITEMS, path=path, minimum=spec["minItems"],
+                    received=len(value), unit=unit))
             if len(value) > spec.get("maxItems", 10**9):
                 if path.split(".")[-1] == "stages" and spec["maxItems"] == MAX_PROGRAM_STAGES:
                     raise ArgError(pipeline_stage_limit_message(len(value)))
-                raise ArgError("%s は %d 個ですが、上限は %d 個です / %s has %d items; the maximum is %d"
-                               % (path, len(value), spec["maxItems"], path, len(value), spec["maxItems"]))
+                unit = _schema_message("stages" if path.split(".")[-1] == "stages" else "items")
+                raise ArgError(_schema_message(
+                    _SCHEMA_MAX_ITEMS, path=path, received=len(value),
+                    maximum=spec["maxItems"], unit=unit))
             for i, item in enumerate(value):
                 check(spec.get("items", {}), item, "%s[%d]" % (path, i), depth + 1)
         elif not kind:
@@ -674,11 +723,22 @@ def _validate(schema: dict, args: Any) -> dict:
                 for name, item in value.items(): check({}, item, "%s.%s" % (path, name), depth + 1)
             elif isinstance(value, list):
                 for i, item in enumerate(value): check({}, item, "%s[%d]" % (path, i), depth + 1)
-        if "enum" in spec and value not in spec["enum"]: raise ArgError("%s は列挙値のどれか" % path)
-        if "minimum" in spec and value < spec["minimum"]: raise ArgError("%s は最小値以上" % path)
-        if "maximum" in spec and value > spec["maximum"]: raise ArgError("%s は最大値以下" % path)
-        if "minLength" in spec and len(value) < spec["minLength"]: raise ArgError("%s is too short" % path)
-        if "maxLength" in spec and len(value) > spec["maxLength"]: raise ArgError("%s は指定文字以下" % path)
+        if "enum" in spec and value not in spec["enum"]:
+            raise ArgError(_schema_message(
+                _SCHEMA_ENUM, path=path, allowed=_json_value(spec["enum"]),
+                received=_json_value(value)))
+        if "minimum" in spec and value < spec["minimum"]:
+            raise ArgError(_schema_message(
+                _SCHEMA_MINIMUM, path=path, minimum=spec["minimum"], received=_json_value(value)))
+        if "maximum" in spec and value > spec["maximum"]:
+            raise ArgError(_schema_message(
+                _SCHEMA_MAXIMUM, path=path, maximum=spec["maximum"], received=_json_value(value)))
+        if "minLength" in spec and len(value) < spec["minLength"]:
+            raise ArgError(_schema_message(
+                _SCHEMA_MIN_LENGTH, path=path, minimum=spec["minLength"], received=len(value)))
+        if "maxLength" in spec and len(value) > spec["maxLength"]:
+            raise ArgError(_schema_message(
+                _SCHEMA_MAX_LENGTH, path=path, maximum=spec["maxLength"], received=len(value)))
     check(schema, args, "arguments")
     return args
 
@@ -1234,22 +1294,25 @@ def _load_template(a: dict, store: HandleStore) -> dict:
     return result
 
 def _load_stack(a: dict, store: HandleStore) -> dict:
-    arrays, provenance, notes = [], [], []
+    arrays, provenance, notes, shapes = [], [], [], []
     pixels = 0; limit = int(get_system("mcp_stack_max_pixels"))
     for path in a["paths"]:
         meta = store.load(path, color=bool(a.get("color", False)),
                           force_color=bool(a.get("force_color", False)), _register=False)
         arr = meta["_value"]
         arrays.append(arr); provenance.extend(meta["provenance"])
+        shapes.append((path, tuple(np.asarray(arr).shape)))
         if meta.get("note"):
             notes.append(meta["note"])
         pixels += int(np.asarray(arr).size)
         if pixels > limit:
             raise ArgError("load_stack total pixels %d exceeds limit %d" % (pixels,limit))
-    try:
-        stack = np.stack(arrays)
-    except ValueError as exc:
-        raise ArgError("stack images must have one shape: %s" % exc) from None
+    if len({shape for _, shape in shapes}) > 1:
+        details = ", ".join("%s=%s" % (path, list(shape)) for path, shape in shapes)
+        raise ArgError(_schema_message(
+            "Stack images have different shapes: {details} (pass images with the same shape)",
+            details=details))
+    stack = np.stack(arrays)
     from fullseye.opsearch import normalize_sort
     sort = normalize_sort(a["sort"])
     meta = store.put(stack, sort=sort, provenance=provenance + [{"load_stack":len(arrays)}])
@@ -1322,8 +1385,17 @@ def _check_sort(op, cur_sort: str, *, stage: int | None = None, prev: str = "ハ
     if op.in_sort in ("any", cur_sort):
         return
     where = "(段 %d)" % stage if stage else ""
-    raise ArgError("型の不一致%s: %s は %s を受けるが、%s は %s(変換 op を先に挟むこと)"
-                   % (where, op.name, op.in_sort, prev, cur_sort))
+    fixes = _sort_mismatch_fixes(cur_sort, op.in_sort)
+    candidates = [fix.get("stage") or fix.get("call") for fix in fixes
+                  if fix.get("stage") or fix.get("call")]
+    detail = ("。" + _schema_message(
+        "Repair candidates: {candidates}", candidates=" / ".join(dict.fromkeys(candidates)))) if candidates else ""
+    raise ArgError(
+        "型の不一致%s: %s は %s を受けるが、%s は %s(変換 op を先に挟むこと)%s"
+        % (where, op.name, op.in_sort, prev, cur_sort, detail),
+        data={"reason": "sort_mismatch", "actual": [cur_sort], "expected": [op.in_sort],
+              "fixes": fixes},
+    )
 
 
 def _out_sort(op, in_sort: str | None) -> str:
@@ -1353,26 +1425,33 @@ def physical_parameter_catalog() -> dict[str, dict[str, dict]]:
 def _physical_value_to_knob(op: str, name: str, value: Any, spec: dict) -> float:
     """Validate a displayed physical value before converting it to an a/b knob."""
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
-        raise ArgError("%s.%s must be a finite number in %s %s" %
-                       (op, name, spec.get("choices") or [spec.get("min"), spec.get("max")],
-                        spec.get("unit") or ""))
+        raise ArgError(_schema_message(
+            "{op}.{name} must be a finite number in {allowed} {unit}", op=op, name=name,
+            allowed=_json_value(spec.get("choices") or [spec.get("min"), spec.get("max")]),
+            unit=spec.get("unit") or ""))
     shown = float(value)
     choices = spec.get("choices")
     if choices:
         allowed = [float(x) for x in choices]
         if shown not in allowed:
-            raise ArgError("%s.%s=%s is outside the documented choices %s %s; values are not rounded" %
-                           (op, name, value, allowed, spec.get("unit") or ""))
+            raise ArgError(_schema_message(
+                "{op}.{name}={value} is outside the documented choices {allowed} {unit}; values are not rounded",
+                op=op, name=name, value=_json_value(value), allowed=_json_value(allowed),
+                unit=spec.get("unit") or ""))
         # 等幅でない choice(param_specs の half_then_thirds など)でも狂わないよう、param_specs の逆写像を通す(display = choice の添字)
         from param_specs import display_to_knob
         return display_to_knob(spec, allowed.index(shown))
     lo, hi = float(spec["min"]), float(spec["max"])
     if shown < lo or shown > hi:
-        raise ArgError("%s.%s=%s is outside the documented range [%s, %s] %s; values are not clipped" %
-                       (op, name, value, lo, hi, spec.get("unit") or ""))
+        raise ArgError(_schema_message(
+            "{op}.{name}={value} is outside the documented range (min={minimum}, max={maximum}) {unit}; values are not clipped",
+            op=op, name=name, value=_json_value(value), minimum=lo, maximum=hi,
+            unit=spec.get("unit") or ""))
     if spec.get("kind") == "int" and shown != round(shown):
-        raise ArgError("%s.%s=%s must be an integer in [%s, %s] %s" %
-                       (op, name, value, int(lo), int(hi), spec.get("unit") or ""))
+        raise ArgError(_schema_message(
+            "{op}.{name}={value} must be an integer in (min={minimum}, max={maximum}) {unit}",
+            op=op, name=name, value=_json_value(value), minimum=int(lo), maximum=int(hi),
+            unit=spec.get("unit") or ""))
     from param_specs import display_to_knob
     return display_to_knob(spec, shown)
 
@@ -1819,12 +1898,13 @@ def _sort_mismatch_fixes(actual: str, expected: str) -> list[dict]:
                       "call":"fullseye_load_stack(paths=[...], sort=%r)" % expected})
     try:
         from fullseye.opsearch import plan
-        route = plan(actual, expected, constraints={"k":1, "max_depth":3,
+        route = plan(actual, expected, constraints={"k":3, "max_depth":3,
                      "max_expansions":1000})
         if route.get("ok") and route.get("plans"):
-            ops = route["plans"][0]["ops"]
-            fixes.append({"kind":"conversion", "ops":ops,
-                          "stage":" -> ".join(ops)})
+            for proposal in route["plans"][:3]:
+                ops = proposal["ops"]
+                fixes.append({"kind":"conversion", "ops":ops,
+                              "stage":" -> ".join(ops)})
     except (TypeError, ValueError, FileNotFoundError):
         pass
     return fixes
@@ -2199,7 +2279,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
             ka = 0.5 if "a" in knob_bad else float(spec.get("a", 0.5))
             kb = 0.5 if "b" in knob_bad else float(spec.get("b", 0.5))
             named_used = {}
-            if physical:
+            if physical and not unknown_params:
                 conflicts = sorted(name0 for name0, ps in physical.items()
                                    if name0 in spec.get("params", {}) and ps["knob"] in spec)
                 if conflicts:
@@ -4261,7 +4341,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         files = store.root_files()
         # ★2026-11-13(報告 13): 名前だけで、来歴・ライセンス・何が写っているかが分からなかった。
         #   samples(名前の一覧)は従来どおり、詳しい行は sample_details に足す(ホストのパスは出さない)。
-        details = [{"name": r["name"], "what": r.get("description"), "source": r.get("source"),
+        details = [{"name": r["name"], "what": r.get("description"),
+                    "what_ja": r.get("description_ja"), "source": r.get("source"),
                     "licence": r.get("licence"), "has_truth": bool(r.get("has_truth"))} for r in rows]
 
         def _line(d):
@@ -4367,7 +4448,7 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
                 if not modern:
                     raise
                 _log("tools/call", name, "era=modern", "isError", str(exc)[:200])
-                res = _tool_error(str(exc), {"error": "invalid_arguments"})
+                res = _tool_error(str(exc), {"error": "invalid_arguments", **(exc.data or {})})
             if modern:
                 res = _modern_result(res)
             _log("tools/call", name, "ok" if not res.get("isError") else "isError")
