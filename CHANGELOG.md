@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.4 — (未定)
 
 - Metrics/statistics now fail closed for invalid Hotelling covariance and zero-feature inputs, zero normals, and undersampled Sobol bootstrap intervals.
+- `doe_main_effects` now rejects undefined nominal S/N values from zero mean and zero variance instead of reporting `+inf`.
 
 ## 1.2.2 — 2026-12-05
 

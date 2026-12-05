@@ -205,6 +205,24 @@ def test_larger_the_better_sn_reuses_spc_and_is_not_the_decision():
         mv.doe_main_effects(d, Y2[:, 0], goal="nominal")                  # 繰り返しが無い
 
 
+def test_nominal_sn_rejects_zero_over_zero_but_keeps_nonzero_constant_inf():
+    d = doe.doe_orthogonal_array("L9", 4)
+    zero = np.zeros((d["coded"].shape[0], 3))
+    with pytest.raises(ValueError, match="undefined.*0/0"):
+        mv.doe_main_effects(d, zero, goal="nominal")
+
+    constant = np.full_like(zero, 2.0)
+    r = mv.doe_main_effects(d, constant, goal="nominal")
+    assert np.all(np.isposinf(r["sn_per_run"]))
+
+    # The other goals retain their established zero-boundary behavior.
+    smaller = mv.doe_main_effects(d, zero, goal="smaller")
+    assert np.all(np.isfinite(smaller["sn_per_run"]))
+    assert np.all(smaller["sn_per_run"] > 0)
+    larger = mv.doe_main_effects(d, zero, goal="larger")
+    assert np.all(np.isnan(larger["sn_per_run"]))
+
+
 # --------------------------------------------------------------------------- #
 # 5. 特徴量                                                                    #
 # --------------------------------------------------------------------------- #
