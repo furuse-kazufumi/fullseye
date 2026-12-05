@@ -33,7 +33,10 @@ u_values, v_values : array_like
 p : float
     次数。``p=1`` が Earth Mover 距離、``p=2`` が 2-Wasserstein。
 u_weights, v_weights : array_like, optional
-    標本ごとの重み(和は内部で 1 に正規化する)。
+    標本ごとの非負・有限な重み。値の標本と同じ長さが必要で、
+    0 の重みは許される(和は内部で 1 に正規化する)。
+    Weights are flattened like the samples; negative, non-finite, or
+    mismatched-length weights raise ``MetricContractError``.
 
 Returns
 -------
