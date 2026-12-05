@@ -1820,6 +1820,55 @@ def _nary_by_name() -> dict:
     return _NARY_CACHE
 
 
+_NEAR_OP_POOL: tuple[str, ...] | None = None
+
+
+def near_op_names(name: str) -> list[str]:
+    """Return up to three close public operator names. / 公開 op 名の近い候補を最大 3 つ返す。
+
+    The candidate pool deliberately covers the names users can type through the
+    registry, typed ledgers, and HALCON aliases.  It is built lazily so imports
+    remain unchanged and optional ledger families can stay optional.
+    """
+    if not isinstance(name, str) or not name:
+        return []
+    import difflib
+
+    global _NEAR_OP_POOL
+    if _NEAR_OP_POOL is None:
+        candidates = {o.name for o in _ops.REGISTRY}
+        candidates.update(o.halcon for o in _ops.REGISTRY if o.halcon)
+        candidates.update(_opnames.REGISTRY_ALIASES)
+        candidates.update(_opnames.LEDGER_ALIASES)
+        try:
+            import opassist as _opassist
+            candidates.update(_opassist.known_ops())
+            candidates.update(v for v in _opassist.ledger_halcon_map().values() if v)
+        except Exception:  # noqa: BLE001 - suggestions must never replace the original error / 案内で本来のエラーを隠さない
+            pass
+        _NEAR_OP_POOL = tuple(sorted(candidates))
+    return [x for x in difflib.get_close_matches(name, _NEAR_OP_POOL, n=3, cutoff=0.6)
+            if x != name]
+
+
+def _did_you_mean(name: str) -> str:
+    """Format the common typo hint. / 共通の打ち間違い案内を整形する。"""
+    near = near_op_names(name)
+    if not near:
+        return ""
+    quoted = ", ".join(repr(x) for x in near)
+    return " — did you mean %s?" % quoted
+
+
+class UnknownOperatorError(KeyError):
+    """KeyError for an unknown operator with readable traceback text. / 読みやすい未知 op の KeyError。"""
+
+    __module__ = "fullseye"
+
+    def __str__(self):
+        return str(self.args[0]) if self.args else ""
+
+
 def _resolve(name: str):
     op = find_op(name)
     if op is None:
@@ -1839,15 +1888,15 @@ def _resolve(name: str):
         if row.get("tier") == "ledger":
             # ★2026-09-20(GenSpark 第 35 報 N124): 台帳 op の名前を apply に渡すと「unknown operator」と言い、
             # op_names() を案内していた(そこにも無い)。索引は tier を知っているので、正しい入口を言う。
-            raise KeyError(
+            raise UnknownOperatorError(
                 "%r is a typed-ledger operator (ledger %r, module %r), not a single-image op: run it with "
                 "fullseye.op_run(%r, <inputs>) — fullseye.op_assist(%r) shows its inputs and parameters"
                 % (name, row.get("ledger"), row.get("module"), name, name))
-        raise KeyError(
+        raise UnknownOperatorError(
             "unknown operator %r — try the op name or its HALCON alias; search with "
             "fullseye.op_find('<words>'), list with fullseye.op_names(); "
             "CLI: `fullseye has %s` (in a checkout: `py -3.11 imgevolve.py has %s`)"
-            % (name, name, name)
+            % (name, name, name) + _did_you_mean(name)
         )
     return op
 
@@ -1876,6 +1925,11 @@ class MissingBackendError(KeyError):
     ★2026-09-19 の外部レビュー #1 / #2: core install で ``sk_canny`` が「存在しない」と
     案内され、しかも存在しない CLI(``imgevolve.py``)を勧めていた。
     """
+
+    __module__ = "fullseye"
+
+    def __str__(self):
+        return str(self.args[0]) if self.args else ""
 
 
 _SHIPPED_INDEX_CACHE: dict | None = None
@@ -3504,9 +3558,6 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
     return out
 
 
-_NUMBER = (int, float, np.integer, np.floating)
-
-
 def _normalise_stages(image, stages, a, b) -> list:
     """*stages* を ``[(name, a, b), ...]`` に揃え、外した書き方は**原因を指す** TypeError にする。
 
@@ -3532,7 +3583,7 @@ def _normalise_stages(image, stages, a, b) -> list:
             % (type(image).__name__, type(stages).__name__))
     if isinstance(stages, str):
         stages = [s.strip() for s in stages.split(",") if s.strip()]
-    return [_normalise_stage(i, st, a, b) for i, st in enumerate(stages)]
+    return [_normalise_stage(i, st, a, b) for i, st in enumerate(stages, 1)]
 
 
 def _stage_knob(i, name, label, x) -> float:
@@ -3583,12 +3634,12 @@ def _normalise_stage(i, st, a=0.5, b=0.5) -> tuple:
                 raise TypeError("stage %d (%r): unknown knob(s) %s — ops take only a and b"
                                 % (i, name, sorted(bad)))
             sa, sb = rest[0].get("a", a), rest[0].get("b", b)
-        elif len(rest) <= 2 and all(isinstance(x, _NUMBER) for x in rest):
+        elif len(rest) <= 2:
             # bool は int の部分型: apply と同じく 1.0 / 0.0 として受ける(C4、dict 形と揃える)
             # ★2026-11-04(外部監査 v0.9.0 F1): 以前は ``(rest + [a, b])[:2]`` で、``("op", 0.2)`` の
             #   省いた b に共通の **a** が入っていた(dict 形 ``{"op", "a": 0.2}`` とは別の答え)。
             #   省いた位置の分だけ、その位置の既定値で埋める。
-            sa, sb = rest + [a, b][len(rest):]
+            sa, sb = (rest + [a, b][len(rest):])
         else:
             raise TypeError(
                 "stage %d (%r): expected (name), (name, a), (name, a, b) or (name, {'a': .., 'b': ..}), got %r"
@@ -3641,14 +3692,25 @@ def _prepare_pipeline(image, stages, a, b, policy):
     """
     image = _unwrap_image(image)
     norm = _normalise_stages(image, stages, a, b)
-    ops_ = [_resolve(name) for name, _, _ in norm]
+    ops_ = []
+    for stage, (name, _, _) in enumerate(norm, 1):
+        try:
+            ops_.append(_resolve(name))
+        except (UnknownOperatorError, MissingBackendError) as exc:
+            raise type(exc)("stage %d (%r): %s" % (stage, name, exc)) from exc
     _check_chain_sorts(ops_)
     checked = []
-    for (name, sa, sb), op in zip(norm, ops_):
-        sa, sb = _check_call_args(image, op.name, sa, sb, policy)
+    for stage, ((name, sa, sb), op) in enumerate(zip(norm, ops_), 1):
+        try:
+            sa, sb = _check_call_args(image, op.name, sa, sb, policy)
+        except (TypeError, ValueError) as exc:
+            raise type(exc)("stage %d (%r): %s" % (stage, name, exc)) from exc
         checked.append((name, sa, sb))
     if ops_:
-        _refuse_nonfinite(image, ops_[0].name)       # the entry value, once (stage outputs are sanitised by the guard)
+        try:
+            _refuse_nonfinite(image, ops_[0].name)   # the entry value, once (stage outputs are sanitised by the guard)
+        except Exception as exc:
+            raise type(exc)("stage 1 (%r): %s" % (norm[0][0], exc)) from exc
     return image, checked, ops_
 
 

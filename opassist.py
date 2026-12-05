@@ -547,7 +547,7 @@ def param_spec(op_name: str) -> list[dict]:
     """
     mod_name, entry = _ledger_entry(op_name)
     if entry is None:
-        raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger)")
+        raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger){_unknown_op_suffix(op_name)}")
     fn = entry.get("func")
     ins = list(entry.get("in") or [])
     doc = inspect.getdoc(fn) or entry.get("doc") or ""
@@ -624,7 +624,7 @@ def presets(op_name: str) -> dict:
     台帳にある op の ``{}`` は「意図して無し」を意味する。
     """
     if _ledger_entry(op_name)[1] is None:
-        raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger)")
+        raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger){_unknown_op_suffix(op_name)}")
     return {k: dict(v) for k, v in PRESETS.get(_ledger_key(op_name), {}).items()}
 
 
@@ -979,7 +979,7 @@ def accepted_sorts(op_name: str, extra_kwargs=None) -> dict:
 
     mod_name, entry = _ledger_entry(op_name)
     if entry is None:
-        raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger)")
+        raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger){_unknown_op_suffix(op_name)}")
     specs = param_spec(op_name)
     data = [s for s in specs if s["kind"] == "data"]
     if not data:
@@ -1467,6 +1467,27 @@ def find(query: str, limit: int = 20) -> list[dict]:
                 continue
         hits.append({"op": fname, "ledger": "facade", "module": getattr(fobj, "__module__", None),
                      "category": "facade", "doc": doc, "call": "fullseye.%s(...)" % fname, "score": score})
+    if not hits:
+        # A typo should still return a normal op row so callers that already consume
+        # ``op_find`` lists can render the suggestion without a second API shape.
+        # 打ち間違いでも通常の行を返し、既存の UI が同じ形で候補を描けるようにする。
+        try:
+            import api as _api
+            near = _api.near_op_names(q)
+        except Exception:  # noqa: BLE001 - search suggestions are best effort
+            near = []
+        for candidate in near:
+            row = next((op for op in _registry_ops() if op.name == candidate), None)
+            if row is not None:
+                hits.append({"op": row.name, "ledger": _REGISTRY_LEDGER, "module": "ops",
+                             "category": row.category, "doc": str(row.doc or "") or _note_first_line(row.name),
+                             "call": "apply", "score": 0, "near": True})
+                continue
+            mod_name, entry = _ledger_entry(candidate)
+            if entry is not None:
+                hits.append({"op": candidate, "ledger": mod_name, "module": entry.get("module"),
+                             "category": entry.get("category"), "doc": entry.get("doc"),
+                             "call": "run", "score": 0, "near": True})
     # ★2026-09-20: 何で当たったかを ``match`` に(exact = 名前の完全一致 / name = 名前の部分一致 / stem = 語幹 /
   #   doc = 説明・カテゴリの語)。doc をノートで埋めた(N119)途端、PoC の「op が無い」検査が説明文の語で当たって
   #   落ちた —— 件数で「在る」と言わず、name 以上の当たりだけを見るための鍵。GenSpark 第 33 報の exact もこれで読める。
@@ -1525,6 +1546,19 @@ def _registry_hint(op_name: str) -> str:
             "(op_run is the entry for the typed ledgers; fullseye.op_find(%r) tells the tier)" % (op_name, op_name, op_name))
 
 
+def _unknown_op_suffix(op_name: str) -> str:
+    """Add the shared registry hint or nearest names. / 共通の registry 案内または近い名前を足す。"""
+    exact = _registry_hint(op_name)
+    if exact:
+        return exact
+    try:
+        import api as _api
+        near = _api.near_op_names(op_name)
+    except Exception:  # noqa: BLE001 - an error hint must never mask the original error
+        near = []
+    return (" — did you mean %s?" % ", ".join(repr(x) for x in near)) if near else ""
+
+
 def run(op_name: str, *data, preset=None, strict: bool = False, **kwargs):
     """op を**1 行で**動かす(プリセット解決 → 前提チェック → 宣言型で返す)。
 
@@ -1545,7 +1579,7 @@ def run(op_name: str, *data, preset=None, strict: bool = False, **kwargs):
                         "op_run(name, <input>, ...), not op_run(<input>, name)" % type(op_name).__name__)
     mod_name, entry = _ledger_entry(op_name)
     if entry is None:
-        raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger){_registry_hint(op_name)}")
+        raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger){_unknown_op_suffix(op_name)}")
     kw = {}
     if preset is not None:
         table = presets(op_name)
@@ -1673,7 +1707,7 @@ def assist(op_name: str, measure: bool = True) -> dict:
     """
     mod_name, entry = _ledger_entry(op_name)
     if entry is None:
-        raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger)")
+        raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger){_unknown_op_suffix(op_name)}")
     specs = param_spec(op_name)
     needs = [s.get("sort") for s in specs if s["kind"] == "data"]
     return {

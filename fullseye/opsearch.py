@@ -1242,12 +1242,18 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         probes = {}
     out = [dict(_with_probe(r, probes), next_call=_next_call_skeleton(r)) for r in out]
     hint = None
+    near = []
     alternatives = []
     conversion_paths = []
     retry_queries: list[str] = []
     retry_ops: list[dict] = []
     if not out:
-        known = [t for t in q if t in idf]
+        try:
+            from api import near_op_names
+            near = near_op_names(query)
+        except Exception:  # noqa: BLE001 - search suggestions are best effort / 検索案内の失敗で本体を隠さない
+            near = []
+        known = [t for t in q if t in ix["idf"]]
         hint = ("どの語も索引に無い。別の言い方・英語・op 名の一部を試す" if not known else
                 "語は当たったが絞り込み(in_sort / out_sort / dim)で 0 件")
         if known and (in_sort or out_sort or dim):
@@ -1303,6 +1309,8 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         result["retry_queries"] = retry_queries
     if retry_ops:
         result["retry_ops"] = retry_ops
+    if near:
+        result["near"] = near
     return result
 
 

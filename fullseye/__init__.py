@@ -180,7 +180,7 @@ with warnings.catch_warnings():
         apply, run_pipeline, resolve_device, explain_device, explain_pipeline, last_device_decision, cuda_available, find_op, list_ops, op_names, categories, knob_summary,
         fallbacks, fallback_counts, fallback_overflow, clear_fallbacks, FullseyeFallbackWarning, strict_mode,
         set_match_template, FAILED_BACKENDS, ambiguous_aliases, reset_gpu, gpu_open_ops,
-        reset_fast, fast_open_ops, MissingBackendError, MissingDependencyError,
+        reset_fast, fast_open_ops, MissingBackendError, UnknownOperatorError, MissingDependencyError,
         read_image, write_image, RT, REGISTRY, __version__, version,
         stereo, disparity_map, disparity_subpixel, lr_consistency,
         depth_from_disparity, reproject_to_points,
@@ -786,18 +786,32 @@ class _OpNamespace:
             raise AttributeError(name)
         op = find_op(name)
         if op is None:
-            raise AttributeError(
-                "fullseye.op: '%s' という 2-D op は無い。"
-                "探すなら fullseye.op_find('%s')、台帳側の op なら fullseye.%s"
-                % (name, name, name))
+            raise AttributeError("fullseye.op: %s" % _namespace_attr_hint(name, "op"))
 
-        def _call(image, **kw):
-            return apply(image, name, **kw)
+        def _call(image, a=0.5, b=0.5, **kw):
+            return apply(image, name, a, b, **kw)
 
         _call.__name__ = name
         _call.__qualname__ = "fullseye.op." + name
-        _call.__doc__ = "%s\n\n(%s: %s -> %s。fullseye.apply(image, %r) と同じ)" % (
-            op.doc or "", op.category, op.in_sort, op.out_sort, name)
+        body = op.doc or ""
+        if not body:
+            runtime = RT.get(op.name)
+            body = getattr(runtime, "__doc__", None) or ""
+        param_lines = []
+        try:
+            from param_specs import PARAM_SPECS
+            spec = PARAM_SPECS.get(op.name, {})
+            for knob in ("a", "b"):
+                doc = (spec.get(knob) or {}).get("doc")
+                if doc:
+                    param_lines.append("%s: %s" % (knob, doc))
+        except Exception:  # noqa: BLE001 - help must still work for old wheels
+            pass
+        parts = [body.strip()] if body and body.strip() else []
+        parts.extend(param_lines)
+        parts.append("(%s: %s -> %s. Same operation as fullseye.apply(image, %r)." %
+                     (op.category, op.in_sort, op.out_sort, name))
+        _call.__doc__ = "\n".join(parts)
         return _call
 
     def __getitem__(self, name):
@@ -911,10 +925,7 @@ class _LedgerNamespace:
             raise AttributeError(name)
         mod, entry, key = self._resolve(name)
         if mod is None:
-            raise AttributeError(
-                "fullseye.ledger: '%s' という台帳 op は無い。"
-                "2-D の進化 op なら fullseye.op.%s、探すなら fullseye.op_find('%s')"
-                % (name, name, name))
+            raise AttributeError("fullseye.ledger: %s" % _namespace_attr_hint(name, "ledger"))
         if name in _opnames.AMBIGUOUS_NAMES:
             _warn_ambiguous_ledger_name(name)
 
@@ -1079,7 +1090,7 @@ __all__ = [
     "canonical_json", "canonical_json_bytes", "artifact_ref", "verify_audit_file",
     "fallbacks", "fallback_counts", "fallback_overflow", "clear_fallbacks", "FullseyeFallbackWarning",
     "strict_mode", "set_match_template", "FAILED_BACKENDS", "ambiguous_aliases", "reset_gpu", "gpu_open_ops",
-    "reset_fast", "fast_open_ops", "MissingBackendError", "MissingDependencyError",
+    "reset_fast", "fast_open_ops", "MissingBackendError", "UnknownOperatorError", "MissingDependencyError",
     "read_image", "write_image", "image_standardize_raw", "RT", "REGISTRY", "__version__", "version",
     "stereo", "disparity_map", "disparity_subpixel", "lr_consistency",
     "depth_from_disparity", "reproject_to_points",
@@ -1550,6 +1561,37 @@ _NAME_HINTS = {
 }
 
 
+def _namespace_attr_hint(name, namespace):
+    """Explain a missing ``op``/``ledger`` attribute in English. / 名前空間別の案内を英語で返す。"""
+    import api as _api
+
+    if namespace == "op":
+        backend = _api._explain_unregistered(name)
+        if backend:
+            return backend
+        row = _api._shipped_index().get(name) or {}
+        if row.get("tier") == "ledger":
+            return ("%r is a typed-ledger operator, not a 2-D operator: use "
+                    "fullseye.ledger.%s or fullseye.op_run(%r, <inputs>); "
+                    "search with fullseye.op_find(%r)" % (name, name, name, name))
+        near = _api.near_op_names(name)
+        suffix = " — did you mean %s?" % ", ".join(repr(x) for x in near) if near else ""
+        return ("%r is not a 2-D operator; search with fullseye.op_find(%r)%s" %
+                (name, name, suffix))
+
+    if _api.find_op(name) is not None:
+        return ("%r is a 2-D registry operator, not a typed-ledger operator: use "
+                "fullseye.op.%s(image) or fullseye.apply(image, %r)" % (name, name, name))
+    row = _api._shipped_index().get(name) or {}
+    if row.get("tier") == "registry":
+        return ("%r is a 2-D registry operator, not a typed-ledger operator: use "
+                "fullseye.op.%s(image) or fullseye.apply(image, %r)" % (name, name, name))
+    near = _api.near_op_names(name)
+    suffix = " — did you mean %s?" % ", ".join(repr(x) for x in near) if near else ""
+    return ("%r is not a typed-ledger operator; search with fullseye.op_find(%r)%s" %
+            (name, name, suffix))
+
+
 def _op_attr_hint(name):
     """案内の 1 文。``fullseye.<op名>`` の属性アクセスが素の AttributeError で終わらないようにする。
 
@@ -1572,6 +1614,9 @@ def _op_attr_hint(name):
         if row.get("tier") == "ledger":
             return ("%r is a typed-ledger operator: run it with fullseye.op_run(%r, <inputs>); "
                     "fullseye.op_assist(%r) shows its inputs and parameters" % (name, name, name))
+        near = _api.near_op_names(name)
+        if near:
+            return "did you mean %s?" % ", ".join(repr(x) for x in near)
     except Exception:                                  # noqa: BLE001 - 案内の失敗で本来のエラーを隠さない
         return None
     return None
