@@ -1,6 +1,8 @@
 """FR6 regression gates for stable decoding and fail-closed fixed pipelines."""
 from __future__ import annotations
 
+import sys
+
 import numpy as np
 import pytest
 
@@ -119,27 +121,119 @@ def test_random_holdout_reports_are_fail_closed(score_report, monkeypatch):
         score_report(prob, np.zeros(ops.GENOME_LEN), prob.make(1, 16, 0))
 
 
-@pytest.mark.parametrize("score_report", [baseline._score_fixed_genome,
-                                           accuracy_bench._score_fixed_genome])
-def test_random_holdout_reports_accept_valid_boundary_inputs(score_report, monkeypatch):
-    """Strict reporting still accepts ordinary values at the valid data bounds.
-
-    正しい入力範囲の端点を、fail-closed 化によって過剰に拒否しない。
-    """
+def test_baseline_main_propagates_fixed_holdout_failure(monkeypatch, tmp_path):
+    """The baseline entry point must use fixed scoring for its held-out report."""
+    name = "fr9_baseline_endpoint"
     prob = problems.Problem(
-        name="fr8_bounds", unit="score", make=lambda n, size, seed: {
+        name=name, unit="score", make=lambda n, size, seed: {
             "input": [np.zeros((size, size)) for _ in range(n)],
             "items": [0.0 for _ in range(n)],
         },
         score_value=lambda value, item: 1.0,
         hand_stages=lambda: [],
     )
+    error = MissingDependencyError("fr9_probe", "cv2")
+    calls = []
 
-    def fixed_score(stages, data):
-        assert all(np.all((0.0 <= image) & (image <= 1.0)) for image in data["input"])
-        return 0.25
+    def strict_score(stages, data):
+        calls.append(stages)
+        if len(calls) == 7:  # six floor measurements, then the random holdout report
+            raise error
+        return 0.0
 
-    monkeypatch.setattr(prob, "score_stages", fixed_score)
+    monkeypatch.setitem(problems.PROBLEMS, name, prob)
+    monkeypatch.setattr(prob, "score", lambda genome, data: -np.inf)
+    monkeypatch.setattr(prob, "score_stages", strict_score)
+    monkeypatch.setattr(sys, "argv", [
+        "baseline.py", "--problem", name, "--workdir", str(tmp_path),
+        "--n-train", "1", "--n-holdout", "1", "--size", "4",
+        "--random-samples", "1",
+    ])
+
+    with pytest.raises(MissingDependencyError):
+        baseline.main()
+
+    assert len(calls) == 7
+    report = tmp_path / f"baseline_{name}.json"
+    assert not report.exists()
+    assert not any("-Infinity" in p.read_text(encoding="utf-8")
+                   for p in tmp_path.rglob("*") if p.is_file())
+
+
+def test_accuracy_bench_endpoint_propagates_fixed_holdout_failure(monkeypatch, tmp_path):
+    """The benchmark entry point must not turn a fixed holdout failure into a row."""
+    name = "fr9_accuracy_endpoint"
+    prob = problems.Problem(
+        name=name, unit="score", make=lambda n, size, seed: {
+            "input": [np.zeros((size, size)) for _ in range(n)],
+            "items": [0.0 for _ in range(n)],
+        },
+        score_value=lambda value, item: 1.0,
+        hand_stages=lambda: [],
+    )
+    error = MissingDependencyError("fr9_probe", "cv2")
+    calls = []
+
+    def strict_score(stages, data):
+        calls.append(stages)
+        if len(calls) == 3:  # trivial, hand, then the random holdout report
+            raise error
+        return 0.0
+
+    monkeypatch.setitem(problems.PROBLEMS, name, prob)
+    monkeypatch.setattr(prob, "score", lambda genome, data: 0.0)
+    monkeypatch.setattr(prob, "score_stages", strict_score)
+    monkeypatch.setattr(accuracy_bench.evolve, "run",
+                        lambda *args, **kwargs: pytest.fail("evolution must not run"))
+
+    with pytest.raises(MissingDependencyError):
+        accuracy_bench.bench_problem(
+            name, str(tmp_path), gens=0, pop=1, seed=0,
+            n_train=1, n_holdout=1, size=4, random_samples=1)
+
+    assert len(calls) == 3
+    report = tmp_path / f"baseline_{name}.json"
+    assert not report.exists()
+    assert not any("-Infinity" in p.read_text(encoding="utf-8")
+                   for p in tmp_path.rglob("*") if p.is_file())
+
+
+@pytest.mark.parametrize("score_report", [baseline._score_fixed_genome,
+                                           accuracy_bench._score_fixed_genome])
+def test_random_holdout_reports_accept_valid_boundary_inputs(score_report):
+    """Real image inputs at both valid bounds still pass fixed reporting.
+
+    正しい入力範囲の端点を、fail-closed 化によって過剰に拒否しない。
+    """
+    prob = problems.PROBLEMS["denoise"]
+    genome = ops.genome_for_names([("gaussian", 0.2, 0.0)], prob.in_sort)
+    assert genome is not None
+    base = prob.make(1, 8, 0)
     for value in (0.0, 1.0):
-        data = {"input": [np.full((4, 4), value)], "items": [0.0]}
-        assert score_report(prob, np.zeros(ops.GENOME_LEN), data) == 0.25
+        data = {"input": np.full_like(base["input"], value), "items": base["items"]}
+        assert score_report(prob, genome, data) == prob.score(genome, data)
+
+
+@pytest.mark.parametrize(
+    ("problem_name", "stage_specs", "size"),
+    [
+        ("denoise", [("gaussian", 0.2, 0.0)], 16),
+        ("vol_denoise", [("vol_gaussian", 0.26, 0.0)], 16),
+        ("points_denoise", [("tb_statistical_outlier_removal", 0.5, 0.5)], 32),
+    ],
+)
+def test_fixed_holdout_scoring_matches_evolutionary_scoring_on_real_problems(
+        problem_name, stage_specs, size):
+    """Fixed reporting preserves valid scores across image and non-image sorts.
+
+    画像以外の sort を含む実際の依存不要な問題でも、固定 pipeline の報告値は
+    進化時の genome 採点値と一致する。
+    """
+    prob = problems.PROBLEMS[problem_name]
+    genome = ops.genome_for_names(stage_specs, prob.in_sort)
+    assert genome is not None
+    data = prob.make(1, size, 0)
+
+    fixed = baseline._score_fixed_genome(prob, genome, data)
+    assert fixed == prob.score(genome, data)
+    assert fixed == accuracy_bench._score_fixed_genome(prob, genome, data)
