@@ -144,6 +144,13 @@ def test_demosaic_matches_cpu_bit_for_bit_scale():
                                optics.polarization_demosaic(raw[0], lay), atol=1e-13)
 
 
+@pytest.mark.parametrize("shape", [(2, 2), (2, 4), (4, 2)])
+def test_demosaic_tiny_even_mosaics_match_cpu(shape):
+    raw = np.arange(np.prod(shape), dtype=np.float64).reshape(shape) / 10.0
+    got = P.polarization_demosaic_batch(raw).numpy()
+    np.testing.assert_allclose(got, optics.polarization_demosaic(raw), atol=1e-13, rtol=0.0)
+
+
 def test_photoelastic_images_match():
     d = np.random.default_rng(1).uniform(-6.0, 6.0, (20, 30))
     th = np.random.default_rng(2).uniform(0.0, 180.0, (20, 30))

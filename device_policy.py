@@ -27,6 +27,7 @@ torch を import しない(表を引くだけ)。空き VRAM を見る :func:`fr
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import time
@@ -128,10 +129,12 @@ def min_free_mb() -> int:
     if not raw:
         return DEFAULT_MIN_FREE_MB
     try:
-        value = int(float(raw))
-    except ValueError:
+        parsed = float(raw)
+    except (ValueError, OverflowError):
         return DEFAULT_MIN_FREE_MB
-    return value if value >= 0 else DEFAULT_MIN_FREE_MB
+    if not math.isfinite(parsed) or parsed < 0.0 or not parsed.is_integer():
+        return DEFAULT_MIN_FREE_MB
+    return int(parsed)
 
 
 def _query_free_mb():

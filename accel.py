@@ -1342,7 +1342,12 @@ NARY_ACCEL = {n: NARY_KERNELS[n] for n in NARY_ADOPTED}
 
 # float32 への変換で二値判定の境界を跨ぐ op は、CPU の float64 正本へ戻す。
 # Predicate kernels whose float32 transfer can flip a boundary use the float64 CPU reference.
-_PRECISION_SENSITIVE_CORES = frozenset(("threshold",))
+# ``_to_batch`` が kernel より先なので、comparison dtype だけ変えても transfer で
+# 丸めた float64 値は戻らない。The transfer happens before the kernel, so changing
+# only the comparison dtype cannot recover the original float64 value.
+_PRECISION_SENSITIVE_CORES = frozenset((
+    "threshold", "fill_holes", "fill_up", "invert_region", "dilation_rectangle1",
+))
 
 
 def run_nary(name, inputs, a=0.5, b=0.4, device="cpu"):
