@@ -296,7 +296,7 @@ def _atomic_write_text(path, text):
     atomic_write(path, write, suffix=".tmp")
 
 
-def _figures_tab(QtWidgets, QtCore, QtGui):
+def _figures_tab(QtWidgets, QtCore, QtGui, localize=None):
     """例が吐いた図(``FULLSEYE_FIGURE_DIR``)を縦に並べ、**持ち出せる**ようにする。
 
     ★2026-09-06、ユーザー 3 連の指摘でこうなった:
@@ -330,8 +330,9 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
         try:
             with open(path, encoding="utf-8") as fh:
                 QtWidgets.QApplication.clipboard().setText(fh.read())
-        except OSError:
-            pass
+        except OSError as e:
+            QtWidgets.QMessageBox.warning(
+                area, tr("Could not save"), "%s\n\n%s" % (path, e))
 
     def _save_as(parent, src, filt):
         dst, _ = QtWidgets.QFileDialog.getSaveFileName(
@@ -340,26 +341,31 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
             try:
                 atomic_write(dst, lambda temporary: shutil.copyfile(src, temporary),
                              suffix=os.path.splitext(dst)[1] or ".tmp")
-            except OSError:
-                pass
+            except OSError as e:
+                QtWidgets.QMessageBox.warning(
+                    parent, tr("Could not save"), "%s\n\n%s" % (dst, e))
+            else:
+                status = getattr(area, "_save_status", None)
+                if status is not None:
+                    status.setText(tr("saved %s") % os.path.basename(dst))
 
     def _figure_menu(widget, pos, pm, ent, figdir):
         """図の右クリックメニュー。ボタン列と同じ操作を並べる。"""
         m = QtWidgets.QMenu(widget)
-        m.addAction("画像をコピー", lambda: _copy_pixmap(pm))
-        m.addAction("PNG を保存…",
+        m.addAction(tr("Copy image"), lambda: _copy_pixmap(pm))
+        m.addAction(tr("Save PNG…"),
                     lambda: _save_as(area, os.path.join(figdir, ent.get("file", "")),
                                      "PNG (*.png)"))
         if ent.get("tsv"):
             m.addSeparator()
-            m.addAction("Excel 用にコピー(タブ区切り)",
+            m.addAction(tr("Copy for Excel (tab-separated)"),
                         lambda: _copy_text(os.path.join(figdir, ent["tsv"])))
         if ent.get("csv"):
-            m.addAction("CSV を保存…",
+            m.addAction(tr("Save CSV…"),
                         lambda: _save_as(area, os.path.join(figdir, ent["csv"]),
                                          "CSV (*.csv)"))
         m.addSeparator()
-        m.addAction("説明をコピー",
+        m.addAction(tr("Copy description"),
                     lambda: QtWidgets.QApplication.clipboard().setText(
                         "%s — %s" % (ent.get("name", ""), ent.get("caption", ""))))
         m.exec(widget.mapToGlobal(pos))
@@ -378,10 +384,12 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
             man = []
         if not man:
             lbl = QtWidgets.QLabel(
-                "この例は図を出しません(examplefig.save を呼んでいない)。"
-                "テキストの結果は Output タブにあります。")
+                tr("This example produces no figures (it does not call examplefig.save). "
+                   "Text output is in the Output tab."))
             lbl.setProperty("muted", True)
             lay.addWidget(lbl)
+            if localize is not None:
+                localize(area)
             return 0
         for ent in man:
             cap = QtWidgets.QLabel("%s — %s" % (ent.get("name", ""), ent.get("caption", "")))
@@ -393,7 +401,7 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
             pic = QtWidgets.QLabel()
             pm = QtGui.QPixmap(png)
             if pm.isNull():
-                pic.setText("(読めない: %s)" % ent.get("file", ""))
+                pic.setText(tr("(unreadable: %s)") % ent.get("file", ""))
                 lay.addWidget(pic)
                 continue
             shown = pm.scaledToWidth(900, QtCore.Qt.SmoothTransformation)                 if pm.width() > 900 else pm
@@ -412,33 +420,33 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
             #   Studio UI 規約 —— **表示系は右クリックからも一通りできること**。
             #   下のボタン列と同じことができる(どちらか一方にしない)。
             pic.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
-            pic.setToolTip("右クリックでコピー / 保存")
+            pic.setToolTip(tr("Right-click to copy / save"))
             pic.customContextMenuRequested.connect(
                 lambda pos, w=pic, q=pm, e=ent: _figure_menu(w, pos, q, e, figdir))
             lay.addWidget(pic)
 
             row = QtWidgets.QHBoxLayout()
-            b_img = QtWidgets.QPushButton("画像をコピー")
-            b_img.setToolTip("元の解像度のまま クリップボードへ(Word / Excel / "
-                             "PowerPoint にそのまま貼れる)")
+            b_img = QtWidgets.QPushButton(tr("Copy image"))
+            b_img.setToolTip(tr("Copy at the original resolution to the clipboard "
+                                "(ready to paste into Word / Excel / PowerPoint)"))
             b_img.clicked.connect(lambda _=False, q=pm: _copy_pixmap(q))
             row.addWidget(b_img)
-            b_png = QtWidgets.QPushButton("PNG を保存…")
+            b_png = QtWidgets.QPushButton(tr("Save PNG…"))
             b_png.clicked.connect(
                 lambda _=False, srcp=png: _save_as(area, srcp, "PNG (*.png)"))
             row.addWidget(b_png)
             tsv = ent.get("tsv")
             if tsv:
-                b_tsv = QtWidgets.QPushButton("Excel 用にコピー")
-                b_tsv.setToolTip("タブ区切りでクリップボードへ。Excel に貼ると"
-                                 "セルへ展開される")
+                b_tsv = QtWidgets.QPushButton(tr("Copy for Excel"))
+                b_tsv.setToolTip(tr("Copy tab-separated text to the clipboard; "
+                                    "pasting into Excel fills cells"))
                 b_tsv.setProperty("accent", True)
                 b_tsv.clicked.connect(
                     lambda _=False, t=os.path.join(figdir, tsv): _copy_text(t))
                 row.addWidget(b_tsv)
             csv_name = ent.get("csv")
             if csv_name:
-                b_csv = QtWidgets.QPushButton("CSV を保存…")
+                b_csv = QtWidgets.QPushButton(tr("Save CSV…"))
                 b_csv.clicked.connect(
                     lambda _=False, srcp=os.path.join(figdir, csv_name):
                     _save_as(area, srcp, "CSV (*.csv)"))
@@ -447,6 +455,8 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
             holder = QtWidgets.QWidget()
             holder.setLayout(row)
             lay.addWidget(holder)
+        if localize is not None:
+            localize(area)
         return len(man)
 
     return area, show
@@ -13447,6 +13457,7 @@ def build_window(model=None, start_mode="pipeline"):
             summary.setText(tr("Target %d images, output %s, same-name policy: %s") % (
                 len(plan.files), plan.out_dir.name + "/", tr(studio_batch._POLICY_LABELS[plan.policy])))
             execute.setEnabled(False)
+            summary.setText(plan.summary(_UI_LANG.get("code", "en"))); execute.setEnabled(False)
             start_batch_async(plan)
 
         def show_failures():
@@ -13605,7 +13616,7 @@ def build_window(model=None, start_mode="pipeline"):
         dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("Operator reference"))
         tag_dialog(dlg, "reference")
         v = QtWidgets.QVBoxLayout(dlg)
-        srch = QtWidgets.QLineEdit(); srch.setPlaceholderText("search operators…")
+        srch = QtWidgets.QLineEdit(); srch.setPlaceholderText(tr("search operators…"))
         srch.setClearButtonEnabled(True)
         lst = QtWidgets.QListWidget()
         detail = QtWidgets.QPlainTextEdit(); detail.setReadOnly(True); detail.setFixedHeight(96)
@@ -13641,7 +13652,7 @@ def build_window(model=None, start_mode="pipeline"):
                 detail.setPlainText(op_tooltip(it.data(QtCore.Qt.UserRole)))
         srch.textChanged.connect(refill); lst.currentRowChanged.connect(lambda _=None: show_detail())
         refill()
-        cnt = QtWidgets.QLabel("%d operators" % len(rows)); cnt.setProperty("muted", True)
+        cnt = QtWidgets.QLabel(tr("%d operators") % len(rows)); cnt.setProperty("muted", True)
         v.addWidget(srch); v.addWidget(lst, 1); v.addWidget(cnt); v.addWidget(detail)
         ok = QtWidgets.QPushButton(tr("Close")); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
         v.addWidget(ok, 0, QtCore.Qt.AlignRight)
@@ -13715,7 +13726,7 @@ def build_window(model=None, start_mode="pipeline"):
         dlg.setModal(False)                        # lives beside Studio, not on top of it
         h = QtWidgets.QHBoxLayout(dlg)
         filt = QtWidgets.QLineEdit()
-        filt.setPlaceholderText("filter samples… (name or ops words)")
+        filt.setPlaceholderText(tr("filter samples… (name or ops words)"))
         lst = QtWidgets.QListWidget()
 
         def refill(_=None):
@@ -13738,9 +13749,9 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._code_hl = _python_highlighter_class(QtGui, QtCore)(code.document())
         thumb = QtWidgets.QLabel()                 # pre-rendered result (input -> output)
         thumb.setAlignment(QtCore.Qt.AlignCenter)
-        thumb.setToolTip("Pre-rendered result of this sample on a bundled sample image "
-                         "(left: input, right: output) — regenerate with "
-                         "tools/gen_sample_thumbs.py")
+        thumb.setToolTip(tr("Pre-rendered result of this sample on a bundled sample image "
+                            "(left: input, right: output) — regenerate with "
+                            "tools/gen_sample_thumbs.py"))
         thumb.setVisible(False)
 
         def preview(_=None):
@@ -13798,19 +13809,19 @@ def build_window(model=None, start_mode="pipeline"):
             flash(tr("loaded sample '%s' — the gallery stays open") % it.text())
 
         left = QtWidgets.QVBoxLayout()
-        lbl = QtWidgets.QLabel("Sample pipelines"); lbl.setProperty("muted", True)
-        b_load = QtWidgets.QPushButton("Load into Studio"); b_load.setProperty("accent", True)
+        lbl = QtWidgets.QLabel(tr("Sample pipelines")); lbl.setProperty("muted", True)
+        b_load = QtWidgets.QPushButton(tr("Load into Studio")); b_load.setProperty("accent", True)
         b_load.clicked.connect(load_sample)
         left.addWidget(lbl); left.addWidget(filt); left.addWidget(lst, 1); left.addWidget(b_load)
         right = QtWidgets.QVBoxLayout()
-        clbl = QtWidgets.QLabel("Code (ops string + one-shot + staged)")
+        clbl = QtWidgets.QLabel(tr("Code (ops string + one-shot + staged)"))
         clbl.setProperty("muted", True)
         right.addWidget(thumb)                    # result preview sits above the code
         row = QtWidgets.QHBoxLayout()
-        b_copy1 = QtWidgets.QPushButton("Copy one-shot")
-        b_copy2 = QtWidgets.QPushButton("Copy staged")
-        b_copy1.setToolTip("Copy the single-call pipeline function to the clipboard")
-        b_copy2.setToolTip("Copy the stage-by-stage form (splice single stages, add if/for)")
+        b_copy1 = QtWidgets.QPushButton(tr("Copy one-shot"))
+        b_copy2 = QtWidgets.QPushButton(tr("Copy staged"))
+        b_copy1.setToolTip(tr("Copy the single-call pipeline function to the clipboard"))
+        b_copy2.setToolTip(tr("Copy the stage-by-stage form (splice single stages, add if/for)"))
         b_copy1.clicked.connect(lambda: copy_code(False))
         b_copy2.clicked.connect(lambda: copy_code(True))
         row.addWidget(b_copy1); row.addWidget(b_copy2); row.addStretch(1)
@@ -13819,6 +13830,7 @@ def build_window(model=None, start_mode="pipeline"):
         refill()
         persist_dialog_geometry(dlg, "samples")    # position remembered across sessions
         win._samples_dlg = dlg                     # reuse; hidden on close, shown on reopen
+        win._localize(dlg)
         dlg.show()
 
     def show_3d_ops():
@@ -13837,7 +13849,7 @@ def build_window(model=None, start_mode="pipeline"):
             report_error("3-D operators", e); return
         reg = O3.OPS3D
         names = sorted(reg.keys())
-        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle("3-D Operators — Fullseye 3D vision")
+        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("3-D Operators — Fullseye 3D vision"))
         tag_dialog(dlg, "reference"); dlg.setModal(False)
         h = QtWidgets.QHBoxLayout(dlg)
 
@@ -13845,9 +13857,9 @@ def build_window(model=None, start_mode="pipeline"):
             return " × ".join(v) if isinstance(v, (list, tuple)) else str(v)
 
         left = QtWidgets.QVBoxLayout()
-        lbl = QtWidgets.QLabel("3-D operators (%d) — point-cloud / mesh / volume" % len(names))
+        lbl = QtWidgets.QLabel(tr("3-D operators (%d) — point-cloud / mesh / volume") % len(names))
         lbl.setProperty("muted", True)
-        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText("filter by name / category / kind…")
+        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText(tr("filter by name / category / kind…"))
         filt.setClearButtonEnabled(True)
         lst = QtWidgets.QListWidget()
 
@@ -13894,10 +13906,11 @@ def build_window(model=None, start_mode="pipeline"):
                             src = f.read()
                         esc = src.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                         br.setHtml(_themed_html("<h2 style='color:#f5a524'>%s</h2>"
-                                   "<p style='color:#8b91a0'>実行できる検証済みサンプル · "
-                                   "<code>py -3.11 examples_3d/%s.py</code></p>"
-                                   "<pre style='background:#12141b;border:1px solid #2c313f;"
-                                   "padding:6px;color:#22d3bf'>%s</pre>" % (ex, ex, esc)))
+                                    "<p style='color:#8b91a0'>%s · "
+                                    "<code>py -3.11 examples_3d/%s.py</code></p>"
+                                    "<pre style='background:#12141b;border:1px solid #2c313f;"
+                                    "padding:6px;color:#22d3bf'>%s</pre>"
+                                    % (tr("Verified runnable example"), ex, esc)))
                     except Exception:
                         pass
                 else:
@@ -13913,6 +13926,7 @@ def build_window(model=None, start_mode="pipeline"):
         dlg.resize(940, 620)
         win._ops3d_dlg = dlg
         win._ops3d = {"dialog": dlg, "list": lst, "browser": br, "show": show3d}
+        win._localize(dlg)
         dlg.show(); dlg.raise_(); dlg.activateWindow()
 
     def show_3d_examples():
@@ -13930,7 +13944,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             report_error("3-D examples", e); return
         repo_root = os.path.dirname(os.path.abspath(EX.__file__))
-        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle("3-D Examples — Fullseye 3D vision")
+        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("3-D Examples — Fullseye 3D vision"))
         tag_dialog(dlg, "reference"); dlg.setModal(False)
         h = QtWidgets.QHBoxLayout(dlg)
 
@@ -13942,9 +13956,9 @@ def build_window(model=None, start_mode="pipeline"):
                 e = EX.get(i); meta[i] = e
                 rows.append((i, task, "[%s] %s" % (task, e["name"])))
         left = QtWidgets.QVBoxLayout()
-        lbl = QtWidgets.QLabel("3-D examples (%d) — real Itokawa / skeleton-CT / synthetic" % len(EX.names()))
+        lbl = QtWidgets.QLabel(tr("3-D examples (%d) — real Itokawa / skeleton-CT / synthetic") % len(EX.names()))
         lbl.setProperty("muted", True)
-        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText("filter by name / task / data…")
+        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText(tr("filter by name / task / data…"))
         filt.setClearButtonEnabled(True)
         lst = QtWidgets.QListWidget()
         def refill_list(_=None):
@@ -13970,13 +13984,14 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._code_hl = _python_highlighter_class(QtGui, QtCore)(code.document())
         out = QtWidgets.QPlainTextEdit(); out.setReadOnly(True)
         out.setStyleSheet("font-family:Consolas,'Cascadia Mono',monospace;")
-        out.setPlaceholderText("press Run to execute this example and see its ground-truth output here")
-        figs_area, figs_show = _figures_tab(QtWidgets, QtCore, QtGui)
-        tabs.addTab(code, "Code"); tabs.addTab(out, "Output")
-        tabs.addTab(figs_area, "Figures")
-        status = QtWidgets.QLabel("ready"); status.setProperty("hint", True)
-        b_run = QtWidgets.QPushButton("Run"); b_run.setProperty("accent", True)
-        b_copy = QtWidgets.QPushButton("Copy code")
+        out.setPlaceholderText(tr("press Run to execute this example and see its ground-truth output here"))
+        figs_area, figs_show = _figures_tab(QtWidgets, QtCore, QtGui, win._localize)
+        tabs.addTab(code, tr("Code")); tabs.addTab(out, tr("Output"))
+        tabs.addTab(figs_area, tr("Figures"))
+        status = QtWidgets.QLabel(tr("ready")); status.setProperty("hint", True)
+        figs_area._save_status = status
+        b_run = QtWidgets.QPushButton(tr("Run")); b_run.setProperty("accent", True)
+        b_copy = QtWidgets.QPushButton(tr("Copy code"))
         btnrow = QtWidgets.QHBoxLayout()
         btnrow.addWidget(status, 1); btnrow.addWidget(b_copy); btnrow.addWidget(b_run)
         right.addWidget(summ); right.addWidget(tabs, 1); right.addLayout(btnrow)
@@ -13986,8 +14001,8 @@ def build_window(model=None, start_mode="pipeline"):
             if it is None: return
             i = it.data(QtCore.Qt.UserRole); e = meta[i]
             _nl = chr(10)
-            summ.setText(e["name"] + "  ·  data: " + e["data"] + _nl + e["summary"]
-                         + _nl + "実行: py -3.11 examples_3d/" + i + ".py")
+            summ.setText(e["name"] + "  ·  " + tr("data: ") + e["data"] + _nl + e["summary"]
+                         + _nl + tr("Run: py -3.11 examples_3d/") + i + ".py")
             code.setPlainText(_example_code_or_error(EX, i))   # a read error is shown, not blanked
         lst.currentRowChanged.connect(lambda _=None: preview())
 
@@ -14002,8 +14017,8 @@ def build_window(model=None, start_mode="pipeline"):
                 report_error("copy", e)
         b_copy.clicked.connect(copy_code)
 
-        b_edit = QtWidgets.QPushButton("Open in editor")
-        b_edit.setToolTip("Load this example into the Python Editor as editable, runnable code")
+        b_edit = QtWidgets.QPushButton(tr("Open in editor"))
+        b_edit.setToolTip(tr("Load this example into the Python Editor as editable, runnable code"))
         btnrow.insertWidget(1, b_edit)
 
         def edit_code():
@@ -14017,8 +14032,8 @@ def build_window(model=None, start_mode="pipeline"):
         b_edit.clicked.connect(lambda _=False: edit_code())
 
         b_mdiw = QtWidgets.QPushButton("Open in window")
-        b_mdiw.setToolTip("Open this example's code as its own MDI window — open several "
-                          "samples side by side and copy fragments between them")
+        b_mdiw.setToolTip(tr("Open this example's code as its own MDI window — open several "
+                             "samples side by side and copy fragments between them"))
         btnrow.insertWidget(1, b_mdiw)
 
         def win_code():
@@ -14041,7 +14056,7 @@ def build_window(model=None, start_mode="pipeline"):
             i = it.data(QtCore.Qt.UserRole)
             tabs.setCurrentWidget(out)
             out.setPlainText("$ py examples_3d/%s.py%s%s" % (i, chr(10), chr(10)))
-            status.setText("running…")
+            status.setText(tr("running…"))
             proc = QtCore.QProcess(dlg)
             proc.setProcessChannelMode(QtCore.QProcess.MergedChannels)
             proc.setWorkingDirectory(repo_root)
@@ -14064,15 +14079,15 @@ def build_window(model=None, start_mode="pipeline"):
                 ok = (code_ == 0)
                 n_fig = figs_show(getattr(dlg, "_figdir", ""))
                 status.setText(("PASS ✓" if ok else "FAIL (exit %d)" % code_)
-                               + ("   図 %d 枚" % n_fig if n_fig else ""))
+                               + ("   " + tr("%d figure(s)") % n_fig if n_fig else ""))
                 if n_fig:
                     tabs.setCurrentWidget(figs_area)
                 dlg._proc = None
-                b_run.setEnabled(True); b_run.setText("Run")
+                b_run.setEnabled(True); b_run.setText(tr("Run"))
             proc.readyRead.connect(on_out)
             proc.finished.connect(on_done)
             dlg._proc = proc
-            b_run.setEnabled(False); b_run.setText("running…")
+            b_run.setEnabled(False); b_run.setText(tr("running…"))
             proc.start(sys.executable, [EX.path(i)])
         b_run.clicked.connect(run_example)
 
@@ -14096,7 +14111,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             report_error("2-D examples", e); return
         repo_root = os.path.dirname(os.path.abspath(EX.__file__))
-        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle("2-D Examples — Fullseye 2D geometric vision")
+        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("2-D Examples — Fullseye 2D geometric vision"))
         tag_dialog(dlg, "reference"); dlg.setModal(False)
         h = QtWidgets.QHBoxLayout(dlg)
         meta = {}; rows = []
@@ -14105,9 +14120,9 @@ def build_window(model=None, start_mode="pipeline"):
                 e = EX.get(i); meta[i] = e
                 rows.append((i, task, "[%s] %s" % (task, e["name"])))
         left = QtWidgets.QVBoxLayout()
-        lbl = QtWidgets.QLabel("2-D examples (%d) — morph / shape / drawing / signal / spline" % len(EX.names()))
+        lbl = QtWidgets.QLabel(tr("2-D examples (%d) — morph / shape / drawing / signal / spline") % len(EX.names()))
         lbl.setProperty("muted", True)
-        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText("filter by name / task / data…")
+        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText(tr("filter by name / task / data…"))
         filt.setClearButtonEnabled(True)
         lst = QtWidgets.QListWidget()
 
@@ -14130,13 +14145,14 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._code_hl = _python_highlighter_class(QtGui, QtCore)(code.document())
         out = QtWidgets.QPlainTextEdit(); out.setReadOnly(True)
         out.setStyleSheet("font-family:Consolas,'Cascadia Mono',monospace;")
-        out.setPlaceholderText("press Run to execute this example and see its ground-truth output here")
-        figs_area, figs_show = _figures_tab(QtWidgets, QtCore, QtGui)
-        tabs.addTab(code, "Code"); tabs.addTab(out, "Output")
-        tabs.addTab(figs_area, "Figures")
-        status = QtWidgets.QLabel("ready"); status.setProperty("hint", True)
-        b_run = QtWidgets.QPushButton("Run"); b_run.setProperty("accent", True)
-        b_copy = QtWidgets.QPushButton("Copy code")
+        out.setPlaceholderText(tr("press Run to execute this example and see its ground-truth output here"))
+        figs_area, figs_show = _figures_tab(QtWidgets, QtCore, QtGui, win._localize)
+        tabs.addTab(code, tr("Code")); tabs.addTab(out, tr("Output"))
+        tabs.addTab(figs_area, tr("Figures"))
+        status = QtWidgets.QLabel(tr("ready")); status.setProperty("hint", True)
+        figs_area._save_status = status
+        b_run = QtWidgets.QPushButton(tr("Run")); b_run.setProperty("accent", True)
+        b_copy = QtWidgets.QPushButton(tr("Copy code"))
         btnrow = QtWidgets.QHBoxLayout()
         btnrow.addWidget(status, 1); btnrow.addWidget(b_copy); btnrow.addWidget(b_run)
         right.addWidget(summ); right.addWidget(tabs, 1); right.addLayout(btnrow)
@@ -14145,8 +14161,8 @@ def build_window(model=None, start_mode="pipeline"):
             it = lst.currentItem()
             if it is None: return
             i = it.data(QtCore.Qt.UserRole); e = meta[i]; _nl = chr(10)
-            summ.setText(e["name"] + "  ·  data: " + e["data"] + _nl + e["summary"]
-                         + _nl + "実行: py -3.11 examples/" + i + ".py")
+            summ.setText(e["name"] + "  ·  " + tr("data: ") + e["data"] + _nl + e["summary"]
+                         + _nl + tr("Run: py -3.11 examples/") + i + ".py")
             code.setPlainText(_example_code_or_error(EX, i))   # a read error is shown, not blanked
         lst.currentRowChanged.connect(lambda _=None: preview())
 
@@ -14161,8 +14177,8 @@ def build_window(model=None, start_mode="pipeline"):
                 report_error("copy", e)
         b_copy.clicked.connect(copy_code)
 
-        b_edit = QtWidgets.QPushButton("Open in editor")
-        b_edit.setToolTip("Load this example into the Python Editor as editable, runnable code")
+        b_edit = QtWidgets.QPushButton(tr("Open in editor"))
+        b_edit.setToolTip(tr("Load this example into the Python Editor as editable, runnable code"))
         btnrow.insertWidget(1, b_edit)
 
         def edit_code():
@@ -14176,8 +14192,8 @@ def build_window(model=None, start_mode="pipeline"):
         b_edit.clicked.connect(lambda _=False: edit_code())
 
         b_mdiw = QtWidgets.QPushButton("Open in window")
-        b_mdiw.setToolTip("Open this example's code as its own MDI window — open several "
-                          "samples side by side and copy fragments between them")
+        b_mdiw.setToolTip(tr("Open this example's code as its own MDI window — open several "
+                             "samples side by side and copy fragments between them"))
         btnrow.insertWidget(1, b_mdiw)
 
         def win_code():
@@ -14197,7 +14213,7 @@ def build_window(model=None, start_mode="pipeline"):
             i = it.data(QtCore.Qt.UserRole)
             tabs.setCurrentWidget(out)
             out.setPlainText("$ py examples/%s.py%s%s" % (i, chr(10), chr(10)))
-            status.setText("running…")
+            status.setText(tr("running…"))
             proc = QtCore.QProcess(dlg)
             proc.setProcessChannelMode(QtCore.QProcess.MergedChannels)
             proc.setWorkingDirectory(repo_root)
@@ -14219,12 +14235,12 @@ def build_window(model=None, start_mode="pipeline"):
                 on_out(); ok = (code_ == 0)
                 n_fig = figs_show(getattr(dlg, "_figdir", ""))
                 status.setText(("PASS ✓" if ok else "FAIL (exit %d)" % code_)
-                               + ("   図 %d 枚" % n_fig if n_fig else ""))
+                               + ("   " + tr("%d figure(s)") % n_fig if n_fig else ""))
                 if n_fig:
                     tabs.setCurrentWidget(figs_area)
-                dlg._proc = None; b_run.setEnabled(True); b_run.setText("Run")
+                dlg._proc = None; b_run.setEnabled(True); b_run.setText(tr("Run"))
             proc.readyRead.connect(on_out); proc.finished.connect(on_done)
-            dlg._proc = proc; b_run.setEnabled(False); b_run.setText("running…")
+            dlg._proc = proc; b_run.setEnabled(False); b_run.setText(tr("running…"))
             proc.start(sys.executable, [EX.path(i)])
         b_run.clicked.connect(run_example)
 
@@ -14381,15 +14397,15 @@ def build_window(model=None, start_mode="pipeline"):
         lst = QtWidgets.QListWidget()
         lst.setViewMode(QtWidgets.QListView.ListMode)
         lst.setIconSize(QtCore.QSize(64, 64)); lst.setMinimumWidth(190); lst.setMaximumWidth(260)
-        lst.setToolTip("開いた画像(ここへ画像やフォルダを落とすと足せる)")
+        lst.setToolTip(tr("Images opened here; drop images or a folder here to add them"))
         h.addWidget(lst)
         mid = QtWidgets.QVBoxLayout()
         view = ZoomView()
         mid.addWidget(view, 1)
         bar = QtWidgets.QHBoxLayout()
-        b_fit = QtWidgets.QPushButton("Fit (F)"); b_one = QtWidgets.QPushButton("1:1 (1)")
-        b_use = QtWidgets.QPushButton("Use as pipeline input")
-        b_use.setToolTip("この画像をパイプラインの入力にする(File ▸ Open image と同じ)")
+        b_fit = QtWidgets.QPushButton(tr("Fit (F)")); b_one = QtWidgets.QPushButton(tr("1:1 (1)"))
+        b_use = QtWidgets.QPushButton(tr("Use as pipeline input"))
+        b_use.setToolTip(tr("Use this image as pipeline input (same as File ▸ Open image)"))
         zoom_lbl = QtWidgets.QLabel("100%")
         for wdg in (b_fit, b_one, zoom_lbl):
             bar.addWidget(wdg)
@@ -14402,8 +14418,8 @@ def build_window(model=None, start_mode="pipeline"):
         side = QtWidgets.QVBoxLayout()
         info = QtWidgets.QPlainTextEdit(); info.setReadOnly(True); info.setMaximumWidth(260)
         hist = QtWidgets.QLabel(); hist.setFixedSize(256, 120)
-        side.addWidget(QtWidgets.QLabel("Info")); side.addWidget(info, 1)
-        side.addWidget(QtWidgets.QLabel("Histogram")); side.addWidget(hist)
+        side.addWidget(QtWidgets.QLabel(tr("Info"))); side.addWidget(info, 1)
+        side.addWidget(QtWidgets.QLabel(tr("Histogram"))); side.addWidget(hist)
         h.addLayout(side)
         st = {"arrays": {}, "cur": None}
 
@@ -14449,7 +14465,7 @@ def build_window(model=None, start_mode="pipeline"):
             view.fit()
             info.setPlainText(format_inspection(_viewer_image_info(a, path)))
             hist.setPixmap(_hist_pixmap(a))
-            dlg.setWindowTitle(tr("Image Viewer") + " — " + os.path.basename(path))
+            dlg.setWindowTitle(tr("Image Viewer — %s") % os.path.basename(path))
 
         def _add(new_paths):
             kinds = _classify_dropped_paths(new_paths)
@@ -14544,20 +14560,20 @@ def build_window(model=None, start_mode="pipeline"):
         tabs_ed.setDocumentMode(True)
         out = QtWidgets.QPlainTextEdit(); out.setReadOnly(True)
         out.setStyleSheet("font-family:Consolas,'Cascadia Mono',monospace;")
-        out.setPlaceholderText("Run (F5) executes the CURRENT tab with the repo on PYTHONPATH; "
-                               "output streams here")
+        out.setPlaceholderText(tr("Run (F5) executes the CURRENT tab with the repo on PYTHONPATH; "
+                                  "output streams here"))
         split = QtWidgets.QSplitter(QtCore.Qt.Vertical)
         split.addWidget(tabs_ed); split.addWidget(out)
         split.setStretchFactor(0, 3); split.setStretchFactor(1, 1)
-        status = QtWidgets.QLabel("ready"); status.setProperty("hint", True)
-        b_new = QtWidgets.QPushButton("New")
-        b_open = QtWidgets.QPushButton("Open…")
-        b_save = QtWidgets.QPushButton("Save")
-        b_saveas = QtWidgets.QPushButton("Save as…")
-        b_samples = QtWidgets.QToolButton(); b_samples.setText("Samples ▾")
+        status = QtWidgets.QLabel(tr("ready")); status.setProperty("hint", True)
+        b_new = QtWidgets.QPushButton(tr("New"))
+        b_open = QtWidgets.QPushButton(tr("Open…"))
+        b_save = QtWidgets.QPushButton(tr("Save"))
+        b_saveas = QtWidgets.QPushButton(tr("Save as…"))
+        b_samples = QtWidgets.QToolButton(); b_samples.setText(tr("Samples ▾"))
         b_samples.setPopupMode(QtWidgets.QToolButton.InstantPopup)
-        b_stop = QtWidgets.QPushButton("Stop"); b_stop.setEnabled(False)
-        b_run = QtWidgets.QPushButton("Run (F5)"); b_run.setProperty("accent", True)
+        b_stop = QtWidgets.QPushButton(tr("Stop")); b_stop.setEnabled(False)
+        b_run = QtWidgets.QPushButton(tr("Run (F5)")); b_run.setProperty("accent", True)
         btnrow = QtWidgets.QHBoxLayout()
         for w in (b_new, b_open, b_save, b_saveas, b_samples):
             btnrow.addWidget(w)
@@ -14577,7 +14593,7 @@ def build_window(model=None, start_mode="pipeline"):
             if i >= 0:
                 tabs_ed.setTabText(i, _tab_title(ed))
             if ed is tabs_ed.currentWidget():
-                dlg.setWindowTitle("Python Editor — %s" % _tab_title(ed))
+                dlg.setWindowTitle(tr("Python Editor — %s") % _tab_title(ed))
 
         def open_tab(text, hint=None, path=None):
             # every document is its own tab (HDevelop main + sub-scripts); nothing is
@@ -14697,7 +14713,8 @@ def build_window(model=None, start_mode="pipeline"):
         #    as a NEW TAB without a path, so Save routes to Save-as (a shipped,
         #    validate()-checked example can never be overwritten by accident). --
         smenu = QtWidgets.QMenu(dlg)
-        for label, modname in (("2-D examples", "examples2d"), ("3-D examples", "examples3d")):
+        for label, modname in ((tr("2-D examples"), "examples2d"),
+                               (tr("3-D examples"), "examples3d")):
             try:
                 EXm = __import__(modname)
             except Exception:
@@ -14757,7 +14774,7 @@ def build_window(model=None, start_mode="pipeline"):
                 report_error("run", e); return
             shown_name = os.path.basename(ed._path) if ed._path else os.path.basename(script)
             out.setPlainText(notice + "$ py %s\n\n" % shown_name)
-            status.setText("running…")
+            status.setText(tr("running…"))
             proc = QtCore.QProcess(dlg)
             proc.setProcessChannelMode(QtCore.QProcess.MergedChannels)
             proc.setWorkingDirectory(repo_root)
@@ -14881,10 +14898,10 @@ def build_window(model=None, start_mode="pipeline"):
         ed.setFont(f)
         ed.setPlainText(text)
         w._hl = _python_highlighter_class(QtGui, QtCore)(ed.document())
-        hint = QtWidgets.QLabel("select any fragment — Ctrl+C copies it")
+        hint = QtWidgets.QLabel(tr("select any fragment — Ctrl+C copies it"))
         hint.setProperty("hint", True)
-        b_copy = QtWidgets.QPushButton("Copy all")
-        b_edit = QtWidgets.QPushButton("Open in editor")
+        b_copy = QtWidgets.QPushButton(tr("Copy all"))
+        b_edit = QtWidgets.QPushButton(tr("Open in editor"))
         row = QtWidgets.QHBoxLayout()
         row.addWidget(hint, 1); row.addWidget(b_copy); row.addWidget(b_edit)
         v.addWidget(ed, 1); v.addLayout(row)
@@ -17933,6 +17950,7 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._state = state; dlg._viewer = v3; dlg._mode = mode; dlg._shuffle = shuffle
         win._eye_brain_dialog = dlg
         dlg.resize(900, 560)
+        win._localize(dlg)
         win._localize(dlg)
         dlg.show()
         return dlg

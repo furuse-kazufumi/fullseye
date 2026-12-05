@@ -19,6 +19,11 @@ _POLICY_LABELS = {
     "overwrite": "Overwrite",
     "suffix": "Add a number",
 }
+_POLICY_LABELS_JA = {
+    "skip": "上書きしない",
+    "overwrite": "上書き",
+    "suffix": "連番を付ける",
+}
 
 
 def _path_is_within(path, root):
@@ -138,8 +143,21 @@ class BatchPlan:
         if unknown:
             raise ValueError("unknown output selection: %s" % sorted(unknown)[0])
 
-    def summary(self):
+    def summary(self, lang="en"):
+        """Return the plan summary in English or Japanese.
+
+        ``lang`` is intentionally a small UI boundary rather than a dependency
+        on Qt's translation table; callers outside Studio can still inspect a
+        plan without importing the GUI.  Unknown languages use the English
+        source text.
+
+        英語または日本語の計画要約を返す。Qt の翻訳表には依存せず、
+        不明な言語は英語の原文へフォールバックする。
+        """
         shown = self.out_dir.name + "/"
+        if lang == "ja":
+            return "%d 画像、出力先 %s、同名: %s" % (
+                len(self.files), shown, _POLICY_LABELS_JA[self.policy])
         return "Target %d images, output %s, same-name policy: %s" % (
             len(self.files), shown, _POLICY_LABELS[self.policy])
 

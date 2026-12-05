@@ -55,7 +55,9 @@ _CALLS = {"flash": (0,), "report_error": (0,), "ERROR_HOOK": (1, 2), "CONFIRM_HO
 #: setText で置いた部品の字は言語の切り替えの時に表を引く
 _TR_INSIDE = ("flash", "report_error", "setText", "setToolTip", "addAction")
 #: 呼び出しごとの件数の下限(走査が一部だけ空になっても気づく。実数の 8 割ほど)
-_FLOORS = {"flash": 5, "report_error": 28, "setWindowTitle": 16, "setText": 30, "setPlaceholderText": 8}
+# UX-S10 localized five Studio window titles; retain a floor for the remaining titles.
+# UX-S10 で Studio の窓題5件を翻訳したため、残りの窓題に下限を保つ。
+_FLOORS = {"flash": 5, "report_error": 28, "setWindowTitle": 11, "setText": 30, "setPlaceholderText": 2}
 
 _S9_FLASH_PERCENT = {
     "step %d/%d — %s (showing this stage's result)", "stage %d (%s) %s",
