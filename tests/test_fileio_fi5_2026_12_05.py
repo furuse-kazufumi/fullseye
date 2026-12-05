@@ -203,6 +203,35 @@ def test_pcd_decoded_size_cap_is_checked_before_lzf(tmp_path, monkeypatch):
     assert not called
 
 
+def test_pcd_default_decoded_size_cap_is_real_and_before_lzf(tmp_path, monkeypatch):
+    """出荷時の展開後上限を試験時の差し替えなしで実効確認する。
+
+    Verify that the shipped decoded-size cap is effective without test-time
+    replacement.
+    """
+    assert 2_400_000_000 <= meshio_opt.MAX_DECODED_BYTES < 2**32
+    itemsize = 20
+    points = meshio_opt.MAX_DECODED_BYTES // itemsize + 1
+    expected = points * itemsize
+    compressed = _lzf_zero_payload(expected)
+    path = tmp_path / "over-default-cap.pcd"
+    path.write_bytes(
+        _pcd_header(points=points, fields="x y z rgb intensity",
+                    sizes="4 4 4 4 4", types="F F F F F",
+                    counts="1 1 1 1 1", data="binary_compressed")
+        + struct.pack("<II", len(compressed), expected)
+        + compressed
+    )
+    import pypcd4.pypcd4 as pypcd_module
+
+    called = []
+    monkeypatch.setattr(pypcd_module.lzf, "decompress",
+                        lambda *args: called.append(args))
+    with pytest.raises(ValueError, match="MAX_DECODED_BYTES"):
+        meshio_opt.read_pcd(str(path))
+    assert not called
+
+
 def test_pcd_hostile_uint32_payload_does_not_reach_lzf(tmp_path, monkeypatch):
     # Keep this small on disk while matching the declared 2.4 GB xyz payload.
     # 小さなファイルで宣言上の 2.4 GB xyz payload を再現する。

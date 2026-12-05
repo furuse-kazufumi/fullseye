@@ -54,11 +54,12 @@ Fail-closed on untrusted input (a hostile file must not exhaust memory): the fil
 size is capped (``MAX_FILE_BYTES``), PCD field counts are capped
 (``MAX_PCD_COUNT``), and declared vertex / face / point counts are checked against
 ``MAX_VERTICES`` / ``MAX_FACES`` / ``MAX_POINTS`` **before** any large array is
-allocated; binary-compressed PCD sizes and the LZF expansion ratio are checked
-against ``MAX_DECODED_BYTES``; buffer byte ranges are bounds-checked against the
-data actually present; parsed coordinates must be finite and every face index
-must be in range. A missing file raises ``FileNotFoundError``; a broken or
-unsupported file raises ``ValueError`` naming the path.
+allocated; binary-compressed PCD decoded sizes are checked against
+``MAX_DECODED_BYTES`` and the LZF expansion ratio is checked against the format
+bound; buffer byte ranges are bounds-checked against the data actually present;
+parsed coordinates must be finite and every face index must be in range. A
+missing file raises ``FileNotFoundError``; a broken or unsupported file raises
+``ValueError`` naming the path.
 
 Public specs: glTF 2.0 (Khronos Group); LAS (ASPRS LAS Specification); PCD (PCL,
 Point Cloud Data file format).
