@@ -21,8 +21,8 @@ version: 1.2.2  # fullseye lib version this note was generated for
 
 正規化 8 点法で基礎行列 F を推定(rank-2 強制)。→ F (3,3)。8 点以上必要。
 
-Raises ValueError: 点が (N,2) でない/非有限/8 点未満/対応数不一致/設計行列の
-    rank が 8 未満(共線・重複・平面退化)。
+Raises ValueError: 点が (N,2) でない/非有限/8 点未満/対応数不一致/8 点以上でも
+    設計行列の rank が 8 未満(共線・重複・平面退化)。
 
 手順: 両画像の点を Hartley 正規化(重心を原点、平均距離 √2)→ 9 列の係数行列の最小特異ベクトルを F とする → 特異値の 3 番目を 0 にして rank-2 に強制 → ``T2ᵀ F T1`` で逆正規化 → ``F[2,2]`` で割って正規化(それがほぼ 0 なら Frobenius ノルムで割る)。
 

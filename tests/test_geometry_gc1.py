@@ -119,3 +119,48 @@ def test_coplanar_correspondences_fail_closed_at_all_eight_point_entries():
     for entry in entries:
         with pytest.raises(ValueError, match=r"degenerate|rank < 8"):
             entry()
+
+
+def _eight_point_entries(uv1, uv2, K):
+    return (
+        lambda: camera.fundamental_matrix(uv1, uv2),
+        lambda: camera.essential_matrix(uv1, uv2, K),
+        lambda: twoview.fundamental_8point(uv1, uv2),
+        lambda: twoview.essential_8point(uv1, uv2, K),
+    )
+
+
+@pytest.mark.parametrize("bad_scene", ["duplicate", "seven_planar_one_off_plane"])
+def test_exactly_eight_points_check_the_eighth_design_singular_value(bad_scene):
+    """8点入力でも rank 7 の F/E は任意の解を返さず拒否する。
+
+    Exact-minimum inputs must check the eighth design singular value, not the
+    seventh value returned by ``np.linalg.svd`` for an 8x9 matrix.
+    """
+    rng = np.random.default_rng(5)
+    K = camera.intrinsic_matrix(700.0, 710.0, 320.0, 240.0)
+    R = camera.rodrigues([0.1, -0.2, 0.05])
+    t = np.array([0.6, -0.1, 0.2])
+
+    if bad_scene == "duplicate":
+        base = rng.normal(size=(7, 3))
+        X = np.vstack([base, base[:1]])
+    else:
+        X = rng.normal(size=(8, 3))
+        X[:7, 2] = 6.0
+        X[7, 2] = 9.0
+    X += np.array([0.0, 0.0, 6.0]) if bad_scene == "duplicate" else 0.0
+    uv1, _ = camera.project_points(X, K)
+    uv2, _ = camera.project_points(X, K, R, t)
+
+    for entry in _eight_point_entries(uv1, uv2, K):
+        with pytest.raises(ValueError, match=r"degenerate|rank < 8"):
+            entry()
+
+    X_general = rng.normal(size=(8, 3)) + np.array([0.0, 0.0, 6.0])
+    uv1_general, _ = camera.project_points(X_general, K)
+    uv2_general, _ = camera.project_points(X_general, K, R, t)
+    for entry in _eight_point_entries(uv1_general, uv2_general, K):
+        result = entry()
+        assert result.shape == (3, 3)
+        assert np.isfinite(result).all()

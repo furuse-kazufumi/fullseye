@@ -733,7 +733,7 @@ def fundamental_matrix(uv1, uv2) -> np.ndarray:
     u2, v2 = bh[:, 0], bh[:, 1]
     A = np.stack([u2 * u1, u2 * v1, u2, v2 * u1, v2 * v1, v2, u1, v1, np.ones_like(u1)], 1)
     _, sA, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
-    rank_ratio = sA[-2] / sA[0] if sA[0] > 0.0 else 0.0
+    rank_ratio = sA[7] / sA[0] if sA[0] > 0.0 else 0.0
     if not np.isfinite(rank_ratio) or rank_ratio <= 1e-12:
         raise ValueError(
             "degenerate correspondences: eight-point design matrix has "
@@ -776,7 +776,7 @@ def essential_matrix(uv1, uv2, K, K2=None) -> np.ndarray:
     u2, v2 = bh[:, 0], bh[:, 1]
     A = np.stack([u2 * u1, u2 * v1, u2, v2 * u1, v2 * v1, v2, u1, v1, np.ones_like(u1)], 1)
     _, sA, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
-    rank_ratio = sA[-2] / sA[0] if sA[0] > 0.0 else 0.0
+    rank_ratio = sA[7] / sA[0] if sA[0] > 0.0 else 0.0
     if not np.isfinite(rank_ratio) or rank_ratio <= 1e-12:
         raise ValueError(
             "degenerate correspondences: essential eight-point design matrix "

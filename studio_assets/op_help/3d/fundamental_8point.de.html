@@ -6,8 +6,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Schätzt die Fundamentalmatrix F mit dem normalisierten Acht-Punkt-Algorithmus (Rang 2 erzwungen). → F (3,3). Mindestens acht Punkte nötig.</p>
 <p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
-<p>Raises ValueError: 点が (N,2) でない/非有限/8 点未満/対応数不一致/設計行列の</p>
-<p>rank が 8 未満(共線・重複・平面退化)。</p>
+<p>Raises ValueError: 点が (N,2) でない/非有限/8 点未満/対応数不一致/8 点以上でも</p>
+<p>設計行列の rank が 8 未満(共線・重複・平面退化)。</p>
 <p>手順: 両画像の点を Hartley 正規化(重心を原点、平均距離 √2)→ 9 列の係数行列の最小特異ベクトルを F とする → 特異値の 3 番目を 0 にして rank-2 に強制 → <code style="color:#22d3bf">T2ᵀ F T1</code> で逆正規化 → <code style="color:#22d3bf">F[2,2]</code> で割って正規化(それがほぼ 0 なら Frobenius ノルムで割る)。</p>
 <p style="margin:2px 0 2px 12px">• 対応点は画素座標 (x, y) の (N,2)。規約は <code style="color:#22d3bf">x2ᵀ F x1 = 0</code>(x1 が pts1、x2 が pts2)。</p>
 <p style="margin:2px 0 2px 12px">• F はスケール不定(定数倍しても同じ幾何)で符号も一意ではない。</p>
