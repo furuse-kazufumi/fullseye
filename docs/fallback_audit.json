@@ -18,10 +18,10 @@
     ]
   },
   "counts": {
-    "fail_closed": 6,
+    "fail_closed": 7,
     "documented_fallback": 10,
-    "silent_fallback": 3,
-    "legitimate_empty": 20,
+    "silent_fallback": 1,
+    "legitimate_empty": 21,
     "undecided": 1
   },
   "sites": [
@@ -169,19 +169,8 @@
     },
     {
       "module": "geometry2d.py",
-      "function": "distance_sl",
-      "line": 107,
-      "exception_types": [
-        "ValueError"
-      ],
-      "returned_or_assigned": "float('nan')",
-      "classification": "silent_fallback",
-      "reason": "例外を値またはpassへ変換して呼出側から失敗を隠す"
-    },
-    {
-      "module": "geometry2d.py",
       "function": "intersection_lines",
-      "line": 142,
+      "line": 153,
       "exception_types": [
         "ValueError"
       ],
@@ -192,7 +181,7 @@
     {
       "module": "geometry2d.py",
       "function": "_cs_pts",
-      "line": 194,
+      "line": 205,
       "exception_types": [],
       "returned_or_assigned": "np.concatenate([np.asarray(c, float) for c in cs], 0) if cs else np.zeros((0, 2))",
       "classification": "legitimate_empty",
@@ -201,7 +190,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_cc_min",
-      "line": 203,
+      "line": 214,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -210,7 +199,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_cc",
-      "line": 212,
+      "line": 223,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -219,7 +208,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_contours_xld",
-      "line": 221,
+      "line": 232,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -227,19 +216,28 @@
     },
     {
       "module": "geometry2d.py",
-      "function": "distance_lc",
-      "line": 423,
+      "function": "_distance_lc_fragments",
+      "line": 447,
       "exception_types": [
-        "ValueError"
+        "TypeError, ValueError"
       ],
-      "returned_or_assigned": "float('nan'); values = [r1, c1, r2, c2]",
-      "classification": "silent_fallback",
-      "reason": "例外を値またはpassへ変換して呼出側から失敗を隠す"
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "geometry2d.py",
+      "function": "_distance_lc_fragments",
+      "line": 450,
+      "exception_types": [],
+      "returned_or_assigned": "[]",
+      "classification": "legitimate_empty",
+      "reason": "空入力を明示的に検査して空の値を返す経路"
     },
     {
       "module": "geometry2d.py",
       "function": "distance_lc",
-      "line": 439,
+      "line": 481,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -248,7 +246,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_lr",
-      "line": 458,
+      "line": 502,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -257,7 +255,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_sr",
-      "line": 467,
+      "line": 511,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -266,7 +264,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_cc_min_points",
-      "line": 476,
+      "line": 520,
       "exception_types": [],
       "returned_or_assigned": "{'distance': 0.0}",
       "classification": "legitimate_empty",

@@ -132,12 +132,33 @@ def test_cocircular_fits_each_input_once_plus_each_merge(monkeypatch):
         calls += 1
         return original(points)
 
+    def old_union(value, max_radius_diff=5.0):
+        """The 1.2.2 reference: input-order vstack, retained as an oracle."""
+        cs = [a.copy() for a in value["cs"]]
+        merged = True
+        while merged and len(cs) > 1:
+            merged = False
+            for i in range(len(cs)):
+                for j in range(i + 1, len(cs)):
+                    if len(cs[i]) < 3 or len(cs[j]) < 3:
+                        continue
+                    ci, ri = original(cs[i]); cj, rj = original(cs[j])
+                    if (abs(ri - rj) < max_radius_diff
+                            and np.linalg.norm(ci - cj) < max_radius_diff):
+                        cs[i] = np.vstack([cs[i], cs[j]])
+                        cs.pop(j); merged = True
+                        break
+                if merged:
+                    break
+        return cs
+
+    expected = old_union(contour, max_radius_diff=1)
     monkeypatch.setattr(C, "_fit_circle", counted)
     result = C.union_cocircular_contours_xld(contour, max_radius_diff=1)
     merges = len(arcs) - len(result["cs"])
     assert calls == len(arcs) + merges
-    assert len(result["cs"]) == 10
-    assert all(len(a) == 20 * 6 for a in result["cs"])
+    assert len(result["cs"]) == len(expected)
+    assert all(np.array_equal(a, b) for a, b in zip(result["cs"], expected))
 
 
 def test_amplitudes_batch_svd_once_and_matches_loop(monkeypatch):
