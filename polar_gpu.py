@@ -35,6 +35,7 @@ import math
 import numpy as np
 
 import lens_gpu as LG
+import optics
 from torch_lazy import F, torch
 
 __all__ = ["mueller_chain_apply", "polarized_bundle", "jones_to_mueller", "jones_element_batch", "mueller_element_batch", "chain",
@@ -357,9 +358,7 @@ def polarization_demosaic_batch(raw, layout=((90.0, 45.0), (135.0, 0.0)), device
         raise ValueError("polarization_demosaic_batch: height and width must be even, got %r" % (tuple(a.shape[-2:]),))
     if not bool(torch.isfinite(a).all()):
         raise ValueError("polarization_demosaic_batch: raw contains non-finite values")
-    lay = [[float(layout[r][c]) % 180.0 for c in range(2)] for r in range(2)]
-    if sorted(v for row in lay for v in row) != [0.0, 45.0, 90.0, 135.0]:
-        raise ValueError("polarization_demosaic_batch: layout must hold each of 0, 45, 90, 135 once, got %r" % (layout,))
+    lay = optics._validate_polarization_layout(layout, "polarization_demosaic_batch")
     pad = F.pad(a[:, None], (2, 2, 2, 2), mode="reflect")
     H, W = pad.shape[-2:]
     planes = torch.zeros((a.shape[0], 4, H, W), dtype=a.dtype, device=a.device)

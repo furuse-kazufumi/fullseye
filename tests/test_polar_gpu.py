@@ -144,6 +144,16 @@ def test_demosaic_matches_cpu_bit_for_bit_scale():
                                optics.polarization_demosaic(raw[0], lay), atol=1e-13)
 
 
+def test_demosaic_rejects_non_2x2_layouts_and_bad_angle_sets():
+    raw = np.zeros((4, 4), dtype=np.float64)
+    for bad in (((90, 45, 0), (135, 0, 90)), ((90, 45), (135, 0), 99),
+                ((0, 45), (90, 90)), ((0, 45), (90, 0))):
+        with pytest.raises(ValueError):
+            P.polarization_demosaic_batch(raw, bad)
+    got = P.polarization_demosaic_batch(raw, ((90, 45), (135, 0)))
+    assert tuple(got.shape) == (4, 4, 4)
+
+
 def test_photoelastic_images_match():
     d = np.random.default_rng(1).uniform(-6.0, 6.0, (20, 30))
     th = np.random.default_rng(2).uniform(0.0, 180.0, (20, 30))
