@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.4 — (未定)
 
 - MCP の sort 別名検索と英語問い合わせの `die` 言語判定を修正しました。
+- MCP の実行可能 op 限定検索で候補が空になったとき、成功や計画への遷移を返さないようにしました。
 
 ## 1.2.2 — 2026-12-05
 

@@ -168,3 +168,36 @@ def test_find_ops_executable_only_caps_retry_ops_at_the_op_rows(monkeypatch, cat
     structured = S.call_tool("fullseye_find_ops", {"query": "stereo distance", "limit": _TOTAL_LIMIT,
                                                    "executable_only": True}, cat, store)["structuredContent"]
     assert 0 < len(structured["retry_ops"]) <= expected_op_rows
+
+
+def test_find_ops_executable_only_fails_closed_when_filter_removes_every_candidate(monkeypatch, cat, store):
+    """走らない検索結果で空の返事を計画へ渡さない。A non-runnable hit must not lead an empty result into planning."""
+    import fullseye.opsearch as O
+    import fullseye.recipesearch as R
+
+    non_runnable = next(edge["op"] for edge in O._graph()["edges"]
+                         if not edge.get("verified_executable"))
+
+    def fake_search_ops(query, k=None, *, lang=None, **_kwargs):
+        return {"ok": True, "reason": "operators found", "query": query, "lang": lang,
+                "total": 1, "ops": [{"name": non_runnable, "in_sort": "image",
+                                      "out_sort": "image", "summary": "summary",
+                                      "score": 1.0, "next_call": "next"}],
+                "hint": "call fullseye_plan with the selected input/output sorts",
+                "n_ops_indexed": 1}
+
+    monkeypatch.setattr(O, "search_ops", fake_search_ops)
+    monkeypatch.setattr(R, "find_recipes", lambda *args, **kwargs: [])
+    structured = S.call_tool("fullseye_find_ops",
+                             {"query": "quicksort", "limit": 7, "executable_only": True},
+                             cat, store)["structuredContent"]
+
+    assert structured["ok"] is False
+    assert structured["reason"] == "no executable operator or recipe"
+    assert structured["next_tool"] == "fullseye_find_ops"
+    assert structured["total"] == 0
+    assert structured["raw_total"] == 1
+    assert structured["ops"] == []
+    assert structured["retry_ops"] == []
+    assert structured["recipes"] == []
+    assert structured["proposals"] == []
