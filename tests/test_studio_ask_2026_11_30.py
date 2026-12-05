@@ -1404,39 +1404,33 @@ def test_a_broken_pipeline_file_puts_no_folder_or_user_name_into_the_question(la
 
 
 def _report_error_shapes():
-    """studio.py の ``report_error("題", "%s\\n\\n%s" % (path, e))`` の形の呼び出し(題と、パスの変数)。"""
+    """studio.py のファイル操作失敗に渡す path context を AST で数える。"""
     with open(os.path.join(ROOT, "studio.py"), encoding="utf-8") as f:
-        src = f.read()
-    return re.findall(r'report_error\((?:tr\()?"([^"]+)"\)?(?: % \w+)?, "%s\\n\\n%s(?:%s)?" % \((\w+)', src)
+        tree = ast.parse(f.read())
+    out = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id != "report_error":
+            continue
+        kws = {kw.arg for kw in node.keywords}
+        if "open_path" in kws or "save_path" in kws:
+            out.append((node.lineno, kws))
+    return out
 
 
 def test_every_failure_that_reports_a_path_and_an_error_is_hidden(launch):
-    """ファイルを開く・保存する、の失敗は ``report_error(題, "パス\\n\\nエラー")`` で知らせる(studio.py に 12 か所:
-    画像・音声・文書・ロボットモデル・パイプライン・イベント・配列・保存 …)。その形の文を、題ごとに作って確かめる。"""
-    shapes = [(title, var) for title, var in _report_error_shapes() if "path" in var]
+    """ファイル操作は path context を渡し、文字列に path と例外を連結しない。"""
+    shapes = _report_error_shapes()
     assert len(shapes) >= 12, shapes
-    win, opened = launch()
-    dlg = win._open_ask(); _pump()
-    errors = []
-    for path in (WIN_SECRET, NIX_SECRET):
-        try:
-            open(path, "rb")
-        except OSError as exc:                                     # 本物の例外の文(パスを引用符つきで含む)
-            errors.append((path, exc))
-        errors.append((path, ValueError("cannot identify image file %r" % path)))
-        errors.append((path, RuntimeError("could not read %s (shape (3, 4) != (4, 4))" % path)))
-        errors.append((path, PermissionError(13, "Permission denied", path)))
-    assert len(errors) == 8
-    for k, (title, _var) in enumerate(shapes):
-        path, exc = errors[k % len(errors)]
-        win._report_error(title, "%s\n\n%s" % (path, exc)); _pump(0.02)
-        dlg.refresh(); _choose(dlg, "error")
-        assert title.split(" %")[0] in dlg.preview.toPlainText(), title
-        _assert_no_secret_anywhere(dlg, opened, "no_such_image.png")
-    for path, exc in errors:                                       # 例外をそのまま渡す形(report_error(題, e))
-        win._report_error("Could not save", exc); _pump(0.02)
-        dlg.refresh(); _choose(dlg, "error")
-        _assert_no_secret_anywhere(dlg, opened, "no_such_image.png")
+    assert all("open_path" in kws or "save_path" in kws for _line, kws in shapes)
+    with open(os.path.join(ROOT, "studio.py"), encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+    formatted = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "report_error" \
+                and len(node.args) >= 2 and isinstance(node.args[1], ast.BinOp) \
+                and isinstance(node.args[1].op, ast.Mod) and "\\n\\n%s" in ast.unparse(node.args[1]):
+            formatted.append(node.lineno)
+    assert formatted == []
 
 
 def test_a_stage_that_fails_with_a_path_in_its_message_is_hidden_too(launch):

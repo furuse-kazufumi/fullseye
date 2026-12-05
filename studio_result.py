@@ -360,7 +360,8 @@ def _read_confirmed_input(ref, base_dir):
             data = fh.read()
     except OSError as exc:
         return {"status": "missing", "path": None, "given": given,
-                "message": "input could not be read after confirmation: %s (%s)" % (given, exc)}
+                "message": "input could not be read after confirmation: %s" % given,
+                "error": exc}
     digest = hashlib.sha256(data).hexdigest()
     if digest == ref.get("sha256"):
         return {"status": "ok", "path": path, "given": given, "data": data, "message": ""}

@@ -4431,6 +4431,15 @@
   "Discard changes?": {"ja": "変更を破棄しますか?"},
   "'%s' has unsaved changes — close anyway?": {"ja": "「%s」に保存していない変更があります。閉じますか?"},
   "‘%s’ takes '%s', not '%s' (the output of stage %d, %s) — it was not added. Click its row to add it anyway.": {"ja": "‘%s’ は '%s' を受けます。前の段の出力は '%s'(段 %d、%s)なので、入れませんでした。それでも入れる時は、その行をクリックして選んでください。"},
-  "On: operators whose input type does not match the output of the stage before the insertion point are hidden (they would be refused before running). Nothing is converted. Off: list every operator.": {"ja": "オン: 入力の型が、挿入位置の前の段の出力と合わない op を隠します(入れても実行の前に断られる op です)。型の変換はしません。オフ: すべての op を並べます。"}
+  "On: operators whose input type does not match the output of the stage before the insertion point are hidden (they would be refused before running). Nothing is converted. Off: list every operator.": {"ja": "オン: 入力の型が、挿入位置の前の段の出力と合わない op を隠します(入れても実行の前に断られる op です)。型の変換はしません。オフ: すべての op を並べます。"},
+  "Clear": {"ja": "消す"},
+  "Clear the Problems list": {"ja": "Problems の一覧を消す"},
+  "The saved input file %s is not loaded yet. Choose how Studio should continue.": {"ja": "保存された入力画像 %s はまだ読み込まれていません。Studio の続け方を選んでください。"},
+  "The original image %s was not found. Choose another image… or use the current image.": {"ja": "元の画像 %s が見つかりません。「別の画像を選ぶ…」か「現在の画像を使う」を選んでください"},
+  "loaded %s — a colour file, read as greyscale (the pipeline works on one channel)": {"ja": "%s を読み込みました — カラーのファイルをグレースケールとして読みました(処理手順は 1 チャンネルで動きます)"},
+  "%s: values [%.4g, %.4g] mapped to [0, 1]": {"ja": "%s: 値 [%.4g, %.4g] を [0, 1] に写しました"},
+  "loaded %s — NaN/Inf %d pixels were set to 0": {"ja": "%s を読み込みました — NaN/Inf の %d 画素を 0 にしました"},
+  "Not run: interpreter not found": {"ja": "実行しません: interpreter が見つかりません"},
+  "Tools ▸ System settings ▸ Python Editor interpreter: fix it or leave it empty": {"ja": "ツール ▸ システムの設定 ▸ Python Editor interpreter を直すか空にしてください"}
  }
 }

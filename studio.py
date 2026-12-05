@@ -9469,7 +9469,11 @@ def build_window(model=None, start_mode="pipeline"):
     for _b in (b_reset, b_step, b_runall):
         erow.addWidget(_b)
     play.addLayout(erow)
-    problems_label = QtWidgets.QLabel("Problems"); problems_label.setProperty("muted", True)
+    problems_label = QtWidgets.QLabel(tr("Problems")); problems_label.setProperty("muted", True)
+    clear_problems_button = QtWidgets.QPushButton(tr("Clear")); clear_problems_button.setObjectName("clear_problems")
+    clear_problems_button.setToolTip(tr("Clear the Problems list"))
+    problems_header = QtWidgets.QHBoxLayout()
+    problems_header.addWidget(problems_label); problems_header.addStretch(1); problems_header.addWidget(clear_problems_button)
     input_confirm_bar = QtWidgets.QFrame(); input_confirm_bar.setObjectName("input_confirm_bar")
     input_confirm_layout = QtWidgets.QVBoxLayout(input_confirm_bar)
     input_confirm_layout.setContentsMargins(4, 4, 4, 4); input_confirm_layout.setSpacing(3)
@@ -9494,7 +9498,7 @@ def build_window(model=None, start_mode="pipeline"):
         input_confirm_buttons[_key] = _button
     input_confirm_buttons["adopt"].hide()
     input_confirm_bar.hide()
-    play.addWidget(problems_label); play.addWidget(input_confirm_bar); play.addWidget(problems_list)
+    play.addLayout(problems_header); play.addWidget(input_confirm_bar); play.addWidget(problems_list)
     mv.addWidget(_group(QtWidgets, "PIPELINE", play), 1)
 
     stage_detail = QtWidgets.QLabel("select a stage to tune its knobs")
@@ -10475,7 +10479,7 @@ def build_window(model=None, start_mode="pipeline"):
     win._set_title = _set_title
 
     def report_error(title, text, *, op_name=None, stage_index=None, inputs=None,
-                     show_modal=True, open_path=None):
+                     show_modal=True, open_path=None, save_path=None, file_kind="image"):
         """Surface a recoverable failure: status bar + a modal via ERROR_HOOK.
 
         Also appended to ``state['errors']`` so a headless test can assert on it
@@ -10483,13 +10487,16 @@ def build_window(model=None, start_mode="pipeline"):
         state["errors"].append((title, str(text)))
         exc = text if isinstance(text, BaseException) else RuntimeError(str(text))
         info = studio_errors.explain_failure(
-            exc, op_name=op_name, stage_index=stage_index, inputs=inputs, open_path=open_path)
+            exc, op_name=op_name, stage_index=stage_index, inputs=inputs, open_path=open_path,
+            save_path=save_path, file_kind=file_kind)
         info["_traceback"] = ("".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
                               if isinstance(text, BaseException) else str(text))
         info["_source_title"] = title
         state["structured_errors"].append(info)
         _note_reported_failure(info)
-        flash(studio_errors.localize(info["title"], _UI_LANG.get("code", "en")))
+        shown_title = (title if info.get("class") in ("generic", "unwritable_file") or open_path or save_path
+                       else studio_errors.localize(info["title"], _UI_LANG.get("code", "en")))
+        flash(tr(shown_title))
         try:
             refresh_problems(model.cached_step_states())
         except NameError:                         # only possible during early window construction
@@ -10508,6 +10515,20 @@ def build_window(model=None, start_mode="pipeline"):
         Problems 欄の行(structured_errors)は別で、消えない。"""
         info["_seq"], info["_line"] = _next_error_seq(), line
         state["ask_failure"], state["ask_failure_input"] = info, model.image
+
+    def _remove_structured_errors(predicate):
+        """Remove stale Problems rows matching *predicate* without touching Ask's last failure."""
+        rows = state.get("structured_errors") or []
+        state["structured_errors"] = [info for info in rows if not predicate(info)]
+
+    def _clear_input_file_errors():
+        """A successfully opened input resolves prior unreadable-file rows."""
+        _remove_structured_errors(lambda info: info.get("class") == "unreadable_file")
+
+    def _clear_stage_errors(stage_index):
+        """A successful stage clears only its old runtime Problems rows."""
+        _remove_structured_errors(
+            lambda info: info.get("place", {}).get("stage") == stage_index)
 
     def _forget_reported_failure():
         """新しい実行を始めた・ファイルを開けた / 保存できた・入力を差し替えた: それより前に知らせた失敗は、もう
@@ -10744,10 +10765,13 @@ def build_window(model=None, start_mode="pipeline"):
             problems_list.addItem(it)
         pending_input = state.get("input_pending")
         held_input = pending_input.get("held") if pending_input else None
+        saved_name = (os.path.basename(str((pending_input or {}).get("ref", {}).get("path", "")))
+                      if pending_input else "")
         pending_text = (tr("This image differs from the one saved with the pipeline") if held_input else
-                        tr("The saved input is not loaded yet. Choose how Studio should continue."))
+                        tr("The saved input file %s is not loaded yet. Choose how Studio should continue.") % saved_name)
         input_confirm_label.setText(pending_text)
         input_confirm_bar.setVisible(bool(pending_input))
+        input_confirm_buttons["read"].setEnabled(bool(pending_input and not (pending_input or {}).get("read_failed")))
         input_confirm_buttons["adopt"].setVisible(bool(held_input))
         if pending_input:
             it = QtWidgets.QListWidgetItem(pending_text)
@@ -10851,6 +10875,14 @@ def build_window(model=None, start_mode="pipeline"):
             hint.setForeground(QtGui.QColor(_C("muted")))
             hint.setData(QtCore.Qt.UserRole, -1)
             problems_list.addItem(hint)
+
+    def clear_problems():
+        """Forget the visible structured failure rows; keep Ask's separate last-failure note."""
+        state["structured_errors"] = []
+        refresh_problems(model.cached_step_states())
+
+    clear_problems_button.clicked.connect(lambda _=False: clear_problems())
+    win._clear_problems = clear_problems
 
     def _run_problem_action(kind, action, info):
         idx = info.get("place", {}).get("stage")
@@ -10960,6 +10992,7 @@ def build_window(model=None, start_mode="pipeline"):
             run_ctl.quiescing_generations.discard(gen)
             return
         model._apply_worker_result(snap, i, value, ms)
+        _clear_stage_errors(i)
         run_completed[gen] = i + 1
         run_progress.setValue(i + 1)
 
@@ -12804,6 +12837,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             report_error("Could not open image", e, open_path=path); return False
         model.set_image(arr)
+        _clear_input_file_errors()
         state["image_path"] = os.path.abspath(path)
         state["input_sample"] = None
         model.input_path = state["image_path"]        # snapshots (A / B) compare the input by file
@@ -12820,6 +12854,7 @@ def build_window(model=None, start_mode="pipeline"):
         else:
             flash(tr("loaded %s") % os.path.basename(path))
         show_result()
+        refresh_problems(model.cached_step_states())
         return True
 
     _load_image_path = studio_panels.brand_wrap(       # the corner says what is being opened (2026-11-13)
@@ -12850,7 +12885,7 @@ def build_window(model=None, start_mode="pipeline"):
             import sample_images
             model.set_image(sample_images.load(name))
         except Exception as e:
-            report_error("Could not load sample image", "%s\n\n%s" % (name, e)); return
+            report_error("Could not load sample image", e); return
         state["image_path"] = None; state["input_notes"] = []
         state["input_sample"] = name
         model.input_path = None
@@ -12916,7 +12951,7 @@ def build_window(model=None, start_mode="pipeline"):
             atomic_write(path, lambda temporary: imgio.save(temporary, arr),
                          suffix=os.path.splitext(path)[1] or ".tmp")
         except Exception as e:
-            report_error("Could not save %s" % what, "%s\n\n%s" % (path, e)); return
+            report_error("Could not save %s" % what, e, save_path=path, file_kind="result"); return
         # Ctrl+S saves a PNG of the RESULT; the dirty '*' tracks the PIPELINE. If the
         # pipeline has unsaved edits, say which key saves it so the star isn't a mystery.
         if state.get("dirty") and model.stages:
@@ -13040,7 +13075,7 @@ def build_window(model=None, start_mode="pipeline"):
                         handle.write(_script())
                 atomic_write(path, write, suffix=".py")
             except Exception as e:
-                report_error("Could not save Python", "%s\n\n%s" % (path, e)); return
+                report_error("Could not save Python", e, save_path=path, file_kind="python"); return
             flash("saved " + os.path.basename(path))
         b_copy.clicked.connect(_copy_export); b_savepy.clicked.connect(_save_py)
         dlg.setModal(False); win._export_dlg = dlg    # non-modal: keep working while it is open
@@ -14031,7 +14066,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             hint = ("" if path.lower().endswith(".wav") else
                     "\n\nWAV 以外(mp3 / flac / ogg …)は soundfile が要る: pip install soundfile")
-            report_error("Could not open audio", "%s\n\n%s%s" % (path, e, hint)); return None
+            report_error("Could not open audio", e, open_path=path, file_kind="audio"); return None
         dlg = QtWidgets.QDialog(win); tag_dialog(dlg, "reference"); dlg.setModal(False)
         dlg.setWindowTitle("Audio — %s" % os.path.basename(path))
         lay = QtWidgets.QVBoxLayout(dlg)
@@ -14140,7 +14175,7 @@ def build_window(model=None, start_mode="pipeline"):
                 dlg._browser = tb
         except Exception as e:
             dlg.deleteLater()
-            report_error("Could not open document", "%s\n\n%s" % (path, e)); return None
+            report_error("Could not open document", e, open_path=path, file_kind="document"); return None
         dlg.resize(820, 640)
         win._localize(dlg)
         dlg.show()
@@ -14229,7 +14264,7 @@ def build_window(model=None, start_mode="pipeline"):
             try:
                 a = _load(path)
             except Exception as e:
-                report_error("Image Viewer", "%s\n\n%s" % (path, e)); return
+                report_error("Image Viewer", e, open_path=path, file_kind="image"); return
             st["cur"] = path
             view.set_pixmap(QtGui.QPixmap.fromImage(_qimage(a)))
             view.fit()
@@ -14509,6 +14544,15 @@ def build_window(model=None, start_mode="pipeline"):
                 if _pm is None or not _pm.confirm_file_program(text, ed._path or getattr(ed, "_origin", None)):
                     status.setText(tr("Not run: the program was not confirmed")); return
                 ed._confirmed = True
+            # Check the configured interpreter before changing the editor to a running state.
+            # A removed venv is a settings problem, not a process that has started.
+            interp = str(_settings()
+                         .value("pyedit/interpreter", "") or "").strip()
+            if interp and not os.path.isfile(interp):
+                status.setText(tr("Not run: interpreter not found") + " — " +
+                               tr("Tools ▸ System settings ▸ Python Editor interpreter: fix it or leave it empty"))
+                flash(status.text())
+                return
             # ★2026-11-13(第 2 回レビュー R4): **走らせるのは常に画面の文面**(一時の写し)。以前は、未編集のタブは
             #   ディスクのファイルを走らせていたので、開いた後でファイルが書き換わると、確認の窓に出した文面と違う物が
             #   走り、確認した後の書き換えは聞かずに走った。元のファイルの場所は PYTHONPATH に足す(隣の .py を import できる)。
@@ -14564,15 +14608,6 @@ def build_window(model=None, start_mode="pipeline"):
                     except OSError:
                         pass
             proc.readyRead.connect(on_out); proc.finished.connect(on_done)
-            # System settings can point Run at another interpreter (venv etc.);
-            # a broken path is refused up-front (fail-closed) instead of a cryptic
-            # QProcess failure.
-            interp = str(_settings()
-                         .value("pyedit/interpreter", "") or "").strip()
-            if interp and not os.path.isfile(interp):
-                report_error("run", "configured interpreter not found: %s" % interp)
-                dlg._proc = None; b_run.setEnabled(True); b_stop.setEnabled(False)
-                return
             dlg._proc = proc; b_run.setEnabled(False); b_stop.setEnabled(True)
             proc.start(interp or sys.executable, [script])
 
@@ -15198,8 +15233,11 @@ def build_window(model=None, start_mode="pipeline"):
         (entry coercion on the first stage, canonical-name resolution, feature ->
         float), so the timed run IS the displayed pipeline. KeyError for an unknown op."""
         if 0 <= i < len(model.stages) and _is_bypassed(model.stages[i]):
-            return v                                  # switched off: the value passes through
-        return api.run_pipeline(v, [(name, a, b)], coerce=(i == 0))
+            result = v                                  # switched off: the value passes through
+        else:
+            result = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0))
+        _clear_stage_errors(i)
+        return result
 
     def sync_program(force=False):
         # Never clobber what the user is typing OR unapplied edits (Codex #9): the
@@ -16421,7 +16459,7 @@ def build_window(model=None, start_mode="pipeline"):
         try:
             src = sim_source.MuJoCo(mujoco.MjModel.from_xml_path(str(model_path)))
         except Exception as e:
-            report_error("Could not open robot model", "%s\n\n%s" % (model_path, e)); return None
+            report_error("Could not open robot model", e, open_path=model_path, file_kind="model"); return None
         if Q.ndim != 2 or Q.shape[1] != src._m.nq:
             report_error("qpos does not fit the model", "%s: qpos %s, model nq = %d"
                          % (os.path.basename(str(model_path)), Q.shape, src._m.nq)); return None
@@ -17951,7 +17989,7 @@ def build_window(model=None, start_mode="pipeline"):
         try:
             arr = imgio.load(path)
         except Exception as e:
-            report_error("Could not open frame B", "%s\n\n%s" % (path, e)); return
+            report_error("Could not open frame B", e, open_path=path, file_kind="image"); return
         pmodel.set_frame_b(arr)
         flash("frame B loaded: " + os.path.basename(path))
 
@@ -17991,7 +18029,7 @@ def build_window(model=None, start_mode="pipeline"):
             model.input_path = state.get("image_path")          # saved as "input" (path as given + sha256)
             _atomic_write_text(path, json.dumps(model.to_dict(), indent=2))   # never a half file
         except Exception as e:                                # permission / bad path / full disk
-            report_error("Could not save pipeline", "%s\n\n%s" % (path, e)); return
+            report_error("Could not save pipeline", e, save_path=path, file_kind="pipeline"); return
         state["dirty"] = False                                # now matches a file on disk
         state["sample_stages"] = None                         # 以後の基準はファイル(見本の形に戻しても未保存)
         state["pipe_path"] = os.path.abspath(path)
@@ -18000,7 +18038,9 @@ def build_window(model=None, start_mode="pipeline"):
 
     def _pending_notice():
         """確認待ちの結果を誤認させない表示文。Notice that prevents pending input/result confusion."""
-        return tr("The saved input is not loaded yet. Choose how Studio should continue.")
+        pending = state.get("input_pending") or {}
+        name = os.path.basename(str(pending.get("ref", {}).get("path", "")))
+        return tr("The saved input file %s is not loaded yet. Choose how Studio should continue.") % name
 
     def _decode_confirmed_input(held):
         """保持済みの同じバイト列を復号する。Decode the same bytes already held after confirmation."""
@@ -18048,9 +18088,15 @@ def build_window(model=None, start_mode="pipeline"):
             return False
         result = _read_confirmed_input(pending["ref"], pending["base_dir"])
         if result.get("data") is None:
-            state["input_notes"] = [result["message"]]
-            view.set_notice(_pending_notice() + "\n" + result["message"])
-            _refresh_problems_only(); flash(result["message"])
+            if isinstance(result.get("error"), FileNotFoundError) or result.get("status") == "missing":
+                name = os.path.basename(str(pending.get("ref", {}).get("path", "")))
+                message = tr("The original image %s was not found. Choose another image… or use the current image.") % name
+                pending["read_failed"] = True
+            else:
+                message = result["message"]
+            state["input_notes"] = [message]
+            view.set_notice(_pending_notice() + "\n" + message)
+            _refresh_problems_only(); flash(message)
             return False
         held = {"data": result["data"], "sha256": hashlib.sha256(result["data"]).hexdigest(),
                 "path": result["path"]}
@@ -18128,7 +18174,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             # load_dict validates into a temporary list before assigning, so the
             # pipeline currently on screen survives a bad file untouched.
-            report_error("Could not open pipeline", "%s\n\n%s" % (path, e)); return
+            report_error("Could not open pipeline", e, open_path=path, file_kind="pipeline"); return
         state["pipe_path"] = os.path.abspath(path)
         state["dirty"] = False                            # freshly loaded == matches the file
         state["sample_stages"] = None                     # 基準はファイル
@@ -18156,7 +18202,7 @@ def build_window(model=None, start_mode="pipeline"):
             elif res["status"] == "needs_confirmation":
                 state["input_pending"] = {
                     "given": res["given"], "reason": res["reason"],
-                    "base_dir": base_dir, "ref": dict(model.input_ref),
+                    "base_dir": base_dir, "ref": dict(model.input_ref), "read_failed": False,
                 }
                 state["input_notes"] = [res["message"]]
             else:
@@ -18208,7 +18254,7 @@ def build_window(model=None, start_mode="pipeline"):
         try:
             text, cut = studio_project.read_text_limited(path)
         except OSError as e:
-            report_error("Could not open file", "%s\n\n%s" % (path, e)); return None
+            report_error("Could not open file", e, open_path=path, file_kind="params"); return None
         title = os.path.basename(path) + " (" + tr("read-only") + ")"
         sub_ = open_code_window(title, text + ("\n\n... " + tr("(cut: the file is larger than 1 MB)") if cut else ""),
                                 source_path=os.path.abspath(path))
@@ -18346,7 +18392,7 @@ def build_window(model=None, start_mode="pipeline"):
             ev = motionio.read_events(path)
             fr = motionio.events_to_frames(ev, 48)
         except Exception as e:
-            report_error("Could not open events", "%s\n\n%s" % (path, e)); return None
+            report_error("Could not open events", e, open_path=path, file_kind="events"); return None
         m = float(np.abs(fr).max()) or 1.0
         flash("events %s: %s events, %d×%d, columns %s%s" % (
             os.path.basename(path), f"{ev['x'].size:,}", ev["shape"][1], ev["shape"][0], ev["columns"],
@@ -18358,17 +18404,30 @@ def build_window(model=None, start_mode="pipeline"):
         try:
             a = np.asarray(np.load(path, allow_pickle=False), np.float64)
         except Exception as e:
-            report_error("Could not open array", "%s\n\n%s" % (path, e)); return False
+            report_error("Could not open array", e, open_path=path, file_kind="array"); return False
+        notices = []
         if a.ndim == 3:
             a = a[..., :3].mean(axis=2)
-        lo, hi = float(np.nanmin(a)), float(np.nanmax(a))
+            notices.append(tr("loaded %s — a colour file, read as greyscale (the pipeline works on one channel)")
+                           % os.path.basename(path))
+        finite = a[np.isfinite(a)]
+        lo = float(finite.min()) if finite.size else 0.0
+        hi = float(finite.max()) if finite.size else 0.0
         if lo < 0.0 or hi > 1.0:
             a = (a - lo) / (hi - lo) if hi > lo else np.zeros_like(a)
-            flash("%s: values [%.4g, %.4g] mapped to [0, 1]" % (os.path.basename(path), lo, hi))
-        model.set_image(np.nan_to_num(a))
+            notices.append(tr("%s: values [%.4g, %.4g] mapped to [0, 1]") % (os.path.basename(path), lo, hi))
+        nonfinite = int((~np.isfinite(a)).sum())
+        if nonfinite:
+            a = np.nan_to_num(a)
+            notices.append(tr("loaded %s — NaN/Inf %d pixels were set to 0") % (os.path.basename(path), nonfinite))
+        if not notices:
+            notices.append(tr("loaded %s") % os.path.basename(path))
+        flash(" · ".join(notices))
+        model.set_image(a)
+        _clear_input_file_errors()
         state["image_path"] = os.path.abspath(path); state["fit_next"] = True
         state["input_sample"] = None
-        _set_title(); show_result()
+        _set_title(); show_result(); refresh_problems(model.cached_step_states())
         return True
     win.drop_handler = _handle_drop
 
