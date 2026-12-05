@@ -263,7 +263,7 @@ Studio の既定」という意味で、Visual Studio のキーを全部写し�
 | `editops_howto` | 矩形選択の使い方… | 窓全体 | — | — |
 | `help_here` | ここのヘルプ ★ | 窓全体 | `F1` | `Ctrl+F1` |
 | `op_reference` | op リファレンス… | 窓全体 | `Shift+F1` | `Shift+F1` |
-| `quick_guide` | クイックガイド (en/ja/zh) | 窓全体 | `Shift+F2` | `Shift+F2` |
+| `quick_guide` | クイックガイド | 窓全体 | `Shift+F2` | `Shift+F2` |
 | `shortcuts` | キーボードショートカット ★ | 窓全体 | `Ctrl+F1` | `Ctrl+K, Ctrl+R` |
 | `ask_ai` | AI に聞く… | 窓全体 | — | — |
 | `about` | Fullseye Studio について | 窓全体 | — | — |

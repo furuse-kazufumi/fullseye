@@ -6702,6 +6702,33 @@ def _load_i18n():
 
 LANGUAGES, TOOLTIPS_I18N, HELP_I18N, STRINGS_I18N = _load_i18n()
 
+
+def _translation_percentages():
+    """Return measured non-English translation coverage from the two i18n ledgers.
+
+    The ``strings`` and ``pending_translation`` sections are the source ledgers;
+    a non-empty language value counts as translated. English is the source
+    language and is intentionally absent from the returned rates.
+    """
+    try:
+        with open(os.path.join(_ASSETS, "i18n.json"), encoding="utf-8") as f:
+            data = _loads_limited(f.read(), label="Studio translation JSON")
+    except Exception:
+        return {}
+    rows = dict(data.get("strings", {}) or {})
+    for key, row in (data.get("pending_translation", {}) or {}).items():
+        if key != "_note" and isinstance(row, dict):
+            rows.setdefault(key, row)
+    total = len(rows)
+    if not total:
+        return {}
+    return {code: round(100 * sum(bool(row.get(code)) for row in rows.values()
+                                   if isinstance(row, dict)) / total)
+            for code in (data.get("languages", {}) or {}) if code != "en"}
+
+
+LANGUAGE_TRANSLATION_PERCENT = _translation_percentages()
+
 #: Work-mode / panel names in English (the source text).  Japanese for the same ids is
 #: ``studio_layout.MODES[..].label`` / ``PANELS[..]["name"]`` -- a test keeps the i18n rows equal to them.
 WORK_MODE_EN = {"build": "Build pipeline", "compare": "Compare results",
@@ -8830,7 +8857,7 @@ def build_window(model=None, start_mode="pipeline"):
     lang_menu = _menu(menu_tools, "Language / 言語 / 语言", "language")  # UI/help language = a preference, not Help
     m = _menu(mb, "&Help", "help")
     m.addAction(act_op_help); m.addAction(act_samples); m.addSeparator()
-    act_guide = _act("Quick guide (en/ja/zh)", "Shift+F2", "A short guide in the selected language")
+    act_guide = _act("Quick guide", "Shift+F2", "A short guide in the selected language")
     m.addAction(act_guide)
     act_first_steps = _act("First steps", None, "Show the three first steps over the image again")
     m.addAction(act_first_steps)
@@ -10300,8 +10327,9 @@ def build_window(model=None, start_mode="pipeline"):
         win._graphics_windows.append(sub)
 
     gsub = mdi.addSubWindow(image_panel)
-    gsub.setWindowTitle("Graphics 1")
+    gsub.setWindowTitle(tr("Graphics %d") % 1)
     gsub.setObjectName("graphics_sub_1")
+    gsub._fs_auto_title = True
     _track_graphics_window(gsub, resident=True)
 
     # The primary graphics sub-window is the HDevelop-style *resident* window: it
@@ -10359,7 +10387,8 @@ def build_window(model=None, start_mode="pipeline"):
                 pass
         sub = mdi.addSubWindow(gv)
         sub._fs_handle = h
-        sub.setWindowTitle(title or ("Graphics %d" % h))
+        sub._fs_auto_title = title is None
+        sub.setWindowTitle(title or (tr("Graphics %d") % h))
         sub.resize(440, 360)
         sub.show()
         studio_panels.adopt_image_strip(win, gv, "graphics_%d" % h)   # its strip turns / scrolls like every panel's
@@ -16081,7 +16110,7 @@ def build_window(model=None, start_mode="pipeline"):
             else:
                 v = view if target == "main" else _current_view()
                 v.set_pixmap(pm); v.fit(); v.set_data(val)
-                where = "Graphics %d" % (_current_handle() if target == "current" else 1)
+                where = tr("Graphics %d") % (_current_handle() if target == "current" else 1)
                 flash(tr("displayed %s in %s") % (vtitle, where))
         else:
             flash(tr("variable is not iconic — see the inspector"))
@@ -19044,7 +19073,7 @@ def build_window(model=None, start_mode="pipeline"):
             sub = mdi.addSubWindow(inner)
             win._gfx_handle_seq += 1
             sub._fs_handle = win._gfx_handle_seq        # a reattached window gets a fresh handle
-            sub.setWindowTitle(title or ("Graphics %d" % sub._fs_handle))
+            sub.setWindowTitle(title or (tr("Graphics %d") % sub._fs_handle))
             sub.resize(440, 360); sub.show()
             _track_graphics_window(sub, view=inner)
             win._flash and win._flash("reattached %s to the workspace" % (title or "graphics"))
@@ -19417,6 +19446,22 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as exc:                             # noqa: BLE001 -- 表示の再構築が窓を壊さない
             _log_soft_failure("could not rebuild translated texts after a language switch", exc)
 
+    def _language_menu_label(code):
+        label = LANGUAGES.get(code, HELP_LANG_NAMES.get(code, code))
+        percent = LANGUAGE_TRANSLATION_PERCENT.get(code)
+        if code not in ("en", "ja") and percent is not None and percent < 100:
+            label = "%s (%s)" % (label, tr("Partial translation %d%%") % percent)
+        return label
+
+    def _refresh_language_labels():
+        for code, action in win._lang_actions.items():
+            action.setText(_language_menu_label(code))
+
+    def _refresh_graphics_titles():
+        for sub in win._graphics_windows:
+            if getattr(sub, "_fs_auto_title", False):
+                sub.setWindowTitle(tr("Graphics %d") % sub._fs_handle)
+
     def apply_language(lang):
         # 受け付ける言語は i18n.json の 'languages' が決める —— ここに固定の許可リストを
         # 置いていたあいだ、メニューには出るのに選ぶと英語に戻る言語があった(表に足す
@@ -19431,6 +19476,8 @@ def build_window(model=None, start_mode="pipeline"):
             pass
         _apply_tooltips()
         _apply_labels()
+        _refresh_language_labels()
+        _refresh_graphics_titles()
         _update_current_indicator()
         _relocalize_dynamic()
         _sync_panel_search_names()
@@ -19504,7 +19551,7 @@ def build_window(model=None, start_mode="pipeline"):
     # no code change. English is always present as the base.
     _lang_group = QtGui.QActionGroup(win); _lang_group.setExclusive(True)
     for _code, _label in LANGUAGES.items():
-        _a = QtGui.QAction(_label, win); _a.setCheckable(True); _lang_group.addAction(_a)
+        _a = QtGui.QAction(_language_menu_label(_code), win); _a.setCheckable(True); _lang_group.addAction(_a)
         lang_menu.addAction(_a); win._lang_actions[_code] = _a
         _a.triggered.connect(lambda _checked=False, c=_code: apply_language(c))
     win._lang_actions.get("en") and win._lang_actions["en"].setChecked(True)

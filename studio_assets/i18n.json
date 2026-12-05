@@ -217,7 +217,7 @@
    "hi": "सिंक ← मौजूदा pipeline से कोड फिर बनाएँ"
   },
   "Display the selected variable in a NEW graphics window": {
-   "ja": "選んだ変数を新しいグラフィックス窓に表示",
+   "ja": "選んだ変数を新しいグラフィクス窓に表示",
    "zh": "在新的图形窗口中显示所选变量",
    "tw": "在新的圖形視窗中顯示所選變數",
    "ko": "선택한 변수를 새 그래픽 창에 표시",
@@ -225,7 +225,7 @@
    "hi": "चुने गए variable को नई graphics window में दिखाएँ"
   },
   "Display the selected variable in the CURRENT graphics window (double-clicking the variable does the same)": {
-   "ja": "選んだ変数を今のグラフィックス窓に表示(変数をダブルクリックしても同じ)",
+   "ja": "選んだ変数を今のグラフィクス窓に表示(変数をダブルクリックしても同じ)",
    "zh": "在当前图形窗口中显示所选变量(双击变量效果相同)",
    "tw": "在目前的圖形視窗中顯示所選變數(按兩下變數效果相同)",
    "ko": "선택한 변수를 현재 그래픽 창에 표시(변수를 더블클릭해도 같음)",
@@ -289,7 +289,7 @@
    "hi": "किसी operator को pipeline में डालने के लिए उस पर double-click करें"
   },
   "The selected operator's input→output sorts, HALCON alias and knob roles": {
-   "ja": "選択中 op の入力→出力の型・HALCON 別名・ノブの意味",
+   "ja": "選択中 op の入力→出力の型・HALCON 別名・つまみの意味",
    "zh": "所选算子的输入→输出类别、HALCON 别名与旋钮含义",
    "tw": "所選運算子的輸入→輸出類別、HALCON 別名與旋鈕含義",
    "ko": "선택한 연산자의 입력→출력 종류, HALCON 별칭, 노브의 역할",
@@ -361,7 +361,7 @@
    "hi": "अंतिम परिणाम दिखाएँ (Ctrl+Enter)"
   },
   "Knob a (0..1) — meaning depends on the selected op": {
-   "ja": "ノブ a (0..1) — 意味は選択中 op に依存",
+   "ja": "つまみ a (0..1) — 意味は選択中 op に依存",
    "zh": "旋钮 a (0..1) —— 含义取决于所选算子",
    "tw": "旋鈕 a (0..1) —— 含義取決於所選運算子",
    "ko": "노브 a (0..1) —— 의미는 선택한 연산자에 따라 다름",
@@ -369,7 +369,7 @@
    "hi": "Knob a (0..1) — इसका अर्थ चुने गए op पर निर्भर है"
   },
   "Knob b (0..1) — meaning depends on the selected op": {
-   "ja": "ノブ b (0..1) — 意味は選択中 op に依存",
+   "ja": "つまみ b (0..1) — 意味は選択中 op に依存",
    "zh": "旋钮 b (0..1) —— 含义取决于所选算子",
    "tw": "旋鈕 b (0..1) —— 含義取決於所選運算子",
    "ko": "노브 b (0..1) —— 의미는 선택한 연산자에 따라 다름",
@@ -538,15 +538,21 @@
   }
  },
  "guide": {
-  "en": "Fullseye Studio — quick guide\n\n• Operators panel: pick an op, read its signature + HTML help, Insert into the pipeline.\n• Program (code) panel: edit the pipeline as text, autocomplete as you type,\n  click the gutter for breakpoints, Run (timed) shows each line's ms.\n• Variables & Objects: every stage's output; display any of them in a graphics window.\n• Windows menu: show/float every panel, open several graphics windows,\n  or 'Float all panels' for multi-monitor work.\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D files (PLY / STL / PCD / OBJ in ASCII or binary,\n  3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG\n  and audio each open in the right window. Help ▸ Files you can open lists every type.\n• The window position, panel layout and language are remembered between sessions.",
-  "ja": "Fullseye Studio — クイックガイド\n\n• Operators パネル: op を選び署名と HTML ヘルプを読み、Insert でパイプラインへ。\n• Program(コード)パネル: パイプラインをテキスト編集、入力で自動補完、\n  行番号左でブレークポイント、Run(計時)で各行の ms を表示。\n• Variables & Objects: 各ステージの出力。任意の変数をグラフィクス窓に表示。\n• Windows メニュー: 各パネルの表示/フロート、複数グラフィクス窓、\n  「Float all panels」で複数モニタ作業。\n• ドラッグ・アンド・ドロップ: 画像・.py・パイプライン(.json)・3-D(PLY / STL / PCD / OBJ の ASCII とバイナリ、\n  3DGS の .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、ボリューム)・動画・イベントカメラ・Markdown / SVG・\n  音声を、それぞれ合う窓で開きます。全種類は Help ▸ 開けるファイル。\n• ウィンドウ位置・パネル配置・言語はセッション間で記憶されます。",
-  "zh": "Fullseye Studio — 快速指南\n\n• 算子面板:选择算子,查看其签名与 HTML 帮助,点击 Insert 加入流水线。\n• 程序(代码)面板:以文本编辑流水线,输入即自动补全,\n  点击行号槽设断点,Run(计时)显示每行毫秒。\n• 变量与对象:每个阶段的输出;可在图形窗口中显示任意变量。\n• Windows 菜单:显示/浮动各面板、打开多个图形窗口,\n  或用「Float all panels」进行多显示器工作。\n• 拖放:图像、.py 脚本、流水线(.json)、3-D 文件(ASCII 或二进制的 PLY / STL / PCD / OBJ、\n  3DGS .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、体数据)、视频、事件相机数据、Markdown / SVG\n  和音频都会在合适的窗口打开。全部类型见 Help ▸ 可打开的文件。\n• 窗口位置、面板布局与语言会在会话之间保存。",
-  "tw": "Fullseye Studio — 快速指南\n\n• 運算子面板:挑一個運算子,讀它的簽章 + HTML 說明,再 Insert 進管線。\n• Program(程式碼)面板:以文字編輯管線,輸入時自動完成,\n  點擊行號槽設中斷點,Run(計時)會顯示每行的 ms。\n• Variables & Objects:每個階段的輸出;任何一個都能顯示在圖形視窗。\n• Windows 選單:顯示/浮動各面板,開多個圖形視窗,\n  或用 'Float all panels' 做多螢幕作業。\n• 拖放:影像、.py 腳本、管線(.json)、3-D 檔案(ASCII 或二進位的 PLY / STL / PCD / OBJ、\n  3DGS .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、體積資料)、影片、事件相機資料、Markdown / SVG\n  與音訊都會在合適的視窗開啟。全部類型見 Help ▸ 可開啟的檔案。\n• 視窗位置、面板配置與語言會在下次啟動時還原。",
-  "ko": "Fullseye Studio — 빠른 안내\n\n• 연산자 패널: 연산자를 고르고, 시그니처와 HTML 도움말을 읽고, Insert 로 파이프라인에 넣습니다.\n• Program(코드) 패널: 파이프라인을 텍스트로 편집합니다. 입력하면 자동 완성되고,\n  여백을 누르면 중단점이 켜지며, Run(계측)은 각 줄의 ms 를 보여 줍니다.\n• Variables & Objects: 각 단계의 출력. 어느 것이든 그래픽 창에 표시할 수 있습니다.\n• Windows 메뉴: 패널을 표시/분리하고, 그래픽 창을 여러 개 열고,\n  여러 모니터로 작업하려면 'Float all panels' 를 씁니다.\n• 드래그 앤 드롭: 이미지, .py 스크립트, 파이프라인(.json), 3-D 파일(ASCII 또는 바이너리 PLY / STL / PCD / OBJ,\n  3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, 볼륨), 동영상, 이벤트 카메라 데이터, Markdown / SVG,\n  오디오가 각각 알맞은 창에서 열립니다. 전체 종류는 Help ▸ 열 수 있는 파일.\n• 창 위치, 패널 배치, 언어는 다음 실행 때 복원됩니다.",
-  "de": "Fullseye Studio — Kurzanleitung\n\n• Operatoren-Panel: einen Operator wählen, seine Signatur und HTML-Hilfe lesen,\n  mit Insert in die Pipeline übernehmen.\n• Program-Panel (Code): die Pipeline als Text bearbeiten, Autovervollständigung\n  beim Tippen, Klick auf den Rand setzt Haltepunkte, Run (gemessen) zeigt die ms je Zeile.\n• Variables & Objects: die Ausgabe jeder Stufe; jede lässt sich in einem Grafikfenster anzeigen.\n• Windows-Menü: Panels ein-/ausblenden und lösen, mehrere Grafikfenster öffnen\n  oder 'Float all panels' für die Arbeit an mehreren Monitoren.\n• Drag & Drop: Bilder, .py-Skripte, Pipelines (.json), 3-D-Dateien (PLY / STL / PCD / OBJ in ASCII oder binär,\n  3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, Volumen), Videos, Eventkamera-Daten, Markdown / SVG\n  und Audio öffnen sich jeweils im passenden Fenster. Alle Typen: Help ▸ Öffnebare Dateien.\n• Fensterposition, Panel-Layout und Sprache bleiben zwischen den Sitzungen erhalten.",
-  "hi": "Fullseye Studio — क्विक गाइड\n\n• Operators panel: कोई op चुनें, उसका signature + HTML help पढ़ें, Insert से pipeline में डालें।\n• Program (code) panel: pipeline को text के रूप में edit करें, टाइप करते समय autocomplete,\n  breakpoints के लिए gutter पर क्लिक करें, Run (timed) हर line का ms दिखाता है।\n• Variables & Objects: हर stage का output; इनमें से किसी को भी graphics window में दिखाएँ।\n• Windows मेनू: हर panel को दिखाएँ/float करें, कई graphics windows खोलें,\n  या multi-monitor काम के लिए 'Float all panels'।\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D फ़ाइलें (PLY / STL / PCD / OBJ, ASCII या binary में,\n  3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG\n  और audio — हर एक सही window में खुलता है। सहायता ▸ खोली जा सकने वाली फ़ाइलें हर प्रकार की सूची देता है।\n• Window की position, panel layout और भाषा sessions के बीच याद रखी जाती हैं।"
+  "en": "Fullseye Studio — quick guide\n\n• 「Operators」 panel: choose an op, read its signature + HTML help, then press + to add it to the pipeline.\n• 「Program (code) — Pipeline」 panel: edit the pipeline as text, autocomplete as you type, click the gutter for breakpoints, and Run (timed) shows each line's ms.\n• 「Variables & Objects」 panel: every stage's output; display any of them in a graphics window.\n• 「Window」 menu: show/float panels and open several graphics windows; use 「Float all panels (multi-display)」 for multi-monitor work.\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D files (PLY / STL / PCD / OBJ in ASCII or binary, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG and audio open in the right window. 「Help」 ▸ 「Files you can open (drag & drop)…」 lists every type.\n• The window position, panel layout and language are remembered between sessions.",
+  "ja": "Fullseye Studio — クイックガイド\n\n• 「処理を選ぶ」パネル: op を選び、署名と HTML ヘルプを読み、+ で処理手順へ入れます。\n• 「コード — パイプライン」パネル: 処理手順をテキストで編集し、入力で自動補完、行番号左でブレークポイント、Run(計時)で各行の ms を表示します。\n• 「変数とオブジェクト」パネル: 各段の出力。任意の変数をグラフィクス窓に表示できます。\n• 「ウィンドウ」メニュー: パネルを表示/別窓にし、複数のグラフィクス窓を開けます。「すべてのパネルを別窓にする(マルチディスプレイ)」で複数モニタ作業ができます。\n• ドラッグ・アンド・ドロップ: 画像・.py・処理手順(.json)・3-D(PLY / STL / PCD / OBJ の ASCII とバイナリ、3DGS の .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、ボリューム)・動画・イベントカメラ・Markdown / SVG・音声を、それぞれ合う窓で開きます。「ヘルプ」▸「開けるファイル(ドラッグ・アンド・ドロップ)…」に全種類があります。\n• ウィンドウ位置・パネル配置・言語はセッション間で記憶されます。",
+  "zh": "Fullseye Studio — 快速指南\n\n• 「Operators」面板: 选择算子,查看签名与 HTML 帮助,按 + 加入流水线。\n• 「代码 — 管线」面板: 以文本编辑流水线,输入即自动补全,点击行号槽设断点,Run(计时)显示每行毫秒。\n• 「Variables & Objects」面板: 每个阶段的输出;可在图形窗口中显示任意变量。\n• 「窗口」菜单: 显示/浮动面板并打开多个图形窗口;用「Float all panels (multi-display)」进行多显示器工作。\n• 拖放: 图像、.py 脚本、流水线(.json)、3-D 文件(ASCII 或二进制的 PLY / STL / PCD / OBJ、3DGS .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、体数据)、视频、事件相机数据、Markdown / SVG 和音频都会在合适的窗口打开。「帮助」▸「可打开的文件(拖放)…」列出全部类型。\n• 窗口位置、面板布局与语言会在会话之间保存。",
+  "tw": "Fullseye Studio — 快速指南\n\n• 「Operators」面板: 挑一個運算子,讀它的簽章 + HTML 說明,按 + 加入管線。\n• 「程式碼 — 管線」面板: 以文字編輯管線,輸入時自動完成,點擊行號槽設中斷點,Run(計時)顯示每行的 ms。\n• 「Variables & Objects」面板: 每個階段的輸出;任何一個都能顯示在圖形視窗。\n• 「視窗」選單: 顯示/浮動面板並開啟多個圖形視窗;用「Float all panels (multi-display)」做多螢幕作業。\n• 拖放: 影像、.py 腳本、管線(.json)、3-D 檔案(ASCII 或二進位的 PLY / STL / PCD / OBJ、3DGS .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、體積資料)、影片、事件相機資料、Markdown / SVG 與音訊都會在合適的視窗開啟。「說明」▸「可開啟的檔案(拖放)…」列出全部類型。\n• 視窗位置、面板配置與語言會在下次啟動時還原。",
+  "ko": "Fullseye Studio — 빠른 안내\n\n• 「Operators」 패널: 연산자를 고르고 시그니처와 HTML 도움말을 읽은 뒤 + 를 눌러 파이프라인에 넣습니다.\n• 「코드 — 파이프라인」 패널: 파이프라인을 텍스트로 편집하고, 입력하면 자동 완성되며, 여백을 눌러 중단점을 켜고, Run(계측)은 각 줄의 ms 를 보여 줍니다.\n• 「Variables & Objects」 패널: 각 단계의 출력. 어느 것이든 그래픽 창에 표시할 수 있습니다.\n• 「창」 메뉴: 패널을 표시/분리하고 그래픽 창을 여러 개 엽니다. 여러 모니터로 작업하려면 「Float all panels (multi-display)」를 씁니다.\n• 드래그 앤 드롭: 이미지, .py 스크립트, 파이프라인(.json), 3-D 파일(ASCII 또는 바이너리 PLY / STL / PCD / OBJ, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, 볼륨), 동영상, 이벤트 카메라 데이터, Markdown / SVG, 오디오가 각각 알맞은 창에서 열립니다. 「도움말」▸「열 수 있는 파일(드래그 앤 드롭)…」에 전체 종류가 있습니다.\n• 창 위치, 패널 배치, 언어는 다음 실행 때 복원됩니다.",
+  "de": "Fullseye Studio — Kurzanleitung\n\n• 「Operators」-Panel: einen Operator wählen, seine Signatur und HTML-Hilfe lesen und mit + in die Pipeline übernehmen.\n• 「Programm (Code) — Pipeline」-Panel: die Pipeline als Text bearbeiten, Autovervollständigung beim Tippen, Klick auf den Rand setzt Haltepunkte, Run (gemessen) zeigt die ms je Zeile.\n• 「Variables & Objects」-Panel: die Ausgabe jeder Stufe; jede lässt sich in einem Grafikfenster anzeigen.\n• 「Fenster」-Menü: Panels anzeigen/lösen und mehrere Grafikfenster öffnen; 「Float all panels (multi-display)」 dient der Arbeit an mehreren Monitoren.\n• Drag & Drop: Bilder, .py-Skripte, Pipelines (.json), 3-D-Dateien (PLY / STL / PCD / OBJ in ASCII oder binär, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, Volumen), Videos, Eventkamera-Daten, Markdown / SVG und Audio öffnen sich im passenden Fenster. 「Hilfe」▸「Öffnebare Dateien (Drag & Drop)…」 listet alle Typen.\n• Fensterposition, Panel-Layout und Sprache bleiben zwischen den Sitzungen erhalten.",
+  "hi": "Fullseye Studio — क्विक गाइड\n\n• 「Operators」 panel: कोई op चुनें, उसका signature + HTML help पढ़ें और + दबाकर pipeline में डालें।\n• 「प्रोग्राम (कोड) — पाइपलाइन」 panel: pipeline को text के रूप में edit करें, टाइप करते समय autocomplete, breakpoints के लिए gutter पर क्लिक करें, और Run (timed) हर line का ms दिखाता है।\n• 「Variables & Objects」 panel: हर stage का output; इनमें से किसी को भी graphics window में दिखाएँ।\n• 「विंडो」 मेनू: panels दिखाएँ/float करें और कई graphics windows खोलें; multi-monitor काम के लिए 「Float all panels (multi-display)」。\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D फ़ाइलें (PLY / STL / PCD / OBJ, ASCII या binary में, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG और audio सही window में खुलते हैं। 「सहायता」▸「खोली जा सकने वाली फ़ाइलें (drag & drop)…」 हर प्रकार की सूची देता है।\n• Window की position, panel layout और भाषा sessions के बीच याद रखी जाती है।"
  },
  "strings": {
+  "Graphics %d": {
+   "ja": "グラフィクス %d", "zh": "图形 %d", "tw": "圖形 %d", "ko": "그래픽 %d", "de": "Grafik %d", "hi": "graphics %d"
+  },
+  "Partial translation %d%%": {
+   "ja": "部分訳 %d%%", "zh": "部分翻译 %d%%", "tw": "部分翻譯 %d%%", "ko": "부분 번역 %d%%", "de": "Teilübersetzung %d%%", "hi": "आंशिक अनुवाद %d%%"
+  },
   "Browse the 2-D worked examples: read the code, run it in place, copy it": {"ja": "2-D の作例の一覧: コードを読み、その場で走らせ、写せます", "zh": "浏览 2-D 示例: 阅读代码、就地运行、复制", "tw": "瀏覽 2-D 範例: 閱讀程式碼、就地執行、複製", "ko": "2-D 예제 둘러보기: 코드를 읽고, 그 자리에서 실행하고, 복사합니다", "de": "2-D-Beispiele durchsehen: Code lesen, direkt ausführen, kopieren", "hi": "2-D उदाहरण देखें: कोड पढ़ें, वहीं चलाएँ, कॉपी करें"},
   "You can drop files here": {"ja": "ファイルを落とせます", "zh": "可以把文件拖到这里", "tw": "可以把檔案拖到這裡", "ko": "여기에 파일을 끌어다 놓을 수 있습니다", "de": "Dateien hier ablegen", "hi": "फ़ाइलें यहाँ छोड़ी जा सकती हैं"},
   "Images, a folder, 3-D, video, audio, .py and .json open by drag and drop — see the list": {"ja": "画像・フォルダ・3-D・動画・音声・.py・.json はドラッグ&ドロップで開けます(一覧を見る)", "zh": "图像、文件夹、3-D、视频、音频、.py 和 .json 可通过拖放打开 — 查看列表", "tw": "影像、資料夾、3-D、影片、音訊、.py 與 .json 可用拖放開啟 — 查看清單", "ko": "이미지, 폴더, 3-D, 동영상, 오디오, .py, .json은 끌어다 놓아 열 수 있습니다 — 목록 보기", "de": "Bilder, Ordner, 3-D, Video, Audio, .py und .json lassen sich per Drag-and-drop öffnen — siehe Liste", "hi": "छवियाँ, फ़ोल्डर, 3-D, वीडियो, ऑडियो, .py और .json खींचकर छोड़ने से खुलते हैं — सूची देखें"},
@@ -1282,7 +1288,7 @@
    "hi": "dev_* visualization डेमो"
   },
   "New graphics window": {
-   "ja": "新しいグラフィクスウィンドウ",
+   "ja": "新しいグラフィクス窓",
    "zh": "新建图形窗口",
    "tw": "新增圖形視窗",
    "ko": "새 그래픽 창",
@@ -1290,7 +1296,7 @@
    "hi": "नई graphics window"
   },
   "Tile graphics windows": {
-   "ja": "グラフィクスウィンドウを並べて表示",
+   "ja": "グラフィクス窓を並べて表示",
    "zh": "平铺图形窗口",
    "tw": "並排圖形視窗",
    "ko": "그래픽 창 바둑판 배열",
@@ -1298,20 +1304,20 @@
    "hi": "graphics windows को tile करें"
   },
   "Cascade graphics windows": {
-   "ja": "グラフィクスウィンドウを重ねて表示",
+   "ja": "グラフィクス窓を重ねて表示",
    "zh": "层叠图形窗口",
    "tw": "重疊圖形視窗",
    "ko": "그래픽 창 계단식 배열",
    "de": "Grafikfenster überlappend",
    "hi": "graphics windows को cascade करें"
   },
-  "Quick guide (en/ja/zh)": {
-   "ja": "クイックガイド (en/ja/zh)",
-   "zh": "快速指南 (en/ja/zh)",
-   "tw": "快速指南 (en/ja/zh)",
-   "ko": "빠른 안내 (en/ja/zh)",
-   "de": "Kurzanleitung (en/ja/zh)",
-   "hi": "क्विक गाइड (en/ja/zh)"
+  "Quick guide": {
+   "ja": "クイックガイド",
+   "zh": "快速指南",
+   "tw": "快速指南",
+   "ko": "빠른 안내",
+   "de": "Kurzanleitung",
+   "hi": "क्विक गाइड"
   },
   "New": {
    "ja": "新規",
@@ -1458,7 +1464,7 @@
    "hi": "Operator timeout"
   },
   "Max graphics windows": {
-   "ja": "グラフィクスウィンドウ上限",
+   "ja": "グラフィクス窓上限",
    "zh": "图形窗口上限",
    "tw": "圖形視窗上限",
    "ko": "그래픽 창 최대 개수",
@@ -2418,7 +2424,7 @@
    "hi": "A रखें और वर्तमान परिणाम को दूसरे स्नैपशॉट के रूप में पिन करें (दो से अधिक होने पर सबसे पुराना हटता है)"
   },
   "show the selected stage's result at the values just below and above the current knob; nothing is computed while this is closed": {
-   "ja": "選んだ段の結果を、いまのノブの少し下と少し上の値で並べて見ます。閉じている間は何も計算しません",
+   "ja": "選んだ段の結果を、いまのつまみの少し下と少し上の値で並べて見ます。閉じている間は何も計算しません",
    "zh": "并排显示所选阶段在当前旋钮值上下相邻取值时的结果;关闭时不做任何计算",
    "tw": "並排顯示所選階段在目前旋鈕值上下相鄰取值時的結果;關閉時不做任何計算",
    "ko": "선택한 단계의 결과를 현재 노브보다 조금 작은 값과 조금 큰 값으로 나란히 보여 줍니다. 닫혀 있는 동안에는 아무것도 계산하지 않습니다",
@@ -2442,7 +2448,7 @@
    "hi": "यह चरण बायपास है: मान आज़माने के लिए इसे चालू करें"
   },
   "this operator does not use knob %s": {
-   "ja": "この op はノブ %s を使いません",
+   "ja": "この op はつまみ %s を使いません",
    "zh": "此算子不使用旋钮 %s",
    "tw": "此運算子不使用旋鈕 %s",
    "ko": "이 연산자는 노브 %s를 쓰지 않습니다",
@@ -2706,7 +2712,7 @@
    "hi": "मुख्य दृश्य भी सिंक करें"
   },
   "knob a": {
-   "ja": "ノブ a",
+   "ja": "つまみ a",
    "zh": "旋钮 a",
    "tw": "旋鈕 a",
    "ko": "노브 a",
@@ -2714,7 +2720,7 @@
    "hi": "नॉब a"
   },
   "knob b": {
-   "ja": "ノブ b",
+   "ja": "つまみ b",
    "zh": "旋钮 b",
    "tw": "旋鈕 b",
    "ko": "노브 b",
@@ -4400,8 +4406,8 @@
   "inserted `%s` at line %d of the Program (Apply to run)": {"ja": "「%s」を Program の %d 行目に入れました(Apply で実行)"},
   "load an image first (File ▸ Open image / Synthetic demo)": {"ja": "先に画像を読み込んでください(ファイル ▸ 画像を開く / 合成デモ)"},
   "⚠ ran %s once but it FELL BACK (%s) — the window shows the sort fallback, not a result": {"ja": "⚠ %s を 1 回実行しましたが、代わりの値に落ちました(%s)。窓に出ているのは型の既定値で、結果ではありません"},
-  "ran %s once — result in a new graphics window (pipeline unchanged)": {"ja": "%s を 1 回実行しました。結果は新しいグラフィックス窓に(処理手順は変えていません)"},
-  "ran %s once → Graphics %d (pipeline unchanged)": {"ja": "%s を 1 回実行しました → グラフィックス %d(処理手順は変えていません)"},
+  "ran %s once — result in a new graphics window (pipeline unchanged)": {"ja": "%s を 1 回実行しました。結果は新しいグラフィクス窓に(処理手順は変えていません)"},
+  "ran %s once → Graphics %d (pipeline unchanged)": {"ja": "%s を 1 回実行しました → グラフィクス %d(処理手順は変えていません)"},
   "ran %s once → %s (pipeline unchanged)": {"ja": "%s を 1 回実行しました → %s(処理手順は変えていません)"},
   "loaded sample image: %s": {"ja": "見本の画像を読み込みました: %s"},
   "saved %s  ·  (Ctrl+Shift+S saves the pipeline itself)": {"ja": "%s を保存しました(処理手順そのものは Ctrl+Shift+S で保存)"},
@@ -4418,6 +4424,9 @@
   "Could not load sample image": {"ja": "見本の画像を読み込めませんでした"},
   "Sample pipeline": {"ja": "見本の処理手順"},
   "Run once": {"ja": "1 回だけ実行"},
+  "Could not save pipeline": {"ja": "処理手順を保存できませんでした"},
+  "Could not open pipeline": {"ja": "処理手順を開けませんでした"},
+  "Could not save graphics window": {"ja": "グラフィクス窓を保存できませんでした"},
   "A short guide in the selected language": {"ja": "選んだ言語の短い案内"},
   "About this application": {"ja": "このアプリについて"},
   "Actual size 1:1 (Ctrl+Alt+1)": {"ja": "原寸 1:1(Ctrl+Alt+1)"},
@@ -4433,7 +4442,7 @@
   "Browse the 2-D geometric-vision worked examples (morph / shape descriptors / drawing), run and copy their code": {"ja": "2-D 幾何ビジョンの作例(モルフォロジー・形状記述子・描画)を見て、実行し、コードを写す"},
   "Browse the 3-D vision worked examples (real Itokawa / skeleton-CT / synthetic) and copy their code": {"ja": "3-D ビジョンの作例(実データのイトカワ・骨格 CT・合成)を見て、コードを写す"},
   "Browse the sample gallery — preview each sample's code before loading it": {"ja": "見本の一覧を開く。読み込む前に各見本のコードを確かめられます"},
-  "Cascade the open graphics windows": {"ja": "開いているグラフィックス窓を重ねて並べる"},
+  "Cascade the open graphics windows": {"ja": "開いているグラフィクス窓を重ねて並べる"},
   "Close Fullseye Studio": {"ja": "Fullseye Studio を閉じる"},
   "Copy the pipeline output image (not the LUT/overlay view) to the clipboard": {"ja": "処理手順の出力の画像(LUT・重ね描きの表示ではない)をクリップボードに写す"},
   "Edit": {"ja": "編集"},
@@ -4471,13 +4480,13 @@
   "Pick any of the typed-ledger ops, fill its arguments in typed fields, run it on a synthetic sample or the current image, and copy the one-line Python that does the same": {"ja": "型つき台帳の op を選び、型に合った欄で引数を入れ、合成の見本か今の画像で実行し、同じ事をする 1 行の Python を写す"},
   "Pipeline problems (unknown op / sort mismatch / runtime error).\nDouble-click to jump to the offending stage.": {"ja": "処理手順の問題(知らない op・型の不一致・実行時のエラー)。\nダブルクリックで、問題のある段へ移ります。"},
   "Play the GPU-learned evis walk as Fullseye perceives it (RGB · depth · DVS events)": {"ja": "GPU で学習した evis の歩行を、Fullseye の知覚(RGB・深度・DVS のイベント)で再生する"},
-  "Pop the active graphics window out of the workspace into its own window": {"ja": "選んでいるグラフィックス窓を作業域から自分の窓へ切り離す"},
+  "Pop the active graphics window out of the workspace into its own window": {"ja": "選んでいるグラフィクス窓を作業域から自分の窓へ切り離す"},
   "Put this pipeline into the Python Editor as a runnable script (reads the open image)": {"ja": "この処理手順を、そのまま走るスクリプトとして Python エディタへ入れる(開いている画像を読みます)"},
   "Redo the last undone pipeline edit": {"ja": "元に戻した処理手順の編集をやり直す"},
   "Remove all stages": {"ja": "すべての段を消す"},
   "Remove the selected pipeline stage": {"ja": "選んでいる段を消す"},
   "Reset zoom to 1:1": {"ja": "拡大を 1:1 に戻す"},
-  "Return a detached graphics window to the workspace": {"ja": "切り離したグラフィックス窓を作業域へ戻す"},
+  "Return a detached graphics window to the workspace": {"ja": "切り離したグラフィクス窓を作業域へ戻す"},
   "Run all — show the final result (Ctrl+Enter)": {"ja": "すべて実行し、最終の結果を見せる(Ctrl+Enter)"},
   "Run any operator or action by name": {"ja": "op や操作を名前で探して実行する"},
   "Run exported Python in an isolated interpreter and compare every stage with the GUI": {"ja": "書き出した Python を隔離した Python で実行し、すべての段を GUI と比べる"},
@@ -4486,7 +4495,7 @@
   "Run the whole pipeline to the final result (debugger Run). Applies unapplied Program edits first": {"ja": "処理手順を最後まで実行する(デバッガの実行)。Program 欄の未適用の編集を先に適用します"},
   "Save current layout as": {"ja": "今の配置に名前を付けて保存"},
   "Save pipeline to JSON (Ctrl+Shift+S)": {"ja": "処理手順を JSON に保存する(Ctrl+Shift+S)"},
-  "Save the graphics window exactly as displayed (LUT / overlay applied)": {"ja": "グラフィックス窓を表示どおり(LUT・重ね描きを掛けた絵)に保存する"},
+  "Save the graphics window exactly as displayed (LUT / overlay applied)": {"ja": "グラフィクス窓を表示どおり(LUT・重ね描きを掛けた絵)に保存する"},
   "Save the pipeline OUTPUT (the raw array, not the LUT/overlay view) as a PNG": {"ja": "処理手順の出力(LUT・重ね描きの表示ではない生の配列)を PNG で保存する"},
   "Save the pipeline to JSON": {"ja": "処理手順を JSON に保存する"},
   "See a clip or a z-stack as a cube: drag to orbit, slide the cut plane, click the slit scan to jump to that frame (Video Summagator, CHI 2012, re-implemented with numpy)": {"ja": "動画や z スタックを立方体で見る: ドラッグで回す・切断面を動かす・スリットスキャンを押すとそのコマへ移る(Video Summagator、CHI 2012 を numpy で再実装)"},
@@ -4500,7 +4509,7 @@
   "System settings": {"ja": "システムの設定"},
   "The pipeline. Each row: op, knobs, and the result state after that stage.\nDrag a row to reorder, or use ↑/↓ (Ctrl+↑ / Ctrl+↓).": {"ja": "処理手順。各行は op・つまみ・その段の後の結果の状態。\n行をドラッグするか ↑/↓(Ctrl+↑ / Ctrl+↓)で並べ替えます。"},
   "The selected operator's input→output sorts, HALCON alias and what each knob does": {"ja": "選んでいる op の入出力の型・HALCON の対応名・各つまみの働き"},
-  "Tile the open graphics windows": {"ja": "開いているグラフィックス窓をタイル状に並べる"},
+  "Tile the open graphics windows": {"ja": "開いているグラフィクス窓をタイル状に並べる"},
   "Tools": {"ja": "ツール"},
   "Undo the last pipeline edit": {"ja": "直前の処理手順の編集を元に戻す"},
   "Variables  Objects": {"ja": "変数とオブジェクト"},

@@ -423,7 +423,7 @@ COMMANDS = (
     # F1 = ここのヘルプ(D127。初回の枝 07e66baa0a と同じ: キーの一覧は Ctrl+F1、op の一覧は Shift+F1)
     _c("help_here", "Help here", _W, "F1", "own:help_here", ide="help", own_title=True, adopt=("selected_help",)),
     _c("op_reference", "Operator reference…", _W, "Shift+F1"),
-    _c("quick_guide", "Quick guide (en/ja/zh)", _W, "Shift+F2", "label:Quick guide (en/ja/zh)"),
+    _c("quick_guide", "Quick guide", _W, "Shift+F2", "label:Quick guide"),
     _c("shortcuts", "Keyboard shortcuts", _W, "Ctrl+F1"),
     # 「?」(AI に聞く、2026-11-30): 相談文を下見に出す窓を開くだけで、開いても外へは何も出ない。既定のキーは付けない
     # (公開前の独立レビュー): 新しい既定のキーは、利用者が前の版で同じキーに割り当てていた命令を、設定を読む時に
