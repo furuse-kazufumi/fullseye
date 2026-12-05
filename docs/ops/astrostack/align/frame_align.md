@@ -79,7 +79,8 @@ Returns ``(matrix, info)``:
 
 **Raises** ``ValueError``: 2-D でない / 形が違う / *model* が
 :data:`ALIGN_MODELS` にない / どちらかで星が 1 つも見つからない /
-対応が作れない / 内点が足りない場合。
+対応が作れない / 内点が足りない / ``model="affine"`` で内点が
+3 組未満または一直線の場合。
 
 ## 参考(サンプルデータ・文献)
 

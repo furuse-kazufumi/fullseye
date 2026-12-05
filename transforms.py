@@ -400,12 +400,38 @@ def point_line_to_hom_mat2d(p_src, dir_src, p_dst, dir_dst):
     ★2026-11-05(敵対的検証 G3): 以前は角度を ``arctan2(d[0], d[1])``(第 2 軸から測る角)
     で取っていたため回転の向きが逆で、(0,1)→(1,0) が 180° ずれた。第 1 軸から測る
     ``arctan2(d[1], d[0])`` に直した。
+
+    Raises ``ValueError`` if either direction has fewer than two components,
+    non-finite components, or no non-zero used component, or if either point
+    contains a non-finite coordinate.
     """
-    ds = _m(dir_src); dd = _m(dir_dst)
+    def direction(value, name):
+        try:
+            d = _m(value).reshape(-1)
+        except (TypeError, ValueError):
+            raise ValueError(f"point_line_to_hom_mat2d: {name} must contain at least two numeric components") from None
+        if d.size < 2:
+            raise ValueError(f"point_line_to_hom_mat2d: {name} must contain at least two components")
+        d = d[:2]
+        if not np.isfinite(d).all() or not np.any(d != 0.0):
+            raise ValueError(f"point_line_to_hom_mat2d: {name} must be a finite non-zero 2-D direction")
+        return d
+
+    def finite_point(value, name):
+        try:
+            p = _m(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"point_line_to_hom_mat2d: {name} must contain finite numeric coordinates") from None
+        if not np.isfinite(p).all():
+            raise ValueError(f"point_line_to_hom_mat2d: {name} must contain finite coordinates")
+        return p
+
+    ds = direction(dir_src, "dir_src"); dd = direction(dir_dst, "dir_dst")
+    ps = finite_point(p_src, "p_src"); pd = finite_point(p_dst, "p_dst")
     a = np.arctan2(dd[1], dd[0]) - np.arctan2(ds[1], ds[0])
     c, s = np.cos(a), np.sin(a)
     R = np.array([[c, -s], [s, c]])
-    t = _m(p_dst) - R @ _m(p_src)
+    t = pd - R @ ps
     H = np.eye(3); H[:2, :2] = R; H[:2, 2] = t
     return H
 
@@ -449,9 +475,36 @@ def set_origin_pose(pose, dx, dy, dz):
     return T
 
 
+def _validate_affine_vector_field(vfield_row, vfield_col, op):
+    """Validate the finite, two-dimensional grid required by affine fitting."""
+    values = []
+    for value, name in ((vfield_row, "vfield_row"), (vfield_col, "vfield_col")):
+        try:
+            arr = _m(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{op}: {name} must be a numeric 2-D vector field") from None
+        if arr.ndim != 2:
+            raise ValueError(f"{op}: {name} must be a 2-D vector field")
+        if not np.isfinite(arr).all():
+            raise ValueError(f"{op}: {name} must contain only finite values")
+        values.append(arr)
+    vr, vc = values
+    if vr.shape != vc.shape:
+        raise ValueError(f"{op}: vfield_row and vfield_col must have the same shape")
+    if vr.shape[0] < 2 or vr.shape[1] < 2:
+        raise ValueError(f"{op}: vector fields must have at least 2 rows and 2 columns")
+    return vr, vc
+
+
 def vector_field_to_hom_mat2d(vfield_row, vfield_col):
-    """ベクトル場全体に最も合うアフィン変換(2x3)を最小二乗推定(vector_field_to_hom_mat2d)。"""
-    vr = _m(vfield_row); vc = _m(vfield_col)
+    """ベクトル場全体に最も合うアフィン変換(2x3)を最小二乗推定(vector_field_to_hom_mat2d)。
+
+    Raises ``ValueError`` if the fields do not have the same finite 2-D shape,
+    or if either grid dimension has fewer than two samples. Such a grid does
+    not determine all affine coefficients.
+    """
+    vr, vc = _validate_affine_vector_field(vfield_row, vfield_col,
+                                           "vector_field_to_hom_mat2d")
     H, W = vr.shape
     rr, cc = np.mgrid[0:H, 0:W]
     src = np.column_stack([cc.ravel(), rr.ravel(), np.ones(H * W)])

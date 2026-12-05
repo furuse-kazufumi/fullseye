@@ -150,9 +150,26 @@ def find_calib_object(image, thresh=0.5):
 
 
 # ── 対応づけ(ホモグラフィ誘導)────────────────────────────────────────────── #
+def _validate_plate_geometry(points, op):
+    """Reject a plate whose centered points have no two-dimensional span."""
+    centered = np.asarray(points, dtype=float)
+    if centered.ndim != 2 or centered.shape[1] != 2:
+        raise ValueError(f"{op}: plate points must have shape (N, 2)")
+    centered = centered - centered.mean(axis=0)
+    singular = np.linalg.svd(centered, compute_uv=False)
+    if (not np.isfinite(singular).all() or singular[0] <= 0.0
+            or singular[1] <= 1e-9 * singular[0]):
+        raise ValueError(f"{op}: plate points are collinear - a planar homography is not determined")
+
+
 def _dlt_normalized(src, dst):
     """Hartley 正規化つき DLT: dst ~ H src(両方 (x, y))。"""
     src = np.asarray(src, float); dst = np.asarray(dst, float)
+    if (src.ndim != 2 or dst.ndim != 2 or src.shape[1:] != (2,)
+            or dst.shape[1:] != (2,) or src.shape != dst.shape
+            or len(src) < 4 or not np.isfinite(src).all()
+            or not np.isfinite(dst).all()):
+        raise ValueError("find_marks_and_pose: degenerate correspondences - the homography is not determined")
 
     def norm_T(p):
         c = p.mean(0)
@@ -166,15 +183,31 @@ def _dlt_normalized(src, dst):
         A.append([-x, -y, -1, 0, 0, 0, u * x, u * y, u])
         A.append([0, 0, 0, -x, -y, -1, v * x, v * y, v])
     A = np.asarray(A)
-    _, _, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    try:
+        _, _, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    except np.linalg.LinAlgError:
+        raise ValueError("find_marks_and_pose: degenerate correspondences - the homography is not determined") from None
     Hn = Vt[-1].reshape(3, 3)
     H = np.linalg.inv(Td) @ Hn @ Ts
-    return H / H[2, 2]
+    scale = float(H[2, 2])
+    floor = 1e-12 * float(np.linalg.norm(Hn[2]) * np.linalg.norm(Ts[:, 2]))
+    if (not np.isfinite(H).all() or not np.isfinite(scale)
+            or not np.isfinite(floor) or abs(scale) <= floor):
+        raise ValueError("find_marks_and_pose: degenerate correspondences - the homography is not determined")
+    with np.errstate(divide="ignore", invalid="ignore"):
+        H = H / scale
+    if not np.isfinite(H).all():
+        raise ValueError("find_marks_and_pose: degenerate correspondences - the homography is not determined")
+    return H
 
 
 def _apply_h(H, p):
-    h = np.column_stack([p, np.ones(len(p))]) @ H.T
-    return h[:, :2] / h[:, 2:3]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        h = np.column_stack([p, np.ones(len(p))]) @ H.T
+        result = h[:, :2] / h[:, 2:3]
+    if not np.isfinite(result).all():
+        raise ValueError("find_marks_and_pose: degenerate correspondences - the homography is not determined")
+    return result
 
 
 def _corners(p):
@@ -214,6 +247,8 @@ def find_marks_and_pose(image, cam_par, caltab, thresh=0.5, max_reproj_rms=3.0):
 
     fail-closed: マークが 4 個未満/対応が 4 組未満/再投影 RMS が
     ``max_reproj_rms`` [px] を超えるときは ``ValueError``(``None`` で無効化可)。
+    Raises ``ValueError`` for collinear plate points or non-finite and
+    otherwise undetermined homography correspondences.
     戻り値: ``marks`` (M,2) 対応づいた検出マーク(``ideal_index`` の順)、``pose`` 4x4、
     ``homography`` (x,y)→(col,row)、``reproj_rms`` [px]、``residuals`` (M,)、``n_marks``、
     ``reproj_margin``(``max_reproj_rms - reproj_rms`` [px]。拒否の線までの余裕で、小さいほど
@@ -231,6 +266,12 @@ def find_marks_and_pose(image, cam_par, caltab, thresh=0.5, max_reproj_rms=3.0):
     world_xy = ideal[:, ::-1]                               # (y,x) -> (x,y)
     marks_xy = marks[:, ::-1]                               # (row,col) -> (x,y)
     ci, cm = _corners(ideal), _corners(marks)
+    if (len(set(ci.tolist())) < 4 and isinstance(caltab, dict)
+            and caltab.get("rows") == 1):
+        raise ValueError("find_marks_and_pose: could not identify 4 distinct plate corners")
+    _validate_plate_geometry(world_xy, "find_marks_and_pose")
+    if len(set(ci.tolist())) < 4:
+        raise ValueError("find_marks_and_pose: could not identify 4 distinct plate corners")
     if len(set(cm.tolist())) < 4:
         raise ValueError("find_marks_and_pose: could not identify 4 distinct plate corners")
     H = _dlt_normalized(world_xy[ci], marks_xy[cm])
