@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
+Studio round-trip now rejects lossy or duplicate stage keys, and file listings use total-order tie-breakers after case folding.
+
 Studio の深い JSON、失敗途中の新規パイプライン作成、リンクを経由するバッチ出力、入力配下の出力先を安全に扱うようにしました。
 
 ## 1.2.2 — 2026-12-05

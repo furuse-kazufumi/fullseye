@@ -34,7 +34,13 @@ def list_inputs(folder, patterns=("*.png", "*.jpg", "*.jpeg", "*.tif", "*.tiff",
     for pattern in pats:
         iterator = root.rglob(pattern) if recursive else root.glob(pattern)
         found.update(path.resolve() for path in iterator if path.is_file())
-    files = sorted(found, key=lambda path: path.relative_to(root.resolve()).as_posix().casefold())
+    files = sorted(
+        found,
+        key=lambda path: (
+            path.relative_to(root.resolve()).as_posix().casefold(),
+            path.relative_to(root.resolve()).as_posix(),
+        ),
+    )
     if not files:
         raise ValueError("no files match the input patterns")
     return files

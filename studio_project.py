@@ -310,7 +310,7 @@ def list_dir(path, kind_filter="all", query="", image_exts=DEFAULT_IMAGE_EXTS):
         if q and q not in name.casefold():
             continue
         out.append(Entry(name, full, False, link, kind))
-    out.sort(key=lambda e: (not e.is_dir, e.name.casefold()))
+    out.sort(key=lambda e: (not e.is_dir, e.name.casefold(), e.name, e.path))
     return out
 
 

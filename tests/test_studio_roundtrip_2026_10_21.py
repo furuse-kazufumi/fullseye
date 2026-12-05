@@ -54,6 +54,25 @@ def test_dtype_difference_fails_even_when_values_match():
     assert not report.stages[0].dtype_ok
 
 
+@pytest.mark.parametrize("bad_key", [0.9, -1, "1.5", "-1", "1e2", " 1", "1 "])
+def test_stage_keys_reject_lossy_or_ambiguous_forms(bad_key):
+    with pytest.raises(ValueError, match="non-negative integer"):
+        rt.compare_results({bad_key: np.array([1.0])}, {0: np.array([1.0])})
+    with pytest.raises(ValueError, match="non-negative integer"):
+        rt.compare_results({0: np.array([1.0])}, {bad_key: np.array([1.0])})
+
+
+def test_stage_keys_reject_aliases_after_normalisation():
+    with pytest.raises(ValueError, match="duplicate keys for stage 1"):
+        rt.compare_results({1: np.array([1.0]), "01": np.array([1.0])}, {})
+
+
+def test_exported_stage_keys_are_rejected_before_archive_write():
+    script = "import numpy as np\ndef run(input):\n    return {0.9: np.array([1.0])}\n"
+    with pytest.raises(RuntimeError, match="non-negative integer"):
+        rt.run_exported(script, np.array([0.0]))
+
+
 def test_gui_exposes_roundtrip_action():
     from PySide6 import QtWidgets
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])

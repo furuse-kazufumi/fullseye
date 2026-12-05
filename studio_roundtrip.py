@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,53 @@ import numpy as np
 
 
 _NAN_POLICIES = {"same_positions", "ignore", "strict"}
+_STAGE_KEY_RE = re.compile(r"[0-9]+\Z")
+
+
+def _strict_stage_index(key, *, where="stage result"):
+    """Validate one stage key without lossy numeric coercion.
+
+    段の鍵は非負整数または ASCII の十進文字列だけを受け付ける。
+    Accept only non-negative integers or ASCII decimal strings; reject floats,
+    signs, exponents, whitespace, and other values instead of truncating them.
+    """
+    if isinstance(key, bool):
+        valid = False
+    elif isinstance(key, int):
+        valid = key >= 0
+    elif isinstance(key, str) and _STAGE_KEY_RE.fullmatch(key):
+        valid = True
+    else:
+        valid = False
+    if not valid:
+        raise ValueError(
+            "%s key must be a non-negative integer or an ASCII decimal string; got %r"
+            % (where, key)
+        )
+    try:
+        return key if isinstance(key, int) else int(key)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("%s key is too large to use as a stage index: %r" % (where, key)) from exc
+
+
+def _normalise_stage_items(items, *, where):
+    """Convert stage-keyed items strictly and reject aliases for one stage.
+
+    段番号の正規化後に重複を拒否する。Normalize keys once and refuse two
+    spellings that would address the same stage after conversion.
+    """
+    result = {}
+    original_keys = {}
+    for key, value in items:
+        index = _strict_stage_index(key, where=where)
+        if index in result:
+            raise ValueError(
+                "%s contains duplicate keys for stage %d: %r and %r"
+                % (where, index, original_keys[index], key)
+            )
+        result[index] = value
+        original_keys[index] = key
+    return result
 
 
 @dataclass(frozen=True)
@@ -119,6 +167,7 @@ def run_exported(script_text, input_array):
     runner = r'''import os, sys, numpy as np
 root, script_path, input_path, output_path = sys.argv[1:5]
 sys.path.insert(0, root)
+from studio_roundtrip import _normalise_stage_items
 namespace = {"__name__": "__studio_export__", "__file__": script_path}
 with open(script_path, "r", encoding="utf-8") as handle:
     code = compile(handle.read(), script_path, "exec")
@@ -130,8 +179,7 @@ result = run(np.load(input_path, allow_pickle=False))
 if not isinstance(result, dict):
     raise TypeError("run(input) must return a dict of stage arrays")
 arrays = {}
-for key, value in result.items():
-    index = int(key)
+for index, value in _normalise_stage_items(result.items(), where="exported result").items():
     array = np.asarray(value)
     if array.dtype.hasobject:
         raise TypeError("stage %d returned an object array" % index)
@@ -155,8 +203,11 @@ np.savez(output_path, **arrays)
         if not os.path.isfile(output_path):
             raise RuntimeError("exported pipeline did not produce stage results")
         with np.load(output_path, allow_pickle=False) as archive:
-            out = {int(name[6:]): np.array(archive[name], copy=True)
-                   for name in archive.files if name.startswith("stage_")}
+            out = _normalise_stage_items(
+                ((name[6:], np.array(archive[name], copy=True))
+                 for name in archive.files if name.startswith("stage_")),
+                where="exported archive",
+            )
     return dict(sorted(out.items()))
 
 
@@ -167,8 +218,14 @@ def compare_results(gui_results, exported_results, *, atol=0.0, rtol=0.0,
         raise ValueError("nan_policy must be 'same_positions', 'ignore', or 'strict'")
     if atol < 0 or rtol < 0:
         raise ValueError("atol and rtol must be non-negative")
-    gui = {int(k): np.asarray(v) for k, v in gui_results.items()}
-    exported = {int(k): np.asarray(v) for k, v in exported_results.items()}
+    gui = _normalise_stage_items(
+        ((key, np.asarray(value)) for key, value in gui_results.items()),
+        where="GUI results",
+    )
+    exported = _normalise_stage_items(
+        ((key, np.asarray(value)) for key, value in exported_results.items()),
+        where="exported results",
+    )
     common = sorted(set(gui) & set(exported))
     stages = []
     for index in common:

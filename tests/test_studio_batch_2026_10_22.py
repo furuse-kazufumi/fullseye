@@ -47,6 +47,13 @@ def test_listing_and_preview_are_deterministic(tmp_path):
         batch.preview_pick(listed, root / "notes.txt")
 
 
+def test_listing_breaks_casefold_ties_by_original_relative_name(tmp_path):
+    (tmp_path / "ss.png").write_bytes(b"x")
+    (tmp_path / "ß.png").write_bytes(b"x")
+    got = [path.name for path in batch.list_inputs(tmp_path)]
+    assert got == sorted(("ss.png", "ß.png"), key=lambda name: (name.casefold(), name))
+
+
 def test_output_policies_and_recursive_mirroring(tmp_path):
     root, _ = _images(tmp_path, 1)
     nested = root / "sub"; nested.mkdir()
