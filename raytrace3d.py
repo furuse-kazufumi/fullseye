@@ -110,6 +110,20 @@ def _num(v, name, op, positive=False, nonneg=False):
     return x
 
 
+def _check_limit(value, name, op):
+    if value is None:
+        return None
+    try:
+        n = int(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+                         (op, name, value)) from None
+    if n != value or n < 0:
+        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+                         (op, name, value)) from None
+    return n
+
+
 def _pair(v, name, op, n=2):
     if isinstance(v, (str, bytes)) or not hasattr(v, "__len__") or len(v) != n:
         raise ValueError("%s: %s must be a sequence of %d numbers, got %r" % (op, name, n, v))
@@ -1476,6 +1490,7 @@ def ghost_analysis(system, coatings=None, field=None, rings=6, pupil_fill=0.98, 
     Rows are sorted by ``point_ratio`` (ties by the declared order). ``n_pairs`` = N(N−1)/2.
     """
     op = "ghost_analysis"
+    max_rows = _check_limit(max_rows, "max_rows", op)
     sysd = _check(system, op)
     f = _fields(sysd, None if field is None else [field], op)[0]
     co = _coatings_arg(sysd, coatings, op)
@@ -1531,7 +1546,7 @@ def ghost_analysis(system, coatings=None, field=None, rings=6, pupil_fill=0.98, 
     order = sorted(range(len(rows)), key=lambda q: (-round(rows[q]["point_ratio"], 15), q))
     rows = [rows[q] for q in order]
     if max_rows is not None:
-        rows = rows[:int(max_rows)]
+        rows = rows[:max_rows]
     n = len(cand)
     return {"ghosts": rows, "n_pairs": n * (n - 1) // 2, "n_surfaces": n, "field": list(f), "pixel_mm": pix,
             "surface_reflectance": {str(k): Rk[k][0] for k in surf}, "image_energy": e_img,

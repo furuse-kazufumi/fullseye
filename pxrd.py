@@ -54,6 +54,20 @@ __all__ = [
 
 #: 原子(イオン)の散乱因子の 5 ガウス近似: 名前 → (原子番号, (a1..a5, c, b1..b5))。``f₀(s) = c + Σ aᵢ exp(−bᵢ s²)``、
 #: ``s = sin θ / λ`` [Å⁻¹]。Waasmaier & Kirfel 1995(DABAX の f0_WaasKirf.dat から機械的に写した、手で打っていない)。
+def _check_limit(value, name, op):
+    if value is None:
+        return None
+    try:
+        n = int(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+                         (op, name, value)) from None
+    if n != value or n < 0:
+        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+                         (op, name, value)) from None
+    return n
+
+
 FORM_FACTORS = {
     "C": (6, (2.657506, 1.078079, 1.490909, -4.241070, 0.713791, 4.297983, 14.780758, 0.776775, 42.086842, -0.000294, 0.239535)),
     "O": (8, (2.960427, 2.508818, 0.637853, 0.722838, 1.142756, 0.027014, 14.182259, 5.936858, 0.112726, 34.958481, 0.390240)),
@@ -1020,6 +1034,7 @@ def diffraction_peaks(two_theta, intensity, min_snr=6.0, baseline_window=None, m
 
     Raises ValueError: 長さの不一致・非有限・2θ が増えない、``min_snr <= 0``。
     """
+    max_peaks = _check_limit(max_peaks, "max_peaks", "diffraction_peaks")
     x, y = _axis(two_theta, intensity)
     snr = _num(min_snr, "min_snr", positive=True)
     bw = 0.04 * (x[-1] - x[0]) if baseline_window is None else _num(baseline_window, "baseline_window", positive=True)
@@ -1061,7 +1076,7 @@ def _peaks_core(x, y, snr, bw, max_peaks, noise):
     for i in cand[np.argsort(-z[cand])]:
         if all(abs(i - j) > 2 for j in keep):
             keep.append(i)
-    keep = sorted(keep[:int(max_peaks)])
+    keep = sorted(keep if max_peaks is None else keep[:max_peaks])
     from scipy.optimize import least_squares
     out = {k: [] for k in ("two_theta", "height", "fwhm", "area", "snr", "fit_ok")}
     for n, i in enumerate(keep):

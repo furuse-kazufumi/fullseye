@@ -41,6 +41,20 @@ def _pos(v, name, op):
     return x
 
 
+def _check_limit(value, name, op):
+    if value is None:
+        return None
+    try:
+        n = int(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+                         (op, name, value)) from None
+    if n != value or n < 0:
+        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+                         (op, name, value)) from None
+    return n
+
+
 def _grid(wl_min_nm, wl_max_nm, n_points, op):
     lo, hi, n = float(wl_min_nm), float(wl_max_nm), int(n_points)
     if not (math.isfinite(lo) and math.isfinite(hi)) or lo <= 0.0 or hi <= lo or n < 2:
@@ -155,6 +169,7 @@ def fiber_lp_modes(v_number=6.0, max_modes=None):
     """
     op = "fiber_lp_modes"
     V = _pos(v_number, "v_number", op)
+    max_modes = _check_limit(max_modes, "max_modes", op)
     if V > 200.0:
         raise ValueError("%s: V = %.4g is beyond the solver's range (<= 200)" % (op, V))
     modes = []
@@ -193,11 +208,11 @@ def fiber_lp_modes(v_number=6.0, max_modes=None):
                     lo, flo = mid, fm
             u = 0.5 * (lo + hi)
             w = math.sqrt(max(V * V - u * u, 0.0))
+            if max_modes is not None and len(modes) >= max_modes:
+                break
             modes.append({"l": l, "m": m, "u": u, "w": w, "b": 1.0 - (u / V) ** 2, "cutoff_v": c,
                           "degeneracy": 2 if l == 0 else 4})
-            if max_modes is not None and len(modes) >= int(max_modes):
-                break
-        if max_modes is not None and len(modes) >= int(max_modes):
+        if max_modes is not None and len(modes) >= max_modes:
             break
     modes.sort(key=lambda d: -d["b"])
     return {"modes": modes, "n_modes": int(sum(d["degeneracy"] for d in modes)), "count_approx": V * V / 2.0, "v": V}

@@ -39,6 +39,20 @@ HEIGHTMAP_DEPTH_STEP_BATCH = 64          # [step] 一回の march 作業配列�
 HEIGHTMAP_DEPTH_RAY_BATCH = 16_384       # [ray] 一回の光線束の上限 / bound each ray bundle
 
 
+def _check_limit(value, name, op):
+    if value is None:
+        return None
+    try:
+        n = int(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+                         (op, name, value)) from None
+    if n != value or n < 0:
+        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+                         (op, name, value)) from None
+    return n
+
+
 def _grad2(a, cell):
     """(dz/dy, dz/dx) that tolerates a length-1 axis (np.gradient raises there).
 
@@ -395,6 +409,7 @@ def foothold_candidates(grid, cell: float = 0.05, window: int = 3,
     "here are places you may put a foot". Returns a list of dicts sorted best-first,
     each with ``cell`` (row, col), ``score``, and ``xy`` (world) when *extent* is
     given. The actionable output a foot-placement planner consumes."""
+    max_n = _check_limit(max_n, "max_n", "foothold_candidates")
     g = np.asarray(grid, np.float64)
     observed = np.isfinite(g)                       # never propose a foot where the
     score = foothold_score(g, cell=cell, window=window)   # terrain was not observed
@@ -410,9 +425,9 @@ def foothold_candidates(grid, cell: float = 0.05, window: int = 3,
     for y, x, v in zip(ys, xs, vals):
         if any((y - cy) ** 2 + (x - cx) ** 2 < min_cells ** 2 for cy, cx, _ in chosen):
             continue
-        chosen.append((y, x, v))
-        if len(chosen) >= int(max_n):
+        if max_n is not None and len(chosen) >= max_n:
             break
+        chosen.append((y, x, v))
     out = []
     for y, x, v in chosen:
         rec = {"cell": (int(y), int(x)), "score": float(v)}

@@ -29,6 +29,20 @@ def _img(image) -> np.ndarray:
     return a
 
 
+def _check_limit(value, name, op):
+    if value is None:
+        return None
+    try:
+        n = int(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+                         (op, name, value)) from None
+    if n != value or n < 0:
+        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+                         (op, name, value))
+    return n
+
+
 # ─────────────────────────────── 検出 ───────────────────────────────
 
 def ball_detect(image, *, mode: str = "bright", thresh=None, color=None, color_tol: float = 0.25,
@@ -39,6 +53,7 @@ def ball_detect(image, *, mode: str = "bright", thresh=None, color=None, color_t
     "chroma"(明るさで正規化した色の距離 < color_tol: 陰影に強い)。
     返り値 = ``[{"col", "row", "radius", "area", "fill", "score"}, …]``(score 降順、fill = 面積 / 外接円の面積で球らしさ)。
     半径が ``radius_range`` の外の塊は捨てる。"""
+    max_candidates = _check_limit(max_candidates, "max_candidates", "ball_detect")
     from scipy import ndimage
     img = np.asarray(image, np.float64)
     if mode in ("color", "chroma"):
