@@ -108,7 +108,8 @@ __all__ = [
     "volume_downsample",
     "vol_reduce_domain", "vol_bounding_box", "vol_crop_domain", "vol_uncrop",
     "vol_boundary", "vol_boundary_points", "vol_tiled_map",
-    "VOLOPS", "MAX_VOXELS", "MAX_EIGEN_VOXELS",
+    "VOLOPS", "MAX_VOXELS", "MAX_EIGEN_VOXELS", "MAX_REGION_LABEL",
+    "MAX_REGION_WORK_BYTES",
 ]
 
 #: The public 3-D analysis operators, by name (introspection / facade wiring).
@@ -128,6 +129,13 @@ MAX_VOXELS = 1 << 27
 #: / blobness), which allocate several full-volume temporaries. ~16.7 M voxels
 #: (~256**3). A larger volume must be cropped to an ROI or downsampled first.
 MAX_EIGEN_VOXELS = 1 << 24
+#: Largest label value accepted by :func:`vol_region_props`. The value is
+#: checked before compacting labels, so a sparse id cannot trigger a
+#: max-label-sized allocation.
+MAX_REGION_LABEL = 1 << 24
+#: Conservative peak-work estimate for compacting a label volume and finding
+#: its regions. Crop or relabel a larger volume before retrying.
+MAX_REGION_WORK_BYTES = 512 << 20
 
 
 # --------------------------------------------------------------------------- #
@@ -643,14 +651,31 @@ def vol_region_props(labels, spacing=None, surface="auto"):
         raise ValueError("vol_region_props: %d-voxel label volume exceeds the %d cap "
                          "(volops.MAX_VOXELS)" % (L.size, MAX_VOXELS))
     L = L.astype(np.int64, copy=False)
+    if L.size == 0:
+        raise ValueError("vol_region_props: labels is empty")
+    largest = int(L.max())
+    if largest > MAX_REGION_LABEL:
+        raise ValueError("vol_region_props: largest label %d exceeds the %d label cap "
+                         "(volops.MAX_REGION_LABEL)" % (largest, MAX_REGION_LABEL))
+    estimated = int(L.size) * (np.dtype(bool).itemsize + np.dtype(np.int32).itemsize
+                               + 2 * np.dtype(np.int64).itemsize)
+    if estimated > MAX_REGION_WORK_BYTES:
+        raise ValueError("vol_region_props: estimated %d-byte working set exceeds the %d-byte "
+                         "cap (volops.MAX_REGION_WORK_BYTES)"
+                         % (estimated, MAX_REGION_WORK_BYTES))
     sp = _spacing_tuple(spacing)
     voxvol = 1.0 if sp is None else float(sp[0] * sp[1] * sp[2])
-    slices = ndimage.find_objects(L)
+    foreground = L > 0
+    ids, inverse = np.unique(L[foreground], return_inverse=True)
+    compact = np.zeros(L.shape, dtype=np.int32)
+    compact[foreground] = inverse.astype(np.int32, copy=False) + 1
+    del foreground, inverse
+    slices = ndimage.find_objects(compact)
     props = []
     for i, sl in enumerate(slices, start=1):
         if sl is None:
             continue
-        sub = (L[sl] == i)
+        sub = (compact[sl] == i)
         cnt = int(sub.sum())
         if cnt == 0:
             continue
@@ -662,7 +687,7 @@ def vol_region_props(labels, spacing=None, surface="auto"):
         area = _surface_area(sub, sp, surface)
         volume = cnt * voxvol
         props.append({
-            "label": int(i),
+            "label": int(ids[i - 1]),
             "voxel_count": cnt,
             "volume": float(volume),
             "centroid": centroid,

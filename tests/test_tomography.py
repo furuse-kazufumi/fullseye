@@ -777,6 +777,13 @@ class TestLedger:
 # --------------------------------------------------------------------------- #
 # 10. fail-closed                                                              #
 # --------------------------------------------------------------------------- #
+def test_backprojection_includes_the_last_detector_bin():
+    sinogram = np.ones((2, 4), dtype=np.float64)
+    actual = tg.backproject_sinogram(
+        sinogram, angles_deg=np.array([0.0, 90.0]), size=4, span_deg=180.0)
+    assert np.allclose(actual, np.full((4, 4), np.pi))
+
+
 class TestFailClosed:
     @staticmethod
     def sino(n_a=60, n_d=None, size=64):

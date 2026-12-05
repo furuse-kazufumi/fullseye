@@ -8,6 +8,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.4 — (未定)
 
 - CT の明示角度重みが不規則な端点を二重計上しないようにし、狭い楔の単位誤り検出に明示の opt-in を追加しました。3-D Euler 数の 18 連結も実装しました。
+- CT の 180〜360 度 parallel FDK の冗長ビュー重み、検出器終端 bin、明示角度のビュー上限を修正しました。
+- 疎な volume label の計測を実在ラベルの compact 化に変更し、label 値と作業メモリの上限を追加しました。
 
 ## 1.2.2 — 2026-12-05
 

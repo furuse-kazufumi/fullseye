@@ -218,6 +218,36 @@ def test_region_props_faces_surface_is_deterministic_cube():
     assert p["surface_area"] == pytest.approx(6 * 9)  # 6 faces x 9 unit voxel-faces
 
 
+def test_region_props_compacts_sparse_labels_before_find_objects(monkeypatch):
+    labels = np.zeros((1, 1, 1), dtype=np.int64)
+    labels[0, 0, 0] = 10_000_000
+    original = volops.ndimage.find_objects
+    seen = {}
+
+    def capture(array):
+        result = original(array)
+        seen["slots"] = len(result)
+        return result
+
+    monkeypatch.setattr(volops.ndimage, "find_objects", capture)
+    props = volops.vol_region_props(labels, surface="faces")
+    assert seen["slots"] == 1
+    assert props[0]["label"] == 10_000_000
+    assert props[0]["voxel_count"] == 1
+
+
+def test_region_props_refuses_label_and_work_caps_before_region_allocation(monkeypatch):
+    labels = np.array([[[1]]], dtype=np.int64)
+    monkeypatch.setattr(volops, "MAX_REGION_LABEL", 0)
+    with pytest.raises(ValueError, match="MAX_REGION_LABEL"):
+        volops.vol_region_props(labels)
+
+    monkeypatch.setattr(volops, "MAX_REGION_LABEL", 1 << 24)
+    monkeypatch.setattr(volops, "MAX_REGION_WORK_BYTES", 1)
+    with pytest.raises(ValueError, match="MAX_REGION_WORK_BYTES"):
+        volops.vol_region_props(labels)
+
+
 # --------------------------------------------------------------------------- #
 # vol_gradient_magnitude — response localises at a step edge                  #
 # --------------------------------------------------------------------------- #

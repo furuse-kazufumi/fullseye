@@ -485,7 +485,7 @@ def _bilinear_views(b, q, nv, nu, view, iu, iv, strict_u):
             kv = jv + dv
             ok = (ku >= 0) & (ku < nu) & (kv >= 0) & (kv < nv)
             if strict_u:
-                ok = ok & (ju >= 0) & (ju + 1 < nu)
+                ok = ok & (ju >= 0) & (ju < nu)
             ind = (view * nv + kv) * nu + ku
             out = out + q[ind * ok] * wu * wv * ok
     return out

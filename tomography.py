@@ -636,9 +636,12 @@ def _backproject(sino: np.ndarray, angles_rad: np.ndarray, size: int) -> np.ndar
         s = xg * float(np.cos(ang)) + yg * float(np.sin(ang)) + half
         j0 = np.floor(s).astype(np.int64)
         f = s - j0
-        ok = (j0 >= 0) & (j0 + 1 < n_det)
-        j0c = np.clip(j0, 0, n_det - 2)
         row = sino[i]
+        ok = (s >= 0.0) & (s <= n_det - 1.0)
+        if n_det == 1:
+            acc += np.where(ok, row[0], 0.0)
+            continue
+        j0c = np.clip(j0, 0, n_det - 2)
         acc += np.where(ok, row[j0c] * (1.0 - f) + row[j0c + 1] * f, 0.0)
     return acc
 
@@ -664,7 +667,9 @@ def _backproject_geometry(angle: float, size: int, n_det: int) -> tuple:
     s = (grid[None, :] * float(np.cos(angle))
          + grid[:, None] * float(np.sin(angle)) + (n_det - 1) / 2.0)
     j0 = np.floor(s).astype(np.int64)
-    return np.clip(j0, 0, n_det - 2), s - j0, (j0 >= 0) & (j0 + 1 < n_det)
+    if n_det == 1:
+        return np.zeros_like(j0), np.zeros_like(s), (s == 0.0)
+    return np.clip(j0, 0, n_det - 2), s - j0, (s >= 0.0) & (s <= n_det - 1.0)
 
 
 def _project_from_geometry(img: np.ndarray, geometry: tuple) -> np.ndarray:
@@ -674,6 +679,8 @@ def _project_from_geometry(img: np.ndarray, geometry: tuple) -> np.ndarray:
 
 def _backproject_from_geometry(row: np.ndarray, geometry: tuple) -> np.ndarray:
     j0, f, ok = geometry
+    if row.size == 1:
+        return np.where(ok, row[0], 0.0)
     return np.where(ok, row[j0] * (1.0 - f) + row[j0 + 1] * f, 0.0)
 
 

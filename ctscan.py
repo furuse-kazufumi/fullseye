@@ -179,6 +179,9 @@ def _explicit_orbit(angles_deg, op, max_arc_deg=None):
     ang = np.deg2rad(np.asarray(angles_deg, dtype=np.float64).ravel())
     if ang.size < 1 or not np.all(np.isfinite(ang)):
         raise ValueError("%s: angles_deg must be finite and non-empty" % (op,))
+    if ang.size > MAX_VIEWS:
+        raise ValueError("%s: angles_deg has %d views, over the %d cap"
+                         % (op, ang.size, MAX_VIEWS))
     if ang.size > 1 and not np.all(np.diff(ang) > 0.0):
         raise ValueError("%s: angles_deg must be strictly increasing" % (op,))
     if ang.size == 1:
@@ -651,7 +654,12 @@ def _redundancy(geom, allow_incomplete, op):
             raise ValueError("%s: a parallel scan needs 180 degrees, got %g; use "
                              "sirt_reconstruct or tv_reconstruct, or pass "
                              "allow_incomplete=True" % (op, geom["arc_deg"]))
-        return np.ones((n, nu)), "half-turn"
+        if geom["arc_deg"] <= 180.0 + 1e-6:
+            return np.ones((n, nu)), "half-turn"
+        beta = (geom["angles_rad"] - geom["angles_rad"][0]) % (2.0 * np.pi)
+        overlap = (beta < arc - np.pi) | (beta >= np.pi)
+        weights = np.where(overlap, 0.5, 1.0)
+        return np.broadcast_to(weights[:, None], (n, nu)).copy(), "parallel-overlap"
     gamma = _fan_angles(geom)
     half_fan = float(np.max(np.abs(gamma)))
     offset = geom.get("offset_u", 0.0)
