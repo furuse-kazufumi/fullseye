@@ -128,7 +128,7 @@ To try it without installing, put the repository root on `PYTHONPATH` and `impor
 
 ```powershell
 $env:PYTHONPATH = "<path-to-fullseye>"
-py -3.11 -c "import fullseye; print(fullseye.version())"      # 0.1.0
+py -3.11 -c "import fullseye; print(fullseye.version())"
 ```
 
 After `pip install fullseye`, the first interactive execution of `fullseye` or
@@ -281,5 +281,4 @@ In a PyPI wheel, `coverage` exits 0 and explains that the checkout-only
 `fullseye ops`, `fullseye has`, and `fullseye doctor` as wheel-safe next steps; use a checkout for
 the detailed report.
 
-`fullseye.version()` returns `0.1.0`, and `op_names()` returns the 860 registry operators
-(as of 2026-09-03).
+The verification command above prints the current `fullseye.version()` and `op_names()` values. They change with releases, so this guide deliberately does not hard-code them.

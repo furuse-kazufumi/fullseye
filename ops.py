@@ -22,6 +22,7 @@ stdlib + numpy + scipy.ndimage only. C support is a growing image-sort subset.
 from __future__ import annotations
 
 import threading
+import warnings
 from dataclasses import dataclass
 from typing import Callable, Optional
 
@@ -3065,10 +3066,92 @@ def categories() -> dict[str, list[str]]:
 _NOT_A_CANDIDATE = frozenset({"bridge"})
 
 
+_OP_AVAILABILITY_CACHE: dict[str, bool] = {}
+
+
+def _availability_probe_input(sort: str):
+    """Small representative input for a dependency-only availability probe / 依存探針用の小入力。"""
+    if sort == REGION:
+        return np.zeros((8, 8), np.float64)
+    if sort == FEATURE:
+        return np.float64(0.0)
+    if sort == CONTOUR:
+        return {"shape": (8, 8), "cs": []}
+    if sort == VOLUME:
+        return np.zeros((2, 4, 4), np.float64)
+    if sort == MATCH:
+        return np.zeros(3, np.float64)
+    return np.zeros((8, 8), np.float64)
+
+
+def _probe_missing_dependencies(op, missing: set[str]) -> bool:
+    """Keep a registered op when its backend has a working twin / twin が動けば残す。"""
+    try:
+        import backend_safe
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            with backend_safe.strict_mode():
+                op.fn(_availability_probe_input(op.in_sort), 0.5, 0.5)
+    except backend_safe.MissingDependencyError as exc:
+        return getattr(exc, "module", None) not in missing
+    except Exception:
+        # Invalid probe data is not evidence that a dependency is absent.
+        return True
+    return True
+
+
+def op_available(op) -> bool:
+    """Return whether *op* can be selected in this environment / 選択可能性を返す。
+
+    The registry stays complete and in its original order; only the evolutionary
+    candidate view hides an operator whose providing backend failed or whose
+    optional imports are absent.  This is deliberately based on the same module
+    requirements and ``FAILED_BACKENDS`` used by the public missing-backend
+    diagnostics, rather than deleting entries from ``REGISTRY``.
+    """
+    name = getattr(op, "name", op)
+    if not isinstance(name, str):
+        return False
+    if not hasattr(op, "fn"):
+        op = _BY_NAME.get(name)
+        if op is None:
+            _OP_AVAILABILITY_CACHE[name] = False
+            return False
+    cached = _OP_AVAILABILITY_CACHE.get(name)
+    if cached is not None:
+        return cached
+    module = OP_MODULE.get(name)
+    if module is None:
+        _OP_AVAILABILITY_CACHE[name] = False
+        return False
+    failed = dict(globals().get("FAILED_BACKENDS", ()))
+    if module in failed:
+        _OP_AVAILABILITY_CACHE[name] = False
+        return False
+    try:
+        from importlib.util import find_spec
+        requirements = module_requirements(module)
+        missing = {dep for dep in requirements if find_spec(dep) is None}
+        available = not missing
+        if missing:
+            # Some backend modules contain both optional implementations and
+            # numpy twins (for example, skimage ops next to cv2 ops).  Probe the
+            # registered function so module-level requirements do not hide a
+            # genuine twin.  A MissingDependencyError is the fail-closed verdict.
+            available = _probe_missing_dependencies(op, missing)
+    except (ImportError, ModuleNotFoundError, ValueError):
+        # ``find_spec`` raises ValueError when a blocked module is present in
+        # sys.modules with a value of None (the standard-install test setup).
+        available = False
+    _OP_AVAILABILITY_CACHE[name] = bool(available)
+    return bool(available)
+
+
 def _candidates(sort: str) -> list[Op]:
     return [op for op in REGISTRY
             if (op.in_sort == sort or op.in_sort == ANY)
-            and op.category not in _NOT_A_CANDIDATE]
+            and op.category not in _NOT_A_CANDIDATE
+            and op_available(op)]
 
 
 @dataclass

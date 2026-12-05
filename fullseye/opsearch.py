@@ -1413,10 +1413,20 @@ def _format(res: dict) -> str:
 def main(argv=None) -> int:
     """``fullseye-rag search <query>`` / ``py -m fullseye.opsearch <query>`` の本体。"""
     import argparse
+
+    def positive_k(value):
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
+            raise argparse.ArgumentTypeError("-k must be an integer greater than or equal to 1") from None
+        if value < 1:
+            raise argparse.ArgumentTypeError("-k must be greater than or equal to 1")
+        return value
+
     ap = argparse.ArgumentParser(prog="fullseye-rag search",
                                  description="Find Fullseye operators by what they do (ja/en/zh/tw/ko/de/hi).")
     ap.add_argument("query", nargs="+", help="what you want to do, in any supported language")
-    ap.add_argument("-k", type=int, default=None, help="how many diverse rows (default: system find_ops_k, normally 7)")
+    ap.add_argument("-k", type=positive_k, default=None, help="how many diverse rows (must be at least 1)")
     ap.add_argument("--lang", choices=LANGS, default=None, help="summary language (default: from the query)")
     ap.add_argument("--in-sort", default=None)
     ap.add_argument("--out-sort", default=None)
