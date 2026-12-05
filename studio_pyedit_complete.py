@@ -804,6 +804,10 @@ def _doc_of(obj) -> str:
         return ""                                           # 利用者のクラスの物の __doc__ は読まない(__getattribute__ を通る)
     try:
         doc = safe.static_doc(obj)
+        if doc is None:
+            # 静的な __doc__ 記述子がない NumPy ufunc/dispatcher も対象にする。
+            # Cover inert library callables without a static __doc__ descriptor.
+            doc = inspect.getdoc(obj)
         return inspect.cleandoc(doc) if type(doc) is str else ""
     except Exception:                                       # noqa: BLE001
         return ""

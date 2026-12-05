@@ -165,3 +165,14 @@ def test_safe_library_signature_is_preserved():
     before = str(inspect.signature(np.linspace))
     assert safe.is_inert(np.linspace)
     assert complete._sig_text(np.linspace) == before
+
+
+def test_inert_numpy_callables_keep_documentation_and_summary():
+    """inert な NumPy 呼び出し可能値の docstring も保持する / Preserve docs for inert NumPy callables."""
+    for name in ("mean", "add", "clip"):
+        obj = getattr(np, name)
+        assert safe.is_inert(obj)
+        assert complete._doc_of(obj).strip()
+        signature = complete.signature_of_object(name, obj)
+        assert signature is not None
+        assert signature.summary.strip()
