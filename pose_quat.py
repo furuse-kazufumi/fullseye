@@ -165,10 +165,12 @@ def _as_pose(pose, fn="pose"):
         raise ValueError("%s: pose must be a 6/7-vector (tx, ty, tz, rx, ry, rz[, type]) or a 3x3 / 4x4 matrix, "
                          "got %s" % (fn, type(pose).__name__)) from None
     if p.shape == (4, 4):
+        check_rigid_pose(p, fn, proper=True)
         return hom_mat3d_to_pose_local(p)
     if p.shape == (3, 3):
         H = np.eye(4)
         H[:3, :3] = p
+        check_rigid_pose(H, fn, proper=True)
         return hom_mat3d_to_pose_local(H)
     if p.ndim == 1 and p.size in (6, 7):
         return p
@@ -176,8 +178,8 @@ def _as_pose(pose, fn="pose"):
                      "got shape %s" % (fn, p.shape))
 
 
-def _pose_to_R(pose):
-    pose = _as_pose(pose, "_pose_to_R")
+def _pose_to_R(pose, fn="_pose_to_R"):
+    pose = _as_pose(pose, fn)
     rx, ry, rz = pose[3], pose[4], pose[5]
     cx, sx = np.cos(rx), np.sin(rx)
     cy, sy = np.cos(ry), np.sin(ry)
@@ -263,7 +265,7 @@ def pose_invert(p):
 
 def pose_to_quat(pose):
     """pose(6/7 ベクトル、または 3×3 / 4×4 行列)の回転部を単位四元数 ``(w, x, y, z)`` に。"""
-    return _mat_to_quat(_pose_to_R(pose))
+    return _mat_to_quat(_pose_to_R(pose, "pose_to_quat"))
 
 
 def quat_to_pose(q, tx=0.0, ty=0.0, tz=0.0):

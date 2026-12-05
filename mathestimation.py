@@ -226,7 +226,11 @@ def crlb_gaussian(x, theta, sigma: float = 1.0, *, model: str = "gaussian_peak")
             op="crlb_gaussian"
         )
     except ValueError as exc:
-        raise ValueError("crlb_gaussian: Fisher information is degenerate (%s)" % exc) from None
+        detail = str(exc)
+        prefix = "crlb_gaussian: "
+        if detail.startswith(prefix):
+            detail = detail[len(prefix):]
+        raise ValueError("crlb_gaussian: Fisher information is degenerate (%s)" % detail) from None
     return {"fisher": info, "cov": cov, "std": np.sqrt(np.diag(cov)), "model": model}
 
 

@@ -8,7 +8,11 @@ from __future__ import annotations
 import numpy as np
 
 
-ROTATION_ATOL = 1e-6
+# Six-decimal JSON/YAML round-trips can accumulate just over 1e-6 of Gram-matrix
+# error. Keep the gate tight enough to reject a real scale while accepting that
+# documented interchange precision. / 6桁保存の丸め誤差は1e-6を少し超えうるため、
+# 倍率混入は断りつつ、この交換精度は受ける。
+ROTATION_ATOL = 1e-5
 HOMOGENEOUS_ROW_ATOL = 1e-9
 
 

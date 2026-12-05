@@ -715,6 +715,44 @@ def _normalize_2d(pts: np.ndarray):
     return ph, T
 
 
+def _points_are_collinear(pts: np.ndarray) -> bool:
+    """Return whether a point set has fewer than two measured dimensions.
+
+    点群が一方向にしか広がらないかを判定する。
+    """
+    centred = pts - pts.mean(axis=0)
+    s = np.linalg.svd(centred, compute_uv=False)
+    return bool(s[0] <= 0.0 or s[1] <= 1e-12 * s[0])
+
+
+def _is_pure_rotation_pair(pts1: np.ndarray, pts2: np.ndarray) -> bool:
+    """Identify an exact calibrated pure-rotation correspondence pair.
+
+    校正済みの純回転だけの対応点対を検出する。
+
+    A pure rotation maps normalized image points by a homography that is a
+    scaled orthogonal matrix. This is used only for rank-deficient inputs,
+    where the eight-point translation is otherwise unobservable.
+    純回転では正規化画像点のホモグラフィが倍率付き直交行列になるため、
+    8点法で並進を観測できない退化入力に限って使う。
+    """
+    rows = []
+    for (x, y), (u, v) in zip(pts1, pts2):
+        rows.append([-x, -y, -1.0, 0.0, 0.0, 0.0, u * x, u * y, u])
+        rows.append([0.0, 0.0, 0.0, -x, -y, -1.0, v * x, v * y, v])
+    _, _, Vt = np.linalg.svd(np.asarray(rows, dtype=np.float64), full_matrices=False)
+    H = Vt[-1].reshape(3, 3)
+    norm = np.linalg.norm(H)
+    if not np.isfinite(norm) or norm <= np.finfo(float).tiny:
+        return False
+    H /= norm
+    U, _, Vt = np.linalg.svd(H)
+    R = U @ Vt
+    scale = R / np.linalg.norm(R)
+    residual = min(np.linalg.norm(H - scale), np.linalg.norm(H + scale))
+    return bool(residual <= 1e-10)
+
+
 def fundamental_matrix(uv1, uv2) -> np.ndarray:
     """Fundamental matrix F (3, 3) from >=8 correspondences by the normalized
     eight-point algorithm (Hartley 1997), with the rank-2 constraint enforced.
@@ -733,11 +771,11 @@ def fundamental_matrix(uv1, uv2) -> np.ndarray:
     u2, v2 = bh[:, 0], bh[:, 1]
     A = np.stack([u2 * u1, u2 * v1, u2, v2 * u1, v2 * v1, v2, u1, v1, np.ones_like(u1)], 1)
     _, sA, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
-    rank_ratio = sA[-2] / sA[0] if sA[0] > 0.0 else 0.0
-    if not np.isfinite(rank_ratio) or rank_ratio <= 1e-12:
+    rank = int(np.linalg.matrix_rank(A, tol=1e-12 * sA[0])) if sA[0] > 0.0 else 0
+    if rank < 6 or _points_are_collinear(a) or _points_are_collinear(b):
         raise ValueError(
             "degenerate correspondences: eight-point design matrix has "
-            "insufficient rank (rank < 8)"
+            "insufficient independent image geometry"
         )
     F = Vt[-1].reshape(3, 3)
     U, S, Vt2 = np.linalg.svd(F)                # enforce rank 2
@@ -776,11 +814,16 @@ def essential_matrix(uv1, uv2, K, K2=None) -> np.ndarray:
     u2, v2 = bh[:, 0], bh[:, 1]
     A = np.stack([u2 * u1, u2 * v1, u2, v2 * u1, v2 * v1, v2, u1, v1, np.ones_like(u1)], 1)
     _, sA, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
-    rank_ratio = sA[-2] / sA[0] if sA[0] > 0.0 else 0.0
-    if not np.isfinite(rank_ratio) or rank_ratio <= 1e-12:
+    rank = int(np.linalg.matrix_rank(A, tol=1e-12 * sA[0])) if sA[0] > 0.0 else 0
+    if rank < 6 or _points_are_collinear(an) or _points_are_collinear(bn):
         raise ValueError(
             "degenerate correspondences: essential eight-point design matrix "
-            "has insufficient rank (rank < 8)"
+            "has insufficient independent image geometry"
+        )
+    if rank < 8 and _is_pure_rotation_pair(an, bn):
+        raise ValueError(
+            "degenerate correspondences: calibrated pair has pure rotation "
+            "and no observable translation"
         )
     E = Vt[-1].reshape(3, 3)
     E = T2.T @ E @ T1
