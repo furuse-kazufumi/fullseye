@@ -1641,16 +1641,23 @@ def _is_refused_gui_module(name) -> bool:
 
 
 class _RestrictedModules(Mapping):
-    """Read-only worker view of ``sys.modules``; GUI entries fail closed. / 作業側の読み取り専用写像。"""
+    """Worker view of ``sys.modules``; GUI entries fail closed while its guard is active.
 
-    __slots__ = ("_real", "_sys_proxy")
+    The mapping delegates ordinary module registration to the real table.  A proxy
+    retained after the run becomes transparent again because its guard is no longer
+    active. / 作業中だけ GUI 名を断り、通常の module 登録は本物へ渡す写像。
+    実行後に残った代理は見張りが外れると本物と同じように振る舞う。
+    """
 
-    def __init__(self, real):
+    __slots__ = ("_real", "_sys_proxy", "_guard")
+
+    def __init__(self, real, guard):
         object.__setattr__(self, "_real", real)
         object.__setattr__(self, "_sys_proxy", None)
+        object.__setattr__(self, "_guard", guard)
 
     def __getattribute__(self, name):
-        if name in {"_real", "_sys_proxy"}:
+        if name in {"_real", "_sys_proxy", "_guard"}:
             raise AttributeError(name)
         return object.__getattribute__(self, name)
 
@@ -1658,10 +1665,14 @@ class _RestrictedModules(Mapping):
         return object.__getattribute__(self, "_real")
 
     def _proxy(self):
-        return object.__getattribute__(self, "_sys_proxy")
+        return object.__getattribute__(self, "_sys_proxy") if self._active() else None
+
+    def _active(self):
+        guard = object.__getattribute__(self, "_guard")
+        return guard.installed and threading.get_ident() in guard.recs
 
     def _check(self, key):
-        if _is_refused_gui_module(key):
+        if self._active() and _is_refused_gui_module(key):
             raise ImportError(GUI_IMPORT_REFUSED % key)
 
     def __getitem__(self, key):
@@ -1678,13 +1689,17 @@ class _RestrictedModules(Mapping):
         return self._real_modules().get(key, default)
 
     def __iter__(self):
+        if not self._active():
+            return iter(self._real_modules())
         return (key for key in self._real_modules() if not _is_refused_gui_module(key))
 
     def __len__(self):
+        if not self._active():
+            return len(self._real_modules())
         return sum(1 for key in self._real_modules() if not _is_refused_gui_module(key))
 
     def __contains__(self, key):
-        return not _is_refused_gui_module(key) and key in self._real_modules()
+        return (not self._active() or not _is_refused_gui_module(key)) and key in self._real_modules()
 
     def __setitem__(self, key, value):
         self._check(key)
@@ -1713,25 +1728,39 @@ class _RestrictedModules(Mapping):
 
 
 class _RestrictedSys:
-    """Proxy for ``sys`` that cannot expose the real module table to a worker program. / 作業側の sys 代理。"""
+    """Proxy for ``sys`` that hides GUI modules only during the worker run.
 
-    __slots__ = ("_real", "_modules", "_snapshot")
+    Ordinary attributes are delegated to the real module, while replacing or
+    deleting ``sys.modules`` is rejected because it would remove the GUI gate.
+    / 作業中だけ GUI module を隠す ``sys`` の代理。通常の属性は本物へ渡し、
+    ``sys.modules`` の差し替えと削除だけは見張りを抜けるため断る。
+    """
 
-    def __init__(self):
+    __slots__ = ("_real", "_modules", "_guard")
+
+    def __init__(self, guard):
         real = sys
-        modules = _RestrictedModules(real.modules)
+        modules = _RestrictedModules(real.modules, guard)
         object.__setattr__(self, "_real", real)
         object.__setattr__(self, "_modules", modules)
-        object.__setattr__(self, "_snapshot", dict(vars(real)))
+        object.__setattr__(self, "_guard", guard)
         object.__setattr__(modules, "_sys_proxy", self)
 
+    def _active(self):
+        guard = object.__getattribute__(self, "_guard")
+        return guard.installed and threading.get_ident() in guard.recs
+
     def __getattribute__(self, name):
-        if name in {"_real", "_modules", "_snapshot"}:
+        if name in {"_real", "_modules", "_guard"}:
             raise AttributeError(name)
+        if name == "_active":
+            return object.__getattribute__(self, name)
         if name == "modules":
-            return object.__getattribute__(self, "_modules")
+            return object.__getattribute__(self, "_modules") if self._active() else object.__getattribute__(self, "_real").modules
         if name == "__dict__":
-            view = dict(object.__getattribute__(self, "_snapshot"))
+            if not self._active():
+                return vars(object.__getattribute__(self, "_real"))
+            view = dict(vars(object.__getattribute__(self, "_real")))
             view["modules"] = object.__getattribute__(self, "_modules")
             return view
         real = object.__getattribute__(self, "_real")
@@ -1740,19 +1769,21 @@ class _RestrictedSys:
     def __setattr__(self, name, value):
         if name == "modules":
             raise AttributeError("the worker sys proxy does not allow replacing sys.modules")
-        if name in {"_real", "_modules", "_snapshot"}:
+        if name in {"_real", "_modules", "_guard"}:
             raise AttributeError("the worker sys proxy is read-only")
         setattr(object.__getattribute__(self, "_real"), name, value)
 
     def __delattr__(self, name):
         if name == "modules":
             raise AttributeError("the worker sys proxy does not allow deleting sys.modules")
-        if name in {"_real", "_modules", "_snapshot"}:
+        if name in {"_real", "_modules", "_guard"}:
             raise AttributeError("the worker sys proxy is read-only")
         delattr(object.__getattribute__(self, "_real"), name)
 
     def __dir__(self):
-        return sorted(set(object.__getattribute__(self, "_snapshot")) | {"modules"})
+        if not self._active():
+            return dir(object.__getattribute__(self, "_real"))
+        return sorted(set(vars(object.__getattribute__(self, "_real"))) | {"modules"})
 
 
 def _restore_sys_views(namespace: dict) -> None:
@@ -1783,14 +1814,23 @@ def _is_mpl_figure(x) -> bool:
 
 
 class _ImportGuard:
-    """Guard worker imports while leaving library ``sys`` modules real.
+    """実行の間だけ効く見張り(設計書 §15、2026-11-13 第 2 回レビュー R3)。
 
-    Only the Program's globals receive the restricted proxy; imported library
-    modules receive the process ``sys`` so normal packages keep working. This
-    guard intentionally does not mediate aliases such as ``os.sys``.
-    / 利用者の名前空間だけを制限し、ライブラリ内部の sys は本物のままにする。
-    """
-    """実行の間だけ効く見張り(設計書 §15、2026-11-13 第 2 回レビュー R3):
+    利用者の Program の globals から直接行われた ``sys`` の import だけに
+    ``sys.modules`` の代理を渡し、ライブラリの module 本体や新しい dict を
+    渡した ``exec`` には本物の ``sys`` を渡す。代理を実行後に保持しても、
+    見張りが外れた後は本物の ``sys`` と同じに振る舞う。``os.sys`` のように
+    本物の ``sys`` を属性に持つ module、ライブラリ内部、Program が起こした
+    別スレッドは既知の制約として仲介しない。作業中の代理は通常の ``sys``
+    属性の変更を受け入れるが、``sys.modules`` の差し替えと削除は断る。
+    / Only imports made directly from the user's Program globals receive the
+    restricted proxy; library modules and ``exec`` with a fresh globals dict get
+    real ``sys``. Retained proxies become transparent after the guard is removed.
+    Aliases such as ``os.sys``, library internals, and child threads remain outside
+    this boundary. Ordinary ``sys`` attributes are writable, but replacing or
+    deleting ``sys.modules`` is refused.
+
+    実行の間だけ効く見張り(設計書 §15、2026-11-13 第 2 回レビュー R3):
 
     * **プログラムの作業スレッド**からの GUI の部品(:data:`GUI_TOOLKIT_MODULES`、matplotlib の窓を出す backend)の
       import を ``ImportError`` で断る。``import`` 文(相対 import も: ``__package__`` / ``__spec__`` / ``__name__``
@@ -1916,7 +1956,7 @@ class _ImportGuard:
         self.orig_import = builtins.__import__
         self.orig_import_module = importlib.import_module
         self.orig_importlib_import = importlib.__import__
-        self.sys_proxy = _RestrictedSys()
+        self.sys_proxy = _RestrictedSys(self)
 
         def restricted_result(mod, mine, caller_globals=None):
             # Only the user's globals receive the proxy; library module globals
