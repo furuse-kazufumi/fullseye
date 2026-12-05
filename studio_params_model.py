@@ -45,7 +45,7 @@ import safe_xml
 from fullseye import parambundle
 from fullseye.parambundle import ParamBundle, ParamError, ParamFileError, Quantity
 from defs_io import atomic_write
-from json_safety import _loads_limited, escape_json_surrogates
+from json_safety import SurrogatePairError, _loads_limited, escape_json_surrogates
 
 __all__ = [
     "ParamsModel", "Outcome", "Column", "Row", "Node", "FileStamp", "EditRefused",
@@ -760,7 +760,10 @@ def _write_bundle_atomic(leaves: Mapping[str, Any], path: str | os.PathLike) -> 
     def write_and_verify(tmp):
         nonlocal written_sha256
         if fmt == "json":
-            parambundle.save_params(bundle, tmp)
+            try:
+                parambundle.save_params(bundle, tmp)
+            except SurrogatePairError as exc:
+                raise _VerifyError("<surrogate pair>") from exc
         else:
             with open(tmp, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(bundle_text(want, fmt))
@@ -784,8 +787,13 @@ def write_bundle_atomic(leaves: Mapping[str, Any], path: str | os.PathLike) -> s
     The bundle is staged in the same folder, read back to verify values and
     types, then committed with ``os.replace``.  The public arguments and
     return value are intentionally kept stable for Studio and library callers.
+    Supported extensions are ``.json``, ``.yaml``, ``.yml``, and ``.xml``.
     """
-    return _write_bundle_atomic(leaves, path)[0]
+    p = os.fspath(path)
+    ext = os.path.splitext(p)[1].lower()
+    if ext not in (".json", ".yaml", ".yml", ".xml"):
+        raise ParamError("cannot write %r here (writable: .json, .yaml / .yml, .xml)" % ext)
+    return _write_bundle_atomic(leaves, p)[0]
 
 
 # ----------------------------------------------------------------------------------------------
@@ -905,8 +913,15 @@ class ParamsModel:
         ext = os.path.splitext(path)[1].lower()
         if not os.path.isfile(path):
             raise ParamFileError("not a file: %s" % path)
-        stamp = _stamp(path)
-        bundle = read_bundle(path, max_bytes=self._max_bytes)
+        initial_size = os.stat(path).st_size
+        if initial_size > self._max_bytes:
+            # サイズ超過はハッシュ前に reader の上限で断る。
+            # Let the reader reject by its bounded read before hashing this file.
+            bundle = read_bundle(path, max_bytes=self._max_bytes)
+            stamp = _stamp(path)
+        else:
+            stamp = _stamp(path)
+            bundle = read_bundle(path, max_bytes=self._max_bytes)
         fmt = FORMATS[ext]
         leaves = {k: bundle[k] for k in bundle}
         base = os.path.basename(path)

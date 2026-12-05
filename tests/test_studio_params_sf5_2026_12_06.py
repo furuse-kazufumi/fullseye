@@ -10,6 +10,7 @@ import pytest
 
 import defs_io
 import studio_params_model as M
+from fullseye import parambundle
 
 
 def _write(path, data: dict) -> None:
@@ -198,6 +199,59 @@ def test_public_writer_keeps_normal_utf8_bytes(tmp_path):
     expected = json.dumps(leaves, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
     M.write_bundle_atomic(leaves, path)
     assert path.read_text(encoding="utf-8") == expected
+
+
+def test_public_bundle_writer_is_in_the_generated_format_inventory():
+    from tools import audit_file_formats
+
+    report = audit_file_formats.build_report()
+    assert "studio_params_model.write_bundle_atomic" in report
+    assert "書きあり **50**" in report
+    assert "読み書き対 **37**" in report
+
+
+def test_oversized_file_is_rejected_before_hashing(tmp_path, monkeypatch):
+    path = tmp_path / "too-large.json"
+    path.write_bytes(b"{" + b" " * 127 + b"}\n")
+    hashed_sizes = []
+    real_hash_file = M._hash_file
+
+    def spy_hash_file(file_path, expected_size):
+        hashed_sizes.append(expected_size)
+        return real_hash_file(file_path, expected_size)
+
+    monkeypatch.setattr(M, "_hash_file", spy_hash_file)
+    out = M.ParamsModel(max_bytes=32).add_file(path)
+
+    assert not out.ok and out.code == "load.refused"
+    assert hashed_sizes == []
+
+
+@pytest.mark.parametrize("writer", [parambundle.save_params, defs_io.write_json_atomic])
+def test_json_writers_reject_adjacent_surrogates_without_silent_change(tmp_path, writer):
+    path = tmp_path / "pair.json"
+    pair = "\ud83d\ude00"
+
+    with pytest.raises(UnicodeError):
+        if writer is parambundle.save_params:
+            writer(parambundle.ParamBundle({"text": pair}), path)
+        else:
+            writer(path, {"text": pair})
+
+    assert not path.exists()
+
+
+def test_studio_pair_save_returns_verify_outcome(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"text": "ok"}) + "\n", encoding="utf-8")
+    model = M.ParamsModel()
+    assert model.add_file(path).ok
+    assert model.set_raw(0, "text", "\ud83d\ude00").ok
+
+    out = model.save(0)
+
+    assert not out.ok and out.code == "save.verify"
+    assert model.is_dirty(0)
 
 
 def test_window_save_all_continues_after_xml_surrogate_failure(tmp_path, monkeypatch):
