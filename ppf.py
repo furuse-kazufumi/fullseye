@@ -138,6 +138,23 @@ def _unit(v, axis=-1):
     return v / np.maximum(n, 1e-12)
 
 
+def _normalise_ppf_normals(normals, shape, name):
+    """Validate and unit-normalise PPF normals; zero vectors fail closed.
+
+    PPFの法線は有限かつ各行の長さが正でなければならない。零ベクトルを
+    epsilonで割って通すと、意味のないdescriptorが生成されるため拒否する。
+    """
+    N = np.asarray(normals, np.float64)
+    if N.shape != shape:
+        raise ValueError(f"{name} must have the same shape as points")
+    if not np.isfinite(N).all():
+        raise ValueError(f"{name} must contain only finite values")
+    lengths = np.linalg.norm(N, axis=1)
+    if np.any(lengths <= 0.0):
+        raise ValueError(f"{name} contains a zero vector")
+    return N / lengths[:, None]
+
+
 def _rot_align(a, b):
     """Rotation matrix taking unit vector ``a`` onto unit vector ``b``."""
     a = _unit(np.asarray(a, np.float64))
@@ -330,7 +347,9 @@ def ppf_model(points, normals=None, dist_step: float = None, angle_bins: int = 3
     returned descriptor across many scenes (build once, match many). ``dist_step``
     defaults to 1/20 of the model diameter; ``angle_bins`` sets the angular
     resolution. If *normals* is None they are estimated. Points, supplied normals,
-    and scalar parameters must be finite; invalid inputs raise ``ValueError``."""
+    and scalar parameters must be finite; invalid inputs raise ``ValueError``.
+    The model diameter must be finite and positive, and every supplied normal
+    must have positive length; degenerate inputs raise ``ValueError``."""
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
@@ -339,6 +358,9 @@ def ppf_model(points, normals=None, dist_step: float = None, angle_bins: int = 3
     M = P.shape[0]
     if M < 5:
         raise ValueError("need >= 5 model points")
+    diam = _invariant_diameter(P)
+    if not np.isfinite(diam) or diam <= 0.0:
+        raise ValueError("model diameter must be finite and positive")
     if normals is None:
         # ★ 素の PCA 法線は**符号が任意**で、回転すると 4 割の点で裏返る。PPF の
         #   特徴は法線どうしの角度なので、裏返れば鍵が変わる。実測(400 点、
@@ -349,14 +371,9 @@ def ppf_model(points, normals=None, dist_step: float = None, angle_bins: int = 3
         N = estimate_oriented_normals(P, k=k_normals)
     else:
         N = np.asarray(normals, np.float64)
-        if N.shape != P.shape:
-            raise ValueError("normals must have the same shape as points")
-        if not np.isfinite(N).all():
-            raise ValueError("normals must contain only finite values")
-        N = _unit(N)
-    diam = _invariant_diameter(P)
+    N = _normalise_ppf_normals(N, P.shape, "normals")
     if dist_step is None:
-        dist_step = diam / 20.0 if diam > 0 else 1.0
+        dist_step = diam / 20.0
     try:
         step = float(dist_step)
     except (TypeError, ValueError):
@@ -434,6 +451,7 @@ def surface_match(model: dict, scene_points, scene_normals=None,
     from registration import icp, apply_transform
     from scipy.spatial import cKDTree
 
+    model_points, _model_normals, diameter = _validated_ppf_model(model)
     S = np.asarray(scene_points, np.float64)
     if S.ndim != 2 or S.shape[1] != 3:
         raise ValueError("scene_points must be (N, 3)")
@@ -448,7 +466,7 @@ def surface_match(model: dict, scene_points, scene_normals=None,
         SN = _unit(np.asarray(scene_normals, np.float64))
         sign_choices = (1.0,)
     ns = S.shape[0]
-    M = model["points"].shape[0]
+    M = model_points.shape[0]
     dist_step = model["dist_step"]
     ab = model["angle_bins"]
     two_pi = 2.0 * np.pi
@@ -457,7 +475,6 @@ def surface_match(model: dict, scene_points, scene_normals=None,
     refs = rng.choice(ns, min(n_ref, ns), replace=False)
 
     tree = cKDTree(S)
-    diameter = float(model.get("diameter", _invariant_diameter(model["points"])))
     hypotheses = []
     for sgn in sign_choices:
         hypotheses.extend(_vote_hypotheses(S, sgn * SN, refs, tree, diameter, model,
@@ -575,8 +592,8 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
     return surface_match(model, scene_points, scene_normals, k_normals=k_normals, **kw)
 
 
-def _validated_ppf_inputs(model, scene_points, scene_normals, k_normals):
-    """Validate a reusable PPF model and scene. / 再利用 PPF モデルと場面を検査。"""
+def _validated_ppf_model(model):
+    """Validate a reusable PPF descriptor before any consumer uses it."""
     required = {"points", "normals", "table", "dist_step", "angle_bins"}
     if not isinstance(model, dict) or not required.issubset(model):
         raise ValueError("model must be a descriptor returned by ppf_model")
@@ -588,6 +605,16 @@ def _validated_ppf_inputs(model, scene_points, scene_normals, k_normals):
         raise ValueError("model normals must match model points")
     if not np.isfinite(points).all() or not np.isfinite(normals).all():
         raise ValueError("model points and normals must be finite")
+    _normalise_ppf_normals(normals, points.shape, "model normals")
+    diameter = float(model.get("diameter", _invariant_diameter(points)))
+    if not np.isfinite(diameter) or diameter <= 0.0:
+        raise ValueError("model diameter must be finite and positive")
+    return points, normals, diameter
+
+
+def _validated_ppf_inputs(model, scene_points, scene_normals, k_normals):
+    """Validate a reusable PPF model and scene. / 再利用 PPF モデルと場面を検査。"""
+    points, _normals, _diameter = _validated_ppf_model(model)
     scene = np.asarray(scene_points, np.float64)
     if scene.ndim != 2 or scene.shape[1:] != (3,) or scene.shape[0] == 0:
         raise ValueError("scene_points must be a non-empty (N, 3) array")

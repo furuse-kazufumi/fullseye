@@ -2788,6 +2788,10 @@ def distance_segment_segment(p0, p1, q0, q1):
     無限直線版を使うと**危険を過小評価する**(`poc_safety_clearance` の実測では
     同じ 2 本に対し 87.6 % の過小評価)。
 
+    The zero-length test is exact and all nonzero length comparisons use
+    scale-relative direction tolerances, so changing coordinate units does not
+    turn a small overlapping pair into a separated pair.
+
     Args:
         p0, p1: 線分 1 の端点 ``(3,)``。``p0 == p1`` なら点として扱う。
         q0, q1: 線分 2 の端点 ``(3,)``。
@@ -2819,27 +2823,53 @@ def distance_segment_segment(p0, p1, q0, q1):
     P0, P1 = _pt(p0, "p0"), _pt(p1, "p1")
     Q0, Q1 = _pt(q0, "q0"), _pt(q1, "q1")
     d1, d2, r = P1 - P0, Q1 - Q0, P0 - Q0
-    a = float(d1 @ d1)                          # 線分 1 の長さの 2 乗
-    e = float(d2 @ d2)                          # 線分 2 の長さの 2 乗
-    f = float(d2 @ r)
-    eps = 1e-12
-    if a <= eps and e <= eps:                   # 両方とも点
+    l1 = float(np.linalg.norm(d1))
+    l2 = float(np.linalg.norm(d2))
+
+    def _point_segment(point, start, direction, length):
+        projection = float((point - start) @ direction) / length
+        parameter = min(1.0, max(0.0, projection / length))
+        return start + parameter * direction
+
+    # Only exactly zero-length segments are points.  A fixed absolute epsilon
+    # changes that contract when the coordinate unit changes.
+    if l1 == 0.0 and l2 == 0.0:
         s = t = 0.0
-    elif a <= eps:                              # 線分 1 が点
-        s, t = 0.0, min(1.0, max(0.0, f / e))
+    elif l1 == 0.0:
+        s = 0.0
+        cq = _point_segment(P0, Q0, d2, l2)
+        t = float((cq - Q0) @ d2) / float(d2 @ d2)
+    elif l2 == 0.0:
+        t = 0.0
+        cp = _point_segment(Q0, P0, d1, l1)
+        s = float((cp - P0) @ d1) / float(d1 @ d1)
     else:
-        c = float(d1 @ r)
-        if e <= eps:                            # 線分 2 が点
-            t, s = 0.0, min(1.0, max(0.0, -c / a))
-        else:
-            b = float(d1 @ d2)
-            denom = a * e - b * b               # 平行なら 0
-            s = min(1.0, max(0.0, (b * f - c * e) / denom)) if denom > eps else 0.0
-            t = (b * s + f) / e
-            if t < 0.0:
-                t, s = 0.0, min(1.0, max(0.0, -c / a))
-            elif t > 1.0:
-                t, s = 1.0, min(1.0, max(0.0, (b - c) / a))
+        u1, u2 = d1 / l1, d2 / l2
+        cosine = float(np.clip(u1 @ u2, -1.0, 1.0))
+        denom = 1.0 - cosine * cosine
+        relative_eps = 64.0 * np.finfo(np.float64).eps
+        if denom <= relative_eps:
+            # For parallel segments, endpoint projections also find tiny overlaps.
+            candidates = [
+                (P0, _point_segment(P0, Q0, d2, l2)),
+                (P1, _point_segment(P1, Q0, d2, l2)),
+                (_point_segment(Q0, P0, d1, l1), Q0),
+                (_point_segment(Q1, P0, d1, l1), Q1),
+            ]
+            cp, cq = min(
+                candidates,
+                key=lambda pair: float(np.sum((pair[0] - pair[1]) ** 2)),
+            )
+            return float(np.linalg.norm(cp - cq)), cp, cq
+        along_1 = float(u1 @ r)
+        along_2 = float(u2 @ r)
+        s = (cosine * along_2 - along_1) / (l1 * denom)
+        s = min(1.0, max(0.0, s))
+        t = (cosine * (l1 * s) + along_2) / l2
+        if t < 0.0:
+            t, s = 0.0, min(1.0, max(0.0, -along_1 / l1))
+        elif t > 1.0:
+            t, s = 1.0, min(1.0, max(0.0, (l2 * cosine - along_1) / l1))
     cp = P0 + s * d1
     cq = Q0 + t * d2
     return float(np.linalg.norm(cp - cq)), cp, cq
@@ -2944,13 +2974,19 @@ def fit_circle_3d(points):
 
     ``fit_plane_3d`` で面 ``(c, n)`` を取り、面内の正規直交基底 ``(e1, e2)`` に点を射影して 2-D の
     代数円フィット(``|q|² = 2·cc·q + k`` の ``lstsq``)を解き、中心を 3-D に戻す。``(N,3)`` で
-    3 点未満は ValueError(3 点なら面は厳密、円は 3 点を通る)。
+    3 点未満または同一直線上の点は ValueError(円が定まらない)。
     ``center`` は面上の 3-D 点、``radius`` は float(負の根は 0 に clamp)、``normal`` は面の単位法線
     (符号任意)。円弧の一部だけ・面から外れた点が多いと半径が偏る(代数フィットの性質。面内残差は
     返さない)。
     用途: 穴・フランジ・リングの中心と径、``distance_point_line`` で軸からの偏心。
     """
-    P = _pts(points, "fit_circle_3d", 3); c, n, _ = fit_plane_3d(P)
+    P = _pts(points, "fit_circle_3d", 3)
+    singular_values = np.linalg.svd(P - P.mean(0), compute_uv=False)
+    scale = float(singular_values[0])
+    if scale == 0.0 or singular_values[1] <= 32.0 * np.finfo(float).eps * scale:
+        raise ValueError(
+            "fit_circle_3d: points must span a non-collinear 2-D set")
+    c, n, _ = fit_plane_3d(P)
     e1 = _u(np.cross(n, [1, 0, 0]) if abs(n[0]) < 0.9 else np.cross(n, [0, 1, 0]))
     e2 = np.cross(n, e1)
     xy = np.stack([(P - c) @ e1, (P - c) @ e2], 1)

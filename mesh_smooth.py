@@ -46,7 +46,7 @@ def _as_mesh(mesh: Sequence) -> Mesh:
     """入力メッシュを (verts (N,3) float64, faces (M,3) int64) へ検証。fail-closed。
 
     2 要素以上のシーケンス(verts, faces[, normals, ...])を受け、先頭 2 つを使う。
-    形状不正・非有限・面インデックスの範囲外は ValueError(退化を捏造せず拒否)。
+    形状不正・非有限・面インデックスの範囲外・零面積面は ValueError(退化を捏造せず拒否)。
     """
     if not isinstance(mesh, (tuple, list)) or len(mesh) < 2:
         raise ValueError(
@@ -68,6 +68,28 @@ def _as_mesh(mesh: Sequence) -> Mesh:
         raise ValueError(
             f"faces indices are out of range (expected [0,{len(V)}), "
             f"got [{int(F.min())},{int(F.max())}])")
+    # Reject zero-area faces with a scale-relative test.  This keeps the
+    # fail-closed mesh contract unchanged when coordinates use another unit.
+    triangles = V[F]
+    edge01 = triangles[:, 1] - triangles[:, 0]
+    edge02 = triangles[:, 2] - triangles[:, 0]
+    edge12 = triangles[:, 2] - triangles[:, 1]
+    edges = np.stack((edge01, edge02, edge12), axis=1)
+    if not np.isfinite(edges).all():
+        raise ValueError("faces produce non-finite edge lengths")
+    edge_scale = np.max(np.abs(edges), axis=(1, 2))
+    safe_scale = np.where(edge_scale > 0.0, edge_scale, 1.0)
+    relative_cross = np.linalg.norm(
+        np.cross(edge01 / safe_scale[:, None], edge02 / safe_scale[:, None]),
+        axis=1,
+    )
+    degenerate = (edge_scale == 0.0) | (
+        relative_cross <= 32.0 * np.finfo(np.float64).eps
+    )
+    if np.any(degenerate):
+        raise ValueError(
+            "faces contain zero-area or repeated-vertex triangles "
+            f"(first at row {int(np.flatnonzero(degenerate)[0])})")
     return V, F
 
 

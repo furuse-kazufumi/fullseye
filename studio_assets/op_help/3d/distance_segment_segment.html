@@ -7,6 +7,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p><b>有限線分</b>どうしの最短距離と、その最近接点の対。→ <code style="color:#22d3bf">(distance, cp, cq)</code>。</p>
 <p><code style="color:#22d3bf">distance_line_line</code> は<b>無限直線</b>の距離なので、離れた 2 線分に 0 を返すことがある(実測: (0,0,0)-(1,0,0) と (5,0,0)-(6,0,0) に対し 0.0、真値は 4.0)。手足・ロボットのリンク・配管・工具はどれも<b>有限</b>なので、安全距離や干渉判定に無限直線版を使うと<b>危険を過小評価する</b>(<code style="color:#22d3bf">poc_safety_clearance</code> の実測では同じ 2 本に対し 87.6 % の過小評価)。</p>
+<p>The zero-length test is exact and all nonzero length comparisons use scale-relative direction tolerances, so changing coordinate units does not turn a small overlapping pair into a separated pair.</p>
 <p>Args:</p>
 <p>p0, p1: 線分 1 の端点 <code style="color:#22d3bf">(3,)</code>。<code style="color:#22d3bf">p0 == p1</code> なら点として扱う。</p>
 <p>q0, q1: 線分 2 の端点 <code style="color:#22d3bf">(3,)</code>。</p>
