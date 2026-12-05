@@ -20,7 +20,14 @@ import os
 
 import numpy as np
 
-__all__ = ["read_bvh", "read_events", "events_to_frames"]
+__all__ = [
+    "read_bvh", "read_events", "events_to_frames",
+    "MAX_EVENT_DIMENSION", "MAX_EVENT_FRAME_BYTES",
+]
+
+# 画像の一辺とフレーム化バッファの上限。/ Explicit bounds for untrusted event files.
+MAX_EVENT_DIMENSION = 1 << 16
+MAX_EVENT_FRAME_BYTES = 512 * 1024 * 1024
 
 
 # ── BVH ──────────────────────────────────────────────────────────────────────────── #
@@ -166,6 +173,7 @@ def read_events(path) -> dict:
     Returns:
         ``x``・``y``(int64)、``t``(float64、ファイルの単位のまま)、``p``(int8、+1 / −1)、``columns``
         (どの列をどれと読んだか —— 推定したなら ``guessed=True``)、``shape``(x・y の最大 + 1)。
+        座標は ``0 <= x,y < MAX_EVENT_DIMENSION`` に制限する(画像の一辺の上限)。
     """
     p_ = os.fspath(path)
     ext = os.path.splitext(p_)[1].lower()
@@ -207,22 +215,33 @@ def read_events(path) -> dict:
         colmap = cols
     else:
         colmap = "by name"
-    x_raw = np.asarray(named["x"], np.float64)
-    y_raw = np.asarray(named["y"], np.float64)
-    if x_raw.ndim != 1 or y_raw.ndim != 1 or x_raw.shape != y_raw.shape:
-        raise ValueError("read_events: named x and y must be 1-D arrays of equal length")
+    try:
+        raw_cols = {k: np.asarray(named[k]) for k in ("x", "y", "t", "p")}
+    except (TypeError, ValueError):
+        raise ValueError("read_events: named x, y, t, p must be numeric 1-D arrays") from None
+    sizes = {a.size for a in raw_cols.values()}
+    if any(a.ndim != 1 for a in raw_cols.values()) or len(sizes) != 1:
+        raise ValueError("read_events: named x, y, t, p must be 1-D arrays of equal length")
+    try:
+        cols = {k: np.asarray(v, np.float64) for k, v in raw_cols.items()}
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("read_events: named x, y, t, p must be numeric 1-D arrays") from None
+    x_raw, y_raw, t, p_raw = (cols[k] for k in ("x", "y", "t", "p"))
     if (not np.isfinite(x_raw).all() or not np.isfinite(y_raw).all()
             or not np.array_equal(x_raw, np.rint(x_raw))
             or not np.array_equal(y_raw, np.rint(y_raw))):
         raise ValueError("read_events: named x and y coordinates must be finite integers")
+    if (x_raw.size and (x_raw.min() < 0 or y_raw.min() < 0
+                        or x_raw.max() >= MAX_EVENT_DIMENSION
+                        or y_raw.max() >= MAX_EVENT_DIMENSION)):
+        raise ValueError("read_events: coordinates must be in [0, %d)" % MAX_EVENT_DIMENSION)
     x = x_raw.astype(np.int64)
     y = y_raw.astype(np.int64)
-    t = np.asarray(named["t"], np.float64)
     if not np.isfinite(t).all():
         raise ValueError("read_events: event times must be finite")
-    pol = np.where(np.asarray(named["p"], np.float64) > 0, 1, -1).astype(np.int8)
-    if x.size and (x.min() < 0 or y.min() < 0):
-        raise ValueError("read_events: 座標が負(列の取り違え?)")
+    if not np.isfinite(p_raw).all() or not np.isin(p_raw, (-1.0, 0.0, 1.0)).all():
+        raise ValueError("read_events: polarity must contain only finite -1, 0, or 1 values")
+    pol = np.where(p_raw > 0, 1, -1).astype(np.int8)
     return {"x": x, "y": y, "t": t, "p": pol, "columns": colmap, "guessed": guessed,
             "shape": (int(y.max()) + 1 if y.size else 0, int(x.max()) + 1 if x.size else 0)}
 
@@ -234,14 +253,30 @@ def events_to_frames(events: dict, n_frames: int = 32, shape=None) -> np.ndarray
     その外に落ちるイベントは捨てるので、その分だけ和は合わない)。
 
     空の入力(``events`` が空の dict)は ValueError。
+    The output allocation is refused when ``T*H*W*itemsize`` exceeds
+    ``MAX_EVENT_FRAME_BYTES``; this check runs before ``numpy.zeros``.
     """
     if isinstance(events, dict) and len(events) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("events_to_frames: events is empty — pass a non-empty dict")
-    x, y, t, p = events["x"], events["y"], events["t"], events["p"]
-    H, W = shape if shape is not None else events["shape"]
-    T = int(n_frames)
-    if T < 1 or H < 1 or W < 1:
+    try:
+        x, y, t, p = (np.asarray(events[k]) for k in ("x", "y", "t", "p"))
+        H_raw, W_raw = shape if shape is not None else events["shape"]
+        T_raw = n_frames
+        H, W, T = int(H_raw), int(W_raw), int(T_raw)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise ValueError("events_to_frames: n_frames and shape must be positive integers") from None
+    if (isinstance(T_raw, (bool, np.bool_)) or isinstance(H_raw, (bool, np.bool_))
+            or isinstance(W_raw, (bool, np.bool_))
+            or T != T_raw or H != H_raw or W != W_raw
+            or T < 1 or H < 1 or W < 1):
         raise ValueError("events_to_frames: n_frames と shape は正")
+    sizes = {a.size for a in (x, y, t, p)}
+    if any(a.ndim != 1 for a in (x, y, t, p)) or len(sizes) != 1:
+        raise ValueError("events_to_frames: x, y, t, p must be 1-D arrays of equal length")
+    frame_bytes = T * H * W * np.dtype(np.float64).itemsize
+    if frame_bytes > MAX_EVENT_FRAME_BYTES:
+        raise ValueError("events_to_frames: requested %d bytes exceeds the %d-byte limit"
+                         % (frame_bytes, MAX_EVENT_FRAME_BYTES))
     out = np.zeros((T, H, W), np.float64)
     if t.size == 0:
         return out

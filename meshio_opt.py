@@ -71,6 +71,7 @@ __all__ = [
     "read_gltf", "read_gltf_merged", "read_las", "read_pcd",
     "formats_available", "OPT_FORMATS",
     "MAX_FILE_BYTES", "MAX_VERTICES", "MAX_FACES", "MAX_POINTS",
+    "MAX_GLTF_BYTE_STRIDE",
 ]
 
 #: Refuse files larger than this (untrusted input / accidental DoS guard).
@@ -81,6 +82,8 @@ MAX_VERTICES = 50_000_000
 MAX_FACES = 100_000_000
 #: Refuse a declared point count (LAS/PCD) larger than this.
 MAX_POINTS = 200_000_000
+#: glTF 2.0 byteStride is a 4-byte multiple no larger than 255 bytes.
+MAX_GLTF_BYTE_STRIDE = 255
 
 # glTF component types (little-endian by spec) -> numpy scalar dtype.
 _GLTF_COMPONENT = {
@@ -293,12 +296,38 @@ def _read_accessor(gltf, buffers, ai: int, src: str, *, indices: bool = False) -
         raise ValueError("%s: bufferView %d references missing buffer %d" % (src, bvi, bi))
     data = buffers[bi]
     elem = comp.itemsize * ncomp
-    stride = int(getattr(bv, "byteStride", None) or 0) or elem
-    start = int(getattr(bv, "byteOffset", None) or 0) + int(getattr(acc, "byteOffset", None) or 0)
+    raw_view_offset = getattr(bv, "byteOffset", None)
+    view_offset = int(raw_view_offset or 0)
+    raw_view_length = getattr(bv, "byteLength", None)
+    if view_offset < 0:
+        raise ValueError("%s: bufferView %d has a negative byteOffset" % (src, bvi))
+    view_end = len(data)
+    if raw_view_length is not None:
+        view_length = int(raw_view_length)
+        if view_length < 0 or view_offset > len(data) or view_length > len(data) - view_offset:
+            raise ValueError("%s: bufferView %d lies outside buffer %d" % (src, bvi, bi))
+        view_end = view_offset + view_length
+    raw_stride = getattr(bv, "byteStride", None)
+    if raw_stride is None:
+        stride = elem
+    else:
+        try:
+            stride = int(raw_stride)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("%s: accessor %d has an invalid byteStride %r" % (src, ai, raw_stride)) from None
+        if stride < elem or stride % 4 or stride > MAX_GLTF_BYTE_STRIDE:
+            raise ValueError("%s: accessor %d byteStride %d must be >= %d, a multiple of 4, and <= %d"
+                             % (src, ai, stride, elem, MAX_GLTF_BYTE_STRIDE))
+    raw_accessor_offset = getattr(acc, "byteOffset", None)
+    accessor_offset = int(raw_accessor_offset or 0)
+    if accessor_offset < 0 or accessor_offset % comp.itemsize:
+        raise ValueError("%s: accessor %d byteOffset %d is not aligned to component size %d"
+                         % (src, ai, accessor_offset, comp.itemsize))
+    start = view_offset + accessor_offset
     if count == 0:
         return np.zeros((0, ncomp), comp)
     span = start + stride * (count - 1) + elem
-    if start < 0 or span > len(data):
+    if start < view_offset or span > view_end or span > len(data):
         raise ValueError("%s: accessor %d needs bytes [%d, %d) but its buffer holds %d"
                          % (src, ai, start, span, len(data)))
     raw = np.frombuffer(data, np.uint8, count=stride * (count - 1) + elem, offset=start)

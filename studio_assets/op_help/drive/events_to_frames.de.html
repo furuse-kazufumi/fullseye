@@ -5,8 +5,9 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Teilt die Ereignisse zeitlich gleichmäßig in n_frames auf und summiert die Polaritäten pro Pixel zu Frames (T, H, W) (ON = +1, OFF = −1).</p>
-<p>Die Summe der Polaritäten aller Ereignisse stimmt mit der Gesamtsumme der Frames überein (mit dem Standard-<code style="color:#22d3bf">shape</code> werden keine Ereignisse verworfen; wird <code style="color:#22d3bf">shape</code> explizit angegeben, werden Ereignisse außerhalb davon verworfen, und die Summen weichen um diesen Anteil ab).</p>
-<p>Leere Eingabe (<code style="color:#22d3bf">events</code> ist ein leeres dict) löst <code style="color:#22d3bf">ValueError</code> aus.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>全イベントの極性の和はコマの総和と一致する(既定の <code style="color:#22d3bf">shape</code> では落とすイベントは無い。<code style="color:#22d3bf">shape</code> を明示すると、その外に落ちるイベントは捨てるので、その分だけ和は合わない)。</p>
+<p>空の入力(<code style="color:#22d3bf">events</code> が空の dict)は ValueError。The output allocation is refused when <code style="color:#22d3bf">T*H*W*itemsize</code> exceeds <code style="color:#22d3bf">MAX_EVENT_FRAME_BYTES</code>; this check runs before <code style="color:#22d3bf">numpy.zeros</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
