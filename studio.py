@@ -22,6 +22,7 @@ import tempfile
 import re
 import sys
 import traceback
+import weakref
 
 import numpy as np
 
@@ -8303,6 +8304,29 @@ def build_window(model=None, start_mode="pipeline"):
     Image/Perception/Inspector column."""
     from PySide6 import QtWidgets, QtGui, QtCore
 
+    def _list_selection_key(widget, role=QtCore.Qt.UserRole):
+        """再構築前の選択行の安定したキーを返す。Return the selected item's stable key before *widget* is rebuilt, or None.
+
+        The key is deliberately data rather than a row number: filtering, sorting, and
+        localisation can all change a list's order while the user's choice remains the
+        same.  Restore by key after rebuilding and fall back only when that key is gone.
+        """
+        item = widget.currentItem()
+        return item.data(role) if item is not None else None
+
+    def _restore_list_selection(widget, key, role=QtCore.Qt.UserRole, fallback_first=True):
+        """再構築した QListWidget で *key* を戻し、無ければ先頭を選ぶ。
+        Restore *key* in a rebuilt QListWidget, or select its first row if absent."""
+        if key is not None:
+            for row in range(widget.count()):
+                item = widget.item(row)
+                if item is not None and item.data(role) == key:
+                    widget.setCurrentItem(item)
+                    return item
+        if fallback_first and widget.count():
+            widget.setCurrentRow(0)
+        return None
+
     def _tbtn(icon_name, tip, *, accent=False, menu=None, w=30):
         """A compact **icon-only** tool button (no text label — the tooltip and
         accessibleName carry the meaning). ``menu`` attaches a popup so rarely-used
@@ -9174,6 +9198,7 @@ def build_window(model=None, start_mode="pipeline"):
         q = search.text().strip() if query is None else str(query)
         if query is not None and search.text() != q:
             search.blockSignals(True); search.setText(q); search.blockSignals(False)
+        keep = _list_selection_key(op_list)
         _clear_op_list_and_search_state()
         result = search_grouped(q, current_value=_search_current_value(), k=40,
                                 lang=_UI_LANG.get("code", "en"))
@@ -9220,6 +9245,7 @@ def build_window(model=None, start_mode="pipeline"):
         _target = _search_enter_target()          # M1: Enter で入る行を、押す前から選択状態で見せる
         if _target is not None:
             op_list.setCurrentItem(_target)      # 無ければ何も選ばない(Enter は入れずに理由を言う)
+        _restore_list_selection(op_list, keep, fallback_first=False)
         return result
     grouped_search = studio_panels.brand_wrap(          # the first search builds the index: the corner says so
         win._brand, grouped_search,
@@ -9276,8 +9302,7 @@ def build_window(model=None, start_mode="pipeline"):
             return
         # keep the highlighted op when it is still listed: the list refills whenever the
         # insertion point moves (e.g. right after Insert), and Run once / Insert act on it
-        _cur = op_list.currentItem()
-        keep = _cur.data(QtCore.Qt.UserRole) if _cur is not None else None
+        keep = _list_selection_key(op_list)
         _clear_op_list_and_search_state()
         fit_sort, fit_prev = _ops_upstream()
         entry_sort = _ops_entry_sort()
@@ -9340,8 +9365,7 @@ def build_window(model=None, start_mode="pipeline"):
                 it.setData(QtCore.Qt.UserRole + 5, _why)
                 it.setForeground(QtGui.QColor(MUTED))
             op_list.addItem(it)
-            if keep is not None and r["name"] == keep:
-                op_list.setCurrentItem(it)
+        _restore_list_selection(op_list, keep, fallback_first=False)
         _note = _ops_fit_note_text(fit_sort, fit_prev, len(ranked), in_category, entry_sort)
         ops_fit_note.setText(_note)
         # ★2026-11-12: 注記の行は一覧に譲り、全文はチェックボックスのツールチップに出す(件数・理由はそこで読める)
@@ -10006,12 +10030,13 @@ def build_window(model=None, start_mode="pipeline"):
         query = QtWidgets.QLineEdit(); query.setPlaceholderText(tr("Type a panel name…"))
         found = QtWidgets.QListWidget(); layout.addWidget(query); layout.addWidget(found)
         def refill(text=""):
+            keep = _list_selection_key(found)
             found.clear()
             for panel in studio_panels.panel_order(win, studio_layout.find_panels(text)):   # D21: the bar's order
                 item = QtWidgets.QListWidgetItem(win._docks[panel].windowTitle())
                 item.setData(QtCore.Qt.UserRole, panel); found.addItem(item)
             if found.count():
-                found.setCurrentRow(0)                     # Enter in the box opens the first one
+                _restore_list_selection(found, keep)       # Enter in the box opens the first one
             else:
                 item = QtWidgets.QListWidgetItem(tr("No panel by that name"))
                 item.setFlags(QtCore.Qt.NoItemFlags); found.addItem(item)
@@ -10083,10 +10108,61 @@ def build_window(model=None, start_mode="pipeline"):
     tb.addWidget(b_more)
 
     # ---- central graphics workspace: the primary image window ------------------ #
+    def _untrack_graphics_window(sub):
+        """Graphics 窓を追跡一覧から外し、current 状態を直す。
+        Remove a graphics subwindow from the live registry and heal current-window state."""
+        if sub is None:
+            return
+        win._graphics_windows[:] = [item for item in win._graphics_windows if item is not sub]
+        if getattr(win, "_current_gfx", None) is sub:
+            win._current_gfx = win._primary_gsub
+            try:
+                _update_current_indicator()
+            except (NameError, RuntimeError):
+                pass
+
+    def _forget_graphics_window(sub, view=None):
+        """閉じた Graphics 窓と画像 strip の台帳参照を忘れる。
+        Forget a closed graphics window and its image-strip ledger entry."""
+        _untrack_graphics_window(sub)
+        if view is not None:
+            studio_panels.forget_image_strip(win, view)
+
+    class _SecondaryGraphicsCloseFilter(QtCore.QObject):
+        """閉じるだけで隠す Qt でも QMdiSubWindow の通常 close を明示的に破棄する。
+        Make a normal QMdiSubWindow close explicit on Qt platforms that only hide it."""
+        def __init__(self, sub, view):
+            super().__init__(win)
+            self._sub_ref = weakref.ref(sub)
+            self._view = view
+
+        def eventFilter(self, obj, ev):
+            if obj is self._sub_ref() and ev.type() == QtCore.QEvent.Close:
+                _forget_graphics_window(obj, self._view)
+                obj.removeEventFilter(self)
+                self.deleteLater()
+                obj.deleteLater()
+            return False
+
+    def _track_graphics_window(sub, *, resident=False, view=None):
+        """Graphics 窓を登録し、close/destroy の対になった後始末を接続する。
+        Register a graphics subwindow with the matching close/destroy lifecycle."""
+        if not resident:
+            sub.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
+            view = view if view is not None else sub.widget()
+            close_filter = _SecondaryGraphicsCloseFilter(sub, view)
+            sub._fs_close_filter = close_filter
+            sub.installEventFilter(close_filter)
+            sub_ref = weakref.ref(sub)
+            sub.destroyed.connect(
+                lambda _obj=None, ref=sub_ref, image=view:
+                _forget_graphics_window(ref(), image))
+        win._graphics_windows.append(sub)
+
     gsub = mdi.addSubWindow(image_panel)
     gsub.setWindowTitle("Graphics 1")
     gsub.setObjectName("graphics_sub_1")
-    win._graphics_windows.append(gsub)
+    _track_graphics_window(gsub, resident=True)
 
     # The primary graphics sub-window is the HDevelop-style *resident* window: it
     # hosts the always-present image view AND the global Load/Demo/Save/Zoom
@@ -10150,7 +10226,7 @@ def build_window(model=None, start_mode="pipeline"):
         _loc = getattr(win, "_localize", None)    # (2026-11-15, D30) its tools speak the UI language and follow
         if _loc is not None and widget is None:   # a later switch (the window's language pass knows them)
             _loc(gv)
-        win._graphics_windows.append(sub)
+        _track_graphics_window(sub, view=gv)
         win._current_gfx = sub                     # a freshly opened window becomes current
         _update_current_indicator()
         win._flash and win._flash("opened %s" % sub.windowTitle())
@@ -18366,11 +18442,11 @@ def build_window(model=None, start_mode="pipeline"):
                 return None
             title = sub.windowTitle()
             mdi.removeSubWindow(sub)                # reparents inner to no parent
-            if sub in win._graphics_windows:
-                win._graphics_windows.remove(sub)
+            _untrack_graphics_window(sub)
             sub.deleteLater()
             top = QtWidgets.QMainWindow(win)
             top.setWindowFlag(QtCore.Qt.Window, True)
+            top.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
             top.setWindowTitle((title or "Graphics") + " — detached")
             top.setStyleSheet(win.styleSheet())
             if os.path.exists(_ICON_PATH):
@@ -18378,6 +18454,9 @@ def build_window(model=None, start_mode="pipeline"):
             if inner is not None:
                 top.setCentralWidget(inner)
             top.resize(480, 400)
+            top_ref = weakref.ref(top)
+            top.destroyed.connect(
+                lambda _obj=None, ref=top_ref: _forget_detached_graphics(ref()))
             top.show()
             win._detached_graphics.append(top)
             win._flash and win._flash("detached %s from the workspace" % (title or "graphics"))
@@ -18386,6 +18465,12 @@ def build_window(model=None, start_mode="pipeline"):
             report_error("Detach graphics", e)
             return None
     win._detach_graphics = detach_graphics
+
+    def _forget_detached_graphics(top):
+        """detach 済み top-level 窓を通常の close/delete 後に一覧から外す。
+        Drop a detached top-level window after its normal close/delete path."""
+        if top is not None:
+            win._detached_graphics[:] = [item for item in win._detached_graphics if item is not top]
 
     def reattach_graphics(top=None):
         """Return a detached graphics window to the MDI workspace."""
@@ -18406,7 +18491,7 @@ def build_window(model=None, start_mode="pipeline"):
             sub._fs_handle = win._gfx_handle_seq        # a reattached window gets a fresh handle
             sub.setWindowTitle(title or ("Graphics %d" % sub._fs_handle))
             sub.resize(440, 360); sub.show()
-            win._graphics_windows.append(sub)
+            _track_graphics_window(sub, view=inner)
             win._flash and win._flash("reattached %s to the workspace" % (title or "graphics"))
             return sub
         except Exception as e:

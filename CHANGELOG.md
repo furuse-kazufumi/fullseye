@@ -10,6 +10,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 Studio は実行中の重複操作を拒否し、言語を切り替えてもプロジェクトツリーの選択を保ちます。
 Studio のバッチ実行を共有 busy guard で直列化し、raw と display の Both 保存を一括コミットします。
 Studio の Run・F5・Apply・Program・batch・検証入口を一つの busy gate に通し、実行中の重複を拒否します。
+Studio の Graphics 窓を通常の close で追跡一覧と Qt オブジェクトから解放し、検索中の op とパネルの選択を言語切替後も名前で復元します。
 
 ## 1.2.2 — 2026-12-05
 

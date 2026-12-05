@@ -1810,6 +1810,30 @@ def adopt_image_strip(win, view, key=None):
     return strip
 
 
+def forget_image_strip(win, view):
+    """閉じた画像 view の strip をパネル台帳から直ちに外す。
+    Remove a closed image view's strip from the panel ledger immediately.
+
+    ``relayout`` also prunes invalid Qt wrappers eventually, but a normal graphics
+    close should release the Python-side ledger references at the same time as the
+    view.  Identity is used because the view may already be in Qt's destruction
+    phase and must not be queried.
+    """
+    if view is None:
+        return
+    st = getattr(win, "_panels", None)
+    if st is None:
+        return
+    keep = []
+    decl = st.get("strip_decl") or {}
+    for entry in st.get("strips", []):
+        if entry.get("shape") is view:
+            decl.pop(entry.get("key"), None)
+        else:
+            keep.append(entry)
+    st["strips"] = keep
+
+
 def _place_overlay(entry):
     strip, view = entry["strip"], entry["shape"]
     seen = _seen_rect(view)                      # the image area may clip the window (A2)
