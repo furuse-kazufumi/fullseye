@@ -155,6 +155,20 @@ std::mutex g_runtime_mutex;
 std::unordered_set<fs_runtime_t *> g_runtimes;
 
 #if defined(FULLSEYE_C_API_TESTING)
+std::atomic<uint32_t> g_test_fail_next_text_copies{0u};
+
+bool fail_next_text_copy_for_test() noexcept {
+    uint32_t remaining = g_test_fail_next_text_copies.load(std::memory_order_acquire);
+    while (remaining != 0u) {
+        if (g_test_fail_next_text_copies.compare_exchange_weak(
+                remaining, remaining - 1u, std::memory_order_acq_rel,
+                std::memory_order_acquire)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // CTest starts an isolated CPython in each standalone C/C++ executable.  The
 // production SDK deliberately keeps that interpreter alive until process exit:
 // a consumer can create, destroy, and create runtimes again without trying the
@@ -1563,6 +1577,16 @@ bool copy_text_span(const char *text, size_t bytes, bool optional, std::string *
     if (!valid_utf8(text, bytes)) {
         return false;
     }
+    // This helper validates without allocation but copies into std::string, so
+    // it may throw. Call it only inside an extern "C" try block. The hook is
+    // test-only and lets the ABI boundary exercise that failure explicitly.
+    // この補助関数は検査は確保しないが std::string へ写すため例外を投げうる。
+    // extern "C" の try 内だけで呼び、テスト時だけ確保失敗を注入する。
+#if defined(FULLSEYE_C_API_TESTING)
+    if (fail_next_text_copy_for_test()) {
+        throw std::bad_alloc();
+    }
+#endif
     out->assign(text, bytes);
     return true;
 }
@@ -1640,6 +1664,17 @@ struct fs_pipeline {
 extern "C" {
 
 #if defined(FULLSEYE_C_API_TESTING)
+FS_API fs_status_t FS_CALL fs_test_fail_next_text_copies(uint32_t count) {
+    try {
+        g_test_fail_next_text_copies.store(count, std::memory_order_release);
+        return FS_OK;
+    } catch (const std::bad_alloc &) {
+        return FS_E_OUT_OF_MEMORY;
+    } catch (...) {
+        return FS_E_INTERNAL;
+    }
+}
+
 FS_API fs_status_t FS_CALL fs_test_result_id_seed_next_generation(uint32_t generation) {
     try {
         if (generation == 0u) return FS_E_INVALID_ARG;
@@ -2184,12 +2219,16 @@ FS_API fs_status_t FS_CALL fs_pipeline_load_json_n(fs_runtime_t *runtime,
         set_error(runtime, "pipeline JSON contains a NUL byte and is not UTF-8 JSON; save it again from Studio as a UTF-8 .json file");
         return FS_E_INVALID_ARG;
     }
-    std::string json;
-    if (!copy_text_span(pipeline_json, pipeline_json_bytes, false, &json)) {
+    if (!valid_utf8(pipeline_json, pipeline_json_bytes)) {
         set_error(runtime, "pipeline JSON is not valid UTF-8; pass UTF-8 JSON bytes and save the Studio pipeline again");
         return FS_E_INVALID_ARG;
     }
     try {
+        std::string json;
+        if (!copy_text_span(pipeline_json, pipeline_json_bytes, false, &json)) {
+            set_error(runtime, "pipeline JSON is not valid UTF-8; pass UTF-8 JSON bytes and save the Studio pipeline again");
+            return FS_E_INVALID_ARG;
+        }
         RuntimeCall call(runtime);
         if (call.status() != FS_OK) {
             set_error(runtime, "could not enter the runtime while loading the pipeline");

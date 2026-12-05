@@ -6,6 +6,7 @@ import ctypes as C
 import gc
 import json
 import os
+import subprocess
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -29,6 +30,7 @@ FS_E_BAD_PARAMS = 12
 FS_E_BUSY = 14
 FS_E_UNSUPPORTED = 6
 FS_E_INTERNAL = 9
+FS_E_OUT_OF_MEMORY = 7
 FS_VALUE_IMAGE = 1
 FS_VALUE_REGION = 2
 FS_VALUE_OBJECTSET = 3
@@ -184,6 +186,8 @@ def _bind(lib):
     lib.fs_test_result_id_wait_for_lease.restype = C.c_int
     lib.fs_test_result_id_resume_lease.argtypes = []
     lib.fs_test_result_id_resume_lease.restype = C.c_int
+    lib.fs_test_fail_next_text_copies.argtypes = [C.c_uint32]
+    lib.fs_test_fail_next_text_copies.restype = C.c_int
 
 
 @pytest.fixture(scope="module")
@@ -1079,6 +1083,95 @@ def test_pipeline_json_rejects_invalid_utf8_at_the_c_boundary(abi):
     assert status == FS_E_INVALID_ARG
     assert not pipeline.value
     assert "valid UTF-8" in _error(lib, runtime)
+
+
+@pytest.mark.parametrize(
+    "label,payload,byte_count,error_fragment",
+    [
+        ("null", None, 1, "UTF-8 JSON bytes"),
+        ("empty", b"", 0, "empty"),
+        ("nul", b"{}\x00", 3, "NUL byte"),
+        ("invalid", b"\xff", 1, "valid UTF-8"),
+        ("overlong", b"\xc0\xaf", 2, "valid UTF-8"),
+        ("surrogate", b"\xed\xa0\x80", 3, "valid UTF-8"),
+        ("truncated", b"\xe3\x81", 2, "valid UTF-8"),
+    ],
+)
+def test_pipeline_json_rejects_invalid_spans_at_the_c_boundary(
+    abi, label, payload, byte_count, error_fragment
+):
+    """Every malformed explicit span is rejected before Python / 不正な span は Python 前に拒否する。"""
+    lib, runtime = abi
+    raw = None if payload is None else C.create_string_buffer(payload)
+    pointer = None if raw is None else C.cast(raw, C.c_void_p)
+    pipeline = C.c_void_p(0x1234)
+    status = lib.fs_pipeline_load_json_n(runtime, pointer, byte_count, C.byref(pipeline))
+    assert status == FS_E_INVALID_ARG, label
+    assert not pipeline.value, label
+    assert error_fragment in _error(lib, runtime), label
+
+
+def test_pipeline_json_oom_is_contained_and_copy_failures_are_shared(abi, tmp_path):
+    """Injected text-copy failures stay in the C ABI and leave the runtime usable."""
+    lib, runtime = abi
+    ascii_payload = json.dumps(
+        {"fullseye_pipeline": 1, "name": "inspect", "stages": [["threshold", 0.5, 0.5]]}
+    ).encode("utf-8")
+    unicode_payload = json.dumps(
+        {"fullseye_pipeline": 1, "name": "検査🔬", "stages": [["threshold", 0.5, 0.5]]},
+        ensure_ascii=False,
+    ).encode("utf-8")
+
+    assert lib.fs_test_fail_next_text_copies(1) == FS_OK
+    pipeline = C.c_void_p(0x1234)
+    assert lib.fs_pipeline_load_json_n(runtime, ascii_payload, len(ascii_payload), C.byref(pipeline)) == FS_E_OUT_OF_MEMORY
+    assert not pipeline.value
+    assert "out of memory" in _error(lib, runtime)
+
+    # The same runtime remains usable, including a non-ASCII UTF-8 payload.
+    assert lib.fs_pipeline_load_json_n(runtime, unicode_payload, len(unicode_payload), C.byref(pipeline)) == FS_OK
+    lib.fs_pipeline_destroy(pipeline)
+
+    path = tmp_path / "inspect.json"
+    path.write_bytes(ascii_payload)
+    assert lib.fs_test_fail_next_text_copies(1) == FS_OK
+    pipeline = C.c_void_p(0x1234)
+    path_bytes = os.fsencode(path)
+    assert lib.fs_pipeline_load_path_n(runtime, path_bytes, len(path_bytes), C.byref(pipeline)) == FS_E_OUT_OF_MEMORY
+    assert not pipeline.value
+    assert "out of memory" in _error(lib, runtime)
+
+    found = C.c_void_p(0x1234)
+    found_bytes = C.c_size_t(99)
+    assert lib.fs_test_fail_next_text_copies(1) == FS_OK
+    assert lib.fs_find_ops_json_n(runtime, b"{}", 2, C.byref(found), C.byref(found_bytes)) == FS_E_OUT_OF_MEMORY
+    assert not found.value and found_bytes.value == 0
+    assert "out of memory" in _error(lib, runtime)
+
+    result = C.c_uint64(0x1234)
+    assert lib.fs_test_fail_next_text_copies(1) == FS_OK
+    assert lib.fs_call_id_n(runtime, b"registry:threshold", len(b"registry:threshold"), None, 0,
+                            b"{}", 2, C.byref(result)) == FS_E_OUT_OF_MEMORY
+    assert not result.value
+    assert "out of memory" in _error(lib, runtime)
+
+
+def test_pipeline_copy_oom_child_process_returns_status_not_an_exception(abi):
+    """The C frame never leaks std::bad_alloc / 子プロセスでも例外を C ABI 外へ出さない。"""
+    lib, _runtime = abi
+    script = ROOT / "tests" / "c_api_pipeline_oom_child.py"
+    env = os.environ.copy()
+    env["FULLSEYE_C_API_LIBRARY"] = str(_library_path())
+    current_pythonpath = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = str(ROOT) + os.pathsep + str(ROOT / "tests") + (
+        os.pathsep + current_pythonpath if current_pythonpath else ""
+    )
+    completed = subprocess.run(
+        [sys.executable, str(script)], cwd=ROOT, env=env,
+        capture_output=True, text=True, timeout=120,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "status=7" in completed.stdout, completed.stdout
 
 
 def test_find_ops_json_n_rejects_null_invalid_utf8_and_oversized_input(abi):

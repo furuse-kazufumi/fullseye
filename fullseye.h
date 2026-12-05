@@ -277,8 +277,10 @@ FS_API fs_status_t FS_CALL fs_call_id_n(fs_runtime_t *runtime,
  * JSON schema, every stage name and the complete sort chain before they return
  * a handle.  Path and JSON spans are UTF-8 and need not end in NUL.  Paths are
  * limited to the same bound as runtime paths; JSON text and files are limited
- * to 1 MiB. / ABI 0.3 の Studio 保存 pipeline API。両 loader は閉じた JSON
- * schema、全段の op 名、全体の型連鎖を、ハンドルを返す前に検査する。 */
+ * to 1 MiB. Allocation failure while loading JSON returns FS_E_OUT_OF_MEMORY
+ * and leaves *out NULL. / ABI 0.3 の Studio 保存 pipeline API。両 loader は
+ * 閉じた JSON schema、全段の op 名、全体の型連鎖を、ハンドルを返す前に検査する。
+ * JSON 読み込みのメモリ不足時は FS_E_OUT_OF_MEMORY を返し、*out は NULL のままにする。 */
 FS_API fs_status_t FS_CALL fs_pipeline_load_json_n(fs_runtime_t *runtime,
                                                     const char *pipeline_json,
                                                     size_t pipeline_json_bytes,
