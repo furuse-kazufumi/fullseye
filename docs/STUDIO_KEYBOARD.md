@@ -70,6 +70,7 @@ Fullseye Studio のショートカットキーは、利用者が自分で決め�
 | 範囲 | 効く所 | 仕組み | 2 打鍵 |
 |---|---|---|---|
 | 窓全体(`window`) | 窓全体、テキスト欄、段の一覧、Program 欄、Program 欄の検索欄、画像の窓 | Qt の表(QAction / QShortcut) | 使える |
+| パネル(`panel`) | 各パネルとその子部品 | Qt の表(QAction / QShortcut) | 使える |
 | 段の一覧(`pipeline_list`) | 段の一覧 | Qt の表(QAction / QShortcut) | 使える |
 | グラフィクス窓(`graphics_subwindow`) | 画像の窓 | Qt の表(QAction / QShortcut) | 使える |
 | Program 欄(`program_editor`) | Program 欄 | 部品が自分で先に受ける | — |
@@ -161,7 +162,7 @@ Studio の既定」という意味で、Visual Studio のキーを全部写し�
 | `editops_line_duplicate` | 行を複製 | `Ctrl+D` | `Alt+Shift+Down` |
 | `editops_bracket_jump` | 対応する括弧へ移動 | `Ctrl+]` | `Ctrl+Shift+\` |
 
-全部のコマンド(153 個。★ は 2 つの型で違う行。「—」はキー無し = 自分で割り当てられる):
+全部のコマンド(154 個。★ は 2 つの型で違う行。「—」はキー無し = 自分で割り当てられる):
 
 | ID | 操作 | 範囲 | Visual Studio 風(既定) | VS Code 風 |
 |---|---|---|---|---|
@@ -306,7 +307,7 @@ Studio の既定」という意味で、Visual Studio のキーを全部写し�
 | `image_viewer_next` | 次の画像(画像ビューア) | 画像ビューアの窓 | `Right` | `Right` |
 | `image_viewer_previous` | 前の画像(画像ビューア) | 画像ビューアの窓 | `Left` | `Left` |
 
-組み込み(13 個。この版では変えられない。当たりの検査と一覧のために載せている):
+組み込み(14 個。この版では変えられない。当たりの検査と一覧のために載せている):
 
 | ID | 操作 | 範囲 | キー |
 |---|---|---|---|
@@ -322,6 +323,7 @@ Studio の既定」という意味で、Visual Studio のキーを全部写し�
 | `fixed_view3d_fov` | 3-D 表示: 視野角 | 3-D 表示 | `+` / `=` / `]` / `-` / `[` |
 | `fixed_view3d_reset` | 3-D 表示: 元に戻す | 3-D 表示 | `R` |
 | `fixed_view3d_wireframe` | 3-D 表示: 線画 | 3-D 表示 | `W` |
+| `fixed_panel_menu` | パネルメニュー | パネル | `Alt+M` |
 | `fixed_mdi_close` | 画像の窓を閉じる(Qt) | グラフィクス窓 | `Ctrl+F4` / `Ctrl+W` |
 
 ## 4. 保存の場所と形式

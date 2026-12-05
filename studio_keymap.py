@@ -81,6 +81,7 @@ class Scope(NamedTuple):
 
 SCOPES = {s.name: s for s in (
     Scope("window", "Main window", "qt", "main", chords=True),
+    Scope("panel", "Panel", "qt", "panel", chords=True),
     Scope("pipeline_list", "Pipeline stage list", "qt", "stage_list", chords=True),
     Scope("graphics_subwindow", "Graphics window", "qt", "graphics", chords=True),
     Scope("program_editor", "Program editor", "filter", "code_editor"),
@@ -103,6 +104,7 @@ _MENUS = ("menu_bar", "menu_bar_other")
 _TEXT = ("text", "text_lost")
 PLACES = {
     "main": ("the main window", ("window",) + _MENUS),
+    "panel": ("panels", ("window", "panel") + _MENUS),
     "text_field": ("text fields", ("window",) + _MENUS + _TEXT),
     "stage_list": ("the stage list", ("window", "pipeline_list") + _MENUS),
     "program_editor": ("the Program editor", ("window", "program_editor", "editor", "editor_box") + _MENUS + _TEXT),
@@ -482,6 +484,7 @@ COMMANDS = (
     _c("fixed_view3d_fov", "3-D view: field of view", "view3d", "+|=|]|-|[", fixed=True, own_title=True),
     _c("fixed_view3d_reset", "3-D view: reset", "view3d", "R", fixed=True, own_title=True),
     _c("fixed_view3d_wireframe", "3-D view: wireframe", "view3d", "W", fixed=True, own_title=True),
+    _c("fixed_panel_menu", "Panel menu", "panel", "Alt+M", fixed=True, own_title=True),
     _c("fixed_mdi_close", "Close the graphics window (Qt)", "graphics_subwindow", "Ctrl+F4|Ctrl+W", fixed=True,
        own_title=True),
 )

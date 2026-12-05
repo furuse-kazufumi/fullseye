@@ -4802,21 +4802,43 @@ def shortcut_table(items):
 #: コマンドパレットの別名(日本語・英語・やりたいことの言い方)。action の鍵 -> 空白区切りの語。
 #: 表示する名前(label)はそのまま、検索のときだけ label + この語に当てる(STUDIO_UX_RULES §6)。
 PALETTE_WORDS = {
-    "project_open": "project folder open folder files explorer tree プロジェクト フォルダ フォルダを開く ファイル ツリー エクスプローラ ctrl+shift+j",
+    "project_open": "project folder open folder files explorer tree プロジェクト フォルダ フォルダを開く ファイル ツリー エクスプローラ",
     "project_new": "project new project create folder プロジェクト 新しいプロジェクト 新規 フォルダ作成 ファイル ツリー",
     "project_panel": "project folder files explorer tree panel プロジェクト フォルダ ファイル ツリー エクスプローラ パネル",
     "params_window": "parameters parameter bundle bundles compare json yaml toml xml パラメータ 束 比べる 設定ファイル",
-    "program_find": "find search 検索 探す 見つける 文字列 テキスト検索 ctrl+f",
-    "program_replace": "replace substitute find and replace 置換 置き換え 置き換える 一括置換 ctrl+h",
-    "program_find_next": "find next next match 次を検索 次へ 次の一致 f3",
-    "program_find_prev": "find previous previous match 前を検索 前へ 前の一致 shift+f3",
-    "program_comment": "comment uncomment toggle comment out コメント コメントアウト コメント解除 行コメント 無効化 ctrl+/",
-    "program_help_here": "help operator reference docs documentation ヘルプ 説明 リファレンス op オペレータ 使い方 f1 shift+f1",
+    "program_find": "find search 検索 探す 見つける 文字列 テキスト検索",
+    "program_replace": "replace substitute find and replace 置換 置き換え 置き換える 一括置換",
+    "program_find_next": "find next next match 次を検索 次へ 次の一致",
+    "program_find_prev": "find previous previous match 前を検索 前へ 前の一致",
+    "program_comment": "comment uncomment toggle comment out コメント コメントアウト コメント解除 行コメント 無効化",
+    "program_help_here": "help operator reference docs documentation ヘルプ 説明 リファレンス op オペレータ 使い方",
     "program_font_bigger": "font size zoom in bigger larger text 文字サイズ 文字 拡大 大きく フォント ズーム",
     "program_font_smaller": "font size zoom out smaller text 文字サイズ 文字 縮小 小さく フォント ズーム",
     "run_selection": "run selection selected lines partial run 選んだ行 選択 部分実行 一部だけ 実行",
     "ask_ai": "ask ai question assistant help perplexity chatgpt claude 聞く 質問 相談 AI に聞く ヘルプ",
 }
+
+
+def _shortcut_hint(widget, command_id):
+    """Return the current registry spelling for a command (現在の登録簿のキーを返す)。
+
+    The editor and stage rows can be created before the Qt keymap controller is
+    installed.  The registry default is therefore the safe fallback; once the
+    window has a controller, user assignments are read live from it.
+    """
+    try:
+        import studio_keymap as _km
+        owner = widget
+        ctl = None
+        while owner is not None:
+            ctl = getattr(owner, "_keymap", None)
+            if ctl is not None:
+                break
+            owner = owner.parentWidget() if hasattr(owner, "parentWidget") else None
+        keys = ctl.keymap.keys(command_id) if ctl is not None else _km.Keymap().keys(command_id)
+        return " / ".join(keys)
+    except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+        return ""
 
 
 def palette_filter(labels, query):
@@ -7298,9 +7320,13 @@ def _code_editor_class(QtWidgets, QtGui, QtCore):
             word = self.word_under_cursor()
             if self.on_open_ledger_op is not None and word and word in ledger_op_names():
                 menu.addSeparator()
-                a = menu.addAction(tr("Try %s in the ledger op window") % word + "\tCtrl+Shift+L")
+                key = _shortcut_hint(self, "python_editor_ledger_op")
+                label = tr("Try %s in the ledger op window") % word
+                a = menu.addAction(label + (("\t" + key) if key else ""))
                 a.triggered.connect(lambda _=False, w=word: self.on_open_ledger_op(w))
-            a2 = menu.addAction(tr("Complete fs. / fs.ledger. name") + "\tCtrl+Space")
+            key = _shortcut_hint(self, "fixed_complete")
+            label = tr("Complete fs. / fs.ledger. name")
+            a2 = menu.addAction(label + (("\t" + key) if key else ""))
             a2.triggered.connect(lambda _=False: self.show_completions(force=True))
             menu.exec(ev.globalPos())
 
@@ -8736,9 +8762,11 @@ def build_window(model=None, start_mode="pipeline"):
     m.addAction(act_top); m.addAction(act_bottom)
     m.addSeparator(); m.addAction(act_clear)
     m.addSeparator(); m.addAction(act_focus_search)          # Ctrl+F reachable from the menu too
+    m.addAction(act_code_to_editor)
     menu_view = _menu(mb, "&View", "view")
     menu_view.addAction(act_zin); menu_view.addAction(act_zout)
     menu_view.addSeparator(); menu_view.addAction(act_fit); menu_view.addAction(act_11)
+    menu_view.addSeparator(); menu_view.addAction(act_focus_image); menu_view.addAction(act_find_panel)
     menu_view.addSeparator()          # Display mode submenu + 3D surface appended once the display combo exists
     m = _menu(mb, "&Run", "run")
     m.addAction(act_reset); m.addAction(act_step)
@@ -10741,8 +10769,9 @@ def build_window(model=None, start_mode="pipeline"):
             if byp:                                   # switched off: greyed + struck through, still in its place
                 _f = it.font(); _f.setStrikeOut(True); it.setFont(_f)
                 it.setForeground(QtGui.QColor(_C("muted")))
-                it.setToolTip(tr("bypassed: this stage passes its input through unchanged (Ctrl+B switches it on again)")
-                              + "\n\n" + it.toolTip())
+                bypass_key = _shortcut_hint(stage_list, "bypass")
+                bypass_tip = tr("bypassed: this stage passes its input through unchanged (%s switches it on again)") % bypass_key
+                it.setToolTip(bypass_tip + "\n\n" + it.toolTip())
             it.setData(QtCore.Qt.UserRole + 1, it.toolTip())    # the row's own tooltip; icons add a status line
             stage_list.addItem(it)
         state["validity_rows"] = validity_rows
@@ -14887,8 +14916,19 @@ def build_window(model=None, start_mode="pipeline"):
         # 台帳の op は「実行窓をその op で開く」(Ctrl+P → 名前 → Enter の 3 手で試せる。2026-10-03)
         items += [("ledger: " + n, (lambda n=n: win._open_ledger_runner(n))) for n in ledger_op_names()]
         labels = [lbl for lbl, _ in items]
-        # 検索に当てる文字列 = 表示名 + 別名の語(日本語・英語)。先頭の action だけが別名を持つ
-        hay = [(lbl + " " + PALETTE_WORDS.get(action_keys[i], "")) if i < len(action_keys) else lbl
+        # 検索の別名は現在の登録キーを含め、古いリテラルキーを残さない。
+        # Search aliases include the current registry assignment, never a stale literal key.
+        def _palette_alias(action_id):
+            alias = PALETTE_WORDS.get(action_id, "")
+            try:
+                import studio_keymap as _km
+                ctl = getattr(win, "_keymap", None)
+                if ctl is not None and action_id in _km.BY_ID:
+                    alias = (alias + " " + " ".join(k.lower() for k in ctl.keymap.keys(action_id))).strip()
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+                pass
+            return alias
+        hay = [(lbl + " " + _palette_alias(action_keys[i])) if i < len(action_keys) else lbl
                for i, lbl in enumerate(labels)]
         dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("Command palette"))
         tag_dialog(dlg, "editor")
@@ -15294,9 +15334,15 @@ def build_window(model=None, start_mode="pipeline"):
         _a.setShortcutContext(QtCore.Qt.WindowShortcut)   # fires app-wide, not only on the pipeline list
         _a.triggered.connect(_fn)
         win.addAction(_a)                                 # keep the shortcut active even without a menu
-        # P-11 (2026-11-12): these three did the same as Run all / Step forward / Reset to start above, so the
-        # Run menu listed every item twice.  They stay registered (F5 / Ctrl+R, F6, Shift+F5 keep working from
-        # any panel); the menu shows one entry per action and its hint names the second key.
+    # Run メニューは F5/F6/Shift+F5 を実際に所有する窓全体の QAction を出す。
+    # The Run menu must expose the same window-wide actions that actually own F5/F6/Shift+F5.
+    # The stage-list actions remain for their scoped Home/Ctrl+Right/ Ctrl+Return bindings and toolbar buttons.
+    _run_menu = win._menus["run"]
+    for _old in (act_reset, act_step, act_runall):
+        _run_menu.removeAction(_old)
+    _before = act_run_sel if act_run_sel in _run_menu.actions() else None
+    for _dbg in (act_dbg_run, act_dbg_step, act_dbg_reset):
+        _run_menu.insertAction(_before, _dbg)
     # (registered into win._actions below, once that dict exists)
     # -- program / code editor wiring (parse <-> pipeline, timed run, step) ---- #
     import time as _time
@@ -19216,6 +19262,22 @@ def build_window(model=None, start_mode="pipeline"):
                         table.pop(obj, None)
                 except RuntimeError:
                     table.pop(obj, None)
+    def _refresh_shortcut_hints():
+        """Refresh non-QAction hints from the live keymap (非 QAction の案内を登録簿から更新する)。"""
+        ctl = getattr(win, "_keymap", None)
+        if ctl is None:
+            return
+        import studio_keymap as _km
+        keys = ctl.keymap.keys("run_all")
+        base = win._tt_en.get(b_runall, b_runall.toolTip())
+        translated = tr(base)
+        b_runall.setToolTip(_km.retarget_text(
+            translated, [(("Ctrl+Enter", "Ctrl+Return"), keys)], _UI_LANG.get("code", "en")))
+        i = selected_index()
+        refresh_stage_list(select=i if 0 <= i < len(model.stages) else None,
+                           sync_code=False, sync_ui=False)
+
+        win._refresh_shortcut_hints = _refresh_shortcut_hints
 
     def localize(root):
         """Register a lazily-built dialog/window subtree for localisation and apply
@@ -19815,6 +19877,16 @@ def build_window(model=None, start_mode="pipeline"):
         # panel; a third: rows whose buttons join the strip as more groups - the Pipeline's Export & I/O)
         "variables": (vrow, None), "ab": (_abbtn, None), "graphics_1": (itop, view)}
     studio_panels.install(win, tr, _settings)   # panel bar + title bands + first-run arrangement (image + code)
+    # パネルの並びを終えた後、Project の toggle を登録簿の QAction に置き換える。
+    # Replace the Project toggle with its registry-backed action after panel ordering is complete.
+    _project_toggle = dock_project.toggleViewAction()
+    if _project_toggle in menu_panels.actions():
+        _project_pos = menu_panels.actions().index(_project_toggle)
+        _project_after = menu_panels.actions()[_project_pos + 1] if _project_pos + 1 < len(menu_panels.actions()) else None
+        menu_panels.removeAction(_project_toggle)
+        menu_panels.insertAction(_project_after, act_project_panel)
+    elif act_project_panel not in menu_panels.actions():
+        menu_panels.insertAction(menu_panels.actions()[0] if menu_panels.actions() else None, act_project_panel)
     menu_panels.addSeparator()
     menu_panels.addAction(act_params_window)    # D87: Window ▸ Panels ▸ Parameters… (keep Window grouped)
     studio_theme.watch_code_fonts(QtWidgets.QApplication.instance())   # dialogs / editor tabs built later
@@ -19942,6 +20014,9 @@ def build_window(model=None, start_mode="pipeline"):
             act_runall.setToolTip(_keymap_text.tooltip_text(
                 act_runall.text().replace("&", "").replace("…", ""), act_runall.statusTip(),
                 _keymap.keymap.keys("run_all")))
+        refresh_hints = getattr(win, "_refresh_shortcut_hints", None)
+        if callable(refresh_hints):
+            refresh_hints()
 
     def _pm_first_steps(py):
         """起動時の案内(最初の 3 手)を Program 欄のモードに合わせる: Python のモードでは「F5 で例を実行」、

@@ -444,6 +444,9 @@ def _install_hooks(win, st: _State) -> None:
         except Exception as exc:                               # noqa: BLE001
             print("studio_keymap_qt: %s: %s" % (type(exc).__name__, exc))
         _retarget_all(win, st)
+        refresh_hints = getattr(win, "_refresh_shortcut_hints", None)
+        if callable(refresh_hints):
+            refresh_hints()
         try:
             import studio_panels  # noqa: PLC0415
             current = get(win)
@@ -1867,6 +1870,9 @@ def install(win, settings=None, tr=None, lang=None, flash=None, palette_words: d
         palette_words.setdefault("help_here", _PALETTE_HELP_WORDS)
     _install_help(win, ctl, st, palette_words)
     st.on_lang.append(lambda: ctl.recheck(flash=True))       # 言語を変えたら、今の言語で効かない上書きを知らせる
+    refresh_hints = getattr(win, "_refresh_shortcut_hints", None)
+    if callable(refresh_hints):
+        ctl.changed.connect(refresh_hints)
     ctl.load()
     ctl.apply()
     _install_image_focus(win, st)

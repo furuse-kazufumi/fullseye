@@ -2185,13 +2185,13 @@
    "de": "Wert %s → %s",
    "hi": "मान %s → %s"
   },
-  "bypassed: this stage passes its input through unchanged (Ctrl+B switches it on again)": {
-   "ja": "バイパス中: この段は入力をそのまま通します(Ctrl+B で戻す)",
-   "zh": "已旁路:此阶段原样传递输入(Ctrl+B 恢复)",
-   "tw": "已旁路:此階段原樣傳遞輸入(Ctrl+B 恢復)",
-   "ko": "우회 중: 이 단계는 입력을 그대로 통과시킵니다(Ctrl+B로 복원)",
-   "de": "Überbrückt: Diese Stufe reicht ihre Eingabe unverändert durch (Strg+B schaltet sie wieder ein)",
-   "hi": "बायपास: यह चरण इनपुट को ज्यों का त्यों आगे देता है (Ctrl+B से वापस चालू)"
+  "bypassed: this stage passes its input through unchanged (%s switches it on again)": {
+   "ja": "バイパス中: この段は入力をそのまま通します(%s で戻す)",
+   "zh": "已旁路:此阶段原样传递输入(%s 恢复)",
+   "tw": "已旁路:此階段原樣傳遞輸入(%s 恢復)",
+   "ko": "우회 중: 이 단계는 입력을 그대로 통과시킵니다(%s로 복원)",
+   "de": "Überbrückt: Diese Stufe reicht ihre Eingabe unverändert durch (%s schaltet sie wieder ein)",
+   "hi": "बायपास: यह चरण इनपुट को ज्यों का त्यों आगे देता है (%s से वापस चालू)"
   },
   "Bypass stage (on/off)": {
    "ja": "段をバイパス(入/切)",

@@ -334,7 +334,7 @@ def test_the_f5_entries_say_python_in_python_mode_and_come_back_in_pipeline_mode
         _pump(0.1)
         assert run_all.text() == table["Run as Python"]["ja"]
         assert dbg_run.text() == table["Run as Python (F5 / Ctrl+R)"]["ja"]
-        assert btn.toolTip() == table["Run the Program text as Python (Ctrl+Enter)"]["ja"]
+        assert "Ctrl+Return" in btn.toolTip() and "Ctrl+Enter" not in btn.toolTip()
         win._apply_language("en")
         _pump(0.1)
         pm.set_mode(pm_mod.MODE_PIPELINE)
