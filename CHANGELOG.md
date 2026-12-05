@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.4 — (未定)
 
 - 点‐面 ICP は零・非有限の法線行を対応から外し、使える対応が足りなければ断る。`surface_match(refine=False)` は有限の RMSE を返し、TSDF の `integrate` は整数・bool の TSDF と桁あふれする weight、fx・fy が 0 の K を断る。
+- `geometry_validation` を wheel に同梱し、3-D 精密化の shape・singleton 軸・空入力のエラーは `scene` / `template` の引数名を明示する。
 - 3-D メッシュ平滑化は、等値面抽出などが出す零面積面を 1.2.2 と同じように受け付ける一方、同じ頂点番号を繰り返す面と全ての面が零面積のメッシュは断る。円・PPF・線分の幾何は退化入力を断るか、尺度相対の許容差を使う。
 - Point-cloud matching now rejects non-3-D phase inputs and too-small log-polar projections, while geometry and QEM normalization remains scale-relative.
 - 3-D 精密化と scene-flow のピラミッド経路は singleton 軸と不可能な downsampling level を引き続き fail-closed で断り、空入力のメッセージは 1.2.2 の引数名を保つ。

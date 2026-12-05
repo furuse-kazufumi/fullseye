@@ -844,6 +844,28 @@ def test_refinement_empty_volume_names_argument_before_axis_validation(shape, ex
         X.refine_peak_newton(empty, [1, 1, 1], max_iter=1)
 
 
+@pytest.mark.parametrize("fn", [X.refine_translation_lk, X.refine_lm])
+def test_refinement_volume_shape_errors_name_argument(fn):
+    """Shape and singleton-axis failures identify scene/template, not only the op."""
+    scene = np.ones((8, 8, 8), dtype=np.float32)
+    template = np.ones((2, 2, 2), dtype=np.float32)
+    with pytest.raises(ValueError, match=r": volume must be a 3-D array") as exc:
+        fn(scene[:, :, 0], template, [1, 1, 1], iters=1)
+    assert f"{fn.__name__}: scene" in str(exc.value)
+
+    with pytest.raises(ValueError, match=r": volume must be a 3-D array") as exc:
+        fn(scene, template[:, :, 0], [1, 1, 1], iters=1)
+    assert f"{fn.__name__}: template" in str(exc.value)
+
+    with pytest.raises(ValueError, match=r": volume axes must be at least 2 samples") as exc:
+        fn(np.ones((1, 8, 8), dtype=np.float32), template, [0, 1, 1], iters=1)
+    assert f"{fn.__name__}: scene" in str(exc.value)
+
+    with pytest.raises(ValueError, match=r": template is empty") as exc:
+        fn(scene, np.zeros((0, 2, 2), dtype=np.float32), [1, 1, 1], iters=1)
+    assert f"{fn.__name__}: template" in str(exc.value)
+
+
 @skip
 def test_3d_volume_singletons_and_pyramid_levels_fail_closed():
     """3-D operators reject singleton grid axes and impossible pyramid depths."""

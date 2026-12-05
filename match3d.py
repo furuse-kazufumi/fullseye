@@ -38,18 +38,19 @@ def _f32_finite(arr, name):
 def _require_3d_volume(arr, name, *, arg=None, min_axis=1):
     """Validate a volume shape before a backend sees it / backend 前に体積形状を検査する。"""
     a = np.asarray(arr)
+    label = "%s: %s" % (name, arg) if arg is not None else name
     if a.ndim != 3:
-        raise ValueError("%s: volume must be a 3-D array (got shape %r)" % (name, a.shape))
-    if arg is not None and a.size == 0:
+        raise ValueError("%s: volume must be a 3-D array (got shape %r)" % (label, a.shape))
+    if a.size == 0:
         empty_name = arg if arg is not None else "volume"
-        raise ValueError("%s: %s is empty — pass at least one element" % (name, empty_name))
+        raise ValueError(
+            "%s: %s is empty — pass at least one element (got shape %r)" %
+            (name, empty_name, a.shape))
     if any(int(s) < min_axis for s in a.shape):
         raise ValueError(
             "%s: volume axes must be at least %d samples (got shape %r); "
             "singleton axes cannot be normalized by the trilinear grid" %
-            (name, min_axis, a.shape))
-    if a.size == 0:
-        raise ValueError("%s: volume is empty — pass at least one element" % name)
+            (label, min_axis, a.shape))
     return a
 
 
