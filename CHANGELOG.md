@@ -5,6 +5,10 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.4 — (未定)
+
+RAG の直接 CLI は編集済み skill を skills 外へ退避し、install は link を辿らず部分導入を残しません。報告を原子的に保存し、golden の非有限 knob、XLSX の NumPy 数、監査ログの行境界を fail-closed に扱います。
+
 ## 1.2.2 — 2026-12-05
 
 1.2.2 は、2 回目の不具合探しで見つかった M1・M2・X9 の不具合を直し、ViEW2026 の台帳を CL1〜CL3 として凍結した。汎用アルゴリズムの同名 op を改名し、手元だけの PoC 2 本と点群 op の説明・訳を整え、MCP・C API・Studio・入出力の fail-closed の回帰を追加した。
