@@ -12,7 +12,11 @@ import accel_vol
 import depth_bilateral
 
 
+HAS_TORCH = accel_typed._HAS_TORCH and accel_vol._HAS_TORCH
+
+
 @pytest.mark.parametrize("shape", [(h, w) for h in (1, 2, 3) for w in (1, 2, 3)])
+@pytest.mark.skipif(not accel_typed._HAS_TORCH, reason="torch is unavailable")
 def test_typed_joint_bilateral_matches_cpu_for_tiny_shapes(shape):
     """Small axes must use NumPy reflect semantics without a padding error."""
     depth = (np.arange(np.prod(shape), dtype=np.float64).reshape(shape) + 10.0) / 10.0
@@ -29,6 +33,7 @@ def test_typed_joint_bilateral_matches_cpu_for_tiny_shapes(shape):
     np.testing.assert_allclose(actual, expected, atol=2e-6, rtol=0.0)
 
 
+@pytest.mark.skipif(not HAS_TORCH, reason="torch is unavailable")
 def test_resident_pipeline_empty_and_one_stage_cases_match_2d_and_3d():
     """Empty batches are empty, empty steps are identity, and one stage runs."""
     image = np.arange(9, dtype=np.float64).reshape(3, 3) / 10.0

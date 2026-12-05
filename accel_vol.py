@@ -32,7 +32,15 @@ except Exception:  # pragma: no cover
 
 def _to_vol_batch(vols, device, *, binary_entry=False):
     """list[(D,H,W)] -> (B,1,D,H,W) float32 tensor(float32 直積み=転送床を下げる)。"""
-    x = np.stack([prepare_host_input(v, binary_entry=binary_entry) for v in vols])[:, None]
+    first = np.asarray(vols[0])
+    x = np.empty((len(vols),) + first.shape, dtype=np.float32)
+    for k, volume in enumerate(vols):
+        if np.shape(volume) != first.shape:
+            raise ValueError("batch volumes must share one shape, got %r and %r" %
+                             (first.shape, np.shape(volume)))
+        x[k] = (prepare_host_input(volume, binary_entry=True)
+                if binary_entry else volume)
+    x = x[:, None]
     return torch.as_tensor(x, dtype=torch.float32, device=device)
 
 

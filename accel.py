@@ -55,7 +55,12 @@ def _to_batch(imgs, device, *, binary_entry=False):
     for k, im in enumerate(imgs):
         if np.shape(im) != first.shape:          # 代入の broadcast で黙って通さない(np.stack と同じく拒む)
             raise ValueError("batch images must share one shape, got %r and %r" % (first.shape, np.shape(im)))
-        x[k] = prepare_host_input(im, binary_entry=binary_entry)
+        # Ordinary transfers use the destination buffer as the float32 cast
+        # (通常転送は転送先への代入だけで float32 化する)。
+        # Only a boundary-sensitive binary entry needs a host temporary first
+        # (境界に敏感な二値入口だけ host の一時配列を先に作る)。
+        x[k] = (prepare_host_input(im, binary_entry=True)
+                if binary_entry else im)
     x = x[:, None, :, :] if x.ndim == 3 else np.moveaxis(x, 3, 1)
     return torch.as_tensor(x, dtype=torch.float32, device=device)
 

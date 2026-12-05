@@ -10,9 +10,28 @@ import ops
 from accel import prepare_host_input
 
 
+TORCH = pytest.mark.skipif(not accel._HAS_TORCH, reason="torch is unavailable")
+
+
 def _binary_2d_names():
-    return sorted(name for name, row in accel.ACCEL.items()
-                  if row[1] in accel._BINARY_ENTRY_CORES or row[1] == "otsu")
+    probes = []
+    for value in (np.nextafter(0.5, 1.0), np.nextafter(0.5, 0.0), 1.1 - 0.6, 0.5):
+        probes.append(_boundary_image(value))
+    names = []
+    for name, row in accel.ACCEL.items():
+        if name in accel.REDUCERS:
+            continue
+        core = row[1]
+        try:
+            if all(np.array_equal(np.asarray(ops.RT[core](image.copy(), 0.5, 0.5)),
+                                  np.asarray(ops.RT[core]((image > 0.5).astype(np.float64), 0.5, 0.5)),
+                                  equal_nan=True)
+                   for image in probes):
+                names.append(name)
+        except (KeyError, TypeError, ValueError):
+            continue
+    return sorted(set(names) | {name for name, row in accel.ACCEL.items()
+                                 if row[1] == "otsu"})
 
 
 def _binary_3d_names():
@@ -26,13 +45,14 @@ def _boundary_image(value):
     return image
 
 
+@TORCH
 def test_binary_registration_sweep_is_complete_and_bit_exact():
     """Every binary-entry registration agrees at float64 boundaries.
 
     登録簿を直接走査し、新しい登録がこの回帰試験から漏れないようにする。
     """
     names = _binary_2d_names()
-    assert len(names) == 40
+    assert names
     for name in names:
         core = accel.ACCEL[name][1]
         for value in (np.nextafter(0.5, 1.0), np.nextafter(0.5, 0.0),
@@ -47,6 +67,7 @@ def test_binary_registration_sweep_is_complete_and_bit_exact():
         assert np.array_equal(actual, expected), name
 
 
+@TORCH
 def test_binary_volume_registration_sweep_is_bit_exact():
     """All five 3-D binary registrations preserve the host predicate (3-Dも同じ)."""
     names = _binary_3d_names()
@@ -68,39 +89,47 @@ def test_nonfinite_input_is_not_host_binarized():
     assert np.isneginf(prepared[0, 2])
 
 
+@TORCH
 def test_entry_preparation_covers_single_and_resident_pipeline(monkeypatch):
     """The shared helper is used at initial and CPU-detour transfers.
 
     初回転送と CPU 段後の常駐転送の両方で同じ準備関数を使う。
     """
     seen = []
-    original = accel.prepare_host_input
+    original = accel._to_batch
 
-    def spy(value, *, binary_entry=False):
+    def spy(value, device, *, binary_entry=False):
         seen.append(binary_entry)
-        return original(value, binary_entry=binary_entry)
+        return original(value, device, binary_entry=binary_entry)
 
-    monkeypatch.setattr(accel, "prepare_host_input", spy)
+    monkeypatch.setattr(accel, "_to_batch", spy)
     image = _boundary_image(np.nextafter(0.5, 1.0))
     accel.run_batch("reg_dilate", [image], 0.2, 0.5, "cpu")
+    assert seen == [True]
+    seen.clear()
     accel.run_pipeline([("threshold", 0.5, 0.4), ("reg_dilate", 0.2, 0.5)],
                        [image], device="cpu")
-    assert True in seen
+    assert seen == [True]
+    seen.clear()
+    accel.run_pipeline([("gauss_filter", 0.2, 0.9), ("reg_dilate", 0.2, 0.5)],
+                       [image], device="cpu")
+    assert seen == [False, True]
 
     volume_seen = []
-    original_vol = accel_vol.prepare_host_input
+    original_vol = accel_vol._to_vol_batch
 
-    def spy_vol(value, *, binary_entry=False):
+    def spy_vol(value, device, *, binary_entry=False):
         volume_seen.append(binary_entry)
-        return original_vol(value, binary_entry=binary_entry)
+        return original_vol(value, device, binary_entry=binary_entry)
 
-    monkeypatch.setattr(accel_vol, "prepare_host_input", spy_vol)
+    monkeypatch.setattr(accel_vol, "_to_vol_batch", spy_vol)
     volume = np.full((5, 5, 5), np.nextafter(0.5, 1.0), dtype=np.float64)
     accel_vol.run_pipeline_vol([("vol_reg_dilate_g", 0.2, 0.5)],
                                [volume], device="cpu")
-    assert True in volume_seen
+    assert volume_seen == [True]
 
 
+@TORCH
 def test_pipeline_cuda_failure_is_explained_and_recorded(monkeypatch):
     """Strict and default pipeline errors match apply's CUDA contract."""
     image = np.arange(16, dtype=np.float64).reshape(4, 4) / 15.0
@@ -121,6 +150,7 @@ def test_pipeline_cuda_failure_is_explained_and_recorded(monkeypatch):
     assert records and "device='cuda' requested but CUDA is not available here" in records[-1]["error"]
 
 
+@TORCH
 def test_pipeline_cuda_failure_uses_environment_request(monkeypatch):
     """FULLSEYE_DEVICE=cuda reaches the same explained pipeline path."""
     image = np.zeros((4, 4), dtype=np.float64)

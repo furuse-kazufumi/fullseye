@@ -3835,17 +3835,22 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
             v0 = _coerce_input(image, first_op) if coerce else image
             v0 = _contract_dtype(v0, first_op, policy)
             _guard_input(v0, first_op, policy)
+            precheck_error = None
             try:
                 with _bs.current_op("run_pipeline[gpu]"):
                     if (str(device) == "cuda" and getattr(_bridge, "_TORCH", False)
                             and not cuda_available()):
-                        raise RuntimeError("torch.cuda.is_available() is False")
+                        precheck_error = RuntimeError("torch.cuda.is_available() is False")
+                        raise precheck_error
                     if policy == "raise":
                         with _bs.strict_mode(True):
                             return _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
                     return _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
             except Exception as e:       # noqa: BLE001 - bridge failed: recorded, then the CPU path runs
-                explained = _explain_gpu_failure(device, e)
+                # Explain only the deliberate no-CUDA pre-check (意図した CUDA
+                # 不在検査だけを説明する)。A bridge failure must keep its
+                # original type and message (bridge 固有の型と文は保持する)。
+                explained = _explain_gpu_failure(device, e) if e is precheck_error else e
                 if policy == "raise":
                     if explained is e:
                         raise

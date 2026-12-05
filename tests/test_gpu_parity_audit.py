@@ -32,6 +32,13 @@ def test_small_accel_subset_has_three_way_measurement_shape():
     assert data["counts"]["mismatch"] == 0
 
 
+def test_parity_probes_include_float32_rounding_boundaries():
+    """The audit must exercise both adjacent float64 values around 0.5."""
+    data = audit.audit(device="cpu", subset=["threshold", "vol_reg_dilate_g"])
+    cases = {case["case"] for row in data["rows"] for case in row["cases"]}
+    assert "threshold-f64" in cases
+
+
 def test_compare_outputs_rejects_signed_integer_difference():
     """Integer outputs are bit contracts, not tolerance contracts / 整数差は許容しない。"""
     result = audit.compare_outputs(np.array([1], dtype=np.uint8), np.array([2], dtype=np.uint8), np)

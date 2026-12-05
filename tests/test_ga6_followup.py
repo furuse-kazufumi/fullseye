@@ -1,0 +1,46 @@
+"""GA6 follow-up regressions (GA6 の受け入れ検分で見つかった回帰)."""
+
+import numpy as np
+import pytest
+
+import accel
+import accel_bridge
+import api
+
+
+def test_non_binary_transfer_writes_directly_into_destination(monkeypatch):
+    """Ordinary transfers do not allocate a per-image cast temporary.
+
+    通常の GPU 転送は転送先配列の代入だけで float32 化し、二値入口だけ
+    host 準備関数を使う。これにより GA5 の非二値経路の速度後退を固定する。
+    """
+    if not accel._HAS_TORCH:
+        pytest.skip("torch is unavailable")
+
+    def unexpected_prepare(*args, **kwargs):
+        raise AssertionError("non-binary transfer called prepare_host_input")
+
+    monkeypatch.setattr(accel, "prepare_host_input", unexpected_prepare)
+    source = np.arange(16, dtype=np.float64).reshape(4, 4) / 15.0
+    got = accel._to_batch([source], "cpu", binary_entry=False)
+    assert got.dtype == accel.torch.float32
+    np.testing.assert_array_equal(got[0, 0].numpy(), source.astype(np.float32))
+
+
+def test_pipeline_bridge_failure_preserves_original_exception(monkeypatch):
+    """Only the explicit no-CUDA pre-check receives the CUDA explanation.
+
+    bridge の CPU 区間エラーは CUDA 不在の RuntimeError に変換せず、その型と
+    文を保持する。
+    """
+    monkeypatch.delenv("FULLSEYE_DEVICE", raising=False)
+    monkeypatch.setattr(api, "cuda_available", lambda: True)
+    monkeypatch.setattr(accel_bridge, "_TORCH", False)
+
+    def broken_run(*args, **kwargs):
+        raise ValueError("cpu interval boom")
+
+    monkeypatch.setattr(accel_bridge, "run", broken_run)
+    image = np.zeros((4, 4), dtype=np.float64)
+    with pytest.raises(ValueError, match="cpu interval boom"):
+        api.run_pipeline(image, ["gaussian"], device="cuda", on_error="raise")
