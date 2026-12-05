@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.4 — (未定)
 
 - Studio の Program 作業スレッドから `sys.modules` 経由で Qt 部品へ到達できないようにしました。
+- Studio の Program で変更した `sys` 属性は実行後に復元し、Program が import したライブラリには本物の `sys` を渡しつつ、`sys.modules` の GUI 名は fail-closed にしました。
 
 ## 1.2.2 — 2026-12-05
 

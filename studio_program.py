@@ -1686,6 +1686,31 @@ class _RestrictedModules(Mapping):
     def __contains__(self, key):
         return not _is_refused_gui_module(key) and key in self._real_modules()
 
+    def __setitem__(self, key, value):
+        self._check(key)
+        self._real_modules()[key] = value
+
+    def __delitem__(self, key):
+        self._check(key)
+        del self._real_modules()[key]
+
+    def setdefault(self, key, default=None):
+        self._check(key)
+        return self._real_modules().setdefault(key, default)
+
+    def pop(self, key, *args):
+        self._check(key)
+        return self._real_modules().pop(key, *args)
+
+    def update(self, *args, **kwargs):
+        values = dict(*args, **kwargs)
+        for key in values:
+            self._check(key)
+        self._real_modules().update(values)
+
+    def copy(self):
+        return {key: self[key] for key in self}
+
 
 class _RestrictedSys:
     """Proxy for ``sys`` that cannot expose the real module table to a worker program. / 作業側の sys 代理。"""
@@ -1713,7 +1738,18 @@ class _RestrictedSys:
         return getattr(real, name)
 
     def __setattr__(self, name, value):
-        raise AttributeError("the worker sys proxy is read-only")
+        if name == "modules":
+            raise AttributeError("the worker sys proxy does not allow replacing sys.modules")
+        if name in {"_real", "_modules", "_snapshot"}:
+            raise AttributeError("the worker sys proxy is read-only")
+        setattr(object.__getattribute__(self, "_real"), name, value)
+
+    def __delattr__(self, name):
+        if name == "modules":
+            raise AttributeError("the worker sys proxy does not allow deleting sys.modules")
+        if name in {"_real", "_modules", "_snapshot"}:
+            raise AttributeError("the worker sys proxy is read-only")
+        delattr(object.__getattribute__(self, "_real"), name)
 
     def __dir__(self):
         return sorted(set(object.__getattribute__(self, "_snapshot")) | {"modules"})
@@ -1747,6 +1783,13 @@ def _is_mpl_figure(x) -> bool:
 
 
 class _ImportGuard:
+    """Guard worker imports while leaving library ``sys`` modules real.
+
+    Only the Program's globals receive the restricted proxy; imported library
+    modules receive the process ``sys`` so normal packages keep working. This
+    guard intentionally does not mediate aliases such as ``os.sys``.
+    / 利用者の名前空間だけを制限し、ライブラリ内部の sys は本物のままにする。
+    """
     """実行の間だけ効く見張り(設計書 §15、2026-11-13 第 2 回レビュー R3):
 
     * **プログラムの作業スレッド**からの GUI の部品(:data:`GUI_TOOLKIT_MODULES`、matplotlib の窓を出す backend)の
@@ -1785,6 +1828,7 @@ class _ImportGuard:
         self.shown_figures = 0
         self.detached_figures = 0                    # pyplot の一覧から外した、窓を出す backend の図の数
         self.sys_proxy = None                        # worker-only sys view; never installed process-wide
+        self.user_namespaces: dict[int, dict] = {}   # worker thread -> user's globals; 作業スレッドから利用者の名前空間を特定
 
     # ---- 断る名前 ----
     @staticmethod
@@ -1874,9 +1918,19 @@ class _ImportGuard:
         self.orig_importlib_import = importlib.__import__
         self.sys_proxy = _RestrictedSys()
 
-        def restricted_result(mod, mine):
-            # ``import sys`` must not put the process-global module in the worker namespace.
-            return self.sys_proxy if mine and mod is sys else mod
+        def restricted_result(mod, mine, caller_globals=None):
+            # Only the user's globals receive the proxy; library module globals
+            # retain the real ``sys`` for imports such as multiprocessing.
+            user_ns = self.user_namespaces.get(threading.get_ident())
+            return self.sys_proxy if mine and mod is sys and caller_globals is user_ns else mod
+
+        def caller_globals():
+            try:
+                # This helper is called by the patched import function, so
+                # frame 2 is the code that requested the import.
+                return sys._getframe(2).f_globals
+            except (AttributeError, ValueError):
+                return None
 
         def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
             mine = threading.get_ident() in guard.recs
@@ -1885,7 +1939,7 @@ class _ImportGuard:
             mod = (guard.orig_import or _REAL_IMPORTS[0])(name, globals, locals, fromlist, level)
             if mine:
                 guard._after_import()
-            return restricted_result(mod, mine)
+            return restricted_result(mod, mine, globals if globals is not None else caller_globals())
 
         def guarded_importlib_import(name, globals=None, locals=None, fromlist=(), level=0):
             mine = threading.get_ident() in guard.recs
@@ -1894,7 +1948,7 @@ class _ImportGuard:
             mod = (guard.orig_importlib_import or _REAL_IMPORTS[2])(name, globals, locals, fromlist, level)
             if mine:
                 guard._after_import()
-            return restricted_result(mod, mine)
+            return restricted_result(mod, mine, globals if globals is not None else caller_globals())
 
         def guarded_import_module(name, package=None):
             mine = threading.get_ident() in guard.recs
@@ -1906,7 +1960,7 @@ class _ImportGuard:
             mod = (guard.orig_import_module or _REAL_IMPORTS[1])(name, package)
             if mine:
                 guard._after_import()
-            return restricted_result(mod, mine)
+            return restricted_result(mod, mine, caller_globals())
 
         builtins.__import__ = guarded_import
         importlib.import_module = guarded_import_module
@@ -2308,7 +2362,7 @@ def _runs_in_caller(text: str) -> bool:
 
 
 def _guarded_user_call(fn, text: str, *, recorder, outcome: dict, time_limit_s: float | None = None,
-                       slack_s: float = 0.0, stop_event=None, clock=None, user_dirs=()) -> _Guarded:
+                       slack_s: float = 0.0, stop_event=None, clock=None, user_dirs=(), namespace=None) -> _Guarded:
     """利用者のコードを回す**ただ 1 つの入口**。F5・続行・1 行実行(:func:`run_program`)も、選んだ行
     (:func:`evaluate`)も、この先に足す入口(対話の窓など)も、必ずここを通す(2026-11-13 第 3 回レビュー S1:
     選んだ行だけが守りを通らず、作業スレッドに Qt の窓ができて Studio 全体が固まった)。
@@ -2361,7 +2415,14 @@ def _guarded_user_call(fn, text: str, *, recorder, outcome: dict, time_limit_s: 
         me.append(threading.get_ident())
         if guard is not None and not in_caller:      # 呼び出し側(main)のスレッドは見張らない(Studio の GUI の import)
             guard.recs[me[0]] = recorder             # 見張りが断るのは、入口の作業スレッドからの import だけ
-        fn()
+        if guard is not None and not in_caller and namespace is not None:
+            guard.user_namespaces[me[0]] = namespace
+        try:
+            fn()
+        finally:
+            if guard is not None and not in_caller and me:
+                if guard.user_namespaces.get(me[0]) is namespace:
+                    guard.user_namespaces.pop(me[0], None)
 
     t0 = time.perf_counter()
     outcome["t0"] = t0
@@ -2492,7 +2553,7 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
 
     try:
         run = _guarded_user_call(guarded, source, recorder=rec, outcome={}, time_limit_s=time_limit_s,
-                                 stop_event=stop_event)
+                                 stop_event=stop_event, namespace=ns)
     finally:
         rec.stop_event, rec.time_limit_s, rec.deadline = before
         if ns.get("print") is mine_print:            # 選んだ行が print を書き換えていなければ、前の物へ戻す
@@ -2903,7 +2964,7 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
     # Debug は行フックが先に止める(行番号つきの文)ので、見張りの上限は少し遅らせる(見張りは保険)
     run = _guarded_user_call(guarded, text, recorder=rec, outcome=outcome, time_limit_s=time_limit_s,
                              slack_s=0.0 if release else _WATCHDOG_DEBUG_SLACK_S, stop_event=stop_event,
-                             clock=clock, user_dirs=user_dirs)
+                             clock=clock, user_dirs=user_dirs, namespace=ns)
     if not run.abandoned:
         _restore_sys_views(ns)
     if run.refused is not None:                      # 上で確かめた後に、残した実行・残ったスレッドが増えていた
