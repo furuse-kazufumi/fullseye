@@ -63,6 +63,18 @@ def split_data(prob, cfg, split):
     return prob.make(n, cfg["size"], cfg["seed"] + SPLIT_OFFSET[split])
 
 
+def _score_fixed_genome(prob, genome, data) -> float:
+    """Score a reported genome as a fixed pipeline and propagate backend failures.
+
+    The random genome is selected on TRAIN with the evolutionary fail-soft
+    scorer, but its held-out report is a fixed-pipeline measurement.  A missing
+    optional backend must therefore fail closed instead of becoming ``-inf``.
+    選抜は TRAIN の fail-soft のまま、held-out の報告値は固定 pipeline として
+    採点し、optional backend の欠けを ``-inf`` に丸めず呼び出し元へ返す。
+    """
+    return prob.score_stages(ops.decode(genome, prob.in_sort), data)
+
+
 def measure_baselines(prob, cfg, splits=("train", "holdout", "locked")) -> dict:
     """Score the trivial (identity) and hand pipelines on each split.
 
@@ -124,7 +136,8 @@ def main() -> int:
                  "holdout": floors["hand"]["holdout"],
                  "locked_holdout": floors["hand"]["locked"],
                  "pipeline": _stages_str(hand)},
-        "random": {"train": round(best_tr, 4), "holdout": round(prob.score(best_g, ho), 4),
+        "random": {"train": round(best_tr, 4),
+                   "holdout": round(_score_fixed_genome(prob, best_g, ho), 4),
                    "pipeline": ops.pipeline_str(best_g, prob.in_sort), "genome": best_g.tolist()},
     }
     (wd / f"baseline_{a.problem}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
