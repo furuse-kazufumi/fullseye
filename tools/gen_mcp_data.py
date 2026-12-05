@@ -334,7 +334,13 @@ def build_cards(search: dict, knobs: list) -> dict:
 
 
 def build_probe(search: dict) -> dict:
-    """Publish a CPU-only one-shot probe; a failure describes this input, not the op."""
+    """Publish a CPU-only one-shot probe for each ``(name, input sort)`` variant.
+
+    A registry name can have only one implementation while the search ledger
+    also documents typed Python-only variants.  Such a variant is retained as
+    ``not_in_registry`` with its own type metadata instead of inheriting the
+    registry implementation's probe.
+    """
     import warnings
     import numpy as np
     import op_probe
@@ -342,18 +348,23 @@ def build_probe(search: dict) -> dict:
     os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")
     registry = {o.name: o for o in ops.REGISTRY}
     out = []
-    for name in sorted(r["n"] for r in search["ops"]):
+    rows = sorted({(r["n"], r.get("i"), r.get("o")): r for r in search["ops"]}.values(),
+                  key=lambda r: (r["n"], r.get("i") or "", r.get("o") or ""))
+    for row in rows:
+        name, in_sort, out_sort = row["n"], row.get("i"), row.get("o")
         op = registry.get(name)
-        if op is None:
-            out.append({"name": name, "status": "not_in_registry", "reason": "not executable by fullseye.apply"})
+        if op is None or op.in_sort != in_sort or op.out_sort != out_sort:
+            out.append({"name": name, "status": "not_in_registry", "in_sort": in_sort,
+                        "out_sort": out_sort, "reason": "not executable by fullseye.apply"})
             continue
         input_error = None
         try:
-            value = op_probe.sample_input(op.in_sort, np.random.default_rng(20261028), structured=True)
+            value = op_probe.sample_input(in_sort, np.random.default_rng(20261028), structured=True)
         except Exception as exc:
             value, input_error = None, "%s: %s" % (type(exc).__name__, str(exc)[:160])
         if value is None:
-            out.append({"name": name, "status": "input_unavailable", "in_sort": op.in_sort,
+            out.append({"name": name, "status": "input_unavailable", "in_sort": in_sort,
+                        "out_sort": out_sort,
                         "reason": input_error or "no representative input for this sort"})
             continue
         try:
@@ -367,8 +378,8 @@ def build_probe(search: dict) -> dict:
                               ("shape_mismatch", "representative input produced no value") if result is None else ("ok", None))
         except Exception as exc:
             status, reason = "exception", "%s: %s" % (type(exc).__name__, str(exc)[:240])
-        row = {"name": name, "status": status, "in_sort": op.in_sort, "out_sort": op.out_sort,
-               "probe_input": "op_probe.sample_input(%r, structured=True)" % op.in_sort}
+        row = {"name": name, "status": status, "in_sort": in_sort, "out_sort": out_sort,
+               "probe_input": "op_probe.sample_input(%r, structured=True)" % in_sort}
         if reason:
             row["reason"] = reason
         out.append(row)

@@ -1724,6 +1724,14 @@ def _error_line(err: dict, stages: list) -> str:
     elif reason == "unknown_op":
         near = err.get("candidates") or []
         body = "知らない op" + (("。近い名前: " + ", ".join(near[:5])) if near else "")
+    elif reason in ("ambiguous_op_variant", "no_executable_variant"):
+        variants = err.get("variants") or []
+        choices = ["%s -> %s" % (v.get("in_sort") or "?", v.get("out_sort") or "?")
+                   for v in variants]
+        body = ("型を指定して版を選ぶ" if reason == "ambiguous_op_variant"
+                else "この入力の型に対応する実行辺が無い")
+        if choices:
+            body += "。版: " + ", ".join(choices)
     elif reason == "not_executable_in_mcp":
         body = "MCP では実行できない(%s%s)" % (err.get("probe_reason") or err.get("detail"),
                                               (": " + err["why"]) if err.get("why") else "")
@@ -1791,11 +1799,25 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
         errors.append({"layer": "pipeline", "stage": 0, "reason": "too_many_stages",
                        "value": len(stages), "limit": max_stages, "candidates": [],
                        "detail": pipeline_stage_limit_message(len(stages), max_stages)})
-    graph_edges = {
-        e["op"]: {**e, "inputs": [normalize_sort(x) for x in e.get("inputs", ())],
-                  "output": normalize_sort(e.get("output"))}
-        for e in _graph()["edges"]
-    }
+    graph_edges = [{**e, "inputs": [normalize_sort(x) for x in e.get("inputs", ())],
+                   "output": normalize_sort(e.get("output"))}
+                   for e in _graph()["edges"]]
+
+    def graph_edge_for_variant(name, input_sort):
+        all_candidates = [e for e in graph_edges if e["op"] == name]
+        candidates = [e for e in all_candidates if
+                      (input_sort is None or normalize_sort(input_sort) in e["inputs"])]
+        entry = getattr(cat, "entries", {}).get(name)
+        declared = entry.variants if entry is not None else []
+        # A name-only stage may select a graph edge only when its catalog name
+        # is unambiguous.  Otherwise fail closed with the typed declarations.
+        if input_sort is None and len(declared) > 1:
+            return None
+        # Preserve the established sort_mismatch diagnostic for an
+        # unambiguous name; overloaded names must never borrow another edge.
+        if not candidates and len(declared) <= 1 and len(all_candidates) == 1:
+            return all_candidates[0]
+        return candidates[0] if len(candidates) == 1 else None
     physical_catalog = physical_parameter_catalog()
     provided_values = dict(binding_values or {})
     binding_sorts = {}; binding_values = {}
@@ -1842,7 +1864,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
     stage_sorts = {}
     for i, spec in ordered:
         name = spec.get("op")
-        edge = graph_edges.get(name)
+        edge = graph_edge_for_variant(name, cur)
         refs = spec.get("inputs")
         if refs is not None:
             refs = [normalize_ref(ref) for ref in refs]
@@ -1860,8 +1882,15 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                     (["have:%s"%start_sort] if start_sort else []))
         if refs is not None:
             if edge is None:
-                errors.append({"layer":"stage","stage":i,"reason":"unknown_op","value":name,
-                               "candidates":[x for x in cat.nearest(name) if x != name]})
+                entry = getattr(cat, "entries", {}).get(name)
+                if entry is not None:
+                    variants = [v.row(name, entry.sources) for v in entry.variants]
+                    reason = "ambiguous_op_variant" if len(variants) > 1 and cur is None else "no_executable_variant"
+                    errors.append({"layer":"stage","stage":i,"reason":reason,"value":name,
+                                   "input_sort":cur,"variants":variants,"candidates":[]})
+                else:
+                    errors.append({"layer":"stage","stage":i,"reason":"unknown_op","value":name,
+                                   "candidates":[x for x in cat.nearest(name) if x != name]})
                 continue
             if not edge.get("verified_executable"):
                 from fullseye.opsearch import mcp_unavailable
@@ -3584,10 +3613,29 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                        source=a.get("source"), limit=a.get("limit", 20))
         return tool_result(_search_text(r), r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_find_ops":
-        from fullseye.opsearch import (_format, _graph, mcp_search_pool, prefer_mcp_executable,
-                                      search_ops, tuning_cards)
+        from collections import Counter
+        from fullseye.opsearch import (_format, _graph, _load_data, mcp_search_pool, normalize_sort,
+                                      prefer_mcp_executable, search_ops, tuning_cards)
         # 走る op の集合は try の外で読む(グラフの読み込みの ValueError を引数違反 -32602 にしない)。
-        runnable = {e["op"] for e in _graph()["edges"] if e.get("verified_executable")}
+        card_counts = Counter(row["name"] for row in _load_data("OP_CARDS.json")["ops"])
+        overloaded = {name for name, count in card_counts.items() if count > 1}
+        runnable = set()
+        for edge in _graph()["edges"]:
+            if not edge.get("verified_executable"):
+                continue
+            inputs = [normalize_sort(value) for value in edge.get("inputs", ())]
+            output = normalize_sort(edge.get("output"))
+            # Keep both the one-input public key and the complete n-ary key.
+            # A name alone is deliberately not runnable: overloaded names may
+            # have a Python-only sibling with no MCP graph edge.
+            if len(inputs) == 1:
+                runnable.add((edge["op"], inputs[0], output))
+            runnable.add((edge["op"], "×".join(inputs), output))
+            if edge["op"] not in overloaded:
+                runnable.add(edge["op"])
+
+        def row_runnable(row):
+            return row["name"] in runnable or (row["name"], row.get("in_sort"), row.get("out_sort")) in runnable
         try:
             from fssystem import get_system
             total_limit = int(a.get("limit", get_system("find_ops_k")))
@@ -3609,11 +3657,11 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                            lang=a.get("lang"), in_sort=a.get("in_sort"), out_sort=a.get("out_sort"))
             if executable_only:
                 r["ops"] = [dict(row, executable=True) for row in r["ops"]
-                            if row["name"] in runnable][:op_limit]
+                            if row_runnable(row)][:op_limit]
                 # ★2026-11-22(独立レビュー): retry_ops は op_limit で切っていなかった(search_ops は k = op_limit*8 まで
                 #   retry 行を作るので、既定で最大 40 行が返り、proposals とも食い違った)。
                 r["retry_ops"] = [dict(row, executable=True) for row in r.get("retry_ops", [])
-                                  if row["name"] in runnable][:op_limit]
+                                  if row_runnable(row)][:op_limit]
                 r["executable_only"] = True
             else:
                 r["ops"] = prefer_mcp_executable(r["ops"], runnable, op_limit)
@@ -3652,9 +3700,9 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             text = "\n".join(lines) or _format(r)
         # ★2026-11-13(報告 6): proposals は ops / retry_ops / recipes の行を丸ごと写していて、応答の半分が重複だった
         #   (検証の 1 回で ops 2.6 KB に proposals 4.3 KB)。順番と種類だけの参照にする(中身は元の一覧を読む)。
-        r["proposals"] = ([{"kind": "op", "name": row["name"], "executable": row["name"] in runnable}
+        r["proposals"] = ([{"kind": "op", "name": row["name"], "executable": row_runnable(row)}
                            for row in r["ops"]] +
-                          [{"kind": "retry_op", "name": row["name"], "executable": row["name"] in runnable}
+                          [{"kind": "retry_op", "name": row["name"], "executable": row_runnable(row)}
                            for row in r.get("retry_ops", [])] +
                           [{"kind": "recipe", "name": row["name"], "executable": row.get("runner", "mcp") == "mcp"}
                            for row in r["recipes"]])[:total_limit]
@@ -3678,8 +3726,12 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         if chosen is not None:
             stages = [{"op": chosen["name"]}]
             checked = validate_pipeline(stages, start, cat)
+            all_cards = op_cards([chosen["name"]])["cards"]
+            chosen_card = next((card for card in all_cards
+                                if card.get("in_sort") == start and card.get("out_sort") == goal),
+                               all_cards[0] if all_cards else None)
             result.update({"op": chosen["name"], "pipeline": {"start_sort":start,"stages":stages},
-                           "validation": checked, "card": op_cards([chosen["name"]])["cards"][0],
+                           "validation": checked, "card": chosen_card,
                            "next_call": chosen.get("next_call")})
             if not checked["valid"]:
                 result["ok"] = result["unique"] = False

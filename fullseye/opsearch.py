@@ -679,13 +679,39 @@ def _load_data(name: str) -> dict:
     return obj
 
 
+def _variant_key(row: dict) -> tuple[str, str | None, str | None]:
+    """Return the public identity of one generated operator variant.
+
+    The generated tables contain several rows for one public name.  The input
+    sort is the discriminant exposed by search and by the pipeline boundary;
+    output sort is retained as a defensive check when a table has two exits.
+    """
+    name = row.get("name", row.get("n", row.get("op")))
+    in_sort = row.get("in_sort", row.get("i"))
+    out_sort = row.get("out_sort", row.get("o"))
+    return str(name), normalize_sort(in_sort), normalize_sort(out_sort)
+
+
+def _variant_rows(rows: list[dict]) -> dict[tuple[str, str | None, str | None], dict]:
+    return {_variant_key(row): row for row in rows}
+
+
 def _probe_map() -> dict:
-    return {r["name"]: r for r in _load_data(PKG_PROBE)["ops"]}
+    """Index probes by variant, never by public name alone."""
+    return _variant_rows(_load_data(PKG_PROBE)["ops"])
 
 
 def _with_probe(row: dict, probes: dict) -> dict:
     out = dict(row)
-    out["probe"] = probes.get(row["name"], {"status": "not_in_registry", "reason": "not executable by fullseye.apply"})
+    key = _variant_key(row)
+    probe = probes.get(key)
+    if probe is None:
+        # A legacy/custom table may contain only one untyped row.  It is safe
+        # to use it only when the requested name has no typed alternative.
+        candidates = [value for probe_key, value in probes.items() if probe_key[0] == key[0]]
+        probe = candidates[0] if len(candidates) == 1 else None
+    out["probe"] = probe or {"status": "not_in_registry", "reason": "not executable by fullseye.apply",
+                              "in_sort": key[1], "out_sort": key[2]}
     return out
 
 
@@ -730,7 +756,8 @@ def prefer_mcp_executable(rows: list[dict], runnable, limit: int,
         raise ValueError("slots must be an int greater than or equal to 0")
     ranked = []
     for i, row in enumerate(rows):
-        executable = row["name"] in runnable
+        key = _variant_key(row)
+        executable = row["name"] in runnable or key in runnable
         ranked.append(((i + (0 if executable else slots), 0 if executable else 1, i), row, executable))
     return [dict(row, executable=executable) for _key, row, executable in sorted(ranked)[:limit]]
 
@@ -744,7 +771,8 @@ def mcp_search_pool(limit: int, slots: int = MCP_NONEXECUTABLE_DEMOTION_SLOTS) -
     return limit + slots
 
 
-def mcp_unavailable(op: str) -> dict | None:
+def mcp_unavailable(op: str, *, in_sort: str | None = None,
+                    out_sort: str | None = None) -> dict | None:
     """MCP で実行できない op の理由と代わりの手(実行できるなら ``None``)。
 
     返り値 ``{"op", "reason", "why", "instead": [1 行の手], "executable_alternatives": [同じ分類で走る op]}``。
@@ -766,7 +794,7 @@ def mcp_unavailable(op: str) -> dict | None:
         if category and e.get("category") == category and e.get("verified_executable") and e["op"] != op)
         if shared < 0][:5]
     try:
-        card = next((c for c in _load_data(PKG_CARDS)["ops"] if c["name"] == op), None)
+        card = _card_for_variant(op, in_sort, out_sort)
     except (FileNotFoundError, ValueError):
         card = None
     instead = ["read it: fullseye_op_help(op=%r) / fullseye_op_cards(names=[%r])" % (op, op)]
@@ -795,6 +823,36 @@ def _input_independent_names() -> frozenset:
         return frozenset()
 
 
+def _graph_edge_for_variant(name: str, in_sort: str | None = None,
+                            out_sort: str | None = None) -> dict | None:
+    """Return only the graph edge matching a row's typed variant."""
+    try:
+        edges = [e for e in _graph()["edges"] if e["op"] == name]
+    except (FileNotFoundError, ValueError):
+        return None
+    in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
+    matches = []
+    for edge in edges:
+        inputs = [normalize_sort(value) for value in edge.get("inputs", ())]
+        output = normalize_sort(edge.get("output"))
+        if in_sort is not None and in_sort not in inputs:
+            continue
+        if out_sort is not None and output != out_sort:
+            continue
+        matches.append(edge)
+    return matches[0] if len(matches) == 1 else None
+
+
+def _card_for_variant(name: str, in_sort: str | None = None,
+                      out_sort: str | None = None) -> dict | None:
+    rows = [row for row in _load_data(PKG_CARDS)["ops"] if row.get("name") == name]
+    in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
+    matches = [row for row in rows
+               if (in_sort is None or normalize_sort(row.get("in_sort")) == in_sort)
+               and (out_sort is None or normalize_sort(row.get("out_sort")) == out_sort)]
+    return matches[0] if len(matches) == 1 else None
+
+
 def _next_call_skeleton(row: dict) -> str:
     """One-line loader + executable pipeline skeleton for a search candidate."""
     sort = normalize_sort(row.get("in_sort"))
@@ -809,10 +867,13 @@ def _next_call_skeleton(row: dict) -> str:
         loader = "fullseye_load_image(path=...)"
     else:
         loader = "obtain handle of sort %s" % (sort or "required input")
-    try:
-        edge = next((e for e in _graph()["edges"] if e["op"] == op), None)
-    except (FileNotFoundError, ValueError):
-        edge = None
+    edge = _graph_edge_for_variant(op, sort, row.get("out_sort"))
+    if edge is None:
+        card = _card_for_variant(op, sort, row.get("out_sort"))
+        if card is not None:
+            return "call from Python: %s" % card["call"]
+        return "type-specific variant %s(%s -> %s) has no verified execution edge" % (
+            op, sort or "?", normalize_sort(row.get("out_sort")) or "?")
     # ★2026-11-03(完成度監査 A-2): MCP で実行できない op(``verified_executable`` でない = 台帳 op の大半)にも
     #   ``fullseye_pipeline(...)`` の骨格を付けていた。従うと ``fullseye_validate_pipeline`` が
     #   ``not_executable_in_mcp`` で拒む。MCP の外での呼び方(カードの ``call``)を返す。
@@ -829,7 +890,7 @@ def _next_call_skeleton(row: dict) -> str:
     if edge is not None and not edge.get("verified_executable"):
         reason = edge.get("not_executable_in_mcp") or edge.get("executable_reason") or "not_verified"
         try:
-            card = next((c for c in _load_data(PKG_CARDS)["ops"] if c["name"] == op), None)
+            card = _card_for_variant(op, sort, row.get("out_sort"))
         except (FileNotFoundError, ValueError):
             card = None
         call = (card or {}).get("call") or "see fullseye_op_cards"
@@ -1792,59 +1853,70 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
         raise ValueError("op_cards: names must be a non-empty list of strings")
     if not isinstance(budget_tokens, int) or budget_tokens < 1:
         raise ValueError("op_cards: budget_tokens must be a positive int")
-    table = {r["name"]: r for r in _load_data(PKG_CARDS)["ops"]}
+    table: dict[str, list[dict]] = {}
+    for row in _load_data(PKG_CARDS)["ops"]:
+        table.setdefault(row["name"], []).append(row)
     try:
         from param_specs import _mcp_physical_param_specs
         physical = _mcp_physical_param_specs()
     except (ImportError, KeyError):
         physical = {}
     import difflib
-    edges={e["op"]:e for e in _graph()["edges"]}
     cards, missing, omitted = [], [], []
     for n_name, name in enumerate(names):
-        card = table.get(name)
-        if card is None:
+        variants = table.get(name)
+        if variants is None:
             missing.append({"name":name,"reason":"unknown_op",
                             "near":[x for x in difflib.get_close_matches(name,table,n=4,cutoff=.45) if x != name][:3]})
             continue
-        card=dict(card); edge=edges.get(name,{})
-        # ★2026-11-13(報告 5): executable は「Python の関数として呼べるか」で、MCP で走るかと食い違っていた
-        #   (true のカードの op を pipeline に渡すと not_executable_in_mcp)。executable = MCP で走るか、
-        #   以前の意味は python_executable に残す。
-        card.update({"inputs":edge.get("inputs",[]),"output":edge.get("output"),
-                     "executable":bool(edge.get("verified_executable")),
-                     "python_executable":bool(edge.get("executable")),
-                     "executable_reason":edge.get("executable_reason"),
-                     "parameters":edge.get("parameter_schema",[])})
-        if not edge.get("verified_executable"):
-            info = mcp_unavailable(name) or {}
-            card["mcp_unavailable"] = {k: info.get(k) for k in ("reason", "why")}
-        if name in physical:
-            card["named_physical_parameters"] = physical[name]
-        executor=edge.get("executor")
-        if executor and executor.get("kind")=="python":
-            card["python_call"]="%s.%s(%s)"%(executor["module"],executor["callable"],
-                ", ".join(edge.get("inputs",[])+[p["name"]+"=..." for p in edge.get("parameter_schema",[])]))
-        # The stored estimate predates the execution/type fields added above.
-        # Recompute the complete card cost to a fixed point (the token count is
-        # itself part of the card), including the JSON list boundary returned by
-        # this API.  A card is either included whole or not included at all.
-        card["tokens"] = 0
-        for _ in range(4):
-            cost=math.ceil(len(json.dumps([card],ensure_ascii=False,separators=(",",":")))/4)
-            if card["tokens"] == cost:
+        for variant_index, source_card in enumerate(variants):
+            card=dict(source_card)
+            edge = _graph_edge_for_variant(name, card.get("in_sort"), card.get("out_sort"))
+            # ★2026-11-13(報告 5): executable は「Python の関数として呼べるか」で、MCP で走るかと食い違っていた
+            #   (true のカードの op を pipeline に渡すと not_executable_in_mcp)。executable = MCP で走るか、
+            #   以前の意味は python_executable に残す。型の違う graph edge は混ぜない。
+            edge = edge or {}
+            card.update({"inputs": edge.get("inputs") or [card.get("in_sort")],
+                         "output": edge.get("output") or card.get("out_sort"),
+                         "executable":bool(edge.get("verified_executable")),
+                         "python_executable":bool(edge.get("executable")),
+                         "executable_reason":edge.get("executable_reason"),
+                         "parameters":edge.get("parameter_schema",[])})
+            if not edge.get("verified_executable"):
+                info = mcp_unavailable(name, in_sort=card.get("in_sort"),
+                                       out_sort=card.get("out_sort")) or {}
+                card["mcp_unavailable"] = {k: info.get(k) for k in ("reason", "why")}
+            if name in physical:
+                card["named_physical_parameters"] = physical[name]
+            executor=edge.get("executor")
+            if executor and executor.get("kind")=="python":
+                card["python_call"]="%s.%s(%s)"%(executor["module"],executor["callable"],
+                    ", ".join(edge.get("inputs",[])+[p["name"]+"=..." for p in edge.get("parameter_schema",[])]))
+            # The stored estimate predates the execution/type fields added above.
+            # Recompute the complete card cost to a fixed point (the token count is
+            # itself part of the card), including the JSON list boundary returned by
+            # this API.  A card is either included whole or not included at all.
+            card["tokens"] = 0
+            for _ in range(4):
+                cost=math.ceil(len(json.dumps([card],ensure_ascii=False,separators=(",",":")))/4)
+                if card["tokens"] == cost:
+                    break
+                card["tokens"] = cost
+            prospective=math.ceil(len(json.dumps(cards+[card],ensure_ascii=False,separators=(",",":")))/4)
+            if prospective > budget_tokens:
+                # 上限で落とした名前(この変種と、まだ見ていない残り)も missing に書く(黙って切り詰めない)
+                remaining = [(x, j) for x in names[n_name:] if x in table
+                             for j in range(len(table[x]))]
+                omitted = [x for x, _ in remaining]
+                missing += [{"name": x, "reason": "budget_tokens",
+                             "card_tokens": card["tokens"] if x == name and j == variant_index else None}
+                            for x, j in remaining]
+                missing += [{"name": x, "reason": "unknown_op", "near": [y for y in difflib.get_close_matches(
+                    x, table, n=4, cutoff=.45) if y != x][:3]} for x in names[n_name:] if x not in table]
                 break
-            card["tokens"] = cost
-        prospective=math.ceil(len(json.dumps(cards+[card],ensure_ascii=False,separators=(",",":")))/4)
-        if prospective > budget_tokens:
-            # 上限で落とした名前(この名前と、まだ見ていない残り)も missing に書く(黙って切り詰めない)
-            omitted = [x for x in names[n_name:] if x in table]
-            missing += [{"name": x, "reason": "budget_tokens", "card_tokens": card["tokens"] if x == name else None}
-                        for x in omitted]
-            missing += [{"name": x, "reason": "unknown_op", "near": [y for y in difflib.get_close_matches(
-                x, table, n=4, cutoff=.45) if y != x][:3]} for x in names[n_name:] if x not in table]
+            cards.append(card)
+        if omitted:
             break
-        cards.append(card)
     actual_tokens=(math.ceil(len(json.dumps(cards,ensure_ascii=False,separators=(",",":")))/4)
                    if cards else 0)
     return {"cards": cards, "used_tokens": actual_tokens, "budget_tokens": budget_tokens,

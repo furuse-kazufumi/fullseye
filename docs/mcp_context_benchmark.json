@@ -12,8 +12,8 @@
     {
       "task": "surface dent from reflected fringes",
       "tool_schema_tokens": 1496,
-      "response_tokens": 460,
-      "total_tokens": 1956,
+      "response_tokens": 437,
+      "total_tokens": 1933,
       "planned": true,
       "expected": "deflectometry_phase_to_slope",
       "expected_rank": 1,
@@ -83,5 +83,5 @@
     }
   ],
   "recall_at_7": 1.0,
-  "max_tokens": 1956
+  "max_tokens": 1933
 }
