@@ -44,13 +44,28 @@ def test_failed_pipeline_restores_handles_and_eviction(monkeypatch):
 def test_make_task_rolls_back_when_input_handle_cannot_be_stored():
     catalog = Catalog.load()
     store = HandleStore(roots=[], max_items=4, max_bytes=1)
+    tasks = server_module._task_store(store)
+    checkpoint = tasks.checkpoint()
+    put_calls = []
+    original_put = store.put
+
+    def spy_put(*args, **kwargs):
+        put_calls.append({
+            "items": len(tasks._items),
+            "attempts": tasks._attempts.copy(),
+            "pending": tasks._pending_truth_keys.copy(),
+        })
+        return original_put(*args, **kwargs)
+
+    store.put = spy_put
     for seed in range(3):
-        with pytest.raises(Exception):
+        with pytest.raises(server_module.ArgError, match="above byte limit"):
             call_tool("fullseye_make_task", {"kind": "blob_count", "seed": seed}, catalog, store)
-        tasks = store._fullseye_tasks
-        assert len(tasks._items) == 0
-        assert len(tasks._attempts) == 0
-        assert not tasks._pending_truth_keys
+        assert put_calls[-1]["items"] == 1
+        assert put_calls[-1]["attempts"]
+        assert not put_calls[-1]["pending"]
+        assert tasks.checkpoint() == checkpoint
+    assert len(put_calls) == 3
 
 
 def test_score_type_gate_does_not_resave_evicted_task_input():
