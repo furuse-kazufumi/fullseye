@@ -60,10 +60,20 @@ def _image_cases(np):
                      [0.25, 0.49, 0.51]], dtype=np.float64)
     uniform = [("threshold-uniform-%d" % i, np.full((9, 9), value, dtype=np.float64))
                for i, value in enumerate(boundary)]
+    # Keep a connected component large enough for reducers and a small
+    # boundary-sensitive branch.  The four values are joined to the component
+    # so removing host-side binarization cannot pass vacuously for
+    # fill/select/moment routes.
+    connected_boundary = np.full((31, 31), 0.4, dtype=np.float64)
+    connected_boundary[[0, -1], :] = 0.6
+    connected_boundary[:, [0, -1]] = 0.6
+    connected_boundary[1:15, 10] = 0.6
+    connected_boundary[15, 10:14] = boundary
     return [
         ("normal-f64", normal),
         ("threshold-f64", edge),
         *uniform,
+        ("threshold-connected-boundary", connected_boundary),
         ("axis-1-u8", np.array([[0, 127, 128]], dtype=np.uint8)),
         ("axis-2-u16", np.arange(6, dtype=np.uint16).reshape(2, 3)),
         ("axis-3-f64", np.arange(9, dtype=np.float64).reshape(3, 3) / 8.0),
@@ -184,6 +194,12 @@ def _timed(call: Callable[[], Any], np):
 def _audit_accel(name, device, np, accel, ops, cases):
     """Audit one 2-D ACCEL row against ``ops.RT`` / ACCEL の CPU 正本と比較する。"""
     core = accel.ACCEL[name][1]
+    # This connected shape is intentionally aimed at the three region routes
+    # whose reducers otherwise make a uniform boundary probe vacuous. Other
+    # kernels have their own border/shape contracts and must not inherit this
+    # specialized probe as a new parity requirement.
+    if core not in {"fill_up_shape", "select_shape", "moments_region_central_invar"}:
+        cases = [case for case in cases if case[0] != "threshold-connected-boundary"]
     rows = []
     for case_name, source in cases:
         try:

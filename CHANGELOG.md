@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.4 — (未定)
 
 - GPU binary-entry predicates now preserve float64 boundary decisions before float32 transfer; strict pipeline CUDA failures use the same explanatory fallback contract as `apply`.
+- `otsu` は単独呼び出しでは CPU 正本を使い、GPU 常駐パイプラインの途中では既存 kernel を使います。単独呼び出しを GPU と説明しないよう、公開 docs も鎖の中だけ GPU と記載します。
 - `otsu` の単独実行・鎖の先頭では、値そのものを使う float64 の CPU 正本を実行してから後段へ渡します。後段の二値処理は GPU に常駐させ、境界値での CPU/GPU 不一致を避けます。
 - GPU parity 監査を全登録経路の float32 境界へ広げ、境界で一致しない経路は float64 の CPU 正本へ戻しました。3-D 探針と公開 API の回帰も追加し、`otsu` は自動許可台帳から外して CPU 正本に固定しました。
 - `elliptic_axis` と `moments_region_central_invar` は入口の二値判定を転送前に行う GPU 経路へ戻し、`equ_histo_image` だけを float32 境界不一致のため CPU 正本に固定しました。`otsu` は単独呼びでは CPU 正本、GPU 常駐パイプラインの途中では既存 kernel を使います。
@@ -4056,9 +4057,9 @@ minor —— 消した 3 つは op ではないが、呼んでいたコードは
   `<repo>/docs/...` と書いていた —— 読み手の機械には無いパスで、
   作業環境も晒す。生成のときに絶対で持つのは正しいので、**残すときに相対へ落とす**
   (`tools/_relpaths.py` に規則を 1 つだけ置き、6 本の生成器が書き出す直前に呼ぶ)。
-  - ★**綴りを 1 つ決め打って取りこぼした。** 最初 `<drive>:/` だけを探して
+  - ★**綴りを 1 つ決め打って取りこぼした。** 最初 `C:/dev` だけを探して
     `D:/docs/...`(2026-07-27 の移設で**もう存在しないドライブ**)を落とし、さらに
-    JSON の中で区切りが二重になる `<drive>:\\...` 形を**丸ごと**見落とした ——
+    JSON の中で区切りが二重になる `C:\\dev` 形を**丸ごと**見落とした ——
     最大の漏れがそれだった。探すのは綴りでなく「ドライブ文字 + 区切り」という**形**。
   - ★**兄弟を見ずに 1 本だけ直した。** wing3d を直して満足したところ、門が
     `_wingastro_meta.json` を出し、数えたら 5 本在った。

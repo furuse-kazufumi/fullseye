@@ -77,6 +77,19 @@ def test_compare_outputs_rejects_signed_integer_difference():
 
 
 @TORCH
+@pytest.mark.parametrize("name", ["lbl_fill_up_shape", "lbl_select_shape",
+                                   "lbl_moments_region_central_invar"])
+def test_boundary_audit_rejects_missing_region_entry_registration(monkeypatch, name):
+    """The audit must fail when a region route loses host-side binarization."""
+    core = accel.ACCEL[name][1]
+    monkeypatch.setattr(accel, "_BINARY_ENTRY_CORES",
+                        frozenset(set(accel._BINARY_ENTRY_CORES) - {core}))
+    data = audit.audit(device="cpu", subset=[name])
+    row = next(row for row in data["rows"] if row["name"] == name)
+    assert row["classification"] == "mismatch"
+
+
+@TORCH
 def test_all_registered_routes_pass_the_parity_gate():
     """Every currently registered hand-written route is measured on bounded probes."""
     data = audit.audit(device="cpu")

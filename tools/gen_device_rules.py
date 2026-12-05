@@ -21,6 +21,12 @@ ROOT = Path(__file__).resolve().parents[1]
 LOGS = ROOT / "docs" / "perf" / "logs" / "crossover"
 OUT = ROOT / "fullseye" / "data" / "DEVICE_RULES.json"
 
+# The generator is also run directly by ``regen_all.py``.  Resolve the route
+# contract from this checkout before importing it, even when another
+# fullseye installation is present on the interpreter's search path.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 # 測定の揺れ(同じ点を測り直した差)より小さい負けは負けと数えない。CPU が GPU の 1+TOLERANCE 倍以内なら CPU 可。
 TOLERANCE = 0.10
 # これ未満の差は判断に使わない(タイマーと OS の揺れの大きさ)。

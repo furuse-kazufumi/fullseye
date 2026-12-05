@@ -60,6 +60,17 @@ def _boundary_volume(value):
     return np.full((5, 5, 5), value, dtype=np.float64)
 
 
+def _connected_boundary_image():
+    """Return a connected 2-D feature carrying all four float64 boundaries."""
+    values = BOUNDARY_VALUES
+    image = np.full((31, 31), 0.4, dtype=np.float64)
+    image[[0, -1], :] = 0.6
+    image[:, [0, -1]] = 0.6
+    image[1:15, 10] = 0.6
+    image[15, 10:14] = values
+    return image
+
+
 @TORCH
 def test_binary_registration_sweep_is_complete_and_bit_exact():
     """Every binary-entry registration agrees at float64 boundaries.
@@ -119,6 +130,20 @@ def test_binary_entry_sweep_has_a_negative_control(monkeypatch):
                         frozenset(set(accel._BINARY_ENTRY_CORES) - {core}))
     actual = np.asarray(accel.run_batch(name, [image], 0.5, 0.5, "cpu")[0])
     assert not np.array_equal(actual, expected)
+
+
+@TORCH
+@pytest.mark.parametrize("name", ["lbl_fill_up_shape", "lbl_select_shape",
+                                   "lbl_moments_region_central_invar"])
+def test_connected_boundary_rejects_missing_region_entry_registration(monkeypatch, name):
+    """The connected boundary fixture catches removal of each region gate."""
+    image = _connected_boundary_image()
+    core = accel.ACCEL[name][1]
+    expected = np.asarray(ops.RT[core](image.copy(), 0.5, 0.5))
+    monkeypatch.setattr(accel, "_BINARY_ENTRY_CORES",
+                        frozenset(set(accel._BINARY_ENTRY_CORES) - {core}))
+    actual = np.asarray(accel.run_batch(name, [image], 0.5, 0.5, "cpu")[0])
+    assert not np.array_equal(actual, expected), name
 
 
 @TORCH

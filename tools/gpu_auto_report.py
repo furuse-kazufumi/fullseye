@@ -10,7 +10,12 @@ from __future__ import annotations
 import collections
 import json
 import re
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 #: 分類の表示順と見出し。
 CLASSES = (("adopted", "採用(一致 + 転送込み 5 倍以上)"),
