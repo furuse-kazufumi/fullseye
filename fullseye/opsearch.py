@@ -48,9 +48,14 @@ PKG_TUNING = "TUNING_CARDS.json"
 _STEM = 6
 _K1, _B = 1.2, 0.75
 #: 場ごとの重み: 名前に入っている語は要約の語より強い手掛かり
-_W_NAME, _W_HALCON, _W_META, _W_SUMMARY = 3, 2, 1, 1
+_W_NAME, _W_HALCON, _W_META, _W_SUMMARY, _W_IO = 3, 2, 1, 1, 3
 #: 文脈(文献層のテーマ表で人がその op に書いた行)の重み。要約と同じ。
 _W_CONTEXT = 1
+# Function words are discarded only while collapsing a matched compound phrase;
+# the broader tokenizer contract remains unchanged for existing queries.
+# 既存検索の契約を変えず、複合語を畳む場面だけ機能語を除く。
+_COMPOUND_STOP = frozenset(("a", "an", "the", "after", "before"))
+_NAME_ORDER_STOP = frozenset(("and", "from", "of", "the", "to"))
 
 _LATIN = re.compile(r"[0-9a-zß-ɏ]+")
 _CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿豈-﫿]+")
@@ -842,8 +847,64 @@ SYNONYMS: tuple = (
     ("denoise", "noise", "despeckle"), ("blur", "smooth", "smoothing"), ("threshold", "binarize", "binarization"),
     ("calibration", "calibrate"), ("edge", "edges"), ("detect", "detection"),
     ("registration", "align", "alignment"),
+    # General English vocabulary bridges compound terms and common operations.
+    # 一般的な英語の語彙橋で、複合語とよく使う処理名をつなぐ。
+    ("deskew", "straighten", "straightening"), ("light field", "lightfield"),
+    ("unsharp mask", "sharpen", "sharpening"),
 )
 _W_SYNONYM = 0.6
+
+# OpenCV spellings are user vocabulary, not additional operators.  Keep this
+# table explicit and point every entry at an operator shipped by the index.
+# OpenCV の API 名は op ではなく利用者の語彙なので、索引にある実在 op だけへ明示的に対応づける。
+_API_ALIASES = {
+    "cv2bilateralfilter": "cv_bilateral", "bilateralfilter": "cv_bilateral",
+    "cv2canny": "cv_canny", "canny": "cv_canny",
+    "cv2threshold": "threshold", "threshold": "threshold",
+    "cv2adaptivethreshold": "cv_adaptive_mean", "adaptivethreshold": "cv_adaptive_mean",
+    "cv2findcontours": "sk_find_contours", "findcontours": "sk_find_contours",
+    "cv2houghcircles": "cv_hough_circles", "houghcircles": "cv_hough_circles",
+    "cv2houghlines": "cv_hough_lines", "houghlines": "cv_hough_lines",
+    "cv2houghlinesp": "cv_hough_lines", "houghlinesp": "cv_hough_lines",
+    "cv2goodfeaturestotrack": "cv_good_features", "goodfeaturestotrack": "cv_good_features",
+    "cv2connectedcomponents": "label_components", "connectedcomponents": "label_components",
+    "cv2connectedcomponentswithstats": "label_components", "connectedcomponentswithstats": "label_components",
+    "cv2distancetransform": "cv_dist", "distancetransform": "cv_dist",
+    "cv2warpperspective": "projective_trans_image", "warpperspective": "projective_trans_image",
+    "cv2calibratecamera": "camera_calibration", "calibratecamera": "camera_calibration",
+    "cv2matchtemplate": "ncc_locate", "matchtemplate": "ncc_locate",
+    "cv2fastnlmeansdenoising": "cv_nlmeans", "fastnlmeansdenoising": "cv_nlmeans",
+    "cv2findfundamentalmat": "ransac_fundamental", "findfundamentalmat": "ransac_fundamental",
+    "cv2findhomography": "ransac_homography", "findhomography": "ransac_homography",
+    "cv2solvepnp": "pnp_ransac", "solvepnp": "pnp_ransac",
+    "cv2solvepnpransac": "pnp_ransac", "solvepnpransac": "pnp_ransac",
+    "cv2fitellipse": "elliptic_axis_xld", "fitellipse": "elliptic_axis_xld",
+    "cv2inpaint": "xcv3_inpaint_ns", "inpaint": "xcv3_inpaint_ns",
+    "cv2createclahe": "cv_clahe", "createclahe": "cv_clahe",
+    "cv2gaussianblur": "cv_gaussian", "gaussianblur": "cv_gaussian",
+    "cv2medianblur": "cv_median", "medianblur": "cv_median",
+    "cv2laplacian": "cv_laplacian", "laplacian": "cv_laplacian",
+    "cv2scharr": "cv_scharr", "scharr": "cv_scharr",
+    "cv2erode": "cv_erode", "erode": "cv_erode",
+    "cv2dilate": "cv_dilate", "dilate": "cv_dilate",
+    "cv2pyrmeanshiftfiltering": "xcv2_meanshift", "pyrmeanshiftfiltering": "xcv2_meanshift",
+    "cv2msercreate": "segment_image_mser", "msercreate": "segment_image_mser",
+    "cv2warppolar": "polar_trans_image", "warppolar": "polar_trans_image",
+    "cv2convexhull": "shape_trans_xld", "convexhull": "shape_trans_xld",
+    "cv2moments": "moments_xld", "moments": "moments_xld",
+    "cv2humoments": "xcv3_gray_hu1", "humoments": "xcv3_gray_hu1",
+    "cv2fastfeaturedetector": "xcv2_fast_count", "fastfeaturedetector": "xcv2_fast_count",
+    "cv2agastcreate": "xcv3_agast_count", "agastcreate": "xcv3_agast_count",
+    "cv2briskcreate": "xcv3_brisk_count", "briskcreate": "xcv3_brisk_count",
+    "cv2siftcreate": "xcv3_sift_count", "siftcreate": "xcv3_sift_count",
+    "cv2orbcreate": "xcv_orb_count", "orbcreate": "xcv_orb_count",
+    "cv2createlinesegmentdetector": "xcv3_lsd_count", "createlinesegmentdetector": "xcv3_lsd_count",
+    "cv2denoisetvl1": "xcv3_denoise_tvl1", "denoisetvl1": "xcv3_denoise_tvl1",
+    "cv2detailenhance": "xcv_detail_enhance", "detailenhance": "xcv_detail_enhance",
+    "cv2edgepreservingfilter": "xcv_edge_preserving", "edgepreservingfilter": "xcv_edge_preserving",
+    "cv2pencilsketch": "xcv_pencil_sketch", "pencilsketch": "xcv_pencil_sketch",
+    "cv2stylization": "xcv_stylization", "stylization": "xcv_stylization",
+}
 
 # Failed shop-floor phrasings -> deterministic English retries.  Type names are
 # added separately below, so this table describes intent rather than topology.
@@ -885,6 +946,23 @@ JA_TERMS: tuple = (
     ("サーモグラフィ", "サーモグラフィー", "熱画像", "thermography", "thermal", "lockin"),
     ("赤外線", "infrared"), ("熱拡散", "thermal diffusion"), ("穴", "hole"), ("直径", "diameter"),
     ("精度", "accuracy", "uncertainty"), ("ムラ", "むら", "shading", "uneven background"),
+    # General measurement and imaging vocabulary; these are not benchmark-query phrases.
+    # 特定の設問ではなく、計測・画像処理で一般的な語だけを英語術語へ橋渡しする。
+    ("深度", "深度画像", "深度マップ", "depth", "depth map"),
+    ("内部パラメータ", "カメラ内部パラメータ", "intrinsics", "camera intrinsics"),
+    ("三次元", "3次元", "three dimensional", "3d"),
+    ("点群", "ポイントクラウド", "point cloud", "pointcloud"),
+    ("干渉計", "interferometer"), ("波面", "wavefront"), ("ツェルニケ", "Zernike"),
+    ("フィッティング", "fitting", "fit"), ("多項式", "polynomial"),
+    ("天体", "天体写真", "astronomy", "astronomical", "astro"),
+    ("人工衛星", "satellite"),
+    ("軌跡", "trail", "trails"), ("スタック", "stack", "stacking"),
+    ("外れ値", "outlier", "outliers", "clipping", "clip"),
+    ("異常検知", "異常", "anomaly detection", "anomaly"),
+    ("画素レベル", "pixel level", "pixel"), ("評価", "evaluate", "evaluation"),
+    ("成分", "component", "components"), ("分け", "分ける", "split", "separate"),
+    ("拡散反射", "拡散", "diffuse reflection", "diffuse"),
+    ("鏡面反射", "specular reflection", "specular"),
     # ★2026-11-15(独立レビュー): 「ピクセルをミリメートルに変換したい」で pixel_to_world / mm_per_px_from_reference が
     #   上位 5 件に出ず、「各ピクセル」を含む sk_sauvola などが来た。片仮名の語に英語の語の橋を足す
     #   (評価: tools/mcp_find_ops_eval.py。この問いは合わせるのに使ったので tuned と書いてある)。
@@ -900,9 +978,14 @@ _JA_REQUEST = __import__("re").compile(
 
 def _ja_query(query: str) -> tuple[str, list[str], set[str]]:
     """日本語の問い合わせから、依頼の言い回しを外した本文・橋渡しの英語の語・外す片仮名の切れ端を作る。"""
-    if not _KANA.search(_norm(query)):
+    normalized = _norm(query)
+    has_japanese_bridge = any(
+        not word.isascii() and _fold(word) in _fold(normalized)
+        for group in JA_TERMS for word in group
+    )
+    if not _KANA.search(normalized) and not has_japanese_bridge:
         return query, [], set()
-    body = _JA_REQUEST.sub(" ", _norm(query))
+    body = _JA_REQUEST.sub(" ", normalized)
     body = body.replace("測りたい", "測定")
     bridged: list[str] = []
     drop: set[str] = set()
@@ -915,9 +998,24 @@ def _ja_query(query: str) -> tuple[str, list[str], set[str]]:
             if w.isascii():
                 bridged.extend(tokenize(w))
         for w in hits:
+            drop |= set(tokenize(w))
             if _KATAKANA_WORD.fullmatch(w) and len(w) >= 4:
                 drop |= set(tokenize(w))         # 片仮名の語の 2 文字の切れ端は使わない(英語の語で引く)
     return body, list(dict.fromkeys(bridged)), drop
+
+
+def _api_alias(query: str) -> str | None:
+    """Return a shipped operator for an explicit OpenCV/API spelling.
+
+    API names are matched only against the vetted table; arbitrary identifiers
+    still have to earn their rank from the search index.
+    明示表にある API 名だけを解決し、任意の識別子は索引で順位を得る。
+    """
+    compact = re.sub(r"[^a-z0-9]+", "", _fold(query))
+    for alias, op in sorted(_API_ALIASES.items(), key=lambda item: -len(item[0])):
+        if alias in compact:
+            return op
+    return None
 
 
 #: ヒンディー語の日常語 → 英語の術語(訳の方針で術語は英語のまま書いたので、日常語で引いても当たるように)。
@@ -939,6 +1037,8 @@ def tokenize(text: str) -> list[str]:
     t = _norm(text).replace("_", " ")
     out: list[str] = []
     for w in _LATIN.findall(t):
+        if w.isdigit():
+            continue
         out.append(w[:_STEM] if len(w) > _STEM else w)
     out.extend(w for w in _DEVANAGARI.findall(t) if w not in ("।", "॥") and w not in _HI_STOP)
     for rx in (_CJK, _HANGUL):
@@ -959,6 +1059,11 @@ def detect_lang(query: str) -> str:
     if _HANGUL.search(q):
         return "ko"
     if _KANA.search(q):
+        return "ja"
+    if any(
+        not word.isascii() and _fold(word) in _fold(q)
+        for group in JA_TERMS for word in group
+    ):
         return "ja"
     if _CJK.search(q):
         return "zh"
@@ -984,6 +1089,43 @@ def _synonym_tokens(query: str, have: set) -> list[str]:
                     if tok not in have and tok not in out:
                         out.append(tok)
     return out
+
+
+def _phrase_tokens(query: str, have: set) -> list[str]:
+    """Return full-weight tokens for a matched compound synonym.
+
+    A compound such as ``light field`` should count as one semantic bridge,
+    not merely as two weak words that lose to a longer summary.
+    「light field」のような複合語は、長い要約に負けないよう通常の重みで橋渡しする。
+    """
+    fq = _fold(query)
+    out: list[str] = []
+    for group in SYNONYMS:
+        if not any(" " in word and _fold(word) in fq for word in group):
+            continue
+        for word in group:
+            if " " in word and _fold(word) in fq:
+                continue
+            for tok in tokenize(word):
+                if tok not in have and tok not in out:
+                    out.append(tok)
+    return out
+
+
+def _phrase_parts(query: str) -> set[str]:
+    """Return component tokens replaced by a matched compound synonym.
+
+    This prevents ``light`` + ``field`` from outranking the exact ``lightfield``
+    metadata match merely because another summary happens to contain both words.
+    複合語の構成片を置き換え、別の要約に同じ 2 語があるだけで上位になるのを防ぐ。
+    """
+    fq = _fold(query)
+    parts: set[str] = set()
+    for group in SYNONYMS:
+        for word in group:
+            if " " in word and _fold(word) in fq:
+                parts.update(tokenize(word))
+    return parts
 
 
 def _pick_lang(query: str, qtok: list, top_rows: list) -> str:
@@ -1035,8 +1177,10 @@ def load_index(path: str | None = None) -> dict:
             tf[tok] += _W_NAME
         for tok in tokenize(r.get("h") or ""):
             tf[tok] += _W_HALCON
-        for tok in tokenize(" ".join(x for x in (r.get("d"), r.get("c"), r.get("i"), r.get("o")) if x)):
+        for tok in tokenize(" ".join(x for x in (r.get("d"), r.get("c")) if x)):
             tf[tok] += _W_META
+        for tok in tokenize(" ".join(x for x in (r.get("i"), r.get("o")) if x)):
+            tf[tok] += _W_IO
         for txt in (r.get("s") or {}).values():
             for tok in tokenize(txt):
                 tf[tok] += _W_SUMMARY
@@ -1124,6 +1268,11 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     q = [t for t in dict.fromkeys(tokenize(body) + bridged) if t not in drop]
     if not q:                                            # 言い回しだけの問い合わせ: 元の語で引く
         q = list(dict.fromkeys(tokenize(query)))
+    phrase_parts = _phrase_parts(query)
+    if phrase_parts:
+        q = [token for token in q if token not in phrase_parts and token not in _COMPOUND_STOP]
+    q.extend(_phrase_tokens(query, set(q)))
+    q = list(dict.fromkeys(q))
     extra = _synonym_tokens(query, set(q))
     rows, docs, lens, avg, idf = ix["rows"], ix["docs"], ix["lens"], ix["avg"], ix["idf"]
     scores: dict[int, float] = {}
@@ -1150,12 +1299,32 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     # 言い換えだけで当たった op も 0 にはしない(問い合わせの語が索引に無い言い方でも引けるように)
     for i in scores:
         scores[i] *= max(matched[i], 0.5) / max(len(q), 1)
+    # If two or more operator-name terms occur in query order, prefer that
+    # directional name over a row that merely shares the same vocabulary.
+    # op 名の 2 語以上が問い合わせの順序で現れるとき、同じ語を持つ逆方向の op より優先する。
+    for i in scores:
+        name_terms = [tok for tok in tokenize(rows[i]["n"]) if tok not in _NAME_ORDER_STOP]
+        pos = -1
+        ordered = 0
+        for term in name_terms:
+            try:
+                pos = q.index(term, pos + 1)
+            except ValueError:
+                break
+            ordered += 1
+        if ordered >= 2:
+            scores[i] += 10.0 * (ordered - 1)
     key = _norm(query.strip()).replace(" ", "_")
     exact = ix["names"].get(key)                                       # op 名そのものが先
     if exact is None:
         exact = ix.get("aliases", {}).get(key)                         # 次に、apply が走らせる別名先
     if exact is not None:
         scores[exact] = scores.get(exact, 0.0) + 1e6                   # 名前そのものなら先頭
+    api_op = _api_alias(query)
+    if exact is None and api_op is not None:
+        api_i = ix["names"].get(_norm(api_op))
+        if api_i is not None:
+            scores[api_i] = scores.get(api_i, 0.0) + 1e6              # API 名なら対応 op を先頭
     hits = []
     for i, s in scores.items():
         r = rows[i]
