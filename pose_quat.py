@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from geometry_validation import check_rigid_pose
+
 
 def _q(a):
     return np.asarray(a, dtype=np.float64)
@@ -227,7 +229,7 @@ def hom_mat3d_to_pose_local(H):
     回転部を ``R = Rz · Ry · Rx`` と分解する(:func:`pose_to_hom_mat3d_local` の逆)。``ry = ±90°``
     (ジンバルロック)では ``rx`` と ``rz`` は和・差しか決まらないので ``rx = 0`` に固定する。
     """
-    H = np.asarray(H, float)
+    H = check_rigid_pose(H, "hom_mat3d_to_pose_local", proper=True)
     rx, ry, rz = _R_to_euler(H[:3, :3])
     return np.array([H[0, 3], H[1, 3], H[2, 3], rx, ry, rz])
 
@@ -248,13 +250,8 @@ def pose_invert(p):
     """
     raw = np.asarray(p, dtype=float)
     if raw.shape == (4, 4):
-        R = raw[:3, :3]
-        rigid = (np.allclose(R.T @ R, np.eye(3), rtol=0.0, atol=1e-9)
-                 and abs(float(np.linalg.det(R)) - 1.0) <= 1e-9
-                 and np.allclose(raw[3], [0, 0, 0, 1], rtol=0.0, atol=1e-9))
-        if not rigid:
-            return hom_mat3d_to_pose_local(np.linalg.inv(raw))
-        H = raw
+        H = check_rigid_pose(raw, "pose_invert", proper=True)
+        R = H[:3, :3]
     else:
         H = pose_to_hom_mat3d_local(p)
         R = H[:3, :3]

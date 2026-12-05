@@ -6,6 +6,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
 ## 1.2.4 — (未定)
+- 剛体でない行列を姿勢・回転の入口で断り、`pose_invert` の一般行列フォールバックを外しました。`transforms.hom_mat3d_to_pose` も HALCON と違い非剛体を断り、校正 LM の rank 判定は座標単位に依存しない列正規化を使います。
 
 - Geometry selectors now reject unknown enum values, checkerboard simulation preserves intrinsic skew, and stereo block matching rejects even windows at the shared cost-volume boundary.
 - camera/twoview は退化した三角測量・8 点法を NaN/明示例外で止め、pnp3d は座標単位の倍率に不変な深度判定を行うようにしました。

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from geometry_validation import check_rigid_pose
+
 
 def _m(a):
     return np.asarray(a, dtype=np.float64)
@@ -207,8 +209,9 @@ def hom_mat3d_to_pose(H):
     """4x4 変換行列を pose [rx,ry,rz(ZYX euler), tx,ty,tz] に分解。
 
     ``ry = ±90°``(ジンバルロック)では rx と rz は和・差しか決まらないので ``rx = 0`` に固定する
-    (:func:`pose_to_hom_mat3d` で戻すと元の行列になる)。"""
-    H = _m(H)
+    (:func:`pose_to_hom_mat3d` で戻すと元の行列になる)。HALCON と違い、剛体でない行列は
+    受け付けない。倍率入りの行列は、先に極分解などで回転を取り出して渡すこと。"""
+    H = check_rigid_pose(H, "hom_mat3d_to_pose", proper=True)
     R, t = H[:3, :3], H[:3, 3]
     rx, ry, rz = _euler_zyx_from_R(R)
     return np.array([rx, ry, rz, t[0], t[1], t[2]])

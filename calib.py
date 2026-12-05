@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from geometry_validation import check_rigid_pose
+
 
 # 平面俯瞰の格子を作る 2 つの公開 op が同じ投影を使うための共通核。
 # Shared projection kernel for the grayscale and RGB-preserving top-view ops.
@@ -149,6 +151,14 @@ def _pose_matrix(pose, op, name="pose"):
     return P
 
 
+def _rigid_pose_matrix(pose, op, name="pose", *, proper=False):
+    """Validate a pose at a rigid-pose API boundary; keep hom_mat3d APIs general.
+
+    剛体姿勢の入口だけを検査し、一般の射影行列を受ける兄弟 API の契約は変えない。
+    """
+    return check_rigid_pose(_pose_matrix(pose, op, name), op, name, proper=proper)
+
+
 def _checked_div(num, den, op, what):
     """同次座標の割り算。分母 0(視線・地平線上の点)で inf を返さず拒否する。"""
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -186,7 +196,7 @@ def project_3d_point(points_3d, cam_par, pose=None):
     P = _finite_array(points_3d, "points_3d", op, cols=3)
     K = _K(cam_par, op)
     if pose is not None:
-        pose = _pose_matrix(pose, op)
+        pose = _rigid_pose_matrix(pose, op)
         P = (P @ pose[:3, :3].T) + pose[:3, 3]
     uvw = P @ K.T
     uv = _checked_div(uvw[:, :2], uvw[:, 2:3], op, "z = 0 in the camera frame")
@@ -313,7 +323,7 @@ def image_points_to_world_plane(cam_par, pose, image_points, scale=1.0):
     後ろ)でも有限の world 点を返していた(深度 −6.7 の点が「見えている点」として返った)。
     """
     op = "image_points_to_world_plane"
-    K = _K(cam_par, op); pose = _pose_matrix(pose, op)
+    K = _K(cam_par, op); pose = _rigid_pose_matrix(pose, op)
     sc = _finite_scalar(scale, "scale", op, positive=True)
     R = pose[:3, :3]; t = pose[:3, 3]
     ray_transform = R.T @ np.linalg.inv(K)
@@ -648,8 +658,10 @@ def hand_eye_calibration(poses_a, poses_b):
 
     poses_a/poses_b: 4x4 剛体変換のリスト。隣接運動から相対運動を構成。"""
     op = "hand_eye_calibration"
-    A = [_pose_matrix(p, op, "poses_a[%d]" % i) for i, p in enumerate(poses_a)]
-    B = [_pose_matrix(p, op, "poses_b[%d]" % i) for i, p in enumerate(poses_b)]
+    A = [_rigid_pose_matrix(p, op, "poses_a[%d]" % i, proper=True)
+         for i, p in enumerate(poses_a)]
+    B = [_rigid_pose_matrix(p, op, "poses_b[%d]" % i, proper=True)
+         for i, p in enumerate(poses_b)]
     if len(A) != len(B):
         raise ValueError("%s: poses_a and poses_b must pair up, got %d and %d poses"
                          % (op, len(A), len(B)))

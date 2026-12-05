@@ -1,0 +1,79 @@
+"""Shared validation for rotations and rigid homogeneous poses.
+
+回転・剛体姿勢の公開入口で同じ契約を使うための小さな共通モジュール。
+This module deliberately has no imports from the geometry modules, avoiding import cycles.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+
+ROTATION_ATOL = 1e-6
+HOMOGENEOUS_ROW_ATOL = 1e-9
+
+
+def _repair_hint(name: str, *, projective: bool) -> str:
+    hint = "pass the nearest rotation from an SVD (U @ Vt)"
+    if projective:
+        hint += "; for a general projective matrix use project_point_hom_mat3d"
+    return hint
+
+
+def check_rotation(R, op: str, name: str = "R", *, proper: bool = False) -> np.ndarray:
+    """Validate and return a finite 3x3 rotation matrix.
+
+    有限な形状・直交性を確認し、``proper=True`` では det=+1 も確認する。
+    The input is never projected onto a nearby rotation; invalid geometry fails closed.
+    """
+    try:
+        out = np.asarray(R, dtype=np.float64)
+    except (TypeError, ValueError):
+        raise ValueError("%s: %s must be a finite 3x3 rotation matrix" % (op, name)) from None
+    if out.shape != (3, 3):
+        raise ValueError("%s: %s must be a 3x3 rotation matrix, got shape %r" % (op, name, out.shape))
+    if not np.isfinite(out).all():
+        raise ValueError("%s: %s must contain only finite values" % (op, name))
+    orth_error = float(np.max(np.abs(out.T @ out - np.eye(3))))
+    if orth_error > ROTATION_ATOL:
+        raise ValueError(
+            "%s: %s is not orthonormal (max|R.T @ R - I|=%.9g > %.1e); %s"
+            % (op, name, orth_error, ROTATION_ATOL,
+               _repair_hint(name, projective=False))
+        )
+    if proper:
+        determinant = float(np.linalg.det(out))
+        det_error = abs(determinant - 1.0)
+        if det_error > ROTATION_ATOL:
+            raise ValueError(
+                "%s: %s must be a proper rotation (det(R)=%.9g, |det(R)-1|=%.9g > %.1e); %s"
+                % (op, name, determinant, det_error, ROTATION_ATOL,
+                   _repair_hint(name, projective=False))
+            )
+    return out
+
+
+def check_rigid_pose(T, op: str, name: str = "pose", *, proper: bool = False) -> np.ndarray:
+    """Validate and return a finite 4x4 rigid pose from a 3x4 or 4x4 input.
+
+    3x4入力には標準の最終行を補い、4x4の最終行も確認する。
+    A general projective matrix is intentionally rejected; use the projective API instead.
+    """
+    try:
+        out = np.asarray(T, dtype=np.float64)
+    except (TypeError, ValueError):
+        raise ValueError("%s: %s must be a finite 4x4 (or 3x4) rigid pose" % (op, name)) from None
+    if out.shape == (3, 4):
+        out = np.vstack([out, [0.0, 0.0, 0.0, 1.0]])
+    elif out.shape != (4, 4):
+        raise ValueError("%s: %s must be a 4x4 (or 3x4) rigid pose, got shape %r" % (op, name, out.shape))
+    if not np.isfinite(out).all():
+        raise ValueError("%s: %s must contain only finite values" % (op, name))
+    row_error = float(np.max(np.abs(out[3] - [0.0, 0.0, 0.0, 1.0])))
+    if row_error > HOMOGENEOUS_ROW_ATOL:
+        raise ValueError(
+            "%s: %s has invalid homogeneous row (max error=%.9g > %.1e); %s"
+            % (op, name, row_error, HOMOGENEOUS_ROW_ATOL,
+               _repair_hint(name, projective=True))
+        )
+    check_rotation(out[:3, :3], op, "%s[:3, :3]" % name, proper=proper)
+    return out

@@ -22,7 +22,8 @@ mapped over the image, and which next pose would shrink it most.
 
 ## 座標規約 / conventions (opscalib と同じ)
 
-画素は **(row, col)**、校正板の点は **(x, y)**(z = 0 の平面、mm)。内部では (u = col, v = row) で解く。
+画素は **(row, col)**、校正板の点は **(x, y)**(z = 0 の平面、mm)。長さは一貫した単位なら
+何でもよい(例: mm)。内部では (u = col, v = row) で解く。
 ``K`` は ``[[fx, 0, cx], [0, fy, cy], [0, 0, 1]]``(fx・cx が列の軸)、歪みは OpenCV と同じ式と係数順。
 板の姿勢 ``pose`` は板の座標 → カメラの座標の 4x4。
 
@@ -45,6 +46,7 @@ import numpy as np
 
 import calib as _calib
 import camera as _camera
+from jacobian_stats import scaled_jacobian_covariance
 
 _DIST_MODELS = {"none": (), "k1": (0,), "k1k2": (0, 1), "k1k2p1p2": (0, 1, 2, 3),
                 "k1k2p1p2k3": (0, 1, 2, 3, 4)}
@@ -707,8 +709,22 @@ def _init_mono(obj, uv_views, image_shape, op):
     return K, poses, init
 
 
+def _problem_parameter_names(prob):
+    """Return names matching the free-variable order in ``_Problem``."""
+    names = []
+    if not prob.fix_intr:
+        for c in range(prob.ncam):
+            names.extend("cam%d.%s" % (c, n) for n in _INTR_NAMES)
+            names.extend("cam%d.%s" % (c, _DIST_NAMES[k]) for k in prob.free_dist)
+    names.extend("pose[%d].%s" % (i, n) for i in range(len(prob.poses))
+                 for n in ("rx", "ry", "rz", "tx", "ty", "tz"))
+    if prob.rel is not None:
+        names.extend("relative.%s" % n for n in ("rx", "ry", "rz", "tx", "ty", "tz"))
+    return names
+
+
 def _pack_result(prob, r, J):
-    """残差の分散 σ² = |r|²/(m − P) と共分散 σ²(JᵀJ)⁻¹。"""
+    """残差の分散 σ² = |r|²/(m − P) と、単位正規化した共分散を返す。"""
     P = prob.n_params()
     m = len(r)
     dof = m - P
@@ -719,19 +735,10 @@ def _pack_result(prob, r, J):
     J = np.asarray(J, dtype=np.float64)
     if not np.isfinite(r).all() or not np.isfinite(J).all():
         raise ValueError("calibration: residuals and Jacobian must be finite")
-    rank = np.linalg.matrix_rank(J)
-    if rank < P:
-        raise ValueError("calibration: Jacobian is rank deficient (rank %d < %d)" % (rank, P))
     sigma2 = float(r @ r / dof)
-    A = J.T @ J
-    if not np.isfinite(A).all():
-        raise ValueError("calibration: J.T @ J is non-finite")
-    try:
-        cov = sigma2 * np.linalg.inv(A)
-    except np.linalg.LinAlgError:
-        raise ValueError("calibration: J.T @ J is singular; covariance is undefined") from None
-    if not np.isfinite(cov).all():
-        raise ValueError("calibration: covariance is non-finite")
+    _rank, cov = scaled_jacobian_covariance(
+        J, sigma2, parameter_names=_problem_parameter_names(prob), op="calibration"
+    )
     return sigma2, cov, dof
 
 

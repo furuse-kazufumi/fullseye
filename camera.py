@@ -46,6 +46,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from geometry_validation import check_rotation
+
 __all__ = [
     "intrinsic_matrix", "decompose_intrinsics", "projection_matrix",
     "project_points", "backproject", "depth_to_points", "normals_from_depth",
@@ -99,9 +101,7 @@ def rodrigues(rvec) -> np.ndarray:
 
 def rotation_log(R) -> np.ndarray:
     """Rotation matrix (3, 3) -> axis-angle vector (3,). Inverse of :func:`rodrigues`."""
-    R = np.asarray(R, np.float64)
-    if R.shape != (3, 3):
-        raise ValueError("R must be 3x3")
+    R = check_rotation(R, "rotation_log", proper=True)
     # ★2026-11-04(外部監査 v0.9.0 F5): 角は arccos でなく atan2(sinθ, cosθ)(arccos は π の近くで桁落ちし、π−1e-9 で
     #   角を 1e-8 外した)。π の近くの軸は対称部 (R+Rᵀ)/2 − cosθ I = (1−cosθ) a aᵀ の最大対角の列から取り、
     #   向きは歪対称部 sinθ·a から取る(以前は向きを見ず、θ < π では逆向きの軸 = 別の回転を返しえた)。
@@ -161,10 +161,14 @@ def decompose_intrinsics(K) -> dict:
 
 
 def projection_matrix(K, R=None, t=None) -> np.ndarray:
-    """Build the 3x4 projection ``P = K @ [R | t]``. ``R``/``t`` default to the
-    identity pose (camera at the world origin looking down +Z)."""
+    """Build ``P = K @ [R | t]`` from a finite orthonormal ``R``.
+
+    ``R``/``t`` default to the identity pose (camera at the world origin looking
+    down +Z).  ``R`` is required to be orthonormal, but det=−1 is accepted for
+    coordinate-system changes used by projection paths.
+    """
     K = _K3(K)
-    R = np.eye(3) if R is None else np.asarray(R, np.float64)
+    R = np.eye(3) if R is None else check_rotation(R, "projection_matrix", proper=False)
     t = np.zeros(3) if t is None else np.asarray(t, np.float64).ravel()
     if R.shape != (3, 3) or t.size != 3:
         raise ValueError("R must be 3x3 and t length-3")
@@ -172,12 +176,8 @@ def projection_matrix(K, R=None, t=None) -> np.ndarray:
 
 
 # --- projection / back-projection ------------------------------------------- #
-def project_points(points, K, R=None, t=None):
-    """Project world points (N, 3) to pixels. Returns ``(uv (N,2), depth (N,))``.
-
-    ``depth`` is the camera-frame Z of each point (negative = behind the camera —
-    the pixel is still returned but is not physically visible; callers that need
-    only visible points should filter on ``depth > 0``)."""
+def _project_points_impl(points, K, R=None, t=None):
+    """Unchecked projection implementation for trusted solver-internal calls."""
     P = _pts3(points)
     K = _K3(K)
     R = np.eye(3) if R is None else np.asarray(R, np.float64)
@@ -188,6 +188,17 @@ def project_points(points, K, R=None, t=None):
         raise ValueError("project_points: pose must be finite")
     Xc = P @ R.T + t
     return _project_camframe(Xc, K)
+
+
+def project_points(points, K, R=None, t=None):
+    """Project world points (N, 3) to pixels. Returns ``(uv (N,2), depth (N,))``.
+
+    ``depth`` is the camera-frame Z of each point (negative = behind the camera —
+    the pixel is still returned but is not physically visible; callers that need
+    only visible points should filter on ``depth > 0``)."""
+    if R is not None:
+        R = check_rotation(R, "project_points", proper=False)
+    return _project_points_impl(points, K, R, t)
 
 
 def backproject(pixels, depth, K) -> np.ndarray:
@@ -605,7 +616,7 @@ def _pnp_refine(X, uv, K, R0, t0, iters):
     def residual(xi):
         R = rodrigues(xi[:3])
         t = xi[3:]
-        proj, _ = project_points(X, K, R, t)
+        proj, _ = _project_points_impl(X, K, R, t)
         return (proj - uv).ravel()
 
     r = residual(xi)
@@ -884,7 +895,7 @@ def recover_pose(E, uv1, uv2, K, K2=None):
         )
         valid = infront & ~degenerate & np.isfinite(Xw).all(axis=1)
         Xw = Xw[valid]
-        uvr, _ = project_points(Xw, K2, R, tt)
+        uvr, _ = _project_points_impl(Xw, K2, R, tt)
         err = np.linalg.norm(uvr - b[valid], axis=1)
         if float(np.median(err)) > 10.0:        # px — 健全ペアは合成でも実写でも桁下
             raise ValueError("degenerate correspondences (zero baseline / pure "
@@ -1137,7 +1148,7 @@ def stereo_rectify(K1, K2, R, t):
     ``t`` along -x) the rotations come back ~identity."""
     K1 = _K3(K1)
     K2 = _K3(K2)
-    R = np.asarray(R, np.float64)
+    R = check_rotation(R, "stereo_rectify", proper=True)
     t = np.asarray(t, np.float64).ravel()
     if R.shape != (3, 3) or t.size != 3:
         raise ValueError("R must be 3x3 and t length-3")
