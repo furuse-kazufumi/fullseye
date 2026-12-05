@@ -120,7 +120,7 @@ def class_2dim_unsup(image1, image2, n_clusters=3, iters=20):
     clustering so invalid coordinates cannot silently choose a cluster.
     """
     a = _finite_img(image1, "image1"); b = _finite_img(image2, "image2")
-    n_clusters = require_int_param(n_clusters, "n_clusters", "class_2dim_unsup", minimum=2)
+    n_clusters = require_int_param(n_clusters, "n_clusters", "class_2dim_unsup", minimum=1)
     iters = require_int_param(iters, "iters", "class_2dim_unsup", minimum=1)
     X = np.column_stack([a.ravel(), b.ravel()])
     rng = np.random.default_rng(0)
