@@ -35,6 +35,12 @@ import numpy as np
 import pytest
 
 import fullseye as fs
+from api import MissingBackendError
+
+#: op を呼べない理由のうち「optional backend が無い」だけを skip にする。
+#: ``MissingBackendError`` は KeyError の系統なので ``except ImportError`` では捕まらない
+#: (2026-12-05: torch の無い py3.12/3.14 の master CI で xkor_* が赤になった)。
+_UNAVAILABLE = (ImportError, MissingBackendError)
 
 #: 一様入力を掃く刻み。不具合はどれも「隣り合う明るさで答えが反転する」形だったので、
 #: 粗い刻みでは素通りする(0.50 は正しく 0.51 が壊れていた)。
@@ -78,7 +84,7 @@ def test_a_uniform_frame_never_becomes_a_full_frame_detection(op):
     """
     try:
         _apply(op, np.full((24, 24), 0.5))
-    except ImportError as e:                    # optional backend の import 不在だけ / only missing optional imports
+    except _UNAVAILABLE as e:                   # optional backend の不在だけ / only a missing optional backend
         pytest.skip(f"{op} を呼べない: {type(e).__name__}")
     worst, worst_c = 0.0, None
     for c in LEVELS:
@@ -101,7 +107,7 @@ def test_the_fix_did_not_make_the_op_blind(op):
     """
     try:
         _apply(op, np.full((24, 24), 0.5))
-    except ImportError as e:
+    except _UNAVAILABLE as e:
         pytest.skip(f"{op} を呼べない: {type(e).__name__}")
     # **明暗の両方**を置く。明るい塊しか無い画像だと、暗い側を取る op
     # (`hx_char_threshold` は「暗い文字」を取る)が何も返さず、直したせいで盲目に
@@ -183,7 +189,7 @@ def test_a_second_derivative_ignores_the_overall_brightness(op):
     x = np.clip(rng.random((32, 32)) * 0.3 + 0.15, 0, 1)
     try:
         base = _apply(op, x)
-    except ImportError as e:
+    except _UNAVAILABLE as e:
         pytest.skip(f"{op} を呼べない: {type(e).__name__}")
     for k in (0.1, 0.2, 0.5):
         shifted = _apply(op, x + k)
