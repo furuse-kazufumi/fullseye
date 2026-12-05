@@ -64,6 +64,7 @@ Point Cloud Data file format).
 from __future__ import annotations
 
 import os
+import operator
 
 import numpy as np
 
@@ -221,6 +222,20 @@ def _node_local_matrix(node) -> np.ndarray:
     return M
 
 
+def _gltf_declared_buffer_length(buf, index: int, src: str):
+    raw_length = getattr(buf, "byteLength", None)
+    if raw_length is None:
+        raise ValueError("%s: buffer %d is missing byteLength" % (src, index))
+    try:
+        length = operator.index(raw_length)
+    except TypeError:
+        raise ValueError("%s: buffer %d has an invalid byteLength %r" %
+                         (src, index, raw_length)) from None
+    if length < 0:
+        raise ValueError("%s: buffer %d has a negative byteLength %d" % (src, index, length))
+    return int(length)
+
+
 def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
     """Resolve every glTF buffer to raw bytes (GLB blob / data URI / external)."""
     import base64
@@ -252,6 +267,10 @@ def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
                                  % (src, uri, MAX_FILE_BYTES))
             with open(ext, "rb") as f:
                 data = f.read()
+        declared_length = _gltf_declared_buffer_length(buf, i, src)
+        if len(data) < declared_length:
+            raise ValueError("%s: buffer %d declares %d bytes but provides only %d" %
+                             (src, i, declared_length, len(data)))
         out.append(data)
     return out
 
@@ -295,16 +314,26 @@ def _read_accessor(gltf, buffers, ai: int, src: str, *, indices: bool = False) -
     if bi < 0 or bi >= len(buffers):
         raise ValueError("%s: bufferView %d references missing buffer %d" % (src, bvi, bi))
     data = buffers[bi]
+    buffer_specs = getattr(gltf, "buffers", None) or []
+    declared_length = None
+    if buffer_specs:
+        if bi >= len(buffer_specs):
+            raise ValueError("%s: buffer index %d is out of range" % (src, bi))
+        declared_length = _gltf_declared_buffer_length(buffer_specs[bi], bi, src)
+        if len(data) < declared_length:
+            raise ValueError("%s: buffer %d declares %d bytes but provides only %d" %
+                             (src, bi, declared_length, len(data)))
+    buffer_end = len(data) if declared_length is None else declared_length
     elem = comp.itemsize * ncomp
     raw_view_offset = getattr(bv, "byteOffset", None)
     view_offset = int(raw_view_offset or 0)
     raw_view_length = getattr(bv, "byteLength", None)
     if view_offset < 0:
         raise ValueError("%s: bufferView %d has a negative byteOffset" % (src, bvi))
-    view_end = len(data)
+    view_end = buffer_end
     if raw_view_length is not None:
         view_length = int(raw_view_length)
-        if view_length < 0 or view_offset > len(data) or view_length > len(data) - view_offset:
+        if view_length < 0 or view_offset > buffer_end or view_length > buffer_end - view_offset:
             raise ValueError("%s: bufferView %d lies outside buffer %d" % (src, bvi, bi))
         view_end = view_offset + view_length
     raw_stride = getattr(bv, "byteStride", None)
@@ -327,9 +356,10 @@ def _read_accessor(gltf, buffers, ai: int, src: str, *, indices: bool = False) -
     if count == 0:
         return np.zeros((0, ncomp), comp)
     span = start + stride * (count - 1) + elem
-    if start < view_offset or span > view_end or span > len(data):
-        raise ValueError("%s: accessor %d needs bytes [%d, %d) but its buffer holds %d"
-                         % (src, ai, start, span, len(data)))
+    if start < view_offset or span > view_end or span > buffer_end or span > len(data):
+        limit_label = "declared buffer" if declared_length is not None else "buffer"
+        raise ValueError("%s: accessor %d needs bytes [%d, %d) but its %s holds %d"
+                         % (src, ai, start, span, limit_label, buffer_end))
     raw = np.frombuffer(data, np.uint8, count=stride * (count - 1) + elem, offset=start)
     view = np.lib.stride_tricks.as_strided(raw, shape=(count, elem),
                                            strides=(stride, 1))
@@ -368,25 +398,44 @@ def _iter_mesh_nodes(gltf, src: str):
     """Yield ``(node, mesh_index, world_matrix)`` for every mesh-bearing node,
     composing parent transforms along the scene graph (depth-first)."""
     nodes = getattr(gltf, "nodes", None) or []
-    if not nodes:
-        return
     scenes = getattr(gltf, "scenes", None) or []
     scene_i = getattr(gltf, "scene", None)
-    if scenes and scene_i is not None and 0 <= scene_i < len(scenes):
-        roots = list(getattr(scenes[scene_i], "nodes", None) or [])
+
+    def node_index(value, relation):
+        try:
+            index = operator.index(value)
+        except TypeError:
+            raise ValueError("%s: %s node index must be an integer, got %r" %
+                             (src, relation, value)) from None
+        if index < 0 or index >= len(nodes):
+            raise ValueError("%s: %s node index %d out of range for %d nodes" %
+                             (src, relation, index, len(nodes)))
+        return int(index)
+
+    if scene_i is not None:
+        try:
+            selected_scene = operator.index(scene_i)
+        except TypeError:
+            raise ValueError("%s: scene index must be an integer, got %r" % (src, scene_i)) from None
+        if selected_scene < 0 or selected_scene >= len(scenes):
+            raise ValueError("%s: scene index %d out of range for %d scenes" %
+                             (src, selected_scene, len(scenes)))
+        roots = list(getattr(scenes[selected_scene], "nodes", None) or [])
     elif scenes:
         roots = list(getattr(scenes[0], "nodes", None) or [])
     else:
         child = set()
         for nd in nodes:
             for c in (getattr(nd, "children", None) or []):
-                child.add(int(c))
+                child.add(node_index(c, "child"))
         roots = [i for i in range(len(nodes)) if i not in child]
-    stack = [(int(r), np.eye(4)) for r in reversed(roots)]
+    if not nodes:
+        return
+    stack = [(node_index(r, "scene root"), np.eye(4)) for r in reversed(roots)]
     visited = set()
     while stack:
         ni, parent = stack.pop()
-        if ni < 0 or ni >= len(nodes) or ni in visited:
+        if ni in visited:
             continue
         visited.add(ni)                                 # guard against cyclic graphs
         node = nodes[ni]
@@ -397,7 +446,7 @@ def _iter_mesh_nodes(gltf, src: str):
         if mi is not None:
             yield node, int(mi), world
         for c in (getattr(node, "children", None) or []):
-            stack.append((int(c), world))
+            stack.append((node_index(c, "child"), world))
 
 
 def read_gltf(path: str) -> list:

@@ -8,6 +8,7 @@ opencv-python if present, else Pillow, else raises a clear error.
 from __future__ import annotations
 
 import numpy as np
+import defs_io
 
 __all__ = [
     "to_float01", "to_uint8", "ensure_gray", "ensure_color", "normalize",
@@ -664,6 +665,7 @@ def _check_write_target(path, ext: str) -> None:
     import os
     if not isinstance(path, (str, os.PathLike)) or not os.fspath(path):
         raise TypeError("save: path must be a non-empty str or os.PathLike, got %s" % type(path).__name__)
+    defs_io.check_output_path(path, "save")
     if not ext:
         raise ValueError("save: %r has no extension — the image format is chosen by the extension; "
                          "writable here: %s" % (os.fspath(path), ", ".join(writable_extensions())))
@@ -1007,6 +1009,7 @@ def save_ply(path: str, points, colors=None) -> None:
     Coordinates are ``double`` properties written with 17 significant digits, so a float64
     point cloud reads back bit-exact (the same as :func:`mesh.write_points`).
     """
+    defs_io.check_output_path(path, "save_ply")
     # ★2026-11-05 redteam I23: coordinates were "%g" (6 significant digits) under
     # "property float": a UTM easting 352145.12 came back 352145 (errors of metres).
     P = np.asarray(points, np.float64)

@@ -1636,6 +1636,8 @@ def save_params(bundle: ParamBundle, path: str | os.PathLike) -> str:
     保つ差分書き込みはしない。
     """
     p = os.fspath(path)
+    import defs_io
+    defs_io.check_output_path(p, "save_params")
     if os.path.splitext(p)[1].lower() != ".json":
         raise ParamError("save_params writes JSON only (got %r); TOML / YAML are read-only here" % p)
     if not isinstance(bundle, ParamBundle):

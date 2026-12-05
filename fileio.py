@@ -38,6 +38,7 @@ from collections.abc import Mapping
 import numpy as np
 import mesh as _mesh
 import _archive_tarxz
+import defs_io
 
 __all__ = [
     "table_write_csv", "table_read_csv",
@@ -302,12 +303,12 @@ def table_read_csv(text):
         text = text[1:]
     if len(text) > _MAX_CSV_CHARS:
         raise ValueError(f"{op}: input has {len(text)} characters; limit is {_MAX_CSV_CHARS}")
-    lines = text.splitlines()
+    lines = text.splitlines(keepends=True)
     if len(lines) < 2:
         raise ValueError(f"{op}: expected a column-name line and a '# units:' line")
     try:
-        names = next(csv.reader([lines[0]]))
-        unit_row = next(csv.reader([lines[1]]))
+        names = next(csv.reader([lines[0].rstrip("\r\n")]))
+        unit_row = next(csv.reader([lines[1].rstrip("\r\n")]))
     except csv.Error as exc:
         raise ValueError(f"{op}: malformed CSV header: {exc}") from exc
     if not names or any(not name or name.startswith("#") for name in names) or len(set(names)) != len(names):
@@ -319,7 +320,7 @@ def table_read_csv(text):
         raise ValueError(f"{op}: every column must have a non-empty unit")
     meta, index = {}, 2
     while index < len(lines) and lines[index].startswith("#"):
-        line = lines[index][1:].strip()
+        line = lines[index].rstrip("\r\n")[1:].strip()
         if ":" not in line:
             raise ValueError(f"{op}: metadata line {index + 1} lacks ':': {lines[index]!r}")
         key, value = (part.strip() for part in line.split(":", 1))
@@ -329,8 +330,10 @@ def table_read_csv(text):
         index += 1
     metadata = _csv_meta(meta, op)
     columns = {name: [] for name in names}
+    data_start = sum(len(line) for line in lines[:index])
+    data_text = text[data_start:]
     try:
-        for row_number, row in enumerate(csv.reader(lines[index:]), index + 1):
+        for row_number, row in enumerate(csv.reader(io.StringIO(data_text, newline="")), index + 1):
             if len(row) != len(names):
                 raise ValueError(f"{op}: row {row_number} has {len(row)} fields; expected {len(names)}")
             for name, value in zip(names, row):
@@ -1167,6 +1170,7 @@ def _ratio_compressor(fmt):
 
 def _copy_archive_member(src, target, row, fmt, total, max_total_bytes, op):
     written, packed, compressor = 0, 0, _ratio_compressor(fmt)
+    _archive_check_destination_components(pathlib.Path(target), op)
     with open(target, "xb") as dst:
         while True:
             chunk = src.read(1 << 20)
@@ -1193,7 +1197,7 @@ def _extract_standard(source, fmt, entries, stage, max_total_bytes, op):
     if fmt == "zip":
         with _archive_stream(source) as stream, zipfile.ZipFile(stream) as archive:
             for row in entries:
-                target = os.path.join(stage, *row["_safe"].split("/"))
+                target = _archive_member_target(pathlib.Path(stage), row["_safe"], op)
                 if row["is_dir"]:
                     os.makedirs(target, exist_ok=True)
                     continue
@@ -1203,7 +1207,7 @@ def _extract_standard(source, fmt, entries, stage, max_total_bytes, op):
         return
     with _archive_stream(source) as stream, tarfile.open(fileobj=stream, mode="r:*") as archive:
         for row in entries:
-            target = os.path.join(stage, *row["_safe"].split("/"))
+            target = _archive_member_target(pathlib.Path(stage), row["_safe"], op)
             if row["is_dir"]:
                 os.makedirs(target, exist_ok=True)
                 continue
@@ -1219,7 +1223,7 @@ def _extract_sevenzip(source, fmt, entries, stage, max_total_bytes, op):
     exe, total = _require_sevenzip(op), 0
     with _sevenzip_source(source, fmt) as archive_path:
         for row in entries:
-            target = os.path.join(stage, *row["_safe"].split("/"))
+            target = _archive_member_target(pathlib.Path(stage), row["_safe"], op)
             if row["is_dir"]:
                 os.makedirs(target, exist_ok=True)
                 continue
@@ -1245,6 +1249,24 @@ def _extract_sevenzip(source, fmt, entries, stage, max_total_bytes, op):
                     raise ValueError(f"{op}: 7-Zip failed to extract {row['name']!r}: {detail[-1] if detail else 'unknown error'}")
 
 
+def _archive_check_destination_components(dest_path: pathlib.Path, op: str) -> None:
+    """Reject links/reparse points in every existing destination component."""
+    defs_io.check_output_path(dest_path, op, include_leaf=True)
+
+
+def _archive_member_target(stage: pathlib.Path, safe_name: str, op: str) -> pathlib.Path:
+    """Resolve and validate a staged member path immediately before writing it."""
+    target = pathlib.Path(os.path.join(stage, *safe_name.split("/")))
+    _archive_check_destination_components(target, op)
+    root = stage.resolve()
+    resolved = target.resolve(strict=False)
+    try:
+        resolved.relative_to(root)
+    except ValueError:
+        raise ValueError(f"{op}: member destination escaped the staging directory: {safe_name!r}") from None
+    return target
+
+
 def archive_extract(data_or_path, dest, *, members=None,
                     max_total_bytes=_ARCHIVE_MAX_TOTAL_BYTES, max_members=_ARCHIVE_MAX_MEMBERS):
     """書庫を空の ``dest`` へ安全に展開し、相対path一覧を返す。 / Safely extract into an empty destination.
@@ -1259,13 +1281,22 @@ def archive_extract(data_or_path, dest, *, members=None,
     fmt = _archive_format(source, op)
     rows = _archive_rows(source, fmt, op)
     entries = _checked_entries(rows, members, max_total_bytes, max_members, op)
-    dest_path = pathlib.Path(os.fspath(dest)).absolute()
+    dest_path = pathlib.Path(os.path.abspath(os.fspath(dest)))
+    _archive_check_destination_components(dest_path, op)
     if dest_path.is_symlink() or (dest_path.exists() and not dest_path.is_dir()):
         raise ValueError(f"{op}: destination must be a missing or empty real directory: {str(dest_path)!r}")
     if dest_path.exists() and any(dest_path.iterdir()):
         raise ValueError(f"{op}: destination directory is not empty: {str(dest_path)!r}")
     dest_path.parent.mkdir(parents=True, exist_ok=True)
-    stage = pathlib.Path(tempfile.mkdtemp(prefix=".fullseye-archive-", dir=dest_path.parent))
+    _archive_check_destination_components(dest_path, op)
+    try:
+        canonical_parent = dest_path.parent.resolve(strict=True)
+        canonical_destination = dest_path.resolve(strict=False)
+    except OSError as exc:
+        raise ValueError(f"{op}: cannot resolve destination {str(dest_path)!r}") from exc
+    if canonical_destination.parent != canonical_parent:
+        raise ValueError(f"{op}: destination parent changed while it was being checked")
+    stage = pathlib.Path(tempfile.mkdtemp(prefix=".fullseye-archive-", dir=canonical_parent))
     try:
         if fmt in {"7z", "rar"}:
             _extract_sevenzip(source, fmt, entries, str(stage), max_total_bytes, op)
@@ -2300,6 +2331,10 @@ def nifti_write(volume, *, meta, compressed):
 def _nifti_qform(raw: bytes, endian: str, pixdim):
     b, c, d = struct.unpack_from(endian + "3f", raw, 256)
     norm = b * b + c * c + d * d
+    if not all(math.isfinite(value) for value in (b, c, d)) or not math.isfinite(norm):
+        raise ValueError("nifti_read: qform quaternion must contain only finite values")
+    if norm > 1.0 + 1e-7:
+        raise ValueError("nifti_read: qform quaternion norm is outside the allowed range")
     # ★参照実装 nifti1_io.c(nifti_quatern_to_mat44)と同じ規則: 1 - |bcd|^2 < 1e-7 なら 180 度回転と
     #   みなして a = 0 とし、(b, c, d) を単位長に正規化する。2026-11-04 まで閾値が無く、float32 の
     #   丸め屑 1.2e-8 から a = 1.1e-4 を作って向きを 0.0125 度回していた(OpenNeuro ds000117 の
@@ -2318,6 +2353,8 @@ def _nifti_qform(raw: bytes, endian: str, pixdim):
     affine = np.eye(4, dtype=np.float64)
     affine[:3, :3] = rotation @ np.diag([pixdim[1], pixdim[2], pixdim[3] * qfac])
     affine[:3, 3] = struct.unpack_from(endian + "3f", raw, 268)
+    if not np.all(np.isfinite(affine)):
+        raise ValueError("nifti_read: qform affine contains NaN/Inf")
     return affine
 
 
@@ -2393,7 +2430,14 @@ def nifti_read(data):
     else:
         sform = None
     fallback = np.diag([pixdim[1], pixdim[2], pixdim[3], 1.0])
-    affine = sform if sform is not None else qform if qform is not None else fallback
+    if sform is not None:
+        affine, affine_source = sform, "sform"
+    elif qform is not None:
+        affine, affine_source = qform, "qform"
+    else:
+        affine, affine_source = fallback, "pixdim"
+    if not np.all(np.isfinite(affine)):
+        raise ValueError(f"{op}: selected affine contains NaN/Inf")
     units = raw[123]
     spatial_code, temporal_code = units & 0x07, units & 0x38
     if spatial_code not in _NIFTI_SPATIAL_UNITS:
@@ -2403,6 +2447,7 @@ def nifti_read(data):
     return array, {"format": "NIfTI-1", "compressed": compressed,
                    "affine": affine, "qform_affine": qform, "sform_affine": sform,
                    "qform_code": int(qform_code), "sform_code": int(sform_code),
+                   "affine_source": affine_source,
                    "pixdim": pixdim[1:ndim + 1], "spatial_unit": _NIFTI_SPATIAL_UNITS[spatial_code],
                    "time_unit": _NIFTI_TIME_UNITS.get(temporal_code)}
 

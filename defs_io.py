@@ -31,6 +31,8 @@ import importlib
 import json
 import math
 import os
+import pathlib
+import stat
 import tempfile
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -41,6 +43,27 @@ KIND_KEY = "fullseye_kind"
 VERSION_KEY = "version"
 CREATED_BY_KEY = "created_by"
 MARKER_KEYS = (KIND_KEY, VERSION_KEY, CREATED_BY_KEY)
+
+
+def check_output_path(path: str | os.PathLike, op: str, *, include_leaf: bool = False) -> str:
+    """Reject symlink/reparse-point components before a caller writes output.
+
+    出力先の親を検査し、``include_leaf`` のときは最終要素も検査する。
+    """
+    target = pathlib.Path(os.path.abspath(os.fspath(path)))
+    parent = target if include_leaf else target.parent
+    current = pathlib.Path(target.anchor)
+    for component in parent.parts[1:]:
+        current /= component
+        try:
+            info = os.lstat(current)
+        except FileNotFoundError:
+            break
+        if stat.S_ISLNK(info.st_mode) or bool(
+                getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)):
+            raise ValueError("%s: output path cannot contain a symlink or reparse point: %r" %
+                             (op, str(current)))
+    return str(target)
 
 #: 配列をそのまま JSON の列にしてよい要素数の上限。これより大きい配列は別ファイルにする。
 MAX_INLINE_ARRAY = 4096
@@ -200,6 +223,7 @@ def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, su
     untouched.  A top-level symlink is resolved so the link itself remains.
     """
     requested = os.fspath(path)
+    check_output_path(requested, "atomic_write")
     target = os.path.realpath(requested)
     folder = os.path.dirname(target)
     # Keep compound formats such as ``.nii.gz`` recognizable by the backend.
@@ -231,6 +255,8 @@ def atomic_write_pair(path_a: str | os.PathLike, path_b: str | os.PathLike,
     fails, newly installed files are removed and every backup is restored.
     """
     requested = (os.fspath(path_a), os.fspath(path_b))
+    check_output_path(requested[0], "atomic_write_pair")
+    check_output_path(requested[1], "atomic_write_pair")
     targets = tuple(os.path.realpath(path) for path in requested)
     folders = tuple(os.path.dirname(path) for path in targets)
     if folders[0] != folders[1]:

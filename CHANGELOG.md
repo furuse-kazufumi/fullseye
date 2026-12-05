@@ -7,6 +7,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
+- File-I/O readers now fail closed on archive destination links, malformed NIfTI affines, invalid glTF scene/buffer references, and CSV multiline cells round-trip without losing newlines.
+- Archive extraction validates canonical staged member paths immediately before writing, and NIfTI metadata records whether the selected affine came from sform, qform, or pixdim.
+
 - file I/O の glTF byteStride と event 列を fail-closed に検証し、破損入力による静かな変換や過大確保を拒否します。
 - binary STL exports now reject finite coordinates or normals outside float32 range, and pipeline JSON loading rejects duplicate keys through the bounded strict JSON gate.
 
