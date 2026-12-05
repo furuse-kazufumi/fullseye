@@ -49,13 +49,74 @@ _CALLS = {"flash": (0,), "report_error": (0,), "ERROR_HOOK": (1, 2), "CONFIRM_HO
           "question": (1, 2), "about": (1, 2),
           # 2026-11-15: 部品の字(状態の行・入力欄の案内・画像の欄の文 …)
           "setText": (0,), "setPlainText": (0,), "setPlaceholderText": (0,), "set_message": (0,),
-          "showMessage": (0,), "addButton": (0,)}
+          "showMessage": (0,), "addButton": (0,), "setToolTip": (0,), "QPushButton": (0,),
+          "addAction": (0,)}
 #: 表を実行時に引く呼び出し(書式の無い文は、表に行があれば訳される): flash と report_error の題は中で tr() を通し、
 #: setText で置いた部品の字は言語の切り替えの時に表を引く
-_TR_INSIDE = ("flash", "report_error", "setText")
+_TR_INSIDE = ("flash", "report_error", "setText", "setToolTip", "addAction")
 #: 呼び出しごとの件数の下限(走査が一部だけ空になっても気づく。実数の 8 割ほど)
-#: report_error は訳を付けて直書きが減ったため、実測値に合わせて 22 へ下げている。
-_FLOORS = {"flash": 40, "report_error": 22, "setWindowTitle": 16, "setText": 30, "setPlaceholderText": 8}
+_FLOORS = {"flash": 5, "report_error": 28, "setWindowTitle": 16, "setText": 30, "setPlaceholderText": 8}
+
+_S9_FLASH_PERCENT = {
+    "step %d/%d — %s (showing this stage's result)", "stage %d (%s) %s",
+    "holdout: %d ran, %d failed%s", "events %s: %s events, %d×%d, columns %s%s",
+    "graphics window limit reached (%d) — close one, or raise it via set_system('max_graphics_windows', n)",
+    "no images (%s) in that folder", "copied %s form of '%s' to the clipboard",
+    "pipeline input ← spectrogram of %s (%d × %d, dB normalised)", "copied '%s' to the clipboard",
+    "code has %d error(s)", "‘%s’ is a general-algorithm op (seq/scalar) — run it via CLI: fullseye algo run %s",
+    "BVH %s: %d joints × %d frames (%.1f s) — joint paths coloured by time (blue → red)",
+    "SWC %s: %d nodes (soma yellow, axon blue, dendrites red/purple)",
+    "%s %s: %s vertices, %s triangles (joints at qpos = 0)",
+    "3DGS %s: %s gaussians (%s shown, opacity ≥ 0.05) — centres coloured by SH DC",
+    "volume %s -> shell %s pts (thr %.4g%s)", "3D viewer: %s (%s, %d pts)",
+    "feature table copied as CSV (%d rows)", "cluster table copied as CSV (%d rows)",
+    "settings applied (threads %d · timeout %d ms · windows ≤%d · font %dpt)",
+    "%s: values [%.4g, %.4g] mapped to [0, 1]", "step summaries unavailable: %s",
+    "copied 3-D example '%s' to the clipboard", "copied 2-D example '%s' to the clipboard",
+    "pipeline input ← %s", "cannot display: %s", "displayed %s in %s",
+    "viewer: not an image — %s", "%s: %s", "example source not found: examples_3d/%s.py",
+    "example source not found: %s/%s.py",
+}
+_S9_FLASH_FIXED = {
+    "loaded dev_* visualization demo", "guide not built: run `py -3.11 tools/opdocs.py html`",
+    "copied export to the clipboard", "build a pipeline first, then validate it on a holdout set",
+    "variable is not iconic — see the inspector", "load an image first — 3-D surface needs a height/depth map",
+    "3-D surface needs OpenGL — unavailable in this display session",
+    "the primary graphics window stays open (resident view)", "nothing to run — the editor is empty",
+    "cannot render variable", "loaded sample pipeline from help",
+}
+_S9_SETTINGS_TOOLTIPS = {
+    "set_system('thread_num'): OpenCV worker threads (0 = default / all). Affects interactive operator speed.",
+    "set_operator_timeout: SOFT per-stage timeout — a slower stage is flagged in Run status (native ops cannot be hard-interrupted; 0 = off).",
+    "set_system('max_graphics_windows'): cap on open graphics windows.\nGuards every path (dev_open_window scripts, Ctrl+G, variable display) so a looping program cannot flood the MDI.",
+    "Default display mode (LUT) — applied now and restored on startup.",
+    "dev_set_draw default: how a region result is painted over the image.",
+    "dev_set_line_width default for the margin draw mode.",
+    "Monospace font size for the program editor, Python Editor tabs and code windows.",
+    "Typeface of every place that shows or takes code. Automatic: the first installed face whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic).",
+    "Interpreter used by the Python Editor's Run. Empty = the Python running Studio. A non-existent path is refused (fail-closed).",
+}
+
+
+def _raw_flash_candidates(src):
+    """Return literal flash templates before tr() is considered (S9 floor guard)."""
+    out = []
+    for node in ast.walk(ast.parse(src)):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "flash" and node.args):
+            continue
+        arg = node.args[0]
+        if isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id == "tr":
+            arg = arg.args[0] if arg.args else arg
+        if isinstance(arg, ast.BinOp) and isinstance(arg.op, ast.Mod):
+            left = arg.left
+            if isinstance(left, ast.Call) and isinstance(left.func, ast.Name) and left.func.id == "tr":
+                left = left.args[0] if left.args else left
+            if isinstance(left, ast.Constant) and isinstance(left.value, str):
+                out.append(("percent", left.value))
+        elif isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            out.append(("fixed", arg.value))
+    return out
 
 
 def _english(text):
@@ -149,7 +210,7 @@ def _ledger():
 
 def test_untranslated_literals_match_the_ledger():
     got = untranslated_literals()
-    assert len(got) >= 120, len(got)                       # 数え方が壊れて空になっていない
+    assert len(got) >= 100, len(got)                       # 数え方が壊れて空になっていない
     per_call = Counter(name for name, _text in got)
     for name, floor in _FLOORS.items():
         assert per_call[name] >= floor, (name, per_call[name], floor)
@@ -160,6 +221,73 @@ def test_untranslated_literals_match_the_ledger():
     assert not new, ("日本語の UI で英語のまま出る文が増えた(tr() を通して i18n.json に行を足すか、意図して残すなら "
                      "tests/data/studio_untranslated_ja.json の literals に足す): %s" % new[:10])
     assert not gone, "訳された(または消えた)文が台帳に残っている。台帳から外す: %s" % gone[:10]
+
+
+def test_s9_ast_scope_has_floor_and_no_untranslated_targets():
+    """S9 の数え方は、修正前の 32 個の ``%`` 書式と 12 個の固定文を拾い、修正後は漏らさない。"""
+    with open(os.path.join(ROOT, "studio.py"), encoding="utf-8") as f:
+        src = f.read()
+    raw = _raw_flash_candidates(src)
+    assert sum(kind == "percent" for kind, _text in raw) >= 32
+    assert sum(kind == "fixed" for kind, _text in raw) >= 12
+    got = untranslated_literals(src=src)
+    assert not {(name, text) for name, text in got
+                if name == "flash" and text in (_S9_FLASH_PERCENT | _S9_FLASH_FIXED)}
+    assert not {(name, text) for name, text in got
+                if (name == "setWindowTitle" and text in {
+                    "Feature inspection", "Video cube — space × time volume",
+                    "Compound eye → brain — %s", "System settings — Fullseye Studio"})
+                or (name == "QPushButton" and text == "Close")
+                or (name == "setToolTip" and text in _S9_SETTINGS_TOOLTIPS)
+                or (name == "addAction" and text in {"Apply layout: %s", "Delete layout: %s"})}
+
+
+def test_s9_headless_japanese_settings_and_tool_dialogs(monkeypatch, tmp_path):
+    """Offscreen ja smoke: settings chrome and the three Tools windows agree with their menu labels."""
+    pytest.importorskip("PySide6")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(tmp_path / "studio.ini"))
+    from PySide6 import QtWidgets
+    import studio
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    win, _model = studio.build_window(studio.PipelineModel(studio.demo_image(32)))
+    win._apply_language("ja")
+    dialogs = []
+    old_exec = QtWidgets.QDialog.exec
+    QtWidgets.QDialog.exec = lambda self: QtWidgets.QDialog.Rejected
+    try:
+        win._open_system_settings()
+        settings = win._system_dialog
+        assert settings.windowTitle() == "システムの設定 — Fullseye Studio"
+        assert {b.text() for b in settings.findChildren(QtWidgets.QPushButton)} >= {"OK", "キャンセル"}
+        assert settings.findChild(QtWidgets.QLineEdit).placeholderText().endswith("(空欄 = この Studio の Python)")
+        tips = {w.toolTip() for w in settings.findChildren(QtWidgets.QWidget) if w.toolTip()}
+        assert {studio.tr(k) for k in _S9_SETTINGS_TOOLTIPS} <= tips
+        dialogs.append(settings)
+
+        feature = win._feature_inspection["open"](); dialogs.append(feature)
+        tabs = feature._feat["tabs"]
+        assert feature.windowTitle() == studio.tr("Feature inspection…").rstrip("…")
+        assert [tabs.tabText(i) for i in range(tabs.count())] == [studio.tr("2-D regions"), studio.tr("3-D clusters")]
+        assert {b.text() for b in feature.findChildren(QtWidgets.QPushButton)} >= {
+            studio.tr("Load point cloud…"), studio.tr("Demo clusters"), studio.tr("Cluster"),
+            studio.tr("Copy as CSV"), studio.tr("Refresh from result")}
+
+        video = win._open_video_cube_panel(); dialogs.append(video)
+        assert video.windowTitle().startswith(studio.tr("Video cube (space × time volume)…").rstrip("…"))
+        assert studio.tr("Save GIF…") in {b.text() for b in video.findChildren(QtWidgets.QPushButton)}
+
+        eye = win._open_eye_brain_panel(); dialogs.append(eye)
+        assert eye.windowTitle().startswith(studio.tr("Compound eye → brain (connectome wave)…").rstrip("…"))
+        assert studio.tr("degree-preserving shuffle (control)") in {
+            b.text() for b in eye.findChildren(QtWidgets.QCheckBox)}
+    finally:
+        QtWidgets.QDialog.exec = old_exec
+        for dlg in dialogs:
+            dlg.close()
+        win.close_guard = lambda: True
+        win.quiesce(); win.close(); app.processEvents()
 
 
 def test_english_tooltips_in_japanese_match_the_ledger(monkeypatch, tmp_path):

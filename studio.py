@@ -10305,7 +10305,7 @@ def build_window(model=None, start_mode="pipeline"):
         def eventFilter(self, obj, ev):
             if ev.type() == QtCore.QEvent.Close:
                 ev.ignore()
-                flash("the primary graphics window stays open (resident view)")
+                flash(tr("the primary graphics window stays open (resident view)"))
                 return True
             return False
     _resident_guard = _ResidentCloseGuard(win)
@@ -10332,8 +10332,8 @@ def build_window(model=None, start_mode="pipeline"):
         alive = [s for s in win._graphics_windows if s in mdi.subWindowList()]
         cap = int(state["system"].get("max_graphics_windows", 256))
         if len(alive) >= cap:
-            flash("graphics window limit reached (%d) — close one, or raise it via "
-                  "set_system('max_graphics_windows', n)" % cap)
+            flash(tr("graphics window limit reached (%d) — close one, or raise it via "
+                     "set_system('max_graphics_windows', n)") % cap)
             return None
         win._gfx_handle_seq += 1
         h = win._gfx_handle_seq
@@ -10742,7 +10742,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:                        # summaries lost -> say so, don't blank
             states = []
             state["errors"].append(("step summaries unavailable", str(e)))
-            flash("step summaries unavailable: %s" % truncate(e, 100))
+            flash(tr("step summaries unavailable: %s") % truncate(e, 100))
         times = model.cached_times()
         mems = model.stage_memory()                   # idea 114: bytes held per stage (None = not held)
         marks = model.stage_marks()                   # which stages were recomputed since the last refresh
@@ -12859,7 +12859,7 @@ def build_window(model=None, start_mode="pipeline"):
             pass                                             # the failing stage is recorded and shown in the rows
         refresh_stage_list(select=i, sync_code=False)         # the step has run: rows now read its cache
         _select_var_row(i + 1)                               # sync: highlight this step's output var
-        flash("step %d/%d — %s (showing this stage's result)"
+        flash(tr("step %d/%d — %s (showing this stage's result)")
               % (i + 1, len(model.stages), model.stages[i][0]))
     win._step_to = step_to
 
@@ -12934,7 +12934,8 @@ def build_window(model=None, start_mode="pipeline"):
         on = model.toggle_bypass(i)
         mark_dirty()
         refresh_stage_list(select=i); show_result()
-        flash("stage %d (%s) %s" % (i + 1, model.stages[i][0], "bypassed" if on else "switched on again"))
+        flash(tr("stage %d (%s) %s")
+              % (i + 1, model.stages[i][0], tr("bypassed") if on else tr("switched on again")))
     win._toggle_bypass = toggle_bypass_ui
 
     def duplicate_stage_ui():
@@ -13085,7 +13086,7 @@ def build_window(model=None, start_mode="pipeline"):
             win._docks["program"].show(); win._docks["program"].raise_()
         except Exception:
             pass
-        flash("loaded dev_* visualization demo")
+        flash(tr("loaded dev_* visualization demo"))
     win._load_visual_demo = load_visual_demo
 
     def _result_array():
@@ -13226,7 +13227,7 @@ def build_window(model=None, start_mode="pipeline"):
 
         def _copy_export():
             QtWidgets.QApplication.clipboard().setText(text)
-            flash("copied export to the clipboard")
+            flash(tr("copied export to the clipboard"))
 
         def _save_py():
             path, _ = QtWidgets.QFileDialog.getSaveFileName(dlg, tr("Save pipeline as Python"),
@@ -13516,7 +13517,7 @@ def build_window(model=None, start_mode="pipeline"):
                                "folder was given and shapes match; otherwise this is a ran/failed + "
                                "timing check.")
         note.setWordWrap(True); note.setProperty("muted", True); v.addWidget(note)
-        okb = QtWidgets.QPushButton("Close"); okb.setProperty("accent", True); okb.clicked.connect(dlg.accept)
+        okb = QtWidgets.QPushButton(tr("Close")); okb.setProperty("accent", True); okb.clicked.connect(dlg.accept)
         v.addWidget(okb, 0, QtCore.Qt.AlignRight)
         dlg.resize(600, 480)
         win._holdout_dialog = dlg
@@ -13529,7 +13530,7 @@ def build_window(model=None, start_mode="pipeline"):
         if not _run_gate():
             return
         if not model.stages:
-            flash("build a pipeline first, then validate it on a holdout set"); return
+            flash(tr("build a pipeline first, then validate it on a holdout set")); return
         folder = QtWidgets.QFileDialog.getExistingDirectory(win, tr("Holdout image folder"))
         if not folder:
             return
@@ -13539,7 +13540,7 @@ def build_window(model=None, start_mode="pipeline"):
             report_error("Holdout folder", e); return
         paths = [os.path.join(folder, f) for f in names]
         if not paths:
-            flash("no images (%s) in that folder" % "/".join(e[1:] for e in _IMG_EXTS)); return
+            flash(tr("no images (%s) in that folder") % "/".join(e[1:] for e in _IMG_EXTS)); return
         gt_dir = QtWidgets.QFileDialog.getExistingDirectory(
             win, tr("Ground-truth folder (optional — Cancel to skip)"))
         gt_paths = None
@@ -13548,7 +13549,7 @@ def build_window(model=None, start_mode="pipeline"):
                         for n in names]
         summary = run_holdout(model.stages, paths, gt_paths)
         win._last_holdout = summary
-        flash("holdout: %d ran, %d failed%s" % (
+        flash(tr("holdout: %d ran, %d failed%s") % (
             summary["n_ok"], summary["n_err"],
             ("" if summary["mean_metric"] is None
              else " · mean %s %.3f" % (summary["metric_kind"], summary["mean_metric"]))))
@@ -13568,13 +13569,15 @@ def build_window(model=None, start_mode="pipeline"):
         txt = QtWidgets.QLabel(
             "<b style='font-size:16px; color:%s'>Fullseye Studio</b><br>"
             "<span style='color:%s'>image pipeline workbench · v%s</span><br><br>"
-            "Interactively build, tune, step through and export fullseye image-operator "
-            "pipelines — then evolve and codegen HALCON-parity operators.<br><br>"
-            "<span style='color:%s'>Part of the FullSense ecosystem.</span>"
-            % (AMBER, MUTED, api.version(), MUTED))
+            "<span style='color:%s'>%s</span><br><br>"
+            "<span style='color:%s'>%s</span>"
+            % (AMBER, MUTED, api.version(), MUTED,
+               tr("Interactively build, tune, step through and export fullseye image-operator pipelines — "
+                  "then evolve and codegen HALCON-parity operators."),
+               MUTED, tr("Part of the FullSense ecosystem.")))
         txt.setTextFormat(QtCore.Qt.RichText); txt.setWordWrap(True); row.addWidget(txt, 1)
         v.addLayout(row)
-        ok = QtWidgets.QPushButton("Close"); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
+        ok = QtWidgets.QPushButton(tr("Close")); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
         v.addWidget(ok, 0, QtCore.Qt.AlignRight)
         dlg.resize(480, 220); dlg.exec()
 
@@ -13594,7 +13597,7 @@ def build_window(model=None, start_mode="pipeline"):
         tbl.resizeColumnsToContents()
         tbl.horizontalHeader().setStretchLastSection(True)
         v.addWidget(tbl)
-        ok = QtWidgets.QPushButton("Close"); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
+        ok = QtWidgets.QPushButton(tr("Close")); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
         v.addWidget(ok, 0, QtCore.Qt.AlignRight)
         dlg.resize(460, 540); dlg.exec()
 
@@ -13640,7 +13643,7 @@ def build_window(model=None, start_mode="pipeline"):
         refill()
         cnt = QtWidgets.QLabel("%d operators" % len(rows)); cnt.setProperty("muted", True)
         v.addWidget(srch); v.addWidget(lst, 1); v.addWidget(cnt); v.addWidget(detail)
-        ok = QtWidgets.QPushButton("Close"); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
+        ok = QtWidgets.QPushButton(tr("Close")); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
         v.addWidget(ok, 0, QtCore.Qt.AlignRight)
         dlg.resize(560, 580); dlg.exec()
 
@@ -13768,7 +13771,7 @@ def build_window(model=None, start_mode="pipeline"):
             cut = sc[1].rindex("import fullseye")   # the staged form's own header
             text = (sc[1][cut:] if staged else sc[1][:cut].rstrip() + chr(10))
             QtWidgets.QApplication.clipboard().setText(text)
-            flash("copied %s form of '%s' to the clipboard"
+            flash(tr("copied %s form of '%s' to the clipboard")
                   % ("staged" if staged else "one-shot", it.text()))
 
         def load_sample():
@@ -13898,7 +13901,7 @@ def build_window(model=None, start_mode="pipeline"):
                     except Exception:
                         pass
                 else:
-                    flash("example source not found: examples_3d/%s.py" % ex)
+                    flash(tr("example source not found: examples_3d/%s.py") % ex)
         br.anchorClicked.connect(_anchor)
         lst.currentRowChanged.connect(
             lambda _=None: show3d(lst.currentItem().data(QtCore.Qt.UserRole)) if lst.currentItem() else None)
@@ -13994,7 +13997,7 @@ def build_window(model=None, start_mode="pipeline"):
             i = it.data(QtCore.Qt.UserRole)
             try:
                 QtWidgets.QApplication.clipboard().setText(EX.code(i))
-                flash("copied 3-D example '%s' to the clipboard" % i)
+                flash(tr("copied 3-D example '%s' to the clipboard") % i)
             except Exception as e:
                 report_error("copy", e)
         b_copy.clicked.connect(copy_code)
@@ -14153,7 +14156,7 @@ def build_window(model=None, start_mode="pipeline"):
             i = it.data(QtCore.Qt.UserRole)
             try:
                 QtWidgets.QApplication.clipboard().setText(EX.code(i))
-                flash("copied 2-D example '%s' to the clipboard" % i)
+                flash(tr("copied 2-D example '%s' to the clipboard") % i)
             except Exception as e:
                 report_error("copy", e)
         b_copy.clicked.connect(copy_code)
@@ -14305,7 +14308,8 @@ def build_window(model=None, start_mode="pipeline"):
             model.set_image(img); state["fit_next"] = True
             state["image_path"] = None; state["input_sample"] = None     # not a file any more
             show_result()
-            flash("pipeline input ← spectrogram of %s (%d × %d, dB normalised)" % (os.path.basename(path), *img.shape))
+            flash(tr("pipeline input ← spectrogram of %s (%d × %d, dB normalised)")
+                  % (os.path.basename(path), *img.shape))
         b_use.clicked.connect(lambda _=False: _use())
         dlg._data = d; dlg._use = _use
         win._localize(dlg)
@@ -14468,7 +14472,7 @@ def build_window(model=None, start_mode="pipeline"):
                     if lst.item(i).data(QtCore.Qt.UserRole) == first:
                         lst.setCurrentRow(i)
             elif kinds["other"]:
-                flash("viewer: not an image — %s" % os.path.basename(kinds["other"][0]))
+                flash(tr("viewer: not an image — %s") % os.path.basename(kinds["other"][0]))
 
         def _on_row(i):
             if 0 <= i < lst.count():
@@ -14480,7 +14484,7 @@ def build_window(model=None, start_mode="pipeline"):
 
         def _use():
             if st["cur"] and _load_image_path(st["cur"]):
-                flash("pipeline input ← %s" % os.path.basename(st["cur"]))
+                flash(tr("pipeline input ← %s") % os.path.basename(st["cur"]))
 
         def _step(k):
             if lst.count():
@@ -14713,7 +14717,7 @@ def build_window(model=None, start_mode="pipeline"):
                 return
             text = ed.toPlainText()
             if not text.strip():
-                flash("nothing to run — the editor is empty"); return
+                flash(tr("nothing to run — the editor is empty")); return
             if getattr(ed, "_from_file", False) and not getattr(ed, "_confirmed", False):
                 # ファイルから開いた Python: 確認が済むまで走らせない(同じ中身なら次からは聞かない。中身が変われば聞き直す)。
                 # 確認した後にこのタブで直した文面は、利用者が打った物として扱う(Python のモードと同じ)
@@ -14887,7 +14891,7 @@ def build_window(model=None, start_mode="pipeline"):
 
         def _copy_all(_=False):
             QtWidgets.QApplication.clipboard().setText(ed.toPlainText())
-            flash("copied '%s' to the clipboard" % title)
+            flash(tr("copied '%s' to the clipboard") % title)
         b_copy.clicked.connect(_copy_all)
         def _open_in_editor(_=False):
             show_python_editor(ed.toPlainText(), title)
@@ -15510,7 +15514,7 @@ def build_window(model=None, start_mode="pipeline"):
         stages, errs, src_lines = parse_hdev_program_lines(text, op_names)
         if errs:
             code_status.setText("✕ " + "  ·  ".join(errs[:3]))
-            flash("code has %d error(s)" % len(errs))
+            flash(tr("code has %d error(s)") % len(errs))
             _mark_unapplied("  ·  ".join(errs[:3]))
             return
         # defense-in-depth: even though op_names excludes the general tier (so the parser
@@ -15520,8 +15524,8 @@ def build_window(model=None, start_mode="pipeline"):
         if general:
             code_status.setText("✕ general-algorithm op(s) can't run in an image pipeline: "
                                 + ", ".join(general[:3]))
-            flash("‘%s’ is a general-algorithm op (seq/scalar) — run it via CLI: "
-                  "fullseye algo run %s" % (general[0], general[0]))
+            flash(tr("‘%s’ is a general-algorithm op (seq/scalar) — run it via CLI: "
+                     "fullseye algo run %s") % (general[0], general[0]))
             _mark_unapplied("general-algorithm op(s) can't run in an image pipeline: " + ", ".join(general[:3]))
             return
         push_undo()
@@ -16048,12 +16052,12 @@ def build_window(model=None, start_mode="pipeline"):
         try:
             val = model.result_upto(it.data(QtCore.Qt.UserRole))
         except Exception as e:
-            flash("cannot display: %s" % e); return
+            flash(tr("cannot display: %s") % e); return
         if isinstance(val, np.ndarray) and val.ndim in (2, 3):
             qi = _to_qimage(apply_display(val, display.currentData()), QtGui)
             pm = QtGui.QPixmap.fromImage(qi) if qi is not None else None
             if pm is None:
-                flash("cannot render variable"); return
+                flash(tr("cannot render variable")); return
             vtitle = "var %s" % it.text().split("  ", 1)[0]
             if target == "new":
                 new_graphics_window(pm, title=vtitle)
@@ -16061,9 +16065,9 @@ def build_window(model=None, start_mode="pipeline"):
                 v = view if target == "main" else _current_view()
                 v.set_pixmap(pm); v.fit(); v.set_data(val)
                 where = "Graphics %d" % (_current_handle() if target == "current" else 1)
-                flash("displayed %s in %s" % (vtitle, where))
+                flash(tr("displayed %s in %s") % (vtitle, where))
         else:
-            flash("variable is not iconic — see the inspector")
+            flash(tr("variable is not iconic — see the inspector"))
 
     var_list.currentRowChanged.connect(lambda _r: show_variable_inspection())
     var_list.itemDoubleClicked.connect(lambda _it: display_variable("current"))  # HDevelop: → current window
@@ -16199,7 +16203,7 @@ def build_window(model=None, start_mode="pipeline"):
             help_browser.setHtml(_themed_html(help_lang_bar(stem, "2d", lang, "guide") + body))
             flash("opened guide: " + stem)
             return
-        flash("guide not built: run `py -3.11 tools/opdocs.py html`")
+        flash(tr("guide not built: run `py -3.11 tools/opdocs.py html`"))
 
     def _help_anchor(url):
         s = url.toString()
@@ -16241,7 +16245,7 @@ def build_window(model=None, start_mode="pipeline"):
                 win._docks["program"].show(); win._docks["program"].raise_()
             except Exception:
                 pass
-            flash("loaded sample pipeline from help")
+            flash(tr("loaded sample pipeline from help"))
         elif s.startswith("example2d:") or s.startswith("example3d:"):   # worked-example source
             scheme, ex = s.split(":", 1)
             sub = "examples_3d" if scheme == "example3d" else "examples"
@@ -16261,7 +16265,7 @@ def build_window(model=None, start_mode="pipeline"):
                 except Exception:
                     pass
             else:
-                flash("example source not found: %s/%s.py" % (sub, ex))
+                flash(tr("example source not found: %s/%s.py") % (sub, ex))
 
     help_browser.anchorClicked.connect(_help_anchor)
     # entries map display-text -> (dim, name); show_op_help takes (name, dim), so pass them
@@ -16618,13 +16622,13 @@ def build_window(model=None, start_mode="pipeline"):
     def open_3d():
         raw = state.get("raw")
         if not isinstance(raw, np.ndarray):
-            flash("load an image first — 3-D surface needs a height/depth map")
+            flash(tr("load an image first — 3-D surface needs a height/depth map"))
             return
         g = raw if raw.ndim == 2 else imgio.ensure_gray(raw)
         surf = show_3d_surface(g, win)
         win._surf = surf
         if surf is None:                 # GL-less env (offscreen / Remote Desktop / no GPU)
-            flash("3-D surface needs OpenGL — unavailable in this display session")
+            flash(tr("3-D surface needs OpenGL — unavailable in this display session"))
     b_3d.clicked.connect(open_3d); act_3d.triggered.connect(open_3d)
 
     # ---- interactive 3-D viewer (View ▸ 3D viewer, Ctrl+4, disp_* directives) --- #
@@ -16735,35 +16739,35 @@ def build_window(model=None, start_mode="pipeline"):
             P = b["positions"].reshape(-1, 3)
             tt = np.repeat(np.linspace(0.0, 1.0, T), J)
             C = np.column_stack([tt, 0.35 + 0.0 * tt, 1.0 - tt])           # 時間の色: 青 → 赤
-            flash("BVH %s: %d joints × %d frames (%.1f s) — joint paths coloured by time (blue → red)"
+            flash(tr("BVH %s: %d joints × %d frames (%.1f s) — joint paths coloured by time (blue → red)")
                   % (os.path.basename(str(path)), J, T, T * b["frame_time"]))
             return "points", P, None, C
         if ext == ".swc":
             import treemorph
-            tr = treemorph.tree_from_swc(str(path))
+            tree = treemorph.tree_from_swc(str(path))
             pal = np.array([[0.6, 0.6, 0.6], [0.95, 0.85, 0.2], [0.3, 0.6, 1.0], [0.95, 0.35, 0.3],
                             [0.9, 0.4, 0.9], [0.4, 0.9, 0.5]])
-            C = pal[np.clip(np.asarray(tr["type"], int), 0, len(pal) - 1)]
-            flash("SWC %s: %d nodes (soma yellow, axon blue, dendrites red/purple)"
-                  % (os.path.basename(str(path)), len(tr["xyz"])))
-            return "points", np.asarray(tr["xyz"], np.float64), None, C
+            C = pal[np.clip(np.asarray(tree["type"], int), 0, len(pal) - 1)]
+            flash(tr("SWC %s: %d nodes (soma yellow, axon blue, dendrites red/purple)")
+                  % (os.path.basename(str(path)), len(tree["xyz"])))
+            return "points", np.asarray(tree["xyz"], np.float64), None, C
         if ext in (".xml", ".urdf", ".mjcf"):
             kind = _robot_xml_kind(path) or ("urdf" if ext == ".urdf" else "mjcf")
             V, F = _robot_mesh(path)
-            flash("%s %s: %s vertices, %s triangles (joints at qpos = 0)"
+            flash(tr("%s %s: %s vertices, %s triangles (joints at qpos = 0)")
                   % (kind.upper(), os.path.basename(str(path)), f"{len(V):,}", f"{len(F):,}"))
             return "mesh", V, F, None
         import gsplatnp                           # lazy: 3DGS を開く時だけ
         if ext == ".splat" or (ext == ".ply" and gsplatnp._gs_is_splat_ply(path)):
             gs = gsplatnp.gs_read_file(path, min_opacity=0.05)
-            flash("3DGS %s: %s gaussians (%s shown, opacity ≥ 0.05) — centres coloured by SH DC"
+            flash(tr("3DGS %s: %s gaussians (%s shown, opacity ≥ 0.05) — centres coloured by SH DC")
                   % (gs["format"], f"{gs['n_total']:,}", f"{len(gs['xyz']):,}"))
             return "points", gs["xyz"], None, gs["rgb"]
         if ext in _VOLUME_EXTS:
             import volio                          # lazy: SimpleITK etc. optional
             vol, meta = volio.read_volume(str(path))
             P, C, info = volume_to_shell_points(vol, spacing=meta.spacing_mm)
-            flash("volume %s -> shell %s pts (thr %.4g%s)"
+            flash(tr("volume %s -> shell %s pts (thr %.4g%s)")
                   % ("x".join(str(s) for s in info["shape"]), f"{info['n_points']:,}",
                      info["threshold"],
                      ", 1/%d 間引き" % info["downsampled_by"]
@@ -16821,8 +16825,8 @@ def build_window(model=None, start_mode="pipeline"):
             return None
         sub = open_viewer3d_window(data, title="3D viewer — %s" % os.path.basename(str(path)))
         if sub is not None:
-            flash("3D viewer: %s (%s, %d pts)" % (os.path.basename(str(path)),
-                                                  data[0], data[1].shape[0]))
+            flash(tr("3D viewer: %s (%s, %d pts)") % (os.path.basename(str(path)),
+                                                       data[0], data[1].shape[0]))
         return sub
 
     act_viewer3d.triggered.connect(lambda _=False: open_viewer3d())
@@ -16862,7 +16866,7 @@ def build_window(model=None, start_mode="pipeline"):
             if getattr(win, "_feat_dlg", None) is _d:
                 win._feat_dlg = None
         dlg.destroyed.connect(_feat_dlg_destroyed)
-        dlg.setWindowTitle("Feature inspection")
+        dlg.setWindowTitle(tr("Feature inspection…").rstrip("…"))
         tag_dialog(dlg, "viewer"); dlg.setModal(False)
         outer = QtWidgets.QVBoxLayout(dlg)
         tabs = QtWidgets.QTabWidget(); outer.addWidget(tabs)
@@ -16886,8 +16890,8 @@ def build_window(model=None, start_mode="pipeline"):
         table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
         table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         iv = ImageView()
-        b_csv2 = QtWidgets.QPushButton("Copy as CSV")
-        b_refresh = QtWidgets.QPushButton("Refresh from result")
+        b_csv2 = QtWidgets.QPushButton(tr("Copy as CSV"))
+        b_refresh = QtWidgets.QPushButton(tr("Refresh from result"))
         row2 = QtWidgets.QHBoxLayout()
         row2.addWidget(b_refresh); row2.addStretch(1); row2.addWidget(b_csv2)
         left2.addWidget(info2)
@@ -16895,7 +16899,7 @@ def build_window(model=None, start_mode="pipeline"):
         mid2.addWidget(checks); mid2.addWidget(table, 1)
         left2.addLayout(mid2, 1); left2.addLayout(row2)
         h2.addLayout(left2, 3); h2.addWidget(iv, 2)
-        tabs.addTab(w2, "2-D regions")
+        tabs.addTab(w2, tr("2-D regions"))
 
         def _checked_names():
             return [checks.item(i).text() for i in range(checks.count())
@@ -16994,7 +16998,7 @@ def build_window(model=None, start_mode="pipeline"):
         def _copy_csv2():
             QtWidgets.QApplication.clipboard().setText(
                 feature_table_csv(feat["headers"], feat["rows"]))
-            flash("feature table copied as CSV (%d rows)" % len(feat["rows"]))
+            flash(tr("feature table copied as CSV (%d rows)") % len(feat["rows"]))
 
         table.itemSelectionChanged.connect(_on_row_selected)
         iv.click_cb = _on_image_click
@@ -17005,17 +17009,17 @@ def build_window(model=None, start_mode="pipeline"):
         # ------------------------- 3-D clusters tab -------------------------- #
         w3 = QtWidgets.QWidget(); v3l = QtWidgets.QVBoxLayout(w3)
         bar3 = QtWidgets.QHBoxLayout()
-        b_load3 = QtWidgets.QPushButton("Load point cloud…")
-        b_demo3 = QtWidgets.QPushButton("Demo clusters")
+        b_load3 = QtWidgets.QPushButton(tr("Load point cloud…"))
+        b_demo3 = QtWidgets.QPushButton(tr("Demo clusters"))
         tol_spin = QtWidgets.QDoubleSpinBox(); tol_spin.setDecimals(4)
         tol_spin.setRange(0.0001, 10000.0); tol_spin.setValue(0.05)
-        tol_spin.setPrefix("tol "); tol_spin.setToolTip(
+        tol_spin.setPrefix(tr("tol ")); tol_spin.setToolTip(
             "Euclidean cluster tolerance (pcseg.euclidean_clusters); auto-suggested "
             "from the cloud's nearest-neighbour spacing on load")
         min_spin = QtWidgets.QSpinBox(); min_spin.setRange(1, 1000000); min_spin.setValue(10)
-        min_spin.setPrefix("min "); min_spin.setToolTip("Minimum cluster size (points)")
-        b_clu = QtWidgets.QPushButton("Cluster"); b_clu.setProperty("accent", True)
-        b_csv3 = QtWidgets.QPushButton("Copy as CSV")
+        min_spin.setPrefix(tr("min ")); min_spin.setToolTip(tr("Minimum cluster size (points)"))
+        b_clu = QtWidgets.QPushButton(tr("Cluster")); b_clu.setProperty("accent", True)
+        b_csv3 = QtWidgets.QPushButton(tr("Copy as CSV"))
         for wdg in (b_load3, b_demo3, tol_spin, min_spin, b_clu):
             bar3.addWidget(wdg)
         bar3.addStretch(1); bar3.addWidget(b_csv3)
@@ -17030,7 +17034,7 @@ def build_window(model=None, start_mode="pipeline"):
         v3 = Viewer3D()
         split3.addWidget(table3, 3); split3.addWidget(v3, 2)
         v3l.addLayout(bar3); v3l.addWidget(info3); v3l.addLayout(split3, 1)
-        tabs.addTab(w3, "3-D clusters")
+        tabs.addTab(w3, tr("3-D clusters"))
 
         def _recluster():
             P = feat["P"]
@@ -17095,7 +17099,7 @@ def build_window(model=None, start_mode="pipeline"):
         def _copy_csv3():
             QtWidgets.QApplication.clipboard().setText(
                 feature_table_csv(feat["headers3"], feat["rows3"]))
-            flash("cluster table copied as CSV (%d rows)" % len(feat["rows3"]))
+            flash(tr("cluster table copied as CSV (%d rows)") % len(feat["rows3"]))
 
         b_load3.clicked.connect(lambda _=False: _load_cloud())
         b_demo3.clicked.connect(lambda _=False: _set_cloud(demo_cluster_cloud()[0],
@@ -17290,7 +17294,7 @@ def build_window(model=None, start_mode="pipeline"):
                 val = model.result_upto(idx)
             except Exception as e:
                 _log_disp(name, args, False, error=truncate(e, 80))
-                flash("%s: %s" % (name, truncate(e, 80)))
+                flash(tr("%s: %s") % (name, truncate(e, 80)))
                 return
             if name == "disp_region":
                 shown = apply_display(val, "region overlay", base=model.image,
@@ -17377,7 +17381,7 @@ def build_window(model=None, start_mode="pipeline"):
                     sub._fs_disp3d_slot = slot
             except Exception as e:
                 _log_disp(name, args, False, error=truncate(e, 100))
-                flash("%s: %s" % (name, truncate(e, 100)))
+                flash(tr("%s: %s") % (name, truncate(e, 100)))
                 return
             _log_disp(name, args, True, kind=data[0],
                       n_points=int(np.asarray(data[1]).shape[0]))
@@ -17466,7 +17470,7 @@ def build_window(model=None, start_mode="pipeline"):
             elif name == "dev_close_window":
                 sub = win._current_gfx
                 if sub is win._primary_gsub:
-                    flash("the primary graphics window stays open (resident view)")
+                    flash(tr("the primary graphics window stays open (resident view)"))
                 elif sub is not None and sub in mdi.subWindowList():
                     sub.close()
                     win._current_gfx = win._primary_gsub
@@ -17591,7 +17595,7 @@ def build_window(model=None, start_mode="pipeline"):
         # hand: execution (threads / timeout), windows (cap), display defaults (LUT /
         # region draw), and the developer surface (editor font / run interpreter).
         dlg = QtWidgets.QDialog(win)
-        dlg.setWindowTitle("System settings — Fullseye Studio")
+        dlg.setWindowTitle(tr("System settings") + " — Fullseye Studio")
         tag_dialog(dlg, "system")
         # -- category tree (left, whole-picture overview) + one page per category
         #    (right), Qt Creator preferences style (user spec 2026-08-30) --
@@ -17611,45 +17615,45 @@ def build_window(model=None, start_mode="pipeline"):
             cat_tree.addTopLevelItem(it)
             return pg
         th = QtWidgets.QSpinBox(); th.setRange(0, 256); th.setValue(_get_system_param("thread_num"))
-        th.setToolTip("set_system('thread_num'): OpenCV worker threads (0 = default / all). "
-                      "Affects interactive operator speed.")
+        th.setToolTip(tr("set_system('thread_num'): OpenCV worker threads (0 = default / all). "
+                         "Affects interactive operator speed."))
         to = QtWidgets.QSpinBox(); to.setRange(0, 600000); to.setSuffix(" ms")
         to.setValue(_get_system_param("operator_timeout"))
-        to.setToolTip("set_operator_timeout: SOFT per-stage timeout — a slower stage is flagged "
-                      "in Run status (native ops cannot be hard-interrupted; 0 = off).")
+        to.setToolTip(tr("set_operator_timeout: SOFT per-stage timeout — a slower stage is flagged "
+                         "in Run status (native ops cannot be hard-interrupted; 0 = off)."))
         mw = QtWidgets.QSpinBox(); mw.setRange(1, 4096)
         mw.setValue(_get_system_param("max_graphics_windows"))
-        mw.setToolTip("set_system('max_graphics_windows'): cap on open graphics windows.\n"
-                      "Guards every path (dev_open_window scripts, Ctrl+G, variable display) "
-                      "so a looping program cannot flood the MDI.")
+        mw.setToolTip(tr("set_system('max_graphics_windows'): cap on open graphics windows.\n"
+                         "Guards every path (dev_open_window scripts, Ctrl+G, variable display) "
+                         "so a looping program cannot flood the MDI."))
         sset = _settings()
         dmode = QtWidgets.QComboBox(); dmode.addItems(sorted(win._display_actions))
         cur_mode = next((m for m, a in win._display_actions.items() if a.isChecked()),
                         None)
         if cur_mode is not None:
             dmode.setCurrentText(cur_mode)
-        dmode.setToolTip("Default display mode (LUT) — applied now and restored on startup.")
+        dmode.setToolTip(tr("Default display mode (LUT) — applied now and restored on startup."))
         drawm = QtWidgets.QComboBox(); drawm.addItems(["fill", "margin"])
         drawm.setCurrentText(str(state["draw"].get("mode", "fill")))
-        drawm.setToolTip("dev_set_draw default: how a region result is painted over the image.")
+        drawm.setToolTip(tr("dev_set_draw default: how a region result is painted over the image."))
         drawlw = QtWidgets.QSpinBox(); drawlw.setRange(1, 9)
         drawlw.setValue(int(state["draw"].get("line_width", 1)))
-        drawlw.setToolTip("dev_set_line_width default for the margin draw mode.")
+        drawlw.setToolTip(tr("dev_set_line_width default for the margin draw mode."))
         fpt = QtWidgets.QSpinBox(); fpt.setRange(6, 32)
         fpt.setValue(int(sset.value("ui/mono_font_pt", 10)))
-        fpt.setToolTip("Monospace font size for the program editor, Python Editor tabs "
-                       "and code windows.")
+        fpt.setToolTip(tr("Monospace font size for the program editor, Python Editor tabs "
+                          "and code windows."))
         ffam = QtWidgets.QComboBox()             # code family: "" = studio_theme's table decides
         ffam.addItem(tr("Automatic"), "")
         for _f in studio_theme.code_font_choices():
             ffam.addItem(_f, _f)
         ffam.setCurrentIndex(max(0, ffam.findData(str(sset.value("ui/mono_font_family", "") or ""))))
-        ffam.setToolTip("Typeface of every place that shows or takes code. Automatic: the first installed face "
-                        "whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic).")
+        ffam.setToolTip(tr("Typeface of every place that shows or takes code. Automatic: the first installed face "
+                           "whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic)."))
         interp = QtWidgets.QLineEdit(str(sset.value("pyedit/interpreter", "") or ""))
-        interp.setPlaceholderText(sys.executable + "   (empty = this Studio's Python)")
-        interp.setToolTip("Interpreter used by the Python Editor's Run. Empty = the Python "
-                          "running Studio. A non-existent path is refused (fail-closed).")
+        interp.setPlaceholderText(tr("%s   (empty = this Studio's Python)") % sys.executable)
+        interp.setToolTip(tr("Interpreter used by the Python Editor's Run. Empty = the Python "
+                             "running Studio. A non-existent path is refused (fail-closed)."))
         # ★2026-11-13: Python のファイルへの自動保存(既定は切。メニュー Run ▸ Program mode ▸ Autosave と同じ設定)
         _pm_set = getattr(win, "_pymode", None)
         asave = QtWidgets.QComboBox()
@@ -17714,6 +17718,8 @@ def build_window(model=None, start_mode="pipeline"):
         root.addLayout(body, 1)
         bb = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        bb.button(QtWidgets.QDialogButtonBox.Ok).setText(tr("OK"))
+        bb.button(QtWidgets.QDialogButtonBox.Cancel).setText(tr("Cancel"))
         bb.accepted.connect(dlg.accept); bb.rejected.connect(dlg.reject)
         root.addWidget(bb)
         dlg.resize(640, 420)
@@ -17749,7 +17755,7 @@ def build_window(model=None, start_mode="pipeline"):
                 _pm_set.set_autosave_file(("off", "idle", "focus")[asave.currentIndex()], asave_s.value())
             if system_reason or reason:
                 return                         # 理由は write_settings が出した。「applied」とは言わない
-            flash("settings applied (threads %d · timeout %d ms · windows ≤%d · font %dpt)"
+            flash(tr("settings applied (threads %d · timeout %d ms · windows ≤%d · font %dpt)")
                   % (th.value(), to.value(), mw.value(), fpt.value()))
     win._open_system_settings = open_system_settings
 
@@ -17830,7 +17836,7 @@ def build_window(model=None, start_mode="pipeline"):
         synthetic = eb.provenance.startswith("synthetic")
         dlg = QtWidgets.QDialog(win)
         dlg.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        dlg.setWindowTitle("Compound eye → brain — %s" % ("synthetic surrogate" if synthetic else "MaleCNS right eye + hubs"))
+        dlg.setWindowTitle(tr("Compound eye → brain (connectome wave)…").rstrip("…"))
         tag_dialog(dlg, "viewer", backend="conngraph reservoir (numpy)")
         lay = QtWidgets.QVBoxLayout(dlg)
         cap = QtWidgets.QLabel("Move the mouse over the eye: the column under the cursor is stimulated and the response "
@@ -17852,11 +17858,12 @@ def build_window(model=None, start_mode="pipeline"):
         v3 = Viewer3D(); v3.setMinimumSize(480, 480); row.addWidget(v3, 1)
         ctl = QtWidgets.QHBoxLayout(); lay.addLayout(ctl)
         mode = QtWidgets.QComboBox()
-        mode.addItems(["cursor: stimulate the column under the mouse", "image: feed the current Studio image through the eye"])
+        mode.addItems([tr("cursor: stimulate the column under the mouse"),
+                       tr("image: feed the current Studio image through the eye")])
         ctl.addWidget(mode)
-        shuffle = QtWidgets.QCheckBox("degree-preserving shuffle (control)"); ctl.addWidget(shuffle)
-        radius = QtWidgets.QSpinBox(); radius.setRange(0, 4); radius.setValue(1); radius.setPrefix("neighbourhood r = "); ctl.addWidget(radius)
-        status = QtWidgets.QLabel("hover over the eye"); status.setProperty("hint", True); lay.addWidget(status)
+        shuffle = QtWidgets.QCheckBox(tr("degree-preserving shuffle (control)")); ctl.addWidget(shuffle)
+        radius = QtWidgets.QSpinBox(); radius.setRange(0, 4); radius.setValue(1); radius.setPrefix(tr("neighbourhood r = ")); ctl.addWidget(radius)
+        status = QtWidgets.QLabel(tr("hover over the eye")); status.setProperty("hint", True); lay.addWidget(status)
         # 背景 = 全 soma(間引き)、前景 = 部分グラフ。脳を上にする(z を反転)
         flip = lambda Q: np.column_stack([Q[:, 0], Q[:, 1], -Q[:, 2]])          # noqa: E731
         bg = eb.P_all[:: max(1, eb.P_all.shape[0] // 40000)]
@@ -17926,6 +17933,7 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._state = state; dlg._viewer = v3; dlg._mode = mode; dlg._shuffle = shuffle
         win._eye_brain_dialog = dlg
         dlg.resize(900, 560)
+        win._localize(dlg)
         dlg.show()
         return dlg
     win._open_eye_brain_panel = open_eye_brain_panel
@@ -17944,7 +17952,7 @@ def build_window(model=None, start_mode="pipeline"):
                 pass
         dlg = QtWidgets.QDialog(win)
         dlg.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        dlg.setWindowTitle("Video cube — space × time volume")
+        dlg.setWindowTitle(tr("Video cube (space × time volume)…").rstrip("…"))
         tag_dialog(dlg, "viewer", backend="videocube (numpy + scipy)")
         lay = QtWidgets.QVBoxLayout(dlg)
         cap = QtWidgets.QLabel("Drag on the cube to orbit. Trails are coloured by time (blue = start, red = end); the static "
@@ -17986,12 +17994,12 @@ def build_window(model=None, start_mode="pipeline"):
         cut = CutLabel(); cut.setMinimumSize(300, 180); cut.setAlignment(QtCore.Qt.AlignCenter); right.addWidget(cut, 1)
         frame_lbl = QtWidgets.QLabel(); frame_lbl.setMinimumSize(300, 180); frame_lbl.setAlignment(QtCore.Qt.AlignCenter); right.addWidget(frame_lbl, 1)
         ctl = QtWidgets.QHBoxLayout(); lay.addLayout(ctl)
-        source = QtWidgets.QComboBox(); source.addItems(["demo clip (three objects crossing)", "open a clip or stack…"]); ctl.addWidget(source)
-        mode = QtWidgets.QComboBox(); mode.addItems(["motion (clip)", "dark (EM stack: membranes)", "bright (fluorescence)"]); ctl.addWidget(mode)
-        plane = QtWidgets.QComboBox(); plane.addItems(["xt slit scan", "yt slit scan", "xy frame"]); ctl.addWidget(plane)
+        source = QtWidgets.QComboBox(); source.addItems([tr("demo clip (three objects crossing)"), tr("open a clip or stack…")]); ctl.addWidget(source)
+        mode = QtWidgets.QComboBox(); mode.addItems([tr("motion (clip)"), tr("dark (EM stack: membranes)"), tr("bright (fluorescence)")]); ctl.addWidget(mode)
+        plane = QtWidgets.QComboBox(); plane.addItems([tr("xt slit scan"), tr("yt slit scan"), tr("xy frame")]); ctl.addWidget(plane)
         pos = QtWidgets.QSlider(QtCore.Qt.Horizontal); pos.setRange(0, 100); pos.setValue(50); ctl.addWidget(pos, 1)
-        save_btn = QtWidgets.QPushButton("Save GIF…"); ctl.addWidget(save_btn)
-        status = QtWidgets.QLabel("loading the demo clip"); status.setProperty("hint", True); lay.addWidget(status)
+        save_btn = QtWidgets.QPushButton(tr("Save GIF…")); ctl.addWidget(save_btn)
+        status = QtWidgets.QLabel(tr("loading the demo clip")); status.setProperty("hint", True); lay.addWidget(status)
         state = {"clip": None, "A": None, "C": None, "yaw": 35.0, "pitch": 22.0, "t": 0, "cut": None, "name": ""}
         MODES = ("motion", "dark", "bright")
         PLANES = ("xt", "yt", "xy")
@@ -18147,6 +18155,7 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._load_file = load_file
         win._video_cube_dialog = dlg
         dlg.resize(980, 620)
+        win._localize(dlg)
         dlg.show()
         return dlg
     win._open_video_cube_panel = open_video_cube_panel
@@ -18626,7 +18635,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             report_error("Could not open events", e, open_path=path, file_kind="events"); return None
         m = float(np.abs(fr).max()) or 1.0
-        flash("events %s: %s events, %d×%d, columns %s%s" % (
+        flash(tr("events %s: %s events, %d×%d, columns %s%s") % (
             os.path.basename(path), f"{ev['x'].size:,}", ev["shape"][1], ev["shape"][0], ev["columns"],
             " (guessed from the data)" if ev["guessed"] else ""))
         return open_video_cube_panel(clip=0.5 + 0.5 * fr / m, name=os.path.basename(path))
@@ -19115,7 +19124,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     def _prompt_save_layout():
         try:
-            name, ok = QtWidgets.QInputDialog.getText(win, "Save layout", "Layout name:")
+            name, ok = QtWidgets.QInputDialog.getText(win, tr("Save layout"), tr("Layout name:"))
             if ok and str(name).strip():
                 _nm = str(name).strip()
                 if _nm in win._preset_store and not confirm_action(
@@ -19139,10 +19148,10 @@ def build_window(model=None, start_mode="pipeline"):
         if win._preset_store:
             layouts_menu.addSeparator()
             for nm in sorted(win._preset_store):
-                layouts_menu.addAction("Apply layout: %s" % nm).triggered.connect(
+                layouts_menu.addAction(tr("Apply layout: %s") % nm).triggered.connect(
                     lambda _=False, n=nm: apply_layout_preset(n))
             for nm in sorted(win._preset_store):
-                layouts_menu.addAction("Delete layout: %s" % nm).triggered.connect(
+                layouts_menu.addAction(tr("Delete layout: %s") % nm).triggered.connect(
                     lambda _=False, n=nm: confirm_action(
                         win, tr("Delete layout"),
                         tr("The saved layout '%s' is deleted. It cannot be brought back.") % n,
