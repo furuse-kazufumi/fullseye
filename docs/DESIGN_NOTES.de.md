@@ -1630,7 +1630,7 @@ Dieses Repository hält das *Warum* in **Kommentaren im Quellcode** fest. Die mi
 
 ## `examples/quickstart.py`
 
-- **L81** _(ja)_ — ★世代は 8(以前は 30)。見せるのは 4 段が通ることで、探索の質ではない。 30 世代は進化だけで手元 147 秒、CI の py3.12/3.14 では例全体が 600 秒を超えた(2026-11-04)。
+- **L100** _(ja)_ — ★世代は 8(以前は 30)。見せるのは 4 段が通ることで、探索の質ではない。 30 世代は進化だけで手元 147 秒、CI の py3.12/3.14 では例全体が 600 秒を超えた(2026-11-04)。
 
 ## `examples/representation_roundtrip.py`
 
@@ -2539,8 +2539,8 @@ Dieses Repository hält das *Warum* in **Kommentaren im Quellcode** fest. Die mi
 
 ## `problems.py`
 
-- **L172** — ★Ein deterministisches globales Shuffle (feste Basis, sodass train/holdout/locked **dieselbe** Permutation indizieren), aufgeteilt in drei **disjunkte** Bänder, verschlüsselt nach der Rolle des Seeds (evolve.run zieht train=seed, holdout=seed+10000, locked=seed+20000, also wählt seed//10000 mod 3 das Band). Das alte `off = seed % pool` kollabierte alle drei Fenster auf **dieselben** Frames, wann immer pool 10000 teilte — ein stiller train↔holdout↔locked-Leak, der einen auf train überangepassten Champion so aussehen ließ, als hätte er „auf einem reinen Holdout die Hand geschlagen“. Ein reines 3-Wege-Split braucht pool >= 3n; ein kleinerer Pool kann kein sauberes Holdout liefern, also verweigern wir, statt still zu lecken.
-- **L711** _(ja)_ — ★2026-11-03: その「最大 27% 過小」は lf_epi_slope の不具合だった(sin(ws)/sin(w) を返していた)。 整数シア反復に直したので、0.4694 / 0.2127 は直す前の数字(作り直していない)。
+- **L171** — ★Ein deterministisches globales Shuffle (feste Basis, sodass train/holdout/locked **dieselbe** Permutation indizieren), aufgeteilt in drei **disjunkte** Bänder, verschlüsselt nach der Rolle des Seeds (evolve.run zieht train=seed, holdout=seed+10000, locked=seed+20000, also wählt seed//10000 mod 3 das Band). Das alte `off = seed % pool` kollabierte alle drei Fenster auf **dieselben** Frames, wann immer pool 10000 teilte — ein stiller train↔holdout↔locked-Leak, der einen auf train überangepassten Champion so aussehen ließ, als hätte er „auf einem reinen Holdout die Hand geschlagen“. Ein reines 3-Wege-Split braucht pool >= 3n; ein kleinerer Pool kann kein sauberes Holdout liefern, also verweigern wir, statt still zu lecken.
+- **L710** _(ja)_ — ★2026-11-03: その「最大 27% 過小」は lf_epi_slope の不具合だった(sin(ws)/sin(w) を返していた)。 整数シア反復に直したので、0.4694 / 0.2127 は直す前の数字(作り直していない)。
 
 ## `profileops.py`
 

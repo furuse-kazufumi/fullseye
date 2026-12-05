@@ -1630,7 +1630,7 @@
 
 ## `examples/quickstart.py`
 
-- **L81** _(ja)_ — ★世代は 8(以前は 30)。見せるのは 4 段が通ることで、探索の質ではない。 30 世代は進化だけで手元 147 秒、CI の py3.12/3.14 では例全体が 600 秒を超えた(2026-11-04)。
+- **L100** _(ja)_ — ★世代は 8(以前は 30)。見せるのは 4 段が通ることで、探索の質ではない。 30 世代は進化だけで手元 147 秒、CI の py3.12/3.14 では例全体が 600 秒を超えた(2026-11-04)。
 
 ## `examples/representation_roundtrip.py`
 
@@ -2539,8 +2539,8 @@
 
 ## `problems.py`
 
-- **L172** — ★결정적 전역 셔플(기점을 고정하여 train/holdout/locked 가 **같은** 순열을 색인)을 seed 의 역할로 키를 준 세 개의 **서로소** 밴드로 나눈다(evolve.run 은 train=seed·holdout=seed+10000·locked=seed+20000 을 뽑으므로 seed//10000 mod 3 이 밴드를 고른다). 옛 `off = seed % pool` 은 pool 이 10000 을 나눌 때마다 세 창을 **같은** 프레임으로 붕괴시켰다 —— train↔holdout↔locked 의 침묵의 누출로, train 에 과적합된 champion 이 "순수 holdout 에서 수작업을 이긴" 것처럼 보이게 했다. 순수한 3-분할에는 pool >= 3n 이 필요하다. 그보다 작은 pool 은 깨끗한 holdout 을 낼 수 없으므로, 조용히 누출하기보다 거부한다.
-- **L711** _(ja)_ — ★2026-11-03: その「最大 27% 過小」は lf_epi_slope の不具合だった(sin(ws)/sin(w) を返していた)。 整数シア反復に直したので、0.4694 / 0.2127 は直す前の数字(作り直していない)。
+- **L171** — ★결정적 전역 셔플(기점을 고정하여 train/holdout/locked 가 **같은** 순열을 색인)을 seed 의 역할로 키를 준 세 개의 **서로소** 밴드로 나눈다(evolve.run 은 train=seed·holdout=seed+10000·locked=seed+20000 을 뽑으므로 seed//10000 mod 3 이 밴드를 고른다). 옛 `off = seed % pool` 은 pool 이 10000 을 나눌 때마다 세 창을 **같은** 프레임으로 붕괴시켰다 —— train↔holdout↔locked 의 침묵의 누출로, train 에 과적합된 champion 이 "순수 holdout 에서 수작업을 이긴" 것처럼 보이게 했다. 순수한 3-분할에는 pool >= 3n 이 필요하다. 그보다 작은 pool 은 깨끗한 holdout 을 낼 수 없으므로, 조용히 누출하기보다 거부한다.
+- **L710** _(ja)_ — ★2026-11-03: その「最大 27% 過小」は lf_epi_slope の不具合だった(sin(ws)/sin(w) を返していた)。 整数シア反復に直したので、0.4694 / 0.2127 は直す前の数字(作り直していない)。
 
 ## `profileops.py`
 

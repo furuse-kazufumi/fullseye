@@ -29,6 +29,32 @@ def _env(*, block_cv2: Path | None = None, ci: bool = False) -> dict[str, str]:
     return env
 
 
+def _write_backend_blocker(path: Path, names=("cv2", "torch", "kornia")) -> None:
+    """Make imports fail normally without poisoning ``sys.modules`` / module import を塞ぐ。"""
+    path.joinpath("sitecustomize.py").write_text(
+        "import importlib.abc\n"
+        "import importlib.machinery\n"
+        "import sys\n"
+        "\n"
+        "_NAMES = " + repr(tuple(names)) + "\n"
+        "\n"
+        "class _BlockedLoader(importlib.abc.Loader):\n"
+        "    def create_module(self, spec):\n"
+        "        raise ImportError('optional backend blocked: ' + spec.name)\n"
+        "    def exec_module(self, module):\n"
+        "        raise ImportError('optional backend blocked: ' + module.__name__)\n"
+        "\n"
+        "class _BlockedBackends(importlib.abc.MetaPathFinder):\n"
+        "    def find_spec(self, fullname, path=None, target=None):\n"
+        "        if fullname.split('.', 1)[0] in _NAMES:\n"
+        "            return importlib.machinery.ModuleSpec(fullname, _BlockedLoader())\n"
+        "        return None\n"
+        "\n"
+        "sys.meta_path.insert(0, _BlockedBackends())\n",
+        encoding="utf-8",
+    )
+
+
 def test_missing_cv2_keeps_registry_but_filters_evolution_candidates(tmp_path):
     """An unavailable backend remains name-addressable but cannot enter decoding."""
     code = """
@@ -47,8 +73,7 @@ assert any(op.name == "median" for op in ops._candidates("image"))
 
 def test_public_examples_finish_without_cv2(tmp_path):
     """The two documented runnable examples finish in the no-OpenCV child."""
-    blocker = tmp_path / "sitecustomize.py"
-    blocker.write_text('import sys\nsys.modules["cv2"] = None\n', encoding="utf-8")
+    _write_backend_blocker(tmp_path, ("cv2",))
     for script in ("find_ops_by_meaning.py", "quickstart.py"):
         run = subprocess.run(
             [sys.executable, str(ROOT / "examples" / script)],
@@ -61,14 +86,7 @@ def test_public_examples_finish_without_cv2(tmp_path):
 
 def test_quickstart_three_seeds_without_optional_backends(tmp_path):
     """CI quickstart survives real-input dependency misses for three seeds."""
-    blocker = tmp_path / "sitecustomize.py"
-    blocker.write_text(
-        'import sys\n'
-        'sys.modules["cv2"] = None\n'
-        'sys.modules["torch"] = None\n'
-        'sys.modules["kornia"] = None\n',
-        encoding="utf-8",
-    )
+    _write_backend_blocker(tmp_path)
     for seed in (0, 1, 2):
         env = _env(block_cv2=tmp_path, ci=True)
         env["FULLSEYE_QUICKSTART_SEED"] = str(seed)
@@ -79,6 +97,7 @@ def test_quickstart_three_seeds_without_optional_backends(tmp_path):
         output = run.stdout + run.stderr
         assert run.returncode == 0, "seed %d\n%s" % (seed, output)
         assert "traceback" not in output.lower()
+        assert "optional backends: skipped" in output
 
 
 def test_rag_cli_rejects_nonpositive_k_without_traceback():

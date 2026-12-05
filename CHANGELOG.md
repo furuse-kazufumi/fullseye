@@ -4,6 +4,7 @@
 
 - Standard-install evolution now keeps unavailable optional-backend operators out of candidate selection, and the public meaning-search example falls back to an available denoiser.
 - Runtime optional-backend failures during evolution now quarantine only the failing operator, score that individual at the floor, and let the quickstart finish on a cv2/torch/kornia-free standard install.
+- 依存欠けが実入力で判明した進化個体だけを最低適応度として記録し、同じ実行中も genome と op の候補順を変えないようにしました。固定した baseline / champion pipeline は従来どおり依存欠けを外へ返し、標準導入の quickstart は ImportError で optional backend を隔離する試験で実際の cv2 経路まで検証します。
 - `fullseye-rag search` reports invalid `-k` values through argparse, `setup --dry-run` leaves backend-probe caches untouched, and INSTALL guides use live verification commands instead of stale counts.
 - `fullseye run <pipeline> --describe` now returns a non-zero exit code when pipeline validation reports an error.
 - Getting-started examples now use PyPI-safe `python -m examples.<name>` entry points and write default figures to the caller's working directory.

@@ -60,8 +60,8 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
         problem = prob.name
     else:
         prob = problems.PROBLEMS[problem]
-    # A failed optional branch is quarantined only for this evolution run.
-    # 依存欠けをこの進化実行だけの候補除外として開始する。
+    # A failed optional branch is recorded only for this evolution run.
+    # 依存欠けをこの進化実行だけの通知用に記録し、候補列は変えない。
     ops.reset_runtime_unavailable()
     wd = Path(workdir); wd.mkdir(parents=True, exist_ok=True)
     bpath = wd / f"baseline_{problem}.json"

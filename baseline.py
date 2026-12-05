@@ -93,8 +93,8 @@ def main() -> int:
     a = ap.parse_args()
 
     # Runtime dependency failures are scoped to this baseline run.  They are
-    # discovered on real inputs and then removed from later random candidates.
-    # 依存欠けの隔離は baseline 実行ごとに開始する。
+    # discovered on real inputs for reporting; candidate order is unchanged.
+    # 依存欠けの記録は baseline 実行ごとに開始する。
     ops.reset_runtime_unavailable()
     prob = problems.PROBLEMS[a.problem]
     wd = Path(a.workdir); wd.mkdir(parents=True, exist_ok=True)

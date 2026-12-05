@@ -408,7 +408,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3304,
+      "line": 3303,
       "exception_types": [
         "Exception"
       ],

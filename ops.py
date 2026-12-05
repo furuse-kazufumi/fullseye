@@ -3069,7 +3069,7 @@ _NOT_A_CANDIDATE = frozenset({"bridge"})
 # evaluation run.  Keep this separate from ``REGISTRY`` and ``_OP_AVAILABILITY_CACHE``:
 # an input-dependent backend can pass the zero-input probe and fail on real data.
 # 入力によって経路が変わる optional backend は probe を通っても実データで失敗するため、
-# 同じ実行中だけ候補から外す別台帳を持つ。
+# 通知と統計のために実行単位の別台帳を持つ。候補列は決して変えない。
 _RUNTIME_UNAVAILABLE: set[str] = set()
 _RUNTIME_UNAVAILABLE_REASONS: dict[str, str] = {}
 _RUNTIME_UNAVAILABLE_LOCK = threading.Lock()
@@ -3079,9 +3079,9 @@ def reset_runtime_unavailable() -> None:
     """Clear dependency failures remembered by the current evaluation run.
 
     The registry and its availability cache are intentionally untouched.  This
-    is a run-scoped quarantine for operators that failed on a real input, not a
-    permanent change to genome-to-operator decoding.
-    現在の評価実行だけの隔離を消し、registry と decode の順序は変更しない。
+    is a run-scoped record for operators that failed on a real input, not a
+    change to genome-to-operator decoding.  Candidate order remains unchanged.
+    現在の評価実行だけの記録を消し、registry と decode の順序は変更しない。
     """
     with _RUNTIME_UNAVAILABLE_LOCK:
         _RUNTIME_UNAVAILABLE.clear()
@@ -3089,11 +3089,11 @@ def reset_runtime_unavailable() -> None:
 
 
 def mark_runtime_unavailable(name: str | None, exc: BaseException | None = None) -> None:
-    """Quarantine one operator after a missing optional dependency failure.
+    """Record one operator after a missing optional dependency failure.
 
-    Only callers handling :class:`MissingDependencyError` or
-    ``MissingBackendError`` should call this function; programming errors must
-    remain visible.  The reason is retained only for diagnostics.
+    Only callers handling :class:`MissingDependencyError` should call this
+    function; programming errors must remain visible.  The reason is retained
+    only for diagnostics and never changes candidate order.
     Missing dependency だけを呼び出し側で記録し、本物のバグは隠さない。
     """
     if not isinstance(name, str) or not name:
@@ -3216,7 +3216,6 @@ def _candidates(sort: str) -> list[Op]:
     return [op for op in REGISTRY
             if (op.in_sort == sort or op.in_sort == ANY)
             and op.category not in _NOT_A_CANDIDATE
-            and op.name not in _RUNTIME_UNAVAILABLE
             and op_available(op)]
 
 

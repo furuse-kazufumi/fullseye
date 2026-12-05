@@ -36,7 +36,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `xlsx_report` — op:(没有 op 笔记链接到此例) `py -3.11 examples/xlsx_report.py`
 - `typed_results_json` — op: `gaussian`, `otsu` `py -3.11 examples/typed_results_json.py`
 - `precision_union_volume` — op:(没有 op 笔记链接到此例) `py -3.11 examples/precision_union_volume.py`
-- `quickstart` — op: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
+- `quickstart` — op: `bilateral`, `blob_count`, `contours_to_region`, `convexity_xld`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
 - `find_ops_by_meaning` — op: `cv_median`, `cv_nlmeans`, `edges_image`, `gray_opening_rect`, `hx_detect_edge_segments`, `median`, `median_image`, `otsu`, `ph_total_variation_flow`, `prewitt_mag`, `remove_noise_region`, `roberts`(另有 16 个) `py -3.11 examples/find_ops_by_meaning.py`
 - `aoi_frontend_tour` — op: `flat_field_correct`, `register_image`, `tiled_map` `py -3.11 examples/aoi_frontend_tour.py`
 
@@ -1089,7 +1089,7 @@ _共 3859 ops / 61 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `connect_and_holes` (halcon: `connect_and_holes`) `region → feature` GPU: 仅在链中(lbl_connect_and_holes) — 计算区域的连通分量数（8 连通，与 ``count_obj`` 相同的 ``_sh_region_feat`` 的 ``count`` 分支）。a、b 未使用。 · 示例: `gallery2d_features`
 - `contlength` (halcon: `contlength`) `region → feature` GPU: 有(lbl_contlength) — 区域的周长 [px] (``regionprops`` 的 ``perimeter``)。与 HALCON 的 ``contlength``（Contour length of a region.）为相同的量、相同的单位。 · 示例: `gallery2d_features`, `scale_law_of_features`
 - `convexity` (halcon: `convexity`) `region → feature` GPU: 无 — 凸性 ``面积 / 凸包面积``(越接近 1 越接近凸形)。是 ``skimage.measure.regionprops`` 中 ``area`` 与 ``area_convex`` 的比值。相当于 HALCON 的 ``convexity``(Shape factor for the convexity of a region.)。 · 示例: `gallery2d_features`, `shape_factors_closed_form`
-- `convexity_xld` (halcon: `convexity_xld`) `contour → feature` GPU: 无 — 针对最大的轮廓，计算凸性 ``轮廓面积 / 凸包面积``（``cv2.convexHull`` + ``cv2.contourArea``）。没有 cv2 时以 ``MissingDependencyError`` 停止（2026-10-25 之前会始终返回 1.0 = 完全凸）。相当于 HALCON 的 ``convexity_xld``（Shape factor for the convexity of contours or polygons.）。 · 示例: `gallery2d_features`
+- `convexity_xld` (halcon: `convexity_xld`) `contour → feature` GPU: 无 — 针对最大的轮廓，计算凸性 ``轮廓面积 / 凸包面积``（``cv2.convexHull`` + ``cv2.contourArea``）。没有 cv2 时以 ``MissingDependencyError`` 停止（2026-10-25 之前会始终返回 1.0 = 完全凸）。相当于 HALCON 的 ``convexity_xld``（Shape factor for the convexity of contours or polygons.）。 · 示例: `gallery2d_features`, `quickstart`
 - `count_channels` (halcon: `count_channels`) `color → feature` GPU: 无 — 计算图像的通道数。相当于 HALCON 的 ``count_channels``（计算图像的通道数）。 · 示例: `gallery2d_features`
 - `count_contours` (halcon: `count_obj`) `contour → feature` GPU: 无 — 返回轮廓（对象）数量的特征量。相当于 HALCON 的 ``count_obj``（Number of objects in a tuple.）。 · 示例: `gallery2d_features`
 - `count_obj` (halcon: `count_obj`) `region → feature` GPU: 仅在链中(lbl_count_obj) — 统计连通成分的个数(``ndimage.label``,默认 8 连通)。采用与 HALCON 的 ``count_obj``/``connection`` 默认相同的 8 连通,因此对角相接的两个团块会被计为 1 个(若改为 4 连通会导致计数过多的例子——细胞计数实测为 342 个 vs 327 个,参见代码内注释)。相当于 HALCON 的 ``count_obj``(Number of objects in a tuple.)。 · 示例: `gallery2d_features`, `mcp_task_score`

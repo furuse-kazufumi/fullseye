@@ -1630,7 +1630,7 @@
 
 ## `examples/quickstart.py`
 
-- **L81** _(ja)_ — ★世代は 8(以前は 30)。見せるのは 4 段が通ることで、探索の質ではない。 30 世代は進化だけで手元 147 秒、CI の py3.12/3.14 では例全体が 600 秒を超えた(2026-11-04)。
+- **L100** _(ja)_ — ★世代は 8(以前は 30)。見せるのは 4 段が通ることで、探索の質ではない。 30 世代は進化だけで手元 147 秒、CI の py3.12/3.14 では例全体が 600 秒を超えた(2026-11-04)。
 
 ## `examples/representation_roundtrip.py`
 
@@ -2539,8 +2539,8 @@
 
 ## `problems.py`
 
-- **L172** — ★一個確定性的全域洗牌(基點固定，因此 train/holdout/locked 索引**同一個**置換)，按 seed 的角色分成三個**互不相交**的帶(evolve.run 取 train=seed、holdout=seed+10000、locked=seed+20000，於是 seed//10000 mod 3 選出帶)。舊的 `off = seed % pool` 在 pool 整除 10000 時總是把三個視窗塌縮到**同一批**影格——一個靜默的 train↔holdout↔locked 洩漏，使過擬合 train 的 champion 看起來「在純 holdout 上勝過手工」。純粹的三分需要 pool >= 3n；更小的 pool 無法給出乾淨的 holdout，所以我們拒絕而非靜默洩漏。
-- **L711** _(ja)_ — ★2026-11-03: その「最大 27% 過小」は lf_epi_slope の不具合だった(sin(ws)/sin(w) を返していた)。 整数シア反復に直したので、0.4694 / 0.2127 は直す前の数字(作り直していない)。
+- **L171** — ★一個確定性的全域洗牌(基點固定，因此 train/holdout/locked 索引**同一個**置換)，按 seed 的角色分成三個**互不相交**的帶(evolve.run 取 train=seed、holdout=seed+10000、locked=seed+20000，於是 seed//10000 mod 3 選出帶)。舊的 `off = seed % pool` 在 pool 整除 10000 時總是把三個視窗塌縮到**同一批**影格——一個靜默的 train↔holdout↔locked 洩漏，使過擬合 train 的 champion 看起來「在純 holdout 上勝過手工」。純粹的三分需要 pool >= 3n；更小的 pool 無法給出乾淨的 holdout，所以我們拒絕而非靜默洩漏。
+- **L710** _(ja)_ — ★2026-11-03: その「最大 27% 過小」は lf_epi_slope の不具合だった(sin(ws)/sin(w) を返していた)。 整数シア反復に直したので、0.4694 / 0.2127 は直す前の数字(作り直していない)。
 
 ## `profileops.py`
 
