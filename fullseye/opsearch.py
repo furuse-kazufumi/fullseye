@@ -31,6 +31,7 @@ import re
 import time
 import unicodedata
 from collections import Counter
+from difflib import get_close_matches
 
 __all__ = ["search_ops", "plan", "describe", "choose", "plan_chain", "op_cards", "tuning_cards", "choose_op", "required_inputs", "param_space",
            "pipeline_shape", "pattern_skeleton", "sort_guide",
@@ -227,10 +228,14 @@ def check_vocab(value: str | None, field: str) -> str | None:
 _sort = normalize_sort
 
 
-def _result(ok: bool, reason: str, *, hint: str = "", next_tool: str | None = None, **data) -> dict:
+def _result(ok: bool, reason: str, *, hint: str = "", next_tool: str | None = None,
+            surface: str = "python", **data) -> dict:
     names={"plan":"fullseye_plan","find_ops":"fullseye_find_ops","describe":"fullseye_describe",
            "choose":"fullseye_choose","op_cards":"fullseye_op_cards"}
-    return {"ok": ok, "reason": reason, "hint": hint, "next_tool": names.get(next_tool,next_tool), **data}
+    result = {"ok": ok, "reason": reason, "hint": hint, **data}
+    if next_tool is not None and surface == "mcp":
+        result["next_tool"] = names.get(next_tool, next_tool)
+    return result
 
 
 def _plan_dag(root: dict) -> tuple[list[dict], list[str]]:
@@ -389,12 +394,13 @@ def _hypergraph_plans(starts: list[str], want: str, query: str, *, executable_on
 
 
 def plan(have, want: str, direction: str = "forward", pattern: str | None = None,
-         constraints: dict | None = None, goal: str | None = None) -> dict:
+         constraints: dict | None = None, goal: str | None = None, *, _surface: str = "python") -> dict:
     """Find minimum-cost typed hypergraph derivations and return dependency DAGs."""
     constraints = constraints or {}
     from fssystem import PLAN_MAX_GENERATED_DEFAULT, get_system
     if direction not in ("forward", "backward"):
-        return _result(False, "direction must be forward or backward", hint="use direction='forward' or 'backward'", next_tool="plan")
+        return _result(False, "direction must be forward or backward", hint="use direction='forward' or 'backward'",
+                       next_tool="plan", surface=_surface)
     want = check_vocab(want, "sort")
     starts = [check_vocab(x, "sort") for x in (have if isinstance(have, (list, tuple, set)) else [have]) if x]
     query = str(goal or constraints.get("goal") or constraints.get("query") or want)
@@ -413,11 +419,12 @@ def plan(have, want: str, direction: str = "forward", pattern: str | None = None
                                         timeout_ms=int(constraints.get("timeout_ms", get_system("plan_timeout_ms"))),
                                         allow_sources=direction == "backward")
     if not solutions:
-        return _result(False, "no executable typed path", hint="inspect blocked_at or broaden have", next_tool="find_ops",
+        return _result(False, "no executable typed path", hint="inspect blocked_at or broaden have",
+                       next_tool="find_ops", surface=_surface,
                        have=starts, want=want, direction=direction, partial=meta, blocked_at=[want])
     solutions = _normalized_threshold_alternative(solutions, starts, want, k, query)
     cards = tuning_cards(query, [op for p in solutions for op in p.get("ops", ())], limit=3)
-    result = _result(True, "executable typed path found", next_tool="op_cards", have=starts, want=want,
+    result = _result(True, "executable typed path found", next_tool="op_cards", surface=_surface, have=starts, want=want,
                      goal=query, direction=direction, pattern=pattern, executable_only=executable_only,
                      search=meta, plans=solutions, tuning_cards=cards)
     # A bounded search may find a route before exhausting the frontier.  Keep
@@ -489,7 +496,19 @@ def _gpu_paths(name: str) -> dict | None:
         return None
 
 
-def describe(kind: str, name: str, budget_tokens: int = 800) -> dict:
+def _name_suggestions(kind: str, name: str) -> tuple[list[str], list[str]]:
+    """Return up to three close names and the known family list for failed describes."""
+    if kind == "family":
+        known = sorted(f["name"] for f in _load_json(PKG_FAMILIES).get("families", []))
+        return get_close_matches(name, known, n=3, cutoff=0.0), known
+    if kind == "op":
+        names = {e.get("op") for e in _graph().get("edges", ()) if e.get("op")}
+        names.update(row.get("n") for row in load_index().get("rows", ()) if row.get("n"))
+        return get_close_matches(name, sorted(names), n=3, cutoff=0.0), []
+    return [], []
+
+
+def describe(kind: str, name: str, budget_tokens: int = 800, *, _surface: str = "python") -> dict:
     """Describe one sort, op, or family; never dump the complete inventory."""
     if kind == "sort":
         r = sort_guide(check_vocab(name, "sort"))
@@ -505,17 +524,35 @@ def describe(kind: str, name: str, budget_tokens: int = 800) -> dict:
         fam = next((f for f in _load_json(PKG_FAMILIES)["families"] if f["name"] == name), None)
         r = {"found": fam is not None, "family": fam}
     else:
-        return _result(False, "kind must be sort, op, or family", hint="choose a supported kind", next_tool="describe")
-    return _result(bool(r.get("found", True)), "description found" if r.get("found", True) else "unknown name",
-                   next_tool="choose", description=r, budget_tokens=budget_tokens)
+        return _result(False, "kind must be sort, op, or family", hint="choose a supported kind",
+                       next_tool="describe", surface=_surface)
+    found = bool(r.get("found", True))
+    next_step = "choose"
+    hint = ""
+    if not found:
+        near, known = _name_suggestions(kind, name)
+        if near:
+            hint = "近い名前: " + ", ".join(near)
+        elif kind == "family":
+            hint = "既知の族: " + ", ".join(known)
+        if kind == "family":
+            r["known"] = known
+        r["near"] = near
+        next_step = "find_ops"
+    return _result(found, "description found" if found else "unknown name", hint=hint,
+                   next_tool=next_step, surface=_surface, description=r, budget_tokens=budget_tokens)
 
 
-def choose(candidates: list[str], constraints: dict | None = None) -> dict:
+_CHOICE_CONSTRAINT_HINT = "使える鍵 / allowed keys: device, batch, time_budget_ms, exact, edge_preserving, stable"
+
+
+def choose(candidates: list[str], constraints: dict | None = None, *, _surface: str = "python") -> dict:
     """Filter candidates using only measured facts; reject unknown constraints."""
     allowed = {"device", "batch", "time_budget_ms", "exact", "edge_preserving", "stable"}
     unknown = sorted(set(constraints or {}) - allowed)
     if unknown:
-        return _result(False, "unknown constraint keys", hint="remove: " + ", ".join(unknown), next_tool="describe")
+        return _result(False, "unknown constraint keys", hint=_CHOICE_CONSTRAINT_HINT + "; remove: " + ", ".join(unknown),
+                       next_tool="describe", surface=_surface)
     rows, missing_facts = [], []
     for name in candidates:
         edge = next((e for e in _graph()["edges"] if e["op"] == name), None)
@@ -531,7 +568,7 @@ def choose(candidates: list[str], constraints: dict | None = None) -> dict:
             rows.append({"op": name, "eligible": edge.get("verified_executable", False), "ranked": False,
                          "reason": "no comparable measurement"})
     return _result(bool(rows), "candidates filtered; not ranked without measurements" if rows else "no measured candidate satisfies constraints",
-                   next_tool="op_cards", candidates=rows, missing_measurements=missing_facts)
+                   next_tool="op_cards", surface=_surface, candidates=rows, missing_measurements=missing_facts)
 
 
 def choose_op(family: str, constraints: dict | None = None) -> dict:
@@ -798,7 +835,9 @@ def mcp_search_pool(limit: int, slots: int = MCP_NONEXECUTABLE_DEMOTION_SLOTS) -
     return limit + slots
 
 
-def mcp_unavailable(op: str) -> dict | None:
+def mcp_unavailable(op: str, *, in_sort: str | None = None,
+                    out_sort: str | None = None,
+                    available_tools: set[str] | None = None) -> dict | None:
     """MCP で実行できない op の理由と代わりの手(実行できるなら ``None``)。
 
     返り値 ``{"op", "reason", "why", "instead": [1 行の手], "executable_alternatives": [同じ分類で走る op]}``。
@@ -823,7 +862,12 @@ def mcp_unavailable(op: str) -> dict | None:
         card = next((c for c in _load_data(PKG_CARDS)["ops"] if c["name"] == op), None)
     except (FileNotFoundError, ValueError):
         card = None
-    instead = ["read it: fullseye_op_help(op=%r) / fullseye_op_cards(names=[%r])" % (op, op)]
+    if available_tools is None or "fullseye_op_help" in available_tools:
+        instead = ["read it: fullseye_op_help(name=%r)" % op]
+    elif "fullseye_op_cards" in available_tools:
+        instead = ["read it: fullseye_op_cards(names=[%r])" % op]
+    else:
+        instead = []
     if (card or {}).get("call"):
         instead.append("run it outside MCP from Python: %s" % card["call"])
     if alternatives:
@@ -832,13 +876,16 @@ def mcp_unavailable(op: str) -> dict | None:
             "executable_alternatives": alternatives}
 
 
-def mcp_unavailable_text(op: str) -> str:
+def mcp_unavailable_text(op: str, *, available_tools: set[str] | None = None) -> str:
     """:func:`mcp_unavailable` を 1 行の文にする(実行できる op なら空文字)。"""
-    info = mcp_unavailable(op)
+    info = mcp_unavailable(op, available_tools=available_tools)
     if info is None:
         return ""
-    return "%s is not executable in MCP (%s: %s). Instead: %s" % (
+    text = "%s is not executable in MCP (%s: %s). Instead: %s" % (
         op, info["reason"], info["why"], "; ".join(info["instead"]))
+    if available_tools is not None and "fullseye_op_help" not in available_tools:
+        text += ". fullseye_op_help is available with FULLSEYE_MCP_PROFILE=full"
+    return text
 
 
 def _input_independent_names() -> frozenset:
@@ -849,8 +896,57 @@ def _input_independent_names() -> frozenset:
         return frozenset()
 
 
-def _next_call_skeleton(row: dict) -> str:
+def _graph_edge_for_variant(name: str, in_sort: str | None = None,
+                            out_sort: str | None = None) -> dict | None:
+    """Return only the graph edge matching a row's typed variant."""
+    try:
+        edges = [e for e in _graph()["edges"] if e["op"] == name]
+    except (FileNotFoundError, ValueError):
+        return None
+    in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
+    matches = []
+    for edge in edges:
+        inputs = [normalize_sort(value) for value in edge.get("inputs", ())]
+        output = normalize_sort(edge.get("output"))
+        if in_sort is not None and in_sort not in inputs:
+            continue
+        if out_sort is not None and output != out_sort:
+            continue
+        matches.append(edge)
+    return matches[0] if len(matches) == 1 else None
+
+
+def _card_for_variant(name: str, in_sort: str | None = None,
+                      out_sort: str | None = None) -> dict | None:
+    rows = [row for row in _load_data(PKG_CARDS)["ops"] if row.get("name") == name]
+    in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
+    matches = [row for row in rows
+               if (in_sort is None or normalize_sort(row.get("in_sort")) == in_sort)
+               and (out_sort is None or normalize_sort(row.get("out_sort")) == out_sort)]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _python_next_call_skeleton(row: dict) -> str:
+    """Return a callable Python expression, without MCP-only loaders or tools."""
+    op = row["name"]
+    edge = _graph_edge_for_variant(op, normalize_sort(row.get("in_sort")), row.get("out_sort"))
+    if edge is not None and (edge.get("executor") or {}).get("kind") == "registry":
+        if op in ("ncc_locate", "shape_locate"):
+            return "fullseye.apply(img, %r, template=template)" % op
+        return "fullseye.apply(img, %r)" % op
+    card = _card_for_variant(op, row.get("in_sort"), row.get("out_sort"))
+    call = (card or {}).get("call")
+    if call and call.startswith("fullseye."):
+        return call.replace("<image>", "img")
+    return "fullseye.ledger.%s(...)" % op
+
+
+def _next_call_skeleton(row: dict, surface: str = "mcp") -> str:
     """One-line loader + executable pipeline skeleton for a search candidate."""
+    if surface == "python":
+        return _python_next_call_skeleton(row)
+    if surface == "cli":
+        return "fullseye has %s" % row["name"]
     sort = normalize_sort(row.get("in_sort"))
     op = row["name"]
     if op in ("ncc_locate", "shape_locate"):
@@ -1183,9 +1279,23 @@ def _name_tables(rows: list) -> tuple[dict, dict]:
     return names, aliases
 
 
+def _cli_search_hint(query: str, ops: list[dict], *, in_sort: str | None,
+                     out_sort: str | None, dim: str | None) -> str:
+    if ops:
+        return "next: fullseye has %s" % ops[0]["name"]
+    parts = ["fullseye-rag search", json.dumps(query, ensure_ascii=False)]
+    if in_sort:
+        parts += ["--in-sort", in_sort]
+    if out_sort:
+        parts += ["--out-sort", out_sort]
+    if dim:
+        parts += ["--dim", dim]
+    return "next: " + " ".join(parts)
+
+
 def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_sort: str | None = None,
                out_sort: str | None = None, dim: str | None = None, index_path: str | None = None,
-               _rescue: bool = True) -> dict:
+               _rescue: bool = True, _surface: str = "python") -> dict:
     """``query``(:data:`LANGS` のどの言語でも)に合う op を順位つきで返す。
 
     返り: ``{"query", "lang", "total", "ops": [{"name", "dim", "category", "in_sort", "out_sort",
@@ -1286,7 +1396,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         probes = _probe_map()
     except (FileNotFoundError, ValueError):
         probes = {}
-    out = [dict(_with_probe(r, probes), next_call=_next_call_skeleton(r)) for r in out]
+    out = [dict(_with_probe(r, probes), next_call=_next_call_skeleton(r, surface=_surface)) for r in out]
     hint = None
     near = []
     alternatives = []
@@ -1300,8 +1410,14 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         except Exception:  # noqa: BLE001 - search suggestions are best effort / 検索案内の失敗で本体を隠さない
             near = []
         known = [t for t in q if t in ix["idf"]]
-        hint = ("どの語も索引に無い。別の言い方・英語・op 名の一部を試す" if not known else
-                "語は当たったが絞り込み(in_sort / out_sort / dim)で 0 件")
+        ui_lang = "ja" if show == "ja" else "en"
+        hint = (("どの語も索引に無い。別の言い方・英語・op 名の一部を試す"
+                 if ui_lang == "ja" else
+                 "No query terms matched the index; try another wording, English, or part of an op name.")
+                if not known else
+                ("語は当たったが絞り込み(in_sort / out_sort / dim)で 0 件"
+                 if ui_lang == "ja" else
+                 "Terms matched, but the in_sort / out_sort / dim filters left no results."))
         if known and (in_sort or out_sort or dim):
             broad = search_ops(query, 3, lang=lang, index_path=index_path)
             alternatives = [{key: row.get(key) for key in ("name", "in_sort", "out_sort")}
@@ -1331,7 +1447,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
             seen = set()
             for retry in retry_queries:
                 rr = search_ops(retry, k, lang=lang, in_sort=in_sort, out_sort=out_sort,
-                                dim=dim, index_path=index_path, _rescue=False)
+                                dim=dim, index_path=index_path, _rescue=False, _surface=_surface)
                 for row in rr["ops"]:
                     if row["name"] in seen:
                         continue
@@ -1341,12 +1457,22 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                         break
                 if len(retry_ops) == k:
                     break
+    shown_ops = out or retry_ops
+    if _surface == "mcp":
+        hint_value = hint or "call fullseye_plan with the selected input/output sorts"
+    elif _surface == "cli":
+        hint_value = _cli_search_hint(query, shown_ops, in_sort=in_sort, out_sort=out_sort, dim=dim)
+    elif shown_ops:
+        hint_value = shown_ops[0].get("next_call", "use the selected Python call")
+    else:
+        hint_value = hint or "use another query or filter"
     result = {"ok": bool(out or retry_ops),
-            "reason": ("operators found" if out else
-                       "operators found by deterministic retry" if retry_ops else "no matching operator"),
-            "next_tool": "fullseye_plan" if (out or retry_ops) else "fullseye_find_ops",
-            "query": query, "lang": show, "total": len(hits), "n_ops_indexed": ix["n_ops"],
-            "ops": out, "hint": hint or "call fullseye_plan with the selected input/output sorts"}
+             "reason": ("operators found" if out else
+                        "operators found by deterministic retry" if retry_ops else "no matching operator"),
+             "query": query, "lang": show, "total": len(hits), "n_ops_indexed": ix["n_ops"],
+            "ops": out, "hint": hint_value}
+    if _surface == "mcp":
+        result["next_tool"] = "fullseye_plan" if (out or retry_ops) else "fullseye_find_ops"
     if alternatives:
         result["unfiltered_top"] = alternatives
     if conversion_paths:
@@ -1478,8 +1604,17 @@ def tuning_cards(query: str, op_names: list[str] | None = None, limit: int = 3) 
     return [dict(row) for _score, _id, row in ranked[:limit]]
 
 
+_FORMAT_LABELS = {
+    "ja": {"header": "%d op が当たった(索引 %d op、表示言語 %s)",
+           "same": "同じもの: ", "top": "絞らない上位: ", "conversion": "変換: "},
+    "en": {"header": "%d ops matched (index %d ops, display language %s)",
+           "same": "same as: ", "top": "top without filters: ", "conversion": "conversions: "},
+}
+
+
 def _format(res: dict) -> str:
-    lines = ["%d op が当たった(索引 %d op、表示言語 %s)" % (res["total"], res["n_ops_indexed"], res["lang"])]
+    labels = _FORMAT_LABELS["ja" if res.get("lang") == "ja" else "en"]
+    lines = [labels["header"] % (res["total"], res["n_ops_indexed"], res["lang"])]
     for j, o in enumerate(res["ops"], 1):
         sort = "%s -> %s" % (o["in_sort"], o["out_sort"]) if o["in_sort"] or o["out_sort"] else ""
         lines.append("%2d. %s  [%s/%s] %s" % (j, o["name"], o["dim"], o["category"], sort))
@@ -1487,18 +1622,19 @@ def _format(res: dict) -> str:
             s = o["summary"].replace("\n", " ")
             lines.append("    " + (s if len(s) <= 160 else s[:157] + "..."))
         if o.get("same_as"):
-            lines.append("    同じもの: " + ", ".join(o["same_as"]))
+            lines.append("    " + labels["same"] + ", ".join(o["same_as"]))
         if o["note"]:
             lines.append("    note: " + o["note"])
     if res.get("unfiltered_top"):
         rows = res["unfiltered_top"][:3]
-        lines.append("絞らない上位: " + ", ".join(
+        lines.append(labels["top"] + ", ".join(
             "%s(%s→%s)" % (o["name"], o.get("in_sort") or "?", o.get("out_sort") or "?")
             for o in rows))
     if res.get("conversion_paths"):
         paths = res["conversion_paths"][:2]
-        lines.append("変換: " + "; ".join(
-            "%s → %s は %s" % (path["from"], path["to"], " → ".join(path["ops"]))
+        lines.append(labels["conversion"] + "; ".join(
+            (("%s → %s は %s" if labels is _FORMAT_LABELS["ja"] else "from %s to %s via %s") %
+             (path["from"], path["to"], " → ".join(path["ops"])))
             for path in paths))
     if res.get("hint"):
         lines.append("hint: " + res["hint"])
@@ -1546,7 +1682,8 @@ def main(argv=None) -> int:
                      help="family (choices: %s)" % ", ".join(sorted(known_dims())))
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")
     a = ap.parse_args(argv)
-    res = search_ops(" ".join(a.query), a.k, lang=a.lang, in_sort=a.in_sort, out_sort=a.out_sort, dim=a.dim)
+    res = search_ops(" ".join(a.query), a.k, lang=a.lang, in_sort=a.in_sort, out_sort=a.out_sort, dim=a.dim,
+                     _surface="cli")
     if a.json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:

@@ -136,13 +136,21 @@ TOOLS: dict[str, dict] = {
             "direction":{"type":"string","enum":["forward","backward"]},
             "pattern":{"type":"string"}},"required":["have","want"],"additionalProperties":False}},
     "fullseye_describe": {
-        "description": "型・op・族を1件説明する。候補の詳細が必要なときに使い、次に fullseye_choose を呼ぶ。",
+        "description": "型・op・族を1件説明する。候補の詳細が必要なときに使い、full profile では次に fullseye_choose、minimal profile では fullseye_op_cards を呼ぶ。",
         "inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["sort","op","family"]},"name":{"type":"string"}},
                        "required":["kind","name"],"additionalProperties":False}},
     "fullseye_choose": {
         "description": "候補を測定済み制約だけで絞る。候補名が揃った後に使い、次に fullseye_op_cards を呼ぶ。",
         "inputSchema":{"type":"object","properties":{"candidates":{"type":"array","items":{"type":"string"},"minItems":1},
-                       "constraints":{"type":"object"}},"required":["candidates"],"additionalProperties":False}},
+                       "constraints":{"type":"object", "description":"測定済みの絞り込み条件 / measured selection constraints",
+                                      "properties":{
+                                          "device":{"type":"string", "description":"実行装置 / execution device (cpu or cuda)"},
+                                          "batch":{"type":"integer", "minimum":1, "description":"バッチ数 / batch size"},
+                                          "time_budget_ms":{"type":"number", "minimum":0, "description":"許容時間(ms) / time budget in milliseconds"},
+                                          "exact":{"type":"boolean", "description":"厳密さを優先 / prefer exactness"},
+                                          "edge_preserving":{"type":"boolean", "description":"輪郭保持を優先 / prefer edge preservation"},
+                                          "stable":{"type":"boolean", "description":"安定性を優先 / prefer stability"},
+                                      }}},"required":["candidates"],"additionalProperties":False}},
     "fullseye_search_ops": {
         "description": (
             "fullseye の op を探す。名前・HALCON 名・カテゴリ・次元の部分一致。"
@@ -1273,7 +1281,8 @@ def _resolve_op(name: str, cat: Catalog, *, stage: int | None = None):
     if op is None:
         where = "段 %d: " % stage if stage else ""
         # ★2026-11-13: 台帳にある op にも「registry 層に無い」とだけ返し、「近い名前」に同じ名前を出していた。
-        why = mcp_unavailable_text(name)
+        why = mcp_unavailable_text(
+            name, available_tools=_profile_tool_names(os.environ.get("FULLSEYE_MCP_PROFILE", "full")))
         near = [x for x in cat.nearest(name) if x != name]
         raise ArgError("%sfullseye_apply で実行できる op ではない: %r(registry 層に無い)。%s%s"
                        % (where, name, (why + "。") if why else "", ("近い名前: %s" % near) if near else ""))
@@ -1710,8 +1719,13 @@ def _measure_note(op_name: str, args: list) -> dict:
 
 #: 判定 ok の範囲(★2026-11-13、C)。同じ画像に 4 通りの処理で 1.0 / 46.3 / 75.0 / 1285.0 が全部 ok で返り、
 #: ok が「値が正しい」と読まれていた。判定は出力の形だけを見る。
-VERDICT_SCOPE_TEXT = ("判定 ok は出力の形(有限・空でない・定数でない)を見ただけで、値の正しさではない"
-                      "(利用者の画像に真値は無い。真値で確かめるのは fullseye_make_task / fullseye_score_pipeline の合成の課題)")
+def _verdict_scope_text(profile: str | None = None) -> str:
+    """Describe the shape-only verdict without advertising tools outside the profile."""
+    profile = profile or os.environ.get("FULLSEYE_MCP_PROFILE", "full")
+    base = "判定 ok は出力の形(有限・空でない・定数でない)を見ただけで、値の正しさではない"
+    if profile == "full":
+        return base + "(利用者の画像に真値は無い。真値で確かめるのは fullseye_make_task / fullseye_score_pipeline の合成の課題)"
+    return base + "(利用者の画像に真値は無い。真値で確かめる道具は full profile にあり、FULLSEYE_MCP_PROFILE=full で使える)"
 
 
 def _ok_cautions(records: list, a: dict, store: HandleStore) -> list[str]:
@@ -1851,11 +1865,14 @@ def _validation_text(checked: dict, stages: list) -> str:
 def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, *,
                       max_stages: int | None = None, bindings: dict | None = None,
                       store: HandleStore | None = None, outputs: list[str] | None = None,
-                      binding_values: dict | None = None) -> dict:
+                      binding_values: dict | None = None,
+                      available_tools: set[str] | None = None) -> dict:
     """Shared non-executing pipeline validator used by both MCP entry points."""
     # The system parameter may make the MCP boundary stricter, but no caller can
     # loosen the shared Studio/engine hard cap.
     max_stages = min(int(max_stages or get_system("pipeline_max_stages")), MAX_PROGRAM_STAGES)
+    if available_tools is None:
+        available_tools = _profile_tool_names(os.environ.get("FULLSEYE_MCP_PROFILE", "full"))
     errors, normalized = [], []
     from fullseye.opsearch import _graph, known_sorts, normalize_sort
     try:
@@ -1951,7 +1968,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                 continue
             if not edge.get("verified_executable"):
                 from fullseye.opsearch import mcp_unavailable
-                info = mcp_unavailable(name) or {}
+                info = mcp_unavailable(name, available_tools=available_tools) or {}
                 errors.append({"layer":"stage","stage":i,"reason":"not_executable_in_mcp","value":name,
                                "detail":edge.get("not_executable_in_mcp", edge.get("executable_reason","no verified executor")),
                                "why":info.get("why"),"probe_reason":info.get("reason"),
@@ -2697,7 +2714,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                       "fixes":[{"tool":"fullseye_load_template"}]}
             return _tool_error(json.dumps(detail, ensure_ascii=False), detail)
     checked=validate_pipeline(a["stages"],start_sort,cat,bindings=bindings,store=store,
-                              outputs=a.get("outputs"))
+                              outputs=a.get("outputs"),
+                              available_tools=_profile_tool_names(os.environ.get("FULLSEYE_MCP_PROFILE", "full")))
     if not checked["valid"]:
         argument_reasons={"unknown_input_ref","unknown_parameter_ref","unknown_profile",
                           "unknown_output_ref","invalid_handle","invalid_binding_name","binding_sort_mismatch"}
@@ -3048,7 +3066,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         # 最後の段が配列か registry の値: 従来どおり、判定とその範囲を書く(★2026-11-15: 以前は、途中に表を返す
         #   台帳 op が 1 つでもあると、最後の値と判定の範囲が本文から落ちた)。
         text += "\n判定=ok value=%s" % result.get("value")
-        text += "\n" + VERDICT_SCOPE_TEXT
+        text += "\n" + _verdict_scope_text()
         result["verdict_scope"] = "shape_only"
         last = next((r for r in reversed(records) if r.get("status") == "ok" and r.get("value_handle")), None)
         if last is not None and (last.get("meaning") or last.get("unit")):
@@ -3288,7 +3306,7 @@ def _version() -> str:
 
 MINIMAL_TOOLS = {"fullseye_find_ops", "fullseye_plan", "fullseye_describe", "fullseye_op_cards",
                  "fullseye_validate_pipeline", "fullseye_pipeline", "fullseye_load_image",
-                 "fullseye_load_stack", "fullseye_list_samples", "fullseye_inspect"}
+                 "fullseye_load_template", "fullseye_load_stack", "fullseye_list_samples", "fullseye_inspect"}
 for _internal_tool in ("fullseye_patterns", "fullseye_plan_chain", "fullseye_required_inputs",
                        "fullseye_pipeline_shape", "fullseye_sort_guide", "fullseye_param_space",
                        "fullseye_choose_op"):
@@ -3877,7 +3895,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         raise ArgError("知らない tool: %r(あるのは %s)" % (name, sorted(TOOLS)))
     profile = os.environ.get("FULLSEYE_MCP_PROFILE", "full")
     if name not in _profile_tool_names(profile):
-        raise ArgError("tool %r is not available in MCP profile %r" % (name, profile))
+        raise ArgError("tool %r is not available in MCP profile %r; set FULLSEYE_MCP_PROFILE=full to use it"
+                       % (name, profile))
     a = _validate(TOOLS[name]["inputSchema"], args if args is not None else {})
     store = store if store is not None else HandleStore()
     if name in ("fullseye_plan", "fullseye_describe", "fullseye_choose"):
@@ -3891,13 +3910,20 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             a["want"] = _check_vocab(a["want"], "sort")
             a["have"] = ([_check_vocab(value, "sort") for value in a["have"]]
                           if isinstance(a["have"], list) else _check_vocab(a["have"], "sort"))
-            r = plan(a["have"], a["want"], a.get("direction", "forward"), a.get("pattern"), goal=a.get("goal"))
+            r = plan(a["have"], a["want"], a.get("direction", "forward"), a.get("pattern"),
+                     goal=a.get("goal"), _surface="mcp")
         elif name == "fullseye_describe":
             if a["kind"] == "sort":
                 a["name"] = _check_vocab(a["name"], "sort")
-            r = describe(a["kind"], a["name"])
+            r = describe(a["kind"], a["name"], _surface="mcp")
         else:
-            r = choose(a["candidates"], a.get("constraints"))
+            r = choose(a["candidates"], a.get("constraints"), _surface="mcp")
+        available = _profile_tool_names(profile)
+        if r.get("next_tool") not in (None, *available):
+            fallback = "fullseye_op_cards" if "fullseye_op_cards" in available else "fullseye_find_ops"
+            r["next_tool"] = fallback
+            r["hint"] = (r.get("hint", "") + "; " if r.get("hint") else "") + \
+                        "use %s in this profile" % fallback
         if name == "fullseye_plan" and r.get("ok"):
             lines = []
             for number, proposal in enumerate(r.get("plans", ()), 1):
@@ -3956,7 +3982,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             r = search_ops(a["query"], min(MAX_SEARCH_LIMIT, op_limit * 8) if executable_only
                            else mcp_search_pool(op_limit),
                            lang=a.get("lang"), in_sort=a.get("in_sort"), out_sort=a.get("out_sort"),
-                           dim=a.get("dim"))
+                           dim=a.get("dim"), _surface="mcp")
             if executable_only:
                 r["ops"] = [dict(row, executable=True) for row in r["ops"]
                             if row["name"] in runnable][:op_limit]
@@ -4027,7 +4053,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         start, goal = _check_vocab(a["start_sort"], "start_sort"), _check_vocab(a["goal_sort"], "goal_sort")
         if not a["query"].strip():                       # D10: blank query = -32602, not an internal error
             raise ArgError("query が空白だけの文字列")
-        found = search_ops(a["query"], 5, in_sort=start, out_sort=goal)
+        found = search_ops(a["query"], 5, in_sort=start, out_sort=goal, _surface="mcp")
         candidates = found["ops"] or found.get("retry_ops", [])
         qkey = a["query"].strip().lower().replace(" ", "_")
         exact = [row for row in candidates if qkey in
@@ -4107,7 +4133,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         #   pipeline_max_stages=16 の下で validate tool は 40 段を valid、pipeline tool は拒否と割れた。
         #   None = validate_pipeline が fssystem の pipeline_max_stages を読む(pipeline と同じ上限)。
         r = validate_pipeline(a["stages"], a.get("start_sort"), cat, max_stages=None,
-                              bindings=a.get("bindings"),store=store)
+                              bindings=a.get("bindings"),store=store,
+                              available_tools=_profile_tool_names(profile))
         text = _validation_text(r, a["stages"])
         return (tool_result(text, r, max_structured_bytes=max_structured_bytes) if r["valid"]
                 else _tool_error(text, r))

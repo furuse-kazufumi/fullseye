@@ -98,7 +98,10 @@ def test_zero_hit_retry_and_each_search_candidate_has_next_call():
     found = search_ops("remove gaussian noise", 3)
     found_ops = found["ops"]
     assert found_ops
-    assert all("fullseye_" in row["next_call"] and "pipeline" in row["next_call"]
+    # Python search is intentionally Python-first; the MCP tool adds its own
+    # surface-specific calls when it invokes the shared search implementation.
+    # Python 検索は Python 優先で、MCP 層が自分の面の呼び出しを足す。
+    assert all(row["next_call"].startswith(("fullseye.apply(", "fullseye.ledger."))
                for row in found_ops)
 
 
@@ -155,6 +158,7 @@ def test_template_handle_is_required_and_drives_positioning_pipeline(tmp_path):
 def test_new_tools_stay_in_full_profile_without_broadening_minimal_or_execution_allowlist():
     new_tools = {"fullseye_load_template", "fullseye_suggest_pipeline"}
     assert new_tools <= set(TOOLS)
-    assert not (new_tools & MINIMAL_TOOLS)
-    assert len(MINIMAL_TOOLS) == 10
+    assert "fullseye_load_template" in MINIMAL_TOOLS
+    assert "fullseye_suggest_pipeline" not in MINIMAL_TOOLS
+    assert len(MINIMAL_TOOLS) == 11
     assert OP_EXECUTION_TOOLS == {"fullseye_apply", "fullseye_pipeline"}
