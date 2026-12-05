@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import gpu_parity_audit as audit  # noqa: E402
 import accel  # noqa: E402
+import accel_vol  # noqa: E402
 
 
 TORCH = pytest.mark.skipif(not accel._HAS_TORCH, reason="torch is unavailable")
@@ -25,7 +26,7 @@ PARITY_CPU_ONLY = {
 }
 
 REGISTERED_CPU_ONLY = {
-    "equ_histo_image", "elliptic_axis", "moments_region_central_invar", "otsu",
+    "equ_histo_image", "otsu",
 }
 
 
@@ -47,11 +48,10 @@ def test_parity_probes_include_float32_rounding_boundaries():
     data = audit.audit(device="cpu", subset=["threshold", "vol_reg_dilate_g"])
     boundary = {np.nextafter(0.5, 0.0), np.nextafter(0.5, 1.0), 1.1 - 0.6, 0.5}
     for row in data["rows"]:
-        edge = next(case[1] for case in audit._image_cases(np)
-                    if case[0] == "threshold-f64") if row["family"] == "accel" else \
-            next(case[1] for case in audit._volume_cases(np)
-                 if case[0] == "threshold-f64")
-        assert boundary <= set(np.asarray(edge).reshape(-1).tolist())
+        cases = audit._image_cases(np) if row["family"] == "accel" else audit._volume_cases(np)
+        probes = [case[1] for case in cases if case[0].startswith("threshold-")]
+        assert "threshold-f64" in {case[0] for case in cases}
+        assert boundary <= {float(value) for probe in probes for value in np.asarray(probe).reshape(-1)}
 
 
 def test_cpu_only_registered_routes_are_explained(monkeypatch):
@@ -82,6 +82,10 @@ def test_all_registered_routes_pass_the_parity_gate():
     data = audit.audit(device="cpu")
     measured = [row for row in data["rows"] if row["family"] in {"accel", "volume"}]
     assert measured
+    assert {row["name"] for row in measured} == (set(accel.ACCEL) | set(accel_vol.VOL_ACCEL))
+    assert all("threshold-f64" in {case["case"] for case in row["cases"]} for row in measured)
+    assert all({"threshold-uniform-0", "threshold-uniform-1", "threshold-uniform-2", "threshold-uniform-3"}
+               <= {case["case"] for case in row["cases"]} for row in measured)
     assert not [row for row in measured if row["classification"] == "mismatch"]
     assert PARITY_CPU_ONLY.isdisjoint({row["name"] for row in measured})
 

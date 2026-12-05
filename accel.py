@@ -1349,10 +1349,10 @@ NARY_ACCEL = {n: NARY_KERNELS[n] for n in NARY_ADOPTED}
 # only the comparison dtype cannot recover the original float64 value.
 _PRECISION_SENSITIVE_CORES = frozenset((
     "threshold", "fill_holes", "fill_up", "invert_region", "dilation_rectangle1",
-    # These registered routes also change at the float32 entry boundary; keep
-    # their CPU truth rather than silently returning a rounded GPU result.
-    # (この 3 経路も float32 転送の境界で答えが変わるため、丸めた GPU 値を返さず CPU 正本を使う。)
-    "equ_histo_image", "elliptic_axis", "moments_region_central_invar",
+    # Histogram equalization still changes when the float32 entry is rounded;
+    # keep its CPU truth rather than silently returning a rounded GPU result.
+    # (ヒストグラム平坦化は float32 入口の丸めで変わるため CPU 正本を使う。)
+    "equ_histo_image",
 ))
 
 # Operators whose first input is a region.  Their strict predicate must run on
@@ -1370,6 +1370,10 @@ _BINARY_ENTRY_CORES = frozenset((
     "orientation_region", "remove_small", "roundness", "select_largest",
     "r3_select_region_point", "select_shape", "select_shape_std",
     "sk_remove_holes", "smallest_rectangle1", "r2_sort_region",
+    # These reducers use the same strict region predicate as the other label
+    # routes, so prepare the binary entry before float32 transfer.
+    # (この reducer も他のラベル経路と同じ領域判定なので、転送前に二値化する。)
+    "elliptic_axis", "moments_region_central_invar",
 ))
 
 

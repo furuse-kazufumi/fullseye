@@ -26,10 +26,11 @@ TOLERANCE = 0.10
 # これ未満の差は判断に使わない(タイマーと OS の揺れの大きさ)。
 FLOOR_S = 50e-6
 
-# ``otsu`` is retained as a hand-written CPU-reference stage, but it is no
-# longer an auto GPU route because its histogram consumes the original values.
-# (``otsu`` は手書き CPU 正本段として残すが、値そのものを使うため auto GPU 経路から外す。)
-CPU_ONLY_AUTO_OPS = frozenset({"otsu"})
+# Keep the generated auto table in lockstep with the central route contract.
+# (自動経路の台帳は中央の GPU 経路契約と同じ CPU-only 集合から作る。)
+from gpu_route import _PARITY_CPU_ONLY
+
+CPU_ONLY_AUTO_OPS = frozenset(_PARITY_CPU_ONLY)
 
 # accel の kernel 関数 -> 族。単 op の閾値には使わず(op ごとに測ってある)、枚数方向の閾値の束ね方にだけ使う。
 FAMILY_OF_KERNEL = {

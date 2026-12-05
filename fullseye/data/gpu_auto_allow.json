@@ -495,11 +495,6 @@
    "hand_written_gpu": false,
    "ratio": 66.53
   },
-  "dc_local_contrast_norm": {
-   "family": "decomposition",
-   "hand_written_gpu": false,
-   "ratio": 20.18
-  },
   "dc_retinex": {
    "family": "decomposition",
    "hand_written_gpu": false,
@@ -650,11 +645,6 @@
    "family": "transform",
    "hand_written_gpu": false,
    "ratio": 25.26
-  },
-  "dyn_threshold": {
-   "family": "segmentation",
-   "hand_written_gpu": true,
-   "ratio": 20.3
   },
   "edge_transition_width": {
    "family": "edges",
@@ -1113,11 +1103,6 @@
    "hand_written_gpu": false,
    "ratio": 17.08
   },
-  "illuminate": {
-   "family": "gray",
-   "hand_written_gpu": true,
-   "ratio": 20.78
-  },
   "img_to_beatcube": {
    "family": "bridge",
    "hand_written_gpu": false,
@@ -1197,11 +1182,6 @@
    "family": "domain",
    "hand_written_gpu": false,
    "ratio": 6.67
-  },
-  "it_crop_part": {
-   "family": "geometry",
-   "hand_written_gpu": false,
-   "ratio": 17.08
   },
   "it_crop_rectangle1": {
    "family": "geometry",
@@ -1308,11 +1288,6 @@
    "hand_written_gpu": false,
    "ratio": 14.39
   },
-  "local_max": {
-   "family": "segmentation",
-   "hand_written_gpu": true,
-   "ratio": 8.37
-  },
   "local_std": {
    "family": "texture",
    "hand_written_gpu": false,
@@ -1322,11 +1297,6 @@
    "family": "morphology",
    "hand_written_gpu": false,
    "ratio": 28.04
-  },
-  "local_threshold": {
-   "family": "segmentation",
-   "hand_written_gpu": true,
-   "ratio": 8.91
   },
   "log": {
    "family": "edges",
@@ -1493,11 +1463,6 @@
    "family": "sprite",
    "hand_written_gpu": false,
    "ratio": 5.96
-  },
-  "nonmax_suppression_amp": {
-   "family": "segmentation",
-   "hand_written_gpu": true,
-   "ratio": 9.22
   },
   "normal_error_map": {
    "family": "tacscalib",
@@ -3029,12 +2994,6 @@
    "family": "edges",
    "ratio_resident": 14.619,
    "ratio_single": 3.694
-  },
-  "equ_histo_image": {
-   "chain": 8,
-   "family": "gray",
-   "ratio_resident": 10.889,
-   "ratio_single": 4.848
   },
   "equ_histo_image_rect": {
    "chain": 8,

@@ -27,9 +27,26 @@ CLASSES = (("adopted", "採用(一致 + 転送込み 5 倍以上)"),
 
 WRAP_LIBS = ("cv2", "skimage", "PIL", "sklearn", "pywt", "mahotas", "SimpleITK")
 
-# Otsu is deliberately kept on the CPU public path; it must not re-enter the
-# measured auto-allow ledgers. (大津法は公開経路を CPU に固定し、自動許可台帳へ戻さない。)
-CPU_ONLY_AUTO_OPS = frozenset({"otsu"})
+# The generated allow-list follows the central measured CPU-only contract.
+# (生成する許可リストは中央の実測 CPU-only 契約に従う。)
+from gpu_route import _PARITY_CPU_ONLY
+
+CPU_ONLY_AUTO_OPS = frozenset(_PARITY_CPU_ONLY)
+
+
+def without_cpu_only(allow: dict) -> dict:
+    """Remove measured CPU-only routes from every generated allow-list section.
+
+    The report normally applies this while building the allow-list; keeping the
+    operation named and shared also makes a checked-in legacy allow-list
+    recoverable after the parity contract grows.  (全ての許可リスト欄から
+    CPU-only 経路を除く処理を共有し、既存台帳も契約に戻せるようにする。)
+    """
+    result = dict(allow)
+    for section in ("ops", "resident_ops", "pipeline_ops"):
+        result[section] = {name: row for name, row in (allow.get(section) or {}).items()
+                           if name not in CPU_ONLY_AUTO_OPS}
+    return result
 
 
 def classify(c, p, s, is_python_loop, min_ratio):
@@ -413,6 +430,7 @@ def report(out, targets, root, is_python_loop, tol, min_ratio) -> int:
                               for r in rows if r["class"] == "pipeline" and r["name"] not in CPU_ONLY_AUTO_OPS},
              "note": "ops = single-call adoption; resident_ops = adopted only when inputs and "
                      "outputs stay on the GPU across a chain (never mixed with ops)."}
+    allow = without_cpu_only(allow)
     (Path(root) / "fullseye" / "data" / "gpu_auto_allow.json").write_text(
         json.dumps(allow, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(summary["classes"])

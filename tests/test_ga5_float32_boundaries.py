@@ -20,7 +20,7 @@ BOUNDARY_VALUES = (np.nextafter(0.5, 1.0), np.nextafter(0.5, 0.0), 1.1 - 0.6, 0.
 def _binary_2d_names():
     probes = []
     for value in BOUNDARY_VALUES:
-        probes.append(_boundary_image(value))
+        probes.append(_discovery_image(value))
     names = []
     for name, row in accel.ACCEL.items():
         core = row[1]
@@ -44,15 +44,20 @@ def _binary_3d_names():
 
 
 def _boundary_image(value):
+    # A uniform boundary input exercises reductions and morphology as well as
+    # one-pixel predicates. (一様な境界値で収縮・面積 reducer も実際に判定させる。)
+    return np.full((9, 9), value, dtype=np.float64)
+
+
+def _discovery_image(value):
+    """Use one boundary pixel only to identify predicate registrations."""
     image = np.full((9, 9), 0.4, dtype=np.float64)
     image[4, 4] = value
     return image
 
 
 def _boundary_volume(value):
-    volume = np.full((5, 5, 5), 0.4, dtype=np.float64)
-    volume[2, 2, 2] = value
-    return volume
+    return np.full((5, 5, 5), value, dtype=np.float64)
 
 
 @TORCH
@@ -64,6 +69,9 @@ def test_binary_registration_sweep_is_complete_and_bit_exact():
     names = _binary_2d_names()
     assert len(names) >= 40
     assert set(accel.REDUCERS) <= set(names)
+    registered = {name for name, row in accel.ACCEL.items()
+                  if row[1] in accel._BINARY_ENTRY_CORES}
+    assert registered <= set(names)
     for name in names:
         core = accel.ACCEL[name][1]
         for value in BOUNDARY_VALUES:
@@ -110,6 +118,19 @@ def test_binary_entry_sweep_has_a_negative_control(monkeypatch):
     monkeypatch.setattr(accel, "_BINARY_ENTRY_CORES",
                         frozenset(set(accel._BINARY_ENTRY_CORES) - {core}))
     actual = np.asarray(accel.run_batch(name, [image], 0.5, 0.5, "cpu")[0])
+    assert not np.array_equal(actual, expected)
+
+
+@TORCH
+def test_binary_volume_entry_sweep_has_a_negative_control(monkeypatch):
+    """Removing one volume registration makes the uniform boundary fail / 3-D 登録を外すと落ちる。"""
+    name = "vol_erosion_ball_g"
+    volume = _boundary_volume(np.nextafter(0.5, 1.0))
+    core = accel_vol.VOL_ACCEL[name][1]
+    expected = np.asarray(ops.RT[core](volume.copy(), 0.2, 0.5))
+    monkeypatch.setattr(accel_vol, "_BINARY_ENTRY_CORES",
+                        frozenset(set(accel_vol._BINARY_ENTRY_CORES) - {core}))
+    actual = np.asarray(accel_vol.run_batch_vol(name, [volume], 0.2, 0.5, "cpu")[0])
     assert not np.array_equal(actual, expected)
 
 

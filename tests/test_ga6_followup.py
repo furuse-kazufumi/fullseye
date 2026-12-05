@@ -11,6 +11,8 @@ import api
 import gpu_route
 import ops
 
+TORCH = pytest.mark.skipif(not accel._HAS_TORCH, reason="torch is unavailable")
+
 
 def test_non_binary_transfer_writes_directly_into_destination(monkeypatch):
     """Ordinary transfers do not allocate a per-image cast temporary.
@@ -50,13 +52,18 @@ def test_pipeline_bridge_failure_preserves_original_exception(monkeypatch):
         api.run_pipeline(image, ["gaussian"], device="cuda", on_error="raise")
 
 
+@TORCH
 def test_otsu_is_cpu_only_and_removed_from_auto_ledgers(monkeypatch):
     """Otsu reports its CPU truth / otsu は CPU 正本の経路として説明される。"""
     monkeypatch.setattr(api, "cuda_available", lambda: True)
     gpu_route.clear_cache()
     assert gpu_route.route("otsu", "single") is None
+    assert gpu_route.route("otsu", "pipeline").kind == "accel"
     decision = api.explain_device("cuda", stages=["otsu"])
     assert (decision["device"], decision["path"], decision["reason"]) == ("cpu", "cpu", "parity")
+    chain = api.explain_device("cuda", stages=["gauss_filter", "otsu", "count_obj"])
+    assert chain["device"] == "cuda"
+    assert [stage["path"] for stage in chain["stages"]] == ["accel", "accel", "accel"]
 
     called = []
     monkeypatch.setattr(api, "_try_accel", lambda *args: called.append(True))
@@ -72,3 +79,23 @@ def test_otsu_is_cpu_only_and_removed_from_auto_ledgers(monkeypatch):
     assert all("otsu" not in allow.get(section, {}) for section in ("ops", "resident_ops", "pipeline_ops"))
     assert "otsu" not in rules["ops"]
     assert "otsu" not in rules["shadow"]["ops"]
+
+
+@TORCH
+def test_explicit_cuda_nary_route_is_not_misclassified_as_parity(monkeypatch):
+    """An unlisted n-ary GPU route still reaches its backend / 未上場の n-ary GPU 経路も橋へ届く。"""
+    monkeypatch.setattr(api, "cuda_available", lambda: True)
+    monkeypatch.setattr(api, "_GPU_OPEN", set())
+    original = accel.run_nary
+    calls = []
+
+    def spy(name, inputs, a, b, device):
+        calls.append((name, device))
+        return original(name, inputs, a, b, "cpu")
+
+    monkeypatch.setattr(accel, "run_nary", spy)
+    image = np.arange(25, dtype=np.float64).reshape(5, 5) / 24.0
+    kernel = np.ones((3, 3), dtype=np.float64) / 9.0
+    actual = api.apply([image, kernel], "convol_image", device="cuda", on_error="raise")
+    assert actual.shape == image.shape
+    assert calls == [("convol_image", "cuda")]

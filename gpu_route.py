@@ -62,10 +62,13 @@ _PARITY_CPU_ONLY = {
     "projective_trans_image_size": "CUDA float32 interpolation differs from the CPU warp contract",
     "projective_trans_region": "CUDA interpolation changes the region boundary",
     "equ_histo_image": "float32 entry rounding changes the histogram equalization result",
-    "elliptic_axis": "float32 entry rounding changes the region feature",
-    "moments_region_central_invar": "float32 entry rounding changes the region feature",
     "otsu": "Otsu consumes the original float64 values, not a binary entry predicate",
 }
+
+# ``otsu`` is CPU-first for a single call, but the resident pipeline keeps the
+# existing GPU kernel between GPU stages.  (otsu は単独では CPU 正本を使うが、
+# GPU 段に挟まれた鎖では既存の kernel を常駐実行する。)
+_PIPELINE_PARITY_ALLOWED = frozenset(("otsu",))
 
 
 @dataclass(frozen=True)
@@ -152,7 +155,7 @@ def _accel_use_rows() -> dict:
 def _load_sources(op: str) -> list:
     """*op* の経路の候補を全部(一致・速さの判定前)。台帳を差し替えるならここ。"""
     out = []
-    if op in _accel_names() and op not in _PARITY_CPU_ONLY:
+    if op in _accel_names() and (op not in _PARITY_CPU_ONLY or op in _PIPELINE_PARITY_ALLOWED):
         row = _accel_use_rows().get(op) or {}
         use = "pipeline" if row.get("use") == "pipeline" else "single"
         extra = {k: row[k] for k in ("ratio_single", "ratio_resident") if row.get(k) is not None}
@@ -211,6 +214,8 @@ def route(op_name: str, context: str = "single"):
     cands = routes(op_name)
     if context == "single":
         cands = [r for r in cands if r.use == "single"]
+        if op_name in _PARITY_CPU_ONLY:
+            cands = []
     return _best(cands)
 
 

@@ -146,10 +146,6 @@
    "family": "nonseparable",
    "min_pixels": 0
   },
-  "dyn_threshold": {
-   "family": "other",
-   "min_pixels": 66049
-  },
   "eccentricity": {
    "family": "label",
    "min_pixels": 263169
@@ -161,10 +157,6 @@
   "elliptic_axis": {
    "family": "label",
    "min_pixels": 66049
-  },
-  "equ_histo_image": {
-   "family": "iterative",
-   "min_pixels": 0
   },
   "equalize": {
    "family": "other",
@@ -282,10 +274,6 @@
    "family": "frequency",
    "min_pixels": 16641
   },
-  "illuminate": {
-   "family": "other",
-   "min_pixels": 16641
-  },
   "invert": {
    "family": "point",
    "min_pixels": 263169
@@ -301,14 +289,6 @@
   "laplace": {
    "family": "nonseparable",
    "min_pixels": 66049
-  },
-  "local_max": {
-   "family": "other",
-   "min_pixels": 16641
-  },
-  "local_threshold": {
-   "family": "other",
-   "min_pixels": 16641
   },
   "lowpass": {
    "family": "frequency",
@@ -378,10 +358,6 @@
    "family": "morphology",
    "min_pixels": 0
   },
-  "nonmax_suppression_amp": {
-   "family": "other",
-   "min_pixels": 16641
-  },
   "opening_circle": {
    "family": "morphology",
    "min_pixels": 16641
@@ -404,18 +380,6 @@
   },
   "prewitt_mag": {
    "family": "separable",
-   "min_pixels": 66049
-  },
-  "projective_trans_image": {
-   "family": "other",
-   "min_pixels": 66049
-  },
-  "projective_trans_image_size": {
-   "family": "other",
-   "min_pixels": 263169
-  },
-  "projective_trans_region": {
-   "family": "other",
    "min_pixels": 66049
   },
   "r2_sort_region": {
@@ -1384,12 +1348,6 @@
     "min_elements": 4194304,
     "ratio": 66.53
    },
-   "dc_local_contrast_norm": {
-    "list": "ops",
-    "measured_shape": "2048×2048",
-    "min_elements": 4194304,
-    "ratio": 20.18
-   },
    "dc_retinex": {
     "list": "ops",
     "measured_shape": "2048×2048",
@@ -1626,12 +1584,6 @@
     "min_elements": 4194304,
     "ratio": 25.26
    },
-   "dyn_threshold": {
-    "list": "ops",
-    "measured_shape": "2048×2048",
-    "min_elements": 4194304,
-    "ratio": 20.3
-   },
    "edge_points": {
     "list": "resident_ops",
     "measured_shape": null,
@@ -1728,13 +1680,6 @@
     "measured_shape": "1048576",
     "min_elements": 1048576,
     "ratio": 31.31
-   },
-   "equ_histo_image": {
-    "list": "resident_ops",
-    "measured_shape": "2048×2048",
-    "min_elements": 4194304,
-    "ratio": 10.889,
-    "ratio_single": 4.848
    },
    "equ_histo_image_rect": {
     "list": "resident_ops",
@@ -2430,12 +2375,6 @@
     "min_elements": 4194304,
     "ratio": 17.08
    },
-   "illuminate": {
-    "list": "ops",
-    "measured_shape": "2048×2048",
-    "min_elements": 4194304,
-    "ratio": 20.78
-   },
    "img_to_beatcube": {
     "list": "ops",
     "measured_shape": "2048×2048",
@@ -2580,12 +2519,6 @@
     "measured_shape": "2048×2048",
     "min_elements": 4194304,
     "ratio": 6.67
-   },
-   "it_crop_part": {
-    "list": "ops",
-    "measured_shape": "2048×2048",
-    "min_elements": 4194304,
-    "ratio": 17.08
    },
    "it_crop_rectangle1": {
     "list": "ops",
@@ -2769,12 +2702,6 @@
     "min_elements": 4194304,
     "ratio": 14.39
    },
-   "local_max": {
-    "list": "ops",
-    "measured_shape": "2048×2048",
-    "min_elements": 4194304,
-    "ratio": 8.37
-   },
    "local_std": {
     "list": "ops",
     "measured_shape": "2048×2048",
@@ -2786,12 +2713,6 @@
     "measured_shape": "2048×2048",
     "min_elements": 4194304,
     "ratio": 28.04
-   },
-   "local_threshold": {
-    "list": "ops",
-    "measured_shape": "2048×2048",
-    "min_elements": 4194304,
-    "ratio": 8.91
    },
    "log": {
     "list": "ops",
@@ -3067,12 +2988,6 @@
     "min_elements": null,
     "ratio": 11.975,
     "ratio_single": 3.023
-   },
-   "nonmax_suppression_amp": {
-    "list": "ops",
-    "measured_shape": "2048×2048",
-    "min_elements": 4194304,
-    "ratio": 9.22
    },
    "normal_error_map": {
     "list": "ops",

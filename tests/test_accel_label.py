@@ -156,7 +156,10 @@ def test_routes_follow_the_measured_use():
     for op, use in _uses().items():
         if op in gpu_route._PARITY_CPU_ONLY:
             assert gpu_route.route(op, "single") is None, op
-            assert gpu_route.route(op, "pipeline") is None, op
+            if op == "otsu":
+                assert gpu_route.route(op, "pipeline").kind == "accel", op
+            else:
+                assert gpu_route.route(op, "pipeline") is None, op
             continue
         assert gpu_route.route(op, "pipeline").kind == "accel", op
         if use == "single":
@@ -186,7 +189,7 @@ def test_chain_only_accel_is_demoted_when_isolated(gpu_box):
     dec = api.explain_device("auto", stages=("count_obj",), shape=shape)
     assert (dec["device"], dec["reason"]) == ("cpu", "chain_only")
     dec = api.explain_device("auto", stages=("otsu", "count_obj"), shape=shape)
-    assert [s["path"] for s in dec["stages"]] == ["cpu", "cpu"]
+    assert [s["path"] for s in dec["stages"]] == ["accel", "accel"]
     # 隣が CPU だけの段(GPU 経路の無い image -> image の op)なら孤立
     dec = api.explain_device("auto", stages=("gaussian", _cpu_only_image_op(), "threshold", "remove_small",
                                              "blob_count", "gaussian"), shape=shape)

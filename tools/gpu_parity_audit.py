@@ -54,12 +54,16 @@ def _image_cases(np):
     """Return bounded normal, threshold-edge, and 1/2/3-axis probes / 小さな決定的探針。"""
     rng = np.random.default_rng(1205)
     normal = (0.15 + 0.7 * rng.random((8, 9))).astype(np.float64)
-    edge = np.array([[np.nextafter(0.5, 0.0), 0.5, np.nextafter(0.5, 1.0)],
+    boundary = (np.nextafter(0.5, 0.0), np.nextafter(0.5, 1.0), 1.1 - 0.6, 0.5)
+    edge = np.array([[boundary[0], boundary[3], boundary[1]],
                      [1.1 - 0.6, 0.0, 1.0],
                      [0.25, 0.49, 0.51]], dtype=np.float64)
+    uniform = [("threshold-uniform-%d" % i, np.full((9, 9), value, dtype=np.float64))
+               for i, value in enumerate(boundary)]
     return [
         ("normal-f64", normal),
         ("threshold-f64", edge),
+        *uniform,
         ("axis-1-u8", np.array([[0, 127, 128]], dtype=np.uint8)),
         ("axis-2-u16", np.arange(6, dtype=np.uint16).reshape(2, 3)),
         ("axis-3-f64", np.arange(9, dtype=np.float64).reshape(3, 3) / 8.0),
@@ -70,10 +74,12 @@ def _volume_cases(np):
     """Return tiny volumes only; no production-sized allocation is allowed / 3D は小容量だけ。"""
     z, y, x = np.mgrid[0:3, 0:3, 0:3]
     v = (0.2 + 0.1 * x + 0.05 * y + 0.02 * z).astype(np.float64)
+    boundary = (np.nextafter(0.5, 0.0), np.nextafter(0.5, 1.0), 1.1 - 0.6, 0.5)
     edge = np.full((3, 3, 3), 0.4, dtype=np.float64)
-    edge.flat[:4] = (np.nextafter(0.5, 0.0), np.nextafter(0.5, 1.0),
-                     1.1 - 0.6, 0.5)
-    return [("normal-f64", v), ("threshold-f64", edge),
+    edge.flat[:4] = boundary
+    uniform = [("threshold-uniform-%d" % i, np.full((3, 3, 3), value, dtype=np.float64))
+               for i, value in enumerate(boundary)]
+    return [("normal-f64", v), ("threshold-f64", edge), *uniform,
             ("axis-1-u8", (v * 10).astype(np.uint8))]
 
 
