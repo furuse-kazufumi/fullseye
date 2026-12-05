@@ -454,7 +454,7 @@ def _disc_solid_angle_reference(rho, d_axial, radius):
         return d_axial * r / den
 
     value, _ = dblquad(integrand, 0.0, radius, lambda _: 0.0, lambda _: 2.0 * math.pi,
-                       epsabs=1e-12, epsrel=1e-11)
+                       epsabs=1e-12, epsrel=1e-12)
     return float(value)
 
 
@@ -474,6 +474,10 @@ def test_solid_angle_on_axis_is_closed_form_and_deterministic():
     (2.0, 10000.0, 1.0),    # R << d
     (4.0, 0.004, 4.0),      # d / R = 1e-3 at the rim
     (200.0, 1000.0, 12.5),  # ordinary far-field photography
+    (50.0, 100.0, 25.0 / (2.0 * 1.4)),  # f25 F/1.4 LED, 100 mm away and 50 mm off-axis
+    (5.0, 20.0, 5.0),       # near off-axis pupil from the calibration scenario
+    (5.0, 0.01, 5.0),       # near-rim, very small axial distance
+    (6.0, 0.01, 5.0),       # just outside the pupil radius at the same distance
 ])
 def test_solid_angle_off_axis_matches_independent_area_integral(rho, d_axial, radius):
     pytest.importorskip("scipy.integrate")
@@ -511,7 +515,7 @@ def test_off_axis_point_source_renderer_preserves_exact_flux():
     assert abs(actual / (exact * conversion) - 1.0) < 1e-6, (actual, exact * conversion)
 
 
-def test_off_axis_ghost_image_uses_exact_flux_and_power_ratio_is_intensity_invariant():
+def test_off_axis_ghost_image_uses_exact_flux_and_power_ratio_is_intensity_invariant(monkeypatch):
     pytest.importorskip("scipy.integrate")
     f, d_obj, aperture, rho = 5.0, 10.0, 4.0, 4.0
     wl, band_nm, exposure_s, qe = 0.588, 10.0, 1.0, 0.5
@@ -539,7 +543,25 @@ def test_off_axis_ghost_image_uses_exact_flux_and_power_ratio_is_intensity_invar
     g1 = LR.render_ghost_overlay(curved, intensity_W_sr_nm=1.0, **kw)
     g2 = LR.render_ghost_overlay(curved, intensity_W_sr_nm=3.0, **kw)
     assert len(g1["ghosts"]) == len(g2["ghosts"]) > 0
-    assert np.allclose([g["power_ratio"] for g in g1["ghosts"]], [g["power_ratio"] for g in g2["ghosts"]], rtol=0.0, atol=0.0)
+    ratios = [g["power_ratio"] for g in g1["ghosts"]]
+    assert np.allclose(ratios, [g["power_ratio"] for g in g2["ghosts"]], rtol=0.0, atol=0.0)
+    assert np.allclose(ratios, [g["energy_ratio"] * g["reach_fraction"] for g in g1["ghosts"]],
+                       rtol=0.0, atol=0.0)
+
+    # The OP3 fix changes only the source solid angle.  Re-run with the former
+    # axis-only approximation and require the documented ghost ratio to remain
+    # unchanged. / OP3 の修正は光源の立体角だけを変えるため、旧式でも
+    # ゴーストの power_ratio は変わらないことを確かめる。
+    def legacy_solid_angle(rho_, d_axial_, radius_):
+        dist = math.hypot(rho_, d_axial_)
+        base = math.pi * radius_ * radius_ * (d_axial_ / dist) / (dist * dist)
+        angle = math.atan(radius_ / dist)
+        correction = 2.0 * (1.0 - math.cos(angle)) / math.tan(angle) ** 2 if angle > 1e-8 else 1.0
+        return base * correction
+
+    monkeypatch.setattr(LR, "_solid_angle", legacy_solid_angle)
+    legacy = LR.render_ghost_overlay(curved, intensity_W_sr_nm=1.0, **kw)
+    assert np.allclose(ratios, [g["power_ratio"] for g in legacy["ghosts"]], rtol=0.0, atol=0.0)
 
 
 def test_point_source_behind_pupil_is_still_rejected():
