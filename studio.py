@@ -6797,6 +6797,11 @@ def tr(text):
     return STRINGS_I18N.get(text, {}).get(_UI_LANG["code"], text)
 
 
+def _escape_action_ampersands(text):
+    """Keep literal ampersands in QAction labels from becoming Qt mnemonics."""
+    return re.sub(r"(?<!&)&(?!&)", "&&", str(text))
+
+
 #: ヘルプの言語切替に出す順序。``studio_assets/op_help/`` を走査して**実在するものだけ**
 #: を出すので、生成していない言語は勝手に消える(空リンクを出さない)。台湾向け繁体字は
 #: ファイル名を 2 文字にそろえて ``tw``(標準タグ ``zh-TW`` との対応は
@@ -8584,9 +8589,11 @@ def build_window(model=None, start_mode="pipeline"):
 
     # ---- actions (keyboard-first; wired to the closures at the end) ---------- #
     def _act(text, shortcut=None, tip=None):
-        text = tr(text)
+        source_text = text
+        text = _escape_action_ampersands(tr(text))
         tip = tr(tip) if tip else tip                     # P-05: one i18n path for label and hint
         a = QtGui.QAction(text, win)
+        a.setData(source_text)                            # palette search keeps the English source key
         if shortcut:
             a.setShortcut(QtGui.QKeySequence(shortcut))
         if tip:
@@ -8661,7 +8668,7 @@ def build_window(model=None, start_mode="pipeline"):
                              "Open the help of the operator selected in the list, or of the selected stage "
                              "(with nothing selected: all keyboard shortcuts)")
     act_op_help = _act("Operator reference…", "Shift+F1", "Browse every operator with its sorts + HALCON alias")
-    act_samples = _act("Samples & code…", None, "Load a sample pipeline and see its code")
+    act_samples = _act("Samples && code…", None, "Load a sample pipeline and see its code")
     act_about = _act("About Fullseye Studio", None, "About this application")
     # 「?」(AI に聞く、2026-11-30)。中身は下の「AI に聞く」の節(open_ask)。既定のキーは付けない: 新しい既定のキーは、
     # 利用者が前の版で同じキーに割り当てていた命令を、設定の読み込みの時に落とす(studio_keymap._read は、当たった
@@ -8817,7 +8824,7 @@ def build_window(model=None, start_mode="pipeline"):
     m.addAction(act_guide)
     act_first_steps = _act("First steps", None, "Show the three first steps over the image again")
     m.addAction(act_first_steps)
-    act_formats = _act("Files you can open (drag & drop)…", "",
+    act_formats = _act("Files you can open (drag && drop)…", "",
                        "Every file type Studio opens by drag and drop: what opens it, ASCII / binary, needed packages")
     m.addAction(act_formats)
     m.addSeparator()
@@ -9573,10 +9580,14 @@ def build_window(model=None, start_mode="pipeline"):
     strip_body.setVisible(False)
     _sbl = QtWidgets.QVBoxLayout(strip_body); _sbl.setContentsMargins(0, 2, 0, 2)
     strip_which = QtWidgets.QComboBox()
-    strip_which.addItem(tr("knob a"), "a"); strip_which.addItem(tr("knob b"), "b")
+    for _label, _key in (("knob a", "a"), ("knob b", "b")):
+        strip_which.addItem(tr(_label), _key)
+        strip_which.setItemData(strip_which.count() - 1, _label, QtCore.Qt.UserRole + 1)
     strip_which.setToolTip(tr("Which knob to vary around its current value"))
     strip_count = QtWidgets.QComboBox()
-    strip_count.addItem(tr("3 values"), 3); strip_count.addItem(tr("5 values"), 5)
+    for _label, _key in (("3 values", 3), ("5 values", 5)):
+        strip_count.addItem(tr(_label), _key)
+        strip_count.setItemData(strip_count.count() - 1, _label, QtCore.Qt.UserRole + 1)
     strip_count.setToolTip(tr("How many nearby values to try"))
     _ctl = QtWidgets.QHBoxLayout(); _ctl.addWidget(strip_which); _ctl.addWidget(strip_count); _ctl.addStretch(1)
     _sbl.addLayout(_ctl)
@@ -9771,14 +9782,20 @@ def build_window(model=None, start_mode="pipeline"):
     win._first_steps_close = _fs_close
 
     display = QtWidgets.QComboBox()
-    display.addItems(["gray", "region overlay", "shaded relief", "height (color)"]
-                     + [c for c in imgio.COLORMAPS if c != "gray"])
-    display.setToolTip("How to render the 2-D result: gray, region overlay (a region drawn "
-                       "on the source image), a false-colour palette, shaded relief, or height")
+    _display_labels = ["gray", "region overlay", "shaded relief", "height (color)"]
+    _display_labels += [c for c in imgio.COLORMAPS if c != "gray"]
+    for _label in _display_labels:
+        display.addItem(tr(_label), _label)
+        display.setItemData(display.count() - 1, _label, QtCore.Qt.UserRole + 1)
+    display.setToolTip(tr("How to render the 2-D result: gray, region overlay (a region drawn "
+                          "on the source image), a false-colour palette, shaded relief, or height"))
     b_3d = _tbtn("cube", "Rotatable 3-D surface of the result (Ctrl+Alt+3)")
     b_loadb = _tbtn("open", "Load a second frame B for two-frame perception (flow / stereo)")
-    percep_mode = QtWidgets.QComboBox(); percep_mode.addItems(list(PerceptionModel.MODES))
-    percep_mode.setToolTip("Two-frame perception mode")
+    percep_mode = QtWidgets.QComboBox()
+    for _label in PerceptionModel.MODES:
+        percep_mode.addItem(tr(_label), _label)
+        percep_mode.setItemData(percep_mode.count() - 1, _label, QtCore.Qt.UserRole + 1)
+    percep_mode.setToolTip(tr("Two-frame perception mode"))
     b_percep = _tbtn("eye", "Run the selected perception mode on frames A + B", accent=True)
     dlay = QtWidgets.QVBoxLayout()
     drow = QtWidgets.QHBoxLayout()
@@ -9951,9 +9968,11 @@ def build_window(model=None, start_mode="pipeline"):
     ab_mode = QtWidgets.QComboBox()
     for _key, _lbl in (("side", "side by side"), ("swipe", "swipe"), ("blink", "blink"), ("diff", "difference")):
         ab_mode.addItem(tr(_lbl), _key)
+        ab_mode.setItemData(ab_mode.count() - 1, _lbl, QtCore.Qt.UserRole + 1)
     ab_diff = QtWidgets.QComboBox()
     for _key, _lbl in (("absolute", "absolute"), ("signed", "signed"), ("ratio", "ratio")):
         ab_diff.addItem(tr(_lbl), _key)
+        ab_diff.setItemData(ab_diff.count() - 1, _lbl, QtCore.Qt.UserRole + 1)
     ab_swipe = QtWidgets.QSlider(QtCore.Qt.Horizontal)
     ab_swipe.setRange(0, 100); ab_swipe.setValue(50)
     ab_swipe.setToolTip(tr("drag: A on the left of the line, B on the right"))
@@ -11625,20 +11644,20 @@ def build_window(model=None, start_mode="pipeline"):
         if drawable:
             if val.ndim == 2:
                 resolved = _range_for(val)
-                shown = apply_display(val, display.currentText(), base=model.image,
+                shown = apply_display(val, display.currentData(), base=model.image,
                                       draw=state["draw"], vmin=resolved.lo, vmax=resolved.hi)
                 display_info = studio_display.range_info(val, resolved)
                 if (isinstance(shown, np.ndarray) and shown.dtype == np.uint8
                         and shown.shape == val.shape + (3,)
-                        and display.currentText() != "region overlay"):
+                        and display.currentData() != "region overlay"):
                     studio_display.mark_nonfinite(shown, val)
                 warning = ("このモードは表示レンジを使いません"
-                           if display.currentText() == "region overlay" else display_info.warning)
+                           if display.currentData() == "region overlay" else display_info.warning)
                 range_warning.setText(warning)
                 range_warning.setVisible(bool(warning))
                 state["display_range"] = resolved
             else:
-                shown = apply_display(val, display.currentText(), base=model.image,
+                shown = apply_display(val, display.currentData(), base=model.image,
                                       draw=state["draw"])
                 range_warning.hide(); state["display_range"] = None
             qi = _to_qimage(shown, QtGui)
@@ -11682,14 +11701,14 @@ def build_window(model=None, start_mode="pipeline"):
         img = None
         if drawable:
             if val.ndim == 2 and isinstance(rng, studio_display.DisplayRange):
-                img = apply_display(val, display.currentText(), base=(model.image if base is None else base),
+                img = apply_display(val, display.currentData(), base=(model.image if base is None else base),
                                     draw=state["draw"], vmin=rng.lo, vmax=rng.hi)
                 if (isinstance(img, np.ndarray) and img.dtype == np.uint8
                         and img.shape == val.shape + (3,)
-                        and display.currentText() != "region overlay"):
+                        and display.currentData() != "region overlay"):
                     studio_display.mark_nonfinite(img, val)
             else:
-                img = apply_display(val, display.currentText(), base=(model.image if base is None else base),
+                img = apply_display(val, display.currentData(), base=(model.image if base is None else base),
                                     draw=state["draw"], vmin=(rng[0] if rng else None),
                                     vmax=(rng[1] if rng else None))
         else:
@@ -12116,7 +12135,7 @@ def build_window(model=None, start_mode="pipeline"):
             return
         model.input_path = state.get("image_path")
         try:
-            model.pin(display={"mode": display.currentText()})
+            model.pin(display={"mode": display.currentData()})
         except Exception as e:
             report_error("Could not pin", e)
             return
@@ -12149,8 +12168,8 @@ def build_window(model=None, start_mode="pipeline"):
         push_undo(tr("restore %s") % lab)                 # ONE undo entry
         _restore_stages(pin.stage_copies())
         m_ = pin.display.get("mode")
-        if isinstance(m_, str) and display.findText(m_) >= 0 and display.currentText() != m_:
-            display.setCurrentText(m_)
+        if isinstance(m_, str) and display.findData(m_) >= 0 and display.currentData() != m_:
+            display.setCurrentIndex(display.findData(m_))
         flash(tr("%s restored") % lab)
 
     def adopt_b():
@@ -12766,7 +12785,7 @@ def build_window(model=None, start_mode="pipeline"):
             title += " — FALLBACK"
         pm = None
         if isinstance(out, np.ndarray) and out.ndim in (2, 3):
-            qi = _to_qimage(apply_display(out, display.currentText()), QtGui)
+            qi = _to_qimage(apply_display(out, display.currentData()), QtGui)
             pm = QtGui.QPixmap.fromImage(qi) if qi is not None else None
         if pm is not None:
             cur = win._current_gfx
@@ -14905,16 +14924,26 @@ def build_window(model=None, start_mode="pipeline"):
         # actions first, then samples, recent files, then every operator — run by name,
         # keyboard-only. Disabled (context-unavailable) actions are skipped so the palette
         # never offers a command that would silently no-op.
-        items = [("▸ " + studio_panels.plain_text(a.text()).replace("…", "").strip(), a.trigger)
-                 for a in win._actions.values() if a is not act_palette and a.isEnabled()]
-        action_keys = [k for k, a in win._actions.items() if a is not act_palette and a.isEnabled()]
-        items += [("sample: " + nm, (lambda idx=i + 1: load_sample(idx)))
-                  for i, nm in enumerate(recipes.names())]
-        items += [("recent: " + os.path.basename(p), (lambda p=p: _open_recent(p)))
-                  for p in _recent_paths()]
-        items += [("op: " + r["name"], (lambda n=r["name"]: add_op_by_name(n))) for r in all_ops]
+        action_sources = []
+        items = []
+        action_keys = []
+        for _key, _action in win._actions.items():
+            if _action is act_palette or not _action.isEnabled():
+                continue
+            _source = _action.data()
+            if not isinstance(_source, str) or not _source:
+                _source = studio_panels.plain_text(_action.text())
+            action_keys.append(_key)
+            action_sources.append(_source)
+            items.append(("▸ " + studio_panels.plain_text(_action.text()).replace("…", "").strip(),
+                          _action.trigger))
+        items += [(tr("sample: ") + nm, (lambda idx=i + 1: load_sample(idx)))
+                   for i, nm in enumerate(recipes.names())]
+        items += [(tr("recent: ") + os.path.basename(p), (lambda p=p: _open_recent(p)))
+                   for p in _recent_paths()]
+        items += [(tr("op: ") + r["name"], (lambda n=r["name"]: add_op_by_name(n))) for r in all_ops]
         # 台帳の op は「実行窓をその op で開く」(Ctrl+P → 名前 → Enter の 3 手で試せる。2026-10-03)
-        items += [("ledger: " + n, (lambda n=n: win._open_ledger_runner(n))) for n in ledger_op_names()]
+        items += [(tr("ledger: ") + n, (lambda n=n: win._open_ledger_runner(n))) for n in ledger_op_names()]
         labels = [lbl for lbl, _ in items]
         # 検索の別名は現在の登録キーを含め、古いリテラルキーを残さない。
         # Search aliases include the current registry assignment, never a stale literal key.
@@ -14928,12 +14957,12 @@ def build_window(model=None, start_mode="pipeline"):
             except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
                 pass
             return alias
-        hay = [(lbl + " " + _palette_alias(action_keys[i])) if i < len(action_keys) else lbl
-               for i, lbl in enumerate(labels)]
+        hay = [(lbl + " " + action_sources[i] + " " + _palette_alias(action_keys[i]))
+               if i < len(action_keys) else lbl for i, lbl in enumerate(labels)]
         dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("Command palette"))
         tag_dialog(dlg, "editor")
         v = QtWidgets.QVBoxLayout(dlg)
-        ed = QtWidgets.QLineEdit(); ed.setPlaceholderText("type an action or operator…  (Enter to run)")
+        ed = QtWidgets.QLineEdit(); ed.setPlaceholderText(tr("type an action or operator…  (Enter to run)"))
         lst = QtWidgets.QListWidget()
         v.addWidget(ed); v.addWidget(lst)
 
@@ -15951,7 +15980,7 @@ def build_window(model=None, start_mode="pipeline"):
         """A small thumbnail for an iconic variable: image/region shows its raster
         shape, a contour (XLD) shows its polylines. None for control scalars."""
         if isinstance(val, np.ndarray) and val.ndim in (2, 3):
-            qi = _to_qimage(apply_display(val, display.currentText()), QtGui)
+            qi = _to_qimage(apply_display(val, display.currentData()), QtGui)
             if qi is not None:
                 pm = QtGui.QPixmap.fromImage(qi).scaled(
                     _VAR_THUMB, _VAR_THUMB, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
@@ -16021,7 +16050,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             flash("cannot display: %s" % e); return
         if isinstance(val, np.ndarray) and val.ndim in (2, 3):
-            qi = _to_qimage(apply_display(val, display.currentText()), QtGui)
+            qi = _to_qimage(apply_display(val, display.currentData()), QtGui)
             pm = QtGui.QPixmap.fromImage(qi) if qi is not None else None
             if pm is None:
                 flash("cannot render variable"); return
@@ -16482,14 +16511,14 @@ def build_window(model=None, start_mode="pipeline"):
         i = stage_list.currentRow()
         if not (0 <= i < len(model.stages)):
             return []
-        return [("Run to here", lambda: step_to(i)),
-                ("Run from here", lambda: win._program["run_from"](i + 1)),
-                ("Continue (to breakpoint / end)", lambda: win._program["continue"]()),
+        return [(tr("Run to here"), lambda: step_to(i)),
+                (tr("Run from here"), lambda: win._program["run_from"](i + 1)),
+                (tr("Continue (to breakpoint / end)"), lambda: win._program["continue"]()),
                 ("---", None),
                 (tr("Bypass stage (on/off)"), toggle_bypass_ui),
-                ("Remove stage", remove),
-                ("Move up", lambda: move(-1)),
-                ("Move down", lambda: move(1))]
+                (tr("Remove stage"), remove),
+                (tr("Move stage up"), lambda: move(-1)),
+                (tr("Move stage down"), lambda: move(1))]
 
     def inspect_variable_popup():
         # right-click "show me the contents" (user spec 2026-08-30): a self-contained
@@ -16533,12 +16562,12 @@ def build_window(model=None, start_mode="pipeline"):
     def _var_ctx():
         if var_list.currentItem() is None:
             return []
-        return [("Inspect in popup…", inspect_variable_popup),
+        return [(tr("Inspect in popup…"), inspect_variable_popup),
                 ("---", None),
-                ("Display → current window", lambda: display_variable("current")),
-                ("Display → new window", lambda: display_variable("new")),
+                (tr("Display → current window"), lambda: display_variable("current")),
+                (tr("Display → new window"), lambda: display_variable("new")),
                 ("---", None),
-                ("Inspect (panel)", show_variable_inspection)]
+                (tr("Inspect (panel)"), show_variable_inspection)]
 
     def _problems_ctx():
         got = _ask_problem_row(problems_list.currentItem())
@@ -17099,19 +17128,20 @@ def build_window(model=None, start_mode="pipeline"):
     win._display_actions = {}
 
     def _set_display_mode(mode):
-        i = display.findText(mode)
+        i = display.findData(mode)
         if i >= 0:
             display.setCurrentIndex(i)             # fires currentIndexChanged -> show_result
 
-    for _mode in [display.itemText(i) for i in range(display.count())]:
-        _a = QtGui.QAction(_mode, win); _a.setCheckable(True); _disp_group.addAction(_a)
+    for _i in range(display.count()):
+        _mode = display.itemData(_i)
+        _a = QtGui.QAction(display.itemText(_i), win); _a.setCheckable(True); _disp_group.addAction(_a)
         disp_menu.addAction(_a); win._display_actions[_mode] = _a
         _a.triggered.connect(lambda _=False, mo=_mode: _set_display_mode(mo))
 
-    def _sync_display_menu(text=None):
-        a = win._display_actions.get(text if text is not None else display.currentText())
+    def _sync_display_menu(_index=None):
+        a = win._display_actions.get(display.currentData())
         a and a.setChecked(True)
-    display.currentTextChanged.connect(_sync_display_menu)
+    display.currentIndexChanged.connect(_sync_display_menu)
     _sync_display_menu()
     menu_view.addSeparator(); menu_view.addAction(act_3d)
     win._display_menu = disp_menu
@@ -17266,7 +17296,7 @@ def build_window(model=None, start_mode="pipeline"):
                 shown = apply_display(val, "region overlay", base=model.image,
                                       draw=state["draw"])
             else:
-                shown = apply_display(val, display.currentText(), base=model.image,
+                shown = apply_display(val, display.currentData(), base=model.image,
                                       draw=state["draw"])
             ok = False
             if isinstance(shown, np.ndarray) and shown.ndim in (2, 3):
@@ -18178,7 +18208,7 @@ def build_window(model=None, start_mode="pipeline"):
         easy to miss, leaving the user with a stale image and no explanation."""
         if not _run_gate():
             return
-        mode = percep_mode.currentText()
+        mode = percep_mode.currentData()
         try:
             rgb = pmodel.view(mode, model.image)
         except Exception as e:                                # missing/mismatched frame B, etc.
@@ -18804,6 +18834,8 @@ def build_window(model=None, start_mode="pipeline"):
         return out
     win.rescue_unsaved = _rescue_unsaved
     win._perception = {"model": pmodel, "mode": percep_mode, "run": run_perception}
+    win._display_combo = display
+    win._ab_controls = {"mode": ab_mode, "difference": ab_diff}
     win._flash = flash
     win._state = state                                   # for tests / headless driving
     win._knob_sliders = (sa, sb)
@@ -19299,6 +19331,13 @@ def build_window(model=None, start_mode="pipeline"):
         """tr() で組み立てた(ラベル表に載らない)文を、いまの言語で作り直す。コンボの先頭項目・段の欄・
         問題欄・つまみの名前と説明・空のコード欄のコメント。"""
         try:
+            for _combo in (strip_which, strip_count, ab_mode, ab_diff, display, percep_mode):
+                for _i in range(_combo.count()):
+                    _label = _combo.itemData(_i, QtCore.Qt.UserRole + 1)
+                    if isinstance(_label, str):
+                        _combo.setItemText(_i, tr(_label))
+            for _key, _action in getattr(win, "_display_actions", {}).items():
+                _action.setText(tr(_key))
             samples.setItemText(0, tr("— load a sample —"))
             cat.setItemText(0, tr("all categories"))
             _pj = getattr(win, "_project", None)

@@ -207,6 +207,7 @@ PENDING_ROWS -= 3    # 2026-12-06 UX L1b: save/open labels and failure titles mo
 PENDING_ROWS -= 1    # 2026-12-06 UX L1b: pipeline-open title completed its six-language row
 PENDING_ROWS -= 2    # 2026-12-06 UX L1b: duplicate save/open rows removed after loader validation
 PENDING_ROWS -= 1    # 2026-12-06 UX L1c: Open image now has six-language translations in strings
+PENDING_ROWS += 17   # 2026-12-05 UX-S8: Studio の右クリック・パレット・表示モードの日本語専用行（既存の Samples 行の鍵を更新）
 
 
 # --------------------------------------------------------------------------- #

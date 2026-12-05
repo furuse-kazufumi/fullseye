@@ -328,7 +328,7 @@ COMMANDS = (
     _c("project_open", "Open folder…", _W),
     _c("project_new", "New project…", _W),
     _c("project_panel", "Project", _W, "Ctrl+Shift+J"),
-    _c("samples", "Samples & code…", _W),
+    _c("samples", "Samples && code…", _W),
     _c("save_result", "Save result…", _W, "Ctrl+S"),
     _c("save_view", "Save view as shown…", _W),
     _c("copy_result", "Copy result image", _W),
