@@ -96,10 +96,17 @@ def _float(v, name, lo=None, hi=None):
 
 
 def _scale_of(dtype) -> float:
-    """Divisor that maps an integer frame to ``[0, 1]`` (1.0 for floats)."""
+    """Return the divisor for an accepted frame dtype.
+
+    The streaming contract accepts ``uint8``, ``uint16``, bool, and finite
+    float frames.  Wider unsigned integers are refused because temporal
+    integer differences must be computed in a signed type without overflow.
+    """
     dt = np.dtype(dtype)
-    if dt.kind == "u":
+    if dt in (np.dtype(np.uint8), np.dtype(np.uint16)):
         return float(np.iinfo(dt).max)
+    if dt.kind == "u":
+        raise ValueError("unsupported frame dtype %s (use uint8/uint16/float/bool; wider unsigned integers are not safe)" % dt)
     if dt.kind == "i":
         raise ValueError("unsupported frame dtype %s (signed integers are not accepted; use uint8/uint16/float/bool)" % dt)
     if dt.kind == "f":
@@ -119,6 +126,8 @@ def _frame(frame) -> np.ndarray:
     _scale_of(a.dtype)
     if a.dtype.kind == "f" and not np.all(np.isfinite(a)):
         raise ValueError("frame contains non-finite samples (NaN/Inf)")
+    if a.dtype.kind == "f" and (np.any(a < 0.0) or np.any(a > 1.0)):
+        raise ValueError("float frame samples must be in [0, 1]")
     return a
 
 
@@ -126,7 +135,10 @@ def _to01(a: np.ndarray) -> np.ndarray:
     """Frame (any accepted dtype) → float64 in the library contract."""
     s = _scale_of(a.dtype)
     if a.dtype.kind == "f":
-        return np.clip(a.astype(np.float64, copy=False), 0.0, 1.0)
+        out = a.astype(np.float64, copy=False)
+        if not np.all(np.isfinite(out)) or np.any(out < 0.0) or np.any(out > 1.0):
+            raise ValueError("float frame samples must be finite and in [0, 1]")
+        return out
     return a.astype(np.float64) / s
 
 
@@ -350,7 +362,9 @@ class FrameDifference(StatefulOp):
         if self.prev is None:
             out = np.zeros(raw.shape, np.float64)
         elif raw.dtype.kind in "ui":
-            wide = np.int64 if raw.dtype.itemsize >= 4 else np.int32
+            # _scale_of limits unsigned frames to uint8/uint16; int64 keeps
+            # this subtraction signed and comfortably within range.
+            wide = np.int64
             out = np.abs(raw.astype(wide) - self.prev.astype(wide)) / _scale_of(raw.dtype)
         else:
             out = np.abs(_to01(raw) - _to01(self.prev))

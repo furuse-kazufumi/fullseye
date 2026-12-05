@@ -2997,8 +2997,8 @@ Dieses Repository hält das *Warum* in **Kommentaren im Quellcode** fest. Die mi
 
 ## `tests/test_dsp.py`
 
-- **L341** — ★Das Maximum ist die Harmonische: period / (1/f_max_bin) landet nahe einer ganzen Zahl
-- **L371** _(ja)_ — ★どれも閉形式の真値を持つので、「動いた」でなく「理論値と合う」で検査する。 --------------------------------------------------------------------------- #
+- **L351** — ★Das Maximum ist die Harmonische: period / (1/f_max_bin) landet nahe einer ganzen Zahl
+- **L381** _(ja)_ — ★どれも閉形式の真値を持つので、「動いた」でなく「理論値と合う」で検査する。 --------------------------------------------------------------------------- #
 
 ## `tests/test_dualxray.py`
 
@@ -3498,7 +3498,7 @@ Dieses Repository hält das *Warum* in **Kommentaren im Quellcode** fest. Die mi
 
 ## `tests/test_videostream.py`
 
-- **L319** — ★Collins (VSAM 2000): **beide beziehen sich auf den aktuellen Frame**. Bis 2026-09-05 erwartete dieser Test das aufeinanderfolgende Paar |f[t-1]-f[t-2]| und zementierte damit einen Implementierungsfehler als Spezifikation (stets komplett null fuer ein gleichfoermig mit konstanter Geschwindigkeit bewegtes Objekt -- der Regressionstest unten).
+- **L331** — ★Collins (VSAM 2000): **beide beziehen sich auf den aktuellen Frame**. Bis 2026-09-05 erwartete dieser Test das aufeinanderfolgende Paar |f[t-1]-f[t-2]| und zementierte damit einen Implementierungsfehler als Spezifikation (stets komplett null fuer ein gleichfoermig mit konstanter Geschwindigkeit bewegtes Objekt -- der Regressionstest unten).
 
 ## `tests/test_volops.py`
 

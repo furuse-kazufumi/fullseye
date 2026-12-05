@@ -181,6 +181,13 @@ def test_gif_timing_respects_fps(tmp_path):
     assert all(abs(d - 200) <= 40 for d in present)
 
 
+def test_write_video_rejects_nonfinite_or_nonpositive_fps(tmp_path):
+    frames = _frames(t=2)
+    for fps in (float("inf"), float("nan"), 0, -1):
+        with pytest.raises(ValueError, match="fps"):
+            video.write_video(str(tmp_path / ("bad_%s.gif" % str(fps))), frames, fps=fps)
+
+
 def test_accepts_pathlib(tmp_path):
     p = tmp_path / "pth.gif"                           # a pathlib.Path, not a str
     video.write_video(p, _frames(t=3), fps=10)

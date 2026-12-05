@@ -2997,8 +2997,8 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `tests/test_dsp.py`
 
-- **L341** — ★The maximum is the harmonic: period / (1/f_max_bin) lands near an integer
-- **L371** _(ja)_ — ★どれも閉形式の真値を持つので、「動いた」でなく「理論値と合う」で検査する。 --------------------------------------------------------------------------- #
+- **L351** — ★The maximum is the harmonic: period / (1/f_max_bin) lands near an integer
+- **L381** _(ja)_ — ★どれも閉形式の真値を持つので、「動いた」でなく「理論値と合う」で検査する。 --------------------------------------------------------------------------- #
 
 ## `tests/test_dualxray.py`
 
@@ -3498,7 +3498,7 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `tests/test_videostream.py`
 
-- **L319** — ★Collins (VSAM 2000): **both are relative to the current frame**. Until 2026-09-05 this test expected the consecutive pair |f[t-1]-f[t-2]|, freezing an implementation bug as the spec (always all-zero for a uniform object moving at constant velocity -- the regression test below).
+- **L331** — ★Collins (VSAM 2000): **both are relative to the current frame**. Until 2026-09-05 this test expected the consecutive pair |f[t-1]-f[t-2]|, freezing an implementation bug as the spec (always all-zero for a uniform object moving at constant velocity -- the regression test below).
 
 ## `tests/test_volops.py`
 

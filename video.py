@@ -507,12 +507,20 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
     Raises ``RuntimeError`` if imageio is unavailable and ``ValueError`` for an
     empty sequence.
     """
+    if isinstance(fps, (bool, np.bool_)):
+        raise ValueError("fps must be a finite positive number, got %r" % (fps,))
+    try:
+        fps = float(fps)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("fps must be a finite positive number, got %r" % (fps,)) from None
+    if not np.isfinite(fps) or fps <= 0.0:
+        raise ValueError("fps must be a finite positive number, got %r" % (fps,))
     path = os.fspath(path)
     imageio = _imageio()
     if imageio is None:
         raise RuntimeError("write_video needs imageio (with imageio-ffmpeg for mp4)")
     if path.lower().endswith(_VIDEO_EXTS):
-        writer = imageio.get_writer(path, fps=float(fps), macro_block_size=1)
+        writer = imageio.get_writer(path, fps=fps, macro_block_size=1)
         n_written = 0
         try:
             for frame in frames:
@@ -538,7 +546,7 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
         # works but is deprecated in imageio 2.28+. Convert explicitly. Pillow is
         # driven directly (not via imageio.mimsave) so the duplicate-frame merge
         # can be switched off — imageio forwards no keyword that does it.
-        duration_ms = 1000.0 / float(fps)
+        duration_ms = 1000.0 / fps
         try:
             _write_gif_all_frames(path, seq, duration_ms)
         except ImportError:                          # no Pillow: imageio's own path

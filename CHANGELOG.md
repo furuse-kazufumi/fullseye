@@ -10,6 +10,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `events` は画素格子の異なるフレームを補間せず、`ValueError` で拒否します。
 - `video` はデコードした NaN / ±inf を読み込み時に拒否します。imageio・cv2・深度保持 PNG の共通経路で同じ検査を行います。
 - `measuring1d` は長さ 0 の測定弧と非正の測定間隔を `ValueError` で拒否します。
+- `videostream`・`dsp`・`video` は、範囲外の float フレーム、未対応の整数 dtype、小数の WAV レート、非有限または非正の fps を拒否します。
 
 ## 1.2.2 — 2026-12-05
 
