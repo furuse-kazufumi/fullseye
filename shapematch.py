@@ -14,6 +14,24 @@ import numpy as np
 from scipy import ndimage
 
 
+def _check_max_matches(value, op):
+    """Validate a public positive match-count limit and return it as ``int``."""
+    try:
+        n = int(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(
+            "%s: max_matches must be a positive integer; HALCON NumMatches=0 "
+            "(all matches) is not supported — pass a large number instead" % op
+        ) from None
+    if n != value or n < 1:
+        raise ValueError(
+            "%s: max_matches must be a positive integer; HALCON NumMatches=0 "
+            "(all matches) is not supported — pass a large number instead, got %r"
+            % (op, value)
+        )
+    return n
+
+
 def _grad_field(img):
     gx = ndimage.sobel(img, axis=1)
     gy = ndimage.sobel(img, axis=0)
@@ -267,6 +285,9 @@ def find_shape_model(model, image, min_score: float = 0.5, step: int = 2,
         閉形式は (-34.641,-20.000))。row が下向き・col が右向きの画面座標では
         これは **反時計回り**。したがって「上が 0°・時計回りが正」の作図規約で
         そのまま描くと **鏡像になる**。時計回り規約に直すには符号を反転すること。
+
+    Returns a score in ``[0, 1]``; when no position can be searched, the score is
+    ``0.0`` while ``row``/``col`` remain ``-1`` and ``found`` is ``False``.
     """
     img = np.asarray(image, dtype=np.float64)
 
@@ -285,6 +306,8 @@ def find_shape_model(model, image, min_score: float = 0.5, step: int = 2,
 
     if num_levels == 0 or model.get("template") is None:
         sc, r, c = _scan_flat(model, _grad_field(img), step)
+        if r < 0:
+            sc = 0.0
         return {"row": r, "col": c, "column": c, "angle": 0.0,
                 "score": sc, "found": sc >= min_score, "levels": 1}
 
@@ -628,7 +651,11 @@ def find_shape_models(model, image, min_score=0.5, step=2, max_matches=10,
 
     ``device="cuda"`` で **スコアマップを GPU の conv2d で作り**、NMS は CPU で
     行う(GPU が使えない条件では静かに CPU の粗密探索へ戻る)。
+
+    ``max_matches`` は 1 以上の整数。HALCON の NumMatches=0(全件)には対応せず、
+    全件が欲しい時は大きな数を渡す。
     """
+    max_matches = _check_max_matches(max_matches, "find_shape_models")
     gpu = _find_shape_models_gpu(model, image, min_score, max_matches,
                                  min_distance, device)
     if gpu is not None:
@@ -693,11 +720,11 @@ def find_shape_models(model, image, min_score=0.5, step=2, max_matches=10,
         if any(abs(r - rr) <= min_distance and abs(c - cc) <= min_distance
                for rr, cc in taken):
             continue
+        if len(matches) >= max_matches:
+            break
         taken.append((r, c))
         matches.append({"row": int(r), "column": int(c), "col": int(c),
                         "score": float(s)})
-        if len(matches) >= int(max_matches):
-            break
     return {"matches": matches, "num": len(matches), "levels": len(models)}
 
 
@@ -738,7 +765,12 @@ def find_ncc_models(model, image, min_score=0.5, max_matches=10, min_distance=5)
 
 def find_scaled_shape_models(model, image, scales=(0.8, 1.0, 1.25), min_score=0.5,
                              max_matches=10, step=2):
-    """スケール探索つき複数インスタンス検出(find_scaled_shape_models)。"""
+    """スケール探索つき複数インスタンス検出(find_scaled_shape_models)。
+
+    ``max_matches`` は 1 以上の整数。HALCON の NumMatches=0(全件)には対応せず、
+    全件が欲しい時は大きな数を渡す。見つからない時の ``score`` は ``0.0``。
+    """
+    max_matches = _check_max_matches(max_matches, "find_scaled_shape_models")
     # **scale は最良スコアで選ぶ。件数では選ばない。**
     # 以前は res["num"] > best["num"] で選んでいたので、合っていない scale が
     # 偽陽性を 1 件多く出しただけで勝ってしまった(実測: 真の scale 1.0 に対し
@@ -755,6 +787,8 @@ def find_scaled_shape_models(model, image, scales=(0.8, 1.0, 1.25), min_score=0.
         top = max((m["score"] for m in res["matches"]), default=-1.0)
         if top > best["score"]:
             best = {**res, "scale": s, "score": top}
+    if best["num"] == 0:
+        best["score"] = 0.0
     return best
 
 
@@ -881,6 +915,7 @@ def find_aniso_shape_models(model, image, min_score=0.5, max_matches=10,
     嘘をついていた)。scale ごとに zoom したモデルで検出し、最良スコアの
     scale を採る。
     """
+    max_matches = _check_max_matches(max_matches, "find_aniso_shape_models")
     best = {"matches": [], "num": 0, "scale_row": 1.0, "scale_col": 1.0,
             "score": -1.0}
     for sr in scale_r:
@@ -892,6 +927,8 @@ def find_aniso_shape_models(model, image, min_score=0.5, max_matches=10,
             top = max((m["score"] for m in res["matches"]), default=-1.0)
             if top > best["score"]:
                 best = {**res, "scale_row": sr, "scale_col": sc, "score": top}
+    if best["num"] == 0:
+        best["score"] = 0.0
     return best
 
 
@@ -947,6 +984,7 @@ def find_local_deformable_model(model, image, min_score=0.5):
     HALCON 対応の数え方では「部分対応」で、対応済みには数えない(``halcon_coverage.PARTIAL``)。
 
     [Partial HALCON analogue] Rigid match plus optical flow; no jointly optimised deformation model.
+    When no rigid position is found, the returned ``score`` is ``0.0``.
     """
     rigid = find_shape_model(model["edge"], image, min_score)
     from filters_flow import optical_flow_mg
@@ -958,8 +996,11 @@ def find_local_deformable_model(model, image, min_score=0.5):
     r0 = max(0, min(r0, image.shape[0] - H)); c0 = max(0, min(c0, image.shape[1] - W))
     patch = np.asarray(image, float)[r0:r0 + H, c0:c0 + W]
     flow = optical_flow_mg(t, patch, iterations=100)
+    score = float(rigid.get("score", 0.0))
+    if score < 0.0:
+        score = 0.0
     return {"row": rigid.get("row"), "column": int(col), "col": int(col),
-            "score": rigid.get("score", 0.0), "deformation": flow}
+            "score": score, "deformation": flow}
 
 
 def create_planar_uncalib_deformable_model(template, min_grad=0.1):
