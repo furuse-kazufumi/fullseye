@@ -1,5 +1,6 @@
 """Studio slice 8: deterministic folder batch application."""
 import csv
+import ctypes
 import os
 from pathlib import Path
 import subprocess
@@ -190,8 +191,101 @@ def test_fail_closed_validation_and_summary(tmp_path):
         batch.BatchPlan(files, files[0], folder=root)
     with pytest.raises(ValueError, match="unknown"):
         batch.BatchPlan(files, tmp_path / "out", "mystery", folder=root)
+    plan = batch.BatchPlan(files, root / "results", folder=root)
+    assert plan.summary() == "対象 1 画像、出力先 results/、同名: 上書きしない"
     with pytest.raises(ValueError, match="output folder is inside the selected input set"):
-        batch.BatchPlan(files, root / "results", folder=root)
+        batch.BatchPlan(files, root, "overwrite", folder=root)
+    with pytest.raises(ValueError, match="output folder is inside the selected input set"):
+        batch.BatchPlan(files, root.parent, "overwrite", folder=root)
+
+
+def test_default_results_folder_runs_once_and_second_recursive_pass_is_rejected(tmp_path):
+    root = tmp_path / "inputs"; (root / "sub").mkdir(parents=True)
+    source = root / "a.png"; nested = root / "sub" / "b.png"
+    imgio.save(str(source), np.zeros((2, 2), np.uint8))
+    imgio.save(str(nested), np.ones((2, 2), np.uint8))
+    files = batch.list_inputs(root, recursive=True)
+    plan = batch.BatchPlan(files, root / "results", "overwrite", folder=root)
+    result = batch.run_batch(
+        plan, lambda path: {"final_image": np.full((2, 2), 7, np.uint8)},
+        should_stop=lambda: False, on_progress=lambda *_: None)
+    assert result.done == 2
+    assert (root / "results" / "a.png").is_file()
+    assert (root / "results" / "sub" / "b.png").is_file()
+    second_pass = batch.list_inputs(root, recursive=True)
+    assert len(second_pass) == 4
+    with pytest.raises(ValueError, match="output folder is inside the selected input set"):
+        batch.BatchPlan(second_pass, root / "results", "overwrite", folder=root)
+
+
+def test_folder_none_allows_sibling_output(tmp_path):
+    source = tmp_path / "batch-input.png"
+    source.write_bytes(b"input")
+    plan = batch.BatchPlan([source], tmp_path / "batch-output", "skip")
+    assert plan.out_dir == (tmp_path / "batch-output").absolute()
+
+
+def test_output_alias_to_input_is_rejected_without_overwrite(tmp_path):
+    data = tmp_path / "data"; input_dir = data / "My Input Images"
+    input_dir.mkdir(parents=True)
+    source = input_dir / "a.png"; source.write_bytes(b"KEEP INPUT")
+    alias = tmp_path / "alias"
+    if not _directory_link(alias, data):
+        pytest.skip("cannot create a directory symlink or junction")
+    with pytest.raises(ValueError, match="output folder is inside the selected input set"):
+        batch.BatchPlan([source], alias / "My Input Images", "overwrite", folder=input_dir)
+    assert source.read_bytes() == b"KEEP INPUT"
+
+
+def test_short_name_alias_to_input_is_rejected_without_overwrite(tmp_path):
+    if os.name != "nt":
+        pytest.skip("8.3 short names are Windows-specific")
+    input_dir = tmp_path / "My Input Images"; input_dir.mkdir()
+    source = input_dir / "a.png"; source.write_bytes(b"KEEP INPUT")
+    get_short = ctypes.windll.kernel32.GetShortPathNameW
+    get_short.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32]
+    get_short.restype = ctypes.c_uint32
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = get_short(str(input_dir), buffer, len(buffer))
+    if not length or length >= len(buffer):
+        pytest.skip("volume does not provide an 8.3 short path")
+    short_dir = Path(buffer.value)
+    with pytest.raises(ValueError, match="output folder is inside the selected input set"):
+        batch.BatchPlan([source], short_dir, "overwrite", folder=input_dir)
+    assert source.read_bytes() == b"KEEP INPUT"
+
+
+def test_samefile_guard_checks_all_inputs_before_writing(tmp_path, monkeypatch):
+    root = tmp_path / "inputs"; (root / "sub").mkdir(parents=True)
+    first = root / "a.png"; second = root / "sub" / "a.png"
+    first.write_bytes(b"FIRST"); second.write_bytes(b"KEEP SECOND")
+    alias = root / "alias"
+    if not _directory_link(alias, root):
+        pytest.skip("cannot create a directory symlink or junction")
+    monkeypatch.setattr(batch, "_path_is_within", lambda _path, _root: False)
+    plan = batch.BatchPlan([first, second], alias / "sub", "overwrite", folder=root)
+    result = batch.run_batch(
+        plan, lambda _path: {"final_image": np.full((2, 2), 9, np.uint8)},
+        should_stop=lambda: False, on_progress=lambda *_: None)
+    assert result.statuses[first.resolve()] == "failed"
+    assert "same file as an input file" in result.failed[0][1]
+    assert second.read_bytes() == b"KEEP SECOND"
+
+
+def test_output_ancestor_alias_to_distinct_storage_is_allowed(tmp_path):
+    root = tmp_path / "inputs"; root.mkdir()
+    source = root / "a.png"; imgio.save(str(source), np.zeros((2, 2), np.uint8))
+    storage = tmp_path / "storage"; storage.mkdir()
+    alias = tmp_path / "linked-storage"
+    if not _directory_link(alias, storage):
+        pytest.skip("cannot create a directory symlink or junction")
+    plan = batch.BatchPlan([source], alias / "results", "overwrite", folder=root)
+    result = batch.run_batch(
+        plan, lambda _path: {"final_image": np.full((2, 2), 4, np.uint8)},
+        should_stop=lambda: False, on_progress=lambda *_: None)
+    assert result.done == 1
+    assert (storage / "results" / "a.png").is_file()
+    assert source.read_bytes() != (storage / "results" / "a.png").read_bytes()
 
 
 def test_dialog_plan_and_worker_submission_use_one_generation(tmp_path, monkeypatch):
@@ -204,11 +298,18 @@ def test_dialog_plan_and_worker_submission_use_one_generation(tmp_path, monkeypa
     win, model = studio.build_window()
     win._actions["batch_apply"].trigger(); app.processEvents()
     fields = win._batch_dialog_fields
-    fields["folder"].setText(str(root)); fields["output"].setText(str(tmp_path / "out"))
+    original = {path: path.read_bytes() for path in files}
+    fields["folder"].setText(str(root)); fields["output"].clear()
     fields["patterns"].setText("part_*.png")
     plan = win._batch_plan_from_dialog()
     assert plan.files == files
     assert plan.policy == "skip"
+    assert plan.out_dir == (root / "results").absolute()
+    assert plan.summary() == "対象 2 画像、出力先 results/、同名: 上書きしない"
+    direct = batch.run_batch(
+        plan, lambda _path: {"final_image": np.full((2, 2), 3, np.uint8)},
+        should_stop=lambda: False, on_progress=lambda *_: None)
+    assert direct.done == 2
     before = win._run_controller.generation
     generation = win._start_batch_async(plan)
     assert generation == before + 1
@@ -218,4 +319,7 @@ def test_dialog_plan_and_worker_submission_use_one_generation(tmp_path, monkeypa
     model.add_stage("invert", 0.5, 0.5)
     assert win._run_snapshots[generation]["stages"] == frozen
     win.quiesce()
+    assert len(original) == 2
+    assert all(path.read_bytes() == data for path, data in original.items())
+    assert all((root / "results" / path.name).is_file() for path in files)
     win.close_guard = lambda: True; win.close(); app.processEvents()

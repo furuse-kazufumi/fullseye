@@ -5,6 +5,7 @@
 * 窓(offscreen): 入口の数・空の状態・開く先・右クリック・保存の初期位置・復元・日本語 UI
 """
 import builtins
+import errno
 import json
 import os
 import re
@@ -15,6 +16,7 @@ import time
 import pytest
 
 import studio
+import defs_io
 import studio_project as sp
 
 _CJK = re.compile("[぀-ヿ一-鿿]")
@@ -445,6 +447,27 @@ def test_new_pipeline_goes_to_pipelines_and_folder_is_made_after_asking(win, tmp
     assert os.path.exists(root + "/pipelines/mine.json")
     assert json.load(open(root + "/pipelines/mine.json", encoding="utf-8"))["stages"] == []
     assert sp.classify_file(root + "/pipelines/mine.json") == "pipeline"
+
+
+def test_new_pipeline_falls_back_when_hard_links_are_unavailable(win, tmp_path, monkeypatch):
+    root = str(tmp_path / "exfat-like-project"); os.makedirs(root)
+    pj = win._project
+    pj["open_dir"](root)
+    pj["hooks"]["confirm"] = lambda _title, _message: True
+    pj["hooks"]["ask_text"] = lambda _title, _label, _default: "fallback"
+
+    def no_hard_links(_source, _target):
+        raise OSError(errno.EPERM, "hard links are unavailable")
+
+    monkeypatch.setattr(defs_io.os, "link", no_hard_links)
+    dest = pj["new_pipeline"]()
+    target = os.path.join(root, "pipelines", "fallback.json")
+    assert dest == target or os.path.exists(target)
+    with open(target, encoding="utf-8") as handle:
+        assert json.load(handle)["stages"] == []
+    leftovers = [name for name in os.listdir(os.path.dirname(target))
+                 if name.startswith(".fullseye-create-")]
+    assert len(leftovers) == 0
 
 
 def test_new_pipeline_write_failure_removes_the_temporary_file_and_allows_retry(win, tmp_path, monkeypatch):

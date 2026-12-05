@@ -31,6 +31,7 @@ import importlib
 import json
 import math
 import os
+import shutil
 import tempfile
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -258,6 +259,9 @@ def _reject_linked_path(path: str | os.PathLike, root: str | os.PathLike) -> Non
         if stat is not None and (os.path.islink(current)
                                  or bool(getattr(stat, "st_file_attributes", 0) & 0x400)):
             raise ValueError("refusing to write through a symbolic link or reparse point: %s" % current)
+        # Stop at the textual output root even when it does not exist yet.  Its
+        # ancestors are user-selected infrastructure (for example OneDrive or
+        # /var); links below the root remain rejected on the way down.
         if os.path.normcase(current) == root_key:
             return
         parent = os.path.dirname(current)
@@ -267,12 +271,15 @@ def _reject_linked_path(path: str | os.PathLike, root: str | os.PathLike) -> Non
 
 
 def _atomic_create(path: str | os.PathLike, writer: Callable[[str], object], *, suffix: str | None = None):
-    """Create a new file atomically without ever overwriting an existing path.
+    """Create a new file without ever overwriting an existing path.
 
     The writer fills a same-directory temporary file, which is flushed and fsynced
-    before an atomic hard-link commit.  ``os.link`` gives the commit create-only
-    semantics even when another process wins the destination race.  Any failure
-    removes only the temporary file; the destination is never left partial.
+    before an atomic hard-link commit.  If the filesystem does not support hard
+    links, an ``O_EXCL`` destination is created and filled without overwriting a
+    competing file.  Any failure removes the temporary file and, when this helper
+    created the destination, removes that incomplete destination as well.  A power
+    loss during the fallback copy can still leave a partial file on filesystems
+    without atomic hard-link creation.
 
     新規作成専用の原子的な書込み。宛先が存在する場合も競合した場合も上書きせず、
     書込み・同期の失敗では一時ファイルだけを削除する。
@@ -291,7 +298,34 @@ def _atomic_create(path: str | os.PathLike, writer: Callable[[str], object], *, 
             handle.flush()
             os.fsync(handle.fileno())
         # A hard-link is an atomic create-only commit: it fails if target appeared.
-        os.link(temporary, target)
+        try:
+            os.link(temporary, target)
+        except FileExistsError:
+            raise
+        except OSError:
+            # FAT/exFAT and some network filesystems do not implement hard links.
+            # O_EXCL retains the no-overwrite race protection for their fallback.
+            flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0)
+            destination_fd = os.open(target, flags, 0o666)
+            destination_created = True
+            try:
+                with open(temporary, "rb") as source, os.fdopen(destination_fd, "wb") as destination:
+                    destination_fd = None
+                    shutil.copyfileobj(source, destination)
+                    destination.flush()
+                    os.fsync(destination.fileno())
+            except BaseException:
+                if destination_fd is not None:
+                    try:
+                        os.close(destination_fd)
+                    except OSError:
+                        pass
+                if destination_created:
+                    try:
+                        os.unlink(target)
+                    except OSError:
+                        pass
+                raise
         os.unlink(temporary)
     except BaseException:
         try:

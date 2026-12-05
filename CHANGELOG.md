@@ -13,7 +13,7 @@ Studio round-trip tolerances now reject non-finite values instead of accepting m
 Studio now detects external edits even when size and mtime are restored, so normal saves do not silently overwrite them.
 JSON save paths escape lone surrogates while XML returns a reasoned failure; this also updates `parambundle.save_params` and `defs_io.write_json_atomic`.
 
-Studio の深い JSON、失敗途中の新規パイプライン作成、リンクを経由するバッチ出力、入力配下の出力先を安全に扱うようにしました。
+Studio の深い JSON と、失敗途中の新規パイプライン作成を安全に扱うようにしました。バッチは 1.2.2 と同じく入力フォルダ配下の既定の `results` に出力でき、入力画像が出力先の下にある時だけ断ります。リンク・junction・8.3 短縮名を通る出力先も実体で検査して入力を上書きせず、新規パイプラインは hard link を使えない FAT・exFAT でも既存ファイルを上書きせずに作成します。
 Studio の大きな JSON は全体の構文とトップレベルの印を確認し、同じ実体のパラメータ別名を二重登録せず、バッチの画像と要約は同じリンク拒否規則で保存します。
 
 ## 1.2.2 — 2026-12-05
