@@ -21,6 +21,8 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 本ページには展示 30 本だけを載せています。そのほかの展示 287 本は[おまけページ](more.md)にあります。
 
+[発表の後に足した PoC はこちら](../pocs/)
+
 <style>
 .vlang { font-size: 14px; line-height: 2; }
 .vg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 20px; }

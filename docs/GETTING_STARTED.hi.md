@@ -82,10 +82,10 @@ py -3.11 -m pip install -e .
 PowerShell में multi-line Python block सीधे paste करने पर shell quotes को interpret कर सकता है। नीचे दिए गए reliable forms में से एक इस्तेमाल करें।
 
 ```powershell
-# いちばん確実: 例を first_run.py として保存
+# いちばん確実: 例を first_run.py として保存 _(ja)_
 py -3.11 first_run.py
 
-# 保存したくない場合: here-string を Python の標準入力へ渡す
+# 保存したくない場合: here-string を Python の標準入力へ渡す _(ja)_
 @'
 import fullseye
 print(fullseye.op_names()[:3])

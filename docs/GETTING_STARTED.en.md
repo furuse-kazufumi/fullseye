@@ -70,10 +70,10 @@ Pasting a multi-line Python block directly into PowerShell can let the shell con
 Use one of the following reliable forms:
 
 ```powershell
-# いちばん確実: 例を first_run.py として保存
+# いちばん確実: 例を first_run.py として保存 _(ja)_
 py -3.11 first_run.py
 
-# 保存したくない場合: here-string を Python の標準入力へ渡す
+# 保存したくない場合: here-string を Python の標準入力へ渡す _(ja)_
 @'
 import fullseye
 print(fullseye.op_names()[:3])

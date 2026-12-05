@@ -21,6 +21,8 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 이 페이지에는 전시 30건만 실었습니다. 나머지 287건은 [덤 페이지](more.md)에 있습니다.
 
+[발표 후 추가한 PoC 사례는 여기 있습니다](../../pocs/en/)
+
 <style>
 .vlang { font-size: 14px; line-height: 2; }
 .vg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 20px; }

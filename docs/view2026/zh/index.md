@@ -21,6 +21,8 @@ image: /view2026/thumbs/fullseye_intro.jpg
 
 本页只展示 30 件展品。其余 287 件在[附加页](more.md)。
 
+[发表后添加的 PoC 案例在这里](../../pocs/en/)
+
 <style>
 .vlang { font-size: 14px; line-height: 2; }
 .vg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 20px; }

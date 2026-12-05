@@ -21,6 +21,8 @@ Tap a tile to open the video or figure (▶ = moving).
 
 This page shows only 30 exhibits. The other 287 are on the [Extras page](more.md).
 
+[PoC cases added after the presentation are here](../../pocs/en/)
+
 <style>
 .vlang { font-size: 14px; line-height: 2; }
 .vg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 20px; }

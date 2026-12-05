@@ -1,6 +1,6 @@
 # PoC の台帳と追加手順
 
-ViEW2026 の案内ページは発表時点で凍結します。`docs/view2026/exhibits.json` の `frozen_ids` と `all` がその名簿で、`tools/gen_view2026_pages.py`、`tools/gen_view2026_story_gifs.py`、`tools/gen_view2026_thumbs.py`、`docs/view2026/ask/` は名簿の外を受け付けません。
+ViEW2026 の案内ページは、展示の所属だけを発表時点の名簿として保ち、件数・版・機能一覧は現在の台帳と生成時の実測に追従します。`docs/view2026/exhibits.json` の `frozen_ids` と `all` が PoC の所属名簿で、`tools/gen_view2026_pages.py`、`tools/gen_view2026_story_gifs.py`、`tools/gen_view2026_thumbs.py`、`docs/view2026/ask/` は名簿の外を受け付けません。
 
 PoC の事例は `docs/pocs/exhibits.json` が正本です。`tools/gen_poc_pages.py` が `docs/pocs/index.md` と `docs/pocs/en/index.md` を作り、`tools/gen_docs_index_ops.py` がトップページ 6 言語の入口と新着タイルを同じ台帳から作ります。公開 URL は `/pocs/`（英語版は `/pocs/en/`）です。ページの書き方は ViEW ページと同じ UTF-8・ja/en の生成ページで、ページの同期処理は共通化しています。
 
@@ -16,4 +16,4 @@ PoC の事例は `docs/pocs/exhibits.json` が正本です。`tools/gen_poc_page
 
 ## English
 
-ViEW2026 is a frozen historical collection. Its `frozen_ids` roster is authoritative; new PoC cases belong in `docs/pocs/exhibits.json`, are shown newest first, and are rendered by `tools/gen_poc_pages.py` plus `tools/gen_docs_index_ops.py`. Adding a ledger row updates the top page and the case list automatically; it does not add the case to ViEW's `more` page. Museum captions in `docs/articles/exhibits/poc_captions.json` are article metadata, not a page-membership switch. Accession numbers are issued once by `tools/gen_exhibit_numbers.py` and are independent of the page where an exhibit is listed.
+ViEW2026 keeps its `frozen_ids` roster as the authoritative PoC ownership boundary, while generated counts and capability/version values follow the current checkout. New PoC cases belong in `docs/pocs/exhibits.json`, are shown newest first, and are rendered by `tools/gen_poc_pages.py` plus `tools/gen_docs_index_ops.py`. Adding a ledger row updates the top page and the case list automatically; it does not add the case to ViEW's `more` page. Museum captions in `docs/articles/exhibits/poc_captions.json` are article metadata, not a page-membership switch. Accession numbers are issued once by `tools/gen_exhibit_numbers.py` and are independent of the page where an exhibit is listed.
