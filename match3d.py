@@ -35,6 +35,28 @@ def _f32_finite(arr, name):
     return a
 
 
+def _require_3d_volume(arr, name, *, min_axis=1):
+    """Validate a volume shape before a backend sees it / backend 前に体積形状を検査する。"""
+    a = np.asarray(arr)
+    if a.ndim != 3:
+        raise ValueError("%s: volume must be a 3-D array (got shape %r)" % (name, a.shape))
+    if any(int(s) < min_axis for s in a.shape):
+        raise ValueError(
+            "%s: volume axes must be at least %d samples (got shape %r); "
+            "singleton axes cannot be normalized by the trilinear grid" %
+            (name, min_axis, a.shape))
+    if a.size == 0:
+        raise ValueError("%s: volume is empty — pass at least one element" % name)
+    return a
+
+
+def _normalize_grid_coord(coord, size):
+    """Map a voxel coordinate to corner-aligned grid space safely / singleton 軸も安全に正規化する。"""
+    if int(size) == 1:
+        return torch.zeros_like(coord)
+    return 2.0 * coord / (size - 1) - 1.0
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # データ変換(構造 → 共通の voxel / 勾配 表現)
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1335,11 +1357,14 @@ def refine_peak_newton(score, idx, device="cpu", max_iter=12, tol=1e-4):
     numpy.ndarray
         [score_peak, z, y, x](精緻化後)。score_peak は精緻化位置での trilinear 補間スコア。
 
-    空の入力(``score`` が 0 要素)は ValueError。
+    空の入力(``score`` が 0 要素)と軸長 1 の volume は ValueError。正規化された
+    trilinear grid の分母が ``axis_length - 1`` なので、singleton axis を無理に
+    補間せず fail-closed にする。Empty input and singleton axes raise ValueError;
+    a singleton axis is rejected because the normalized trilinear grid divides by
+    ``axis_length - 1``.
     """
-    if (len(score) if isinstance(score, (list, tuple)) else score.numel() if hasattr(score, "numel") else np.asarray(score).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("refine_peak_newton: score is empty — pass at least one element")
-    vol = torch.as_tensor(np.asarray(score, np.float32), device=device)
+    score_a = _require_3d_volume(score, "refine_peak_newton", min_axis=2)
+    vol = torch.as_tensor(score_a.astype(np.float32), device=device)
     D, H, W = vol.shape
     vol_t = vol[None, None]                                   # (1,1,D,H,W)
     eye = torch.eye(3, device=device)
@@ -1464,15 +1489,18 @@ def refine_translation_lk(scene, template, init_pos, device="cpu", iters=30, tol
       (線形ランプで実測 32.0)。真の勾配へ正規化して Δp のスケールを正す。
     - H には微小 Levenberg 正則化を加え、勾配の乏しい平坦テンプレートでの数値破綻を防ぐ。
 
-    空の入力(``scene`` が 0 要素)は ValueError。
+    空の入力(``scene``/``template`` が 0 要素)と、scene の軸長 1 は ValueError。
+    The scene must have at least two samples on every axis because the corner-aligned
+    trilinear grid divides by ``D-1``, ``H-1`` and ``W-1``; singleton scene axes are
+    rejected instead of leaking a backend division error. Template axes may be 1.
     """
-    if (len(scene) if isinstance(scene, (list, tuple)) else scene.numel() if hasattr(scene, "numel") else np.asarray(scene).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("refine_translation_lk: scene is empty — pass at least one element")
+    scene_a = _require_3d_volume(scene, "refine_translation_lk", min_axis=2)
+    template_a = _require_3d_volume(template, "refine_translation_lk: template")
     init_pos = _init_pos3(init_pos, "refine_translation_lk")
-    D, H, W = np.asarray(scene).shape
-    Td, Th, Tw = np.asarray(template).shape
-    scene_t = torch.as_tensor(np.asarray(scene, np.float32)[None, None], device=device)
-    tmpl_flat = torch.as_tensor(np.asarray(template, np.float32).reshape(-1), device=device)
+    D, H, W = scene_a.shape
+    Td, Th, Tw = template_a.shape
+    scene_t = torch.as_tensor(scene_a.astype(np.float32)[None, None], device=device)
+    tmpl_flat = torch.as_tensor(template_a.astype(np.float32).reshape(-1), device=device)
 
     # テンプレート整数格子(corner 原点)
     zz, yy, xx = torch.meshgrid(
@@ -1553,14 +1581,18 @@ def refine_lm(scene, template, init_pos, device="cpu", iters=50,
         gain  : 輝度ゲイン(gain=False なら 1.0)
         cost  : 最終 SSD、rms: 1voxel あたり残差 RMS、iters: 実行反復数
 
-    空の入力(``scene`` が 0 要素)は ValueError。
+    空の入力(``scene``/``template`` が 0 要素)と、scene の軸長 1 は ValueError。
+    The scene must have at least two samples on every axis because the normalized
+    sampling grid divides by ``D-1``, ``H-1`` and ``W-1``; singleton scene axes are
+    rejected with a clear ValueError rather than a backend ``ZeroDivisionError``.
+    Template axes may be 1 because only the scene is normalized.
     """
-    if (len(scene) if isinstance(scene, (list, tuple)) else scene.numel() if hasattr(scene, "numel") else np.asarray(scene).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("refine_lm: scene is empty — pass at least one element")
+    scene_a = _require_3d_volume(scene, "refine_lm", min_axis=2)
+    template_a = _require_3d_volume(template, "refine_lm: template")
     init_pos = _init_pos3(init_pos, "refine_lm")
     dev = device
-    sc = torch.as_tensor(np.asarray(scene, np.float64)[None, None], device=dev)   # (1,1,D,H,W)
-    tp = torch.as_tensor(np.asarray(template, np.float64)[None, None], device=dev)
+    sc = torch.as_tensor(scene_a.astype(np.float64)[None, None], device=dev)   # (1,1,D,H,W)
+    tp = torch.as_tensor(template_a.astype(np.float64)[None, None], device=dev)
     D, H, W = sc.shape[2], sc.shape[3], sc.shape[4]
     Tt, Th, Tw = tp.shape[2], tp.shape[3], tp.shape[4]
     cz, cy, cx = (Tt - 1) / 2.0, (Th - 1) / 2.0, (Tw - 1) / 2.0
@@ -2180,8 +2212,9 @@ def _flow_warp(vol_t, flow, device):
         torch.arange(H, device=device, dtype=torch.float32),
         torch.arange(W, device=device, dtype=torch.float32), indexing="ij")
     sz = zz + flow[0]; sy = yy + flow[1]; sx = xx + flow[2]
-    grid = torch.stack([2 * sx / (W - 1) - 1, 2 * sy / (H - 1) - 1,
-                        2 * sz / (D - 1) - 1], dim=-1)[None]
+    grid = torch.stack([_normalize_grid_coord(sx, W),
+                        _normalize_grid_coord(sy, H),
+                        _normalize_grid_coord(sz, D)], dim=-1)[None]
     return F.grid_sample(vol_t, grid, align_corners=True, mode="bilinear",
                          padding_mode="border")
 
@@ -2201,20 +2234,34 @@ def scene_flow_lk(vol0, vol1, device="cpu", win=3, levels=3, iters=3, reg=1e-3):
     ValueError)。``win`` は窓の半幅(窓は一辺 ``2·win+1``)、``levels`` はピラミッド段数(各段
     ``avg_pool3d`` で 2 倍縮小。大変位ほど段数を増やす)、``iters`` は各段の warp 反復、``reg`` は
     構造テンソル対角への正則化(平坦部の 0 除算回避。大きいほど平坦部の flow が 0 に寄る)。
+    ``levels`` は実際に作れる段数以下でなければならず、各軸が 2 倍縮小後も 1 voxel
+    以上残る必要がある。軸長 1 の入力や多すぎる段数は backend の RuntimeError に
+    漏らさず ValueError とする。The same size contract is enforced in English: every
+    requested pyramid level must be constructible and singleton axes are rejected.
     1 反復の更新は各軸 ±2 voxel に clamp される。
     返り値 ``(3, D, H, W)`` float32 numpy、``flow[0]``=dz, ``flow[1]``=dy, ``flow[2]``=dx
     (voxel 単位)。``vol1(x) ≈ vol0(x − d)``、すなわち vol0 の構造が ``+d`` 動いて vol1 になる。
     端は border 補間で埋まるので端 1〜2 voxel の値は信用しない。剛体運動の R,t が欲しいなら
     点群にして ``icp_point2point_3d`` / ``fit_rigid`` へ。
     """
-    _va, _vb = np.asarray(vol0), np.asarray(vol1)
+    _va = _require_3d_volume(vol0, "scene_flow_lk: vol0", min_axis=2)
+    _vb = _require_3d_volume(vol1, "scene_flow_lk: vol1", min_axis=2)
     if _va.shape != _vb.shape:
         raise ValueError("scene_flow_lk: both volumes must share one shape "
                          "(got %r vs %r) — this operator correlates them "
                          "voxel-for-voxel" % (_va.shape, _vb.shape))
-    v0 = torch.as_tensor(_f32_finite(vol0, "scene_flow_lk: vol0")[None, None],
+    if isinstance(levels, bool) or not isinstance(levels, (int, np.integer)) or levels < 1:
+        raise ValueError("scene_flow_lk: levels must be a positive integer (got %r)" % (levels,))
+    levels = int(levels)
+    max_levels = int(np.floor(np.log2(min(_va.shape)))) + 1
+    if levels > max_levels:
+        raise ValueError(
+            "scene_flow_lk: levels=%d is too large for volume shape %r; "
+            "at most %d levels can be built without shrinking an axis below 1 voxel" %
+            (levels, _va.shape, max_levels))
+    v0 = torch.as_tensor(_f32_finite(_va, "scene_flow_lk: vol0")[None, None],
                          device=device)
-    v1 = torch.as_tensor(_f32_finite(vol1, "scene_flow_lk: vol1")[None, None],
+    v1 = torch.as_tensor(_f32_finite(_vb, "scene_flow_lk: vol1")[None, None],
                          device=device)
     pyr0 = [v0]; pyr1 = [v1]
     for _ in range(levels - 1):

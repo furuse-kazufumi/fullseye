@@ -153,8 +153,17 @@ def ncc_locate_3d_pyramid(volumes, template, device="cpu", levels=2, win=3,
     位置を出しつつ、探索コストを「粗全探索(voxel 1/8^levels)+ 微小窓」に落とす。
     """
     T = np.asarray(template, np.float64)
-    # 粗テンプレートが小さくなりすぎない様に level を自動制限(coarse T >= ~3vox)
-    max_lv = max(0, int(np.floor(np.log2(min(T.shape) / 3.0))))
+    vol_arrays = [np.asarray(v, np.float64) for v in volumes]
+    if T.ndim != 3 or not vol_arrays or any(v.ndim != 3 for v in vol_arrays):
+        raise ValueError("ncc_locate_3d_pyramid: template and volumes must be non-empty 3-D arrays")
+    if T.size == 0 or any(v.size == 0 for v in vol_arrays):
+        raise ValueError("ncc_locate_3d_pyramid: template and volumes must be non-empty")
+    if isinstance(levels, bool) or not isinstance(levels, (int, np.integer)) or levels < 0:
+        raise ValueError("ncc_locate_3d_pyramid: levels must be a non-negative integer (got %r)" % (levels,))
+    # 粗テンプレートが小さくなりすぎない様に level を自動制限(coarse T >= ~3vox)。
+    # volume も同じ上限に含め、avg_pool3d の raw backend error を出さない。
+    max_lv = min(max(0, int(np.floor(np.log2(min(a.shape) / 3.0))))
+                 for a in [T] + vol_arrays)
     levels = min(levels, max_lv)
     if levels <= 0:
         return ncc_locate_3d(volumes, template, device, subvoxel, win)

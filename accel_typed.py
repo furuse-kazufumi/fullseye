@@ -378,7 +378,9 @@ def k_joint_bilateral(dev):
         e = torch.as_tensor(np.asarray(e_safe, np.float32), device=dev)
         c = torch.as_tensor(np.asarray(contrib, np.float32), device=dev)
         H, W = v.shape
-        pad = lambda x: F.pad(x[None, None], (radius,) * 4, mode="reflect")[0, 0]   # noqa: E731
+        def pad(x):
+            mode = "reflect" if min(int(x.shape[-2]), int(x.shape[-1])) > radius else "replicate"
+            return F.pad(x[None, None], (radius,) * 4, mode=mode)[0, 0]
         vp, ep, cp = pad(v), pad(e), pad(c)
         num = torch.zeros_like(v)
         den = torch.zeros_like(v)

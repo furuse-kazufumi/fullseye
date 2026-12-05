@@ -791,6 +791,32 @@ def test_refine_lk_lm_reject_bad_init_pos():
             fn(vol, vol, [1.0, 2.0])                               # 2 成分
 
 
+@skip
+def test_3d_volume_singletons_and_pyramid_levels_fail_closed():
+    """3-D operators reject singleton grid axes and impossible pyramid depths."""
+    rng = np.random.default_rng(1205)
+    for shape, template_shape, init_pos in (
+        ((1, 8, 8), (1, 4, 4), (0, 2, 2)),
+        ((8, 1, 8), (4, 1, 4), (2, 0, 2)),
+        ((8, 8, 1), (4, 4, 1), (2, 2, 0)),
+    ):
+        scene = rng.normal(size=shape).astype(np.float32)
+        template = rng.normal(size=template_shape).astype(np.float32)
+        for fn in (X.refine_translation_lk, X.refine_lm):
+            with pytest.raises(ValueError, match="at least 2 samples"):
+                fn(scene, template, init_pos, iters=1)
+        with pytest.raises(ValueError, match="at least 2 samples"):
+            X.refine_peak_newton(scene, init_pos, max_iter=1)
+        with pytest.raises(ValueError, match="at least 2 samples"):
+            X.scene_flow_lk(scene, scene, levels=1, iters=1)
+
+    volume = rng.normal(size=(2, 8, 8)).astype(np.float32)
+    with pytest.raises(ValueError, match="at most 2 levels"):
+        X.scene_flow_lk(volume, volume, levels=3, iters=1)
+    flow = X.scene_flow_lk(volume, volume, levels=2, iters=1)
+    assert flow.shape == (3, 2, 8, 8) and np.isfinite(flow).all()
+
+
 def test_icp_point2plane_rejects_normals_mismatch():
     """Regression (chain fuzz wave-4): dst と別サイズの法線が最近傍 index 参照で
     生 IndexError 化していた(index N is out of bounds x3)。"""

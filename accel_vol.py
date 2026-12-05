@@ -76,7 +76,14 @@ def _vol_gaussian(t, a, b, dev):
 
 
 def _vol_median(t, a, b, dev):
-    p = F.pad(t, (1, 1, 1, 1, 1, 1), mode="reflect")
+    # torch reflect padding rejects a singleton axis; preserve reflect on usable
+    # axes and use replicate on singleton axes / singleton 軸では replicate に退避する。
+    p = t
+    for axis, pad in enumerate(((0, 0, 0, 0, 1, 1),
+                                (0, 0, 1, 1, 0, 0),
+                                (1, 1, 0, 0, 0, 0))):
+        mode = "reflect" if int(p.shape[2 + axis]) > 1 else "replicate"
+        p = F.pad(p, pad, mode=mode)
     D, H, W = t.shape[2], t.shape[3], t.shape[4]
     nb = [p[:, :, dz:dz + D, dy:dy + H, dx:dx + W]
           for dz in range(3) for dy in range(3) for dx in range(3)]

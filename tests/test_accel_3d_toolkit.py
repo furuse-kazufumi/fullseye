@@ -62,6 +62,16 @@ def test_ncc_3d_pyramid_matches_full():
 
 
 @skip
+def test_ncc_3d_pyramid_limits_levels_to_small_volume():
+    """A singleton volume axis must limit coarse pooling instead of leaking RuntimeError."""
+    rng = np.random.default_rng(1205)
+    volume = rng.random((1, 8, 8))
+    template = rng.random((1, 4, 4))
+    got = M.ncc_locate_3d_pyramid([volume], template, "cpu", levels=3)
+    assert len(got) == 1 and np.isfinite(got[0]).all()
+
+
+@skip
 def test_ncc_3d_no_template_zeros():
     out = M.ncc_locate_3d([np.zeros((20, 20, 20))], None, "cpu")
     assert np.array_equal(out[0], np.zeros(4))
