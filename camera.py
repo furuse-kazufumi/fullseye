@@ -381,22 +381,39 @@ def normals_from_depth_edgeaware(depth, K, max_jump_rel: float = 0.02) -> np.nda
 
 
 # --- triangulation ---------------------------------------------------------- #
-def triangulate(uv1, uv2, P1, P2) -> np.ndarray:
+_TRIANGULATION_REL_TOL = 1e-12
+
+
+def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
     """Linear (DLT) triangulation of matched pixels from two views (H&Z §12.2).
 
     ``uv1``/``uv2`` are (N, 2) corresponding pixels; ``P1``/``P2`` the 3x4
     projection matrices (see :func:`projection_matrix`). Returns the reconstructed
-    world points (N, 3)."""
+    world points (N, 3). Parallel or numerically ill-conditioned rays are returned
+    as NaN rows rather than fabricated finite points. If ``return_mask=True``,
+    returns ``(points, degenerate_mask)`` where true marks those rows.
+
+    The conditioning test uses the non-null DLT singular values: ``s[0] / s[-2]``
+    is the effective condition number because the final singular value is the
+    homogeneous solution and is zero for every exact correspondence.
+
+    Raises ``ValueError`` for malformed or non-finite points/projection matrices.
+    """
     a = _pts2(uv1)
     b = _pts2(uv2)
     if a.shape != b.shape:
         raise ValueError("uv1 and uv2 must have the same shape")
+    if not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError("uv1 and uv2 must contain only finite values")
     P1 = np.asarray(P1, np.float64)
     P2 = np.asarray(P2, np.float64)
     if P1.shape != (3, 4) or P2.shape != (3, 4):
         raise ValueError("P1/P2 must be 3x4 projection matrices")
+    if not np.isfinite(P1).all() or not np.isfinite(P2).all():
+        raise ValueError("P1/P2 must contain only finite values")
     N = a.shape[0]
-    out = np.empty((N, 3))
+    out = np.full((N, 3), np.nan)
+    degenerate = np.zeros(N, dtype=bool)
     for i in range(N):
         A = np.stack([
             a[i, 0] * P1[2] - P1[0],
@@ -404,10 +421,22 @@ def triangulate(uv1, uv2, P1, P2) -> np.ndarray:
             b[i, 0] * P2[2] - P2[0],
             b[i, 1] * P2[2] - P2[1],
         ])
-        _, _, Vt = np.linalg.svd(A)
+        _, s, Vt = np.linalg.svd(A, full_matrices=True)
         X = Vt[-1]
-        out[i] = X[:3] / (X[3] if abs(X[3]) > 1e-12 else 1e-12)
-    return out
+        effective_condition = (s[0] / s[-2]
+                               if s[0] > 0.0 and s[-2] > 0.0 else np.inf)
+        at_infinity = abs(X[3]) <= _TRIANGULATION_REL_TOL * max(
+            np.linalg.norm(X[:3]), np.finfo(float).tiny)
+        ill_conditioned = effective_condition >= 1.0 / _TRIANGULATION_REL_TOL
+        if (not np.isfinite(X).all() or at_infinity or ill_conditioned):
+            degenerate[i] = True
+            continue
+        point = X[:3] / X[3]
+        if np.isfinite(point).all():
+            out[i] = point
+        else:
+            degenerate[i] = True
+    return (out, degenerate) if return_mask else out
 
 
 def reprojection_error(points3d, uv, K, R=None, t=None) -> np.ndarray:
@@ -685,18 +714,29 @@ def fundamental_matrix(uv1, uv2) -> np.ndarray:
     b = _pts2(uv2)
     if a.shape != b.shape or a.shape[0] < 8:
         raise ValueError("need >= 8 equal-count correspondences")
+    if not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError("correspondences must contain only finite values")
     ah, T1 = _normalize_2d(a)
     bh, T2 = _normalize_2d(b)
     u1, v1 = ah[:, 0], ah[:, 1]
     u2, v2 = bh[:, 0], bh[:, 1]
     A = np.stack([u2 * u1, u2 * v1, u2, v2 * u1, v2 * v1, v2, u1, v1, np.ones_like(u1)], 1)
-    _, _, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    _, sA, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    rank_ratio = sA[-2] / sA[0] if sA[0] > 0.0 else 0.0
+    if not np.isfinite(rank_ratio) or rank_ratio <= 1e-12:
+        raise ValueError(
+            "degenerate correspondences: eight-point design matrix has "
+            "insufficient rank (rank < 8)"
+        )
     F = Vt[-1].reshape(3, 3)
     U, S, Vt2 = np.linalg.svd(F)                # enforce rank 2
     S[2] = 0.0
     F = U @ np.diag(S) @ Vt2
     F = T2.T @ F @ T1                           # denormalize
-    return F / (F[2, 2] if abs(F[2, 2]) > 1e-12 else np.linalg.norm(F))
+    scale = F[2, 2] if abs(F[2, 2]) > 1e-12 else np.linalg.norm(F)
+    if not np.isfinite(scale) or abs(scale) <= np.finfo(float).tiny:
+        raise ValueError("degenerate correspondences: fundamental matrix has no finite scale")
+    return F / scale
 
 
 def essential_matrix(uv1, uv2, K, K2=None) -> np.ndarray:
@@ -708,19 +748,29 @@ def essential_matrix(uv1, uv2, K, K2=None) -> np.ndarray:
     ``x2n^T E x1n = 0`` for normalized rays ``xn = K^-1 x``."""
     a = _pts2(uv1)
     b = _pts2(uv2)
+    if a.shape != b.shape:
+        raise ValueError("need equal-count correspondences")
+    if a.shape[0] < 8:
+        raise ValueError("need >= 8 correspondences")
+    if not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError("correspondences must contain only finite values")
     K = _K3(K)
     K2 = K if K2 is None else _K3(K2)
     Ki1, Ki2 = np.linalg.inv(K), np.linalg.inv(K2)
     an = (np.hstack([a, np.ones((a.shape[0], 1))]) @ Ki1.T)[:, :2]
     bn = (np.hstack([b, np.ones((b.shape[0], 1))]) @ Ki2.T)[:, :2]
-    if an.shape[0] < 8:
-        raise ValueError("need >= 8 correspondences")
     ah, T1 = _normalize_2d(an)
     bh, T2 = _normalize_2d(bn)
     u1, v1 = ah[:, 0], ah[:, 1]
     u2, v2 = bh[:, 0], bh[:, 1]
     A = np.stack([u2 * u1, u2 * v1, u2, v2 * u1, v2 * v1, v2, u1, v1, np.ones_like(u1)], 1)
-    _, _, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    _, sA, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    rank_ratio = sA[-2] / sA[0] if sA[0] > 0.0 else 0.0
+    if not np.isfinite(rank_ratio) or rank_ratio <= 1e-12:
+        raise ValueError(
+            "degenerate correspondences: essential eight-point design matrix "
+            "has insufficient rank (rank < 8)"
+        )
     E = Vt[-1].reshape(3, 3)
     E = T2.T @ E @ T1
     U, S, Vt2 = np.linalg.svd(E)
@@ -733,6 +783,11 @@ def essential_from_fundamental(F, K, K2=None) -> np.ndarray:
     """``E = K2^T @ F @ K`` — convert a fundamental matrix to essential given the
     intrinsics of both cameras (``K2`` defaults to ``K``)."""
     F = np.asarray(F, np.float64)
+    if F.shape != (3, 3) or not np.isfinite(F).all():
+        raise ValueError("F must be a finite 3x3 fundamental matrix")
+    s = np.linalg.svd(F, compute_uv=False)
+    if s[0] <= 0.0 or s[1] <= 1e-12 * s[0]:
+        raise ValueError("degenerate fundamental matrix: rank < 2")
     K = _K3(K)
     K2 = K if K2 is None else _K3(K2)
     return K2.T @ F @ K
@@ -804,10 +859,11 @@ def recover_pose(E, uv1, uv2, K, K2=None):
         for sign in (1.0, -1.0):
             tt = sign * t
             P2 = projection_matrix(K2, R, tt)
-            X = triangulate(a, b, P1, P2)
+            X, degenerate = triangulate(a, b, P1, P2, return_mask=True)
             z1 = X[:, 2]
             z2 = (X @ R.T + tt)[:, 2]
-            infront = (z1 > 0) & (z2 > 0)
+            valid = (~degenerate) & np.isfinite(X).all(axis=1)
+            infront = valid & (z1 > 0) & (z2 > 0)
             n = int(infront.sum())
             if best is None or n > best[0]:
                 best = (n, R, tt, infront)
@@ -823,9 +879,13 @@ def recover_pose(E, uv1, uv2, K, K2=None):
     # on CI's OpenBLAS); a healthy pose reprojects to sub-pixel here.
     n_best, R, tt, infront = best
     if n_best > 0:
-        Xw = triangulate(a, b, P1, projection_matrix(K2, R, tt))[infront]
+        Xw, degenerate = triangulate(
+            a, b, P1, projection_matrix(K2, R, tt), return_mask=True
+        )
+        valid = infront & ~degenerate & np.isfinite(Xw).all(axis=1)
+        Xw = Xw[valid]
         uvr, _ = project_points(Xw, K2, R, tt)
-        err = np.linalg.norm(uvr - b[infront], axis=1)
+        err = np.linalg.norm(uvr - b[valid], axis=1)
         if float(np.median(err)) > 10.0:        # px — 健全ペアは合成でも実写でも桁下
             raise ValueError("degenerate correspondences (zero baseline / pure "
                              "rotation): triangulated points do not reproject "

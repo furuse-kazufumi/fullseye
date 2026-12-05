@@ -1,0 +1,96 @@
+"""GC1 geometry regressions: degeneracy is explicit and PnP is unit-invariant."""
+
+import numpy as np
+import pytest
+
+import camera
+import pnp3d
+import twoview
+
+
+def test_parallel_triangulation_is_nan_and_reports_degeneracy():
+    """平行/ほぼ平行な視線は有限点を捏造せず、退化 mask を立てる。"""
+    P1 = np.hstack([np.eye(3), np.zeros((3, 1))])
+    P2 = np.hstack([np.eye(3), np.array([[-1.0], [0.0], [0.0]])])
+    uv1 = np.array([[0.0, 0.0], [0.0, 0.0]])
+    uv2 = np.array([[0.0, 0.0], [0.0, 0.0]])
+
+    for fn in (camera.triangulate, twoview.triangulate):
+        points, degenerate = fn(uv1, uv2, P1, P2, return_mask=True)
+        assert np.isnan(points).all()
+        assert degenerate.tolist() == [True, True]
+
+    # A finite but extremely weak baseline is rejected by the effective DLT
+    # condition number, not by an absolute world-coordinate threshold.
+    tiny_baseline = 1.0e-13
+    P2_tiny = np.hstack([
+        np.eye(3), np.array([[-tiny_baseline], [0.0], [0.0]])
+    ])
+    uv2_tiny = np.array([[-tiny_baseline / 3.0, 0.0]])
+    points, degenerate = camera.triangulate(
+        np.array([[0.0, 0.0]]), uv2_tiny, P1, P2_tiny, return_mask=True
+    )
+    assert np.isnan(points).all()
+    assert degenerate.tolist() == [True]
+
+
+def test_cheirality_excludes_nan_triangulation_rows():
+    """NaN triangulation rows do not receive a positive-depth vote."""
+    P1 = np.hstack([np.eye(3), np.zeros((3, 1))])
+    P2 = np.hstack([np.eye(3), np.array([[-1.0], [0.0], [0.0]])])
+    points = np.zeros((8, 2))
+    count, reconstructed = twoview._cheirality_count(
+        np.eye(3), np.array([1.0, 0.0, 0.0]), points, points, np.eye(3), np.eye(3)
+    )
+    assert count == 0
+    assert np.isnan(reconstructed).all()
+
+
+def _unit_invariant_pnp_scene():
+    rng = np.random.default_rng(42)
+    model = rng.uniform(-1.0, 1.0, (20, 3))
+    model[:, 2] = rng.uniform(-0.2, 0.2, 20)
+    K = np.array([[800.0, 0.0, 320.0], [0.0, 800.0, 240.0], [0.0, 0.0, 1.0]])
+    return model, K, np.eye(3), np.array([0.0, 0.0, 3.0])
+
+
+@pytest.mark.parametrize("scale", [1.0e-15, 1.0e-6, 1.0, 1.0e6])
+def test_all_public_pnp_entries_are_invariant_to_world_units(scale):
+    """座標単位を変えても R は同じ、t は倍率、再投影 RMS は同じ。"""
+    model, K, R_true, t_true = _unit_invariant_pnp_scene()
+    X = model * scale
+    t_expected = t_true * scale
+    uv = pnp3d._project(X, K, R_true, t_expected)
+
+    poses = [
+        pnp3d.pnp_pose(X, uv, K, refine=True, iters=100)[:2],
+        pnp3d.dlt_pose(X, uv, K),
+        pnp3d.pnp_ransac(X, uv, K, thresh=2.0, iters=80, seed=3)[:2],
+    ]
+    for R, t in poses:
+        assert np.allclose(R, R_true, atol=1e-10)
+        assert np.allclose(t, t_expected, rtol=1e-10, atol=max(1e-30, 1e-15 * scale))
+        assert pnp3d.reprojection_error(X, uv, K, R, t) < 1e-8
+
+
+def test_rank_deficient_fundamental_and_essential_inputs_fail_closed():
+    """共線対応と rank<2 の F は任意の有限解を返さない。"""
+    pts1 = np.c_[np.arange(8.0), np.zeros(8)]
+    pts2 = np.c_[2.0 * np.arange(8.0) + 1.0, np.zeros(8)]
+    K = np.eye(3)
+
+    for fn in (
+        lambda: camera.fundamental_matrix(pts1, pts2),
+        lambda: twoview.fundamental_8point(pts1, pts2),
+        lambda: camera.essential_matrix(pts1, pts2, K),
+        lambda: twoview.essential_8point(pts1, pts2, K),
+    ):
+        with pytest.raises(ValueError, match="degenerate"):
+            fn()
+
+    for fn in (
+        lambda: camera.essential_from_fundamental(np.zeros((3, 3)), K),
+        lambda: twoview.essential_from_fundamental(np.zeros((3, 3)), K),
+    ):
+        with pytest.raises(ValueError, match="degenerate"):
+            fn()
