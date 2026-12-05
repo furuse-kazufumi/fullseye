@@ -26,6 +26,7 @@ import hashlib
 import importlib
 import io
 import json
+from json_safety import _loads_limited
 import keyword
 import math
 import os
@@ -2889,7 +2890,7 @@ class TrustStore:
         if path and os.path.isfile(path):
             try:
                 with open(path, encoding="utf-8") as fh:
-                    self._d = set(json.load(fh).get("trusted", []))
+                    self._d = set(_loads_limited(fh.read(), label="trusted-program JSON").get("trusted", []))
             except (OSError, ValueError):
                 self._d = set()                      # 壊れた台帳は空 = 信頼しない側
 

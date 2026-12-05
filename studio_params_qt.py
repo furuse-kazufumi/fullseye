@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import inspect
 import json
+from json_safety import _loads_limited
 import os
 import sys
 from typing import Any, Callable, Sequence
@@ -2306,7 +2307,7 @@ class ParamsWindow(QtWidgets.QDialog):
         s = self._settings()
         raw = s.value(_SETTINGS_GROUP + "/geometry", None)
         try:
-            x, y, w, h = [int(v) for v in json.loads(raw)] if raw else (None,) * 4
+            x, y, w, h = [int(v) for v in _loads_limited(raw, label="parameter geometry JSON")] if raw else (None,) * 4
         except (TypeError, ValueError):
             x = None
         if x is None:
@@ -2340,7 +2341,7 @@ class ParamsWindow(QtWidgets.QDialog):
         """前に閉じた時に開いていたファイルをもう一度開く(今は無いファイルは理由を出して飛ばす)。"""
         raw = self._settings().value(_SETTINGS_GROUP + "/files", None)
         try:
-            paths = [p for p in json.loads(raw) if isinstance(p, str)] if raw else []
+            paths = [p for p in _loads_limited(raw, label="parameter recent-path JSON") if isinstance(p, str)] if raw else []
         except (TypeError, ValueError):
             paths = []
         return self.panel.add_paths(paths) if paths else []

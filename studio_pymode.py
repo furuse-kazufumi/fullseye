@@ -38,6 +38,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+from json_safety import _loads_limited
 import re
 import tempfile
 import threading
@@ -2398,8 +2399,10 @@ class PyModeController(QtCore.QObject):
             if not self.session_trusted:
                 self._note_unconfirmed(text, origin, self.file)
         try:
-            self.breakpoints_py = set(int(x) for x in json.loads(str(self._get("breakpoints", "[]"))))
-            self.conditions = {int(k): str(v) for k, v in json.loads(str(self._get("conditions", "{}"))).items()}
+            self.breakpoints_py = set(int(x) for x in _loads_limited(str(self._get("breakpoints", "[]")),
+                                                                    label="breakpoint JSON"))
+            self.conditions = {int(k): str(v) for k, v in _loads_limited(
+                str(self._get("conditions", "{}")), label="condition JSON").items()}
         except (TypeError, ValueError):
             self.breakpoints_py, self.conditions = set(), {}
         w = self._get("watch", None)

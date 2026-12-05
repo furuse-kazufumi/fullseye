@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import html
 import json
+from json_safety import _loads_limited
 import os
 import re
 import sys
@@ -488,7 +489,7 @@ def _strings_table() -> dict:
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "studio_assets", "i18n.json")
         try:
             with open(path, encoding="utf-8") as fh:
-                data = json.load(fh)
+                data = _loads_limited(fh.read(), label="keymap translation JSON")
         except (OSError, ValueError):                          # 訳が読めなくても、今の言語の分は数える
             data = {}
         data = data if isinstance(data, dict) else {}

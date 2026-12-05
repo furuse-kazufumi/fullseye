@@ -45,6 +45,7 @@ import studio_layout
 import studio_project
 import studio_settings
 from defs_io import atomic_write
+from json_safety import _loads_limited
 
 
 # --------------------------------------------------------------------------- #
@@ -369,7 +370,7 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
         man = []
         try:
             with open(os.path.join(figdir, "figures.json"), encoding="utf-8") as fh:
-                man = json.load(fh)
+                man = _loads_limited(fh.read(), label="figure manifest JSON")
         except Exception:                                # noqa: BLE001
             man = []
         if not man:
@@ -3820,7 +3821,7 @@ def knob_dead_measured(name):
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "ops", "_fig", "figures.json")
         try:
             with open(path, encoding="utf-8") as f:
-                ops_ = json.load(f).get("ops", {})
+                ops_ = _loads_limited(f.read(), label="operator figures JSON").get("ops", {})
             _KNOB_DEAD["_all"] = {n: frozenset(m.get("knob_dead") or ()) for n, m in ops_.items()
                                   if isinstance(m, dict) and m.get("status") == "ok"}
         except (OSError, ValueError, AttributeError):
@@ -6597,7 +6598,7 @@ _I18N_SECTIONS = ("languages", "tooltips", "guide", "strings", "pending_translat
 def _load_i18n():
     try:
         with open(os.path.join(_ASSETS, "i18n.json"), encoding="utf-8") as f:
-            data = json.load(f)
+                data = _loads_limited(f.read(), label="Studio translation JSON")
     except Exception:
         data = {}
     langs = dict(data.get("languages") or {})
@@ -18842,7 +18843,7 @@ def build_window(model=None, start_mode="pipeline"):
             signature = csv_header_signature(table)
             saved = _settings().value(mapping_key(signature), "")
             try:
-                saved = json.loads(saved) if saved else {}
+                saved = _loads_limited(saved, label="CSV column mapping JSON") if saved else {}
             except (TypeError, ValueError):
                 saved = {}
             if not isinstance(saved, dict):

@@ -45,6 +45,7 @@ import safe_xml
 from fullseye import parambundle
 from fullseye.parambundle import ParamBundle, ParamError, ParamFileError, Quantity
 from defs_io import atomic_write
+from json_safety import _loads_limited
 
 __all__ = [
     "ParamsModel", "Outcome", "Column", "Row", "Node", "FileStamp", "EditRefused",
@@ -140,7 +141,7 @@ def load_i18n_table(path: str | None = None) -> dict:
         return _I18N_CACHE[p]
     try:
         with open(p, encoding="utf-8") as fh:
-            data = json.load(fh)
+            data = _loads_limited(fh.read(), label="Studio translation JSON")
     except (OSError, ValueError) as exc:
         raise ValueError("cannot read the translation table: %s (%s)" % (p, exc)) from exc
     strings = data.get("strings") if isinstance(data, dict) else None
@@ -335,7 +336,7 @@ def _refuse_constant(name: str) -> Any:
 def _parse_list(text: str) -> list | tuple | None:
     """``[1, 2, 3]`` / ``(1, 2)`` を読む。JSON → Python のリテラルの順(式は評価しない)。"""
     try:
-        obj = json.loads(text, parse_constant=_refuse_constant)
+        obj = _loads_limited(text, label="parameter list JSON", parse_constant=_refuse_constant)
     except (ValueError, RecursionError):
         try:
             obj = ast.literal_eval(text.strip())

@@ -60,10 +60,11 @@ def test_batch_image_write_keeps_old_file_when_encoder_fails(tmp_path, monkeypat
 
 
 def test_batch_summary_keeps_old_file_when_replace_fails(tmp_path, monkeypatch):
-    source = tmp_path / "input.png"; source.write_bytes(b"input")
+    input_dir = tmp_path / "inputs"; input_dir.mkdir()
+    source = input_dir / "input.png"; source.write_bytes(b"input")
     output_dir = tmp_path / "out"; output_dir.mkdir()
     summary = output_dir / "summary.csv"; summary.write_bytes(b"OLD SUMMARY\n")
-    plan = studio_batch.BatchPlan([source], output_dir, "skip", folder=tmp_path,
+    plan = studio_batch.BatchPlan([source], output_dir, "skip", folder=input_dir,
                                   what_to_save={"final_image": False, "numeric_csv": True})
     real_replace = defs_io.os.replace
 

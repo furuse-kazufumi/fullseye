@@ -2,12 +2,26 @@
 import csv
 import os
 from pathlib import Path
+import subprocess
 
 import numpy as np
 import pytest
 
 import imgio
 import studio_batch as batch
+
+
+def _directory_link(link, target):
+    try:
+        link.symlink_to(target, target_is_directory=True)
+        return True
+    except (AttributeError, NotImplementedError, OSError):
+        if os.name == "nt":
+            result = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                                    capture_output=True, text=True)
+            if result.returncode == 0:
+                return True
+    return False
 
 
 def _images(tmp_path, count=5):
@@ -82,6 +96,39 @@ def test_overwrite_refuses_output_symlink_without_touching_outside_file(tmp_path
     assert outside.read_bytes() == original
 
 
+def test_batch_refuses_a_linked_output_parent_without_touching_outside_file(tmp_path):
+    root, _files = _images(tmp_path, 1)
+    nested = root / "sub"; nested.mkdir()
+    source = nested / "a.png"
+    imgio.save(str(source), np.zeros((2, 2), np.uint8))
+    out = tmp_path / "out"; out.mkdir()
+    outside = tmp_path / "outside"; outside.mkdir()
+    linked = out / "sub"
+    if not _directory_link(linked, outside):
+        pytest.skip("cannot create a directory symlink or junction")
+    victim = outside / source.name
+    victim.write_bytes(b"KEEP OUTSIDE")
+    result = batch.run_batch(
+        batch.BatchPlan([source], out, "overwrite", folder=root),
+        lambda _path: {"final_image": np.full((2, 2), 255, np.uint8)},
+        should_stop=lambda: False, on_progress=lambda *_: None)
+    assert result.statuses[source.resolve()] == "failed"
+    assert "symbolic link or reparse point" in result.failed[0][1]
+    assert victim.read_bytes() == b"KEEP OUTSIDE"
+
+
+def test_batch_rejects_a_linked_output_root_before_writing(tmp_path):
+    root, files = _images(tmp_path, 1)
+    outside = tmp_path / "outside"; outside.mkdir()
+    output_link = tmp_path / "out-link"
+    if not _directory_link(output_link, outside):
+        pytest.skip("cannot create a directory symlink or junction")
+    plan = batch.BatchPlan(files, output_link, "overwrite", folder=root)
+    with pytest.raises(ValueError, match="symbolic link or reparse point"):
+        batch.run_batch(plan, lambda _path: {"final_image": np.zeros((2, 2), np.uint8)},
+                        should_stop=lambda: False, on_progress=lambda *_: None)
+
+
 def test_failure_continues_numeric_csv_and_suffix(tmp_path):
     root, files = _images(tmp_path, 3)
     broken = root.resolve() / "broken.png"
@@ -136,8 +183,8 @@ def test_fail_closed_validation_and_summary(tmp_path):
         batch.BatchPlan(files, files[0], folder=root)
     with pytest.raises(ValueError, match="unknown"):
         batch.BatchPlan(files, tmp_path / "out", "mystery", folder=root)
-    plan = batch.BatchPlan(files, root / "results", folder=root)
-    assert plan.summary() == "対象 1 画像、出力先 results/、同名: 上書きしない"
+    with pytest.raises(ValueError, match="output folder is inside the selected input set"):
+        batch.BatchPlan(files, root / "results", folder=root)
 
 
 def test_dialog_plan_and_worker_submission_use_one_generation(tmp_path, monkeypatch):

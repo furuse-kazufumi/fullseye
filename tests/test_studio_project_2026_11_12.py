@@ -4,6 +4,7 @@
 * Qt に依らない部分(種類の判定・標準の並びの表・フォルダの外へ出るパスの断り・リンク・新しいプロジェクト・食い違い)
 * 窓(offscreen): 入口の数・空の状態・開く先・右クリック・保存の初期位置・復元・日本語 UI
 """
+import builtins
 import json
 import os
 import re
@@ -42,6 +43,13 @@ def test_kind_by_extension_and_content(tmp_path):
     assert sp.classify_file(_w(t + "/c.json", json.dumps({"exposure": 0.2}))) == "params"
     assert sp.classify_file(_w(t + "/l.json", json.dumps([1, 2, 3]))) == "params"
     assert sp.classify_file(_w(t + "/bad.json", "{not json")) == "params"
+
+
+def test_deep_json_is_unclassified_and_does_not_break_the_project_listing(tmp_path):
+    path = _w(str(tmp_path / "deep.json"), "[" * 1500 + "0" + "]" * 1500)
+    assert sp.classify_file(path) == "params"
+    entries = sp.list_dir(str(tmp_path))
+    assert [(entry.name, entry.kind) for entry in entries] == [("deep.json", "params")]
 
 
 def test_kind_does_not_depend_on_the_folder_name(tmp_path):
@@ -437,6 +445,50 @@ def test_new_pipeline_goes_to_pipelines_and_folder_is_made_after_asking(win, tmp
     assert os.path.exists(root + "/pipelines/mine.json")
     assert json.load(open(root + "/pipelines/mine.json", encoding="utf-8"))["stages"] == []
     assert sp.classify_file(root + "/pipelines/mine.json") == "pipeline"
+
+
+def test_new_pipeline_write_failure_removes_the_temporary_file_and_allows_retry(win, tmp_path, monkeypatch):
+    root = str(tmp_path / "プロジェクト 空白")
+    os.makedirs(root)
+    pj = win._project
+    pj["open_dir"](root)
+    pj["hooks"]["confirm"] = lambda _title, _message: True
+    pj["hooks"]["ask_text"] = lambda _title, _label, _default: "壊れた パイプライン"
+    target = os.path.join(root, "pipelines", "壊れた パイプライン.json")
+
+    real_open = builtins.open
+
+    class FailingFile:
+        def __init__(self, file):
+            self.file = file
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            self.file.close()
+            return False
+
+        def write(self, data):
+            self.file.write(data[:8])
+            self.file.flush()
+            raise OSError("simulated disk full")
+
+        def __getattr__(self, name):
+            return getattr(self.file, name)
+
+    def failing_open(file, mode="r", *args, **kwargs):
+        if ".fullseye-create-" in os.path.basename(os.fspath(file)) and mode == "w":
+            return FailingFile(real_open(file, mode, *args, **kwargs))
+        return real_open(file, mode, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", failing_open)
+    assert pj["new_pipeline"]() is None
+    assert not os.path.exists(target)
+    monkeypatch.setattr(builtins, "open", real_open)
+    assert pj["new_pipeline"]() == target
+    with real_open(target, encoding="utf-8") as handle:
+        assert json.load(handle)["stages"] == []
 
 
 def test_dialog_start_folders_follow_the_kind_and_the_title_names_the_project(win, tmp_path):

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import html
 import json
+from json_safety import _loads_limited
 import time
 from dataclasses import dataclass
 from typing import Callable, MutableMapping
@@ -1191,7 +1192,7 @@ class FloatingFrame(QtWidgets.QDialog):
     def restore(self, default_size: tuple = (420, 360)) -> None:
         raw = self._store.value("floating/" + self.key, None)
         try:
-            x, y, w, h = json.loads(raw) if raw else (None,) * 4
+            x, y, w, h = _loads_limited(raw, label="editor geometry JSON") if raw else (None,) * 4
         except (TypeError, ValueError):
             x = None
         if x is None:

@@ -10,7 +10,7 @@ from typing import Callable, Iterable
 
 import numpy as np
 
-from defs_io import atomic_write
+from defs_io import _reject_linked_path, atomic_write
 
 
 _POLICIES = {"skip", "overwrite", "suffix"}
@@ -63,7 +63,7 @@ def output_path(src, folder, out_dir, policy):
         raise ValueError("unknown same-name policy: %s" % policy)
     source = Path(src).resolve()
     root = Path(folder).resolve()
-    output = Path(out_dir).resolve()
+    output = Path(os.path.abspath(os.fspath(out_dir)))
     try:
         relative = source.relative_to(root)
     except ValueError as exc:
@@ -97,7 +97,7 @@ class BatchPlan:
             raise ValueError("input file does not exist: %s" % missing[0])
         if self.policy not in _POLICIES:
             raise ValueError("unknown same-name policy: %s" % self.policy)
-        self.out_dir = Path(self.out_dir).expanduser().resolve()
+        self.out_dir = Path(os.path.abspath(os.fspath(Path(self.out_dir).expanduser())))
         if any(path == self.out_dir or self.out_dir in path.parents for path in self.files):
             raise ValueError("output folder is inside the selected input set")
         if self.out_dir.exists() and not self.out_dir.is_dir():
@@ -107,6 +107,13 @@ class BatchPlan:
             self.folder = common.resolve()
         else:
             self.folder = Path(self.folder).expanduser().resolve()
+        try:
+            output_inside_input = os.path.commonpath([os.path.normcase(str(self.folder)),
+                                                      os.path.normcase(str(self.out_dir))]) == os.path.normcase(str(self.folder))
+        except ValueError:
+            output_inside_input = False
+        if output_inside_input:
+            raise ValueError("output folder is inside the selected input set")
         for path in self.files:
             try:
                 path.relative_to(self.folder)
@@ -162,8 +169,9 @@ def _numeric_values(result):
     return answer
 
 
-def _save_image(path, value):
+def _save_image(path, value, output_root):
     import imgio
+    _reject_linked_path(path, output_root)
     try:
         stat = os.lstat(path)
     except FileNotFoundError:
@@ -174,15 +182,18 @@ def _save_image(path, value):
                              or bool(getattr(stat, "st_file_attributes", 0) & 0x400)):
         raise ValueError("refusing to overwrite a symbolic link or reparse point: %s" % path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    _reject_linked_path(path, output_root)
     atomic_write(path, lambda temporary: imgio.save(temporary, np.asarray(value)),
-                 suffix=path.suffix or ".tmp")
+                 suffix=path.suffix or ".tmp", reject_links_under=output_root)
 
 
 def run_batch(plan, run_one: Callable, *, should_stop: Callable, on_progress: Callable):
     """Run every planned file, preserving failures and writing ``summary.csv``."""
     if not isinstance(plan, BatchPlan):
         raise TypeError("plan must be a BatchPlan")
+    _reject_linked_path(plan.out_dir, plan.out_dir)
     plan.out_dir.mkdir(parents=True, exist_ok=True)
+    _reject_linked_path(plan.out_dir, plan.out_dir)
     rows = []
     failed = []
     elapsed = {}
@@ -213,7 +224,7 @@ def run_batch(plan, run_one: Callable, *, should_stop: Callable, on_progress: Ca
             if plan.what_to_save.get("final_image", True):
                 if "final_image" not in value:
                     raise ValueError("run_one did not return final_image")
-                _save_image(target, value["final_image"])
+                _save_image(target, value["final_image"], plan.out_dir)
             status = "ok"
             error = ""
             numeric[source] = numbers
@@ -240,5 +251,5 @@ def run_batch(plan, run_one: Callable, *, should_stop: Callable, on_progress: Ca
                        "error": error}
                 row.update({key: numbers[key] for key in columns if key in numbers})
                 writer.writerow(row)
-    atomic_write(summary_path, write_summary, suffix=".csv")
+    atomic_write(summary_path, write_summary, suffix=".csv", reject_links_under=plan.out_dir)
     return BatchResult(done, failed, stopped, elapsed, numeric, statuses, summary_path)

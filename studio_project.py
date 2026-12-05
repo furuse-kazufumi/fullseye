@@ -27,6 +27,8 @@ import re
 import studio_settings
 import shutil
 from collections import namedtuple
+from defs_io import _atomic_create
+from json_safety import _loads_limited
 
 # --------------------------------------------------------------------------- 語の表(正本)
 #: 種類 id -> (標準のサブフォルダ, 画面の語 = tr() に通す英語)。メニュー・パレット・パネルの題・絞り込みは全部ここから引く。
@@ -104,6 +106,17 @@ def _json_kind(d):
     return "params"
 
 
+def _classification_json(text):
+    """Read classification JSON through the shared depth-limited boundary.
+
+    分類用 JSON は深すぎる入力や壊れた入力を一覧処理へ漏らさず、未確定として扱う。
+    """
+    try:
+        return _loads_limited(text, label="classification JSON")
+    except (ValueError, UnicodeDecodeError, MemoryError):
+        return None
+
+
 def _large_json_kind(head):
     """Return a kind only for a marker proved to be a top-level JSON key.
 
@@ -134,7 +147,7 @@ def _large_json_kind(head):
                     j += 1
                 if j < size and head[j] == 0x3a:  # this string is an object key
                     try:
-                        key = json.loads(token.decode("utf-8"))
+                        key = _classification_json(token.decode("utf-8"))
                     except (UnicodeDecodeError, ValueError):
                         key = None
                     if key == "fullseye_pipeline":
@@ -155,7 +168,7 @@ def _large_json_kind(head):
                                 else:
                                     j += 1
                             try:
-                                value = json.loads(head[value_start:j].decode("utf-8"))
+                                value = _classification_json(head[value_start:j].decode("utf-8"))
                             except (UnicodeDecodeError, ValueError):
                                 value = None
                             return "pipeline" if value == "pipeline" else "params"
@@ -188,8 +201,9 @@ def classify_file(path, image_exts=DEFAULT_IMAGE_EXTS, head_bytes=HEAD_BYTES):
             return "params"
         if size <= head_bytes:
             try:
-                return _json_kind(json.loads(head.decode("utf-8-sig")))
-            except (ValueError, UnicodeDecodeError):
+                value = _classification_json(head.decode("utf-8-sig"))
+                return _json_kind(value) if value is not None else "params"
+            except (ValueError, UnicodeDecodeError, MemoryError):
                 return "params"
         return _large_json_kind(head)
     if ext in PARAMS_EXTS:
@@ -612,7 +626,7 @@ def build_panel(parent, hooks):
             return
         try:
             s = _settings()
-            allx = json.loads(s.value(KEY_EXP, "{}") or "{}")
+            allx = _loads_limited(s.value(KEY_EXP, "{}") or "{}", label="project-panel settings JSON")
             allx[state_key(S["root"])] = sorted(S["expanded"])
             studio_settings.write_settings({KEY_EXP: json.dumps(allx), KEY_KIND: S["kind"]},
                                            settings=s, what="project-panel state")
@@ -640,7 +654,8 @@ def build_panel(parent, hooks):
             return False
         S["root"] = path
         try:
-            allx = json.loads(_settings().value(KEY_EXP, "{}") or "{}")
+            allx = _loads_limited(_settings().value(KEY_EXP, "{}") or "{}",
+                                  label="project-panel settings JSON")
             S["expanded"] = set(allx.get(state_key(path), []))
         except Exception:                                                   # noqa: BLE001
             S["expanded"] = set()
@@ -794,10 +809,15 @@ def build_panel(parent, hooks):
             if not name.lower().endswith(".json"):
                 name += ".json"
             dest = resolve_inside(S["root"], os.path.relpath(os.path.join(base, name), S["root"]))
-            if os.path.exists(dest):
+            if os.path.lexists(dest):
                 raise ValueError("%s already exists; nothing was overwritten" % name)
-            with open(dest, "x", encoding="utf-8") as fh:
-                fh.write(new_pipeline_text())
+            def write_pipeline(temporary):
+                with open(temporary, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(new_pipeline_text())
+            try:
+                _atomic_create(dest, write_pipeline, suffix=".json")
+            except FileExistsError:
+                raise ValueError("%s already exists; nothing was overwritten" % name) from None
         except (ValueError, OSError) as exc:
             H["warn"](tr("Could not create the pipeline"), str(exc)); return None
         reload()
