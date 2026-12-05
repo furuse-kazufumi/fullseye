@@ -120,6 +120,9 @@ pub extern "C" fn fs_image_create(
     if pixels.is_null() || out.is_null() || height <= 0 || width <= 0 {
         return FS_E_INVALID_ARG;
     }
+    // Never leave a caller-visible output handle on a rejected input.
+    // 拒否した入力では、呼び手から見える出力ハンドルを必ず NULL のままにする。
+    unsafe { *out = std::ptr::null_mut() };
     if !(FS_DTYPE_U8..=FS_DTYPE_F64).contains(&dtype) {
         return FS_E_INVALID_ARG; // 宣言された 4 種の外は受けない
     }
@@ -127,8 +130,8 @@ pub extern "C" fn fs_image_create(
         // 正直に: このスパイクは f64 の画素しか読まない。黙って誤読しない。
         return FS_E_UNSUPPORTED;
     }
-    if !(range_hi > range_lo) {
-        return FS_E_INVALID_ARG; // 値域が潰れている画像は受けない(R-3)
+    if !range_lo.is_finite() || !range_hi.is_finite() || !(range_hi > range_lo) {
+        return FS_E_RANGE; // 値域は有限かつ増加していなければならない(R-3)
     }
     let width_usize = match usize::try_from(width) {
         Ok(value) => value,
@@ -142,7 +145,10 @@ pub extern "C" fn fs_image_create(
         Some(value) => value,
         None => return FS_E_SHAPE,
     };
-    let stride = if row_stride_bytes > 0 {
+    if row_stride_bytes <= 0 {
+        return FS_E_SHAPE; // Native ABI と同じく packed stride の暗黙解釈はしない。
+    }
+    let stride = {
         let value = match usize::try_from(row_stride_bytes) {
             Ok(value) => value,
             Err(_) => return FS_E_SHAPE,
@@ -152,9 +158,10 @@ pub extern "C" fn fs_image_create(
             return FS_E_SHAPE;
         }
         value
-    } else {
-        row_bytes
     };
+    if (pixels as usize) % std::mem::align_of::<f64>() != 0 {
+        return FS_E_SHAPE; // Misaligned dereference is rejected before unsafe access.
+    }
     let capacity = match height_usize.checked_mul(width_usize) {
         Some(value) => value,
         None => return FS_E_SHAPE,
@@ -168,7 +175,11 @@ pub extern "C" fn fs_image_create(
         for r in 0..height_usize {
             let row = base.add(r * stride) as *const f64;
             for c in 0..width as usize {
-                px.push(*row.add(c));
+                let value = *row.add(c);
+                if !value.is_finite() {
+                    return FS_E_INVALID_ARG;
+                }
+                px.push(value);
             }
         }
         *out = Box::into_raw(Box::new(FsImage {
@@ -539,17 +550,36 @@ fn real_tuple(vals: Vec<f64>) -> *mut FsTuple {
 /// scipy の `gaussian_filter1d` と同じ半径の取り方: `lw = int(truncate*sigma + 0.5)`、
 /// truncate は既定の 4.0。**ヘッダは半径も端の扱いも決めていない** —— だからここは
 /// 「片方の実装がたまたま選んだ値」であり、差が出たらそれは仕様の穴の場所。
-fn gauss_kernel(sigma: f64) -> Vec<f64> {
-    let lw = (4.0 * sigma + 0.5) as i64;
+fn gauss_kernel(sigma: f64) -> Option<Vec<f64>> {
+    let radius = 4.0 * sigma + 0.5;
+    if !radius.is_finite() || radius > i64::MAX as f64 {
+        return None;
+    }
+    let lw = radius as i64;
+    // Python/scipy uses a radius of zero as the identity. Avoid sigma*sigma = 0
+    // turning the lone 0/0 exponent into NaN. / 半径 0 は Python/scipy と同じ恒等変換。
+    if lw == 0 {
+        return Some(vec![1.0]);
+    }
     let s2 = sigma * sigma;
+    if !s2.is_finite() || s2 == 0.0 {
+        return None;
+    }
     let mut w: Vec<f64> = (-lw..=lw)
         .map(|x| (-0.5 * (x as f64) * (x as f64) / s2).exp())
         .collect();
     let s: f64 = w.iter().sum();
+    if !s.is_finite() || s == 0.0 || !w.iter().all(|value| value.is_finite()) {
+        return None;
+    }
     for v in w.iter_mut() {
         *v /= s;
     }
-    w
+    if w.iter().all(|value| value.is_finite()) {
+        Some(w)
+    } else {
+        None
+    }
 }
 
 /// scipy の `mode='reflect'` = `(d c b a | a b c d)`。境界の**上**で折り返す。
@@ -579,12 +609,16 @@ pub extern "C" fn fs_gauss(img: *const FsImage, sigma: c_double, out: *mut *mut 
     if img.is_null() || out.is_null() {
         return FS_E_INVALID_ARG;
     }
+    unsafe { *out = std::ptr::null_mut() };
     if !sigma.is_finite() || sigma <= 0.0 {
         return FS_E_INVALID_ARG;
     }
     let im = unsafe { &*img };
     let (h, w) = (im.h as i64, im.w as i64);
-    let k = gauss_kernel(sigma);
+    let k = match gauss_kernel(sigma) {
+        Some(kernel) => kernel,
+        None => return FS_E_INVALID_ARG,
+    };
     let lw = (k.len() as i64 - 1) / 2;
 
     // 行方向(列インデックスに沿って)

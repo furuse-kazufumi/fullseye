@@ -467,6 +467,41 @@ def test_inverted_intervals_are_refused_with_the_same_code_on_both_routes(s):
         assert st == FS_E_INVALID_ARG, (route, st, _msg(i))
 
 
+def test_python_route_rejects_a_null_handle_before_dereferencing_it(rust):
+    """A NULL typed handle must return promptly and fail closed / NULL handle は即時拒否する。"""
+    script = r'''
+import ctypes as C
+import sys
+
+class Handle(C.Structure):
+    _fields_ = [("kind", C.c_int), ("ptr", C.c_void_p)]
+
+class Info(C.Structure):
+    _fields_ = [("route", C.c_char * 16), ("op", C.c_char * 64),
+                ("backend", C.c_char * 32), ("degraded", C.c_int),
+                ("message", C.c_char * 512)]
+
+lib = C.CDLL(sys.argv[1])
+lib.fs_apply.argtypes = [C.c_char_p, C.POINTER(Handle), C.c_int, C.c_char_p,
+                         C.c_int, C.POINTER(Handle), C.c_int, C.POINTER(C.c_int),
+                         C.POINTER(Info)]
+lib.fs_apply.restype = C.c_int
+inputs = (Handle * 1)(Handle(1, None))
+outputs = (Handle * 1)()
+n_out = C.c_int(-1)
+status = lib.fs_apply(b"gauss", inputs, 1, b'{"sigma":1.0}', 2,
+                      outputs, 1, C.byref(n_out), C.byref(Info()))
+print(status, n_out.value)
+'''
+    env = dict(os.environ, FULLSEYE_ROOT=str(ROOT), PYTHONPATH=str(ROOT))
+    completed = subprocess.run(
+        [sys.executable, "-c", script, str(Path(rust._name).resolve())],
+        capture_output=True, text=True, timeout=10, env=env,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == "1 0", completed.stdout
+
+
 # --------------------------------------------------------------------------- #
 # 4. fail-closed
 # --------------------------------------------------------------------------- #

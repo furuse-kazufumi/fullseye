@@ -147,6 +147,33 @@ def test_rust_image_create_rejects_a_positive_stride_shorter_than_one_row(rust):
     assert not image.value
 
 
+def test_rust_image_create_matches_native_boundary_validation(rust):
+    """Rust applies the native image-view contract before reading pixels / Rust も native と同じ境界検査をする。"""
+    pixels = (C.c_double * 4)(0.0, 0.5, 1.0, 0.25)
+
+    def create(data, stride, lo=0.0, hi=1.0):
+        image = C.c_void_p(0x1234)
+        status = rust.fs_image_create(data, 2, 2, stride, FS_DTYPE_F64,
+                                      lo, hi, C.byref(image))
+        if image.value:
+            rust.fs_image_release(image)
+        return status, image.value
+
+    for stride in (0, -8):
+        assert create(C.cast(pixels, C.c_void_p), stride) == (3, None)
+
+    misaligned = (C.c_ubyte * 33)()
+    C.memmove(C.addressof(misaligned) + 1, C.addressof(pixels), C.sizeof(pixels))
+    assert create(C.c_void_p(C.addressof(misaligned) + 1), 16) == (3, None)
+
+    for value in (float("nan"), float("inf"), float("-inf")):
+        nonfinite = (C.c_double * 4)(0.0, value, 1.0, 0.25)
+        assert create(C.cast(nonfinite, C.c_void_p), 16) == (1, None)
+
+    for lo, hi in ((float("-inf"), 1.0), (0.0, float("inf")), (1.0, 0.0)):
+        assert create(C.cast(pixels, C.c_void_p), 16, lo, hi) == (4, None)
+
+
 @pytest.mark.parametrize("relative", [-1.0, 2.0, float("nan"), float("inf")])
 def test_rust_and_python_reject_out_of_domain_relative_values(rust, relative):
     """Rust and Python reject the same invalid relative values / 両経路で拒否する。"""
@@ -191,7 +218,6 @@ CASES = [
     ("横縞", lambda: _stripes(), 0.5, 1.0, (0.0, 1.0)),
     ("値域100..300(相対しきい値の写し)", lambda: _wide_range(), 0.5, 1.0, (100.0, 300.0)),
     ("逆さの区間 lo>hi(R-1: 失敗と空を区別)", lambda: np.full((4, 4), 0.5), 0.8, 0.2, (0.0, 1.0)),
-    ("NaN と inf が混じる", lambda: _with_nonfinite(), 0.4, 0.6, (0.0, 1.0)),
     ("枠(端で切れる run)", lambda: _frame(), 0.5, 1.0, (0.0, 1.0)),
     ("値域の外に出た画素", lambda: np.array([[-5.0, 0.5, 7.0], [0.0, 1.0, 0.25]]), 0.0, 1.0, (0.0, 1.0)),
     ("定数画像", lambda: np.full((6, 6), 0.7), 0.7, 0.7, (0.0, 1.0)),
@@ -294,7 +320,7 @@ GAUSS_CASES = [
 ]
 
 
-@pytest.mark.parametrize("sigma", [1.0, 2.5])
+@pytest.mark.parametrize("sigma", [1.0, 2.5, 1.0e-300])
 @pytest.mark.parametrize("name,make", GAUSS_CASES, ids=[c[0] for c in GAUSS_CASES])
 def test_gauss_matches_the_python_oracle(rust, name, make, sigma):
     """`fs_gauss` は**端まで**一致する。
@@ -313,6 +339,7 @@ def test_gauss_matches_the_python_oracle(rust, name, make, sigma):
     rust.fs_image_release(out)
     rust.fs_image_release(img)
     got = buf.reshape(a.shape)
+    assert np.isfinite(got).all(), "%s sigma=%g: Rust が非有限画素を返した" % (name, sigma)
     oracle = np.asarray(
         fslib._REGISTRY["gauss"]["numpy"](
             fslib.FImage(a, value_range=(0.0, 1.0)), sigma).pixels, dtype=np.float64)

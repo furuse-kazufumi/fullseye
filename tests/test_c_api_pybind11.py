@@ -1121,6 +1121,19 @@ def test_abi_0_2_runtime_paths_reject_embedded_nul_bytes():
     assert lib.fs_runtime_create(C.byref(options), C.byref(runtime)) == FS_E_INVALID_ARG
 
 
+def test_runtime_path_cap_is_shared_by_abi_0_1_and_abi_0_2():
+    """Both runtime path ABIs reject a terminated path over the shared cap / ABI 0.1 と 0.2 の上限を揃える。"""
+    lib = C.CDLL(str(_library_path()))
+    _bind(lib)
+    root = C.create_string_buffer(b"x" * 100_000)
+    for minor in (1, 2):
+        runtime = C.c_void_p()
+        options = InitOptions(C.sizeof(InitOptions), C.cast(root, C.c_char_p), None,
+                              1, 0, minor, len(root.value), 0)
+        assert lib.fs_runtime_create(C.byref(options), C.byref(runtime)) == FS_E_INVALID_ARG
+        assert runtime.value is None
+
+
 def test_bounded_strings_do_not_require_nul_and_legacy_entrypoint_remains_abi_0_1_compatible(abi):
     lib, runtime = abi
     op = (C.c_char * len(b"contract:threshold")).from_buffer_copy(b"contract:threshold")
