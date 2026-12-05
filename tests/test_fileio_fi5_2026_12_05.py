@@ -172,6 +172,42 @@ def test_pcd_binary_payload_budget_is_checked_before_backend(tmp_path, monkeypat
     assert not called
 
 
+def test_pcd_decoded_size_cap_is_checked_before_lzf(tmp_path, monkeypatch):
+    path = tmp_path / "over-cap.pcd"
+    expected = 10 * 3 * 4
+    path.write_bytes(_pcd_header(points=10, data="binary_compressed")
+                     + struct.pack("<II", 1, expected) + b"x")
+    monkeypatch.setattr(meshio_opt, "MAX_DECODED_BYTES", expected - 1)
+    import pypcd4.pypcd4 as pypcd_module
+
+    called = []
+    monkeypatch.setattr(pypcd_module.lzf, "decompress",
+                        lambda *args: called.append(args))
+    with pytest.raises(ValueError, match="MAX_DECODED_BYTES"):
+        meshio_opt.read_pcd(str(path))
+    assert not called
+
+
+def test_pcd_hostile_uint32_payload_does_not_reach_lzf(tmp_path, monkeypatch):
+    # Keep this small on disk while matching the declared 2.4 GB xyz payload.
+    # 小さなファイルで宣言上の 2.4 GB xyz payload を再現する。
+    header = (b"# " + b"x" * 53 + b"\n"
+              b"FIELDS x y z\nSIZE 4 4 4\nTYPE F F F\nCOUNT 1 1 1\n"
+              b"WIDTH 200000000\nPOINTS 200000000\nDATA binary_compressed\n")
+    raw = header + struct.pack("<II", 1, 2_400_000_000) + b"x"
+    assert len(raw) == 168
+    path = tmp_path / "hostile.pcd"
+    path.write_bytes(raw)
+    import pypcd4.pypcd4 as pypcd_module
+
+    called = []
+    monkeypatch.setattr(pypcd_module.lzf, "decompress",
+                        lambda *args: called.append(args))
+    with pytest.raises(ValueError, match="MAX_DECODED_BYTES"):
+        meshio_opt.read_pcd(str(path))
+    assert not called
+
+
 def test_pcd_count_cap_and_duplicate_points_use_parsed_metadata(tmp_path):
     path = tmp_path / "bad-count.pcd"
     raw = _pcd_header(points=1, data="ascii").replace(
@@ -253,6 +289,28 @@ Frame Time: 0.01
     result = motionio.read_bvh(_bvh(text, tmp_path))
     assert np.allclose(result["positions"][0, 1], [0.0, 0.0, 1.0])
     assert result["channels"][0] == ["xrotation"]
+
+
+def test_bvh_uppercase_xrotation_is_applied(tmp_path):
+    text = """HIERARCHY
+ROOT root
+{
+OFFSET 0 0 0
+CHANNELS 1 XROTATION
+JOINT child
+{
+OFFSET 0 1 0
+CHANNELS 0
+}
+}
+MOTION
+Frames: 1
+Frame Time: 0.01
+90
+"""
+    result = motionio.read_bvh(_bvh(text, tmp_path, "uppercase-xrotation.bvh"))
+    assert np.allclose(result["positions"][0, 1], [0.0, 0.0, 1.0])
+    assert result["channels"][0] == ["XROTATION"]
 
 
 @pytest.mark.parametrize("channel", ["Xbogus", "Qrotation", "Xfooposition", "Wposition"])
@@ -373,6 +431,20 @@ def test_studio_input_preserves_missing_npy_oserror(tmp_path):
 
     with pytest.raises(FileNotFoundError):
         studio_program._studio_input(str(tmp_path / "missing.npy"))
+
+
+@pytest.mark.parametrize("kind", ["empty", "zip"])
+def test_studio_input_rejects_unreadable_npy_as_value_error(tmp_path, kind):
+    import studio_program
+
+    path = tmp_path / "bad.npy"
+    if kind == "empty":
+        path.write_bytes(b"")
+    else:
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("values.npy", b"not an array")
+    with pytest.raises(ValueError, match="expected an NPY ndarray|expected a readable NPY ndarray"):
+        studio_program._studio_input(str(path))
 
 
 def _sidecar_ref(path, name):

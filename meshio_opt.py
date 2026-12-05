@@ -91,10 +91,11 @@ MAX_FACES = 100_000_000
 MAX_POINTS = 200_000_000
 #: Refuse a PCD field-count sum that would make pypcd4 manufacture too many names.
 MAX_PCD_COUNT = 4096
-#: Refuse a decoded binary-compressed PCD payload over 4 GiB before LZF allocates
-#: it.  This leaves room for the documented 2e8-point xyz float32 cloud (2.4 GiB)
-#: while still bounding decompression of a small hostile input.
-MAX_DECODED_BYTES = 4 * (1 << 30)
+#: Refuse a decoded binary-compressed PCD payload over the file-size memory
+#: budget before LZF allocates it.  This is deliberately below uint32's full
+#: range, so the guard remains effective for hostile compressed inputs.
+#: ファイルサイズ相当の上限を展開前に適用し、uint32 全域ではない実効的な防御にする。
+MAX_DECODED_BYTES = MAX_FILE_BYTES
 #: glTF 2.0 byteStride is a 4-byte multiple no larger than 255 bytes.
 MAX_GLTF_BYTE_STRIDE = 255
 
@@ -748,8 +749,9 @@ def read_pcd(path: str):
     is not installed, and ``ValueError`` (naming the path) on a broken file, a point
     count over ``MAX_POINTS``, a decoded payload over ``MAX_DECODED_BYTES``, or a
     cloud lacking x/y/z fields.  PCD headers are checked before pypcd4 allocates;
-    ``MAX_DECODED_BYTES`` is 4 GiB so the documented 2e8-point xyz float32 payload
-    remains admissible while compressed hostile inputs remain bounded.
+    The declared ``points * itemsize`` must match the compressed header's
+    uncompressed size before the backend is called, and the decoded-size cap is
+    enforced before LZF allocates.  圧縮データは展開前に宣言サイズを検査し、上限を超える入力を拒否する。
     """
     src = str(path)
     data = _read_pcd_bytes(src)
