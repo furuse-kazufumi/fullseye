@@ -1,12 +1,13 @@
 import io
 import json
+import os
 
 import numpy as np
 import pytest
 
 from fullseye.mcp import Catalog, call_tool, dispatch
-from fullseye.mcp.handles import HandleStore
-from fullseye.mcp.server import write_message
+from fullseye.mcp.handles import HandleStore, safe_exception_detail
+from fullseye.mcp.server import tool_result, write_message
 
 
 def test_mc4_image_errors_redact_paths_through_call_and_dispatch(tmp_path):
@@ -40,11 +41,78 @@ def test_mc4_safe_exception_detail_handles_repr_and_home_forms(tmp_path, monkeyp
     root.mkdir()
     store = HandleStore(roots=[str(root)], thumb_dir=str(tmp_path / "thumbs"))
     monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
-    detail = store.safe_exception_detail(
-        PermissionError("denied %r" % str(root / "nested" / "locked.npy")))
-    assert str(root) not in detail
-    assert "locked.npy" in detail
-    assert "PermissionError" in detail
+    home = tmp_path / "home"
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("HOME", str(home))
+    root_file = str(root / "nested" / "locked.npy")
+    home_file = str(home / "nested" / "home.npy")
+    forms = (root_file, root_file.replace(os.sep, "/"), repr(root_file),
+             root_file.replace("\\", "\\\\"), home_file.replace(os.sep, "/"))
+    for form in forms:
+        detail = store.safe_exception_detail(PermissionError("denied %s" % form))
+        assert str(root) not in detail
+        assert str(home) not in detail
+        assert "PermissionError" in detail
+    assert "locked.npy" in store.safe_exception_detail(PermissionError(root_file))
+
+
+def test_mc5_unknown_absolute_exception_detail_fails_closed(tmp_path):
+    root = tmp_path / "root"
+    store = HandleStore(roots=[str(root)], thumb_dir=str(tmp_path / "thumbs"))
+    unknown = os.path.join(tmp_path.anchor or os.sep, "unconfigured", "secret.npy")
+    detail = safe_exception_detail(OSError("cannot open " + unknown), roots=store.roots)
+    assert detail == "OSError: details omitted"
+
+
+@pytest.fixture
+def mc5_bad_files(tmp_path):
+    root = tmp_path / "private-root"
+    root.mkdir()
+    files = {
+        "bad_png": b"not an image",
+        "truncated_png": b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR",
+        "truncated_jpeg": b"\xff\xd8\xff\xe0\x00\x10JFIF",
+        "npy_magic": b"not an npy file",
+        "npy_truncated": b"\x93NUMPY\x01\x00",
+    }
+    paths = {}
+    for name, payload in files.items():
+        suffix = ".npy" if name.startswith("npy_") else ".png" if "png" in name else ".jpg"
+        path = root / (name + suffix)
+        path.write_bytes(payload)
+        paths[name] = path
+    object_path = root / "npy_unreadable.npy"
+    np.save(object_path, np.array([{"not": "numeric"}], dtype=object), allow_pickle=True)
+    paths["npy_unreadable"] = object_path
+    return tmp_path, root, paths
+
+
+@pytest.mark.parametrize("tool", ["fullseye_load_image", "fullseye_load_stack"])
+@pytest.mark.parametrize("kind", ["bad_png", "truncated_png", "truncated_jpeg",
+                                   "npy_magic", "npy_truncated", "npy_unreadable"])
+def test_mc5_all_loader_error_paths_are_redacted_in_call_and_dispatch(tool, kind, mc5_bad_files):
+    tmp_path, root, paths = mc5_bad_files
+    cat = Catalog.load()
+    store = HandleStore(roots=[str(root)], thumb_dir=str(tmp_path / "thumbs"))
+    path = paths[kind]
+    for supplied_path in (str(path), path.name):
+        arguments = ({"path": supplied_path, "vision": "none"} if tool.endswith("image") else
+                     {"paths": [supplied_path], "sort": "images"})
+        with pytest.raises(Exception) as caught:
+            call_tool(tool, arguments, cat, store)
+        message = str(caught.value)
+        assert str(path) not in message
+        assert str(tmp_path) not in message
+        assert "<root>/" + path.name in message
+
+        response = dispatch({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": tool, "arguments": arguments}}, cat, store)
+        payload = json.dumps(response, ensure_ascii=False)
+        assert response["error"]["code"] == -32602
+        assert str(path) not in payload
+        assert str(tmp_path) not in payload
+        assert "<root>/" + path.name in payload
 
 
 def test_mc4_inspect_normalizes_nested_primitive_values_without_new_handles(tmp_path):
@@ -94,3 +162,82 @@ def test_mc4_serialization_guard_converts_unserializable_response_to_internal_er
                         "result": {"value": np.array([1])}}, framing="lines")
     response = json.loads(out.getvalue())
     assert response["error"]["code"] == -32603
+
+
+@pytest.mark.parametrize("value", [
+    {np.int64(1): "numpy key"},
+    {np.bool_(True): "numpy bool key"},
+    {(1, 2): "tuple key"},
+])
+def test_mc5_inspect_unrepresentable_keys_is_fail_soft(value, tmp_path):
+    store = HandleStore(roots=[], max_bytes=1_000_000, thumb_dir=str(tmp_path))
+    handle = store.put(value, sort="primitive", provenance=[]) ["handle"]
+    result = call_tool("fullseye_inspect", {"handle": handle, "vision": "none"},
+                       Catalog.load(), store)
+    assert result.get("isError") is not True
+    assert result["structuredContent"]["value"] == {str(key): value[key] for key in value}
+    json.dumps(result["structuredContent"], allow_nan=False)
+
+
+def test_mc5_inspect_cyclic_value_is_fail_soft(tmp_path):
+    value = []
+    value.append(value)
+    store = HandleStore(roots=[], max_bytes=1_000_000, thumb_dir=str(tmp_path))
+    handle = store.put(value, sort="primitive", provenance=[]) ["handle"]
+    result = call_tool("fullseye_inspect", {"handle": handle, "vision": "none"},
+                       Catalog.load(), store)
+    assert result.get("isError") is not True
+    assert "structuredContent" not in result
+    assert result["_meta"]["fullseye"]["structured_dropped"] is True
+
+
+@pytest.mark.parametrize("value", [1.5, {"answer": 3}])
+def test_mc5_existing_float_and_dict_inspect_shapes_remain_stable(value, tmp_path):
+    store = HandleStore(roots=[], max_bytes=1_000_000, thumb_dir=str(tmp_path))
+    handle = store.put(value, sort="primitive", provenance=[]) ["handle"]
+    result = call_tool("fullseye_inspect", {"handle": handle, "vision": "none"},
+                       Catalog.load(), store)
+    assert result["structuredContent"]["value"] == value
+
+
+def test_mc5_dispatch_inspect_can_be_serialized_on_the_wire(tmp_path):
+    store = HandleStore(roots=[], max_bytes=1_000_000, thumb_dir=str(tmp_path))
+    handle = store.put({"answer": 3}, sort="primitive", provenance=[]) ["handle"]
+    response = dispatch({
+        "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+        "params": {"name": "fullseye_inspect",
+                    "arguments": {"handle": handle, "vision": "none"}}},
+        Catalog.load(), store)
+    output = io.BytesIO()
+    write_message(output, response, framing="lines")
+    assert json.loads(output.getvalue()) == response
+
+
+def test_mc5_pipeline_fit_plane_value_handle_can_be_inspected_via_dispatch(tmp_path):
+    points = np.array([[x, y, 0.5 * x + 0.2 * y + 1.0]
+                       for x, y in ((0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (0, 2))])
+    store = HandleStore(roots=[], max_bytes=10_000_000, thumb_dir=str(tmp_path))
+    source = store.put(points, sort="points", provenance=[]) ["handle"]
+    pipeline = dispatch({
+        "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+        "params": {"name": "fullseye_pipeline",
+                    "arguments": {"handle": source,
+                                  "stages": [{"op": "fit_plane_3d"}],
+                                  "vision": "none"}}}, Catalog.load(), store)
+    assert pipeline["result"]["isError"] is False, pipeline
+    value_handle = pipeline["result"]["structuredContent"]["stages"][0]["value_handle"]
+    inspected = dispatch({
+        "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+        "params": {"name": "fullseye_inspect",
+                    "arguments": {"handle": value_handle, "vision": "none"}}},
+        Catalog.load(), store)
+    assert inspected["result"]["isError"] is False, inspected
+    assert inspected["result"]["structuredContent"]["value"][-1] < 1e-6
+
+
+def test_mc5_tool_result_drops_nan_structured_content_without_rpc_failure():
+    result = tool_result("ok", {"value": float("nan")})
+    assert result["isError"] is False
+    assert "structuredContent" not in result
+    assert result["_meta"]["fullseye"]["structured_dropped"] is True
+    json.dumps(result, allow_nan=False)

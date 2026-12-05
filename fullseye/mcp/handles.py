@@ -319,25 +319,7 @@ class HandleStore:
         Keep decoder reasons when safe; if an unknown absolute path remains,
         fail closed with a fixed marker instead of guessing that it is safe.
         """
-        text = str(exc)
-        replacements: list[tuple[str, str]] = []
-        for root in self.roots:
-            replacements.extend((form, "<root>") for form in _path_forms(root))
-        home_paths = {
-            os.path.expanduser("~"),
-            os.environ.get("USERPROFILE", ""),
-            os.environ.get("HOME", ""),
-        }
-        for home in home_paths:
-            if home:
-                replacements.extend((form, "<home>") for form in _path_forms(home))
-        # Longest first keeps a configured child root more specific than home.
-        for form, label in sorted(set(replacements), key=lambda row: len(row[0]), reverse=True):
-            text = re.sub(re.escape(form), label, text,
-                          flags=re.IGNORECASE if os.name == "nt" else 0)
-        if _contains_absolute_path(text):
-            text = "details omitted"
-        return "%s: %s" % (type(exc).__name__, text[:200])
+        return safe_exception_detail(exc, roots=self.roots)
 
     def _inside_roots(self, path: str) -> bool:
         try:
@@ -707,3 +689,35 @@ def _path_forms(path: str) -> set[str]:
 def _contains_absolute_path(text: str) -> bool:
     """Detect an absolute path left after known roots were redacted."""
     return bool(_WINDOWS_ABSOLUTE_PATH.search(text) or _POSIX_ABSOLUTE_PATH.search(text))
+
+
+def safe_exception_detail(exc: BaseException, *, roots=()) -> str:
+    """Return a bounded exception detail with all known host paths redacted.
+
+    ``roots`` is shared by the in-process handle store and the isolated worker.
+    Raw, slash-normalized, repr-escaped, and home-directory forms are replaced
+    before truncation.  An absolute path that is not known is fail-closed.
+    """
+    try:
+        text = str(exc)
+    except Exception:                                           # noqa: BLE001 - untrusted exception text
+        text = "<unavailable exception detail>"
+    replacements: list[tuple[str, str]] = []
+    for root in roots:
+        if root:
+            replacements.extend((form, "<root>") for form in _path_forms(root))
+    home_paths = {
+        os.path.expanduser("~"),
+        os.environ.get("USERPROFILE", ""),
+        os.environ.get("HOME", ""),
+    }
+    for home in home_paths:
+        if home:
+            replacements.extend((form, "<home>") for form in _path_forms(home))
+    # Longest first keeps a configured child root more specific than home.
+    for form, label in sorted(set(replacements), key=lambda row: len(row[0]), reverse=True):
+        text = re.sub(re.escape(form), label,
+                      text, flags=re.IGNORECASE if os.name == "nt" else 0)
+    if _contains_absolute_path(text):
+        text = "details omitted"
+    return "%s: %s" % (type(exc).__name__, text[:200])

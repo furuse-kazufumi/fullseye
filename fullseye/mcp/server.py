@@ -2366,6 +2366,17 @@ def _inspect_json_value(value, max_bytes: int):
     return normalized, non_finite, None, len(encoded)
 
 
+def _inspect_text_value(value) -> str:
+    """Render an inspect value for text without allowing hostile keys/cycles to raise."""
+    try:
+        return json.dumps(value, ensure_ascii=False, default=repr)[:2000]
+    except (TypeError, ValueError, OverflowError):
+        try:
+            return repr(value)[:2000]
+        except Exception:                                         # noqa: BLE001 - untrusted value repr
+            return "<value could not be rendered>"
+
+
 def _apply_isolated(a: dict, edge: dict, cat: Catalog, store: HandleStore, *,
                     max_structured_bytes: int | None = None) -> dict:
     """台帳 op(隔離して走る物)の fullseye_apply: 1 段の fullseye_pipeline と同じ経路・同じ検査で走らせる。"""
@@ -3010,7 +3021,7 @@ def _inspect(a: dict, store: HandleStore, *,
     if not isinstance(arr, np.ndarray):
         normalized, non_finite, issue, measured = _inspect_json_value(arr, max_structured_bytes)
         text = "%s sort=%s value=%s" % (meta["handle"], meta["sort"],
-                                         json.dumps(arr, ensure_ascii=False, default=repr)[:2000])
+                                         _inspect_text_value(arr))
         if issue is not None:
             text += "\nvalue omitted from structuredContent: %s" % issue
             result = tool_result(text, dict(meta), max_structured_bytes=max_structured_bytes)

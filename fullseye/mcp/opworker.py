@@ -49,6 +49,8 @@ import time
 
 import numpy as np
 
+from .handles import safe_exception_detail
+
 #: 子がメモリの上限で自分を止めたときの終了コード。
 EXIT_MEMORY = 86
 #: 子の起動と import を待つ上限(秒)。op の実行時間の上限とは別。
@@ -502,6 +504,7 @@ def _child_main(tmp: str) -> int:
     sys.stdout = sys.stderr                               # op の print がプロトコルを壊さない
     sys.dont_write_bytecode = True
     sandbox = _Sandbox(tmp)
+    error_roots = _read_roots(tmp)
     sys.addaudithook(sandbox.hook)
     state = {"limit": 0, "active": False}
 
@@ -553,7 +556,9 @@ def _child_main(tmp: str) -> int:
             kwargs = {str(k): decode_tree(v, in_dir) for k, v in (job.get("kwargs") or {}).items()}
         except Exception as exc:                                   # noqa: BLE001
             send({"id": jid, "phase": "done", "ok": False,
-                  "error": {"type": type(exc).__name__, "message": str(exc)[:400], "stage": "prepare"}})
+                  "error": {"type": type(exc).__name__,
+                             "message": safe_exception_detail(exc, roots=error_roots)[:400],
+                             "stage": "prepare"}})
             continue
         send({"id": jid, "phase": "ready"})
         state["limit"] = (_memory_bytes() + int(job["max_rss"])) if job.get("max_rss") else 0
@@ -600,7 +605,9 @@ def _child_main(tmp: str) -> int:
             os._exit(EXIT_MEMORY)
         except BaseException as exc:                               # noqa: BLE001 - op の失敗は結果として返す
             reply = {"id": jid, "phase": "done", "ok": False,
-                     "error": {"type": type(exc).__name__, "message": str(exc)[:400], "stage": "run"}}
+                     "error": {"type": type(exc).__name__,
+                                "message": safe_exception_detail(exc, roots=error_roots)[:400],
+                                "stage": "run"}}
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 reply["error"]["message"] = "the op tried to stop the interpreter"
             text = json.dumps(reply, ensure_ascii=False) + "\n"
@@ -781,9 +788,11 @@ class OpWorker:
                     try:
                         value = decode_tree(reply["value"], out_dir, max_elements=job.get("max_elements"))
                     except ResultTooLarge as exc:
-                        raise OpWorkerError("output_limit", str(exc)) from None
+                        raise OpWorkerError("output_limit", safe_exception_detail(exc, roots=(self._tmp,))) from None
                     except (ValueError, KeyError, OSError, TypeError) as exc:
-                        raise OpWorkerError("unsupported_value", "the op result could not be read back: %s" % exc) from None
+                        detail = safe_exception_detail(exc, roots=(self._tmp,))
+                        raise OpWorkerError("unsupported_value",
+                                            "the op result could not be read back: %s" % detail) from None
                     return value, {"elapsed_s": float(reply.get("elapsed_s", 0.0))}
             finally:
                 shutil.rmtree(in_dir, ignore_errors=True)
