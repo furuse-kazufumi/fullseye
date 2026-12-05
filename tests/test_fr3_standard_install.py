@@ -85,7 +85,7 @@ def test_public_examples_finish_without_cv2(tmp_path):
 
 
 def test_quickstart_three_seeds_without_optional_backends(tmp_path):
-    """CI quickstart survives real-input dependency misses for three seeds."""
+    """CI quickstart survives optional-backend misses for three seeds."""
     _write_backend_blocker(tmp_path)
     for seed in (0, 1, 2):
         env = _env(block_cv2=tmp_path, ci=True)
@@ -97,7 +97,34 @@ def test_quickstart_three_seeds_without_optional_backends(tmp_path):
         output = run.stdout + run.stderr
         assert run.returncode == 0, "seed %d\n%s" % (seed, output)
         assert "traceback" not in output.lower()
-        assert "optional backends: skipped" in output
+
+
+def test_real_input_optional_backend_probe_hits_evolution_fail_soft_path(tmp_path):
+    """A real contour reaches convexity_xld and proves the individual floor is active."""
+    _write_backend_blocker(tmp_path)
+    code = """
+import numpy as np
+import ops
+import problems
+
+prob = problems.PROBLEMS["count"]
+genome = ops.genome_for_names([
+    {"op": "edges_sub_pix", "a": 0.2, "b": 0.0},
+    {"op": "convexity_xld", "a": 0.0, "b": 0.0},
+], prob.in_sort)
+assert genome is not None
+score = prob.score(genome, prob.make(1, 64, 0))
+assert score == -np.inf, score
+notice = ops.runtime_unavailable_summary()
+assert notice is not None
+assert "unavailable at runtime" in notice
+assert "skipped" not in notice
+print(notice)
+"""
+    run = subprocess.run([sys.executable, "-c", code], cwd=ROOT,
+                         env=_env(block_cv2=tmp_path), capture_output=True,
+                         text=True, check=False, timeout=120)
+    assert run.returncode == 0, run.stdout + run.stderr
 
 
 def test_rag_cli_rejects_nonpositive_k_without_traceback():

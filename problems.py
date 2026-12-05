@@ -91,7 +91,7 @@ class Problem:
     in_sort: str = "image"  # pipeline start sort (image | volume | ...)
 
     def score(self, genome, data) -> float:
-        """Score a genome, quarantining only optional-dependency failures.
+        """Score a genome, flooring only optional-dependency failures.
 
         A backend may take a dependency-dependent branch only for real input,
         so the candidate probe cannot prove that every evaluation is safe.  If

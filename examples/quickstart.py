@@ -55,24 +55,6 @@ def main() -> None:
     prob = problems.PROBLEMS["count"]
     data = prob.make(6, 64, 0)
 
-    # In the CI smoke mode, force the real-input branch that needs OpenCV.  A
-    # zero-contour availability probe cannot exercise this branch, so the
-    # individual-scoring path must do it and print its diagnostic notice.
-    # CI の縮小実行では OpenCV を要する実入力経路を必ず通し、個体評価の通知を確認できるようにする。
-    if ci:
-        probe = ops.genome_for_names([
-            {"op": "edges_sub_pix", "a": 0.2, "b": 0.0},
-            {"op": "convexity_xld", "a": 0.0, "b": 0.0},
-        ], prob.in_sort)
-        if probe is None:
-            raise SystemExit("quickstart: dependency probe pipeline is not representable")
-        probe_score = prob.score(probe, prob.make(1, 64, seed))
-        if not np.isfinite(probe_score):
-            notice = ops.runtime_unavailable_summary()
-            if notice is None:
-                raise SystemExit("quickstart: dependency probe failed without a notice")
-            print("dependency probe:", notice)
-
     g = np.random.default_rng(seed).random(ops.GENOME_LEN)
     print(f"random genome scores {prob.score(g, data):.3f} {prob.unit} | pipeline: {ops.pipeline_str(g)}")
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+import evolve
 import ops
 import problems
 from backend_safe import MissingDependencyError
@@ -38,6 +39,46 @@ def test_evolutionary_score_floors_dependency_failure_and_records_operator(monke
         assert ops.runtime_unavailable() == ("convexity_xld",)
     finally:
         ops.reset_runtime_unavailable()
+
+
+def test_runtime_notice_calls_failure_unavailable_not_skip():
+    """Runtime diagnostics describe recorded failures without claiming operators were skipped."""
+    ops.reset_runtime_unavailable()
+    try:
+        ops.mark_runtime_unavailable("convexity_xld", MissingDependencyError("convexity_xld", "cv2"))
+        notice = ops.runtime_unavailable_summary()
+        assert notice is not None
+        assert "unavailable at runtime" in notice
+        assert "skipped" not in notice
+    finally:
+        ops.reset_runtime_unavailable()
+
+
+def test_final_champion_holdout_and_locked_scores_are_fail_closed(monkeypatch, tmp_path):
+    """Final champion split scores must propagate dependency failures, not write -Infinity."""
+    prob = problems.Problem(
+        name="fr7", unit="score", make=lambda n, size, seed: {
+            "input": [np.zeros((size, size)) for _ in range(n)],
+            "items": [0.0 for _ in range(n)],
+        },
+        score_value=lambda value, item: 1.0,
+        hand_stages=lambda: [],
+    )
+    monkeypatch.setattr(prob, "score", lambda genome, data: 1.0)
+    calls = []
+    error = MissingDependencyError("convexity_xld", "cv2")
+
+    def strict_score(stages, data):
+        calls.append(data)
+        if len(calls) == 2:
+            raise error
+        return 0.5
+
+    monkeypatch.setattr(prob, "score_stages", strict_score)
+    with pytest.raises(MissingDependencyError):
+        evolve.run(prob, workdir=tmp_path, gens=0, pop=1, seed=0, verbose=False)
+    assert len(calls) == 2
+    assert not (tmp_path / "champion_fr7.json").exists()
 
 
 def test_fixed_pipeline_propagates_dependency_failure(monkeypatch):

@@ -3106,13 +3106,13 @@ def mark_runtime_unavailable(name: str | None, exc: BaseException | None = None)
 
 
 def runtime_unavailable() -> tuple[str, ...]:
-    """Return the sorted operators quarantined in this evaluation run."""
+    """Return operators recorded as unavailable in this evaluation run / 実行中に利用不能と記録した op。"""
     with _RUNTIME_UNAVAILABLE_LOCK:
         return tuple(sorted(_RUNTIME_UNAVAILABLE))
 
 
 def runtime_unavailable_summary() -> str | None:
-    """Return the one-line user notice for runtime dependency skips, if any.
+    """Return the one-line notice for runtime dependency failures, if any.
 
     The OpenCV extra is included explicitly because the motivating failure is
     the cv2 contour path; the GPU extra is also named when torch/kornia were
@@ -3127,7 +3127,7 @@ def runtime_unavailable_summary() -> str | None:
     commands = ['pip install "fullseye[opencv]"']
     if any(reason in {"torch", "kornia"} for reason in reasons):
         commands.append('pip install "fullseye[gpu]"')
-    return ("optional backends: skipped %d unavailable op(s); run %s to enable them."
+    return ("optional backends: %d op(s) unavailable at runtime; run %s to enable them."
             % (len(names), " or ".join(commands)))
 
 

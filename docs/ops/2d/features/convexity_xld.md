@@ -6,7 +6,7 @@ in: contour
 out: feature
 halcon: convexity_xld
 gpu: なし
-examples: [gallery2d_features, quickstart]
+examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.2.2  # fullseye lib version this note was generated for
@@ -62,7 +62,6 @@ convexity_xld 0.50 0.50
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [gallery2d_features](../../../../examples/gallery2d_features.py) — `py -3.11 examples/gallery2d_features.py`
-- [quickstart](../../../../examples/quickstart.py) — `py -3.11 examples/quickstart.py`
 
 ## 型が繋がる次の op(`feature` を入力に取れる)
 
