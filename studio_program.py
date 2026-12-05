@@ -962,7 +962,7 @@ def _studio_input(path: str | None = None):
     if path.lower().endswith(".npy"):
         try:
             arr = np.load(path, allow_pickle=False)
-        except (ValueError, OSError, EOFError) as e:
+        except (ValueError, EOFError) as e:
             raise ValueError("%s: expected a readable NPY ndarray (%s: %s)"
                              % (path, type(e).__name__, e)) from e
         if not isinstance(arr, np.ndarray):

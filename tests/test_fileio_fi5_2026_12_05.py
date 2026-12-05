@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import struct
+import tracemalloc
 import zipfile
 
 import numpy as np
@@ -17,6 +18,7 @@ import defs_io
 import meshio_opt
 import motionio
 import volio
+from fullseye.mcp import opworker
 
 
 def _npz_with_header(tmp_path, shape, dtype, name="volume.npz"):
@@ -61,6 +63,77 @@ def test_npz_non_numeric_dtype_is_rejected_before_read_array(tmp_path, monkeypat
     with pytest.raises(ValueError, match="non-numeric dtype"):
         volio._read_npz(str(path), None)
     assert not called
+
+
+def test_npz_complex128_raw_size_is_checked_before_read_array(tmp_path, monkeypatch):
+    nvox = volio.MAX_VOLUME_BYTES // 16 + 1
+    path = _npz_with_header(tmp_path, (nvox, 1, 1), np.complex128, "complex.npz")
+    called = []
+    monkeypatch.setattr(np.lib.format, "read_array", lambda *a, **k: called.append(True))
+    with pytest.raises(ValueError, match="raw bytes"):
+        volio._read_npz(str(path), None)
+    assert not called
+
+
+def test_opworker_rejects_negative_shape_dimension():
+    with pytest.raises(ValueError, match="dimension 1 is negative"):
+        opworker._checked_shape_product((2, -1, 3))
+
+
+def test_pcd_read_does_not_preallocate_the_file_cap(tmp_path, monkeypatch):
+    from pypcd4 import PointCloud
+
+    path = tmp_path / "small.pcd"
+    path.write_bytes(_pcd_header(points=10, data="binary") + b"\0" * (10 * 3 * 4))
+    monkeypatch.setattr(meshio_opt, "MAX_FILE_BYTES", 4 * 1024 * 1024)
+    # Import/backend setup is outside the measurement; この回帰の対象は
+    # MAX_FILE_BYTES 分を無条件に確保する BufferedReader の割当てである。
+    assert PointCloud is not None
+    tracemalloc.start()
+    try:
+        points, attrs = meshio_opt.read_pcd(str(path))
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert points.shape == (10, 3) and attrs == {}
+    assert peak < 3 * 1024 * 1024
+
+
+@pytest.mark.parametrize("broken", [b"POINTS  !", b"DATA  !"])
+def test_pcd_backend_header_errors_are_named_value_errors(tmp_path, broken):
+    path = tmp_path / "broken-header.pcd"
+    raw = _pcd_header(points=1, data="binary")
+    if broken.startswith(b"POINTS"):
+        raw = raw.replace(b"POINTS 1\n", broken + b"\n")
+    else:
+        raw = raw.replace(b"DATA binary\n", broken + b"\n")
+    path.write_bytes(raw)
+    with pytest.raises(ValueError, match="not a valid PCD file") as excinfo:
+        meshio_opt.read_pcd(str(path))
+    assert str(path) in str(excinfo.value)
+
+
+def test_pcd_count_total_is_checked_before_backend(tmp_path, monkeypatch):
+    path = tmp_path / "too-many-fields.pcd"
+    path.write_bytes(_pcd_header(points=1, fields="x y z", sizes="4 4 4",
+                                 types="F F F", counts="1 1 1000000", data="binary"))
+    from pypcd4 import PointCloud
+    called = []
+    monkeypatch.setattr(PointCloud, "from_fileobj", lambda *args: called.append(True))
+    with pytest.raises(ValueError, match="MAX_PCD_COUNT"):
+        meshio_opt.read_pcd(str(path))
+    assert not called
+
+
+def test_small_real_lzf_pcd_roundtrip(tmp_path):
+    from pypcd4 import Encoding, PointCloud
+
+    values = np.arange(30, dtype=np.float32).reshape(10, 3)
+    path = tmp_path / "real-lzf.pcd"
+    PointCloud.from_xyz_points(values).save(str(path), encoding=Encoding.BINARY_COMPRESSED)
+    assert b"DATA binary_compressed" in path.read_bytes()
+    points, _ = meshio_opt.read_pcd(str(path))
+    assert points.shape == (10, 3) and np.allclose(points, values)
 
 
 def _pcd_header(*, points, fields="x y z", sizes="4 4 4", types="F F F",
@@ -132,6 +205,15 @@ def test_gltf_data_uri_rejects_invalid_base64(tmp_path, body):
     path = _gltf_with_uri(tmp_path, "data:application/octet-stream;base64," + body)
     with pytest.raises(ValueError, match="base64"):
         meshio_opt.read_gltf(str(path))
+
+
+@pytest.mark.parametrize("body", ["QUJéD", "Ｑ", "QUJD\u00a0"])
+def test_gltf_data_uri_rejects_non_ascii_base64_with_context(tmp_path, body):
+    path = _gltf_with_uri(tmp_path, "data:application/octet-stream;base64," + body,
+                          "non-ascii.gltf")
+    with pytest.raises(ValueError, match="buffer 0.*base64") as excinfo:
+        meshio_opt.read_gltf(str(path))
+    assert str(path) in str(excinfo.value)
 
 
 def test_gltf_data_uri_requires_base64_and_accepts_ascii_whitespace(tmp_path):
@@ -254,6 +336,43 @@ Frame Time: 0.01
 """
     result = motionio.read_bvh(_bvh(text, tmp_path))
     assert np.isfinite(result["positions"]).all()
+
+
+@pytest.mark.parametrize("channels", ["-1", "1.5", "2 Xrotation JOINT child"])
+def test_bvh_channel_count_errors_do_not_consume_joint_tokens(tmp_path, channels):
+    text = f"""HIERARCHY
+ROOT root
+{{
+OFFSET 0 0 0
+CHANNELS {channels}
+}}
+MOTION
+Frames: 1
+Frame Time: 0.01
+0
+"""
+    with pytest.raises(ValueError, match="CHANNELS"):
+        motionio.read_bvh(_bvh(text, tmp_path, "bad-channels.bvh"))
+
+
+def test_mha_huge_declared_shape_is_rejected_before_execute(tmp_path):
+    pytest.importorskip("SimpleITK")
+    path = tmp_path / "huge.mha"
+    path.write_text("""ObjectType = Image
+NDims = 3
+DimSize = 4194304 2097152 2097152
+ElementType = MET_UCHAR
+ElementDataFile = LOCAL
+""", encoding="ascii")
+    with pytest.raises(ValueError, match="MAX_VOLUME_BYTES"):
+        volio.read_volume(str(path))
+
+
+def test_studio_input_preserves_missing_npy_oserror(tmp_path):
+    import studio_program
+
+    with pytest.raises(FileNotFoundError):
+        studio_program._studio_input(str(tmp_path / "missing.npy"))
 
 
 def _sidecar_ref(path, name):

@@ -51,9 +51,11 @@ Honest limitations — nothing here claims more than its round-trip test proves:
     mis-scaled — document, don't guess silently.
 
 Fail-closed on untrusted input (a hostile file must not exhaust memory): the file
-size is capped (``MAX_FILE_BYTES``) and declared vertex / face / point counts are
-checked against ``MAX_VERTICES`` / ``MAX_FACES`` / ``MAX_POINTS`` **before** any
-large array is allocated; buffer byte ranges are bounds-checked against the data
+size is capped (``MAX_FILE_BYTES``), PCD field counts are capped
+(``MAX_PCD_COUNT``), and declared vertex / face / point counts are checked against
+``MAX_VERTICES`` / ``MAX_FACES`` / ``MAX_POINTS`` **before** any large array is
+allocated; binary-compressed PCD sizes are checked against
+``MAX_DECODED_BYTES``; buffer byte ranges are bounds-checked against the data
 actually present; parsed coordinates must be finite and every face index must be
 in range. A missing file raises ``FileNotFoundError``; a broken or unsupported
 file raises ``ValueError`` naming the path.
@@ -271,8 +273,8 @@ def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
             for whitespace in "\t\n\f\r ":
                 encoded = encoded.replace(whitespace, "")
             try:
-                data = base64.b64decode(encoded, validate=True)
-            except (UnicodeEncodeError, binascii.Error) as e:
+                data = base64.b64decode(encoded.encode("ascii"), validate=True)
+            except (UnicodeEncodeError, binascii.Error, ValueError) as e:
                 raise ValueError("%s: buffer %d data URI is not valid base64: %s"
                                  % (src, i, e)) from e
         else:
@@ -653,12 +655,16 @@ def _read_pcd_bytes(src: str) -> bytes:
     if not os.path.isfile(src):
         raise FileNotFoundError(src)
     with open(src, "rb") as fh:
-        data = fh.read(MAX_FILE_BYTES + 1)
-    if not data:
-        raise ValueError("%s is empty" % src)
-    if len(data) > MAX_FILE_BYTES:
-        raise ValueError("%s is %d bytes, over the %d-byte cap (meshio_opt.MAX_FILE_BYTES)"
-                         % (src, len(data), MAX_FILE_BYTES))
+        size = os.fstat(fh.fileno()).st_size
+        if size == 0:
+            raise ValueError("%s is empty" % src)
+        if size > MAX_FILE_BYTES:
+            raise ValueError("%s is %d bytes, over the %d-byte cap (meshio_opt.MAX_FILE_BYTES)"
+                             % (src, size, MAX_FILE_BYTES))
+        data = fh.read()
+    if len(data) != size:
+        raise ValueError("%s changed while it was being read (expected %d bytes, got %d)"
+                         % (src, size, len(data)))
     return data
 
 
@@ -679,7 +685,7 @@ def _pcd_metadata(data: bytes, src: str):
             if line.startswith("DATA") or len(lines) >= 10:
                 break
         metadata = MetaData.parse_header(lines)
-    except (UnicodeDecodeError, TypeError, ValueError) as e:
+    except (UnicodeDecodeError, TypeError, ValueError, IndexError, KeyError) as e:
         raise ValueError("%s: not a valid PCD file (%s: %s)" %
                          (src, type(e).__name__, e)) from None
     return metadata, header_end
