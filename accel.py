@@ -36,7 +36,15 @@ except Exception:  # pragma: no cover
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _to_batch(imgs, device):
+def prepare_host_input(value, *, binary_entry: bool = False):
+    """Prepare a host value for float32 transfer (host側の転送準備)."""
+    array = np.asarray(value)
+    if binary_entry and np.isfinite(array).all():
+        return (array > 0.5).astype(np.float32)
+    return array.astype(np.float32, copy=False)
+
+
+def _to_batch(imgs, device, *, binary_entry=False):
     # float32 で直に積む(最終テンソルは float32 なので float64 中間は純粋な無駄=転送床の主因)。
     # 値は float64→float32 と float32 直変換で同一(単一丸め)なので parity は不変。
     # 色(H,W,3)は (B,3,H,W) へ(第 3 便)。灰色は従来どおり (B,1,H,W)。
@@ -47,7 +55,7 @@ def _to_batch(imgs, device):
     for k, im in enumerate(imgs):
         if np.shape(im) != first.shape:          # 代入の broadcast で黙って通さない(np.stack と同じく拒む)
             raise ValueError("batch images must share one shape, got %r and %r" % (first.shape, np.shape(im)))
-        x[k] = im
+        x[k] = prepare_host_input(im, binary_entry=binary_entry)
     x = x[:, None, :, :] if x.ndim == 3 else np.moveaxis(x, 3, 1)
     return torch.as_tensor(x, dtype=torch.float32, device=device)
 
@@ -1338,6 +1346,28 @@ _PRECISION_SENSITIVE_CORES = frozenset((
     "threshold", "fill_holes", "fill_up", "invert_region", "dilation_rectangle1",
 ))
 
+# Operators whose first input is a region.  Their strict predicate must run on
+# the host before the float32 transfer; predicates inside a resident chain stay
+# in the kernels because their input was produced by an earlier stage.
+_BINARY_ENTRY_CORES = frozenset((
+    "reg_dilate", "reg_erode", "dilation_circle", "dilation_seq",
+    "erosion_circle", "erosion_golay", "erosion_seq", "opening_circle",
+    "opening_golay", "remove_noise_region", "r2_union1",
+    "area_center", "area_frac", "r3_background_seg", "blob_count",
+    "circularity", "classify_shape", "sk_clear_border", "compactness",
+    "connect_and_holes", "contlength", "count_obj", "cv_cc_count",
+    "eccentricity", "fill_up_shape", "height_width_ratio",
+    "moments_region_2nd", "moments_region_2nd_invar", "moments_region_central",
+    "orientation_region", "remove_small", "roundness", "select_largest",
+    "r3_select_region_point", "select_shape", "select_shape_std",
+    "sk_remove_holes", "smallest_rectangle1", "r2_sort_region",
+))
+
+
+def _binary_entry(name):
+    """Return whether an accel registration needs host-side ``> 0.5``."""
+    return ACCEL[name][1] in _BINARY_ENTRY_CORES
+
 
 def run_nary(name, inputs, a=0.5, b=0.4, device="cpu"):
     """n-ary op を 1 組の入力で走らせる。第 2 入力は形が違ってよい(convol_image の核)。"""
@@ -1393,9 +1423,12 @@ def run_batch(name, imgs, a=0.5, b=0.4, device="cpu"):
     fn = ACCEL[name][0]
     if ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:
         return _core_batch(name, imgs, a, b)
+    if ACCEL[name][1] == "otsu":
+        # Otsu consumes the values themselves, not a binary region predicate.
+        return _core_batch(name, imgs, a, b)
     if _b_falls_back(name, a, b):
         return _core_batch(name, imgs, a, b)
-    t = _to_batch(imgs, device)
+    t = _to_batch(imgs, device, binary_entry=_binary_entry(name))
     if name in REDUCERS:
         return list(fn(t, a, b, device))
     out = fn(t, a, b, device).clamp(0, 1)
@@ -1415,6 +1448,9 @@ def run_pipeline(steps, imgs, device="cpu"):
     the data resident amortises the one transfer over the whole chain, which is
     where the GPU actually wins end-to-end. Same math as the CPU chain (parity via
     ``pipeline_parity``); the only difference is border conventions (reflect/pool).
+    CPU-faithful input predicates are guaranteed through each host-to-device
+    transfer; float32 values produced between resident GPU stages are not
+    promised to equal the CPU reference.
     """
     steps = list(steps)
     if not imgs:
@@ -1428,10 +1464,20 @@ def run_pipeline(steps, imgs, device="cpu"):
             result = _core_batch(name, source, a, b)
             if i == len(steps) - 1:
                 return result
-            t = _to_batch(result, device)
+            t = _to_batch(result, device,
+                          binary_entry=_binary_entry(steps[i + 1][0]))
+            continue
+        if t is None and ACCEL[name][1] == "otsu":
+            # Otsu's histogram must see the original float64 entry.  Its
+            # resulting 0/1 region is safe to transfer as float32.
+            result = _core_batch(name, imgs, a, b)
+            if i == len(steps) - 1:
+                return result
+            t = _to_batch(result, device,
+                          binary_entry=_binary_entry(steps[i + 1][0]))
             continue
         if t is None:
-            t = _to_batch(imgs, device)
+            t = _to_batch(imgs, device, binary_entry=_binary_entry(name))
         if name in REDUCERS:
             # 特徴を返す段は区間の最後(次の段は特徴を受ける op で、GPU の区間には載らない)
             if i != len(steps) - 1:
@@ -1439,7 +1485,9 @@ def run_pipeline(steps, imgs, device="cpu"):
             return list(ACCEL[name][0](t, a, b, device))
         if _b_falls_back(name, a, b):
             # 区間の途中でも core へ(1 往復増えるが、b の選択を無視するよりよい —— T6)
-            t = _to_batch(_core_batch(name, _from_batch(t), a, b), device)
+            t = _to_batch(_core_batch(name, _from_batch(t), a, b), device,
+                          binary_entry=(i + 1 < len(steps)
+                                        and _binary_entry(steps[i + 1][0])))
             continue
         t = ACCEL[name][0](t, a, b, device).clamp(0, 1)
     if t is None:                       # 空の列: 入力を 1 往復させて返す(恒等)

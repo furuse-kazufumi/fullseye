@@ -3837,20 +3837,26 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
             _guard_input(v0, first_op, policy)
             try:
                 with _bs.current_op("run_pipeline[gpu]"):
+                    if (str(device) == "cuda" and getattr(_bridge, "_TORCH", False)
+                            and not cuda_available()):
+                        raise RuntimeError("torch.cuda.is_available() is False")
                     if policy == "raise":
                         with _bs.strict_mode(True):
                             return _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
                     return _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
             except Exception as e:       # noqa: BLE001 - bridge failed: recorded, then the CPU path runs
+                explained = _explain_gpu_failure(device, e)
                 if policy == "raise":
-                    raise
+                    if explained is e:
+                        raise
+                    raise explained from e
                 if policy == "warn":
                     with _bs.quiet_warnings():
-                        _bs.record("run_pipeline[gpu]", e, None, source="gpu")
-                    warnings.warn("fullseye: GPU pipeline failed, running on CPU (%s)" % _bs._fmt_exc(e),
+                        _bs.record("run_pipeline[gpu]", explained, None, source="gpu")
+                    warnings.warn("fullseye: GPU pipeline failed, running on CPU (%s)" % _bs._fmt_exc(explained),
                                   FullseyeFallbackWarning, stacklevel=2)
                 else:
-                    _bs.record("run_pipeline[gpu]", e, None, source="gpu")
+                    _bs.record("run_pipeline[gpu]", explained, None, source="gpu")
 
     v = image
     for v in _pipeline_steps(image, norm, ops_, coerce, policy, _fast_on(fast)):

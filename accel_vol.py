@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import numpy as np
 from accel_reflect import sym_idx as _sym_idx
+from accel import prepare_host_input
 
 try:
     import torch
@@ -29,9 +30,9 @@ except Exception:  # pragma: no cover
     _HAS_TORCH = False
 
 
-def _to_vol_batch(vols, device):
+def _to_vol_batch(vols, device, *, binary_entry=False):
     """list[(D,H,W)] -> (B,1,D,H,W) float32 tensor(float32 直積み=転送床を下げる)。"""
-    x = np.stack([np.asarray(v, np.float32) for v in vols])[:, None]
+    x = np.stack([prepare_host_input(v, binary_entry=binary_entry) for v in vols])[:, None]
     return torch.as_tensor(x, dtype=torch.float32, device=device)
 
 
@@ -193,6 +194,16 @@ VOL_ACCEL = {
 # Predicate kernels whose float32 transfer can flip a boundary use the float64 CPU reference.
 _PRECISION_SENSITIVE_CORES = frozenset(("vol_threshold",))
 
+_BINARY_ENTRY_CORES = frozenset((
+    "vol_reg_dilate", "vol_reg_erode", "vol_erosion_ball",
+    "vol_dilation_ball", "vol_opening_ball",
+))
+
+
+def _binary_entry(name):
+    """Return whether a volume registration needs host-side ``> 0.5``."""
+    return VOL_ACCEL[name][1] in _BINARY_ENTRY_CORES
+
 
 #: ``b > 0.5`` で端の扱い(``ops._border``)を選ぶ core volume op。kernel は reflect しか実装していない。
 _B_BORDER_CORES = frozenset(("vol_gaussian",))
@@ -223,12 +234,17 @@ def run_batch_vol(name, vols, a=0.5, b=0.4, device="cpu"):
         return _core_vol_batch(name, vols, a, b)
     if _b_falls_back(name, a, b):
         return _core_vol_batch(name, vols, a, b)
-    t = _to_vol_batch(vols, device)
+    t = _to_vol_batch(vols, device, binary_entry=_binary_entry(name))
     return _from_vol_batch(VOL_ACCEL[name][0](t, a, b, device).clamp(0, 1))
 
 
 def run_pipeline_vol(steps, vols, device="cpu"):
-    """volume 版の常駐パイプライン。steps=[(vol_accel名,a,b),...]。転送1回で 3D op 連鎖。"""
+    """Run a resident 3-D pipeline with one transfer.
+
+    CPU-faithful input predicates are guaranteed through each host-to-device
+    transfer; float32 values produced between resident GPU stages are not
+    promised to equal the CPU reference.
+    """
     steps = list(steps)
     if not vols:
         return []
@@ -241,12 +257,16 @@ def run_pipeline_vol(steps, vols, device="cpu"):
             result = _core_vol_batch(name, source, a, b)
             if i == len(steps) - 1:
                 return result
-            t = _to_vol_batch(result, device)
+            t = _to_vol_batch(result, device,
+                              binary_entry=(i + 1 < len(steps)
+                                            and _binary_entry(steps[i + 1][0])))
             continue
         if t is None:
-            t = _to_vol_batch(vols, device)
+            t = _to_vol_batch(vols, device, binary_entry=_binary_entry(name))
         if _b_falls_back(name, a, b):
-            t = _to_vol_batch(_core_vol_batch(name, _from_vol_batch(t), a, b), device)
+            t = _to_vol_batch(_core_vol_batch(name, _from_vol_batch(t), a, b), device,
+                              binary_entry=(i + 1 < len(steps)
+                                            and _binary_entry(steps[i + 1][0])))
             continue
         t = VOL_ACCEL[name][0](t, a, b, device).clamp(0, 1)
     return _from_vol_batch(t)
