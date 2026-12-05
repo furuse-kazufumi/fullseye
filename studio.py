@@ -10980,32 +10980,32 @@ def build_window(model=None, start_mode="pipeline"):
         update_actions()
         return gen
 
-    def _start_run_if_idle():
-        """Start one GUI run, refusing a second one while a worker is active.
+    def _run_gate(action=None, *, announce=True):
+        """Allow exactly one pipeline evaluation at a time.
 
-        UI の開始入口は実行中の重複を断る / GUI entry points fail closed while a
-        worker is active; the lower-level helper remains available for generation tests.
+        実行入口はここを通る / Every Studio execution entry uses this gate.  A
+        busy window fails closed and explains the refusal; an idle window either
+        returns ``True`` for a synchronous read/evaluation or calls *action* for
+        the asynchronous worker path.
         """
-        if _refuse_if_busy():
-            return None
-        return start_run_async()
-
-    def _refuse_if_busy():
-        """Reject synchronous result-changing UI entry points while a worker runs.
-
-        実行中は同期処理を GUI スレッドで重ねず、理由を状態欄へ出す / While a
-        worker is active, fail closed instead of overlapping it, and explain why in
-        the existing run-status area.
-        """
-        if not run_ctl.running:
+        if run_ctl.running:
+            if announce:
+                message = tr("A program is running: stop it first (Ctrl+F2)")
+                run_status.setText(message)
+                run_ctl.status_history.append(message)
+                flash(message)
             return False
-        message = tr("A program is running: stop it first (Ctrl+F2)")
-        run_status.setText(message)
-        run_ctl.status_history.append(message)
-        flash(message)
-        return True
+        return True if action is None else action()
 
-    win._refuse_if_busy = _refuse_if_busy
+    def _start_run_if_idle():
+        """Start one GUI run through the single execution gate.
+
+        実行中の二重開始を拒否する / Refuse a second worker while one is active;
+        the lower-level helper remains available for generation tests.
+        """
+        return _run_gate(start_run_async)
+
+    win._run_gate = _run_gate
 
     def request_stop():
         gen = run_ctl.latest_generation
@@ -11157,7 +11157,7 @@ def build_window(model=None, start_mode="pipeline"):
         実行中は二重投入を拒否する / Reject a second batch while any Studio
         worker is active, including callers that bypass the dialog.
         """
-        if _refuse_if_busy():
+        if not _run_gate():
             return None
         import threading
         run_ctl.generation += 1
@@ -11231,8 +11231,11 @@ def build_window(model=None, start_mode="pipeline"):
             if worker_value is not None:
                 val = worker_value
                 state["shown_live"] = False           # worker が出した世代の結果を見せている
-            elif run_ctl.running and model.displayed_generation:
-                val = model.displayed_result
+            elif run_ctl.running:
+                # Editing/selection signals may still arrive while the worker is
+                # active.  Never compute a fresh prefix on the GUI thread beside it.
+                val = (model.displayed_result if model.displayed_generation
+                       else (state.get("raw") if state.get("raw") is not None else model.image))
             elif idx < 0 and state.get("view_raw"):
                 val = model.result_upto(-1)           # Reset -> the pre-pipeline raw image
                 state["shown_live"] = True
@@ -11370,7 +11373,7 @@ def build_window(model=None, start_mode="pipeline"):
         side through the same display mapping, and a one-line before -> after summary. Only runs
         while the panel is open; the values come from the stage cache (the stage is run once, as
         the main view needs it anyway)."""
-        if dock_cmp.isHidden():
+        if dock_cmp.isHidden() or not _run_gate(announce=False):
             return
         i = selected_index()
         if not (0 <= i < len(model.stages)):
@@ -11418,7 +11421,7 @@ def build_window(model=None, start_mode="pipeline"):
         """Fill the strip for the selected stage and knob. Runs only while the strip is open; the stage runs
         once per candidate on the CACHED output of the stage before it (see PipelineModel.run_variants), and only
         small pixmaps are kept - never the arrays."""
-        if not strip_toggle.isChecked():
+        if not strip_toggle.isChecked() or not _run_gate():
             return
         i = selected_index()
         if not (0 <= i < len(model.stages)):
@@ -11630,7 +11633,7 @@ def build_window(model=None, start_mode="pipeline"):
     def update_ab():
         """Redraw the A / B dock. Costs nothing while the dock is hidden."""
         _ab_timer_sync()
-        if dock_ab.isHidden():
+        if dock_ab.isHidden() or not _run_gate(announce=False):
             return
         _fill_ab_ref()
         pin = _ref_pin()
@@ -12293,7 +12296,7 @@ def build_window(model=None, start_mode="pipeline"):
         """HDevelop single-step: apply the selected operator ONCE with the a, b from
         the operator panel to the loaded image, and show the result in a graphics
         window. The pipeline is NOT modified (a scratch preview)."""
-        if _refuse_if_busy():
+        if not _run_gate():
             return
         cur = op_list.currentItem()
         if name is None:
@@ -12391,7 +12394,7 @@ def build_window(model=None, start_mode="pipeline"):
     win._select_var_row = _select_var_row
 
     def step_to(i):
-        if _refuse_if_busy():
+        if not _run_gate():
             return
         if not (0 <= i < len(model.stages)):
             return
@@ -12410,7 +12413,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     def reset_to_raw():
         """Show the pre-pipeline (raw) image — the start of the step-through."""
-        if _refuse_if_busy():
+        if not _run_gate():
             return
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # Python のモード: 止まっている Debug を終え、入力を見せる
@@ -12797,6 +12800,8 @@ def build_window(model=None, start_mode="pipeline"):
             return studio_roundtrip.export_script(model, model._current_input_ref())
 
         def compare_now():
+            if not _run_gate():
+                return
             if model.image is None or not model.stages:
                 result.setText(tr("Load an input and add at least one stage first.")); return
             b_run.setEnabled(False); result.setText(tr("Running exported Python in isolation…"))
@@ -12917,6 +12922,8 @@ def build_window(model=None, start_mode="pipeline"):
                 output.setText(selected)
 
         def run_preview(which):
+            if not _run_gate():
+                return
             try:
                 files = refresh_files()
                 selected = studio_batch.preview_pick(files, which)
@@ -12933,7 +12940,7 @@ def build_window(model=None, start_mode="pipeline"):
                 run_preview(selected)
 
         def execute_batch():
-            if _refuse_if_busy():
+            if not _run_gate():
                 return
             try:
                 plan = build_plan()
@@ -13021,6 +13028,8 @@ def build_window(model=None, start_mode="pipeline"):
         """HDevelop-style batch validation: run the current pipeline over a folder of
         holdout images (+ an optional aligned ground-truth folder) and report results —
         imgevolve's honest 'does it generalise to unseen images' gate, in the UI."""
+        if not _run_gate():
+            return
         if not model.stages:
             flash("build a pipeline first, then validate it on a holdout set"); return
         folder = QtWidgets.QFileDialog.getExistingDirectory(win, "Holdout image folder")
@@ -14680,7 +14689,7 @@ def build_window(model=None, start_mode="pipeline"):
     # ONE handler each for Reset / Step / Run all — the pipeline-strip buttons, the Run
     # menu actions and the debugger F-keys below all share them (no duplicated lambdas)
     def _do_step():
-        if _refuse_if_busy():
+        if not _run_gate():
             return
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # ★2026-11-13 Python のモード: F6 = 1 行実行
@@ -14688,31 +14697,12 @@ def build_window(model=None, start_mode="pipeline"):
         step_to(min(selected_index() + 1, len(model.stages) - 1))
 
     def _do_run_all():
-        if _refuse_if_busy():
-            return None
-        # ★実行キー(F5 / Ctrl+Return / Ctrl+R)は「いま書いてあるものを走らせる」(2026-09-19、GenSpark 第 8 報
-        # N13): Program に未適用の編集があるのに実行キーを押すと**古いパイプライン**が走り、画面は
-        # 「● unapplied edits」のまま何も変わらなかった(Xvfb + xdotool の実測、s8 → s9 が同一画面)。
-        # 先に Apply し、Apply が通らなければ(構文エラー等は Program の状態表示に出る)走らせない。
-        _forget_reported_failure()                          # 実行を始める: 前に知らせた失敗は「いまのエラー」でなくなる
-        _pm = getattr(win, "_pymode", None)
-        if _pm is not None and _pm.active:                  # ★2026-11-13 Python のモード: F5 = 実行 / 続行
-            _pm.run(); return
-        code_edit.clear_runtime_errors()                    # 全体の実行を始める: 前の Program の実行の文は残さない
-        prog = getattr(win, "_program", None)
-        if state.get("code_dirty") and prog:
-            prog["apply"]()
-            if state.get("code_dirty"):
-                return
-            # Applying Program text starts the normal worker. Do not continue with
-            # a synchronous step in the same GUI callback.
-            if run_ctl.running:
-                return None
-        if not model.stages:
-            _say_pipeline_is_empty()
-            return
-        step_to(len(model.stages) - 1)
-        _flash_run_validity()
+        """Run all through the asynchronous worker, including debugger F5.
+
+        F5 は GUI スレッドで計算しない / Debugger F5 must use the same worker as
+        the Run button, so this entry cannot overlap an active worker.
+        """
+        return _do_run_all_async()
 
     def _say_pipeline_is_empty():
         """L10(2026-11-13、初回起動の点検): 空のパイプラインで F5 を押しても何も起きず、何も言わなかった。"""
@@ -14720,7 +14710,7 @@ def build_window(model=None, start_mode="pipeline"):
                  "or select one and press +)"))
 
     def _do_run_all_async():
-        if _refuse_if_busy():
+        if not _run_gate():
             return None
         _forget_reported_failure()
         _pm = getattr(win, "_pymode", None)
@@ -14958,7 +14948,7 @@ def build_window(model=None, start_mode="pipeline"):
     win._mark_unapplied = _mark_unapplied
 
     def apply_program():
-        if _refuse_if_busy():
+        if not _run_gate():
             return
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # Python のモード: 文面が正本。適用は無い
@@ -15010,7 +15000,7 @@ def build_window(model=None, start_mode="pipeline"):
         # uncached stage on the GUI thread.  Reuse the normal frozen-snapshot
         # worker so even a newly pasted 512-stage program keeps the window alive.
         # _worker_done renders the result and then reapplies dev_disp_text.
-        start_run_async()
+        _start_run_if_idle()
         if len(state["errors"]) > n_err:      # a directive was rejected (bad set_system …)
             code_status.setText("applied %d stage(s)  ·  ✕ %s"
                                 % (len(stages), truncate(state["errors"][-1][1], 100)))
@@ -15024,7 +15014,7 @@ def build_window(model=None, start_mode="pipeline"):
                 flash(msg)
 
     def run_program(stop_at_breakpoints=True):
-        if _refuse_if_busy():
+        if not _run_gate():
             return
         code_edit.clear_runtime_errors()  # 新しい実行を始める: 前の実行の文は、走れずに戻る時(cannot run)も残さない
         try:
@@ -15061,7 +15051,7 @@ def build_window(model=None, start_mode="pipeline"):
                                ("  · %d stage(s) over %d ms timeout" % (len(slow), tmo)) if slow else ""))
 
     def step_program():
-        if _refuse_if_busy():
+        if not _run_gate():
             return
         if not model.stages:
             code_status.setText("no stages to step"); return
@@ -15094,7 +15084,7 @@ def build_window(model=None, start_mode="pipeline"):
         code_status.setText("stepped to line %d (stage %d)" % (ln, nxt))
 
     def continue_program():
-        if _refuse_if_busy():
+        if not _run_gate():
             return
         # HDevelop F5 semantics (user spec 2026-08-30: pause / resume / restart-from-line
         # freedom): resume from the CURRENT execution line — not line 1 — to the next
@@ -15139,7 +15129,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     def run_from(line):
         # restart execution AT editor `line` (1-based): position the cursor before it, continue
-        if _refuse_if_busy():
+        if not _run_gate():
             return
         code_edit.set_exec_line(max(0, int(line) - 1))
         continue_program()
@@ -15149,7 +15139,7 @@ def build_window(model=None, start_mode="pipeline"):
 
         その前の段の出力は段のキャッシュから取る(古ければそこだけ計算する)。選んだ行より後ろの段は計算しない。
         未適用の編集があれば、先に適用する(行と段の対応が変わるので)。"""
-        if _refuse_if_busy():
+        if not _run_gate():
             return
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # Python のモード: 選んだ行を直前の実行の名前空間で
@@ -15491,6 +15481,8 @@ def build_window(model=None, start_mode="pipeline"):
         ``target``: ``"current"`` = the active graphics window (dev_display),
         ``"new"`` = a fresh window, ``"main"`` = the resident primary view.
         Legacy booleans are accepted (``True`` → new window, ``False`` → main)."""
+        if not _run_gate():
+            return
         if target is True:
             target = "new"
         elif target is False:
@@ -15977,6 +15969,8 @@ def build_window(model=None, start_mode="pipeline"):
         # right-click "show me the contents" (user spec 2026-08-30): a self-contained
         # popup with the full inspection, percentiles and a value preview — no need to
         # hunt for the docked inspector panel.
+        if not _run_gate():
+            return
         it = var_list.currentItem()
         if it is None:
             return
@@ -17654,7 +17648,7 @@ def build_window(model=None, start_mode="pipeline"):
         """Run a two-frame perception mode. A failure now lands in the Problems
         panel and the Inspector as well — a 6-second status-bar flash was far too
         easy to miss, leaving the user with a stale image and no explanation."""
-        if _refuse_if_busy():
+        if not _run_gate():
             return
         mode = percep_mode.currentText()
         try:
