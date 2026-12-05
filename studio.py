@@ -581,10 +581,10 @@ class _RunControllerState:
         self.status_history = []
         self.request_stop = lambda: None
         self.apply_generation = None
-        self.apply_token = None
         self.waiting_for_apply = False
         self.sync_evaluation = False
         self.quiescing = False
+        self.quiescing_generations = set()
 
     @property
     def running(self):
@@ -603,19 +603,25 @@ def _run_snapshot(model, generation):
     stages = tuple((str(s[0]), float(s[1]), float(s[2]), bool(_is_bypassed(s)))
                    for s in model.stages)
     cached_prefix = []
+    cached_prefix_len = 0
     for i in range(len(stages)):
         value = model.cached_result(i)
         if value is None:
             break
-        cached_prefix.append(np.array(value, copy=True) if isinstance(value, np.ndarray) else value)
+        cached_prefix_len = i + 1
+        # The worker only needs the value at the end of the valid prefix.  Keep
+        # that value, not every intermediate stage output, in the frozen run.
+        # worker が使うのは有効接頭辞の末尾だけなので、中間配列は写さない。
+        cached_prefix = [np.array(value, copy=True) if isinstance(value, np.ndarray) else value]
     # Keep a fully cached Run observable as a worker execution.  Partial-prefix
     # reuse is the important cache case; an all-cached run still needs the normal
     # worker lifecycle for gate/teardown callers and completion reporting.
     # 全段キャッシュ済みでも worker の開始・完了経路は維持する。
-    if cached_prefix and len(cached_prefix) == len(stages):
+    if cached_prefix and cached_prefix_len == len(stages):
         cached_prefix = []
+        cached_prefix_len = 0
     return {"generation": int(generation), "image": image, "stages": stages,
-            "cached_prefix": tuple(cached_prefix),
+            "cached_prefix": tuple(cached_prefix), "cached_prefix_len": cached_prefix_len,
             "image_version": model._img_ver, "input_ref": dict(model.input_ref or {}),
             "token": (model._img_ver, tuple(_stage_key(s) for s in model.stages))}
 
@@ -637,7 +643,7 @@ def _run_worker_class(QtCore):
             snap = self.snapshot
             gen, stages = snap["generation"], snap["stages"]
             cached_prefix = snap.get("cached_prefix", ())
-            start = len(cached_prefix)
+            start = int(snap.get("cached_prefix_len", len(cached_prefix)))
             value = cached_prefix[-1] if cached_prefix else snap["image"]
             stopped = False
             for i, (name, a, b, bypass) in enumerate(stages[start:], start=start):
@@ -10939,7 +10945,8 @@ def build_window(model=None, start_mode="pipeline"):
             name = snap["stages"][i][0] if snap and i < len(snap["stages"]) else None
             report_error("Run", exc, op_name=name, stage_index=i,
                          inputs=[snap["image"]] if snap else None,
-                         show_modal=not run_ctl.quiescing)
+                         show_modal=not (run_ctl.quiescing or gen in run_ctl.quiescing_generations))
+            run_ctl.quiescing_generations.discard(gen)
             return
         model._apply_worker_result(snap, i, value, ms)
         run_completed[gen] = i + 1
@@ -10951,9 +10958,20 @@ def build_window(model=None, start_mode="pipeline"):
         run_stop_events.pop(gen, None)
         if run_ctl.apply_generation == gen:
             run_ctl.apply_generation = None
-            run_ctl.apply_token = None
         _set_batch_execute_enabled(not run_ctl.running)
         update_actions()
+        # The worker has consumed the snapshot.  Retain only the small metadata
+        # needed for attribution; old generations are no longer UI-visible.
+        # worker 完了後は大きな入力・キャッシュ配列を保持せず、古い世代も捨てる。
+        snapshot = run_snapshots.get(gen)
+        if snapshot is not None:
+            snapshot["image"] = None
+            snapshot["cached_prefix"] = ()
+            snapshot["cached_prefix_len"] = 0
+        for old_gen in tuple(run_snapshots):
+            if old_gen != run_ctl.latest_generation:
+                run_snapshots.pop(old_gen, None)
+                run_completed.pop(old_gen, None)
 
     def _worker_done(gen, stopped):
         thread_worker = run_ctl.threads.get(gen)
@@ -11087,7 +11105,7 @@ def build_window(model=None, start_mode="pipeline"):
         run_ctl.latest_generation = gen
         snap = _run_snapshot(model, gen)
         run_snapshots[gen] = snap
-        run_completed[gen] = len(snap.get("cached_prefix", ()))
+        run_completed[gen] = int(snap.get("cached_prefix_len", len(snap.get("cached_prefix", ()))))
         stop_event = threading.Event(); run_stop_events[gen] = stop_event
         # The window must not own a running QThread: QObject parent teardown can
         # otherwise destroy it while a queued completion is still in flight.
@@ -11107,7 +11125,7 @@ def build_window(model=None, start_mode="pipeline"):
         thread.finished.connect(finish_bridge.finished, QtCore.Qt.QueuedConnection)
         thread.finished.connect(thread.deleteLater)
         run_ctl.threads[gen] = (thread, worker)
-        start = len(snap.get("cached_prefix", ()))
+        start = int(snap.get("cached_prefix_len", len(snap.get("cached_prefix", ()))))
         next_name = snap["stages"][start][0] if start < len(snap["stages"]) else ""
         text = tr("Run in progress %d/%d stages: %s") % (
             min(start + 1, max(len(snap["stages"]), 1)), max(len(snap["stages"]), 1), next_name)
@@ -11184,7 +11202,6 @@ def build_window(model=None, start_mode="pipeline"):
         gen = _run_gate(start_run_async)
         if apply and gen is not None:
             run_ctl.apply_generation = gen
-            run_ctl.apply_token = run_snapshots[gen]["token"]
         return gen
 
     win._run_gate = _run_gate
@@ -11229,6 +11246,7 @@ def build_window(model=None, start_mode="pipeline"):
         for event in list(run_stop_events.values()):
             event.set()
         pairs = list(run_ctl.threads.items())
+        run_ctl.quiescing_generations.update(gen for gen, _pair in pairs)
         for _gen, (thread, _worker) in pairs:
             thread.quit()
         timed_out = []

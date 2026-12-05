@@ -161,3 +161,172 @@ def test_compare_reentry_is_busy_and_automatic_strip_is_silent(tmp_path, monkeyp
     finally:
         win._run_controller.sync_evaluation = False
         _close(win)
+
+
+def test_run_snapshot_keeps_only_last_cached_value(tmp_path, monkeypatch):
+    """A partial cached prefix is represented by one value and an index.
+
+    部分キャッシュのスナップショットは末尾の配列だけを保持し、中間配列を複製しない。
+    """
+    model = studio.PipelineModel(np.ones((256, 256)))
+    model.stages = [["gaussian", 0.37, 0.43] for _ in range(6)]
+    model.result_upto(4)
+    snap = studio._run_snapshot(model, 1)
+    assert snap["cached_prefix_len"] == 5
+    assert len(snap["cached_prefix"]) == 1
+    assert isinstance(snap["cached_prefix"][0], np.ndarray)
+
+
+def test_run_snapshots_release_arrays_after_repeated_runs(tmp_path, monkeypatch):
+    """Repeated partial-cache runs do not accumulate input or prefix arrays.
+
+    部分キャッシュで何度実行しても、完了後の run_snapshots が画像配列を蓄積しない。
+    """
+    win, model = _window(tmp_path, monkeypatch, stages=6)
+    try:
+        model.result_upto(4)
+        retained = []
+        for i in range(8):
+            model.set_knobs(5, b=0.2 + i * 0.01)
+            generation = win._start_run_async()
+            assert generation is not None
+            _wait(lambda: not win._run_controller.running, timeout=15)
+            arrays = [value for snap in win._run_snapshots.values()
+                      for value in (snap.get("image"), *snap.get("cached_prefix", ()))
+                      if isinstance(value, np.ndarray)]
+            retained.append(sum(int(value.nbytes) for value in arrays))
+        assert len(retained) == 8
+        assert retained == [0] * 8
+        assert len(win._run_snapshots) <= 1
+    finally:
+        _close(win)
+
+
+def test_quiescing_stage_failure_is_recorded_without_error_hook(tmp_path, monkeypatch):
+    """A stage failure delivered during quiesce is non-modal but remains in errors.
+
+    quiesce 中の段失敗は上限内で戻り、state のエラーだけを更新する。
+    """
+    win, _model = _window(tmp_path, monkeypatch)
+    entered = threading.Event()
+    release = threading.Event()
+    hook_calls = []
+
+    def fail_pipeline(*_args, **_kwargs):
+        entered.set()
+        release.wait(5)
+        raise RuntimeError("stage exploded")
+
+    monkeypatch.setattr(studio.api, "run_pipeline", fail_pipeline)
+    monkeypatch.setattr(studio, "ERROR_HOOK", lambda *args: hook_calls.append(args))
+    try:
+        assert win._start_run_async() is not None
+        _wait(entered.is_set)
+        release.set()
+        started = time.monotonic()
+        assert win.quiesce(2000) is True
+        elapsed = time.monotonic() - started
+        _app().processEvents()
+        assert elapsed < 2.0
+        assert any("stage exploded" in str(text) for _title, text in win._state["errors"])
+        assert hook_calls == []
+    finally:
+        _close(win)
+
+
+def test_normal_stage_failure_calls_error_hook_once(tmp_path, monkeypatch):
+    """The same failure outside quiesce still follows the normal error hook path.
+
+    通常実行中の段失敗は従来どおり ERROR_HOOK を一度だけ呼ぶ。
+    """
+    win, _model = _window(tmp_path, monkeypatch)
+    hook_calls = []
+
+    def fail_pipeline(*_args, **_kwargs):
+        raise RuntimeError("normal stage failure")
+
+    monkeypatch.setattr(studio.api, "run_pipeline", fail_pipeline)
+    monkeypatch.setattr(studio, "ERROR_HOOK", lambda *args: hook_calls.append(args))
+    try:
+        assert win._start_run_async() is not None
+        _wait(lambda: not win._run_controller.running, timeout=10)
+        _app().processEvents()
+        assert len(hook_calls) == 1
+        assert any("normal stage failure" in str(text) for _title, text in win._state["errors"])
+    finally:
+        _close(win)
+
+
+def test_f5_while_run_is_active_reports_busy_gate_not_empty_pipeline(tmp_path, monkeypatch):
+    """The F5 handler refuses an active run with the busy message.
+
+    実行中の F5 は空パイプライン案内ではなく、二重評価の拒否を表示する。
+    """
+    win, _model = _window(tmp_path, monkeypatch)
+    original = studio.api._pipeline_steps
+    entered = threading.Event()
+    release = threading.Event()
+
+    def slow_steps(*args, **kwargs):
+        generated = original(*args, **kwargs)
+        entered.set()
+        release.wait(5)
+        yield next(generated)
+
+    monkeypatch.setattr(studio.api, "_pipeline_steps", slow_steps)
+    try:
+        assert win._start_run_async() is not None
+        _wait(entered.is_set)
+        win._do_run_all_async()                 # the F5/Ctrl+R handler
+        assert "stop it first" in win.statusBar().currentMessage()
+        assert "nothing to run" not in win.statusBar().currentMessage().lower()
+        release.set()
+        _wait(lambda: not win._run_controller.running, timeout=10)
+    finally:
+        release.set()
+        _close(win)
+
+
+def test_dirty_program_is_not_applied_by_f5_during_user_run(tmp_path, monkeypatch):
+    """F5 during a user-owned run leaves edits dirty and starts no second evaluation.
+
+    利用者の worker 中の F5 は Apply を始めず、未適用編集と評価一本性を保つ。
+    """
+    win, _model = _window(tmp_path, monkeypatch)
+    original = studio.api._pipeline_steps
+    entered = threading.Event()
+    release = threading.Event()
+    active = 0
+    max_active = 0
+    lock = threading.Lock()
+
+    def slow_steps(*args, **kwargs):
+        nonlocal active, max_active
+        generated = original(*args, **kwargs)
+        with lock:
+            active += 1
+            max_active = max(max_active, active)
+        entered.set()
+        release.wait(5)
+        try:
+            yield next(generated)
+        finally:
+            with lock:
+                active -= 1
+
+    monkeypatch.setattr(studio.api, "_pipeline_steps", slow_steps)
+    try:
+        assert win._start_run_async() is not None
+        _wait(entered.is_set)
+        before = win._run_controller.generation
+        win._program["edit"].setPlainText("gaussian (0.41, 0.43)\n")
+        assert win._state["code_dirty"] is True
+        win._do_run_all_async()
+        assert win._state["code_dirty"] is True
+        assert win._run_controller.generation == before
+        assert max_active == 1
+        release.set()
+        _wait(lambda: not win._run_controller.running, timeout=10)
+    finally:
+        release.set()
+        _close(win)
