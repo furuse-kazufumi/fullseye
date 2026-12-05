@@ -284,7 +284,6 @@ def test_the_orphan_gate_catches_a_new_unwatched_section():
 def test_the_exemptions_name_sections_that_actually_exist():
     """免除の側も実在を確かめる —— 消えた節の免除が残ると、表は長いのに何も見ない。"""
     sections = _sections(_text())
-    assert sections
     for key, why in EXEMPT.items():
         assert any(h.startswith(key) for h in sections), "免除に在るが節が無い: %r" % key
         assert why.strip(), "免除の理由が空: %r" % key

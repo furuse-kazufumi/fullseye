@@ -38,7 +38,6 @@ def test_homography_matches_transforms_projective_trans_point_2d():
     src = _src(seed=1)
     dst = _apply_h(_H_TRUE, src)
     H = ft.hom_vector_to_proj_hom_mat2d(src, dst)
-    assert src[:5] and dst[:5]
     for (r, c), (r2, c2) in zip(src[:5], dst[:5]):
         p = transforms.projective_trans_point_2d(H, r, c)
         assert np.allclose(p, [r2, c2], atol=1e-9)

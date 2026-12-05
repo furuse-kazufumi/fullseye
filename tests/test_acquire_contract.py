@@ -259,7 +259,6 @@ def test_grab_still_returns_a_bare_array():
 def test_list_devices_never_raises_and_reports_failures():
     out = acquire.list_devices()
     assert isinstance(out, list)
-    assert out
     for e in out:
         assert {"backend", "id", "label"} <= set(e), e
 

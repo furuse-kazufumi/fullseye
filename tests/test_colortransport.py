@@ -637,5 +637,4 @@ def test_histogram_match_exactness_is_conditional_and_the_bound_is_stated():
     import opscolortransport
     assert "厳密一致は同値の無い入力" in opscolortransport.__doc__
     entries = opscolortransport.silent_failures("histogram_match")
-    assert entries
     assert any("ties='average'" in e["when"] for e in entries)

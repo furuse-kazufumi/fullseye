@@ -7,9 +7,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
-- Strengthened GPU, volume, and match batch regression tests with explicit output-cardinality checks and vacuity regressions.
-- Added table-driven count and element-shape coverage for all nine acceleration batch APIs, plus one-sided negative controls.
-- Reduced the measured vacuous-assertion debt from 124 to 78 and documented the remaining 78 sites by category in `REPORT_TW5.md`.
+- GPU・volume・match の batch 回帰試験に、出力件数の照合と空振り回帰を追加しました。
+- acceleration batch API の件数と要素形状を table-driven に検査し、片側だけを空にする陰性対照を追加しました。
+- TW5 で追加された accel 外の非空 guard を撤回し、空振り表明の台帳をプローブの実測値に合わせました。
 
 ## 1.2.2 — 2026-12-05
 

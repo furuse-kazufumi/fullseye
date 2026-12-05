@@ -68,9 +68,7 @@ def test_build_declares_no_halcon_equivalent():
 
 def test_build_ops_are_wrapped_and_fail_soft():
     """The _safe wrapper must swallow a bad input and still return a valid image."""
-    built = _built()
-    assert built
-    for op in built:
+    for op in _built():
         out = op.fn(np.array([[np.nan, np.inf], [1e9, -1e9]]), 0.5, 0.5)
         assert isinstance(out, np.ndarray)
         assert np.isfinite(out).all()

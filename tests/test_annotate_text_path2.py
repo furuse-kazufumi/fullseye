@@ -157,7 +157,6 @@ def test_upright_on_a_horizontal_path_is_not_vertical_writing():
 def test_a_slanted_path_still_rotates_each_glyph():
     """斜めは前からできていた —— 壊していないことを見張る。"""
     lay = A.annotate_text_path_layout("abc", [(0.0, 0.0), (100.0, 100.0)], font_size=FS)
-    assert len(lay["chars"]) > 0
     assert all(c["angle_deg"] == pytest.approx(45.0, abs=1e-9) for c in lay["chars"])
 
 

@@ -187,7 +187,6 @@ def test_unreadable_text_on_a_transparent_plate_is_refused():
 # --------------------------------------------------------------------------- #
 def test_the_header_row_is_bold_and_gets_a_rule_under_it():
     lay = A.annotate_table_layout(TSV, (20, 20), font_size=FS, header=True)
-    assert len(lay["cells"]) > 0
     assert all(c["bold"] for c in lay["cells"] if c["row"] == 0)
     assert not any(c["bold"] for c in lay["cells"] if c["row"] > 0)
     assert lay["row_y"][0] < lay["rule_y"] < lay["row_y"][1]

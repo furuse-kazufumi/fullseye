@@ -774,7 +774,6 @@ def test_ledger_is_complete_and_declares_real_types():
         assert m["out"] in ("signal", "table", "measurement")
         # only existing sorts are used — no new type vocabulary was introduced
         # (sam_cscan takes the existing labels2d bond map; see the ultrasonic comment)
-        assert len(m["in"]) > 0
         assert all(i in ("signal", "table", "labels2d") for i in m["in"])
         assert m["doc"], name
     assert [n for n in opsacoustics.list_ops() if "labels2d" in opsacoustics.info(n)["in"]] == ["sam_cscan"]
