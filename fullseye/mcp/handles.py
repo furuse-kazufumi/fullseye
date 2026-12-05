@@ -653,12 +653,14 @@ _WINDOWS_ABSOLUTE_PATH = re.compile(
 _POSIX_ABSOLUTE_PATH = re.compile(
     r"(?<![A-Za-z0-9_>])/(?:[A-Za-z0-9._~-]+/)+(?:[A-Za-z0-9._~-]+)?"
 )
-_HTTP_URL_HOST = re.compile(
-    r"(?<![A-Za-z0-9_.])https?://(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(?::[0-9]{1,5})?",
-    re.IGNORECASE,
-)
 _RELATIVE_PATH = re.compile(
-    r"(?<![A-Za-z0-9_.>])(?:\.\./)+(?:[A-Za-z0-9._~-]+/)+(?:[A-Za-z0-9._~-]+)?"
+    r"(?<![A-Za-z0-9_.>])(?:(?:\.\./)+|\./)(?:[A-Za-z0-9._~-]+/)+(?:[A-Za-z0-9._~-]+)?"
+)
+_HTTP_URL_PATH = re.compile(
+    r"(?<![A-Za-z0-9_.])https?://(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)"
+    r"(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~!$&'()*+;=@%~-]+)*"
+    r"(?=$|[\s\"'`()\[\]{}<>?,#])",
+    re.IGNORECASE,
 )
 
 
@@ -697,11 +699,9 @@ def _contains_absolute_path(text: str) -> bool:
     """Detect an absolute path left after known roots were redacted."""
     if _WINDOWS_ABSOLUTE_PATH.search(text):
         return True
-    # http(s) URL で非パスなのはホストだけ / Only the http(s) host is non-path text.
-    # 検出用コピーだけでホストを伏せ、絶対パスが無ければ返す詳細は元 URL を保つ。
-    # Mask only the probe copy; other schemes, URL paths, queries, and fragments
-    # remain part of the fail-closed scan.
-    probe = _HTTP_URL_HOST.sub("@", text)
+    # http(s) URL のパスは URL text として残し、query/fragment の絶対パスは検出する。
+    # Keep URL paths in the probe as URL text, while scanning query/fragment paths.
+    probe = _HTTP_URL_PATH.sub("@", text)
     relative_spans = tuple((match.start(), match.end()) for match in _RELATIVE_PATH.finditer(probe))
     for match in _POSIX_ABSOLUTE_PATH.finditer(probe):
         if not any(start <= match.start() < end for start, end in relative_spans):

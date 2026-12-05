@@ -29,6 +29,7 @@ import pathlib
 import re
 import sys
 import time
+import warnings
 from typing import Any
 
 import numpy as np
@@ -2127,6 +2128,24 @@ def _redact_backend_events(events, roots):
     return events
 
 
+def _reemit_redacted_fallback_warnings(records, roots):
+    """Re-emit captured fallback warnings after sanitising their text.
+
+    MCP owns a stdio host boundary, so a warning that bypasses the response can
+    still disclose a local path in the host's stderr log.  Capture only the
+    fallback-warning category, redact it with the same fail-closed path policy,
+    and then restore the warning channel / MCP の stdio 境界を越える警告も同じ伏せ字を通す。
+    """
+    for record in records:
+        detail = safe_exception_detail(
+            RuntimeError(str(record.message)), roots=roots,
+            include_type=False, max_chars=400)
+        try:
+            warnings.warn(detail, record.category, stacklevel=3)
+        except Exception:                         # noqa: BLE001 - warning filters must not leak text
+            pass
+
+
 def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=()):
     """1 op を走らせる。strict で失敗したら (None, degraded, err)。"""
     import backend_safe
@@ -2136,15 +2155,21 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
     #   台帳が 1 回の fullseye_apply で空になり、別スレッドの記録がこの呼び出しの degraded に混ざった。
     #   印(mark)からこのスレッドの記録だけを読む(台帳は消さない)。
     mark = backend_safe.mark()
+    warning_records = []
     try:
-        out = fullseye.apply(arr, op.name, ka, kb, device=device,
-                            on_error=("fallback" if allow else "raise"))
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", fullseye.FullseyeFallbackWarning)
+            out = fullseye.apply(arr, op.name, ka, kb, device=device,
+                                on_error=("fallback" if allow else "raise"))
+            warning_records = caught
     except Exception as exc:                                    # noqa: BLE001
+        _reemit_redacted_fallback_warnings(warning_records, roots)
         degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
         return None, degraded, {
             "type": type(exc).__name__,
             "message": safe_exception_detail(exc, roots=roots, include_type=False, max_chars=400),
         }
+    _reemit_redacted_fallback_warnings(warning_records, roots)
     degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
     return out, degraded, None
 

@@ -15,6 +15,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - MCP load failures now redact host paths from decoder details, and primitive inspect values are strict-JSON safe without creating extra handles.
 - MCP response serialization now drops unencodable structured content fail-closed instead of terminating the stdio loop.
 - MCP の JSON 事前判定を符号化ごとの下限(region/mask は走りの数、base64 は正確な長さ、readable の list は最小の要素幅)に改め、JSON が応答上限に収まる値を事前に拒否しないようにしました。
+- MCP pipeline は canonical sort alias を実行と出力参照まで運び、監査カウンタを読めない場合は task quota を巻き戻すようにしました。
+- MCP の例外詳細は未知の POSIX 絶対パスを fail-closed で伏せ、`./` で始まる相対名とパス付き http(s) URL の理由を残すようにしました。プロセス内 op の degraded 警告も同じ伏せ字を通します。
 - MCP diagnostics now fail safely on empty previews and all-nonfinite arrays; score audit preflight preserves existing handles and pipeline summaries avoid stale quota-evicted field handles.
 - MCP の handle と viewer の保存を、書き込み成功前に既存資産を追い出さないトランザクション処理に修正。
 
