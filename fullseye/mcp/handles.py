@@ -651,7 +651,11 @@ _WINDOWS_ABSOLUTE_PATH = re.compile(
     r"(?<![A-Za-z0-9_>])(?:[A-Za-z]:[\\/]|\\\\[A-Za-z0-9._~-]+[\\/])[^\s'\"`()\[\]{}<>]+"
 )
 _POSIX_ABSOLUTE_PATH = re.compile(
-    r"(?<![:/A-Za-z0-9_>])/(?:[A-Za-z0-9._~-]+/)+(?:[A-Za-z0-9._~-]+)?"
+    r"(?<![A-Za-z0-9_.>])/(?:[A-Za-z0-9._~-]+/)+(?:[A-Za-z0-9._~-]+)?"
+)
+_NON_FILE_URL = re.compile(
+    r"(?<![A-Za-z0-9_.])[A-Za-z][A-Za-z0-9+.-]*://[^\s'\"`()\[\]{}<>]+",
+    re.IGNORECASE,
 )
 
 
@@ -688,7 +692,14 @@ def _path_forms(path: str) -> set[str]:
 
 def _contains_absolute_path(text: str) -> bool:
     """Detect an absolute path left after known roots were redacted."""
-    return bool(_WINDOWS_ABSOLUTE_PATH.search(text) or _POSIX_ABSOLUTE_PATH.search(text))
+    if _WINDOWS_ABSOLUTE_PATH.search(text):
+        return True
+    safe_url_spans = tuple((match.start(), match.end()) for match in _NON_FILE_URL.finditer(text)
+                           if not match.group(0).lower().startswith("file://"))
+    for match in _POSIX_ABSOLUTE_PATH.finditer(text):
+        if not any(start <= match.start() < end for start, end in safe_url_spans):
+            return True
+    return False
 
 
 def safe_exception_detail(exc: BaseException, *, roots=(), include_type: bool = True,

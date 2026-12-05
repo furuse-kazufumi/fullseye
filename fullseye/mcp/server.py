@@ -2098,7 +2098,7 @@ def _python_stage_inputs(args, in_sorts, name):
     return out
 
 
-def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu"):
+def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=()):
     """1 op を走らせる。strict で失敗したら (None, degraded, err)。"""
     import backend_safe
     import fullseye
@@ -2111,7 +2111,10 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu"):
         out = fullseye.apply(arr, op.name, ka, kb, device=device,
                             on_error=("fallback" if allow else "raise"))
     except Exception as exc:                                    # noqa: BLE001
-        return None, backend_safe.events_since(mark), {"type": type(exc).__name__, "message": str(exc)[:400]}
+        return None, backend_safe.events_since(mark), {
+            "type": type(exc).__name__,
+            "message": safe_exception_detail(exc, roots=roots, include_type=False, max_chars=400),
+        }
     return out, backend_safe.events_since(mark), None
 
 
@@ -2121,7 +2124,7 @@ def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow:
     返り値 = (record, links, out_meta | None, out_value)。out_meta は配列のときだけ。"""
     import numpy as np
     import ops
-    out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device)
+    out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device, roots=store.roots)
     out_sort = _out_sort(op, meta.get("sort"))
     rec: dict = {"op": op.name, "a": ka, "b": kb, "handle_in": meta.get("handle"),
                  "in_sort": op.in_sort, "out_sort": out_sort,

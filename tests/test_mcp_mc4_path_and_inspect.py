@@ -95,6 +95,38 @@ def test_mc6_loader_permission_error_redacts_each_path_form_and_keeps_decoder_co
     assert "PermissionError" in message
     assert "読めない画像" in message
     assert "permission.npy" in message
+    expected_label = "<home>" if form_kind == "home" else "<root>"
+    assert "cannot read" in message and expected_label in message
+    assert "details omitted" not in message
+
+
+@pytest.mark.parametrize("message", [
+    "cannot open file:///home/alice/secret.npy",
+    "cannot open //fileserver/share/alice/secret.npy",
+    "[Errno 2] No such file or directory: '//srv/data/bob/x.npy'",
+    "No such file:/home/alice/secret.npy",
+    "searched LD_LIBRARY_PATH:/home/alice/lib",
+])
+def test_mc7_unknown_posix_path_forms_remain_fail_closed(message):
+    assert safe_exception_detail(OSError(message), roots=[], include_type=False) == "details omitted"
+
+
+def test_mc7_relative_names_and_non_file_urls_remain_details():
+    exc = ValueError("see https://example.com/a/b and ../some/rel/path")
+    assert safe_exception_detail(exc, roots=[], include_type=False, max_chars=400) == str(exc)
+
+
+def test_mc7_worker_detail_uses_the_400_character_bound(tmp_path):
+    worker = OpWorker()
+    try:
+        with pytest.raises(OpWorkerError) as caught:
+            worker.run({"ledger_module": "mcp_worker_fixture_ledger", "ledger_table": "TABLE",
+                        "key": "raise_long", "data_names": []}, [], {"chars": 1000},
+                       time_limit_s=30, max_rss=1 << 30)
+        assert caught.value.error_type == "ValueError"
+        assert len(str(caught.value)) == 400
+    finally:
+        worker.close()
 
 
 def test_mc5_unknown_absolute_exception_detail_fails_closed(tmp_path):
@@ -146,7 +178,7 @@ def test_mc6_in_process_pipeline_exception_redacts_path_without_double_type(tmp_
     secret = str(tmp_path / "private" / "input.npy")
 
     def fail_in_process(*_args, **_kwargs):
-        raise PermissionError("cannot read " + secret)
+        raise PermissionError("cannot read " + secret + " " + "p" * 500)
 
     monkeypatch.setattr(fullseye, "apply", fail_in_process)
     result = dispatch({
@@ -158,9 +190,37 @@ def test_mc6_in_process_pipeline_exception_redacts_path_without_double_type(tmp_
     assert result["result"]["isError"] is True
     stage = result["result"]["structuredContent"]["stages"][0]
     assert stage["error"]["type"] == "PermissionError"
-    assert stage["error"]["message"].replace("\\", "/") == "cannot read <root>/private/input.npy"
+    assert stage["error"]["message"].replace("\\", "/").startswith("cannot read <root>/private/input.npy ")
+    assert len(stage["error"]["message"]) == 300
     assert "PermissionError: PermissionError" not in json.dumps(result)
     assert secret not in json.dumps(result)
+
+
+def test_mc7_in_process_apply_exception_redacts_path_and_bounds_detail(tmp_path, monkeypatch):
+    import fullseye
+
+    image = np.zeros((4, 4), dtype=np.float64)
+    store = HandleStore(roots=[str(tmp_path)], max_bytes=1_000_000, thumb_dir=str(tmp_path / "thumbs"))
+    source = store.put(image, sort="image", provenance=[])["handle"]
+    secret = str(tmp_path / "private" / "input.npy")
+
+    def fail_in_process(*_args, **_kwargs):
+        raise PermissionError("cannot read " + secret + " " + "r" * 500)
+
+    monkeypatch.setattr(fullseye, "apply", fail_in_process)
+    result = dispatch({
+        "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+        "params": {"name": "fullseye_apply", "arguments": {
+            "handle": source, "op": "threshold", "a": 0.5, "b": 0.5,
+            "vision": "none"}}}, Catalog.load(), store)
+    payload = json.dumps(result, ensure_ascii=False)
+    assert result["result"]["isError"] is True
+    error = result["result"]["structuredContent"]["error"]
+    assert error["type"] == "PermissionError"
+    assert error["message"].replace("\\", "/").startswith("cannot read <root>/private/input.npy ")
+    assert len(error["message"]) == 400
+    assert secret not in payload
+    assert "PermissionError: PermissionError" not in payload
 
 
 @pytest.fixture
