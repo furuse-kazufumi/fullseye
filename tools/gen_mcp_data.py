@@ -38,7 +38,7 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from fullseye.mcp.catalog import NOTE_KEYS, OP_INDEX, OP_KNOB, OPS_DOCS, PKG_INDEX, PKG_KNOBS, PKG_NOTES, scan_notes  # noqa: E402
-from fullseye.opsearch import PKG_CARDS, PKG_PROBE, PKG_SEARCH, PKG_TUNING  # noqa: E402
+from fullseye.opsearch import PKG_CARDS, PKG_PROBE, PKG_SEARCH, PKG_TUNING, normalize_sort  # noqa: E402
 
 DATA_DIR = os.path.join(_ROOT, "fullseye", "data")
 TUNING_SOURCE = os.path.join(_ROOT, "docs", "ops", "segmentation", "guides",
@@ -86,7 +86,22 @@ def build_index() -> dict:
         idx = json.load(f)
     if not idx.get("ops"):
         raise SystemExit("docs/OP_INDEX.json の ops が空 —— 複製しない")
-    return idx
+    # Package data is a generated public boundary, so do not copy legacy aliases
+    # into it even while docs/OP_INDEX.json still contains them.
+    # 配布用の生成物は公開境界なので、docs 側に旧別名が残っていても写さない。
+    out = dict(idx)
+    out["sorts"] = sorted({normalize_sort(sort) for sort in (idx.get("sorts") or [])})
+    ops = []
+    for row in idx["ops"]:
+        item = dict(row)
+        for key in ("in_sort", "out_sort"):
+            if key in item:
+                item[key] = normalize_sort(item[key])
+        if "in_sorts" in item:
+            item["in_sorts"] = [normalize_sort(sort) for sort in item["in_sorts"]]
+        ops.append(item)
+    out["ops"] = ops
+    return out
 
 
 def build_knobs() -> list:
@@ -224,7 +239,8 @@ def build_search() -> dict:
             if fm.get("dim") == r["dim"]:
                 path = fm["path"]
                 break
-        row = {"n": r["name"], "d": r["dim"], "c": r.get("category"), "i": r.get("in"), "o": r.get("out"),
+        row = {"n": r["name"], "d": r["dim"], "c": r.get("category"),
+               "i": normalize_sort(r.get("in")), "o": normalize_sort(r.get("out")),
                "h": r.get("halcon") or None, "p": path, "s": summ, "t": ctx.get(r["name"]) or None,
                "te": ctx_en.get(r["name"]) or None, "gpu": r.get("gpu_status", "なし")}
         rows.append({k: v for k, v in row.items() if v not in (None, "", {})})

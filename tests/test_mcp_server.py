@@ -292,6 +292,33 @@ def test_bad_search_arguments_are_refused_with_the_right_reason(cat, bad, why):
     assert why in r["error"]["message"], "落ちたが理由が違う: %s" % r["error"]["message"]
 
 
+@pytest.mark.parametrize("alias, canonical", [
+    ("image2d", "image"), ("image", "image"),
+    ("mask", "region"), ("region", "region"),
+    ("contour2d", "contour"), ("contour", "contour"),
+    ("features", "feature"), ("feature", "feature"),
+    ("pointcloud", "points"), ("points", "points"),
+    ("images", "seq<image>"), ("video", "seq<image>"), ("seq<image>", "seq<image>"),
+])
+def test_catalog_sort_aliases_have_the_same_count(alias, canonical, cat):
+    for field in ("in_sort", "out_sort"):
+        alias_result = cat.search("", **{field: alias, "limit": 1})
+        canonical_result = cat.search("", **{field: canonical, "limit": 1})
+        assert alias_result["total"] == canonical_result["total"], (field, alias, canonical)
+        assert all(row[field] == canonical for row in alias_result["ops"])
+
+
+@pytest.mark.parametrize("name, alias, canonical", [
+    ("absolute_phase", "image", "image"),
+    ("align_frames", "video", "seq<image>"),
+])
+def test_mcp_search_keeps_ops_when_the_index_uses_a_sort_alias(name, alias, canonical, cat):
+    result = call_tool("fullseye_search_ops", {"query": name, "in_sort": alias, "limit": 5}, cat)
+    rows = result["structuredContent"]["ops"]
+    assert result["structuredContent"]["total"] == 1
+    assert rows[0]["name"] == name and rows[0]["in_sort"] == canonical
+
+
 def test_missing_required_argument_is_refused(cat):
     (r,) = _run(cat, _frame(_call(1, "fullseye_op_help")))
     assert r["error"]["code"] == -32602 and "必須" in r["error"]["message"]
@@ -584,8 +611,8 @@ def test_the_packaged_catalog_data_equals_the_docs_it_was_copied_from():
     回すが、テストでも数える —— **中身の件数まで**(一致の門は空を通す)。"""
     import fullseye.mcp.catalog as C
     pkg_idx = json.load(open(os.path.join(ROOT, "fullseye", "data", C.PKG_INDEX), encoding="utf-8"))
-    doc_idx = json.load(open(os.path.join(ROOT, "docs", "OP_INDEX.json"), encoding="utf-8"))
-    assert pkg_idx == doc_idx, "fullseye/data/OP_INDEX.json が docs/OP_INDEX.json と違う —— `py -3.11 tools/gen_mcp_data.py`"
+    from tools.gen_mcp_data import build_index
+    assert pkg_idx == build_index(), "fullseye/data/OP_INDEX.json が生成器の出力と違う —— `py -3.11 tools/gen_mcp_data.py`"
     assert pkg_idx["n_ops"] == len(pkg_idx["ops"]) > 1900
     pkg_notes = json.load(open(os.path.join(ROOT, "fullseye", "data", C.PKG_NOTES), encoding="utf-8"))
     fresh = C.scan_notes(C.OPS_DOCS)

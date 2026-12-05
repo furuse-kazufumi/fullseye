@@ -58,7 +58,23 @@ _HANGUL = re.compile(r"[가-힯ᄀ-ᇿ㄰-㆏]+")
 _KANA = re.compile(r"[぀-ヿ]")
 #: デーヴァナーガリー(ヒンディー語)。語は空白で区切られるので語ごとに切る(母音記号・virama も語の内側)
 _DEVANAGARI = re.compile(r"[ऀ-ॿ꣠-ꣿ]+")
-_GERMAN = re.compile(r"[äöüß]|\b(?:der|die|das|und|nicht|mit|eines?|bild|kante|kanten|erkennen|rauschen)\b")
+_GERMAN_WORDS = frozenset({
+    "der", "die", "das", "und", "nicht", "mit", "ein", "eine", "eines", "einer",
+    "ist", "sind", "war", "was", "auch", "will", "hat", "bild", "kante", "kanten",
+    "erkennen", "rauschen", "filter", "kante", "glattung", "unterdrueckung",
+})
+# These short words are shared with English or are common English readings.
+# Diese kurzen Wörter sind mit dem Englischen geteilt oder dort ebenfalls üblich.
+_GERMAN_AMBIGUOUS = frozenset({
+    "der", "die", "das", "und", "nicht", "mit", "ein", "eine", "eines", "einer",
+    "war", "was", "auch", "will", "hat", "filter",
+})
+_ENGLISH_WORDS = frozenset({
+    "a", "an", "and", "are", "also", "diameter", "dimensions", "edge", "find", "for",
+    "has", "have", "inspection", "is", "measure", "measurement", "noise", "of", "the",
+    "to", "was", "will", "with",
+})
+_GERMAN = re.compile(r"[äöüß]|\b(?:%s)\b" % "|".join(sorted(_GERMAN_WORDS)))
 
 _CACHE: dict = {}
 
@@ -952,7 +968,9 @@ def tokenize(text: str) -> list[str]:
 
 def detect_lang(query: str) -> str:
     """問い合わせの文字種から表示言語を推す: ハングル → ko、仮名 → ja、漢字だけ → zh、
-    ドイツ語の印(ウムラウト・ß・よく出る語)→ de、それ以外 → en。tw は推せないので ``lang="tw"`` で。"""
+    ドイツ語の印(ウムラウト・ß・複数語・語彙点)→ de、それ以外 → en。
+    German's common ``die`` alone is not decisive; tw は推せないので ``lang="tw"`` で。
+    """
     q = _norm(query)
     if _DEVANAGARI.search(q):
         return "hi"
@@ -962,7 +980,15 @@ def detect_lang(query: str) -> str:
         return "ja"
     if _CJK.search(q):
         return "zh"
-    if _GERMAN.search(q):
+    # Umlauts and ß are unambiguous; ordinary German words need corroboration.
+    # ウムラウトと ß は決め手、通常語は別の語または語彙点で裏付ける。
+    words = re.findall(r"\b[a-zäöüß]+\b", q)
+    german_words = [word for word in words if word in _GERMAN_WORDS]
+    if re.search(r"[äöüß]", q) or len(german_words) >= 2:
+        return "de"
+    german_score = sum(word not in _GERMAN_AMBIGUOUS for word in german_words)
+    english_score = sum(word in _ENGLISH_WORDS for word in words)
+    if german_score > english_score and german_score > 0:
         return "de"
     return "en"
 

@@ -259,6 +259,10 @@ class Catalog:
 
     @classmethod
     def load(cls, *, with_facade: bool = True) -> "Catalog":
+        # Use the generated graph vocabulary for both legacy indexes and current rows.
+        # 旧索引と現行行の双方を、生成済みグラフの型語彙へそろえる。
+        from fullseye.opsearch import normalize_sort
+
         idx, index_source = cls._load_index()
         if not idx.get("ops"):
             raise CatalogError("索引 %s の ops が空(生成が壊れている)" % index_source)
@@ -274,7 +278,7 @@ class Catalog:
         for o in idx["ops"]:
             e = ent(o["name"])
             e.sources.add("index")
-            e.in_sort, e.out_sort = o.get("in_sort"), o.get("out_sort")
+            e.in_sort, e.out_sort = normalize_sort(o.get("in_sort")), normalize_sort(o.get("out_sort"))
             e.category, e.tier, e.halcon = o.get("category"), o.get("tier"), o.get("halcon")
 
         # 2. レジストリ(`fullseye.apply` が実行できるもの)
@@ -283,8 +287,8 @@ class Catalog:
             for o in _ops.REGISTRY:
                 e = ent(o.name)
                 e.sources.add("registry")
-                e.in_sort = e.in_sort or o.in_sort
-                e.out_sort = e.out_sort or o.out_sort
+                e.in_sort = e.in_sort or normalize_sort(o.in_sort)
+                e.out_sort = e.out_sort or normalize_sort(o.out_sort)
                 e.category = e.category or getattr(o, "category", None)
         except Exception as exc:                              # noqa: BLE001
             raise CatalogError("ops.REGISTRY を読めない: %r" % exc) from exc
@@ -301,8 +305,8 @@ class Catalog:
                     e.note_paths.append(p)
                 e.dim = e.dim or fm.get("dim")
                 e.category = e.category or fm.get("category")
-                e.in_sort = e.in_sort or fm.get("in")
-                e.out_sort = e.out_sort or fm.get("out")
+                e.in_sort = e.in_sort or normalize_sort(fm.get("in"))
+                e.out_sort = e.out_sort or normalize_sort(fm.get("out"))
                 e.halcon = e.halcon or fm.get("halcon")
 
         # 4. facade(`import fullseye` で呼べる名前)+ 5. 型付き台帳(`fullseye.ledger.<name>`)
@@ -324,7 +328,7 @@ class Catalog:
                     if not n.startswith("_"):
                         ent(n).sources.add("ledger")
 
-        sorts = sorted(set(idx.get("sorts") or []) |
+        sorts = sorted({normalize_sort(sort) for sort in (idx.get("sorts") or [])} |
                        {e.in_sort for e in entries.values() if e.in_sort} |
                        {e.out_sort for e in entries.values() if e.out_sort})
         return cls(entries, sorts, index_source=index_source, notes_source=notes_source)
@@ -338,6 +342,10 @@ class Catalog:
         返り値には**層別の内訳**(``by_sources``)を付ける —— 「該当 5 件」だけでは
         その 5 件が実行できる op なのかノートだけなのか分からない。
         """
+        # Direct Catalog callers must get the same alias behavior as MCP callers.
+        # Catalog 直呼びも MCP と同じ別名の挙動にする。
+        from fullseye.opsearch import normalize_sort
+        in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
         q = (query or "").strip().lower()
         toks = [t for t in re.split(r"[\s,]+", q) if t]
         hits = []
