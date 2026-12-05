@@ -2759,6 +2759,48 @@
    "de": "Meinten Sie: %s?",
    "hi": "क्या आपका मतलब था: %s?"
   },
+  "line %d: unknown op '%s'%s": {
+   "ja": "行 %d: 不明な op '%s'%s"
+  },
+  "line %d: args must be numbers": {
+   "ja": "行 %d: 引数は数値でなければなりません"
+  },
+  "line %d: args must be finite numbers": {
+   "ja": "行 %d: 引数は有限の数値でなければなりません"
+  },
+  "line %d: argument %s is not a number: %r": {
+   "ja": "行 %d: 引数 %s は数値ではありません: %r"
+  },
+  "line %d: %s takes at most 2 arguments (a, b), got %d%s": {
+   "ja": "行 %d: %s の引数は最大 2 個 (a, b) です。%d 個指定されました%s"
+  },
+  " Use '.' for decimal points.": {
+   "ja": " 小数点は . で書いてください。"
+  },
+  "line %d: missing ')'": {
+   "ja": "行 %d: ')' がありません"
+  },
+  "line %d: 'if' needs a constant condition, e.g. 'if 1' or 'if 2 > 1'": {
+   "ja": "行 %d: 'if' の条件は定数にしてください。例: 'if 1' または 'if 2 > 1'"
+  },
+  "missing '%s' (opened at line %d)": {
+   "ja": "'%s' がありません (行 %d で開始)"
+  },
+  "line %d: 'for' needs a count, e.g. 'for 3'": {
+   "ja": "行 %d: 'for' には回数が必要です。例: 'for 3'"
+  },
+  "line %d: 'while' not supported — use 'for N'": {
+   "ja": "行 %d: 'while' は対応していません — 'for N' を使ってください"
+  },
+  "line %d: unexpected '%s'": {
+   "ja": "行 %d: 予期しない '%s' です"
+  },
+  "line %d: unsupported dev_ operator '%s'": {
+   "ja": "行 %d: 対応していない dev_ 演算子 '%s' です"
+  },
+  "line %d: unsupported disp_ operator '%s'": {
+   "ja": "行 %d: 対応していない disp_ 演算子 '%s' です"
+  },
   "Find": {
    "ja": "検索",
    "zh": "查找",

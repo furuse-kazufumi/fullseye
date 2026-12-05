@@ -120,7 +120,6 @@
   ["setWindowTitle", "Export"],
   ["setWindowTitle", "Fullseye Studio"],
   ["setWindowTitle", "Fullseye Studio - 3D surface"],
-  ["setWindowTitle", "Graphics 1"],
   ["setWindowTitle", "Holdout validation"],
   ["setWindowTitle", "Operator help — Fullseye Studio"],
   ["setWindowTitle", "Physical AI — evis RL walk, perceived by Fullseye"],

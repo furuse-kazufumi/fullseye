@@ -4248,7 +4248,10 @@ def _hdev_parse_op(line, lineno, errs, names):
     """Parse one operator statement — HDevelop `op (a, b)` or the terse `op a b`.
     Returns (name, a, b) clamped to [0,1], or None (appending an error)."""
     line = line.strip()
-    if "(" in line and line.endswith(")"):
+    if "(" in line and not line.endswith(")"):
+        errs.append(tr("line %d: missing ')'") % lineno)
+        return None
+    if "(" in line:
         name = line[:line.index("(")].strip()
         inner = line[line.index("(") + 1:-1].strip()
         args = [p.strip() for p in inner.split(",")] if inner else []
@@ -4256,15 +4259,28 @@ def _hdev_parse_op(line, lineno, errs, names):
         parts = line.split()
         name, args = parts[0], parts[1:]
     if name not in names:
-        errs.append("line %d: unknown op '%s'%s" % (lineno, name, _did_you_mean(name, names))); return None
-    try:
-        a = float(args[0]) if len(args) > 0 and args[0] != "" else 0.5
-        b = float(args[1]) if len(args) > 1 and args[1] != "" else 0.5
-    except ValueError:
-        errs.append("line %d: args must be numbers" % lineno); return None
+        errs.append(tr("line %d: unknown op '%s'%s") % (lineno, name, _did_you_mean(name, names)))
+        return None
+    if len(args) > 2:
+        decimal_hint = tr(" Use '.' for decimal points.") if len(args) == 4 else ""
+        errs.append(tr("line %d: %s takes at most 2 arguments (a, b), got %d%s") %
+                    (lineno, name, len(args), decimal_hint))
+        return None
+    values = []
+    for key, raw in zip(("a", "b"), args + ["", ""]):
+        if raw == "":
+            values.append(0.5)
+            continue
+        try:
+            values.append(float(raw))
+        except (TypeError, ValueError):
+            errs.append(tr("line %d: argument %s is not a number: %r") % (lineno, key, raw))
+            return None
+    a, b = values
     if not (math.isfinite(a) and math.isfinite(b)):
         # ★2026-11-12: `gaussian (nan, 0.5)` が a=1.0 として黙って走っていた(max/min が NaN を素通しする)
-        errs.append("line %d: args must be finite numbers" % lineno); return None
+        errs.append(tr("line %d: args must be finite numbers") % lineno)
+        return None
     # ★P-13(2026-11-12): 0..1 の外の値はここで黙って丸めていた。丸めた事実を行ごとに残す(apply_program が画面に出す)。
     for key, val in (("a", a), ("b", b)):
         if not (0.0 <= val <= 1.0):
@@ -4326,7 +4342,12 @@ def hdev_last_clamped():
 
 def _hdev_eval_cond(expr):
     """Evaluate a constant if-condition: a number (0=false) or `x <cmp> y` with
-    numeric constants (< > <= >= = == != #). Unknown -> True (include the block)."""
+    numeric constants (< > <= >= = == != #). Unknown -> None (reject the block).
+
+    条件を定数として解釈できない場合は ``None`` を返し、呼び元が黙って真として
+    扱わないようにする。Return ``None`` when the condition is not constant so the
+    caller can fail closed instead of silently treating it as true.
+    """
     expr = expr.strip().replace("#", "!=")
     for sym, fn in (("<=", lambda a, b: a <= b), (">=", lambda a, b: a >= b),
                     ("==", lambda a, b: a == b), ("!=", lambda a, b: a != b),
@@ -4336,12 +4357,12 @@ def _hdev_eval_cond(expr):
             try:
                 left, right = expr.split(sym, 1)
                 return bool(fn(float(left), float(right)))
-            except ValueError:
-                return True
+            except (TypeError, ValueError):
+                return None
     try:
         return float(expr) != 0.0
-    except ValueError:
-        return True
+    except (TypeError, ValueError):
+        return None
 
 
 def parse_hdev_program(text, names):
@@ -4403,7 +4424,7 @@ def parse_hdev_program_lines(text, names):
         if pos[0] < len(toks) and toks[pos[0]][0] == kw:
             pos[0] += 1
         else:
-            errs.append("missing '%s' (opened at line %d)" % (kw, openln))
+            errs.append(tr("missing '%s' (opened at line %d)") % (kw, openln))
 
     def parse_block(terminators):
         out = []
@@ -4416,7 +4437,7 @@ def parse_hdev_program_lines(text, names):
                 try:
                     count = int(float(line.split()[1]))
                 except (IndexError, OverflowError, ValueError):
-                    errs.append("line %d: 'for' needs a count, e.g. 'for 3'" % n); count = 0
+                    errs.append(tr("line %d: 'for' needs a count, e.g. 'for 3'") % n); count = 0
                 body = parse_block(("endfor",))
                 expect("endfor", n)
                 # Do the multiplication only after checking the expanded size.  The old
@@ -4442,20 +4463,23 @@ def parse_hdev_program_lines(text, names):
                     pos[0] += 1
                     else_body = parse_block(("endif",))
                 expect("endif", n)
-                append_stages(out, then_body if cond else else_body, n)
+                if cond is None:
+                    errs.append(tr("line %d: 'if' needs a constant condition, e.g. 'if 1' or 'if 2 > 1'") % n)
+                else:
+                    append_stages(out, then_body if cond else else_body, n)
             elif kind == "while":
-                errs.append("line %d: 'while' not supported — use 'for N'" % n)
+                errs.append(tr("line %d: 'while' not supported — use 'for N'") % n)
                 parse_block(("endwhile",)); expect("endwhile", n)
             elif kind in ("endfor", "endif", "endwhile", "else", "elseif"):
-                errs.append("line %d: unexpected '%s'" % (n, kind))
+                errs.append(tr("line %d: unexpected '%s'") % (n, kind))
             else:  # op — or a dev_*/set_system directive, which is not a pipeline stage
                 head = _dev_op_head(line)
                 if (head.startswith("dev_") or head in _CONFIG_DIRECTIVES
                         or head.startswith("disp_")):
                     if head.startswith("dev_") and head not in _DEV_DIRECTIVES:
-                        errs.append("line %d: unsupported dev_ operator '%s'" % (n, head))
+                        errs.append(tr("line %d: unsupported dev_ operator '%s'") % (n, head))
                     if head.startswith("disp_") and head not in _DISP_DIRECTIVES:
-                        errs.append("line %d: unsupported disp_ operator '%s'" % (n, head))
+                        errs.append(tr("line %d: unsupported disp_ operator '%s'") % (n, head))
                     continue                       # applied via extract_dev_directives
                 st = _hdev_parse_op(line, n, errs, names)
                 if st:

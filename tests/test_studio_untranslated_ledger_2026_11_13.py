@@ -56,8 +56,8 @@ _CALLS = {"flash": (0,), "report_error": (0,), "ERROR_HOOK": (1, 2), "CONFIRM_HO
 _TR_INSIDE = ("flash", "report_error", "setText", "setToolTip", "addAction")
 #: 呼び出しごとの件数の下限(走査が一部だけ空になっても気づく。実数の 8 割ほど)
 # UX-S10 localized five Studio window titles; retain a floor for the remaining titles.
-# UX-S10 で Studio の窓題5件を翻訳したため、残りの窓題に下限を保つ。
-_FLOORS = {"flash": 5, "report_error": 28, "setWindowTitle": 11, "setText": 30, "setPlaceholderText": 2}
+# UX-S10 で Studio の窓題5件を翻訳したため、残りの窓題10件に下限を保つ。
+_FLOORS = {"flash": 5, "report_error": 28, "setWindowTitle": 10, "setText": 30, "setPlaceholderText": 2}
 
 _S9_FLASH_PERCENT = {
     "step %d/%d — %s (showing this stage's result)", "stage %d (%s) %s",
@@ -170,6 +170,29 @@ def untranslated_literals(src=None, table=None):
     return out
 
 
+def direct_error_literals(src=None):
+    """Return direct ``errs.append("...")`` literals that bypass ``tr()``.
+
+    Program parser errors are displayed in the Studio UI, so this small AST
+    guard keeps every literal error message on the same translation path.
+    """
+    if src is None:
+        with open(os.path.join(ROOT, "studio.py"), encoding="utf-8") as f:
+            src = f.read()
+    out = []
+    for node in ast.walk(ast.parse(src)):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "append" and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "errs" and node.args):
+            continue
+        arg = node.args[0]
+        if isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id == "tr":
+            continue
+        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            out.append(arg.value)
+    return out
+
+
 def english_tooltips_in_japanese():
     """日本語に切り替えた Studio の窓で、英語のまま出るツールヒント(重複なし、並べ替え済み)。
 
@@ -242,6 +265,17 @@ def test_s9_ast_scope_has_floor_and_no_untranslated_targets():
                 or (name == "QPushButton" and text == "Close")
                 or (name == "setToolTip" and text in _S9_SETTINGS_TOOLTIPS)
                 or (name == "addAction" and text in {"Apply layout: %s", "Delete layout: %s"})}
+
+
+def test_program_errors_are_translation_keys_and_not_direct_literals():
+    with open(os.path.join(ROOT, "studio.py"), encoding="utf-8") as f:
+        src = f.read()
+    appends = [node for node in ast.walk(ast.parse(src))
+               if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+               and node.func.attr == "append" and isinstance(node.func.value, ast.Name)
+               and node.func.value.id == "errs"]
+    assert len(appends) >= 10, "parser error scan stopped seeing errs.append calls"
+    assert direct_error_literals(src) == []
 
 
 def test_s9_headless_japanese_settings_and_tool_dialogs(monkeypatch, tmp_path):

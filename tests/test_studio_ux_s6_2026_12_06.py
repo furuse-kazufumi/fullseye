@@ -1,0 +1,82 @@
+"""UX-S6 regression tests for fail-closed Program parsing and its Studio feedback."""
+
+import pytest
+
+import studio
+
+
+NAMES = {"gaussian", "invert"}
+
+
+@pytest.mark.parametrize(
+    ("program", "expected"),
+    [
+        ("gaussian (0.2, 0.3, 0.4)", "at most 2"),
+        ("gaussian (0,2, 0,3)", "."),
+        ("gaussian (0.2, 0.3", "missing ')'"),
+        ("gaussian (abc, 0.5)", "argument a"),
+    ],
+)
+def test_program_parser_rejects_ambiguous_or_malformed_arguments(program, expected):
+    stages, errors = studio.parse_hdev_program(program, NAMES)
+
+    assert stages == []
+    assert len(errors) == 1
+    assert expected in errors[0]
+
+
+def test_program_parser_rejects_nonconstant_if_without_running_its_body():
+    for condition in ("threshold > 3", "use_blur"):
+        stages, errors = studio.parse_hdev_program(
+            "if %s\ngaussian (0.2, 0.3)\nendif" % condition, NAMES)
+        assert stages == []
+        assert any("constant condition" in error for error in errors)
+
+    for condition in ("1", "2 > 1"):
+        stages, errors = studio.parse_hdev_program(
+            "if %s\ngaussian (0.2, 0.3)\nendif" % condition, NAMES)
+        assert [stage[0] for stage in stages] == ["gaussian"]
+        assert errors == []
+
+
+def test_program_error_strings_are_localised_in_japanese_ui():
+    old_language = studio._UI_LANG["code"]
+    studio._UI_LANG["code"] = "ja"
+    try:
+        cases = (
+            ("gausian (0.2, 0.3)", "不明な op"),
+            ("gaussian (abc, 0.5)", "引数 a"),
+            ("if use_blur\ngaussian (0.2, 0.3)\nendif", "定数"),
+        )
+        for program, japanese_text in cases:
+            _stages, errors = studio.parse_hdev_program(program, NAMES)
+            assert errors and japanese_text in errors[0]
+            assert not any(source in errors[0] for source in (
+                "unknown op", "argument a is not a number", "constant condition"))
+    finally:
+        studio._UI_LANG["code"] = old_language
+
+
+def test_offscreen_program_status_shows_the_localised_error(monkeypatch, tmp_path):
+    pytest.importorskip("PySide6")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(tmp_path / "studio.ini"))
+    from PySide6 import QtWidgets
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    monkeypatch.setattr(studio, "ERROR_HOOK", lambda *args: None)
+    win, _model = studio.build_window(studio.PipelineModel(studio.demo_image(32)))
+    win.show()
+    try:
+        win._apply_language("ja")
+        win._program["edit"].setPlainText("gaussian (0.2, 0.3\n")
+        win._program["apply"]()
+        status = win._program["status"]().text()
+        assert "missing" not in status
+        assert "ありません" in status
+        assert "Showing the previous result" not in status
+    finally:
+        win.close_guard = lambda: True
+        win.quiesce()
+        win.close()
+        app.processEvents()
