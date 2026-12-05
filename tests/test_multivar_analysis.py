@@ -215,12 +215,22 @@ def test_nominal_sn_rejects_zero_over_zero_but_keeps_nonzero_constant_inf():
     r = mv.doe_main_effects(d, constant, goal="nominal")
     assert np.all(np.isposinf(r["sn_per_run"]))
 
-    # The other goals retain their established zero-boundary behavior.
+    # Smaller-the-better still accepts zero responses; larger-the-better is
+    # fail-closed because its reciprocal-square S/N is undefined there.
     smaller = mv.doe_main_effects(d, zero, goal="smaller")
     assert np.all(np.isfinite(smaller["sn_per_run"]))
     assert np.all(smaller["sn_per_run"] > 0)
-    larger = mv.doe_main_effects(d, zero, goal="larger")
-    assert np.all(np.isnan(larger["sn_per_run"]))
+    with pytest.raises(ValueError, match="runs"):
+        mv.doe_main_effects(d, zero, goal="larger")
+
+
+def test_larger_sn_rejects_non_positive_rows_with_indices():
+    d = doe.doe_orthogonal_array("L9", 4)
+    y = np.arange(9.0) + 1.0
+    y[3] = 0.0
+    y[7] = -1.0
+    with pytest.raises(ValueError, match=r"runs \[3, 7\]"):
+        mv.doe_main_effects(d, y, goal="larger")
 
 
 # --------------------------------------------------------------------------- #

@@ -766,6 +766,11 @@ def doe_main_effects(design=None, y=None, goal="larger") -> dict:
         raise ValueError("%s: y contains NaN or inf" % op)
     if goal not in ("larger", "smaller", "nominal"):
         raise ValueError("%s: goal must be 'larger', 'smaller' or 'nominal', got %r" % (op, goal))
+    if goal == "larger":
+        bad_runs = np.flatnonzero(np.any(Y <= 0, axis=1)).tolist()
+        if bad_runs:
+            raise ValueError("%s: goal='larger' requires y > 0 in every measurement; "
+                             "non-positive values in runs %s" % (op, bad_runs))
     r = Y.shape[1]
     if goal == "nominal" and r < 2:
         raise ValueError("%s: goal='nominal' needs r >= 2 repeats per run (it judges dispersion)" % op)
@@ -773,7 +778,7 @@ def doe_main_effects(design=None, y=None, goal="larger") -> dict:
     s = Y.std(axis=1, ddof=1) if r >= 2 else None
     import spc                                                     # reuse the larger-the-better SN
     sn_l = np.full(n, np.nan)
-    if (Y > 0).all():
+    if goal == "larger":
         sn_l = np.array([spc.spc_mt_sn_ratio(row)["sn_ratio_db"] for row in Y])
     sn_s = -10.0 * np.log10(np.maximum((Y ** 2).mean(axis=1), 1e-300))
     sn_n = None

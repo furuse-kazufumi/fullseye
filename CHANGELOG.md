@@ -7,6 +7,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
+- SSIM/MS-SSIM now share fail-closed validation for positive finite stabilisation constants and valid windows; larger-the-better DOE S/N rejects non-positive responses with run indices.
 - Metrics/statistics now fail closed for invalid Hotelling covariance and zero-feature inputs, zero normals, and undersampled Sobol bootstrap intervals.
 - `doe_main_effects` now rejects undefined nominal S/N values from zero mean and zero variance instead of reporting `+inf`.
 
