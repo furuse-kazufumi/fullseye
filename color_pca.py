@@ -111,14 +111,26 @@ def trans_from_rgb(image_rgb, color_space="hsv"):
 
 
 def convert_map_type(map_array, target="float"):
-    """マップ/画像の型変換(convert_map_type)。"""
+    """マップ/画像の型変換(convert_map_type)。
+
+    ``target='byte'`` は float を [0, 1] から 255 倍して飽和し、整数は
+    値そのものを 0..255 に飽和する。Float inputs are scaled from [0, 1]
+    and integer inputs are clipped as literal byte values; no integer
+    wrap-around is allowed.
+    """
     a = np.asarray(map_array)
     if target in ("float", "real"):
         return a.astype(np.float64)
     if target in ("int", "int32"):
         return a.astype(np.int32)
     if target == "byte":
-        return np.clip(a * 255, 0, 255).astype(np.uint8) if a.dtype.kind == "f" else a.astype(np.uint8)
+        if a.dtype.kind == "f":
+            return np.clip(a * 255, 0, 255).astype(np.uint8)
+        if a.dtype.kind == "b":
+            return a.astype(np.uint8)
+        if np.issubdtype(a.dtype, np.integer):
+            return np.clip(a, 0, 255).astype(np.uint8)
+        return a.astype(np.uint8)
     return a
 
 
