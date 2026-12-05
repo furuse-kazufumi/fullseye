@@ -24,8 +24,8 @@
     {
       "task": "find scratches using polarization",
       "tool_schema_tokens": 1496,
-      "response_tokens": 296,
-      "total_tokens": 1792,
+      "response_tokens": 291,
+      "total_tokens": 1787,
       "planned": true,
       "expected": "polarization_dolp_map",
       "expected_rank": 1,
@@ -36,8 +36,8 @@
     {
       "task": "recover projected fringe height",
       "tool_schema_tokens": 1496,
-      "response_tokens": 263,
-      "total_tokens": 1759,
+      "response_tokens": 273,
+      "total_tokens": 1769,
       "planned": true,
       "expected": "decode_fringe",
       "expected_rank": 1,

@@ -69,6 +69,23 @@ def test_opencv_aliases_need_a_prefix_or_a_camel_case_compound():
     assert opsearch._api_alias("find homography") is None
 
 
+def test_opencv_aliases_keep_families_and_select_flag_variants():
+    """API names expose related ops while flags select a variant / API 名は族を返し定数で変種を選ぶ。"""
+    family, preferred = opsearch._api_family(
+        "cv2.adaptiveThreshold ADAPTIVE_THRESH_GAUSSIAN_C")
+    assert family[:2] == ("cv_adaptive_mean", "cv_adaptive_gauss")
+    assert preferred == ("cv_adaptive_gauss", "adaptive_gauss_thresh")
+    assert opsearch.search_ops(
+        "cv2.adaptiveThreshold ADAPTIVE_THRESH_GAUSSIAN_C", k=1
+    )["ops"][0]["name"] == "cv_adaptive_gauss"
+    assert opsearch.search_ops(
+        "cv2.morphologyEx MORPH_TOPHAT", k=1
+    )["ops"][0]["name"] == "cv_tophat"
+    assert opsearch.search_ops(
+        "cv2.Laplacian measure sharpness", k=1
+    )["ops"][0]["name"] == "xcv2_lap_var"
+
+
 def test_language_is_inferred_from_the_query():
     assert detect_lang("잡음") == "ko" and detect_lang("ノイズ") == "ja"
     assert detect_lang("降噪") == "zh" and detect_lang("Rauschunterdrückung") == "de"

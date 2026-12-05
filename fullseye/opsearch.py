@@ -51,6 +51,15 @@ _K1, _B = 1.2, 0.75
 _W_NAME, _W_HALCON, _W_META, _W_SUMMARY, _W_IO = 3, 2, 1, 1, 3
 #: 文脈(文献層のテーマ表で人がその op に書いた行)の重み。要約と同じ。
 _W_CONTEXT = 1
+# An explicit OpenCV spelling identifies a small semantic family, but it is
+# evidence rather than an exact-name command.  Keep this below the ordinary
+# purpose/summary evidence so a family member can still win on the rest of a
+# query.
+# 明示的な OpenCV 名は小さな意味の族を示すが、完全一致の命令ではない。
+# 族の加点は普通の目的・要約の証拠より弱くし、残りの語で族内順位を決める。
+_W_API_FAMILY = 10.0
+_W_API_VARIANT = 20.0
+_W_PURPOSE = 1.75
 # Function words are discarded only while collapsing a matched compound phrase;
 # the broader tokenizer contract remains unchanged for existing queries.
 # 既存検索の契約を変えず、複合語を畳む場面だけ機能語を除く。
@@ -858,52 +867,77 @@ _W_SYNONYM = 0.6
 # table explicit and point every entry at an operator shipped by the index.
 # OpenCV の API 名は op ではなく利用者の語彙なので、索引にある実在 op だけへ明示的に対応づける。
 _API_ALIASES = {
-    "cv2bilateralfilter": "cv_bilateral", "bilateralfilter": "cv_bilateral",
-    "cv2canny": "cv_canny", "canny": "cv_canny",
-    "cv2threshold": "threshold", "threshold": "threshold",
-    "cv2adaptivethreshold": "cv_adaptive_mean", "adaptivethreshold": "cv_adaptive_mean",
-    "cv2findcontours": "sk_find_contours", "findcontours": "sk_find_contours",
-    "cv2houghcircles": "cv_hough_circles", "houghcircles": "cv_hough_circles",
-    "cv2houghlines": "cv_hough_lines", "houghlines": "cv_hough_lines",
-    "cv2houghlinesp": "cv_hough_lines", "houghlinesp": "cv_hough_lines",
-    "cv2goodfeaturestotrack": "cv_good_features", "goodfeaturestotrack": "cv_good_features",
-    "cv2connectedcomponents": "label_components", "connectedcomponents": "label_components",
-    "cv2connectedcomponentswithstats": "label_components", "connectedcomponentswithstats": "label_components",
-    "cv2distancetransform": "cv_dist", "distancetransform": "cv_dist",
-    "cv2warpperspective": "projective_trans_image", "warpperspective": "projective_trans_image",
-    "cv2calibratecamera": "camera_calibration", "calibratecamera": "camera_calibration",
-    "cv2matchtemplate": "ncc_locate", "matchtemplate": "ncc_locate",
-    "cv2fastnlmeansdenoising": "cv_nlmeans", "fastnlmeansdenoising": "cv_nlmeans",
-    "cv2findfundamentalmat": "ransac_fundamental", "findfundamentalmat": "ransac_fundamental",
-    "cv2findhomography": "ransac_homography", "findhomography": "ransac_homography",
-    "cv2solvepnp": "pnp_ransac", "solvepnp": "pnp_ransac",
-    "cv2solvepnpransac": "pnp_ransac", "solvepnpransac": "pnp_ransac",
-    "cv2fitellipse": "elliptic_axis_xld", "fitellipse": "elliptic_axis_xld",
-    "cv2inpaint": "xcv3_inpaint_ns", "inpaint": "xcv3_inpaint_ns",
-    "cv2createclahe": "cv_clahe", "createclahe": "cv_clahe",
-    "cv2gaussianblur": "cv_gaussian", "gaussianblur": "cv_gaussian",
-    "cv2medianblur": "cv_median", "medianblur": "cv_median",
-    "cv2laplacian": "cv_laplacian", "laplacian": "cv_laplacian",
-    "cv2scharr": "cv_scharr", "scharr": "cv_scharr",
-    "cv2erode": "cv_erode", "erode": "cv_erode",
-    "cv2dilate": "cv_dilate", "dilate": "cv_dilate",
-    "cv2pyrmeanshiftfiltering": "xcv2_meanshift", "pyrmeanshiftfiltering": "xcv2_meanshift",
-    "cv2msercreate": "segment_image_mser", "msercreate": "segment_image_mser",
-    "cv2warppolar": "polar_trans_image", "warppolar": "polar_trans_image",
-    "cv2convexhull": "shape_trans_xld", "convexhull": "shape_trans_xld",
-    "cv2moments": "moments_xld", "moments": "moments_xld",
-    "cv2humoments": "xcv3_gray_hu1", "humoments": "xcv3_gray_hu1",
-    "cv2fastfeaturedetector": "xcv2_fast_count", "fastfeaturedetector": "xcv2_fast_count",
-    "cv2agastcreate": "xcv3_agast_count", "agastcreate": "xcv3_agast_count",
-    "cv2briskcreate": "xcv3_brisk_count", "briskcreate": "xcv3_brisk_count",
-    "cv2siftcreate": "xcv3_sift_count", "siftcreate": "xcv3_sift_count",
-    "cv2orbcreate": "xcv_orb_count", "orbcreate": "xcv_orb_count",
-    "cv2createlinesegmentdetector": "xcv3_lsd_count", "createlinesegmentdetector": "xcv3_lsd_count",
-    "cv2denoisetvl1": "xcv3_denoise_tvl1", "denoisetvl1": "xcv3_denoise_tvl1",
-    "cv2detailenhance": "xcv_detail_enhance", "detailenhance": "xcv_detail_enhance",
-    "cv2edgepreservingfilter": "xcv_edge_preserving", "edgepreservingfilter": "xcv_edge_preserving",
-    "cv2pencilsketch": "xcv_pencil_sketch", "pencilsketch": "xcv_pencil_sketch",
-    "cv2stylization": "xcv_stylization", "stylization": "xcv_stylization",
+    "cv2bilateralfilter": ("cv_bilateral", "bilateral_filter", "bilateral", "xkor_bilateral"),
+    "bilateralfilter": ("cv_bilateral", "bilateral_filter", "bilateral", "xkor_bilateral"),
+    "cv2canny": ("cv_canny", "canny", "sk_canny", "xkor_canny"),
+    "canny": ("cv_canny", "canny", "sk_canny", "xkor_canny"),
+    "cv2threshold": ("threshold", "binary_threshold", "bin_threshold", "otsu", "sk_otsu", "cv_otsu", "cv_trunc"),
+    "threshold": ("threshold", "binary_threshold", "bin_threshold", "otsu", "sk_otsu", "cv_otsu", "cv_trunc"),
+    "cv2adaptivethreshold": ("cv_adaptive_mean", "cv_adaptive_gauss", "adaptive_gauss_thresh", "local_threshold", "dyn_threshold"),
+    "adaptivethreshold": ("cv_adaptive_mean", "cv_adaptive_gauss", "adaptive_gauss_thresh", "local_threshold", "dyn_threshold"),
+    "cv2findcontours": ("sk_find_contours",), "findcontours": ("sk_find_contours",),
+    "cv2houghcircles": ("cv_hough_circles", "hough_circle_trans"), "houghcircles": ("cv_hough_circles", "hough_circle_trans"),
+    "cv2houghlines": ("cv_hough_lines", "hough_line_trans"), "houghlines": ("cv_hough_lines", "hough_line_trans"),
+    "cv2houghlinesp": ("cv_hough_lines", "hough_line_trans"), "houghlinesp": ("cv_hough_lines", "hough_line_trans"),
+    "cv2goodfeaturestotrack": ("cv_good_features", "cv_min_eigen", "xkor_gftt", "cv_corner_harris", "cv_precorner"),
+    "goodfeaturestotrack": ("cv_good_features", "cv_min_eigen", "xkor_gftt", "cv_corner_harris", "cv_precorner"),
+    "cv2connectedcomponents": ("label_components", "blob_label", "connect_and_holes", "count_obj", "blob_count", "cv_cc_count"),
+    "connectedcomponents": ("label_components", "blob_label", "connect_and_holes", "count_obj", "blob_count", "cv_cc_count"),
+    "cv2connectedcomponentswithstats": ("label_components", "blob_label", "connect_and_holes", "count_obj", "blob_count", "cv_cc_count"),
+    "connectedcomponentswithstats": ("label_components", "blob_label", "connect_and_holes", "count_obj", "blob_count", "cv_cc_count"),
+    "cv2distancetransform": ("cv_dist", "distance_transform", "dist_transform", "dist_transform_abs"),
+    "distancetransform": ("cv_dist", "distance_transform", "dist_transform", "dist_transform_abs"),
+    "cv2warpperspective": ("projective_trans_image", "vx_warp_perspective"),
+    "warpperspective": ("projective_trans_image", "vx_warp_perspective"),
+    "cv2calibratecamera": ("camera_calibration", "camera_calibration_lm"),
+    "calibratecamera": ("camera_calibration", "camera_calibration_lm"),
+    "cv2matchtemplate": ("ncc_locate", "scc_match", "correlation_score"),
+    "matchtemplate": ("ncc_locate", "scc_match", "correlation_score"),
+    "cv2fastnlmeansdenoising": ("cv_nlmeans", "sk_nlm"), "fastnlmeansdenoising": ("cv_nlmeans", "sk_nlm"),
+    "cv2findfundamentalmat": ("ransac_fundamental",), "findfundamentalmat": ("ransac_fundamental",),
+    "cv2findhomography": ("ransac_homography",), "findhomography": ("ransac_homography",),
+    "cv2solvepnp": ("pnp_ransac",), "solvepnp": ("pnp_ransac",),
+    "cv2solvepnpransac": ("pnp_ransac",), "solvepnpransac": ("pnp_ransac",),
+    "cv2fitellipse": ("elliptic_axis_xld", "elliptic_axis"), "fitellipse": ("elliptic_axis_xld", "elliptic_axis"),
+    "cv2inpaint": ("xcv3_inpaint_ns", "xcv_inpaint", "xsk_inpaint"), "inpaint": ("xcv3_inpaint_ns", "xcv_inpaint", "xsk_inpaint"),
+    "cv2createclahe": ("cv_clahe", "clahe", "sk_adapthist", "xkor_clahe"), "createclahe": ("cv_clahe", "clahe", "sk_adapthist", "xkor_clahe"),
+    "cv2gaussianblur": ("cv_gaussian", "gauss_filter", "smooth_image", "gaussian"), "gaussianblur": ("cv_gaussian", "gauss_filter", "smooth_image", "gaussian"),
+    "cv2medianblur": ("cv_median", "median_image", "median", "sk_median_disk"), "medianblur": ("cv_median", "median_image", "median", "sk_median_disk"),
+    "cv2laplacian": ("cv_laplacian", "laplace", "xsp_morph_laplace", "xkor_laplacian", "xcv2_lap_var"), "laplacian": ("cv_laplacian", "laplace", "xsp_morph_laplace", "xkor_laplacian", "xcv2_lap_var"),
+    "cv2scharr": ("cv_scharr", "sk_scharr"), "scharr": ("cv_scharr", "sk_scharr"),
+    "cv2erode": ("cv_erode", "erosion_circle", "erosion_rectangle1", "reg_erode"), "erode": ("cv_erode", "erosion_circle", "erosion_rectangle1", "reg_erode"),
+    "cv2dilate": ("cv_dilate", "dilation_circle", "dilation_rectangle1", "reg_dilate"), "dilate": ("cv_dilate", "dilation_circle", "dilation_rectangle1", "reg_dilate"),
+    "cv2pyrmeanshiftfiltering": ("xcv2_meanshift",), "pyrmeanshiftfiltering": ("xcv2_meanshift",),
+    "cv2msercreate": ("segment_image_mser",), "msercreate": ("segment_image_mser",),
+    "cv2warppolar": ("polar_trans_image", "polar_trans_image_inv", "polar_trans_image_ext", "polar_trans_region_inv"),
+    "warppolar": ("polar_trans_image", "polar_trans_image_inv", "polar_trans_image_ext", "polar_trans_region_inv"),
+    "cv2convexhull": ("shape_trans_xld", "convex_hull", "get_region_convex"), "convexhull": ("shape_trans_xld", "convex_hull", "get_region_convex"),
+    "cv2moments": ("moments_xld", "xg_moments"), "moments": ("moments_xld", "xg_moments"),
+    "cv2humoments": ("xcv3_gray_hu1",), "humoments": ("xcv3_gray_hu1",),
+    "cv2fastfeaturedetector": ("xcv2_fast_count",), "fastfeaturedetector": ("xcv2_fast_count",),
+    "cv2agastcreate": ("xcv3_agast_count",), "agastcreate": ("xcv3_agast_count",),
+    "cv2briskcreate": ("xcv3_brisk_count",), "briskcreate": ("xcv3_brisk_count",),
+    "cv2siftcreate": ("xcv3_sift_count", "features_sift"), "siftcreate": ("xcv3_sift_count", "features_sift"),
+    "cv2orbcreate": ("xcv_orb_count", "xsk_orb_count", "features_orb"), "orbcreate": ("xcv_orb_count", "xsk_orb_count", "features_orb"),
+    "cv2createlinesegmentdetector": ("xcv3_lsd_count",), "createlinesegmentdetector": ("xcv3_lsd_count",),
+    "cv2denoisetvl1": ("xcv3_denoise_tvl1", "sk_tv", "sk_tv_bregman"), "denoisetvl1": ("xcv3_denoise_tvl1", "sk_tv", "sk_tv_bregman"),
+    "cv2detailenhance": ("xcv_detail_enhance", "xpil_detail"), "detailenhance": ("xcv_detail_enhance", "xpil_detail"),
+    "cv2edgepreservingfilter": ("xcv_edge_preserving",), "edgepreservingfilter": ("xcv_edge_preserving",),
+    "cv2pencilsketch": ("xcv_pencil_sketch",), "pencilsketch": ("xcv_pencil_sketch",),
+    "cv2stylization": ("xcv_stylization",), "stylization": ("xcv_stylization",),
+}
+
+# OpenCV constants are useful variant evidence, not standalone operators.
+# OpenCV の定数は単独の op ではなく、族内の変種を選ぶ証拠として扱う。
+_API_FLAG_ALIASES = {
+    "adaptivethreshgaussianc": ("cv_adaptive_gauss", "adaptive_gauss_thresh"),
+    "adaptivethreshmeanc": ("cv_adaptive_mean",),
+    "threshotsu": ("cv_otsu", "otsu", "sk_otsu", "binary_threshold", "bin_threshold"),
+    "threshtrunc": ("cv_trunc",),
+    "morphtophat": ("cv_tophat",), "morphblackhat": ("cv_blackhat",),
+    "morphopen": ("cv_open",), "morphclose": ("cv_close",), "morphgradient": ("cv_gradient",),
+    "tmccoeffnormed": ("ncc_locate", "scc_match", "correlation_score"),
+    "inpaintns": ("xcv3_inpaint_ns",), "inpainttelea": ("xcv_inpaint", "xsk_inpaint"),
 }
 # Unprefixed API names are accepted only when their original spelling is a
 # non-ordinary compound.  Keep the compact keys here because the lookup also
@@ -1012,21 +1046,27 @@ def _ja_query(query: str) -> tuple[str, list[str], set[str]]:
     return body, list(dict.fromkeys(bridged)), drop
 
 
-def _api_alias(query: str) -> str | None:
-    """Return a shipped operator for an explicit OpenCV/API spelling.
+def _api_family(query: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return ``(family, preferred_variants)`` for an explicit API spelling.
 
-    API names are matched only against the vetted table; arbitrary identifiers
-    still have to earn their rank from the search index.
-    明示表にある API 名だけを解決し、任意の識別子は索引で順位を得る。
+    The first tuple contains every indexed operator that performs the API's
+    documented job; the second contains members selected by flags such as
+    ``ADAPTIVE_THRESH_GAUSSIAN_C``.  Ordinary words still need the same
+    prefix/camel-case guard as :func:`_api_alias`.
+    明示的な API 名から「同じ働きの op の族」と「定数が選ぶ変種」を返す。
+    普通の単語には従来どおり接頭辞または camelCase 複合名を要求する。
     """
+    families: list[tuple[str, ...]] = []
+    preferred: list[str] = []
+
     # A dotted cv/cv2 prefix is the unambiguous signal that an ordinary word
     # is meant as an OpenCV API name.  Match the identifier before tokenizing
     # so ``cv2.Canny`` and ``cv.threshold`` remain usable.
     for match in re.finditer(r"(?<![A-Za-z0-9_])cv(?:2)?\.([A-Za-z][A-Za-z0-9_]*)", query):
         alias = "cv2" + re.sub(r"[^a-z0-9]+", "", _fold(match.group(1)))
-        op = _API_ALIASES.get(alias)
-        if op is not None:
-            return op
+        family = _API_ALIASES.get(alias)
+        if family is not None:
+            families.append(family)
 
     # Without the prefix, require the original identifier to show a
     # camel-case compound.  Lowercasing first would make ordinary words such
@@ -1035,9 +1075,66 @@ def _api_alias(query: str) -> str | None:
         if not re.search(r"[a-z][A-Z]", identifier):
             continue
         alias = re.sub(r"[^a-z0-9]+", "", _fold(identifier))
-        if alias in _API_COMPOUND_ALIASES:
-            return _API_ALIASES[alias]
-    return None
+        family = _API_ALIASES.get(alias) if alias in _API_COMPOUND_ALIASES else None
+        if family is not None:
+            families.append(family)
+
+    for identifier in re.findall(r"[A-Za-z][A-Za-z0-9_]*", query):
+        flag = re.sub(r"[^a-z0-9]+", "", _fold(identifier))
+        preferred.extend(_API_FLAG_ALIASES.get(flag, ()))
+
+    family_out = tuple(dict.fromkeys(op for family in families for op in family))
+    preferred_out = tuple(dict.fromkeys(preferred))
+    if not family_out and preferred_out:
+        family_out = preferred_out
+    return family_out, preferred_out
+
+
+def _api_alias(query: str) -> str | None:
+    """Return a shipped operator for an explicit OpenCV/API spelling.
+
+    API names are matched only against the vetted table; arbitrary identifiers
+    still have to earn their rank from the search index.
+    明示表にある API 名だけを解決し、任意の識別子は索引で順位を得る。
+    """
+    family, preferred = _api_family(query)
+    return (preferred[0] if preferred else family[0]) if family else None
+
+
+# Purpose words are deliberately small, reusable groups rather than entries
+# for individual benchmark questions.  Their bonus is stronger than a word
+# bridge but weaker than an exact op name, so ``detect`` can beat a generic
+# bridge while an explicit API family remains context-ranked.
+# 目的語は個別設問の表ではなく再利用できる小さな組にする。橋より強く、
+# op 名の完全一致より弱い加点なので、検出などの目的が一般語橋に負けない。
+_PURPOSE_GROUPS = (
+    ("align", ("位置合わせ", "レジストレーション", "整列", "align", "alignment", "registration", "register")),
+    ("detect", ("検出", "見つけ", "detect", "detection", "find")),
+    ("remove", ("除去", "取り除", "消し", "remove", "denoise", "inpaint")),
+    ("measure", ("測定", "計測", "測り", "measure", "measurement")),
+    ("count", ("数え", "個数", "count", "number of")),
+    ("transform", ("変換", "convert", "transform", "warp")),
+    ("fit", ("当てはめ", "フィット", "fit", "fitting")),
+    ("calibrate", ("校正", "較正", "calibrat")),
+    ("estimate", ("推定", "求め", "estimate", "recover", "solve")),
+)
+
+
+def _purpose_groups(query: str) -> tuple[str, ...]:
+    """Find reusable purpose groups present in a query / 問いの目的語の組を拾う。"""
+    q = _fold(_norm(query))
+    return tuple(name for name, terms in _PURPOSE_GROUPS
+                 if any(_fold(term) in q for term in terms))
+
+
+def _row_purpose_groups(row: dict) -> set[str]:
+    """Return purpose groups stated by an op's summaries and context / op の目的語を返す。"""
+    text = " ".join(str(x) for x in ((row.get("s") or {}).values()))
+    text += " " + " ".join(str(x) for x in (row.get("t") or ()))
+    text += " " + " ".join(str(x) for x in (row.get("te") or ()))
+    folded = _fold(text)
+    return {name for name, terms in _PURPOSE_GROUPS
+            if any(_fold(term) in folded for term in terms)}
 
 
 #: ヒンディー語の日常語 → 英語の術語(訳の方針で術語は英語のまま書いたので、日常語で引いても当たるように)。
@@ -1336,17 +1433,34 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
             ordered += 1
         if ordered >= 2:
             scores[i] += 10.0 * (ordered - 1)
+    # A purpose word in the question should beat a generic Japanese/English
+    # bridge when the operator summary states the same purpose.  This is kept
+    # after BM25 normalization so it cannot turn every row sharing one bridge
+    # into an apparent exact match.
+    # 問いの目的語と要約の目的語が一致したとき、一般語の橋より強くする。
+    purpose = set(_purpose_groups(query))
+    if purpose:
+        for i in scores:
+            scores[i] += _W_PURPOSE * len(purpose & _row_purpose_groups(rows[i]))
     key = _norm(query.strip()).replace(" ", "_")
     exact = ix["names"].get(key)                                       # op 名そのものが先
     if exact is None:
         exact = ix.get("aliases", {}).get(key)                         # 次に、apply が走らせる別名先
     if exact is not None:
         scores[exact] = scores.get(exact, 0.0) + 1e6                   # 名前そのものなら先頭
-    api_op = _api_alias(query)
-    if exact is None and api_op is not None:
-        api_i = ix["names"].get(_norm(api_op))
-        if api_i is not None:
-            scores[api_i] = scores.get(api_i, 0.0) + 1e6              # API 名なら対応 op を先頭
+    api_family, preferred = _api_family(query)
+    if exact is None and api_family:
+        # An API spelling earns a small family boost.  The rest of the query
+        # (including flags and purpose) still decides which family member is
+        # first; no outside operator is forced below every family member.
+        # API 名は族を少し押し上げるだけにし、残りの語で族内順位を決める。
+        preferred_set = set(preferred)
+        for api_op in api_family:
+            api_i = ix["names"].get(_norm(api_op))
+            if api_i is not None:
+                scores[api_i] = scores.get(api_i, 0.0) + _W_API_FAMILY
+                if api_op in preferred_set:
+                    scores[api_i] += _W_API_VARIANT
     hits = []
     for i, s in scores.items():
         r = rows[i]
