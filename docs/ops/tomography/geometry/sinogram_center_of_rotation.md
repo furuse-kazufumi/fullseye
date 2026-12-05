@@ -14,7 +14,7 @@ version: 1.2.2  # fullseye lib version this note was generated for
 # sinogram_center_of_rotation — TOMOGRAPHY `geometry` op
 
 - **データ種**: `sinogram` → `measurement`
-- **呼び出し**: `import fullseye as fs; fs.ledger.sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02)` (実装を直接呼ぶなら `import tomography; tomography.sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02)`、台帳から引くなら `opstomography.get("sinogram_center_of_rotation")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02, *, allow_narrow_wedge=False)` (実装を直接呼ぶなら `import tomography; tomography.sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02, *, allow_narrow_wedge=False)`、台帳から引くなら `opstomography.get("sinogram_center_of_rotation")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -73,7 +73,10 @@ degenerate design is refused.
          60 deg   2.09e-02   +0.8993     0.1007 px   <- the default admits this
          45 deg   1.17e-02   +0.7041     0.2959 px   <- and refuses this
          20 deg   2.26e-03   +1.7113     0.7113 px
-         10 deg   5.54e-04   -6.9765     7.9765 px
+        10 deg   5.54e-04   -6.9765     7.9765 px
+
+:param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+    wedge; the default rejects it because it may be a radian/degree mistake.
 
     The 10-degree row is why the check exists at all: the answer is finite,
     the sign is wrong, and the magnitude is eight pixels on a one-pixel

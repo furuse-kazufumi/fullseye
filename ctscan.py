@@ -183,11 +183,24 @@ def _explicit_orbit(angles_deg, op, max_arc_deg=None):
         raise ValueError("%s: angles_deg must be strictly increasing" % (op,))
     if ang.size == 1:
         return ang, np.array([2.0 * np.pi]), 360.0
-    steps = np.gradient(ang)
-    arc = float(np.rad2deg(ang[-1] - ang[0] + np.median(np.diff(ang))))
+    gaps = np.diff(ang)
+    terminal_step = float(np.median(gaps))
+    # Interior cells use the trapezoid half-widths.  Keep the established
+    # one-sided first cell and close the declared domain with the final cell;
+    # this preserves existing explicit-angle weights while preventing an
+    # irregular terminal gap from being counted twice.
+    steps = np.empty_like(ang)
+    steps[0] = gaps[0]
+    if steps.size > 2:
+        steps[1:-1] = 0.5 * (gaps[:-1] + gaps[1:])
+    arc = float(np.rad2deg(ang[-1] - ang[0] + terminal_step))
+    steps[-1] = np.deg2rad(arc) - steps[:-1].sum()
     if max_arc_deg is not None and arc > max_arc_deg + 1e-9:
         raise ValueError("%s: explicit angles_deg must cover at most 360 degrees; "
                          "an endpoint overlapping the first view is invalid" % op)
+    if not np.all(steps > 0.0) or not np.isclose(
+            steps.sum(), np.deg2rad(arc), rtol=1e-12, atol=1e-12):
+        raise ValueError("%s: explicit angles_deg produced invalid view weights" % op)
     return ang, steps, arc
 
 

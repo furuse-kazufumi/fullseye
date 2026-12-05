@@ -666,6 +666,27 @@ def test_vol_euler_number_splits_tunnels_from_cavities():
         volops.vol_euler_number(solid, connectivity=7)
 
 
+def test_vol_euler_number_supports_self_dual_18_connectivity():
+    solid = np.zeros((24, 24, 24), dtype=bool)
+    solid[5:19, 5:19, 5:19] = True
+    shell = solid.copy()
+    shell[9:15, 9:15, 9:15] = False
+    zz, yy, xx = np.mgrid[0:32, 0:32, 0:32]
+    q = np.sqrt((yy - 16.0) ** 2 + (xx - 16.0) ** 2) - 9.0
+    torus = (q ** 2 + (zz - 16.0) ** 2) <= 16.0
+
+    assert volops.vol_euler_number(solid, connectivity=18)["euler"] == 1
+    assert volops.vol_euler_number(shell, connectivity=18)["euler"] == 2
+    assert volops.vol_euler_number(torus, connectivity=18)["euler"] == 0
+
+    corner = np.zeros((3, 3, 3), dtype=bool)
+    corner[0, 0, 0] = corner[1, 1, 1] = True
+    edge = np.zeros((3, 3, 3), dtype=bool)
+    edge[0, 0, 0] = edge[1, 1, 0] = True
+    assert volops.vol_euler_number(corner, connectivity=18)["objects"] == 2
+    assert volops.vol_euler_number(edge, connectivity=18)["objects"] == 1
+
+
 def test_vol_granulometry_recovers_the_sizes_and_their_volume_fractions():
     """既知の 3 つの球径と、その体積分率をそのまま返すこと。
 

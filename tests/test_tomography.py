@@ -793,6 +793,30 @@ class TestFailClosed:
         with pytest.raises(ValueError, match="empty"):
             tg.radon_transform(np.ones((8, 8)), np.array([]))
 
+    def test_narrow_degree_wedge_requires_explicit_acknowledgement(self):
+        angles = tg.projection_angles(4, span_deg=3.0)
+        with pytest.raises(ValueError, match="narrow.*wedge.*radians"):
+            tg.radon_transform(np.ones((8, 8)), angles, n_detectors=12)
+        sino = tg.radon_transform(
+            np.ones((8, 8)), angles, n_detectors=12,
+            allow_narrow_wedge=True,
+        )
+        assert sino.shape == (4, 12)
+        assert np.isfinite(sino).all()
+
+        # The public GPU module must carry the same explicit escape hatch even
+        # when its CPU fallback is used in a test environment without CUDA.
+        import tomography_gpu
+        with pytest.raises(ValueError, match="narrow.*wedge.*radians"):
+            tomography_gpu.radon_transform(
+                np.ones((8, 8)), angles, n_detectors=12, device="cpu"
+            )
+        gpu_sino = tomography_gpu.radon_transform(
+            np.ones((8, 8)), angles, n_detectors=12, device="cpu",
+            allow_narrow_wedge=True,
+        )
+        assert gpu_sino.shape == (4, 12)
+
     def test_detector_narrower_than_the_phantom(self):
         with pytest.raises(ValueError, match="do not cover"):
             tg.radon_transform(np.ones((64, 64)), n_detectors=32)

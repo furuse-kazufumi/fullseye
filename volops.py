@@ -1268,6 +1268,64 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
     return np.ascontiguousarray(out, dtype=np.float64)
 
 
+def _euler_number_18(mask):
+    """Euler characteristic for the self-dual 18/18 voxel convention.
+
+    A rank-2 ``skimage.measure.euler_number`` is not implemented in 3-D.  The
+    18-connected cubical complex is nevertheless small and explicit: count the
+    occupied voxels, faces, and edges, then split each lattice vertex into its
+    local 18-connected foreground components so corner-only contacts stay apart.
+    """
+    m = np.asarray(mask, dtype=bool)
+    p = np.pad(m, 1, mode="constant", constant_values=False)
+    faces = sum((
+        np.count_nonzero(p[:-1, 1:-1, 1:-1] | p[1:, 1:-1, 1:-1]),
+        np.count_nonzero(p[1:-1, :-1, 1:-1] | p[1:-1, 1:, 1:-1]),
+        np.count_nonzero(p[1:-1, 1:-1, :-1] | p[1:-1, 1:-1, 1:]),
+    ))
+    edges = sum((
+        np.count_nonzero(p[:-1, :-1, 1:-1] | p[1:, :-1, 1:-1] |
+                        p[:-1, 1:, 1:-1] | p[1:, 1:, 1:-1]),
+        np.count_nonzero(p[:-1, 1:-1, :-1] | p[1:, 1:-1, :-1] |
+                        p[:-1, 1:-1, 1:] | p[1:, 1:-1, 1:]),
+        np.count_nonzero(p[1:-1, :-1, :-1] | p[1:-1, 1:, :-1] |
+                        p[1:-1, :-1, 1:] | p[1:-1, 1:, 1:]),
+    ))
+
+    # Each 2x2x2 pattern at a lattice vertex contributes the number of its
+    # 18-connected local pieces.  There are only 256 patterns; using a lookup
+    # keeps the volume-sized operation vectorised.
+    components = np.zeros(256, dtype=np.int8)
+    positions = tuple(np.ndindex((2, 2, 2)))
+    for code in range(256):
+        parent = list(range(8))
+
+        def find(index):
+            while parent[index] != index:
+                parent[index] = parent[parent[index]]
+                index = parent[index]
+            return index
+
+        for a in range(8):
+            if not (code >> a) & 1:
+                continue
+            for b in range(a):
+                if ((code >> b) & 1 and
+                        sum(abs(positions[a][axis] - positions[b][axis])
+                            for axis in range(3)) <= 2):
+                    ra, rb = find(a), find(b)
+                    if ra != rb:
+                        parent[ra] = rb
+        components[code] = len({find(a) for a in range(8) if (code >> a) & 1})
+
+    windows = np.lib.stride_tricks.sliding_window_view(p, (2, 2, 2))
+    codes = np.zeros(windows.shape[:3], dtype=np.uint16)
+    for z, y, x in positions:
+        codes |= windows[..., z, y, x].astype(np.uint16) << (4 * z + 2 * y + x)
+    vertices = int(components[codes].sum())
+    return int(vertices - edges + faces - int(m.sum()))
+
+
 def vol_euler_number(vol_binary, connectivity=26):
     """Euler characteristic of a binary volume, split into its three Betti numbers.
 
@@ -1279,11 +1337,11 @@ def vol_euler_number(vol_binary, connectivity=26):
     tell a foam with many tunnels from one with many sealed bubbles; the three
     numbers can.
 
-    *connectivity* is ``6``, ``18`` or ``26`` for the foreground; the background
-    is counted with the complementary neighbourhood (``26`` vs ``6``), which is
-    what makes the pair of counts consistent — using the same neighbourhood for
-    both is the classical way to produce a set that is simultaneously connected
-    and disconnected.
+    *connectivity* is ``6``, ``18`` or ``26`` for the foreground. The background
+    uses the complementary neighbourhood: ``26`` vs ``6`` for the first and last
+    choices, and ``18`` itself for the self-dual middle choice. The 18 case uses
+    an explicit cubical-complex calculation because scikit-image only implements
+    6 and 26 in 3-D.
 
     Returns ``{"euler": chi, "objects": b0, "tunnels": b1, "cavities": b2,
     "connectivity": connectivity}``.  ``b1`` is derived as ``b0 + b2 - chi``, so
@@ -1300,12 +1358,15 @@ def vol_euler_number(vol_binary, connectivity=26):
         if float(connectivity) == int(connectivity) else None
     if rank is None:
         raise ValueError("connectivity must be 6, 18 or 26, got %r" % (connectivity,))
-    from skimage.measure import euler_number as _sk_euler
-    chi = int(_sk_euler(m, connectivity=rank))
+    if rank == 2:
+        chi = _euler_number_18(m)
+    else:
+        from skimage.measure import euler_number as _sk_euler
+        chi = int(_sk_euler(m, connectivity=rank))
     fg = ndimage.generate_binary_structure(3, rank)
     b0 = int(ndimage.label(m, structure=fg)[1])
     # 空洞 = 体積の縁に触れていない背景成分。前景と相補の近傍で数える。
-    bg_rank = 1 if rank == 3 else 3
+    bg_rank = {1: 3, 2: 2, 3: 1}[rank]
     bg_lab, bg_n = ndimage.label(~m, structure=ndimage.generate_binary_structure(3, bg_rank))
     border = set(np.unique(np.concatenate([
         bg_lab[0].ravel(), bg_lab[-1].ravel(),

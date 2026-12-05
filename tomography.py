@@ -479,12 +479,19 @@ def _as_sinogram(a, op: str, name: str = "sinogram") -> np.ndarray:
     return arr
 
 
-def _as_angles(angles_deg, n_rows: int | None, op: str) -> np.ndarray:
+def _as_angles(angles_deg, n_rows: int | None, op: str, *,
+               allow_narrow_wedge: bool = False) -> np.ndarray:
     """Projection angles in degrees, as a 1-D float64 array.
 
     ``None`` means "the uniform ``[0, 180)`` scan with one view per sinogram row",
     which is only available when *n_rows* is known.
+
+    ``allow_narrow_wedge=True`` is an explicit acknowledgement that a small
+    degree span is intentional; it does not reinterpret the values as radians.
     """
+    if not isinstance(allow_narrow_wedge, (bool, np.bool_)):
+        raise ValueError("%s: allow_narrow_wedge must be a bool, got %r"
+                         % (op, allow_narrow_wedge))
     if angles_deg is None:
         if n_rows is None:
             raise ValueError("%s: angles_deg=None needs a sinogram to take the view "
@@ -500,21 +507,17 @@ def _as_angles(angles_deg, n_rows: int | None, op: str) -> np.ndarray:
                          "has no information in it; refusing rather than returning "
                          "an all-zero reconstruction that looks like a dark object"
                          % (op,))
-    if arr.size >= 4:
+    if arr.size >= 4 and not allow_narrow_wedge:
         span = float(arr.max() - arr.min())
         if 0.0 < span <= 2.0 * np.pi:
             raise ValueError(
-                "%s: the %d angles span only %.4f — in **degrees**, which is what "
-                "this argument is, that is a scan through a %.4f-degree wedge, and "
-                "a wedge that narrow carries no reconstructable information at all "
-                "(measured: a 30-degree span already deletes 90 %% of the Fourier "
-                "energy in the directions it misses). The overwhelmingly likely "
-                "cause is that these are radians. Nothing downstream can catch it "
-                "— passing radians to filtered_backprojection returns a finite, "
-                "smooth, entirely plausible slice whose values are 39x too small "
-                "(measured) — so it is refused here. Use np.rad2deg(), or "
-                "projection_angles(), which returns degrees."
-                % (op, arr.size, span, span))
+                "%s: the %d angles span only %.4f degrees, a deliberately narrow "
+                "scan wedge that is rejected by default because it carries too little "
+                "reconstructable information. If these values are radians, the same "
+                "small span is also a likely unit mistake: use np.rad2deg() or "
+                "projection_angles(). To intentionally process this limited-angle "
+                "input, pass allow_narrow_wedge=True."
+                % (op, arr.size, span))
     if n_rows is not None and arr.size != n_rows:
         raise ValueError(
             "%s: angles_deg has %d entries but the sinogram has %d rows. Rows are "
@@ -1008,7 +1011,8 @@ def ellipse_phantom(size=256, ellipses=None, supersample=4):
     return out.reshape(sz, ss, sz, ss).mean(axis=(1, 3))
 
 
-def ellipse_sinogram(size=256, ellipses=None, angles_deg=None, n_detectors=None):
+def ellipse_sinogram(size=256, ellipses=None, angles_deg=None, n_detectors=None, *,
+                     allow_narrow_wedge=False):
     """The **closed-form** Radon transform of a sum of uniform ellipses.
 
     The ground truth this module is tested against, and a usable operator in its
@@ -1041,6 +1045,8 @@ def ellipse_sinogram(size=256, ellipses=None, angles_deg=None, n_detectors=None)
     :param angles_deg: view angles; ``None`` -> ``linspace(0, 180, 180,
         endpoint=False)``.
     :param n_detectors: detector bins; ``None`` -> enough to cover the diagonal.
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :returns: ``(n_angles, n_detectors)`` float64 sinogram.
     :raises ValueError: on a degenerate ellipse or a sinogram over
         :data:`MAX_SINOGRAM_ELEMENTS`.
@@ -1049,7 +1055,8 @@ def ellipse_sinogram(size=256, ellipses=None, angles_deg=None, n_detectors=None)
     sz = _count(size, "size", 2, 1 << 14)
     ell = _as_ellipses(ellipses, op)
     ang = (np.linspace(0.0, 180.0, 180, endpoint=False) if angles_deg is None
-           else _as_angles(angles_deg, None, op))
+           else _as_angles(angles_deg, None, op,
+                           allow_narrow_wedge=allow_narrow_wedge))
     n_d = (_default_detectors(sz, sz) if n_detectors is None
            else _count(n_detectors, "n_detectors", 4, MAX_DETECTORS))
     if ang.size * n_d > MAX_SINOGRAM_ELEMENTS:
@@ -1075,7 +1082,8 @@ def ellipse_sinogram(size=256, ellipses=None, angles_deg=None, n_detectors=None)
     return out * r
 
 
-def radon_transform(image, angles_deg=None, n_detectors=None, oversample=1, device="cpu"):
+def radon_transform(image, angles_deg=None, n_detectors=None, oversample=1, device="cpu", *,
+                    allow_narrow_wedge=False):
     """Forward parallel-beam projection: a slice in, a **sinogram** out.
 
     Rows of the result are projection angles and columns are detector bins. The
@@ -1104,6 +1112,8 @@ def radon_transform(image, angles_deg=None, n_detectors=None, oversample=1, devi
     :param n_detectors: bins; ``None`` -> odd count covering the diagonal.
     :param oversample: ray samples per pixel, ``1 .. 8``. The default is 1
         because 4 measures no better (0.073 % against 0.070 %).
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :param device: ``"cpu"`` (default) stays on this float64 route. ``"auto"`` or
         ``"cuda"`` hands the call to :mod:`tomography_gpu`, single precision on a GPU.
     :returns: ``(n_angles, n_detectors)`` float64 sinogram.
@@ -1113,11 +1123,14 @@ def radon_transform(image, angles_deg=None, n_detectors=None, oversample=1, devi
     if device != "cpu":
         import tomography_gpu
         if tomography_gpu.resolve_device(device) != "cpu":
-            return tomography_gpu.radon_transform(image, angles_deg, n_detectors, oversample, device=device)
+            return tomography_gpu.radon_transform(
+                image, angles_deg, n_detectors, oversample, device=device,
+                allow_narrow_wedge=allow_narrow_wedge)
     op = "radon_transform"
     img = _as_image(image, op)
     ang = (np.linspace(0.0, 180.0, 180, endpoint=False) if angles_deg is None
-           else _as_angles(angles_deg, None, op))
+           else _as_angles(angles_deg, None, op,
+                           allow_narrow_wedge=allow_narrow_wedge))
     n_d = (_default_detectors(*img.shape) if n_detectors is None
            else _count(n_detectors, "n_detectors", 4, MAX_DETECTORS))
     ov = _count(oversample, "oversample", 1, 8)
@@ -1156,7 +1169,8 @@ def _recon_size(size, sino: np.ndarray, op: str) -> int:
     return sz
 
 
-def backproject_sinogram(sinogram, angles_deg=None, size=None, span_deg=None, device="cpu"):
+def backproject_sinogram(sinogram, angles_deg=None, size=None, span_deg=None, device="cpu", *,
+                         allow_narrow_wedge=False):
     """Plain, **un-filtered** back-projection — the blurred baseline.
 
     Smear each projection back along the rays it came from and sum. The result is
@@ -1188,6 +1202,8 @@ def backproject_sinogram(sinogram, angles_deg=None, size=None, span_deg=None, de
         rounded down to an odd number.
     :param span_deg: angular range used for the ``d(theta)`` weight; ``None`` ->
         inferred from *angles_deg* (or 180 for the default scan).
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :param device: ``"cpu"`` (default) stays on this float64 route. ``"auto"`` or
         ``"cuda"`` hands the call to :mod:`tomography_gpu`, single precision on a GPU.
     :returns: ``(size, size)`` float64 image.
@@ -1196,10 +1212,13 @@ def backproject_sinogram(sinogram, angles_deg=None, size=None, span_deg=None, de
     if device != "cpu":
         import tomography_gpu
         if tomography_gpu.resolve_device(device) != "cpu":
-            return tomography_gpu.backproject_sinogram(sinogram, angles_deg, size, span_deg, device=device)
+            return tomography_gpu.backproject_sinogram(
+                sinogram, angles_deg, size, span_deg, device=device,
+                allow_narrow_wedge=allow_narrow_wedge)
     return filtered_backprojection(sinogram, angles_deg=angles_deg, size=size,
                                    filter_name="none", span_deg=span_deg,
-                                   _op="backproject_sinogram")
+                                   _op="backproject_sinogram",
+                                   allow_narrow_wedge=allow_narrow_wedge)
 
 
 def _span_weight(ang: np.ndarray, span_deg, op: str) -> float:
@@ -1295,7 +1314,8 @@ def _covered_span_deg(ang: np.ndarray, step_deg: float) -> float:
 
 def filtered_backprojection(sinogram, angles_deg=None, size=None,
                             filter_name="ramp", cutoff=1.0, span_deg=None,
-                            _op="filtered_backprojection", device="cpu"):
+                            _op="filtered_backprojection", device="cpu", *,
+                            allow_narrow_wedge=False):
     """Filtered back-projection (FBP) — the standard CT reconstruction.
 
     Filter each projection along the detector axis with the ramp ``|f|`` (times an
@@ -1375,6 +1395,8 @@ def filtered_backprojection(sinogram, angles_deg=None, size=None,
         range the views actually cover, inferred from the angle list (exact for
         a uniform grid over any span and for any full-coverage irregular set
         such as golden angle; see :func:`_span_weight`).
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :param device: ``"cpu"`` (default) stays on this float64 route. ``"auto"`` or
         ``"cuda"`` hands the call to :mod:`tomography_gpu`, single precision on a GPU.
     :returns: ``(size, size)`` float64 image.
@@ -1385,10 +1407,13 @@ def filtered_backprojection(sinogram, angles_deg=None, size=None,
     if device != "cpu":
         import tomography_gpu
         if tomography_gpu.resolve_device(device) != "cpu":
-            return tomography_gpu.filtered_backprojection(sinogram, angles_deg, size, filter_name, cutoff, span_deg, device=device)
+            return tomography_gpu.filtered_backprojection(
+                sinogram, angles_deg, size, filter_name, cutoff, span_deg,
+                device=device, allow_narrow_wedge=allow_narrow_wedge)
     op = _op
     sino = _as_sinogram(sinogram, op)
-    ang = _as_angles(angles_deg, sino.shape[0], op)
+    ang = _as_angles(angles_deg, sino.shape[0], op,
+                     allow_narrow_wedge=allow_narrow_wedge)
     kind = _choice(filter_name, FILTERS, "filter_name", op)
     cut = _finite_scalar(cutoff, "cutoff")
     if not (0.0 < cut <= 1.0):
@@ -1401,7 +1426,7 @@ def filtered_backprojection(sinogram, angles_deg=None, size=None,
 
 def filtered_backprojection_like(sinogram, reference, angles_deg=None,
                                  filter_name="ramp", cutoff=1.0, span_deg=None,
-                                 device="cpu"):
+                                 device="cpu", *, allow_narrow_wedge=False):
     """Run FBP on the square grid of ``reference`` / 参照画像と同じ正方格子で FBP を再構成する。
 
     This is the explicit companion to :func:`filtered_backprojection`, whose
@@ -1430,12 +1455,13 @@ def filtered_backprojection_like(sinogram, reference, angles_deg=None,
     return filtered_backprojection(
         sinogram, angles_deg=angles_deg, size=int(ref.shape[0]),
         filter_name=filter_name, cutoff=cutoff, span_deg=span_deg,
-        _op=op, device=device,
+        _op=op, device=device, allow_narrow_wedge=allow_narrow_wedge,
     )
 
 
 def sart_reconstruct(sinogram, angles_deg=None, size=None, n_iter=10,
-                     relaxation=0.3, initial=None, nonnegative=True, device="cpu"):
+                     relaxation=0.3, initial=None, nonnegative=True, device="cpu", *,
+                     allow_narrow_wedge=False):
     """SART — simultaneous algebraic reconstruction, one angle at a time.
 
     An iterative solver for ``A x = p`` where ``A`` is the projector: for each
@@ -1481,6 +1507,8 @@ def sart_reconstruct(sinogram, angles_deg=None, size=None, n_iter=10,
     :param n_iter: sweeps over the full angle set, ``1 .. 500``.
     :param relaxation: step size ``lambda``, ``(0, 2)``. Over 1 the iteration can
         oscillate; over 2 it provably diverges, and is refused.
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :param initial: starting estimate, ``(size, size)``; ``None`` -> zeros.
     :param nonnegative: clip to ``>= 0`` after each sweep.
     :param device: ``"cpu"`` (default) stays on this float64 route. ``"auto"`` or
@@ -1492,10 +1520,13 @@ def sart_reconstruct(sinogram, angles_deg=None, size=None, n_iter=10,
     if device != "cpu":
         import tomography_gpu
         if tomography_gpu.resolve_device(device) != "cpu":
-            return tomography_gpu.sart_reconstruct(sinogram, angles_deg, size, n_iter, relaxation, initial, nonnegative, device=device)
+            return tomography_gpu.sart_reconstruct(
+                sinogram, angles_deg, size, n_iter, relaxation, initial, nonnegative,
+                device=device, allow_narrow_wedge=allow_narrow_wedge)
     op = "sart_reconstruct"
     sino = _as_sinogram(sinogram, op)
-    ang = _as_angles(angles_deg, sino.shape[0], op)
+    ang = _as_angles(angles_deg, sino.shape[0], op,
+                     allow_narrow_wedge=allow_narrow_wedge)
     sz = _recon_size(size, sino, op)
     n_it = _count(n_iter, "n_iter", 1, 500)
     lam = _finite_scalar(relaxation, "relaxation")
@@ -1832,7 +1863,7 @@ def ring_artifact_remove(sinogram, window=5, mode="median"):
 
 
 def metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None,
-                            mask=None, size=None):
+                            mask=None, size=None, *, allow_narrow_wedge=False):
     """Linear-interpolation metal artefact reduction (LI-MAR).
 
     A metal implant attenuates so strongly that its detector bins carry almost no
@@ -1883,6 +1914,8 @@ def metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None,
         is the route to use when the trace comes from a segmentation you trust.
     :param size: side of the internal reconstruction; ``None`` -> the inscribed
         square.
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :returns: ``(n_angles, n_detectors)`` float64 sinogram.
     :raises ValueError: if the mask shape disagrees with the sinogram, if the mask
         is not boolean, if nothing is left to interpolate from, or if any *row* is
@@ -1891,9 +1924,11 @@ def metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None,
     op = "metal_trace_interpolate"
     sino = _as_sinogram(sinogram, op)
     if mask is None:
-        ang = _as_angles(angles_deg, sino.shape[0], op)
+        ang = _as_angles(angles_deg, sino.shape[0], op,
+                         allow_narrow_wedge=allow_narrow_wedge)
         sz = _recon_size(size, sino, op)
-        rec = filtered_backprojection(sino, ang, size=sz)
+        rec = filtered_backprojection(sino, ang, size=sz,
+                                      allow_narrow_wedge=allow_narrow_wedge)
         thr = (float(rec.mean() + 3.0 * rec.std()) if image_threshold is None
                else _finite_scalar(image_threshold, "image_threshold"))
         metal_img = (rec > thr).astype(np.float64)
@@ -1940,7 +1975,8 @@ def metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None,
 # --------------------------------------------------------------------------- #
 # 5. the axis of rotation                                                      #
 # --------------------------------------------------------------------------- #
-def sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02):
+def sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02, *,
+                                allow_narrow_wedge=False):
     """Where the axis of rotation actually is, in detector bins from the centre.
 
     The centre-of-mass identity, which is exact and needs no reconstruction: the
@@ -1995,7 +2031,10 @@ def sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02):
              60 deg   2.09e-02   +0.8993     0.1007 px   <- the default admits this
              45 deg   1.17e-02   +0.7041     0.2959 px   <- and refuses this
              20 deg   2.26e-03   +1.7113     0.7113 px
-             10 deg   5.54e-04   -6.9765     7.9765 px
+            10 deg   5.54e-04   -6.9765     7.9765 px
+
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
 
         The 10-degree row is why the check exists at all: the answer is finite,
         the sign is wrong, and the magnitude is eight pixels on a one-pixel
@@ -2008,7 +2047,8 @@ def sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02):
     """
     op = "sinogram_center_of_rotation"
     sino = _as_sinogram(sinogram, op)
-    ang = _as_angles(angles_deg, sino.shape[0], op)
+    ang = _as_angles(angles_deg, sino.shape[0], op,
+                     allow_narrow_wedge=allow_narrow_wedge)
     if ang.size < 3:
         raise ValueError("%s: needs at least 3 views to fit (x0, y0, c), got %d"
                          % (op, ang.size))
@@ -2108,7 +2148,8 @@ def sinogram_center_shift(sinogram, shift_px=None, angles_deg=None):
 # --------------------------------------------------------------------------- #
 # 6. the volume route (parallel beam, slice by slice)                          #
 # --------------------------------------------------------------------------- #
-def radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device="cpu"):
+def radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device="cpu", *,
+                 allow_narrow_wedge=False):
     """Project every slice of a ``(Z, H, W)`` volume -> a ``(Z, A, D)`` stack.
 
     Parallel-beam geometry with the rotation axis along ``Z``, which is the case
@@ -2124,6 +2165,8 @@ def radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device
     :param angles_deg: view angles; ``None`` -> uniform ``[0, 180)``, 180 views.
     :param n_detectors: bins; ``None`` -> covers the in-plane diagonal.
     :param oversample: ray samples per pixel, ``1 .. 8``.
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :param device: ``"cpu"`` (default) stays on this float64 route. ``"auto"`` or
         ``"cuda"`` hands the call to :mod:`tomography_gpu`, single precision on a GPU.
     :returns: ``(Z, n_angles, n_detectors)`` float64 stack.
@@ -2137,7 +2180,9 @@ def radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device
     if device != "cpu":
         import tomography_gpu
         if tomography_gpu.resolve_device(device) != "cpu":
-            return tomography_gpu.radon_volume(volume, angles_deg, n_detectors, oversample, device=device)
+            return tomography_gpu.radon_volume(
+                volume, angles_deg, n_detectors, oversample, device=device,
+                allow_narrow_wedge=allow_narrow_wedge)
     op = "radon_volume"
     vol = _as_float_array(volume, "volume", MAX_STACK_ELEMENTS, op)
     if vol.ndim != 3:
@@ -2148,7 +2193,8 @@ def radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device
         raise ValueError("%s: each slice must be at least 2x2, got %r"
                          % (op, vol.shape))
     ang = (np.linspace(0.0, 180.0, 180, endpoint=False) if angles_deg is None
-           else _as_angles(angles_deg, None, op))
+           else _as_angles(angles_deg, None, op,
+                           allow_narrow_wedge=allow_narrow_wedge))
     n_d = (_default_detectors(h, w) if n_detectors is None
            else _count(n_detectors, "n_detectors", 4, MAX_DETECTORS))
     ov = _count(oversample, "oversample", 1, 8)
@@ -2172,7 +2218,8 @@ def radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device
 
 
 def fbp_volume(stack, angles_deg=None, size=None, filter_name="ramp",
-               cutoff=1.0, span_deg=None, device="cpu"):
+               cutoff=1.0, span_deg=None, device="cpu", *,
+               allow_narrow_wedge=False):
     """Reconstruct every sinogram of a ``(Z, A, D)`` stack -> a ``(Z, S, S)`` volume.
 
     The inverse of :func:`radon_volume`, slice by slice. The result is a plain
@@ -2193,6 +2240,8 @@ def fbp_volume(stack, angles_deg=None, size=None, filter_name="ramp",
     :param filter_name: one of :data:`FILTERS`.
     :param cutoff: fraction of Nyquist to keep.
     :param span_deg: angular range for the ``d(theta)`` weight.
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :param device: ``"cpu"`` (default) stays on this float64 route. ``"auto"`` or
         ``"cuda"`` hands the call to :mod:`tomography_gpu`, single precision on a GPU.
     :returns: ``(Z, size, size)`` float64 volume.
@@ -2205,7 +2254,9 @@ def fbp_volume(stack, angles_deg=None, size=None, filter_name="ramp",
     if device != "cpu":
         import tomography_gpu
         if tomography_gpu.resolve_device(device) != "cpu":
-            return tomography_gpu.fbp_volume(stack, angles_deg, size, filter_name, cutoff, span_deg, device=device)
+            return tomography_gpu.fbp_volume(
+                stack, angles_deg, size, filter_name, cutoff, span_deg, device=device,
+                allow_narrow_wedge=allow_narrow_wedge)
     st = _as_float_array(stack, "stack", MAX_STACK_ELEMENTS, op)
     if st.ndim != 3:
         raise ValueError(
@@ -2218,7 +2269,8 @@ def fbp_volume(stack, angles_deg=None, size=None, filter_name="ramp",
     if n_a < 2 or n_d < 4:
         raise ValueError("%s: each slice needs >= 2 angles and >= 4 detector bins, "
                          "got %r" % (op, st.shape))
-    ang = _as_angles(angles_deg, n_a, op)
+    ang = _as_angles(angles_deg, n_a, op,
+                     allow_narrow_wedge=allow_narrow_wedge)
     sz = _recon_size(size, st[0], op)
     if z * sz * sz > MAX_STACK_ELEMENTS:
         raise ValueError(
@@ -2228,5 +2280,6 @@ def fbp_volume(stack, angles_deg=None, size=None, filter_name="ramp",
     for k in range(z):
         out[k] = filtered_backprojection(st[k], angles_deg=ang, size=sz,
                                          filter_name=filter_name, cutoff=cutoff,
-                                         span_deg=span_deg)
+                                         span_deg=span_deg,
+                                         allow_narrow_wedge=allow_narrow_wedge)
     return out
