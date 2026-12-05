@@ -9,7 +9,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">xyz</code>:最后一轴为 3 的任意形状。与 <code style="color:#22d3bf">rgb_to_xyz</code> 的输出相同,是 Y = 1 为白的尺度。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">white</code>:白点 <code style="color:#22d3bf">(Xn, Yn, Zn)</code>,3 个正数。默认 <code style="color:#22d3bf">D65_WHITE</code> = <code style="color:#22d3bf">(0.95047, 1.0, 1.08883)</code>。若 XYZ 是在其他光源(D50 等)下拍摄的,就改这里。</p>
 <p style="margin:2px 0 2px 12px">• 返回值:与输入同形的 float64。<code style="color:#22d3bf">L</code> 白为 100,黑为 0。<code style="color:#22d3bf">a</code>/<code style="color:#22d3bf">b</code> 带符号。</p>
-<p style="margin:2px 0 2px 12px">• 失败(<code style="color:#22d3bf">MetricContractError</code>):最后一轴不是 3 / <code style="color:#22d3bf">white</code> 不是 3 个元素, 或含有 0 以下的值。不检查 XYZ 的值域(负值或超过 1 的值也照样计算)。</p>
+<p style="margin:2px 0 2px 12px">• 失败(<code style="color:#22d3bf">MetricContractError</code>):最后一轴不是 3 / <code style="color:#22d3bf">white</code> 不是 3 个元素, 或白点或 XYZ 含有非有限值，或白点含有 0 以下的值。除此之外不检查 XYZ 的值域（负值或超过 1 的值也照样计算）。</p>
 <p><code style="color:#22d3bf">delta_e_76</code> / <code style="color:#22d3bf">delta_e_2000</code> 以此 Lab 为输入。</p>
 <p>空输入(<code style="color:#22d3bf">xyz</code> 为 0 个元素)会引发 <code style="color:#22d3bf">ValueError</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>

@@ -163,10 +163,15 @@ def fbm_gradient(x, y, p: dict):
 def radial_periodogram(field, dx: float, n_bins: int = 48) -> dict:
     """格子上の高さ場 (H, W) の周期図を動径方向に平均する: ``{"f", "power", "count"}``(f は周期/m)。
 
-    平均であって環の積分ではない(積分すると f を 1 つ掛けた傾きになる)。DC は除く。"""
+    平均であって環の積分ではない(積分すると f を 1 つ掛けた傾きになる)。DC は除く。
+    NaN/±inf を含む場は ``ValueError`` で拒否する(fail-closed)。Non-finite fields are
+    rejected with ``ValueError`` so one bad sample cannot contaminate every power bin.
+    """
     Z = np.asarray(field, np.float64)
     if Z.ndim != 2 or min(Z.shape) < 8:
         raise ValueError("field must be (H, W) with H, W ≥ 8")
+    if not np.isfinite(Z).all():
+        raise ValueError("field must contain only finite values")
     if not np.isfinite(dx) or dx <= 0:
         raise ValueError("dx must be positive")
     Z = Z - Z.mean()
@@ -190,7 +195,9 @@ def radial_periodogram(field, dx: float, n_bins: int = 48) -> dict:
 def spectral_slope(field, dx: float, f_lo: float, f_hi: float, n_bins: int = 48) -> dict:
     """動径周期図の log–log 直線当てはめ: ``{"beta", "intercept", "n"}``(power ∝ f^{−beta})。
 
-    定理: fBm 面(H)なら β = 2H + 2(Saupe 1988)。"""
+    定理: fBm 面(H)なら β = 2H + 2(Saupe 1988)。``field`` は有限値だけを受け付ける。
+    The delegated periodogram rejects NaN and ±inf with ``ValueError`` before fitting.
+    """
     pg = radial_periodogram(field, dx, n_bins)
     m = (pg["f"] >= f_lo) & (pg["f"] <= f_hi) & (pg["power"] > 0)
     if np.count_nonzero(m) < 3:

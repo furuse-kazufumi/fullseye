@@ -6,7 +6,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Supervised classification in a 2-channel feature space: pixels inside the distribution of ref_region (class_2dim_sup).</p>
-<p>Empty input (<code style="color:#22d3bf">image1</code> with 0 elements) raises ValueError.</p>
+<p>Empty input (<code style="color:#22d3bf">image1</code> with 0 elements) raises <code style="color:#22d3bf">ValueError</code>. Empty input is invalid, and non-finite features are rejected with <code style="color:#22d3bf">ValueError</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">halcon_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

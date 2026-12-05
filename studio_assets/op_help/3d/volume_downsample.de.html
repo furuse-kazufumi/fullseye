@@ -10,13 +10,13 @@
 <p>vol : array_like, shape (D, H, W)</p>
 <p>Eingabevolumen (in float64 umgewandelt; NaN/Inf abgewiesen).</p>
 <p>factor : int or (fz, fy, fx)</p>
-<p>Blockgröße pro Achse, jeweils <code style="color:#22d3bf">&gt;= 1</code>. Die Ausgabeform ist</p>
+<p>Blockgröße pro Achse; jede ist eine endliche ganzzahlige reelle Zahl <code style="color:#22d3bf">&gt;= 1</code>. Die Ausgabeform ist</p>
 <p><code style="color:#22d3bf">(D//fz, H//fy, W//fx)</code>; ein nachlaufender Teilblock, der keinen</p>
 <p>vollen Faktor füllt, wird verworfen (deterministisch, ohne Randverzerrung).</p>
 <p>mode : {&#x27;mean&#x27;, &#x27;max&#x27;, &#x27;stride&#x27;}</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;mean&#x27;</code> -- Average-Pooling. Bandbegrenzt vor dem Unterabtasten (die Anti-Aliasing-Wahl); der richtige Standard für Grauwert-CT / MRI.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;max&#x27;</code>  -- Max-Pooling. Erhält dünne helle Strukturen (Knochen, Gefäße, Defektvoxel), die das Mitteln auswaschen würde.</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;stride&#x27;</code> -- einfache Unterabtastung <code style="color:#22d3bf">vol[::fz, ::fy, ::fx]</code> (am schnellsten, aber mit Aliasing -- kein Vorfilter).</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;stride&#x27;</code> -- einfache Unterabtastung vollständiger Blöcke (am schnellsten, aber mit Aliasing -- kein Vorfilter).</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>ndarray, shape (D//fz, H//fy, W//fx), float64</p>
 <p>Das herunterskalierte Volumen. Der Abstand skaliert mit demselben Faktor: ein Eingabe-</p>

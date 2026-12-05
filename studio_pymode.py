@@ -50,6 +50,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 import studio_program as sp
 import studio_settings
 import studio_program_i18n as spi
+from defs_io import atomic_write
 
 MODE_PYTHON = "python"
 MODE_PIPELINE = "pipeline"
@@ -289,18 +290,10 @@ def run_plan(action: str, session: DebugSession | None, text: str, breakpoints, 
 
 def atomic_write_text(path: str, text: str) -> None:
     """同じ場所の一時ファイル → ``os.replace``(書きかけのファイルを残さない)。"""
-    d = os.path.dirname(os.path.abspath(path)) or "."
-    fd, tmp = tempfile.mkstemp(prefix=".~", suffix=".py", dir=d)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
-            fh.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    def write(temporary):
+        with open(temporary, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+    atomic_write(path, write, suffix=".py")
 
 
 def _bytes_stamp(data: bytes) -> tuple:
@@ -595,6 +588,8 @@ class PyModeController(QtCore.QObject):
         #: 戻った時に戻す(手で打った文面を「ファイルから来た」と言わない)。確認していないファイルの文面
         #: (:attr:`_unconfirmed`)が常に先(2026-11-15 第 4 回の確かめ)。
         self._origin_of: dict = {}
+        #: 確認済みの現在文面の digest / digest of the exact text approved for this session.
+        self._trusted_digest: str | None = None
         self.saved_digest: str | None = None
         self.breakpoints_py: set = set()
         self.breakpoints_pipe: set = set()
@@ -1234,6 +1229,7 @@ class PyModeController(QtCore.QObject):
         else:
             self.file, self.origin, self.session_trusted, self.saved_digest = None, "typed", True, None
             self.origin_path = None
+        self._trusted_digest = None
         self._note_origin(self.edit.toPlainText())
         self.last = None
         self._update_labels()
@@ -1267,9 +1263,15 @@ class PyModeController(QtCore.QObject):
         """今の文面 *text* が「確認していないファイルの文面」そのものなら、由来と信頼をそのファイルの物に戻す。
         文面が変わるたび(Undo / Redo も)と、実行の前に呼ぶ。戻した後に直した文面は、今までどおり確認するまで
         「ファイルから来た物」のまま(``origin`` が file / project で ``session_trusted`` が偽)。"""
+        d = sp.program_digest(text)
+        if self.origin != "typed" and self._trusted_digest is not None:
+            # 編集で digest が変わったら確認状態を失効させる / Any edit invalidates
+            # the session approval; returning to the exact approved text restores it.
+            self.session_trusted = d == self._trusted_digest
+            if not self.session_trusted:
+                self._note_unconfirmed(text, self.origin, self.file or self.origin_path)
         if not self._unconfirmed and not self._origin_of:
             return
-        d = sp.program_digest(text)
         hit = self._unconfirmed.get(d)
         if hit is None:
             known = self._origin_of.get(d)                    # 変換・移すで置き換えた前後の文面: その時の由来へ
@@ -1292,6 +1294,7 @@ class PyModeController(QtCore.QObject):
         消す(確認した後は、Undo / Redo で同じファイルの文面に戻っても聞き直さない)。"""
         self.session_trusted = True
         d, where = sp.program_digest(text), (self.file or self.origin_path)
+        self._trusted_digest = d if self.origin != "typed" else None
         self._unconfirmed = {k: v for k, v in self._unconfirmed.items()
                              if k != d and (where is None or v[1] != where)}
         self._origin_of = {k: v for k, v in self._origin_of.items()
@@ -1422,7 +1425,9 @@ class PyModeController(QtCore.QObject):
             self.edit.set_timings({})
         if self.active and self.file and self.autosave_file_mode() == "idle":
             self._file_save_timer.start(int(self.autosave_idle_s() * 1000))   # 打つたびに数え直す
-        if self.active and (self._unconfirmed or self._origin_of):   # Ctrl+Z / Ctrl+Y で覚えた文面に戻ったか
+        if self.active and (self._unconfirmed or self._origin_of or self._trusted_digest is not None):
+            # Ctrl+Z / Ctrl+Y で覚えた文面に戻ったか; the approved digest also
+            # keeps ordinary edits fail-closed after the confirmation tables are cleared.
             self._sync_trust(self.edit.toPlainText())
         self._update_labels()
 
@@ -1722,7 +1727,9 @@ class PyModeController(QtCore.QObject):
             lines.append(b.text())
             b = b.next()
         import textwrap
-        src = textwrap.dedent("\n".join(lines)).strip("\n")
+        # Keep leading blank lines so traceback line numbers remain in the
+        # editor's coordinate system; only trailing padding is irrelevant.
+        src = textwrap.dedent("\n".join(lines)).rstrip("\n")
         if not src.strip():
             self.flash(self.tr("No code in the selected lines"))
             return False
@@ -2102,6 +2109,7 @@ class PyModeController(QtCore.QObject):
         self.origin_path = None
         self.origin = origin
         self.session_trusted = origin == "typed"
+        self._trusted_digest = None
         self._note_unconfirmed(text, origin, path)            # 確認するまで、この文面そのものは「ファイルから来た物」
         self.saved_digest = sp.program_digest(text) if path else None
         self.edit.breakpoints = set()
@@ -2152,6 +2160,7 @@ class PyModeController(QtCore.QObject):
         self._disk_stamp = _bytes_stamp(text.encode("utf-8"))   # 今ディスクに在るのは、自分で書いたこのバイト列
         if self.session_trusted:
             self.trust.trust(text)                            # 自分で保存した中身は、次に開いても確認しない
+            self._trusted_digest = sp.program_digest(text) if self.origin != "typed" else None
         self._set("file", self.file)
         self._update_labels()
         self.flash(self.tr("saved %s") % os.path.basename(path))
@@ -2384,6 +2393,8 @@ class PyModeController(QtCore.QObject):
             self.py_text = text
             self.origin = origin
             self.session_trusted = trusted or origin == "typed"
+            self._trusted_digest = (sp.program_digest(text)
+                                    if self.session_trusted and origin != "typed" else None)
             if not self.session_trusted:
                 self._note_unconfirmed(text, origin, self.file)
         try:

@@ -3,7 +3,7 @@ title: "Installations- und Einrichtungshandbuch"
 description: "Installationswege, optionale Abhängigkeiten und Prüfschritte für Fullseye."
 lang: de
 ---
-<!-- i18n-source-sha: 9f0dbf51f0cb -->
+<!-- i18n-source-sha: 81cfa620b388 -->
 # Installations- und Einrichtungshandbuch
 
 <!-- i18n-switcher -->
@@ -15,6 +15,16 @@ Dieses Handbuch beschreibt, wie Fullseye (Arbeitstitel imgevolve) je nach Einsat
 Der Python-API-Kern von Fullseye läuft mit **numpy + scipy**. Ein normales `pip install fullseye` installiert außerdem Studio (PySide6-Essentials) und Pillow; die schweren Bildverarbeitungs-Backends bleiben optional. Fehlt ein zusätzliches Backend, werden nur dessen spezifische Operatoren deaktiviert (graceful degradation).
 
 ---
+
+### Wheel und Standardabhängigkeiten (1.2.1, gemessen)
+
+Das lokal gebaute `fullseye-1.2.1-py3-none-any.whl` hatte **50.287.281 Bytes (47,96 MiB)**.
+Die Standardinstallation enthält direkt `numpy`, `scipy`, `threadpoolctl`, `PySide6-Essentials`,
+`Pillow`, `scikit-image`, `imageio`, `imageio-ffmpeg`, `tifffile`, `soundfile`, `pygltflib`,
+`laspy`, `lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`,
+`nibabel`, `matplotlib`, `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua` und `pybind11`.
+`all-cpu` ist die CPU-only-Sammlung. `all` behält seine bisherige Bedeutung und enthält zusätzlich
+Torch/Kornia/CuPy; eine gemessene `all`-Umgebung belegte **2.401.711.170 Bytes (2,237 GiB, etwa 2,2 GiB)**.
 
 ## (a) Voraussetzungen
 
@@ -197,7 +207,7 @@ Wichtige Punkte für den Einsatz im eingebetteten Umfeld:
 | Befehl `fullseye` / `fullseye-studio` wird nicht gefunden | Konsolenskripte nicht registriert | `pip install -e .` ausführen. Ohne Installation: `py -3.11 imgevolve.py` / `py -3.11 studio.py` |
 | ImportError für PySide6 beim Start von Studio | Standardabhängigkeit beschädigt | `pip install --force-reinstall fullseye` |
 | `ImportError: libEGL.so.1` o. Ä. beim Start von Studio unter Linux | von Qt benötigte Systembibliotheken fehlen (pip kann sie nicht installieren) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0` (`libxcb-cursor0` wird benötigt, um das Fenster über xcb auf dem Bildschirm anzuzeigen; CI prüft den Offscreen-Start mit den übrigen vier). Andere Distributionen: die entsprechenden Pakete |
-| `cannot read <path>` bei `apply` / `pipeline` | Standardabhängigkeit Pillow beschädigt oder Bild beschädigt | `pip install --force-reinstall fullseye`; falls das nicht hilft, Bild prüfen |
+| `cannot read <path>` bei `apply` / `pipeline` | Die Meldung unterscheidet fehlenden Pfad, Berechtigungsfehler und nicht unterstütztes/nicht dekodierbares Bild | Pfad/aktuelles Verzeichnis, Leserechte und PNG/JPEG/BMP/TIFF (oder ein anderes installiertes Lesemodul) prüfen, danach `fullseye doctor` ausführen |
 | ImportError für cv2 bei `read_image` / `write_image` (API) | diese sind **ausschließlich für OpenCV** | `pip install -e ".[opencv]"`. Wer stattdessen Pillow nutzen möchte, verwendet `fullseye.load` / `fullseye.save` |
 | erwarteter Operator fehlt in `list_ops` / `has` liefert unknown | zugehöriges Backend nicht installiert | passendes Extra hinzufügen (`skimage`/`wavelets`/`extra` usw.) |
 | GPU-Batch (`accel`/`bench`) ist auf der CPU langsam | `torch` ist die CPU-Version | auf der GPU `--device cuda` verwenden. Auf der CPU sind einfache elementweise Operationen wegen der Konvertierungskosten im Nachteil (so vorgesehen) |
@@ -215,6 +225,13 @@ Welches Backend zum Lesen/Schreiben von Dateien benötigt wird, hängt vom jewei
 
 `apply` / `run_pipeline` / `FullseyeEngine.run`, die numpy-Arrays direkt übergeben, **benötigen überhaupt kein Bild-I/O-Backend** (laufen allein mit dem Kern aus numpy + scipy).
 
+### Validierungsmodus für Integerbilder
+
+| Eingabe | Standard `on_error="fallback"` | Validierung `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | in float64 `[0,1]` umwandeln, fortfahren und in Warnung/Verzeichnis protokollieren | an der Grenze ablehnen; `fullseye.apply(img, "gaussian", on_error="raise")` aufrufen |
+| float64 `[0,1]` | unverändert ausführen | unverändert ausführen |
+
 ---
 
 ## Funktionsprüfung
@@ -224,5 +241,10 @@ py -3.11 imgevolve.py coverage        # ehrliche Abdeckungszahl (979/2313 HALCON
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```
+
+In einem PyPI-Wheel beendet sich `coverage` mit exit 0 und erklärt, dass für den ausführlichen
+Kapitelbericht die checkout-only-Datei `data/halcon_operators.json` benötigt wird. Es verweist auf
+`fullseye ops`, `fullseye has` und `fullseye doctor` als wheel-taugliche nächste Schritte; für den
+ausführlichen Bericht bitte einen Checkout verwenden.
 
 `fullseye.version()` liefert `0.1.0`, `op_names()` gibt 860 registrierte Operatoren zurück (Stand 2026-09-03).

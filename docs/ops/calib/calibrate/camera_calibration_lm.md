@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_calibration_truth_map, poc_caltab_chain_truth, poc_real_chessboard_undistort]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # camera_calibration_lm — CALIB `calibrate` op
@@ -41,7 +41,7 @@ rotation vector. Skew is fixed at 0.
 ``param_std`` と :func:`calibration_uncertainty_map` で見る。
 
 **Raises** ``ValueError``: 視点が 3 未満、点の数が合わない・4 未満・非有限、未知の ``dist_model``、
-初期値が作れない、LM の途中で板が背後へ回る。
+残差自由度が足りない、Jacobian が退化している、初期値が作れない、LM の途中で板が背後へ回る。
 
 ## 詳しい使い方ガイド
 

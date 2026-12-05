@@ -28,3 +28,4 @@ Figures, videos and exhibits are judged by whether a reader gets the claim from 
 - `docs/ADDING_OPS.md` — operator walkthrough; `tools/preflight_op_add.py <op>` for the ledgers (never `--all`).
 - `docs/VALIDATION_CONTRIBUTING.md` — real-data validation reports and the maturity ledger.
 - `docs/AI_RAG_GUIDE.md` — operator search (`fullseye-rag search`, MCP `fullseye_find_ops`).
+- PoC の所属分けと追加手順は `docs/POC_COLLECTIONS.md`。`docs/view2026/exhibits.json` の `frozen_ids` は凍結名簿で、新しい PoC は `docs/pocs/exhibits.json` に登録する。

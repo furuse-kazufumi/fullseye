@@ -48,6 +48,24 @@ def _equal(x, y) -> bool:
         return repr(x) == repr(y)
 
 
+def test_all_public_operator_names_are_unique_across_tiers():
+    """The catalog/search/MCP name space must never reintroduce a tier collision."""
+    from collections import Counter
+
+    import fullseye
+
+    rows = fullseye.list_ops(include_ledger=True, include_algo=True)
+    counts = Counter(row["name"] for row in rows)
+    collisions = {name: count for name, count in counts.items() if count > 1}
+    assert collisions == {}, collisions
+    for old in ("graph_components", "convex_hull"):
+        hits = [row for row in rows if row["name"] == old]
+        assert len(hits) == 1 and hits[0]["tier"] == "ledger", hits
+    assert {row["name"] for row in rows if row["tier"] == "z_algo"} >= {
+        "graph_component_count", "convex_hull_2d"
+    }
+
+
 #: 探針バンク(``conftest.BANKS``)が持たない in_sort。ここに載る op は下の 3 つの
 #: 契約ゲート(例外を投げない / 非有限を出さない / 決定的)を **一度も実行されない**。
 #: ★2026-09-14 実測: 901 op 中 **151 本(16.8 %)** がこの状態で、空ループを 1 周
@@ -112,6 +130,8 @@ KNOWN_FALLS_BACK_ON_EDGE: dict = {
         "k=22 近傍に足りない点数(明示拒否)"),
     "tb_estimate_point_normals": (BY_DESIGN, frozenset({"single"}),
         "1 点の雲は 3 近傍が取れず法線が定義されない(明示拒否。2026-10-07 まで einsum の内部エラーだった)"),
+    "tb_region_growing": (BY_DESIGN, frozenset({"coincident", "collinear"}),
+        "全点一致・共線点群では法線を定められず拒否"),
     "tb_fit_spline_curve": (BACKEND, frozenset({"coincident", "single"}),
         "全点一致の雲は scipy splprep が Invalid inputs で拒否、1 点は点数 <= k の明示拒否"
         "(2026-10-07 に knob (1,1) → k=6 の写しを k ∈ [1,5] へ直した)"),
@@ -180,8 +200,6 @@ KNOWN_FALLS_BACK_ON_EDGE: dict = {
         "同上(1 フレームの動画には時間周波数が無い。明示拒否)"),
     "xcv3_brisk_count": (BACKEND, frozenset({"tiny4"}),
         "OpenCV BRISK の内部 resize が 4x4 で assert"),
-    "xkor_clahe": (BACKEND, frozenset({"tiny4"}),
-        "kornia CLAHE のタイル格子が 4x4 画像に収まらない"),
     "xsk2_hog": (BACKEND, frozenset({"tiny4"}),
         "skimage HOG は 12x12 以上を要求"),
     "xsk2_multiotsu": (BACKEND, frozenset({"const0", "const1", "const_mid", "single_bright"}),
@@ -204,8 +222,8 @@ KNOWN_FALLS_BACK_ON_EDGE: dict = {
 
 #: ★2026-10-24: kornia 0.9 未満の環境でだけ **全入力で理由つきで断る** op。
 #: ``xkor_clahe``: 0.8 以前の ``equalize_clahe`` は OpenCV の CLAHE と最大 0.46 ずれ、0.9 で直った
-#: (backends_kornia._clahe)。CI は最新の kornia を入れるので、そこでは上の台帳どおり tiny4 だけが
-#: 落ちる。古い kornia では「その拒否文で落ちた」入力だけを許す —— ほかの理由の劣化は従来どおり赤。
+#: (backends_kornia._clahe)。CI は最新の kornia を入れる。古い kornia では「その拒否文」を許す ——
+#: ほかの理由の劣化は従来どおり赤。
 #: (2026-10-24 に xkor_dog / xkor_laplacian の tiny4 を台帳から消した: 鏡映を自前で足すようにして
 #: 4x4 でも走る。tests/test_kornia_version_drift_2026_10_24.py)
 KNOWN_REFUSES_ON_OLD_KORNIA: dict = {

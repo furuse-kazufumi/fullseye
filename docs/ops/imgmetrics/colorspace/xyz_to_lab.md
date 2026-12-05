@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [image_quality_metrics]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # xyz_to_lab — IMGMETRICS `colorspace` op
@@ -30,7 +30,8 @@ CIE XYZ → CIE 1976 L\*a\*b\*。既定の白色点は D65 2°。
   ``(0.95047, 1.0, 1.08883)``。別の光源(D50 など)で撮った XYZ ならここを変える。
 - 返り値: 入力と同じ形の float64。``L`` は白で 100、黒で 0。``a``/``b`` は符号つき。
 - 失敗(``MetricContractError``): 最後の軸が 3 でない / ``white`` が 3 要素でない、
-  または 0 以下を含む。XYZ の値域は検査しない(負や 1 超もそのまま計算する)。
+  白色点または XYZ が非有限 / 0 以下の白色点。XYZ の値域は検査しない(負や 1 超も
+  そのまま計算する)。
 
 ``delta_e_76`` / ``delta_e_2000`` はこの Lab を入力にする。
 

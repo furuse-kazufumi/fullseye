@@ -715,7 +715,7 @@ class Interp:
         was built by hand, so the private signal never escapes as a bare
         exception."""
         try:
-            return self.run(body)
+            return self.run(body, trace_top_level=True)
         except _Break as e:
             raise FScriptError("'break' outside loop", e.line)
         except _Continue as e:
@@ -723,10 +723,11 @@ class Interp:
         except RecursionError:
             raise FScriptError("nesting too deep (limit %d)" % MAX_NESTING)
 
-    def run(self, body):
+    def run(self, body, *, trace_top_level=False):
         for stmt in body:
             self._exec(stmt)
-            if isinstance(stmt, (Assign, ExprStmt)) and self.env.trace:
+            if trace_top_level and self.env.trace:
+                # Trace completed top-level statements only / 制御文の本体は通知しない。
                 self.env.trace(stmt.line, self.env)
         return self.env
 
@@ -1042,12 +1043,25 @@ def _range_for_dtype(dt) -> tuple[float, float]:
     return (0.0, 1.0)                       # float: the 0..1 sensor convention
 
 
+def _validate_raw_image_array(a, name="image"):
+    """Reject non-real or non-finite raw pixels. / 生画像の実数・有限性を検証する。"""
+    if a.dtype.kind == "c":
+        raise FScriptError(
+            "%s must be a real numeric image; complex pixels need an explicit conversion"
+            % name)
+    if a.dtype.kind not in "biuf":
+        raise FScriptError("%s must have a real numeric dtype, got %s" % (name, a.dtype))
+    if a.dtype.kind == "f" and not np.isfinite(a).all():
+        raise FScriptError("%s contains non-finite values" % name)
+
+
 def _wrap_array_as_image(a) -> FImage:
     a = np.asarray(a)
     if a.ndim != 2:
         raise FScriptError("expected a 2-D image; call to_gray first (got %dD)" % a.ndim)
     if a.dtype == bool:
         raise FScriptError("a boolean array is a region, not an image")
+    _validate_raw_image_array(a)
     return FImage(a, value_range=_range_for_dtype(a.dtype))
 
 
@@ -1140,6 +1154,7 @@ def _b_rgb1_to_gray(env, img):
     if isinstance(img, FImage):
         return img
     raw = np.asarray(img)
+    _validate_raw_image_array(raw)
     # The range comes from the dtype, like every other seeded array (_range_for_dtype).
     # 2026-10-11: a uint8 colour frame became 0..255 grey labelled (0, 1), so
     # mean_gray read ~126 and threshold(G, 0.5, 1.0) selected every pixel.
@@ -1419,6 +1434,16 @@ def _call_registry_op(name, args):
             "op '%s' takes at most 3 arguments (input, a, b); got %d"
             % (name, len(args)))
     inp = args[0]
+    expected_sort = getattr(op, "in_sort", None)
+    try:
+        actual_sort = fslib.sort_of(inp)
+    except fslib.FsTypeError as exc:
+        raise FScriptError("op '%s' needs a typed %s input; got %s"
+                           % (name, expected_sort or "value", type(inp).__name__)) from exc
+    if expected_sort not in (None, "any") and actual_sort != expected_sort:
+        raise FScriptError(
+            "op '%s' expects a %s, got %s; use an explicit conversion first"
+            % (name, expected_sort, actual_sort))
     a = float(_as_number(args[1], "op '%s' argument a" % name)) if len(args) > 1 else 0.5
     b = float(_as_number(args[2], "op '%s' argument b" % name)) if len(args) > 2 else 0.5
     # Through the facade (api.apply, fail-closed): the canonical op (an alias such as

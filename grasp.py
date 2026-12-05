@@ -163,7 +163,7 @@ def _unit(v):
     """Unit vector, or ``None`` if the input has (near) zero length."""
     v = np.asarray(v, np.float64)
     n = float(np.linalg.norm(v))
-    if n < _EPS:
+    if not np.isfinite(n) or n < _EPS:            # NaN row = normal undefined
         return None
     return v / n
 
@@ -482,28 +482,34 @@ def sample_antipodal_grasps(points, normals=None, n_samples: int = DEFAULT_N_SAM
     n_cone = int(n_cone)
     if n_cone < 3:
         raise ValueError("n_cone must be >= 3, got %r" % (n_cone,))
+    if width_max is not None:                        # 引数の検査は退化の判定より前
+        wmax_arg = float(width_max)
+        if not np.isfinite(wmax_arg) or wmax_arg <= 0.0:
+            raise ValueError("width_max must be finite and > 0, got %r" % (width_max,))
     N = P.shape[0]
     if N < 2:                                        # nothing to pair
         return []
 
+    # 退化した雲(全点が一致・全点が一直線)は法線が定まらず挟めない -> 空。
+    # 法線の推定より先に判定する(推定は全点が共線だと ValueError を上げる)。
+    # Degenerate clouds (all coincident / all collinear) define no surface
+    # normal and admit no antipodal grasp -> []. Checked before estimating
+    # normals, which raises when no point has a non-collinear neighbourhood.
+    bbox = P.max(axis=0) - P.min(axis=0)
+    diag = float(np.linalg.norm(bbox))
+    if diag < MIN_SEPARATION:                        # all points coincident
+        return []
     if normals is None:
+        sv = np.linalg.svd(P - P.mean(axis=0), compute_uv=False)
+        if sv.size < 2 or sv[1] <= sv[0] * 1e-9:     # all points on one line
+            return []
         import pointcloud
         Nrm = pointcloud.estimate_normals(P, k=16)
     else:
         Nrm = _points(normals, "normals")
         if Nrm.shape[0] != N:
             raise ValueError("normals has %d rows for %d points" % (Nrm.shape[0], N))
-
-    bbox = P.max(axis=0) - P.min(axis=0)
-    diag = float(np.linalg.norm(bbox))
-    if diag < MIN_SEPARATION:                        # all points coincident
-        return []
-    if width_max is None:
-        wmax = diag
-    else:
-        wmax = float(width_max)
-        if not np.isfinite(wmax) or wmax <= 0.0:
-            raise ValueError("width_max must be finite and > 0, got %r" % (width_max,))
+    wmax = diag if width_max is None else wmax_arg
 
     cos_fc = _cos_cone(mu)
     tree = cKDTree(P)

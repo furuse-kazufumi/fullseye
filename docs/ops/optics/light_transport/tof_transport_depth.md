@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_interreflection_fringe_error, poc_itof_multifreq]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # tof_transport_depth — OPTICS `light_transport` op
@@ -38,9 +38,11 @@ wrapped phase difference), ``direct_amplitude``, ``global_amplitude``,
 ``ratio``, ``x`` (patch centres) and ``ambiguity_range``.
 
 **Raises** ``ValueError``: not a transport table; *camera_xz* not two finite
-numbers inside the region or a patch facing away from it;
-*modulation_hz* outside ``(0, 1e10]``; *n_bounces* not ``None`` or an
-integer in ``[0, 10000]``.
+numbers inside the region or a patch facing away from it; all patches having
+no direct optical signal; *modulation_hz* outside ``(0, 1e10]``;
+*n_bounces* not ``None`` or an
+integer in ``[0, 10000]``. Patches with no direct signal return ``NaN`` for
+depth, bias and ratio when other patches still have a measurable return.
 
 ## ファミリ共通の入力契約(fail-closed)
 

@@ -10,13 +10,13 @@
 <p>vol : array_like, shape (D, H, W)</p>
 <p>輸入體資料(強制轉換為 float64;拒絕 NaN/Inf)。</p>
 <p>factor : int or (fz, fy, fx)</p>
-<p>各軸的區塊大小,每個都 <code style="color:#22d3bf">&gt;= 1</code>。輸出形狀為</p>
+<p>各軸的區塊大小，每個都是有限的整數值實數 <code style="color:#22d3bf">&gt;= 1</code>。輸出形狀為</p>
 <p><code style="color:#22d3bf">(D//fz, H//fy, W//fx)</code>;末尾無法填滿一個完整</p>
 <p>因子的部分區塊會被捨棄(確定性,無邊緣偏差)。</p>
 <p>mode : {&#x27;mean&#x27;, &#x27;max&#x27;, &#x27;stride&#x27;}</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;mean&#x27;</code> —— 平均池化。在降取樣前做頻帶限制(即抗混疊的選擇);對灰階 CT / MRI 是合適的預設值。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;max&#x27;</code>  —— 最大池化。保留平均會沖淡的細亮結構(骨骼、血管、缺陷體素)。</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;stride&#x27;</code> —— 單純降取樣 <code style="color:#22d3bf">vol[::fz, ::fy, ::fx]</code>(最快, 但會混疊 —— 無預濾波)。</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;stride&#x27;</code> —— 只對完整區塊做降取樣（最快，但會混疊 —— 無預濾波）。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>ndarray, shape (D//fz, H//fy, W//fx), float64</p>
 <p>降取樣後的體資料。間距按同一因子縮放:輸入</p>

@@ -30,6 +30,8 @@ from pathlib import Path
 
 from PIL import Image, ImageSequence
 
+from poc_collection import validate_view_roster
+
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 POC = DOCS / "articles" / "assets" / "poc"
@@ -283,9 +285,12 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--sheet", help="確認用の一覧画像の書き出し先")
     a = ap.parse_args(argv)
+    data = json.loads(DATA.read_text(encoding="utf-8"))
+    bad_roster = validate_view_roster(data)
+    if bad_roster:
+        raise ValueError("ViEW2026 roster validation failed: " + "; ".join(bad_roster))
     res = build() + build_series() + build_intro()
     res_all = build_all()
-    data = json.loads(DATA.read_text(encoding="utf-8"))
     keep = {e["id"] + ".jpg" for e in data["exhibits"]} | EXTRA_NAMES
     stale = sorted(p.name for p in OUT.glob("*.jpg") if p.name not in keep)
     if stale:

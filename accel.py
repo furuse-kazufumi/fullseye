@@ -1341,6 +1341,10 @@ NARY_ADOPTED = ("convol_image",)
 #: core n-ary 名 -> kernel。``fullseye.apply([x0, x1], name, device=...)`` の GPU 経路。
 NARY_ACCEL = {n: NARY_KERNELS[n] for n in NARY_ADOPTED}
 
+# float32 への変換で二値判定の境界を跨ぐ op は、CPU の float64 正本へ戻す。
+# Predicate kernels whose float32 transfer can flip a boundary use the float64 CPU reference.
+_PRECISION_SENSITIVE_CORES = frozenset(("threshold",))
+
 
 def run_nary(name, inputs, a=0.5, b=0.4, device="cpu"):
     """n-ary op を 1 組の入力で走らせる。第 2 入力は形が違ってよい(convol_image の核)。"""
@@ -1394,6 +1398,8 @@ def run_batch(name, imgs, a=0.5, b=0.4, device="cpu"):
     ``b`` が kernel の実装していない選択肢を選ぶとき(:func:`_b_falls_back`)は core で答える。
     """
     fn = ACCEL[name][0]
+    if ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:
+        return _core_batch(name, imgs, a, b)
     if _b_falls_back(name, a, b):
         return _core_batch(name, imgs, a, b)
     t = _to_batch(imgs, device)
@@ -1417,9 +1423,18 @@ def run_pipeline(steps, imgs, device="cpu"):
     where the GPU actually wins end-to-end. Same math as the CPU chain (parity via
     ``pipeline_parity``); the only difference is border conventions (reflect/pool).
     """
-    t = _to_batch(imgs, device)
     steps = list(steps)
+    t = None
     for i, (name, a, b) in enumerate(steps):
+        if ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:
+            source = imgs if t is None else _from_batch(t)
+            result = _core_batch(name, source, a, b)
+            if i == len(steps) - 1:
+                return result
+            t = _to_batch(result, device)
+            continue
+        if t is None:
+            t = _to_batch(imgs, device)
         if name in REDUCERS:
             # 特徴を返す段は区間の最後(次の段は特徴を受ける op で、GPU の区間には載らない)
             if i != len(steps) - 1:
@@ -1430,6 +1445,8 @@ def run_pipeline(steps, imgs, device="cpu"):
             t = _to_batch(_core_batch(name, _from_batch(t), a, b), device)
             continue
         t = ACCEL[name][0](t, a, b, device).clamp(0, 1)
+    if t is None:                       # 空の列: 入力を 1 往復させて返す(恒等)
+        t = _to_batch(imgs, device)
     return _from_batch(t)
 
 

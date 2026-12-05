@@ -4,6 +4,8 @@ fullseye_export_json(ハンドルの中身を封筒 + Markdown で持ち出す)�
 from __future__ import annotations
 
 import os
+import base64
+import json
 import sys
 
 import numpy as np
@@ -43,6 +45,42 @@ def test_import_accepts_a_json_string_argument(cat):
     assert r["isError"] is False and r["structuredContent"]["handle"]
     _meta, arr = store.get(r["structuredContent"]["handle"])
     assert np.array_equal(arr, np.eye(3))
+
+
+def test_import_rejects_duplicate_keys_in_an_embedded_json_string(cat):
+    store = HandleStore()
+    embedded = ('{"fullseye_sort":"feature","version":1,'
+                '"payload":{"value":1},"payload":{"value":2}}')
+    with pytest.raises(ArgError, match="JSON"):
+        call_tool("fullseye_import_json", {"json": embedded}, cat, store)
+
+
+def test_import_rejects_nonfinite_values_in_decoded_contour_arrays(cat):
+    store = HandleStore()
+    nan_bytes = np.asarray([[np.nan, 1.0]], dtype="<f8").tobytes()
+    encoded = base64.b64encode(nan_bytes).decode("ascii")
+    embedded = json.dumps({
+        "fullseye_sort": "contour",
+        "version": 1,
+        "payload": {
+            "shape": [4, 4],
+            "cs": [{"encoding": "b64f64", "dtype": "float64", "shape": [1, 2],
+                    "data": encoded}],
+        },
+    })
+    with pytest.raises(ArgError, match="非有限"):
+        call_tool("fullseye_import_json", {"json": embedded}, cat, store)
+
+
+def test_import_rejects_declared_contour_size_before_decoding(cat):
+    store = HandleStore()
+    embedded = json.dumps({
+        "fullseye_sort": "contour",
+        "version": 1,
+        "payload": {"shape": [10_000_000, 10_000_000], "cs": []},
+    })
+    with pytest.raises(ArgError, match="declared shape"):
+        call_tool("fullseye_import_json", {"json": embedded}, cat, store)
 
 
 def test_import_of_a_non_array_sort_returns_a_value_not_a_handle(cat):

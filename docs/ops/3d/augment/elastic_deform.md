@@ -8,7 +8,7 @@ gpu: なし
 examples: [sensor_seg]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # elastic_deform — 3D `augment` op
@@ -29,8 +29,9 @@ version: 1.2.1  # fullseye lib version this note was generated for
 注意(honest): 近傍探索は ``cKDTree.query_pairs(r=3σ)``。``σ`` が雲の直径に近いほど
 ペア数は O(N²) に近づくため、大規模雲では ``σ`` を局所スケールに保つこと。
 
-``sigma < 0`` は ``ValueError``。``sigma == 0`` または 1 点だけの雲では平滑化せず各点
-独立の変位になる。``alpha`` は検証しない(0 なら無変位、負なら場が反転するだけ)。
+``sigma`` は有限で ``>= 0``、``alpha`` は有限であることを要求し、違反は ``ValueError``。
+``sigma == 0`` または 1 点だけの雲では平滑化せず各点独立の変位になる。負の ``alpha`` は
+場が反転するだけなので許される。
 ``seed`` で決定論的。返り値は float64 ``(N,3)`` で点数・順序は保たれる(変形前後の
 対応が添字で分かるので、非剛体位置合わせの誤差を直接測れる)。空入力は空を返す。
 

@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [halcon_segmentation_tour, poc_surface_defect_classifiers]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # class_ndim_norm — SEGMENTATION `classify` op
@@ -23,6 +23,9 @@ version: 1.2.1  # fullseye lib version this note was generated for
 
 ND 特徴画像を学習済み正規分布クラスで分類(Mahalanobis 距離 < thresh)(class_ndim_norm)。
 feature_images: (H,W,D) or D 枚の 2D。
+
+NaN/±inf は ``ValueError`` で拒否する。
+Feature images must be finite before Mahalanobis distances are evaluated.
 
 ## 詳しい使い方ガイド
 

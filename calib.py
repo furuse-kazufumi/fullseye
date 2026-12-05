@@ -224,6 +224,33 @@ def _hartley_T(p):
     return np.array([[s, 0.0, -s * c[0]], [0.0, s, -s * c[1]], [0.0, 0.0, 1.0]])
 
 
+def _validate_homography_correspondences(src, dst, op):
+    """Validate finite, sufficiently numerous, non-degenerate 2-D correspondences."""
+    try:
+        src = np.asarray(src, dtype=np.float64)
+        dst = np.asarray(dst, dtype=np.float64)
+    except (TypeError, ValueError):
+        raise ValueError("%s: point correspondences must be numeric (N, 2) arrays" % op) from None
+    if src.ndim != 2 or dst.ndim != 2 or src.shape[1:] != (2,) or dst.shape[1:] != (2,):
+        raise ValueError("%s: point correspondences must have shape (N, 2)" % op)
+    if src.shape != dst.shape:
+        raise ValueError("%s: source and destination correspondences must have the same shape" % op)
+    if src.shape[0] < 4:
+        raise ValueError("%s: at least 4 point correspondences are required" % op)
+    if not np.isfinite(src).all() or not np.isfinite(dst).all():
+        raise ValueError("%s: point correspondences must contain only finite values" % op)
+    Ts, Td = _hartley_T(src), _hartley_T(dst)
+    sn = src @ Ts[:2, :2].T + Ts[:2, 2]
+    dn = dst @ Td[:2, :2].T + Td[:2, 2]
+    rows = []
+    for (x, y), (u, v) in zip(sn, dn):
+        rows.append([-x, -y, -1, 0, 0, 0, u * x, u * y, u])
+        rows.append([0, 0, 0, -x, -y, -1, v * x, v * y, v])
+    if np.linalg.matrix_rank(np.asarray(rows)) < 8:
+        raise ValueError("%s: point correspondences are rank-deficient" % op)
+    return src, dst
+
+
 def _homography_dlt(src, dst):
     """4+ 点対応から正規化 DLT でホモグラフィ H (dst = H src) を推定。
 
@@ -232,7 +259,7 @@ def _homography_dlt(src, dst):
     fx 誤差の中央値が正規化ありの 3 倍(2.4 % 対 0.75 %)になった。Zhang の K は平面の原点の
     取り方に依らない(h1, h2 が変わらない)はずなのに、原点をずらすだけで K が変わっていた。
     両側を Hartley 正規化してから解き、逆正規化する(Hartley 1997)。"""
-    src = np.asarray(src, float).reshape(-1, 2); dst = np.asarray(dst, float).reshape(-1, 2)
+    src, dst = _validate_homography_correspondences(src, dst, "vector_to_hom_mat2d")
     Ts, Td = _hartley_T(src), _hartley_T(dst)
     sn = src @ Ts[:2, :2].T + Ts[:2, 2]
     dn = dst @ Td[:2, :2].T + Td[:2, 2]
@@ -243,7 +270,16 @@ def _homography_dlt(src, dst):
     A = np.asarray(A)
     _, _, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
     H = np.linalg.inv(Td) @ Vt[-1].reshape(3, 3) @ Ts
-    return H / H[2, 2]
+    scale = float(H[2, 2])
+    if not np.isfinite(H).all() or not np.isfinite(scale):
+        raise ValueError("vector_to_hom_mat2d: estimated homography is non-finite")
+    if abs(scale) <= np.finfo(np.float64).eps:
+        scale = float(np.linalg.norm(H))
+        if not np.isfinite(scale) or scale <= 0.0:
+            raise ValueError("vector_to_hom_mat2d: estimated homography cannot be normalized")
+    if not np.isfinite(scale):
+        raise ValueError("vector_to_hom_mat2d: estimated homography cannot be normalized")
+    return H / scale
 
 
 def vector_to_hom_mat2d(src_points, dst_points):

@@ -8,7 +8,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [anomaly_eval_metrics, poc_ai_built_inspection_scored, poc_good_sample_variation_model, poc_patch_anomaly]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # anomaly_region_overlap — SPC `anomaly_eval` op
@@ -28,8 +28,8 @@ when ``overlap >= min_overlap``. Returns ``overlap`` (per region, in mask order)
 (fraction of regions touched by at least one predicted pixel), ``fpr`` (predicted good
 pixels / good pixels), ``n_regions``, ``min_overlap``.
 
-Raises ``ValueError`` on empty / mismatched / non-binary input, no ground-truth region, or
-``min_overlap`` outside (0, 1].
+Raises ``ValueError`` on empty / mismatched / non-binary input, no ground-truth region,
+no good pixel, or ``min_overlap`` outside (0, 1].
 
 ## 参考(サンプルデータ・文献)
 

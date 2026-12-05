@@ -126,9 +126,17 @@ def rotation_log(R) -> np.ndarray:
 def _project_camframe(Xc: np.ndarray, K: np.ndarray):
     """Project camera-frame points (N,3) with K -> (uv (N,2), depth (N,))."""
     z = Xc[:, 2]
-    zsafe = np.where(np.abs(z) < 1e-12, 1e-12, z)
+    bad = ~np.isfinite(z) | (np.abs(z) <= 1e-12)
+    if np.any(bad):
+        count = int(np.count_nonzero(bad))
+        raise ValueError(
+            "project_points: %d point(s) have non-finite or zero depth; image is at infinity"
+            % count
+        )
     xh = Xc @ K.T
-    uv = xh[:, :2] / zsafe[:, None]
+    uv = xh[:, :2] / z[:, None]
+    if not np.isfinite(uv).all():
+        raise ValueError("project_points: projected image coordinates are non-finite")
     return uv, z
 
 
@@ -174,6 +182,10 @@ def project_points(points, K, R=None, t=None):
     K = _K3(K)
     R = np.eye(3) if R is None else np.asarray(R, np.float64)
     t = np.zeros(3) if t is None else np.asarray(t, np.float64).ravel()
+    if not np.isfinite(P).all() or not np.isfinite(K).all():
+        raise ValueError("project_points: points and intrinsic matrix must be finite")
+    if not np.isfinite(R).all() or not np.isfinite(t).all():
+        raise ValueError("project_points: pose must be finite")
     Xc = P @ R.T + t
     return _project_camframe(Xc, K)
 

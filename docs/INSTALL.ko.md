@@ -3,7 +3,7 @@ title: "설치 / 환경 구축 완전 가이드"
 description: "Fullseye 설치 방법, 선택 의존성, 설치 확인 절차를 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 9f0dbf51f0cb -->
+<!-- i18n-source-sha: 81cfa620b388 -->
 # 설치 / 환경 구축 완전 가이드
 
 <!-- i18n-switcher -->
@@ -15,6 +15,16 @@ lang: ko
 Fullseye의 Python API 코어는 **numpy + scipy**로 동작합니다. 표준 `pip install fullseye`에는 Studio(PySide6-Essentials)와 Pillow도 포함되며, 무거운 이미지 처리 백엔드는 선택 사항으로 남습니다. 추가 백엔드가 없어도 해당 백엔드 전용 오퍼레이터만 비활성화됩니다(graceful degradation).
 
 ---
+
+### 1.2.1 wheel과 표준 의존성(측정값)
+
+직접 빌드한 `fullseye-1.2.1-py3-none-any.whl`은 **50,287,281 bytes(47.96 MiB)**였다.
+표준 설치에는 `numpy`, `scipy`, `threadpoolctl`, `PySide6-Essentials`, `Pillow`, `scikit-image`,
+`imageio`, `imageio-ffmpeg`, `tifffile`, `soundfile`, `pygltflib`, `laspy`, `lazrs`, `pypcd4`,
+`openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`, `matplotlib`,
+`pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua`, `pybind11`이 직접 들어간다.
+`all-cpu`는 명시적인 CPU 전용 모음이고, 기존 `all`은 Torch/Kornia/CuPy를 포함하는 의미를 유지한다.
+측정한 `all` 환경은 **2,401,711,170 bytes(2.237 GiB, 약 2.2 GiB)**였다.
 
 ## (a) 전제 조건
 
@@ -197,7 +207,7 @@ python3.11 -m pip install -e .        # 표준 설치에는 Studio/Pillow 포함
 | `fullseye` / `fullseye-studio` 명령을 찾을 수 없음 | 콘솔 스크립트 미등록 | `pip install -e .`를 실행. 설치하지 않으려면 `py -3.11 imgevolve.py` / `py -3.11 studio.py` |
 | Studio 실행 시 PySide6의 ImportError | 표준 의존성 손상 | `pip install --force-reinstall fullseye` |
 | Linux에서 Studio 실행 시 `ImportError: libEGL.so.1` 등 | Qt가 쓰는 시스템 라이브러리 부족(pip로는 설치되지 않음) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0` (`libxcb-cursor0`은 xcb로 화면에 창을 띄울 때 필요. CI는 나머지 4개로 offscreen 실행을 확인). 다른 배포판은 해당 패키지 |
-| `apply` / `pipeline`에서 `cannot read <path>` | 표준 Pillow 의존성 손상 또는 이미지 손상 | `pip install --force-reinstall fullseye`; 계속되면 이미지를 확인 |
+| `apply` / `pipeline`에서 `cannot read <path>` | 메시지가 경로 없음, 권한 부족, 지원하지 않거나 디코드할 수 없는 이미지를 구분한다 | 경로/현재 디렉터리, 읽기 권한과 PNG/JPEG/BMP/TIFF(또는 설치된 다른 리더 형식)를 확인한 뒤 `fullseye doctor`를 실행한다 |
 | `read_image` / `write_image`(API)에서 cv2의 ImportError | 이들은 **OpenCV 전용** | `pip install -e ".[opencv]"`. Pillow만으로 해결하고 싶다면 `fullseye.load` / `fullseye.save`를 사용 |
 | `list_ops`에 기대한 오퍼레이터가 없음 / `has`가 unknown | 해당 백엔드 미도입 | 대응하는 extras(`skimage`/`wavelets`/`extra` 등)를 추가 |
 | GPU 배치(`accel`/`bench`)가 CPU에서 느림 | `torch`가 CPU 버전 | GPU에서는 `--device cuda`. CPU에서는 단순한 pointwise 연산이 변환 비용 때문에 불리함(설계상 그러함) |
@@ -215,6 +225,13 @@ python3.11 -m pip install -e .        # 표준 설치에는 Studio/Pillow 포함
 
 numpy 배열을 직접 전달하는 `apply` / `run_pipeline` / `FullseyeEngine.run`은 **이미지 I/O 백엔드가 전혀 필요하지 않습니다**(코어의 numpy + scipy만으로 동작).
 
+### 정수 이미지 검증 모드
+
+| 입력 | 기본 `on_error="fallback"` | 검증 시 `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | float64 `[0,1]`로 변환해 계속하고 경고와 원장에 기록한다 | 입구에서 거부한다. `fullseye.apply(img, "gaussian", on_error="raise")`처럼 호출한다 |
+| float64 `[0,1]` | 그대로 실행한다 | 그대로 실행한다 |
+
 ---
 
 ## 동작 확인
@@ -224,5 +241,9 @@ py -3.11 imgevolve.py coverage        # 정직한 커버리지 수치(979/2313�
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```
+
+PyPI wheel의 `coverage`는 exit 0으로 끝나며, 상세 장별 보고서에는 checkout 전용
+`data/halcon_operators.json`이 필요하다고 설명합니다. wheel에서 사용할 수 있는
+`fullseye ops`, `fullseye has`, `fullseye doctor`를 안내하며, 상세 보고서는 checkout에서 실행합니다.
 
 `fullseye.version()`은 `0.1.0`, `op_names()`는 860개의 레지스트리 오퍼레이터를 반환합니다(2026-09-03 기준).

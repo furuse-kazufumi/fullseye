@@ -10,13 +10,13 @@
 <p>vol : array_like, shape (D, H, W)</p>
 <p>input volume (float64 में बदला जाता है; NaN/Inf अस्वीकार)।</p>
 <p>factor : int or (fz, fy, fx)</p>
-<p>हर axis का block size, हर एक <code style="color:#22d3bf">&gt;= 1</code>। output shape</p>
+<p>हर axis का block size, हर एक finite integer-valued real <code style="color:#22d3bf">&gt;= 1</code> होना चाहिए। output shape</p>
 <p><code style="color:#22d3bf">(D//fz, H//fy, W//fx)</code> है; अंत का अधूरा block जो पूरा</p>
 <p>factor नहीं भर सकता, हटा दिया जाता है (deterministic, किनारे का कोई bias नहीं)।</p>
 <p>mode : {&#x27;mean&#x27;, &#x27;max&#x27;, &#x27;stride&#x27;}</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;mean&#x27;</code> — average-pool। subsampling से पहले band-limit करता है (यानी anti-aliasing वाला विकल्प); grey CT / MRI के लिए सही default।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;max&#x27;</code>  — max-pool। पतली चमकीली structures (bone, vessel, defect voxels) को बचाता है जिन्हें averaging धो देती।</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;stride&#x27;</code> — सीधा subsample <code style="color:#22d3bf">vol[::fz, ::fy, ::fx]</code> (सबसे तेज़, लेकिन aliasing होती है — कोई pre-filter नहीं)।</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;stride&#x27;</code> — केवल complete blocks का plain subsample (सबसे तेज़, लेकिन aliasing — कोई pre-filter नहीं)।</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>ndarray, shape (D//fz, H//fy, W//fx), float64</p>
 <p>downsample किया गया volume। spacing भी उसी factor से scale होती है: input</p>

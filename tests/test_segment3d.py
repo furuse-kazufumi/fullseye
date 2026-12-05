@@ -144,6 +144,21 @@ def test_region_growing_flat_plane_estimated_normals():
     assert int((labels == 0).sum()) == 144
 
 
+def test_region_growing_leaves_locally_degenerate_normals_unassigned():
+    """One degenerate local neighbourhood must not reject the whole point cloud."""
+    rng = np.random.default_rng(1204)
+    sphere = rng.standard_normal((48, 3))
+    sphere /= np.linalg.norm(sphere, axis=1, keepdims=True)
+    sphere = sphere * 3.0 + 5.0
+    plane = np.column_stack([rng.uniform(0, 10, 48), rng.uniform(0, 10, 48), np.zeros(48)])
+    bridge = np.column_stack([np.linspace(0, 5, 12), np.linspace(0, 5, 12), np.linspace(0, 3, 12)])
+    P = np.vstack([sphere, plane, bridge])
+    labels = S.region_growing(P, angle_thresh_deg=15.0, k=5)
+    assert labels.shape == (P.shape[0],)
+    assert np.any(labels >= 0)
+    assert np.any(labels == -1)
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # 3. plane_segmentation: 地面+球 → 地面を1平面分離、球は残差(-1)
 # ═══════════════════════════════════════════════════════════════════════════

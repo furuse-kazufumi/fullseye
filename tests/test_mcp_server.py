@@ -104,6 +104,27 @@ def test_handle_byte_lru_and_stack_pixel_limits(monkeypatch):
         call_tool("fullseye_load_stack",{"paths":["gradient"]*2,"sort":"images"},Catalog.load(),sample_store)
 
 
+def test_failed_stack_and_template_reads_do_not_register_partial_handles(tmp_path):
+    import numpy as np
+    from fullseye.mcp.handles import HandleStore
+
+    np.save(tmp_path / "a.npy", np.zeros((4, 4)))
+    np.save(tmp_path / "b.npy", np.zeros((5, 5)))
+    np.save(tmp_path / "template.npy", np.zeros((2, 2, 3)))
+    store = HandleStore(roots=[str(tmp_path)], max_items=4)
+    victim = store.put(np.ones((2, 2)), sort="image", provenance=[])["handle"]
+    cat = Catalog.load()
+
+    for _ in range(6):
+        with pytest.raises(ArgError, match="one shape"):
+            call_tool("fullseye_load_stack", {"paths": ["a.npy", "b.npy"], "sort": "images"}, cat, store)
+    assert store.get(victim)[0]["handle"] == victim
+
+    with pytest.raises(ArgError, match="template must be"):
+        call_tool("fullseye_load_template", {"path": "template.npy", "vision": "none"}, cat, store)
+    assert store.stats()["alive"] == 1
+
+
 def test_pipeline_intermediate_and_image_pixel_limits(monkeypatch):
     import numpy as np
     from fullseye.mcp import server

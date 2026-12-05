@@ -28,8 +28,8 @@ _NUMERIC = ["simpson", "bisection", "newton", "gauss_solve"]
 # positions); edit_distance/lcs_length fold to an exact integer (KIND_REDUCE, tol 0).
 _STRING = ["strfind", "edit_distance", "lcs_length"]
 # P4: graph ops (packed [n, m, (u,v,w)*m]). graph_dijkstra is a KIND_MAP distance vector;
-# graph_components/graph_mst_weight are KIND_REDUCE. Independent oracle = scipy.csgraph.
-_GRAPH = ["graph_components", "graph_mst_weight", "graph_dijkstra"]
+# graph_component_count/graph_mst_weight are KIND_REDUCE. Independent oracle = scipy.csgraph.
+_GRAPH = ["graph_component_count", "graph_mst_weight", "graph_dijkstra"]
 # P5: number theory / compression / hashing (integers carried as float64, exact). gcd_seq /
 # pow_mod / crc32 are KIND_REDUCE; sieve_primes / rle_encode are KIND_MAP (output can exceed
 # the input). All exact (tol 0). Independent oracles = math.gcd / trial division / builtin pow
@@ -39,9 +39,9 @@ _HASH = ["crc32"]
 _COMPRESS = ["rle_encode"]
 _P5 = _NUMTHEORY + _HASH + _COMPRESS
 # P6: computational geometry (integer coords, exact). polygon_area2 / point_in_polygon are
-# KIND_REDUCE; convex_hull is a KIND_MAP. Independent oracles = numpy shoelace / the winding-number
+# KIND_REDUCE; convex_hull_2d is a KIND_MAP. Independent oracles = numpy shoelace / the winding-number
 # algorithm / scipy.spatial.ConvexHull (vertex-set comparison).
-_GEOMETRY = ["polygon_area2", "point_in_polygon", "convex_hull", "segments_intersect"]
+_GEOMETRY = ["polygon_area2", "point_in_polygon", "convex_hull_2d", "segments_intersect"]
 # P8: search / selection (comparison-based, exact). binary_search / kth_smallest are KIND_REDUCE.
 # Independent oracles = bisect_left + presence check / full-sort-then-index.
 _SEARCH = ["binary_search", "kth_smallest"]
@@ -99,6 +99,30 @@ def test_registry_names_are_distinct_and_expected():
     names = algo.algo_names()
     assert names == _ALL_OPS
     assert len(names) == len(set(names))
+
+
+def test_renamed_algo_names_warn_and_keep_legacy_results():
+    graph = [4.0, 2.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]
+    points = [4.0, 0.0, 0.0, 4.0, 0.0, 4.0, 4.0, 0.0, 4.0]
+    with pytest.warns(DeprecationWarning, match="graph_component_count"):
+        old_graph = algo.run_algo("graph_components", graph)
+    with pytest.warns(DeprecationWarning, match="convex_hull_2d"):
+        old_hull = algo.run_algo("convex_hull", points)
+    assert old_graph == algo.run_algo("graph_component_count", graph)
+    assert old_hull == algo.run_algo("convex_hull_2d", points)
+
+    with pytest.warns(DeprecationWarning, match="graph_component_count"):
+        assert algo.find_algo("graph_components").name == "graph_component_count"
+    with pytest.warns(DeprecationWarning, match="convex_hull_2d"):
+        assert algo.ALGO_BY_NAME["convex_hull"].name == "convex_hull_2d"
+
+    graph_c = algo_codegen.emit_c(algo.ALGO_BY_NAME["graph_component_count"])
+    hull_c = algo_codegen.emit_c(algo.ALGO_BY_NAME["convex_hull_2d"])
+    assert "double graph_component_count(" in graph_c
+    assert "double graph_components(" in graph_c
+    assert "Deprecated compatibility alias" in graph_c
+    assert "int convex_hull_2d(" in hull_c
+    assert "int convex_hull(" in hull_c
 
 
 def test_every_op_has_valid_kind_and_sorts():
@@ -411,18 +435,18 @@ def test_string_c_is_bit_identical(name, tmp_path):
 # P4 graph ops — components / mst_weight (KIND_REDUCE), dijkstra (KIND_MAP)
 # --------------------------------------------------------------------------- #
 def test_graph_ops_are_registered_kinds():
-    assert algo.ALGO_BY_NAME["graph_components"].kind == algo.KIND_REDUCE
+    assert algo.ALGO_BY_NAME["graph_component_count"].kind == algo.KIND_REDUCE
     assert algo.ALGO_BY_NAME["graph_mst_weight"].kind == algo.KIND_REDUCE
     assert algo.ALGO_BY_NAME["graph_dijkstra"].kind == algo.KIND_MAP
-    assert set(algo.algo_categories()["graph"]) == {"graph_components", "graph_mst_weight", "graph_dijkstra"}
+    assert set(algo.algo_categories()["graph"]) == {"graph_component_count", "graph_mst_weight", "graph_dijkstra"}
 
 
-def test_graph_components_known():
-    assert algo.run_algo("graph_components", [1.0, 0.0]) == 1.0            # single node
-    assert algo.run_algo("graph_components", [3.0, 0.0]) == 3.0            # 3 isolated
+def test_graph_component_count_known():
+    assert algo.run_algo("graph_component_count", [1.0, 0.0]) == 1.0            # single node
+    assert algo.run_algo("graph_component_count", [3.0, 0.0]) == 3.0            # 3 isolated
     # path 0-1-2 -> 1 component; adding node 3 isolated -> 2
-    assert algo.run_algo("graph_components", [3.0, 2.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]) == 1.0
-    assert algo.run_algo("graph_components", [4.0, 2.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]) == 2.0
+    assert algo.run_algo("graph_component_count", [3.0, 2.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]) == 1.0
+    assert algo.run_algo("graph_component_count", [4.0, 2.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]) == 2.0
 
 
 def test_graph_mst_weight_known():
@@ -441,7 +465,7 @@ def test_graph_dijkstra_known():
                          [3.0, 1.0, 0.0, 0.0, 1.0, 5.0]) == [0.0, 5.0, -1.0]
 
 
-def test_graph_components_matches_scipy_over_random():
+def test_graph_component_count_matches_scipy_over_random():
     csr = pytest.importorskip("scipy.sparse").csr_matrix
     cc = pytest.importorskip("scipy.sparse.csgraph").connected_components
     rng = random.Random(31)
@@ -451,7 +475,7 @@ def test_graph_components_matches_scipy_over_random():
         edges = []
         for _ in range(m):
             edges += [float(rng.randint(0, n - 1)), float(rng.randint(0, n - 1)), 1.0]
-        got = algo.run_algo("graph_components", [float(n), float(m)] + edges)
+        got = algo.run_algo("graph_component_count", [float(n), float(m)] + edges)
         rows = [int(edges[3 * k]) for k in range(m)] + [int(edges[3 * k + 1]) for k in range(m)]
         cols = [int(edges[3 * k + 1]) for k in range(m)] + [int(edges[3 * k]) for k in range(m)]
         mtx = csr((([1.0] * len(rows)), (rows, cols)), shape=(n, n)) if rows else csr((n, n))
@@ -490,8 +514,8 @@ def test_graph_dijkstra_matches_scipy_over_random():
 
 
 def test_graph_fail_soft():
-    assert algo.run_algo("graph_components", [0.0]) == 0.0                 # malformed
-    assert algo.run_algo("graph_components", [2.0, 1.0, 5.0, 0.0, 1.0]) == 0.0   # edge u=5 out of range
+    assert algo.run_algo("graph_component_count", [0.0]) == 0.0                 # malformed
+    assert algo.run_algo("graph_component_count", [2.0, 1.0, 5.0, 0.0, 1.0]) == 0.0   # edge u=5 out of range
     assert algo.run_algo("graph_mst_weight", [2.0, 1.0, 9.0, 0.0, 1.0]) == 0.0   # bad endpoint
     assert algo.run_algo("graph_dijkstra", []) == []
     assert algo.run_algo("graph_dijkstra", [3.0, 0.0, 9.0]) == []          # src out of range
@@ -506,7 +530,7 @@ _BAD_ENDPOINT_GRAPHS = {
     # (2026-09-03 review F4) endpoints are checked on the RAW double BEFORE the int cast:
     # 3e9 / 1e300 were float-cast-overflow UB in C (UBSan trap), NaN was a Python
     # ValueError crash, 1.9 silently truncated to node 1 and -0.5 to node 0.
-    "graph_components": [[3.0, 1.0, 3e9, 0.0, 1.0], [3.0, 1.0, 0.0, 1e300, 1.0],
+    "graph_component_count": [[3.0, 1.0, 3e9, 0.0, 1.0], [3.0, 1.0, 0.0, 1e300, 1.0],
                          [3.0, 1.0, 0.0, -1e300, 1.0], [3.0, 1.0, 0.0, 1.9, 1.0],
                          [3.0, 1.0, -0.5, 0.0, 1.0], [3.0, 1.0, 0.0, float("nan"), 1.0],
                          [3.0, 1.0, 0.0, 1.0, 1.0]],                        # valid control -> 2
@@ -518,7 +542,7 @@ _BAD_ENDPOINT_GRAPHS = {
                        [2.0, 1.0, 1.5, 0.0, 1.0, 1.0],                       # src 1.5 is no node
                        [2.0, 1.0, 0.0, 0.0, 1.0, 1.0]],                      # valid control -> [0, 1]
 }
-_GRAPH_SENTINEL = {"graph_components": 0.0, "graph_mst_weight": 0.0, "graph_dijkstra": []}
+_GRAPH_SENTINEL = {"graph_component_count": 0.0, "graph_mst_weight": 0.0, "graph_dijkstra": []}
 
 
 @pytest.mark.parametrize("name", _GRAPH)
@@ -527,13 +551,13 @@ def test_graph_rejects_non_integral_and_huge_endpoints(name):
     for c in cases[:-1]:
         assert algo.run_algo(name, c) == _GRAPH_SENTINEL[name], c   # no crash, no truncation
     ctrl = algo.run_algo(name, cases[-1])
-    assert ctrl == {"graph_components": 2.0, "graph_mst_weight": 4.0,
+    assert ctrl == {"graph_component_count": 2.0, "graph_mst_weight": 4.0,
                     "graph_dijkstra": [0.0, 1.0]}[name]
 
 
 @pytest.mark.parametrize("name", _GRAPH)
 def test_graph_node_count_is_capped_like_sieve(name):
-    # (2026-09-03 review F3) n was bounded only by 2^31: graph_components([2147483000, 0])
+    # (2026-09-03 review F3) n was bounded only by 2^31: graph_component_count([2147483000, 0])
     # allocated ~17 GB. n is now an integer in [1, 5,000,000] (the sieve_primes cap).
     base = [2147483000.0, 0.0] + ([0.0] if name == "graph_dijkstra" else [])
     assert algo.run_algo(name, base) == _GRAPH_SENTINEL[name]
@@ -545,7 +569,7 @@ def test_graph_node_count_is_capped_like_sieve(name):
     assert algo.run_algo(name, frac_m) == _GRAPH_SENTINEL[name]
     at_cap = [5000000.0, 0.0] + ([0.0] if name == "graph_dijkstra" else [])
     got = algo.run_algo(name, at_cap)                                  # accepted at the cap
-    if name == "graph_components":
+    if name == "graph_component_count":
         assert got == 5000000.0
     elif name == "graph_mst_weight":
         assert got == 0.0
@@ -560,7 +584,7 @@ def test_graph_c_python_parity_on_bad_endpoints_no_ubsan_trap(name, tmp_path):
     # is verified HERE: C == Python on every case AND the UBSan build must not trap (the
     # old `(int)a[..]` cast on 3e9 / 1e300 / NaN was float-cast-overflow UB).
     cases = _BAD_ENDPOINT_GRAPHS[name] + [[5000001.0, 0.0] + ([0.0] if name == "graph_dijkstra" else [])]
-    if name == "graph_components":
+    if name == "graph_component_count":
         cases.append([5000000.0, 0.0])                     # at the cap: 5e6 components (20 MB)
     op = algo.ALGO_BY_NAME[name]
     res = algo_difftest.run_c_backend(op, cases, tmp_path, algo_difftest.find_c_compiler())
@@ -844,7 +868,10 @@ def test_reductions_match_oracle(name):
 @pytest.mark.parametrize("name", _ALL)
 def test_reference_is_deterministic(name):
     a = [3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0]
-    assert algo.run_algo(name, a) == algo.run_algo(name, a)
+    expected = sorted(a) if name in _SORTS else (max(a) if name == "seq_max" else min(a))
+    first = algo.run_algo(name, a)
+    assert first == expected
+    assert first == algo.run_algo(name, a)
 
 
 # --------------------------------------------------------------------------- #
@@ -1258,7 +1285,7 @@ def test_p5_c_python_parity_on_out_of_domain(tmp_path):
 def test_geometry_ops_registered_kinds():
     assert algo.ALGO_BY_NAME["polygon_area2"].kind == algo.KIND_REDUCE
     assert algo.ALGO_BY_NAME["point_in_polygon"].kind == algo.KIND_REDUCE
-    assert algo.ALGO_BY_NAME["convex_hull"].kind == algo.KIND_MAP
+    assert algo.ALGO_BY_NAME["convex_hull_2d"].kind == algo.KIND_MAP
     assert algo.ALGO_BY_NAME["segments_intersect"].kind == algo.KIND_REDUCE
     assert set(algo.algo_categories()["geometry"]) == set(_GEOMETRY) | set(_GEOMETRY2)
     for name in _GEOMETRY:
@@ -1342,23 +1369,23 @@ def test_point_in_polygon_fail_soft():
     assert algo.run_algo("point_in_polygon", [100.0, 100.0, 3.0] + tri) == 0.0      # honestly outside
 
 
-def test_convex_hull_known():
+def test_convex_hull_2d_known():
     # square: all 4 corners, CCW from lex-min (0,0)
-    assert algo.run_algo("convex_hull", [4.0, 0, 0, 4, 0, 4, 4, 0, 4]) == [0, 0, 4, 0, 4, 4, 0, 4]
+    assert algo.run_algo("convex_hull_2d", [4.0, 0, 0, 4, 0, 4, 4, 0, 4]) == [0, 0, 4, 0, 4, 4, 0, 4]
     # square + a collinear edge midpoint (2,0) + an interior point (2,2): both EXCLUDED
-    assert algo.run_algo("convex_hull", [6.0, 0, 0, 2, 0, 4, 0, 4, 4, 0, 4, 2, 2]) == [0, 0, 4, 0, 4, 4, 0, 4]
+    assert algo.run_algo("convex_hull_2d", [6.0, 0, 0, 2, 0, 4, 0, 4, 4, 0, 4, 2, 2]) == [0, 0, 4, 0, 4, 4, 0, 4]
     # triangle
-    assert algo.run_algo("convex_hull", [3.0, 0, 0, 4, 0, 2, 3]) == [0, 0, 4, 0, 2, 3]
+    assert algo.run_algo("convex_hull_2d", [3.0, 0, 0, 4, 0, 2, 3]) == [0, 0, 4, 0, 2, 3]
 
 
-def test_convex_hull_matches_scipy_over_random():
+def test_convex_hull_2d_matches_scipy_over_random():
     hull_of = pytest.importorskip("scipy.spatial").ConvexHull
     rng = random.Random(71)
     checked = 0
     for _ in range(300):
         n = rng.randint(3, 20)
         pts = [(rng.randint(-40, 40), rng.randint(-40, 40)) for _ in range(n)]
-        got = algo.run_algo("convex_hull", [float(n)] + [float(c) for p in pts for c in p])
+        got = algo.run_algo("convex_hull_2d", [float(n)] + [float(c) for p in pts for c in p])
         got_set = {(int(got[2 * i]), int(got[2 * i + 1])) for i in range(len(got) // 2)}
         uniq = list(set(pts))
         try:
@@ -1370,14 +1397,14 @@ def test_convex_hull_matches_scipy_over_random():
     assert checked == 300
 
 
-def test_convex_hull_is_valid_ccw_polygon():
+def test_convex_hull_2d_is_valid_ccw_polygon():
     # independent structural validation (no scipy): the output is a strictly-convex CCW polygon whose
     # vertices are all input points, and every input point is inside or on it.
     rng = random.Random(89)
     for _ in range(100):
         n = rng.randint(5, 25)
         pts = [(rng.randint(-50, 50), rng.randint(-50, 50)) for _ in range(n)]
-        got = algo.run_algo("convex_hull", [float(n)] + [float(c) for p in pts for c in p])
+        got = algo.run_algo("convex_hull_2d", [float(n)] + [float(c) for p in pts for c in p])
         hull = [(int(got[2 * i]), int(got[2 * i + 1])) for i in range(len(got) // 2)]
         if not hull:
             continue
@@ -1393,13 +1420,13 @@ def test_convex_hull_is_valid_ccw_polygon():
                 assert (p[0] - o[0]) * (py - o[1]) - (p[1] - o[1]) * (px - o[0]) >= 0
 
 
-def test_convex_hull_fail_soft():
-    assert algo.run_algo("convex_hull", [3.0, 0, 0, 1, 1, 2, 2]) == []       # collinear -> degenerate
-    assert algo.run_algo("convex_hull", [3.0, 5, 5, 5, 5, 5, 5]) == []       # < 3 distinct points
-    assert algo.run_algo("convex_hull", [2.0, 0, 0, 1, 1]) == []             # n < 3
-    assert algo.run_algo("convex_hull", [3.0, 0, 0, 4, 0, 200000, 3]) == []  # coord out of range
-    assert algo.run_algo("convex_hull", [3.0, 0, 0, 4, 0, 0.5, 3]) == []     # non-integer
-    assert algo.run_algo("convex_hull", [3.0, 0, 0, 4, 0]) == []             # truncated
+def test_convex_hull_2d_fail_soft():
+    assert algo.run_algo("convex_hull_2d", [3.0, 0, 0, 1, 1, 2, 2]) == []       # collinear -> degenerate
+    assert algo.run_algo("convex_hull_2d", [3.0, 5, 5, 5, 5, 5, 5]) == []       # < 3 distinct points
+    assert algo.run_algo("convex_hull_2d", [2.0, 0, 0, 1, 1]) == []             # n < 3
+    assert algo.run_algo("convex_hull_2d", [3.0, 0, 0, 4, 0, 200000, 3]) == []  # coord out of range
+    assert algo.run_algo("convex_hull_2d", [3.0, 0, 0, 4, 0, 0.5, 3]) == []     # non-integer
+    assert algo.run_algo("convex_hull_2d", [3.0, 0, 0, 4, 0]) == []             # truncated
 
 
 def test_segments_intersect_known():
@@ -1448,7 +1475,7 @@ def test_segments_intersect_fail_soft():
 def test_geometry_reference_does_not_mutate_input(name):
     inputs = {"polygon_area2": [4.0, 0, 0, 4, 0, 4, 4, 0, 4],
               "point_in_polygon": [3.0, 3.0, 4.0, 0, 0, 6, 0, 6, 6, 0, 6],
-              "convex_hull": [5.0, 0, 0, 4, 0, 4, 4, 0, 4, 2, 2],
+              "convex_hull_2d": [5.0, 0, 0, 4, 0, 4, 4, 0, 4, 2, 2],
               "segments_intersect": [0.0, 0, 4, 4, 0, 4, 4, 0]}
     arg = [float(x) for x in inputs[name]]
     before = list(arg)

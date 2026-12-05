@@ -36,6 +36,7 @@ import os
 import numpy as np
 
 import ops
+from defs_io import atomic_write
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -131,6 +132,7 @@ def analyze():
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--list", default="", help="agree|close|differ|incomparable — print that band")
+    ap.add_argument("--out", default="", help="output directory; wheel defaults to the current directory")
     a = ap.parse_args()
     rows = analyze()
     bands = {"agree": 0, "close": 0, "differ": 0, "incomparable": 0}
@@ -184,15 +186,40 @@ def main() -> int:
            "- 'incomparable' rows are counted, not dropped: an op we could not compare is",
            "  not an op that agreed.",
            "- Parity here is cross-backend, not vs HALCON itself (no license/binary).", ""]
-    p = os.path.join(HERE, "docs", "PARITY_CROSSBACKEND.md")
-    open(p, "w", encoding="utf-8").write("\n".join(md))
-    json.dump(rows, open(os.path.join(HERE, "data", "parity_crossbackend.json"), "w",
-                         encoding="utf-8"), ensure_ascii=False, indent=1)
+    if a.out:
+        output_root = os.path.abspath(a.out)
+        markdown_path = os.path.join(output_root, "PARITY_CROSSBACKEND.md")
+        json_path = os.path.join(output_root, "parity_crossbackend.json")
+    elif os.path.isdir(os.path.join(HERE, "docs")) and os.path.isdir(os.path.join(HERE, "data")):
+        markdown_path = os.path.join(HERE, "docs", "PARITY_CROSSBACKEND.md")
+        json_path = os.path.join(HERE, "data", "parity_crossbackend.json")
+    else:
+        output_root = os.getcwd()
+        markdown_path = os.path.join(output_root, "PARITY_CROSSBACKEND.md")
+        json_path = os.path.join(output_root, "parity_crossbackend.json")
+
+    def write_text(path, body):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        def writer(tmp):
+            with open(tmp, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(body)
+        atomic_write(path, writer, suffix=".md")
+
+    def write_json(path, value):
+        body = json.dumps(value, ensure_ascii=False, indent=1) + "\n"
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        def writer(tmp):
+            with open(tmp, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(body)
+        atomic_write(path, writer, suffix=".json")
+
+    write_text(markdown_path, "\n".join(md))
+    write_json(json_path, rows)
 
     print("cross-backend parity: %d HALCON ops with >=2 independent backends, %d knob points"
           % (n, len(KNOBS)))
     print("  agree %d  |  close %d  |  differ %d  |  incomparable %d  -> %s"
-          % (bands["agree"], bands["close"], bands["differ"], bands["incomparable"], p))
+          % (bands["agree"], bands["close"], bands["differ"], bands["incomparable"], markdown_path))
     if a.list in bands:
         print("  --- %s ---" % a.list)
         for r in rows:

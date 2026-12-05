@@ -644,6 +644,13 @@ def _wrap(p):
     return _principal(np.angle(np.exp(1j * p)))
 
 
+def _require_resultant(s, scale, op):
+    """Reject a phasor whose resultant is only floating-point roundoff."""
+    floor = np.finfo(np.float64).eps * np.asarray(scale, dtype=np.float64)
+    if np.any(np.abs(s) <= floor):
+        raise ValueError("%s: the summed phasor has no measurable amplitude, so its phase is undefined" % op)
+
+
 def fringe_multipath_phase_error(direct_amplitude, direct_phase, global_amplitude, global_phase):
     """Phase measured when a direct fringe phasor and a global phasor add: arg(a1 e^{iφ1} + a2 e^{iφ2}), its bias against φ1, and the worst case asin(a2/a1).
 
@@ -662,7 +669,7 @@ def fringe_multipath_phase_error(direct_amplitude, direct_phase, global_amplitud
     and ``worst_case`` (``asin(min(r, 1))``, π where ``r >= 1``).
 
     **Raises** ``ValueError``: non-finite inputs, a negative amplitude or a
-    zero direct amplitude, shapes that do not broadcast.
+    zero direct amplitude/resultant, shapes that do not broadcast.
     """
     op = "fringe_multipath_phase_error"
     a1 = _real(direct_amplitude, "direct_amplitude", op)
@@ -676,6 +683,7 @@ def fringe_multipath_phase_error(direct_amplitude, direct_phase, global_amplitud
     if (a1 <= 0.0).any() or (a2 < 0.0).any():
         raise ValueError("%s: the direct amplitude must be > 0 and the global amplitude >= 0" % op)
     s = a1 * np.exp(1j * p1) + a2 * np.exp(1j * p2)
+    _require_resultant(s, a1 + a2, op)
     r = a2 / a1
     worst = np.where(r < 1.0, np.arcsin(np.clip(r, 0.0, 1.0)), np.pi)
     return {"phase": _principal(np.angle(s)), "bias": _wrap(np.angle(s) - p1), "amplitude": np.abs(s),
@@ -818,6 +826,7 @@ def tof_multipath_phase(amplitudes, path_lengths, modulation_hz=20e6):
         raise ValueError("%s: path lengths must be > 0" % op)
     k = 2.0 * np.pi * f / C_LIGHT
     s = (a * np.exp(1j * k * L)).sum(axis=0)
+    _require_resultant(s, a.sum(axis=0), op)
     ph = np.mod(np.angle(s), 2.0 * np.pi)
     scale = C_LIGHT / (4.0 * np.pi * f)
     return {"phase": ph, "depth": ph * scale, "true_depth": 0.5 * L[0],
@@ -845,9 +854,11 @@ def tof_transport_depth(transport, camera_xz=(0.0, 1.0), modulation_hz=20e6, n_b
     ``ratio``, ``x`` (patch centres) and ``ambiguity_range``.
 
     **Raises** ``ValueError``: not a transport table; *camera_xz* not two finite
-    numbers inside the region or a patch facing away from it;
-    *modulation_hz* outside ``(0, 1e10]``; *n_bounces* not ``None`` or an
-    integer in ``[0, 10000]``.
+    numbers inside the region or a patch facing away from it; all patches having
+    no direct optical signal; *modulation_hz* outside ``(0, 1e10]``;
+    *n_bounces* not ``None`` or an
+    integer in ``[0, 10000]``. Patches with no direct signal return ``NaN`` for
+    depth, bias and ratio when other patches still have a measurable return.
     """
     op = "tof_transport_depth"
     geo, _, rho, _ = _transport(transport, op)
@@ -870,6 +881,11 @@ def tof_transport_depth(transport, camera_xz=(0.0, 1.0), modulation_hz=20e6, n_b
     k = 2.0 * np.pi * f / C_LIGHT
     E = cos_i / r * np.exp(1j * k * r)
     direct = rho * E
+    direct_amplitude = np.abs(direct)
+    signal_floor = np.finfo(np.float64).eps * max(1.0, float(direct_amplitude.max()))
+    valid = direct_amplitude > signal_floor
+    if not np.any(valid):
+        raise ValueError("%s: no direct optical signal is available for any patch" % op)
     if n_bounces == 0:
         B = direct
     else:
@@ -888,8 +904,14 @@ def tof_transport_depth(transport, camera_xz=(0.0, 1.0), modulation_hz=20e6, n_b
     seen_d = direct * np.exp(1j * k * r)
     scale = C_LIGHT / (4.0 * np.pi * f)
     gl = seen - seen_d
-    return {"depth": np.mod(np.angle(seen), 2.0 * np.pi) * scale, "true_depth": r,
-            "bias": _wrap(np.angle(seen) - 2.0 * k * r) * scale,
-            "direct_amplitude": np.abs(seen_d), "global_amplitude": np.abs(gl),
-            "ratio": np.abs(gl) / np.abs(seen_d), "x": c[:, 0].copy(),
+    depth = np.full(r.shape, np.nan, dtype=np.float64)
+    bias = np.full(r.shape, np.nan, dtype=np.float64)
+    ratio = np.full(r.shape, np.nan, dtype=np.float64)
+    depth[valid] = np.mod(np.angle(seen[valid]), 2.0 * np.pi) * scale
+    bias[valid] = _wrap(np.angle(seen[valid]) - 2.0 * k * r[valid]) * scale
+    np.divide(np.abs(gl), np.abs(seen_d), out=ratio, where=valid)
+    return {"depth": depth, "true_depth": r,
+            "bias": bias,
+            "direct_amplitude": direct_amplitude, "global_amplitude": np.abs(gl),
+            "ratio": ratio, "x": c[:, 0].copy(),
             "ambiguity_range": C_LIGHT / (2.0 * f)}

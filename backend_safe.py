@@ -258,8 +258,8 @@ def record(name, exc, out_sort=None, source: str = "op") -> dict:
             #   記録(fallbacks() / fallback_counts())は据え置き。本当の劣化の文面は下のまま。
             warnings.warn("fullseye: %r input converted (%s). Further conversions of this op "
                           "are counted silently - see fullseye.fallbacks(); pass float64 in [0,1] "
-                          "or on_error='raise' to refuse integer input."
-                          % (key, ev["error"].split("dtype_converted:", 1)[1].strip()),
+                          "or use fullseye.apply(img, %r, on_error='raise') to refuse integer input."
+                          % (key, ev["error"].split("dtype_converted:", 1)[1].strip(), key),
                           FullseyeFallbackWarning, stacklevel=3)
         else:
             warnings.warn("fullseye: %r degraded to a fallback (%s; %s). Further fallbacks "
@@ -664,3 +664,38 @@ def _finite(out, v, out_sort=None):
         if not np.isfinite(float(np.real(out))):
             return fallback(v, out_sort)
     return out
+
+
+def require_int_param(value, name, op, *, minimum=None):
+    """整数であるべき引数(個数・窓・bins・index・shape)を検査して int で返す。
+
+    2.5 のような小数・bool・NaN/inf を黙って切り捨てずに ValueError で断る。
+    2.0 のような整数値の float と numpy の整数は受ける(既存の呼び出しを壊さない)。
+    """
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("%s: %s must be an integer, got a bool" % (op, name))
+    if isinstance(value, (int, np.integer)):
+        iv = int(value)
+    else:
+        try:
+            f = float(value)
+        except (TypeError, ValueError):
+            raise ValueError("%s: %s must be an integer, got %r" % (op, name, value)) from None
+        if not np.isfinite(f) or not f.is_integer():
+            raise ValueError("%s: %s must be a finite integer, got %r" % (op, name, value))
+        iv = int(f)
+    if minimum is not None and iv < minimum:
+        raise ValueError("%s: %s must be >= %d, got %d" % (op, name, minimum, iv))
+    return iv
+
+
+def require_positive_finite(value, name, op, *, allow_zero=False):
+    """正(allow_zero なら 0 以上)で有限であるべき物理量(率・間隔・距離・sigma)を検査して float で返す。"""
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        raise ValueError("%s: %s must be a real number, got %r" % (op, name, value)) from None
+    if not np.isfinite(f) or f < 0.0 or (f == 0.0 and not allow_zero):
+        raise ValueError("%s: %s must be %s and finite, got %r"
+                         % (op, name, ">= 0" if allow_zero else "> 0", value))
+    return f

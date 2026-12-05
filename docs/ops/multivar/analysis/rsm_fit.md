@@ -8,7 +8,7 @@ gpu: なし
 examples: [multivar_inspection_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # rsm_fit — MULTIVAR `analysis` op
@@ -38,6 +38,11 @@ point x_s = -B^{-1} b / 2 (B symmetric with b_ii on the diagonal and b_ij/2 off 
 coded and natural units, the predicted response there, the eigenvalues of B
 (canonical analysis: all negative = maximum, all positive = minimum, mixed = saddle,
 any near zero = ridge) and whether x_s lies inside the explored region.
+
+When the residual variance is exactly zero, a zero coefficient has the explicit
+non-significant result ``t=0, p=1`` rather than ``0/0 -> inf``. A non-zero
+exactly fitted coefficient remains ``t=+/-inf, p=0``; a model with zero model
+sum of squares reports ``F=0, p=1``.
 
 ## 詳しい使い方ガイド
 

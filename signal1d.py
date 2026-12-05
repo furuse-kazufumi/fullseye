@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_positive_finite
 
 __all__ = [
     "poly_fit",
@@ -38,6 +39,8 @@ __all__ = [
 def _as_1d(y, name="y"):
     """1D 実数配列に正規化。(N,1)/(1,N) の列・行ベクトルは ravel、それ以外の多次元は
     ValueError(2026-09-02: 以前は (4,4) も 16 サンプルとして黙って通していた)。"""
+    if np.iscomplexobj(y):
+        raise ValueError(f"{name} must be real-valued; complex samples are not supported")
     raw = np.asarray(y, dtype=np.float64)
     if raw.ndim > 1 and sum(1 for s in raw.shape if s != 1) > 1:
         raise ValueError(f"{name} must be a 1D signal (or an (N,1)/(1,N) vector); got shape {raw.shape}")
@@ -87,6 +90,7 @@ def fft_spectrum(y, sample_spacing=1.0):
     振幅 1.0 が 1.0 と出る。2026-09-02 以前はナイキスト bin が 2.0 になっていた)。
     信号に何本の周期成分が含まれるかを読むのに使う。
     """
+    sample_spacing = require_positive_finite(sample_spacing, "sample_spacing", "fft_spectrum")
     a = _as_1d(y, "y")
     n = a.size
     raw = np.abs(np.fft.rfft(a))
@@ -94,7 +98,7 @@ def fft_spectrum(y, sample_spacing=1.0):
     mag[0] = raw[0] / n                              # DC は 1/N
     if n % 2 == 0:
         mag[-1] = raw[-1] / n                        # 偶数 N のナイキスト bin も 1/N
-    freqs = np.fft.rfftfreq(n, d=float(sample_spacing))
+    freqs = np.fft.rfftfreq(n, d=sample_spacing)
     return freqs, mag
 
 

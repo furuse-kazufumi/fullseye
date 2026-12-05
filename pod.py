@@ -111,8 +111,11 @@ def proportion_interval(k, n, *, confidence=0.95, sides="two", method="clopper_p
         half = z * math.sqrt(phat * (1.0 - phat) / n + z * z / (4.0 * n * n)) / den
         lower, upper = max(0.0, center - half), min(1.0, center + half)
     else:
-        lower = 0.0 if k == 0 else float(st.beta.ppf(tail, k + 0.5, n - k + 0.5))
-        upper = 1.0 if k == n else float(st.beta.ppf(1.0 - tail, k + 0.5, n - k + 0.5))
+        # 小数の信頼尾確率を安定させる(0.95 -> scipy に渡す 0.025)。
+        # Keep decimal confidence tails stable instead of exposing subtraction roundoff.
+        beta_tail = round(tail, 15)
+        lower = float(st.beta.ppf(beta_tail, k + 0.5, n - k + 0.5))
+        upper = float(st.beta.ppf(1.0 - beta_tail, k + 0.5, n - k + 0.5))
 
     if sides == "lower":
         upper = 1.0

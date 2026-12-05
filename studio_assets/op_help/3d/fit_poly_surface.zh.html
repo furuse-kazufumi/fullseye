@@ -7,7 +7,7 @@
 <p>散布 (x,y,z) → z=f(x,y) 多项式最小二乘。返回 model(coef/powers/degree/rms/pv)。</p>
 <p>用 <code style="color:#22d3bf">lstsq</code> 拟合基 <code style="color:#22d3bf">{x^i·y^j : i + j &lt;= degree}</code>(项数 <code style="color:#22d3bf">(degree+1)(degree+2)/2</code>。degree=1 为 3 项的平面, 2 为 6 项的 2 次曲面)。<code style="color:#22d3bf">x, y, z</code> 只要元素数相同,形状不限(内部 ravel。网格可直接传入 <code style="color:#22d3bf">np.mgrid</code> 的输出)。返回 dict: <code style="color:#22d3bf">coef</code> (T,) 系数,<code style="color:#22d3bf">powers</code> 为各系数的 <code style="color:#22d3bf">(i, j)</code>(项 <code style="color:#22d3bf">x**i * y**j</code>), <code style="color:#22d3bf">degree</code>,<code style="color:#22d3bf">rms</code> 为残差 RMS,<code style="color:#22d3bf">pv</code> 为残差的 peak-to-valley(max − min)。单位同 z。</p>
 <p style="margin:2px 0 2px 12px">• 点数少于项数时会静默返回最小范数解。x, y 的数量级大时高次会病态</p>
-<p>(先将坐标中心化、归一化)。不检查 NaN。</p>
+<p>(先将坐标中心化、归一化)。<code style="color:#22d3bf">x、y、z</code> 必须是有限值。</p>
 <p>后续: 用 <code style="color:#22d3bf">eval_poly_surface(model, x, y)</code> 在任意点求值。网格上的高度场由 <code style="color:#22d3bf">surface_form_error</code> / <code style="color:#22d3bf">background_flatten</code> 在内部调用本函数。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — 矩阵分解为何慢 —— BLAS 线程、缓存、内存布局</p>

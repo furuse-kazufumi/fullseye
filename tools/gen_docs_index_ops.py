@@ -15,7 +15,7 @@
 数(op 数・族の数)は動くので、**台帳から生成**してマーカーの間に差し込む。
 `<!-- ops-index:start -->` と `<!-- ops-index:end -->` の外は手書きのまま残す。
 
-同じファイルに、絵つきの入口(showcase)・PoC の折り畳みリスト(poc-index)・「C / C++ から使う」(capi、
+同じファイルに、絵つきの入口(showcase)・PoC の事例(poc-cases)・PoC の折り畳みリスト(poc-index)・「C / C++ から使う」(capi、
 2026-11-30)・文書の地図(docmap)の節も差し込む。どれも目印の間だけを書き換える。
 """
 from __future__ import annotations
@@ -30,9 +30,17 @@ sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "tools"))
 
 import opdocs as OD  # noqa: E402
+from poc_collection import (  # noqa: E402
+    POST_DATA,
+    VIEW_DATA,
+    load as load_poc_ledger,
+    post_exhibits,
+    validate_split,
+)
 
 START, END = "<!-- ops-index:start -->", "<!-- ops-index:end -->"
 PSTART, PEND = "<!-- poc-index:start -->", "<!-- poc-index:end -->"
+CASE_START, CASE_END = "<!-- poc-cases:start -->", "<!-- poc-cases:end -->"
 GH = "https://github.com/furuse-kazufumi/fullseye/blob/master/examples/%s.py"
 
 #: 言語 -> (節題, 導入文, 表の見出し 2 つ(2026-11-30 から未使用。表をやめて折り畳みリストにした), 開き方の 1 文)
@@ -115,6 +123,20 @@ ASK_H = {"ja": "AI に相談する", "en": "Ask an AI", "zh": "向 AI 咨询", "
          "de": "Eine KI fragen"}
 TOP_SITE = "https://furuse.work/"
 
+#: 新しい PoC の事例ページ。ja/en 以外は英語ページへ送る(訳の無いページを作らない)。
+POC_PAGE = {"": "pocs/", "en": "pocs/en/", "zh": "pocs/en/", "tw": "pocs/en/",
+            "ko": "pocs/en/", "de": "pocs/en/"}
+POC_CASES_L10N = {
+    "": ("PoC の事例", "ViEW2026 の発表とは別に追加した PoC の事例です。新しいものから表示します。", "PoC の事例を一覧で見る"),
+    "en": ("PoC Cases", "PoC cases added separately from the ViEW2026 presentation, newest first.", "Browse all PoC cases"),
+    "zh": ("PoC 案例", "与 ViEW2026 发布分开的 PoC 案例，按最新顺序显示。", "查看全部 PoC 案例"),
+    "tw": ("PoC 案例", "與 ViEW2026 發表分開的 PoC 案例，依最新順序顯示。", "查看全部 PoC 案例"),
+    "ko": ("PoC 사례", "ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합니다.", "모든 PoC 사례 보기"),
+    "de": ("PoC-Beispiele", "PoC-Beispiele außerhalb der ViEW2026-Präsentation, neueste zuerst.", "Alle PoC-Beispiele ansehen"),
+}
+POC_CASES_IMAGE = "assets/img/fullseye_256.png"
+TOP_POC_LIMIT = 3
+
 
 def _top_url(lang: str, tail: str = "") -> str:
     """その言語のトップページ(公開サイト)。"""
@@ -188,6 +210,17 @@ def place_showcase(text: str, block: str) -> str:
     入口の方を後ろへ動かす。置き場所の正本はここ: 生成のたびに節を抜いてから入れ直すので、手で動かしても戻る。
     """
     nl = chr(10)
+    # Remove the adjacent generated PoC-case block before relocating the showcase.
+    # 入口を移す前に隣の生成ブロックを外し、再実行でも位置判定を壊さない。
+    if CASE_START in text or CASE_END in text:
+        if text.count(CASE_START) != 1 or text.count(CASE_END) != 1:
+            raise RuntimeError("PoC の事例ブロックの目印が重複している")
+        # Older generated output placed this block between the showcase and trust
+        # marker.  Remove only that legacy position; the current position is after
+        # trust and must remain while the showcase is normalised.
+        if CASE_START in text[:text.index(SHOWCASE_BEFORE)]:
+            head, rest = text.split(CASE_START, 1)
+            text = head.rstrip(nl) + nl + nl + rest.split(CASE_END, 1)[1].lstrip(nl)
     if SSTART in text and SEND in text:
         head, rest = text.split(SSTART, 1)
         text = head.rstrip(nl) + nl + nl + rest.split(SEND, 1)[1].lstrip(nl)   # 前後の段落を空行 1 つで繋ぎ直す
@@ -204,6 +237,30 @@ def place_showcase(text: str, block: str) -> str:
         rule -= 1                       # 区切り線の前の空行は付け直す
         del lines[rule]
     lines[rule:rule] = [""] + block.split(nl) + [""]
+    return nl.join(lines)
+
+
+def place_poc_cases(text: str, block: str) -> str:
+    """Place generated case tiles before the historical ViEW PoC list.
+
+    The function removes and reinserts only its own marker block, so running the
+    top-page generator repeatedly is byte-stable.  自分の目印の範囲だけを外して
+    凍結済み ViEW PoC の一覧の前へ戻すため、繰り返し実行しても安定する。
+    """
+    nl = chr(10)
+    if CASE_START in text or CASE_END in text:
+        if text.count(CASE_START) != 1 or text.count(CASE_END) != 1:
+            raise RuntimeError("PoC の事例ブロックの目印が重複している")
+        head, rest = text.split(CASE_START, 1)
+        text = head.rstrip(nl) + nl + nl + rest.split(CASE_END, 1)[1].lstrip(nl)
+    lines = text.split(nl)
+    at = next((k for k, line in enumerate(lines) if line.strip() == PSTART), None)
+    if at is None:
+        raise RuntimeError("PoC の事例を置く歴史的 PoC 一覧の目印が無い: %s" % PSTART)
+    while at > 0 and not lines[at - 1].strip():
+        del lines[at - 1]
+        at -= 1
+    lines[at:at] = [""] + block.split(nl) + [""]
     return nl.join(lines)
 
 
@@ -247,6 +304,49 @@ def build_showcase(lang: str = "") -> str:
                                      _html.escape(e["label"][v], quote=False)) for e in rows[i:i + 4]]
         out.append("</tr>")
     out += ["</table>", "", SEND]
+    return chr(10).join(out)
+
+
+def _post_poc_rows() -> list[dict]:
+    """Load and validate the post-ViEW ledger used by the top page.
+
+    The top page must not silently omit an unowned PoC.  It shares the same
+    exactly-one-collection gate as the post-ViEW page generator.
+    トップだけが別の所属判定を持たないよう、一覧生成器と同じ門を通す。
+    """
+    view, post = load_poc_ledger(VIEW_DATA), load_poc_ledger(POST_DATA)
+    bad = validate_split(view, post)
+    if bad:
+        raise RuntimeError("PoC collection split failed:\n  " + "\n  ".join(bad))
+    return post_exhibits(post)
+
+
+def build_poc_cases(lang: str = "") -> str:
+    """Build the six-language top-page entrance for the PoC case collection.
+
+    The collection link is always present, while at most ``TOP_POC_LIMIT`` newest
+    ledger rows become additional tiles.  Missing media uses the existing logo, so
+    an empty ledger and a row without a figure remain valid HTML.
+    一覧への入口は常に出し、台帳の新しい事例だけを追加タイルにする。
+    """
+    import html as _html
+
+    heading, intro, all_label = POC_CASES_L10N[lang]
+    page = POC_PAGE[lang]
+    cards = [(page, POC_CASES_IMAGE, all_label)]
+    for row in _post_poc_rows()[:TOP_POC_LIMIT]:
+        title_lang = "ja" if lang == "" else "en"
+        image = row.get("media_path") or POC_CASES_IMAGE
+        cards.append((page + "#" + row["id"], image, row["title"][title_lang]))
+    out = [CASE_START, "", "## " + heading, "", intro, "", '<table class="vent">']
+    for i in range(0, len(cards), 4):
+        out.append("<tr>")
+        out += ['<td align="center" width="25%%"><a href="%s"><img src="%s" alt="" width="160" height="160" loading="lazy"><br><b>%s</b></a></td>'
+                % (_html.escape(url, quote=True), _html.escape(image, quote=True),
+                   _html.escape(title, quote=False))
+                for url, image, title in cards[i:i + 4]]
+        out.append("</tr>")
+    out += ["</table>", "", CASE_END]
     return chr(10).join(out)
 
 
@@ -655,7 +755,7 @@ CAPI_BUILD = ("pip install fullseye",
 #: 実測の版と日付。正本は docs/C_API.md の「対応コンパイラと確認の状況」(その元は 2026-11-30 の実測の報告)。
 #: tests/test_top_page_capi_2026_11_30.py が、ここの値が 1 つ残らず C_API.md のその節に在ることを見る。
 CAPI_FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-              "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.1", "old_release": "1.2.0", "bad_cmake": "3.31"}
+              "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.2", "old_release": "1.2.0", "bad_cmake": "3.31"}
 
 #: 言語 -> 節の文言。``rows`` は確認済みのコンパイラの表(環境, コンパイラ, 確かめ方)。Windows 11 x64 の行は版と日付を
 #: 必ず持ち、「CI」と書かない(版つきの確認は手元 1 台の実測)。CI の行(windows-2022)は版を書かない(job が見るのは
@@ -1290,7 +1390,9 @@ def main() -> int:
         block = build(lang)
         pblock = build_poc(lang)
         sblock = build_showcase(lang)
+        cblock = build_poc_cases(lang)
         s = place_showcase(s, sblock)
+        s = place_poc_cases(s, cblock)
         if PSTART in s and PEND in s:
             h2, r2 = s.split(PSTART, 1)
             s = h2 + pblock + r2.split(PEND, 1)[1]

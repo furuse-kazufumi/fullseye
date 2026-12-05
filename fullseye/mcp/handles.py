@@ -218,6 +218,43 @@ class HandleStore:
         self._array_refs: dict[int, list] = {}                         # 配列の id → [配列, 持っているハンドルの数]
         self._held = 0
 
+    def checkpoint(self) -> dict:
+        """Capture mutable handle state for a transaction / 変更を取り消すための状態を保存する。"""
+        return {
+            "meta": self._meta.copy(),
+            "arr": self._arr.copy(),
+            "evicted": self._evicted.copy(),
+            "digests": self._digests.copy(),
+            "files": {key: set(paths) for key, paths in self._files.items()},
+            "viewers": self._viewers.copy(),
+            "parts": self._parts.copy(),
+            "array_refs": {key: [row[0], row[1]] for key, row in self._array_refs.items()},
+            "held": self._held,
+            "seq": self._seq,
+        }
+
+    def restore(self, checkpoint: dict) -> None:
+        """Restore a checkpoint and discard newly created files / 状態と一時ファイルを復元する。"""
+        keep = {path for paths in checkpoint["files"].values() for path in paths}
+        keep.update(row[0] for row in checkpoint["viewers"].values())
+        current = {path for paths in self._files.values() for path in paths}
+        current.update(row[0] for row in self._viewers.values())
+        for path in current - keep:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        self._meta = checkpoint["meta"].copy()
+        self._arr = checkpoint["arr"].copy()
+        self._evicted = checkpoint["evicted"].copy()
+        self._digests = checkpoint["digests"].copy()
+        self._files = {key: set(paths) for key, paths in checkpoint["files"].items()}
+        self._viewers = checkpoint["viewers"].copy()
+        self._parts = checkpoint["parts"].copy()
+        self._array_refs = {key: [row[0], row[1]] for key, row in checkpoint["array_refs"].items()}
+        self._held = checkpoint["held"]
+        self._seq = checkpoint["seq"]
+
     # ---------------------------------------------------------------- paths
     def display_path(self, path: str) -> str:
         """Return an MCP-safe path label without exposing host roots or home dirs."""
@@ -415,7 +452,9 @@ class HandleStore:
             self._drop(next(iter(self._meta)))
         return dict(meta)
 
-    def load(self, path: str, *, color: bool = False, force_color: bool = False) -> dict:
+    def load(self, path: str, *, color: bool = False, force_color: bool = False,
+             _register: bool = True) -> dict:
+        """Read one file, optionally delaying handle registration / 1 件を読み、登録を遅延できる。"""
         named=next((r["path"] for r in self.samples() if r["name"]==path),None)
         if named is not None: path=named
         real = self._check_path(path)
@@ -474,7 +513,14 @@ class HandleStore:
         except Exception as exc:                                # noqa: BLE001 - 中身は untrusted
             raise HandleError("読めない画像: %s(%s: %s)"
                               % (self.display_path(real), type(exc).__name__, str(exc)[:200])) from None
-        meta = self.put(arr, sort=sort, provenance=[{"load": self.display_path(real)}])
+        loaded = {"sort": sort, "shape": list(arr.shape), "dtype": str(arr.dtype),
+                  "array": True, "bytes": int(arr.nbytes),
+                  "provenance": [{"load": self.display_path(real)}], "_value": arr}
+        if note:
+            loaded["note"] = note
+        if not _register:
+            return loaded
+        meta = self.put(arr, sort=sort, provenance=loaded["provenance"])
         if note:
             meta["note"] = note
             self._meta[meta["handle"]]["note"] = note

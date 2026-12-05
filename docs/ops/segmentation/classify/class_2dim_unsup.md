@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [halcon_segmentation_tour, poc_surface_defect_classifiers]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # class_2dim_unsup — SEGMENTATION `classify` op
@@ -22,6 +22,9 @@ version: 1.2.1  # fullseye lib version this note was generated for
 ## 使い方
 
 2 チャネル特徴空間を k-means で教師なし分類(class_2dim_unsup)。ラベル画像を返す。
+
+NaN/±inf は ``ValueError`` で拒否する。Non-finite features are rejected before
+clustering so invalid coordinates cannot silently choose a cluster.
 
 ## 詳しい使い方ガイド
 

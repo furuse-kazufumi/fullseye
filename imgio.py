@@ -931,8 +931,9 @@ def _load_via_fallback(path: str, color: bool):
         except Exception:
             f = None
     if f is None:
-        raise ValueError("cannot decode image: %s (no backend among opencv / raster / "
-                         "Pillow could read it)" % path)
+        raise ValueError("load: cannot decode image %s: unsupported or corrupt image format "
+                         "(tried OpenCV, raster and Pillow); supported formats include PNG, "
+                         "JPEG, BMP and TIFF. Check the file and run `fullseye doctor`." % path)
     return _as_gray_or_color(f, color)
 
 
@@ -964,7 +965,17 @@ def load(path: str, color: bool = False):
     if os.path.isdir(path):
         raise IsADirectoryError("load: %r is a directory, not an image file" % path)
     if not os.path.exists(path):
-        raise FileNotFoundError("load: no such image file: %r" % path)
+        raise FileNotFoundError("load: no such image file: %r; check the path and current directory, "
+                                "then run `fullseye doctor`" % path)
+    try:
+        with open(path, "rb") as fh:
+            fh.read(1)
+    except PermissionError as exc:
+        raise PermissionError("load: permission denied for %r; check file permissions and "
+                              "run `fullseye doctor`" % path) from exc
+    except OSError as exc:
+        raise OSError("load: cannot read %r (%s); check file permissions and run `fullseye doctor`"
+                      % (path, exc)) from exc
     _check_jpeg_complete(path)                  # before ANY backend touches it
     cv2 = _cv2()
     if cv2 is not None:
@@ -1001,6 +1012,8 @@ def save_ply(path: str, points, colors=None) -> None:
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
+    if not np.isfinite(P).all():
+        raise ValueError("points must contain only finite values")
     n = len(P)
     lines = ["ply", "format ascii 1.0", "element vertex %d" % n,
              "property double x", "property double y", "property double z"]
@@ -1008,7 +1021,12 @@ def save_ply(path: str, points, colors=None) -> None:
     if colors is not None:
         # PLY colour channels are integers.  Round to nearest instead of truncating:
         # 0.5 is the midpoint and must become 128, not 127.
-        C = np.clip(np.rint(np.asarray(colors, np.float64) * 255), 0, 255).astype(int)
+        colors = np.asarray(colors, np.float64)
+        if colors.shape != P.shape:
+            raise ValueError("colors must have shape (N, 3) matching points")
+        if not np.isfinite(colors).all() or np.any(colors < 0.0) or np.any(colors > 1.0):
+            raise ValueError("colors must contain finite values in [0, 1]")
+        C = np.rint(colors * 255).astype(int)
         lines += ["property uchar red", "property uchar green", "property uchar blue"]
     lines.append("end_header")
     body = []

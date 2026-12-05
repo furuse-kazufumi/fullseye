@@ -1667,6 +1667,12 @@ def beam_hardening_correct(sinogram, high_energy_fraction=0.5,
     """
     op = "beam_hardening_correct"
     sino = _as_sinogram(sinogram, op)
+    if (sino < 0.0).any():
+        bad = int((sino < 0.0).sum())
+        raise ValueError(
+            "%s: the sinogram has %d negative value(s); the hardening curve is "
+            "only defined for non-negative line integrals and extrapolating it "
+            "would return finite nonsense" % (op, bad))
     if poly_coeffs is not None:
         co = _as_float_array(poly_coeffs, "poly_coeffs", 1 << 10, op)
         co = np.atleast_1d(co)
@@ -1688,12 +1694,6 @@ def beam_hardening_correct(sinogram, high_energy_fraction=0.5,
     n_tab = _count(n_table, "n_table", 64, 1 << 20)
     if w == 0.0 or k == 1.0:
         return sino.copy()
-    if (sino < 0.0).any():
-        bad = int((sino < 0.0).sum())
-        raise ValueError(
-            "%s: the sinogram has %d negative value(s); the hardening curve is "
-            "only defined for non-negative line integrals and extrapolating it "
-            "would return finite nonsense" % (op, bad))
     hi = float(sino.max())
     # Invert by table, over a domain wide enough to contain every measured value.
     # The forward curve does not saturate — for large p it is asymptotically

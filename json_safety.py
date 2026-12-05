@@ -10,11 +10,21 @@ import json
 import re
 from typing import Any
 
-__all__ = ["MAX_JSON_DEPTH"]
+__all__ = ["MAX_JSON_DEPTH", "reject_duplicate_keys"]
 
 #: 配列と辞書を合わせた JSON の入れ子の上限。MCP・定義ファイル・パラメータ束で共有する。
 #: Maximum combined array/object nesting, shared by MCP, definitions, and parameter bundles.
 MAX_JSON_DEPTH = 64
+
+
+def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Reject duplicate JSON object keys at an untrusted JSON boundary."""
+    out: dict[str, object] = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError("duplicate key %r in JSON object" % key)
+        out[key] = value
+    return out
 
 _JSON_STRING = re.compile(rb'"(?:[^"\\]|\\[\s\S])*"')
 _NOT_BRACKET = re.compile(rb"[^\[\]{}]+")

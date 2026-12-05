@@ -10,13 +10,13 @@
 <p>vol : array_like, shape (D, H, W)</p>
 <p>Input volume (coerced to float64; NaN/Inf rejected).</p>
 <p>factor : int or (fz, fy, fx)</p>
-<p>Block size per axis, each <code style="color:#22d3bf">&gt;= 1</code>. The output shape is</p>
+<p>Block size per axis, each a finite integer-valued real <code style="color:#22d3bf">&gt;= 1</code>. The output shape is</p>
 <p><code style="color:#22d3bf">(D//fz, H//fy, W//fx)</code>; a trailing partial block that cannot fill a</p>
 <p>full factor is dropped (deterministic, no edge bias).</p>
 <p>mode : {&#x27;mean&#x27;, &#x27;max&#x27;, &#x27;stride&#x27;}</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;mean&#x27;</code> — average-pool. Band-limits before subsampling (the anti-aliasing choice); the right default for grey CT / MRI.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;max&#x27;</code>  — max-pool. Preserves thin bright structures (bone, vessel, defect voxels) that averaging would wash out.</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;stride&#x27;</code> — plain subsample <code style="color:#22d3bf">vol[::fz, ::fy, ::fx]</code> (fastest, but aliases — no pre-filter).</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;stride&#x27;</code> — plain subsample of complete blocks (fastest, but aliases — no pre-filter).</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>ndarray, shape (D//fz, H//fy, W//fx), float64</p>
 <p>The downsampled volume. Spacing scales by the same factor: an input</p>

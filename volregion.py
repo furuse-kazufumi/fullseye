@@ -209,10 +209,12 @@ def vol_rle_decode(region) -> np.ndarray:
     直前だけ decode し、結果を ``vol_rle_encode`` で戻す。"""
     r = _require_rle(region)
     D, H, W = r.shape
-    acc = np.zeros((D * H, W + 1), np.int8)
+    # Duplicate runs are valid input, so the coverage count must not wrap at
+    # 128 (the old int8 accumulator turned a covered voxel back into zero).
+    acc = np.zeros((D * H, W + 1), np.int64)
     np.add.at(acc, (r.rows, r.starts), 1)
     np.add.at(acc, (r.rows, r.ends), -1)
-    out = (np.cumsum(acc[:, :-1], axis=1) > 0).astype(np.float64)
+    out = (np.cumsum(acc[:, :-1], axis=1, dtype=np.int64) > 0).astype(np.float64)
     return np.ascontiguousarray(out.reshape(D, H, W))
 
 

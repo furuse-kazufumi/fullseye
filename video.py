@@ -380,6 +380,8 @@ def _to_uint8_frame(f) -> np.ndarray:
     frame is treated as already in ``[0, 1]`` and clipped.
     """
     a = np.asarray(f)
+    if np.issubdtype(a.dtype, np.inexact) and not np.isfinite(a).all():
+        raise ValueError("video frames must contain only finite values")
     if a.dtype == np.uint8:
         return a
     a01 = _to01(a) if np.issubdtype(a.dtype, np.integer) else np.clip(

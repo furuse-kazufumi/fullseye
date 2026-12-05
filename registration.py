@@ -19,6 +19,27 @@ __all__ = ["kabsch", "apply_transform", "icp", "point_to_plane_icp",
            "pca_align", "register", "feature_register"]
 
 
+def _validate_cloud(points, name):
+    """Validate one non-empty finite ``(N, 3)`` cloud. / 非空有限点群を検証する。"""
+    try:
+        cloud = np.asarray(points, np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("%s must be a numeric (N, 3) point cloud" % name) from exc
+    if cloud.ndim != 2 or cloud.shape[1] != 3:
+        raise ValueError("%s must be a (N, 3) point cloud; got shape %r"
+                         % (name, cloud.shape))
+    if cloud.shape[0] == 0:
+        raise ValueError("%s must not be empty" % name)
+    if not np.isfinite(cloud).all():
+        raise ValueError("%s contains non-finite values" % name)
+    return cloud
+
+
+def _validate_pair(src, dst, op):
+    """Validate matching source/destination clouds. / 対応する二つの雲を検証する。"""
+    return _validate_cloud(src, "%s src" % op), _validate_cloud(dst, "%s dst" % op)
+
+
 def kabsch(src, dst, reproducible: bool = False):
     """Optimal rigid transform mapping corresponded points *src* -> *dst*.
 
@@ -32,9 +53,8 @@ def kabsch(src, dst, reproducible: bool = False):
     costs far more for large N (about 0.7 ms -> 170 ms at 200,000 points); the default
     path is unchanged.
     """
-    P = np.asarray(src, np.float64)
-    Q = np.asarray(dst, np.float64)
-    if P.shape != Q.shape or P.ndim != 2 or P.shape[0] < 1:
+    P, Q = _validate_pair(src, dst, "kabsch")
+    if P.shape != Q.shape:
         raise ValueError("kabsch needs matching, non-empty (N, 3) point sets")
     if reproducible:
         import ozakimm
@@ -123,8 +143,7 @@ def icp(src, dst, max_iter: int = 50, tol: float = 1e-8,
     """
     from scipy.spatial import cKDTree
 
-    P0 = np.asarray(src, np.float64)
-    Q = np.asarray(dst, np.float64)
+    P0, Q = _validate_pair(src, dst, "icp")
     if reproducible:
         import ozakimm
         move = ozakimm._apply_rigid
@@ -200,8 +219,7 @@ def point_to_plane_icp(src, dst, dst_normals=None, k_normals: int = 16,
     from scipy.spatial.transform import Rotation
     import pointcloud
 
-    P0 = np.asarray(src, np.float64)
-    Q = np.asarray(dst, np.float64)
+    P0, Q = _validate_pair(src, dst, "point_to_plane_icp")
     N = (np.asarray(dst_normals, np.float64) if dst_normals is not None
          else pointcloud.estimate_normals(Q, k=k_normals))
     tree = cKDTree(Q)
@@ -326,8 +344,7 @@ def icp_gated(src, dst, max_corr_dist, max_iter: int = 50, tol: float = 1e-8,
     from scipy.spatial import cKDTree
 
     gate = _gate_value(max_corr_dist)
-    P0 = np.asarray(src, np.float64)
-    Q = np.asarray(dst, np.float64)
+    P0, Q = _validate_pair(src, dst, "icp_gated")
     if reproducible:
         import ozakimm
         move = ozakimm._apply_rigid
@@ -398,8 +415,7 @@ def point_to_plane_icp_gated(src, dst, max_corr_dist, dst_normals=None,
     import pointcloud
 
     gate = _gate_value(max_corr_dist)
-    P0 = np.asarray(src, np.float64)
-    Q = np.asarray(dst, np.float64)
+    P0, Q = _validate_pair(src, dst, "point_to_plane_icp_gated")
     N = (np.asarray(dst_normals, np.float64) if dst_normals is not None
          else pointcloud.estimate_normals(Q, k=k_normals))
     tree = cKDTree(Q)
@@ -466,8 +482,7 @@ def pca_align(src, dst):
     near-spherical cloud has ambiguous axes."""
     from scipy.spatial import cKDTree
 
-    P = np.asarray(src, np.float64)
-    Q = np.asarray(dst, np.float64)
+    P, Q = _validate_pair(src, dst, "pca_align")
     cp, cq = P.mean(0), Q.mean(0)
     if P.shape[0] < 3 or Q.shape[0] < 3:
         # fewer than 3 points -> principal axes are undefined; fall back to a
@@ -512,8 +527,7 @@ def register(src, dst, max_iter: int = 60, trim: float | None = 0.2,
     """
     if init not in ("auto", "pca", "feature"):
         raise ValueError("init must be 'auto', 'pca' or 'feature'")
-    P = np.asarray(src, np.float64)
-    Q = np.asarray(dst, np.float64)
+    P, Q = _validate_pair(src, dst, "register")
     starts = []
     if init in ("auto", "pca"):
         starts.append(pca_align(P, Q))
@@ -556,8 +570,7 @@ def feature_register(src, dst, k: int = 16, bins: int = 11, ransac_iter: int = 4
     from scipy.spatial import cKDTree
     import pointcloud
 
-    P = np.asarray(src, np.float64)
-    Q = np.asarray(dst, np.float64)
+    P, Q = _validate_pair(src, dst, "feature_register")
     fp = pointcloud.fpfh(P, k=k, bins=bins)
     fq = pointcloud.fpfh(Q, k=k, bins=bins)
     match = cKDTree(fq).query(fp)[1]              # src i -> nearest-descriptor dst index

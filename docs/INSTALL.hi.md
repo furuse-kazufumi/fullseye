@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — पूरी गाइड"
 description: "Fullseye के installation विकल्प, optional dependencies और verification steps।"
 lang: hi
 ---
-<!-- i18n-source-sha: 9f0dbf51f0cb -->
+<!-- i18n-source-sha: 81cfa620b388 -->
 # Installation / Environment Setup — पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -19,6 +19,16 @@ Fullseye का Python API core **numpy + scipy** पर चलता है। 
 किसी extra backend के बिना केवल उसी backend के खास operators बंद होते हैं (graceful degradation)।
 
 ---
+
+### 1.2.1 wheel और standard dependencies (मापी हुई)
+
+स्थानीय रूप से बनाया गया `fullseye-1.2.1-py3-none-any.whl` **50,287,281 bytes (47.96 MiB)** था।
+Standard install में सीधे `numpy`, `scipy`, `threadpoolctl`, `PySide6-Essentials`, `Pillow`,
+`scikit-image`, `imageio`, `imageio-ffmpeg`, `tifffile`, `soundfile`, `pygltflib`, `laspy`,
+`lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`,
+`matplotlib`, `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua`, `pybind11` आते हैं।
+`all-cpu` स्पष्ट CPU-only समूह है। मौजूदा `all` का अर्थ वही है और उसमें Torch/Kornia/CuPy भी हैं;
+मापी हुई `all` environment **2,401,711,170 bytes (2.237 GiB, लगभग 2.2 GiB)** थी।
 
 ## (a) Prerequisites
 
@@ -214,7 +224,7 @@ Embedded इस्तेमाल के मुख्य बिंदु:
 | `fullseye` / `fullseye-studio` command नहीं मिलता | console scripts register नहीं हुईं | `pip install -e .` चलाएँ। Install नहीं किया है तो `py -3.11 imgevolve.py` / `py -3.11 studio.py` इस्तेमाल करें |
 | Studio launch करते समय PySide6 ImportError | standard dependency टूटी हुई है | `pip install --force-reinstall fullseye` |
 | Linux पर Studio launch करते समय `ImportError: libEGL.so.1` आदि | Qt को चाहिए system libraries मौजूद नहीं (pip इन्हें install नहीं कर सकता) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0` (`libxcb-cursor0` xcb से screen पर window दिखाने के लिए चाहिए; CI बाकी 4 से offscreen launch जाँचता है)। दूसरे distributions में उनके समान packages |
-| `apply` / `pipeline` पर `cannot read <path>` | standard Pillow dependency टूटी है या image खराब है | `pip install --force-reinstall fullseye`; फिर भी हो तो image जाँचें |
+| `apply` / `pipeline` पर `cannot read <path>` | message missing path, permission failure और unsupported/undecodable image में अंतर बताता है | path/current directory, read permissions और PNG/JPEG/BMP/TIFF (या installed reader का कोई अन्य format) जाँचकर `fullseye doctor` चलाएँ |
 | `read_image` / `write_image` (API) से cv2 ImportError | ये **सिर्फ़ OpenCV** वाले हैं | `pip install -e ".[opencv]"`। अगर Pillow से काम चलाना है, तो `fullseye.load` / `fullseye.save` इस्तेमाल करें |
 | अपेक्षित operator `list_ops` में नहीं है / `has` unknown लौटाता है | संबंधित backend install नहीं | मेल खाते extras जोड़ें (`skimage`/`wavelets`/`extra` आदि) |
 | GPU batch (`accel`/`bench`) CPU पर धीमा है | `torch` CPU build है | GPU पर `--device cuda` इस्तेमाल करें। CPU पर साधारण pointwise काम conversion cost से हार जाता है (by design) |
@@ -233,6 +243,13 @@ Files पढ़ने और लिखने के लिए ज़रूरी
 `apply` / `run_pipeline` / `FullseyeEngine.run`, जो सीधे numpy array लेते हैं, उन्हें **किसी भी image
 I/O backend की ज़रूरत नहीं** (ये सिर्फ़ core numpy + scipy पर चलते हैं)।
 
+### Integer-image validation mode
+
+| Input | Default `on_error="fallback"` | Validation `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | float64 `[0,1]` में बदलकर जारी रखता है और warning/ledger में record करता है | entry पर reject करता है; `fullseye.apply(img, "gaussian", on_error="raise")` चलाएँ |
+| float64 `[0,1]` | बिना बदलाव चलाता है | बिना बदलाव चलाता है |
+
 ---
 
 ## Sanity check
@@ -242,6 +259,10 @@ py -3.11 imgevolve.py coverage        # honest coverage count (979/2313 HALCON o
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```
+
+PyPI wheel में `coverage` exit 0 के साथ समाप्त होता है और बताता है कि detailed chapter report के लिए
+checkout-only `data/halcon_operators.json` चाहिए। यह wheel में उपलब्ध अगले कदम `fullseye ops`,
+`fullseye has`, `fullseye doctor` सुझाता है; detailed report के लिए checkout में चलाएँ।
 
 `fullseye.version()` `0.1.0` लौटाता है, और `op_names()` 860 registry operators लौटाता है
 (2026-09-03 तक)।

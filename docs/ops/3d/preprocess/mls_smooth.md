@@ -8,7 +8,7 @@ gpu: なし
 examples: [pcl_geodesic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # mls_smooth — 3D `preprocess` op
@@ -50,8 +50,9 @@ Notes
 -----
 近似手法である。近傍数が項数未満/局所平面が縮退する点は動かさず原位置を維持する
 (穴や境界で暴れないための安全策)。``radius <= 0`` は ValueError、空入力は空を返す。
-
 空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
+
+非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
 
 ## 背景知識ガイド(この op の手前にある物理・規約)
 

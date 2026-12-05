@@ -990,6 +990,22 @@
    "de": "Bereich suchen…",
    "hi": "पैनल खोजें…"
   },
+  "Type a panel name…": {
+   "ja": "パネル名を入力…",
+   "zh": "输入面板名称…",
+   "tw": "輸入面板名稱…",
+   "ko": "패널 이름 입력…",
+   "de": "Bereichsnamen eingeben…",
+   "hi": "पैनल का नाम लिखें…"
+  },
+  "Type a panel name to bring a hidden panel back": {
+   "ja": "パネル名を入力して、隠れているパネルを呼び戻します",
+   "zh": "输入面板名称,把隐藏的面板找回来",
+   "tw": "輸入面板名稱,把隱藏的面板找回來",
+   "ko": "이름을 입력해 숨긴 패널을 다시 불러옵니다",
+   "de": "Bereichsnamen eingeben, um einen ausgeblendeten Bereich zurückzuholen",
+   "hi": "छिपे हुए पैनल को वापस लाने के लिए उसका नाम लिखें"
+  },
   "Leave image focus": {
    "ja": "画像だけ大きくを終了",
    "zh": "退出图像放大",
@@ -3909,6 +3925,7 @@
   "Studio itself sends nothing. Pressing Open in %s starts your browser, and the browser hands the text above to that service.": {"ja": "Studio 自身は何も送りません。「%s で開く」を押すと、ブラウザが開き、上の文がそのサービスへ渡ります。", "zh": "Studio 本身不发送任何内容。按下“在 %s 中打开”后，浏览器会启动，并把上面的文本交给该服务。", "tw": "Studio 本身不會傳送任何內容。按下「在 %s 中開啟」後，瀏覽器會啟動，並把上方的文字交給該服務。", "ko": "Studio 자체는 아무것도 보내지 않습니다. '%s에서 열기'를 누르면 브라우저가 열리고, 위 문장이 그 서비스로 넘어갑니다.", "de": "Studio selbst sendet nichts. Wenn Sie „In %s öffnen“ drücken, startet Ihr Browser und übergibt den Text oben an diesen Dienst.", "hi": "Studio खुद कुछ नहीं भेजता। “%s में खोलें” दबाने पर आपका ब्राउज़र खुलता है और ऊपर का पाठ उस सेवा को सौंप देता है।"},
   "Write your question first.": {"ja": "先に、質問を書いてください。", "zh": "请先写下您的问题。", "tw": "請先寫下您的問題。", "ko": "먼저 질문을 적어 주세요.", "de": "Bitte zuerst Ihre Frage schreiben.", "hi": "पहले अपना प्रश्न लिखें।"},
   "The Program is empty.": {"ja": "Program 欄が空です。", "zh": "Program 是空的。", "tw": "Program 是空的。", "ko": "Program이 비어 있습니다.", "de": "Das Program ist leer.", "hi": "Program खाली है।"},
+  "Could not read the context for this consultation: %s": {"ja": "この相談に必要な文脈を読めませんでした: %s", "zh": "无法读取此咨询所需的上下文：%s", "tw": "無法讀取此諮詢所需的內容：%s", "ko": "이 상담에 필요한 문맥을 읽을 수 없습니다: %s", "de": "Der Kontext für diese Beratung konnte nicht gelesen werden: %s", "hi": "इस परामर्श के लिए संदर्भ पढ़ा नहीं जा सका: %s"},
   "Copied the question to the clipboard.": {"ja": "相談文をクリップボードに写しました。", "zh": "已将咨询内容复制到剪贴板。", "tw": "已將諮詢內容複製到剪貼簿。", "ko": "상담 문장을 클립보드에 복사했습니다.", "de": "Frage in die Zwischenablage kopiert.", "hi": "प्रश्न क्लिपबोर्ड पर कॉपी हो गया।"},
   "Asked your browser to open %s. If the question is not there, copy it and paste it.": {"ja": "ブラウザで %s を開くよう頼みました。質問が入っていないときは、相談文をコピーして貼り付けてください。", "zh": "已请求浏览器打开 %s。如果其中没有问题，请复制咨询内容并粘贴。", "tw": "已請求瀏覽器開啟 %s。如果其中沒有問題，請複製諮詢內容並貼上。", "ko": "브라우저에 %s을(를) 열도록 요청했습니다. 질문이 들어 있지 않으면 상담 문장을 복사해 붙여 넣으세요.", "de": "Ihr Browser wurde gebeten, %s zu öffnen. Falls die Frage dort fehlt, kopieren Sie sie und fügen Sie sie ein.", "hi": "ब्राउज़र से %s खोलने को कहा गया है। यदि वहाँ प्रश्न न दिखे, तो उसे कॉपी करके पेस्ट करें।"},
   "Could not start the browser. Copy the question and paste it into the assistant yourself.": {"ja": "ブラウザを開けませんでした。相談文をコピーして、AI に貼り付けてください。", "zh": "无法启动浏览器。请复制咨询内容，自行粘贴到 AI 助手中。", "tw": "無法啟動瀏覽器。請複製諮詢內容，自行貼到 AI 助理中。", "ko": "브라우저를 열지 못했습니다. 상담 문장을 복사해 AI에 직접 붙여 넣으세요.", "de": "Der Browser konnte nicht gestartet werden. Kopieren Sie die Frage und fügen Sie sie selbst beim Assistenten ein.", "hi": "ब्राउज़र शुरू नहीं हो सका। प्रश्न कॉपी करके खुद AI सहायक में पेस्ट करें।"},
@@ -4057,7 +4074,6 @@
     "select an operator to see its signature": {"ja": "op を選ぶと署名が見えます"},
     "set a, b · Insert into pipeline or Run once · double-click = insert": {"ja": "a, b を決めて「追加」か「1 回実行」· ダブルクリックで追加"},
     "ready": {"ja": "準備完了"},
-    "Type a panel name…": {"ja": "パネル名を入力…"},
     "Apply this pipeline to a folder": {"ja": "この処理をフォルダに適用"},
     "Choose…": {"ja": "選択…"},
     "Include subfolders": {"ja": "サブフォルダも含める"},
@@ -4116,7 +4132,6 @@
   "Shows Display · Analysis (large) and Variables & Objects next to the image, for reading values": {"ja": "「表示と分析」を大きく、「変数とオブジェクト」を画像の横に出します。値を読み取るときに使います"},
   "Shows the Program (code) panel large next to the image, for editing the pipeline as text": {"ja": "「コード」欄を画像の横に大きく出します。パイプラインを文章として編集するときに使います"},
   "Hide every panel and show only the image, keeping your work. Esc brings the panels back": {"ja": "パネルをすべて隠して画像だけを表示します(作業内容は保たれます)。Esc でパネルが戻ります"},
-  "Type a panel name to bring a hidden panel back": {"ja": "パネル名を入力して、隠れているパネルを呼び戻します"},
   "Return to the previous panel layout": {"ja": "前のパネル配置に戻します"},
   "Freeze the current pipeline and input settings, then apply them to every image in a folder, one by one": {"ja": "いまの処理と入力設定を固定して、フォルダ内の画像へ順番に適用します"},
   "First steps": {"ja": "最初の 3 手"},

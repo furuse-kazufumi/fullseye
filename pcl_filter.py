@@ -18,6 +18,7 @@ from __future__ import annotations
 import numpy as np
 
 import accel_seam
+from backend_safe import require_positive_finite
 
 __all__ = [
     "statistical_outlier_removal",
@@ -29,10 +30,16 @@ __all__ = [
 
 
 def _as_points(points) -> np.ndarray:
-    """入力を (N,3) の float64 配列へ正規化する(形が違えば ValueError)。"""
+    """入力を有限な (N,3) float64 配列へ正規化する。Normalize finite (N,3) points.
+
+    NaN/±inf はすべての点群フィルタで ``ValueError`` にする。Non-finite coordinates
+    are rejected consistently at the shared entry point; empty arrays remain valid.
+    """
     P = np.asarray(points, dtype=np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3), got shape %r" % (P.shape,))
+    if not np.isfinite(P).all():
+        raise ValueError("points must contain only finite values")
     return P
 
 
@@ -67,10 +74,14 @@ def statistical_outlier_removal(points, k: int = 16, std_ratio: float = 2.0,
     点数 < 3 では統計が立たないため、全点を残す(graceful)。
 
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
+
+    非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
     """
     from scipy.spatial import cKDTree
 
     P = _as_points(points)
+    ratio = require_positive_finite(std_ratio, "std_ratio", "statistical_outlier_removal",
+                                    allow_zero=True)
     n = P.shape[0]
     if n < 3:
         return P.copy(), np.ones(n, dtype=bool)
@@ -90,7 +101,7 @@ def statistical_outlier_removal(points, k: int = 16, std_ratio: float = 2.0,
             stop = min(start + block, n)
             dist, _ = tree.query(P[start:stop], k=kk + 1)
             mean_d[start:stop] = dist[:, 1:].mean(axis=1)
-    thr = float(mean_d.mean() + float(std_ratio) * mean_d.std())
+    thr = float(mean_d.mean() + ratio * mean_d.std())
     keep = mean_d <= thr
     return P[keep], keep
 
@@ -121,19 +132,19 @@ def radius_outlier_removal(points, radius: float, min_neighbors: int = 8):
     Notes
     -----
     ``radius <= 0`` は ValueError。空入力は空を返す(graceful)。
-
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
+
+    非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
     """
     from scipy.spatial import cKDTree
 
     P = _as_points(points)
-    if float(radius) <= 0.0:
-        raise ValueError("radius must be > 0, got %r" % (radius,))
+    radius_value = require_positive_finite(radius, "radius", "radius_outlier_removal")
     n = P.shape[0]
     if n == 0:
         return P.copy(), np.ones(0, dtype=bool)
 
-    counts = cKDTree(P).query_ball_point(P, r=float(radius), return_length=True)
+    counts = cKDTree(P).query_ball_point(P, r=radius_value, return_length=True)
     # -1 で自分自身を数えない。
     keep = (np.asarray(counts, dtype=np.int64) - 1) >= int(min_neighbors)
     return P[keep], keep
@@ -162,6 +173,8 @@ def voxel_grid_downsample(points, voxel_size: float):
     -----
     ``voxel_size <= 0`` は ValueError。空入力は空 (0,3) を返す(graceful)。
     重心はセル内の点の平均なので、必ず入力点の凸包(ゆえに bbox)内に入る。
+    非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``
+    before voxel keys or centroids are computed.
 
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
     """
@@ -237,8 +250,9 @@ def mls_smooth(points, radius: float, order: int = 2, chunk: int | None = None,
     -----
     近似手法である。近傍数が項数未満/局所平面が縮退する点は動かさず原位置を維持する
     (穴や境界で暴れないための安全策)。``radius <= 0`` は ValueError、空入力は空を返す。
-
     空の入力(``points`` が 0 要素)は空を返す(理由: 点群の間引き・外れ値除去・ドロップアウトは結果が空になりうる。空の点群は正当な値で、連鎖の次段で止めない)。
+
+    非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``.
     """
     from scipy.spatial import cKDTree
 
@@ -321,6 +335,9 @@ def estimate_resolution(points) -> float:
     -------
     float
         最近傍距離の中央値。点数 < 2 では近傍が無いため ``nan`` を返す(graceful)。
+
+    非有限座標(NaN/±inf)は ValueError。Non-finite coordinates raise ``ValueError``;
+    the documented ``nan`` result is only for finite inputs with fewer than two points.
     """
     from scipy.spatial import cKDTree
 

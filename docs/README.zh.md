@@ -82,7 +82,7 @@ lang: zh-CN
 
 这里的数字都不是手写的: `tools/gen_trust_block.py` 根据 `docs/` 中的测量数据(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)生成本节,若本节与数据不一致,`tests/test_trust_block.py` 就会失败。每个数字都附有测量时的版本和日期。
 
-**回归测试 32,874 个** — 包含在 1.2.1 中,commit `ca2b5173a4`,2026-12-01 用 `pytest --collect-only` 统计(安装了全部可选后端的环境。未安装时,依赖该后端的测试不会被收集,数量会更少)。
+**回归测试 33,098 个** — 包含在 1.2.2 中,commit `950a02c0c0`,2026-12-04 用 `pytest --collect-only` 统计(安装了全部可选后端的环境。未安装时,依赖该后端的测试不会被收集,数量会更少)。
 
 ### 新增一个算子时,有哪些检查会验证它
 
@@ -106,7 +106,7 @@ lang: zh-CN
 
 ### 验证阶段
 
-101 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.2.1)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
+101 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.2.2)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
 
 | 阶段 | 含义 | 能力 |
 |---|---|---|
@@ -136,7 +136,7 @@ lang: zh-CN
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.1 | 2026-12-01 | 3,853 | 2,889 | 1,017 | 318 | 32,874 |
+| 1.2.2 | 2026-12-05 | 3,853 | 2,889 | 1,017 | 318 | 33,098 |
 
 - 0.1.0–0.1.8 的 HALCON 对应数 323 是当时的记录值;自 0.1.9 起按修订后的计数方法为 979(并非新增了 656 个实现)。
 - 0.2.0 首次将类型化台账纳入索引: 918 → 1,942 是计数口径的变化,并非新的实现(台账自 0.1.6 起就存在,但在索引之外)。
@@ -144,6 +144,20 @@ lang: zh-CN
 — = 该版本未测量。全部版本及列定义: [OP_COUNT_HISTORY.md](OP_COUNT_HISTORY.md)(日语/英语)。
 
 <!-- trust-block:end -->
+
+<!-- poc-cases:start -->
+
+## PoC 案例
+
+与 ViEW2026 发布分开的 PoC 案例，按最新顺序显示。
+
+<table class="vent">
+<tr>
+<td align="center" width="25%"><a href="pocs/en/"><img src="assets/img/fullseye_256.png" alt="" width="160" height="160" loading="lazy"><br><b>查看全部 PoC 案例</b></a></td>
+</tr>
+</table>
+
+<!-- poc-cases:end -->
 
 <!-- poc-index:start -->
 
@@ -549,7 +563,7 @@ lang: zh-CN
 
 **实测覆盖**: 演化算子 947/947、类型化台账 2889/2889、单行门面 `fullseye.<名称>` 774/1629 —— **门面侧仅覆盖一半**。
 
-**内容实测**: 3859 篇中，附有可运行示例的 **3820** 篇(39 篇没有)，用法说明 120 字以上的 **3660** 篇(199 篇仅一行)。结构(调用形式、类型、可衔接算子)3859 篇全有。
+**内容实测**: 3859 篇中，附有可运行示例的 **3820** 篇(39 篇没有)，用法说明 120 字以上的 **3666** 篇(193 篇仅一行)。结构(调用形式、类型、可衔接算子)3859 篇全有。
 
 | 维度 | 算子数 | 入口 |
 |---|---:|---|
@@ -642,7 +656,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38、19.44（Visual Studio 2022 / Build Tools 2022，Release 与 Debug） | 2026-11-30 在一台 PC 上实测：构建、运行，输出与 Python 一致 |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0（WinLibs，UCRT） | 同上 |
 
-实测条件为 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。自 1.2.1 起，Visual Studio 2022 自带的 CMake 3.31 也能完成 configure（在 Windows 上使用 1.2.0 时，请用 **CMake 4 系列**；规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。
+实测条件为 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。自 1.2.2 起，Visual Studio 2022 自带的 CMake 3.31 也能完成 configure（在 Windows 上使用 1.2.0 时，请用 **CMake 4 系列**；规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。
 
 <details markdown="1">
 <summary>展开最小的 C 示例（hello.c 原文，43 行）</summary>
@@ -816,7 +830,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## 文档地图 — 共 352 篇
+## 文档地图 — 共 355 篇
 
 完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 3,859 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
 
@@ -961,7 +975,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(266)
+**Other**(269)
 
 | 文档 | 内容 |
 |---|---|
@@ -1037,6 +1051,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`P0A_EVALUATION_CANDIDATES.md`](P0A_EVALUATION_CANDIDATES.md) | P0-A 重複候補の全件比較表 _(ja)_ |
 | [`P0A_EVALUATION_REPORT.md`](P0A_EVALUATION_REPORT.md) | 評価の枠組み共通層 P0-A 実施報告 _(ja)_ |
 | [`PIPELINE_SHAPES.md`](PIPELINE_SHAPES.md) | Typed DAG execution |
+| [`POC_COLLECTIONS.md`](POC_COLLECTIONS.md) | PoC の台帳と追加手順 _(ja)_ |
 | [`POC_QUALITY_CRITERIA.en.md`](POC_QUALITY_CRITERIA.en.md) | Quality criteria for PoCs, figures, videos and exhibits (for whoever asks and whoever builds) |
 | [`REALDATA_TLESS_6DOF.md`](REALDATA_TLESS_6DOF.md) | BOP T-LESS 実機深度 6 自由度 PoC _(ja)_ |
 | [`RECIPE_COVERAGE.md`](RECIPE_COVERAGE.md) | レシピの網羅(族・課題・型の繋がり・GPU 経路) _(ja)_ |
@@ -1213,6 +1228,8 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`perf/op_time_ranking_2026-11-02.md`](perf/op_time_ranking_2026-11-02.md) | Op time ranking — 2026-11-02 |
 | [`perf/pipeline_routes.md`](perf/pipeline_routes.md) | レシピの GPU 経路(生成物) _(ja)_ |
 | [`poc_compendial_particle_microscopy_quality.md`](poc_compendial_particle_microscopy_quality.md) | 顕微鏡粒径 PoC の質の門 _(ja)_ |
+| [`pocs/en/index.md`](pocs/en/index.md) | PoC Cases |
+| [`pocs/index.md`](pocs/index.md) | PoC の事例 _(ja)_ |
 | [`view2026/about.md`](view2026/about.md) | Fullseye |
 | [`view2026/de/index.md`](view2026/de/index.md) | ViEW2026-Präsentation — Fullseye |
 | [`view2026/de/more.md`](view2026/de/more.md) | Zusatzseite: weitere PoCs — ViEW2026 |

@@ -86,7 +86,11 @@ def read_bvh(path) -> dict:
         frame_time = float(mt[k + 1])
     except (ValueError, IndexError):
         raise ValueError("read_bvh: MOTION に 'Frames:' と 'Frame Time:' が要る") from None
+    if not math.isfinite(frame_time):
+        raise ValueError("read_bvh: frame time must be finite")
     vals = np.array([float(v) for v in mt[k + 2:]], dtype=np.float64)
+    if not np.isfinite(vals).all():
+        raise ValueError("read_bvh: motion values must be finite")
     n_ch = sum(len(c) for c in channels)
     if n_ch == 0 or vals.size != n_frames * n_ch:
         raise ValueError("read_bvh: 値が %d 個(コマ %d × CHANNELS %d = %d のはず)"
@@ -94,6 +98,8 @@ def read_bvh(path) -> dict:
     M = vals.reshape(n_frames, n_ch)
     J = len(names)
     off = np.array(offsets)
+    if not np.isfinite(off).all():
+        raise ValueError("read_bvh: offsets must be finite")
     pos = np.zeros((n_frames, J, 3))
     for fr in range(n_frames):
         c = 0
@@ -201,9 +207,19 @@ def read_events(path) -> dict:
         colmap = cols
     else:
         colmap = "by name"
-    x = np.asarray(named["x"]).astype(np.int64)
-    y = np.asarray(named["y"]).astype(np.int64)
+    x_raw = np.asarray(named["x"], np.float64)
+    y_raw = np.asarray(named["y"], np.float64)
+    if x_raw.ndim != 1 or y_raw.ndim != 1 or x_raw.shape != y_raw.shape:
+        raise ValueError("read_events: named x and y must be 1-D arrays of equal length")
+    if (not np.isfinite(x_raw).all() or not np.isfinite(y_raw).all()
+            or not np.array_equal(x_raw, np.rint(x_raw))
+            or not np.array_equal(y_raw, np.rint(y_raw))):
+        raise ValueError("read_events: named x and y coordinates must be finite integers")
+    x = x_raw.astype(np.int64)
+    y = y_raw.astype(np.int64)
     t = np.asarray(named["t"], np.float64)
+    if not np.isfinite(t).all():
+        raise ValueError("read_events: event times must be finite")
     pol = np.where(np.asarray(named["p"], np.float64) > 0, 1, -1).astype(np.int8)
     if x.size and (x.min() < 0 or y.min() < 0):
         raise ValueError("read_events: 座標が負(列の取り違え?)")
@@ -229,6 +245,8 @@ def events_to_frames(events: dict, n_frames: int = 32, shape=None) -> np.ndarray
     out = np.zeros((T, H, W), np.float64)
     if t.size == 0:
         return out
+    if not np.isfinite(t).all():
+        raise ValueError("events_to_frames: event times must be finite")
     span = float(t.max() - t.min())
     k = np.zeros(t.size, np.int64) if span <= 0 else np.minimum(((t - t.min()) / span * T).astype(np.int64), T - 1)
     ok = (x >= 0) & (x < W) & (y >= 0) & (y < H)

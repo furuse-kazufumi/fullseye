@@ -3,7 +3,7 @@ title: "Fullseye Studio 完全指南"
 description: "本指南介绍Fullseye Studio的功能和键盘操作。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: ff004dd0e885 -->
+<!-- i18n-source-sha: 01d5d2e1110a -->
 # Fullseye Studio 完全指南
 
 <!-- i18n-switcher -->
@@ -32,6 +32,11 @@ fullseye-studio             # 若已 pip install -e .，可用控制台脚本
 启动后会打开一个 1320×860 的主窗口（标题: Fullseye Studio）。如果存在 `assets/fullseye.ico`，会作为窗口/任务栏图标出现。初始状态下已加载合成演示图像（`demo_image`，包含边缘·斑点·渐变的 256×256 图像）。
 
 ---
+
+`QT_QPA_PLATFORM=offscreen` 仅用于无显示器时的启动确认。该模式下文件对话框可能无法操作；
+确认 Save/Open 时请使用正常窗口，或改用 JSON/CLI/API。Qt 找不到字体目录时，Studio 会显示一行
+`fullseye-studio: Qt font files are unavailable; using system fonts and continuing.`，然后使用系统字体继续。
+这不是启动失败。
 
 ## 界面构成（3 个面板）
 

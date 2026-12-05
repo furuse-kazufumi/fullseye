@@ -1,6 +1,7 @@
 """Ground-truth tests for point-cloud geometry: analytic surfaces (plane, sphere,
 cylinder) have known normals, and a regular grid has a known downsample count."""
 import numpy as np
+import pytest
 
 import pointcloud as pc
 
@@ -63,6 +64,33 @@ def test_estimate_normals_handles_empty_cloud():
     assert n.shape == (0, 3)
 
 
+def test_estimate_normals_rejects_underdetermined_or_collinear_clouds():
+    with pytest.raises(ValueError, match="at least 3"):
+        pc.estimate_normals(np.zeros((1, 3)), k=16)
+    with pytest.raises(ValueError, match="at least 3"):
+        pc.estimate_normals(np.zeros((2, 3)), k=16)
+    with pytest.raises(ValueError, match="non-collinear"):
+        pc.estimate_normals(np.array([[0., 0., 0.], [1., 0., 0.], [2., 0., 0.]]), k=16)
+    bad = np.zeros((3, 3)); bad[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        pc.estimate_normals(bad, k=16)
+
+
+def test_estimate_normals_is_per_point_on_mixed_degenerate_cloud():
+    """A locally collinear bridge must not invalidate normals on the rest of a cloud."""
+    rng = np.random.default_rng(1204)
+    sphere = rng.standard_normal((48, 3))
+    sphere /= np.linalg.norm(sphere, axis=1, keepdims=True)
+    sphere *= 3.0
+    plane = np.column_stack([rng.uniform(0, 10, 48), rng.uniform(0, 10, 48), np.zeros(48)])
+    bridge = np.column_stack([np.linspace(0, 5, 12), np.linspace(0, 5, 12), np.linspace(0, 3, 12)])
+    P = np.vstack([sphere + 5.0, plane, bridge])
+    N = pc.estimate_normals(P, k=5)
+    valid = np.isfinite(N).all(axis=1)
+    assert valid.any() and (~valid).any()
+    assert np.allclose(np.linalg.norm(N[valid], axis=1), 1.0)
+
+
 def test_statistical_outlier_removal_drops_strays():
     rng = np.random.default_rng(5)
     v = rng.standard_normal((500, 3))
@@ -86,6 +114,22 @@ def test_radius_outlier_removal_drops_isolated():
     import pytest
     with pytest.raises(ValueError):
         pc.remove_radius_outliers(P, radius=0.0)
+
+
+@pytest.mark.parametrize("fn, kwargs", [
+    (pc.remove_statistical_outliers, {"k": 2, "std_ratio": np.nan}),
+    (pc.remove_radius_outliers, {"radius": np.nan, "min_neighbors": 1}),
+])
+def test_pointcloud_outlier_parameters_reject_nonfinite(fn, kwargs):
+    with pytest.raises(ValueError, match="finite"):
+        fn(np.zeros((6, 3)), **kwargs)
+
+
+def test_pointcloud_statistical_filter_rejects_nonfinite_small_cloud():
+    points = np.zeros((2, 3))
+    points[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        pc.remove_statistical_outliers(points, k=2)
 
 
 def test_fpfh_shape_and_discriminative():

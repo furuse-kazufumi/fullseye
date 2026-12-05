@@ -33,6 +33,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 import studio_editops_qt as eq
 import studio_keymap as km
+from defs_io import atomic_write
 import studio_settings
 
 _K = QtCore.Qt
@@ -1469,17 +1470,10 @@ class KeymapController(QtCore.QObject):
 
         書けなければ ``OSError``(途中のファイルは残さない)。
         """
-        tmp = path + ".tmp-%d" % os.getpid()
-        try:
-            with open(tmp, "wb") as fh:
-                fh.write(self.keymap.to_json().encode("utf-8"))
-            os.replace(tmp, path)
-        finally:
-            if os.path.exists(tmp):
-                try:
-                    os.remove(tmp)
-                except OSError:
-                    pass
+        def write(temporary):
+            with open(temporary, "wb") as handle:
+                handle.write(self.keymap.to_json().encode("utf-8"))
+        atomic_write(path, write, suffix=".json")
         return len(self.keymap.overrides())
 
     def import_file(self, path: str) -> tuple:

@@ -9,7 +9,7 @@ gpu: なし
 examples: [halcon_segmentation_tour, poc_surface_defect_classifiers]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # learn_ndim_norm — SEGMENTATION `classify` op
@@ -22,6 +22,10 @@ version: 1.2.1  # fullseye lib version this note was generated for
 ## 使い方
 
 特徴ベクトル群から正規分布クラス(平均・共分散)を学習(learn_ndim_norm)。
+
+前景は有限値の2サンプル以上、背景(指定時)も有限値を要求する。1サンプルの
+共分散は定義できないため ``ValueError`` とする。The foreground needs at least
+two finite samples; non-finite input or a non-finite model fails closed with ``ValueError``.
 
 ## 詳しい使い方ガイド
 

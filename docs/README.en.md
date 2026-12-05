@@ -82,7 +82,7 @@ lang: en
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**32,874 regression tests** — included in 1.2.1, commit `ca2b5173a4`, counted with `pytest --collect-only` on 2026-12-01 with every optional backend installed (without them, tests for the missing backends are not collected and the count is lower).
+**33,098 regression tests** — included in 1.2.2, commit `950a02c0c0`, counted with `pytest --collect-only` on 2026-12-04 with every optional backend installed (without them, tests for the missing backends are not collected and the count is lower).
 
 ### If you add one operator, what checks it
 
@@ -106,7 +106,7 @@ Not measured: plausible but wrong values (distance from ground truth), speed, OS
 
 ### Verification stage
 
-The 101 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.2.1); stage definitions in [MATURITY.md](MATURITY.md)).
+The 101 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.2.2); stage definitions in [MATURITY.md](MATURITY.md)).
 
 | stage | meaning | capabilities |
 |---|---|---|
@@ -136,7 +136,7 @@ Of 507 examples, 502 are actually run by a gate.
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.1 | 2026-12-01 | 3,853 | 2,889 | 1,017 | 318 | 32,874 |
+| 1.2.2 | 2026-12-05 | 3,853 | 2,889 | 1,017 | 318 | 33,098 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).
@@ -144,6 +144,20 @@ Of 507 examples, 502 are actually run by a gate.
 — = not measured for that version. All versions and column definitions: [OP_COUNT_HISTORY.md](OP_COUNT_HISTORY.md).
 
 <!-- trust-block:end -->
+
+<!-- poc-cases:start -->
+
+## PoC Cases
+
+PoC cases added separately from the ViEW2026 presentation, newest first.
+
+<table class="vent">
+<tr>
+<td align="center" width="25%"><a href="pocs/en/"><img src="assets/img/fullseye_256.png" alt="" width="160" height="160" loading="lazy"><br><b>Browse all PoC cases</b></a></td>
+</tr>
+</table>
+
+<!-- poc-cases:end -->
 
 <!-- poc-index:start -->
 
@@ -549,7 +563,7 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 
 **Measured coverage**: evolvable ops 947/947, typed ledger 2889/2889, one-line facade `fullseye.<name>` 774/1629 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
 
-**Measured substance**: of 3859 notes, **3820** link at least one runnable example (39 have none) and **3660** have a usage section of 120+ characters (199 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 3859.
+**Measured substance**: of 3859 notes, **3820** link at least one runnable example (39 have none) and **3666** have a usage section of 120+ characters (193 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 3859.
 
 | dimension | ops | entry |
 |---|---:|---|
@@ -642,7 +656,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38 and 19.44 (Visual Studio 2022 / Build Tools 2022, Release and Debug) | measured on one PC on 2026-11-30: built, run, output identical to Python |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0 (WinLibs, UCRT) | same |
 
-Measured with CPython 3.11.9 x64, pybind11 2.13.6 and CMake 4.4.1. From 1.2.1, the CMake 3.31 bundled with Visual Studio 2022 configures too (with 1.2.0 on Windows, use **CMake 4.x**; the workaround and the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).
+Measured with CPython 3.11.9 x64, pybind11 2.13.6 and CMake 4.4.1. From 1.2.2, the CMake 3.31 bundled with Visual Studio 2022 configures too (with 1.2.0 on Windows, use **CMake 4.x**; the workaround and the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).
 
 <details markdown="1">
 <summary>Show the smallest C program (the real hello.c, 43 lines)</summary>
@@ -862,7 +876,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## Document map — all 352
+## Document map — all 355
 
 The complete map, so that **no document is unreachable from this index** (the 3,859 per-op notes and 73 family guides under `docs/ops/` are reached from the operator section above; articles from [articles/](articles/README.md)). One unreachable file fails `tests/test_docs_index_reachable.py`. **Most bodies are in Japanese.**
 
@@ -1007,7 +1021,7 @@ The complete map, so that **no document is unreachable from this index** (the 3,
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(266)
+**Other**(269)
 
 | document | what it covers |
 |---|---|
@@ -1083,6 +1097,7 @@ The complete map, so that **no document is unreachable from this index** (the 3,
 | [`P0A_EVALUATION_CANDIDATES.md`](P0A_EVALUATION_CANDIDATES.md) | P0-A 重複候補の全件比較表 _(ja)_ |
 | [`P0A_EVALUATION_REPORT.md`](P0A_EVALUATION_REPORT.md) | 評価の枠組み共通層 P0-A 実施報告 _(ja)_ |
 | [`PIPELINE_SHAPES.md`](PIPELINE_SHAPES.md) | Typed DAG execution |
+| [`POC_COLLECTIONS.md`](POC_COLLECTIONS.md) | PoC の台帳と追加手順 _(ja)_ |
 | [`POC_QUALITY_CRITERIA.en.md`](POC_QUALITY_CRITERIA.en.md) | Quality criteria for PoCs, figures, videos and exhibits (for whoever asks and whoever builds) |
 | [`REALDATA_TLESS_6DOF.md`](REALDATA_TLESS_6DOF.md) | BOP T-LESS 実機深度 6 自由度 PoC _(ja)_ |
 | [`RECIPE_COVERAGE.md`](RECIPE_COVERAGE.md) | レシピの網羅(族・課題・型の繋がり・GPU 経路) _(ja)_ |
@@ -1259,6 +1274,8 @@ The complete map, so that **no document is unreachable from this index** (the 3,
 | [`perf/op_time_ranking_2026-11-02.md`](perf/op_time_ranking_2026-11-02.md) | Op time ranking — 2026-11-02 |
 | [`perf/pipeline_routes.md`](perf/pipeline_routes.md) | レシピの GPU 経路(生成物) _(ja)_ |
 | [`poc_compendial_particle_microscopy_quality.md`](poc_compendial_particle_microscopy_quality.md) | 顕微鏡粒径 PoC の質の門 _(ja)_ |
+| [`pocs/en/index.md`](pocs/en/index.md) | PoC Cases |
+| [`pocs/index.md`](pocs/index.md) | PoC の事例 _(ja)_ |
 | [`view2026/about.md`](view2026/about.md) | Fullseye |
 | [`view2026/de/index.md`](view2026/de/index.md) | ViEW2026-Präsentation — Fullseye |
 | [`view2026/de/more.md`](view2026/de/more.md) | Zusatzseite: weitere PoCs — ViEW2026 |

@@ -199,9 +199,14 @@ def compare_results(gui_results, exported_results, *, atol=0.0, rtol=0.0,
                 values_ok = bool(np.allclose(a[mask], b[mask], atol=atol, rtol=rtol,
                                              equal_nan=False))
                 if np.any(mask):
-                    delta = np.abs(a[mask] - b[mask])
+                    # Subtract only after promotion: uint8/uint16 subtraction
+                    # otherwise wraps before the diagnostic error is measured.
+                    number_type = np.result_type(a.dtype, b.dtype, np.float64)
+                    af = a[mask].astype(number_type, copy=False)
+                    bf = b[mask].astype(number_type, copy=False)
+                    delta = np.abs(af - bf)
                     max_abs = float(np.max(delta))
-                    denom = np.maximum(np.abs(b[mask]), np.finfo(float).tiny)
+                    denom = np.maximum(np.abs(bf), np.finfo(float).tiny)
                     max_rel = float(np.max(delta / denom))
             except (TypeError, ValueError):
                 values_ok = bool(np.array_equal(a[mask], b[mask]))

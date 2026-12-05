@@ -101,7 +101,7 @@ def _scale_of(dtype) -> float:
     if dt.kind == "u":
         return float(np.iinfo(dt).max)
     if dt.kind == "i":
-        return float(np.iinfo(dt).max)
+        raise ValueError("unsupported frame dtype %s (signed integers are not accepted; use uint8/uint16/float/bool)" % dt)
     if dt.kind == "f":
         return 1.0
     if dt.kind == "b":

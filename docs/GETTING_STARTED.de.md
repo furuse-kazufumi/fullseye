@@ -3,7 +3,7 @@ title: "Erste Schritte (in 5 Minuten startklar)"
 description: "Installieren Sie Fullseye und führen Sie in fünf Minuten Ihren ersten Operator aus."
 lang: de
 ---
-<!-- i18n-source-sha: 3393a6944bf9 -->
+<!-- i18n-source-sha: 78a1bef461d6 -->
 # Erste Schritte (in 5 Minuten startklar)
 
 <!-- i18n-switcher -->
@@ -78,6 +78,21 @@ py -3.11 -m pip install -e .
 
 ---
 
+### Codebeispiele in Windows PowerShell ausführen
+
+Beim direkten Einfügen eines mehrzeiligen Python-Blocks in PowerShell kann die Shell die Anführungszeichen verarbeiten. Verwenden Sie eine der folgenden zuverlässigen Formen.
+
+```powershell
+# Am zuverlässigsten: das Beispiel als first_run.py speichern
+py -3.11 first_run.py
+
+# Ohne Datei: einen Here-String an die Standardeingabe von Python übergeben
+@'
+import fullseye
+print(fullseye.op_names()[:3])
+'@ | python -
+```
+
 ## 2. Zunächst einen einzelnen Operator ausführen (Python)
 
 ```python
@@ -113,6 +128,17 @@ print(n)                                       # z. B.: 25.0
   GPU-Kernels werden unverändert weitergereicht. **Eine falsche sort wird nur teilweise erkannt** (übergibt man
   z. B. ein RGB-Bild `(H,W,3)` an einen 2-D-Operator, wird es als Volumen behandelt — auch mit `raise` gibt es keine
   Ausnahme; siehe `docs/KNOWN_ISSUES.md` #32-4). Für CI und Validierung wird `raise` empfohlen.
+Bei Integerbildern gilt:
+
+| Eingabe | Standard `on_error="fallback"` | Validierung `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | in float64 `[0,1]` umwandeln, fortfahren und in Warnung/Verzeichnis protokollieren | an der Grenze ablehnen; z. B. `fullseye.apply(img, "gaussian", on_error="raise")` |
+| float64 `[0,1]` | unverändert ausführen | unverändert ausführen |
+
+`examples/quickstart.py` führt zuerst die API-Phasen aus. Ein Wheel enthält die checkout-only-
+Skripte `baseline.py` / `evolve.py` / `codegen.py` / `difftest.py` nicht; daher gibt es
+`checkout-only stages skipped` aus und beendet sich nach den API-Phasen erfolgreich. Ein Checkout führt alle vier Phasen aus.
+
 - **Operatoren mit mehreren Eingaben** (`add_image` / `union2` usw., in `list_ops()` an `tier == "nary"` erkennbar)
   erhalten die Eingaben **als Liste**: `fullseye.apply([img1, img2], "add_image")`.
 - **Template-Matching** (`ncc_locate` / `shape_locate`) übergibt das zu suchende Bild über `template=`:
@@ -253,7 +279,7 @@ verwenden Sie stattdessen `run_pipeline` (Python) oder Studio, wie oben beschrie
 | `ModuleNotFoundError: No module named 'fullseye'` | `pip install -e .` ausführen oder das Repository-Wurzelverzeichnis in `PYTHONPATH` eintragen |
 | Kein Befehl `fullseye` / `fullseye-studio` vorhanden | Die Konsolen-Skripte werden erst durch `pip install -e .` registriert. Ohne Installation `py -3.11 imgevolve.py ...` bzw. `py -3.11 studio.py` verwenden |
 | Studio startet nicht | Standardabhängigkeit beschädigt. `pip install --force-reinstall fullseye` |
-| `apply` / `pipeline` meldet `cannot read ...` | Standard-Pillow-Abhängigkeit oder Bild beschädigt. Fullseye neu installieren und Bild prüfen |
+| `apply` / `pipeline` meldet `cannot read ...` | Die Meldung unterscheidet fehlenden Pfad, Berechtigungsfehler und nicht unterstütztes/nicht dekodierbares Format. Pfad/aktuelles Verzeichnis, Rechte und PNG/JPEG/BMP/TIFF (oder ein anderes installiertes Lesemodul) prüfen, danach `fullseye doctor` ausführen |
 | Operatoren eines zusätzlichen Backends erscheinen als "unknown" | Das betreffende Backend ist nicht installiert. `.[skimage]`, `.[wavelets]`, `.[extra]` usw. ergänzen |
 
 Eine ausführlichere Fehlersuche findet sich in [INSTALL.md](INSTALL.de.md).

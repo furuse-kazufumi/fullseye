@@ -6,6 +6,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>特徴ベクトル群から正規分布クラス(平均・共分散)を学習(learn_ndim_norm)。</p>
+<p>前景は有限値の2サンプル以上、背景(指定時)も有限値を要求する。1サンプルの共分散は定義できないため <code style="color:#22d3bf">ValueError</code> とする。The foreground needs at least two finite samples; non-finite input or a non-finite model fails closed with <code style="color:#22d3bf">ValueError</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">halcon_segmentation ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

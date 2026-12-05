@@ -274,7 +274,8 @@ def test_mcp_unexpected_exception_is_32603_not_a_dead_loop(mcp, tmp_path, monkey
                        store=HandleStore(thumb_dir=str(tmp_path)))
     rs = _responses(out.getvalue())
     assert [r["id"] for r in rs] == [1, 99]
-    assert rs[0]["error"]["code"] == -32603 and "kaboom" in rs[0]["error"]["message"]
+    assert rs[0]["error"]["code"] == -32603
+    assert "RuntimeError" in rs[0]["error"]["message"] and "kaboom" not in rs[0]["error"]["message"]
 
 
 @pytest.mark.parametrize("raw", [b"Content-Length: 0\r\n\r\n", b"X-Foo: 1\r\n\r\n",

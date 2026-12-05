@@ -3,7 +3,7 @@ title: "安装 / 环境搭建完全指南"
 description: "本页说明Fullseye的安装方式、可选依赖项和验证步骤。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 9f0dbf51f0cb -->
+<!-- i18n-source-sha: 81cfa620b388 -->
 # 安装 / 环境搭建完全指南
 
 <!-- i18n-switcher -->
@@ -15,6 +15,16 @@ lang: zh-CN
 Fullseye 的 Python API 核心使用 **numpy + scipy**。标准的 `pip install fullseye` 还会安装 Studio（PySide6-Essentials）和 Pillow；重量级图像处理后端仍为可选。没有额外后端时，只会禁用该后端专属的算子（优雅降级）。
 
 ---
+
+### 1.2.1 wheel 与标准依赖（实测）
+
+本次构建的 `fullseye-1.2.1-py3-none-any.whl` 为 **50,287,281 bytes（47.96 MiB）**。
+标准安装直接包含 `numpy`、`scipy`、`threadpoolctl`、`PySide6-Essentials`、`Pillow`、
+`scikit-image`、`imageio`、`imageio-ffmpeg`、`tifffile`、`soundfile`、`pygltflib`、`laspy`、
+`lazrs`、`pypcd4`、`openpyxl`、`pandas`、`trimesh`、`numpy-stl`、`mrcfile`、`pynrrd`、
+`nibabel`、`matplotlib`、`pyserial`、`pymodbus`、`zxing-cpp`、`paho-mqtt`、`asyncua`、`pybind11`。
+`all-cpu` 是明确的 CPU 集合；现有 `all` 继续包含 Torch/Kornia/CuPy。实测 `all` 环境为
+**2,401,711,170 bytes（2.237 GiB，约 2.2 GiB）**。
 
 ## (a) 前提条件
 
@@ -197,7 +207,7 @@ python3.11 -m pip install -e .        # 标准安装含 Studio/Pillow；不需�
 | 找不到 `fullseye` / `fullseye-studio` 命令 | 控制台脚本未注册 | 执行 `pip install -e .`。若不安装，可用 `py -3.11 imgevolve.py` / `py -3.11 studio.py` |
 | Studio 启动时出现 PySide6 的 ImportError | 标准依赖损坏 | `pip install --force-reinstall fullseye` |
 | 在 Linux 上启动 Studio 时出现 `ImportError: libEGL.so.1` 等 | 缺少 Qt 所需的系统库(pip 无法安装) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0`(`libxcb-cursor0` 用于通过 xcb 在屏幕上显示窗口;CI 用其余 4 个确认 offscreen 启动)。其他发行版请安装对应的软件包 |
-| `apply` / `pipeline` 出现 `cannot read <path>` | 标准 Pillow 依赖损坏，或图像已损坏 | `pip install --force-reinstall fullseye`；若仍失败，请检查图像 |
+| `apply` / `pipeline` 出现 `cannot read <path>` | 消息会区分路径不存在、权限不足和不支持/无法解码的图像 | 检查路径/当前目录、读取权限及 PNG/JPEG/BMP/TIFF（或其他已安装的读取器格式），然后运行 `fullseye doctor` |
 | `read_image` / `write_image`(API)出现 cv2 的 ImportError | 这两者 **专属于 OpenCV** | `pip install -e ".[opencv]"`。若只想用 Pillow，请改用 `fullseye.load` / `fullseye.save` |
 | `list_ops` 中缺少预期的算子 / `has` 显示 unknown | 对应后端未安装 | 添加相应的 extras(`skimage`/`wavelets`/`extra` 等) |
 | GPU 批处理(`accel`/`bench`)在 CPU 上很慢 | `torch` 是 CPU 版本 | GPU 上使用 `--device cuda`。CPU 上简单的逐点运算因转换成本而处于劣势(属设计如此) |
@@ -215,6 +225,13 @@ python3.11 -m pip install -e .        # 标准安装含 Studio/Pillow；不需�
 
 直接传入 numpy 数组的 `apply` / `run_pipeline` / `FullseyeEngine.run`，**完全不需要任何图像 I/O 后端**(仅靠核心的 numpy + scipy 即可运行)。
 
+### 整数图像验证模式
+
+| 输入 | 默认 `on_error="fallback"` | 验证时 `on_error="raise"` |
+|---|---|---|
+| `uint8` / `uint16` / `bool` | 转换为 float64 `[0,1]` 后继续，并在警告和台账中记录 | 在入口拒绝；调用 `fullseye.apply(img, "gaussian", on_error="raise")` |
+| float64 `[0,1]` | 原样运行 | 原样运行 |
+
 ---
 
 ## 运行确认
@@ -224,5 +241,9 @@ py -3.11 imgevolve.py coverage        # 诚实的覆盖数(979/2313 个 HALCON o
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```
+
+PyPI wheel 中的 `coverage` 以 exit 0 退出，并说明详细章节报告需要 checkout 专用的
+`data/halcon_operators.json`。它会指向 wheel 可用的 `fullseye ops`、`fullseye has` 和
+`fullseye doctor`；需要详细报告时请在 checkout 中运行。
 
 `fullseye.version()` 为 `0.1.0`，`op_names()` 返回 860 个注册算子(截至 2026-09-03)。

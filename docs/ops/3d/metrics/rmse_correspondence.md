@@ -8,7 +8,7 @@ gpu: なし
 examples: [metrics_eval]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # rmse_correspondence — 3D `metrics` op
@@ -26,9 +26,8 @@ version: 1.2.1  # fullseye lib version this note was generated for
 ``a[i]`` と ``b[i]`` が同じ点の対応であることを呼び手が保証する(登録で変換した
 ``src @ R.T + t`` と、対応する ``dst`` の点列、合成データの GT 対応など)。
 
-引数と検証: ``a.shape != b.shape`` なら ``ValueError``。それ以外の検査はない:
-空の ``(0, 3)`` 同士は ``mean`` が空で NaN(警告付き)を返し、``(N, 3)`` 以外でも
-``axis=1`` で足せる形なら値を返す。3 列の点群を渡すこと。
+引数と検証: ``a`` と ``b`` は非空で有限な ``(N, 3)`` 点群で、shape が一致しなければ
+``ValueError``。非有限値や空配列から NaN を返さない。
 
 返り値: Python ``float``、単位は座標の単位、``[0, inf)``。同一なら 0。
 

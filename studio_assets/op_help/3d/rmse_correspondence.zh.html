@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>对应已知(同 index)的 RMSE = sqrt(mean |a_i - b_i|^2)。→ scalar。评估配准残差。</p>
 <p>计算：将 <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 转为 float 数组，把逐行欧几里得距离的 2 次方 <code style="color:#22d3bf">sum((a - b)**2, axis=1)</code> 取平均后开平方根。<b>不做最近邻搜索</b> —— 由调用方保证 <code style="color:#22d3bf">a[i]</code> 与 <code style="color:#22d3bf">b[i]</code> 是同一点的对应(经配准变换的 <code style="color:#22d3bf">src @ R.T + t</code> 与对应的 <code style="color:#22d3bf">dst</code> 点列、合成数据的 GT 对应等)。</p>
-<p>参数与验证：<code style="color:#22d3bf">a.shape != b.shape</code> 时为 <code style="color:#22d3bf">ValueError</code>。除此之外没有检查：两个空的 <code style="color:#22d3bf">(0, 3)</code> 因 <code style="color:#22d3bf">mean</code> 为空而返回 NaN(带警告)，不是 <code style="color:#22d3bf">(N, 3)</code> 时只要是能以 <code style="color:#22d3bf">axis=1</code> 求和的形状也会返回值。请传入 3 列的点云。</p>
+<p>参数与验证：<code style="color:#22d3bf">a</code> 和 <code style="color:#22d3bf">b</code> 必须是非空且有限的 <code style="color:#22d3bf">(N, 3)</code> 点云；形状不匹配会引发 <code style="color:#22d3bf">ValueError</code>。非有限值和空数组不会产生 NaN。</p>
 <p>返回值：Python <code style="color:#22d3bf">float</code>，单位为坐标的单位，<code style="color:#22d3bf">[0, inf)</code>。相同则为 0。</p>
 <p>注意：用于对应错位(index 被重新排列)的点云时，即使位姿正确也会得到很大的值。对应未知时用 <code style="color:#22d3bf">chamfer_distance</code> / <code style="color:#22d3bf">fscore</code>，要把位姿本身与 GT 比较时用 <code style="color:#22d3bf">pose_error</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>

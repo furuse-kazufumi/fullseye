@@ -6,6 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Mittelt das Periodogramm eines Höhenfelds (H, W) auf einem Gitter radial: <code style="color:#22d3bf">{&quot;f&quot;, &quot;power&quot;, &quot;count&quot;}</code> (f in Perioden/m).</p>
 <p>Es ist der Mittelwert, nicht das Integral über den Ring (Integrieren würde einmal mit f multiplizieren und die Steigung ändern). DC wird ausgeschlossen.</p>
+<p>Nichtendliche Felder werden mit <code style="color:#22d3bf">ValueError</code> abgewiesen, damit ein fehlerhaftes Sample nicht jedes Leistungsbin verunreinigt.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

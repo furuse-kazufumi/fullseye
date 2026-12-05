@@ -139,6 +139,7 @@ def emit(name: str, wd: Path) -> dict:
     reference by construction.
     """
     op = algo.ALGO_BY_NAME[name]             # KeyError (fail-closed) for unknown ops
+    name = op.name                            # legacy names emit canonical artifact names
     wd = Path(wd)
     wd.mkdir(parents=True, exist_ok=True)
     py_path = wd / f"gen_{name}.py"

@@ -10,13 +10,13 @@
 <p>vol : array_like, shape (D, H, W)</p>
 <p>입력 볼륨(float64로 강제 변환; NaN/Inf는 거부).</p>
 <p>factor : int or (fz, fy, fx)</p>
-<p>축마다의 블록 크기, 각각 <code style="color:#22d3bf">&gt;= 1</code>. 출력 형상은</p>
+<p>축마다의 블록 크기이며, 각각 유한한 정수값 실수 <code style="color:#22d3bf">&gt;= 1</code>이다. 출력 형상은</p>
 <p><code style="color:#22d3bf">(D//fz, H//fy, W//fx)</code>; 완전한 factor를 채우지 못하는</p>
 <p>끝부분의 불완전 블록은 버린다(결정적, 가장자리 편향 없음).</p>
 <p>mode : {&#x27;mean&#x27;, &#x27;max&#x27;, &#x27;stride&#x27;}</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;mean&#x27;</code> — 평균 풀링. 서브샘플링 전에 대역을 제한한다( 안티에일리어싱 선택); 그레이 CT / MRI에 알맞은 기본값.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;max&#x27;</code>  — 최대 풀링. 평균하면 씻겨 나갈 가늘고 밝은 구조(뼈, 혈관, 결함 복셀)를 보존한다.</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;stride&#x27;</code> — 단순 서브샘플 <code style="color:#22d3bf">vol[::fz, ::fy, ::fx]</code>(가장 빠르지만, 에일리어싱이 생긴다 — 사전 필터 없음).</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&#x27;stride&#x27;</code> — 완전한 블록만 단순 서브샘플한다(가장 빠르지만 에일리어싱이 생긴다 — 사전 필터 없음).</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>ndarray, shape (D//fz, H//fy, W//fx), float64</p>
 <p>다운샘플된 볼륨. 간격도 같은 factor로 스케일된다: 입력</p>

@@ -212,8 +212,8 @@ def anomaly_region_overlap(predicted, masks, min_overlap=0.5):
     (fraction of regions touched by at least one predicted pixel), ``fpr`` (predicted good
     pixels / good pixels), ``n_regions``, ``min_overlap``.
 
-    Raises ``ValueError`` on empty / mismatched / non-binary input, no ground-truth region, or
-    ``min_overlap`` outside (0, 1].
+    Raises ``ValueError`` on empty / mismatched / non-binary input, no ground-truth region,
+    no good pixel, or ``min_overlap`` outside (0, 1].
     """
     op = "anomaly_region_overlap"
     pr = np.stack([np.asarray(x) for x in predicted]) if isinstance(predicted, (list, tuple)) \
@@ -235,9 +235,11 @@ def anomaly_region_overlap(predicted, masks, min_overlap=0.5):
     hit = np.bincount(labs[pr], minlength=nreg + 1)[1:]
     ov = hit / areas
     nneg = int((~mk).sum())
+    if nneg == 0:
+        raise ValueError("%s: the masks contain no good pixel for an FPR denominator" % op)
     return {"overlap": ov, "pro": float(ov.mean()), "detected_fraction": float((ov >= mo).mean()),
             "hit_any": float((hit > 0).mean()),
-            "fpr": float((pr & ~mk).sum() / nneg) if nneg else 0.0,
+            "fpr": float((pr & ~mk).sum() / nneg),
             "n_regions": int(nreg), "min_overlap": mo}
 
 

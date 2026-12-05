@@ -1512,9 +1512,56 @@ fs_status_t access_item(const ResultPayload *result, size_t index, fs_value_kind
     return FS_OK;
 }
 
+bool valid_utf8(const char *text, size_t bytes) noexcept {
+    const auto *p = reinterpret_cast<const unsigned char *>(text);
+    for (size_t i = 0; i < bytes;) {
+        const unsigned char lead = p[i];
+        if (lead <= 0x7fu) {
+            ++i;
+            continue;
+        }
+        size_t width = 0u;
+        uint32_t codepoint = 0u;
+        uint32_t minimum = 0u;
+        if (lead >= 0xc2u && lead <= 0xdfu) {
+            width = 2u;
+            codepoint = lead & 0x1fu;
+            minimum = 0x80u;
+        } else if (lead >= 0xe0u && lead <= 0xefu) {
+            width = 3u;
+            codepoint = lead & 0x0fu;
+            minimum = 0x800u;
+        } else if (lead >= 0xf0u && lead <= 0xf4u) {
+            width = 4u;
+            codepoint = lead & 0x07u;
+            minimum = 0x10000u;
+        } else {
+            return false;
+        }
+        if (width > bytes - i) {
+            return false;
+        }
+        for (size_t j = 1u; j < width; ++j) {
+            if ((p[i + j] & 0xc0u) != 0x80u) {
+                return false;
+            }
+            codepoint = (codepoint << 6u) | (p[i + j] & 0x3fu);
+        }
+        if (codepoint < minimum || codepoint > 0x10ffffu
+            || (codepoint >= 0xd800u && codepoint <= 0xdfffu)) {
+            return false;
+        }
+        i += width;
+    }
+    return true;
+}
+
 bool copy_text_span(const char *text, size_t bytes, bool optional, std::string *out) {
     if (text == nullptr) {
         return optional && bytes == 0u;
+    }
+    if (!valid_utf8(text, bytes)) {
+        return false;
     }
     out->assign(text, bytes);
     return true;
@@ -1845,7 +1892,7 @@ FS_API fs_status_t FS_CALL fs_find_ops_json_n(fs_runtime_t *runtime, const char 
     try {
         std::string query;
         if (!copy_text_span(query_json, query_json_bytes, true, &query)) {
-            set_error(runtime, "query_json is NULL with a non-zero byte length");
+            set_error(runtime, "query_json is NULL with a non-zero byte length or a text span is not valid UTF-8");
             return FS_E_INVALID_ARG;
         }
         RuntimeCall call(runtime);
@@ -1998,7 +2045,7 @@ FS_API fs_status_t FS_CALL fs_call_id_n(fs_runtime_t *runtime, const char *op_id
         std::string params;
         if (!copy_text_span(op_id, op_id_bytes, false, &op)
             || !copy_text_span(params_json, params_json_bytes, true, &params)) {
-            set_error(runtime, "a string pointer is NULL with a non-zero byte length");
+            set_error(runtime, "a string pointer is NULL with a non-zero byte length or a text span is not valid UTF-8");
             return FS_E_INVALID_ARG;
         }
         RuntimeCall call(runtime);

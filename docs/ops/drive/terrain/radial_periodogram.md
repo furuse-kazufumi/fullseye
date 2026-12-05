@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [poc_world_terrain]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # radial_periodogram — DRIVE `terrain` op
@@ -22,6 +22,8 @@ version: 1.2.1  # fullseye lib version this note was generated for
 格子上の高さ場 (H, W) の周期図を動径方向に平均する: ``{"f", "power", "count"}``(f は周期/m)。
 
 平均であって環の積分ではない(積分すると f を 1 つ掛けた傾きになる)。DC は除く。
+NaN/±inf を含む場は ``ValueError`` で拒否する(fail-closed)。Non-finite fields are
+rejected with ``ValueError`` so one bad sample cannot contaminate every power bin.
 
 ## 参考(サンプルデータ・文献)
 

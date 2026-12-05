@@ -9,7 +9,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">xyz</code>: 最後の軸が 3 の任意の形。<code style="color:#22d3bf">rgb_to_xyz</code> の出力と同じ、Y = 1 が白の尺度。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">white</code>: 白色点 <code style="color:#22d3bf">(Xn, Yn, Zn)</code> の 3 つの正の数。既定 <code style="color:#22d3bf">D65_WHITE</code> = <code style="color:#22d3bf">(0.95047, 1.0, 1.08883)</code>。別の光源(D50 など)で撮った XYZ ならここを変える。</p>
 <p style="margin:2px 0 2px 12px">• 返り値: 入力と同じ形の float64。<code style="color:#22d3bf">L</code> は白で 100、黒で 0。<code style="color:#22d3bf">a</code>/<code style="color:#22d3bf">b</code> は符号つき。</p>
-<p style="margin:2px 0 2px 12px">• 失敗(<code style="color:#22d3bf">MetricContractError</code>): 最後の軸が 3 でない / <code style="color:#22d3bf">white</code> が 3 要素でない、または 0 以下を含む。XYZ の値域は検査しない(負や 1 超もそのまま計算する)。</p>
+<p style="margin:2px 0 2px 12px">• 失敗(<code style="color:#22d3bf">MetricContractError</code>): 最後の軸が 3 でない / <code style="color:#22d3bf">white</code> が 3 要素でない、白色点または XYZ が非有限 / 0 以下の白色点。XYZ の値域は検査しない(負や 1 超もそのまま計算する)。</p>
 <p><code style="color:#22d3bf">delta_e_76</code> / <code style="color:#22d3bf">delta_e_2000</code> はこの Lab を入力にする。</p>
 <p>空の入力(<code style="color:#22d3bf">xyz</code> が 0 要素)は ValueError。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>

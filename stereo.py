@@ -36,6 +36,21 @@ def _shift_right_cols(R: np.ndarray, d: int) -> np.ndarray:
     return Rd
 
 
+def _prepare_pair(left, right, op):
+    """Validate a stereo pair and return finite working images plus the bad mask."""
+    L = np.asarray(left, np.float64)
+    R = np.asarray(right, np.float64)
+    if L.shape != R.shape or L.ndim != 2:
+        raise ValueError("%s: left/right must be equal-shape 2-D arrays" % op)
+    bad = ~(np.isfinite(L) & np.isfinite(R))
+    if not np.isfinite(L).any() or not np.isfinite(R).any():
+        raise ValueError("%s: an image has no finite pixel (all NaN/inf)" % op)
+    if bad.any():
+        L = np.where(np.isfinite(L), L, L[np.isfinite(L)].mean())
+        R = np.where(np.isfinite(R), R, R[np.isfinite(R)].mean())
+    return L, R, bad
+
+
 def _cost_volume(L: np.ndarray, R: np.ndarray, max_disp: int, block: int,
                  method: str) -> np.ndarray:
     """Per-disparity matching cost volume ``vol[d, y, x]`` (lower = better).
@@ -83,20 +98,21 @@ def disparity_map(left, right, max_disp: int = 16, block: int = 7,
                   left-right consistency check — see :func:`lr_consistency`).
 
     Returns the per-pixel disparity (float, 0..max_disp). Border columns that
-    never have full overlap are left at their best in-range match.
+    never have full overlap are left at their best in-range match. Non-finite
+    input pixels are filled only while matching and are returned as ``NaN``.
     """
-    L = np.asarray(left, np.float64)
-    R = np.asarray(right, np.float64)
-    if L.shape != R.shape or L.ndim != 2:
-        raise ValueError("left/right must be equal-shape 2-D arrays")
+    L, R, bad = _prepare_pair(left, right, "disparity_map")
     if reference == "right":
         # right-referenced disparity via the standard mirror identity:
         # flip both, swap roles, run the left matcher, flip the result back.
-        d = disparity_map(R[:, ::-1], L[:, ::-1], max_disp, block, method, "left")
-        return d[:, ::-1]
-    if reference != "left":
+        d = _cost_volume(R[:, ::-1], L[:, ::-1], max_disp, block, method).argmin(0)
+        d = d[:, ::-1].astype(np.float64)
+    elif reference == "left":
+        d = _cost_volume(L, R, max_disp, block, method).argmin(0).astype(np.float64)
+    else:
         raise ValueError("reference must be 'left' or 'right', got %r" % reference)
-    return _cost_volume(L, R, max_disp, block, method).argmin(0).astype(np.float64)
+    d[bad] = np.nan
+    return d
 
 
 def disparity_subpixel(left, right, max_disp: int = 16, block: int = 7,
@@ -108,10 +124,7 @@ def disparity_subpixel(left, right, max_disp: int = 16, block: int = 7,
     ~5.4 instead of snapping to the integer 5. 'ssd'/'ncc' give a smoother cost
     curve than 'sad' and refine more accurately. Pixels whose winner sits at the
     search-range border keep their integer disparity."""
-    L = np.asarray(left, np.float64)
-    R = np.asarray(right, np.float64)
-    if L.shape != R.shape or L.ndim != 2:
-        raise ValueError("left/right must be equal-shape 2-D arrays")
+    L, R, bad = _prepare_pair(left, right, "disparity_subpixel")
     vol = _cost_volume(L, R, max_disp, block, method)
     D = vol.shape[0]
     d = vol.argmin(0)
@@ -131,7 +144,9 @@ def disparity_subpixel(left, right, max_disp: int = 16, block: int = 7,
     np.divide(0.5 * (cm - cp), denom, out=offset, where=ok)
     offset = np.clip(offset, -0.5, 0.5)
     interior = (d > 0) & (d < D - 1)
-    return d.astype(np.float64) + np.where(interior, offset, 0.0)
+    out = d.astype(np.float64) + np.where(interior, offset, 0.0)
+    out[bad] = np.nan
+    return out
 
 
 def lr_consistency(disp_left, disp_right, max_diff: float = 1.0):
@@ -270,10 +285,7 @@ def disparity_census(left, right, max_disp: int = 16, window: int = 5) -> np.nda
     codes (intensity *orderings*) instead of raw intensities, so a global gain /
     exposure difference between the two views no longer biases the match. Returns
     the per-pixel disparity (float, 0..max_disp), left-referenced."""
-    L = np.asarray(left, np.float64)
-    R = np.asarray(right, np.float64)
-    if L.shape != R.shape or L.ndim != 2:
-        raise ValueError("left/right must be equal-shape 2-D arrays")
+    L, R, bad = _prepare_pair(left, right, "disparity_census")
     Lc = census_transform(L, window)
     Rc = census_transform(R, window)
     D = int(max_disp)
@@ -285,6 +297,7 @@ def disparity_census(left, right, max_disp: int = 16, window: int = 5) -> np.nda
         better = cost < best_cost
         best_cost[better] = cost[better]
         best_disp[better] = d
+    best_disp[bad] = np.nan
     return best_disp
 
 
@@ -485,10 +498,7 @@ def disparity_confidence(left, right, max_disp: int = 16, block: int = 7,
     gives ``conf -> 1``; a flat or repetitive cost curve, where a rival disparity is
     almost as good (textureless region, the disparity is untrustworthy), gives
     ``conf -> 0``. Use it to gate depth before building a cloud. Returns (H, W)."""
-    L = np.asarray(left, np.float64)
-    R = np.asarray(right, np.float64)
-    if L.shape != R.shape or L.ndim != 2:
-        raise ValueError("left/right must be equal-shape 2-D arrays")
+    L, R, bad = _prepare_pair(left, right, "disparity_confidence")
     vol = _cost_volume(L, R, int(max_disp), int(block), method)
     D = vol.shape[0]
     d1 = vol.argmin(0)
@@ -500,4 +510,6 @@ def disparity_confidence(left, right, max_disp: int = 16, block: int = 7,
     # where no rival basin exists outside the +/-1 window (e.g. max_disp <= 2), the
     # match has no competitor -> it is unambiguous, so confidence is high, not 0.
     conf = np.where(np.isfinite(c2), 1.0 - (c1 + eps) / (c2 + eps), 1.0)
-    return np.clip(conf, 0.0, 1.0)
+    conf = np.clip(conf, 0.0, 1.0)
+    conf[bad] = 0.0
+    return conf

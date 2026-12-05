@@ -44,6 +44,7 @@ import studio_display
 import studio_layout
 import studio_project
 import studio_settings
+from defs_io import atomic_write
 
 
 # --------------------------------------------------------------------------- #
@@ -285,21 +286,10 @@ def _log_line(msg):
 def _atomic_write_text(path, text):
     """Write *text* to *path* atomically: temp file in the SAME directory, fsync,
     then ``os.replace`` — a crash / full disk mid-write leaves the old file intact."""
-    import tempfile
-    d = os.path.dirname(os.path.abspath(path)) or "."
-    fd, tmp = tempfile.mkstemp(prefix=".fs-pipe-", suffix=".tmp", dir=d)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, path)
-    except Exception:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    def write(temporary):
+        with open(temporary, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+    atomic_write(path, write, suffix=".tmp")
 
 
 def _figures_tab(QtWidgets, QtCore, QtGui):
@@ -344,7 +334,8 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
             parent, "Save", os.path.basename(src), filt)
         if dst:
             try:
-                shutil.copyfile(src, dst)
+                atomic_write(dst, lambda temporary: shutil.copyfile(src, temporary),
+                             suffix=os.path.splitext(dst)[1] or ".tmp")
             except OSError:
                 pass
 
@@ -5559,10 +5550,12 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
             if not path:
                 return
             try:
-                if self._data is not None and np.asarray(self._data).ndim in (2, 3):
-                    imgio.save(path, self._data)
-                else:
-                    pm.save(path)
+                def write(temporary):
+                    if self._data is not None and np.asarray(self._data).ndim in (2, 3):
+                        imgio.save(temporary, self._data)
+                    elif not pm.save(temporary):
+                        raise OSError("image encoder refused the temporary output")
+                atomic_write(path, write, suffix=os.path.splitext(path)[1] or ".tmp")
             except Exception as e:
                 ERROR_HOOK(self, "Could not save image", "%s\n\n%s" % (path, e))
 
@@ -5946,8 +5939,11 @@ def _viewer3d_class(QtWidgets, QtGui, QtCore):
             if not path:
                 return
             try:
-                if not self.grab().save(path):
-                    raise OSError("could not write %s" % path)
+                pixmap = self.grab()
+                def write(temporary):
+                    if not pixmap.save(temporary):
+                        raise OSError("could not write %s" % path)
+                atomic_write(path, write, suffix=os.path.splitext(path)[1] or ".tmp")
             except Exception as e:
                 ERROR_HOOK(self, "Could not save screenshot", "%s\n\n%s" % (path, e))
 
@@ -10030,7 +10026,9 @@ def build_window(model=None, start_mode="pipeline"):
             dialog.accept()
         query.textChanged.connect(refill); found.itemActivated.connect(reveal)
         query.returnPressed.connect(lambda: reveal(found.currentItem()))
-        refill(); dialog.resize(380, 300); query.setFocus(); dialog.show()
+        win._localize(dialog)
+        win._panel_search_refill = refill
+        refill(); dialog.setWindowTitle(tr("Find panel")); dialog.resize(380, 300); query.setFocus(); dialog.show()
         win._panel_search_dialog = dialog
         return dialog
 
@@ -10804,6 +10802,7 @@ def build_window(model=None, start_mode="pipeline"):
         """Retire a worker on the GUI thread, never from QThread.finished's emitter."""
         run_ctl.threads.pop(gen, None)
         run_stop_events.pop(gen, None)
+        update_actions()
 
     def _worker_done(gen, stopped):
         thread_worker = run_ctl.threads.get(gen)
@@ -10961,7 +10960,22 @@ def build_window(model=None, start_mode="pipeline"):
         for widget in (run_banner, run_show, run_current):
             widget.hide()
         thread.start()
+        update_actions()
         return gen
+
+    def _start_run_if_idle():
+        """Start one GUI run, refusing a second one while a worker is active.
+
+        UI の開始入口は実行中の重複を断る / GUI entry points fail closed while a
+        worker is active; the lower-level helper remains available for generation tests.
+        """
+        if run_ctl.running:
+            message = tr("A program is running: stop it first (Ctrl+F2)")
+            run_status.setText(message)
+            run_ctl.status_history.append(message)
+            flash(message)
+            return None
+        return start_run_async()
 
     def request_stop():
         gen = run_ctl.latest_generation
@@ -10982,7 +10996,7 @@ def build_window(model=None, start_mode="pipeline"):
     run_ctl.request_stop = request_stop
     run_stop.clicked.connect(request_stop)
     run_show.clicked.connect(show_completed_result)
-    run_current.clicked.connect(start_run_async)
+    run_current.clicked.connect(_start_run_if_idle)
     def quiesce_run_workers(timeout_ms=5000):
         """全 worker の停止を要求し、上限付きで待って GUI 側から退役する。
 
@@ -11061,11 +11075,16 @@ def build_window(model=None, start_mode="pipeline"):
 
         @QtCore.Slot()
         def run(self):
-            result = studio_batch.run_batch(
-                self.plan, lambda path: _run_batch_value(self.snapshot, path),
-                should_stop=self.stop_event.is_set,
-                on_progress=lambda i, n, path, status: self.progress.emit(
-                    self.generation, i, n, os.path.basename(str(path)), status))
+            try:
+                result = studio_batch.run_batch(
+                    self.plan, lambda path: _run_batch_value(self.snapshot, path),
+                    should_stop=self.stop_event.is_set,
+                    on_progress=lambda i, n, path, status: self.progress.emit(
+                        self.generation, i, n, os.path.basename(str(path)), status))
+            except BaseException as exc:               # noqa: BLE001 - worker boundary
+                result = studio_batch.BatchResult(
+                    0, [(self.plan.out_dir, "%s: %s" % (type(exc).__name__, exc))],
+                    False, {}, {}, {}, None)
             self.complete.emit(self.generation, result)
 
     class _BatchBridge(QtCore.QObject):
@@ -11088,6 +11107,13 @@ def build_window(model=None, start_mode="pipeline"):
             win._run_outcome = "stopped" if result.stopped else ("failed" if result.failed else "done")   # D99
             run_progress.hide(); run_stop.hide(); run_stop.setEnabled(False)
             win._last_batch_result = result
+            fields = getattr(win, "_batch_dialog_fields", {})
+            execute = fields.get("execute") if isinstance(fields, dict) else None
+            if execute is not None:
+                try:
+                    execute.setEnabled(True)
+                except RuntimeError:
+                    pass
             skipped = sum(status_name == "skipped" for status_name in result.statuses.values())
             successful = result.done
             text = tr("%d images: %d succeeded / %d failed / %d skipped, summary.csv") % (
@@ -11878,7 +11904,9 @@ def build_window(model=None, start_mode="pipeline"):
         _enable(has_sel and i < n - 1, act_down, b_dn)
         _enable(has_res, act_save_res, b_save, act_3d, b_3d)
         _enable(n > 0, act_export, b_export, act_save_pipe, b_savep, act_clear)
-        _enable(n > 0, act_step, b_step, act_runall, b_runall)
+        _enable(n > 0, act_step)
+        _enable(n > 0 and not run_ctl.running, act_runall, b_runall)
+        _enable(not run_ctl.running, run_current)
 
     def sync_stage_ui():
         """Sync the knob sliders / stage description / action states to the current
@@ -12573,7 +12601,8 @@ def build_window(model=None, start_mode="pipeline"):
         if not path:
             return
         try:
-            imgio.save(path, arr)                 # permission / bad extension / full disk
+            atomic_write(path, lambda temporary: imgio.save(temporary, arr),
+                         suffix=os.path.splitext(path)[1] or ".tmp")
         except Exception as e:
             report_error("Could not save %s" % what, "%s\n\n%s" % (path, e)); return
         # Ctrl+S saves a PNG of the RESULT; the dirty '*' tracks the PIPELINE. If the
@@ -12649,8 +12678,13 @@ def build_window(model=None, start_mode="pipeline"):
                                                         "PNG (*.png);;All files (*)")
         if not path:
             return
-        if not pm.save(path):
-            report_error("Could not save graphics window", path); return
+        try:
+            def write(temporary):
+                if not pm.save(temporary):
+                    raise OSError("image encoder refused the temporary output")
+            atomic_write(path, write, suffix=os.path.splitext(path)[1] or ".tmp")
+        except Exception as exc:
+            report_error("Could not save graphics window", exc); return
         flash(tr("saved %s") % os.path.basename(path))
     win._save_secondary_view = _save_secondary_view
 
@@ -12689,8 +12723,10 @@ def build_window(model=None, start_mode="pipeline"):
             if not path:
                 return
             try:
-                with open(path, "w", encoding="utf-8") as fh:
-                    fh.write(_script())
+                def write(temporary):
+                    with open(temporary, "w", encoding="utf-8", newline="") as handle:
+                        handle.write(_script())
+                atomic_write(path, write, suffix=".py")
             except Exception as e:
                 report_error("Could not save Python", "%s\n\n%s" % (path, e)); return
             flash("saved " + os.path.basename(path))
@@ -14627,6 +14663,9 @@ def build_window(model=None, start_mode="pipeline"):
                  "or select one and press +)"))
 
     def _do_run_all_async():
+        if run_ctl.running:
+            _start_run_if_idle()
+            return None
         _forget_reported_failure()
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:
@@ -14641,7 +14680,7 @@ def build_window(model=None, start_mode="pipeline"):
             _say_pipeline_is_empty()                    # L10
             return
         stage_list.setCurrentRow(len(model.stages) - 1)
-        start_run_async()
+        return _start_run_if_idle()
 
     def _flash_run_validity():
         """Status bar after a run: 'ran' and 'valid' are two facts. Reports only; never fixes."""
@@ -15490,9 +15529,18 @@ def build_window(model=None, start_mode="pipeline"):
     def _cur_help_lang():
         return _help_lang["code"] or getattr(win, "_lang", "en")
 
+    def _help_title():
+        return "%s — Fullseye Studio" % tr("Operator help")
+
+    def _localize_help():
+        """Register the lazy help dialog before showing it / 遅延生成したヘルプ窓を表示前に登録する。"""
+        win._localize(help_dialog)
+
     def show_op_help(name, dim="2d"):
         if not name:
             return
+        _localize_help()
+        help_dialog.setWindowTitle(_help_title())
         _lang = _cur_help_lang()
         _help_cur.update(kind="op", name=name, dim=dim)
         bar = help_lang_bar(name, dim, _lang, "op")
@@ -15517,6 +15565,8 @@ def build_window(model=None, start_mode="pipeline"):
 
     def show_guide_page(stem):
         """族ガイド / 背景知識ガイドを開く(言語の切替リンクつき)。"""
+        _localize_help()
+        help_dialog.setWindowTitle(_help_title())
         lang = _cur_help_lang()
         base = _help_root()
         for fn in ("guide_%s.%s.html" % (stem, lang), "guide_%s.html" % stem):
@@ -18577,12 +18627,34 @@ def build_window(model=None, start_mode="pipeline"):
             _pm = getattr(win, "_pymode", None)
             if _pm is not None:                              # ★2026-11-13 Python のモードの欄・入口も今の言語へ
                 _pm.retranslate()
+            try:
+                if help_dialog.isVisible():                  # 開いたページはその場で本文も作り直す
+                    help_dialog.setWindowTitle(_help_title())
+                    if _help_cur["kind"] == "guide":
+                        show_guide_page(_help_cur["name"])
+                    elif _help_cur["name"]:
+                        show_op_help(_help_cur["name"], _help_cur["dim"])
+            except RuntimeError:                             # ヘルプ窓の破棄中
+                pass
             _ask = getattr(win, "_ask_dlg", None)
             if _ask is not None:                             # 「AI に聞く」の窓(開いた事があれば): 文と相談文の言語
                 try:
                     _ask.retranslate()
                 except RuntimeError:                         # 閉じて消えていた
                     win._ask_dlg = None
+            _find = getattr(win, "_panel_search_dialog", None)
+            if _find is not None:
+                try:
+                    if _find.isVisible():                    # 開いた検索窓だけを、今の検索語で再構築
+                        _find.setWindowTitle(tr("Find panel"))
+                        _refill = getattr(win, "_panel_search_refill", None)
+                        _query = _find.findChild(QtWidgets.QLineEdit)
+                        if _query is not None:               # 入力欄の案内文も今の言語へ
+                            _query.setPlaceholderText(tr("Type a panel name…"))
+                        if _refill is not None:
+                            _refill(_query.text() if _query is not None else "")
+                except RuntimeError:                         # 閉じた窓は次に開く時に作り直す
+                    win._panel_search_dialog = None
         except Exception as exc:                             # noqa: BLE001 -- 表示の再構築が窓を壊さない
             _log_soft_failure("could not rebuild translated texts after a language switch", exc)
 
@@ -18773,6 +18845,13 @@ def build_window(model=None, start_mode="pipeline"):
                 saved = json.loads(saved) if saved else {}
             except (TypeError, ValueError):
                 saved = {}
+            if not isinstance(saved, dict):
+                _log_soft_failure("ignored invalid saved CSV column mapping",
+                                  ValueError("expected an object, got %s" % type(saved).__name__))
+                saved = {}
+            else:
+                saved = {key: value for key, value in saved.items()
+                         if isinstance(key, str) and isinstance(value, str)}
             st["csv"] = {"path": os.path.abspath(path), "name": os.path.basename(path),
                          "table": table, "signature": signature, "input": input_name}
             source = st["sources"].get(input_name)
@@ -19121,6 +19200,7 @@ def build_window(model=None, start_mode="pipeline"):
             win._layout_state = studio_layout.from_json(str(_saved_work_layout))
             _restore_work_layout = True
     except (TypeError, ValueError) as exc:
+        win._layout_state = studio_panels.initial_state()
         _log_soft_failure("could not restore work-mode layout", exc)
     try:                                     # restore the user's remembered geometry + layout
         if studio_panels.persist_enabled():
@@ -19308,6 +19388,25 @@ Runs the GUI. On a machine without a display set QT_QPA_PLATFORM=offscreen
 """
 
 
+def _install_qt_message_handler(QtCore):
+    """Make the missing-font Qt warning useful and quiet / Qt のフォント警告を一行に整える。"""
+    state = {"missing_fonts": False}
+
+    def _handler(_mode, _context, message):
+        text = str(message)
+        if "QFontDatabase: Cannot find font directory" in text:
+            if not state["missing_fonts"]:
+                sys.stderr.write("fullseye-studio: Qt font files are unavailable; using system fonts and continuing.\n")
+                state["missing_fonts"] = True
+            return
+        if state["missing_fonts"] and text.strip() == "Note that Qt no longer ships fonts.":
+            return
+        sys.stderr.write(text + "\n")
+
+    QtCore.qInstallMessageHandler(_handler)
+    return _handler
+
+
 def main(argv=None) -> int:
     # ★2026-09-20(GenSpark 第 43 報 N154): `fullseye-studio --help` が表示の無い Linux で SIGABRT。QApplication
     #   を作る前に --help / --version を答え、表示が無ければ Qt を起こさず 1 文で止まる(abort は説明にならない)。
@@ -19390,6 +19489,8 @@ def main(argv=None) -> int:
     sys.excepthook = _hook
 
     try:
+        from PySide6 import QtCore
+        _install_qt_message_handler(QtCore)
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
         win, _ = build_window(start_mode="auto")   # 初回は設定に従う / honour the saved first-launch mode
         win.show()

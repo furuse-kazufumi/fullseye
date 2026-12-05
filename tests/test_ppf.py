@@ -114,3 +114,17 @@ def test_ppf_model_uses_sorted_array_buckets_without_pair_loss():
 def test_surface_match_rejects_too_small():
     with pytest.raises(ValueError):
         ppf.ppf_model(np.zeros((3, 3)))
+
+
+def test_ppf_model_rejects_nonfinite_inputs_and_parameters():
+    P, N = _ellipsoid(n=80, seed=12)
+    bad_points = P.copy(); bad_points[0, 2] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        ppf.ppf_model(bad_points, N)
+    bad_normals = N.copy(); bad_normals[0, 0] = np.inf
+    with pytest.raises(ValueError, match="finite"):
+        ppf.ppf_model(P, bad_normals)
+    with pytest.raises(ValueError, match="finite"):
+        ppf.ppf_model(P, N, dist_step=np.nan)
+    with pytest.raises(ValueError, match="integer"):
+        ppf.ppf_model(P, N, angle_bins=2.5)

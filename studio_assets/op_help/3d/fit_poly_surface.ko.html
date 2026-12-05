@@ -7,7 +7,7 @@
 <p>산포 (x,y,z) → z=f(x,y) 다항 최소제곱. 반환값 model(coef/powers/degree/rms/pv).</p>
 <p>기저 <code style="color:#22d3bf">{x^i·y^j : i + j &lt;= degree}</code>(항 수 <code style="color:#22d3bf">(degree+1)(degree+2)/2</code>. degree=1이면 3항의 평면, 2이면 6항의 2차 곡면)를 <code style="color:#22d3bf">lstsq</code>로 맞춘다. <code style="color:#22d3bf">x, y, z</code>는 요소 수가 같으면 형태는 상관없다(내부에서 ravel. 격자라면 <code style="color:#22d3bf">np.mgrid</code>의 출력을 그대로). 반환값 dict: <code style="color:#22d3bf">coef</code> (T,) 계수, <code style="color:#22d3bf">powers</code>는 각 계수의 <code style="color:#22d3bf">(i, j)</code>(항 <code style="color:#22d3bf">x**i * y**j</code>), <code style="color:#22d3bf">degree</code>, <code style="color:#22d3bf">rms</code>는 잔차 RMS, <code style="color:#22d3bf">pv</code>는 잔차의 peak-to-valley(max − min). 단위는 z.</p>
 <p style="margin:2px 0 2px 12px">• 점 수가 항 수보다 적으면 최소 노름 해가 조용히 반환된다. x, y의 자릿수가 크면 고차에서 조건이 나빠진다</p>
-<p>(좌표를 중심화, 정규화한 뒤에). NaN 검증은 없다.</p>
+<p>(좌표를 중심화, 정규화한 뒤에). <code style="color:#22d3bf">x, y, z</code>는 유한해야 한다.</p>
 <p>후단: <code style="color:#22d3bf">eval_poly_surface(model, x, y)</code>로 임의 점을 평가. 격자의 높이장이라면 <code style="color:#22d3bf">surface_form_error</code> / <code style="color:#22d3bf">background_flatten</code>이 이것을 내부에서 호출한다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — 행렬 분해가 느린 이유 — BLAS 스레드·캐시·메모리 배치</p>

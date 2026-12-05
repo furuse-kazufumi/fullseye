@@ -517,7 +517,27 @@ class TaskStore:
         self.feedback_cap = cap
         self._items: OrderedDict[str, TaskRecord] = OrderedDict()
         self._attempts: dict[tuple[str, int], int] = {}        # 追い出さない(正本)
+        self._pending_truth_keys: set[tuple[str, int]] = set()  # 生成中の真値も上限の枠を予約する
         self._lock = threading.RLock()
+
+    def checkpoint(self) -> dict:
+        """Capture in-memory task state for an atomic caller / 呼び出しを原子的に戻すため保存する。"""
+        with self._lock:
+            return {
+                "items": OrderedDict((key, (rec, rec.attempts)) for key, rec in self._items.items()),
+                "attempts": self._attempts.copy(),
+                "pending": self._pending_truth_keys.copy(),
+            }
+
+    def restore(self, checkpoint: dict) -> None:
+        """Restore a task checkpoint / タスクと試行回数をチェックポイントへ戻す。"""
+        with self._lock:
+            self._items = OrderedDict()
+            for key, (rec, attempts) in checkpoint["items"].items():
+                rec.attempts = attempts
+                self._items[key] = rec
+            self._attempts = checkpoint["attempts"].copy()
+            self._pending_truth_keys = checkpoint["pending"].copy()
 
     @property
     def scoring_version(self) -> str:
@@ -628,15 +648,31 @@ class TaskStore:
         with self._lock:
             return self._count((kind, int(seed)))
 
+    def ensure_audit_available(self) -> None:
+        """Preflight the audit destination / 監査記録の書き込み先を先に検査する。"""
+        if not self.audit_path:
+            return
+        try:
+            os.makedirs(os.path.dirname(self.audit_path) or ".", exist_ok=True)
+            with open(self.audit_path, "a", encoding="utf-8"):
+                pass
+        except OSError as exc:
+            raise TaskError("audit_store_unavailable",
+                            "監査記録を保存できない(%s)" % type(exc).__name__) from None
+
     def audit(self, record: dict[str, Any]) -> None:
         """詳しい採点の記録を監査ファイル(JSON Lines)にだけ書く。場所が無ければ書かない。"""
         if not self.audit_path:
             return
         line = json.dumps(record, ensure_ascii=False, sort_keys=True)
         with self._lock:
-            os.makedirs(os.path.dirname(self.audit_path) or ".", exist_ok=True)
-            with open(self.audit_path, "a", encoding="utf-8") as fh:
-                fh.write(line + "\n")
+            try:
+                os.makedirs(os.path.dirname(self.audit_path) or ".", exist_ok=True)
+                with open(self.audit_path, "a", encoding="utf-8") as fh:
+                    fh.write(line + "\n")
+            except OSError as exc:
+                raise TaskError("audit_store_unavailable",
+                                "監査記録を保存できない(%s)" % type(exc).__name__) from None
 
     def alternate(self, rec: "TaskRecord") -> "TaskRecord":
         """隠れた双子の課題: 同じ族・同じつまみで、真値の違う隠れた seed の課題(実行時の検査用)。
@@ -679,15 +715,24 @@ class TaskStore:
         tid = task_id_of(kind, seed, resolved, self._secret)
         key = (kind, int(seed))                     # 真値の鍵(params は真値を変えない)
         with self._lock:
-            if key is not None and key not in self._attempts and len(self._attempts) >= self.max_truth_keys:
+            if (key not in self._attempts and key not in self._pending_truth_keys
+                    and len(self._attempts) + len(self._pending_truth_keys) >= self.max_truth_keys):
                 raise TaskError("too_many_tasks", "このセッションで作れる真値の数(%d)を超えた" % self.max_truth_keys)
             rec = self._items.get(tid)
             if rec is not None and self.clock() - rec.created <= self.ttl_s:
                 self._items.move_to_end(tid)
                 rec.attempts = self._count(key)
                 return rec
-        arr, truth, resolved = generate(kind, seed, params, secret=self._secret)
+            if key not in self._attempts:
+                self._pending_truth_keys.add(key)
+        try:
+            arr, truth, resolved = generate(kind, seed, params, secret=self._secret)
+        except BaseException:
+            with self._lock:
+                self._pending_truth_keys.discard(key)
+            raise
         with self._lock:
+            self._pending_truth_keys.discard(key)
             self._attempts.setdefault(key, 0)
             rec = TaskRecord(tid, kind, int(seed), resolved, arr, truth, self.clock(), self._count(key))
             self._items[tid] = rec

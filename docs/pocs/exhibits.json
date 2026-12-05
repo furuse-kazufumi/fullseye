@@ -1,0 +1,22 @@
+{
+  "_": "正本。PoC の事例を登録する。added は追加日で、トップの新着タイルと一覧は新しい順に生成する。ViEW2026 の凍結名簿には戻さない。",
+  "schema": 1,
+  "langs": ["ja", "en"],
+  "title": {
+    "ja": "PoC の事例",
+    "en": "PoC Cases"
+  },
+  "description": {
+    "ja": "Fullseye の PoC の事例を、新しいものからまとめています。",
+    "en": "A collection of Fullseye PoC cases, shown newest first."
+  },
+  "intro": {
+    "ja": "トップページから直接たどれる PoC の事例です。ViEW2026 の発表ページは過去の展示として凍結し、こちらの台帳からは追加しません。",
+    "en": "These cases are reachable directly from the top page. The ViEW2026 presentation remains a frozen historical collection; new cases are not added there."
+  },
+  "empty": {
+    "ja": "まだ登録された PoC の事例はありません。新しい PoC はこの台帳に追加してください。",
+    "en": "No PoC cases are registered yet. Add a new case to this ledger."
+  },
+  "exhibits": []
+}

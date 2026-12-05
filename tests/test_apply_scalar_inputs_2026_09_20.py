@@ -39,11 +39,22 @@ def test_nested_numeric_lists_are_still_arrays():
 
 def test_dict_inputs_are_still_accepted_where_the_sort_is_a_dict():
     contour = fs.apply(np.random.default_rng(0).random((16, 16)) > 0.5, "gen_contour_region_xld", on_error="raise")
-    if not isinstance(contour, dict):
-        pytest.skip("contour op returned %s" % type(contour).__name__)
+    assert isinstance(contour, dict)
+    assert set(contour) == {"shape", "cs"}
+    assert isinstance(contour["shape"], tuple) and len(contour["shape"]) == 2
+    assert isinstance(contour["cs"], list)
+    assert len(contour["cs"]) > 0                                          # 空なら下の all は無条件に通る
+    assert all(isinstance(points, np.ndarray) and points.ndim == 2 and points.shape[1] == 2
+               for points in contour["cs"])
     rows = [r for r in fs.list_ops() if r["in_sort"] == "contour"]
     assert rows                                                            # contour を取る op は dict を受ける
-    fs.apply(contour, rows[0]["name"], on_error="raise")
+    out = fs.apply(contour, rows[0]["name"], on_error="raise")
+    assert isinstance(out, dict)
+    assert set(out) == {"shape", "cs"}
+    assert out["shape"] == contour["shape"]
+    assert len(out["cs"]) > 0
+    assert all(isinstance(points, np.ndarray) and points.ndim == 2 and points.shape[1] == 2
+               for points in out["cs"])
 
 
 def test_data_range_of_without_arrays_is_a_contract_error():

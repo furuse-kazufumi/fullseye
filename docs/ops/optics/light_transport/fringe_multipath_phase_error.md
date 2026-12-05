@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_interreflection_fringe_error]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # fringe_multipath_phase_error — OPTICS `light_transport` op
@@ -36,7 +36,7 @@ Returns a dict (a ``table``): ``phase`` (wrapped to ``(-π, π]``),
 and ``worst_case`` (``asin(min(r, 1))``, π where ``r >= 1``).
 
 **Raises** ``ValueError``: non-finite inputs, a negative amplitude or a
-zero direct amplitude, shapes that do not broadcast.
+zero direct amplitude/resultant, shapes that do not broadcast.
 
 ## ファミリ共通の入力契約(fail-closed)
 

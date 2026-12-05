@@ -2168,6 +2168,18 @@ def _nifti_units(spatial, temporal, op: str):
     return s_code, t_code
 
 
+def _nifti_float32(values, name: str, op: str) -> np.ndarray:
+    """Validate and round values to the NIfTI-1 header's float32 storage type."""
+    values = np.asarray(values, dtype=np.float64)
+    if not np.isfinite(values).all():
+        raise ValueError(f"{op}: {name} must contain only finite values")
+    with np.errstate(over="ignore", invalid="ignore"):
+        packed = values.astype(np.float32)
+    if not np.isfinite(packed).all():
+        raise ValueError(f"{op}: {name} contains values outside the NIfTI float32 range")
+    return packed
+
+
 def _rotation_quaternion(matrix, op: str):
     rotation = np.asarray(matrix, dtype=np.float64)
     if not np.allclose(rotation.T @ rotation, np.eye(3), rtol=0, atol=1e-5) or not np.isclose(np.linalg.det(rotation), 1.0, atol=1e-5):
@@ -2242,6 +2254,13 @@ def nifti_write(volume, *, meta, compressed):
     array = np.asarray(volume)
     if array.ndim not in (3, 4) or array.size == 0:
         raise ValueError(f"{op}: data must be a non-empty 3-D or 4-D array, got {array.shape!r}")
+    nifti_dim_max = np.iinfo(np.int16).max
+    for axis, dimension in enumerate(array.shape):
+        if dimension > nifti_dim_max:
+            raise ValueError(
+                f"{op}: dimension {axis}={dimension} exceeds the NIfTI-1 signed "
+                f"16-bit limit {nifti_dim_max}"
+            )
     native_dtype = array.dtype.newbyteorder("=")
     datatype_by_dtype = {dtype: code for code, dtype in _NIFTI_DTYPES.items()}
     if native_dtype not in datatype_by_dtype:
@@ -2255,18 +2274,22 @@ def nifti_write(volume, *, meta, compressed):
     dims = [array.ndim, *array.shape, *([1] * (7 - array.ndim))]
     struct.pack_into("<8h", header, 40, *dims)
     struct.pack_into("<2h", header, 70, datatype, native_dtype.itemsize * 8)
-    pixdim = [qfac, *zooms, time_step, 1.0, 1.0, 1.0]
-    struct.pack_into("<8f", header, 76, *pixdim)
+    pixdim = _nifti_float32([qfac, *zooms, time_step, 1.0, 1.0, 1.0], "pixdim", op)
+    qform_xyz = _nifti_float32(quat[1:], "qform quaternion", op)
+    translation = _nifti_float32(affine[:3, 3], "affine translation", op)
+    sform = [_nifti_float32(affine[row], "affine sform row %d" % row, op)
+             for row in range(3)]
+    struct.pack_into("<8f", header, 76, *pixdim.tolist())
     struct.pack_into("<3f", header, 108, 352.0, 1.0, 0.0)
     header[123] = unit_codes[0] | unit_codes[1]
     description = b"Fullseye in-memory NIfTI-1 writer"
     header[148:148 + len(description)] = description
     struct.pack_into("<2h", header, 252, 1, 1)
-    struct.pack_into("<3f", header, 256, *quat[1:])
-    struct.pack_into("<3f", header, 268, *affine[:3, 3])
-    struct.pack_into("<4f", header, 280, *affine[0])
-    struct.pack_into("<4f", header, 296, *affine[1])
-    struct.pack_into("<4f", header, 312, *affine[2])
+    struct.pack_into("<3f", header, 256, *qform_xyz.tolist())
+    struct.pack_into("<3f", header, 268, *translation.tolist())
+    struct.pack_into("<4f", header, 280, *sform[0].tolist())
+    struct.pack_into("<4f", header, 296, *sform[1].tolist())
+    struct.pack_into("<4f", header, 312, *sform[2].tolist())
     header[344:348] = b"n+1\0"
     stored = np.asarray(array, dtype=native_dtype.newbyteorder("<")).tobytes(order="F")
     payload = bytes(header) + stored

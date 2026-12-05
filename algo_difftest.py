@@ -355,7 +355,7 @@ def holdout_for(name: str, seed: int = 0) -> list[list[float]]:
             sb = [float(65 + rng.randint(0, alpha - 1)) for _ in range(nb)]
             cases.append([float(na)] + sa + sb)
         return cases
-    if name == "graph_components":
+    if name == "graph_component_count":
         # undirected graphs [n, m, (u,v,w)*m]; connectivity-only, so self-loops & multi-
         # edges are fine (integer weights, ignored). Mix of isolated / path / 2-component.
         cases = [
@@ -574,7 +574,7 @@ def holdout_for(name: str, seed: int = 0) -> list[list[float]]:
             [1.0, 1.0, 3.0, 0.0, 0.0, 200000.0, 0.0, 4.0, 6.0],  # coord out of range
         ]
         return cases
-    if name == "convex_hull":
+    if name == "convex_hull_2d":
         rng2 = random.Random(seed + 404)
         cases = [
             [4.0, 0, 0, 4, 0, 4, 4, 0, 4],                   # square (all 4 corners)
@@ -1032,7 +1032,7 @@ def py_oracle_error(op: algo.AlgoOp, holdout: list[list[float]], py_out: list) -
             ref = oracle_fn(tuple(arr[1:1 + na]), tuple(arr[1 + na:]))
             errs.append(_diff01(float(got), ref))
         return max(errs, default=0.0)
-    if name in ("graph_components", "graph_mst_weight", "graph_dijkstra"):
+    if name in ("graph_component_count", "graph_mst_weight", "graph_dijkstra"):
         # INDEPENDENT oracle: scipy.sparse.csgraph (a different implementation entirely).
         from scipy.sparse import csgraph as _csg
         from scipy.sparse import csr_matrix
@@ -1046,9 +1046,9 @@ def py_oracle_error(op: algo.AlgoOp, holdout: list[list[float]], py_out: list) -
                 w = float(arr[base + 3 * k + 2])
                 rows += [u, v]
                 cols += [v, u]
-                data += [1.0, 1.0] if name == "graph_components" else [w, w]
+                data += [1.0, 1.0] if name == "graph_component_count" else [w, w]
             mtx = csr_matrix((data, (rows, cols)), shape=(n, n)) if data else csr_matrix((n, n))
-            if name == "graph_components":
+            if name == "graph_component_count":
                 ncomp = _csg.connected_components(mtx, directed=False)[0]
                 errs.append(_diff01(float(got), float(ncomp)))
             elif name == "graph_mst_weight":
@@ -1165,7 +1165,7 @@ def py_oracle_error(op: algo.AlgoOp, holdout: list[list[float]], py_out: list) -
                     ref = 1.0 if _winding_number_inside(int(arr[0]), int(arr[1]), xs, ys) else 0.0
             errs.append(_diff01(float(got), ref))
         return max(errs, default=0.0)
-    if name == "convex_hull":
+    if name == "convex_hull_2d":
         # independent oracle: scipy.spatial.ConvexHull (qhull). Compare the SET of hull vertices
         # (order is enforced separately by the C-vs-Python bit check); a degenerate point set
         # (< 3 distinct / all collinear) raises in qhull and mirrors the op's fail-soft []. The
@@ -1629,6 +1629,9 @@ def difftest(name: str, wd: Path, seed: int = 0, tol: float = 0.0,
     pass an explicit argv list, or ``None`` to force the honest skip.
     """
     op = algo.ALGO_BY_NAME[name]
+    # Normalize legacy direct-module calls once; all branches below intentionally
+    # use only canonical names so the deprecated collision cannot return.
+    name = op.name
     wd = Path(wd)
     wd.mkdir(parents=True, exist_ok=True)
     if cc == "auto":

@@ -82,11 +82,15 @@ names the path — never a partially decoded volume.
 from __future__ import annotations
 
 import os
+import tempfile
 import zipfile
 from dataclasses import dataclass, field
 from typing import Optional
 
 import numpy as np
+
+import defs_io
+from backend_safe import require_int_param
 
 __all__ = [
     "read_volume", "write_volume", "list_dicom_series", "VolumeMeta",
@@ -400,12 +404,13 @@ def _read_raw(path: str, shape, dtype):
         raise ValueError("%s: a headerless raw volume needs explicit shape=(D, H, W) and "
                          "dtype= — the file carries no dimensions" % p)
     try:
-        shp = tuple(int(s) for s in shape)
+        shape_values = tuple(shape)
     except (TypeError, ValueError):
         raise ValueError("%s: shape must be an iterable of 3 ints (D, H, W), got %r"
                          % (p, (shape,))) from None
-    if len(shp) != 3 or any(s <= 0 for s in shp):
-        raise ValueError("%s: shape must be 3 positive ints (D, H, W), got %r" % (p, shp))
+    if len(shape_values) != 3:
+        raise ValueError("%s: shape must be 3 positive ints (D, H, W), got %r" % (p, shape_values))
+    shp = tuple(require_int_param(s, "shape", p, minimum=1) for s in shape_values)
     dt = np.dtype(dtype)
     nvox = int(np.prod(shp, dtype=np.int64))
     _check_voxel_budget(nvox, p)                             # float64 output cap first
@@ -578,8 +583,26 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
         img.SetSpacing((float(sp[2]), float(sp[1]), float(sp[0])))   # -> ITK (sx, sy, sz)
         img.SetOrigin((float(o[0]), float(o[1]), float(o[2])))
         img.SetDirection(tuple(float(x) for x in d.ravel()))
+    side_suffix = {".hdr": ".img", ".mhd": ".raw", ".nhdr": ".raw"}.get(_suffix(str(path)))
     try:
-        sitk.WriteImage(img, str(path))
+        if side_suffix is None:
+            defs_io.atomic_write(path, lambda tmp: sitk.WriteImage(img, str(tmp)))
+        else:
+            final_side = os.path.splitext(str(path))[0] + side_suffix
+
+            def _write_pair(tmp_main, tmp_side):
+                sitk.WriteImage(img, str(tmp_main))
+                if side_suffix == ".raw":
+                    with open(tmp_main, "rb") as fh:
+                        header = fh.read()
+                    header = header.replace(os.path.basename(tmp_side).encode("ascii"),
+                                            os.path.basename(final_side).encode("ascii"))
+                    with open(tmp_main, "wb") as fh:
+                        fh.write(header)
+                        fh.flush()
+                        os.fsync(fh.fileno())
+
+            defs_io.atomic_write_pair(path, final_side, _write_pair)
     except Exception as e:
         raise _bad_write(str(path), e) from None
 
@@ -587,7 +610,7 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
 def _write_tiff(path: str, vol: np.ndarray) -> None:
     tf = _tifffile()
     try:
-        tf.imwrite(str(path), np.ascontiguousarray(vol))
+        defs_io.atomic_write(path, lambda tmp: tf.imwrite(str(tmp), np.ascontiguousarray(vol)))
     except Exception as e:
         raise _bad_write(str(path), e) from None
 
@@ -623,9 +646,9 @@ def write_volume(path: str, vol, meta: Optional["VolumeMeta"] = None) -> None:
     elif suf in TIFF_FORMATS:
         _write_tiff(p, v)
     elif suf == ".npy":
-        np.save(p, v)
+        defs_io.atomic_write(p, lambda tmp: np.save(tmp, v))
     elif suf == ".npz":
-        np.savez(p, volume=v)
+        defs_io.atomic_write(p, lambda tmp: np.savez(tmp, volume=v))
     elif suf in DICOM_FORMATS:
         raise ValueError("%s: DICOM series writing is out of scope for write_volume — "
                          "write NIfTI / NRRD / MetaImage instead" % p)

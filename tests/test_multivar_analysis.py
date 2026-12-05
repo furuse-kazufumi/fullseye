@@ -161,6 +161,18 @@ def test_rsm_lack_of_fit_detects_curvature_a_linear_model_misses():
     assert quad["lack_of_fit"]["df_pe"] == 4
 
 
+def test_rsm_constant_response_does_not_report_zero_over_zero_as_significance():
+    d = doe.doe_central_composite(2, center=3)
+    r = mv.rsm_fit(d, np.zeros(d["coded"].shape[0]), model="quadratic")
+    assert r["anova"]["ss_resid"] == 0.0
+    assert np.all(r["coef"] == 0.0)
+    assert np.all(r["se"] == 0.0)
+    assert np.all(r["t"] == 0.0)
+    assert np.all(r["p"] == 1.0)
+    assert r["anova"]["f_model"] == 0.0
+    assert r["anova"]["p_model"] == 1.0
+
+
 # --------------------------------------------------------------------------- #
 # 4. 主効果と SN                                                               #
 # --------------------------------------------------------------------------- #

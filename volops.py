@@ -96,6 +96,7 @@ import numpy as np
 from scipy import ndimage
 
 import arrayguard as _arrayguard
+from backend_safe import require_int_param
 
 __all__ = [
     "vol_frangi", "vol_sato", "vol_hessian_blobness",
@@ -629,6 +630,15 @@ def vol_region_props(labels, spacing=None, surface="auto"):
     if L.ndim != 3:
         raise ValueError("labels must be a 3-D (D, H, W) label volume, got a %d-D array"
                          % L.ndim)
+    if np.iscomplexobj(L) or L.dtype.kind not in "biuf":
+        raise ValueError("vol_region_props: labels must be a real numeric label volume")
+    if not np.isfinite(L).all():
+        raise ValueError("vol_region_props: labels contains NaN / inf")
+    if not np.all(L == np.round(L)):
+        raise ValueError("vol_region_props: labels must contain whole numbers; refusing to round labels")
+    i64 = np.iinfo(np.int64)
+    if (L < i64.min).any() or (L > i64.max).any():
+        raise ValueError("vol_region_props: labels are outside the int64 range")
     if L.size > MAX_VOXELS:
         raise ValueError("vol_region_props: %d-voxel label volume exceeds the %d cap "
                          "(volops.MAX_VOXELS)" % (L.size, MAX_VOXELS))
@@ -718,9 +728,7 @@ def vol_local_maxima(vol, min_distance, threshold=None):
         raise ValueError("vol_local_maxima: vol is empty — pass at least one element")
     v = _require_volume(vol)
     _check_voxels(v, MAX_VOXELS, "vol_local_maxima", "MAX_VOXELS")
-    md = int(min_distance)
-    if md < 1:
-        raise ValueError("min_distance must be a positive integer, got %r" % (min_distance,))
+    md = require_int_param(min_distance, "min_distance", "vol_local_maxima", minimum=1)
     size = 2 * md + 1
     mx = ndimage.maximum_filter(v, size=size, mode="nearest")
     mn = ndimage.minimum_filter(v, size=size, mode="nearest")
@@ -749,12 +757,20 @@ def vol_watershed(vol, markers, mask=None):
     if mk.shape != v.shape:
         raise ValueError("markers must match the volume shape %r, got %r"
                          % (v.shape, mk.shape))
+    if np.iscomplexobj(mk) or mk.dtype.kind not in "biuf":
+        raise ValueError("vol_watershed: markers must be a real numeric label volume")
+    if not np.isfinite(mk).all():
+        raise ValueError("vol_watershed: markers contains NaN / inf")
+    if not np.all(mk == np.round(mk)):
+        raise ValueError("vol_watershed: markers must contain whole numbers; refusing to round labels")
+    if (mk < 0).any() or (mk > np.iinfo(np.int32).max).any():
+        raise ValueError("vol_watershed: markers must be in the int32 range and non-negative")
     try:
         from skimage.segmentation import watershed      # lazy: optional dependency
     except ImportError:
         raise ImportError("vol_watershed needs scikit-image — "
                           "`pip install scikit-image`") from None
-    msk = None if mask is None else (_require_volume(mask, "mask", check_finite=False) > 0.5)
+    msk = None if mask is None else (_require_volume(mask, "mask") > 0.5)
     labels = watershed(v, markers=mk.astype(np.int32), mask=msk)
     return labels.astype(np.int32, copy=False)
 
@@ -773,7 +789,7 @@ def volume_downsample(vol, factor, mode="mean"):
     vol : array_like, shape (D, H, W)
         Input volume (coerced to float64; NaN/Inf rejected).
     factor : int or (fz, fy, fx)
-        Block size per axis, each ``>= 1``. The output shape is
+        Block size per axis, each a finite integer-valued real ``>= 1``. The output shape is
         ``(D//fz, H//fy, W//fx)``; a trailing partial block that cannot fill a
         full factor is dropped (deterministic, no edge bias).
     mode : {'mean', 'max', 'stride'}
@@ -781,8 +797,8 @@ def volume_downsample(vol, factor, mode="mean"):
           anti-aliasing choice); the right default for grey CT / MRI.
         * ``'max'``  — max-pool. Preserves thin bright structures (bone, vessel,
           defect voxels) that averaging would wash out.
-        * ``'stride'`` — plain subsample ``vol[::fz, ::fy, ::fx]`` (fastest,
-          but aliases — no pre-filter).
+        * ``'stride'`` — plain subsample of complete blocks (fastest, but aliases
+          — no pre-filter).
 
     Returns
     -------
@@ -800,16 +816,23 @@ def volume_downsample(vol, factor, mode="mean"):
     _check_voxels(v, MAX_VOXELS, "volume_downsample", "MAX_VOXELS")
     if mode not in ("mean", "max", "stride"):
         raise ValueError("mode must be 'mean', 'max' or 'stride', got %r" % (mode,))
-    f = np.atleast_1d(np.asarray(factor))
-    if f.size == 1:
-        f = np.repeat(f, 3)
-    if f.size != 3:
+    try:
+        raw = np.atleast_1d(np.asarray(factor))
+    except (TypeError, ValueError):
+        raise ValueError("factor must contain finite real integer values, got %r" % (factor,)) from None
+    if raw.size == 1:
+        raw = np.repeat(raw, 3)
+    if raw.size != 3:
         raise ValueError("factor must be an int or a length-3 (fz, fy, fx), got %r"
                          % (factor,))
-    try:
-        fz, fy, fx = (int(x) for x in f)
-    except (TypeError, ValueError):
-        raise ValueError("factor components must be integers, got %r" % (factor,)) from None
+    if raw.dtype.kind == "b" or any(isinstance(x, (bool, np.bool_)) for x in raw.flat):
+        raise ValueError("factor components must be finite real integers, got %r" % (factor,))
+    if raw.dtype.kind not in "iuf":
+        raise ValueError("factor components must be finite real integers, got %r" % (factor,))
+    f = raw.astype(np.float64, copy=False)
+    if not np.isfinite(f).all() or np.any(f != np.floor(f)):
+        raise ValueError("factor components must be finite real integers, got %r" % (factor,))
+    fz, fy, fx = (int(x) for x in f)
     if min(fz, fy, fx) < 1:
         raise ValueError("factor components must be >= 1, got (%d, %d, %d)" % (fz, fy, fx))
     D, H, W = v.shape
@@ -818,9 +841,9 @@ def volume_downsample(vol, factor, mode="mean"):
                          % (fz, fy, fx, v.shape))
     if fz == fy == fx == 1:
         return v.copy()
-    if mode == "stride":
-        return np.ascontiguousarray(v[::fz, ::fy, ::fx])
     d, h, w = D // fz, H // fy, W // fx
+    if mode == "stride":
+        return np.ascontiguousarray(v[:d * fz:fz, :h * fy:fy, :w * fx:fx])
     vt = v[:d * fz, :h * fy, :w * fx].reshape(d, fz, h, fy, w, fx)
     out = vt.mean(axis=(1, 3, 5)) if mode == "mean" else vt.max(axis=(1, 3, 5))
     return np.ascontiguousarray(out)
@@ -1156,11 +1179,12 @@ def vol_local_std(vol, size=5):
     """
     if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("vol_local_std: vol is empty — pass at least one element")
-    x = np.asarray(vol, dtype=np.float64)
-    if x.ndim != 3:
+    raw = np.asarray(vol)
+    if raw.ndim != 3:
         raise ValueError("vol_local_std expects a (D, H, W) volume, got shape %r"
-                         % (x.shape,))
-    k = int(size)
+                         % (raw.shape,))
+    x = _require_volume(vol, op="vol_local_std")
+    k = require_int_param(size, "size", "vol_local_std", minimum=3)
     if k < 3 or k % 2 == 0:
         raise ValueError("size must be an odd integer >= 3, got %r" % (size,))
     _check_voxels(x, MAX_VOXELS, "vol_local_std", "MAX_VOXELS")

@@ -307,11 +307,12 @@ def test_415_gltf_accessors_are_decoded_once(monkeypatch, tmp_path):
     calls = []
     values = {0: np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]]),
               1: np.array([0, 1, 2], dtype=np.uint16)}
-    def decode(g, buffers, ai, src):
-        calls.append(ai); return values[ai].copy()
+    def decode(g, buffers, ai, src, *, indices=False):
+        calls.append((ai, indices)); return values[ai].copy()
     monkeypatch.setattr(meshio_opt, "_read_accessor", decode)
     scene = meshio_opt.read_gltf(path)
-    assert calls == [0, 1]
+    # 頂点は 1 回、面の番号は indices=True で 1 回だけ読む
+    assert calls == [(0, False), (1, True)]
     assert len(scene) == 2
     for item in scene:
         np.testing.assert_array_equal(item["V"], values[0])

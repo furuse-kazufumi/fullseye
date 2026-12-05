@@ -3,7 +3,7 @@ title: "The complete guide to Fullseye Studio"
 description: "A guide to Fullseye Studio features and keyboard controls."
 lang: en
 ---
-<!-- i18n-source-sha: ff004dd0e885 -->
+<!-- i18n-source-sha: 01d5d2e1110a -->
 # The complete guide to Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -39,6 +39,12 @@ fullseye-studio             # if you have run pip install -e ., via the console 
 On launch a 1320×860 main window opens (title: Fullseye Studio). If `assets/fullseye.ico` is
 present it is used as the window/taskbar icon. Initially a synthetic demo image is loaded
 (`demo_image`, a 256×256 that includes edges, blobs and a gradient).
+
+`QT_QPA_PLATFORM=offscreen` is for **startup checks only** on CI or a machine without a display.
+Qt file dialogs may not be operable in offscreen mode; use a normal display, or use the JSON/CLI/API
+path, when checking save/open. If Qt cannot find its font directory, Studio emits one clear line,
+`fullseye-studio: Qt font files are unavailable; using system fonts and continuing.`, and continues
+with system fonts. This does not indicate a startup failure.
 
 ---
 

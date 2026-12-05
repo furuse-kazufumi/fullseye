@@ -8,7 +8,7 @@ gpu: なし
 examples: [contours_to_terrain]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # fit_poly_surface — 3D `surface_fit` op
@@ -27,7 +27,7 @@ ravel。格子なら ``np.mgrid`` の出力をそのまま)。
 返り値 dict: ``coef`` (T,) 係数、``powers`` は各係数の ``(i, j)``(項 ``x**i * y**j``)、
 ``degree``、``rms`` は残差 RMS、``pv`` は残差の peak-to-valley(max − min)。単位は z。
 - 点数が項数より少ないと最小ノルム解が黙って返る。x, y の桁が大きいと高次で条件が悪くなる
-(座標を中心化・正規化してから)。NaN の検証は無い。
+(座標を中心化・正規化してから)。x, y, z は有限値でなければならない。
 後段: ``eval_poly_surface(model, x, y)`` で任意点を評価。格子の高さ場なら ``surface_form_error``
 / ``background_flatten`` がこれを内部で呼ぶ。
 

@@ -6,7 +6,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Überwachte Klassifikation im 2-Kanal-Merkmalsraum: Pixel innerhalb der Verteilung von ref_region (class_2dim_sup).</p>
-<p>Leere Eingabe (<code style="color:#22d3bf">image1</code> mit 0 Elementen) löst ValueError aus.</p>
+<p>Leere Eingabe (<code style="color:#22d3bf">image1</code> mit 0 Elementen) löst <code style="color:#22d3bf">ValueError</code> aus. Leere Eingaben sind ungültig, und nichtendliche Merkmale werden mit <code style="color:#22d3bf">ValueError</code> abgewiesen.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">Leitfaden zur Familie halcon_segmentation</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

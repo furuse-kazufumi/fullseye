@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: bd321cfbdaaa -->
+<!-- i18n-source-sha: 754a168ab369 -->
 # 범용 알고리즘을 구현 가능하게 만들기 — algo-c 대응 로드맵
 
 <!-- i18n-switcher -->
@@ -266,7 +266,7 @@ breadth는 work-graph의 difftest 게이트, 적대적 findings 채택 여부·p
 ## P4 완수 기록 — 그래프 op(2026-08-17, Opus5[1m]/ultracode, bonus)
 **그래프 알고리즘 3종을 algo tier에 추가**(후보 외지만 사용자 「전부 진행해」+7-8h 자율에 따른 보너스). 그래프를
 입력 seq에 팩(`[n, m, (u,v,w)*m]`, 무방향; dijkstra는 src 전치 `[n, m, src, ...]`)해 기존 float64 harness에 싣는다.
-- **op(3)**: `graph_components`(union-find·연결성분 수=KIND_REDUCE 엄밀 정수) / `graph_mst_weight`(Kruskal·최소
+- **op 3개**: `graph_component_count`(union-find·연결성분 수=KIND_REDUCE 엄밀 정수) / `graph_mst_weight`(Kruskal·최소
   전역삼림의 총 가중치=KIND_REDUCE) / `graph_dijkstra`(단일시작점 최단거리=**KIND_MAP**·-1.0=도달불가). 결정적 union 규칙 +
   (weight,index) 정렬 + 최소거리·최소 index의 settle 순서로 **C==Python bit 일치**.
 - **★KIND_MAP driver를 2단계화(size-probe)**: dijkstra는 출력길이 n이 입력길이 3+3m을 **초과할 수 있다**(희소 그래프). 구 driver
@@ -359,10 +359,10 @@ Python==독립 oracle tol 0.
   - `point_in_polygon`(KIND_REDUCE): 교차수(레이캐스팅)로 내외판정. 정수의 외적으로 교차를 결정(나눗셈 없음).
     oracle=**권취수 알고리즘**(교차수와는 다른 방법·양자는 단순 다각형의 엄밀한 내외에서 일치). 오목 다각형도 정확(notch=outside를 검증).
     **경계(변 위)의 점은 구현 의존**이라고 공개해 holdout에서 제외(교차 vs 권취수가 경계에서 갈릴 수 있으므로).
-  - `convex_hull`(**KIND_MAP**): Andrew의 monotone chain으로 볼록껍질. 출력=**lex-min 정점부터 CCW 순서**의 정점열(공선점은 제외
+  - `convex_hull_2d`(**KIND_MAP**): Andrew의 monotone chain으로 볼록껍질. 출력=**lex-min 정점부터 CCW 순서**의 정점열(공선점은 제외
     =strict hull·scipy와 일치). oracle=`scipy.spatial.ConvexHull`의 **정점집합** 비교(순서는 C-vs-Python bit 일치로 별도 담보).
     퇴화(3 미만의 distinct / 전부 공선)는 양자 [] 로 fail-soft. **2000 랜덤 점집합에서 scipy와 mismatch 0**을 사전 실측.
-- **KIND_MAP**: convex_hull은 출력 ≤ 입력길이(정점 ≤ n)이지만 2단계 size-probe(상한 2n)를 답습.
+- **KIND_MAP**: convex_hull_2d은 출력 ≤ 입력길이(정점 ≤ n)이지만 2단계 size-probe(상한 2n)를 답습.
 - **honest gate 실측(3 op 모두 passed=True·c_verified=true·ziglang cc)**: Python==독립 oracle diff 0.0 / C==Python bit 일치 diff 0.0.
 - **work-graph op 파도**: 3개 기하 op도 `algo_gate` 노드화(`1 op=1 노드`) → `run-once`로 무인 done(전 algo op 23이 gate화).
 - **회귀**: `tests/test_algo.py`에 기하 테스트 군(기지해·scipy/numpy/matplotlib/권취수의 복수 독립 oracle 대조·볼록성/CCW/점 내포의
@@ -373,7 +373,7 @@ Python==독립 oracle tol 0.
 - **P6a(polygon_area2 / point_in_polygon, 4개 렌즈·102 tool uses) = findings 0**. geometry-correctness / C-safety /
   gate-honesty / integration-focus 모두 제로(정수 엄밀·경계 공개·2^53 영역을 사전 실측완료). 나도 최악 케이스(box 순회 스파이럴
   n=1e5)에서 2×면적=2.0e15 < 2^53을 실측해 op==numpy==C 일치를 확인완료.
-- **P6b(convex_hull, 3개 렌즈·85 tool uses) = 1 raw → 0 CONFIRMED**(1 REFUTED). 유일한 지적 「dedup 삭제 변이가 difftest를
+- **P6b(convex_hull_2d, 3개 렌즈·85 tool uses) = 1 raw → 0 CONFIRMED**(1 REFUTED). 유일한 지적 「dedup 삭제 변이가 difftest를
   통과」는 **비결함**이라고 검증으로 기각: dedup은 strict `<=0` monotone-chain pop + `hv<3` 후치 체크로 이미 보증되는 **방어적 잉여**
   (양쪽 backend 모두 삭제해도 등가=200,000 중복 다점 집합에서 divergence 0). 검증 에이전트가 독립적으로 확인=**2n size-probe는 타이트한
   비초과 상한**(포물선 입력에서 out_len=2n) / **ASan+UBSan이 1104개 hostile case에서 클린**(out[] 기록 OOB 없음·long long 외적
@@ -700,7 +700,7 @@ fail-soft, 빈/단일→0.0. 등가는 전도가 아니다(tie로 좌측을 먼�
   `clamp01()`을 출력(이중 보험). 수정 후 ≤ 3e-7.
 - `difftest.py`가 gcc/cc/clang만 찾아서 **이 환경에서는 C 게이트가 조용히 skip**되고 있었다(= 위의 괴리가 보이지 않았다).
   `algo_difftest.find_c_compiler()`(ziglang fallback)를 공용. 결과 dict에 `compiler`를 기록.
-- 그래프 op의 `n`이 int32 상한까지 무제한(`graph_components([2147483000,0])`으로 17 GB 확보) → **`n ≤ 5,000,000`**(sieve와 같은
+- 그래프 op의 `n`이 int32 상한까지 무제한(`graph_component_count([2147483000,0])`으로 17 GB 확보) → **`n ≤ 5,000,000`**(sieve와 같은
   명시적 상한), `m ≤ 2147483000`, Python/C 모두.
 - 끝점을 `(int)`로 캐스트한 후 범위검사(float→int overflow UB, UBSan 트랩) → raw double로 범위·정수성을 먼저 검사.
   UBSan 트랩 3 → 0, 39/39 비트 일치.

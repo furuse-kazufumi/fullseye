@@ -9,7 +9,7 @@ gpu: なし
 examples: [halcon_segmentation_tour, poc_surface_defect_classifiers]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.1  # fullseye lib version this note was generated for
+version: 1.2.2  # fullseye lib version this note was generated for
 ---
 
 # class_2dim_sup — SEGMENTATION `classify` op
@@ -23,7 +23,8 @@ version: 1.2.1  # fullseye lib version this note was generated for
 
 2 チャネル特徴空間で ref_region の分布に入る画素を分類(教師つき)(class_2dim_sup)。
 
-空の入力(``image1`` が 0 要素)は ValueError。
+空の入力(``image1`` が 0 要素)は ValueError。NaN/±inf は ValueError で拒否する。
+Empty input is invalid, and non-finite features are rejected with ``ValueError``.
 
 ## 詳しい使い方ガイド
 

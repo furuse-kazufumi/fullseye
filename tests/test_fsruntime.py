@@ -209,7 +209,7 @@ def test_a_nan_result_does_not_pass_a_golden():
     src = "M := mean_gray(Image)"
     nan_img = np.full((16, 16), np.nan, dtype=np.float32)
     r = fsruntime.sign(src, goldens=[GoldenVector({"Image": nan_img}, {"M": 0.5}, tol=1e9)])
-    with pytest.raises(FsNotReady, match="golden mismatch"):
+    with pytest.raises(FsNotReady, match=r"golden (?:mismatch|0 failed to run)"):
         fsruntime.compile_recipe(r, profile="reference")
 
 
@@ -283,6 +283,14 @@ def test_runtime_rejects_an_invalid_deadline(bad_deadline):
     ready = fsruntime.compile_recipe(Recipe(RECIPE_SRC, goldens=()), profile="reference")
     with pytest.raises(ValueError, match="deadline_ms"):
         fsruntime.FullseyeRuntime(ready, deadline_ms=bad_deadline)
+
+
+def test_runtime_normalizes_a_string_deadline_before_inspect():
+    rt = fsruntime.FullseyeRuntime.start(
+        fsruntime.sign(RECIPE_SRC, goldens=[golden(3)]), profile="reference", deadline_ms="1000")
+    verdict = rt.inspect({"Image": scene()})
+    assert verdict.status == "ok"
+    assert rt.deadline_ms == 1000.0
 
 
 def test_zero_d_array_result_honours_tolerance():

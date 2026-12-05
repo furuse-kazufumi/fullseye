@@ -191,22 +191,133 @@ def to_jsonable(v, where: str = "$") -> Any:
     raise DefinitionError("%s: a %s cannot be written to a definition file" % (where, type(v).__name__))
 
 
-def write_json_atomic(path: str, d: dict) -> None:
-    """*d* を JSON で原子的に書く(同じ場所の一時ファイル → ``os.replace``)。"""
-    path = os.fspath(path)
-    body = json.dumps(to_jsonable(d), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-    folder = os.path.dirname(os.path.abspath(path))
-    fd, tmp = tempfile.mkstemp(prefix=".tmp-", suffix=".json", dir=folder)
+def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, suffix: str | None = None):
+    """原子的に保存する唯一の共通入口 / The shared atomic-write primitive.
+
+    ``writer`` は同じフォルダの一時パスへ書き込み、閉じてから戻る。
+    The temporary file is fsynced before ``os.replace``; a writer, fsync, or
+    replace failure removes only the temporary file and leaves the old target
+    untouched.  A top-level symlink is resolved so the link itself remains.
+    """
+    requested = os.fspath(path)
+    target = os.path.realpath(requested)
+    folder = os.path.dirname(target)
+    # Keep compound formats such as ``.nii.gz`` recognizable by the backend.
+    temp_suffix = suffix if suffix is not None else (os.path.basename(target) or ".tmp")
+    fd, temporary = tempfile.mkstemp(prefix=".fullseye-write-", suffix=temp_suffix, dir=folder)
+    os.close(fd)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(body)
-        os.replace(tmp, path)
+        writer(temporary)
+        with open(temporary, "r+b") as handle:
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, target)
     except BaseException:
         try:
-            os.unlink(tmp)
+            os.unlink(temporary)
         except OSError:
             pass
         raise
+    return requested
+
+
+def atomic_write_pair(path_a: str | os.PathLike, path_b: str | os.PathLike,
+                      writer: Callable[[str, str], object]):
+    """Atomically commit two same-directory files, or restore both originals.
+
+    2 つの一時ファイルを完成させてから、既存ファイルを同じディレクトリの
+    退避名へ移して置き換える / Stage both files first, move existing files to
+    same-directory backups, and replace the targets.  If either replacement
+    fails, newly installed files are removed and every backup is restored.
+    """
+    requested = (os.fspath(path_a), os.fspath(path_b))
+    targets = tuple(os.path.realpath(path) for path in requested)
+    folders = tuple(os.path.dirname(path) for path in targets)
+    if folders[0] != folders[1]:
+        raise ValueError("atomic_write_pair requires both files in the same directory")
+    if targets[0] == targets[1]:
+        raise ValueError("atomic_write_pair requires two different files")
+
+    folder = folders[0]
+    temporary = []
+    backups = []
+    installed = []
+
+    def _new_backup_name(target):
+        fd, backup = tempfile.mkstemp(prefix=".fullseye-backup-",
+                                      suffix=os.path.basename(target), dir=folder)
+        os.close(fd)
+        os.unlink(backup)
+        return backup
+
+    try:
+        fd, first = tempfile.mkstemp(prefix=".fullseye-write-",
+                                     suffix=os.path.basename(targets[0]), dir=folder)
+        os.close(fd)
+        temporary.append(first)
+        # SimpleITK derives a sidecar name from the main staged path.  Use the
+        # same stem so the generic helper also works for MetaImage and Analyze.
+        side_suffix = os.path.splitext(os.path.basename(targets[1]))[1]
+        second = os.path.splitext(first)[0] + side_suffix
+        fd = os.open(second, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+        os.close(fd)
+        temporary.append(second)
+
+        writer(first, second)
+        for staged in temporary:
+            with open(staged, "r+b") as handle:
+                handle.flush()
+                os.fsync(handle.fileno())
+
+        for target in targets:
+            if os.path.lexists(target):
+                backup = _new_backup_name(target)
+                os.rename(target, backup)
+                backups.append((target, backup))
+        for staged, target in zip(temporary, targets):
+            os.replace(staged, target)
+            installed.append(target)
+    except BaseException:
+        # Remove any new targets before putting the old pair back.  os.rename
+        # is used for restoration so a failure injected into os.replace does
+        # not prevent the rollback itself.
+        for target in reversed(installed):
+            try:
+                os.unlink(target)
+            except OSError:
+                pass
+        for target, backup in reversed(backups):
+            if os.path.lexists(backup):
+                try:
+                    if os.path.lexists(target):
+                        os.unlink(target)
+                    os.rename(backup, target)
+                except OSError:
+                    # Keep the original exception as the useful diagnosis;
+                    # a failed restore is still visible through its leftover backup.
+                    pass
+        raise
+    else:
+        for _target, backup in backups:
+            os.unlink(backup)
+    finally:
+        for staged in temporary:
+            try:
+                os.unlink(staged)
+            except OSError:
+                pass
+    return requested[0]
+
+
+def write_json_atomic(path: str, d: dict) -> None:
+    """*d* を JSON で原子的に書く(同じ場所の一時ファイル → ``os.replace``)。"""
+    body = json.dumps(to_jsonable(d), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+
+    def _write(tmp):
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(body)
+
+    atomic_write(path, _write, suffix=".json")
 
 
 def read_json(path: str) -> dict:
