@@ -218,6 +218,12 @@ def test_region_props_faces_surface_is_deterministic_cube():
     assert p["surface_area"] == pytest.approx(6 * 9)  # 6 faces x 9 unit voxel-faces
 
 
+def test_region_props_validates_surface_for_empty_and_nonempty_labels():
+    for labels in (np.zeros((2, 2, 2)), np.pad(np.ones((1, 1, 1)), 1)):
+        with pytest.raises(ValueError, match="surface must be"):
+            volops.vol_region_props(labels, surface="bogus")
+
+
 def test_region_props_compacts_sparse_labels_before_find_objects(monkeypatch):
     labels = np.zeros((1, 1, 1), dtype=np.int64)
     labels[0, 0, 0] = 10_000_000
@@ -769,3 +775,11 @@ def test_the_stereology_ops_are_fail_closed_on_a_non_volume():
         volops.vol_local_std(flat)
     with pytest.raises(ValueError, match="D, H, W"):
         volops.vol_orientation_coherence(flat)
+
+
+@pytest.mark.parametrize("shape", [(1, 3, 3), (2, 3, 3), (3, 2, 3), (3, 3, 1)])
+def test_vol_orientation_coherence_handles_short_axes(shape):
+    out = volops.vol_orientation_coherence(np.ones(shape, dtype=np.float64))
+    assert out.shape == shape
+    assert np.isfinite(out).all()
+    assert np.all(out == 0.0)
