@@ -231,11 +231,20 @@ def test_colour_stateful_ops_are_channelwise_and_flow_rejects_before_locking():
     # Three frames are intentional: the first two outputs of
     # ThreeFrameDifference are necessarily zero, so two frames would only
     # compare vacuous assertions.
-    colour = np.stack([
-        np.full((2, 3, 3), 0.1),
-        np.full((2, 3, 3), 0.2),
-        np.full((2, 3, 3), 0.8),
-    ])
+    colour = np.array([
+        [
+            [[0.05, 0.15, 0.25], [0.35, 0.45, 0.55], [0.65, 0.75, 0.85]],
+            [[0.12, 0.22, 0.32], [0.42, 0.52, 0.62], [0.72, 0.82, 0.92]],
+        ],
+        [
+            [[0.10, 0.20, 0.30], [0.40, 0.50, 0.60], [0.70, 0.80, 0.90]],
+            [[0.17, 0.27, 0.37], [0.47, 0.57, 0.67], [0.77, 0.87, 0.97]],
+        ],
+        [
+            [[0.95, 0.05, 0.45], [0.05, 0.95, 0.55], [0.90, 0.10, 0.20]],
+            [[0.85, 0.15, 0.35], [0.15, 0.85, 0.65], [0.80, 0.20, 0.30]],
+        ],
+    ], dtype=np.float64)
     factories = [
         ("TemporalMedianWindow", lambda: VS.TemporalMedianWindow(2), lambda out: out),
         ("MovingAverageWindow", lambda: VS.MovingAverageWindow(2), lambda out: out),
@@ -256,6 +265,10 @@ def test_colour_stateful_ops_are_channelwise_and_flow_rejects_before_locking():
             np.testing.assert_array_equal(
                 np.stack(colour_out)[:, :, :, channel], np.stack(gray_out),
             )
+        # 陰性対照: channel 0 の全チャンネル放送は本来の結果と一致してはならない。
+        # Negative control: broadcasting channel 0 to every channel must differ.
+        broadcast = np.repeat(np.stack(colour_out)[..., :1], 3, axis=-1)
+        assert not np.array_equal(np.stack(colour_out), broadcast), name
         if name == "ThreeFrameDifference":
             assert np.count_nonzero(np.stack(colour_out)) > 0
 
@@ -263,7 +276,7 @@ def test_colour_stateful_ops_are_channelwise_and_flow_rejects_before_locking():
     for frame in colour:
         got = stats.push(frame)
     expected = colour.mean(axis=0)
-    np.testing.assert_array_equal(got["mean"], expected)
+    np.testing.assert_allclose(got["mean"], expected, atol=1e-15, rtol=0)
     np.testing.assert_allclose(got["std"], colour.std(axis=0), atol=1e-15, rtol=0)
     assert got["mean"].shape == colour.shape[1:]
     assert got["std"].shape == colour.shape[1:] and got["n"] == len(colour)
@@ -276,6 +289,8 @@ def test_colour_stateful_ops_are_channelwise_and_flow_rejects_before_locking():
         np.testing.assert_array_equal(
             np.stack(colour_out)[..., channel], np.stack(gray_out),
         )
+    broadcast = np.repeat(np.stack(colour_out)[..., :1], 3, axis=-1)
+    assert not np.array_equal(np.stack(colour_out), broadcast)
 
     flow = VS.OpticalFlowStream()
     with pytest.raises(ValueError, match="needs gray"):

@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.4 — (未定)
 
 - `videostream` は、最初のフレームで失敗したときに全段の状態を戻し、カラーをチャンネルごとに処理する状態つき op と時間バイラテラルの軸を正しく扱います。`video.write_video` は GIF / MP4 のフレームの高さ・幅の不一致を符号化前に拒否します。
+- `videostream` のカラー処理の回帰試験は、画素とチャンネルごとに異なる入力でチャンネル単位の結果を検証します。
 - `events` は画素格子の異なるフレームを補間せず、`ValueError` で拒否します。
 - `video` はデコードした NaN / ±inf を読み込み時に拒否します。imageio・cv2・深度保持 PNG の共通経路で同じ検査を行います。
 - `measuring1d` は長さ 0 の測定弧と非正の測定間隔を `ValueError` で拒否します。
