@@ -448,6 +448,18 @@ Rust library を pipeline consumer として使ってはならない。
 Rust が名乗る L1 ABI 版がヘッダと一致すること、この実装済み関数集合だけを export すること、
 pipeline API を export しないことを検証する。
 
+### Gaussian domain and allocation contract / Gaussian の定義域と確保失敗
+
+Rust の `fs_gauss` は `4.0 * sigma + 0.5 < 2^31` を満たさない有限の `sigma` を
+`FS_E_INVALID_ARG` として拒否する。カーネルと作業用バッファの容量計算および予約に
+失敗した場合は `FS_E_OUT_OF_MEMORY` を返し、`out` は NULL のままにする。定義域内の
+大きな `sigma` は、画像サイズに応じて相当な時間とメモリを必要とする。
+
+Rust `fs_gauss` rejects finite `sigma` unless `4.0 * sigma + 0.5 < 2^31`.
+Kernel and working-buffer sizing or reservation failures return
+`FS_E_OUT_OF_MEMORY` with `out` left NULL. A large in-domain `sigma` may still
+require substantial time and memory proportional to the image and kernel size.
+
 ## C++ の寿命・エラー・OpenCV
 
 `Runtime` と `Result` は move-only RAII 型で、例外 `fullseye::Error` は C status と op 名を含む

@@ -218,6 +218,10 @@ void        fs_tuple_release(fs_tuple_t *t);
  * declared range.  A test that samples the interior cannot see this.)
  *
  * `sigma <= 0` is FS_E_INVALID_ARG, not a pass-through: R-1 again.
+ * The radius is valid only when `4.0 * sigma + 0.5 < 2^31`; a finite sigma
+ * outside that domain is FS_E_INVALID_ARG. If the kernel or working buffers
+ * cannot be reserved, the function returns FS_E_OUT_OF_MEMORY and leaves `*out`
+ * null. Large valid sigmas can still require substantial time and memory.
  *
  * NOTE (open): this header exposes no way to READ PIXELS BACK, so the output of
  * `fs_gauss` is observable across the ABI only by thresholding it.  Adding a

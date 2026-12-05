@@ -407,7 +407,7 @@ def test_contract_gauss_through_python_route_is_bit_identical_to_fslib(s, name, 
 # 3. 差分: native(route 1)vs python(route 2)
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize("name,make", PROBES, ids=[p[0] for p in PROBES])
-@pytest.mark.parametrize("sigma", [1.0, 2.5])
+@pytest.mark.parametrize("sigma", [0.1, 0.125, 1.0, 2.5])
 def test_gauss_native_and_python_agree_to_the_edge(s, name, make, sigma):
     """契約: 半径 4σ、`(d c b a | a b c d)` の折り返し。**端まで**比べる(端だけ違うなら折り返し、
     全体が違うなら半径 —— 2026-09-14 に 13% の食い違いが出た場所)。"""
@@ -592,6 +592,20 @@ def test_bad_params_are_refused_on_both_routes(s, route, params):
     st, o, i = s.apply("gauss", [s.image(_checker())], params, route)
     assert st == FS_E_BAD_PARAMS, (route, params, st, _msg(i))
     assert not o and _msg(i), "拒否に理由が無い"
+
+
+@pytest.mark.parametrize("route", [ROUTE_AUTO, ROUTE_NATIVE, ROUTE_PYTHON])
+@pytest.mark.parametrize("sigma", [2.0e18, 1.0e300])
+def test_extreme_gauss_sigma_is_rejected_on_every_route(s, route, sigma):
+    st, outputs, info = s.apply("gauss", [s.image(_checker())],
+                                '{"sigma": %r}' % sigma, route)
+    assert st == FS_E_INVALID_ARG, (route, sigma, st, _msg(info))
+    assert not outputs and _msg(info)
+
+    # The rejection must not poison the runtime or leave a stale output handle.
+    st, outputs, info = s.apply("gauss", [s.image(_checker())],
+                                '{"sigma": 1.0}', route)
+    assert st == FS_OK and outputs, (route, _msg(info))
 
 
 def test_int_and_float_are_kept_apart_on_the_way_to_python(s):

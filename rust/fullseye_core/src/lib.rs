@@ -19,6 +19,7 @@
 //!   R-4 境界を越えるのはスカラ・型つき配列・不透明ハンドル・状態コードだけ。
 //!   R-5 out-param のハンドルは呼び手の所有。対応する release で返す。
 
+use std::alloc::{alloc, Layout};
 use std::os::raw::{c_char, c_double, c_int, c_void};
 
 mod apply;
@@ -571,35 +572,68 @@ fn real_tuple(vals: Vec<f64>) -> *mut FsTuple {
 /// scipy の `gaussian_filter1d` と同じ半径の取り方: `lw = int(truncate*sigma + 0.5)`、
 /// truncate は既定の 4.0。**ヘッダは半径も端の扱いも決めていない** —— だからここは
 /// 「片方の実装がたまたま選んだ値」であり、差が出たらそれは仕様の穴の場所。
-fn gauss_kernel(sigma: f64) -> Option<Vec<f64>> {
-    let radius = 4.0 * sigma + 0.5;
-    if !radius.is_finite() || radius > i64::MAX as f64 {
-        return None;
+const GAUSS_RADIUS_LIMIT: f64 = 2_147_483_648.0;
+
+/// Return the sampled Gaussian radius or the ABI status for an invalid sigma.
+///
+/// The C ABI represents the radius as an `int` in its contract. Keeping the
+/// strict `radius < 2^31` check here prevents a float-to-integer conversion
+/// from deciding the behavior at or beyond that boundary.
+/// 不正な sigma では ABI の状態コードを返し、境界以上の半径を整数変換しない。
+fn kernel_radius(sigma: f64) -> Result<i64, c_int> {
+    if !sigma.is_finite() || sigma <= 0.0 {
+        return Err(FS_E_INVALID_ARG);
     }
-    let lw = radius as i64;
+    let radius = 4.0 * sigma + 0.5;
+    if !radius.is_finite() || radius >= GAUSS_RADIUS_LIMIT {
+        return Err(FS_E_INVALID_ARG);
+    }
+    Ok(radius as i64)
+}
+
+fn try_zeroed_f64_vec(len: usize) -> Result<Vec<f64>, c_int> {
+    let mut values = Vec::new();
+    values
+        .try_reserve_exact(len)
+        .map_err(|_| FS_E_OUT_OF_MEMORY)?;
+    values.resize(len, 0.0);
+    Ok(values)
+}
+
+fn gauss_kernel(sigma: f64) -> Result<Vec<f64>, c_int> {
+    let lw = kernel_radius(sigma)?;
+    let len_i64 = lw
+        .checked_mul(2)
+        .and_then(|value| value.checked_add(1))
+        .ok_or(FS_E_OUT_OF_MEMORY)?;
+    let len = usize::try_from(len_i64).map_err(|_| FS_E_OUT_OF_MEMORY)?;
+    let mut w = Vec::new();
+    w.try_reserve_exact(len)
+        .map_err(|_| FS_E_OUT_OF_MEMORY)?;
     // Python/scipy uses a radius of zero as the identity. Avoid sigma*sigma = 0
     // turning the lone 0/0 exponent into NaN. / 半径 0 は Python/scipy と同じ恒等変換。
     if lw == 0 {
-        return Some(vec![1.0]);
+        w.push(1.0);
+        return Ok(w);
     }
     let s2 = sigma * sigma;
     if !s2.is_finite() || s2 == 0.0 {
-        return None;
+        return Err(FS_E_INVALID_ARG);
     }
-    let mut w: Vec<f64> = (-lw..=lw)
-        .map(|x| (-0.5 * (x as f64) * (x as f64) / s2).exp())
-        .collect();
+    for x in -lw..=lw {
+        w.push((-0.5 * (x as f64) * (x as f64) / s2).exp());
+    }
     let s: f64 = w.iter().sum();
     if !s.is_finite() || s == 0.0 || !w.iter().all(|value| value.is_finite()) {
-        return None;
+        return Err(FS_E_INVALID_ARG);
     }
     for v in w.iter_mut() {
         *v /= s;
     }
     if w.iter().all(|value| value.is_finite()) {
-        Some(w)
+        Ok(w)
     } else {
-        None
+        Err(FS_E_INVALID_ARG)
     }
 }
 
@@ -608,16 +642,25 @@ fn gauss_kernel(sigma: f64) -> Option<Vec<f64>> {
 /// ★ OpenCV の既定は `BORDER_REFLECT_101` = `(d c b | a b c d)` で、折り返しの
 /// 軸が半画素ずれる。同じ「reflect」という語で別物を指すので、端の画素だけ
 /// 静かに違う —— 内部だけ見る検査では絶対に出ない種類の食い違い。
-fn reflect(mut i: i64, n: i64) -> usize {
+fn reflect(i: i64, n: i64) -> usize {
     let n2 = 2 * n;
-    loop {
-        if i < 0 {
-            i = -i - 1;
-        } else if i >= n {
-            i = n2 - i - 1;
-        } else {
-            return i as usize;
-        }
+    let m = i.rem_euclid(n2);
+    if m < n {
+        m as usize
+    } else {
+        (n2 - 1 - m) as usize
+    }
+}
+
+fn try_box_fs_image(image: FsImage) -> Result<Box<FsImage>, c_int> {
+    let layout = Layout::new::<FsImage>();
+    let raw = unsafe { alloc(layout) as *mut FsImage };
+    if raw.is_null() {
+        return Err(FS_E_OUT_OF_MEMORY);
+    }
+    unsafe {
+        raw.write(image);
+        Ok(Box::from_raw(raw))
     }
 }
 
@@ -634,19 +677,35 @@ pub extern "C" fn fs_gauss(img: *const FsImage, sigma: c_double, out: *mut *mut 
     if img.is_null() {
         return FS_E_INVALID_ARG;
     }
-    if !sigma.is_finite() || sigma <= 0.0 {
-        return FS_E_INVALID_ARG;
-    }
     let im = unsafe { &*img };
-    let (h, w) = (im.h as i64, im.w as i64);
+    let (h, w) = match (i64::try_from(im.h), i64::try_from(im.w)) {
+        (Ok(h), Ok(w)) if h > 0 && w > 0 => (h, w),
+        _ => return FS_E_INVALID_ARG,
+    };
     let k = match gauss_kernel(sigma) {
-        Some(kernel) => kernel,
-        None => return FS_E_INVALID_ARG,
+        Ok(kernel) => kernel,
+        Err(status) => return status,
     };
     let lw = (k.len() as i64 - 1) / 2;
 
+    let h_usize = match usize::try_from(h) {
+        Ok(value) => value,
+        Err(_) => return FS_E_OUT_OF_MEMORY,
+    };
+    let w_usize = match usize::try_from(w) {
+        Ok(value) => value,
+        Err(_) => return FS_E_OUT_OF_MEMORY,
+    };
+    let pixels = match h_usize.checked_mul(w_usize) {
+        Some(value) => value,
+        None => return FS_E_OUT_OF_MEMORY,
+    };
+
     // 行方向(列インデックスに沿って)
-    let mut tmp = vec![0.0f64; (h * w) as usize];
+    let mut tmp = match try_zeroed_f64_vec(pixels) {
+        Ok(values) => values,
+        Err(status) => return status,
+    };
     for r in 0..h {
         for c in 0..w {
             let mut acc = 0.0;
@@ -658,7 +717,10 @@ pub extern "C" fn fs_gauss(img: *const FsImage, sigma: c_double, out: *mut *mut 
         }
     }
     // 列方向(行インデックスに沿って)
-    let mut px = vec![0.0f64; (h * w) as usize];
+    let mut px = match try_zeroed_f64_vec(pixels) {
+        Ok(values) => values,
+        Err(status) => return status,
+    };
     for r in 0..h {
         for c in 0..w {
             let mut acc = 0.0;
@@ -669,16 +731,18 @@ pub extern "C" fn fs_gauss(img: *const FsImage, sigma: c_double, out: *mut *mut 
             px[(r * w + c) as usize] = acc;
         }
     }
-    unsafe {
-        *out = Box::into_raw(Box::new(FsImage {
-            h: im.h,
-            w: im.w,
-            px,
-            dtype: im.dtype,
-            lo: im.lo,
-            hi: im.hi,
-        }))
+    let image = match try_box_fs_image(FsImage {
+        h: im.h,
+        w: im.w,
+        px,
+        dtype: im.dtype,
+        lo: im.lo,
+        hi: im.hi,
+    }) {
+        Ok(image) => image,
+        Err(status) => return status,
     };
+    unsafe { *out = Box::into_raw(image) };
     FS_OK
 }
 
@@ -919,4 +983,52 @@ pub extern "C" fn fs_catalog_json(out: *mut *const c_char) -> c_int {
     *g = Some(c);
     unsafe { *out = g.as_ref().map(|c| c.as_ptr()).unwrap_or(std::ptr::null()) };
     FS_OK
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reflect_matches_scipy_mode_for_small_periods() {
+        for n in 1..=9_i64 {
+            for i in -10 * n..=10 * n {
+                let m = i.rem_euclid(2 * n);
+                let expected = if m < n { m } else { 2 * n - 1 - m };
+                assert_eq!(reflect(i, n), expected as usize, "n={n}, i={i}");
+            }
+        }
+    }
+
+    #[test]
+    fn kernel_radius_has_an_explicit_int_boundary() {
+        assert_eq!(kernel_radius(1.0e-300), Ok(0));
+        let boundary = (GAUSS_RADIUS_LIMIT - 0.5) / 4.0;
+        assert_eq!(kernel_radius(boundary), Err(FS_E_INVALID_ARG));
+        let just_below = f64::from_bits(boundary.to_bits() - 1);
+        assert!(kernel_radius(just_below).is_ok());
+    }
+
+    #[test]
+    fn gaussian_rejects_extreme_sigma_without_allocating_a_kernel() {
+        let image = FsImage {
+            h: 2,
+            w: 2,
+            px: vec![0.0; 4],
+            dtype: FS_DTYPE_F64,
+            lo: 0.0,
+            hi: 1.0,
+        };
+        for sigma in [1.0e300, 2.0e18] {
+            let mut out = 1 as *mut FsImage;
+            assert_eq!(fs_gauss(&image, sigma, &mut out), FS_E_INVALID_ARG);
+            assert!(out.is_null());
+        }
+    }
+
+    #[test]
+    fn fallible_buffer_sizing_reports_out_of_memory() {
+        let too_many = usize::MAX / std::mem::size_of::<f64>() + 1;
+        assert_eq!(try_zeroed_f64_vec(too_many), Err(FS_E_OUT_OF_MEMORY));
+    }
 }

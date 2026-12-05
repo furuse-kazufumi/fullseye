@@ -103,6 +103,19 @@ def test_operators_reject_the_wrong_sort():
         fslib.gauss(fslib.threshold(img, 0.5, 1.0), 1.0)   # a Region is not an image
 
 
+def test_gauss_rejects_out_of_domain_sigma_before_backend(monkeypatch):
+    img = fslib.FImage(np.ones((2, 2)), value_range=(0.0, 1.0))
+
+    def unexpected_backend_call(*args, **kwargs):
+        raise AssertionError("gauss backend was called for an invalid radius")
+
+    monkeypatch.setattr(fslib.ndi, "gaussian_filter", unexpected_backend_call)
+    with fslib.profile("reference"):
+        for sigma in (2.0e18, 1.0e300):
+            with pytest.raises(FsValueError, match="2\\^31"):
+                fslib.gauss(img, sigma)
+
+
 # --------------------------------------------------------------------------- #
 # Claim 2: one operator, several backends, selected by profile
 # --------------------------------------------------------------------------- #

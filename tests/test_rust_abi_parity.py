@@ -361,7 +361,7 @@ GAUSS_CASES = [
 ]
 
 
-@pytest.mark.parametrize("sigma", [1.0, 2.5, 1.0e-300])
+@pytest.mark.parametrize("sigma", [0.1, 0.125, 1.0, 2.5, 1.0e-300])
 @pytest.mark.parametrize("name,make", GAUSS_CASES, ids=[c[0] for c in GAUSS_CASES])
 def test_gauss_matches_the_python_oracle(rust, name, make, sigma):
     """`fs_gauss` は**端まで**一致する。
@@ -402,6 +402,18 @@ def test_gauss_rejects_a_nonpositive_sigma(rust):
         assert rust.fs_gauss(img, s, C.byref(out)) != 0, "Rust が sigma=%r を受けた" % s
         with pytest.raises(Exception):
             fslib.gauss(fslib.FImage(np.full((8, 8), 0.5), value_range=(0.0, 1.0)), s)
+    rust.fs_image_release(img)
+
+
+def test_gauss_rejects_out_of_domain_sigma_without_process_failure(rust):
+    img, _ = _rust_image(rust, np.full((2, 2), 0.5), (0.0, 1.0))
+    for sigma in (2.0e18, 1.0e300):
+        out = C.c_void_p(0x1234)
+        assert rust.fs_gauss(img, sigma, C.byref(out)) == 1
+        assert not out.value
+    out = C.c_void_p()
+    assert rust.fs_gauss(img, 1.0, C.byref(out)) == 0
+    rust.fs_image_release(out)
     rust.fs_image_release(img)
 
 

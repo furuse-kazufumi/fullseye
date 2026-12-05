@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — 未定
 
+- Rust の C ABI `fs_gauss` と `fs_apply` の gauss が巨大な sigma で abort せず、定義域外を `FS_E_INVALID_ARG`、確保失敗を `FS_E_OUT_OF_MEMORY` として返すようにした。
+
 - C API の空の points/contour 結果を拒否する契約を明確にしました。
 - 空の region を `fs_region_runs` の `NULL` + 0 と `FS_OK` で表せるようにしました。
 - C API の結果契約試験を結果側の規則まで検証し、Rust の既定 toolchain をテスト環境から引き継ぐようにしました。

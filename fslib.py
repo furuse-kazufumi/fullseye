@@ -717,8 +717,28 @@ def measure_all(objs: ObjectSet):
 region_features = measure_all
 
 
+def _validate_gauss_sigma(sigma: float) -> float:
+    """Validate the Gaussian radius contract before any backend is called.
+
+    The native and Python routes share ``int(4*sigma + 0.5)`` with a strict
+    ``radius < 2**31`` limit. / ネイティブ経路と Python 経路で同じ半径契約を
+    先に検査し、巨大な値を scipy や OpenCV の内部へ渡さずに拒否する。
+    """
+    try:
+        value = float(sigma)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise FsValueError("gauss: sigma must be a finite positive number") from exc
+    radius = 4.0 * value + 0.5
+    if not math.isfinite(value) or value <= 0.0 or not math.isfinite(radius) or radius >= 2**31:
+        raise FsValueError(
+            "gauss: sigma must satisfy 0 < sigma and 4*sigma + 0.5 < 2^31, got %r"
+            % (sigma,))
+    return value
+
+
 def gauss(img: FImage, sigma: float) -> FImage:
     _require(img, FImage, "gauss")
+    _validate_gauss_sigma(sigma)
     return _dispatch("gauss", img, sigma)
 
 
