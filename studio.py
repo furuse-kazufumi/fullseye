@@ -334,7 +334,7 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
 
     def _save_as(parent, src, filt):
         dst, _ = QtWidgets.QFileDialog.getSaveFileName(
-            parent, "Save", os.path.basename(src), filt)
+            parent, tr("Save"), os.path.basename(src), filt)
         if dst:
             try:
                 atomic_write(dst, lambda temporary: shutil.copyfile(src, temporary),
@@ -5587,7 +5587,7 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
             pm = self._item.pixmap()
             if pm.isNull():
                 return
-            path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Save image", "view.png",
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(self, tr("Save image"), "view.png",
                                                             "PNG (*.png);;All files (*)")
             if not path:
                 return
@@ -5976,7 +5976,7 @@ def _viewer3d_class(QtWidgets, QtGui, QtCore):
             if self.screenshot_cb is not None:
                 self.screenshot_cb(self)
                 return
-            path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Save 3-D screenshot",
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(self, tr("Save 3-D screenshot"),
                                                             "view3d.png", "PNG (*.png);;All files (*)")
             if not path:
                 return
@@ -8568,8 +8568,9 @@ def build_window(model=None, start_mode="pipeline"):
 
     act_open_img = _act("Open image…", "Ctrl+O", "Load an image file as the base frame")
     act_demo = _act("Synthetic demo", None, "Load the built-in synthetic demo scene")
-    act_save_res = _act("Save result…", "Ctrl+S",
-                        "Save the pipeline OUTPUT (the raw array, not the LUT/overlay view) as a PNG")
+    _save_result_tip = ("Save the pipeline OUTPUT (the raw array, not the LUT/overlay view) "
+                        "as a PNG (Ctrl+S); use ▼ to save the displayed view")
+    act_save_res = _act("Save result…", "Ctrl+S", _save_result_tip)
     act_save_view = _act("Save view as shown…", None,
                          "Save the graphics window exactly as displayed (LUT / overlay applied)")
     act_copy_res = _act("Copy result image", None,
@@ -9588,7 +9589,7 @@ def build_window(model=None, start_mode="pipeline"):
     rv.setContentsMargins(6, 6, 6, 6)
     b_load = _tbtn("open", "Open an image file (Ctrl+O)")
     b_demo = _tbtn("demo", "Load the synthetic demo scene")
-    b_save = _tbtn("save", "Save the displayed result (Ctrl+S)")
+    b_save = _tbtn("save", _save_result_tip)
     ImageView = _image_view_class(QtWidgets, QtGui, QtCore)
     Viewer3D = _viewer3d_class(QtWidgets, QtGui, QtCore)
     win._viewer3d_class = Viewer3D               # for tests / feature-inspection dialog
@@ -12864,7 +12865,8 @@ def build_window(model=None, start_mode="pipeline"):
 
     def load_image():
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            win, "Open image", _proj_path("image"), "Images (%s)" % " ".join("*" + e for e in IMAGE_FILE_EXTS))
+            win, tr("Open image"), _proj_path("image"),
+            tr("Images (%s)") % " ".join("*" + e for e in IMAGE_FILE_EXTS))
         if path:
             return _load_image_path(path)
         return False
@@ -12944,7 +12946,7 @@ def build_window(model=None, start_mode="pipeline"):
         return raw if isinstance(raw, np.ndarray) else None
 
     def _save_array(arr, title, default, what):
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, title, _proj_path("result", default),
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, tr(title), _proj_path("result", default),
                                                         "PNG (*.png);;All files (*)")
         if not path:
             return
@@ -13002,13 +13004,20 @@ def build_window(model=None, start_mode="pipeline"):
         flash(tr("Saved: %s") % os.path.basename(str(written[0])))
 
     save_menu = QtWidgets.QMenu(b_save)
-    save_raw_action = save_menu.addAction("○ Raw values")
-    save_display_action = save_menu.addAction("○ Displayed image")
-    save_both_action = save_menu.addAction("○ Both")
+    save_raw_action = save_menu.addAction(tr("Save raw values (.npy)…"))
+    save_display_action = save_menu.addAction(tr("Save displayed image (.png)…"))
+    save_both_action = save_menu.addAction(tr("Save both…"))
+    save_raw_action.setToolTip(tr("Save the raw values as a NumPy .npy file"))
+    save_raw_action.setStatusTip(save_raw_action.toolTip())
+    save_display_action.setToolTip(tr("Save the displayed image as a PNG file"))
+    save_display_action.setStatusTip(save_display_action.toolTip())
+    save_both_action.setToolTip(tr("Save raw values and the displayed image as .npy and .png files"))
+    save_both_action.setStatusTip(save_both_action.toolTip())
     save_raw_action.triggered.connect(save_raw_numeric)
     save_display_action.triggered.connect(save_view)
     save_both_action.triggered.connect(save_both)
     b_save.setMenu(save_menu); b_save.setPopupMode(QtWidgets.QToolButton.MenuButtonPopup)
+    win._save_button = b_save
     win._save_output_actions = {"raw": save_raw_action, "display": save_display_action,
                                 "both": save_both_action}
 
@@ -13022,7 +13031,7 @@ def build_window(model=None, start_mode="pipeline"):
         pm = gv._item.pixmap()
         if pm.isNull():
             flash("nothing to save in this window"); return
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, "Save graphics window", "graphics.png",
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, tr("Save graphics window"), "graphics.png",
                                                         "PNG (*.png);;All files (*)")
         if not path:
             return
@@ -13066,7 +13075,7 @@ def build_window(model=None, start_mode="pipeline"):
             flash("copied export to the clipboard")
 
         def _save_py():
-            path, _ = QtWidgets.QFileDialog.getSaveFileName(dlg, "Save pipeline as Python",
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(dlg, tr("Save pipeline as Python"),
                                                             "pipeline.py", "Python (*.py)")
             if not path:
                 return
@@ -13357,7 +13366,7 @@ def build_window(model=None, start_mode="pipeline"):
             return
         if not model.stages:
             flash("build a pipeline first, then validate it on a holdout set"); return
-        folder = QtWidgets.QFileDialog.getExistingDirectory(win, "Holdout image folder")
+        folder = QtWidgets.QFileDialog.getExistingDirectory(win, tr("Holdout image folder"))
         if not folder:
             return
         try:
@@ -13368,7 +13377,7 @@ def build_window(model=None, start_mode="pipeline"):
         if not paths:
             flash("no images (%s) in that folder" % "/".join(e[1:] for e in _IMG_EXTS)); return
         gt_dir = QtWidgets.QFileDialog.getExistingDirectory(
-            win, "Ground-truth folder (optional — Cancel to skip)")
+            win, tr("Ground-truth folder (optional — Cancel to skip)"))
         gt_paths = None
         if gt_dir:
             gt_paths = [os.path.join(gt_dir, n) if os.path.exists(os.path.join(gt_dir, n)) else None
@@ -14466,7 +14475,7 @@ def build_window(model=None, start_mode="pipeline"):
             if ed is None:
                 return
             p, _f = QtWidgets.QFileDialog.getSaveFileName(
-                dlg, "Save Python file",
+                dlg, tr("Save Python file"),
                 os.path.join(repo_root, ed._hint or "untitled.py"), "Python (*.py)")
             if p:
                 save_to(p)
@@ -14509,7 +14518,7 @@ def build_window(model=None, start_mode="pipeline"):
 
         def do_open():
             p, _f = QtWidgets.QFileDialog.getOpenFileName(
-                dlg, "Open Python file", repo_root, "Python (*.py)")
+                dlg, tr("Open Python file"), repo_root, "Python (*.py)")
             if p:
                 open_path(p)
 
@@ -15104,7 +15113,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     def _open_viewer_dialog():
         ps, _f = QtWidgets.QFileDialog.getOpenFileNames(
-            win, "Open images", "", "Images (%s)" % " ".join("*" + e for e in IMAGE_FILE_EXTS))
+            win, tr("Open images"), "", tr("Images (%s)") % " ".join("*" + e for e in IMAGE_FILE_EXTS))
         show_image_viewer(ps or None)
     act_viewer.triggered.connect(lambda _=False: _open_viewer_dialog())
     act_save_res.triggered.connect(save_result); act_export.triggered.connect(export)
@@ -16606,7 +16615,7 @@ def build_window(model=None, start_mode="pipeline"):
         the synthetic demo cloud so the viewer is explorable immediately."""
         if path is None:
             path, _ = QtWidgets.QFileDialog.getOpenFileName(
-                win, "Open 3-D data (Cancel = demo cloud)", "", _POINT_FILE_FILTER)
+                win, tr("Open 3-D data (Cancel = demo cloud)"), "", _POINT_FILE_FILTER)
         if not path:
             return open_viewer3d_window(None)
         try:
@@ -16873,7 +16882,7 @@ def build_window(model=None, start_mode="pipeline"):
 
         def _load_cloud():
             path, _ = QtWidgets.QFileDialog.getOpenFileName(
-                dlg, "Open point cloud", "", _POINT_FILE_FILTER)
+                dlg, tr("Open point cloud"), "", _POINT_FILE_FILTER)
             if not path:
                 return
             try:
@@ -17894,7 +17903,7 @@ def build_window(model=None, start_mode="pipeline"):
             if source.currentIndex() == 0:
                 state["clip"], state["name"] = demo_clip()
             else:
-                path, _f = QtWidgets.QFileDialog.getOpenFileName(dlg, "Open a clip or a stack", "",
+                path, _f = QtWidgets.QFileDialog.getOpenFileName(dlg, tr("Open a clip or a stack"), "",
                                                                  "Clips and stacks (*.npy *.gif *.mp4 *.avi *.hdf *.h5 *.hdf5);;All files (*)")
                 if not path:
                     source.setCurrentIndex(0); return
@@ -17908,7 +17917,7 @@ def build_window(model=None, start_mode="pipeline"):
         def on_save():
             if state["clip"] is None:
                 return
-            path, _f = QtWidgets.QFileDialog.getSaveFileName(dlg, "Save the orbit as GIF", "video_cube.gif", "GIF (*.gif)")
+            path, _f = QtWidgets.QFileDialog.getSaveFileName(dlg, tr("Save the orbit as GIF"), "video_cube.gif", "GIF (*.gif)")
             if not path:
                 return
             m = MODES[mode.currentIndex()]
@@ -17983,7 +17992,7 @@ def build_window(model=None, start_mode="pipeline"):
             pass
 
     def load_frame_b():
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(win, "Open frame B", "",
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(win, tr("Open frame B"), "",
                                                         "Images (*.png *.jpg *.bmp *.tif)")
         if not path:
             return
@@ -18022,7 +18031,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     def save_pipe():
         import json
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, "Save pipeline", _proj_path("pipeline", "pipeline.json"),
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, tr("Save pipeline"), _proj_path("pipeline", "pipeline.json"),
                                                         "JSON (*.json)")
         if not path:
             return
@@ -18161,7 +18170,7 @@ def build_window(model=None, start_mode="pipeline"):
     }
 
     def _open_pipe_path(path):
-        if not confirm_discard("Open pipeline"):
+        if not confirm_discard(tr("Open pipeline")):
             return
         try:
             from json_strict import read_untrusted
@@ -18266,6 +18275,10 @@ def build_window(model=None, start_mode="pipeline"):
         """プロジェクトが開いている間の、保存・開くダイアログの初期位置(種類の置き場所。無ければ聞く)。閉じていれば *default*。"""
         pj = getattr(win, "_project", None)
         if not pj or not pj["root"]():
+            image_path = state.get("image_path")
+            if image_path:
+                image_dir = os.path.dirname(str(image_path))
+                return os.path.join(image_dir, default) if default else image_dir
             return default
         d = pj["ensure_kind_dir"](kind)
         return (os.path.join(d, default) if default else d) if d else default
@@ -18336,7 +18349,7 @@ def build_window(model=None, start_mode="pipeline"):
     _rebuild_recent_folders()
 
     def open_pipe():
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(win, "Open pipeline", _proj_path("pipeline"), "JSON (*.json)")
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(win, tr("Open pipeline"), _proj_path("pipeline"), "JSON (*.json)")
         if path:
             _open_pipe_path(path)
 
