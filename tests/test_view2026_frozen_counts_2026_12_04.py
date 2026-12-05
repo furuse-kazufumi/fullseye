@@ -84,10 +84,18 @@ def test_unrelated_live_inputs_do_not_change_view_pages(tmp_path: Path, monkeypa
         "category": "review",
         "title": {"ja": "凍結試験", "en": "Freeze probe"},
         "summary": {"ja": "凍結試験の PoC", "en": "A freeze-test PoC"},
+        "source_url": "https://example.test/freeze-probe",
     }
     changed_post = copy.deepcopy(post)
     changed_post["exhibits"].append(row)
-    assert render_post_view_page(changed_post, "ja") != render_post_view_page(post, "ja")
+    for lang, depth in (("ja", 0), ("en", 1)):
+        page = render_post_view_page(changed_post, lang, depth=depth)
+        assert page != render_post_view_page(post, lang, depth=depth)
+        assert row["id"] in page
+        assert row["category"] in page
+        assert row["title"][lang] in page
+        assert row["summary"][lang] in page
+        assert row["source_url"] in page
     before_top = top.build_poc_cases("")
     with monkeypatch.context() as m:
         m.setattr(top, "_post_poc_rows", lambda: post_exhibits(changed_post))

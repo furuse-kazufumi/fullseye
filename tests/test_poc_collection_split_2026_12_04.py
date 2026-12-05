@@ -59,13 +59,64 @@ def test_post_view_ledger_cannot_overlap_view_roster():
 
 
 def test_post_view_page_uses_the_shared_renderer_and_has_both_languages():
-    _view, post = _data()
+    _view, empty_post = _data()
+    post = copy.deepcopy(empty_post)
+    post["exhibits"] = [
+        {
+            "id": "poc_page_content_probe",
+            "added": "2026-12-05",
+            "category": "content probe",
+            "title": {"ja": "ページ内容探針", "en": "Page content probe"},
+            "summary": {"ja": "内容を確認する試験", "en": "A content assertion probe"},
+            "source_url": "https://example.test/page-content-probe",
+            "media_path": "assets/poc/page-content-probe.png",
+        },
+        {
+            "id": "poc_page_content_second",
+            "added": "2026-12-05",
+            "category": "content probe",
+            "title": {"ja": "二つ目の探針", "en": "Second content probe"},
+            "summary": {"ja": "二件目の内容", "en": "The second entry"},
+            "source_url": "https://example.test/page-content-second",
+        },
+    ]
     assert post["langs"]                                                   # 空なら下の for は何も確かめない
     for lang in post["langs"]:
         page = render_post_view_page(post, lang, depth=0 if lang == "ja" else 1)
         assert page.startswith("---\n")
         assert post["title"][lang] in page
-        assert post["empty"][lang] in page
+        assert "content probe" in page
+        for row in post["exhibits"]:
+            assert row["id"] in page
+            assert row["title"][lang] in page
+            assert row["summary"][lang] in page
+            assert row["source_url"] in page
+            if row.get("media_path"):
+                prefix = "../" * (1 if lang == "ja" else 2)
+                assert prefix + row["media_path"] in page
+
+
+def test_post_view_content_test_rejects_a_renderer_that_drops_exhibits(monkeypatch):
+    """The content assertions must fail when a renderer keeps only headings."""
+    view, empty_post = _data()
+    post = copy.deepcopy(empty_post)
+    post["exhibits"] = [{
+        "id": "poc_dropped_by_probe",
+        "added": "2026-12-05",
+        "category": "negative control",
+        "title": {"ja": "捨てられる展示", "en": "Dropped exhibit"},
+        "summary": {"ja": "消える内容", "en": "Content that must not disappear"},
+        "source_url": "https://example.test/dropped",
+    }]
+
+    def dropping_renderer(data, lang, *, depth=0):
+        return "---\n# %s\nentries: %d\n%s\n" % (
+            data["title"][lang], len(data["exhibits"]), data["empty"][lang])
+
+    monkeypatch.setattr(sys.modules[__name__], "_data", lambda: (view, post))
+    monkeypatch.setattr(sys.modules[__name__], "render_post_view_page", dropping_renderer)
+    with pytest.raises(AssertionError):
+        test_post_view_page_uses_the_shared_renderer_and_has_both_languages()
 
 
 def test_view_generated_sidecars_have_no_post_view_ids():
