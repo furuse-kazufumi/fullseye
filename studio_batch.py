@@ -175,22 +175,22 @@ def _numeric_values(result):
     return answer
 
 
+def _atomic_write_output(path, writer, output_root, *, suffix):
+    """Atomically replace a batch output after one final-path link check.
+
+    出力フォルダ内の最終要素が symlink / reparse point なら断る。
+    出力フォルダの親は利用者の選択として受け入れ、画像と summary は同じ規則を使う。
+    """
+    _reject_linked_path(path, output_root)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    _reject_linked_path(path, output_root)
+    return atomic_write(path, writer, suffix=suffix, reject_links_under=output_root)
+
+
 def _save_image(path, value, output_root):
     import imgio
-    _reject_linked_path(path, output_root)
-    try:
-        stat = os.lstat(path)
-    except FileNotFoundError:
-        stat = None
-    except OSError as exc:
-        raise OSError("could not inspect output path before saving: %s" % path) from exc
-    if stat is not None and (os.path.islink(path)
-                             or bool(getattr(stat, "st_file_attributes", 0) & 0x400)):
-        raise ValueError("refusing to overwrite a symbolic link or reparse point: %s" % path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    _reject_linked_path(path, output_root)
-    atomic_write(path, lambda temporary: imgio.save(temporary, np.asarray(value)),
-                 suffix=path.suffix or ".tmp", reject_links_under=output_root)
+    _atomic_write_output(path, lambda temporary: imgio.save(temporary, np.asarray(value)),
+                         output_root, suffix=path.suffix or ".tmp")
 
 
 def run_batch(plan, run_one: Callable, *, should_stop: Callable, on_progress: Callable):
@@ -257,5 +257,5 @@ def run_batch(plan, run_one: Callable, *, should_stop: Callable, on_progress: Ca
                        "error": error}
                 row.update({key: numbers[key] for key in columns if key in numbers})
                 writer.writerow(row)
-    atomic_write(summary_path, write_summary, suffix=".csv", reject_links_under=plan.out_dir)
+    _atomic_write_output(summary_path, write_summary, plan.out_dir, suffix=".csv")
     return BatchResult(done, failed, stopped, elapsed, numeric, statuses, summary_path)

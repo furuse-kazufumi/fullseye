@@ -11,6 +11,7 @@ Studio round-trip now rejects lossy or duplicate stage keys, and file listings u
 Studio round-trip tolerances now reject non-finite values instead of accepting mismatched results.
 
 Studio の深い JSON、失敗途中の新規パイプライン作成、リンクを経由するバッチ出力、入力配下の出力先を安全に扱うようにしました。
+Studio の大きな JSON は全体の構文とトップレベルの印を確認し、同じ実体のパラメータ別名を二重登録せず、バッチの画像と要約は同じリンク拒否規則で保存します。
 
 ## 1.2.2 — 2026-12-05
 

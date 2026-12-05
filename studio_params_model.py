@@ -416,6 +416,22 @@ def _stamp(path: str) -> FileStamp:
     return FileStamp(st.st_mtime_ns, st.st_size, digest)
 
 
+def _same_file(left: str | os.PathLike, right: str | os.PathLike) -> bool:
+    """Compare file identity, including symlink aliases and hardlinks.
+
+    実体の正規化を先に行い、別名の symlink を同じ列として扱う。
+    正規化された文字列だけでは拾えない hardlink は ``samefile`` で確かめる。
+    """
+    left_abs = os.path.abspath(os.fspath(left))
+    right_abs = os.path.abspath(os.fspath(right))
+    if os.path.normcase(os.path.realpath(left_abs)) == os.path.normcase(os.path.realpath(right_abs)):
+        return True
+    try:
+        return os.path.samefile(left_abs, right_abs)
+    except (OSError, ValueError):
+        return False
+
+
 def _xml_fail(where: str, msg: str) -> ParamFileError:
     return ParamFileError("%s: %s" % (where, msg))
 
@@ -843,9 +859,8 @@ class ParamsModel:
         ext = os.path.splitext(p)[1].lower()
         if ext not in FORMATS and ext not in (".jsonc", ".json5"):
             return Outcome(False, "load.refused", (os.path.basename(p) or p, "%s: unknown extension %r (use .json, .toml, .yaml / .yml or .xml)" % (p, ext)), path=p)
-        ap = os.path.normcase(os.path.abspath(p))
         for c in self.columns:
-            if c.path and os.path.normcase(c.path) == ap:
+            if c.path and _same_file(p, c.path):
                 return Outcome(False, "load.duplicate", (c.name,), column=self.columns.index(c), path=p)
         try:
             col = self._read_column(p, self._next_cid, None)
