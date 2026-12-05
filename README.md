@@ -161,13 +161,17 @@ of them breaks, CI goes red.
 
 | Course | For | Run this first (5 min) | Then read (30 min) |
 |---|---|---|---|
-| **Explainable inspection** | inspection / QA engineers | `py -3.11 examples/poc_solder_fillet_aoi.py` — solder-fillet AOI | `examples/poc_fabric_defect.py` — misses and false alarms counted separately |
-| **3-D vision for robotics** | robotics / 3-D metrology | `py -3.11 examples/perception_pipeline.py` — stereo → depth → point cloud → traversability | `examples/grasp_pose.py` — register a cloud to a model, get 6-DoF pose and approach |
-| **Physics-based NDT** | X-ray / optics / measurement | `py -3.11 examples/ct_reconstruction.py` — projections → reconstruction → dimensions in mm and a void count | `examples/poc_ct_void_morphology.py` — why one pass/fail number is blind to shape |
+| **Explainable inspection** | inspection / QA engineers | `python -m examples.poc_solder_fillet_aoi` — solder-fillet AOI | `examples/poc_fabric_defect.py` — misses and false alarms counted separately |
+| **3-D vision for robotics** | robotics / 3-D metrology | `python -m examples.perception_pipeline` — stereo → depth → point cloud → traversability | `examples/grasp_pose.py` — register a cloud to a model, get 6-DoF pose and approach |
+| **Physics-based NDT** | X-ray / optics / measurement | `python -m examples.ct_reconstruction` — projections → reconstruction → dimensions in mm and a void count | `examples/poc_ct_void_morphology.py` — why one pass/fail number is blind to shape |
 
 Every one of them carries a ground truth and prints the null (do-nothing) result beside
 the method. How far each capability is actually verified is a generated ledger:
 [`docs/MATURITY.md`](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MATURITY.md).
+
+The `python -m examples.<name>` commands work after a PyPI install from any working
+directory. From a clone, run the corresponding `py -3.11 examples/<name>.py` command
+from the clone root.
 
 Two more doors, both new since 0.1.11 and both honest about their limits:
 

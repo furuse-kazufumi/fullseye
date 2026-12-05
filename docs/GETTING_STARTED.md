@@ -15,13 +15,16 @@ Fullseye は広いので、**最初に開く 1 本**を決められないと止�
 
 | 入口 | 想定する人 | 5 分:まず動かす | 30 分:中を追う | 半日:自分のデータで |
 |---|---|---|---|---|
-| **説明できる外観検査** | 検査・品質保証 | `py -3.11 examples/poc_solder_fillet_aoi.py` はんだフィレットの AOI | `py -3.11 examples/poc_fabric_defect.py` 見逃しと誤検出を分けて数える | [CAPABILITIES.md](CAPABILITIES.md) の「見つける」→ Studio で自分の画像に |
-| **ロボットのための 3-D** | ロボット・3-D 計測 | `py -3.11 examples/perception_pipeline.py` ステレオ→深度→点群→通行可能性 | `py -3.11 examples/grasp_pose.py` 点群をモデルに合わせて 6-DoF 姿勢と把持方向 | [EXAMPLES_3D.md](EXAMPLES_3D.md) → 自分の点群・メッシュを入れる |
-| **物理に基づく非破壊検査** | X 線・光学・計測 | `py -3.11 examples/ct_reconstruction.py` 投影→再構成→寸法 mm と欠陥数 | `py -3.11 examples/poc_ct_void_morphology.py` 合否 1 個の数字が形に盲目な理由 | [CAPABILITIES.md](CAPABILITIES.md) の「形にする」→ 自分のボリューム |
+| **説明できる外観検査** | 検査・品質保証 | `python -m examples.poc_solder_fillet_aoi` はんだフィレットの AOI | `python -m examples.poc_fabric_defect` 見逃しと誤検出を分けて数える | [CAPABILITIES.md](CAPABILITIES.md) の「見つける」→ Studio で自分の画像に |
+| **ロボットのための 3-D** | ロボット・3-D 計測 | `python -m examples.perception_pipeline` ステレオ→深度→点群→通行可能性 | `python -m examples.grasp_pose` 点群をモデルに合わせて 6-DoF 姿勢と把持方向 | [EXAMPLES_3D.md](EXAMPLES_3D.md) → 自分の点群・メッシュを入れる |
+| **物理に基づく非破壊検査** | X 線・光学・計測 | `python -m examples.ct_reconstruction` 投影→再構成→寸法 mm と欠陥数 | `python -m examples.poc_ct_void_morphology` 合否 1 個の数字が形に盲目な理由 | [CAPABILITIES.md](CAPABILITIES.md) の「形にする」→ 自分のボリューム |
 
 どの例も**真値を持っています**(閉形式か合成)。ゼロ点(何もしない場合)を必ず併記するので、
 「効いた」と言えるかどうかを自分で確かめられます。どこまで検証できているかの台帳は
 [MATURITY.md](MATURITY.md) —— 手で書かず、走る門と実データの有無から数えて出しています。
+
+上の `python -m examples.<name>` は PyPI からインストールした後、任意の作業フォルダで
+実行できます。clone を使う場合は、対応する `py -3.11 examples/<name>.py` を clone の根から実行してください。
 
 ---
 

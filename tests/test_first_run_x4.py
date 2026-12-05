@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,20 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _documented_first_example_modules() -> list[str]:
+    """Read the first runnable module from every public getting-started guide.
+
+    文書のコードを試験へ写し取らず、公開導線そのものから最初の module 名を読む。
+    """
+    guide_paths = [ROOT / "README.md", *sorted((ROOT / "docs").glob("GETTING_STARTED*.md"))]
+    modules = []
+    for path in guide_paths:
+        matches = re.findall(r"`(python -m examples\.[A-Za-z0-9_]+)`", path.read_text(encoding="utf-8"))
+        assert matches, "文書に PyPI 用の examples module コマンドが無い: %s" % path
+        modules.append(matches[0].split(maxsplit=2)[-1])
+    return modules
 
 
 def _env() -> dict[str, str]:
@@ -43,6 +58,49 @@ def test_quickstart_copied_outside_checkout_skips_checkout_only_stages(tmp_path)
     assert run.returncode == 0, run.stderr
     assert "checkout-only stages skipped" in run.stdout
     assert "PASS: registry/API stages completed" in run.stdout
+
+
+def test_first_documented_example_runs_from_wheel_layout_and_writes_to_cwd(tmp_path):
+    """Execute the first guide command from a wheel-like staging directory.
+
+    The staged packages deliberately have no checkout marker and the child has
+    no checkout on ``PYTHONPATH``. / wheel 風の配置には clone の目印を置かず、
+    子プロセスの ``PYTHONPATH`` にも clone を入れない。図は site-packages
+    ではなく、利用者の作業フォルダへ出ることまで確認する。
+    """
+    modules = _documented_first_example_modules()
+    assert len(set(modules)) == 1, modules
+    module = modules[0]
+
+    stage = tmp_path / "wheel"
+    stage.mkdir()
+    for source in ROOT.glob("*.py"):
+        shutil.copy2(source, stage / source.name)
+    for package in ("examples", "fullseye", "studio_assets"):
+        shutil.copytree(ROOT / package, stage / package)
+
+    work = tmp_path / "empty-workdir"
+    work.mkdir()
+    env = {key: value for key, value in os.environ.items()
+           if key not in {"PYTHONPATH", "PYTHONHOME", "FULLSEYE_FIGURE_DIR", "FULLSEYE_FIGURES"}}
+    env.update({
+        "PYTHONPATH": str(stage),
+        "PYTHONUTF8": "1",
+        "CI": "1",
+        "FULLSEYE_NO_SHORTCUTS": "1",
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "NUMBA_NUM_THREADS": "1",
+    })
+    run = subprocess.run(
+        [sys.executable, "-m", module], cwd=work, env=env,
+        capture_output=True, text=True, check=False, timeout=300,
+    )
+    assert run.returncode == 0, run.stderr[-4000:]
+    output = work / "out" / "figures" / module.rsplit(".", 1)[-1]
+    assert output.is_dir(), run.stdout
+    assert (output / "figures.json").is_file(), run.stdout
+    assert not (stage / "out").exists(), "wheel staging に図を書いた: %s" % (stage / "out")
 
 
 def test_examples_have_one_file_relative_companion_runner():

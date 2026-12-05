@@ -3,7 +3,7 @@ title: "시작하기 (5분 만에 실행하기)"
 description: "Fullseye를 설치하고5분 안에 첫 연산자를 실행하는 방법을 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 78a1bef461d6 -->
+<!-- i18n-source-sha: f7ad45e48ef2 -->
 # 시작하기 (5분 만에 실행하기)
 
 <!-- i18n-switcher -->
@@ -17,9 +17,11 @@ Fullseye는 범위가 넓어서, 맨 처음 "무엇을 먼저 열어볼지"를 �
 
 | 진입점 | 대상 | 5분: 우선 실행 | 30분: 내부까지 추적 | 반나절: 내 데이터로 |
 |---|---|---|---|---|
-| **설명 가능한 외관 검사** | 검사·품질 보증 | `py -3.11 examples/poc_solder_fillet_aoi.py` 납땜 필렛(fillet) AOI | `py -3.11 examples/poc_fabric_defect.py` 미검출과 오검출을 나누어 집계 | [CAPABILITIES.md](CAPABILITIES.md)의 "찾기" → Studio에서 내 이미지로 |
-| **로봇을 위한 3-D** | 로봇·3-D 계측 | `py -3.11 examples/perception_pipeline.py` 스테레오→깊이→포인트 클라우드→주행 가능성 | `py -3.11 examples/grasp_pose.py` 포인트 클라우드를 모델에 정합해 6-DoF 자세와 파지 방향 산출 | [EXAMPLES_3D.md](EXAMPLES_3D.md) → 내 포인트 클라우드·메시 입력 |
-| **물리 기반 비파괴 검사** | X선·광학·계측 | `py -3.11 examples/ct_reconstruction.py` 투영→재구성→치수(mm)와 결함 수 | `py -3.11 examples/poc_ct_void_morphology.py` 합격/불합격이라는 숫자 하나가 형상에 왜 무지한가 | [CAPABILITIES.md](CAPABILITIES.md)의 "형상화" → 내 볼륨 데이터로 |
+| **설명 가능한 외관 검사** | 검사·품질 보증 | `python -m examples.poc_solder_fillet_aoi` 납땜 필렛(fillet) AOI | `python -m examples.poc_fabric_defect` 미검출과 오검출을 나누어 집계 | [CAPABILITIES.md](CAPABILITIES.md)의 "찾기" → Studio에서 내 이미지로 |
+| **로봇을 위한 3-D** | 로봇·3-D 계측 | `python -m examples.perception_pipeline` 스테레오→깊이→포인트 클라우드→주행 가능성 | `python -m examples.grasp_pose` 포인트 클라우드를 모델에 정합해 6-DoF 자세와 파지 방향 산출 | [EXAMPLES_3D.md](EXAMPLES_3D.md) → 내 포인트 클라우드·메시 입력 |
+| **물리 기반 비파괴 검사** | X선·광학·계측 | `python -m examples.ct_reconstruction` 투영→재구성→치수(mm)와 결함 수 | `python -m examples.poc_ct_void_morphology` 합격/불합격이라는 숫자 하나가 형상에 왜 무지한가 | [CAPABILITIES.md](CAPABILITIES.md)의 "형상화" → 내 볼륨 데이터로 |
+
+`python -m examples.<name>` 명령은 PyPI 설치 후 어느 작업 폴더에서나 실행할 수 있습니다. Clone을 사용하는 경우 해당 `py -3.11 examples/<name>.py` 명령을 clone 루트에서 실행하세요.
 
 어느 예제든 **참값(ground truth)**을 갖고 있습니다(폐형해 또는 합성 데이터). 항상 제로 포인트(아무것도 하지 않았을 때)의
 결과를 함께 제시하므로, "효과가 있었다"고 말할 수 있는지 스스로 확인할 수 있습니다. 어디까지 검증되어 있는지의

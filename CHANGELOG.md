@@ -3,6 +3,7 @@
 ## 1.2.4 — (未定)
 
 - `fullseye run <pipeline> --describe` now returns a non-zero exit code when pipeline validation reports an error.
+- Getting-started examples now use PyPI-safe `python -m examples.<name>` entry points and write default figures to the caller's working directory.
 
 All notable changes to the PyPI package `fullseye`. Dates are release dates (JST).
 Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/release.yml`).
