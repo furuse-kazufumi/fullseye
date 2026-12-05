@@ -7,6 +7,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
+- `polar_gpu` の photoelastic / SFP / DoLP バッチ入口を CPU 正本と同じ物理入力検査にそろえ、Jones / Mueller の非有限角度を fail-closed にしました。
+- CPU の検査関数を共有し、float32 の単位法線・バッチ形状・テンソル scalar・既定の DoLP clamp を維持する回帰試験を追加しました。
+
 - GPU binary-entry predicates now preserve float64 boundary decisions before float32 transfer; strict pipeline CUDA failures use the same explanatory fallback contract as `apply`.
 - `otsu` は単独呼び出しでは CPU 正本を使い、GPU 常駐パイプラインの途中では既存 kernel を使います。単独呼び出しを GPU と説明しないよう、公開 docs も鎖の中だけ GPU と記載します。
 - `otsu` の単独実行・鎖の先頭では、値そのものを使う float64 の CPU 正本を実行してから後段へ渡します。後段の二値処理は GPU に常駐させ、境界値での CPU/GPU 不一致を避けます。
