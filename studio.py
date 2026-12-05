@@ -10738,7 +10738,22 @@ def build_window(model=None, start_mode="pipeline"):
     run_snapshots = {}
     run_completed = {}
     run_stop_events = {}
+    batch_dialog_fields = []
+    win._batch_dialog_fields_all = batch_dialog_fields
     RunWorker = _run_worker_class(QtCore)
+
+    def _set_batch_execute_enabled(enabled):
+        """Keep every open batch dialog honest about the shared worker state.
+
+        開いているすべてのバッチ窓を同じ busy 状態にする / Keep every open
+        batch dialog synchronized with the one shared Studio worker state.
+        """
+        for fields in list(batch_dialog_fields):
+            execute = fields.get("execute")
+            try:
+                execute.setEnabled(bool(enabled and fields.get("ready", False)))
+            except RuntimeError:
+                batch_dialog_fields.remove(fields)
 
     def _current_run_token():
         return (model._img_ver, tuple(_stage_key(s) for s in model.stages))
@@ -10803,6 +10818,7 @@ def build_window(model=None, start_mode="pipeline"):
         """Retire a worker on the GUI thread, never from QThread.finished's emitter."""
         run_ctl.threads.pop(gen, None)
         run_stop_events.pop(gen, None)
+        _set_batch_execute_enabled(not run_ctl.running)
         update_actions()
 
     def _worker_done(gen, stopped):
@@ -11121,13 +11137,6 @@ def build_window(model=None, start_mode="pipeline"):
             win._run_outcome = "stopped" if result.stopped else ("failed" if result.failed else "done")   # D99
             run_progress.hide(); run_stop.hide(); run_stop.setEnabled(False)
             win._last_batch_result = result
-            fields = getattr(win, "_batch_dialog_fields", {})
-            execute = fields.get("execute") if isinstance(fields, dict) else None
-            if execute is not None:
-                try:
-                    execute.setEnabled(True)
-                except RuntimeError:
-                    pass
             skipped = sum(status_name == "skipped" for status_name in result.statuses.values())
             successful = result.done
             text = tr("%d images: %d succeeded / %d failed / %d skipped, summary.csv") % (
@@ -11143,7 +11152,13 @@ def build_window(model=None, start_mode="pipeline"):
     batch_bridge = _BatchBridge(win)
 
     def start_batch_async(plan):
-        """Submit one fixed pipeline generation for all files in *plan*."""
+        """Submit one fixed pipeline generation for all files in *plan*.
+
+        実行中は二重投入を拒否する / Reject a second batch while any Studio
+        worker is active, including callers that bypass the dialog.
+        """
+        if _refuse_if_busy():
+            return None
         import threading
         run_ctl.generation += 1
         gen = run_ctl.generation
@@ -11165,10 +11180,12 @@ def build_window(model=None, start_mode="pipeline"):
         run_ctl.threads[gen] = (thread, worker)
         win._batch_plan = plan
         win._batch_generation = gen
+        _set_batch_execute_enabled(False)
         run_status.setText(tr("Batch 0/%d") % len(plan.files))
         run_progress.setRange(0, len(plan.files)); run_progress.setValue(0); run_progress.show()
         run_stop.setText(tr("Request stop")); run_stop.setEnabled(True); run_stop.show()
         thread.start()
+        update_actions()
         return gen
 
     win._start_batch_async = start_batch_async
@@ -11914,6 +11931,7 @@ def build_window(model=None, start_mode="pipeline"):
         has_sel = 0 <= i < n
         has_res = isinstance(state.get("result"), np.ndarray)
         idle = not run_ctl.running
+        _set_batch_execute_enabled(idle)
         _enable(has_sel, act_remove, b_rm, act_bypass)
         _enable(has_sel and i > 0, act_up, b_up)
         _enable(has_sel and i < n - 1, act_down, b_dn)
@@ -11922,7 +11940,7 @@ def build_window(model=None, start_mode="pipeline"):
         _enable(n > 0 and idle, act_step, b_step, act_dbg_step, act_reset, b_reset, act_dbg_reset)
         _enable(n > 0 and idle, act_runall, b_runall, act_dbg_run)
         _enable(idle and state.get("run_once_available", False), b_run_once)
-        _enable(idle, run_current, b_percep, c_run, c_cont, c_step, act_run_sel)
+        _enable(idle, run_current, b_percep, c_run, c_cont, c_step, act_run_sel, act_batch)
 
     def sync_stage_ui():
         """Sync the knob sliders / stage description / action states to the current
@@ -12854,7 +12872,8 @@ def build_window(model=None, start_mode="pipeline"):
         fields = {"folder": folder, "patterns": patterns, "recursive": recursive,
                   "count": count, "output": output, "policy": policy,
                   "save_image": save_image, "save_csv": save_csv,
-                  "execute": execute, "preview": preview_buttons}
+                  "execute": execute, "preview": preview_buttons, "ready": False}
+        batch_dialog_fields.append(fields)
         win._batch_dialog_fields = fields
         win._batch_summary_label = summary
         win._batch_failures_button = failures
@@ -12869,10 +12888,13 @@ def build_window(model=None, start_mode="pipeline"):
                 current_files = studio_batch.list_inputs(
                     folder.text(), pattern_values(), recursive.isChecked())
             except ValueError as exc:
-                current_files = []; count.setText(tr("%d image(s) to process") % 0 + " · %s" % exc)
+                current_files = []; fields["ready"] = False
+                count.setText(tr("%d image(s) to process") % 0 + " · %s" % exc)
                 execute.setEnabled(False)
             else:
-                count.setText(tr("%d image(s) to process") % len(current_files)); execute.setEnabled(True)
+                fields["ready"] = True
+                count.setText(tr("%d image(s) to process") % len(current_files))
+                execute.setEnabled(not run_ctl.running)
                 if set_default or not output.text().strip():
                     output.setText(str(os.path.join(folder.text(), "results")))
             return current_files
@@ -12911,6 +12933,8 @@ def build_window(model=None, start_mode="pipeline"):
                 run_preview(selected)
 
         def execute_batch():
+            if _refuse_if_busy():
+                return
             try:
                 plan = build_plan()
             except Exception as exc:
