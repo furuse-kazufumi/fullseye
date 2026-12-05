@@ -332,10 +332,18 @@ def match_phase_3d(a, b, device="cpu", window="tukey", whitening=0.25):
     **Raises** ValueError: 形が違う、window の綴り違い、whitening が [0, 1] の外、torch の無い環境で device が cpu 以外。
     """
     _va, _vb = np.asarray(a), np.asarray(b)
+    if _va.ndim != 3 or _vb.ndim != 3:
+        raise ValueError("match_phase_3d: both volumes must be 3-D arrays "
+                         "(got ndim=%d and ndim=%d)" % (_va.ndim, _vb.ndim))
     if _va.shape != _vb.shape:
         raise ValueError("match_phase_3d: both volumes must share one shape "
                          "(got %r vs %r) — this operator correlates them "
                          "voxel-for-voxel" % (_va.shape, _vb.shape))
+    if 0 in _va.shape:
+        raise ValueError("match_phase_3d: volumes must have non-empty axes "
+                         "(got shape %r)" % (_va.shape,))
+    if not np.isfinite(_va).all() or not np.isfinite(_vb).all():
+        raise ValueError("match_phase_3d: volumes must contain only finite values")
     if window not in PHASE_3D_WINDOWS:
         raise ValueError("match_phase_3d: window must be 'tukey', 'hann' or None, got %r" % (window,))
     w = float(whitening) if not isinstance(whitening, bool) else float("nan")
@@ -640,9 +648,20 @@ def _fmt_spectrum(img2d, device):
 
 def _logpolar(img2d, nt, nr, device, rmin=2.0):
     """2D → log-polar(theta∈[0,π): |FFT| は 180° 対称、rho は対数)。grid_sample で GPU。"""
+    if len(img2d.shape) != 2:
+        raise ValueError("_logpolar: projected image must be 2-D (got shape %r)"
+                         % (tuple(img2d.shape),))
     H, W = img2d.shape
+    if H < 2 or W < 2:
+        raise ValueError("_logpolar: projected image needs at least 2 pixels per axis "
+                         "(got shape %r)" % ((H, W),))
+    if not np.isfinite(rmin) or rmin <= 0:
+        raise ValueError("_logpolar: rmin must be finite and positive (got %r)" % (rmin,))
     cy, cx = (H - 1) / 2.0, (W - 1) / 2.0
     rmax = min(H, W) / 2.0 - 1
+    if not np.isfinite(rmax) or rmax <= rmin:
+        raise ValueError("_logpolar: projected image is too small for a finite log-polar "
+                         "radius (rmax=%g must be greater than rmin=%g)" % (rmax, rmin))
     theta = torch.linspace(0, float(np.pi), nt, device=device)
     rho = torch.exp(torch.linspace(float(np.log(rmin)), float(np.log(rmax)), nr, device=device))
     ys = cy + rho[None, :] * torch.sin(theta[:, None])
@@ -689,6 +708,17 @@ def match_logpolar_z(a, b, device="cpu", project="mip", nt=360, nr=192):
     """
     v_a = np.asarray(a, np.float64)
     v_b = np.asarray(b, np.float64)
+    if v_a.ndim != 3 or v_b.ndim != 3:
+        raise ValueError("match_logpolar_z: a and b must be 3-D volumes "
+                         "(got ndim=%d and ndim=%d)" % (v_a.ndim, v_b.ndim))
+    if v_a.size == 0 or v_b.size == 0:
+        raise ValueError("match_logpolar_z: a and b must be non-empty 3-D volumes")
+    if not np.isfinite(v_a).all() or not np.isfinite(v_b).all():
+        raise ValueError("match_logpolar_z: a and b must contain only finite values")
+    if project not in ("mip", "sum"):
+        raise ValueError("match_logpolar_z: project must be 'mip' or 'sum', got %r" % (project,))
+    if int(nt) < 2 or int(nr) < 2:
+        raise ValueError("match_logpolar_z: nt and nr must be at least 2")
     pa = v_a.max(0) if project == "mip" else v_a.sum(0)
     pb = v_b.max(0) if project == "mip" else v_b.sum(0)
     ma = _fmt_spectrum(pa, device)
@@ -708,6 +738,8 @@ def match_logpolar_z(a, b, device="cpu", project="mip", nt=360, nr=192):
     dlr = fj - (nr if fj > nr / 2 else 0)
     angle = -float(dth) / nt * 180.0
     scale = float(np.exp(-float(dlr) / (nr - 1) * span))
+    if not np.isfinite(angle) or not np.isfinite(scale):
+        raise ValueError("match_logpolar_z: log-polar matching produced a non-finite result")
     return angle, scale
 
 
@@ -2046,7 +2078,8 @@ def icp_point2plane(src, dst, dst_normals, iters=30, tol=1e-9,
     P0 = np.ascontiguousarray(_s, np.float64)
     Q = np.ascontiguousarray(_d, np.float64)
     Nn = np.ascontiguousarray(_n, np.float64)
-    Nn = Nn / np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-12)
+    normal_norms = np.linalg.norm(Nn, axis=1, keepdims=True)
+    Nn = np.divide(Nn, normal_norms, out=np.zeros_like(Nn), where=normal_norms != 0.0)
     # ★2026-10-07 レビュー修正: 小角線形化 R ≈ I+[ω]× は「原点まわり」の回転。原点から遠い
     # 点群(UTM 座標など、オフセット 1e3 で回転誤差 23°)ではてこの腕 p が巨大になり、
     # 回転と並進の自由度がほぼ縮退して Gauss-Newton が誤った姿勢へ収束していた。
@@ -2318,7 +2351,8 @@ def estimate_point_normals(points, k=16, viewpoint=None):
         flip = np.einsum("ni,ni->n", nrm,
                          np.asarray(viewpoint, np.float64) - P) < 0
     nrm[flip] *= -1
-    return nrm / np.linalg.norm(nrm, axis=1, keepdims=True).clip(1e-12)
+    norms = np.linalg.norm(nrm, axis=1, keepdims=True)
+    return np.divide(nrm, norms, out=np.zeros_like(nrm), where=norms != 0.0)
 
 
 def mesh_to_points(vertices, faces, samples=20000, seed=0):
@@ -2589,9 +2623,12 @@ def morph_blackhat3d(vol, r=1, device="cpu", se="cube"):
 # 検出/マッチを「計測」に変える層(HALCON の 2D/3D metrology 相当)。全て閉形式。
 # ═══════════════════════════════════════════════════════════════════════════
 def _u(v):
-    """単位ベクトル化。"""
+    """単位ベクトル化。正のノルムは実ノルムで割り、零ベクトルは零のまま返す。"""
     v = np.asarray(v, float)
-    return v / np.linalg.norm(v).clip(1e-12)
+    norm = np.linalg.norm(v)
+    if norm == 0.0:
+        return np.zeros_like(v)
+    return v / norm
 
 
 def _vec(v, op, name):
@@ -2878,15 +2915,16 @@ def intersect_line_plane(line_pt, d, plane_pt, n):
     """直線 ∩ 平面 → 点(平行なら None)。
 
     ``t = ((plane_pt − line_pt)·n̂)/(d·n̂)`` で ``line_pt + t·d`` を返す(float 配列)。``d`` は単位化
-    しない(``t`` は ``d`` の長さ単位)。``|d·n̂| < 1e-9`` なら **None**(例外ではない。返り値を使う
-    前に None チェック)。面に含まれる直線(距離 0 かつ平行)も None。引数は数値の 2 または 3
+    しない(``t`` は ``d`` の長さ単位)。``d`` に対する内積が丸め誤差の範囲なら **None**(例外ではない。
+    返り値を使う前に None チェック)。面に含まれる直線(距離 0 かつ平行)も None。引数は数値の 2 または 3
     ベクトル、次元の混在は ValueError。2-D では ``n`` を直線の法線として線と線の交点になる。
     用途: 視線(``depth_to_points`` の点 − 原点)と ``fit_plane_3d`` の面との交点、レイと基準面。
     """
     line_pt, d, plane_pt, n = _vecs("intersect_line_plane",
                                     line_pt=line_pt, d=d, plane_pt=plane_pt, n=n)
     n = _u(n); dn = d @ n
-    if abs(dn) < 1e-9:
+    d_norm = np.linalg.norm(d)
+    if d_norm == 0.0 or abs(dn) <= 64.0 * np.finfo(float).eps * d_norm:
         return None
     t = (plane_pt - line_pt) @ n / dn
     return line_pt + t * d
@@ -3353,7 +3391,8 @@ def fit_zernike(disk_image, n_max=6, device="cpu", nr=48, nt=72, center=None, ra
 # ═══════════════════════════════════════════════════════════════════════════
 def _uo(v):
     v = np.asarray(v, float)
-    return v / np.linalg.norm(v, axis=-1, keepdims=True).clip(1e-12)
+    norms = np.linalg.norm(v, axis=-1, keepdims=True)
+    return np.divide(v, norms, out=np.zeros_like(v), where=norms != 0.0)
 
 
 def reflect(d, n):
@@ -3362,7 +3401,7 @@ def reflect(d, n):
     ``d``, ``n`` は内部で単位化する(長さは問わない)ので、返り値 ``r`` も単位ベクトル。最後の軸を
     ベクトルとみなすので ``(3,)`` でも ``(N,3)`` のバッチでも動く(2-D の ``(2,)`` も可)。``n`` の
     向きは問わない(``n`` と ``−n`` で同じ ``r``)。``d`` は「面へ向かう」向き(光線の進行方向)で
-    渡す。零ベクトルは 1e-12 で割って 0 のまま返る(例外は出ない)。
+    渡す。零ベクトルは零のまま返る(例外は出ない)。正のノルムは尺度に依らず単位化する。
     用途: ``normal_from_reflection`` の逆問題、鏡面レンダの視線追跡(``refract`` と対)。
     """
     d = _uo(d); n = _uo(n)

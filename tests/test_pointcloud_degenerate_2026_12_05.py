@@ -8,6 +8,7 @@ import pytest
 
 import match3d
 import mesh_smooth
+from mesh_decimate import decimate_qem_manifold
 import ppf
 
 
@@ -56,3 +57,78 @@ def test_segment_distance_tiny_overlaps_are_zero_at_all_scales(scale):
     distance, closest_p, closest_q = match3d.distance_segment_segment(p0, p1, q0, q1)
     assert distance == pytest.approx(0.0, abs=np.finfo(float).eps * scale)
     assert np.allclose(closest_p, closest_q, atol=np.finfo(float).eps * scale)
+
+
+@pytest.mark.parametrize("scale", [1e-9, 1.0, 1e9])
+def test_geometry_unit_vectors_preserve_positive_tiny_scale(scale):
+    """Positive tiny vectors remain unit vectors at every scale. / 正の極小ベクトルを全尺度で単位化する。"""
+    delta = scale * 1e-4
+    _, direction = match3d.line_from_2points(
+        [0.0, 0.0, 0.0], [delta, 0.0, 0.0])
+    assert np.linalg.norm(direction) == pytest.approx(1.0)
+
+    point = np.array([scale, scale, 0.0])
+    distance = match3d.distance_point_line(
+        point, [0.0, 0.0, 0.0], [delta, 0.0, 0.0])
+    assert distance == pytest.approx(scale)
+
+    _, normal = match3d.plane_from_3points(
+        [0.0, 0.0, 0.0], [delta, 0.0, 0.0], [0.0, delta, 0.0])
+    assert np.linalg.norm(normal) == pytest.approx(1.0)
+
+
+def test_phase_3d_requires_three_dimensions_and_returns_three_shift_values():
+    """The public phase matcher is 3-D only. / 公開位相相関は3-Dだけを受け付ける。"""
+    two_d = np.zeros((4, 5), dtype=np.float32)
+    with pytest.raises(ValueError, match="3-D"):
+        match3d.match_phase_3d(two_d, two_d.copy(), window=None, whitening=0.0)
+
+    volume = np.zeros((4, 5, 6), dtype=np.float32)
+    result = match3d.match_phase_3d(volume, volume.copy(), window=None, whitening=0.0)
+    assert len(result) == 3
+    assert result == (0, 0, 0)
+
+
+@pytest.mark.skipif(not match3d._HAS_TORCH, reason="torch is required for log-polar matching")
+def test_logpolar_rejects_too_small_projection_and_returns_finite_scale():
+    """Small projections fail closed and usable ones return finite scale. / 小さすぎる投影は拒否し、有限値を返す。"""
+    tiny = np.arange(8, dtype=np.float64).reshape(2, 2, 2)
+    with pytest.raises(ValueError, match="too small"):
+        match3d.match_logpolar_z(tiny, tiny.copy())
+
+    usable = np.arange(512, dtype=np.float64).reshape(8, 8, 8)
+    angle, scale = match3d.match_logpolar_z(usable, usable.copy())
+    assert np.isfinite(angle)
+    assert np.isfinite(scale)
+
+
+def _cube_mesh(scale):
+    """Return a triangulated cube at a requested coordinate scale. / 指定尺度の立方体を返す。"""
+    vertices = scale * np.array([
+        [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
+        [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],
+    ], dtype=np.float64)
+    faces = np.array([
+        [0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6],
+        [0, 4, 5], [0, 5, 1], [1, 5, 6], [1, 6, 2],
+        [2, 6, 7], [2, 7, 3], [3, 7, 4], [3, 4, 0],
+    ], dtype=np.int64)
+    return vertices, faces
+
+
+@pytest.mark.parametrize("scale", [1e-9, 1.0, 1e9])
+def test_manifold_decimation_keeps_valid_mesh_at_all_scales(scale):
+    """Positive-area cubes are not scale-dependent degenerates. / 正の面積の立方体を尺度で退化扱いしない。"""
+    vertices, faces = _cube_mesh(scale)
+    out_vertices, out_faces = decimate_qem_manifold(vertices, faces, target_faces=4)
+    assert out_vertices.shape == (4, 3)
+    assert out_faces.shape == (4, 3)
+    assert np.all(np.isfinite(out_vertices))
+
+
+def test_manifold_decimation_still_rejects_true_degenerate_faces():
+    """Collinear faces remain invalid. / 共線面は引き続き退化面として拒否する。"""
+    vertices = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]])
+    faces = np.array([[0, 1, 2]], dtype=np.int64)
+    with pytest.raises(ValueError, match="no valid faces"):
+        decimate_qem_manifold(vertices, faces, target_faces=4)
