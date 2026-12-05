@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
+import numbers
 import os
 import re
 import subprocess
@@ -21,6 +22,16 @@ import numpy as np
 
 _NAN_POLICIES = {"same_positions", "ignore", "strict"}
 _STAGE_KEY_RE = re.compile(r"[0-9]+\Z")
+
+
+def _validate_tolerance(value, *, name):
+    """Return a finite, non-negative real tolerance (有限・非負の実数のみ)."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise ValueError("%s must be a finite non-negative number" % name)
+    value = float(value)
+    if not np.isfinite(value) or value < 0.0:
+        raise ValueError("%s must be a finite non-negative number" % name)
+    return value
 
 
 def _strict_stage_index(key, *, where="stage result"):
@@ -216,8 +227,8 @@ def compare_results(gui_results, exported_results, *, atol=0.0, rtol=0.0,
     """Compare aligned stage mappings without changing either set of values."""
     if nan_policy not in _NAN_POLICIES:
         raise ValueError("nan_policy must be 'same_positions', 'ignore', or 'strict'")
-    if atol < 0 or rtol < 0:
-        raise ValueError("atol and rtol must be non-negative")
+    atol = _validate_tolerance(atol, name="atol")
+    rtol = _validate_tolerance(rtol, name="rtol")
     gui = _normalise_stage_items(
         ((key, np.asarray(value)) for key, value in gui_results.items()),
         where="GUI results",

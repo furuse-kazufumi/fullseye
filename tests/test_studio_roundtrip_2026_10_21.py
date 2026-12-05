@@ -46,6 +46,21 @@ def test_nan_policies_are_explicit():
         rt.compare_results(gui, other, atol=0, rtol=0, nan_policy="guess")
 
 
+@pytest.mark.parametrize("name", ["atol", "rtol"])
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_tolerances_must_be_finite_and_non_negative(name, bad):
+    kwargs = {name: bad}
+    with pytest.raises(ValueError, match=rf"{name} must be a finite non-negative number"):
+        rt.compare_results({0: np.array([0.0])}, {0: np.array([1.0])}, **kwargs)
+
+
+@pytest.mark.parametrize("name", ["atol", "rtol"])
+def test_negative_tolerances_are_rejected(name):
+    kwargs = {name: -1.0}
+    with pytest.raises(ValueError, match=rf"{name} must be a finite non-negative number"):
+        rt.compare_results({0: np.array([0.0])}, {0: np.array([1.0])}, **kwargs)
+
+
 def test_dtype_difference_fails_even_when_values_match():
     report = rt.compare_results({0: np.ones(3, np.float32)}, {0: np.ones(3, np.float64)},
                                 atol=0, rtol=0, nan_policy="same_positions")
