@@ -101,19 +101,33 @@ def test_mc6_loader_permission_error_redacts_each_path_form_and_keeps_decoder_co
 
 
 @pytest.mark.parametrize("message", [
+    "HTTP Error 404: http://localhost:8000/load?path=/Users/alice/x.npy",
+    "tried https://mirror.example/w.onnx,/Users/alice/.cache/w.onnx",
     "cannot open file:///home/alice/secret.npy",
+    "git+file:///home/alice/repo",
     "cannot open //fileserver/share/alice/secret.npy",
     "[Errno 2] No such file or directory: '//srv/data/bob/x.npy'",
     "No such file:/home/alice/secret.npy",
     "searched LD_LIBRARY_PATH:/home/alice/lib",
+    "cannot open smb://nas/home/alice/secret.npy",
+    "cannot open sftp://buildhost/home/alice/secret.npy",
+    "Error.../home/alice/secret.npy",
+    "model.onnx./home/alice/secret.npy",
+    "https://example.com/a,/home/alice/secret.npy",
 ])
-def test_mc7_unknown_posix_path_forms_remain_fail_closed(message):
+def test_mc8_embedded_absolute_path_forms_remain_fail_closed(message):
     assert safe_exception_detail(OSError(message), roots=[], include_type=False) == "details omitted"
 
 
-def test_mc7_relative_names_and_non_file_urls_remain_details():
-    exc = ValueError("see https://example.com/a/b and ../some/rel/path")
-    assert safe_exception_detail(exc, roots=[], include_type=False, max_chars=400) == str(exc)
+@pytest.mark.parametrize("message", [
+    "see https://example.com",
+    "see https://example.com:8443?ok=1",
+    "see ../some/rel/path",
+    "ordinary input.npy",
+])
+def test_mc8_http_host_and_relative_names_remain_details(message):
+    assert safe_exception_detail(ValueError(message), roots=[], include_type=False,
+                                 max_chars=400) == message
 
 
 def test_mc7_worker_detail_uses_the_400_character_bound(tmp_path):
@@ -140,13 +154,13 @@ def test_mc5_unknown_absolute_exception_detail_fails_closed(tmp_path):
 def test_mc6_worker_exception_detail_keeps_type_separate_and_reason_bounded(tmp_path):
     root = tmp_path / "root"
     root.mkdir()
-    exc = ValueError("could not convert; see https://example.com/a/b and ../relative")
+    exc = ValueError("could not convert; see https://example.com and ../relative")
     typed = safe_exception_detail(exc, roots=[str(root)])
     message = safe_exception_detail(exc, roots=[str(root)], include_type=False, max_chars=400)
     assert typed.startswith("ValueError: ")
     assert not message.startswith("ValueError:")
     assert message == str(exc)
-    assert "https://example.com/a/b" in message and "../relative" in message
+    assert "https://example.com" in message and "../relative" in message
     unknown = safe_exception_detail(
         exc.__class__("cannot open " + str(tmp_path.anchor or os.sep) + "unconfigured/data.bin"),
         roots=[str(root)], include_type=False, max_chars=400)
@@ -174,7 +188,7 @@ def test_mc6_in_process_pipeline_exception_redacts_path_without_double_type(tmp_
 
     image = np.zeros((4, 4), dtype=np.float64)
     store = HandleStore(roots=[str(tmp_path)], max_bytes=1_000_000, thumb_dir=str(tmp_path / "thumbs"))
-    source = store.put(image, sort="image", provenance=[]) ["handle"]
+    source = store.put(image, sort="image", provenance=[])["handle"]
     secret = str(tmp_path / "private" / "input.npy")
 
     def fail_in_process(*_args, **_kwargs):
@@ -221,6 +235,37 @@ def test_mc7_in_process_apply_exception_redacts_path_and_bounds_detail(tmp_path,
     assert len(error["message"]) == 400
     assert secret not in payload
     assert "PermissionError: PermissionError" not in payload
+
+
+def test_mc8_in_process_apply_degraded_event_redacts_path_in_record_and_text(tmp_path, monkeypatch):
+    import backend_safe
+    import fullseye
+
+    image = np.zeros((4, 4), dtype=np.float64)
+    store = HandleStore(roots=[str(tmp_path)], max_bytes=1_000_000, thumb_dir=str(tmp_path / "thumbs"))
+    source = store.put(image, sort="image", provenance=[]) ["handle"]
+    secret = str(tmp_path / "private" / "input.npy")
+
+    def degraded_apply(arr, *_args, **_kwargs):
+        backend_safe.record("threshold", PermissionError("cannot read " + secret), source="op")
+        return arr
+
+    backend_safe.clear_fallbacks()
+    monkeypatch.setattr(fullseye, "apply", degraded_apply)
+    try:
+        result = dispatch({
+            "jsonrpc": "2.0", "id": 8, "method": "tools/call",
+            "params": {"name": "fullseye_apply", "arguments": {
+                "handle": source, "op": "threshold", "a": 0.5, "b": 0.5,
+                "allow_degraded": True, "vision": "none"}}}, Catalog.load(), store)
+    finally:
+        backend_safe.clear_fallbacks()
+    payload = json.dumps(result, ensure_ascii=False)
+    assert result["result"]["isError"] is False
+    event = result["result"]["structuredContent"]["degraded"][0]
+    assert event["error"].replace("\\", "/") == "PermissionError: cannot read <root>/private/input.npy"
+    assert "劣化 1 件" in result["result"]["content"][0]["text"]
+    assert secret not in payload
 
 
 @pytest.fixture

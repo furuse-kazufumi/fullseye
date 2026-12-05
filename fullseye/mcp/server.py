@@ -2098,6 +2098,15 @@ def _python_stage_inputs(args, in_sorts, name):
     return out
 
 
+def _redact_backend_events(events, roots):
+    """Redact backend event text before it reaches MCP / MCP 応答へ渡す前に backend event を伏せる。"""
+    for event in events:
+        event["error"] = safe_exception_detail(
+            RuntimeError(event.get("error", "")), roots=roots,
+            include_type=False, max_chars=400)
+    return events
+
+
 def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=()):
     """1 op を走らせる。strict で失敗したら (None, degraded, err)。"""
     import backend_safe
@@ -2111,11 +2120,13 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
         out = fullseye.apply(arr, op.name, ka, kb, device=device,
                             on_error=("fallback" if allow else "raise"))
     except Exception as exc:                                    # noqa: BLE001
-        return None, backend_safe.events_since(mark), {
+        degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
+        return None, degraded, {
             "type": type(exc).__name__,
             "message": safe_exception_detail(exc, roots=roots, include_type=False, max_chars=400),
         }
-    return out, backend_safe.events_since(mark), None
+    degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
+    return out, degraded, None
 
 
 def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow: bool, *,
