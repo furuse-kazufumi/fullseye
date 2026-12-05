@@ -15,7 +15,13 @@ from scipy import ndimage
 
 
 def _check_max_matches(value, op):
-    """Validate a public positive match-count limit and return it as ``int``."""
+    """正のマッチ数上限を検査し、従来の ``int()`` 変換を維持する。
+
+    Validate a positive match limit while preserving the historical ``int()`` conversion.
+
+    Positive fractional values are truncated as they were before 1.2.4; zero,
+    negative values, and values that cannot be converted to ``int`` fail closed.
+    """
     try:
         n = int(value)
     except (TypeError, ValueError, OverflowError):
@@ -23,7 +29,7 @@ def _check_max_matches(value, op):
             "%s: max_matches must be a positive integer; HALCON NumMatches=0 "
             "(all matches) is not supported — pass a large number instead" % op
         ) from None
-    if n != value or n < 1:
+    if n < 1:
         raise ValueError(
             "%s: max_matches must be a positive integer; HALCON NumMatches=0 "
             "(all matches) is not supported — pass a large number instead, got %r"
@@ -652,8 +658,8 @@ def find_shape_models(model, image, min_score=0.5, step=2, max_matches=10,
     ``device="cuda"`` で **スコアマップを GPU の conv2d で作り**、NMS は CPU で
     行う(GPU が使えない条件では静かに CPU の粗密探索へ戻る)。
 
-    ``max_matches`` は 1 以上の整数。HALCON の NumMatches=0(全件)には対応せず、
-    全件が欲しい時は大きな数を渡す。
+    ``max_matches`` は ``int()`` 変換後に 1 以上。1.2.2 互換の正の小数は切り捨てて
+    受け付ける。HALCON の NumMatches=0(全件)には対応せず、全件が欲しい時は大きな数を渡す。
     """
     max_matches = _check_max_matches(max_matches, "find_shape_models")
     gpu = _find_shape_models_gpu(model, image, min_score, max_matches,
@@ -767,8 +773,9 @@ def find_scaled_shape_models(model, image, scales=(0.8, 1.0, 1.25), min_score=0.
                              max_matches=10, step=2):
     """スケール探索つき複数インスタンス検出(find_scaled_shape_models)。
 
-    ``max_matches`` は 1 以上の整数。HALCON の NumMatches=0(全件)には対応せず、
-    全件が欲しい時は大きな数を渡す。見つからない時の ``score`` は ``0.0``。
+    ``max_matches`` は ``int()`` 変換後に 1 以上。1.2.2 互換の正の小数は切り捨てて
+    受け付ける。HALCON の NumMatches=0(全件)には対応せず、全件が欲しい時は大きな数を渡す。
+    見つからない時の ``score`` は ``0.0``。
     """
     max_matches = _check_max_matches(max_matches, "find_scaled_shape_models")
     # **scale は最良スコアで選ぶ。件数では選ばない。**

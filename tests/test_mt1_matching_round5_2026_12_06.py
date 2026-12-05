@@ -140,14 +140,14 @@ def _cross(size=24):
     return image
 
 
-def test_shape_match_limits_reject_zero_negative_fractional_and_keep_positive_matches():
+def test_shape_match_limits_reject_zero_negative_and_keep_int_conversion_matches():
     model_image = _cross()
     model = shapematch.create_shape_model(model_image)
     scene = np.zeros((120, 120), dtype=np.float64)
     for r, c in ((30, 30), (60, 90), (92, 42)):
         scene[r - 12:r + 12, c - 12:c + 12] += model_image
 
-    for value in (0, -1, -5, 2.5):
+    for value in (0, -1, -5):
         for call in (
             lambda value=value: shapematch.find_shape_models(model, scene, num_levels=0, max_matches=value),
             lambda value=value: shapematch.find_scaled_shape_models(model, scene, scales=(), max_matches=value),
@@ -156,6 +156,17 @@ def test_shape_match_limits_reject_zero_negative_fractional_and_keep_positive_ma
         ):
             with pytest.raises(ValueError, match="max_matches"):
                 call()
+
+    for value, expected in ((2.5, 2), (3.7, 3)):
+        results = (
+            shapematch.find_shape_models(model, scene, num_levels=0,
+                                         min_score=0.4, max_matches=value),
+            shapematch.find_shape_models(model, scene,
+                                         min_score=0.4, max_matches=value),
+            shapematch.find_scaled_shape_models(model, scene,
+                                                min_score=0.4, max_matches=value),
+        )
+        assert all(result["num"] == expected for result in results)
 
     flat = shapematch.find_shape_models(model, scene, num_levels=0,
                                         min_score=0.4, max_matches=np.int64(3))
@@ -227,20 +238,34 @@ def test_named_sibling_zero_limits_do_not_append_or_slice_from_the_end():
     assert terrain.foothold_candidates(image, min_score=0.0, max_n=0) == []
 
 
-def test_sibling_limits_keep_int_conversion_compatibility_and_none_where_supported():
-    image = np.zeros((32, 32), dtype=np.float64)
-    image[8:12, 8:12] = 1.0
-    image[20:24, 20:24] = 1.0
-    assert balltrack.ball_detect(image, thresh=0.5, max_candidates=2.5) == \
-        balltrack.ball_detect(image, thresh=0.5, max_candidates=2)
-    assert np.array_equal(
-        final_genuine2.points_sojka(image, max_points=2.5),
-        final_genuine2.points_sojka(image, max_points=2))
-    assert len(fiberoptics.fiber_lp_modes(6.0, max_modes=2.5)["modes"]) == 2
-    grid = np.zeros((16, 16), dtype=np.float64)
-    grid[4:12, 4:12] = 1.0
-    assert terrain.foothold_candidates(grid, min_score=0.0, max_n=2.5) == \
-        terrain.foothold_candidates(grid, min_score=0.0, max_n=2)
+def test_sibling_limits_apply_int_conversion_and_supported_none():
+    image = np.zeros((64, 64), dtype=np.float64)
+    for y, x in ((8, 8), (8, 40), (40, 8), (40, 40)):
+        image[y:y + 4, x:x + 4] = 1.0
+    balls_float = balltrack.ball_detect(image, thresh=0.5, max_candidates=2.5)
+    balls_int = balltrack.ball_detect(image, thresh=0.5, max_candidates=2)
+    balls_none = balltrack.ball_detect(image, thresh=0.5, max_candidates=None)
+    assert len(balls_float) == len(balls_int) == 2
+    assert len(balls_none) >= 4
+
+    points_float = final_genuine2.points_sojka(image, max_points=2.5)
+    points_int = final_genuine2.points_sojka(image, max_points=2)
+    points_none = final_genuine2.points_sojka(image, max_points=None)
+    assert points_float.shape == points_int.shape == (2, 2)
+    assert points_none.shape[0] >= 4
+
+    modes_float = fiberoptics.fiber_lp_modes(6.0, max_modes=2.5)
+    modes_int = fiberoptics.fiber_lp_modes(6.0, max_modes=2)
+    modes_none = fiberoptics.fiber_lp_modes(6.0, max_modes=None)
+    assert len(modes_float["modes"]) == len(modes_int["modes"]) == 2
+    assert len(modes_none["modes"]) >= 2
+
+    grid = np.ones((16, 16), dtype=np.float64)
+    feet_float = terrain.foothold_candidates(grid, min_score=0.0, min_dist=0.0, max_n=2.5)
+    feet_int = terrain.foothold_candidates(grid, min_score=0.0, min_dist=0.0, max_n=2)
+    feet_none = terrain.foothold_candidates(grid, min_score=0.0, min_dist=0.0, max_n=None)
+    assert len(feet_float) == len(feet_int) == 2
+    assert len(feet_none) >= 4
 
 
 def test_diffraction_peaks_rejects_none_but_keeps_truncating_float_limits():

@@ -52,6 +52,8 @@ __all__ = [
     "phase_dictionary", "phase_fractions", "unexplained_peaks", "phase_peel",
 ]
 
+#: 原子(イオン)の散乱因子の 5 ガウス近似: 名前 → (原子番号, (a1..a5, c, b1..b5))。``f₀(s) = c + Σ aᵢ exp(−bᵢ s²)``、
+#: ``s = sin θ / λ`` [Å⁻¹]。Waasmaier & Kirfel 1995(DABAX の f0_WaasKirf.dat から機械的に写した、手で打っていない)。
 FORM_FACTORS = {
     "C": (6, (2.657506, 1.078079, 1.490909, -4.241070, 0.713791, 4.297983, 14.780758, 0.776775, 42.086842, -0.000294, 0.239535)),
     "O": (8, (2.960427, 2.508818, 0.637853, 0.722838, 1.142756, 0.027014, 14.182259, 5.936858, 0.112726, 34.958481, 0.390240)),
@@ -93,6 +95,7 @@ def _check_limit(value, name, op):
         raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
                          (op, name, value)) from None
     return n
+
 
 #: 標準原子量 [g/mol] (IUPAC の慣用値、4〜5 桁)。密度と重量分率の換算にだけ使う。
 ATOMIC_MASS = {

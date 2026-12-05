@@ -8,7 +8,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.4 — (未定)
 
 - `process_tiled_mt` and `_memmap` now reject non-integral tile sizes such as `2.5`; shape matching rejects `max_matches=0`, and no-match scores are `0.0`.
-- `ball_detect`、`points_sojka`、`diffraction_peaks`、`fiber_lp_modes`、`foothold_candidates`、`ghost_analysis` は負の上限を明示的に拒否し、既存の `int()` による正の小数の切り捨ては維持しました。`harris_corners` と `fast_corners` は負値と非整数値を拒否します。
+- 形状照合の `max_matches` は `int()` 変換後に 1 以上であることを検査し、1.2.2 で通っていた正の小数（例: `2.5`、`3.7`）はそれぞれ 2、3 に切り捨てて受け付けます。0 と負の値は拒否します。
+- `ball_detect` と `points_sojka` は非負の上限を `int()` 変換で受け付け、`foothold_candidates` は `None` を無制限として受け付けるようになりました。`diffraction_peaks`、`fiber_lp_modes`、`ghost_analysis` を含む各上限は負の値を拒否し、`fiber_lp_modes` と `foothold_candidates` の上限 `0` は 0 件を返します。`harris_corners` と `fast_corners` は負値と非整数値を拒否します。
 - `fiber_lp_modes` と `foothold_candidates` は上限 `0` のとき 0 件を返すようになり、`process_tiled_mt` と `process_tiled_memmap` は `halo=4.5` のような非整数値を拒否します。`diffraction_peaks(max_peaks=None)` は受け付けず、引数名を含む `ValueError` を返します。
 
 ## 1.2.2 — 2026-12-05
