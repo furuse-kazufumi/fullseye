@@ -995,7 +995,7 @@ def _structured_summary(value: dict) -> str:
     for key in ("total", "returned", "count"):
         if key in value:
             count_parts.append("%s=%s" % (key, value[key]))
-    for key in ("ops", "plans", "stages", "samples"):
+    for key in ("ops", "plans", "stages", "samples", "cards"):
         rows = value.get(key)
         if isinstance(rows, list):
             count_parts.append("%s=%d" % (key, len(rows)))
@@ -1004,13 +1004,33 @@ def _structured_summary(value: dict) -> str:
             if names:
                 count_parts.append("top=" + ",".join(names))
             break
+    if value.get("op"):
+        count_parts.append("op=" + str(value["op"]))
+    candidates = value.get("candidates")
+    if isinstance(candidates, list):
+        names = []
+        for candidate in candidates[:3]:
+            if isinstance(candidate, dict):
+                candidate = candidate.get("name") or candidate.get("op")
+            if candidate:
+                names.append(str(candidate))
+        if names:
+            count_parts.append("candidates=" + ",".join(names))
     if count_parts:
         lines.append(" ".join(count_parts))
     handle = value.get("handle")
     sort = value.get("sort") or value.get("out_sort")
-    if handle or sort:
-        lines.append(" ".join(x for x in (("handle=" + str(handle)) if handle else "",
-                                           ("sort=" + str(sort)) if sort else "") if x))
+    tail = [x for x in (("handle=" + str(handle)) if handle else "",
+                        ("sort=" + str(sort)) if sort else "") if x]
+    if value.get("hint"):
+        tail.append("hint=" + str(value["hint"]))
+    if value.get("next_tool"):
+        tail.append("next_tool=" + str(value["next_tool"]))
+    fixes = value.get("fixes")
+    if isinstance(fixes, list) and fixes and isinstance(fixes[0], dict) and fixes[0].get("call"):
+        tail.append("fix=" + str(fixes[0]["call"]))
+    if tail:
+        lines.append(" ".join(tail))
     return "\n".join(lines[:3])
 
 
@@ -1018,7 +1038,9 @@ def tool_result(text: str, structured: dict | None, *, links: list | None = None
                 max_structured_bytes: int | None = None) -> dict:
     """本文(text)は必ず付け、typed tree は上限内なら付ける。超えたら**落としたと書く**。"""
     max_structured_bytes = _response_budget(max_structured_bytes)
-    if structured is not None and get_system("mcp_body_mode") == "compact" and text.lstrip().startswith(("{","[")):
+    compact = get_system("mcp_body_mode") == "compact"
+    is_card_listing = isinstance(structured, dict) and "cards" in structured and "missing" in structured
+    if structured is not None and compact and (text.lstrip().startswith(("{","[")) or is_card_listing):
         text = _structured_summary(structured)
     content: list[dict] = [{"type": "text", "text": text}]
     for lk in links or ():
@@ -1989,10 +2011,16 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                     actual.append(normalize_sort(meta["sort"])); resolved.append(meta.get("handle") or ref)
                 except (ArgError,HandleError) as exc:
                     actual.append("unknown"); resolved.append(ref)
+                    available = sorted(binding_sorts.values())
+                    have_hint = ", ".join("have:%s" % sort for sort in dict.fromkeys(available))
+                    stage_max = max(1, len(stages))
+                    detail = ("%s; stage references are stage:1 through stage:%d (1-based); "
+                              "input handles use have:<sort>%s" %
+                              (str(exc), stage_max, (" (%s)" % have_hint) if have_hint else ""))
                     errors.append({"layer":"stage","stage":i,"reason":"unknown_input_ref",
-                                   "value":ref,"detail":str(exc),"candidates":[]})
+                                   "value":ref,"detail":detail,"candidates":[]})
             mismatches=[{"input":j,"actual":a,"expected":b} for j,(a,b) in enumerate(zip(actual,expected_inputs))
-                        if b not in ("poly",a)
+                        if a != "unknown" and b not in ("poly",a)
                         and not (isolated and b in _SCALAR_INPUT_SORTS and a in _SCALAR_COMPATIBLE_SORTS)]
             if mismatches:
                 for mismatch in mismatches:
@@ -2720,7 +2748,10 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         argument_reasons={"unknown_input_ref","unknown_parameter_ref","unknown_profile",
                           "unknown_output_ref","invalid_handle","invalid_binding_name","binding_sort_mismatch"}
         if any(e.get("reason") in argument_reasons for e in checked["errors"]):
-            raise ArgError("pipeline validation failed: %s"%json.dumps(checked["errors"],ensure_ascii=False))
+            message = "\n".join(_error_line(e, a["stages"]) for e in checked["errors"])
+            if not explicit:
+                raise ArgError(message, data=checked)
+            return _tool_error(message, checked)
         if not explicit:
             first=checked["errors"][0]
             label="型の不一致: " if first.get("reason")=="sort_mismatch" else ""
@@ -4072,10 +4103,13 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                            "next_call": chosen.get("next_call")})
             if not checked["valid"]:
                 result["ok"] = result["unique"] = False
+                result["reason"] = "validation_failed"
+                result["error"] = (checked.get("errors") or [None])[0]
         else:
             result["reason"] = "candidate_not_unique"
         text = json.dumps(result, ensure_ascii=False, indent=2)
-        return tool_result(text, result, max_structured_bytes=max_structured_bytes)
+        return (tool_result(text, result, max_structured_bytes=max_structured_bytes)
+                if result["ok"] else _tool_error(text, result))
     if name == "fullseye_plan_chain":
         from fullseye.opsearch import plan_chain
         a["start_sort"] = _check_vocab(a["start_sort"], "start_sort")
