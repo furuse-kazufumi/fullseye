@@ -147,7 +147,7 @@
    "min_pixels": 0
   },
   "dyn_threshold": {
-   "family": "separable",
+   "family": "other",
    "min_pixels": 66049
   },
   "eccentricity": {
@@ -167,7 +167,7 @@
    "min_pixels": 0
   },
   "equalize": {
-   "family": "iterative",
+   "family": "other",
    "min_pixels": 16641
   },
   "erosion_circle": {
@@ -283,7 +283,7 @@
    "min_pixels": 16641
   },
   "illuminate": {
-   "family": "separable",
+   "family": "other",
    "min_pixels": 16641
   },
   "invert": {
@@ -303,11 +303,11 @@
    "min_pixels": 66049
   },
   "local_max": {
-   "family": "nonseparable",
+   "family": "other",
    "min_pixels": 16641
   },
   "local_threshold": {
-   "family": "separable",
+   "family": "other",
    "min_pixels": 16641
   },
   "lowpass": {
@@ -379,7 +379,7 @@
    "min_pixels": 0
   },
   "nonmax_suppression_amp": {
-   "family": "nonseparable",
+   "family": "other",
    "min_pixels": 16641
   },
   "opening_circle": {
@@ -411,15 +411,15 @@
    "min_pixels": 66049
   },
   "projective_trans_image": {
-   "family": "geometry",
+   "family": "other",
    "min_pixels": 66049
   },
   "projective_trans_image_size": {
-   "family": "geometry",
+   "family": "other",
    "min_pixels": 263169
   },
   "projective_trans_region": {
-   "family": "geometry",
+   "family": "other",
    "min_pixels": 66049
   },
   "r2_sort_region": {

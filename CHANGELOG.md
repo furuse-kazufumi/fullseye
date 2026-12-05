@@ -10,6 +10,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - GPU の volume median・境界規約と単発 apply の volume/NCC backend 接続を修正しました。
 - GPU の二値境界を float64 正本へ戻し、レンズ一括処理の面姿勢を案ごとに保持するようにしました。
 - 小さい偏光 mosaic の境界処理と、不正な空き VRAM 閾値の既定値 fallback を修正しました。
+- CPU 正本との一致を測定できない 12 件の GPU 経路を外し、`explain_device` に `parity` 理由を表示するようにしました。
+- 小形・dtype・CUDA の GPU parity 監査を追加し、登録済み経路が abs/rel 0.005 の門を通ることを確認します。
 
 ## 1.2.2 — 2026-12-05
 

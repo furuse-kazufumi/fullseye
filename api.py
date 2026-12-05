@@ -2126,7 +2126,7 @@ def explain_device(device: str = "auto", *, stages=None, shape=None, n: int = 1)
     ``FULLSEYE_DEVICE``)/ ``resolved``(:func:`resolve_device` の値)/ ``device``(実際に計算が走る装置)/
     ``path``(``accel`` / ``allow_single`` / ``allow_resident`` / ``allow_pipeline`` / ``cpu``、鎖で段ごとに
     違えば ``mixed``)/ ``reason``(``cpu`` を選んだ理由: ``requested_cpu`` / ``env_cpu`` / ``no_cuda`` /
-    ``vram_low`` / ``crossover`` / ``not_listed`` / ``chain_only`` / ``no_cupy`` / ``below_measured_size`` /
+    ``vram_low`` / ``crossover`` / ``not_listed`` / ``parity`` / ``chain_only`` / ``no_cupy`` / ``below_measured_size`` /
     ``native_not_wired``)。op にどの GPU 経路があるかは :func:`gpu_route.route` だけが決める。
     2 段以上なら ``stages``(段ごとの ``op`` / ``path`` / ``reason``)。空き VRAM を見たときは
     ``vram_free_mb`` / ``vram_min_free_mb``。
@@ -2187,7 +2187,7 @@ def _decide(device, stages, shape, n, assume_cuda: bool = False) -> dict:
     accelerated = gpu_route.accelerated_names()
     runnable = (lambda r: r is not None and r.kind in ("accel", "shadow")) if assume_cuda else gpu_route.runnable
     paths = device_policy.plan_paths(names, shape if auto else None, route_of=gpu_route.route,
-                                     runnable=runnable, auto=auto)
+                                     runnable=runnable, auto=auto, reason_of=gpu_route.cpu_fallback_reason)
     if not auto:
         return finish("cuda", paths)
     shadow_on = any(p.startswith("allow_") for p, _r in paths)
@@ -2223,6 +2223,7 @@ def _stage_names(stages) -> list:
 #: :func:`explain_pipeline` の切り替わりの理由の語彙(``reason`` が CPU 側の段の理由、``detail`` は台帳の根拠)。
 SWITCH_REASONS = {
     "not_listed": "GPU 経路が無い(手書き・許可リスト・native のどれにも無い)",
+    "parity": "CPU 正本との一致を測定できないため GPU 経路から外した",
     "crossover": "損益分岐: この大きさでは転送込みで GPU が CPU に勝たない(DEVICE_RULES.json)",
     "below_measured_size": "損益分岐: 倍率を測った大きさ未満(勝つと言えない)",
     "chain_only": "鎖の枠だけの経路で、隣が GPU の段でない(常駐でしか勝たない)",
