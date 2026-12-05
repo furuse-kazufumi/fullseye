@@ -1458,7 +1458,8 @@ def _array_field_sort(arr: np.ndarray) -> str:
     return "any"
 
 
-def _summarize_value(value, store: HandleStore, *, provenance: list, max_bytes: int = 6000) -> dict:
+def _summarize_value(value, store: HandleStore, *, provenance: list, max_bytes: int = 6000,
+                     preserve_handle: str | None = None) -> dict:
     """台帳 op の結果(表・数・配列の木)を、上限つきの JSON の要約にする。
 
     返り値 ``{"value": 木, "units": {鍵: 単位}, "handles": [{key, handle, sort, shape}], "truncated": bool}``。
@@ -1492,8 +1493,23 @@ def _summarize_value(value, store: HandleStore, *, provenance: list, max_bytes: 
                 if finite.size:
                     desc["min"], desc["max"] = float(finite.min()), float(finite.max())
             sort = _array_field_sort(item)
+            # Keep the complete pipeline value alive when the quota is too
+            # small for optional field handles.  The fields remain readable
+            # through fullseye_inspect(value_handle).
+            if preserve_handle is not None:
+                available = int(store.max_items) - len(store._meta)
+                if available <= 0 or preserve_handle not in store._meta:
+                    desc["handle"] = None
+                    desc["handle_reason"] = "quota_reserved_for_value_handle"
+                    return desc
+                checkpoint = store.checkpoint()
             try:
                 meta = store.put(item, sort=sort, provenance=provenance + [{"field": key}])
+                if preserve_handle is not None and preserve_handle not in store._meta:
+                    store.restore(checkpoint)
+                    desc["handle"] = None
+                    desc["handle_reason"] = "quota_reserved_for_value_handle"
+                    return desc
                 desc["handle"], desc["sort"] = meta["handle"], sort
                 handles.append({"key": key, "handle": meta["handle"], "sort": sort, "shape": list(item.shape)})
             except HandleError:
@@ -2178,7 +2194,7 @@ def _typed_json_addon(arr, sort, max_bytes):
 
 
 def _pipeline_json_value(value, store: HandleStore, *, sort: str, provenance: list,
-                         max_bytes: int = 2048):
+                         max_bytes: int = 2048, preserve_handle: str | None = None):
     """Return a bounded, genuinely JSON-serializable pipeline value.
 
     Registry value outputs sometimes contain ndarrays inside dictionaries.  ``repr``
@@ -2209,7 +2225,14 @@ def _pipeline_json_value(value, store: HandleStore, *, sort: str, provenance: li
                     return candidate
             except (TypeError, ValueError, OverflowError):
                 pass
+            checkpoint = store.checkpoint() if preserve_handle is not None else None
+            if preserve_handle is not None and (
+                    int(store.max_items) <= len(store._meta) or preserve_handle not in store._meta):
+                raise HandleError("quota reserved for value handle")
             meta = store.put(item, sort=sort, provenance=provenance)
+            if preserve_handle is not None and preserve_handle not in store._meta:
+                store.restore(checkpoint)
+                raise HandleError("quota reserved for value handle")
             return dict(desc, handle=meta["handle"])
         if isinstance(item, dict):
             oid = id(item)
@@ -2652,7 +2675,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         if not isinstance(out,np.ndarray):
             rec["value_handle"],rec["handle"]=handle,None
             if isolated_info is not None:
-                summary=_summarize_value(out,store,provenance=[{"pipeline_value":edge["op"],"stage":i}])
+                summary=_summarize_value(out,store,provenance=[{"pipeline_value":edge["op"],"stage":i}],
+                                          preserve_handle=handle)
                 if edge["op"] in _ISOLATED_VALUE_UNITS and not isinstance(summary["value"], dict):
                     summary["units"]["value"] = _ISOLATED_VALUE_UNITS[edge["op"]]
                 rec["value"]=summary["value"]; rec["units"]=summary["units"]
@@ -2663,7 +2687,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             else:
                 normalized=_pipeline_json_value(
                     out,store,sort=out_sort,
-                    provenance=[{"pipeline_value":edge["op"],"stage":i}],max_bytes=2048)
+                    provenance=[{"pipeline_value":edge["op"],"stage":i}],max_bytes=2048,
+                    preserve_handle=handle)
                 if normalized is not None:
                     rec["value"]=normalized
                 if edge["executor"]["kind"] == "registry" and out_sort in ("feature", "measurement"):
@@ -3419,11 +3444,11 @@ def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
     if not checked["valid"]:
         return refuse("type_gate", "型の門で不合格(1 段も走らせていない。採点の回数に数えない)",
                       errors=checked["errors"], **base)
-    handle = store.put(rec.input, sort=fam.input_sort, provenance=[{"task": rec.task_id}])["handle"]
     try:
         tasks.ensure_audit_available()
     except TaskError as exc:
         return refuse(exc.reason, str(exc), **base)
+    handle = store.put(rec.input, sort=fam.input_sort, provenance=[{"task": rec.task_id}])["handle"]
     try:
         rec = tasks.claim(task_id)                    # ここから 1 回に数える(従来どおり、出力の型の検査も含む)
     except TaskError as exc:
