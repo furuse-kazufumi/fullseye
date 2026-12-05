@@ -31,6 +31,7 @@ from scipy import ndimage as ndi
 __all__ = [
     "FImage", "Region", "ObjectSet", "Seq", "Scalar", "SORTS", "sort_of",
     "FsValueError", "FsTypeError", "FsBackendError",
+    "check_count",
     "profile", "current_profile", "backends_for", "op",
     "unmet_ops", "readiness_report", "require_ready",
     "gauss", "threshold", "connection", "connection_opts", "region_features", "select_shape", "measure_all",
@@ -61,6 +62,23 @@ class FsTypeError(TypeError):
 
 class FsBackendError(RuntimeError):
     """No backend satisfies the active profile for this operator."""
+
+
+def check_count(value, name: str, where: str) -> int:
+    """Validate a positive integer budget and return its Python ``int`` value.
+
+    正の整数として使う入口の共通検査です。``np.int64`` と整数値の float は
+    受け、bool は既存の ``int`` 判定と同じく値として扱います。
+    """
+    try:
+        count = int(value)
+        valid = count == value and count >= 1
+    except (TypeError, ValueError, OverflowError):
+        valid = False
+        count = None
+    if not valid:
+        raise FsValueError(f"{where}: {name} must be an integer >= 1; got {value!r}")
+    return count
 
 
 # --------------------------------------------------------------------------- #

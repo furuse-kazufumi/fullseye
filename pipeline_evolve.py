@@ -18,6 +18,7 @@ preprocess(SOR/radius/voxel/MLS)+ augment(jitter/dropout=有害/中立)+ transfo
 """
 import numpy as np
 
+from fslib import check_count
 import ops3d
 import metrics3d
 import pcl_filter
@@ -240,6 +241,7 @@ def crossover(a, b, rng, max_len=5):
 # ---- 進化ループ + baseline --------------------------------------------------------------
 def evolve(task, pop=24, gens=12, elite=3, seed=0, max_len=4):
     """GA で op-chain を進化。→ dict{best, fitness, n_evals, history}。"""
+    pop = check_count(pop, "pop", "pipeline_evolve.evolve")
     rng = np.random.default_rng(seed)
     cache = {}
     population = [random_chain(rng, task, max_len) for _ in range(pop)]
