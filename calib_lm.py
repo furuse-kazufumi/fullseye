@@ -141,8 +141,16 @@ def _proj(Xc, intr, dist, jac=True):
     """カメラ座標の点 → 画素 (u, v) と、内部・歪み・点への微分。
 
     Project camera-frame points with the Brown-Conrady model. Returns ``uv (N,2)`` and, if ``jac``,
-    ``J_intr (N,2,4)`` (fx, fy, cx, cy), ``J_dist (N,2,5)`` (k1, k2, p1, p2, k3), ``J_X (N,2,3)``."""
-    fx, fy, cx, cy = intr
+    ``J_intr (N,2,4/5)`` (fx, fy, cx, cy[, skew]), ``J_dist (N,2,5)``
+    (k1, k2, p1, p2, k3), ``J_X (N,2,3)``."""
+    intr = tuple(float(v) for v in intr)
+    if len(intr) == 4:
+        fx, fy, cx, cy = intr
+        skew = 0.0
+    elif len(intr) == 5:
+        fx, fy, cx, cy, skew = intr
+    else:
+        raise ValueError("_proj: intr must be (fx, fy, cx, cy[, skew])")
     k1, k2, p1, p2, k3 = dist
     X, Y, Z = Xc[:, 0], Xc[:, 1], Xc[:, 2]
     x, y = X / Z, Y / Z
@@ -150,19 +158,20 @@ def _proj(Xc, intr, dist, jac=True):
     rad = 1.0 + k1 * r2 + k2 * r2 ** 2 + k3 * r2 ** 3
     xd = x * rad + 2 * p1 * x * y + p2 * (r2 + 2 * x * x)
     yd = y * rad + p1 * (r2 + 2 * y * y) + 2 * p2 * x * y
-    uv = np.stack([fx * xd + cx, fy * yd + cy], 1)
+    uv = np.stack([fx * xd + skew * yd + cx, fy * yd + cy], 1)
     if not jac:
         return uv
     n = len(Xc)
-    Ji = np.zeros((n, 2, 4))
+    Ji = np.zeros((n, 2, len(intr)))
     Ji[:, 0, 0], Ji[:, 0, 2] = xd, 1.0
     Ji[:, 1, 1], Ji[:, 1, 3] = yd, 1.0
+    if len(intr) == 5:
+        Ji[:, 0, 4] = yd
     Jd = np.zeros((n, 2, 5))
-    Jd[:, 0, 0], Jd[:, 1, 0] = fx * x * r2, fy * y * r2
-    Jd[:, 0, 1], Jd[:, 1, 1] = fx * x * r2 ** 2, fy * y * r2 ** 2
-    Jd[:, 0, 4], Jd[:, 1, 4] = fx * x * r2 ** 3, fy * y * r2 ** 3
-    Jd[:, 0, 2], Jd[:, 1, 2] = fx * 2 * x * y, fy * (r2 + 2 * y * y)
-    Jd[:, 0, 3], Jd[:, 1, 3] = fx * (r2 + 2 * x * x), fy * 2 * x * y
+    dxd = np.stack([x * r2, x * r2 ** 2, 2 * x * y, r2 + 2 * x * x, x * r2 ** 3], 1)
+    dyd = np.stack([y * r2, y * r2 ** 2, r2 + 2 * y * y, 2 * x * y, y * r2 ** 3], 1)
+    Jd[:, 0] = fx * dxd + skew * dyd
+    Jd[:, 1] = fy * dyd
     rp = k1 + 2 * k2 * r2 + 3 * k3 * r2 ** 2
     dxx = rad + 2 * x * x * rp + 2 * p1 * y + 6 * p2 * x
     dxy = 2 * x * y * rp + 2 * p1 * x + 2 * p2 * y
@@ -171,7 +180,7 @@ def _proj(Xc, intr, dist, jac=True):
     dn[:, 0, 0], dn[:, 0, 2] = 1 / Z, -X / Z ** 2
     dn[:, 1, 1], dn[:, 1, 2] = 1 / Z, -Y / Z ** 2
     Dd = np.zeros((n, 2, 2))
-    Dd[:, 0, 0], Dd[:, 0, 1] = fx * dxx, fx * dxy
+    Dd[:, 0, 0], Dd[:, 0, 1] = fx * dxx + skew * dxy, fx * dxy + skew * dyy
     Dd[:, 1, 0], Dd[:, 1, 1] = fy * dxy, fy * dyy
     return uv, Ji, Jd, Dd @ dn
 
@@ -262,7 +271,7 @@ def sim_checkerboard(pattern_size, square_size, K, dist, pose, image_shape, supe
     Xc = np.column_stack([obj, np.zeros(len(obj))]) @ R.T + t
     if np.any(Xc[:, 2] <= 0):
         raise ValueError("%s: part of the board is behind the camera" % op)
-    uv = _proj(Xc, (Km[0, 0], Km[1, 1], Km[0, 2], Km[1, 2]), d, jac=False)
+    uv = _proj(Xc, (Km[0, 0], Km[1, 1], Km[0, 2], Km[1, 2], Km[0, 1]), d, jac=False)
     out = np.zeros((H, W))
     n3 = R[:, 2]
     off = (np.arange(ss) + 0.5) / ss - 0.5
@@ -273,8 +282,8 @@ def sim_checkerboard(pattern_size, square_size, K, dist, pose, image_shape, supe
         for oy in off:
             for ox in off:
                 Cg, Rg = np.meshgrid(cc + ox, rr + oy)
-                xd = (Cg - Km[0, 2] - Km[0, 1] * 0) / Km[0, 0]
                 yd = (Rg - Km[1, 2]) / Km[1, 1]
+                xd = (Cg - Km[0, 2] - Km[0, 1] * yd) / Km[0, 0]
                 x, y = _undistort_norm(xd, yd, d)
                 ray = np.stack([x, y, np.ones_like(x)], -1)
                 den = ray @ n3

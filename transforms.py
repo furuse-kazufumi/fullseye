@@ -13,6 +13,21 @@ def _m(a):
     return np.asarray(a, dtype=np.float64)
 
 
+def _selector(value, allowed, name):
+    """Validate an integer selector before dispatching a transform branch.
+
+    Integer enum values are accepted; booleans, floats, strings, and unknown
+    values are rejected so an invalid selector cannot silently choose a default
+    transform. / 整数の列挙値だけを受け付け、誤った分岐を黙って実行しない。
+    """
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        raise ValueError("%s must be one of %s (got %r)" % (name, tuple(allowed), value))
+    value = int(value)
+    if value not in allowed:
+        raise ValueError("%s must be one of %s (got %r)" % (name, tuple(allowed), value))
+    return value
+
+
 # ── hom_mat2d(3x3)─────────────────────────────────────────────────────────── #
 def hom_mat2d_identity() -> np.ndarray:
     return np.eye(3)
@@ -61,6 +76,7 @@ def hom_mat2d_slant(H, theta=0.0):
 
 
 def hom_mat2d_reflect(H, axis=0):
+    axis = _selector(axis, (0, 1), "hom_mat2d_reflect axis")
     R = np.diag([-1.0 if axis == 0 else 1.0, -1.0 if axis == 1 else 1.0, 1.0])
     return R @ _m(H)
 
@@ -156,6 +172,7 @@ def hom_mat3d_compose(H1, H2):
 
 def hom_mat3d_rotate(H, phi=0.0, axis=2):
     """軸周りの右手系回転を左乗算(axis 0=x,1=y,2=z、標準の符号規約)。"""
+    axis = _selector(axis, (0, 1, 2), "hom_mat3d_rotate axis")
     c, s = np.cos(phi), np.sin(phi)
     if axis == 0:
         R3 = np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
@@ -221,11 +238,13 @@ def hom_mat2d_slant_local(H, theta=0.0):
 
 
 def hom_mat2d_reflect_local(H, axis=0):
+    axis = _selector(axis, (0, 1), "hom_mat2d_reflect_local axis")
     R = np.diag([-1.0 if axis == 0 else 1.0, -1.0 if axis == 1 else 1.0, 1.0])
     return _m(H) @ R
 
 
 def hom_mat3d_rotate_local(H, phi=0.0, axis=2):
+    axis = _selector(axis, (0, 1, 2), "hom_mat3d_rotate_local axis")
     return _m(H) @ hom_mat3d_rotate(np.eye(4), phi, axis)
 
 

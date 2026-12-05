@@ -7,6 +7,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
+- Geometry selectors now reject unknown enum values, checkerboard simulation preserves intrinsic skew, and stereo block matching rejects even windows at the shared cost-volume boundary.
 - camera/twoview は退化した三角測量・8 点法を NaN/明示例外で止め、pnp3d は座標単位の倍率に不変な深度判定を行うようにしました。
 
 ## 1.2.2 — 2026-12-05
