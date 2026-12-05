@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [graycode_structured_light, structured_light_scan]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.2  # fullseye lib version this note was generated for
+version: 1.2.3  # fullseye lib version this note was generated for
 ---
 
 # graycode_decode — 3D `structured_light` op
@@ -30,8 +30,8 @@ thresh:     二値化しきい値(画素値 >= thresh を 1)。
 返り値: dtype int64 の 2D 次数マップ(値域 0..2**K-1)。
 
 検証(``ValueError``): ``None`` / ``(K, H, W)`` に変換できない / ``K < 1`` /
-``K > 62``(int64 に収まらない) / NaN・Inf を含む。``thresh`` は検査しない
-(画素値と同じスケールで与える。``[0, 1]`` 画像なら 0.5 が既定)。
+``K > 62``(int64 に収まらない) / NaN・Inf を含む。``thresh`` は有限の実数なら
+任意の値を受ける(画素値と同じスケールで与える。``[0, 1]`` 画像なら 0.5 が既定)。
 
 二値化は固定閾値 ``>= thresh`` のみ — 反転パターン(ネガ画像)との比較や
 局所閾値は行わない。影・低反射で暗く出た画素は 0 ビットとして復号され、

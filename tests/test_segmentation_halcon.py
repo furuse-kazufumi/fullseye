@@ -287,7 +287,6 @@ def test_class_2dim_unsup_single_cluster_is_all_zero():
     assert lab.shape == (5, 5) and not lab.any()
 
 
-@pytest.mark.xfail(strict=True, reason="NOTES.md B4: n_clusters > 画素数で rng.choice の ValueError(理由の無い例外)")
 def test_class_2dim_unsup_more_clusters_than_pixels_is_a_reasoned_error():
     with pytest.raises(ValueError, match="n_clusters"):
         S.class_2dim_unsup(np.zeros((2, 2)), np.zeros((2, 2)), n_clusters=5)

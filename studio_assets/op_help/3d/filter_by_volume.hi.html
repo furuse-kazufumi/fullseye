@@ -1,14 +1,14 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">filter_by_volume — 3D <code style="color:#22d3bf">regionprops</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">voxel</code> → <code style="color:#22d3bf">voxel</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.filter_by_volume(vol, min_voxels: &#x27;int&#x27;, connectivity: &#x27;int&#x27; = 26) -&gt; &#x27;np.ndarray&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import regionprops3d; regionprops3d.filter_by_volume(vol, min_voxels: &#x27;int&#x27;, connectivity: &#x27;int&#x27; = 26) -&gt; &#x27;np.ndarray&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">ops3d.get(&quot;filter_by_volume&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.filter_by_volume(vol, min_voxels: &#x27;float&#x27;, connectivity: &#x27;int&#x27; = 26) -&gt; &#x27;np.ndarray&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import regionprops3d; regionprops3d.filter_by_volume(vol, min_voxels: &#x27;float&#x27;, connectivity: &#x27;int&#x27; = 26) -&gt; &#x27;np.ndarray&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">ops3d.get(&quot;filter_by_volume&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>min_voxels से कम वाले connected components हटाकर bool mask लौटाता है।</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
 <p>vol : array_like</p>
 <p>bool या 0/1 का 3D array।</p>
-<p>min_voxels : int</p>
+<p>min_voxels : float</p>
 <p>इस threshold से &quot;कम&quot; (&lt; min_voxels) वाले components हटाता है। threshold &quot;या उससे अधिक&quot; वाले रहते हैं।</p>
 <p>connectivity : int</p>
 <p>6 / 18 / 26।</p>
@@ -16,7 +16,7 @@
 <p>ndarray(bool)</p>
 <p>केवल शर्त पूरी करने वाले components True। foreground न हो या सभी components हट जाएँ तो पूरा False।</p>
 <p>अतिरिक्त:</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">min_voxels</code> को <code style="color:#22d3bf">int()</code> से round करके तुलना होती है। 1 या कम हो तो सभी components बने रहते हैं।</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">min_voxels</code> is compared as a finite real number. If it is 1 or less, all components remain.</p>
 <p style="margin:2px 0 2px 12px">• भीतर <code style="color:#22d3bf">label_components</code> → <code style="color:#22d3bf">bincount</code> → <code style="color:#22d3bf">counts &gt;= min_voxels</code> वाले labels रखता है। labels की दोबारा numbering नहीं होती और केवल bool mask लौटता है, इसलिए numbers चाहिए तो परिणाम को फिर से <code style="color:#22d3bf">label_components</code> से गुज़ारें।</p>
 <p style="margin:2px 0 2px 12px">• input में 0 के अलावा सबको foreground मानकर bool बनाया जाता है (NaN भी foreground)। axis क्रम (z, y, x)।</p>
 <p style="margin:2px 0 2px 12px">• Raises <code style="color:#22d3bf">ValueError</code>: 3-dimensional न होने वाला input, <code style="color:#22d3bf">connectivity</code> 6/18/26 के अलावा।</p>

@@ -321,6 +321,7 @@ READS = {
                                           "docs/articles/assets/poc/*/figures.json"],
     "tools/gen_view2026_pages.py": ["docs/articles/exhibits/glossary.json",
                                       "docs/view2026/story_gifs.json",
+                                      "fullseye/data/C_API_OPS.json",
                                       "fullseye/data/OP_INDEX.json"],
     "tools/gen_trust_block.py": ["docs/OP_INDEX.json", "docs/maturity.json",
                                  "docs/README.md", "docs/README.*.md"],

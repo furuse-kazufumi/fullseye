@@ -22,6 +22,7 @@ import math
 import warnings
 
 import numpy as np
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "fit_bspline_surface",
@@ -127,10 +128,8 @@ def fit_bspline_surface(x, y, z, kx=3, ky=3, smooth=None):
     if not (np.all(np.isfinite(xr)) and np.all(np.isfinite(yr)) and np.all(np.isfinite(zr))):
         raise ValueError("x, y, z contain non-finite values (NaN/Inf).")
 
-    kx = int(kx)
-    ky = int(ky)
-    if kx < 1 or ky < 1:
-        raise ValueError(f"kx, ky must be >= 1 (got kx={kx}, ky={ky}).")
+    kx = require_int_param(kx, "kx", "fit_bspline_surface", minimum=1)
+    ky = require_int_param(ky, "ky", "fit_bspline_surface", minimum=1)
     # 次数が過大で係数数 (kx+1)*(ky+1) が点数を超えると縮退するので下げる。
     while (kx + 1) * (ky + 1) > m and (kx > 1 or ky > 1):
         if kx >= ky:
@@ -312,15 +311,13 @@ def fit_bspline_curve(points, smooth=0.0, k=3, nest=None):
     if not np.all(np.isfinite(pts)):
         raise ValueError("points contain non-finite values (NaN/Inf).")
 
-    k = int(k)
-    if k < 1:
-        raise ValueError(f"k must be >= 1 (got {k}).")
+    k = require_int_param(k, "k", "fit_bspline_curve", minimum=1)
     if k >= m:  # splprep は m > k を要求
         k = m - 1
 
-    s = float(smooth)
-    if s < 0:
-        raise ValueError(f"smooth must be non-negative (got {s}).")
+    s = require_positive_finite(smooth, "smooth", "fit_bspline_curve", allow_zero=True)
+    if nest is not None:
+        nest = require_int_param(nest, "nest", "fit_bspline_curve", minimum=1)
 
     coords = [pts[:, j] for j in range(d)]
     try:

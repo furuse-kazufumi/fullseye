@@ -27,6 +27,7 @@ The symbol plane is in module units ``(u, v)``; ``homography`` maps ``[u, v, 1]`
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = ["render_symbol", "capture_degrade", "symbol_scene"]
 
@@ -320,6 +321,7 @@ def capture_degrade(image, *, defocus_px=0.0, motion_px=0.0, motion_deg=0.0, gau
     ``full_well_e`` 無しで > 0、``bits`` が 1..16 の外。
     """
     op = "capture_degrade"
+    seed = require_int_param(seed, "seed", op)
     from scipy import ndimage
     a = np.asarray(image, dtype=np.float64)
     if a.ndim != 2:

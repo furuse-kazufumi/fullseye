@@ -37,6 +37,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "moire_magnification", "moire_talbot_gap", "moire_overlay_image", "moire_phase",
@@ -659,7 +660,8 @@ def moire_phase_crlb(noise_sigma=0.01, amplitude=0.2, n_rows=256, n_cols=1024, p
     op = "moire_phase_crlb"
     s = _nonneg(noise_sigma, "noise_sigma", op)
     A = _pos(amplitude, "amplitude", op)
-    nr, nc = int(n_rows), int(n_cols)
+    nr = require_int_param(n_rows, "n_rows", op, minimum=1)
+    nc = require_int_param(n_cols, "n_cols", op, minimum=2)
     if nr < 1 or nc < 2:
         raise ValueError("%s: n_rows must be >= 1 and n_cols >= 2, got %r, %r" % (op, n_rows, n_cols))
     if window not in ("hann", "none"):

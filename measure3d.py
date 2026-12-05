@@ -37,6 +37,7 @@ Honest provenance — what is genuinely new here vs. a consistency wrapper:
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "fit_line3", "fit_plane3", "fit_sphere3", "fit_circle3",
@@ -64,9 +65,9 @@ def fit_surface_principal_axes(points, degree: int = 2,
     returned normal agrees with :func:`fit_plane3` up to sign.
     """
     p = _as_points3(points, 3, "points")
-    degree = int(degree)
+    degree = require_int_param(degree, "degree", "fit_surface_principal_axes", minimum=1)
     powers = _poly_powers_2d(degree)
-    if degree < 1 or len(p) <= len(powers):
+    if len(p) <= len(powers):
         raise ValueError("degree must be >= 1 with more points than coefficients")
     limit = float(isotropy_ratio)
     if not (0.0 < limit < 1.0):

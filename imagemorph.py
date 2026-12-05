@@ -48,6 +48,7 @@
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_positive_finite
 from scipy.ndimage import map_coordinates
 from scipy.spatial import Delaunay
 
@@ -65,13 +66,14 @@ __all__ = [
 # helpers                                                                      #
 # --------------------------------------------------------------------------- #
 def _as_image(img, name="img"):
+    if np.iscomplexobj(img):
+        raise ValueError(f"{name} must be real-valued")
+    require_finite(img, name)
     a = np.asarray(img, dtype=np.float64)
     if a.ndim not in (2, 3):
         raise ValueError(f"{name} must be (H,W) or (H,W,C) (got: {a.shape})")
     if a.size == 0 or a.shape[0] == 0 or a.shape[1] == 0:
         raise ValueError(f"{name} is empty")
-    if not np.all(np.isfinite(a)):
-        a = np.nan_to_num(a, nan=0.0, posinf=1.0, neginf=0.0)
     return a
 
 
@@ -286,7 +288,9 @@ def blend(a, b, alpha):
     B = _as_image(b, "b")
     if A.shape != B.shape:
         raise ValueError(f"a and b have mismatched shapes ({A.shape} vs {B.shape})")
-    t = float(np.clip(alpha, 0.0, 1.0))
+    t = require_positive_finite(alpha, "alpha", "blend", allow_zero=True)
+    if t > 1.0:
+        raise ValueError("blend: alpha must be within [0, 1]")
     return np.clip((1.0 - t) * A + t * B, 0.0, 1.0)
 
 

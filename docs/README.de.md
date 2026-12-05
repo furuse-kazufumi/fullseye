@@ -82,7 +82,7 @@ lang: de
 
 Keine dieser Zahlen ist von Hand geschrieben: `tools/gen_trust_block.py` erzeugt diesen Abschnitt aus Messdateien in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), und `tests/test_trust_block.py` schlägt fehl, wenn er davon abweicht. Jede Zahl trägt Version und Datum ihrer Messung.
 
-**33,098 Regressionstests** — in 1.2.2 enthalten, Commit `950a02c0c0`, am 2026-12-04 mit `pytest --collect-only` gezählt, mit allen optionalen Backends installiert (ohne sie werden die Tests der fehlenden Backends nicht gesammelt und die Zahl ist kleiner).
+**33,139 Regressionstests** — in 1.2.3 enthalten, Commit `2852ceb443`, am 2026-12-05 mit `pytest --collect-only` gezählt, mit allen optionalen Backends installiert (ohne sie werden die Tests der fehlenden Backends nicht gesammelt und die Zahl ist kleiner).
 
 ### Was einen neu hinzugefügten Operator prüft
 
@@ -106,7 +106,7 @@ Nicht gemessen: plausible, aber falsche Werte (Abstand zur Grundwahrheit), Gesch
 
 ### Verifikationsstufe
 
-Die 101 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.2.2) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
+Die 101 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.2.3) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
 
 | Stufe | Bedeutung | Fähigkeiten |
 |---|---|---|
@@ -136,7 +136,7 @@ Von 507 Beispielen werden 502 tatsächlich von einem Gate ausgeführt.
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.2 | 2026-12-05 | 3,853 | 2,889 | 1,017 | 318 | 33,098 |
+| 1.2.3 | 2026-12-05 | 3,853 | 2,889 | 1,017 | 318 | 33,139 |
 
 - Der HALCON-Wert 323 für 0.1.0–0.1.8 ist der damals festgehaltene Wert; ab 0.1.9 beträgt er nach geänderter Zählung 979 (keine 656 neuen Implementierungen).
 - 0.2.0 ist die erste Version, deren Index das typisierte Register enthält: 918 → 1,942 ist eine Änderung der Zählweise, keine neue Implementierung (das Register gab es ab 0.1.6, aber außerhalb des Index).
@@ -656,7 +656,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38 und 19.44 (Visual Studio 2022 / Build Tools 2022, Release und Debug) | am 2026-11-30 auf einem PC gemessen: gebaut, ausgeführt, Ausgabe identisch mit Python |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0 (WinLibs, UCRT) | wie oben |
 
-Gemessen mit CPython 3.11.9 x64, pybind11 2.13.6 und CMake 4.4.1. Ab 1.2.2 lässt sich auch mit dem in Visual Studio 2022 enthaltenen CMake 3.31 konfigurieren (mit 1.2.0 unter Windows bitte **CMake 4.x** verwenden; Abhilfe und die noch nicht geprüften Umgebungen stehen in [C_API.md](C_API.md#compilers) _(ja)_).
+Gemessen mit CPython 3.11.9 x64, pybind11 2.13.6 und CMake 4.4.1. Ab 1.2.3 lässt sich auch mit dem in Visual Studio 2022 enthaltenen CMake 3.31 konfigurieren (mit 1.2.0 unter Windows bitte **CMake 4.x** verwenden; Abhilfe und die noch nicht geprüften Umgebungen stehen in [C_API.md](C_API.md#compilers) _(ja)_).
 
 <details markdown="1">
 <summary>Das kleinste C-Programm anzeigen (die echte hello.c, 43 Zeilen)</summary>

@@ -37,6 +37,7 @@ Procrustes(GPA)/ 平均形状 / 形態 PCA / 3-D ランドマークの対応 / �
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 
 __all__ = [
     "shape_synth_family", "shape_perturb",
@@ -88,13 +89,20 @@ def shape_synth_family(n_shapes: int = 8, n_points: int = 64, n_modes: int = 2,
 
     ``noise`` は点ごとの等方ガウス雑音の標準偏差(モデルに乗らない成分)。
     """
-    k = int(n_shapes)
+    k = require_int_param(n_shapes, "n_shapes", "shape_synth_family", minimum=2)
     n = int(n_points)
-    if k < 2 or n < 4:
+    if n < 4:
         raise ValueError("need n_shapes >= 2 and n_points >= 4")
+    try:
+        scales = np.asarray(mode_scale, dtype=np.float64).reshape(-1)
+    except (TypeError, ValueError):
+        raise ValueError("shape_synth_family: mode_scale must be a finite sequence") from None
+    if scales.size == 0:
+        raise ValueError("shape_synth_family: mode_scale must not be empty")
+    scales = require_finite(scales, "shape_synth_family.mode_scale")
     m = int(n_modes)
-    if m < 1 or m > len(mode_scale):
-        raise ValueError("n_modes must be 1..%d (mode_scale の長さ)" % len(mode_scale))
+    if m < 1 or m > len(scales):
+        raise ValueError("n_modes must be 1..%d (mode_scale の長さ)" % len(scales))
     rng = np.random.default_rng(int(seed))
 
     # 基準形: 黄金角らせんで楕円体上に散らす(決定的、準一様)
@@ -113,7 +121,7 @@ def shape_synth_family(n_shapes: int = 8, n_points: int = 64, n_modes: int = 2,
         if nrm > 0:
             modes[j] /= nrm
 
-    w = rng.standard_normal((k, m)) * np.asarray(mode_scale[:m], float)
+    w = rng.standard_normal((k, m)) * scales[:m]
     out = base[None, :, :] + np.einsum("km,mnc->knc", w, modes)
     if noise:
         out = out + rng.normal(0.0, float(noise), out.shape)
@@ -136,7 +144,8 @@ def shape_perturb(shape, amplitude: float = 0.05, mode: str = "bulge",
     ように 4 つ置いてある。位置合わせの検算はこの区別が要る。
     """
     p = _as_shape(shape)
-    a = float(amplitude)
+    a = float(require_finite(amplitude, "shape_perturb.amplitude"))
+    seed = require_int_param(seed, "seed", "shape_perturb")
     c = np.asarray(center, dtype=np.float64).reshape(3)
     if mode == "shift":
         return p + a * c
@@ -626,6 +635,7 @@ def signed_surface_distance(query, surface, surface_normals=None, k: int = 1):
     ことになり、雑音のある面では符号が飛ぶ。2 以上にすると距離で重みを付けた
     平均の向きで決める(距離そのものは最近傍のまま)。
     """
+    k = require_int_param(k, "k", "signed_surface_distance", minimum=1)
     from scipy.spatial import cKDTree
 
     q = _as_shape(query, "query")

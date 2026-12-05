@@ -11,6 +11,7 @@ Kalman(等加速度)・多カメラ三角測量(DLT)・跳ねの検出・模様�
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param, require_positive_finite
 
 import arrayguard as _arrayguard
 
@@ -21,6 +22,9 @@ __all__ = [
 
 
 def _img(image) -> np.ndarray:
+    if np.iscomplexobj(image):
+        raise ValueError("image must be real-valued")
+    require_finite(image, "balltrack: image")
     a = np.asarray(image, np.float64)
     if a.ndim == 3:
         a = a.mean(axis=2)
@@ -40,7 +44,11 @@ def ball_detect(image, *, mode: str = "bright", thresh=None, color=None, color_t
     返り値 = ``[{"col", "row", "radius", "area", "fill", "score"}, …]``(score 降順、fill = 面積 / 外接円の面積で球らしさ)。
     半径が ``radius_range`` の外の塊は捨てる。"""
     from scipy import ndimage
+    if np.iscomplexobj(image):
+        raise ValueError("ball_detect: image must be real-valued")
+    require_finite(image, "ball_detect: image")
     img = np.asarray(image, np.float64)
+    max_candidates = require_int_param(max_candidates, "max_candidates", "ball_detect", minimum=0)
     if mode in ("color", "chroma"):
         if img.ndim != 3 or color is None:
             raise ValueError("mode='color'/'chroma' needs an (H, W, 3) image and color")
@@ -51,6 +59,7 @@ def ball_detect(image, *, mode: str = "bright", thresh=None, color=None, color_t
             dist[nrm[..., 0] < 0.05] = np.inf
         else:
             dist = np.sqrt(np.sum((img - c) ** 2, axis=2))
+        color_tol = require_positive_finite(color_tol, "color_tol", "ball_detect")
         mask = dist < color_tol
         weight = np.clip(1.0 - dist / color_tol, 0.0, 1.0)
     else:

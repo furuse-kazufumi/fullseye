@@ -51,6 +51,7 @@ from fractions import Fraction
 from math import gcd
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "residue_integer_crt", "residue_crt", "residue_fault_locate",
@@ -672,7 +673,7 @@ def crt_displacement(image0, image1, periods=(5.0, 7.0, 9.0, 11.0, 13.0, 16.0), 
                          "the answer would not be unique" % (op, 2 * max_disp, _rational_lcm(p)))
     if axis not in ("x", "y"):
         raise ValueError("%s: axis must be 'x' or 'y', got %r" % (op, axis))
-    refine = int(refine)
+    refine = require_int_param(refine, "refine", op, minimum=0)
     if refine < 0 or refine > 10:
         raise ValueError("%s: refine must be in 0..10, got %r" % (op, refine))
     ax = 1 if axis == "x" else 0

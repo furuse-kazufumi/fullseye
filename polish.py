@@ -46,6 +46,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 
 __all__ = [
     "preston_pressure_kernel", "preston_removal_map", "preston_track_profile", "wipe_band_width", "raster_wipe_area",
@@ -106,6 +107,9 @@ def _shape(shape, op: str) -> tuple[int, int]:
 
 
 def _img(a, name: str, op: str, min_side: int = 2) -> np.ndarray:
+    if np.iscomplexobj(a):
+        raise ValueError("%s: %s must be real-valued" % (op, name))
+    require_finite(a, "%s: %s" % (op, name))
     z = np.asarray(a, np.float64)
     if z.ndim != 2 or min(z.shape) < min_side:
         raise ValueError("%s: %s must be a 2-D array with sides >= %d, got shape %r" % (op, name, min_side, z.shape))
@@ -454,12 +458,13 @@ def coat_image(depth_map, coat: float, optical_depth: float = math.log(4.0), bar
     tau = _pos(optical_depth, "optical_depth", op)
     b = _pos(bare, "bare", op)
     sg = _pos(noise, "noise", op, allow_zero=True)
+    seed_i = require_int_param(seed, "seed", op, minimum=0)
     if b > 1.0:
         raise ValueError("%s: bare must be in (0, 1], got %r" % (op, bare))
     t = np.clip(h0 - d, 0.0, h0)
     img = b * np.exp(-tau * t / h0)
     if sg > 0.0:
-        img = img + np.random.default_rng(int(seed)).normal(0.0, sg, img.shape)
+        img = img + np.random.default_rng(seed_i).normal(0.0, sg, img.shape)
     return np.clip(img, 0.0, 1.0)
 
 
@@ -486,7 +491,8 @@ def wipe_coverage(image, res: float, threshold="otsu", coat=None, optical_depth:
     im = _img(image, "image", op)
     r_ = _pos(res, "res", op)
     import detect
-    objs = detect.segment_objects(np.clip(im, 0.0, 1.0), threshold=threshold, min_area=int(min_area))
+    min_area = require_int_param(min_area, "min_area", op, minimum=1)
+    objs = detect.segment_objects(np.clip(im, 0.0, 1.0), threshold=threshold, min_area=min_area)
     mask = np.zeros(im.shape, bool)
     for o in objs:
         mask |= o["mask"]
@@ -642,9 +648,7 @@ def winkler_polish_run(z, pressure: float, k_w: float, k_p: float, speed: float,
     step = 0.002 / c if dt is None else _pos(dt, "dt", op)
     if c * step > 0.01 + 1e-12:
         raise ValueError("%s: c*dt = %.3g > 0.01 (explicit step too large; c = k_p k_w v = %.3g 1/s)" % (op, c * step, c))
-    nrec = int(n_record)
-    if nrec < 2:
-        raise ValueError("%s: n_record must be >= 2" % op)
+    nrec = require_int_param(n_record, "n_record", op, minimum=2)
     n_steps = max(1, int(math.ceil(T / step)))
     step = T / n_steps
     rec_at = set(np.unique(np.round(np.linspace(0, n_steps, nrec)).astype(int)).tolist())

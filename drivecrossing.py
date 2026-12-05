@@ -74,6 +74,7 @@ import math
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "SOURCES", "CROSSING_TIMING", "LAMP_FLASH_PER_MIN", "LAMP_SIGHT_DISTANCE", "BOOM_HEIGHT", "NO_STOP_DISTANCE",
@@ -369,7 +370,8 @@ def lamp_pair_phase(a, b, fps: float, *, f_min: float = 0.0, pad: int = 8, tol: 
         raise ValueError("%s: a and b must be 1-D of the same length >= 8" % op)
     fs = _positive(fps, "fps", op)
     f_min = _nonneg(f_min, "f_min", op)
-    if int(pad) < 1:
+    pad = require_int_param(pad, "pad", op, minimum=1)
+    if pad < 1:
         raise ValueError("%s: pad must be >= 1" % op)
     x = x - x.mean()
     y = y - y.mean()
@@ -377,7 +379,7 @@ def lamp_pair_phase(a, b, fps: float, *, f_min: float = 0.0, pad: int = 8, tol: 
         if float(np.ptp(z)) <= 1e-12:
             raise ValueError("%s: %s is constant (no flashing)" % (op, nm))
     n = x.size
-    nfft = 1 << int(math.ceil(math.log2(n * int(pad))))
+    nfft = 1 << int(math.ceil(math.log2(n * pad)))
     w = np.hanning(n)
     A = np.fft.rfft(x * w, nfft)
     B = np.fft.rfft(y * w, nfft)

@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery_drive_carla_bridge]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.2  # fullseye lib version this note was generated for
+version: 1.2.3  # fullseye lib version this note was generated for
 ---
 
 # world_pose_to_carla — DRIVE `carla` op

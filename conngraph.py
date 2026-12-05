@@ -47,6 +47,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     # build
@@ -595,9 +596,7 @@ def reservoir_encode(W: Any, X: Any, steps: int = 6, in_scale: float = 0.1, leak
     X = _as_matrix(X, op, "X")
     n = W.shape[0]
     N, d = X.shape
-    steps = int(steps)
-    if steps < 1:
-        raise ValueError(f"{op}: steps must be >= 1, got {steps}")
+    steps = require_int_param(steps, "steps", op, minimum=1)
     leak = float(leak)
     if not (0.0 < leak <= 1.0):
         raise ValueError(f"{op}: leak must be in (0, 1], got {leak}")

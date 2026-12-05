@@ -6,6 +6,7 @@ import numpy as np
 from torch_lazy import torch  # noqa: F401
 
 from match3d import icp_point2point_3d
+from backend_safe import require_int_param, require_positive_finite
 
 
 def estimate_normals(points, k=16, device="cpu"):
@@ -59,6 +60,8 @@ def iss_keypoints(points, radius, nms_radius=None, gamma21=0.99, gamma32=0.99,
 
     空の入力(``points`` が 0 要素)は ValueError。
     """
+    radius = require_positive_finite(radius, "radius", "iss_keypoints")
+    max_kp = require_int_param(max_kp, "max_kp", "iss_keypoints", minimum=1)
     if (len(points) if isinstance(points, (list, tuple)) else points.numel() if hasattr(points, "numel") else np.asarray(points).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("iss_keypoints: points is empty — pass at least one element")
     from scipy.spatial import cKDTree
@@ -354,6 +357,9 @@ def register_shot(src, dst, radius=None, normal_k=16, ratio=0.9,
 
     # スケールは各点群自身の広がりから(並進不変)。結合 bbox は GT 並進で
     # 対角が水増しされ radius/閾値が狂うため使わない。
+    normal_k = require_int_param(normal_k, "normal_k", "register_shot", minimum=1)
+    if radius is not None:
+        radius = require_positive_finite(radius, "radius", "register_shot")
     diag = min(np.linalg.norm(src.max(0) - src.min(0)),
                np.linalg.norm(dst.max(0) - dst.min(0)))
     if radius is None:

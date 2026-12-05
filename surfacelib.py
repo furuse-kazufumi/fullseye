@@ -32,6 +32,7 @@ import numpy as np
 
 import glassmirror
 import matappear
+from backend_safe import require_int_param
 
 #: 素材名 → 既定パラメータ。値は見え方のための設計値で、実測の物性値ではない
 #: (そこは正直に)。意味を持つのは**大小関係**: 紙 < プラ < 陶器 < 車の塗装 の順に
@@ -71,10 +72,16 @@ def _unit_scalar(v, name: str, op: str, lo=0.0, hi=1.0) -> float:
 
 
 def _shape2(shape, op: str):
-    s = tuple(int(v) for v in shape)
-    if len(s) != 2 or min(s) < 1:
+    try:
+        values = tuple(shape)
+    except TypeError:
+        raise ValueError(f"{op}: shape must be (H, W) with positive integer sides: got {shape!r}") from None
+    if len(values) != 2:
         raise ValueError(f"{op}: shape must be (H, W) with positive sides: got {shape!r}")
-    return s
+    return (
+        require_int_param(values[0], "shape[0]", op, minimum=1),
+        require_int_param(values[1], "shape[1]", op, minimum=1),
+    )
 
 
 def material_catalog() -> dict:

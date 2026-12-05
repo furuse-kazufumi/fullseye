@@ -8,7 +8,7 @@
 <p>去掉分支点 voxel 后剩下的就是分支。min_length &gt; 0 时,去除 26 连通分量的 voxel 数少于该值的碎片。</p>
 <p>步骤: 用 <code style="color:#22d3bf">_ensure_skeleton</code> 转为 bool(若有 interior voxel 则用 <code style="color:#22d3bf">skeletonize_vol</code> 细化)→ 去除 26 邻域度 <code style="color:#22d3bf">&gt;= 3</code> 的 voxel(分支点)→ 若 <code style="color:#22d3bf">min_length &gt; 0</code> 则用 <code style="color:#22d3bf">scipy.ndimage.label</code>(3x3x3 全 1 结构 = 26 连通)分成分量,丢弃 voxel 数少于 <code style="color:#22d3bf">min_length</code> 的分量。</p>
 <p>返回值: 与输入同形状的 bool 数组(分支 voxel = True)。<b>不返回每条分支的标签</b> — 要逐条处理分支,把返回值传给 <code style="color:#22d3bf">vol_label(branches, 26)</code>(分量数 = 分支数)。分支点 voxel 本身不包含在结果中,因此分支两端在分支点前 1 个 voxel 处结束。</p>
-<p>参数与校验: <code style="color:#22d3bf">min_length</code> 为 voxel 数(用 <code style="color:#22d3bf">int()</code> 截断。为 0 时不去除)。输入不是 3-D、空、NaN/Inf 时为 <code style="color:#22d3bf">ValueError</code>。需要细化而没有 scikit-image 时为 <code style="color:#22d3bf">ImportError</code>。没有前景时全为 False。</p>
+<p>参数与校验: <code style="color:#22d3bf">min_length</code> 为非负整数 voxel 数(为 0 时不去除)。输入不是 3-D、空、NaN/Inf 时为 <code style="color:#22d3bf">ValueError</code>。需要细化而没有 scikit-image 时为 <code style="color:#22d3bf">ImportError</code>。没有前景时全为 False。</p>
 <p>注意: 26 邻域度在分支处容易因对角邻接而达到 3 以上,分支点会作为数个 voxel 的块被去除,因此分支可能显得比实际短。只有闭环的骨架没有分支点,整体作为 1 条分支保留。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>

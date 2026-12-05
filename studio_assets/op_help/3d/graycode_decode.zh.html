@@ -11,7 +11,7 @@
 <p>处理:将各位平面二值化 → 按 MSB first 组装 Gray 值 → Gray→binary 转换</p>
 <p>(binary = gray ^ (gray&gt;&gt;1) ^ ... ^ (gray&gt;&gt;(K-1))),返回绝对级次(整数)。</p>
 <p>返回值:dtype int64 的 2D 级次图(值域 0..2**K-1)。</p>
-<p>校验(<code style="color:#22d3bf">ValueError</code>):<code style="color:#22d3bf">None</code> / 无法转换为 <code style="color:#22d3bf">(K, H, W)</code> / <code style="color:#22d3bf">K &lt; 1</code> / <code style="color:#22d3bf">K &gt; 62</code>(超出 int64) / 含 NaN、Inf。<code style="color:#22d3bf">thresh</code> 不做检查(以与像素值相同的尺度给出。<code style="color:#22d3bf">[0, 1]</code> 图像时默认为 0.5)。</p>
+<p>校验(<code style="color:#22d3bf">ValueError</code>):<code style="color:#22d3bf">None</code> / 无法转换为 <code style="color:#22d3bf">(K, H, W)</code> / <code style="color:#22d3bf">K &lt; 1</code> / <code style="color:#22d3bf">K &gt; 62</code>(超出 int64) / 含 NaN、Inf。<code style="color:#22d3bf">thresh</code> 须为有限实数(以与像素值相同的尺度给出。<code style="color:#22d3bf">[0, 1]</code> 图像时默认为 0.5)。</p>
 <p>二值化只用固定阈值 <code style="color:#22d3bf">&gt;= thresh</code> — 不与反转图案(负像)比较, 也不做局部阈值。因阴影、低反射而显暗的像素被解码为 0 位, 不报错却得到错误级次,因此调用方应另行持有用 <code style="color:#22d3bf">modulation</code> 等生成的可信掩模。</p>
 <p>级次的含义:Gray 码相邻码字只差 1 位,因此边界像素的二值化错误只会使级次偏移 ±1(若是 binary 码则会大幅跳变)。返回的整数可作为投影仪列号或条纹绝对级次,用于 <code style="color:#22d3bf">absolute_phase</code> 的 <code style="color:#22d3bf">coarse</code> (按 <code style="color:#22d3bf">2π * 级次</code> 换算为相位)或 <code style="color:#22d3bf">triangulate_column</code> 的 <code style="color:#22d3bf">column</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>

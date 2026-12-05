@@ -26,6 +26,7 @@ Lee (1976) の τ は、近づく面の像が広がる速さだけで決まる�
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "camera_backproject", "camera_project", "relative_motion", "foe_from_motion", "flow_from_depth_motion",
@@ -149,8 +150,7 @@ def ttc_truth(depth, K, T_rel, dt: float) -> dict:
     """
     if (len(depth) if isinstance(depth, (list, tuple)) else np.asarray(depth).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("ttc_truth: depth is empty — pass at least one element")
-    if not (dt > 0):
-        raise ValueError("dt must be positive")
+    dt = require_positive_finite(dt, "dt", "ttc_truth")
     Z = _depth(depth)
     f = flow_from_depth_motion(Z, K, T_rel)
     d1 = f["depth1"]
@@ -172,8 +172,9 @@ def ttc_from_flow(u, v, dt: float, *, foe=None, mask=None, min_speed: float = 1e
     ``foe`` を省くと流れから推定する(:func:`sceneflow.focus_of_expansion`)。真の FoE は :func:`foe_from_motion`。
     ``tau`` は ``mask``(省略時は全画素)の中で有限・正の τ の中央値(無ければ ``inf``)、``n`` はその画素数。"""
     import sceneflow
-    if not (dt > 0):
-        raise ValueError("dt must be positive")
+    dt = require_positive_finite(dt, "dt", "ttc_from_flow")
+    if not isinstance(at_first_frame, (bool, np.bool_)):
+        raise ValueError("ttc_from_flow: at_first_frame must be a boolean")
     u = np.asarray(u, np.float64)
     v = np.asarray(v, np.float64)
     if u.shape != v.shape or u.ndim != 2:
@@ -221,9 +222,7 @@ def ttc_from_scale(w0: float, w1: float, dt: float) -> float:
 
 def ttc_from_range(distance: float, closing_speed: float) -> float:
     """距離と閉じる速さから τ = d / v(秒)。世界の姿勢から出す真値(v ≤ 0 なら ``inf``、d < 0 は ``ValueError``)。"""
-    d = float(distance)
-    if d < 0:
-        raise ValueError("distance must be non-negative")
+    d = require_positive_finite(distance, "distance", "ttc_from_range", allow_zero=True)
     v = float(closing_speed)
     if v <= 0:
         return float("inf")
@@ -242,7 +241,8 @@ def label_extent(label, value: int) -> dict:
     L = np.asarray(label)
     if L.ndim != 2:
         raise ValueError("label must be 2-D")
-    m = L == int(value)
+    value = require_int_param(value, "value", "label_extent")
+    m = L == value
     if not m.any():
         return {"col0": 0, "col1": 0, "row0": 0, "row1": 0, "width": 0, "height": 0, "n": 0}
     rows = np.where(m.any(axis=1))[0]

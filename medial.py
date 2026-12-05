@@ -23,6 +23,7 @@ medial surface に、細い管は線状の骨格に潰れる——同じ抽出�
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param, require_positive_finite
 from scipy.ndimage import convolve, distance_transform_edt, maximum_filter
 
 __all__ = [
@@ -45,13 +46,14 @@ def _as_binary_volume(vol, name="vol"):
     bool / 0-1 / 任意の数値配列を受け、非ゼロを前景とみなす。3D 以外・空配列・NaN/Inf 混入は
     fail-closed で ValueError。返り値は連続な bool 配列(以降のシフト/畳み込みが安全)。
     """
+    if np.iscomplexobj(vol):
+        raise ValueError(f"{name} must be real-valued")
+    require_finite(vol, name)
     arr = np.asarray(vol)
     if arr.ndim != 3:
         raise ValueError(f"{name} must be a 3D voxel array (got ndim={arr.ndim}, shape={arr.shape})")
     if arr.size == 0:
         raise ValueError(f"{name} is empty (shape={arr.shape})")
-    if np.issubdtype(arr.dtype, np.floating) and not np.all(np.isfinite(arr)):
-        raise ValueError(f"{name} contains NaN/Inf (pass a binary voxel array)")
     return np.ascontiguousarray(arr).astype(bool)
 
 
@@ -75,13 +77,12 @@ def distance_ridge(vol, min_radius=0.0):
         edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。
     """
     mask = _as_binary_volume(vol)
-    if float(min_radius) < 0.0:
-        raise ValueError(f"min_radius must be non-negative (got: {min_radius})")
+    min_radius = require_positive_finite(min_radius, "min_radius", "distance_ridge", allow_zero=True)
     edt = distance_transform_edt(mask).astype(np.float64)
     # 3x3x3 の最大値フィルタ(外側 = 背景 = 0)。自分自身を含むので edt >= local_max は
     # 「26 近傍で最大(タイ許容)」= 局所極大を意味する。
     local_max = maximum_filter(edt, size=3, mode="constant", cval=0.0)
-    ridge_mask = mask & (edt >= local_max) & (edt > float(min_radius))
+    ridge_mask = mask & (edt >= local_max) & (edt > min_radius)
     return ridge_mask, edt
 
 
@@ -253,8 +254,8 @@ def skeleton_prune3d(vol, length=1):
     孤立点)をすべて同時に取り除く。骨格が空になるか端点が無くなれば(閉ループ
     だけになれば)途中で止まる。
 
-    引数: ``length`` は ``int(length)`` にして負なら 0 に丸める(0 なら細線化した
-    骨格をそのまま返す)。1 回の反復で各枝の先端 1 voxel が消えるので、
+    引数: ``length`` は 0 以上の整数(0 なら細線化した骨格をそのまま返す)。
+    1 回の反復で各枝の先端 1 voxel が消えるので、
     長さ ``<= length`` voxel の枝(ヒゲ)は根元まで消える。
 
     返り値: 入力と同形の bool 配列。
@@ -271,8 +272,8 @@ def skeleton_prune3d(vol, length=1):
     scikit-image が無ければ ``ImportError``。後段は ``skeleton_endpoints3d`` /
     ``skeleton_junctions3d`` / ``skeleton_branches3d`` / ``topology_signature``。
     """
+    n = require_int_param(length, "length", "skeleton_prune3d", minimum=0)
     skel = _ensure_skeleton(vol)
-    n = max(0, int(length))
     for _ in range(n):
         if not skel.any():
             break
@@ -299,7 +300,7 @@ def skeleton_branches3d(vol, min_length=0):
     分岐点 voxel そのものは結果に含まれないので、枝の両端は分岐点の 1 voxel 手前で
     終わる。
 
-    引数と検証: ``min_length`` は voxel 数(``int()`` で切り捨て。0 なら除去しない)。
+    引数と検証: ``min_length`` は 0 以上の整数 voxel 数(0 なら除去しない)。
     入力が 3-D でない・空・NaN/Inf は ``ValueError``。細線化が必要で
     scikit-image が無ければ ``ImportError``。前景が無ければ全 False。
 
@@ -307,6 +308,7 @@ def skeleton_branches3d(vol, min_length=0):
     塊として除かれるため、枝が実際より短く出ることがある。閉ループだけの骨格は
     分岐点が無く、全体が 1 本の枝として残る。
     """
+    min_length = require_int_param(min_length, "min_length", "skeleton_branches3d", minimum=0)
     skel = _ensure_skeleton(vol)
     if not skel.any():
         return np.zeros_like(skel)
@@ -317,7 +319,7 @@ def skeleton_branches3d(vol, min_length=0):
         if n:
             sizes = np.bincount(lab.ravel())
             keep = np.zeros_like(sizes, dtype=bool)
-            keep[1:] = sizes[1:] >= int(min_length)
+            keep[1:] = sizes[1:] >= min_length
             branches = keep[lab]
     return branches
 

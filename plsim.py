@@ -40,6 +40,7 @@ Si ウェハや太陽電池の PL 像は、励起で作った過剰キャリア 
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param
 from scipy import sparse as _sps
 from scipy import special as _spc
 from scipy.sparse import linalg as _spl
@@ -233,6 +234,7 @@ def pl_image_simulate(generation, sink=None, *, diffusion_length_px: float = 8.0
     1.0
     """
     op = "pl_image_simulate"
+    seed = require_int_param(seed, "seed", op, minimum=0)
     g = _as_map(generation, "generation", op)
     if sink is None:
         k = np.zeros_like(g)
@@ -250,7 +252,7 @@ def pl_image_simulate(generation, sink=None, *, diffusion_length_px: float = 8.0
         from scipy import ndimage as _ndi
         u = _ndi.gaussian_filter(u, psf, mode="nearest")
     if nz > 0.0:
-        rng = np.random.default_rng(int(seed))
+        rng = np.random.default_rng(seed)
         u = u + rng.normal(0.0, nz, u.shape)
     return u
 

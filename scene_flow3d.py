@@ -25,6 +25,7 @@ Scene Flow", ICCV 1999(scene flow の概念)。
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 
 from registration import kabsch, apply_transform
 
@@ -38,6 +39,9 @@ __all__ = [
 
 def _as_points(a, name: str) -> np.ndarray:
     """(N, 3) float64 に検証変換(不正形状は fail-closed で ValueError)。"""
+    if np.iscomplexobj(a):
+        raise ValueError(f"{name} must be real-valued")
+    require_finite(a, name)
     P = np.asarray(a, dtype=np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError(f"{name} must be an (N, 3) array, got shape {P.shape}")
@@ -109,7 +113,8 @@ def rigid_flow(pts0, pts1, max_iter: int = 20) -> dict:
     t_tot = np.zeros(3, dtype=np.float64)
     cur = P0.copy()
     prev_idx = None
-    for _ in range(int(max_iter)):
+    max_iter = require_int_param(max_iter, "max_iter", "rigid_flow", minimum=1)
+    for _ in range(max_iter):
         _, idx = tree.query(cur, k=1)
         idx = np.asarray(idx, dtype=np.intp).reshape(-1)
         if prev_idx is not None and np.array_equal(idx, prev_idx):
@@ -193,11 +198,13 @@ def smooth_flow(pts0, pts1, k: int = 10, n_iter: int = 5,
     n = P0.shape[0]
     if n == 0:
         return flow
-    kk = int(min(max(1, k), n))
+    k = require_int_param(k, "k", "smooth_flow", minimum=1)
+    n_iter = require_int_param(n_iter, "n_iter", "smooth_flow", minimum=0)
+    kk = min(k, n)
     _, idx = cKDTree(P0).query(P0, k=kk)
     idx = np.asarray(idx, dtype=np.intp).reshape(n, kk)   # (N, kk) 自身を含む
     if method == "exact":
-        for _ in range(int(n_iter)):
+        for _ in range(n_iter):
             flow = flow[idx].mean(axis=1)
     elif method == "sparse":
         from scipy.sparse import csr_matrix

@@ -22,6 +22,7 @@ from scipy.fft import irfftn, next_fast_len, rfftn
 from scipy.ndimage import gaussian_filter, binary_fill_holes
 from scipy.signal import fftconvolve
 from scipy.spatial import Delaunay, cKDTree
+from backend_safe import require_positive_finite
 
 try:
     from skimage.measure import marching_cubes
@@ -283,8 +284,7 @@ def _alpha_boundary_faces(P, alpha):
     Delaunay 四面体のうち外接球半径 < 1/alpha を残し、その 4 面を数え上げて出現回数 1 の面
     (= 内部で共有されない外皮)を境界とする。返り値 (B,3) の頂点 index(points を参照)。
     """
-    if alpha <= 0:
-        raise ValueError("alpha must be positive (1/alpha is the radius threshold)")
+    alpha = require_positive_finite(alpha, "alpha", "alpha_shape")
     if len(P) < 4:
         raise ValueError(f"Delaunay tetrahedralization needs >=4 points (got {len(P)})")
     try:

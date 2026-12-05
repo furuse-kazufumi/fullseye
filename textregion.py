@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import numpy as np
 from scipy import ndimage
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = ["swt_map", "text_candidates", "text_lines"]
 
@@ -76,8 +77,8 @@ def swt_map(img, dark_on_light: bool = True, sigma: float = 1.0, max_width: int 
     """
     op = "swt_map"
     g = _as_gray(img, op)
-    if max_width < 1:
-        raise ValueError("%s: max_width must be >= 1" % op)
+    max_width = require_int_param(max_width, "max_width", op, minimum=1)
+    sigma = require_positive_finite(sigma, "sigma", op, allow_zero=True)
     edges, gx, gy, ink = _edges_and_gradient(g, sigma, dark_on_light)
     h, w = g.shape
     swt = np.full((h, w), np.inf)
@@ -154,6 +155,9 @@ def text_candidates(swt, min_area: int = 8, max_var_ratio: float = 0.5,
     ``stroke_width``(各成分の中央値)/ ``n_components``(絞る前の数)。
     """
     op = "text_candidates"
+    min_area = require_int_param(min_area, "min_area", op, minimum=1)
+    max_height = require_int_param(max_height, "max_height", op, minimum=1)
+    max_var_ratio = require_positive_finite(max_var_ratio, "max_var_ratio", op, allow_zero=True)
     s = np.asarray(swt, dtype=np.float64)
     if s.ndim != 2:
         raise ValueError("%s: swt must be 2-D" % op)

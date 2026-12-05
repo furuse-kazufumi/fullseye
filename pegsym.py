@@ -49,6 +49,7 @@ import math
 
 import numpy as np
 import calib
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "polygon_peg", "polygon_offset", "polygon_fit_check", "rotation_window", "polygon_two_point_depth",
@@ -418,8 +419,9 @@ def polygon_yaw_read(topview, n: int | None = None, polarity: str = "dark", K: i
     g = _gray(topview)
     if polarity not in ("dark", "bright"):
         raise ValueError("polygon_yaw_read: polarity must be 'dark' or 'bright'")
-    if n is not None and int(n) < 0:
-        raise ValueError("polygon_yaw_read: n must be >= 0")
+    if n is not None:
+        n = require_int_param(n, "n", "polygon_yaw_read", minimum=0)
+    rel = require_positive_finite(rel, "rel", "polygon_yaw_read")
     lo, hi = np.percentile(g, [2.0, 98.0])
     if not (hi - lo > 1e-9):
         raise ValueError("polygon_yaw_read: the image is flat")
@@ -427,8 +429,8 @@ def polygon_yaw_read(topview, n: int | None = None, polarity: str = "dark", K: i
     if polarity == "dark":
         cov = 1.0 - cov
     cont = PT._level_contour(cov, 0.5)
-    sym = PT.symmetry_order_contour(cont, K=int(K), rel=float(rel))
-    nu = sym["n"] if n is None else int(n)
+    sym = PT.symmetry_order_contour(cont, K=int(K), rel=rel)
+    nu = sym["n"] if n is None else n
     yaw = float("nan")
     if nu >= 1:
         sp = FD.contour_fourier_complex(np.asarray(cont, np.float64), n_harmonics=int(K), parametrisation="arclength")
@@ -502,6 +504,8 @@ def search_expected_tries(n_sym: int, phi_cap: float, order: str = "alternate", 
         raise ValueError("search_expected_tries: n_sym must be >= 1 (a round peg needs no rotation search)")
     plan = rotation_search_plan(n, phi_cap, 0.0, order)
     P, cap = plan["period"], float(phi_cap)
+    if estimate_sigma is not None:
+        estimate_sigma = require_positive_finite(estimate_sigma, "estimate_sigma", "search_expected_tries")
 
     def expected(pl, period):
         # 区間の端で円周を小区間に割り、各小区間を最初に覆う候補の番号 k で E = Σ 長さ·k / P(和の長さの式と同じ値を O(M²) の
@@ -523,9 +527,7 @@ def search_expected_tries(n_sym: int, phi_cap: float, order: str = "alternate", 
     out = {"expected": E, "closed": (plan["M"] + 1) / 2.0, "M": plan["M"], "blind_M": blind["M"], "blind_expected": Eb,
            "ratio_vs_blind": E / Eb, "period": P}
     if estimate_sigma is not None:
-        sg = float(estimate_sigma)
-        if not (sg > 0.0):
-            raise ValueError("search_expected_tries: estimate_sigma must be > 0")
+        sg = estimate_sigma
         e = (np.arange(4096) + 0.5) / 4096 * P - 0.5 * P
         w = np.zeros_like(e)
         for m in range(-3, 4):

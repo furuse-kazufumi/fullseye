@@ -23,6 +23,7 @@ import math
 from statistics import NormalDist
 
 import numpy as np
+from backend_safe import require_int_param
 
 import lensopt as LO
 import raytrace as RT
@@ -229,10 +230,11 @@ def tolerance_compensators(variables="t1", criterion="rms_spot", bounds=None, it
         raise ValueError("compensator variables contain duplicates")
     if criterion not in ("rms_spot", "wavefront_rms", "efl", "mtf", "distortion", "back_focus"):
         raise ValueError("unknown compensator criterion %r" % criterion)
-    if isinstance(iterations, bool) or not 1 <= int(iterations) <= 50:
+    iterations = require_int_param(iterations, "iterations", "tolerance_compensators", minimum=1)
+    if iterations > 50:
         raise ValueError("compensator iterations must be 1..50")
     return {"variables": variables, "criterion": criterion, "bounds": {} if bounds is None else dict(bounds),
-            "iterations": int(iterations)}
+            "iterations": iterations}
 
 
 def _radius_from_fringes(s, fringes, wavelength_um=0.546074):

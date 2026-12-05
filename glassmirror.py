@@ -37,6 +37,7 @@ from __future__ import annotations
 import numpy as np
 
 import matappear
+from backend_safe import require_int_param
 
 #: 金属の複素屈折率 n + ik(可視域の粗い表引き、線形補間して使う)。
 #: 出典: Au/Ag/Cu = Johnson & Christy 1972、Al = Rakić 1998、Cr = Johnson & Christy 1974。
@@ -264,7 +265,8 @@ def metal_mirror_rgb(metal="ag", cos_i=1.0, samples=61, source="materials") -> n
     """
     op = "metal_mirror_rgb"
     ci = _cos(cos_i, op)
-    grid = np.linspace(380.0, 780.0, int(samples))
+    samples = require_int_param(samples, "samples", "metal_mirror_rgb", minimum=2)
+    grid = np.linspace(380.0, 780.0, samples)
     n, k = metal_optical_constants(metal, grid, source=source)
     R = fresnel_conductor(ci[..., None], n, k)
     return matappear.spectrum_to_srgb(grid, R)

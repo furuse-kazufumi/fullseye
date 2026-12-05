@@ -78,6 +78,7 @@ import math
 import numpy as np
 
 import spherical_proj
+from backend_safe import require_finite, require_int_param
 
 __all__ = [
     "lidar_spec",
@@ -174,10 +175,14 @@ def lidar_spec(n_beams: int = 32, v_fov_deg=(-25.0, 15.0), azimuth_res_deg: floa
     返り値の dict: ``n_beams, n_az, v_fov_deg, azimuth_res_deg, range_min, range_max, noise_std,
     elevations (n_beams,) [rad, 行 0 = 上端], azimuths (n_az,) [rad, 列 0 = −π 側の中心]``。
     """
-    nb = int(n_beams)
+    nb = require_int_param(n_beams, "n_beams", "lidarsim", minimum=1)
     if nb < 1:
         raise ValueError("lidarsim: n_beams must be >= 1, got %r" % (n_beams,))
-    v_min, v_max = float(v_fov_deg[0]), float(v_fov_deg[1])
+    vf = np.asarray(v_fov_deg, dtype=np.float64)
+    if vf.shape != (2,):
+        raise ValueError("lidarsim: v_fov_deg must contain (v_min, v_max), got %r" % (v_fov_deg,))
+    require_finite(vf, "lidarsim.v_fov_deg")
+    v_min, v_max = float(vf[0]), float(vf[1])
     if not (math.isfinite(v_min) and math.isfinite(v_max)) or not (v_min < v_max):
         raise ValueError("lidarsim: v_fov_deg must be (v_min, v_max) with v_min < v_max, got %r"
                          % (v_fov_deg,))

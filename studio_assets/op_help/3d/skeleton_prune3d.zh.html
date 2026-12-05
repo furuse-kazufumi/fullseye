@@ -7,7 +7,7 @@
 <p>修剪 3D 骨架的毛刺(短枝)。端点去除迭代 length 次 = 去除枝长 &lt;=length 的枝。</p>
 <p>2D 的 <code style="color:#22d3bf">pruning</code> 的 3D 版。孤立 voxel 按端点处理而被删除。</p>
 <p>步骤: 用 <code style="color:#22d3bf">_ensure_skeleton</code> 转为 bool(若有 interior voxel 则用 <code style="color:#22d3bf">skeletonize_vol</code> 细化),然后把下列操作重复 <code style="color:#22d3bf">length</code> 次 — 同时删除所有 26 邻域度 <code style="color:#22d3bf">&lt;= 1</code> 的 voxel(端点和孤立点)。当骨架变空或不再有端点时(只剩闭环时)中途停止。</p>
-<p>参数: <code style="color:#22d3bf">length</code> 经 <code style="color:#22d3bf">int(length)</code> 转换,为负则取 0(为 0 时把细化后的骨架原样返回)。每 1 次迭代删去各分支尖端的 1 个 voxel,因此长度 <code style="color:#22d3bf">&lt;= length</code> voxel 的分支(毛刺)会一直删到根部。</p>
+<p>参数: <code style="color:#22d3bf">length</code> 为非负整数(为 0 时把细化后的骨架原样返回)。每 1 次迭代删去各分支尖端的 1 个 voxel,因此长度 <code style="color:#22d3bf">&lt;= length</code> voxel 的分支(毛刺)会一直删到根部。</p>
 <p>返回值: 与输入同形状的 bool 数组。</p>
 <p>注意(需要了解的行为):</p>
 <p style="margin:2px 0 2px 12px">• <b>长分支也会从尖端缩短 <code style="color:#22d3bf">length</code> 个 voxel</b>(这并不是只挑出毛刺删除的处理)。需要主分支的端点位置时,请注意剪枝后的端点比原来向内偏移 <code style="color:#22d3bf">length</code>。</p>

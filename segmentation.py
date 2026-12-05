@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "check_difference", "class_2dim_sup", "learn_ndim_norm", "class_ndim_norm",
@@ -50,7 +51,10 @@ def _feature_table(features, name: str, min_samples: int) -> np.ndarray:
 
 def check_difference(image, ref_image, tol=0.1):
     """基準画像との差が tol を超える画素を領域として返す(check_difference)。"""
-    return np.abs(_img(image) - _img(ref_image)) > float(tol)
+    a = _finite_img(image, "image")
+    b = _finite_img(ref_image, "ref_image")
+    tol = require_positive_finite(tol, "tol", "check_difference", allow_zero=True)
+    return np.abs(a - b) > tol
 
 
 def class_2dim_sup(image1, image2, ref_region):
@@ -116,14 +120,18 @@ def class_2dim_unsup(image1, image2, n_clusters=3, iters=20):
     clustering so invalid coordinates cannot silently choose a cluster.
     """
     a = _finite_img(image1, "image1"); b = _finite_img(image2, "image2")
+    n_clusters = require_int_param(n_clusters, "n_clusters", "class_2dim_unsup", minimum=1)
+    iters = require_int_param(iters, "iters", "class_2dim_unsup", minimum=1)
     X = np.column_stack([a.ravel(), b.ravel()])
     rng = np.random.default_rng(0)
-    C = X[rng.choice(len(X), int(n_clusters), replace=False)]
-    for _ in range(int(iters)):
+    if len(X) < n_clusters:
+        raise ValueError(f"class_2dim_unsup: n_clusters={n_clusters} exceeds sample count {len(X)}")
+    C = X[rng.choice(len(X), n_clusters, replace=False)]
+    for _ in range(iters):
         d = ((X[:, None, :] - C[None, :, :]) ** 2).sum(2)
         lab = d.argmin(1)
         newC = np.array([X[lab == k].mean(0) if (lab == k).any() else C[k]
-                         for k in range(int(n_clusters))])
+                         for k in range(n_clusters)])
         if np.allclose(newC, C):
             break
         C = newC
@@ -149,7 +157,11 @@ def expand_gray(image, seed_region, tol=0.05):
     if np.asarray(image).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("expand_gray: image is empty — pass at least one element")
     from scipy.ndimage import binary_dilation
-    im = _img(image); reg = np.asarray(seed_region, bool).copy()
+    im = _finite_img(image, "image")
+    tol = require_positive_finite(tol, "tol", "expand_gray", allow_zero=True)
+    reg = np.asarray(seed_region, bool).copy()
+    if reg.shape != im.shape:
+        raise ValueError(f"expand_gray: seed_region shape {reg.shape} != image shape {im.shape}")
     ref = im[reg].mean() if reg.any() else 0.0
     for _ in range(1000):
         cand = binary_dilation(reg) & ~reg & (np.abs(im - ref) < tol)
@@ -161,10 +173,12 @@ def expand_gray(image, seed_region, tol=0.05):
 
 def regiongrowing_n(feature_images, tol=0.05, min_size=1):
     """多チャネル特徴の類似性で画像全体を領域分割(regiongrowing_n)。ラベル画像を返す。"""
+    tol = require_positive_finite(tol, "tol", "regiongrowing_n", allow_zero=True)
+    min_size = require_int_param(min_size, "min_size", "regiongrowing_n", minimum=1)
     F = feature_images
     if isinstance(F, (list, tuple)):
-        F = np.stack([_img(f) for f in F], axis=-1)
-    F = np.asarray(F, float)
+        F = np.stack([_finite_img(f, f"feature_images[{i}]") for i, f in enumerate(F)], axis=-1)
+    F = _finite_img(F, "feature_images")
     if F.ndim == 2:
         F = F[..., None]
     H, W, D = F.shape

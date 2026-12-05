@@ -87,55 +87,6 @@ def c_api_callable_count() -> int:
     return n
 
 
-def frozen_counts(d: dict) -> dict:
-    """ViEW ページの凍結件数を返す。 / Return the frozen ViEW count snapshot.
-
-    ページは履歴なので、後から op・例・機能・PoC を足しても件数表示を書き換えない。 / The page is historical: later inputs must not rewrite its count labels.
-    スナップショットは現在の台帳と比較せず、内部の分割だけ検査する。
-    / It is checked only for internal arithmetic, not against live repository counts.
-    """
-    value = d.get("frozen_counts")
-    if not isinstance(value, dict):
-        raise ValueError("docs/view2026/exhibits.json: frozen_counts is required")
-    required = ("c_api_callable", "capabilities", "other_examples", "all_total",
-                "all_poc", "all_other", "main", "more", "more_poc", "more_other", "groups")
-    if any(key not in value for key in required):
-        raise ValueError("docs/view2026/exhibits.json: frozen_counts is incomplete")
-    scalar = {key: value[key] for key in required[:-1]}
-    if any(not isinstance(n, int) or n < 0 for n in scalar.values()):
-        raise ValueError("docs/view2026/exhibits.json: frozen_counts values must be non-negative integers")
-    groups = value["groups"]
-    if not isinstance(groups, dict) or any(not isinstance(n, int) or n < 0 for n in groups.values()):
-        raise ValueError("docs/view2026/exhibits.json: frozen_counts.groups is invalid")
-    if scalar["all_poc"] + scalar["all_other"] != scalar["all_total"]:
-        raise ValueError("docs/view2026/exhibits.json: frozen_counts all split is inconsistent")
-    if scalar["main"] + scalar["more"] != scalar["all_total"]:
-        raise ValueError("docs/view2026/exhibits.json: frozen_counts page split is inconsistent")
-    if scalar["more_poc"] + scalar["more_other"] != scalar["more"]:
-        raise ValueError("docs/view2026/exhibits.json: frozen_counts more split is inconsistent")
-    if sum(groups.values()) != scalar["more"]:
-        raise ValueError("docs/view2026/exhibits.json: frozen_counts group split is inconsistent")
-    return value
-
-
-def frozen_capability_ids(d: dict) -> tuple[str, ...]:
-    """凍結時点の ViEW に属した capability ID を返す。 / Return frozen capability IDs."""
-    ids = d.get("frozen_capability_ids")
-    if not isinstance(ids, list) or not ids or any(not isinstance(x, str) for x in ids):
-        raise ValueError("docs/view2026/exhibits.json: frozen_capability_ids is required")
-    if len(ids) != len(set(ids)):
-        raise ValueError("docs/view2026/exhibits.json: frozen_capability_ids contains duplicates")
-    return tuple(ids)
-
-
-def view_capabilities(d: dict) -> list[dict]:
-    """履歴スナップショットが指定した capability だけを読む。 / Read only frozen rows."""
-    ids = frozen_capability_ids(d)
-    rows = {row["id"]: row for row in capabilities()}
-    missing = [cid for cid in ids if cid not in rows]
-    if missing:
-        raise ValueError("frozen ViEW capabilities are missing: %s" % ", ".join(missing))
-    return [rows[cid] for cid in ids]
 JA_MARK = "_(ja)_"                     # tools/i18n_status.py の印と同じ
 JA_MARK_HTML = "<em>(ja)</em>"         # 生の HTML の塊の中(Markdown が効かず、上の印が記号のまま出る所)で使う同じ印
 STORIES = json.loads(STORY_DATA.read_text(encoding="utf-8"))["entries"] if STORY_DATA.is_file() else {}
@@ -337,14 +288,6 @@ def _viewer_langs(path: Path) -> list[str]:
 def validate(d: dict) -> list[str]:
     """問題の一覧(空なら合格)。"""
     bad = validate_view_roster(d)
-    frozen_cap_ids: set[str] = set()
-    for check in (frozen_counts, frozen_capability_ids):
-        try:
-            value = check(d)
-            if check is frozen_capability_ids:
-                frozen_cap_ids = set(value)
-        except ValueError as exc:
-            bad.append(str(exc))
     langs = d["langs"]
     if langs[0] != "ja":
         bad.append("langs の先頭は ja(QR の行き先)でなければならない")
@@ -558,11 +501,7 @@ def validate(d: dict) -> list[str]:
         for p, what in ((DOCS / _media_rel(d, e), "図"), (BASE / "thumbs" / "all" / (e["id"] + ".jpg"), "サムネイル")):
             if not p.is_file():
                 bad.append("all.%s: %s が無い (%s)" % (e["id"], what, p.relative_to(ROOT).as_posix()))
-    try:
-        caps = view_capabilities(d)
-    except ValueError as exc:
-        bad.append(str(exc))
-        caps = []
+    caps = capabilities()
     tr = d["capabilities"]["titles"]
     cat_names = [c["ja"] for c in d["capabilities"]["categories"]]
     for c in d["capabilities"]["categories"]:
@@ -579,7 +518,7 @@ def validate(d: dict) -> list[str]:
         for x in c["examples"]:
             if _example_path(x) is None:
                 bad.append("capabilities.%s: 例 %s が examples/ にも examples_3d/ にも無い" % (cid, x))
-    extra = sorted(set(tr) - frozen_cap_ids)
+    extra = sorted(set(tr) - {c["id"] for c in caps})
     if extra:
         bad.append("capabilities.titles に、もう無い説明の訳が残っている: %s" % extra)
     src = json.loads((ROOT / d["all_source"]).read_text(encoding="utf-8"))
@@ -768,6 +707,18 @@ MAIN_TEXT = {
         "detail_h": "Détails des démonstrations de la page principale (texte intégral)",
         "viewers_more": "Essayez par vous-même (autres)",
     },
+}
+
+# The post-ViEW collection has six localized entrances; zh/tw/ko/de use its
+# English page because that collection currently publishes ja and en only.
+POST_POC_LINK_LANGS = ("ja", "en", "zh", "tw", "ko", "de")
+POST_POC_LINK_TEXT = {
+    "ja": "発表の後に足した PoC はこちら",
+    "en": "PoC cases added after the presentation are here",
+    "zh": "发表后添加的 PoC 案例在这里",
+    "tw": "發表後新增的 PoC 案例在這裡",
+    "ko": "발표 후 추가한 PoC 사례는 여기 있습니다",
+    "de": "Hier sind die nach der Präsentation hinzugefügten PoC-Beispiele",
 }
 
 VIDEO_TEXT = {
@@ -1933,14 +1884,11 @@ def ask_capability_index(lang: str, d: dict | None = None) -> str:
         raise ValueError("索引の写しを作らない言語: %s" % lang)
     import gen_capabilities_index as cap_index
     d = load() if d is None else d
-    frozen_ids = set(frozen_capability_ids(d))
     t = ASK_INDEX_TEXT[lang]
     cap, ops = ASK_DOCS[lang]
     out = [t["head"].format(cap=ASK_SITE + cap, ops=ASK_SITE + ops,
                             examples="https://github.com/furuse-kazufumi/fullseye/tree/master/examples"), ""]
     for c in cap_index.load_all():
-        if c["id"] not in frozen_ids:
-            continue
         chain = " → ".join(c.get("pipeline") or []) or t["ops"] + ", ".join(c["ops"])
         parts = ["%s: %s" % (c["title"] if lang == "ja" else c["title_en"], chain)]
         if c.get("examples"):
@@ -2297,7 +2245,7 @@ def _intro(d: dict, lang: str, up: str, ui: dict) -> list[str]:
     if lang in ABOUT_LANGS:
         link = '<p><a href="about.html">%s</a></p>' % ("Fullseye とは(読み物)" if lang == "ja" else "About Fullseye (reading)")
     alt = html.escape(ui["intro_alt"], quote=True)
-    n_c_api = frozen_counts(d)["c_api_callable"]
+    n_c_api = c_api_callable_count()
     c_api = '<p>%s <a href="%s"><code>C_API.md</code></a></p>' % (_esc(ui["c_api_preview"].replace("{n_c_api}", str(n_c_api))), C_API_DOC_URL)
     return ['<div class="vintro"><img src="%s%s" alt="%s" width="%d" height="%d">'
             '<div class="vt"><p>%s</p>%s%s</div></div>' %
@@ -2502,10 +2450,9 @@ def _share_alike_block(d: dict, lang: str, rows: list[dict]) -> list[str]:
 
 def _caps_block(d: dict, lang: str, up: str, docs: str, ui: dict, media) -> list[str]:
     """できることを8枚の絵カードにし、従来の全リンクは分類ごとの詳細に置く。"""
-    caps = view_capabilities(d)
-    frozen = frozen_counts(d)
+    caps = capabilities()
     ja_note = "" if lang == "ja" else " " + JA_MARK      # 説明のページは日本語だけ
-    out = ["## " + ui["h_caps"], "", ui["caps_intro"].format(n=frozen["capabilities"]), ""]
+    out = ["## " + ui["h_caps"], "", ui["caps_intro"].format(n=len(caps)), ""]
     exhibits = {e["id"]: e for e in d["exhibits"]}
     for cat, exhibit_id in zip(d["capabilities"]["categories"], CAPABILITY_EXHIBITS, strict=True):
         rows = [c for c in caps if c["category"] == cat["ja"]]
@@ -2526,7 +2473,7 @@ def _caps_block(d: dict, lang: str, up: str, docs: str, ui: dict, media) -> list
                 title, ui["caps_doc"], docs, c["id"], ja_note, ui["caps_ex"], exs))
         out += ["", "</details>", "</div>", "</div>", ""]
     return out + [
-                  "[%s](%s/blob/master/examples/README.md)" % (ui["other_examples"].format(n=frozen["other_examples"]), d["repo"]),
+                  "[%s](%s/blob/master/examples/README.md)" % (ui["other_examples"].format(n=other_example_count()), d["repo"]),
                   ""]
 
 
@@ -2538,8 +2485,7 @@ def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all
     作者(2026-11-29、全部開いた版を見て): 「画像が多く分かりやすくなってますね」→ 開いたままにする。
     その版は一覧に GIF が 171 枚あり、見て回ると合計 69 MB だった(公開前の独立レビューの指摘)。
     静止画なら 323 枚で約 2 MB。動く展示は ▶ の印で示し、押した先で動く。"""
-    frozen = frozen_counts(d)
-    n_poc, n_other = frozen["more_poc"], frozen["more_other"]
+    n_poc, n_other = counts({"all": rows_all})
     out = ['<section aria-labelledby="vall-heading">', '<h2 id="vall-heading">%s</h2>' % ui["h_all"],
            "", ui["all_count"].format(n=n_poc, m=n_other), ""]
     for g in d["groups"]:
@@ -2558,7 +2504,7 @@ def _all_block(d: dict, lang: str, up: str, docs: str, ui: dict, media, rows_all
                             mark, lab, _sa_small(e, lang),
                             _ask_button_bare(e, lang) if e["id"] in asked else ""))
         out += ['<details class="vall" open><summary><b>%s</b> (%d)</summary>' %
-                (g["name"][lang], frozen["groups"][g["id"]]),
+                (g["name"][lang], len(rows)),
                 '<div class="vg vs">'] + cells + ["</div>", "</details>", ""]
     return out + ["</section>", ""]
 
@@ -2639,7 +2585,6 @@ def build(d: dict, lang: str) -> str:
     """入口ページ。8 言語とも目玉・準目玉だけ(残りはその言語の more.md)。中身と並びは全言語で同じ
     (2026-11-13。それまで ja/en 以外は全展示を分類順に並べていて、目玉の顔ぶれと順が ja/en と違っていた)。"""
     d = public_data(d)
-    frozen = frozen_counts(d)
     ui = {k: v.get(lang, "") for k, v in d["ui"].items()}
     glossary_ledger, glossary = _glossary_inputs()
     up = "" if lang == "ja" else "../"            # ページから docs/view2026/ への相対
@@ -2658,7 +2603,10 @@ def build(d: dict, lang: str) -> str:
            "# Fullseye — ViEW2026", "", ui["session"] + (" · " + poster if poster else ""), ""]
     out += _intro(d, lang, up, ui)
     out += [ui["tap"], ""]
-    out += [MAIN_TEXT[lang]["more_top"].format(n=frozen["main"], m=frozen["more"]), ""]
+    out += [MAIN_TEXT[lang]["more_top"].format(n=len(main_rows), m=len(d["all"]) - len(main_rows)), ""]
+    if lang in POST_POC_LINK_LANGS:
+        post_page = "../pocs/" if lang == "ja" else "../../pocs/en/"
+        out += ["[%s](%s)" % (POST_POC_LINK_TEXT[lang], post_page), ""]
     out += [STYLE, ""]
     if lang == "ja":
         # 送り先の言語は exhibits.json の langs から(zh / tw は上の行で別に分ける)。
@@ -2848,14 +2796,14 @@ def main(argv=None) -> int:
             if not a.check:
                 p.unlink()
     public = public_data(d)
-    frozen = frozen_counts(d)
     if a.check:
         if drift or note_drift:
             print("生成物が古い: %s —— py -3.11 tools/gen_view2026_pages.py" % (drift + note_drift), file=sys.stderr)
             return 1
+        n_poc, n_other = counts(public)
         print("ok: %d pages current (highlights %d, series %d, capabilities %d, all %d = PoC %d + %d)"
-              % (len(pages), len(public["exhibits"]), len(d["series"]), frozen["capabilities"],
-                 frozen["all_total"], frozen["all_poc"], frozen["all_other"]))
+              % (len(pages), len(public["exhibits"]), len(d["series"]), len(capabilities()),
+                 len(public["all"]), n_poc, n_other))
         return 0
     print("wrote %d / %d pages: %s" % (len(drift), len(pages), drift))
     print("wrote %d / %d exhibit notes" % (len(note_drift), len(notes)))

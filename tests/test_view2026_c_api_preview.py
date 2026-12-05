@@ -27,18 +27,18 @@ def test_c_api_preview_is_below_the_about_paragraph_in_all_languages() -> None:
         ui = {key: value[lang] for key, value in data["ui"].items()}
         page = G.build(data, lang)
         intro = page[page.index('<div class="vintro">'):page.index("</div></div>", page.index('<div class="vintro">'))]
-        line = G._esc(ui["c_api_preview"].replace("{n_c_api}", str(G.frozen_counts(data)["c_api_callable"])))
+        line = G._esc(ui["c_api_preview"].replace("{n_c_api}", str(G.c_api_callable_count())))
         assert intro.index(G._esc(ui["about"])) < intro.index(line), lang
         assert intro.count('href="%s"' % G.C_API_DOC_URL) == 1, lang
         assert 'href="C_API.md"' not in intro, lang
 
 
-def test_c_api_preview_count_uses_the_frozen_snapshot() -> None:
+def test_c_api_preview_count_uses_the_live_ledger() -> None:
     if not C_API_OPS.is_file():
         pytest.skip("C_API_OPS.json is added by the C API PR")
     ledger = json.loads(C_API_OPS.read_text(encoding="utf-8"))
     data = G.load()
-    expected = G.frozen_counts(data)["c_api_callable"]
+    expected = G.c_api_callable_count()
     assert ledger["n_callable"] == sum(row["callable"] for row in ledger["ops"])
     for lang in LANGS:
         text = data["ui"]["c_api_preview"][lang]
