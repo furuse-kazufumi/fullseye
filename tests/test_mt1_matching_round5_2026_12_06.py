@@ -78,8 +78,11 @@ def test_shape_scores_are_zero_when_no_position_or_match_exists():
     model = shapematch.create_shape_model(np.arange(81.0).reshape(9, 9))
     small = np.zeros((8, 8), dtype=np.float64)
     for levels in ("auto", 0):
-        result = shapematch.find_shape_model(model, small, num_levels=levels)
-        assert (result["row"], result["col"], result["found"], result["score"]) == (-1, -1, False, 0.0)
+        for min_score in (0.0, -0.5):
+            result = shapematch.find_shape_model(model, small, num_levels=levels,
+                                                 min_score=min_score)
+            assert (result["row"], result["col"], result["found"], result["score"]) == \
+                (-1, -1, False, 0.0)
 
     flat = np.zeros((64, 64), dtype=np.float64)
     scaled = shapematch.find_scaled_shape_models(model, flat, scales=())
@@ -88,6 +91,45 @@ def test_shape_scores_are_zero_when_no_position_or_match_exists():
         shapematch.create_local_deformable_model(np.arange(81.0).reshape(9, 9)), small)
     assert scaled["num"] == aniso["num"] == 0
     assert scaled["score"] == aniso["score"] == local["score"] == 0.0
+
+
+def test_shape_match_keeps_flat_and_score_contracts_on_real_search_paths():
+    flat = np.zeros((64, 64), dtype=np.float64)
+    centered = np.zeros((30, 30), dtype=np.float64)
+    centered[7:23, 7:23] = 1.0
+    model = shapematch.create_shape_model(centered)
+    single = shapematch.find_shape_model(model, flat, num_levels=0, min_score=0.5)
+    assert (single["row"], single["col"], single["score"], single["found"]) == \
+        (15, 15, 0.0, False)
+
+    small_model = shapematch.create_shape_model(np.arange(81.0).reshape(9, 9))
+    for result in (
+        shapematch.find_shape_models(small_model, flat, num_levels=0,
+                                     min_score=0.0, max_matches=10),
+        shapematch.find_scaled_shape_models(small_model, flat, min_score=0.0,
+                                            max_matches=10),
+        shapematch.find_aniso_shape_models(small_model, flat, min_score=0.0,
+                                           max_matches=10),
+    ):
+        assert result["num"] == 10
+        assert all(0.0 <= match["score"] <= 1.0 for match in result["matches"])
+        assert 0.0 <= result.get("score", result["matches"][0]["score"]) <= 1.0
+
+    angles = shapematch.find_shape_model(small_model, flat, angles=(0,), min_score=0.5)
+    assert angles["score"] == 0.0 and angles["found"] is False
+
+
+def test_fpfh_no_ransac_candidate_reports_zero_fitness():
+    import feat_fpfh
+
+    rng = np.random.default_rng(0)
+    src = rng.normal(size=(300, 3))
+    rotation = np.array(((0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)))
+    dst = src @ rotation.T + np.array((0.5, -0.2, 0.3))
+    _, _, info = feat_fpfh.register_fpfh(
+        src, dst, voxel_size=0, ransac_iters=0, edge_sim=0.99999999)
+    assert info["n_corr"] >= 3
+    assert info["fitness"] == 0.0
 
 
 def _cross(size=24):
@@ -159,8 +201,8 @@ def test_feature_limits_keep_none_zero_and_numpy_integer_semantics():
     image[8:24, 8:24] = 1.0
     assert features.harris_corners(image, max_n=0).shape[0] == 0
     assert features.fast_corners(image, max_n=0).shape[0] == 0
-    assert features.harris_corners(image, max_n=np.int64(4)).shape[0] <= 4
-    assert features.fast_corners(image, max_n=None).shape[1] == 2
+    assert features.harris_corners(image, max_n=np.int64(4)).shape == (4, 2)
+    assert features.fast_corners(image, max_n=None).shape == (4, 2)
 
 
 @pytest.mark.parametrize("name,call", [
@@ -183,3 +225,29 @@ def test_named_sibling_zero_limits_do_not_append_or_slice_from_the_end():
     assert final_genuine2.points_sojka(image, max_points=0).shape[0] == 0
     assert fiberoptics.fiber_lp_modes(6.0, max_modes=0)["n_modes"] == 0
     assert terrain.foothold_candidates(image, min_score=0.0, max_n=0) == []
+
+
+def test_sibling_limits_keep_int_conversion_compatibility_and_none_where_supported():
+    image = np.zeros((32, 32), dtype=np.float64)
+    image[8:12, 8:12] = 1.0
+    image[20:24, 20:24] = 1.0
+    assert balltrack.ball_detect(image, thresh=0.5, max_candidates=2.5) == \
+        balltrack.ball_detect(image, thresh=0.5, max_candidates=2)
+    assert np.array_equal(
+        final_genuine2.points_sojka(image, max_points=2.5),
+        final_genuine2.points_sojka(image, max_points=2))
+    assert len(fiberoptics.fiber_lp_modes(6.0, max_modes=2.5)["modes"]) == 2
+    grid = np.zeros((16, 16), dtype=np.float64)
+    grid[4:12, 4:12] = 1.0
+    assert terrain.foothold_candidates(grid, min_score=0.0, max_n=2.5) == \
+        terrain.foothold_candidates(grid, min_score=0.0, max_n=2)
+
+
+def test_diffraction_peaks_rejects_none_but_keeps_truncating_float_limits():
+    x = np.linspace(5.0, 30.0, 200)
+    y = np.exp(-((x - 12.0) / 0.3) ** 2) + 0.8 * np.exp(-((x - 23.0) / 0.4) ** 2) + 0.02
+    with pytest.raises(ValueError, match="max_peaks"):
+        pxrd.diffraction_peaks(x, y, min_snr=2.0, max_peaks=None, noise=0.01)
+    float_limit = pxrd.diffraction_peaks(x, y, min_snr=2.0, max_peaks=2.5, noise=0.01)
+    int_limit = pxrd.diffraction_peaks(x, y, min_snr=2.0, max_peaks=2, noise=0.01)
+    assert np.array_equal(float_limit["two_theta"], int_limit["two_theta"])

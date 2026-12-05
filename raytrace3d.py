@@ -115,11 +115,12 @@ def _check_limit(value, name, op):
         return None
     try:
         n = int(value)
+        negative = value < 0
     except (TypeError, ValueError, OverflowError):
-        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
                          (op, name, value)) from None
-    if n != value or n < 0:
-        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
+    if negative or n < 0:
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
                          (op, name, value)) from None
     return n
 

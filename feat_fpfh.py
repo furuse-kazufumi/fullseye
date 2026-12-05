@@ -375,7 +375,7 @@ def register_fpfh(src, dst, src_normals=None, dst_normals=None,
     info = {"n_corr": n_corr,
             "inliers": int(best_mask.sum()) if best_mask is not None else 0,
             "inlier_ratio": float(best_mask.mean()) if best_mask is not None else 0.0,
-            "fitness": best_score, "rmse": rmse, "inlier_thr": inlier_thr,
+            "fitness": max(0.0, best_score), "rmse": rmse, "inlier_thr": inlier_thr,
             "src_corr": src_idx, "dst_corr": dst_idx}
     R_out, t_out = _wrap(best_R, best_t)
     return R_out, t_out, info

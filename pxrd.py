@@ -52,22 +52,6 @@ __all__ = [
     "phase_dictionary", "phase_fractions", "unexplained_peaks", "phase_peel",
 ]
 
-#: 原子(イオン)の散乱因子の 5 ガウス近似: 名前 → (原子番号, (a1..a5, c, b1..b5))。``f₀(s) = c + Σ aᵢ exp(−bᵢ s²)``、
-#: ``s = sin θ / λ`` [Å⁻¹]。Waasmaier & Kirfel 1995(DABAX の f0_WaasKirf.dat から機械的に写した、手で打っていない)。
-def _check_limit(value, name, op):
-    if value is None:
-        return None
-    try:
-        n = int(value)
-    except (TypeError, ValueError, OverflowError):
-        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
-                         (op, name, value)) from None
-    if n != value or n < 0:
-        raise ValueError("%s: %s must be a non-negative integer or None, got %r" %
-                         (op, name, value)) from None
-    return n
-
-
 FORM_FACTORS = {
     "C": (6, (2.657506, 1.078079, 1.490909, -4.241070, 0.713791, 4.297983, 14.780758, 0.776775, 42.086842, -0.000294, 0.239535)),
     "O": (8, (2.960427, 2.508818, 0.637853, 0.722838, 1.142756, 0.027014, 14.182259, 5.936858, 0.112726, 34.958481, 0.390240)),
@@ -95,6 +79,20 @@ FORM_FACTORS = {
     "Ce": (58, (17.355122, 43.988499, 20.546650, 3.130670, 11.353665, -38.386017, 0.328369, 0.002047, 3.088196, 134.907654, 18.832960)),
     "Ce4+": (58, (17.457533, 25.659941, 11.691037, 19.695251, -16.994749, -3.515096, 0.311812, -0.003793, 16.568687, 2.886395, -0.008931)),
 }
+
+
+#: 1-D の山の上限。None は受け付けず、1.2.2 と同じ int() 変換を使う。
+def _check_limit(value, name, op):
+    try:
+        n = int(value)
+        negative = value < 0
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value)) from None
+    if negative or n < 0:
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value)) from None
+    return n
 
 #: 標準原子量 [g/mol] (IUPAC の慣用値、4〜5 桁)。密度と重量分率の換算にだけ使う。
 ATOMIC_MASS = {
@@ -1045,7 +1043,7 @@ def diffraction_peaks(two_theta, intensity, min_snr=6.0, baseline_window=None, m
             noise = _vec(noise, "noise", x.size)
             if noise.size != x.size or np.any(noise <= 0):
                 raise ValueError("noise must be a positive scalar or an array of the profile's length")
-    return _peaks_core(x, y, snr, bw, int(max_peaks), noise)
+    return _peaks_core(x, y, snr, bw, max_peaks, noise)
 
 
 def _peaks_core(x, y, snr, bw, max_peaks, noise):
@@ -1076,7 +1074,7 @@ def _peaks_core(x, y, snr, bw, max_peaks, noise):
     for i in cand[np.argsort(-z[cand])]:
         if all(abs(i - j) > 2 for j in keep):
             keep.append(i)
-    keep = sorted(keep if max_peaks is None else keep[:max_peaks])
+    keep = sorted(keep[:max_peaks])
     from scipy.optimize import least_squares
     out = {k: [] for k in ("two_theta", "height", "fwhm", "area", "snr", "fit_ok")}
     for n, i in enumerate(keep):

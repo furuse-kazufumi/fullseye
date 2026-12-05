@@ -309,7 +309,7 @@ def find_shape_model(model, image, min_score: float = 0.5, step: int = 2,
         if r < 0:
             sc = 0.0
         return {"row": r, "col": c, "column": c, "angle": 0.0,
-                "score": sc, "found": sc >= min_score, "levels": 1}
+                "score": sc, "found": r >= 0 and sc >= min_score, "levels": 1}
 
     nl = None if num_levels == "auto" else int(num_levels)
     models = build_model_pyramid(model, nl)

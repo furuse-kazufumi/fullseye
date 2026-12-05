@@ -8,6 +8,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.4 — (未定)
 
 - `process_tiled_mt` and `_memmap` now reject non-integral tile sizes such as `2.5`; shape matching rejects `max_matches=0`, and no-match scores are `0.0`.
+- `ball_detect`、`points_sojka`、`diffraction_peaks`、`fiber_lp_modes`、`foothold_candidates`、`ghost_analysis` は負の上限を明示的に拒否し、既存の `int()` による正の小数の切り捨ては維持しました。`harris_corners` と `fast_corners` は負値と非整数値を拒否します。
+- `fiber_lp_modes` と `foothold_candidates` は上限 `0` のとき 0 件を返すようになり、`process_tiled_mt` と `process_tiled_memmap` は `halo=4.5` のような非整数値を拒否します。`diffraction_peaks(max_peaks=None)` は受け付けず、引数名を含む `ValueError` を返します。
 
 ## 1.2.2 — 2026-12-05
 
