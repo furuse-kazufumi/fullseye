@@ -1421,8 +1421,15 @@ def _frame_stack(frame, filename: str) -> list:
     return out
 
 
-def _hdev_run(text: str, image, names, result: ProgramResult, current_stages) -> ProgramResult:
-    """従来の HDevelop 風: 今の解析器で段の列を作り、Studio の ``_run_stage`` と同じ呼び方で走らせる。"""
+def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *, memo=None,
+              time_limit_s: float | None = DEFAULT_TIME_LIMIT_S, breakpoints=(), max_lines=None,
+              stop_event=None, device="cpu", conditions=None, pause_hook=None) -> ProgramResult:
+    """HDevelop 風の段を走らせる。
+
+    画像を実行する時だけ、各段の op を呼ぶ直前に ``stop_event`` と ``time_limit_s`` を
+    確かめる。1 つの op の中では止めない。解析だけ(``image=None``)は従来どおり制御を
+    数えず、HDevelop で使えない Python/Debug の制御は ``notes`` に記録する。
+    """
     import api
     import studio
     names = list(op_table()) if names is None else list(names)
@@ -1433,13 +1440,28 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages) ->
         m = re.match(r"line (\d+):", errs[0])
         result.error_line = int(m.group(1)) if m else None
         return result
-    rec = Recorder()
+    rec = Recorder(memo=memo, device=device)
     rec.current_stages = list(current_stages or [])
+    rec.stop_event = stop_event
+    rec.time_limit_s = time_limit_s
+    if breakpoints:
+        result.notes.append("HDevelop does not stop at breakpoints")
+    if max_lines is not None:
+        result.notes.append("HDevelop does not step line by line")
+    if conditions:
+        result.notes.append("HDevelop does not evaluate breakpoint conditions")
+    if pause_hook is not None:
+        result.notes.append("HDevelop does not call pause hooks")
+    if device != "cpu":
+        result.notes.append("HDevelop ignores device settings other than cpu")
+    if memo is not None:
+        result.notes.append("HDevelop ignores memoization")
     if image is not None:
         v = rec.set_input(image)
     else:
         v = None
     t_all = time.perf_counter()
+    rec.deadline = None if time_limit_s is None else t_all + time_limit_s
     for i, (st, ln) in enumerate(zip(stages, lines)):
         name, a, b = st[0], float(st[1]), float(st[2])
         bypass = studio._is_bypassed(st)
@@ -1447,6 +1469,24 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages) ->
         out_sort = info.out_sort if info else "?"
         value, ms = None, 0.0
         if image is not None and not bypass:
+            try:
+                rec.check_stop(ln)
+            except ProgramStopped as stopped:
+                result.ran = True
+                result.calls = rec.calls
+                result.stopped = stopped.reason
+                result.stopped_line = stopped.line
+                result.error_line = stopped.line
+                if stopped.reason == "time_limit":
+                    result.errors = ["line %d: stopped: time limit %.3g s exceeded" %
+                                     (stopped.line, time_limit_s)]
+                else:
+                    result.errors = ["line %d: stopped on request" % stopped.line]
+                result.elapsed_s = time.perf_counter() - t_all
+                result.output = v
+                result.output_source = ("last op line %d" % rec.calls[-1].line
+                                        if rec.calls else "input")
+                return result
             t0 = time.perf_counter()
             try:
                 value = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0))
@@ -2609,7 +2649,10 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
         result.error_line = int(m.group(1)) if m else None
         return result
     if syn == SYNTAX_HDEVELOP:
-        return _hdev_run(text, image, names, result, current_stages)
+        return _hdev_run(text, image, names, result, current_stages, memo=memo,
+                         time_limit_s=time_limit_s, breakpoints=breakpoints, max_lines=max_lines,
+                         stop_event=stop_event, device=device, conditions=conditions,
+                         pause_hook=pause_hook)
     if not trusted:
         result.not_run_reason = ("not run: this Python program came from a file, project or automation and "
                                  "will execute on this PC — confirm it first (digest %s)" % program_digest(text)[:12])

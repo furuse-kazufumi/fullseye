@@ -135,6 +135,9 @@ Python からも `fs.load_pipeline("inspect.json")` で読める(§9)。
   - 1 行実行(`max_lines`)→ その数の行を実行したら止める。
   - 止めるのは `ProgramStopped`(`BaseException`)を投げて行う。`except Exception` では捕まらず、
     `except BaseException` で捕まえても次の行でまた投げる(一度止めたら止まり続ける)。
+- HDevelop 風は段の境目(画像があり、切っていない op を呼ぶ直前)で `stop_event` と `time_limit_s` を
+  確かめる。1 つの op の中では止めず、最後の段の結果は時間の上限を越えていても捨てない。API から走らせる
+  HDevelop にも `time_limit_s` の既定 30 秒が効く。
 - **続行**は 2 通り。`pause_hook=` を渡すと(Studio の Python のモードはこれ)、ブレークポイント・1 行実行で
   実行を**終えずに作業スレッドの中で待ち**、フックが返す指示("continue" / "step" / "stop")で**止まった所から
   続ける**(上から走り直さない = print・乱数・ファイルへの書き込みが 2 度走らない)。待っている時間は時間の上限に
@@ -617,6 +620,8 @@ if n > 5:
   1 つ残らず一致(誤りの無い 72 本)。
 - 画像つきで走らせた値が、Studio の `_run_stage` と同じ呼び方(段ごとの `api.run_pipeline`、coerce は
   第 1 段だけ)で走らせた値と一致(42 本。残りは op が入力の型で断る物で、両方が誤りを出すことを確かめる)。
+- HDevelop の画像つき実行も、段の境目で `stop_event` と `time_limit_s` を確認する。解析だけの
+  `run_program(text, None)` は停止制御を数えず、段の列・行番号・切った段の印・誤りをこの門の前項と同じにする。
 
 ## 13. UI への繋ぎ(この段では入れない。設計と見積もり)
 

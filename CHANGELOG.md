@@ -13,6 +13,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Studio の Qt メニューを PySide6 の実体呼び出しで開き、NumPy スカラーの編集表示を再入力できる形にしました。
 - Studio の補完は危険なパッケージパスを反復せず、重複つまみの検査文を 5 言語で表示します。
 - Studio の Python 書き出しは実行時に確実な op 引数エラーだけを拒否し、静的検査の推測だけでは正しい文面を止めないようにしました。
+- `run_program` / `run_file` の HDevelop 経路が段の境目で `stop_event` と `time_limit_s` を守るようになり、API から走らせる HDevelop にも既定の 30 秒が効きます。
+- 補完・ホバー・変数の一覧は、書き換えられたライブラリのモジュールの `__dir__`・`__doc__`・関数の `__signature__` を実行しません。
 
 ## 1.2.2 — 2026-12-05
 

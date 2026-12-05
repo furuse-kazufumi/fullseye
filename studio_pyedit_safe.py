@@ -35,6 +35,7 @@ numpy の配列は調べない(``repr`` が要素の ``__repr__`` を呼ぶ)。C
 from __future__ import annotations
 
 import functools
+import inspect
 import os
 import re
 import sys
@@ -264,6 +265,7 @@ _C_CALLABLES = (types.BuiltinFunctionType, types.WrapperDescriptorType, types.Me
                 types.ClassMethodDescriptorType)
 _FUNC_CODE = types.FunctionType.__dict__["__code__"]
 _FUNC_DICT = types.FunctionType.__dict__["__dict__"]
+_FUNC_DOC = types.FunctionType.__dict__["__doc__"]
 _FUNC_DEFAULTS = types.FunctionType.__dict__["__defaults__"]
 _FUNC_KWDEFAULTS = types.FunctionType.__dict__["__kwdefaults__"]
 _METHOD_FUNC = types.MethodType.__dict__["__func__"]
@@ -330,6 +332,48 @@ def _holds_objects(obj, t) -> bool:
     return _is_numpy_static(t) and name_of(t) == "ndarray" and bool(obj.dtype.hasobject)
 
 
+def static_doc(obj):
+    """利用者の記述子を通さずに docstring を読む。正確な ``str`` / ``None`` だけを許す。"""
+    t = type(obj)
+    try:
+        if issubclass(t, types.ModuleType):
+            value = _module_dict(obj).get("__doc__")
+        elif t is types.FunctionType:
+            value = _FUNC_DOC.__get__(obj)
+        elif t in _C_CALLABLES:
+            descriptor = t.__dict__.get("__doc__")
+            value = descriptor.__get__(obj, t) if descriptor is not None else None
+        elif issubclass(t, type):
+            value = _class_dict(obj).get("__doc__")
+        else:
+            return None
+        return value if value is None or type(value) is str else _NOT_FOUND
+    except Exception:                                        # noqa: BLE001
+        return _NOT_FOUND
+
+
+def _safe_signature_metadata(func) -> bool:
+    """``__signature__`` の既定値・注釈を文字化しても利用者のコードを呼ばないか。"""
+    d = _FUNC_DICT.__get__(func)
+    if "__signature__" not in d:
+        return True
+    sig = dict.get(d, "__signature__")
+    if type(sig) is not inspect.Signature:
+        return False
+    try:
+        for param in sig.parameters.values():
+            if type(param) is not inspect.Parameter:
+                return False
+            if param.default is not inspect.Parameter.empty and not _plain_repr(param.default, 0):
+                return False
+            if param.annotation is not inspect.Parameter.empty and not _plain_repr(param.annotation, 0):
+                return False
+        return (sig.return_annotation is inspect.Signature.empty or
+                _plain_repr(sig.return_annotation, 0))
+    except Exception:                                        # noqa: BLE001
+        return False
+
+
 def _inert(obj, depth: int) -> bool:
     if depth > _MAX_WRAP_DEPTH:
         return False
@@ -342,12 +386,17 @@ def _inert(obj, depth: int) -> bool:
     if tin(t, EXACT_SAFE_SCALARS) or tin(t, _INERT_EXACT) or tin(t, _C_CALLABLES):
         return True
     if issubclass(t, type):
-        return is_library_type(obj)
+        return is_library_type(obj) and static_doc(obj) is not _NOT_FOUND
     if issubclass(t, types.ModuleType):
         if not is_library_type(t):
             return False
         name = _module_dict(obj).get("__name__")             # 名前を偽っていないか: sys.modules のその名前がこの物か
-        return is_library_module_name(name) and sys.modules.get(name) is obj
+        if not (is_library_module_name(name) and sys.modules.get(name) is obj):
+            return False
+        d = _module_dict(obj)
+        hook = d.get("__dir__")
+        return (static_doc(obj) is not _NOT_FOUND and
+                (hook is None or _inert(hook, depth + 1)))
     if t is types.FunctionType:
         # def / lambda で作った関数: **コードの置き場**で決める(``__module__`` / ``__qualname__`` は書き換えられる)。
         # ``functools.wraps`` で包んでいる物(``__wrapped__``)まで見る: ``inspect.signature`` はそこへ降りる
@@ -355,7 +404,8 @@ def _inert(obj, depth: int) -> bool:
         if not _is_library_path(code.co_filename):
             return False
         wrapped = dict.get(_FUNC_DICT.__get__(obj), "__wrapped__")   # 関数の __dict__ の派生の get を通さない
-        return wrapped is None or _inert(wrapped, depth + 1)
+        return (static_doc(obj) is not _NOT_FOUND and _safe_signature_metadata(obj) and
+                (wrapped is None or _inert(wrapped, depth + 1)))
     if t is types.MethodType:
         return _inert(obj.__self__, depth + 1) and _inert(obj.__func__, depth + 1)
     if t is staticmethod or t is classmethod:
@@ -519,6 +569,10 @@ def static_names(obj) -> list:
     t = type(obj)
     try:
         if is_inert(obj):
+            if issubclass(t, types.ModuleType):
+                module_dict = _module_dict(obj)
+                if not all(type(k) is str for k in module_dict):
+                    return sorted(k for k in module_dict if type(k) is str)
             return list(dir(obj))
         names: set = set()
         if issubclass(t, types.ModuleType):

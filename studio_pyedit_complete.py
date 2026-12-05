@@ -803,7 +803,8 @@ def _doc_of(obj) -> str:
     if not safe.is_inert(obj):
         return ""                                           # 利用者のクラスの物の __doc__ は読まない(__getattribute__ を通る)
     try:
-        return inspect.getdoc(obj) or ""
+        doc = safe.static_doc(obj)
+        return inspect.cleandoc(doc) if type(doc) is str else ""
     except Exception:                                       # noqa: BLE001
         return ""
 
