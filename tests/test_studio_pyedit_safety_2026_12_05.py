@@ -2,10 +2,12 @@
 
 import time
 
+import numpy as np
 import pytest
 from PySide6 import QtCore, QtWidgets
 
 import studio_program as sp
+import studio_pyedit_i18n as pi
 import studio_pyedit_values as V
 import studio_pyedit_vars_qt as VQ
 
@@ -61,6 +63,39 @@ def test_value_menu_does_not_read_a_user_object_class(monkeypatch):
     assert Hostile.reads == 0
 
 
+def test_value_menu_uses_the_real_pyside6_exec_overload():
+    """本物の QMenu を正しい overload で開く / Use the instance QMenu overload in PySide6."""
+    app = _app()
+    tree = VQ.ValueTree(V.DictSource({"n": 1}))
+    tree.set_roots([("n", 1, (("name", "n"),))])
+    item = tree.topLevelItem(0)
+    tree.itemAt = lambda _pos: item
+
+    def close_menu():
+        menu = app.activePopupWidget()
+        if menu is not None:
+            menu.close()
+
+    QtCore.QTimer.singleShot(50, close_menu)
+    tree._menu(QtCore.QPoint(1, 1))
+
+
+@pytest.mark.parametrize("value, expected", [(np.float64(0.5), "0.5"), (np.int32(7), "7"),
+                                               (np.bool_(True), "True")])
+def test_numpy_scalar_editor_text_is_a_plain_literal(value, expected):
+    """NumPy scalar は再入力できる文字列にする / NumPy scalars must edit as literals."""
+    _app()
+    tree = VQ.ValueTree(V.DictSource({"value": value}))
+    tree.set_roots([("value", value, (("name", "value"),))])
+    item = tree.topLevelItem(0)
+    editor = QtWidgets.QLineEdit()
+    index = tree.indexFromItem(item, 3)
+
+    tree.itemDelegate().setEditorData(editor, index)
+
+    assert editor.text() == expected
+
+
 def test_watch_re_evaluation_is_single_flight_and_coalesced():
     """再評価要求は直列化する / A repeated request must not overlap or duplicate the queued run."""
     _app()
@@ -106,3 +141,23 @@ def test_python_to_hdev_rejects_more_than_two_positional_knobs():
 
     assert converted == ""
     assert errors and "at most 2 knobs" in errors[0]
+
+
+@pytest.mark.parametrize("source", [
+    "# python\nthreshold = 0.5\nthreshold -= 0.1\n",
+    "# python\nglobals()['k'] = 0.3\ngaussian(img, k)\n",
+])
+def test_export_keeps_programs_with_checker_false_positives(source):
+    """静的検査の推測だけで書き出しを断らない / Export must keep executable source despite heuristic errors."""
+    result = sp.run_program(source, np.zeros((8, 8), dtype=np.float32))
+
+    assert result.ok, result.errors
+    exported = sp.export_python_script(source)
+    assert source.rstrip("\n") in exported
+
+
+def test_new_check_templates_have_all_five_translations():
+    """追加した検査文にも 5 言語をそろえる / New checker text needs all five translations."""
+    table = pi.load_table()
+    for source in ("%s: %s given twice", "Pass each knob only once"):
+        assert set(table[source]) == set(pi.LANGS[1:])

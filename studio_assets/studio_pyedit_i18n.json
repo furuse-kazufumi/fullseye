@@ -1338,6 +1338,20 @@
    "ko": "a= 또는 b=를 쓰기",
    "de": "a= oder b= verwenden"
   },
+  "%s: %s given twice": {
+   "ja": "%s: %s が 2 回与えられています",
+   "zh": "%s: %s 被重复指定",
+   "tw": "%s: %s 被重複指定",
+   "ko": "%s: %s이(가) 두 번 지정되었습니다",
+   "de": "%s: %s wurde zweimal angegeben"
+  },
+  "Pass each knob only once": {
+   "ja": "各つまみは 1 回だけ渡してください",
+   "zh": "每个参数只能传一次",
+   "tw": "每個參數只能傳一次",
+   "ko": "각 손잡이는 한 번만 전달하세요",
+   "de": "Jeden Regler nur einmal übergeben"
+  },
   "knob outside 0..1, will run with the nearest limit: %s %s=%.6g → %.6g": {
    "ja": "つまみが 0..1 の外です。近い方の端の値で実行します: %s %s=%.6g → %.6g",
    "zh": "参数超出 0..1,将按最近的边界值运行:%s %s=%.6g → %.6g",

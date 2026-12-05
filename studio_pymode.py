@@ -50,6 +50,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 import studio_program as sp
 import studio_settings
 import studio_program_i18n as spi
+import studio_pyedit_safe as safe
 from defs_io import atomic_write
 
 MODE_PYTHON = "python"
@@ -401,7 +402,8 @@ class RunJob:
         self.exc: BaseException | None = None
         self.started = time.perf_counter()
         self._fn = fn
-        self.thread = threading.Thread(target=self._body, name="studio-pymode-run", daemon=True)
+        self.thread = safe.register_thread(
+            threading.Thread(target=self._body, name="studio-pymode-run", daemon=True))
 
     def _body(self):
         try:
@@ -790,7 +792,7 @@ class PyModeController(QtCore.QObject):
                     prov.base.complete("import numpy as np\nnp.ar", 1, 5)
                 except Exception:                             # noqa: BLE001
                     pass
-        threading.Thread(target=body, name="studio-pymode-warmup", daemon=True).start()
+        safe.register_thread(threading.Thread(target=body, name="studio-pymode-warmup", daemon=True)).start()
 
     def _build_ui(self):
         tr = self.tr

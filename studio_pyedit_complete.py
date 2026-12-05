@@ -34,6 +34,7 @@ from __future__ import annotations
 import ast
 import builtins
 import inspect
+import importlib._bootstrap_external as _bootstrap_external
 import keyword
 import os
 import re
@@ -826,6 +827,26 @@ def _static_attr(obj, name: str):
 
 
 _MISSING = object()
+_NAMESPACE_PATH = _bootstrap_external._NamespacePath
+
+
+def _safe_package_path(path):
+    """Return a plain path list safe for ``pkgutil`` / ``pkgutil`` に渡せる安全な道だけ返す。
+
+    A package can expose a user-defined ``__path__`` object.  Passing it to
+    ``pkgutil.iter_modules`` would iterate it on the GUI thread.  Exact lists
+    and importlib's exact namespace-path type are the only accepted forms, and
+    every entry must be an exact ``str``.
+    """
+    if type(path) is list:
+        return list(path) if all(type(item) is str for item in path) else None
+    if type(path) is _NAMESPACE_PATH:
+        try:
+            items = list(path)
+        except Exception:                                    # noqa: BLE001
+            return None
+        return items if all(type(item) is str for item in items) else None
+    return None
 
 
 class FallbackProvider:
@@ -963,7 +984,9 @@ class FallbackProvider:
             if path is not _MISSING:
                 try:
                     import pkgutil
-                    subs = [m.name for m in pkgutil.iter_modules(path)]
+                    safe_path = _safe_package_path(path)
+                    if safe_path is not None:
+                        subs = [m.name for m in pkgutil.iter_modules(safe_path)]
                 except Exception:                            # noqa: BLE001
                     subs = []
             cands = [Completion(s, "module", self.tr("module"), score=10.0, replace_len=len(tail)) for s in subs]

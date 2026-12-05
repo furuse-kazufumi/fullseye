@@ -119,7 +119,7 @@ def _remember_stray(th, snap=None) -> None:
         def reap():
             th.join()
             _env_restore(snap)
-        threading.Thread(target=reap, name="pyedit-reaper", daemon=True).start()
+        safe.register_thread(threading.Thread(target=reap, name="pyedit-reaper", daemon=True)).start()
 
 
 def run_with_timeout(fn: Callable, timeout_s: float) -> tuple:
@@ -139,7 +139,7 @@ def run_with_timeout(fn: Callable, timeout_s: float) -> tuple:
         except BaseException as exc:                         # noqa: BLE001 — 利用者のコードの何が出ても受ける
             box["e"] = exc
 
-    th = threading.Thread(target=target, name="pyedit-eval", daemon=True)
+    th = safe.register_thread(threading.Thread(target=target, name="pyedit-eval", daemon=True))
     th.start()
     th.join(timeout_s)
     if th.is_alive():
@@ -1113,7 +1113,7 @@ class WatchJob:
                 except Exception:
                     pass
 
-        self._thread = threading.Thread(target=target, name="pyedit-watch", daemon=True)
+        self._thread = safe.register_thread(threading.Thread(target=target, name="pyedit-watch", daemon=True))
         self._thread.start()
 
     @property

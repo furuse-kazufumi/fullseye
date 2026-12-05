@@ -40,6 +40,7 @@ import re
 import sys
 import sysconfig
 import types
+import weakref
 
 _STDLIB = frozenset(getattr(sys, "stdlib_module_names", ())) | {"builtins"}
 _HERE = os.path.normcase(os.path.dirname(os.path.abspath(__file__)))
@@ -49,6 +50,25 @@ _TREE_MODULES: frozenset | None = None
 
 #: そのまま値を見てよい型(完全一致)。派生した型は :func:`is_library_type` で決める。
 EXACT_SAFE_SCALARS = (bool, int, float, complex, str, bytes, type(None))
+
+# Studio's own workers are recorded by object identity, not by their display name.
+_INTERNAL_THREADS = weakref.WeakSet()
+
+
+def register_thread(thread):
+    """Register a Studio-created thread / Studio が作った ``Thread`` を登録する。
+
+    The caller registers the object before starting it.  Consumers can then
+    distinguish Studio workers from user-created threads even when their names
+    are identical.  The weak set does not keep finished threads alive.
+    """
+    _INTERNAL_THREADS.add(thread)
+    return thread
+
+
+def is_registered_thread(thread) -> bool:
+    """Return whether *thread* was registered by Studio / Studio 登録済みか。"""
+    return thread in _INTERNAL_THREADS
 
 
 def _lib_dirs() -> list:

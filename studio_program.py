@@ -41,6 +41,7 @@ from typing import Any, Callable, Iterable, Sequence
 from defs_io import atomic_write
 
 import numpy as np
+import studio_pyedit_safe as safe
 
 __all__ = [
     "SYNTAX_PYTHON", "SYNTAX_HDEVELOP", "PROGRAM_FILENAME", "DEFAULT_TIME_LIMIT_S",
@@ -1904,7 +1905,7 @@ def _program_threads_alive(before: set) -> list:
     for th in threading.enumerate():
         if th in before or not th.is_alive() or th is threading.current_thread():
             continue
-        if th in _STUDIO_THREADS:
+        if safe.is_registered_thread(th):
             continue
         out.append(th)
     return out
@@ -1912,8 +1913,6 @@ def _program_threads_alive(before: set) -> list:
 
 #: プログラムが起こして、実行の後も動いているスレッド(生きている物だけ残す)。``program_threads()`` で一覧。
 _PROGRAM_THREADS: list = []
-# 利用者が同じ名前を付けても残留判定から隠れないよう、内部スレッドは実体で記録する。
-_STUDIO_THREADS = weakref.WeakSet()
 PROGRAM_THREADS_NOTE = ("the program started %d thread(s) that are still running after it ended: %s — they keep "
                         "running in Studio and can change files, the environment and the working folder; what "
                         "they change is not restored")
@@ -1921,9 +1920,7 @@ PROGRAM_THREADS_NOTE = ("the program started %d thread(s) that are still running
 
 def _studio_thread(*args, **kwargs):
     """Studio 内部のスレッドを作り、名前に頼らない残留判定用の集合へ登録する。"""
-    th = threading.Thread(*args, **kwargs)
-    _STUDIO_THREADS.add(th)
-    return th
+    return safe.register_thread(threading.Thread(*args, **kwargs))
 
 
 def program_threads() -> list:
@@ -3176,13 +3173,17 @@ def export_python_script(text: str, current_stages: Sequence | None = None) -> s
     """Python 風のプログラムを、単独で走るスクリプトにする(前置きの import + 文面 + 入出力の数行)。
 
     ``py -3.11 script.py INPUT [OUTPUT]`` で、Studio の実行系と同じ結果になる(同じ記録層を通る)。
-    HDevelop 風は ``PipelineModel.export_standalone`` の担当なので ValueError。"""
+    HDevelop 風は ``PipelineModel.export_standalone`` の担当なので ValueError。静的検査の推測だけでは断らず、
+    実行時にも確実に失敗する op の引数エラーだけを先に断る。Export preserves valid source even when
+    the editor checker reports a heuristic error."""
     syn, errs = detect_syntax(text)
     if errs:
         raise ValueError(errs[0])
     if syn != SYNTAX_PYTHON:
         raise ValueError("an HDevelop-style program is exported by the pipeline exporter (export_standalone)")
-    invalid = next((p for p in check_program(text, syntax=SYNTAX_PYTHON) if p.severity == "error"), None)
+    runtime_errors = {"unknown_op", "missing_inputs", "too_many_args", "unknown_keyword", "duplicate_argument"}
+    invalid = next((p for p in check_program(text, syntax=SYNTAX_PYTHON)
+                   if p.severity == "error" and p.code in runtime_errors), None)
     if invalid is not None:
         raise ValueError(invalid.message)
     head = ["# Fullseye Studio Program (Python) — exported.",

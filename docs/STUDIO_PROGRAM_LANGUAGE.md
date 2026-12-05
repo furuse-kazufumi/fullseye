@@ -598,6 +598,10 @@ if n > 5:
   `py -3.11 file.py 入力画像 [出力]` で、Studio の実行系と**画素単位で同じ**結果になる(前置きは同じ
   記録層・同じ op の呼び方を使う)。試験は 6 種(分岐・for・while・関数定義・numpy・パイプライン)を
   別プロセスで走らせ、dtype と全画素を比べる。
+- 書き出しは `check_program` の静的な `error` を一律には拒否しない。実行時にも確実に失敗する op の
+  `unknown_op`・入力不足・引数過多・未知のキーワード・重複つまみだけを先に断り、`mixed_syntax` や
+  `undefined_name` のように実行時の名前空間で正しくなる可能性がある指摘があっても、Program の文面を
+  そのまま書き出す。
 - **逆向き**: 書き出したスクリプトを Program 欄へ貼ってもそのまま動く(`from fullseye.studio_prelude import *`
   は Studio の記録へ、`studio_input()` は Studio の画像を返し、`studio_output()` は何もしない)。試験あり。
   前置きの名前だけで書かれた普通の Python なら貼って動く。前置きに無い物(`cv2` を直接呼ぶ等)も動くが、

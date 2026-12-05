@@ -92,7 +92,7 @@ class _ValueDelegate(QtWidgets.QStyledItemDelegate):
     def setEditorData(self, editor, index):
         item = self._tree.itemFromIndex(index)
         node = item.data(0, QtCore.Qt.UserRole)
-        editor.setText(self._tree.value_text(node.value))
+        editor.setText(self._tree.edit_text(node.value))
         editor.selectAll()
 
     def setModelData(self, editor, model, index):
@@ -331,7 +331,7 @@ class ValueTree(QtWidgets.QTreeWidget):
             sub = m.addMenu(tr("Expand attribute (may run code)"))
             for n in attrs:
                 sub.addAction(n).setData(("attr", n))
-        chosen = QtWidgets.QMenu.exec(m, self.viewport().mapToGlobal(pos))
+        chosen = m.exec(self.viewport().mapToGlobal(pos))
         if chosen is None:
             return
         if sub is not None and chosen.data() and chosen.data()[0] == "attr":
@@ -373,6 +373,21 @@ class ValueTree(QtWidgets.QTreeWidget):
         if st == "ok" and safe.isinst(val, str):
             return val[:1_000_000]
         return V.summarize(v, self.limits, self._tr).text
+
+    def edit_text(self, v) -> str:
+        """Return parseable text for an editable value / 編集できる値を再入力できる文字列にする。
+
+        NumPy scalar ``repr`` changed to ``np.float64(…)``-style text in newer
+        NumPy versions, while :func:`studio_pyedit_values.parse_edit` expects
+        the scalar literal.  ``item`` is used only for a library NumPy scalar;
+        all other values retain the time-limited representation path.
+        """
+        if V.is_editable(v) and safe.isinst(v, np.generic):
+            try:
+                return repr(v.item())
+            except Exception:                                     # noqa: BLE001
+                pass
+        return self.value_text(v)
 
     def open_table(self, label, v) -> None:
         dlg = ArrayTableDialog(label, v, self._tr, self.window())
