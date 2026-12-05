@@ -5,20 +5,26 @@ import json
 import os
 import struct
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
 
+import defs_io
+import engine
 import fileio
+import imgio
 import meshio_opt
+import mesh
+from fullseye import jsonio, parambundle, xlsxio
 
 
 META = {"source": "fi3", "generated_at": "2026-12-05T00:00:00+09:00",
         "coordinate_meaning": "text"}
 
 
-def test_archive_rejects_destination_parent_symlink(tmp_path):
+def _linked_parent(tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     linked_parent = tmp_path / "linked-parent"
@@ -33,12 +39,74 @@ def test_archive_rejects_destination_parent_symlink(tmp_path):
         )
         if junction.returncode != 0:
             pytest.skip("the test environment cannot create directory links or junctions")
+    return outside, linked_parent
+
+
+def test_archive_accepts_user_selected_destination_parent_link(tmp_path):
+    """展開先の親 link は利用者の選択として受け入れる。
+
+    Archive extraction still resolves the destination and validates every
+    member immediately before writing; accepting this parent is safe because
+    the archive does not control that path choice. / The old FI3 expectation
+    was changed because rejecting it broke valid extraction into the chosen
+    real directory.
+    """
+    outside, linked_parent = _linked_parent(tmp_path)
 
     payload = fileio.archive_create({"secret-area.txt": b"ARCHIVE_DATA"}, "zip")
     requested = linked_parent / "new-destination"
-    with pytest.raises(ValueError, match="symlink or reparse point"):
-        fileio.archive_extract(payload, requested)
-    assert not (outside / "new-destination").exists()
+    assert fileio.archive_extract(payload, requested) == ["secret-area.txt"]
+    assert (outside / "new-destination" / "secret-area.txt").read_bytes() == b"ARCHIVE_DATA"
+
+
+def test_general_writers_accept_ancestor_link(tmp_path):
+    """利用者が選んだ ancestor link の下で全ての一般 writer が保存できる。
+
+    Every ordinary writer must follow a user-selected symlink/junction
+    ancestor; archive extraction has the separate untrusted-member gate.
+    """
+    physical, linked_parent = _linked_parent(tmp_path)
+    output_dir = linked_parent / "outputs"
+    output_dir.mkdir()
+    points = np.array([[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]])
+    vertices = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+    faces = np.array([[0, 1, 2]], dtype=np.int64)
+
+    def write_text(path, text):
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def atomic_writer(path):
+        return defs_io.atomic_write(path, lambda temporary: write_text(temporary, "ok"))
+
+    def pair_writer(path):
+        first, second = path.with_suffix(".a"), path.with_suffix(".b")
+        defs_io.atomic_write_pair(
+            first, second,
+            lambda a, b: (write_text(a, "a"), write_text(b, "b")),
+        )
+        return first, second
+
+    cases = [
+        ("atomic_write", "atomic.txt", atomic_writer),
+        ("atomic_write_pair", "pair.txt", pair_writer),
+        ("imgio.save", "image.png", lambda p: imgio.save(p, np.zeros((3, 3)))),
+        ("imgio.save_ply", "cloud.ply", lambda p: imgio.save_ply(p, points)),
+        ("save_json", "value.json", lambda p: jsonio.save_json({"value": 1}, "table", p)),
+        ("save_params", "params.json", lambda p: parambundle.save_params(parambundle.ParamBundle({"value": 1}), p)),
+        ("save_xlsx_report", "report.xlsx",
+         lambda p: xlsxio.save_xlsx_report([("Value", 1.0, "feature")], p, thumbnails=False)),
+        ("write_mesh", "triangle.obj", lambda p: mesh.write_mesh(p, vertices, faces)),
+        ("write_points", "points.xyz", lambda p: mesh.write_points(p, points)),
+        ("FullseyeEngine.save", "pipeline.json", lambda p: engine.FullseyeEngine().save(p)),
+    ]
+    pytest.importorskip("openpyxl")
+    for label, name, writer in cases:
+        path = output_dir / name
+        result = writer(path)
+        written = result if isinstance(result, tuple) else (path,)
+        assert all(Path(item).exists() for item in written), label
+        assert all((physical / "outputs" / Path(item).name).exists() for item in written), label
 
 
 @pytest.mark.parametrize("mutate,match", [

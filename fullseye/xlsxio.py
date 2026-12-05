@@ -127,8 +127,6 @@ def save_xlsx_report(sections, path, *, title=None, float_fmt="%.6g", max_rows=1
 
     文字列は常に文字列型で書く(``=`` 始まりでも数式にしない、CWE-1236)。
     openpyxl が要る(``pip install "fullseye[xlsx]"``)。未知 sort は ``ValueError``。"""
-    import defs_io
-    defs_io.check_output_path(path, "save_xlsx_report")
     openpyxl = _require_openpyxl()
     from openpyxl.drawing.image import Image as XLImage
     from openpyxl.styles import Font

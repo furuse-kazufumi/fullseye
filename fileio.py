@@ -1250,7 +1250,7 @@ def _extract_sevenzip(source, fmt, entries, stage, max_total_bytes, op):
 
 
 def _archive_check_destination_components(dest_path: pathlib.Path, op: str) -> None:
-    """Reject links/reparse points in every existing destination component."""
+    """Reject links/reparse points in a staged extraction component."""
     defs_io.check_output_path(dest_path, op, include_leaf=True)
 
 
@@ -1282,20 +1282,19 @@ def archive_extract(data_or_path, dest, *, members=None,
     rows = _archive_rows(source, fmt, op)
     entries = _checked_entries(rows, members, max_total_bytes, max_members, op)
     dest_path = pathlib.Path(os.path.abspath(os.fspath(dest)))
-    _archive_check_destination_components(dest_path, op)
     if dest_path.is_symlink() or (dest_path.exists() and not dest_path.is_dir()):
         raise ValueError(f"{op}: destination must be a missing or empty real directory: {str(dest_path)!r}")
     if dest_path.exists() and any(dest_path.iterdir()):
         raise ValueError(f"{op}: destination directory is not empty: {str(dest_path)!r}")
     dest_path.parent.mkdir(parents=True, exist_ok=True)
-    _archive_check_destination_components(dest_path, op)
     try:
-        canonical_parent = dest_path.parent.resolve(strict=True)
-        canonical_destination = dest_path.resolve(strict=False)
+        # The destination's parent is user-selected and may be a symlink or
+        # reparse point. Resolve that choice once, then stage beside the real
+        # destination so archive members cannot use it to escape.
+        canonical_destination = pathlib.Path(os.path.realpath(dest_path))
     except OSError as exc:
         raise ValueError(f"{op}: cannot resolve destination {str(dest_path)!r}") from exc
-    if canonical_destination.parent != canonical_parent:
-        raise ValueError(f"{op}: destination parent changed while it was being checked")
+    canonical_parent = canonical_destination.parent
     stage = pathlib.Path(tempfile.mkdtemp(prefix=".fullseye-archive-", dir=canonical_parent))
     try:
         if fmt in {"7z", "rar"}:

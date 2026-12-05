@@ -696,8 +696,6 @@ class FullseyeEngine:
 
     def save(self, path: str) -> None:
         path = os.fspath(path)
-        import defs_io
-        defs_io.check_output_path(path, "FullseyeEngine.save")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(), f, indent=2)
 

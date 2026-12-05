@@ -71,7 +71,6 @@ import os
 import re
 
 import numpy as np
-import defs_io
 
 __all__ = [
     "read_mesh", "read_points", "write_mesh", "write_points",
@@ -1152,7 +1151,6 @@ def write_mesh(path: str, vertices, faces, binary: bool = False) -> None:
     extension, a non-``(M, 3)`` face array, an out-of-range index or a NaN/Inf.
     """
     src = str(path)
-    defs_io.check_output_path(path, "write_mesh")
     ext = _ext(src)
     if ext not in WRITE_MESH_FORMATS:
         raise ValueError("unsupported mesh write format %r for %s — write_mesh handles %s"
@@ -1268,7 +1266,6 @@ def write_points(path: str, points, colors=None, binary: bool = True) -> None:
     a NaN/Inf coordinate/colour.
     """
     src = str(path)
-    defs_io.check_output_path(path, "write_points")
     ext = _ext(src)
     if ext not in WRITE_POINT_FORMATS:
         raise ValueError("unsupported point write format %r for %s — write_points handles %s"

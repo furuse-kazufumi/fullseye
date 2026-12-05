@@ -223,7 +223,6 @@ def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, su
     untouched.  A top-level symlink is resolved so the link itself remains.
     """
     requested = os.fspath(path)
-    check_output_path(requested, "atomic_write")
     target = os.path.realpath(requested)
     folder = os.path.dirname(target)
     # Keep compound formats such as ``.nii.gz`` recognizable by the backend.
@@ -255,8 +254,6 @@ def atomic_write_pair(path_a: str | os.PathLike, path_b: str | os.PathLike,
     fails, newly installed files are removed and every backup is restored.
     """
     requested = (os.fspath(path_a), os.fspath(path_b))
-    check_output_path(requested[0], "atomic_write_pair")
-    check_output_path(requested[1], "atomic_write_pair")
     targets = tuple(os.path.realpath(path) for path in requested)
     folders = tuple(os.path.dirname(path) for path in targets)
     if folders[0] != folders[1]:
