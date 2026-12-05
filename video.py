@@ -377,13 +377,25 @@ def frame_pairs(frames):
 
 
 def _to_uint8_frame(f) -> np.ndarray:
-    """A gray/RGB frame → uint8 for encoding.
+    """A gray/RGB frame → uint8 for encoding; RGBA is refused.
+
+    受け付ける形は gray ``(H, W)`` または RGB ``(H, W, 3)`` だけです。
+    RGBA ``(H, W, 4)`` はアルファを黙って捨てず、白などの背景へ合成してから
+    渡してください / Accepted shapes are gray ``(H, W)`` and RGB ``(H, W, 3)``.
+    RGBA ``(H, W, 4)`` is rejected instead of silently dropping alpha; composite it
+    onto a background such as white before calling the encoder.
 
     uint8 passes through; any other integer dtype (uint16, int) is scaled by its
     dtype range (so a real 16-bit frame is not silently crushed to 0/1); a float
     frame is treated as already in ``[0, 1]`` and clipped.
     """
     a = np.asarray(f)
+    if a.ndim == 3 and a.shape[-1] == 4:
+        raise ValueError("video frames with RGBA shape (H, W, 4) are not supported; "
+                         "composite alpha onto a background such as white first")
+    if a.ndim != 2 and not (a.ndim == 3 and a.shape[-1] == 3):
+        raise ValueError("video frames must be gray (H, W) or RGB (H, W, 3); "
+                         f"got shape {a.shape}")
     if np.issubdtype(a.dtype, np.inexact) and not np.isfinite(a).all():
         raise ValueError("video frames must contain only finite values")
     if a.dtype == np.uint8:
@@ -481,8 +493,10 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
     """Encode a sequence of frames to *path* (``.mp4`` or ``.gif``).
 
     *frames* is any iterable of gray ``(H, W)`` or RGB ``(H, W, 3)`` arrays, each
-    float ``[0, 1]`` or already uint8. mp4 needs even width/height (H.264): odd
-    dimensions are padded by one pixel (edge-replicated) so encoding never fails
+    float ``[0, 1]`` or already uint8. RGBA ``(H, W, 4)`` is rejected with a
+    ``ValueError``; composite it onto a background such as white first. mp4 needs
+    even width/height (H.264): odd dimensions are padded by one pixel
+    (edge-replicated) so encoding never fails
     silently.
 
     **Every frame is kept.** Pillow's GIF writer normally merges a frame that is

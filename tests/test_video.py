@@ -35,6 +35,13 @@ def test_to01_by_dtype():
     assert np.allclose(video._to01(np.array([-0.5, 0.3, 2.0])), [0.0, 0.3, 1.0])
 
 
+@pytest.mark.parametrize("suffix", [".gif", ".mp4"])
+def test_write_video_rejects_rgba_for_both_encoders(tmp_path, suffix):
+    rgba = np.zeros((2, 2, 4), dtype=np.uint8)
+    with pytest.raises(ValueError, match="RGBA.*composite"):
+        video.write_video(tmp_path / ("rgba" + suffix), [rgba], verify=False)
+
+
 def test_coerce_gray_from_rgb_uses_luma():
     rgb = np.zeros((4, 5, 3), np.uint8)
     rgb[..., 0] = 255                                    # pure red
