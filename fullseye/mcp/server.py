@@ -67,6 +67,26 @@ def _response_budget(value=None) -> int:
     ``with fssystem.system(mcp_response_budget=16000)`` が MCP の応答に効かなかった(40 kB を返した)。"""
     return int(get_system("mcp_response_budget")) if value is None else int(value)
 
+
+def _normalize_pipeline_ref(ref):
+    """Canonicalize a ``have:<sort>`` pipeline reference / ``have`` 参照を正規化する。"""
+    if isinstance(ref, str) and ref.startswith("have:"):
+        from fullseye.opsearch import normalize_sort
+        return "have:%s" % normalize_sort(ref.split(":", 1)[1])
+    return ref
+
+
+def _estimated_json_bytes(value) -> int | None:
+    """Estimate JSON materialization from shape and element width / 配列化前の JSON サイズを見積もる。"""
+    if not isinstance(value, np.ndarray):
+        return None
+    # JSON numbers are normally wider than their in-memory representation.  Eight
+    # bytes per element is a cheap lower bound that rejects clearly oversized
+    # arrays before to_jsonable can allocate a Python-list envelope.
+    n = int(value.size)
+    per_element = max(8, int(value.dtype.itemsize))
+    return 128 + n * per_element + max(0, n - 1) + len(str(tuple(value.shape)))
+
 def _execution_policy() -> dict:
     return {"status":"declared_not_applied"}
 #: 検索 1 回で返す上限。文脈経済のため(MCP-Universe: 歩数とともに入力が急増)。
@@ -1775,13 +1795,9 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
     max_stages = min(int(max_stages or get_system("pipeline_max_stages")), MAX_PROGRAM_STAGES)
     errors, normalized = [], []
     from fullseye.opsearch import _graph, known_sorts, normalize_sort
-    def normalize_ref(ref):
-        if isinstance(ref, str) and ref.startswith("have:"):
-            return "have:%s" % normalize_sort(ref.split(":", 1)[1])
-        return ref
     start_sort = normalize_sort(start_sort)
     bindings = {
-        ("have:%s" % normalize_sort(ref.split(":", 1)[1]) if isinstance(ref, str) and ref.startswith("have:") else ref): handle
+        _normalize_pipeline_ref(ref): handle
         for ref, handle in dict(bindings or {}).items()
     }
     if start_sort is not None and start_sort not in known_sorts():
@@ -1847,7 +1863,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
         edge = graph_edges.get(name)
         refs = spec.get("inputs")
         if refs is not None:
-            refs = [normalize_ref(ref) for ref in refs]
+            refs = [_normalize_pipeline_ref(ref) for ref in refs]
         isolated = _is_isolated(edge)
         literal_names = []
         expected_inputs = list(edge["inputs"]) if edge else []
@@ -1930,7 +1946,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                     if isinstance(pvalue, dict) and set(pvalue) == {"ref"}:
                         known={**binding_values,**{r:({"sort":s,"handle":r},None) for r,s in stage_sorts.items()}}
                         try:
-                            ref_sort=normalize_sort(_resolve_pipeline_ref(normalize_ref(pvalue["ref"]),known,store)[0]["sort"])
+                            ref_sort=normalize_sort(_resolve_pipeline_ref(_normalize_pipeline_ref(pvalue["ref"]),known,store)[0]["sort"])
                         except (ArgError,HandleError) as exc:
                             errors.append({"layer":"stage","stage":i,"reason":"unknown_parameter_ref",
                                            "value":pvalue["ref"],"detail":str(exc),"candidates":[]})
@@ -1955,7 +1971,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                 if isinstance(pvalue,dict) and "ref" in pvalue:
                     expected=edge.get("ref_parameters",{}).get(pname)
                     known={**binding_values,**{r:({"sort":s,"handle":r},None) for r,s in stage_sorts.items()}}
-                    param_ref = normalize_ref(pvalue["ref"])
+                    param_ref = _normalize_pipeline_ref(pvalue["ref"])
                     try: actual_sort=normalize_sort(_resolve_pipeline_ref(param_ref,known,store)[0]["sort"])
                     except (ArgError,HandleError) as exc:
                         actual_sort=None
@@ -2012,21 +2028,27 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                                    "candidates":physical})
             out = actual[0] if edge["output"] == "poly" and actual else edge["output"]
             ref="stage:%d"%i; stage_sorts[ref]=out; cur=out
-            normalized.append({"stage":i,"op":name,"inputs":list(refs),"params":dict(spec.get("params",{})),
+            normalized_params = dict(spec.get("params",{}))
+            for pname, pvalue in list(normalized_params.items()):
+                if isinstance(pvalue, dict) and "ref" in pvalue:
+                    normalized_params[pname] = dict(pvalue)
+                    normalized_params[pname]["ref"] = _normalize_pipeline_ref(pvalue["ref"])
+            normalized.append({"stage":i,"op":name,"inputs":list(refs),"params":normalized_params,
                                "a":ka,"b":kb,"named_params":named_used,
                                "in_sorts":edge["inputs"],"out_sort":out})
             if isolated:
                 normalized[-1].update({"isolated":True,"literal_inputs":list(literal_names)})
             continue
     known_outputs={**binding_values,**{r:({"sort":s,"handle":r},None) for r,s in stage_sorts.items()}}
-    for ref in outputs or []:
-        ref = normalize_ref(ref)
+    normalized_outputs = [_normalize_pipeline_ref(ref) for ref in (outputs or [])]
+    for ref in normalized_outputs:
         try: _resolve_pipeline_ref(ref,known_outputs,store)
         except (ArgError,HandleError) as exc:
             errors.append({"layer":"pipeline","stage":0,"reason":"unknown_output_ref",
                            "value":ref,"detail":str(exc),"candidates":[]})
     return {"valid": not errors, "start_sort": start_sort, "bindings":bindings, "out_sort": cur,
-            "stages": normalized, "execution_order":[x[0] for x in ordered], "errors": errors}
+            "stages": normalized, "outputs": normalized_outputs,
+            "execution_order":[x[0] for x in ordered], "errors": errors}
 
 
 def _python_stage_inputs(args, in_sorts, name):
@@ -2138,6 +2160,9 @@ def _typed_json_addon(arr, sort, max_bytes):
 
     import fullseye
     if sort not in fullseye.JSON_SORTS or sort in _BULKY_SORTS:
+        return None
+    estimated = _estimated_json_bytes(arr)
+    if estimated is not None and estimated > max_bytes:
         return None
     try:
         env = fullseye.to_jsonable(arr, sort, readable=True)
@@ -2415,13 +2440,12 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                            + "\n(1 段も走らせていない)", data=checked)
         return _tool_error(_validation_text(checked, a["stages"]), checked)
     bindings = checked["bindings"]
-    outputs=a.get("outputs") or (["stage:%d"%len(a["stages"])] if a["stages"] else [])
+    outputs=checked.get("outputs") or (["stage:%d"%len(a["stages"])] if a["stages"] else [])
     from collections import Counter
     remaining=Counter(outputs)
     for normalized_stage in checked["stages"]:
         remaining.update(normalized_stage["inputs"])
-        stage=a["stages"][normalized_stage["stage"]-1]
-        remaining.update(v["ref"] for v in stage.get("params",{}).values()
+        remaining.update(v["ref"] for v in normalized_stage.get("params",{}).values()
                          if isinstance(v,dict) and "ref" in v)
     values={ref:store.get(handle) for ref,handle in bindings.items()}; records=[]; failed=set(); links=[]
     intermediate_bytes=0
@@ -2433,14 +2457,13 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             if remaining[used_ref] <= 0 and used_ref.startswith("stage:"):
                 values.pop(used_ref,None)
 
-    original={i:s for i,s in enumerate(a["stages"],1)}
     normalized_by_stage={s["stage"]:s for s in checked["stages"]}
     for i in checked["execution_order"]:
-        spec=original[i]
         normalized_spec=normalized_by_stage[i]
+        spec=normalized_spec
         edge=edges[spec["op"]]; args=[]; metas=[]
-        refs=next(x["inputs"] for x in checked["stages"] if x["stage"]==i)
-        param_refs=[v["ref"] for v in spec.get("params",{}).values()
+        refs=normalized_spec["inputs"]
+        param_refs=[v["ref"] for v in normalized_spec.get("params",{}).values()
                     if isinstance(v,dict) and "ref" in v]
         blocked=[ref for ref in refs + param_refs if ref in failed]
         if blocked:
@@ -2680,6 +2703,10 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             "stopped_at":first_failed,"strict":True,"stages":visible_records,"outputs":output_rows,
             "intermediate_bytes":intermediate_bytes,"intermediate_byte_limit":intermediate_limit,
             "system_policy":policy,"acceleration":acceleration}
+    missing_outputs=[ref for ref in outputs if ref not in values]
+    if missing_outputs and not failed:
+        result["missing_outputs"] = missing_outputs
+        return _tool_error("pipeline output reference could not be resolved: %s" % ", ".join(missing_outputs), result)
     if len(output_rows)==1:
         result.update({"handle":output_rows[0]["handle"],"out_sort":output_rows[0]["sort"],
                        "output_ref":output_rows[0]["ref"]})
@@ -3119,6 +3146,12 @@ def _export_json(a: dict, store: HandleStore, *, max_structured_bytes: int) -> d
         return _tool_error(
             "handle の sort=%r は JSON 橋が無い(JSON にできるのは %s)。"
             % (sort, ", ".join(fullseye.JSON_SORTS)))
+    estimated = _estimated_json_bytes(arr)
+    if estimated is not None and estimated > max_structured_bytes:
+        return _tool_error(
+            "estimated JSON size %d bytes exceeds limit %d (sort=%s, shape=%s); "
+            "response limit (上限) exceeded; keep the value as a handle or inspect a summary"
+            % (estimated, max_structured_bytes, sort, meta["shape"]))
     try:
         env = fullseye.to_jsonable(arr, sort, readable=bool(a.get("readable", False)))
     except ValueError as exc:

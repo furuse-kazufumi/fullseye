@@ -7,6 +7,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
+- MCP pipeline now carries canonical sort aliases through execution and output references, rejects oversized JSON before materialization, and rolls back task quota when audit-counter reads fail.
 - MCP の handle と viewer の保存を、書き込み成功前に既存資産を追い出さないトランザクション処理に修正。
 
 ## 1.2.2 — 2026-12-05
