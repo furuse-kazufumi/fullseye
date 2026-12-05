@@ -365,7 +365,7 @@ def grating_three_image_retrieve(sample_stack, reference_stack=None, steps_per_p
     if not 0.0 <= vmin < 1.0:
         raise ValueError("%s: min_visibility must be in [0, 1), got %r" % (op, min_visibility))
     ps = (int(s.shape[0]) if steps_per_period_sample is None else
-          require_int_param(steps_per_period_sample, "steps_per_period_sample", op, minimum=1))
+          _pos(steps_per_period_sample, "steps_per_period_sample", op))   # 実数(22.3 など)。整数に限らない
     if (distance_mm is None) != (analyzer_period_um is None):
         raise ValueError("%s: give both distance_mm and analyzer_period_um (or neither)" % op)
     a_s, b_s, phi_s, res_s = _sine_fit(s, ps, op, "sample_stack")
@@ -379,7 +379,7 @@ def grating_three_image_retrieve(sample_stack, reference_stack=None, steps_per_p
     if r.shape[1:] != s.shape[1:]:
         raise ValueError("%s: sample (%s) and reference (%s) images differ in size" % (op, s.shape[1:], r.shape[1:]))
     pr = (int(r.shape[0]) if steps_per_period_reference is None else
-          require_int_param(steps_per_period_reference, "steps_per_period_reference", op, minimum=1))
+          _pos(steps_per_period_reference, "steps_per_period_reference", op))   # 実数(22.3 など)。整数に限らない
     a_r, b_r, phi_r, res_r = _sine_fit(r, pr, op, "reference_stack")
     expo = _pos(reference_exposure, "reference_exposure", op)
     with np.errstate(divide="ignore", invalid="ignore"):

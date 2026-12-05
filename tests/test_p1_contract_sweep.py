@@ -79,6 +79,11 @@ def test_remaining_integer_contracts_reject_fractional_values():
         match3d.polar_unwrap(np.ones((8, 8)), r_in=np.nan)
     with pytest.raises(ValueError):
         mathtransforms.wavelet_filters(order=2.5)
+    # 1 周期のステップ数は実数(推定した 22.3 などを渡す)。整数に限るのは誤りだった(12/05、
+    # poc_grating_interferometry が CI で赤)。非有限と 0 以下だけを断る。
     with pytest.raises(ValueError):
         gratinginterf.grating_three_image_retrieve(np.ones((3, 4, 4)),
-                                                   steps_per_period_sample=2.5)
+                                                   steps_per_period_sample=float("nan"))
+    with pytest.raises(ValueError):
+        gratinginterf.grating_three_image_retrieve(np.ones((3, 4, 4)),
+                                                   steps_per_period_sample=0.0)

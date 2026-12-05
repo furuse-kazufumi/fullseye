@@ -102,6 +102,9 @@ def test_api_load_distinguishes_missing_format_and_permission(tmp_path, monkeypa
 def test_uint8_warning_includes_strict_call_example():
     import fullseye
 
+    # 警告は op 名ごとに 1 回だけ。先に gaussian の変換を起こした試験があると黙るので、
+    # 1 回の警告の記録を消してから確かめる(2026-12-05: CI の shard 2 で試験の順に依存して赤)。
+    fullseye.clear_fallbacks(reset_warnings=True)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         fullseye.apply(np.full((8, 8), 128, dtype=np.uint8), "gaussian", on_error="warn")
