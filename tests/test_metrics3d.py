@@ -139,3 +139,9 @@ def test_nonfinite_metric_inputs_are_rejected():
     with pytest.raises(ValueError, match="finite"):
         M.pose_error(np.eye(3), np.array([np.nan, 0.0, 0.0]),
                      np.eye(3), np.zeros(3))
+
+
+def test_normal_consistency_rejects_zero_normals():
+    points = np.zeros((1, 3))
+    with pytest.raises(ValueError, match="non-zero finite"):
+        M.normal_consistency(points, points, points, np.array([[1.0, 0.0, 0.0]]))
