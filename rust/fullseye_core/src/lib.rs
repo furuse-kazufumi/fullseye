@@ -117,12 +117,17 @@ pub extern "C" fn fs_image_create(
     range_hi: c_double,
     out: *mut *mut FsImage,
 ) -> c_int {
-    if pixels.is_null() || out.is_null() || height <= 0 || width <= 0 {
+    if out.is_null() {
+        return FS_E_INVALID_ARG;
+    }
+    // Typed handle outputs are always cleared before validation. / 型付き
+    // handle の out は、入力検証より前に必ず NULL へ初期化する。
+    unsafe { *out = std::ptr::null_mut() };
+    if pixels.is_null() || height <= 0 || width <= 0 {
         return FS_E_INVALID_ARG;
     }
     // Never leave a caller-visible output handle on a rejected input.
     // 拒否した入力では、呼び手から見える出力ハンドルを必ず NULL のままにする。
-    unsafe { *out = std::ptr::null_mut() };
     if !(FS_DTYPE_U8..=FS_DTYPE_F64).contains(&dtype) {
         return FS_E_INVALID_ARG; // 宣言された 4 種の外は受けない
     }
@@ -267,7 +272,11 @@ pub extern "C" fn fs_threshold(
     hi: c_double,
     out: *mut *mut FsRegion,
 ) -> c_int {
-    if img.is_null() || out.is_null() {
+    if out.is_null() {
+        return FS_E_INVALID_ARG;
+    }
+    unsafe { *out = std::ptr::null_mut() };
+    if img.is_null() {
         return FS_E_INVALID_ARG;
     }
     if !lo.is_finite() || !hi.is_finite()
@@ -379,7 +388,11 @@ pub extern "C" fn fs_region_release(reg: *mut FsRegion) {
 /// それがこのスパイクで探しているもの。
 #[no_mangle]
 pub extern "C" fn fs_connection(reg: *const FsRegion, out: *mut *mut FsObjectSet) -> c_int {
-    if reg.is_null() || out.is_null() {
+    if out.is_null() {
+        return FS_E_INVALID_ARG;
+    }
+    unsafe { *out = std::ptr::null_mut() };
+    if reg.is_null() {
         return FS_E_INVALID_ARG;
     }
     let r = unsafe { &*reg };
@@ -449,7 +462,11 @@ pub extern "C" fn fs_objectset_region(
     index: i64,
     out: *mut *mut FsRegion,
 ) -> c_int {
-    if objs.is_null() || out.is_null() {
+    if out.is_null() {
+        return FS_E_INVALID_ARG;
+    }
+    unsafe { *out = std::ptr::null_mut() };
+    if objs.is_null() {
         return FS_E_INVALID_ARG;
     }
     let s = unsafe { &*objs };
@@ -606,10 +623,13 @@ fn reflect(mut i: i64, n: i64) -> usize {
 /// (`threshold` の `lo > hi` と同じ立場 —— R-1 は「失敗」と「何も無い」を分ける)。
 #[no_mangle]
 pub extern "C" fn fs_gauss(img: *const FsImage, sigma: c_double, out: *mut *mut FsImage) -> c_int {
-    if img.is_null() || out.is_null() {
+    if out.is_null() {
         return FS_E_INVALID_ARG;
     }
     unsafe { *out = std::ptr::null_mut() };
+    if img.is_null() {
+        return FS_E_INVALID_ARG;
+    }
     if !sigma.is_finite() || sigma <= 0.0 {
         return FS_E_INVALID_ARG;
     }
@@ -669,7 +689,15 @@ pub extern "C" fn fs_measure_all(
     row: *mut *mut FsTuple,
     column: *mut *mut FsTuple,
 ) -> c_int {
-    if objs.is_null() || area.is_null() || row.is_null() || column.is_null() {
+    if area.is_null() || row.is_null() || column.is_null() {
+        return FS_E_INVALID_ARG;
+    }
+    unsafe {
+        *area = std::ptr::null_mut();
+        *row = std::ptr::null_mut();
+        *column = std::ptr::null_mut();
+    }
+    if objs.is_null() {
         return FS_E_INVALID_ARG;
     }
     let s = unsafe { &*objs };
@@ -716,7 +744,11 @@ pub extern "C" fn fs_select_shape(
     vmax: c_double,
     out: *mut *mut FsObjectSet,
 ) -> c_int {
-    if objs.is_null() || feature.is_null() || out.is_null() {
+    if out.is_null() {
+        return FS_E_INVALID_ARG;
+    }
+    unsafe { *out = std::ptr::null_mut() };
+    if objs.is_null() || feature.is_null() {
         return FS_E_INVALID_ARG;
     }
     if !vmin.is_finite() || !vmax.is_finite() || vmax < vmin {

@@ -33,6 +33,13 @@
  *   R-5  Ownership is explicit and uniform: every out-param handle is OWNED by
  *        the caller and released with the matching fs_*_release.  Nothing is
  *        borrowed across a call boundary.
+ *
+ * Typed handle outputs are fail-closed: when an output pointer itself is not
+ * NULL, every function clears its output handle to NULL before validating any
+ * other argument. Therefore a non-FS_OK return never leaves a stale handle in
+ * a caller's output slot. `fs_measure_all` applies the same rule to each of
+ * its three output handles. If the output pointer is NULL, no write is possible
+ * and FS_E_INVALID_ARG is returned.
  */
 
 #ifndef FULLSEYE_ABI_H

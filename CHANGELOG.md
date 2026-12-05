@@ -9,6 +9,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - C API の relative 値域を Python・Rust・contract schema で 0..1 に揃え、画像結果の宣言値域、C++ status 名、pipeline JSON の UTF-8 境界検証を正しく引き継ぐようにしました。
 - Rust C ABI の画像 view と Gaussian 境界、Python route の NULL handle を fail-closed にし、ABI 0.1/0.2 の runtime path 上限を揃えました。
+- C++ PipelineInput が copy Image の画素 storage を保持し、Rust の型付き ABI 出力を失敗時に NULL へ初期化する契約を追加しました。
 
 ## 1.2.2 — 2026-12-05
 

@@ -174,6 +174,47 @@ def test_rust_image_create_matches_native_boundary_validation(rust):
         assert create(C.cast(pixels, C.c_void_p), 16, lo, hi) == (4, None)
 
 
+def test_typed_handle_outputs_are_cleared_before_validation(rust):
+    """Every typed creator fails closed instead of retaining a stale handle."""
+    pixels = (C.c_double * 4)(0.0, 1.0, 1.0, 0.0)
+    image = C.c_void_p()
+    assert rust.fs_image_create(C.cast(pixels, C.c_void_p), 2, 2, 16,
+                                FS_DTYPE_F64, 0.0, 1.0, C.byref(image)) == 0
+    try:
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_image_create(None, 2, 2, 16, FS_DTYPE_F64,
+                                    0.0, 1.0, C.byref(stale)) == 1
+        assert not stale.value
+
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_threshold(image, 0.8, 0.2, C.byref(stale)) == 1
+        assert not stale.value
+
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_connection(None, C.byref(stale)) == 1
+        assert not stale.value
+
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_objectset_region(None, 0, C.byref(stale)) == 1
+        assert not stale.value
+
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_gauss(image, 0.0, C.byref(stale)) == 1
+        assert not stale.value
+
+        area = C.c_void_p(0x1234)
+        row = C.c_void_p(0x1234)
+        column = C.c_void_p(0x1234)
+        assert rust.fs_measure_all(None, C.byref(area), C.byref(row), C.byref(column)) == 1
+        assert not area.value and not row.value and not column.value
+
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_select_shape(None, None, 0.0, 1.0, C.byref(stale)) == 1
+        assert not stale.value
+    finally:
+        rust.fs_image_release(image)
+
+
 @pytest.mark.parametrize("relative", [-1.0, 2.0, float("nan"), float("inf")])
 def test_rust_and_python_reject_out_of_domain_relative_values(rust, relative):
     """Rust and Python reject the same invalid relative values / 両経路で拒否する。"""

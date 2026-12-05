@@ -33,7 +33,12 @@ private:
 };
 
 enum class BufferOwnership {
+    // The caller keeps the buffer alive and unchanged through the consuming
+    // C ABI call. / 呼び出し側が消費する C ABI 呼び出しの終了まで、バッファを
+    // 生存させ、変更しない。
     borrow,
+    // Copy the pixels so the Image owns an immutable backing store.
+    // 画素を複製し、Image が不変の backing storage を所有する。
     copy,
 };
 
@@ -45,7 +50,7 @@ public:
     Image(Image &&other) noexcept
         : data_(other.data_), height_(other.height_), width_(other.width_), count_(other.count_),
           owned_(std::move(other.owned_)) {
-        if (!owned_.empty()) data_ = owned_.data();
+        if (owned_) data_ = owned_->data();
         other.data_ = nullptr;
         other.height_ = other.width_ = 0;
         other.count_ = 0;
@@ -57,7 +62,7 @@ public:
             width_ = other.width_;
             count_ = other.count_;
             owned_ = std::move(other.owned_);
-            if (!owned_.empty()) data_ = owned_.data();
+            if (owned_) data_ = owned_->data();
             other.data_ = nullptr;
             other.height_ = other.width_ = 0;
             other.count_ = 0;
@@ -76,8 +81,8 @@ public:
         image.width_ = width;
         image.count_ = count;
         if (ownership == BufferOwnership::copy) {
-            image.owned_.assign(data, data + image.count_);
-            image.data_ = image.owned_.data();
+            image.owned_ = std::make_shared<const std::vector<double>>(data, data + image.count_);
+            image.data_ = image.owned_->data();
         } else {
             image.data_ = data;
         }
@@ -95,20 +100,34 @@ public:
     }
 #endif
 
+    // The returned view borrows this Image and must not outlive it. A
+    // PipelineInput made from a copied Image retains the copied backing store;
+    // a borrowed Image still requires the caller's original buffer to remain
+    // valid until pipeline.run() or Runtime::call() returns.
+    // 返される view はこの Image を借用し、Image より長く生存させてはならない。
+    // copy の Image から作った PipelineInput は複製済み storage を保持するが、
+    // borrow の Image は pipeline.run() または Runtime::call() の戻りまで元の
+    // バッファを有効に保つ必要がある。
     fs_input_n_t input() const noexcept {
+        return make_input(data_, height_, width_);
+    }
+
+private:
+    friend class PipelineInput;
+
+    static fs_input_n_t make_input(const double *data, int64_t height, int64_t width) noexcept {
         fs_input_n_t value = FS_INPUT_N_INIT;
-        value.image.data = data_;
-        value.image.data_bytes = count_ * sizeof(double);
-        value.image.width = width_;
-        value.image.height = height_;
-        value.image.row_stride_bytes = width_ * static_cast<int64_t>(sizeof(double));
+        value.image.data = data;
+        value.image.data_bytes = static_cast<size_t>(height) * static_cast<size_t>(width) * sizeof(double);
+        value.image.width = width;
+        value.image.height = height;
+        value.image.row_stride_bytes = width * static_cast<int64_t>(sizeof(double));
         value.image.dtype = FS_DTYPE_F64;
         value.image.range_lo = 0.0;
         value.image.range_hi = 1.0;
         return value;
     }
 
-private:
     static size_t checked_element_count(int64_t height, int64_t width) {
         if (height <= 0 || width <= 0) {
             throw std::invalid_argument("Image::from_buffer needs a non-null, non-empty float64 buffer");
@@ -126,7 +145,7 @@ private:
     int64_t height_ = 0;
     int64_t width_ = 0;
     size_t count_ = 0;
-    std::vector<double> owned_;
+    std::shared_ptr<const std::vector<double>> owned_;
 };
 
 inline const char *status_name(fs_status_t status) noexcept {
@@ -271,16 +290,40 @@ struct PipelineEndpoint {
 
 class PipelineInput {
 public:
-    PipelineInput(std::string_view name, const Image &image) : name_(name), value_(image.input()) {
+    // A copied Image's backing storage is shared until the pipeline run ends.
+    // A borrowed Image is only safe while its original pixel buffer remains
+    // alive and unchanged through run(); passing a temporary borrowed Image is
+    // rejected. / copy の Image は backing storage を共有して run() まで保持する。
+    // borrow の Image は元の画素バッファを run() の終了まで生存・不変にし、
+    // 一時的な borrow Image は拒否する。
+    PipelineInput(std::string_view name, const Image &image)
+        : name_(name), borrowed_data_(image.data_), height_(image.height_), width_(image.width_),
+          backing_(image.owned_) {
         if (name.empty()) {
             throw std::invalid_argument("Fullseye Pipeline input needs a non-empty declared name");
+        }
+    }
+    PipelineInput(std::string_view name, Image &&image)
+        : PipelineInput(name, static_cast<const Image &>(image)) {
+        if (!backing_) {
+            throw std::invalid_argument(
+                "Fullseye PipelineInput cannot keep a temporary borrowed Image; keep the Image and its buffer alive until run returns");
         }
     }
 
 private:
     friend class Pipeline;
+
+    fs_input_n_t value() const noexcept {
+        const double *data = backing_ ? backing_->data() : borrowed_data_;
+        return Image::make_input(data, height_, width_);
+    }
+
     std::string name_;
-    fs_input_n_t value_ = FS_INPUT_N_INIT;
+    const double *borrowed_data_ = nullptr;
+    int64_t height_ = 0;
+    int64_t width_ = 0;
+    std::shared_ptr<const std::vector<double>> backing_;
 };
 
 class Pipeline {
@@ -314,7 +357,7 @@ public:
             fs_pipeline_input_n_t input = FS_PIPELINE_INPUT_N_INIT;
             input.name = input_value.name_.data();
             input.name_bytes = input_value.name_.size();
-            input.value = input_value.value_;
+            input.value = input_value.value();
             native.push_back(input);
         }
         fs_result_id_t result = 0u;
