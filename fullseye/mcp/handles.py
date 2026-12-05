@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import math
 import os
+import re
 import tempfile
 from contextlib import contextmanager
 from collections import OrderedDict
@@ -300,15 +301,43 @@ class HandleStore:
         """Return an MCP-safe path label without exposing host roots or home dirs."""
         try:
             real = os.path.realpath(path)
+            real_cmp = os.path.normcase(real)
             for root in self.roots:
-                if real == root:
+                root_cmp = os.path.normcase(root)
+                if real_cmp == root_cmp:
                     return "<root>"
-                if real.startswith(root + os.sep):
+                if real_cmp.startswith(root_cmp.rstrip("\\/") + os.sep):
                     return "<root>/" + os.path.relpath(real, root).replace(os.sep, "/")
         except (ValueError, OSError):
             # ★2026-11-13(報告 10 / S7): path=NUL などの装置名で relpath が ValueError を投げ、-32603 になっていた
             real = str(path)
         return "<outside>/" + (os.path.basename(real.replace("\\", "/").rstrip("/")) or "?")
+
+    def safe_exception_detail(self, exc: BaseException) -> str:
+        """Return exception detail with host paths removed before truncation.
+
+        Keep decoder reasons when safe; if an unknown absolute path remains,
+        fail closed with a fixed marker instead of guessing that it is safe.
+        """
+        text = str(exc)
+        replacements: list[tuple[str, str]] = []
+        for root in self.roots:
+            replacements.extend((form, "<root>") for form in _path_forms(root))
+        home_paths = {
+            os.path.expanduser("~"),
+            os.environ.get("USERPROFILE", ""),
+            os.environ.get("HOME", ""),
+        }
+        for home in home_paths:
+            if home:
+                replacements.extend((form, "<home>") for form in _path_forms(home))
+        # Longest first keeps a configured child root more specific than home.
+        for form, label in sorted(set(replacements), key=lambda row: len(row[0]), reverse=True):
+            text = re.sub(re.escape(form), label, text,
+                          flags=re.IGNORECASE if os.name == "nt" else 0)
+        if _contains_absolute_path(text):
+            text = "details omitted"
+        return "%s: %s" % (type(exc).__name__, text[:200])
 
     def _inside_roots(self, path: str) -> bool:
         try:
@@ -518,7 +547,7 @@ class HandleStore:
                 shape, dtype = _npy_header(real)
             except Exception as exc:                            # noqa: BLE001 - 中身は untrusted
                 raise HandleError("読めない画像: %s(.npy の見出しが読めない: %s)"
-                                  % (self.display_path(real), str(exc)[:200])) from None
+                                  % (self.display_path(real), self.safe_exception_detail(exc))) from None
             if dtype.kind not in "biufc":
                 raise HandleError("読めない画像: %s(数値の配列でない .npy、dtype=%s。復号しない)"
                                   % (self.display_path(real), dtype))
@@ -555,7 +584,8 @@ class HandleStore:
             raise
         except Exception as exc:                                # noqa: BLE001 - 中身は untrusted
             raise HandleError("読めない画像: %s(%s: %s)"
-                              % (self.display_path(real), type(exc).__name__, str(exc)[:200])) from None
+                              % (self.display_path(real),
+                                 *self.safe_exception_detail(exc).split(": ", 1))) from None
         loaded = {"sort": sort, "shape": list(arr.shape), "dtype": str(arr.dtype),
                   "array": True, "bytes": int(arr.nbytes),
                   "provenance": [{"load": self.display_path(real)}], "_value": arr}
@@ -633,3 +663,47 @@ class HandleStore:
         return {"alive": len(self._meta), "evicted": len(self._evicted),
                 "bytes":self._held,"max_bytes":self.max_bytes,
                 "max_items": self.max_items, "roots": self.roots, "thumb_dir": self.thumb_dir}
+
+
+_WINDOWS_ABSOLUTE_PATH = re.compile(
+    r"(?<![A-Za-z0-9_>])(?:[A-Za-z]:[\\/]|\\\\[A-Za-z0-9._~-]+[\\/])[^\s'\"`()\[\]{}<>]+"
+)
+_POSIX_ABSOLUTE_PATH = re.compile(
+    r"(?<![A-Za-z0-9_>])/(?:[A-Za-z0-9._~-]+/)+(?:[A-Za-z0-9._~-]+)?"
+)
+
+
+def _path_forms(path: str) -> set[str]:
+    """Return raw, resolved, slash, and repr-escaped forms of a path."""
+    forms: set[str] = set()
+    candidates = [str(path)]
+    try:
+        candidates.extend((os.path.abspath(path), os.path.realpath(path), os.path.normpath(path)))
+    except (OSError, ValueError, TypeError):
+        pass
+    if os.name == "nt":
+        try:
+            import ctypes
+            for api_name in ("GetLongPathNameW", "GetShortPathNameW"):
+                api = getattr(ctypes.windll.kernel32, api_name)
+                api.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32]
+                api.restype = ctypes.c_uint32
+                for candidate in tuple(candidates):
+                    buffer = ctypes.create_unicode_buffer(32768)
+                    size = api(candidate, buffer, len(buffer))
+                    if 0 < size < len(buffer):
+                        candidates.append(buffer.value)
+        except (AttributeError, OSError, TypeError, ValueError):
+            pass
+    for candidate in candidates:
+        if not candidate:
+            continue
+        forms.update((candidate, candidate.replace("\\", "/"), candidate.replace("/", "\\"),
+                      candidate.replace("\\", "\\\\"), repr(candidate),
+                      repr(candidate)[1:-1] if len(repr(candidate)) >= 2 else repr(candidate)))
+    return {form for form in forms if form}
+
+
+def _contains_absolute_path(text: str) -> bool:
+    """Detect an absolute path left after known roots were redacted."""
+    return bool(_WINDOWS_ABSOLUTE_PATH.search(text) or _POSIX_ABSOLUTE_PATH.search(text))

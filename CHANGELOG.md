@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
+- MCP load failures now redact host paths from decoder details, and primitive inspect values are strict-JSON safe without creating extra handles.
+- MCP response serialization now drops unencodable structured content fail-closed instead of terminating the stdio loop.
 - MCP pipeline now carries canonical sort aliases through execution and output references, rejects oversized JSON before materialization, and rolls back task quota when audit-counter reads fail.
 - MCP diagnostics now fail safely on empty previews and all-nonfinite arrays; score audit preflight preserves existing handles and pipeline summaries avoid stale quota-evicted field handles.
 - MCP の handle と viewer の保存を、書き込み成功前に既存資産を追い出さないトランザクション処理に修正。

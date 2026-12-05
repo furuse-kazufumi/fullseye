@@ -873,7 +873,7 @@ def write_message(stdout, msg: dict, *, framing: str = FRAMING_HEADERS) -> None:
     -32603(内部エラー)に置き換えて書く(値を黙って null にもしない)。"""
     try:
         body = json.dumps(msg, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    except (ValueError, UnicodeEncodeError) as exc:
+    except (TypeError, ValueError, UnicodeEncodeError) as exc:
         _log("write_message", "non-finite value in response refused: %s" % exc)
         # ★2026-11-15(外部レビュー、Codex): この最後の網が allow_nan の既定(True)のままで、id が NaN の要求には
         #   ``"id": NaN`` をまた書いた。id は JSON-RPC の形(文字列・数・null)の時だけ返し、網も厳密に書く。
@@ -977,7 +977,14 @@ def tool_result(text: str, structured: dict | None, *, links: list | None = None
         content.append(lk)
     result: dict = {"content": content, "isError": False}
     if structured is not None:
-        n = len(json.dumps(structured, ensure_ascii=False).encode("utf-8"))
+        try:
+            encoded = json.dumps(structured, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        except (TypeError, ValueError, OverflowError) as exc:
+            content[0]["text"] += "\n\n(structuredContent omitted: JSON encoding failed: %s)" % type(exc).__name__
+            result["_meta"] = {"fullseye": {"structured_dropped": True,
+                                             "reason": "json_encoding_failed"}}
+            return result
+        n = len(encoded)
         if n <= max_structured_bytes:
             result["structuredContent"] = structured
         else:
@@ -2262,6 +2269,103 @@ def _pipeline_json_value(value, store: HandleStore, *, sort: str, provenance: li
     return normalized if len(encoded) <= max_bytes else None
 
 
+class _InspectValueIssue(Exception):
+    """Internal fail-soft marker for values that cannot be JSON-shaped."""
+
+
+def _estimate_inspect_json_bytes(value, limit: int, active: set[int] | None = None) -> int:
+    """Bound the JSON size before materializing nested ndarray values."""
+    if limit < 0:
+        return limit + 1
+    active = set() if active is None else active
+    if isinstance(value, np.ndarray):
+        if value.dtype.kind == "O":
+            if value.size > limit:
+                return limit + 1
+            return 2 + sum(_estimate_inspect_json_bytes(x, limit, active) + 1 for x in value.flat)
+        return 32 + int(value.size) * max(8, int(value.dtype.itemsize) + 2)
+    if isinstance(value, np.generic):
+        return _estimate_inspect_json_bytes(value.item(), limit, active)
+    if value is None or isinstance(value, (bool, int, float, complex)):
+        return 32
+    if isinstance(value, str):
+        return len(value.encode("utf-8", "replace")) + 2
+    if isinstance(value, (dict, list, tuple)):
+        oid = id(value)
+        if oid in active:
+            return limit + 1
+        active.add(oid)
+        try:
+            if isinstance(value, dict):
+                return 2 + sum(len(str(k).encode("utf-8", "replace")) +
+                               _estimate_inspect_json_bytes(v, limit, active) + 4
+                               for k, v in value.items())
+            return 2 + sum(_estimate_inspect_json_bytes(v, limit, active) + 1 for v in value)
+        finally:
+            active.remove(oid)
+    return 0
+
+
+def _inspect_json_value(value, max_bytes: int):
+    """Convert primitive values to strict JSON without allocating oversized lists."""
+    estimated = _estimate_inspect_json_bytes(value, max_bytes)
+    if estimated > max_bytes:
+        return None, [], "value exceeds the structuredContent limit", estimated
+    non_finite: list[str] = []
+    active: set[int] = set()
+
+    def convert(item, path: str):
+        if isinstance(item, np.ndarray):
+            try:
+                item = item.tolist()
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise _InspectValueIssue("array conversion failed (%s)" % type(exc).__name__) from None
+        if isinstance(item, np.generic):
+            item = item.item()
+        if item is None or isinstance(item, (bool, str, int)):
+            return item
+        if isinstance(item, float):
+            if not math.isfinite(item):
+                non_finite.append(path)
+                return None
+            return item
+        if isinstance(item, complex):
+            return {"re": convert(float(item.real), path + ".re"),
+                    "im": convert(float(item.imag), path + ".im")}
+        if isinstance(item, dict):
+            oid = id(item)
+            if oid in active:
+                raise _InspectValueIssue("value is cyclic")
+            active.add(oid)
+            try:
+                return {str(key): convert(sub, "%s.%s" % (path, key))
+                        for key, sub in item.items()}
+            finally:
+                active.remove(oid)
+        if isinstance(item, (list, tuple)):
+            oid = id(item)
+            if oid in active:
+                raise _InspectValueIssue("value is cyclic")
+            active.add(oid)
+            try:
+                return [convert(sub, "%s[%d]" % (path, index))
+                        for index, sub in enumerate(item)]
+            finally:
+                active.remove(oid)
+        raise _InspectValueIssue("unsupported value type %s" % type(item).__name__)
+
+    try:
+        normalized = convert(value, "value")
+        encoded = json.dumps(normalized, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except _InspectValueIssue as exc:
+        return None, non_finite, str(exc), estimated
+    except (TypeError, ValueError, OverflowError) as exc:
+        return None, non_finite, "JSON conversion failed (%s)" % type(exc).__name__, estimated
+    if len(encoded) > max_bytes:
+        return None, non_finite, "value exceeds the structuredContent limit", len(encoded)
+    return normalized, non_finite, None, len(encoded)
+
+
 def _apply_isolated(a: dict, edge: dict, cat: Catalog, store: HandleStore, *,
                     max_structured_bytes: int | None = None) -> dict:
     """台帳 op(隔離して走る物)の fullseye_apply: 1 段の fullseye_pipeline と同じ経路・同じ検査で走らせる。"""
@@ -2904,10 +3008,21 @@ def _inspect(a: dict, store: HandleStore, *,
     max_structured_bytes = _response_budget(max_structured_bytes)
     meta, arr = store.get(a["handle"])
     if not isinstance(arr, np.ndarray):
-        structured={**meta,"value":arr}
-        return tool_result("%s sort=%s value=%s"%(meta["handle"],meta["sort"],
-                           json.dumps(arr,ensure_ascii=False,default=repr)[:2000]),structured,
-                           max_structured_bytes=max_structured_bytes)
+        normalized, non_finite, issue, measured = _inspect_json_value(arr, max_structured_bytes)
+        text = "%s sort=%s value=%s" % (meta["handle"], meta["sort"],
+                                         json.dumps(arr, ensure_ascii=False, default=repr)[:2000])
+        if issue is not None:
+            text += "\nvalue omitted from structuredContent: %s" % issue
+            result = tool_result(text, dict(meta), max_structured_bytes=max_structured_bytes)
+            result.pop("structuredContent", None)
+            result.setdefault("_meta", {}).setdefault("fullseye", {}).update(
+                {"structured_dropped": True, "reason": issue,
+                 "bytes": measured, "limit": max_structured_bytes})
+            return result
+        structured = {**meta, "value": normalized}
+        if non_finite:
+            structured["non_finite"] = non_finite
+        return tool_result(text, structured, max_structured_bytes=max_structured_bytes)
     last_op = next((p["apply"] for p in reversed(meta["provenance"]) if "apply" in p), None)
     st, vd = _describe(meta, arr, op_name=last_op)
     import ops
