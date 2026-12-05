@@ -30,6 +30,7 @@ point-to-point ICP(``match3d.icp_point2point_3d``, Kabsch/SVD)は各対応を等
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = ["estimate_covariances", "gicp"]
 
@@ -98,7 +99,8 @@ def estimate_covariances(points, k: int = 20, epsilon: float = 1e-3) -> np.ndarr
     if not (0.0 < float(epsilon) < 1.0):
         raise ValueError("epsilon must be in the range (0,1)")
 
-    kk = int(min(max(4, k), N))
+    k = require_int_param(k, "k", "estimate_covariances", minimum=1)
+    kk = min(max(4, k), N)
     _, idx = cKDTree(P).query(P, k=kk)
     if kk == 1:                                    # 退避(実際上 kk>=4)
         idx = idx.reshape(N, 1)
@@ -198,6 +200,8 @@ def gicp(source, target, max_iter: int = 30, k: int = 20, epsilon: float = 1e-3,
     scale = max(scale, 1e-12)
 
     # 共分散は各フレームで一度だけ推定(source は source 系、target は target 系)
+    max_iter = require_int_param(max_iter, "max_iter", "gicp", minimum=1)
+    k = require_int_param(k, "k", "gicp", minimum=1)
     cov_s = estimate_covariances(S, k=k, epsilon=epsilon)   # (N,3,3)
     cov_t = estimate_covariances(Q, k=k, epsilon=epsilon)   # (M,3,3)
     tree = cKDTree(Q)
@@ -210,7 +214,7 @@ def gicp(source, target, max_iter: int = 30, k: int = 20, epsilon: float = 1e-3,
 
     n_iter = 0
     rmse = float("inf")
-    for it in range(int(max_iter)):
+    for it in range(max_iter):
         n_iter = it + 1
         p = _move(S, R, t)                                  # 変換後 source (N,3)
         _, idx = tree.query(p, k=1)                         # 最近傍対応

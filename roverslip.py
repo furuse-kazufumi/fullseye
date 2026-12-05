@@ -68,6 +68,7 @@ import math
 from statistics import NormalDist
 
 import numpy as np
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "SOILS",
@@ -622,7 +623,8 @@ def slip_quantile_fit(slopes, slips, quantiles=None, n_knots: int = 6, smooth: f
         raise ValueError("slip_quantile_fit: 0 < level < 1")
     xc = yc = None
     if cal > 0:
-        perm = np.random.default_rng(int(seed)).permutation(x.size)
+        seed = require_int_param(seed, "seed", "slip_quantile_fit")
+        perm = np.random.default_rng(seed).permutation(x.size)
         nc = int(round(cal * x.size))
         if nc < 5 or x.size - nc < 5:
             raise ValueError("slip_quantile_fit: 較正用と当てはめ用にそれぞれ 5 点以上要る")
@@ -631,20 +633,22 @@ def slip_quantile_fit(slopes, slips, quantiles=None, n_knots: int = 6, smooth: f
         lo_q, hi_q = round((1 - lv) / 2, 6), round((1 + lv) / 2, 6)
         if not (np.any(np.isclose(q, lo_q)) and np.any(np.isclose(q, hi_q))):
             raise ValueError("slip_quantile_fit: 較正する帯の端 %.3f・%.3f が quantiles に無い" % (lo_q, hi_q))
-    nk = int(n_knots)
-    if nk < 2 or nk > x.size // 2:
+    nk = require_int_param(n_knots, "n_knots", "slip_quantile_fit", minimum=2)
+    if nk > x.size // 2:
         raise ValueError("slip_quantile_fit: 2 ≤ n_knots ≤ データ数 / 2")
     knots = np.unique(np.quantile(x, np.linspace(0, 1, nk)))
     if knots.size < 2:
         raise ValueError("slip_quantile_fit: 角がすべて同じ")
     B = _hat_basis(x, knots)
     D = np.diff(np.eye(knots.size), 2, axis=0) if knots.size >= 3 else np.zeros((0, knots.size))
-    lam = float(smooth) * x.size
+    smooth = require_positive_finite(smooth, "smooth", "slip_quantile_fit", allow_zero=True)
+    iters = require_int_param(iters, "iters", "slip_quantile_fit", minimum=1)
+    lam = smooth * x.size
     coef = np.zeros((q.size, knots.size))
     eps = 1e-6 * (float(np.ptp(y)) or 1.0)
     for qi, tau in enumerate(q):
         beta = np.linalg.lstsq(B, y, rcond=None)[0]
-        for _ in range(int(iters)):
+        for _ in range(iters):
             res = y - B @ beta
             w = np.where(res >= 0, tau, 1.0 - tau) / np.maximum(np.abs(res), eps)
             A = B.T @ (w[:, None] * B) + lam * D.T @ D

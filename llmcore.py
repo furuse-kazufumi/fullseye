@@ -37,6 +37,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from backend_safe import require_finite
 
 __all__ = [
     "rms_norm", "rope_rotate",
@@ -58,6 +59,9 @@ ROPE_BASE = 10000.0
 # 入口の検査 —— どの例外も op 名を名乗る                                         #
 # --------------------------------------------------------------------------- #
 def _tokens(x: Any, op: str, name: str, width: int | None = None) -> np.ndarray:
+    if np.iscomplexobj(x):
+        raise ValueError("%s: %s must be real-valued" % (op, name))
+    require_finite(x, "%s: %s" % (op, name))
     a = np.asarray(x, dtype=np.float64)
     if a.ndim != 2 or a.size == 0:
         raise ValueError("%s: %s must be a non-empty 2-D token array (T, d), got shape %r"
@@ -75,6 +79,9 @@ def _tokens(x: Any, op: str, name: str, width: int | None = None) -> np.ndarray:
 
 
 def _square(x: Any, op: str, name: str) -> np.ndarray:
+    if np.iscomplexobj(x):
+        raise ValueError("%s: %s must be real-valued" % (op, name))
+    require_finite(x, "%s: %s" % (op, name))
     a = np.asarray(x, dtype=np.float64)
     if a.ndim != 2 or a.shape[0] != a.shape[1] or a.size == 0:
         raise ValueError("%s: %s must be a non-empty square (T, T) attention matrix, got shape %r"

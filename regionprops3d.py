@@ -31,6 +31,7 @@ honest な制約(離散化に由来):
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_positive_finite
 
 try:
     from scipy.ndimage import label as _label
@@ -286,14 +287,14 @@ def largest_component(vol, connectivity: int = 26) -> np.ndarray:
     return labels == winner
 
 
-def filter_by_volume(vol, min_voxels: int, connectivity: int = 26) -> np.ndarray:
+def filter_by_volume(vol, min_voxels: float, connectivity: int = 26) -> np.ndarray:
     """min_voxels 未満の連結成分を除去した bool マスクを返す。
 
     Parameters
     ----------
     vol : array_like
         bool または 0/1 の 3D 配列。
-    min_voxels : int
+    min_voxels : float
         この閾値「未満」(< min_voxels)の成分を落とす。閾値 "以上" は残す。
     connectivity : int
         6 / 18 / 26。
@@ -304,7 +305,7 @@ def filter_by_volume(vol, min_voxels: int, connectivity: int = 26) -> np.ndarray
         条件を満たす成分のみ True。前景無しや全成分除去なら全 False。
 
     補足:
-    - ``min_voxels`` は ``int()`` で丸めてから比較する。1 以下ならすべての成分が残る。
+    - ``min_voxels`` は有限の実数として比較する。1 以下ならすべての成分が残る。
     - 内部で ``label_components`` → ``bincount`` → ``counts >= min_voxels`` のラベルを残す。ラベルの再番号付けは行わず bool マスクだけ返すので、番号が要るなら結果をもう一度 ``label_components`` に通す。
     - 入力は 0 以外を前景として bool 化する(NaN も前景)。軸順 (z, y, x)。
     - Raises ``ValueError``: 3 次元でない入力、``connectivity`` が 6/18/26 以外。
@@ -312,6 +313,9 @@ def filter_by_volume(vol, min_voxels: int, connectivity: int = 26) -> np.ndarray
 
     空の入力(``vol`` が 0 要素)は ValueError。
     """
+    min_voxels = require_positive_finite(
+        min_voxels, "min_voxels", "filter_by_volume", allow_zero=True
+    )
     if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("filter_by_volume: vol is empty — pass at least one element")
     arr = _as_binary_3d(vol)
@@ -321,7 +325,7 @@ def filter_by_volume(vol, min_voxels: int, connectivity: int = 26) -> np.ndarray
     counts = np.bincount(labels.ravel(), minlength=n + 1)
     # 残すラベル(閾値以上)。背景 0 は常に除外。
     keep = np.zeros(n + 1, dtype=bool)
-    keep_labels = np.where(counts >= int(min_voxels))[0]
+    keep_labels = np.where(counts >= min_voxels)[0]
     keep[keep_labels] = True
     keep[0] = False
     return keep[labels]

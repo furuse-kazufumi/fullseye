@@ -1,5 +1,6 @@
 """FPFH 記述子 + RANSAC 剛体登録(Rusu 2009)(workflow 並行探索・実測検証済、初期推定なしの大回転+部分重なり登録)。"""
 import numpy as np
+from backend_safe import require_finite, require_positive_finite
 
 # torch は optional(gpu/threed extra)かつ import が重い(~700 ms)ため遅延。
 # torch_lazy が初回属性アクセスで実 torch を読み、不在なら同じ ImportError を出す。
@@ -256,6 +257,10 @@ def register_fpfh(src, dst, src_normals=None, dst_normals=None,
     """
     from scipy.spatial import cKDTree
     rng = np.random.default_rng(seed)
+    if np.iscomplexobj(src) or np.iscomplexobj(dst):
+        raise ValueError("register_fpfh: src/dst must be real-valued")
+    require_finite(src, "register_fpfh: src")
+    require_finite(dst, "register_fpfh: dst")
     try:
         Ps = np.asarray(src, np.float64)
         Pd = np.asarray(dst, np.float64)
@@ -327,6 +332,8 @@ def register_fpfh(src, dst, src_normals=None, dst_normals=None,
     A = Ps[src_idx]; B = Pd[dst_idx]
     if inlier_thr is None:
         inlier_thr = 3.0 * res
+    else:
+        inlier_thr = require_positive_finite(inlier_thr, "inlier_thr", "register_fpfh")
 
     dst_tree = cKDTree(Pd)                                          # 全点フィットネス用
     ver = Ps[rng.choice(len(Ps), min(300, len(Ps)), replace=False)]

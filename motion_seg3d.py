@@ -29,6 +29,7 @@ Kabsch, Acta Cryst. 1976(閉形式剛体);Torr & Zisserman の multi-model fitti
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param
 
 from registration import kabsch, apply_transform
 
@@ -158,10 +159,10 @@ def segment_rigid_motions(pts0, pts1, thresh, max_bodies: int = 5,
     thresh = float(thresh)
     if not np.isfinite(thresh) or thresh <= 0.0:
         raise ValueError("thresh must be a positive, finite scale-relative distance")
-    if int(max_bodies) < 1:
-        raise ValueError("max_bodies must be >= 1")
-    if int(k_sample) < 3:
-        raise ValueError("k_sample must be >= 3 (Kabsch needs 3 points to fix a rotation)")
+    max_bodies = require_int_param(max_bodies, "max_bodies", "segment_rigid_motions", minimum=1)
+    n_iter = require_int_param(n_iter, "n_iter", "segment_rigid_motions", minimum=1)
+    k_sample = require_int_param(k_sample, "k_sample", "segment_rigid_motions", minimum=3)
+    seed = require_int_param(seed, "seed", "segment_rigid_motions", minimum=0)
 
     n = P0.shape[0]
     if n == 0:
@@ -181,10 +182,10 @@ def segment_rigid_motions(pts0, pts1, thresh, max_bodies: int = 5,
 
     labels = np.full(n, -1, dtype=np.intp)
     motions: list = []
-    rng = np.random.default_rng(int(seed))
+    rng = np.random.default_rng(seed)
     remaining = np.arange(n, dtype=np.intp)    # 未割当グローバル index
 
-    for _ in range(int(max_bodies)):
+    for _ in range(max_bodies):
         m = remaining.shape[0]
         if m < min_inliers:                    # 残りで 1 剛体を作れない -> 終了
             break
@@ -196,7 +197,7 @@ def segment_rigid_motions(pts0, pts1, thresh, max_bodies: int = 5,
 
         best_count = min_inliers - 1           # >= min_inliers を要求
         best_inl = None
-        for _ in range(int(n_iter)):
+        for _ in range(n_iter):
             s = int(rng.integers(m))
             _, nn = tree.query(rem_pts[s], k=ks)
             samp = np.atleast_1d(np.asarray(nn, np.intp)).reshape(-1)

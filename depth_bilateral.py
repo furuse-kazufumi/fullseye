@@ -30,6 +30,7 @@ from __future__ import annotations
 import numpy as np
 
 import accel_seam
+from backend_safe import require_int_param
 
 __all__ = ["bilateral_filter_depth", "joint_bilateral", "fill_holes"]
 
@@ -86,9 +87,7 @@ def _bilateral_core(
 
     radius = max(int(np.ceil(float(truncate) * spatial_sigma)), 1)
     if chunk is not None:
-        chunk = int(chunk)
-        if chunk < 1:
-            raise ValueError("chunk must be >= 1")
+        chunk = require_int_param(chunk, "chunk", "bilateral_filter_depth", minimum=1)
         if H > chunk:
             # Reflect once at the true image boundary.  Each subproblem includes
             # a full halo, so its own padding is never observed by the crop.

@@ -62,6 +62,7 @@ import math
 import numpy as np
 from scipy import ndimage
 from scipy.spatial import cKDTree
+from backend_safe import require_finite, require_int_param, require_positive_finite
 
 import tacslip as _S
 
@@ -90,9 +91,15 @@ def punch_pressure(X, Y, a: float, P: float = 0.0, M1=(0.0, 0.0), pitch: float |
     ``pitch`` を渡すと画素を sub×sub の副標本で平均する(縁の 1/√ 特異点の格子誤差を減らす。4×4 で Σ p h² が P と 0.6 %、実測)。
     **Raises** ValueError: a ≤ 0、P < 0、X と Y の形が違う、|M1| > Pa/3(接触が離れる: 線形の式が成り立たない、fail-closed)。"""
     X = np.asarray(X, np.float64); Y = np.asarray(Y, np.float64)
-    a, P = float(a), float(P)
+    a = require_positive_finite(a, "a", "punch_pressure")
+    P = require_positive_finite(P, "P", "punch_pressure", allow_zero=True)
+    M1 = np.asarray(M1, dtype=np.float64)
+    if M1.shape != (2,):
+        raise ValueError("punch_pressure: M1 must be a finite length-2 vector")
+    require_finite(M1, "punch_pressure.M1")
     mx, my = float(M1[0]), float(M1[1])
-    if X.shape != Y.shape or not (a > 0.0) or P < 0.0:
+    sub = require_int_param(sub, "sub", "punch_pressure", minimum=1)
+    if X.shape != Y.shape:
         raise ValueError("punch_pressure: X, Y same shape, a > 0, P >= 0")
     if math.hypot(mx, my) > P * a / 3.0 + 1e-15:
         raise ValueError("punch_pressure: |M1| = %.3e exceeds P a / 3 = %.3e (contact would lift off)" % (math.hypot(mx, my), P * a / 3.0))
@@ -104,7 +111,7 @@ def punch_pressure(X, Y, a: float, P: float = 0.0, M1=(0.0, 0.0), pitch: float |
         val = (P / (2.0 * math.pi * a) + 3.0 * (mx * x + my * y) / (2.0 * math.pi * a ** 3)) / root
         return np.where(inside, val, 0.0)
 
-    if pitch is None or int(sub) <= 1:
+    if pitch is None or sub <= 1:
         return _p(X, Y)
     sx, sy = _subgrid(sub)
     out = np.zeros_like(X)

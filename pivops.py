@@ -68,6 +68,7 @@ PIV は「それらしいベクトル図」が必ず出ます。目視は検証�
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 
 import accel_seam
 
@@ -924,9 +925,11 @@ def piv_error_stats(flow, truth, trim=1):
         ``n_valid`` / ``n_total``。
     """
     f, t = _flow(flow), _flow(truth, "truth")
+    require_finite(f, "piv_error_stats: flow")
+    require_finite(t, "piv_error_stats: truth")
     if f.shape != t.shape:
         raise ValueError(f"flow and truth must have the same shape, got {f.shape} and {t.shape}")
-    k = int(trim)
+    k = require_int_param(trim, "trim", "piv_error_stats", minimum=0)
     if k < 0:
         raise ValueError(f"trim must be >= 0, got {trim}")
     if k:
@@ -1136,9 +1139,11 @@ def piv_line_integral_convolution(flow, length=12, upsample=4, seed=0):
         ``(h * upsample, w * upsample)`` float64、値域 [0, 1]。
     """
     f = _flow(flow)
+    require_finite(f, "piv_line_integral_convolution: flow")
     _needs_a_grid(f, "piv_line_integral_convolution")
-    L = int(length)
-    up = int(upsample)
+    L = require_int_param(length, "length", "piv_line_integral_convolution", minimum=1)
+    up = require_int_param(upsample, "upsample", "piv_line_integral_convolution", minimum=1)
+    seed = require_int_param(seed, "seed", "piv_line_integral_convolution", minimum=0)
     if L < 1:
         raise ValueError(f"length must be >= 1, got {length}")
     if up < 1:
@@ -1152,7 +1157,7 @@ def piv_line_integral_convolution(flow, length=12, upsample=4, seed=0):
     ok = mag > _EPS
     uy = np.where(ok, fy / np.where(ok, mag, 1.0), 0.0)
     ux = np.where(ok, fx / np.where(ok, mag, 1.0), 0.0)
-    rng = np.random.default_rng(int(seed))
+    rng = np.random.default_rng(seed)
     noise = rng.random((h, w))
     gy, gx = np.mgrid[0:h, 0:w].astype(np.float64)
     acc = np.array(noise, copy=True)
@@ -1789,10 +1794,11 @@ def piv_quiver(flow, spacing=None, scale=None, upsample=8, background=None,
     if not np.all(np.isfinite(f)):
         raise ValueError("piv_quiver: flow holds non-finite values; replace outliers first")
     H, W = f.shape[1:]
-    up = int(upsample)
+    up = require_int_param(upsample, "upsample", "piv_quiver", minimum=2)
     if up < 2:
         raise ValueError(f"upsample must be >= 2 (an arrowhead needs pixels), got {upsample}")
-    sp = max(1, int(round(max(H, W) / 20.0))) if spacing is None else int(spacing)
+    sp = (max(1, int(round(max(H, W) / 20.0))) if spacing is None
+          else require_int_param(spacing, "spacing", "piv_quiver", minimum=1))
     if sp < 1:
         raise ValueError(f"spacing must be >= 1, got {spacing}")
     half = 0.5 * _positive(width, "width")
@@ -1827,7 +1833,7 @@ def piv_streamline_image(flow, upsample=8, background=None, color=_INK, width=1.
         ``(h*upsample, w*upsample, 3)`` float64、値域 [0, 1]。
     """
     f = _flow(flow)
-    up = int(upsample)
+    up = require_int_param(upsample, "upsample", "piv_streamline_image", minimum=2)
     if up < 2:
         raise ValueError(f"upsample must be >= 2, got {upsample}")
     half = 0.5 * _positive(width, "width")

@@ -56,6 +56,7 @@ from statistics import NormalDist
 import numpy as np
 
 from metriccontract import Attempt, MetricContractError
+from backend_safe import require_int_param
 
 __all__ = ["iterate_fixed_point", "conv_observed_order", "conv_gci", "mc_sequential_mean"]
 
@@ -616,13 +617,12 @@ def mc_sequential_mean(sampler="pi", tol=0.01, rel_tol=0.0, confidence=0.95, bat
     if not (math.isfinite(tol) and tol >= 0 and math.isfinite(rel_tol) and rel_tol >= 0 and (tol > 0 or rel_tol > 0)):
         raise ValueError("%s: tol and rel_tol must be finite, >= 0 and not both 0" % op)
     z = _z(confidence, op)
-    try:
-        batch, max_samples, seed = int(batch), int(max_samples), int(seed)
-    except (TypeError, ValueError):
-        raise ValueError("%s: batch, max_samples and seed must be integers" % op) from None
+    batch = require_int_param(batch, "batch", op, minimum=2)
+    max_samples = require_int_param(max_samples, "max_samples", op, minimum=2)
+    seed = require_int_param(seed, "seed", op)
     if batch < 2 or not 2 <= max_samples <= MAX_SAMPLES_CAP:
         raise ValueError("%s: need batch >= 2 and 2 <= max_samples <= %d" % (op, MAX_SAMPLES_CAP))
-    history_stride = int(history_stride)
+    history_stride = require_int_param(history_stride, "history_stride", op, minimum=0)
     if history_stride < 0:
         raise ValueError("history_stride must be >= 0")
     n_min = 2 * batch

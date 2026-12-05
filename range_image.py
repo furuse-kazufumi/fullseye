@@ -9,6 +9,7 @@ bearing-angle 画像・遮蔽エッジも range image 特有の古典特徴。�
 使い、視点向きに符号を確定する。Physical AI のナビ/把持で depth→法線→接触判定に直結。
 """
 import numpy as np
+from backend_safe import require_positive_finite
 
 
 def depth_to_organized_points(depth, fx=None, fy=None, cx=None, cy=None):
@@ -129,6 +130,7 @@ def occlusion_edges(depth, rel_thresh=0.05):
     """
     if (len(depth) if isinstance(depth, (list, tuple)) else np.asarray(depth).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("occlusion_edges: depth is empty — pass at least one element")
+    rel_thresh = require_positive_finite(rel_thresh, "rel_thresh", "occlusion_edges", allow_zero=True)
     d = np.asarray(depth, float)
     if d.ndim != 2:
         raise ValueError(f"occlusion_edges expects a 2D depth image, got shape {d.shape}")

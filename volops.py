@@ -96,7 +96,7 @@ import numpy as np
 from scipy import ndimage
 
 import arrayguard as _arrayguard
-from backend_safe import require_int_param
+from backend_safe import require_finite, require_int_param, require_positive_finite
 
 __all__ = [
     "vol_frangi", "vol_sato", "vol_hessian_blobness",
@@ -143,6 +143,13 @@ def _require_volume(vol, name: str = "vol", check_finite: bool = True, *,
     whole downstream result silently."""
     if cap is None:
         cap = MAX_VOXELS
+    if np.iscomplexobj(vol):
+        raise ValueError("%s must be real-valued" % name)
+    if check_finite:
+        try:
+            require_finite(vol, name)
+        except ValueError as exc:
+            raise ValueError("%s contains non-finite values" % name) from exc
     raw_shape = _arrayguard.precheck_shape_and_elements(
         vol, name, "%s (volops.%s)" % (op, cap_name), cap, expected_ndim=3,
         advice=_arrayguard.VOLUME_CAP_ADVICE)
@@ -340,8 +347,12 @@ def vol_frangi(vol, scales=(1, 2, 3), alpha=0.5, beta=0.5, c=None,
     v = _require_volume(vol, cap=MAX_EIGEN_VOXELS, op="vol_frangi",
                         cap_name="MAX_EIGEN_VOXELS")
     _check_voxels(v, MAX_EIGEN_VOXELS, "vol_frangi", "MAX_EIGEN_VOXELS")
-    a2 = 2.0 * float(alpha) ** 2
-    b2 = 2.0 * float(beta) ** 2
+    alpha = require_positive_finite(alpha, "alpha", "vol_frangi")
+    beta = require_positive_finite(beta, "beta", "vol_frangi")
+    if c is not None:
+        c = require_positive_finite(c, "c", "vol_frangi")
+    a2 = 2.0 * alpha ** 2
+    b2 = 2.0 * beta ** 2
     tol = _structure_floor(v)
     out = np.zeros_like(v)
     smax = 0.0
@@ -351,7 +362,7 @@ def vol_frangi(vol, scales=(1, 2, 3), alpha=0.5, beta=0.5, c=None,
         al2, al3 = np.abs(l2), np.abs(l3)
         S = np.sqrt(l1 * l1 + l2 * l2 + l3 * l3)
         smax = max(smax, float(S.max()))
-        cc = 0.5 * float(S.max()) if c is None else float(c)
+        cc = 0.5 * float(S.max()) if c is None else c
         if cc <= 0.0:
             cc = 1.0
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -734,6 +745,7 @@ def vol_local_maxima(vol, min_distance, threshold=None):
     mn = ndimage.minimum_filter(v, size=size, mode="nearest")
     peaks = (v == mx) & (mx > mn)
     if threshold is not None:
+        require_finite(threshold, "vol_local_maxima: threshold")
         peaks &= v >= float(threshold)
     return np.argwhere(peaks).astype(np.int64)
 
@@ -1413,19 +1425,22 @@ def vol_orientation_coherence(vol, sigma=1.0, rho=3.0):
 
     Returns a ``(D, H, W)`` float64 volume in ``[0, 1]``.
     """
-    x = np.asarray(vol, dtype=np.float64)
-    if x.ndim != 3:
+    raw = np.asarray(vol)
+    if raw.ndim != 3:
         raise ValueError("vol_orientation_coherence expects a (D, H, W) volume, "
-                         "got shape %r" % (x.shape,))
+                         "got shape %r" % (raw.shape,))
+    x = _require_volume(vol, op="vol_orientation_coherence")
     _check_voxels(x, MAX_VOXELS, "vol_orientation_coherence", "MAX_VOXELS")
-    g = ndimage.gaussian_filter(x, float(sigma))
+    sigma = require_positive_finite(sigma, "sigma", "vol_orientation_coherence")
+    rho = require_positive_finite(rho, "rho", "vol_orientation_coherence")
+    g = ndimage.gaussian_filter(x, sigma)
     gz, gy, gx = np.gradient(g)
     comp = {}
     for na, a_ in (("z", gz), ("y", gy), ("x", gx)):
         for nb, b_ in (("z", gz), ("y", gy), ("x", gx)):
             if na + nb in comp or nb + na in comp:
                 continue
-            comp[na + nb] = ndimage.gaussian_filter(a_ * b_, float(rho))
+            comp[na + nb] = ndimage.gaussian_filter(a_ * b_, rho)
     j = np.empty(x.shape + (3, 3), dtype=np.float64)
     idx = {"z": 0, "y": 1, "x": 2}
     for key, val in comp.items():

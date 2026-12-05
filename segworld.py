@@ -43,6 +43,7 @@ import math
 from typing import Dict, List, Sequence, Tuple
 
 import numpy as np
+from backend_safe import require_int_param
 from scipy import ndimage as ndi
 
 __all__ = [
@@ -71,10 +72,7 @@ def _size(size, op: str) -> Tuple[int, int]:
 
 
 def _count(n, name: str, op: str, lo: int = 1, hi: int = MAX_OBJECTS) -> int:
-    try:
-        k = int(n)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be an integer (got %r)" % (op, name, n)) from None
+    k = require_int_param(n, name, op, minimum=lo)
     if not (lo <= k <= hi):
         raise ValueError("%s: %s must be in [%d, %d] (got %d)" % (op, name, lo, hi, k))
     return k
@@ -97,11 +95,9 @@ def _unit(v, name: str, op: str, lo: float = 0.0, hi: float = 1.0, closed_hi: bo
     return x
 
 
-def _rng(seed) -> np.random.Generator:
-    try:
-        return np.random.default_rng(int(seed))
-    except (TypeError, ValueError):
-        raise ValueError("seed must be an integer (got %r)" % (seed,)) from None
+def _rng(seed, op: str = "segworld") -> np.random.Generator:
+    seed_i = require_int_param(seed, "seed", op, minimum=0)
+    return np.random.default_rng(seed_i)
 
 
 def _grid(h: int, w: int) -> Tuple[np.ndarray, np.ndarray]:
@@ -144,7 +140,7 @@ def world_blobs_touching(n: int = 10, overlap: float = 0.2, seed: int = 0, *, si
     nz = _unit(noise, "noise", op, 0.0, 0.5)
     if n * h * w > MAX_WORLD_PIXELS * 4:
         raise ValueError("%s: n x pixels too large" % op)
-    rng = _rng(seed)
+    rng = _rng(seed, op)
     m = r + 2.0
     d_pair = 2.0 * r * (1.0 - ov)
     sep = 2.0 * r + 2.0
@@ -286,7 +282,7 @@ def world_grains_voronoi(n: int = 36, seed: int = 0, *, size=(192, 192), jitter:
     nz = _unit(noise, "noise", op, 0.0, 0.5)
     if n * h * w > MAX_WORLD_PIXELS * 4:
         raise ValueError("%s: n x pixels too large" % op)
-    rng = _rng(seed)
+    rng = _rng(seed, op)
     g = int(math.ceil(math.sqrt(n)))
     sy, sx = h / g, w / g
     cells = rng.choice(g * g, n, replace=False)
@@ -331,7 +327,7 @@ def world_parts_with_shadow(seed: int = 0, *, size=(200, 260), n_parts: int = 3,
     if sl < 0:
         raise ValueError("%s: shadow_length must be >= 0 (got %r)" % (op, shadow_length))
     nz = _unit(noise, "noise", op, 0.0, 0.5)
-    rng = _rng(seed)
+    rng = _rng(seed, op)
     L = np.array([math.sin(ang), math.cos(ang)])                   # (y, x) 光の進む向き
     off = np.round(sl * L).astype(np.int64)
     parts: List[dict] = []
@@ -404,7 +400,7 @@ def world_texture_regions(seed: int = 0, *, size=(192, 192), n_regions: int = 3,
     nz = _unit(noise, "noise", op, 0.0, 0.1, closed_hi=True)
     if nz <= 0:
         raise ValueError("%s: noise must be > 0 (the first two textures are noise)" % op)
-    rng = _rng(seed)
+    rng = _rng(seed, op)
     yy, xx = _grid(h, w)
     S = np.empty((0, 2))
     tries = 0
@@ -460,7 +456,7 @@ def world_gradient_illumination(seed: int = 0, *, size=(160, 220), n_objects: in
         raise ValueError("%s: need i0 > 0, gradient >= 0 and i0 + g_x + g_y <= 1 (got %r, %r)" % (op, i0, gradient))
     rf = _unit(reflectance, "reflectance", op, 0.0, 1.0, closed_hi=False)
     nz = _unit(noise, "noise", op, 0.0, 0.5)
-    rng = _rng(seed)
+    rng = _rng(seed, op)
     yy, xx = _grid(h, w)
     illum = i_0 + gx * xx / (w - 1) + gy * yy / (h - 1)
     labels = np.zeros((h, w), np.int64)
@@ -533,11 +529,15 @@ def world_thin_structures(seed: int = 0, *, size=(200, 200), n: int = 6, widths:
     op = "world_thin_structures"
     h, w = _size(size, op)
     n = _count(n, "n", op, 1, 60)
-    ws = [_finite(v, "widths", op) for v in widths]
+    try:
+        width_values = list(widths)
+    except TypeError:
+        raise ValueError("%s: widths must be a finite sequence (got %r)" % (op, widths)) from None
+    ws = [_finite(v, "widths", op) for v in width_values]
     if not ws or min(ws) < 0.5 or max(ws) > 8.0:
         raise ValueError("%s: widths must be non-empty with values in [0.5, 8] (got %r)" % (op, widths))
     nz = _unit(noise, "noise", op, 0.0, 0.5)
-    rng = _rng(seed)
+    rng = _rng(seed, op)
     yy, xx = _grid(h, w)
     m = 6.0
     polys: List[np.ndarray] = []

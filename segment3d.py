@@ -28,6 +28,7 @@ References (public literature — reimplemented):
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = ["region_growing", "euclidean_cluster", "plane_segmentation"]
 
@@ -85,8 +86,8 @@ def region_growing(points, normals=None, angle_thresh_deg: float = 15.0,
     P = _pts3(points, "region_growing")
     if not (0.0 < float(angle_thresh_deg) < 180.0):
         raise ValueError(f"region_growing: angle_thresh_deg must be in (0,180) (got {angle_thresh_deg})")
-    if int(k) < 1:
-        raise ValueError(f"region_growing: k>=1 is required (got {k})")
+    k = require_int_param(k, "k", "region_growing", minimum=1)
+    min_region_size = require_int_param(min_region_size, "min_region_size", "region_growing", minimum=1)
     n = len(P)
     if n == 0:
         return np.zeros(0, np.int64)
@@ -131,12 +132,12 @@ def region_growing(points, normals=None, angle_thresh_deg: float = 15.0,
                 stack.append(q)
         cur += 1
     # 統一契約(-1=ノイズ/未割当)を守る: min_region_size 未満の小領域(孤立点・ゴミ)は -1 に。
-    if int(min_region_size) > 1 and cur > 0:
+    if min_region_size > 1 and cur > 0:
         counts = np.bincount(labels[labels >= 0], minlength=cur)
         remap = np.full(cur, -1, np.int64)
         nxt = 0
         for r in range(cur):
-            if counts[r] >= int(min_region_size):
+            if counts[r] >= min_region_size:
                 remap[r] = nxt
                 nxt += 1
         assigned = labels >= 0
@@ -170,10 +171,8 @@ def euclidean_cluster(points, tol: float, min_size: int = 10) -> np.ndarray:
     from scipy.spatial import cKDTree
 
     P = _pts3(points, "euclidean_cluster")
-    if not (float(tol) > 0.0):
-        raise ValueError(f"euclidean_cluster: tol>0 is required (got {tol})")
-    if int(min_size) < 1:
-        raise ValueError(f"euclidean_cluster: min_size>=1 is required (got {min_size})")
+    tol = require_positive_finite(tol, "tol", "euclidean_cluster")
+    min_size = require_int_param(min_size, "min_size", "euclidean_cluster", minimum=1)
     n = len(P)
     if n == 0:
         return np.zeros(0, np.int64)

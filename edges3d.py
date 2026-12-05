@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_positive_finite
 from scipy.ndimage import gaussian_filter, gaussian_laplace, label, map_coordinates
 
 
@@ -74,8 +75,7 @@ def gradient3d(vol, sigma: float = 1.0):
     を用いる。np.gradient は内部が中心差分、境界のみ片側差分。
     """
     arr = _check_vol(vol)
-    if sigma < 0:
-        raise ValueError(f"sigma must be non-negative: {sigma}")
+    sigma = require_positive_finite(sigma, "sigma", "gradient3d", allow_zero=True)
     smoothed = gaussian_filter(arr, sigma=sigma, mode="nearest") if sigma > 0 else arr
     # np.gradient は各軸ごとの偏微分を list で返す(axis0, axis1, axis2)。
     g0, g1, g2 = np.gradient(smoothed)
@@ -194,8 +194,8 @@ def log_zero_crossings(vol, sigma: float = 1.5, rel_thresh: float = 1e-3) -> np.
     いずれも平坦部の数値ノイズは相対閾値(rel_thresh * max|L|)で抑制する。
     """
     arr = _check_vol(vol)
-    if sigma <= 0:
-        raise ValueError(f"sigma must be positive: {sigma}")
+    sigma = require_positive_finite(sigma, "sigma", "log_zero_crossings")
+    rel_thresh = require_finite(rel_thresh, "log_zero_crossings: rel_thresh")
 
     L = gaussian_laplace(arr, sigma=sigma, mode="nearest")
     scale = float(np.abs(L).max())

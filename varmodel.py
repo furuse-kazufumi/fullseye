@@ -46,6 +46,7 @@ import functools
 import math
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = ["varmodel_alignment", "varmodel_band_k", "varmodel_fit", "varmodel_calibrate",
            "varmodel_score", "SPREADS"]
@@ -487,6 +488,7 @@ def varmodel_fit(stack, spread="moderated", far=1e-3, align="check", max_misalig
     wrong shape, or zero spread left after the floor.
     """
     op = "varmodel_fit"
+    chunk = require_int_param(chunk, "chunk", op, minimum=1)
     sp = _spread_kind(spread, op)
     a = _stack(stack, "stack", op, min_n=_MAD_MIN_N if sp == "mad" else 3)
     n, h, w = a.shape
@@ -543,9 +545,6 @@ def varmodel_fit(stack, spread="moderated", far=1e-3, align="check", max_misalig
     d0 = s02 = 0.0                          # std / mad: 事前分布なし(自由度 0)
     df_prior = None
     if sp == "mad":
-        chunk = int(chunk)
-        if chunk <= 0:
-            raise ValueError("varmodel_fit: chunk must be positive")
         flat = a.reshape(n, -1)
         center_flat = np.empty(flat.shape[1], np.float64)
         spread_flat = np.empty_like(center_flat)

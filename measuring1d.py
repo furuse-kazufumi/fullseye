@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import numpy as np
 from scipy.ndimage import map_coordinates, gaussian_filter1d
+from backend_safe import require_positive_finite
 
 
 def gen_measure_rectangle2(row, col, phi, length1, length2, shape):
@@ -80,7 +81,8 @@ def gen_measure_arc(center_row, center_col, radius, angle_start, angle_extent, w
     ``measure_pos`` / ``measure_pairs`` / ``fuzzy_measure_pairing`` に渡す。直線なら
     ``gen_measure_rectangle2``。位置決め後は ``translate_measure`` で動かす。
     """
-    arclen = abs(float(angle_extent)) * float(radius)
+    radius = require_positive_finite(radius, "radius", "gen_measure_arc", allow_zero=True)
+    arclen = abs(float(angle_extent)) * radius
     n = max(2, int(round(arclen)) + 1)
     ang = angle_start + np.linspace(0.0, angle_extent, n)
     rows = center_row + radius * np.sin(ang)

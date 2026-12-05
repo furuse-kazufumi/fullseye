@@ -1,14 +1,14 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">filter_by_volume — 3D <code style="color:#22d3bf">regionprops</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">voxel</code> → <code style="color:#22d3bf">voxel</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.filter_by_volume(vol, min_voxels: &#x27;int&#x27;, connectivity: &#x27;int&#x27; = 26) -&gt; &#x27;np.ndarray&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import regionprops3d; regionprops3d.filter_by_volume(vol, min_voxels: &#x27;int&#x27;, connectivity: &#x27;int&#x27; = 26) -&gt; &#x27;np.ndarray&#x27;</code>; aus dem Register: <code style="color:#22d3bf">ops3d.get(&quot;filter_by_volume&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.filter_by_volume(vol, min_voxels: &#x27;float&#x27;, connectivity: &#x27;int&#x27; = 26) -&gt; &#x27;np.ndarray&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import regionprops3d; regionprops3d.filter_by_volume(vol, min_voxels: &#x27;float&#x27;, connectivity: &#x27;int&#x27; = 26) -&gt; &#x27;np.ndarray&#x27;</code>; aus dem Register: <code style="color:#22d3bf">ops3d.get(&quot;filter_by_volume&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Liefert eine bool-Maske, aus der die Komponenten unter min_voxels entfernt sind.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
 <p>vol : array_like</p>
 <p>3D-Array aus bool oder 0/1.</p>
-<p>min_voxels : int</p>
+<p>min_voxels : float</p>
 <p>Verwirft Komponenten &quot;unter&quot; diesem Schwellwert (&lt; min_voxels). Komponenten &quot;ab&quot; dem Schwellwert bleiben.</p>
 <p>connectivity : int</p>
 <p>6 / 18 / 26.</p>
@@ -16,7 +16,7 @@
 <p>ndarray(bool)</p>
 <p>Nur für Komponenten, die die Bedingung erfüllen, True. Ohne Vordergrund oder wenn alle Komponenten entfernt werden, lauter False.</p>
 <p>Ergänzung:</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">min_voxels</code> wird vor dem Vergleich mit <code style="color:#22d3bf">int()</code> gerundet. Bei 1 oder weniger bleiben alle Komponenten erhalten.</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">min_voxels</code> wird als endliche reelle Zahl verglichen. Bei 1 oder weniger bleiben alle Komponenten erhalten.</p>
 <p style="margin:2px 0 2px 12px">• Intern <code style="color:#22d3bf">label_components</code> → <code style="color:#22d3bf">bincount</code> → Labels mit <code style="color:#22d3bf">counts &gt;= min_voxels</code> behalten. Labels werden nicht neu nummeriert, und es wird nur eine bool-Maske zurückgegeben; werden Nummern gebraucht, das Ergebnis noch einmal durch <code style="color:#22d3bf">label_components</code> schicken.</p>
 <p style="margin:2px 0 2px 12px">• Die Eingabe wird mit allem außer 0 als Vordergrund in bool umgewandelt (auch NaN ist Vordergrund). Achsenreihenfolge (z, y, x).</p>
 <p style="margin:2px 0 2px 12px">• Raises <code style="color:#22d3bf">ValueError</code>: Eingabe nicht 3-dimensional, <code style="color:#22d3bf">connectivity</code> ungleich 6/18/26.</p>

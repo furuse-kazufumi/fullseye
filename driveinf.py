@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 
 import numpy as np
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "tile_hash", "tile_uniform", "pose_normalize", "tile_params", "tile_edge_crossing", "tile_roads", "tile_road_distance",
@@ -39,8 +40,12 @@ def _splitmix64(x: int) -> int:
 def tile_hash(i: int, j: int, seed: int, salt: int = 0) -> int:
     """区画(か格子点・辺)の番号 (i, j) と世界の種・用途の塩から 64 ビットの整数を出す(SplitMix64 を 4 回、整数だけ)。
     負の番号も扱う(2 の補数で 64 ビットに折る)。同じ入力なら環境に依らず同じ値。"""
-    h = _splitmix64(int(seed) & _M64)
-    for v in (int(i), int(j), int(salt)):
+    i = require_int_param(i, "i", "tile_hash")
+    j = require_int_param(j, "j", "tile_hash")
+    seed = require_int_param(seed, "seed", "tile_hash")
+    salt = require_int_param(salt, "salt", "tile_hash")
+    h = _splitmix64(seed & _M64)
+    for v in (i, j, salt):
         h = _splitmix64(h ^ (v & _M64))
     return h
 
@@ -53,11 +58,12 @@ def tile_uniform(i: int, j: int, seed: int, salt: int = 0) -> float:
 def pose_normalize(i: int, j: int, x: float, y: float, tile: float):
     """(区画, 区画の中の座標) を、座標が [0, tile) に入るように区画を繰り上げ・繰り下げる。返り値 (i, j, x, y)。
     ★全体の座標に足してから割り直すのでなく、区画の中の座標だけを動かす —— 刻みが距離に依らない。"""
-    if not (tile > 0):
-        raise ValueError("tile must be positive")
+    i = require_int_param(i, "i", "pose_normalize")
+    j = require_int_param(j, "j", "pose_normalize")
+    tile = require_positive_finite(tile, "tile", "pose_normalize")
     di, x = divmod(float(x), float(tile))
     dj, y = divmod(float(y), float(tile))
-    return int(i) + int(di), int(j) + int(dj), float(x), float(y)
+    return i + int(di), j + int(dj), float(x), float(y)
 
 
 def global_to_tile(X: float, Y: float, tile: float):
@@ -71,10 +77,13 @@ def tile_params(tile: float = 200.0, cells: int = 8, relief: float = 6.0, road_w
     ``road_width`` [m]、道から ``flat`` m は平ら、そこから ``blend`` m で起伏へ戻す(★flat は地面の格子の三角形が道に掛かっても
     地面が道より上に出ない幅: 道幅の半分 + 格子の対角 —— 10 m の格子で 3.5 + 14.1 ≈ 18 m。6 m では道が地面に埋もれた)、``p_road`` = 辺を道が横切る確率、
     ``jitter`` = 区画の中の分岐点のずらし(区画の一辺に対する割合)、``seed`` = 世界の種。"""
-    if tile <= 0 or cells < 1 or not (0 <= p_road <= 1) or not (0 <= jitter < 0.5) or flat < 0 or blend <= 0:
+    tile = require_positive_finite(tile, "tile", "tile_params")
+    cells = require_int_param(cells, "cells", "tile_params", minimum=1)
+    seed = require_int_param(seed, "seed", "tile_params")
+    if not (0 <= p_road <= 1) or not (0 <= jitter < 0.5) or flat < 0 or blend <= 0:
         raise ValueError("bad tile parameters")
-    return {"tile": float(tile), "cells": int(cells), "relief": float(relief), "road_width": float(road_width), "flat": float(flat),
-            "blend": float(blend), "p_road": float(p_road), "jitter": float(jitter), "seed": int(seed)}
+    return {"tile": float(tile), "cells": cells, "relief": float(relief), "road_width": float(road_width), "flat": float(flat),
+            "blend": float(blend), "p_road": float(p_road), "jitter": float(jitter), "seed": seed}
 
 
 def tile_edge_crossing(i: int, j: int, side: str, tp: dict):

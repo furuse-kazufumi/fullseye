@@ -22,6 +22,7 @@ References (public literature — reimplemented, not derived from any product):
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 
 import accel_seam
 from scipy import ndimage
@@ -44,6 +45,7 @@ def occupancy_grid_2d(points, cell: float = 0.05, z_range=None, bounds=None,
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
+    require_finite(P, "occupancy_grid: points")
     if z_range is not None:
         zlo, zhi = z_range
         P = P[(P[:, 2] >= zlo) & (P[:, 2] <= zhi)]
@@ -234,7 +236,8 @@ def occupancy_grid(points, bounds, res, *, chunk=262144):
     # 強いられる(`poc_bev_sensor_fusion` の実測: 409.6 万ボクセルのうち使うのは 8.1 %)。
     # 同じ族の `grid_coords` は最初から軸ごとの res を受けていた —— **入口と出口で
     # 契約の広さが違う**のを合わせた。スカラを渡す既存の呼び手は不変。
-    r = np.atleast_1d(np.asarray(res, np.int64))
+    raw_r = np.atleast_1d(np.asarray(res))
+    r = np.array([require_int_param(x, "res", "occupancy_grid", minimum=1) for x in raw_r.ravel()], dtype=np.int64)
     if r.size == 1:
         r = np.repeat(r, 3)
     if r.size != 3 or np.any(r <= 0):           # fail-closed
@@ -244,9 +247,7 @@ def occupancy_grid(points, bounds, res, *, chunk=262144):
     grid = np.zeros(tuple(int(x) for x in r), bool)
     if P.shape[0] == 0:
         return grid                             # 空雲 → 何も占有しない(honest: 幻を足さない)
-    chunk = int(chunk)
-    if chunk <= 0:
-        raise ValueError("chunk must be positive")
+    chunk = require_int_param(chunk, "chunk", "occupancy_grid", minimum=1)
     gpu = accel_seam.kernel("occupancy.grid")
     if gpu is not None:
         return gpu(P, lo, span, r)
@@ -262,6 +263,7 @@ def occupancy_grid(points, bounds, res, *, chunk=262144):
 def _sampling(voxel_size):
     """voxel_size(スカラ=等方 / 長さ3=異方)→ scipy EDT の sampling。<=0 は ValueError。"""
     vs = np.atleast_1d(np.asarray(voxel_size, np.float64))
+    require_finite(vs, "occupancy: voxel_size")
     if vs.size == 1:
         s = float(vs[0])
         if s <= 0:
@@ -289,6 +291,7 @@ def esdf(occupancy, voxel_size=1.0):
     """
     if (len(occupancy) if isinstance(occupancy, (list, tuple)) else np.asarray(occupancy).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("esdf: occupancy is empty — pass at least one element")
+    require_finite(occupancy, "esdf: occupancy")
     occ = np.asarray(occupancy, bool)
     samp = _sampling(voxel_size)
     if not occ.any():                           # 障害物なし → 最近占有は無限遠

@@ -33,6 +33,7 @@ import warnings
 
 import numpy as np
 from scipy import ndimage
+from backend_safe import require_finite
 
 __all__ = ["synthesize_silhouette", "carve", "visual_hull", "look_at",
            "carve_look_at"]
@@ -109,7 +110,7 @@ def synthesize_silhouette(points, K, R, t, size: Tuple[int, int],
     """
     if (len(points) if isinstance(points, (list, tuple)) else np.asarray(points).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("synthesize_silhouette: points is empty — pass at least one element")
-    P = _as_pts3(points)
+    P = require_finite(_as_pts3(points), "synthesize_silhouette: points")
     K = _as_K(K)
     R = _as_R(R)
     t = _as_t(t)

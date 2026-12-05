@@ -7,7 +7,7 @@
 <p>3D 골격의 수염(짧은 가지)을 칩니다. 끝점 제거를 length 회 반복 = 가지 길이 &lt;=length 를 제거.</p>
 <p>2D <code style="color:#22d3bf">pruning</code>의 3D 판. 고립 voxel은 끝점으로 취급되어 사라진다.</p>
 <p>절차: <code style="color:#22d3bf">_ensure_skeleton</code>으로 bool로 만들고(interior voxel이 있으면 <code style="color:#22d3bf">skeletonize_vol</code> 로 세선화), 다음을 <code style="color:#22d3bf">length</code>회 반복한다 — 26 근방 차수 <code style="color:#22d3bf">&lt;= 1</code>인 voxel(끝점과고립점)을 모두 동시에 제거한다. 골격이 비거나 끝점이 없어지면(닫힌 루프만 남으면) 도중에 멈춘다.</p>
-<p>인수: <code style="color:#22d3bf">length</code>는 <code style="color:#22d3bf">int(length)</code>로 바꾸고 음수면 0으로 맞춘다(0이면 세선화한골격을 그대로 반환). 1회 반복에서 각 가지의 끝 1 voxel이 사라지므로, 길이 <code style="color:#22d3bf">&lt;= length</code> voxel인 가지(수염)는 뿌리까지 사라진다.</p>
+<p>인수: <code style="color:#22d3bf">length</code>는 0 이상인 정수다(0이면 세선화한골격을 그대로 반환). 1회 반복에서 각 가지의 끝 1 voxel이 사라지므로, 길이 <code style="color:#22d3bf">&lt;= length</code> voxel인 가지(수염)는 뿌리까지 사라진다.</p>
 <p>반환값: 입력과 같은 형상의 bool 배열.</p>
 <p>주의(동작으로 알아 둘 것):</p>
 <p style="margin:2px 0 2px 12px">• <b>긴 가지도 끝에서부터 <code style="color:#22d3bf">length</code> voxel 짧아진다</b>(수염만 골라서 지우는 처리가아니다). 주 가지의 끝점 위치가 필요하다면, 잘라낸 후의 끝점은 원래보다 <code style="color:#22d3bf">length</code> 안쪽에있다.</p>

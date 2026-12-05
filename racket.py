@@ -20,6 +20,7 @@ Gauss–Newton。打ち方(plan)= 望む v_out を出すラケットの法線と
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_positive_finite
 
 import ballistics as B
 
@@ -45,7 +46,13 @@ def _unit(x, name="normal"):
 def racket_params(width: float = 0.15, height: float = 0.16, e: float = 0.8, mu: float = 0.6, v_max: float = 6.0,
                   a_max: float = 60.0) -> dict:
     """ラケットの表: 板の幅・高さ [m]、ラバーの反発係数 e と摩擦係数 μ、動きの上限(速さ v_max [m/s]、加速度 a_max [m/s²])。"""
-    if min(width, height, v_max, a_max) <= 0 or not (0 <= e <= 1) or mu < 0:
+    width = require_positive_finite(width, "width", "racket_params")
+    height = require_positive_finite(height, "height", "racket_params")
+    v_max = require_positive_finite(v_max, "v_max", "racket_params")
+    a_max = require_positive_finite(a_max, "a_max", "racket_params")
+    e = require_positive_finite(e, "e", "racket_params", allow_zero=True)
+    mu = require_positive_finite(mu, "mu", "racket_params", allow_zero=True)
+    if e > 1.0:
         raise ValueError("width, height, v_max, a_max > 0; 0 ≤ e ≤ 1; μ ≥ 0")
     return {"width": float(width), "height": float(height), "e": float(e), "mu": float(mu), "v_max": float(v_max),
             "a_max": float(a_max)}

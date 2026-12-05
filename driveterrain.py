@@ -12,6 +12,7 @@ Perlin(2002)の勾配雑音を世界座標で評価する(格子点で 0、周�
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "perlin2", "fbm_params", "fbm_height", "fbm_gradient", "radial_periodogram", "spectral_slope",
@@ -56,6 +57,7 @@ def perlin2(x, y, seed: int = 0, freq: float = 1.0) -> dict:
     格子は ``freq`` [周期/m] の間隔、勾配は 8 方向の単位ベクトル、補間は quintic fade ``6t⁵−15t⁴+10t³``。
     返り値 ``{"value", "dx", "dy"}``(導関数は解析的、``d/dx`` は世界座標あたり)。定理: 格子点で値 0、
     周期 256 格子、|value| ≤ 1。"""
+    seed = require_int_param(seed, "seed", "perlin2", minimum=0)
     x, y = _xy(x, y)
     if not np.isfinite(freq) or freq <= 0:
         raise ValueError("freq must be positive")
@@ -103,13 +105,15 @@ def fbm_params(seed: int = 0, hurst: float = 0.8, n_waves: int = 128, f_min: flo
     周波数は [f_min, f_max] に対数一様、向きは一様、位相は一様、振幅 ∝ f^{−H}。対数一様に撒いた波は
     2 次元周波数面の密度が ∝ f^{−2} なので、パワースペクトルは ∝ A(f)² f^{−2} = f^{−(2H+2)}、
     つまり β = 2H + E(E = 2)。振幅は RMS が ``amplitude`` になるよう正規化する。"""
+    seed = require_int_param(seed, "seed", "fbm_params", minimum=0)
+    n_waves = require_int_param(n_waves, "n_waves", "fbm_params", minimum=1)
     if not (0 < hurst < 1):
         raise ValueError("hurst must be in (0, 1)")
     if n_waves < 1 or not (0 < f_min < f_max):
         raise ValueError("need n_waves ≥ 1 and 0 < f_min < f_max")
     if not np.isfinite(amplitude) or amplitude < 0:
         raise ValueError("amplitude must be ≥ 0")
-    rng = np.random.default_rng(int(seed))
+    rng = np.random.default_rng(seed)
     f = np.exp(rng.uniform(np.log(f_min), np.log(f_max), n_waves))
     th = rng.uniform(0, 2 * np.pi, n_waves)
     ph = rng.uniform(0, 2 * np.pi, n_waves)
@@ -283,6 +287,8 @@ def terrain_params(seed: int = 0, hurst: float = 0.8, amplitude: float = 2.0, f_
                    road_amp: float = 0.0, road_len=(160.0, 110.0), road_phase=(0.0, 1.0)) -> dict:
     """地形の表: fBm の起伏(道から ``flat`` m は 0、そこから ``blend`` m で smoothstep)+ 路面のうねり
     ``road_amp·½[sin(2πx/L₁+φ₁) + sin(2πy/L₂+φ₂)]``(道にも掛かる、勾配の上限 = road_amp·π/min(L))。"""
+    seed = require_int_param(seed, "seed", "terrain_params", minimum=0)
+    n_waves = require_int_param(n_waves, "n_waves", "terrain_params", minimum=1)
     if flat < 0 or blend <= 0:
         raise ValueError("need flat ≥ 0 and blend > 0")
     if not np.isfinite(road_amp) or road_amp < 0:
@@ -417,6 +423,7 @@ def material_params(seed: int = 0, grain: float = 0.05, puddle_level: float = 0.
                     grass_var: float = 0.10, sky=(0.62, 0.75, 0.92)) -> dict:
     """材質の表。puddle = Perlin(puddle_freq) > puddle_level の所(道の内側だけ、ラベル 11、色 = 写り込み refl·空 + (1−refl)·陰影つきの路面)、
     stain = 同様に暗い染み(ラベルは道のまま、真値の場 "stain" に残る)、wear = 白線の摩耗率 clip(wear·(Perlin(wear_freq)·0.5+0.5)·2, 0, 1)。"""
+    seed = require_int_param(seed, "seed", "material_params", minimum=0)
     for k, v in (("grain", grain), ("puddle_freq", puddle_freq), ("stain_freq", stain_freq), ("wear_freq", wear_freq)):
         if not np.isfinite(v) or v < 0:
             raise ValueError("%s must be ≥ 0" % k)

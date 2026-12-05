@@ -54,6 +54,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 from scipy.spatial import cKDTree
 
 MAX_VERTICES = 4_000_000
@@ -120,6 +121,9 @@ def _mesh(V, F, need_faces=True):
 
 
 def _points(P, name="points", min_n=1):
+    if np.iscomplexobj(P):
+        raise ValueError("%s must be real-valued" % name)
+    require_finite(P, name)
     P = np.asarray(P, dtype=np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("%s must be (N, 3), got %r" % (name, P.shape))
@@ -572,7 +576,8 @@ def mesh_sample_points(V, F, spacing=None, n=None, method="poisson", seed=0, ove
     (mesh units) for Poisson, *n* for area sampling; deterministic per *seed*.
     """
     V, F = _mesh(V, F)
-    rng = np.random.default_rng(int(seed))
+    seed = require_int_param(seed, "seed", "mesh_sample_points", minimum=0)
+    rng = np.random.default_rng(seed)
     A, fn = _face_areas(V, F)
     tot = float(A.sum())
     if tot <= 0:
@@ -698,7 +703,8 @@ def pc_poisson_disk(points, radius, seed=0):
     """
     P = _points(points)
     r = _num(radius, "radius", positive=True)
-    rng = np.random.default_rng(int(seed))
+    seed = require_int_param(seed, "seed", "pc_poisson_disk", minimum=0)
+    rng = np.random.default_rng(seed)
     order = rng.permutation(P.shape[0])
     tree = cKDTree(P)
     keep = np.zeros(P.shape[0], bool)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 import ops
 
@@ -34,8 +35,16 @@ def test_decode_is_deterministic():
         ("zero_crossing_sub_pix", "image"),
     ]
     first = [(s.op, s.sort) for s in ops.decode(g)]
-    assert first == expected
     assert first == [(s.op, s.sort) for s in ops.decode(g)]
+    # decode は登録表の並びから op を選ぶので、optional backend(torch など)が無い環境では
+    # 候補の表が短くなり、同じ遺伝子が別の op になる(2026-12-05: py3.12/3.14 の master CI)。
+    # 固定の期待値は全 backend が読めた時だけ確かめる。環境をまたいで同じ pipeline を
+    # 再現したい時は名前で復元する ``ops.decode_by_names`` を使う。
+    try:
+        import kornia  # noqa: F401  (backends_kornia の op 14 本が登録表の途中に入る)
+    except ImportError:
+        pytest.skip("kornia/torch が無い環境では登録表が短く、遺伝子 -> op の対応が変わる")
+    assert first == expected
 
 
 def _same(a, b) -> bool:

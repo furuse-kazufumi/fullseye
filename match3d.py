@@ -8,6 +8,7 @@ correlation はここ)を集約する。GPU=torch cu128 / RTX5090。cv2/HALCON �
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_int_param, require_positive_finite
 
 # torch は import 時ではなく初回使用時に読み込む(実測 ~700 ms を起動から外す)。
 # torch_lazy が旧 _TorchMissing の役割も兼ねる: 不在なら使用時に明確な ImportError、
@@ -26,6 +27,9 @@ def _f32_finite(arr, name):
     の下流が NaN を**無言で**返す(連鎖ファザー第 3〜5 波で fit_zernike として
     実測、同クラス=polar_unwrap/cylinder_unwrap/scene_flow_lk)。キャスト後の
     有限性で契約を検証し fail-closed にする。"""
+    if np.iscomplexobj(arr):
+        raise ValueError("%s must be real-valued" % name)
+    require_finite(arr, name)
     a = np.asarray(arr, np.float32)
     if not np.isfinite(a).all():
         raise ValueError(
@@ -1684,6 +1688,13 @@ def refine_rotation_z(scene, template, init_angle_deg=0.0, device="cpu",
     -------
     (angle_deg, n_iters) : (float, int)  精緻化角(deg)と実行反復数。
     """
+    if np.iscomplexobj(scene) or np.iscomplexobj(template):
+        raise ValueError("refine_rotation_z: scene and template must be real-valued")
+    require_finite(scene, "refine_rotation_z: scene")
+    require_finite(template, "refine_rotation_z: template")
+    iters = require_int_param(iters, "iters", "refine_rotation_z", minimum=1)
+    tol = require_positive_finite(tol, "tol", "refine_rotation_z", allow_zero=True)
+    max_step_deg = require_positive_finite(max_step_deg, "max_step_deg", "refine_rotation_z")
     _va, _vb = np.asarray(scene), np.asarray(template)
     if _va.shape != _vb.shape:
         raise ValueError("refine_rotation_z: both volumes must share one shape "
@@ -1775,6 +1786,11 @@ def icp_point2point_3d(src, dst, iters=50, init_R=None, init_t=None,
         info: dict。"rmse"(採用対応上の最終RMSE), "iters"(実反復数),
               "converged"(bool), "inliers"(採用対応数), "rmse_history"(list)。
     """
+    if np.iscomplexobj(src) or np.iscomplexobj(dst):
+        raise ValueError("icp_point2point_3d: src/dst must be real-valued")
+    require_finite(src, "icp_point2point_3d: src")
+    require_finite(dst, "icp_point2point_3d: dst")
+    tol = require_positive_finite(tol, "tol", "icp_point2point_3d", allow_zero=True)
     try:
         _s, _d = np.asarray(src, float), np.asarray(dst, float)
     except (TypeError, ValueError) as e:
@@ -2394,6 +2410,15 @@ def tsdf_from_depth(depth, fx, fy, cx, cy, size=64, bounds=None, trunc=3.0):
     - 1 視点の TSDF なので視線の裏側は −1 で埋まる(閉じた物体にはならない)。
     後段: ``voxel_to_mesh(tsdf, iso=0.0)`` で面を取る。占有にするなら ``sdf_to_occupancy``。
     """
+    if np.iscomplexobj(depth):
+        raise ValueError("tsdf_from_depth: depth must be real-valued")
+    require_finite(depth, "tsdf_from_depth: depth")
+    fx = require_positive_finite(fx, "fx", "tsdf_from_depth")
+    fy = require_positive_finite(fy, "fy", "tsdf_from_depth")
+    require_finite(cx, "tsdf_from_depth: cx")
+    require_finite(cy, "tsdf_from_depth: cy")
+    size = require_int_param(size, "size", "tsdf_from_depth", minimum=1)
+    trunc = require_positive_finite(trunc, "trunc", "tsdf_from_depth")
     d = np.asarray(depth, np.float64); H, W = d.shape
     pts = depth_to_points(d, fx, fy, cx, cy)
     if bounds is None:
@@ -3094,6 +3119,12 @@ def polar_unwrap(image, center=None, r_in=0.0, r_out=None, ntheta=360, nr=64, de
     cy, cx = ((H - 1) / 2, (W - 1) / 2) if center is None else center
     if r_out is None:
         r_out = min(H, W) / 2 - 1
+    r_in = require_positive_finite(r_in, "r_in", "polar_unwrap", allow_zero=True)
+    r_out = require_positive_finite(r_out, "r_out", "polar_unwrap", allow_zero=True)
+    ntheta = require_int_param(ntheta, "ntheta", "polar_unwrap", minimum=1)
+    nr = require_int_param(nr, "nr", "polar_unwrap", minimum=2)
+    if r_out <= r_in:
+        raise ValueError("polar_unwrap: r_out must be greater than r_in")
     # ★2026-09-07: **輪が画像の外にあるなら fail-closed**。``r_in``/``r_out`` は
     # 画素単位なので、mm のまま渡すと視野の外を読み、例外なしに**全部 0** が返る
     # (`poc_pipe_wall_loss` が真っ黒な図を 1 枚出して発覚)。中心から画像の四隅
@@ -3146,6 +3177,12 @@ def cylinder_unwrap(vol, center=None, r_in=0.0, r_out=None, ntheta=180, nr=32, d
     cy, cx = ((H - 1) / 2, (W - 1) / 2) if center is None else center
     if r_out is None:
         r_out = min(H, W) / 2 - 1
+    r_in = require_positive_finite(r_in, "r_in", "cylinder_unwrap", allow_zero=True)
+    r_out = require_positive_finite(r_out, "r_out", "cylinder_unwrap", allow_zero=True)
+    ntheta = require_int_param(ntheta, "ntheta", "cylinder_unwrap", minimum=1)
+    nr = require_int_param(nr, "nr", "cylinder_unwrap", minimum=2)
+    if r_out <= r_in:
+        raise ValueError("cylinder_unwrap: r_out must be greater than r_in")
     # polar_unwrap と同じ fail-closed(半径は **voxel 単位**)。
     _reach = max(np.hypot(cy - y, cx - x) for y in (0, H - 1) for x in (0, W - 1))
     if float(min(r_in, r_out)) > _reach:
@@ -3442,7 +3479,13 @@ def project_points(points, K, R=None, t=None):
     """
     if (len(points) if isinstance(points, (list, tuple)) else points.numel() if hasattr(points, "numel") else np.asarray(points).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("project_points: points is empty — pass at least one element")
+    for name, value in (("points", points), ("K", K), ("R", R), ("t", t)):
+        if value is not None:
+            if np.iscomplexobj(value):
+                raise ValueError("project_points: %s must be real-valued" % name)
+            require_finite(value, "project_points: %s" % name)
     P = np.asarray(points, float)
+    K = np.asarray(K, float)
     if R is not None:
         P = (np.asarray(R) @ P.T).T
     if t is not None:
@@ -3553,7 +3596,16 @@ def render_shaded(normals_img, light=(0, 0, 1), ambient=0.1):
     """
     if (len(normals_img) if isinstance(normals_img, (list, tuple)) else normals_img.numel() if hasattr(normals_img, "numel") else np.asarray(normals_img).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("render_shaded: normals_img is empty — pass at least one element")
+    if np.iscomplexobj(normals_img) or np.iscomplexobj(light):
+        raise ValueError("render_shaded: normals_img and light must be real-valued")
+    require_finite(normals_img, "render_shaded: normals_img")
+    require_finite(light, "render_shaded: light")
+    ambient = require_positive_finite(ambient, "ambient", "render_shaded", allow_zero=True)
+    if ambient > 1.0:
+        raise ValueError("render_shaded: ambient must be within [0, 1]")
     n = np.asarray(normals_img, float); L = np.asarray(light, float)
+    if L.shape != (3,) or np.linalg.norm(L) == 0.0:
+        raise ValueError("render_shaded: light must be a non-zero 3-vector")
     L = L / np.linalg.norm(L)
     ndl = np.clip((n * L).sum(-1), 0, 1)
     return np.clip(ambient + (1 - ambient) * ndl, 0, 1)

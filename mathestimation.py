@@ -21,6 +21,7 @@ import math
 
 import numpy as np
 from scipy import linalg, optimize, stats
+from backend_safe import require_positive_finite
 
 __all__ = [
     "assign_hungarian",
@@ -82,6 +83,7 @@ def hist_distance(p, q, metric: str = "kl", *, eps: float = 1e-12) -> float:
         raise ValueError("hist_distance: p と q は同じ長さ(1 以上)")
     if np.any(p < 0) or np.any(q < 0) or not (np.all(np.isfinite(p)) and np.all(np.isfinite(q))):
         raise ValueError("hist_distance: ヒストグラムは有限な非負")
+    e = require_positive_finite(eps, "eps", "hist_distance")
     sp, sq = p.sum(), q.sum()
     if sp <= 0 or sq <= 0:
         raise ValueError("hist_distance: 和が 0 のヒストグラムは比べられない")
@@ -91,7 +93,7 @@ def hist_distance(p, q, metric: str = "kl", *, eps: float = 1e-12) -> float:
         #   1e-49 のような小さな q が 1e-12 に持ち上がり p より大きくなって、KL(p‖p) が −3e-10(負!)になった
         #   (KL ≥ 0 の門で 2026-10-03 に捕まえた)。
         m = p > 0
-        qm = np.where(q[m] > 0, q[m], eps)
+        qm = np.where(q[m] > 0, q[m], e)
         # KL ≥ 0 は定理。床を直したあとに残る負は丸め(~1e-16)だけなので 0 で切る。
         return float(max(0.0, np.sum(p[m] * (np.log(p[m]) - np.log(qm)))))
     if metric == "js":
@@ -99,7 +101,7 @@ def hist_distance(p, q, metric: str = "kl", *, eps: float = 1e-12) -> float:
         return 0.5 * hist_distance(p, mm, "kl") + 0.5 * hist_distance(q, mm, "kl")
     bc = float(np.sum(np.sqrt(p * q)))
     if metric == "bhattacharyya":
-        return float(-math.log(max(bc, eps)))
+        return float(-math.log(max(bc, e)))
     if metric == "hellinger":
         return float(math.sqrt(max(0.0, 1.0 - bc)))
     if metric == "chi2":

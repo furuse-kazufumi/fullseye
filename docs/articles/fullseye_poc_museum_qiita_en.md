@@ -19,6 +19,19 @@
 
 ## Version updates (newest first)
 
+**2026-12-03 — Fullseye was presented at ViEW2026 (Pacifico Yokohama)** (Interactive Session 2, IS2-19). The poster has three columns: three jobs — image inspection, 3-D measurement and physics simulation — held up by three mechanisms: types, ground truth and records.
+
+![The ViEW2026 poster](https://raw.githubusercontent.com/furuse-kazufumi/fullseye-media2026q4/main/event-view2026/view2026_poster_c78219609f3c6418.jpg)
+
+*↑ The poster as it hung at the venue. The QR code in the middle leads to a page where the poster's figures can be moved with a finger ([furuse.work/view2026](https://furuse.work/view2026)).*
+
+- **Image inspection**: find a scratch and measure its length (perimeter 485.8 px against a true 471.1 px — the gap is printed as it is).
+- **3-D measurement**: measure depth, and put a number on what cannot be measured (depth-from-focus RMS error: 0.47 mm with texture, 2.20 mm without).
+- **Physics simulation**: check whether a setup works on simulated images before building it (raising the light from 45° to 70° elevation takes detection IoU from 0.00 to 0.90).
+- Each column has a "limits" box, stating that synthetic data alone cannot claim real-world performance.
+
+More PoCs have been added since the talk; the library is now at the 1.2 series (`pip install -U fullseye`).
+
 **2026-09-15 — Fullseye 0.1.11 is out** (`pip install -U fullseye`). Four things in it concern this museum.
 
 - **From this version on there is a Zenodo archive, so the library can be cited by DOI.** Version DOI [10.5281/zenodo.22761196](https://doi.org/10.5281/zenodo.22761196), concept DOI [10.5281/zenodo.22761195](https://doi.org/10.5281/zenodo.22761195) (always resolves to the newest version). When you quote an exhibit's numbers in a report or a paper, give the version you ran and this DOI. Versions up to 0.1.10 exist only as git tags and on PyPI.

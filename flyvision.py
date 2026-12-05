@@ -157,6 +157,7 @@ from __future__ import annotations
 import functools
 
 import numpy as np
+from backend_safe import require_int_param
 
 __all__ = [
     "fly_hex_lattice", "fly_hex_resample", "fly_hex_quantize",
@@ -766,7 +767,7 @@ def fly_hex_quantize(signal, bits=3, mode="log", contrast=0.2):
     if not np.isfinite(x).all() or (x < 0).any():
         raise ValueError(f"{op}: signal must be finite and >= 0 (intensities)")
     _one_of(mode, "mode", QUANTIZE_MODES, op)
-    bits = int(bits)
+    bits = require_int_param(bits, "bits", "fly_hex_quantize", minimum=1)
     if not (1 <= bits <= 8):
         raise ValueError(f"{op}: bits must be in 1..8, got {bits}")
     contrast = float(contrast)

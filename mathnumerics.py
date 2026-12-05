@@ -19,6 +19,7 @@ import math
 
 import numpy as np
 from scipy import special
+from backend_safe import require_int_param
 
 __all__ = [
     "bessel", "erf", "erfc",
@@ -101,7 +102,7 @@ def gauss_quadrature(n: int, kind: str = "legendre", a: float | None = None, b: 
     ``kind="legendre"`` は区間 [a, b] へ写せる(既定 [−1, 1])。他の kind は重み関数込みの積分(``integral`` 参照)。
     門: 2n−1 次の単項式は厳密、2n 次は厳密でない(両向き)。
     """
-    n = int(n)
+    n = require_int_param(n, "n", "gauss_quadrature", minimum=1)
     if not 1 <= n <= 200:
         raise ValueError("gauss_quadrature: n は 1..200(得たのは %d)" % n)
     if kind not in _GAUSS:
@@ -131,7 +132,8 @@ def gauss_cubature(n: int, dim: int = 2, a=-1.0, b=1.0) -> dict:
     (門: x^p y^q で p, q <= 2n−1 は厳密、どれかが 2n で誤差)。点の数は n^dim なので高次元では急に増える
     (dim > 6 では低食い違い列の方が向く)。
     """
-    n, dim = int(n), int(dim)
+    n = require_int_param(n, "n", "gauss_cubature", minimum=1)
+    dim = require_int_param(dim, "dim", "gauss_cubature", minimum=1)
     if not (1 <= dim <= 6 and 1 <= n and n ** dim <= 2_000_000):
         raise ValueError("gauss_cubature: 1 <= dim <= 6、n^dim <= 2e6")
     lo = np.broadcast_to(np.asarray(a, dtype=np.float64), (dim,))
@@ -182,7 +184,8 @@ def low_discrepancy(n: int, dim: int = 2, kind: str = "halton", *, skip: int = 0
 
     門: なめらかな関数の積分誤差は乱数の N^{−1/2} より速く減る / 星形食い違い量が乱数より小さい。
     """
-    n, dim = int(n), int(dim)
+    n = require_int_param(n, "n", "low_discrepancy", minimum=1)
+    dim = require_int_param(dim, "dim", "low_discrepancy", minimum=1)
     if not (1 <= n <= 10_000_000 and 1 <= dim <= len(_PRIMES)):
         raise ValueError("low_discrepancy: 1 <= n <= 1e7、1 <= dim <= %d" % len(_PRIMES))
     if kind == "halton":
@@ -327,7 +330,7 @@ def integrate_hamiltonian(q0, p0, dt: float = 0.05, n_steps: int = 1000, *, syst
     if system == "kepler" and q.size != 2:
         raise ValueError("integrate_hamiltonian: kepler は 2-D(q0, p0 は長さ 2)")
     dt = float(dt)
-    n = int(n_steps)
+    n = require_int_param(n_steps, "n_steps", "integrate_hamiltonian", minimum=1)
     if dt == 0 or not math.isfinite(dt) or not 1 <= n <= 5_000_000:
         raise ValueError("integrate_hamiltonian: dt != 0(有限)、1 <= n_steps <= 5e6")
     if method not in ("verlet", "euler", "rk4"):

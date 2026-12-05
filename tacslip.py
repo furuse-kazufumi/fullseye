@@ -45,6 +45,7 @@ import numpy as np
 from scipy import ndimage
 
 import blob2d as _blob
+from backend_safe import require_finite, require_int_param
 
 __all__ = [
     "mindlin_partial_slip", "mindlin_traction", "hertz_surface_ur", "hertzian_tangential_inner",
@@ -654,15 +655,16 @@ def stick_radius_modelfree(pts_c, u_px, rel: float = 0.08, abs_px: float = 0.05)
 def slip_entropy(mag, bins: int = 16, vmax=None) -> float:
     """変位の大きさ |u| の列のヒストグラム(bins 本、範囲 [0, vmax] —— 省略時は最大値)の Shannon エントロピーを ln(bins) で正規化(0..1)。
     Yuan 2017 の滑りの指標: 固着核が縮んで滑り環の勾配に乗るマーカーが増えると上がる。**Raises** ValueError: 点が無い、bins < 2。"""
-    mag = np.asarray(mag, np.float64).ravel()
-    if mag.size == 0 or int(bins) < 2:
+    mag = require_finite(np.asarray(mag, np.float64).ravel(), "slip_entropy: mag")
+    bins = require_int_param(bins, "bins", "slip_entropy", minimum=2)
+    if mag.size == 0:
         raise ValueError("slip_entropy: need >= 1 value and bins >= 2")
     hi = float(vmax) if vmax is not None else float(mag.max()) * (1.0 + 1e-9)
     if not (hi > 0.0):
         return 0.0
-    h, _ = np.histogram(np.clip(mag, 0.0, hi), bins=int(bins), range=(0.0, hi))
+    h, _ = np.histogram(np.clip(mag, 0.0, hi), bins=bins, range=(0.0, hi))
     p = h[h > 0] / h.sum()
-    return float(-(p * np.log(p)).sum() / math.log(int(bins)))
+    return float(-(p * np.log(p)).sum() / math.log(bins))
 
 
 # ----------------------------------------------------------------------------------------------------------------------

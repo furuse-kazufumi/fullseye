@@ -46,6 +46,7 @@ References (public literature — reimplemented, not derived from any product):
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import require_finite, require_positive_finite
 
 __all__ = ["contact_points", "com_from_silhouette", "support_polygon",
            "com_support_margin", "gait_phase",
@@ -129,13 +130,16 @@ def support_polygon(contacts, ground=None, contact_tol: float = 0.02) -> dict:
       filtered out here, so an airborne foot supports nothing.
     * ``ground=None`` (default, backward-compatible) — no z check at all; the
       caller MUST pre-filter with :func:`contact_points`."""
+    if np.iscomplexobj(contacts):
+        raise ValueError("contacts must be real-valued")
+    require_finite(contacts, "support_polygon: contacts")
+    contact_tol = require_positive_finite(contact_tol, "contact_tol", "support_polygon", allow_zero=True)
     C = np.asarray(contacts, np.float64)
     if C.ndim != 2 or C.shape[1] not in (2, 3):
         raise ValueError("contacts must be (N, 2) or (N, 3)")
     if ground is not None:                          # a foot in the air supports nothing
         C = C[_ground_contact_mask(C, ground, contact_tol)]
     xy = C[:, :2]
-    xy = xy[np.isfinite(xy).all(1)]                 # drop inf/NaN contacts (not a foot)
     uniq = np.unique(np.round(xy, 9), axis=0)
     if uniq.shape[0] < 3:
         # a point or a segment: centroid = midpoint / the point (consistent everywhere)

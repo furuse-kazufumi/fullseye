@@ -5,6 +5,18 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.3 — 2026-12-05
+
+- `blob_region` の 0 や範囲外の番号のエラーに `1-origin` を明記しました。
+
+- 1.2.2 は公開していません。master の CI が torch の無い Python 3.12/3.14 の行列で赤になった(試験が optional backend の不在を想定していなかった)ため、その中身はこの版にまとめて含めました。
+- 小数を渡すと黙って切り捨てていた整数引数と、NaN/Inf の物理量を、258 op で明確な入力エラーにしました。
+- 主な対象は `film_color`・`blob_select_largest`・`world_blobs_touching`・`apex_sequence`・`gray_histo`・`lidar_spec` などです。
+- 仕様どおりの連続量・座標と、整数値を表す浮動小数点入力は従来どおり受け付けます。
+- 格子干渉計 `grating_three_image_retrieve` の `steps_per_period_sample` / `steps_per_period_reference`(1 周期のステップ数)は実数のまま受け付けます(推定した 22.3 などを渡す使い方。一掃の途中で誤って整数に限っていたのを戻しました)。
+- `class_2dim_unsup` の `n_clusters=1`(全画素を 1 つの組にする、ラベルは全部 0)を再び受け付けます。一掃の途中で誤って 2 以上に限っていました。画素数より多い `n_clusters` は理由つきの `ValueError` です。
+- ViEW2026 の発表ページを、会期の後は今の Fullseye の内容に追従させるようにしました(会期中の固定を解除し、ページに「内容は現在のもの」と明記)。
+
 ## 1.2.2 — 2026-12-05
 
 1.2.2 は、2 回目の不具合探しで見つかった M1・M2・X9 の不具合を直し、ViEW2026 の台帳を CL1〜CL3 として凍結した。汎用アルゴリズムの同名 op を改名し、手元だけの PoC 2 本と点群 op の説明・訳を整え、MCP・C API・Studio・入出力の fail-closed の回帰を追加した。

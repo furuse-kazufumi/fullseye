@@ -53,6 +53,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from backend_safe import require_finite, require_int_param
 
 import camera
 import imagedraw
@@ -1142,6 +1143,10 @@ def peg_measure_overlay(rgb, truth_uv, est_uv, edge_uv=None, size: int = 12, zoo
 
     ``rgb`` は (H, W, 3) uint8、``truth_uv``・``est_uv`` は (N, 2) の (u, v)。返りは同じ大きさの uint8。
     **Raises** ``ValueError``: rgb の形が違う、点が無い。"""
+    require_finite(rgb, "peg_measure_overlay: rgb")
+    size = require_int_param(size, "size", "peg_measure_overlay", minimum=1)
+    zoom = require_int_param(zoom, "zoom", "peg_measure_overlay", minimum=1)
+    crop = require_int_param(crop, "crop", "peg_measure_overlay", minimum=1)
     rgb = np.asarray(rgb)
     if rgb.ndim != 3 or rgb.shape[2] != 3:
         raise ValueError("peg_measure_overlay: rgb must be (H, W, 3)")
