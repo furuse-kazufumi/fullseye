@@ -260,6 +260,19 @@ def _msg(info: FsApplyInfo) -> str:
     return info.message.decode("utf-8", "replace")
 
 
+def test_conftest_preserves_rust_toolchain_locations_for_child_builds():
+    """USERPROFILE isolation must not hide the caller's rustup/cargo toolchain."""
+    from conftest import _REAL_ENV
+
+    original_profile = _REAL_ENV.get("USERPROFILE")
+    for name, suffix in (("RUSTUP_HOME", ".rustup"), ("CARGO_HOME", ".cargo")):
+        configured = _REAL_ENV.get(name)
+        if configured is not None:
+            assert os.environ.get(name) == configured
+        elif sys.platform == "win32" and original_profile:
+            assert os.environ.get(name) == os.path.join(original_profile, suffix)
+
+
 # --------------------------------------------------------------------------- #
 # 探針(構造つき。乱数だけでは端も連結性も見えない)
 # --------------------------------------------------------------------------- #

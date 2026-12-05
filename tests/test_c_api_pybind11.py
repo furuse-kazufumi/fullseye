@@ -990,13 +990,43 @@ def test_native_empty_contour_result_is_reported_as_unsupported(abi):
 
 
 def test_c_api_docs_require_nonempty_coordinate_results():
-    """The public guide must match the header's positive-N/one-part contract."""
+    """The guide must test result rules, not only repeat input-side wording."""
     guide = (ROOT / "docs" / "C_API.md").read_text(encoding="utf-8")
-    assert "results may be an empty" not in guide
-    assert "N > 0" in guide and "one or more" in guide
-    assert "Blank or otherwise good images" in guide
-    assert "returned 0 contour sequences" in guide
-    assert "returned points shape (0, ...)" in guide
+    header = (ROOT / "fullseye.h").read_text(encoding="utf-8")
+
+    def check_contract(text):
+        normalized = " ".join(text.split())
+        lower = normalized.lower()
+        assert "results may be an empty" not in lower
+        assert "an operator result may contain no parts" not in lower
+        assert "may also be empty" not in lower
+        assert "N must be positive" in header and "one or more" in header
+        assert "C ABI results must also contain at least one non-empty point sequence" in normalized
+        assert "C ABI operator results must contain at least one part" in normalized
+        assert "Blank or otherwise good images" in normalized
+        assert "returned 0 contour sequences" in normalized
+        assert "returned points shape (0, ...)" in normalized
+
+    check_contract(guide)
+
+    # Negative controls: each weakened document must fail this gate.
+    broken_contour = guide.replace(
+        "C ABI operator results must contain at least one\npart",
+        "an operator result may contain no parts")
+    with pytest.raises(AssertionError):
+        check_contract(broken_contour)
+    broken_points = guide.replace(
+        "non-empty point sequence, so empty `(0,2)` or `(0,3)` results are rejected",
+        "results may also be empty `(0,2)` or `(0,3)` matrices")
+    with pytest.raises(AssertionError):
+        check_contract(broken_points)
+    broken_both = guide.replace(
+        "C ABI results must also contain at least one\nnon-empty point sequence, so empty `(0,2)` or `(0,3)` results are rejected with\n`FS_E_UNSUPPORTED` and no result ID is created.",
+        "").replace(
+        "C ABI operator results must contain at least one\npart, so a result with no parts is rejected with `FS_E_UNSUPPORTED` and no\nresult ID is created.",
+        "")
+    with pytest.raises(AssertionError):
+        check_contract(broken_both)
 
 
 @pytest.mark.parametrize("closed,expected", [(False, 8.0), (True, 12.0)])
