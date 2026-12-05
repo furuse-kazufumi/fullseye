@@ -20,6 +20,7 @@ import hashlib
 import math
 import os
 import tempfile
+from contextlib import contextmanager
 from collections import OrderedDict
 
 import numpy as np
@@ -217,6 +218,8 @@ class HandleStore:
         self._parts: dict[str, tuple[tuple[int, ...], int]] = {}       # ハンドル → (配列の id, 配列でない大きさ)
         self._array_refs: dict[int, list] = {}                         # 配列の id → [配列, 持っているハンドルの数]
         self._held = 0
+        self._defer_evictions = 0
+        self._deferred_deletions: set[str] = set()
 
     def checkpoint(self) -> dict:
         """Capture mutable handle state for a transaction / 変更を取り消すための状態を保存する。"""
@@ -231,7 +234,42 @@ class HandleStore:
             "array_refs": {key: [row[0], row[1]] for key, row in self._array_refs.items()},
             "held": self._held,
             "seq": self._seq,
+            "defer_evictions": self._defer_evictions,
+            "deferred_deletions": set(self._deferred_deletions),
         }
+
+    def begin_transaction(self) -> dict:
+        """Begin a store transaction whose evicted files remain until commit."""
+        checkpoint = self.checkpoint()
+        self._defer_evictions += 1
+        return checkpoint
+
+    def commit(self, checkpoint: dict) -> None:
+        """Commit a transaction and remove deferred evicted files."""
+        previous_depth = checkpoint.get("defer_evictions", 0)
+        self._defer_evictions = previous_depth
+        if previous_depth:
+            return
+        live = {path for paths in self._files.values() for path in paths}
+        pending = self._deferred_deletions
+        self._deferred_deletions = set()
+        for path in pending - live:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+    @contextmanager
+    def transaction(self):
+        """Run store mutations atomically, including their files."""
+        checkpoint = self.begin_transaction()
+        try:
+            yield
+        except BaseException:
+            self.restore(checkpoint)
+            raise
+        else:
+            self.commit(checkpoint)
 
     def restore(self, checkpoint: dict) -> None:
         """Restore a checkpoint and discard newly created files / 状態と一時ファイルを復元する。"""
@@ -254,6 +292,8 @@ class HandleStore:
         self._array_refs = {key: [row[0], row[1]] for key, row in checkpoint["array_refs"].items()}
         self._held = checkpoint["held"]
         self._seq = checkpoint["seq"]
+        self._defer_evictions = checkpoint.get("defer_evictions", 0)
+        self._deferred_deletions = set(checkpoint.get("deferred_deletions", ()))
 
     # ---------------------------------------------------------------- paths
     def display_path(self, path: str) -> str:
@@ -388,10 +428,13 @@ class HandleStore:
         # そのハンドルの小図と、生きていないハンドルに書かれた小図(書いた時には追い出されていた物)を消す
         for owner in [handle] + [h for h in self._files if h not in self._meta and h != handle]:
             for path in self._files.pop(owner, ()):
-                try:
-                    os.remove(path)
-                except OSError:
-                    pass
+                if self._defer_evictions:
+                    self._deferred_deletions.add(path)
+                else:
+                    try:
+                        os.remove(path)
+                    except OSError:
+                        pass
         ids, other = self._parts.pop(handle, ((), 0))
         self._held -= other
         for aid in ids:
@@ -559,22 +602,31 @@ class HandleStore:
         # ★2026-11-22(独立レビュー): Windows で大文字小文字だけ違う名前を別の台帳行にし、
         #   古い行を追い出す時に新しい行と同じ実体を消した。normcase した鍵で書き換えにする。
         key = os.path.normcase(path)
-        previous = self._viewers.pop(key, None)
-        if previous is not None and previous[0] != path:
+        fd, temporary = tempfile.mkstemp(prefix=".%s-" % name, suffix=".tmp", dir=self.thumb_dir)
+        os.close(fd)
+        try:
+            with open(temporary, "wb") as fh:
+                fh.write(data)
+            os.replace(temporary, path)
+        except BaseException:
             try:
-                os.remove(previous[0])
+                os.remove(temporary)
             except OSError:
                 pass
-        while self._viewers and (len(self._viewers) >= self.max_viewer_files
-                                 or sum(row[1] for row in self._viewers.values()) + len(data) > self.max_viewer_bytes):
-            _old_key, (old, _size) = self._viewers.popitem(last=False)
-            try:
-                os.remove(old)
-            except OSError:
-                pass
-        with open(path, "wb") as fh:
-            fh.write(data)
+            raise
+
+        viewers = self._viewers.copy()
+        viewers.pop(key, None)
+        self._viewers = viewers
         self._viewers[key] = (path, len(data))
+        while self._viewers and (len(self._viewers) > self.max_viewer_files
+                                 or sum(row[1] for row in self._viewers.values()) > self.max_viewer_bytes):
+            _old_key, (old, _size) = self._viewers.popitem(last=False)
+            if old != path:
+                try:
+                    os.remove(old)
+                except OSError:
+                    pass
         return path
 
     def stats(self) -> dict:

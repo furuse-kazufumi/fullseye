@@ -1113,8 +1113,9 @@ def _image_result(a: dict, store: HandleStore, meta: dict, arr, st: dict, vd: di
 
 def _load_image(a: dict, store: HandleStore) -> dict:
     loaded, arr, st, vd = _read_image(a, store)
-    meta = _commit_loaded(store, loaded)
-    return _image_result(a, store, meta, arr, st, vd)
+    with store.transaction():
+        meta = _commit_loaded(store, loaded)
+        return _image_result(a, store, meta, arr, st, vd)
 
 
 def _load_template(a: dict, store: HandleStore) -> dict:
@@ -1124,8 +1125,9 @@ def _load_template(a: dict, store: HandleStore) -> dict:
     if loaded["sort"] != "image" or len(loaded["shape"]) != 2:
         raise ArgError("template must be a 2-D grayscale image; got sort=%s shape=%s" %
                        (loaded["sort"], loaded["shape"]))
-    meta = _commit_loaded(store, loaded)
-    result = _image_result(image_args, store, meta, arr, st, vd)
+    with store.transaction():
+        meta = _commit_loaded(store, loaded)
+        result = _image_result(image_args, store, meta, arr, st, vd)
     structured = result["structuredContent"]
     structured["role"] = "template"
     structured["next_call"] = ("fullseye_pipeline(handle=<scene_handle>, "
@@ -2342,7 +2344,7 @@ def _pipeline_dry_run(a: dict, store: HandleStore, max_structured_bytes: int) ->
 
 def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int) -> dict:
     """Run a pipeline transactionally / 失敗時は生成物と追い出しを元に戻す。"""
-    checkpoint = store.checkpoint()
+    checkpoint = store.begin_transaction()
     try:
         result = _pipeline_dag_impl(a, cat, store, max_structured_bytes=max_structured_bytes)
     except BaseException:
@@ -2359,6 +2361,8 @@ def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_b
                 if isinstance(row, dict):
                     for key in ("handle", "value_handle", "field_handles"):
                         row.pop(key, None)
+    else:
+        store.commit(checkpoint)
     return result
 
 
@@ -2762,6 +2766,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
 
 
 def _fix_text(a: dict, store: HandleStore) -> dict:
+    with store.transaction():
+        return _fix_text_impl(a, store)
+
+
+def _fix_text_impl(a: dict, store: HandleStore) -> dict:
     """:func:`glyphops.correct_spec` を MCP から。**color ハンドル以外は拒否**し、
     直した画像はハンドルと全解像度 PNG(resource_link)の両方で返す —— 呼ぶ側(LLM)は
     画素を見られないので、ファイルとして受け取れる形が要る。"""
