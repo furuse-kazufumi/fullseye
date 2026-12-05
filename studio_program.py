@@ -3128,8 +3128,13 @@ def python_to_hdev(text: str) -> tuple:
             knobs.append(-float(node.value) if node is not a else float(node.value))
         else:
             kw = {k.arg: k.value for k in call.keywords}
+            if len(knobs) > 2:
+                errs.append("line %d: %s takes at most 2 knobs (a, b), got %d" % (ln, fname, len(knobs)))
             for key in ("a", "b"):
                 if key in kw:
+                    if len(knobs) > (0 if key == "a" else 1):
+                        errs.append("line %d: %s: %s given twice" % (ln, fname, key))
+                        continue
                     node = kw[key]
                     if not (isinstance(node, ast.Constant) and _is_knob(node.value)):
                         errs.append("line %d: knobs must be number literals to go back" % ln)
@@ -3168,6 +3173,9 @@ def export_python_script(text: str, current_stages: Sequence | None = None) -> s
         raise ValueError(errs[0])
     if syn != SYNTAX_PYTHON:
         raise ValueError("an HDevelop-style program is exported by the pipeline exporter (export_standalone)")
+    invalid = next((p for p in check_program(text, syntax=SYNTAX_PYTHON) if p.severity == "error"), None)
+    if invalid is not None:
+        raise ValueError(invalid.message)
     head = ["# Fullseye Studio Program (Python) — exported.",
             "# Run: py -3.11 this.py INPUT_IMAGE [OUTPUT]   (.npy in = the array as is, .npy out = exact values)",
             "from fullseye.studio_prelude import *   # op functions, img, show, op, pipeline, np, fs",
@@ -3853,6 +3861,11 @@ def _op_call_problems(tree, known_ops: set, shadowed: set) -> list:
                     out.append(_P(k.value.lineno, k.value.col_offset, k.value.end_lineno, k.value.end_col_offset,
                                   "error", "unknown_keyword", "%s has no keyword '%s' (only a= and b=)" % (name, k.arg),
                                   "Use a= or b=", name=name, keyword=k.arg))
+            for i, label in enumerate(("a", "b")):
+                if i < len(knobs) and any(k.arg == label for k in c.keywords):
+                    out.append(_P(c.lineno, c.col_offset, c.end_lineno, c.end_col_offset, "error", "duplicate_argument",
+                                  "%s: %s given twice" % (name, label),
+                                  "Pass each knob only once", name=name, knob=label))
             labelled = list(zip(("a", "b"), knobs)) + [(k.arg, k.value) for k in c.keywords if k.arg in ("a", "b")]
             for label, node in labelled:
                 v = num(node)

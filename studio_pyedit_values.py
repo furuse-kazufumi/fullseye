@@ -557,7 +557,7 @@ def children(value, *, ancestors: Iterable = (), explicit_attrs: Iterable = (), 
         if rest > 0:
             out.append(Child(tr("… %d more") % rest, None, more=rest))
     elif _isinst(value, (list, tuple)):
-        fields = getattr(type(value), "_fields", None) if _isinst(value, tuple) else None
+        fields = safe.static_getattr(type(value), "_fields", None) if _isinst(value, tuple) else None
         base_iter = list.__iter__ if _isinst(value, list) else tuple.__iter__
         for i, v in enumerate(itertools.islice(base_iter(value), n)):
             label = "[%d]" % i if not fields or i >= len(fields) else str(fields[i])

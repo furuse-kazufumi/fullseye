@@ -145,6 +145,8 @@ CHECK_TEMPLATES = (
     "Remove the extra arguments",
     "%s has no keyword '%s' (only a= and b=)",
     "Use a= or b=",
+    "%s: %s given twice",
+    "Pass each knob only once",
     "knob outside 0..1, will run with the nearest limit: %s %s=%.6g → %.6g",
     "Knobs a and b are 0..1 (the op maps them to its range)",
     "The result of %s is thrown away",

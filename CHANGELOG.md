@@ -8,6 +8,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.2.4 — (未定)
 
 - Studio の未完 f-string の置換フィールド内でも、通常の Python 名称・op 補完を表示します。
+- Studio の値ツリーは利用者値を安全に判定し、Watch の再評価を重ねず、Python→HDevelop 変換も重複つまみを拒否します。
 
 ## 1.2.2 — 2026-12-05
 
