@@ -60,6 +60,15 @@ def test_exact_name_and_halcon_name_come_first():
     assert r["ops"][0]["name"] == "abs_diff_image"
 
 
+def test_opencv_aliases_need_a_prefix_or_a_camel_case_compound():
+    assert opsearch._api_alias("threshold") is None
+    assert opsearch._api_alias("cv2.threshold") == "threshold"
+    assert opsearch._api_alias("cv.Canny") == "cv_canny"
+    assert opsearch._api_alias("findHomography") == "ransac_homography"
+    assert opsearch._api_alias("goodFeaturesToTrack") == "cv_good_features"
+    assert opsearch._api_alias("find homography") is None
+
+
 def test_language_is_inferred_from_the_query():
     assert detect_lang("잡음") == "ko" and detect_lang("ノイズ") == "ja"
     assert detect_lang("降噪") == "zh" and detect_lang("Rauschunterdrückung") == "de"

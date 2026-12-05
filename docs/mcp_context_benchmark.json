@@ -48,8 +48,8 @@
     {
       "task": "locate a part for handling",
       "tool_schema_tokens": 1496,
-      "response_tokens": 304,
-      "total_tokens": 1800,
+      "response_tokens": 305,
+      "total_tokens": 1801,
       "planned": true,
       "expected": "shape_locate",
       "expected_rank": 1,
@@ -60,8 +60,8 @@
     {
       "task": "fast structured-light depth",
       "tool_schema_tokens": 1496,
-      "response_tokens": 313,
-      "total_tokens": 1809,
+      "response_tokens": 303,
+      "total_tokens": 1799,
       "planned": true,
       "expected": "decode_fringe",
       "expected_rank": 2,

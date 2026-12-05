@@ -905,6 +905,14 @@ _API_ALIASES = {
     "cv2pencilsketch": "xcv_pencil_sketch", "pencilsketch": "xcv_pencil_sketch",
     "cv2stylization": "xcv_stylization", "stylization": "xcv_stylization",
 }
+# Unprefixed API names are accepted only when their original spelling is a
+# non-ordinary compound.  Keep the compact keys here because the lookup also
+# accepts harmless punctuation and underscores around an identifier.
+# 接頭辞なしで受けるのは、元の綴りが普通の単語でない複合名だけにする。
+_API_COMPOUND_ALIASES = frozenset(
+    key for key in _API_ALIASES
+    if not key.startswith("cv2")
+)
 
 # Failed shop-floor phrasings -> deterministic English retries.  Type names are
 # added separately below, so this table describes intent rather than topology.
@@ -1011,10 +1019,24 @@ def _api_alias(query: str) -> str | None:
     still have to earn their rank from the search index.
     明示表にある API 名だけを解決し、任意の識別子は索引で順位を得る。
     """
-    compact = re.sub(r"[^a-z0-9]+", "", _fold(query))
-    for alias, op in sorted(_API_ALIASES.items(), key=lambda item: -len(item[0])):
-        if alias in compact:
+    # A dotted cv/cv2 prefix is the unambiguous signal that an ordinary word
+    # is meant as an OpenCV API name.  Match the identifier before tokenizing
+    # so ``cv2.Canny`` and ``cv.threshold`` remain usable.
+    for match in re.finditer(r"(?<![A-Za-z0-9_])cv(?:2)?\.([A-Za-z][A-Za-z0-9_]*)", query):
+        alias = "cv2" + re.sub(r"[^a-z0-9]+", "", _fold(match.group(1)))
+        op = _API_ALIASES.get(alias)
+        if op is not None:
             return op
+
+    # Without the prefix, require the original identifier to show a
+    # camel-case compound.  Lowercasing first would make ordinary words such
+    # as ``canny`` indistinguishable from API spellings.
+    for identifier in re.findall(r"[A-Za-z][A-Za-z0-9_]*", query):
+        if not re.search(r"[a-z][A-Z]", identifier):
+            continue
+        alias = re.sub(r"[^a-z0-9]+", "", _fold(identifier))
+        if alias in _API_COMPOUND_ALIASES:
+            return _API_ALIASES[alias]
     return None
 
 

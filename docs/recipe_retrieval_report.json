@@ -191,8 +191,8 @@
       "id": "sp_dolp_050",
       "judge": "judge_dolp_mean",
       "top_2": [
-        "Sense — degree of linear polarization map from four analyzer angles (0/45/90/135)",
-        "Inspect — glossy (specular) area from polarization: DoLP map, threshold, area fraction"
+        "Inspect — glossy (specular) area from polarization: DoLP map, threshold, area fraction",
+        "Sense — degree of linear polarization map from four analyzer angles (0/45/90/135)"
       ],
       "hit": true
     },
@@ -201,7 +201,7 @@
       "judge": "judge_dolp_mean",
       "top_2": [
         "Sense — degree of linear polarization map from four analyzer angles (0/45/90/135)",
-        "Inspect — glossy (specular) area from polarization: DoLP map, threshold, area fraction"
+        "Preprocess — stack N frames with sigma clipping (noise drops as 1/sqrt N)"
       ],
       "hit": true
     },
@@ -210,7 +210,7 @@
       "judge": "judge_phase_mean",
       "top_2": [
         "Measure — wrapped phase from 4-step phase-shifted fringes",
-        "3D — height map from 4-step phase-shift fringes (decode, unwrap, scale)"
+        "3D — height of a bump by phase-shift structured light"
       ],
       "hit": true
     },
@@ -237,7 +237,7 @@
       "judge": "judge_depth_mean",
       "top_2": [
         "3D — height map from 4-step phase-shift fringes (decode, unwrap, scale)",
-        "Measure — wrapped phase from 4-step phase-shifted fringes"
+        "3D — height of a bump by phase-shift structured light"
       ],
       "hit": true
     }
