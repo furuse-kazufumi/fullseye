@@ -20,7 +20,7 @@
   "counts": {
     "fail_closed": 6,
     "documented_fallback": 10,
-    "silent_fallback": 1,
+    "silent_fallback": 2,
     "legitimate_empty": 20,
     "undecided": 1
   },
@@ -138,8 +138,19 @@
     },
     {
       "module": "fslib.py",
+      "function": "check_count",
+      "line": 76,
+      "exception_types": [
+        "TypeError, ValueError, OverflowError"
+      ],
+      "returned_or_assigned": "valid = False; count = None",
+      "classification": "silent_fallback",
+      "reason": "例外を値またはpassへ変換して呼出側から失敗を隠す"
+    },
+    {
+      "module": "fslib.py",
       "function": "Region.runs",
-      "line": 111,
+      "line": 129,
       "exception_types": [],
       "returned_or_assigned": "np.zeros((0, 3), dtype=np.int32)",
       "classification": "legitimate_empty",
@@ -148,7 +159,7 @@
     {
       "module": "fslib.py",
       "function": "Seq.__post_init__",
-      "line": 281,
+      "line": 299,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -159,7 +170,7 @@
     {
       "module": "fslib.py",
       "function": "_have_cv2",
-      "line": 460,
+      "line": 478,
       "exception_types": [
         "Exception"
       ],
@@ -366,7 +377,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3150,
+      "line": 3159,
       "exception_types": [
         "Exception"
       ],
