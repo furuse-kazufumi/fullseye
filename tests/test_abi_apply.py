@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tracemalloc
 from pathlib import Path
 
 import numpy as np
@@ -201,9 +202,14 @@ class Session:
     def runs(self, ptr) -> np.ndarray:
         n = C.c_int64()
         assert self.lib.fs_region_run_count(ptr, C.byref(n)) == FS_OK
-        buf = (FsRun * max(1, n.value))()
         w = C.c_int64()
-        assert self.lib.fs_region_runs(ptr, buf, max(1, n.value), C.byref(w)) == FS_OK
+        if n.value == 0:
+            assert self.lib.fs_region_runs(ptr, None, 0, C.byref(w)) == FS_OK
+            assert w.value == 0
+            return np.empty((0, 3), dtype=np.int32)
+        buf = (FsRun * n.value)()
+        assert self.lib.fs_region_runs(ptr, buf, n.value, C.byref(w)) == FS_OK
+        assert w.value == n.value
         return np.array([(r.row, r.col_begin, r.col_end) for r in buf[:n.value]],
                         dtype=np.int32).reshape(-1, 3)
 
@@ -411,7 +417,6 @@ def test_gauss_native_and_python_agree_to_the_edge(s, name, make, sigma):
 
 @pytest.mark.parametrize("name,make", PROBES, ids=[p[0] for p in PROBES])
 @pytest.mark.parametrize("lo,hi", [(0.5, 1.0), (0.5, 0.5), (0.0, 1.0)])
-@pytest.mark.parametrize("name,make", PROBES, ids=[p[0] for p in PROBES])
 def test_threshold_native_and_python_agree_run_for_run(s, name, make, lo, hi):
     """契約: 閉区間。run の並びまで一致する(R-2 の唯一の観測窓)。"""
     a = make()
@@ -435,8 +440,20 @@ def test_empty_region_runs_accepts_null_zero_and_rejects_missing_storage(s):
     count = C.c_int64()
     assert s.lib.fs_region_run_count(region, C.byref(count)) == FS_OK
     assert count.value == 0
+    tracemalloc.start()
+    try:
+        empty_runs = s.runs(region)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert empty_runs.shape == (0, 3)
+    assert peak < 4 * 1024 * 1024, "empty-region extraction allocated too much: %d bytes" % peak
     written = C.c_int64(-1)
     assert s.lib.fs_region_runs(region, None, 0, C.byref(written)) == FS_OK
+    assert written.value == 0
+    dummy = FsRun()
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, C.byref(dummy), 0, C.byref(written)) == FS_OK
     assert written.value == 0
     written = C.c_int64(-1)
     assert s.lib.fs_region_runs(region, None, 1, C.byref(written)) == FS_E_INVALID_ARG
@@ -461,8 +478,13 @@ def test_empty_region_runs_accepts_null_zero_and_rejects_missing_storage(s):
     short = (FsRun * max(1, count.value - 1))()
     assert s.lib.fs_region_runs(region, short, count.value - 1, C.byref(written)) == FS_E_INVALID_ARG
     assert written.value == count.value
+    written = C.c_int64(-7)
+    assert s.lib.fs_region_runs(None, None, 0, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == -7
+    assert s.lib.fs_region_runs(region, None, 0, None) == FS_E_INVALID_ARG
 
 
+@pytest.mark.parametrize("name,make", PROBES, ids=[p[0] for p in PROBES])
 def test_connection_measure_select_native_and_python_agree(s, name, make):
     """契約: 8 連結 / 最初の run の (row, col) 昇順 / 面積と重心 / 閉区間の select。
     両経路とも fs_apply で走らせ、**並びをソートせずに**突き合わせる。"""

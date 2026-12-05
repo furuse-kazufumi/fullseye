@@ -208,6 +208,11 @@ A direct contour input is an image `(height,width)` plus one or more
 part, so a result with no parts is rejected with `FS_E_UNSUPPORTED` and no
 result ID is created. Every part is a non-empty `(N,2)` coordinate matrix and
 carries an explicit `closed` flag.
+Blank or otherwise good images can legitimately produce zero contour sequences
+or zero points, so this rejection is not limited to malformed input. The
+`fs_last_error` text distinguishes that ordinary empty result from an actually
+unsupported operator: look for `returned 0 contour sequences` or
+`returned points shape (0, ...)`.
 `contours_bytes` and `contour_stride_bytes` bound the descriptor array. The flag is semantic: a
 closed C contour has an implicit last-to-first segment. The bridge maps it to
 the Python contour convention by repeating the first point when needed, and

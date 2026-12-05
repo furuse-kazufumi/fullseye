@@ -974,6 +974,31 @@ def test_native_bridge_refuses_empty_coordinate_outputs_with_the_abi_contract(
     assert "少なくとも 1" in message and "返してください" in message
 
 
+def test_native_empty_contour_result_is_reported_as_unsupported(abi):
+    """The real contour operator reports ordinary zero output per the header contract.
+
+    The original repro expected FS_OK for this case, but the header is the
+    contract and the document was stale; preserve the implemented refusal.
+    / 実際の op でもヘッダの空結果拒否を確認する。
+    """
+    status, result = _call(abi, "registry:sk_find_contours",
+                            [_image(np.zeros((8, 8), dtype=np.float64))])
+    assert status == FS_E_UNSUPPORTED
+    assert not result.value
+    message = _error(abi[0], abi[1])
+    assert "0 contour sequences" in message
+
+
+def test_c_api_docs_require_nonempty_coordinate_results():
+    """The public guide must match the header's positive-N/one-part contract."""
+    guide = (ROOT / "docs" / "C_API.md").read_text(encoding="utf-8")
+    assert "results may be an empty" not in guide
+    assert "N > 0" in guide and "one or more" in guide
+    assert "Blank or otherwise good images" in guide
+    assert "returned 0 contour sequences" in guide
+    assert "returned points shape (0, ...)" in guide
+
+
 @pytest.mark.parametrize("closed,expected", [(False, 8.0), (True, 12.0)])
 def test_contour_closed_flag_controls_the_implicit_last_segment(abi, closed, expected):
     """The explicit flag maps to Python's repeated-endpoint convention.

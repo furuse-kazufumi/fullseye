@@ -2831,7 +2831,7 @@
 
 ## `tests/test_abi_apply.py`
 
-- **L78** _(ja)_ — ★target dir は **別に切る**。最初は `target/release`(既定)に建ててそこから直接ロードして いたが、同じプロセスで後に走る `test_rust_abi_parity.py` が `cargo build --release` (feature なし)で同じ DLL を書き換えようとし、ロード済みでロックされているので ビルドに失敗 → **36 件が黙って SKIP** になった([[feedback_zero_findings_may_mean_never_executed]])。 建てる場所を分け、ロードは tmp へのコピーから行う。
+- **L79** _(ja)_ — ★target dir は **別に切る**。最初は `target/release`(既定)に建ててそこから直接ロードして いたが、同じプロセスで後に走る `test_rust_abi_parity.py` が `cargo build --release` (feature なし)で同じ DLL を書き換えようとし、ロード済みでロックされているので ビルドに失敗 → **36 件が黙って SKIP** になった([[feedback_zero_findings_may_mean_never_executed]])。 建てる場所を分け、ロードは tmp へのコピーから行う。
 
 ## `tests/test_abi_conformance.py`
 
