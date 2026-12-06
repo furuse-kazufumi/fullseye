@@ -143,11 +143,14 @@ def test_run_pipeline_bad_forms_say_why():
         fs.run_pipeline(IMG, [{"op": "gaussian", "sigma": 2}])
     with pytest.raises(TypeError, match="must be numbers"):
         fs.run_pipeline(IMG, [("gaussian", {"a": "x"})])
-    with pytest.raises(TypeError, match="expected"):
+    # UX-L3b: pipeline knob validation now reports the same actionable
+    # numeric contract as fullseye.apply (the old tuple-shape wording was
+    # less useful and differed by entry point).
+    with pytest.raises(TypeError, match="must be numbers"):
         fs.run_pipeline(IMG, [("gaussian", "0.3")])
-    with pytest.raises(TypeError, match="stage 0"):
-        fs.run_pipeline(IMG, [(0.3, "gaussian")])
     with pytest.raises(TypeError, match="stage 1"):
+        fs.run_pipeline(IMG, [(0.3, "gaussian")])
+    with pytest.raises(TypeError, match="stage 2"):
         fs.run_pipeline(IMG, ["gaussian", 42])
     with pytest.raises(KeyError, match="unknown operator 'nope'"):
         fs.run_pipeline(IMG, "gaussian,nope")                 # 1 文字ずつでなく語として引く

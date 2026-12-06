@@ -1629,9 +1629,10 @@ def __getattr__(name):
         real, what = hint
         raise AttributeError(
             "module 'fullseye' has no attribute '%s'; did you mean '%s'? (%s)" % (name, real, what))
-    extra = _op_attr_hint(name)
-    if extra:
-        raise AttributeError("module 'fullseye' has no attribute '%s'; %s" % (name, extra))
+    # Close-name hints belong to the explicit ``op``/``ledger`` namespaces.
+    # The facade deliberately keeps unrelated typos as the ordinary Python
+    # AttributeError so ``hasattr`` and callers relying on that contract stay
+    # predictable. / 近い名前の案内は明示的な名前空間だけで行う。
     raise AttributeError("module 'fullseye' has no attribute '%s'" % name)
 
 

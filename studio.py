@@ -19921,7 +19921,8 @@ def build_window(model=None, start_mode="pipeline"):
             hits = [n for n in names if q.lower() in n.lower()] if q else names
             if q and not hits:
                 try:                                    # 名前に無ければ説明文から探す(和文も可)
-                    hits = [h["name"] for h in opassist.find(q, limit=40) if h.get("name") in names]
+                    hits = [(h.get("op") or h.get("name")) for h in opassist.find(q, limit=40)
+                            if (h.get("op") or h.get("name")) in names]
                 except Exception:                       # noqa: BLE001 — 検索は補助
                     hits = []
             op_list.clear(); op_list.addItems(hits)

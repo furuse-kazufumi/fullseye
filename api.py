@@ -3709,8 +3709,11 @@ def _prepare_pipeline(image, stages, a, b, policy):
     if ops_:
         try:
             _refuse_nonfinite(image, ops_[0].name)   # the entry value, once (stage outputs are sanitised by the guard)
-        except Exception as exc:
-            raise type(exc)("stage 1 (%r): %s" % (norm[0][0], exc)) from exc
+        except Exception:
+            # This is the pipeline's input-image gate, not a stage knob or
+            # operator failure. Keep its established ``op: ...`` message;
+            # stage numbering is added only when a particular stage failed.
+            raise
     return image, checked, ops_
 
 
@@ -4014,8 +4017,9 @@ def list_ops(sort: str | None = None, search: str | None = None,
     *sort* and *search* are both case-insensitive, and *search* ignores accents
     (``"ötsu"`` finds ``otsu``; 2026-09-20, GenSpark N85 — ``sort="IMAGE"`` used to match nothing)."""
     kw = _fold(search or "")
+    requested_sort = sort
     if sort and _fold(sort) != "any":
-        from fullseye.opsearch import check_vocab
+        from fullseye.opsearch import check_vocab, normalize_sort
         sort = check_vocab(sort, "sort")
     sort_key = _fold(sort or "")
     rows = (_rows() + (algo_rows() if include_algo else [])
@@ -4024,14 +4028,20 @@ def list_ops(sort: str | None = None, search: str | None = None,
             #: ``docs/OP_INDEX.json`` が動く)。台帳 op は ``a`` / ``b`` を取らないので常に None。
             + [dict(r, knobs=None) for r in (ledger_rows() if include_ledger else [])])
     if sort_key:
-        known = sorted({r["in_sort"] for r in rows})
-        if sort_key not in {_fold(k) for k in known}:
+        known = sorted({r["in_sort"] for r in rows if r["in_sort"]})
+        raw_key = _fold(requested_sort or "")
+        exact_raw = raw_key in {_fold(k) for k in known}
+        if not exact_raw and sort_key not in {_fold(k) for k in known} \
+                and normalize_sort(requested_sort) not in {normalize_sort(k) for k in known}:
             # ★2026-09-20(GenSpark 第 24 報 N95): 綴り違いの sort が黙って 0 行だった(「該当なし」と区別できない)。
             raise ValueError("list_ops: unknown sort %r; choose from: %s" % (sort, ", ".join(known)))
     out = []
     for r in rows:
-        if sort_key and _fold(r["in_sort"]) != sort_key:
-            continue
+        if sort_key:
+            raw_match = _fold(requested_sort or "") == _fold(r["in_sort"] or "")
+            canonical_match = (not exact_raw) and normalize_sort(r["in_sort"]) == sort_key
+            if not (raw_match or canonical_match):
+                continue
         hay = _fold(r["name"] + " " + (r["halcon"] or "") + " " + r["category"])
         if kw and kw not in hay:
             continue
