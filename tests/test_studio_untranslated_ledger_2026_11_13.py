@@ -54,7 +54,8 @@ _CALLS = {"flash": (0,), "report_error": (0,), "ERROR_HOOK": (1, 2), "CONFIRM_HO
 #: setText で置いた部品の字は言語の切り替えの時に表を引く
 _TR_INSIDE = ("flash", "report_error", "setText")
 #: 呼び出しごとの件数の下限(走査が一部だけ空になっても気づく。実数の 8 割ほど)
-_FLOORS = {"flash": 40, "report_error": 28, "setWindowTitle": 16, "setText": 30, "setPlaceholderText": 8}
+#: report_error は訳を付けて直書きが減ったため、実測値に合わせて 22 へ下げている。
+_FLOORS = {"flash": 40, "report_error": 22, "setWindowTitle": 16, "setText": 30, "setPlaceholderText": 8}
 
 
 def _english(text):

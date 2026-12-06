@@ -387,7 +387,7 @@ Bei gleichnamigen Dateien wählen Sie zwischen „nicht überschreiben“, „ü
 
 ## Anzeigebereich und Rohdaten
 
-**Automatisch je Bild** berechnet für jedes Bild einen eigenen Bereich, **Gemeinsam für Vergleichsbilder** verwendet einen Bereich für A/B und **Manuell** wendet die eingegebenen Grenzen auf Anzeigemodi an, die einen Wertebereich verwenden. Ein Modus ohne Wertebereich, etwa `region overlay`, weist im Label darauf hin. Der Hinweis „nur Anzeigeverarbeitung“ bedeutet, dass die Rohwerte unverändert bleiben. NaN und Inf erscheinen magenta; Werte außerhalb des Bereichs erhalten die Endfarbe und lösen eine Warnung mit Pixelzahl aus. Beim Speichern stehen **Originalwerte**, **aktuelles Anzeigebild** und **beides** zur Wahl; Originalwerte sind voreingestellt.
+**Automatisch je Bild** berechnet für jedes Bild einen eigenen Bereich, **Gemeinsam für Vergleichsbilder** verwendet einen Bereich für A/B und **Manuell** wendet die eingegebenen Grenzen auf Anzeigemodi an, die einen Wertebereich verwenden. Ein Modus ohne Wertebereich, etwa `region overlay`, weist im Label darauf hin. Der Hinweis „nur Anzeigeverarbeitung“ bedeutet, dass die Rohwerte unverändert bleiben. NaN und Inf erscheinen magenta; Werte außerhalb des Bereichs erhalten die Endfarbe und lösen eine Warnung mit Pixelzahl aus. Beim Speichern stehen **Rohwerte speichern (.npy)…**, **Anzeigebild speichern (.png)…** und **Beides speichern…** zur Wahl.
 
 ## Zusammenhang zwischen Export und Save/Open
 

@@ -1338,15 +1338,19 @@ def test_opening_a_file_successfully_ends_an_earlier_failure(launch, tmp_path):
 
 
 # ---- エラーの文に、手元のパスを入れない(公開前の独立レビュー S1) ----
-def _assert_no_secret_anywhere(dlg, opened, name):
+def _assert_no_secret_anywhere(dlg, opened, name, *, name_only=False):
     """いまの下見・選択肢の文・注記・「開く」で渡る URL・クリップボードのどこにも、利用者名・フォルダ名が無い。"""
     shown = dlg.preview.toPlainText()
     assert dlg.kind() == "error" and dlg.prompt() is not None
     assert _no_secret(shown) == [], shown
-    assert "<…>/" + name in shown and dlg.prompt().paths_hidden >= 1
-    assert "written as <…>/name" in shown                          # 落とした事を、相談文に書く
+    if name_only:
+        assert name in shown and dlg.prompt().paths_hidden == 0
+    else:
+        assert "<…>/" + name in shown and dlg.prompt().paths_hidden >= 1
+        assert "written as <…>/name" in shown                      # 落とした事を、相談文に書く
     assert _no_secret(_label(dlg, "error")) == [] and "C:" not in _label(dlg, "error")
-    assert "Local file paths were reduced to the file name" in dlg.note.text()
+    if not name_only:
+        assert "Local file paths were reduced to the file name" in dlg.note.text()
     before = len(opened)
     dlg.question.setText("q %d" % before); _pump(0.03)             # 連打の間を置く決まりに掛からないよう、文を変える
     dlg.btn_open.click(); dlg.btn_copy.click(); _pump(0.05)
@@ -1388,19 +1392,30 @@ def test_a_broken_pipeline_file_puts_no_folder_or_user_name_into_the_question(la
     bad = folder / "broken_pipeline.json"
     bad.write_text("{ this is not json", encoding="utf-8")
     win._open_pipe_path(str(bad)); _pump()
-    dlg = win._open_ask("error"); _pump()
-    _assert_no_secret_anywhere(dlg, opened, "broken_pipeline.json")
+    rows = [i for i in range(win._problems_list.count()) if "broken_pipeline.json" in win._problems_list.item(i).text()]
+    assert rows
+    win._problems_list.setCurrentRow(rows[0])
+    from PySide6 import QtGui, QtWidgets
+    menu = QtWidgets.QMenu(win)
+    label, callback = win._ctx["problems"]()[0]
+    action = QtGui.QAction(label, menu)
+    action.triggered.connect(callback)
+    menu.addAction(action)
+    action.trigger()                                           # Problems の本物の QAction 入口
+    _pump()
+    dlg = win._ask_dlg
+    _assert_no_secret_anywhere(dlg, opened, "broken_pipeline.json", name_only=True)
     shown = dlg.preview.toPlainText()
-    assert shown.count("<…>/broken_pipeline.json") >= 2 and dlg.prompt().paths_hidden >= 2
+    assert shown.count("broken_pipeline.json") >= 2 and dlg.prompt().paths_hidden == 0
     assert str(tmp_path) not in shown and tmp_path.as_posix() not in shown and tmp_path.name not in shown
-    assert _block(shown).startswith("Could not open pipeline\n") and "The step could not run" not in shown
+    assert _block(shown).startswith("Could not open pipeline: ") and "The step could not run" not in shown
     # Problems 欄のその行の右クリックでも同じ
     rows = [i for i in range(win._problems_list.count()) if "broken_pipeline.json" in win._problems_list.item(i).text()]
     assert rows
     win._problems_list.setCurrentRow(rows[0])
     dict(win._ctx["problems"]())["Ask an AI about this error…"](); _pump()
     assert _label(dlg, "error").startswith("The error you right-clicked: Could not open pipeline")
-    _assert_no_secret_anywhere(dlg, opened, "broken_pipeline.json")
+    _assert_no_secret_anywhere(dlg, opened, "broken_pipeline.json", name_only=True)
 
 
 def _report_error_shapes():

@@ -10109,7 +10109,10 @@ def build_window(model=None, start_mode="pipeline"):
             keep = _list_selection_key(found)
             _sync_panel_search_names()
             found.clear()
-            for panel in studio_layout.find_panels(text):   # strongest match first; ties retain PANELS order
+            panels = studio_layout.find_panels(text)
+            if not str(text or "").strip():
+                panels = studio_panels.panel_order(win, panels)
+            for panel in panels:                             # ranked matches; empty query follows the panel rail
                 if panel not in win._docks:                 # result is the central widget, not a QDockWidget
                     continue
                 item = QtWidgets.QListWidgetItem(win._docks[panel].windowTitle())
@@ -12622,29 +12625,30 @@ def build_window(model=None, start_mode="pipeline"):
         status.clearMessage()
         show_result()
         _place_program_cursor(_stage_line(newpos))
-        _show_pipeline_tab_once()
+        _show_pipeline_tab_once(raise_tab=raise_tab)
         _update_next_stage_hint()
         _say = tr("Stage added. Adjust its values in the %s panel.") % dock_pipe.windowTitle()
         flash(_say)
         return True
 
-    def _show_pipeline_tab_once():
+    def _show_pipeline_tab_once(raise_tab=True):
         """気づける入口(2026-11-13、初回起動の点検): この窓で最初の op を入れた時に 1 度だけ、段ごとの途中の絵・個数・
         時間・メモリとつまみのある「処理手順と調整」のタブを前へ(op の一覧と同じ所にタブで重なり、隠れている時だけ)。
 
-        ★2026-11-15(PR #316 の独立レビュー): 前へ出す時は、キーボードの焦点も段の一覧へ移す。従来は焦点が隠れた
+        ★2026-11-15(PR #316 の独立レビュー): 通常の + では前へ出す時にキーボードの焦点も段の一覧へ移す。従来は焦点が隠れた
         op の一覧の側(検索欄・一覧・+ ボタン)に残り、続けて打った字や Enter が見えない所で op を足していた。
-        検索欄の Enter で入れた時はタブを切り替えない(``add_op(..., raise_tab=False)``)—— 検索欄は見えたまま、
-        続けて打つ字はそこに入る。"""
+        検索欄の Enter でも隠れた dock は表示するが、タブを切り替えず(``add_op(..., raise_tab=False)``)、
+        検索欄の焦点と選択状態を保つ。"""
         if state.get("pipeline_tab_shown") or len(model.stages) != 1:
             return
         state["pipeline_tab_shown"] = True
         try:
             dock_pipe.show()
-            dock_pipe.raise_()
-            _fw = win.focusWidget()
-            if _fw is not None and (_fw is dock_ops or dock_ops.isAncestorOf(_fw)):
-                stage_list.setFocus(QtCore.Qt.OtherFocusReason)
+            if raise_tab:
+                dock_pipe.raise_()
+                _fw = win.focusWidget()
+                if _fw is not None and (_fw is dock_ops or dock_ops.isAncestorOf(_fw)):
+                    stage_list.setFocus(QtCore.Qt.OtherFocusReason)
         except Exception as exc:                            # noqa: BLE001 -- 入口のために段の追加を落とさない
             _log_soft_failure("could not bring the pipeline tab forward", exc)
 

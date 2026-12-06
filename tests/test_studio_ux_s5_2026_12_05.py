@@ -142,6 +142,7 @@ def test_application_studio_file_dialog_titles_are_not_raw_literals():
     アプリケーションの studio*.py に、翻訳を通らない QFileDialog の題を残さない。
     """
     calls = []
+    raw_titles = []
     root = Path(__file__).resolve().parents[1]
     for path in sorted(root.glob("studio*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -151,9 +152,11 @@ def test_application_studio_file_dialog_titles_are_not_raw_literals():
             if node.func.attr not in {"getOpenFileName", "getSaveFileName", "getExistingDirectory", "getOpenFileNames"}:
                 continue
             assert len(node.args) >= 2, (path, node.lineno)
+            calls.append((str(path), node.lineno, node.args[1]))
             if isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str):
-                calls.append((str(path), node.lineno, node.args[1].value))
-    assert calls == []
+                raw_titles.append((str(path), node.lineno, node.args[1].value))
+    assert len(calls) >= 32, len(calls)       # f-strings and concatenated titles count too
+    assert raw_titles == []
 
 
 def test_all_project_path_callers_use_the_single_default_location_helper():
@@ -163,10 +166,27 @@ def test_all_project_path_callers_use_the_single_default_location_helper():
     """
     root = Path(__file__).resolve().parents[1]
     tree = ast.parse((root / "studio.py").read_text(encoding="utf-8"))
-    calls = [
-        node for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "_proj_path"
-    ]
-    assert len(calls) >= 6
+    calls = []
+    for path in sorted(root.glob("studio*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            if isinstance(node.func, ast.Name) and node.func.id == "_proj_path":
+                calls.append(node)
+                continue
+            if (isinstance(node.func, ast.Attribute) and node.func.attr == "get"
+                    and isinstance(node.func.value, ast.Attribute)
+                    and isinstance(node.func.value.value, ast.Name)
+                    and node.func.value.value.id == "self"
+                    and isinstance(node.args[0], ast.Constant)
+                    and node.args[0].value == "proj_path"):
+                calls.append(node)                     # Python mode's ctx.get("proj_path") path
+                continue
+            if (isinstance(node.func, ast.Subscript)
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "ctx"
+                    and isinstance(node.func.slice, ast.Constant)
+                    and node.func.slice.value == "proj_path"):
+                calls.append(node)                     # also count a direct ctx["proj_path"] call
+    assert len(calls) >= 10, len(calls)

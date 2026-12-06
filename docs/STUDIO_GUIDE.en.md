@@ -394,7 +394,7 @@ Choose Build processing, Compare results, Inspect values, or Make code in the to
 
 ## Display range and source data
 
-**Auto per image** assigns a range to each image, **Shared for comparison** uses one range across A/B, and **Manual** applies the entered limits to display modes that use a value range. A mode that does not use the range, such as `region overlay`, says so in the label. The “display processing only” note means that source values are unchanged. NaN and Inf are magenta; values outside the range use the end colours and produce a pixel-count warning. When saving, choose **Original values**, **Current display image**, or **Both**; original values are the default.
+**Auto per image** assigns a range to each image, **Shared for comparison** uses one range across A/B, and **Manual** applies the entered limits to display modes that use a value range. A mode that does not use the range, such as `region overlay`, says so in the label. The “display processing only” note means that source values are unchanged. NaN and Inf are magenta; values outside the range use the end colours and produce a pixel-count warning. When saving, choose **Save raw values (.npy)…**, **Save displayed image (.png)…**, or **Save both…**.
 
 ## The relationship between Export and Save/Open
 

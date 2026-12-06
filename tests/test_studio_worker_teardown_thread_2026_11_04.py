@@ -111,6 +111,7 @@ def test_batch_worker_is_destroyed_on_the_gui_thread(tmp_path):
     for index in range(2):
         imgio.save(str(root / ("part_%03d.png" % index)), np.full((4, 5), index, np.uint8))
     win, _model = studio.build_window()
+    _model.stages = [["gaussian", 0.5, 0.5]]
     win._actions["batch_apply"].trigger(); _app().processEvents()
     fields = win._batch_dialog_fields
     fields["folder"].setText(str(root)); fields["output"].setText(str(tmp_path / "out"))

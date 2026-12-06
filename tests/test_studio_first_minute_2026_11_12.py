@@ -206,6 +206,7 @@ PENDING_ROWS -= 2    # 2026-12-05: パネルを探す窓の入力欄の案内と
 PENDING_ROWS -= 3    # 2026-12-06 UX L1b: save/open labels and failure titles moved to six-language strings
 PENDING_ROWS -= 1    # 2026-12-06 UX L1b: pipeline-open title completed its six-language row
 PENDING_ROWS -= 2    # 2026-12-06 UX L1b: duplicate save/open rows removed after loader validation
+PENDING_ROWS -= 1    # 2026-12-06 UX L1c: Open image now has six-language translations in strings
 
 
 # --------------------------------------------------------------------------- #
