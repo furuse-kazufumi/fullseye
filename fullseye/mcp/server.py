@@ -41,6 +41,7 @@ from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_messag
 from .catalog import Catalog, CatalogError, SOURCES
 from .diagnose import side_by_side, stats_of, verdict_of
 from .handles import HandleError, HandleStore, safe_exception_detail, value_nbytes
+from fullseye.opsearch import TEMPLATE_REQUIRED_OPS
 
 #: Supported revisions live here so discovery, rejection, and legacy negotiation
 #: cannot drift / 対応版はここだけに置き、発見・拒否・旧版交渉の食い違いを防ぐ。
@@ -146,11 +147,16 @@ TOOLS: dict[str, dict] = {
                        "constraints":{"type":"object", "description":"測定済みの絞り込み条件 / measured selection constraints",
                                       "properties":{
                                           "device":{"type":"string", "description":"実行装置 / execution device (cpu or cuda)"},
-                                          "batch":{"type":"integer", "minimum":1, "description":"バッチ数 / batch size"},
-                                          "time_budget_ms":{"type":"number", "minimum":0, "description":"許容時間(ms) / time budget in milliseconds"},
-                                          "exact":{"type":"boolean", "description":"厳密さを優先 / prefer exactness"},
-                                          "edge_preserving":{"type":"boolean", "description":"輪郭保持を優先 / prefer edge preservation"},
-                                          "stable":{"type":"boolean", "description":"安定性を優先 / prefer stability"},
+                                           # These are advisory measured-fact
+                                           # filters.  ``choose`` historically
+                                           # accepted legacy scalar values and
+                                           # performs the semantic filtering it
+                                           # can actually justify.
+                                           "batch":{"description":"バッチ数 / batch size"},
+                                           "time_budget_ms":{"description":"許容時間(ms) / time budget in milliseconds"},
+                                           "exact":{"description":"厳密さを優先 / prefer exactness"},
+                                           "edge_preserving":{"description":"輪郭保持を優先 / prefer edge preservation"},
+                                           "stable":{"description":"安定性を優先 / prefer stability"},
                                       }}},"required":["candidates"],"additionalProperties":False}},
     "fullseye_search_ops": {
         "description": (
@@ -601,12 +607,28 @@ def _check_vocab(value: str | None, field: str) -> str | None:
         return check_vocab(value, field)
     except ValueError as exc:
         label = field.removesuffix("_sort") if field.endswith("_sort") else field
-        choices = (known_sorts() if label in {"sort", "in", "out", "start", "goal"} else None)
+        if label in {"sort", "in", "out", "start", "goal"}:
+            choices = known_sorts()
+            noun = "型"
+        elif label == "dim":
+            from fullseye.opsearch import known_dims
+            choices = known_dims()
+            noun = "次元"
+        else:
+            choices = None
+            noun = label
         data = {"field": field, "value": value}
         if choices is not None:
             from difflib import get_close_matches
-            data["candidates"] = get_close_matches(value, sorted(choices), n=3, cutoff=0.4)
-        raise ArgError(str(exc), data=data) from None
+            data["candidates"] = get_close_matches(value.lower(), sorted(choices), n=3, cutoff=0.4)
+            close = data["candidates"]
+            if close:
+                message = "知らない種別(%s) %r。近い%s: %s" % (noun, value, noun, ", ".join(close))
+            else:
+                message = "知らない種別(%s) %r(利用できる語を確認してください)" % (noun, value)
+            if close:
+                message += " (did you mean)"
+        raise ArgError(message, data=data) from None
 
 
 class ProtocolRequestError(ValueError):
@@ -622,14 +644,14 @@ MAX_SCHEMA_DEPTH = 64
 
 
 _SCHEMA_ONE_OF = "{path} must match exactly one of the oneOf schemas (received: {received})"
-_SCHEMA_TYPE = "{path} must be a {expected} (received: {received})"
+_SCHEMA_TYPE = "{path} must have type {expected} (received: {received})"
 _SCHEMA_UNKNOWN_ARGUMENT = (
     "{path} has unknown argument(s): {extra}; allowed arguments: {allowed}{near}"
 )
 _SCHEMA_REQUIRED = "{path}.{name} is required (received: missing)"
-_SCHEMA_MIN_ITEMS = "{path} needs at least {minimum} {unit} (received: {received})"
+_SCHEMA_MIN_ITEMS = "{path} must contain at least {minimum} {unit} (received: {received})"
 _SCHEMA_MAX_ITEMS = (
-    "{path} has {received} {unit}; the maximum is {maximum} {unit}"
+    "{path} contains {received} {unit}; the maximum is {maximum} {unit}"
 )
 _SCHEMA_ENUM = "{path} must be one of {allowed} (received: {received})"
 _SCHEMA_MINIMUM = "{path} must be at least {minimum} (received: {received})"
@@ -644,13 +666,47 @@ _SCHEMA_MAX_LENGTH = (
 
 def _schema_message(template: str, **values: object) -> str:
     """Translate one MCP schema diagnostic before formatting it."""
-    from fsi18n import msg
-    return msg(template, **values)
+    # MCP retained Japanese as its implicit 1.2.4 language.  The library-wide
+    # fsi18n default remains English; only an explicit MCP language selection
+    # changes this surface. / MCP の既定言語だけを互換維持する。
+    import fsi18n
+    lang = os.environ.get("FULLSEYE_LANG", "").strip().lower() or "ja"
+    if lang == "en":
+        text = template
+    else:
+        try:
+            table_path = pathlib.Path(__file__).resolve().parents[1] / "i18n" / (lang + ".json")
+            table = json.loads(table_path.read_text(encoding="utf-8"))
+            text = table.get(template, template) if isinstance(table, dict) else template
+        except Exception:  # noqa: BLE001 - diagnostics must never mask the input error
+            text = template
+    try:
+        rendered = text.format(**values)
+        if lang == "en":
+            rendered = rendered.replace("1 items", "1 item").replace("1 stages", "1 stage")
+        return rendered
+    except Exception:
+        return template.format(**values)
 
 
 def _json_value(value: object) -> str:
     """Render an untrusted schema value without locale-dependent repr output."""
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+    # Error text is part of the model-facing response budget. Never echo an
+    # attacker-controlled megabyte string or list verbatim.
+    try:
+        if isinstance(value, str) and len(value) > 60:
+            suffix = "…(全%d文字)" if os.environ.get("FULLSEYE_LANG", "").lower() != "en" else "…(%d chars)"
+            value = value[:60] + (suffix % len(value))
+        elif isinstance(value, (list, tuple)) and len(value) > 8:
+            suffix = "…(全%d個)" if os.environ.get("FULLSEYE_LANG", "").lower() != "en" else "…(%d items)"
+            value = list(value[:8]) + [suffix % len(value)]
+        rendered = json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+        if len(rendered) > 240:
+            suffix = "…(省略)" if os.environ.get("FULLSEYE_LANG", "").lower() != "en" else "…(truncated)"
+            rendered = json.dumps(rendered[:180] + suffix, ensure_ascii=False)
+        return rendered
+    except Exception:  # noqa: BLE001
+        return json.dumps(str(value)[:180], ensure_ascii=False)
 
 
 def _validate(schema: dict, args: Any) -> dict:
@@ -1051,6 +1107,19 @@ def _structured_summary(value: dict) -> str:
     reason = value.get("reason") or value.get("verdict")
     first = ("ok" if ok else "error") + ((": " + str(reason)) if reason else "")
     lines = [first]
+    missing = value.get("missing")
+    if isinstance(missing, list) and missing:
+        dropped = []
+        for item in missing[:4]:
+            if isinstance(item, dict):
+                name = item.get("name", "?")
+                reason_text = item.get("reason", "omitted")
+                near = item.get("near") or []
+                suffix = ("; near=" + ",".join(map(str, near[:3]))) if near else ""
+                dropped.append("%s(%s%s)" % (name, reason_text, suffix))
+            else:
+                dropped.append(str(item))
+        lines.append("missing=" + "/".join(dropped))
     count_parts = []
     for key in ("total", "returned", "count"):
         if key in value:
@@ -1063,6 +1132,12 @@ def _structured_summary(value: dict) -> str:
             names = [str(name) for name in names if name]
             if names:
                 count_parts.append("top=" + ",".join(names))
+            if key == "cards" and rows and isinstance(rows[0], dict):
+                card = rows[0]
+                if card.get("in_sort") or card.get("out_sort"):
+                    count_parts.append("sort=%s→%s" % (card.get("in_sort", "?"), card.get("out_sort", "?")))
+                if card.get("call"):
+                    count_parts.append("call=" + str(card["call"]))
             break
     if value.get("op"):
         count_parts.append("op=" + str(value["op"]))
@@ -1086,12 +1161,22 @@ def _structured_summary(value: dict) -> str:
         tail.append("hint=" + str(value["hint"]))
     if value.get("next_tool"):
         tail.append("next_tool=" + str(value["next_tool"]))
+    if value.get("next_call"):
+        tail.append("next_call=" + str(value["next_call"]))
+    error = value.get("error")
+    if not isinstance(error, dict):
+        errors = value.get("errors")
+        error = errors[0] if isinstance(errors, list) and errors and isinstance(errors[0], dict) else None
+    if isinstance(error, dict):
+        tail.append("error=" + str(error.get("reason") or error.get("type") or "error"))
+        if error.get("instead"):
+            tail.append("instead=" + ",".join(map(str, error["instead"][:3])))
     fixes = value.get("fixes")
     if isinstance(fixes, list) and fixes and isinstance(fixes[0], dict) and fixes[0].get("call"):
         tail.append("fix=" + str(fixes[0]["call"]))
     if tail:
         lines.append(" ".join(tail))
-    return "\n".join(lines[:3])
+    return "\n".join(lines[:4])
 
 
 def tool_result(text: str, structured: dict | None, *, links: list | None = None,
@@ -1102,6 +1187,15 @@ def tool_result(text: str, structured: dict | None, *, links: list | None = None
     is_card_listing = isinstance(structured, dict) and "cards" in structured and "missing" in structured
     if structured is not None and compact and (text.lstrip().startswith(("{","[")) or is_card_listing):
         text = _structured_summary(structured)
+        if is_card_listing and structured.get("missing"):
+            def _missing_line(item):
+                near = item.get("near") or []
+                suffix = ("。近い名前: " + ", ".join(map(str, near[:3]))) if near else ""
+                if item.get("reason") == "budget_tokens":
+                    return "%s(budget_tokens=%s に収まらない)" % (item.get("name"), structured.get("budget_tokens"))
+                return "%s(知らない op%s)" % (item.get("name"), suffix)
+            text = "落とした名前: " + " / ".join(
+                _missing_line(x) for x in structured["missing"][:4]) + "\n" + text
     content: list[dict] = [{"type": "text", "text": text}]
     for lk in links or ():
         content.append(lk)
@@ -1127,12 +1221,22 @@ def tool_result(text: str, structured: dict | None, *, links: list | None = None
     return result
 
 
-def _tool_error(text: str, structured: dict | None = None) -> dict:
+def _tool_error(text: str, structured: dict | None = None, *,
+                max_structured_bytes: int | None = None) -> dict:
+    max_structured_bytes = _response_budget(max_structured_bytes)
     if structured is not None and get_system("mcp_body_mode") == "compact" and text.lstrip().startswith(("{", "[")):
         text = _structured_summary(structured)
     r: dict = {"content": [{"type": "text", "text": text}], "isError": True}
     if structured is not None:
-        r["structuredContent"] = structured
+        n = len(json.dumps(structured, ensure_ascii=False).encode("utf-8"))
+        if n <= max_structured_bytes:
+            r["structuredContent"] = structured
+        else:
+            r["content"][0]["text"] += (
+                "\n\n(structuredContent は %d バイトで上限 %d を超えたため落とした。"
+                "本文だけを返している)" % (n, max_structured_bytes))
+            r["_meta"] = {"fullseye": {"structured_dropped": True, "bytes": n,
+                                        "limit": max_structured_bytes}}
     return r
 
 
@@ -1887,9 +1991,22 @@ def _run_isolated_stage(edge: dict, args: list, params: dict):
     return value, dict(info, **limits)
 
 
+_SORT_MISMATCH_CACHE: dict[tuple[str, str], list[dict]] = {}
+
+
 def _sort_mismatch_fixes(actual: str, expected: str) -> list[dict]:
     """Concrete, bounded repair candidates for a structured type mismatch."""
+    key = (actual, expected)
+    cached = _SORT_MISMATCH_CACHE.get(key)
+    if cached is not None:
+        return [dict(item) for item in cached]
     fixes = []
+    if actual == "image" and expected == "region":
+        # The common image→region recipes are more useful than a generic
+        # graph walk for object-counting requests. Keep both measured
+        # threshold entrances visible. / 個数計測の定番を先に示す。
+        fixes.extend({"kind": "conversion", "ops": [op], "stage": op}
+                     for op in ("otsu", "threshold"))
     if expected in ("image", "color"):
         fixes.append({"kind":"loader", "tool":"fullseye_load_image",
                       "call":"fullseye_load_image(path=..., color=%s)" % (expected == "color")})
@@ -1907,6 +2024,12 @@ def _sort_mismatch_fixes(actual: str, expected: str) -> list[dict]:
                               "stage":" -> ".join(ops)})
     except (TypeError, ValueError, FileNotFoundError):
         pass
+    if actual == "image" and expected == "region":
+        regular = [item for item in fixes if item.get("stage") not in ("otsu", "threshold")]
+        recipes = [item for item in fixes if item.get("stage") in ("otsu", "threshold")]
+        fixes = regular[:1] + recipes + regular[1:]
+    fixes = fixes[:3]
+    _SORT_MISMATCH_CACHE[key] = [dict(item) for item in fixes]
     return fixes
 
 
@@ -1963,16 +2086,16 @@ def _validation_text(checked: dict, stages: list) -> str:
     errors = checked.get("errors", [])
     lines = ["検証: 不合格(誤り %d 件、1 段も走らせていない)" % len(errors)]
     lines += [_error_line(e, stages) for e in errors]
+    lines += [_caution_line(caution) for caution in checked.get("cautions", [])]
     return "\n".join(lines)
 
 
-_TEMPLATE_REQUIRED_OPS = frozenset({"ncc_locate", "shape_locate"})
+_TEMPLATE_REQUIRED_OPS = TEMPLATE_REQUIRED_OPS
 _UNUSED_KNOB_CAUTION = "{knob} is unused by {op} (the result does not change)."
 
 
 def _caution_line(caution: str) -> str:
-    from fsi18n import msg
-    return msg("Caution: {caution}", caution=caution)
+    return _schema_message("Caution: {caution}", caution=caution)
 
 
 def _template_required_ops(stages: list[dict]) -> set[str]:
@@ -2025,8 +2148,7 @@ def _unused_knob_cautions(op_name: str, a: object = 0.5, b: object = 0.5) -> lis
         except (TypeError, ValueError):
             continue
         if non_default:
-            from fsi18n import msg
-            cautions.append(msg(_UNUSED_KNOB_CAUTION, knob=knob, op=op_name))
+            cautions.append(_schema_message(_UNUSED_KNOB_CAUTION, knob=knob, op=op_name))
     return cautions
 
 
@@ -2137,6 +2259,13 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
             refs = [] if not edge or not expected_inputs else (["stage:%d"%(i-1)] if i>1 else
                     (["have:%s"%start_sort] if start_sort else []))
         if refs is not None:
+            prior_unresolved = any(e.get("stage", 0) < i and e.get("reason") in
+                                   {"unknown_op", "no_executable_variant", "ambiguous_op_variant"}
+                                   for e in errors)
+            if prior_unresolved and spec.get("inputs") is None and i > 1:
+                # Do not invent a dependency error for a stage whose implicit
+                # predecessor never resolved. / 前段の失敗を二重に報告しない。
+                continue
             if edge is None:
                 errors.append({"layer":"stage","stage":i,"reason":"unknown_op","value":name,
                                "candidates":[x for x in cat.nearest(name) if x != name]})
@@ -2166,10 +2295,14 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                     actual.append("unknown"); resolved.append(ref)
                     available = sorted(binding_sorts.values())
                     have_hint = ", ".join("have:%s" % sort for sort in dict.fromkeys(available))
-                    stage_max = max(1, len(stages))
-                    detail = ("%s; stage references are stage:1 through stage:%d (1-based); "
-                              "input handles use have:<sort>%s" %
-                              (str(exc), stage_max, (" (%s)" % have_hint) if have_hint else ""))
+                    if i <= 1:
+                        reference_hint = "最初の段は have:<sort> を使う"
+                    else:
+                        reference_hint = "stage references are stage:1 through stage:%d (1-based)" % (i - 1)
+                    detail = ("%s; %s; input handles use have:<sort>%s" %
+                              (str(exc), reference_hint, (" (%s)" % have_hint) if have_hint else ""))
+                    if i <= 1:
+                        detail = "stage:1; " + detail
                     errors.append({"layer":"stage","stage":i,"reason":"unknown_input_ref",
                                    "value":ref,"detail":detail,"candidates":[]})
             mismatches=[{"input":j,"actual":a,"expected":b} for j,(a,b) in enumerate(zip(actual,expected_inputs))
@@ -2214,8 +2347,11 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                         try:
                             ref_sort=normalize_sort(_resolve_pipeline_ref(_normalize_pipeline_ref(pvalue["ref"]),known,store)[0]["sort"])
                         except (ArgError,HandleError) as exc:
+                            ref_hint = ("最初の段は have:<sort> を使う" if i <= 1 else
+                                        "stage references are stage:1 through stage:%d (1-based)" % (i - 1))
                             errors.append({"layer":"stage","stage":i,"reason":"unknown_parameter_ref",
-                                           "value":pvalue["ref"],"detail":str(exc),"candidates":[]})
+                                           "value":pvalue["ref"],"detail":str(exc) + "; " + ref_hint,
+                                           "candidates":[]})
                             continue
                         if ref_sort not in _SCALAR_COMPATIBLE_SORTS:
                             errors.append({"layer":"stage","stage":i,"reason":"parameter_ref_sort_mismatch",
@@ -2241,8 +2377,11 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                     try: actual_sort=normalize_sort(_resolve_pipeline_ref(param_ref,known,store)[0]["sort"])
                     except (ArgError,HandleError) as exc:
                         actual_sort=None
+                        ref_hint = ("最初の段は have:<sort> を使う" if i <= 1 else
+                                    "stage references are stage:1 through stage:%d (1-based)" % (i - 1))
                         errors.append({"layer":"stage","stage":i,"reason":"unknown_parameter_ref",
-                                       "value":pvalue["ref"],"detail":str(exc),"candidates":[]})
+                                       "value":pvalue["ref"],"detail":str(exc) + "; " + ref_hint,
+                                       "candidates":[]})
                     if expected is None:
                         errors.append({"layer":"stage","stage":i,"reason":"parameter_ref_not_declared",
                                        "value":pname,"candidates":sorted(edge.get("ref_parameters",{}))})
@@ -2279,19 +2418,27 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
             ka = 0.5 if "a" in knob_bad else float(spec.get("a", 0.5))
             kb = 0.5 if "b" in knob_bad else float(spec.get("b", 0.5))
             named_used = {}
-            if physical and not unknown_params:
+            if physical:
                 conflicts = sorted(name0 for name0, ps in physical.items()
                                    if name0 in spec.get("params", {}) and ps["knob"] in spec)
                 if conflicts:
                     errors.append({"layer":"stage","stage":i,"reason":"conflicting_parameter_forms",
                                    "value":conflicts,"detail":"use named params or a/b, not both",
                                    "candidates":sorted(physical)})
-                try:
-                    ka, kb, named_used = _named_knobs(name, spec.get("params"), ka, kb)
-                except ArgError as exc:
-                    errors.append({"layer":"stage","stage":i,"reason":"physical_parameter_out_of_range",
-                                   "value":dict(spec.get("params",{})),"detail":str(exc),
-                                   "candidates":physical})
+                if not unknown_params:
+                    try:
+                        ka, kb, named_used = _named_knobs(name, spec.get("params"), ka, kb)
+                    except ArgError as exc:
+                        bad_types = any(
+                            pname in physical and (
+                                isinstance(pvalue, bool) or
+                                not isinstance(pvalue, (int, float)) or
+                                not math.isfinite(float(pvalue)))
+                            for pname, pvalue in spec.get("params", {}).items())
+                        errors.append({"layer":"stage","stage":i,
+                                       "reason":"parameter_type_mismatch" if bad_types else "physical_parameter_out_of_range",
+                                       "value":dict(spec.get("params",{})),"detail":str(exc),
+                                       "candidates":physical})
             out = actual[0] if edge["output"] == "poly" and actual else edge["output"]
             ref="stage:%d"%i; stage_sorts[ref]=out; cur=out
             normalized_params = dict(spec.get("params",{}))
@@ -2745,7 +2892,8 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
     max_structured_bytes = _response_budget(max_structured_bytes)
     template_detail, _ = _template_gate([{"op": a["op"]}], None, store)
     if template_detail is not None:
-        return _tool_error(json.dumps(template_detail, ensure_ascii=False), template_detail)
+        return _tool_error(json.dumps(template_detail, ensure_ascii=False), template_detail,
+                           max_structured_bytes=max_structured_bytes)
     import ops
     if a["op"] not in ops._BY_NAME:
         from fullseye.opsearch import _graph
@@ -2753,7 +2901,14 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
         if _is_isolated(edge) and edge.get("verified_executable"):
             # ★2026-11-13: 台帳 op(光学・照明・合成の入口 …)も fullseye_apply から呼べる(pipeline と同じ経路)
             return _apply_isolated(a, edge, cat, store, max_structured_bytes=max_structured_bytes)
-    op = _resolve_op(a["op"], cat)
+    try:
+        op = _resolve_op(a["op"], cat)
+    except ArgError as exc:
+        text = str(exc)
+        reason = "unknown_op" if "registry" in text or "unknown" in text.lower() else "not_executable_in_mcp"
+        data = dict(exc.data or {})
+        data.update({"reason": reason, "errors": [{"reason": reason, "detail": text}]})
+        raise ArgError(text, data=data) from None
     if "handle" not in a:
         raise ArgError("fullseye_apply.handle が要る: %s は画像のハンドルを取る(fullseye_load_image などで作る。"
                        "入力の無い台帳 op だけ handle を省ける)" % op.name)
@@ -2763,15 +2918,20 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
     conflicts = sorted(name for name, spec in physical.items()
                        if name in a.get("params", {}) and spec["knob"] in a)
     if conflicts:
-        raise ArgError("%s: use named params or a/b, not both (%s)" % (op.name, conflicts))
+        text = "%s: use named params or a/b, not both (%s)" % (op.name, conflicts)
+        raise ArgError(text, data={"reason": "conflicting_parameter_forms",
+                                   "errors": [{"reason": "conflicting_parameter_forms", "detail": text}],
+                                   "conflicts": conflicts})
     ka, kb, named = _named_knobs(op.name, a.get("params"),
                                   float(a.get("a", 0.5)), float(a.get("b", 0.5)))
     allow = bool(a.get("allow_degraded", False))
     rec, links, _, out = _stage(store, meta, arr, op, ka, kb, allow, vision=a.get("vision", "auto"),
                                 thumb_allowed=True, tag=op.name, device=a.get("device", "cpu"))
     if "error" in rec:
+        rec["reason"] = "execution_failed"
+        rec["errors"] = [{"reason": "execution_failed", "detail": rec["error"].get("message", "")}]
         text = _stage_text(rec) + "\n(allow_degraded=true で fail-soft を許せるが、劣化は degraded に載る)"
-        return _tool_error(text, rec)
+        return _tool_error(text, rec, max_structured_bytes=max_structured_bytes)
     if named:
         rec["named_params"] = named
     import fullseye
@@ -2892,7 +3052,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         bindings.setdefault("have:%s"%start_sort,a["handle"])
     template_detail, template_value = _template_gate(a["stages"], a.get("template_handle"), store)
     if template_detail is not None:
-        return _tool_error(json.dumps(template_detail, ensure_ascii=False), template_detail)
+        return _tool_error(json.dumps(template_detail, ensure_ascii=False), template_detail,
+                           max_structured_bytes=max_structured_bytes)
     checked=validate_pipeline(a["stages"],start_sort,cat,bindings=bindings,store=store,
                               outputs=a.get("outputs"),
                               available_tools=_profile_tool_names(os.environ.get("FULLSEYE_MCP_PROFILE", "full")))
@@ -2903,14 +3064,21 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             message = "\n".join(_error_line(e, a["stages"]) for e in checked["errors"])
             if not explicit:
                 raise ArgError(message, data=checked)
-            return _tool_error(message, checked)
+            # Explicit profile/parameter/output arguments are request-shape
+            # errors and retain the JSON-RPC -32602 contract. A bad stage
+            # input reference is kept as a tool result because it is an
+            # actionable pipeline diagnostic with checked data.
+            if all(e.get("reason") != "unknown_input_ref" for e in checked["errors"]):
+                raise ArgError(message, data=checked)
+            return _tool_error(message, checked, max_structured_bytes=max_structured_bytes)
         if not explicit:
             first=checked["errors"][0]
             label="型の不一致: " if first.get("reason")=="sort_mismatch" else ""
             # 本文(-32602 の message)は段番号と理由を 1 行ずつ。機械が読む全体は error.data に載る。
             raise ArgError(label + "\n".join(_error_line(e, a["stages"]) for e in checked["errors"])
                            + "\n(1 段も走らせていない)", data=checked)
-        return _tool_error(_validation_text(checked, a["stages"]), checked)
+        return _tool_error(_validation_text(checked, a["stages"]), checked,
+                           max_structured_bytes=max_structured_bytes)
     bindings = checked["bindings"]
     outputs=checked.get("outputs") or (["stage:%d"%len(a["stages"])] if a["stages"] else [])
     from collections import Counter
@@ -3013,7 +3181,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                     #   (fullseye.apply(on_error="raise"))が持つ入口の契約(dtype、非有限、ノブ、空・次元、
                     #   extra_checks)を全部飛ばしていた —— uint8 200 のハンドルに gaussian が uint8 200 を返した。
                     #   全段を同じ入口に通す。テンプレートも apply(template=...) で同じ検査を受ける。
-                    stage_template = template_value if edge["op"] in {"ncc_locate", "shape_locate"} else None
+                    stage_template = template_value if edge["op"] in _TEMPLATE_REQUIRED_OPS else None
                     # 段ごとに転送するので、規則も段ごとに通す(auto のときだけ CPU に残ることがある)
                     if device == "cuda" and len(args) == 1:
                         stage_decision=fullseye.explain_device(a.get("device", "cpu"), stages=(edge["op"],),
@@ -3058,7 +3226,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                 error["type"] = exc.error_type
             if getattr(exc, "reason", None):
                 _log("isolated", edge["op"], "failed", exc.reason)
-            failed_rec = {"stage":i,"ref":"stage:%d"%i,"op":edge["op"],"status":"failed",
+            failed_rec = {"stage":i,"ref":"stage:%d"%i,"op":edge["op"],
+                          "a": normalized_spec.get("a", 0.5), "b": normalized_spec.get("b", 0.5),
+                          "status":"failed",
                           "reason":reason,"error":error}
             if _is_isolated(edge) and edge.get("example"):
                 failed_rec["example"] = edge["example"]
@@ -3076,7 +3246,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                                (intermediate_bytes,intermediate_limit,i,edge["op"]))
         except ArgError as exc:
             failed.add(ref)
-            records.append({"stage":i,"ref":ref,"op":edge["op"],"status":"failed",
+            records.append({"stage":i,"ref":ref,"op":edge["op"],
+                            "a": normalized_spec.get("a", 0.5), "b": normalized_spec.get("b", 0.5),
+                            "status":"failed",
                             "reason":"resource_limit","bytes":produced_bytes,
                             "cumulative_bytes":intermediate_bytes,"error":{
                                 "type":type(exc).__name__,"message":str(exc)}})
@@ -3087,7 +3259,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         invalid=(out_sort in array_sorts and not isinstance(out,np.ndarray))
         invalid=invalid or (isinstance(out,np.ndarray) and out.dtype.kind in "fc" and not np.isfinite(out).all())
         if invalid:
-            failed.add(ref); records.append({"stage":i,"ref":ref,"op":edge["op"],"status":"failed",
+            failed.add(ref); records.append({"stage":i,"ref":ref,"op":edge["op"],
+                    "a": normalized_spec.get("a", 0.5), "b": normalized_spec.get("b", 0.5),
+                    "status":"failed",
                     "reason":"invalid_output","out_sort":out_sort})
             release(refs + param_refs)
             continue
@@ -3096,7 +3270,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         st=stats_of(out) if isinstance(out,np.ndarray) else {"kind":type(out).__name__}
         vd=verdict_of(st,op_name=edge["op"],out_sort=out_sort) if isinstance(out,np.ndarray) else {
             "verdict":"value","escalate":False,"reasons":[]}
-        rec={"stage":i,"ref":ref,"op":edge["op"],"inputs":refs,"status":"ok",
+        rec={"stage":i,"ref":ref,"op":edge["op"],"inputs":refs,
+             "a": normalized_spec.get("a", 0.5), "b": normalized_spec.get("b", 0.5),
+             "status":"ok",
              "params":spec.get("params",{}),"out_sort":out_sort,"handle":handle,"stats":st,**vd,"degraded":[]}
         if parity_meta is not None:
             rec["parity"] = parity_meta
@@ -3182,7 +3358,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
     missing_outputs=[ref for ref in outputs if ref not in values]
     if missing_outputs and not failed:
         result["missing_outputs"] = missing_outputs
-        return _tool_error("pipeline output reference could not be resolved: %s" % ", ".join(missing_outputs), result)
+        return _tool_error("pipeline output reference could not be resolved: %s" % ", ".join(missing_outputs), result,
+                           max_structured_bytes=max_structured_bytes)
     if len(output_rows)==1:
         result.update({"handle":output_rows[0]["handle"],"out_sort":output_rows[0]["sort"],
                        "output_ref":output_rows[0]["ref"]})
@@ -3224,7 +3401,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             else:
                 lines.append("段 %d %s: 走らせていない(%s、止めたのは %s)" % (
                     r["stage"], r["op"], r.get("reason"), ", ".join(r.get("blocked_by", []))))
-        return _tool_error("\n".join(lines), result)
+        return _tool_error("\n".join(lines), result, max_structured_bytes=max_structured_bytes)
     text=(("パイプライン %d 段 完走: "%sum(r.get("status")=="ok" for r in records)) +
           " -> ".join(r["op"] for r in records if r.get("status")=="ok"))
     table_lines = []
@@ -3264,7 +3441,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         cautions = _ok_cautions(records, a, store)
         if cautions:
             result["cautions"] = cautions
-            text += "".join("\n注意: " + c for c in cautions)
+            text += "".join("\n" + _caution_line(c) for c in cautions)
     return tool_result(text,result,links=links,max_structured_bytes=max_structured_bytes)
 
 
@@ -3530,8 +3707,28 @@ def _advertised_schema(name: str, profile: str) -> dict:
 def handle_tools_list(params: dict) -> dict:
     profile = params.get("profile") or os.environ.get("FULLSEYE_MCP_PROFILE", "full")
     names = _profile_tool_names(profile)
-    rows = [{"name": n, "description": TOOLS[n]["description"], "inputSchema": _advertised_schema(n, profile)}
-            for n in sorted(names)]
+    import copy
+    import re
+    rows = []
+    for n in sorted(names):
+        description = TOOLS[n]["description"]
+        schema = _advertised_schema(n, profile)
+        if profile == "minimal":
+            # Keep the minimal advertisement callable under its fixed context
+            # budget. Detailed property prose remains in the full profile.
+            description = re.sub(r"fullseye_[a-z_]+", "the next tool", description)
+            description = description.split("。", 1)[0][:120]
+            schema = copy.deepcopy(schema)
+            def trim(node):
+                if isinstance(node, dict):
+                    node.pop("description", None)
+                    for child in node.values():
+                        trim(child)
+                elif isinstance(node, list):
+                    for child in node:
+                        trim(child)
+            trim(schema)
+        rows.append({"name": n, "description": description, "inputSchema": schema})
     return {"tools": rows, "profile": profile,
             "estimated_tokens": math.ceil(len(json.dumps(rows, ensure_ascii=False)) / 4)}
 
@@ -4134,12 +4331,23 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             if a.get(k) and a[k] not in known_sorts():
                 raise ArgError("%s=%r は知らない種別(あるのは %s)" % (k, a[k], cat.sorts))
     if name == "fullseye_search_ops":
+        limit = a.get("limit", 20)
         r = cat.search(a.get("query", ""), in_sort=a.get("in_sort"), out_sort=a.get("out_sort"),
-                       source=a.get("source"), limit=a.get("limit", 20))
+                       source=a.get("source"), limit=max(limit, len(cat.entries) * 2))
         if a.get("dim"):
-            r["ops"] = [row for row in r.get("ops", [])
-                         if str(row.get("dim", row.get("d", ""))).lower() == a["dim"]]
-            r["total"] = len(r["ops"])
+            filtered = [row for row in r.get("ops", [])
+                        if str(row.get("dim", row.get("d", ""))).lower() == a["dim"]]
+            r["total"] = len(filtered)
+            r["returned"] = min(limit, len(filtered))
+            r["truncated"] = len(filtered) > r["returned"]
+            r["ops"] = filtered[:limit]
+            from collections import Counter
+            r["by_sources"] = dict(Counter("+".join(sorted(row.get("sources", [])))
+                                              for row in filtered))
+        else:
+            r["ops"] = r.get("ops", [])[:limit]
+            r["returned"] = len(r["ops"])
+            r["truncated"] = r["total"] > r["returned"]
         return tool_result(_search_text(r), r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_find_ops":
         from fullseye.opsearch import (_format, _graph, mcp_search_pool, prefer_mcp_executable,
@@ -4261,7 +4469,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             result["reason"] = "candidate_not_unique"
         text = json.dumps(result, ensure_ascii=False, indent=2)
         return (tool_result(text, result, max_structured_bytes=max_structured_bytes)
-                if result["ok"] else _tool_error(text, result))
+                if result["ok"] else _tool_error(text, result,
+                                                   max_structured_bytes=max_structured_bytes))
     if name == "fullseye_plan_chain":
         from fullseye.opsearch import plan_chain
         a["start_sort"] = _check_vocab(a["start_sort"], "start_sort")
@@ -4346,7 +4555,9 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                     "licence": r.get("licence"), "has_truth": bool(r.get("has_truth"))} for r in rows]
 
         def _line(d):
-            what = " ".join(str(d["what"]).split())[:110] if d["what"] else "(説明なし)"
+            lang = os.environ.get("FULLSEYE_LANG", "").strip().lower()
+            source = d["what_ja"] if lang == "ja" and d.get("what_ja") else d["what"]
+            what = " ".join(str(source).split())[:110] if source else "(説明なし)"
             return "- %s: %s [%s%s]" % (d["name"], what, d["licence"] or "licence unknown",
                                         "; 真値あり" if d["has_truth"] else "")
         text = ("files: " + (", ".join(files) if files else "(なし)") + "\nsamples: " + ", ".join(names)
