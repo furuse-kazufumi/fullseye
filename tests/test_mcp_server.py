@@ -104,7 +104,7 @@ def test_handle_byte_lru_and_stack_pixel_limits(monkeypatch):
         call_tool("fullseye_load_stack",{"paths":["gradient"]*2,"sort":"images"},Catalog.load(),sample_store)
 
 
-def test_failed_stack_and_template_reads_do_not_register_partial_handles(tmp_path):
+def test_failed_stack_and_template_reads_do_not_register_partial_handles(tmp_path, monkeypatch):
     import numpy as np
     from fullseye.mcp.handles import HandleStore
 
@@ -115,8 +115,11 @@ def test_failed_stack_and_template_reads_do_not_register_partial_handles(tmp_pat
     victim = store.put(np.ones((2, 2)), sort="image", provenance=[])["handle"]
     cat = Catalog.load()
 
+    # The product keeps the L3b Japanese default; this legacy expectation is
+    # English on purpose, so pin the test's language rather than changing it.
+    monkeypatch.setenv("FULLSEYE_LANG", "en")
     for _ in range(6):
-        with pytest.raises(ArgError, match="同じ形"):
+        with pytest.raises(ArgError, match="one shape"):
             call_tool("fullseye_load_stack", {"paths": ["a.npy", "b.npy"], "sort": "images"}, cat, store)
     assert store.get(victim)[0]["handle"] == victim
 

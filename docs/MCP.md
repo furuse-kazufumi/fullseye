@@ -178,7 +178,7 @@ asyncio.run(main())
   `fullseye_score_pipeline` の合成の課題だけ。明らかな異常(画像の対角とほぼ同じ長さ、入力の中身を読まない段)には
   `cautions` が付く。
 
-## 最小プロファイルは10道具(opはデータとして検索する)
+## 最小プロファイルは11道具(opはデータとして検索する)
 
 op はデータで、tool は「探す・読む・読み込む・走らせる・観察する」の数個だけ。
 tool を 1,942 個並べると LLM の文脈を食い潰す(TheMCPCompany の実測: 18,000 tool は
@@ -531,6 +531,6 @@ Function Hijacking(tool 選択の乗っ取り ASR 70〜100 %)—— と、TRIZ �
 
 公開する計画入口は `fullseye_plan`、`fullseye_describe`、`fullseye_choose` の3つだけである。
 未計測の制約は推測で補わず、fail-closedの理由として返す。`tools/list` に
-`{"profile":"minimal"}` を渡すか、`FULLSEYE_MCP_PROFILE=minimal`を設定すると実行に必要な10道具を公開する。
-`docs/mcp_context_benchmark.json`を生成する実測では、全24道具が4,321トークン、最小10道具が1,496トークンである。
+`{"profile":"minimal"}` を渡すか、`FULLSEYE_MCP_PROFILE=minimal`を設定すると実行に必要な11道具を公開する。
+`docs/mcp_context_benchmark.json`を生成する実測では、全24道具が4,497トークン、最小11道具が1,165トークンである。
 未検証の設計パターンと重複した計画入口はMCP一覧に出さない。

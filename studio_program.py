@@ -766,7 +766,7 @@ class Pipeline:
         try:
             for i, (n, a, b) in enumerate(stages):
                 rec._pipe_ctx = (self.name, i + 1)
-                v = _pipeline_stage(rec, v, n, a, b, first=(i == 0))
+                v = _pipeline_stage(rec, v, n, a, b, first=(i == 0), stage_number=i + 1)
                 steps.append(v)
         finally:
             rec._pipe_ctx = prev
@@ -794,7 +794,7 @@ class Pipeline:
                      suffix=os.path.splitext(path)[1] or ".json")
 
 
-def _pipeline_stage(rec: Recorder, v, name, a, b, first):
+def _pipeline_stage(rec: Recorder, v, name, a, b, first, stage_number=1):
     """パイプラインの 1 段 = ``api.run_pipeline(v, [(name, a, b)], coerce=first)``(Studio の _run_stage と同じ)。"""
     import api
     info = op_table()[name]
@@ -808,7 +808,8 @@ def _pipeline_stage(rec: Recorder, v, name, a, b, first):
     t0 = time.perf_counter()
     cached, value = (rec.memo.get(key) if key is not None else (False, None))
     if not cached:
-        value = api.run_pipeline(v, [(name, a, b)], coerce=first, device=rec.device)
+        value = api.run_pipeline(v, [(name, a, b)], coerce=first, device=rec.device,
+                                 _stage_offset=stage_number - 1)
         if isinstance(value, np.generic):
             value = value.item()
         if isinstance(value, np.ndarray) and value.flags.writeable:
@@ -1492,7 +1493,7 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *,
                 return result
             t0 = time.perf_counter()
             try:
-                value = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0))
+                value = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0), _stage_offset=i)
             except Exception as e:                   # noqa: BLE001 -- 行番号つきで返す
                 result.errors = ["line %d: %s failed: %s: %s" % (ln, name, type(e).__name__, e)]
                 result.error_line = ln

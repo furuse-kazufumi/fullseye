@@ -19927,6 +19927,16 @@ def build_window(model=None, start_mode="pipeline"):
                     hits = []
             op_list.clear(); op_list.addItems(hits)
 
+        def choose_first_search_result():
+            """Enter chooses the first visible ledger row, including fuzzy hits."""
+            if op_list.count() == 0:
+                return
+            if op_list.currentRow() < 0:
+                op_list.setCurrentRow(0)
+            item = op_list.currentItem()
+            if item is not None and item.text() != st["op"]:
+                select(item.text())
+
         def widget_for(spec):
             kind, d = spec.get("kind"), spec.get("default")
             form_ = (spec.get("container") or {}).get("form", "scalar")
@@ -20177,6 +20187,7 @@ def build_window(model=None, start_mode="pipeline"):
 
         timer.timeout.connect(run)
         search.textChanged.connect(lambda _=0: fill_list())
+        search.returnPressed.connect(choose_first_search_result)
         op_list.currentTextChanged.connect(lambda n: n and n != st["op"] and select(n))
         b_run.clicked.connect(lambda _=False: run())
         b_copy.clicked.connect(lambda _=False: copy_code())

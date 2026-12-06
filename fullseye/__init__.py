@@ -786,7 +786,7 @@ class _OpNamespace:
             raise AttributeError(name)
         op = find_op(name)
         if op is None:
-            raise AttributeError("fullseye.op: %s" % _namespace_attr_hint(name, "op"))
+            raise _lazy_namespace_attribute_error(name, "op")
 
         def _call(image, a=0.5, b=0.5, **kw):
             return apply(image, name, a, b, **kw)
@@ -925,7 +925,7 @@ class _LedgerNamespace:
             raise AttributeError(name)
         mod, entry, key = self._resolve(name)
         if mod is None:
-            raise AttributeError("fullseye.ledger: %s" % _namespace_attr_hint(name, "ledger"))
+            raise _lazy_namespace_attribute_error(name, "ledger")
         if name in _opnames.AMBIGUOUS_NAMES:
             _warn_ambiguous_ledger_name(name)
 
@@ -1559,6 +1559,40 @@ _NAME_HINTS = {
     "search_ops": ("op_find", "search operators by words"),
     "list_operators": ("list_ops / op_names", "list operators"),
 }
+
+
+class _LazyNamespaceAttributeError(AttributeError):
+    """Build a close-name hint only when the exception is rendered.
+
+    ``hasattr`` and ``getattr(obj, name, default)`` intentionally discard an
+    ``AttributeError`` without rendering it.  Keeping the expensive difflib
+    work behind ``__str__`` preserves that fast probe path while an explicit
+    traceback or ``str(exc)`` still receives the useful hint.
+    / ``hasattr`` と既定値付き ``getattr`` では近い名前の計算をしない。
+    """
+
+    def __init__(self, name, namespace):
+        super().__init__("")
+        self._namespace_name = name
+        self._namespace_kind = namespace
+        self._rendered = None
+
+    def __str__(self):
+        if self._rendered is None:
+            try:
+                self._rendered = "fullseye.%s: %s" % (
+                    self._namespace_kind,
+                    _namespace_attr_hint(self._namespace_name, self._namespace_kind),
+                )
+            except Exception:                              # noqa: BLE001
+                self._rendered = "fullseye.%s: %r" % (self._namespace_kind, self._namespace_name)
+            self.args = (self._rendered,)
+        return self._rendered
+
+
+def _lazy_namespace_attribute_error(name, namespace):
+    """Return the cheap missing-attribute exception for a namespace probe."""
+    return _LazyNamespaceAttributeError(name, namespace)
 
 
 def _namespace_attr_hint(name, namespace):

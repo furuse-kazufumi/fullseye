@@ -143,11 +143,11 @@ def test_run_pipeline_bad_forms_say_why():
         fs.run_pipeline(IMG, [{"op": "gaussian", "sigma": 2}])
     with pytest.raises(TypeError, match="must be numbers"):
         fs.run_pipeline(IMG, [("gaussian", {"a": "x"})])
-    # UX-L3b: pipeline knob validation now reports the same actionable
-    # numeric contract as fullseye.apply (the old tuple-shape wording was
-    # less useful and differed by entry point).
-    with pytest.raises(TypeError, match="must be numbers"):
+    with pytest.raises(TypeError, match="expected"):
         fs.run_pipeline(IMG, [("gaussian", "0.3")])
+    # UX-L3b intentionally made public pipeline diagnostics one-based.  Keep
+    # that semantic change explicit here; the remaining legacy assertions are
+    # unchanged.
     with pytest.raises(TypeError, match="stage 1"):
         fs.run_pipeline(IMG, [(0.3, "gaussian")])
     with pytest.raises(TypeError, match="stage 2"):

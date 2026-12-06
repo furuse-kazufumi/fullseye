@@ -1414,7 +1414,7 @@ def _load_stack(a: dict, store: HandleStore) -> dict:
     if len({shape for _, shape in shapes}) > 1:
         details = ", ".join("%s=%s" % (path, list(shape)) for path, shape in shapes)
         raise ArgError(_schema_message(
-            "Stack images have different shapes: {details} (pass images with the same shape)",
+            "Stack images have different shapes: {details} (pass images with one shape)",
             details=details))
     stack = np.stack(arrays)
     from fullseye.opsearch import normalize_sort
@@ -4468,6 +4468,13 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         else:
             result["reason"] = "candidate_not_unique"
         text = json.dumps(result, ensure_ascii=False, indent=2)
+        # A deterministic retry result is an informational suggestion: it has
+        # not been chosen for execution, but it is still a valid response with
+        # candidates.  Keep the legacy wire shape (isError=False) for this
+        # path; direct ambiguous matches remain fail-closed for callers that
+        # already rely on the M1 error envelope. / 再試行候補は助言なので旧 shape を保つ。
+        if not result["ok"] and found.get("retry_ops"):
+            return tool_result(text, result, max_structured_bytes=max_structured_bytes)
         return (tool_result(text, result, max_structured_bytes=max_structured_bytes)
                 if result["ok"] else _tool_error(text, result,
                                                    max_structured_bytes=max_structured_bytes))

@@ -3558,7 +3558,7 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
     return out
 
 
-def _normalise_stages(image, stages, a, b) -> list:
+def _normalise_stages(image, stages, a, b, stage_offset=0) -> list:
     """*stages* を ``[(name, a, b), ...]`` に揃え、外した書き方は**原因を指す** TypeError にする。
 
     受ける形(全部同じ意味に落ちる):
@@ -3583,7 +3583,7 @@ def _normalise_stages(image, stages, a, b) -> list:
             % (type(image).__name__, type(stages).__name__))
     if isinstance(stages, str):
         stages = [s.strip() for s in stages.split(",") if s.strip()]
-    return [_normalise_stage(i, st, a, b) for i, st in enumerate(stages, 1)]
+    return [_normalise_stage(i, st, a, b) for i, st in enumerate(stages, 1 + stage_offset)]
 
 
 def _stage_knob(i, name, label, x) -> float:
@@ -3597,8 +3597,9 @@ def _stage_knob(i, name, label, x) -> float:
     if isinstance(x, bool):
         return float(x)
     if not isinstance(x, _KNOB_NUMERIC):
-        raise TypeError("stage %d (%r): knobs a and b must be numbers in 0..1 (the rule of "
-                        "fullseye.apply), got %s=%r (%s)" % (i, name, label, x, type(x).__name__))
+        raise TypeError("stage %d (%r): expected numbers in 0..1; knobs a and b must be numbers "
+                        "(the rule of fullseye.apply), got %s=%r (%s)" %
+                        (i, name, label, x, type(x).__name__))
     return float(x)
 
 
@@ -3650,7 +3651,7 @@ def _normalise_stage(i, st, a=0.5, b=0.5) -> tuple:
     return (name, _stage_knob(i, name, "a", sa), _stage_knob(i, name, "b", sb))
 
 
-def _check_chain_sorts(ops_, where: str = "run_pipeline") -> None:
+def _check_chain_sorts(ops_, where: str = "run_pipeline", stage_offset=0) -> None:
     """段の列 *ops_*(:class:`ops.Op` の列)の型連鎖を、**何も走らせる前に**検査する。
 
     前段の出力 sort を ``engine._thread_sort`` で順に流し(``out_sort == "any"`` の
@@ -3668,7 +3669,7 @@ def _check_chain_sorts(ops_, where: str = "run_pipeline") -> None:
     import engine as _engine                     # engine imports api: resolve lazily
     cur = None
     prev = None
-    for i, op in enumerate(ops_, 1):
+    for i, op in enumerate(ops_, 1 + stage_offset):
         if cur is not None and not _engine._compatible(cur, op.in_sort):
             raise ValueError(
                 "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
@@ -3679,7 +3680,7 @@ def _check_chain_sorts(ops_, where: str = "run_pipeline") -> None:
         prev = op.name
 
 
-def _prepare_pipeline(image, stages, a, b, policy):
+def _prepare_pipeline(image, stages, a, b, policy, stage_offset=0):
     """run_pipeline / ``FullseyeEngine.run_stepwise`` の前処理(**何も走らせない**)。
 
     返り値 = ``(image, norm, ops_)``。段の書き方の正規化、全段の op 解決(未知の名前は
@@ -3691,16 +3692,16 @@ def _prepare_pipeline(image, stages, a, b, policy):
     ``("threshold", nan)`` / ``("threshold", 5.0)`` をそのまま op に渡していた(台帳も空)。
     """
     image = _unwrap_image(image)
-    norm = _normalise_stages(image, stages, a, b)
+    norm = _normalise_stages(image, stages, a, b, stage_offset)
     ops_ = []
-    for stage, (name, _, _) in enumerate(norm, 1):
+    for stage, (name, _, _) in enumerate(norm, 1 + stage_offset):
         try:
             ops_.append(_resolve(name))
         except (UnknownOperatorError, MissingBackendError) as exc:
             raise type(exc)("stage %d (%r): %s" % (stage, name, exc)) from exc
-    _check_chain_sorts(ops_)
+    _check_chain_sorts(ops_, stage_offset=stage_offset)
     checked = []
-    for stage, ((name, sa, sb), op) in enumerate(zip(norm, ops_), 1):
+    for stage, ((name, sa, sb), op) in enumerate(zip(norm, ops_), 1 + stage_offset):
         try:
             sa, sb = _check_call_args(image, op.name, sa, sb, policy)
         except (TypeError, ValueError) as exc:
@@ -3767,7 +3768,8 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True):
 
 def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
                  coerce: bool = True, device: str = "cpu", on_error: str | None = None,
-                 fast: bool | None = None, execution_context=None, audit_sink=None):
+                 fast: bool | None = None, execution_context=None, audit_sink=None,
+                 _stage_offset: int = 0):
     """Apply a sequence of operators, threading the array through each.
 
     *stages* is either a list of names (one shared ``a``/``b`` for the whole
@@ -3810,7 +3812,7 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
         def _prepare_recorded_pipeline():
             """段を一度 materialize して監査形にする / Materialize and normalize stages once for audit."""
             value = stages if isinstance(stages, str) else list(stages)
-            norm = _normalise_stages(image, value, a, b)
+            norm = _normalise_stages(image, value, a, b, _stage_offset)
             prepared["stages"] = value
             prepared["norm"] = norm
             audit_stages[:] = [
@@ -3831,17 +3833,17 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
                                    for name, _sa, _sb in prepared.get("norm", ())),
             prepare=_prepare_recorded_pipeline,
             operation=lambda: _run_pipeline_unrecorded(
-                image, prepared["stages"], a, b, coerce, "cpu", "raise", fast),
+                image, prepared["stages"], a, b, coerce, "cpu", "raise", fast, _stage_offset),
             degraded_reader=_bs.fallbacks,
         )
-    return _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast)
+    return _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, _stage_offset)
 
 
-def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast):
+def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, stage_offset=0):
     """既存の pipeline 本体 / The pre-existing unrecorded pipeline implementation."""
     policy = _policy(on_error)
     requested, device = device, resolve_device(device)      # 値の検査はここ(段の検査より先)
-    image, norm, ops_ = _prepare_pipeline(image, stages, a, b, policy)
+    image, norm, ops_ = _prepare_pipeline(image, stages, a, b, policy, stage_offset)
     shadow_paths = None
     if norm:
         decision = _decide(requested, [s[0] for s in norm], getattr(image, "shape", None), 1)
