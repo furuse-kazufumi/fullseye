@@ -324,7 +324,7 @@ def test_the_f5_entries_say_python_in_python_mode_and_come_back_in_pipeline_mode
         assert before[0] == "Run all" and "F5" in before[1] and "Python" not in " ".join(before)
         pm.set_mode(pm_mod.MODE_PYTHON)
         assert run_all.text() == "Run as Python" and "as Python" in run_all.toolTip() and "F5" in run_all.toolTip()
-        assert dbg_run.text() == "Run as Python (F5 / Ctrl+R)" and "as Python" in dbg_run.toolTip()
+        assert dbg_run.text() == "Run as Python" and "as Python" in dbg_run.toolTip()
         assert "as Python" in btn.toolTip()
         # WIRING 2.7 / 4 章 D123: 帯の tooltip は「名前 — 効果 (キー)」、statusTip は効果だけのまま。
         assert run_all.toolTip().startswith("Run as Python — ") and run_all.toolTip().endswith(" (Ctrl+Return)")
@@ -333,7 +333,7 @@ def test_the_f5_entries_say_python_in_python_mode_and_come_back_in_pipeline_mode
         win._apply_language("ja")
         _pump(0.1)
         assert run_all.text() == table["Run as Python"]["ja"]
-        assert dbg_run.text() == table["Run as Python (F5 / Ctrl+R)"]["ja"]
+        assert dbg_run.text() == table["Run as Python"]["ja"]
         assert "Ctrl+Return" in btn.toolTip() and "Ctrl+Enter" not in btn.toolTip()
         win._apply_language("en")
         _pump(0.1)

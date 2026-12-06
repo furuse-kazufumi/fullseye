@@ -755,24 +755,23 @@ def test_broken_settings_do_not_stop_the_start(win, ctl, studio_mod):
 
 
 def test_switching_the_language_keeps_the_keys_and_rewrites_the_texts(win, ctl, studio_mod):
-    ja_default = studio_mod.STRINGS_I18N["Run all (F5 / Ctrl+R)"]["ja"]
-    assert "F5" in ja_default                                              # 訳にも既定のキーが書いてある
+    ja_default = studio_mod.STRINGS_I18N["Run all"]["ja"]
     assert ctl.assign("dbg_run", ("F8",)) == []
     a = win._actions["dbg_run"]
-    assert a.text() == "Run all (F8)"
+    assert a.text() == "Run all"
     win._lang_actions["ja"].trigger()
     _pump(0.05)
-    assert _keys_of(a) == ("F8",) and "F8" in a.text() and "F5" not in a.text()
-    assert a.text() == km.retarget_text(ja_default, [(("F5", "Ctrl+R"), ("F8",))], "ja")
+    assert _keys_of(a) == ("F8",) and "F8" not in a.text() and "F5" not in a.text()
+    assert a.text() == ja_default
     assert win._actions["keyboard_settings"].text() == km.load_table()[km.ACT_SETTINGS]["ja"]
     tip = win._actions["run_all"].toolTip()                               # 帯のボタン: 末尾に自分のキー(D123)
     assert "F8" in tip and "F5" not in tip and not re.search(r"Ctrl\+R(?!eturn)", tip)   # 相手(dbg_run)のキーは今のキー
     assert tip.endswith(" (Ctrl+Return)")
     win._lang_actions["en"].trigger()
     _pump(0.05)
-    assert a.text() == "Run all (F8)"
+    assert a.text() == "Run all"
     ctl.reset("dbg_run")
-    assert a.text() == "Run all (F5 / Ctrl+R)" and _keys_of(a) == ("F5", "Ctrl+R")
+    assert a.text() == "Run all" and _keys_of(a) == ("F5", "Ctrl+R")
 
 
 def test_the_f1_table_and_the_palette_show_the_changed_key(win, ctl, studio_mod):
@@ -781,11 +780,11 @@ def test_the_f1_table_and_the_palette_show_the_changed_key(win, ctl, studio_mod)
     assert ("Quit", "Ctrl+Shift+F4") in rows
     assert ("Image focus", "F11") in rows and ("Leave image focus", "Esc") in rows   # ID の無かった物も載る
     # パレットの行の文は show_palette と同じ式で作る(窓は exec で止まるので開かない)
-    labels = ["▸ " + a.text().replace("…", "").strip() for a in win._actions.values() if a.isEnabled()]
+    labels = ["▸ " + a.text().replace("…", "").strip() for a in win._actions.values()]
     assert "▸ Customize keyboard shortcuts" in labels
     assert ctl.assign("dbg_run", ("F8",)) == []
-    labels = ["▸ " + a.text().replace("…", "").strip() for a in win._actions.values() if a.isEnabled()]
-    assert "▸ Run all (F8)" in labels
+    labels = ["▸ " + a.text().replace("…", "").strip() for a in win._actions.values()]
+    assert "▸ Run all" in labels
     full = {r[0]: r for r in ctl.rows()}
     assert full["quit"][2] == "Ctrl+Shift+F4" and full["quit"][4] is True
     assert full["fixed_mdi_close"][2] == "Ctrl+F4 / Ctrl+W" and full["fixed_mdi_close"][5] is True

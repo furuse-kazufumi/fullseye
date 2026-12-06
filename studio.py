@@ -4944,12 +4944,12 @@ def _shortcut_hint(widget, command_id):
                 break
             owner = owner.parentWidget() if hasattr(owner, "parentWidget") else None
         keys = ctl.keymap.keys(command_id) if ctl is not None else _km.Keymap().keys(command_id)
-        return " / ".join(keys)
+        return " / ".join(_km.display_key(key, _UI_LANG.get("code", "en")) for key in keys)
     except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
         return ""
 
 
-def palette_filter(labels, query):
+def palette_filter(labels, query, keys=None):
     """Rank *labels* for the command palette by a substring *query*.
 
     Prefix matches rank above word-start matches above bare substrings, then by
@@ -4959,17 +4959,39 @@ def palette_filter(labels, query):
     if not q:
         return list(range(len(labels)))
     scored = []
+    key_query = q.replace(" ", "")
+    key_like = bool(re.fullmatch(r"(?:[a-z]+\+)*[a-z0-9]+", key_query))
     for i, lbl in enumerate(labels):
         h = str(lbl).lower()
         pos = h.find(q)
         if pos < 0:
             continue
-        if h.startswith(q):
+        exact_key = False
+        bare_key = False
+        if key_like and keys is not None and i < len(keys):
+            for key in keys[i] or ():
+                normalized = str(key).lower().replace(" ", "")
+                if normalized == key_query:
+                    exact_key = True
+                    bare_key = "+" not in normalized
+                    break
+        if exact_key and bare_key:
+            rank = -2
+        elif exact_key:
+            rank = -1
+        elif key_like and re.search(r"(?<![a-z0-9])" + re.escape(key_query) + r"(?![a-z0-9])", h):
+            rank = 0
+        elif h.startswith(q):
             rank = 0
         elif any(sep + q in h for sep in (" ", ":", "▸")):
             rank = 1
         else:
             rank = 2
+        # Ctrl+F is shared by the global operator-search action and the
+        # Program's find command.  In the palette the latter is the useful
+        # exact command; keep the global focus action available, but below it.
+        if exact_key and key_query == "ctrl+f" and "find in program" in h:
+            rank -= 1
         scored.append(((rank, pos, len(h)), i))
     scored.sort(key=lambda s: s[0])
     return [i for _, i in scored]
@@ -8725,9 +8747,13 @@ def build_window(model=None, start_mode="pipeline"):
     # ---- actions (keyboard-first; wired to the closures at the end) ---------- #
     def _act(text, shortcut=None, tip=None):
         source_text = text
+        source_tip = tip
         text = _escape_action_ampersands(tr(text))
         tip = tr(tip) if tip else tip                     # P-05: one i18n path for label and hint
         a = QtGui.QAction(text, win)
+        a.setProperty("_fs_i18n_key", source_text)
+        if source_tip:
+            a.setProperty("_fs_i18n_tip_key", source_tip)
         a.setData(source_text)                            # palette search keeps the English source key
         if shortcut:
             a.setShortcut(QtGui.QKeySequence(shortcut))
@@ -8803,7 +8829,7 @@ def build_window(model=None, start_mode="pipeline"):
                              "Open the help of the operator selected in the list, or of the selected stage "
                              "(with nothing selected: all keyboard shortcuts)")
     act_op_help = _act("Operator reference…", "Shift+F1", "Browse every operator with its sorts + HALCON alias")
-    act_samples = _act("Samples && code…", None, "Load a sample pipeline and see its code")
+    act_samples = _act("Samples & code…", None, "Load a sample pipeline and see its code")
     act_about = _act("About Fullseye Studio", None, "About this application")
     # 「?」(AI に聞く、2026-11-30)。中身は下の「AI に聞く」の節(open_ask)。既定のキーは付けない: 新しい既定のキーは、
     # 利用者が前の版で同じキーに割り当てていた命令を、設定の読み込みの時に落とす(studio_keymap._read は、当たった
@@ -8960,9 +8986,8 @@ def build_window(model=None, start_mode="pipeline"):
     m.addAction(act_guide)
     act_first_steps = _act("First steps", None, "Show the three first steps over the image again")
     m.addAction(act_first_steps)
-    act_formats = _act("Files you can open (drag && drop)…", "",
+    act_formats = _act("Files you can open (drag & drop)…", "",
                        "Every file type Studio opens by drag and drop: what opens it, ASCII / binary, needed packages")
-    act_formats.setData("Files you can open (drag & drop)…")
     m.addAction(act_formats)
     m.addSeparator()
     act_feedback = QtGui.QAction("Feedback / Report an issue…", win)
@@ -10492,6 +10517,7 @@ def build_window(model=None, start_mode="pipeline"):
         sub = mdi.addSubWindow(gv)
         sub._fs_handle = h
         sub._fs_auto_title = title is None
+        sub._fs_title_key = None
         sub.setWindowTitle(title or (tr("Graphics %d") % h))
         sub.resize(440, 360)
         sub.show()
@@ -10932,7 +10958,8 @@ def build_window(model=None, start_mode="pipeline"):
                 _f = it.font(); _f.setStrikeOut(True); it.setFont(_f)
                 it.setForeground(QtGui.QColor(_C("muted")))
                 bypass_key = _shortcut_hint(stage_list, "bypass")
-                bypass_tip = tr("bypassed: this stage passes its input through unchanged (%s switches it on again)") % bypass_key
+                bypass_tip = (tr("bypassed: this stage passes its input through unchanged (%s switches it on again)") % bypass_key
+                              if bypass_key else tr("bypassed: this stage passes its input through unchanged; use the stage menu to switch it on again"))
                 it.setToolTip(bypass_tip + "\n\n" + it.toolTip())
             it.setData(QtCore.Qt.UserRole + 1, it.toolTip())    # the row's own tooltip; icons add a status line
             stage_list.addItem(it)
@@ -13351,7 +13378,7 @@ def build_window(model=None, start_mode="pipeline"):
         qi = _to_qimage(arr, QtGui)
         if qi is not None:
             QtWidgets.QApplication.clipboard().setImage(qi)
-            flash("copied result image (pipeline output) to clipboard")
+            flash(tr("copied result image (pipeline output) to clipboard"))
 
     def export():
         dlg = QtWidgets.QDialog(win); dlg.setWindowTitle("Export"); v = QtWidgets.QVBoxLayout(dlg)
@@ -13386,7 +13413,7 @@ def build_window(model=None, start_mode="pipeline"):
                 atomic_write(path, write, suffix=".py")
             except Exception as e:
                 report_error("Could not save Python", e, save_path=path, file_kind="python"); return
-            flash("saved " + os.path.basename(path))
+            flash(tr("saved %s") % os.path.basename(path))
         b_copy.clicked.connect(_copy_export); b_savepy.clicked.connect(_save_py)
         dlg.setModal(False); win._export_dlg = dlg    # non-modal: keep working while it is open
         dlg.resize(560, 400); dlg.show()
@@ -13710,10 +13737,10 @@ def build_window(model=None, start_mode="pipeline"):
             ic.setStyleSheet("padding:4px 12px 4px 4px;"); row.addWidget(ic, 0, QtCore.Qt.AlignTop)
         txt = QtWidgets.QLabel(
             "<b style='font-size:16px; color:%s'>Fullseye Studio</b><br>"
-            "<span style='color:%s'>image pipeline workbench · v%s</span><br><br>"
+             "<span style='color:%s'>%s</span><br><br>"
             "<span style='color:%s'>%s</span><br><br>"
             "<span style='color:%s'>%s</span>"
-            % (AMBER, MUTED, api.version(), MUTED,
+             % (AMBER, TEXT, tr("image pipeline workbench · v%s") % api.version(), MUTED,
                tr("Interactively build, tune, step through and export fullseye image-operator pipelines — "
                   "then evolve and codegen HALCON-parity operators."),
                MUTED, tr("Part of the FullSense ecosystem.")))
@@ -14041,9 +14068,9 @@ def build_window(model=None, start_mode="pipeline"):
                                     "<code>py -3.11 examples_3d/%s.py</code></p>"
                                     "<pre style='background:#12141b;border:1px solid #2c313f;"
                                     "padding:6px;color:#22d3bf'>%s</pre>"
-                                    % (tr("Verified runnable example"), ex, esc)))
-                    except Exception:
-                        pass
+                                    % (tr("Verified runnable example"), ex, ex, esc)))
+                    except Exception as exc:
+                        report_error("3-D example source", exc, show_modal=False)
                 else:
                     flash(tr("example source not found: examples_3d/%s.py") % ex)
         br.anchorClicked.connect(_anchor)
@@ -14787,7 +14814,7 @@ def build_window(model=None, start_mode="pipeline"):
             ed._path = path; ed._dirty = False; _sync_tab(ed)
             ed._disk_text = ed.toPlainText()          # 今ディスクに在る中身(外で変わったかの基準)
             ed._disk_stamp = studio_pymode._file_stamp(path)   # 書いた直後のバイトの印(大きさ, SHA-256)
-            flash("saved " + os.path.basename(path))
+            flash(tr("saved %s") % os.path.basename(path))
             return True
 
         def do_save_as():
@@ -15113,8 +15140,25 @@ def build_window(model=None, start_mode="pipeline"):
             except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
                 pass
             return alias
-        hay = [(lbl + " " + action_sources[i] + " " + _palette_alias(action_keys[i]))
-               if i < len(action_keys) else lbl for i, lbl in enumerate(labels)]
+        hay = []
+        for i, lbl in enumerate(labels):
+            if i < len(action_keys):
+                source = action_sources[i].replace("&&", "&")
+                hay.append(lbl + " " + source + " " + _palette_alias(action_keys[i]))
+            else:
+                # Prefixes and names remain searchable in English even when
+                # their displayed label is translated.
+                english = lbl
+                for prefix in ("sample: ", "recent: ", "op: ", "ledger: "):
+                    translated = tr(prefix)
+                    if translated and english.startswith(translated):
+                        english = prefix + english[len(translated):]
+                        break
+                hay.append(lbl + " " + english.replace("&&", "&"))
+        search_keys = [
+            (win._keymap.keymap.keys(cid) if i < len(action_keys) and getattr(win, "_keymap", None) is not None
+             else ()) for i, cid in enumerate(action_keys)
+        ] + [()] * (len(labels) - len(action_keys))
         dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("Command palette"))
         tag_dialog(dlg, "editor")
         v = QtWidgets.QVBoxLayout(dlg)
@@ -15124,7 +15168,7 @@ def build_window(model=None, start_mode="pipeline"):
 
         def refill(_=None):
             lst.clear()
-            for i in palette_filter(hay, ed.text())[:200]:
+            for i in palette_filter(hay, ed.text(), search_keys)[:200]:
                 it = QtWidgets.QListWidgetItem(labels[i])
                 it.setData(QtCore.Qt.UserRole, i)
                 lst.addItem(it)
@@ -15509,12 +15553,12 @@ def build_window(model=None, start_mode="pipeline"):
     # with typing, so these are WindowShortcut — press F6 to step from any panel,
     # F5 to run all, Shift+F5 to reset, exactly like a debugger (same _do_* handlers).
 
-    act_dbg_run = _act("Run all (F5 / Ctrl+R)", "F5",
+    act_dbg_run = _act("Run all", "F5",
                        "Run the whole pipeline to the final result (debugger Run). Applies unapplied Program edits first")
     # Ctrl+R = 「実行」の一般的な慣習(GenSpark 第 8 報)。HDevelop 流の F5 はそのまま、別名として足す。
     act_dbg_run.setShortcuts([QtGui.QKeySequence("F5"), QtGui.QKeySequence("Ctrl+R")])
-    act_dbg_step = _act("Step (F6)", "F6", "Advance one pipeline stage (debugger Step) — works from any panel")
-    act_dbg_reset = _act("Reset to start (Shift+F5)", "Shift+F5", "Show the raw image — restart the step-through")
+    act_dbg_step = _act("Step", "F6", "Advance one pipeline stage (debugger Step) — works from any panel")
+    act_dbg_reset = _act("Reset to start", "Shift+F5", "Show the raw image — restart the step-through")
     for _a, _fn in ((act_dbg_run, _do_run_all), (act_dbg_step, _do_step), (act_dbg_reset, reset_to_raw)):
         _a.setShortcutContext(QtCore.Qt.WindowShortcut)   # fires app-wide, not only on the pipeline list
         _a.triggered.connect(_fn)
@@ -15523,6 +15567,7 @@ def build_window(model=None, start_mode="pipeline"):
     # The Run menu must expose the same window-wide actions that actually own F5/F6/Shift+F5.
     # The stage-list actions remain for their scoped Home/Ctrl+Right/ Ctrl+Return bindings and toolbar buttons.
     _run_menu = win._menus["run"]
+    _run_menu.setToolTipsVisible(True)
     for _old in (act_reset, act_step, act_runall):
         _run_menu.removeAction(_old)
     _before = act_run_sel if act_run_sel in _run_menu.actions() else None
@@ -15698,6 +15743,7 @@ def build_window(model=None, start_mode="pipeline"):
         _set_stage_lines(src_lines)           # gutter <-> stage map for THIS text
         code_edit.clear_exec()                # 旧実行位置は新パイプラインと不整合 — Continue の誤表示防止
         code_status.setText(tr("applied %d stage(s)") % len(stages))
+        flash(tr("applied %d stage(s)") % len(stages))
         # Apply 済みの Program は、展開前のテキストと段→行マップをすでに持っている。
         # The applied Program already owns its unexpanded text and stage-to-line map.
         # ここで同期すると for/if のソース行と実行位置を段の連番へ作り直してしまう。
@@ -16359,7 +16405,7 @@ def build_window(model=None, start_mode="pipeline"):
                 break
             _help_cur.update(kind="guide", name=stem, dim="2d")
             help_browser.setHtml(_themed_html(help_lang_bar(stem, "2d", lang, "guide") + body))
-            flash("opened guide: " + stem)
+            flash(tr("opened guide: %s") % stem)
             return
         flash(tr("guide not built: run `py -3.11 tools/opdocs.py html`"))
 
@@ -16419,7 +16465,7 @@ def build_window(model=None, start_mode="pipeline"):
                         "<code>py -3.11 %s/%s.py</code></p>"
                         "<pre style='background:#12141b;border:1px solid #2c313f;padding:6px;"
                         "color:#22d3bf'>%s</pre>" % (ex, sub, ex, esc)))
-                    flash("opened example source: " + ex)
+                    flash(tr("opened example source: %s") % ex)
                 except Exception:
                     pass
             else:
@@ -16458,14 +16504,14 @@ def build_window(model=None, start_mode="pipeline"):
                 fn = info.get("func")
                 sig = str(_insp.signature(fn)) if fn is not None else "(...)"
                 QtWidgets.QApplication.clipboard().setText("%s.%s%s" % (info.get("module", ""), entry[1], sig))
-                flash("copied signature: " + entry[1] + " (3D)")
+                flash(tr("copied signature: %s (3D)") % entry[1])
             except Exception:
                 pass
             return
         row = _op_row(t)
         if row:
             QtWidgets.QApplication.clipboard().setText(op_signature_detail(row))
-            flash("copied signature: " + t)
+            flash(tr("copied signature: %s") % t)
     hd_copy.clicked.connect(_copy_help_sig)
     hd_back.clicked.connect(help_browser.backward)
     hd_fwd.clicked.connect(help_browser.forward)
@@ -17600,9 +17646,11 @@ def build_window(model=None, start_mode="pipeline"):
                             if s in mdi.subWindowList()
                             and getattr(s, "_fs_directive_slot", None) == open_slot), None)
                 if sub is None:
-                    sub = new_graphics_window(title="Graphics (program %d)" % open_slot)
+                    sub = new_graphics_window()
                     if sub is None:                    # window cap reached — skip placement
                         continue
+                    sub._fs_title_key = "Graphics (program %d)"
+                    sub.setWindowTitle(tr(sub._fs_title_key) % open_slot)
                     sub._fs_directive_slot = open_slot
                 else:
                     win._current_gfx = sub
@@ -19095,7 +19143,7 @@ def build_window(model=None, start_mode="pipeline"):
             else:
                 d.setFloating(False)
         if win._flash:
-            win._flash("panels floated for multi-display" if floating else "panels re-docked")
+            win._flash(tr("panels floated for multi-display" if floating else "panels re-docked"))
     act_float_all = _act("Float all panels (multi-display)", None,
                          "Detach every tool panel to its own window — move them across monitors")
     act_dock_all = _act("Dock all panels", None, "Re-dock every floated tool panel")
@@ -19131,7 +19179,7 @@ def build_window(model=None, start_mode="pipeline"):
                 live = [s for s in win._graphics_windows if s in mdi.subWindowList()]
                 sub = live[-1] if live else None
             if sub is None:
-                win._flash and win._flash("no graphics window to detach")
+                win._flash and win._flash(tr("no graphics window to detach"))
                 return None
             inner = sub.widget()
             if inner is not None and inner.objectName() == "graphics_primary":
@@ -19140,7 +19188,7 @@ def build_window(model=None, start_mode="pipeline"):
                 # closing the detached top-level) would destroy those controls and
                 # leave update_actions poking at freed QPushButtons. It is the
                 # HDevelop-style resident "current" window — keep it in the workspace.
-                win._flash and win._flash("the primary graphics window stays in the workspace")
+                win._flash and win._flash(tr("the primary graphics window stays in the workspace"))
                 return None
             title = sub.windowTitle()
             mdi.removeSubWindow(sub)                # reparents inner to no parent
@@ -19150,8 +19198,10 @@ def build_window(model=None, start_mode="pipeline"):
             top.setWindowFlag(QtCore.Qt.Window, True)
             top.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
             top._fs_auto_title = getattr(sub, "_fs_auto_title", False)
+            top._fs_title_key = getattr(sub, "_fs_title_key", None)
             top._fs_handle = getattr(sub, "_fs_handle", 0)
-            base = title or (tr("Graphics %d") % top._fs_handle)
+            title_key = getattr(top, "_fs_title_key", None)
+            base = (tr(title_key) % top._fs_handle) if title_key else (title or (tr("Graphics %d") % top._fs_handle))
             top.setWindowTitle(base + tr(" — detached"))
             top.setStyleSheet(win.styleSheet())
             if os.path.exists(_ICON_PATH):
@@ -19182,7 +19232,7 @@ def build_window(model=None, start_mode="pipeline"):
         try:
             top = top or (win._detached_graphics[-1] if win._detached_graphics else None)
             if top is None:
-                win._flash and win._flash("no detached graphics window to reattach")
+                win._flash and win._flash(tr("no detached graphics window to reattach"))
                 return None
             inner = top.takeCentralWidget()
             title = top.windowTitle()
@@ -19199,7 +19249,11 @@ def build_window(model=None, start_mode="pipeline"):
             win._gfx_handle_seq += 1
             sub._fs_handle = win._gfx_handle_seq        # a reattached window gets a fresh handle
             sub._fs_auto_title = auto_title
-            sub.setWindowTitle(tr("Graphics %d") % sub._fs_handle if auto_title else title)
+            sub._fs_title_key = getattr(top, "_fs_title_key", None)
+            if sub._fs_title_key:
+                sub.setWindowTitle(tr(sub._fs_title_key) % sub._fs_handle)
+            else:
+                sub.setWindowTitle(tr("Graphics %d") % sub._fs_handle if auto_title else title)
             sub.resize(440, 360); sub.show()
             _track_graphics_window(sub, view=inner)
             win._flash and win._flash(tr("reattached %s to the workspace") % (title or tr("Graphics window")))
@@ -19229,7 +19283,7 @@ def build_window(model=None, start_mode="pipeline"):
             return False
         win._preset_store[name] = (win.saveGeometry(), win.saveState())
         _persist_presets(); win._rebuild_layouts_menu()
-        win._flash and win._flash("saved layout '%s'" % name)
+        win._flash and win._flash(tr("saved layout '%s'") % name)
         return True
     win._save_layout_preset = save_layout_preset
 
@@ -19245,7 +19299,7 @@ def build_window(model=None, start_mode="pipeline"):
                 win.restoreState(st)
         except Exception as e:
             report_error("Apply layout", e); return False
-        win._flash and win._flash("applied layout '%s'" % name)
+        win._flash and win._flash(tr("applied layout '%s'") % name)
         return True
     win._apply_layout_preset = apply_layout_preset
 
@@ -19253,7 +19307,7 @@ def build_window(model=None, start_mode="pipeline"):
         if name in win._preset_store:
             del win._preset_store[name]
             _persist_presets(); win._rebuild_layouts_menu()
-            win._flash and win._flash("deleted layout '%s'" % name)
+            win._flash and win._flash(tr("deleted layout '%s'") % name)
             return True
         return False
     win._delete_layout_preset = delete_layout_preset
@@ -19264,7 +19318,7 @@ def build_window(model=None, start_mode="pipeline"):
         for _k in ("operators", "pipeline", "display", "program", "variables"):
             win._docks[_k].show()                  # ... then every main panel (the rest stay on the panel bar)
         win._docks["operators"].raise_()
-        win._flash and win._flash("layout: balanced (default)")
+        win._flash and win._flash(tr("layout: balanced (default)"))
 
     def layout_graphics_focus():
         for k in ("operators", "display", "program", "variables"):
@@ -19276,7 +19330,7 @@ def build_window(model=None, start_mode="pipeline"):
             target and target.showMaximized()
         except Exception:
             pass
-        win._flash and win._flash("layout: graphics focus")
+        win._flash and win._flash(tr("layout: graphics focus"))
 
     def layout_code_focus():
         for k in ("operators", "display"):
@@ -19284,7 +19338,7 @@ def build_window(model=None, start_mode="pipeline"):
         for k in ("pipeline", "program", "variables"):
             win._docks[k].show()
         win._docks["program"].raise_()
-        win._flash and win._flash("layout: code focus")
+        win._flash and win._flash(tr("layout: code focus"))
 
     win._builtin_layouts = {"Balanced (default)": layout_balanced,
                             "Graphics focus": layout_graphics_focus,
@@ -19315,9 +19369,9 @@ def build_window(model=None, start_mode="pipeline"):
         # flat actions are owned by layouts_menu and survive clear()/rebuild.
         layouts_menu.clear()
         for nm, fn in win._builtin_layouts.items():
-            layouts_menu.addAction(nm).triggered.connect(lambda _=False, f=fn: f())
+            layouts_menu.addAction(tr(nm)).triggered.connect(lambda _=False, f=fn: f())
         layouts_menu.addSeparator()
-        layouts_menu.addAction("Save current layout as…").triggered.connect(_prompt_save_layout)
+        layouts_menu.addAction(tr("Save current layout as…")).triggered.connect(_prompt_save_layout)
         if win._preset_store:
             layouts_menu.addSeparator()
             for nm in sorted(win._preset_store):
@@ -19375,49 +19429,85 @@ def build_window(model=None, start_mode="pipeline"):
     _UI_LANG["code"] = "en"                    # a fresh window starts from the base language
     win._lang_actions = {}
 
+    def _source_key(obj, value, tables):
+        """Return the English i18n key for a widget built in any UI language."""
+        try:
+            explicit = obj.property("_fs_i18n_key")
+            if isinstance(explicit, str) and explicit:
+                return explicit
+        except (AttributeError, RuntimeError):
+            pass
+        value = str(value or "")
+        if value in tables:
+            return value
+        # Qt stores a literal ampersand as ``&&`` in QAction text, while the
+        # translation table stores the human-facing single ampersand.
+        plain = value.replace("&&", "&")
+        if plain in tables:
+            return plain
+        lang = win._lang
+        for key, row in tables.items():
+            if isinstance(row, dict) and row.get(lang) in (value, plain):
+                return key
+        return value
+
     def _collect_labels(root):
         """(obj -> (setter-kind, english-text)) for the translatable chrome under
         *root*: actions, menus, buttons, group boxes and STATIC labels. Dynamic
         status labels (property hint/muted) are excluded so a language switch never
         clobbers a live status message."""
         out = {}
-        for a in root.findChildren(QtGui.QAction):
+        actions = ([root] if isinstance(root, QtGui.QAction) else []) + list(root.findChildren(QtGui.QAction))
+        for a in actions:
             if a.text():
-                out[a] = ("text", a.text())
-        for w in root.findChildren(QtWidgets.QMenu):
+                out[a] = ("text", _source_key(a, a.text(), STRINGS_I18N))
+        menus = ([root] if isinstance(root, QtWidgets.QMenu) else []) + list(root.findChildren(QtWidgets.QMenu))
+        for w in menus:
             if w.title():
-                out[w] = ("title", w.title())
-        for w in root.findChildren(QtWidgets.QGroupBox):
+                out[w] = ("title", _source_key(w, w.title(), STRINGS_I18N))
+        groups = ([root] if isinstance(root, QtWidgets.QGroupBox) else []) + list(root.findChildren(QtWidgets.QGroupBox))
+        for w in groups:
             if w.title():
-                out[w] = ("title", w.title())
-        for w in root.findChildren(QtWidgets.QPushButton):
+                out[w] = ("title", _source_key(w, w.title(), STRINGS_I18N))
+        buttons = ([root] if isinstance(root, QtWidgets.QPushButton) else []) + list(root.findChildren(QtWidgets.QPushButton))
+        for w in buttons:
             if w.text():
-                out[w] = ("text", w.text())
-        for w in root.findChildren(QtWidgets.QToolButton):
+                out[w] = ("text", _source_key(w, w.text(), STRINGS_I18N))
+        tools = ([root] if isinstance(root, QtWidgets.QToolButton) else []) + list(root.findChildren(QtWidgets.QToolButton))
+        for w in tools:
             if w.text():
-                out[w] = ("text", w.text())
-        for w in root.findChildren(QtWidgets.QLabel):
+                out[w] = ("text", _source_key(w, w.text(), STRINGS_I18N))
+        labels = ([root] if isinstance(root, QtWidgets.QLabel) else []) + list(root.findChildren(QtWidgets.QLabel))
+        for w in labels:
             if not w.text() or "<" in w.text():       # skip rich-text labels
                 continue
             if not w.property("hint") and not w.property("muted"):
-                out[w] = ("text", w.text())
-            elif w.text() in STRINGS_I18N:
+                out[w] = ("text", _source_key(w, w.text(), STRINGS_I18N))
+            elif _source_key(w, w.text(), STRINGS_I18N) in STRINGS_I18N:
                 # a status/hint label may be rewritten while the app runs: translate it only while it
                 # still shows the text it had (a live message is never clobbered by a language switch)
-                out[w] = ("text_guard", w.text())
+                out[w] = ("text_guard", _source_key(w, w.text(), STRINGS_I18N))
         # P-05 (2026-11-12): check boxes, radio buttons, search/placeholder text, dock + toolbar titles
         # used to stay in the language they were written in.
         for cls in (QtWidgets.QCheckBox, QtWidgets.QRadioButton):
-            for w in root.findChildren(cls):
+            for w in (([root] if isinstance(root, cls) else []) + list(root.findChildren(cls))):
                 if w.text():
-                    out[w] = ("text", w.text())
-        for w in root.findChildren(QtWidgets.QLineEdit):
+                    out[w] = ("text", _source_key(w, w.text(), STRINGS_I18N))
+        edits = ([root] if isinstance(root, QtWidgets.QLineEdit) else []) + list(root.findChildren(QtWidgets.QLineEdit))
+        for w in edits:
             if w.placeholderText():
-                out[w] = ("placeholder", w.placeholderText())
+                out[w] = ("placeholder", _source_key(w, w.placeholderText(), STRINGS_I18N))
         for cls in (QtWidgets.QDockWidget, QtWidgets.QToolBar):
-            for w in root.findChildren(cls):
+            for w in (([root] if isinstance(root, cls) else []) + list(root.findChildren(cls))):
                 if w.windowTitle():
-                    out[w] = ("wtitle", w.windowTitle())
+                    out[w] = ("wtitle", _source_key(w, w.windowTitle(), STRINGS_I18N))
+        if isinstance(root, (QtWidgets.QDialog, QtWidgets.QMainWindow)) and root.windowTitle():
+            out[root] = ("wtitle", _source_key(root, root.windowTitle(), STRINGS_I18N))
+        for tabs in (([root] if isinstance(root, QtWidgets.QTabWidget) else []) + list(root.findChildren(QtWidgets.QTabWidget))):
+            for i in range(tabs.count()):
+                page = tabs.widget(i)
+                if page is not None and tabs.tabText(i):
+                    out[(tabs, i)] = ("tab", _source_key(tabs, tabs.tabText(i), STRINGS_I18N))
         return out
     win._label_en.update(_collect_labels(win))
     win._label_shown = {}
@@ -19428,9 +19518,14 @@ def build_window(model=None, start_mode="pipeline"):
         for obj, (kind, en) in list((objs or win._label_en).items()):
             try:
                 txt = en if win._lang == "en" else STRINGS_I18N.get(en, {}).get(win._lang, en)
-                if kind == "text_guard" and obj.text() != win._label_shown.get(obj, en):
+                if kind == "text_guard" and hasattr(obj, "text") and obj.text() != win._label_shown.get(obj, en):
                     continue                           # the app wrote something else here: leave it
-                getattr(obj, _LABEL_SETTER[kind])(txt)
+                if kind == "tab":
+                    obj[0].setTabText(obj[1], txt)
+                elif isinstance(obj, QtGui.QAction):
+                    obj.setText(_escape_action_ampersands(txt))
+                else:
+                    getattr(obj, _LABEL_SETTER[kind])(txt)
                 win._label_shown[obj] = txt
             except Exception:
                 pass                                   # a deleted widget is skipped
@@ -19496,9 +19591,14 @@ def build_window(model=None, start_mode="pipeline"):
     def localize(root):
         """Register a lazily-built dialog/window subtree for localisation and apply
         the current language to it immediately (English snapshot = first sight)."""
-        tips = {w: w.toolTip() for w in root.findChildren(QtWidgets.QWidget)
-                if w.toolTip() and w not in win._tt_en}
-        tips.update({a: a.toolTip() for a in root.findChildren(QtGui.QAction)
+        tip_objects = ([root] if isinstance(root, QtWidgets.QWidget) else []) + list(root.findChildren(QtWidgets.QWidget))
+        tips = {w: (w.property("_fs_i18n_tip_key") or _source_key(w, w.toolTip(),
+                                                                  {**TOOLTIPS_I18N, **STRINGS_I18N}))
+                for w in tip_objects if w.toolTip() and w not in win._tt_en}
+        action_objects = ([root] if isinstance(root, QtGui.QAction) else []) + list(root.findChildren(QtGui.QAction))
+        tips.update({a: (a.property("_fs_i18n_tip_key") or _source_key(a, a.toolTip(),
+                                                                       {**TOOLTIPS_I18N, **STRINGS_I18N}))
+                     for a in action_objects
                      if a.toolTip() and a.toolTip() != a.text() and a not in win._tt_en})
         labels = {o: v for o, v in _collect_labels(root).items() if o not in win._label_en}
         win._tt_en.update(tips)
@@ -19526,6 +19626,7 @@ def build_window(model=None, start_mode="pipeline"):
             if _pj:                                          # 第 2 便: プロジェクトのパネル(絞り込みの選択肢・標準フォルダの表示名)
                 _pj["retranslate"]()
             _fs_examples.setText(_fs_examples_text())        # 帯の「作例(492)」(数つきの文は表の行で引けない)
+            _rebuild_layouts_menu()
             _fs_fit_links()                                  # 文の長さが言語で変わる
             _update_region_table_button()                    # 「表で見る(N 個)」(数つきの文)
             refill_ops()                                     # 行の「段としては入れられません」と注記(S2)
@@ -19585,11 +19686,16 @@ def build_window(model=None, start_mode="pipeline"):
 
     def _refresh_graphics_titles():
         for sub in win._graphics_windows:
-            if getattr(sub, "_fs_auto_title", False):
+            title_key = getattr(sub, "_fs_title_key", None)
+            if title_key:
+                sub.setWindowTitle(tr(title_key) % sub._fs_handle)
+            elif getattr(sub, "_fs_auto_title", False):
                 sub.setWindowTitle(tr("Graphics %d") % sub._fs_handle)
         for top in list(getattr(win, "_detached_graphics", []) or []):
-            if getattr(top, "_fs_auto_title", False):
-                base = tr("Graphics %d") % getattr(top, "_fs_handle", 0)
+            title_key = getattr(top, "_fs_title_key", None)
+            if title_key or getattr(top, "_fs_auto_title", False):
+                base = ((tr(title_key) % getattr(top, "_fs_handle", 0)) if title_key
+                        else tr("Graphics %d") % getattr(top, "_fs_handle", 0))
                 top.setWindowTitle(base + tr(" — detached"))
 
     def apply_language(lang):
@@ -20221,7 +20327,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     # F5 の説明(実行の入口)もモードに合わせる: Python のモードでは F5 / Ctrl+R / Ctrl+Return は Python として走る
     _RUN_PY_EN = ((act_runall, "Run as Python", "Run the Program text as Python. Also F5 or Ctrl+R from any panel"),
-                  (act_dbg_run, "Run as Python (F5 / Ctrl+R)",
+                  (act_dbg_run, "Run as Python",
                    "Run the Program text as Python (debugger Run); when stopped at a breakpoint: continue"),
                   (b_runall, None, "Run the Program text as Python (Ctrl+Enter)"))
     _run_base = {}

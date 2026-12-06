@@ -312,13 +312,13 @@
   }
   },
   "guide": {
-  "en": "Fullseye Studio — quick guide\n\n• 「Operators」 panel: choose an op, read its signature + HTML help, then press + to add it to the pipeline.\n• 「Program (code) — Pipeline」 panel: edit the pipeline as text, autocomplete as you type, click the gutter for breakpoints, and Run (timed) shows each line's ms.\n• 「Variables & Objects」 panel: every stage's output; display any of them in a graphics window.\n• 「Window」 menu: show/float panels and open several graphics windows; use 「Float all panels (multi-display)」 for multi-monitor work.\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D files (PLY / STL / PCD / OBJ in ASCII or binary, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG and audio open in the right window. 「Help」 ▸ 「Files you can open (drag & drop)…」 lists every type.\n• The window position, panel layout and language are remembered between sessions.",
+  "en": "Fullseye Studio — quick guide\n\n• \"Operators\" panel: choose an op, read its signature + HTML help, then press + to add it to the pipeline.\n• \"Program (code) — Pipeline\" panel: edit the pipeline as text, autocomplete as you type, click the gutter for breakpoints, and Run the Program as a pipeline: every line, timing each; stops at a breakpoint shows each line's ms.\n• \"Variables & Objects\" panel: every stage's output; display any of them in a graphics window.\n• \"Window\" menu: show/float panels and open several graphics windows; use \"Float all panels (multi-display)\" for multi-monitor work.\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D files (PLY / STL / PCD / OBJ in ASCII or binary, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG and audio open in the right window. \"Help\" ▸ \"Files you can open (drag & drop)…\" lists every type.\n• The window position, panel layout and language are remembered between sessions.",
   "ja": "Fullseye Studio — クイックガイド\n\n• 「処理を選ぶ」パネル: op を選び、署名と HTML ヘルプを読み、+ で処理手順へ入れます。\n• 「コード — パイプライン」パネル: 処理手順をテキストで編集し、入力で自動補完、行番号左でブレークポイント、Run(計時)で各行の ms を表示します。\n• 「変数とオブジェクト」パネル: 各段の出力。任意の変数をグラフィクス窓に表示できます。\n• 「ウィンドウ」メニュー: パネルを表示/別窓にし、複数のグラフィクス窓を開けます。「すべてのパネルを別窓にする(マルチディスプレイ)」で複数モニタ作業ができます。\n• ドラッグ・アンド・ドロップ: 画像・.py・処理手順(.json)・3-D(PLY / STL / PCD / OBJ の ASCII とバイナリ、3DGS の .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、ボリューム)・動画・イベントカメラ・Markdown / SVG・音声を、それぞれ合う窓で開きます。「ヘルプ」▸「開けるファイル(ドラッグ・アンド・ドロップ)…」に全種類があります。\n• ウィンドウ位置・パネル配置・言語はセッション間で記憶されます。",
   "zh": "Fullseye Studio — 快速指南\n\n• 「Operators」面板: 选择算子,查看签名与 HTML 帮助,按 + 加入流水线。\n• 「代码 — 管线」面板: 以文本编辑流水线,输入即自动补全,点击行号槽设断点,Run(计时)显示每行毫秒。\n• 「Variables & Objects」面板: 每个阶段的输出;可在图形窗口中显示任意变量。\n• 「窗口」菜单: 显示/浮动面板并打开多个图形窗口;用「Float all panels (multi-display)」进行多显示器工作。\n• 拖放: 图像、.py 脚本、流水线(.json)、3-D 文件(ASCII 或二进制的 PLY / STL / PCD / OBJ、3DGS .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、体数据)、视频、事件相机数据、Markdown / SVG 和音频都会在合适的窗口打开。「帮助」▸「可打开的文件(拖放)…」列出全部类型。\n• 窗口位置、面板布局与语言会在会话之间保存。",
   "tw": "Fullseye Studio — 快速指南\n\n• 「Operators」面板: 挑一個運算子,讀它的簽章 + HTML 說明,按 + 加入管線。\n• 「程式碼 — 管線」面板: 以文字編輯管線,輸入時自動完成,點擊行號槽設中斷點,Run(計時)顯示每行的 ms。\n• 「Variables & Objects」面板: 每個階段的輸出;任何一個都能顯示在圖形視窗。\n• 「視窗」選單: 顯示/浮動面板並開啟多個圖形視窗;用「Float all panels (multi-display)」做多螢幕作業。\n• 拖放: 影像、.py 腳本、管線(.json)、3-D 檔案(ASCII 或二進位的 PLY / STL / PCD / OBJ、3DGS .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、體積資料)、影片、事件相機資料、Markdown / SVG 與音訊都會在合適的視窗開啟。「說明」▸「可開啟的檔案(拖放)…」列出全部類型。\n• 視窗位置、面板配置與語言會在下次啟動時還原。",
   "ko": "Fullseye Studio — 빠른 안내\n\n• 「Operators」 패널: 연산자를 고르고 시그니처와 HTML 도움말을 읽은 뒤 + 를 눌러 파이프라인에 넣습니다.\n• 「코드 — 파이프라인」 패널: 파이프라인을 텍스트로 편집하고, 입력하면 자동 완성되며, 여백을 눌러 중단점을 켜고, Run(계측)은 각 줄의 ms 를 보여 줍니다.\n• 「Variables & Objects」 패널: 각 단계의 출력. 어느 것이든 그래픽 창에 표시할 수 있습니다.\n• 「창」 메뉴: 패널을 표시/분리하고 그래픽 창을 여러 개 엽니다. 여러 모니터로 작업하려면 「Float all panels (multi-display)」를 씁니다.\n• 드래그 앤 드롭: 이미지, .py 스크립트, 파이프라인(.json), 3-D 파일(ASCII 또는 바이너리 PLY / STL / PCD / OBJ, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, 볼륨), 동영상, 이벤트 카메라 데이터, Markdown / SVG, 오디오가 각각 알맞은 창에서 열립니다. 「도움말」▸「열 수 있는 파일(드래그 앤 드롭)…」에 전체 종류가 있습니다.\n• 창 위치, 패널 배치, 언어는 다음 실행 때 복원됩니다.",
-  "de": "Fullseye Studio — Kurzanleitung\n\n• 「Operators」-Panel: einen Operator wählen, seine Signatur und HTML-Hilfe lesen und mit + in die Pipeline übernehmen.\n• 「Programm (Code) — Pipeline」-Panel: die Pipeline als Text bearbeiten, Autovervollständigung beim Tippen, Klick auf den Rand setzt Haltepunkte, Run (gemessen) zeigt die ms je Zeile.\n• 「Variables & Objects」-Panel: die Ausgabe jeder Stufe; jede lässt sich in einem Grafikfenster anzeigen.\n• 「Fenster」-Menü: Panels anzeigen/lösen und mehrere Grafikfenster öffnen; 「Float all panels (multi-display)」 dient der Arbeit an mehreren Monitoren.\n• Drag & Drop: Bilder, .py-Skripte, Pipelines (.json), 3-D-Dateien (PLY / STL / PCD / OBJ in ASCII oder binär, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, Volumen), Videos, Eventkamera-Daten, Markdown / SVG und Audio öffnen sich im passenden Fenster. 「Hilfe」▸「Öffnebare Dateien (Drag & Drop)…」 listet alle Typen.\n• Fensterposition, Panel-Layout und Sprache bleiben zwischen den Sitzungen erhalten.",
-  "hi": "Fullseye Studio — क्विक गाइड\n\n• 「Operators」 panel: कोई op चुनें, उसका signature + HTML help पढ़ें और + दबाकर pipeline में डालें।\n• 「प्रोग्राम (कोड) — पाइपलाइन」 panel: pipeline को text के रूप में edit करें, टाइप करते समय autocomplete, breakpoints के लिए gutter पर क्लिक करें, और Run (timed) हर line का ms दिखाता है।\n• 「Variables & Objects」 panel: हर stage का output; इनमें से किसी को भी graphics window में दिखाएँ।\n• 「विंडो」 मेनू: panels दिखाएँ/float करें और कई graphics windows खोलें; multi-monitor काम के लिए 「Float all panels (multi-display)」。\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D फ़ाइलें (PLY / STL / PCD / OBJ, ASCII या binary में, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG और audio सही window में खुलते हैं। 「सहायता」▸「खोली जा सकने वाली फ़ाइलें (drag & drop)…」 हर प्रकार की सूची देता है।\n• Window की position, panel layout और भाषा sessions के बीच याद रखी जाती है।"
+  "de": "Fullseye Studio — Kurzanleitung\n\n• \"Operators\"-Panel: einen Operator wählen, seine Signatur und HTML-Hilfe lesen und mit + in die Pipeline übernehmen.\n• \"Programm (Code) — Pipeline\"-Panel: die Pipeline als Text bearbeiten, Autovervollständigung beim Tippen, Klick auf den Rand setzt Haltepunkte, Das Program als Pipeline ausführen: jede Zeile, jeweils mit Zeit; hält an einem Haltepunkt zeigt die ms je Zeile.\n• \"Variables & Objects\"-Panel: die Ausgabe jeder Stufe; jede lässt sich in einem Grafikfenster anzeigen.\n• \"Fenster\"-Menü: Panels anzeigen/lösen und mehrere Grafikfenster öffnen; \"Float all panels (multi-display)\" dient der Arbeit an mehreren Monitoren.\n• Drag & Drop: Bilder, .py-Skripte, Pipelines (.json), 3-D-Dateien (PLY / STL / PCD / OBJ in ASCII oder binär, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, Volumen), Videos, Eventkamera-Daten, Markdown / SVG und Audio öffnen sich im passenden Fenster. \"Hilfe\"▸\"Öffnebare Dateien (Drag & Drop)…\" listet alle Typen.\n• Fensterposition, Panel-Layout und Sprache bleiben zwischen den Sitzungen erhalten.",
+  "hi": "Fullseye Studio — क्विक गाइड\n\n• \"Operators\" panel: कोई op चुनें, उसका signature + HTML help पढ़ें और + दबाकर pipeline में डालें।\n• \"प्रोग्राम (कोड) — पाइपलाइन\" panel: pipeline को text के रूप में edit करें, टाइप करते समय autocomplete, breakpoints के लिए gutter पर क्लिक करें, और Program को पाइपलाइन के रूप में चलाएँ: हर पंक्ति, समय के साथ; ब्रेकपॉइंट पर रुकता है हर line का ms दिखाता है।\n• \"Variables & Objects\" panel: हर stage का output; इनमें से किसी को भी graphics window में दिखाएँ।\n• \"विंडो\" मेनू: panels दिखाएँ/float करें और कई graphics windows खोलें; multi-monitor काम के लिए \"Float all panels (multi-display)\"。\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D फ़ाइलें (PLY / STL / PCD / OBJ, ASCII या binary में, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG और audio सही window में खुलते हैं। \"सहायता\"▸\"खोली जा सकने वाली फ़ाइलें (drag & drop)…\" हर प्रकार की सूची देता है।\n• Window की position, panel layout और भाषा sessions के बीच याद रखी जाती है।"
   },
  "strings": {
   "Graphics %d": {
@@ -364,6 +364,52 @@
   "Run the code": {
    "ja": "コードを実行", "zh": "运行代码", "tw": "執行程式碼",
    "ko": "코드 실행", "de": "Code ausführen", "hi": "कोड चलाएँ"
+  },
+  "saved layout '%s'": {
+   "ja": "レイアウト「%s」を保存しました", "zh": "已保存布局“%s”", "tw": "已儲存版面「%s」", "ko": "레이아웃 \"%s\" 저장", "de": "Layout „%s“ gespeichert", "hi": "लेआउट \"%s\" सहेजा"
+  },
+  "applied layout '%s'": {
+   "ja": "レイアウト「%s」を適用しました", "zh": "已应用布局“%s”", "tw": "已套用版面「%s」", "ko": "레이아웃 \"%s\" 적용", "de": "Layout „%s“ angewendet", "hi": "लेआउट \"%s\" लागू"
+  },
+  "deleted layout '%s'": {
+   "ja": "レイアウト「%s」を削除しました", "zh": "已删除布局“%s”", "tw": "已刪除版面「%s」", "ko": "레이아웃 \"%s\" 삭제", "de": "Layout „%s“ gelöscht", "hi": "लेआउट \"%s\" हटाया"
+  },
+  "layout: balanced (default)": {
+   "ja": "レイアウト: バランス(標準)", "zh": "布局：均衡（默认）", "tw": "版面：平衡（預設）", "ko": "레이아웃: 균형(기본값)", "de": "Layout: Ausgewogen (Standard)", "hi": "레이아웃: 균형 (디폴트)"
+  },
+  "layout: graphics focus": {
+   "ja": "レイアウト: グラフィクス重視", "zh": "布局：图形优先", "tw": "版面：圖形優先", "ko": "레이아웃: 그래픽 우선", "de": "Layout: Grafikfokus", "hi": "लेआउट: ग्राफिक्स फोकस"
+  },
+  "layout: code focus": {
+   "ja": "レイアウト: コード重視", "zh": "布局：代码优先", "tw": "版面：程式碼優先", "ko": "레이아웃: 코드 우선", "de": "Layout: Codefokus", "hi": "लेआउट: कोड फोकस"
+  },
+  "panels floated for multi-display": {
+   "ja": "パネルを複数画面用に別窓にしました", "zh": "已将面板分离用于多显示器", "tw": "已將面板分離供多螢幕使用", "ko": "여러 화면용으로 패널 분리", "de": "Panels für mehrere Bildschirme gelöst", "hi": "पैनल को कई डिस्प्ले के लिए अलग किया"
+  },
+  "panels re-docked": {
+   "ja": "パネルをドックに戻しました", "zh": "已将面板重新停靠", "tw": "已將面板重新停駐", "ko": "패널을 다시 도킹했습니다", "de": "Panels wieder angedockt", "hi": "트नल फिर से डॉक किए"
+  },
+  "no graphics window to detach": {
+   "ja": "切り離せるグラフィクス窓がありません", "zh": "没有可分离的图形窗口", "tw": "沒有可分離的圖形視窗", "ko": "분리할 그래픽 창이 없습니다", "de": "Kein Grafikfenster zum Lösen", "hi": "अलग करने के लिए कोई ग्राफिक्स विंडो नहीं है"
+  },
+  "the primary graphics window stays in the workspace": {
+   "ja": "主グラフィクス窓は作業領域に残ります", "zh": "主图形窗口保留在工作区中", "tw": "主要圖形視窗會留在工作區", "ko": "기본 그래픽 창은 작업 공간에 남습니다", "de": "Das primäre Grafikfenster bleibt im Arbeitsbereich", "hi": "मुख्य ग्राफिक्स विंडो कार्यक्षेत्र में रहती है"
+  },
+  "no detached graphics window to reattach": {
+   "ja": "戻せる切り離し済みのグラフィクス窓がありません", "zh": "没有可重新停靠的分离图形窗口", "tw": "沒有可重新停駐的分離圖形視窗", "ko": "다시 연결할 분리된 그래픽 창이 없습니다", "de": "Kein gelöstes Grafikfenster zum Andocken", "hi": "फिर से जोड़ने के लिए कोई क्षतिग्रस्त ग्राफिक्स विंडो नहीं है"
+  },
+  "bypassed: this stage passes its input through unchanged; use the stage menu to switch it on again": {
+   "ja": "バイパス中: この段は入力をそのまま通します。段のメニューで再び有効にします", "zh": "已旁路：此阶段原样传递输入。使用阶段菜单重新启用", "tw": "已繞過：此階段原樣傳遞輸入。使用階段選單重新啟用", "ko": "우회 중: 이 단계는 입력을 그대로 전달합니다. 단계 메뉴에서 다시 켜세요", "de": "Umgangen: Diese Stufe reicht die Eingabe unverändert durch. Im Stufenmenü wieder einschalten", "hi": "बायपास: यह चरण इनपुट को बिना बदले आगे भेजता है. चरण मेनू से फिर चालू करें"
+  },
+  "image pipeline workbench · v%s": {
+   "ja": "画像処理パイプライン作業台 · v%s", "zh": "图像处理流水线工作台 · v%s", "tw": "影像處理管線工作台 · v%s", "ko": "이미지 파이프라인 작업대 · v%s", "de": "Workbench für Bildpipelines · v%s", "hi": "इमेज पाइपलाइन वर्कबेंच · v%s"
+  },  "Run all": {
+   "ja": "すべて実行", "zh": "全部运行", "tw": "全部執行",
+   "ko": "모두 실행", "de": "Alle ausführen", "hi": "सभी चलाएँ"
+  },
+  "Reset to start": {
+   "ja": "最初に戻す", "zh": "重置到开始", "tw": "重設至開始",
+   "ko": "시작으로 재설정", "de": "Auf Anfang zurücksetzen", "hi": "शुरू पर रीसेट"
   },
   "Continue to the next breakpoint": {
    "ja": "次のブレークポイントまで続ける", "zh": "继续到下一个断点", "tw": "繼續到下一個中斷點",
@@ -865,7 +911,7 @@
    "ja": "言語", "zh": "语言", "tw": "語言",
    "ko": "언어", "de": "Sprache", "hi": "भाषा"
   },
-  "Files you can open (drag && drop)…": {
+  "Files you can open (drag & drop)…": {
    "ja": "開けるファイル(ドラッグ・アンド・ドロップ)…", "zh": "可打开的文件(拖放)…", "tw": "可開啟的檔案(拖放)…",
    "ko": "열 수 있는 파일(드래그 앤 드롭)…", "de": "Öffnebare Dateien (Drag && Drop)…", "hi": "खोली जा सकने वाली फ़ाइलें (drag && drop)…"
   },
@@ -3489,11 +3535,9 @@
    "ja": "サンプルの処理手順", "zh": "示例 流水线s", "tw": "範例 管線s",
    "ko": "샘플 파이프라인s", "de": "Beispiel Pipelines", "hi": "नमूना पाइपलाइनs"
   },
-  "Samples && code…": {
-   "ja": "サンプルとコード…", "zh": "示例和代码…", "tw": "範例與程式碼…",
-   "ko": "샘플 및 코드…", "de": "Beispiele und Code …", "hi": "नमूने और कोड…"
-  },
-  "Save CSV…": {
+  "Samples & code…": {
+   "ja": "サンプルとコード…", "zh": "示例和代码…", "tw": "範例與程式碼…", "ko": "샘플 및 코드…", "de": "Beispiele und Code …", "hi": "नमूने और कोड…"
+  },  "Save CSV…": {
    "ja": "CSV を保存…", "zh": "保存 CSV…", "tw": "儲存 CSV…",
    "ko": "저장 CSV…", "de": "Speichern CSV…", "hi": "सहेजें CSV…"
   },
@@ -3968,6 +4012,26 @@
   "Move stage down": {
    "ja": "段を下へ", "zh": "下移阶段", "tw": "上移階段",
    "ko": "단계 위로 移動", "de": "Stufe nach unten", "hi": "चरण नीचे ले जाएँ"
+  },
+  "copied result image (pipeline output) to clipboard": {
+   "ja": "結果画像をクリップボードへコピー", "zh": "复制结果图像", "tw": "複製結果影像",
+   "ko": "결과 이미지를 복사", "de": "Ergebnisbild kopiert", "hi": "कोपी की गई"
+  },
+  "opened guide: %s": {
+   "ja": "ガイド: %s", "zh": "指南: %s", "tw": "指南: %s",
+   "ko": "가이드: %s", "de": "Anleitung: %s", "hi": "गाइड: %s"
+  },
+  "opened example source: %s": {
+   "ja": "作例ソース: %s", "zh": "示例源代码: %s", "tw": "範例原始碼: %s",
+   "ko": "예제 소스: %s", "de": "Beispielquelltext: %s", "hi": "उदाहरण स्रोत: %s"
+  },
+  "copied signature: %s (3D)": {
+   "ja": "シグネチャ: %s (3D)", "zh": "签名: %s (3D)", "tw": "簽名: %s (3D)",
+   "ko": "시그니처: %s (3D)", "de": "Signatur: %s (3D)", "hi": "हस्ताक्षर: %s (3D)"
+  },
+  "copied signature: %s": {
+   "ja": "シグネチャ: %s", "zh": "签名: %s", "tw": "簽名: %s",
+   "ko": "시그니처: %s", "de": "Signatur: %s", "hi": "हस्ताक्षर: %s"
   }
  },
  "pending_translation": {
@@ -4883,9 +4947,6 @@
     },
     "nothing to copy — run the pipeline first": {
      "ja": "写す物がありません。先に処理手順を実行してください"
-    },
-    "copied result image (pipeline output) to clipboard": {
-     "ja": "結果の画像(処理手順の出力)をクリップボードに写しました"
     },
     "pipeline cleared": {
      "ja": "処理手順を空にしました"

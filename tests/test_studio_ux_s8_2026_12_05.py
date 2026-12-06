@@ -5,7 +5,6 @@ These checks keep translated display labels separate from stable internal keys.
 """
 
 import os
-import re
 
 import numpy as np
 import pytest
@@ -84,11 +83,12 @@ def test_japanese_context_labels_and_action_ampersands(win):
     var = [label for label, _ in win._ctx["variables"]() if label != "---"]
     assert var == ["ポップアップで調べる…", "表示 → 今の窓", "表示 → 新しい窓", "調べる(パネル)"]
 
-    assert win._actions["samples"].data() == "Samples && code…"
+    assert win._actions["samples"].data() == "Samples & code…"
     source_actions = [a.data() for a in win.findChildren(type(win._actions["samples"]))
                       if isinstance(a.data(), str)]
-    assert "Files you can open (drag && drop)…" in source_actions
-    assert not any(re.search(r"(?<!&)&(?!&)", source) for source in source_actions)
+    assert "Files you can open (drag & drop)…" in source_actions
+    assert "Samples & code…" in source_actions
+    assert not any("&&" in source for source in source_actions)
 
 
 def test_japanese_palette_search_uses_english_action_sources(win):

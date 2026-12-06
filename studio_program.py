@@ -3175,6 +3175,8 @@ def _py_cond(cond: str) -> str:
     """HDevelop の定数の条件を Python の式へ。``studio._hdev_eval_cond`` と同じ真偽になる時だけ式を残す。"""
     import studio
     want = studio._hdev_eval_cond(cond)
+    if want is None:
+        return "False:  # was: if %s" % cond.strip()
     expr = cond.strip().replace("#", "!=")
     expr = re.sub(r"(?<![<>=!])=(?!=)", "==", expr)
     try:
