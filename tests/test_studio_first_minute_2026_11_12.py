@@ -207,8 +207,10 @@ PENDING_ROWS += 1    # 検索の Enter: 名前を正確に打った op が前の
 PENDING_ROWS += 1    # 「前段の出力を受けられる op だけ表示」のスイッチのヒント(日本語の UI で英語のままだった)
 PENDING_ROWS -= 3    # 2026-11-23: 最初の 3 手の帯の 3 文(作例の一覧・ファイルを落とせます・ドラッグ&ドロップ)に 6 言語の訳を付けて strings へ移した(Linux の G15)
 PENDING_ROWS -= 2    # 2026-12-05: パネルを探す窓の入力欄の案内とツールヒントに 6 言語の訳を付けて strings へ移した(1.2.2)
-# 2026-12-06 UX-L2d: 「Run all」と「Reset to start」を strings へ移した。残りは実測値で固定する。
-PENDING_ROWS = 433
+# 2026-12-06 UX-L2c2: 表示・Program・状態行を strings へ移した。残りは実測値で固定する。
+PENDING_ROWS = 436
+PENDING_ROWS -= 2    # 2026-12-06 UX-L2d: 「Run all」と「Reset to start」の重複を pending から外した(strings に 6 言語あり)
+PENDING_ROWS -= 1    # 2026-12-06 UX-L2d: 古い行の整理で 1 行減った(実数 433 に合わせる)
 
 
 # --------------------------------------------------------------------------- #

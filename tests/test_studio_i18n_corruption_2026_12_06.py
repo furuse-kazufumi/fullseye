@@ -44,7 +44,9 @@ def _problems(value, source_key=None, path="root", is_key=False):
     """Collect suspicious strings / 怪しい文字列を収集する。"""
     if isinstance(value, dict):
         out = []
-        table = path in ("root.strings", "root.pending_translation")
+        # 最上位の行(言語コード → 文の辞書)も、鍵が英語の原文。STRINGS_I18N に読み込まれて画面に出る(12/06 受け取りの指摘)。
+        table = path in ("root.strings", "root.pending_translation") or (
+            path == "root")
         for key, child in value.items():
             out.extend(_problems(key, source_key, path + ".<key>", True))
             child_source = key if table or key in _ALLOWED_QUESTION_KEYS else source_key
@@ -108,6 +110,8 @@ def test_all_studio_translation_json_has_no_replacement_or_corrupted_question_ma
     {"strings": {"source": {"ja": "broken\x00930"}}},
     {"strings": {"source?": {"ja": "broken"}}},
     {"strings": {"source →": {"ja": "broken?"}}},
+    {"strings": {"Run →": {"ja": "実行 ?"}}},           # 値に日本語がある記号 1 つの化け((d) の規則だけが拾う)
+    {"in: %s → out: %s": {"ja": "入力: %s ? 出力: %s"}},  # 最上位の行の記号 1 つの化け
     {"strings": {"source": {"ja": "broken??"}}},
 ])
 def test_corruption_gate_rejects_mutated_translations(mutated):

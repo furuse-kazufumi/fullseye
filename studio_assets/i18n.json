@@ -3907,7 +3907,7 @@
   },
   "Graphics (program %d)": {
    "ja": "グラフィクス（プログラム %d）", "zh": "图形（程序 %d）", "tw": "圖形（程式 %d）",
-    "ko": "그래픽 (프로그램 %d)", "de": "Grafik (Programm %d)", "hi": "ग्राफ़िक्स (प्रोग्राम %d)"
+   "ko": "그래픽 (프로그램 %d)", "de": "Grafik (Programm %d)", "hi": "ग्राफ़िक्स (प्रोग्राम %d)"
   },
   "opened %s": {
    "ja": "%s を開きました", "zh": "已打开 %s", "tw": "已開啟 %s",
@@ -3955,7 +3955,7 @@
   },
   "Reset to start (Shift+F5)": {
    "ja": "最初に戻す (Shift+F5)", "zh": "重置到开始 (Shift+F5)", "tw": "重設至開始 (Shift+F5)",
-    "ko": "시작으로 재설정 (Shift+F5)", "de": "Auf Anfang zurücksetzen (Umschalt+F5)", "hi": "शुरू पर रीसेट (Shift+F5)"
+   "ko": "시작으로 재설정 (Shift+F5)", "de": "Auf Anfang zurücksetzen (Umschalt+F5)", "hi": "शुरू पर रीसेट (Shift+F5)"
   },
   "Compound eye → brain (connectome wave)…": {
    "ja": "複眼 → 脳(結合波)", "zh": "复眼 → 脑（连接波）", "tw": "複眼 → 腦（連結波）",
