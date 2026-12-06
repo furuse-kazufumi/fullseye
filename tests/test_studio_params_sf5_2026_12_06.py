@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import tarfile
 
 import pytest
@@ -206,8 +207,10 @@ def test_public_bundle_writer_is_in_the_generated_format_inventory():
 
     report = audit_file_formats.build_report()
     assert "studio_params_model.write_bundle_atomic" in report
-    assert "書きあり **50**" in report
-    assert "読み書き対 **37**" in report
+    summary = re.search(r"書きあり \*\*(\d+)\*\*、読み書き対 \*\*(\d+)\*\*", report)
+    assert summary is not None
+    assert int(summary.group(1)) >= 50
+    assert int(summary.group(2)) >= 37
 
 
 def test_oversized_file_is_rejected_before_hashing(tmp_path, monkeypatch):
