@@ -3,7 +3,7 @@ title: "Vollständiger Leitfaden zu Fullseye Studio"
 description: "Ein Leitfaden zu den Funktionen und Tastaturbefehlen von Fullseye Studio."
 lang: de
 ---
-<!-- i18n-source-sha: 01d5d2e1110a -->
+<!-- i18n-source-sha: 2e0c94f251fe -->
 # Vollständiger Leitfaden zu Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -387,7 +387,7 @@ Bei gleichnamigen Dateien wählen Sie zwischen „nicht überschreiben“, „ü
 
 ## Anzeigebereich und Rohdaten
 
-**Automatisch je Bild** berechnet für jedes Bild einen eigenen Bereich, **Gemeinsam für Vergleichsbilder** verwendet einen Bereich für A/B und **Manuell** wendet die eingegebenen Grenzen auf Anzeigemodi an, die einen Wertebereich verwenden. Ein Modus ohne Wertebereich, etwa `region overlay`, weist im Label darauf hin. Der Hinweis „nur Anzeigeverarbeitung“ bedeutet, dass die Rohwerte unverändert bleiben. NaN und Inf erscheinen magenta; Werte außerhalb des Bereichs erhalten die Endfarbe und lösen eine Warnung mit Pixelzahl aus. Beim Speichern stehen **Rohwerte speichern (.npy)…**, **Anzeigebild speichern (.png)…** und **Beides speichern…** zur Wahl.
+**Automatisch je Bild** berechnet für jedes Bild einen eigenen Bereich, **Gemeinsam für Vergleichsbilder** verwendet einen Bereich für A/B und **Manuell** wendet die eingegebenen Grenzen auf Anzeigemodi an, die einen Wertebereich verwenden. Ein Modus ohne Wertebereich, etwa `region overlay`, weist im Label darauf hin. Der Hinweis „nur Anzeigeverarbeitung“ bedeutet, dass die Rohwerte unverändert bleiben. NaN und Inf erscheinen magenta; Werte außerhalb des Bereichs erhalten die Endfarbe und lösen eine Warnung mit Pixelzahl aus. Beim Speichern stehen **Rohwerte speichern (.npy)…**, **Angezeigtes Bild speichern (.png)…** und **Beides speichern…** zur Wahl; Rohwerte sind voreingestellt.
 
 ## Zusammenhang zwischen Export und Save/Open
 

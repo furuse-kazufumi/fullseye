@@ -3,7 +3,7 @@ title: "The complete guide to Fullseye Studio"
 description: "A guide to Fullseye Studio features and keyboard controls."
 lang: en
 ---
-<!-- i18n-source-sha: 01d5d2e1110a -->
+<!-- i18n-source-sha: 2e0c94f251fe -->
 # The complete guide to Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -394,7 +394,7 @@ Choose Build processing, Compare results, Inspect values, or Make code in the to
 
 ## Display range and source data
 
-**Auto per image** assigns a range to each image, **Shared for comparison** uses one range across A/B, and **Manual** applies the entered limits to display modes that use a value range. A mode that does not use the range, such as `region overlay`, says so in the label. The “display processing only” note means that source values are unchanged. NaN and Inf are magenta; values outside the range use the end colours and produce a pixel-count warning. When saving, choose **Save raw values (.npy)…**, **Save displayed image (.png)…**, or **Save both…**.
+**Auto per image** assigns a range to each image, **Shared for comparison** uses one range across A/B, and **Manual** applies the entered limits to display modes that use a value range. A mode that does not use the range, such as `region overlay`, says so in the label. The “display processing only” note means that source values are unchanged. NaN and Inf are magenta; values outside the range use the end colours and produce a pixel-count warning. When saving, choose **Save raw values (.npy)…**, **Save displayed image (.png)…**, or **Save both…**; saving the raw values is the default.
 
 ## The relationship between Export and Save/Open
 
