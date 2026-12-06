@@ -34,6 +34,7 @@ from __future__ import annotations
 import ast
 import builtins
 import inspect
+import importlib._bootstrap_external as _bootstrap_external
 import keyword
 import os
 import re
@@ -802,7 +803,8 @@ def _doc_of(obj) -> str:
     if not safe.is_inert(obj):
         return ""                                           # 利用者のクラスの物の __doc__ は読まない(__getattribute__ を通る)
     try:
-        return inspect.getdoc(obj) or ""
+        doc = safe.static_doc(obj)
+        return inspect.cleandoc(doc) if type(doc) is str else ""
     except Exception:                                       # noqa: BLE001
         return ""
 
@@ -826,6 +828,26 @@ def _static_attr(obj, name: str):
 
 
 _MISSING = object()
+_NAMESPACE_PATH = _bootstrap_external._NamespacePath
+
+
+def _safe_package_path(path):
+    """Return a plain path list safe for ``pkgutil`` / ``pkgutil`` に渡せる安全な道だけ返す。
+
+    A package can expose a user-defined ``__path__`` object.  Passing it to
+    ``pkgutil.iter_modules`` would iterate it on the GUI thread.  Exact lists
+    and importlib's exact namespace-path type are the only accepted forms, and
+    every entry must be an exact ``str``.
+    """
+    if type(path) is list:
+        return list(path) if all(type(item) is str for item in path) else None
+    if type(path) is _NAMESPACE_PATH:
+        try:
+            items = list(path)
+        except Exception:                                    # noqa: BLE001
+            return None
+        return items if all(type(item) is str for item in items) else None
+    return None
 
 
 class FallbackProvider:
@@ -866,6 +888,29 @@ class FallbackProvider:
             k for k in self.namespace() if _isinst(k, str) and not k.startswith("_") and k in self.prelude)
 
     # ---- 補完 ----
+    @staticmethod
+    def _in_fstring_expression(tokens, text: str, col: int) -> bool:
+        """Return whether the cursor is in an unfinished f-string expression.
+
+        ``scan_line_detail`` marks replacement-field delimiters and format
+        separators as ``interp``.  Track those delimiters instead of treating
+        every unfinished f-string as a string: text after a format ``:`` is
+        still a literal, except for a nested replacement field.
+        """
+        fields = []
+        for start, _end, category in tokens:
+            if start >= col or category != "interp":
+                continue
+            token = text[start:_end]
+            if token == "{":
+                fields.append(False)                       # expression, not format text
+            elif token == "}":
+                if fields:
+                    fields.pop()
+            elif token == ":" and fields:
+                fields[-1] = True
+        return bool(fields) and not fields[-1]
+
     def complete(self, text: str, line: int, col: int) -> list:
         lines = split_lines(text)
         if not (0 <= line < len(lines)):
@@ -878,7 +923,8 @@ class FallbackProvider:
         # コメントの中は出さない
         if toks and toks[-1][2] == "comment" and toks[-1][1] >= len(before):
             return []
-        if open_str is not None:
+        if open_str is not None and not (
+                open_str[2] and self._in_fstring_expression(toks, before, len(before))):
             return self._complete_string(lines, line, col, before, open_str)
         m = _IMPORT_LINE.match(before)
         if m:
@@ -935,10 +981,13 @@ class FallbackProvider:
             head, _, tail = cur.rpartition(".")
             mod = sys.modules.get(head)
             subs = []
-            if mod is not None and hasattr(mod, "__path__"):
+            path = _static_attr(mod, "__path__") if mod is not None else _MISSING
+            if path is not _MISSING:
                 try:
                     import pkgutil
-                    subs = [m.name for m in pkgutil.iter_modules(mod.__path__)]
+                    safe_path = _safe_package_path(path)
+                    if safe_path is not None:
+                        subs = [m.name for m in pkgutil.iter_modules(safe_path)]
                 except Exception:                            # noqa: BLE001
                     subs = []
             cands = [Completion(s, "module", self.tr("module"), score=10.0, replace_len=len(tail)) for s in subs]

@@ -981,6 +981,48 @@
    "ko": "Release는 한 줄씩 실행할 수 없습니다 — Debug로 바꾸세요",
    "de": "Release kann nicht zeilenweise ausführen — auf Debug umschalten"
   },
+  "HDevelop does not stop at breakpoints": {
+   "ja": "HDevelop ではブレークポイントで停止しません",
+   "zh": "HDevelop 不会在断点停止",
+   "tw": "HDevelop 不會在中斷點停止",
+   "ko": "HDevelop에서는 중단점에서 멈추지 않습니다",
+   "de": "HDevelop hält nicht an Haltepunkten"
+  },
+  "HDevelop does not step line by line": {
+   "ja": "HDevelop では 1 行ずつ実行しません",
+   "zh": "HDevelop 不会逐行执行",
+   "tw": "HDevelop 不會逐行執行",
+   "ko": "HDevelop에서는 한 줄씩 실행하지 않습니다",
+   "de": "HDevelop führt nicht zeilenweise aus"
+  },
+  "HDevelop does not evaluate breakpoint conditions": {
+   "ja": "HDevelop ではブレークポイント条件を評価しません",
+   "zh": "HDevelop 不会计算断点条件",
+   "tw": "HDevelop 不會計算中斷點條件",
+   "ko": "HDevelop에서는 중단점 조건을 평가하지 않습니다",
+   "de": "HDevelop wertet keine Haltepunktbedingungen aus"
+  },
+  "HDevelop does not call pause hooks": {
+   "ja": "HDevelop では一時停止フックを呼びません",
+   "zh": "HDevelop 不会调用暂停钩子",
+   "tw": "HDevelop 不會呼叫暫停掛鉤",
+   "ko": "HDevelop에서는 일시 중지 후크를 호출하지 않습니다",
+   "de": "HDevelop ruft keine Pause-Hooks auf"
+  },
+  "HDevelop ignores device settings other than cpu": {
+   "ja": "HDevelop では cpu 以外のデバイス設定を無視します",
+   "zh": "HDevelop 会忽略 cpu 以外的设备设置",
+   "tw": "HDevelop 會忽略 cpu 以外的裝置設定",
+   "ko": "HDevelop에서는 cpu 이외의 장치 설정을 무시합니다",
+   "de": "HDevelop ignoriert Geräteeinstellungen außer cpu"
+  },
+  "HDevelop ignores memoization": {
+   "ja": "HDevelop ではメモ化を無視します",
+   "zh": "HDevelop 会忽略记忆化",
+   "tw": "HDevelop 會忽略記憶化",
+   "ko": "HDevelop에서는 메모이제이션을 무시합니다",
+   "de": "HDevelop ignoriert die Memoisierung"
+  },
   "the error is in %s line %d (called from line %d)": {
    "ja": "誤りは %s の %d 行目にあります(%d 行目から呼ばれました)",
    "zh": "错误位于 %s 第 %d 行(由第 %d 行调用)",
@@ -1337,6 +1379,20 @@
    "tw": "請用 a= 或 b=",
    "ko": "a= 또는 b=를 쓰기",
    "de": "a= oder b= verwenden"
+  },
+  "%s: %s given twice": {
+   "ja": "%s: %s が 2 回与えられています",
+   "zh": "%s: %s 被重复指定",
+   "tw": "%s: %s 被重複指定",
+   "ko": "%s: %s이(가) 두 번 지정되었습니다",
+   "de": "%s: %s wurde zweimal angegeben"
+  },
+  "Pass each knob only once": {
+   "ja": "各つまみは 1 回だけ渡してください",
+   "zh": "每个参数只能传一次",
+   "tw": "每個參數只能傳一次",
+   "ko": "각 손잡이는 한 번만 전달하세요",
+   "de": "Jeden Regler nur einmal übergeben"
   },
   "knob outside 0..1, will run with the nearest limit: %s %s=%.6g → %.6g": {
    "ja": "つまみが 0..1 の外です。近い方の端の値で実行します: %s %s=%.6g → %.6g",

@@ -135,6 +135,9 @@ Python からも `fs.load_pipeline("inspect.json")` で読める(§9)。
   - 1 行実行(`max_lines`)→ その数の行を実行したら止める。
   - 止めるのは `ProgramStopped`(`BaseException`)を投げて行う。`except Exception` では捕まらず、
     `except BaseException` で捕まえても次の行でまた投げる(一度止めたら止まり続ける)。
+- HDevelop 風は段の境目(画像があり、切っていない op を呼ぶ直前)で `stop_event` と `time_limit_s` を
+  確かめる。1 つの op の中では止めず、最後の段の結果は時間の上限を越えていても捨てない。API から走らせる
+  HDevelop にも `time_limit_s` の既定 30 秒が効く。
 - **続行**は 2 通り。`pause_hook=` を渡すと(Studio の Python のモードはこれ)、ブレークポイント・1 行実行で
   実行を**終えずに作業スレッドの中で待ち**、フックが返す指示("continue" / "step" / "stop")で**止まった所から
   続ける**(上から走り直さない = print・乱数・ファイルへの書き込みが 2 度走らない)。待っている時間は時間の上限に
@@ -598,6 +601,10 @@ if n > 5:
   `py -3.11 file.py 入力画像 [出力]` で、Studio の実行系と**画素単位で同じ**結果になる(前置きは同じ
   記録層・同じ op の呼び方を使う)。試験は 6 種(分岐・for・while・関数定義・numpy・パイプライン)を
   別プロセスで走らせ、dtype と全画素を比べる。
+- 書き出しは `check_program` の静的な `error` を一律には拒否しない。実行時にも確実に失敗する op の
+  `unknown_op`・入力不足・引数過多・未知のキーワード・重複つまみだけを先に断り、`mixed_syntax` や
+  `undefined_name` のように実行時の名前空間で正しくなる可能性がある指摘があっても、Program の文面を
+  そのまま書き出す。
 - **逆向き**: 書き出したスクリプトを Program 欄へ貼ってもそのまま動く(`from fullseye.studio_prelude import *`
   は Studio の記録へ、`studio_input()` は Studio の画像を返し、`studio_output()` は何もしない)。試験あり。
   前置きの名前だけで書かれた普通の Python なら貼って動く。前置きに無い物(`cv2` を直接呼ぶ等)も動くが、
@@ -613,6 +620,8 @@ if n > 5:
   1 つ残らず一致(誤りの無い 72 本)。
 - 画像つきで走らせた値が、Studio の `_run_stage` と同じ呼び方(段ごとの `api.run_pipeline`、coerce は
   第 1 段だけ)で走らせた値と一致(42 本。残りは op が入力の型で断る物で、両方が誤りを出すことを確かめる)。
+- HDevelop の画像つき実行も、段の境目で `stop_event` と `time_limit_s` を確認する。解析だけの
+  `run_program(text, None)` は停止制御を数えず、段の列・行番号・切った段の印・誤りをこの門の前項と同じにする。
 
 ## 13. UI への繋ぎ(この段では入れない。設計と見積もり)
 

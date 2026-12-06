@@ -41,6 +41,7 @@ from typing import Any, Callable, Iterable, Sequence
 from defs_io import atomic_write
 
 import numpy as np
+import studio_pyedit_safe as safe
 
 __all__ = [
     "SYNTAX_PYTHON", "SYNTAX_HDEVELOP", "PROGRAM_FILENAME", "DEFAULT_TIME_LIMIT_S",
@@ -1420,8 +1421,15 @@ def _frame_stack(frame, filename: str) -> list:
     return out
 
 
-def _hdev_run(text: str, image, names, result: ProgramResult, current_stages) -> ProgramResult:
-    """従来の HDevelop 風: 今の解析器で段の列を作り、Studio の ``_run_stage`` と同じ呼び方で走らせる。"""
+def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *, memo=None,
+              time_limit_s: float | None = DEFAULT_TIME_LIMIT_S, breakpoints=(), max_lines=None,
+              stop_event=None, device="cpu", conditions=None, pause_hook=None) -> ProgramResult:
+    """HDevelop 風の段を走らせる。
+
+    画像を実行する時だけ、各段の op を呼ぶ直前に ``stop_event`` と ``time_limit_s`` を
+    確かめる。1 つの op の中では止めない。解析だけ(``image=None``)は従来どおり制御を
+    数えず、HDevelop で使えない Python/Debug の制御は ``notes`` に記録する。
+    """
     import api
     import studio
     names = list(op_table()) if names is None else list(names)
@@ -1432,13 +1440,28 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages) ->
         m = re.match(r"line (\d+):", errs[0])
         result.error_line = int(m.group(1)) if m else None
         return result
-    rec = Recorder()
+    rec = Recorder(memo=memo, device=device)
     rec.current_stages = list(current_stages or [])
+    rec.stop_event = stop_event
+    rec.time_limit_s = time_limit_s
+    if breakpoints:
+        result.notes.append("HDevelop does not stop at breakpoints")
+    if max_lines is not None:
+        result.notes.append("HDevelop does not step line by line")
+    if conditions:
+        result.notes.append("HDevelop does not evaluate breakpoint conditions")
+    if pause_hook is not None:
+        result.notes.append("HDevelop does not call pause hooks")
+    if device != "cpu":
+        result.notes.append("HDevelop ignores device settings other than cpu")
+    if memo is not None:
+        result.notes.append("HDevelop ignores memoization")
     if image is not None:
         v = rec.set_input(image)
     else:
         v = None
     t_all = time.perf_counter()
+    rec.deadline = None if time_limit_s is None else t_all + time_limit_s
     for i, (st, ln) in enumerate(zip(stages, lines)):
         name, a, b = st[0], float(st[1]), float(st[2])
         bypass = studio._is_bypassed(st)
@@ -1446,6 +1469,24 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages) ->
         out_sort = info.out_sort if info else "?"
         value, ms = None, 0.0
         if image is not None and not bypass:
+            try:
+                rec.check_stop(ln)
+            except ProgramStopped as stopped:
+                result.ran = True
+                result.calls = rec.calls
+                result.stopped = stopped.reason
+                result.stopped_line = stopped.line
+                result.error_line = stopped.line
+                if stopped.reason == "time_limit":
+                    result.errors = ["line %d: stopped: time limit %.3g s exceeded" %
+                                     (stopped.line, time_limit_s)]
+                else:
+                    result.errors = ["line %d: stopped on request" % stopped.line]
+                result.elapsed_s = time.perf_counter() - t_all
+                result.output = v
+                result.output_source = ("last op line %d" % rec.calls[-1].line
+                                        if rec.calls else "input")
+                return result
             t0 = time.perf_counter()
             try:
                 value = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0))
@@ -1596,7 +1637,7 @@ def _restore_when_done(waits, snapshot, guard=None) -> None:
                 guard.uninstall()
         except Exception:                            # noqa: BLE001 -- 見張りのスレッドを落とさない
             pass
-    reaper = threading.Thread(target=body, name="studio-program-late-restore", daemon=True)
+    reaper = _studio_thread(target=body, name="studio-program-late-restore", daemon=True)
     reaper.start()
     for r in rows:                                   # 始めてから差し替える(始める前は is_alive() が偽で、行が消される)
         r["thread"] = reaper
@@ -1899,12 +1940,12 @@ class _ImportGuard:
 
 def _program_threads_alive(before: set) -> list:
     """実行の前(*before* = その時のスレッドの集合)には無く、今も生きているスレッド(プログラムが起こした物)。
-    Studio 自身の作業用のスレッド(名前が ``studio-`` / ``pyedit-`` で始まる物)は数えない。"""
+    Studio 自身が作ったスレッドは除く。利用者が付けたスレッド名は判定に使わない。"""
     out = []
     for th in threading.enumerate():
         if th in before or not th.is_alive() or th is threading.current_thread():
             continue
-        if str(th.name).startswith(("studio-", "pyedit-")):
+        if safe.is_registered_thread(th):
             continue
         out.append(th)
     return out
@@ -1915,6 +1956,11 @@ _PROGRAM_THREADS: list = []
 PROGRAM_THREADS_NOTE = ("the program started %d thread(s) that are still running after it ended: %s — they keep "
                         "running in Studio and can change files, the environment and the working folder; what "
                         "they change is not restored")
+
+
+def _studio_thread(*args, **kwargs):
+    """Studio 内部のスレッドを作り、名前に頼らない残留判定用の集合へ登録する。"""
+    return safe.register_thread(threading.Thread(*args, **kwargs))
 
 
 def program_threads() -> list:
@@ -1963,7 +2009,7 @@ def _run_with_watchdog(fn, outcome: dict, deadline, stop_event, in_caller: bool,
                 if shots < _MAX_SHOTS and now - last >= _SHOT_INTERVAL_S:
                     _shoot(target, exc)
                     shots, last = shots + 1, now
-        w = threading.Thread(target=watch, name="studio-program-watchdog", daemon=True)
+        w = _studio_thread(target=watch, name="studio-program-watchdog", daemon=True)
         w.start()
         try:
             fn()
@@ -1977,7 +2023,7 @@ def _run_with_watchdog(fn, outcome: dict, deadline, stop_event, in_caller: bool,
             threading.stack_size(_WORKER_STACK_BYTES)
         except (ValueError, RuntimeError):
             pass
-        th = threading.Thread(target=fn, name="studio-program", daemon=True)
+        th = _studio_thread(target=fn, name="studio-program", daemon=True)
         th.start()
         try:
             threading.stack_size(old)
@@ -2603,7 +2649,10 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
         result.error_line = int(m.group(1)) if m else None
         return result
     if syn == SYNTAX_HDEVELOP:
-        return _hdev_run(text, image, names, result, current_stages)
+        return _hdev_run(text, image, names, result, current_stages, memo=memo,
+                         time_limit_s=time_limit_s, breakpoints=breakpoints, max_lines=max_lines,
+                         stop_event=stop_event, device=device, conditions=conditions,
+                         pause_hook=pause_hook)
     if not trusted:
         result.not_run_reason = ("not run: this Python program came from a file, project or automation and "
                                  "will execute on this PC — confirm it first (digest %s)" % program_digest(text)[:12])
@@ -3128,8 +3177,13 @@ def python_to_hdev(text: str) -> tuple:
             knobs.append(-float(node.value) if node is not a else float(node.value))
         else:
             kw = {k.arg: k.value for k in call.keywords}
+            if len(knobs) > 2:
+                errs.append("line %d: %s takes at most 2 knobs (a, b), got %d" % (ln, fname, len(knobs)))
             for key in ("a", "b"):
                 if key in kw:
+                    if len(knobs) > (0 if key == "a" else 1):
+                        errs.append("line %d: %s: %s given twice" % (ln, fname, key))
+                        continue
                     node = kw[key]
                     if not (isinstance(node, ast.Constant) and _is_knob(node.value)):
                         errs.append("line %d: knobs must be number literals to go back" % ln)
@@ -3162,12 +3216,19 @@ def export_python_script(text: str, current_stages: Sequence | None = None) -> s
     """Python 風のプログラムを、単独で走るスクリプトにする(前置きの import + 文面 + 入出力の数行)。
 
     ``py -3.11 script.py INPUT [OUTPUT]`` で、Studio の実行系と同じ結果になる(同じ記録層を通る)。
-    HDevelop 風は ``PipelineModel.export_standalone`` の担当なので ValueError。"""
+    HDevelop 風は ``PipelineModel.export_standalone`` の担当なので ValueError。静的検査の推測だけでは断らず、
+    実行時にも確実に失敗する op の引数エラーだけを先に断る。Export preserves valid source even when
+    the editor checker reports a heuristic error."""
     syn, errs = detect_syntax(text)
     if errs:
         raise ValueError(errs[0])
     if syn != SYNTAX_PYTHON:
         raise ValueError("an HDevelop-style program is exported by the pipeline exporter (export_standalone)")
+    runtime_errors = {"unknown_op", "missing_inputs", "too_many_args", "unknown_keyword", "duplicate_argument"}
+    invalid = next((p for p in check_program(text, syntax=SYNTAX_PYTHON)
+                   if p.severity == "error" and p.code in runtime_errors), None)
+    if invalid is not None:
+        raise ValueError(invalid.message)
     head = ["# Fullseye Studio Program (Python) — exported.",
             "# Run: py -3.11 this.py INPUT_IMAGE [OUTPUT]   (.npy in = the array as is, .npy out = exact values)",
             "from fullseye.studio_prelude import *   # op functions, img, show, op, pipeline, np, fs",
@@ -3853,6 +3914,11 @@ def _op_call_problems(tree, known_ops: set, shadowed: set) -> list:
                     out.append(_P(k.value.lineno, k.value.col_offset, k.value.end_lineno, k.value.end_col_offset,
                                   "error", "unknown_keyword", "%s has no keyword '%s' (only a= and b=)" % (name, k.arg),
                                   "Use a= or b=", name=name, keyword=k.arg))
+            for i, label in enumerate(("a", "b")):
+                if i < len(knobs) and any(k.arg == label for k in c.keywords):
+                    out.append(_P(c.lineno, c.col_offset, c.end_lineno, c.end_col_offset, "error", "duplicate_argument",
+                                  "%s: %s given twice" % (name, label),
+                                  "Pass each knob only once", name=name, knob=label))
             labelled = list(zip(("a", "b"), knobs)) + [(k.arg, k.value) for k in c.keywords if k.arg in ("a", "b")]
             for label, node in labelled:
                 v = num(node)

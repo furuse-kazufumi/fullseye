@@ -33,6 +33,16 @@ Studio の実行スナップショットは有効キャッシュの末尾だけ�
 - 格子干渉計 `grating_three_image_retrieve` の `steps_per_period_sample` / `steps_per_period_reference`(1 周期のステップ数)は実数のまま受け付けます(推定した 22.3 などを渡す使い方。一掃の途中で誤って整数に限っていたのを戻しました)。
 - `class_2dim_unsup` の `n_clusters=1`(全画素を 1 つの組にする、ラベルは全部 0)を再び受け付けます。一掃の途中で誤って 2 以上に限っていました。画素数より多い `n_clusters` は理由つきの `ValueError` です。
 - ViEW2026 の発表ページを、会期の後は今の Fullseye の内容に追従させるようにしました(会期中の固定を解除し、ページに「内容は現在のもの」と明記)。
+- Studio の安全なライブラリ検査で、NumPy の ufunc や dispatcher の docstring を静的に取得し、ホバー説明とシグネチャヘルプが空にならないようにしました。一般の inert 値には型の docstring を継承せず、利用者が書き換えた関数メタデータからモジュールを辿りません。
+
+- Studio の未完 f-string の置換フィールド内でも、通常の Python 名称・op 補完を表示します。
+- Studio の値ツリーは利用者値を安全に判定し、Watch の再評価を重ねず、Python→HDevelop 変換も重複つまみを拒否します。
+- Studio の補完と値ツリーは利用者コードを呼ばず、Program の残留スレッドは名前で隠れないよう内部スレッドの実体で判定します。
+- Studio の Qt メニューを PySide6 の実体呼び出しで開き、NumPy スカラーの編集表示を再入力できる形にしました。
+- Studio の補完は危険なパッケージパスを反復せず、重複つまみの検査文を 5 言語で表示します。
+- Studio の Python 書き出しは実行時に確実な op 引数エラーだけを拒否し、静的検査の推測だけでは正しい文面を止めないようにしました。
+- `run_program` / `run_file` の HDevelop 経路が段の境目で `stop_event` と `time_limit_s` を守るようになり、API から走らせる HDevelop にも既定の 30 秒が効きます。
+- 補完・ホバー・変数の一覧は、書き換えられたライブラリのモジュールの `__dir__`・`__doc__`・関数の `__signature__` を実行しません。
 
 ## 1.2.2 — 2026-12-05
 
