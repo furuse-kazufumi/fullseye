@@ -43,6 +43,8 @@ Studio の実行スナップショットは有効キャッシュの末尾だけ�
 - Studio の Python 書き出しは実行時に確実な op 引数エラーだけを拒否し、静的検査の推測だけでは正しい文面を止めないようにしました。
 - `run_program` / `run_file` の HDevelop 経路が段の境目で `stop_event` と `time_limit_s` を守るようになり、API から走らせる HDevelop にも既定の 30 秒が効きます。
 - 補完・ホバー・変数の一覧は、書き換えられたライブラリのモジュールの `__dir__`・`__doc__`・関数の `__signature__` を実行しません。
+- Studio の Program で、利用者コードから直接 `sys.modules` を通じて読み込み済みの Qt 部品を取り出す経路を断るようにしました。ライブラリ内部や `os.sys` など既知の別名経路は対象外です。
+- Studio の Program では、実行後に戻す対象の `sys` 属性や `sys.path` を変更でき、Program が import したライブラリには本物の `sys` を渡すようにしました。`sys.modules` の差し替えと削除は断ります。
 
 ## 1.2.2 — 2026-12-05
 
