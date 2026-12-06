@@ -116,7 +116,7 @@ def test_failed_stack_and_template_reads_do_not_register_partial_handles(tmp_pat
     cat = Catalog.load()
 
     for _ in range(6):
-        with pytest.raises(ArgError, match="one shape"):
+        with pytest.raises(ArgError, match="同じ形"):
             call_tool("fullseye_load_stack", {"paths": ["a.npy", "b.npy"], "sort": "images"}, cat, store)
     assert store.get(victim)[0]["handle"] == victim
 

@@ -49,7 +49,9 @@ def test_named_physical_parameters_are_ledger_enumerated_and_fail_closed_for_eve
             errors = [row for row in bad["errors"]
                       if row["reason"] == "physical_parameter_out_of_range"]
             assert errors and ("not clipped" in errors[0]["detail"] or
-                               "not rounded" in errors[0]["detail"])
+                               "not rounded" in errors[0]["detail"] or
+                               "\u5207\u308a\u8a70\u3081\u307e\u305b\u3093" in errors[0]["detail"] or
+                               "\u4e38\u3081\u307e\u305b\u3093" in errors[0]["detail"])
 
 
 def test_named_physical_parameter_executes_and_conflicting_ab_is_rejected(tmp_path):

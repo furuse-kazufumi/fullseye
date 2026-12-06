@@ -60,6 +60,7 @@ def test_sort_guidance_has_three_candidates_on_both_validation_surfaces(mcp_stor
     error = next(error for error in checked["errors"] if error["reason"] == "sort_mismatch")
     assert len(error["fixes"]) == 3
     assert "regiongrowing" in checked["errors"][0]["fixes"][0]["stage"]
+    assert any(fix["stage"] in {"otsu", "threshold"} for fix in error["fixes"])
     handle = server.call_tool("fullseye_load_image", {"path": "coins", "vision": "none"}, cat, store)[
         "structuredContent"]["handle"]
     with pytest.raises(server.ArgError) as exc_info:
