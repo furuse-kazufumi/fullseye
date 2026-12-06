@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import os
+import sys
 
 import numpy as np
 
@@ -963,6 +964,10 @@ def _probe_cache_read(key):
 
 def _probe_cache_write(key, passed):
     """壊れた書き込みを残さないよう、一時ファイルに書いてから差し替える。"""
+    # dry-run は探針結果を読むだけにする / setup --dry-run may probe, but never write.
+    if (os.environ.get("FULLSEYE_NO_BACKEND_PROBE_CACHE") == "1"
+            or ("setup" in sys.argv[1:] and "--dry-run" in sys.argv[1:])):
+        return
     try:
         import json as _json
         p = _probe_cache_path()

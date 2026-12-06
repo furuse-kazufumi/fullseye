@@ -116,7 +116,7 @@ py -3.11 -m pip install -e ".[gpu]"
 
 ```powershell
 $env:PYTHONPATH = "<path-to-fullseye>"
-py -3.11 -c "import fullseye; print(fullseye.version())"      # 0.1.0
+py -3.11 -c "import fullseye; print(fullseye.version())"
 ```
 
 `pip install fullseye` 뒤 처음으로 대화형 터미널에서 `fullseye` 또는 `fullseye-studio`를 실행하면 Windows 시작 메뉴 또는 Linux 애플리케이션 메뉴에 **Fullseye Studio**를 한 번 등록합니다. 가상 환경 항목은 그 환경의 Python을 사용하며, 사용자가 나중에 항목을 지워도 일반 명령이 다시 만들지 않습니다. 성공하면 현재 프로그램은 등록과 제거 명령을 뜻하는 다음 일본어 한 줄을 표시합니다.
@@ -246,4 +246,4 @@ PyPI wheel의 `coverage`는 exit 0으로 끝나며, 상세 장별 보고서에�
 `data/halcon_operators.json`이 필요하다고 설명합니다. wheel에서 사용할 수 있는
 `fullseye ops`, `fullseye has`, `fullseye doctor`를 안내하며, 상세 보고서는 checkout에서 실행합니다.
 
-`fullseye.version()`은 `0.1.0`, `op_names()`는 860개의 레지스트리 오퍼레이터를 반환합니다(2026-09-03 기준).
+위 확인 명령은 현재 `fullseye.version()`과 `op_names()` 값을 출력합니다. 릴리스마다 값이 바뀌므로 이 문서에는 고정된 수를 적지 않습니다.

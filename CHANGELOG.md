@@ -1,5 +1,14 @@
 # Changelog — fullseye
 
+## 1.2.4 — (未定)
+
+- Standard-install evolution keeps the registry complete, filters operators whose optional backend is unavailable at initial probing, and the public meaning-search example falls back to an available denoiser.
+- 依存欠けが実入力で判明した進化個体だけを最低適応度として記録し、同じ実行中も genome と op の候補順を変えないようにしました。固定した baseline / champion pipeline は従来どおり依存欠けを外へ返し、標準導入では実入力で optional backend の欠けを検出する経路を回帰試験で検証します。
+- baseline と accuracy benchmark の random genome の held-out 報告を固定 pipeline として採点し、依存欠けを `-Infinity` にせず呼び出し元へ返す経路を、呼び出し口と image / volume / points の実問題で回帰試験にしました。
+- `fullseye-rag search` reports invalid `-k` values through argparse, `setup --dry-run` leaves backend-probe caches untouched, and INSTALL guides use live verification commands instead of stale counts.
+- `fullseye run <pipeline> --describe` now returns a non-zero exit code when pipeline validation reports an error.
+- 入門の最初の例を、PyPIで入れた人もそのまま打てる `python -m examples.<名前>` の形にしました。PyPIのwheelから走らせたPoCの既定の図はsite-packagesではなく作業フォルダの `out/figures/<PoC名>/` に出し、cloneから走らせたときは従来どおりcloneの `out/figures/<PoC名>/` に出します。
+
 All notable changes to the PyPI package `fullseye`. Dates are release dates (JST).
 Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/release.yml`).
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`

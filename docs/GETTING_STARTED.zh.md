@@ -3,7 +3,7 @@ title: "快速上手（5 分钟运行起来）"
 description: "本页介绍如何安装Fullseye并在五分钟内运行第一个算子。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 78a1bef461d6 -->
+<!-- i18n-source-sha: f7ad45e48ef2 -->
 # 快速上手（5 分钟运行起来）
 
 <!-- i18n-switcher -->
@@ -17,9 +17,11 @@ Fullseye 的范围很广，如果不能先决定"第一个要打开哪一个"，
 
 | 入口 | 面向 | 5 分钟:先跑起来 | 30 分钟:深入内部 | 半天:用自己的数据 |
 |---|---|---|---|---|
-| **可解释的外观检查** | 检测·质量保证 | `py -3.11 examples/poc_solder_fillet_aoi.py` 焊点(fillet)AOI | `py -3.11 examples/poc_fabric_defect.py` 把漏检和误检分开计数 | [CAPABILITIES.md](CAPABILITIES.md) 的"发现"→ 在 Studio 中用自己的图像 |
-| **面向机器人的 3-D** | 机器人·3-D 测量 | `py -3.11 examples/perception_pipeline.py` 立体→深度→点云→可通行性 | `py -3.11 examples/grasp_pose.py` 将点云与模型对齐得到 6-DoF 姿态和抓取方向 | [EXAMPLES_3D.md](EXAMPLES_3D.md) → 输入自己的点云/网格 |
-| **基于物理的无损检测** | X 射线·光学·计量 | `py -3.11 examples/ct_reconstruction.py` 投影→重建→尺寸(mm)和缺陷数 | `py -3.11 examples/poc_ct_void_morphology.py` 为什么"合格/不合格"这一个数字对形状是盲目的 | [CAPABILITIES.md](CAPABILITIES.md) 的"成形"→ 用自己的体数据 |
+| **可解释的外观检查** | 检测·质量保证 | `python -m examples.poc_solder_fillet_aoi` 焊点(fillet)AOI | `python -m examples.poc_fabric_defect` 把漏检和误检分开计数 | [CAPABILITIES.md](CAPABILITIES.md) 的"发现"→ 在 Studio 中用自己的图像 |
+| **面向机器人的 3-D** | 机器人·3-D 测量 | `python -m examples.perception_pipeline` 立体→深度→点云→可通行性 | `python -m examples.grasp_pose` 将点云与模型对齐得到 6-DoF 姿态和抓取方向 | [EXAMPLES_3D.md](EXAMPLES_3D.md) → 输入自己的点云/网格 |
+| **基于物理的无损检测** | X 射线·光学·计量 | `python -m examples.ct_reconstruction` 投影→重建→尺寸(mm)和缺陷数 | `python -m examples.poc_ct_void_morphology` 为什么"合格/不合格"这一个数字对形状是盲目的 | [CAPABILITIES.md](CAPABILITIES.md) 的"成形"→ 用自己的体数据 |
+
+从 PyPI 安装后，`python -m examples.<name>` 命令可以在任意工作目录运行。使用 clone 时，请在 clone 根目录运行对应的 `py -3.11 examples/<name>.py` 命令。
 
 每个示例都有**真值**(闭式解或合成数据)。总会并列给出零点(什么都不做时)的结果，
 所以你可以自行判断是否真的"起作用了"。目前验证到什么程度的台账在

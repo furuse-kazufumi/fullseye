@@ -116,7 +116,7 @@ Wer es ohne Installation ausprobieren möchte: Wird das Wurzelverzeichnis des Re
 
 ```powershell
 $env:PYTHONPATH = "<path-to-fullseye>"
-py -3.11 -c "import fullseye; print(fullseye.version())"      # 0.1.0
+py -3.11 -c "import fullseye; print(fullseye.version())"
 ```
 
 Nach `pip install fullseye` registriert die erste interaktive Ausführung von `fullseye` oder `fullseye-studio` **Fullseye Studio** einmalig im Windows-Startmenü beziehungsweise im Linux-Anwendungsmenü. Ein Eintrag aus einer virtuellen Umgebung startet deren Python. Wird der Eintrag später gelöscht, erstellt ein normaler Befehl ihn nicht erneut. Bei Erfolg gibt das Programm derzeit die folgende japanische Zeile aus; sie bestätigt die Registrierung und nennt den Befehl zum Entfernen:
@@ -247,4 +247,4 @@ Kapitelbericht die checkout-only-Datei `data/halcon_operators.json` benötigt wi
 `fullseye ops`, `fullseye has` und `fullseye doctor` als wheel-taugliche nächste Schritte; für den
 ausführlichen Bericht bitte einen Checkout verwenden.
 
-`fullseye.version()` liefert `0.1.0`, `op_names()` gibt 860 registrierte Operatoren zurück (Stand 2026-09-03).
+Der Prüf-Befehl oben gibt die aktuellen Werte von `fullseye.version()` und `op_names()` aus. Diese Werte ändern sich mit Releases und werden deshalb hier nicht fest eingetragen.

@@ -435,6 +435,7 @@ def cmd_run(a):
     else:
         eng = engine.FullseyeEngine.from_ops(a.pipeline, a=a.a, b=a.b)
 
+    described_problems = None
     if a.describe or a.to_python:
         if a.to_python:
             print(eng.to_python())
@@ -444,9 +445,14 @@ def cmd_run(a):
                 mark = "" if d["known"] else "   [UNKNOWN OP]"
                 print("  %2d. %-24s a=%.2f b=%.2f   [%s -> %s]%s"
                       % (d["index"], d["op"], d["a"], d["b"], d["in_sort"], d["out_sort"], mark))
-            for p in eng.validate():
+            described_problems = eng.validate()
+            for p in described_problems:
                 print("  ! %-7s stage %d: %s" % (p["severity"], p["index"], p["message"]))
         if a.inp is None:
+            if described_problems is not None:
+                errors = [p for p in described_problems if p["severity"] == "error"]
+                if errors:
+                    raise SystemExit("pipeline has errors: " + "; ".join(p["message"] for p in errors))
             return 0
 
     errors = [p for p in eng.validate() if p["severity"] == "error"]

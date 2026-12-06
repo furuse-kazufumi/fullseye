@@ -3,7 +3,7 @@ title: "शुरुआत करें (5 मिनट में चालू)"
 description: "Fullseye इंस्टॉल करके पाँच मिनट में अपना पहला operator चलाने की प्रक्रिया।"
 lang: hi
 ---
-<!-- i18n-source-sha: 78a1bef461d6 -->
+<!-- i18n-source-sha: f7ad45e48ef2 -->
 # शुरुआत करें (5 मिनट में चालू)
 
 <!-- i18n-switcher -->
@@ -18,9 +18,11 @@ Fullseye बहुत बड़ा है, इसलिए अगर आप त�
 
 | रास्ता | किसके लिए | 5 मिनट: बस चलाएँ | 30 मिनट: अंदर का काम समझें | आधा दिन: अपने data पर |
 |---|---|---|---|---|
-| **Explainable visual inspection** | inspection / QA | `py -3.11 examples/poc_solder_fillet_aoi.py` — solder fillet का AOI | `py -3.11 examples/poc_fabric_defect.py` — misses और false alarms को अलग-अलग गिनें | [CAPABILITIES.md](CAPABILITIES.md) में "Detect" → Studio में अपनी image |
-| **Robots के लिए 3-D** | robotics / 3-D metrology | `py -3.11 examples/perception_pipeline.py` — stereo → depth → point cloud → traversability | `py -3.11 examples/grasp_pose.py` — 6-DoF pose और grasp direction के लिए point cloud को model पर fit करें | [EXAMPLES_3D.md](EXAMPLES_3D.md) → अपना cloud/mesh दें |
-| **Physics-based NDT** | X-ray / optics / metrology | `py -3.11 examples/ct_reconstruction.py` — projection → reconstruction → mm में dimensions और defect count | `py -3.11 examples/poc_ct_void_morphology.py` — एक अकेला pass/fail number shape को क्यों नहीं देख पाता | [CAPABILITIES.md](CAPABILITIES.md) में "Shape" → अपना volume |
+| **Explainable visual inspection** | inspection / QA | `python -m examples.poc_solder_fillet_aoi` — solder fillet का AOI | `python -m examples.poc_fabric_defect` — misses और false alarms को अलग-अलग गिनें | [CAPABILITIES.md](CAPABILITIES.md) में "Detect" → Studio में अपनी image |
+| **Robots के लिए 3-D** | robotics / 3-D metrology | `python -m examples.perception_pipeline` — stereo → depth → point cloud → traversability | `python -m examples.grasp_pose` — 6-DoF pose और grasp direction के लिए point cloud को model पर fit करें | [EXAMPLES_3D.md](EXAMPLES_3D.md) → अपना cloud/mesh दें |
+| **Physics-based NDT** | X-ray / optics / metrology | `python -m examples.ct_reconstruction` — projection → reconstruction → mm में dimensions और defect count | `python -m examples.poc_ct_void_morphology` — एक अकेला pass/fail number shape को क्यों नहीं देख पाता | [CAPABILITIES.md](CAPABILITIES.md) में "Shape" → अपना volume |
+
+`python -m examples.<name>` वाले commands PyPI install के बाद किसी भी working directory से चलते हैं। Clone के लिए संबंधित `py -3.11 examples/<name>.py` command को clone root से चलाएँ।
 
 हर example के साथ **ground truth होता है** (closed-form या synthetic)। यह हमेशा null case (कुछ न करना)
 भी print करता है, ताकि आप खुद तय कर सकें कि कुछ "काम किया" या नहीं। हर चीज़ असल में कितनी validated है,

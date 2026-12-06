@@ -116,7 +116,7 @@ py -3.11 -m pip install -e ".[gpu]"
 
 ```powershell
 $env:PYTHONPATH = "<path-to-fullseye>"
-py -3.11 -c "import fullseye; print(fullseye.version())"      # 0.1.0
+py -3.11 -c "import fullseye; print(fullseye.version())"
 ```
 
 `pip install fullseye` 后，首次在终端交互执行 `fullseye` 或 `fullseye-studio` 时，会在 Windows 开始菜单或 Linux 应用菜单中一次性注册 **Fullseye Studio**。虚拟环境的条目会使用该环境的 Python；用户后来删除该条目时，普通命令不会重建它。成功时程序目前会显示下面的日文（意思是已注册 Studio，并给出移除命令）：
@@ -246,4 +246,4 @@ PyPI wheel 中的 `coverage` 以 exit 0 退出，并说明详细章节报告需�
 `data/halcon_operators.json`。它会指向 wheel 可用的 `fullseye ops`、`fullseye has` 和
 `fullseye doctor`；需要详细报告时请在 checkout 中运行。
 
-`fullseye.version()` 为 `0.1.0`，`op_names()` 返回 860 个注册算子(截至 2026-09-03)。
+上面的检查命令会显示当前的 `fullseye.version()` 和 `op_names()` 值。它们会随版本发布变化，因此文档不固定写入这些数字。

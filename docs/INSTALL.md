@@ -120,7 +120,7 @@ py -3.11 -m pip install -e ".[gpu]"
 
 ```powershell
 $env:PYTHONPATH = "<path-to-fullseye>"
-py -3.11 -c "import fullseye; print(fullseye.version())"      # 0.1.0
+py -3.11 -c "import fullseye; print(fullseye.version())"
 ```
 
 `pip install fullseye` 後、端末から最初に `fullseye` または `fullseye-studio` を実行すると、Windows はスタートメニュー、Linux はアプリケーションメニューへ **Fullseye Studio** を一度だけ登録します。仮想環境ならその Python を指します。利用者が削除した登録は作り直しません。画面には次の 1 行が出ます。
@@ -252,4 +252,4 @@ PyPI wheel の `coverage` は exit 0 で、詳細な章別集計に必要な che
 `data/halcon_operators.json` が無いことと、代わりに使える `fullseye ops` / `fullseye has` /
 `fullseye doctor` を表示します。詳細レポートが必要なときだけ checkout で実行してください。
 
-`fullseye.version()` は `0.1.0`、`op_names()` は 860 個のレジストリ・オペレータを返します(2026-09-03 時点)。
+上の確認コマンドが現在の `fullseye.version()` と `op_names()` の値を表示します。版や登録数はリリースごとに変わるため、文書には固定値を置いていません。
