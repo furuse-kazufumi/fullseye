@@ -10,6 +10,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - GPU・volume・match の batch 回帰試験に、出力件数の照合と空振り回帰を追加しました。
 - acceleration batch API の件数と要素形状を table-driven に検査し、片側だけを空にする陰性対照を追加しました。
 - TW5 で追加された accel 外の非空 guard を撤回し、空振り表明の台帳をプローブの実測値に合わせました。
+- TW7 で facade 欠落時の空 registry 検査と medial の非空・閾値回帰を強化しました。
 
 ## 1.2.2 — 2026-12-05
 

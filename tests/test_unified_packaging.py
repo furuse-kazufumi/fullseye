@@ -11,6 +11,8 @@ import json
 import warnings
 from pathlib import Path
 
+import pytest
+
 import unified
 
 _REPO = Path(__file__).resolve().parents[1]
@@ -36,7 +38,26 @@ def test_missing_facade_data_degrades_gracefully(monkeypatch):
         warnings.simplefilter("always")
         unified._load_facade(reg)   # ← 以前はここで FileNotFoundError
     assert any(issubclass(x.category, RuntimeWarning) for x in w)
-    assert len(reg.all()) == 0 if hasattr(reg, "all") else True
+    assert reg.list() == []
+
+
+def test_missing_facade_data_regression_rejects_registered_op(monkeypatch):
+    """欠落時の誤登録を回帰検出する / Reject a facade op registered after a missing-data warning."""
+    def bad_loader(reg):
+        warnings.warn("simulated missing facade data", RuntimeWarning, stacklevel=2)
+        reg.register(unified.UnifiedOp(
+            name="bogus_after_missing_data",
+            func=lambda image: image,
+            module="fake",
+            chapter="Tools",
+            namespace="tools",
+            doc="fake",
+            render_hint="image",
+        ))
+
+    monkeypatch.setattr(unified, "_load_facade", bad_loader)
+    with pytest.raises(AssertionError):
+        test_missing_facade_data_degrades_gracefully(monkeypatch)
 
 
 def test_shipped_halcon_data_carries_no_vendor_prose():
