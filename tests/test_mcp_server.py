@@ -305,7 +305,9 @@ def test_catalog_sort_aliases_have_the_same_count(alias, canonical, cat):
         alias_result = cat.search("", **{field: alias, "limit": 1})
         canonical_result = cat.search("", **{field: canonical, "limit": 1})
         assert alias_result["total"] == canonical_result["total"], (field, alias, canonical)
-        assert all(row[field] == canonical for row in alias_result["ops"])
+        rows = alias_result["ops"]
+        assert rows, (field, alias)  # an empty list would pass all() vacuously
+        assert all(row[field] == canonical for row in rows)
 
 
 @pytest.mark.parametrize("name, alias, canonical", [

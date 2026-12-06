@@ -347,7 +347,7 @@ def write_output(path: str | os.PathLike | int, writer: Callable[[str | int], ob
     """利用者向け出力を安全に保存する薄い共通層 / write a report without truncating it first.
 
     通常ファイル(または未作成のパス)は :func:`atomic_write` に通し、既存の通常ファイルの
-    mode と新規 ``open(..., "w")`` 相当の umask を一時ファイルへ写す。fd と ``/dev/null``
+    mode と新規 ``open(..., "w")`` 相当の umask を一時ファイルへ写す。fd と ``os.devnull``
     など通常ファイルでない出力先は、デバイスを置き換えないよう従来どおり直接 writer に渡す。
     """
     if isinstance(path, int):
