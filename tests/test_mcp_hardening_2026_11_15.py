@@ -488,6 +488,23 @@ def test_case_only_viewer_names_share_one_quota_entry(tmp_path, monkeypatch):
     htmls = [name for name in os.listdir(st.thumb_dir) if name.endswith(".html")]
     assert len(paths) == len(htmls) == 2
 
+def test_renamed_viewer_with_the_same_key_removes_the_old_file_on_case_sensitive_disks(tmp_path, monkeypatch):
+    """直す前(1.2.5 の統合、Linux の CI): 鍵が同じで実体が別の古いファイル(A.html と a.html)を消さず、上限の外に残した。
+
+    Windows では A.html と a.html が同じ実体なので、ここでは p.html と q.html を同じ鍵に写して区別する側を模擬する。
+    """
+    real_normcase = H.os.path.normcase
+    monkeypatch.setattr(H.os.path, "normcase", lambda path: real_normcase(path).replace("q.html", "p.html"))
+    st = HandleStore(roots=[], thumb_dir=str(tmp_path / "t"), max_viewer_files=2, max_viewer_bytes=10_000)
+    st.write_viewer("p", "upper")
+    newer = st.write_viewer("q", "lower")
+    st.write_viewer("b", "other")
+    htmls = sorted(name for name in os.listdir(st.thumb_dir) if name.endswith(".html"))
+    assert htmls == ["b.html", "q.html"]
+    with open(newer, encoding="utf-8") as fh:
+        assert fh.read() == "lower"
+
+
 
 @pytest.mark.parametrize("name", ["CON", "nul", "Com1", "LPT9"])
 def test_viewer_refuses_windows_device_names_on_every_os(name, cat, store):

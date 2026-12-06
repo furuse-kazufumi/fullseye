@@ -630,8 +630,21 @@ class HandleStore:
             raise
 
         viewers = self._viewers.copy()
-        viewers.pop(key, None)
+        previous = viewers.pop(key, None)
         self._viewers = viewers
+        # ★2026-12-07(PR #394 の CI、Linux): 大文字小文字だけ違う古い名前(A.html → a.html)は、
+        #   大文字小文字を区別するファイルシステムでは別の実体として残り、上限の外で溜まった。
+        #   新しい実体を書いた後に消すので、同じ実体(Windows)を消さないよう samefile で確かめる。
+        if previous is not None and previous[0] != path:
+            try:
+                same = os.path.samefile(previous[0], path)
+            except OSError:
+                same = False
+            if not same:
+                try:
+                    os.remove(previous[0])
+                except OSError:
+                    pass
         self._viewers[key] = (path, len(data))
         while self._viewers and (len(self._viewers) > self.max_viewer_files
                                  or sum(row[1] for row in self._viewers.values()) > self.max_viewer_bytes):
