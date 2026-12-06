@@ -47,6 +47,7 @@ PKG_GRAPH = "OP_GRAPH.json"
 PKG_FAMILIES = "OP_FAMILIES.json"
 PKG_SHAPES = "OP_SHAPES.json"
 PKG_TUNING = "TUNING_CARDS.json"
+TEMPLATE_REQUIRED_OPS = frozenset({"ncc_locate", "shape_locate"})
 _STEM = 6
 _K1, _B = 1.2, 0.75
 #: 場ごとの重み: 名前に入っている語は要約の語より強い手掛かり
@@ -176,8 +177,17 @@ def normalize_sort(value: str | None) -> str | None:
 def known_sorts() -> set[str]:
     """Canonical sorts declared by the generated typed graph."""
     graph = _graph()
-    return ({normalize_sort(x) for edge in graph["edges"] for x in [edge.get("output"), *edge.get("inputs", [])] if x}
-            | {normalize_sort(x["sort"]) for x in graph.get("acquirable_sorts", [])})
+    values = {x for edge in graph["edges"] for x in [edge.get("output"), *edge.get("inputs", [])] if x}
+    values |= {x["sort"] for x in graph.get("acquirable_sorts", []) if x.get("sort")}
+    # Public listing/index rows also contain the legacy layer spellings
+    # (``seq``, ``video``, ``mask`` …). They remain valid filter vocabulary;
+    # graph planning still uses the canonical forms. / 台帳の実在語も門へ。
+    try:
+        values |= {row.get("i") for row in load_index().get("rows", ()) if row.get("i")}
+        values |= {row.get("o") for row in load_index().get("rows", ()) if row.get("o")}
+    except Exception:  # noqa: BLE001
+        pass
+    return values | {normalize_sort(x) for x in values}
 
 
 def known_dims() -> set[str]:
@@ -210,7 +220,7 @@ def check_vocab(value: str | None, field: str) -> str | None:
         canonical = normalize_sort(value.lower())
         if canonical == "any":
             return canonical
-        choices = known_sorts()
+        choices = known_sorts() | {"seq"}  # algorithm-tier listing vocabulary
     elif label == "dim":
         canonical = value.lower()
         choices = known_dims()
@@ -394,15 +404,21 @@ def _hypergraph_plans(starts: list[str], want: str, query: str, *, executable_on
 
 
 def plan(have, want: str, direction: str = "forward", pattern: str | None = None,
-         constraints: dict | None = None, goal: str | None = None, *, _surface: str = "python") -> dict:
+         constraints: dict | None = None, goal: str | None = None, *, _surface: str = "python",
+         _validate_vocab: bool = True) -> dict:
     """Find minimum-cost typed hypergraph derivations and return dependency DAGs."""
     constraints = constraints or {}
     from fssystem import PLAN_MAX_GENERATED_DEFAULT, get_system
     if direction not in ("forward", "backward"):
         return _result(False, "direction must be forward or backward", hint="use direction='forward' or 'backward'",
                        next_tool="plan", surface=_surface)
-    want = check_vocab(want, "sort")
-    starts = [check_vocab(x, "sort") for x in (have if isinstance(have, (list, tuple, set)) else [have]) if x]
+    if _validate_vocab:
+        want = check_vocab(want, "sort")
+        starts = [check_vocab(x, "sort") for x in (have if isinstance(have, (list, tuple, set)) else [have]) if x]
+    else:
+        # Internal search explanations may contain composite hyperedge labels
+        # such as ``image × image``. They are not public vocabulary input.
+        starts = list(have if isinstance(have, (list, tuple, set)) else [have])
     query = str(goal or constraints.get("goal") or constraints.get("query") or want)
     max_depth = int(constraints.get("max_depth", get_system("plan_max_depth")))
     k = int(constraints.get("k", get_system("plan_k")))
@@ -500,18 +516,26 @@ def _name_suggestions(kind: str, name: str) -> tuple[list[str], list[str]]:
     """Return up to three close names and the known family list for failed describes."""
     if kind == "family":
         known = sorted(f["name"] for f in _load_json(PKG_FAMILIES).get("families", []))
-        return get_close_matches(name, known, n=3, cutoff=0.0), known
+        return get_close_matches(name, known, n=3, cutoff=0.6), known
     if kind == "op":
         names = {e.get("op") for e in _graph().get("edges", ()) if e.get("op")}
         names.update(row.get("n") for row in load_index().get("rows", ()) if row.get("n"))
-        return get_close_matches(name, sorted(names), n=3, cutoff=0.0), []
+        return get_close_matches(name, sorted(names), n=3, cutoff=0.6), []
     return [], []
 
 
 def describe(kind: str, name: str, budget_tokens: int = 800, *, _surface: str = "python") -> dict:
     """Describe one sort, op, or family; never dump the complete inventory."""
     if kind == "sort":
-        r = sort_guide(check_vocab(name, "sort"))
+        try:
+            checked = check_vocab(name, "sort")
+        except ValueError:
+            return _result(False, "unknown name", hint="use fullseye_describe(kind='sort', name=...)" +
+                           ("; near: " + ", ".join(get_close_matches(name, sorted(known_sorts()), n=3, cutoff=.6))
+                            if get_close_matches(name, sorted(known_sorts()), n=3, cutoff=.6) else ""),
+                           next_tool="find_ops", surface=_surface,
+                           description={"found": False, "name": name, "near": []})
+        r = sort_guide(checked)
     elif kind == "op":
         edge = next((e for e in _graph()["edges"] if e["op"] == name), None)
         if edge is not None:
@@ -621,7 +645,12 @@ def required_inputs(goal_sort: str, max_depth: int = 4, k: int = 10) -> dict:
 
     max_depth = integer_knob("max_depth", max_depth, 0)
     k = integer_knob("k", k, 1)
-    g = _graph(); goal_sort = check_vocab(goal_sort, "goal_sort")
+    g = _graph()
+    try:
+        goal_sort = check_vocab(goal_sort, "goal_sort")
+    except ValueError as exc:
+        return {"goal_sort": goal_sort, "solutions": [], "blocked_at": [goal_sort],
+                 "reason": "unknown sort", "hint": str(exc)}
     sorts = {n["sort"] for n in g["nodes"]}
     if goal_sort not in sorts:
         return {"goal_sort": goal_sort, "solutions": [], "blocked_at": [goal_sort], "reason": "unknown sort"}
@@ -676,7 +705,12 @@ def param_space(op: str, input_context: dict | None = None) -> dict:
     input_context = input_context or {}
     edge = next((e for e in _graph()["edges"] if e["op"] == op), None)
     if edge is None:
-        raise ValueError("unknown op: %s" % op)
+        try:
+            from api import _did_you_mean
+            hint = _did_you_mean(op)
+        except Exception:  # noqa: BLE001
+            hint = ""
+        raise ValueError("unknown op: %s%s" % (op, hint))
     params = {}
     for name, meta in edge.get("parameters", {}).items():
         rec = dict(meta)
@@ -736,8 +770,16 @@ def pipeline_shape(input_form: str, output_form: str) -> dict:
 
 def pattern_skeleton(name: str, start_sort: str, goal_sort: str) -> dict:
     """Fill a typed pattern slot with candidates from the one op graph."""
-    return {"name":name,"found":False,"grounded":False,"start_sort":check_vocab(start_sort, "start_sort"),
-            "goal_sort":check_vocab(goal_sort, "goal_sort"),"candidates":[],
+    try:
+        start = check_vocab(start_sort, "start_sort")
+    except ValueError:
+        start = start_sort
+    try:
+        goal = check_vocab(goal_sort, "goal_sort")
+    except ValueError:
+        goal = goal_sort
+    return {"name":name,"found":False,"grounded":False,"start_sort":start,
+            "goal_sort":goal,"candidates":[],
             "reason":"no mechanically verified pattern example in OP_GRAPH"}
 
 
@@ -749,7 +791,11 @@ def sort_guide(sort: str | None = None) -> dict:
         return {"sorts": shown, "total":len(rows), "truncated":len(rows)>len(shown),
                 "documented_choose_when": sum(r["choose_when"] != "undocumented" for r in rows),
                 "undocumented_choose_when": sum(r["choose_when"] == "undocumented" for r in rows)}
-    sort = check_vocab(sort, "sort")
+    try:
+        sort = check_vocab(sort, "sort")
+    except ValueError as exc:
+        return {"found": False, "sort": sort, "known": sorted(known_sorts()),
+                "reason": "unknown sort", "hint": str(exc)}
     row = next((r for r in rows if r["sort"] == sort), None)
     return {"found": row is not None, "sort": row, "known": [] if row else [r["sort"] for r in rows]}
 
@@ -931,7 +977,7 @@ def _python_next_call_skeleton(row: dict) -> str:
     op = row["name"]
     edge = _graph_edge_for_variant(op, normalize_sort(row.get("in_sort")), row.get("out_sort"))
     if edge is not None and (edge.get("executor") or {}).get("kind") == "registry":
-        if op in ("ncc_locate", "shape_locate"):
+        if op in TEMPLATE_REQUIRED_OPS:
             return "fullseye.apply(img, %r, template=template)" % op
         return "fullseye.apply(img, %r)" % op
     card = _card_for_variant(op, row.get("in_sort"), row.get("out_sort"))
@@ -949,7 +995,7 @@ def _next_call_skeleton(row: dict, surface: str = "mcp") -> str:
         return "fullseye has %s" % row["name"]
     sort = normalize_sort(row.get("in_sort"))
     op = row["name"]
-    if op in ("ncc_locate", "shape_locate"):
+    if op in TEMPLATE_REQUIRED_OPS:
         return ("fullseye_load_image(path=<scene>) + fullseye_load_template(path=<template>) -> "
                 "fullseye_pipeline(handle=<scene_handle>, template_handle=<template_handle>, "
                 "stages=[{\"op\":%r}])" % op)
@@ -1280,9 +1326,17 @@ def _name_tables(rows: list) -> tuple[dict, dict]:
 
 
 def _cli_search_hint(query: str, ops: list[dict], *, in_sort: str | None,
-                     out_sort: str | None, dim: str | None) -> str:
+                     out_sort: str | None, dim: str | None,
+                     alternatives: list[dict] | None = None) -> str:
     if ops:
         return "next: fullseye has %s" % ops[0]["name"]
+    if alternatives and in_sort:
+        target = next((row.get("in_sort") for row in alternatives if row.get("in_sort") not in (None, in_sort)), None)
+        if target:
+            return "next: fullseye-rag search %s --in-sort %s" % (
+                json.dumps(query, ensure_ascii=False), target)
+    if not alternatives:
+        return "broaden the query or remove the filter; no indexed operator matched the query"
     parts = ["fullseye-rag search", json.dumps(query, ensure_ascii=False)]
     if in_sort:
         parts += ["--in-sort", in_sort]
@@ -1424,10 +1478,12 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                             for row in broad["ops"]]
             if in_sort:
                 targets = list(dict.fromkeys(row["in_sort"] for row in alternatives
-                                             if row.get("in_sort") not in (None, "any", in_sort)))
+                                             if row.get("in_sort") not in (None, "any", in_sort)
+                                             and "×" not in str(row.get("in_sort"))))
                 for target in targets:
                     route = plan(in_sort, target, constraints={"k": 1, "max_depth": 4,
-                                                               "max_expansions": 2000})
+                                                                "max_expansions": 2000},
+                                 _validate_vocab=False)
                     if route["ok"]:
                         stages = route["plans"][0]["dag"]["stages"]
                         conversion_paths.append({"from": in_sort, "to": target,
@@ -1461,7 +1517,8 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     if _surface == "mcp":
         hint_value = hint or "call fullseye_plan with the selected input/output sorts"
     elif _surface == "cli":
-        hint_value = _cli_search_hint(query, shown_ops, in_sort=in_sort, out_sort=out_sort, dim=dim)
+        hint_value = _cli_search_hint(query, shown_ops, in_sort=in_sort, out_sort=out_sort, dim=dim,
+                                      alternatives=alternatives)
     elif shown_ops:
         hint_value = shown_ops[0].get("next_call", "use the selected Python call")
     else:
@@ -1497,8 +1554,13 @@ def plan_chain(query: str, start_sort: str, goal_sort: str, k: int = 5, max_dept
         raise ValueError("plan_chain: k must be in 1..100")
     # Legacy retrieval surface historically covered the full knowledge ledger.
     # The new plan() API defaults to executable_only=True.
-    r = plan(start_sort, goal_sort, constraints={"query": query, "k": k, "max_depth": max_depth,
-                                                 "executable_only": False})
+    try:
+        r = plan(start_sort, goal_sort, constraints={"query": query, "k": k, "max_depth": max_depth,
+                                                      "executable_only": False})
+    except ValueError as exc:
+        return {"query": query, "start_sort": start_sort, "goal_sort": goal_sort,
+                "found": False, "break_at": [start_sort, goal_sort],
+                "reason": "unknown sort", "hint": str(exc)}
     if not r["ok"]:
         return {"query": query, "start_sort": _sort(start_sort), "goal_sort": _sort(goal_sort),
                 "found": False, "break_at": r.get("blocked_at", []), "reason": r["reason"]}
@@ -1667,7 +1729,9 @@ def main(argv=None) -> int:
     class _VocabularyArgumentParser(argparse.ArgumentParser):
         """Emit one concise validation line / 語彙エラーを一行で出力する。"""
         def error(self, message):
-            self.exit(2, "%s: error: %s\n" % (self.prog, message))
+            if "unknown sort" in message or "unknown dim" in message or "unknown category" in message:
+                self.exit(2, "%s: error: %s\n" % (self.prog, message))
+            super().error(message)
 
     ap = _VocabularyArgumentParser(prog="fullseye-rag search",
                                  description="Find Fullseye operators by what they do (ja/en/zh/tw/ko/de/hi).")

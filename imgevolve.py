@@ -235,17 +235,36 @@ def cmd_ops(a):
     件数の下に何件隠れているかを出す。0 件と「0 件に見えているだけ」は別物である。
     """
     import api as _api
+    if a.sort:
+        try:
+            _vocab_type("sort")(a.sort)
+        except argparse.ArgumentTypeError as exc:
+            print("%s: error: %s" % (_prog(), exc), file=sys.stderr)
+            raise SystemExit(2) from None
     rows = _all_ops()
     ledger = _api.ledger_rows()
     kw = _api._fold(a.search or "")                      # 大小とアクセントを畳む(GenSpark N85 / N132)
 
+    row_sorts = {_api._fold(r["in_sort"] or "") for r in rows}
+    ledger_sorts = {_api._fold(r["in_sort"] or "") for r in ledger}
+    include_implicit_ledger = bool(a.sort and _api._fold(a.sort) not in row_sorts
+                                   and _api._fold(a.sort) in ledger_sorts)
+    shown = rows + (ledger if a.include_ledger or include_implicit_ledger else [])
+    raw_sort_values = {_api._fold(r["in_sort"] or "") for r in shown}
+
     def _hit(r):
-        if a.sort and _api._fold(r["in_sort"] or "") != _api._fold(a.sort):
-            return False
+        if a.sort:
+            from fullseye.opsearch import normalize_sort
+            # Preserve an exact legacy row spelling (mask/video/seq) before
+            # falling back to the graph alias. / 行に実在する語を優先する。
+            exact = _api._fold(a.sort) == _api._fold(r["in_sort"] or "")
+            canonical = (_api._fold(a.sort) not in raw_sort_values and
+                         normalize_sort(a.sort) == normalize_sort(r["in_sort"]))
+            if not (exact or canonical):
+                return False
         return not kw or kw in _api._fold(
             r["name"] + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
 
-    shown = rows + (ledger if a.include_ledger else [])
     for r in sorted(shown, key=lambda r: (r["tier"], r["in_sort"] or "", r["name"])):
         if not _hit(r):
             continue
@@ -861,7 +880,9 @@ class _CliArgumentParser(argparse.ArgumentParser):
     """Keep invalid vocabulary diagnostics to one stderr line / CLIエラーを一行にする。"""
 
     def error(self, message):
-        self.exit(2, "%s: error: %s\n" % (self.prog, message))
+        if "unknown sort" in message or "unknown dim" in message or "unknown category" in message:
+            self.exit(2, "%s: error: %s\n" % (self.prog, message))
+        super().error(message)
 
 
 def _main() -> int:
@@ -909,7 +930,7 @@ def _main() -> int:
     p.add_argument("action", nargs="?", choices=["list"], default="list",
                    help="`list` (the default; accepted for symmetry with `fullseye algo list`)")
     p.add_argument("--search", default="")
-    p.add_argument("--sort", type=_vocab_type("sort"), default="",
+    p.add_argument("--sort", type=str, default="",
                    help="input sort (choices: %s)" % sort_choices)
     p.add_argument("--include-ledger", action="store_true",
                    help="型付き台帳の op も並べる(既定は画像の語彙だけ)")
