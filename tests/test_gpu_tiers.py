@@ -21,10 +21,23 @@ def _index():
 
 
 def _rules():
+    """tools/gpu_tier_rules.py(正本)を別名で読む。
+
+    ★2026-12-07: 以前は sys.path に tools/ を足して ``import gpu_tier_rules`` していた。wheel に入る
+    最上位の写し(同じ名前)が sys.modules で正本に置き換わり、同じ shard で後から走る
+    test_public_reachability が写しの代わりに正本の関数(5 -> 9 本)を数えて赤になった(PR #394 の CI)。
+    sys.path も sys.modules["gpu_tier_rules"] も触らない。
+    """
+    import importlib.util
     import sys
-    sys.path.insert(0, str(ROOT / "tools"))
-    import gpu_tier_rules
-    return gpu_tier_rules
+    name = "_tools_gpu_tier_rules_for_tests"
+    mod = sys.modules.get(name)
+    if mod is None:
+        spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / "gpu_tier_rules.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod            # dataclass 等が自分のモジュールを引けるように
+        spec.loader.exec_module(mod)
+    return mod
 
 
 def test_every_op_has_a_valid_gpu_tier():
