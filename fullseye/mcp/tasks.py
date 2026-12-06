@@ -733,13 +733,21 @@ class TaskStore:
             raise
         with self._lock:
             self._pending_truth_keys.discard(key)
-            self._attempts.setdefault(key, 0)
-            rec = TaskRecord(tid, kind, int(seed), resolved, arr, truth, self.clock(), self._count(key))
-            self._items[tid] = rec
-            self._items.move_to_end(tid)
-            while len(self._items) > self.max_items:
-                self._items.popitem(last=False)
-            return rec
+            checkpoint = self.checkpoint()
+            try:
+                # Read the durable counter before committing quota state.  A
+                # broken audit counter must not consume a truth-key slot.
+                attempts = self._count(key)
+                self._attempts.setdefault(key, 0)
+                rec = TaskRecord(tid, kind, int(seed), resolved, arr, truth, self.clock(), attempts)
+                self._items[tid] = rec
+                self._items.move_to_end(tid)
+                while len(self._items) > self.max_items:
+                    self._items.popitem(last=False)
+                return rec
+            except BaseException:
+                self.restore(checkpoint)
+                raise
 
     def peek(self, task_id: str) -> TaskRecord:
         """採点の回数を取らずに課題を読む(:meth:`claim` と同じ検査: 知らない・期限切れ・使い切りは TaskError)。

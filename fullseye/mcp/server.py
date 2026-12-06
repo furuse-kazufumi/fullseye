@@ -29,6 +29,7 @@ import pathlib
 import re
 import sys
 import time
+import warnings
 from typing import Any
 
 import numpy as np
@@ -38,7 +39,7 @@ from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_messag
 
 from .catalog import Catalog, CatalogError, SOURCES
 from .diagnose import side_by_side, stats_of, verdict_of
-from .handles import HandleError, HandleStore, value_nbytes
+from .handles import HandleError, HandleStore, safe_exception_detail, value_nbytes
 
 #: Supported revisions live here so discovery, rejection, and legacy negotiation
 #: cannot drift / 対応版はここだけに置き、発見・拒否・旧版交渉の食い違いを防ぐ。
@@ -66,6 +67,46 @@ def _response_budget(value=None) -> int:
     ★2026-11-05(敵対的検証 第 2 巡 T4): 以前は import 時に 1 回だけ定数にして既定引数へ焼いていたので、
     ``with fssystem.system(mcp_response_budget=16000)`` が MCP の応答に効かなかった(40 kB を返した)。"""
     return int(get_system("mcp_response_budget")) if value is None else int(value)
+
+
+def _normalize_pipeline_ref(ref):
+    """Canonicalize a ``have:<sort>`` pipeline reference / ``have`` 参照を正規化する。"""
+    if isinstance(ref, str) and ref.startswith("have:"):
+        from fullseye.opsearch import normalize_sort
+        return "have:%s" % normalize_sort(ref.split(":", 1)[1])
+    return ref
+
+
+def _estimated_json_bytes(value, sort, *, readable=False) -> int | None:
+    """Return a JSON-size lower bound without materialising a Python list.
+
+    符号化形式ごとの下限を数え、実際の JSON が収まる値を事前に落とさない。
+    The result omits envelope overhead, so it cannot exceed supported JSON bytes.
+    """
+    if not isinstance(value, np.ndarray):
+        return None
+    n = int(value.size)
+    if sort in ("region", "mask"):
+        flat = value.reshape(-1) > 0.5
+        if not n:
+            return 0
+        changes = int(np.count_nonzero(flat[1:] != flat[:-1]))
+        runs = changes + 1 + int(bool(flat[0]))
+        # Every run has at least one digit; this is a conservative payload bound.
+        return 3 * runs
+    if readable:
+        if value.dtype.kind == "f" and not np.isfinite(value).all():
+            payload_bytes = 8 * n
+            return 4 * ((payload_bytes + 2) // 3)
+        if value.dtype.kind in "iu":
+            return max(0, 3 * n - 2)
+        if value.dtype.kind == "b":
+            return max(0, 6 * n - 2)
+        if value.dtype.kind == "f":
+            return max(0, 5 * n - 2)
+        return 0
+    payload_bytes = n if value.dtype.kind == "b" else 8 * n
+    return 4 * ((payload_bytes + 2) // 3)
 
 def _execution_policy() -> dict:
     return {"status":"declared_not_applied"}
@@ -853,7 +894,7 @@ def write_message(stdout, msg: dict, *, framing: str = FRAMING_HEADERS) -> None:
     -32603(内部エラー)に置き換えて書く(値を黙って null にもしない)。"""
     try:
         body = json.dumps(msg, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    except (ValueError, UnicodeEncodeError) as exc:
+    except (TypeError, ValueError, UnicodeEncodeError) as exc:
         _log("write_message", "non-finite value in response refused: %s" % exc)
         # ★2026-11-15(外部レビュー、Codex): この最後の網が allow_nan の既定(True)のままで、id が NaN の要求には
         #   ``"id": NaN`` をまた書いた。id は JSON-RPC の形(文字列・数・null)の時だけ返し、網も厳密に書く。
@@ -957,7 +998,14 @@ def tool_result(text: str, structured: dict | None, *, links: list | None = None
         content.append(lk)
     result: dict = {"content": content, "isError": False}
     if structured is not None:
-        n = len(json.dumps(structured, ensure_ascii=False).encode("utf-8"))
+        try:
+            encoded = json.dumps(structured, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        except (TypeError, ValueError, OverflowError) as exc:
+            content[0]["text"] += "\n\n(structuredContent omitted: JSON encoding failed: %s)" % type(exc).__name__
+            result["_meta"] = {"fullseye": {"structured_dropped": True,
+                                             "reason": "json_encoding_failed"}}
+            return result
+        n = len(encoded)
         if n <= max_structured_bytes:
             result["structuredContent"] = structured
         else:
@@ -1113,8 +1161,9 @@ def _image_result(a: dict, store: HandleStore, meta: dict, arr, st: dict, vd: di
 
 def _load_image(a: dict, store: HandleStore) -> dict:
     loaded, arr, st, vd = _read_image(a, store)
-    meta = _commit_loaded(store, loaded)
-    return _image_result(a, store, meta, arr, st, vd)
+    with store.transaction():
+        meta = _commit_loaded(store, loaded)
+        return _image_result(a, store, meta, arr, st, vd)
 
 
 def _load_template(a: dict, store: HandleStore) -> dict:
@@ -1124,8 +1173,9 @@ def _load_template(a: dict, store: HandleStore) -> dict:
     if loaded["sort"] != "image" or len(loaded["shape"]) != 2:
         raise ArgError("template must be a 2-D grayscale image; got sort=%s shape=%s" %
                        (loaded["sort"], loaded["shape"]))
-    meta = _commit_loaded(store, loaded)
-    result = _image_result(image_args, store, meta, arr, st, vd)
+    with store.transaction():
+        meta = _commit_loaded(store, loaded)
+        result = _image_result(image_args, store, meta, arr, st, vd)
     structured = result["structuredContent"]
     structured["role"] = "template"
     structured["next_call"] = ("fullseye_pipeline(handle=<scene_handle>, "
@@ -1436,7 +1486,8 @@ def _array_field_sort(arr: np.ndarray) -> str:
     return "any"
 
 
-def _summarize_value(value, store: HandleStore, *, provenance: list, max_bytes: int = 6000) -> dict:
+def _summarize_value(value, store: HandleStore, *, provenance: list, max_bytes: int = 6000,
+                     preserve_handle: str | None = None) -> dict:
     """台帳 op の結果(表・数・配列の木)を、上限つきの JSON の要約にする。
 
     返り値 ``{"value": 木, "units": {鍵: 単位}, "handles": [{key, handle, sort, shape}], "truncated": bool}``。
@@ -1470,8 +1521,23 @@ def _summarize_value(value, store: HandleStore, *, provenance: list, max_bytes: 
                 if finite.size:
                     desc["min"], desc["max"] = float(finite.min()), float(finite.max())
             sort = _array_field_sort(item)
+            # Keep the complete pipeline value alive when the quota is too
+            # small for optional field handles.  The fields remain readable
+            # through fullseye_inspect(value_handle).
+            if preserve_handle is not None:
+                available = int(store.max_items) - len(store._meta)
+                if available <= 0 or preserve_handle not in store._meta:
+                    desc["handle"] = None
+                    desc["handle_reason"] = "quota_reserved_for_value_handle"
+                    return desc
+                checkpoint = store.checkpoint()
             try:
                 meta = store.put(item, sort=sort, provenance=provenance + [{"field": key}])
+                if preserve_handle is not None and preserve_handle not in store._meta:
+                    store.restore(checkpoint)
+                    desc["handle"] = None
+                    desc["handle_reason"] = "quota_reserved_for_value_handle"
+                    return desc
                 desc["handle"], desc["sort"] = meta["handle"], sort
                 handles.append({"key": key, "handle": meta["handle"], "sort": sort, "shape": list(item.shape)})
             except HandleError:
@@ -1773,13 +1839,9 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
     max_stages = min(int(max_stages or get_system("pipeline_max_stages")), MAX_PROGRAM_STAGES)
     errors, normalized = [], []
     from fullseye.opsearch import _graph, known_sorts, normalize_sort
-    def normalize_ref(ref):
-        if isinstance(ref, str) and ref.startswith("have:"):
-            return "have:%s" % normalize_sort(ref.split(":", 1)[1])
-        return ref
     start_sort = normalize_sort(start_sort)
     bindings = {
-        ("have:%s" % normalize_sort(ref.split(":", 1)[1]) if isinstance(ref, str) and ref.startswith("have:") else ref): handle
+        _normalize_pipeline_ref(ref): handle
         for ref, handle in dict(bindings or {}).items()
     }
     if start_sort is not None and start_sort not in known_sorts():
@@ -1845,7 +1907,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
         edge = graph_edges.get(name)
         refs = spec.get("inputs")
         if refs is not None:
-            refs = [normalize_ref(ref) for ref in refs]
+            refs = [_normalize_pipeline_ref(ref) for ref in refs]
         isolated = _is_isolated(edge)
         literal_names = []
         expected_inputs = list(edge["inputs"]) if edge else []
@@ -1928,7 +1990,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                     if isinstance(pvalue, dict) and set(pvalue) == {"ref"}:
                         known={**binding_values,**{r:({"sort":s,"handle":r},None) for r,s in stage_sorts.items()}}
                         try:
-                            ref_sort=normalize_sort(_resolve_pipeline_ref(normalize_ref(pvalue["ref"]),known,store)[0]["sort"])
+                            ref_sort=normalize_sort(_resolve_pipeline_ref(_normalize_pipeline_ref(pvalue["ref"]),known,store)[0]["sort"])
                         except (ArgError,HandleError) as exc:
                             errors.append({"layer":"stage","stage":i,"reason":"unknown_parameter_ref",
                                            "value":pvalue["ref"],"detail":str(exc),"candidates":[]})
@@ -1953,7 +2015,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                 if isinstance(pvalue,dict) and "ref" in pvalue:
                     expected=edge.get("ref_parameters",{}).get(pname)
                     known={**binding_values,**{r:({"sort":s,"handle":r},None) for r,s in stage_sorts.items()}}
-                    param_ref = normalize_ref(pvalue["ref"])
+                    param_ref = _normalize_pipeline_ref(pvalue["ref"])
                     try: actual_sort=normalize_sort(_resolve_pipeline_ref(param_ref,known,store)[0]["sort"])
                     except (ArgError,HandleError) as exc:
                         actual_sort=None
@@ -2010,21 +2072,27 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                                    "candidates":physical})
             out = actual[0] if edge["output"] == "poly" and actual else edge["output"]
             ref="stage:%d"%i; stage_sorts[ref]=out; cur=out
-            normalized.append({"stage":i,"op":name,"inputs":list(refs),"params":dict(spec.get("params",{})),
+            normalized_params = dict(spec.get("params",{}))
+            for pname, pvalue in list(normalized_params.items()):
+                if isinstance(pvalue, dict) and "ref" in pvalue:
+                    normalized_params[pname] = dict(pvalue)
+                    normalized_params[pname]["ref"] = _normalize_pipeline_ref(pvalue["ref"])
+            normalized.append({"stage":i,"op":name,"inputs":list(refs),"params":normalized_params,
                                "a":ka,"b":kb,"named_params":named_used,
                                "in_sorts":edge["inputs"],"out_sort":out})
             if isolated:
                 normalized[-1].update({"isolated":True,"literal_inputs":list(literal_names)})
             continue
     known_outputs={**binding_values,**{r:({"sort":s,"handle":r},None) for r,s in stage_sorts.items()}}
-    for ref in outputs or []:
-        ref = normalize_ref(ref)
+    normalized_outputs = [_normalize_pipeline_ref(ref) for ref in (outputs or [])]
+    for ref in normalized_outputs:
         try: _resolve_pipeline_ref(ref,known_outputs,store)
         except (ArgError,HandleError) as exc:
             errors.append({"layer":"pipeline","stage":0,"reason":"unknown_output_ref",
                            "value":ref,"detail":str(exc),"candidates":[]})
     return {"valid": not errors, "start_sort": start_sort, "bindings":bindings, "out_sort": cur,
-            "stages": normalized, "execution_order":[x[0] for x in ordered], "errors": errors}
+            "stages": normalized, "outputs": normalized_outputs,
+            "execution_order":[x[0] for x in ordered], "errors": errors}
 
 
 def _python_stage_inputs(args, in_sorts, name):
@@ -2051,7 +2119,34 @@ def _python_stage_inputs(args, in_sorts, name):
     return out
 
 
-def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu"):
+def _redact_backend_events(events, roots):
+    """Redact backend event text before it reaches MCP / MCP 応答へ渡す前に backend event を伏せる。"""
+    for event in events:
+        event["error"] = safe_exception_detail(
+            RuntimeError(event.get("error", "")), roots=roots,
+            include_type=False, max_chars=400)
+    return events
+
+
+def _reemit_redacted_fallback_warnings(records, roots):
+    """Re-emit captured fallback warnings after sanitising their text.
+
+    MCP owns a stdio host boundary, so a warning that bypasses the response can
+    still disclose a local path in the host's stderr log.  Capture only the
+    fallback-warning category, redact it with the same fail-closed path policy,
+    and then restore the warning channel / MCP の stdio 境界を越える警告も同じ伏せ字を通す。
+    """
+    for record in records:
+        detail = safe_exception_detail(
+            RuntimeError(str(record.message)), roots=roots,
+            include_type=False, max_chars=400)
+        try:
+            warnings.warn(detail, record.category, stacklevel=3)
+        except Exception:                         # noqa: BLE001 - warning filters must not leak text
+            pass
+
+
+def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=()):
     """1 op を走らせる。strict で失敗したら (None, degraded, err)。"""
     import backend_safe
     import fullseye
@@ -2060,12 +2155,33 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu"):
     #   台帳が 1 回の fullseye_apply で空になり、別スレッドの記録がこの呼び出しの degraded に混ざった。
     #   印(mark)からこのスレッドの記録だけを読む(台帳は消さない)。
     mark = backend_safe.mark()
+    warning_records = []
     try:
-        out = fullseye.apply(arr, op.name, ka, kb, device=device,
-                            on_error=("fallback" if allow else "raise"))
+        with warnings.catch_warnings():
+            warnings.simplefilter("always", fullseye.FullseyeFallbackWarning)
+            original_showwarning = warnings.showwarning
+
+            def capture_warning(message, category, filename, lineno, file=None, line=None):
+                if issubclass(category, fullseye.FullseyeFallbackWarning):
+                    warning_records.append(
+                        warnings.WarningMessage(message, category, filename, lineno, file, line)
+                    )
+                else:
+                    original_showwarning(message, category, filename, lineno, file, line)
+
+            warnings.showwarning = capture_warning
+            out = fullseye.apply(arr, op.name, ka, kb, device=device,
+                                on_error=("fallback" if allow else "raise"))
     except Exception as exc:                                    # noqa: BLE001
-        return None, backend_safe.events_since(mark), {"type": type(exc).__name__, "message": str(exc)[:400]}
-    return out, backend_safe.events_since(mark), None
+        _reemit_redacted_fallback_warnings(warning_records, roots)
+        degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
+        return None, degraded, {
+            "type": type(exc).__name__,
+            "message": safe_exception_detail(exc, roots=roots, include_type=False, max_chars=400),
+        }
+    _reemit_redacted_fallback_warnings(warning_records, roots)
+    degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
+    return out, degraded, None
 
 
 def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow: bool, *,
@@ -2074,7 +2190,7 @@ def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow:
     返り値 = (record, links, out_meta | None, out_value)。out_meta は配列のときだけ。"""
     import numpy as np
     import ops
-    out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device)
+    out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device, roots=store.roots)
     out_sort = _out_sort(op, meta.get("sort"))
     rec: dict = {"op": op.name, "a": ka, "b": kb, "handle_in": meta.get("handle"),
                  "in_sort": op.in_sort, "out_sort": out_sort,
@@ -2137,6 +2253,9 @@ def _typed_json_addon(arr, sort, max_bytes):
     import fullseye
     if sort not in fullseye.JSON_SORTS or sort in _BULKY_SORTS:
         return None
+    estimated = _estimated_json_bytes(arr, sort, readable=True)
+    if estimated is not None and estimated > max_bytes:
+        return None
     try:
         env = fullseye.to_jsonable(arr, sort, readable=True)
     except Exception:                                           # noqa: BLE001 (添付は best-effort)
@@ -2151,7 +2270,7 @@ def _typed_json_addon(arr, sort, max_bytes):
 
 
 def _pipeline_json_value(value, store: HandleStore, *, sort: str, provenance: list,
-                         max_bytes: int = 2048):
+                         max_bytes: int = 2048, preserve_handle: str | None = None):
     """Return a bounded, genuinely JSON-serializable pipeline value.
 
     Registry value outputs sometimes contain ndarrays inside dictionaries.  ``repr``
@@ -2182,7 +2301,14 @@ def _pipeline_json_value(value, store: HandleStore, *, sort: str, provenance: li
                     return candidate
             except (TypeError, ValueError, OverflowError):
                 pass
+            checkpoint = store.checkpoint() if preserve_handle is not None else None
+            if preserve_handle is not None and (
+                    int(store.max_items) <= len(store._meta) or preserve_handle not in store._meta):
+                raise HandleError("quota reserved for value handle")
             meta = store.put(item, sort=sort, provenance=provenance)
+            if preserve_handle is not None and preserve_handle not in store._meta:
+                store.restore(checkpoint)
+                raise HandleError("quota reserved for value handle")
             return dict(desc, handle=meta["handle"])
         if isinstance(item, dict):
             oid = id(item)
@@ -2210,6 +2336,154 @@ def _pipeline_json_value(value, store: HandleStore, *, sort: str, provenance: li
     except (TypeError, ValueError, OverflowError, HandleError):
         return None
     return normalized if len(encoded) <= max_bytes else None
+
+
+class _InspectValueIssue(Exception):
+    """Internal fail-soft marker for values that cannot be JSON-shaped."""
+
+
+def _estimate_inspect_json_bytes(value, limit: int, active: set[int] | None = None) -> int:
+    """Return a lower bound before materializing nested ndarray values.
+
+    JSON の最小表現幅を使い、structuredContent に収まる値を先に捨てない。
+    """
+    if limit < 0:
+        return limit + 1
+    active = set() if active is None else active
+    if isinstance(value, np.ndarray):
+        if value.dtype.kind == "O":
+            oid = id(value)
+            if oid in active:
+                return limit + 1
+            active.add(oid)
+            try:
+                return (2 + sum(_estimate_inspect_json_bytes(x, limit, active)
+                                for x in value.flat)
+                        + 2 * max(0, int(value.size) - 1))
+            finally:
+                active.remove(oid)
+        n = int(value.size)
+        if not n:
+            return 2
+        if value.dtype.kind in "iu":
+            item_bytes = n
+        elif value.dtype.kind == "b":
+            item_bytes = 4 * n
+        elif value.dtype.kind == "f":
+            finite = int(np.count_nonzero(np.isfinite(value)))
+            item_bytes = 3 * finite + 4 * (n - finite)
+        elif value.dtype.kind == "c":
+            real_finite = int(np.count_nonzero(np.isfinite(value.real)))
+            imag_finite = int(np.count_nonzero(np.isfinite(value.imag)))
+            item_bytes = (16 + 3 * (real_finite + imag_finite)
+                          + 4 * (2 * n - real_finite - imag_finite))
+        else:
+            return 0
+        # ``tolist`` followed by json.dumps uses two bytes for each separator.
+        return 2 + item_bytes + 2 * (n - 1)
+    if isinstance(value, np.generic):
+        return _estimate_inspect_json_bytes(value.item(), limit, active)
+    if value is None:
+        return 4
+    if isinstance(value, bool):
+        return 4
+    if isinstance(value, int):
+        return 1
+    if isinstance(value, float):
+        return 4 if not math.isfinite(value) else 3
+    if isinstance(value, complex):
+        real = 4 if not math.isfinite(value.real) else 3
+        imag = 4 if not math.isfinite(value.imag) else 3
+        return 16 + real + imag
+    if isinstance(value, str):
+        return len(value.encode("utf-8", "replace")) + 2
+    if isinstance(value, (dict, list, tuple)):
+        oid = id(value)
+        if oid in active:
+            return limit + 1
+        active.add(oid)
+        try:
+            if isinstance(value, dict):
+                return 2 + sum(len(str(k).encode("utf-8", "replace")) +
+                               _estimate_inspect_json_bytes(v, limit, active) + 4
+                               for k, v in value.items()) + 2 * max(0, len(value) - 1)
+            return (2 + sum(_estimate_inspect_json_bytes(v, limit, active)
+                            for v in value)
+                    + 2 * max(0, len(value) - 1))
+        finally:
+            active.remove(oid)
+    return 0
+
+
+def _inspect_json_value(value, max_bytes: int):
+    """Convert primitive values to strict JSON without allocating oversized lists."""
+    estimated = _estimate_inspect_json_bytes(value, max_bytes)
+    if estimated > max_bytes:
+        return None, [], "value exceeds the structuredContent limit", estimated
+    non_finite: list[str] = []
+    active: set[int] = set()
+
+    def convert(item, path: str):
+        if isinstance(item, np.ndarray):
+            try:
+                item = item.tolist()
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise _InspectValueIssue("array conversion failed (%s)" % type(exc).__name__) from None
+        if isinstance(item, np.generic):
+            item = item.item()
+        if item is None or isinstance(item, (bool, str, int)):
+            return item
+        if isinstance(item, float):
+            if not math.isfinite(item):
+                non_finite.append(path)
+                return None
+            return item
+        if isinstance(item, complex):
+            return {"re": convert(float(item.real), path + ".re"),
+                    "im": convert(float(item.imag), path + ".im")}
+        if isinstance(item, dict):
+            oid = id(item)
+            if oid in active:
+                raise _InspectValueIssue("value is cyclic")
+            active.add(oid)
+            try:
+                return {str(key): convert(sub, "%s.%s" % (path, key))
+                        for key, sub in item.items()}
+            finally:
+                active.remove(oid)
+        if isinstance(item, (list, tuple)):
+            oid = id(item)
+            if oid in active:
+                raise _InspectValueIssue("value is cyclic")
+            active.add(oid)
+            try:
+                return [convert(sub, "%s[%d]" % (path, index))
+                        for index, sub in enumerate(item)]
+            finally:
+                active.remove(oid)
+        raise _InspectValueIssue("unsupported value type %s" % type(item).__name__)
+
+    try:
+        normalized = convert(value, "value")
+        encoded = json.dumps(normalized, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except _InspectValueIssue as exc:
+        return None, non_finite, str(exc), estimated
+    except (TypeError, ValueError, OverflowError) as exc:
+        return None, non_finite, "JSON conversion failed (%s)" % type(exc).__name__, estimated
+    if len(encoded) > max_bytes:
+        return None, non_finite, "value exceeds the structuredContent limit", len(encoded)
+    return normalized, non_finite, None, len(encoded)
+
+
+def _inspect_text_value(value) -> str:
+    """Render an inspect value for text without allowing hostile keys/cycles to raise."""
+    try:
+        return json.dumps(value, ensure_ascii=False, default=repr)[:2000]
+    except (TypeError, ValueError, OverflowError):
+        try:
+            return repr(value)[:2000]
+        except Exception:                                         # noqa: BLE001 - untrusted value repr
+            return "<value could not be rendered>"
 
 
 def _apply_isolated(a: dict, edge: dict, cat: Catalog, store: HandleStore, *,
@@ -2342,7 +2616,7 @@ def _pipeline_dry_run(a: dict, store: HandleStore, max_structured_bytes: int) ->
 
 def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int) -> dict:
     """Run a pipeline transactionally / 失敗時は生成物と追い出しを元に戻す。"""
-    checkpoint = store.checkpoint()
+    checkpoint = store.begin_transaction()
     try:
         result = _pipeline_dag_impl(a, cat, store, max_structured_bytes=max_structured_bytes)
     except BaseException:
@@ -2359,6 +2633,8 @@ def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_b
                 if isinstance(row, dict):
                     for key in ("handle", "value_handle", "field_handles"):
                         row.pop(key, None)
+    else:
+        store.commit(checkpoint)
     return result
 
 
@@ -2411,13 +2687,12 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                            + "\n(1 段も走らせていない)", data=checked)
         return _tool_error(_validation_text(checked, a["stages"]), checked)
     bindings = checked["bindings"]
-    outputs=a.get("outputs") or (["stage:%d"%len(a["stages"])] if a["stages"] else [])
+    outputs=checked.get("outputs") or (["stage:%d"%len(a["stages"])] if a["stages"] else [])
     from collections import Counter
     remaining=Counter(outputs)
     for normalized_stage in checked["stages"]:
         remaining.update(normalized_stage["inputs"])
-        stage=a["stages"][normalized_stage["stage"]-1]
-        remaining.update(v["ref"] for v in stage.get("params",{}).values()
+        remaining.update(v["ref"] for v in normalized_stage.get("params",{}).values()
                          if isinstance(v,dict) and "ref" in v)
     values={ref:store.get(handle) for ref,handle in bindings.items()}; records=[]; failed=set(); links=[]
     intermediate_bytes=0
@@ -2429,14 +2704,13 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             if remaining[used_ref] <= 0 and used_ref.startswith("stage:"):
                 values.pop(used_ref,None)
 
-    original={i:s for i,s in enumerate(a["stages"],1)}
     normalized_by_stage={s["stage"]:s for s in checked["stages"]}
     for i in checked["execution_order"]:
-        spec=original[i]
         normalized_spec=normalized_by_stage[i]
+        spec=normalized_spec
         edge=edges[spec["op"]]; args=[]; metas=[]
-        refs=next(x["inputs"] for x in checked["stages"] if x["stage"]==i)
-        param_refs=[v["ref"] for v in spec.get("params",{}).values()
+        refs=normalized_spec["inputs"]
+        param_refs=[v["ref"] for v in normalized_spec.get("params",{}).values()
                     if isinstance(v,dict) and "ref" in v]
         blocked=[ref for ref in refs + param_refs if ref in failed]
         if blocked:
@@ -2548,7 +2822,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         except Exception as exc:  # noqa: BLE001
             failed.add("stage:%d"%i)
             reason = "execution_failed"
-            error = {"type":type(exc).__name__,"message":str(exc)[:300]}
+            error = {"type": type(exc).__name__,
+                     "message": safe_exception_detail(exc, roots=store.roots,
+                                                       include_type=False, max_chars=300)}
             if getattr(exc, "reason", None) in ("time_limit", "memory_limit", "output_limit"):
                 # 隔離実行の上限: どの上限に当たったかと、その値を返す(黙って長く走らせない)
                 reason = "resource_limit"
@@ -2625,7 +2901,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         if not isinstance(out,np.ndarray):
             rec["value_handle"],rec["handle"]=handle,None
             if isolated_info is not None:
-                summary=_summarize_value(out,store,provenance=[{"pipeline_value":edge["op"],"stage":i}])
+                summary=_summarize_value(out,store,provenance=[{"pipeline_value":edge["op"],"stage":i}],
+                                          preserve_handle=handle)
                 if edge["op"] in _ISOLATED_VALUE_UNITS and not isinstance(summary["value"], dict):
                     summary["units"]["value"] = _ISOLATED_VALUE_UNITS[edge["op"]]
                 rec["value"]=summary["value"]; rec["units"]=summary["units"]
@@ -2636,7 +2913,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             else:
                 normalized=_pipeline_json_value(
                     out,store,sort=out_sort,
-                    provenance=[{"pipeline_value":edge["op"],"stage":i}],max_bytes=2048)
+                    provenance=[{"pipeline_value":edge["op"],"stage":i}],max_bytes=2048,
+                    preserve_handle=handle)
                 if normalized is not None:
                     rec["value"]=normalized
                 if edge["executor"]["kind"] == "registry" and out_sort in ("feature", "measurement"):
@@ -2676,6 +2954,10 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             "stopped_at":first_failed,"strict":True,"stages":visible_records,"outputs":output_rows,
             "intermediate_bytes":intermediate_bytes,"intermediate_byte_limit":intermediate_limit,
             "system_policy":policy,"acceleration":acceleration}
+    missing_outputs=[ref for ref in outputs if ref not in values]
+    if missing_outputs and not failed:
+        result["missing_outputs"] = missing_outputs
+        return _tool_error("pipeline output reference could not be resolved: %s" % ", ".join(missing_outputs), result)
     if len(output_rows)==1:
         result.update({"handle":output_rows[0]["handle"],"out_sort":output_rows[0]["sort"],
                        "output_ref":output_rows[0]["ref"]})
@@ -2762,6 +3044,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
 
 
 def _fix_text(a: dict, store: HandleStore) -> dict:
+    with store.transaction():
+        return _fix_text_impl(a, store)
+
+
+def _fix_text_impl(a: dict, store: HandleStore) -> dict:
     """:func:`glyphops.correct_spec` を MCP から。**color ハンドル以外は拒否**し、
     直した画像はハンドルと全解像度 PNG(resource_link)の両方で返す —— 呼ぶ側(LLM)は
     画素を見られないので、ファイルとして受け取れる形が要る。"""
@@ -2843,10 +3130,21 @@ def _inspect(a: dict, store: HandleStore, *,
     max_structured_bytes = _response_budget(max_structured_bytes)
     meta, arr = store.get(a["handle"])
     if not isinstance(arr, np.ndarray):
-        structured={**meta,"value":arr}
-        return tool_result("%s sort=%s value=%s"%(meta["handle"],meta["sort"],
-                           json.dumps(arr,ensure_ascii=False,default=repr)[:2000]),structured,
-                           max_structured_bytes=max_structured_bytes)
+        normalized, non_finite, issue, measured = _inspect_json_value(arr, max_structured_bytes)
+        text = "%s sort=%s value=%s" % (meta["handle"], meta["sort"],
+                                         _inspect_text_value(arr))
+        if issue is not None:
+            text += "\nvalue omitted from structuredContent: %s" % issue
+            result = tool_result(text, dict(meta), max_structured_bytes=max_structured_bytes)
+            result.pop("structuredContent", None)
+            result.setdefault("_meta", {}).setdefault("fullseye", {}).update(
+                {"structured_dropped": True, "reason": issue,
+                 "bytes": measured, "limit": max_structured_bytes})
+            return result
+        structured = {**meta, "value": normalized}
+        if non_finite:
+            structured["non_finite"] = non_finite
+        return tool_result(text, structured, max_structured_bytes=max_structured_bytes)
     last_op = next((p["apply"] for p in reversed(meta["provenance"]) if "apply" in p), None)
     st, vd = _describe(meta, arr, op_name=last_op)
     import ops
@@ -3110,6 +3408,12 @@ def _export_json(a: dict, store: HandleStore, *, max_structured_bytes: int) -> d
         return _tool_error(
             "handle の sort=%r は JSON 橋が無い(JSON にできるのは %s)。"
             % (sort, ", ".join(fullseye.JSON_SORTS)))
+    estimated = _estimated_json_bytes(arr, sort, readable=bool(a.get("readable", False)))
+    if estimated is not None and estimated > max_structured_bytes:
+        return _tool_error(
+            "estimated JSON size %d bytes exceeds limit %d (sort=%s, shape=%s); "
+            "response limit (上限) exceeded; keep the value as a handle or inspect a summary"
+            % (estimated, max_structured_bytes, sort, meta["shape"]))
     try:
         env = fullseye.to_jsonable(arr, sort, readable=bool(a.get("readable", False)))
     except ValueError as exc:
@@ -3307,6 +3611,15 @@ def _depends_on_input(checked: dict, stages: list, input_sort: str) -> tuple[boo
 
 
 def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
+    """採点専用のハンドルを呼び手のストアに残さず課題を採点する / Score without retaining scratch handles."""
+    checkpoint = store.begin_transaction()
+    try:
+        return _score_pipeline_impl(a, cat, store)
+    finally:
+        store.restore(checkpoint)
+
+
+def _score_pipeline_impl(a: dict, cat: Catalog, store: HandleStore) -> dict:
     """組んだ処理を課題の入力で走らせ、最終段の出力を真値で採点する(fail-closed)。
 
     合格は「段が課題の入力と前段だけを読み、型の門を通り、例外なく走り、出力が有限・非空・非定数で、
@@ -3377,11 +3690,11 @@ def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
     if not checked["valid"]:
         return refuse("type_gate", "型の門で不合格(1 段も走らせていない。採点の回数に数えない)",
                       errors=checked["errors"], **base)
-    handle = store.put(rec.input, sort=fam.input_sort, provenance=[{"task": rec.task_id}])["handle"]
     try:
         tasks.ensure_audit_available()
     except TaskError as exc:
         return refuse(exc.reason, str(exc), **base)
+    handle = store.put(rec.input, sort=fam.input_sort, provenance=[{"task": rec.task_id}])["handle"]
     try:
         rec = tasks.claim(task_id)                    # ここから 1 回に数える(従来どおり、出力の型の検査も含む)
     except TaskError as exc:

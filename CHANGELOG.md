@@ -48,6 +48,23 @@ Studio の不具合の直しの版です。
 - 格子干渉計 `grating_three_image_retrieve` の `steps_per_period_sample` / `steps_per_period_reference`(1 周期のステップ数)は実数のまま受け付けます(推定した 22.3 などを渡す使い方。一掃の途中で誤って整数に限っていたのを戻しました)。
 - `class_2dim_unsup` の `n_clusters=1`(全画素を 1 つの組にする、ラベルは全部 0)を再び受け付けます。一掃の途中で誤って 2 以上に限っていました。画素数より多い `n_clusters` は理由つきの `ValueError` です。
 - ViEW2026 の発表ページを、会期の後は今の Fullseye の内容に追従させるようにしました(会期中の固定を解除し、ページに「内容は現在のもの」と明記)。
+## 1.2.4 — (未定)
+
+- MCP score_pipeline now rolls back scoring-only handles and deferred files on every result path, preserving caller handles and store state.
+- MCP operation fallback warnings are redacted on both success and exception paths without rewriting non-fallback warning categories.
+
+- MCP のローダーと隔離 worker の例外詳細を、絶対パス・相対名・repr 形を含めて共通の fail-closed 処理に通すよう修正。
+- MCP の primitive inspect は、変換できない値や循環を本文の表示で raise せず、JSON-RPC の dispatch と stdio 書き込みまで成功させるよう修正。
+- MCP の例外詳細は既知の root/home の raw・slash・repr 形を伏せ、隔離 worker の型名を message に二重付与せず、URL・相対名の理由を残すよう修正。プロセス内 pipeline の op 例外も同じ fail-closed 処理に通す。
+- MCP の例外詳細は `fullseye_apply` を含むプロセス内の op 失敗でも絶対パスを伏せ、worker・pipeline の詳細上限を回帰試験で確認するよう修正。
+- MCP の例外詳細は http(s) URL のホストだけを検出から外し、URL のパス・クエリや `file:`・`smb:`・`sftp:`・`git+*:`・`jar:`・`//` に埋まった絶対パスを fail-closed で伏せるよう修正。`allow_degraded=true` の backend 診断も同じ処理に通す。
+- MCP load failures now redact host paths from decoder details, and primitive inspect values are strict-JSON safe without creating extra handles.
+- MCP response serialization now drops unencodable structured content fail-closed instead of terminating the stdio loop.
+- MCP の JSON 事前判定を符号化ごとの下限(region/mask は走りの数、base64 は正確な長さ、readable の list は最小の要素幅)に改め、JSON が応答上限に収まる値を事前に拒否しないようにしました。
+- MCP pipeline は canonical sort alias を実行と出力参照まで運び、監査カウンタを読めない場合は task quota を巻き戻すようにしました。
+- MCP の例外詳細は未知の POSIX 絶対パスを fail-closed で伏せ、`./` で始まる相対名とパス付き http(s) URL の理由を残すようにしました。プロセス内 op の degraded 警告も同じ伏せ字を通します。
+- MCP diagnostics now fail safely on empty previews and all-nonfinite arrays; score audit preflight preserves existing handles and pipeline summaries avoid stale quota-evicted field handles.
+- MCP の handle と viewer の保存を、書き込み成功前に既存資産を追い出さないトランザクション処理に修正。
 
 ## 1.2.2 — 2026-12-05
 
