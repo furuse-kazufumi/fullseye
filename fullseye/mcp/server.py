@@ -2157,11 +2157,21 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
     mark = backend_safe.mark()
     warning_records = []
     try:
-        with warnings.catch_warnings(record=True) as caught:
+        with warnings.catch_warnings():
             warnings.simplefilter("always", fullseye.FullseyeFallbackWarning)
+            original_showwarning = warnings.showwarning
+
+            def capture_warning(message, category, filename, lineno, file=None, line=None):
+                if issubclass(category, fullseye.FullseyeFallbackWarning):
+                    warning_records.append(
+                        warnings.WarningMessage(message, category, filename, lineno, file, line)
+                    )
+                else:
+                    original_showwarning(message, category, filename, lineno, file, line)
+
+            warnings.showwarning = capture_warning
             out = fullseye.apply(arr, op.name, ka, kb, device=device,
                                 on_error=("fallback" if allow else "raise"))
-            warning_records = caught
     except Exception as exc:                                    # noqa: BLE001
         _reemit_redacted_fallback_warnings(warning_records, roots)
         degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
@@ -3601,6 +3611,15 @@ def _depends_on_input(checked: dict, stages: list, input_sort: str) -> tuple[boo
 
 
 def _score_pipeline(a: dict, cat: Catalog, store: HandleStore) -> dict:
+    """採点専用のハンドルを呼び手のストアに残さず課題を採点する / Score without retaining scratch handles."""
+    checkpoint = store.begin_transaction()
+    try:
+        return _score_pipeline_impl(a, cat, store)
+    finally:
+        store.restore(checkpoint)
+
+
+def _score_pipeline_impl(a: dict, cat: Catalog, store: HandleStore) -> dict:
     """組んだ処理を課題の入力で走らせ、最終段の出力を真値で採点する(fail-closed)。
 
     合格は「段が課題の入力と前段だけを読み、型の門を通り、例外なく走り、出力が有限・非空・非定数で、

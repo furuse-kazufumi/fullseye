@@ -278,7 +278,9 @@ class HandleStore:
         keep.update(row[0] for row in checkpoint["viewers"].values())
         current = {path for paths in self._files.values() for path in paths}
         current.update(row[0] for row in self._viewers.values())
-        for path in current - keep:
+        checkpoint_deferred = set(checkpoint.get("deferred_deletions", ()))
+        newly_deferred = self._deferred_deletions - checkpoint_deferred
+        for path in (current - keep) | (newly_deferred - keep):
             try:
                 os.remove(path)
             except OSError:

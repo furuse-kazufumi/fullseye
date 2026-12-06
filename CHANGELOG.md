@@ -7,6 +7,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
+- MCP score_pipeline now rolls back scoring-only handles and deferred files on every result path, preserving caller handles and store state.
+- MCP operation fallback warnings are redacted on both success and exception paths without rewriting non-fallback warning categories.
+
 - MCP のローダーと隔離 worker の例外詳細を、絶対パス・相対名・repr 形を含めて共通の fail-closed 処理に通すよう修正。
 - MCP の primitive inspect は、変換できない値や循環を本文の表示で raise せず、JSON-RPC の dispatch と stdio 書き込みまで成功させるよう修正。
 - MCP の例外詳細は既知の root/home の raw・slash・repr 形を伏せ、隔離 worker の型名を message に二重付与せず、URL・相対名の理由を残すよう修正。プロセス内 pipeline の op 例外も同じ fail-closed 処理に通す。
