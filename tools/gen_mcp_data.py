@@ -258,7 +258,8 @@ def build_search() -> dict:
 #: ``fullseye.apply`` で呼ぶ op の階層(レジストリと n 項)。それ以外の台帳 op は ``fullseye.op_run``。
 _APPLY_TIERS = ("registry", "nary")
 #: テンプレートを別に受け取る照合 op(``apply(..., template=...)``)。``api.apply`` の docstring と同じ 2 本。
-_TEMPLATE_OPS = ("ncc_locate", "shape_locate")
+from fullseye.opsearch import TEMPLATE_REQUIRED_OPS
+_TEMPLATE_OPS = tuple(sorted(TEMPLATE_REQUIRED_OPS))
 
 
 def _op_tiers() -> dict:
