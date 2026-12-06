@@ -15,6 +15,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 校正の画像→世界平面 map の x/y 軸を正し、非ゼロ skew の K を歪みの点・画像・推定経路で保持するようにしました。既存の skew=0 の結果は維持します。
 - `vector_field_to_hom_mat2d` は 1 行/1 列の場を `ValueError` で断り、`point_line_to_hom_mat2d` はゼロ・非有限の方向を断るようにしました。
 - `find_marks_and_pose` は一直線の校正板を原因の分かる `ValueError` で断り、退化したホモグラフィの警告を呼び手へ漏らさないようにしました。
+- `frame_align` の 6 言語の詳細ヘルプを現在の docstring に合わせ、実装していない affine の拒否条件を再掲せず、日本語原文へのフォールバックを解消しました。
 
 ## 1.2.2 — 2026-12-05
 
