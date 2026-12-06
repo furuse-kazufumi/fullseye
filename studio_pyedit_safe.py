@@ -343,6 +343,16 @@ def static_doc(obj):
         elif t in _C_CALLABLES:
             descriptor = t.__dict__.get("__doc__")
             value = descriptor.__get__(obj, t) if descriptor is not None else None
+        elif _is_numpy_static(t) and name_of(t) in ("ufunc", "_ArrayFunctionDispatcher"):
+            # NumPy の callable doc は C の instance storage (ufunc は getset) にある。
+            # NumPy callable docs live in C-level storage (or the ufunc getset).
+            # そこだけを静的に読み、任意の inert 値へ inspect.getdoc を広げない。
+            # Read only that storage; never broaden this to inspect.getdoc for arbitrary inert values.
+            value = static_getattr(obj, "__doc__", _NOT_FOUND)
+            if type(value) is types.GetSetDescriptorType:
+                value = value.__get__(obj, t)
+            elif value is _NOT_FOUND:
+                value = None
         elif issubclass(t, type):
             value = _class_dict(obj).get("__doc__")
         else:
@@ -432,7 +442,10 @@ def _inert(obj, depth: int) -> bool:
 
 
 def is_inert(obj) -> bool:
-    """*obj* を ``dir``・``inspect.signature``・``inspect.getdoc`` で調べても、利用者のコードが走らないか。
+    """*obj* を Studio の静的検査で調べても、利用者のコードが走らないか。
+    Return whether Studio's static inspection can examine *obj* without running user code.
+    ``inspect.getdoc`` は一般の inert 値には使わず、docstring は :func:`static_doc` で読む。
+    ``inspect.getdoc`` is not used for general inert values; docs come from :func:`static_doc`.
     **許す型の一覧**で決める(一覧に無い物は偽 = 静的な情報だけを使う側):
 
     * 数・文字列・``None``、素の入れ物(list / tuple / dict / set …。**中身は別に**確かめること)

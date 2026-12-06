@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import inspect
 import json
+import sys
 import threading
 import time
+import types
 
 import numpy as np
 
@@ -176,3 +178,38 @@ def test_inert_numpy_callables_keep_documentation_and_summary():
         signature = complete.signature_of_object(name, obj)
         assert signature is not None
         assert signature.summary.strip()
+
+
+def test_doc_lookup_does_not_follow_rewritten_library_function_metadata():
+    """書き換えた関数メタデータから module ``__getattr__`` を呼ばない。
+    Doc lookup must not execute a module ``__getattr__``."""
+    function = json.decoder._decode_uXXXX
+    original_module = function.__module__
+    original_qualname = function.__qualname__
+    calls = []
+    hostile = types.ModuleType("studio_doc_hostile_module")
+
+    def hostile_getattr(name):
+        calls.append(name)
+        raise AssertionError("hostile module lookup was executed")
+
+    hostile.__getattr__ = hostile_getattr
+    sys.modules[hostile.__name__] = hostile
+    function.__module__ = hostile.__name__
+    function.__qualname__ = "X._decode_uXXXX"
+    try:
+        assert safe.is_inert(function)
+        assert complete._doc_of(function) == ""
+        assert calls == []
+    finally:
+        function.__module__ = original_module
+        function.__qualname__ = original_qualname
+        sys.modules.pop(hostile.__name__, None)
+
+
+def test_non_callable_inert_values_do_not_inherit_type_documentation():
+    """呼べない inert 値は型の docstring を継がない。
+    Non-callable inert values keep an empty completion doc."""
+    for value in (3, np.pi, np.zeros(2)):
+        assert safe.is_inert(value)
+        assert complete._doc_of(value) == ""
