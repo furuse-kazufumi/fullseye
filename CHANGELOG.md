@@ -45,6 +45,17 @@ Studio の実行スナップショットは有効キャッシュの末尾だけ�
 - 補完・ホバー・変数の一覧は、書き換えられたライブラリのモジュールの `__dir__`・`__doc__`・関数の `__signature__` を実行しません。
 - Studio の Program で、利用者コードから直接 `sys.modules` を通じて読み込み済みの Qt 部品を取り出す経路を断るようにしました。ライブラリ内部や `os.sys` など既知の別名経路は対象外です。
 - Studio の Program では、実行後に戻す対象の `sys` 属性や `sys.path` を変更でき、Program が import したライブラリには本物の `sys` を渡すようにしました。`sys.modules` の差し替えと削除は断ります。
+ Studio round-trip now rejects lossy or duplicate stage keys, and file listings use total-order tie-breakers after case folding.
+Studio round-trip tolerances now reject non-finite values instead of accepting mismatched results.
+
+Studio now detects external edits even when size and mtime are restored, so normal saves do not silently overwrite them.
+JSON save paths escape lone surrogates while XML returns a reasoned failure; this also updates `parambundle.save_params` and `defs_io.write_json_atomic`.
+Studio のパラメータファイルはハッシュ前に大きさの上限を確認し、隣接するサロゲート対は JSON の読み戻しで値を変えず fail-closed で断るようにしました。
+生成するファイル形式台帳に Studio の JSON・YAML・XML の writer を戻し、書き手 50、読み書き対 37 を確認しました。
+ファイル形式台帳の回帰試験は、既存の書き手・読み書き対を下回る場合だけ失敗するようにしました。
+
+Studio の深い JSON と、失敗途中の新規パイプライン作成を安全に扱うようにしました。バッチは 1.2.2 と同じく入力フォルダ配下の既定の `results` に出力でき、入力画像が出力先の下にある時だけ断ります。リンク・junction・8.3 短縮名を通る出力先も実体で検査して入力を上書きせず、新規パイプラインは hard link を使えない FAT・exFAT でも既存ファイルを上書きせずに作成します。
+Studio の大きな JSON は全体の構文とトップレベルの印を確認し、同じ実体のパラメータ別名を二重登録せず、バッチの画像と要約は同じリンク拒否規則で保存します。
 
 ## 1.2.2 — 2026-12-05
 

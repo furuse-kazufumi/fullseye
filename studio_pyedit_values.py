@@ -29,6 +29,7 @@ import ctypes
 import inspect
 import itertools
 import json
+from json_safety import _loads_limited
 import math
 import threading
 import time
@@ -1192,7 +1193,7 @@ class WatchList:
     def loads(cls, text: str) -> "WatchList":
         """読めない・形が違うときは ``ValueError``(黙って空にしない)。"""
         try:
-            data = json.loads(text)
+            data = _loads_limited(text, label="editor value JSON")
         except ValueError as exc:
             raise ValueError("watch file is not valid JSON: %s" % exc) from exc
         if not _isinst(data, dict) or data.get("fullseye_kind") != cls.SCHEMA:

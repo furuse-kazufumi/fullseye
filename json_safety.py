@@ -10,11 +10,41 @@ import json
 import re
 from typing import Any
 
-__all__ = ["MAX_JSON_DEPTH", "reject_duplicate_keys"]
+__all__ = ["MAX_JSON_DEPTH", "reject_duplicate_keys", "escape_json_surrogates"]
 
 #: 配列と辞書を合わせた JSON の入れ子の上限。MCP・定義ファイル・パラメータ束で共有する。
 #: Maximum combined array/object nesting, shared by MCP, definitions, and parameter bundles.
 MAX_JSON_DEPTH = 64
+
+
+class SurrogatePairError(UnicodeError):
+    """隣接サロゲートを JSON が読み戻し時に 1 文字へまとめることを拒む。
+
+    Reject adjacent surrogate code points that JSON would merge on read-back.
+    """
+
+
+def escape_json_surrogates(text: str) -> str:
+    """JSON の孤立 UTF-16 サロゲートだけをエスケープする。
+
+    Escape isolated UTF-16 surrogate code points in JSON text.
+
+    JSON permits ``\\uXXXX`` escapes for these code points, while UTF-8 cannot
+    encode them directly.  Adjacent high/low surrogates are rejected because
+    JSON readers may merge them into one Unicode character. Other characters
+    remain unchanged so normal JSON output keeps its existing UTF-8 representation.
+    """
+    out: list[str] = []
+    for index, char in enumerate(text):
+        codepoint = ord(char)
+        if 0xD800 <= codepoint <= 0xDBFF and index + 1 < len(text):
+            following = ord(text[index + 1])
+            if 0xDC00 <= following <= 0xDFFF:
+                raise SurrogatePairError(
+                    "JSON cannot preserve adjacent surrogate code points as two characters"
+                )
+        out.append("\\u%04x" % codepoint if 0xD800 <= codepoint <= 0xDFFF else char)
+    return "".join(out)
 
 
 def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:

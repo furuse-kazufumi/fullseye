@@ -60,10 +60,11 @@ def test_batch_image_write_keeps_old_file_when_encoder_fails(tmp_path, monkeypat
 
 
 def test_batch_summary_keeps_old_file_when_replace_fails(tmp_path, monkeypatch):
-    source = tmp_path / "input.png"; source.write_bytes(b"input")
+    input_dir = tmp_path / "inputs"; input_dir.mkdir()
+    source = input_dir / "input.png"; source.write_bytes(b"input")
     output_dir = tmp_path / "out"; output_dir.mkdir()
     summary = output_dir / "summary.csv"; summary.write_bytes(b"OLD SUMMARY\n")
-    plan = studio_batch.BatchPlan([source], output_dir, "skip", folder=tmp_path,
+    plan = studio_batch.BatchPlan([source], output_dir, "skip", folder=input_dir,
                                   what_to_save={"final_image": False, "numeric_csv": True})
     real_replace = defs_io.os.replace
 
@@ -165,8 +166,21 @@ def test_successful_batch_can_be_run_again_from_same_dialog(tmp_path, monkeypatc
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     previous_confirm = studio.CONFIRM_HOOK
     studio.CONFIRM_HOOK = lambda *args: True
+    # 2 回目は既存の出力の上書きになり、確認の窓(CONFIRM_ACTION_HOOK)が出る。答えないと黙って
+    # 取り消され、worker は起きない —— 以前の表明は 1 回目の値でそれを素通りしていた。
+    asked = []
+    monkeypatch.setattr(studio, "CONFIRM_ACTION_HOOK", lambda *args: (asked.append(args[1:2]), True)[1])
     input_dir = tmp_path / "images"; input_dir.mkdir()
     imgio.save(str(input_dir / "a.png"), np.zeros((2, 2), np.uint8))
+    # 2 回目のクリックで worker が本当に起きたかを数える(12/05 巡回 tests_weakness: 1 回目の
+    # 完了値 "done" とボタンの有効が残るので、2 回目が何もしなくても表明が通っていた)。
+    import studio_batch
+    starts = []
+    real_run_batch = studio_batch.run_batch
+    def counted_run_batch(*args, **kwargs):
+        starts.append(1)
+        return real_run_batch(*args, **kwargs)
+    monkeypatch.setattr(studio_batch, "run_batch", counted_run_batch)
     win, _model = studio.build_window()
     try:
         win._show_batch_dialog(); app.processEvents()
@@ -179,12 +193,16 @@ def test_successful_batch_can_be_run_again_from_same_dialog(tmp_path, monkeypatc
             app.processEvents(); time.sleep(0.01)
         app.processEvents()
         assert win._run_outcome == "done" and fields["execute"].isEnabled()
+        assert len(starts) == 1
+        win._run_outcome = None                 # 1 回目の値が残って 2 回目の表明を素通りさせない
         fields["execute"].click()
         deadline = time.monotonic() + 3
         while win._run_controller.running and time.monotonic() < deadline:
             app.processEvents(); time.sleep(0.01)
         app.processEvents()
         assert win._run_outcome == "done" and fields["execute"].isEnabled()
+        assert len(starts) == 2, "2 回目のクリックで batch の worker が起きていない"
+        assert len(asked) == 1, "上書きの確認は 2 回目の 1 回だけ出るはず"
     finally:
         studio.CONFIRM_HOOK = previous_confirm
         win.close_guard = lambda: True

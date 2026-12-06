@@ -31,11 +31,14 @@ import importlib
 import json
 import math
 import os
+import shutil
 import tempfile
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
 import numpy as np
+
+from json_safety import escape_json_surrogates
 
 KIND_KEY = "fullseye_kind"
 VERSION_KEY = "version"
@@ -191,7 +194,8 @@ def to_jsonable(v, where: str = "$") -> Any:
     raise DefinitionError("%s: a %s cannot be written to a definition file" % (where, type(v).__name__))
 
 
-def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, suffix: str | None = None):
+def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, suffix: str | None = None,
+                 reject_links_under: str | os.PathLike | None = None):
     """原子的に保存する唯一の共通入口 / The shared atomic-write primitive.
 
     ``writer`` は同じフォルダの一時パスへ書き込み、閉じてから戻る。
@@ -200,7 +204,11 @@ def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, su
     untouched.  A top-level symlink is resolved so the link itself remains.
     """
     requested = os.fspath(path)
-    target = os.path.realpath(requested)
+    if reject_links_under is not None:
+        _reject_linked_path(requested, reject_links_under)
+        target = os.path.abspath(requested)
+    else:
+        target = os.path.realpath(requested)
     folder = os.path.dirname(target)
     # Keep compound formats such as ``.nii.gz`` recognizable by the backend.
     temp_suffix = suffix if suffix is not None else (os.path.basename(target) or ".tmp")
@@ -211,7 +219,114 @@ def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, su
         with open(temporary, "r+b") as handle:
             handle.flush()
             os.fsync(handle.fileno())
+        if reject_links_under is not None:
+            _reject_linked_path(requested, reject_links_under)
         os.replace(temporary, target)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+    return requested
+
+
+def _reject_linked_path(path: str | os.PathLike, root: str | os.PathLike) -> None:
+    """Reject links/reparse points in an output path; reject the output root too.
+
+    出力ルート自身を含め、既存の各パス要素を ``lstat`` で検査する。Missing
+    elements are allowed because the caller may create ordinary directories, but
+    a symbolic link or Windows reparse point is never followed.
+    """
+    requested = os.path.abspath(os.fspath(path))
+    output_root = os.path.abspath(os.fspath(root))
+    try:
+        inside = os.path.commonpath([os.path.normcase(output_root), os.path.normcase(requested)]) == os.path.normcase(output_root)
+    except ValueError:
+        inside = False
+    if not inside:
+        raise ValueError("output path is outside the output folder: %s" % requested)
+
+    current = requested
+    root_key = os.path.normcase(output_root)
+    while True:
+        try:
+            stat = os.lstat(current)
+        except FileNotFoundError:
+            stat = None
+        except OSError as exc:
+            raise OSError("could not inspect output path: %s" % current) from exc
+        if stat is not None and (os.path.islink(current)
+                                 or bool(getattr(stat, "st_file_attributes", 0) & 0x400)):
+            raise ValueError("refusing to write through a symbolic link or reparse point: %s" % current)
+        # Stop at the textual output root even when it does not exist yet.  Its
+        # ancestors are user-selected infrastructure (for example OneDrive or
+        # /var); links below the root remain rejected on the way down.
+        if os.path.normcase(current) == root_key:
+            return
+        parent = os.path.dirname(current)
+        if parent == current:
+            return
+        current = parent
+
+
+def _atomic_create(path: str | os.PathLike, writer: Callable[[str], object], *, suffix: str | None = None):
+    """Create a new file without ever overwriting an existing path.
+
+    The writer fills a same-directory temporary file, which is flushed and fsynced
+    before an atomic hard-link commit.  If the filesystem does not support hard
+    links, an ``O_EXCL`` destination is created and filled without overwriting a
+    competing file.  Any failure removes the temporary file and, when this helper
+    created the destination, removes that incomplete destination as well.  A power
+    loss during the fallback copy can still leave a partial file on filesystems
+    without atomic hard-link creation.
+
+    新規作成専用の原子的な書込み。宛先が存在する場合も競合した場合も上書きせず、
+    書込み・同期の失敗では一時ファイルだけを削除する。
+    """
+    requested = os.fspath(path)
+    target = os.path.abspath(requested)
+    folder = os.path.dirname(target)
+    if os.path.lexists(target):
+        raise FileExistsError(17, "file already exists", target)
+    temp_suffix = suffix if suffix is not None else (os.path.basename(target) or ".tmp")
+    fd, temporary = tempfile.mkstemp(prefix=".fullseye-create-", suffix=temp_suffix, dir=folder)
+    os.close(fd)
+    try:
+        writer(temporary)
+        with open(temporary, "r+b") as handle:
+            handle.flush()
+            os.fsync(handle.fileno())
+        # A hard-link is an atomic create-only commit: it fails if target appeared.
+        try:
+            os.link(temporary, target)
+        except FileExistsError:
+            raise
+        except OSError:
+            # FAT/exFAT and some network filesystems do not implement hard links.
+            # O_EXCL retains the no-overwrite race protection for their fallback.
+            flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0)
+            destination_fd = os.open(target, flags, 0o666)
+            destination_created = True
+            try:
+                with open(temporary, "rb") as source, os.fdopen(destination_fd, "wb") as destination:
+                    destination_fd = None
+                    shutil.copyfileobj(source, destination)
+                    destination.flush()
+                    os.fsync(destination.fileno())
+            except BaseException:
+                if destination_fd is not None:
+                    try:
+                        os.close(destination_fd)
+                    except OSError:
+                        pass
+                if destination_created:
+                    try:
+                        os.unlink(target)
+                    except OSError:
+                        pass
+                raise
+        os.unlink(temporary)
     except BaseException:
         try:
             os.unlink(temporary)
@@ -311,7 +426,9 @@ def atomic_write_pair(path_a: str | os.PathLike, path_b: str | os.PathLike,
 
 def write_json_atomic(path: str, d: dict) -> None:
     """*d* を JSON で原子的に書く(同じ場所の一時ファイル → ``os.replace``)。"""
-    body = json.dumps(to_jsonable(d), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    body = escape_json_surrogates(
+        json.dumps(to_jsonable(d), indent=2, ensure_ascii=False, allow_nan=False)
+    ) + "\n"
 
     def _write(tmp):
         with open(tmp, "w", encoding="utf-8", newline="\n") as fh:

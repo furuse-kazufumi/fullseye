@@ -27,6 +27,8 @@ import re
 import studio_settings
 import shutil
 from collections import namedtuple
+from defs_io import _atomic_create
+from json_safety import _loads_limited
 
 # --------------------------------------------------------------------------- 語の表(正本)
 #: 種類 id -> (標準のサブフォルダ, 画面の語 = tr() に通す英語)。メニュー・パレット・パネルの題・絞り込みは全部ここから引く。
@@ -51,8 +53,10 @@ DEFAULT_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp",
                       ".pfm", ".gif", ".jp2")
 #: 木に出さないフォルダ(名前が . で始まるもの = .git / .venv など、と __pycache__)
 HIDDEN_DIR_NAMES = ("__pycache__",)
-#: 種類の判定のために読む先頭のバイト数(これより大きなファイルは全部は読まない)
+#: 小さい JSON の全量判定と、大きい JSON の bounded read のチャンク幅・境界。
 HEAD_BYTES = 64 * 1024
+#: 大きな JSON の構文を確認するために読む上限。超過した JSON は未確定として扱う。
+JSON_CLASSIFICATION_MAX_BYTES = 4_000_000
 #: 読み取り専用で見せる定義ファイルの最大バイト数
 VIEW_MAX_BYTES = 1024 * 1024
 
@@ -104,76 +108,38 @@ def _json_kind(d):
     return "params"
 
 
-def _large_json_kind(head):
-    """Return a kind only for a marker proved to be a top-level JSON key.
+def _classification_json(text):
+    """Read classification JSON through the shared depth-limited boundary.
 
-    大きな JSON は先頭だけ読む / Large JSON is head-only: track JSON string and
-    nesting depth so a nested ``metadata.fullseye_kind`` cannot masquerade as the
-    document envelope.  An incomplete or malformed prefix remains ``params``.
+    分類用 JSON は深すぎる入力や壊れた入力を一覧処理へ漏らさず、未確定として扱う。
     """
-    size = len(head)
-    depth = 0
-    i = 0
-    while i < size:
-        byte = head[i]
-        if byte == 0x22:  # JSON string
-            start = i
-            i += 1
-            while i < size:
-                if head[i] == 0x5c:  # escaped byte
-                    i += 2
-                elif head[i] == 0x22:
-                    i += 1
-                    break
-                else:
-                    i += 1
-            token = head[start:i]
-            if depth == 1:
-                j = i
-                while j < size and head[j] in b" \t\r\n":
-                    j += 1
-                if j < size and head[j] == 0x3a:  # this string is an object key
-                    try:
-                        key = json.loads(token.decode("utf-8"))
-                    except (UnicodeDecodeError, ValueError):
-                        key = None
-                    if key == "fullseye_pipeline":
-                        return "pipeline"
-                    if key == "fullseye_kind":
-                        j += 1
-                        while j < size and head[j] in b" \t\r\n":
-                            j += 1
-                        if j < size and head[j] == 0x22:
-                            value_start = j
-                            j += 1
-                            while j < size:
-                                if head[j] == 0x5c:
-                                    j += 2
-                                elif head[j] == 0x22:
-                                    j += 1
-                                    break
-                                else:
-                                    j += 1
-                            try:
-                                value = json.loads(head[value_start:j].decode("utf-8"))
-                            except (UnicodeDecodeError, ValueError):
-                                value = None
-                            return "pipeline" if value == "pipeline" else "params"
-            continue
-        if byte in (0x7b, 0x5b):  # { or [
-            depth += 1
-        elif byte in (0x7d, 0x5d):  # } or ]
-            depth = max(0, depth - 1)
-        i += 1
-    return "params"
+    try:
+        return _loads_limited(text, label="classification JSON")
+    except (ValueError, UnicodeDecodeError, MemoryError):
+        return None
+
+
+def _large_json_kind(body):
+    """Return the kind only after the complete bounded JSON body is readable.
+
+    大きな JSON も上限内なら全体を構文検査し、トップレベルの辞書を
+    :func:`_json_kind` と同じ規則で判定する。途中で見つけた印だけでは
+    決めないため、キー順の違いと壊れた JSON を pipeline と誤認しない。
+    """
+    try:
+        value = _classification_json(body.decode("utf-8-sig"))
+    except (UnicodeDecodeError, AttributeError, MemoryError):
+        return "params"
+    return _json_kind(value) if value is not None else "params"
 
 
 def classify_file(path, image_exts=DEFAULT_IMAGE_EXTS, head_bytes=HEAD_BYTES):
     """ファイルの種類: ``image`` / ``pipeline`` / ``python`` / ``params`` / ``other``。
 
-    拡張子で決められるものは中身を読まない。``.json`` だけ中身を見る: 先頭 *head_bytes* までを読み、全部が収まれば
-    ``json.loads``、収まらなければ先頭の ``fullseye_kind`` / ``fullseye_pipeline`` の語だけを探す(大きなファイルを
-    全部は読まない)。YAML / TOML / XML は読み込まず拡張子で ``params``。``.py`` は読まない(import も exec もしない)。"""
+    拡張子で決められるものは中身を読まない。``.json`` だけ中身を見る: 小さいものは全量、
+    大きいものも *JSON_CLASSIFICATION_MAX_BYTES* までを *head_bytes* 幅で全量読み、構文を検査する。
+    上限を超えるものや読めないものは保守的に ``params``。YAML / TOML / XML は読み込まず拡張子で
+    ``params``。``.py`` は読まない(import も exec もしない)。"""
     ext = os.path.splitext(str(path))[1].lower()
     if ext in tuple(image_exts):
         return "image"
@@ -183,15 +149,27 @@ def classify_file(path, image_exts=DEFAULT_IMAGE_EXTS, head_bytes=HEAD_BYTES):
         try:
             size = os.path.getsize(path)
             with open(path, "rb") as fh:
-                head = fh.read(head_bytes)
+                if size <= head_bytes:
+                    body = fh.read(size)
+                elif size > JSON_CLASSIFICATION_MAX_BYTES:
+                    return "params"
+                else:
+                    chunks = bytearray()
+                    while len(chunks) < size:
+                        chunk = fh.read(min(head_bytes, size - len(chunks)))
+                        if not chunk:
+                            return "params"
+                        chunks.extend(chunk)
+                    body = bytes(chunks)
         except OSError:
             return "params"
         if size <= head_bytes:
             try:
-                return _json_kind(json.loads(head.decode("utf-8-sig")))
-            except (ValueError, UnicodeDecodeError):
+                value = _classification_json(body.decode("utf-8-sig"))
+                return _json_kind(value) if value is not None else "params"
+            except (ValueError, UnicodeDecodeError, MemoryError):
                 return "params"
-        return _large_json_kind(head)
+        return _large_json_kind(body)
     if ext in PARAMS_EXTS:
         return "params"
     return "other"
@@ -296,7 +274,7 @@ def list_dir(path, kind_filter="all", query="", image_exts=DEFAULT_IMAGE_EXTS):
         if q and q not in name.casefold():
             continue
         out.append(Entry(name, full, False, link, kind))
-    out.sort(key=lambda e: (not e.is_dir, e.name.casefold()))
+    out.sort(key=lambda e: (not e.is_dir, e.name.casefold(), e.name, e.path))
     return out
 
 
@@ -653,7 +631,7 @@ def build_panel(parent, hooks):
             return
         try:
             s = _settings()
-            allx = json.loads(s.value(KEY_EXP, "{}") or "{}")
+            allx = _loads_limited(s.value(KEY_EXP, "{}") or "{}", label="project-panel settings JSON")
             allx[state_key(S["root"])] = sorted(S["expanded"])
             studio_settings.write_settings({KEY_EXP: json.dumps(allx), KEY_KIND: S["kind"]},
                                            settings=s, what="project-panel state")
@@ -681,7 +659,8 @@ def build_panel(parent, hooks):
             return False
         S["root"] = path
         try:
-            allx = json.loads(_settings().value(KEY_EXP, "{}") or "{}")
+            allx = _loads_limited(_settings().value(KEY_EXP, "{}") or "{}",
+                                  label="project-panel settings JSON")
             S["expanded"] = set(allx.get(state_key(path), []))
         except Exception:                                                   # noqa: BLE001
             S["expanded"] = set()
@@ -835,10 +814,15 @@ def build_panel(parent, hooks):
             if not name.lower().endswith(".json"):
                 name += ".json"
             dest = resolve_inside(S["root"], os.path.relpath(os.path.join(base, name), S["root"]))
-            if os.path.exists(dest):
+            if os.path.lexists(dest):
                 raise ValueError("%s already exists; nothing was overwritten" % name)
-            with open(dest, "x", encoding="utf-8") as fh:
-                fh.write(new_pipeline_text())
+            def write_pipeline(temporary):
+                with open(temporary, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(new_pipeline_text())
+            try:
+                _atomic_create(dest, write_pipeline, suffix=".json")
+            except FileExistsError:
+                raise ValueError("%s already exists; nothing was overwritten" % name) from None
         except (ValueError, OSError) as exc:
             H["warn"](tr("Could not create the pipeline"), str(exc)); return None
         reload()

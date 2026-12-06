@@ -24,6 +24,7 @@ Qt の側(``studio_editops_qt``)は、キーとマウスをここの関数へ渡
 from __future__ import annotations
 
 import json
+from json_safety import _loads_limited
 import os
 import unicodedata
 from typing import Callable, Iterable, NamedTuple, Sequence
@@ -798,7 +799,7 @@ def load_table(path: str | None = None) -> dict:
         return _CACHE[path]
     try:
         with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
+            data = _loads_limited(fh.read(), label="Studio translation JSON")
     except (OSError, ValueError) as exc:
         raise ValueError("対訳の表を読めません: %s (%s)" % (os.path.basename(path), exc)) from exc
     strings = data.get("strings") if isinstance(data, dict) else None

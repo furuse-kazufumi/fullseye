@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field, replace
 from functools import partial
 import json
+from json_safety import _loads_limited
 
 
 PANELS = {
@@ -115,7 +116,7 @@ def _to_json(state):
 
 def _from_json(value):
     try:
-        data = json.loads(value)
+        data = _loads_limited(value, label="layout JSON")
     except (TypeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid layout JSON") from exc
     if not isinstance(data, dict):

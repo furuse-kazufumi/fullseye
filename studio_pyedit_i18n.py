@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 from typing import Callable
+from json_safety import _loads_limited
 
 #: 対訳を持つ言語(en は原文なので表には持たない)。
 LANGS = ("en", "ja", "zh", "tw", "ko", "de")
@@ -28,7 +29,7 @@ def load_table(path: str | None = None) -> dict:
         return _CACHE[path]
     try:
         with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
+            data = _loads_limited(fh.read(), label="Python editor translation JSON")
     except (OSError, ValueError) as exc:
         raise ValueError("対訳の表を読めません: %s (%s)" % (path, exc)) from exc
     strings = data.get("strings") if isinstance(data, dict) else None
