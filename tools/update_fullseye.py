@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import os
 import shutil
 import subprocess
 import sys
@@ -79,6 +80,8 @@ def update_rag_skill(check: bool) -> str:
     上書き前にタイムスタンプ付きバックアップを残すので手編集も失われない。"""
     target = rag.default_target()
     dest = target / rag.SKILL_NAME
+    if rag._is_install_link(dest):
+        return "RAG skill update skipped: destination is a link to %s; remove the link or choose a different target" % os.path.realpath(dest)
     if not dest.is_dir():
         return "RAG skill not installed — skipped (to install: tools/setup_claude_rag.py)"
     if check:
@@ -90,7 +93,10 @@ def update_rag_skill(check: bool) -> str:
         backup = target / f"{rag.SKILL_NAME}.bak-{stamp}-{n}"
         n += 1
     shutil.copytree(dest, backup)
-    rag.install(target, backup=False)        # 退避済み — install 側の二重バックアップを抑止
+    try:
+        rag.install(target, backup=False)    # 退避済み — install 側の二重バックアップを抑止
+    except Exception as exc:                 # noqa: BLE001 — update must report its backup
+        return "RAG skill update failed: %s (previous version backed up: %s)" % (exc, backup)
     return f"RAG skill updated (previous version backed up: {backup})"
 
 

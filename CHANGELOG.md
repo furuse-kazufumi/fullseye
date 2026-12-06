@@ -79,6 +79,10 @@ Studio の不具合の直しの版です。
 - helpstore の書庫展開が失敗したとき、一時フォルダを必ず削除してから例外を返すようにしました。
 - MCP の sort 別名検索と英語問い合わせの `die` 言語判定を修正し、配布用の op 索引・検索データの型名も同じ別名表で正規化しました。
 - MCP の実行可能 op 限定検索で候補が空になったとき、成功や計画への遷移を返さないようにしました。
+## 1.2.4 — (未定)
+
+- RAG の直接 CLI は編集済み skill を skills 外へ退避し、install は link を辿らず部分導入を残しません。既存 skill の更新に失敗したときは退避先と再実行方法を示します。
+- 報告を原子的に保存し、golden の非有限 knob、XLSX の NumPy 数と scalar/feature の NaN・inf、監査ログの行境界を fail-closed に扱います。`required_inputs` の整数検査、動画 fps の非有限値検査、`accel_bridge` の NumPy 整数 genome 対応も含みます。
 
 ## 1.2.2 — 2026-12-05
 

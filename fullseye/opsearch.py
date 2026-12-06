@@ -526,8 +526,19 @@ def choose_op(family: str, constraints: dict | None = None) -> dict:
 
 def required_inputs(goal_sort: str, max_depth: int = 4, k: int = 10) -> dict:
     """Search the transposed typed hypergraph (AND inputs, OR producing edges)."""
-    if max_depth < 0 or k < 1:
-        raise ValueError("max_depth must be >= 0 and k must be > 0")
+    def integer_knob(name, value, minimum):
+        if isinstance(value, bool):
+            raise ValueError("%s must be a finite integer >= %d" % (name, minimum))
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("%s must be a finite integer >= %d" % (name, minimum)) from None
+        if not math.isfinite(number) or number < minimum or not number.is_integer():
+            raise ValueError("%s must be a finite integer >= %d" % (name, minimum))
+        return int(number)
+
+    max_depth = integer_knob("max_depth", max_depth, 0)
+    k = integer_knob("k", k, 1)
     g = _graph(); goal_sort = _sort(goal_sort)
     sorts = {n["sort"] for n in g["nodes"]}
     if goal_sort not in sorts:

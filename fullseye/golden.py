@@ -34,6 +34,34 @@ GOLDEN_KEYS = ("shift_row", "shift_col", "align_ok", "ssim", "psnr", "max_diff",
                "defect_area", "defect_count", "defect_area_max", "valid_fraction")
 
 
+def _finite_knob(name, value, *, minimum: float):
+    """数値 knob を有限値・下限つき float にする / reject NaN and infinity."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("golden: %s must be a finite number >= %s (got %r)" %
+                         (name, minimum, value)) from None
+    if not np.isfinite(number) or number < minimum:
+        raise ValueError("golden: %s must be a finite number >= %s (got %r)" %
+                         (name, minimum, value))
+    return number
+
+
+def _max_shift_knob(value):
+    """Normalize ``max_shift``; positive infinity means no alignment limit."""
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("golden: max_shift must be None, +inf, or a finite number >= 0 (got %r)" % value) from None
+    if np.isposinf(number):
+        return None
+    if not np.isfinite(number) or number < 0:
+        raise ValueError("golden: max_shift must be None, +inf, or a finite number >= 0 (got %r)" % value)
+    return number
+
+
 def _as_image(x, name: str) -> np.ndarray:
     a = np.asarray(x, dtype=np.float64)
     if a.ndim != 2:
@@ -68,7 +96,9 @@ def compare_to_golden(image, golden, *, align=True, max_shift=None, mask=None,
     ``align=True`` で位相相関の整数並進を合わせる(``max_shift`` px を超える推定は採用せず
     ``align_ok=False``)。``blur``>0 なら両画像をその σ でガウス平滑してから差分(ノイズと
     1 px の縁ずれを抑える)。``threshold`` を超えた差分画素を ``mask``・``valid`` 内で連結成分に
-    し、``min_area`` 未満の成分は落とす。``data_range`` は SSIM/PSNR の値域(``None`` なら
+    し、``min_area`` 未満の成分は落とす。``threshold``/``blur`` は有限かつ 0 以上、
+    ``min_area`` は有限かつ 1 以上、``max_shift`` は ``None``/``+inf`` または有限かつ
+    0 以上でなければ ``ValueError``。``data_range`` は SSIM/PSNR の値域(``None`` なら
     golden から推定、imgmetrics.data_range_of)。
 
     返り値::
@@ -90,8 +120,10 @@ def compare_to_golden(image, golden, *, align=True, max_shift=None, mask=None,
         m = m.astype(bool)
     else:
         m = np.ones(ref.shape, dtype=bool)
-    if threshold < 0 or min_area < 1 or blur < 0:
-        raise ValueError("golden: threshold >= 0, min_area >= 1, blur >= 0 required")
+    threshold = _finite_knob("threshold", threshold, minimum=0.0)
+    min_area = _finite_knob("min_area", min_area, minimum=1.0)
+    blur = _finite_knob("blur", blur, minimum=0.0)
+    max_shift = _max_shift_knob(max_shift)
 
     from filters_freq import phase_correlation_fft
     dr = dc = 0
@@ -152,8 +184,17 @@ def compare_to_golden(image, golden, *, align=True, max_shift=None, mask=None,
 def golden_measure(golden, **kw):
     """:func:`inspect_batch` の ``measure`` を作る: ``measure(image) -> measurements dict``。
     ``kw`` は :func:`compare_to_golden` にそのまま渡る(align / max_shift / mask / threshold /
-    min_area / blur / data_range)。golden は作った時点で検証する(壊れた基準で 1 ロット回さない)。"""
+    min_area / blur / data_range)。threshold/min_area/blur は有限値と契約範囲、max_shift は
+    None/+inf または有限の非負値を作成時点で検証する(壊れた基準で 1 ロット回さない)。"""
     ref = _as_image(golden, "golden")
+    if "threshold" in kw:
+        _finite_knob("threshold", kw["threshold"], minimum=0.0)
+    if "min_area" in kw:
+        _finite_knob("min_area", kw["min_area"], minimum=1.0)
+    if "blur" in kw:
+        _finite_knob("blur", kw["blur"], minimum=0.0)
+    if "max_shift" in kw:
+        _max_shift_knob(kw["max_shift"])
     if "mask" in kw and kw["mask"] is not None and np.asarray(kw["mask"]).shape != ref.shape:
         raise ValueError("golden_measure: mask must match golden shape %s" % (ref.shape,))
 

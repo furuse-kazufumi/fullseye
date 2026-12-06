@@ -17,7 +17,7 @@ fail-closed: どちらのモードでもコーパス実体が見つからなけ�
 使い方::
 
     fullseye-rag                # インストール(再実行=更新)
-    fullseye-rag --uninstall    # 削除
+    fullseye-rag --uninstall    # 退避してから削除
     fullseye-rag --target DIR   # テスト/別環境用
     fullseye-rag search "ノイズ除去"   # 意味で op を引く(ja/en/zh/tw/ko/de、fullseye.opsearch)
 """
@@ -57,6 +57,10 @@ _REPO_CORPORA = (
     ("worked examples", "examples"), ("3-D worked examples", "examples_3d"),
     ("exhibits", "docs/articles/exhibits"), ("literature", "docs/literature"),
 )
+
+
+class SkillLinkError(RuntimeError):
+    """RAG skill の置き先が symlink/junction なので導入を拒否した。"""
 
 
 def find_repo() -> Path | None:
@@ -157,28 +161,61 @@ def install(target_dir: Path, repo: Path | None = None, _auto_repo: bool = True,
     src_dir = _skill_source(repo)
     pinned = _pin_line(repo)
     dest = target_dir / SKILL_NAME
+    if _is_install_link(dest):
+        raise SkillLinkError(
+            "RAG skill destination is a link to %s; remove the link or choose a different "
+            "--target" % os.path.realpath(dest))
+    dest_was_absent = not os.path.lexists(dest)
     if backup:
         saved = _backup_existing(dest)
         if saved is not None:
             print("existing skill backed up to: %s" % saved)
-    dest.mkdir(parents=True, exist_ok=True)
-    for src in src_dir.rglob("*"):
-        rel = src.relative_to(src_dir)
-        if src.is_dir():
-            (dest / rel).mkdir(parents=True, exist_ok=True)
-            continue
-        if src.name == "SKILL.md":
-            text = src.read_text(encoding="utf-8")
-            text, n = _REPO_LINE.subn(pinned, text, count=1)
-            if n != 1:
-                raise SystemExit("SKILL.md has no 'FULLSEYE_REPO =' line to pin (template drift)")
-            (dest / rel).write_text(text, encoding="utf-8", newline="\n")
-        else:
-            shutil.copy2(src, dest / rel)
-    (dest / MARKER_NAME).write_text("installed by fullseye-rag; fullseye setup --uninstall may remove this folder\n",
-                                    encoding="utf-8")
-    (dest / MANIFEST_NAME).write_text(json.dumps(inventory(repo), ensure_ascii=False, indent=2) + "\n",
-                                       encoding="utf-8")
+    else:
+        saved = None
+    from defs_io import write_output
+
+    def _cleanup_new_destination() -> None:
+        if dest_was_absent:
+            try:
+                shutil.rmtree(dest)
+            except OSError:
+                pass
+
+    try:
+        dest.mkdir(parents=True, exist_ok=True)
+        for src in src_dir.rglob("*"):
+            rel = src.relative_to(src_dir)
+            if src.is_dir():
+                (dest / rel).mkdir(parents=True, exist_ok=True)
+                continue
+            target = dest / rel
+            if src.name == "SKILL.md":
+                text = src.read_text(encoding="utf-8")
+                text, n = _REPO_LINE.subn(pinned, text, count=1)
+                if n != 1:
+                    raise SystemExit("SKILL.md has no 'FULLSEYE_REPO =' line to pin (template drift)")
+                write_output(target, lambda temporary: Path(temporary).write_text(
+                    text, encoding="utf-8", newline="\n"))
+            else:
+                write_output(target, lambda temporary, source=src: shutil.copy2(source, temporary))
+        # The marker is deliberately last: its presence means the whole install completed.
+        write_output(dest / MANIFEST_NAME, lambda temporary: Path(temporary).write_text(
+            json.dumps(inventory(repo), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"))
+        write_output(dest / MARKER_NAME, lambda temporary: Path(temporary).write_text(
+            "installed by fullseye-rag; fullseye setup --uninstall may remove this folder\n",
+            encoding="utf-8"))
+    except Exception as exc:
+        _cleanup_new_destination()
+        if saved is not None:
+            print("RAG skill install failed after backing up the previous version to %s: %s; "
+                  "run fullseye-rag again to retry" % (saved, exc), file=sys.stderr)
+        raise
+    except SystemExit as exc:
+        _cleanup_new_destination()
+        if saved is not None:
+            print("RAG skill install failed after backing up the previous version to %s: %s; "
+                  "run fullseye-rag again to retry" % (saved, exc), file=sys.stderr)
+        raise
     return dest
 
 
@@ -195,6 +232,17 @@ def is_link(p: Path) -> bool:
         return False
 
 
+def _is_install_link(p: Path) -> bool:
+    """導入先自身の symlink/junction だけを検出する(祖先は辿ってよい)。"""
+    if p.is_symlink():
+        return True
+    try:
+        st = os.lstat(p)
+    except (OSError, AttributeError):
+        return False
+    return getattr(st, "st_reparse_tag", None) in (0xA0000003, 0xA000000C)
+
+
 def remove_link(p: Path) -> None:
     """リンク / ジャンクションそのものだけを外す(指す先の中身は消さない)。"""
     try:
@@ -209,7 +257,9 @@ def skill_edited(dest: Path) -> bool:
     **判定できないときは True(編集済み = 残す・確認に倒す)**。次のどれかなら True:
     同梱の原本が見つからない / SKILL.md が読めない・原本と違う / フォルダに、原本に無いファイルがある
     (利用者が足した my_notes.md など。``fullseye-rag`` が置く目印だけは除く)。
-    アンインストールは編集済みの skill を既定(``--yes`` を含む)で残す。リンク(ジャンクション)は外すだけなので False。"""
+    直接の ``fullseye-rag --uninstall`` は編集済みなら skills フォルダの外へ退避してから消す。
+    ``fullseye setup --uninstall`` は編集済みの skill を既定(``--yes`` を含む)で残す。
+    リンク(ジャンクション)は外すだけなので False。"""
     if is_link(dest):
         return False
     cur = dest / "SKILL.md"
@@ -240,6 +290,21 @@ def uninstall(target_dir: Path) -> bool:
     return False
 
 
+def _backup_for_cli_uninstall(dest: Path, target_dir: Path) -> Path:
+    """編集済み skill を skills フォルダの外へ、リンクを辿らず退避する。"""
+    import datetime
+    root = target_dir.parent / "fullseye-skill-backups"
+    root.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup = root / f"{SKILL_NAME}-{stamp}"
+    n = 1
+    while backup.exists():
+        backup = root / f"{SKILL_NAME}-{stamp}-{n}"
+        n += 1
+    shutil.copytree(dest, backup, symlinks=True)
+    return backup
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["search"]:
@@ -248,24 +313,44 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                  epilog='search: fullseye-rag search "<what you want to do>" [-k N] [--lang ja|en|zh|tw|ko|de|hi]')
     ap.add_argument("--uninstall", action="store_true",
-                    help="remove the installed skill")
+                    help="remove the installed skill (back up edited content outside the skills folder first)")
     ap.add_argument("--target", type=Path, default=None,
                     help="skill directory (default: ~/.claude/skills)")
     args = ap.parse_args(argv)
     target = args.target if args.target is not None else default_target()
     if args.uninstall:
-        removed = uninstall(target)
+        dest = target / SKILL_NAME
         try:
-            from fullseye import shortcuts as _sc
-            _sc.ledger_forget("claude_skill", target / SKILL_NAME)
-            _sc.ledger_gc()
-        except Exception:       # noqa: BLE001
-            pass
+            if is_link(dest):
+                removed = uninstall(target)
+            elif not dest.is_dir():
+                removed = False
+            elif skill_edited(dest):
+                backup_path = _backup_for_cli_uninstall(dest, target)
+                shutil.rmtree(dest)
+                print("edited skill backed up to: %s" % backup_path)
+                removed = True
+            else:
+                removed = uninstall(target)
+        except Exception as exc:       # noqa: BLE001 — failed backup must leave the skill and ledger intact
+            print("cannot uninstall %s: %s" % (dest, exc), file=sys.stderr)
+            return 1
+        if removed or not dest.exists():
+            try:
+                from fullseye import shortcuts as _sc
+                _sc.ledger_forget("claude_skill", dest)
+                _sc.ledger_gc()
+            except Exception:       # noqa: BLE001
+                pass
         print("removed: %s" % (target / SKILL_NAME) if removed
               else "not installed: %s" % (target / SKILL_NAME))
         return 0
     repo = find_repo()
-    dest = install(target, repo=repo, _auto_repo=False)
+    try:
+        dest = install(target, repo=repo, _auto_repo=False)
+    except SkillLinkError as exc:
+        print("fullseye-rag: %s" % exc, file=sys.stderr)
+        return 2
     print("installed Claude Code RAG skill: %s" % dest)
     try:        # 後で `fullseye setup --uninstall` が「作った物だけ」を消せるよう台帳に書く
         from fullseye import shortcuts as _sc
