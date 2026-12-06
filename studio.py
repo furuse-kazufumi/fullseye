@@ -21,7 +21,9 @@ import os
 import tempfile
 import re
 import sys
+import time
 import traceback
+import weakref
 
 import numpy as np
 
@@ -459,7 +461,15 @@ def _example_code_or_error(EX, key):
 
 # UI hooks, module-level so a headless test can stub the modal dialogs.
 def _default_error(parent, title, text):                      # pragma: no cover - GUI
+    """Report an error without blocking a headless/offscreen event loop.
+
+    画面の無い実行ではモーダル窓を出さず stderr に残す / In an offscreen
+    session, write the error to stderr instead of blocking on a modal dialog.
+    """
     from PySide6 import QtWidgets
+    if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        print("%s: %s" % (title, text), file=sys.stderr)
+        return
     QtWidgets.QMessageBox.critical(parent, title, text)
 
 
@@ -570,6 +580,11 @@ class _RunControllerState:
         self.history = []
         self.status_history = []
         self.request_stop = lambda: None
+        self.apply_generation = None
+        self.waiting_for_apply = False
+        self.sync_evaluation = False
+        self.quiescing = False
+        self.quiescing_generations = set()
 
     @property
     def running(self):
@@ -577,13 +592,36 @@ class _RunControllerState:
 
 
 def _run_snapshot(model, generation):
-    """Freeze one run's input and stage settings without retaining GUI objects."""
+    """Freeze one run's input/settings and its valid cached prefix.
+
+    有効なキャッシュ接頭辞は worker でも再利用する / A valid cached prefix is
+    reused by the worker so an async Run preserves the model's cache semantics.
+    """
     image = None if model.image is None else np.array(model.image, copy=True)
     if image is not None:
         image.flags.writeable = False
     stages = tuple((str(s[0]), float(s[1]), float(s[2]), bool(_is_bypassed(s)))
                    for s in model.stages)
+    cached_prefix = []
+    cached_prefix_len = 0
+    for i in range(len(stages)):
+        value = model.cached_result(i)
+        if value is None:
+            break
+        cached_prefix_len = i + 1
+        # The worker only needs the value at the end of the valid prefix.  Keep
+        # that value, not every intermediate stage output, in the frozen run.
+        # worker が使うのは有効接頭辞の末尾だけなので、中間配列は写さない。
+        cached_prefix = [np.array(value, copy=True) if isinstance(value, np.ndarray) else value]
+    # Keep a fully cached Run observable as a worker execution.  Partial-prefix
+    # reuse is the important cache case; an all-cached run still needs the normal
+    # worker lifecycle for gate/teardown callers and completion reporting.
+    # 全段キャッシュ済みでも worker の開始・完了経路は維持する。
+    if cached_prefix and cached_prefix_len == len(stages):
+        cached_prefix = []
+        cached_prefix_len = 0
     return {"generation": int(generation), "image": image, "stages": stages,
+            "cached_prefix": tuple(cached_prefix), "cached_prefix_len": cached_prefix_len,
             "image_version": model._img_ver, "input_ref": dict(model.input_ref or {}),
             "token": (model._img_ver, tuple(_stage_key(s) for s in model.stages))}
 
@@ -604,9 +642,11 @@ def _run_worker_class(QtCore):
             import time
             snap = self.snapshot
             gen, stages = snap["generation"], snap["stages"]
-            value = snap["image"]
+            cached_prefix = snap.get("cached_prefix", ())
+            start = int(snap.get("cached_prefix_len", len(cached_prefix)))
+            value = cached_prefix[-1] if cached_prefix else snap["image"]
             stopped = False
-            for i, (name, a, b, bypass) in enumerate(stages):
+            for i, (name, a, b, bypass) in enumerate(stages[start:], start=start):
                 if self.stop_event.is_set():
                     stopped = True
                     break
@@ -8303,6 +8343,29 @@ def build_window(model=None, start_mode="pipeline"):
     Image/Perception/Inspector column."""
     from PySide6 import QtWidgets, QtGui, QtCore
 
+    def _list_selection_key(widget, role=QtCore.Qt.UserRole):
+        """再構築前の選択行の安定したキーを返す。Return the selected item's stable key before *widget* is rebuilt, or None.
+
+        The key is deliberately data rather than a row number: filtering, sorting, and
+        localisation can all change a list's order while the user's choice remains the
+        same.  Restore by key after rebuilding and fall back only when that key is gone.
+        """
+        item = widget.currentItem()
+        return item.data(role) if item is not None else None
+
+    def _restore_list_selection(widget, key, role=QtCore.Qt.UserRole, fallback_first=True):
+        """再構築した QListWidget で *key* を戻し、無ければ先頭を選ぶ。
+        Restore *key* in a rebuilt QListWidget, or select its first row if absent."""
+        if key is not None:
+            for row in range(widget.count()):
+                item = widget.item(row)
+                if item is not None and item.data(role) == key:
+                    widget.setCurrentItem(item)
+                    return item
+        if fallback_first and widget.count():
+            widget.setCurrentRow(0)
+        return None
+
     def _tbtn(icon_name, tip, *, accent=False, menu=None, w=30):
         """A compact **icon-only** tool button (no text label — the tooltip and
         accessibleName carry the meaning). ``menu`` attaches a popup so rarely-used
@@ -8339,6 +8402,7 @@ def build_window(model=None, start_mode="pipeline"):
         ``close_guard`` is installed below; it returns False to veto the close."""
         close_guard = None
         quiesce = None     # 実行ワーカーの QThread を止めて待つ(閉じる前に必ず)
+        stop_children = None  # close が確定した時だけ、補助窓の子プロセスを止める
         _closing = False   # closeEvent が通った後は dock の可視変化を利用者操作として記録しない
         first_layout_pending = False   # 保存済みのレイアウトが無い初回: 最初に表示された後で画像欄:コード欄の比を整える
         apply_first_layout = None
@@ -8433,6 +8497,14 @@ def build_window(model=None, start_mode="pipeline"):
                     # process-aborting "Destroyed while thread is still running".
                     ev.ignore()
                     return
+            # close_guard と run-worker の待機を通った後だけ、補助窓の子プロセスを止める。
+            # Stop child processes only after the close has passed both veto gates.
+            stopper = self.stop_children
+            if stopper is not None:
+                try:
+                    stopper()
+                except Exception as e:                         # noqa: BLE001
+                    _log_soft_failure("could not stop child processes before close", e)
             # ★2026-11-12(P-01): 窓を閉じると Qt が dock を全部 hide し visibilityChanged(False) を撃つ。
             #   それを「利用者が閉じた」と記録していたので、**何も触らず終了→再起動**でパネルが消えた。
             #   以後の visibilityChanged は利用者の操作ではないので記録しない。
@@ -9174,6 +9246,7 @@ def build_window(model=None, start_mode="pipeline"):
         q = search.text().strip() if query is None else str(query)
         if query is not None and search.text() != q:
             search.blockSignals(True); search.setText(q); search.blockSignals(False)
+        keep = _list_selection_key(op_list)
         _clear_op_list_and_search_state()
         result = search_grouped(q, current_value=_search_current_value(), k=40,
                                 lang=_UI_LANG.get("code", "en"))
@@ -9220,6 +9293,7 @@ def build_window(model=None, start_mode="pipeline"):
         _target = _search_enter_target()          # M1: Enter で入る行を、押す前から選択状態で見せる
         if _target is not None:
             op_list.setCurrentItem(_target)      # 無ければ何も選ばない(Enter は入れずに理由を言う)
+        _restore_list_selection(op_list, keep, fallback_first=False)
         return result
     grouped_search = studio_panels.brand_wrap(          # the first search builds the index: the corner says so
         win._brand, grouped_search,
@@ -9276,8 +9350,7 @@ def build_window(model=None, start_mode="pipeline"):
             return
         # keep the highlighted op when it is still listed: the list refills whenever the
         # insertion point moves (e.g. right after Insert), and Run once / Insert act on it
-        _cur = op_list.currentItem()
-        keep = _cur.data(QtCore.Qt.UserRole) if _cur is not None else None
+        keep = _list_selection_key(op_list)
         _clear_op_list_and_search_state()
         fit_sort, fit_prev = _ops_upstream()
         entry_sort = _ops_entry_sort()
@@ -9340,8 +9413,7 @@ def build_window(model=None, start_mode="pipeline"):
                 it.setData(QtCore.Qt.UserRole + 5, _why)
                 it.setForeground(QtGui.QColor(MUTED))
             op_list.addItem(it)
-            if keep is not None and r["name"] == keep:
-                op_list.setCurrentItem(it)
+        _restore_list_selection(op_list, keep, fallback_first=False)
         _note = _ops_fit_note_text(fit_sort, fit_prev, len(ranked), in_category, entry_sort)
         ops_fit_note.setText(_note)
         # ★2026-11-12: 注記の行は一覧に譲り、全文はチェックボックスのツールチップに出す(件数・理由はそこで読める)
@@ -10000,18 +10072,30 @@ def build_window(model=None, start_mode="pipeline"):
                 old.raise_(); old.activateWindow()
                 return old
         except RuntimeError:
-            pass
+            old = None
+        if old is not None:
+            # A closed modeless dialog remains a child until explicitly deleted.  Remove
+            # only this dialog's localisation entries before scheduling its deletion.
+            _unlocalize(old)
+            try:
+                old.deleteLater()
+            except RuntimeError:                         # C++ side already disappeared
+                pass
+            if getattr(win, "_panel_search_dialog", None) is old:
+                win._panel_search_dialog = None
+            win._panel_search_refill = None
         dialog = QtWidgets.QDialog(win); dialog.setWindowTitle(tr("Find panel"))
         layout = QtWidgets.QVBoxLayout(dialog)
         query = QtWidgets.QLineEdit(); query.setPlaceholderText(tr("Type a panel name…"))
         found = QtWidgets.QListWidget(); layout.addWidget(query); layout.addWidget(found)
         def refill(text=""):
+            keep = _list_selection_key(found)
             found.clear()
             for panel in studio_panels.panel_order(win, studio_layout.find_panels(text)):   # D21: the bar's order
                 item = QtWidgets.QListWidgetItem(win._docks[panel].windowTitle())
                 item.setData(QtCore.Qt.UserRole, panel); found.addItem(item)
             if found.count():
-                found.setCurrentRow(0)                     # Enter in the box opens the first one
+                _restore_list_selection(found, keep)       # Enter in the box opens the first one
             else:
                 item = QtWidgets.QListWidgetItem(tr("No panel by that name"))
                 item.setFlags(QtCore.Qt.NoItemFlags); found.addItem(item)
@@ -10027,6 +10111,7 @@ def build_window(model=None, start_mode="pipeline"):
         query.textChanged.connect(refill); found.itemActivated.connect(reveal)
         query.returnPressed.connect(lambda: reveal(found.currentItem()))
         win._localize(dialog)
+        dialog._panel_search_refill = refill
         win._panel_search_refill = refill
         refill(); dialog.setWindowTitle(tr("Find panel")); dialog.resize(380, 300); query.setFocus(); dialog.show()
         win._panel_search_dialog = dialog
@@ -10083,10 +10168,61 @@ def build_window(model=None, start_mode="pipeline"):
     tb.addWidget(b_more)
 
     # ---- central graphics workspace: the primary image window ------------------ #
+    def _untrack_graphics_window(sub):
+        """Graphics 窓を追跡一覧から外し、current 状態を直す。
+        Remove a graphics subwindow from the live registry and heal current-window state."""
+        if sub is None:
+            return
+        win._graphics_windows[:] = [item for item in win._graphics_windows if item is not sub]
+        if getattr(win, "_current_gfx", None) is sub:
+            win._current_gfx = win._primary_gsub
+            try:
+                _update_current_indicator()
+            except (NameError, RuntimeError):
+                pass
+
+    def _forget_graphics_window(sub, view=None):
+        """閉じた Graphics 窓と画像 strip の台帳参照を忘れる。
+        Forget a closed graphics window and its image-strip ledger entry."""
+        _untrack_graphics_window(sub)
+        if view is not None:
+            studio_panels.forget_image_strip(win, view)
+
+    class _SecondaryGraphicsCloseFilter(QtCore.QObject):
+        """閉じるだけで隠す Qt でも QMdiSubWindow の通常 close を明示的に破棄する。
+        Make a normal QMdiSubWindow close explicit on Qt platforms that only hide it."""
+        def __init__(self, sub, view):
+            super().__init__(win)
+            self._sub_ref = weakref.ref(sub)
+            self._view = view
+
+        def eventFilter(self, obj, ev):
+            if obj is self._sub_ref() and ev.type() == QtCore.QEvent.Close:
+                _forget_graphics_window(obj, self._view)
+                obj.removeEventFilter(self)
+                self.deleteLater()
+                obj.deleteLater()
+            return False
+
+    def _track_graphics_window(sub, *, resident=False, view=None):
+        """Graphics 窓を登録し、close/destroy の対になった後始末を接続する。
+        Register a graphics subwindow with the matching close/destroy lifecycle."""
+        if not resident:
+            sub.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
+            view = view if view is not None else sub.widget()
+            close_filter = _SecondaryGraphicsCloseFilter(sub, view)
+            sub._fs_close_filter = close_filter
+            sub.installEventFilter(close_filter)
+            sub_ref = weakref.ref(sub)
+            sub.destroyed.connect(
+                lambda _obj=None, ref=sub_ref, image=view:
+                _forget_graphics_window(ref(), image))
+        win._graphics_windows.append(sub)
+
     gsub = mdi.addSubWindow(image_panel)
     gsub.setWindowTitle("Graphics 1")
     gsub.setObjectName("graphics_sub_1")
-    win._graphics_windows.append(gsub)
+    _track_graphics_window(gsub, resident=True)
 
     # The primary graphics sub-window is the HDevelop-style *resident* window: it
     # hosts the always-present image view AND the global Load/Demo/Save/Zoom
@@ -10150,7 +10286,7 @@ def build_window(model=None, start_mode="pipeline"):
         _loc = getattr(win, "_localize", None)    # (2026-11-15, D30) its tools speak the UI language and follow
         if _loc is not None and widget is None:   # a later switch (the window's language pass knows them)
             _loc(gv)
-        win._graphics_windows.append(sub)
+        _track_graphics_window(sub, view=gv)
         win._current_gfx = sub                     # a freshly opened window becomes current
         _update_current_indicator()
         win._flash and win._flash("opened %s" % sub.windowTitle())
@@ -10247,6 +10383,7 @@ def build_window(model=None, start_mode="pipeline"):
     win._reset_layout_asked = reset_layout_asked
     state = {"result": None, "raw": None, "view_raw": False, "reordering": False,
              "dirty": False, "code_dirty": False, "errors": [], "perception_error": None,
+             "run_once_available": False,
              "program_error": None, "structured_errors": [], "stage_lines": None,
              "renders": 0, "image_path": None, "input_sample": "__demo__" if _starts_on_demo else None,
              "pipe_path": None, "input_pending": None,
@@ -10737,7 +10874,22 @@ def build_window(model=None, start_mode="pipeline"):
     run_snapshots = {}
     run_completed = {}
     run_stop_events = {}
+    batch_dialog_fields = []
+    win._batch_dialog_fields_all = batch_dialog_fields
     RunWorker = _run_worker_class(QtCore)
+
+    def _set_batch_execute_enabled(enabled):
+        """Keep every open batch dialog honest about the shared worker state.
+
+        開いているすべてのバッチ窓を同じ busy 状態にする / Keep every open
+        batch dialog synchronized with the one shared Studio worker state.
+        """
+        for fields in list(batch_dialog_fields):
+            execute = fields.get("execute")
+            try:
+                execute.setEnabled(bool(enabled and fields.get("ready", False)))
+            except RuntimeError:
+                batch_dialog_fields.remove(fields)
 
     def _current_run_token():
         return (model._img_ver, tuple(_stage_key(s) for s in model.stages))
@@ -10792,7 +10944,9 @@ def build_window(model=None, start_mode="pipeline"):
         if exc is not None:
             name = snap["stages"][i][0] if snap and i < len(snap["stages"]) else None
             report_error("Run", exc, op_name=name, stage_index=i,
-                         inputs=[snap["image"]] if snap else None)
+                         inputs=[snap["image"]] if snap else None,
+                         show_modal=not (run_ctl.quiescing or gen in run_ctl.quiescing_generations))
+            run_ctl.quiescing_generations.discard(gen)
             return
         model._apply_worker_result(snap, i, value, ms)
         run_completed[gen] = i + 1
@@ -10802,7 +10956,25 @@ def build_window(model=None, start_mode="pipeline"):
         """Retire a worker on the GUI thread, never from QThread.finished's emitter."""
         run_ctl.threads.pop(gen, None)
         run_stop_events.pop(gen, None)
+        if run_ctl.apply_generation == gen:
+            run_ctl.apply_generation = None
+        _set_batch_execute_enabled(not run_ctl.running)
         update_actions()
+        # The worker has consumed the snapshot.  Retain only the small metadata
+        # needed for attribution.  A failed/stopped newest generation can leave
+        # an older result on screen, so that displayed generation is still UI-visible.
+        # worker 完了後は大きな配列を解放する。ただし最新世代が失敗・停止して
+        # 古い結果を表示している間は、その世代の帰属情報を残す。
+        snapshot = run_snapshots.get(gen)
+        if snapshot is not None:
+            snapshot["image"] = None
+            snapshot["cached_prefix"] = ()
+            snapshot["cached_prefix_len"] = 0
+        keep_generations = {run_ctl.latest_generation, model.displayed_generation}
+        for old_gen in tuple(run_snapshots):
+            if old_gen not in keep_generations:
+                run_snapshots.pop(old_gen, None)
+                run_completed.pop(old_gen, None)
 
     def _worker_done(gen, stopped):
         thread_worker = run_ctl.threads.get(gen)
@@ -10845,6 +11017,10 @@ def build_window(model=None, start_mode="pipeline"):
             else:
                 for widget in (run_banner, run_show, run_current):
                     widget.hide()
+        if not stopped:
+            # Also leave an explicit "not judged" status when a worker reports a
+            # stage failure after applying a valid prefix.
+            _flash_run_validity(judge=(done == n))
         _update_attribution()
 
     class _RunBridge(QtCore.QObject):
@@ -10932,7 +11108,7 @@ def build_window(model=None, start_mode="pipeline"):
         run_ctl.latest_generation = gen
         snap = _run_snapshot(model, gen)
         run_snapshots[gen] = snap
-        run_completed[gen] = 0
+        run_completed[gen] = int(snap.get("cached_prefix_len", len(snap.get("cached_prefix", ()))))
         stop_event = threading.Event(); run_stop_events[gen] = stop_event
         # The window must not own a running QThread: QObject parent teardown can
         # otherwise destroy it while a queued completion is still in flight.
@@ -10952,8 +11128,10 @@ def build_window(model=None, start_mode="pipeline"):
         thread.finished.connect(finish_bridge.finished, QtCore.Qt.QueuedConnection)
         thread.finished.connect(thread.deleteLater)
         run_ctl.threads[gen] = (thread, worker)
+        start = int(snap.get("cached_prefix_len", len(snap.get("cached_prefix", ()))))
+        next_name = snap["stages"][start][0] if start < len(snap["stages"]) else ""
         text = tr("Run in progress %d/%d stages: %s") % (
-            1, max(len(snap["stages"]), 1), snap["stages"][0][0] if snap["stages"] else "")
+            min(start + 1, max(len(snap["stages"]), 1)), max(len(snap["stages"]), 1), next_name)
         run_status.setText(text); run_ctl.status_history.append(text)
         run_progress.setRange(0, len(snap["stages"])); run_progress.setValue(0); run_progress.show()
         run_stop.setText(tr("Request stop")); run_stop.setEnabled(True); run_stop.show()
@@ -10963,19 +11141,73 @@ def build_window(model=None, start_mode="pipeline"):
         update_actions()
         return gen
 
-    def _start_run_if_idle():
-        """Start one GUI run, refusing a second one while a worker is active.
+    def _announce_busy():
+        message = tr("A program is running: stop it first (Ctrl+F2)")
+        run_status.setText(message)
+        run_ctl.status_history.append(message)
+        flash(message)
 
-        UI の開始入口は実行中の重複を断る / GUI entry points fail closed while a
-        worker is active; the lower-level helper remains available for generation tests.
+    def _apply_run_is_active():
+        gen = run_ctl.apply_generation
+        return gen is not None and gen in run_ctl.threads
+
+    def _wait_for_apply_run(timeout_ms=5000):
+        """Wait for an Apply-owned worker while delivering its GUI results.
+
+        Apply の worker だけを上限付きで待ち、signal の結果を GUI に取り込む。
+        Wait only for the bounded Apply worker and keep processing its queued result
+        signals; a user-owned worker is never waited through this path.
+        """
+        import time
+
+        if not _apply_run_is_active():
+            return True
+        timeout_ms = max(0, int(timeout_ms))
+        deadline = time.monotonic() + timeout_ms / 1000.0
+        run_ctl.waiting_for_apply = True
+        try:
+            while _apply_run_is_active():
+                QtWidgets.QApplication.processEvents()
+                if time.monotonic() >= deadline:
+                    return False
+                time.sleep(0.001)
+            return True
+        finally:
+            run_ctl.waiting_for_apply = False
+
+    def _run_gate(action=None, *, announce=True, wait_apply=False):
+        """Allow exactly one pipeline evaluation at a time.
+
+        実行入口はここを通る / Every Studio execution entry uses this gate.  A
+        busy window fails closed and explains the refusal; an idle window either
+        returns ``True`` for a synchronous read/evaluation or calls *action* for
+        the asynchronous worker path.
         """
         if run_ctl.running:
-            message = tr("A program is running: stop it first (Ctrl+F2)")
-            run_status.setText(message)
-            run_ctl.status_history.append(message)
-            flash(message)
-            return None
-        return start_run_async()
+            if wait_apply and _apply_run_is_active() and _wait_for_apply_run():
+                pass
+            else:
+                if announce:
+                    _announce_busy()
+                return False
+        if run_ctl.sync_evaluation or run_ctl.waiting_for_apply:
+            if announce:
+                _announce_busy()
+            return False
+        return True if action is None else action()
+
+    def _start_run_if_idle(*, apply=False):
+        """Start one GUI run through the single execution gate.
+
+        実行中の二重開始を拒否する / Refuse a second worker while one is active;
+        the lower-level helper remains available for generation tests.
+        """
+        gen = _run_gate(start_run_async)
+        if apply and gen is not None:
+            run_ctl.apply_generation = gen
+        return gen
+
+    win._run_gate = _run_gate
 
     def request_stop():
         gen = run_ctl.latest_generation
@@ -11008,10 +11240,16 @@ def build_window(model=None, start_mode="pipeline"):
         import time
 
         timeout_ms = max(0, int(timeout_ms))
+        # Teardown failures are recorded in state but must not open a modal while
+        # the caller is trying to stop/close the window.  Keep the flag set on a
+        # timeout so a late worker error is still non-blocking.
+        # 終了処理中の失敗は状態欄だけに残し、モーダルで後始末を止めない。
+        run_ctl.quiescing = True
         deadline = time.monotonic() + timeout_ms / 1000.0
         for event in list(run_stop_events.values()):
             event.set()
         pairs = list(run_ctl.threads.items())
+        run_ctl.quiescing_generations.update(gen for gen, _pair in pairs)
         for _gen, (thread, _worker) in pairs:
             thread.quit()
         timed_out = []
@@ -11044,7 +11282,10 @@ def build_window(model=None, start_mode="pipeline"):
             if bridge is not None:
                 bridge.retire()
         QtWidgets.QApplication.processEvents()
-        return not run_ctl.threads
+        ok = not run_ctl.threads
+        if ok:
+            run_ctl.quiescing = False
+        return ok
 
     win.quiesce = quiesce_run_workers
     run_ctl.quiesce = quiesce_run_workers
@@ -11107,13 +11348,6 @@ def build_window(model=None, start_mode="pipeline"):
             win._run_outcome = "stopped" if result.stopped else ("failed" if result.failed else "done")   # D99
             run_progress.hide(); run_stop.hide(); run_stop.setEnabled(False)
             win._last_batch_result = result
-            fields = getattr(win, "_batch_dialog_fields", {})
-            execute = fields.get("execute") if isinstance(fields, dict) else None
-            if execute is not None:
-                try:
-                    execute.setEnabled(True)
-                except RuntimeError:
-                    pass
             skipped = sum(status_name == "skipped" for status_name in result.statuses.values())
             successful = result.done
             text = tr("%d images: %d succeeded / %d failed / %d skipped, summary.csv") % (
@@ -11129,7 +11363,13 @@ def build_window(model=None, start_mode="pipeline"):
     batch_bridge = _BatchBridge(win)
 
     def start_batch_async(plan):
-        """Submit one fixed pipeline generation for all files in *plan*."""
+        """Submit one fixed pipeline generation for all files in *plan*.
+
+        実行中は二重投入を拒否する / Reject a second batch while any Studio
+        worker is active, including callers that bypass the dialog.
+        """
+        if not _run_gate():
+            return None
         import threading
         run_ctl.generation += 1
         gen = run_ctl.generation
@@ -11151,10 +11391,12 @@ def build_window(model=None, start_mode="pipeline"):
         run_ctl.threads[gen] = (thread, worker)
         win._batch_plan = plan
         win._batch_generation = gen
+        _set_batch_execute_enabled(False)
         run_status.setText(tr("Batch 0/%d") % len(plan.files))
         run_progress.setRange(0, len(plan.files)); run_progress.setValue(0); run_progress.show()
         run_stop.setText(tr("Request stop")); run_stop.setEnabled(True); run_stop.show()
         thread.start()
+        update_actions()
         return gen
 
     win._start_batch_async = start_batch_async
@@ -11200,8 +11442,11 @@ def build_window(model=None, start_mode="pipeline"):
             if worker_value is not None:
                 val = worker_value
                 state["shown_live"] = False           # worker が出した世代の結果を見せている
-            elif run_ctl.running and model.displayed_generation:
-                val = model.displayed_result
+            elif run_ctl.running:
+                # Editing/selection signals may still arrive while the worker is
+                # active.  Never compute a fresh prefix on the GUI thread beside it.
+                val = (model.displayed_result if model.displayed_generation
+                       else (state.get("raw") if state.get("raw") is not None else model.image))
             elif idx < 0 and state.get("view_raw"):
                 val = model.result_upto(-1)           # Reset -> the pre-pipeline raw image
                 state["shown_live"] = True
@@ -11339,7 +11584,7 @@ def build_window(model=None, start_mode="pipeline"):
         side through the same display mapping, and a one-line before -> after summary. Only runs
         while the panel is open; the values come from the stage cache (the stage is run once, as
         the main view needs it anyway)."""
-        if dock_cmp.isHidden():
+        if dock_cmp.isHidden() or not _run_gate(announce=False):
             return
         i = selected_index()
         if not (0 <= i < len(model.stages)):
@@ -11375,6 +11620,7 @@ def build_window(model=None, start_mode="pipeline"):
     win._strip = strip
     strip_timer = QtCore.QTimer(win)
     strip_timer.setSingleShot(True)
+    win._strip_timer = strip_timer
 
     def _strip_clear(msg):
         for _slot, _c, _a in strip_slots:
@@ -11383,11 +11629,11 @@ def build_window(model=None, start_mode="pipeline"):
         strip_msg.setText(msg)
         strip_msg.setVisible(bool(msg))
 
-    def update_knob_strip():
+    def update_knob_strip(*, announce=True):
         """Fill the strip for the selected stage and knob. Runs only while the strip is open; the stage runs
         once per candidate on the CACHED output of the stage before it (see PipelineModel.run_variants), and only
         small pixmaps are kept - never the arrays."""
-        if not strip_toggle.isChecked():
+        if not strip_toggle.isChecked() or not _run_gate(announce=announce):
             return
         i = selected_index()
         if not (0 <= i < len(model.stages)):
@@ -11493,7 +11739,9 @@ def build_window(model=None, start_mode="pipeline"):
     for _k, (_slot, _cell, _adopt) in enumerate(strip_slots):
         _cell.clicked.connect(lambda _=False, k=_k: _strip_choose(k))
         _adopt.clicked.connect(lambda _=False, k=_k: _strip_adopt(k))
-    strip_timer.timeout.connect(update_knob_strip)
+    # Timer-driven refreshes are not user refusals; never overwrite a live run
+    # status with a busy message.  手動の開閉・refresh は既定の案内を保つ。
+    strip_timer.timeout.connect(lambda: update_knob_strip(announce=False))
     strip["refresh"] = update_knob_strip
 
     def _strip_schedule():
@@ -11599,7 +11847,7 @@ def build_window(model=None, start_mode="pipeline"):
     def update_ab():
         """Redraw the A / B dock. Costs nothing while the dock is hidden."""
         _ab_timer_sync()
-        if dock_ab.isHidden():
+        if dock_ab.isHidden() or not _run_gate(announce=False):
             return
         _fill_ab_ref()
         pin = _ref_pin()
@@ -11899,14 +12147,21 @@ def build_window(model=None, start_mode="pipeline"):
         n = len(model.stages)
         has_sel = 0 <= i < n
         has_res = isinstance(state.get("result"), np.ndarray)
+        idle = not run_ctl.running
+        _set_batch_execute_enabled(idle)
         _enable(has_sel, act_remove, b_rm, act_bypass)
         _enable(has_sel and i > 0, act_up, b_up)
         _enable(has_sel and i < n - 1, act_down, b_dn)
         _enable(has_res, act_save_res, b_save, act_3d, b_3d)
         _enable(n > 0, act_export, b_export, act_save_pipe, b_savep, act_clear)
-        _enable(n > 0, act_step)
-        _enable(n > 0 and not run_ctl.running, act_runall, b_runall)
-        _enable(not run_ctl.running, run_current)
+        _enable(n > 0 and idle, act_step, b_step, act_reset, b_reset)
+        _enable(n > 0 and idle, act_runall, b_runall)
+        # Debugger shortcuts remain useful in Python mode and on an empty
+        # pipeline; the pipeline toolbar/menu still requires a selected stage.
+        # デバッガーの操作は Python モード・段 0 個でも有効にし、帯の操作は従来どおり段を要求する。
+        _enable(idle, act_dbg_run, act_dbg_step, act_dbg_reset)
+        _enable(idle and state.get("run_once_available", False), b_run_once)
+        _enable(idle, run_current, b_percep, c_run, c_cont, c_step, act_run_sel, act_batch)
 
     def sync_stage_ui():
         """Sync the knob sliders / stage description / action states to the current
@@ -12259,6 +12514,8 @@ def build_window(model=None, start_mode="pipeline"):
         """HDevelop single-step: apply the selected operator ONCE with the a, b from
         the operator panel to the loaded image, and show the result in a graphics
         window. The pipeline is NOT modified (a scratch preview)."""
+        if not _run_gate(wait_apply=True):
+            return
         cur = op_list.currentItem()
         if name is None:
             if cur is None or not cur.data(QtCore.Qt.UserRole):
@@ -12355,6 +12612,8 @@ def build_window(model=None, start_mode="pipeline"):
     win._select_var_row = _select_var_row
 
     def step_to(i):
+        if not _run_gate(wait_apply=True):
+            return
         if not (0 <= i < len(model.stages)):
             return
         if stage_list.count() != len(model.stages):          # self-heal a desynced UI list
@@ -12372,6 +12631,8 @@ def build_window(model=None, start_mode="pipeline"):
 
     def reset_to_raw():
         """Show the pre-pipeline (raw) image — the start of the step-through."""
+        if not _run_gate(wait_apply=True):
+            return
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # Python のモード: 止まっている Debug を終え、入力を見せる
             _pm.reset(); return
@@ -12757,9 +13018,16 @@ def build_window(model=None, start_mode="pipeline"):
             return studio_roundtrip.export_script(model, model._current_input_ref())
 
         def compare_now():
+            if not _run_gate():
+                return
             if model.image is None or not model.stages:
                 result.setText(tr("Load an input and add at least one stage first.")); return
             b_run.setEnabled(False); result.setText(tr("Running exported Python in isolation…"))
+            # Keep a queued Run-all from entering while this GUI-thread evaluation
+            # pumps events for the progress message.  processEvents can dispatch
+            # another shortcut before the comparison has taken its snapshot.
+            # 比較中の GUI 評価印で、待ち行列からの再入も「忙しい」にする。
+            run_ctl.sync_evaluation = True
             QtWidgets.QApplication.processEvents()
             try:
                 gui = {i: model.result_upto(i) for i in range(len(model.stages))}
@@ -12776,6 +13044,7 @@ def build_window(model=None, start_mode="pipeline"):
                 refresh_problems(model.cached_step_states())
                 flash(tr("Export verification: PASS") if report.ok else tr("Export verification: mismatch"))
             finally:
+                run_ctl.sync_evaluation = False
                 b_run.setEnabled(True)
 
         def first_mismatch():
@@ -12832,7 +13101,8 @@ def build_window(model=None, start_mode="pipeline"):
         fields = {"folder": folder, "patterns": patterns, "recursive": recursive,
                   "count": count, "output": output, "policy": policy,
                   "save_image": save_image, "save_csv": save_csv,
-                  "execute": execute, "preview": preview_buttons}
+                  "execute": execute, "preview": preview_buttons, "ready": False}
+        batch_dialog_fields.append(fields)
         win._batch_dialog_fields = fields
         win._batch_summary_label = summary
         win._batch_failures_button = failures
@@ -12847,10 +13117,13 @@ def build_window(model=None, start_mode="pipeline"):
                 current_files = studio_batch.list_inputs(
                     folder.text(), pattern_values(), recursive.isChecked())
             except ValueError as exc:
-                current_files = []; count.setText(tr("%d image(s) to process") % 0 + " · %s" % exc)
+                current_files = []; fields["ready"] = False
+                count.setText(tr("%d image(s) to process") % 0 + " · %s" % exc)
                 execute.setEnabled(False)
             else:
-                count.setText(tr("%d image(s) to process") % len(current_files)); execute.setEnabled(True)
+                fields["ready"] = True
+                count.setText(tr("%d image(s) to process") % len(current_files))
+                execute.setEnabled(not run_ctl.running)
                 if set_default or not output.text().strip():
                     output.setText(str(os.path.join(folder.text(), "results")))
             return current_files
@@ -12873,6 +13146,8 @@ def build_window(model=None, start_mode="pipeline"):
                 output.setText(selected)
 
         def run_preview(which):
+            if not _run_gate():
+                return
             try:
                 files = refresh_files()
                 selected = studio_batch.preview_pick(files, which)
@@ -12889,6 +13164,8 @@ def build_window(model=None, start_mode="pipeline"):
                 run_preview(selected)
 
         def execute_batch():
+            if not _run_gate():
+                return
             try:
                 plan = build_plan()
             except Exception as exc:
@@ -12975,6 +13252,8 @@ def build_window(model=None, start_mode="pipeline"):
         """HDevelop-style batch validation: run the current pipeline over a folder of
         holdout images (+ an optional aligned ground-truth folder) and report results —
         imgevolve's honest 'does it generalise to unseen images' gate, in the UI."""
+        if not _run_gate():
+            return
         if not model.stages:
             flash("build a pipeline first, then validate it on a holdout set"); return
         folder = QtWidgets.QFileDialog.getExistingDirectory(win, "Holdout image folder")
@@ -14474,11 +14753,12 @@ def build_window(model=None, start_mode="pipeline"):
 
     def on_op_selected(cur, _prev=None):
         if cur is None:
+            state["run_once_available"] = True
             op_param.setText(tr("select an operator to see its signature"))
             lbl_a.setText("a"); lbl_b.setText("b")
             op_row_a.set_spec(param_specs.GENERIC_FLOAT); op_row_b.set_spec(param_specs.GENERIC_FLOAT)
             op_a_spin.setEnabled(True); op_b_spin.setEnabled(True)
-            b_insert.setEnabled(True); b_help.setEnabled(False); b_run_once.setEnabled(True); return
+            b_insert.setEnabled(True); b_help.setEnabled(False); b_run_once.setEnabled(not run_ctl.running); return
         name = cur.data(QtCore.Qt.UserRole)
         row = _op_row(name)
         op_param.setText(op_panel_signature(row) if row else cur.text())
@@ -14491,6 +14771,7 @@ def build_window(model=None, start_mode="pipeline"):
             lbl_a.setText("a"); lbl_b.setText("b")
             op_row_a.set_spec(param_specs.GENERIC_FLOAT); op_row_b.set_spec(param_specs.GENERIC_FLOAT)
             op_a_spin.setEnabled(False); op_b_spin.setEnabled(False)
+            state["run_once_available"] = False
             b_insert.setEnabled(False); b_help.setEnabled(False); b_run_once.setEnabled(False)
             return
         curated = name in _ARG_ROLES
@@ -14512,7 +14793,8 @@ def build_window(model=None, start_mode="pipeline"):
         op_b_spin.setEnabled(not b_unused); op_row_b.typed.setEnabled(not b_unused)
         lbl_a.setToolTip(tr(a_role) if a_role else specs["a"].get("doc") or knob_role_text(name, "a", a_role))
         lbl_b.setToolTip(tr(b_role) if b_role else specs["b"].get("doc") or knob_role_text(name, "b", b_role))
-        b_insert.setEnabled(True); b_help.setEnabled(True); b_run_once.setEnabled(True)
+        state["run_once_available"] = True
+        b_insert.setEnabled(True); b_help.setEnabled(True); b_run_once.setEnabled(not run_ctl.running)
     op_list.currentItemChanged.connect(on_op_selected)
     def _toggle_search_group(item):
         group = item.data(QtCore.Qt.UserRole + 4)
@@ -14631,31 +14913,20 @@ def build_window(model=None, start_mode="pipeline"):
     # ONE handler each for Reset / Step / Run all — the pipeline-strip buttons, the Run
     # menu actions and the debugger F-keys below all share them (no duplicated lambdas)
     def _do_step():
+        if not _run_gate(wait_apply=True):
+            return
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # ★2026-11-13 Python のモード: F6 = 1 行実行
             _pm.step(); return
         step_to(min(selected_index() + 1, len(model.stages) - 1))
 
     def _do_run_all():
-        # ★実行キー(F5 / Ctrl+Return / Ctrl+R)は「いま書いてあるものを走らせる」(2026-09-19、GenSpark 第 8 報
-        # N13): Program に未適用の編集があるのに実行キーを押すと**古いパイプライン**が走り、画面は
-        # 「● unapplied edits」のまま何も変わらなかった(Xvfb + xdotool の実測、s8 → s9 が同一画面)。
-        # 先に Apply し、Apply が通らなければ(構文エラー等は Program の状態表示に出る)走らせない。
-        _forget_reported_failure()                          # 実行を始める: 前に知らせた失敗は「いまのエラー」でなくなる
-        _pm = getattr(win, "_pymode", None)
-        if _pm is not None and _pm.active:                  # ★2026-11-13 Python のモード: F5 = 実行 / 続行
-            _pm.run(); return
-        code_edit.clear_runtime_errors()                    # 全体の実行を始める: 前の Program の実行の文は残さない
-        prog = getattr(win, "_program", None)
-        if state.get("code_dirty") and prog:
-            prog["apply"]()
-            if state.get("code_dirty"):
-                return
-        if not model.stages:
-            _say_pipeline_is_empty()
-            return
-        step_to(len(model.stages) - 1)
-        _flash_run_validity()
+        """Run all through the asynchronous worker, including debugger F5.
+
+        F5 は GUI スレッドで計算しない / Debugger F5 must use the same worker as
+        the Run button, so this entry cannot overlap an active worker.
+        """
+        return _do_run_all_async()
 
     def _say_pipeline_is_empty():
         """L10(2026-11-13、初回起動の点検): 空のパイプラインで F5 を押しても何も起きず、何も言わなかった。"""
@@ -14663,8 +14934,7 @@ def build_window(model=None, start_mode="pipeline"):
                  "or select one and press +)"))
 
     def _do_run_all_async():
-        if run_ctl.running:
-            _start_run_if_idle()
+        if not _run_gate():
             return None
         _forget_reported_failure()
         _pm = getattr(win, "_pymode", None)
@@ -14673,29 +14943,42 @@ def build_window(model=None, start_mode="pipeline"):
         code_edit.clear_runtime_errors()                    # 全体の実行を始める: 前の Program の実行の文は残さない
         prog = getattr(win, "_program", None)
         if state.get("code_dirty") and prog:
-            prog["apply"]()
+            apply_gen = prog["apply"]()
             if state.get("code_dirty"):
                 return
+            # Apply owns the worker it just started; do not immediately re-enter
+            # the gate and report that worker as a user error.
+            if apply_gen is not None and _apply_run_is_active():
+                return apply_gen
         if not model.stages:
             _say_pipeline_is_empty()                    # L10
             return
         stage_list.setCurrentRow(len(model.stages) - 1)
         return _start_run_if_idle()
 
-    def _flash_run_validity():
+    def _flash_run_validity(*, judge=True):
         """Status bar after a run: 'ran' and 'valid' are two facts. Reports only; never fixes."""
         if not model.stages or model.image is None:
             return
-        try:
-            val = model.output()
-        except Exception:
-            return                                    # a stage raised: the Problems list says which
-        v, why = assess_validity(val)
         cache_line = "  \u00b7  " + cache_summary_text(model.cache_summary())   # idea 113/114: cache range
 
         def _say_run(msg):
             state["run_flash_text"] = msg          # 言語を切り替えた時、この文が出ていれば作り直す(B-5)
             flash(msg)
+
+        if not judge:
+            _say_run(tr("Run: done / Result: validity not judged") + cache_line)
+            return
+        try:
+            val = model.output()
+        except Exception:
+            # A worker may have reported a stage error after applying the valid
+            # prefix.  Keep the explicit completion judgement instead of leaving
+            # the status bar blank; Problems still carries the precise failure.
+            # worker が前半を適用して後半で失敗しても、状態欄を空にしない。
+            _say_run(tr("Run: done / Result: validity not judged") + cache_line)
+            return
+        v, why = assess_validity(val)
         if v is False:
             _say_run(tr("Run: done / Result: needs review (%s)") % "; ".join(why) + cache_line)
         elif v is None:
@@ -14902,6 +15185,8 @@ def build_window(model=None, start_mode="pipeline"):
     win._mark_unapplied = _mark_unapplied
 
     def apply_program():
+        if not _run_gate(wait_apply=True):
+            return
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # Python のモード: 文面が正本。適用は無い
             flash(tr("Python mode: the text is the source — press Run (F5)")); return
@@ -14952,7 +15237,7 @@ def build_window(model=None, start_mode="pipeline"):
         # uncached stage on the GUI thread.  Reuse the normal frozen-snapshot
         # worker so even a newly pasted 512-stage program keeps the window alive.
         # _worker_done renders the result and then reapplies dev_disp_text.
-        start_run_async()
+        apply_gen = _start_run_if_idle(apply=True)
         if len(state["errors"]) > n_err:      # a directive was rejected (bad set_system …)
             code_status.setText("applied %d stage(s)  ·  ✕ %s"
                                 % (len(stages), truncate(state["errors"][-1][1], 100)))
@@ -14964,8 +15249,11 @@ def build_window(model=None, start_mode="pipeline"):
                 msg = tr("⚠ knob outside 0..1, ran with the nearest limit: %s") % "  ·  ".join(clamped[:3])
                 code_status.setText("applied %d stage(s)  ·  %s" % (len(stages), msg))
                 flash(msg)
+        return apply_gen
 
     def run_program(stop_at_breakpoints=True):
+        if not _run_gate(wait_apply=True):
+            return
         code_edit.clear_runtime_errors()  # 新しい実行を始める: 前の実行の文は、走れずに戻る時(cannot run)も残さない
         try:
             v = model.result_upto(-1)     # the raw base image
@@ -15001,6 +15289,8 @@ def build_window(model=None, start_mode="pipeline"):
                                ("  · %d stage(s) over %d ms timeout" % (len(slow), tmo)) if slow else ""))
 
     def step_program():
+        if not _run_gate(wait_apply=True):
+            return
         if not model.stages:
             code_status.setText("no stages to step"); return
         done = _stages_done(code_edit._exec_line)        # stages at/before the cursor line
@@ -15032,6 +15322,8 @@ def build_window(model=None, start_mode="pipeline"):
         code_status.setText("stepped to line %d (stage %d)" % (ln, nxt))
 
     def continue_program():
+        if not _run_gate(wait_apply=True):
+            return
         # HDevelop F5 semantics (user spec 2026-08-30: pause / resume / restart-from-line
         # freedom): resume from the CURRENT execution line — not line 1 — to the next
         # breakpoint or the end. A gutter breakpoint is the "pause"; this is the "resume";
@@ -15075,6 +15367,8 @@ def build_window(model=None, start_mode="pipeline"):
 
     def run_from(line):
         # restart execution AT editor `line` (1-based): position the cursor before it, continue
+        if not _run_gate(wait_apply=True):
+            return
         code_edit.set_exec_line(max(0, int(line) - 1))
         continue_program()
 
@@ -15083,12 +15377,16 @@ def build_window(model=None, start_mode="pipeline"):
 
         その前の段の出力は段のキャッシュから取る(古ければそこだけ計算する)。選んだ行より後ろの段は計算しない。
         未適用の編集があれば、先に適用する(行と段の対応が変わるので)。"""
+        if not _run_gate(wait_apply=True):
+            return
         _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # Python のモード: 選んだ行を直前の実行の名前空間で
             _pm.run_selection(); return
         if state.get("code_dirty"):
-            apply_program()
+            apply_gen = apply_program()
             if state.get("code_dirty"):
+                return
+            if apply_gen is not None and not _wait_for_apply_run():
                 return
         cur = code_edit.textCursor()
         doc = code_edit.document()
@@ -15226,8 +15524,9 @@ def build_window(model=None, start_mode="pipeline"):
     _apply_raw = win._program["apply"]
 
     def _apply_and_check():
-        _apply_raw()
+        generation = _apply_raw()
         check_program_syntax()
+        return generation
     win._program["apply"] = _apply_and_check
     win._program["check"] = check_program_syntax
     _fb = code_edit.find_bar
@@ -15421,6 +15720,8 @@ def build_window(model=None, start_mode="pipeline"):
         ``target``: ``"current"`` = the active graphics window (dev_display),
         ``"new"`` = a fresh window, ``"main"`` = the resident primary view.
         Legacy booleans are accepted (``True`` → new window, ``False`` → main)."""
+        if not _run_gate():
+            return
         if target is True:
             target = "new"
         elif target is False:
@@ -15907,6 +16208,8 @@ def build_window(model=None, start_mode="pipeline"):
         # right-click "show me the contents" (user spec 2026-08-30): a self-contained
         # popup with the full inspection, percentiles and a value preview — no need to
         # hunt for the docked inspector panel.
+        if not _run_gate():
+            return
         it = var_list.currentItem()
         if it is None:
             return
@@ -17584,6 +17887,8 @@ def build_window(model=None, start_mode="pipeline"):
         """Run a two-frame perception mode. A failure now lands in the Problems
         panel and the Inspector as well — a 6-second status-bar flash was far too
         easy to miss, leaving the user with a stale image and no explanation."""
+        if not _run_gate():
+            return
         mode = percep_mode.currentText()
         try:
             rgb = pmodel.view(mode, model.image)
@@ -18300,11 +18605,11 @@ def build_window(model=None, start_mode="pipeline"):
                 return None
             title = sub.windowTitle()
             mdi.removeSubWindow(sub)                # reparents inner to no parent
-            if sub in win._graphics_windows:
-                win._graphics_windows.remove(sub)
+            _untrack_graphics_window(sub)
             sub.deleteLater()
             top = QtWidgets.QMainWindow(win)
             top.setWindowFlag(QtCore.Qt.Window, True)
+            top.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
             top.setWindowTitle((title or "Graphics") + " — detached")
             top.setStyleSheet(win.styleSheet())
             if os.path.exists(_ICON_PATH):
@@ -18312,6 +18617,9 @@ def build_window(model=None, start_mode="pipeline"):
             if inner is not None:
                 top.setCentralWidget(inner)
             top.resize(480, 400)
+            top_ref = weakref.ref(top)
+            top.destroyed.connect(
+                lambda _obj=None, ref=top_ref: _forget_detached_graphics(ref()))
             top.show()
             win._detached_graphics.append(top)
             win._flash and win._flash("detached %s from the workspace" % (title or "graphics"))
@@ -18320,6 +18628,12 @@ def build_window(model=None, start_mode="pipeline"):
             report_error("Detach graphics", e)
             return None
     win._detach_graphics = detach_graphics
+
+    def _forget_detached_graphics(top):
+        """detach 済み top-level 窓を通常の close/delete 後に一覧から外す。
+        Drop a detached top-level window after its normal close/delete path."""
+        if top is not None:
+            win._detached_graphics[:] = [item for item in win._detached_graphics if item is not top]
 
     def reattach_graphics(top=None):
         """Return a detached graphics window to the MDI workspace."""
@@ -18340,7 +18654,7 @@ def build_window(model=None, start_mode="pipeline"):
             sub._fs_handle = win._gfx_handle_seq        # a reattached window gets a fresh handle
             sub.setWindowTitle(title or ("Graphics %d" % sub._fs_handle))
             sub.resize(440, 360); sub.show()
-            win._graphics_windows.append(sub)
+            _track_graphics_window(sub, view=inner)
             win._flash and win._flash("reattached %s to the workspace" % (title or "graphics"))
             return sub
         except Exception as e:
@@ -18587,6 +18901,25 @@ def build_window(model=None, start_mode="pipeline"):
             except Exception:
                 pass
 
+    def _unlocalize(root):
+        """Forget one lazy window's localisation entries before it is deleted.
+
+        遅延生成した窓を削除する前に、その窓の部品だけを言語台帳から外す。
+        Dock/action entries owned by the main window are deliberately untouched.
+        """
+        try:
+            objects = set(root.findChildren(QtCore.QObject))
+            objects.add(root)
+        except Exception:
+            return
+        for table in (win._tt_en, win._label_en, win._label_shown):
+            for obj in list(table):
+                try:
+                    if obj in objects:
+                        table.pop(obj, None)
+                except RuntimeError:
+                    table.pop(obj, None)
+
     def localize(root):
         """Register a lazily-built dialog/window subtree for localisation and apply
         the current language to it immediately (English snapshot = first sight)."""
@@ -18611,7 +18944,7 @@ def build_window(model=None, start_mode="pipeline"):
             cat.setItemText(0, tr("all categories"))
             _pj = getattr(win, "_project", None)
             if _pj:                                          # 第 2 便: プロジェクトのパネル(絞り込みの選択肢・標準フォルダの表示名)
-                _pj["retranslate"](); _pj["reload"]()
+                _pj["retranslate"]()
             _fs_examples.setText(_fs_examples_text())        # 帯の「作例(492)」(数つきの文は表の行で引けない)
             _fs_fit_links()                                  # 文の長さが言語で変わる
             _update_region_table_button()                    # 「表で見る(N 個)」(数つきの文)
@@ -19361,6 +19694,41 @@ def build_window(model=None, start_mode="pipeline"):
                               palette_words=PALETTE_WORDS, model=model)
     _quiesce_runs = win.quiesce
 
+    def _stop_child_processes(timeout_ms=3000):
+        """Stop the Editor/Examples QProcesses during an accepted Studio close.
+
+        closeEvent calls this only after its close guard and run-worker quiesce have
+        succeeded.  Each process gets the remaining part of one bounded wait, so a
+        misbehaving child cannot veto or hang Studio shutdown.
+        Studio の終了が確定した時だけ、Editor/Examples の子プロセスを止める。
+        """
+        dialogs = tuple(getattr(win, name, None)
+                        for name in ("_pyedit_dlg", "_ex2d_dlg", "_ex3d_dlg"))
+        deadline = time.monotonic() + max(0, int(timeout_ms)) / 1000.0
+        for dialog in dialogs:
+            if dialog is None:
+                continue
+            try:
+                proc = getattr(dialog, "_proc", None)
+                if proc is None:
+                    continue
+                if proc.state() == QtCore.QProcess.ProcessState.Running:
+                    proc.kill()
+                    remaining = max(1, int((deadline - time.monotonic()) * 1000))
+                    proc.waitForFinished(remaining)
+            except RuntimeError:
+                # The dialog or process may already have been destroyed.
+                continue
+            except Exception as exc:                         # noqa: BLE001
+                _log_soft_failure("could not stop a Studio child process", exc)
+        for dialog in dialogs:
+            if dialog is None:
+                continue
+            try:
+                dialog.hide()
+            except RuntimeError:
+                pass
+
     def _quiesce_all(timeout_ms=5000):
         try:
             win._pymode.shutdown()
@@ -19368,6 +19736,7 @@ def build_window(model=None, start_mode="pipeline"):
             _log_soft_failure("could not stop the Python program before close", exc)
         return _quiesce_runs(timeout_ms)
     win.quiesce = _quiesce_all
+    win.stop_children = _stop_child_processes
     refresh_stage_list(); show_result()      # refresh_stage_list syncs the knob panel
     state["dirty"] = False                   # a freshly-built window has nothing to lose
     state["renders"] = 0

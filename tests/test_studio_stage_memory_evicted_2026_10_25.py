@@ -9,6 +9,7 @@ thumbnail stays current (made before the array is dropped). Everything reads the
 computes a stage, draws a new widget or bypasses apply_display.
 """
 import os
+import time
 
 import numpy as np
 import pytest
@@ -121,6 +122,20 @@ def _app():
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
+def _wait_run(win, timeout=10.0):
+    """Wait for the asynchronous worker before checking its final status text.
+
+    非同期 worker の終了後に最終状態欄を検査する。
+    """
+    app = _app()
+    deadline = time.monotonic() + timeout
+    while win._run_controller.running and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    app.processEvents()
+    assert not win._run_controller.running
+
+
 def test_rows_show_memory_and_evicted_text_and_status_shows_cache_line(monkeypatch):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
@@ -130,6 +145,7 @@ def test_rows_show_memory_and_evicted_text_and_status_shows_cache_line(monkeypat
         model.add_stage(n, 0.4, 0.5)
     model.set_cache_budget(2 * model.image.nbytes)
     win._do_run_all()
+    _wait_run(win)
     msg = win.statusBar().currentMessage()
     assert "cache " in msg and "/ 0.1 MB" in msg and "live 2/6" in msg and "evicted 4" in msg
     assert "validity not judged" in msg                          # the validity fact is still there

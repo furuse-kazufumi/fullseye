@@ -5,6 +5,21 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.4 — (未定)
+
+Studio は実行中の重複操作を拒否し、言語を切り替えてもプロジェクトツリーの選択を保ちます。
+Studio のバッチ実行を共有 busy guard で直列化し、raw と display の Both 保存を一括コミットします。
+Studio の Run・F5・Apply・Program・batch・検証入口を一つの busy gate に通し、実行中の重複を拒否します。
+Studio の Graphics 窓を通常の close で追跡一覧と Qt オブジェクトから解放し、検索中の op とパネルの選択を言語切替後も名前で復元します。
+Studio の終了時に Python Editor・2-D/3-D Examples の子プロセスを停止し、実行済みスクラッチと終了時の偽の例外を残さないようにしました。
+Find panel の閉じた窓と翻訳台帳を開き直し時に破棄し、反復操作で隠れた QDialog が蓄積しないようにしました。
+F5 は worker で実行し、完了後に実行結果の判定を表示するようにしました。
+Python モードでは段が無い状態でも F5 でプログラムを実行できるようにしました。
+Apply が始めた実行には「止めて」と表示せず、必要な入口は完了を待ってから続けるようにしました。
+実行中に始められた 2 本目の評価は、これまでどおり理由を表示して拒否します。
+Studio の実行スナップショットは有効キャッシュの末尾だけを保持し、完了した実行の大きな配列を蓄積しないようにしました。終了処理中の段の失敗は状態に記録し、モーダル窓で終了を妨げないようにしました。
+最新の実行が失敗・停止しても、画面に残る前の世代の結果を設定変更として正しく表示し、「その結果を見る」の導線を失わないようにしました。子プロセスの終了確認は PID をシグナル送信せずに調べ、Studio の終了試験はユーザープロファイルも一時フォルダへ隔離します。
+
 ## 1.2.3 — 2026-12-05
 
 - torch 未導入環境で SHOT / Spin Image の入力検査が optional backend の読み込みより先に動くよう修正した。

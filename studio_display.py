@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 import imgio
-from defs_io import atomic_write
+from defs_io import atomic_write, atomic_write_pair
 
 
 _MODES = {"auto_each", "shared", "manual"}
@@ -200,10 +200,23 @@ def save_outputs(img, rng, path_stem, what, *, display_rgb=None, overwrite=False
     if existing and not overwrite:
         raise ValueError("output already exists: %s" % existing[0])
     stem.parent.mkdir(parents=True, exist_ok=True)
-    if what in {"raw", "both"}:
+    if what == "both":
+        if display_rgb is None:
+            rgb, _ = to_display(img, rng)
+        else:
+            rgb = np.asarray(display_rgb)
+
+        atomic_write_pair(
+            paths[0], paths[1],
+            lambda raw_temporary, display_temporary: (
+                np.save(raw_temporary, np.asarray(img), allow_pickle=False),
+                imgio.save(display_temporary, rgb),
+            ),
+        )
+    elif what == "raw":
         atomic_write(paths[0], lambda temporary: np.save(temporary, np.asarray(img), allow_pickle=False),
                      suffix=".npy")
-    if what in {"display", "both"}:
+    else:
         display_path = paths[-1]
         if display_rgb is None:
             rgb, _ = to_display(img, rng)

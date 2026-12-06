@@ -1,6 +1,7 @@
 """Fullseye Studio: headless PipelineModel logic + an offscreen Qt smoke test."""
 import json
 import os
+import time
 
 import numpy as np
 import pytest
@@ -479,6 +480,7 @@ def test_dockable_layout_and_program_editor():
     prog = win._program
     prog["edit"].setPlainText("gaussian 0.4 0.5\nsobel_mag 0.5 0.5\n# a comment\notsu")
     prog["apply"]()
+    win.quiesce()                                  # Apply uses the shared worker gate before a direct Program run
     assert [s[0] for s in model.stages] == ["gaussian", "sobel_mag", "otsu"]
     _stages, errs = prog["parse"]("gaussian 0.4 0.5\nbogus_op 0.1")
     assert errs and "bogus_op" in errs[0]
@@ -532,6 +534,30 @@ def test_i18n_from_file_and_dedicated_help_dialog():
     assert "<h2" in studio.op_help_html("percentile", "en", {"in_sort": "image", "out_sort": "image"})
 
 
+def test_language_switch_preserves_filtered_operator_and_panel_selection():
+    """Language-driven list rebuilds restore stable names instead of selecting row zero."""
+    from PySide6 import QtCore, QtWidgets
+    app = _app()
+    win, _ = studio.build_window(studio.PipelineModel(studio.demo_image(48)))
+
+    win._search.setText("blur")
+    app.processEvents()
+    op_row = next(i for i in range(win._op_list.count())
+                  if win._op_list.item(i).data(QtCore.Qt.UserRole) == "median")
+    win._op_list.setCurrentRow(op_row)
+    win._find_panel_dialog()
+    panel_list = win._panel_search_dialog.findChild(QtWidgets.QListWidget)
+    panel_row = next(i for i in range(panel_list.count())
+                     if panel_list.item(i).data(QtCore.Qt.UserRole) == "operators")
+    panel_list.setCurrentRow(panel_row)
+
+    win._apply_language("ja")
+    app.processEvents()
+
+    assert win._op_list.currentItem().data(QtCore.Qt.UserRole) == "median"
+    assert panel_list.currentItem().data(QtCore.Qt.UserRole) == "operators"
+
+
 def test_clear_action_empties_pipeline():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
@@ -583,6 +609,7 @@ def test_reset_shows_raw_image():
     m.add_stage("invert")                                # a visibly different single stage
     win, model = studio.build_window(m)
     win._actions["run_all"].trigger()                    # show the final (inverted) result
+    _wait_studio_worker(win)
     win._actions["reset"].trigger()                      # Reset must show the RAW image
     assert win._state["view_raw"] is True
     assert np.allclose(win._state["raw"], model.result_upto(-1))   # the pre-pipeline image
@@ -727,6 +754,20 @@ def _app():
     pytest.importorskip("PySide6")
     from PySide6 import QtWidgets
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def _wait_studio_worker(win, timeout=10.0):
+    """Wait for the asynchronous Studio completion signal before reading UI state.
+
+    非同期 Studio worker の完了通知を受けてから UI の状態を読む。
+    """
+    app = _app()
+    deadline = time.monotonic() + timeout
+    while win._run_controller.running and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    app.processEvents()
+    assert not win._run_controller.running
 
 
 def _slider_handle_amber_px(enabled):
@@ -1469,6 +1510,25 @@ def test_primary_graphics_window_is_resident_and_uncloseable():
     # calling close() likewise leaves it open
     assert gsub.close() is False
     assert gsub in win._mdi.subWindowList()
+
+
+def test_secondary_graphics_close_releases_qt_objects_and_tracking():
+    """A normal close deletes each secondary subwindow, view, and strip-ledger entry."""
+    import shiboken6
+    _app()
+    win, _ = studio.build_window(studio.PipelineModel(studio.demo_image(48)))
+    closed = [win._new_graphics_window(title="close-%d" % i) for i in range(12)]
+    assert all(closed)
+    views = [sub.widget() for sub in closed]
+    for sub in closed:
+        sub.close()
+    _app().processEvents()
+
+    assert len(win._graphics_windows) == 1
+    assert all(not shiboken6.isValid(sub) for sub in closed)
+    assert all(not shiboken6.isValid(view) for view in views)
+    assert all(entry["shape"] not in views
+               for entry in win._panels["strips"])
 
 
 def test_update_actions_survives_a_deleted_control():

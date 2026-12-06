@@ -7,6 +7,7 @@ C: プロジェクト保存が入力画像の参照(path / sha256 / shape / dtyp
 import hashlib
 import json
 import os
+import time
 
 import numpy as np
 import pytest
@@ -37,6 +38,21 @@ def _counting(monkeypatch, names):
 def _app():
     from PySide6 import QtWidgets
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def _wait_run(win, timeout=10.0):
+    """Drain the asynchronous Studio worker before reading its final status.
+
+    非同期 worker の完了 signal と判定文を受け取るまで待つ / Wait for the
+    worker completion signal and final judgement without weakening assertions.
+    """
+    app = _app()
+    deadline = time.monotonic() + timeout
+    while win._run_controller.running and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    app.processEvents()
+    assert not win._run_controller.running
 
 
 def _model4():
@@ -281,29 +297,35 @@ def test_b5_problems_and_status_offscreen(monkeypatch):
     win, model = studio.build_window(studio.PipelineModel(studio.demo_image(48)))
     for n in _OPS4:
         model.add_stage(n, 0.4, 0.5)
-    model.step_states()                               # run first: the list rebuild never computes (slice 2)
-    win._refresh_stage_list()
-    probs = [win._problems_list.item(i).text() for i in range(win._problems_list.count())]
-    warn = [t for t in probs if t.startswith("⚠")]
-    assert len(warn) == 1 and "stage 3 (invert)" in warn[0] and "non-finite" in warn[0]
-    assert not any(t.startswith("✕") for t in probs)
-    tip = win._stage_list.item(2).toolTip()
-    assert "non-finite" in tip
-    assert "⚠" in win._stage_list.item(2).text()
-    assert "⚠" not in win._stage_list.item(0).text()
-    win._do_run_all()
-    msg = win.statusBar().currentMessage()
-    assert "needs review" not in msg and "validity not judged" in msg   # only the final output is judged
-    # run the NaN stage as the end of the pipeline
-    model.remove_stage(3)
-    win._refresh_stage_list()
-    win._do_run_all()
-    msg = win.statusBar().currentMessage()
-    assert "Result: needs review" in msg and "non-finite" in msg
-    monkeypatch.setitem(studio._UI_LANG, "code", "ja")
-    win._do_run_all()
-    assert "実行: 完了 / 結果: 要確認" in win.statusBar().currentMessage()
-    win.close()
+    try:
+        model.step_states()                               # run first: the list rebuild never computes (slice 2)
+        win._refresh_stage_list()
+        probs = [win._problems_list.item(i).text() for i in range(win._problems_list.count())]
+        warn = [t for t in probs if t.startswith("⚠")]
+        assert len(warn) == 1 and "stage 3 (invert)" in warn[0] and "non-finite" in warn[0]
+        assert not any(t.startswith("✕") for t in probs)
+        tip = win._stage_list.item(2).toolTip()
+        assert "non-finite" in tip
+        assert "⚠" in win._stage_list.item(2).text()
+        assert "⚠" not in win._stage_list.item(0).text()
+        win._do_run_all()
+        _wait_run(win)
+        msg = win.statusBar().currentMessage()
+        assert "needs review" not in msg and "validity not judged" in msg   # only the final output is judged
+        # run the NaN stage as the end of the pipeline
+        model.remove_stage(3)
+        win._refresh_stage_list()
+        win._do_run_all()
+        _wait_run(win)
+        msg = win.statusBar().currentMessage()
+        assert "Result: needs review" in msg and "non-finite" in msg
+        monkeypatch.setitem(studio._UI_LANG, "code", "ja")
+        win._do_run_all()
+        _wait_run(win)
+        assert "実行: 完了 / 結果: 要確認" in win.statusBar().currentMessage()
+    finally:
+        if win.isVisible():
+            win.close()
 
 
 def test_b6_clean_pipeline_has_no_warning_rows_and_says_not_judged():
@@ -311,19 +333,23 @@ def test_b6_clean_pipeline_has_no_warning_rows_and_says_not_judged():
     pytest.importorskip("PySide6")
     _app()
     win, model = studio.build_window(studio.PipelineModel(studio.demo_image(48)))
-    for n in ("gaussian", "sobel_amp"):
-        model.add_stage(n, 0.4, 0.5)
-    win._refresh_stage_list()
-    probs = [win._problems_list.item(i).text() for i in range(win._problems_list.count())]
-    assert probs == ["no problems"]
-    win._do_run_all()
-    msg = win.statusBar().currentMessage()
-    assert "validity not judged" in msg
-    assert "OK" not in msg
-    marks = [win._stage_list.item(i).text() for i in range(2)]
-    assert len(marks) == 2
-    assert all(("cache" in t or "calc" in t) for t in marks)
-    win.close()
+    try:
+        for n in ("gaussian", "sobel_amp"):
+            model.add_stage(n, 0.4, 0.5)
+        win._refresh_stage_list()
+        probs = [win._problems_list.item(i).text() for i in range(win._problems_list.count())]
+        assert probs == ["no problems"]
+        win._do_run_all()
+        _wait_run(win)
+        msg = win.statusBar().currentMessage()
+        assert "validity not judged" in msg
+        assert "OK" not in msg
+        marks = [win._stage_list.item(i).text() for i in range(2)]
+        assert len(marks) == 2
+        assert all(("cache" in t or "calc" in t) for t in marks)
+    finally:
+        if win.isVisible():
+            win.close()
 
 
 # ------------------------- C: input reference ---------------------------- #
