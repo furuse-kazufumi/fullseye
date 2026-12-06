@@ -5,7 +5,7 @@
 
 This repository records *why* things are the way they are in **comments in the source**. The ones marked `★` are the load-bearing ones — what was measured, what went wrong, why it is built this way. This page is collected from them mechanically; the source is the single copy of record, so the two cannot drift apart.
 
-**Translation status**: 661 of 2115. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
+**Translation status**: 661 of 2116. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
 
 
 ## `_archive_tarxz.py`
@@ -1834,6 +1834,7 @@ This repository records *why* things are the way they are in **comments in the s
 - **L527** _(ja)_ — ★2026-11-15(外部レビュー、Codex の疑い 1): 画素数(shape[:2])しか見ず、(1, 1, N) の配列は「1 画素」として 全部復号してから置き場の上限で断った(数でない dtype も全部読んでから断った)。見出しの dtype と全体の バイト(要素の数 × itemsize)を、復号する前に見る。
 - **L542** _(ja)_ — ★2026-10-11: 根の中の壊れた png・object 配列の npy は ValueError 等を HandleError に 写さず投げ、dispatch を抜けてサーバのループが死んでいた。読めない中身は理由つきで断る (-32602)。npy は pickle を決して許さない。
 - **L616** _(ja)_ — ★2026-11-22(独立レビュー): Windows で大文字小文字だけ違う名前を別の台帳行にし、 古い行を追い出す時に新しい行と同じ実体を消した。normcase した鍵で書き換えにする。
+- **L635** _(ja)_ — ★2026-12-07(PR #394 の CI、Linux): 大文字小文字だけ違う古い名前(A.html → a.html)は、 大文字小文字を区別するファイルシステムでは別の実体として残り、上限の外で溜まった。 新しい実体を書いた後に消すので、同じ実体(Windows)を消さないよう samefile で確かめる。
 
 ## `fullseye/mcp/opworker.py`
 
