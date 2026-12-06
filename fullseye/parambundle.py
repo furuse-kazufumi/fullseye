@@ -42,7 +42,7 @@ from typing import Any, Callable, NamedTuple
 
 import numpy as np
 
-from json_safety import MAX_JSON_DEPTH, _check_json_depth
+from json_safety import MAX_JSON_DEPTH, _loads_limited, escape_json_surrogates
 
 __all__ = [
     "ParamBundle", "ParamSection", "Quantity", "Origin", "ParamReport", "ReportEntry",
@@ -384,8 +384,8 @@ def _check_tree_depth(tree: Any, *, max_depth: int = MAX_JSON_DEPTH, label: str)
 
 def _parse_json(text: str) -> tuple[Mapping, None]:
     try:
-        _check_json_depth(text, max_depth=MAX_JSON_DEPTH, label="parameter JSON")
-        tree = json.loads(text, object_pairs_hook=_json_pairs, parse_constant=_reject_const)
+        tree = _loads_limited(text, max_depth=MAX_JSON_DEPTH, label="parameter JSON",
+                              object_pairs_hook=_json_pairs, parse_constant=_reject_const)
     except json.JSONDecodeError as e:
         raise ParamFileError("invalid JSON (comments and trailing commas are not accepted): %s" % e) from e
     except ValueError as e:
@@ -1640,7 +1640,9 @@ def save_params(bundle: ParamBundle, path: str | os.PathLike) -> str:
         raise ParamError("save_params writes JSON only (got %r); TOML / YAML are read-only here" % p)
     if not isinstance(bundle, ParamBundle):
         raise TypeError("save_params takes a ParamBundle")
-    text = json.dumps(bundle.to_dict(), allow_nan=False, ensure_ascii=False, indent=2) + "\n"
+    text = escape_json_surrogates(
+        json.dumps(bundle.to_dict(), allow_nan=False, ensure_ascii=False, indent=2)
+    ) + "\n"
     folder = os.path.dirname(os.path.abspath(p))
     if not os.path.isdir(folder):
         raise ParamError("folder does not exist: %s" % folder)

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import html
 import json
+from json_safety import _loads_limited
 import time
 from dataclasses import dataclass
 from typing import Callable, MutableMapping
@@ -26,6 +27,7 @@ from typing import Callable, MutableMapping
 import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
 
+import studio_pyedit_safe as safe
 import studio_pyedit_values as V
 import studio_settings
 from studio_pyedit_i18n import identity_tr
@@ -91,10 +93,7 @@ class _ValueDelegate(QtWidgets.QStyledItemDelegate):
     def setEditorData(self, editor, index):
         item = self._tree.itemFromIndex(index)
         node = item.data(0, QtCore.Qt.UserRole)
-        v = node.value
-        if isinstance(v, np.generic):
-            v = v.item()
-        editor.setText(repr(v))
+        editor.setText(self._tree.edit_text(node.value))
         editor.selectAll()
 
     def setModelData(self, editor, model, index):
@@ -322,11 +321,12 @@ class ValueTree(QtWidgets.QTreeWidget):
         v = node.value
         if V.is_image_like(v):
             acts["image"] = m.addAction(tr("Open as image"))
-        if isinstance(v, np.ndarray) and v.dtype.kind in "biuf" and v.ndim in (1, 2, 3) and v.size:
+        if safe.isinst(v, np.ndarray) and v.dtype.kind in "biuf" and v.ndim in (1, 2, 3) and v.size:
             acts["table"] = m.addAction(tr("View as table"))
             acts["hist"] = m.addAction(tr("View histogram"))
         acts["inspect"] = m.addAction(tr("Inspect in a window"))
-        attrs = [n for n in V.candidate_attributes(v)][:40] if not isinstance(v, (dict, list, tuple, np.ndarray, str, int, float, bool)) else []
+        attrs = [n for n in V.candidate_attributes(v)][:40] if not safe.isinst(
+            v, (dict, list, tuple, np.ndarray, str, int, float, bool)) else []
         sub = None
         if attrs:
             sub = m.addMenu(tr("Expand attribute (may run code)"))
@@ -368,12 +368,27 @@ class ValueTree(QtWidgets.QTreeWidget):
 
     def value_text(self, v) -> str:
         """「値をコピー」の文字列。配列は省略つきの形、他は ``repr``(時間の上限つき)。"""
-        if isinstance(v, np.ndarray):
+        if safe.isinst(v, np.ndarray):
             return np.array2string(v, threshold=2000, edgeitems=4, max_line_width=120)
         st, val = V.run_with_timeout(lambda: repr(v), 0.25)
-        if st == "ok" and isinstance(val, str):
+        if st == "ok" and safe.isinst(val, str):
             return val[:1_000_000]
         return V.summarize(v, self.limits, self._tr).text
+
+    def edit_text(self, v) -> str:
+        """Return parseable text for an editable value / 編集できる値を再入力できる文字列にする。
+
+        NumPy scalar ``repr`` changed to ``np.float64(…)``-style text in newer
+        NumPy versions, while :func:`studio_pyedit_values.parse_edit` expects
+        the scalar literal.  ``item`` is used only for a library NumPy scalar;
+        all other values retain the time-limited representation path.
+        """
+        if V.is_editable(v) and safe.isinst(v, np.generic):
+            try:
+                return repr(v.item())
+            except Exception:                                     # noqa: BLE001
+                pass
+        return self.value_text(v)
 
     def open_table(self, label, v) -> None:
         dlg = ArrayTableDialog(label, v, self._tr, self.window())
@@ -784,6 +799,7 @@ class WatchPanel(QtWidgets.QWidget):
         self.table.currentCellChanged.connect(lambda *_: self._update_preview())
         self._results: dict = {}
         self._jobs: dict = {}
+        self._again_pending: set[str] = set()
         self._auto_off: dict = {}
         self.async_eval = bool(async_eval)
         self._timer = QtCore.QTimer(self)
@@ -926,7 +942,7 @@ class WatchPanel(QtWidgets.QWidget):
                 self._set_pending_cell(it)
                 continue                                   # 前の評価がまだ走っている(重ねて始めない)
             self._set_pending_cell(it)
-            self._jobs[e] = self.evaluator.start(e)
+            self._start_job(e)
         self._building = False
         self._poll_jobs()
         if self._jobs:
@@ -945,14 +961,21 @@ class WatchPanel(QtWidgets.QWidget):
 
     def _poll_jobs(self) -> None:
         if not self._jobs:
-            self._timer.stop()
-            return
+            self._start_pending_jobs()
+            if not self._jobs:
+                if self._again_pending:
+                    self._timer.start()
+                else:
+                    self._timer.stop()
+                return
         self._building = True
+        completed = []
         for e, job in list(self._jobs.items()):
             res = job.poll()
             if res is None:
                 continue
             del self._jobs[e]
+            completed.append((e, res))
             self._results[e] = res
             if res.stuck:
                 self._auto_off[e] = res.error
@@ -961,10 +984,39 @@ class WatchPanel(QtWidgets.QWidget):
                 if it is not None:
                     self._apply_result(it, res)
         self._building = False
-        if not self._jobs:
+        for e, _res in completed:
+            if e in self._again_pending:
+                self._start_pending_jobs(e)
+        if not self._jobs and not self._again_pending:
             self._timer.stop()
             self._update_preview()
             self.refreshed.emit()
+        elif self._jobs:
+            self._timer.start()
+
+    def _start_job(self, expr: str) -> bool:
+        """Start *expr* only when its current job is no longer running."""
+        job = self._jobs.get(expr)
+        if job is not None and job.running:
+            return False
+        self._jobs[expr] = self.evaluator.start(expr)
+        return True
+
+    def _start_pending_jobs(self, only: str | None = None) -> None:
+        """Start queued re-evaluations after their previous jobs really finish."""
+        pending = [only] if only is not None else list(self._again_pending)
+        if V.stray_threads():
+            return
+        for expr in pending:
+            if expr not in self._again_pending:
+                continue
+            if expr not in self.watch.exprs:
+                self._again_pending.discard(expr)
+                continue
+            if self._start_job(expr):
+                self._again_pending.discard(expr)
+        if self._jobs:
+            self._timer.start()
 
     def wait_idle(self, timeout_s: float = 5.0) -> bool:
         """評価が全部終わるまでイベントを回して待つ(試験・スクリーンショット用)。終われば True。"""
@@ -984,14 +1036,19 @@ class WatchPanel(QtWidgets.QWidget):
             return
         e = self.watch.exprs[r]
         self._auto_off.pop(e, None)
-        self._jobs.pop(e, None)
+        job = self._jobs.get(e)
+        if self.async_eval and job is not None and job.running:
+            self._again_pending.add(e)
+        else:
+            self._again_pending.discard(e)
         it = self.table.item(r, 1)
         if it is not None:
             self._building = True
             self._set_pending_cell(it)
             self._building = False
         if self.async_eval:
-            self._jobs[e] = self.evaluator.start(e)
+            if e not in self._again_pending:
+                self._start_job(e)
             self._timer.start()
         else:
             self._refresh_sync()
@@ -1191,7 +1248,7 @@ class FloatingFrame(QtWidgets.QDialog):
     def restore(self, default_size: tuple = (420, 360)) -> None:
         raw = self._store.value("floating/" + self.key, None)
         try:
-            x, y, w, h = json.loads(raw) if raw else (None,) * 4
+            x, y, w, h = _loads_limited(raw, label="editor geometry JSON") if raw else (None,) * 4
         except (TypeError, ValueError):
             x = None
         if x is None:

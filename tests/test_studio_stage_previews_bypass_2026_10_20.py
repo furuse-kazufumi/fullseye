@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 import numpy as np
 import pytest
@@ -34,6 +35,20 @@ def _counting(monkeypatch, names):
 def _app():
     from PySide6 import QtWidgets
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def _wait_run(win, timeout=10.0):
+    """Wait for the asynchronous worker before checking stage call counts.
+
+    非同期 worker の終了後に段の呼び出し回数を検査する。
+    """
+    app = _app()
+    deadline = time.monotonic() + timeout
+    while win._run_controller.running and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    app.processEvents()
+    assert not win._run_controller.running
 
 
 def _model4():
@@ -470,6 +485,7 @@ def test_e1_refresh_stage_list_runs_no_op_and_says_what_is_missing(monkeypatch):
     assert len(rows) == 3
     assert all("not computed" in r and "未計算" not in r and " ms" not in r for r in rows)      # 2026-11-12 B-7
     win._do_run_all()                                          # the user runs
+    _wait_run(win)
     ran = dict(counts)
     assert all(ran[n] == 1 for n in _OPS4[:3])
     rows = [win._stage_list.item(i).text() for i in range(3)]
@@ -485,6 +501,7 @@ def test_e1_refresh_stage_list_runs_no_op_and_says_what_is_missing(monkeypatch):
     win._update_stage_icons()
     assert counts == ran
     win._do_run_all()                                          # running computes stages 2 and 3 only
+    _wait_run(win)
     assert counts["gaussian"] == ran["gaussian"]
     assert counts["sobel_amp"] == ran["sobel_amp"] + 1 and counts["invert"] == ran["invert"] + 1
     assert all(" ms" in win._stage_list.item(i).text() for i in range(3))

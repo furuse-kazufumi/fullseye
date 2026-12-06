@@ -62,7 +62,7 @@ NEEDS_PYTHON = {"": "Python 無しでは動きません", "en": "does not run wi
                 "tw": "沒有 Python 無法執行", "ko": "Python 없이는 동작하지 않습니다", "de": "ohne Python läuft es nicht"}
 #: 実測の版と日付(2026-11-30 の報告の値)。トップページの表と docs/C_API.md の両方に、この値で在る。
 FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.3", "old_release": "1.2.0", "bad_cmake": "3.31"}
+         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.4", "old_release": "1.2.0", "bad_cmake": "3.31"}
 #: 確かめていない環境と、確かめていない事を勧める言い回し。トップページの節には 1 つも書かない(一覧は C_API.md に在る)。
 NOT_ON_THE_TOP_PAGE = ("MSYS2", "MSVCRT", "ARM64", "Visual Studio 2019", "3.12", "3.21", "clang", "macOS", "--doctor",
                        "thread", "スレッド", "純 C", "pure C", "32 bit", "32-bit", "Win32")
@@ -108,9 +108,11 @@ VERSIONS_IN_THE_GUIDE = {"3.11", "3.11.9", "19.38.33145", "17.14", "14.38", "19.
                          "4.4.1", "1.2.0", "1.2.1", "0.3", "2.13.6", "2.4.6", "3.31.6", "3.31", "4.0", "3.12", "1.8"}
 
 
-REVIEWED = {"": "7eeb7cb185d6bbb9", "en": "4d08d605edcbd8a6", "zh": "6d7b4536f8ea10d1", "tw": "bd8d0a9b91778f22",
-            "ko": "adeae0a594a333d8", "de": "03c33299faa84fde"}
+REVIEWED = {"": "18c2b980b6730a3d", "en": "586501095380dca2", "zh": "6e4e5a1972dc3fd9", "tw": "2b948874cfdf246b",
+            "ko": "b62ec3e10c8b419a", "de": "0f5df3e692388eef"}  # 1.2.4: 版の数字 1.2.3→1.2.4 だけを読んで確かめた
 VERSIONS_IN_THE_GUIDE.add("1.2.3")
+VERSIONS_IN_THE_GUIDE.add("1.2.4")
+FIX_RELEASE = "1.2.3"
 
 def _name(lang: str) -> str:
     return "README.md" if not lang else "README.%s.md" % lang
@@ -408,7 +410,8 @@ def test_the_release_the_pages_call_current_is_still_the_one_in_pyproject():
     guide = (DOCS / "C_API.md").read_text(encoding="utf-8")
     assert "**%s からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。**" % FACTS["release"] in guide
     assert "**%s は、Windows では CMake 4 系で使う。**" % FACTS["old_release"] in guide
-    assert "直しは %s に入った" % FACTS["release"] in guide
+    # 直しが最初に公開された版は 1.2.3(1.2.2 は未公開)。版を上げても「入った版」は変わらないので、release とは別に持つ。
+    assert "直しは %s に入った" % FIX_RELEASE in guide
     assert "いまの PyPI の版" not in guide and "の次の版" not in guide, "1.2.0 の時の言い方が残っている"
     # 「1.2.1 から」「1.2.1 に入った」と書く版は、CHANGELOG で日付つきの節として閉じている(Unreleased のままの版を、
     # 出た版として書かない。2026-12-01 の独立レビューの指摘)

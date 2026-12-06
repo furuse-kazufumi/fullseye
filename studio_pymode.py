@@ -38,6 +38,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+from json_safety import _loads_limited
 import re
 import tempfile
 import threading
@@ -50,6 +51,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 import studio_program as sp
 import studio_settings
 import studio_program_i18n as spi
+import studio_pyedit_safe as safe
 from defs_io import atomic_write
 
 MODE_PYTHON = "python"
@@ -401,7 +403,8 @@ class RunJob:
         self.exc: BaseException | None = None
         self.started = time.perf_counter()
         self._fn = fn
-        self.thread = threading.Thread(target=self._body, name="studio-pymode-run", daemon=True)
+        self.thread = safe.register_thread(
+            threading.Thread(target=self._body, name="studio-pymode-run", daemon=True))
 
     def _body(self):
         try:
@@ -790,7 +793,7 @@ class PyModeController(QtCore.QObject):
                     prov.base.complete("import numpy as np\nnp.ar", 1, 5)
                 except Exception:                             # noqa: BLE001
                     pass
-        threading.Thread(target=body, name="studio-pymode-warmup", daemon=True).start()
+        safe.register_thread(threading.Thread(target=body, name="studio-pymode-warmup", daemon=True)).start()
 
     def _build_ui(self):
         tr = self.tr
@@ -2398,8 +2401,10 @@ class PyModeController(QtCore.QObject):
             if not self.session_trusted:
                 self._note_unconfirmed(text, origin, self.file)
         try:
-            self.breakpoints_py = set(int(x) for x in json.loads(str(self._get("breakpoints", "[]"))))
-            self.conditions = {int(k): str(v) for k, v in json.loads(str(self._get("conditions", "{}"))).items()}
+            self.breakpoints_py = set(int(x) for x in _loads_limited(str(self._get("breakpoints", "[]")),
+                                                                    label="breakpoint JSON"))
+            self.conditions = {int(k): str(v) for k, v in _loads_limited(
+                str(self._get("conditions", "{}")), label="condition JSON").items()}
         except (TypeError, ValueError):
             self.breakpoints_py, self.conditions = set(), {}
         w = self._get("watch", None)

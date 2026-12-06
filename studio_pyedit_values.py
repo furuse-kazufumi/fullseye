@@ -29,6 +29,7 @@ import ctypes
 import inspect
 import itertools
 import json
+from json_safety import _loads_limited
 import math
 import threading
 import time
@@ -119,7 +120,7 @@ def _remember_stray(th, snap=None) -> None:
         def reap():
             th.join()
             _env_restore(snap)
-        threading.Thread(target=reap, name="pyedit-reaper", daemon=True).start()
+        safe.register_thread(threading.Thread(target=reap, name="pyedit-reaper", daemon=True)).start()
 
 
 def run_with_timeout(fn: Callable, timeout_s: float) -> tuple:
@@ -139,7 +140,7 @@ def run_with_timeout(fn: Callable, timeout_s: float) -> tuple:
         except BaseException as exc:                         # noqa: BLE001 — 利用者のコードの何が出ても受ける
             box["e"] = exc
 
-    th = threading.Thread(target=target, name="pyedit-eval", daemon=True)
+    th = safe.register_thread(threading.Thread(target=target, name="pyedit-eval", daemon=True))
     th.start()
     th.join(timeout_s)
     if th.is_alive():
@@ -557,7 +558,7 @@ def children(value, *, ancestors: Iterable = (), explicit_attrs: Iterable = (), 
         if rest > 0:
             out.append(Child(tr("… %d more") % rest, None, more=rest))
     elif _isinst(value, (list, tuple)):
-        fields = getattr(type(value), "_fields", None) if _isinst(value, tuple) else None
+        fields = safe.static_getattr(type(value), "_fields", None) if _isinst(value, tuple) else None
         base_iter = list.__iter__ if _isinst(value, list) else tuple.__iter__
         for i, v in enumerate(itertools.islice(base_iter(value), n)):
             label = "[%d]" % i if not fields or i >= len(fields) else str(fields[i])
@@ -1113,7 +1114,7 @@ class WatchJob:
                 except Exception:
                     pass
 
-        self._thread = threading.Thread(target=target, name="pyedit-watch", daemon=True)
+        self._thread = safe.register_thread(threading.Thread(target=target, name="pyedit-watch", daemon=True))
         self._thread.start()
 
     @property
@@ -1192,7 +1193,7 @@ class WatchList:
     def loads(cls, text: str) -> "WatchList":
         """読めない・形が違うときは ``ValueError``(黙って空にしない)。"""
         try:
-            data = json.loads(text)
+            data = _loads_limited(text, label="editor value JSON")
         except ValueError as exc:
             raise ValueError("watch file is not valid JSON: %s" % exc) from exc
         if not _isinst(data, dict) or data.get("fullseye_kind") != cls.SCHEMA:

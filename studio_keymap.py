@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import itertools
 import json
+from json_safety import _loads_limited
 import os
 import re
 import unicodedata
@@ -1073,7 +1074,8 @@ def _loads(text: str):
     if _depth(text) > MAX_DEPTH:
         raise _JsonRefused("bad_json", "nested more than %d levels" % MAX_DEPTH)
     try:
-        return json.loads(text, object_pairs_hook=_no_duplicates)
+        return _loads_limited(text, max_depth=MAX_DEPTH, label="keymap JSON",
+                              object_pairs_hook=_no_duplicates)
     except RecursionError as exc:                              # pragma: no cover -- 上の深さの検査が先に断る
         raise _JsonRefused("bad_json", "nested too deeply") from exc
 
@@ -1475,7 +1477,7 @@ def load_table(path: str | None = None) -> dict:
         return _CACHE[path]
     try:
         with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
+            data = _loads_limited(fh.read(), label="keymap translation JSON")
     except (OSError, ValueError) as exc:
         raise ValueError("対訳の表を読めません: %s (%s)" % (os.path.basename(path), exc)) from exc
     strings = data.get("strings") if isinstance(data, dict) else None

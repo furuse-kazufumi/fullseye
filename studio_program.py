@@ -26,6 +26,7 @@ import hashlib
 import importlib
 import io
 import json
+from json_safety import _loads_limited
 import keyword
 import math
 import os
@@ -35,12 +36,14 @@ import threading
 import time
 import types
 import weakref
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Sequence
 
 from defs_io import atomic_write
 
 import numpy as np
+import studio_pyedit_safe as safe
 
 __all__ = [
     "SYNTAX_PYTHON", "SYNTAX_HDEVELOP", "PROGRAM_FILENAME", "DEFAULT_TIME_LIMIT_S",
@@ -1420,8 +1423,15 @@ def _frame_stack(frame, filename: str) -> list:
     return out
 
 
-def _hdev_run(text: str, image, names, result: ProgramResult, current_stages) -> ProgramResult:
-    """従来の HDevelop 風: 今の解析器で段の列を作り、Studio の ``_run_stage`` と同じ呼び方で走らせる。"""
+def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *, memo=None,
+              time_limit_s: float | None = DEFAULT_TIME_LIMIT_S, breakpoints=(), max_lines=None,
+              stop_event=None, device="cpu", conditions=None, pause_hook=None) -> ProgramResult:
+    """HDevelop 風の段を走らせる。
+
+    画像を実行する時だけ、各段の op を呼ぶ直前に ``stop_event`` と ``time_limit_s`` を
+    確かめる。1 つの op の中では止めない。解析だけ(``image=None``)は従来どおり制御を
+    数えず、HDevelop で使えない Python/Debug の制御は ``notes`` に記録する。
+    """
     import api
     import studio
     names = list(op_table()) if names is None else list(names)
@@ -1432,13 +1442,28 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages) ->
         m = re.match(r"line (\d+):", errs[0])
         result.error_line = int(m.group(1)) if m else None
         return result
-    rec = Recorder()
+    rec = Recorder(memo=memo, device=device)
     rec.current_stages = list(current_stages or [])
+    rec.stop_event = stop_event
+    rec.time_limit_s = time_limit_s
+    if breakpoints:
+        result.notes.append("HDevelop does not stop at breakpoints")
+    if max_lines is not None:
+        result.notes.append("HDevelop does not step line by line")
+    if conditions:
+        result.notes.append("HDevelop does not evaluate breakpoint conditions")
+    if pause_hook is not None:
+        result.notes.append("HDevelop does not call pause hooks")
+    if device != "cpu":
+        result.notes.append("HDevelop ignores device settings other than cpu")
+    if memo is not None:
+        result.notes.append("HDevelop ignores memoization")
     if image is not None:
         v = rec.set_input(image)
     else:
         v = None
     t_all = time.perf_counter()
+    rec.deadline = None if time_limit_s is None else t_all + time_limit_s
     for i, (st, ln) in enumerate(zip(stages, lines)):
         name, a, b = st[0], float(st[1]), float(st[2])
         bypass = studio._is_bypassed(st)
@@ -1446,6 +1471,24 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages) ->
         out_sort = info.out_sort if info else "?"
         value, ms = None, 0.0
         if image is not None and not bypass:
+            try:
+                rec.check_stop(ln)
+            except ProgramStopped as stopped:
+                result.ran = True
+                result.calls = rec.calls
+                result.stopped = stopped.reason
+                result.stopped_line = stopped.line
+                result.error_line = stopped.line
+                if stopped.reason == "time_limit":
+                    result.errors = ["line %d: stopped: time limit %.3g s exceeded" %
+                                     (stopped.line, time_limit_s)]
+                else:
+                    result.errors = ["line %d: stopped on request" % stopped.line]
+                result.elapsed_s = time.perf_counter() - t_all
+                result.output = v
+                result.output_source = ("last op line %d" % rec.calls[-1].line
+                                        if rec.calls else "input")
+                return result
             t0 = time.perf_counter()
             try:
                 value = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0))
@@ -1596,7 +1639,7 @@ def _restore_when_done(waits, snapshot, guard=None) -> None:
                 guard.uninstall()
         except Exception:                            # noqa: BLE001 -- 見張りのスレッドを落とさない
             pass
-    reaper = threading.Thread(target=body, name="studio-program-late-restore", daemon=True)
+    reaper = _studio_thread(target=body, name="studio-program-late-restore", daemon=True)
     reaper.start()
     for r in rows:                                   # 始めてから差し替える(始める前は is_alive() が偽で、行が消される)
         r["thread"] = reaper
@@ -1627,6 +1670,173 @@ QT_PROGRAM_REFUSED = ("line %d: not run: this program imports Qt directly, and Q
                       "Program (use the Python Editor window, or run it outside Studio)")
 
 
+def _is_refused_gui_module(name) -> bool:
+    """Return whether *name* is a GUI module hidden from a worker program; 作業側で隠す名前を判定する。"""
+    if type(name) is not str:
+        return False
+    if name.split(".")[0] in GUI_TOOLKIT_MODULES:
+        return True
+    if name.startswith("matplotlib.backends.backend_"):
+        tail = name[len("matplotlib.backends.backend_"):].lower()
+        return any(word in tail for word in _MPL_GUI_BACKEND_WORDS)
+    return False
+
+
+class _RestrictedModules(Mapping):
+    """Worker view of ``sys.modules``; GUI entries fail closed while its guard is active.
+
+    The mapping delegates ordinary module registration to the real table.  A proxy
+    retained after the run becomes transparent again because its guard is no longer
+    active. / 作業中だけ GUI 名を断り、通常の module 登録は本物へ渡す写像。
+    実行後に残った代理は見張りが外れると本物と同じように振る舞う。
+    """
+
+    __slots__ = ("_real", "_sys_proxy", "_guard")
+
+    def __init__(self, real, guard):
+        object.__setattr__(self, "_real", real)
+        object.__setattr__(self, "_sys_proxy", None)
+        object.__setattr__(self, "_guard", guard)
+
+    def __getattribute__(self, name):
+        if name in {"_real", "_sys_proxy", "_guard"}:
+            raise AttributeError(name)
+        return object.__getattribute__(self, name)
+
+    def _real_modules(self):
+        return object.__getattribute__(self, "_real")
+
+    def _proxy(self):
+        return object.__getattribute__(self, "_sys_proxy") if self._active() else None
+
+    def _active(self):
+        guard = object.__getattribute__(self, "_guard")
+        return guard.installed and threading.get_ident() in guard.recs
+
+    def _check(self, key):
+        if self._active() and _is_refused_gui_module(key):
+            raise ImportError(GUI_IMPORT_REFUSED % key)
+
+    def __getitem__(self, key):
+        self._check(key)
+        if key == "sys" and self._proxy() is not None:
+            return self._proxy()
+        return self._real_modules()[key]
+
+    def get(self, key, default=None):
+        """Look up an ordinary module, but reject GUI names instead of returning a live GUI module."""
+        self._check(key)
+        if key == "sys" and self._proxy() is not None:
+            return self._proxy()
+        return self._real_modules().get(key, default)
+
+    def __iter__(self):
+        if not self._active():
+            return iter(self._real_modules())
+        return (key for key in self._real_modules() if not _is_refused_gui_module(key))
+
+    def __len__(self):
+        if not self._active():
+            return len(self._real_modules())
+        return sum(1 for key in self._real_modules() if not _is_refused_gui_module(key))
+
+    def __contains__(self, key):
+        return (not self._active() or not _is_refused_gui_module(key)) and key in self._real_modules()
+
+    def __setitem__(self, key, value):
+        self._check(key)
+        self._real_modules()[key] = value
+
+    def __delitem__(self, key):
+        self._check(key)
+        del self._real_modules()[key]
+
+    def setdefault(self, key, default=None):
+        self._check(key)
+        return self._real_modules().setdefault(key, default)
+
+    def pop(self, key, *args):
+        self._check(key)
+        return self._real_modules().pop(key, *args)
+
+    def update(self, *args, **kwargs):
+        values = dict(*args, **kwargs)
+        for key in values:
+            self._check(key)
+        self._real_modules().update(values)
+
+    def copy(self):
+        return {key: self[key] for key in self}
+
+
+class _RestrictedSys:
+    """Proxy for ``sys`` that hides GUI modules only during the worker run.
+
+    Ordinary attributes are delegated to the real module, while replacing or
+    deleting ``sys.modules`` is rejected because it would remove the GUI gate.
+    / 作業中だけ GUI module を隠す ``sys`` の代理。通常の属性は本物へ渡し、
+    ``sys.modules`` の差し替えと削除だけは見張りを抜けるため断る。
+    """
+
+    __slots__ = ("_real", "_modules", "_guard")
+
+    def __init__(self, guard):
+        real = sys
+        modules = _RestrictedModules(real.modules, guard)
+        object.__setattr__(self, "_real", real)
+        object.__setattr__(self, "_modules", modules)
+        object.__setattr__(self, "_guard", guard)
+        object.__setattr__(modules, "_sys_proxy", self)
+
+    def _active(self):
+        guard = object.__getattribute__(self, "_guard")
+        return guard.installed and threading.get_ident() in guard.recs
+
+    def __getattribute__(self, name):
+        if name in {"_real", "_modules", "_guard"}:
+            raise AttributeError(name)
+        if name == "_active":
+            return object.__getattribute__(self, name)
+        if name == "modules":
+            return object.__getattribute__(self, "_modules") if self._active() else object.__getattribute__(self, "_real").modules
+        if name == "__dict__":
+            if not self._active():
+                return vars(object.__getattribute__(self, "_real"))
+            view = dict(vars(object.__getattribute__(self, "_real")))
+            view["modules"] = object.__getattribute__(self, "_modules")
+            return view
+        real = object.__getattribute__(self, "_real")
+        return getattr(real, name)
+
+    def __setattr__(self, name, value):
+        if name == "modules":
+            raise AttributeError("the worker sys proxy does not allow replacing sys.modules")
+        if name in {"_real", "_modules", "_guard"}:
+            raise AttributeError("the worker sys proxy is read-only")
+        setattr(object.__getattribute__(self, "_real"), name, value)
+
+    def __delattr__(self, name):
+        if name == "modules":
+            raise AttributeError("the worker sys proxy does not allow deleting sys.modules")
+        if name in {"_real", "_modules", "_guard"}:
+            raise AttributeError("the worker sys proxy is read-only")
+        delattr(object.__getattribute__(self, "_real"), name)
+
+    def __dir__(self):
+        if not self._active():
+            return dir(object.__getattribute__(self, "_real"))
+        return sorted(set(vars(object.__getattribute__(self, "_real"))) | {"modules"})
+
+
+def _restore_sys_views(namespace: dict) -> None:
+    """Replace worker-only ``sys`` views after a completed run; 終了後は本物の名前空間へ戻す。"""
+    for name, value in list(namespace.items()):
+        if type(value) is _RestrictedSys:
+            namespace[name] = sys
+        elif type(value) is _RestrictedModules:
+            namespace[name] = sys.modules
+
+
 def _figure_to_array(fig):
     """matplotlib の図を画像の配列(H×W×3、0..1 の float)にする(Agg で描く。窓は作らない)。"""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -1646,12 +1856,29 @@ def _is_mpl_figure(x) -> bool:
 
 
 class _ImportGuard:
-    """実行の間だけ効く見張り(設計書 §15、2026-11-13 第 2 回レビュー R3):
+    """実行の間だけ効く見張り(設計書 §15、2026-11-13 第 2 回レビュー R3)。
+
+    利用者の Program の globals から直接行われた ``sys`` の import だけに
+    ``sys.modules`` の代理を渡し、ライブラリの module 本体や新しい dict を
+    渡した ``exec`` には本物の ``sys`` を渡す。代理を実行後に保持しても、
+    見張りが外れた後は本物の ``sys`` と同じに振る舞う。``os.sys`` のように
+    本物の ``sys`` を属性に持つ module、ライブラリ内部、Program が起こした
+    別スレッドは既知の制約として仲介しない。作業中の代理は通常の ``sys``
+    属性の変更を受け入れるが、``sys.modules`` の差し替えと削除は断る。
+    / Only imports made directly from the user's Program globals receive the
+    restricted proxy; library modules and ``exec`` with a fresh globals dict get
+    real ``sys``. Retained proxies become transparent after the guard is removed.
+    Aliases such as ``os.sys``, library internals, and child threads remain outside
+    this boundary. Ordinary ``sys`` attributes are writable, but replacing or
+    deleting ``sys.modules`` is refused.
+
+    実行の間だけ効く見張り(設計書 §15、2026-11-13 第 2 回レビュー R3):
 
     * **プログラムの作業スレッド**からの GUI の部品(:data:`GUI_TOOLKIT_MODULES`、matplotlib の窓を出す backend)の
       import を ``ImportError`` で断る。``import`` 文(相対 import も: ``__package__`` / ``__spec__`` / ``__name__``
       から絶対の名前にして調べる)・``__import__``・``importlib.import_module``・``importlib.__import__``・``exec``
-      した文字列の中の import、ライブラリ(matplotlib)の中からの import を拾う。``sys.modules`` から直接引く道と、
+      した文字列の中の import、ライブラリ(matplotlib)の中からの import を拾う。作業スレッドへ渡す ``sys`` は
+      ``sys.modules`` の読み取り専用代理で、GUI の entry を隠し、直接の参照も ``ImportError`` で断る。
       プログラムが起こした別のスレッドは拾えない(既知の制約)。他のスレッド(Studio の GUI)の import は通す。
     * matplotlib は Agg(窓を出さない)で動かし、``plt.show()`` は今の図を画像の欄へ出す。
 
@@ -1682,18 +1909,13 @@ class _ImportGuard:
         self.mpl_env = None
         self.shown_figures = 0
         self.detached_figures = 0                    # pyplot の一覧から外した、窓を出す backend の図の数
+        self.sys_proxy = None                        # worker-only sys view; never installed process-wide
+        self.user_namespaces: dict[int, dict] = {}   # worker thread -> user's globals; 作業スレッドから利用者の名前空間を特定
 
     # ---- 断る名前 ----
     @staticmethod
     def refused(name) -> bool:
-        if type(name) is not str:
-            return False
-        if name.split(".")[0] in GUI_TOOLKIT_MODULES:
-            return True
-        if name.startswith("matplotlib.backends.backend_"):
-            tail = name[len("matplotlib.backends.backend_"):].lower()
-            return any(w in tail for w in _MPL_GUI_BACKEND_WORDS)
-        return False
+        return _is_refused_gui_module(name)
 
     def _check(self, name):
         if self.refused(name):
@@ -1776,6 +1998,21 @@ class _ImportGuard:
         self.orig_import = builtins.__import__
         self.orig_import_module = importlib.import_module
         self.orig_importlib_import = importlib.__import__
+        self.sys_proxy = _RestrictedSys(self)
+
+        def restricted_result(mod, mine, caller_globals=None):
+            # Only the user's globals receive the proxy; library module globals
+            # retain the real ``sys`` for imports such as multiprocessing.
+            user_ns = self.user_namespaces.get(threading.get_ident())
+            return self.sys_proxy if mine and mod is sys and caller_globals is user_ns else mod
+
+        def caller_globals():
+            try:
+                # This helper is called by the patched import function, so
+                # frame 2 is the code that requested the import.
+                return sys._getframe(2).f_globals
+            except (AttributeError, ValueError):
+                return None
 
         def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
             mine = threading.get_ident() in guard.recs
@@ -1784,7 +2021,7 @@ class _ImportGuard:
             mod = (guard.orig_import or _REAL_IMPORTS[0])(name, globals, locals, fromlist, level)
             if mine:
                 guard._after_import()
-            return mod
+            return restricted_result(mod, mine, globals if globals is not None else caller_globals())
 
         def guarded_importlib_import(name, globals=None, locals=None, fromlist=(), level=0):
             mine = threading.get_ident() in guard.recs
@@ -1793,7 +2030,7 @@ class _ImportGuard:
             mod = (guard.orig_importlib_import or _REAL_IMPORTS[2])(name, globals, locals, fromlist, level)
             if mine:
                 guard._after_import()
-            return mod
+            return restricted_result(mod, mine, globals if globals is not None else caller_globals())
 
         def guarded_import_module(name, package=None):
             mine = threading.get_ident() in guard.recs
@@ -1805,7 +2042,7 @@ class _ImportGuard:
             mod = (guard.orig_import_module or _REAL_IMPORTS[1])(name, package)
             if mine:
                 guard._after_import()
-            return mod
+            return restricted_result(mod, mine, caller_globals())
 
         builtins.__import__ = guarded_import
         importlib.import_module = guarded_import_module
@@ -1871,6 +2108,7 @@ class _ImportGuard:
             os.environ.pop("MPLBACKEND", None)
         else:
             os.environ["MPLBACKEND"] = self.mpl_env
+        self.sys_proxy = None
 
     # ---- matplotlib の show ----
     def _after_import(self):
@@ -1899,12 +2137,12 @@ class _ImportGuard:
 
 def _program_threads_alive(before: set) -> list:
     """実行の前(*before* = その時のスレッドの集合)には無く、今も生きているスレッド(プログラムが起こした物)。
-    Studio 自身の作業用のスレッド(名前が ``studio-`` / ``pyedit-`` で始まる物)は数えない。"""
+    Studio 自身が作ったスレッドは除く。利用者が付けたスレッド名は判定に使わない。"""
     out = []
     for th in threading.enumerate():
         if th in before or not th.is_alive() or th is threading.current_thread():
             continue
-        if str(th.name).startswith(("studio-", "pyedit-")):
+        if safe.is_registered_thread(th):
             continue
         out.append(th)
     return out
@@ -1915,6 +2153,11 @@ _PROGRAM_THREADS: list = []
 PROGRAM_THREADS_NOTE = ("the program started %d thread(s) that are still running after it ended: %s — they keep "
                         "running in Studio and can change files, the environment and the working folder; what "
                         "they change is not restored")
+
+
+def _studio_thread(*args, **kwargs):
+    """Studio 内部のスレッドを作り、名前に頼らない残留判定用の集合へ登録する。"""
+    return safe.register_thread(threading.Thread(*args, **kwargs))
 
 
 def program_threads() -> list:
@@ -1963,7 +2206,7 @@ def _run_with_watchdog(fn, outcome: dict, deadline, stop_event, in_caller: bool,
                 if shots < _MAX_SHOTS and now - last >= _SHOT_INTERVAL_S:
                     _shoot(target, exc)
                     shots, last = shots + 1, now
-        w = threading.Thread(target=watch, name="studio-program-watchdog", daemon=True)
+        w = _studio_thread(target=watch, name="studio-program-watchdog", daemon=True)
         w.start()
         try:
             fn()
@@ -1977,7 +2220,7 @@ def _run_with_watchdog(fn, outcome: dict, deadline, stop_event, in_caller: bool,
             threading.stack_size(_WORKER_STACK_BYTES)
         except (ValueError, RuntimeError):
             pass
-        th = threading.Thread(target=fn, name="studio-program", daemon=True)
+        th = _studio_thread(target=fn, name="studio-program", daemon=True)
         th.start()
         try:
             threading.stack_size(old)
@@ -2206,7 +2449,7 @@ def _runs_in_caller(text: str) -> bool:
 
 
 def _guarded_user_call(fn, text: str, *, recorder, outcome: dict, time_limit_s: float | None = None,
-                       slack_s: float = 0.0, stop_event=None, clock=None, user_dirs=()) -> _Guarded:
+                       slack_s: float = 0.0, stop_event=None, clock=None, user_dirs=(), namespace=None) -> _Guarded:
     """利用者のコードを回す**ただ 1 つの入口**。F5・続行・1 行実行(:func:`run_program`)も、選んだ行
     (:func:`evaluate`)も、この先に足す入口(対話の窓など)も、必ずここを通す(2026-11-13 第 3 回レビュー S1:
     選んだ行だけが守りを通らず、作業スレッドに Qt の窓ができて Studio 全体が固まった)。
@@ -2259,7 +2502,14 @@ def _guarded_user_call(fn, text: str, *, recorder, outcome: dict, time_limit_s: 
         me.append(threading.get_ident())
         if guard is not None and not in_caller:      # 呼び出し側(main)のスレッドは見張らない(Studio の GUI の import)
             guard.recs[me[0]] = recorder             # 見張りが断るのは、入口の作業スレッドからの import だけ
-        fn()
+        if guard is not None and not in_caller and namespace is not None:
+            guard.user_namespaces[me[0]] = namespace
+        try:
+            fn()
+        finally:
+            if guard is not None and not in_caller and me:
+                if guard.user_namespaces.get(me[0]) is namespace:
+                    guard.user_namespaces.pop(me[0], None)
 
     t0 = time.perf_counter()
     outcome["t0"] = t0
@@ -2390,7 +2640,7 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
 
     try:
         run = _guarded_user_call(guarded, source, recorder=rec, outcome={}, time_limit_s=time_limit_s,
-                                 stop_event=stop_event)
+                                 stop_event=stop_event, namespace=ns)
     finally:
         rec.stop_event, rec.time_limit_s, rec.deadline = before
         if ns.get("print") is mine_print:            # 選んだ行が print を書き換えていなければ、前の物へ戻す
@@ -2398,6 +2648,8 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
                 ns.pop("print", None)
             else:
                 ns["print"] = prev_print
+    if not run.abandoned:
+        _restore_sys_views(ns)
     if run.refused is not None:
         return {"value": None, "stdout": "", "calls": [], "error": run.refused, "notes": [], "shown": None}
     if run.abandoned:
@@ -2603,7 +2855,10 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
         result.error_line = int(m.group(1)) if m else None
         return result
     if syn == SYNTAX_HDEVELOP:
-        return _hdev_run(text, image, names, result, current_stages)
+        return _hdev_run(text, image, names, result, current_stages, memo=memo,
+                         time_limit_s=time_limit_s, breakpoints=breakpoints, max_lines=max_lines,
+                         stop_event=stop_event, device=device, conditions=conditions,
+                         pause_hook=pause_hook)
     if not trusted:
         result.not_run_reason = ("not run: this Python program came from a file, project or automation and "
                                  "will execute on this PC — confirm it first (digest %s)" % program_digest(text)[:12])
@@ -2799,7 +3054,9 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
     # Debug は行フックが先に止める(行番号つきの文)ので、見張りの上限は少し遅らせる(見張りは保険)
     run = _guarded_user_call(guarded, text, recorder=rec, outcome=outcome, time_limit_s=time_limit_s,
                              slack_s=0.0 if release else _WATCHDOG_DEBUG_SLACK_S, stop_event=stop_event,
-                             clock=clock, user_dirs=user_dirs)
+                             clock=clock, user_dirs=user_dirs, namespace=ns)
+    if not run.abandoned:
+        _restore_sys_views(ns)
     if run.refused is not None:                      # 上で確かめた後に、残した実行・残ったスレッドが増えていた
         return refuse((run.refused, run.refused_line))
     abandoned, deadline = run.abandoned, outcome.get("deadline")
@@ -2889,7 +3146,7 @@ class TrustStore:
         if path and os.path.isfile(path):
             try:
                 with open(path, encoding="utf-8") as fh:
-                    self._d = set(json.load(fh).get("trusted", []))
+                    self._d = set(_loads_limited(fh.read(), label="trusted-program JSON").get("trusted", []))
             except (OSError, ValueError):
                 self._d = set()                      # 壊れた台帳は空 = 信頼しない側
 
@@ -3128,8 +3385,13 @@ def python_to_hdev(text: str) -> tuple:
             knobs.append(-float(node.value) if node is not a else float(node.value))
         else:
             kw = {k.arg: k.value for k in call.keywords}
+            if len(knobs) > 2:
+                errs.append("line %d: %s takes at most 2 knobs (a, b), got %d" % (ln, fname, len(knobs)))
             for key in ("a", "b"):
                 if key in kw:
+                    if len(knobs) > (0 if key == "a" else 1):
+                        errs.append("line %d: %s: %s given twice" % (ln, fname, key))
+                        continue
                     node = kw[key]
                     if not (isinstance(node, ast.Constant) and _is_knob(node.value)):
                         errs.append("line %d: knobs must be number literals to go back" % ln)
@@ -3162,12 +3424,19 @@ def export_python_script(text: str, current_stages: Sequence | None = None) -> s
     """Python 風のプログラムを、単独で走るスクリプトにする(前置きの import + 文面 + 入出力の数行)。
 
     ``py -3.11 script.py INPUT [OUTPUT]`` で、Studio の実行系と同じ結果になる(同じ記録層を通る)。
-    HDevelop 風は ``PipelineModel.export_standalone`` の担当なので ValueError。"""
+    HDevelop 風は ``PipelineModel.export_standalone`` の担当なので ValueError。静的検査の推測だけでは断らず、
+    実行時にも確実に失敗する op の引数エラーだけを先に断る。Export preserves valid source even when
+    the editor checker reports a heuristic error."""
     syn, errs = detect_syntax(text)
     if errs:
         raise ValueError(errs[0])
     if syn != SYNTAX_PYTHON:
         raise ValueError("an HDevelop-style program is exported by the pipeline exporter (export_standalone)")
+    runtime_errors = {"unknown_op", "missing_inputs", "too_many_args", "unknown_keyword", "duplicate_argument"}
+    invalid = next((p for p in check_program(text, syntax=SYNTAX_PYTHON)
+                   if p.severity == "error" and p.code in runtime_errors), None)
+    if invalid is not None:
+        raise ValueError(invalid.message)
     head = ["# Fullseye Studio Program (Python) — exported.",
             "# Run: py -3.11 this.py INPUT_IMAGE [OUTPUT]   (.npy in = the array as is, .npy out = exact values)",
             "from fullseye.studio_prelude import *   # op functions, img, show, op, pipeline, np, fs",
@@ -3853,6 +4122,11 @@ def _op_call_problems(tree, known_ops: set, shadowed: set) -> list:
                     out.append(_P(k.value.lineno, k.value.col_offset, k.value.end_lineno, k.value.end_col_offset,
                                   "error", "unknown_keyword", "%s has no keyword '%s' (only a= and b=)" % (name, k.arg),
                                   "Use a= or b=", name=name, keyword=k.arg))
+            for i, label in enumerate(("a", "b")):
+                if i < len(knobs) and any(k.arg == label for k in c.keywords):
+                    out.append(_P(c.lineno, c.col_offset, c.end_lineno, c.end_col_offset, "error", "duplicate_argument",
+                                  "%s: %s given twice" % (name, label),
+                                  "Pass each knob only once", name=name, knob=label))
             labelled = list(zip(("a", "b"), knobs)) + [(k.arg, k.value) for k in c.keywords if k.arg in ("a", "b")]
             for label, node in labelled:
                 v = num(node)
