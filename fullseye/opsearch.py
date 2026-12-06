@@ -995,7 +995,11 @@ def detect_lang(query: str) -> str:
     # ウムラウトと ß は決め手、通常語は別の語または語彙点で裏付ける。
     words = re.findall(r"\b[a-zäöüß]+\b", q)
     german_words = [word for word in words if word in _GERMAN_WORDS]
-    if re.search(r"[äöüß]", q) or len(german_words) >= 2:
+    # Words shared with English ("filter", "was", "will", "die" ...) do not
+    # count toward the two-word rule: "what filter will remove noise" is English.
+    # 英語と共通の語は 2 語の規則に数えない(英語の文をドイツ語と誤判定しない)。
+    distinct_german = [word for word in german_words if word not in _GERMAN_AMBIGUOUS]
+    if re.search(r"[äöüß]", q) or len(distinct_german) >= 2:
         return "de"
     german_score = sum(word not in _GERMAN_AMBIGUOUS for word in german_words)
     english_score = sum(word in _ENGLISH_WORDS for word in words)

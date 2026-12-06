@@ -3326,8 +3326,11 @@ def pipeline_str(genome, start: str = IMAGE) -> str:
 # CROSS-INSTALL CAVEAT (honest): the index a genome resolves to depends on how
 # many candidates a sort has, which grows with the optional backends present in
 # THIS install. Re-sorting _candidates to a globally stable order WOULD change
-# that mapping and therefore change every existing champion — so decode() is
-# deliberately left byte-identical (proven in tests/test_wave0.py). Reproducing a
+# that mapping and therefore change every existing champion — so the ORDER is
+# deliberately left unchanged (proven in tests/test_wave0.py). Since 1.2.5,
+# _candidates drops ops whose optional dependency is missing (op_available), so
+# on an install without e.g. cv2 a genome can decode to a different pipeline
+# than in 1.2.4; full installs are unchanged. Reproducing a
 # champion across installs is done by op NAME instead of index: pipeline_stages()
 # records the champion as (name, a, b) and decode_by_names() rebuilds the exact
 # pipeline from those names, independent of the index layout. See docs/WAVE0_STABLE_SLOTS.md.
