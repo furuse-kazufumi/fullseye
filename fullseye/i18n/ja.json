@@ -27,7 +27,7 @@
   "{op}.{name}={value} is outside the documented choices {allowed} {unit}; values are not rounded": "{op}.{name}={value} は許された選択肢 {allowed} {unit} の外です。値は丸めません",
   "{op}.{name}={value} is outside the documented range (min={minimum}, max={maximum}) {unit}; values are not clipped": "{op}.{name}={value} は範囲外です(min={minimum}, max={maximum} {unit})。値を切り詰めません",
   "{op}.{name}={value} must be an integer in (min={minimum}, max={maximum}) {unit}": "{op}.{name}={value} は整数でなければなりません(min={minimum}, max={maximum} {unit})",
-  "Stack images have different shapes: {details} (pass images with the same shape)": "形が揃いません: {details}。同じ形の画像を渡してください",
+  "Stack images have different shapes: {details} (pass images with one shape)": "形が揃いません: {details}。同じ形の画像を渡してください",
   "Repair candidates: {candidates}": "直し方の候補: {candidates}",
   "object": "オブジェクト",
   "array": "配列",

@@ -123,3 +123,38 @@ def test_ledger_search_enter_selects_the_first_visible_fuzzy_result():
     assert dlg._state["op"] == first_name
     dlg.close()
     win.close()
+
+
+def test_missing_namespace_attribute_error_pickles_and_copies_as_attribute_error():
+    """12/06 受け取り: 遅延の例外は pickle・copy で素の AttributeError として渡る(子プロセスから親へ届く)。"""
+    import copy
+    import pickle
+
+    import fullseye as fs
+
+    for ns in (fs.op, fs.ledger):
+        try:
+            getattr(ns, "gausian_zz_missing")
+        except AttributeError as e:
+            assert e.args and e.args[0], "args は空でない(args[0] から文を取る呼び手のため)"
+            back = pickle.loads(pickle.dumps(e))
+            assert type(back) is AttributeError
+            assert "gausian_zz_missing" in str(back)
+            assert isinstance(copy.copy(e), AttributeError)
+        else:  # pragma: no cover
+            raise AssertionError("無い名前で AttributeError にならない")
+
+
+def test_load_stack_shape_message_has_a_japanese_row():
+    """12/06 受け取り: load_stack の形の誤りの英文と ja.json の鍵が一致する(訳が外れない)。"""
+    import json
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    src = (root / "fullseye" / "mcp" / "server.py").read_text(encoding="utf-8")
+    m = re.search(r'"(Stack images have different shapes: \{details\}[^"]*)"', src)
+    assert m, "server.py の英文が見つからない"
+    ja = json.loads((root / "fullseye" / "i18n" / "ja.json").read_text(encoding="utf-8"))
+    assert m.group(1) in ja, m.group(1)
+    assert re.search(r"[ぁ-んァ-ヶ一-龠]", ja[m.group(1)])

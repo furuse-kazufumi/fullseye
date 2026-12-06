@@ -1572,7 +1572,7 @@ class _LazyNamespaceAttributeError(AttributeError):
     """
 
     def __init__(self, name, namespace):
-        super().__init__("")
+        super().__init__("fullseye.%s has no attribute %r" % (namespace, name))
         self._namespace_name = name
         self._namespace_kind = namespace
         self._rendered = None
@@ -1588,6 +1588,11 @@ class _LazyNamespaceAttributeError(AttributeError):
                 self._rendered = "fullseye.%s: %r" % (self._namespace_kind, self._namespace_name)
             self.args = (self._rendered,)
         return self._rendered
+
+    def __reduce__(self):
+        # pickle・copy は素の AttributeError(文は描いた後の物)として渡す。
+        # concurrent.futures や multiprocessing の子から親へ誤りを返せるように。
+        return (AttributeError, (str(self),))
 
 
 def _lazy_namespace_attribute_error(name, namespace):
