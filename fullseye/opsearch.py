@@ -61,7 +61,7 @@ _DEVANAGARI = re.compile(r"[ऀ-ॿ꣠-ꣿ]+")
 _GERMAN_WORDS = frozenset({
     "der", "die", "das", "und", "nicht", "mit", "ein", "eine", "eines", "einer",
     "ist", "sind", "war", "was", "auch", "will", "hat", "bild", "kante", "kanten",
-    "erkennen", "rauschen", "filter", "kante", "glattung", "unterdrueckung",
+    "erkennen", "rauschen", "filter", "glattung", "unterdrueckung",
 })
 # These short words are shared with English or are common English readings.
 # Diese kurzen Wörter sind mit dem Englischen geteilt oder dort ebenfalls üblich.
