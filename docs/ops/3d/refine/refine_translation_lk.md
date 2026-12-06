@@ -8,7 +8,7 @@ gpu: なし
 examples: [refinement]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.4  # fullseye lib version this note was generated for
+version: 1.2.5  # fullseye lib version this note was generated for
 ---
 
 # refine_translation_lk — 3D `refine` op

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_lens_global_search]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.4  # fullseye lib version this note was generated for
+version: 1.2.5  # fullseye lib version this note was generated for
 ---
 
 # lens_global_search — OPTICS `lensglobal` op

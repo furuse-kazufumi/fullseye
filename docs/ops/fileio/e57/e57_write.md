@@ -8,7 +8,7 @@ gpu: なし
 examples: [fileio_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.4  # fullseye lib version this note was generated for
+version: 1.2.5  # fullseye lib version this note was generated for
 ---
 
 # e57_write — FILEIO `e57` op

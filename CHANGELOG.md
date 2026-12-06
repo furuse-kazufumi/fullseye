@@ -1,14 +1,5 @@
 # Changelog — fullseye
 
-## 1.2.4 — (未定)
-
-- Standard-install evolution keeps the registry complete, filters operators whose optional backend is unavailable at initial probing, and the public meaning-search example falls back to an available denoiser.
-- 依存欠けが実入力で判明した進化個体だけを最低適応度として記録し、同じ実行中も genome と op の候補順を変えないようにしました。固定した baseline / champion pipeline は従来どおり依存欠けを外へ返し、標準導入では実入力で optional backend の欠けを検出する経路を回帰試験で検証します。
-- baseline と accuracy benchmark の random genome の held-out 報告を固定 pipeline として採点し、依存欠けを `-Infinity` にせず呼び出し元へ返す経路を、呼び出し口と image / volume / points の実問題で回帰試験にしました。
-- `fullseye-rag search` reports invalid `-k` values through argparse, `setup --dry-run` leaves backend-probe caches untouched, and INSTALL guides use live verification commands instead of stale counts.
-- `fullseye run <pipeline> --describe` now returns a non-zero exit code when pipeline validation reports an error.
-- 入門の最初の例を、PyPIで入れた人もそのまま打てる `python -m examples.<名前>` の形にしました。PyPIのwheelから走らせたPoCの既定の図はsite-packagesではなく作業フォルダの `out/figures/<PoC名>/` に出し、cloneから走らせたときは従来どおりcloneの `out/figures/<PoC名>/` に出します。
-
 All notable changes to the PyPI package `fullseye`. Dates are release dates (JST).
 Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/release.yml`).
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
@@ -44,20 +35,7 @@ Studio の不具合の直しの版です。
 - バッチの出力先は、リンク・junction・8.3 の短縮名を通っても実体で調べ、入力を上書きしません。新しいパイプラインは、hard link の使えない FAT・exFAT でも既存のファイルを上書きせずに作ります。失敗した途中の作成も安全に扱います。
 - パイプラインの往復は、情報を失う・重複する段のキーと、有限でない許容誤差を断ります。ファイルの一覧は、大文字と小文字をそろえた後も順序が決まるように並べます。
 
-## 1.2.3 — 2026-12-05
-
-- torch 未導入環境で SHOT / Spin Image の入力検査が optional backend の読み込みより先に動くよう修正した。
-
-- `blob_region` の 0 や範囲外の番号のエラーに `1-origin` を明記しました。
-
-- 1.2.2 は公開していません。master の CI が torch の無い Python 3.12/3.14 の行列で赤になった(試験が optional backend の不在を想定していなかった)ため、その中身はこの版にまとめて含めました。
-- 小数を渡すと黙って切り捨てていた整数引数と、NaN/Inf の物理量を、258 op で明確な入力エラーにしました。
-- 主な対象は `film_color`・`blob_select_largest`・`world_blobs_touching`・`apex_sequence`・`gray_histo`・`lidar_spec` などです。
-- 仕様どおりの連続量・座標と、整数値を表す浮動小数点入力は従来どおり受け付けます。
-- 格子干渉計 `grating_three_image_retrieve` の `steps_per_period_sample` / `steps_per_period_reference`(1 周期のステップ数)は実数のまま受け付けます(推定した 22.3 などを渡す使い方。一掃の途中で誤って整数に限っていたのを戻しました)。
-- `class_2dim_unsup` の `n_clusters=1`(全画素を 1 つの組にする、ラベルは全部 0)を再び受け付けます。一掃の途中で誤って 2 以上に限っていました。画素数より多い `n_clusters` は理由つきの `ValueError` です。
-- ViEW2026 の発表ページを、会期の後は今の Fullseye の内容に追従させるようにしました(会期中の固定を解除し、ページに「内容は現在のもの」と明記)。
-## 1.2.4 — (未定)
+## 1.2.5 — 2026-12-06
 
 - MCP score_pipeline now rolls back scoring-only handles and deferred files on every result path, preserving caller handles and store state.
 - MCP operation fallback warnings are redacted on both success and exception paths without rewriting non-fallback warning categories.
@@ -74,22 +52,29 @@ Studio の不具合の直しの版です。
 - MCP の例外詳細は未知の POSIX 絶対パスを fail-closed で伏せ、`./` で始まる相対名とパス付き http(s) URL の理由を残すようにしました。プロセス内 op の degraded 警告も同じ伏せ字を通します。
 - MCP diagnostics now fail safely on empty previews and all-nonfinite arrays; score audit preflight preserves existing handles and pipeline summaries avoid stale quota-evicted field handles.
 - MCP の handle と viewer の保存を、書き込み成功前に既存資産を追い出さないトランザクション処理に修正。
-## 1.2.4 — (未定)
-
 - helpstore の書庫展開が失敗したとき、一時フォルダを必ず削除してから例外を返すようにしました。
 - MCP の sort 別名検索と英語問い合わせの `die` 言語判定を修正し、配布用の op 索引・検索データの型名も同じ別名表で正規化しました。
 - MCP の実行可能 op 限定検索で候補が空になったとき、成功や計画への遷移を返さないようにしました。
-## 1.2.4 — (未定)
-
 - RAG の直接 CLI は編集済み skill を skills 外へ退避し、install は link を辿らず部分導入を残しません。既存 skill の更新に失敗したときは退避先と再実行方法を示します。
 - 報告を原子的に保存し、golden の非有限 knob、XLSX の NumPy 数と scalar/feature の NaN・inf、監査ログの行境界を fail-closed に扱います。`required_inputs` の整数検査、動画 fps の非有限値検査、`accel_bridge` の NumPy 整数 genome 対応も含みます。
-## 1.2.4 — (未定)
-
 - GPU・volume・match の batch 回帰試験に、出力件数の照合と空振り回帰を追加しました。
 - acceleration batch API の件数と要素形状を table-driven に検査し、片側だけを空にする陰性対照を追加しました。
 - TW5 で追加された accel 外の非空 guard を撤回し、空振り表明の台帳をプローブの実測値に合わせました。
 - TW7 で facade 欠落時の空 registry 検査と medial の非空・閾値回帰を強化しました。
 
+## 1.2.3 — 2026-12-05
+
+- torch 未導入環境で SHOT / Spin Image の入力検査が optional backend の読み込みより先に動くよう修正した。
+
+- `blob_region` の 0 や範囲外の番号のエラーに `1-origin` を明記しました。
+
+- 1.2.2 は公開していません。master の CI が torch の無い Python 3.12/3.14 の行列で赤になった(試験が optional backend の不在を想定していなかった)ため、その中身はこの版にまとめて含めました。
+- 小数を渡すと黙って切り捨てていた整数引数と、NaN/Inf の物理量を、258 op で明確な入力エラーにしました。
+- 主な対象は `film_color`・`blob_select_largest`・`world_blobs_touching`・`apex_sequence`・`gray_histo`・`lidar_spec` などです。
+- 仕様どおりの連続量・座標と、整数値を表す浮動小数点入力は従来どおり受け付けます。
+- 格子干渉計 `grating_three_image_retrieve` の `steps_per_period_sample` / `steps_per_period_reference`(1 周期のステップ数)は実数のまま受け付けます(推定した 22.3 などを渡す使い方。一掃の途中で誤って整数に限っていたのを戻しました)。
+- `class_2dim_unsup` の `n_clusters=1`(全画素を 1 つの組にする、ラベルは全部 0)を再び受け付けます。一掃の途中で誤って 2 以上に限っていました。画素数より多い `n_clusters` は理由つきの `ValueError` です。
+- ViEW2026 の発表ページを、会期の後は今の Fullseye の内容に追従させるようにしました(会期中の固定を解除し、ページに「内容は現在のもの」と明記)。
 ## 1.2.2 — 2026-12-05
 
 1.2.2 は、2 回目の不具合探しで見つかった M1・M2・X9 の不具合を直し、ViEW2026 の台帳を CL1〜CL3 として凍結した。汎用アルゴリズムの同名 op を改名し、手元だけの PoC 2 本と点群 op の説明・訳を整え、MCP・C API・Studio・入出力の fail-closed の回帰を追加した。
