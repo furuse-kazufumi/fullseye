@@ -33,6 +33,7 @@ def _imgs(n=3, s=48, seed=0):
 def test_simulate_defocus_faithful(a):
     imgs = _imgs()
     got = accel.run_batch("simulate_defocus", imgs, a, 0.0, "cpu")
+    assert len(got) == len(imgs)
     for im, g in zip(imgs, got):
         ref = np.clip(ops.RT["simulate_defocus"](np.asarray(im, np.float64), a, 0.0), 0, 1)
         assert np.max(np.abs(ref[3:-3, 3:-3] - np.asarray(g)[3:-3, 3:-3])) < 5e-3
@@ -44,6 +45,7 @@ def test_sk_tv_faithful(a):
     """Chambolle TV の GPU 移植が skimage と interior 一致(<5e-3)。"""
     imgs = _imgs()
     got = accel.run_batch("sk_tv", imgs, a, 0.0, "cpu")
+    assert len(got) == len(imgs)
     for im, g in zip(imgs, got):
         ref = np.clip(ops.RT["sk_tv"](np.asarray(im, np.float64), a, 0.0), 0, 1)
         assert np.max(np.abs(ref[3:-3, 3:-3] - np.asarray(g)[3:-3, 3:-3])) < 5e-3

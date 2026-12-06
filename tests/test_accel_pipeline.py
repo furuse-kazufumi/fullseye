@@ -41,6 +41,8 @@ def test_resident_pipeline_equals_perop_chain():
     seq = imgs
     for name, a, b in steps:
         seq = accel.run_batch(name, seq, a, b, "cpu")
+    assert len(resident) == len(imgs)
+    assert len(seq) == len(imgs)
     for r, s in zip(resident, seq):
         assert np.array_equal(r, s)
 
@@ -50,7 +52,7 @@ def test_pipeline_shapes_and_range():
     rng = np.random.default_rng(1)
     imgs = [np.clip(rng.random((96, 96)), 0, 1) for _ in range(4)]
     out = accel.run_pipeline(_steps(), imgs, device="cpu")
-    assert len(out) == 4
+    assert len(out) == len(imgs)
     for o in out:
         assert o.shape == (96, 96)
         assert o.min() >= 0.0 and o.max() <= 1.0
@@ -62,6 +64,7 @@ def test_empty_pipeline_is_identity():
     rng = np.random.default_rng(2)
     imgs = [np.clip(rng.random((64, 64)), 0, 1) for _ in range(3)]
     out = accel.run_pipeline([], imgs, device="cpu")
+    assert len(out) == len(imgs)
     for i, o in zip(imgs, out):
         assert np.allclose(i, o, atol=1e-6)
 
@@ -72,5 +75,7 @@ def test_single_op_pipeline_matches_run_batch():
     imgs = [np.clip(rng.random((80, 80)), 0, 1) for _ in range(5)]
     a = accel.run_pipeline([("gauss_filter", 0.5, 0.4)], imgs, device="cpu")
     b = accel.run_batch("gauss_filter", imgs, 0.5, 0.4, "cpu")
+    assert len(a) == len(imgs)
+    assert len(b) == len(imgs)
     for x, y in zip(a, b):
         assert np.array_equal(x, y)

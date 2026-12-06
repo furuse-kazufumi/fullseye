@@ -69,6 +69,7 @@ def _locate_imgs(n=4, size=48, seed=0):
 def test_ncc_map_matches_core():
     imgs, T, _ = _locate_imgs()
     gpu = M.ncc_map_batch(imgs, T, "cpu")
+    assert len(gpu) == len(imgs)
     for im, g in zip(imgs, gpu):
         ref = ops._ncc_map(np.asarray(im, np.float64), np.asarray(T, np.float64))
         assert np.max(np.abs(ref - g)) < 5e-3
@@ -89,6 +90,7 @@ def test_ncc_even_template_preserves_image_shape_and_core_values():
 def test_ncc_locate_argmax_exact():
     imgs, T, _ = _locate_imgs()
     gpu = M.ncc_locate_batch(imgs, T, "cpu")
+    assert len(gpu) == len(imgs)
     for im, g in zip(imgs, gpu):
         cpu = ops.RT["ncc_locate"](np.asarray(im, np.float64), 0.0, 0.0)
         assert abs(cpu[0] - g[0]) < 5e-3            # score float32 精度
@@ -99,6 +101,7 @@ def test_ncc_locate_argmax_exact():
 def test_no_template_returns_zeros():
     imgs, _, _ = _locate_imgs()
     out = M.ncc_locate_batch(imgs, None, "cpu")
+    assert len(out) == len(imgs)
     assert all(np.array_equal(o, np.zeros(3)) for o in out)
 
 

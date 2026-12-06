@@ -83,6 +83,12 @@ Studio の不具合の直しの版です。
 
 - RAG の直接 CLI は編集済み skill を skills 外へ退避し、install は link を辿らず部分導入を残しません。既存 skill の更新に失敗したときは退避先と再実行方法を示します。
 - 報告を原子的に保存し、golden の非有限 knob、XLSX の NumPy 数と scalar/feature の NaN・inf、監査ログの行境界を fail-closed に扱います。`required_inputs` の整数検査、動画 fps の非有限値検査、`accel_bridge` の NumPy 整数 genome 対応も含みます。
+## 1.2.4 — (未定)
+
+- GPU・volume・match の batch 回帰試験に、出力件数の照合と空振り回帰を追加しました。
+- acceleration batch API の件数と要素形状を table-driven に検査し、片側だけを空にする陰性対照を追加しました。
+- TW5 で追加された accel 外の非空 guard を撤回し、空振り表明の台帳をプローブの実測値に合わせました。
+- TW7 で facade 欠落時の空 registry 検査と medial の非空・閾値回帰を強化しました。
 
 ## 1.2.2 — 2026-12-05
 

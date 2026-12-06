@@ -39,6 +39,7 @@ def test_ncc_3d_localizes_exactly():
     T = _template()
     vols, gts = zip(*[_scene(T, 40, s) for s in range(4)])
     res = M.ncc_locate_3d(list(vols), T, "cpu", subvoxel=False)
+    assert len(res) == len(vols)
     for (sc, d, h, w), (gd, gh, gw) in zip(res, gts):
         assert (int(d), int(h), int(w)) == (gd, gh, gw)
         assert sc > 0.5
@@ -57,6 +58,7 @@ def test_ncc_3d_pyramid_matches_full():
     T = _template(rad=7, sig=25.0)                                  # 15³ テンプレ
     vols, gts = zip(*[_scene(T, 80, s) for s in range(3)])
     pyr = M.ncc_locate_3d_pyramid(list(vols), T, "cpu", levels=2, win=3)
+    assert len(pyr) == len(vols)
     for (sc, d, h, w), gt in zip(pyr, gts):
         assert abs(d - gt[0]) + abs(h - gt[1]) + abs(w - gt[2]) < 1.5
 
@@ -94,4 +96,5 @@ def test_vol_region_morphology_bit_exact(a):
     }
     for name, ref in refs.items():
         got = V.run_batch_vol(name, vols, a, 0.0, "cpu")
+        assert len(got) == len(vols), name
         assert all(np.array_equal(np.asarray(g), ref(v)) for v, g in zip(vols, got)), name

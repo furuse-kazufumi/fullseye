@@ -19,5 +19,5 @@ def test_tof_transport_depth_marks_only_directly_unlit_patches_invalid():
     transport = lt.transport_matrix_radiosity(profile, albedo=albedo, n_bounces=0)
     out = lt.tof_transport_depth(transport, camera_xz=(0.0, 1.0), n_bounces=0)
     assert np.isnan(out["depth"][0]) and np.isnan(out["bias"][0]) and np.isnan(out["ratio"][0])
-    assert np.isfinite(out["depth"][1:]).all()
-    assert np.isfinite(out["ratio"][1:]).all()
+    for key in ("depth", "true_depth", "bias", "direct_amplitude", "global_amplitude", "ratio"):
+        assert np.isfinite(out[key][1:]).all(), key
