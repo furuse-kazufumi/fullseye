@@ -71,7 +71,7 @@ _INTERNAL = {
     # 2026-12-04(1.2.2): gpu_tier_rules は wheel の `fullseye index` が checkout の tools 無しで GPU tier を
     # 付けるための依存なしの写し(正本は tools/gpu_tier_rules.py)。json_safety.reject_duplicate_keys は MCP の
     # import_json が埋め込み JSON の重複キーを断るための object_pairs_hook。どちらも内部の部品で、利用者の入口ではない。
-    "gpu_tier_rules": 5, "json_safety": 1,
+    "gpu_tier_rules": 5, "json_safety": 3,  # 2026-12-06 1.2.4: サロゲートの逃がしと検査の内部補助 2 本(sf1)
     "algo_codegen": 4, "algo_difftest": 8, "backends": 4, "backends_auto": 2,
     "backends_color": 3, "backends_cv2b": 1, "backends_dl": 3, "backends_extra": 1,
     "backends_halcon_ext": 1, "backends_kornia": 1, "backends_macro": 1,
@@ -122,7 +122,7 @@ _INTERNAL = {
     # studio_panels +1 2026-11-15: 左上の終わり方と絵の印の便(D99 D130): studio_panels.end_state・studio_theme.ui_families。Studio の窓の内側の部品で op ではない
     # studio_panels +1 2026-11-15: 見た目の便(D17 D120 D121 D122): studio_panels.theme_mdi・studio_theme.mark_prose。Studio の窓の内側の部品で op ではない
     # studio_panels +3 2026-11-15: 作業モードの「*」の便(D128): mode_differs / mode_watch / mode_chosen。Studio の窓の内側の部品で op ではない
-    "studio_panels": 58,
+    "studio_panels": 59,  # 2026-12-06 1.2.4: Find panel の破棄の補助 1 本(su1)
     # studio / studio_search 2026-11-13(初回起動の点検の直し、fix/studio-firstrun-2026-11-13): studio +13(op_insertable /
     #   not_insertable_text / starter_ops / entry_sort_of / op_is_ledger / sample_menu_order / format_pixel_readout /
     #   knob_dead_measured / knob_use / knob_role_text / help_plain_markup / plain_summary / help_query_target)、
@@ -176,7 +176,7 @@ _INTERNAL = {
     "studio_pyedit_values": 31, "studio_pyedit_i18n": 5, "studio_pyedit_qt": 9, "studio_pyedit_vars_qt": 14,
     # studio_program_i18n 4 → 5 2026-11-30(同じ便): line_label_forms(「line N: 」の UI の全言語の言い方。右側の 1 行から
     #   その行自身を指す前置きを落とすのに使う)。
-    "studio_program_i18n": 5, "studio_pyedit_safe": 17,
+    "studio_program_i18n": 5, "studio_pyedit_safe": 20,  # 2026-12-06 1.2.4: 静的な説明の取り出し 3 本(sp2)
     # ★2026-11-13(feat/studio-blockselect): コードエディタの矩形選択・複数カーソル・行の操作。Studio の GUI の内側の
     #   部品で、利用者の入口は Studio のエディタ(キー・右クリックのメニュー)。op にも facade にも出さない。
     #   studio_editops 43(Qt なし: 見た目の桁 ↔ 文字の位置・箱 → 行ごとの選択・編集の計画・括弧・キーの表・対訳)、
