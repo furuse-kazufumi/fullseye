@@ -64,9 +64,17 @@ def test_language_is_inferred_from_the_query():
     assert detect_lang("잡음") == "ko" and detect_lang("ノイズ") == "ja"
     assert detect_lang("降噪") == "zh" and detect_lang("Rauschunterdrückung") == "de"
     assert detect_lang("denoise") == "en"
+    for query in ("measure die dimensions", "die edge inspection", "find the die diameter"):
+        assert detect_lang(query) == "en", query
     # 漢字だけの日本語は文字種で決まらない → 要約の当たりで ja を選ぶ
     assert search_ops("二値化", k=5)["lang"] == "ja"
     assert search_ops("Kanten erkennen", k=5)["lang"] == "de"
+
+
+def test_english_die_query_keeps_english_summaries():
+    result = search_ops("measure die dimensions", k=1)
+    assert result["lang"] == "en"
+    assert result["ops"] and "the slope" in result["ops"][0]["summary"]
 
 
 def test_tokenizer_splits_cjk_into_bigrams_and_stems_latin():

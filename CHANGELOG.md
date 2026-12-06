@@ -74,6 +74,11 @@ Studio の不具合の直しの版です。
 - MCP の例外詳細は未知の POSIX 絶対パスを fail-closed で伏せ、`./` で始まる相対名とパス付き http(s) URL の理由を残すようにしました。プロセス内 op の degraded 警告も同じ伏せ字を通します。
 - MCP diagnostics now fail safely on empty previews and all-nonfinite arrays; score audit preflight preserves existing handles and pipeline summaries avoid stale quota-evicted field handles.
 - MCP の handle と viewer の保存を、書き込み成功前に既存資産を追い出さないトランザクション処理に修正。
+## 1.2.4 — (未定)
+
+- helpstore の書庫展開が失敗したとき、一時フォルダを必ず削除してから例外を返すようにしました。
+- MCP の sort 別名検索と英語問い合わせの `die` 言語判定を修正し、配布用の op 索引・検索データの型名も同じ別名表で正規化しました。
+- MCP の実行可能 op 限定検索で候補が空になったとき、成功や計画への遷移を返さないようにしました。
 
 ## 1.2.2 — 2026-12-05
 

@@ -3940,6 +3940,19 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         r["recipes"] = find_recipes(a["query"], limit=recipe_limit, lang=a.get("lang"),
                                       in_sort=a.get("in_sort"), out_sort=a.get("out_sort"), runner="mcp")
         r["tuning_cards"] = tuning_cards(a["query"], [row["name"] for row in r["ops"]], limit=3)
+        if executable_only:
+            # 索引検索の total はフィルタ前の件数。MCP の実行可能フィルタ後は、次のツールへ渡せる候補だけを報告する。
+            # The search total describes unfiltered index hits; after MCP filtering, report only passable candidates.
+            r["raw_total"] = r.get("total", 0)
+            candidate_total = (len(r["ops"]) + len(r.get("retry_ops", [])) +
+                               len(r["recipes"]))
+            r["total"] = candidate_total
+            r["ok"] = bool(candidate_total)
+            r["reason"] = ("executable operators or recipes found" if candidate_total
+                            else "no executable operator or recipe")
+            r["next_tool"] = "fullseye_plan" if candidate_total else "fullseye_find_ops"
+            if not candidate_total:
+                r["hint"] = "retry with executable_only=False or broaden the query"
         if a.get("detail"):
             text = _format(r)
             for recipe in r["recipes"]:

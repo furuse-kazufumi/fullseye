@@ -38,6 +38,8 @@ __all__ = [
 #: 台帳の型名 → 2-D レジストリの型名(同じものを指す対)。比べる前にこれで寄せる。
 SORT_ALIASES = {
     "image2d": "image", "mask": "region", "rgbimage": "color", "rgb": "color", "voxel": "volume",
+    "contour2d": "contour", "features": "feature", "pointcloud": "points",
+    "images": "seq<image>", "video": "seq<image>",
 }
 
 #: 群の名前(この順に並べる)
@@ -184,7 +186,10 @@ def canonical_sort(sort: Optional[str]) -> Optional[str]:
     """型名を台帳・レジストリ共通の代表名に寄せる(``image2d`` → ``image``、``mask`` → ``region`` …)。"""
     if sort is None:
         return None
-    return SORT_ALIASES.get(sort, sort)
+    # Keep Studio on the generated graph table; the local entries cover Studio-only legacy names.
+    # Studio も生成済みグラフ表を使い、ローカル表は Studio 固有の旧名だけを補う。
+    from fullseye.opsearch import normalize_sort
+    return normalize_sort(SORT_ALIASES.get(sort, sort))
 
 
 # --------------------------------------------------------------------------- #
@@ -303,7 +308,7 @@ def _first_sort(in_sort: Optional[str]) -> tuple[Optional[str], list]:
     if not in_sort:
         return None, []
     parts = [p.strip() for p in in_sort.split("×") if p.strip()]
-    return (parts[0] if parts else None), parts[1:]
+    return (canonical_sort(parts[0]) if parts else None), [canonical_sort(part) for part in parts[1:]]
 
 
 def _ledger_names() -> frozenset:

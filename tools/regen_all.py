@@ -97,6 +97,9 @@ CHAIN = [
     (["tools/gen_examples_readme.py"], "examples/README.md"),
     (["tools/gen_oss_landscape.py"], "既存 OSS の地図(docs/literature/oss_landscape.json → OSS_LANDSCAPE.md)"),
     (["tools/gen_view2026_story_gifs.py"], "ViEW2026 の 2-D 展示を流れで見せる story GIF と台帳"),
+    # The MCP package data reads the graph's generated alias table.
+    # MCP の配布用データは生成済みグラフの別名表を読む。
+    (["tools/gen_op_facets.py"], "single op graph and its generated facets"),
     # 索引と op ノートの後(複製するので)。ViEW の Fullseye 使用門は配布用 OP_INDEX を読むので、gen_mcp_data より前では古い索引を見る。
     (["tools/gen_mcp_data.py"], "fullseye/data operator search, cards, and probe metadata"),
     (["tools/gen_c_api_ops.py"], "C SDK の型閉包 op 台帳(JSON + help)"),
@@ -131,7 +134,6 @@ CHAIN = [
     #   型ごとの役割の台帳 docs/TYPE_ROLES.json(手書き)と突き合わせる。
     (["tools/type_connectivity.py", "--md", "docs/TYPE_CONNECTIVITY.md"],
      "docs/TYPE_CONNECTIVITY.md(全型の役割と、入口・終端へのつながり)"),
-      (["tools/gen_op_facets.py"], "single op graph and its generated facets"),
     # OP_GRAPH(gen_op_facets)の後、docmap(gen_docs_index_ops、文書の題を読む)の前。RECIPE_INDEX は読まない。
     # GPU の欄は手で撮る snapshot docs/recipe_gpu_routes.json(tools/snapshot_recipe_gpu_routes.py、別 worktree が
     # 要るので鎖に入れない)だけを読む。
@@ -348,7 +350,7 @@ READS = {
         "docs/MCP.md"],                                 # 題だけ(ORDER_EXEMPT、2026-11-05)
     # op ノートの GPU 欄・索引の gpu 欄は gpu_route(規則表の許可リストの道と場面の台帳)から書く
     "tools/gen_mcp_data.py": ["docs/OP_INDEX.json", "docs/ops/*", "fullseye/data/DEVICE_RULES.json",
-                              "fullseye/data/GPU_ACCEL_USE.json"],
+                              "fullseye/data/GPU_ACCEL_USE.json", "fullseye/data/OP_GRAPH.json"],
     "tools/gen_op_facets.py": ["docs/OP_INDEX.json", "docs/ops/families.json",
                                   "docs/ops/families_timing.json"],
     "tools/gen_recipe_index.py": ["fullseye/data/OP_SEARCH.json", "fullseye/data/OP_GRAPH.json",
@@ -356,7 +358,8 @@ READS = {
     # 2026-11-13: pipeline の計測値に op の意味(OP_CARDS の要約)を付けるので、判定の実行が OP_CARDS を読む
     "tools/gen_mcp_input_independent.py": ["fullseye/data/OP_GRAPH.json", "fullseye/data/OP_CARDS.json"],
     "tools/gen_recipe_coverage.py": ["fullseye/data/OP_GRAPH.json", "fullseye/data/OP_INDEX.json"],
-    "tools/gen_recipe_retrieval_report.py": ["fullseye/data/RECIPE_INDEX.json"],
+    "tools/gen_recipe_retrieval_report.py": ["fullseye/data/RECIPE_INDEX.json",
+                                              "fullseye/data/OP_GRAPH.json"],
     # 2026-11-13: plan が入力の中身を読まない op(MCP_INPUT_INDEPENDENT)を経路から外す
     "tools/measure_mcp_context.py": ["fullseye/data/OP_GRAPH.json", "fullseye/data/OP_SEARCH.json",
                                       "fullseye/data/OP_CARDS.json", "fullseye/data/OP_PROBE.json",

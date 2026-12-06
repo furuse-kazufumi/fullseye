@@ -50,6 +50,23 @@ def test_unsafe_members_are_refused(tmp_path, monkeypatch):
     assert not (tmp_path / "escape.html").exists()
 
 
+def test_extraction_io_failure_removes_temporary_cache(tmp_path, monkeypatch):
+    import fileio
+
+    archive = tmp_path / "help.tar.xz"
+    archive.write_bytes(b"archive bytes are not read")
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("FULLSEYE_CACHE_DIR", str(cache))
+
+    def fail_archive_extract(*args, **kwargs):
+        raise OSError("simulated archive read failure")
+
+    monkeypatch.setattr(fileio, "archive_extract", fail_archive_extract)
+    with pytest.raises(OSError, match="simulated archive read failure"):
+        HS._extract(str(archive))
+    assert not list(cache.glob("op_help-tmp-*"))
+
+
 def test_a_checkout_reads_the_directory_without_extracting():
     assert HS._has_html(HS.HELP_DIR), "the checkout should carry the generated help HTML"
     assert HS.html_root() == HS.HELP_DIR
