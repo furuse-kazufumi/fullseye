@@ -120,8 +120,12 @@ def test_japanese_mode_leaves_no_english_only_chrome(win):
 
 def test_english_mode_has_no_cjk_chrome(win):
     win._apply_language("en"); _pump()
-    mixed = sorted(t for t in _texts(win) if _CJK.search(t) and t not in studio.LANGUAGES.values()
-                   and t != "Language / 言語 / 语言")
+    allowed_language_labels = set(studio.LANGUAGES.values()) | {"Language / 言語 / 语言"}
+    for code in ("zh", "tw", "ko", "de", "hi"):
+        allowed_language_labels.add(
+            "%s (Partial translation %d%%)" %
+            (studio.LANGUAGES[code], studio.LANGUAGE_TRANSLATION_PERCENT[code]))
+    mixed = sorted(t for t in _texts(win) if _CJK.search(t) and t not in allowed_language_labels)
     assert not mixed, "英語モードに日本語が混ざっている(%d 件): %s" % (len(mixed), mixed[:20])
 
 
@@ -204,7 +208,7 @@ PENDING_ROWS += 1    # 「前段の出力を受けられる op だけ表示」�
 PENDING_ROWS -= 3    # 2026-11-23: 最初の 3 手の帯の 3 文(作例の一覧・ファイルを落とせます・ドラッグ&ドロップ)に 6 言語の訳を付けて strings へ移した(Linux の G15)
 PENDING_ROWS -= 2    # 2026-12-05: パネルを探す窓の入力欄の案内とツールヒントに 6 言語の訳を付けて strings へ移した(1.2.2)
 # 2026-12-06 UX-L2b: S6〜S11 の追加行は strings へ移した。残りは実測値で固定する。
-PENDING_ROWS = 443
+PENDING_ROWS = 442
 
 
 # --------------------------------------------------------------------------- #

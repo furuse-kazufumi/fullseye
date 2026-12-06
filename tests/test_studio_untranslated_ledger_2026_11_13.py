@@ -57,6 +57,8 @@ _TR_INSIDE = ("flash", "report_error", "setText", "setToolTip", "addAction")
 #: 呼び出しごとの件数の下限(走査が一部だけ空になっても気づく。実数の 8 割ほど)
 # UX-S10 localized five Studio window titles; retain a floor for the remaining titles.
 # UX-S10 で Studio の窓題5件を翻訳したため、残りの窓題10件に下限を保つ。
+# setText is 29 after L2b translated one direct status assignment; keep the
+# measured floor until the remaining direct literals are localized in L2c2.
 _FLOORS = {"flash": 5, "report_error": 28, "setWindowTitle": 10, "setText": 29, "setPlaceholderText": 2}
 
 _S9_FLASH_PERCENT = {
@@ -308,6 +310,7 @@ def test_s9_headless_japanese_settings_and_tool_dialogs(monkeypatch, tmp_path):
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     win, _model = studio.build_window(studio.PipelineModel(studio.demo_image(32)))
+    old_language = studio._UI_LANG["code"]
     win._apply_language("ja")
     dialogs = []
     old_exec = QtWidgets.QDialog.exec
@@ -342,6 +345,7 @@ def test_s9_headless_japanese_settings_and_tool_dialogs(monkeypatch, tmp_path):
         QtWidgets.QDialog.exec = old_exec
         for dlg in dialogs:
             dlg.close()
+        win._apply_language(old_language)
         win.close_guard = lambda: True
         win.quiesce(); win.close(); app.processEvents()
 

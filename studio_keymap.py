@@ -325,6 +325,7 @@ COMMANDS = (
     _c("save_pipeline", "Save pipeline…", _W, "Ctrl+Shift+S"),
     _c("export", "Export…", _W, "Ctrl+E"),
     _c("code_to_editor", "Pipeline as code → editor", _W, "Ctrl+Shift+E", "label:Pipeline as code → editor"),
+    _c("result_to_ledger", "Send this result to a ledger op…", _W),
     _c("project_open", "Open folder…", _W),
     _c("project_new", "New project…", _W),
     _c("project_panel", "Project", _W, "Ctrl+Shift+J"),

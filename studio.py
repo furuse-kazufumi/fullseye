@@ -8824,7 +8824,8 @@ def build_window(model=None, start_mode="pipeline"):
     # 第 2 便: プロジェクト = フォルダ。入口は File メニュー・パレット・パネル一覧・「パネルを探す」・キー・パネルへのフォルダのドロップ
     act_project_open = _act("Open folder…", None, "Choose a folder: it becomes the project and its files are listed in the Project panel")
     act_project_new = _act("New project…", None, "Create a project folder with the standard sub-folders: images, pipelines, programs, params, results")
-    act_project_panel = _act("Project", "Ctrl+Shift+J", "Show the Project panel: the project folder as a tree of files")
+    # Rebound to the dock toggle after the dock is created below.
+    act_project_panel = _act("Project", None, "Show the Project panel: the project folder as a tree of files")
     # D87 (2026-11-15, integration of [束]): the parameter bundles side by side (studio_params_qt), from the Window menu
     # and the palette. It opens empty or with the files it had open before.
     act_params_window = _act("Parameters…", None, "Open the parameter window: several parameter files side by side, "
@@ -8938,6 +8939,7 @@ def build_window(model=None, start_mode="pipeline"):
     m.addAction(act_first_steps)
     act_formats = _act("Files you can open (drag && drop)…", "",
                        "Every file type Studio opens by drag and drop: what opens it, ASCII / binary, needed packages")
+    act_formats.setData("Files you can open (drag & drop)…")
     m.addAction(act_formats)
     m.addSeparator()
     act_feedback = QtGui.QAction("Feedback / Report an issue…", win)
@@ -10050,6 +10052,10 @@ def build_window(model=None, start_mode="pipeline"):
     dock_vars = _mk_dock("Variables & Objects", var_w, "dock_variables")
     proj_w = QtWidgets.QWidget()                      # 第 2 便: プロジェクト(フォルダ)のツリー。中身は build_panel が作る
     dock_project = _mk_dock("Project", proj_w, "dock_project")
+    # The dock's own toggle action is shared by the menus and keymap registry.
+    act_project_panel = dock_project.toggleViewAction()
+    act_project_panel.setObjectName("keymap:project_panel")
+    act_project_panel.setShortcut(QtGui.QKeySequence("Ctrl+Shift+J"))
 
     SyncView = _sync_view_class(QtWidgets, QtGui, QtCore)
     sync_group = ViewSyncGroup()                          # Stage in -> out panes + A / B panes (+ the main view, optionally)
@@ -14184,6 +14190,8 @@ def build_window(model=None, start_mode="pipeline"):
                 n_fig = figs_show(getattr(dlg, "_figdir", ""))
                 status.setText((tr("PASS ✓") if ok else tr("FAIL (exit %d)") % code_)
                                + ("   " + tr("%d figure(s)") % n_fig if n_fig else ""))
+                if n_fig:
+                    tabs.setCurrentWidget(figs_area)
                 dlg._proc = None
                 b_run.setEnabled(True); b_run.setText(tr("Run"))
             proc.readyRead.connect(on_out)
@@ -15684,16 +15692,15 @@ def build_window(model=None, start_mode="pipeline"):
                                 % (len(stages), truncate(state["errors"][-1][1], 100)))
         else:
             notices = hdev_last_notices()
-            if notices:
-                msg = "  ·  ".join(notices[:3])
-                code_status.setText(tr("applied %d stage(s)  ·  %s") % (len(stages), msg))
-                flash(msg)
-                return
+            messages = ["  ·  ".join(notices[:3])] if notices else []
             # ★P-13(2026-11-12): `gaussian (9.0, -3.0)` は通り、ライブラリが 0..1 に丸めて走らせる
             # (FullseyeFallbackWarning が出るだけで、画面は何も言わなかった)。どの値を何として走らせたかを言う。
             clamped = hdev_last_clamped()
             if clamped:
                 msg = tr("⚠ knob outside 0..1, ran with the nearest limit: %s") % "  ·  ".join(clamped[:3])
+                messages.append(msg)
+            if messages:
+                msg = "  ·  ".join(messages)
                 code_status.setText(tr("applied %d stage(s)  ·  %s") % (len(stages), msg))
                 flash(msg)
         return apply_gen
@@ -17964,7 +17971,9 @@ def build_window(model=None, start_mode="pipeline"):
         synthetic = eb.provenance.startswith("synthetic")
         dlg = QtWidgets.QDialog(win)
         dlg.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        dlg.setWindowTitle(tr("Compound eye → brain (connectome wave)…").rstrip("…"))
+        title = tr("Compound eye → brain (connectome wave)…").rstrip("…")
+        provenance = tr(" — synthetic surrogate") if synthetic else tr(" — MaleCNS right eye + hubs")
+        dlg.setWindowTitle(title + provenance)
         tag_dialog(dlg, "viewer", backend="conngraph reservoir (numpy)")
         lay = QtWidgets.QVBoxLayout(dlg)
         cap = QtWidgets.QLabel("Move the mouse over the eye: the column under the cursor is stimulated and the response "
@@ -18684,17 +18693,6 @@ def build_window(model=None, start_mode="pipeline"):
         win._layout_state = studio_layout.set_override(win._layout_state, "project", visible=True, collapsed=False)
         _apply_layout_state(); dock_project.show(); dock_project.raise_(); _save_layout_state()
         win._project["tree"].setFocus()
-    act_project_panel.setCheckable(True)
-
-    def _toggle_project_panel(_checked=False):
-        if dock_project.isVisible():
-            dock_project.hide()
-        else:
-            _show_project_panel()
-
-    act_project_panel.triggered.connect(_toggle_project_panel)
-    dock_project.visibilityChanged.connect(act_project_panel.setChecked)
-
     def _params_strip_rule(w_, h_, now_):
         return studio_panels.strip_side(w_, h_, now_, win._panels.get("strip_mode", "auto"))
 
@@ -19125,7 +19123,8 @@ def build_window(model=None, start_mode="pipeline"):
             top.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
             top._fs_auto_title = getattr(sub, "_fs_auto_title", False)
             top._fs_handle = getattr(sub, "_fs_handle", 0)
-            top.setWindowTitle(tr("%s — detached") % (title or (tr("Graphics %d") % top._fs_handle)))
+            base = title or (tr("Graphics %d") % top._fs_handle)
+            top.setWindowTitle(base + tr(" — detached"))
             top.setStyleSheet(win.styleSheet())
             if os.path.exists(_ICON_PATH):
                 top.setWindowIcon(QtGui.QIcon(_ICON_PATH))
@@ -19159,8 +19158,9 @@ def build_window(model=None, start_mode="pipeline"):
                 return None
             inner = top.takeCentralWidget()
             title = top.windowTitle()
-            if title.endswith(tr(" — detached")):
-                title = title[:-len(tr(" — detached"))]
+            detached_suffix = tr(" — detached")
+            if title.endswith(detached_suffix):
+                title = title[:-len(detached_suffix)]
             auto_title = getattr(top, "_fs_auto_title", False)
             if top in win._detached_graphics:
                 win._detached_graphics.remove(top)
@@ -19562,7 +19562,7 @@ def build_window(model=None, start_mode="pipeline"):
         for top in list(getattr(win, "_detached_graphics", []) or []):
             if getattr(top, "_fs_auto_title", False):
                 base = tr("Graphics %d") % getattr(top, "_fs_handle", 0)
-                top.setWindowTitle(tr("%s — detached") % base)
+                top.setWindowTitle(base + tr(" — detached"))
 
     def apply_language(lang):
         # 受け付ける言語は i18n.json の 'languages' が決める —— ここに固定の許可リストを
@@ -20092,16 +20092,6 @@ def build_window(model=None, start_mode="pipeline"):
         # panel; a third: rows whose buttons join the strip as more groups - the Pipeline's Export & I/O)
         "variables": (vrow, None), "ab": (_abbtn, None), "graphics_1": (itop, view)}
     studio_panels.install(win, tr, _settings)   # panel bar + title bands + first-run arrangement (image + code)
-    # パネルの並びを終えた後、Project の toggle を登録簿の QAction に置き換える。
-    # Replace the Project toggle with its registry-backed action after panel ordering is complete.
-    _project_toggle = dock_project.toggleViewAction()
-    if _project_toggle in menu_panels.actions():
-        _project_pos = menu_panels.actions().index(_project_toggle)
-        _project_after = menu_panels.actions()[_project_pos + 1] if _project_pos + 1 < len(menu_panels.actions()) else None
-        menu_panels.removeAction(_project_toggle)
-        menu_panels.insertAction(_project_after, act_project_panel)
-    elif act_project_panel not in menu_panels.actions():
-        menu_panels.insertAction(menu_panels.actions()[0] if menu_panels.actions() else None, act_project_panel)
     menu_panels.addSeparator()
     menu_panels.addAction(act_params_window)    # D87: Window ▸ Panels ▸ Parameters… (keep Window grouped)
     studio_theme.watch_code_fonts(QtWidgets.QApplication.instance())   # dialogs / editor tabs built later

@@ -19,7 +19,8 @@ NAMES = {"gaussian", "invert"}
         ("gaussian (abc, 0.5)", "argument a"),
     ],
 )
-def test_program_parser_rejects_ambiguous_or_malformed_arguments(program, expected):
+def test_program_parser_rejects_ambiguous_or_malformed_arguments(program, expected, monkeypatch):
+    monkeypatch.setitem(studio._UI_LANG, "code", "en")
     stages, errors = studio.parse_hdev_program(program, NAMES)
 
     assert stages == []
@@ -27,7 +28,8 @@ def test_program_parser_rejects_ambiguous_or_malformed_arguments(program, expect
     assert expected in errors[0]
 
 
-def test_program_parser_rejects_nonconstant_if_without_running_its_body():
+def test_program_parser_rejects_nonconstant_if_without_running_its_body(monkeypatch):
+    monkeypatch.setitem(studio._UI_LANG, "code", "en")
     for condition in ("threshold > 3", "use_blur"):
         stages, errors = studio.parse_hdev_program(
             "if %s\ngaussian (0.2, 0.3)\nendif" % condition, NAMES)
@@ -77,15 +79,17 @@ def test_offscreen_program_status_shows_the_localised_error(monkeypatch, tmp_pat
     monkeypatch.setattr(studio, "ERROR_HOOK", lambda *args: None)
     win, _model = studio.build_window(studio.PipelineModel(studio.demo_image(32)))
     win.show()
+    old_language = studio._UI_LANG["code"]
     try:
         win._apply_language("ja")
         win._program["edit"].setPlainText("gaussian (0.2, 0.3\n")
         win._program["apply"]()
         status = win._program["status"]().text()
+        assert "Showing the previous result" not in status
         assert "missing" not in status
         assert "ありません" in status
     finally:
-        win._apply_language("en")
+        win._apply_language(old_language)
         win.close_guard = lambda: True
         win.quiesce()
         win.close()
