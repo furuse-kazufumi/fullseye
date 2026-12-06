@@ -8754,7 +8754,7 @@ def build_window(model=None, start_mode="pipeline"):
         a.setProperty("_fs_i18n_key", source_text)
         if source_tip:
             a.setProperty("_fs_i18n_tip_key", source_tip)
-        a.setData(source_text)                            # palette search keeps the English source key
+        a.setData(_escape_action_ampersands(source_text)) # palette search keeps the escaped English source key
         if shortcut:
             a.setShortcut(QtGui.QKeySequence(shortcut))
         if tip:
@@ -16674,11 +16674,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     # right-click context menus (dev-IDE density: act where you point) --------- #
     def _ctx_menu(widget, actions_fn, select_under_cursor=False):
-        # QAbstractScrollArea sends the native context event to its viewport;
-        # attach there so the real list right-click reaches the same menu.
-        # / スクロール領域では本物の右クリックが viewport に届くため、そこへも接続する。
-        context_target = widget.viewport() if hasattr(widget, "viewport") else widget
-        context_target.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        widget.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
 
         def _show(pos):
             if select_under_cursor:
@@ -16697,7 +16693,7 @@ def build_window(model=None, start_mode="pipeline"):
                 else:
                     menu.addAction(label).triggered.connect(cb)
             menu.exec(widget.mapToGlobal(pos))
-        context_target.customContextMenuRequested.connect(_show)
+        widget.customContextMenuRequested.connect(_show)
         return actions_fn                       # returned for tests / reuse
 
     def _op_ctx():

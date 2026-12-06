@@ -57,9 +57,11 @@ _TR_INSIDE = ("flash", "report_error", "setText", "setToolTip", "addAction")
 #: 呼び出しごとの件数の下限(走査が一部だけ空になっても気づく。実数の 8 割ほど)
 # UX-S10 localized five Studio window titles; retain a floor for the remaining titles.
 # UX-S10 で Studio の窓題5件を翻訳したため、残りの窓題10件に下限を保つ。
-# setText is 29 after L2b translated one direct status assignment; keep the
+# setText is 28 after L2b translated one direct status assignment; keep the
 # measured floor until the remaining direct literals are localized in L2c2.
-_FLOORS = {"flash": 5, "report_error": 28, "setWindowTitle": 10, "setText": 29, "setPlaceholderText": 2}
+# UX-L2d: flash is now 2 because direct English messages were routed through tr().
+# UX-L2d: flash は直書きの英語を tr() に通すようになり、実測値が 2 まで減った。
+_FLOORS = {"flash": 2, "report_error": 28, "setWindowTitle": 10, "setText": 28, "setPlaceholderText": 2}
 
 _S9_FLASH_PERCENT = {
     "step %d/%d — %s (showing this stage's result)", "stage %d (%s) %s",

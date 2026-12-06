@@ -56,35 +56,15 @@
     ],
     [
       "flash",
-      "copied signature: "
-    ],
-    [
-      "flash",
-      "copied signature: "
-    ],
-    [
-      "flash",
       "frame B loaded: "
-    ],
-    [
-      "flash",
-      "opened example source: "
-    ],
-    [
-      "flash",
-      "opened guide: "
     ],
     [
       "flash",
       "perception: "
     ],
     [
-      "flash",
-      "saved "
-    ],
-    [
-      "flash",
-      "saved "
+      "report_error",
+      "3-D example source"
     ],
     [
       "report_error",
@@ -361,10 +341,6 @@
     [
       "setText",
       "● unapplied edits — Apply to run, or Reset to discard"
-    ],
-    [
-      "setText",
-      "✕ general-algorithm op(s) can't run in an image pipeline: "
     ],
     [
       "setToolTip",

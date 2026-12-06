@@ -2,7 +2,10 @@
 
 import json
 import re
+import unicodedata
 from pathlib import Path
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,15 +32,22 @@ _ALLOWED_QUESTION_KEYS = frozenset({
     "Go back to the previous shortcuts (%d changed)? Your current ones (%d changed) take their place, "
     "so this button can bring them back.",
 })
+_KNOWN_QUESTION_KEYS = _ALLOWED_QUESTION_KEYS | frozenset({
+    "%s already has files. Only the missing sub-folders will be created; nothing is overwritten.\nContinue?",
+    "'%s' has unsaved changes — close anyway?",
+    "'%s' is not defined — did you mean '%s'?",
+    "There is no op named '%s' — did you mean '%s'?",
+})
 
 
 def _problems(value, source_key=None, path="root", is_key=False):
     """Collect suspicious strings / 怪しい文字列を収集する。"""
     if isinstance(value, dict):
         out = []
+        table = path in ("root.strings", "root.pending_translation")
         for key, child in value.items():
             out.extend(_problems(key, source_key, path + ".<key>", True))
-            child_source = key if key in _ALLOWED_QUESTION_KEYS else source_key
+            child_source = key if table or key in _ALLOWED_QUESTION_KEYS else source_key
             out.extend(_problems(child, child_source, path + "." + str(key), False))
         return out
     if isinstance(value, list):
@@ -45,9 +55,16 @@ def _problems(value, source_key=None, path="root", is_key=False):
         for i, child in enumerate(value):
             out.extend(_problems(child, source_key, "%s[%d]" % (path, i), False))
         return out
-    if (not isinstance(value, str) or value in _ALLOWED_QUESTION_KEYS
-            or source_key in _ALLOWED_QUESTION_KEYS):
+    if not isinstance(value, str):
         return []
+    if is_key and value in _KNOWN_QUESTION_KEYS:
+        return []
+    if not is_key and source_key in _ALLOWED_QUESTION_KEYS:
+        return []
+    if any(unicodedata.category(ch) == "Cc" and ch not in "\t\n\r" for ch in value):
+        return [(path, value)]
+    if is_key and "?" in value:
+        return [(path, value)]
     if "\ufffd" in value or re.search(r"\?{2,}", value):
         return [(path, value)]
     if not is_key and "?" in value and _ASCII_ONLY.fullmatch(value):
@@ -87,6 +104,12 @@ def test_all_studio_translation_json_has_no_replacement_or_corrupted_question_ma
     assert not problems, problems[:10]
 
 
-def test_corruption_gate_rejects_a_mutated_translation():
-    """A ``??`` mutation must fail closed / 人為的な文字化けを拒否する。"""
-    assert _problems({"source": {"ja": "broken??"}})
+@pytest.mark.parametrize("mutated", [
+    {"strings": {"source": {"ja": "broken\x00930"}}},
+    {"strings": {"source?": {"ja": "broken"}}},
+    {"strings": {"source →": {"ja": "broken?"}}},
+    {"strings": {"source": {"ja": "broken??"}}},
+])
+def test_corruption_gate_rejects_mutated_translations(mutated):
+    """The gate rejects controls, question-mark keys, and lost symbols / 文字化けの三種を拒否する。"""
+    assert _problems(mutated)
