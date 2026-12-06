@@ -4257,6 +4257,27 @@ def _hdev_error(errs, line, text):
     errs.append(_HdevError(line, text))
 
 
+def _hdev_sentence_separator(lang=None):
+    """Return the sentence boundary used between a diagnostic and its hint.
+
+    Use a language-appropriate boundary instead of concatenating two complete
+    sentences with a bare space. / 診断文と案内文の境界を言語ごとにそろえる。
+    """
+    code = lang or _UI_LANG.get("code", "en")
+    if code in ("ja", "zh", "tw"):
+        return "。"
+    if code == "hi":
+        return "। "
+    return ". "
+
+
+def _hdev_join_sentences(parts, lang=None):
+    """Join complete diagnostic sentences with exactly one local boundary."""
+    separator = _hdev_sentence_separator(lang)
+    cleaned = [str(part).rstrip(" \t\r\n" + separator.strip()) for part in parts if str(part).strip()]
+    return separator.join(cleaned)
+
+
 _HDEV_NOTICES: dict = {}
 
 
@@ -4292,7 +4313,8 @@ def _hdev_parse_op(line, lineno, errs, names):
         _hdev_error(errs, lineno, tr("line %d: unknown op '%s'%s") % (lineno, name, _did_you_mean(name, names)))
         return None
     if len(args) > 2:
-        decimal_hint = tr(" Use '.' for decimal points.") if re.search(r"\d,\d", inner if open_pos >= 0 else line) else ""
+        decimal_hint = (_hdev_sentence_separator() + tr(" Use '.' for decimal points.").lstrip()
+                        if re.search(r"\d,\d", inner if open_pos >= 0 else line) else "")
         _hdev_error(errs, lineno, tr("line %d: %s takes at most 2 arguments (a, b), got %d%s") %
                     (lineno, name, len(args), decimal_hint))
         return None
@@ -4316,7 +4338,7 @@ def _hdev_parse_op(line, lineno, errs, names):
         if not (0.0 <= val <= 1.0):
             shown, used = "%.6g" % val, "%.6g" % max(0.0, min(1.0, val))
             if shown != used:                          # 1.0000000001 のような丸め誤差は知らせない
-                _HDEV_CLAMPED.setdefault(lineno, []).append("%s %s=%s → %s" % (name, key, shown, used))
+                _HDEV_CLAMPED.setdefault(lineno, []).append((name, key, shown, used))
     if open_pos >= 0 and re.search(r"\d,\d", inner):
         _HDEV_NOTICES.setdefault(lineno, []).append(
             tr("line %d: read '%s' as two arguments; if you meant a decimal, write '%s'.") %
@@ -4371,7 +4393,8 @@ def _program_plain_stage_limit_message(line, expanded, limit=MAX_PROGRAM_STAGES)
 
 def hdev_last_clamped():
     """直近の Program の解析で 0..1 に丸めたつまみの一覧(行の順。``"line 3: gaussian a=9 → 1"``)。"""
-    return ["line %d: %s" % (ln, msg) for ln in sorted(_HDEV_CLAMPED) for msg in dict.fromkeys(_HDEV_CLAMPED[ln])]
+    return [tr("line %d: %s") % (ln, tr("%s %s=%s → %s") % tuple(item))
+            for ln in sorted(_HDEV_CLAMPED) for item in dict.fromkeys(_HDEV_CLAMPED[ln])]
 
 
 def _hdev_eval_cond(expr):
@@ -15651,11 +15674,11 @@ def build_window(model=None, start_mode="pipeline"):
         # pipeline via this path, which writes model.stages directly (no add_stage backstop).
         general = [s[0] for s in stages if (_op_row(s[0]) or {}).get("backend") == "general"]
         if general:
-            code_status.setText("✕ general-algorithm op(s) can't run in an image pipeline: "
-                                + ", ".join(general[:3]))
+            general_text = tr("general-algorithm op(s) can't run in an image pipeline: %s") % ", ".join(general[:3])
+            code_status.setText("✕ " + general_text)
             flash(tr("‘%s’ is a general-algorithm op (seq/scalar) — run it via CLI: "
                      "fullseye algo run %s") % (general[0], general[0]))
-            _mark_unapplied("general-algorithm op(s) can't run in an image pipeline: " + ", ".join(general[:3]))
+            _mark_unapplied(general_text)
             return
         push_undo()
         view.set_notice(None)                 # this text is being applied
@@ -15692,7 +15715,7 @@ def build_window(model=None, start_mode="pipeline"):
                                 % (len(stages), truncate(state["errors"][-1][1], 100)))
         else:
             notices = hdev_last_notices()
-            messages = ["  ·  ".join(notices[:3])] if notices else []
+            messages = [_hdev_join_sentences(notices[:3])] if notices else []
             # ★P-13(2026-11-12): `gaussian (9.0, -3.0)` は通り、ライブラリが 0..1 に丸めて走らせる
             # (FullseyeFallbackWarning が出るだけで、画面は何も言わなかった)。どの値を何として走らせたかを言う。
             clamped = hdev_last_clamped()
@@ -15700,7 +15723,7 @@ def build_window(model=None, start_mode="pipeline"):
                 msg = tr("⚠ knob outside 0..1, ran with the nearest limit: %s") % "  ·  ".join(clamped[:3])
                 messages.append(msg)
             if messages:
-                msg = "  ·  ".join(messages)
+                msg = _hdev_join_sentences(messages)
                 code_status.setText(tr("applied %d stage(s)  ·  %s") % (len(stages), msg))
                 flash(msg)
         return apply_gen
@@ -16605,7 +16628,11 @@ def build_window(model=None, start_mode="pipeline"):
 
     # right-click context menus (dev-IDE density: act where you point) --------- #
     def _ctx_menu(widget, actions_fn, select_under_cursor=False):
-        widget.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        # QAbstractScrollArea sends the native context event to its viewport;
+        # attach there so the real list right-click reaches the same menu.
+        # / スクロール領域では本物の右クリックが viewport に届くため、そこへも接続する。
+        context_target = widget.viewport() if hasattr(widget, "viewport") else widget
+        context_target.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
 
         def _show(pos):
             if select_under_cursor:
@@ -16617,13 +16644,14 @@ def build_window(model=None, start_mode="pipeline"):
             if not items:
                 return
             menu = QtWidgets.QMenu(widget)
+            widget._last_context_menu = menu       # testable record of the real popup / 本物のポップアップを検査可能にする
             for label, cb in items:
                 if label == "---":
                     menu.addSeparator()
                 else:
                     menu.addAction(label).triggered.connect(cb)
             menu.exec(widget.mapToGlobal(pos))
-        widget.customContextMenuRequested.connect(_show)
+        context_target.customContextMenuRequested.connect(_show)
         return actions_fn                       # returned for tests / reuse
 
     def _op_ctx():

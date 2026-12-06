@@ -969,6 +969,72 @@ def test_studio_ui_strings_are_translated(lang):
     assert d["guide"].get(lang), "クイックガイドに %s 版が無い" % lang
 
 
+# A small, explicit list of values that are legitimately identical to the English
+# key. / 英語キーと同じでもよい技術語を、理由つきで固定する。
+_STUDIO_COPY_ALLOWLIST = {
+    "line %d: %s": "format-only",
+    "%s %s=%s → %s": "format-only",
+    "%s: %s": "format-only",
+    "1:1 (1)": "format-only",
+    "Python": "product-name",
+    "Python Editor…": "product-name",
+    "3-D Operators…": "product-name",
+    "summary.csv": "technical-name",
+    "Audio window": "technical-name",
+    "Document viewer": "technical-name",
+    "Extensions": "technical-name",
+    "Image viewer": "technical-name",
+    "NumPy array": "product-name",
+    "Operator timeout": "technical-name",
+    "Robot player": "technical-name",
+    "Video cube": "technical-name",
+    "current image": "technical-name",
+    "sample (synthetic)": "technical-name",
+    "sample value: ": "technical-name",
+    "data: ": "technical-name",
+    "ledger: ": "technical-name",
+    "min ": "unit",
+    "tol ": "unit",
+    "op: ": "operator-name",
+    "sample: ": "operator-name",
+    "recent: ": "operator-name",
+    "xt slit scan": "technical-name",
+    "xy frame": "technical-name",
+    "yt slit scan": "technical-name",
+    "OK": "standard-token",
+    "Cluster": "technical-name",
+    "Code": "technical-name",
+    "Debug": "standard-token",
+    "Pipeline": "technical-name",
+    "Pipelines": "technical-name",
+    "Release": "standard-token",
+    "↺ cache": "standard-token",
+}
+
+
+def test_studio_ui_strings_are_not_english_copies():
+    """Reject copied English values, while documenting the bounded exceptions.
+
+    The gate is deliberately value-based: a translation field that merely exists
+    is not enough. / 欄の存在ではなく、英語原文との同一性を検査する。
+    """
+    with open(os.path.join(ROOT, "studio_assets", "i18n.json"), encoding="utf-8") as f:
+        data = json.load(f)
+    same = []
+    examined = 0
+    for section in ("strings", "tooltips"):
+        for key, row in data[section].items():
+            for lang in _UI_TARGET_LANGS:
+                examined += 1
+                value = re.sub(r"\s+", " ", str((row or {}).get(lang, ""))).strip().casefold()
+                source = re.sub(r"\s+", " ", key).strip().casefold()
+                if value == source and key not in _STUDIO_COPY_ALLOWLIST:
+                    same.append((section, lang, key))
+    assert len(_STUDIO_COPY_ALLOWLIST) == 37
+    assert examined >= 950, examined                 # 9割下限: 空の表では通さない
+    assert not same, "英語原文の写し(%d): %s" % (len(same), same[:20])
+
+
 def test_ledger_help_pages_ship_in_the_wheel():
     """台帳族と翻訳頁が package-data の glob に載っていること。
 
