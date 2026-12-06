@@ -51,6 +51,39 @@ def _wait_process(app, proc, timeout=3.0):
     assert proc.state() == QtCore.QProcess.Running, "child process did not start in time"
 
 
+def _pid_is_running(pid):
+    """Check a PID without sending a signal / シグナルを送らず PID の生存を調べる。"""
+    assert pid > 0
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        try:
+            exit_code = wintypes.DWORD()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return False
+            return exit_code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def _start_example_sleep(app, win, monkeypatch, kind, script):
     """Open one Examples gallery and replace its selected path with a sleep script.
 
@@ -361,29 +394,30 @@ def test_real_child_exit_flow_cleans_scratch_without_hook_or_child_pid(tmp_path,
 
         def close_later():
             proc = win._pyedit_dlg._proc
-            pid = int(proc.processId()) if proc is not None else -1
+            pid = int(proc.processId()) if proc is not None else 0
+            if pid <= 0:
+                QtCore.QTimer.singleShot(25, close_later)
+                return
             marker.with_name("child_pid").write_text(str(pid), encoding="utf-8")
             win.close_guard = lambda: True
             win.close()
 
-        QtCore.QTimer.singleShot(250, close_later)
+        QtCore.QTimer.singleShot(0, close_later)
         rc = app.exec()
         scratch = glob.glob(str(Path(os.environ["TEMP"]) / "fullseye_studio" / "scratch_*.py"))
         marker.write_text(json.dumps({"rc": rc, "hooks": len(hooks), "scratch": scratch}), encoding="utf-8")
         """ % str(marker)
     )
     env = os.environ.copy()
-    env.update({"TEMP": str(tmp_path), "TMP": str(tmp_path), "TMPDIR": str(tmp_path),
-                "FULLSEYE_STUDIO_SETTINGS": str(tmp_path / "studio.ini")})
+    env.update({name: str(tmp_path) for name in
+                ("TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA")})
+    env["FULLSEYE_STUDIO_SETTINGS"] = str(tmp_path / "studio.ini")
     result = subprocess.run([sys.executable, "-c", child], cwd=os.getcwd(), env=env,
                             capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     data = json.loads(marker.read_text(encoding="utf-8"))
     pid = int((tmp_path / "child_pid").read_text(encoding="utf-8"))
     assert data == {"rc": 0, "hooks": 0, "scratch": []}
-    try:
-        os.kill(pid, 0)
-    except (ProcessLookupError, OSError):
-        pass
-    else:
+    assert pid > 0
+    if _pid_is_running(pid):
         pytest.fail("Editor child PID is still alive: %s" % pid)

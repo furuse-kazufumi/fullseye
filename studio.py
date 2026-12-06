@@ -10961,15 +10961,18 @@ def build_window(model=None, start_mode="pipeline"):
         _set_batch_execute_enabled(not run_ctl.running)
         update_actions()
         # The worker has consumed the snapshot.  Retain only the small metadata
-        # needed for attribution; old generations are no longer UI-visible.
-        # worker 完了後は大きな入力・キャッシュ配列を保持せず、古い世代も捨てる。
+        # needed for attribution.  A failed/stopped newest generation can leave
+        # an older result on screen, so that displayed generation is still UI-visible.
+        # worker 完了後は大きな配列を解放する。ただし最新世代が失敗・停止して
+        # 古い結果を表示している間は、その世代の帰属情報を残す。
         snapshot = run_snapshots.get(gen)
         if snapshot is not None:
             snapshot["image"] = None
             snapshot["cached_prefix"] = ()
             snapshot["cached_prefix_len"] = 0
+        keep_generations = {run_ctl.latest_generation, model.displayed_generation}
         for old_gen in tuple(run_snapshots):
-            if old_gen != run_ctl.latest_generation:
+            if old_gen not in keep_generations:
                 run_snapshots.pop(old_gen, None)
                 run_completed.pop(old_gen, None)
 

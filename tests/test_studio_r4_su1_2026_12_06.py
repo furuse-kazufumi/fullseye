@@ -257,6 +257,41 @@ def test_normal_stage_failure_calls_error_hook_once(tmp_path, monkeypatch):
         _close(win)
 
 
+def test_failed_next_run_keeps_displayed_generation_attribution(tmp_path, monkeypatch):
+    """A failed newest run keeps metadata for the older displayed result.
+
+    最新世代が失敗しても、画面に残る旧世代の設定帰属と結果表示導線を保つ。
+    """
+    win, model = _window(tmp_path, monkeypatch)
+
+    def fail_pipeline(*_args, **_kwargs):
+        raise RuntimeError("next run failed")
+
+    try:
+        assert win._start_run_async() is not None
+        _wait(lambda: not win._run_controller.running, timeout=10)
+        assert model.displayed_generation == 1
+
+        model.set_knobs(0, a=0.41)
+        monkeypatch.setattr(studio.api, "run_pipeline", fail_pipeline)
+        assert win._start_run_async() == 2
+        _wait(lambda: not win._run_controller.running, timeout=10)
+        _app().processEvents()
+
+        assert model.displayed_generation == 1
+        assert 1 in win._run_snapshots
+        assert win._run_ui["attribution"].text() == (
+            "Current settings: changed / displayed result: generation 1")
+
+        # A later edit must still find the old completed result and restore its
+        # banner/show path; this is the metadata the failed run must not erase.
+        model.set_knobs(0, a=0.42)
+        assert win._run_ui["banner"].isVisible()
+        assert win._run_ui["show_result"].isVisible()
+    finally:
+        _close(win)
+
+
 def test_f5_while_run_is_active_reports_busy_gate_not_empty_pipeline(tmp_path, monkeypatch):
     """The F5 handler refuses an active run with the busy message.
 
