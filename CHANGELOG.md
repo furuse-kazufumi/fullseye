@@ -7,18 +7,33 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.4 — (未定)
 
-Studio は実行中の重複操作を拒否し、言語を切り替えてもプロジェクトツリーの選択を保ちます。
-Studio のバッチ実行を共有 busy guard で直列化し、raw と display の Both 保存を一括コミットします。
-Studio の Run・F5・Apply・Program・batch・検証入口を一つの busy gate に通し、実行中の重複を拒否します。
-Studio の Graphics 窓を通常の close で追跡一覧と Qt オブジェクトから解放し、検索中の op とパネルの選択を言語切替後も名前で復元します。
-Studio の終了時に Python Editor・2-D/3-D Examples の子プロセスを停止し、実行済みスクラッチと終了時の偽の例外を残さないようにしました。
-Find panel の閉じた窓と翻訳台帳を開き直し時に破棄し、反復操作で隠れた QDialog が蓄積しないようにしました。
-F5 は worker で実行し、完了後に実行結果の判定を表示するようにしました。
-Python モードでは段が無い状態でも F5 でプログラムを実行できるようにしました。
-Apply が始めた実行には「止めて」と表示せず、必要な入口は完了を待ってから続けるようにしました。
-実行中に始められた 2 本目の評価は、これまでどおり理由を表示して拒否します。
-Studio の実行スナップショットは有効キャッシュの末尾だけを保持し、完了した実行の大きな配列を蓄積しないようにしました。終了処理中の段の失敗は状態に記録し、モーダル窓で終了を妨げないようにしました。
-最新の実行が失敗・停止しても、画面に残る前の世代の結果を設定変更として正しく表示し、「その結果を見る」の導線を失わないようにしました。子プロセスの終了確認は PID をシグナル送信せずに調べ、Studio の終了試験はユーザープロファイルも一時フォルダへ隔離します。
+Studio の不具合の直しの版です。
+
+### 実行と終了
+- Run・F5・Apply・Program・バッチ・検証の入口を 1 つの実行の門に通し、実行中の重複した操作を理由つきで断ります。バッチの実行と、raw と表示画像の両方の保存も同じ門で直列にしました。
+- F5 は worker で実行し、終わった後に結果の判定を表示します。Python モードでは、段が無くても F5 でプログラムを実行できます。
+- Apply が始めた実行には「止めて」を出さず、必要な入口は完了を待ってから続けます。
+- 最新の実行が失敗・停止しても、画面に残る前の世代の結果を「設定が変わった」と正しく表示し、「その結果を見る」の導線を失わないようにしました。
+- 実行のスナップショットは有効なキャッシュの末尾だけを持ち、終わった実行の大きな配列を溜めないようにしました。終了処理中の段の失敗は状態に記録し、モーダル窓で終了を妨げません。
+- 終了時に Python Editor・2-D/3-D Examples の子プロセスを止め、実行済みのスクラッチと終了時の偽の例外を残さないようにしました。
+- Graphics 窓を通常の閉じる操作で解放します。Find panel の閉じた窓を開き直しのたびに破棄し、隠れた窓が溜まらないようにしました。
+- 言語を切り替えても、プロジェクトツリーの選択・検索中の op・パネルの選択を名前で保ちます。
+
+### Program 欄と補完の安全
+- `run_program` / `run_file` の HDevelop 経路が、段の境目で `stop_event` と `time_limit_s` を守ります。API から走らせる HDevelop にも既定の 30 秒が効きます。
+- 補完・ホバー・変数の一覧・値ツリーは利用者のコードを呼びません。書き換えられたライブラリのモジュールの `__dir__`・`__doc__`・関数の `__signature__` も実行しません。
+- NumPy の ufunc や dispatcher の説明を静的に取り出し、ホバーとシグネチャのヘルプが空にならないようにしました。一般の値には型の docstring を出さず、書き換えられた関数の情報からモジュールを辿りません。
+- 未完の f-string の置換フィールドの中でも、Python の名前と op の補完を出します。危険なパッケージのパスは反復しません。
+- Watch の再評価を重ねず、Python → HDevelop の変換は重複したつまみを断ります。Python の書き出しは、実行時に確実に誤りになる op の引数だけを断ります。
+- Program の中で、利用者のコードが直接 `sys.modules` から読み込み済みの Qt 部品を取り出す経路を断ります。ただし、新しい dict を渡した `exec` の中や `os.sys` を通る経路は対象外です。また、Program が変えた任意の `sys` の属性は、実行後もプロセスに残ります(実行後に戻すのは `sys.path`・環境変数・作業フォルダ・標準の入出力とフックなど、決まった物だけです)。
+- Program の残ったスレッドは、名前ではなく内部のスレッドの実体で判定します。
+
+### ファイル
+- 大きさと更新時刻を戻した外部の書き換えも検出し、普通の保存で黙って上書きしません。
+- JSON の保存は単独のサロゲートを逃がし、XML は理由つきで失敗を返します(`parambundle.save_params` と `defs_io.write_json_atomic` も同じ)。読み戻しで値が変わるサロゲートの対は断ります。パラメータのファイルは、ハッシュを取る前に大きさの上限を確かめます。
+- 深い JSON・大きな JSON を安全に扱い、同じ実体のパラメータの別名を二重に登録しません。
+- バッチの出力先は、リンク・junction・8.3 の短縮名を通っても実体で調べ、入力を上書きしません。新しいパイプラインは、hard link の使えない FAT・exFAT でも既存のファイルを上書きせずに作ります。失敗した途中の作成も安全に扱います。
+- パイプラインの往復は、情報を失う・重複する段のキーと、有限でない許容誤差を断ります。ファイルの一覧は、大文字と小文字をそろえた後も順序が決まるように並べます。
 
 ## 1.2.3 — 2026-12-05
 
@@ -33,29 +48,6 @@ Studio の実行スナップショットは有効キャッシュの末尾だけ�
 - 格子干渉計 `grating_three_image_retrieve` の `steps_per_period_sample` / `steps_per_period_reference`(1 周期のステップ数)は実数のまま受け付けます(推定した 22.3 などを渡す使い方。一掃の途中で誤って整数に限っていたのを戻しました)。
 - `class_2dim_unsup` の `n_clusters=1`(全画素を 1 つの組にする、ラベルは全部 0)を再び受け付けます。一掃の途中で誤って 2 以上に限っていました。画素数より多い `n_clusters` は理由つきの `ValueError` です。
 - ViEW2026 の発表ページを、会期の後は今の Fullseye の内容に追従させるようにしました(会期中の固定を解除し、ページに「内容は現在のもの」と明記)。
-- Studio の安全なライブラリ検査で、NumPy の ufunc や dispatcher の docstring を静的に取得し、ホバー説明とシグネチャヘルプが空にならないようにしました。一般の inert 値には型の docstring を継承せず、利用者が書き換えた関数メタデータからモジュールを辿りません。
-
-- Studio の未完 f-string の置換フィールド内でも、通常の Python 名称・op 補完を表示します。
-- Studio の値ツリーは利用者値を安全に判定し、Watch の再評価を重ねず、Python→HDevelop 変換も重複つまみを拒否します。
-- Studio の補完と値ツリーは利用者コードを呼ばず、Program の残留スレッドは名前で隠れないよう内部スレッドの実体で判定します。
-- Studio の Qt メニューを PySide6 の実体呼び出しで開き、NumPy スカラーの編集表示を再入力できる形にしました。
-- Studio の補完は危険なパッケージパスを反復せず、重複つまみの検査文を 5 言語で表示します。
-- Studio の Python 書き出しは実行時に確実な op 引数エラーだけを拒否し、静的検査の推測だけでは正しい文面を止めないようにしました。
-- `run_program` / `run_file` の HDevelop 経路が段の境目で `stop_event` と `time_limit_s` を守るようになり、API から走らせる HDevelop にも既定の 30 秒が効きます。
-- 補完・ホバー・変数の一覧は、書き換えられたライブラリのモジュールの `__dir__`・`__doc__`・関数の `__signature__` を実行しません。
-- Studio の Program で、利用者コードから直接 `sys.modules` を通じて読み込み済みの Qt 部品を取り出す経路を断るようにしました。ライブラリ内部や `os.sys` など既知の別名経路は対象外です。
-- Studio の Program では、実行後に戻す対象の `sys` 属性や `sys.path` を変更でき、Program が import したライブラリには本物の `sys` を渡すようにしました。`sys.modules` の差し替えと削除は断ります。
- Studio round-trip now rejects lossy or duplicate stage keys, and file listings use total-order tie-breakers after case folding.
-Studio round-trip tolerances now reject non-finite values instead of accepting mismatched results.
-
-Studio now detects external edits even when size and mtime are restored, so normal saves do not silently overwrite them.
-JSON save paths escape lone surrogates while XML returns a reasoned failure; this also updates `parambundle.save_params` and `defs_io.write_json_atomic`.
-Studio のパラメータファイルはハッシュ前に大きさの上限を確認し、隣接するサロゲート対は JSON の読み戻しで値を変えず fail-closed で断るようにしました。
-生成するファイル形式台帳に Studio の JSON・YAML・XML の writer を戻し、書き手 50、読み書き対 37 を確認しました。
-ファイル形式台帳の回帰試験は、既存の書き手・読み書き対を下回る場合だけ失敗するようにしました。
-
-Studio の深い JSON と、失敗途中の新規パイプライン作成を安全に扱うようにしました。バッチは 1.2.2 と同じく入力フォルダ配下の既定の `results` に出力でき、入力画像が出力先の下にある時だけ断ります。リンク・junction・8.3 短縮名を通る出力先も実体で検査して入力を上書きせず、新規パイプラインは hard link を使えない FAT・exFAT でも既存ファイルを上書きせずに作成します。
-Studio の大きな JSON は全体の構文とトップレベルの印を確認し、同じ実体のパラメータ別名を二重登録せず、バッチの画像と要約は同じリンク拒否規則で保存します。
 
 ## 1.2.2 — 2026-12-05
 
