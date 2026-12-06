@@ -659,7 +659,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38・19.44(Visual Studio 2022 / Build Tools 2022、Release と Debug) | 2026-11-30 に 1 台で実測: ビルド・実行し、出力が Python と一致 |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0(WinLibs、UCRT) | 同上 |
 
-実測の条件は CPython 3.11.9 x64・pybind11 2.13.6・CMake 4.4.1。1.2.3 からは、Visual Studio 2022 に同梱の CMake 3.31 でも configure できます(1.2.0 を Windows で使うときは **CMake 4 系**で。回避の仕方と、まだ確かめていない環境は [C_API.md](C_API.md#compilers) に)。
+実測の条件は CPython 3.11.9 x64・pybind11 2.13.6・CMake 4.4.1。1.2.4 からは、Visual Studio 2022 に同梱の CMake 3.31 でも configure できます(1.2.0 を Windows で使うときは **CMake 4 系**で。回避の仕方と、まだ確かめていない環境は [C_API.md](C_API.md#compilers) に)。
 
 <details markdown="1">
 <summary>最小の C の例を開く(hello.c の実物、43 行)</summary>

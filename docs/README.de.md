@@ -656,7 +656,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38 und 19.44 (Visual Studio 2022 / Build Tools 2022, Release und Debug) | am 2026-11-30 auf einem PC gemessen: gebaut, ausgeführt, Ausgabe identisch mit Python |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0 (WinLibs, UCRT) | wie oben |
 
-Gemessen mit CPython 3.11.9 x64, pybind11 2.13.6 und CMake 4.4.1. Ab 1.2.3 lässt sich auch mit dem in Visual Studio 2022 enthaltenen CMake 3.31 konfigurieren (mit 1.2.0 unter Windows bitte **CMake 4.x** verwenden; Abhilfe und die noch nicht geprüften Umgebungen stehen in [C_API.md](C_API.md#compilers) _(ja)_).
+Gemessen mit CPython 3.11.9 x64, pybind11 2.13.6 und CMake 4.4.1. Ab 1.2.4 lässt sich auch mit dem in Visual Studio 2022 enthaltenen CMake 3.31 konfigurieren (mit 1.2.0 unter Windows bitte **CMake 4.x** verwenden; Abhilfe und die noch nicht geprüften Umgebungen stehen in [C_API.md](C_API.md#compilers) _(ja)_).
 
 <details markdown="1">
 <summary>Das kleinste C-Programm anzeigen (die echte hello.c, 43 Zeilen)</summary>

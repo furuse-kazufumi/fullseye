@@ -9294,7 +9294,16 @@ def build_window(model=None, start_mode="pipeline"):
         _target = _search_enter_target()          # M1: Enter で入る行を、押す前から選択状態で見せる
         if _target is not None:
             op_list.setCurrentItem(_target)      # 無ければ何も選ばない(Enter は入れずに理由を言う)
-        _restore_list_selection(op_list, keep, fallback_first=False)
+        # 言語の切り替えなどで作り直した時は前の選択を名前で戻す。ただし M1 の約束(Enter で入る行は前の段の出力を
+        # 受けられる行)を破る行には戻さない(1.2.4 の PR #393 の CI で、otsu の後に前の検索で選んでいた median が残り、
+        # Enter で region を受けられない段が入った)。
+        if keep is not None:
+            try:
+                _keep_ok = op_insertable(keep)[0] and _search_row_takes_upstream(keep)
+            except Exception:                                  # noqa: BLE001 - 判定できない行には戻さない
+                _keep_ok = False
+            if _keep_ok:
+                _restore_list_selection(op_list, keep, fallback_first=False)
         return result
     grouped_search = studio_panels.brand_wrap(          # the first search builds the index: the corner says so
         win._brand, grouped_search,

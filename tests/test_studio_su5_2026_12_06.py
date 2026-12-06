@@ -42,11 +42,12 @@ def _close(app, win):
     _pump(app, 0.2)
 
 
-def _wait_process(app, proc, timeout=3.0):
+def _wait_process(app, proc, timeout=30.0):
     from PySide6 import QtCore
 
+    # 起動を待つ: Running になるまで回す(1.2.4 の PR #393 の Linux CI では Starting のまま 0 秒で抜けて落ちた)。
     deadline = time.monotonic() + timeout
-    while proc.state() == QtCore.QProcess.Running and time.monotonic() < deadline:
+    while proc.state() != QtCore.QProcess.Running and time.monotonic() < deadline:
         _pump(app, 0.02)
     assert proc.state() == QtCore.QProcess.Running, "child process did not start in time"
 
@@ -133,7 +134,7 @@ def test_closing_studio_stops_editor_process_and_cleans_scratch(tmp_path, monkey
             _pump(app, 0.02)
         proc = win._pyedit_dlg._proc
         assert proc is not None
-        assert proc.state() == QtCore.QProcess.Running
+        _wait_process(app, proc)
 
         win.close_guard = lambda: True
         win.close()
