@@ -231,7 +231,10 @@ def test_cf7_iterations_and_zero_distance_are_explicit():
     base = np.zeros((5, 5, 3), dtype=float)
     mask = np.zeros((5, 5), dtype=bool)
     mask[2, 2] = True
-    outlined = annotate.overlay_mask(base, mask, outline=1.5)
+    # outline keeps the integer contract from 1.2.3 (master test_p1_contract_sweep): 1.5 is refused.
+    with pytest.raises(ValueError):
+        annotate.overlay_mask(base, mask, outline=1.5)
+    outlined = annotate.overlay_mask(base, mask, outline=2)
     assert outlined.shape == base.shape
 
     K = np.eye(3)
