@@ -141,19 +141,28 @@ def _no_leftover_value_helper_threads():
 
 
 @pytest.fixture(autouse=True)
-def _fresh_studio_settings_per_test(_isolate_windows_installer_state, monkeypatch):
+def _fresh_studio_settings_per_test(_isolate_windows_installer_state):
     """試験ごとに空の Studio の設定(ini)を使う。
 
     ★2026-12-07(便 FL1): 設定の ini はセッションで 1 つだけで、前の試験が保存した Python のファイル(未確認の
     プログラム)を次の試験の ``build_window`` が復元し、選択範囲の実行が信頼の確認で断られて ``assert False`` に
     なった(master の定期 CI、shard 3/6。並び順でだけ起きる)。``build_window`` を呼ぶ試験の多くは自分の設定を
-    持たないので、ここで 1 試験 1 ファイルにする。試験の中で ``monkeypatch.setenv`` した値はこの後に効く。
+    持たないので、ここで 1 試験 1 ファイルにする。試験の中で ``monkeypatch.setenv`` した値は、この fixture の後に作られるので上書きできる。
     """
     global _STUDIO_SETTINGS_SEQ
     _STUDIO_SETTINGS_SEQ += 1
     ini = _isolate_windows_installer_state / "settings" / ("t%06d" % _STUDIO_SETTINGS_SEQ) / "studio.ini"
-    monkeypatch.setenv(_STUDIO_SETTINGS_ENV, str(ini))
-    yield
+    # monkeypatch は使わない: ここで monkeypatch を先に作ると、その後始末(試験の os.stat の差し替えの戻し)が
+    # 他の autouse の後始末(デスクトップ・スタートメニューの走査)より後になり、差し替えたままの os で走る。
+    previous = os.environ.get(_STUDIO_SETTINGS_ENV)
+    os.environ[_STUDIO_SETTINGS_ENV] = str(ini)
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(_STUDIO_SETTINGS_ENV, None)
+        else:
+            os.environ[_STUDIO_SETTINGS_ENV] = previous
 
 
 _STUDIO_SETTINGS_SEQ = 0

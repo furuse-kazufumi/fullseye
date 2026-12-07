@@ -15,6 +15,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Rust C ABI の Gaussian は巨大な sigma を abort せず、定義域外と確保失敗を ABI のエラーコードで返します。空の points/contour と空 region の結果契約、UTF-8・memory・pipeline 境界の回帰を強化しました。
 - GPU の binary-entry predicate は float32 転送前に判定し、parity を測れない経路を CPU 正本へ戻します。GPU の単独 `otsu` と常駐 pipeline の扱いを分け、volume・NCC・joint bilateral の小形入力と境界規約を修正しました。
 - 試験: Studio の設定(ini)をセッションで 1 つ共有していたため、前の試験が保存した未確認の Python ファイルを次の試験が復元し、選択範囲の実行の試験が並び順で落ちていた(master の定期 CI)。試験ごとに新しい ini を使うようにした。
+- 書き込みの原子性: 新しいファイルの権限を決めるために umask を一瞬 0 にしていた(その間に別のスレッドが作るファイルが誰でも書ける権限になる)。書き込み中は umask を変えず、Linux は /proc から読み、他の POSIX は import 時に 1 回だけ読む。C/C++ の README の「Visual Studio 同梱の CMake でも使える」版を、CHANGELOG どおり 1.2.1 に直した(版を上げるたびに書き換わっていた)。
 
 ### 挙動の変化(既定の結果が変わる所)
 
