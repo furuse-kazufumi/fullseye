@@ -866,6 +866,7 @@ def test_refinement_volume_shape_errors_name_argument(fn):
             fn(singleton_scene, singleton_template, [0, 1, 1], iters=1)
         assert f"{fn.__name__}: scene" in str(exc.value)
     else:
+        pytest.importorskip("torch", reason="the singleton success path is torch-backed (CI installs torch only on py3.11)")
         got = fn(singleton_scene, singleton_template, [0, 1, 1], iters=1)
         assert got.shape == (3,) and np.isfinite(got).all()
 
@@ -876,6 +877,7 @@ def test_refinement_volume_shape_errors_name_argument(fn):
 
 def test_3d_volume_singletons_and_pyramid_levels():
     """LK/scene-flow/peak accept singleton axes; LM keeps its 2-sample contract."""
+    pytest.importorskip("torch", reason="LK/scene-flow/peak are torch-backed (CI installs torch only on py3.11)")
     rng = np.random.default_rng(1205)
     for shape, template_shape, init_pos in (
         ((1, 8, 8), (1, 4, 4), (0, 2, 2)),
