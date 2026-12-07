@@ -7,7 +7,6 @@
 <p>每格的表面粗糙度 = <code style="color:#22d3bf">window</code> 鄰域內高度的局部標準差。碎石 / 植被上高,平滑地面上約為 0。</p>
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
 <p>window must be an integer at least 1; zero has no terrain-filter meaning.</p>
-<p>window must be an integer at least 1; zero has no terrain-filter meaning.</p>
 <p>★<code style="color:#22d3bf">dem_roughness</code>(Riley 1999 の TRI = 8 近傍との差の二乗平均平方根、近傍 1 セル固定) とは<b>別の量</b>なので別の op として残す: こちらは窓の中の標準偏差(中心を含む、窓の幅がつまみ)。傾き a の平面では <code style="color:#22d3bf">a·cell·√(2/3)</code> と TRI の <code style="color:#22d3bf">a·cell·√(3/4)</code> で、乱れた地形では TRI の約 0.7 倍(実測の中央値)。<code style="color:#22d3bf">foothold_score</code> の粗さの項はこの量。空の入力(<code style="color:#22d3bf">grid</code> が 0 要素)は形を保った空の配列を返す(理由: 観測の無い地図は形を保った空の地図で、どの格子も測っていない)。A different quantity from <code style="color:#22d3bf">dem_roughness</code> (TRI): a windowed standard deviation.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>

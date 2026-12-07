@@ -64,7 +64,6 @@ def ball_detect(image, *, mode: str = "bright", thresh=None, color=None, color_t
         raise ValueError("ball_detect: image must be real-valued")
     require_finite(image, "ball_detect: image")
     img = np.asarray(image, np.float64)
-    max_candidates = require_int_param(max_candidates, "max_candidates", "ball_detect", minimum=0)
     if mode in ("color", "chroma"):
         if img.ndim != 3 or color is None:
             raise ValueError("mode='color'/'chroma' needs an (H, W, 3) image and color")

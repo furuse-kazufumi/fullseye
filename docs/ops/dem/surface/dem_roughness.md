@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [dem_terrain_analysis_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # dem_roughness — DEM `surface` op

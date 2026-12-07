@@ -5,6 +5,23 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.7 — 2026-12-07
+
+- 共円輪郭の統合が弧の時計回り・反時計回りと入力順に依存せず、共線統合で同距離の端点を決められた順に選ぶようにしました。`distance_lc` は `(K,N,2)` の断片をまたいで結ばず、非有限値を明示的に `NaN` として扱い、有限の退化した直線だけをエラーにします。
+- color の入力軸、Wasserstein の重み、整数 byte 変換、`decomposeN` / `composeN` の契約を入口で検査し、既存の既定値は保ったまま不正な入力を記録・拒否するようにしました。
+- 中核フィルタ・PSF・確率分布・局所窓・Minkowski 反復の境界値を入口で検査し、負の sigma、整数でない大きさ/窓幅、0 回の反復を明示的に断るようにしました。sigma=0 のデルタ核、length=0 の無ブレ PSF、空領域の補間コピーは仕様どおり受け付けます。
+- TPS とアフィン点対応の退化した制御点を拒否し、負の確率、空 PSF、空間関係の負距離、0.5 回相当の輪郭/シルエット/モーション処理が黙って別の演算になる問題を修正しました。
+- shape matching、並列処理、ボール検出、点群・回折・ファイバ・地形の上限値を入力時に検査し、`foothold_candidates(max_n=None)` は無制限として受け付けるようにしました。
+- blob・seggraph・emproof・volops のラベル、整数、領域形状を明示的に検査し、`blob_seeds(connectivity=4)` の連結と範囲外の run・矩形・行の切り詰めを定義しました。
+- 記号読み取りは候補文字列の食い違いを `conflict` として返し、POD 試行では読めなかったものに数えるようにしました。空・未知の形式指定は `ValueError` で拒否します。
+
+### 挙動の変化(既定の結果が変わる所)
+
+- 形状照合の `max_matches` は `int()` 変換後に 1 以上であることを検査し、正の小数は従来どおり切り捨てて受け付け、0 と負の値は拒否します。
+- `ball_detect` と `points_sojka` は非負の上限を `int()` 変換で受け付け、`fiber_lp_modes` と `foothold_candidates` の上限 0 は 0 件を返します。各上限の負値は拒否します。
+- `diffraction_peaks(max_peaks=None)` は受け付けず、`fiber_lp_modes` と `foothold_candidates` では `None` を無制限として扱います。
+- `curvature_flow` は `t_end` で停止し、`distance_lc` は断片間を結合しません。記号読み取りの conflict と POD の no-read 件数も明示的に変わります。
+
 ## 1.2.5 — 2026-12-07
 
 - MCP score_pipeline now rolls back scoring-only handles and deferred files on every result path, preserving caller handles and store state.
@@ -121,7 +138,6 @@ Studio の不具合の直しの版です。
 - Program の先頭空行を含む選択実行で、エラー行をエディタの行番号どおりに表示します。
 - 数値境界値: `radial_periodogram`・点群フィルタ・セグメンテーション分類は NaN/±inf を明確なエラーで拒否し、`learn_ndim_norm` は1サンプルの共分散も拒否するようにした。
 - Studio のバッチ上書きは、出力先の symlink / Windows reparse point を辿らず、外部ファイルを変更しないようにした。
-
 - Studio の大きな JSON は、入れ子の `fullseye_kind` をトップレベルのパイプライン印と誤認しないようにした。
 - Studio の Run all / Run current は、実行中に同じパイプラインを二重起動せず、停止または完了を待つようにした。
 - 開いたままの Studio の Find panel も、言語を切り替えると題・入力欄・一覧を更新するようにした。
@@ -205,12 +221,6 @@ Studio の不具合の直しの版です。
 - GPU の float32 転送でしきい値の直上の値が CPU と反転しないよう、境界判定は CPU の正本と同じ結果を返すようにした。
 - `xkor_clahe` が小さい画像でも、入力を黙って fallback にせず CLAHE の結果を返すようにした。
 - CLI の `apply` / `pipeline` は、画像を書けなかったとき成功終了せず、同じフォルダの一時ファイルから原子的に出力を置き換えるようにした。
-
-## 1.2.4 — (未定)
-
-- 交差する図形の距離 3 種類が 0 を返し、輪郭の内外判定が座標尺度に依存しないようにしました。輪郭断片の統合は向きを保つため統合後の本数が変わることがあり、`curvature_flow` は `t_end` で停止します。
-- 共円輪郭の統合が弧の時計回り・反時計回りと入力順に依存せず、共線統合で同距離の端点を決められた順に選ぶようにしました。
-- `distance_lc` は `(K,N,2)` の断片をまたいで結ばず、非有限値を明示的に `NaN` として扱い、有限の退化した直線だけをエラーにします。
 
 ## 1.2.1 — 2026-12-02
 

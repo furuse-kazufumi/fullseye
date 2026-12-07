@@ -184,12 +184,13 @@ def test_collinear_union_handles_all_tilted_orders_and_fifteen_fragments():
                      for index in order]
             result = cx2.union_collinear_contours_xld(
                 {"shape": (64, 64), "cs": parts}, max_dist=2.1, max_angle=0.01)
-            assert len(result["cs"]) == 1
-            points = result["cs"][0]
-            assert _polyline_length(points) == pytest.approx(expected_length)
-            projection_delta = np.diff(points @ axis)
-            assert (np.all(projection_delta >= -1e-12) or
-                    np.all(projection_delta <= 1e-12))
+        assert len(result["cs"]) == 1
+        points = result["cs"][0]
+        assert _polyline_length(points) == pytest.approx(expected_length)
+        projection_delta = np.diff(points @ axis)
+        assert projection_delta.size
+        assert (np.all(projection_delta >= -1e-12) or
+                np.all(projection_delta <= 1e-12))
 
     rng = np.random.default_rng(1206)
     short = [np.vstack([np.array([2.0, 3.0]) + axis * start,
@@ -200,6 +201,7 @@ def test_collinear_union_handles_all_tilted_orders_and_fifteen_fragments():
         {"shape": (64, 64), "cs": short}, max_dist=1.1, max_angle=0.01)
     assert len(result["cs"]) == 1
     projection_delta = np.diff(result["cs"][0] @ axis)
+    assert projection_delta.size
     assert (np.all(projection_delta >= -1e-12) or
             np.all(projection_delta <= 1e-12))
 
@@ -248,8 +250,12 @@ def test_cocircular_union_handles_three_arcs_full_circle_and_opposite_side():
     arcs = [arc(0.0, 0.8), arc(1.0, 1.8), arc(2.0, 2.8)]
     expected_length = 55.98312770394944
     from itertools import permutations, product
-    for order in permutations(range(3)):
-        for reverse in product((False, True), repeat=3):
+    orders = list(permutations(range(3)))
+    reversals = list(product((False, True), repeat=3))
+    assert orders
+    assert reversals
+    for order in orders:
+        for reverse in reversals:
             parts = [arcs[index][::-1] if reverse[index] else arcs[index]
                      for index in order]
             result = cx2.union_cocircular_contours_xld(
@@ -301,6 +307,7 @@ def test_curvature_flow_stops_at_t_end_without_changing_divisible_steps():
     for t_end, dt in ((0.3, 0.2), (1.05, 0.15), (0.07, 0.01), (1.11, 0.01)):
         result = sc.curvature_flow(phi, t_end=t_end, dt=dt)
         times = result["times"]
+        assert times.size
         assert times[-1] == t_end
         assert np.all(np.diff(times) <= dt)
         assert result["n_steps"] == math.ceil(t_end / dt)

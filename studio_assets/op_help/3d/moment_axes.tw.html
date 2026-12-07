@@ -5,15 +5,14 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>點群/加權點的 <b>重心 + 主軸</b>(慣性張量的特徵向量)。姿態估計的基礎。</p>
-<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
-<p>返り値 (centroid(3,), axes(3,3) 列=主軸, eigvals(3,))。固有値降順。回転の正準化に使う。</p>
-<p>定義: <code style="color:#22d3bf">w</code> を総和 1 に正規化し、重心 <code style="color:#22d3bf">c = Σ w p</code>、散布行列 <code style="color:#22d3bf">C = Σ w (p−c)(p−c)ᵀ</code> (共分散。慣性テンソル <code style="color:#22d3bf">tr(C)I − C</code> と固有ベクトルは共通で固有値の順序が逆)を <code style="color:#22d3bf">eigh</code> で分解する。<code style="color:#22d3bf">axes[:, i]</code> が i 番目に大きい固有値の主軸(降順)。固有値は分散(長さ²)。</p>
-<p style="margin:2px 0 2px 12px">• 固有ベクトルの符号は任意で、<code style="color:#22d3bf">axes</code> は左手系(det=−1)になり得る(<code style="color:#22d3bf">match_pca</code> は第 3 軸を</p>
-<p>反転して右手系にしている)。</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">weights</code> は長さ N の有限・非負配列。0 の重みは許される。総和 0 は 0 除算で NaN(例外は出ない)という既存契約を保つ。点数 0 は明示的に ValueError。</p>
-<p style="margin:2px 0 2px 12px">• 主軸が縮退(球など)なら軸の向きは不定。</p>
-<p>後段: <code style="color:#22d3bf">match_pca</code>、<code style="color:#22d3bf">obb</code>(有向 bbox)、正準姿勢への回転。</p>
-<p>空の入力(<code style="color:#22d3bf">points</code> が 0 要素)は ValueError。</p>
+<p>傳回值（質心（3，），軸（3，3）列=主軸，eigvals（3，））。特徵值降序排列。用於旋轉標準化。</p>
+<p>定義：將<code style="color:#22d3bf">w</code>標準化為總和1，質心<code style="color:#22d3bf">c = Σ w p</code>，散點矩陣<code style="color:#22d3bf">C = Σ w (p−c)(p−c)ᵀ</code> （協方差。慣性張量<code style="color:#22d3bf">tr(C)I − C</code>和特徵向量是通用的，但特徵值的順序相反）透過<code style="color:#22d3bf">eigh</code>。拆卸。 <code style="color:#22d3bf">axes[:, i]</code> 是第 i 個最大特徵值的主軸（依降序排列）。特徵值是變異數（長度²）。</p>
+<p style="margin:2px 0 2px 12px">• 特徵向量的符號是任意的，並且“axes”可以是左手的（det=−1）（“match_pca”設定第三個軸</p>
+<p>（顛倒過來使其成為右手）。</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">weights</code> 的長度為 N。 0 的和除以 0 時為 NaN（無例外）。 0 分顯然是一個 ValueError。</p>
+<p style="margin:2px 0 2px 12px">• 如果主軸是退化的（例如球體），則軸的方向是不確定的。</p>
+<p>後來：<code style="color:#22d3bf">match_pca</code>，<code style="color:#22d3bf">obb</code>（定向 bbox），旋轉到規範態度。</p>
+<p>空輸入（0 個元素的“points”）會導致 ValueError。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

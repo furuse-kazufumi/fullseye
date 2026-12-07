@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [annotate_gallery, poc_kendama, poc_pv_thermal_survey, poc_real_sem_metal_layer]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # overlay_mask — ANNOTATE `overlay` op
@@ -28,8 +28,8 @@ mask : (H,W)
     **形が違えば例外** ―― (row,col) と (x,y) の取り違えはここで死ぬ。
 alpha : float
     マスク側の重み。
-outline : int
-    0 より大きければマスクの輪郭を太さ ``outline`` で描く。
+outline : number
+    0 より大きければマスクの輪郭を太さ ``outline`` で描く。既存の呼び出しとの互換性のため、正の小数も受け付ける。
 
 Raises
 ------

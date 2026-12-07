@@ -8,7 +8,7 @@ gpu: なし
 examples: [optics_imaging, poc_nir_silicon_transmission]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # defocus_from_shift — OPTICS `wave` op

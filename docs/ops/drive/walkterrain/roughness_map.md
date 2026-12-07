@@ -8,7 +8,7 @@ gpu: なし
 examples: [walking_ops_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # roughness_map — DRIVE `walkterrain` op
@@ -21,8 +21,6 @@ version: 1.2.5  # fullseye lib version this note was generated for
 
 Per-cell surface roughness = local height standard deviation over a
 ``window`` neighbourhood. High on rubble / vegetation, ~0 on smooth ground.
-
-window must be an integer at least 1; zero has no terrain-filter meaning.
 
 window must be an integer at least 1; zero has no terrain-filter meaning.
 

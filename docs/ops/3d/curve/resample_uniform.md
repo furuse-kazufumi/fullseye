@@ -8,7 +8,7 @@ gpu: なし
 examples: [bspline_freeform]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # resample_uniform — 3D `curve` op

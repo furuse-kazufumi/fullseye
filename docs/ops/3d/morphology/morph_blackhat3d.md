@@ -8,7 +8,7 @@ gpu: native(device 引数)
 examples: [diff_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # morph_blackhat3d — 3D `morphology` op

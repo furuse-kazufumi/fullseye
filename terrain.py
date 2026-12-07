@@ -442,8 +442,7 @@ def foothold_candidates(grid, cell: float = 0.05, window: int = 3,
     given. The actionable output a foot-placement planner consumes."""
     cell = require_positive_finite(cell, "cell", "foothold_candidates")
     window = require_int_param(window, "window", "foothold_candidates", minimum=1)
-    if max_n is not None:
-        max_n = require_int_param(max_n, "max_n", "foothold_candidates", minimum=1)
+    max_n = _check_limit(max_n, "max_n", "foothold_candidates")
     min_score = require_finite(min_score, "foothold_candidates: min_score")
     min_dist = require_positive_finite(min_dist, "min_dist", "foothold_candidates", allow_zero=True)
     g = np.asarray(grid, np.float64)
