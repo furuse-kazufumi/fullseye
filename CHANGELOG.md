@@ -27,6 +27,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - MCP の minimal profile の道具は 1.2.5 の 10 から 11 になりました(`fullseye_load_template` を追加、説明の合計は 1,165 tokens)。`fullseye_list_samples` は見本ごとの説明を添えます。`fullseye_suggest_pipeline` の検証で不合格の案は `isError=true` で返します。
 - MCP の `fullseye_apply` で `ncc_locate` を template なしで呼ぶと、1.2.5 は定数の結果を返していました。1.2.9 は `missing_template_handle` で断り、`fullseye_load_template(path=...)` を案内します。a・b を使わない op に a・b を渡すと、注意書き(cautions)が付きます。
 - パイプラインの検証の文で、段の番号は 1 から数えます。明示した入力の参照の誤り(`stage:0` など)は、1.2.5 の -32602 のプロトコルエラーから、`isError=true` のツール結果に変わりました。段の無いパイプラインはバッチで走らせられません。
+- Studio でパイプラインの実行中に別の実行を始めようとした時の断りの文は、1.2.5 の「A program is running: stop it first (Ctrl+F2)」から「A pipeline run is in progress: wait for it or press Request stop」に変わりました(Python 風のプログラムが走っている時は 1.2.5 と同じ文)。断る範囲は変わりません。
 - `studio_batch.list_inputs("")` の断りの文は、1.2.5 の「no files match the input patterns」から「choose an input folder first」に変わりました(空白だけの指定も同じ文)。`BatchPlan.summary()` の文は、1.2.5 の「対象 1 画像、出力先 results/、同名: 上書きしない」から「Batch: 1 image(s), output folder results/, same-name policy: do not overwrite」に変わりました。
 - HDevelop の引数の誤りの文は、1.2.5 の「line 1: args must be numbers」から「line 1: argument a is not a number: 'x'」のように、どの引数が何だったかを示す形に変わりました。定数でない `if` の条件(`if foo` など)は、1.2.5 と同じくブロックを含めて実行し、Python 風への変換では `if True:` にします。
 
