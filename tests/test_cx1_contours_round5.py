@@ -166,7 +166,7 @@ def test_collinear_union_uses_the_requested_tie_order():
                                      np.array([[0.0, 1.0], [0.0, 3.0]])]},
         max_dist=3.0, max_angle=0.01)
     np.testing.assert_array_equal(result["cs"][0],
-                                  np.array([[0.0, 0.0], [0.0, 4.0], [0.0, 3.0], [0.0, 1.0]]))
+                                  np.array([[0.0, 0.0], [0.0, 1.0], [0.0, 3.0], [0.0, 4.0]]))
 
 
 def test_collinear_union_handles_all_tilted_orders_and_fifteen_fragments():
@@ -184,13 +184,13 @@ def test_collinear_union_handles_all_tilted_orders_and_fifteen_fragments():
                      for index in order]
             result = cx2.union_collinear_contours_xld(
                 {"shape": (64, 64), "cs": parts}, max_dist=2.1, max_angle=0.01)
-        assert len(result["cs"]) == 1
-        points = result["cs"][0]
-        assert _polyline_length(points) == pytest.approx(expected_length)
-        projection_delta = np.diff(points @ axis)
-        assert projection_delta.size
-        assert (np.all(projection_delta >= -1e-12) or
-                np.all(projection_delta <= 1e-12))
+            assert len(result["cs"]) == 1
+            points = result["cs"][0]
+            assert _polyline_length(points) == pytest.approx(expected_length)
+            projection_delta = np.diff(points @ axis)
+            assert projection_delta.size
+            assert (np.all(projection_delta >= -1e-12) or
+                    np.all(projection_delta <= 1e-12))
 
     rng = np.random.default_rng(1206)
     short = [np.vstack([np.array([2.0, 3.0]) + axis * start,
@@ -240,6 +240,12 @@ def test_cocircular_union_is_orientation_and_order_independent():
                 assert len(result["cs"]) == 1
                 crossing_lengths.append(_polyline_length(result["cs"][0]))
     assert crossing_lengths == pytest.approx([35.99097291400859] * 8)
+
+    overlap = cx2.union_cocircular_contours_xld(
+        {"shape": (100, 100), "cs": [arc(0.0, 1.0), arc(0.5, 1.5)]},
+        max_radius_diff=1)
+    assert len(overlap["cs"]) == 1
+    assert _polyline_length(overlap["cs"][0]) <= 49.9
 
 
 def test_cocircular_union_handles_three_arcs_full_circle_and_opposite_side():

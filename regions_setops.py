@@ -16,14 +16,15 @@ def _r(x):
 
 
 def _same_shape(op, *regions):
-    """Return exact-shape 2-D masks for elementwise region operations."""
+    """Validate numpy-broadcastable masks for elementwise region operations."""
     masks = tuple(_r(region) for region in regions)
     shapes = tuple(mask.shape for mask in masks)
-    if masks and (any(mask.ndim != 2 for mask in masks) or len(set(shapes)) != 1):
-        count = "2" if len(masks) == 2 else "all"
+    try:
+        np.broadcast_shapes(*shapes)
+    except ValueError:
         raise ValueError(
-            f"{op!r}: its {count} region inputs must share one shape, got {shapes} "
-            "— crop, pad or resize explicitly first")
+            f"{op!r}: its region inputs must have broadcast-compatible shapes, got {shapes}"
+        ) from None
     return masks
 
 

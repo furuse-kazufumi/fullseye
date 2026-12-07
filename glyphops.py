@@ -34,7 +34,7 @@ import numpy as np
 from scipy import ndimage
 
 import annotate
-from backend_safe import require_int_param
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "FONT_CANDIDATES", "available_fonts", "render_glyph", "render_text",
@@ -394,7 +394,7 @@ def edge_transition_width(v: np.ndarray, window: int = 7, rel_floor: float = 1e-
     x = np.asarray(v, np.float64)
     gy, gx = np.gradient(x)
     grad = np.hypot(gy, gx)
-    k = require_int_param(window, "window", "edge_transition_width", minimum=1) | 1
+    k = int(require_positive_finite(window, "window", "edge_transition_width")) | 1
     amp = ndimage.maximum_filter(x, size=k) - ndimage.minimum_filter(x, size=k)
     gmax = ndimage.maximum_filter(grad, size=k)
     scale = float(np.ptp(x))                       # 画像全体の振幅が基準

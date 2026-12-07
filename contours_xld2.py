@@ -138,6 +138,12 @@ def union_collinear_contours_xld(contour, max_dist=5.0, max_angle=0.15):
                         joined = np.concatenate([right, left])
                     else:
                         joined = np.concatenate([right[::-1], left])
+                    axis = _dir(left)
+                    projection_delta = np.diff(joined @ axis)
+                    if (projection_delta.size and
+                            not (np.all(projection_delta >= -1e-12) or
+                                 np.all(projection_delta <= 1e-12))):
+                        joined = joined[np.argsort(joined @ axis)]
                     cs[i] = joined; cs.pop(j); merged = True
                     break
             if merged:
@@ -193,6 +199,14 @@ def union_cocircular_contours_xld(contour, max_radius_diff=5.0):
         direction = first_direction if first_direction != 0 else second_direction
         if direction == 0:
             direction = 1.0
+        forward_signed = direction * (second_angles[0] - first_angles[-1])
+        backward_signed = direction * (first_angles[0] - second_angles[-1])
+        if forward_signed < 0.0 and backward_signed < 0.0:
+            # Keep an overlap negative instead of turning it into almost a
+            # full revolution with modulo arithmetic.  重なりを一周分の隙間にしない。
+            if direction * (first_angles[0] - second_angles[0]) <= 0.0:
+                return float(forward_signed), np.concatenate([first, second])
+            return float(backward_signed), np.concatenate([second, first])
         # Multiplying by the measured direction is essential for clockwise arcs.
         # 測定した向きを掛けてから mod を取り、時計回りでも隙間の側を誤らない。
         forward_gap = (direction * (second_angles[0] - first_angles[-1])) % tau

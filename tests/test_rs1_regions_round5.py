@@ -114,19 +114,25 @@ def test_blob_seeds_connectivity_controls_components_and_reconstruction():
     "difference", "intersection", "union2", "symm_difference",
     "test_subset_region", "hamming_distance", "hamming_distance_norm",
 ])
-def test_binary_region_operations_reject_nonmatching_shapes(name):
+def test_binary_region_operations_accept_broadcastable_masks_and_reject_invalid_shapes(name):
     fn = getattr(RS, name)
-    with pytest.raises(ValueError, match="share one shape"):
-        fn(np.zeros((1, 3), bool), np.zeros((2, 3), bool))
-    with pytest.raises(ValueError, match="share one shape"):
-        fn(np.zeros((8, 8, 1), bool), np.zeros((8, 8), bool))
-    with pytest.raises(ValueError, match="share one shape"):
-        fn(np.array(True), np.zeros((2, 3), bool))
+    result = fn(np.ones((2, 3, 3), bool), np.zeros((2, 3, 3), bool))
+    if name in {"test_subset_region", "hamming_distance", "hamming_distance_norm"}:
+        assert np.isscalar(result)
+    else:
+        assert np.asarray(result).shape == (2, 3, 3)
+    result = fn(np.ones((3, 3), bool), np.zeros((1, 3), bool))
+    if name in {"test_subset_region", "hamming_distance", "hamming_distance_norm"}:
+        assert np.isscalar(result)
+    else:
+        assert np.asarray(result).shape == (3, 3)
+    with pytest.raises(ValueError, match="broadcast-compatible"):
+        fn(np.zeros((2, 3), bool), np.zeros((4, 2), bool))
 
 
 def test_find_neighbors_checks_all_shapes_before_dilation_and_equal_is_unchanged():
-    with pytest.raises(ValueError, match="share one shape"):
-        RS.find_neighbors([np.zeros((1, 3), bool), np.zeros((2, 3), bool)])
+    with pytest.raises(ValueError, match="broadcast-compatible"):
+        RS.find_neighbors([np.zeros((1, 3), bool), np.zeros((2, 2), bool)])
     assert RS.test_equal_region(np.zeros((1, 3), bool), np.zeros((2, 3), bool)) is False
     a = np.zeros((5, 5), bool)
     b = np.zeros((5, 5), bool)

@@ -136,7 +136,9 @@ def traversability(grid, cell: float = 0.05, max_step: float = 0.1,
     A cell is non-traversable where either exceeds its limit. ``nan`` cells
     (unobserved) are filled first and marked non-traversable.
     """
-    window = require_int_param(window, "window", "traversability", minimum=1)
+    window = int(require_positive_finite(window, "window", "traversability"))
+    if window < 1:
+        raise ValueError("traversability: window must be at least 1")
     g = np.asarray(grid, np.float64)
     if g.size == 0:                       # 以前は np.gradient の ValueError だった空の格子を、同じ型で名指しして断る
         raise ValueError("grid is empty: no cell to judge")

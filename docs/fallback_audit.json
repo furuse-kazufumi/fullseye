@@ -18,7 +18,7 @@
     ]
   },
   "counts": {
-    "fail_closed": 7,
+    "fail_closed": 8,
     "documented_fallback": 11,
     "silent_fallback": 3,
     "legitimate_empty": 22,
@@ -438,8 +438,19 @@
     },
     {
       "module": "regions_setops.py",
+      "function": "_same_shape",
+      "line": 24,
+      "exception_types": [
+        "ValueError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "regions_setops.py",
       "function": "_bbox",
-      "line": 85,
+      "line": 86,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -448,7 +459,7 @@
     {
       "module": "regions_setops.py",
       "function": "select_region_spatial",
-      "line": 137,
+      "line": 138,
       "exception_types": [],
       "returned_or_assigned": "[]",
       "classification": "legitimate_empty",
@@ -457,7 +468,7 @@
     {
       "module": "regions_setops.py",
       "function": "get_region_polygon",
-      "line": 215,
+      "line": 216,
       "exception_types": [],
       "returned_or_assigned": "np.zeros((0, 2))",
       "classification": "legitimate_empty",

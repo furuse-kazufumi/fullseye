@@ -9,7 +9,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - 共円輪郭の統合が弧の時計回り・反時計回りと入力順に依存せず、共線統合で同距離の端点を決められた順に選ぶようにしました。`distance_lc` は `(K,N,2)` の断片をまたいで結ばず、非有限値を明示的に `NaN` として扱い、有限の退化した直線だけをエラーにします。
 - color の入力軸、Wasserstein の重み、整数 byte 変換、`decomposeN` / `composeN` の契約を入口で検査し、既存の既定値は保ったまま不正な入力を記録・拒否するようにしました。
-- 中核フィルタ・PSF・確率分布・局所窓・Minkowski 反復の境界値を入口で検査し、負の sigma、整数でない大きさ/窓幅、0 回の反復を明示的に断るようにしました。sigma=0 のデルタ核、length=0 の無ブレ PSF、空領域の補間コピーは仕様どおり受け付けます。
+- 中核フィルタ・PSF・確率分布・局所窓・Minkowski 反復の境界値を入口で検査し、負の sigma、非有限値、0 回の反復を明示的に断るようにしました。`gen_psf_motion` / `gen_psf_defocus` / `rank_image` / `edge_transition_width` / `traversability` の有限な大きさ・窓幅は 1.2.5 と同じく `int()` 変換で受け付けます。sigma=0 のデルタ核、length=0 の無ブレ PSF、空領域の補間コピーは仕様どおり受け付けます。
 - TPS とアフィン点対応の退化した制御点を拒否し、負の確率、空 PSF、空間関係の負距離、0.5 回相当の輪郭/シルエット/モーション処理が黙って別の演算になる問題を修正しました。
 - shape matching、並列処理、ボール検出、点群・回折・ファイバ・地形の上限値を入力時に検査し、`foothold_candidates(max_n=None)` は無制限として受け付けるようにしました。
 - blob・seggraph・emproof・volops のラベル、整数、領域形状を明示的に検査し、`blob_seeds(connectivity=4)` の連結と範囲外の run・矩形・行の切り詰めを定義しました。
@@ -21,6 +21,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `ball_detect` と `points_sojka` は非負の上限を `int()` 変換で受け付け、`fiber_lp_modes` と `foothold_candidates` の上限 0 は 0 件を返します。各上限の負値は拒否します。
 - `diffraction_peaks(max_peaks=None)` は受け付けず、`fiber_lp_modes` と `foothold_candidates` では `None` を無制限として扱います。
 - `curvature_flow` は `t_end` で停止し、`distance_lc` は断片間を結合しません。記号読み取りの conflict と POD の no-read 件数も明示的に変わります。
+- `find_neighbors(max_distance=0)` は 1.2.7 で明示した「膨張なし」の意味を保ち、負の距離は拒否します。`vector_to_hom_mat2d` / `vector_to_aniso` は平坦なリストと `(1,N,2)` を受け付けます。region の集合演算は 3-D と numpy broadcast を受け付けます。
 
 ## 1.2.5 — 2026-12-07
 

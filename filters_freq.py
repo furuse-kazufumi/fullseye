@@ -208,7 +208,7 @@ def gen_psf_motion(length=9, angle=0.0):
 
     length=0 はブレなしのデルタ。
     """
-    L = require_int_param(length, "length", "gen_psf_motion", minimum=0)
+    L = int(require_positive_finite(length, "length", "gen_psf_motion", allow_zero=True))
     if L == 0:
         return np.array([[1.0]])
     psf = np.zeros((L, L))
@@ -227,7 +227,7 @@ def gen_psf_defocus(radius=3):
 
     radius は 0 以上の整数。
     """
-    r = require_int_param(radius, "radius", "gen_psf_defocus", minimum=0); n = 2 * r + 1
+    r = int(require_positive_finite(radius, "radius", "gen_psf_defocus", allow_zero=True)); n = 2 * r + 1
     yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
     psf = (xx * xx + yy * yy <= r * r).astype(float)
     return psf / psf.sum()

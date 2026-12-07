@@ -723,7 +723,7 @@
     "nary",
     "registry"
    ],
-   "halcon": 1014,
+   "halcon": 1017,
    "poc": 318,
    "tests": 33743
   }

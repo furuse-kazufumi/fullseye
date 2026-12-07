@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from backend_safe import require_int_param
+from backend_safe import require_int_param, require_positive_finite
 
 
 def _img(a):
@@ -134,7 +134,10 @@ def rank_image(image, mask_size=3, rank=None):
     mask_size は 1 以上の整数。
     """
     from scipy.ndimage import rank_filter, median_filter
-    im = _img(image); k = require_int_param(mask_size, "mask_size", "rank_image", minimum=1)
+    im = _img(image)
+    k = int(require_positive_finite(mask_size, "mask_size", "rank_image"))
+    if k < 1:
+        raise ValueError("rank_image: mask_size must be at least 1")
     if rank is None:
         return median_filter(im, size=k)
     return rank_filter(im, rank=int(rank), size=k)

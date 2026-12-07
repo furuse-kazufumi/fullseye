@@ -131,6 +131,19 @@ def test_cf4_tps_rejects_degenerate_destination_geometry_only_for_2d_images():
         [[1.0, 0.0, 2.0], [0.0, 1.0, -1.0], [0.0, 0.0, 1.0]],
         atol=1e-12,
     )
+    flat_src = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+    flat_dst = [0.0, 0.0, 2.0, 0.0, 0.0, 2.0]
+    np.testing.assert_allclose(
+        fit_transform.vector_to_hom_mat2d(flat_src, flat_dst),
+        [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 1.0]],
+        atol=1e-12,
+    )
+    np.testing.assert_allclose(
+        transforms.vector_to_aniso(np.asarray([flat_src]).reshape(1, 3, 2),
+                                   np.asarray([flat_dst]).reshape(1, 3, 2)),
+        [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 1.0]],
+        atol=1e-12,
+    )
     collinear = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
     for fn in (fit_transform.vector_to_hom_mat2d, transforms.vector_to_aniso):
         with pytest.raises(ValueError):
@@ -142,6 +155,10 @@ def test_cf5_kernel_sizes_fail_closed_and_preserve_valid_paths():
                                   filters_freq.gen_gauss_filter(1.0, size=None))
     np.testing.assert_array_equal(filters_freq.gen_psf_motion(0), [[1.0]])
     np.testing.assert_array_equal(filters_freq.gen_psf_defocus(0), [[1.0]])
+    np.testing.assert_array_equal(filters_freq.gen_psf_motion(7.5),
+                                  filters_freq.gen_psf_motion(7))
+    np.testing.assert_array_equal(filters_freq.gen_psf_defocus(2.5),
+                                  filters_freq.gen_psf_defocus(2))
     np.testing.assert_array_equal(filters_freq.gen_mean_filter(1), [[1.0]])
     for fn, bad in ((filters_freq.gen_gauss_filter, (1.0, -1)),
                     (filters_freq.gen_gauss_filter, (1.0, 0.5)),
@@ -158,10 +175,25 @@ def test_cf6_local_filter_windows_require_integers_at_least_one():
     image = np.arange(25, dtype=float).reshape(5, 5)
     np.testing.assert_array_equal(filters_arith.midrange_image(image, 1), image)
     np.testing.assert_array_equal(filters_arith.rank_image(image, 1), image)
-    for fn in (filters_arith.midrange_image, filters_arith.rank_image):
-        for bad in (0, -1, 0.5, 1.9, False, np.nan):
-            with pytest.raises(ValueError):
-                fn(image, bad)
+    for bad in (0, -1, 0.5, 1.9, False, np.nan):
+        with pytest.raises(ValueError):
+            filters_arith.midrange_image(image, bad)
+    for valid in (1.9, 2.5):
+        np.testing.assert_array_equal(
+            filters_arith.rank_image(image, valid),
+            filters_arith.rank_image(image, int(valid)),
+        )
+    np.testing.assert_array_equal(
+        terrain.traversability(image, window=2.5),
+        terrain.traversability(image, window=2),
+    )
+    np.testing.assert_array_equal(
+        glyphops.edge_transition_width(image, window=2.5),
+        glyphops.edge_transition_width(image, window=2),
+    )
+    for bad in (0, -1, 0.5, False, np.nan):
+        with pytest.raises(ValueError):
+            filters_arith.rank_image(image, bad)
     for fn in (terrain.traversability, terrain.foothold_score, terrain.roughness_map,
                terrain.step_edges, terrain.foothold_candidates):
         with pytest.raises(ValueError):
