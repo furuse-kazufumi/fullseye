@@ -18,7 +18,7 @@
     ]
   },
   "counts": {
-    "fail_closed": 6,
+    "fail_closed": 7,
     "documented_fallback": 10,
     "silent_fallback": 1,
     "legitimate_empty": 20,
@@ -138,8 +138,19 @@
     },
     {
       "module": "fslib.py",
+      "function": "check_count",
+      "line": 76,
+      "exception_types": [
+        "TypeError, ValueError, OverflowError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "fslib.py",
       "function": "Region.runs",
-      "line": 111,
+      "line": 130,
       "exception_types": [],
       "returned_or_assigned": "np.zeros((0, 3), dtype=np.int32)",
       "classification": "legitimate_empty",
@@ -148,7 +159,7 @@
     {
       "module": "fslib.py",
       "function": "Seq.__post_init__",
-      "line": 281,
+      "line": 300,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -159,7 +170,7 @@
     {
       "module": "fslib.py",
       "function": "_have_cv2",
-      "line": 460,
+      "line": 479,
       "exception_types": [
         "Exception"
       ],
@@ -366,7 +377,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3150,
+      "line": 3159,
       "exception_types": [
         "Exception"
       ],

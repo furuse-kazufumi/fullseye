@@ -90,7 +90,7 @@ def _as_stages(x, start=ops.IMAGE) -> list:
         return [s for s in x if s.op != "identity"]
     arr = np.asarray(x, dtype=object)
     # 全要素が数値なら genome とみなす
-    if arr.ndim == 1 and all(isinstance(v, (int, float, np.floating, np.integer)) for v in x):
+    if all(isinstance(v, (int, float, np.integer, np.floating)) for v in arr.ravel()):
         return [s for s in ops.decode(np.asarray(x, np.float64), start)
                 if s.op != "identity"]
     return ops.decode_by_names(x)

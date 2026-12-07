@@ -48,6 +48,7 @@ from pathlib import Path
 
 import numpy as np
 
+from fslib import FsValueError, check_count
 import baseline
 import evolve
 import problems
@@ -84,6 +85,7 @@ def run_seed_isolated(problem, workdir, gens, pop, seed) -> dict:
     ``evolve.run`` resolves its split config (and its seeded random genome) from it
     — without the copy the child would silently evolve on a different extraction.
     """
+    pop = check_count(pop, "pop", "robust.run_seed_isolated")
     wd = Path(workdir)
     seed_dir = wd / f"_seed{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
@@ -143,6 +145,10 @@ def main() -> int:
     a = ap.parse_args()
     if a.seeds < 1:
         ap.error("--seeds must be >= 1 (nothing to select from otherwise)")
+    try:
+        pop = check_count(a.pop, "pop", "robust.main")
+    except FsValueError as exc:
+        ap.error(str(exc))
 
     wd = Path(a.workdir)
     wd.mkdir(parents=True, exist_ok=True)
@@ -160,16 +166,16 @@ def main() -> int:
     floors, floor_src, mismatch = resolve_floors(measured, file_base)
     hand, trivial = floors["hand"], floors["trivial"]
     hand_lk, trivial_lk = floors["hand_locked"], floors["trivial_locked"]
-    if any(v is None for v in floors.values()):    # fail-closed: never publish a null floor
-        raise SystemExit("[abort] a baseline floor came out null — refusing to write "
-                         "a result that cannot be compared against anything")
+    if any(v is None or not np.isfinite(v) for v in floors.values()):
+        raise SystemExit("[abort] a baseline floor came out null or non-finite — "
+                         "refusing to write a result that cannot be compared against anything")
     unit = prob.unit
     t0 = time.perf_counter()
 
     champs = []
     for s in range(a.seeds):
-        c = (run_seed_isolated(a.problem, a.workdir, a.gens, a.pop, s) if a.isolate
-             else evolve.run(a.problem, a.workdir, a.gens, a.pop, s, verbose=False))
+        c = (run_seed_isolated(a.problem, a.workdir, a.gens, pop, s) if a.isolate
+             else evolve.run(a.problem, a.workdir, a.gens, pop, s, verbose=False))
         unit = c["unit"]
         champs.append(c)
         print("  seed %d: train %.3f holdout %.3f locked %s" %
@@ -180,7 +186,8 @@ def main() -> int:
     best = max(champs, key=lambda c: c["train"])
     # Persist the TRAIN-selected champion: evolve.run overwrote champion_<problem>.json
     # with EACH seed, so without this the file holds the last seed, not the best-of-N.
-    (wd / f"champion_{a.problem}.json").write_text(json.dumps(best, indent=2), encoding="utf-8")
+    champion_json = json.dumps(best, indent=2, allow_nan=False)
+    (wd / f"champion_{a.problem}.json").write_text(champion_json, encoding="utf-8")
     hold = np.array([c["holdout"] for c in champs], float)
     n_beat = int(np.sum(hold > hand))
     n_collapse = int(np.sum(hold < trivial))
@@ -259,7 +266,8 @@ def main() -> int:
             "vs_hand_locked_abs": None if best_lk is None else round(best_lk - hand_lk, 4),
         },
     }
-    (wd / f"robust_{a.problem}.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    robust_json = json.dumps(out, indent=2, allow_nan=False)
+    (wd / f"robust_{a.problem}.json").write_text(robust_json, encoding="utf-8")
 
     print("\n[robust:%s] %d seeds%s, floors measured on %s" %
           (a.problem, a.seeds, " (isolated)" if a.isolate else "", json.dumps(cfg)))
