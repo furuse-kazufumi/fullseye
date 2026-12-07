@@ -80,15 +80,15 @@ def _positive_int(value, name: str) -> int:
 
 
 def _wav_rate(value) -> int:
-    """Validate a positive integral WAV sample rate without truncation."""
+    """Validate a finite positive WAV rate while retaining legacy truncation."""
     if isinstance(value, (bool, np.bool_)):
-        raise ValueError("rate must be a positive integer, got %r" % (value,))
+        raise ValueError("rate must be a positive number, got %r" % (value,))
     try:
         numeric = float(value)
     except (TypeError, ValueError, OverflowError):
-        raise ValueError("rate must be a positive integer, got %r" % (value,)) from None
-    if not np.isfinite(numeric) or numeric <= 0 or not numeric.is_integer():
-        raise ValueError("rate must be a positive integer, got %r" % (value,))
+        raise ValueError("rate must be a positive number, got %r" % (value,)) from None
+    if not np.isfinite(numeric) or numeric <= 0:
+        raise ValueError("rate must be a positive number, got %r" % (value,))
     return int(numeric)
 
 

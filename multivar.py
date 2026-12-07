@@ -738,8 +738,8 @@ def doe_main_effects(design=None, y=None, goal="larger") -> dict:
     SN ratios are computed per run (Taguchi): larger-the-better
     ``-10 log10(mean(1/y^2))`` (the same formula as ``spc.spc_mt_sn_ratio``, reused),
     smaller-the-better ``-10 log10(mean(y^2))``, nominal-the-best ``10 log10(ybar^2/s^2)``
-    (a constant non-zero response has ``+inf`` S/N; a constant zero response is
-    undefined and raises ``ValueError``),
+    (a constant non-zero response has ``+inf`` S/N; a constant zero response has
+    undefined ``NaN``/infinite entries in the S/N table but remains accepted),
     and their level means are reported in ``sn``. **They are not the basis of the
     recommended levels**: an SN ratio mixes location and dispersion in one number, and a
     level can raise it by lowering the mean (Box 1988; Nair 1992). ``best_levels`` chooses
@@ -766,11 +766,6 @@ def doe_main_effects(design=None, y=None, goal="larger") -> dict:
         raise ValueError("%s: y contains NaN or inf" % op)
     if goal not in ("larger", "smaller", "nominal"):
         raise ValueError("%s: goal must be 'larger', 'smaller' or 'nominal', got %r" % (op, goal))
-    if goal == "larger":
-        bad_runs = np.flatnonzero(np.any(Y <= 0, axis=1)).tolist()
-        if bad_runs:
-            raise ValueError("%s: goal='larger' requires y > 0 in every measurement; "
-                             "non-positive values in runs %s" % (op, bad_runs))
     r = Y.shape[1]
     if goal == "nominal" and r < 2:
         raise ValueError("%s: goal='nominal' needs r >= 2 repeats per run (it judges dispersion)" % op)
@@ -778,16 +773,11 @@ def doe_main_effects(design=None, y=None, goal="larger") -> dict:
     s = Y.std(axis=1, ddof=1) if r >= 2 else None
     import spc                                                     # reuse the larger-the-better SN
     sn_l = np.full(n, np.nan)
-    if goal == "larger":
+    if goal == "larger" and (Y > 0).all():
         sn_l = np.array([spc.spc_mt_sn_ratio(row)["sn_ratio_db"] for row in Y])
     sn_s = -10.0 * np.log10(np.maximum((Y ** 2).mean(axis=1), 1e-300))
     sn_n = None
     if goal == "nominal" and s is not None:
-        zero_zero = (s == 0) & (ybar == 0)
-        if np.any(zero_zero):
-            bad_runs = np.flatnonzero(zero_zero).tolist()
-            raise ValueError("%s: nominal S/N is undefined (0/0) for zero-mean, zero-variance runs %s"
-                             % (op, bad_runs))
         with np.errstate(divide="ignore", invalid="ignore"):
             sn_n = np.where(s > 0, 10.0 * np.log10(ybar ** 2 / np.maximum(s, 1e-300) ** 2), np.inf)
     sn_run = {"larger": sn_l, "smaller": sn_s, "nominal": sn_n}[goal]

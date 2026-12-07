@@ -107,6 +107,9 @@ def main() -> int:
     except FsValueError as exc:
         ap.error(str(exc))
 
+    # Runtime dependency failures are scoped to this baseline run.
+    # 依存欠けの通知はこの baseline 実行だけに限定する。
+    ops.reset_runtime_unavailable()
     prob = problems.PROBLEMS[a.problem]
     wd = Path(a.workdir); wd.mkdir(parents=True, exist_ok=True)
     cfg = {"n_train": a.n_train, "n_holdout": a.n_holdout, "size": a.size, "seed": a.seed}
@@ -117,11 +120,11 @@ def main() -> int:
 
     hand = prob.hand_stages()
     rng = np.random.default_rng(a.seed + 777)
-    best_g, best_tr = None, -1e18
+    best_g, best_tr = None, -np.inf
     for _ in range(random_samples):
         g = rng.random(ops.GENOME_LEN)
         s = prob.score(g, tr)
-        if s > best_tr:
+        if best_g is None or s > best_tr:
             best_tr, best_g = s, g
 
     result = {
@@ -135,7 +138,7 @@ def main() -> int:
                  "holdout": floors["hand"]["holdout"],
                  "locked_holdout": floors["hand"]["locked"],
                  "pipeline": _stages_str(hand)},
-        "random": {"train": round(best_tr, 4), "holdout": round(prob.score(best_g, ho), 4),
+        "random": {"train": round(best_tr, 4), "holdout": round(_score_fixed_genome(prob, best_g, ho), 4),
                    "pipeline": ops.pipeline_str(best_g, prob.in_sort), "genome": best_g.tolist()},
     }
     bad = []
@@ -154,6 +157,8 @@ def main() -> int:
         Path(p).write_text(result_json, encoding="utf-8")
     print(f"[baseline:{a.problem}] trivial {result['trivial']['holdout']:.3f} | "
           f"hand {result['hand']['holdout']:.3f} | random {result['random']['holdout']:.3f} ({prob.unit})")
+    if (notice := ops.runtime_unavailable_summary()) is not None:
+        print(f"[baseline:{a.problem}] {notice}")
     return 0
 
 

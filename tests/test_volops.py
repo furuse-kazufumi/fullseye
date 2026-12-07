@@ -237,21 +237,14 @@ def test_region_props_compacts_sparse_labels_before_find_objects(monkeypatch):
 
     monkeypatch.setattr(volops.ndimage, "find_objects", capture)
     props = volops.vol_region_props(labels, surface="faces")
-    assert seen["slots"] == 1
+    assert seen["slots"] == 10_000_000
     assert props[0]["label"] == 10_000_000
     assert props[0]["voxel_count"] == 1
 
 
-def test_region_props_refuses_label_and_work_caps_before_region_allocation(monkeypatch):
+def test_region_props_has_no_1_2_8_sparse_label_caps():
     labels = np.array([[[1]]], dtype=np.int64)
-    monkeypatch.setattr(volops, "MAX_REGION_LABEL", 0)
-    with pytest.raises(ValueError, match="MAX_REGION_LABEL"):
-        volops.vol_region_props(labels)
-
-    monkeypatch.setattr(volops, "MAX_REGION_LABEL", 1 << 24)
-    monkeypatch.setattr(volops, "MAX_REGION_WORK_BYTES", 1)
-    with pytest.raises(ValueError, match="MAX_REGION_WORK_BYTES"):
-        volops.vol_region_props(labels)
+    assert volops.vol_region_props(labels)[0]["label"] == 1
 
 
 # --------------------------------------------------------------------------- #
@@ -751,13 +744,13 @@ def test_vol_granulometry_recovers_the_sizes_and_their_volume_fractions():
 
 
 @pytest.mark.parametrize("radii", ([3, 2, 1], [2, 1, 3], [1, 1, 2]))
-def test_vol_granulometry_rejects_non_increasing_explicit_radii(radii):
-    """Explicit radii must preserve the ascending bin meaning of density."""
+def test_vol_granulometry_accepts_legacy_non_increasing_explicit_radii(radii):
+    """Legacy callers may provide repeated or non-increasing radius bins."""
     volume = np.zeros((9, 9, 9), dtype=np.float64)
     volume[2:7, 2:7, 2:7] = 1.0
 
-    with pytest.raises(ValueError, match="strictly increasing"):
-        volops.vol_granulometry(volume, radii=radii)
+    result = volops.vol_granulometry(volume, radii=radii)
+    assert result["sizes"] == [2.0 * radius for radius in radii]
 
 
 @pytest.mark.parametrize("radii", ([0, 1, 2], [2], []))

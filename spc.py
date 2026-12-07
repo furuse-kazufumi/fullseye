@@ -429,7 +429,16 @@ def spc_hotelling_t2(data, alpha=0.0027, mean=None, cov=None):
         if s.shape != (p, p):
             raise ValueError("%s: cov must be (p, p)=(%d, %d), got %r"
                              % (op, p, p, s.shape))
-    eig = _validate_symmetric_eigenvalues(s, op, "covariance")
+    # Validate positive-definiteness in standardized coordinates.  A floor on
+    # raw covariance eigenvalues rejects the same data when features use Pa, m,
+    # and degC instead of kPa, um, and degC.
+    # 標準化座標で正定値性を検査し、生の共分散固有値床による単位依存を避ける。
+    diag = np.diag(s)
+    if np.any(diag <= 0.0):
+        raise ValueError("%s: covariance must have positive diagonal" % op)
+    std = np.sqrt(diag)
+    corr = s / (std[:, None] * std[None, :])
+    eig = _validate_symmetric_eigenvalues(corr, op, "standardized covariance")
     scale = max(float(np.max(np.abs(eig))), np.finfo(np.float64).tiny)
     eig_floor = 1e-12 * scale
     if float(eig.min()) <= eig_floor:

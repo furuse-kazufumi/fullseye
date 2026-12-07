@@ -141,7 +141,7 @@ def test_nonfinite_metric_inputs_are_rejected():
                      np.eye(3), np.zeros(3))
 
 
-def test_normal_consistency_rejects_zero_normals():
+def test_normal_consistency_accepts_zero_normals_as_legacy_zero_contribution():
     points = np.zeros((1, 3))
-    with pytest.raises(ValueError, match="non-zero finite"):
-        M.normal_consistency(points, points, points, np.array([[1.0, 0.0, 0.0]]))
+    assert M.normal_consistency(points, points, points,
+                                np.array([[1.0, 0.0, 0.0]])) == pytest.approx(0.0)

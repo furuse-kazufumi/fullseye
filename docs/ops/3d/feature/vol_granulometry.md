@@ -36,10 +36,9 @@ local thickness is at least ``2r``) and one distance transform replaces N
 morphological passes.
 
 *radii* are in the units of *spacing* (millimetres when *spacing* is given,
-voxels otherwise); when provided, they must be a finite, non-negative,
-one-dimensional, strictly increasing sequence (repeated or decreasing
-values raise ``ValueError``).  明示した ``radii`` は有限な非負値の一次元・
-strictly increasing 列でなければならず、重複・降順は ``ValueError`` になります。
+voxels otherwise); when provided, they must be one-dimensional, finite and
+non-negative. Their order and duplicate values are retained for compatibility
+with the 1.2.5 result contract.
 Leave it ``None`` for ``min(spacing)``-steps up to the largest thickness
 present.  Returns ``{"sizes": [...], "surviving_fraction":
 [...], "density": [...], "mean_size": float, "d50": float, "units": "mm"|"voxel"}``

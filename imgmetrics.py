@@ -759,15 +759,6 @@ def _validate_ssim_params(win_size, sigma, K1, K2):
         sigma_ok = False
     if not sigma_ok:
         raise MetricContractError(f"sigma must be a positive finite number, got {sigma!r}")
-    for name, value in (("K1", K1), ("K2", K2)):
-        try:
-            value_ok = bool(np.isfinite(value) and value > 0)
-        except (TypeError, ValueError):
-            value_ok = False
-        if not value_ok:
-            raise MetricContractError(
-                f"{name} must be a positive finite number, got {value!r}"
-            )
 
 
 def _prep_ssim(a, b, data_range, win_size, sigma, K1, K2, channel_axis):

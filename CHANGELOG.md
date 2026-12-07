@@ -7,12 +7,21 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.8 — 2026-12-07
 
-- FI1 strengthens file-I/O validation for PCD, NPY sidecars, and related fail-closed input paths.
-- CT1 validates tomography and volume edge cases, including ordered granulometry radii and 18-connected Euler analysis.
-- EV1 makes evolution and baseline reports reject non-finite measured scores instead of writing misleading artifacts.
-- MS1 hardens SSIM contracts and scale-invariant statistics, including DOE signal-to-noise calculations.
-- RAG2 keeps overloaded operator variants aligned across catalog search, help, and typed MCP selection.
-- SV1 tightens signal/video input contracts and regression coverage for colour-channel handling.
+- File-I/O validation covers PCD, NPY sidecars, and related fail-closed input paths.
+- Tomography and volume edge cases, including granulometry and 18-connected Euler analysis, are covered by the release tests.
+- Evolution and baseline reports keep non-finite measured scores fail-closed without writing misleading artifacts.
+- SSIM, scale-invariant statistics, and DOE signal-to-noise calculations retain their documented contracts.
+- Overloaded operator variants stay aligned across catalog search, help, and typed MCP selection.
+- Signal/video input contracts and colour-channel handling have regression coverage.
+
+### 挙動の変化(既定の結果が変わる所)
+
+- 実測した `fdk_reconstruct` の不規則角度列は合計が `230.675398739` から `230.535764857` に変わり、最後の視野重みは `0.477615090799` から `0.360677322473` になった。これは明示角度の重みを角度差から計算する契約による。
+- `normal_consistency` の同一法線は `0.9999999999984682` から `1.0` になった。ゼロ法線は受け入れるが、非有限法線は引き続き断る。
+- `search_ops` の実測上位 3 件は、`remove noise` が `['xcv3_denoise_tvl1', 'remove_noise_region', 'sk_nlm']`、`cv2.GaussianBlur` が `['xcv3_denoise_tvl1', 'xcv2_lap_var', 'gauss_filter']`、`fft` が `['tb_cx_ifft', 'power_ln', 'spectrum']` になった。
+- `json_safety` は 2 MiB の入力上限、重複キーの拒否、NaN/Infinity の拒否を既定の fail-closed 契約として扱う。
+- `sens_sobol` の実測結果に `n_boot_valid=500` が追加され、`vol_orientation_coherence` は長さ 1 の入力を受け入れる。`radon_transform(..., allow_narrow_wedge=True)` は 4 視野・5 度で合計 `508.116678787` を返す。
+- それ以外の不正入力は引き続き拒否する。今回の実測対象は、非有限のイベント座標/音声レート/動画フレーム/DOE 応答/法線、負または NaN の granulometry 半径、壊れた動画ファイルである。
 
 ## 1.2.5 — 2026-12-07
 

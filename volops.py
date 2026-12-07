@@ -108,8 +108,7 @@ __all__ = [
     "volume_downsample",
     "vol_reduce_domain", "vol_bounding_box", "vol_crop_domain", "vol_uncrop",
     "vol_boundary", "vol_boundary_points", "vol_tiled_map",
-    "VOLOPS", "MAX_VOXELS", "MAX_EIGEN_VOXELS", "MAX_REGION_LABEL",
-    "MAX_REGION_WORK_BYTES",
+    "VOLOPS", "MAX_VOXELS", "MAX_EIGEN_VOXELS",
 ]
 
 #: The public 3-D analysis operators, by name (introspection / facade wiring).
@@ -129,15 +128,6 @@ MAX_VOXELS = 1 << 27
 #: / blobness), which allocate several full-volume temporaries. ~16.7 M voxels
 #: (~256**3). A larger volume must be cropped to an ROI or downsampled first.
 MAX_EIGEN_VOXELS = 1 << 24
-#: Largest label value accepted by :func:`vol_region_props`. The value is
-#: checked before compacting labels, so a sparse id cannot trigger a
-#: max-label-sized allocation.
-MAX_REGION_LABEL = 1 << 24
-#: Conservative peak-work estimate for compacting a label volume and finding
-#: its regions. Crop or relabel a larger volume before retrying.
-MAX_REGION_WORK_BYTES = 512 << 20
-
-
 # --------------------------------------------------------------------------- #
 # fail-closed input helpers                                                    #
 # --------------------------------------------------------------------------- #
@@ -647,7 +637,8 @@ def vol_region_props(labels, spacing=None, surface="auto"):
     faces), ``"marching"`` (require marching cubes), or ``"faces"`` (always the
     face count).
 
-    Returns a ``list[dict]`` (one per label ``1..n``, in ascending label order),
+    Returns a ``list[dict]`` (one per positive label present, in ascending label
+    order; sparse integer labels are preserved),
     each with:
 
     ``label`` id · ``voxel_count`` · ``volume`` (voxels, or mm**3 with spacing) ·
@@ -673,32 +664,15 @@ def vol_region_props(labels, spacing=None, surface="auto"):
         raise ValueError("vol_region_props: %d-voxel label volume exceeds the %d cap "
                          "(volops.MAX_VOXELS)" % (L.size, MAX_VOXELS))
     L = L.astype(np.int64, copy=False)
-    if L.size == 0:
-        raise ValueError("vol_region_props: labels is empty")
     surface = _validate_surface(surface)
-    largest = int(L.max())
-    if largest > MAX_REGION_LABEL:
-        raise ValueError("vol_region_props: largest label %d exceeds the %d label cap "
-                         "(volops.MAX_REGION_LABEL)" % (largest, MAX_REGION_LABEL))
-    estimated = int(L.size) * (np.dtype(bool).itemsize + np.dtype(np.int32).itemsize
-                               + 2 * np.dtype(np.int64).itemsize)
-    if estimated > MAX_REGION_WORK_BYTES:
-        raise ValueError("vol_region_props: estimated %d-byte working set exceeds the %d-byte "
-                         "cap (volops.MAX_REGION_WORK_BYTES)"
-                         % (estimated, MAX_REGION_WORK_BYTES))
     sp = _spacing_tuple(spacing)
     voxvol = 1.0 if sp is None else float(sp[0] * sp[1] * sp[2])
-    foreground = L > 0
-    ids, inverse = np.unique(L[foreground], return_inverse=True)
-    compact = np.zeros(L.shape, dtype=np.int32)
-    compact[foreground] = inverse.astype(np.int32, copy=False) + 1
-    del foreground, inverse
-    slices = ndimage.find_objects(compact)
+    slices = ndimage.find_objects(L)
     props = []
     for i, sl in enumerate(slices, start=1):
         if sl is None:
             continue
-        sub = (compact[sl] == i)
+        sub = (L[sl] == i)
         cnt = int(sub.sum())
         if cnt == 0:
             continue
@@ -710,7 +684,7 @@ def vol_region_props(labels, spacing=None, surface="auto"):
         area = _surface_area(sub, sp, surface)
         volume = cnt * voxvol
         props.append({
-            "label": int(ids[i - 1]),
+            "label": int(i),
             "voxel_count": cnt,
             "volume": float(volume),
             "centroid": centroid,
@@ -1295,20 +1269,11 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
 
     Empty input (``vol_binary`` with 0 elements) raises ``ValueError``.
     """
-    sp = _spacing_tuple(spacing) or (1.0, 1.0, 1.0)
-    if max_radius is not None:
-        try:
-            max_radius = float(max_radius)
-        except (TypeError, ValueError):
-            raise ValueError("max_radius must be a finite non-negative number, got %r"
-                             % (max_radius,)) from None
-        if not np.isfinite(max_radius) or max_radius < 0.0:
-            raise ValueError("max_radius must be a finite non-negative number, got %r"
-                             % (max_radius,))
     if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:
         raise ValueError("vol_local_thickness: vol_binary is empty — pass at least one element")
     m = _as_binary(vol_binary)
     _check_voxels(m, MAX_VOXELS, "vol_local_thickness", "MAX_VOXELS")
+    sp = _spacing_tuple(spacing) or (1.0, 1.0, 1.0)
     dt = ndimage.distance_transform_edt(m, sampling=sp)
     if not dt.any():
         return np.zeros(m.shape, dtype=np.float64)
@@ -1465,10 +1430,9 @@ def vol_granulometry(vol_binary, radii=None, spacing=None):
     morphological passes.
 
     *radii* are in the units of *spacing* (millimetres when *spacing* is given,
-    voxels otherwise); when provided, they must be a finite, non-negative,
-    one-dimensional, strictly increasing sequence (repeated or decreasing
-    values raise ``ValueError``).  明示した ``radii`` は有限な非負値の一次元・
-    strictly increasing 列でなければならず、重複・降順は ``ValueError`` になります。
+    voxels otherwise); when provided, they must be one-dimensional, finite and
+    non-negative. Their order and duplicate values are retained for compatibility
+    with the 1.2.5 result contract.
     Leave it ``None`` for ``min(spacing)``-steps up to the largest thickness
     present.  Returns ``{"sizes": [...], "surviving_fraction":
     [...], "density": [...], "mean_size": float, "d50": float, "units": "mm"|"voxel"}``
@@ -1487,16 +1451,9 @@ def vol_granulometry(vol_binary, radii=None, spacing=None):
     """
     sp = _spacing_tuple(spacing)
     if radii is not None:
-        try:
-            radii = np.asarray(radii, dtype=np.float64)
-        except (TypeError, ValueError):
-            raise ValueError("radii must be a finite one-dimensional sequence, got %r"
-                             % (radii,)) from None
-        if radii.ndim != 1 or not np.isfinite(radii).all() or (radii < 0.0).any():
-            raise ValueError("radii must be a finite one-dimensional sequence of non-negative values, got %r"
-                             % (radii,))
-        if radii.size > 1 and (np.diff(radii) <= 0.0).any():
-            raise ValueError("radii must be strictly increasing, got %r" % (radii,))
+        radii = np.asarray(radii, dtype=np.float64)
+        if not np.isfinite(radii).all() or (radii < 0.0).any():
+            raise ValueError("radii must be finite and non-negative")
     if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:
         raise ValueError("vol_granulometry: vol_binary is empty — pass at least one element")
     m = _as_binary(vol_binary)

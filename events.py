@@ -56,7 +56,7 @@ def _delta_log(prev, nxt, eps):
     """Log-intensity change (the DVS event driver), on matched HxW frames."""
     p, n = _img(prev), _img(nxt)
     if p.shape != n.shape:
-        raise ValueError("prev and nxt must have identical image shapes; pixel correspondence cannot be resized")
+        n = _resize(n, p.shape[0], p.shape[1])
     return _log(n, eps) - _log(p, eps), p.shape
 
 

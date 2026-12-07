@@ -129,8 +129,6 @@ def _frame(frame) -> np.ndarray:
     _scale_of(a.dtype)
     if a.dtype.kind == "f" and not np.all(np.isfinite(a)):
         raise ValueError("frame contains non-finite samples (NaN/Inf)")
-    if a.dtype.kind == "f" and (np.any(a < 0.0) or np.any(a > 1.0)):
-        raise ValueError("float frame samples must be in [0, 1]")
     return a
 
 
@@ -139,9 +137,9 @@ def _to01(a: np.ndarray) -> np.ndarray:
     s = _scale_of(a.dtype)
     if a.dtype.kind == "f":
         out = a.astype(np.float64, copy=False)
-        if not np.all(np.isfinite(out)) or np.any(out < 0.0) or np.any(out > 1.0):
-            raise ValueError("float frame samples must be finite and in [0, 1]")
-        return out
+        if not np.all(np.isfinite(out)):
+            raise ValueError("float frame samples must be finite")
+        return np.clip(out, 0.0, 1.0)
     return a.astype(np.float64) / s
 
 

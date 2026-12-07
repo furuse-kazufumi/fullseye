@@ -269,8 +269,8 @@ def read_events(path) -> dict:
     y = y_raw.astype(np.int64)
     if not np.isfinite(t).all():
         raise ValueError("read_events: event times must be finite")
-    if not np.isfinite(p_raw).all() or not np.isin(p_raw, (-1.0, 0.0, 1.0)).all():
-        raise ValueError("read_events: polarity must contain only finite -1, 0, or 1 values")
+    if not np.isfinite(p_raw).all():
+        raise ValueError("read_events: polarity must contain only finite values")
     pol = np.where(p_raw > 0, 1, -1).astype(np.int8)
     return {"x": x, "y": y, "t": t, "p": pol, "columns": colmap, "guessed": guessed,
             "shape": (int(y.max()) + 1 if y.size else 0, int(x.max()) + 1 if x.size else 0)}

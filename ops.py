@@ -3228,17 +3228,8 @@ class Stage:
 
 
 def decode(genome, start: str = IMAGE) -> list[Stage]:
-    """Decode a fixed-shape genome into typed stages.
-
-    ゲノムは shape ``(GENOME_LEN,)`` の数値列でなければなりません。範囲外の
-    値は従来どおり [0, 1] に丸め、長さや次元の違いは ``FsValueError`` で拒否します.
-    """
-    g = np.asarray(genome, np.float64)
-    if g.ndim != 1 or g.shape[0] != GENOME_LEN:
-        raise FsValueError(
-            f"decode: genome must have shape ({GENOME_LEN},), got {g.shape}"
-        )
-    g = np.clip(g, 0.0, 1.0)
+    """Type-aware decode: each slot picks a sort-compatible op; sort threads through."""
+    g = np.clip(np.asarray(genome, np.float64), 0.0, 1.0)
     sort = start
     out: list[Stage] = []
     for i in range(N_SLOTS):

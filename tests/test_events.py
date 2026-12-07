@@ -41,11 +41,10 @@ def test_static_frames_produce_no_events():
 @pytest.mark.parametrize("fn", [
     E.simulate_events, E.event_count, E.event_image, E.event_rate, E.event_rate_map,
 ])
-def test_event_apis_reject_mismatched_pixel_grids(fn):
+def test_event_apis_keep_legacy_resize_for_mismatched_pixel_grids(fn):
     prev = np.zeros((2, 2), dtype=np.float64)
     nxt = np.zeros((2, 4), dtype=np.float64)
-    with pytest.raises(ValueError, match="identical image shapes"):
-        fn(prev, nxt, thr=0.1)
+    fn(prev, nxt, thr=0.1)
 
 
 def test_event_count_is_signed_and_grows_with_the_jump():

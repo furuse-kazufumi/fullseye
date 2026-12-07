@@ -112,7 +112,7 @@
     {
       "module": "blob2d.py",
       "function": "_convex_area",
-      "line": 279,
+      "line": 274,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -121,7 +121,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select",
-      "line": 547,
+      "line": 542,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -130,7 +130,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select_largest",
-      "line": 570,
+      "line": 565,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -419,7 +419,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3312,
+      "line": 3303,
       "exception_types": [
         "Exception"
       ],

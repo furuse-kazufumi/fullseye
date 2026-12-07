@@ -29,7 +29,8 @@ surface area in mm**2. *surface* selects the surface-area estimator:
 faces), ``"marching"`` (require marching cubes), or ``"faces"`` (always the
 face count).
 
-Returns a ``list[dict]`` (one per label ``1..n``, in ascending label order),
+Returns a ``list[dict]`` (one per positive label present, in ascending label
+order; sparse integer labels are preserved),
 each with:
 
 ``label`` id · ``voxel_count`` · ``volume`` (voxels, or mm**3 with spacing) ·

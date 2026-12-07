@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import numpy as np
 from scipy.ndimage import map_coordinates, gaussian_filter1d
+from backend_safe import require_positive_finite
 
 
 def gen_measure_rectangle2(row, col, phi, length1, length2, shape):
@@ -70,7 +71,8 @@ def gen_measure_arc(center_row, center_col, radius, angle_start, angle_extent, w
 
     - ``radius``: [px]。``n = max(2, round(|angle_extent| * radius) + 1)`` なので、
       半径や角度幅が小さすぎるとサンプル 2 点・``spacing`` が弧長そのものになる。
-       ``radius <= 0`` または角度幅 0 は ``spacing = 0`` になるため ValueError。
+      ``radius = 0`` は ``spacing = 0`` を返す(ここでは検証しない)。後段で微分する
+      caller はこの退化ケースを自分で扱う。
     - ``width``: 幅方向(法線)の平均化幅 [px]。``int`` に切られ、1 以下なら平均なし。
     - ``shape``: 画像の ``(H, W)``。dict に保存されるだけで、範囲外は
       ``measure_pos`` 側が最近傍で外挿する(例外は出ない)。
@@ -80,10 +82,8 @@ def gen_measure_arc(center_row, center_col, radius, angle_start, angle_extent, w
     ``measure_pos`` / ``measure_pairs`` / ``fuzzy_measure_pairing`` に渡す。直線なら
     ``gen_measure_rectangle2``。位置決め後は ``translate_measure`` で動かす。
     """
-    radius = float(radius)
+    radius = require_positive_finite(radius, "radius", "gen_measure_arc", allow_zero=True)
     angle_extent = float(angle_extent)
-    if not np.isfinite(radius) or radius <= 0:
-        raise ValueError("gen_measure_arc: radius must be a finite number > 0")
     if not np.isfinite(angle_extent) or angle_extent == 0:
         raise ValueError("gen_measure_arc: angle_extent must be finite and non-zero")
     arclen = abs(angle_extent) * radius
@@ -200,8 +200,6 @@ def measure_pos(image, measure, sigma=1.0, threshold=0.1, transition="all"):
     _check_measure_input(image, measure, sigma, "measure_pos")
     n = len(measure["rows"])
     spacing = float(measure.get("spacing", 1.0))
-    if not np.isfinite(spacing) or spacing <= 0:
-        raise ValueError("measure_pos: measure spacing must be a finite number > 0")
     k = int(np.ceil(3.0 * max(float(sigma), 0.0))) + 2
     prof = _profile(image, measure, pad=k)
     sm = gaussian_filter1d(prof, sigma, mode="nearest") if sigma > 0 else prof

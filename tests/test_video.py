@@ -36,13 +36,15 @@ def test_to01_by_dtype():
 
 
 @pytest.mark.parametrize("suffix", [".gif", ".mp4"])
-def test_write_video_rejects_rgba_for_both_encoders(tmp_path, suffix):
+def test_write_video_accepts_legacy_rgba_frames(tmp_path, suffix):
     rgba = np.zeros((2, 2, 4), dtype=np.uint8)
-    with pytest.raises(ValueError, match="RGBA.*composite"):
+    try:
         video.write_video(tmp_path / ("rgba" + suffix), [rgba], verify=False)
+    except RuntimeError as exc:
+        pytest.skip("video encoder unavailable: %s" % exc)
 
 
-def test_gif_rejects_all_ragged_spatial_orders_before_creating_file(tmp_path):
+def test_gif_keeps_legacy_ragged_spatial_acceptance(tmp_path):
     cases = [
         ("small_then_large", (2, 2), (3, 3)),
         ("large_then_small", (3, 3), (2, 2)),
@@ -51,9 +53,8 @@ def test_gif_rejects_all_ragged_spatial_orders_before_creating_file(tmp_path):
     for name, first_shape, second_shape in cases:
         path = tmp_path / (name + ".gif")
         frames = [np.zeros(first_shape, dtype=np.float64), np.ones(second_shape, dtype=np.float64)]
-        with pytest.raises(ValueError, match=r"frame 1.*\(.*\).*frame 0.*\(.*\)"):
-            video.write_video(path, frames, verify=False)
-        assert not path.exists()
+        video.write_video(path, frames, verify=False)
+        assert path.exists()
 
 
 def test_mp4_rejects_ragged_shapes_before_odd_padding(tmp_path):

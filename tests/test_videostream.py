@@ -173,11 +173,11 @@ def test_uint16_and_bool_frames():
     assert out.shape == vid.shape and set(np.unique(out)) <= {0.0, 1.0}
 
 
-def test_videostream_rejects_wide_unsigned_and_out_of_range_float_frames():
+def test_videostream_rejects_wide_unsigned_and_clips_legacy_float_frames():
     with pytest.raises(ValueError, match="unsupported frame dtype"):
         VS.frame_difference_causal(np.array([[[0]], [[2**64 - 1]]], dtype=np.uint64))
-    with pytest.raises(ValueError, match=r"\[0, 1\]"):
-        VS.frame_difference_causal(np.array([[[0.0]], [[2.0]]]))
+    out = VS.frame_difference_causal(np.array([[[0.0]], [[2.0]]]))
+    assert np.isfinite(out).all()
 
 
 def test_frame_difference_uint16_full_range_is_one():
