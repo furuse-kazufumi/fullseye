@@ -575,11 +575,21 @@ def test_contract_threshold_matches_python_and_objectset_contract_is_explicitly_
 @pytest.mark.parametrize("params", [
     '{"lo":-1.0,"hi":1.0}',
     '{"lo":0.0,"hi":2.0}',
-    '{"lo":1e309,"hi":1.0}',
 ])
-def test_contract_threshold_rejects_relative_values_outside_unit_interval(abi, params):
-    """The C schema rejects invalid relative thresholds / C API の schema で先に拒否する。"""
+def test_contract_threshold_accepts_finite_values_outside_unit_interval_like_1_2_5(abi, params):
+    """Finite thresholds outside [0, 1] are accepted as in 1.2.5 / 有限なら [0,1] の外も 1.2.5 と同じに受ける。
+
+    ★2026-12-07(PR #395 の CI): 1.2.6 の途中で [0,1] の外を断る形にしたが、1.2.5 で動いていた
+    正しい使い方を断る退行だったので戻した(便 I126b)。断るのは非有限の値だけ。
+    """
     status, result = _call(abi, "contract:threshold", [_image(np.ones((2, 2)))], params)
+    assert status == FS_OK and result.value
+    assert abi[0].fs_result_release_n(result) == FS_OK
+
+
+def test_contract_threshold_rejects_a_non_finite_relative_value(abi):
+    """A non-finite threshold is rejected by the C schema / 非有限の値は C API の schema で断る。"""
+    status, result = _call(abi, "contract:threshold", [_image(np.ones((2, 2)))], '{"lo":1e309,"hi":1.0}')
     assert status == FS_E_BAD_PARAMS
     assert not result.value
 
