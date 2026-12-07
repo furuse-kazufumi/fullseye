@@ -24432,7 +24432,16 @@
         "module": "twoview",
         "callable": "triangulate"
       },
-      "parameter_schema": [],
+      "parameter_schema": [
+        {
+          "name": "return_mask",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        }
+      ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
       "mcp_probe": "input_count_differs_from_graph",
