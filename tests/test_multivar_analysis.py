@@ -205,6 +205,34 @@ def test_larger_the_better_sn_reuses_spc_and_is_not_the_decision():
         mv.doe_main_effects(d, Y2[:, 0], goal="nominal")                  # 繰り返しが無い
 
 
+def test_nominal_sn_rejects_zero_over_zero_but_keeps_nonzero_constant_inf():
+    d = doe.doe_orthogonal_array("L9", 4)
+    zero = np.zeros((d["coded"].shape[0], 3))
+    with pytest.raises(ValueError, match="undefined.*0/0"):
+        mv.doe_main_effects(d, zero, goal="nominal")
+
+    constant = np.full_like(zero, 2.0)
+    r = mv.doe_main_effects(d, constant, goal="nominal")
+    assert np.all(np.isposinf(r["sn_per_run"]))
+
+    # Smaller-the-better still accepts zero responses; larger-the-better is
+    # fail-closed because its reciprocal-square S/N is undefined there.
+    smaller = mv.doe_main_effects(d, zero, goal="smaller")
+    assert np.all(np.isfinite(smaller["sn_per_run"]))
+    assert np.all(smaller["sn_per_run"] > 0)
+    with pytest.raises(ValueError, match="runs"):
+        mv.doe_main_effects(d, zero, goal="larger")
+
+
+def test_larger_sn_rejects_non_positive_rows_with_indices():
+    d = doe.doe_orthogonal_array("L9", 4)
+    y = np.arange(9.0) + 1.0
+    y[3] = 0.0
+    y[7] = -1.0
+    with pytest.raises(ValueError, match=r"runs \[3, 7\]"):
+        mv.doe_main_effects(d, y, goal="larger")
+
+
 # --------------------------------------------------------------------------- #
 # 5. 特徴量                                                                    #
 # --------------------------------------------------------------------------- #

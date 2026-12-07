@@ -28,7 +28,9 @@ level means) and its share of the total sum of squares.
 
 SN ratios are computed per run (Taguchi): larger-the-better
 ``-10 log10(mean(1/y^2))`` (the same formula as ``spc.spc_mt_sn_ratio``, reused),
-smaller-the-better ``-10 log10(mean(y^2))``, nominal-the-best ``10 log10(ybar^2/s^2)``,
+smaller-the-better ``-10 log10(mean(y^2))``, nominal-the-best ``10 log10(ybar^2/s^2)``
+(a constant non-zero response has ``+inf`` S/N; a constant zero response is
+undefined and raises ``ValueError``),
 and their level means are reported in ``sn``. **They are not the basis of the
 recommended levels**: an SN ratio mixes location and dispersion in one number, and a
 level can raise it by lowering the mean (Box 1988; Nair 1992). ``best_levels`` chooses

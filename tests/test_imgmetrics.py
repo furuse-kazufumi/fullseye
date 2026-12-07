@@ -340,6 +340,14 @@ def test_ssim_window_must_be_odd_and_at_least_three():
             M.ssim(np.zeros((32, 32)), np.zeros((32, 32)), win_size=bad)
 
 
+def test_ssim_stabilisation_constants_must_be_positive_and_finite():
+    a = np.zeros((32, 32))
+    for name in ("K1", "K2"):
+        for bad in (0.0, -1.0, np.inf, np.nan):
+            with pytest.raises(ValueError, match=name):
+                M.ssim(a, a, data_range=1.0, **{name: bad})
+
+
 def test_ssim_handles_colour_through_channel_axis():
     rng = np.random.default_rng(6)
     a = rng.random((48, 48, 3))
@@ -360,6 +368,19 @@ def test_ms_ssim_refuses_to_silently_drop_a_scale():
         M.ms_ssim(a, a.copy())
     # 段数を減らすと成立する(それは呼び手の明示的な選択)
     assert M.ms_ssim(a, a.copy(), weights=(0.5, 0.5)) == pytest.approx(1.0, abs=1e-9)
+
+
+def test_ms_ssim_shares_ssim_parameter_contract():
+    a = np.random.default_rng(10).random((16, 16))
+    for kwargs, match in (
+        ({"win_size": 4}, "odd integer"),
+        ({"win_size": 1}, "odd integer"),
+        ({"sigma": 0.0}, "positive finite"),
+        ({"K1": 0.0}, "K1"),
+        ({"K2": np.inf}, "K2"),
+    ):
+        with pytest.raises(ValueError, match=match):
+            M.ms_ssim(a, a, data_range=1.0, weights=(0.5, 0.5), **kwargs)
 
 
 def test_the_published_ms_ssim_weights_do_not_sum_to_one():
