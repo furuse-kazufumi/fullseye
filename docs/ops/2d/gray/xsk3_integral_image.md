@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_gray_arith]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.9  # fullseye lib version this note was generated for
 ---
 
 # xsk3_integral_image — 2D `gray` op

@@ -321,6 +321,66 @@
   "hi": "Fullseye Studio — क्विक गाइड\n\n• \"Operators\" panel: कोई op चुनें, उसका signature + HTML help पढ़ें और + दबाकर pipeline में डालें।\n• \"प्रोग्राम (कोड) — पाइपलाइन\" panel: pipeline को text के रूप में edit करें, टाइप करते समय autocomplete, breakpoints के लिए gutter पर क्लिक करें, और Program को पाइपलाइन के रूप में चलाएँ: हर पंक्ति, समय के साथ; ब्रेकपॉइंट पर रुकता है हर line का ms दिखाता है।\n• \"Variables & Objects\" panel: हर stage का output; इनमें से किसी को भी graphics window में दिखाएँ।\n• \"विंडो\" मेनू: panels दिखाएँ/float करें और कई graphics windows खोलें; multi-monitor काम के लिए \"Float all panels (multi-display)\"。\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D फ़ाइलें (PLY / STL / PCD / OBJ, ASCII या binary में, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG और audio सही window में खुलते हैं। \"सहायता\"▸\"खोली जा सकने वाली फ़ाइलें (drag & drop)…\" हर प्रकार की सूची देता है।\n• Window की position, panel layout और भाषा sessions के बीच याद रखी जाती है।"
   },
  "strings": {
+  "Images (%s)": {
+   "ja": "画像 (%s)", "zh": "图像（%s）", "tw": "影像（%s）",
+   "ko": "이미지 (%s)", "de": "Bilder (%s)", "hi": "चित्र (%s)"
+  },
+  "Save raw values (.npy)…": {
+   "ja": "元の数値を保存 (.npy)…", "zh": "保存原始数值（.npy）…", "tw": "儲存原始數值（.npy）…",
+   "ko": "원시 값 저장(.npy)…", "de": "Rohwerte speichern (.npy)…", "hi": "कच्चे मान सहेजें (.npy)…"
+  },
+  "Save displayed image (.png)…": {
+   "ja": "表示のまま保存 (.png)…", "zh": "保存当前显示的图像（.png）…", "tw": "儲存目前顯示的影像（.png）…",
+   "ko": "표시된 이미지 저장(.png)…", "de": "Angezeigtes Bild speichern (.png)…", "hi": "दिखाई गई छवि सहेजें (.png)…"
+  },
+  "Save both…": {
+   "ja": "両方を保存…", "zh": "保存两者…", "tw": "儲存兩者…",
+   "ko": "둘 다 저장…", "de": "Beides speichern…", "hi": "दोनों सहेजें…"
+  },
+  "Save the raw values as a NumPy .npy file": {
+   "ja": "元の数値を NumPy の .npy ファイルに保存", "zh": "将原始数值保存为 NumPy .npy 文件", "tw": "將原始數值儲存為 NumPy .npy 檔案",
+   "ko": "원시 값을 NumPy .npy 파일로 저장", "de": "Rohwerte als NumPy-.npy-Datei speichern", "hi": "कच्चे मान NumPy .npy फ़ाइल के रूप में सहेजें"
+  },
+  "Save the displayed image as a PNG file": {
+   "ja": "表示中の画像を PNG (.png) ファイルに保存", "zh": "将当前显示的图像保存为 PNG（.png）文件", "tw": "將目前顯示的影像儲存為 PNG（.png）檔案",
+   "ko": "표시된 이미지를 PNG 파일로 저장", "de": "Das angezeigte Bild als PNG-Datei speichern", "hi": "दिखाई गई छवि को PNG फ़ाइल के रूप में सहेजें"
+  },
+  "Save raw values and the displayed image as .npy and .png files": {
+   "ja": "元の数値と表示中の画像を .npy と .png ファイルに保存", "zh": "将原始数值和当前图像分别保存为 .npy 和 .png 文件", "tw": "將原始數值與目前影像分別儲存為 .npy 與 .png 檔案",
+   "ko": "원시 값과 표시된 이미지를 .npy 및 .png 파일로 저장", "de": "Rohwerte und angezeigtes Bild als .npy- und .png-Dateien speichern", "hi": "कच्चे मान और दिखाई गई छवि को .npy और .png फ़ाइलों के रूप में सहेजें"
+  },
+  "Save the pipeline OUTPUT (the raw array, not the LUT/overlay view) as a PNG (Ctrl+S); use ▼ to save the displayed view": {
+   "ja": "処理手順の出力(元の配列。LUT・重ね描きの表示ではない)を PNG に保存(Ctrl+S)。▼ から表示中のまま保存できます",
+   "zh": "将处理流程输出（原始数组，不是 LUT/叠加视图）保存为 PNG（Ctrl+S）；使用 ▼ 保存当前显示视图",
+   "tw": "將處理流程輸出（原始陣列，不是 LUT/疊加視圖）儲存為 PNG（Ctrl+S）；使用 ▼ 儲存目前顯示視圖",
+   "ko": "처리 파이프라인 출력(원시 배열, LUT/오버레이 보기 아님)을 PNG로 저장(Ctrl+S); ▼에서 표시된 화면을 저장",
+   "de": "Die Pipeline-Ausgabe (Roharray, nicht LUT/Overlay-Ansicht) als PNG speichern (Strg+S); ▼ speichert die angezeigte Ansicht",
+   "hi": "पाइपलाइन आउटपुट (कच्ची array, LUT/ओवरले दृश्य नहीं) को PNG में सहेजें (Ctrl+S); ▼ से दिखाया गया दृश्य सहेजें"
+  },
+  "Save result (pipeline output)": {
+   "ja": "結果を保存(処理手順の出力)", "zh": "保存结果（处理流程输出）", "tw": "儲存結果（處理流程輸出）",
+   "ko": "결과 저장(처리 파이프라인 출력)", "de": "Ergebnis speichern (Pipeline-Ausgabe)", "hi": "परिणाम सहेजें (पाइपलाइन आउटपुट)"
+  },
+  "Save view as shown": {
+   "ja": "表示のまま保存", "zh": "按当前显示保存", "tw": "依目前顯示儲存",
+   "ko": "표시된 대로 저장", "de": "Ansicht wie angezeigt speichern", "hi": "दिखाए गए रूप में सहेजें"
+  },
+  "Save pipeline": {
+   "ja": "処理手順を保存", "zh": "保存处理流程", "tw": "儲存處理流程",
+   "ko": "처리 파이프라인 저장", "de": "Pipeline speichern", "hi": "पाइपलाइन सहेजें"
+  },
+  "Open pipeline": {
+   "ja": "処理手順を開く", "zh": "打开处理流程", "tw": "開啟處理流程",
+   "ko": "처리 파이프라인 열기", "de": "Pipeline öffnen", "hi": "पाइपलाइन खोलें"
+  },
+  "Open image": {
+   "ja": "画像を開く", "zh": "打开图像", "tw": "開啟影像",
+   "ko": "이미지 열기", "de": "Bild öffnen", "hi": "चित्र खोलें"
+  },
+  "Batch: %d image(s), output folder %s, same-name policy: %s": {
+   "ja": "対象 %d 画像、出力先 %s、同名: %s", "zh": "处理 %d 张图像，输出文件夹 %s，同名策略：%s", "tw": "處理 %d 張影像，輸出資料夾 %s，同名策略：%s",
+   "ko": "%d개 이미지, 출력 폴더 %s, 같은 이름 정책: %s", "de": "%d Bild(er), Ausgabeordner %s, Richtlinie für gleiche Namen: %s", "hi": "%d छवियाँ, आउटपुट फ़ोल्डर %s, समान नाम नीति: %s"
+  },
   "Graphics %d": {
    "ja": "グラフィクス %d", "zh": "图形 %d", "tw": "圖形 %d",
    "ko": "그래픽 %d", "de": "Grafik %d", "hi": "ग्राफ़िक्स %d"

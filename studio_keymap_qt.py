@@ -1436,6 +1436,9 @@ class KeymapController(QtCore.QObject):
         self.save()
         self.recheck(flash=False)
         self.apply()
+        refresh_hints = getattr(self.win, "_refresh_shortcut_hints", None)
+        if callable(refresh_hints):
+            refresh_hints()
 
     # ---- 変える ------------------------------------------------------------ #
     def check(self, cid: str, keys) -> list:

@@ -134,7 +134,7 @@ def test_missing_namespace_attribute_error_pickles_and_copies_as_attribute_error
 
     for ns in (fs.op, fs.ledger):
         try:
-            getattr(ns, "gausian_zz_missing")
+            assert ns.gausian_zz_missing
         except AttributeError as e:
             assert e.args and e.args[0], "args は空でない(args[0] から文を取る呼び手のため)"
             back = pickle.loads(pickle.dumps(e))

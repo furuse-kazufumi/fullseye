@@ -8,7 +8,7 @@ gpu: なし
 examples: [superquadric_fit]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.9  # fullseye lib version this note was generated for
 ---
 
 # inside_outside — 3D `superquadric` op

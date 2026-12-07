@@ -11442,8 +11442,14 @@ def build_window(model=None, start_mode="pipeline"):
         update_actions()
         return gen
 
-    def _announce_busy():
-        message = tr("A program is running: stop it first (Ctrl+F2)")
+    def _announce_busy(kind=None):
+        if kind == "pipeline":
+            message = tr("A pipeline run is in progress: wait for it or press Request stop")
+        else:
+            _pm = getattr(win, "_pymode", None)
+            message = tr("A program is running: stop it first (Ctrl+F2)" if kind == "program"
+                         or (_pm is not None and _pm.active)
+                         else "A pipeline run is in progress: wait for it or press Request stop")
         run_status.setText(message)
         run_ctl.status_history.append(message)
         flash(message)
@@ -11476,7 +11482,7 @@ def build_window(model=None, start_mode="pipeline"):
         finally:
             run_ctl.waiting_for_apply = False
 
-    def _run_gate(action=None, *, announce=True, wait_apply=False):
+    def _run_gate(action=None, *, announce=True, wait_apply=False, busy_kind=None):
         """Allow exactly one pipeline evaluation at a time.
 
         実行入口はここを通る / Every Studio execution entry uses this gate.  A
@@ -11489,13 +11495,11 @@ def build_window(model=None, start_mode="pipeline"):
                 pass
             else:
                 if announce:
-                    _announce_busy()
+                    _announce_busy(busy_kind)
                 return False
         if run_ctl.sync_evaluation or run_ctl.waiting_for_apply:
             if announce:
-                _pm = getattr(win, "_pymode", None)
-                message = tr("A program is running: stop it first (Ctrl+F2)" if _pm is not None and _pm.active
-                             else "A pipeline run is in progress: wait for it or press Request stop")
+                message = tr("A program is running: stop it first (Ctrl+F2)")
                 run_status.setText(message)
                 run_ctl.status_history.append(message)
                 flash(message)
@@ -11677,7 +11681,8 @@ def build_window(model=None, start_mode="pipeline"):
         if not model.stages:
             _say_pipeline_is_empty(getattr(win, "_batch_summary_label", None))
             return None
-        if not _run_gate():
+        _pm = getattr(win, "_pymode", None)
+        if not _run_gate(busy_kind="program" if _pm is not None and _pm.active else "pipeline"):
             return None
         import threading
         run_ctl.generation += 1
@@ -11700,6 +11705,13 @@ def build_window(model=None, start_mode="pipeline"):
         run_ctl.threads[gen] = (thread, worker)
         win._batch_plan = plan
         win._batch_generation = gen
+        batch_label = getattr(win, "_batch_summary_label", None)
+        if batch_label is not None:
+            source_summary = "Batch: %d image(s), output folder %s, same-name policy: %s"
+            values = (len(plan.files), plan.out_dir.name + "/", studio_batch._POLICY_LABELS[plan.policy])
+            language = _UI_LANG.get("code", win._lang)
+            text = STRINGS_I18N.get(source_summary, {}).get(language, source_summary)
+            batch_label.setText(text % values)
         _set_batch_execute_enabled(False)
         run_status.setText(tr("Batch 0/%d") % len(plan.files))
         run_progress.setRange(0, len(plan.files)); run_progress.setValue(0); run_progress.show()
@@ -12468,7 +12480,8 @@ def build_window(model=None, start_mode="pipeline"):
         _enable(has_res, act_save_res, b_save, act_3d, b_3d)
         _enable(n > 0, act_export, b_export, act_save_pipe, b_savep, act_clear)
         _enable(execution_ready and idle, act_step, b_step, act_dbg_step)
-        _enable(n > 0 and idle, act_reset, b_reset, act_dbg_reset)
+        _enable(n > 0 and idle, act_reset, b_reset)
+        _enable(idle, act_dbg_reset)
         _enable(execution_ready and idle, act_runall, b_runall, act_dbg_run)
         # Debugger shortcuts remain useful in Python mode and on an empty
         # pipeline; the pipeline toolbar/menu still requires a selected stage.
@@ -13615,7 +13628,11 @@ def build_window(model=None, start_mode="pipeline"):
                     % (n_img, tr("summary.csv") if has_summary else tr("no summary.csv")),
                     tr("Overwrite and run")):
                 return
-            summary.setText(plan.summary()); execute.setEnabled(False)
+            source_summary = "Batch: %d image(s), output folder %s, same-name policy: %s"
+            values = (len(plan.files), plan.out_dir.name + "/", studio_batch._POLICY_LABELS[plan.policy])
+            language = _UI_LANG.get("code", win._lang)
+            summary.setText(STRINGS_I18N.get(source_summary, {}).get(language, source_summary) % values)
+            execute.setEnabled(False)
             start_batch_async(plan)
 
         def show_failures():
@@ -15439,10 +15456,10 @@ def build_window(model=None, start_mode="pipeline"):
         flash(message)
 
     def _do_run_all_async():
-        if not _run_gate():
+        _pm = getattr(win, "_pymode", None)
+        if not _run_gate(busy_kind="program"):
             return None
         _forget_reported_failure()
-        _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:
             _pm.run(); return
         code_edit.clear_runtime_errors()                    # 全体の実行を始める: 前の Program の実行の文は残さない
@@ -15775,7 +15792,7 @@ def build_window(model=None, start_mode="pipeline"):
         return apply_gen
 
     def run_program(stop_at_breakpoints=True):
-        if not _run_gate(wait_apply=True):
+        if not _run_gate(wait_apply=True, busy_kind="program"):
             return
         code_edit.clear_runtime_errors()  # 新しい実行を始める: 前の実行の文は、走れずに戻る時(cannot run)も残さない
         try:
@@ -19581,8 +19598,15 @@ def build_window(model=None, start_mode="pipeline"):
         i = selected_index()
         refresh_stage_list(select=i if 0 <= i < len(model.stages) else None,
                            sync_code=False, sync_ui=False)
+        for row in range(min(stage_list.count(), len(model.stages))):
+            item = stage_list.item(row)
+            item.setToolTip(_km.retarget_text(
+                item.toolTip(),
+                [(tuple(_km.Keymap().keys("bypass")), tuple(ctl.keymap.keys("bypass")))],
+                _UI_LANG.get("code", "en")))
+            item.setData(QtCore.Qt.UserRole + 1, item.toolTip())
 
-        win._refresh_shortcut_hints = _refresh_shortcut_hints
+    win._refresh_shortcut_hints = _refresh_shortcut_hints
 
     def localize(root):
         """Register a lazily-built dialog/window subtree for localisation and apply

@@ -118,7 +118,7 @@ def test_batch_summary_keeps_the_1_2_4_default(tmp_path):
     source = input_dir / "input.png"
     source.write_bytes(b"not an image, only a plan fixture")
     plan = studio_batch.BatchPlan([source], tmp_path / "results", "skip", folder=input_dir)
-    assert plan.summary() == "対象 1 画像、出力先 results/、同名: 上書きしない"
+    assert plan.summary() == "Batch: 1 image(s), output folder results/, same-name policy: do not overwrite"
 
 
 def test_lazy_studio_windows_use_one_language(monkeypatch, tmp_path):
