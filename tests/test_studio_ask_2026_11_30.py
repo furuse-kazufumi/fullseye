@@ -390,6 +390,14 @@ def test_generated_paths_never_keep_a_folder_or_a_user_name():
     assert checked == 3000
 
 
+def test_redaction_removes_parent_context_from_mixed_path_spellings():
+    text = "C:/Users/alice/private/x.png; file:///home/alice/private/x.png; //server/private/x.png"
+    clean = ask.hide_local_paths(text)
+    assert "alice" not in clean and "private" not in clean and "server" not in clean
+    assert clean.count("x.png") == 3 and clean.count(ask.PATH_MARK + "/x.png") == 3
+    assert ask.hide_local_paths(clean) == clean
+
+
 @pytest.mark.parametrize("lang", ("en", "ja", "de"))
 def test_every_text_that_goes_into_a_prompt_has_its_local_paths_hidden(lang):
     """質問・op の名前・貼る文(op の説明・エラーの文・Program 欄の文面)のどれに入っていても、パスは落ちる。落とした

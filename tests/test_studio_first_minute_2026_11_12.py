@@ -211,6 +211,7 @@ PENDING_ROWS -= 2    # 2026-12-05: パネルを探す窓の入力欄の案内と
 PENDING_ROWS = 436
 PENDING_ROWS -= 2    # 2026-12-06 UX-L2d: 「Run all」と「Reset to start」の重複を pending から外した(strings に 6 言語あり)
 PENDING_ROWS -= 1    # 2026-12-06 UX-L2d: 古い行の整理で 1 行減った(実数 433 に合わせる)
+PENDING_ROWS -= 2    # 2026-12-08: Open image/Open pipeline were already fully translated in strings
 
 
 # --------------------------------------------------------------------------- #

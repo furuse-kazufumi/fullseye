@@ -4281,7 +4281,7 @@ def _hdev_join_sentences(parts, lang=None):
 _HDEV_NOTICES: dict = {}
 
 
-def hdev_last_notices():
+def _hdev_last_notices():
     """Return non-fatal parser notices from the last parse."""
     return [msg for ln in sorted(_HDEV_NOTICES) for msg in dict.fromkeys(_HDEV_NOTICES[ln])]
 
@@ -11495,7 +11495,10 @@ def build_window(model=None, start_mode="pipeline"):
                 pass
             else:
                 if announce:
-                    _announce_busy(busy_kind)
+                    # The single worker gate owns the active execution.  Even
+                    # when the attempted entry is a Program action, the
+                    # refusal is about the already-running pipeline worker.
+                    _announce_busy("pipeline")
                 return False
         if run_ctl.sync_evaluation or run_ctl.waiting_for_apply:
             if announce:
@@ -15777,7 +15780,7 @@ def build_window(model=None, start_mode="pipeline"):
             code_status.setText(tr("applied %d stage(s)  ·  ✕ %s")
                                 % (len(stages), truncate(state["errors"][-1][1], 100)))
         else:
-            notices = hdev_last_notices()
+            notices = _hdev_last_notices()
             messages = [_hdev_join_sentences(notices[:3])] if notices else []
             # ★P-13(2026-11-12): `gaussian (9.0, -3.0)` は通り、ライブラリが 0..1 に丸めて走らせる
             # (FullseyeFallbackWarning が出るだけで、画面は何も言わなかった)。どの値を何として走らせたかを言う。

@@ -29,10 +29,10 @@ def test_shared_gate_normalizes_and_suggests_three_choices() -> None:
         check_vocab("imgae", "category")
 
 
-def test_python_search_and_listing_fail_before_zero_result() -> None:
-    """Python callers get the same actionable error instead of a false empty hit."""
-    with pytest.raises(ValueError, match=r"unknown sort 'regoin'.*region"):
-        search_ops("edge", in_sort="regoin")
+def test_python_search_and_listing_fail_closed_with_zero_results() -> None:
+    """Python search preserves the 1.2.5 empty-result compatibility shape."""
+    result = search_ops("edge", in_sort="regoin")
+    assert result["total"] == 0 and result["ops"] == [] and "region" in result["hint"]
     assert search_ops("edge", dim="2D")["total"] > 0
     with pytest.raises(ValueError, match=r"unknown sort 'regoin'.*region"):
         fullseye.list_ops(sort="regoin")
@@ -79,8 +79,8 @@ def test_cli_dim_case_fold_and_sample_category() -> None:
     assert "image" in samples.stdout
 
 
-def test_mcp_tools_share_typed_gate_and_return_minus_32602() -> None:
-    """MCP rejects before planning and exposes close sort candidates."""
+def test_mcp_plan_and_describe_return_tool_errors_for_unknown_sorts() -> None:
+    """MCP keeps the 1.2.5 tool-result error shape for plan/describe sorts."""
     cat = Catalog.load()
     store = HandleStore(roots=[])
     request = {
@@ -90,16 +90,20 @@ def test_mcp_tools_share_typed_gate_and_return_minus_32602() -> None:
         "params": {"name": "fullseye_plan", "arguments": {"have": "image", "want": "regoin"}},
     }
     response = mcp_server.dispatch(request, cat, store)
-    assert response["error"]["code"] == -32602
-    assert "region" in response["error"]["message"]
+    assert response["result"]["isError"] is True
+    assert "region" in response["result"]["content"][0]["text"]
 
     for name, args in (
         ("fullseye_suggest_pipeline", {"query": "edge", "start_sort": "imag", "goal_sort": "region"}),
         ("fullseye_find_ops", {"query": "edge", "in_sort": "regoin"}),
         ("fullseye_describe", {"kind": "sort", "name": "regoin"}),
     ):
-        with pytest.raises(mcp_server.ArgError, match="did you mean"):
-            mcp_server.call_tool(name, args, cat, store)
+        if name == "fullseye_describe":
+            result = mcp_server.call_tool(name, args, cat, store)
+            assert result["isError"] is True and "did you mean" in result["content"][0]["text"]
+        else:
+            with pytest.raises(mcp_server.ArgError, match="did you mean"):
+                mcp_server.call_tool(name, args, cat, store)
 
     found = mcp_server.call_tool("fullseye_find_ops", {"query": "edge", "dim": "2D"}, cat, store)
     assert found["structuredContent"]["total"] > 0

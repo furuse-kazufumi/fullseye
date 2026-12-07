@@ -683,7 +683,8 @@ def _schema_message(template: str, **values: object) -> str:
     try:
         rendered = text.format(**values)
         if lang == "en":
-            rendered = rendered.replace("1 items", "1 item").replace("1 stages", "1 stage")
+            rendered = re.sub(r"(?<!\d)1 (items|stages)\b",
+                              lambda match: "1 " + match.group(1)[:-1], rendered)
         return rendered
     except Exception:
         return template.format(**values)
@@ -4287,14 +4288,24 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             for key in ("want", "goal"):
                 if isinstance(a.get(key), str) and not a[key].strip():
                     raise ArgError("%s が空(空白だけ)の文字列" % key)
-            a["want"] = _check_vocab(a["want"], "sort")
-            a["have"] = ([_check_vocab(value, "sort") for value in a["have"]]
-                          if isinstance(a["have"], list) else _check_vocab(a["have"], "sort"))
+            try:
+                a["want"] = _check_vocab(a["want"], "sort")
+                a["have"] = ([_check_vocab(value, "sort") for value in a["have"]]
+                              if isinstance(a["have"], list) else _check_vocab(a["have"], "sort"))
+            except ArgError as exc:
+                error = {"ok": False, "reason": "invalid sort", "hint": str(exc),
+                         "next_tool": "fullseye_find_ops"}
+                return _tool_error(str(exc), error, max_structured_bytes=max_structured_bytes)
             r = plan(a["have"], a["want"], a.get("direction", "forward"), a.get("pattern"),
                      goal=a.get("goal"), _surface="mcp")
         elif name == "fullseye_describe":
-            if a["kind"] == "sort":
-                a["name"] = _check_vocab(a["name"], "sort")
+            try:
+                if a["kind"] == "sort":
+                    a["name"] = _check_vocab(a["name"], "sort")
+            except ArgError as exc:
+                error = {"ok": False, "reason": "invalid sort", "hint": str(exc),
+                         "next_tool": "fullseye_find_ops"}
+                return _tool_error(str(exc), error, max_structured_bytes=max_structured_bytes)
             r = describe(a["kind"], a["name"], _surface="mcp")
         else:
             r = choose(a["candidates"], a.get("constraints"), _surface="mcp")

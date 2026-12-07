@@ -177,7 +177,7 @@ if _ROOT not in sys.path:
 with warnings.catch_warnings():
     warnings.simplefilter("ignore")
     from api import (  # noqa: E402,F401
-        apply, run_pipeline, resolve_device, explain_device, explain_pipeline, last_device_decision, cuda_available, find_op, list_ops, op_names, categories, knob_summary,
+        apply, run_pipeline, resolve_device, explain_device, explain_pipeline, last_device_decision, cuda_available, find_op, near_op_names, list_ops, op_names, categories, knob_summary,
         fallbacks, fallback_counts, fallback_overflow, clear_fallbacks, FullseyeFallbackWarning, strict_mode,
         set_match_template, FAILED_BACKENDS, ambiguous_aliases, reset_gpu, gpu_open_ops,
         reset_fast, fast_open_ops, MissingBackendError, UnknownOperatorError, MissingDependencyError,
@@ -1090,7 +1090,7 @@ __all__ = [
     "canonical_json", "canonical_json_bytes", "artifact_ref", "verify_audit_file",
     "fallbacks", "fallback_counts", "fallback_overflow", "clear_fallbacks", "FullseyeFallbackWarning",
     "strict_mode", "set_match_template", "FAILED_BACKENDS", "ambiguous_aliases", "reset_gpu", "gpu_open_ops",
-    "reset_fast", "fast_open_ops", "MissingBackendError", "UnknownOperatorError", "MissingDependencyError",
+    "reset_fast", "fast_open_ops", "MissingBackendError", "UnknownOperatorError", "MissingDependencyError", "near_op_names",
     "read_image", "write_image", "image_standardize_raw", "RT", "REGISTRY", "__version__", "version",
     "stereo", "disparity_map", "disparity_subpixel", "lr_consistency",
     "depth_from_disparity", "reproject_to_points",
@@ -1672,6 +1672,9 @@ def __getattr__(name):
     # The facade deliberately keeps unrelated typos as the ordinary Python
     # AttributeError so ``hasattr`` and callers relying on that contract stay
     # predictable. / 近い名前の案内は明示的な名前空間だけで行う。
+    hint = _op_attr_hint(name)
+    if hint:
+        raise AttributeError("module 'fullseye' has no attribute '%s'; %s" % (name, hint))
     raise AttributeError("module 'fullseye' has no attribute '%s'" % name)
 
 

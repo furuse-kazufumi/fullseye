@@ -3177,7 +3177,7 @@ def _py_cond(cond: str) -> str:
     import studio
     want = studio._hdev_eval_cond(cond)
     if want is None:
-        return "False:  # was: if %s" % cond.strip()
+        return "True:  # was: if %s" % cond.strip()
     expr = cond.strip().replace("#", "!=")
     expr = re.sub(r"(?<![<>=!])=(?!=)", "==", expr)
     try:
@@ -3239,6 +3239,18 @@ def hdev_to_python(text: str, names: Sequence[str] | None = None) -> tuple:
     import studio
     names = list(op_table()) if names is None else list(names)
     _st, errs, _ln = studio.parse_hdev_program_lines(text, names)
+    if errs and all("constant condition" in str(error) for error in errs):
+        # 1.2.5 converted a dynamic HDevelop condition conservatively while
+        # the executable Studio parser continued to reject it. Validate a
+        # temporary constant form, then preserve the original source below.
+        checked = []
+        for raw in text.splitlines():
+            stripped = raw.strip()
+            if stripped.lower().startswith("if ") and studio._hdev_eval_cond(stripped[3:]) is None:
+                checked.append(raw[:len(raw) - len(raw.lstrip())] + "if 1")
+            else:
+                checked.append(raw)
+        _st, errs, _ln = studio.parse_hdev_program_lines("\n".join(checked), names)
     if errs:
         return "", list(errs)
     raw_lines = text.splitlines()

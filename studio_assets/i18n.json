@@ -2143,6 +2143,9 @@
    "ja": "出力を消す", "zh": "清除输出", "tw": "清除輸出",
    "ko": "출력 지우기", "de": "Ausgabe leeren", "hi": "आउटपुट साफ़ करें"
   },
+  "Clear": {
+   "ja": "消去", "zh": "清除", "tw": "清除", "ko": "지우기", "de": "Löschen", "hi": "साफ़ करें"
+  },
   "Clear the Output pane under the Program": {
    "ja": "Program 欄の下の出力の欄を消します", "zh": "清除 Program 下方的输出窗格", "tw": "清除 Program 下方的輸出窗格",
    "ko": "Program 아래의 출력 창을 지웁니다", "de": "Den Ausgabebereich unter dem Programm leeren", "hi": "Program के नीचे का आउटपुट पैन साफ़ करें"
@@ -3086,6 +3089,24 @@
   "The saved input is not loaded yet. Choose how Studio should continue.": {
    "ja": "保存された入力画像はまだ読み込まれていません。Studio がどう続けるかを選んでください。", "zh": "尚未加载保存的输入图像。请选择 Studio 的继续方式。", "tw": "尚未載入儲存的輸入影像。請選擇 Studio 的繼續方式。",
    "ko": "저장된 입력 이미지를 아직 불러오지 않았습니다. Studio가 계속할 방법을 선택하세요.", "de": "Die gespeicherte Eingabe ist noch nicht geladen. Wählen Sie, wie Studio fortfahren soll.", "hi": "सहेजी गई इनपुट छवि अभी लोड नहीं हुई है। चुनें कि Studio कैसे आगे बढ़े।"
+  },
+  "The saved input file %s is not loaded yet. Choose how Studio should continue.": {
+   "ja": "保存した入力ファイル %s はまだ読み込まれていません。Studio の続行方法を選んでください。", "zh": "保存的输入文件 %s 尚未加载。请选择 Studio 的继续方式。", "tw": "儲存的輸入檔 %s 尚未載入。請選擇 Studio 的繼續方式。", "ko": "저장된 입력 파일 %s을(를) 아직 불러오지 않았습니다. Studio가 계속할 방법을 선택하세요.", "de": "Die gespeicherte Eingabedatei %s ist noch nicht geladen. Wählen Sie, wie Studio fortfahren soll.", "hi": "सहेजी गई इनपुट फ़ाइल %s अभी लोड नहीं हुई है। चुनें कि Studio कैसे आगे बढ़े।"
+  },
+  "Next stage values: a=%s, b=%s": {
+   "ja": "次の段の値: a=%s, b=%s", "zh": "下一阶段的值：a=%s，b=%s", "tw": "下一階段的值：a=%s，b=%s", "ko": "다음 단계 값: a=%s, b=%s", "de": "Werte der nächsten Stufe: a=%s, b=%s", "hi": "अगले चरण के मान: a=%s, b=%s"
+  },
+  "Could not save Python file": {
+   "ja": "Python ファイルを保存できませんでした", "zh": "无法保存 Python 文件", "tw": "無法儲存 Python 檔案", "ko": "Python 파일을 저장할 수 없습니다", "de": "Python-Datei konnte nicht gespeichert werden", "hi": "Python फ़ाइल सहेजी नहीं जा सकी"
+  },
+  "Could not open Python file": {
+   "ja": "Python ファイルを開けませんでした", "zh": "无法打开 Python 文件", "tw": "無法開啟 Python 檔案", "ko": "Python 파일을 열 수 없습니다", "de": "Python-Datei konnte nicht geöffnet werden", "hi": "Python फ़ाइल नहीं खुल सकी"
+  },
+  "Could not open 3-D data": {
+   "ja": "3-D データを開けませんでした", "zh": "无法打开 3D 数据", "tw": "無法開啟 3D 資料", "ko": "3D 데이터를 열 수 없습니다", "de": "3D-Daten konnten nicht geöffnet werden", "hi": "3-D डेटा नहीं खुल सका"
+  },
+  "Could not open point cloud": {
+   "ja": "点群を開けませんでした", "zh": "无法打开点云", "tw": "無法開啟點雲", "ko": "점군을 열 수 없습니다", "de": "Punktwolke konnte nicht geöffnet werden", "hi": "पॉइंट क्लाउड नहीं खुल सका"
   },
   "This result uses the current image, not the input saved with the pipeline.": {
    "ja": "この結果は、パイプラインと一緒に保存された入力ではなく、現在の画像を使っています。", "zh": "此结果使用当前图像，而不是随管线保存的输入。", "tw": "此結果使用目前影像，而不是隨管線儲存的輸入。",
@@ -4364,9 +4385,6 @@
     "Copy sig": {
      "ja": "署名をコピー"
     },
-    "Open image": {
-     "ja": "画像を開く"
-    },
     "Export": {
      "ja": "書き出し"
     },
@@ -4957,9 +4975,6 @@
     },
     "Load sample pipeline": {
      "ja": "見本の処理手順を読み込む"
-    },
-    "Open pipeline": {
-     "ja": "処理手順を開く"
     },
     "loaded sample '%s' — its code is now in the Program panel": {
      "ja": "見本「%s」を読み込みました。コードは Program 欄にあります"

@@ -258,6 +258,7 @@ Studio の既定」という意味で、Visual Studio のキーを全部写し�
 | `palette` | コマンドパレット… ★ | 窓全体 | `Ctrl+P` | `Ctrl+Shift+P` / `F1` |
 | `feature_inspection` | 特徴量の検査… | 窓全体 | `Ctrl+F5` | `Ctrl+F5` |
 | `ledger_run` | 台帳の op を実行… | 窓全体 | `Ctrl+Shift+L` | `Ctrl+Shift+L` |
+| `result_to_ledger` | この結果を台帳の op へ… | 窓全体 | — | — |
 | `system_settings` | 環境設定… | 窓全体 | `Ctrl+,` | `Ctrl+,` |
 | `keyboard_settings` | キーボードのショートカットの設定… | 窓全体 | `Ctrl+K, Ctrl+S` | `Ctrl+K, Ctrl+S` |
 | `editops_howto` | 矩形選択の使い方… | 窓全体 | — | — |

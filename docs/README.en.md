@@ -561,7 +561,7 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 
 **3,859 per-operator notes** (call form, type contract, HALCON counterpart, references, provenance) and **73 family guides**. Entry points by dimension:
 
-**Measured coverage**: evolvable ops 947/947, typed ledger 2889/2889, one-line facade `fullseye.<name>` 774/1630 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
+**Measured coverage**: evolvable ops 947/947, typed ledger 2889/2889, one-line facade `fullseye.<name>` 774/1631 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
 
 **Measured substance**: of 3859 notes, **3820** link at least one runnable example (39 have none) and **3666** have a usage section of 120+ characters (193 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 3859.
 
@@ -656,7 +656,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38 and 19.44 (Visual Studio 2022 / Build Tools 2022, Release and Debug) | measured on one PC on 2026-11-30: built, run, output identical to Python |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0 (WinLibs, UCRT) | same |
 
-Measured with CPython 3.11.9 x64, pybind11 2.13.6 and CMake 4.4.1. From 1.2.5, the CMake 3.31 bundled with Visual Studio 2022 configures too (with 1.2.0 on Windows, use **CMake 4.x**; the workaround and the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).
+Measured with CPython 3.11.9 x64, pybind11 2.13.6 and CMake 4.4.1. From 1.2.9, the CMake 3.31 bundled with Visual Studio 2022 configures too (with 1.2.0 on Windows, use **CMake 4.x**; the workaround and the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).
 
 <details markdown="1">
 <summary>Show the smallest C program (the real hello.c, 43 lines)</summary>

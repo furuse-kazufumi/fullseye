@@ -128,6 +128,14 @@ def test_failed_stack_and_template_reads_do_not_register_partial_handles(tmp_pat
     assert store.stats()["alive"] == 1
 
 
+def test_schema_diagnostics_default_to_japanese(monkeypatch):
+    from fullseye.mcp import server
+    monkeypatch.delenv("FULLSEYE_LANG", raising=False)
+    text = server._schema_message(server._SCHEMA_MAX_ITEMS, path="items", received=2,
+                                  maximum=1, unit="items")
+    assert "ですが" in text and "contains" not in text
+
+
 def test_pipeline_intermediate_and_image_pixel_limits(monkeypatch):
     import numpy as np
     from fullseye.mcp import server

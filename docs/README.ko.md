@@ -561,7 +561,7 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 
 **3,859개의 연산자 노트**(호출 형식, 타입 계약, HALCON 대응, 참고문헌, 출처)와 **73개의 패밀리 가이드**가 있습니다. 차원별 입구:
 
-**실측 커버리지**: 진화 연산자 947/947, 타입 원장 2889/2889, 한 줄 파사드 `fullseye.<이름>` 774/1630 — **파사드는 아직 절반**.
+**실측 커버리지**: 진화 연산자 947/947, 타입 원장 2889/2889, 한 줄 파사드 `fullseye.<이름>` 774/1631 — **파사드는 아직 절반**.
 
 **내용 실측**: 3859건 중 실행 가능한 예제가 붙은 것은 **3820**건(39건은 없음), 사용법이 120자 이상인 것은 **3666**건(193건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 3859건 모두.
 
@@ -656,7 +656,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38·19.44(Visual Studio 2022 / Build Tools 2022, Release와 Debug) | 2026-11-30에 PC 1대에서 실측: 빌드·실행하고 출력이 Python과 일치 |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0(WinLibs, UCRT) | 위와 같음 |
 
-실측 조건은 CPython 3.11.9 x64, pybind11 2.13.6, CMake 4.4.1입니다. 1.2.5부터는 Visual Studio 2022에 포함된 CMake 3.31로도 configure할 수 있습니다(Windows에서 1.2.0 버전을 쓸 때는 **CMake 4 계열**을 사용하세요. 우회 방법과 아직 확인하지 않은 환경은 [C_API.md](C_API.md#compilers) _(ja)_ 참고).
+실측 조건은 CPython 3.11.9 x64, pybind11 2.13.6, CMake 4.4.1입니다. 1.2.9부터는 Visual Studio 2022에 포함된 CMake 3.31로도 configure할 수 있습니다(Windows에서 1.2.0 버전을 쓸 때는 **CMake 4 계열**을 사용하세요. 우회 방법과 아직 확인하지 않은 환경은 [C_API.md](C_API.md#compilers) _(ja)_ 참고).
 
 <details markdown="1">
 <summary>가장 작은 C 예제 펼치기(hello.c 원본, 43줄)</summary>

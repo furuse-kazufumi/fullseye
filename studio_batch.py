@@ -21,6 +21,19 @@ _POLICY_LABELS = {
 }
 
 
+def _path_is_within(path, root):
+    """Return whether *path* is *root* or below it after resolving aliases.
+
+    同じ実体を指す別名を同じ包含関係として扱い、入力ファイル単位の安全検査に使う。
+    """
+    path_key = os.path.normcase(os.path.realpath(os.fspath(path)))
+    root_key = os.path.normcase(os.path.realpath(os.fspath(root)))
+    try:
+        return os.path.commonpath([path_key, root_key]) == root_key
+    except ValueError:
+        return False
+
+
 def list_inputs(folder, patterns=("*.png", "*.jpg", "*.jpeg", "*.tif", "*.tiff", "*.bmp"),
                 recursive=False):
     """Return matching files in deterministic relative-path order."""
@@ -106,7 +119,8 @@ class BatchPlan:
         if self.policy not in _POLICIES:
             raise ValueError("unknown same-name policy: %s" % self.policy)
         self.out_dir = Path(os.path.abspath(os.fspath(Path(self.out_dir).expanduser())))
-        if any(path == self.out_dir or self.out_dir in path.parents for path in self.files):
+        real_out = os.path.realpath(os.fspath(self.out_dir))
+        if any(_path_is_within(path, real_out) for path in self.files):
             raise ValueError("output folder is inside the selected input set")
         if self.out_dir.exists() and not self.out_dir.is_dir():
             raise ValueError("output folder is an existing file, not a folder: %s" % self.out_dir)
@@ -115,13 +129,6 @@ class BatchPlan:
             self.folder = common.resolve()
         else:
             self.folder = Path(self.folder).expanduser().resolve()
-        try:
-            output_inside_input = os.path.commonpath([os.path.normcase(str(self.folder)),
-                                                      os.path.normcase(str(self.out_dir))]) == os.path.normcase(str(self.folder))
-        except ValueError:
-            output_inside_input = False
-        if output_inside_input:
-            raise ValueError("output folder is inside the selected input set")
         for path in self.files:
             try:
                 path.relative_to(self.folder)
@@ -180,20 +187,36 @@ def _numeric_values(result):
 
 def _save_image(path, value, output_root):
     import imgio
+    _atomic_write_output(path, lambda temporary: imgio.save(temporary, np.asarray(value)),
+                         output_root, suffix=path.suffix or ".tmp")
+
+
+def _atomic_write_output(path, writer, output_root, *, suffix):
+    """Atomically replace a batch output after one final-path link check.
+
+    出力フォルダ内の最終要素が symlink / reparse point なら断る。
+    出力フォルダの親は利用者の選択として受け入れ、画像と summary は同じ規則を使う。
+    """
     _reject_linked_path(path, output_root)
-    try:
-        stat = os.lstat(path)
-    except FileNotFoundError:
-        stat = None
-    except OSError as exc:
-        raise OSError("could not inspect output path before saving: %s" % path) from exc
-    if stat is not None and (os.path.islink(path)
-                             or bool(getattr(stat, "st_file_attributes", 0) & 0x400)):
-        raise ValueError("refusing to overwrite a symbolic link or reparse point: %s" % path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     _reject_linked_path(path, output_root)
-    atomic_write(path, lambda temporary: imgio.save(temporary, np.asarray(value)),
-                 suffix=path.suffix or ".tmp", reject_links_under=output_root)
+    return atomic_write(path, writer, suffix=suffix, reject_links_under=output_root)
+
+
+def _same_file_as_any_input(target, inputs):
+    """Return whether an existing target is the same filesystem object as any input.
+
+    出力先の別名が別の入力ファイルを指す場合も含め、全入力との実体一致を調べる。
+    """
+    if not os.path.exists(target):
+        return False
+    for source in inputs:
+        try:
+            if os.path.samefile(target, source):
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
 
 
 def run_batch(plan, run_one: Callable, *, should_stop: Callable, on_progress: Callable):
@@ -211,12 +234,22 @@ def run_batch(plan, run_one: Callable, *, should_stop: Callable, on_progress: Ca
     done = 0
     stopped = False
     total = len(plan.files)
+    input_files = tuple(plan.files)
     for index, source in enumerate(plan.files, 1):
         if should_stop():
             stopped = True
             on_progress(done, total, source, "stopped")
             break
         target = output_path(source, plan.folder, plan.out_dir, plan.policy)
+        if (plan.what_to_save.get("final_image", True)
+                and _same_file_as_any_input(target, input_files)):
+            error = "output target is the same file as an input file: %s" % target
+            statuses[source] = "failed"
+            elapsed[source] = 0.0
+            rows.append((source, "failed", 0.0, {}, error))
+            failed.append((source, error))
+            on_progress(index, total, source, "failed")
+            continue
         if (plan.what_to_save.get("final_image", True)
                 and plan.policy == "skip" and target.exists()):
             statuses[source] = "skipped"
@@ -260,5 +293,5 @@ def run_batch(plan, run_one: Callable, *, should_stop: Callable, on_progress: Ca
                        "error": error}
                 row.update({key: numbers[key] for key in columns if key in numbers})
                 writer.writerow(row)
-    atomic_write(summary_path, write_summary, suffix=".csv", reject_links_under=plan.out_dir)
+    _atomic_write_output(summary_path, write_summary, plan.out_dir, suffix=".csv")
     return BatchResult(done, failed, stopped, elapsed, numeric, statuses, summary_path)

@@ -4032,8 +4032,7 @@ def list_ops(sort: str | None = None, search: str | None = None,
     if sort_key:
         known = sorted({r["in_sort"] for r in rows if r["in_sort"]})
         raw_key = _fold(requested_sort or "")
-        exact_raw = raw_key in {_fold(k) for k in known}
-        if not exact_raw and sort_key not in {_fold(k) for k in known} \
+        if raw_key not in {_fold(k) for k in known} and sort_key not in {_fold(k) for k in known} \
                 and normalize_sort(requested_sort) not in {normalize_sort(k) for k in known}:
             # ★2026-09-20(GenSpark 第 24 報 N95): 綴り違いの sort が黙って 0 行だった(「該当なし」と区別できない)。
             raise ValueError("list_ops: unknown sort %r; choose from: %s" % (sort, ", ".join(known)))
@@ -4041,7 +4040,7 @@ def list_ops(sort: str | None = None, search: str | None = None,
     for r in rows:
         if sort_key:
             raw_match = _fold(requested_sort or "") == _fold(r["in_sort"] or "")
-            canonical_match = (not exact_raw) and normalize_sort(r["in_sort"]) == sort_key
+            canonical_match = normalize_sort(r["in_sort"]) == normalize_sort(requested_sort)
             if not (raw_match or canonical_match):
                 continue
         hay = _fold(r["name"] + " " + (r["halcon"] or "") + " " + r["category"])

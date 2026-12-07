@@ -561,7 +561,7 @@ lang: zh-CN
 
 共有 **3,859 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
 
-**实测覆盖**: 演化算子 947/947、类型化台账 2889/2889、单行门面 `fullseye.<名称>` 774/1630 —— **门面侧仅覆盖一半**。
+**实测覆盖**: 演化算子 947/947、类型化台账 2889/2889、单行门面 `fullseye.<名称>` 774/1631 —— **门面侧仅覆盖一半**。
 
 **内容实测**: 3859 篇中，附有可运行示例的 **3820** 篇(39 篇没有)，用法说明 120 字以上的 **3666** 篇(193 篇仅一行)。结构(调用形式、类型、可衔接算子)3859 篇全有。
 
@@ -656,7 +656,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38、19.44（Visual Studio 2022 / Build Tools 2022，Release 与 Debug） | 2026-11-30 在一台 PC 上实测：构建、运行，输出与 Python 一致 |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0（WinLibs，UCRT） | 同上 |
 
-实测条件为 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。自 1.2.5 起，Visual Studio 2022 自带的 CMake 3.31 也能完成 configure（在 Windows 上使用 1.2.0 时，请用 **CMake 4 系列**；规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。
+实测条件为 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。自 1.2.9 起，Visual Studio 2022 自带的 CMake 3.31 也能完成 configure（在 Windows 上使用 1.2.0 时，请用 **CMake 4 系列**；规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。
 
 <details markdown="1">
 <summary>展开最小的 C 示例（hello.c 原文，43 行）</summary>

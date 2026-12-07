@@ -171,7 +171,8 @@ def normalize_sort(value: str | None) -> str | None:
     """Canonicalize a sort name with OP_GRAPH's generated alias table."""
     if value is None:
         return None
-    return sort_aliases().get(value, value)
+    aliases = sort_aliases()
+    return aliases.get(value.lower(), aliases.get(value, value))
 
 
 def known_sorts() -> set[str]:
@@ -187,6 +188,9 @@ def known_sorts() -> set[str]:
         values |= {row.get("o") for row in load_index().get("rows", ()) if row.get("o")}
     except Exception:  # noqa: BLE001
         pass
+    # Composite graph labels are internal hyperedge bookkeeping, not public
+    # filter vocabulary (for example ``any × any``).
+    values = {x for x in values if "×" not in str(x)}
     return values | {normalize_sort(x) for x in values}
 
 
@@ -202,11 +206,11 @@ def known_categories() -> set[str]:
 
 
 def _vocab_error(label: str, value: str, choices: set[str]) -> ValueError:
-    from difflib import get_close_matches
     ordered = sorted(choices)
     close = get_close_matches(value.lower(), ordered, n=3, cutoff=0.4)
     detail = "; did you mean: %s?" % ", ".join(repr(x) for x in close) if close else ""
-    return ValueError("unknown %s %r (choose from: %s%s)" % (label, value, ", ".join(ordered), detail))
+    candidates = ", ".join(repr(x) for x in (close or ordered[:3]))
+    return ValueError("unknown %s %r (candidates: %s%s)" % (label, value, candidates, detail))
 
 
 def check_vocab(value: str | None, field: str) -> str | None:
@@ -243,8 +247,8 @@ def _result(ok: bool, reason: str, *, hint: str = "", next_tool: str | None = No
     names={"plan":"fullseye_plan","find_ops":"fullseye_find_ops","describe":"fullseye_describe",
            "choose":"fullseye_choose","op_cards":"fullseye_op_cards"}
     result = {"ok": ok, "reason": reason, "hint": hint, **data}
-    if next_tool is not None and surface == "mcp":
-        result["next_tool"] = names.get(next_tool, next_tool)
+    if next_tool is not None:
+        result["next_tool"] = names.get(next_tool, next_tool) if surface == "mcp" else next_tool
     return result
 
 
@@ -413,8 +417,13 @@ def plan(have, want: str, direction: str = "forward", pattern: str | None = None
         return _result(False, "direction must be forward or backward", hint="use direction='forward' or 'backward'",
                        next_tool="plan", surface=_surface)
     if _validate_vocab:
-        want = check_vocab(want, "sort")
-        starts = [check_vocab(x, "sort") for x in (have if isinstance(have, (list, tuple, set)) else [have]) if x]
+        try:
+            want = check_vocab(want, "sort")
+            starts = [check_vocab(x, "sort") for x in (have if isinstance(have, (list, tuple, set)) else [have]) if x]
+        except ValueError as exc:
+            return _result(False, "unknown sort", hint=str(exc), next_tool="find_ops", surface=_surface,
+                           have=list(have) if isinstance(have, (list, tuple, set)) else [have],
+                           want=want, direction=direction, partial=None, blocked_at=[])
     else:
         # Internal search explanations may contain composite hyperedge labels
         # such as ``image × image``. They are not public vocabulary input.
@@ -1368,8 +1377,16 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         raise ValueError("search_ops: lang must be one of %s, got %r" % (LANGS, lang))
     if not (isinstance(k, int) and k > 0):
         raise ValueError("search_ops: k must be a positive int, got %r" % (k,))
-    in_sort, out_sort = check_vocab(in_sort, "in_sort"), check_vocab(out_sort, "out_sort")
-    dim = check_vocab(dim, "dim")
+    try:
+        in_sort, out_sort = check_vocab(in_sort, "in_sort"), check_vocab(out_sort, "out_sort")
+        dim = check_vocab(dim, "dim")
+    except ValueError as exc:
+        hint = str(exc)
+        result = {"ok": False, "reason": "no matching operator", "query": query,
+                  "lang": lang or detect_lang(query), "total": 0,
+                  "n_ops_indexed": load_index(index_path)["n_ops"], "ops": [], "hint": hint,
+                  "next_tool": "fullseye_find_ops" if _surface == "mcp" else "find_ops"}
+        return result
     ix = load_index(index_path)
     body, bridged, drop = _ja_query(query)
     q = [t for t in dict.fromkeys(tokenize(body) + bridged) if t not in drop]

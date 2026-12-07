@@ -245,21 +245,14 @@ def cmd_ops(a):
     ledger = _api.ledger_rows()
     kw = _api._fold(a.search or "")                      # 大小とアクセントを畳む(GenSpark N85 / N132)
 
-    row_sorts = {_api._fold(r["in_sort"] or "") for r in rows}
-    ledger_sorts = {_api._fold(r["in_sort"] or "") for r in ledger}
-    include_implicit_ledger = bool(a.sort and _api._fold(a.sort) not in row_sorts
-                                   and _api._fold(a.sort) in ledger_sorts)
-    shown = rows + (ledger if a.include_ledger or include_implicit_ledger else [])
-    raw_sort_values = {_api._fold(r["in_sort"] or "") for r in shown}
-
+    shown = rows + (ledger if a.include_ledger else [])
     def _hit(r):
         if a.sort:
             from fullseye.opsearch import normalize_sort
             # Preserve an exact legacy row spelling (mask/video/seq) before
             # falling back to the graph alias. / 行に実在する語を優先する。
             exact = _api._fold(a.sort) == _api._fold(r["in_sort"] or "")
-            canonical = (_api._fold(a.sort) not in raw_sort_values and
-                         normalize_sort(a.sort) == normalize_sort(r["in_sort"]))
+            canonical = normalize_sort(a.sort) == normalize_sort(r["in_sort"])
             if not (exact or canonical):
                 return False
         return not kw or kw in _api._fold(
@@ -275,8 +268,7 @@ def cmd_ops(a):
     if not a.include_ledger:
         hidden = sum(1 for r in ledger if _hit(r))
         if hidden:
-            print("--- 台帳層にさらに %d 件(--include-ledger で並ぶ; "
-                  "呼び方は fullseye.op_assist('<op>')) ---" % hidden)
+            print("--- %d typed-ledger matches omitted; rerun with --include-ledger ---" % hidden)
     return 0
 
 
@@ -372,6 +364,9 @@ def _find_op(ops, key):
 def _apply_nary(a, nop):
     """``apply <nary op> A OUT --input2 B``: the n-ary tier from the CLI (GenSpark N60, 2026-09-20)."""
     import api as _api
+    if sys.argv[1] == "--version":
+        print("fullseye %s" % _api.__version__)
+        return 0
     if not a.input2:
         raise SystemExit("%r takes %d inputs (%s): pass the second image with --input2 PATH, e.g.\n  %s apply %s %s %s --input2 <second.png>"
                          % (nop.name, nop.arity, " + ".join(nop.in_sorts), _prog(), nop.name, a.inp, a.out))

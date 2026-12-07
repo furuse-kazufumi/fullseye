@@ -10,7 +10,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Studio now gives localized, actionable feedback for readiness, execution, batch, file, and asset flows across the supported languages, including clear fail-closed states.
 - MCP diagnostics and action messages now keep bounded, localized output while preserving safe rollback and handle behavior on failure paths.
 - Operator search now validates typed vocabulary, offers near-name guidance, and exposes clearer Python-facing usage paths for unsupported or ambiguous requests.
-- Lazy operator errors preserve their original `AttributeError` behavior through copying and pickling, including their original arguments.
+- Lazy operator errors preserve their original `AttributeError` behavior through copying and pickling, including the original exception arguments.
+
+### 挙動の変化
+
+- Python search accepts case-folded sort and dimension filters; an unknown search filter now fails closed with zero rows and a concise hint, while `plan()` returns `ok=False` for an unknown goal sort. Python `search_ops()`, `plan()`, `describe()`, and `choose()` retain the `next_tool` result key.
+- MCP `fullseye_plan` and `fullseye_describe` keep unknown-sort failures in the 1.2.5 tool-result shape (`isError=true`) with short candidates. MCP type diagnostics expose three measured candidates where the earlier surface exposed two, and schema pluralization follows the numeric count.
+- Operator discovery now exposes near-name suggestions, `list_ops(sort=..., include_ledger=...)` keeps ledger inclusion monotonic, CLI sort filtering agrees with the Python API, and CLI unknown-sort diagnostics exit with code 2. The public sort vocabulary no longer lists internal composite labels.
+- Minimal MCP remains bounded at 11 tools and 1,165 tokens; sample listings include descriptions, pipeline stage references are 1-based, and invalid pipeline suggestions return `isError` tool results. `fullseye_apply` refuses an NCC call without its template, while explicit pipeline input-reference errors remain fail-closed.
+- Unknown operators retain the `UnknownOperatorError`/`KeyError` relationship with readable text; `fullseye.<op>` exceptions use English guidance, positional calls such as `fullseye.op.gaussian(image, 0.3)` remain supported, lazy operator callables expose `__doc__`, and `op_find` suggests near names.
+- CLI and Studio preserve their measured compatibility surfaces: list samples show descriptions, batch planning refuses a blank input list, `BatchPlan.summary` remains available, a pipeline cannot run without a stage, HDevelop reports argument errors and converts nonconstant `if` conditions to `if True:`, and Studio displays the completed run result.
 
 ## 1.2.5 — 2026-12-07
 
