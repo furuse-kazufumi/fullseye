@@ -19,6 +19,8 @@ core 意味論(ops.py):
 from __future__ import annotations
 
 import numpy as np
+from accel_reflect import sym_idx as _sym_idx
+from accel import prepare_host_input
 
 try:
     import torch
@@ -28,9 +30,17 @@ except Exception:  # pragma: no cover
     _HAS_TORCH = False
 
 
-def _to_vol_batch(vols, device):
+def _to_vol_batch(vols, device, *, binary_entry=False):
     """list[(D,H,W)] -> (B,1,D,H,W) float32 tensor(float32 直積み=転送床を下げる)。"""
-    x = np.stack([np.asarray(v, np.float32) for v in vols])[:, None]
+    first = np.asarray(vols[0])
+    x = np.empty((len(vols),) + first.shape, dtype=np.float32)
+    for k, volume in enumerate(vols):
+        if np.shape(volume) != first.shape:
+            raise ValueError("batch volumes must share one shape, got %r and %r" %
+                             (first.shape, np.shape(volume)))
+        x[k] = (prepare_host_input(volume, binary_entry=True)
+                if binary_entry else volume)
+    x = x[:, None]
     return torch.as_tensor(x, dtype=torch.float32, device=device)
 
 
@@ -45,7 +55,7 @@ def _gauss_kernel(sigma, device):
     return k / k.sum()
 
 
-def _sym_idx(n, r, device):
+def _sym_idx_legacy(n, r, device):
     """symmetric(半標本)反射 gather index。scipy.ndimage 既定 mode='reflect'(端複製)を
     torch で再現。torch の 'reflect' は端非複製の鏡映で別物。r>n でも周期 2n で正しく折る。"""
     j = torch.arange(-r, n + r, device=device)
@@ -66,6 +76,17 @@ def _sep_conv3d(t, k):
     return t
 
 
+def _pad_sym3(t, r):
+    """Pad all three spatial axes with SciPy reflect indices.
+
+    torch reflect padding excludes the edge voxel and rejects singleton axes.
+    scipy.ndimage includes that voxel, so index padding is required for parity.
+    """
+    for axis in range(3):
+        t = t.index_select(2 + axis, _sym_idx(t.shape[2 + axis], r, t.device))
+    return t
+
+
 def _vol_kmorph(a):
     return 1 + 2 * (1 + int(a))                       # core: 3(a<1) / 5(a==1)
 
@@ -76,14 +97,7 @@ def _vol_gaussian(t, a, b, dev):
 
 
 def _vol_median(t, a, b, dev):
-    # torch reflect padding rejects a singleton axis; preserve reflect on usable
-    # axes and use replicate on singleton axes / singleton 軸では replicate に退避する。
-    p = t
-    for axis, pad in enumerate(((0, 0, 0, 0, 1, 1),
-                                (0, 0, 1, 1, 0, 0),
-                                (1, 1, 0, 0, 0, 0))):
-        mode = "reflect" if int(p.shape[2 + axis]) > 1 else "replicate"
-        p = F.pad(p, pad, mode=mode)
+    p = _pad_sym3(t, 1)
     D, H, W = t.shape[2], t.shape[3], t.shape[4]
     nb = [p[:, :, dz:dz + D, dy:dy + H, dx:dx + W]
           for dz in range(3) for dy in range(3) for dx in range(3)]
@@ -92,12 +106,12 @@ def _vol_median(t, a, b, dev):
 
 def _vol_erode(t, a, b, dev):
     k = _vol_kmorph(a)
-    return -F.max_pool3d(-t, k, stride=1, padding=k // 2)
+    return -F.max_pool3d(-_pad_sym3(t, k // 2), k, stride=1, padding=0)
 
 
 def _vol_dilate(t, a, b, dev):
     k = _vol_kmorph(a)
-    return F.max_pool3d(t, k, stride=1, padding=k // 2)
+    return F.max_pool3d(_pad_sym3(t, k // 2), k, stride=1, padding=0)
 
 
 def _vol_threshold(t, a, b, dev):
@@ -188,6 +202,16 @@ VOL_ACCEL = {
 # Predicate kernels whose float32 transfer can flip a boundary use the float64 CPU reference.
 _PRECISION_SENSITIVE_CORES = frozenset(("vol_threshold",))
 
+_BINARY_ENTRY_CORES = frozenset((
+    "vol_reg_dilate", "vol_reg_erode", "vol_erosion_ball",
+    "vol_dilation_ball", "vol_opening_ball",
+))
+
+
+def _binary_entry(name):
+    """Return whether a volume registration needs host-side ``> 0.5``."""
+    return VOL_ACCEL[name][1] in _BINARY_ENTRY_CORES
+
 
 #: ``b > 0.5`` で端の扱い(``ops._border``)を選ぶ core volume op。kernel は reflect しか実装していない。
 _B_BORDER_CORES = frozenset(("vol_gaussian",))
@@ -218,13 +242,22 @@ def run_batch_vol(name, vols, a=0.5, b=0.4, device="cpu"):
         return _core_vol_batch(name, vols, a, b)
     if _b_falls_back(name, a, b):
         return _core_vol_batch(name, vols, a, b)
-    t = _to_vol_batch(vols, device)
+    t = _to_vol_batch(vols, device, binary_entry=_binary_entry(name))
     return _from_vol_batch(VOL_ACCEL[name][0](t, a, b, device).clamp(0, 1))
 
 
 def run_pipeline_vol(steps, vols, device="cpu"):
-    """volume 版の常駐パイプライン。steps=[(vol_accel名,a,b),...]。転送1回で 3D op 連鎖。"""
+    """Run a resident 3-D pipeline with one transfer.
+
+    CPU-faithful input predicates are guaranteed through each host-to-device
+    transfer; float32 values produced between resident GPU stages are not
+    promised to equal the CPU reference.
+    """
     steps = list(steps)
+    if not vols:
+        return []
+    if not steps:
+        return list(vols)
     t = None
     for i, (name, a, b) in enumerate(steps):
         if VOL_ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:
@@ -232,12 +265,16 @@ def run_pipeline_vol(steps, vols, device="cpu"):
             result = _core_vol_batch(name, source, a, b)
             if i == len(steps) - 1:
                 return result
-            t = _to_vol_batch(result, device)
+            t = _to_vol_batch(result, device,
+                              binary_entry=(i + 1 < len(steps)
+                                            and _binary_entry(steps[i + 1][0])))
             continue
         if t is None:
-            t = _to_vol_batch(vols, device)
+            t = _to_vol_batch(vols, device, binary_entry=_binary_entry(name))
         if _b_falls_back(name, a, b):
-            t = _to_vol_batch(_core_vol_batch(name, _from_vol_batch(t), a, b), device)
+            t = _to_vol_batch(_core_vol_batch(name, _from_vol_batch(t), a, b), device,
+                              binary_entry=(i + 1 < len(steps)
+                                            and _binary_entry(steps[i + 1][0])))
             continue
         t = VOL_ACCEL[name][0](t, a, b, device).clamp(0, 1)
     return _from_vol_batch(t)

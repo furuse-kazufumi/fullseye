@@ -342,10 +342,23 @@ def compile_many(systems, wavelengths=None, device="auto", dtype="float64"):
     for q in solved[1:]:
         surf = q["surfaces"]
         same = (len(surf) == S and q["stop"] == s0["stop"] and q["object_mm"] == s0["object_mm"]
+                and q.get("index_object") == s0.get("index_object")
+                and q.get("wavelength_um") == s0.get("wavelength_um")
+                and q.get("image_mm") == s0.get("image_mm")
+                and q.get("field") == s0.get("field")
+                and q.get("aim", "paraxial") == s0.get("aim", "paraxial")
+                and q.get("vignetting") == s0.get("vignetting")
+                and q.get("image_R", INF) == s0.get("image_R", INF)
+                and q.get("image_k", 0.0) == s0.get("image_k", 0.0)
+                and bool(q.get("afocal")) == bool(s0.get("afocal"))
                 and all(a["mirror"] == b["mirror"] and a["ap"] == b["ap"] and a.get("f") == b.get("f")
-                        and repr(a["n"]) == repr(b["n"]) and (a["t"] is None) == (b["t"] is None) for a, b in zip(surf0, surf)))
+                        and repr(a["n"]) == repr(b["n"]) and (a["t"] is None) == (b["t"] is None)
+                        and a.get("a2", 0.0) == b.get("a2", 0.0)
+                        and a.get("odd", ()) == b.get("odd", ())
+                        and a.get("zernike_sag", ()) == b.get("zernike_sag", ())
+                        for a, b in zip(surf0, surf)))
         if not same:
-            raise ValueError("compile_many: the systems differ in structure (surfaces, stop, mirrors, apertures or media)")
+            raise ValueError("compile_many: the systems differ in structure (surfaces, system settings, mirrors, apertures, media or non-batchable surface terms)")
     M = len(solved)
     R = np.array([[s["R"] for s in q["surfaces"]] for q in solved], float)
     t = np.array([[0.0 if s["t"] is None else s["t"] for s in q["surfaces"]] for q in solved], float)
@@ -355,7 +368,10 @@ def compile_many(systems, wavelengths=None, device="auto", dtype="float64"):
     for m, q in enumerate(solved):
         for i, s in enumerate(q["surfaces"]):
             asph[m, i, :len(s["asph"])] = s["asph"]
-    lens = compile_lens(s0, wavelengths, device=device, dtype=dtype, overrides={"R": R, "t": t})
+    dec = np.array([[s["decenter"] for s in q["surfaces"]] for q in solved], float)
+    tilt = np.array([[s["tilt"] for s in q["surfaces"]] for q in solved], float)
+    overrides = {"R": R, "t": t, "decenter": dec, "tilt": tilt}
+    lens = compile_lens(s0, wavelengths, device=device, dtype=dtype, overrides=overrides)
     return dataclasses.replace(lens, k=lens.tensor(k), asph=lens.tensor(asph), newton=tuple(
         any(bool(q["surfaces"][i]["asph"]) for q in solved) or lens.newton[i] for i in range(S)))
 

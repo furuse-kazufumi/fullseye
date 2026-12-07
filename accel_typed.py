@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import numpy as np
+from accel_reflect import reflect_idx as _reflect_idx
 
 import accel_seam
 
@@ -379,8 +380,11 @@ def k_joint_bilateral(dev):
         c = torch.as_tensor(np.asarray(contrib, np.float32), device=dev)
         H, W = v.shape
         def pad(x):
-            mode = "reflect" if min(int(x.shape[-2]), int(x.shape[-1])) > radius else "replicate"
-            return F.pad(x[None, None], (radius,) * 4, mode=mode)[0, 0]
+            # F.pad(mode="reflect") rejects radius >= an input axis and uses
+            # a different edge convention from scipy.ndimage.
+            return x.index_select(0, _reflect_idx(H, radius, dev)).index_select(
+                1, _reflect_idx(W, radius, dev)
+            )
         vp, ep, cp = pad(v), pad(e), pad(c)
         num = torch.zeros_like(v)
         den = torch.zeros_like(v)

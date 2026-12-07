@@ -159,6 +159,11 @@ def test_demosaic_rejects_non_2x2_layouts_and_bad_angle_sets():
             P.polarization_demosaic_batch(raw, bad)
     got = P.polarization_demosaic_batch(raw, ((90, 45), (135, 0)))
     assert tuple(got.shape) == (4, 4, 4)
+@pytest.mark.parametrize("shape", [(2, 2), (2, 4), (4, 2)])
+def test_demosaic_tiny_even_mosaics_match_cpu(shape):
+    raw = np.arange(np.prod(shape), dtype=np.float64).reshape(shape) / 10.0
+    got = P.polarization_demosaic_batch(raw).numpy()
+    np.testing.assert_allclose(got, optics.polarization_demosaic(raw), atol=1e-13, rtol=0.0)
 
 
 def test_photoelastic_images_match():

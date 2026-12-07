@@ -24,6 +24,7 @@ import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+TOOLS = os.path.join(ROOT, "tools")
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
@@ -35,6 +36,13 @@ _NIX_HOME = re.compile(r"/(?:home|Users)/[\w.\-]+/[^\s\"'`)\]]*")
 #: 許すものは列挙する —— 黙って通す道は作らない。
 _ALLOWED_PREFIXES = (
     "c:\\windows\\fonts\\",
+    "c:\\windows\\fonts",
+    "c:/windows/fonts/",
+    "c:/windows/fonts",
+    "c:/path/to/",
+    "c:\\ /",
+    "c:\\program files\\google\\chrome\\application\\",
+    "i:\\bempty\\b",
     "/usr/share/fonts/",
     "/system/library/fonts/",
     # ★2026-09-14 追加: MSVC の標準インストール先。`fullseye_3dgs._find_cl_dir()` が
@@ -53,13 +61,16 @@ _ALLOWED_PREFIXES = (
 )
 
 
-def _shipped_files():
+def _shipped_files(include_tools=False):
     with open(os.path.join(ROOT, "pyproject.toml"), "rb") as f:
         st = tomllib.load(f)["tool"]["setuptools"]
     out = [os.path.join(ROOT, m + ".py") for m in st["py-modules"]]
     for pkg in st.get("packages", []):
         base = os.path.join(ROOT, *pkg.split("."))
         for dirpath, _dirs, files in os.walk(base):
+            out += [os.path.join(dirpath, n) for n in files if n.endswith(".py")]
+    if include_tools:
+        for dirpath, _dirs, files in os.walk(TOOLS):
             out += [os.path.join(dirpath, n) for n in files if n.endswith(".py")]
     return [p for p in out if os.path.exists(p)]
 
@@ -73,7 +84,7 @@ def _offending_paths(text):
 
 def test_no_shipped_file_carries_a_local_absolute_path():
     """出荷される .py に、この機械固有の絶対パスが残っていない。"""
-    files = _shipped_files()
+    files = _shipped_files(include_tools=True)
     assert len(files) > 200, "出荷ファイルの列挙に失敗している(母数 %d)" % len(files)
     bad = []
     for path in files:

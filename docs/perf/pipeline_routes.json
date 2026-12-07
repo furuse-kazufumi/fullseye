@@ -511,30 +511,30 @@
   },
   {
    "after": {
-    "n_gpu_stages": 1,
+    "n_gpu_stages": 0,
     "n_switches": 0,
-    "n_transfers": 1,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "equalize",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "chain_only"
      }
     ],
     "switches": [],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 1,
+    "n_gpu_stages": 0,
     "n_switches": 0,
-    "n_transfers": 1,
+    "n_transfers": 0,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "equalize",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "chain_only"
      }
     ],
     "switches": [],
@@ -913,8 +913,8 @@
   },
   {
    "after": {
-    "n_gpu_stages": 2,
-    "n_switches": 0,
+    "n_gpu_stages": 1,
+    "n_switches": 1,
     "n_transfers": 1,
     "stages": [
      {
@@ -924,18 +924,26 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "local_max",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "local_max",
+      "reason": "parity",
+      "to": "cpu"
+     }
+    ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 2,
-    "n_switches": 0,
+    "n_gpu_stages": 1,
+    "n_switches": 1,
     "n_transfers": 1,
     "stages": [
      {
@@ -945,13 +953,21 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "local_max",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "local_max",
+      "reason": "parity",
+      "to": "cpu"
+     }
+    ],
     "type_breaks": []
    },
    "recipe": "Spots — local maxima",
@@ -1297,9 +1313,9 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
-    "n_transfers": 1,
+    "n_gpu_stages": 2,
+    "n_switches": 2,
+    "n_transfers": 2,
     "stages": [
      {
       "on": "gpu",
@@ -1308,10 +1324,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "local_threshold",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -1320,11 +1336,26 @@
       "reason": null
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "local_threshold",
+      "reason": "parity",
+      "to": "cpu"
+     },
+     {
+      "at": 2,
+      "from": "cpu",
+      "op": "select_shape",
+      "reason": null,
+      "to": "accel"
+     }
+    ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 2,
+    "n_gpu_stages": 1,
     "n_switches": 1,
     "n_transfers": 1,
     "stages": [
@@ -1335,10 +1366,10 @@
       "reason": null
      },
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "local_threshold",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "cpu",
@@ -1349,10 +1380,10 @@
     ],
     "switches": [
      {
-      "at": 2,
+      "at": 1,
       "from": "accel",
-      "op": "select_shape",
-      "reason": "not_listed",
+      "op": "local_threshold",
+      "reason": "parity",
       "to": "cpu"
      }
     ],
@@ -1663,15 +1694,15 @@
   },
   {
    "after": {
-    "n_gpu_stages": 3,
-    "n_switches": 0,
+    "n_gpu_stages": 2,
+    "n_switches": 1,
     "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "local_threshold",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -1686,19 +1717,27 @@
       "reason": null
      }
     ],
-    "switches": [],
+    "switches": [
+     {
+      "at": 1,
+      "from": "cpu",
+      "op": "opening_circle",
+      "reason": null,
+      "to": "accel"
+     }
+    ],
     "type_breaks": []
    },
    "before": {
-    "n_gpu_stages": 2,
-    "n_switches": 1,
+    "n_gpu_stages": 1,
+    "n_switches": 2,
     "n_transfers": 1,
     "stages": [
      {
-      "on": "gpu",
+      "on": "cpu",
       "op": "local_threshold",
-      "path": "accel",
-      "reason": null
+      "path": "cpu",
+      "reason": "parity"
      },
      {
       "on": "gpu",
@@ -1714,6 +1753,13 @@
      }
     ],
     "switches": [
+     {
+      "at": 1,
+      "from": "cpu",
+      "op": "opening_circle",
+      "reason": null,
+      "to": "accel"
+     },
      {
       "at": 2,
       "from": "accel",
@@ -22401,19 +22447,19 @@
  ],
  "summary": {
   "after": {
-   "all_gpu_recipes": 33,
-   "gpu_stages": 200,
+   "all_gpu_recipes": 30,
+   "gpu_stages": 197,
    "recipes": 225,
    "stages": 589,
-   "switches": 103,
-   "transfers": 127
+   "switches": 107,
+   "transfers": 128
   },
   "before": {
-   "all_gpu_recipes": 8,
-   "gpu_stages": 163,
+   "all_gpu_recipes": 7,
+   "gpu_stages": 160,
    "recipes": 225,
    "stages": 589,
-   "switches": 136,
+   "switches": 138,
    "transfers": 127
   }
  }
