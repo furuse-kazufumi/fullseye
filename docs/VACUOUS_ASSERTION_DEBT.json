@@ -1,7 +1,7 @@
 {
  "_note": "空になりうる対象への表明の既存分。増やさないための床。減らしたら下げる。",
- "_measured": "2026-12-05",
- "total": 108,
+ "_measured": "2026-12-07",
+ "total": 109,
  "per_file": {
   "test_abi_conformance.py": 1,
   "test_accel_bridge.py": 1,
@@ -73,6 +73,7 @@
   "test_tactile.py": 1,
   "test_type_alias_ledger.py": 1,
   "test_verify_auto.py": 1,
+  "test_rg7_overloaded_variants_2026_12_05.py": 1,
   "test_videocube.py": 1,
   "test_visiondesign.py": 1,
   "test_visionlab.py": 1,

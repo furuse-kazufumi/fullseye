@@ -548,7 +548,9 @@ def test_pending_exposure_shrinks_when_fixed():
 #   backend_safe.require_int_param / require_positive_finite(op 入力の共通の検査)、defs_io.atomic_write /
 #   atomic_write_pair(書き込みの原子性)、gpu_tier_rules の 5 本と json_safety.reject_duplicate_keys(上の _INTERNAL)。
 # 2026-12-06 1.2.5 の統合: defs_io と MCP の内部補助 5 本が増え、実測 1609 になった。
-_HIDDEN_FUNCTIONS_TODAY = 1609
+# Measured on 2026-12-07 after the 1.2.8 integration: 1611 hidden functions.
+# 1.2.8 統合後の 2026-12-07 実測値: 公開経路に載らない関数は 1611 個。
+_HIDDEN_FUNCTIONS_TODAY = 1611
 
 
 def _hidden_total():
