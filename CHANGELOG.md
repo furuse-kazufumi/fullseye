@@ -5,6 +5,10 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.x — (未定)
+
+- Studio の Python 選択実行試験が共有設定の前回ファイルに依存して flaky になる問題を直した。
+
 ## 1.2.5 — 2026-12-07
 
 - MCP score_pipeline now rolls back scoring-only handles and deferred files on every result path, preserving caller handles and store state.
