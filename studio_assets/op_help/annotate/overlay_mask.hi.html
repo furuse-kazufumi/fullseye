@@ -11,8 +11,8 @@
 <p><b>shape अलग हो तो exception</b> -- (row,col) और (x,y) की गड़बड़ी यहीं खत्म हो जाती है।</p>
 <p>alpha : float</p>
 <p>mask की ओर का weight।</p>
-<p>outline : int</p>
-<p>0 से बड़ा हो तो mask का contour <code style="color:#22d3bf">outline</code> मोटाई से बनाता है।</p>
+<p>outline : number</p>
+<p>0 से बड़ा हो तो mask का contour <code style="color:#22d3bf">outline</code> मोटाई से बनाता है। मौजूदा calls के साथ compatibility के लिए धनात्मक दशमलव मान भी स्वीकार किए जाते हैं।</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Raises</h4>
 <p>ValueError</p>
 <p>shape मेल नहीं खाता / alpha [0,1] के बाहर / mask में non-finite।</p>
