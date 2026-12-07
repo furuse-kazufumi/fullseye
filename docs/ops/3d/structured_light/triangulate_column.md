@@ -32,10 +32,10 @@ k_cam:  カメラ内部行列 3x3(fx, fy, cx, cy[, skew])。画素中心は整�
 k_proj: 投影機内部行列 3x3。使うのは第 0 行(コラム方向)と第 2 行だけ。
 rot:    3x3 回転。カメラ系 → 投影機系(X_proj = rot·X_cam + trans)。
         ``max(abs(rot.T @ rot - I))`` と ``abs(det(rot) - 1)`` がそれぞれ
-        ``1e-5`` 以下の有限な正回転だけを受け付ける。6 桁で保存した校正値は
-        通るが、5 桁以下で丸めた値は断ることがある。入力を最近傍の回転へ
+        ``1e-3`` 以下の有限な正回転だけを受け付ける。4 桁で保存した校正値は
+        通るが、粗く丸めた値は断ることがある。入力を最近傍の回転へ
         射影せず、そのまま使う。/ A finite proper rotation is required;
-        both errors must be at most ``1e-5``. Six-decimal calibration values
+        both errors must be at most ``1e-3``. Four-decimal calibration values
         are accepted, but five-decimal-or-coarser values may be rejected.
 trans:  長さ 3 の並進(同上、単位はシーンと同じ)。**ゼロベクトルは禁止**
         (基線 0 = カメラと投影機が同一点。平面と視線が交わらず深度が定義できない)。

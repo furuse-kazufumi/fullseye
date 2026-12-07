@@ -3,7 +3,7 @@
  "source": "docs/perf/halcon_2605_opencl_ops.json",
  "total": 84,
  "n1_fullseye": 84,
- "n2_gpu": 32,
+ "n2_gpu": 36,
  "n3_missing": 0,
  "rows": [
   {
@@ -489,8 +489,8 @@
    "fullseye_ops": [
     "principal_comp"
    ],
-   "gpu_path": false,
-   "note": "Fullseye 対応あり(CPU のみ)"
+   "gpu_path": true,
+   "note": "Fullseye 対応あり(GPU 経路あり)"
   },
   {
    "halcon": "projective_trans_image",
@@ -499,8 +499,8 @@
    "fullseye_ops": [
     "projective_trans_image"
    ],
-   "gpu_path": false,
-   "note": "Fullseye 対応あり(CPU のみ)"
+   "gpu_path": true,
+   "note": "Fullseye 対応あり(GPU 経路あり)"
   },
   {
    "halcon": "projective_trans_image_size",
@@ -509,8 +509,8 @@
    "fullseye_ops": [
     "projective_trans_image_size"
    ],
-   "gpu_path": false,
-   "note": "Fullseye 対応あり(CPU のみ)"
+   "gpu_path": true,
+   "note": "Fullseye 対応あり(GPU 経路あり)"
   },
   {
    "halcon": "rgb1_to_gray",
@@ -704,8 +704,8 @@
    "fullseye_ops": [
     "it_crop_part"
    ],
-   "gpu_path": false,
-   "note": "Fullseye 対応あり(CPU のみ)"
+   "gpu_path": true,
+   "note": "Fullseye 対応あり(GPU 経路あり)"
   },
   {
    "halcon": "crop_rectangle1",

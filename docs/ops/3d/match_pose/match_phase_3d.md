@@ -24,7 +24,7 @@ version: 1.2.6  # fullseye lib version this note was generated for
 Reddy & Chatterji の 3D 版。相互パワースペクトル R = A·conj(B) を |R|^``whitening`` で割って逆 FFT したピーク = 平行移動。
 テンプレート不要・全 volume・O(N log N)。回転/スケールは別途(PCA / log-polar)。
 
-引数: ``a``, ``b`` は同形の 3-D 配列(違えば ValueError)。float32 に落として FFT する。``window``: ``"tukey"``(既定、α 0.5)・
+引数: ``a``, ``b`` は同形の 2-D/3-D 配列(違えば ValueError)。float32 に落として FFT する。``window``: ``"tukey"``(既定、α 0.5)・
 ``"hann"``・``None``(掛けない)—— 窓は平均を引いてから掛け、長さ 8 未満の軸には掛けない。``whitening``: |R| の指数(0〜1、
 1 = 古典的な位相相関の全白色化、0 = 素の相互相関、既定 0.25)。
 返り値: int の tuple ``(dz, dy, dx)``、各軸 ``(−N/2, N/2]`` に折り返し済み。意味は

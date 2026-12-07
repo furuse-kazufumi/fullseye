@@ -21,7 +21,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - 退化した回転・剛体姿勢・法線・intrinsics・8 点法・三角測量・メッシュは、近い値へ黙って補正せず、原因を含む `ValueError` で停止します。
 - 偏光の `layout` は 2x2 で 0/45/90/135 度を一度ずつ含む必要があります。GPU の小さい mosaic は CPU と同じ反射境界を使います。
-- `fslib.gauss` と Rust C ABI の Gaussian は有限な定義域だけを受け付け、異常な sigma は fail-closed に返します。
+- `fslib.gauss` と Rust C ABI の Gaussian は有限で巨大すぎる sigma を fail-closed に拒否します。0 以下・非有限の sigma は既存 backend の挙動を保ちます。
+- 校正板の world-to-image map は x/y を正しく対応させ、lensrender の off-axis solid angle は有限開口の厳密な式に直しました。`rho=0.5,d=10,R=1` の立体角は 0.0310676867 sr（数値積分 0.0310676868 sr）です。
+- `stereo` は正の整数 block（4 と 8 を含む）を受け付け、画像より大きい block だけを拒否します。`fslib.FImage.absolute` と `threshold`、Rust C ABI の相対値も有限なら [0,1] の外を受け付けます。
+- Rust C ABI の `fs_image_create` は stride 0・実データ幅未満の stride・非有限の範囲/画素・不正なアラインメントを `FS_E_INVALID_ARG` で返します。実測した小さい数値の変更は、skew 付きの極小 segment が `1.4177446878757824e-7` から `1e-8`、`distort_points` が `[[400.32, 300.24]]` から `[[400.3188, 300.2391]]`、`surface_match(refine=False)` の最近傍 RMSE が `0.0` です。
+- singleton 軸の `scene_flow_lk`・`refine_translation_lk`・`refine_peak_newton` と、4 桁保存の回転を 1.2.5 と同じく処理します。`pose_invert` は非剛体 4x4 に一般逆行列のフォールバックを使います。
 
 ## 1.2.5 — 2026-12-07
 
@@ -4137,7 +4141,7 @@ minor —— 消した 3 つは op ではないが、呼んでいたコードは
   `<drive>:/projects/imgevolve/docs/...` と書いていた —— 読み手の機械には無いパスで、
   作業環境も晒す。生成のときに絶対で持つのは正しいので、**残すときに相対へ落とす**
   (`tools/_relpaths.py` に規則を 1 つだけ置き、6 本の生成器が書き出す直前に呼ぶ)。
-  - ★**綴りを 1 つ決め打って取りこぼした。** 最初 `<drive>:/` だけを探して
+  - ★**綴りを 1 つ決め打って取りこぼした。** 最初 ドライブ名つきの 1 つの綴りだけを探して
     `D:/docs/...`(2026-07-27 の移設で**もう存在しないドライブ**)を落とし、さらに
     JSON の中で区切りが二重になる `<drive>:\\...` 形を**丸ごと**見落とした ——
     最大の漏れがそれだった。探すのは綴りでなく「ドライブ文字 + 区切り」という**形**。
@@ -4148,7 +4152,7 @@ minor —— 消した 3 つは op ではないが、呼んでいたコードは
   - `docs/SESSION_SUMMARY.md`(毎ターン書き換わる手元の作業メモ)を配信から外した。
     何を配信しないかの正本は `_config.yml` の `exclude` で、門はそれを読む
     (表を 2 つ持たない)。免除は**理由つきで名指し**する ——
-    `<drive>:\\Program Files` は Windows 標準の場所なので、こちらの環境を指していない。
+    `C:\Program Files` は Windows 標準の場所なので、こちらの環境を指していない。
   - 門 = `tests/test_docs_no_local_paths.py`。破壊試験は**綴りごとに 1 本ずつ**置く
     (1 つの綴りだけ試す破壊試験では、上の取りこぼしは見つからない)。
 - ★★**`docs/CONNECTIVITY.md` は 7 つの節で数を名乗るのに、実装と突き合わされていたのは

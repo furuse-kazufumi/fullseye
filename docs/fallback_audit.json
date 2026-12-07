@@ -180,7 +180,7 @@
     },
     {
       "module": "fslib.py",
-      "function": "_validate_relative",
+      "function": "_validate_finite_relative",
       "line": 768,
       "exception_types": [
         "TypeError, ValueError, OverflowError"

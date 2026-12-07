@@ -13,10 +13,10 @@
 <p>k_proj: 投影機内部行列 3x3。使うのは第 0 行(コラム方向)と第 2 行だけ。</p>
 <p>rot:    3x3 回転。カメラ系 → 投影機系(X_proj = rot·X_cam + trans)。</p>
 <p><code style="color:#22d3bf">max(abs(rot.T @ rot - I))</code> と <code style="color:#22d3bf">abs(det(rot) - 1)</code> がそれぞれ</p>
-<p><code style="color:#22d3bf">1e-5</code> 以下の有限な正回転だけを受け付ける。6 桁で保存した校正値は</p>
-<p>通るが、5 桁以下で丸めた値は断ることがある。入力を最近傍の回転へ</p>
+<p><code style="color:#22d3bf">1e-3</code> 以下の有限な正回転だけを受け付ける。4 桁で保存した校正値は</p>
+<p>通るが、粗く丸めた値は断ることがある。入力を最近傍の回転へ</p>
 <p>射影せず、そのまま使う。/ A finite proper rotation is required;</p>
-<p>both errors must be at most <code style="color:#22d3bf">1e-5</code>. Six-decimal calibration values</p>
+<p>both errors must be at most <code style="color:#22d3bf">1e-3</code>. Four-decimal calibration values</p>
 <p>are accepted, but five-decimal-or-coarser values may be rejected.</p>
 <p>trans:  長さ 3 の並進(同上、単位はシーンと同じ)。<b>ゼロベクトルは禁止</b></p>
 <p>(基線 0 = カメラと投影機が同一点。平面と視線が交わらず深度が定義できない)。</p>
