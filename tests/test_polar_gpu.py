@@ -144,6 +144,13 @@ def test_demosaic_matches_cpu_bit_for_bit_scale():
                                optics.polarization_demosaic(raw[0], lay), atol=1e-13)
 
 
+def test_demosaic_small_even_input_has_safe_padding():
+    """A 2x2 Bayer frame must not leak torch reflect-padding RuntimeError."""
+    raw = np.arange(4, dtype=np.float64).reshape(2, 2)
+    got = P.polarization_demosaic_batch(raw)
+    assert tuple(got.shape) == (4, 2, 2) and torch.isfinite(got).all()
+
+
 def test_photoelastic_images_match():
     d = np.random.default_rng(1).uniform(-6.0, 6.0, (20, 30))
     th = np.random.default_rng(2).uniform(0.0, 180.0, (20, 30))

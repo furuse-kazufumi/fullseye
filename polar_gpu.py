@@ -360,7 +360,10 @@ def polarization_demosaic_batch(raw, layout=((90.0, 45.0), (135.0, 0.0)), device
     lay = [[float(layout[r][c]) % 180.0 for c in range(2)] for r in range(2)]
     if sorted(v for row in lay for v in row) != [0.0, 45.0, 90.0, 135.0]:
         raise ValueError("polarization_demosaic_batch: layout must hold each of 0, 45, 90, 135 once, got %r" % (layout,))
-    pad = F.pad(a[:, None], (2, 2, 2, 2), mode="reflect")
+    # torch reflect needs more than the padding width samples; singleton/small
+    # images use replicate instead / 小さい画像では replicate に退避する。
+    mode = "reflect" if min(int(a.shape[-2]), int(a.shape[-1])) > 2 else "replicate"
+    pad = F.pad(a[:, None], (2, 2, 2, 2), mode=mode)
     H, W = pad.shape[-2:]
     planes = torch.zeros((a.shape[0], 4, H, W), dtype=a.dtype, device=a.device)
     for k, ang in enumerate((0.0, 45.0, 90.0, 135.0)):

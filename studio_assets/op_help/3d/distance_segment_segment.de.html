@@ -20,6 +20,7 @@
 <p>ValueError: wenn ein Endpunkt nicht in <code style="color:#22d3bf">(3,)</code> umgewandelt werden kann oder nicht endlich ist.</p>
 <p>Parallele und entartete Fälle (zu einem Punkt kollabierte Strecken) werden per Verzweigung ebenfalls korrekt behandelt (Ericson, *Real-Time Collision Detection*, §5.1.9, clamped closest-point-Verfahren). Der Abstand zwischen <b>Kapseln</b> (Kernlinie + Radius) ist <code style="color:#22d3bf">distance - r1 - r2</code>; Kollision bedeutet, dass er negativ wird.</p>
 <p>Reference (public): C. Ericson, *Real-Time Collision Detection*, Morgan Kaufmann 2005, §5.1.9 &quot;Closest Points of Two Line Segments&quot;.</p>
+<p>Der Test auf Nulllänge ist exakt und die Richtungstoleranz skalenrelativ; ein Wechsel der Koordinateneinheit macht eine kleine Überlappung daher nicht zu einem getrennten Paar.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

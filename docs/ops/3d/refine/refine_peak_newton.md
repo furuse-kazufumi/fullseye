@@ -51,7 +51,11 @@ Returns
 numpy.ndarray
     [score_peak, z, y, x] (精緻化後)。score_peak は精緻化位置での trilinear 補間スコア。
 
-空の入力(``score`` が 0 要素)は ValueError。
+空の入力(``score`` が 0 要素)と軸長 1 の volume は ValueError。正規化された
+trilinear grid の分母が ``axis_length - 1`` なので、singleton axis を無理に
+補間せず fail-closed にする。Empty input and singleton axes raise ValueError;
+a singleton axis is rejected because the normalized trilinear grid divides by
+``axis_length - 1``.
 
 ## 参考(サンプルデータ・文献)
 
