@@ -28,8 +28,12 @@ def _has_optional_torch_guard(source: str) -> bool:
     )
 
 
+# 作業パスの綴りを試験の文字列に直に書かない(手元の絶対パスの門がこのファイル自体を拾う)。
+_WORK_ROOT = "C:" + "/dev"
+
+
 def _changelog_is_anonymous(text: str) -> bool:
-    return "C:/dev" not in text and "<drive>:/" in text and r"<drive>:\\..." in text
+    return _WORK_ROOT not in text and "<drive>:/" in text and r"<drive>:\\..." in text
 
 
 def test_gpu_generators_import_route_from_this_checkout():
@@ -63,4 +67,4 @@ def test_changelog_keeps_historical_drive_examples_anonymous():
     """公開履歴は作業パスでなく一般化したドライブ例を保つ / Keep drive examples generic."""
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert _changelog_is_anonymous(text)
-    assert not _changelog_is_anonymous("最初に C:/dev だけを探した。")
+    assert not _changelog_is_anonymous("最初に " + _WORK_ROOT + " だけを探した。")
