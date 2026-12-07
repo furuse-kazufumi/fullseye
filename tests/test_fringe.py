@@ -124,6 +124,22 @@ def test_wrapped_phase_nstep_variants_agree():
     assert np.allclose(results[1], results[2], atol=1e-9)
 
 
+@pytest.mark.parametrize("n_steps", (3, 4, 5, 8))
+@pytest.mark.parametrize("level", (0.5, 1.0e-6, 1.0e6))
+def test_zero_modulation_is_zero_for_all_nstep_paths(n_steps, level):
+    """A constant stack has zero phase at every tested scale and N. / 一定値の変調ゼロは全ての N と尺度で位相 0。"""
+    images = np.full((n_steps, 2, 2), level, dtype=np.float64)
+    expected = np.zeros((2, 2), dtype=np.float64)
+
+    assert np.array_equal(fringe.modulation(images), expected)
+    assert np.array_equal(fringe.wrapped_phase(images), expected)
+    if n_steps == 4:
+        assert np.array_equal(
+            fringe.wrapped_phase(images, method="four_step"), expected
+        )
+    assert np.array_equal(fringe.decode_fringe(images), expected)
+
+
 # --------------------------------------------------------------------------- #
 # modulation                                                                   #
 # --------------------------------------------------------------------------- #
@@ -362,6 +378,89 @@ def test_triangulate_column_rejects_zero_baseline():
         fringe.triangulate_column(np.zeros((4, 4)), k_cam, k_proj, rot, np.zeros(3))
 
 
+@pytest.mark.parametrize("rot", (np.diag([2.0, 1.0, 1.0]), np.diag([-1.0, 1.0, 1.0])))
+def test_triangulate_column_rejects_non_rotation(rot):
+    """Scale and reflection matrices fail closed instead of producing depth. / 拡大縮小と反転は深度を返さず拒否する。"""
+    k = np.diag([100.0, 100.0, 1.0])
+    col = np.zeros((1, 26), dtype=np.float64)
+    col[0, 10] = 25.0
+    with pytest.raises(ValueError, match="proper rotation"):
+        fringe.triangulate_column(col, k, k, rot, np.array([1.0, 0.0, 0.0]))
+
+
+def test_triangulate_column_accepts_rotation_within_tolerance():
+    """The documented tolerance admits a near-rotation. / 文書化した許容差内の行列は受け付ける。"""
+    k = np.diag([100.0, 100.0, 1.0])
+    col = np.zeros((1, 26), dtype=np.float64)
+    col[0, 10] = 25.0
+    near_rotation = np.eye(3, dtype=np.float64)
+    near_rotation[0, 0] += 1.0e-8
+    out = fringe.triangulate_column(
+        col, k, k, near_rotation, np.array([1.0, 0.0, 0.0])
+    )
+    assert np.isfinite(out[0, 10]) and out[0, 10] > 0.0
+
+
+def test_triangulate_column_accepts_six_decimal_calibration_rotation():
+    """Six-decimal 12-degree calibration agrees with the exact depth. / 6 桁保存の 12 度回転を受け付け、深度も一致する。"""
+    k_cam, k_proj, _, trans = _rig()
+    angle = np.deg2rad(12.0)
+    exact = np.array([[np.cos(angle), 0.0, np.sin(angle)],
+                      [0.0, 1.0, 0.0],
+                      [-np.sin(angle), 0.0, np.cos(angle)]])
+    v, u = np.mgrid[0:8, 0:10].astype(np.float64)
+    depth = 500.0 + 0.8 * u - 0.5 * v
+    d = np.stack([(u - k_cam[0, 2]) / k_cam[0, 0],
+                  (v - k_cam[1, 2]) / k_cam[1, 1], np.ones_like(u)], -1)
+    points = d * depth[..., None]
+    projected = points @ exact.T + trans
+    column = k_proj[0, 0] * projected[..., 0] / projected[..., 2] + k_proj[0, 2]
+
+    rounded = np.round(exact, 6)
+    got = fringe.triangulate_column(column, k_cam, k_proj, rounded, trans)
+    reference = fringe.triangulate_column(column, k_cam, k_proj, exact, trans)
+    assert np.allclose(got, reference, rtol=1.0e-5, atol=0.0)
+
+
+def test_triangulate_column_accepts_seeded_six_decimal_rotations():
+    """Seeded six-decimal rotations pass the triangulator's gate. / seed 固定の 6 桁回転を三角測量の検査が全て受け付ける。"""
+    rng = np.random.default_rng(20261206)
+    raw = rng.normal(size=(2048, 3, 3))
+    rotations = []
+    for matrix in raw:
+        q, _ = np.linalg.qr(matrix)
+        if np.linalg.det(q) < 0.0:
+            q[:, -1] *= -1.0
+        rotations.append(np.round(q, 6))
+    assert len(rotations) == 2048
+
+    # The public triangulator calls this validator; exercise the gate directly
+    # here so several thousand matrices stay a seconds-scale regression test. /
+    # 公開の三角測量もこの検査を呼ぶため、数千個を数秒で試せるよう検査を直接呼ぶ。
+    outputs = [fringe._validated_rotation(rotation) for rotation in rotations]
+    assert len(outputs) == len(rotations)
+
+
+def test_triangulate_column_accepts_float32_rotation():
+    """A float32 proper rotation is accepted. / float32 の正回転を受け付ける。"""
+    k_cam, k_proj, rot, trans = _rig()
+    column = np.full((2, 2), 128.0, dtype=np.float64)
+    out = fringe.triangulate_column(column, k_cam, k_proj,
+                                    rot.astype(np.float32), trans)
+    assert out.shape == column.shape
+
+
+@pytest.mark.parametrize("rot", (lambda r: -r,
+                                  lambda r: r * (1.0 + 1.0e-3),
+                                  lambda r: r * (1.0 + 6.0e-6)))
+def test_triangulate_column_rejects_out_of_tolerance_rotations(rot):
+    """Reflections and scale errors outside 1e-5 fail closed. / 許容差外の反射と拡大縮小を拒否する。"""
+    k_cam, k_proj, exact, trans = _rig()
+    with pytest.raises(ValueError, match="proper rotation"):
+        fringe.triangulate_column(np.zeros((1, 1)), k_cam, k_proj,
+                                  rot(exact), trans)
+
+
 def test_triangulate_column_argument_validation():
     k_cam, k_proj, rot, trans = _rig()
     with pytest.raises(ValueError):
@@ -372,5 +471,8 @@ def test_triangulate_column_argument_validation():
         fringe.triangulate_column(np.zeros((4, 4)), np.zeros((3, 3)), k_proj, rot, trans)
     with pytest.raises(ValueError):
         fringe.triangulate_column(np.zeros((4, 4)), k_cam, k_proj, np.eye(2), trans)
+    with pytest.raises(ValueError):
+        fringe.triangulate_column(np.zeros((4, 4)), k_cam, k_proj,
+                                  np.full((3, 3), np.nan), trans)
     with pytest.raises(ValueError):
         fringe.triangulate_column(np.zeros((4, 4)), k_cam, k_proj, rot, np.zeros(2))
