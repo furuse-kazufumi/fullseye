@@ -389,6 +389,13 @@ def test_negative_labels_are_refused():
         B.blob_features(lab)
 
 
+def test_sparse_labels_are_refused_before_max_label_allocations():
+    lab = np.zeros((1, 1), np.int64)
+    lab[0, 0] = 10_000_000
+    with pytest.raises(ValueError, match="sparse label"):
+        B.blob_features(lab)
+
+
 def test_a_non_positive_spacing_is_refused():
     with pytest.raises(ValueError, match="spacing"):
         B.blob_features(np.zeros((8, 8), np.int32), spacing=0.0)

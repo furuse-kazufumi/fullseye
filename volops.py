@@ -108,7 +108,8 @@ __all__ = [
     "volume_downsample",
     "vol_reduce_domain", "vol_bounding_box", "vol_crop_domain", "vol_uncrop",
     "vol_boundary", "vol_boundary_points", "vol_tiled_map",
-    "VOLOPS", "MAX_VOXELS", "MAX_EIGEN_VOXELS",
+    "VOLOPS", "MAX_VOXELS", "MAX_EIGEN_VOXELS", "MAX_REGION_LABEL",
+    "MAX_REGION_WORK_BYTES",
 ]
 
 #: The public 3-D analysis operators, by name (introspection / facade wiring).
@@ -128,6 +129,13 @@ MAX_VOXELS = 1 << 27
 #: / blobness), which allocate several full-volume temporaries. ~16.7 M voxels
 #: (~256**3). A larger volume must be cropped to an ROI or downsampled first.
 MAX_EIGEN_VOXELS = 1 << 24
+#: Largest label value accepted by :func:`vol_region_props`. The value is
+#: checked before compacting labels, so a sparse id cannot trigger a
+#: max-label-sized allocation.
+MAX_REGION_LABEL = 1 << 24
+#: Conservative peak-work estimate for compacting a label volume and finding
+#: its regions. Crop or relabel a larger volume before retrying.
+MAX_REGION_WORK_BYTES = 512 << 20
 
 
 # --------------------------------------------------------------------------- #
@@ -427,12 +435,12 @@ def vol_hessian_blobness(vol, scale, black_ridges=False):
 
     Empty input (``vol`` with 0 elements) raises ``ValueError``.
     """
-    if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
+    sigma = _iter_scales(scale, "scale")[0]
+    if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:
         raise ValueError("vol_hessian_blobness: vol is empty — pass at least one element")
     v = _require_volume(vol, cap=MAX_EIGEN_VOXELS, op="vol_hessian_blobness",
                         cap_name="MAX_EIGEN_VOXELS")
     _check_voxels(v, MAX_EIGEN_VOXELS, "vol_hessian_blobness", "MAX_EIGEN_VOXELS")
-    sigma = _iter_scales(scale, "scale")[0]
     e1, e2, e3 = _eigvalsh_sym3(*_hessian_components(v, sigma))
     if black_ridges:
         same = (e1 > 0) & (e2 > 0) & (e3 > 0)
@@ -468,11 +476,11 @@ def vol_distance_transform(vol_binary, spacing=None):
 
     Empty input (``vol_binary`` with 0 elements) raises ``ValueError``.
     """
-    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
+    sp = _spacing_tuple(spacing)
+    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:
         raise ValueError("vol_distance_transform: vol_binary is empty — pass at least one element")
     m = _as_binary(vol_binary)
     _check_voxels(m, MAX_VOXELS, "vol_distance_transform", "MAX_VOXELS")
-    sp = _spacing_tuple(spacing)
     if m.all():
         # ★2026-11-09 点検: 背景が 1 つも無いと scipy は (-1, …) に背景があるかのような斜面
         #   (1×8×8 で最小 1.0・最大 9.95)を返した。2-D 側(2026-11-05)と同じく定義どおりにする。
@@ -498,9 +506,9 @@ def vol_nearest_seed_vector(vol_binary, spacing=None):
     """
     m = _as_binary(vol_binary)
     _check_voxels(m, MAX_VOXELS, "vol_nearest_seed_vector", "MAX_VOXELS")
+    sp = _spacing_tuple(spacing)
     if not m.any():
         raise ValueError("vol_nearest_seed_vector: the volume has no seed (non-zero) voxel — every voxel would be at infinity")
-    sp = _spacing_tuple(spacing)
     idx = ndimage.distance_transform_edt(~m, sampling=sp, return_distances=False, return_indices=True)
     out = idx.astype(np.float64)
     for axis, size in enumerate(m.shape):
@@ -531,10 +539,10 @@ def vol_nearest_label(vol_labels, spacing=None):
         raise ValueError("vol_nearest_label: labels must be whole numbers >= 0 (0 = unassigned) — not rounding silently")
     lab = a.astype(np.int64)
     _check_voxels(lab, MAX_VOXELS, "vol_nearest_label", "MAX_VOXELS")
+    sp = _spacing_tuple(spacing)
     seed = lab != 0
     if not seed.any():
         raise ValueError("vol_nearest_label: no non-zero label to spread from")
-    sp = _spacing_tuple(spacing)
     idx = ndimage.distance_transform_edt(~seed, sampling=sp, return_distances=False, return_indices=True)
     return np.ascontiguousarray(lab[tuple(idx)], dtype=np.int64)
 
@@ -554,14 +562,17 @@ def vol_label(vol_binary, connectivity=26):
 
     Empty input (``vol_binary`` with 0 elements) raises ``ValueError``.
     """
-    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("vol_label: vol_binary is empty — pass at least one element")
-    # strict: 6.5 must not silently become 6 — accept only exact 6/18/26
-    rank = ({6: 1, 18: 2, 26: 3}.get(int(connectivity))
-            if float(connectivity) == int(connectivity) else None)
+    try:
+        rank = ({6: 1, 18: 2, 26: 3}.get(int(connectivity))
+                if float(connectivity) == int(connectivity) else None)
+    except (TypeError, ValueError, OverflowError):
+        rank = None
     if rank is None:
         raise ValueError("connectivity must be 6, 18 or 26 (3-D neighbourhoods), got %r"
                          % (connectivity,))
+    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:
+        raise ValueError("vol_label: vol_binary is empty — pass at least one element")
+    # strict: 6.5 must not silently become 6 — accept only exact 6/18/26
     m = _as_binary(vol_binary)
     _check_voxels(m, MAX_VOXELS, "vol_label", "MAX_VOXELS")
     structure = ndimage.generate_binary_structure(3, rank)
@@ -595,6 +606,7 @@ def _mc_surface_area(mask: np.ndarray, spacing) -> float:
 
 
 def _surface_area(mask: np.ndarray, spacing, surface: str) -> float:
+    surface = _validate_surface(surface)
     sp = (1.0, 1.0, 1.0) if spacing is None else spacing
     if surface == "faces":
         return _face_surface_area(mask, sp)
@@ -606,7 +618,14 @@ def _surface_area(mask: np.ndarray, spacing, surface: str) -> float:
                 raise ImportError("surface='marching' needs scikit-image — "
                                   "`pip install scikit-image` (or use surface='faces')")
             return _face_surface_area(mask, sp)
-    raise ValueError("surface must be 'auto', 'marching' or 'faces', got %r" % (surface,))
+    raise AssertionError("_validate_surface accepted an unknown selector")
+
+
+def _validate_surface(surface):
+    """Validate the surface estimator before any component can be skipped."""
+    if surface not in ("auto", "marching", "faces"):
+        raise ValueError("surface must be 'auto', 'marching' or 'faces', got %r" % (surface,))
+    return surface
 
 
 def _sphericity(volume: float, area: float) -> float:
@@ -654,14 +673,32 @@ def vol_region_props(labels, spacing=None, surface="auto"):
         raise ValueError("vol_region_props: %d-voxel label volume exceeds the %d cap "
                          "(volops.MAX_VOXELS)" % (L.size, MAX_VOXELS))
     L = L.astype(np.int64, copy=False)
+    if L.size == 0:
+        raise ValueError("vol_region_props: labels is empty")
+    surface = _validate_surface(surface)
+    largest = int(L.max())
+    if largest > MAX_REGION_LABEL:
+        raise ValueError("vol_region_props: largest label %d exceeds the %d label cap "
+                         "(volops.MAX_REGION_LABEL)" % (largest, MAX_REGION_LABEL))
+    estimated = int(L.size) * (np.dtype(bool).itemsize + np.dtype(np.int32).itemsize
+                               + 2 * np.dtype(np.int64).itemsize)
+    if estimated > MAX_REGION_WORK_BYTES:
+        raise ValueError("vol_region_props: estimated %d-byte working set exceeds the %d-byte "
+                         "cap (volops.MAX_REGION_WORK_BYTES)"
+                         % (estimated, MAX_REGION_WORK_BYTES))
     sp = _spacing_tuple(spacing)
     voxvol = 1.0 if sp is None else float(sp[0] * sp[1] * sp[2])
-    slices = ndimage.find_objects(L)
+    foreground = L > 0
+    ids, inverse = np.unique(L[foreground], return_inverse=True)
+    compact = np.zeros(L.shape, dtype=np.int32)
+    compact[foreground] = inverse.astype(np.int32, copy=False) + 1
+    del foreground, inverse
+    slices = ndimage.find_objects(compact)
     props = []
     for i, sl in enumerate(slices, start=1):
         if sl is None:
             continue
-        sub = (L[sl] == i)
+        sub = (compact[sl] == i)
         cnt = int(sub.sum())
         if cnt == 0:
             continue
@@ -673,7 +710,7 @@ def vol_region_props(labels, spacing=None, surface="auto"):
         area = _surface_area(sub, sp, surface)
         volume = cnt * voxvol
         props.append({
-            "label": int(i),
+            "label": int(ids[i - 1]),
             "voxel_count": cnt,
             "volume": float(volume),
             "centroid": centroid,
@@ -735,11 +772,18 @@ def vol_local_maxima(vol, min_distance, threshold=None):
 
     Empty input (``vol`` with 0 elements) raises ``ValueError``.
     """
-    if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
+    md = require_int_param(min_distance, "min_distance", "vol_local_maxima", minimum=1)
+    if threshold is not None:
+        try:
+            threshold = float(threshold)
+        except (TypeError, ValueError):
+            raise ValueError("threshold must be a finite real number, got %r" % (threshold,)) from None
+        if not np.isfinite(threshold):
+            raise ValueError("threshold must be a finite real number, got %r" % (threshold,))
+    if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:
         raise ValueError("vol_local_maxima: vol is empty — pass at least one element")
     v = _require_volume(vol)
     _check_voxels(v, MAX_VOXELS, "vol_local_maxima", "MAX_VOXELS")
-    md = require_int_param(min_distance, "min_distance", "vol_local_maxima", minimum=1)
     size = 2 * md + 1
     mx = ndimage.maximum_filter(v, size=size, mode="nearest")
     mn = ndimage.minimum_filter(v, size=size, mode="nearest")
@@ -1015,9 +1059,11 @@ def vol_uncrop(part, offset, shape, fill=0.0):
 # boundary — the voxel version of the 2-D region_boundary                      #
 # --------------------------------------------------------------------------- #
 def _boundary_structure(connectivity, op: str):
-    # strict: 6.5 must not silently become 6 — accept only exact 6/18/26
-    rank = ({6: 1, 18: 2, 26: 3}.get(int(connectivity))
-            if float(connectivity) == int(connectivity) else None)
+    try:
+        rank = ({6: 1, 18: 2, 26: 3}.get(int(connectivity))
+                if float(connectivity) == int(connectivity) else None)
+    except (TypeError, ValueError, OverflowError):
+        rank = None
     if rank is None:
         raise ValueError("%s: connectivity must be 6, 18 or 26 (3-D "
                          "neighbourhoods), got %r" % (op, connectivity))
@@ -1049,13 +1095,13 @@ def vol_boundary(vol_binary, connectivity=6, side="inner"):
 
     Empty input (``vol_binary`` with 0 elements) raises ``ValueError``.
     """
-    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("vol_boundary: vol_binary is empty — pass at least one element")
     if side not in ("inner", "outer"):
         raise ValueError("side must be 'inner' or 'outer', got %r" % (side,))
+    st = _boundary_structure(connectivity, "vol_boundary")
+    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:
+        raise ValueError("vol_boundary: vol_binary is empty — pass at least one element")
     m = _as_binary(vol_binary)
     _check_voxels(m, MAX_VOXELS, "vol_boundary", "MAX_VOXELS")
-    st = _boundary_structure(connectivity, "vol_boundary")
     if side == "inner":
         shell = m & ~ndimage.binary_erosion(m, structure=st, border_value=0)
     else:
@@ -1086,9 +1132,6 @@ def vol_boundary_points(vol_binary, spacing=None, connectivity=6, origin=(0, 0, 
 
     Empty input (``vol_binary`` with 0 elements) raises ``ValueError``.
     """
-    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("vol_boundary_points: vol_binary is empty — pass at least one element")
-    shell = vol_boundary(vol_binary, connectivity=connectivity, side="inner")
     sp = _spacing_tuple(spacing) or (1.0, 1.0, 1.0)
     try:
         org = tuple(float(o) for o in origin)
@@ -1100,6 +1143,10 @@ def vol_boundary_points(vol_binary, spacing=None, connectivity=6, origin=(0, 0, 
     if not all(np.isfinite(o) for o in org):
         raise ValueError("origin must be finite, got %r — a NaN/Inf origin would "
                          "poison every point coordinate" % (origin,))
+    _boundary_structure(connectivity, "vol_boundary_points")
+    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:
+        raise ValueError("vol_boundary_points: vol_binary is empty — pass at least one element")
+    shell = vol_boundary(vol_binary, connectivity=connectivity, side="inner")
     idx = np.argwhere(shell > 0.5).astype(np.float64)
     if idx.size == 0:
         return np.zeros((0, 3), dtype=np.float64)
@@ -1137,9 +1184,6 @@ def vol_tiled_map(vol, fn, tile=64, overlap=8):
 
     Empty input (``vol`` with 0 elements) raises ``ValueError``.
     """
-    if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("vol_tiled_map: vol is empty — pass at least one element")
-    v = _require_volume(vol)
     if not callable(fn):
         raise ValueError("fn must be callable (volume -> same-shape volume), got %r"
                          % (type(fn).__name__,))
@@ -1148,6 +1192,9 @@ def vol_tiled_map(vol, fn, tile=64, overlap=8):
         raise ValueError("tile must be a positive integer, got %r" % (tile,))
     if ov != overlap or ov < 0:
         raise ValueError("overlap must be a non-negative integer, got %r" % (overlap,))
+    if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:
+        raise ValueError("vol_tiled_map: vol is empty — pass at least one element")
+    v = _require_volume(vol)
     D = v.shape[0]
     out = None
     for z0 in range(0, D, t):
@@ -1189,16 +1236,16 @@ def vol_local_std(vol, size=5):
 
     Empty input (``vol`` with 0 elements) raises ``ValueError``.
     """
-    if (len(vol) if isinstance(vol, (list, tuple)) else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("vol_local_std: vol is empty — pass at least one element")
     raw = np.asarray(vol)
     if raw.ndim != 3:
         raise ValueError("vol_local_std expects a (D, H, W) volume, got shape %r"
                          % (raw.shape,))
-    x = _require_volume(vol, op="vol_local_std")
     k = require_int_param(size, "size", "vol_local_std", minimum=3)
     if k < 3 or k % 2 == 0:
         raise ValueError("size must be an odd integer >= 3, got %r" % (size,))
+    if raw.size == 0:
+        raise ValueError("vol_local_std: vol is empty — pass at least one element")
+    x = _require_volume(vol, op="vol_local_std")
     _check_voxels(x, MAX_VOXELS, "vol_local_std", "MAX_VOXELS")
     x0 = x - float(np.mean(x))
     m = ndimage.uniform_filter(x0, size=k)
@@ -1248,11 +1295,20 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
 
     Empty input (``vol_binary`` with 0 elements) raises ``ValueError``.
     """
-    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
+    sp = _spacing_tuple(spacing) or (1.0, 1.0, 1.0)
+    if max_radius is not None:
+        try:
+            max_radius = float(max_radius)
+        except (TypeError, ValueError):
+            raise ValueError("max_radius must be a finite non-negative number, got %r"
+                             % (max_radius,)) from None
+        if not np.isfinite(max_radius) or max_radius < 0.0:
+            raise ValueError("max_radius must be a finite non-negative number, got %r"
+                             % (max_radius,))
+    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:
         raise ValueError("vol_local_thickness: vol_binary is empty — pass at least one element")
     m = _as_binary(vol_binary)
     _check_voxels(m, MAX_VOXELS, "vol_local_thickness", "MAX_VOXELS")
-    sp = _spacing_tuple(spacing) or (1.0, 1.0, 1.0)
     dt = ndimage.distance_transform_edt(m, sampling=sp)
     if not dt.any():
         return np.zeros(m.shape, dtype=np.float64)
@@ -1280,6 +1336,64 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
     return np.ascontiguousarray(out, dtype=np.float64)
 
 
+def _euler_number_18(mask):
+    """Euler characteristic for the self-dual 18/18 voxel convention.
+
+    A rank-2 ``skimage.measure.euler_number`` is not implemented in 3-D.  The
+    18-connected cubical complex is nevertheless small and explicit: count the
+    occupied voxels, faces, and edges, then split each lattice vertex into its
+    local 18-connected foreground components so corner-only contacts stay apart.
+    """
+    m = np.asarray(mask, dtype=bool)
+    p = np.pad(m, 1, mode="constant", constant_values=False)
+    faces = sum((
+        np.count_nonzero(p[:-1, 1:-1, 1:-1] | p[1:, 1:-1, 1:-1]),
+        np.count_nonzero(p[1:-1, :-1, 1:-1] | p[1:-1, 1:, 1:-1]),
+        np.count_nonzero(p[1:-1, 1:-1, :-1] | p[1:-1, 1:-1, 1:]),
+    ))
+    edges = sum((
+        np.count_nonzero(p[:-1, :-1, 1:-1] | p[1:, :-1, 1:-1] |
+                        p[:-1, 1:, 1:-1] | p[1:, 1:, 1:-1]),
+        np.count_nonzero(p[:-1, 1:-1, :-1] | p[1:, 1:-1, :-1] |
+                        p[:-1, 1:-1, 1:] | p[1:, 1:-1, 1:]),
+        np.count_nonzero(p[1:-1, :-1, :-1] | p[1:-1, 1:, :-1] |
+                        p[1:-1, :-1, 1:] | p[1:-1, 1:, 1:]),
+    ))
+
+    # Each 2x2x2 pattern at a lattice vertex contributes the number of its
+    # 18-connected local pieces.  There are only 256 patterns; using a lookup
+    # keeps the volume-sized operation vectorised.
+    components = np.zeros(256, dtype=np.int8)
+    positions = tuple(np.ndindex((2, 2, 2)))
+    for code in range(256):
+        parent = list(range(8))
+
+        def find(index):
+            while parent[index] != index:
+                parent[index] = parent[parent[index]]
+                index = parent[index]
+            return index
+
+        for a in range(8):
+            if not (code >> a) & 1:
+                continue
+            for b in range(a):
+                if ((code >> b) & 1 and
+                        sum(abs(positions[a][axis] - positions[b][axis])
+                            for axis in range(3)) <= 2):
+                    ra, rb = find(a), find(b)
+                    if ra != rb:
+                        parent[ra] = rb
+        components[code] = len({find(a) for a in range(8) if (code >> a) & 1})
+
+    windows = np.lib.stride_tricks.sliding_window_view(p, (2, 2, 2))
+    codes = np.zeros(windows.shape[:3], dtype=np.uint16)
+    for z, y, x in positions:
+        codes |= windows[..., z, y, x].astype(np.uint16) << (4 * z + 2 * y + x)
+    vertices = int(components[codes].sum())
+    return int(vertices - edges + faces - int(m.sum()))
+
+
 def vol_euler_number(vol_binary, connectivity=26):
     """Euler characteristic of a binary volume, split into its three Betti numbers.
 
@@ -1291,11 +1405,11 @@ def vol_euler_number(vol_binary, connectivity=26):
     tell a foam with many tunnels from one with many sealed bubbles; the three
     numbers can.
 
-    *connectivity* is ``6``, ``18`` or ``26`` for the foreground; the background
-    is counted with the complementary neighbourhood (``26`` vs ``6``), which is
-    what makes the pair of counts consistent — using the same neighbourhood for
-    both is the classical way to produce a set that is simultaneously connected
-    and disconnected.
+    *connectivity* is ``6``, ``18`` or ``26`` for the foreground. The background
+    uses the complementary neighbourhood: ``26`` vs ``6`` for the first and last
+    choices, and ``18`` itself for the self-dual middle choice. The 18 case uses
+    an explicit cubical-complex calculation because scikit-image only implements
+    6 and 26 in 3-D.
 
     Returns ``{"euler": chi, "objects": b0, "tunnels": b1, "cavities": b2,
     "connectivity": connectivity}``.  ``b1`` is derived as ``b0 + b2 - chi``, so
@@ -1304,20 +1418,26 @@ def vol_euler_number(vol_binary, connectivity=26):
     HALCON's ``euler_number`` is 2-D (regions) only; there is no voxel
     equivalent. Empty input (``vol_binary`` with 0 elements) raises ``ValueError``.
     """
-    if np.asarray(vol_binary).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
+    try:
+        rank = ({6: 1, 18: 2, 26: 3}.get(int(connectivity))
+                if float(connectivity) == int(connectivity) else None)
+    except (TypeError, ValueError, OverflowError):
+        rank = None
+    if rank is None:
+        raise ValueError("connectivity must be 6, 18 or 26, got %r" % (connectivity,))
+    if np.asarray(vol_binary).size == 0:
         raise ValueError("vol_euler_number: vol_binary is empty — pass at least one element")
     m = _as_binary(vol_binary)
     _check_voxels(m, MAX_VOXELS, "vol_euler_number", "MAX_VOXELS")
-    rank = {6: 1, 18: 2, 26: 3}.get(int(connectivity)) \
-        if float(connectivity) == int(connectivity) else None
-    if rank is None:
-        raise ValueError("connectivity must be 6, 18 or 26, got %r" % (connectivity,))
-    from skimage.measure import euler_number as _sk_euler
-    chi = int(_sk_euler(m, connectivity=rank))
+    if rank == 2:
+        chi = _euler_number_18(m)
+    else:
+        from skimage.measure import euler_number as _sk_euler
+        chi = int(_sk_euler(m, connectivity=rank))
     fg = ndimage.generate_binary_structure(3, rank)
     b0 = int(ndimage.label(m, structure=fg)[1])
     # 空洞 = 体積の縁に触れていない背景成分。前景と相補の近傍で数える。
-    bg_rank = 1 if rank == 3 else 3
+    bg_rank = {1: 3, 2: 2, 3: 1}[rank]
     bg_lab, bg_n = ndimage.label(~m, structure=ndimage.generate_binary_structure(3, bg_rank))
     border = set(np.unique(np.concatenate([
         bg_lab[0].ravel(), bg_lab[-1].ravel(),
@@ -1345,8 +1465,12 @@ def vol_granulometry(vol_binary, radii=None, spacing=None):
     morphological passes.
 
     *radii* are in the units of *spacing* (millimetres when *spacing* is given,
-    voxels otherwise); leave it ``None`` for ``min(spacing)``-steps up to the
-    largest thickness present.  Returns ``{"radii": [...], "surviving_fraction":
+    voxels otherwise); when provided, they must be a finite, non-negative,
+    one-dimensional, strictly increasing sequence (repeated or decreasing
+    values raise ``ValueError``).  明示した ``radii`` は有限な非負値の一次元・
+    strictly increasing 列でなければならず、重複・降順は ``ValueError`` になります。
+    Leave it ``None`` for ``min(spacing)``-steps up to the largest thickness
+    present.  Returns ``{"sizes": [...], "surviving_fraction":
     [...], "density": [...], "mean_size": float, "d50": float, "units": "mm"|"voxel"}``
     where sizes are **diameters** (``2r``), because that is what a pore diameter
     means.
@@ -1361,10 +1485,21 @@ def vol_granulometry(vol_binary, radii=None, spacing=None):
 
     Empty input (``vol_binary`` with 0 elements) raises ``ValueError``.
     """
-    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
+    sp = _spacing_tuple(spacing)
+    if radii is not None:
+        try:
+            radii = np.asarray(radii, dtype=np.float64)
+        except (TypeError, ValueError):
+            raise ValueError("radii must be a finite one-dimensional sequence, got %r"
+                             % (radii,)) from None
+        if radii.ndim != 1 or not np.isfinite(radii).all() or (radii < 0.0).any():
+            raise ValueError("radii must be a finite one-dimensional sequence of non-negative values, got %r"
+                             % (radii,))
+        if radii.size > 1 and (np.diff(radii) <= 0.0).any():
+            raise ValueError("radii must be strictly increasing, got %r" % (radii,))
+    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:
         raise ValueError("vol_granulometry: vol_binary is empty — pass at least one element")
     m = _as_binary(vol_binary)
-    sp = _spacing_tuple(spacing)
     units = "mm" if sp else "voxel"
     th = vol_local_thickness(m, spacing=sp)          # 直径
     fg = th[m > 0]
@@ -1423,7 +1558,9 @@ def vol_orientation_coherence(vol, sigma=1.0, rho=3.0):
     to tell "no direction" from "no structure".  (3) Voxels whose tensor trace is
     below ``1e-6`` of the volume maximum return 0.
 
-    Returns a ``(D, H, W)`` float64 volume in ``[0, 1]``.
+    Returns a ``(D, H, W)`` float64 volume in ``[0, 1]``. A singleton axis
+    has no measurable derivative and contributes a zero gradient component;
+    axes of length two use the first-order finite difference supported there.
     """
     raw = np.asarray(vol)
     if raw.ndim != 3:
@@ -1434,7 +1571,10 @@ def vol_orientation_coherence(vol, sigma=1.0, rho=3.0):
     sigma = require_positive_finite(sigma, "sigma", "vol_orientation_coherence")
     rho = require_positive_finite(rho, "rho", "vol_orientation_coherence")
     g = ndimage.gaussian_filter(x, sigma)
-    gz, gy, gx = np.gradient(g)
+    gradients = tuple(np.zeros_like(g) if g.shape[axis] < 2
+                      else np.gradient(g, axis=axis)
+                      for axis in range(3))
+    gz, gy, gx = gradients
     comp = {}
     for na, a_ in (("z", gz), ("y", gy), ("x", gx)):
         for nb, b_ in (("z", gz), ("y", gy), ("x", gx)):

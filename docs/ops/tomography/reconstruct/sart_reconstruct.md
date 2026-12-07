@@ -14,7 +14,7 @@ version: 1.2.5  # fullseye lib version this note was generated for
 # sart_reconstruct — TOMOGRAPHY `reconstruct` op
 
 - **データ種**: `sinogram` → `image2d`
-- **呼び出し**: `import fullseye as fs; fs.ledger.sart_reconstruct(sinogram, angles_deg=None, size=None, n_iter=10, relaxation=0.3, initial=None, nonnegative=True, device='cpu')` (実装を直接呼ぶなら `import tomography; tomography.sart_reconstruct(sinogram, angles_deg=None, size=None, n_iter=10, relaxation=0.3, initial=None, nonnegative=True, device='cpu')`、台帳から引くなら `opstomography.get("sart_reconstruct")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.sart_reconstruct(sinogram, angles_deg=None, size=None, n_iter=10, relaxation=0.3, initial=None, nonnegative=True, device='cpu', *, allow_narrow_wedge=False)` (実装を直接呼ぶなら `import tomography; tomography.sart_reconstruct(sinogram, angles_deg=None, size=None, n_iter=10, relaxation=0.3, initial=None, nonnegative=True, device='cpu', *, allow_narrow_wedge=False)`、台帳から引くなら `opstomography.get("sart_reconstruct")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -64,6 +64,8 @@ reason SART leads FBP there at all (FBP scores 0.0250, between the two).
 :param n_iter: sweeps over the full angle set, ``1 .. 500``.
 :param relaxation: step size ``lambda``, ``(0, 2)``. Over 1 the iteration can
     oscillate; over 2 it provably diverges, and is refused.
+:param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+    wedge; the default rejects it because it may be a radian/degree mistake.
 :param initial: starting estimate, ``(size, size)``; ``None`` -> zeros.
 :param nonnegative: clip to ``>= 0`` after each sweep.
 :param device: ``"cpu"`` (default) stays on this float64 route. ``"auto"`` or

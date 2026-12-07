@@ -14,7 +14,7 @@ version: 1.2.5  # fullseye lib version this note was generated for
 # ellipse_sinogram — TOMOGRAPHY `forward` op
 
 - **データ種**: `なし` → `sinogram`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.ellipse_sinogram(size=256, ellipses=None, angles_deg=None, n_detectors=None)` (実装を直接呼ぶなら `import tomography; tomography.ellipse_sinogram(size=256, ellipses=None, angles_deg=None, n_detectors=None)`、台帳から引くなら `opstomography.get("ellipse_sinogram")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.ellipse_sinogram(size=256, ellipses=None, angles_deg=None, n_detectors=None, *, allow_narrow_wedge=False)` (実装を直接呼ぶなら `import tomography; tomography.ellipse_sinogram(size=256, ellipses=None, angles_deg=None, n_detectors=None, *, allow_narrow_wedge=False)`、台帳から引くなら `opstomography.get("ellipse_sinogram")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -51,6 +51,8 @@ by a test rather than by a comment.
 :param angles_deg: view angles; ``None`` -> ``linspace(0, 180, 180,
     endpoint=False)``.
 :param n_detectors: detector bins; ``None`` -> enough to cover the diagonal.
+:param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+    wedge; the default rejects it because it may be a radian/degree mistake.
 :returns: ``(n_angles, n_detectors)`` float64 sinogram.
 :raises ValueError: on a degenerate ellipse or a sinogram over
     :data:`MAX_SINOGRAM_ELEMENTS`.

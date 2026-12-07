@@ -485,7 +485,7 @@ def _bilinear_views(b, q, nv, nu, view, iu, iv, strict_u):
             kv = jv + dv
             ok = (ku >= 0) & (ku < nu) & (kv >= 0) & (kv < nv)
             if strict_u:
-                ok = ok & (ju >= 0) & (ju + 1 < nu)
+                ok = ok & (ju >= 0) & (ju < nu)
             ind = (view * nv + kv) * nu + ku
             out = out + q[ind * ok] * wu * wv * ok
     return out
@@ -693,10 +693,11 @@ def parallel_slice_geometry(angles_deg, n_detectors, size, n_slices=1):
     }
 
 
-def _default_angles(angles_deg, op):
+def _default_angles(angles_deg, op, *, allow_narrow_wedge=False):
     if angles_deg is None:
         return np.linspace(0.0, 180.0, 180, endpoint=False)
-    return _tomo._as_angles(angles_deg, None, op)
+    return _tomo._as_angles(angles_deg, None, op,
+                             allow_narrow_wedge=allow_narrow_wedge)
 
 
 def _fp_gpu(b, vol, ang, n_d, oversample):
@@ -706,19 +707,25 @@ def _fp_gpu(b, vol, ang, n_d, oversample):
     return _forward(b, vol, geom)
 
 
-def radon_transform(image, angles_deg=None, n_detectors=None, oversample=1, device="auto"):
+def radon_transform(image, angles_deg=None, n_detectors=None, oversample=1, device="auto", *,
+                    allow_narrow_wedge=False):
     """:func:`tomography.radon_transform`, with the GPU route.
 
     :param device: ``"auto"`` (CUDA when available), ``"cpu"`` or ``"cuda"``.
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :returns: ``(n_angles, n_detectors)`` float sinogram.
     """
     if resolve_device(device) == "cpu":
-        return _tomo.radon_transform(image, angles_deg, n_detectors, oversample)
+        return _tomo.radon_transform(
+            image, angles_deg, n_detectors, oversample,
+            allow_narrow_wedge=allow_narrow_wedge)
     op = "radon_transform"
     img = _tomo._as_float_array(image, "image", 1 << 28, op)
     if img.ndim != 2 or min(img.shape) < 2:
         raise ValueError("%s: image must be 2-D and at least 2x2, got %r" % (op, img.shape))
-    ang = _default_angles(angles_deg, op)
+    ang = _default_angles(angles_deg, op,
+                          allow_narrow_wedge=allow_narrow_wedge)
     n_d = (_tomo._default_detectors(*img.shape) if n_detectors is None
            else _tomo._count(n_detectors, "n_detectors", 4, _tomo.MAX_DETECTORS))
     ov = _tomo._count(oversample, "oversample", 1, 8)
@@ -729,20 +736,26 @@ def radon_transform(image, angles_deg=None, n_detectors=None, oversample=1, devi
     return b.host(_fp_gpu(b, img[None], ang, n_d, ov)[:, 0])
 
 
-def radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device="auto"):
+def radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device="auto", *,
+                 allow_narrow_wedge=False):
     """:func:`tomography.radon_volume`, with the GPU route.
 
     :param device: ``"auto"`` (CUDA when available), ``"cpu"`` or ``"cuda"``.
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :returns: ``(Z, n_angles, n_detectors)`` float stack.
     """
     if resolve_device(device) == "cpu":
-        return _tomo.radon_volume(volume, angles_deg, n_detectors, oversample)
+        return _tomo.radon_volume(
+            volume, angles_deg, n_detectors, oversample,
+            allow_narrow_wedge=allow_narrow_wedge)
     op = "radon_volume"
     vol = _tomo._as_float_array(volume, "volume", 1 << 32, op)
     if vol.ndim != 3 or min(vol.shape[1:]) < 2:
         raise ValueError("%s: volume must be (Z, H, W), got %r" % (op, vol.shape))
     _, h, w = vol.shape
-    ang = _default_angles(angles_deg, op)
+    ang = _default_angles(angles_deg, op,
+                          allow_narrow_wedge=allow_narrow_wedge)
     n_d = (_tomo._default_detectors(h, w) if n_detectors is None
            else _tomo._count(n_detectors, "n_detectors", 4, _tomo.MAX_DETECTORS))
     ov = _tomo._count(oversample, "oversample", 1, 8)
@@ -762,20 +775,25 @@ def _bp_gpu(b, stack_av, ang, n_d, sz, kind, cut, d_theta):
 
 
 def filtered_backprojection(sinogram, angles_deg=None, size=None, filter_name="ramp",
-                            cutoff=1.0, span_deg=None, device="auto"):
+                            cutoff=1.0, span_deg=None, device="auto", *,
+                            allow_narrow_wedge=False):
     """:func:`tomography.filtered_backprojection`, with the GPU route.
 
     :param device: ``"auto"`` (CUDA when available), ``"cpu"`` or ``"cuda"``.
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :returns: ``(size, size)`` float image.
     """
     if resolve_device(device) == "cpu":
-        return _tomo.filtered_backprojection(sinogram, angles_deg, size, filter_name,
-                                             cutoff, span_deg)
+        return _tomo.filtered_backprojection(
+            sinogram, angles_deg, size, filter_name, cutoff, span_deg,
+            allow_narrow_wedge=allow_narrow_wedge)
     op = "filtered_backprojection"
     sino = _tomo._as_float_array(sinogram, "sinogram", 1 << 30, op)
     if sino.ndim != 2 or sino.shape[0] < 1 or sino.shape[1] < 4:
         raise ValueError("%s: sinogram must be (angles, detectors), got %r" % (op, sino.shape))
-    ang = _tomo._as_angles(angles_deg, sino.shape[0], op)
+    ang = _tomo._as_angles(angles_deg, sino.shape[0], op,
+                           allow_narrow_wedge=allow_narrow_wedge)
     kind = _tomo._choice(filter_name, _tomo.FILTERS, "filter_name", op)
     cut = _tomo._finite_scalar(cutoff, "cutoff")
     if not 0.0 < cut <= 1.0:
@@ -786,15 +804,22 @@ def filtered_backprojection(sinogram, angles_deg=None, size=None, filter_name="r
     return b.host(_bp_gpu(b, sino[:, None, :], ang, sino.shape[1], sz, kind, cut, d_theta)[0])
 
 
-def backproject_sinogram(sinogram, angles_deg=None, size=None, span_deg=None, device="auto"):
+def backproject_sinogram(sinogram, angles_deg=None, size=None, span_deg=None, device="auto", *,
+                         allow_narrow_wedge=False):
     """:func:`tomography.backproject_sinogram`, with the GPU route.
 
     :param device: ``"auto"`` (CUDA when available), ``"cpu"`` or ``"cuda"``.
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :returns: ``(size, size)`` float image.
     """
     if resolve_device(device) == "cpu":
-        return _tomo.backproject_sinogram(sinogram, angles_deg, size, span_deg)
-    return filtered_backprojection(sinogram, angles_deg, size, "none", 1.0, span_deg, device)
+        return _tomo.backproject_sinogram(
+            sinogram, angles_deg, size, span_deg,
+            allow_narrow_wedge=allow_narrow_wedge)
+    return filtered_backprojection(
+        sinogram, angles_deg, size, "none", 1.0, span_deg, device,
+        allow_narrow_wedge=allow_narrow_wedge)
 
 
 def _recon_size(size, n_det, op):
@@ -805,20 +830,25 @@ def _recon_size(size, n_det, op):
 
 
 def fbp_volume(stack, angles_deg=None, size=None, filter_name="ramp", cutoff=1.0,
-               span_deg=None, device="auto"):
+               span_deg=None, device="auto", *, allow_narrow_wedge=False):
     """:func:`tomography.fbp_volume`, with the GPU route.
 
     :param device: ``"auto"`` (CUDA when available), ``"cpu"`` or ``"cuda"``.
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :returns: ``(Z, size, size)`` float volume.
     """
     if resolve_device(device) == "cpu":
-        return _tomo.fbp_volume(stack, angles_deg, size, filter_name, cutoff, span_deg)
+        return _tomo.fbp_volume(
+            stack, angles_deg, size, filter_name, cutoff, span_deg,
+            allow_narrow_wedge=allow_narrow_wedge)
     op = "fbp_volume"
     st = _tomo._as_float_array(stack, "stack", 1 << 32, op)
     if st.ndim != 3 or st.shape[1] < 2 or st.shape[2] < 4:
         raise ValueError("%s: stack must be (slice, angle, detector), got %r" % (op, st.shape))
     z, n_a, n_d = st.shape
-    ang = _tomo._as_angles(angles_deg, n_a, op)
+    ang = _tomo._as_angles(angles_deg, n_a, op,
+                           allow_narrow_wedge=allow_narrow_wedge)
     kind = _tomo._choice(filter_name, _tomo.FILTERS, "filter_name", op)
     cut = _tomo._finite_scalar(cutoff, "cutoff")
     if not 0.0 < cut <= 1.0:
@@ -831,21 +861,26 @@ def fbp_volume(stack, angles_deg=None, size=None, filter_name="ramp", cutoff=1.0
 
 
 def sart_reconstruct(sinogram, angles_deg=None, size=None, n_iter=10, relaxation=0.3,
-                     initial=None, nonnegative=True, device="auto"):
+                     initial=None, nonnegative=True, device="auto", *,
+                     allow_narrow_wedge=False):
     """:func:`tomography.sart_reconstruct`, with the GPU route.
 
     The update is the same row-action rule, view by view, with the same interpolation
     on both sides (ray-driven forward, voxel-driven back) and the same normalisers.
 
     :param device: ``"auto"`` (CUDA when available), ``"cpu"`` or ``"cuda"``.
+    :param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+        wedge; the default rejects it because it may be a radian/degree mistake.
     :returns: ``(size, size)`` float image.
     """
     if resolve_device(device) == "cpu":
-        return _tomo.sart_reconstruct(sinogram, angles_deg, size, n_iter, relaxation,
-                                      initial, nonnegative)
+        return _tomo.sart_reconstruct(
+            sinogram, angles_deg, size, n_iter, relaxation, initial, nonnegative,
+            allow_narrow_wedge=allow_narrow_wedge)
     op = "sart_reconstruct"
     sino = _tomo._as_sinogram(sinogram, op)
-    ang = _tomo._as_angles(angles_deg, sino.shape[0], op)
+    ang = _tomo._as_angles(angles_deg, sino.shape[0], op,
+                           allow_narrow_wedge=allow_narrow_wedge)
     sz = _tomo._recon_size(size, sino, op)
     n_it = _tomo._count(n_iter, "n_iter", 1, 500)
     lam = _tomo._finite_scalar(relaxation, "relaxation")

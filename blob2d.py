@@ -175,6 +175,11 @@ def _as_labels(labels: Any, op: str, name: str = "labels") -> np.ndarray:
             "without a rounding rule")
     if int(a.min()) < 0:
         raise ValueError(f"{op}: {name} has negative labels (min={int(a.min())})")
+    largest = int(a.max())
+    if largest > a.size:
+        raise ValueError(
+            f"{op}: {name} has sparse label {largest}, but labels must be dense 1..n "
+            "as returned by blob_label; relabel the image before measuring it")
     return np.asarray(a, np.int32)
 
 

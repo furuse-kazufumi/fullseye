@@ -14,7 +14,7 @@ version: 1.2.5  # fullseye lib version this note was generated for
 # filtered_backprojection_like — TOMOGRAPHY `reconstruct` op
 
 - **データ種**: `sinogram × image2d` → `image2d`
-- **呼び出し**: `import fullseye as fs; fs.ledger.filtered_backprojection_like(sinogram, reference, angles_deg=None, filter_name='ramp', cutoff=1.0, span_deg=None, device='cpu')` (実装を直接呼ぶなら `import tomography; tomography.filtered_backprojection_like(sinogram, reference, angles_deg=None, filter_name='ramp', cutoff=1.0, span_deg=None, device='cpu')`、台帳から引くなら `opstomography.get("filtered_backprojection_like")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.filtered_backprojection_like(sinogram, reference, angles_deg=None, filter_name='ramp', cutoff=1.0, span_deg=None, device='cpu', *, allow_narrow_wedge=False)` (実装を直接呼ぶなら `import tomography; tomography.filtered_backprojection_like(sinogram, reference, angles_deg=None, filter_name='ramp', cutoff=1.0, span_deg=None, device='cpu', *, allow_narrow_wedge=False)`、台帳から引くなら `opstomography.get("filtered_backprojection_like")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
