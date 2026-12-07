@@ -240,9 +240,8 @@ def test_recover_pose_rejects_degenerate_pair():
     papered over with an arbitrary pose and an all-False mask."""
     s = _scene(seed=0)
     uv2, _ = camera.project_points(s["Xw"], s["K"], s["R"], np.zeros(3))
-    E = camera.essential_matrix(s["uv1"], uv2, s["K"])
     with pytest.raises(ValueError, match="degenerate correspondences"):
-        camera.recover_pose(E, s["uv1"], uv2, s["K"])
+        camera.essential_matrix(s["uv1"], uv2, s["K"])
 
 
 def test_essential_from_fundamental_matches_direct():

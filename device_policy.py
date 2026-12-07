@@ -27,6 +27,7 @@ torch を import しない(表を引くだけ)。空き VRAM を見る :func:`fr
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import time
@@ -128,10 +129,12 @@ def min_free_mb() -> int:
     if not raw:
         return DEFAULT_MIN_FREE_MB
     try:
-        value = int(float(raw))
-    except ValueError:
+        parsed = float(raw)
+    except (ValueError, OverflowError):
         return DEFAULT_MIN_FREE_MB
-    return value if value >= 0 else DEFAULT_MIN_FREE_MB
+    if not math.isfinite(parsed) or parsed < 0.0 or not parsed.is_integer():
+        return DEFAULT_MIN_FREE_MB
+    return int(parsed)
 
 
 def _query_free_mb():
@@ -176,11 +179,12 @@ def vram_ok():
 
 
 # ---- 段ごとの経路(どの経路があるかは gpu_route.route だけが知る) ------------------------------
-def plan_paths(names, shape, *, route_of, runnable, auto: bool) -> list:
+def plan_paths(names, shape, *, route_of, runnable, auto: bool, reason_of=None) -> list:
     """段ごとの ``(path, reason)``。GPU を使ってよい装置であることは呼ぶ側が確かめてある。
 
     *route_of* = :func:`gpu_route.route`(``(op, context) -> Route | None``)、*runnable* =
-    :func:`gpu_route.runnable`。経路の有無と優先順位はそちらが決め、ここは段の並びと大きさだけを見る。
+    :func:`gpu_route.runnable`。*reason_of* は測定済み CPU-only 理由を返す任意の関数。
+    経路の有無と優先順位はそちらが決め、ここは段の並びと大きさだけを見る。
 
     * 手書きの経路(``accel``)は ``accel``(大きさは損益分岐の表 :func:`route` が別に見る)。
     * 許可リスト(shadow)・native: ``auto`` では入力の要素数が倍率を測った大きさ以上のときだけ
@@ -200,7 +204,8 @@ def plan_paths(names, shape, *, route_of, runnable, auto: bool) -> list:
         chain_slot.append(r is not None and r.kind == "accel" and r.use in ("resident", "pipeline"))
         if r is None:
             chain = context == "single" and route_of(name, "pipeline") is not None
-            out.append(("cpu", "chain_only" if chain else "not_listed"))
+            parity = reason_of(name) if reason_of is not None else None
+            out.append(("cpu", parity or ("chain_only" if chain else "not_listed")))
         elif r.kind == "accel":
             out.append(("accel", None))
         elif not runnable(r):

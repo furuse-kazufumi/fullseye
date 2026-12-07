@@ -15,10 +15,11 @@
 //! 規約(ヘッダの R-1〜R-5):
 //!   R-1 すべての関数が fs_status_t を返し、結果は out-param で渡す。黙った代替値は返さない。
 //!   R-2 Region の記憶形式は外から見えない(runs でしか取り出せない)。
-//!   R-3 画像は自分の値域を持ち、しきい値は 0..1 の相対値としてそこへ写される。
+//!   R-3 画像は自分の値域を持ち、有限な相対値としてしきい値をそこへ写す。
 //!   R-4 境界を越えるのはスカラ・型つき配列・不透明ハンドル・状態コードだけ。
 //!   R-5 out-param のハンドルは呼び手の所有。対応する release で返す。
 
+use std::alloc::{alloc, Layout};
 use std::os::raw::{c_char, c_double, c_int, c_void};
 
 mod apply;
@@ -117,9 +118,17 @@ pub extern "C" fn fs_image_create(
     range_hi: c_double,
     out: *mut *mut FsImage,
 ) -> c_int {
-    if pixels.is_null() || out.is_null() || height <= 0 || width <= 0 {
+    if out.is_null() {
         return FS_E_INVALID_ARG;
     }
+    // Typed handle outputs are always cleared before validation. / 型付き
+    // handle の out は、入力検証より前に必ず NULL へ初期化する。
+    unsafe { *out = std::ptr::null_mut() };
+    if pixels.is_null() || height <= 0 || width <= 0 {
+        return FS_E_INVALID_ARG;
+    }
+    // Never leave a caller-visible output handle on a rejected input.
+    // 拒否した入力では、呼び手から見える出力ハンドルを必ず NULL のままにする。
     if !(FS_DTYPE_U8..=FS_DTYPE_F64).contains(&dtype) {
         return FS_E_INVALID_ARG; // 宣言された 4 種の外は受けない
     }
@@ -127,8 +136,8 @@ pub extern "C" fn fs_image_create(
         // 正直に: このスパイクは f64 の画素しか読まない。黙って誤読しない。
         return FS_E_UNSUPPORTED;
     }
-    if !(range_hi > range_lo) {
-        return FS_E_INVALID_ARG; // 値域が潰れている画像は受けない(R-3)
+    if !range_lo.is_finite() || !range_hi.is_finite() || !(range_hi > range_lo) {
+        return FS_E_RANGE; // 値域は有限かつ増加していなければならない(R-3)
     }
     let width_usize = match usize::try_from(width) {
         Ok(value) => value,
@@ -142,7 +151,10 @@ pub extern "C" fn fs_image_create(
         Some(value) => value,
         None => return FS_E_SHAPE,
     };
-    let stride = if row_stride_bytes > 0 {
+    if row_stride_bytes <= 0 {
+        return FS_E_SHAPE; // Native ABI と同じく packed stride の暗黙解釈はしない。
+    }
+    let stride = {
         let value = match usize::try_from(row_stride_bytes) {
             Ok(value) => value,
             Err(_) => return FS_E_SHAPE,
@@ -152,9 +164,10 @@ pub extern "C" fn fs_image_create(
             return FS_E_SHAPE;
         }
         value
-    } else {
-        row_bytes
     };
+    if (pixels as usize) % std::mem::align_of::<f64>() != 0 {
+        return FS_E_SHAPE; // Misaligned dereference is rejected before unsafe access.
+    }
     let capacity = match height_usize.checked_mul(width_usize) {
         Some(value) => value,
         None => return FS_E_SHAPE,
@@ -168,7 +181,11 @@ pub extern "C" fn fs_image_create(
         for r in 0..height_usize {
             let row = base.add(r * stride) as *const f64;
             for c in 0..width as usize {
-                px.push(*row.add(c));
+                let value = *row.add(c);
+                if !value.is_finite() {
+                    return FS_E_INVALID_ARG;
+                }
+                px.push(value);
             }
         }
         *out = Box::into_raw(Box::new(FsImage {
@@ -217,7 +234,7 @@ pub extern "C" fn fs_image_range(img: *const FsImage, lo: *mut c_double, hi: *mu
     FS_OK
 }
 
-/// R-3: 0..1 の相対値をこの画像の値域へ写す。
+/// R-3: 有限な相対値をこの画像の値域へ写す。
 #[no_mangle]
 pub extern "C" fn fs_image_absolute(
     img: *const FsImage,
@@ -245,7 +262,7 @@ pub extern "C" fn fs_image_release(img: *mut FsImage) {
 
 // --- 演算子 -----------------------------------------------------------------
 
-/// `@fslib threshold` —— lo/hi は **相対値(0..1)**。画像の値域を通して解決する。
+/// `@fslib threshold` —— lo/hi は有限な相対値。画像の値域を通して解決する。
 ///
 /// ★仕様で決めきれていない点(差分が出るならここ): 境界は閉区間か半開区間か。
 /// ここでは **両端を含む**(lo <= v <= hi)。ヘッダは「relative」としか書いていない。
@@ -256,7 +273,11 @@ pub extern "C" fn fs_threshold(
     hi: c_double,
     out: *mut *mut FsRegion,
 ) -> c_int {
-    if img.is_null() || out.is_null() {
+    if out.is_null() {
+        return FS_E_INVALID_ARG;
+    }
+    unsafe { *out = std::ptr::null_mut() };
+    if img.is_null() {
         return FS_E_INVALID_ARG;
     }
     if !lo.is_finite() || !hi.is_finite() || hi < lo {
@@ -338,9 +359,13 @@ pub extern "C" fn fs_region_runs(
     }
     let r = unsafe { &*reg };
     let n = r.runs.len() as i64;
-    if buf.is_null() || buf_len < n {
+    if buf_len < 0 || (buf.is_null() && buf_len > 0) || buf_len < n {
         unsafe { *written = n }; // 必要な長さを教えて、書かずに戻る
         return FS_E_INVALID_ARG;
+    }
+    if n == 0 {
+        unsafe { *written = 0 };
+        return FS_OK;
     }
     unsafe {
         std::ptr::copy_nonoverlapping(r.runs.as_ptr(), buf, r.runs.len());
@@ -365,7 +390,11 @@ pub extern "C" fn fs_region_release(reg: *mut FsRegion) {
 /// それがこのスパイクで探しているもの。
 #[no_mangle]
 pub extern "C" fn fs_connection(reg: *const FsRegion, out: *mut *mut FsObjectSet) -> c_int {
-    if reg.is_null() || out.is_null() {
+    if out.is_null() {
+        return FS_E_INVALID_ARG;
+    }
+    unsafe { *out = std::ptr::null_mut() };
+    if reg.is_null() {
         return FS_E_INVALID_ARG;
     }
     let r = unsafe { &*reg };
@@ -435,7 +464,11 @@ pub extern "C" fn fs_objectset_region(
     index: i64,
     out: *mut *mut FsRegion,
 ) -> c_int {
-    if objs.is_null() || out.is_null() {
+    if out.is_null() {
+        return FS_E_INVALID_ARG;
+    }
+    unsafe { *out = std::ptr::null_mut() };
+    if objs.is_null() {
         return FS_E_INVALID_ARG;
     }
     let s = unsafe { &*objs };
@@ -536,17 +569,69 @@ fn real_tuple(vals: Vec<f64>) -> *mut FsTuple {
 /// scipy の `gaussian_filter1d` と同じ半径の取り方: `lw = int(truncate*sigma + 0.5)`、
 /// truncate は既定の 4.0。**ヘッダは半径も端の扱いも決めていない** —— だからここは
 /// 「片方の実装がたまたま選んだ値」であり、差が出たらそれは仕様の穴の場所。
-fn gauss_kernel(sigma: f64) -> Vec<f64> {
-    let lw = (4.0 * sigma + 0.5) as i64;
+const GAUSS_RADIUS_LIMIT: f64 = 2_147_483_648.0;
+
+/// Return the sampled Gaussian radius or the ABI status for an invalid sigma.
+///
+/// The C ABI represents the radius as an `int` in its contract. Keeping the
+/// strict `radius < 2^31` check here prevents a float-to-integer conversion
+/// from deciding the behavior at or beyond that boundary.
+/// 不正な sigma では ABI の状態コードを返し、境界以上の半径を整数変換しない。
+fn kernel_radius(sigma: f64) -> Result<i64, c_int> {
+    if !sigma.is_finite() || sigma <= 0.0 {
+        return Err(FS_E_INVALID_ARG);
+    }
+    let radius = 4.0 * sigma + 0.5;
+    if !radius.is_finite() || radius >= GAUSS_RADIUS_LIMIT {
+        return Err(FS_E_INVALID_ARG);
+    }
+    Ok(radius as i64)
+}
+
+fn try_zeroed_f64_vec(len: usize) -> Result<Vec<f64>, c_int> {
+    let mut values = Vec::new();
+    values
+        .try_reserve_exact(len)
+        .map_err(|_| FS_E_OUT_OF_MEMORY)?;
+    values.resize(len, 0.0);
+    Ok(values)
+}
+
+fn gauss_kernel(sigma: f64) -> Result<Vec<f64>, c_int> {
+    let lw = kernel_radius(sigma)?;
+    let len_i64 = lw
+        .checked_mul(2)
+        .and_then(|value| value.checked_add(1))
+        .ok_or(FS_E_OUT_OF_MEMORY)?;
+    let len = usize::try_from(len_i64).map_err(|_| FS_E_OUT_OF_MEMORY)?;
+    let mut w = Vec::new();
+    w.try_reserve_exact(len)
+        .map_err(|_| FS_E_OUT_OF_MEMORY)?;
+    // Python/scipy uses a radius of zero as the identity. Avoid sigma*sigma = 0
+    // turning the lone 0/0 exponent into NaN. / 半径 0 は Python/scipy と同じ恒等変換。
+    if lw == 0 {
+        w.push(1.0);
+        return Ok(w);
+    }
     let s2 = sigma * sigma;
-    let mut w: Vec<f64> = (-lw..=lw)
-        .map(|x| (-0.5 * (x as f64) * (x as f64) / s2).exp())
-        .collect();
+    if !s2.is_finite() || s2 == 0.0 {
+        return Err(FS_E_INVALID_ARG);
+    }
+    for x in -lw..=lw {
+        w.push((-0.5 * (x as f64) * (x as f64) / s2).exp());
+    }
     let s: f64 = w.iter().sum();
+    if !s.is_finite() || s == 0.0 || !w.iter().all(|value| value.is_finite()) {
+        return Err(FS_E_INVALID_ARG);
+    }
     for v in w.iter_mut() {
         *v /= s;
     }
-    w
+    if w.iter().all(|value| value.is_finite()) {
+        Ok(w)
+    } else {
+        Err(FS_E_INVALID_ARG)
+    }
 }
 
 /// scipy の `mode='reflect'` = `(d c b a | a b c d)`。境界の**上**で折り返す。
@@ -554,16 +639,25 @@ fn gauss_kernel(sigma: f64) -> Vec<f64> {
 /// ★ OpenCV の既定は `BORDER_REFLECT_101` = `(d c b | a b c d)` で、折り返しの
 /// 軸が半画素ずれる。同じ「reflect」という語で別物を指すので、端の画素だけ
 /// 静かに違う —— 内部だけ見る検査では絶対に出ない種類の食い違い。
-fn reflect(mut i: i64, n: i64) -> usize {
+fn reflect(i: i64, n: i64) -> usize {
     let n2 = 2 * n;
-    loop {
-        if i < 0 {
-            i = -i - 1;
-        } else if i >= n {
-            i = n2 - i - 1;
-        } else {
-            return i as usize;
-        }
+    let m = i.rem_euclid(n2);
+    if m < n {
+        m as usize
+    } else {
+        (n2 - 1 - m) as usize
+    }
+}
+
+fn try_box_fs_image(image: FsImage) -> Result<Box<FsImage>, c_int> {
+    let layout = Layout::new::<FsImage>();
+    let raw = unsafe { alloc(layout) as *mut FsImage };
+    if raw.is_null() {
+        return Err(FS_E_OUT_OF_MEMORY);
+    }
+    unsafe {
+        raw.write(image);
+        Ok(Box::from_raw(raw))
     }
 }
 
@@ -573,19 +667,42 @@ fn reflect(mut i: i64, n: i64) -> usize {
 /// (`threshold` の `lo > hi` と同じ立場 —— R-1 は「失敗」と「何も無い」を分ける)。
 #[no_mangle]
 pub extern "C" fn fs_gauss(img: *const FsImage, sigma: c_double, out: *mut *mut FsImage) -> c_int {
-    if img.is_null() || out.is_null() {
+    if out.is_null() {
         return FS_E_INVALID_ARG;
     }
-    if !sigma.is_finite() || sigma <= 0.0 {
+    unsafe { *out = std::ptr::null_mut() };
+    if img.is_null() {
         return FS_E_INVALID_ARG;
     }
     let im = unsafe { &*img };
-    let (h, w) = (im.h as i64, im.w as i64);
-    let k = gauss_kernel(sigma);
+    let (h, w) = match (i64::try_from(im.h), i64::try_from(im.w)) {
+        (Ok(h), Ok(w)) if h > 0 && w > 0 => (h, w),
+        _ => return FS_E_INVALID_ARG,
+    };
+    let k = match gauss_kernel(sigma) {
+        Ok(kernel) => kernel,
+        Err(status) => return status,
+    };
     let lw = (k.len() as i64 - 1) / 2;
 
+    let h_usize = match usize::try_from(h) {
+        Ok(value) => value,
+        Err(_) => return FS_E_OUT_OF_MEMORY,
+    };
+    let w_usize = match usize::try_from(w) {
+        Ok(value) => value,
+        Err(_) => return FS_E_OUT_OF_MEMORY,
+    };
+    let pixels = match h_usize.checked_mul(w_usize) {
+        Some(value) => value,
+        None => return FS_E_OUT_OF_MEMORY,
+    };
+
     // 行方向(列インデックスに沿って)
-    let mut tmp = vec![0.0f64; (h * w) as usize];
+    let mut tmp = match try_zeroed_f64_vec(pixels) {
+        Ok(values) => values,
+        Err(status) => return status,
+    };
     for r in 0..h {
         for c in 0..w {
             let mut acc = 0.0;
@@ -597,7 +714,10 @@ pub extern "C" fn fs_gauss(img: *const FsImage, sigma: c_double, out: *mut *mut 
         }
     }
     // 列方向(行インデックスに沿って)
-    let mut px = vec![0.0f64; (h * w) as usize];
+    let mut px = match try_zeroed_f64_vec(pixels) {
+        Ok(values) => values,
+        Err(status) => return status,
+    };
     for r in 0..h {
         for c in 0..w {
             let mut acc = 0.0;
@@ -608,16 +728,18 @@ pub extern "C" fn fs_gauss(img: *const FsImage, sigma: c_double, out: *mut *mut 
             px[(r * w + c) as usize] = acc;
         }
     }
-    unsafe {
-        *out = Box::into_raw(Box::new(FsImage {
-            h: im.h,
-            w: im.w,
-            px,
-            dtype: im.dtype,
-            lo: im.lo,
-            hi: im.hi,
-        }))
+    let image = match try_box_fs_image(FsImage {
+        h: im.h,
+        w: im.w,
+        px,
+        dtype: im.dtype,
+        lo: im.lo,
+        hi: im.hi,
+    }) {
+        Ok(image) => image,
+        Err(status) => return status,
     };
+    unsafe { *out = Box::into_raw(image) };
     FS_OK
 }
 
@@ -632,7 +754,15 @@ pub extern "C" fn fs_measure_all(
     row: *mut *mut FsTuple,
     column: *mut *mut FsTuple,
 ) -> c_int {
-    if objs.is_null() || area.is_null() || row.is_null() || column.is_null() {
+    if area.is_null() || row.is_null() || column.is_null() {
+        return FS_E_INVALID_ARG;
+    }
+    unsafe {
+        *area = std::ptr::null_mut();
+        *row = std::ptr::null_mut();
+        *column = std::ptr::null_mut();
+    }
+    if objs.is_null() {
         return FS_E_INVALID_ARG;
     }
     let s = unsafe { &*objs };
@@ -679,7 +809,11 @@ pub extern "C" fn fs_select_shape(
     vmax: c_double,
     out: *mut *mut FsObjectSet,
 ) -> c_int {
-    if objs.is_null() || feature.is_null() || out.is_null() {
+    if out.is_null() {
+        return FS_E_INVALID_ARG;
+    }
+    unsafe { *out = std::ptr::null_mut() };
+    if objs.is_null() || feature.is_null() {
         return FS_E_INVALID_ARG;
     }
     if !vmin.is_finite() || !vmax.is_finite() || vmax < vmin {
@@ -846,4 +980,52 @@ pub extern "C" fn fs_catalog_json(out: *mut *const c_char) -> c_int {
     *g = Some(c);
     unsafe { *out = g.as_ref().map(|c| c.as_ptr()).unwrap_or(std::ptr::null()) };
     FS_OK
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reflect_matches_scipy_mode_for_small_periods() {
+        for n in 1..=9_i64 {
+            for i in -10 * n..=10 * n {
+                let m = i.rem_euclid(2 * n);
+                let expected = if m < n { m } else { 2 * n - 1 - m };
+                assert_eq!(reflect(i, n), expected as usize, "n={n}, i={i}");
+            }
+        }
+    }
+
+    #[test]
+    fn kernel_radius_has_an_explicit_int_boundary() {
+        assert_eq!(kernel_radius(1.0e-300), Ok(0));
+        let boundary = (GAUSS_RADIUS_LIMIT - 0.5) / 4.0;
+        assert_eq!(kernel_radius(boundary), Err(FS_E_INVALID_ARG));
+        let just_below = f64::from_bits(boundary.to_bits() - 1);
+        assert!(kernel_radius(just_below).is_ok());
+    }
+
+    #[test]
+    fn gaussian_rejects_extreme_sigma_without_allocating_a_kernel() {
+        let image = FsImage {
+            h: 2,
+            w: 2,
+            px: vec![0.0; 4],
+            dtype: FS_DTYPE_F64,
+            lo: 0.0,
+            hi: 1.0,
+        };
+        for sigma in [1.0e300, 2.0e18] {
+            let mut out = 1 as *mut FsImage;
+            assert_eq!(fs_gauss(&image, sigma, &mut out), FS_E_INVALID_ARG);
+            assert!(out.is_null());
+        }
+    }
+
+    #[test]
+    fn fallible_buffer_sizing_reports_out_of_memory() {
+        let too_many = usize::MAX / std::mem::size_of::<f64>() + 1;
+        assert_eq!(try_zeroed_f64_vec(too_many), Err(FS_E_OUT_OF_MEMORY));
+    }
 }

@@ -8,7 +8,7 @@ gpu: なし
 examples: [convex_hull_gap_clearance, geometry_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.6  # fullseye lib version this note was generated for
 ---
 
 # distance_segment_segment — 3D `geometry` op
@@ -27,6 +27,10 @@ version: 1.2.5  # fullseye lib version this note was generated for
 ロボットのリンク・配管・工具はどれも**有限**なので、安全距離や干渉判定に
 無限直線版を使うと**危険を過小評価する**(`poc_safety_clearance` の実測では
 同じ 2 本に対し 87.6 % の過小評価)。
+
+The zero-length test is exact and all nonzero length comparisons use
+scale-relative direction tolerances, so changing coordinate units does not
+turn a small overlapping pair into a separated pair.
 
 Args:
     p0, p1: 線分 1 の端点 ``(3,)``。``p0 == p1`` なら点として扱う。

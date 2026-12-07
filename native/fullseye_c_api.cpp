@@ -155,6 +155,20 @@ std::mutex g_runtime_mutex;
 std::unordered_set<fs_runtime_t *> g_runtimes;
 
 #if defined(FULLSEYE_C_API_TESTING)
+std::atomic<uint32_t> g_test_fail_next_text_copies{0u};
+
+bool fail_next_text_copy_for_test() noexcept {
+    uint32_t remaining = g_test_fail_next_text_copies.load(std::memory_order_acquire);
+    while (remaining != 0u) {
+        if (g_test_fail_next_text_copies.compare_exchange_weak(
+                remaining, remaining - 1u, std::memory_order_acq_rel,
+                std::memory_order_acquire)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // CTest starts an isolated CPython in each standalone C/C++ executable.  The
 // production SDK deliberately keeps that interpreter alive until process exit:
 // a consumer can create, destroy, and create runtimes again without trying the
@@ -1563,6 +1577,16 @@ bool copy_text_span(const char *text, size_t bytes, bool optional, std::string *
     if (!valid_utf8(text, bytes)) {
         return false;
     }
+    // This helper validates without allocation but copies into std::string, so
+    // it may throw. Call it only inside an extern "C" try block. The hook is
+    // test-only and lets the ABI boundary exercise that failure explicitly.
+    // この補助関数は検査は確保しないが std::string へ写すため例外を投げうる。
+    // extern "C" の try 内だけで呼び、テスト時だけ確保失敗を注入する。
+#if defined(FULLSEYE_C_API_TESTING)
+    if (fail_next_text_copy_for_test()) {
+        throw std::bad_alloc();
+    }
+#endif
     out->assign(text, bytes);
     return true;
 }
@@ -1640,6 +1664,17 @@ struct fs_pipeline {
 extern "C" {
 
 #if defined(FULLSEYE_C_API_TESTING)
+FS_API fs_status_t FS_CALL fs_test_fail_next_text_copies(uint32_t count) {
+    try {
+        g_test_fail_next_text_copies.store(count, std::memory_order_release);
+        return FS_OK;
+    } catch (const std::bad_alloc &) {
+        return FS_E_OUT_OF_MEMORY;
+    } catch (...) {
+        return FS_E_INTERNAL;
+    }
+}
+
 FS_API fs_status_t FS_CALL fs_test_result_id_seed_next_generation(uint32_t generation) {
     try {
         if (generation == 0u) return FS_E_INVALID_ARG;
@@ -1779,6 +1814,14 @@ FS_API fs_status_t FS_CALL fs_runtime_create(const fs_init_options_t *options, f
         } else {
             root = options->runtime_root == nullptr ? "" : options->runtime_root;
             home = options->python_home == nullptr ? "" : options->python_home;
+            // ABI 0.1 keeps its valid NUL-terminated-string contract, but uses
+            // the same path cap as ABI 0.2 after the string has been read.
+            // ABI 0.1 は正当な NUL 終端文字列の契約を保ちつつ、読み取り後は
+            // ABI 0.2 と同じ path 上限を適用する。
+            if (root.size() > kMaxRuntimePathBytes || home.size() > kMaxRuntimePathBytes) {
+                set_error(nullptr, "runtime_root and python_home exceed the 98301-byte path limit");
+                return FS_E_INVALID_ARG;
+            }
         }
         // Preserve the one-interpreter-per-process contract before automatic
         // recovery can consider a different environment. / 同一 process の
@@ -2176,7 +2219,16 @@ FS_API fs_status_t FS_CALL fs_pipeline_load_json_n(fs_runtime_t *runtime,
         set_error(runtime, "pipeline JSON contains a NUL byte and is not UTF-8 JSON; save it again from Studio as a UTF-8 .json file");
         return FS_E_INVALID_ARG;
     }
+    if (!valid_utf8(pipeline_json, pipeline_json_bytes)) {
+        set_error(runtime, "pipeline JSON is not valid UTF-8; pass UTF-8 JSON bytes and save the Studio pipeline again");
+        return FS_E_INVALID_ARG;
+    }
     try {
+        std::string json;
+        if (!copy_text_span(pipeline_json, pipeline_json_bytes, false, &json)) {
+            set_error(runtime, "pipeline JSON is not valid UTF-8; pass UTF-8 JSON bytes and save the Studio pipeline again");
+            return FS_E_INVALID_ARG;
+        }
         RuntimeCall call(runtime);
         if (call.status() != FS_OK) {
             set_error(runtime, "could not enter the runtime while loading the pipeline");
@@ -2186,7 +2238,6 @@ FS_API fs_status_t FS_CALL fs_pipeline_load_json_n(fs_runtime_t *runtime,
             set_error(runtime, "the runtime is closing, so the pipeline cannot be loaded; keep Runtime alive until loading finishes");
             return FS_E_BUSY;
         }
-        std::string json(pipeline_json, pipeline_json_bytes);
         py::gil_scoped_acquire acquire;
         const py::object bridge = py::module_::import("fullseye.c_api_bridge");
         const py::dict schema = py::cast<py::dict>(bridge.attr("pipeline_load_json")(json));

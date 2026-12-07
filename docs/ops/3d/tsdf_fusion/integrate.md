@@ -8,7 +8,7 @@ gpu: なし
 examples: [transforms_repr]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.6  # fullseye lib version this note was generated for
 ---
 
 # integrate — 3D `tsdf_fusion` op
@@ -31,6 +31,12 @@ version: 1.2.5  # fullseye lib version this note was generated for
 bounds を渡すと voxel 中心を world で解釈し (K,R,t) は world→camera。bounds=None(既定)
 では voxel 中心を grid-index フレーム((i+0.5,...))で解釈し (K,R,t) は grid→camera とする
 (``fuse`` は bounds を渡すので world 座標で融合される)。
+
+``tsdf`` は浮動小数の ndarray、``weight`` は浮動小数または整数の ndarray
+で、どちらも in-place 更新される。整数 weight は次の +1 が型の最大値を
+超える場合に ``ValueError`` とする。``fx``/``fy`` が 0 の K は断るが、
+負の焦点距離は許す。R は回転に限らず、grid→camera の縮尺・異方性 voxel・
+単位系の変換も受け付ける。 / 入力配列は変換せず更新する。
 
 ## 背景知識ガイド(この op の手前にある物理・規約)
 

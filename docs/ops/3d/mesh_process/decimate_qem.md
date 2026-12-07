@@ -8,7 +8,7 @@ gpu: なし
 examples: [mesh_decimate, mesh_lod_download, mesh_resolution_demo]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.6  # fullseye lib version this note was generated for
 ---
 
 # decimate_qem — 3D `mesh_process` op
@@ -31,16 +31,21 @@ Garland & Heckbert 1997: each vertex carries the sum of the squared-distance
 quadrics of its incident face planes; the cheapest edge is collapsed to the
 position minimising that quadric (a midpoint/endpoint fallback when the 3x3
 system is singular, e.g. on a flat face), quadrics are accumulated onto the
-surviving vertex, and incident edge costs are re-queued. Collapses that would
-flip a face normal or land on a non-manifold edge are skipped, so the result
-stays a sane surface.
+surviving vertex, and incident edge costs are re-queued. Before a collapse
+is committed, the link condition is checked, newly duplicated vertex-set
+faces are rejected, and an interior edge joining two boundary vertices is
+rejected when it would pinch an open surface. Collapses that would flip a
+face normal are skipped as well, so the result stays a sane surface. On a
+closed surface this may stop at a tetrahedron instead of reaching a smaller
+requested target.
 
 Honest scope: this is a **practical** QEM, not production-grade. It has no
 boundary-preservation term, no attribute (colour/UV) quadrics and no
-aggressive validity recovery, so on awkward meshes a few non-ideal collapses
-can survive and the collapse may stop a little short of *target_faces* when
-every remaining candidate is blocked by the flip/manifold guard. Good enough
-for a cheap collision proxy; not a replacement for a dedicated remesher.
+aggressive validity recovery. The pre-commit topology guards preserve the
+local link and do not repair an invalid input mesh; on awkward meshes the
+collapse may stop short of *target_faces* when every remaining candidate is
+blocked. Good enough for a cheap collision proxy; not a replacement for a
+dedicated remesher.
 
 ## 背景知識ガイド(この op の手前にある物理・規約)
 

@@ -13,9 +13,8 @@ GT 検証 = 合成 2 カメラで投影 → F 拘束残差 ~0・R 誤差<1°・t
 """
 import numpy as np
 
-#: 同次座標の第 4 成分がこの割合を下回ったら「無限遠点」と見なす(:func:`triangulate`)。
-#: DLT の解は単位ベクトルなので、これは実質「厳密に 0」だけを拾う保守的な値。
-_W_AT_INFINITY = 1e-12
+#: 有限点にするには精度が足りない DLT の相対条件数しきい値(:func:`triangulate`)。
+_TRIANGULATION_REL_TOL = 1e-12
 
 
 def _to_homog(pts):
@@ -55,14 +54,15 @@ def _normalize_points(pts):
 def fundamental_8point(pts1, pts2):
     """正規化 8 点法で基礎行列 F を推定(rank-2 強制)。→ F (3,3)。8 点以上必要。
 
-    Raises ValueError: 点が (N,2) でない/非有限/8 点未満/対応数不一致。
+    Raises ValueError: 点が (N,2) でない/非有限/8 点未満/対応数不一致/8 点以上でも
+        設計行列の rank が 8 未満(共線・重複・平面退化)。
 
     手順: 両画像の点を Hartley 正規化(重心を原点、平均距離 √2)→ 9 列の係数行列の最小特異ベクトルを F とする → 特異値の 3 番目を 0 にして rank-2 に強制 → ``T2ᵀ F T1`` で逆正規化 → ``F[2,2]`` で割って正規化(それがほぼ 0 なら Frobenius ノルムで割る)。
 
     - 対応点は画素座標 (x, y) の (N,2)。規約は ``x2ᵀ F x1 = 0``(x1 が pts1、x2 が pts2)。
     - F はスケール不定(定数倍しても同じ幾何)で符号も一意ではない。
     - 全点を等しく使う最小二乗で、外れ値には無防備。誤対応が混じる対応は本 op の前に除くか、``sampson_distance`` で残差を見て選別してから再フィットする。
-    - 平面シーンや純回転では対応点が 1 つのホモグラフィで説明でき F は一意に決まらない(それでも何かは返る)。この退化は ``recover_pose`` が入口で検出して拒否する。
+    - 平面シーンや純回転では対応点が 1 つのホモグラフィで説明でき F は一意に決まらない。この退化は設計行列の rank 検査で拒否する。
     - 決定論的。後段は ``essential_8point`` / ``recover_pose`` / ``sampson_distance``。
     """
     p1 = _require_pts2d(pts1, "pts1")
@@ -78,7 +78,13 @@ def fundamental_8point(pts1, pts2):
     A = np.stack([x2 * x1, x2 * y1, x2,
                   y2 * x1, y2 * y1, y2,
                   x1, y1, np.ones_like(x1)], axis=1)
-    _, _, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    _, sA, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    rank_ratio = sA[7] / sA[0] if sA[0] > 0.0 else 0.0
+    if not np.isfinite(rank_ratio) or rank_ratio <= 1e-12:
+        raise ValueError(
+            "degenerate correspondences: eight-point design matrix has "
+            "insufficient rank (rank < 8)"
+        )
     F = Vt[-1].reshape(3, 3)
     # rank-2 強制(基礎行列の性質: det F = 0)
     U, S, Vt2 = np.linalg.svd(F)
@@ -87,6 +93,8 @@ def fundamental_8point(pts1, pts2):
     # 逆正規化: x2ᵀ (T2ᵀ F_n T1) x1 = 0
     F = T2.T @ F @ T1
     scale = F[2, 2] if abs(F[2, 2]) > 1e-12 else np.linalg.norm(F)
+    if not np.isfinite(scale) or abs(scale) <= np.finfo(float).tiny:
+        raise ValueError("degenerate correspondences: fundamental matrix has no finite scale")
     return F / scale
 
 
@@ -119,9 +127,15 @@ def sampson_distance(F, pts1, pts2):
 
 def essential_from_fundamental(F, K1, K2=None):
     """基礎行列 → 本質行列 E = K2ᵀ F K1(特異値を (1,1,0) に整形)。→ E (3,3)。"""
+    F = np.asarray(F, float)
+    if F.shape != (3, 3) or not np.isfinite(F).all():
+        raise ValueError("F must be a finite 3x3 fundamental matrix")
+    s = np.linalg.svd(F, compute_uv=False)
+    if s[0] <= 0.0 or s[1] <= 1e-12 * s[0]:
+        raise ValueError("degenerate fundamental matrix: rank < 2")
     K1 = np.asarray(K1, float)
     K2 = K1 if K2 is None else np.asarray(K2, float)
-    E = K2.T @ np.asarray(F, float) @ K1
+    E = K2.T @ F @ K1
     U, _, Vt = np.linalg.svd(E)
     return U @ np.diag([1.0, 1.0, 0.0]) @ Vt
 
@@ -134,7 +148,7 @@ def essential_8point(pts1, pts2, K1, K2=None):
     - ``K1`` (3,3) は画像 1 の内部行列、``K2`` を省略すると ``K1`` を両画像に使う(同一カメラの前提)。
     - 対応点は画素座標 (N,2)。検証と例外は ``fundamental_8point`` と同じ(8 点未満・点数不一致・非有限・(N,2) でない入力は ``ValueError``)。
     - E の符号は不定で、(R, t) は 4 候補に分かれる。分解と cheirality による一意化までまとめて行うのが ``recover_pose``。
-    - 外れ値に無防備。平面・純回転の退化も本 op では検出しない(``recover_pose`` が検出する)。決定論的。
+    - 外れ値に無防備。平面・純回転の退化は共有する 8 点法の rank 検査で拒否する。決定論的。
     """
     F = fundamental_8point(pts1, pts2)
     return essential_from_fundamental(F, K1, K2)
@@ -154,19 +168,20 @@ def decompose_essential(E):
     return [(R1, t), (R1, -t), (R2, t), (R2, -t)]
 
 
-def triangulate(pts1, pts2, P1, P2):
+def triangulate(pts1, pts2, P1, P2, return_mask=False):
     """DLT 三角測量: 2 視点の対応点 + 射影行列 → 3D 点。→ (N,3)。
 
-    **無限遠点は ``NaN`` で返す**(``±inf`` にはしない)。同次座標の第 4 成分が 0 =
-    2 本の視線が平行で、その対応は有限の 3-D 点を決めない。以前はそのまま割って
-    ``±inf`` を出していたが、それだと下流の cheirality 判定 ``depth > 0`` が
-    **``inf`` を「カメラ前方」として数える**(``inf > 0`` は ``True``)。
+    **無限遠・数値的に退化した点は ``NaN`` で返す**(``±inf`` にはしない)。同次座標の
+    第 4 成分が 0 = 2 本の視線が平行で、その対応は有限の 3-D 点を決めない。
+    DLT の有効特異値による条件数も検査する。以前はそのまま割って ``±inf`` を出していたが、
+    それだと下流の cheirality 判定 ``depth > 0`` が **``inf`` を「カメラ前方」として数える**
+    (``inf > 0`` は ``True``)。
     :func:`recover_pose` は 4 つの (R, t) 候補のうち前方点が最多のものを選ぶので、
     無限遠点が票を持つと候補選択が静かに歪む。``NaN`` なら比較が ``False`` になり、
     数えられずに済む(2026-09-02、chain_fuzz が到達して発覚)。
 
-    ほぼ平行だが厳密には平行でない対応は、**大きな有限値**として返る。これは
-    NaN では拾えないので、呼び手側で距離の妥当性を見る必要がある。
+    ``return_mask=True`` なら ``(points, degenerate_mask)`` を返す。mask の true は
+    NaN にした退化対応を示すので、下流の cheirality/RANSAC は票から除外できる。
 
     Raises ValueError: 点が (N,2) でない/非有限/対応数不一致。
 
@@ -183,7 +198,12 @@ def triangulate(pts1, pts2, P1, P2):
         raise ValueError("correspondence point counts do not match")
     P1 = np.asarray(P1, float)
     P2 = np.asarray(P2, float)
-    out = np.zeros((len(p1), 3))
+    if P1.shape != (3, 4) or P2.shape != (3, 4):
+        raise ValueError("P1/P2 must be 3x4 projection matrices")
+    if not np.isfinite(P1).all() or not np.isfinite(P2).all():
+        raise ValueError("P1/P2 must contain only finite values")
+    out = np.full((len(p1), 3), np.nan)
+    degenerate = np.zeros(len(p1), dtype=bool)
     for i in range(len(p1)):
         x1, y1 = p1[i]
         x2, y2 = p2[i]
@@ -191,17 +211,23 @@ def triangulate(pts1, pts2, P1, P2):
                       y1 * P1[2] - P1[1],
                       x2 * P2[2] - P2[0],
                       y2 * P2[2] - P2[1]])
-        _, _, Vt = np.linalg.svd(A)
+        _, s, Vt = np.linalg.svd(A, full_matrices=True)
         X = Vt[-1]
         w = X[3]
-        # SVD の右特異ベクトルなので ||X|| = 1。したがって |w| が |X[:3]| に対して
-        # 消えている = 純粋な方向ベクトル = 無限遠点。閾値は保守的に取ってあり、
-        # 「ほぼ 0」ではなく「実質 0」だけを NaN にする(近接退化は大きな有限値のまま)。
-        if not np.isfinite(w) or abs(w) <= _W_AT_INFINITY * np.linalg.norm(X[:3]):
-            out[i] = np.nan
+        effective_condition = (s[0] / s[-2]
+                               if s[0] > 0.0 and s[-2] > 0.0 else np.inf)
+        at_infinity = abs(w) <= _TRIANGULATION_REL_TOL * max(
+            np.linalg.norm(X[:3]), np.finfo(float).tiny)
+        ill_conditioned = effective_condition >= 1.0 / _TRIANGULATION_REL_TOL
+        if (not np.isfinite(X).all() or at_infinity or ill_conditioned):
+            degenerate[i] = True
+            continue
+        point = X[:3] / w
+        if np.isfinite(point).all():
+            out[i] = point
         else:
-            out[i] = X[:3] / w
-    return out
+            degenerate[i] = True
+    return (out, degenerate) if return_mask else out
 
 
 def _projection_matrices(R, t, K1, K2):
@@ -214,10 +240,11 @@ def _projection_matrices(R, t, K1, K2):
 def _cheirality_count(R, t, pts1, pts2, K1, K2):
     """候補 (R,t) で三角測量し、両カメラ前方(depth>0)の点数を数える。→ (count, X)。"""
     P1, P2 = _projection_matrices(R, t, K1, K2)
-    X = triangulate(pts1, pts2, P1, P2)
+    X, degenerate = triangulate(pts1, pts2, P1, P2, return_mask=True)
     z1 = X[:, 2]
     z2 = ((R @ X.T).T + np.asarray(t, float))[:, 2]
-    return int(np.sum((z1 > 0) & (z2 > 0))), X
+    valid = (~degenerate) & np.isfinite(X).all(axis=1)
+    return int(np.sum(valid & (z1 > 0) & (z2 > 0))), X
 
 
 def _homography_dlt(pts1, pts2):
@@ -306,7 +333,13 @@ def _planar_degeneracy_ratio(pts1, pts2):
     if not np.isfinite(fwd).all():
         return 0.0   # 点が無限遠へ飛ぶ H は退化。fail-closed で平面扱い
     sigma_h = np.sqrt(np.sum((fwd - p2) ** 2) / (2 * n - 8))
-    F = fundamental_8point(p1, p2)
+    try:
+        F = fundamental_8point(p1, p2)
+    except ValueError:
+        # A rank-deficient eight-point design is itself proof of this
+        # degeneracy; let recover_pose turn the zero ratio into its explicit
+        # fail-closed ValueError rather than selecting an arbitrary F.
+        return 0.0
     F = F / np.linalg.norm(F)
     sigma_f = np.sqrt(np.sum(sampson_distance(F, p1, p2)) / (n - 7))
     spread = (np.mean(np.linalg.norm(p1 - p1.mean(axis=0), axis=1))
@@ -363,5 +396,10 @@ def recover_pose(pts1, pts2, K1, K2=None, planar_tol=3.0):
         cnt, X = _cheirality_count(R, t, pts1, pts2, K1, K2)
         if best is None or cnt > best[0]:
             best = (cnt, R, t, X)
+    if best is None or best[0] == 0:
+        raise ValueError(
+            "degenerate correspondences: no triangulated point is in front "
+            "of both cameras"
+        )
     _, R, t, X = best
     return R, t, X

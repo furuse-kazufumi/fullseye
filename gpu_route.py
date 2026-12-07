@@ -45,6 +45,31 @@ KINDS = ("accel", "native", "shadow")
 USES = ("single", "resident", "pipeline")
 _SHADOW_USE = {"ops": "single", "resident_ops": "resident", "pipeline_ops": "pipeline"}
 
+# Measured CPU-only routes.  Their kernels remain available as candidates, but
+# they are not exposed as GPU routes until they share the CPU contract.
+# CPU 正本と一致しない経路は、黙って近似値を返さず理由付きで CPU に戻す。
+_PARITY_CPU_ONLY = {
+    "dc_local_contrast_norm": "integer dtype/range changes the float32 local-statistics result",
+    "dyn_threshold": "integer threshold probe changes the float32 predicate",
+    "equalize_image": "integer histogram bins differ from the CPU reference",
+    "illuminate": "integer input is clipped differently by the float32 kernel",
+    "it_crop_part": "degenerate one-row resize uses a different interpolation contract",
+    "local_max": "integer input changes the float32 local-maximum predicate",
+    "local_threshold": "integer threshold probe changes the float32 predicate",
+    "nonmax_suppression_amp": "integer input changes the float32 local-maximum predicate",
+    "principal_comp": "integer input changes the float32 component normalization",
+    "projective_trans_image": "CUDA float32 interpolation differs from the CPU warp contract",
+    "projective_trans_image_size": "CUDA float32 interpolation differs from the CPU warp contract",
+    "projective_trans_region": "CUDA interpolation changes the region boundary",
+    "equ_histo_image": "float32 entry rounding changes the histogram equalization result",
+    "otsu": "Otsu consumes the original float64 values, not a binary entry predicate",
+}
+
+# ``otsu`` is CPU-first for a single call, but the resident pipeline keeps the
+# existing GPU kernel between GPU stages.  (otsu は単独では CPU 正本を使うが、
+# GPU 段に挟まれた鎖では既存の kernel を常駐実行する。)
+_PIPELINE_PARITY_ALLOWED = frozenset(("otsu",))
+
 
 @dataclass(frozen=True)
 class Route:
@@ -130,7 +155,7 @@ def _accel_use_rows() -> dict:
 def _load_sources(op: str) -> list:
     """*op* の経路の候補を全部(一致・速さの判定前)。台帳を差し替えるならここ。"""
     out = []
-    if op in _accel_names():
+    if op in _accel_names() and (op not in _PARITY_CPU_ONLY or op in _PIPELINE_PARITY_ALLOWED):
         row = _accel_use_rows().get(op) or {}
         use = "pipeline" if row.get("use") == "pipeline" else "single"
         extra = {k: row[k] for k in ("ratio_single", "ratio_resident") if row.get(k) is not None}
@@ -148,7 +173,7 @@ def _load_sources(op: str) -> list:
             out.append(Route(op, "native", use, ratio=round(float(ratio), 3),
                              min_elements=row.get("elems"), source="GPU_NATIVE.json"))
     row = _shadow_rows().get(op)
-    if row is not None:
+    if row is not None and op not in _PARITY_CPU_ONLY:
         out.append(Route(op, "shadow", _SHADOW_USE.get(row.get("list"), "single"), ratio=row.get("ratio"),
                          min_elements=row.get("min_elements"), measured_shape=row.get("measured_shape"),
                          source="gpu_auto_allow.json",
@@ -172,6 +197,11 @@ def routes(op_name: str) -> list:
     return _load_sources(op_name) if isinstance(op_name, str) else []
 
 
+def cpu_fallback_reason(op_name: str):
+    """Return ``parity`` for measured CPU-only routes / 実測で CPU に固定した理由。"""
+    return "parity" if isinstance(op_name, str) and op_name in _PARITY_CPU_ONLY else None
+
+
 def route(op_name: str, context: str = "single"):
     """*op_name* を *context*(``"single"`` / ``"pipeline"``)で走らせるときの主な GPU 経路。無ければ ``None``。
 
@@ -184,6 +214,8 @@ def route(op_name: str, context: str = "single"):
     cands = routes(op_name)
     if context == "single":
         cands = [r for r in cands if r.use == "single"]
+        if op_name in _PARITY_CPU_ONLY:
+            cands = []
     return _best(cands)
 
 
@@ -266,6 +298,8 @@ def rejection(op_name: str):
     """
     if not isinstance(op_name, str):
         return None
+    if op_name in _PARITY_CPU_ONLY:
+        return "accel:parity (" + _PARITY_CPU_ONLY[op_name] + ")"
     row = _accel_use_rows().get(op_name)
     if row and not row.get("use") and row.get("rejected"):
         return "accel:" + str(row["rejected"])

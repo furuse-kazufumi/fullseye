@@ -5,11 +5,11 @@ category: geometry
 in: image
 out: image
 halcon: projective_trans_image_size
-gpu: あり(projective_trans_image_size)
+gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.6  # fullseye lib version this note was generated for
 ---
 
 # projective_trans_image_size — 2D `geometry` op
@@ -17,7 +17,7 @@ version: 1.2.5  # fullseye lib version this note was generated for
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "projective_trans_image_size", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `projective_trans_image_size`(意味・パラメータは HALCON リファレンスが参考になる)
-- **GPU**: あり(`projective_trans_image_size`、`device="cuda"` で高速経路)
+- **GPU**: なし(CPU 参照実装のみ)
 
 ![projective_trans_image_size: input → output](../../_fig/projective_trans_image_size.png)
 

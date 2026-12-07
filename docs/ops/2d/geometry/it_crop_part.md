@@ -5,11 +5,11 @@ category: geometry
 in: image
 out: image
 halcon: crop_part
-gpu: あり(it_crop_part)
+gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.6  # fullseye lib version this note was generated for
 ---
 
 # it_crop_part — 2D `geometry` op
@@ -17,7 +17,7 @@ version: 1.2.5  # fullseye lib version this note was generated for
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "it_crop_part", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `crop_part`(意味・パラメータは HALCON リファレンスが参考になる)
-- **GPU**: あり(`it_crop_part`、`device="cuda"` で高速経路)
+- **GPU**: なし(CPU 参照実装のみ)
 
 ![it_crop_part: input → output](../../_fig/it_crop_part.png)
 

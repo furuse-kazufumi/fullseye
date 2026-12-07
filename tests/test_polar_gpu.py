@@ -144,6 +144,28 @@ def test_demosaic_matches_cpu_bit_for_bit_scale():
                                optics.polarization_demosaic(raw[0], lay), atol=1e-13)
 
 
+def test_demosaic_small_even_input_has_safe_padding():
+    """A 2x2 Bayer frame must not leak torch reflect-padding RuntimeError."""
+    raw = np.arange(4, dtype=np.float64).reshape(2, 2)
+    got = P.polarization_demosaic_batch(raw)
+    assert tuple(got.shape) == (4, 2, 2) and torch.isfinite(got).all()
+
+
+def test_demosaic_rejects_non_2x2_layouts_and_bad_angle_sets():
+    raw = np.zeros((4, 4), dtype=np.float64)
+    for bad in (((90, 45, 0), (135, 0, 90)), ((90, 45), (135, 0), 99),
+                ((0, 45), (90, 90)), ((0, 45), (90, 0))):
+        with pytest.raises(ValueError):
+            P.polarization_demosaic_batch(raw, bad)
+    got = P.polarization_demosaic_batch(raw, ((90, 45), (135, 0)))
+    assert tuple(got.shape) == (4, 4, 4)
+@pytest.mark.parametrize("shape", [(2, 2), (2, 4), (4, 2)])
+def test_demosaic_tiny_even_mosaics_match_cpu(shape):
+    raw = np.arange(np.prod(shape), dtype=np.float64).reshape(shape) / 10.0
+    got = P.polarization_demosaic_batch(raw).numpy()
+    np.testing.assert_allclose(got, optics.polarization_demosaic(raw), atol=1e-13, rtol=0.0)
+
+
 def test_photoelastic_images_match():
     d = np.random.default_rng(1).uniform(-6.0, 6.0, (20, 30))
     th = np.random.default_rng(2).uniform(0.0, 180.0, (20, 30))

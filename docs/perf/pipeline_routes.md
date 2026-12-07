@@ -6,8 +6,8 @@
 
 | 2 段以上のレシピ 225 本・589 段 | GPU の段 | 全段 GPU | 切り替わり | 往復の見込み |
 |---|---:|---:|---:|---:|
-| 前 | 163 | 8 | 136 | 127 |
-| 後 | 200 | 33 | 103 | 127 |
+| 前 | 160 | 7 | 138 | 127 |
+| 後 | 197 | 30 | 107 | 128 |
 
 | レシピ | 前: 切替 / 往復 | 後: 切替 / 往復 | 後の段(CPU の段は理由つき) |
 |---|---:|---:|---|
@@ -20,7 +20,7 @@
 | Count — blobs | 1 / 1 | 0 / 1 | gaussian[GPU] → otsu[GPU] → fill_up[GPU] → count_obj[GPU] |
 | Binarize — document (adaptive) | 0 / 1 | 0 / 1 | adaptive_gauss_thresh[GPU] |
 | Enhance — CLAHE contrast | 0 / 1 | 0 / 1 | clahe[GPU] |
-| Enhance — histogram equalize | 0 / 1 | 0 / 1 | equalize[GPU] |
+| Enhance — histogram equalize | 0 / 0 | 0 / 0 | equalize[CPU:chain_only] |
 | Enhance — gamma | 0 / 1 | 0 / 1 | gamma[GPU] |
 | Sharpen — unsharp mask | 0 / 1 | 0 / 1 | unsharp[GPU] |
 | Sharpen — highpass | 0 / 1 | 0 / 1 | highpass[GPU] |
@@ -30,17 +30,17 @@
 | Blobs — Difference of Gaussians | 0 / 0 | 0 / 0 | sk_dog[CPU:not_listed] |
 | Morphology — gradient | 0 / 1 | 0 / 1 | morph_grad[GPU] |
 | Shape — distance transform | 1 / 2 | 1 / 2 | gaussian[GPU] → otsu[GPU] → distance_transform[GPU] |
-| Spots — local maxima | 0 / 1 | 0 / 1 | gaussian[GPU] → local_max[GPU] |
+| Spots — local maxima | 1 / 1 | 1 / 1 | gaussian[GPU] → local_max[CPU:parity] |
 | FA — scratch on hairline metal | 1 / 1 | 0 / 1 | gaussian[GPU] → sk_rolling_ball[GPU] → threshold[GPU] → select_shape[GPU] |
 | FA — dent and foreign fibre on resin | 3 / 3 | 2 / 3 | gaussian[GPU] → hx_plane_deviation[GPU] → threshold[GPU] → select_shape[GPU] |
 | FA — engraved lot code (binarize for OCR) | 1 / 1 | 0 / 1 | gaussian[GPU] → otsu[GPU] → select_shape[GPU] |
 | FA — count holes in a back-lit plate | 1 / 1 | 0 / 1 | otsu[GPU] → sk_clear_border[GPU] → count_obj[GPU] |
-| FA — weld porosity (X-ray) | 1 / 1 | 0 / 1 | gaussian[GPU] → local_threshold[GPU] → select_shape[GPU] |
+| FA — weld porosity (X-ray) | 1 / 1 | 2 / 2 | gaussian[GPU] → local_threshold[CPU:parity] → select_shape[GPU] |
 | Measure — diameter of a bright round part | 1 / 1 | 1 / 1 | gaussian[GPU] → otsu[GPU] → fill_up[GPU] → diameter_region[CPU:not_listed] |
 | Inspect — roundness of a punched disk (circularity) | 1 / 1 | 0 / 1 | otsu[GPU] → fill_up[GPU] → circularity[GPU] |
 | Preprocess — remove salt-and-pepper impulses before measuring part area | 1 / 1 | 0 / 1 | median[GPU] → otsu[GPU] → area_center[GPU] |
 | Preprocess — denoise a flat field and verify the residual noise level | 1 / 1 | 1 / 1 | median[GPU] → estimate_noise[CPU:not_listed] |
-| Inspect — count parts under strongly uneven illumination (local threshold) | 1 / 1 | 0 / 1 | local_threshold[GPU] → opening_circle[GPU] → count_obj[GPU] |
+| Inspect — count parts under strongly uneven illumination (local threshold) | 2 / 1 | 1 / 1 | local_threshold[CPU:parity] → opening_circle[GPU] → count_obj[GPU] |
 | Preprocess — flatten an illumination gradient with a plane fit, then count parts | 2 / 2 | 1 / 2 | hx_plane_deviation[GPU] → otsu[GPU] → count_obj[GPU] |
 | Inspect — split touching round parts and count them (distance-transform peaks) | 2 / 2 | 2 / 2 | otsu[GPU] → dist_transform[GPU] → xsk2_h_maxima[CPU:not_listed] → count_obj[CPU:chain_only] |
 | Measure — part area with a k-means intensity segmentation | 1 / 1 | 1 / 1 | sg_kmeans_intensity[GPU] → area_center[CPU:chain_only] |

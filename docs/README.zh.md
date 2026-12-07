@@ -3,7 +3,7 @@ title: "Fullseye 文档索引"
 description: "本页汇总Fullseye文档索引以及安装、运行和Studio使用入口。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: c3e09847755f -->
+<!-- i18n-source-sha: bf68b1082332 -->
 # Fullseye 文档索引
 
 <img src="assets/img/fullseye_256.png" alt="Fullseye 标志" width="80" height="80">
@@ -82,7 +82,7 @@ lang: zh-CN
 
 这里的数字都不是手写的: `tools/gen_trust_block.py` 根据 `docs/` 中的测量数据(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)生成本节,若本节与数据不一致,`tests/test_trust_block.py` 就会失败。每个数字都附有测量时的版本和日期。
 
-**回归测试 33,476 个** — 包含在 1.2.5 中,commit `b698dc48b1`,2026-12-06 用 `pytest --collect-only` 统计(安装了全部可选后端的环境。未安装时,依赖该后端的测试不会被收集,数量会更少)。
+**回归测试 33,796 个** — 包含在 1.2.6 中,commit `30b1fad5b0`,2026-12-07 用 `pytest --collect-only` 统计(安装了全部可选后端的环境。未安装时,依赖该后端的测试不会被收集,数量会更少)。
 
 ### 新增一个算子时,有哪些检查会验证它
 
@@ -106,7 +106,7 @@ lang: zh-CN
 
 ### 验证阶段
 
-101 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.2.5)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
+101 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.2.6)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
 
 | 阶段 | 含义 | 能力 |
 |---|---|---|
@@ -136,7 +136,7 @@ lang: zh-CN
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.5 | 2026-12-06 | 3,853 | 2,889 | 1,017 | 318 | 33,476 |
+| 1.2.6 | 2026-12-07 | 3,853 | 2,889 | 1,017 | 318 | 33,796 |
 
 - 0.1.0–0.1.8 的 HALCON 对应数 323 是当时的记录值;自 0.1.9 起按修订后的计数方法为 979(并非新增了 656 个实现)。
 - 0.2.0 首次将类型化台账纳入索引: 918 → 1,942 是计数口径的变化,并非新的实现(台账自 0.1.6 起就存在,但在索引之外)。
@@ -656,7 +656,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38、19.44（Visual Studio 2022 / Build Tools 2022，Release 与 Debug） | 2026-11-30 在一台 PC 上实测：构建、运行，输出与 Python 一致 |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0（WinLibs，UCRT） | 同上 |
 
-实测条件为 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。自 1.2.5 起，Visual Studio 2022 自带的 CMake 3.31 也能完成 configure（在 Windows 上使用 1.2.0 时，请用 **CMake 4 系列**；规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。
+实测条件为 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。自 1.2.1 起，Visual Studio 2022 自带的 CMake 3.31 也能完成 configure（在 Windows 上使用 1.2.0 时，请用 **CMake 4 系列**；规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。
 
 <details markdown="1">
 <summary>展开最小的 C 示例（hello.c 原文，43 行）</summary>

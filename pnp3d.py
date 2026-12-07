@@ -49,7 +49,16 @@ def _project(X, K, R, t):
     """3D 点 (n,3) → 2D (n,2)。x = K(RX+t)、透視除算。"""
     Xc = (R @ np.asarray(X, float).T).T + np.asarray(t, float)
     x = (np.asarray(K, float) @ Xc.T).T
-    return x[:, :2] / x[:, 2:3]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return x[:, :2] / x[:, 2:3]
+
+
+def _relative_depth_mask(Xc):
+    """姿勢の尺度に対して有限・非零な深度を返す。 / Keep finite non-zero depths relative to pose scale."""
+    Xc = np.asarray(Xc, float)
+    scale = max(float(np.max(np.abs(Xc))), np.finfo(float).tiny)
+    tol = 1e-12 * scale
+    return np.isfinite(Xc).all(axis=1) & (np.abs(Xc[:, 2]) > tol)
 
 
 def reprojection_error(points_3d, points_2d, K, R, t):
@@ -128,7 +137,7 @@ def _hartley_3d(X):
     """3D Hartley 正規化: 重心→原点、平均距離→√3。→ (T (4x4), X_n)。"""
     c = X.mean(0)
     md = float(np.mean(np.linalg.norm(X - c, axis=1)))
-    s = np.sqrt(3.0) / md if md > 1e-12 else 1.0
+    s = np.sqrt(3.0) / md if md > np.finfo(float).tiny else 1.0
     T = np.eye(4)
     T[:3, :3] *= s
     T[:3, 3] = -s * c
@@ -139,7 +148,7 @@ def _hartley_2d(m):
     """2D Hartley 正規化: 重心→原点、平均距離→√2。→ (T (3x3), m_n)。"""
     c = m.mean(0)
     md = float(np.mean(np.linalg.norm(m - c, axis=1)))
-    s = np.sqrt(2.0) / md if md > 1e-12 else 1.0
+    s = np.sqrt(2.0) / md if md > np.finfo(float).tiny else 1.0
     T = np.array([[s, 0.0, -s * c[0]], [0.0, s, -s * c[1]], [0.0, 0.0, 1.0]])
     return T, (m - c) * s
 
@@ -206,9 +215,12 @@ def _planar_init(X, m):
         R = Rh @ B.T                        # 面内フレーム → 世界フレーム
         t = t_h - R @ c
         front = float((((X @ R.T) + t)[:, 2] > 0).mean())
-        proj = (X @ R.T + t)
-        proj = proj[:, :2] / np.where(np.abs(proj[:, 2:3]) > 1e-12, proj[:, 2:3], 1e-12)
-        err = float(np.mean(np.linalg.norm(proj - m, axis=1)))
+        proj = X @ R.T + t
+        if _relative_depth_mask(proj).all():
+            proj = _project(X, np.eye(3), R, t)
+            err = float(np.mean(np.linalg.norm(proj - m, axis=1)))
+        else:
+            err = np.inf
         score = (front, -err)
         if best is None or score > best[0]:
             best = (score, R, t)
@@ -227,6 +239,9 @@ def _refine_lm(X, x, K, R, t, iters=30):
     c = X.mean(0)
     X = X - c
     t = t + R @ c
+
+    if not _relative_depth_mask(X @ R.T + t).all():
+        return R, t - R @ c
 
     def residual(R, t):
         return (_project(X, K, R, t) - x).ravel()
@@ -248,7 +263,9 @@ def _refine_lm(X, x, K, R, t, iters=30):
         J3[:, 0, 3] = J3[:, 1, 4] = J3[:, 2, 5] = 1.0
         A = np.einsum("ij,njk->nik", K, J3)                     # d(K Xc)/dξ (N,3,6)
         p = Xc @ K.T                                            # (N,3)
-        z = np.where(np.abs(p[:, 2]) > 1e-12, p[:, 2], 1e-12)
+        if not _relative_depth_mask(Xc).all() or not np.isfinite(p).all():
+            break
+        z = p[:, 2]
         Ju = (A[:, 0, :] * z[:, None] - p[:, 0:1] * A[:, 2, :]) / (z ** 2)[:, None]
         Jv = (A[:, 1, :] * z[:, None] - p[:, 1:2] * A[:, 2, :]) / (z ** 2)[:, None]
         J = np.empty((2 * N, 6))
@@ -257,16 +274,21 @@ def _refine_lm(X, x, K, R, t, iters=30):
         H = J.T @ J
         g = J.T @ r
         try:
-            step = np.linalg.solve(H + lam * np.diag(np.diag(H) + 1e-12), -g)
+            diagonal = np.maximum(np.diag(H), np.finfo(float).tiny)
+            step = np.linalg.solve(H + lam * np.diag(diagonal), -g)
         except np.linalg.LinAlgError:
             break
         R_new = _rodrigues(step[:3]) @ R
         t_new = t + step[3:]
         r_new = residual(R_new, t_new)
-        cost_new = float(r_new @ r_new)
+        cost_new = float(r_new @ r_new) if np.isfinite(r_new).all() else np.inf
         if cost_new < cost:
             R, t, r, cost, lam = R_new, t_new, r_new, cost_new, max(lam * 0.5, 1e-9)
-            if np.linalg.norm(step) < 1e-12:
+            scale = max(float(np.max(np.abs(X))), float(np.max(np.abs(t))),
+                        np.finfo(float).tiny)
+            step_size = max(float(np.linalg.norm(step[:3])),
+                            float(np.linalg.norm(step[3:])) / scale)
+            if step_size < 1e-12:
                 break
         else:
             lam = min(lam * 4.0, 1e6)

@@ -8,9 +8,27 @@ from __future__ import annotations
 
 import numpy as np
 
+from geometry_validation import check_rigid_pose, integral_value
+
 
 def _m(a):
     return np.asarray(a, dtype=np.float64)
+
+
+def _selector(value, allowed, name):
+    """Validate an integer selector before dispatching a transform branch.
+
+    Integer enum values are accepted; booleans, floats, strings, and unknown
+    values are rejected so an invalid selector cannot silently choose a default
+    transform. / 整数の列挙値だけを受け付け、誤った分岐を黙って実行しない。
+    """
+    try:
+        value = integral_value(value, name)
+    except ValueError:
+        raise ValueError("%s must be one of %s (got %r)" % (name, tuple(allowed), value))
+    if value not in allowed:
+        raise ValueError("%s must be one of %s (got %r)" % (name, tuple(allowed), value))
+    return value
 
 
 # ── hom_mat2d(3x3)─────────────────────────────────────────────────────────── #
@@ -61,6 +79,7 @@ def hom_mat2d_slant(H, theta=0.0):
 
 
 def hom_mat2d_reflect(H, axis=0):
+    axis = _selector(axis, (0, 1), "hom_mat2d_reflect axis")
     R = np.diag([-1.0 if axis == 0 else 1.0, -1.0 if axis == 1 else 1.0, 1.0])
     return R @ _m(H)
 
@@ -156,6 +175,7 @@ def hom_mat3d_compose(H1, H2):
 
 def hom_mat3d_rotate(H, phi=0.0, axis=2):
     """軸周りの右手系回転を左乗算(axis 0=x,1=y,2=z、標準の符号規約)。"""
+    axis = _selector(axis, (0, 1, 2), "hom_mat3d_rotate axis")
     c, s = np.cos(phi), np.sin(phi)
     if axis == 0:
         R3 = np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
@@ -190,8 +210,9 @@ def hom_mat3d_to_pose(H):
     """4x4 変換行列を pose [rx,ry,rz(ZYX euler), tx,ty,tz] に分解。
 
     ``ry = ±90°``(ジンバルロック)では rx と rz は和・差しか決まらないので ``rx = 0`` に固定する
-    (:func:`pose_to_hom_mat3d` で戻すと元の行列になる)。"""
-    H = _m(H)
+    (:func:`pose_to_hom_mat3d` で戻すと元の行列になる)。HALCON と違い、剛体でない行列は
+    受け付けない。倍率入りの行列は、先に極分解などで回転を取り出して渡すこと。"""
+    H = check_rigid_pose(H, "hom_mat3d_to_pose", proper=True)
     R, t = H[:3, :3], H[:3, 3]
     rx, ry, rz = _euler_zyx_from_R(R)
     return np.array([rx, ry, rz, t[0], t[1], t[2]])
@@ -221,11 +242,13 @@ def hom_mat2d_slant_local(H, theta=0.0):
 
 
 def hom_mat2d_reflect_local(H, axis=0):
+    axis = _selector(axis, (0, 1), "hom_mat2d_reflect_local axis")
     R = np.diag([-1.0 if axis == 0 else 1.0, -1.0 if axis == 1 else 1.0, 1.0])
     return _m(H) @ R
 
 
 def hom_mat3d_rotate_local(H, phi=0.0, axis=2):
+    axis = _selector(axis, (0, 1, 2), "hom_mat3d_rotate_local axis")
     return _m(H) @ hom_mat3d_rotate(np.eye(4), phi, axis)
 
 
@@ -378,12 +401,38 @@ def point_line_to_hom_mat2d(p_src, dir_src, p_dst, dir_dst):
     ★2026-11-05(敵対的検証 G3): 以前は角度を ``arctan2(d[0], d[1])``(第 2 軸から測る角)
     で取っていたため回転の向きが逆で、(0,1)→(1,0) が 180° ずれた。第 1 軸から測る
     ``arctan2(d[1], d[0])`` に直した。
+
+    Raises ``ValueError`` if either direction has fewer than two components,
+    non-finite components, or no non-zero used component, or if either point
+    contains a non-finite coordinate.
     """
-    ds = _m(dir_src); dd = _m(dir_dst)
+    def direction(value, name):
+        try:
+            d = _m(value).reshape(-1)
+        except (TypeError, ValueError):
+            raise ValueError(f"point_line_to_hom_mat2d: {name} must contain at least two numeric components") from None
+        if d.size < 2:
+            raise ValueError(f"point_line_to_hom_mat2d: {name} must contain at least two components")
+        d = d[:2]
+        if not np.isfinite(d).all() or not np.any(d != 0.0):
+            raise ValueError(f"point_line_to_hom_mat2d: {name} must be a finite non-zero 2-D direction")
+        return d
+
+    def finite_point(value, name):
+        try:
+            p = _m(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"point_line_to_hom_mat2d: {name} must contain finite numeric coordinates") from None
+        if not np.isfinite(p).all():
+            raise ValueError(f"point_line_to_hom_mat2d: {name} must contain finite coordinates")
+        return p
+
+    ds = direction(dir_src, "dir_src"); dd = direction(dir_dst, "dir_dst")
+    ps = finite_point(p_src, "p_src"); pd = finite_point(p_dst, "p_dst")
     a = np.arctan2(dd[1], dd[0]) - np.arctan2(ds[1], ds[0])
     c, s = np.cos(a), np.sin(a)
     R = np.array([[c, -s], [s, c]])
-    t = _m(p_dst) - R @ _m(p_src)
+    t = pd - R @ ps
     H = np.eye(3); H[:2, :2] = R; H[:2, 2] = t
     return H
 
@@ -427,9 +476,36 @@ def set_origin_pose(pose, dx, dy, dz):
     return T
 
 
+def _validate_affine_vector_field(vfield_row, vfield_col, op):
+    """Validate the finite, two-dimensional grid required by affine fitting."""
+    values = []
+    for value, name in ((vfield_row, "vfield_row"), (vfield_col, "vfield_col")):
+        try:
+            arr = _m(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{op}: {name} must be a numeric 2-D vector field") from None
+        if arr.ndim != 2:
+            raise ValueError(f"{op}: {name} must be a 2-D vector field")
+        if not np.isfinite(arr).all():
+            raise ValueError(f"{op}: {name} must contain only finite values")
+        values.append(arr)
+    vr, vc = values
+    if vr.shape != vc.shape:
+        raise ValueError(f"{op}: vfield_row and vfield_col must have the same shape")
+    if vr.shape[0] < 2 or vr.shape[1] < 2:
+        raise ValueError(f"{op}: vector fields must have at least 2 rows and 2 columns")
+    return vr, vc
+
+
 def vector_field_to_hom_mat2d(vfield_row, vfield_col):
-    """ベクトル場全体に最も合うアフィン変換(2x3)を最小二乗推定(vector_field_to_hom_mat2d)。"""
-    vr = _m(vfield_row); vc = _m(vfield_col)
+    """ベクトル場全体に最も合うアフィン変換(2x3)を最小二乗推定(vector_field_to_hom_mat2d)。
+
+    Raises ``ValueError`` if the fields do not have the same finite 2-D shape,
+    or if either grid dimension has fewer than two samples. Such a grid does
+    not determine all affine coefficients.
+    """
+    vr, vc = _validate_affine_vector_field(vfield_row, vfield_col,
+                                           "vector_field_to_hom_mat2d")
     H, W = vr.shape
     rr, cc = np.mgrid[0:H, 0:W]
     src = np.column_stack([cc.ravel(), rr.ravel(), np.ones(H * W)])

@@ -8,7 +8,7 @@ gpu: なし
 examples: [find_surface_pose_bracket]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.6  # fullseye lib version this note was generated for
 ---
 
 # find_surface_pose — 3D `match_pose` op
@@ -31,6 +31,8 @@ dict を返し、台帳 ``fullseye.ledger.find_surface_pose`` は ``pose`` の�
 (残りは ``.raw``)。``(R, t)`` はモデルを場面へ写す: ``scene ≈ model @ R.T + t``(点は
 (N, 3)、単位はそのまま)。法線を渡さなければ ``k_normals`` 近傍で向きつき法線を推定する。
 ``dist_step`` の既定はモデルの直径の 1/20、``angle_bins`` は角度の分割数。
+``refine=True`` の RMSE は trimmed ICP 残差、``refine=False`` は投票姿勢から
+測ったモデル全点の最近傍 RMSE で、定義が異なるため同じ閾値で比較しない。
 
 ★回転対称な物体(球・円柱・平板)は姿勢が一意に決まらない —— 対称の分だけ別の答えが
 同じ票を取る。照合が外れたとき(仮説が 1 つも立たない)は ``rmse`` が inf、``votes`` が 0。

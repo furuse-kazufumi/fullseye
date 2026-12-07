@@ -8,7 +8,7 @@ gpu: なし
 examples: [refinement]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.6  # fullseye lib version this note was generated for
 ---
 
 # icp_point2plane — 3D `refine` op
@@ -54,6 +54,10 @@ RMSE 1.7e-16・回転誤差 0° に回復(point-to-point は 17 反復で RMSE 4
 返り値:
     R (3,3), t (3,), aligned (N,3)=R·src+t, rmse(採用点の点-面 RMSE),
     n_iter(実反復数)。
+
+Zero or non-finite rows in ``dst_normals`` are excluded before nearest-neighbour
+selection and trimming; fewer than three usable rows raise ``ValueError``.
+/ 零・非有限の法線行は対応選択前に除外し、3 行未満なら ``ValueError``。
 
 ## 参考(サンプルデータ・文献)
 

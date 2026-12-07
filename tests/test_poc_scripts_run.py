@@ -12,7 +12,7 @@
 「記録した穴が塞がったら鳴る」ように自分で仕掛けた assert で、
 仕掛けは正しく鳴っていたのに、鳴らす人がいなかった:
 
-* `poc_registration_basin` —— `fpfh` が回転不変になった(穴が塞がった)
+* `poc_registration_basin` —— `surface_match(refine=False)` が有限の最近傍 RMSE を返すようになった(穴が塞がった)
 * `poc_lightfield_depth` —— `disparity_subpixel` が divide 警告を出さなくなった
 * `poc_dimensional_inspection` —— 届かないはずの 14 関数が公開経路から届くようになった
 * `poc_ct_fidelity` —— 検出器数で質量欠損が動かなくなった(ランプの DC 項を直した副産物)

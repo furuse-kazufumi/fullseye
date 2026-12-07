@@ -8,7 +8,7 @@ gpu: なし
 examples: [geometry_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.6  # fullseye lib version this note was generated for
 ---
 
 # fit_circle_3d — 3D `geometry` op
@@ -23,7 +23,7 @@ version: 1.2.5  # fullseye lib version this note was generated for
 
 ``fit_plane_3d`` で面 ``(c, n)`` を取り、面内の正規直交基底 ``(e1, e2)`` に点を射影して 2-D の
 代数円フィット(``|q|² = 2·cc·q + k`` の ``lstsq``)を解き、中心を 3-D に戻す。``(N,3)`` で
-3 点未満は ValueError(3 点なら面は厳密、円は 3 点を通る)。
+3 点未満または同一直線上の点は ValueError(円が定まらない)。
 ``center`` は面上の 3-D 点、``radius`` は float(負の根は 0 に clamp)、``normal`` は面の単位法線
 (符号任意)。円弧の一部だけ・面から外れた点が多いと半径が偏る(代数フィットの性質。面内残差は
 返さない)。

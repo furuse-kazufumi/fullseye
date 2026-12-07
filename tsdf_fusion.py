@@ -80,11 +80,8 @@ def _voxel_centers(shape: Tuple[int, int, int], bounds: Optional[Bounds]) -> np.
 
 
 def _as_K(K) -> Tuple[float, float, float, float]:
-    K = np.asarray(K, dtype=np.float64)
-    if K.shape != (3, 3):
-        raise ValueError("K must be 3x3 intrinsic matrix; got shape %r" % (K.shape,))
-    if not np.isfinite(K).all():
-        raise ValueError("K must contain only finite values")
+    from geometry_validation import validate_intrinsics
+    K = validate_intrinsics(K)
     return float(K[0, 0]), float(K[1, 1]), float(K[0, 2]), float(K[1, 2])
 
 
@@ -164,11 +161,29 @@ def integrate(tsdf: np.ndarray, weight: np.ndarray, depth: np.ndarray,
     bounds を渡すと voxel 中心を world で解釈し (K,R,t) は world→camera。bounds=None(既定)
     では voxel 中心を grid-index フレーム((i+0.5,...))で解釈し (K,R,t) は grid→camera とする
     (``fuse`` は bounds を渡すので world 座標で融合される)。
+
+    ``tsdf`` は浮動小数の ndarray、``weight`` は浮動小数または整数の ndarray
+    で、どちらも in-place 更新される。整数 weight は次の +1 が型の最大値を
+    超える場合に ``ValueError`` とする。``fx``/``fy`` が 0 の K は断るが、
+    負の焦点距離は許す。R は回転に限らず、grid→camera の縮尺・異方性 voxel・
+    単位系の変換も受け付ける。 / 入力配列は変換せず更新する。
     """
-    tsdf = np.asarray(tsdf)
-    weight = np.asarray(weight)
+    if not isinstance(tsdf, np.ndarray) or not isinstance(weight, np.ndarray):
+        raise ValueError("tsdf and weight must be numpy ndarrays updated in place; use new_volume")
+    if not tsdf.flags.writeable or not weight.flags.writeable:
+        raise ValueError("tsdf and weight must be writeable ndarrays updated in place")
+    if not np.issubdtype(tsdf.dtype, np.floating):
+        raise ValueError("tsdf must use a floating dtype (float16, float32, or float64)")
+    if np.issubdtype(weight.dtype, np.bool_) or not (
+            np.issubdtype(weight.dtype, np.floating)
+            or np.issubdtype(weight.dtype, np.integer)):
+        raise ValueError("weight must use a floating or integer dtype, not %s" % weight.dtype)
     if tsdf.shape != weight.shape or tsdf.ndim != 3:
         raise ValueError("tsdf and weight must be 3D arrays of equal shape")
+    if np.issubdtype(weight.dtype, np.integer) and weight.size:
+        max_value = int(np.iinfo(weight.dtype).max)
+        if int(np.max(weight)) >= max_value:
+            raise ValueError("weight would overflow its integer dtype on the next +1 update")
     d = np.asarray(depth, dtype=np.float64)
     if d.ndim != 2:
         raise ValueError("depth must be a 2D array (H,W)")
@@ -187,32 +202,6 @@ def integrate(tsdf: np.ndarray, weight: np.ndarray, depth: np.ndarray,
 
     _integrate_visible_blocks(tsdf, weight, d, fx, fy, cx, cy, Rm, tv, trunc, bounds)
     return
-
-    centers = _voxel_centers(tsdf.shape, bounds)              # (Nv,3) world (or grid) 座標
-    Pc = centers @ Rm.T + tv                                  # camera 座標 (Nv,3)
-    z = Pc[:, 2]
-    zc = np.where(z > 0, z, 1.0)                              # z<=0 は下で除外(0 割回避のみ)
-    u = fx * Pc[:, 0] / zc + cx
-    v = fy * Pc[:, 1] / zc + cy
-    ui = np.rint(u).astype(np.int64)
-    vi = np.rint(v).astype(np.int64)
-
-    in_img = (z > 0) & (ui >= 0) & (ui < W) & (vi >= 0) & (vi < H)
-    d_meas = np.zeros(centers.shape[0], dtype=np.float64)
-    d_meas[in_img] = d[vi[in_img], ui[in_img]]
-
-    diff = d_meas - z                                        # 符号付き距離(未正規化)
-    valid = in_img & (d_meas > 0) & np.isfinite(d_meas) & (diff >= -trunc)
-    if not np.any(valid):
-        return                                               # 有効観測ゼロ = 変更なし(honest)
-
-    sdf = np.minimum(1.0, diff / trunc)                      # valid では [-1,1](下限は valid 側で担保)
-
-    valid3 = valid.reshape(tsdf.shape)
-    sdf3 = sdf.reshape(tsdf.shape)
-    w_old = weight[valid3].astype(np.float64)
-    tsdf[valid3] = ((w_old * tsdf[valid3] + sdf3[valid3]) / (w_old + 1.0)).astype(tsdf.dtype)
-    weight[valid3] = (w_old + 1.0).astype(weight.dtype)
 
 
 def fuse(depths: Sequence[np.ndarray], Ks: Sequence, Rs: Sequence, ts: Sequence,

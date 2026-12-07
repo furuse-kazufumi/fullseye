@@ -539,6 +539,28 @@ def _delta(delta_rad, op):
     return d
 
 
+def _delta_tensor(delta_rad, op):
+    """Validate a torch retardance field without moving it to the host."""
+    d = delta_rad
+    max_abs = float(d.abs().max())
+    if max_abs > 2.0 * math.pi * 200.0:
+        raise ValueError("%s: |delta_rad| up to %g rad = %.0f fringes — that is not an image a "
+                         "polariscope can resolve; is this a retardation in nm? convert with "
+                         "retardation_convert(..., 'nm', 'rad', wavelength_nm)"
+                         % (op, max_abs, max_abs / (2 * math.pi)))
+    return d
+
+
+def _field_tensor(value, name, op, finite_ok=True, nonfinite_count=0):
+    """Validate a torch field; shape policy remains with the batch API."""
+    if not finite_ok:
+        raise ValueError("%s: %s contains NaN or infinity (%d of %d values)"
+                         % (op, name, nonfinite_count, int(value.numel())))
+    if value.numel() == 0:
+        raise ValueError("%s: %s is empty" % (op, name))
+    return value
+
+
 def polariscope_intensity(delta_rad, axis_deg=45.0, setup="plane_dark", polarizer_deg=0.0, intensity=1.0):
     """平面・円偏光器の明暗視野の強度(等色線・等傾線)の閉形式。
 

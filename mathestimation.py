@@ -23,6 +23,8 @@ import numpy as np
 from scipy import linalg, optimize, stats
 from backend_safe import require_positive_finite
 
+from jacobian_stats import scaled_jacobian_covariance
+
 __all__ = [
     "assign_hungarian",
     "hist_distance",
@@ -218,9 +220,19 @@ def crlb_gaussian(x, theta, sigma: float = 1.0, *, model: str = "gaussian_peak")
         tm[k] -= h
         J[:, k] = (f(x, tp) - f(x, tm)) / (2 * h)
     info = J.T @ J / sigma ** 2
-    if np.linalg.matrix_rank(info) < th.size:
-        raise ValueError("crlb_gaussian: Fisher 情報が退化(この x ではパラメータを区別できない)")
-    cov = np.linalg.inv(info)
+    if not np.isfinite(info).all():
+        raise ValueError("crlb_gaussian: Fisher information is non-finite")
+    try:
+        _rank, cov = scaled_jacobian_covariance(
+            J, sigma ** 2, parameter_names=["theta[%d]" % k for k in range(th.size)],
+            op="crlb_gaussian"
+        )
+    except ValueError as exc:
+        detail = str(exc)
+        prefix = "crlb_gaussian: "
+        if detail.startswith(prefix):
+            detail = detail[len(prefix):]
+        raise ValueError("crlb_gaussian: Fisher information is degenerate (%s)" % detail) from None
     return {"fisher": info, "cov": cov, "std": np.sqrt(np.diag(cov)), "model": model}
 
 

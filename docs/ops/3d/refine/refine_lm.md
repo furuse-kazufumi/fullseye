@@ -8,7 +8,7 @@ gpu: なし
 examples: [refinement]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.6  # fullseye lib version this note was generated for
 ---
 
 # refine_lm — 3D `refine` op
@@ -47,7 +47,12 @@ LM           Δp = -(H + λ·diag(H))⁻¹ b、成功(コスト減)で λ×0.4 �
     gain  : 輝度ゲイン(gain=False なら 1.0)
     cost  : 最終 SSD、rms: 1voxel あたり残差 RMS、iters: 実行反復数
 
-空の入力(``scene`` が 0 要素)は ValueError。
+空の入力(``scene`` が 0 要素)は ValueError。空の ``template`` も ValueError。
+scene の軸長 1 も ValueError。
+The scene must have at least two samples on every axis because the normalized
+sampling grid divides by ``D-1``, ``H-1`` and ``W-1``; singleton scene axes are
+rejected with a clear ValueError rather than a backend ``ZeroDivisionError``.
+Template axes may be 1 because only the scene is normalized.
 
 ## 参考(サンプルデータ・文献)
 
