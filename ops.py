@@ -36,6 +36,9 @@ IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
 VOLUME = "volume"                     # 3D voxel array (CT/MRI/depth stacks)
 COLOR = "color"                       # multichannel H x W x 3 (RGB); reached via cfa_to_rgb
+# Typed color inputs use a final channel axis.  The API boundary also accepts
+# HxWx1 grayscale (read as R=G=B) and HxWx4 RGBA (alpha is not used); arbitrary
+# 3-D shapes are not inferred as color from their dimensions.
 # Sorts opened by the typed bridge (backends_typed): the evolution vocabulary and
 # the typed op catalogs (ops3d / ops1d / opsmath / opsoptics) were two disjoint
 # universes — 742 ops vs 382 ops overlapping in only 3 names (measured
