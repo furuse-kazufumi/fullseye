@@ -16,29 +16,21 @@ def test_decompose_n_returns_exactly_n_channels(n):
         assert np.array_equal(part, image[..., k])
 
 
-@pytest.mark.parametrize("name,shape", [
-    ("decompose2", (2, 3, 3)),
-    ("decompose3", (2, 3)),
-    ("decompose3", (2, 3, 1)),
-    ("decompose3", (2, 3, 2)),
-    ("decompose3", (2, 3, 4)),
-    ("decompose7", (2, 3, 4)),
-])
-def test_decompose_n_rejects_the_wrong_channel_count(name, shape):
-    with pytest.raises(ValueError, match=name):
-        getattr(IC, name)(np.zeros(shape))
+def test_decompose_n_keeps_the_1_2_5_channel_behaviour():
+    """1.2.5 compatibility: decomposeN returns the image's own channels (measured on 1.2.5).
+
+    1.2.5 互換: decomposeN は入力のチャンネルをそのまま返す(グレーは 1 枚、RGBA は 4 枚)。
+    """
+    assert len(IC.decompose3(np.zeros((2, 3)))) == 1
+    assert len(IC.decompose3(np.zeros((2, 3, 4)))) == 4
+    assert len(IC.decompose2(np.zeros((2, 3, 3)))) == 3
 
 
-def test_compose6_and_compose7_have_fixed_python_arities():
+def test_compose6_and_compose7_accept_any_channel_count_like_1_2_5():
+    """1.2.5 compatibility: compose6/compose7 take ``*channels`` (measured on 1.2.5)."""
     a = np.zeros((2, 3))
-    with pytest.raises(TypeError):
-        IC.compose6(a, a, a, a, a)
-    with pytest.raises(TypeError):
-        IC.compose6(a, a, a, a, a, a, a)
-    with pytest.raises(TypeError):
-        IC.compose7(a, a, a, a, a, a)
-    with pytest.raises(TypeError):
-        IC.compose7(a, a, a, a, a, a, a, a)
+    assert IC.compose6(a, a, a, a, a).shape == (2, 3, 5)
+    assert IC.compose7(a, a, a, a, a, a, a, a).shape == (2, 3, 8)
 
 
 @pytest.mark.parametrize("n", range(2, 8))

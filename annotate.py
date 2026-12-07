@@ -1661,8 +1661,8 @@ def overlay_mask(img, mask, color="wrong", alpha=0.45, outline=0,
         **形が違えば例外** ―― (row,col) と (x,y) の取り違えはここで死ぬ。
     alpha : float
         マスク側の重み。
-    outline : number
-        0 より大きければマスクの輪郭を太さ ``outline`` で描く。既存の呼び出しとの互換性のため、正の小数も受け付ける。
+    outline : int
+        0 より大きければマスクの輪郭を太さ ``outline`` で描く。
 
     Raises
     ------
@@ -1672,7 +1672,7 @@ def overlay_mask(img, mask, color="wrong", alpha=0.45, outline=0,
     a = _prep(img)
     wgt = _mask_weights(a, mask)
     alpha = require_positive_finite(alpha, "alpha", "overlay_mask", allow_zero=True)
-    outline = require_positive_finite(outline, "outline", "overlay_mask", allow_zero=True)
+    outline = require_int_param(outline, "outline", "overlay_mask", minimum=0)
     if alpha > 1.0:
         raise ValueError(f"alpha must be within [0,1] (got: {alpha})")
     col = _channel_color(a, color, scheme)
@@ -1683,9 +1683,8 @@ def overlay_mask(img, mask, color="wrong", alpha=0.45, outline=0,
         edge = b ^ ndimage.binary_erosion(b)
         oc = _channel_color(a, color if outline_color is None else outline_color, scheme)
         out = _blend(out, edge.astype(np.float64), oc, 1.0)
-        it = int(outline) - 1
-        if it >= 1:
-            out = _blend(out, ndimage.binary_dilation(edge, iterations=it
+        if outline > 1:
+            out = _blend(out, ndimage.binary_dilation(edge, iterations=int(outline) - 1
                                                       ).astype(np.float64), oc, 1.0)
     return out
 

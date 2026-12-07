@@ -28,8 +28,8 @@ mask : (H,W)
     **形が違えば例外** ―― (row,col) と (x,y) の取り違えはここで死ぬ。
 alpha : float
     マスク側の重み。
-outline : number
-    0 より大きければマスクの輪郭を太さ ``outline`` で描く。既存の呼び出しとの互換性のため、正の小数も受け付ける。
+outline : int
+    0 より大きければマスクの輪郭を太さ ``outline`` で描く。
 
 Raises
 ------

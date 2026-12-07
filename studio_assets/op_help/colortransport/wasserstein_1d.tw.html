@@ -12,7 +12,10 @@
 <p>p : float</p>
 <p>階數。<code style="color:#22d3bf">p=1</code> 為 Earth Mover 距離,<code style="color:#22d3bf">p=2</code> 為 2-Wasserstein。</p>
 <p>u_weights, v_weights : array_like, optional</p>
-<p>每個樣本的權重(內部正規化使和為 1)。</p>
+<p>每個樣本的非負、有限權重。長度必須與值樣本相同,</p>
+<p>允許 0 權重(內部正規化使和為 1)。</p>
+<p>權重與樣本一樣被攤平; 負值、非有限值或長度不一致的</p>
+<p>權重會拋出 <code style="color:#22d3bf">MetricContractError</code>。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>float</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識指南(該運算子背後的物理與規範)</h3>

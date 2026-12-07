@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(许可列表中的机械式 GPU 路径,CuPy)。<code style="color:#22d3bf">device=&quot;auto&quot;</code> 在实测尺寸(4,194,304 像素)及以上选择 GPU</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>平均曲率流（曲线缩短流）的水平集形式 φ_t = |∇φ| div(∇φ/|∇φ|)（φ &lt; 0 为内侧，从凸处开始收缩）（curvature_flow）。</p>
-<p>显式中心差分: φ_t = (φ_xx φ_y² − 2 φ_x φ_y φ_xy + φ_yy φ_x²) / (φ_x² + φ_y² + η),步长 dt ≤ 0.25(稳定条件)。<code style="color:#22d3bf">phi</code> = φ 或 bool 掩模(转换为符号距离)。每一步的面积是 <code style="color:#22d3bf">clip(0.5 − φ/|∇φ|, 0, 1)</code> 的和。</p>
+<p>显式中心差分: φ_t = (φ_xx φ_y² − 2 φ_x φ_y φ_xy + φ_yy φ_x²) / (φ_x² + φ_y² + η),步长 dt ≤ 0.25(稳定条件)。<code style="color:#22d3bf">phi</code> = φ 或 bool 掩模(转换为符号距离)。每一步的面积是 <code style="color:#22d3bf">clip(0.5 − φ/|∇φ|, 0, 1)</code> 的和。在 <code style="color:#22d3bf">t_end</code> 处准确停止; 不能整除时也把步长均匀缩小到 <code style="color:#22d3bf">dt</code> 以下。</p>
 <p>门禁: 简单闭曲线所围面积满足 dA/dt = −∮ κ ds = −2π(环绕数 1,即使不是凸的)。圆则 r(t)² = r0² − 2t。</p>
 <p>返回值: <code style="color:#22d3bf">phi</code>、<code style="color:#22d3bf">mask</code>、<code style="color:#22d3bf">times</code>、<code style="color:#22d3bf">areas</code>、<code style="color:#22d3bf">area_rate</code>(面积 vs 时间的最小二乘斜率)、<code style="color:#22d3bf">area_rate_theory</code> = −2π、<code style="color:#22d3bf">history</code>(每 record_every 步的掩模)、<code style="color:#22d3bf">n_steps</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>

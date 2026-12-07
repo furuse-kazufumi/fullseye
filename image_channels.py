@@ -22,8 +22,8 @@ def compose2(c1, c2): return compose_channels(c1, c2)
 def compose3(c1, c2, c3): return compose_channels(c1, c2, c3)
 def compose4(c1, c2, c3, c4): return compose_channels(c1, c2, c3, c4)
 def compose5(c1, c2, c3, c4, c5): return compose_channels(c1, c2, c3, c4, c5)
-def compose6(c1, c2, c3, c4, c5, c6): return compose_channels(c1, c2, c3, c4, c5, c6)
-def compose7(c1, c2, c3, c4, c5, c6, c7): return compose_channels(c1, c2, c3, c4, c5, c6, c7)
+def compose6(*c): return compose_channels(*c)
+def compose7(*c): return compose_channels(*c)
 
 
 def decompose_channels(image):
@@ -34,24 +34,12 @@ def decompose_channels(image):
     return [im[..., k] for k in range(im.shape[-1])]
 
 
-def _decompose_n(image, n, name):
-    """Validate the fixed channel count promised by a ``decomposeN`` op."""
-    im = _img(image)
-    channels = 1 if im.ndim == 2 else im.shape[-1] if im.ndim >= 3 else 1
-    if channels != n:
-        raise ValueError(
-            "%s expects exactly %d channels, got %d for shape %s; use image_to_channels "
-            "for an arbitrary number of channels or image[..., :N] to select the first N"
-            % (name, n, channels, im.shape))
-    return decompose_channels(im)
-
-
-def decompose2(image): return _decompose_n(image, 2, "decompose2")
-def decompose3(image): return _decompose_n(image, 3, "decompose3")
-def decompose4(image): return _decompose_n(image, 4, "decompose4")
-def decompose5(image): return _decompose_n(image, 5, "decompose5")
-def decompose6(image): return _decompose_n(image, 6, "decompose6")
-def decompose7(image): return _decompose_n(image, 7, "decompose7")
+def decompose2(image): return decompose_channels(image)
+def decompose3(image): return decompose_channels(image)
+def decompose4(image): return decompose_channels(image)
+def decompose5(image): return decompose_channels(image)
+def decompose6(image): return decompose_channels(image)
+def decompose7(image): return decompose_channels(image)
 
 
 def channels_to_image(channels) -> np.ndarray:
