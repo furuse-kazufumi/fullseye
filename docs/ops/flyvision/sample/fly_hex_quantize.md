@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [poc_eye_to_brain]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.5  # fullseye lib version this note was generated for
+version: 1.2.6  # fullseye lib version this note was generated for
 ---
 
 # fly_hex_quantize — FLYVISION `sample` op

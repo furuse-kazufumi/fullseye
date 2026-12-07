@@ -62,7 +62,7 @@ NEEDS_PYTHON = {"": "Python 無しでは動きません", "en": "does not run wi
                 "tw": "沒有 Python 無法執行", "ko": "Python 없이는 동작하지 않습니다", "de": "ohne Python läuft es nicht"}
 #: 実測の版と日付(2026-11-30 の報告の値)。トップページの表と docs/C_API.md の両方に、この値で在る。
 FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.5", "old_release": "1.2.0", "bad_cmake": "3.31"}
+         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.6", "old_release": "1.2.0", "bad_cmake": "3.31"}
 #: 確かめていない環境と、確かめていない事を勧める言い回し。トップページの節には 1 つも書かない(一覧は C_API.md に在る)。
 NOT_ON_THE_TOP_PAGE = ("MSYS2", "MSVCRT", "ARM64", "Visual Studio 2019", "3.12", "3.21", "clang", "macOS", "--doctor",
                        "thread", "スレッド", "純 C", "pure C", "32 bit", "32-bit", "Win32")
@@ -108,10 +108,10 @@ VERSIONS_IN_THE_GUIDE = {"3.11", "3.11.9", "19.38.33145", "17.14", "14.38", "19.
                          "4.4.1", "1.2.0", "1.2.1", "0.3", "2.13.6", "2.4.6", "3.31.6", "3.31", "4.0", "3.12", "1.8"}
 
 
-REVIEWED = {"": "0aa00f1f2ea097d5", "en": "a1ed0c8ab8d7f7ce", "zh": "ff67cf4ce7a3f0a3", "tw": "b05e011f6d9fba7c",
-            "ko": "91996800561bbc70", "de": "cbfe1272ae67e4c1"}  # 1.2.5: 版の数字 1.2.4→1.2.5 だけを読んで確かめた
+REVIEWED = {"": "9026181778aac13e", "en": "20fef92c8a66cdae", "zh": "8217253a53faa104", "tw": "e86c243b0775c288",
+            "ko": "ed5bff7e9387434b", "de": "31246d6e119514e3"}  # 1.2.6: release number updated after rereading the measured C API wording
 VERSIONS_IN_THE_GUIDE.add("1.2.3")
-VERSIONS_IN_THE_GUIDE.add("1.2.5")
+VERSIONS_IN_THE_GUIDE.add("1.2.6")
 FIX_RELEASE = "1.2.3"
 
 def _name(lang: str) -> str:

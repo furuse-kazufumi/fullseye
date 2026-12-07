@@ -5,6 +5,22 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.6 — 2026-12-07
+
+- `frame_align` の 6 言語ヘルプを現在の docstring に同期し、退化した幾何入力と affine の未実装条件を明確にしました。camera・twoview・calibration の rank、skew、剛体姿勢、三角測量の fail-closed 検査もそろえました。
+- `vector_field_to_hom_mat2d` は 1 行/1 列の場を `ValueError` で断り、`point_line_to_hom_mat2d` はゼロ・非有限の方向を断るようにしました。
+- `find_marks_and_pose` は一直線の校正板を原因の分かる `ValueError` で断り、退化したホモグラフィの警告を呼び手へ漏らさないようにしました。
+- 3-D 点群・メッシュ・MIP・ICP の退化入力を原因つきで拒否し、法線・intrinsics・volume shape の検査を共通化しました。GPU と volume の境界処理は CPU の reflect 規約に合わせ、小さい入力でも有限な結果を返します。
+- 偏光 demosaic は CPU・GPU・colour の layout を厳密に検査し、小さい mosaic の反射境界を CPU 正本と一致させます。fringe の zero-modulation は位相と modulation を先にゼロにします。lens の off-axis solid angle は近距離・広口径でも flux を保ちます。
+- Rust C ABI の Gaussian は巨大な sigma を abort せず、定義域外と確保失敗を ABI のエラーコードで返します。空の points/contour と空 region の結果契約、UTF-8・memory・pipeline 境界の回帰を強化しました。
+- GPU の binary-entry predicate は float32 転送前に判定し、parity を測れない経路を CPU 正本へ戻します。GPU の単独 `otsu` と常駐 pipeline の扱いを分け、volume・NCC・joint bilateral の小形入力と境界規約を修正しました。
+
+### 挙動の変化(既定の結果が変わる所)
+
+- 退化した回転・剛体姿勢・法線・intrinsics・8 点法・三角測量・メッシュは、近い値へ黙って補正せず、原因を含む `ValueError` で停止します。
+- 偏光の `layout` は 2x2 で 0/45/90/135 度を一度ずつ含む必要があります。GPU の小さい mosaic は CPU と同じ反射境界を使います。
+- `fslib.gauss` と Rust C ABI の Gaussian は有限な定義域だけを受け付け、異常な sigma は fail-closed に返します。
+
 ## 1.2.5 — 2026-12-07
 
 - MCP score_pipeline now rolls back scoring-only handles and deferred files on every result path, preserving caller handles and store state.
@@ -4116,12 +4132,12 @@ minor —— 消した 3 つは op ではないが、呼んでいたコードは
   `_config.yml` のとおり **そのまま https://furuse.work/ として配信**されるのに、
   その配下に手元の絶対パスが載っていた。いちばん大きかったのは棟の台帳
   `docs/articles/assets/_*_meta.json` **6 本・164 値**で、図の場所を
-  `C:/dev/projects/imgevolve/docs/...` と書いていた —— 読み手の機械には無いパスで、
+  `<drive>:/projects/imgevolve/docs/...` と書いていた —— 読み手の機械には無いパスで、
   作業環境も晒す。生成のときに絶対で持つのは正しいので、**残すときに相対へ落とす**
   (`tools/_relpaths.py` に規則を 1 つだけ置き、6 本の生成器が書き出す直前に呼ぶ)。
-  - ★**綴りを 1 つ決め打って取りこぼした。** 最初 `C:/dev` だけを探して
+  - ★**綴りを 1 つ決め打って取りこぼした。** 最初 `<drive>:/` だけを探して
     `D:/docs/...`(2026-07-27 の移設で**もう存在しないドライブ**)を落とし、さらに
-    JSON の中で区切りが二重になる `C:\\dev` 形を**丸ごと**見落とした ——
+    JSON の中で区切りが二重になる `<drive>:\\...` 形を**丸ごと**見落とした ——
     最大の漏れがそれだった。探すのは綴りでなく「ドライブ文字 + 区切り」という**形**。
   - ★**兄弟を見ずに 1 本だけ直した。** wing3d を直して満足したところ、門が
     `_wingastro_meta.json` を出し、数えたら 5 本在った。
@@ -4130,7 +4146,7 @@ minor —— 消した 3 つは op ではないが、呼んでいたコードは
   - `docs/SESSION_SUMMARY.md`(毎ターン書き換わる手元の作業メモ)を配信から外した。
     何を配信しないかの正本は `_config.yml` の `exclude` で、門はそれを読む
     (表を 2 つ持たない)。免除は**理由つきで名指し**する ——
-    `C:\Program Files` は Windows 標準の場所なので、こちらの環境を指していない。
+    `<drive>:\\Program Files` は Windows 標準の場所なので、こちらの環境を指していない。
   - 門 = `tests/test_docs_no_local_paths.py`。破壊試験は**綴りごとに 1 本ずつ**置く
     (1 つの綴りだけ試す破壊試験では、上の取りこぼしは見つからない)。
 - ★★**`docs/CONNECTIVITY.md` は 7 つの節で数を名乗るのに、実装と突き合わされていたのは
