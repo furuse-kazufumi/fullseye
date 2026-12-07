@@ -308,7 +308,7 @@ MAY_OUTPUTS = {
 READS = {
     "tools/license_audit.py": ["docs/articles/assets/poc/*/figures.json"],
     "imgevolve.py": ["fullseye/data/OP_INDEX.json", "fullseye/data/op_knob.json"],
-    "tools/gen_c_api_ops.py": ["fullseye/data/OP_INDEX.json"],
+    "tools/gen_c_api_ops.py": [],
     "tools/gpu_tier_rules.py": ["docs/OP_INDEX.json"],
     "tools/gen_halcon_opencl_parity.py": ["docs/OP_INDEX.json"],
     "tools/gen_gpu_fill3_report.py": ["docs/perf/GPU_TIERS.md", "docs/perf/halcon_opencl_parity.json"],
@@ -353,11 +353,11 @@ READS = {
                               "fullseye/data/GPU_ACCEL_USE.json", "fullseye/data/OP_GRAPH.json"],
     "tools/gen_op_facets.py": ["docs/OP_INDEX.json", "docs/ops/families.json",
                                   "docs/ops/families_timing.json"],
-    "tools/gen_recipe_index.py": ["fullseye/data/OP_SEARCH.json", "fullseye/data/OP_GRAPH.json",
-                                  "fullseye/data/OP_INDEX.json"],
+    "tools/gen_recipe_index.py": ["fullseye/data/OP_SEARCH.json", "fullseye/data/OP_GRAPH.json"],
     # 2026-11-13: pipeline の計測値に op の意味(OP_CARDS の要約)を付けるので、判定の実行が OP_CARDS を読む
-    "tools/gen_mcp_input_independent.py": ["fullseye/data/OP_GRAPH.json", "fullseye/data/OP_CARDS.json"],
-    "tools/gen_recipe_coverage.py": ["fullseye/data/OP_GRAPH.json", "fullseye/data/OP_INDEX.json"],
+    "tools/gen_mcp_input_independent.py": ["fullseye/data/OP_GRAPH.json", "fullseye/data/OP_CARDS.json",
+                                           "fullseye/data/OP_SEARCH.json"],
+    "tools/gen_recipe_coverage.py": ["fullseye/data/OP_GRAPH.json"],
     "tools/gen_recipe_retrieval_report.py": ["fullseye/data/RECIPE_INDEX.json",
                                               "fullseye/data/OP_GRAPH.json"],
     # 2026-11-13: plan が入力の中身を読まない op(MCP_INPUT_INDEPENDENT)を経路から外す

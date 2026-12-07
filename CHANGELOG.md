@@ -5,6 +5,13 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.9 — 2026-12-07
+
+- Studio now gives localized, actionable feedback for readiness, execution, batch, file, and asset flows across the supported languages, including clear fail-closed states.
+- MCP diagnostics and action messages now keep bounded, localized output while preserving safe rollback and handle behavior on failure paths.
+- Operator search now validates typed vocabulary, offers near-name guidance, and exposes clearer Python-facing usage paths for unsupported or ambiguous requests.
+- Lazy operator errors preserve their original `AttributeError` behavior through copying and pickling, including their original arguments.
+
 ## 1.2.5 — 2026-12-07
 
 - MCP score_pipeline now rolls back scoring-only handles and deferred files on every result path, preserving caller handles and store state.
