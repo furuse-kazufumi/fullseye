@@ -215,9 +215,33 @@ def test_typed_handle_outputs_are_cleared_before_validation(rust):
         rust.fs_image_release(image)
 
 
-@pytest.mark.parametrize("relative", [-1.0, 2.0, float("nan"), float("inf")])
-def test_rust_and_python_reject_out_of_domain_relative_values(rust, relative):
+@pytest.mark.parametrize("relative", [-1.0, 2.0])
+def test_rust_and_python_accept_finite_out_of_range_relative_values(rust, relative):
     """Rust and Python reject the same invalid relative values / 両経路で拒否する。"""
+    pixels = np.full((2, 2), 0.5, dtype=np.float64)
+    image = C.c_void_p()
+    assert rust.fs_image_create(pixels.ctypes.data_as(C.c_void_p), 2, 2,
+                                pixels.strides[0], FS_DTYPE_F64, 0.0, 1.0,
+                                C.byref(image)) == 0
+    try:
+        absolute = C.c_double()
+        assert rust.fs_image_absolute(image, relative, C.byref(absolute)) == 0
+        assert absolute.value == pytest.approx(-1.0 if relative == -1.0 else 2.0)
+        region = C.c_void_p()
+        assert rust.fs_threshold(image, relative, 2.0, C.byref(region)) == 0
+        assert region.value
+        rust.fs_region_release(region)
+        assert fslib.FImage(pixels).absolute(relative) == pytest.approx(
+            -1.0 if relative == -1.0 else 2.0)
+        assert fslib.threshold(fslib.FImage(pixels), relative, 2.0).area() == (
+            4 if relative == -1.0 else 0)
+    finally:
+        rust.fs_image_release(image)
+
+
+@pytest.mark.parametrize("relative", [float("nan"), float("inf"), -float("inf")])
+def test_rust_and_python_reject_nonfinite_relative_values(rust, relative):
+    """Non-finite relative values fail on both routes / 非有限値は両経路で拒否する。"""
     pixels = np.full((2, 2), 0.5, dtype=np.float64)
     image = C.c_void_p()
     assert rust.fs_image_create(pixels.ctypes.data_as(C.c_void_p), 2, 2,
@@ -234,6 +258,21 @@ def test_rust_and_python_reject_out_of_domain_relative_values(rust, relative):
             fslib.threshold(fslib.FImage(pixels), relative, 1.0)
     finally:
         rust.fs_image_release(image)
+
+
+def test_python_accepts_mixed_nonfinite_pixels_while_rust_image_creation_rejects_them(rust):
+    """Python masks partial NaN/Inf pixels; Rust image creation remains finite-only.
+
+    Python は部分的な NaN/Inf をマスクできるが、Rust の画像ハンドルは有限画素だけを受け付ける。
+    """
+    pixels = np.array([[np.nan, 0.5], [0.9, np.inf]], dtype=np.float64)
+    py_region = fslib.threshold(fslib.FImage(pixels), 0.4, 0.95)
+    assert py_region.area() == 2
+    image = C.c_void_p()
+    assert rust.fs_image_create(pixels.ctypes.data_as(C.c_void_p), 2, 2,
+                                pixels.strides[0], FS_DTYPE_F64, 0.0, 1.0,
+                                C.byref(image)) == 1
+    assert not image.value
 
 
 def _python_run(px, lo, hi, vrange):
@@ -394,7 +433,7 @@ def test_gauss_matches_the_python_oracle(rust, name, make, sigma):
         % (name, sigma, d[~inner].max(), d[inner].max() if inner.any() else float("nan")))
 
 
-def test_gauss_rejects_a_nonpositive_sigma(rust):
+def test_gauss_keeps_backend_behavior_for_nonpositive_sigma(rust):
     """Rust keeps its ABI domain while Python keeps its historical backend behavior. / Rust は ABI の定義域を保ち、Python は従来の backend 挙動を保つ。"""
     img, _ = _rust_image(rust, np.full((8, 8), 0.5), (0.0, 1.0))
     out = C.c_void_p()

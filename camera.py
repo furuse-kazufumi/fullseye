@@ -400,8 +400,10 @@ def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
 
     ``uv1``/``uv2`` are (N, 2) corresponding pixels; ``P1``/``P2`` the 3x4
     projection matrices (see :func:`projection_matrix`). Returns the reconstructed
-    world points (N, 3). Parallel or numerically ill-conditioned rays are returned
-    as NaN rows rather than fabricated finite points. If ``return_mask=True``,
+    world points (N, 3). A near-parallel but finite correspondence remains finite
+    when its effective condition test passes; rows become NaN only when the
+    homogeneous result is non-finite, at infinity, or fails that test. If
+    ``return_mask=True``,
     returns ``(points, degenerate_mask)`` where true marks those rows.
 
     The conditioning test uses the non-null DLT singular values: ``s[0] / s[-2]``

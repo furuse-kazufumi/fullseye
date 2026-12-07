@@ -116,9 +116,6 @@ def _contract_schema(name: str) -> dict:
             required.append(pname)
         else:
             spec["default"] = p.default
-        if name == "threshold" and pname in {"lo", "hi"}:
-            spec["minimum"] = 0.0
-            spec["maximum"] = 1.0
         props[pname] = spec
     return {"type": "object", "properties": props, "required": required,
             "additionalProperties": False}

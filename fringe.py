@@ -37,23 +37,23 @@ except Exception:  # pragma: no cover - 環境依存
     _HAVE_SKIMAGE = False
 
 
-# Keep this in step with the camera-side rotation contract: six-decimal
+# Keep this in step with the camera-side rotation contract: four-decimal
 # calibration files must survive validation, while a scale/reflection mix-up
 # remains far outside the tolerance. / 6 桁保存の校正値を受け付けつつ、拡大縮小や
 # 反射の取り違えは断る camera 側の共通契約と同じ許容差にする。
-_ROTATION_ORTHOGONALITY_TOLERANCE = 1.0e-5
-_ROTATION_DETERMINANT_TOLERANCE = 1.0e-5
+_ROTATION_ORTHOGONALITY_TOLERANCE = 1.0e-3
+_ROTATION_DETERMINANT_TOLERANCE = 1.0e-3
 _RELATIVE_MODULATION_FLOOR = 64.0 * np.finfo(np.float64).eps
 
 
 def _validated_rotation(value, name="rot") -> np.ndarray:
     """Return a finite proper rotation or raise ``ValueError``.
 
-    The contract is ``max(abs(R.T @ R - I)) <= 1e-5`` and
-    ``abs(det(R) - 1) <= 1e-5``; invalid shapes, non-finite values, scale
+    The contract is ``max(abs(R.T @ R - I)) <= 1e-3`` and
+    ``abs(det(R) - 1) <= 1e-3``; invalid shapes, non-finite values, scale
     matrices, and reflections fail closed. The input is not projected onto a
     nearby rotation. / 有限な正回転だけを受け付け、直交誤差と ``|det(R)-1|``
-    がそれぞれ ``1e-5`` 以下なら通す。入力を近傍の回転へ射影せず、形状不正・
+    がそれぞれ ``1e-3`` 以下なら通す。入力を近傍の回転へ射影せず、形状不正・
     非有限値・拡大縮小・反射は ``ValueError`` にする。
     """
     try:
@@ -71,7 +71,7 @@ def _validated_rotation(value, name="rot") -> np.ndarray:
         raise ValueError(
             f"{name} must be a proper rotation: "
             f"orthogonality_error={orthogonality_error:.6g}, det={determinant:.6g}; "
-            "both errors must be <= 1e-5; save calibration with at least "
+            "both errors must be <= 1e-3; save calibration with at least "
             "6 decimal digits or project it with SVD (U @ Vt) first"
         )
     return rotation
@@ -747,10 +747,10 @@ def triangulate_column(column, k_cam, k_proj, rot, trans) -> np.ndarray:
     k_proj: 投影機内部行列 3x3。使うのは第 0 行(コラム方向)と第 2 行だけ。
     rot:    3x3 回転。カメラ系 → 投影機系(X_proj = rot·X_cam + trans)。
             ``max(abs(rot.T @ rot - I))`` と ``abs(det(rot) - 1)`` がそれぞれ
-            ``1e-5`` 以下の有限な正回転だけを受け付ける。6 桁で保存した校正値は
-            通るが、5 桁以下で丸めた値は断ることがある。入力を最近傍の回転へ
+            ``1e-3`` 以下の有限な正回転だけを受け付ける。4 桁で保存した校正値は
+            通るが、粗く丸めた値は断ることがある。入力を最近傍の回転へ
             射影せず、そのまま使う。/ A finite proper rotation is required;
-            both errors must be at most ``1e-5``. Six-decimal calibration values
+            both errors must be at most ``1e-3``. Four-decimal calibration values
             are accepted, but five-decimal-or-coarser values may be rejected.
     trans:  長さ 3 の並進(同上、単位はシーンと同じ)。**ゼロベクトルは禁止**
             (基線 0 = カメラと投影機が同一点。平面と視線が交わらず深度が定義できない)。

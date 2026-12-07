@@ -292,10 +292,12 @@ class PipelineInput {
 public:
     // A copied Image's backing storage is shared until the pipeline run ends.
     // A borrowed Image is only safe while its original pixel buffer remains
-    // alive and unchanged through run(); passing a temporary borrowed Image is
-    // rejected. / copy の Image は backing storage を共有して run() まで保持する。
-    // borrow の Image は元の画素バッファを run() の終了まで生存・不変にし、
-    // 一時的な borrow Image は拒否する。
+    // alive and unchanged through run(); the temporary wrapper is not the owner,
+    // so its rvalue-ness alone is not evidence of a dangling buffer.
+    // 一時 wrapper の右辺値性だけでは dangling buffer と判定できない。
+    // copy の Image は backing storage を共有して run() まで保持する。
+    // borrow の Image は元の画素バッファを run() の終了まで生存・不変にする。
+    // A temporary borrowed wrapper is accepted; the caller still owns the buffer.
     PipelineInput(std::string_view name, const Image &image)
         : name_(name), borrowed_data_(image.data_), height_(image.height_), width_(image.width_),
           backing_(image.owned_) {
@@ -305,10 +307,6 @@ public:
     }
     PipelineInput(std::string_view name, Image &&image)
         : PipelineInput(name, static_cast<const Image &>(image)) {
-        if (!backing_) {
-            throw std::invalid_argument(
-                "Fullseye PipelineInput cannot keep a temporary borrowed Image; keep the Image and its buffer alive until run returns");
-        }
     }
 
 private:

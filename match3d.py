@@ -245,15 +245,15 @@ def voxel_to_mips(vol):
     dtype float64。値は入力の最大値そのまま(正規化しない)。負の値も max なので通り、
     密度 0 の背景は 0 のまま。
     形の検証を行い、空配列や 3-D 以外は形を含む ``ValueError`` で拒否する。
-    ``(D,H,W,3)`` の RGB 体積だけは例外として許し、最後のチャンネルを保ったまま
-    チャンネル別に 3 枚の MIP を返す。``(D,H,W,1)`` や ``(1,D,H,W)`` は許さない。
+    ``(D,H,W,3)`` の RGB 体積と singleton channel ``(D,H,W,1)`` は許し、最後の
+    チャンネルを保ったままチャンネル別に 3 枚の MIP を返す。``(1,D,H,W)`` は許さない。
     ``match_mip_2d`` はこの 3 枚に 2D NCC を掛けて 3D 位置を冗長推定する。任意視点の投影は
     ``render_volume_projection``(mode="mip")。
     """
     v = np.asarray(vol, np.float64)
     if v.ndim == 3:
         v = _require_3d_volume(v, "voxel_to_mips")
-    elif v.ndim == 4 and v.shape[-1] == 3:
+    elif v.ndim == 4 and v.shape[-1] in (1, 3):
         _require_3d_volume(v[..., 0], "voxel_to_mips")
     else:
         raise ValueError(
@@ -348,7 +348,7 @@ def match_phase_3d(a, b, device="cpu", window="tukey", whitening=0.25):
     Reddy & Chatterji の 3D 版。相互パワースペクトル R = A·conj(B) を |R|^``whitening`` で割って逆 FFT したピーク = 平行移動。
     テンプレート不要・全 volume・O(N log N)。回転/スケールは別途(PCA / log-polar)。
 
-    引数: ``a``, ``b`` は同形の 3-D 配列(違えば ValueError)。float32 に落として FFT する。``window``: ``"tukey"``(既定、α 0.5)・
+    引数: ``a``, ``b`` は同形の 2-D/3-D 配列(違えば ValueError)。float32 に落として FFT する。``window``: ``"tukey"``(既定、α 0.5)・
     ``"hann"``・``None``(掛けない)—— 窓は平均を引いてから掛け、長さ 8 未満の軸には掛けない。``whitening``: |R| の指数(0〜1、
     1 = 古典的な位相相関の全白色化、0 = 素の相互相関、既定 0.25)。
     返り値: int の tuple ``(dz, dy, dx)``、各軸 ``(−N/2, N/2]`` に折り返し済み。意味は
@@ -372,16 +372,10 @@ def match_phase_3d(a, b, device="cpu", window="tukey", whitening=0.25):
     **Raises** ValueError: 形が違う、window の綴り違い、whitening が [0, 1] の外、torch の無い環境で device が cpu 以外。
     """
     _va, _vb = np.asarray(a), np.asarray(b)
-    if _va.ndim != 3 or _vb.ndim != 3:
-        raise ValueError("match_phase_3d: both volumes must be 3-D arrays "
-                         "(got ndim=%d and ndim=%d)" % (_va.ndim, _vb.ndim))
     if _va.shape != _vb.shape:
         raise ValueError("match_phase_3d: both volumes must share one shape "
                          "(got %r vs %r) — this operator correlates them "
                          "voxel-for-voxel" % (_va.shape, _vb.shape))
-    if 0 in _va.shape:
-        raise ValueError("match_phase_3d: volumes must have non-empty axes "
-                         "(got shape %r)" % (_va.shape,))
     if not np.isfinite(_va).all() or not np.isfinite(_vb).all():
         raise ValueError("match_phase_3d: volumes must contain only finite values")
     if window not in PHASE_3D_WINDOWS:
@@ -1336,9 +1330,9 @@ def _peak_neighbors27(vol_t, pos, device):
     D, H, W = vol_t.shape[-3:]
     o = torch.tensor([-1.0, 0.0, 1.0], device=device)
     gz, gy, gx = torch.meshgrid(o, o, o, indexing="ij")
-    nx = 2.0 * (pos[2] + gx) / (W - 1) - 1.0
-    ny = 2.0 * (pos[1] + gy) / (H - 1) - 1.0
-    nz = 2.0 * (pos[0] + gz) / (D - 1) - 1.0
+    nx = _normalize_grid_coord(pos[2] + gx, W)
+    ny = _normalize_grid_coord(pos[1] + gy, H)
+    nz = _normalize_grid_coord(pos[0] + gz, D)
     grid = torch.stack([nx, ny, nz], dim=-1)[None]           # (1,3,3,3,3)
     out = F.grid_sample(vol_t, grid, mode="bilinear",
                         align_corners=True, padding_mode="border")
@@ -1377,13 +1371,11 @@ def refine_peak_newton(score, idx, device="cpu", max_iter=12, tol=1e-4):
     numpy.ndarray
         [score_peak, z, y, x](精緻化後)。score_peak は精緻化位置での trilinear 補間スコア。
 
-    空の入力(``score`` が 0 要素)と軸長 1 の volume は ValueError。正規化された
-    trilinear grid の分母が ``axis_length - 1`` なので、singleton axis を無理に
-    補間せず fail-closed にする。Empty input and singleton axes raise ValueError;
-    a singleton axis is rejected because the normalized trilinear grid divides by
-    ``axis_length - 1``.
+    空の入力(``score`` が 0 要素)は ValueError。singleton axis は安全な zero
+    normalization と border 補間で処理する。Empty input raises ValueError;
+    singleton axes use a safe zero grid coordinate.
     """
-    score_a = _require_3d_volume(score, "refine_peak_newton", arg="score", min_axis=2)
+    score_a = _require_3d_volume(score, "refine_peak_newton", arg="score", min_axis=1)
     vol = torch.as_tensor(score_a.astype(np.float32), device=device)
     D, H, W = vol.shape
     vol_t = vol[None, None]                                   # (1,1,D,H,W)
@@ -1394,9 +1386,9 @@ def refine_peak_newton(score, idx, device="cpu", max_iter=12, tol=1e-4):
     for _ in range(max_iter):
         # 端に寄ると ±1 近傍が範囲外 → クランプ(border 補間で安全だが数値安定のため)
         pos = torch.stack([
-            pos[0].clamp(1.0, D - 2.0),
-            pos[1].clamp(1.0, H - 2.0),
-            pos[2].clamp(1.0, W - 2.0),
+            pos[0] if D == 1 else pos[0].clamp(1.0, D - 2.0),
+            pos[1] if H == 1 else pos[1].clamp(1.0, H - 2.0),
+            pos[2] if W == 1 else pos[2].clamp(1.0, W - 2.0),
         ])
         f = _peak_neighbors27(vol_t, pos, device)            # (3,3,3)
         c = f[1, 1, 1]
@@ -1510,12 +1502,10 @@ def refine_translation_lk(scene, template, init_pos, device="cpu", iters=30, tol
     - H には微小 Levenberg 正則化を加え、勾配の乏しい平坦テンプレートでの数値破綻を防ぐ。
 
     空の入力(``scene`` が 0 要素)は ValueError。空の ``template`` も ValueError。
-    scene の軸長 1 も ValueError。
-    The scene must have at least two samples on every axis because the corner-aligned
-    trilinear grid divides by ``D-1``, ``H-1`` and ``W-1``; singleton scene axes are
-    rejected instead of leaking a backend division error. Template axes may be 1.
+    scene の singleton 軸も処理する。The normalized grid maps a singleton scene
+    axis to zero; template axes may also be 1.
     """
-    scene_a = _require_3d_volume(scene, "refine_translation_lk", arg="scene", min_axis=2)
+    scene_a = _require_3d_volume(scene, "refine_translation_lk", arg="scene", min_axis=1)
     template_a = _require_3d_volume(template, "refine_translation_lk", arg="template")
     init_pos = _init_pos3(init_pos, "refine_translation_lk")
     D, H, W = scene_a.shape
@@ -1532,9 +1522,9 @@ def refine_translation_lk(scene, template, init_pos, device="cpu", iters=30, tol
 
     def _sample(pz, py, px):
         """scene を template 座標 + (pz,py,px) で trilinear サンプル → (N,) flat。"""
-        gz = 2.0 * (zz + pz) / (D - 1) - 1.0
-        gy = 2.0 * (yy + py) / (H - 1) - 1.0
-        gx = 2.0 * (xx + px) / (W - 1) - 1.0
+        gz = _normalize_grid_coord(zz + pz, D)
+        gy = _normalize_grid_coord(yy + py, H)
+        gx = _normalize_grid_coord(xx + px, W)
         grid = torch.stack([gx, gy, gz], dim=-1)[None]        # last axis = (x,y,z)
         s = F.grid_sample(scene_t, grid, mode="bilinear",
                           align_corners=True, padding_mode="border")
@@ -2278,17 +2268,17 @@ def scene_flow_lk(vol0, vol1, device="cpu", win=3, levels=3, iters=3, reg=1e-3):
     ``avg_pool3d`` で 2 倍縮小。大変位ほど段数を増やす)、``iters`` は各段の warp 反復、``reg`` は
     構造テンソル対角への正則化(平坦部の 0 除算回避。大きいほど平坦部の flow が 0 に寄る)。
     ``levels`` は実際に作れる段数以下でなければならず、各軸が 2 倍縮小後も 1 voxel
-    以上残る必要がある。軸長 1 の入力や多すぎる段数は backend の RuntimeError に
-    漏らさず ValueError とする。The same size contract is enforced in English: every
-    requested pyramid level must be constructible and singleton axes are rejected.
+    以上残る必要がある。singleton 軸は 1 level の処理を許す。The same size
+    contract is enforced in English: every requested pyramid level must be constructible;
+    singleton axes are valid when no shrinking is requested.
     1 反復の更新は各軸 ±2 voxel に clamp される。
     返り値 ``(3, D, H, W)`` float32 numpy、``flow[0]``=dz, ``flow[1]``=dy, ``flow[2]``=dx
     (voxel 単位)。``vol1(x) ≈ vol0(x − d)``、すなわち vol0 の構造が ``+d`` 動いて vol1 になる。
     端は border 補間で埋まるので端 1〜2 voxel の値は信用しない。剛体運動の R,t が欲しいなら
     点群にして ``icp_point2point_3d`` / ``fit_rigid`` へ。
     """
-    _va = _require_3d_volume(vol0, "scene_flow_lk: vol0", min_axis=2)
-    _vb = _require_3d_volume(vol1, "scene_flow_lk: vol1", min_axis=2)
+    _va = _require_3d_volume(vol0, "scene_flow_lk: vol0", min_axis=1)
+    _vb = _require_3d_volume(vol1, "scene_flow_lk: vol1", min_axis=1)
     if _va.shape != _vb.shape:
         raise ValueError("scene_flow_lk: both volumes must share one shape "
                          "(got %r vs %r) — this operator correlates them "

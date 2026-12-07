@@ -31,6 +31,12 @@ int main(int argc, char **argv) {
         auto control_result = pipeline.run({control_input});
         if (control_result.region_runs().size() != 2u) return 2;
 
+        std::array<double, 4> borrowed_pixels{{0.0, 1.0, 1.0, 0.0}};
+        auto borrowed_result = pipeline.run({fullseye::PipelineInput(
+            "image", fullseye::Image::from_buffer(
+                borrowed_pixels.data(), 2, 2, fullseye::BufferOwnership::borrow))});
+        if (borrowed_result.region_runs().size() != 2u) return 4;
+
         fullseye::PipelineInput saved_input = [&] {
             std::array<double, 4> pixels{{0.0, 1.0, 1.0, 0.0}};
             auto image = fullseye::Image::from_buffer(

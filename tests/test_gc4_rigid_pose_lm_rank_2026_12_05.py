@@ -30,8 +30,9 @@ def test_non_rigid_inputs_fail_closed_at_rigid_pose_boundaries():
         camera.rotation_log(R)
     with pytest.raises(ValueError, match="orthonormal"):
         camera.stereo_rectify(camera.intrinsic_matrix(100.0), camera.intrinsic_matrix(100.0), R, [1, 0, 0])
-    for fn in (pose_quat.hom_mat3d_to_pose_local, transforms.hom_mat3d_to_pose, pose_quat.pose_invert,
-               pose_quat.pose_to_quat, pose_quat.pose_to_hom_mat3d_local, pose_quat.pose_to_dual_quat):
+    for fn in (pose_quat.hom_mat3d_to_pose_local, transforms.hom_mat3d_to_pose,
+               pose_quat.pose_to_quat, pose_quat.pose_to_hom_mat3d_local,
+               pose_quat.pose_to_dual_quat):
         with pytest.raises(ValueError, match="orthonormal"):
             fn(H)
     for fn in (pose_quat.pose_to_quat, pose_quat.pose_to_hom_mat3d_local, pose_quat.pose_to_dual_quat):

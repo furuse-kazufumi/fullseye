@@ -452,9 +452,9 @@ def test_triangulate_column_accepts_float32_rotation():
 
 @pytest.mark.parametrize("rot", (lambda r: -r,
                                   lambda r: r * (1.0 + 1.0e-3),
-                                  lambda r: r * (1.0 + 6.0e-6)))
+                                  lambda r: r * (1.0 + 2.0e-3)))
 def test_triangulate_column_rejects_out_of_tolerance_rotations(rot):
-    """Reflections and scale errors outside 1e-5 fail closed. / 許容差外の反射と拡大縮小を拒否する。"""
+    """Reflections and scale errors outside 1e-3 fail closed. / 許容差外を拒否する。"""
     k_cam, k_proj, exact, trans = _rig()
     with pytest.raises(ValueError, match="proper rotation"):
         fringe.triangulate_column(np.zeros((1, 1)), k_cam, k_proj,

@@ -403,9 +403,18 @@ def test_threshold_rejects_an_inverted_interval():
     assert not issubclass(fslib.FsValueError, fslib.FsTypeError)
 
 
-@pytest.mark.parametrize("relative", [-1.0, 2.0, float("nan"), float("inf")])
-def test_relative_image_values_are_finite_and_in_unit_interval(relative):
-    """Relative image values outside [0, 1] fail closed / 範囲外を両演算で拒否する。"""
+@pytest.mark.parametrize("relative", [-1.0, 2.0])
+def test_finite_relative_image_values_are_not_clipped(relative):
+    """Finite relative image values stay finite outside [0, 1] / 有限値は範囲外でも通す。"""
+    img = fslib.FImage(np.full((2, 2), 0.5), value_range=(100.0, 300.0))
+    assert img.absolute(relative) == pytest.approx(-100.0 if relative == -1.0 else 500.0)
+    threshold_img = fslib.FImage(np.array([[100.0, 300.0]]), value_range=(100.0, 300.0))
+    assert fslib.threshold(threshold_img, -1.0, 2.0).area() == 2
+
+
+@pytest.mark.parametrize("relative", [float("nan"), float("inf"), -float("inf")])
+def test_nonfinite_relative_image_values_fail_closed(relative):
+    """Non-finite relative values remain invalid / 非有限値は拒否する。"""
     img = fslib.FImage(np.full((2, 2), 0.5), value_range=(100.0, 300.0))
     with pytest.raises(fslib.FsValueError):
         img.absolute(relative)

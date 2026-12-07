@@ -131,7 +131,7 @@ fs_status_t fs_image_create(const void *pixels,
 fs_status_t fs_image_shape(const fs_image_t *img, int32_t *height, int32_t *width);
 fs_status_t fs_image_dtype(const fs_image_t *img, fs_dtype_t *out);
 fs_status_t fs_image_range(const fs_image_t *img, double *lo, double *hi);
-/* Map a 0..1 relative threshold onto this image's declared range. */
+/* Map a finite relative value onto this image's declared range. */
 fs_status_t fs_image_absolute(const fs_image_t *img, double relative, double *out);
 /* The processing domain (HALCON model); NULL region out means "full frame". */
 fs_status_t fs_image_domain(const fs_image_t *img, fs_region_t **out);
@@ -231,7 +231,7 @@ void        fs_tuple_release(fs_tuple_t *t);
 /* @fslib gauss */
 fs_status_t fs_gauss(const fs_image_t *in, double sigma, fs_image_t **out);
 
-/* @fslib threshold  -- lo/hi are RELATIVE (0..1) and resolved through the
+/* @fslib threshold  -- lo/hi are finite RELATIVE values and resolved through the
  * image's declared range, which is what makes the operator frame-independent.
  *
  * The interval is CLOSED on both ends: a pixel is selected when

@@ -252,7 +252,17 @@ def pose_invert(p):
     """
     raw = np.asarray(p, dtype=float)
     if raw.shape == (4, 4):
-        H = check_rigid_pose(raw, "pose_invert", proper=True)
+        R0 = raw[:3, :3]
+        rigid = (np.allclose(R0.T @ R0, np.eye(3), rtol=0.0, atol=1e-9)
+                 and abs(float(np.linalg.det(R0)) - 1.0) <= 1e-9
+                 and np.allclose(raw[3], [0, 0, 0, 1], rtol=0.0, atol=1e-9))
+        if not rigid:
+            # General affine inputs retain the 1.2.5 inverse fallback. / 一般 affine
+            # 行列は 1.2.5 と同じく一般逆行列へフォールバックする。
+            inv = np.linalg.inv(raw)
+            rx, ry, rz = _R_to_euler(inv[:3, :3])
+            return np.array([inv[0, 3], inv[1, 3], inv[2, 3], rx, ry, rz])
+        H = raw
         R = H[:3, :3]
     else:
         H = pose_to_hom_mat3d_local(p)

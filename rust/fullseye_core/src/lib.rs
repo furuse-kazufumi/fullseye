@@ -15,7 +15,7 @@
 //! 規約(ヘッダの R-1〜R-5):
 //!   R-1 すべての関数が fs_status_t を返し、結果は out-param で渡す。黙った代替値は返さない。
 //!   R-2 Region の記憶形式は外から見えない(runs でしか取り出せない)。
-//!   R-3 画像は自分の値域を持ち、しきい値は 0..1 の相対値としてそこへ写される。
+//!   R-3 画像は自分の値域を持ち、有限な相対値としてしきい値をそこへ写す。
 //!   R-4 境界を越えるのはスカラ・型つき配列・不透明ハンドル・状態コードだけ。
 //!   R-5 out-param のハンドルは呼び手の所有。対応する release で返す。
 
@@ -234,7 +234,7 @@ pub extern "C" fn fs_image_range(img: *const FsImage, lo: *mut c_double, hi: *mu
     FS_OK
 }
 
-/// R-3: 0..1 の相対値をこの画像の値域へ写す。
+/// R-3: 有限な相対値をこの画像の値域へ写す。
 #[no_mangle]
 pub extern "C" fn fs_image_absolute(
     img: *const FsImage,
@@ -244,7 +244,7 @@ pub extern "C" fn fs_image_absolute(
     if img.is_null() || out.is_null() {
         return FS_E_INVALID_ARG;
     }
-    if !relative.is_finite() || !(0.0 <= relative && relative <= 1.0) {
+    if !relative.is_finite() {
         return FS_E_INVALID_ARG;
     }
     unsafe {
@@ -262,7 +262,7 @@ pub extern "C" fn fs_image_release(img: *mut FsImage) {
 
 // --- 演算子 -----------------------------------------------------------------
 
-/// `@fslib threshold` —— lo/hi は **相対値(0..1)**。画像の値域を通して解決する。
+/// `@fslib threshold` —— lo/hi は有限な相対値。画像の値域を通して解決する。
 ///
 /// ★仕様で決めきれていない点(差分が出るならここ): 境界は閉区間か半開区間か。
 /// ここでは **両端を含む**(lo <= v <= hi)。ヘッダは「relative」としか書いていない。
@@ -280,10 +280,7 @@ pub extern "C" fn fs_threshold(
     if img.is_null() {
         return FS_E_INVALID_ARG;
     }
-    if !lo.is_finite() || !hi.is_finite()
-        || !(0.0 <= lo && lo <= 1.0)
-        || !(0.0 <= hi && hi <= 1.0)
-        || hi < lo {
+    if !lo.is_finite() || !hi.is_finite() || hi < lo {
         return FS_E_INVALID_ARG;
     }
     let im = unsafe { &*img };

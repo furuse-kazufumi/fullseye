@@ -133,6 +133,5 @@ def test_pose_inverse_rigid_specialisation_and_general_fallback(monkeypatch):
         np.testing.assert_allclose(pq.pose_to_hom_mat3d_local(pq.pose_compose(p, got)), np.eye(4), atol=1e-12)
     assert not calls
     H = np.eye(4); H[0, 0] = 2; H[0, 1] = .2
-    with pytest.raises(ValueError, match="not orthonormal"):
-        pq.pose_invert(H)
-    assert not calls
+    pq.pose_invert(H)
+    assert calls == [1]

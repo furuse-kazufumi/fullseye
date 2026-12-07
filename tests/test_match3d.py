@@ -61,7 +61,6 @@ def test_voxel_to_mips_rejects_ambiguous_dimensions_and_keeps_rgb_channels():
     """MIP input shapes fail closed / 曖昧な次元を拒否し RGB はチャンネル別に投影する。"""
     invalid = (
         np.zeros((2, 3, 4, 5)),
-        np.zeros((2, 3, 4, 1)),
         np.zeros((1, 2, 3, 4)),
         np.zeros((2, 3, 4, 3, 1)),
         np.zeros((2, 3)),
@@ -73,6 +72,9 @@ def test_voxel_to_mips_rejects_ambiguous_dimensions_and_keeps_rgb_channels():
 
     single = X.voxel_to_mips(np.zeros((1, 3, 4)))
     assert [item.shape for item in single] == [(3, 4), (1, 4), (1, 3)]
+
+    singleton_channel = X.voxel_to_mips(np.zeros((2, 3, 4, 1)))
+    assert [item.shape for item in singleton_channel] == [(3, 4, 1), (2, 4, 1), (2, 3, 1)]
 
     rgb = np.arange(2 * 3 * 4 * 3, dtype=np.float64).reshape(2, 3, 4, 3)
     got = X.voxel_to_mips(rgb)
@@ -857,18 +859,23 @@ def test_refinement_volume_shape_errors_name_argument(fn):
         fn(scene, template[:, :, 0], [1, 1, 1], iters=1)
     assert f"{fn.__name__}: template" in str(exc.value)
 
-    with pytest.raises(ValueError, match=r": volume axes must be at least 2 samples") as exc:
-        fn(np.ones((1, 8, 8), dtype=np.float32), template, [0, 1, 1], iters=1)
-    assert f"{fn.__name__}: scene" in str(exc.value)
+    singleton_scene = np.random.default_rng(1207).normal(size=(1, 8, 8)).astype(np.float32)
+    singleton_template = singleton_scene[:, 1:3, 1:3].copy()
+    if fn is X.refine_lm:
+        with pytest.raises(ValueError, match=r": volume axes must be at least 2 samples") as exc:
+            fn(singleton_scene, singleton_template, [0, 1, 1], iters=1)
+        assert f"{fn.__name__}: scene" in str(exc.value)
+    else:
+        got = fn(singleton_scene, singleton_template, [0, 1, 1], iters=1)
+        assert got.shape == (3,) and np.isfinite(got).all()
 
     with pytest.raises(ValueError, match=r": template is empty") as exc:
         fn(scene, np.zeros((0, 2, 2), dtype=np.float32), [1, 1, 1], iters=1)
     assert f"{fn.__name__}: template" in str(exc.value)
 
 
-@skip
-def test_3d_volume_singletons_and_pyramid_levels_fail_closed():
-    """3-D operators reject singleton grid axes and impossible pyramid depths."""
+def test_3d_volume_singletons_and_pyramid_levels():
+    """LK/scene-flow/peak accept singleton axes; LM keeps its 2-sample contract."""
     rng = np.random.default_rng(1205)
     for shape, template_shape, init_pos in (
         ((1, 8, 8), (1, 4, 4), (0, 2, 2)),
@@ -877,13 +884,14 @@ def test_3d_volume_singletons_and_pyramid_levels_fail_closed():
     ):
         scene = rng.normal(size=shape).astype(np.float32)
         template = rng.normal(size=template_shape).astype(np.float32)
-        for fn in (X.refine_translation_lk, X.refine_lm):
-            with pytest.raises(ValueError, match="at least 2 samples"):
-                fn(scene, template, init_pos, iters=1)
+        got = X.refine_translation_lk(scene, template, init_pos, iters=1)
+        assert got.shape == (3,) and np.isfinite(got).all()
         with pytest.raises(ValueError, match="at least 2 samples"):
-            X.refine_peak_newton(scene, init_pos, max_iter=1)
-        with pytest.raises(ValueError, match="at least 2 samples"):
-            X.scene_flow_lk(scene, scene, levels=1, iters=1)
+            X.refine_lm(scene, template, init_pos, iters=1)
+        peak = X.refine_peak_newton(scene, init_pos, max_iter=1)
+        assert peak.shape == (4,) and np.isfinite(peak).all()
+        flow = X.scene_flow_lk(scene, scene, levels=1, iters=1)
+        assert flow.shape == (3,) + shape and np.isfinite(flow).all()
 
     volume = rng.normal(size=(2, 8, 8)).astype(np.float32)
     with pytest.raises(ValueError, match="at most 2 levels"):

@@ -54,13 +54,13 @@ def _prepare_pair(left, right, op):
 
 
 def _validate_block(block):
-    """Require a positive odd integer matching window. / 窓幅は正の奇数整数に限る。"""
+    """Require a positive integer matching window. / 窓幅は正の整数に限る。"""
     try:
         block = integral_value(block, "block")
     except ValueError:
-        raise ValueError("block must be a positive odd integer (got %r)" % (block,))
-    if block < 1 or block % 2 == 0:
-        raise ValueError("block must be a positive odd integer (got %r)" % (block,))
+        raise ValueError("block must be a positive integer (got %r)" % (block,))
+    if block < 1:
+        raise ValueError("block must be a positive integer (got %r)" % (block,))
     return block
 
 
@@ -72,6 +72,10 @@ def _cost_volume(L: np.ndarray, R: np.ndarray, max_disp: int, block: int,
     over — sharing it lets the sub-pixel refiner read the cost curvature."""
     H, W = L.shape
     k = _validate_block(block)
+    if k > min(H, W):
+        raise ValueError(
+            "block must not exceed the image dimensions (got %r for shape %r)"
+            % (k, (H, W)))
 
     def box(a):
         return ndimage.uniform_filter(a, k, mode="nearest")
@@ -104,7 +108,7 @@ def disparity_map(left, right, max_disp: int = 16, block: int = 7,
     ----------
     left, right : (H, W) float arrays in [0, 1], rectified, same shape.
     max_disp    : largest disparity searched (0..max_disp inclusive).
-    block       : matching window side (odd).
+    block       : matching window side (any positive integer no larger than the image).
     method      : 'sad' (default), 'ssd', or 'ncc' (zero-mean normalized).
     reference   : 'left' (default) indexes the map by left-image columns; 'right'
                   indexes it by right-image columns (the map needed for a

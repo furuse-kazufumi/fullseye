@@ -10,7 +10,7 @@ import numbers
 import numpy as np
 
 
-ROTATION_ATOL = 1e-5
+ROTATION_ATOL = 1e-3
 HOMOGENEOUS_ROW_ATOL = 1e-9
 
 

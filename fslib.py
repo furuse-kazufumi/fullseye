@@ -168,8 +168,8 @@ class FImage:
         return cls(np.asarray(a, dtype=np.float32), value_range=(0.0, 1.0))
 
     def absolute(self, relative: float) -> float:
-        """Map a 0..1 relative threshold onto this image's declared range."""
-        relative = _validate_relative(relative, "relative")
+        """Map a finite relative value onto this image's declared range. / 有限値を画像範囲へ写像する。"""
+        relative = _validate_finite_relative(relative, "relative")
         lo, hi = self.value_range
         return lo + relative * (hi - lo)
 
@@ -746,8 +746,8 @@ def gauss(img: FImage, sigma: float) -> FImage:
 
 def threshold(img: FImage, lo: float, hi: float) -> Region:
     _require(img, FImage, "threshold")
-    lo = _validate_relative(lo, "lo")
-    hi = _validate_relative(hi, "hi")
+    lo = _validate_finite_relative(lo, "lo")
+    hi = _validate_finite_relative(hi, "hi")
     # ★契約 R-1(fullseye_abi.h): 失敗した演算子は「何も見つからなかった」演算子と
     #   区別できなければならない。逆さの区間は呼び手の間違いであって、「空を寄こせ」
     #   という正当な指定ではない —— 黙って空の Region を返すと、しきい値の計算を
@@ -761,15 +761,15 @@ def threshold(img: FImage, lo: float, hi: float) -> Region:
     return _dispatch("threshold", img, lo, hi)
 
 
-def _validate_relative(value: float, name: str) -> float:
+def _validate_finite_relative(value: float, name: str) -> float:
     """Validate a shared relative image value / absolute・threshold 共通の値域検査。"""
     try:
         value = float(value)
     except (TypeError, ValueError, OverflowError) as exc:
-        raise FsValueError("%s must be a finite number in [0, 1], got %r" %
+        raise FsValueError("%s must be a finite number, got %r" %
                            (name, value)) from exc
-    if not math.isfinite(value) or not 0.0 <= value <= 1.0:
-        raise FsValueError("%s must be finite and in [0, 1], got %r" % (name, value))
+    if not math.isfinite(value):
+        raise FsValueError("%s must be finite, got %r" % (name, value))
     return value
 
 
