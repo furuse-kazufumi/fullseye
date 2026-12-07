@@ -283,6 +283,35 @@ def test_shared_output_writer_preserves_mode_and_symlink(tmp_path):
     assert link.is_symlink() and real.read_text(encoding="utf-8") == "new"
 
 
+def test_shared_output_writer_does_not_change_umask_during_write(tmp_path, monkeypatch):
+    calls = []
+
+    def forbidden_umask(value):
+        calls.append(value)
+        raise AssertionError("write_output must not call os.umask")
+
+    monkeypatch.setattr(defs_io.os, "umask", forbidden_umask)
+    defs_io.write_output(tmp_path / "new.txt", lambda destination: Path(destination).write_text("new", encoding="utf-8"))
+    assert not calls
+
+
+def test_shared_output_writer_uses_umask_for_new_files_and_keeps_existing_mode(tmp_path):
+    if os.name == "nt":
+        pytest.skip("POSIX mode semantics are not portable to Windows")
+    new_path = tmp_path / "new.txt"
+    old_path = tmp_path / "old.txt"
+    old_path.write_text("old", encoding="utf-8")
+    old_path.chmod(0o751)
+    previous = os.umask(0o027)
+    try:
+        defs_io.write_output(new_path, lambda destination: Path(destination).write_text("new", encoding="utf-8"))
+        defs_io.write_output(old_path, lambda destination: Path(destination).write_text("updated", encoding="utf-8"))
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE(new_path.stat().st_mode) == 0o640
+    assert stat.S_IMODE(old_path.stat().st_mode) == 0o751
+
+
 def test_report_outputs_and_nan_report_failure_are_atomic(tmp_path):
     path = tmp_path / "result.json"
     path.write_bytes(b"ORIGINAL")

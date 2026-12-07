@@ -62,7 +62,8 @@ NEEDS_PYTHON = {"": "Python 無しでは動きません", "en": "does not run wi
                 "tw": "沒有 Python 無法執行", "ko": "Python 없이는 동작하지 않습니다", "de": "ohne Python läuft es nicht"}
 #: 実測の版と日付(2026-11-30 の報告の値)。トップページの表と docs/C_API.md の両方に、この値で在る。
 FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.5", "old_release": "1.2.0", "bad_cmake": "3.31"}
+         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.5", "fix_release": "1.2.1",
+         "old_release": "1.2.0", "bad_cmake": "3.31"}
 #: 確かめていない環境と、確かめていない事を勧める言い回し。トップページの節には 1 つも書かない(一覧は C_API.md に在る)。
 NOT_ON_THE_TOP_PAGE = ("MSYS2", "MSVCRT", "ARM64", "Visual Studio 2019", "3.12", "3.21", "clang", "macOS", "--doctor",
                        "thread", "スレッド", "純 C", "pure C", "32 bit", "32-bit", "Win32")
@@ -108,8 +109,8 @@ VERSIONS_IN_THE_GUIDE = {"3.11", "3.11.9", "19.38.33145", "17.14", "14.38", "19.
                          "4.4.1", "1.2.0", "1.2.1", "0.3", "2.13.6", "2.4.6", "3.31.6", "3.31", "4.0", "3.12", "1.8"}
 
 
-REVIEWED = {"": "0aa00f1f2ea097d5", "en": "a1ed0c8ab8d7f7ce", "zh": "ff67cf4ce7a3f0a3", "tw": "b05e011f6d9fba7c",
-            "ko": "91996800561bbc70", "de": "cbfe1272ae67e4c1"}  # 1.2.5: 版の数字 1.2.4→1.2.5 だけを読んで確かめた
+REVIEWED = {"": "393a21e802373177", "en": "e7a040f4351c1183", "zh": "ec341c9f5f7dfcf4", "tw": "fee73633a106fbc7",
+            "ko": "9f984262defee12a", "de": "bc5382a71fe12cfb"}  # 1.2.1 fix wording reviewed again
 VERSIONS_IN_THE_GUIDE.add("1.2.3")
 VERSIONS_IN_THE_GUIDE.add("1.2.5")
 FIX_RELEASE = "1.2.3"
@@ -357,8 +358,8 @@ def test_the_compiler_table_names_versions_and_how_each_was_checked(lang):
     # 表の後ろに、実測の条件と、1.2.1 からは同梱の CMake でもよいこと・1.2.0 を Windows で使うときの CMake の注意
     after = _prose(block).split("\n|")[-1].split("\n", 1)[1]
     cond = after.strip().split("\n\n", 1)[0]
-    assert cond.index(FACTS["release"]) < cond.index(FACTS["old_release"]) < cond.index("**CMake 4"), cond
-    for key in ("python", "pybind11", "cmake", "release", "old_release", "bad_cmake"):
+    assert cond.index(FACTS["fix_release"]) < cond.index(FACTS["old_release"]) < cond.index("**CMake 4"), cond
+    for key in ("python", "pybind11", "cmake", "fix_release", "old_release", "bad_cmake"):
         assert FACTS[key] in cond, "%s: 条件の文に %s(%s)が無い" % (_name(lang), key, FACTS[key])
     assert "**CMake 4" in cond and "Visual Studio 2022" in cond and "(C_API.md#compilers)" in cond, cond
 
@@ -408,7 +409,7 @@ def test_the_release_the_pages_call_current_is_still_the_one_in_pyproject():
         "docs/C_API.md の「CMake の版」「venv に入れたとき」の文を、新しい版での事実に読み直してから、"
         "この試験の FACTS['release'] を合わせること" % version)
     guide = (DOCS / "C_API.md").read_text(encoding="utf-8")
-    assert "**%s からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。**" % FACTS["release"] in guide
+    assert "**%s からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。**" % FACTS["fix_release"] in guide
     assert "**%s は、Windows では CMake 4 系で使う。**" % FACTS["old_release"] in guide
     # 直しが最初に公開された版は 1.2.3(1.2.2 は未公開)。版を上げても「入った版」は変わらないので、release とは別に持つ。
     assert "直しは %s に入った" % FIX_RELEASE in guide
@@ -533,7 +534,7 @@ def test_the_github_cover_names_the_checked_compilers_with_versions():
                  "measured on one PC on " + FACTS["date"], "CMake " + FACTS["cmake"],
                  "GCC on Linux by CI on every push and pull request",
                  "from %s the CMake bundled with Visual Studio 2022 configures too; with %s on Windows use CMake 4.x" % (
-                     FACTS["release"], FACTS["old_release"]),
+                     FACTS["fix_release"], FACTS["old_release"]),
                  "(https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md#compilers)",
                  "(https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md)"):
         assert word in row, "README.md の C / C++ の行に %r が無い" % word
