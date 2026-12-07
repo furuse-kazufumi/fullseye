@@ -40,6 +40,21 @@ HEIGHTMAP_DEPTH_STEP_BATCH = 64          # [step] 一回の march 作業配列�
 HEIGHTMAP_DEPTH_RAY_BATCH = 16_384       # [ray] 一回の光線束の上限 / bound each ray bundle
 
 
+def _check_limit(value, name, op):
+    if value is None:
+        return None
+    try:
+        n = int(value)
+        negative = value < 0
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value)) from None
+    if negative or n < 0:
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value)) from None
+    return n
+
+
 def _grad2(a, cell):
     """(dz/dy, dz/dx) that tolerates a length-1 axis (np.gradient raises there).
 
@@ -427,7 +442,8 @@ def foothold_candidates(grid, cell: float = 0.05, window: int = 3,
     given. The actionable output a foot-placement planner consumes."""
     cell = require_positive_finite(cell, "cell", "foothold_candidates")
     window = require_int_param(window, "window", "foothold_candidates", minimum=1)
-    max_n = require_int_param(max_n, "max_n", "foothold_candidates", minimum=1)
+    if max_n is not None:
+        max_n = require_int_param(max_n, "max_n", "foothold_candidates", minimum=1)
     min_score = require_finite(min_score, "foothold_candidates: min_score")
     min_dist = require_positive_finite(min_dist, "min_dist", "foothold_candidates", allow_zero=True)
     g = np.asarray(grid, np.float64)
@@ -445,9 +461,9 @@ def foothold_candidates(grid, cell: float = 0.05, window: int = 3,
     for y, x, v in zip(ys, xs, vals):
         if any((y - cy) ** 2 + (x - cx) ** 2 < min_cells ** 2 for cy, cx, _ in chosen):
             continue
-        chosen.append((y, x, v))
-        if len(chosen) >= max_n:
+        if max_n is not None and len(chosen) >= max_n:
             break
+        chosen.append((y, x, v))
     out = []
     for y, x, v in chosen:
         rec = {"cell": (int(y), int(x)), "score": float(v)}
