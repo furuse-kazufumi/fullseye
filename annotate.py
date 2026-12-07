@@ -1683,8 +1683,9 @@ def overlay_mask(img, mask, color="wrong", alpha=0.45, outline=0,
         edge = b ^ ndimage.binary_erosion(b)
         oc = _channel_color(a, color if outline_color is None else outline_color, scheme)
         out = _blend(out, edge.astype(np.float64), oc, 1.0)
-        if outline > 1:
-            out = _blend(out, ndimage.binary_dilation(edge, iterations=int(outline) - 1
+        it = int(outline) - 1
+        if it >= 1:
+            out = _blend(out, ndimage.binary_dilation(edge, iterations=it
                                                       ).astype(np.float64), oc, 1.0)
     return out
 

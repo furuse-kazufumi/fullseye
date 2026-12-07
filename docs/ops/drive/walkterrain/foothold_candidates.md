@@ -21,6 +21,10 @@ version: 1.2.5  # fullseye lib version this note was generated for
 
 Pick discrete safe stepping targets from the terrain.
 
+window must be an integer at least 1; zero has no terrain-filter meaning.
+
+window must be an integer at least 1; zero has no terrain-filter meaning.
+
 Scores every cell with :func:`foothold_score`, keeps local maxima above
 *min_score*, and greedily suppresses candidates within *min_dist* (world units)
 of a better one — turning the continuous flatness field into a short list of

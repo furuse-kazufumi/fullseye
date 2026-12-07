@@ -210,7 +210,9 @@ def inpainting_ced(image, region, iterations=300, sigma=1.0):
 def inpainting_mcf(image, region, iterations=300, dt=0.1):
     """平均曲率流(Mean Curvature Flow)インペイント(inpainting_mcf)。
     穴を調和充填で初期化してから曲率流で等値線を滑らかにする(数値安定化)。"""
-    im = _img(image).copy(); m = np.asarray(region, bool)
+    im = _img(image).copy(); m = np.broadcast_to(np.asarray(region, bool), im.shape)
+    if not m.any():
+        return im
     # 調和(Laplace)事前充填で sharp 初期不連続を除去
     for _ in range(400):
         avg = 0.25 * (np.roll(im, 1, 0) + np.roll(im, -1, 0)

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from backend_safe import require_int_param
+
 
 def _img(a):
     return np.asarray(a, dtype=np.float64)
@@ -54,6 +56,8 @@ def apply_bead_inspection_model(model, image, thresh=0.3):
 def create_texture_inspection_model(reference_images, patch=8):
     """[部分対応] 正常画像の局所平均と局所分散の 2 特徴の平均と共分散(create_texture_inspection_model)。
 
+    patch must be an integer at least 1; zero has no texture-window meaning.
+
     する: ``patch`` の窓で局所平均・局所分散を取り、その 2 次元の分布(平均・共分散)を返す。
     しない: 多尺度のテクスチャ特徴と学習の段(HALCON の texture inspection model)。近い厚い道具は
     ``anomaly_patch`` の patchbank / patchdist と ``varmodel``。HALCON 対応の数え方では「部分対応」で、
@@ -62,6 +66,7 @@ def create_texture_inspection_model(reference_images, patch=8):
     [Partial HALCON analogue] Two local features (mean, variance); no multi-scale texture model.
     """
     from scipy.ndimage import uniform_filter
+    patch = require_int_param(patch, "patch", "create_texture_inspection_model", minimum=1)
     feats = []
     for im in reference_images:
         g = _img(im)

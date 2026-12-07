@@ -22,6 +22,10 @@ version: 1.2.5  # fullseye lib version this note was generated for
 Per-cell surface roughness = local height standard deviation over a
 ``window`` neighbourhood. High on rubble / vegetation, ~0 on smooth ground.
 
+window must be an integer at least 1; zero has no terrain-filter meaning.
+
+window must be an integer at least 1; zero has no terrain-filter meaning.
+
 ★``dem_roughness``(Riley 1999 の TRI = 8 近傍との差の二乗平均平方根、近傍 1 セル固定)
 とは**別の量**なので別の op として残す: こちらは窓の中の標準偏差(中心を含む、窓の幅が
 つまみ)。傾き a の平面では ``a·cell·√(2/3)`` と TRI の ``a·cell·√(3/4)`` で、乱れた地形
