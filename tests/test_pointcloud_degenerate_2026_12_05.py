@@ -145,11 +145,10 @@ def test_geometry_unit_vectors_preserve_positive_tiny_scale(scale):
     assert np.linalg.norm(normal) == pytest.approx(1.0)
 
 
-def test_phase_3d_requires_three_dimensions_and_returns_three_shift_values():
-    """The public phase matcher is 3-D only. / 公開位相相関は3-Dだけを受け付ける。"""
+def test_phase_3d_returns_one_shift_per_axis_for_2d_and_3d():
+    """1.2.5 は 2-D も受けて 2 つのずれを返した(1.2.6 の独立レビュー: 断ると退行)。3-D は 3 つ。"""
     two_d = np.zeros((4, 5), dtype=np.float32)
-    with pytest.raises(ValueError, match="3-D"):
-        match3d.match_phase_3d(two_d, two_d.copy(), window=None, whitening=0.0)
+    assert len(match3d.match_phase_3d(two_d, two_d.copy(), window=None, whitening=0.0)) == 2
 
     volume = np.zeros((4, 5, 6), dtype=np.float32)
     result = match3d.match_phase_3d(volume, volume.copy(), window=None, whitening=0.0)

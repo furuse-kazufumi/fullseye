@@ -17,20 +17,18 @@ import numpy as np
 import pytest
 
 import ops
-import accel
 import accel_match as M
 import accel_bridge as B
 
 HAS = M._HAS_TORCH
 
 
-def test_restored_illuminate_name_uses_cpu_fallback(monkeypatch):
-    """A restored key is callable through the CPU fallback / 復元した名前を CPU fallback で呼べる。"""
-    monkeypatch.setattr(accel, "_b_falls_back", lambda name, a, b: True)
-    image = np.arange(64, dtype=np.float64).reshape(8, 8) / 63.0
-    out = accel.run_batch("illuminate", [image], device="cpu")
-    assert len(out) == 1 and out[0].shape == image.shape
-    assert np.isfinite(out[0]).all()
+def test_run_batch_names_a_retired_gpu_op_with_a_reason():
+    """1.2.6 で GPU の表から外した op を直接呼ぶと、素の KeyError でなく理由つきの例外になる。"""
+    import accel
+    assert "illuminate" not in accel.ACCEL
+    with pytest.raises(KeyError, match="no GPU kernel"):
+        accel.run_batch("illuminate", [np.zeros((4, 4))], device="cpu")
 skip = pytest.mark.skipif(not HAS, reason="torch 不在")
 
 

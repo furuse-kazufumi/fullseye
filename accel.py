@@ -1186,9 +1186,6 @@ ACCEL = {
     "highpass_image": (_highpass, "highpass", "highpass_image"),
     # wave 5(先行): grad_dir(atan2 of sobel)
     "gradient_direction": (_grad_dir, "grad_dir", "grad_dir"),
-    # wave 4: histogram equalization and large-sigma unsharp.
-    "equalize_image": (_equalize, "equalize", "equalize_histo"),
-    "illuminate": (_illuminate, "illuminate", "illuminate"),
     # wave: 領域(2値)モルフォロジ(conv2d カウント + 閾値、ndimage.binary_* と bit 一致)。
     #   binarize/count champion 用。REGION sort だが実体は 2D 二値配列なので gpu 常駐区間に載る。
     "reg_dilate": (_reg_dilate, "reg_dilate", "dilation_circle"),
@@ -1203,17 +1200,14 @@ ACCEL = {
     # cv_sharpen(3x3 conv、cv2.filter2D 既定 border=reflect と一致)。denoise champion 末尾
     "cv_sharpen": (_cv_sharpen, "cv_sharpen", "emphasize"),
     # projective_trans_region(透視ワープ、grid_sample 近似)。bit 一致でなく指標保存で採否判定
-    "projective_trans_region": (_projective_region, "projective_trans_region", "projective_trans_region"),
     # simulate_defocus = uniform_filter(_k(a)) = box mean。_mean 流用(interior faithful)。denoise champion
     "simulate_defocus": (_mean, "simulate_defocus", "simulate_defocus"),
     # sk_tv = Chambolle TV(計算重・GPU 向き)。skimage を忠実に写す。bit でなく指標保存で採否
     "sk_tv": (_sk_tv, "sk_tv", ""),
     # Batch 2(2026-08-31): image→region 関門。otsu で GPU 区間の分断が消える
     "otsu": (_otsu, "otsu", "binary_threshold"),
-    "dyn_threshold": (_dyn_threshold, "dyn_threshold", "dyn_threshold"),
     "canny": (_canny, "canny", "edges_image"),
     # ★2026-10-02: HALCON 名は ``local_max``(画素精度のマスク)。以前は ``local_max_sub_pix`` と書いていた。
-    "local_max": (_local_max, "local_max", "local_max"),
     "adaptive_gauss_thresh": (_adaptive_gauss, "adaptive_gauss_thresh", "local_threshold"),
     # Batch 3: 二値 reconstruction(fill_up は fill_holes と同一 core 実装の twin)
     "fill_holes": (_fill_holes_bin, "fill_holes", "fill_up"),
@@ -1225,7 +1219,6 @@ ACCEL = {
     "anisotropic_diffusion": (_aniso_diffusion, "anisotropic_diffusion", "anisotropic_diffusion"),
     "bandpass_image": (_bandpass, "bandpass_image", "bandpass_image"),
     "binomial_filter": (_binomial, "binomial_filter", "binomial_filter"),
-    "dc_local_contrast_norm": (_local_contrast_norm, "dc_local_contrast_norm", ""),
     "cos_image": (_cos_image, "cos_image", "cos_image"),
     "companding_mu_law": (_companding_mu_law, "companding_mu_law", ""),
     # rolling ball(非平坦な収縮、窓の画素数だけずらして最小)。「FA — scratch」の途中の CPU の段だった
@@ -1284,16 +1277,12 @@ _TWIN_ALIASES = (
     ("median_separate", _median, "median_separate"),
     ("median_weighted", _median, "median_weighted"),
     ("prewitt_amp", _prewitt, "prewitt_amp"),
-    ("projective_trans_image", _projective_warp, "projective_trans_image"),
-    ("projective_trans_image_size", _projective_warp, "projective_trans_image_size"),
     ("rank_image", _percentile, "rank_image"),
     ("rank_rect", _percentile, "rank_rect"),
     ("roberts", _roberts, "roberts"),
     ("scale_image", _scale, "scale_image"),
     ("sobel_amp", _sobel, "sobel_amp"),
     ("sobel_dir", _grad_dir, "sobel_dir"),
-    ("local_threshold", _adaptive_gauss, "local_threshold"),
-    ("nonmax_suppression_amp", _local_max, "nonmax_suppression_amp"),
     # region sort(core は _bin(v)=v>0.5 で開始するので、灰色入力とも一致する)
     ("dilation_rectangle1", _regize(_dilate_rect), "dilation_rectangle1"),
     ("dilation_seq", _reg_dilate, "dilation_seq"),
@@ -1338,9 +1327,9 @@ FILL3_KERNELS = {
 }
 #: 実寸 2048² x50 で >= 5.0x かつ parity < 5e-3(docs/perf/gpu_fill3_2026-11-02.md)
 FILL3_ADOPTED = (
-    "tan_image", "f2_lut_trans", "median_rect", "it_crop_part", "it_crop_rectangle1", "texture_laws",
+    "tan_image", "f2_lut_trans", "median_rect", "it_crop_rectangle1", "texture_laws",
     "derivate_gauss", "affine_trans_image", "affine_warp", "affine_trans_image_size",
-    "rotate_image", "rotate_img", "zoom_image_factor", "principal_comp",
+    "rotate_image", "rotate_img", "zoom_image_factor",
 )
 ACCEL.update({(n if n not in ACCEL else n + "@twin"): (FILL3_KERNELS[n][0], n, FILL3_KERNELS[n][1])
               for n in FILL3_ADOPTED})
@@ -1448,6 +1437,12 @@ def run_batch(name, imgs, a=0.5, b=0.4, device="cpu"):
     :data:`REDUCERS`(領域 -> 特徴・ベクトル)は 1 枚ごとの ``np.float64`` / 1-D 配列のリスト(0..1 に切らない)。
     ``b`` が kernel の実装していない選択肢を選ぶとき(:func:`_b_falls_back`)は core で答える。
     """
+    if name not in ACCEL:
+        # 1.2.6: GPU と CPU が一致しない op(illuminate・equalize_image など)は GPU の表から外した。
+        # 公開の経路(fullseye.apply・api)は CPU の正本へ戻る。ここを直接呼んだ時は理由の分かる例外にする。
+        raise KeyError("accel.run_batch: %r has no GPU kernel (removed in 1.2.6 because it does not match the "
+                       "CPU result); call it through fullseye.apply / the op registry, which runs the CPU version"
+                       % (name,))
     fn = ACCEL[name][0]
     if ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:
         return _core_batch(name, imgs, a, b)

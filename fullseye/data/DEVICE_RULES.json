@@ -159,7 +159,7 @@
    "min_pixels": 66049
   },
   "equalize": {
-   "family": "iterative",
+   "family": "other",
    "min_pixels": 16641
   },
   "erosion_circle": {
@@ -512,9 +512,9 @@
   }
  },
  "pipeline": {
-  "adopted": false,
+  "adopted": true,
   "measured_points": 87,
-  "points_on_cpu": 0,
+  "points_on_cpu": 2,
   "rule": "min_stage",
   "violations": []
  },

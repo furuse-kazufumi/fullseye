@@ -184,12 +184,20 @@ def test_stereo_accepts_integer_valued_float_block(fn):
         assert np.array_equal(got, reference)
 
 
-@pytest.mark.parametrize("bad", [4, 4.0, 7.5, 0, -1, True, np.bool_(True),
+@pytest.mark.parametrize("bad", [7.5, 0, -1, True, np.bool_(True),
                                   np.nan, np.inf, "7"])
 def test_stereo_rejects_ambiguous_block_values(bad):
     image = np.random.default_rng(1207).random((12, 16))
-    with pytest.raises(ValueError, match="positive odd integer"):
+    with pytest.raises(ValueError, match="positive integer"):
         stereo.disparity_map(image, image, max_disp=4, block=bad)
+
+
+@pytest.mark.parametrize("even", [4, 4.0, 8])
+def test_stereo_keeps_accepting_even_blocks_like_1_2_5(even):
+    """1.2.6 の独立レビュー: 偶数の block は 1.2.5 で動いていた(断ると退行)。"""
+    image = np.random.default_rng(1207).random((12, 16))
+    got = stereo.disparity_map(image, image, max_disp=4, block=even)
+    assert got.shape == image.shape and np.isfinite(got).all()
 
 
 def test_float_geometry_selectors_match_integer_selectors():
