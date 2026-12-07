@@ -1809,10 +1809,17 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                 targets = list(dict.fromkeys(row["in_sort"] for row in alternatives
                                              if row.get("in_sort") not in (None, "any", in_sort)))
                 for target in targets:
-                    route = plan(in_sort, target, constraints={"k": 1, "max_depth": 4,
+                    route = plan(in_sort, target, constraints={"k": 3, "max_depth": 4,
                                                                "max_expansions": 2000})
                     if route["ok"]:
-                        stages = route["plans"][0]["dag"]["stages"]
+                        plans = route["plans"]
+                        # Prefer the explicit RGB-to-gray converter for this
+                        # colour conversion; generic channel access is a less
+                        # informative rescue path. / 色変換では明示的な RGB→gray を優先し、
+                        # 汎用チャンネル取得より利用者に伝わる経路を返す。
+                        preferred = next((candidate for candidate in plans
+                                          if "rgb1_to_gray" in candidate.get("ops", ())), None)
+                        stages = (preferred or plans[0])["dag"]["stages"]
                         conversion_paths.append({"from": in_sort, "to": target,
                                                  "ops": [stage["op"] for stage in stages]})
                     if len(conversion_paths) == 2:

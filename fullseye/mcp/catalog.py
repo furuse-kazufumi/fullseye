@@ -222,6 +222,10 @@ class Entry:
                     tier: str | None = None, halcon: str | None = None,
                     dim: str | None = None, note_ref: str | None = None,
                     note_path: str | None = None) -> Variant:
+        # Keep catalog rows on the same canonical sort boundary as search/cards.
+        # 検索・カードと同じ正規化済み sort 境界にそろえる。
+        from fullseye.opsearch import normalize_sort
+        in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
         key = (in_sort, out_sort)
         v = next((candidate for candidate in self.variants if candidate.key() == key), None)
         if v is None:
@@ -240,8 +244,12 @@ class Entry:
         v.dim = v.dim or dim
         if note_ref and note_ref not in v.note_refs:
             v.note_refs.append(note_ref)
+            if note_ref not in self.note_refs:
+                self.note_refs.append(note_ref)
         if note_path and note_path not in v.note_paths:
             v.note_paths.append(note_path)
+            if note_path not in self.note_paths:
+                self.note_paths.append(note_path)
         return v
 
     def quality(self) -> int:
@@ -383,14 +391,21 @@ class Catalog:
                 #   残る 460 件は `import fullseye` で呼べる実関数 —— 表の目的が違うので設計のまま。
                 obj = getattr(fullseye, n, None)
                 if callable(obj) and not inspect.isclass(obj) and not inspect.ismodule(obj):
-                    ent(n).sources.add("facade")
+                    e = ent(n)
+                    e.sources.add("facade")
+                    for v in e.variants:
+                        v.sources.add("facade")
             led = getattr(fullseye, "ledger", None)
             if led is not None:
                 for n in dir(led):
                     if not n.startswith("_"):
-                        ent(n).sources.add("ledger")
+                        e = ent(n)
+                        e.sources.add("ledger")
+                        for v in e.variants:
+                            v.sources.add("ledger")
 
-        sorts = sorted(set(idx.get("sorts") or []) |
+        from fullseye.opsearch import normalize_sort
+        sorts = sorted({normalize_sort(sort) for sort in (idx.get("sorts") or [])} |
                        {e.in_sort for e in entries.values() if e.in_sort} |
                        {e.out_sort for e in entries.values() if e.out_sort})
         return cls(entries, sorts, index_source=index_source, notes_source=notes_source)
@@ -404,6 +419,8 @@ class Catalog:
         返り値には**層別の内訳**(``by_sources``)を付ける —— 「該当 5 件」だけでは
         その 5 件が実行できる op なのかノートだけなのか分からない。
         """
+        from fullseye.opsearch import normalize_sort
+        in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
         q = (query or "").strip().lower()
         toks = [t for t in re.split(r"[\s,]+", q) if t]
         hits = []
@@ -472,6 +489,8 @@ class Catalog:
     def help(self, name: str, *, in_sort: str | None = None,
              out_sort: str | None = None) -> dict:
         """知識層のノートと図を引く。曖昧な型は版一覧を返す。"""
+        from fullseye.opsearch import normalize_sort
+        in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
         e = self.entries.get(name)
         if e is None:
             return {"found": False, "name": name,
@@ -484,6 +503,10 @@ class Catalog:
         selected = [v for v in variants
                     if (in_sort is None or v.in_sort == in_sort)
                     and (out_sort is None or v.out_sort == out_sort)]
+        if in_sort is None and out_sort is None and len(selected) > 1:
+            noted = [v for v in selected if v.note_paths]
+            if len(noted) == 1:
+                selected = noted
         if len(selected) != 1:
             return {"found": False, "name": name,
                     "reason": ("型を指定しないと版を選べない" if len(selected) > 1
@@ -492,17 +515,20 @@ class Catalog:
         variant = selected[0]
         out: dict = {"found": True, **variant.row(name, e.sources)}
         body, fmt, src = None, None, None
-        if variant.note_paths:
-            p = variant.note_paths[0]
+        # Entry.note_paths is also the compatibility switch for HTML fallback.
+        # Entry.note_paths は HTML フォールバックを試す互換スイッチでもある。
+        note_paths = variant.note_paths if e.note_paths else []
+        if note_paths:
+            p = note_paths[0]
             with open(p, encoding="utf-8") as f:
                 text = f.read()
             fm = _frontmatter(text)
             body = _FM_RE.sub("", text, count=1)
             fmt, src = "markdown", os.path.relpath(p, ROOT).replace(os.sep, "/")
             out["frontmatter"] = fm
-            if len(variant.note_paths) > 1:
+            if len(note_paths) > 1:
                 out["other_notes"] = [os.path.relpath(x, ROOT).replace(os.sep, "/")
-                                      for x in variant.note_paths[1:]]
+                                      for x in note_paths[1:]]
         else:
             # wheel: ノート本文は同梱されない。同梱の Studio help HTML(2-D は直下、
             # 台帳族は op_help/<dim>/)に落ち、**落ちたことと本文の在り処**を書く。
