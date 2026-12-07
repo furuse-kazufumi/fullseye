@@ -210,7 +210,14 @@ def op_contexts() -> dict:
 
 
 def build_search() -> dict:
-    """``fullseye.opsearch`` の索引。要約は opdocs と同じ切り方(``summary_and_rest``)、訳は指紋が合うものだけ。"""
+    """Build the search index from the existing operator help fields.
+
+    ``ja_summary`` and ``ja_detail`` are separate retrieval fields.  The
+    compatibility field ``ja_index`` keeps their concatenation for consumers
+    that only need to inspect the Japanese coverage; result display remains
+    the short ``s`` summary.  日本語の要約と詳細は検索時の重みを分けるため、
+    既存のヘルプから別々の欄として出力する。
+    """
     tools_dir = os.path.join(_ROOT, "tools")
     if tools_dir not in sys.path:
         sys.path.insert(0, tools_dir)
@@ -224,6 +231,15 @@ def build_search() -> dict:
     rows, n_tr = [], {lang: 0 for lang in LANGS}
     for r in recs:
         src = (OD.summary_and_rest(r.get("doc"))[0] or "").strip()
+        ja_summary = OD.op_summary(r, "ja")[0].strip()
+        ja_rest = OD.op_rest(r, "ja")[0].strip()
+        # ``ja_summary`` is the current Japanese summary, including the source
+        # text when that source is already Japanese.  Keep the detail separate
+        # so long bodies cannot dilute the summary field at retrieval time.
+        # ``ja_index`` retains RG5's non-duplicating compatibility payload so
+        # the normal BM25 layer keeps its established document statistics.
+        ja_summary_extra = ja_summary if ja_summary != src else ""
+        ja_index = "\n\n".join(x for x in (ja_summary_extra, ja_rest) if x)
         summ = {}
         if src:
             summ["ja"] = src
@@ -242,7 +258,9 @@ def build_search() -> dict:
         row = {"n": r["name"], "d": r["dim"], "c": r.get("category"),
                "i": normalize_sort(r.get("in")), "o": normalize_sort(r.get("out")),
                "h": r.get("halcon") or None, "p": path, "s": summ, "t": ctx.get(r["name"]) or None,
-               "te": ctx_en.get(r["name"]) or None, "gpu": r.get("gpu_status", "なし")}
+               "te": ctx_en.get(r["name"]) or None, "gpu": r.get("gpu_status", "なし"),
+               "ja_summary": ja_summary or None, "ja_detail": ja_rest or None,
+               "ja_index": ja_index or None}
         rows.append({k: v for k, v in row.items() if v not in (None, "", {})})
     if not rows:
         raise SystemExit("opdocs の記録が 0 件 —— 検索索引を書かない")
@@ -251,7 +269,14 @@ def build_search() -> dict:
     if unknown:                                        # 表が名指しする op は実在する(gen_literature_notes と同じ規約)
         raise SystemExit("文献層の表に実在しない op: %s" % ", ".join(unknown))
     return {"generated_by": "tools/gen_mcp_data.py", "languages": list(LANGS), "n_ops": len(rows),
-            "summaries_per_language": n_tr, "ops_with_context": sum(1 for r in rows if r.get("t")),
+            "summaries_per_language": n_tr,
+            "japanese_index_chars": {"total": sum(len(r.get("ja_index") or "") for r in rows),
+                                     "with_text": sum(bool(r.get("ja_index")) for r in rows),
+                                     "summary": sum(len(r.get("ja_summary") or "") for r in rows),
+                                     "detail": sum(len(r.get("ja_detail") or "") for r in rows),
+                                     "summary_with_text": sum(bool(r.get("ja_summary")) for r in rows),
+                                     "detail_with_text": sum(bool(r.get("ja_detail")) for r in rows)},
+            "ops_with_context": sum(1 for r in rows if r.get("t")),
             "ops": rows}
 
 
@@ -325,7 +350,13 @@ def build_cards(search: dict, knobs: list) -> dict:
 
 
 def build_probe(search: dict) -> dict:
-    """Publish a CPU-only one-shot probe; a failure describes this input, not the op."""
+    """Publish a CPU-only one-shot probe for each ``(name, input sort)`` variant.
+
+    A registry name can have only one implementation while the search ledger
+    also documents typed Python-only variants.  Such a variant is retained as
+    ``not_in_registry`` with its own type metadata instead of inheriting the
+    registry implementation's probe.
+    """
     import warnings
     import numpy as np
     import op_probe
@@ -333,18 +364,23 @@ def build_probe(search: dict) -> dict:
     os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")
     registry = {o.name: o for o in ops.REGISTRY}
     out = []
-    for name in sorted(r["n"] for r in search["ops"]):
+    rows = sorted({(r["n"], r.get("i"), r.get("o")): r for r in search["ops"]}.values(),
+                  key=lambda r: (r["n"], r.get("i") or "", r.get("o") or ""))
+    for row in rows:
+        name, in_sort, out_sort = row["n"], row.get("i"), row.get("o")
         op = registry.get(name)
-        if op is None:
-            out.append({"name": name, "status": "not_in_registry", "reason": "not executable by fullseye.apply"})
+        if op is None or op.in_sort != in_sort or op.out_sort != out_sort:
+            out.append({"name": name, "status": "not_in_registry", "in_sort": in_sort,
+                        "out_sort": out_sort, "reason": "not executable by fullseye.apply"})
             continue
         input_error = None
         try:
-            value = op_probe.sample_input(op.in_sort, np.random.default_rng(20261028), structured=True)
+            value = op_probe.sample_input(in_sort, np.random.default_rng(20261028), structured=True)
         except Exception as exc:
             value, input_error = None, "%s: %s" % (type(exc).__name__, str(exc)[:160])
         if value is None:
-            out.append({"name": name, "status": "input_unavailable", "in_sort": op.in_sort,
+            out.append({"name": name, "status": "input_unavailable", "in_sort": in_sort,
+                        "out_sort": out_sort,
                         "reason": input_error or "no representative input for this sort"})
             continue
         try:
@@ -358,8 +394,8 @@ def build_probe(search: dict) -> dict:
                               ("shape_mismatch", "representative input produced no value") if result is None else ("ok", None))
         except Exception as exc:
             status, reason = "exception", "%s: %s" % (type(exc).__name__, str(exc)[:240])
-        row = {"name": name, "status": status, "in_sort": op.in_sort, "out_sort": op.out_sort,
-               "probe_input": "op_probe.sample_input(%r, structured=True)" % op.in_sort}
+        row = {"name": name, "status": status, "in_sort": in_sort, "out_sort": out_sort,
+               "probe_input": "op_probe.sample_input(%r, structured=True)" % in_sort}
         if reason:
             row["reason"] = reason
         out.append(row)
