@@ -44,9 +44,9 @@ def test_sim_checkerboard_uses_intrinsic_skew_for_corners_and_rays():
 
 @pytest.mark.parametrize("fn", [stereo.disparity_map, stereo.disparity_subpixel,
                                  stereo.disparity_confidence])
-def test_stereo_matchers_reject_even_block_at_shared_boundary(fn):
-    """All matchers using the common cost volume require an odd centred window."""
+def test_stereo_matchers_accept_even_block_like_1_2_5(fn):
+    """1.2.6 の独立レビュー: 共通の cost volume を使う 3 つとも、1.2.5 は偶数の block でも動いた(断ると退行)。"""
     left = np.random.default_rng(1205).random((12, 16))
     right = left.copy()
-    with pytest.raises(ValueError, match="positive odd integer"):
-        fn(left, right, max_disp=4, block=4)
+    got = np.asarray(fn(left, right, max_disp=4, block=4), dtype=float)
+    assert got.size and np.isfinite(got).all()
