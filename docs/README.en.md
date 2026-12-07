@@ -82,7 +82,7 @@ lang: en
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**33,665 regression tests** — included in 1.2.8, commit `c0332718b5`, counted with `pytest --collect-only` on 2026-12-07 with every optional backend installed (without them, tests for the missing backends are not collected and the count is lower).
+**33,665 regression tests** — included in 1.2.8, commit `b8680c791d`, counted with `pytest --collect-only` on 2026-12-07 with every optional backend installed (without them, tests for the missing backends are not collected and the count is lower).
 
 ### If you add one operator, what checks it
 

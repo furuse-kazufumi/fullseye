@@ -6,7 +6,7 @@
  "version": "1.2.8",
  "count": 33665,
  "date": "2026-12-07",
- "commit": "1787fca56e",
+ "commit": "b8680c791d",
  "relation": "in_release",
  "command": "PYTHONPATH=. py -3.11 -m pytest --collect-only -q -p no:cacheprovider tests",
  "environment": {
