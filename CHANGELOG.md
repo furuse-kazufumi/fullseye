@@ -5,6 +5,15 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.8 — 2026-12-07
+
+- FI1 strengthens file-I/O validation for PCD, NPY sidecars, and related fail-closed input paths.
+- CT1 validates tomography and volume edge cases, including ordered granulometry radii and 18-connected Euler analysis.
+- EV1 makes evolution and baseline reports reject non-finite measured scores instead of writing misleading artifacts.
+- MS1 hardens SSIM contracts and scale-invariant statistics, including DOE signal-to-noise calculations.
+- RAG2 keeps overloaded operator variants aligned across catalog search, help, and typed MCP selection.
+- SV1 tightens signal/video input contracts and regression coverage for colour-channel handling.
+
 ## 1.2.5 — 2026-12-07
 
 - MCP score_pipeline now rolls back scoring-only handles and deferred files on every result path, preserving caller handles and store state.
