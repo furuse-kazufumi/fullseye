@@ -282,6 +282,16 @@ def test_write_wav_accepts_column_and_refuses_matrix(tmp_path):
     with pytest.raises(ValueError, match="1-D signal"):
         dsp.write_wav(str(tmp_path / "bad.wav"), np.ones((8, 2)), rate)
 
+
+def test_write_wav_rejects_fractional_and_nonfinite_rates(tmp_path):
+    x = np.zeros(8)
+    for rate in (44100.5, float("inf"), 0, -1):
+        with pytest.raises(ValueError, match="rate"):
+            dsp.write_wav(str(tmp_path / ("bad_%s.wav" % str(rate))), x, rate)
+    p = dsp.write_wav(str(tmp_path / "integral_float.wav"), x, 44100.0)
+    _, stored_rate = dsp.read_wav(p)
+    assert stored_rate == 44100
+
 # --------------------------------------------------------------------------- #
 # peak_subbin / point_spectrum — 2026-09-08 に足した(PoC が穴を炙り出した)     #
 # --------------------------------------------------------------------------- #

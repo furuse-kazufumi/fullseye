@@ -32,7 +32,7 @@ version: 1.2.5  # fullseye lib version this note was generated for
 
 - ``radius``: [px]。``n = max(2, round(|angle_extent| * radius) + 1)`` なので、
   半径や角度幅が小さすぎるとサンプル 2 点・``spacing`` が弧長そのものになる。
-  ``radius = 0`` は ``spacing = 0`` になり後段の微分で破綻する(ここでは検証しない)。
+   ``radius <= 0`` または角度幅 0 は ``spacing = 0`` になるため ValueError。
 - ``width``: 幅方向(法線)の平均化幅 [px]。``int`` に切られ、1 以下なら平均なし。
 - ``shape``: 画像の ``(H, W)``。dict に保存されるだけで、範囲外は
   ``measure_pos`` 側が最近傍で外挿する(例外は出ない)。

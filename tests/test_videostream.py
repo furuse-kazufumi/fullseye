@@ -173,6 +173,18 @@ def test_uint16_and_bool_frames():
     assert out.shape == vid.shape and set(np.unique(out)) <= {0.0, 1.0}
 
 
+def test_videostream_rejects_wide_unsigned_and_out_of_range_float_frames():
+    with pytest.raises(ValueError, match="unsupported frame dtype"):
+        VS.frame_difference_causal(np.array([[[0]], [[2**64 - 1]]], dtype=np.uint64))
+    with pytest.raises(ValueError, match=r"\[0, 1\]"):
+        VS.frame_difference_causal(np.array([[[0.0]], [[2.0]]]))
+
+
+def test_frame_difference_uint16_full_range_is_one():
+    vid = np.array([[[0]], [[65535]]], dtype=np.uint16)
+    np.testing.assert_allclose(VS.frame_difference_causal(vid)[:, 0, 0], [0.0, 1.0])
+
+
 # --------------------------------------------------------------------------- stateful op contract
 def test_stateful_reset_and_refusal():
     op = VS.TemporalMedianWindow(3)
@@ -186,6 +198,130 @@ def test_stateful_reset_and_refusal():
     assert op.frames == 0 and op.state["stored"] == 0 and op.state["shape"] is None
     op.push(np.zeros((5, 5)))                                   # a new stream with a new shape is fine
     assert op.state["shape"] == (5, 5)
+
+
+def test_first_update_failure_rolls_back_metadata_but_later_failure_keeps_history():
+    class FailsOnFirstAndThird(VS._RingOp):
+        name = "fails_on_first_and_third"
+
+        def __init__(self):
+            super().__init__(2)
+            self.calls = 0
+
+        def _update(self, raw):
+            self.ring.push(raw)
+            self.calls += 1
+            if self.calls in (1, 3):
+                raise RuntimeError("update failed")
+            return raw.astype(np.float64)
+
+    op = FailsOnFirstAndThird()
+    with pytest.raises(RuntimeError, match="update failed"):
+        op.push(np.zeros((2, 2)))
+    assert op.state["shape"] is None and op.state["dtype"] is None and op.frames == 0
+    assert len(op.ring) == 0
+    assert op.push(np.ones((3, 3))).shape == (3, 3)
+    assert op.frames == 1
+    with pytest.raises(RuntimeError, match="update failed"):
+        op.push(np.full((3, 3), 0.5))
+    assert op.state["shape"] == (3, 3) and op.frames == 1 and len(op.ring) == 2
+
+
+def test_colour_stateful_ops_are_channelwise_and_flow_rejects_before_locking():
+    # Three frames are intentional: the first two outputs of
+    # ThreeFrameDifference are necessarily zero, so two frames would only
+    # compare vacuous assertions.
+    colour = np.array([
+        [
+            [[0.05, 0.15, 0.25], [0.35, 0.45, 0.55], [0.65, 0.75, 0.85]],
+            [[0.12, 0.22, 0.32], [0.42, 0.52, 0.62], [0.72, 0.82, 0.92]],
+        ],
+        [
+            [[0.10, 0.20, 0.30], [0.40, 0.50, 0.60], [0.70, 0.80, 0.90]],
+            [[0.17, 0.27, 0.37], [0.47, 0.57, 0.67], [0.77, 0.87, 0.97]],
+        ],
+        [
+            [[0.95, 0.05, 0.45], [0.05, 0.95, 0.55], [0.90, 0.10, 0.20]],
+            [[0.85, 0.15, 0.35], [0.15, 0.85, 0.65], [0.80, 0.20, 0.30]],
+        ],
+    ], dtype=np.float64)
+    factories = [
+        ("TemporalMedianWindow", lambda: VS.TemporalMedianWindow(2), lambda out: out),
+        ("MovingAverageWindow", lambda: VS.MovingAverageWindow(2), lambda out: out),
+        ("BackgroundSubtractionWindow", lambda: VS.BackgroundSubtractionWindow(2, 0.1), lambda out: out),
+        ("FrameDifference", VS.FrameDifference, lambda out: out),
+        ("ExponentialBackground", VS.ExponentialBackground, lambda out: out),
+        ("RunningStats", VS.RunningStats, lambda out: out["mean"]),
+        ("MotionHistoryImage", lambda: VS.MotionHistoryImage(3, 0.1), lambda out: out),
+        ("ThreeFrameDifference", lambda: VS.ThreeFrameDifference(0.1), lambda out: out),
+        ("RunningGaussianForeground", VS.RunningGaussianForeground, lambda out: out),
+    ]
+    for name, factory, select in factories:
+        colour_op = factory()
+        colour_out = [select(colour_op.push(frame)) for frame in colour]
+        for channel in range(3):
+            gray_op = factory()
+            gray_out = [select(gray_op.push(frame[..., channel])) for frame in colour]
+            np.testing.assert_array_equal(
+                np.stack(colour_out)[:, :, :, channel], np.stack(gray_out),
+            )
+        # 陰性対照: channel 0 の全チャンネル放送は本来の結果と一致してはならない。
+        # Negative control: broadcasting channel 0 to every channel must differ.
+        broadcast = np.repeat(np.stack(colour_out)[..., :1], 3, axis=-1)
+        assert not np.array_equal(np.stack(colour_out), broadcast), name
+        if name == "ThreeFrameDifference":
+            assert np.count_nonzero(np.stack(colour_out)) > 0
+
+    stats = VS.RunningStats()
+    for frame in colour:
+        got = stats.push(frame)
+    expected = colour.mean(axis=0)
+    np.testing.assert_allclose(got["mean"], expected, atol=1e-15, rtol=0)
+    np.testing.assert_allclose(got["std"], colour.std(axis=0), atol=1e-15, rtol=0)
+    assert got["mean"].shape == colour.shape[1:]
+    assert got["std"].shape == colour.shape[1:] and got["n"] == len(colour)
+
+    bilateral = VS.TemporalBilateral(2, 2.0, 0.2)
+    colour_out = [bilateral.push(frame) for frame in colour]
+    for channel in range(3):
+        gray_op = VS.TemporalBilateral(2, 2.0, 0.2)
+        gray_out = [gray_op.push(frame[..., channel]) for frame in colour]
+        np.testing.assert_array_equal(
+            np.stack(colour_out)[..., channel], np.stack(gray_out),
+        )
+    broadcast = np.repeat(np.stack(colour_out)[..., :1], 3, axis=-1)
+    assert not np.array_equal(np.stack(colour_out), broadcast)
+
+    flow = VS.OpticalFlowStream()
+    with pytest.raises(ValueError, match="needs gray"):
+        flow.push(np.zeros((2, 2, 3), np.uint8))
+    assert flow.state["shape"] is None and flow.state["dtype"] is None and flow.frames == 0
+    assert flow.push(np.zeros((2, 2), np.uint8)).shape == (2, 2)
+
+    class ColourEcho(VS.StatefulOp):
+        def _update(self, raw):
+            return VS._to01(raw)
+
+    echoed = ColourEcho().push(colour[0])
+    assert echoed.shape == colour[0].shape
+
+
+@pytest.mark.parametrize("on_error", ["raise", "fallback"])
+def test_pipeline_first_colour_failure_resets_all_stateful_stages(on_error):
+    pipe = VS.VideoPipeline([VS.FrameDifference(), VS.OpticalFlowStream()], on_error=on_error)
+    colour = np.zeros((2, 2, 3), np.uint8)
+    if on_error == "raise":
+        with pytest.raises(ValueError, match="needs gray"):
+            pipe.push(colour)
+    else:
+        assert pipe.push(colour) is None
+    assert pipe._shape is None and pipe.frames == (0 if on_error == "raise" else 1)
+    assert pipe._stages[0][4].state["shape"] is None
+    assert pipe._stages[0][4].prev is None
+    assert pipe._stages[1][4].state["shape"] is None
+    out = pipe.push(np.zeros((2, 2), np.uint8))
+    assert out.shape == (2, 2)
+    assert pipe.stats()["frame_shape"] == (2, 2)
 
 
 def test_stream_replay_validation():
@@ -264,6 +400,27 @@ def test_pipeline_refuses_shape_change_and_resets_state_on_failure():
     p4 = VS.VideoPipeline([Boom()], on_error="raise")
     with pytest.raises(RuntimeError):
         p4.push(np.zeros((2, 2)))
+
+
+def test_pipeline_failed_first_push_does_not_lock_input_shape():
+    class FailsOnce(VS.StatefulOp):
+        name = "pipeline_fails_once"
+
+        def __init__(self):
+            super().__init__()
+            self.calls = 0
+
+        def _update(self, raw):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("pipeline first update failed")
+            return raw
+
+    pipe = VS.VideoPipeline([FailsOnce()], on_error="fallback")
+    assert pipe.push(np.zeros((2, 2))) is None
+    assert pipe._shape is None and pipe.frames == 1
+    assert pipe.push(np.ones((3, 3))).shape == (3, 3)
+    assert pipe._shape == (3, 3) and pipe.frames == 2
 
 
 class _null:

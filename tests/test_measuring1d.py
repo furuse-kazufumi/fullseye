@@ -138,6 +138,16 @@ def test_arc_measure_unit_spacing_and_position():
     assert abs(np.arctan2(e["row"] - 50, e["col"] - 50) - theta0) < 0.03
 
 
+def test_arc_measure_rejects_zero_length_and_zero_spacing():
+    with pytest.raises(ValueError, match="angle_extent"):
+        m1.gen_measure_arc(10, 10, 5.0, 0.0, 0.0, 1, (32, 32))
+
+    measure = {"rows": np.array([10.0, 10.0]), "cols": np.array([15.0, 15.0]),
+               "width": 1, "spacing": 0.0}
+    with pytest.raises(ValueError, match="spacing"):
+        m1.measure_pos(np.zeros((32, 32), dtype=np.float64), measure, sigma=0.0)
+
+
 def test_measure_pairs_width_and_points():
     bar = np.clip(_area_step(41, 10.37) - _area_step(41, 17.82), 0, 1)
     im = _img(bar)

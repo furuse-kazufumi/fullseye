@@ -12,8 +12,11 @@ per-frame facade ops with stateful stages and reports what it did.
 
 Contract
 --------
-* A *frame* is ``(H, W)`` gray (or ``(H, W, C)`` colour for the ring only). The
-  first frame fixes the shape and dtype; a later frame with another shape or
+* A *frame* is normally gray ``(H, W)``. The ring and channel-wise live stateful
+  ops also accept colour ``(H, W, C)`` frames. :class:`OpticalFlowStream` is
+  deliberately gray-only; :class:`Deflicker` uses one gain shared by all
+  channels, and :class:`SceneCutDetection` builds one histogram over all
+  channels. The first frame fixes the shape and dtype; a later frame with another shape or
   dtype is **refused** (``ValueError``) — a dropped or resized frame silently
   poisoning a temporal window is exactly the failure a stream must not hide.
 * Frames may be float64 ``[0, 1]`` (the library contract) **or** ``uint8`` /
@@ -96,10 +99,17 @@ def _float(v, name, lo=None, hi=None):
 
 
 def _scale_of(dtype) -> float:
-    """Divisor that maps an integer frame to ``[0, 1]`` (1.0 for floats)."""
+    """Return the divisor for an accepted frame dtype.
+
+    The streaming contract accepts ``uint8``, ``uint16``, bool, and finite
+    float frames.  Wider unsigned integers are refused because temporal
+    integer differences must be computed in a signed type without overflow.
+    """
     dt = np.dtype(dtype)
-    if dt.kind == "u":
+    if dt in (np.dtype(np.uint8), np.dtype(np.uint16)):
         return float(np.iinfo(dt).max)
+    if dt.kind == "u":
+        raise ValueError("unsupported frame dtype %s (use uint8/uint16/float/bool; wider unsigned integers are not safe)" % dt)
     if dt.kind == "i":
         raise ValueError("unsupported frame dtype %s (signed integers are not accepted; use uint8/uint16/float/bool)" % dt)
     if dt.kind == "f":
@@ -119,6 +129,8 @@ def _frame(frame) -> np.ndarray:
     _scale_of(a.dtype)
     if a.dtype.kind == "f" and not np.all(np.isfinite(a)):
         raise ValueError("frame contains non-finite samples (NaN/Inf)")
+    if a.dtype.kind == "f" and (np.any(a < 0.0) or np.any(a > 1.0)):
+        raise ValueError("float frame samples must be in [0, 1]")
     return a
 
 
@@ -126,7 +138,10 @@ def _to01(a: np.ndarray) -> np.ndarray:
     """Frame (any accepted dtype) → float64 in the library contract."""
     s = _scale_of(a.dtype)
     if a.dtype.kind == "f":
-        return np.clip(a.astype(np.float64, copy=False), 0.0, 1.0)
+        out = a.astype(np.float64, copy=False)
+        if not np.all(np.isfinite(out)) or np.any(out < 0.0) or np.any(out > 1.0):
+            raise ValueError("float frame samples must be finite and in [0, 1]")
+        return out
     return a.astype(np.float64) / s
 
 
@@ -216,8 +231,9 @@ class StatefulOp:
     """Base class: ``push(frame) -> result``, ``reset()``, ``state`` (a small dict).
 
     Subclasses implement ``_update(frame01, raw)`` and may keep a ring. The
-    base handles frame validation, shape/dtype locking and the frame counter,
-    so every stateful op refuses a mismatched frame the same way.
+    base handles frame validation, operator-specific checks, shape/dtype locking
+    and the frame counter, so every stateful op refuses a mismatched frame the
+    same way. ``_check`` runs before the first shape is committed.
     """
     name = "stateful"
 
@@ -235,14 +251,25 @@ class StatefulOp:
     def _reset(self) -> None:          # pragma: no cover - overridden
         pass
 
+    def _check(self, a: np.ndarray) -> None:
+        """Validate a frame against an operator-specific contract before locking state."""
+        pass
+
     def push(self, frame):
         a = _frame(frame)
-        if self._shape is None:
+        self._check(a)
+        first = self._shape is None
+        if first:
             self._shape, self._dtype = a.shape, a.dtype
         elif a.shape != self._shape or a.dtype != self._dtype:
             raise ValueError("%s: frame %r %s does not match the stream's %r %s (refused; call reset())"
                              % (self.name, a.shape, a.dtype, self._shape, self._dtype))
-        out = self._update(a)
+        try:
+            out = self._update(a)
+        except Exception:
+            if first:
+                self.reset()
+            raise
         self.frames += 1
         return out
 
@@ -277,7 +304,9 @@ class _RingOp(StatefulOp):
 
 
 class TemporalMedianWindow(_RingOp):
-    """Per-pixel median of the last *window* frames (causal) → ``(H, W)`` float64.
+    """Per-channel median of gray or colour frames over the last *window* (causal).
+
+    The output is float64 with shape ``(H, W)`` or ``(H, W, C)``.
 
     Integer frames are medianed as integers (exact; the median of a uint8 window
     is a representable value or the mean of two) and scaled once at the end.
@@ -293,7 +322,9 @@ class TemporalMedianWindow(_RingOp):
 
 
 class MovingAverageWindow(_RingOp):
-    """Per-pixel mean of the last *window* frames (causal) → ``(H, W)`` float64.
+    """Per-channel mean of gray or colour frames over the last *window* (causal).
+
+    The output is float64 with shape ``(H, W)`` or ``(H, W, C)``.
 
     Causal counterpart of :func:`videops.moving_average` (which is centred and
     edge-replicated); the two agree only in the interior of a clip.
@@ -307,7 +338,9 @@ class MovingAverageWindow(_RingOp):
 
 
 class BackgroundSubtractionWindow(_RingOp):
-    """Foreground mask ``|frame − median(last window)| > threshold`` → 0/1 float64 ``(H, W)``.
+    """Per-channel foreground mask for gray or colour frames → float64 ``(H, W[, C])``.
+
+    The mask is ``|frame − median(last window)| > threshold`` and contains 0/1.
 
     The background is the causal window median (this frame included, as in
     :func:`videops.background_subtraction` where the median includes every
@@ -332,7 +365,10 @@ class BackgroundSubtractionWindow(_RingOp):
 
 
 class FrameDifference(StatefulOp):
-    """``|frame − previous frame|`` → ``(H, W)`` float64; zeros for the first frame.
+    """Per-channel ``|frame − previous frame|`` for gray or colour frames.
+
+    The float64 output has shape ``(H, W)`` or ``(H, W, C)``; it is zeros for the
+    first frame.
 
     Keeps exactly one frame of state (in the frame's dtype). Integer frames use
     an exact integer absolute difference.
@@ -350,7 +386,9 @@ class FrameDifference(StatefulOp):
         if self.prev is None:
             out = np.zeros(raw.shape, np.float64)
         elif raw.dtype.kind in "ui":
-            wide = np.int64 if raw.dtype.itemsize >= 4 else np.int32
+            # _scale_of limits unsigned frames to uint8/uint16; int64 keeps
+            # this subtraction signed and comfortably within range.
+            wide = np.int64
             out = np.abs(raw.astype(wide) - self.prev.astype(wide)) / _scale_of(raw.dtype)
         else:
             out = np.abs(_to01(raw) - _to01(self.prev))
@@ -359,7 +397,10 @@ class FrameDifference(StatefulOp):
 
 
 class ExponentialBackground(StatefulOp):
-    """Recursive background ``bg ← (1−α)·bg + α·frame`` → the background ``(H, W)`` float64.
+    """Per-channel recursive background for gray or colour frames.
+
+    The float64 output has shape ``(H, W)`` or ``(H, W, C)`` and updates as
+    ``bg ← (1−α)·bg + α·frame``.
 
     The classic O(1)-memory background model (one float64 image of state, no
     window). ``foreground()`` gives ``|frame − bg| > threshold`` for the last
@@ -394,7 +435,10 @@ class ExponentialBackground(StatefulOp):
 
 
 class RunningStats(StatefulOp):
-    """Welford running per-pixel mean / variance over every frame seen → ``{"mean", "std", "n"}``.
+    """Per-channel Welford mean/variance for gray or colour frames.
+
+    The result is ``{"mean", "std", "n"}`` with arrays of ``(H, W)`` or
+    ``(H, W, C)``.
 
     Two float64 images of state regardless of how long the stream is; the
     result after T frames equals ``video.mean(0)`` / ``video.std(0)`` (population
@@ -425,7 +469,9 @@ class RunningStats(StatefulOp):
 
 
 class OpticalFlowStream(StatefulOp):
-    """Dense flow between the previous and the current frame → speed ``(H, W)`` float64.
+    """Dense flow between the previous and current gray ``(H, W)`` frames.
+
+    The speed output is float64 with shape ``(H, W)``.
 
     Uses :func:`flow.optical_flow_lk` (pyramidal Lucas–Kanade; keyword arguments
     are passed through). Zeros for the first frame. ``last_flow`` holds the
@@ -443,11 +489,13 @@ class OpticalFlowStream(StatefulOp):
         self.prev = None
         self.last_flow = None
 
+    def _check(self, a):
+        if a.ndim != 2:
+            raise ValueError("optical flow needs gray (H, W) frames, got %r" % (a.shape,))
+
     def _update(self, raw):
         import flow as _flow
         f = _to01(raw)
-        if f.ndim != 2:
-            raise ValueError("optical flow needs gray (H, W) frames, got %r" % (f.shape,))
         if self.prev is None:
             out = np.zeros(f.shape, np.float64)
         else:
@@ -460,7 +508,10 @@ class OpticalFlowStream(StatefulOp):
 
 
 class MotionHistoryImage(StatefulOp):
-    """Motion History Image (Bobick & Davis 2001) → ``(H, W)`` float64 in ``[0, 1]``.
+    """Per-channel Motion History Image (Bobick & Davis 2001).
+
+    It accepts gray or colour frames and returns float64 ``(H, W)`` or
+    ``(H, W, C)`` in ``[0, 1]``.
 
     Where motion happens now the image is set to 1; elsewhere it decays linearly
     by ``1/tau`` per frame, so a bright-to-dark gradient records *where* motion
@@ -499,7 +550,10 @@ class MotionHistoryImage(StatefulOp):
 
 
 class ThreeFrameDifference(StatefulOp):
-    """Three-frame difference motion mask (Collins et al., VSAM 2000) → 0/1 float64 ``(H, W)``.
+    """Per-channel three-frame difference mask (Collins et al., VSAM 2000).
+
+    Gray or colour input produces a 0/1 float64 mask of shape ``(H, W)`` or
+    ``(H, W, C)``.
 
     ``(|f_t − f_{t−1}| > threshold) AND (|f_t − f_{t−2}| > threshold)`` — both
     differences are taken **against the current frame** (Collins' form). The AND
@@ -540,7 +594,10 @@ class ThreeFrameDifference(StatefulOp):
 
 
 class RunningGaussianForeground(StatefulOp):
-    """Adaptive single-Gaussian background (Wren *Pfinder* 1997) → 0/1 foreground ``(H, W)``.
+    """Per-channel adaptive Gaussian foreground (Wren *Pfinder* 1997).
+
+    Gray or colour input produces a 0/1 float64 mask of shape ``(H, W)`` or
+    ``(H, W, C)``.
 
     Each pixel keeps a running mean and variance. A pixel is foreground when it
     is more than ``k`` standard deviations from its mean
@@ -590,7 +647,9 @@ class RunningGaussianForeground(StatefulOp):
 
 
 class TemporalBilateral(_RingOp):
-    """Causal temporal bilateral denoise over the last *window* frames → ``(H, W)`` float64.
+    """Per-channel causal temporal bilateral denoise for gray or colour frames.
+
+    The float64 output has shape ``(H, W)`` or ``(H, W, C)``.
 
     A per-pixel weighted average of the recent frames where the weight of frame
     ``i`` is a Gaussian in *time* (older frames count less, ``sigma_t`` in frames)
@@ -617,7 +676,7 @@ class TemporalBilateral(_RingOp):
         wt = np.exp(-(age * age) / (2.0 * self.sigma_t * self.sigma_t))
         dr = w - cur                            # intensity difference to current
         wr = np.exp(-(dr * dr) / (2.0 * self.sigma_r * self.sigma_r))
-        weight = wt[:, None, None] * wr
+        weight = wt.reshape((k,) + (1,) * (w.ndim - 1)) * wr
         denom = weight.sum(axis=0)
         num = (weight * w).sum(axis=0)
         out = np.where(denom > 0, num / np.where(denom > 0, denom, 1.0), cur)
@@ -625,7 +684,10 @@ class TemporalBilateral(_RingOp):
 
 
 class Deflicker(StatefulOp):
-    """Luminance deflicker: rescale each frame so its mean tracks a running reference → ``(H, W)`` float64.
+    """Luminance deflicker using one all-channel mean and shared gain.
+
+    Gray or colour input produces float64 ``(H, W)`` or ``(H, W, C)`` output;
+    colour channels receive the same multiplier.
 
     Old film, auto-exposure hunting and mains-frequency lighting make a clip's
     overall brightness pump frame to frame. Each frame is multiplied by
@@ -659,7 +721,9 @@ class Deflicker(StatefulOp):
 
 
 class SceneCutDetection(StatefulOp):
-    """Shot-boundary detection by histogram distance → ``{"distance", "cut"}`` per frame (``table``).
+    """Shot detection from one histogram over all channels → ``{"distance", "cut"}``.
+
+    The result is a table-style dict for gray or colour frames.
 
     Each frame's intensity histogram (``bins`` bins over ``[0, 1]``, area-normalised)
     is compared to the previous frame's with the chi-square distance
@@ -754,12 +818,16 @@ class VideoPipeline:
 
     def reset(self) -> None:
         """Reset every stateful stage and the counters."""
-        for kind, _, _, _, obj in self._stages:
-            if kind == "state":
-                obj.reset()
+        self._reset_state_stages()
         self.frames = 0
         self._t[:] = 0.0
         self._shape = None
+
+    def _reset_state_stages(self) -> None:
+        """Reset all stateful stages without changing pipeline counters."""
+        for kind, _, _, _, obj in self._stages:
+            if kind == "state":
+                obj.reset()
 
     # -- execution --------------------------------------------------------- #
     def _record(self, name, exc):
@@ -772,33 +840,45 @@ class VideoPipeline:
     def push(self, frame):
         import api as _api
         a = _frame(frame)
-        if self._shape is None:
-            self._shape = a.shape
-        elif a.shape != self._shape:
+        first = self._shape is None
+        if not first and a.shape != self._shape:
             raise ValueError("frame %r does not match the stream's %r (refused; call reset())"
                              % (a.shape, self._shape))
         x = a
         raise_ = (self.on_error or _api._policy(None)) == "raise"
-        for i, (kind, name, sa, sb, obj) in enumerate(self._stages):
-            t0 = time.perf_counter()
-            if kind == "op":
-                if isinstance(x, np.ndarray) and x.dtype.kind in "uib":
-                    x = _to01(x)
-                x = _api.apply(x, name, sa, sb, device=self.device, on_error=self.on_error)
-            elif kind == "state":
-                try:
-                    x = obj.push(x)
-                except Exception as e:      # noqa: BLE001 - reset, record, re-raise under strict
-                    obj.reset()
-                    self._record(name, e)
-                    if raise_:
-                        raise
-                    x = None
-                    self._t[i] += time.perf_counter() - t0
-                    break
-            else:
-                x = obj(x)
-            self._t[i] += time.perf_counter() - t0
+        failed = False
+        try:
+            for i, (kind, name, sa, sb, obj) in enumerate(self._stages):
+                t0 = time.perf_counter()
+                if kind == "op":
+                    if isinstance(x, np.ndarray) and x.dtype.kind in "uib":
+                        x = _to01(x)
+                    x = _api.apply(x, name, sa, sb, device=self.device, on_error=self.on_error)
+                elif kind == "state":
+                    try:
+                        x = obj.push(x)
+                    except Exception as e:      # noqa: BLE001 - reset, record, re-raise under strict
+                        obj.reset()
+                        self._record(name, e)
+                        failed = True
+                        if raise_:
+                            raise
+                        x = None
+                        self._t[i] += time.perf_counter() - t0
+                        break
+                else:
+                    x = obj(x)
+                self._t[i] += time.perf_counter() - t0
+        except Exception:
+            if first:
+                self._reset_state_stages()
+                self._shape = None
+            raise
+        if first and failed:
+            self._reset_state_stages()
+            self._shape = None
+        elif first:
+            self._shape = a.shape
         self.frames += 1
         return x
 
