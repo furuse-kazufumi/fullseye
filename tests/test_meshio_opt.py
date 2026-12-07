@@ -170,6 +170,25 @@ def test_read_gltf_glb_and_gltf_agree(tmp_path):
     assert tri_set(*a) == tri_set(*b)
 
 
+def test_read_gltf_wrapped_data_uri_preserves_geometry(tmp_path):
+    import json
+    import textwrap
+    from pathlib import Path
+
+    path = Path(_save_gltf(tmp_path, "wrapped.gltf"))
+    document = json.loads(path.read_text(encoding="utf-8"))
+    uri = document["buffers"][0]["uri"]
+    header, encoded = uri.split(",", 1)
+    wrapped = "\n".join(textwrap.wrap(encoded, 76))
+    assert "\n" in wrapped
+    document["buffers"][0]["uri"] = header + "," + wrapped
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = meshio_opt.read_gltf(str(path))
+    assert len(scene) == 1
+    assert scene[0]["V"].shape == (8, 3) and scene[0]["F"].shape == (12, 3)
+    assert tri_set(scene[0]["V"], scene[0]["F"]) == REF
+
+
 def test_read_gltf_triangle_strip_is_triangulated(tmp_path):
     """A 4-vertex TRIANGLE_STRIP must become 2 triangles covering the quad."""
     import pygltflib as g
