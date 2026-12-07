@@ -246,10 +246,10 @@ def _result(ok: bool, reason: str, *, hint: str = "", next_tool: str | None = No
             surface: str = "python", **data) -> dict:
     names={"plan":"fullseye_plan","find_ops":"fullseye_find_ops","describe":"fullseye_describe",
            "choose":"fullseye_choose","op_cards":"fullseye_op_cards"}
-    result = {"ok": ok, "reason": reason, "hint": hint, **data}
-    if next_tool is not None:
-        result["next_tool"] = names.get(next_tool, next_tool) if surface == "mcp" else next_tool
-    return result
+    # 1.2.5 compatibility: every surface keeps the ``next_tool`` key with the MCP tool name.
+    # 1.2.5 互換: どの面でも ``next_tool`` 鍵を MCP の道具名で返す(鍵を消すと 1.2.5 の呼び出し側が壊れる)。
+    del surface
+    return {"ok": ok, "reason": reason, "hint": hint, "next_tool": names.get(next_tool, next_tool), **data}
 
 
 def _plan_dag(root: dict) -> tuple[list[dict], list[str]]:
@@ -1385,7 +1385,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         result = {"ok": False, "reason": "no matching operator", "query": query,
                   "lang": lang or detect_lang(query), "total": 0,
                   "n_ops_indexed": load_index(index_path)["n_ops"], "ops": [], "hint": hint,
-                  "next_tool": "fullseye_find_ops" if _surface == "mcp" else "find_ops"}
+                  "next_tool": "fullseye_find_ops"}
         return result
     ix = load_index(index_path)
     body, bridged, drop = _ja_query(query)
@@ -1545,8 +1545,8 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                         "operators found by deterministic retry" if retry_ops else "no matching operator"),
              "query": query, "lang": show, "total": len(hits), "n_ops_indexed": ix["n_ops"],
             "ops": out, "hint": hint_value}
-    if _surface == "mcp":
-        result["next_tool"] = "fullseye_plan" if (out or retry_ops) else "fullseye_find_ops"
+    # 1.2.5 compatibility: the key is present on every surface / 1.2.5 互換: 鍵はどの面にも残す。
+    result["next_tool"] = "fullseye_plan" if (out or retry_ops) else "fullseye_find_ops"
     if alternatives:
         result["unfiltered_top"] = alternatives
     if conversion_paths:

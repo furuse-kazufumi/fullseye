@@ -27,7 +27,8 @@ def _mcp_call(name: str, args: dict, monkeypatch: pytest.MonkeyPatch, profile: s
 def test_python_search_uses_only_python_calls() -> None:
     """Python search returns callable Python guidance / Python 検索は呼べる Python 案内だけを返す。"""
     result = search_ops("edge detection", k=3, lang="en")
-    assert "next_tool" not in result
+    # 1.2.5 compatibility: the key stays (1.2.5 callers read result["next_tool"]).
+    assert result["next_tool"] == "fullseye_plan"
     assert all(row["next_call"].startswith(("fullseye.apply(", "fullseye.ledger."))
                for row in result["ops"])
     assert all("fullseye_load_" not in row["next_call"] and "fullseye_pipeline" not in row["next_call"]

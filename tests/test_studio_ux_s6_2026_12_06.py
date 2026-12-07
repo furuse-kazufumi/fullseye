@@ -28,13 +28,14 @@ def test_program_parser_rejects_ambiguous_or_malformed_arguments(program, expect
     assert expected in errors[0]
 
 
-def test_program_parser_rejects_nonconstant_if_without_running_its_body(monkeypatch):
+def test_program_parser_keeps_nonconstant_if_block_like_1_2_5(monkeypatch):
+    """1.2.5 compatibility: a non-constant condition keeps its block (measured on 1.2.5)."""
     monkeypatch.setitem(studio._UI_LANG, "code", "en")
     for condition in ("threshold > 3", "use_blur"):
         stages, errors = studio.parse_hdev_program(
             "if %s\ngaussian (0.2, 0.3)\nendif" % condition, NAMES)
-        assert stages == []
-        assert any("constant condition" in error for error in errors)
+        assert [stage[0] for stage in stages] == ["gaussian"]
+        assert errors == []
 
     for condition in ("1", "2 > 1"):
         stages, errors = studio.parse_hdev_program(
@@ -50,7 +51,6 @@ def test_program_error_strings_are_localised_in_japanese_ui():
         cases = (
             ("gausian (0.2, 0.3)", "不明な op"),
             ("gaussian (abc, 0.5)", "引数 a"),
-            ("if use_blur\ngaussian (0.2, 0.3)\nendif", "定数"),
         )
         for program, japanese_text in cases:
             _stages, errors = studio.parse_hdev_program(program, NAMES)

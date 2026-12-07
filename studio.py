@@ -4399,11 +4399,11 @@ def hdev_last_clamped():
 
 def _hdev_eval_cond(expr):
     """Evaluate a constant if-condition: a number (0=false) or `x <cmp> y` with
-    numeric constants (< > <= >= = == != #). Unknown -> None (reject the block).
+    numeric constants (< > <= >= = == != #). Unknown -> None.
 
-    条件を定数として解釈できない場合は ``None`` を返し、呼び元が黙って真として
-    扱わないようにする。Return ``None`` when the condition is not constant so the
-    caller can fail closed instead of silently treating it as true.
+    条件を定数として解釈できない場合は ``None`` を返す。``parse_hdev_program`` は 1.2.5 と
+    同じく ``None`` のブロックを含める。Return ``None`` when the condition is not
+    constant; the parser keeps that block exactly as 1.2.5 did.
     """
     expr = expr.strip().replace("#", "!=")
     while expr.startswith("(") and expr.endswith(")"):
@@ -4537,10 +4537,9 @@ def parse_hdev_program_lines(text, names):
                     pos[0] += 1
                     else_body = parse_block(("endif",))
                 expect("endif", n)
-                if cond is None:
-                    _hdev_error(errs, n, tr("line %d: 'if' needs a constant condition, e.g. 'if 1' or 'if 2 > 1'") % n)
-                else:
-                    append_stages(out, then_body if cond else else_body, n)
+                # 1.2.5 compatibility: a non-constant condition keeps the block (as 1.2.5 did).
+                # 1.2.5 互換: 定数でない条件はブロックを含める(1.2.5 と同じ。断ると 1.2.5 で走ったプログラムが止まる)。
+                append_stages(out, then_body if (cond is None or cond) else else_body, n)
             elif kind == "while":
                 _hdev_error(errs, n, tr("line %d: 'while' not supported — use 'for N'") % n)
                 parse_block(("endwhile",)); expect("endwhile", n)
