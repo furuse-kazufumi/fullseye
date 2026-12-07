@@ -48,6 +48,7 @@ def test_region_op_bit_exact(core_op, a):
     accel_name = {v[1]: k for k, v in accel.ACCEL.items()}[core_op]
     imgs = _bin_imgs()
     got = accel.run_batch(accel_name, imgs, a, 0.0, "cpu")
+    assert len(got) == len(imgs)
     for im, g in zip(imgs, got):
         ref = np.clip(ops.RT[core_op](np.asarray(im, np.float64), a, 0.0), 0, 1)
         assert np.array_equal(np.asarray(g), ref), f"{core_op} a={a}"

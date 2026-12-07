@@ -48,6 +48,7 @@ def test_parity_interior(name):
     vols = _vols()
     m = V._op_margin(name, a)
     got = V.run_batch_vol(name, vols, a, b, "cpu")
+    assert len(got) == len(vols)
     worst = 0.0
     for v, g in zip(vols, got):
         ref = np.clip(ops.RT[core](np.asarray(v, np.float64), a, b), 0, 1)
@@ -60,6 +61,7 @@ def test_threshold_bit_exact():
     vols = _vols()
     a = 0.42
     got = V.run_batch_vol("vol_threshold_g", vols, a, 0.0, "cpu")
+    assert len(got) == len(vols)
     for v, g in zip(vols, got):
         assert np.array_equal(np.asarray(g), (np.asarray(v) > a).astype(np.float64))
 
@@ -73,6 +75,8 @@ def test_run_pipeline_vol_equals_perop():
     seq = vols
     for name, a, b in steps:
         seq = V.run_batch_vol(name, seq, a, b, "cpu")
+    assert len(resident) == len(vols)
+    assert len(seq) == len(vols)
     for r, s in zip(resident, seq):
         assert np.array_equal(r, s)
 

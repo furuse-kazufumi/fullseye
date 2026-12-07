@@ -58,7 +58,23 @@ _HANGUL = re.compile(r"[가-힯ᄀ-ᇿ㄰-㆏]+")
 _KANA = re.compile(r"[぀-ヿ]")
 #: デーヴァナーガリー(ヒンディー語)。語は空白で区切られるので語ごとに切る(母音記号・virama も語の内側)
 _DEVANAGARI = re.compile(r"[ऀ-ॿ꣠-ꣿ]+")
-_GERMAN = re.compile(r"[äöüß]|\b(?:der|die|das|und|nicht|mit|eines?|bild|kante|kanten|erkennen|rauschen)\b")
+_GERMAN_WORDS = frozenset({
+    "der", "die", "das", "und", "nicht", "mit", "ein", "eine", "eines", "einer",
+    "ist", "sind", "war", "was", "auch", "will", "hat", "bild", "kante", "kanten",
+    "erkennen", "rauschen", "filter", "glattung", "unterdrueckung",
+})
+# These short words are shared with English or are common English readings.
+# Diese kurzen Wörter sind mit dem Englischen geteilt oder dort ebenfalls üblich.
+_GERMAN_AMBIGUOUS = frozenset({
+    "der", "die", "das", "und", "nicht", "mit", "ein", "eine", "eines", "einer",
+    "war", "was", "auch", "will", "hat", "filter",
+})
+_ENGLISH_WORDS = frozenset({
+    "a", "an", "and", "are", "also", "diameter", "dimensions", "edge", "find", "for",
+    "has", "have", "inspection", "is", "measure", "measurement", "noise", "of", "the",
+    "to", "was", "will", "with",
+})
+_GERMAN = re.compile(r"[äöüß]|\b(?:%s)\b" % "|".join(sorted(_GERMAN_WORDS)))
 
 _CACHE: dict = {}
 
@@ -510,8 +526,19 @@ def choose_op(family: str, constraints: dict | None = None) -> dict:
 
 def required_inputs(goal_sort: str, max_depth: int = 4, k: int = 10) -> dict:
     """Search the transposed typed hypergraph (AND inputs, OR producing edges)."""
-    if max_depth < 0 or k < 1:
-        raise ValueError("max_depth must be >= 0 and k must be > 0")
+    def integer_knob(name, value, minimum):
+        if isinstance(value, bool):
+            raise ValueError("%s must be a finite integer >= %d" % (name, minimum))
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("%s must be a finite integer >= %d" % (name, minimum)) from None
+        if not math.isfinite(number) or number < minimum or not number.is_integer():
+            raise ValueError("%s must be a finite integer >= %d" % (name, minimum))
+        return int(number)
+
+    max_depth = integer_knob("max_depth", max_depth, 0)
+    k = integer_knob("k", k, 1)
     g = _graph(); goal_sort = _sort(goal_sort)
     sorts = {n["sort"] for n in g["nodes"]}
     if goal_sort not in sorts:
@@ -952,7 +979,9 @@ def tokenize(text: str) -> list[str]:
 
 def detect_lang(query: str) -> str:
     """問い合わせの文字種から表示言語を推す: ハングル → ko、仮名 → ja、漢字だけ → zh、
-    ドイツ語の印(ウムラウト・ß・よく出る語)→ de、それ以外 → en。tw は推せないので ``lang="tw"`` で。"""
+    ドイツ語の印(ウムラウト・ß・複数語・語彙点)→ de、それ以外 → en。
+    German's common ``die`` alone is not decisive; tw は推せないので ``lang="tw"`` で。
+    """
     q = _norm(query)
     if _DEVANAGARI.search(q):
         return "hi"
@@ -962,7 +991,19 @@ def detect_lang(query: str) -> str:
         return "ja"
     if _CJK.search(q):
         return "zh"
-    if _GERMAN.search(q):
+    # Umlauts and ß are unambiguous; ordinary German words need corroboration.
+    # ウムラウトと ß は決め手、通常語は別の語または語彙点で裏付ける。
+    words = re.findall(r"\b[a-zäöüß]+\b", q)
+    german_words = [word for word in words if word in _GERMAN_WORDS]
+    # Words shared with English ("filter", "was", "will", "die" ...) do not
+    # count toward the two-word rule: "what filter will remove noise" is English.
+    # 英語と共通の語は 2 語の規則に数えない(英語の文をドイツ語と誤判定しない)。
+    distinct_german = [word for word in german_words if word not in _GERMAN_AMBIGUOUS]
+    if re.search(r"[äöüß]", q) or len(distinct_german) >= 2:
+        return "de"
+    german_score = sum(word not in _GERMAN_AMBIGUOUS for word in german_words)
+    english_score = sum(word in _ENGLISH_WORDS for word in words)
+    if german_score > english_score and german_score > 0:
         return "de"
     return "en"
 
@@ -1413,10 +1454,20 @@ def _format(res: dict) -> str:
 def main(argv=None) -> int:
     """``fullseye-rag search <query>`` / ``py -m fullseye.opsearch <query>`` の本体。"""
     import argparse
+
+    def positive_k(value):
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
+            raise argparse.ArgumentTypeError("-k must be an integer greater than or equal to 1") from None
+        if value < 1:
+            raise argparse.ArgumentTypeError("-k must be greater than or equal to 1")
+        return value
+
     ap = argparse.ArgumentParser(prog="fullseye-rag search",
                                  description="Find Fullseye operators by what they do (ja/en/zh/tw/ko/de/hi).")
     ap.add_argument("query", nargs="+", help="what you want to do, in any supported language")
-    ap.add_argument("-k", type=int, default=None, help="how many diverse rows (default: system find_ops_k, normally 7)")
+    ap.add_argument("-k", type=positive_k, default=None, help="how many diverse rows (must be at least 1)")
     ap.add_argument("--lang", choices=LANGS, default=None, help="summary language (default: from the query)")
     ap.add_argument("--in-sort", default=None)
     ap.add_argument("--out-sort", default=None)

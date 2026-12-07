@@ -270,8 +270,13 @@ def main(argv=None) -> int:
         return 2
     text = json.dumps(res, ensure_ascii=False, indent=1) + "\n"
     if a.out:
-        with open(a.out, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(text)
+        from defs_io import write_output
+
+        def writer(destination):
+            with open(destination, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+
+        write_output(a.out, writer)
         print("wrote %s" % a.out)
     else:
         sys.stdout.write(text)

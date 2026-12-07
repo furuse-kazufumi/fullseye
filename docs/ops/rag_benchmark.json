@@ -54,7 +54,7 @@
     {"id":"ge02","category":"general","lang":"ja","query":"画像を大津法で二値領域にする","start_sort":"image","goal_sort":"region","relevant":["otsu"],"evidence":{"otsu":"examples/example_inner_diameter_mm.py:66"}},
     {"id":"ge03","category":"general","lang":"ja","query":"領域の面積と重心位置を測る","start_sort":"region","goal_sort":"feature","relevant":["area_center"],"evidence":{"area_center":"examples/example_inner_diameter_mm.py:73"}},
     {"id":"ge04","category":"general","lang":"ja","query":"連結した製品領域の個数を数える","start_sort":"region","goal_sort":"feature","relevant":["count_obj"],"evidence":{"count_obj":"examples/gallery2d_features.py:188"}},
-    {"id":"ge05","category":"general","lang":"en","query":"remove impulse noise with a median filter","start_sort":"image","goal_sort":"image","relevant":["cv_median"],"evidence":{"cv_median":"examples/find_ops_by_meaning.py:65"}},
+    {"id":"ge05","category":"general","lang":"en","query":"remove impulse noise with a median filter","start_sort":"image","goal_sort":"image","relevant":["cv_median"],"evidence":{"cv_median":"examples/gallery2d_smoothing_rank.py:79"}},
     {"id":"ge06","category":"general","lang":"zh","query":"用大津阈值分割前景区域","start_sort":"image","goal_sort":"region","relevant":["otsu"],"evidence":{"otsu":"examples/example_inner_diameter_mm.py:66"}},
     {"id":"ge07","category":"general","lang":"ko","query":"영역의 면적과 중심 위치 측정","start_sort":"region","goal_sort":"feature","relevant":["area_center"],"evidence":{"area_center":"examples/example_inner_diameter_mm.py:73"}},
     {"id":"ge08","category":"general","lang":"de","query":"getrennte Regionen zählen","start_sort":"region","goal_sort":"feature","relevant":["count_obj"],"evidence":{"count_obj":"examples/gallery2d_features.py:188"}}

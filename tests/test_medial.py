@@ -38,6 +38,15 @@ def solid_cylinder(size, r, axis_margin=4):
     return (radial <= r) & (zz >= axis_margin) & (zz <= size - 1 - axis_margin)
 
 
+def stepped_cylinder(size=41, thin_radius=3, thick_radius=7, axis_margin=4):
+    """半径の異なる二段円柱 / A connected cylinder with thin and thick sections."""
+    zz, yy, xx = np.mgrid[0:size, 0:size, 0:size]
+    cy = cx = (size - 1) / 2.0
+    radial = np.sqrt((yy - cy) ** 2 + (xx - cx) ** 2)
+    radius = np.where(zz < size // 2, thin_radius, thick_radius)
+    return (radial <= radius) & (zz >= axis_margin) & (zz <= size - 1 - axis_margin)
+
+
 def straight_rod(size, length, axis=0):
     """1 voxel 幅の直線骨格(端点2・分岐0)。"""
     sk = np.zeros((size, size, size), dtype=bool)
@@ -173,17 +182,36 @@ def test_distance_ridge_consistency():
     assert np.array_equal(edt, distance_transform_edt(vol).astype(np.float64))
     assert np.all(vol[ridge]), "ridge が前景外"
     points, radius = medial.medial_axis_points(vol)
+    assert points.shape[0] > 0
+    assert radius.shape == (points.shape[0],)
     idx = points.astype(int)
     assert np.allclose(radius, edt[idx[:, 0], idx[:, 1], idx[:, 2]])
 
 
 def test_min_radius_filters_thin_medial():
-    """min_radius で薄い(半径の小さい)medial を除外できる。"""
-    vol = solid_cylinder(41, 7)
+    """データ由来の閾値で細い medial を除外する / Filter thin medial points with a data-derived threshold."""
+    vol = stepped_cylinder()
     _, r_all = medial.medial_axis_points(vol, min_radius=0.0)
-    _, r_hi = medial.medial_axis_points(vol, min_radius=3.0)
-    assert r_hi.size <= r_all.size
-    assert r_hi.min(initial=99.0) > 3.0 if r_hi.size else True
+    assert r_all.size > 0
+    levels = np.unique(r_all)
+    assert levels.size >= 2
+    threshold = float((levels[0] + levels[-1]) / 2.0)
+    _, r_hi = medial.medial_axis_points(vol, min_radius=threshold)
+    assert 0 < r_hi.size < r_all.size
+    assert r_hi.min() > threshold
+
+
+def test_medial_regression_rejects_typed_empty_result(monkeypatch):
+    """型だけ正しい空結果を回帰検出する / Reject a typed empty result from the medial operator."""
+    def fake_empty_medial_axis(volume, min_radius=0.0):
+        del volume, min_radius
+        return np.empty((0, 3), dtype=np.float64), np.empty((0,), dtype=np.float64)
+
+    monkeypatch.setattr(medial, "medial_axis_points", fake_empty_medial_axis)
+    with pytest.raises(AssertionError):
+        test_distance_ridge_consistency()
+    with pytest.raises(AssertionError):
+        test_min_radius_filters_thin_medial()
 
 
 @pytest.mark.parametrize("bad", [np.zeros((8, 8)), np.zeros((8, 8, 8, 2)), np.zeros((0, 0, 0))])

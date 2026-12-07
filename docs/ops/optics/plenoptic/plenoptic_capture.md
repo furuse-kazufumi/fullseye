@@ -8,7 +8,7 @@ gpu: なし
 examples: [plenoptic_capture_pipeline, poc_plenoptic_camera]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.4  # fullseye lib version this note was generated for
+version: 1.2.5  # fullseye lib version this note was generated for
 ---
 
 # plenoptic_capture — OPTICS `plenoptic` op

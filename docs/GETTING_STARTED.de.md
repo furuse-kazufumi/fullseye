@@ -3,7 +3,7 @@ title: "Erste Schritte (in 5 Minuten startklar)"
 description: "Installieren Sie Fullseye und führen Sie in fünf Minuten Ihren ersten Operator aus."
 lang: de
 ---
-<!-- i18n-source-sha: 78a1bef461d6 -->
+<!-- i18n-source-sha: f7ad45e48ef2 -->
 # Erste Schritte (in 5 Minuten startklar)
 
 <!-- i18n-switcher -->
@@ -18,9 +18,11 @@ ausgeführt werden** (schlägt eines fehl, wird die CI rot).
 
 | Einstieg | Zielgruppe | 5 Min: erst mal laufen lassen | 30 Min: dem Inneren folgen | Halber Tag: mit eigenen Daten |
 |---|---|---|---|---|
-| **Erklärbare Sichtprüfung** | Prüfung · Qualitätssicherung | `py -3.11 examples/poc_solder_fillet_aoi.py` — AOI für Lötstellen (Fillet) | `py -3.11 examples/poc_fabric_defect.py` — verpasste und falsche Treffer getrennt gezählt | [CAPABILITIES.md](CAPABILITIES.md), Abschnitt "Finden" → in Studio mit eigenen Bildern |
-| **3-D für Robotik** | Robotik · 3-D-Messung | `py -3.11 examples/perception_pipeline.py` — Stereo → Tiefe → Punktwolke → Begehbarkeit | `py -3.11 examples/grasp_pose.py` — Punktwolke auf ein Modell ausgerichtet, 6-DoF-Pose und Greifrichtung | [EXAMPLES_3D.md](EXAMPLES_3D.md) → eigene Punktwolken/Meshes einspeisen |
-| **Physikbasierte zerstörungsfreie Prüfung** | Röntgen · Optik · Messtechnik | `py -3.11 examples/ct_reconstruction.py` — Projektion → Rekonstruktion → Abmessung in mm und Fehleranzahl | `py -3.11 examples/poc_ct_void_morphology.py` — warum eine einzelne Pass/Fail-Zahl blind für die Form ist | [CAPABILITIES.md](CAPABILITIES.md), Abschnitt "Formgebung" → mit eigenen Volumendaten |
+| **Erklärbare Sichtprüfung** | Prüfung · Qualitätssicherung | `python -m examples.poc_solder_fillet_aoi` — AOI für Lötstellen (Fillet) | `python -m examples.poc_fabric_defect` — verpasste und falsche Treffer getrennt gezählt | [CAPABILITIES.md](CAPABILITIES.md), Abschnitt "Finden" → in Studio mit eigenen Bildern |
+| **3-D für Robotik** | Robotik · 3-D-Messung | `python -m examples.perception_pipeline` — Stereo → Tiefe → Punktwolke → Begehbarkeit | `python -m examples.grasp_pose` — Punktwolke auf ein Modell ausgerichtet, 6-DoF-Pose und Greifrichtung | [EXAMPLES_3D.md](EXAMPLES_3D.md) → eigene Punktwolken/Meshes einspeisen |
+| **Physikbasierte zerstörungsfreie Prüfung** | Röntgen · Optik · Messtechnik | `python -m examples.ct_reconstruction` — Projektion → Rekonstruktion → Abmessung in mm und Fehleranzahl | `python -m examples.poc_ct_void_morphology` — warum eine einzelne Pass/Fail-Zahl blind für die Form ist | [CAPABILITIES.md](CAPABILITIES.md), Abschnitt "Formgebung" → mit eigenen Volumendaten |
+
+Die `python -m examples.<name>`-Befehle funktionieren nach der PyPI-Installation aus jedem Arbeitsverzeichnis. Bei einem Clone führen Sie den entsprechenden Befehl `py -3.11 examples/<name>.py` aus dem Clone-Stammverzeichnis aus.
 
 Jedes Beispiel besitzt einen **Referenzwert (Ground Truth)** (geschlossene Lösung oder synthetische Daten). Der
 Nullpunkt (Ergebnis bei Untätigkeit) wird immer mit angegeben, sodass Sie selbst prüfen können, ob etwas wirklich

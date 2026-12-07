@@ -76,6 +76,8 @@ def verdict_of(st: dict, *, op_name: str | None, out_sort: str | None) -> dict:
         return {"verdict": "unknown", "reasons": ["数値で要約できない返り値 %s" % k], "escalate": False}
     if st["size"] == 0:
         return {"verdict": "empty", "reasons": ["返り値が空(size=0)"], "escalate": True}
+    if st.get("nonfinite") == st["size"]:
+        return {"verdict": "nonfinite", "reasons": ["all array values are non-finite"], "escalate": True}
     if "min" not in st:
         return {"verdict": "unknown", "reasons": ["数値配列でない(%s)" % st.get("dtype")], "escalate": False}
 
@@ -129,6 +131,9 @@ def _panel(v, *, pseudocolor: bool) -> np.ndarray | None:
     import imgio
     a = np.asarray(v)
     if a.ndim == 3 and a.shape[-1] == 3:
+        # Empty colour images cannot be resized into a preview.
+        if a.shape[0] <= 0 or a.shape[1] <= 0:
+            return None
         return np.clip(a.astype(np.float64), 0, 1)
     if a.ndim != 2 or a.size == 0:
         return None

@@ -25,6 +25,18 @@ import ops
 import problems
 
 
+def _score_fixed_genome(prob, genome, data) -> float:
+    """Score a reported genome as a fixed pipeline and propagate backend failures.
+
+    Random search still uses the fail-soft evolutionary scorer on TRAIN.  Its
+    held-out score is a report and null-floor input, so optional-backend misses
+    must be visible rather than serialized as ``-Infinity``.
+    TRAIN の探索は fail-soft のまま、held-out の報告値と null の床は固定
+    pipeline として採点し、optional backend の欠けを ``-Infinity`` にしない。
+    """
+    return prob.score_stages(ops.decode(genome, prob.in_sort), data)
+
+
 def bench_problem(name, workdir, gens, pop, seed, n_train, n_holdout, size, random_samples):
     prob = problems.PROBLEMS[name]
     tr = prob.make(n_train, size, seed)
@@ -40,7 +52,7 @@ def bench_problem(name, workdir, gens, pop, seed, n_train, n_holdout, size, rand
         s = prob.score(g, tr)
         if s > best_tr:
             best_tr, best_g = s, g
-    random_ho = float(prob.score(best_g, ho))
+    random_ho = float(_score_fixed_genome(prob, best_g, ho))
 
     # evolve.run reads this for the config + a warm-start random genome
     (Path(workdir) / f"baseline_{name}.json").write_text(json.dumps({

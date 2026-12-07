@@ -32,6 +32,7 @@ import json
 import math
 import os
 import shutil
+import stat as _stat
 import tempfile
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -224,6 +225,13 @@ def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, su
         os.replace(temporary, target)
     except BaseException:
         try:
+            # On Windows a failed replace can leave the staging file read-only
+            # (write_output preserves the destination mode).  Make cleanup
+            # possible before unlinking it; POSIX ignores this extra chmod.
+            os.chmod(temporary, 0o600)
+        except OSError:
+            pass
+        try:
             os.unlink(temporary)
         except OSError:
             pass
@@ -334,6 +342,65 @@ def _atomic_create(path: str | os.PathLike, writer: Callable[[str], object], *, 
             pass
         raise
     return requested
+def write_output(path: str | os.PathLike | int, writer: Callable[[str | int], object], *,
+                 suffix: str | None = None):
+    """利用者向け出力を安全に保存する薄い共通層 / write a report without truncating it first.
+
+    通常ファイル(または未作成のパス)は :func:`atomic_write` に通し、既存の通常ファイルの
+    mode と新規 ``open(..., "w")`` 相当の umask を一時ファイルへ写す。fd と ``os.devnull``
+    など通常ファイルでない出力先は、デバイスを置き換えないよう従来どおり直接 writer に渡す。
+    """
+    if isinstance(path, int):
+        writer(path)
+        return path
+
+    requested = os.fspath(path)
+    try:
+        existing = os.stat(requested)
+    except FileNotFoundError:
+        existing = None
+    except OSError:
+        existing = None
+    if existing is not None and not _stat.S_ISREG(existing.st_mode):
+        writer(requested)
+        return path
+
+    old_mode = _stat.S_IMODE(existing.st_mode) if existing is not None else None
+    if old_mode is None:
+        old_umask = os.umask(0)
+        os.umask(old_umask)
+        new_mode = 0o666 & ~old_umask
+    else:
+        new_mode = old_mode
+
+    def staged_writer(temporary):
+        result = writer(temporary)
+        os.chmod(temporary, new_mode)
+        return result
+
+    atomic_write(requested, staged_writer, suffix=suffix)
+    return path
+
+
+def append_text_record(path: str | os.PathLike, text: str):
+    """追記前に通常ファイルの JSONL/1 行境界を補う / append without joining records.
+
+    正の長さの通常ファイルだけをバイナリで 1 byte 確認する。デバイス、FIFO、消えた
+    パス、確認中の I/O エラーは判定せず、従来の text append にそのまま委ねる。
+    """
+    needs_separator = False
+    try:
+        info = os.stat(path)
+        if _stat.S_ISREG(info.st_mode) and info.st_size > 0:
+            with open(path, "rb") as handle:
+                handle.seek(-1, os.SEEK_END)
+                needs_separator = handle.read(1) != b"\n"
+    except OSError:
+        pass
+    with open(path, "a", encoding="utf-8") as handle:
+        if needs_separator:
+            handle.write("\n")
+        handle.write(text)
 
 
 def atomic_write_pair(path_a: str | os.PathLike, path_b: str | os.PathLike,

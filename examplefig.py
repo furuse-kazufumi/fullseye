@@ -116,6 +116,10 @@ ENV_SWITCH = "FULLSEYE_FIGURES"
 def _auto_default() -> None:
     """素で ``py examples/poc_x.py`` と走らせた人にも図が見えるように、PoC の既定出力先を決める。
 
+    A wheel runs from ``site-packages``; its figures must go to the caller's
+    working directory, not into the read-only installation. / wheel 実行時は
+    ``site-packages`` ではなく、呼び出し側の作業ディレクトリへ書く。
+
     ★2026-09-20(ユーザー「サンプルを動かした人がびっくりする体験を」): 図は ``FULLSEYE_FIGURE_DIR`` を
     立てたときだけ出ていたので、素で走らせた人には文字しか見えなかった。``examples/poc_*.py`` として
     起動され、環境変数が無ければ ``<repo>/out/figures/<PoC 名>/``(gitignore 済み)に書き、置き場所を
@@ -132,7 +136,11 @@ def _auto_default() -> None:
     mp = Path(main)
     if not (mp.stem.startswith("poc_") and mp.suffix == ".py" and mp.parent.name == "examples"):
         return
-    d = mp.resolve().parent.parent / "out" / "figures" / mp.stem
+    package_root = mp.resolve().parent.parent
+    # A checkout has its marker beside ``examples``; an installed wheel does not.
+    # / clone には ``examples`` と同じ階層に目印があり、wheel には無い。
+    output_root = package_root if (package_root / "pyproject.toml").is_file() else Path.cwd()
+    d = output_root / "out" / "figures" / mp.stem
     # 既定の置き場は PoC 自身の出力しか無いので、前回の図(番号つき)と台帳を先に消す —— 2 回走らせると
     # 01_a.png と 01_b.png が混ざり、台帳と食い違う(2026-09-20 に実測)。
     if d.is_dir():

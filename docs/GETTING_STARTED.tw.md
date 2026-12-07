@@ -3,7 +3,7 @@ title: "快速上手（5 分鐘跑起來）"
 description: "本頁說明如何安裝Fullseye，並在五分鐘內執行第一個運算子。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: 78a1bef461d6 -->
+<!-- i18n-source-sha: f7ad45e48ef2 -->
 # 快速上手（5 分鐘跑起來）
 
 <!-- i18n-switcher -->
@@ -17,9 +17,11 @@ Fullseye 涵蓋範圍很廣，如果不能先決定「第一個要打開哪一�
 
 | 入口 | 適合對象 | 5 分鐘:先跑起來 | 30 分鐘:深入內部 | 半天:用自己的資料 |
 |---|---|---|---|---|
-| **可解釋的外觀檢測** | 檢測·品質保證 | `py -3.11 examples/poc_solder_fillet_aoi.py` 錫膏(fillet)AOI | `py -3.11 examples/poc_fabric_defect.py` 把漏檢與誤判分開計算 | [CAPABILITIES.md](CAPABILITIES.md) 的「發現」→ 在 Studio 中用自己的影像 |
-| **面向機器人的 3-D** | 機器人·3-D 量測 | `py -3.11 examples/perception_pipeline.py` 立體視覺→深度→點雲→可通行性 | `py -3.11 examples/grasp_pose.py` 將點雲對齊模型，得到 6-DoF 姿態與夾取方向 | [EXAMPLES_3D.md](EXAMPLES_3D.md) → 輸入自己的點雲/網格 |
-| **以物理為基礎的非破壞檢測** | X 光·光學·計量 | `py -3.11 examples/ct_reconstruction.py` 投影→重建→尺寸(mm)與缺陷數 | `py -3.11 examples/poc_ct_void_morphology.py` 為什麼「合格/不合格」這一個數字對形狀是盲目的 | [CAPABILITIES.md](CAPABILITIES.md) 的「成形」→ 用自己的體積資料 |
+| **可解釋的外觀檢測** | 檢測·品質保證 | `python -m examples.poc_solder_fillet_aoi` 錫膏(fillet)AOI | `python -m examples.poc_fabric_defect` 把漏檢與誤判分開計算 | [CAPABILITIES.md](CAPABILITIES.md) 的「發現」→ 在 Studio 中用自己的影像 |
+| **面向機器人的 3-D** | 機器人·3-D 量測 | `python -m examples.perception_pipeline` 立體視覺→深度→點雲→可通行性 | `python -m examples.grasp_pose` 將點雲對齊模型，得到 6-DoF 姿態與夾取方向 | [EXAMPLES_3D.md](EXAMPLES_3D.md) → 輸入自己的點雲/網格 |
+| **以物理為基礎的非破壞檢測** | X 光·光學·計量 | `python -m examples.ct_reconstruction` 投影→重建→尺寸(mm)與缺陷數 | `python -m examples.poc_ct_void_morphology` 為什麼「合格/不合格」這一個數字對形狀是盲目的 | [CAPABILITIES.md](CAPABILITIES.md) 的「成形」→ 用自己的體積資料 |
+
+從 PyPI 安裝後，`python -m examples.<name>` 指令可在任意工作資料夾執行。使用 clone 時，請在 clone 根目錄執行對應的 `py -3.11 examples/<name>.py` 指令。
 
 每個範例都附有**真值**(封閉解或合成資料)。一律並列給出零點(什麼都不做時)的結果，
 所以你可以自行判斷是否真的「有效」。目前驗證到什麼程度的台帳在

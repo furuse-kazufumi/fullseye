@@ -3,7 +3,7 @@ title: "Getting started (running in 5 minutes)"
 description: "Install Fullseye and run your first operator in five minutes."
 lang: en
 ---
-<!-- i18n-source-sha: 78a1bef461d6 -->
+<!-- i18n-source-sha: f7ad45e48ef2 -->
 # Getting started (running in 5 minutes)
 
 <!-- i18n-switcher -->
@@ -18,14 +18,17 @@ breaks, CI goes red).
 
 | Way in | Who it's for | 5 min: just run it | 30 min: follow the internals | Half a day: on your own data |
 |---|---|---|---|---|
-| **Explainable visual inspection** | inspection / QA | `py -3.11 examples/poc_solder_fillet_aoi.py` — AOI of a solder fillet | `py -3.11 examples/poc_fabric_defect.py` — count misses and false alarms separately | "Detect" in [CAPABILITIES.md](CAPABILITIES.en.md) → your own image in Studio |
-| **3-D for robots** | robotics / 3-D metrology | `py -3.11 examples/perception_pipeline.py` — stereo → depth → point cloud → traversability | `py -3.11 examples/grasp_pose.py` — fit a point cloud to a model for 6-DoF pose and grasp direction | [EXAMPLES_3D.md](EXAMPLES_3D.md) → feed your own cloud/mesh |
-| **Physics-based NDT** | X-ray / optics / metrology | `py -3.11 examples/ct_reconstruction.py` — projection → reconstruction → dimensions in mm and defect count | `py -3.11 examples/poc_ct_void_morphology.py` — why a single pass/fail number is blind to shape | "Shape" in [CAPABILITIES.md](CAPABILITIES.en.md) → your own volume |
+| **Explainable visual inspection** | inspection / QA | `python -m examples.poc_solder_fillet_aoi` — AOI of a solder fillet | `python -m examples.poc_fabric_defect` — count misses and false alarms separately | "Detect" in [CAPABILITIES.md](CAPABILITIES.en.md) → your own image in Studio |
+| **3-D for robots** | robotics / 3-D metrology | `python -m examples.perception_pipeline` — stereo → depth → point cloud → traversability | `python -m examples.grasp_pose` — fit a point cloud to a model for 6-DoF pose and grasp direction | [EXAMPLES_3D.md](EXAMPLES_3D.md) → feed your own cloud/mesh |
+| **Physics-based NDT** | X-ray / optics / metrology | `python -m examples.ct_reconstruction` — projection → reconstruction → dimensions in mm and defect count | `python -m examples.poc_ct_void_morphology` — why a single pass/fail number is blind to shape | "Shape" in [CAPABILITIES.md](CAPABILITIES.en.md) → your own volume |
 
 Every example **carries ground truth** (closed-form or synthetic). It always prints the null case
 (doing nothing), so you can judge for yourself whether something "worked". The ledger of how far
 each thing is actually validated is [MATURITY.md](MATURITY.md) — not written by hand, but counted
 from the gates that run and whether real data was involved.
+
+The `python -m examples.<name>` commands work after a PyPI install from any working directory.
+From a clone, run the corresponding `py -3.11 examples/<name>.py` command from the clone root.
 
 ---
 

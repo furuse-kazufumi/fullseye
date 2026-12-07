@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery_drive_world_objects, poc_kendama]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.4  # fullseye lib version this note was generated for
+version: 1.2.5  # fullseye lib version this note was generated for
 ---
 
 # kendama_world — DRIVE `kendamaworld` op

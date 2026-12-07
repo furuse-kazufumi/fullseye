@@ -109,6 +109,11 @@ def _interpreter():
     return {"isolated": int(sys.flags.isolated), "path": list(sys.path), "cwd": os.getcwd()}
 
 
+def _raise_long(chars=1000):
+    """長い安全な詳細を投げ、worker 境界の上限を観測する / Raise a long safe detail for the worker bound."""
+    raise ValueError("x" * int(chars))
+
+
 TABLE.update({name: {"func": func} for name, func in {
     "big_string": _big_string, "float_list": _float_list, "nul_string": _nul_string,
-    "shared_tree": _shared_tree, "interpreter": _interpreter}.items()})
+    "shared_tree": _shared_tree, "interpreter": _interpreter, "raise_long": _raise_long}.items()})

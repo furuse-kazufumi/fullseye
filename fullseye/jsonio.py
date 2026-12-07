@@ -479,9 +479,13 @@ def from_json(text, *, max_bytes=None, max_pixels=None, strict=False):
 def save_json(value, sort, path, *, readable=False, indent=None):
     """Write ``to_json(value, sort)`` to *path* (UTF-8, ``\n`` newlines). Returns *path*."""
     text = to_json(value, sort, readable=readable, indent=indent)
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
-    return path
+    from defs_io import write_output
+
+    def writer(destination):
+        with open(destination, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+
+    return write_output(path, writer)
 
 
 def load_json(path):

@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — पूरी गाइड"
 description: "Fullseye के installation विकल्प, optional dependencies और verification steps।"
 lang: hi
 ---
-<!-- i18n-source-sha: 81cfa620b388 -->
+<!-- i18n-source-sha: 24670361950b -->
 # Installation / Environment Setup — पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -122,7 +122,7 @@ Install किए बिना आज़माने के लिए repository
 
 ```powershell
 $env:PYTHONPATH = "<path-to-fullseye>"
-py -3.11 -c "import fullseye; print(fullseye.version())"      # 0.1.0
+py -3.11 -c "import fullseye; print(fullseye.version())"
 ```
 
 `pip install fullseye` के बाद `fullseye` या `fullseye-studio` को पहली बार interactive terminal में चलाने पर Windows Start menu या Linux application menu में **Fullseye Studio** एक बार register होता है। virtual environment का entry उसी environment का Python चलाता है। बाद में user के entry मिटाने पर सामान्य command उसे फिर नहीं बनाता। सफलता पर program अभी नीचे दी गई Japanese पंक्ति दिखाता है; इसका अर्थ registration सफल होना और removal command बताना है:
@@ -264,5 +264,4 @@ PyPI wheel में `coverage` exit 0 के साथ समाप्त ह�
 checkout-only `data/halcon_operators.json` चाहिए। यह wheel में उपलब्ध अगले कदम `fullseye ops`,
 `fullseye has`, `fullseye doctor` सुझाता है; detailed report के लिए checkout में चलाएँ।
 
-`fullseye.version()` `0.1.0` लौटाता है, और `op_names()` 860 registry operators लौटाता है
-(2026-09-03 तक)।
+ऊपर दिया गया जाँच कमांड `fullseye.version()` और `op_names()` के वर्तमान मान दिखाता है। ये मान हर release में बदल सकते हैं, इसलिए यहाँ स्थिर संख्याएँ नहीं लिखी गई हैं।

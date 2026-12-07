@@ -19,7 +19,9 @@ from __future__ import annotations
 import hashlib
 import math
 import os
+import re
 import tempfile
+from contextlib import contextmanager
 from collections import OrderedDict
 
 import numpy as np
@@ -217,6 +219,8 @@ class HandleStore:
         self._parts: dict[str, tuple[tuple[int, ...], int]] = {}       # ハンドル → (配列の id, 配列でない大きさ)
         self._array_refs: dict[int, list] = {}                         # 配列の id → [配列, 持っているハンドルの数]
         self._held = 0
+        self._defer_evictions = 0
+        self._deferred_deletions: set[str] = set()
 
     def checkpoint(self) -> dict:
         """Capture mutable handle state for a transaction / 変更を取り消すための状態を保存する。"""
@@ -231,7 +235,42 @@ class HandleStore:
             "array_refs": {key: [row[0], row[1]] for key, row in self._array_refs.items()},
             "held": self._held,
             "seq": self._seq,
+            "defer_evictions": self._defer_evictions,
+            "deferred_deletions": set(self._deferred_deletions),
         }
+
+    def begin_transaction(self) -> dict:
+        """Begin a store transaction whose evicted files remain until commit."""
+        checkpoint = self.checkpoint()
+        self._defer_evictions += 1
+        return checkpoint
+
+    def commit(self, checkpoint: dict) -> None:
+        """Commit a transaction and remove deferred evicted files."""
+        previous_depth = checkpoint.get("defer_evictions", 0)
+        self._defer_evictions = previous_depth
+        if previous_depth:
+            return
+        live = {path for paths in self._files.values() for path in paths}
+        pending = self._deferred_deletions
+        self._deferred_deletions = set()
+        for path in pending - live:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+    @contextmanager
+    def transaction(self):
+        """Run store mutations atomically, including their files."""
+        checkpoint = self.begin_transaction()
+        try:
+            yield
+        except BaseException:
+            self.restore(checkpoint)
+            raise
+        else:
+            self.commit(checkpoint)
 
     def restore(self, checkpoint: dict) -> None:
         """Restore a checkpoint and discard newly created files / 状態と一時ファイルを復元する。"""
@@ -239,7 +278,9 @@ class HandleStore:
         keep.update(row[0] for row in checkpoint["viewers"].values())
         current = {path for paths in self._files.values() for path in paths}
         current.update(row[0] for row in self._viewers.values())
-        for path in current - keep:
+        checkpoint_deferred = set(checkpoint.get("deferred_deletions", ()))
+        newly_deferred = self._deferred_deletions - checkpoint_deferred
+        for path in (current - keep) | (newly_deferred - keep):
             try:
                 os.remove(path)
             except OSError:
@@ -254,21 +295,33 @@ class HandleStore:
         self._array_refs = {key: [row[0], row[1]] for key, row in checkpoint["array_refs"].items()}
         self._held = checkpoint["held"]
         self._seq = checkpoint["seq"]
+        self._defer_evictions = checkpoint.get("defer_evictions", 0)
+        self._deferred_deletions = set(checkpoint.get("deferred_deletions", ()))
 
     # ---------------------------------------------------------------- paths
     def display_path(self, path: str) -> str:
         """Return an MCP-safe path label without exposing host roots or home dirs."""
         try:
             real = os.path.realpath(path)
+            real_cmp = os.path.normcase(real)
             for root in self.roots:
-                if real == root:
+                root_cmp = os.path.normcase(root)
+                if real_cmp == root_cmp:
                     return "<root>"
-                if real.startswith(root + os.sep):
+                if real_cmp.startswith(root_cmp.rstrip("\\/") + os.sep):
                     return "<root>/" + os.path.relpath(real, root).replace(os.sep, "/")
         except (ValueError, OSError):
             # ★2026-11-13(報告 10 / S7): path=NUL などの装置名で relpath が ValueError を投げ、-32603 になっていた
             real = str(path)
         return "<outside>/" + (os.path.basename(real.replace("\\", "/").rstrip("/")) or "?")
+
+    def safe_exception_detail(self, exc: BaseException) -> str:
+        """Return exception detail with host paths removed before truncation.
+
+        Keep decoder reasons when safe; if an unknown absolute path remains,
+        fail closed with a fixed marker instead of guessing that it is safe.
+        """
+        return safe_exception_detail(exc, roots=self.roots)
 
     def _inside_roots(self, path: str) -> bool:
         try:
@@ -388,10 +441,13 @@ class HandleStore:
         # そのハンドルの小図と、生きていないハンドルに書かれた小図(書いた時には追い出されていた物)を消す
         for owner in [handle] + [h for h in self._files if h not in self._meta and h != handle]:
             for path in self._files.pop(owner, ()):
-                try:
-                    os.remove(path)
-                except OSError:
-                    pass
+                if self._defer_evictions:
+                    self._deferred_deletions.add(path)
+                else:
+                    try:
+                        os.remove(path)
+                    except OSError:
+                        pass
         ids, other = self._parts.pop(handle, ((), 0))
         self._held -= other
         for aid in ids:
@@ -475,7 +531,7 @@ class HandleStore:
                 shape, dtype = _npy_header(real)
             except Exception as exc:                            # noqa: BLE001 - 中身は untrusted
                 raise HandleError("読めない画像: %s(.npy の見出しが読めない: %s)"
-                                  % (self.display_path(real), str(exc)[:200])) from None
+                                  % (self.display_path(real), self.safe_exception_detail(exc))) from None
             if dtype.kind not in "biufc":
                 raise HandleError("読めない画像: %s(数値の配列でない .npy、dtype=%s。復号しない)"
                                   % (self.display_path(real), dtype))
@@ -512,7 +568,8 @@ class HandleStore:
             raise
         except Exception as exc:                                # noqa: BLE001 - 中身は untrusted
             raise HandleError("読めない画像: %s(%s: %s)"
-                              % (self.display_path(real), type(exc).__name__, str(exc)[:200])) from None
+                              % (self.display_path(real),
+                                 *self.safe_exception_detail(exc).split(": ", 1))) from None
         loaded = {"sort": sort, "shape": list(arr.shape), "dtype": str(arr.dtype),
                   "array": True, "bytes": int(arr.nbytes),
                   "provenance": [{"load": self.display_path(real)}], "_value": arr}
@@ -559,25 +616,145 @@ class HandleStore:
         # ★2026-11-22(独立レビュー): Windows で大文字小文字だけ違う名前を別の台帳行にし、
         #   古い行を追い出す時に新しい行と同じ実体を消した。normcase した鍵で書き換えにする。
         key = os.path.normcase(path)
-        previous = self._viewers.pop(key, None)
+        fd, temporary = tempfile.mkstemp(prefix=".%s-" % name, suffix=".tmp", dir=self.thumb_dir)
+        os.close(fd)
+        try:
+            with open(temporary, "wb") as fh:
+                fh.write(data)
+            os.replace(temporary, path)
+        except BaseException:
+            try:
+                os.remove(temporary)
+            except OSError:
+                pass
+            raise
+
+        viewers = self._viewers.copy()
+        previous = viewers.pop(key, None)
+        self._viewers = viewers
+        # ★2026-12-07(PR #394 の CI、Linux): 大文字小文字だけ違う古い名前(A.html → a.html)は、
+        #   大文字小文字を区別するファイルシステムでは別の実体として残り、上限の外で溜まった。
+        #   新しい実体を書いた後に消すので、同じ実体(Windows)を消さないよう samefile で確かめる。
         if previous is not None and previous[0] != path:
             try:
-                os.remove(previous[0])
+                same = os.path.samefile(previous[0], path)
             except OSError:
-                pass
-        while self._viewers and (len(self._viewers) >= self.max_viewer_files
-                                 or sum(row[1] for row in self._viewers.values()) + len(data) > self.max_viewer_bytes):
-            _old_key, (old, _size) = self._viewers.popitem(last=False)
-            try:
-                os.remove(old)
-            except OSError:
-                pass
-        with open(path, "wb") as fh:
-            fh.write(data)
+                same = False
+            if not same:
+                try:
+                    os.remove(previous[0])
+                except OSError:
+                    pass
         self._viewers[key] = (path, len(data))
+        while self._viewers and (len(self._viewers) > self.max_viewer_files
+                                 or sum(row[1] for row in self._viewers.values()) > self.max_viewer_bytes):
+            _old_key, (old, _size) = self._viewers.popitem(last=False)
+            if old != path:
+                try:
+                    os.remove(old)
+                except OSError:
+                    pass
         return path
 
     def stats(self) -> dict:
         return {"alive": len(self._meta), "evicted": len(self._evicted),
                 "bytes":self._held,"max_bytes":self.max_bytes,
                 "max_items": self.max_items, "roots": self.roots, "thumb_dir": self.thumb_dir}
+
+
+_WINDOWS_ABSOLUTE_PATH = re.compile(
+    r"(?<![A-Za-z0-9_>])(?:[A-Za-z]:[\\/]|\\\\[A-Za-z0-9._~-]+[\\/])[^\s'\"`()\[\]{}<>]+"
+)
+_POSIX_ABSOLUTE_PATH = re.compile(
+    r"(?<![A-Za-z0-9_>])/(?:[A-Za-z0-9._~-]+/)+(?:[A-Za-z0-9._~-]+)?"
+)
+_RELATIVE_PATH = re.compile(
+    r"(?<![A-Za-z0-9_.>])(?:(?:\.\./)+|\./)(?:[A-Za-z0-9._~-]+/)+(?:[A-Za-z0-9._~-]+)?"
+)
+_HTTP_URL_PATH = re.compile(
+    r"(?<![A-Za-z0-9_.])https?://(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)"
+    r"(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~!$&'()*+;=@%~-]+)*"
+    r"(?=$|[\s\"'`()\[\]{}<>?,#])",
+    re.IGNORECASE,
+)
+
+
+def _path_forms(path: str) -> set[str]:
+    """Return raw, resolved, slash, and repr-escaped forms of a path."""
+    forms: set[str] = set()
+    candidates = [str(path)]
+    try:
+        candidates.extend((os.path.abspath(path), os.path.realpath(path), os.path.normpath(path)))
+    except (OSError, ValueError, TypeError):
+        pass
+    if os.name == "nt":
+        try:
+            import ctypes
+            for api_name in ("GetLongPathNameW", "GetShortPathNameW"):
+                api = getattr(ctypes.windll.kernel32, api_name)
+                api.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32]
+                api.restype = ctypes.c_uint32
+                for candidate in tuple(candidates):
+                    buffer = ctypes.create_unicode_buffer(32768)
+                    size = api(candidate, buffer, len(buffer))
+                    if 0 < size < len(buffer):
+                        candidates.append(buffer.value)
+        except (AttributeError, OSError, TypeError, ValueError):
+            pass
+    for candidate in candidates:
+        if not candidate:
+            continue
+        forms.update((candidate, candidate.replace("\\", "/"), candidate.replace("/", "\\"),
+                      candidate.replace("\\", "\\\\"), repr(candidate),
+                      repr(candidate)[1:-1] if len(repr(candidate)) >= 2 else repr(candidate)))
+    return {form for form in forms if form}
+
+
+def _contains_absolute_path(text: str) -> bool:
+    """Detect an absolute path left after known roots were redacted."""
+    if _WINDOWS_ABSOLUTE_PATH.search(text):
+        return True
+    # http(s) URL のパスは URL text として残し、query/fragment の絶対パスは検出する。
+    # Keep URL paths in the probe as URL text, while scanning query/fragment paths.
+    probe = _HTTP_URL_PATH.sub("@", text)
+    relative_spans = tuple((match.start(), match.end()) for match in _RELATIVE_PATH.finditer(probe))
+    for match in _POSIX_ABSOLUTE_PATH.finditer(probe):
+        if not any(start <= match.start() < end for start, end in relative_spans):
+            return True
+    return False
+
+
+def safe_exception_detail(exc: BaseException, *, roots=(), include_type: bool = True,
+                          max_chars: int = 200) -> str:
+    """Return a bounded exception detail with all known host paths redacted.
+
+    ``roots`` is shared by the in-process handle store and the isolated worker.
+    Raw, slash-normalized, repr-escaped, and home-directory forms are replaced
+    before truncation.  An absolute path that is not known is fail-closed.
+    ``include_type=False`` returns only the sanitized reason when the caller
+    already carries the exception type in a separate field.
+    """
+    try:
+        text = str(exc)
+    except Exception:                                           # noqa: BLE001 - untrusted exception text
+        text = "<unavailable exception detail>"
+    replacements: list[tuple[str, str]] = []
+    for root in roots:
+        if root:
+            replacements.extend((form, "<root>") for form in _path_forms(root))
+    home_paths = {
+        os.path.expanduser("~"),
+        os.environ.get("USERPROFILE", ""),
+        os.environ.get("HOME", ""),
+    }
+    for home in home_paths:
+        if home:
+            replacements.extend((form, "<home>") for form in _path_forms(home))
+    # Longest first keeps a configured child root more specific than home.
+    for form, label in sorted(set(replacements), key=lambda row: len(row[0]), reverse=True):
+        text = re.sub(re.escape(form), label,
+                      text, flags=re.IGNORECASE if os.name == "nt" else 0)
+    if _contains_absolute_path(text):
+        text = "details omitted"
+    detail = text[:max(0, int(max_chars))]
+    return ("%s: %s" % (type(exc).__name__, detail)) if include_type else detail

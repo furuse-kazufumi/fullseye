@@ -32,6 +32,11 @@ def _refine(genome, fit_fn, rng, steps=15, sigma=0.05):
     return g, best
 
 
+def _score_champion(prob, genome, data):
+    """Score a final champion without flooring dependency failures / 最終 champion は依存欠けを隠さず採点する。"""
+    return prob.score_stages(ops.decode(genome, prob.in_sort), data)
+
+
 def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=None,
         verbose=True, seed_baselines=False):
     """Evolve one problem for one seed; write champion/pareto; return the champion dict.
@@ -60,6 +65,9 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
         problem = prob.name
     else:
         prob = problems.PROBLEMS[problem]
+    # A failed optional branch is recorded only for this evolution run.
+    # 依存欠けをこの進化実行だけの通知用に記録し、候補列は変えない。
+    ops.reset_runtime_unavailable()
     wd = Path(workdir); wd.mkdir(parents=True, exist_ok=True)
     bpath = wd / f"baseline_{problem}.json"
     base = json.loads(bpath.read_text(encoding="utf-8")) if bpath.exists() else {}
@@ -114,15 +122,17 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
         if verbose and (gen % 10 == 0 or gen == gens - 1):
             print(f"  [{problem}] gen {gen:3d} train {champ_tr:.3f} holdout {holdout_fit(champ):.3f}", flush=True)
 
-    # Touch the LOCKED holdout exactly once, on the final champion only.
-    locked_holdout = round(prob.score(champ, locked), 4)
+    # Score both reported splits through the fail-closed fixed-pipeline path.
+    # 最終 champion の holdout / locked は依存欠けを -inf にせず外へ返す。
+    champion_holdout = round(_score_champion(prob, champ, ho), 4)
+    locked_holdout = round(_score_champion(prob, champ, locked), 4)
     champion = {
         "problem": problem, "unit": prob.unit,
         "genome": champ.tolist(), "pipeline": ops.pipeline_str(champ, prob.in_sort),
         # Name-pinned, index-independent champion record (cross-install reload via
         # ops.decode_by_names) — additive; does not affect selection or scoring.
         "pipeline_stages": ops.pipeline_stages(champ, prob.in_sort),
-        "train": round(champ_tr, 4), "holdout": round(holdout_fit(champ), 4),
+        "train": round(champ_tr, 4), "holdout": champion_holdout,
         "locked_holdout": locked_holdout,
         "config": cfg, "seed": seed, "gens": gens, "pop": pop,
     }
@@ -135,6 +145,8 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
     if verbose:
         print(f"[evolve:{problem}] champion: {champion['pipeline']} | train {champ_tr:.3f} "
               f"holdout {champion['holdout']:.3f} ({prob.unit})")
+        if (notice := ops.runtime_unavailable_summary()) is not None:
+            print(f"[evolve:{problem}] {notice}")
     return champion
 
 

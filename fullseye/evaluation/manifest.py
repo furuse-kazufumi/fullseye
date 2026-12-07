@@ -80,7 +80,12 @@ def write_manifest(path, manifest: Mapping[str, Any]) -> Path:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(_json_value(dict(manifest)), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    target.write_text(payload, encoding="utf-8")
+    from defs_io import write_output
+
+    def writer(destination):
+        Path(destination).write_text(payload, encoding="utf-8")
+
+    write_output(target, writer)
     return target
 
 
@@ -122,8 +127,15 @@ def summarize_video_frames(
     dtypes = {frame.dtype.str for frame in seq}
     if len(shapes) != 1 or len(dtypes) != 1:
         raise ValueError("video frames must have one shape and dtype")
-    if capture_fps <= 0 or playback_fps <= 0:
-        raise ValueError("video fps values must be positive")
+    try:
+        capture_fps = float(capture_fps)
+        playback_fps = float(playback_fps)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("video fps values must be finite and positive") from None
+    if not math.isfinite(capture_fps) or capture_fps <= 0:
+        raise ValueError("capture_fps must be finite and positive")
+    if not math.isfinite(playback_fps) or playback_fps <= 0:
+        raise ValueError("playback_fps must be finite and positive")
     mid = len(seq) // 2
     return {
         "frame_count": len(seq),

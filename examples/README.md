@@ -7,15 +7,17 @@
 どれも単体で走ります:
 
 ```bash
-py -3.11 examples/<name>.py
+python -m examples.<name>
 ```
+
+PyPI からインストールした場合は任意の作業フォルダで実行できます。clone から実行する場合は、clone の根で `py -3.11 examples/<name>.py` を使ってください。
 
 Studio から実行・編集する場合は 2-D Examples ギャラリーに同じものが並びます。
 **図を出させたいときだけ** 環境変数を渡してください(未設定なら完全に無処理で、
 数値も速度も変わりません):
 
 ```bash
-FULLSEYE_FIGURE_DIR=out/figs py -3.11 examples/<name>.py
+FULLSEYE_FIGURE_DIR=out/figs python -m examples.<name>
 ```
 
 うち **318 本は PoC シリーズ**(`poc_*.py`)で、**真値を閉形式か合成で厳密に

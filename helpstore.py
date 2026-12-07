@@ -256,22 +256,30 @@ def _extract(archive):
             return dest
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         tmp = tempfile.mkdtemp(prefix="op_help-tmp-", dir=os.path.dirname(dest))
+        installed = False
         # The help cache keeps only its cache-key and inter-process replacement
         # policy here; archive validation and extraction use the promoted fileio op.
         # キャッシュ固有処理だけを残し、書庫の安全契約は共通 op へ委譲する。
         try:
-            fileio.archive_extract(archive, tmp)
-        except ValueError as exc:
-            shutil.rmtree(tmp, ignore_errors=True)
-            raise ValueError(f"helpstore: unsafe path or invalid help archive: {exc}") from exc
-        with open(os.path.join(tmp, ".complete"), "w"):
-            pass
-        try:
-            os.replace(tmp, dest)                   # 別プロセスと競ったら、先に入れ替えた方を使う
-        except OSError:
-            shutil.rmtree(tmp, ignore_errors=True)
-            if not os.path.isfile(os.path.join(dest, ".complete")):
-                raise
+            try:
+                fileio.archive_extract(archive, tmp)
+            except ValueError as exc:
+                raise ValueError(f"helpstore: unsafe path or invalid help archive: {exc}") from exc
+            with open(os.path.join(tmp, ".complete"), "w"):
+                pass
+            try:
+                os.replace(tmp, dest)                   # 別プロセスと競ったら、先に入れ替えた方を使う
+                installed = True
+            except OSError:
+                if not os.path.isfile(os.path.join(dest, ".complete")):
+                    raise
+        finally:
+            if not installed:
+                try:
+                    shutil.rmtree(tmp)
+                except OSError as exc:
+                    print("helpstore: could not remove temporary help cache %s: %s" % (tmp, exc),
+                          file=sys.stderr)
 
 
 def _cache_expired(path, now):

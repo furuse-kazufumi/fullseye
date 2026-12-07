@@ -164,18 +164,31 @@ def _write_report(path: str, title: str, summary: dict, rows: list, series: dict
         save_xlsx_report(sections, path, title=title)
     elif ext == ".md":
         from fullseye.mdio import report
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(report(sections, title=title))
+        from defs_io import write_output
+        payload = report(sections, title=title)
+
+        def writer(destination):
+            with open(destination, "w", encoding="utf-8") as fh:
+                fh.write(payload)
+
+        write_output(path, writer)
     elif ext == ".jsonl":
         from fullseye.jsonio import to_json_lines
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(to_json_lines([(rec, "table") for rec in records]) + "\n")
+        from defs_io import write_output
+        payload = to_json_lines([(rec, "table") for rec in records]) + "\n"
+
+        def writer(destination):
+            with open(destination, "w", encoding="utf-8") as fh:
+                fh.write(payload)
+
+        write_output(path, writer)
     else:
         raise ValueError("inspect_batch: report_path must end with .xlsx, .md or .jsonl (got %r)" % ext)
 
 
 def _append_audit(path: str, title: str, recipe, spec, rows: list) -> None:
     from fullseye.jsonio import to_json_lines
+    from defs_io import append_text_record
     stamp = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
     recipe_json = [list(s) if isinstance(s, (tuple, list)) else s for s in (recipe or [])]
     items = []
@@ -185,8 +198,7 @@ def _append_audit(path: str, title: str, recipe, spec, rows: list) -> None:
                     "spec": spec if spec is not None else None,
                     "violations": (r["verdict"]["result"] or {}).get("violations", []) if r["verdict"] else []})
         items.append((rec, "table"))
-    with open(path, "a", encoding="utf-8") as fh:
-        fh.write(to_json_lines(items) + "\n")
+    append_text_record(path, to_json_lines(items) + "\n")
 
 
 def inspect_batch(paths_or_dir, recipe=None, *, measure, spec=None, report_path=None,

@@ -8,7 +8,7 @@ gpu: なし
 examples: [optical_design_metrics]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.4  # fullseye lib version this note was generated for
+version: 1.2.5  # fullseye lib version this note was generated for
 ---
 
 # ray_aiming — OPTICS `design` op
