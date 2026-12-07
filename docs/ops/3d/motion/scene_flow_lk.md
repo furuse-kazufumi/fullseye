@@ -33,6 +33,10 @@ grad_scale=32 は sobel3d(deriv[-1,0,1]×smooth[1,2,1]²)の実測スケール�
 ValueError)。``win`` は窓の半幅(窓は一辺 ``2·win+1``)、``levels`` はピラミッド段数(各段
 ``avg_pool3d`` で 2 倍縮小。大変位ほど段数を増やす)、``iters`` は各段の warp 反復、``reg`` は
 構造テンソル対角への正則化(平坦部の 0 除算回避。大きいほど平坦部の flow が 0 に寄る)。
+``levels`` は実際に作れる段数以下でなければならず、各軸が 2 倍縮小後も 1 voxel
+以上残る必要がある。singleton 軸は 1 level の処理を許す。The same size
+contract is enforced in English: every requested pyramid level must be constructible;
+singleton axes are valid when no shrinking is requested.
 1 反復の更新は各軸 ±2 voxel に clamp される。
 返り値 ``(3, D, H, W)`` float32 numpy、``flow[0]``=dz, ``flow[1]``=dy, ``flow[2]``=dx
 (voxel 単位)。``vol1(x) ≈ vol0(x − d)``、すなわち vol0 の構造が ``+d`` 動いて vol1 になる。

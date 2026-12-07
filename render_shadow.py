@@ -73,6 +73,8 @@ def _resolve_view(V, pose, intrinsics, width: int, height: int):
         raise ValueError("intrinsics must be 3x3, got %r" % (K.shape,))
     if not (np.all(np.isfinite(P)) and np.all(np.isfinite(K))):
         raise ValueError("pose / intrinsics contain non-finite values")
+    from geometry_validation import validate_intrinsics
+    K = validate_intrinsics(K, name="intrinsics")
     return P, K
 
 
@@ -105,12 +107,11 @@ def unproject_to_world(depth, pose, intrinsics) -> np.ndarray:
         raise ValueError("pose must be 4x4 and intrinsics 3x3")
     if not (np.all(np.isfinite(P)) and np.all(np.isfinite(K))):
         raise ValueError("pose / intrinsics contain non-finite values")
+    from geometry_validation import validate_intrinsics
+    K = validate_intrinsics(K, name="intrinsics")
 
     h, w = d.shape
     fx, fy, cx, cy = float(K[0, 0]), float(K[1, 1]), float(K[0, 2]), float(K[1, 2])
-    if abs(fx) < _EPS or abs(fy) < _EPS:
-        raise ValueError("intrinsics focal length is degenerate (fx or fy ~ 0)")
-
     cols = np.arange(w, dtype=np.float64)        # 画素中心 = 整数(0.5 を足さない)
     rows = np.arange(h, dtype=np.float64)
     u, v = np.meshgrid(cols, rows)                       # (H, W)

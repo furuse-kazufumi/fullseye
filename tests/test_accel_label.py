@@ -154,6 +154,13 @@ def _uses():
 
 def test_routes_follow_the_measured_use():
     for op, use in _uses().items():
+        if op in gpu_route._PARITY_CPU_ONLY:
+            assert gpu_route.route(op, "single") is None, op
+            if op == "otsu":
+                assert gpu_route.route(op, "pipeline").kind == "accel", op
+            else:
+                assert gpu_route.route(op, "pipeline") is None, op
+            continue
         assert gpu_route.route(op, "pipeline").kind == "accel", op
         if use == "single":
             assert gpu_route.route(op, "single").kind == "accel", op

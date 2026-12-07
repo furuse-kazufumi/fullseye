@@ -32,7 +32,8 @@ warnings.filterwarnings("ignore")
 # Capture the user's paths before the session fixture redirects the process.
 # These are used only for read-only before/after checks of the real locations.
 _REAL_ENV = {name: os.environ.get(name) for name in
-             ("APPDATA", "LOCALAPPDATA", "USERPROFILE", "PUBLIC", "ProgramData")}
+             ("APPDATA", "LOCALAPPDATA", "USERPROFILE", "RUSTUP_HOME",
+              "CARGO_HOME", "PUBLIC", "ProgramData")}
 
 
 # --------------------------------------------------------------------------- #
@@ -54,6 +55,7 @@ _INSTALLER_ISOLATION_ENV = (
     "FULLSEYE_CACHE_DIR", _STUDIO_SETTINGS_ENV, "FULLSEYE_TEST_ISOLATION",
     "FULLSEYE_TEST_DESKTOP", "FULLSEYE_TEST_PROGRAMS",
     "FULLSEYE_TEST_LOCALAPPDATA", "FULLSEYE_ISOLATED_UNINSTALL_KEY",
+    "RUSTUP_HOME", "CARGO_HOME",
 )
 
 
@@ -138,6 +140,34 @@ def _no_leftover_value_helper_threads():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _fresh_studio_settings_per_test(_isolate_windows_installer_state):
+    """試験ごとに空の Studio の設定(ini)を使う。
+
+    ★2026-12-07(便 FL1): 設定の ini はセッションで 1 つだけで、前の試験が保存した Python のファイル(未確認の
+    プログラム)を次の試験の ``build_window`` が復元し、選択範囲の実行が信頼の確認で断られて ``assert False`` に
+    なった(master の定期 CI、shard 3/6。並び順でだけ起きる)。``build_window`` を呼ぶ試験の多くは自分の設定を
+    持たないので、ここで 1 試験 1 ファイルにする。試験の中で ``monkeypatch.setenv`` した値は、この fixture の後に作られるので上書きできる。
+    """
+    global _STUDIO_SETTINGS_SEQ
+    _STUDIO_SETTINGS_SEQ += 1
+    ini = _isolate_windows_installer_state / "settings" / ("t%06d" % _STUDIO_SETTINGS_SEQ) / "studio.ini"
+    # monkeypatch は使わない: ここで monkeypatch を先に作ると、その後始末(試験の os.stat の差し替えの戻し)が
+    # 他の autouse の後始末(デスクトップ・スタートメニューの走査)より後になり、差し替えたままの os で走る。
+    previous = os.environ.get(_STUDIO_SETTINGS_ENV)
+    os.environ[_STUDIO_SETTINGS_ENV] = str(ini)
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(_STUDIO_SETTINGS_ENV, None)
+        else:
+            os.environ[_STUDIO_SETTINGS_ENV] = previous
+
+
+_STUDIO_SETTINGS_SEQ = 0
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _isolate_windows_installer_state(tmp_path_factory):
     """登録先を一時フォルダへ替え、本物の既知フォルダーと HKCU Uninstall を隔離する。"""
@@ -157,6 +187,15 @@ def _isolate_windows_installer_state(tmp_path_factory):
         programs = appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs"
         for path in (appdata, local, profile, desktop, programs):
             path.mkdir(parents=True, exist_ok=True)
+        # Keep rustup/cargo visible after USERPROFILE is redirected.  Preserve
+        # explicit user settings; otherwise inherit the old profile defaults.
+        # USERPROFILE を差し替えても Rust の既定 toolchain を見えるようにする。
+        original_profile = _REAL_ENV.get("USERPROFILE")
+        if original_profile:
+            for name, suffix in (("RUSTUP_HOME", ".rustup"),
+                                 ("CARGO_HOME", ".cargo")):
+                if name not in os.environ:
+                    os.environ[name] = os.path.join(original_profile, suffix)
         isolated_key = r"Software\FullseyeTest\pytest_session"
         os.environ.update({
             "APPDATA": str(appdata),

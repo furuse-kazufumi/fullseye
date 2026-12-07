@@ -63,7 +63,9 @@ Notes
   (線形ランプで実測 32.0)。真の勾配へ正規化して Δp のスケールを正す。
 - H には微小 Levenberg 正則化を加え、勾配の乏しい平坦テンプレートでの数値破綻を防ぐ。
 
-空の入力(``scene`` が 0 要素)は ValueError。
+空の入力(``scene`` が 0 要素)は ValueError。空の ``template`` も ValueError。
+scene の singleton 軸も処理する。The normalized grid maps a singleton scene
+axis to zero; template axes may also be 1.
 
 ## 参考(サンプルデータ・文献)
 

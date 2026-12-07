@@ -30,6 +30,28 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `union_cocircular_contours_xld` と `union_collinear_contours_xld` 系は、入力順や弧の向きによらず同じ連結順になり、後戻りする折れ線を作りません(1.2.5 は共線 48 通りの並べ方のうち 44 通りで後戻りしていました)。
 - `find_neighbors(max_distance=0)` は 1.2.7 で明示した「膨張なし」の意味を保ち、負の距離は拒否します。`vector_to_hom_mat2d` / `vector_to_aniso` は平坦なリストと `(1,N,2)` を受け付けます。region の集合演算は 3-D と numpy broadcast を受け付けます。
 
+## 1.2.6 — 2026-12-07
+
+- `frame_align` の 6 言語ヘルプを現在の docstring に同期し、退化した幾何入力と affine の未実装条件を明確にしました。camera・twoview・calibration の rank、skew、剛体姿勢、三角測量の fail-closed 検査もそろえました。
+- `vector_field_to_hom_mat2d` は 1 行/1 列の場を `ValueError` で断り、`point_line_to_hom_mat2d` はゼロ・非有限の方向を断るようにしました。
+- `find_marks_and_pose` は一直線の校正板を原因の分かる `ValueError` で断り、退化したホモグラフィの警告を呼び手へ漏らさないようにしました。
+- 3-D 点群・メッシュ・MIP・ICP の退化入力を原因つきで拒否し、法線・intrinsics・volume shape の検査を共通化しました。GPU と volume の境界処理は CPU の reflect 規約に合わせ、小さい入力でも有限な結果を返します。
+- 偏光 demosaic は CPU・GPU・colour の layout を厳密に検査し、小さい mosaic の反射境界を CPU 正本と一致させます。fringe の zero-modulation は位相と modulation を先にゼロにします。lens の off-axis solid angle は近距離・広口径でも flux を保ちます。
+- Rust C ABI の Gaussian は巨大な sigma を abort せず、定義域外と確保失敗を ABI のエラーコードで返します。空の points/contour と空 region の結果契約、UTF-8・memory・pipeline 境界の回帰を強化しました。
+- GPU の binary-entry predicate は float32 転送前に判定し、parity を測れない経路を CPU 正本へ戻します。GPU の単独 `otsu` と常駐 pipeline の扱いを分け、volume・NCC・joint bilateral の小形入力と境界規約を修正しました。
+- 試験: Studio の設定(ini)をセッションで 1 つ共有していたため、前の試験が保存した未確認の Python ファイルを次の試験が復元し、選択範囲の実行の試験が並び順で落ちていた(master の定期 CI)。試験ごとに新しい ini を使うようにした。
+- 書き込みの原子性: 新しいファイルの権限を決めるために umask を一瞬 0 にしていた(その間に別のスレッドが作るファイルが誰でも書ける権限になる)。書き込み中は umask を変えず、Linux は /proc から読み、他の POSIX は import 時に 1 回だけ読む。C/C++ の README の「Visual Studio 同梱の CMake でも使える」版を、CHANGELOG どおり 1.2.1 に直した(版を上げるたびに書き換わっていた)。
+
+### 挙動の変化(既定の結果が変わる所)
+
+- 退化した回転・剛体姿勢・法線・intrinsics・8 点法・三角測量・メッシュは、近い値へ黙って補正せず、原因を含む `ValueError` で停止します。
+- 偏光の `layout` は 2x2 で 0/45/90/135 度を一度ずつ含む必要があります。GPU の小さい mosaic は CPU と同じ反射境界を使います。
+- `fslib.gauss` と Rust C ABI の Gaussian は有限で巨大すぎる sigma を fail-closed に拒否します。0 以下・非有限の sigma は既存 backend の挙動を保ちます。
+- 校正板の world-to-image map は x/y を正しく対応させ、lensrender の off-axis solid angle は有限開口の厳密な式に直しました。`rho=0.5,d=10,R=1` の立体角は 0.0310676867 sr（数値積分 0.0310676868 sr）です。
+- `stereo` は正の整数 block（4 と 8 を含む）を受け付け、画像より大きい block だけを拒否します。`fslib.FImage.absolute` と `threshold`、Rust C ABI の相対値も有限なら [0,1] の外を受け付けます。
+- Rust C ABI の `fs_image_create` は stride 0・実データ幅未満の stride・非有限の範囲/画素・不正なアラインメントを `FS_E_INVALID_ARG` で返します。実測した小さい数値の変更は、skew 付きの極小 segment が `1.4177446878757824e-7` から `1e-8`、`distort_points` が `[[400.32, 300.24]]` から `[[400.3188, 300.2391]]`、`surface_match(refine=False)` の最近傍 RMSE が `0.0` です。
+- singleton 軸の `scene_flow_lk`・`refine_translation_lk`・`refine_peak_newton` と、4 桁保存の回転を 1.2.5 と同じく処理します。`pose_invert` は非剛体 4x4 に一般逆行列のフォールバックを使います。
+
 ## 1.2.5 — 2026-12-07
 
 - MCP score_pipeline now rolls back scoring-only handles and deferred files on every result path, preserving caller handles and store state.
@@ -4141,12 +4163,12 @@ minor —— 消した 3 つは op ではないが、呼んでいたコードは
   `_config.yml` のとおり **そのまま https://furuse.work/ として配信**されるのに、
   その配下に手元の絶対パスが載っていた。いちばん大きかったのは棟の台帳
   `docs/articles/assets/_*_meta.json` **6 本・164 値**で、図の場所を
-  `C:/dev/projects/imgevolve/docs/...` と書いていた —— 読み手の機械には無いパスで、
+  `<drive>:/projects/imgevolve/docs/...` と書いていた —— 読み手の機械には無いパスで、
   作業環境も晒す。生成のときに絶対で持つのは正しいので、**残すときに相対へ落とす**
   (`tools/_relpaths.py` に規則を 1 つだけ置き、6 本の生成器が書き出す直前に呼ぶ)。
-  - ★**綴りを 1 つ決め打って取りこぼした。** 最初 `C:/dev` だけを探して
+  - ★**綴りを 1 つ決め打って取りこぼした。** 最初 ドライブ名つきの 1 つの綴りだけを探して
     `D:/docs/...`(2026-07-27 の移設で**もう存在しないドライブ**)を落とし、さらに
-    JSON の中で区切りが二重になる `C:\\dev` 形を**丸ごと**見落とした ——
+    JSON の中で区切りが二重になる `<drive>:\\...` 形を**丸ごと**見落とした ——
     最大の漏れがそれだった。探すのは綴りでなく「ドライブ文字 + 区切り」という**形**。
   - ★**兄弟を見ずに 1 本だけ直した。** wing3d を直して満足したところ、門が
     `_wingastro_meta.json` を出し、数えたら 5 本在った。

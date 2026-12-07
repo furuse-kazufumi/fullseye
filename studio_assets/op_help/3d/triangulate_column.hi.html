@@ -12,12 +12,15 @@
 <p>(<code style="color:#22d3bf">render3d.render_mesh</code> / <code style="color:#22d3bf">camera.depth_to_points</code> जैसा ही नियम)।</p>
 <p>k_proj: projector intrinsic matrix 3x3। सिर्फ़ row 0 (column direction) और row 2 इस्तेमाल होती हैं।</p>
 <p>rot:    3x3 rotation। camera frame → projector frame (X_proj = rot·X_cam + trans)।</p>
+<p>केवल finite proper rotation स्वीकार है: max(abs(rot.T @ rot - I)) और abs(det(rot) - 1) दोनों &lt;= 1e-5 होने चाहिए।</p>
+<p>6 decimal places में सहेजे calibration मान स्वीकार हैं; 5 या कम decimal वाले मान अस्वीकार हो सकते हैं। input को निकटतम rotation पर project नहीं किया जाता।</p>
 <p>trans:  length 3 का translation (ऊपर जैसा, unit scene जैसी)। <b>zero vector वर्जित है</b></p>
 <p>(baseline 0 = camera और projector एक ही point पर। plane और line of sight नहीं कटते, और depth परिभाषित नहीं होती)।</p>
 <p>return value: (H, W) float64 depth map (camera के सामने का Z, <code style="color:#22d3bf">render_mesh</code> के depth जैसी ही मात्रा)।</p>
 <p>जिन pixels का intersection पीछे है (Z&lt;=0) या जिनकी line of sight plane के समानांतर है, वे NaN होते हैं।</p>
 <p>व्युत्पत्ति: X_cam = Z·d (d = K_cam⁻¹[u,v,1])। projector की तरफ़ column condition है (K_proj[0] − u_p·K_proj[2])·X_proj = 0। X_proj = rot·X_cam + trans रखकर Z के लिए हल करने पर Z = −(a·trans) / (a·(rot·d)), a = K_proj[0] − u_p·K_proj[2]।</p>
-<p>Raises: गलत shapes या matrices, शून्य baseline, या singular camera matrix पर ValueError।</p>
+<p>Raises: गलत shapes या matrices, 1e-5 tolerance से बाहर rot, शून्य baseline, या singular camera matrix पर ValueError।</p>
+<p>rot को कम से कम 6 decimal places के साथ सहेजें, या देने से पहले SVD (U @ Vt) से निकटतम rotation पर project करें।</p>
 <p>स्रोत (सार्वजनिक literature): ray और plane के intersection से structured-light triangulation — Hartley &amp; Zisserman, *Multiple View Geometry* 2nd ed. §12 (projective geometry में intersections) / Salvi et al., *Pattern Recognition* 43 2010 (structured-light patterns का वर्गीकरण और decoding)।</p>
 <p>खाली इनपुट (<code style="color:#22d3bf">column</code> में 0 तत्व) पर <code style="color:#22d3bf">ValueError</code> उठता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">पृष्ठभूमि guides (इस op के पीछे की physics और conventions)</h3>

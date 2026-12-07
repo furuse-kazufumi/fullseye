@@ -5,7 +5,7 @@ category: gray
 in: image
 out: image
 halcon: equ_histo_image
-gpu: あり(equ_histo_image)
+gpu: なし
 examples: [gallery2d_gray_arith]
 author: Kazufumi Furuse
 license: Apache-2.0
@@ -17,7 +17,7 @@ version: 1.2.7  # fullseye lib version this note was generated for
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "equ_histo_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `equ_histo_image`(意味・パラメータは HALCON リファレンスが参考になる)
-- **GPU**: あり(`equ_histo_image`、`device="cuda"` で高速経路)
+- **GPU**: なし(CPU 参照実装のみ)
 
 ![equ_histo_image: input → output](../../_fig/equ_histo_image.png)
 

@@ -39,6 +39,32 @@ def _f32_finite(arr, name):
     return a
 
 
+def _require_3d_volume(arr, name, *, arg=None, min_axis=1):
+    """Validate a volume shape before a backend sees it / backend 前に体積形状を検査する。"""
+    a = np.asarray(arr)
+    label = "%s: %s" % (name, arg) if arg is not None else name
+    if a.ndim != 3:
+        raise ValueError("%s: volume must be a 3-D array (got shape %r)" % (label, a.shape))
+    if a.size == 0:
+        empty_name = arg if arg is not None else "volume"
+        raise ValueError(
+            "%s: %s is empty — pass at least one element (got shape %r)" %
+            (name, empty_name, a.shape))
+    if any(int(s) < min_axis for s in a.shape):
+        raise ValueError(
+            "%s: volume axes must be at least %d samples (got shape %r); "
+            "singleton axes cannot be normalized by the trilinear grid" %
+            (label, min_axis, a.shape))
+    return a
+
+
+def _normalize_grid_coord(coord, size):
+    """Map a voxel coordinate to corner-aligned grid space safely / singleton 軸も安全に正規化する。"""
+    if int(size) == 1:
+        return torch.zeros_like(coord)
+    return 2.0 * coord / (size - 1) - 1.0
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # データ変換(構造 → 共通の voxel / 勾配 表現)
 # ═══════════════════════════════════════════════════════════════════════════
@@ -218,11 +244,21 @@ def voxel_to_mips(vol):
     それぞれ ``(H,W)``(軸 0=D を潰す)、``(D,W)``(軸 1=H を潰す)、``(D,H)``(軸 2=W を潰す)、
     dtype float64。値は入力の最大値そのまま(正規化しない)。負の値も max なので通り、
     密度 0 の背景は 0 のまま。
-    形の検証は無い(2-D は ``axis=2`` で失敗し、4-D 以上は動いてしまう)ので、呼び手で次元を確かめる。
+    形の検証を行い、空配列や 3-D 以外は形を含む ``ValueError`` で拒否する。
+    ``(D,H,W,3)`` の RGB 体積と singleton channel ``(D,H,W,1)`` は許し、最後の
+    チャンネルを保ったままチャンネル別に 3 枚の MIP を返す。``(1,D,H,W)`` は許さない。
     ``match_mip_2d`` はこの 3 枚に 2D NCC を掛けて 3D 位置を冗長推定する。任意視点の投影は
     ``render_volume_projection``(mode="mip")。
     """
     v = np.asarray(vol, np.float64)
+    if v.ndim == 3:
+        v = _require_3d_volume(v, "voxel_to_mips")
+    elif v.ndim == 4 and v.shape[-1] in (1, 3):
+        _require_3d_volume(v[..., 0], "voxel_to_mips")
+    else:
+        raise ValueError(
+            "voxel_to_mips: expected a non-empty (D,H,W) volume or "
+            "an RGB (D,H,W,3) volume, got shape %r" % (v.shape,))
     return [v.max(axis=0), v.max(axis=1), v.max(axis=2)]
 
 
@@ -312,7 +348,7 @@ def match_phase_3d(a, b, device="cpu", window="tukey", whitening=0.25):
     Reddy & Chatterji の 3D 版。相互パワースペクトル R = A·conj(B) を |R|^``whitening`` で割って逆 FFT したピーク = 平行移動。
     テンプレート不要・全 volume・O(N log N)。回転/スケールは別途(PCA / log-polar)。
 
-    引数: ``a``, ``b`` は同形の 3-D 配列(違えば ValueError)。float32 に落として FFT する。``window``: ``"tukey"``(既定、α 0.5)・
+    引数: ``a``, ``b`` は同形の 2-D/3-D 配列(違えば ValueError)。float32 に落として FFT する。``window``: ``"tukey"``(既定、α 0.5)・
     ``"hann"``・``None``(掛けない)—— 窓は平均を引いてから掛け、長さ 8 未満の軸には掛けない。``whitening``: |R| の指数(0〜1、
     1 = 古典的な位相相関の全白色化、0 = 素の相互相関、既定 0.25)。
     返り値: int の tuple ``(dz, dy, dx)``、各軸 ``(−N/2, N/2]`` に折り返し済み。意味は
@@ -340,6 +376,8 @@ def match_phase_3d(a, b, device="cpu", window="tukey", whitening=0.25):
         raise ValueError("match_phase_3d: both volumes must share one shape "
                          "(got %r vs %r) — this operator correlates them "
                          "voxel-for-voxel" % (_va.shape, _vb.shape))
+    if not np.isfinite(_va).all() or not np.isfinite(_vb).all():
+        raise ValueError("match_phase_3d: volumes must contain only finite values")
     if window not in PHASE_3D_WINDOWS:
         raise ValueError("match_phase_3d: window must be 'tukey', 'hann' or None, got %r" % (window,))
     w = float(whitening) if not isinstance(whitening, bool) else float("nan")
@@ -532,6 +570,8 @@ def match_mip_2d(scene_vol, model_vol, device="cpu"):
     - MIP は重なりで奥行き情報を失うので、複数物体・クラッタには弱い。
     後段: この粗位置を ``refine_translation_lk`` / ``refine_lm`` に渡す。
     """
+    _require_3d_volume(scene_vol, "match_mip_2d: scene_vol")
+    _require_3d_volume(model_vol, "match_mip_2d: model_vol")
     sm = voxel_to_mips(scene_vol)
     mm = voxel_to_mips(model_vol)
     # 各投影で model MIP の bbox を切り出しテンプレ化 → 2D NCC
@@ -659,9 +699,20 @@ def _fmt_spectrum(img2d, device):
 
 def _logpolar(img2d, nt, nr, device, rmin=2.0):
     """2D → log-polar(theta∈[0,π): |FFT| は 180° 対称、rho は対数)。grid_sample で GPU。"""
+    if len(img2d.shape) != 2:
+        raise ValueError("_logpolar: projected image must be 2-D (got shape %r)"
+                         % (tuple(img2d.shape),))
     H, W = img2d.shape
+    if H < 2 or W < 2:
+        raise ValueError("_logpolar: projected image needs at least 2 pixels per axis "
+                         "(got shape %r)" % ((H, W),))
+    if not np.isfinite(rmin) or rmin <= 0:
+        raise ValueError("_logpolar: rmin must be finite and positive (got %r)" % (rmin,))
     cy, cx = (H - 1) / 2.0, (W - 1) / 2.0
     rmax = min(H, W) / 2.0 - 1
+    if not np.isfinite(rmax) or rmax <= rmin:
+        raise ValueError("_logpolar: projected image is too small for a finite log-polar "
+                         "radius (rmax=%g must be greater than rmin=%g)" % (rmax, rmin))
     theta = torch.linspace(0, float(np.pi), nt, device=device)
     rho = torch.exp(torch.linspace(float(np.log(rmin)), float(np.log(rmax)), nr, device=device))
     ys = cy + rho[None, :] * torch.sin(theta[:, None])
@@ -708,6 +759,17 @@ def match_logpolar_z(a, b, device="cpu", project="mip", nt=360, nr=192):
     """
     v_a = np.asarray(a, np.float64)
     v_b = np.asarray(b, np.float64)
+    if v_a.ndim != 3 or v_b.ndim != 3:
+        raise ValueError("match_logpolar_z: a and b must be 3-D volumes "
+                         "(got ndim=%d and ndim=%d)" % (v_a.ndim, v_b.ndim))
+    if v_a.size == 0 or v_b.size == 0:
+        raise ValueError("match_logpolar_z: a and b must be non-empty 3-D volumes")
+    if not np.isfinite(v_a).all() or not np.isfinite(v_b).all():
+        raise ValueError("match_logpolar_z: a and b must contain only finite values")
+    if project not in ("mip", "sum"):
+        raise ValueError("match_logpolar_z: project must be 'mip' or 'sum', got %r" % (project,))
+    if int(nt) < 2 or int(nr) < 2:
+        raise ValueError("match_logpolar_z: nt and nr must be at least 2")
     pa = v_a.max(0) if project == "mip" else v_a.sum(0)
     pb = v_b.max(0) if project == "mip" else v_b.sum(0)
     ma = _fmt_spectrum(pa, device)
@@ -727,6 +789,8 @@ def match_logpolar_z(a, b, device="cpu", project="mip", nt=360, nr=192):
     dlr = fj - (nr if fj > nr / 2 else 0)
     angle = -float(dth) / nt * 180.0
     scale = float(np.exp(-float(dlr) / (nr - 1) * span))
+    if not np.isfinite(angle) or not np.isfinite(scale):
+        raise ValueError("match_logpolar_z: log-polar matching produced a non-finite result")
     return angle, scale
 
 
@@ -1281,9 +1345,9 @@ def _peak_neighbors27(vol_t, pos, device):
     D, H, W = vol_t.shape[-3:]
     o = torch.tensor([-1.0, 0.0, 1.0], device=device)
     gz, gy, gx = torch.meshgrid(o, o, o, indexing="ij")
-    nx = 2.0 * (pos[2] + gx) / (W - 1) - 1.0
-    ny = 2.0 * (pos[1] + gy) / (H - 1) - 1.0
-    nz = 2.0 * (pos[0] + gz) / (D - 1) - 1.0
+    nx = _normalize_grid_coord(pos[2] + gx, W)
+    ny = _normalize_grid_coord(pos[1] + gy, H)
+    nz = _normalize_grid_coord(pos[0] + gz, D)
     grid = torch.stack([nx, ny, nz], dim=-1)[None]           # (1,3,3,3,3)
     out = F.grid_sample(vol_t, grid, mode="bilinear",
                         align_corners=True, padding_mode="border")
@@ -1322,11 +1386,12 @@ def refine_peak_newton(score, idx, device="cpu", max_iter=12, tol=1e-4):
     numpy.ndarray
         [score_peak, z, y, x](精緻化後)。score_peak は精緻化位置での trilinear 補間スコア。
 
-    空の入力(``score`` が 0 要素)は ValueError。
+    空の入力(``score`` が 0 要素)は ValueError。singleton axis は安全な zero
+    normalization と border 補間で処理する。Empty input raises ValueError;
+    singleton axes use a safe zero grid coordinate.
     """
-    if (len(score) if isinstance(score, (list, tuple)) else score.numel() if hasattr(score, "numel") else np.asarray(score).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("refine_peak_newton: score is empty — pass at least one element")
-    vol = torch.as_tensor(np.asarray(score, np.float32), device=device)
+    score_a = _require_3d_volume(score, "refine_peak_newton", arg="score", min_axis=1)
+    vol = torch.as_tensor(score_a.astype(np.float32), device=device)
     D, H, W = vol.shape
     vol_t = vol[None, None]                                   # (1,1,D,H,W)
     eye = torch.eye(3, device=device)
@@ -1336,9 +1401,9 @@ def refine_peak_newton(score, idx, device="cpu", max_iter=12, tol=1e-4):
     for _ in range(max_iter):
         # 端に寄ると ±1 近傍が範囲外 → クランプ(border 補間で安全だが数値安定のため)
         pos = torch.stack([
-            pos[0].clamp(1.0, D - 2.0),
-            pos[1].clamp(1.0, H - 2.0),
-            pos[2].clamp(1.0, W - 2.0),
+            pos[0] if D == 1 else pos[0].clamp(1.0, D - 2.0),
+            pos[1] if H == 1 else pos[1].clamp(1.0, H - 2.0),
+            pos[2] if W == 1 else pos[2].clamp(1.0, W - 2.0),
         ])
         f = _peak_neighbors27(vol_t, pos, device)            # (3,3,3)
         c = f[1, 1, 1]
@@ -1451,15 +1516,17 @@ def refine_translation_lk(scene, template, init_pos, device="cpu", iters=30, tol
       (線形ランプで実測 32.0)。真の勾配へ正規化して Δp のスケールを正す。
     - H には微小 Levenberg 正則化を加え、勾配の乏しい平坦テンプレートでの数値破綻を防ぐ。
 
-    空の入力(``scene`` が 0 要素)は ValueError。
+    空の入力(``scene`` が 0 要素)は ValueError。空の ``template`` も ValueError。
+    scene の singleton 軸も処理する。The normalized grid maps a singleton scene
+    axis to zero; template axes may also be 1.
     """
-    if (len(scene) if isinstance(scene, (list, tuple)) else scene.numel() if hasattr(scene, "numel") else np.asarray(scene).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("refine_translation_lk: scene is empty — pass at least one element")
+    scene_a = _require_3d_volume(scene, "refine_translation_lk", arg="scene", min_axis=1)
+    template_a = _require_3d_volume(template, "refine_translation_lk", arg="template")
     init_pos = _init_pos3(init_pos, "refine_translation_lk")
-    D, H, W = np.asarray(scene).shape
-    Td, Th, Tw = np.asarray(template).shape
-    scene_t = torch.as_tensor(np.asarray(scene, np.float32)[None, None], device=device)
-    tmpl_flat = torch.as_tensor(np.asarray(template, np.float32).reshape(-1), device=device)
+    D, H, W = scene_a.shape
+    Td, Th, Tw = template_a.shape
+    scene_t = torch.as_tensor(scene_a.astype(np.float32)[None, None], device=device)
+    tmpl_flat = torch.as_tensor(template_a.astype(np.float32).reshape(-1), device=device)
 
     # テンプレート整数格子(corner 原点)
     zz, yy, xx = torch.meshgrid(
@@ -1470,9 +1537,9 @@ def refine_translation_lk(scene, template, init_pos, device="cpu", iters=30, tol
 
     def _sample(pz, py, px):
         """scene を template 座標 + (pz,py,px) で trilinear サンプル → (N,) flat。"""
-        gz = 2.0 * (zz + pz) / (D - 1) - 1.0
-        gy = 2.0 * (yy + py) / (H - 1) - 1.0
-        gx = 2.0 * (xx + px) / (W - 1) - 1.0
+        gz = _normalize_grid_coord(zz + pz, D)
+        gy = _normalize_grid_coord(yy + py, H)
+        gx = _normalize_grid_coord(xx + px, W)
         grid = torch.stack([gx, gy, gz], dim=-1)[None]        # last axis = (x,y,z)
         s = F.grid_sample(scene_t, grid, mode="bilinear",
                           align_corners=True, padding_mode="border")
@@ -1540,14 +1607,19 @@ def refine_lm(scene, template, init_pos, device="cpu", iters=50,
         gain  : 輝度ゲイン(gain=False なら 1.0)
         cost  : 最終 SSD、rms: 1voxel あたり残差 RMS、iters: 実行反復数
 
-    空の入力(``scene`` が 0 要素)は ValueError。
+    空の入力(``scene`` が 0 要素)は ValueError。空の ``template`` も ValueError。
+    scene の軸長 1 も ValueError。
+    The scene must have at least two samples on every axis because the normalized
+    sampling grid divides by ``D-1``, ``H-1`` and ``W-1``; singleton scene axes are
+    rejected with a clear ValueError rather than a backend ``ZeroDivisionError``.
+    Template axes may be 1 because only the scene is normalized.
     """
-    if (len(scene) if isinstance(scene, (list, tuple)) else scene.numel() if hasattr(scene, "numel") else np.asarray(scene).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("refine_lm: scene is empty — pass at least one element")
+    scene_a = _require_3d_volume(scene, "refine_lm", arg="scene", min_axis=2)
+    template_a = _require_3d_volume(template, "refine_lm", arg="template")
     init_pos = _init_pos3(init_pos, "refine_lm")
     dev = device
-    sc = torch.as_tensor(np.asarray(scene, np.float64)[None, None], device=dev)   # (1,1,D,H,W)
-    tp = torch.as_tensor(np.asarray(template, np.float64)[None, None], device=dev)
+    sc = torch.as_tensor(scene_a.astype(np.float64)[None, None], device=dev)   # (1,1,D,H,W)
+    tp = torch.as_tensor(template_a.astype(np.float64)[None, None], device=dev)
     D, H, W = sc.shape[2], sc.shape[3], sc.shape[4]
     Tt, Th, Tw = tp.shape[2], tp.shape[3], tp.shape[4]
     cz, cy, cx = (Tt - 1) / 2.0, (Th - 1) / 2.0, (Tw - 1) / 2.0
@@ -2036,6 +2108,10 @@ def icp_point2plane(src, dst, dst_normals, iters=30, tol=1e-9,
     返り値:
         R (3,3), t (3,), aligned (N,3)=R·src+t, rmse(採用点の点-面 RMSE),
         n_iter(実反復数)。
+
+    Zero or non-finite rows in ``dst_normals`` are excluded before nearest-neighbour
+    selection and trimming; fewer than three usable rows raise ``ValueError``.
+    / 零・非有限の法線行は対応選択前に除外し、3 行未満なら ``ValueError``。
     """
     try:
         _s, _d = np.asarray(src, float), np.asarray(dst, float)
@@ -2074,10 +2150,16 @@ def icp_point2plane(src, dst, dst_normals, iters=30, tol=1e-9,
             "(the numpy path runs on the CPU only)" % (device,))
     from scipy.spatial import cKDTree
 
+    from geometry_validation import usable_normal_rows
     P0 = np.ascontiguousarray(_s, np.float64)
-    Q = np.ascontiguousarray(_d, np.float64)
-    Nn = np.ascontiguousarray(_n, np.float64)
-    Nn = Nn / np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-12)
+    raw_Q = np.ascontiguousarray(_d, np.float64)
+    raw_N = np.ascontiguousarray(_n, np.float64)
+    Nn, normal_mask = usable_normal_rows(
+        raw_N, name="icp_point2plane dst_normals", expected_rows=raw_Q.shape[0])
+    Q = raw_Q[normal_mask]
+    Nn = np.ascontiguousarray(Nn[normal_mask], np.float64)
+    normal_norms = np.linalg.norm(Nn, axis=1, keepdims=True)
+    Nn = np.divide(Nn, normal_norms, out=np.zeros_like(Nn), where=normal_norms != 0.0)
     # ★2026-10-07 レビュー修正: 小角線形化 R ≈ I+[ω]× は「原点まわり」の回転。原点から遠い
     # 点群(UTM 座標など、オフセット 1e3 で回転誤差 23°)ではてこの腕 p が巨大になり、
     # 回転と並進の自由度がほぼ縮退して Gauss-Newton が誤った姿勢へ収束していた。
@@ -2178,8 +2260,9 @@ def _flow_warp(vol_t, flow, device):
         torch.arange(H, device=device, dtype=torch.float32),
         torch.arange(W, device=device, dtype=torch.float32), indexing="ij")
     sz = zz + flow[0]; sy = yy + flow[1]; sx = xx + flow[2]
-    grid = torch.stack([2 * sx / (W - 1) - 1, 2 * sy / (H - 1) - 1,
-                        2 * sz / (D - 1) - 1], dim=-1)[None]
+    grid = torch.stack([_normalize_grid_coord(sx, W),
+                        _normalize_grid_coord(sy, H),
+                        _normalize_grid_coord(sz, D)], dim=-1)[None]
     return F.grid_sample(vol_t, grid, align_corners=True, mode="bilinear",
                          padding_mode="border")
 
@@ -2199,20 +2282,34 @@ def scene_flow_lk(vol0, vol1, device="cpu", win=3, levels=3, iters=3, reg=1e-3):
     ValueError)。``win`` は窓の半幅(窓は一辺 ``2·win+1``)、``levels`` はピラミッド段数(各段
     ``avg_pool3d`` で 2 倍縮小。大変位ほど段数を増やす)、``iters`` は各段の warp 反復、``reg`` は
     構造テンソル対角への正則化(平坦部の 0 除算回避。大きいほど平坦部の flow が 0 に寄る)。
+    ``levels`` は実際に作れる段数以下でなければならず、各軸が 2 倍縮小後も 1 voxel
+    以上残る必要がある。singleton 軸は 1 level の処理を許す。The same size
+    contract is enforced in English: every requested pyramid level must be constructible;
+    singleton axes are valid when no shrinking is requested.
     1 反復の更新は各軸 ±2 voxel に clamp される。
     返り値 ``(3, D, H, W)`` float32 numpy、``flow[0]``=dz, ``flow[1]``=dy, ``flow[2]``=dx
     (voxel 単位)。``vol1(x) ≈ vol0(x − d)``、すなわち vol0 の構造が ``+d`` 動いて vol1 になる。
     端は border 補間で埋まるので端 1〜2 voxel の値は信用しない。剛体運動の R,t が欲しいなら
     点群にして ``icp_point2point_3d`` / ``fit_rigid`` へ。
     """
-    _va, _vb = np.asarray(vol0), np.asarray(vol1)
+    _va = _require_3d_volume(vol0, "scene_flow_lk: vol0", min_axis=1)
+    _vb = _require_3d_volume(vol1, "scene_flow_lk: vol1", min_axis=1)
     if _va.shape != _vb.shape:
         raise ValueError("scene_flow_lk: both volumes must share one shape "
                          "(got %r vs %r) — this operator correlates them "
                          "voxel-for-voxel" % (_va.shape, _vb.shape))
-    v0 = torch.as_tensor(_f32_finite(vol0, "scene_flow_lk: vol0")[None, None],
+    if isinstance(levels, bool) or not isinstance(levels, (int, np.integer)) or levels < 1:
+        raise ValueError("scene_flow_lk: levels must be a positive integer (got %r)" % (levels,))
+    levels = int(levels)
+    max_levels = int(np.floor(np.log2(min(_va.shape)))) + 1
+    if levels > max_levels:
+        raise ValueError(
+            "scene_flow_lk: levels=%d is too large for volume shape %r; "
+            "at most %d levels can be built without shrinking an axis below 1 voxel" %
+            (levels, _va.shape, max_levels))
+    v0 = torch.as_tensor(_f32_finite(_va, "scene_flow_lk: vol0")[None, None],
                          device=device)
-    v1 = torch.as_tensor(_f32_finite(vol1, "scene_flow_lk: vol1")[None, None],
+    v1 = torch.as_tensor(_f32_finite(_vb, "scene_flow_lk: vol1")[None, None],
                          device=device)
     pyr0 = [v0]; pyr1 = [v1]
     for _ in range(levels - 1):
@@ -2349,7 +2446,8 @@ def estimate_point_normals(points, k=16, viewpoint=None):
         flip = np.einsum("ni,ni->n", nrm,
                          np.asarray(viewpoint, np.float64) - P) < 0
     nrm[flip] *= -1
-    return nrm / np.linalg.norm(nrm, axis=1, keepdims=True).clip(1e-12)
+    norms = np.linalg.norm(nrm, axis=1, keepdims=True)
+    return np.divide(nrm, norms, out=np.zeros_like(nrm), where=norms != 0.0)
 
 
 def mesh_to_points(vertices, faces, samples=20000, seed=0):
@@ -2629,9 +2727,12 @@ def morph_blackhat3d(vol, r=1, device="cpu", se="cube"):
 # 検出/マッチを「計測」に変える層(HALCON の 2D/3D metrology 相当)。全て閉形式。
 # ═══════════════════════════════════════════════════════════════════════════
 def _u(v):
-    """単位ベクトル化。"""
+    """単位ベクトル化。正のノルムは実ノルムで割り、零ベクトルは零のまま返す。"""
     v = np.asarray(v, float)
-    return v / np.linalg.norm(v).clip(1e-12)
+    norm = np.linalg.norm(v)
+    if norm == 0.0:
+        return np.zeros_like(v)
+    return v / norm
 
 
 def _vec(v, op, name):
@@ -2828,6 +2929,10 @@ def distance_segment_segment(p0, p1, q0, q1):
     無限直線版を使うと**危険を過小評価する**(`poc_safety_clearance` の実測では
     同じ 2 本に対し 87.6 % の過小評価)。
 
+    The zero-length test is exact and all nonzero length comparisons use
+    scale-relative direction tolerances, so changing coordinate units does not
+    turn a small overlapping pair into a separated pair.
+
     Args:
         p0, p1: 線分 1 の端点 ``(3,)``。``p0 == p1`` なら点として扱う。
         q0, q1: 線分 2 の端点 ``(3,)``。
@@ -2859,27 +2964,53 @@ def distance_segment_segment(p0, p1, q0, q1):
     P0, P1 = _pt(p0, "p0"), _pt(p1, "p1")
     Q0, Q1 = _pt(q0, "q0"), _pt(q1, "q1")
     d1, d2, r = P1 - P0, Q1 - Q0, P0 - Q0
-    a = float(d1 @ d1)                          # 線分 1 の長さの 2 乗
-    e = float(d2 @ d2)                          # 線分 2 の長さの 2 乗
-    f = float(d2 @ r)
-    eps = 1e-12
-    if a <= eps and e <= eps:                   # 両方とも点
+    l1 = float(np.linalg.norm(d1))
+    l2 = float(np.linalg.norm(d2))
+
+    def _point_segment(point, start, direction, length):
+        projection = float((point - start) @ direction) / length
+        parameter = min(1.0, max(0.0, projection / length))
+        return start + parameter * direction
+
+    # Only exactly zero-length segments are points.  A fixed absolute epsilon
+    # changes that contract when the coordinate unit changes.
+    if l1 == 0.0 and l2 == 0.0:
         s = t = 0.0
-    elif a <= eps:                              # 線分 1 が点
-        s, t = 0.0, min(1.0, max(0.0, f / e))
+    elif l1 == 0.0:
+        s = 0.0
+        cq = _point_segment(P0, Q0, d2, l2)
+        t = float((cq - Q0) @ d2) / float(d2 @ d2)
+    elif l2 == 0.0:
+        t = 0.0
+        cp = _point_segment(Q0, P0, d1, l1)
+        s = float((cp - P0) @ d1) / float(d1 @ d1)
     else:
-        c = float(d1 @ r)
-        if e <= eps:                            # 線分 2 が点
-            t, s = 0.0, min(1.0, max(0.0, -c / a))
-        else:
-            b = float(d1 @ d2)
-            denom = a * e - b * b               # 平行なら 0
-            s = min(1.0, max(0.0, (b * f - c * e) / denom)) if denom > eps else 0.0
-            t = (b * s + f) / e
-            if t < 0.0:
-                t, s = 0.0, min(1.0, max(0.0, -c / a))
-            elif t > 1.0:
-                t, s = 1.0, min(1.0, max(0.0, (b - c) / a))
+        u1, u2 = d1 / l1, d2 / l2
+        cosine = float(np.clip(u1 @ u2, -1.0, 1.0))
+        denom = 1.0 - cosine * cosine
+        relative_eps = 64.0 * np.finfo(np.float64).eps
+        if denom <= relative_eps:
+            # For parallel segments, endpoint projections also find tiny overlaps.
+            candidates = [
+                (P0, _point_segment(P0, Q0, d2, l2)),
+                (P1, _point_segment(P1, Q0, d2, l2)),
+                (_point_segment(Q0, P0, d1, l1), Q0),
+                (_point_segment(Q1, P0, d1, l1), Q1),
+            ]
+            cp, cq = min(
+                candidates,
+                key=lambda pair: float(np.sum((pair[0] - pair[1]) ** 2)),
+            )
+            return float(np.linalg.norm(cp - cq)), cp, cq
+        along_1 = float(u1 @ r)
+        along_2 = float(u2 @ r)
+        s = (cosine * along_2 - along_1) / (l1 * denom)
+        s = min(1.0, max(0.0, s))
+        t = (cosine * (l1 * s) + along_2) / l2
+        if t < 0.0:
+            t, s = 0.0, min(1.0, max(0.0, -along_1 / l1))
+        elif t > 1.0:
+            t, s = 1.0, min(1.0, max(0.0, (l2 * cosine - along_1) / l1))
     cp = P0 + s * d1
     cq = Q0 + t * d2
     return float(np.linalg.norm(cp - cq)), cp, cq
@@ -2888,15 +3019,16 @@ def intersect_line_plane(line_pt, d, plane_pt, n):
     """直線 ∩ 平面 → 点(平行なら None)。
 
     ``t = ((plane_pt − line_pt)·n̂)/(d·n̂)`` で ``line_pt + t·d`` を返す(float 配列)。``d`` は単位化
-    しない(``t`` は ``d`` の長さ単位)。``|d·n̂| < 1e-9`` なら **None**(例外ではない。返り値を使う
-    前に None チェック)。面に含まれる直線(距離 0 かつ平行)も None。引数は数値の 2 または 3
+    しない(``t`` は ``d`` の長さ単位)。``d`` に対する内積が丸め誤差の範囲なら **None**(例外ではない。
+    返り値を使う前に None チェック)。面に含まれる直線(距離 0 かつ平行)も None。引数は数値の 2 または 3
     ベクトル、次元の混在は ValueError。2-D では ``n`` を直線の法線として線と線の交点になる。
     用途: 視線(``depth_to_points`` の点 − 原点)と ``fit_plane_3d`` の面との交点、レイと基準面。
     """
     line_pt, d, plane_pt, n = _vecs("intersect_line_plane",
                                     line_pt=line_pt, d=d, plane_pt=plane_pt, n=n)
     n = _u(n); dn = d @ n
-    if abs(dn) < 1e-9:
+    d_norm = np.linalg.norm(d)
+    if d_norm == 0.0 or abs(dn) <= 64.0 * np.finfo(float).eps * d_norm:
         return None
     t = (plane_pt - line_pt) @ n / dn
     return line_pt + t * d
@@ -2984,13 +3116,19 @@ def fit_circle_3d(points):
 
     ``fit_plane_3d`` で面 ``(c, n)`` を取り、面内の正規直交基底 ``(e1, e2)`` に点を射影して 2-D の
     代数円フィット(``|q|² = 2·cc·q + k`` の ``lstsq``)を解き、中心を 3-D に戻す。``(N,3)`` で
-    3 点未満は ValueError(3 点なら面は厳密、円は 3 点を通る)。
+    3 点未満または同一直線上の点は ValueError(円が定まらない)。
     ``center`` は面上の 3-D 点、``radius`` は float(負の根は 0 に clamp)、``normal`` は面の単位法線
     (符号任意)。円弧の一部だけ・面から外れた点が多いと半径が偏る(代数フィットの性質。面内残差は
     返さない)。
     用途: 穴・フランジ・リングの中心と径、``distance_point_line`` で軸からの偏心。
     """
-    P = _pts(points, "fit_circle_3d", 3); c, n, _ = fit_plane_3d(P)
+    P = _pts(points, "fit_circle_3d", 3)
+    singular_values = np.linalg.svd(P - P.mean(0), compute_uv=False)
+    scale = float(singular_values[0])
+    if scale == 0.0 or singular_values[1] <= 32.0 * np.finfo(float).eps * scale:
+        raise ValueError(
+            "fit_circle_3d: points must span a non-collinear 2-D set")
+    c, n, _ = fit_plane_3d(P)
     e1 = _u(np.cross(n, [1, 0, 0]) if abs(n[0]) < 0.9 else np.cross(n, [0, 1, 0]))
     e2 = np.cross(n, e1)
     xy = np.stack([(P - c) @ e1, (P - c) @ e2], 1)
@@ -3369,7 +3507,8 @@ def fit_zernike(disk_image, n_max=6, device="cpu", nr=48, nt=72, center=None, ra
 # ═══════════════════════════════════════════════════════════════════════════
 def _uo(v):
     v = np.asarray(v, float)
-    return v / np.linalg.norm(v, axis=-1, keepdims=True).clip(1e-12)
+    norms = np.linalg.norm(v, axis=-1, keepdims=True)
+    return np.divide(v, norms, out=np.zeros_like(v), where=norms != 0.0)
 
 
 def reflect(d, n):
@@ -3378,7 +3517,7 @@ def reflect(d, n):
     ``d``, ``n`` は内部で単位化する(長さは問わない)ので、返り値 ``r`` も単位ベクトル。最後の軸を
     ベクトルとみなすので ``(3,)`` でも ``(N,3)`` のバッチでも動く(2-D の ``(2,)`` も可)。``n`` の
     向きは問わない(``n`` と ``−n`` で同じ ``r``)。``d`` は「面へ向かう」向き(光線の進行方向)で
-    渡す。零ベクトルは 1e-12 で割って 0 のまま返る(例外は出ない)。
+    渡す。零ベクトルは零のまま返る(例外は出ない)。正のノルムは尺度に依らず単位化する。
     用途: ``normal_from_reflection`` の逆問題、鏡面レンダの視線追跡(``refract`` と対)。
     """
     d = _uo(d); n = _uo(n)

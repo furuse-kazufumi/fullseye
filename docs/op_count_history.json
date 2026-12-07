@@ -708,6 +708,26 @@
    "tests": 33476
   },
   {
+   "version": "1.2.6",
+   "tag": "v1.2.6",
+   "date": "2026-12-07",
+   "registry": 935,
+   "nary": 17,
+   "color": 12,
+   "ledger": 2889,
+   "ledger_families": 59,
+   "index": 3853,
+   "index_tiers": [
+    "color",
+    "ledger",
+    "nary",
+    "registry"
+   ],
+   "halcon": 1017,
+   "poc": 318,
+   "tests": 33796
+  },
+  {
    "version": "1.2.7",
    "tag": "v1.2.7",
    "date": "2026-12-07",

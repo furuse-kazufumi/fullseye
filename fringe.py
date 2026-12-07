@@ -37,6 +37,46 @@ except Exception:  # pragma: no cover - 環境依存
     _HAVE_SKIMAGE = False
 
 
+# Keep this in step with the camera-side rotation contract: four-decimal
+# calibration files must survive validation, while a scale/reflection mix-up
+# remains far outside the tolerance. / 6 桁保存の校正値を受け付けつつ、拡大縮小や
+# 反射の取り違えは断る camera 側の共通契約と同じ許容差にする。
+_ROTATION_ORTHOGONALITY_TOLERANCE = 1.0e-3
+_ROTATION_DETERMINANT_TOLERANCE = 1.0e-3
+_RELATIVE_MODULATION_FLOOR = 64.0 * np.finfo(np.float64).eps
+
+
+def _validated_rotation(value, name="rot") -> np.ndarray:
+    """Return a finite proper rotation or raise ``ValueError``.
+
+    The contract is ``max(abs(R.T @ R - I)) <= 1e-3`` and
+    ``abs(det(R) - 1) <= 1e-3``; invalid shapes, non-finite values, scale
+    matrices, and reflections fail closed. The input is not projected onto a
+    nearby rotation. / 有限な正回転だけを受け付け、直交誤差と ``|det(R)-1|``
+    がそれぞれ ``1e-3`` 以下なら通す。入力を近傍の回転へ射影せず、形状不正・
+    非有限値・拡大縮小・反射は ``ValueError`` にする。
+    """
+    try:
+        rotation = np.asarray(value, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite 3x3 rotation") from exc
+    if rotation.shape != (3, 3) or not np.all(np.isfinite(rotation)):
+        raise ValueError(f"{name} must be a finite 3x3 rotation")
+    orthogonality_error = float(
+        np.max(np.abs(rotation.T @ rotation - np.eye(3)))
+    )
+    determinant = float(np.linalg.det(rotation))
+    if (orthogonality_error > _ROTATION_ORTHOGONALITY_TOLERANCE
+            or abs(determinant - 1.0) > _ROTATION_DETERMINANT_TOLERANCE):
+        raise ValueError(
+            f"{name} must be a proper rotation: "
+            f"orthogonality_error={orthogonality_error:.6g}, det={determinant:.6g}; "
+            "both errors must be <= 1e-3; save calibration with at least "
+            "6 decimal digits or project it with SVD (U @ Vt) first"
+        )
+    return rotation
+
+
 # --------------------------------------------------------------------------- #
 # 内部ヘルパ                                                                    #
 # --------------------------------------------------------------------------- #
@@ -89,9 +129,24 @@ def _modulation_from_sums(stack: np.ndarray, s: np.ndarray, c: np.ndarray):
     # 1e-12 で、全体を 1e-13 倍した同じデータの変調度が 0 になり、decode_fringe と
     # grating_three_image_retrieve(P = N の経路だけ)が「有効画素なし」で拒否していた。
     scale = np.abs(stack).max(axis=0)
-    valid = np.abs(mean) > 64.0 * np.finfo(np.float64).eps * scale
+    valid = ((np.abs(mean) > _RELATIVE_MODULATION_FLOOR * scale)
+             & (amp > _RELATIVE_MODULATION_FLOOR * scale))
     gamma[valid] = amp[valid] / mean[valid]
     return gamma
+
+
+def _wrapped_phase_from_sums(stack: np.ndarray, s: np.ndarray, c: np.ndarray):
+    """Suppress phase where modulation is below the relative input floor.
+
+    This check happens before ``arctan2`` can amplify round-off. /
+    ``arctan2`` が丸め誤差を増幅する前に、相対変調が床以下の位相を 0 にする。
+    """
+    amp = (2.0 / stack.shape[0]) * np.hypot(s, c)
+    scale = np.abs(stack).max(axis=0)
+    valid = amp > _RELATIVE_MODULATION_FLOOR * scale
+    with np.errstate(invalid="ignore"):
+        phase = np.arctan2(s, c)
+    return _principal(np.where(valid, phase, 0.0))
 
 
 # --------------------------------------------------------------------------- #
@@ -134,7 +189,7 @@ def wrapped_phase(images, method="general") -> np.ndarray:
         c = stack[0] - stack[2]
     else:
         raise ValueError("method must be 'general' or 'four_step'")
-    return _principal(np.arctan2(s, c))
+    return _wrapped_phase_from_sums(stack, s, c)
 
 
 # --------------------------------------------------------------------------- #
@@ -381,7 +436,7 @@ def decode_fringe(phase_shift_images, ref_phase=None, k=1.0,
         s, c = stack[1] - stack[3], stack[0] - stack[2]
     else:
         raise ValueError("method must be 'general' or 'four_step'")
-    wrapped = _principal(np.arctan2(s, c))
+    wrapped = _wrapped_phase_from_sums(stack, s, c)
 
     reliab = None
     if min_modulation is not None:
@@ -691,6 +746,12 @@ def triangulate_column(column, k_cam, k_proj, rot, trans) -> np.ndarray:
             (`render3d.render_mesh` / `camera.depth_to_points` と同じ約束)。
     k_proj: 投影機内部行列 3x3。使うのは第 0 行(コラム方向)と第 2 行だけ。
     rot:    3x3 回転。カメラ系 → 投影機系(X_proj = rot·X_cam + trans)。
+            ``max(abs(rot.T @ rot - I))`` と ``abs(det(rot) - 1)`` がそれぞれ
+            ``1e-3`` 以下の有限な正回転だけを受け付ける。4 桁で保存した校正値は
+            通るが、粗く丸めた値は断ることがある。入力を最近傍の回転へ
+            射影せず、そのまま使う。/ A finite proper rotation is required;
+            both errors must be at most ``1e-3``. Four-decimal calibration values
+            are accepted, but five-decimal-or-coarser values may be rejected.
     trans:  長さ 3 の並進(同上、単位はシーンと同じ)。**ゼロベクトルは禁止**
             (基線 0 = カメラと投影機が同一点。平面と視線が交わらず深度が定義できない)。
 
@@ -701,7 +762,9 @@ def triangulate_column(column, k_cam, k_proj, rot, trans) -> np.ndarray:
     (K_proj[0] − u_p·K_proj[2])·X_proj = 0。X_proj = rot·X_cam + trans を代入して
     Z について解くと Z = −(a·trans) / (a·(rot·d))、a = K_proj[0] − u_p·K_proj[2]。
 
-    Raises: 形状・行列不正、基線ゼロ、特異なカメラ行列で ValueError。
+    Raises: 形状・行列不正、許容差を超える ``rot``、基線ゼロ、特異なカメラ行列で
+            ValueError。``rot`` を保存し直す場合は 6 桁以上を使うか、渡す前に
+            SVD の ``U @ Vt`` で最近傍の回転へ射影する。
 
     来歴(公開文献): 光線と平面の交点による構造化光三角測量 — Hartley & Zisserman,
     *Multiple View Geometry* 2nd ed. §12(射影幾何の交わり)/ Salvi et al.,
@@ -721,9 +784,7 @@ def triangulate_column(column, k_cam, k_proj, rot, trans) -> np.ndarray:
             raise ValueError(f"{nm} must be a finite 3x3 intrinsic matrix: got shape={m.shape}")
     if abs(float(np.linalg.det(kc))) < 1e-12:
         raise ValueError("k_cam is singular (zero focal length?)")
-    R = np.asarray(rot, dtype=np.float64)
-    if R.shape != (3, 3) or not np.all(np.isfinite(R)):
-        raise ValueError(f"rot must be a finite 3x3 rotation: got shape={R.shape}")
+    R = _validated_rotation(rot, "rot")
     t = np.asarray(trans, dtype=np.float64).reshape(-1)
     if t.shape != (3,) or not np.all(np.isfinite(t)):
         raise ValueError(f"trans must be a finite length-3 vector: got shape={t.shape}")

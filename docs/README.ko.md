@@ -3,7 +3,7 @@ title: "Fullseye 문서 색인"
 description: "Fullseye 문서 색인과 설치·실행·Studio 사용의 시작점을 정리한 페이지입니다."
 lang: ko
 ---
-<!-- i18n-source-sha: c3e09847755f -->
+<!-- i18n-source-sha: bf68b1082332 -->
 # Fullseye 문서 색인
 
 <img src="assets/img/fullseye_256.png" alt="Fullseye 로고" width="80" height="80">
@@ -656,7 +656,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38·19.44(Visual Studio 2022 / Build Tools 2022, Release와 Debug) | 2026-11-30에 PC 1대에서 실측: 빌드·실행하고 출력이 Python과 일치 |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0(WinLibs, UCRT) | 위와 같음 |
 
-실측 조건은 CPython 3.11.9 x64, pybind11 2.13.6, CMake 4.4.1입니다. 1.2.7부터는 Visual Studio 2022에 포함된 CMake 3.31로도 configure할 수 있습니다(Windows에서 1.2.0 버전을 쓸 때는 **CMake 4 계열**을 사용하세요. 우회 방법과 아직 확인하지 않은 환경은 [C_API.md](C_API.md#compilers) _(ja)_ 참고).
+실측 조건은 CPython 3.11.9 x64, pybind11 2.13.6, CMake 4.4.1입니다. 1.2.1부터는 Visual Studio 2022에 포함된 CMake 3.31로도 configure할 수 있습니다(Windows에서 1.2.0 버전을 쓸 때는 **CMake 4 계열**을 사용하세요. 우회 방법과 아직 확인하지 않은 환경은 [C_API.md](C_API.md#compilers) _(ja)_ 참고).
 
 <details markdown="1">
 <summary>가장 작은 C 예제 펼치기(hello.c 원본, 43줄)</summary>

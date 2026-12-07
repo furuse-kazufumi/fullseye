@@ -38,6 +38,8 @@ version: 1.2.7  # fullseye lib version this note was generated for
 最大値投影（Maximum Intensity Projection, MIP）で 3D ボリュームを 2D 画像に潰す。対応する HALCON op は指定されていない。
 
 ``a``, ``b`` は未使用。先頭軸（``axis=0``、スライス/深さ方向）に沿った最大値を取り、``_norm`` でそのスライスの最大絶対値を 1 に正規化する。CT/MRI の読影でよく使う投影法。
+入力は空でない 3-D ボリュームに限り、それ以外は形を含む ``ValueError`` になる。
+Input must be a non-empty 3-D volume; other shapes raise a shape-naming ``ValueError``.
 
 ## 詳しい使い方ガイド
 

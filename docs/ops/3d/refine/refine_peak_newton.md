@@ -51,7 +51,9 @@ Returns
 numpy.ndarray
     [score_peak, z, y, x] (精緻化後)。score_peak は精緻化位置での trilinear 補間スコア。
 
-空の入力(``score`` が 0 要素)は ValueError。
+空の入力(``score`` が 0 要素)は ValueError。singleton axis は安全な zero
+normalization と border 補間で処理する。Empty input raises ValueError;
+singleton axes use a safe zero grid coordinate.
 
 ## 参考(サンプルデータ・文献)
 

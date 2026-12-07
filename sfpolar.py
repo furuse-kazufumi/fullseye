@@ -191,6 +191,53 @@ def _normal_field(normals, op, name="normals", unit_tol=1e-6):
     return n
 
 
+def _normal_field_tensor(normals, op, finite_ok=True, nonfinite_count=0, unit_tol=1e-6):
+    """Validate a torch batch with the same contract as ``_normal_field``.
+
+    GPU callers provide the result of one combined finite scan, so a device
+    field is never copied through NumPy.  Norms are evaluated in float64 just
+    as the CPU validator promotes its input before applying the tolerance.
+    """
+    n = normals
+    if n.ndim != 4 or n.shape[-1] != 3:
+        raise ValueError("%s: normals must be (B, H, W, 3), got shape %r" % (op, tuple(n.shape)))
+    if not finite_ok:
+        raise ValueError("%s: normals has %d non-finite value(s)" % (op, nonfinite_count))
+    pixels = int(n.shape[1]) * int(n.shape[2])
+    if pixels > MAX_PIXELS:
+        raise ValueError("%s: normals has %d pixels, over the cap %d" % (op, pixels, MAX_PIXELS))
+    length = n.double().square().sum(dim=-1).sqrt()
+    deviation = (length - 1.0).abs()
+    bad = deviation > unit_tol
+    if bool(bad.any()):
+        worst_index = int(deviation.reshape(-1).argmax())
+        raise ValueError("%s: normals has %d non-unit normal(s) (worst length %.6g) — normalise them first"
+                         % (op, int(bad.sum()), float(length.reshape(-1)[worst_index])))
+    back = n[..., 2] < -1e-12
+    if bool(back.any()):
+        raise ValueError("%s: normals has %d normal(s) facing away from the camera (nz < 0) — a camera "
+                         "cannot see a back-facing surface" % (op, int(back.sum())))
+    return n
+
+
+def _radiance_field(value, name, op, target_shape, tensor=False):
+    """Validate and broadcast radiance for NumPy and torch callers alike."""
+    target_shape = tuple(target_shape)
+    if not tensor:
+        r = _real(value, name, op)
+        if r.ndim not in (0, 2) or (r.ndim == 2 and r.shape != target_shape):
+            raise ValueError("%s: %s must be a scalar or an (H, W) map, got shape %r" % (op, name, tuple(r.shape)))
+        if (r < 0.0).any():
+            raise ValueError("%s: %s must be >= 0 (a negative radiance is not a scene)" % (op, name))
+        return np.broadcast_to(r, target_shape)
+    r = value
+    if r.ndim not in (0, 2) or (r.ndim == 2 and tuple(r.shape) != target_shape[-2:]):
+        raise ValueError("%s: %s must be a scalar or an (H, W) map, got shape %r" % (op, name, tuple(r.shape)))
+    if bool((r < 0.0).any()):
+        raise ValueError("%s: %s must be >= 0 (a negative radiance is not a scene)" % (op, name))
+    return r.expand(target_shape)
+
+
 # --------------------------------------------------------------------------- #
 # 閉形式(DoLP の曲線)
 # --------------------------------------------------------------------------- #
@@ -407,16 +454,8 @@ def sfp_render(normals, refractive_index=1.5, specular_radiance=1.0, diffuse_rad
     H, W = nrm.shape[:2]
     msk = _mask(mask, (H, W), op)
 
-    def _rad(v, name):
-        r = _real(v, name, op)
-        if r.ndim not in (0, 2) or (r.ndim == 2 and r.shape != (H, W)):
-            raise ValueError("%s: %s must be a scalar or an (H, W) map, got shape %r" % (op, name, tuple(r.shape)))
-        if (r < 0.0).any():
-            raise ValueError("%s: %s must be >= 0 (a negative radiance is not a scene)" % (op, name))
-        return np.broadcast_to(r, (H, W))
-
-    rs = _rad(specular_radiance, "specular_radiance")
-    rd = _rad(diffuse_radiance, "diffuse_radiance")
+    rs = _radiance_field(specular_radiance, "specular_radiance", op, (H, W))
+    rd = _radiance_field(diffuse_radiance, "diffuse_radiance", op, (H, W))
     if not (rs.any() or rd.any()):
         raise ValueError("%s: specular_radiance and diffuse_radiance are both zero — there is no light" % op)
     ang = _real(angles_deg, "angles_deg", op, ndim=1)
