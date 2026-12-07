@@ -103,6 +103,29 @@ def test_operators_reject_the_wrong_sort():
         fslib.gauss(fslib.threshold(img, 0.5, 1.0), 1.0)   # a Region is not an image
 
 
+def test_gauss_rejects_out_of_domain_sigma_before_backend(monkeypatch):
+    img = fslib.FImage(np.ones((2, 2)), value_range=(0.0, 1.0))
+
+    def unexpected_backend_call(*args, **kwargs):
+        raise AssertionError("gauss backend was called for an invalid radius")
+
+    monkeypatch.setattr(fslib.ndi, "gaussian_filter", unexpected_backend_call)
+    with fslib.profile("reference"):
+        for sigma in (2.0e18, 1.0e300):
+            with pytest.raises(FsValueError, match="2\\^31"):
+                fslib.gauss(img, sigma)
+
+
+def test_gauss_preserves_backend_behavior_outside_the_radius_check():
+    """Only the finite radius limit is new; old backend results remain valid. / 半径の有限値域だけを追加し、従来の backend の結果を保つ。"""
+    pixels = np.array([[1.0, 2.0], [3.0, 4.0]])
+    img = fslib.FImage(pixels, value_range=(0.0, 1.0))
+    with fslib.profile("reference"):
+        for sigma in (0.0, -1.0, float("nan")):
+            got = fslib.gauss(img, sigma)
+            np.testing.assert_array_equal(got.pixels, pixels)
+
+
 # --------------------------------------------------------------------------- #
 # Claim 2: one operator, several backends, selected by profile
 # --------------------------------------------------------------------------- #
@@ -378,6 +401,24 @@ def test_threshold_rejects_an_inverted_interval():
         fslib.threshold(img, 0.8, 0.2)
     # 型の誤りと混ざらないこと(混ざると 10 種に分けた意味が消える)
     assert not issubclass(fslib.FsValueError, fslib.FsTypeError)
+
+
+@pytest.mark.parametrize("relative", [-1.0, 2.0, float("nan"), float("inf")])
+def test_relative_image_values_are_finite_and_in_unit_interval(relative):
+    """Relative image values outside [0, 1] fail closed / 範囲外を両演算で拒否する。"""
+    img = fslib.FImage(np.full((2, 2), 0.5), value_range=(100.0, 300.0))
+    with pytest.raises(fslib.FsValueError):
+        img.absolute(relative)
+    with pytest.raises(fslib.FsValueError):
+        fslib.threshold(img, relative, 1.0)
+
+
+def test_relative_image_boundaries_are_accepted():
+    """The relative boundaries remain valid / 相対値の両端は受け付ける。"""
+    img = fslib.FImage(np.array([[100.0, 300.0]]), value_range=(100.0, 300.0))
+    assert img.absolute(0.0) == 100.0
+    assert img.absolute(1.0) == 300.0
+    assert fslib.threshold(img, 0.0, 1.0).area() == 2
 
 
 def test_select_shape_rejects_an_inverted_interval():

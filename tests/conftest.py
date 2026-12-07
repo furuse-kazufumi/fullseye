@@ -32,7 +32,8 @@ warnings.filterwarnings("ignore")
 # Capture the user's paths before the session fixture redirects the process.
 # These are used only for read-only before/after checks of the real locations.
 _REAL_ENV = {name: os.environ.get(name) for name in
-             ("APPDATA", "LOCALAPPDATA", "USERPROFILE", "PUBLIC", "ProgramData")}
+             ("APPDATA", "LOCALAPPDATA", "USERPROFILE", "RUSTUP_HOME",
+              "CARGO_HOME", "PUBLIC", "ProgramData")}
 
 
 # --------------------------------------------------------------------------- #
@@ -54,6 +55,7 @@ _INSTALLER_ISOLATION_ENV = (
     "FULLSEYE_CACHE_DIR", _STUDIO_SETTINGS_ENV, "FULLSEYE_TEST_ISOLATION",
     "FULLSEYE_TEST_DESKTOP", "FULLSEYE_TEST_PROGRAMS",
     "FULLSEYE_TEST_LOCALAPPDATA", "FULLSEYE_ISOLATED_UNINSTALL_KEY",
+    "RUSTUP_HOME", "CARGO_HOME",
 )
 
 
@@ -157,6 +159,15 @@ def _isolate_windows_installer_state(tmp_path_factory):
         programs = appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs"
         for path in (appdata, local, profile, desktop, programs):
             path.mkdir(parents=True, exist_ok=True)
+        # Keep rustup/cargo visible after USERPROFILE is redirected.  Preserve
+        # explicit user settings; otherwise inherit the old profile defaults.
+        # USERPROFILE を差し替えても Rust の既定 toolchain を見えるようにする。
+        original_profile = _REAL_ENV.get("USERPROFILE")
+        if original_profile:
+            for name, suffix in (("RUSTUP_HOME", ".rustup"),
+                                 ("CARGO_HOME", ".cargo")):
+                if name not in os.environ:
+                    os.environ[name] = os.path.join(original_profile, suffix)
         isolated_key = r"Software\FullseyeTest\pytest_session"
         os.environ.update({
             "APPDATA": str(appdata),

@@ -200,10 +200,19 @@ machine-readable ledger and complete help are generated in
 ABI 0.3 appends `contour` and `points` fields to `fs_input_n_t`; no existing
 field or numeric enum value moved. `fs_points_view_t` is the same stable array
 layout as `fs_array_view_t`, restricted on direct input to a dense `(N,2)` or
-`(N,3)` matrix with `N > 0`; results may be an empty `(0,2)` or `(0,3)` matrix.
+`(N,3)` matrix with `N > 0`; C ABI results must also contain at least one
+non-empty point sequence, so empty `(0,2)` or `(0,3)` results are rejected with
+`FS_E_UNSUPPORTED` and no result ID is created.
 A direct contour input is an image `(height,width)` plus one or more
-`fs_contour_part_t` values; an operator result may contain no parts. Every part
-is a non-empty `(N,2)` coordinate matrix and carries an explicit `closed` flag.
+`fs_contour_part_t` values; C ABI operator results must contain at least one
+part, so a result with no parts is rejected with `FS_E_UNSUPPORTED` and no
+result ID is created. Every part is a non-empty `(N,2)` coordinate matrix and
+carries an explicit `closed` flag.
+Blank or otherwise good images can legitimately produce zero contour sequences
+or zero points, so this rejection is not limited to malformed input. The
+`fs_last_error` text distinguishes that ordinary empty result from an actually
+unsupported operator: look for `returned 0 contour sequences` or
+`returned points shape (0, ...)`.
 `contours_bytes` and `contour_stride_bytes` bound the descriptor array. The flag is semantic: a
 closed C contour has an implicit last-to-first segment. The bridge maps it to
 the Python contour convention by repeating the first point when needed, and
@@ -438,6 +447,18 @@ Rust library を pipeline consumer として使ってはならない。
 `fs_connection`、`fs_measure_all`、`fs_select_shape` と `fs_apply` が含まれる。ABI parity test は
 Rust が名乗る L1 ABI 版がヘッダと一致すること、この実装済み関数集合だけを export すること、
 pipeline API を export しないことを検証する。
+
+### Gaussian domain and allocation contract / Gaussian の定義域と確保失敗
+
+Rust の `fs_gauss` は `4.0 * sigma + 0.5 < 2^31` を満たさない有限の `sigma` を
+`FS_E_INVALID_ARG` として拒否する。カーネルと作業用バッファの容量計算および予約に
+失敗した場合は `FS_E_OUT_OF_MEMORY` を返し、`out` は NULL のままにする。定義域内の
+大きな `sigma` は、画像サイズに応じて相当な時間とメモリを必要とする。
+
+Rust `fs_gauss` rejects finite `sigma` unless `4.0 * sigma + 0.5 < 2^31`.
+Kernel and working-buffer sizing or reservation failures return
+`FS_E_OUT_OF_MEMORY` with `out` left NULL. A large in-domain `sigma` may still
+require substantial time and memory proportional to the image and kernel size.
 
 ## C++ の寿命・エラー・OpenCV
 

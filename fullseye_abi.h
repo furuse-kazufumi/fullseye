@@ -33,6 +33,13 @@
  *   R-5  Ownership is explicit and uniform: every out-param handle is OWNED by
  *        the caller and released with the matching fs_*_release.  Nothing is
  *        borrowed across a call boundary.
+ *
+ * Typed handle outputs are fail-closed: when an output pointer itself is not
+ * NULL, every function clears its output handle to NULL before validating any
+ * other argument. Therefore a non-FS_OK return never leaves a stale handle in
+ * a caller's output slot. `fs_measure_all` applies the same rule to each of
+ * its three output handles. If the output pointer is NULL, no write is possible
+ * and FS_E_INVALID_ARG is returned.
  */
 
 #ifndef FULLSEYE_ABI_H
@@ -137,6 +144,12 @@ void        fs_image_release(fs_image_t *img);
  * -------------------------------------------------------------------------- */
 fs_status_t fs_region_area(const fs_region_t *reg, int64_t *out);
 fs_status_t fs_region_run_count(const fs_region_t *reg, int64_t *out);
+/*
+ * `buf` may be NULL when buf_len is zero. An empty region accepts NULL + 0
+ * and writes 0 to `written`; a non-empty region requires storage for all runs.
+ * A NULL buffer with positive capacity, insufficient capacity, or a negative
+ * buf_len returns FS_E_INVALID_ARG and writes the required count to `written`.
+ */
 fs_status_t fs_region_runs(const fs_region_t *reg, fs_run_t *buf,
                            int64_t buf_len, int64_t *written);
 void        fs_region_release(fs_region_t *reg);
@@ -205,6 +218,10 @@ void        fs_tuple_release(fs_tuple_t *t);
  * declared range.  A test that samples the interior cannot see this.)
  *
  * `sigma <= 0` is FS_E_INVALID_ARG, not a pass-through: R-1 again.
+ * The radius is valid only when `4.0 * sigma + 0.5 < 2^31`; a finite sigma
+ * outside that domain is FS_E_INVALID_ARG. If the kernel or working buffers
+ * cannot be reserved, the function returns FS_E_OUT_OF_MEMORY and leaves `*out`
+ * null. Large valid sigmas can still require substantial time and memory.
  *
  * NOTE (open): this header exposes no way to READ PIXELS BACK, so the output of
  * `fs_gauss` is observable across the ABI only by thresholding it.  Adding a
