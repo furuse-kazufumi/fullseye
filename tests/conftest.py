@@ -140,6 +140,25 @@ def _no_leftover_value_helper_threads():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _fresh_studio_settings_per_test(_isolate_windows_installer_state, monkeypatch):
+    """試験ごとに空の Studio の設定(ini)を使う。
+
+    ★2026-12-07(便 FL1): 設定の ini はセッションで 1 つだけで、前の試験が保存した Python のファイル(未確認の
+    プログラム)を次の試験の ``build_window`` が復元し、選択範囲の実行が信頼の確認で断られて ``assert False`` に
+    なった(master の定期 CI、shard 3/6。並び順でだけ起きる)。``build_window`` を呼ぶ試験の多くは自分の設定を
+    持たないので、ここで 1 試験 1 ファイルにする。試験の中で ``monkeypatch.setenv`` した値はこの後に効く。
+    """
+    global _STUDIO_SETTINGS_SEQ
+    _STUDIO_SETTINGS_SEQ += 1
+    ini = _isolate_windows_installer_state / "settings" / ("t%06d" % _STUDIO_SETTINGS_SEQ) / "studio.ini"
+    monkeypatch.setenv(_STUDIO_SETTINGS_ENV, str(ini))
+    yield
+
+
+_STUDIO_SETTINGS_SEQ = 0
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _isolate_windows_installer_state(tmp_path_factory):
     """登録先を一時フォルダへ替え、本物の既知フォルダーと HKCU Uninstall を隔離する。"""

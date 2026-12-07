@@ -14,6 +14,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 偏光 demosaic は CPU・GPU・colour の layout を厳密に検査し、小さい mosaic の反射境界を CPU 正本と一致させます。fringe の zero-modulation は位相と modulation を先にゼロにします。lens の off-axis solid angle は近距離・広口径でも flux を保ちます。
 - Rust C ABI の Gaussian は巨大な sigma を abort せず、定義域外と確保失敗を ABI のエラーコードで返します。空の points/contour と空 region の結果契約、UTF-8・memory・pipeline 境界の回帰を強化しました。
 - GPU の binary-entry predicate は float32 転送前に判定し、parity を測れない経路を CPU 正本へ戻します。GPU の単独 `otsu` と常駐 pipeline の扱いを分け、volume・NCC・joint bilateral の小形入力と境界規約を修正しました。
+- 試験: Studio の設定(ini)をセッションで 1 つ共有していたため、前の試験が保存した未確認の Python ファイルを次の試験が復元し、選択範囲の実行の試験が並び順で落ちていた(master の定期 CI)。試験ごとに新しい ini を使うようにした。
 
 ### 挙動の変化(既定の結果が変わる所)
 
