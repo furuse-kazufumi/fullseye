@@ -93,19 +93,26 @@ __all__ = [
 def _image(img, name, op, min_side=16):
     """2-D の有限な画像を [0, 1] 尺度の float64 で返す。
 
-    Integer images are divided by their dtype maximum so uint8/uint16 inputs
-    have the same threshold scale as an equivalent float image. Boolean images
-    become 0/1; floating-point values are preserved, including values outside
-    [0, 1]. Constant images are rejected because they have no features.
+    ``uint8`` images are divided by 255. Boolean images become 0/1 and
+    floating-point values are preserved, including values outside [0, 1].
+    Wider integer dtypes are rejected because their dtype does not identify the
+    data's intensity range. Constant images are rejected because they have no
+    features.
     """
     a = np.asarray(img)
     if a.dtype == object:
         raise ValueError("%s: %s must be a numeric 2-D array" % (op, name))
     if np.issubdtype(a.dtype, np.bool_):
         a = a.astype(np.float64)
+    elif a.dtype == np.dtype(np.uint8):
+        a = a.astype(np.float64) / 255.0
     elif np.issubdtype(a.dtype, np.integer):
-        scale = float(np.iinfo(a.dtype).max)
-        a = a.astype(np.float64) / scale
+        raise ValueError(
+            "%s: %s has ambiguous integer dtype %s; convert 0..255 data with "
+            "%s.astype(np.uint8), or provide an explicit float scale such as "
+            "%s.astype(np.float64) / 65535.0 for 16-bit data"
+            % (op, name, a.dtype, name, name)
+        )
     else:
         a = a.astype(np.float64)
     if a.ndim != 2:
@@ -416,7 +423,8 @@ def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_thresho
     :func:`features_accuracy_table` で条件ごとに測れる)。
 
     Args:
-        image: 2-D の濃淡画像(値の尺度は [0, 1] を想定。コントラストのしきい値がこの尺度)。
+        image: 2-D の濃淡画像。uint8 は /255、bool は 0/1、float は値を保つ。
+            それ以外の整数型は尺度が曖昧なので拒否する。
         n_octaves: オクターブ数。``None`` なら ``log2(min(H, W)) - 3``(最低 1)。
         n_scales: 1 オクターブあたりの尺度の数(Lowe の s、既定 3)。
         sigma: 土台の σ(既定 1.6)。原画像は σ=0.5 のぼけを持つと仮定する。
@@ -431,7 +439,8 @@ def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_thresho
         ``descriptor_kind="float"`` / ``image_shape``。
 
     Raises:
-        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外。
+        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / uint8 以外の整数型 /
+            引数が値域外。
     """
     op = "features_sift"
     img = _image(image, "image", op)
@@ -586,7 +595,8 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
     座標は原画像の **(x, y)**(段の座標 × 段の倍率)。``scale`` は段の倍率 × 31(パッチの一辺)。
 
     Args:
-        image: 2-D の濃淡画像([0, 1] の尺度。``fast_threshold`` がこの尺度)。
+        image: 2-D の濃淡画像。uint8 は /255、bool は 0/1、float は値を保つ。
+            それ以外の整数型は尺度が曖昧なので拒否する。``fast_threshold`` は [0, 1] の尺度。
         n_features: 全段の合計の上限(段ごとの割り当ては面積に比例する等比数列)。
         n_levels: 段の数。
         scale_factor: 段の縮小率(> 1)。
@@ -598,7 +608,8 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
         (256 bit を詰めたもの)、``descriptor_kind="binary"``。他の鍵は :func:`features_sift` と同じ。
 
     Raises:
-        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外(``scale_factor <= 1`` など)。
+        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / uint8 以外の整数型 /
+            引数が値域外(``scale_factor <= 1`` など)。
     """
     op = "features_orb"
     img = _image(image, "image", op)
@@ -1150,7 +1161,9 @@ def features_accuracy_table(image, detector="sift", conditions=None, tol_px=2.0,
     一様(局所の影は入らない)。
 
     Args:
-        image: 2-D の濃淡画像 [0, 1]。模様の乏しい画像では行がほとんど 0 になる(それも結果)。
+        image: 2-D の濃淡画像。uint8 は /255、bool は 0/1、float は値を保つ。
+            それ以外の整数型は尺度が曖昧なので拒否する。模様の乏しい画像では行がほとんど
+            0 になる(それも結果)。
         detector: ``"sift"`` / ``"orb"``。
         conditions: ``None`` なら :data:`DEFAULT_CONDITIONS`。条件名の並び(既定の名前から選ぶ)か、
             ``(名前, {rotate_deg, scale, perspective, gain, gamma, blur_sigma, noise_sigma})`` の並び。
@@ -1165,7 +1178,8 @@ def features_accuracy_table(image, detector="sift", conditions=None, tol_px=2.0,
         ``worst``(``corner_error_px`` が最大か失敗した条件の名前)。
 
     Raises:
-        ValueError: 画像が不正 / 検出器の名前が違う / 条件の名前・鍵・値が不正。
+        ValueError: 画像が不正 / uint8 以外の整数型 / 検出器の名前が違う /
+            条件の名前・鍵・値が不正。
     """
     op = "features_accuracy_table"
     img = _image(image, "image", op, min_side=32)
