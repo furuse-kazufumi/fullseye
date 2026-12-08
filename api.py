@@ -1823,19 +1823,37 @@ def _nary_by_name() -> dict:
 _NEAR_OP_POOL: tuple[str, ...] | None = None
 
 
-def near_op_names(name: str) -> list[str]:
-    """Return up to three close public operator names. / 公開 op 名の近い候補を最大 3 つ返す。
+def _near_name_metrics(name: str, candidate: str):
+    """Return edit distance and common-run ratio. / 編集距離と共通部分比率を返す。"""
+    left, right = str(name).lower(), str(candidate).lower()
+    rows = list(range(len(right) + 1))
+    for i, char in enumerate(left, 1):
+        previous, rows[0] = rows[0], i
+        for j, other in enumerate(right, 1):
+            old = rows[j]
+            rows[j] = min(rows[j] + 1, rows[j - 1] + 1, previous + (char != other))
+            previous = old
+    distance = rows[-1]
+    import difflib
+    common = difflib.SequenceMatcher(None, left, right).find_longest_match(
+        0, len(left), 0, len(right)).size
+    shorter = max(1, min(len(left), len(right)))
+    return distance, common / shorter
+
+
+def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
+    """Return close public operator names. / 公開 op 名の近い候補を返す。
 
     The candidate pool deliberately covers the names users can type through the
     registry, typed ledgers, and HALCON aliases.  It is built lazily so imports
     remain unchanged and optional ledger families can stay optional.
+    編集距離と最長共通部分の比率を併用し、無関係な候補は返さない。
     """
-    if not isinstance(name, str) or not name:
+    if not isinstance(name, str) or not name or int(n) < 1:
         return []
-    import difflib
 
     global _NEAR_OP_POOL
-    if _NEAR_OP_POOL is None:
+    if candidates is None and _NEAR_OP_POOL is None:
         candidates = {o.name for o in _ops.REGISTRY}
         candidates.update(o.halcon for o in _ops.REGISTRY if o.halcon)
         candidates.update(_opnames.REGISTRY_ALIASES)
@@ -1847,8 +1865,21 @@ def near_op_names(name: str) -> list[str]:
         except Exception:  # noqa: BLE001 - suggestions must never replace the original error / 案内で本来のエラーを隠さない
             pass
         _NEAR_OP_POOL = tuple(sorted(candidates))
-    return [x for x in difflib.get_close_matches(name, _NEAR_OP_POOL, n=3, cutoff=0.6)
-            if x != name]
+    pool = tuple(sorted(set(_NEAR_OP_POOL if candidates is None else candidates)))
+    hits = []
+    for candidate in pool:
+        if candidate == name:
+            continue
+        distance, common_ratio = _near_name_metrics(name, candidate)
+        shorter = min(len(name), len(candidate))
+        close_edit = (distance <= 2 and
+                      distance / max(len(name), len(candidate), 1) <= (1.0 / 3.0) and
+                      common_ratio >= 0.5)
+        close_substring = shorter >= 4 and name.lower().find(candidate.lower()) >= 0
+        if close_edit or close_substring:
+            hits.append((distance, -common_ratio, candidate))
+    hits.sort()
+    return [candidate for _distance, _common, candidate in hits[:int(n)]]
 
 
 def _did_you_mean(name: str) -> str:

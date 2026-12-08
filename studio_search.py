@@ -692,7 +692,8 @@ def nearest_op_names(name: str, n: int = 5) -> list:
     """綴りの近い op 名(``difflib`` の類似度順)。無ければ空。壊れた/未知の op 名の案内に使う。"""
     if not isinstance(name, str) or not name.strip():
         return []
-    return difflib.get_close_matches(name.strip().lower(), _op_names(), n=n, cutoff=0.5)
+    from api import near_op_names
+    return near_op_names(name.strip(), candidates=_op_names(), n=n)
 
 
 def search_zero_results_help(query: str, lang: Optional[str] = None) -> dict:
@@ -725,7 +726,7 @@ def search_zero_results_help(query: str, lang: Optional[str] = None) -> dict:
     if syn:
         nearest_terms["<synonym>"] = list(dict.fromkeys(syn))
     q_name = (query or "").strip().lower().replace(" ", "_")
-    ops = difflib.get_close_matches(q_name, _op_names(), n=5, cutoff=0.5) if q_name else []
+    ops = nearest_op_names(q_name, n=5) if q_name else []
     rows = [r for r in (_row_of(n) for n in ops) if r]
     cats = Counter(r.get("c") for r in rows if r.get("c"))
     sorts = Counter(s for r in rows for s in (r.get("i"), r.get("o")) if s)

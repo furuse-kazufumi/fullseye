@@ -4233,14 +4233,7 @@ def _did_you_mean(name, names, limit=3):
     """未知の op 名に綴りの近い op 名を最大 *limit* 件(`` — did you mean a, b?``)。無ければ空文字。
 
     近さは difflib の一致率(綴りの打ち違い)を先に、次に「入力を含む名前」(``canny`` → ``canny_edge``)。"""
-    import difflib
-    low = str(name).lower()
-    pool = sorted(names)
-    close = difflib.get_close_matches(low, pool, n=limit, cutoff=0.6)
-    out = list(close)
-    if len(low) >= 3:
-        out += [n for n in pool if low in n.lower() and n not in out]
-    out = out[:limit]
+    out = api.near_op_names(str(name), n=limit)
     return (" \u2014 " + tr("did you mean %s?") % ", ".join(out)) if out else ""
 
 

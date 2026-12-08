@@ -529,7 +529,8 @@ def _name_suggestions(kind: str, name: str) -> tuple[list[str], list[str]]:
     if kind == "op":
         names = {e.get("op") for e in _graph().get("edges", ()) if e.get("op")}
         names.update(row.get("n") for row in load_index().get("rows", ()) if row.get("n"))
-        return get_close_matches(name, sorted(names), n=3, cutoff=0.6), []
+        from api import near_op_names
+        return near_op_names(name, candidates=names, n=3), []
     return [], []
 
 
@@ -1608,14 +1609,14 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
         physical = _mcp_physical_param_specs()
     except (ImportError, KeyError):
         physical = {}
-    import difflib
     edges={e["op"]:e for e in _graph()["edges"]}
     cards, missing, omitted = [], [], []
     for n_name, name in enumerate(names):
         card = table.get(name)
         if card is None:
+            from api import near_op_names
             missing.append({"name":name,"reason":"unknown_op",
-                            "near":[x for x in difflib.get_close_matches(name,table,n=4,cutoff=.45) if x != name][:3]})
+                            "near":near_op_names(name, candidates=table, n=3)})
             continue
         card=dict(card); edge=edges.get(name,{})
         # ★2026-11-13(報告 5): executable は「Python の関数として呼べるか」で、MCP で走るかと食い違っていた
@@ -1651,8 +1652,9 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
             omitted = [x for x in names[n_name:] if x in table]
             missing += [{"name": x, "reason": "budget_tokens", "card_tokens": card["tokens"] if x == name else None}
                         for x in omitted]
-            missing += [{"name": x, "reason": "unknown_op", "near": [y for y in difflib.get_close_matches(
-                x, table, n=4, cutoff=.45) if y != x][:3]} for x in names[n_name:] if x not in table]
+            from api import near_op_names
+            missing += [{"name": x, "reason": "unknown_op", "near": near_op_names(x, candidates=table, n=3)}
+                        for x in names[n_name:] if x not in table]
             break
         cards.append(card)
     actual_tokens=(math.ceil(len(json.dumps(cards,ensure_ascii=False,separators=(",",":")))/4)

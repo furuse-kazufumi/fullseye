@@ -1467,6 +1467,15 @@ def find(query: str, limit: int = 20) -> list[dict]:
                 continue
         hits.append({"op": fname, "ledger": "facade", "module": getattr(fobj, "__module__", None),
                      "category": "facade", "doc": doc, "call": "fullseye.%s(...)" % fname, "score": score})
+    try:
+        import api as _api
+        near_rank = {name: index for index, name in enumerate(_api.near_op_names(q), 1)}
+    except Exception:  # noqa: BLE001 - suggestions must never replace search results
+        near_rank = {}
+    for hit in hits:
+        if hit["op"] in near_rank:
+            hit["score"] = max(hit["score"], 101 - near_rank[hit["op"]])
+            hit["near"] = True
     if not hits:
         # A typo should still return a normal op row so callers that already consume
         # ``op_find`` lists can render the suggestion without a second API shape.

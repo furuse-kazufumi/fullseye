@@ -392,19 +392,9 @@ class Catalog:
         「打ち間違い」という**いちばん使う場面で必ず空**になる(2026-09-15 の実 stdio
         往復で発覚)。名前の完全一致は ``entries`` が答え、近さは編集距離が答える。
         """
-        import difflib
         pool = list(self.entries)
-        hits = difflib.get_close_matches(name, pool, n=n, cutoff=0.6)
-        if len(hits) < n:
-            # 接頭辞つき/なし(`project` ↔ `tb_project`)も拾う
-            low = name.lower()
-            for k in pool:
-                kl = k.lower()
-                if k not in hits and (kl.endswith("_" + low) or low.endswith("_" + kl)):
-                    hits.append(k)
-                if len(hits) >= n:
-                    break
-        return hits[:n]
+        from api import near_op_names
+        return near_op_names(name, candidates=pool, n=n)
 
     # ------------------------------------------------------------------- help
     def help(self, name: str) -> dict:

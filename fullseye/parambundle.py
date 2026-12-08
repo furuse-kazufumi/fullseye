@@ -830,7 +830,8 @@ def _find_callable(op_name: str) -> Callable[..., Any]:
             return fs.apply(image, op_name, a, b)
         _registry_op.__name__ = op_name
         return _registry_op
-    near = difflib.get_close_matches(op_name, [n for n in dir(fs.ledger) if not n.startswith("_")], n=3)
+    from api import near_op_names
+    near = near_op_names(op_name, candidates=[n for n in dir(fs.ledger) if not n.startswith("_")], n=3)
     raise ParamError("unknown op %r%s" % (op_name, " (did you mean %s?)" % ", ".join(near) if near else ""))
 
 

@@ -4117,8 +4117,8 @@ def _op_call_problems(tree, known_ops: set, shadowed: set) -> list:
             if name is None:
                 continue
             if name.startswith("?"):
-                import difflib
-                near = difflib.get_close_matches(name[1:], list(tab), n=1, cutoff=0.75)
+                import api
+                near = api.near_op_names(name[1:], candidates=tab, n=1)
                 a0 = c.args[0]
                 out.append(_P(a0.lineno, a0.col_offset, a0.end_lineno, a0.end_col_offset, "error", "unknown_op",
                               "There is no op named '%s'%s" % (name[1:], " — did you mean '%s'?" % near[0] if near else ""),
