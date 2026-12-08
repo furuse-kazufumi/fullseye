@@ -110,6 +110,7 @@ pub(crate) fn gaussian(
     gaussian_axis(&horizontal, height, width, &weights, false, border)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn window_values(
     input: &[f64],
     height: usize,
@@ -353,6 +354,7 @@ fn dilate(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn apply(
     input: &[f64],
     height: usize,
