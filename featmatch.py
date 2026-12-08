@@ -87,7 +87,18 @@ except Exception as _native_error:  # noqa: BLE001 - optional dependency probe
     _NATIVE_IMPORT_ERROR = "%s: %s" % (type(_native_error).__name__, _native_error)
 
 _NATIVE_ROUTES = []
-_NATIVE_FEATURES_DEFAULT_APPROVED = True
+# SPD6d default-speed gate: default Rayon versus Python, seven alternating
+# calls in one process.  These ratios are the measured 256²/1024² medians;
+# the 512² and 2048² runs were also below 0.9, so no size split is needed.
+_NATIVE_FEATURE_SPEED_GATE = {
+    "sift": {256: 0.30716703383283833, 1024: 0.18929354105891877},
+    "orb": {256: 0.8222868546855652, 1024: 0.2539410882797287},
+}
+_NATIVE_FEATURES_DEFAULT_APPROVED = all(
+    ratio < 0.9
+    for detector in _NATIVE_FEATURE_SPEED_GATE.values()
+    for ratio in detector.values()
+)
 _NATIVE_MATCH_DEFAULT_APPROVED = True
 
 __all__ = [
@@ -112,9 +123,10 @@ def native_route_status():
         "import_error": _NATIVE_IMPORT_ERROR,
         "features_default": bool(_NATIVE_FEATURES_DEFAULT_APPROVED),
         "match_default": bool(_NATIVE_MATCH_DEFAULT_APPROVED),
-        "feature_reason": ("native SIFT/ORB parity gate approved"
+        "feature_speed_gate": _NATIVE_FEATURE_SPEED_GATE,
+        "feature_reason": ("native SIFT/ORB parity and speed gates approved"
                            if _NATIVE_FEATURES_DEFAULT_APPROVED
-                           else "native SIFT/ORB parity gate is not approved; use *_fast explicitly"),
+                           else "native SIFT/ORB speed gate is not approved; use *_fast explicitly"),
     }
 
 
@@ -586,11 +598,12 @@ def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_thresho
                   edge_threshold=10.0, max_features=2000, double_image=True):
     """厳密 SIFT 経路。Strict SIFT; native runs only after its measured parity gate is approved."""
     mode = _native_mode("features_sift")
-    if mode in ("auto", "native") and _NATIVE_FEATURES_DEFAULT_APPROVED:
-        _record_native_route("features_sift", "native", "parity gate approved")
+    if _native is not None and mode in ("auto", "native") and _NATIVE_FEATURES_DEFAULT_APPROVED:
+        _record_native_route("features_sift", "native", "parity and speed gates approved by SPD6d")
         return _features_sift_native(image, n_octaves, n_scales, sigma, contrast_threshold,
                                      edge_threshold, max_features, double_image)
-    reason = "native unavailable" if _native is None else "native SIFT parity gate not approved"
+    reason = ("native unavailable" if _native is None
+              else "native SIFT parity or speed gate not approved")
     if mode == "native":
         raise RuntimeError("native feature backend requested for features_sift but %s" % reason)
     _record_native_route("features_sift", "python", reason)
@@ -767,10 +780,11 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
                  harris_k=0.04):
     """厳密 ORB 経路。Strict ORB; native runs only after its measured parity gate is approved."""
     mode = _native_mode("features_orb")
-    if mode in ("auto", "native") and _NATIVE_FEATURES_DEFAULT_APPROVED:
-        _record_native_route("features_orb", "native", "parity gate approved")
+    if _native is not None and mode in ("auto", "native") and _NATIVE_FEATURES_DEFAULT_APPROVED:
+        _record_native_route("features_orb", "native", "parity and speed gates approved by SPD6d")
         return _features_orb_native(image, n_features, n_levels, scale_factor, fast_threshold, harris_k)
-    reason = "native unavailable" if _native is None else "native ORB parity gate not approved"
+    reason = ("native unavailable" if _native is None
+              else "native ORB parity or speed gate not approved")
     if mode == "native":
         raise RuntimeError("native feature backend requested for features_orb but %s" % reason)
     _record_native_route("features_orb", "python", reason)

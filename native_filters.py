@@ -25,12 +25,13 @@ _SUPPORTED = (
     "mean_box", "gauss_filter", "bilateral", "unsharp",
 )
 
-# SPD7's first bake-off measured every current native route against Python at
-# both required sizes. No operator was below the 0.9 median-ratio gate at
-# both 256² and 1024², so auto must select only the measured winners below.
-# Explicit ``native`` remains available for kernel development and diagnostics.
+# SPD6d re-applied the common speed gate with a fresh seven-round default-rayon
+# run at 256² and 1024².  Only these measured winners pass both ratios: median,
+# gdilate, and bilateral.  ``gclose`` remains out (the repeat was 0.9536 at
+# 1024²), and the other kernels fail at least one required size.  Explicit
+# ``native`` remains available for kernel development and diagnostics.
 _AUTO_NATIVE_OPS: frozenset[str] = frozenset(
-    {"median", "gclose", "bothat", "gray_tophat", "tophat", "bilateral"}
+    {"median", "gdilate", "bilateral"}
 )
 
 
