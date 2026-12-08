@@ -27,9 +27,11 @@ _SUPPORTED = (
 
 # SPD7's first bake-off measured every current native route against Python at
 # both required sizes. No operator was below the 0.9 median-ratio gate at
-# both 256² and 1024², so auto must not select a native filter yet. Explicit
-# native remains available for kernel development and diagnostics.
-_AUTO_NATIVE_OPS: frozenset[str] = frozenset()
+# both 256² and 1024², so auto must select only the measured winners below.
+# Explicit ``native`` remains available for kernel development and diagnostics.
+_AUTO_NATIVE_OPS: frozenset[str] = frozenset(
+    {"median", "gclose", "bothat", "gray_tophat", "tophat", "bilateral"}
+)
 
 
 def _record(op: str, route: str, reason: str) -> None:

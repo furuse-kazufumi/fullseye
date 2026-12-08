@@ -83,8 +83,19 @@ def test_auto_does_not_select_routes_that_failed_the_speed_gate(image, monkeypat
     """Auto mode keeps measured-slower kernels on the Python reference path."""
     native_filters.clear_native_routes()
     monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
+    fullseye.apply(image, "mean_box", 0.5, 0.5)
+    row = native_filters.native_routes()[-1]
+    assert row["op"] == "mean_box"
+    assert row["route"] == "python"
+    assert "slower than Python" in row["reason"]
+
+
+def test_auto_selects_only_a_measured_winner(image, monkeypatch):
+    """A kernel that passed both size gates is selected by auto mode."""
+    pytest.importorskip("fullseye_native")
+    native_filters.clear_native_routes()
+    monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
     fullseye.apply(image, "median", 0.5, 0.5)
     row = native_filters.native_routes()[-1]
     assert row["op"] == "median"
-    assert row["route"] == "python"
-    assert "slower than Python" in row["reason"]
+    assert row["route"] == "native"

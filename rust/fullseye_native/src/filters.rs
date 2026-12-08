@@ -6,6 +6,8 @@
 use std::cmp::Ordering;
 use std::collections::VecDeque;
 
+use crate::kernels;
+
 #[derive(Clone, Copy)]
 pub(crate) enum Border {
     Reflect,
@@ -309,46 +311,6 @@ fn line_mean(values: &[f64], size: usize) -> Vec<f64> {
     output
 }
 
-fn bilateral(
-    input: &[f64],
-    height: usize,
-    width: usize,
-    diameter: usize,
-    sigma_color: f64,
-    sigma_space: f64,
-) -> Vec<f64> {
-    let radius = (diameter / 2) as isize;
-    let color_denominator = 2.0 * sigma_color * sigma_color;
-    let space_denominator = 2.0 * sigma_space * sigma_space;
-    let mut output = vec![0.0; input.len()];
-    for y in 0..height {
-        for x in 0..width {
-            let center = input[y * width + x];
-            let mut weighted = 0.0;
-            let mut weights = 0.0;
-            for dy in -radius..=radius {
-                for dx in -radius..=radius {
-                    let neighbour = pixel(
-                        input,
-                        height,
-                        width,
-                        y as isize + dy,
-                        x as isize + dx,
-                        Border::Nearest,
-                    );
-                    let spatial = (-(dx * dx + dy * dy) as f64 / space_denominator).exp();
-                    let range = -((neighbour - center) * (neighbour - center)) / color_denominator;
-                    let weight = spatial * range.exp();
-                    weighted += weight * neighbour;
-                    weights += weight;
-                }
-            }
-            output[y * width + x] = weighted / weights.max(1e-300);
-        }
-    }
-    output
-}
-
 fn normalise(input: Vec<f64>) -> Vec<f64> {
     let maximum = input
         .iter()
@@ -358,6 +320,36 @@ fn normalise(input: Vec<f64>) -> Vec<f64> {
         input.into_iter().map(|value| value / maximum).collect()
     } else {
         input
+    }
+}
+
+fn erode(
+    input: &[f64],
+    height: usize,
+    width: usize,
+    size: usize,
+    border: Border,
+    shape: Shape,
+) -> Vec<f64> {
+    if matches!(border, Border::Reflect) && matches!(shape, Shape::Square) {
+        kernels::erode_f64_reflect(input, height, width, size)
+    } else {
+        rank_filter(input, height, width, size, border, shape, false)
+    }
+}
+
+fn dilate(
+    input: &[f64],
+    height: usize,
+    width: usize,
+    size: usize,
+    border: Border,
+    shape: Shape,
+) -> Vec<f64> {
+    if matches!(border, Border::Reflect) && matches!(shape, Shape::Square) {
+        kernels::dilate_f64_reflect(input, height, width, size)
+    } else {
+        rank_filter(input, height, width, size, border, shape, true)
     }
 }
 
@@ -374,24 +366,33 @@ pub(crate) fn apply(
     sigma_space: f64,
 ) -> Result<Vec<f64>, &'static str> {
     let result = match op {
+        "gauss_filter" if matches!(border, Border::Reflect) => {
+            kernels::gaussian_f64_reflect(input, height, width, sigma)
+        }
         "gauss_filter" => gaussian(input, height, width, sigma, border),
+        "mean_box" if matches!(border, Border::Reflect) => {
+            kernels::mean_f64_reflect(input, height, width, size)
+        }
         "mean_box" => mean_box(input, height, width, size, border),
+        "median" if matches!(border, Border::Reflect) && size <= 9 => {
+            kernels::median_f64_reflect(input, height, width, size)
+        }
         "median" => median(input, height, width, size, border),
-        "bilateral" => bilateral(input, height, width, size, sigma_color, sigma_space),
-        "gerode" => rank_filter(input, height, width, size, border, shape, false),
-        "gdilate" => rank_filter(input, height, width, size, border, shape, true),
+        "bilateral" => kernels::bilateral_f64(input, height, width, size, sigma_color, sigma_space),
+        "gerode" => erode(input, height, width, size, border, shape),
+        "gdilate" => dilate(input, height, width, size, border, shape),
         "gopen" => {
-            let eroded = rank_filter(input, height, width, size, border, shape, false);
-            rank_filter(&eroded, height, width, size, border, shape, true)
+            let eroded = erode(input, height, width, size, border, shape);
+            dilate(&eroded, height, width, size, border, shape)
         }
         "gclose" => {
-            let dilated = rank_filter(input, height, width, size, border, shape, true);
-            rank_filter(&dilated, height, width, size, border, shape, false)
+            let dilated = dilate(input, height, width, size, border, shape);
+            erode(&dilated, height, width, size, border, shape)
         }
         "tophat" => {
             let opened = {
-                let eroded = rank_filter(input, height, width, size, border, shape, false);
-                rank_filter(&eroded, height, width, size, border, shape, true)
+                let eroded = erode(input, height, width, size, border, shape);
+                dilate(&eroded, height, width, size, border, shape)
             };
             normalise(
                 input
@@ -403,8 +404,8 @@ pub(crate) fn apply(
         }
         "bothat" => {
             let closed = {
-                let dilated = rank_filter(input, height, width, size, border, shape, true);
-                rank_filter(&dilated, height, width, size, border, shape, false)
+                let dilated = dilate(input, height, width, size, border, shape);
+                erode(&dilated, height, width, size, border, shape)
             };
             normalise(
                 closed
@@ -415,7 +416,11 @@ pub(crate) fn apply(
             )
         }
         "unsharp" => {
-            let blurred = gaussian(input, height, width, sigma, border);
+            let blurred = if matches!(border, Border::Reflect) {
+                kernels::gaussian_f64_reflect(input, height, width, sigma)
+            } else {
+                gaussian(input, height, width, sigma, border)
+            };
             input
                 .iter()
                 .zip(blurred)
