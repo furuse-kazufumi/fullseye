@@ -270,6 +270,7 @@ fn filters_f64<'py>(
         ));
     }
     let (height, width, values) = copy_input(&input, "filters_f64")?;
+    let op = op.to_owned();
     validate_f64_radius(sigma, height, width, "filters_f64: sigma")?;
     validate_f64_radius(sigma_space, height, width, "filters_f64: sigma_space")?;
     if !sigma_color.is_finite()
@@ -285,19 +286,22 @@ fn filters_f64<'py>(
             "filters_f64: input contains NaN or infinity",
         ));
     }
-    let values = filters::apply(
-        &values,
-        height,
-        width,
-        op,
-        size,
-        border,
-        shape,
-        sigma,
-        sigma_color,
-        sigma_space,
-    )
-    .map_err(PyValueError::new_err)?;
+    let values = py
+        .detach(|| {
+            filters::apply(
+                &values,
+                height,
+                width,
+                &op,
+                size,
+                border,
+                shape,
+                sigma,
+                sigma_color,
+                sigma_space,
+            )
+        })
+        .map_err(PyValueError::new_err)?;
     if values.iter().any(|value| !value.is_finite()) {
         return Err(PyValueError::new_err(
             "filters_f64: kernel output contains NaN or infinity",
