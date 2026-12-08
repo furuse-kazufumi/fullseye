@@ -87,7 +87,7 @@ except Exception as _native_error:  # noqa: BLE001 - optional dependency probe
     _NATIVE_IMPORT_ERROR = "%s: %s" % (type(_native_error).__name__, _native_error)
 
 _NATIVE_ROUTES = []
-_NATIVE_FEATURES_DEFAULT_APPROVED = False
+_NATIVE_FEATURES_DEFAULT_APPROVED = True
 _NATIVE_MATCH_DEFAULT_APPROVED = True
 
 __all__ = [
@@ -598,7 +598,7 @@ def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_thresho
 
 def features_sift_fast(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_threshold=0.04,
                        edge_threshold=10.0, max_features=2000, double_image=True):
-    """明示的な native SIFT。Explicit float32 native SIFT; differences and feature limits are visible."""
+    """明示的な native SIFT。Explicit native SIFT with the measured float64 parity contract."""
     if _native is None:
         raise RuntimeError("features_sift_fast requires the optional fullseye-native wheel: %s"
                            % _NATIVE_IMPORT_ERROR)
@@ -777,7 +777,7 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
 
 def features_orb_fast(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_threshold=0.08,
                       harris_k=0.04):
-    """明示的な native ORB。Explicit native ORB; detector/pattern differences are caller-visible."""
+    """明示的な native ORB。Explicit native ORB with the measured parity contract."""
     if _native is None:
         raise RuntimeError("features_orb_fast requires the optional fullseye-native wheel: %s"
                            % _NATIVE_IMPORT_ERROR)

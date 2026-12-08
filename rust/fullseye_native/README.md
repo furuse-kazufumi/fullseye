@@ -41,11 +41,12 @@ maps in `(x, y)` mathematical layout: the unsuffixed entry is strict cubic
 and the `_fast` entry is bilinear. Sobel returns Fullseye's per-image
 normalized magnitude after signed int16 uint8 gradients.
 
-The SIFT/ORB raw entry points return NumPy arrays for the `featmatch` adapter:
-float32 scale-space and 128-D SIFT descriptors, plus FAST/Harris/centroid and
-256-bit ORB descriptors. Their float32 detector output is intentionally exposed
-as the explicit Python operations `features_sift_fast` and `features_orb_fast`;
-the measured parity gate did not approve replacing the strict Python detector.
+The SIFT/ORB raw entry points return NumPy arrays for the `featmatch` adapter.
+The detector and descriptor stages use float64 arithmetic to match the Python
+contract; SIFT descriptors are narrowed to the public float32 table and ORB
+descriptors are 256-bit arrays. `features_sift_fast` and `features_orb_fast`
+are retained as explicit native entry points, while the measured parity gate
+allows the strict `auto` route to use the native implementation.
 The matching entry points do pass the signed index/distance/ratio gate and are
 used by the default Python `features_match` route when the wheel is installed.
 

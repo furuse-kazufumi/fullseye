@@ -23,6 +23,43 @@ def test_native_feature_shapes_and_signed_match_ground_truth():
     assert len(om["idx"]) > 0 and np.all(om["distance"] == 0.0)
 
 
+def test_native_sift_orb_match_python_stage_contract():
+    """Native stages keep signed coordinates and exact descriptor bytes."""
+    scene = fm.synthetic_scene((256, 256), seed=4)
+    for detector in ("sift", "orb"):
+        if detector == "sift":
+            py = fm._features_sift_python(scene, max_features=2000)
+            native = fm.features_sift_fast(scene, max_features=2000)
+            assert np.array_equal(py["descriptors"], native["descriptors"])
+            assert np.allclose(py["xy"], native["xy"], rtol=0.0, atol=2e-9)
+            assert np.allclose(py["scale"], native["scale"], rtol=0.0, atol=2e-9)
+            assert np.allclose(py["angle"], native["angle"], rtol=0.0, atol=2e-9)
+            assert np.allclose(py["response"], native["response"], rtol=0.0, atol=2e-12)
+        else:
+            py = fm._features_orb_python(scene, n_features=2000)
+            native = fm.features_orb_fast(scene, n_features=2000)
+            for key in ("xy", "scale", "angle", "response"):
+                assert np.allclose(py[key], native[key], rtol=0.0, atol=2e-9)
+            assert np.array_equal(py["descriptors"], native["descriptors"])
+
+
+def test_native_feature_hash_is_thread_count_invariant(monkeypatch):
+    """Rayon 1 and 4 produce identical serialized feature tables."""
+    import hashlib
+    scene = fm.synthetic_scene((256, 256), seed=4)
+
+    def digest(table):
+        h = hashlib.sha256()
+        for key in ("xy", "scale", "angle", "response", "octave", "descriptors"):
+            h.update(np.ascontiguousarray(table[key]).tobytes())
+        return h.digest()
+
+    for detector in ("sift", "orb"):
+        monkeypatch.setenv("RAYON_NUM_THREADS", "1")
+        one = fm.features_sift_fast(scene, max_features=2000) if detector == "sift" else fm.features_orb_fast(scene, n_features=2000)
+        monkeypatch.setenv("RAYON_NUM_THREADS", "4")
+        many = fm.features_sift_fast(scene, max_features=2000) if detector == "sift" else fm.features_orb_fast(scene, n_features=2000)
+        assert digest(one) == digest(many)
 def test_native_hamming_signed_bit_count_and_empty_shape():
     """A known bit flip is counted, while tied all-zero descriptors fail ratio."""
     a = np.zeros((2, 32), dtype=np.uint8)
