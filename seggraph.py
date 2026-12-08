@@ -177,6 +177,11 @@ def _labels_in(x, name: str, op: str, shape=None) -> np.ndarray:
         a = a.astype(np.int64)
     if a.dtype.kind not in "iu" or a.ndim != 2:
         raise ValueError("%s: %s must be a 2-D integer label image" % (op, name))
+    if a.dtype.kind == "u" and a.size:
+        mx = int(a.max())
+        if mx > np.iinfo(np.int64).max:
+            raise ValueError("%s: %s has labels outside the int64 range (max=%d)" %
+                             (op, name, mx))
     if a.size > 0 and int(a.min()) < 0:
         raise ValueError("%s: %s has negative labels" % (op, name))
     if shape is not None and a.shape != tuple(shape):

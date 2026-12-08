@@ -23,6 +23,53 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `sens_sobol` の実測結果に `n_boot_valid=500` が追加され、`vol_orientation_coherence` は長さ 1 の入力を受け入れる。`radon_transform(..., allow_narrow_wedge=True)` は 4 視野・5 度で合計 `508.116678787` を返す。
 - それ以外の不正入力は引き続き拒否する。今回の実測対象は、非有限のイベント座標/音声レート/動画フレーム/DOE 応答/法線、負または NaN の granulometry 半径、壊れた動画ファイルである。
 
+## 1.2.7 — 2026-12-07
+
+- 共円輪郭の統合が弧の時計回り・反時計回りと入力順に依存せず、共線統合で同距離の端点を決められた順に選ぶようにしました。`distance_lc` は `(K,N,2)` の断片をまたいで結ばず、非有限値を明示的に `NaN` として扱い、有限の退化した直線だけをエラーにします。
+- color の入力軸、Wasserstein の重み、整数 byte 変換の契約を入口で検査し、既存の既定値は保ったまま不正な入力を記録・拒否するようにしました。`decomposeN` / `composeN` は 1.2.5 と同じく、入力のチャンネルの数をそのまま扱います。
+- 中核フィルタ・PSF・確率分布・局所窓・Minkowski 反復の境界値を入口で検査し、負の sigma、非有限値、0 回の反復を明示的に断るようにしました。`gen_psf_motion` / `gen_psf_defocus` / `rank_image` / `edge_transition_width` / `traversability` の有限な大きさ・窓幅は 1.2.5 と同じく `int()` 変換で受け付けます。sigma=0 のデルタ核、length=0 の無ブレ PSF、空領域の補間コピーは仕様どおり受け付けます。
+- TPS とアフィン点対応の退化した制御点を拒否し、負の確率、空 PSF、空間関係の負距離、0.5 回相当の輪郭/シルエット/モーション処理が黙って別の演算になる問題を修正しました。
+- shape matching、並列処理、ボール検出、点群・回折・ファイバ・地形の上限値を入力時に検査し、`foothold_candidates(max_n=None)` は無制限として受け付けるようにしました。
+- blob・seggraph・emproof・volops のラベル、整数、領域形状を明示的に検査し、`blob_seeds(connectivity=4)` の連結と範囲外の run・矩形・行の切り詰めを定義しました。
+- 記号読み取りは候補文字列の食い違いを `conflict` として返し、POD 試行では読めなかったものに数えるようにしました。空・未知の形式指定は `ValueError` で拒否します。
+
+### 挙動の変化(既定の結果が変わる所)
+
+- 形状照合の `max_matches` は `int()` 変換後に 1 以上であることを検査し、正の小数は従来どおり切り捨てて受け付け、0 と負の値は拒否します。
+- `ball_detect` と `points_sojka` は非負の上限を `int()` 変換で受け付け、`fiber_lp_modes` と `foothold_candidates` の上限 0 は 0 件を返します。各上限の負値は拒否します。
+- `diffraction_peaks(max_peaks=None)` は受け付けず、`fiber_lp_modes` と `foothold_candidates` では `None` を無制限として扱います。
+- `curvature_flow` は `t_end` で停止し、`distance_lc` は断片間を結合しません。記号読み取りの conflict と POD の no-read 件数も明示的に変わります。
+- `distance_ss` と `distance_sl` は交わる線分・直線で 0 を返します(例: (0,0)-(2,2) と (0,2)-(2,0) で 1.2.5 は `distance_ss`=0.0744・`distance_sl`=1.4142、1.2.7 は両方 0)。
+- `find_neighbors(max_distance=0)` は、1.2.5 では scipy の `iterations=0`(変わらなくなるまで膨張)のため離れた領域も隣と判定していました(例: 4 画素離れた 2 点で 1.2.5 は `[(0, 1)]`、1.2.7 は `[]`)。1.2.7 は「膨張なし」とし、`max_distance=-1` などの負の値は拒否します。
+- `minkowski_add2(iterations=0)` は 1.2.5 では同じ理由で画像全体まで膨張していました(9×9 で 81 画素)。1.2.7 は 0 回を拒否します。
+- `gen_psf_motion(0)` は 1.2.5 の空の (0,0) 配列から、ブレなしの (1,1) の核 `[[1.0]]` に変わりました。`gen_gauss_filter(sigma=0)` は 1.2.5 の `NaN` から、デルタ核 `[[1.0]]` に変わりました。
+- `find_scaled_shape_models` / `find_aniso_shape_models` で何も見つからない時の `score` は 1.2.5 の `-1.0` から `0.0` に変わりました。
+- `gen_rectangle1`・`gen_region_hline`・`gen_region_runs` の画像の外にはみ出す指定は、はみ出した部分を切り詰めて残りを描きます(1.2.5 は負の座標の矩形が空、負の行の hline が別の行に描かれる場合がありました)。
+- `union_cocircular_contours_xld` と `union_collinear_contours_xld` 系は、入力順や弧の向きによらず同じ連結順になり、後戻りする折れ線を作りません(1.2.5 は共線 48 通りの並べ方のうち 44 通りで後戻りしていました)。
+- `find_neighbors(max_distance=0)` は 1.2.7 で明示した「膨張なし」の意味を保ち、負の距離は拒否します。`vector_to_hom_mat2d` / `vector_to_aniso` は平坦なリストと `(1,N,2)` を受け付けます。region の集合演算は 3-D と numpy broadcast を受け付けます。
+
+## 1.2.6 — 2026-12-07
+
+- `frame_align` の 6 言語ヘルプを現在の docstring に同期し、退化した幾何入力と affine の未実装条件を明確にしました。camera・twoview・calibration の rank、skew、剛体姿勢、三角測量の fail-closed 検査もそろえました。
+- `vector_field_to_hom_mat2d` は 1 行/1 列の場を `ValueError` で断り、`point_line_to_hom_mat2d` はゼロ・非有限の方向を断るようにしました。
+- `find_marks_and_pose` は一直線の校正板を原因の分かる `ValueError` で断り、退化したホモグラフィの警告を呼び手へ漏らさないようにしました。
+- 3-D 点群・メッシュ・MIP・ICP の退化入力を原因つきで拒否し、法線・intrinsics・volume shape の検査を共通化しました。GPU と volume の境界処理は CPU の reflect 規約に合わせ、小さい入力でも有限な結果を返します。
+- 偏光 demosaic は CPU・GPU・colour の layout を厳密に検査し、小さい mosaic の反射境界を CPU 正本と一致させます。fringe の zero-modulation は位相と modulation を先にゼロにします。lens の off-axis solid angle は近距離・広口径でも flux を保ちます。
+- Rust C ABI の Gaussian は巨大な sigma を abort せず、定義域外と確保失敗を ABI のエラーコードで返します。空の points/contour と空 region の結果契約、UTF-8・memory・pipeline 境界の回帰を強化しました。
+- GPU の binary-entry predicate は float32 転送前に判定し、parity を測れない経路を CPU 正本へ戻します。GPU の単独 `otsu` と常駐 pipeline の扱いを分け、volume・NCC・joint bilateral の小形入力と境界規約を修正しました。
+- 試験: Studio の設定(ini)をセッションで 1 つ共有していたため、前の試験が保存した未確認の Python ファイルを次の試験が復元し、選択範囲の実行の試験が並び順で落ちていた(master の定期 CI)。試験ごとに新しい ini を使うようにした。
+- 書き込みの原子性: 新しいファイルの権限を決めるために umask を一瞬 0 にしていた(その間に別のスレッドが作るファイルが誰でも書ける権限になる)。書き込み中は umask を変えず、Linux は /proc から読み、他の POSIX は import 時に 1 回だけ読む。C/C++ の README の「Visual Studio 同梱の CMake でも使える」版を、CHANGELOG どおり 1.2.1 に直した(版を上げるたびに書き換わっていた)。
+
+### 挙動の変化(既定の結果が変わる所)
+
+- 退化した回転・剛体姿勢・法線・intrinsics・8 点法・三角測量・メッシュは、近い値へ黙って補正せず、原因を含む `ValueError` で停止します。
+- 偏光の `layout` は 2x2 で 0/45/90/135 度を一度ずつ含む必要があります。GPU の小さい mosaic は CPU と同じ反射境界を使います。
+- `fslib.gauss` と Rust C ABI の Gaussian は有限で巨大すぎる sigma を fail-closed に拒否します。0 以下・非有限の sigma は既存 backend の挙動を保ちます。
+- 校正板の world-to-image map は x/y を正しく対応させ、lensrender の off-axis solid angle は有限開口の厳密な式に直しました。`rho=0.5,d=10,R=1` の立体角は 0.0310676867 sr（数値積分 0.0310676868 sr）です。
+- `stereo` は正の整数 block（4 と 8 を含む）を受け付け、画像より大きい block だけを拒否します。`fslib.FImage.absolute` と `threshold`、Rust C ABI の相対値も有限なら [0,1] の外を受け付けます。
+- Rust C ABI の `fs_image_create` は stride 0・実データ幅未満の stride・非有限の範囲/画素・不正なアラインメントを `FS_E_INVALID_ARG` で返します。実測した小さい数値の変更は、skew 付きの極小 segment が `1.4177446878757824e-7` から `1e-8`、`distort_points` が `[[400.32, 300.24]]` から `[[400.3188, 300.2391]]`、`surface_match(refine=False)` の最近傍 RMSE が `0.0` です。
+- singleton 軸の `scene_flow_lk`・`refine_translation_lk`・`refine_peak_newton` と、4 桁保存の回転を 1.2.5 と同じく処理します。`pose_invert` は非剛体 4x4 に一般逆行列のフォールバックを使います。
+
 ## 1.2.5 — 2026-12-07
 
 - MCP score_pipeline now rolls back scoring-only handles and deferred files on every result path, preserving caller handles and store state.
@@ -4134,12 +4181,12 @@ minor —— 消した 3 つは op ではないが、呼んでいたコードは
   `_config.yml` のとおり **そのまま https://furuse.work/ として配信**されるのに、
   その配下に手元の絶対パスが載っていた。いちばん大きかったのは棟の台帳
   `docs/articles/assets/_*_meta.json` **6 本・164 値**で、図の場所を
-  `C:/dev/projects/imgevolve/docs/...` と書いていた —— 読み手の機械には無いパスで、
+  `<drive>:/projects/imgevolve/docs/...` と書いていた —— 読み手の機械には無いパスで、
   作業環境も晒す。生成のときに絶対で持つのは正しいので、**残すときに相対へ落とす**
   (`tools/_relpaths.py` に規則を 1 つだけ置き、6 本の生成器が書き出す直前に呼ぶ)。
-  - ★**綴りを 1 つ決め打って取りこぼした。** 最初 `C:/dev` だけを探して
+  - ★**綴りを 1 つ決め打って取りこぼした。** 最初 ドライブ名つきの 1 つの綴りだけを探して
     `D:/docs/...`(2026-07-27 の移設で**もう存在しないドライブ**)を落とし、さらに
-    JSON の中で区切りが二重になる `C:\\dev` 形を**丸ごと**見落とした ——
+    JSON の中で区切りが二重になる `<drive>:\\...` 形を**丸ごと**見落とした ——
     最大の漏れがそれだった。探すのは綴りでなく「ドライブ文字 + 区切り」という**形**。
   - ★**兄弟を見ずに 1 本だけ直した。** wing3d を直して満足したところ、門が
     `_wingastro_meta.json` を出し、数えたら 5 本在った。

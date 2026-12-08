@@ -14,23 +14,24 @@ version: 1.2.8  # fullseye lib version this note was generated for
 # triangulate — 3D `two_view` op
 
 - **データ種**: `image2d × image2d` → `points`
-- **呼び出し**: `import fullseye as fs; fs.ledger.triangulate(pts1, pts2, P1, P2)` (実装を直接呼ぶなら `import twoview; twoview.triangulate(pts1, pts2, P1, P2)`、台帳から引くなら `ops3d.get("triangulate")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.triangulate(pts1, pts2, P1, P2, return_mask=False)` (実装を直接呼ぶなら `import twoview; twoview.triangulate(pts1, pts2, P1, P2, return_mask=False)`、台帳から引くなら `ops3d.get("triangulate")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
 
 DLT 三角測量: 2 視点の対応点 + 射影行列 → 3D 点。→ (N,3)。
 
-**無限遠点は ``NaN`` で返す**(``±inf`` にはしない)。同次座標の第 4 成分が 0 =
-2 本の視線が平行で、その対応は有限の 3-D 点を決めない。以前はそのまま割って
-``±inf`` を出していたが、それだと下流の cheirality 判定 ``depth > 0`` が
-**``inf`` を「カメラ前方」として数える**(``inf > 0`` は ``True``)。
+**無限遠・数値的に退化した点は ``NaN`` で返す**(``±inf`` にはしない)。同次座標の
+第 4 成分が 0 = 2 本の視線が平行で、その対応は有限の 3-D 点を決めない。
+DLT の有効特異値による条件数も検査する。以前はそのまま割って ``±inf`` を出していたが、
+それだと下流の cheirality 判定 ``depth > 0`` が **``inf`` を「カメラ前方」として数える**
+(``inf > 0`` は ``True``)。
 :func:`recover_pose` は 4 つの (R, t) 候補のうち前方点が最多のものを選ぶので、
 無限遠点が票を持つと候補選択が静かに歪む。``NaN`` なら比較が ``False`` になり、
 数えられずに済む(2026-09-02、chain_fuzz が到達して発覚)。
 
-ほぼ平行だが厳密には平行でない対応は、**大きな有限値**として返る。これは
-NaN では拾えないので、呼び手側で距離の妥当性を見る必要がある。
+``return_mask=True`` なら ``(points, degenerate_mask)`` を返す。mask の true は
+NaN にした退化対応を示すので、下流の cheirality/RANSAC は票から除外できる。
 
 Raises ValueError: 点が (N,2) でない/非有限/対応数不一致。
 

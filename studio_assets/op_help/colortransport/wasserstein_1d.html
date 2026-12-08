@@ -12,7 +12,10 @@
 <p>p : float</p>
 <p>次数。<code style="color:#22d3bf">p=1</code> が Earth Mover 距離、<code style="color:#22d3bf">p=2</code> が 2-Wasserstein。</p>
 <p>u_weights, v_weights : array_like, optional</p>
-<p>標本ごとの重み(和は内部で 1 に正規化する)。</p>
+<p>標本ごとの非負・有限な重み。値の標本と同じ長さが必要で、</p>
+<p>0 の重みは許される(和は内部で 1 に正規化する)。</p>
+<p>Weights are flattened like the samples; negative, non-finite, or</p>
+<p>mismatched-length weights raise <code style="color:#22d3bf">MetricContractError</code>.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>float</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識ガイド(この op の手前にある物理・規約)</h3>

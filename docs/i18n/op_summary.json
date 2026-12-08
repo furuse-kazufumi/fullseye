@@ -33510,13 +33510,13 @@
    "hi": "symbol (1-D widths या 2-D module grid) को एक plane की reflectance image के रूप में render करता है (`image2d`)।"
   },
   "symbol/symbol_read": {
-   "fp": "39209b9491ee",
-   "en": "Read an image with the chosen reader and return ``{\"ok\", \"text\", \"error\"}`` (`table`).",
-   "zh": "用指定的读取器读取图像并返回 ``{\"ok\", \"text\", \"error\"}``(`table`)。",
-   "tw": "用指定的讀取器讀取影像並回傳 ``{\"ok\", \"text\", \"error\"}``(`table`)。",
-   "ko": "지정한 판독기로 영상을 읽고 ``{\"ok\", \"text\", \"error\"}``를 반환한다(`table`).",
-   "de": "Liest ein Bild mit dem gewählten Leser und liefert ``{\"ok\", \"text\", \"error\"}`` (`table`).",
-   "hi": "चुने हुए reader से image पढ़कर ``{\"ok\", \"text\", \"error\"}`` लौटाता है (`table`)।"
+   "fp": "3d10a3535e56",
+   "en": "Read an image with the chosen reader and return ``{\"ok\", \"text\", \"error\", \"conflict\"}`` (`table`).",
+   "zh": "用指定的读取器读取图像并返回 ``{\"ok\", \"text\", \"error\", \"conflict\"}``(`table`)。",
+   "tw": "用指定的讀取器讀取影像並回傳 ``{\"ok\", \"text\", \"error\", \"conflict\"}``(`table`)。",
+   "ko": "지정한 판독기로 영상을 읽고 ``{\"ok\", \"text\", \"error\", \"conflict\"}``를 반환한다(`table`).",
+   "de": "Liest ein Bild mit dem gewählten Leser und liefert ``{\"ok\", \"text\", \"error\", \"conflict\"}`` (`table`).",
+   "hi": "चुने हुए reader से image पढ़कर ``{\"ok\", \"text\", \"error\", \"conflict\"}`` लौटाता है (`table`)।"
   },
   "symbol/symbol_read_pod": {
    "fp": "ceefc8ada34d",

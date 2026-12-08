@@ -10,7 +10,7 @@
 <p>(공분산. 관성 텐서 tr(C)I-C와 고유 벡터는 공통이고 고유치의 순서가 역)를 eigh&#x27;&#x27;로분해한다. axes[:, i] 가 i번째로 큰 고유치의 주축(내림차순). 고유치는 분산(길이²).</p>
 <p style="margin:2px 0 2px 12px">• 고유 벡터의 부호는 임의이며, &quot;axes&quot;는 왼손 시스템 (det = -1)이 될 수있다 ( &quot;match_pca&quot;는 제 3 축</p>
 <p>반전하여 오른손으로 하고 있다).</p>
-<p style="margin:2px 0 2px 12px">• &quot;weights&quot;는 길이 N. 합계 0은 0 나누기로 NaN (예외는 나오지 않음). 점수 0 은 명시적으로 ValueError.</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">weights</code>는 길이 N의 유한하고 음이 아닌 배열이다. 0인 가중치는 허용된다. 기존 계약을 유지한다: 가중치 합이 0이면 0으로 나누어 NaN이 된다(예외는 나지 않는다). 점의 개수가 0이면 명시적으로 ValueError.</p>
 <p style="margin:2px 0 2px 12px">• 주축이 축퇴(구 등)라면 축의 방향은 부정.</p>
 <p>후단 : &quot;match_pca&quot;, &quot;obb&quot;(유향 bbox), 정규 자세로 회전.</p>
 <p>빈 입력 (points이 0 요소)은 ValueError입니다.</p>

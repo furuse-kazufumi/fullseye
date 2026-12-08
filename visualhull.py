@@ -50,10 +50,8 @@ def _as_pts3(a) -> np.ndarray:
 
 
 def _as_K(K) -> np.ndarray:
-    K = np.asarray(K, np.float64)
-    if K.shape != (3, 3):
-        raise ValueError("intrinsic matrix K must be 3x3, got %r" % (K.shape,))
-    return K
+    from geometry_validation import validate_intrinsics
+    return validate_intrinsics(K, name="intrinsic matrix K")
 
 
 def _as_R(R) -> np.ndarray:
@@ -149,7 +147,9 @@ def synthesize_silhouette(points, K, R, t, size: Tuple[int, int],
     if fill:
         sil = ndimage.binary_fill_holes(sil)
     if dilate and dilate > 0:
-        sil = ndimage.binary_dilation(sil, iterations=int(dilate))
+        it = int(dilate)
+        if it >= 1:
+            sil = ndimage.binary_dilation(sil, iterations=it)
     return sil
 
 

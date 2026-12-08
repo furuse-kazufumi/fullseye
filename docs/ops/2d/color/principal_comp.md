@@ -5,7 +5,7 @@ category: color
 in: color
 out: color
 halcon: principal_comp
-gpu: あり(principal_comp)
+gpu: なし
 examples: [gallery2d_color_artistic]
 author: Kazufumi Furuse
 license: Apache-2.0
@@ -17,7 +17,7 @@ version: 1.2.8  # fullseye lib version this note was generated for
 - **データ種**: `color` → `color`
 - **呼び出し**: `fullseye.apply(img, "principal_comp", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `principal_comp`(意味・パラメータは HALCON リファレンスが参考になる)
-- **GPU**: あり(`principal_comp`、`device="cuda"` で高速経路)
+- **GPU**: なし(CPU 参照実装のみ)
 
 ![principal_comp: input → output](../../_fig/principal_comp.png)
 

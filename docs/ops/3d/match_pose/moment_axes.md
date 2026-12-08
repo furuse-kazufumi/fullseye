@@ -28,7 +28,9 @@ version: 1.2.8  # fullseye lib version this note was generated for
 分解する。``axes[:, i]`` が i 番目に大きい固有値の主軸(降順)。固有値は分散(長さ²)。
 - 固有ベクトルの符号は任意で、``axes`` は左手系(det=−1)になり得る(``match_pca`` は第 3 軸を
 反転して右手系にしている)。
-- ``weights`` は長さ N。総和 0 は 0 除算で NaN(例外は出ない)。点数 0 は明示的に ValueError。
+- ``weights`` は長さ N の有限・非負配列。0 の重みは許される。
+  総和 0 は 0 除算で NaN(例外は出ない)という既存契約を保つ。
+  点数 0 は明示的に ValueError。
 - 主軸が縮退(球など)なら軸の向きは不定。
 後段: ``match_pca``、``obb``(有向 bbox)、正準姿勢への回転。
 

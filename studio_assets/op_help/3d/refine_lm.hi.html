@@ -27,6 +27,7 @@
 <p>gain  : luminance gain (gain=False पर 1.0)</p>
 <p>cost  : अंतिम SSD, rms: प्रति 1voxel residual RMS, iters: चलाए गए iteration</p>
 <p>खाली इनपुट (<code style="color:#22d3bf">scene</code> में 0 तत्व) पर <code style="color:#22d3bf">ValueError</code> उठता है।</p>
+<p>खाली <code style="color:#22d3bf">scene</code> या <code style="color:#22d3bf">template</code> input और singleton scene axes पर <code style="color:#22d3bf">ValueError</code> आता है। normalized sampling grid <code style="color:#22d3bf">D-1</code>, <code style="color:#22d3bf">H-1</code> और <code style="color:#22d3bf">W-1</code> से divide होता है, इसलिए scene की हर axis में कम से कम दो samples चाहिए; template axes 1 हो सकती हैं।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

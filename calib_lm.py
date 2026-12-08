@@ -22,7 +22,8 @@ mapped over the image, and which next pose would shrink it most.
 
 ## 座標規約 / conventions (opscalib と同じ)
 
-画素は **(row, col)**、校正板の点は **(x, y)**(z = 0 の平面、mm)。内部では (u = col, v = row) で解く。
+画素は **(row, col)**、校正板の点は **(x, y)**(z = 0 の平面、mm)。長さは一貫した単位なら
+何でもよい(例: mm)。内部では (u = col, v = row) で解く。
 ``K`` は ``[[fx, 0, cx], [0, fy, cy], [0, 0, 1]]``(fx・cx が列の軸)、歪みは OpenCV と同じ式と係数順。
 板の姿勢 ``pose`` は板の座標 → カメラの座標の 4x4。
 
@@ -45,6 +46,7 @@ import numpy as np
 
 import calib as _calib
 import camera as _camera
+from jacobian_stats import scaled_jacobian_covariance
 
 _DIST_MODELS = {"none": (), "k1": (0,), "k1k2": (0, 1), "k1k2p1p2": (0, 1, 2, 3),
                 "k1k2p1p2k3": (0, 1, 2, 3, 4)}
@@ -141,8 +143,16 @@ def _proj(Xc, intr, dist, jac=True):
     """カメラ座標の点 → 画素 (u, v) と、内部・歪み・点への微分。
 
     Project camera-frame points with the Brown-Conrady model. Returns ``uv (N,2)`` and, if ``jac``,
-    ``J_intr (N,2,4)`` (fx, fy, cx, cy), ``J_dist (N,2,5)`` (k1, k2, p1, p2, k3), ``J_X (N,2,3)``."""
-    fx, fy, cx, cy = intr
+    ``J_intr (N,2,4/5)`` (fx, fy, cx, cy[, skew]), ``J_dist (N,2,5)``
+    (k1, k2, p1, p2, k3), ``J_X (N,2,3)``."""
+    intr = tuple(float(v) for v in intr)
+    if len(intr) == 4:
+        fx, fy, cx, cy = intr
+        skew = 0.0
+    elif len(intr) == 5:
+        fx, fy, cx, cy, skew = intr
+    else:
+        raise ValueError("_proj: intr must be (fx, fy, cx, cy[, skew])")
     k1, k2, p1, p2, k3 = dist
     X, Y, Z = Xc[:, 0], Xc[:, 1], Xc[:, 2]
     x, y = X / Z, Y / Z
@@ -150,19 +160,20 @@ def _proj(Xc, intr, dist, jac=True):
     rad = 1.0 + k1 * r2 + k2 * r2 ** 2 + k3 * r2 ** 3
     xd = x * rad + 2 * p1 * x * y + p2 * (r2 + 2 * x * x)
     yd = y * rad + p1 * (r2 + 2 * y * y) + 2 * p2 * x * y
-    uv = np.stack([fx * xd + cx, fy * yd + cy], 1)
+    uv = np.stack([fx * xd + skew * yd + cx, fy * yd + cy], 1)
     if not jac:
         return uv
     n = len(Xc)
-    Ji = np.zeros((n, 2, 4))
+    Ji = np.zeros((n, 2, len(intr)))
     Ji[:, 0, 0], Ji[:, 0, 2] = xd, 1.0
     Ji[:, 1, 1], Ji[:, 1, 3] = yd, 1.0
+    if len(intr) == 5:
+        Ji[:, 0, 4] = yd
     Jd = np.zeros((n, 2, 5))
-    Jd[:, 0, 0], Jd[:, 1, 0] = fx * x * r2, fy * y * r2
-    Jd[:, 0, 1], Jd[:, 1, 1] = fx * x * r2 ** 2, fy * y * r2 ** 2
-    Jd[:, 0, 4], Jd[:, 1, 4] = fx * x * r2 ** 3, fy * y * r2 ** 3
-    Jd[:, 0, 2], Jd[:, 1, 2] = fx * 2 * x * y, fy * (r2 + 2 * y * y)
-    Jd[:, 0, 3], Jd[:, 1, 3] = fx * (r2 + 2 * x * x), fy * 2 * x * y
+    dxd = np.stack([x * r2, x * r2 ** 2, 2 * x * y, r2 + 2 * x * x, x * r2 ** 3], 1)
+    dyd = np.stack([y * r2, y * r2 ** 2, r2 + 2 * y * y, 2 * x * y, y * r2 ** 3], 1)
+    Jd[:, 0] = fx * dxd + skew * dyd
+    Jd[:, 1] = fy * dyd
     rp = k1 + 2 * k2 * r2 + 3 * k3 * r2 ** 2
     dxx = rad + 2 * x * x * rp + 2 * p1 * y + 6 * p2 * x
     dxy = 2 * x * y * rp + 2 * p1 * x + 2 * p2 * y
@@ -171,7 +182,7 @@ def _proj(Xc, intr, dist, jac=True):
     dn[:, 0, 0], dn[:, 0, 2] = 1 / Z, -X / Z ** 2
     dn[:, 1, 1], dn[:, 1, 2] = 1 / Z, -Y / Z ** 2
     Dd = np.zeros((n, 2, 2))
-    Dd[:, 0, 0], Dd[:, 0, 1] = fx * dxx, fx * dxy
+    Dd[:, 0, 0], Dd[:, 0, 1] = fx * dxx + skew * dxy, fx * dxy + skew * dyy
     Dd[:, 1, 0], Dd[:, 1, 1] = fy * dxy, fy * dyy
     return uv, Ji, Jd, Dd @ dn
 
@@ -262,7 +273,7 @@ def sim_checkerboard(pattern_size, square_size, K, dist, pose, image_shape, supe
     Xc = np.column_stack([obj, np.zeros(len(obj))]) @ R.T + t
     if np.any(Xc[:, 2] <= 0):
         raise ValueError("%s: part of the board is behind the camera" % op)
-    uv = _proj(Xc, (Km[0, 0], Km[1, 1], Km[0, 2], Km[1, 2]), d, jac=False)
+    uv = _proj(Xc, (Km[0, 0], Km[1, 1], Km[0, 2], Km[1, 2], Km[0, 1]), d, jac=False)
     out = np.zeros((H, W))
     n3 = R[:, 2]
     off = (np.arange(ss) + 0.5) / ss - 0.5
@@ -273,8 +284,8 @@ def sim_checkerboard(pattern_size, square_size, K, dist, pose, image_shape, supe
         for oy in off:
             for ox in off:
                 Cg, Rg = np.meshgrid(cc + ox, rr + oy)
-                xd = (Cg - Km[0, 2] - Km[0, 1] * 0) / Km[0, 0]
                 yd = (Rg - Km[1, 2]) / Km[1, 1]
+                xd = (Cg - Km[0, 2] - Km[0, 1] * yd) / Km[0, 0]
                 x, y = _undistort_norm(xd, yd, d)
                 ray = np.stack([x, y, np.ones_like(x)], -1)
                 den = ray @ n3
@@ -698,8 +709,22 @@ def _init_mono(obj, uv_views, image_shape, op):
     return K, poses, init
 
 
+def _problem_parameter_names(prob):
+    """Return names matching the free-variable order in ``_Problem``."""
+    names = []
+    if not prob.fix_intr:
+        for c in range(prob.ncam):
+            names.extend("cam%d.%s" % (c, n) for n in _INTR_NAMES)
+            names.extend("cam%d.%s" % (c, _DIST_NAMES[k]) for k in prob.free_dist)
+    names.extend("pose[%d].%s" % (i, n) for i in range(len(prob.poses))
+                 for n in ("rx", "ry", "rz", "tx", "ty", "tz"))
+    if prob.rel is not None:
+        names.extend("relative.%s" % n for n in ("rx", "ry", "rz", "tx", "ty", "tz"))
+    return names
+
+
 def _pack_result(prob, r, J):
-    """残差の分散 σ² = |r|²/(m − P) と共分散 σ²(JᵀJ)⁻¹。"""
+    """残差の分散 σ² = |r|²/(m − P) と、単位正規化した共分散を返す。"""
     P = prob.n_params()
     m = len(r)
     dof = m - P
@@ -710,19 +735,10 @@ def _pack_result(prob, r, J):
     J = np.asarray(J, dtype=np.float64)
     if not np.isfinite(r).all() or not np.isfinite(J).all():
         raise ValueError("calibration: residuals and Jacobian must be finite")
-    rank = np.linalg.matrix_rank(J)
-    if rank < P:
-        raise ValueError("calibration: Jacobian is rank deficient (rank %d < %d)" % (rank, P))
     sigma2 = float(r @ r / dof)
-    A = J.T @ J
-    if not np.isfinite(A).all():
-        raise ValueError("calibration: J.T @ J is non-finite")
-    try:
-        cov = sigma2 * np.linalg.inv(A)
-    except np.linalg.LinAlgError:
-        raise ValueError("calibration: J.T @ J is singular; covariance is undefined") from None
-    if not np.isfinite(cov).all():
-        raise ValueError("calibration: covariance is non-finite")
+    _rank, cov = scaled_jacobian_covariance(
+        J, sigma2, parameter_names=_problem_parameter_names(prob), op="calibration"
+    )
     return sigma2, cov, dof
 
 

@@ -23,6 +23,7 @@
 <p>numpy.ndarray</p>
 <p>[score_peak, z, y, x] (nach Verfeinerung). score_peak ist der trilinear interpolierte Score an der verfeinerten Position.</p>
 <p>Leere Eingabe (<code style="color:#22d3bf">score</code> mit 0 Elementen) löst <code style="color:#22d3bf">ValueError</code> aus.</p>
+<p>Leere Eingaben und Singleton-Achsen lösen <code style="color:#22d3bf">ValueError</code> aus; Singleton-Achsen werden abgelehnt, weil normalisierte trilineare Koordinaten durch <code style="color:#22d3bf">axis_length - 1</code> teilen.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

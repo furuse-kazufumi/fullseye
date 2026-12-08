@@ -18,10 +18,10 @@
     ]
   },
   "counts": {
-    "fail_closed": 7,
+    "fail_closed": 11,
     "documented_fallback": 11,
     "silent_fallback": 3,
-    "legitimate_empty": 21,
+    "legitimate_empty": 22,
     "undecided": 1
   },
   "sites": [
@@ -112,7 +112,7 @@
     {
       "module": "blob2d.py",
       "function": "_convex_area",
-      "line": 274,
+      "line": 280,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -121,7 +121,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select",
-      "line": 542,
+      "line": 548,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -130,7 +130,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select_largest",
-      "line": 565,
+      "line": 571,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -139,7 +139,7 @@
     {
       "module": "fslib.py",
       "function": "check_count",
-      "line": 76,
+      "line": 77,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -150,7 +150,7 @@
     {
       "module": "fslib.py",
       "function": "Region.runs",
-      "line": 130,
+      "line": 131,
       "exception_types": [],
       "returned_or_assigned": "np.zeros((0, 3), dtype=np.int32)",
       "classification": "legitimate_empty",
@@ -159,7 +159,7 @@
     {
       "module": "fslib.py",
       "function": "Seq.__post_init__",
-      "line": 300,
+      "line": 302,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -170,7 +170,7 @@
     {
       "module": "fslib.py",
       "function": "_have_cv2",
-      "line": 479,
+      "line": 481,
       "exception_types": [
         "Exception"
       ],
@@ -179,9 +179,31 @@
       "reason": "optional backendの既存選択機構が不在をFalseとして扱う"
     },
     {
+      "module": "fslib.py",
+      "function": "_validate_gauss_sigma",
+      "line": 750,
+      "exception_types": [
+        "TypeError, ValueError, OverflowError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "fslib.py",
+      "function": "_validate_finite_relative",
+      "line": 787,
+      "exception_types": [
+        "TypeError, ValueError, OverflowError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
       "module": "geometry2d.py",
       "function": "intersection_lines",
-      "line": 95,
+      "line": 153,
       "exception_types": [
         "ValueError"
       ],
@@ -192,7 +214,7 @@
     {
       "module": "geometry2d.py",
       "function": "_cs_pts",
-      "line": 147,
+      "line": 205,
       "exception_types": [],
       "returned_or_assigned": "np.concatenate([np.asarray(c, float) for c in cs], 0) if cs else np.zeros((0, 2))",
       "classification": "legitimate_empty",
@@ -201,7 +223,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_cc_min",
-      "line": 156,
+      "line": 214,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -210,7 +232,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_cc",
-      "line": 165,
+      "line": 223,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -219,7 +241,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_contours_xld",
-      "line": 174,
+      "line": 232,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -227,8 +249,28 @@
     },
     {
       "module": "geometry2d.py",
+      "function": "_distance_lc_fragments",
+      "line": 447,
+      "exception_types": [
+        "TypeError, ValueError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "geometry2d.py",
+      "function": "_distance_lc_fragments",
+      "line": 450,
+      "exception_types": [],
+      "returned_or_assigned": "[]",
+      "classification": "legitimate_empty",
+      "reason": "空入力を明示的に検査して空の値を返す経路"
+    },
+    {
+      "module": "geometry2d.py",
       "function": "distance_lc",
-      "line": 376,
+      "line": 481,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -237,7 +279,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_lr",
-      "line": 385,
+      "line": 502,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -246,7 +288,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_sr",
-      "line": 394,
+      "line": 511,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -255,7 +297,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_cc_min_points",
-      "line": 403,
+      "line": 520,
       "exception_types": [],
       "returned_or_assigned": "{'distance': 0.0}",
       "classification": "legitimate_empty",
@@ -286,7 +328,7 @@
     {
       "module": "ops.py",
       "function": "_MatchCtx.__getitem__",
-      "line": 106,
+      "line": 109,
       "exception_types": [
         "AttributeError"
       ],
@@ -297,7 +339,7 @@
     {
       "module": "ops.py",
       "function": "_effective_bit_depth",
-      "line": 1290,
+      "line": 1293,
       "exception_types": [],
       "returned_or_assigned": "1.0 / 16.0",
       "classification": "legitimate_empty",
@@ -306,7 +348,7 @@
     {
       "module": "ops.py",
       "function": "_ncc_locate",
-      "line": 1935,
+      "line": 1938,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -315,7 +357,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2264,
+      "line": 2267,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -324,7 +366,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2271,
+      "line": 2274,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -333,7 +375,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2681,
+      "line": 2690,
       "exception_types": [
         "Exception"
       ],
@@ -344,7 +386,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2750,
+      "line": 2759,
       "exception_types": [
         "Exception"
       ],
@@ -355,7 +397,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2758,
+      "line": 2767,
       "exception_types": [
         "Exception"
       ],
@@ -366,7 +408,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3037,
+      "line": 3046,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -377,7 +419,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3100,
+      "line": 3109,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -386,7 +428,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3160,
+      "line": 3169,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -397,7 +439,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3162,
+      "line": 3171,
       "exception_types": [
         "Exception"
       ],
@@ -408,7 +450,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3207,
+      "line": 3216,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -419,7 +461,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3303,
+      "line": 3312,
       "exception_types": [
         "Exception"
       ],
@@ -429,8 +471,19 @@
     },
     {
       "module": "regions_setops.py",
+      "function": "_same_shape",
+      "line": 24,
+      "exception_types": [
+        "ValueError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "regions_setops.py",
       "function": "_bbox",
-      "line": 65,
+      "line": 86,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -439,7 +492,7 @@
     {
       "module": "regions_setops.py",
       "function": "select_region_spatial",
-      "line": 114,
+      "line": 138,
       "exception_types": [],
       "returned_or_assigned": "[]",
       "classification": "legitimate_empty",
@@ -448,7 +501,7 @@
     {
       "module": "regions_setops.py",
       "function": "get_region_polygon",
-      "line": 187,
+      "line": 216,
       "exception_types": [],
       "returned_or_assigned": "np.zeros((0, 2))",
       "classification": "legitimate_empty",

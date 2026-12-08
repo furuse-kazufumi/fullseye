@@ -755,7 +755,8 @@ CAPI_BUILD = ("pip install fullseye",
 #: 実測の版と日付。正本は docs/C_API.md の「対応コンパイラと確認の状況」(その元は 2026-11-30 の実測の報告)。
 #: tests/test_top_page_capi_2026_11_30.py が、ここの値が 1 つ残らず C_API.md のその節に在ることを見る。
 CAPI_FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-              "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.5", "old_release": "1.2.0", "bad_cmake": "3.31"}
+              "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.7", "fix_release": "1.2.1",
+              "old_release": "1.2.0", "bad_cmake": "3.31"}
 
 #: 言語 -> 節の文言。``rows`` は確認済みのコンパイラの表(環境, コンパイラ, 確かめ方)。Windows 11 x64 の行は版と日付を
 #: 必ず持ち、「CI」と書かない(版つきの確認は手元 1 台の実測)。CI の行(windows-2022)は版を書かない(job が見るのは
@@ -786,7 +787,7 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MSVC {msvc0}・{msvc1}(Visual Studio 2022 / Build Tools 2022、Release と Debug)",
                   "{date} に 1 台で実測: ビルド・実行し、出力が Python と一致"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}(WinLibs、UCRT)", "同上")),
-        "cond": "実測の条件は CPython {python} x64・pybind11 {pybind11}・CMake {cmake}。{release} からは、Visual Studio 2022 "
+        "cond": "実測の条件は CPython {python} x64・pybind11 {pybind11}・CMake {cmake}。{fix_release} からは、Visual Studio 2022 "
                 "に同梱の CMake {bad_cmake} でも configure できます({old_release} を Windows で使うときは **CMake 4 系**で。"
                 "回避の仕方と、まだ確かめていない環境は [C_API.md](C_API.md#compilers) に)。",
         "links": ("使い方の全文(対応コンパイラ・Windows の手順・うまく動かないとき): [C_API.md](C_API.md)",
@@ -813,7 +814,7 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MSVC {msvc0} and {msvc1} (Visual Studio 2022 / Build Tools 2022, Release and Debug)",
                   "measured on one PC on {date}: built, run, output identical to Python"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc} (WinLibs, UCRT)", "same")),
-        "cond": "Measured with CPython {python} x64, pybind11 {pybind11} and CMake {cmake}. From {release}, the CMake "
+        "cond": "Measured with CPython {python} x64, pybind11 {pybind11} and CMake {cmake}. From {fix_release}, the CMake "
                 "{bad_cmake} bundled with Visual Studio 2022 configures too (with {old_release} on Windows, use "
                 "**CMake 4.x**; the workaround and the environments not verified yet are listed in "
                 "[C_API.md](C_API.md#compilers) _(ja)_).",
@@ -840,7 +841,7 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MSVC {msvc0}、{msvc1}（Visual Studio 2022 / Build Tools 2022，Release 与 Debug）",
                   "{date} 在一台 PC 上实测：构建、运行，输出与 Python 一致"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}（WinLibs，UCRT）", "同上")),
-        "cond": "实测条件为 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。自 {release} 起，Visual Studio 2022 "
+        "cond": "实测条件为 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。自 {fix_release} 起，Visual Studio 2022 "
                 "自带的 CMake {bad_cmake} 也能完成 configure（在 Windows 上使用 {old_release} 时，请用 **CMake 4 系列**；"
                 "规避方法与尚未确认的环境见 [C_API.md](C_API.md#compilers) _(ja)_）。",
         "links": ("完整用法（支持的编译器、Windows 步骤、故障排查）：[C_API.md](C_API.md) _(ja)_",
@@ -866,7 +867,7 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MSVC {msvc0}、{msvc1}（Visual Studio 2022 / Build Tools 2022，Release 與 Debug）",
                   "{date} 在一台 PC 上實測：建置、執行，輸出與 Python 一致"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}（WinLibs，UCRT）", "同上")),
-        "cond": "實測條件為 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。自 {release} 起，Visual Studio 2022 "
+        "cond": "實測條件為 CPython {python} x64、pybind11 {pybind11}、CMake {cmake}。自 {fix_release} 起，Visual Studio 2022 "
                 "內附的 CMake {bad_cmake} 也能完成 configure（在 Windows 上使用 {old_release} 時，請用 **CMake 4 系列**；"
                 "迴避方法與尚未確認的環境見 [C_API.md](C_API.md#compilers) _(ja)_）。",
         "links": ("完整用法（支援的編譯器、Windows 步驟、疑難排解）：[C_API.md](C_API.md) _(ja)_",
@@ -893,7 +894,7 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MSVC {msvc0}·{msvc1}(Visual Studio 2022 / Build Tools 2022, Release와 Debug)",
                   "{date}에 PC 1대에서 실측: 빌드·실행하고 출력이 Python과 일치"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc}(WinLibs, UCRT)", "위와 같음")),
-        "cond": "실측 조건은 CPython {python} x64, pybind11 {pybind11}, CMake {cmake}입니다. {release}부터는 "
+        "cond": "실측 조건은 CPython {python} x64, pybind11 {pybind11}, CMake {cmake}입니다. {fix_release}부터는 "
                 "Visual Studio 2022에 포함된 CMake {bad_cmake}로도 configure할 수 있습니다(Windows에서 {old_release} "
                 "버전을 쓸 때는 **CMake 4 계열**을 사용하세요. 우회 방법과 아직 확인하지 않은 환경은 "
                 "[C_API.md](C_API.md#compilers) _(ja)_ 참고).",
@@ -922,7 +923,7 @@ CAPI_L10N = {
                  ("Windows 11 x64", "MSVC {msvc0} und {msvc1} (Visual Studio 2022 / Build Tools 2022, Release und Debug)",
                   "am {date} auf einem PC gemessen: gebaut, ausgeführt, Ausgabe identisch mit Python"),
                  ("Windows 11 x64", "MinGW-w64 gcc {gcc} (WinLibs, UCRT)", "wie oben")),
-        "cond": "Gemessen mit CPython {python} x64, pybind11 {pybind11} und CMake {cmake}. Ab {release} lässt sich "
+        "cond": "Gemessen mit CPython {python} x64, pybind11 {pybind11} und CMake {cmake}. Ab {fix_release} lässt sich "
                 "auch mit dem in Visual Studio 2022 enthaltenen CMake {bad_cmake} konfigurieren (mit {old_release} unter "
                 "Windows bitte **CMake 4.x** verwenden; Abhilfe und die noch nicht geprüften Umgebungen stehen in "
                 "[C_API.md](C_API.md#compilers) _(ja)_).",

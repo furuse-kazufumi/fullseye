@@ -31,6 +31,12 @@ k_cam:  カメラ内部行列 3x3(fx, fy, cx, cy[, skew])。画素中心は整�
         (`render3d.render_mesh` / `camera.depth_to_points` と同じ約束)。
 k_proj: 投影機内部行列 3x3。使うのは第 0 行(コラム方向)と第 2 行だけ。
 rot:    3x3 回転。カメラ系 → 投影機系(X_proj = rot·X_cam + trans)。
+        ``max(abs(rot.T @ rot - I))`` と ``abs(det(rot) - 1)`` がそれぞれ
+        ``1e-3`` 以下の有限な正回転だけを受け付ける。4 桁で保存した校正値は
+        通るが、粗く丸めた値は断ることがある。入力を最近傍の回転へ
+        射影せず、そのまま使う。/ A finite proper rotation is required;
+        both errors must be at most ``1e-3``. Four-decimal calibration values
+        are accepted, but five-decimal-or-coarser values may be rejected.
 trans:  長さ 3 の並進(同上、単位はシーンと同じ)。**ゼロベクトルは禁止**
         (基線 0 = カメラと投影機が同一点。平面と視線が交わらず深度が定義できない)。
 
@@ -41,7 +47,9 @@ trans:  長さ 3 の並進(同上、単位はシーンと同じ)。**ゼロベ�
 (K_proj[0] − u_p·K_proj[2])·X_proj = 0。X_proj = rot·X_cam + trans を代入して
 Z について解くと Z = −(a·trans) / (a·(rot·d))、a = K_proj[0] − u_p·K_proj[2]。
 
-Raises: 形状・行列不正、基線ゼロ、特異なカメラ行列で ValueError。
+Raises: 形状・行列不正、許容差を超える ``rot``、基線ゼロ、特異なカメラ行列で
+        ValueError。``rot`` を保存し直す場合は 6 桁以上を使うか、渡す前に
+        SVD の ``U @ Vt`` で最近傍の回転へ射影する。
 
 来歴(公開文献): 光線と平面の交点による構造化光三角測量 — Hartley & Zisserman,
 *Multiple View Geometry* 2nd ed. §12(射影幾何の交わり)/ Salvi et al.,

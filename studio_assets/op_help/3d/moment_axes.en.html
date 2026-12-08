@@ -9,7 +9,7 @@
 <p>Definition: Normalize <code style="color:#22d3bf">w</code> to a sum of 1, centroid <code style="color:#22d3bf">c = Σ w p</code>, scatter matrix <code style="color:#22d3bf">C = Σ w (p−c)(p−c)ᵀ</code> (covariance. The inertia tensor <code style="color:#22d3bf">tr(C)I − C</code> and the eigenvectors are common, but the order of the eigenvalues is reversed) by <code style="color:#22d3bf">eigh</code>. Disassemble. <code style="color:#22d3bf">axes[:, i]</code> is the principal axis of the i-th largest eigenvalue (in descending order). Eigenvalue is variance (length²).</p>
 <p style="margin:2px 0 2px 12px">• The signs of the eigenvectors are arbitrary, and <code style="color:#22d3bf">axes</code> can be left-handed (det=−1) (<code style="color:#22d3bf">match_pca</code> sets the third axis</p>
 <p>(Inverted to make it right-handed).</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">weights</code> is length N. The sum of 0 is NaN when divided by 0 (no exception occurs). A score of 0 is explicitly a ValueError.</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">weights</code> is a finite, non-negative array of length N. Zero weights are allowed. The existing contract is kept: a total weight of 0 divides by 0 and gives NaN (no exception). Zero points raise an explicit ValueError.</p>
 <p style="margin:2px 0 2px 12px">• If the principal axis is degenerate (such as a sphere), the direction of the axis is indeterminate.</p>
 <p>Later: <code style="color:#22d3bf">match_pca</code>, <code style="color:#22d3bf">obb</code> (directed bbox), rotation to canonical attitude.</p>
 <p>Empty input (<code style="color:#22d3bf">points</code> of 0 elements) results in a ValueError.</p>

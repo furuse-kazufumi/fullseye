@@ -31,6 +31,8 @@ version: 1.2.8  # fullseye lib version this note was generated for
 
 fail-closed: マークが 4 個未満/対応が 4 組未満/再投影 RMS が
 ``max_reproj_rms`` [px] を超えるときは ``ValueError``(``None`` で無効化可)。
+Raises ``ValueError`` for collinear plate points or non-finite and
+otherwise undetermined homography correspondences.
 戻り値: ``marks`` (M,2) 対応づいた検出マーク(``ideal_index`` の順)、``pose`` 4x4、
 ``homography`` (x,y)→(col,row)、``reproj_rms`` [px]、``residuals`` (M,)、``n_marks``、
 ``reproj_margin``(``max_reproj_rms - reproj_rms`` [px]。拒否の線までの余裕で、小さいほど

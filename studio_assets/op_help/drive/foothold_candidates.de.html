@@ -6,6 +6,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Wählt diskrete sichere Trittziele aus dem Gelände.</p>
 <p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>window must be an integer at least 1; zero has no terrain-filter meaning.</p>
+<p>window must be an integer at least 1; zero has no terrain-filter meaning.</p>
 <p>Scores every cell with <code style="color:#22d3bf">foothold_score</code>, keeps local maxima above *min_score*, and greedily suppresses candidates within *min_dist* (world units) of a better one — turning the continuous flatness field into a short list of &quot;here are places you may put a foot&quot;. Returns a list of dicts sorted best-first, each with <code style="color:#22d3bf">cell</code> (row, col), <code style="color:#22d3bf">score</code>, and <code style="color:#22d3bf">xy</code> (world) when *extent* is given. The actionable output a foot-placement planner consumes.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>

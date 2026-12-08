@@ -102,7 +102,8 @@ def intersection_circle_contour_xld(center, radius, contour):
 # ── 輪郭の統合(幾何基準)────────────────────────────────────────────────────── #
 def _dir(a):
     d = a[-1] - a[0]
-    return d / (np.linalg.norm(d) + 1e-12)
+    norm = np.linalg.norm(d)
+    return np.divide(d, norm, out=np.zeros_like(d, dtype=float), where=norm > 0.0)
 
 
 def _endpoints(a):
@@ -118,10 +119,32 @@ def union_collinear_contours_xld(contour, max_dist=5.0, max_angle=0.15):
         for i in range(len(cs)):
             for j in range(i + 1, len(cs)):
                 ang = np.arccos(np.clip(abs(_dir(cs[i]) @ _dir(cs[j])), -1, 1))
-                gap = min(np.linalg.norm(p - q)
-                          for p in _endpoints(cs[i]) for q in _endpoints(cs[j]))
+                # Keep this order for equal gaps: end-start, end-end,
+                # start-end, start-start.  同じ距離ではこの順を契約にする。
+                endpoints = [
+                    (np.linalg.norm(cs[i][-1] - cs[j][0]), 1, 0),
+                    (np.linalg.norm(cs[i][-1] - cs[j][-1]), 1, 1),
+                    (np.linalg.norm(cs[i][0] - cs[j][-1]), 0, 1),
+                    (np.linalg.norm(cs[i][0] - cs[j][0]), 0, 0),
+                ]
+                gap, ei, ej = min(endpoints, key=lambda item: item[0])
                 if ang < max_angle and gap < max_dist:
-                    cs[i] = np.vstack([cs[i], cs[j]]); cs.pop(j); merged = True
+                    left, right = cs[i], cs[j]
+                    if ei == 1 and ej == 0:
+                        joined = np.concatenate([left, right])
+                    elif ei == 1 and ej == 1:
+                        joined = np.concatenate([left, right[::-1]])
+                    elif ei == 0 and ej == 1:
+                        joined = np.concatenate([right, left])
+                    else:
+                        joined = np.concatenate([right[::-1], left])
+                    axis = _dir(left)
+                    projection_delta = np.diff(joined @ axis)
+                    if (projection_delta.size and
+                            not (np.all(projection_delta >= -1e-12) or
+                                 np.all(projection_delta <= 1e-12))):
+                        joined = joined[np.argsort(joined @ axis)]
+                    cs[i] = joined; cs.pop(j); merged = True
                     break
             if merged:
                 break
@@ -153,24 +176,64 @@ def _fit_circle(a):
 
 
 def union_cocircular_contours_xld(contour, max_radius_diff=5.0):
-    """共円(同一円上)な輪郭を統合(union_cocircular_contours_xld)。"""
+    """共円(同一円上)な輪郭を統合(union_cocircular_contours_xld)。
+
+    Arcs are joined in their measured angular direction, independent of input
+    order or reversal.  角度の増減を測って最短の円周側へつなぐため、入力順と向きに依存しない。
+    """
     cs = [a.copy() for a in contour["cs"]]
     fits = [_fit_circle(a) if len(a) >= 3 else None for a in cs]
-    merged = True
-    while merged and len(cs) > 1:
-        merged = False
+    tau = 2.0 * np.pi
+
+    def candidate(first, second, center):
+        first_angles = np.unwrap(np.arctan2(first[:, 0] - center[0],
+                                            first[:, 1] - center[1]))
+        second_angles = np.unwrap(np.arctan2(second[:, 0] - center[0],
+                                             second[:, 1] - center[1]))
+        first_direction = np.sign(first_angles[-1] - first_angles[0])
+        second_direction = np.sign(second_angles[-1] - second_angles[0])
+        if first_direction != 0 and second_direction != 0 and first_direction != second_direction:
+            second = second[::-1]
+            second_angles = np.unwrap(np.arctan2(second[:, 0] - center[0],
+                                                 second[:, 1] - center[1]))
+        direction = first_direction if first_direction != 0 else second_direction
+        if direction == 0:
+            direction = 1.0
+        forward_signed = direction * (second_angles[0] - first_angles[-1])
+        backward_signed = direction * (first_angles[0] - second_angles[-1])
+        if forward_signed < 0.0 and backward_signed < 0.0:
+            # Keep an overlap negative instead of turning it into almost a
+            # full revolution with modulo arithmetic.  重なりを一周分の隙間にしない。
+            if direction * (first_angles[0] - second_angles[0]) <= 0.0:
+                return float(forward_signed), np.concatenate([first, second])
+            return float(backward_signed), np.concatenate([second, first])
+        # Multiplying by the measured direction is essential for clockwise arcs.
+        # 測定した向きを掛けてから mod を取り、時計回りでも隙間の側を誤らない。
+        forward_gap = (direction * (second_angles[0] - first_angles[-1])) % tau
+        backward_gap = (direction * (first_angles[0] - second_angles[-1])) % tau
+        if forward_gap <= backward_gap:
+            return float(forward_gap), np.concatenate([first, second])
+        return float(backward_gap), np.concatenate([second, first])
+
+    while len(cs) > 1:
+        best = None
         for i in range(len(cs)):
             for j in range(i + 1, len(cs)):
                 if len(cs[i]) < 3 or len(cs[j]) < 3:
                     continue
                 ci, ri = fits[i]; cj, rj = fits[j]
-                if abs(ri - rj) < max_radius_diff and np.linalg.norm(ci - cj) < max_radius_diff:
-                    cs[i] = np.vstack([cs[i], cs[j]])
-                    fits[i] = _fit_circle(cs[i])
-                    cs.pop(j); fits.pop(j); merged = True
-                    break
-            if merged:
-                break
+                if abs(ri - rj) >= max_radius_diff or np.linalg.norm(ci - cj) >= max_radius_diff:
+                    continue
+                gap, joined = candidate(cs[i], cs[j], ci)
+                key = (gap, i, j)
+                if best is None or key < best[0]:
+                    best = (key, i, j, joined)
+        if best is None:
+            break
+        _, i, j, joined = best
+        cs[i] = joined
+        fits[i] = _fit_circle(joined)
+        cs.pop(j); fits.pop(j)
     return _contour(contour.get("shape", (256, 256)), cs)
 
 

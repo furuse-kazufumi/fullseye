@@ -12,12 +12,15 @@
 <p>(與 <code style="color:#22d3bf">render3d.render_mesh</code> / <code style="color:#22d3bf">camera.depth_to_points</code> 相同的約定)。</p>
 <p>k_proj:投影機內參矩陣 3x3。只使用第 0 列(行方向)和第 2 列。</p>
 <p>rot:    3x3 旋轉。相機座標系 → 投影機座標系(X_proj = rot·X_cam + trans)。</p>
+<p>只接受有限的正旋轉：max(abs(rot.T @ rot - I)) 和 abs(det(rot) - 1) 都必須 &lt;= 1e-5。</p>
+<p>接受儲存為 6 位小數的校正值；儲存為 5 位或更少的小數可能被拒絕。輸入不會投影到附近的旋轉。</p>
 <p>trans:  長度為 3 的平移(同上,單位與場景相同)。<b>禁止零向量</b></p>
 <p>(基線 0 = 相機與投影機在同一點。平面與視線不相交,深度無法定義)。</p>
 <p>回傳值:(H, W) float64 的深度圖(相機前方的 Z,與 <code style="color:#22d3bf">render_mesh</code> 的 depth 為同一量)。</p>
 <p>交點在後方(Z&lt;=0)或視線與平面平行的像素為 NaN。</p>
 <p>推導:X_cam = Z·d(d = K_cam⁻¹[u,v,1])。投影機端的行條件為(K_proj[0] − u_p·K_proj[2])·X_proj = 0。代入 X_proj = rot·X_cam + trans, 對 Z 求解得 Z = −(a·trans) / (a·(rot·d)),a = K_proj[0] − u_p·K_proj[2]。</p>
-<p>Raises:形狀、矩陣不正確,基線為零,相機矩陣奇異時拋出 ValueError。</p>
+<p>Raises:形狀或矩陣不正確、rot 超出 1e-5 容差、基線為零、相機矩陣奇異時拋出 ValueError。</p>
+<p>重新儲存 rot 時請使用至少 6 位小數，或在傳入前用 SVD (U @ Vt) 投影到最近的旋轉。</p>
 <p>來源(公開文獻):基於光線與平面交點的結構光三角測量 — Hartley &amp; Zisserman, *Multiple View Geometry* 2nd ed. §12(射影幾何中的相交)/ Salvi et al., *Pattern Recognition* 43 2010(結構光圖案的分類與解碼)。</p>
 <p>空輸入(<code style="color:#22d3bf">column</code> 為 0 個元素)會引發 <code style="color:#22d3bf">ValueError</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識指南(該運算子背後的物理與規範)</h3>

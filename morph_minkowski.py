@@ -8,6 +8,8 @@ from __future__ import annotations
 import numpy as np
 from scipy import ndimage
 
+from backend_safe import require_int_param
+
 
 def _r(x):
     return np.asarray(x, dtype=bool)
@@ -19,8 +21,12 @@ def minkowski_add1(region, se):
 
 
 def minkowski_add2(region, se, iterations=1):
-    """反復 Minkowski 和(minkowski_add2)。"""
-    return ndimage.binary_dilation(_r(region), structure=_r(se), iterations=int(iterations))
+    """反復 Minkowski 和(minkowski_add2)。
+
+    iterations は 1 以上の整数。
+    """
+    count = require_int_param(iterations, "iterations", "minkowski_add2", minimum=1)
+    return ndimage.binary_dilation(_r(region), structure=_r(se), iterations=count)
 
 
 def minkowski_sub1(region, se):
@@ -29,8 +35,12 @@ def minkowski_sub1(region, se):
 
 
 def minkowski_sub2(region, se, iterations=1):
-    """反復 Minkowski 差(minkowski_sub2)。"""
-    return ndimage.binary_erosion(_r(region), structure=_r(se), iterations=int(iterations))
+    """反復 Minkowski 差(minkowski_sub2)。
+
+    iterations は 1 以上の整数。
+    """
+    count = require_int_param(iterations, "iterations", "minkowski_sub2", minimum=1)
+    return ndimage.binary_erosion(_r(region), structure=_r(se), iterations=count)
 
 
 def erosion2(region, se, row=None, col=None):
