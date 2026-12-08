@@ -1944,9 +1944,24 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
             refs = [_normalize_pipeline_ref(ref) for ref in refs]
         input_sorts = None
         if refs is not None:
-            resolved_sorts = [binding_sorts.get(ref, stage_sorts.get(ref)) for ref in refs]
-            if all(sort is not None for sort in resolved_sorts):
-                input_sorts = [normalize_sort(sort) for sort in resolved_sorts]
+            # Resolve explicit handles/stage references before selecting an overloaded
+            # graph edge.  A handle is the caller's typed choice even when the catalog
+            # carries additional note/index rows for the same public name.
+            # 明示されたハンドル/段参照を多重定義のグラフ辺選択より先に解決する。
+            # カタログに同名の補助行があっても、ハンドルの型が呼出し版を決める。
+            resolved_sorts = []
+            known = {**binding_values,
+                     **{r: ({"sort": s, "handle": r}, None)
+                        for r, s in stage_sorts.items()}}
+            for ref in refs:
+                try:
+                    meta, _value = _resolve_pipeline_ref(ref, known, store)
+                except (ArgError, HandleError):
+                    resolved_sorts = []
+                    break
+                resolved_sorts.append(normalize_sort(meta["sort"]))
+            if len(resolved_sorts) == len(refs):
+                input_sorts = resolved_sorts
         edge = graph_edge_for_variant(name, cur, input_sorts)
         isolated = _is_isolated(edge)
         literal_names = []
