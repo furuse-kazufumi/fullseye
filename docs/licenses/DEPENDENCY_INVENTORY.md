@@ -17,6 +17,7 @@ The package wheel does not vendor these distributions: pip installs them into th
 | astropy | all, all-cpu, export-verify | BSD-3-Clause | permissive | astropy-*.dist-info/licenses/LICENSE.rst | Test-only export verifier; no dependency files are bundled in the Fullseye wheel. No additional condition from Fullseye's commercial license. |
 | asyncua | default | LGPL-3.0-or-later | weak-copyleft | asyncua distribution LICENSE | Optional OPC UA adapter. Keep dynamically installed and provide the LGPL notice; do not statically combine it. The commercial Fullseye license does not replace asyncua's LGPL obligations. |
 | cupy-cuda12x | all, gpu | MIT | permissive | cupy-cuda12x distribution LICENSE | Optional GPU backend; CUDA runtime terms remain a separate NVIDIA matter. No additional condition from Fullseye's commercial license. |
+| fullseye-native | native | Apache-2.0 | permissive | fullseye-native wheel LICENSE metadata | Optional Rust native backend; its wheel and generated Cargo dependency notices are distributed separately from the Python-only wheel. No additional condition from Fullseye's commercial license. |
 | hypothesis | dev | MPL-2.0 | weak-copyleft | hypothesis-*.dist-info/licenses/LICENSE.txt | Development-only test tool; not bundled in the wheel. No additional condition from Fullseye's commercial license. |
 | imageio | default | BSD-2-Clause | permissive | imageio-*.dist-info/licenses/LICENSE | Optional image I/O; installed by pip, not bundled. No additional condition from Fullseye's commercial license. |
 | imageio-ffmpeg | default | BSD-2-Clause | permissive | imageio_ffmpeg-*.dist-info/LICENSE | Optional video adapter. Its separately distributed FFmpeg executable has its own notices and must remain replaceable. No additional condition from Fullseye's commercial license. |
@@ -73,7 +74,7 @@ The package wheel does not vendor these distributions: pip installs them into th
 
 ## Transitive resolution snapshot
 
-This is a measured Windows resolver snapshot, captured with `py -3.11 -m pip install --dry-run --ignore-installed --report <file> .[all,dev,export-verify]` on Python 3.11 / win32. It contains 129 distributions: permissive 122, strong-copyleft 1, weak-copyleft 6. It is an audit snapshot rather than a lock file; regenerate and review it when dependency ranges change.
+This is a measured Windows resolver snapshot, captured with `py -3.11 -m pip install --dry-run --ignore-installed --report <file> .[all,dev,export-verify]` on Python 3.11 / win32. It contains 130 distributions: permissive 123, strong-copyleft 1, weak-copyleft 6. It is an audit snapshot rather than a lock file; regenerate and review it when dependency ranges change.
 
 | Distribution | resolved version | PyPI metadata licence evidence | class | metadata licence files |
 |---|---|---|---|---|
@@ -108,6 +109,7 @@ This is a measured Windows resolver snapshot, captured with `py -3.11 -m pip ins
 | fonttools | 4.69.1 | MIT | permissive | LICENSE, LICENSE.external |
 | fsspec | 2026.9.0 | BSD-3-Clause | permissive | LICENSE |
 | fullseye | 1.2.0 | Apache-2.0 | permissive | AUTHORS, LICENSE, NOTICE |
+| fullseye-native | 1.2.9 | Apache-2.0 | permissive | Cargo.toml license metadata |
 | hypothesis | 6.170.17 | MPL-2.0 | weak-copyleft | LICENSE.txt |
 | idna | 3.20 | BSD-3-Clause | permissive | LICENSE.md |
 | ImageIO | 2.38.2 | BSD-2-Clause | permissive | LICENSE |

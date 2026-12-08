@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "fullseye-native"
+version = "1.2.9"
+description = "Rust + SIMD + rayon image kernels for Fullseye"
+requires-python = ">=3.11"
+
+[tool.maturin]
+bindings = "pyo3"
+module-name = "fullseye_native"
