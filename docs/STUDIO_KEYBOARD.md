@@ -180,6 +180,7 @@ Studio の既定」という意味で、Visual Studio のキーを全部写し�
 | `save_result` | 結果を保存… | 窓全体 | `Ctrl+S` | `Ctrl+S` |
 | `save_view` | 表示のまま保存… | 窓全体 | — | — |
 | `copy_result` | 結果画像をコピー | 窓全体 | — | — |
+| `copy_report` | レポート用にコピー | 窓全体 | `Ctrl+Shift+C` | `Ctrl+Shift+C` |
 | `quit` | 終了 | 窓全体 | `Ctrl+Q` | `Ctrl+Q` |
 | `pymode_new` | 新しい Python のプログラム | 窓全体 | `Ctrl+N` | `Ctrl+N` |
 | `pymode_open` | Python のプログラムを開く… | 窓全体 | `Ctrl+Alt+O` | `Ctrl+Alt+O` |

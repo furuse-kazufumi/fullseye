@@ -15,6 +15,8 @@ import ast
 import inspect
 import json
 import csv
+import io
+import html as _html
 import hashlib
 import math
 import shutil
@@ -25,6 +27,7 @@ import sys
 import time
 import traceback
 import weakref
+from datetime import datetime, timezone
 
 import numpy as np
 
@@ -3224,16 +3227,307 @@ def region_feature_table(objs, names, image=None):
 
 def feature_table_csv(headers, rows):
     """Serialise a feature table to CSV text (for 'Copy as CSV'). Headless."""
-    out = [",".join(str(h) for h in headers)]
-    for r in rows:
-        cells = []
-        for v in r:
-            if isinstance(v, float):
-                cells.append("%d" % v if float(v).is_integer() and np.isfinite(v) else "%s" % v)
-            else:
-                cells.append(str(v))
-        out.append(",".join(cells))
+    def cell(v):
+        if isinstance(v, (float, np.floating)):
+            v = float(v)
+            return "%d" % v if v.is_integer() and np.isfinite(v) else "%s" % v
+        return str(v)
+
+    # ``csv.writer`` is deliberately used row by row so the established output
+    # for ordinary numeric/name cells keeps its old no-final-newline shape.
+    # Values containing commas, quotes, or line breaks are now quoted according
+    # to RFC 4180 instead of being silently split into extra columns.
+    out = []
+    for row in [headers, *rows]:
+        buf = io.StringIO(newline="")
+        csv.writer(buf, lineterminator="\n").writerow([cell(v) for v in row])
+        out.append(buf.getvalue().rstrip("\n"))
     return "\n".join(out)
+
+
+def _report_number(value):
+    """Format a report number with enough precision to preserve signed values."""
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    if math.isnan(value):
+        return "nan"
+    if math.isinf(value):
+        return "inf" if value > 0 else "-inf"
+    if value == 0.0:
+        return "-0" if math.copysign(1.0, value) < 0 else "0"
+    return format(value, ".12g")
+
+
+def _report_array_meta(value):
+    """Return metadata for an array without retaining a path or user identity."""
+    if not isinstance(value, np.ndarray):
+        return {"kind": type(value).__name__ if value is not None else "none"}
+    meta = {"shape": tuple(int(x) for x in value.shape), "dtype": str(value.dtype),
+            "size": int(value.size)}
+    if value.size and value.dtype.kind in "biufc":
+        finite = np.isfinite(value)
+        meta["finite_count"] = int(finite.sum())
+        meta["nonfinite_count"] = int(value.size - finite.sum())
+        if finite.any():
+            numeric = np.abs(value[finite]) if value.dtype.kind == "c" else value[finite]
+            meta.update(min=float(np.min(numeric)), max=float(np.max(numeric)),
+                        mean=float(np.mean(numeric)))
+        else:
+            meta.update(min=float("nan"), max=float("nan"), mean=float("nan"))
+    return meta
+
+
+def _report_basename(path):
+    """Return only a cross-platform basename; never return the supplied path."""
+    if not path:
+        return None
+    name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
+    return name or None
+
+
+def _redact_report_value(value):
+    """Redact local paths and user identifiers from report-bound values.
+
+    ``studio_ask.hide_local_paths`` supplies the established path policy and
+    keeps the final filename.  This recursive copy is deliberately applied to
+    the report record only; the model, its state, and the Studio widgets keep
+    their original values.  Values shorter than three characters are ignored
+    so ordinary prose is not damaged by a one- or two-character account name.
+    """
+    if isinstance(value, str):
+        text = studio_ask.hide_local_paths(value)
+        user_values = []
+        for env_name in ("USERPROFILE", "HOME", "USERNAME", "USER"):
+            env_value = os.environ.get(env_name)
+            if env_value and len(env_value) >= 3:
+                user_values.append(env_value)
+        for env_value in sorted(set(user_values), key=len, reverse=True):
+            # Path-shaped values have already been reduced to a marker plus
+            # basename.  This pass also covers a profile value quoted or
+            # embedded in diagnostic text, and standalone account names.
+            flags = re.IGNORECASE if os.name == "nt" else 0
+            text = re.sub(r"(?<![\\w])%s(?![\\w])" % re.escape(env_value),
+                          "<user>", text, flags=flags)
+        return text
+    if isinstance(value, os.PathLike):
+        return _redact_report_value(os.fspath(value))
+    if isinstance(value, dict):
+        return {key: _redact_report_value(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_redact_report_value(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_redact_report_value(item) for item in value)
+    if isinstance(value, set):
+        return {_redact_report_value(item) for item in value}
+    if isinstance(value, BaseException):
+        return _redact_report_value("%s: %s" % (type(value).__name__, value))
+    return value
+
+
+def report_snapshot(model, *, output=None, displayed=None, problems=None,
+                    display_range=None, input_path=None, version=None,
+                    timestamp=None, states=None):
+    """Build the Qt-free data record used by ``Copy for report``.
+
+    The record contains one row per pipeline stage, full-precision knob values,
+    bypass/status/timing information, input/output array metadata and arrays for
+    the PNG writer.  Only the input basename is retained; absolute paths and
+    environment user names are never copied.  ``states`` may be supplied by a
+    caller that already ran the pipeline; otherwise the model is evaluated once.
+    Empty pipelines, missing input/output, failed stages, and non-finite values
+    are represented explicitly and do not raise.
+    """
+    model_error = None
+    if states is None:
+        try:
+            states = model.step_states()
+        except Exception as exc:  # fail-soft report generation
+            states = []
+            model_error = "%s: %s" % (type(exc).__name__, exc)
+    try:
+        times = model.cached_times()
+    except Exception:
+        times = []
+    rows = []
+    for i, stage in enumerate(getattr(model, "stages", ())):
+        name, a, b = stage[:3]
+        st = states[i] if i < len(states) else {}
+        result_state = st.get("state") or {}
+        try:
+            summary = step_summary(result_state) if result_state else ""
+        except Exception:
+            # A partial/failing state is still useful in a report; do not let a
+            # missing optional statistic hide the stage row. / 欠けた統計値で段を隠さない。
+            summary = str(result_state.get("kind", "")) if result_state else ""
+        rows.append({
+            "stage": i + 1,
+            "name": str(name),
+            "arg_a": a,
+            "arg_b": b,
+            "bypass": bool(st.get("bypass", _is_bypassed(stage))),
+            "status": str(st.get("status") or
+                           ("error" if result_state.get("kind") == "error" else
+                            "ready" if result_state else "uncomputed")),
+            "state": result_state,
+            "summary": summary,
+            "time_ms": times[i] if i < len(times) else None,
+        })
+    if problems is None:
+        problems = []
+        try:
+            problems.extend(dict(p) for p in engine.diagnose_stages(model.stages))
+        except Exception as exc:
+            problems.append({"severity": "error", "message": str(exc)})
+        for st in states:
+            state = st.get("state") or {}
+            if state.get("kind") == "error":
+                problems.append({"stage": st.get("index", 0) + 1, "op": st.get("op", "?"),
+                                 "severity": "error", "message": state.get("message", "")})
+    else:
+        problems = list(problems)
+    if model_error:
+        problems.append({"severity": "error", "message": model_error})
+
+    rng = None
+    if display_range is not None:
+        if isinstance(display_range, dict):
+            rng = dict(display_range)
+        else:
+            rng = {}
+            for key in ("mode", "lo", "hi", "colormap"):
+                if hasattr(display_range, key):
+                    rng[key] = getattr(display_range, key)
+    input_image = getattr(model, "image", None)
+    if output is None and isinstance(displayed, np.ndarray):
+        output = displayed
+    if output is None:
+        try:
+            output = model.output() if getattr(model, "stages", ()) else None
+        except Exception:
+            output = None
+    if timestamp is None:
+        timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    metadata = {
+        "version": str(version if version is not None else api.__version__),
+        "created_at": str(timestamp),
+        "input_basename": _report_basename(input_path or getattr(model, "input_path", None)),
+        "input": _report_array_meta(input_image),
+        "output": _report_array_meta(output),
+    }
+    return _redact_report_value({"metadata": metadata, "version": metadata["version"],
+                                 "created_at": metadata["created_at"],
+                                 "input_basename": metadata["input_basename"],
+                                 "display_range": rng, "stages": rows, "problems": problems,
+                                 "input_image": input_image, "output_image": output,
+                                 "images": {"input": input_image, "output": output}})
+
+
+def _report_cell(value):
+    """Turn one report cell into safe, single-line TSV text."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if value is None:
+        return ""
+    if isinstance(value, (int, float, np.number)):
+        return _report_number(value)
+    return str(value).replace("\t", " ").replace("\r", " ").replace("\n", " ")
+
+
+def _report_stage_rows(snapshot):
+    if "table_headers" in snapshot:
+        return list(snapshot.get("table_headers", ())), list(snapshot.get("table_rows", ()))
+    headers = ["stage", "name", "arg_a", "arg_b", "bypass", "status", "time_ms", "state"]
+    rows = []
+    for row in snapshot.get("stages", ()):
+        rows.append([row.get("stage"), row.get("name"), row.get("arg_a"), row.get("arg_b"),
+                     row.get("bypass"), row.get("status"), row.get("time_ms"), row.get("summary", "")])
+    return headers, rows
+
+
+def _report_plain_text(snapshot):
+    """Render the report fallback as TSV, with provenance and Problems included."""
+    headers, rows = _report_stage_rows(snapshot)
+    out = ["# Fullseye Studio report\t", "# version\t%s" % _report_cell(snapshot.get("version")),
+           "# created_at\t%s" % _report_cell(snapshot.get("created_at")),
+           "# input_basename\t%s" % _report_cell(snapshot.get("input_basename")),
+           "# display_range\t%s" % _report_cell(snapshot.get("display_range") or ""),
+           "\t".join(headers)]
+    out.extend("\t".join(_report_cell(v) for v in row) for row in rows)
+    out.append("")
+    out.append("Problems")
+    out.append("stage\tseverity\tmessage")
+    for problem in snapshot.get("problems", ()):
+        if isinstance(problem, dict):
+            out.append("\t".join(_report_cell(problem.get(k)) for k in ("stage", "severity", "message")))
+        else:
+            out.append("\t\t" + _report_cell(problem))
+    return "\n".join(out)
+
+
+def _report_html_table(table_id, headers, rows):
+    cells = "".join("<th>%s</th>" % _html.escape(str(h)) for h in headers)
+    body = []
+    for row in rows:
+        body.append("<tr>%s</tr>" % "".join(
+            "<td>%s</td>" % _html.escape(_report_cell(value)) for value in row))
+    return "<table id='%s'><thead><tr>%s</tr></thead><tbody>%s</tbody></table>" % (
+        _html.escape(table_id, quote=True), cells, "".join(body))
+
+
+def report_html(snapshot):
+    """Render a report snapshot as escaped HTML with a stage table and Problems table."""
+    headers, rows = _report_stage_rows(snapshot)
+    metadata = [["version", snapshot.get("version")], ["created_at", snapshot.get("created_at")],
+                ["input_basename", snapshot.get("input_basename") or ""],
+                ["display_range", snapshot.get("display_range") or ""],
+                ["input", snapshot.get("metadata", {}).get("input", {})],
+                ["output", snapshot.get("metadata", {}).get("output", {})]]
+    problems = []
+    for problem in snapshot.get("problems", ()):
+        if isinstance(problem, dict):
+            problems.append([problem.get("stage", ""), problem.get("severity", ""), problem.get("message", "")])
+        else:
+            problems.append(["", "", problem])
+    return ("<html><body><h1>Fullseye Studio report</h1>"
+            + _report_html_table("metadata", ["field", "value"], metadata)
+            + _report_html_table("pipeline-stages", headers, rows)
+            + _report_html_table("problems", ["stage", "severity", "message"], problems)
+            + "</body></html>")
+
+
+def report_png_bytes(snapshot, QtCore=None, QtGui=None):
+    """Encode the output (or input fallback) as explicit PNG bytes using Qt."""
+    if QtCore is None or QtGui is None:
+        from PySide6 import QtCore, QtGui
+    array = snapshot.get("output_image")
+    if not isinstance(array, np.ndarray):
+        array = snapshot.get("input_image")
+    if not isinstance(array, np.ndarray):
+        return b""
+    image = _to_qimage(array, QtGui)
+    if image is None:
+        return b""
+    buf = QtCore.QBuffer()
+    buf.open(QtCore.QIODevice.WriteOnly)
+    if not image.save(buf, "PNG"):
+        return b""
+    return bytes(buf.data())
+
+
+def report_mime_data(snapshot, *, include_image=True, QtCore=None, QtGui=None):
+    """Create one ``QMimeData`` containing PNG bytes, escaped HTML, and TSV text."""
+    if QtCore is None:
+        from PySide6 import QtCore
+    mime = QtCore.QMimeData()
+    if include_image:
+        png = report_png_bytes(snapshot, QtCore=QtCore, QtGui=QtGui)
+        if png:
+            mime.setData("image/png", QtCore.QByteArray(png))
+    mime.setHtml(report_html(snapshot))
+    mime.setText(_report_plain_text(snapshot))
+    return mime
 
 
 def region_label_at(objs, row, col):
@@ -8771,6 +9065,8 @@ def build_window(model=None, start_mode="pipeline"):
                          "Save the graphics window exactly as displayed (LUT / overlay applied)")
     act_copy_res = _act("Copy result image", None,
                         "Copy the pipeline output image (not the LUT/overlay view) to the clipboard")
+    act_copy_report = _act("Copy for report", "Ctrl+Shift+C",
+                           "Copy the current Studio result for a report as PNG, HTML, and TSV")
     act_open_pipe = _act("Open pipeline…", "Ctrl+Shift+O", "Load a pipeline from JSON")
     act_save_pipe = _act("Save pipeline…", "Ctrl+Shift+S", "Save the pipeline to JSON")
     act_export = _act("Export…", "Ctrl+E", "Export as an --ops string and Python code")
@@ -8920,7 +9216,8 @@ def build_window(model=None, start_mode="pipeline"):
                           "example as editable code, F5 to run in a subprocess")
     m.addAction(act_pyedit); win._act_pyedit = act_pyedit
     m.addSeparator()
-    m.addAction(act_save_res); m.addAction(act_save_view); m.addAction(act_copy_res)   # result out
+    m.addAction(act_save_res); m.addAction(act_save_view); m.addAction(act_copy_res)
+    m.addAction(act_copy_report)                                                       # report out
     m.addSeparator(); m.addAction(act_quit)
     m = _menu(mb, "&Edit", "edit")
     m.addAction(act_undo); m.addAction(act_redo)
@@ -13394,6 +13691,55 @@ def build_window(model=None, start_mode="pipeline"):
             QtWidgets.QApplication.clipboard().setImage(qi)
             flash(tr("copied result image (pipeline output) to clipboard"))
 
+    def _visible_report_problems():
+        rows = []
+        for i in range(problems_list.count()):
+            text = problems_list.item(i).text().strip()
+            if text and text != tr("no problems"):
+                rows.append(text)
+        return rows
+
+    def current_report_snapshot():
+        """Return the current report record; kept on the window for offscreen tests."""
+        try:
+            states = model.step_states()
+        except Exception:
+            states = []
+        return report_snapshot(model, output=state.get("raw"), displayed=state.get("result"),
+                               problems=_visible_report_problems(),
+                               display_range=state.get("display_range") or _display_range(),
+                               input_path=state.get("image_path"), states=states)
+
+    def copy_report():
+        snapshot = current_report_snapshot()
+        mime = report_mime_data(snapshot, QtCore=QtCore, QtGui=QtGui)
+        QtWidgets.QApplication.clipboard().setMimeData(mime)
+        flash(tr("copied report to clipboard"))
+        return snapshot
+
+    def copy_report_table(kind):
+        snapshot = current_report_snapshot()
+        if kind == "problems":
+            rows = []
+            for problem in snapshot.get("problems", ()):
+                if isinstance(problem, dict):
+                    rows.append([problem.get("stage", ""), problem.get("severity", ""),
+                                 problem.get("message", "")])
+                else:
+                    rows.append(["", "", problem])
+            table = dict(snapshot, table_headers=["stage", "severity", "message"],
+                         table_rows=rows, problems=[])
+        else:
+            headers, rows = _report_stage_rows(snapshot)
+            table = dict(snapshot, table_headers=headers, table_rows=rows, problems=[])
+        QtWidgets.QApplication.clipboard().setMimeData(
+            report_mime_data(table, include_image=False, QtCore=QtCore, QtGui=QtGui))
+        flash(tr("copied report table to clipboard"))
+        return table
+
+    win._report = {"snapshot": current_report_snapshot, "copy": copy_report,
+                   "copy_table": copy_report_table}
+
     def export():
         dlg = QtWidgets.QDialog(win); dlg.setWindowTitle("Export"); v = QtWidgets.QVBoxLayout(dlg)
         tag_dialog(dlg, "editor")
@@ -15526,7 +15872,7 @@ def build_window(model=None, start_mode="pipeline"):
     act_roundtrip.triggered.connect(verify_exported_python)
     act_batch.triggered.connect(show_batch_dialog)
     act_save_view.triggered.connect(save_view)
-    act_copy_res.triggered.connect(copy_result)
+    act_copy_res.triggered.connect(copy_result); act_copy_report.triggered.connect(copy_report)
     act_quit.triggered.connect(win.close)
     act_remove.triggered.connect(remove)
     act_up.triggered.connect(lambda: move(-1)); act_down.triggered.connect(lambda: move(1))
@@ -16740,6 +17086,8 @@ def build_window(model=None, start_mode="pipeline"):
                 (tr("Run from here"), lambda: win._program["run_from"](i + 1)),
                 (tr("Continue (to breakpoint / end)"), lambda: win._program["continue"]()),
                 ("---", None),
+                (tr("Copy table (TSV+HTML)"), lambda: copy_report_table("pipeline")),
+                ("---", None),
                 (tr("Bypass stage (on/off)"), toggle_bypass_ui),
                 (tr("Remove stage"), remove),
                 (tr("Move stage up"), lambda: move(-1)),
@@ -16796,9 +17144,11 @@ def build_window(model=None, start_mode="pipeline"):
 
     def _problems_ctx():
         got = _ask_problem_row(problems_list.currentItem())
-        if not got:
-            return []
-        return [(tr("Ask an AI about this error…"), lambda: open_ask("error", error=got))]
+        items = [(tr("Copy table (TSV+HTML)"), lambda: copy_report_table("problems"))]
+        if got:
+            items += [("---", None),
+                      (tr("Ask an AI about this error…"), lambda: open_ask("error", error=got))]
+        return items
 
     win._ctx = {"operators": _ctx_menu(op_list, _op_ctx, select_under_cursor=True),
                 "pipeline": _ctx_menu(stage_list, _stage_ctx),
@@ -19082,7 +19432,7 @@ def build_window(model=None, start_mode="pipeline"):
                     "run_all": b_runall, "reset": b_reset, "save_pipeline": b_savep}
     win._actions = {
         "open_image": act_open_img, "demo": act_demo, "save_result": act_save_res,
-        "save_view": act_save_view, "copy_result": act_copy_res,
+        "save_view": act_save_view, "copy_result": act_copy_res, "copy_report": act_copy_report,
         "open_pipeline": act_open_pipe, "save_pipeline": act_save_pipe, "export": act_export,
         "code_to_editor": act_code_to_editor, "result_to_ledger": act_result_to_ledger,
         "quit": act_quit, "remove": act_remove, "move_up": act_up, "move_down": act_down,

@@ -7,6 +7,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.10 — 未リリース
 
+### Studio のレポート用コピー(RC2・RC2b)
+
+- Studio に **レポート用にコピー** (`Ctrl+Shift+C`) を追加しました。現在の処理列、Problems、表示レンジ、版、入力 basename、UTC の日時を `image/png`・`text/html`・TSV の `text/plain` としてクリップボードへ出力します。Pipeline と Problems の表は右クリックから単独でもコピーできます。絶対パスと利用者名は出力しません。
+- Feature CSV のセルを標準 CSV の quoting で書くようにし、名前にカンマ・引用符・改行が含まれても列を壊さないようにしました。通常の数値・名前の出力は従来どおりです。
+- レポートに入る文字列(Problems の文・例外の文・段の名前など)の中の絶対パスはファイル名だけに、利用者名は伏せ字にします。Studio の画面の表示は変えません。
+
 ### SPD8 measured startup and MCP speed work
 
 - MCP validation now reuses an immutable normalized graph snapshot and rebuilds it only when the operator registry or catalog fingerprint changes. The cache is lock-protected and preserves canonical validation JSON.
