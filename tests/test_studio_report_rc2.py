@@ -53,6 +53,42 @@ def test_report_snapshot_is_qt_free_and_redacts_path_and_user_name():
     assert "Problems" in plain and "bad &lt;value&gt;" in html
 
 
+def test_report_redacts_every_text_field_but_keeps_basenames(monkeypatch, tmp_path):
+    profile = str(tmp_path / "profile-secret")
+    home = str(tmp_path / "home-secret")
+    monkeypatch.setenv("USERPROFILE", profile)
+    monkeypatch.setenv("HOME", home)
+    monkeypatch.setenv("USERNAME", "RC2bSecretUser")
+    monkeypatch.setenv("USER", "RC2bSecretUser")
+
+    win_path = r"C:\Users\RC2bSecretUser\private\win.png"
+    posix_path = "/home/RC2bSecretUser/private/posix.png"
+    unc_path = r"\\server\share\RC2bSecretUser\unc.png"
+    model = _ReportModel()
+    model.stages = [[win_path, profile, -np.inf]]
+    states = [{"state": {"kind": "error", "message": "cannot read %s" % posix_path},
+               "status": "error", "bypass": False}]
+    snapshot = studio.report_snapshot(
+        model, states=states,
+        problems=[{"severity": "error", "message": "cannot read %s" % unc_path},
+                  RuntimeError("failed for %s" % home)],
+        display_range={"mode": "fixed", "note": "owner RC2bSecretUser; C: is ordinary text"},
+        input_path=home + r"\raw.png", version="RC2bSecretUser 1.2.9",
+        timestamp="2026-12-08T01:02:03+00:00")
+    html = studio.report_html(snapshot)
+    plain = studio._report_plain_text(snapshot)
+    combined = repr(snapshot) + html + plain
+
+    for secret in ("RC2bSecretUser", profile, home, "C:\\Users", "/home/", "/Users/",
+                   "\\\\server\\share"):
+        assert secret not in combined
+    for basename in ("win.png", "posix.png", "unc.png", "raw.png"):
+        assert basename in combined
+    assert "C: is ordinary text" in combined
+    assert model.stages[0][0] == win_path
+    assert states[0]["state"]["message"] == "cannot read %s" % posix_path
+
+
 def test_report_mime_data_contains_explicit_png_html_and_tsv():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")

@@ -347,7 +347,7 @@ def test_rows_and_search():
     k = km.Keymap()
     rows = km.shortcut_rows(k)
     bound = [c for c in km.COMMANDS if c.keys]
-    assert len(rows) == len(bound) == 105                                  # fixed_panel_menu adds one bound row; result_to_ledger is unbound
+    assert len(rows) == len(bound) == 106                                  # + copy_report; result_to_ledger is unbound
     assert len(km.shortcut_rows(k, include_unbound=True)) == len(km.COMMANDS)
     assert [r[0] for r in km.search(rows, "ctrl+d")] == ["duplicate_stage", "editops_line_duplicate"]
     assert [r[0] for r in km.search(rows, "Ctrl+K")] == ["keyboard_settings"]               # 和音の 1 打目でも引ける
@@ -454,14 +454,25 @@ def _pump(sec=0.05):
 
 @pytest.fixture(scope="module")
 def studio_mod(app, tmp_path_factory):
-    old = os.environ.get("FULLSEYE_STUDIO_SETTINGS")
-    os.environ["FULLSEYE_STUDIO_SETTINGS"] = str(tmp_path_factory.mktemp("keymap") / "studio.ini")
-    import studio  # noqa: PLC0415
-    yield studio
-    if old is None:
-        os.environ.pop("FULLSEYE_STUDIO_SETTINGS", None)
-    else:
-        os.environ["FULLSEYE_STUDIO_SETTINGS"] = old
+    root = tmp_path_factory.mktemp("keymap")
+    names = ("FULLSEYE_STUDIO_SETTINGS", "USERPROFILE", "HOME", "USERNAME", "USER")
+    old = {name: os.environ.get(name) for name in names}
+    os.environ.update({
+        "FULLSEYE_STUDIO_SETTINGS": str(root / "studio.ini"),
+        "USERPROFILE": str(root / "profile"),
+        "HOME": str(root / "home"),
+        "USERNAME": "RC2bTestUser",
+        "USER": "RC2bTestUser",
+    })
+    try:
+        import studio  # noqa: PLC0415
+        yield studio
+    finally:
+        for name, value in old.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 def _build(studio_mod, flash=None):

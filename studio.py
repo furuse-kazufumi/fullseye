@@ -3287,6 +3287,45 @@ def _report_basename(path):
     return name or None
 
 
+def _redact_report_value(value):
+    """Redact local paths and user identifiers from report-bound values.
+
+    ``studio_ask.hide_local_paths`` supplies the established path policy and
+    keeps the final filename.  This recursive copy is deliberately applied to
+    the report record only; the model, its state, and the Studio widgets keep
+    their original values.  Values shorter than three characters are ignored
+    so ordinary prose is not damaged by a one- or two-character account name.
+    """
+    if isinstance(value, str):
+        text = studio_ask.hide_local_paths(value)
+        user_values = []
+        for env_name in ("USERPROFILE", "HOME", "USERNAME", "USER"):
+            env_value = os.environ.get(env_name)
+            if env_value and len(env_value) >= 3:
+                user_values.append(env_value)
+        for env_value in sorted(set(user_values), key=len, reverse=True):
+            # Path-shaped values have already been reduced to a marker plus
+            # basename.  This pass also covers a profile value quoted or
+            # embedded in diagnostic text, and standalone account names.
+            flags = re.IGNORECASE if os.name == "nt" else 0
+            text = re.sub(r"(?<![\\w])%s(?![\\w])" % re.escape(env_value),
+                          "<user>", text, flags=flags)
+        return text
+    if isinstance(value, os.PathLike):
+        return _redact_report_value(os.fspath(value))
+    if isinstance(value, dict):
+        return {key: _redact_report_value(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_redact_report_value(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_redact_report_value(item) for item in value)
+    if isinstance(value, set):
+        return {_redact_report_value(item) for item in value}
+    if isinstance(value, BaseException):
+        return _redact_report_value("%s: %s" % (type(value).__name__, value))
+    return value
+
+
 def report_snapshot(model, *, output=None, displayed=None, problems=None,
                     display_range=None, input_path=None, version=None,
                     timestamp=None, states=None):
@@ -3377,12 +3416,12 @@ def report_snapshot(model, *, output=None, displayed=None, problems=None,
         "input": _report_array_meta(input_image),
         "output": _report_array_meta(output),
     }
-    return {"metadata": metadata, "version": metadata["version"],
-            "created_at": metadata["created_at"],
-            "input_basename": metadata["input_basename"],
-            "display_range": rng, "stages": rows, "problems": problems,
-            "input_image": input_image, "output_image": output,
-            "images": {"input": input_image, "output": output}}
+    return _redact_report_value({"metadata": metadata, "version": metadata["version"],
+                                 "created_at": metadata["created_at"],
+                                 "input_basename": metadata["input_basename"],
+                                 "display_range": rng, "stages": rows, "problems": problems,
+                                 "input_image": input_image, "output_image": output,
+                                 "images": {"input": input_image, "output": output}})
 
 
 def _report_cell(value):
