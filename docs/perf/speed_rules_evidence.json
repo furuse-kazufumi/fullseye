@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "measured_date": "2026-12-08",
+  "entries": [
+    {
+      "id": "fusion-gaussian-otsu",
+      "operators": ["gaussian", "otsu"],
+      "path": "gaussian -> otsu",
+      "classification": "explicit",
+      "conditions": {
+        "size": ["256x256", "1024x1024"],
+        "dtype": ["uint8"],
+        "shape": "2-D",
+        "fill": "not recorded",
+        "channels": 1,
+        "threads": 1,
+        "native_package": "not public"
+      },
+      "ratios": [0.903, 0.889],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD3.md",
+      "source_commit": "not recorded"
+    },
+    {
+      "id": "fusion-otsu-fill-up",
+      "operators": ["otsu", "fill_up"],
+      "path": "otsu -> fill_up",
+      "classification": "explicit",
+      "conditions": {
+        "size": ["256x256", "1024x1024"],
+        "dtype": ["uint8"],
+        "shape": "2-D",
+        "fill": "not recorded",
+        "channels": 1,
+        "threads": 1,
+        "native_package": "not public"
+      },
+      "ratios": [0.847, 0.803],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD3.md",
+      "source_commit": "not recorded"
+    },
+    {
+      "id": "fusion-otsu-count-obj",
+      "operators": ["otsu", "count_obj"],
+      "path": "otsu -> count_obj",
+      "classification": "explicit",
+      "conditions": {
+        "size": ["256x256", "1024x1024"],
+        "dtype": ["uint8"],
+        "shape": "2-D",
+        "fill": "not recorded",
+        "channels": 1,
+        "threads": 1,
+        "native_package": "not public"
+      },
+      "ratios": [0.766, 0.718],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD3.md",
+      "source_commit": "not recorded"
+    },
+    {
+      "id": "fusion-scale-gamma-invert",
+      "operators": ["scale_clip", "gamma", "invert"],
+      "path": "scale_clip -> gamma -> invert",
+      "classification": "not_adopted",
+      "conditions": {
+        "size": ["256x256", "1024x1024"],
+        "dtype": ["uint8"],
+        "shape": "2-D",
+        "fill": "not recorded",
+        "channels": 1,
+        "threads": 1,
+        "native_package": "not public"
+      },
+      "ratios": [0.659, 0.938],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD3.md",
+      "source_commit": "not recorded",
+      "rejection": "1024x1024 ratio is not below 0.9"
+    },
+    {
+      "id": "fusion-gaussian-sobel-amp",
+      "operators": ["gaussian", "sobel_amp"],
+      "path": "gaussian -> sobel_amp",
+      "classification": "not_adopted",
+      "conditions": {
+        "size": ["256x256", "1024x1024"],
+        "dtype": ["uint8"],
+        "shape": "2-D",
+        "fill": "not recorded",
+        "channels": 1,
+        "threads": 1,
+        "native_package": "not public"
+      },
+      "ratios": [4.545, 3.077],
+      "parity": {"kind": "not_equal", "max_abs": null, "different_elements": [65192, 1045499]},
+      "source_report": "REPORT_SPD3.md",
+      "source_commit": "not recorded",
+      "rejection": "output is not exact"
+    },
+    {
+      "id": "rle-area-center",
+      "operators": ["area_center"],
+      "path": "RLE area_center",
+      "classification": "explicit",
+      "conditions": {"size": ["256x256", "1024x1024"], "dtype": ["bool"], "shape": "2-D", "fill": [0.01, 0.2, 0.7], "channels": 1, "threads": 1, "native_package": "internal candidate"},
+      "ratios": [0.3062, 0.1341],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD9.md",
+      "source_commit": "f2e9a51199",
+      "rejection": "not a public API/default route"
+    },
+    {
+      "id": "rle-area-frac",
+      "operators": ["area_frac"],
+      "path": "RLE area_frac",
+      "classification": "not_adopted",
+      "conditions": {"size": ["256x256", "1024x1024"], "dtype": ["bool"], "shape": "2-D", "fill": [0.01, 0.2, 0.7], "channels": 1, "threads": 1, "native_package": "internal candidate"},
+      "ratios": [0.9713, 0.2535],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD9.md",
+      "source_commit": "f2e9a51199",
+      "rejection": "256x256 candidate is slower than Python"
+    },
+    {
+      "id": "rle-smallest-rectangle1",
+      "operators": ["smallest_rectangle1"],
+      "path": "RLE smallest_rectangle1",
+      "classification": "explicit",
+      "conditions": {"size": ["256x256", "1024x1024"], "dtype": ["bool"], "shape": "2-D", "fill": [0.01, 0.2, 0.7], "channels": 1, "threads": 1, "native_package": "internal candidate"},
+      "ratios": [0.3638, 0.1521],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD9.md",
+      "source_commit": "f2e9a51199"
+    },
+    {
+      "id": "rle-r2-runlength-features",
+      "operators": ["r2_runlength_features"],
+      "path": "RLE r2_runlength_features",
+      "classification": "explicit",
+      "conditions": {"size": ["256x256", "1024x1024"], "dtype": ["bool"], "shape": "2-D", "fill": [0.01, 0.2, 0.7], "channels": 1, "threads": 1, "native_package": "internal candidate"},
+      "ratios": [0.053, 0.093],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD9.md",
+      "source_commit": "f2e9a51199"
+    },
+    {
+      "id": "rle-union2",
+      "operators": ["union2"],
+      "path": "RLE union2",
+      "classification": "explicit",
+      "conditions": {"size": ["256x256", "1024x1024"], "dtype": ["bool"], "shape": "2-D", "fill": [0.01, 0.2, 0.7], "channels": 1, "threads": 1, "native_package": "internal candidate"},
+      "ratios": [0.3722, 0.1142],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD9.md",
+      "source_commit": "f2e9a51199",
+      "rejection": "fair dense-to-RLE comparison was slower; see SPD9 fair check"
+    },
+    {
+      "id": "rle-intersection",
+      "operators": ["intersection"],
+      "path": "RLE intersection",
+      "classification": "explicit",
+      "conditions": {"size": ["256x256", "1024x1024"], "dtype": ["bool"], "shape": "2-D", "fill": [0.01, 0.2, 0.7], "channels": 1, "threads": 1, "native_package": "internal candidate"},
+      "ratios": [0.3551, 0.1194],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD9.md",
+      "source_commit": "f2e9a51199",
+      "rejection": "fair dense-to-RLE comparison was slower; see SPD9 fair check"
+    },
+    {
+      "id": "rle-difference",
+      "operators": ["difference"],
+      "path": "RLE difference",
+      "classification": "explicit",
+      "conditions": {"size": ["256x256", "1024x1024"], "dtype": ["bool"], "shape": "2-D", "fill": [0.01, 0.2, 0.7], "channels": 1, "threads": 1, "native_package": "internal candidate"},
+      "ratios": [0.3713, 0.0862],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD9.md",
+      "source_commit": "f2e9a51199",
+      "rejection": "fair dense-to-RLE comparison was slower; see SPD9 fair check"
+    },
+    {
+      "id": "rle-count-obj",
+      "operators": ["count_obj"],
+      "path": "RLE count_obj",
+      "classification": "explicit",
+      "conditions": {"size": ["256x256", "1024x1024"], "dtype": ["bool"], "shape": "2-D", "fill": [0.01, 0.2, 0.7], "channels": 1, "threads": 1, "native_package": "internal candidate"},
+      "ratios": [0.4778, 0.2492],
+      "parity": {"kind": "exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD9.md",
+      "source_commit": "f2e9a51199"
+    },
+    {
+      "id": "lazy-import-fullseye",
+      "operators": ["import fullseye"],
+      "path": "lazy optional-backend import",
+      "classification": "explicit",
+      "conditions": {"size": "process startup", "dtype": "not applicable", "shape": "not applicable", "fill": "not applicable", "channels": "not applicable", "threads": "process default", "native_package": "not applicable"},
+      "baseline_us": 1498212,
+      "optimized_us": 774299,
+      "rounds": 7,
+      "parity": {"kind": "catalog hash exact", "max_abs": 0.0},
+      "source_report": "REPORT_SPD8.md",
+      "source_commit": "not recorded"
+    },
+    {
+      "id": "opencv-median",
+      "operators": ["median"],
+      "path": "OpenCV median comparison",
+      "classification": "not_adopted",
+      "conditions": {"size": "SPD4 sweep", "dtype": ["uint8", "float64"], "shape": "2-D", "fill": "not recorded", "channels": 1, "threads": 1, "native_package": "fullseye[native]"},
+      "ratios": [50.355],
+      "parity": {"kind": "not_equal", "max_abs": null, "different_cases": "0/76 exact"},
+      "source_report": "REPORT_SPD4.md",
+      "source_commit": "not recorded",
+      "rejection": "OpenCV output differed"
+    },
+    {
+      "id": "opencv-bilateral",
+      "operators": ["bilateral"],
+      "path": "OpenCV bilateral comparison",
+      "classification": "not_adopted",
+      "conditions": {"size": "SPD4 sweep", "dtype": ["uint8", "float64"], "shape": "2-D", "fill": "not recorded", "channels": 1, "threads": 1, "native_package": "fullseye[native]"},
+      "ratios": [61.648],
+      "parity": {"kind": "not_equal", "max_abs": null, "different_cases": "0/76 exact"},
+      "source_report": "REPORT_SPD4.md",
+      "source_commit": "not recorded",
+      "rejection": "OpenCV output differed"
+    },
+    {
+      "id": "coarse-to-fine-ncc",
+      "operators": ["ncc_locate"],
+      "path": "coarse-to-fine NCC",
+      "classification": "not_adopted",
+      "conditions": {"size": "SPD2 benchmark", "dtype": ["float64"], "shape": "2-D", "fill": "not recorded", "channels": 1, "threads": 1, "native_package": "Python"},
+      "ratios": [33.7736],
+      "parity": {"kind": "silent_wrong", "max_abs": null, "wrong_rate": 0.1233},
+      "source_report": "REPORT_SPD2.md",
+      "source_commit": "not recorded",
+      "rejection": "robust validation had silent wrong results"
+    },
+    {
+      "id": "coarse-to-fine-shape",
+      "operators": ["shape_locate"],
+      "path": "coarse-to-fine shape search",
+      "classification": "not_adopted",
+      "conditions": {"size": "SPD2 benchmark", "dtype": ["float64"], "shape": "2-D", "fill": "not recorded", "channels": 1, "threads": 1, "native_package": "Python"},
+      "ratios": [16.75],
+      "parity": {"kind": "silent_wrong", "max_abs": null, "wrong_rate": 0.1667},
+      "source_report": "REPORT_SPD2.md",
+      "source_commit": "not recorded",
+      "rejection": "robust validation had silent wrong results"
+    }
+  ]
+}

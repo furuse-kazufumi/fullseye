@@ -43,6 +43,21 @@ from fullseye.opsearch import PKG_CARDS, PKG_PROBE, PKG_SEARCH, PKG_TUNING, norm
 DATA_DIR = os.path.join(_ROOT, "fullseye", "data")
 TUNING_SOURCE = os.path.join(_ROOT, "docs", "ops", "segmentation", "guides",
                              "normalized_threshold_tuning_cards.json")
+SPEED_SOURCE = os.path.join(DATA_DIR, "SPEED_RULES.json")
+
+
+def _speed_by_operator() -> dict[str, list[dict]]:
+    """Return compact measured speed evidence for search/cards / 実測速度証拠を返す。"""
+    with open(SPEED_SOURCE, encoding="utf-8") as f:
+        ledger = json.load(f)
+    by_id = {row["id"]: row for row in ledger.get("rules") or ()}
+    out = {}
+    for name, ids in (ledger.get("by_operator") or {}).items():
+        out[name] = [{"id": rid, "classification": by_id[rid].get("classification"),
+                      "summary": by_id[rid].get("summary"), "conditions": by_id[rid].get("conditions"),
+                      "ratios": by_id[rid].get("ratios"), "parity": by_id[rid].get("parity")}
+                     for rid in ids if rid in by_id]
+    return out
 
 
 def build_tuning(index: dict) -> dict:
@@ -221,6 +236,7 @@ def build_search() -> dict:
     recs = OD._records()[0]
     si = OD.summary_i18n()
     notes = scan_notes(OPS_DOCS)
+    speed = _speed_by_operator()
     rows, n_tr = [], {lang: 0 for lang in LANGS}
     for r in recs:
         src = (OD.summary_and_rest(r.get("doc"))[0] or "").strip()
@@ -243,6 +259,8 @@ def build_search() -> dict:
                "i": normalize_sort(r.get("in")), "o": normalize_sort(r.get("out")),
                "h": r.get("halcon") or None, "p": path, "s": summ, "t": ctx.get(r["name"]) or None,
                "te": ctx_en.get(r["name"]) or None, "gpu": r.get("gpu_status", "なし")}
+        if speed.get(r["name"]):
+            row["speed_conditions"] = speed[r["name"]]
         rows.append({k: v for k, v in row.items() if v not in (None, "", {})})
     if not rows:
         raise SystemExit("opdocs の記録が 0 件 —— 検索索引を書かない")
@@ -312,6 +330,14 @@ def build_cards(search: dict, knobs: list) -> dict:
         how = card_call(name, r.get("i"), tiers)
         card = {"name": name, "in_sort": r.get("i"), "out_sort": r.get("o"),
                 "summary": ((r.get("s") or {}).get("en") or (r.get("s") or {}).get("ja") or "")[:220]}
+        if r.get("speed_conditions"):
+            # Cards have a 500-token default budget.  Keep the bilingual measured
+            # condition summary here; OP_SEARCH/OP_NOTES retain full ratios and
+            # bucket detail. / カードは要約、詳細は検索・ノートに残す。
+            card["speed_conditions"] = [{"id": speed.get("id"),
+                                         "classification": speed.get("classification"),
+                                         "summary": speed.get("summary")}
+                                        for speed in r["speed_conditions"]]
         if how["entry"] == "apply":          # a/b は apply の 0..1 つまみ。op_run は名前つきの引数を取る
             card["knobs"] = {"a": kr.get("a_kind") or "unspecified",
                              "b": "unused" if kr.get("b_used") is False else "unspecified"}

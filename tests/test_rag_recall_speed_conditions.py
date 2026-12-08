@@ -1,0 +1,26 @@
+"""Speed evidence remains reachable through search, cards, and MCP / RAG 経路の検査。"""
+from fullseye.mcp.catalog import Catalog
+from fullseye.mcp.server import call_tool
+from fullseye.opsearch import op_cards, search_ops
+
+
+def test_rag_search_and_cards_return_speed_conditions():
+    result = search_ops("native 1024x1024", k=20, lang="en")
+    names = {row["name"] for row in result["ops"]}
+    assert names & {"median", "bilateral", "features_sift"}
+    assert sum(bool(row.get("speed_conditions")) for row in result["ops"]) >= 3
+    cards = op_cards(["median", "bilateral", "features_sift"], budget_tokens=4000)
+    assert len(cards["cards"]) == 3
+    assert all(card.get("speed_conditions") for card in cards["cards"])
+
+
+def test_mcp_find_ops_exposes_speed_for_three_operators():
+    catalog = Catalog.load()
+    for name in ("median", "bilateral", "features_sift"):
+        response = call_tool("fullseye_find_ops", {"query": name, "limit": 8}, catalog)
+        structured = response["structuredContent"]
+        row = next(item for item in structured["ops"] if item["name"] == name)
+        assert row["speed_conditions"]
+        text = "".join(block.get("text", "") for block in response["content"] if block.get("type") == "text")
+        assert "speed" in text.lower()
+        assert "fullseye[native]" in text

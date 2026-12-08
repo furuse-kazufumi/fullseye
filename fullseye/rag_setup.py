@@ -45,7 +45,7 @@ _REPO_LINE = re.compile(r"^FULLSEYE_REPO = .*$", re.MULTILINE)
 # notes. A checkout carries every source corpus below; the manifest makes this boundary inspectable.
 _WHEEL_INDEXES = (
     "OP_CATALOG.md", "SENSOR_PLAYBOOK.md", "data/OP_INDEX.json", "data/OP_NOTES.json",
-    "data/OP_SEARCH.json", "data/OP_CARDS.json", "data/OP_PROBE.json", "data/RECIPE_INDEX.json",
+    "data/OP_SEARCH.json", "data/OP_CARDS.json", "data/OP_PROBE.json", "data/SPEED_RULES.json", "data/RECIPE_INDEX.json",
     "data/OP_GRAPH.json", "data/OP_FAMILIES.json", "data/OP_SHAPES.json",
     "data/SYSTEM_PARAMS.json", "data/TUNING_CARDS.json", "data/DEVICE_RULES.json",
     "data/GPU_ACCEL_USE.json", "data/GPU_NATIVE.json", "data/MCP_INPUT_INDEPENDENT.json",

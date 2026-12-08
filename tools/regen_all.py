@@ -59,6 +59,7 @@ CHAIN = [
     #   (registry を組むときに op_knob.json を読むが、表の中身には入らない —— ORDER_EXEMPT)。
     (["tools/gen_device_rules.py"], "fullseye/data/DEVICE_RULES.json(device=auto の実測規則と許可リストの道)"),
     (["tools/gen_accel_use.py"], "fullseye/data/GPU_ACCEL_USE.json(手書き経路の場面: 領域の解析の族の実測から)"),
+    (["tools/gen_speed_rules.py"], "fullseye/data/SPEED_RULES.json(実測した native/fusion/RLE speed conditions)"),
     # ★`tools/` の外にある唯一の生成物。だから取りこぼしていた ——
     # 生成器を `tools/*.py` で探す限り、これは永久に見つからない。
     # ★2026-10-15: 16 番目から 2 番目へ上げた。入力は registry だけ(他の段の生成物を
@@ -256,6 +257,7 @@ OUTPUTS = {
     "tools/gen_device_rules.py": ["fullseye/data/DEVICE_RULES.json"],
     "tools/gen_gpu_routes.py": ["docs/perf/pipeline_routes.json", "docs/perf/pipeline_routes.md"],
     "tools/gen_accel_use.py": ["fullseye/data/GPU_ACCEL_USE.json"],
+    "tools/gen_speed_rules.py": ["fullseye/data/SPEED_RULES.json"],
     # 2026-10-23: 手で列挙していて #116 の文献 4 本が漏れ、regen が exit 1(--check は緑)だった。
     #   件数を打ち直す文献ノートの実ファイルと合わせる(OSS_LANDSCAPE.md は gen_oss_landscape.py の生成物、
     #   oss_landscape_notes.md は手書きの注で、どちらもこの段は書かない)。
@@ -349,8 +351,10 @@ READS = {
         "docs/perf/pipeline_routes.md",                 # 題だけ(ORDER_EXEMPT)
         "docs/MCP.md"],                                 # 題だけ(ORDER_EXEMPT、2026-11-05)
     # op ノートの GPU 欄・索引の gpu 欄は gpu_route(規則表の許可リストの道と場面の台帳)から書く
+    "tools/gen_speed_rules.py": ["fullseye/data/GPU_ACCEL_USE.json"],
     "tools/gen_mcp_data.py": ["docs/OP_INDEX.json", "docs/ops/*", "fullseye/data/DEVICE_RULES.json",
-                              "fullseye/data/GPU_ACCEL_USE.json", "fullseye/data/OP_GRAPH.json"],
+                              "fullseye/data/GPU_ACCEL_USE.json", "fullseye/data/OP_GRAPH.json",
+                              "fullseye/data/SPEED_RULES.json"],
     "tools/gen_op_facets.py": ["docs/OP_INDEX.json", "docs/ops/families.json",
                                   "docs/ops/families_timing.json"],
     "tools/gen_recipe_index.py": ["fullseye/data/OP_SEARCH.json", "fullseye/data/OP_GRAPH.json", "fullseye/data/OP_INDEX.json"],

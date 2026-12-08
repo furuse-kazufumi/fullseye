@@ -1281,6 +1281,12 @@ def load_index(path: str | None = None) -> dict:
         for txt in list(r.get("t") or ()) + list(r.get("te") or ()):
             for tok in tokenize(txt):
                 tf[tok] += _W_CONTEXT
+        for speed in r.get("speed_conditions") or ():
+            summary = speed.get("summary") or ""
+            texts = summary.values() if isinstance(summary, dict) else (summary,)
+            for txt in texts:
+                for tok in tokenize(str(txt)):
+                    tf[tok] += _W_CONTEXT
         docs.append(tf)
         df.update(tf.keys())
     lens = [sum(tf.values()) for tf in docs]
@@ -1455,6 +1461,8 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                "in_sort": normalize_sort(r.get("i")), "out_sort": normalize_sort(r.get("o")), "halcon": r.get("h"),
                "note": r.get("p"), "summary": summary,
                "score": round(-neg, 3)}
+        if r.get("speed_conditions"):
+            row["speed_conditions"] = r["speed_conditions"]
         ctx = (r.get("t") if show == "ja" else (r.get("te") or r.get("t"))) or ()
         if ctx:                                                        # 人が書いた文脈(どの場面で使う op か)
             row["contexts"] = [str(ctx[0])[:160]]
@@ -1687,9 +1695,9 @@ def tuning_cards(query: str, op_names: list[str] | None = None, limit: int = 3) 
 
 _FORMAT_LABELS = {
     "ja": {"header": "%d op が当たった(索引 %d op、表示言語 %s)",
-           "same": "同じもの: ", "top": "絞らない上位: ", "conversion": "変換: "},
+           "same": "同じもの: ", "top": "絞らない上位: ", "conversion": "変換: ", "speed": "速度条件: "},
     "en": {"header": "%d ops matched (index %d ops, display language %s)",
-           "same": "same as: ", "top": "top without filters: ", "conversion": "conversions: "},
+           "same": "same as: ", "top": "top without filters: ", "conversion": "conversions: ", "speed": "speed conditions: "},
 }
 
 
@@ -1706,6 +1714,10 @@ def _format(res: dict) -> str:
             lines.append("    " + labels["same"] + ", ".join(o["same_as"]))
         if o["note"]:
             lines.append("    note: " + o["note"])
+        for speed in o.get("speed_conditions") or ():
+            summary = speed.get("summary") or {}
+            key = "ja" if res.get("lang") == "ja" else "en"
+            lines.append("    " + labels["speed"] + str(summary.get(key, summary) if isinstance(summary, dict) else summary))
     if res.get("unfiltered_top"):
         rows = res["unfiltered_top"][:3]
         lines.append(labels["top"] + ", ".join(

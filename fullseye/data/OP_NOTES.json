@@ -8,6 +8,7 @@
   "in",
   "out",
   "halcon",
+  "speed",
   "path"
  ],
  "n_ops": 3853,
@@ -1588,6 +1589,46 @@
     "in": "image",
     "out": "image",
     "halcon": "sobel_amp",
+    "speed": [
+     {
+      "id": "fusion-gaussian-sobel-amp",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['uint8'], shape=2-D, fill=not recorded, channels=1, threads=1; median 3.811x, worst 4.545x; output is not exact.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['uint8']、shape=2-D、fill=not recorded、channels=1、threads=1。median 3.811x, worst 4.545x。output is not exact。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "median": 3.811,
+       "worst": 4.545,
+       "by_measurement": {
+        "256x256": 4.545,
+        "1024x1024": 3.077
+       }
+      },
+      "parity": {
+       "kind": "not_equal",
+       "max_abs": null,
+       "different_elements": [
+        65192,
+        1045499
+       ]
+      }
+     }
+    ],
     "path": "docs/ops/2d/edges/sobel_amp.md"
    }
   ],
@@ -1951,6 +1992,46 @@
     "in": "region",
     "out": "match",
     "halcon": "area_center",
+    "speed": [
+     {
+      "id": "rle-area-center",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['bool'], shape=2-D, fill=[0.01, 0.2, 0.7], channels=1, threads=1; median 0.220x, worst 0.306x; not a public API/default route.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['bool']、shape=2-D、fill=[0.01, 0.2, 0.7]、channels=1、threads=1。median 0.220x, worst 0.306x。not a public API/default route。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "median": 0.22015,
+       "worst": 0.3062,
+       "by_measurement": {
+        "256x256": 0.3062,
+        "1024x1024": 0.1341
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/features/area_center.md"
    }
   ],
@@ -1973,6 +2054,46 @@
     "in": "region",
     "out": "feature",
     "halcon": "area_center",
+    "speed": [
+     {
+      "id": "rle-area-frac",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['bool'], shape=2-D, fill=[0.01, 0.2, 0.7], channels=1, threads=1; median 0.612x, worst 0.971x; 256x256 candidate is slower than Python.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['bool']、shape=2-D、fill=[0.01, 0.2, 0.7]、channels=1、threads=1。median 0.612x, worst 0.971x。256x256 candidate is slower than Python。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "median": 0.6124,
+       "worst": 0.9713,
+       "by_measurement": {
+        "256x256": 0.9713,
+        "1024x1024": 0.2535
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/features/area_frac.md"
    }
   ],
@@ -2116,6 +2237,80 @@
     "in": "region",
     "out": "feature",
     "halcon": "count_obj",
+    "speed": [
+     {
+      "id": "fusion-otsu-count-obj",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], shape=2-D, fill=not recorded, channels=1, threads=1; median 0.742x, worst 0.766x; parity=exact.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、shape=2-D、fill=not recorded、channels=1、threads=1。median 0.742x, worst 0.766x。parity=exact。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "median": 0.742,
+       "worst": 0.766,
+       "by_measurement": {
+        "256x256": 0.766,
+        "1024x1024": 0.718
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     },
+     {
+      "id": "rle-count-obj",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['bool'], shape=2-D, fill=[0.01, 0.2, 0.7], channels=1, threads=1; median 0.363x, worst 0.478x; parity=exact.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['bool']、shape=2-D、fill=[0.01, 0.2, 0.7]、channels=1、threads=1。median 0.363x, worst 0.478x。parity=exact。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "median": 0.3635,
+       "worst": 0.4778,
+       "by_measurement": {
+        "256x256": 0.4778,
+        "1024x1024": 0.2492
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/features/count_obj.md"
    }
   ],
@@ -3432,6 +3627,42 @@
     "in": "image",
     "out": "image",
     "halcon": "pow_image",
+    "speed": [
+     {
+      "id": "fusion-scale-gamma-invert",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['uint8'], shape=2-D, fill=not recorded, channels=1, threads=1; median 0.798x, worst 0.938x; 1024x1024 ratio is not below 0.9.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['uint8']、shape=2-D、fill=not recorded、channels=1、threads=1。median 0.798x, worst 0.938x。1024x1024 ratio is not below 0.9。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "median": 0.7985,
+       "worst": 0.938,
+       "by_measurement": {
+        "256x256": 0.659,
+        "1024x1024": 0.938
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/gray/gamma.md"
    }
   ],
@@ -3475,6 +3706,42 @@
     "in": "image",
     "out": "image",
     "halcon": "invert_image",
+    "speed": [
+     {
+      "id": "fusion-scale-gamma-invert",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['uint8'], shape=2-D, fill=not recorded, channels=1, threads=1; median 0.798x, worst 0.938x; 1024x1024 ratio is not below 0.9.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['uint8']、shape=2-D、fill=not recorded、channels=1、threads=1。median 0.798x, worst 0.938x。1024x1024 ratio is not below 0.9。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "median": 0.7985,
+       "worst": 0.938,
+       "by_measurement": {
+        "256x256": 0.659,
+        "1024x1024": 0.938
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/gray/invert.md"
    }
   ],
@@ -3593,6 +3860,42 @@
     "in": "image",
     "out": "image",
     "halcon": "scale_image",
+    "speed": [
+     {
+      "id": "fusion-scale-gamma-invert",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['uint8'], shape=2-D, fill=not recorded, channels=1, threads=1; median 0.798x, worst 0.938x; 1024x1024 ratio is not below 0.9.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['uint8']、shape=2-D、fill=not recorded、channels=1、threads=1。median 0.798x, worst 0.938x。1024x1024 ratio is not below 0.9。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "median": 0.7985,
+       "worst": 0.938,
+       "by_measurement": {
+        "256x256": 0.659,
+        "1024x1024": 0.938
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/gray/scale_clip.md"
    }
   ],
@@ -4740,6 +5043,39 @@
     "in": "image",
     "out": "match",
     "halcon": "find_ncc_model",
+    "speed": [
+     {
+      "id": "coarse-to-fine-ncc",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=SPD2 benchmark, dtype=['float64'], shape=2-D, fill=not recorded, channels=1, threads=1; median 33.774x, worst 33.774x; robust validation had silent wrong results.",
+       "ja": "not_adopted: size=SPD2 benchmark、dtype=['float64']、shape=2-D、fill=not recorded、channels=1、threads=1。median 33.774x, worst 33.774x。robust validation had silent wrong results。"
+      },
+      "conditions": {
+       "size": "SPD2 benchmark",
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "Python"
+      },
+      "ratios": {
+       "median": 33.7736,
+       "worst": 33.7736,
+       "by_measurement": {
+        "S": 33.7736
+       }
+      },
+      "parity": {
+       "kind": "silent_wrong",
+       "max_abs": null,
+       "wrong_rate": 0.1233
+      }
+     }
+    ],
     "path": "docs/ops/2d/matching/ncc_locate.md"
    }
   ],
@@ -4751,6 +5087,39 @@
     "in": "image",
     "out": "match",
     "halcon": "find_shape_model",
+    "speed": [
+     {
+      "id": "coarse-to-fine-shape",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=SPD2 benchmark, dtype=['float64'], shape=2-D, fill=not recorded, channels=1, threads=1; median 16.750x, worst 16.750x; robust validation had silent wrong results.",
+       "ja": "not_adopted: size=SPD2 benchmark、dtype=['float64']、shape=2-D、fill=not recorded、channels=1、threads=1。median 16.750x, worst 16.750x。robust validation had silent wrong results。"
+      },
+      "conditions": {
+       "size": "SPD2 benchmark",
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "Python"
+      },
+      "ratios": {
+       "median": 16.75,
+       "worst": 16.75,
+       "by_measurement": {
+        "S": 16.75
+       }
+      },
+      "parity": {
+       "kind": "silent_wrong",
+       "max_abs": null,
+       "wrong_rate": 0.1667
+      }
+     }
+    ],
     "path": "docs/ops/2d/matching/shape_locate.md"
    }
   ],
@@ -4828,6 +5197,63 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_bothat",
+    "speed": [
+     {
+      "id": "native-bothat",
+      "classification": "default_auto",
+      "summary": {
+       "en": "default_auto: fullseye[native] 1024x1024, 2048x2048 native; Python fallback: 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.652x, worst 10.535x; parity=exact.",
+       "ja": "default_auto: fullseye[native] 1024x1024, 2048x2048 は native、Python fallback: 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64。median 1.652x, worst 10.535x。parity=exact。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [
+         "1024x1024",
+         "2048x2048"
+        ],
+        "python_buckets": [
+         "128x128",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 1.6521768591534893,
+       "worst": 10.535361995118656,
+       "by_bucket": {
+        "1024x1024": 0.7837542277728597,
+        "128x128": 5.3784094567867164,
+        "2048x2048": 0.8168472208811256,
+        "256x256": 2.0274424524205075,
+        "4096x64": 1.6387295263104085,
+        "512x512": 1.2247890741513836,
+        "64x4096": 1.6656241919965702,
+        "64x64": 10.535361995118656
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0,
+       "failed_buckets": []
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/bothat.md"
    }
   ],
@@ -4938,6 +5364,63 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_closing",
+    "speed": [
+     {
+      "id": "native-gclose",
+      "classification": "default_auto",
+      "summary": {
+       "en": "default_auto: fullseye[native] 2048x2048 native; Python fallback: 1024x1024, 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.831x, worst 12.733x; parity=exact.",
+       "ja": "default_auto: fullseye[native] 2048x2048 は native、Python fallback: 1024x1024, 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64。median 1.831x, worst 12.733x。parity=exact。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [
+         "2048x2048"
+        ],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 1.8312702594748886,
+       "worst": 12.73303535918878,
+       "by_bucket": {
+        "1024x1024": 1.0208544075015367,
+        "128x128": 5.804166963460478,
+        "2048x2048": 0.8734428664376196,
+        "256x256": 1.9071226930426626,
+        "4096x64": 2.074407485860745,
+        "512x512": 1.2342887854923865,
+        "64x4096": 1.7554178259071147,
+        "64x64": 12.73303535918878
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0,
+       "failed_buckets": []
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/gclose.md"
    }
   ],
@@ -4949,6 +5432,63 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_dilation",
+    "speed": [
+     {
+      "id": "native-gdilate",
+      "classification": "default_auto",
+      "summary": {
+       "en": "default_auto: fullseye[native] 2048x2048 native; Python fallback: 1024x1024, 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.981x, worst 11.852x; parity=exact.",
+       "ja": "default_auto: fullseye[native] 2048x2048 は native、Python fallback: 1024x1024, 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64。median 1.981x, worst 11.852x。parity=exact。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [
+         "2048x2048"
+        ],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 1.9809071736874921,
+       "worst": 11.851605823999394,
+       "by_bucket": {
+        "1024x1024": 0.911830318719211,
+        "128x128": 7.133790667848225,
+        "2048x2048": 0.8562630430401097,
+        "256x256": 3.126664001809298,
+        "4096x64": 1.7223727005032774,
+        "512x512": 2.239441646871707,
+        "64x4096": 1.6858929035835812,
+        "64x64": 11.851605823999394
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0,
+       "failed_buckets": []
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/gdilate.md"
    }
   ],
@@ -4960,6 +5500,62 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_erosion",
+    "speed": [
+     {
+      "id": "native-gerode",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: fullseye[native] no native bucket native; Python fallback: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 2.156x, worst 14.972x; parity=exact.",
+       "ja": "explicit: fullseye[native] no native bucket は native、Python fallback: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。median 2.156x, worst 14.972x。parity=exact。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 2.1562571602164566,
+       "worst": 14.972100918598576,
+       "by_bucket": {
+        "1024x1024": 1.0246843996944195,
+        "128x128": 9.610448952167612,
+        "2048x2048": 0.9427212607310835,
+        "256x256": 2.68208183141532,
+        "4096x64": 2.368677391111815,
+        "512x512": 1.9438369293210984,
+        "64x4096": 1.6459312758920055,
+        "64x64": 14.972100918598576
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0,
+       "failed_buckets": []
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/gerode.md"
    }
   ],
@@ -4971,6 +5567,62 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_opening",
+    "speed": [
+     {
+      "id": "native-gopen",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: fullseye[native] no native bucket native; Python fallback: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.714x, worst 12.369x; parity=exact.",
+       "ja": "explicit: fullseye[native] no native bucket は native、Python fallback: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。median 1.714x, worst 12.369x。parity=exact。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 1.7142188177848254,
+       "worst": 12.369000367782274,
+       "by_bucket": {
+        "1024x1024": 0.9323499898222096,
+        "128x128": 5.328433761216067,
+        "2048x2048": 0.9277190875097825,
+        "256x256": 2.6597156748399695,
+        "4096x64": 1.9473113221666165,
+        "512x512": 1.3499852192009942,
+        "64x4096": 1.4811263134030344,
+        "64x64": 12.369000367782274
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0,
+       "failed_buckets": []
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/gopen.md"
    }
   ],
@@ -5103,6 +5755,63 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_tophat",
+    "speed": [
+     {
+      "id": "native-gray_tophat",
+      "classification": "default_auto",
+      "summary": {
+       "en": "default_auto: fullseye[native] 1024x1024, 2048x2048 native; Python fallback: 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.675x, worst 10.877x; parity=exact.",
+       "ja": "default_auto: fullseye[native] 1024x1024, 2048x2048 は native、Python fallback: 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64。median 1.675x, worst 10.877x。parity=exact。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [
+         "1024x1024",
+         "2048x2048"
+        ],
+        "python_buckets": [
+         "128x128",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 1.6749351114511057,
+       "worst": 10.876570093057126,
+       "by_bucket": {
+        "1024x1024": 0.8711036454312774,
+        "128x128": 5.178082279163315,
+        "2048x2048": 0.8445485046098772,
+        "256x256": 1.925682831864138,
+        "4096x64": 2.010092746042792,
+        "512x512": 1.4241873910380733,
+        "64x4096": 1.2824982505555806,
+        "64x64": 10.876570093057126
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0,
+       "failed_buckets": []
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/gray_tophat.md"
    }
   ],
@@ -5281,6 +5990,46 @@
     "in": "region × region",
     "out": "region",
     "halcon": "difference",
+    "speed": [
+     {
+      "id": "rle-difference",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['bool'], shape=2-D, fill=[0.01, 0.2, 0.7], channels=1, threads=1; median 0.229x, worst 0.371x; fair dense-to-RLE comparison was slower; see SPD9 fair check.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['bool']、shape=2-D、fill=[0.01, 0.2, 0.7]、channels=1、threads=1。median 0.229x, worst 0.371x。fair dense-to-RLE comparison was slower; see SPD9 fair check。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "median": 0.22875,
+       "worst": 0.3713,
+       "by_measurement": {
+        "256x256": 0.3713,
+        "1024x1024": 0.0862
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/nary/difference.md"
    }
   ],
@@ -5303,6 +6052,46 @@
     "in": "region × region",
     "out": "region",
     "halcon": "intersection",
+    "speed": [
+     {
+      "id": "rle-intersection",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['bool'], shape=2-D, fill=[0.01, 0.2, 0.7], channels=1, threads=1; median 0.237x, worst 0.355x; fair dense-to-RLE comparison was slower; see SPD9 fair check.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['bool']、shape=2-D、fill=[0.01, 0.2, 0.7]、channels=1、threads=1。median 0.237x, worst 0.355x。fair dense-to-RLE comparison was slower; see SPD9 fair check。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "median": 0.23725000000000002,
+       "worst": 0.3551,
+       "by_measurement": {
+        "256x256": 0.3551,
+        "1024x1024": 0.1194
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/nary/intersection.md"
    }
   ],
@@ -5402,6 +6191,46 @@
     "in": "region × region",
     "out": "region",
     "halcon": "union2",
+    "speed": [
+     {
+      "id": "rle-union2",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['bool'], shape=2-D, fill=[0.01, 0.2, 0.7], channels=1, threads=1; median 0.243x, worst 0.372x; fair dense-to-RLE comparison was slower; see SPD9 fair check.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['bool']、shape=2-D、fill=[0.01, 0.2, 0.7]、channels=1、threads=1。median 0.243x, worst 0.372x。fair dense-to-RLE comparison was slower; see SPD9 fair check。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "median": 0.24319999999999997,
+       "worst": 0.3722,
+       "by_measurement": {
+        "256x256": 0.3722,
+        "1024x1024": 0.1142
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/nary/union2.md"
    }
   ],
@@ -5594,6 +6423,95 @@
     "in": "image",
     "out": "image",
     "halcon": "median_image",
+    "speed": [
+     {
+      "id": "native-median",
+      "classification": "default_auto",
+      "summary": {
+       "en": "default_auto: fullseye[native] 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096 native; Python fallback: 64x64; median 0.099x, worst 1.297x; parity=exact.",
+       "ja": "default_auto: fullseye[native] 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096 は native、Python fallback: 64x64。median 0.099x, worst 1.297x。parity=exact。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096"
+        ],
+        "python_buckets": [
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 0.09891871504230249,
+       "worst": 1.2974220644119259,
+       "by_bucket": {
+        "1024x1024": 0.058013472458331716,
+        "128x128": 0.8739589131763842,
+        "2048x2048": 0.05315177978910573,
+        "256x256": 0.14767039995793999,
+        "4096x64": 0.10185594093189403,
+        "512x512": 0.06945244854668316,
+        "64x4096": 0.09598148915271094,
+        "64x64": 1.2974220644119259
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0,
+       "failed_buckets": []
+      }
+     },
+     {
+      "id": "opencv-median",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: fullseye[native] size=SPD4 sweep, dtype=['uint8', 'float64'], shape=2-D, fill=not recorded, channels=1, threads=1; median 50.355x, worst 50.355x; OpenCV output differed.",
+       "ja": "not_adopted: fullseye[native] size=SPD4 sweep、dtype=['uint8', 'float64']、shape=2-D、fill=not recorded、channels=1、threads=1。median 50.355x, worst 50.355x。OpenCV output differed。"
+      },
+      "conditions": {
+       "size": "SPD4 sweep",
+       "dtype": [
+        "uint8",
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 50.355,
+       "worst": 50.355,
+       "by_measurement": {
+        "S": 50.355
+       }
+      },
+      "parity": {
+       "kind": "not_equal",
+       "max_abs": null,
+       "different_cases": "0/76 exact"
+      }
+     }
+    ],
     "path": "docs/ops/2d/rank/median.md"
    }
   ],
@@ -5972,6 +6890,42 @@
     "in": "region",
     "out": "region",
     "halcon": "fill_up",
+    "speed": [
+     {
+      "id": "fusion-otsu-fill-up",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], shape=2-D, fill=not recorded, channels=1, threads=1; median 0.825x, worst 0.847x; parity=exact.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、shape=2-D、fill=not recorded、channels=1、threads=1。median 0.825x, worst 0.847x。parity=exact。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "median": 0.825,
+       "worst": 0.847,
+       "by_measurement": {
+        "256x256": 0.847,
+        "1024x1024": 0.803
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/region/fill_up.md"
    }
   ],
@@ -6136,6 +7090,46 @@
     "in": "region",
     "out": "feature",
     "halcon": "runlength_features",
+    "speed": [
+     {
+      "id": "rle-r2-runlength-features",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['bool'], shape=2-D, fill=[0.01, 0.2, 0.7], channels=1, threads=1; median 0.073x, worst 0.093x; parity=exact.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['bool']、shape=2-D、fill=[0.01, 0.2, 0.7]、channels=1、threads=1。median 0.073x, worst 0.093x。parity=exact。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "median": 0.073,
+       "worst": 0.093,
+       "by_measurement": {
+        "256x256": 0.053,
+        "1024x1024": 0.093
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/region/r2_runlength_features.md"
    }
   ],
@@ -6530,6 +7524,46 @@
     "in": "region",
     "out": "region",
     "halcon": "smallest_rectangle1",
+    "speed": [
+     {
+      "id": "rle-smallest-rectangle1",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['bool'], shape=2-D, fill=[0.01, 0.2, 0.7], channels=1, threads=1; median 0.258x, worst 0.364x; parity=exact.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['bool']、shape=2-D、fill=[0.01, 0.2, 0.7]、channels=1、threads=1。median 0.258x, worst 0.364x。parity=exact。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "median": 0.25795,
+       "worst": 0.3638,
+       "by_measurement": {
+        "256x256": 0.3638,
+        "1024x1024": 0.1521
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/region/smallest_rectangle1.md"
    }
   ],
@@ -7044,6 +8078,110 @@
     "in": "image",
     "out": "region",
     "halcon": "binary_threshold",
+    "speed": [
+     {
+      "id": "fusion-gaussian-otsu",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], shape=2-D, fill=not recorded, channels=1, threads=1; median 0.896x, worst 0.903x; parity=exact.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、shape=2-D、fill=not recorded、channels=1、threads=1。median 0.896x, worst 0.903x。parity=exact。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "median": 0.896,
+       "worst": 0.903,
+       "by_measurement": {
+        "256x256": 0.903,
+        "1024x1024": 0.889
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     },
+     {
+      "id": "fusion-otsu-count-obj",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], shape=2-D, fill=not recorded, channels=1, threads=1; median 0.742x, worst 0.766x; parity=exact.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、shape=2-D、fill=not recorded、channels=1、threads=1。median 0.742x, worst 0.766x。parity=exact。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "median": 0.742,
+       "worst": 0.766,
+       "by_measurement": {
+        "256x256": 0.766,
+        "1024x1024": 0.718
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     },
+     {
+      "id": "fusion-otsu-fill-up",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], shape=2-D, fill=not recorded, channels=1, threads=1; median 0.825x, worst 0.847x; parity=exact.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、shape=2-D、fill=not recorded、channels=1、threads=1。median 0.825x, worst 0.847x。parity=exact。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "median": 0.825,
+       "worst": 0.847,
+       "by_measurement": {
+        "256x256": 0.847,
+        "1024x1024": 0.803
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/segmentation/otsu.md"
    }
   ],
@@ -7444,6 +8582,95 @@
     "in": "image",
     "out": "image",
     "halcon": "bilateral_filter",
+    "speed": [
+     {
+      "id": "native-bilateral",
+      "classification": "default_auto",
+      "summary": {
+       "en": "default_auto: fullseye[native] 1024x1024, 2048x2048, 256x256, 4096x64, 512x512, 64x4096 native; Python fallback: 128x128, 64x64; median 0.079x, worst 2.563x; parity=exact.",
+       "ja": "default_auto: fullseye[native] 1024x1024, 2048x2048, 256x256, 4096x64, 512x512, 64x4096 は native、Python fallback: 128x128, 64x64。median 0.079x, worst 2.563x。parity=exact。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [
+         "1024x1024",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096"
+        ],
+        "python_buckets": [
+         "128x128",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 0.07869499620564752,
+       "worst": 2.5626802027401983,
+       "by_bucket": {
+        "1024x1024": 0.04735173045395907,
+        "128x128": 1.2474022183895357,
+        "2048x2048": 0.03701468930891056,
+        "256x256": 0.8141948716127917,
+        "4096x64": 0.06932691795151379,
+        "512x512": 0.08806307445978126,
+        "64x4096": 0.059929457679705984,
+        "64x64": 2.5626802027401983
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0,
+       "failed_buckets": []
+      }
+     },
+     {
+      "id": "opencv-bilateral",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: fullseye[native] size=SPD4 sweep, dtype=['uint8', 'float64'], shape=2-D, fill=not recorded, channels=1, threads=1; median 61.648x, worst 61.648x; OpenCV output differed.",
+       "ja": "not_adopted: fullseye[native] size=SPD4 sweep、dtype=['uint8', 'float64']、shape=2-D、fill=not recorded、channels=1、threads=1。median 61.648x, worst 61.648x。OpenCV output differed。"
+      },
+      "conditions": {
+       "size": "SPD4 sweep",
+       "dtype": [
+        "uint8",
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 61.648,
+       "worst": 61.648,
+       "by_measurement": {
+        "S": 61.648
+       }
+      },
+      "parity": {
+       "kind": "not_equal",
+       "max_abs": null,
+       "different_cases": "0/76 exact"
+      }
+     }
+    ],
     "path": "docs/ops/2d/smoothing/bilateral.md"
    }
   ],
@@ -7575,6 +8802,62 @@
     "in": "image",
     "out": "image",
     "halcon": "gauss_filter",
+    "speed": [
+     {
+      "id": "native-gauss_filter",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: fullseye[native] no native bucket native; Python fallback: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 4.759x, worst 14.097x; parity=exact.",
+       "ja": "explicit: fullseye[native] no native bucket は native、Python fallback: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。median 4.759x, worst 14.097x。parity=exact。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 4.759180478957372,
+       "worst": 14.096578330011694,
+       "by_bucket": {
+        "1024x1024": 1.0700661510881664,
+        "128x128": 11.26015299916636,
+        "2048x2048": 0.9852095013455776,
+        "256x256": 4.6733960622224,
+        "4096x64": 4.844964895692345,
+        "512x512": 3.420795760973911,
+        "64x4096": 4.876793411243945,
+        "64x64": 14.096578330011694
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0,
+       "failed_buckets": []
+      }
+     }
+    ],
     "path": "docs/ops/2d/smoothing/gauss_filter.md"
    }
   ],
@@ -7597,6 +8880,80 @@
     "in": "image",
     "out": "image",
     "halcon": "gauss_filter",
+    "speed": [
+     {
+      "id": "fusion-gaussian-otsu",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], shape=2-D, fill=not recorded, channels=1, threads=1; median 0.896x, worst 0.903x; parity=exact.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、shape=2-D、fill=not recorded、channels=1、threads=1。median 0.896x, worst 0.903x。parity=exact。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "median": 0.896,
+       "worst": 0.903,
+       "by_measurement": {
+        "256x256": 0.903,
+        "1024x1024": 0.889
+       }
+      },
+      "parity": {
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     },
+     {
+      "id": "fusion-gaussian-sobel-amp",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['uint8'], shape=2-D, fill=not recorded, channels=1, threads=1; median 3.811x, worst 4.545x; output is not exact.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['uint8']、shape=2-D、fill=not recorded、channels=1、threads=1。median 3.811x, worst 4.545x。output is not exact。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "median": 3.811,
+       "worst": 4.545,
+       "by_measurement": {
+        "256x256": 4.545,
+        "1024x1024": 3.077
+       }
+      },
+      "parity": {
+       "kind": "not_equal",
+       "max_abs": null,
+       "different_elements": [
+        65192,
+        1045499
+       ]
+      }
+     }
+    ],
     "path": "docs/ops/2d/smoothing/gaussian.md"
    }
   ],
@@ -7640,6 +8997,63 @@
     "in": "image",
     "out": "image",
     "halcon": "mean_image",
+    "speed": [
+     {
+      "id": "native-mean_box",
+      "classification": "default_auto",
+      "summary": {
+       "en": "default_auto: fullseye[native] 2048x2048 native; Python fallback: 1024x1024, 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 6.174x, worst 20.115x; parity=exact.",
+       "ja": "default_auto: fullseye[native] 2048x2048 は native、Python fallback: 1024x1024, 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64。median 6.174x, worst 20.115x。parity=exact。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [
+         "2048x2048"
+        ],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 6.174421021737034,
+       "worst": 20.114713505258855,
+       "by_bucket": {
+        "1024x1024": 1.296324220560823,
+        "128x128": 15.727716589436069,
+        "2048x2048": 0.8272176902331472,
+        "256x256": 6.180741242054393,
+        "4096x64": 4.308931666611183,
+        "512x512": 7.277941215575442,
+        "64x4096": 6.168100801419676,
+        "64x64": 20.114713505258855
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0,
+       "failed_buckets": []
+      }
+     }
+    ],
     "path": "docs/ops/2d/smoothing/mean_box.md"
    }
   ],
@@ -7778,6 +9192,63 @@
     "in": "image",
     "out": "image",
     "halcon": "emphasize",
+    "speed": [
+     {
+      "id": "native-unsharp",
+      "classification": "default_auto",
+      "summary": {
+       "en": "default_auto: fullseye[native] 2048x2048 native; Python fallback: 1024x1024, 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 2.493x, worst 16.756x; parity=exact.",
+       "ja": "default_auto: fullseye[native] 2048x2048 は native、Python fallback: 1024x1024, 128x128, 256x256, 4096x64, 512x512, 64x4096, 64x64。median 2.493x, worst 16.756x。parity=exact。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [
+         "2048x2048"
+        ],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 2.4934846195386773,
+       "worst": 16.755951717490934,
+       "by_bucket": {
+        "1024x1024": 0.9069565332360187,
+        "128x128": 11.148289025155245,
+        "2048x2048": 0.7428676172806589,
+        "256x256": 5.363875966667973,
+        "4096x64": 2.432067742146708,
+        "512x512": 2.2366632797895347,
+        "64x4096": 2.5549014969306465,
+        "64x64": 16.755951717490934
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0,
+       "failed_buckets": []
+      }
+     }
+    ],
     "path": "docs/ops/2d/smoothing/unsharp.md"
    }
   ],
@@ -26515,6 +27986,72 @@
     "category": "featmatch",
     "in": "table × table",
     "out": "table",
+    "speed": [
+     {
+      "id": "native-features_match",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: fullseye[native] no native bucket native; Python fallback: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 0.922x, worst 1.659x; parity=failed.",
+       "ja": "not_adopted: fullseye[native] no native bucket は native、Python fallback: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。median 0.922x, worst 1.659x。parity=failed。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64",
+        "synthetic scene dtype as measured"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 0.9220766246681555,
+       "worst": 1.6593917279536994,
+       "by_bucket": {
+        "1024x1024": 0.9185523914334351,
+        "128x128": 0.6445785830731312,
+        "2048x2048": 0.9256008579028758,
+        "256x256": 0.6236228538101946,
+        "4096x64": 1.2888766903393003,
+        "512x512": 0.9049958803987562,
+        "64x4096": 1.6593917279536994,
+        "64x64": 1.5260673443506239
+       }
+      },
+      "parity": {
+       "ok": false,
+       "kind": "failed",
+       "max_abs": 0.0,
+       "failed_buckets": [
+        "1024x1024",
+        "128x128",
+        "2048x2048",
+        "256x256",
+        "4096x64",
+        "512x512",
+        "64x4096",
+        "64x64"
+       ]
+      }
+     }
+    ],
     "path": "docs/ops/matchreg/featmatch/features_match.md"
    }
   ],
@@ -26525,6 +28062,64 @@
     "category": "featmatch",
     "in": "image2d",
     "out": "table",
+    "speed": [
+     {
+      "id": "native-features_orb",
+      "classification": "default_auto",
+      "summary": {
+       "en": "default_auto: fullseye[native] 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096 native; Python fallback: 64x64; median 0.508x, worst 3.883x; parity=signed tolerance.",
+       "ja": "default_auto: fullseye[native] 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096 は native、Python fallback: 64x64。median 0.508x, worst 3.883x。parity=signed tolerance。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096"
+        ],
+        "python_buckets": [
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64",
+        "synthetic scene dtype as measured"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 0.5081319604741692,
+       "worst": 3.8826390165079694,
+       "by_bucket": {
+        "1024x1024": 0.2385476382479541,
+        "128x128": 0.8465922236387309,
+        "2048x2048": 0.17014848287248427,
+        "256x256": 0.8526369165254984,
+        "4096x64": 0.5181349200559973,
+        "512x512": 0.4931927285655667,
+        "64x4096": 0.498129000892341,
+        "64x64": 3.8826390165079694
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "signed tolerance",
+       "max_abs": 419.0,
+       "failed_buckets": []
+      }
+     }
+    ],
     "path": "docs/ops/matchreg/featmatch/features_orb.md"
    }
   ],
@@ -26535,6 +28130,63 @@
     "category": "featmatch",
     "in": "image2d",
     "out": "table",
+    "speed": [
+     {
+      "id": "native-features_sift",
+      "classification": "default_auto",
+      "summary": {
+       "en": "default_auto: fullseye[native] 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64 native; Python fallback: none; median 0.254x, worst 0.695x; parity=signed tolerance.",
+       "ja": "default_auto: fullseye[native] 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64 は native、Python fallback: none。median 0.254x, worst 0.695x。parity=signed tolerance。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ],
+        "python_buckets": []
+       },
+       "dtype": [
+        "float64",
+        "synthetic scene dtype as measured"
+       ],
+       "shape": "2-D",
+       "fill": "random float64 image; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "numerical": 1,
+        "rayon": "default"
+       },
+       "native_package": "fullseye[native]"
+      },
+      "ratios": {
+       "median": 0.2539474531898243,
+       "worst": 0.6952458903691402,
+       "by_bucket": {
+        "1024x1024": 0.1783902982976151,
+        "128x128": 0.5254308082620744,
+        "2048x2048": 0.1442919967275781,
+        "256x256": 0.429786791398564,
+        "4096x64": 0.24144019745374876,
+        "512x512": 0.2664547089258999,
+        "64x4096": 0.233277237270231,
+        "64x64": 0.6952458903691402
+       }
+      },
+      "parity": {
+       "ok": true,
+       "kind": "signed tolerance",
+       "max_abs": 486.0,
+       "failed_buckets": []
+      }
+     }
+    ],
     "path": "docs/ops/matchreg/featmatch/features_sift.md"
    }
   ],
