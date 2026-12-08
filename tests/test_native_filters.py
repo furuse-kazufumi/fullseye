@@ -77,3 +77,14 @@ def test_python_fallback_is_explicitly_recorded(image, monkeypatch):
     assert row["op"] == "median"
     assert row["route"] == "python"
     assert "explicit Python" in row["reason"]
+
+
+def test_auto_does_not_select_routes_that_failed_the_speed_gate(image, monkeypatch):
+    """Auto mode keeps measured-slower kernels on the Python reference path."""
+    native_filters.clear_native_routes()
+    monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
+    fullseye.apply(image, "median", 0.5, 0.5)
+    row = native_filters.native_routes()[-1]
+    assert row["op"] == "median"
+    assert row["route"] == "python"
+    assert "slower than Python" in row["reason"]

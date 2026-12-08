@@ -25,6 +25,12 @@ _SUPPORTED = (
     "mean_box", "gauss_filter", "bilateral", "unsharp",
 )
 
+# SPD7's first bake-off measured every current native route against Python at
+# both required sizes. No operator was below the 0.9 median-ratio gate at
+# both 256² and 1024², so auto must not select a native filter yet. Explicit
+# native remains available for kernel development and diagnostics.
+_AUTO_NATIVE_OPS: frozenset[str] = frozenset()
+
 
 def _record(op: str, route: str, reason: str) -> None:
     _NATIVE_ROUTES.append({"op": op, "route": route, "reason": str(reason)})
@@ -37,7 +43,8 @@ def native_route_status() -> dict[str, object]:
         "available": _native is not None,
         "import_error": _NATIVE_IMPORT_ERROR,
         "operators": list(_SUPPORTED),
-        "default": "native when available; Python otherwise",
+        "default": "Python unless the operator passes the measured speed gate",
+        "auto_native_operators": sorted(_AUTO_NATIVE_OPS),
     }
 
 
@@ -81,6 +88,14 @@ def try_apply(op: str, image, a: float, b: float):
         raise ValueError("FULLSEYE_FILTERS_BACKEND must be 'auto', 'python', or 'native'")
     if mode == "python":
         _record(op, "python", "explicit Python backend")
+        return False, None
+    if mode == "auto" and op not in _AUTO_NATIVE_OPS:
+        _record(
+            op,
+            "python",
+            "native is slower than Python at one or both required sizes; "
+            "auto keeps Python until the speed gate is remeasured",
+        )
         return False, None
     if _native is None:
         reason = "native unavailable: %s" % _NATIVE_IMPORT_ERROR
