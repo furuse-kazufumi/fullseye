@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
-from scipy import signal
+from lazy_optional import lazy_module
+
+signal = lazy_module("scipy.signal")
 
 from fslib import FsValueError
 

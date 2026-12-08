@@ -29,6 +29,7 @@ import os
 import pathlib
 import re
 import sys
+import threading
 import time
 import warnings
 from typing import Any
@@ -2095,6 +2096,86 @@ _TEMPLATE_REQUIRED_OPS = TEMPLATE_REQUIRED_OPS
 _UNUSED_KNOB_CAUTION = "{knob} is unused by {op} (the result does not change)."
 
 
+# The generated graph is static between registry/catalog changes, but its
+# normalization used to be repeated for every validation request.  Keep one
+# complete replacement object so concurrent readers never see a half-built
+# dictionary. / 生成グラフは登録簿・カタログが変わるまで静的なので、検証ごとの
+# 正規化を繰り返さず、完成品を丸ごと差し替えて並行読み取りを安全にする。
+_NORMALIZED_GRAPH_LOCK = threading.Lock()
+_NORMALIZED_GRAPH_KEY = None
+_NORMALIZED_GRAPH_EDGES = None
+
+
+def _registry_graph_fingerprint() -> tuple:
+    """Return the live registry identity relevant to MCP graph validation.
+
+    The registry has no public generation counter.  Include its size, declared
+    edge fields, and callable identity so appending, editing, or replacing an
+    operator cannot leave a stale normalized graph behind.
+    / 登録簿には公開版番号がないため、件数・宣言・実体の識別子を鍵にする。
+    """
+    import ops as runtime_ops
+
+    rows = getattr(runtime_ops, "REGISTRY", ())
+    return (len(rows), tuple(
+        (op.name, op.in_sort, op.out_sort, getattr(op, "halcon", None),
+         getattr(op, "category", None), id(getattr(op, "fn", None)))
+        for op in rows
+    ))
+
+
+def _catalog_graph_fingerprint(cat: Catalog) -> tuple:
+    """Return catalog data that can affect unknown-op and sort validation."""
+    entries = getattr(cat, "entries", {})
+    return (
+        tuple(sorted(
+            (name, tuple(sorted(getattr(entry, "sources", ()))),
+             getattr(entry, "in_sort", None), getattr(entry, "out_sort", None),
+             getattr(entry, "category", None), getattr(entry, "tier", None),
+             getattr(entry, "halcon", None), getattr(entry, "dim", None))
+            for name, entry in entries.items()
+        )),
+        tuple(getattr(cat, "sorts", ())),
+        getattr(cat, "index_source", None), getattr(cat, "notes_source", None),
+    )
+
+
+def _normalized_graph_edges(cat: Catalog) -> dict[str, dict]:
+    """Return the normalized static graph, rebuilding only after a fingerprint change.
+
+    Building occurs under the lock and the completed dictionary is published in
+    one assignment.  The returned edge records are not mutated by validation.
+    """
+    global _NORMALIZED_GRAPH_KEY, _NORMALIZED_GRAPH_EDGES
+    key = (_registry_graph_fingerprint(), _catalog_graph_fingerprint(cat))
+    cached = _NORMALIZED_GRAPH_EDGES
+    if cached is not None and key == _NORMALIZED_GRAPH_KEY:
+        return cached
+    with _NORMALIZED_GRAPH_LOCK:
+        if key == _NORMALIZED_GRAPH_KEY and _NORMALIZED_GRAPH_EDGES is not None:
+            return _NORMALIZED_GRAPH_EDGES
+        from fullseye.opsearch import _graph
+        graph = _graph()
+        aliases = dict(graph.get("sort_aliases", {}))
+
+        def normal(value):
+            if value is None:
+                return None
+            return aliases.get(value.lower(), aliases.get(value, value))
+
+        rebuilt = {
+            edge["op"]: {
+                **edge,
+                "inputs": [normal(value) for value in edge.get("inputs", ())],
+                "output": normal(edge.get("output")),
+            }
+            for edge in graph["edges"]
+        }
+        _NORMALIZED_GRAPH_KEY = key
+        _NORMALIZED_GRAPH_EDGES = rebuilt
+        return rebuilt
+
+
 def _caution_line(caution: str) -> str:
     return _schema_message("Caution: {caution}", caution=caution)
 
@@ -2172,7 +2253,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
     if available_tools is None:
         available_tools = _profile_tool_names(os.environ.get("FULLSEYE_MCP_PROFILE", "full"))
     errors, normalized = [], []
-    from fullseye.opsearch import _graph, known_sorts, normalize_sort
+    from fullseye.opsearch import known_sorts, normalize_sort
     try:
         start_sort = _check_vocab(start_sort, "start_sort")
     except ArgError as exc:
@@ -2192,11 +2273,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
         errors.append({"layer": "pipeline", "stage": 0, "reason": "too_many_stages",
                        "value": len(stages), "limit": max_stages, "candidates": [],
                        "detail": pipeline_stage_limit_message(len(stages), max_stages)})
-    graph_edges = {
-        e["op"]: {**e, "inputs": [normalize_sort(x) for x in e.get("inputs", ())],
-                  "output": normalize_sort(e.get("output"))}
-        for e in _graph()["edges"]
-    }
+    graph_edges = _normalized_graph_edges(cat)
     physical_catalog = physical_parameter_catalog()
     provided_values = dict(binding_values or {})
     binding_sorts = {}; binding_values = {}

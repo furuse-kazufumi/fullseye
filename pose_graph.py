@@ -13,8 +13,10 @@ GT 検証 = ループ状の合成姿勢 + オドメトリ/ループ閉じ制約 
 用途: LiDAR/visual SLAM の姿勢グラフ、マルチセンサ較正、軌跡最適化(Physical AI の空間認識 back-end)。
 """
 import numpy as np
-from scipy.optimize import least_squares
-from scipy.spatial.transform import Rotation
+from lazy_optional import lazy_attribute
+
+least_squares = lazy_attribute("scipy.optimize", "least_squares")
+Rotation = lazy_attribute("scipy.spatial.transform", "Rotation")
 
 
 def rvec_to_R(rvec):

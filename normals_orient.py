@@ -30,7 +30,9 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_int_param
-from scipy.spatial import cKDTree
+from lazy_optional import lazy_attribute
+
+cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import minimum_spanning_tree, connected_components
 

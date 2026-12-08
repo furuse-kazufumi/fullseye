@@ -43,7 +43,9 @@ Reference (public):
 from __future__ import annotations
 
 import numpy as np
-from scipy.spatial import cKDTree
+from lazy_optional import lazy_attribute
+
+cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
 
 import render3d
 

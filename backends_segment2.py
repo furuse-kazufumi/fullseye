@@ -31,25 +31,20 @@ import warnings
 
 import numpy as np
 from scipy import ndimage
+from lazy_optional import lazy_attribute, module_available
 
 import scipy.linalg as _sla      # scipy は必須依存 —— skimage と同じ try に入れていたせいで、skimage が無いだけで
 #                                  ``sg_normalized_cut_2``(skimage を使わない)まで全零に落ちていた(2026-10-25)
 
 try:  # optional: scikit-image. 無ければ、それを使う 3 op は MissingDependencyError で止まる(全零は返さない)
-    from skimage.filters import sobel as _sobel
-    from skimage.morphology import h_minima as _h_minima
-    from skimage.segmentation import (
-        felzenszwalb as _felzenszwalb,
-    )
-    from skimage.segmentation import (
-        find_boundaries as _find_boundaries,
-    )
-    from skimage.segmentation import (
-        slic as _slic,
-    )
-    from skimage.segmentation import (
-        watershed as _watershed,
-    )
+    if not module_available("skimage"):
+        raise ImportError("skimage is not installed")
+    _sobel = lazy_attribute("skimage.filters", "sobel")
+    _h_minima = lazy_attribute("skimage.morphology", "h_minima")
+    _felzenszwalb = lazy_attribute("skimage.segmentation", "felzenszwalb")
+    _find_boundaries = lazy_attribute("skimage.segmentation", "find_boundaries")
+    _slic = lazy_attribute("skimage.segmentation", "slic")
+    _watershed = lazy_attribute("skimage.segmentation", "watershed")
     _HAVE_SKI = True
 except Exception:  # pragma: no cover - deps present in this project
     _HAVE_SKI = False

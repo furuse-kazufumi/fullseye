@@ -96,7 +96,9 @@ import warnings
 import numpy as np
 from scipy import sparse
 from scipy import ndimage
-from scipy.optimize import least_squares
+from lazy_optional import lazy_attribute
+
+least_squares = lazy_attribute("scipy.optimize", "least_squares")
 from scipy.special import erf
 
 import arrayguard as _arrayguard

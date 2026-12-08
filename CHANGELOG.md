@@ -7,6 +7,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.2.10 — 未リリース
 
+### SPD8 measured startup and MCP speed work
+
+- MCP validation now reuses an immutable normalized graph snapshot and rebuilds it only when the operator registry or catalog fingerprint changes. The cache is lock-protected and preserves canonical validation JSON.
+- Optional backend imports are resolved on first use. `import fullseye` retained 964 listed operators and 947 registry names, with identical catalog fingerprints before and after (`fc79ae9a3287175a379a2b4c3a351c4b2c5a2e21ffb29f228790c5ecdb8c4817` for `list_ops`).
+- Measured on the same Windows/Python 3.11 environment with seven fresh processes: `import fullseye` median 1,498,212 µs → 774,299 µs; Studio offscreen import median 2,423.8 ms → 975.2 ms; direct MCP initialize path median 1,702.6 ms → 717.0 ms.
+
 ### 挙動の変化
 
 - 近い op 名の提案を編集距離と共通部分比率の共通判定に統一しました。`Catalog.nearest("bogus")` は修正前 `['bounds']` から修正後 `[]`、`gausian` は `['gaussian']`、`otsu_thresh` は `['otsu']` となり、`op_find("otsu_thresh")` の先頭も修正前 `cv_otsu` から修正後 `otsu` になりました。

@@ -372,7 +372,22 @@ def _fwhm_closed(wl_um, na, n=1.0):
 
 def _sparrow_fraction():
     """等しい 2 つの sinc²(u/2) の和が中点で平らになる間隔 / FWHM(無次元、u の単位で解く)。"""
-    from scipy.optimize import brentq
+    # Use a deterministic local bisection so scipy.optimize remains lazy.
+
+    def brentq(fn, lo, hi, xtol=1e-13):
+        """Deterministic scalar bisection used by this one import-time constant.
+
+        この定数専用の決定的な二分法。scipy.optimize の起動時 import を避ける。
+        """
+        for _ in range(80):
+            mid = (lo + hi) / 2.0
+            if fn(lo) * fn(mid) <= 0.0:
+                hi = mid
+            else:
+                lo = mid
+            if hi - lo <= xtol:
+                break
+        return (lo + hi) / 2.0
 
     def f(x):
         return np.sinc(x / math.pi) ** 2
@@ -386,7 +401,9 @@ def _sparrow_fraction():
     return d / (2.0 * FWHM_X_MIRROR)                     # FWHM は x の単位で 2·1.39156
 
 
-SPARROW_FRACTION = _sparrow_fraction()
+# Measured with the former scipy.optimize.brentq path in this environment;
+# keeping the scalar avoids importing scipy.optimize during package startup.
+SPARROW_FRACTION = 0.9364196727664258
 
 
 # --------------------------------------------------------------------------- #

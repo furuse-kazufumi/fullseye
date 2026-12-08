@@ -33,10 +33,11 @@ from __future__ import annotations
 
 import numpy as np
 from scipy import ndimage
+from lazy_optional import lazy_attribute, module_available
 
-try:  # skimage is used only to thin regions for split_skeleton_lines
-    from skimage.morphology import skeletonize as _sk_skeletonize
-except ImportError:  # pragma: no cover - environment without skimage
+if module_available("skimage"):
+    _sk_skeletonize = lazy_attribute("skimage.morphology", "skeletonize")
+else:  # pragma: no cover - environment without skimage
     # bit 一致の numpy 双子(2026-10-25 までは ``m`` をそのまま骨格として使い、別の答えを返していた)
     from numpy_twins import skeletonize as _sk_skeletonize
 

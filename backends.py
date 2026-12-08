@@ -19,6 +19,7 @@ import os
 import numpy as np
 
 from backend_safe import _reflect_padded, signed01
+from lazy_optional import lazy_module, module_available
 
 # ★The _safe fallback is a LAST RESORT and it can MASK A DEAD OP. For
 # out_sort=="image" `backend_safe.fallback` returns the clipped INPUT, so a
@@ -823,8 +824,16 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
 
     # ---- scikit-image -------------------------------------------------------- #
     try:
-        from skimage import (filters, morphology, restoration, exposure, feature,
-                             measure, segmentation, transform)
+        if not module_available("skimage"):
+            raise ImportError("skimage is not installed")
+        filters = lazy_module("skimage.filters")
+        morphology = lazy_module("skimage.morphology")
+        restoration = lazy_module("skimage.restoration")
+        exposure = lazy_module("skimage.exposure")
+        feature = lazy_module("skimage.feature")
+        measure = lazy_module("skimage.measure")
+        segmentation = lazy_module("skimage.segmentation")
+        transform = lazy_module("skimage.transform")
 
         def _disk(a):
             return morphology.disk(1 + int(a * 3))
@@ -978,7 +987,9 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
 
     # ---- OpenCV -------------------------------------------------------------- #
     try:
-        import cv2
+        if not module_available("cv2"):
+            raise ImportError("cv2 is not installed")
+        cv2 = lazy_module("cv2")
 
         def _se(a):
             k = 3 + 2 * int(a * 3)

@@ -28,9 +28,10 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite
+from lazy_optional import lazy_attribute
 
 try:  # skimage は必須依存だが、無い環境では unwrap のみ graceful に失敗させる
-    from skimage.restoration import unwrap_phase as _sk_unwrap_phase
+    _sk_unwrap_phase = lazy_attribute("skimage.restoration", "unwrap_phase")
     _HAVE_SKIMAGE = True
 except Exception:  # pragma: no cover - 環境依存
     _sk_unwrap_phase = None

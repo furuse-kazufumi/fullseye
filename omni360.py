@@ -9,8 +9,10 @@ from __future__ import annotations
 import math
 import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
-from scipy.optimize import least_squares
-from scipy.spatial.transform import Rotation
+from lazy_optional import lazy_attribute
+
+least_squares = lazy_attribute("scipy.optimize", "least_squares")
+Rotation = lazy_attribute("scipy.spatial.transform", "Rotation")
 
 import arrayguard as _arrayguard
 from backend_safe import require_int_param, require_positive_finite
