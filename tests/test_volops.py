@@ -804,3 +804,10 @@ def test_vol_orientation_coherence_handles_short_axes(shape):
     assert out.shape == shape
     assert np.isfinite(out).all()
     assert np.all(out == 0.0)
+
+
+@pytest.mark.parametrize("shape", [(0, 3, 3), (3, 0, 3), (3, 3, 0)])
+def test_vol_orientation_coherence_rejects_empty_volume(shape):
+    # 2026-12-08: 空の体積は黙って空を返さず断る(長さ 1 の軸は上の試験どおり受け付ける)。
+    with pytest.raises(ValueError, match="empty volume"):
+        volops.vol_orientation_coherence(np.ones(shape, dtype=np.float64))

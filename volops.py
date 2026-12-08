@@ -1541,6 +1541,10 @@ def vol_orientation_coherence(vol, sigma=1.0, rho=3.0):
         raise ValueError("vol_orientation_coherence expects a (D, H, W) volume, "
                          "got shape %r" % (raw.shape,))
     x = _require_volume(vol, op="vol_orientation_coherence")
+    if x.size == 0:
+        # 空の体積は測れない。黙って空を返さず断る(長さ 1 の軸は 1.2.8 から受け付ける)。
+        raise ValueError("vol_orientation_coherence: empty volume of shape %r has nothing "
+                         "to measure" % (x.shape,))
     _check_voxels(x, MAX_VOXELS, "vol_orientation_coherence", "MAX_VOXELS")
     sigma = require_positive_finite(sigma, "sigma", "vol_orientation_coherence")
     rho = require_positive_finite(rho, "rho", "vol_orientation_coherence")
