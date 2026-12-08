@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
+import native_gate
+
 try:  # Optional wheel; importing Fullseye must not require Rust.
     import fullseye_native as _native
     _NATIVE_IMPORT_ERROR = None
@@ -26,14 +28,6 @@ _SUPPORTED = (
     "median", "gdilate", "gerode", "gopen", "gclose", "bothat", "tophat", "gray_tophat",
     "mean_box", "gauss_filter", "bilateral", "unsharp",
 )
-
-# SPD6d re-applied the common speed gate with a fresh seven-round default-rayon
-# run at 256² and 1024².  Only these measured winners pass both ratios: median,
-# ``gdilate`` is deliberately out because its measured winner reverses by
-# shape.  ``gclose`` remains out (the repeat was 0.9536 at 1024²), and the
-# other kernels fail at least one required size.  Explicit ``native`` remains
-# available for kernel development and diagnostics.
-_AUTO_NATIVE_OPS: frozenset[str] = frozenset({"median", "bilateral"})
 
 _CONTRACT_VERSION = "1"
 
@@ -83,7 +77,8 @@ def native_route_status() -> dict[str, object]:
         "compatibility": _native_compatibility()[1],
         "operators": list(_SUPPORTED),
         "default": "Python unless the operator passes the measured speed gate",
-        "auto_native_operators": sorted(_AUTO_NATIVE_OPS),
+        "auto_native_operators": native_gate.ledger_native_operators(),
+        "auto_gate_ledger": str(native_gate.LEDGER_PATH),
     }
 
 
@@ -128,14 +123,11 @@ def try_apply(op: str, image, a: float, b: float):
     if mode == "python":
         _record(op, "python", "explicit Python backend")
         return False, None
-    if mode == "auto" and op not in _AUTO_NATIVE_OPS:
-        _record(
-            op,
-            "python",
-            "native is slower than Python at one or both required sizes; "
-            "auto keeps Python until the speed gate is remeasured",
-        )
-        return False, None
+    if mode == "auto":
+        allowed, gate_reason = native_gate.native_allowed(op, np.asarray(image).shape)
+        if not allowed:
+            _record(op, "python", gate_reason)
+            return False, None
     compatible, compatibility_reason = _native_compatibility()
     if not compatible:
         reason = compatibility_reason
@@ -177,7 +169,10 @@ def try_apply(op: str, image, a: float, b: float):
         if mode == "native":
             raise RuntimeError("native filter backend failed for %s: %s" % (op, error)) from error
         return False, None
-    _record(op, "native", "exact-contract Rust filter")
+    route_reason = "exact-contract Rust filter"
+    if mode == "auto":
+        route_reason += "; " + gate_reason
+    _record(op, "native", route_reason)
     return True, np.asarray(result, dtype=np.float64)
 
 

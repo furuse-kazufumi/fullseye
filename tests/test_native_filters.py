@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 import fullseye
+import native_gate
 import native_filters
 
 
@@ -80,36 +81,48 @@ def test_python_fallback_is_explicitly_recorded(image, monkeypatch):
 
 
 def test_auto_does_not_select_routes_that_failed_the_speed_gate(image, monkeypatch):
-    """Auto mode keeps measured-slower kernels on the Python reference path."""
+    """Auto mode follows the ledger for a measured-slower kernel."""
     native_filters.clear_native_routes()
     monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
     fullseye.apply(image, "mean_box", 0.5, 0.5)
     row = native_filters.native_routes()[-1]
     assert row["op"] == "mean_box"
     assert row["route"] == "python"
-    assert "slower than Python" in row["reason"]
+    assert "ledger mean_box/64x64" in row["reason"]
 
 
-def test_auto_keeps_gdilate_python_until_shape_gate_exists(image, monkeypatch):
-    """The shape-sensitive gdilate result is never promoted by a scalar gate."""
+def test_auto_keeps_gdilate_python_when_the_ledger_rejects_it(image, monkeypatch):
+    """The shape-sensitive gdilate result follows its measured bucket row."""
     native_filters.clear_native_routes()
     monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
     fullseye.apply(image, "gdilate", 0.5, 0.5)
     row = native_filters.native_routes()[-1]
     assert row["op"] == "gdilate"
     assert row["route"] == "python"
-    assert "slower than Python" in row["reason"]
+    assert "ledger gdilate/64x64" in row["reason"]
 
 
-def test_auto_selects_only_a_measured_winner(image, monkeypatch):
-    """A kernel that passed both size gates is selected by auto mode."""
+def test_auto_route_matches_the_measured_bucket(image, monkeypatch):
+    """The selected route and the ledger decision are the same."""
     pytest.importorskip("fullseye_native")
     native_filters.clear_native_routes()
     monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
     fullseye.apply(image, "median", 0.5, 0.5)
     row = native_filters.native_routes()[-1]
     assert row["op"] == "median"
-    assert row["route"] == "native"
+    allowed, _ = native_gate.native_allowed("median", image.shape)
+    assert row["route"] == ("native" if allowed else "python")
+
+
+def test_auto_is_fail_closed_when_the_ledger_is_missing(image, monkeypatch, tmp_path):
+    """A missing ledger records Python instead of selecting an unknown native path."""
+    native_filters.clear_native_routes()
+    monkeypatch.setattr(native_gate, "LEDGER_PATH", tmp_path / "missing.json")
+    monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
+    fullseye.apply(image, "median", 0.5, 0.5)
+    row = native_filters.native_routes()[-1]
+    assert row["route"] == "python"
+    assert "ledger unavailable" in row["reason"]
 
 
 def test_native_numeric_boundaries_fail_closed(image):

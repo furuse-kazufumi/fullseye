@@ -39,17 +39,19 @@ Python 版と合わせる。
 
 ネイティブ拡張の読み込みは lazy にする。拡張が無い、読み込みに失敗する、または
 版が本体と一致しない場合は、既存の numpy/scipy Python 経路を使う。ただし黙って
-隠さず、`native_route_status()` と `native_routes()` に理由を残す。現在の実装では
-SIFT/ORB は共通の一致・速度門を通った場合に `auto` で native を選ぶ。照合は同じ
-descriptor を使った index/距離/ratio 門が通ったため、native を既定にしている。
+隠さず、`native_route_status()` と `native_routes()` に理由を残す。`auto` の速度判定の
+正本は `rust/fullseye_native/auto_gate.json` であり、`native_gate.bucket_for_shape` が
+画素数と縦横比から区分を一つに決める。台帳が無い、読めない、区分または operator の
+行が無い場合は、全 operator を Python に戻す。SIFT/ORB と照合も同じ台帳を使い、
+一致門が通った行だけを `< 0.9` の中央値比で native にする。
 拡張の package version または contract version が一致しない場合は、どの operator
 でも `version_mismatch` を ledger に残して Python に戻す。
 
 | 状態 | `route` | 動作 |
 |---|---|---|
 | 拡張なし | `python` | 既存実装を実行し、optional backend 不在を記録 |
-| 拡張あり・SIFT/ORB gate 済み | `native` | Rust の SIFT/ORB を実行 |
-| 拡張あり・SIFT/ORB gate 未認証 | `python` | 理由を記録し、`*_fast` だけで native を実行 |
+| 拡張あり・台帳の区分 gate 済み | `native` | Rust の該当 operator を実行 |
+| 拡張あり・台帳なし/区分 gate 未認証 | `python` | 理由を記録し、`*_fast` だけで native を実行 |
 | 拡張あり・version mismatch | `python` | `version_mismatch` を記録し、明示 native は例外 |
 | 拡張あり・照合 gate 済み | `native` | Rust の L2/Hamming を実行 |
 | 明示的な native 要求の失敗 | `error` | fail-closed で例外を返す |
@@ -74,10 +76,11 @@ native を既定経路に入れる条件は、空の結果だけでない入力�
 出た。FM1 の20行 gateでは SIFTの点数合計が2,701対2,615、ORBが8,648対34,002、
 descriptor最大差がそれぞれ0.41179962と255だったため、これらは既定に昇格しない。
 一方、同一 descriptor を入力した照合は全40行で index 組が一致し、L2距離差の最大
-3.9424767e-08、ratio差の最大2.1342371e-06だった。
+3.9424767e-08、ratio差の最大2.1342371e-06だった。SPD6f の実測で matcher の
+追加ケースに一致しない行がある間は、照合の `auto` を Python に固定する。
 
 実装済みの `features_sift_fast` / `features_orb_fast` は明示的な native 操作である。
-SIFT/ORB は一致・速度 gate を通った場合に `auto` の native 経路に入る。
+SIFT/ORB は `auto_gate.json` の該当区分で一致・速度 gate を通った場合に native 経路に入る。
 `FULLSEYE_FEATURES_BACKEND=auto|python|native` で経路を選べ、未承認または version
 mismatch の SIFT/ORB を `native` に指定した場合は理由付き例外にする。
 
@@ -133,18 +136,19 @@ contrast、境界に近い点、descriptor の bit flip を含める。1 thread 
 
 ## 測定計画
 
-`COMMON_speed.md` の方法に従い、Python 厳密版、native の 1 thread、native の
-既定 thread、OpenCV があれば OpenCV を同じプロセスで交互に測る。warm-up 後の
+`COMMON_speed.md` の方法に従い、Python 厳密版と native の既定 thread を同じプロセスで
+交互に測る。warm-up 後の
 複数回の中央値・最小値・四分位幅を残し、画像サイズは共通規則の二つを使う。
 測定中は OMP/MKL/NUMBA/OPENBLAS の thread 数を一つに固定し、native の既定 thread
 だけを別の測定として明示する。結果が空の経路や点数の違う経路を速度比較の分母に
 しない。
 
-実測は OMP/MKL/NUMBA/OPENBLAS を1に固定し、同じプロセスで Python と native を
-交互に7回測った。SIFTの native/Python 中央値比は256²で0.2473、1024²で0.1619、
-ORBはそれぞれ0.8276、0.1375だった。OpenCVの同じ uint8 入力も比較したが、点数と
-descriptorが違うため速度の勝敗だけを主張しない。raw JSONL は benchmark の
-`--output` で指定した場所に保存する。
+SPD6f では `rust/fullseye_native/bench_auto_gate.py` が全11 filter、SIFT、ORB、
+照合を 64²・128²・256²・512²・1024²・2048²・64×4096・4096×64 で同一 process、
+warm-up 後7回 alternating 測定した。OMP/MKL/NUMBA/OPENBLAS は1に固定し、機械情報と
+中央値・四分位を `rust/fullseye_native/auto_gate.json` に保存した。4096² は時間の
+許す operator だけとする brief の条件に従い、この run では測定していない。判定は
+各区分で native/Python の中央値比 `< 0.9` かつ parity が真の時だけ native である。
 
 ## 次に移す核
 

@@ -79,6 +79,7 @@ import numpy as np
 from scipy import ndimage
 
 import features as _features
+import native_gate
 import twoview as _twoview
 
 try:  # Optional wheel; the strict NumPy/SciPy path remains importable without it.
@@ -92,16 +93,7 @@ _NATIVE_ROUTES = []
 # SPD6d default-speed gate: default Rayon versus Python, seven alternating
 # calls in one process.  These ratios are the measured 256²/1024² medians;
 # the 512² and 2048² runs were also below 0.9, so no size split is needed.
-_NATIVE_FEATURE_SPEED_GATE = {
-    "sift": {256: 0.30716703383283833, 1024: 0.18929354105891877},
-    "orb": {256: 0.8222868546855652, 1024: 0.2539410882797287},
-}
 _NATIVE_FEATURE_PARITY_APPROVED = True  # SPD6c の20条件 gate remains green / 20-condition parity is green.
-_NATIVE_FEATURES_DEFAULT_APPROVED = _NATIVE_FEATURE_PARITY_APPROVED and all(
-    ratio < 0.9
-    for detector in _NATIVE_FEATURE_SPEED_GATE.values()
-    for ratio in detector.values()
-)
 _NATIVE_MATCH_DEFAULT_APPROVED = True
 _NATIVE_CONTRACT_VERSION = "1"
 
@@ -158,12 +150,12 @@ def native_route_status():
         "native_version": getattr(_native, "__version__", None),
         "contract_version": getattr(_native, "CONTRACT_VERSION", None),
         "compatibility": _native_compatibility()[1],
-        "features_default": bool(_NATIVE_FEATURES_DEFAULT_APPROVED),
+        "features_default": bool(_NATIVE_FEATURE_PARITY_APPROVED),
         "match_default": bool(_NATIVE_MATCH_DEFAULT_APPROVED),
-        "feature_speed_gate": _NATIVE_FEATURE_SPEED_GATE,
+        "speed_ledger": str(native_gate.LEDGER_PATH),
         "feature_reason": ("native SIFT/ORB parity and speed gates approved"
-                           if _NATIVE_FEATURES_DEFAULT_APPROVED
-                           else "native SIFT/ORB speed gate is not approved; use *_fast explicitly"),
+                           if _NATIVE_FEATURE_PARITY_APPROVED
+                           else "native SIFT/ORB parity gate is not approved; use *_fast explicitly"),
     }
 
 
@@ -636,12 +628,14 @@ def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_thresho
     """厳密 SIFT 経路。Strict SIFT; native runs only after its measured parity gate is approved."""
     mode = _native_mode("features_sift")
     compatible, compatibility_reason = _native_compatibility()
-    if compatible and mode in ("auto", "native") and _NATIVE_FEATURES_DEFAULT_APPROVED:
-        _record_native_route("features_sift", "native", "parity and speed gates approved")
+    img = _image(image, "image", "features_sift")
+    allowed, gate_reason = native_gate.native_allowed("features_sift", img.shape)
+    if compatible and _NATIVE_FEATURE_PARITY_APPROVED and (mode == "native" or allowed):
+        _record_native_route("features_sift", "native",
+                             "explicit native" if mode == "native" else "parity and " + gate_reason)
         return _features_sift_native(image, n_octaves, n_scales, sigma, contrast_threshold,
                                      edge_threshold, max_features, double_image)
-    reason = (compatibility_reason if not compatible
-              else "native SIFT parity or speed gate not approved")
+    reason = compatibility_reason if not compatible else gate_reason
     if mode == "native":
         raise RuntimeError("native feature backend requested for features_sift but %s" % reason)
     _record_native_route("features_sift", "python", reason)
@@ -819,11 +813,13 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
     """厳密 ORB 経路。Strict ORB; native runs only after its measured parity gate is approved."""
     mode = _native_mode("features_orb")
     compatible, compatibility_reason = _native_compatibility()
-    if compatible and mode in ("auto", "native") and _NATIVE_FEATURES_DEFAULT_APPROVED:
-        _record_native_route("features_orb", "native", "parity and speed gates approved")
+    img = _image(image, "image", "features_orb")
+    allowed, gate_reason = native_gate.native_allowed("features_orb", img.shape)
+    if compatible and _NATIVE_FEATURE_PARITY_APPROVED and (mode == "native" or allowed):
+        _record_native_route("features_orb", "native",
+                             "explicit native" if mode == "native" else "parity and " + gate_reason)
         return _features_orb_native(image, n_features, n_levels, scale_factor, fast_threshold, harris_k)
-    reason = (compatibility_reason if not compatible
-              else "native ORB parity or speed gate not approved")
+    reason = compatibility_reason if not compatible else gate_reason
     if mode == "native":
         raise RuntimeError("native feature backend requested for features_orb but %s" % reason)
     _record_native_route("features_orb", "python", reason)
@@ -1011,13 +1007,16 @@ def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=No
     """記述子を照合する。Match descriptors using native when its contract gate is approved."""
     mode = _native_mode("features_match")
     compatible, compatibility_reason = _native_compatibility()
-    if compatible and mode in ("auto", "native") and _NATIVE_MATCH_DEFAULT_APPROVED:
-        _record_native_route("features_match", "native", "matching contract gate approved")
+    f1 = _table(features1, "features", "features_match", "features1")
+    allowed, gate_reason = native_gate.native_allowed("features_match", f1["image_shape"])
+    if compatible and _NATIVE_MATCH_DEFAULT_APPROVED and (mode == "native" or allowed):
+        _record_native_route("features_match", "native",
+                             "explicit native" if mode == "native" else "matching contract and " + gate_reason)
         return _features_match_native(features1, features2, ratio, mutual, max_distance)
     if mode == "native":
         raise RuntimeError("native feature backend requested for features_match but %s" % compatibility_reason)
     _record_native_route("features_match", "python",
-                         compatibility_reason if not compatible else "native matching gate disabled")
+                         compatibility_reason if not compatible else gate_reason)
     return _features_match_python(features1, features2, ratio, mutual, max_distance)
 
 
