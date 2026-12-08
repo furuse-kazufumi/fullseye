@@ -61,7 +61,9 @@ import math
 
 import numpy as np
 from scipy import ndimage
-from scipy.spatial import cKDTree
+from lazy_optional import lazy_attribute
+
+cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
 from backend_safe import require_finite, require_int_param, require_positive_finite
 
 import tacslip as _S

@@ -23,12 +23,10 @@ import os
 
 import numpy as np
 from scipy import ndimage
+from lazy_optional import lazy_module, module_available
 
-try:
-    import cv2
-    _HAS_CV = True
-except Exception:  # pragma: no cover
-    _HAS_CV = False
+_HAS_CV = module_available("cv2")
+cv2 = lazy_module("cv2") if _HAS_CV else None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COLOR = "color"

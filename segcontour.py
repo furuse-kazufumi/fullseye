@@ -73,7 +73,9 @@ import numpy as np
 import arrayguard as _arrayguard
 from scipy import ndimage as ndi
 from scipy import sparse
-from scipy.interpolate import RectBivariateSpline
+from lazy_optional import lazy_attribute
+
+RectBivariateSpline = lazy_attribute("scipy.interpolate", "RectBivariateSpline")
 from scipy.sparse import linalg as spla
 
 import segeval

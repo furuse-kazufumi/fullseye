@@ -17,7 +17,9 @@ from typing import Tuple
 
 import numpy as np
 from backend_safe import require_finite, require_int_param
-from scipy.spatial import cKDTree
+from lazy_optional import lazy_attribute
+
+cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 

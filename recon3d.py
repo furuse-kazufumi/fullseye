@@ -20,12 +20,17 @@ from __future__ import annotations
 import numpy as np
 from scipy.fft import irfftn, next_fast_len, rfftn
 from scipy.ndimage import gaussian_filter, binary_fill_holes
-from scipy.signal import fftconvolve
-from scipy.spatial import Delaunay, cKDTree
+from lazy_optional import lazy_attribute, module_available
+
+fftconvolve = lazy_attribute("scipy.signal", "fftconvolve")
+Delaunay = lazy_attribute("scipy.spatial", "Delaunay")
+cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
 from backend_safe import require_positive_finite
 
 try:
-    from skimage.measure import marching_cubes
+    if not module_available("skimage"):
+        raise ImportError("skimage is not installed")
+    marching_cubes = lazy_attribute("skimage.measure", "marching_cubes")
 except ImportError:                       # scikit-image は optional(skimage/threed extra)
     # import 自体は成功させ(3D レジストリを殺さない)、使用時に明確に拒否する。
     # Keep this module importable without scikit-image; fail clearly on use.

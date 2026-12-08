@@ -31,16 +31,14 @@ from __future__ import annotations
 
 import numpy as np
 from scipy import ndimage
+from lazy_optional import lazy_attribute, module_available
 
-try:  # skimage is a repo-wide dependency; guard so import never hard-fails.
-    from skimage import morphology as _skmorph
-except Exception:  # noqa: BLE001  # pragma: no cover - skimage is present in this env
-    _skmorph = None
+_skmorph = module_available("skimage")
 
 # scikit-image が無いときの骨格化は bit 一致の numpy 双子(numpy_twins.skeletonize)。
 # 2026-10-25 まで ``f2_gray_skeleton`` は skimage 無しで**入力をそのまま返していた**(別の答え、例外なし)。
-if _skmorph is not None:
-    _skeletonize = _skmorph.skeletonize
+if _skmorph:
+    _skeletonize = lazy_attribute("skimage.morphology", "skeletonize")
 else:
     from numpy_twins import skeletonize as _skeletonize
 

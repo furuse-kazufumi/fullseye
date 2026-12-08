@@ -19,7 +19,9 @@ shape index(Koenderink)= 球(凸)+1・円柱 +0.5・鞍点 0・平面 不定(0 �
 用途: 把持アフォーダンス(凸/凹/鞍点判定)、表面分類、曲率異常による欠陥検出(Physical AI)。
 """
 import numpy as np
-from scipy.spatial import cKDTree
+from lazy_optional import lazy_attribute
+
+cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
 from backend_safe import require_int_param
 
 

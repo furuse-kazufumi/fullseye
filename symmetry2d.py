@@ -12,7 +12,9 @@ import math
 
 import numpy as np
 from scipy.ndimage import map_coordinates
-from scipy.optimize import minimize
+from lazy_optional import lazy_attribute
+
+minimize = lazy_attribute("scipy.optimize", "minimize")
 
 from measuring1d import gen_measure_rectangle2, measure_pos
 

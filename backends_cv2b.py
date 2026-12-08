@@ -7,6 +7,7 @@ morphology, the Laplacian-variance focus measure, and a FAST keypoint count.
 from __future__ import annotations
 
 import numpy as np
+from lazy_optional import lazy_module, module_available
 
 
 def _safe(fn, out_sort=None):
@@ -22,7 +23,9 @@ def _safe(fn, out_sort=None):
 
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     try:
-        import cv2
+        if not module_available("cv2"):
+            raise ImportError("cv2 is not installed")
+        cv2 = lazy_module("cv2")
     except Exception:
         return []
 

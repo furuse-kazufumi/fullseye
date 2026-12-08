@@ -55,13 +55,13 @@ from __future__ import annotations
 
 import numpy as np
 from scipy import ndimage
+from lazy_optional import lazy_attribute, module_available
 
-try:  # genuine library path (preferred)
-    from skimage.transform import iradon, iradon_sart, radon
-
-    _HAVE_SKI = True
-except Exception:  # noqa: BLE001 - optional dependency; NumPy fallback below
-    _HAVE_SKI = False
+_HAVE_SKI = module_available("skimage")
+if _HAVE_SKI:
+    iradon = lazy_attribute("skimage.transform", "iradon")
+    iradon_sart = lazy_attribute("skimage.transform", "iradon_sart")
+    radon = lazy_attribute("skimage.transform", "radon")
 
 
 def _require_ski(what):

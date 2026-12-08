@@ -11,6 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from backend_safe import _reflect_padded, require_finite, signed01
+from lazy_optional import lazy_module, module_available
 
 
 def _safe(fn, out_sort=None):
@@ -77,7 +78,14 @@ DOCS = {
 
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     try:
-        from skimage import filters, morphology, feature, segmentation, transform, restoration
+        if not module_available("skimage"):
+            raise ImportError("skimage is not installed")
+        filters = lazy_module("skimage.filters")
+        morphology = lazy_module("skimage.morphology")
+        feature = lazy_module("skimage.feature")
+        segmentation = lazy_module("skimage.segmentation")
+        transform = lazy_module("skimage.transform")
+        restoration = lazy_module("skimage.restoration")
     except Exception:
         return []
 

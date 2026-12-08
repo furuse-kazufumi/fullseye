@@ -10,35 +10,33 @@ data (embedded below), not untrusted input. Prefixes: xmh_/xwt_/xsitk_/xsk3_/xcv
 from __future__ import annotations
 
 import io
+import importlib.metadata
 import os
 import sys
 
 import numpy as np
+from lazy_optional import lazy_module, module_available
 
 _NS = {"np": np}
 for _m, _a in (("mahotas", "mahotas"), ("mahotas.features", None), ("mahotas.thresholding", None),
                ("pywt", "pywt"), ("SimpleITK", "SimpleITK"), ("SimpleITK", "sitk"), ("cv2", "cv2")):
-    try:
-        _mod = __import__(_m, fromlist=["x"]) if "." in _m else __import__(_m)
-        if _a:
-            _NS[_a] = _mod
-    except Exception:
-        pass
-try:
-    import skimage
-    _NS["skimage"] = skimage
-    from skimage import (filters, morphology, feature, segmentation, restoration,
-                         transform, exposure, measure, util)
-    _NS.update(filters=filters, morphology=morphology, feature=feature, segmentation=segmentation,
-               restoration=restoration, transform=transform, exposure=exposure, measure=measure, util=util)
-except Exception:
-    pass
-try:
-    from scipy import ndimage
-    import scipy
-    _NS.update(ndimage=ndimage, scipy=scipy)
-except Exception:
-    pass
+    if _a and module_available(_m):
+        _NS[_a] = lazy_module(_m)
+if module_available("skimage"):
+    _NS["skimage"] = lazy_module("skimage")
+    _NS.update(
+        filters=lazy_module("skimage.filters"),
+        morphology=lazy_module("skimage.morphology"),
+        feature=lazy_module("skimage.feature"),
+        segmentation=lazy_module("skimage.segmentation"),
+        restoration=lazy_module("skimage.restoration"),
+        transform=lazy_module("skimage.transform"),
+        exposure=lazy_module("skimage.exposure"),
+        measure=lazy_module("skimage.measure"),
+        util=lazy_module("skimage.util"),
+    )
+if module_available("scipy"):
+    _NS.update(ndimage=lazy_module("scipy.ndimage"), scipy=lazy_module("scipy"))
 
 def _make(recipe, out_sort=None):
     # Vetted, agent-verified one-line recipes over our own libraries. Compiled once;
@@ -931,9 +929,10 @@ def _probe_key():
     import platform
     import sys as _sys
     vers = {}
+    _dists = {"cv2": "opencv-python", "skimage": "scikit-image", "pywt": "PyWavelets"}
     for _m in _PROBE_LIBS:
         try:
-            vers[_m] = getattr(__import__(_m), "__version__", "?")
+            vers[_m] = importlib.metadata.version(_dists.get(_m, _m))
         except Exception:                                  # noqa: BLE001 - 不在も指紋の一部
             vers[_m] = None
     payload = _json.dumps({
