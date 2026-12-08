@@ -85,7 +85,7 @@ permalink: /
 
 ここの数字は手で書いていません。`docs/` の測定データ(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)から `tools/gen_trust_block.py` が描き、食い違えば `tests/test_trust_block.py` が落ちます。どの数にも、測った版と日付を添えています。
 
-**回帰テスト 33,589 件** — 1.2.9 に含まれる、commit `025731c550`、2026-12-07 に `pytest --collect-only` で数えた値(optional backend をすべて入れた環境。入れていない環境では、その backend を使う試験が収集されず件数は減ります)。
+**回帰テスト 33,663 件** — 1.2.10 に含まれる、commit `d6594f80a0`、2026-12-08 に `pytest --collect-only` で数えた値(optional backend をすべて入れた環境。入れていない環境では、その backend を使う試験が収集されず件数は減ります)。
 
 ### op を 1 本足すと、どんな門が確かめるか
 
@@ -109,7 +109,7 @@ permalink: /
 
 ### 検証の段
 
-能力 101 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.2.9)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
+能力 101 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.2.10)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
 
 | 段 | 意味 | 能力 |
 |---|---|---|
@@ -659,7 +659,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38・19.44(Visual Studio 2022 / Build Tools 2022、Release と Debug) | 2026-11-30 に 1 台で実測: ビルド・実行し、出力が Python と一致 |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0(WinLibs、UCRT) | 同上 |
 
-実測の条件は CPython 3.11.9 x64・pybind11 2.13.6・CMake 4.4.1。1.2.9 からは、Visual Studio 2022 に同梱の CMake 3.31 でも configure できます(1.2.0 を Windows で使うときは **CMake 4 系**で。回避の仕方と、まだ確かめていない環境は [C_API.md](C_API.md#compilers) に)。
+実測の条件は CPython 3.11.9 x64・pybind11 2.13.6・CMake 4.4.1。1.2.10 からは、Visual Studio 2022 に同梱の CMake 3.31 でも configure できます(1.2.0 を Windows で使うときは **CMake 4 系**で。回避の仕方と、まだ確かめていない環境は [C_API.md](C_API.md#compilers) に)。
 
 <details markdown="1">
 <summary>最小の C の例を開く(hello.c の実物、43 行)</summary>

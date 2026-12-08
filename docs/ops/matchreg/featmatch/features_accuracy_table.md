@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_part_locate_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.9  # fullseye lib version this note was generated for
+version: 1.2.10  # fullseye lib version this note was generated for
 ---
 
 # features_accuracy_table — MATCHREG `featmatch` op
@@ -39,7 +39,9 @@ version: 1.2.9  # fullseye lib version this note was generated for
 一様(局所の影は入らない)。
 
 Args:
-    image: 2-D の濃淡画像 [0, 1]。模様の乏しい画像では行がほとんど 0 になる(それも結果)。
+    image: 2-D の濃淡画像。uint8 は /255、bool は 0/1、float は値を保つ。
+        それ以外の整数型は尺度が曖昧なので拒否する。模様の乏しい画像では行がほとんど
+        0 になる(それも結果)。
     detector: ``"sift"`` / ``"orb"``。
     conditions: ``None`` なら :data:`DEFAULT_CONDITIONS`。条件名の並び(既定の名前から選ぶ)か、
         ``(名前, {rotate_deg, scale, perspective, gain, gamma, blur_sigma, noise_sigma})`` の並び。
@@ -54,7 +56,8 @@ Returns:
     ``worst``(``corner_error_px`` が最大か失敗した条件の名前)。
 
 Raises:
-    ValueError: 画像が不正 / 検出器の名前が違う / 条件の名前・鍵・値が不正。
+    ValueError: 画像が不正 / uint8 以外の整数型 / 検出器の名前が違う /
+        条件の名前・鍵・値が不正。
 
 ## 詳しい使い方ガイド
 

@@ -82,7 +82,7 @@ lang: ko
 
 여기의 숫자는 손으로 쓰지 않습니다. `tools/gen_trust_block.py`가 `docs/`의 측정 데이터(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)로부터 이 절을 생성하며, 데이터와 어긋나면 `tests/test_trust_block.py`가 실패합니다. 모든 숫자에 측정한 버전과 날짜를 붙였습니다.
 
-**회귀 테스트 33,589건** — 1.2.9에 포함, commit `025731c550`, 2026-12-07에 `pytest --collect-only`로 센 값(선택적 백엔드를 모두 설치한 환경. 설치하지 않으면 해당 백엔드를 쓰는 테스트가 수집되지 않아 건수가 줄어듭니다).
+**회귀 테스트 33,663건** — 1.2.10에 포함, commit `d6594f80a0`, 2026-12-08에 `pytest --collect-only`로 센 값(선택적 백엔드를 모두 설치한 환경. 설치하지 않으면 해당 백엔드를 쓰는 테스트가 수집되지 않아 건수가 줄어듭니다).
 
 ### 연산자를 하나 추가하면 무엇이 확인하는가
 
@@ -106,7 +106,7 @@ lang: ko
 
 ### 검증 단계
 
-능력 101건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.2.9)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
+능력 101건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.2.10)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
 
 | 단계 | 의미 | 능력 |
 |---|---|---|
@@ -656,7 +656,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38·19.44(Visual Studio 2022 / Build Tools 2022, Release와 Debug) | 2026-11-30에 PC 1대에서 실측: 빌드·실행하고 출력이 Python과 일치 |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0(WinLibs, UCRT) | 위와 같음 |
 
-실측 조건은 CPython 3.11.9 x64, pybind11 2.13.6, CMake 4.4.1입니다. 1.2.9부터는 Visual Studio 2022에 포함된 CMake 3.31로도 configure할 수 있습니다(Windows에서 1.2.0 버전을 쓸 때는 **CMake 4 계열**을 사용하세요. 우회 방법과 아직 확인하지 않은 환경은 [C_API.md](C_API.md#compilers) _(ja)_ 참고).
+실측 조건은 CPython 3.11.9 x64, pybind11 2.13.6, CMake 4.4.1입니다. 1.2.10부터는 Visual Studio 2022에 포함된 CMake 3.31로도 configure할 수 있습니다(Windows에서 1.2.0 버전을 쓸 때는 **CMake 4 계열**을 사용하세요. 우회 방법과 아직 확인하지 않은 환경은 [C_API.md](C_API.md#compilers) _(ja)_ 참고).
 
 <details markdown="1">
 <summary>가장 작은 C 예제 펼치기(hello.c 원본, 43줄)</summary>

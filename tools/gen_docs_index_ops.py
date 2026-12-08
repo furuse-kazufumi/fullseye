@@ -755,7 +755,7 @@ CAPI_BUILD = ("pip install fullseye",
 #: 実測の版と日付。正本は docs/C_API.md の「対応コンパイラと確認の状況」(その元は 2026-11-30 の実測の報告)。
 #: tests/test_top_page_capi_2026_11_30.py が、ここの値が 1 つ残らず C_API.md のその節に在ることを見る。
 CAPI_FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-              "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.9", "old_release": "1.2.0", "bad_cmake": "3.31"}
+              "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.10", "old_release": "1.2.0", "bad_cmake": "3.31"}
 
 #: 言語 -> 節の文言。``rows`` は確認済みのコンパイラの表(環境, コンパイラ, 確かめ方)。Windows 11 x64 の行は版と日付を
 #: 必ず持ち、「CI」と書かない(版つきの確認は手元 1 台の実測)。CI の行(windows-2022)は版を書かない(job が見るのは

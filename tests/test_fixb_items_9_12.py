@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -179,13 +180,16 @@ def test_op_history_rows_through_1_2_7_are_append_only():
 
 
 def test_release_metadata_uses_the_pyproject_version_everywhere():
-    """The measured test count, C API facts, and guide text share one release."""
+    """The changelog and generated release facts share one release."""
     import tomllib
     import tools.gen_docs_index_ops as docs_index
 
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    declared = re.search(r"^## (\d+\.\d+\.\d+)", changelog, re.MULTILINE)
     test_count = json.loads((ROOT / "docs" / "test_count.json").read_text(encoding="utf-8"))
     guide = (ROOT / "docs" / "C_API.md").read_text(encoding="utf-8")
+    assert declared is not None and declared.group(1) == version
     assert test_count["version"] == version
     assert docs_index.CAPI_FACTS["release"] == version
     assert f"**{version} からは" in guide

@@ -8,7 +8,7 @@ gpu: なし
 examples: [appearance_structural_colour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.9  # fullseye lib version this note was generated for
+version: 1.2.10  # fullseye lib version this note was generated for
 ---
 
 # thin_film_rgb — OPTICS `appearance` op

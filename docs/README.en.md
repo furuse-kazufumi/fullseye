@@ -82,7 +82,7 @@ lang: en
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**33,589 regression tests** — included in 1.2.9, commit `025731c550`, counted with `pytest --collect-only` on 2026-12-07 with every optional backend installed (without them, tests for the missing backends are not collected and the count is lower).
+**33,663 regression tests** — included in 1.2.10, commit `d6594f80a0`, counted with `pytest --collect-only` on 2026-12-08 with every optional backend installed (without them, tests for the missing backends are not collected and the count is lower).
 
 ### If you add one operator, what checks it
 
@@ -106,7 +106,7 @@ Not measured: plausible but wrong values (distance from ground truth), speed, OS
 
 ### Verification stage
 
-The 101 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.2.9); stage definitions in [MATURITY.md](MATURITY.md)).
+The 101 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.2.10); stage definitions in [MATURITY.md](MATURITY.md)).
 
 | stage | meaning | capabilities |
 |---|---|---|
@@ -656,7 +656,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38 and 19.44 (Visual Studio 2022 / Build Tools 2022, Release and Debug) | measured on one PC on 2026-11-30: built, run, output identical to Python |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0 (WinLibs, UCRT) | same |
 
-Measured with CPython 3.11.9 x64, pybind11 2.13.6 and CMake 4.4.1. From 1.2.9, the CMake 3.31 bundled with Visual Studio 2022 configures too (with 1.2.0 on Windows, use **CMake 4.x**; the workaround and the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).
+Measured with CPython 3.11.9 x64, pybind11 2.13.6 and CMake 4.4.1. From 1.2.10, the CMake 3.31 bundled with Visual Studio 2022 configures too (with 1.2.0 on Windows, use **CMake 4.x**; the workaround and the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).
 
 <details markdown="1">
 <summary>Show the smallest C program (the real hello.c, 43 lines)</summary>

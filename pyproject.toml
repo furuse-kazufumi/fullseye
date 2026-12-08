@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fullseye"
-version = "1.2.9"
+version = "1.2.10"
 description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (3,853 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -192,6 +192,9 @@ py-modules = ["numpy_compat", "pharmaparticle",
   # arrayguard: shared pre-conversion array-size refusal formatter.  volops and
   # several public operators import it, so it must be present in every wheel.
   "arrayguard",
+  # lazy_optional / lazy_scipy: SPD8 の遅延 import の共通部品。backend 群が直接 import
+  # するため、root module として wheel に必ず同梱する。
+  "lazy_optional", "lazy_scipy",
   # device_policy: device="auto" の規則(表は fullseye/data/DEVICE_RULES.json)。api が import する。
   "device_policy",
   # gpu_route: op の GPU 経路(accel / native / shadow)を決める唯一の関数。台帳を読むのもここだけ。

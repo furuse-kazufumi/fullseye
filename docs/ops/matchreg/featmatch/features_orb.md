@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_part_locate_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.9  # fullseye lib version this note was generated for
+version: 1.2.10  # fullseye lib version this note was generated for
 ---
 
 # features_orb — MATCHREG `featmatch` op
@@ -32,7 +32,8 @@ ORB の特徴点と 256 bit の 2 値記述子(Rublee et al. 2011)。→ table(`
 座標は原画像の **(x, y)**(段の座標 × 段の倍率)。``scale`` は段の倍率 × 31(パッチの一辺)。
 
 Args:
-    image: 2-D の濃淡画像([0, 1] の尺度。``fast_threshold`` がこの尺度)。
+    image: 2-D の濃淡画像。uint8 は /255、bool は 0/1、float は値を保つ。
+        それ以外の整数型は尺度が曖昧なので拒否する。``fast_threshold`` は [0, 1] の尺度。
     n_features: 全段の合計の上限(段ごとの割り当ては面積に比例する等比数列)。
     n_levels: 段の数。
     scale_factor: 段の縮小率(> 1)。
@@ -44,7 +45,8 @@ Returns:
     (256 bit を詰めたもの)、``descriptor_kind="binary"``。他の鍵は :func:`features_sift` と同じ。
 
 Raises:
-    ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外(``scale_factor <= 1`` など)。
+    ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / uint8 以外の整数型 /
+        引数が値域外(``scale_factor <= 1`` など)。
 
 ## 詳しい使い方ガイド
 

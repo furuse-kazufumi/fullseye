@@ -125,15 +125,20 @@ def test_data_is_for_the_pyproject_version(data):
     assert not probs, "\n".join(probs)
 
 
-def test_a_version_without_a_history_row_fails(data):
-    """壊して確かめる: pyproject の版を上げただけ(行を足さず、測り直さず)だと落ちる。"""
+def test_a_version_without_current_measurements_fails(data):
+    """壊して確かめる: pyproject の版を上げ、測定台帳を直さなければ落ちる。"""
     d = copy.deepcopy(data)
     d["version"] = "9.9.9"
     probs = G.stale_problems(d)
-    assert len(probs) == 3, probs
-    assert any("9.9.9 の行が無い" in p for p in probs)
+    assert len(probs) == 2, probs
     assert any(p.startswith("test_count.json") for p in probs)
     assert any(p.startswith("gate_inventory.json") for p in probs)
+
+
+def test_release_check_requires_a_current_history_row(data):
+    """未リリース枝では凍結行を足さないが、タグを切る直前には必須。"""
+    probs = G.stale_problems(data, release=True)
+    assert len(probs) == 1 and "%s の行が無い" % data["version"] in probs[0], probs
 
 
 def test_a_new_row_alone_is_not_enough(data):
@@ -156,7 +161,12 @@ def test_current_row_against_the_index(data):
     #   (その意味は下の grown / shrunk の対で固定してある)。
     assert G.stale_problems(data) == [], \
         "版 %s の行がいまの docs/OP_INDEX.json と矛盾する(行 > 索引)" % data["version"]
-    grown = copy.deepcopy(data)
+    recorded = copy.deepcopy(data)
+    latest = recorded["history"]["rows"][-1]
+    recorded["version"] = latest["version"]
+    recorded["tests"]["version"] = latest["version"]
+    recorded["gates"]["valid_for_version"] = latest["version"]
+    grown = copy.deepcopy(recorded)
     # ★2026-10-18: 先に索引を版の行とぴったり揃えてから 1 本足す。揃えずに足すと「厳密一致で
     #   何件落ちるか」が、リリース後にどの層が増えたかで変わる(ops3d の op は 2-D 橋 tb_* も
     #   生むので registry も 1 増え、2 件のはずが 3 件になった —— 門ではなく数え方の偶然)。
@@ -169,7 +179,7 @@ def test_current_row_against_the_index(data):
     grown["index"]["tiers"]["ledger"] += 1
     assert G.stale_problems(grown) == []
     assert len(G.stale_problems(grown, release=True)) == 2
-    shrunk = copy.deepcopy(data)
+    shrunk = copy.deepcopy(recorded)
     # 行より確実に少なくする(リリース後に op が増えていると -1 では行を下回らない)
     shrunk["index"]["n_ops"] -= 1000
     shrunk["index"]["tiers"]["registry"] -= 1000
@@ -248,8 +258,8 @@ def test_test_count_has_its_provenance_and_a_sane_floor(data):
     assert defs > 1000, defs
     assert tc["count"] >= defs, ("記録したテスト件数 %d が、tests/ の test 関数の数 %d を下回る ——"
                                  "測り直すこと" % (tc["count"], defs))
-    row = G._row(data["history"], tc["version"])
     if tc["relation"] == "after_release":
+        row = G._row(data["history"], tc["version"])
         assert tc["count"] >= row["tests"], (tc["count"], row["tests"])
 
 
@@ -314,4 +324,4 @@ def test_summary_shows_each_minor_release_and_both_sides_of_each_definition_chan
     assert len(hist["definition_changes"]) == 2
     for ch in hist["definition_changes"]:
         assert ch["version"] in shown and ch["compare_with"] in shown, ch
-    assert shown[-1] == data["version"]
+    assert shown[-1] == hist["rows"][-1]["version"]

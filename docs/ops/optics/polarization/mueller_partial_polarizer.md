@@ -8,7 +8,7 @@ gpu: なし
 examples: [polarization_camera_pipeline]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.9  # fullseye lib version this note was generated for
+version: 1.2.10  # fullseye lib version this note was generated for
 ---
 
 # mueller_partial_polarizer — OPTICS `polarization` op

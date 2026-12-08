@@ -527,10 +527,14 @@ def drift_problems(data: dict | None = None, root: str = _ROOT) -> list:
 def stale_problems(data: dict | None = None, release: bool = False) -> list:
     """データが今の版のものでなければ列挙する(= 版を上げたのに測り直していない)。
 
-    * pyproject の版の行が ``op_count_history.json`` に無い
+    * ``release=True`` では、pyproject の版の行が ``op_count_history.json`` に無い
     * ``test_count.json`` / ``gate_inventory.json`` が別の版のもの
     * 現行の行が索引より**多い**(リリースした op が索引から消えた)
     * ``release=True``(リリース直前)なら、現行の行と索引が層ごとに**厳密に一致**すること
+
+    通常の ``--check`` は未リリース版を許す。版ごとの行は公開済みの凍結記録なので、
+    リリース準備の枝では test_count / gate_inventory だけを現行版に揃え、行はタグを
+    切る側が ``--release-check`` と一緒に足す。
     """
     data = data or load_all()
     ver, hist, idx = data["version"], data["history"], data["index"]
@@ -542,8 +546,9 @@ def stale_problems(data: dict | None = None, release: bool = False) -> list:
         row = _row(hist, ver)
     except KeyError:
         row = None
-        probs.append("op_count_history.json に版 %s の行が無い —— リリースしたら 1 行足す"
-                     "(CONTRIBUTING.md「Cutting a release」)" % ver)
+        if release:
+            probs.append("op_count_history.json に版 %s の行が無い —— リリースしたら 1 行足す"
+                         "(CONTRIBUTING.md「Cutting a release」)" % ver)
     if data["tests"]["version"] != ver:
         probs.append("test_count.json は版 %s のもの(pyproject は %s)—— 件数を測り直す"
                      % (data["tests"]["version"], ver))

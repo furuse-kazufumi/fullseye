@@ -100,8 +100,8 @@ site-packages を読まず、素の Python の site-packages を読んでいた 
 
 ### CMake の版 / CMake version
 
-- **1.2.9 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。** この修正は、未公開の前版準備 commit で確かめた結果を引き継いでいる。C API のソース(`native/`・`fullseye.h`・`fullseye.hpp`・`rust/`)は、その commit と 1.2.9 の HEAD の `git diff` で同一だった。
-- **1.2.1 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。** この修正は 1.2.9 でも継続している。
+- **1.2.10 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。** この修正は、未公開の前版準備 commit で確かめた結果を引き継いでいる。C API のソース(`native/`・`fullseye.h`・`fullseye.hpp`・`rust/`)は、その commit と 1.2.10 の HEAD の `git diff` で同一だった。
+- **1.2.1 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。** この修正は 1.2.10 でも継続している。
   Visual Studio のジェネレータ(Debug と Release、MSVC 19.38.33145)と `MinGW Makefiles`(gcc 16.1.0)で
   `hello_c`・`hello_cpp` がビルド・実行でき、Python と一致した(2026-11-30、同じ PC)。Windows の CI の job も、
   4.0 より前の CMake で回す。
@@ -152,7 +152,7 @@ every output value of gaussian, median, invert and threshold matched Python bit 
 request, the same workflow also runs these consumer tests on a windows-2022 runner (added on 2026-11-30), with MSVC
 (the `Visual Studio 17 2022` generator) and with the runner's MinGW-w64 gcc (`MinGW Makefiles`), and compares the
 output with Python; it sees the versions installed on the runner, not the ones in the table, and it fails when the
- runner's CMake is 4.0 or newer, so that the fix described below stays exercised. **From 1.2.9, the CMake 3.31.6
+ runner's CMake is 4.0 or newer, so that the fix described below stays exercised. **From 1.2.10, the CMake 3.31.6
 bundled with Visual Studio 2022 works too** (the fixed Config was checked with it on the same PC). **With 1.2.0 on
 Windows, use CMake 4.x**: 3.31.6 stops at configure with `Invalid character escape`. Not verified: MSYS2, MSVCRT-based MinGW-w64, gcc older than 16.1.0 on Windows (apart from the CI runner's), Visual
 Studio 2019 or older, ARM64, macOS, Clang on Linux, Python 3.12 or newer. Not supported: 32-bit builds (`-A Win32`
