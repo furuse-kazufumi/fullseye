@@ -5,6 +5,12 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.10 — 未リリース
+
+### 挙動の変化
+
+- `featmatch` の SIFT/ORB は整数画像を dtype の最大値で割ってから処理するようにしました。256×256 の固定合成画像では、SIFT の点数が float 139 / uint8 328 / uint16 305 (修正前) から float 139 / uint8 141 / uint16 139 (修正後) になり、整数画像のしきい値が 0〜255 のまま適用される問題を直しました。bool は 0/1 にし、float の値は変えません。
+
 ## 1.2.9 — 2026-12-07
 
 - Studio の実行・バッチ・ファイル・素材の操作で出る案内を 6 言語にそろえ、実行中・完了・断った理由を画面に出すようにしました。バッチの出力先が入力そのもの、または入力の別名(ジャンクション・シンボリックリンク)になる指定は、1.2.4 と同じく計画の時点で断り、既定の出力先 `<入力フォルダ>/results` はそのまま使えます。

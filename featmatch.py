@@ -91,11 +91,23 @@ __all__ = [
 
 
 def _image(img, name, op, min_side=16):
-    """2-D の有限な画像を float64 で返す。定数画像は拒む(特徴が無い)。"""
+    """2-D の有限な画像を [0, 1] 尺度の float64 で返す。
+
+    Integer images are divided by their dtype maximum so uint8/uint16 inputs
+    have the same threshold scale as an equivalent float image. Boolean images
+    become 0/1; floating-point values are preserved, including values outside
+    [0, 1]. Constant images are rejected because they have no features.
+    """
     a = np.asarray(img)
     if a.dtype == object:
         raise ValueError("%s: %s must be a numeric 2-D array" % (op, name))
-    a = a.astype(np.float64)
+    if np.issubdtype(a.dtype, np.bool_):
+        a = a.astype(np.float64)
+    elif np.issubdtype(a.dtype, np.integer):
+        scale = float(np.iinfo(a.dtype).max)
+        a = a.astype(np.float64) / scale
+    else:
+        a = a.astype(np.float64)
     if a.ndim != 2:
         raise ValueError("%s: %s must be a 2-D gray image, got shape %r" % (op, name, a.shape))
     if min(a.shape) < min_side:
