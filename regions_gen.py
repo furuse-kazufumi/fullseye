@@ -7,6 +7,16 @@ from __future__ import annotations
 import numpy as np
 
 
+def _clip_inclusive(start, stop, limit):
+    """Clip an inclusive integer interval, returning ``None`` when empty."""
+    start, stop = int(start), int(stop)
+    if start > stop:
+        return None
+    start = max(start, 0)
+    stop = min(stop, int(limit) - 1)
+    return None if start > stop else (start, stop)
+
+
 def gen_region_points(rows, cols, height=64, width=64):
     """個々の画素を region 化(gen_region_points)。"""
     m = np.zeros((int(height), int(width)), np.float64)
@@ -51,5 +61,10 @@ def gen_region_runs(runs, height=64, width=64):
     """実行長符号 [(row, col_start, col_end), ...] から region を生成(gen_region_runs)。"""
     m = np.zeros((int(height), int(width)), np.float64)
     for r, c0, c1 in runs:
-        m[int(r), int(c0):int(c1) + 1] = 1.0
+        r = int(r)
+        if not 0 <= r < m.shape[0]:
+            continue
+        cols = _clip_inclusive(c0, c1, m.shape[1])
+        if cols is not None:
+            m[r, cols[0]:cols[1] + 1] = 1.0
     return m

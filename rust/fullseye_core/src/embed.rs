@@ -385,6 +385,11 @@ mod imp {
     }
 
     fn handle_to_py<'py>(py: Python<'py>, h: &FsHandle) -> Result<Bound<'py, PyDict>, Fail> {
+        // Validate before selecting a typed view; every handle kind must fail closed.
+        // 型付き view を選ぶ前に検査し、全種類のハンドルを fail-closed にする。
+        if h.kind != crate::apply::FS_KIND_NONE && h.ptr.is_null() {
+            return Err(fail(crate::FS_E_INVALID_ARG, "入力ハンドルが NULL"));
+        }
         let d = PyDict::new(py);
         let r: PyResult<()> = (|| {
             match h.kind {
@@ -430,9 +435,6 @@ mod imp {
             Ok(())
         })();
         r.map_err(|e| pyfail(&e))?;
-        if h.ptr.is_null() && h.kind != crate::apply::FS_KIND_NONE {
-            return Err(fail(crate::FS_E_INVALID_ARG, "入力ハンドルが NULL"));
-        }
         Ok(d)
     }
 

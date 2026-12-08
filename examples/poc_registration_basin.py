@@ -1600,8 +1600,8 @@ def main():
     print("     ほぼ同じになる。選択が実質くじ引きでも、道具はそれを呼び出し側に伝えない")
     print(f"     (信頼度も候補どうしの差も返らない)。3-b の素の直方体 "
           f"{100 * quad_wrong['対称(素の直方体)']:.0f} % はここで生まれる。")
-    print("  7. surface_match(refine=False) は rmse に nan を返す。型は float のままなので")
-    print("     数値比較すると常に False になり、静かに「最良候補なし」に落ちる。")
+    print("  7. surface_match(refine=False) は投票姿勢から有限の最近傍 rmse を返す。")
+    print("     refine=True の trimmed ICP 残差とは定義が違うので、同じ閾値で比較しない。")
     print("  8. icp / point_to_plane_icp は収束したかを返さない。tol で止まったのか")
     print("     max_iter で打ち切られたのかが外から分からず、反復予算の設計ができない。")
     print("  9. register(init='auto') は毎回 FPFH 初期値を計算するので PCA 経路の 20-50 倍")
@@ -1677,12 +1677,15 @@ def main():
     #   固定)だった。いまは**既定のままで完全一致する**ことを固定する。
     assert len(ka & kb) == len(ka) == len(kb),         "既定 dist_step が回転不変でなくなった(鍵の一致率 %.0f %%)" % (
             100 * len(ka & kb) / len(ka))
-    # (m) surface_match(refine=False) の rmse は nan(型は float のまま静かに比較を裏切る)
-    nan_out = fs.surface_match(fs.ppf_model(a_d[:120], angle_bins=24), a_d[:150],
-                               refine=False, ref_fraction=0.25, topk=3)
-    assert isinstance(nan_out["rmse"], float) and np.isnan(nan_out["rmse"]), \
-        "surface_match(refine=False) の rmse が nan でない(穴が塞がった?)"
-    assert (nan_out["rmse"] < 1.0) is False, "nan の比較が False にならない"
+    # (m) surface_match(refine=False) の rmse は投票姿勢から独立に測った最近傍値と一致する
+    match_out = fs.surface_match(fs.ppf_model(a_d[:120], angle_bins=24), a_d[:150],
+                                 refine=False, ref_fraction=0.25, topk=3)
+    moved = a_d[:120] @ match_out["R"].T + match_out["t"]
+    expected_rmse = float(np.sqrt(np.mean(cKDTree(a_d[:150]).query(moved)[0] ** 2)))
+    assert np.isfinite(match_out["rmse"]), \
+        "surface_match(refine=False) の rmse が有限でない"
+    assert np.isclose(match_out["rmse"], expected_rmse, rtol=0.0, atol=1e-12), \
+        "surface_match(refine=False) の rmse が最近傍 RMSE と一致しない"
 
     video_icp_basin()
     real_scan_chapter({"p2p": float(edges["点対点 ICP"] or 180.0), "p2pl": float(edges["点対面 ICP"] or 180.0)})

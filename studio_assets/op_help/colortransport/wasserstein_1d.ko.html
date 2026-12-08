@@ -12,7 +12,10 @@
 <p>p : float</p>
 <p>차수. <code style="color:#22d3bf">p=1</code>이 Earth Mover 거리, <code style="color:#22d3bf">p=2</code>가 2-Wasserstein.</p>
 <p>u_weights, v_weights : array_like, optional</p>
-<p>표본별 가중치(합은 내부에서 1로 정규화한다).</p>
+<p>표본별 음이 아닌 유한한 가중치. 값 표본과 길이가 같아야 하며,</p>
+<p>0인 가중치는 허용된다(합은 내부에서 1로 정규화한다).</p>
+<p>가중치는 표본과 같이 평탄화된다. 음수, 유한하지 않은 값, 길이가 맞지 않는</p>
+<p>가중치는 <code style="color:#22d3bf">MetricContractError</code>를 낸다.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>float</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>

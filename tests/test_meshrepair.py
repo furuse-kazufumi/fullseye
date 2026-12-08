@@ -229,6 +229,104 @@ def test_decimate_rejects_bad_target():
         mr.decimate_qem(CUBE_V, CUBE_F, 0)
 
 
+def test_decimate_qem_closed_cube_never_collapses_to_zero_volume():
+    """Closed cube reductions keep a valid solid / 閉じた立方体を健全な固体に保つ。"""
+    input_volume = mr._signed_volume(CUBE_V, CUBE_F)
+
+    def face_keys(V, F):
+        return [tuple(sorted(tuple(np.round(V[i], 12)) for i in face)) for face in F]
+
+    for target in range(1, 11):
+        Vd, Fd = mr.decimate_qem(CUBE_V, CUBE_F, target)
+        keys = face_keys(Vd, Fd)
+        assert mr.is_edge_manifold(Vd, Fd)
+        assert mr.is_watertight(Vd, Fd)
+        assert len(keys) == len(set(keys))
+        volume = mr._signed_volume(Vd, Fd)
+        assert volume != pytest.approx(0.0)
+        assert np.sign(volume) == np.sign(input_volume)
+        if target <= 5:
+            assert Fd.shape[0] == 4
+
+
+def test_decimate_qem_open_grid_has_no_new_nonmanifold_edges_or_duplicate_faces():
+    """A wavy open grid remains locally manifold / 開いた格子の局所多様体性を保つ。"""
+    n = 30
+    V = np.array([
+        [i / (n - 1), j / (n - 1), 0.03 * np.sin(i * 0.2) * np.cos(j * 0.2)]
+        for i in range(n) for j in range(n)
+    ], dtype=np.float64)
+    F = []
+    for i in range(n - 1):
+        for j in range(n - 1):
+            a, b = i * n + j, (i + 1) * n + j
+            c, d = b + 1, a + 1
+            F.extend(((a, b, c), (a, c, d)))
+    F = np.asarray(F, dtype=np.int64)
+    Vd, Fd = mr.decimate_qem(V, F, target_faces=900)
+
+    edges = [tuple(sorted((int(a), int(b))))
+             for face in Fd for a, b in zip(face, np.roll(face, -1))]
+    edge_counts = {}
+    for edge in edges:
+        edge_counts[edge] = edge_counts.get(edge, 0) + 1
+    keys = [tuple(sorted(int(x) for x in face)) for face in Fd]
+    assert all(count <= 2 for count in edge_counts.values())
+    assert len(keys) == len(set(keys))
+    assert Fd.shape[0] <= 900
+
+
+def _pinched_vertices(F):
+    """連結していない面扇を持つ頂点を返す。 /
+    Return vertices whose incident triangles split into disconnected fans.
+    """
+    from collections import defaultdict
+    incident = defaultdict(list)
+    for fi, face in enumerate(F):
+        for vertex in face:
+            incident[int(vertex)].append(fi)
+    bad = []
+    for vertex, faces in incident.items():
+        parent = {fi: fi for fi in faces}
+
+        def find(fi):
+            while parent[fi] != fi:
+                parent[fi] = parent[parent[fi]]
+                fi = parent[fi]
+            return fi
+
+        edge_faces = defaultdict(list)
+        for fi in faces:
+            for other in F[fi]:
+                if int(other) != vertex:
+                    edge_faces[int(other)].append(fi)
+        for same_edge in edge_faces.values():
+            for fi in same_edge[1:]:
+                parent[find(fi)] = find(same_edge[0])
+        if len({find(fi) for fi in faces}) > 1:
+            bad.append(vertex)
+    return bad
+
+
+def test_decimate_qem_thin_open_strip_keeps_each_vertex_fan_connected():
+    """細い帯の境界 pinch guard が面扇の分断を防ぐ。 /
+    The boundary pinch guard prevents disconnected fans on a thin strip.
+    """
+    rows, columns = 2, 12
+    V = np.array([
+        [i, j, 0.1 * np.sin(i)]
+        for j in range(rows) for i in range(columns)
+    ], dtype=np.float64)
+    F = []
+    for j in range(rows - 1):
+        for i in range(columns - 1):
+            a, b = j * columns + i, j * columns + i + 1
+            c, d = a + columns, b + columns
+            F.extend(((a, b, d), (a, d, c)))
+    Vd, Fd = mr.decimate_qem(V, np.asarray(F, dtype=np.int64), target_faces=11)
+    assert not _pinched_vertices(Fd)
+
+
 # --------------------------------------------------------------------------- #
 # orient_consistent / components                                               #
 # --------------------------------------------------------------------------- #

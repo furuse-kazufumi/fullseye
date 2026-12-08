@@ -602,6 +602,20 @@ texture 8 —— つまり**近傍を見る族がまるごと**入っている�
 `on_error="raise"` も同じく拒否する。2.0 では既定も拒否へ切り替える予定であり、
 この 1.2.0 の警告は移行予告である。
 
+**1.2.7 の color sort 入力境界**: typed `color` op は最終軸が 1/3/4 の
+`(H,W,C)` を受ける。1 本は R=G=B のグレー、4 本目は alpha として読み捨てる。
+最終軸がそれ以外の 3-D 配列は、既定では従来の補修結果を変えず op ごとに 1 回だけ
+警告・台帳記録を行い、`extra_checks='on'` または `on_error='raise'` では
+`ValueError` にする。警告・例外には op 名、shape、最終軸の長さと、
+`np.moveaxis(x, 0, -1)` / `np.repeat(g[..., None], 3, -1)` / volume op の
+回避策を示す。2-D のグレー入力を color sort が受ける既存の strict 拒否は変えない。
+
+最終軸の長さだけでは CHW と HWC を判別できない。例えば `(3, 8, 4)` は
+最終軸 4 の正しい RGBA とも、チャンネル先頭配列とも読めるため、形から推測して
+拒否しない。この限界は color の strict 境界にも残る。なお FScript の
+`rgb1_to_gray` は 3 本だけを受ける別契約なので、API の color sort が 1/3/4 を
+受けることとは一致しない(EG4 の統合判断待ち)。
+
 89 本の一覧は手で文書へ複写せず、`sorted(api._CHANNEL_UNSAFE_OPS)` から機械的に
 出す。例えばこの checkout では
 `py -3.11 -c "import api; print('\\n'.join(sorted(api._CHANNEL_UNSAFE_OPS)))"`

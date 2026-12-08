@@ -4,11 +4,11 @@
   "en": "Measured regression-test count. Collection depends on the environment (which optional backends are installed) and takes about 40 s, so regen_all --check does not run it; it is measured per version and recorded here. tests/test_trust_block.py checks version against pyproject, so a version bump fails the gate until this is re-measured."
  },
  "version": "1.2.9",
- "count": 33589,
- "date": "2026-12-07",
- "commit": "025731c550",
+ "count": 34408,
+ "date": "2026-12-08",
+ "commit": "c5a0cd96f5",
  "relation": "in_release",
- "command": "PYTHONPATH=. py -3.11 -m pytest --collect-only -q -p no:cacheprovider tests",
+ "command": "PYTHONPATH=. python -m pytest --collect-only -q -p no:xdist",
  "environment": {
   "os": "Windows 11",
   "python": "3.11.9",

@@ -3,7 +3,7 @@ title: "Fullseye Documentation Index"
 description: "This page is the Fullseye documentation index and starting point for installation, execution, and Studio."
 lang: en
 ---
-<!-- i18n-source-sha: c3e09847755f -->
+<!-- i18n-source-sha: bf68b1082332 -->
 # Fullseye Documentation Index
 
 <img src="assets/img/fullseye_256.png" alt="Fullseye logo" width="80" height="80">
@@ -82,7 +82,7 @@ lang: en
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**33,589 regression tests** — included in 1.2.9, commit `025731c550`, counted with `pytest --collect-only` on 2026-12-07 with every optional backend installed (without them, tests for the missing backends are not collected and the count is lower).
+**34,408 regression tests** — included in 1.2.9, commit `c5a0cd96f5`, counted with `pytest --collect-only` on 2026-12-08 with every optional backend installed (without them, tests for the missing backends are not collected and the count is lower).
 
 ### If you add one operator, what checks it
 
@@ -136,7 +136,8 @@ Of 507 examples, 502 are actually run by a gate.
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.9 | 2026-12-07 | 3,853 | 2,889 | 1,017 | 318 | 33,589 |
+| 1.2.8 | 2026-12-08 | 3,853 | 2,889 | 1,017 | 318 | 34,291 |
+| 1.2.9 | 2026-12-08 | 3,853 | 2,889 | 1,017 | 318 | 34,408 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).
@@ -656,7 +657,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38 and 19.44 (Visual Studio 2022 / Build Tools 2022, Release and Debug) | measured on one PC on 2026-11-30: built, run, output identical to Python |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0 (WinLibs, UCRT) | same |
 
-Measured with CPython 3.11.9 x64, pybind11 2.13.6 and CMake 4.4.1. From 1.2.9, the CMake 3.31 bundled with Visual Studio 2022 configures too (with 1.2.0 on Windows, use **CMake 4.x**; the workaround and the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).
+Measured with CPython 3.11.9 x64, pybind11 2.13.6 and CMake 4.4.1. From 1.2.1, the CMake 3.31 bundled with Visual Studio 2022 configures too (with 1.2.0 on Windows, use **CMake 4.x**; the workaround and the environments not verified yet are listed in [C_API.md](C_API.md#compilers) _(ja)_).
 
 <details markdown="1">
 <summary>Show the smallest C program (the real hello.c, 43 lines)</summary>

@@ -210,6 +210,18 @@ def test_hotelling_rejects_singular_covariance():
         spc.spc_hotelling_t2(data)
 
 
+def test_hotelling_rejects_indefinite_known_covariance():
+    data = np.array([[3.0, 0.0]])
+    cov = np.array([[1.0, 2.0], [2.0, 1.0]])
+    with pytest.raises(ValueError, match="positive definite|singular"):
+        spc.spc_hotelling_t2(data, mean=np.zeros(2), cov=cov)
+
+
+def test_hotelling_rejects_zero_features():
+    with pytest.raises(ValueError, match="at least 1 feature"):
+        spc.spc_hotelling_t2(np.empty((4, 0)))
+
+
 def test_hotelling_rejects_too_few_observations():
     with pytest.raises(ValueError):
         spc.spc_hotelling_t2(np.random.default_rng(10).normal(0, 1, size=(3, 4)))

@@ -3,7 +3,7 @@ title: "Fullseye 文件索引"
 description: "本頁彙整Fullseye文件索引，以及安裝、執行與Studio使用入口。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: c3e09847755f -->
+<!-- i18n-source-sha: bf68b1082332 -->
 # Fullseye 文件索引
 
 <img src="assets/img/fullseye_256.png" alt="Fullseye 標誌" width="80" height="80">
@@ -82,7 +82,7 @@ lang: zh-Hant
 
 這裡的數字都不是手寫的: `tools/gen_trust_block.py` 依據 `docs/` 中的量測資料(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)產生本節,若本節與資料不一致,`tests/test_trust_block.py` 就會失敗。每個數字都附有量測時的版本與日期。
 
-**回歸測試 33,589 個** — 包含在 1.2.9 中,commit `025731c550`,2026-12-07 以 `pytest --collect-only` 計數(安裝了全部選用後端的環境。未安裝時,依賴該後端的測試不會被收集,數量會較少)。
+**回歸測試 34,408 個** — 包含在 1.2.9 中,commit `c5a0cd96f5`,2026-12-08 以 `pytest --collect-only` 計數(安裝了全部選用後端的環境。未安裝時,依賴該後端的測試不會被收集,數量會較少)。
 
 ### 新增一個運算子時,有哪些檢查會驗證它
 
@@ -136,7 +136,8 @@ lang: zh-Hant
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.9 | 2026-12-07 | 3,853 | 2,889 | 1,017 | 318 | 33,589 |
+| 1.2.8 | 2026-12-08 | 3,853 | 2,889 | 1,017 | 318 | 34,291 |
+| 1.2.9 | 2026-12-08 | 3,853 | 2,889 | 1,017 | 318 | 34,408 |
 
 - 0.1.0–0.1.8 的 HALCON 對應數 323 是當時的記錄值;自 0.1.9 起依修訂後的計數方式為 979(並非新增了 656 個實作)。
 - 0.2.0 首次將型別化台帳納入索引: 918 → 1,942 是計數口徑的變更,並非新的實作(台帳自 0.1.6 起就存在,但在索引之外)。
@@ -656,7 +657,7 @@ cmake --build build
 | Windows 11 x64 | MSVC 19.38、19.44（Visual Studio 2022 / Build Tools 2022，Release 與 Debug） | 2026-11-30 在一台 PC 上實測：建置、執行，輸出與 Python 一致 |
 | Windows 11 x64 | MinGW-w64 gcc 16.1.0（WinLibs，UCRT） | 同上 |
 
-實測條件為 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。自 1.2.9 起，Visual Studio 2022 內附的 CMake 3.31 也能完成 configure（在 Windows 上使用 1.2.0 時，請用 **CMake 4 系列**；迴避方法與尚未確認的環境見 [C_API.md](C_API.md#compilers) _(ja)_）。
+實測條件為 CPython 3.11.9 x64、pybind11 2.13.6、CMake 4.4.1。自 1.2.1 起，Visual Studio 2022 內附的 CMake 3.31 也能完成 configure（在 Windows 上使用 1.2.0 時，請用 **CMake 4 系列**；迴避方法與尚未確認的環境見 [C_API.md](C_API.md#compilers) _(ja)_）。
 
 <details markdown="1">
 <summary>展開最小的 C 範例（hello.c 原文，43 行）</summary>

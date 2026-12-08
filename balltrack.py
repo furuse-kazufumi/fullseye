@@ -33,6 +33,21 @@ def _img(image) -> np.ndarray:
     return a
 
 
+def _check_limit(value, name, op):
+    if value is None:
+        return None
+    try:
+        n = int(value)
+        negative = value < 0
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value)) from None
+    if negative or n < 0:
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value))
+    return n
+
+
 # ─────────────────────────────── 検出 ───────────────────────────────
 
 def ball_detect(image, *, mode: str = "bright", thresh=None, color=None, color_tol: float = 0.25,
@@ -43,12 +58,12 @@ def ball_detect(image, *, mode: str = "bright", thresh=None, color=None, color_t
     "chroma"(明るさで正規化した色の距離 < color_tol: 陰影に強い)。
     返り値 = ``[{"col", "row", "radius", "area", "fill", "score"}, …]``(score 降順、fill = 面積 / 外接円の面積で球らしさ)。
     半径が ``radius_range`` の外の塊は捨てる。"""
+    max_candidates = _check_limit(max_candidates, "max_candidates", "ball_detect")
     from scipy import ndimage
     if np.iscomplexobj(image):
         raise ValueError("ball_detect: image must be real-valued")
     require_finite(image, "ball_detect: image")
     img = np.asarray(image, np.float64)
-    max_candidates = require_int_param(max_candidates, "max_candidates", "ball_detect", minimum=0)
     if mode in ("color", "chroma"):
         if img.ndim != 3 or color is None:
             raise ValueError("mode='color'/'chroma' needs an (H, W, 3) image and color")

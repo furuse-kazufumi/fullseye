@@ -35,6 +35,7 @@ import math
 import numpy as np
 
 import lens_gpu as LG
+import optics
 from torch_lazy import F, torch
 
 __all__ = ["mueller_chain_apply", "polarized_bundle", "jones_to_mueller", "jones_element_batch", "mueller_element_batch", "chain",
@@ -58,7 +59,10 @@ def jones_element_batch(kind, angle_deg=0.0, retardance_deg=90.0, device="cpu", 
     """``(*shape, 2, 2)`` の複素 Jones 行列。式と規約は ``optics._jones_field``。"""
     if kind not in _JONES_KINDS:
         raise ValueError("jones_element_batch: unknown kind %r (choose from %s)" % (kind, "/".join(_JONES_KINDS)))
-    a = torch.deg2rad(_tens(angle_deg, device, dtype))
+    a_raw = _tens(angle_deg, device, dtype)
+    if not bool(torch.isfinite(a_raw).all()):
+        raise ValueError("jones_element_batch: angle_deg must be finite")
+    a = torch.deg2rad(a_raw)
     c, s = torch.cos(a), torch.sin(a)
     r = torch.stack((torch.stack((c, -s), -1), torch.stack((s, c), -1)), -2).to(torch.complex128 if a.dtype == torch.float64 else torch.complex64)
     if kind == "rotator":
@@ -67,7 +71,13 @@ def jones_element_batch(kind, angle_deg=0.0, retardance_deg=90.0, device="cpu", 
     if kind == "polarizer":
         j0[..., 0, 0] = 1.0
     else:
-        d = torch.deg2rad(_tens(retardance_deg, device, dtype)) if kind == "retarder" else \
+        if kind == "retarder":
+            d_raw = _tens(retardance_deg, device, dtype)
+            if not bool(torch.isfinite(d_raw).all()):
+                raise ValueError("jones_element_batch: retardance_deg must be finite")
+            d = torch.deg2rad(d_raw)
+        else:
+            d = \
             torch.deg2rad(torch.full_like(a, {"quarter_wave": 90.0, "half_wave": 180.0}[kind]))
         d = d.expand_as(a) if d.ndim <= a.ndim else d
         r = r.expand(d.shape + (2, 2))
@@ -81,10 +91,16 @@ def mueller_element_batch(kind, angle_deg=0.0, retardance_deg=90.0, device="cpu"
     """``(*shape, 4, 4)`` の Mueller 行列。式は ``optics._mueller_field``。"""
     if kind not in _MUELLER_KINDS:
         raise ValueError("mueller_element_batch: unknown kind %r (choose from %s)" % (kind, "/".join(_MUELLER_KINDS)))
-    a = torch.deg2rad(_tens(angle_deg, device, dtype))
+    a_raw = _tens(angle_deg, device, dtype)
+    if not bool(torch.isfinite(a_raw).all()):
+        raise ValueError("mueller_element_batch: angle_deg must be finite")
+    a = torch.deg2rad(a_raw)
     d = None
     if kind == "retarder":
-        d = torch.deg2rad(_tens(retardance_deg, device, dtype))
+        d_raw = _tens(retardance_deg, device, dtype)
+        if not bool(torch.isfinite(d_raw).all()):
+            raise ValueError("mueller_element_batch: retardance_deg must be finite")
+        d = torch.deg2rad(d_raw)
         a, d = torch.broadcast_tensors(a, d)
     c, s = torch.cos(2.0 * a), torch.sin(2.0 * a)
     m = torch.zeros(a.shape + (4, 4), dtype=a.dtype, device=a.device)
@@ -345,6 +361,28 @@ def jones_to_mueller(J):
 # --------------------------------------------------------------------------- #
 # 画像
 # --------------------------------------------------------------------------- #
+def _reflect_indices(n, pad, device):
+    """NumPy ``pad(mode='reflect')`` の index を返す( ``n <= pad`` も可)。
+
+    Return the same indices as NumPy reflect padding, including for tiny axes.
+    """
+    if n < 2:
+        raise ValueError("reflect padding needs an axis with at least two samples")
+    period = 2 * (n - 1)
+    j = torch.arange(-pad, n + pad, device=device)
+    m = torch.remainder(j, period)
+    return torch.where(m < n, m, period - m)
+
+
+def _pad_reflect(a, pad):
+    """小画像も ``np.pad(..., mode='reflect')`` と同じに ``(B, 1, H, W)`` を拡張する。
+
+    Pad ``(B, 1, H, W)`` like NumPy reflect padding, including tiny images.
+    """
+    return a.index_select(-2, _reflect_indices(a.shape[-2], pad, a.device)).index_select(
+        -1, _reflect_indices(a.shape[-1], pad, a.device))
+
+
 def polarization_demosaic_batch(raw, layout=((90.0, 45.0), (135.0, 0.0)), device="cpu", dtype="float64"):
     """``(B, H, W)`` のモザイク → ``(B, 4, H, W)``。``optics.polarization_demosaic`` と同じ鏡映と核。"""
     a = _tens(raw, device, dtype)
@@ -357,10 +395,10 @@ def polarization_demosaic_batch(raw, layout=((90.0, 45.0), (135.0, 0.0)), device
         raise ValueError("polarization_demosaic_batch: height and width must be even, got %r" % (tuple(a.shape[-2:]),))
     if not bool(torch.isfinite(a).all()):
         raise ValueError("polarization_demosaic_batch: raw contains non-finite values")
-    lay = [[float(layout[r][c]) % 180.0 for c in range(2)] for r in range(2)]
-    if sorted(v for row in lay for v in row) != [0.0, 45.0, 90.0, 135.0]:
-        raise ValueError("polarization_demosaic_batch: layout must hold each of 0, 45, 90, 135 once, got %r" % (layout,))
-    pad = F.pad(a[:, None], (2, 2, 2, 2), mode="reflect")
+    lay = optics._validate_polarization_layout(layout, "polarization_demosaic_batch")
+    # torch reflect needs more than the padding width samples; singleton/small
+    # images use replicate instead / 小さい画像では replicate に退避する。
+    pad = _pad_reflect(a[:, None], 2)
     H, W = pad.shape[-2:]
     planes = torch.zeros((a.shape[0], 4, H, W), dtype=a.dtype, device=a.device)
     for k, ang in enumerate((0.0, 45.0, 90.0, 135.0)):
@@ -376,14 +414,30 @@ def photoelastic_images_batch(delta_rad, axis_deg=0.0, analyzers="camera4", inte
 
     行列を組まず閉形式の Stokes ``S' = I(1, −sin2θ sinδ, cos2θ sinδ, cosδ)`` で直接計算する(同じ式の結果)。
     """
-    d = _tens(delta_rad, device, dtype)
-    th = torch.deg2rad(_tens(axis_deg, device, d.dtype))
-    d, th = torch.broadcast_tensors(d, th)
     if analyzers not in ("camera4", "stokes6"):
         raise ValueError("photoelastic_images_batch: analyzers must be camera4 or stokes6, got %r" % (analyzers,))
+    d = _tens(delta_rad, device, dtype)
+    th_deg = _tens(axis_deg, device, d.dtype)
+    d, th_deg = torch.broadcast_tensors(d, th_deg)
+    import photoelastic as _pe
+    finite = torch.isfinite(torch.cat((d.reshape(-1), th_deg.reshape(-1))))
+    finite_ok = bool(finite.all())
+    d_finite = finite[:d.numel()]
+    th_finite = finite[d.numel():]
+    if finite_ok:
+        d_count = th_count = 0
+    else:
+        d_count = int((~d_finite).sum())
+        th_count = int((~th_finite).sum())
+    _pe._field_tensor(d, "delta_rad", "photoelastic_polarization_images",
+                      finite_ok=(d_count == 0), nonfinite_count=d_count)
+    _pe._field_tensor(th_deg, "axis_deg", "photoelastic_polarization_images",
+                      finite_ok=(th_count == 0), nonfinite_count=th_count)
+    _pe._delta_tensor(d, "photoelastic_polarization_images")
+    i0 = _pe._scalar(float(intensity), "intensity", "photoelastic_polarization_images", lo=0.0, lo_open=False)
+    th = torch.deg2rad(th_deg)
     sd, cd = torch.sin(d), torch.cos(d)
     c2, s2 = torch.cos(2.0 * th), torch.sin(2.0 * th)
-    i0 = float(intensity)
     # S' = (S0 + S3 成分の位相子の作用)。_retarder_field の 3 列目 + 0 列目と同じ
     S0 = i0 * torch.ones_like(d)
     S1 = i0 * (-s2 * sd)
@@ -426,12 +480,42 @@ def sfp_render_batch(normals, refractive_index=1.5, specular_radiance=1.0, diffu
         nrm = nrm[None]
     if nrm.ndim != 4 or nrm.shape[-1] != 3:
         raise ValueError("sfp_render_batch: normals must be (B, H, W, 3), got %r" % (tuple(nrm.shape),))
-    rs = torch.as_tensor(float(specular_radiance), dtype=nrm.dtype, device=nrm.device).expand(nrm.shape[:-1])
-    rd = torch.as_tensor(float(diffuse_radiance), dtype=nrm.dtype, device=nrm.device).expand(nrm.shape[:-1])
-    a = _stokes_from_normals(nrm, float(refractive_index), "specular", rs)
-    b = _stokes_from_normals(nrm, float(refractive_index), "diffuse", rd)
+    rs_raw = _tens(specular_radiance, device, dtype)
+    rd_raw = _tens(diffuse_radiance, device, dtype)
+    angles = _tens(np.asarray(angles_deg, float), device, dtype)
+    finite = torch.isfinite(torch.cat((nrm.reshape(-1), rs_raw.reshape(-1), rd_raw.reshape(-1), angles.reshape(-1))))
+    finite_ok = bool(finite.all())
+    n_end = nrm.numel()
+    rs_end = n_end + rs_raw.numel()
+    rd_end = rs_end + rd_raw.numel()
+    angles_end = rd_end + angles.numel()
+    import sfpolar as _sf
+    if finite_ok:
+        normals_nonfinite = rs_nonfinite = rd_nonfinite = angles_nonfinite = 0
+    else:
+        normals_nonfinite = int((~finite[:n_end]).sum())
+        rs_nonfinite = int((~finite[n_end:rs_end]).sum())
+        rd_nonfinite = int((~finite[rs_end:rd_end]).sum())
+        angles_nonfinite = int((~finite[rd_end:angles_end]).sum())
+    _sf._normal_field_tensor(nrm, "sfp_render", finite_ok=(normals_nonfinite == 0),
+                             nonfinite_count=normals_nonfinite)
+    n = _sf._index(float(refractive_index), "sfp_render")
+    if rs_nonfinite:
+        raise ValueError("sfp_render: specular_radiance has %d non-finite value(s)" % rs_nonfinite)
+    if rd_nonfinite:
+        raise ValueError("sfp_render: diffuse_radiance has %d non-finite value(s)" % rd_nonfinite)
+    if angles_nonfinite:
+        raise ValueError("sfp_render: angles_deg has %d non-finite value(s)" % angles_nonfinite)
+    rs = _sf._radiance_field(rs_raw, "specular_radiance", "sfp_render", nrm.shape[:-1], tensor=True)
+    rd = _sf._radiance_field(rd_raw, "diffuse_radiance", "sfp_render", nrm.shape[:-1], tensor=True)
+    if not bool((rs != 0).any() | (rd != 0).any()):
+        raise ValueError("sfp_render: specular_radiance and diffuse_radiance are both zero — there is no light")
+    if angles.ndim != 1 or angles.numel() < 3 or angles.numel() > 64:
+        raise ValueError("sfp_render: angles_deg must hold 3..64 angles, got %d" % angles.numel())
+    a = _stokes_from_normals(nrm, n, "specular", rs)
+    b = _stokes_from_normals(nrm, n, "diffuse", rd)
     s0, s1, s2 = a[0] + b[0], a[1] + b[1], a[2] + b[2]
-    t = torch.deg2rad(torch.as_tensor(np.asarray(angles_deg, float), dtype=nrm.dtype, device=nrm.device))[None, :, None, None]
+    t = torch.deg2rad(angles)[None, :, None, None]
     img = 0.5 * (s0[:, None] + s1[:, None] * torch.cos(2.0 * t) + s2[:, None] * torch.sin(2.0 * t))
     img = torch.clamp(img, min=0.0)
     return img[0] if squeeze else img
@@ -453,17 +537,20 @@ def _bisect(f, target, lo, hi, increasing):
 def dolp_to_zenith_batch(dolp, refractive_index=1.5, model="diffuse", device="cpu", dtype="float64"):
     """``sfpolar.dolp_to_zenith`` の二分法(``out_of_range="clamp"`` の場合)を場で: ``zenith_deg`` と ``n_solutions``。"""
     rho = _tens(dolp, device, dtype)
-    n = float(refractive_index)
+    import sfpolar as _sf
+    n = _sf._index(float(refractive_index), "dolp_to_zenith")
+    model = _sf._model(model, "dolp_to_zenith")
+    finite = torch.isfinite(rho)
+    if not bool(finite.all()):
+        raise ValueError("dolp_to_zenith: dolp has %d non-finite value(s)" % int((~finite).sum()))
     if bool(((rho < 0.0) | (rho > 1.0)).any()):
-        raise ValueError("dolp_to_zenith_batch: dolp must be in [0, 1]")
+        raise ValueError("dolp_to_zenith: dolp must be in [0, 1], got range [%.6g, %.6g]"
+                         % (float(rho.min()), float(rho.max())))
     half = 0.5 * math.pi
     if model == "diffuse":
         rmax = (n * n - 1.0) / (n * n + 1.0)
         th = _bisect(lambda t: _rho_diffuse(t, n), torch.clamp(rho, max=rmax), 0.0, half, True)
         return {"zenith_deg": torch.rad2deg(th)[None], "n_solutions": (rho <= rmax).to(torch.int64)}
-    if model != "specular":
-        raise ValueError("dolp_to_zenith_batch: model must be 'diffuse' or 'specular', got %r" % (model,))
-    import sfpolar as _sf
     tb = math.atan(n)
     top = rho >= 1.0 - _sf._BREWSTER_EPS
     tgt = rho.masked_fill(top, 0.5)

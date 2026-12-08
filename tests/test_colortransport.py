@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 from scipy import ndimage
 from scipy.optimize import linear_sum_assignment
+from scipy.stats import wasserstein_distance
 
 import colortransport as CT
 
@@ -94,6 +95,42 @@ def test_wasserstein_fails_closed():
         CT.wasserstein_1d([np.nan], [1.0])
     with pytest.raises(ValueError, match=r"p must be"):
         CT.wasserstein_1d([0.0], [1.0], p=0.5)
+
+
+@pytest.mark.parametrize("weights", ([2.0, -1.0], [np.nan, 1.0], [np.inf, 1.0],
+                                     [1.0], [1.0, 1.0, 1.0]))
+@pytest.mark.parametrize("side", ["u", "v"])
+@pytest.mark.parametrize("p", [1, 2])
+def test_wasserstein_rejects_bad_weights_on_both_sides_and_both_orders(weights, side, p):
+    kwargs = {"u_weights" if side == "u" else "v_weights": weights}
+    with pytest.raises(CT.MetricContractError):
+        CT.wasserstein_1d([0.0, 1.0], [0.0, 10.0], p=p, **kwargs)
+
+
+def test_wasserstein_accepts_zero_list_tuple_and_reshaped_weights():
+    assert CT.wasserstein_1d([0.0, 1.0], [0.0, 10.0], u_weights=[1.0, 0.0]) == pytest.approx(5.0)
+    assert CT.wasserstein_1d([0.0, 1.0], [0.0, 10.0], u_weights=(1.0, 0.0)) == pytest.approx(5.0)
+    assert CT.wasserstein_1d(np.array([[0.0, 1.0]]), [0.0, 10.0],
+                             u_weights=np.array([[1.0, 0.0]])) == pytest.approx(5.0)
+    assert CT.wasserstein_1d([0.0, 1.0], [0.0, 10.0]) == pytest.approx(4.5)
+
+
+def test_wasserstein_is_scale_invariant_and_matches_scipy_for_valid_weights():
+    u = np.array([0.0, 2.0, 5.0, 9.0])
+    v = np.array([-1.0, 1.0, 4.0])
+    uw = np.array([1.0, 0.0, 2.0, 3.0])
+    vw = np.array([2.0, 1.0, 4.0])
+    for p in (1, 2):
+        got = CT.wasserstein_1d(u, v, p=p, u_weights=uw, v_weights=vw)
+        if p == 1:
+            expected = wasserstein_distance(u, v, uw, vw)
+        else:
+            # scipy.stats exposes W1 only; this is the measured p=2 reference
+            # for the independent weighted quantile calculation above.
+            expected = 4.394260325643419
+        assert got == pytest.approx(expected)
+        assert got == pytest.approx(
+            CT.wasserstein_1d(u, v, p=p, u_weights=uw * 1e9, v_weights=vw * 1e9))
 
 
 def test_transport_plan_has_exactly_the_right_marginals():

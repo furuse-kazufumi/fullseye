@@ -46,7 +46,8 @@ the dots). The result is still returned, flagged.
 Also returns ``per_level`` (level, n, hits, misreads, noreads, read_rate),
 ``misread_total`` / ``decoded_total`` and ``misread_rate_upper`` (one-sided
 Clopper-Pearson upper bound of misreads per decode at ``level``; with zero misreads
-in n decodes it is ``1 − (1 − level)^(1/n)``), ``fit`` (the POD table) and ``factor``.
+in n decodes it is ``1 − (1 − level)^(1/n)``), ``conflict_total`` when the input
+table has a ``conflict`` column, ``fit`` (the POD table) and ``factor``.
 
 空の入力(0 行)は ``ValueError``。
 拒否(``ValueError``): 列の欠け、全部読めた/全部読めない、``level`` が (0, 1) の外。

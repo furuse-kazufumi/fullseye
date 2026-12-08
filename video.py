@@ -107,6 +107,8 @@ def _coerce(frame, gray: bool, dtype: str = "float64", gray_backend: str = "auto
     honoured. Integer gray conversion uses :func:`_gray_u8`.
     """
     a = np.asarray(frame)
+    if np.issubdtype(a.dtype, np.inexact) and not np.isfinite(a).all():
+        raise ValueError("decoded frame contains NaN or infinity")
     if a.ndim == 3 and a.shape[2] == 4:          # RGBA → drop alpha
         a = a[:, :, :3]
     if dtype != "float64":
@@ -257,6 +259,8 @@ def iter_frames(path: str, gray: bool = True, step: int = 1, start: int = 0,
                     kept += 1
                     if cap is not None and kept >= cap:
                         break
+            except ValueError:
+                raise
             except Exception:
                 ok = False                      # decode failure part-way through
             finally:
@@ -373,13 +377,20 @@ def frame_pairs(frames):
 
 
 def _to_uint8_frame(f) -> np.ndarray:
-    """A gray/RGB frame → uint8 for encoding.
+    """A gray/RGB/RGBA frame → uint8 for encoding.
+
+    受け付ける形は gray ``(H, W)``、単一チャネル ``(H, W, 1)``、RGB
+    ``(H, W, 3)``、RGBA ``(H, W, 4)`` です。単一チャネルは gray に、RGBA は
+    RGB に正規化します / Accepted shapes are gray ``(H, W)``, ``(H, W, 1)``
+    (squeezed), RGB ``(H, W, 3)`` and RGBA ``(H, W, 4)`` (alpha dropped).
 
     uint8 passes through; any other integer dtype (uint16, int) is scaled by its
     dtype range (so a real 16-bit frame is not silently crushed to 0/1); a float
     frame is treated as already in ``[0, 1]`` and clipped.
     """
     a = np.asarray(f)
+    if a.ndim == 3 and a.shape[-1] == 1:
+        a = a[..., 0]
     if np.issubdtype(a.dtype, np.inexact) and not np.isfinite(a).all():
         raise ValueError("video frames must contain only finite values")
     if a.dtype == np.uint8:
@@ -476,10 +487,17 @@ def _count_stored_frames(path: str):
 def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> None:
     """Encode a sequence of frames to *path* (``.mp4`` or ``.gif``).
 
-    *frames* is any iterable of gray ``(H, W)`` or RGB ``(H, W, 3)`` arrays, each
-    float ``[0, 1]`` or already uint8. mp4 needs even width/height (H.264): odd
-    dimensions are padded by one pixel (edge-replicated) so encoding never fails
-    silently.
+    *frames* is any iterable of gray ``(H, W)``, single-channel ``(H, W, 1)``, RGB
+    ``(H, W, 3)`` or RGBA ``(H, W, 4)`` arrays, each
+    float ``[0, 1]`` or already uint8. Every frame must have the same spatial
+    ``(H, W)`` shape; a mismatch raises ``ValueError`` with the frame index and
+    both shapes before that frame is encoded. GIF may mix gray and RGB frames
+    of that spatial size (gray is expanded to RGB without losing pixels).
+    GIF and mp4 both accept RGBA after dropping alpha. mp4 needs even width/height
+    (H.264): odd
+    dimensions are padded by one pixel (edge-replicated) after the spatial
+    check. A mid-stream mp4 error may leave a partial file, as with other
+    encoding errors.
 
     **Every frame is kept.** Pillow's GIF writer normally merges a frame that is
     pixel-identical to its predecessor into it, which silently collapses a held
@@ -503,16 +521,33 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
     Raises ``RuntimeError`` if imageio is unavailable and ``ValueError`` for an
     empty sequence.
     """
+    if isinstance(fps, (bool, np.bool_)):
+        raise ValueError("fps must be a finite positive number, got %r" % (fps,))
+    try:
+        fps = float(fps)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("fps must be a finite positive number, got %r" % (fps,)) from None
+    if not np.isfinite(fps) or fps <= 0.0:
+        raise ValueError("fps must be a finite positive number, got %r" % (fps,))
     path = os.fspath(path)
     imageio = _imageio()
     if imageio is None:
         raise RuntimeError("write_video needs imageio (with imageio-ffmpeg for mp4)")
     if path.lower().endswith(_VIDEO_EXTS):
-        writer = imageio.get_writer(path, fps=float(fps), macro_block_size=1)
+        writer = imageio.get_writer(path, fps=fps, macro_block_size=1)
         n_written = 0
+        expected_shape = None
         try:
             for frame in frames:
                 a = _to_uint8_frame(frame)
+                if expected_shape is None:
+                    expected_shape = a.shape[:2]
+                elif a.shape[:2] != expected_shape:
+                    raise ValueError(
+                        "write_video: frame %d is %r but frame 0 is %r; all frames "
+                        "must share (H, W) (a video encoder cannot preserve ragged frames)"
+                        % (n_written, a.shape[:2], expected_shape)
+                    )
                 ph = a.shape[0] % 2
                 pw = a.shape[1] % 2
                 if ph or pw:
@@ -534,7 +569,7 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
         # works but is deprecated in imageio 2.28+. Convert explicitly. Pillow is
         # driven directly (not via imageio.mimsave) so the duplicate-frame merge
         # can be switched off — imageio forwards no keyword that does it.
-        duration_ms = 1000.0 / float(fps)
+        duration_ms = 1000.0 / fps
         try:
             _write_gif_all_frames(path, seq, duration_ms)
         except ImportError:                          # no Pillow: imageio's own path

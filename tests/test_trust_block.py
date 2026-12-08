@@ -314,4 +314,5 @@ def test_summary_shows_each_minor_release_and_both_sides_of_each_definition_chan
     assert len(hist["definition_changes"]) == 2
     for ch in hist["definition_changes"]:
         assert ch["version"] in shown and ch["compare_with"] in shown, ch
+    assert hist["rows"][-2]["version"] in shown
     assert shown[-1] == data["version"]

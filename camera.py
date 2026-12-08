@@ -46,6 +46,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from geometry_validation import check_rotation, integral_value
+
 __all__ = [
     "intrinsic_matrix", "decompose_intrinsics", "projection_matrix",
     "project_points", "backproject", "depth_to_points", "normals_from_depth",
@@ -99,9 +101,7 @@ def rodrigues(rvec) -> np.ndarray:
 
 def rotation_log(R) -> np.ndarray:
     """Rotation matrix (3, 3) -> axis-angle vector (3,). Inverse of :func:`rodrigues`."""
-    R = np.asarray(R, np.float64)
-    if R.shape != (3, 3):
-        raise ValueError("R must be 3x3")
+    R = check_rotation(R, "rotation_log", proper=True)
     # ★2026-11-04(外部監査 v0.9.0 F5): 角は arccos でなく atan2(sinθ, cosθ)(arccos は π の近くで桁落ちし、π−1e-9 で
     #   角を 1e-8 外した)。π の近くの軸は対称部 (R+Rᵀ)/2 − cosθ I = (1−cosθ) a aᵀ の最大対角の列から取り、
     #   向きは歪対称部 sinθ·a から取る(以前は向きを見ず、θ < π では逆向きの軸 = 別の回転を返しえた)。
@@ -161,10 +161,14 @@ def decompose_intrinsics(K) -> dict:
 
 
 def projection_matrix(K, R=None, t=None) -> np.ndarray:
-    """Build the 3x4 projection ``P = K @ [R | t]``. ``R``/``t`` default to the
-    identity pose (camera at the world origin looking down +Z)."""
+    """Build ``P = K @ [R | t]`` from a finite orthonormal ``R``.
+
+    ``R``/``t`` default to the identity pose (camera at the world origin looking
+    down +Z).  ``R`` is required to be orthonormal, but det=−1 is accepted for
+    coordinate-system changes used by projection paths.
+    """
     K = _K3(K)
-    R = np.eye(3) if R is None else np.asarray(R, np.float64)
+    R = np.eye(3) if R is None else check_rotation(R, "projection_matrix", proper=False)
     t = np.zeros(3) if t is None else np.asarray(t, np.float64).ravel()
     if R.shape != (3, 3) or t.size != 3:
         raise ValueError("R must be 3x3 and t length-3")
@@ -172,12 +176,8 @@ def projection_matrix(K, R=None, t=None) -> np.ndarray:
 
 
 # --- projection / back-projection ------------------------------------------- #
-def project_points(points, K, R=None, t=None):
-    """Project world points (N, 3) to pixels. Returns ``(uv (N,2), depth (N,))``.
-
-    ``depth`` is the camera-frame Z of each point (negative = behind the camera —
-    the pixel is still returned but is not physically visible; callers that need
-    only visible points should filter on ``depth > 0``)."""
+def _project_points_impl(points, K, R=None, t=None):
+    """Unchecked projection implementation for trusted solver-internal calls."""
     P = _pts3(points)
     K = _K3(K)
     R = np.eye(3) if R is None else np.asarray(R, np.float64)
@@ -188,6 +188,17 @@ def project_points(points, K, R=None, t=None):
         raise ValueError("project_points: pose must be finite")
     Xc = P @ R.T + t
     return _project_camframe(Xc, K)
+
+
+def project_points(points, K, R=None, t=None):
+    """Project world points (N, 3) to pixels. Returns ``(uv (N,2), depth (N,))``.
+
+    ``depth`` is the camera-frame Z of each point (negative = behind the camera —
+    the pixel is still returned but is not physically visible; callers that need
+    only visible points should filter on ``depth > 0``)."""
+    if R is not None:
+        R = check_rotation(R, "project_points", proper=False)
+    return _project_points_impl(points, K, R, t)
 
 
 def backproject(pixels, depth, K) -> np.ndarray:
@@ -381,22 +392,41 @@ def normals_from_depth_edgeaware(depth, K, max_jump_rel: float = 0.02) -> np.nda
 
 
 # --- triangulation ---------------------------------------------------------- #
-def triangulate(uv1, uv2, P1, P2) -> np.ndarray:
+_TRIANGULATION_REL_TOL = 1e-12
+
+
+def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
     """Linear (DLT) triangulation of matched pixels from two views (H&Z §12.2).
 
     ``uv1``/``uv2`` are (N, 2) corresponding pixels; ``P1``/``P2`` the 3x4
     projection matrices (see :func:`projection_matrix`). Returns the reconstructed
-    world points (N, 3)."""
+    world points (N, 3). A near-parallel but finite correspondence remains finite
+    when its effective condition test passes; rows become NaN only when the
+    homogeneous result is non-finite, at infinity, or fails that test. If
+    ``return_mask=True``,
+    returns ``(points, degenerate_mask)`` where true marks those rows.
+
+    The conditioning test uses the non-null DLT singular values: ``s[0] / s[-2]``
+    is the effective condition number because the final singular value is the
+    homogeneous solution and is zero for every exact correspondence.
+
+    Raises ``ValueError`` for malformed or non-finite points/projection matrices.
+    """
     a = _pts2(uv1)
     b = _pts2(uv2)
     if a.shape != b.shape:
         raise ValueError("uv1 and uv2 must have the same shape")
+    if not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError("uv1 and uv2 must contain only finite values")
     P1 = np.asarray(P1, np.float64)
     P2 = np.asarray(P2, np.float64)
     if P1.shape != (3, 4) or P2.shape != (3, 4):
         raise ValueError("P1/P2 must be 3x4 projection matrices")
+    if not np.isfinite(P1).all() or not np.isfinite(P2).all():
+        raise ValueError("P1/P2 must contain only finite values")
     N = a.shape[0]
-    out = np.empty((N, 3))
+    out = np.full((N, 3), np.nan)
+    degenerate = np.zeros(N, dtype=bool)
     for i in range(N):
         A = np.stack([
             a[i, 0] * P1[2] - P1[0],
@@ -404,10 +434,22 @@ def triangulate(uv1, uv2, P1, P2) -> np.ndarray:
             b[i, 0] * P2[2] - P2[0],
             b[i, 1] * P2[2] - P2[1],
         ])
-        _, _, Vt = np.linalg.svd(A)
+        _, s, Vt = np.linalg.svd(A, full_matrices=True)
         X = Vt[-1]
-        out[i] = X[:3] / (X[3] if abs(X[3]) > 1e-12 else 1e-12)
-    return out
+        effective_condition = (s[0] / s[-2]
+                               if s[0] > 0.0 and s[-2] > 0.0 else np.inf)
+        at_infinity = abs(X[3]) <= _TRIANGULATION_REL_TOL * max(
+            np.linalg.norm(X[:3]), np.finfo(float).tiny)
+        ill_conditioned = effective_condition >= 1.0 / _TRIANGULATION_REL_TOL
+        if (not np.isfinite(X).all() or at_infinity or ill_conditioned):
+            degenerate[i] = True
+            continue
+        point = X[:3] / X[3]
+        if np.isfinite(point).all():
+            out[i] = point
+        else:
+            degenerate[i] = True
+    return (out, degenerate) if return_mask else out
 
 
 def reprojection_error(points3d, uv, K, R=None, t=None) -> np.ndarray:
@@ -576,7 +618,7 @@ def _pnp_refine(X, uv, K, R0, t0, iters):
     def residual(xi):
         R = rodrigues(xi[:3])
         t = xi[3:]
-        proj, _ = project_points(X, K, R, t)
+        proj, _ = _project_points_impl(X, K, R, t)
         return (proj - uv).ravel()
 
     r = residual(xi)
@@ -685,18 +727,29 @@ def fundamental_matrix(uv1, uv2) -> np.ndarray:
     b = _pts2(uv2)
     if a.shape != b.shape or a.shape[0] < 8:
         raise ValueError("need >= 8 equal-count correspondences")
+    if not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError("correspondences must contain only finite values")
     ah, T1 = _normalize_2d(a)
     bh, T2 = _normalize_2d(b)
     u1, v1 = ah[:, 0], ah[:, 1]
     u2, v2 = bh[:, 0], bh[:, 1]
     A = np.stack([u2 * u1, u2 * v1, u2, v2 * u1, v2 * v1, v2, u1, v1, np.ones_like(u1)], 1)
-    _, _, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    _, sA, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    rank_ratio = sA[7] / sA[0] if sA[0] > 0.0 else 0.0
+    if not np.isfinite(rank_ratio) or rank_ratio <= 1e-12:
+        raise ValueError(
+            "degenerate correspondences: eight-point design matrix has "
+            "insufficient rank (rank < 8)"
+        )
     F = Vt[-1].reshape(3, 3)
     U, S, Vt2 = np.linalg.svd(F)                # enforce rank 2
     S[2] = 0.0
     F = U @ np.diag(S) @ Vt2
     F = T2.T @ F @ T1                           # denormalize
-    return F / (F[2, 2] if abs(F[2, 2]) > 1e-12 else np.linalg.norm(F))
+    scale = F[2, 2] if abs(F[2, 2]) > 1e-12 else np.linalg.norm(F)
+    if not np.isfinite(scale) or abs(scale) <= np.finfo(float).tiny:
+        raise ValueError("degenerate correspondences: fundamental matrix has no finite scale")
+    return F / scale
 
 
 def essential_matrix(uv1, uv2, K, K2=None) -> np.ndarray:
@@ -708,19 +761,29 @@ def essential_matrix(uv1, uv2, K, K2=None) -> np.ndarray:
     ``x2n^T E x1n = 0`` for normalized rays ``xn = K^-1 x``."""
     a = _pts2(uv1)
     b = _pts2(uv2)
+    if a.shape != b.shape:
+        raise ValueError("need equal-count correspondences")
+    if a.shape[0] < 8:
+        raise ValueError("need >= 8 correspondences")
+    if not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError("correspondences must contain only finite values")
     K = _K3(K)
     K2 = K if K2 is None else _K3(K2)
     Ki1, Ki2 = np.linalg.inv(K), np.linalg.inv(K2)
     an = (np.hstack([a, np.ones((a.shape[0], 1))]) @ Ki1.T)[:, :2]
     bn = (np.hstack([b, np.ones((b.shape[0], 1))]) @ Ki2.T)[:, :2]
-    if an.shape[0] < 8:
-        raise ValueError("need >= 8 correspondences")
     ah, T1 = _normalize_2d(an)
     bh, T2 = _normalize_2d(bn)
     u1, v1 = ah[:, 0], ah[:, 1]
     u2, v2 = bh[:, 0], bh[:, 1]
     A = np.stack([u2 * u1, u2 * v1, u2, v2 * u1, v2 * v1, v2, u1, v1, np.ones_like(u1)], 1)
-    _, _, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    _, sA, Vt = np.linalg.svd(A, full_matrices=A.shape[0] < A.shape[1])
+    rank_ratio = sA[7] / sA[0] if sA[0] > 0.0 else 0.0
+    if not np.isfinite(rank_ratio) or rank_ratio <= 1e-12:
+        raise ValueError(
+            "degenerate correspondences: essential eight-point design matrix "
+            "has insufficient rank (rank < 8)"
+        )
     E = Vt[-1].reshape(3, 3)
     E = T2.T @ E @ T1
     U, S, Vt2 = np.linalg.svd(E)
@@ -733,6 +796,11 @@ def essential_from_fundamental(F, K, K2=None) -> np.ndarray:
     """``E = K2^T @ F @ K`` — convert a fundamental matrix to essential given the
     intrinsics of both cameras (``K2`` defaults to ``K``)."""
     F = np.asarray(F, np.float64)
+    if F.shape != (3, 3) or not np.isfinite(F).all():
+        raise ValueError("F must be a finite 3x3 fundamental matrix")
+    s = np.linalg.svd(F, compute_uv=False)
+    if s[0] <= 0.0 or s[1] <= 1e-12 * s[0]:
+        raise ValueError("degenerate fundamental matrix: rank < 2")
     K = _K3(K)
     K2 = K if K2 is None else _K3(K2)
     return K2.T @ F @ K
@@ -804,10 +872,11 @@ def recover_pose(E, uv1, uv2, K, K2=None):
         for sign in (1.0, -1.0):
             tt = sign * t
             P2 = projection_matrix(K2, R, tt)
-            X = triangulate(a, b, P1, P2)
+            X, degenerate = triangulate(a, b, P1, P2, return_mask=True)
             z1 = X[:, 2]
             z2 = (X @ R.T + tt)[:, 2]
-            infront = (z1 > 0) & (z2 > 0)
+            valid = (~degenerate) & np.isfinite(X).all(axis=1)
+            infront = valid & (z1 > 0) & (z2 > 0)
             n = int(infront.sum())
             if best is None or n > best[0]:
                 best = (n, R, tt, infront)
@@ -823,9 +892,13 @@ def recover_pose(E, uv1, uv2, K, K2=None):
     # on CI's OpenBLAS); a healthy pose reprojects to sub-pixel here.
     n_best, R, tt, infront = best
     if n_best > 0:
-        Xw = triangulate(a, b, P1, projection_matrix(K2, R, tt))[infront]
-        uvr, _ = project_points(Xw, K2, R, tt)
-        err = np.linalg.norm(uvr - b[infront], axis=1)
+        Xw, degenerate = triangulate(
+            a, b, P1, projection_matrix(K2, R, tt), return_mask=True
+        )
+        valid = infront & ~degenerate & np.isfinite(Xw).all(axis=1)
+        Xw = Xw[valid]
+        uvr, _ = _project_points_impl(Xw, K2, R, tt)
+        err = np.linalg.norm(uvr - b[valid], axis=1)
         if float(np.median(err)) > 10.0:        # px — 健全ペアは合成でも実写でも桁下
             raise ValueError("degenerate correspondences (zero baseline / pure "
                              "rotation): triangulated points do not reproject "
@@ -840,6 +913,12 @@ def epipolar_lines(F, uv, which: int = 2) -> np.ndarray:
     image 1. ``which=1``: lines ``l1 = F^T @ x2`` in image 1 for points in image 2.
     Each returned row ``[a, b, c]`` is the line ``a*u + b*v + c = 0``, normalized so
     ``a^2 + b^2 = 1``."""
+    try:
+        which = integral_value(which, "epipolar_lines which")
+    except ValueError:
+        raise ValueError("epipolar_lines which must be 1 or 2 (got %r)" % (which,))
+    if which not in (1, 2):
+        raise ValueError("epipolar_lines which must be 1 or 2 (got %r)" % (which,))
     F = np.asarray(F, np.float64)
     p = _pts2(uv)
     xh = np.hstack([p, np.ones((p.shape[0], 1))])
@@ -863,6 +942,32 @@ def _dist_coeffs(dist):
     return k1, k2, k3, p1, p2
 
 
+def _pixels_to_normalized(uv, K):
+    """Convert pixels to normalized rays, retaining a non-zero K skew term.
+
+    画素を完全な内部行列の逆行列で正規化する。Zero-skew keeps the historical
+    scalar operation order so the established result remains bit-for-bit stable.
+    """
+    if K[0, 1] == 0.0:
+        return ((uv[:, 0] - K[0, 2]) / K[0, 0],
+                (uv[:, 1] - K[1, 2]) / K[1, 1])
+    q = np.column_stack([uv, np.ones(len(uv))]) @ np.linalg.inv(K).T
+    q = q[:, :2] / q[:, 2:3]
+    return q[:, 0], q[:, 1]
+
+
+def _normalized_to_pixels(x, y, K):
+    """Project normalized coordinates through the complete intrinsic matrix.
+
+    正規化座標を同じ K で画素へ戻す。The zero-skew branch preserves the
+    historical scalar operation order for exact backwards compatibility.
+    """
+    if K[0, 1] == 0.0:
+        return np.stack([K[0, 0] * x + K[0, 2], K[1, 1] * y + K[1, 2]], 1)
+    q = np.column_stack([x, y, np.ones(len(x))]) @ K.T
+    return q[:, :2] / q[:, 2:3]
+
+
 def distort_points(uv, K, dist) -> np.ndarray:
     """Apply radial-tangential lens distortion to ideal pixels (Brown 1971).
 
@@ -872,16 +977,14 @@ def distort_points(uv, K, dist) -> np.ndarray:
     uv = _pts2(uv)
     K = _K3(K)
     k1, k2, k3, p1, p2 = _dist_coeffs(dist)
-    fx, fy, cx, cy = K[0, 0], K[1, 1], K[0, 2], K[1, 2]
-    x = (uv[:, 0] - cx) / fx
-    y = (uv[:, 1] - cy) / fy
+    x, y = _pixels_to_normalized(uv, K)
     r2 = x * x + y * y
     radial = 1.0 + k1 * r2 + k2 * r2 ** 2 + k3 * r2 ** 3
     dx = 2 * p1 * x * y + p2 * (r2 + 2 * x * x)
     dy = p1 * (r2 + 2 * y * y) + 2 * p2 * x * y
     xd = x * radial + dx
     yd = y * radial + dy
-    return np.stack([fx * xd + cx, fy * yd + cy], 1)
+    return _normalized_to_pixels(xd, yd, K)
 
 
 def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
@@ -892,9 +995,7 @@ def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
     uv = _pts2(uv)
     K = _K3(K)
     k1, k2, k3, p1, p2 = _dist_coeffs(dist)
-    fx, fy, cx, cy = K[0, 0], K[1, 1], K[0, 2], K[1, 2]
-    xd = (uv[:, 0] - cx) / fx
-    yd = (uv[:, 1] - cy) / fy
+    xd, yd = _pixels_to_normalized(uv, K)
     x, y = xd.copy(), yd.copy()
     # track the best iterate by how well it re-distorts back onto the input, so a
     # non-contractive fixed point (extreme distortion where |g'|>1 gives a period-2
@@ -921,7 +1022,7 @@ def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
         best_res = np.where(upd, res, best_res)
         best_x = np.where(upd, x, best_x)
         best_y = np.where(upd, y, best_y)
-    return np.stack([fx * best_x + cx, fy * best_y + cy], 1)
+    return _normalized_to_pixels(best_x, best_y, K)
 
 
 def _distortion_field(shape, K, dist, *, forward):
@@ -1051,7 +1152,7 @@ def stereo_rectify(K1, K2, R, t):
     ``t`` along -x) the rotations come back ~identity."""
     K1 = _K3(K1)
     K2 = _K3(K2)
-    R = np.asarray(R, np.float64)
+    R = check_rotation(R, "stereo_rectify", proper=True)
     t = np.asarray(t, np.float64).ravel()
     if R.shape != (3, 3) or t.size != 3:
         raise ValueError("R must be 3x3 and t length-3")

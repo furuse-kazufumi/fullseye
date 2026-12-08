@@ -108,3 +108,18 @@ def test_mesh_formats_reject_corrupt_inputs_by_name():
 def test_mesh_writers_reject_degenerate_face():
     with pytest.raises(ValueError, match="degenerate face at index 0"):
         fileio.mesh_write_stl((V, np.array([[0, 0, 1]])), binary=True)
+
+
+def test_binary_stl_rejects_float32_overflow():
+    vertices = np.array([[1e40, 0, 0], [1e40, 1e30, 0], [1e40, 0, 1e30]], dtype=np.float64)
+    with pytest.raises(ValueError, match="finite float32"):
+        fileio.mesh_write_stl((vertices, np.array([[0, 1, 2]], dtype=np.int64)), binary=True)
+
+
+def test_mesh_binary_stl_rejects_float32_overflow(tmp_path):
+    import mesh
+
+    vertices = np.array([[1e40, 0, 0], [1e40, 1e30, 0], [1e40, 0, 1e30]], dtype=np.float64)
+    with pytest.raises(ValueError, match="finite float32"):
+        mesh.write_mesh(str(tmp_path / "overflow.stl"), vertices,
+                        np.array([[0, 1, 2]], dtype=np.int64), binary=True)

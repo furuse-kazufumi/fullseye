@@ -33,8 +33,8 @@ version: 1.2.9  # fullseye lib version this note was generated for
 渡したなら ``"sphericity"`` も)。降順に並べ、同点はラベル番号の昇順で割る
 (**決定的**)。*top* を与えると上位 N 件だけ返す。
 
-実在するラベルは ``np.bincount`` の非ゼロから取る。``labels.max()`` を成分数と
-見なさないので、番号に欠番があっても件数も順位も狂わない
+実在するラベルは ``np.unique`` で取る。``labels.max()`` を成分数と見なさないので、
+番号に欠番があっても件数も順位も狂わない
 (``tests/test_volcolor.py::test_stats_do_not_invent_the_component_count_from_max``)。
 
 Raises ``ValueError`` when *measure* is not a numeric key of *props*, when

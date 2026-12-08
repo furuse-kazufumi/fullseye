@@ -708,9 +708,69 @@
    "tests": 33476
   },
   {
+   "version": "1.2.6",
+   "tag": "v1.2.6",
+   "date": "2026-12-07",
+   "registry": 935,
+   "nary": 17,
+   "color": 12,
+   "ledger": 2889,
+   "ledger_families": 59,
+   "index": 3853,
+   "index_tiers": [
+    "color",
+    "ledger",
+    "nary",
+    "registry"
+   ],
+   "halcon": 1017,
+   "poc": 318,
+   "tests": 33796
+  },
+  {
+   "version": "1.2.7",
+   "tag": "v1.2.7",
+   "date": "2026-12-07",
+   "registry": 935,
+   "nary": 17,
+   "color": 12,
+   "ledger": 2889,
+   "ledger_families": 59,
+   "index": 3853,
+   "index_tiers": [
+    "color",
+    "ledger",
+    "nary",
+    "registry"
+   ],
+   "halcon": 1017,
+   "poc": 318,
+   "tests": 33743
+  },
+  {
+   "version": "1.2.8",
+   "tag": "v1.2.8",
+   "date": "2026-12-08",
+   "registry": 935,
+   "nary": 17,
+   "color": 12,
+   "ledger": 2889,
+   "ledger_families": 59,
+   "index": 3853,
+   "index_tiers": [
+    "color",
+    "ledger",
+    "nary",
+    "registry"
+   ],
+   "halcon": 1017,
+   "poc": 318,
+   "tests": 34291
+  },
+  {
    "version": "1.2.9",
    "tag": "v1.2.9",
-   "date": "2026-12-07",
+   "date": "2026-12-08",
    "registry": 935,
    "nary": 17,
    "color": 12,
@@ -725,7 +785,7 @@
    ],
    "halcon": 1017,
    "poc": 318,
-   "tests": 33589
+   "tests": 34408
   }
  ]
 }

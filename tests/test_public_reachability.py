@@ -56,6 +56,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 数字は不可視な関数の本数で、増減しても意図的なら書き換えてよい。
 _INTERNAL = {
     "accel_bridge": 9, "accel_vol": 3,
+    # 2026-12-07 1.2.6: geometry_validation (5), accel_reflect (2), and
+    # jacobian_stats (1), plus accel.prepare_host_input and
+    # gpu_route.cpu_fallback_reason, are implementation-only helpers.
+    "accel_reflect": 2, "geometry_validation": 5, "jacobian_stats": 1,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。
     "arrayguard": 3,
     # 2026-11-12 safe_xml(fix/safe-xml-parse-2026-11-12): XML を DOCTYPE・実体の増幅なしで読む内部の層 4 本。
@@ -548,7 +552,12 @@ def test_pending_exposure_shrinks_when_fixed():
 #   backend_safe.require_int_param / require_positive_finite(op 入力の共通の検査)、defs_io.atomic_write /
 #   atomic_write_pair(書き込みの原子性)、gpu_tier_rules の 5 本と json_safety.reject_duplicate_keys(上の _INTERNAL)。
 # 2026-12-06 1.2.5 の統合: defs_io と MCP の内部補助 5 本が増え、実測 1609 になった。
-_HIDDEN_FUNCTIONS_TODAY = 1609
+# 2026-12-07 1.2.6 の統合: geometry_validation 5、accel_reflect 2、
+#   jacobian_stats 1、accel.prepare_host_input 1、gpu_route.cpu_fallback_reason 1。
+#   geometry_validation は public reachability の重複登録を除き、今回の実測は 1619 になった。
+# Measured on 2026-12-08 after merging 1.2.7 into 1.2.8: 1621 (base 1609, +2 from 1.2.8, +10 from 1.2.7).
+# 2026-12-08 1.2.7 を 1.2.8 に取り込んだ後の実測: 1621(基点 1609、1.2.8 側 +2、1.2.7 側 +10)。
+_HIDDEN_FUNCTIONS_TODAY = 1621
 
 
 def _hidden_total():

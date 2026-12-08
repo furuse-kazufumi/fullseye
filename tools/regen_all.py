@@ -815,6 +815,7 @@ EXCLUDED = {
 _OUT_REASON = "出力は out/(gitignore)で、コミット物を書かない。"
 NOT_A_GENERATOR = {
     "tools/poc_collection_pages.py": "共有ページ部品。生成器から呼ばれる同期・描画関数だけを持ち、単体ではリポジトリの生成物を書かない。",
+    "tools/gpu_parity_audit.py": "CPU/torch/CUDA の小さな parity を監査する道具。%s" % _OUT_REASON,
     # ---- 2026-11-10: CI の道具(PR のテストの選択・依存の版の比較・全数の失敗の記録)。CI の作業場にだけ書く ----
     "tools/installer_e2e.py": ("配布 wheel を使い捨ての CI 作業場で検査する道具。venv・ログ・"
                                  "メニュー・台帳は --workdir の外部一時領域だけに作り、"

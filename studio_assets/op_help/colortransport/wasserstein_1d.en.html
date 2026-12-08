@@ -12,7 +12,10 @@
 <p>p : float</p>
 <p>The order. <code style="color:#22d3bf">p=1</code> is the Earth Mover distance, <code style="color:#22d3bf">p=2</code> the 2-Wasserstein.</p>
 <p>u_weights, v_weights : array_like, optional</p>
-<p>Per-sample weights (normalised internally to sum to 1).</p>
+<p>Non-negative, finite per-sample weights. They must have the same length as the value samples,</p>
+<p>and zero weights are allowed (normalised internally to sum to 1).</p>
+<p>Weights are flattened like the samples; negative, non-finite, or</p>
+<p>mismatched-length weights raise <code style="color:#22d3bf">MetricContractError</code>.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>float</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>

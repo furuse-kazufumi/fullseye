@@ -749,13 +749,22 @@ def _ssim_span_guard(a, b, data_range):
                 )
 
 
-def _prep_ssim(a, b, data_range, win_size, sigma, channel_axis):
+def _validate_ssim_params(win_size, sigma, K1, K2):
+    """Validate parameters shared by SSIM and MS-SSIM."""
+    if not isinstance(win_size, (int, np.integer)) or win_size % 2 == 0 or win_size < 3:
+        raise MetricContractError(f"win_size must be an odd integer >= 3, got {win_size}")
+    try:
+        sigma_ok = bool(np.isfinite(sigma) and sigma > 0)
+    except (TypeError, ValueError):
+        sigma_ok = False
+    if not sigma_ok:
+        raise MetricContractError(f"sigma must be a positive finite number, got {sigma!r}")
+
+
+def _prep_ssim(a, b, data_range, win_size, sigma, K1, K2, channel_axis):
     fa, fb = _as_float_pair(a, b)
     dr = data_range_of(a, b, data_range=data_range)
-    if win_size % 2 == 0 or win_size < 3:
-        raise MetricContractError(f"win_size must be an odd integer >= 3, got {win_size}")
-    if not np.isfinite(sigma) or sigma <= 0:
-        raise MetricContractError(f"sigma must be a positive finite number, got {sigma!r}")
+    _validate_ssim_params(win_size, sigma, K1, K2)
     if channel_axis is None:
         planes = [(fa, fb)]
         spatial = fa.shape
@@ -799,7 +808,7 @@ def ssim_map(a, b, data_range=None, win_size=11, sigma=1.5, K1=0.01, K2=0.03,
     - 返り値: float64 マップ。1 が局所的に一致、負にもなりうる(構造が反転)。
     - 失敗: 形の不一致 / 空 / 非有限 / ``sigma <= 0`` / 偶数か 3 未満の ``win_size``。
     """
-    planes, dr, _ = _prep_ssim(a, b, data_range, win_size, sigma, channel_axis)
+    planes, dr, _ = _prep_ssim(a, b, data_range, win_size, sigma, K1, K2, channel_axis)
     maps = [_ssim_channel(pa, pb, dr, win_size, sigma, K1, K2, crop_border) for pa, pb in planes]
     return maps[0] if len(maps) == 1 else np.mean(np.stack(maps, axis=0), axis=0)
 
@@ -853,6 +862,7 @@ def ms_ssim(a, b, data_range=None, win_size=11, sigma=1.5, K1=0.01, K2=0.03,
     2 次元のグレー画像専用(色は ``channel_axis`` ではなくチャネルごとに呼ぶ)。
     """
     fa, fb = _as_float_pair(a, b)
+    _validate_ssim_params(win_size, sigma, K1, K2)
     if fa.ndim != 2:
         raise MetricContractError(f"ms_ssim takes 2-D grayscale images, got shape {fa.shape}")
     dr = data_range_of(a, b, data_range=data_range)

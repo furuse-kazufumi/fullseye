@@ -28,6 +28,10 @@ version: 1.2.9  # fullseye lib version this note was generated for
 無限直線版を使うと**危険を過小評価する**(`poc_safety_clearance` の実測では
 同じ 2 本に対し 87.6 % の過小評価)。
 
+The zero-length test is exact and all nonzero length comparisons use
+scale-relative direction tolerances, so changing coordinate units does not
+turn a small overlapping pair into a separated pair.
+
 Args:
     p0, p1: 線分 1 の端点 ``(3,)``。``p0 == p1`` なら点として扱う。
     q0, q1: 線分 2 の端点 ``(3,)``。

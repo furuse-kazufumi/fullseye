@@ -21,6 +21,10 @@ version: 1.2.9  # fullseye lib version this note was generated for
 
 Per-cell flatness score in [0, 1] (1 = flat & level = good foothold).
 
+window must be an integer at least 1; zero has no terrain-filter meaning.
+
+window must be an integer at least 1; zero has no terrain-filter meaning.
+
 Combines local roughness (height std) and slope into a single score; useful
 to rank candidate step locations for a legged robot.
 

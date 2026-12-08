@@ -14,7 +14,7 @@ version: 1.2.9  # fullseye lib version this note was generated for
 # metal_trace_interpolate — TOMOGRAPHY `artifact` op
 
 - **データ種**: `sinogram` → `sinogram`
-- **呼び出し**: `import fullseye as fs; fs.ledger.metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None, mask=None, size=None)` (実装を直接呼ぶなら `import tomography; tomography.metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None, mask=None, size=None)`、台帳から引くなら `opstomography.get("metal_trace_interpolate")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None, mask=None, size=None, *, allow_narrow_wedge=False)` (実装を直接呼ぶなら `import tomography; tomography.metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None, mask=None, size=None, *, allow_narrow_wedge=False)`、台帳から引くなら `opstomography.get("metal_trace_interpolate")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -69,6 +69,8 @@ reconstruction afterwards; that step is not implemented.
     is the route to use when the trace comes from a segmentation you trust.
 :param size: side of the internal reconstruction; ``None`` -> the inscribed
     square.
+:param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+    wedge; the default rejects it because it may be a radian/degree mistake.
 :returns: ``(n_angles, n_detectors)`` float64 sinogram.
 :raises ValueError: if the mask shape disagrees with the sinogram, if the mask
     is not boolean, if nothing is left to interpolate from, or if any *row* is

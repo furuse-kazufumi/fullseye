@@ -7,6 +7,7 @@
 <p>点群 → 3D 圆(先平面拟合,再在面内做 2D 圆拟合)。返回 (center, radius, normal)。</p>
 <p>用 <code style="color:#22d3bf">fit_plane_3d</code> 求平面 <code style="color:#22d3bf">(c, n)</code>,将点投影到面内正交归一基 <code style="color:#22d3bf">(e1, e2)</code> 上,求解 2-D 的代数圆拟合(<code style="color:#22d3bf">|q|² = 2·cc·q + k</code> 的 <code style="color:#22d3bf">lstsq</code>),再把圆心变回 3-D。<code style="color:#22d3bf">(N,3)</code> 中不足 3 点则 ValueError(3 点时平面严格成立,圆通过这 3 点)。<code style="color:#22d3bf">center</code> 为平面上的 3-D 点,<code style="color:#22d3bf">radius</code> 为 float(负根 clamp 为 0),<code style="color:#22d3bf">normal</code> 为平面的单位法线(符号任意)。只有部分圆弧、或偏离平面的点较多时半径会有偏差(代数拟合的性质。不返回面内残差)。</p>
 <p>用途: 孔、法兰、环的中心与直径,用 <code style="color:#22d3bf">distance_point_line</code> 求相对轴的偏心。</p>
+<p>共线点也会引发 ValueError，因为它们不能定义圆。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

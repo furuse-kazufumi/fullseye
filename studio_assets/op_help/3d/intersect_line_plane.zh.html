@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>直线 ∩ 平面 → 点(平行时为 None)。</p>
-<p>以 <code style="color:#22d3bf">t = ((plane_pt − line_pt)·n̂)/(d·n̂)</code> 返回 <code style="color:#22d3bf">line_pt + t·d</code>(float 数组)。<code style="color:#22d3bf">d</code> 不做单位化(<code style="color:#22d3bf">t</code> 以 <code style="color:#22d3bf">d</code> 的长度为单位)。若 <code style="color:#22d3bf">|d·n̂| &lt; 1e-9</code> 则返回 <b>None</b>(不是异常。使用返回值之前请检查 None)。包含在平面内的直线(距离 0 且平行)也返回 None。参数为数值 2 维或 3 维向量,维数混用则 ValueError。在 2-D 中把 <code style="color:#22d3bf">n</code> 当作直线的法线,结果为线与线的交点。</p>
+<p>以 <code style="color:#22d3bf">t = ((plane_pt − line_pt)·n̂)/(d·n̂)</code> 返回 <code style="color:#22d3bf">line_pt + t·d</code>(float 数组)。<code style="color:#22d3bf">d</code> 不做单位化(<code style="color:#22d3bf">t</code> 以 <code style="color:#22d3bf">d</code> 的长度为单位)。若 <code style="color:#22d3bf">d·n̂</code> 只在舍入误差范围内，则返回 <b>None</b>(不是异常；使用返回值前请检查 None)。包含在平面内的直线(距离 0 且平行)也返回 None。参数为数值 2 维或 3 维向量,维数混用则 ValueError。在 2-D 中把 <code style="color:#22d3bf">n</code> 当作直线的法线,结果为线与线的交点。</p>
 <p>用途: 视线(<code style="color:#22d3bf">depth_to_points</code> 的点 − 原点)与 <code style="color:#22d3bf">fit_plane_3d</code> 平面的交点、射线与基准面。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>

@@ -8,7 +8,7 @@
 <p>Returns:</p>
 <p><code style="color:#22d3bf">names</code> Gelenknamen (End Site ist <code style="color:#22d3bf">&lt;親&gt;_end</code>), <code style="color:#22d3bf">parents</code> (Wurzel ist −1), <code style="color:#22d3bf">offsets</code> (J, 3), <code style="color:#22d3bf">positions</code> (T, J, 3) Weltkoordinaten, <code style="color:#22d3bf">frame_time</code> [s], <code style="color:#22d3bf">channels</code> (Namen der CHANNELS je Gelenk), <code style="color:#22d3bf">motion</code> (T, C) Rohwerte.</p>
 <p>Raises:</p>
-<p>ValueError: HIERARCHY / MOTION fehlt, Klammern nicht ausgeglichen, die Anzahl der Werte eines Frames weicht von der Summe der CHANNELS ab.</p>
+<p>ValueError: HIERARCHY / MOTION fehlt, Klammern nicht ausgeglichen sind, unbekannte CHANNELS-Namen vorkommen, die Anzahl der Werte eines Frames von der Summe der CHANNELS abweicht oder das Ergebnis der Vorwärtskinematik nicht endlich ist.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

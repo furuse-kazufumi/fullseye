@@ -2726,6 +2726,25 @@ POLARIZATION_MOSAIC_LAYOUT = ((90.0, 45.0), (135.0, 0.0))
 POLARIZATION_SWEEP_ANGLES = (0.0, 45.0, 90.0, 135.0)
 
 
+def _validate_polarization_layout(layout, name="polarization_demosaic"):
+    """偏光解析の両経路で使う厳密な2x2配置を検査・正規化する。
+
+    Validate and normalise the exact 2x2 analyser layout used by both backends.
+    """
+    try:
+        rows = list(layout)
+        if len(rows) != 2 or any(len(row) != 2 for row in rows):
+            raise ValueError
+        lay = [[float(value) % 180.0 for value in row] for row in rows]
+    except (TypeError, IndexError, ValueError, OverflowError):
+        raise ValueError("%s: layout must be ((a00, a01), (a10, a11)) in degrees, got %r"
+                         % (name, layout)) from None
+    if sorted(value for row in lay for value in row) != sorted(POLARIZATION_SWEEP_ANGLES):
+        raise ValueError("%s: layout %r must contain each of %s exactly once"
+                         % (name, layout, POLARIZATION_SWEEP_ANGLES))
+    return lay
+
+
 def polarization_demosaic(raw, layout=POLARIZATION_MOSAIC_LAYOUT):
     """Split a polarisation-sensor mosaic into the four analyser images.
 
@@ -2776,15 +2795,7 @@ def polarization_demosaic(raw, layout=POLARIZATION_MOSAIC_LAYOUT):
                          "width must be even (got %dx%d)" % a.shape)
     if not np.isfinite(a).all():
         raise ValueError("polarization_demosaic: raw contains non-finite values")
-    try:
-        lay = [[float(layout[r][c]) for c in range(2)] for r in range(2)]
-    except (TypeError, IndexError, ValueError):
-        raise ValueError("polarization_demosaic: layout must be ((a00, a01), (a10, a11)) in "
-                         "degrees, got %r" % (layout,)) from None
-    flat = sorted(v % 180.0 for row in lay for v in row)
-    if flat != sorted(POLARIZATION_SWEEP_ANGLES):
-        raise ValueError("polarization_demosaic: layout %r must contain each of %s exactly once"
-                         % (layout, POLARIZATION_SWEEP_ANGLES))
+    lay = _validate_polarization_layout(layout)
     from scipy import ndimage as _ndi
     kernel = np.array([[1.0, 2.0, 1.0], [2.0, 4.0, 2.0], [1.0, 2.0, 1.0]]) / 4.0
     # ★縁は**モザイクのまま**鏡映で 2 画素広げてから抜く。広げ幅が偶数で ``reflect``

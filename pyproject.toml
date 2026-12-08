@@ -189,6 +189,7 @@ py-modules = ["numpy_compat", "pharmaparticle",
   # accel_match / match3d / feat_* — it MUST ship or those modules ImportError
   # on a pip install (it keeps `import torch`, ~700 ms, off every start-up).
   "api", "param_specs", "ops", "backend_safe", "torch_lazy", "safe_xml", "json_safety", "fileio", "opsfileio", "_archive_tarxz",
+  "geometry_validation", "jacobian_stats",
   # arrayguard: shared pre-conversion array-size refusal formatter.  volops and
   # several public operators import it, so it must be present in every wheel.
   "arrayguard",
@@ -198,6 +199,8 @@ py-modules = ["numpy_compat", "pharmaparticle",
   "gpu_route",
   # accel_label: 領域の解析(連結成分のラベル付け + 領域ごとの集計)の torch 経路。accel が import する。
   "accel_label",
+  # accel_reflect: accel / accel_typed / accel_vol が import する reflect index の共通部品。
+  "accel_reflect",
   # ★2026-10-25: numpy_twins は backends_auto / backends_filters2 / backends_regions2 が import する
   #   (scikit-image の無い環境の双子)。py-modules に無いと wheel から落ちて 3 backend ごと消える。
   "numpy_twins",

@@ -23,6 +23,8 @@ version: 1.2.9  # fullseye lib version this note was generated for
 
 陽的な中心差分: φ_t = (φ_xx φ_y² − 2 φ_x φ_y φ_xy + φ_yy φ_x²) / (φ_x² + φ_y² + η)、刻み dt ≤ 0.25(安定条件)。
 ``phi`` = φ か bool のマスク(符号付き距離に直す)。面積は各刻みで ``clip(0.5 − φ/|∇φ|, 0, 1)`` の和。
+``t_end`` で停止し、割り切れない場合も刻みを ``dt`` 以下へ一様に縮める。
+Stops exactly at ``t_end``; when needed, the uniform step is reduced to at most ``dt``.
 門: 単純閉曲線の囲む面積は dA/dt = −∮ κ ds = −2π(回転数 1、凸でなくても)。円なら r(t)² = r0² − 2t。
 返り値: ``phi``、``mask``、``times``、``areas``、``area_rate``(面積 vs 時間の最小二乗の傾き)、``area_rate_theory`` = −2π、
 ``history``(record_every 刻みごとのマスク)、``n_steps``。

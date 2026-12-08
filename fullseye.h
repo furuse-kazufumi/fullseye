@@ -76,8 +76,10 @@ typedef struct fs_init_options {
     uint32_t abi_major;
     uint32_t abi_minor;
     /* ABI 0.2: explicit byte spans.  A non-NULL pointer needs a non-zero
-     * length; NULL with zero means unspecified. ABI 0.1 uses C strings.
-     * ABI 0.2: 明示長。非 NULL なら長さは正、NULL と 0 は未指定。ABI 0.1 は C 文字列。 */
+     * length; NULL with zero means unspecified. ABI 0.1 uses valid NUL-terminated
+     * C strings, and both versions apply the 98,301-byte path cap.
+     * ABI 0.2: 明示長。非 NULL なら長さは正、NULL と 0 は未指定。ABI 0.1 は
+     * 正しい NUL 終端 C 文字列で、両版とも path を 98,301 B に制限する。 */
     size_t runtime_root_bytes;
     size_t python_home_bytes;
 } fs_init_options_t;
@@ -275,8 +277,10 @@ FS_API fs_status_t FS_CALL fs_call_id_n(fs_runtime_t *runtime,
  * JSON schema, every stage name and the complete sort chain before they return
  * a handle.  Path and JSON spans are UTF-8 and need not end in NUL.  Paths are
  * limited to the same bound as runtime paths; JSON text and files are limited
- * to 1 MiB. / ABI 0.3 の Studio 保存 pipeline API。両 loader は閉じた JSON
- * schema、全段の op 名、全体の型連鎖を、ハンドルを返す前に検査する。 */
+ * to 1 MiB. Allocation failure while loading JSON returns FS_E_OUT_OF_MEMORY
+ * and leaves *out NULL. / ABI 0.3 の Studio 保存 pipeline API。両 loader は
+ * 閉じた JSON schema、全段の op 名、全体の型連鎖を、ハンドルを返す前に検査する。
+ * JSON 読み込みのメモリ不足時は FS_E_OUT_OF_MEMORY を返し、*out は NULL のままにする。 */
 FS_API fs_status_t FS_CALL fs_pipeline_load_json_n(fs_runtime_t *runtime,
                                                     const char *pipeline_json,
                                                     size_t pipeline_json_bytes,

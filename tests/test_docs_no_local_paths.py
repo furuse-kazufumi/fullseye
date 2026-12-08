@@ -26,6 +26,7 @@ import pytest
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(_ROOT, "docs")
+TOOLS = os.path.join(_ROOT, "tools")
 CONFIG = os.path.join(DOCS, "_config.yml")
 
 #: 配信されるファイル(Jekyll が素通しするもののうち、文字列を読める種類)
@@ -59,6 +60,20 @@ EXEMPT_SPELLINGS: dict = {
         "Windows 標準の場所。読み手の機械にも在るので、こちらの環境を指していない",
     "C:\\\\...\\\\fullseye.exe":
         "説明用の省略形で、実在のパスではない",
+}
+
+# これは漏洩そのものではなく漏洩検出器の字面。/ These are detector literals, not leaked paths.
+# ツールが同じ失敗を検査できるよう残す。/ Keep them so the tools can inspect that failure mode.
+_TOOL_MARKERS = (
+    ("C:/dev", re.compile(r"C:/dev")),
+    (r"C:\dev", re.compile(r"C:\\dev")),
+    ("/c/dev", re.compile(r"/c/dev")),
+    ("Users/puruy", re.compile(r"Users[\\/]puruy\b")),
+)
+_TOOL_MARKER_EXEMPTION_LINES = {
+    "tools/gen_wingpoc_gallery.py": ("_LOCAL = re.compile",),
+    "tools/qiita_patch_overview.py": ("LEAK_RE = re.compile",),
+    "tools/qiita_post_poc.py": ("LEAK_RE = re.compile",),
 }
 
 
@@ -115,6 +130,19 @@ def _offences_in(rel: str, text: str) -> list:
     return bad
 
 
+def _tool_marker_offences(rel: str, text: str) -> list:
+    """ツールソースの指定マーカーを探す。/ Find the brief's markers in tool source."""
+    exempt_fragments = _TOOL_MARKER_EXEMPTION_LINES.get(rel, ())
+    bad = []
+    for lineno, ln in enumerate(text.splitlines(), 1):
+        if any(fragment in ln for fragment in exempt_fragments):
+            continue
+        for label, pat in _TOOL_MARKERS:
+            if pat.search(ln):
+                bad.append("%s:%d [%s] %s" % (rel, lineno, label, ln.strip()))
+    return bad
+
+
 def _assert_no_local_paths(pairs) -> None:
     """公開されるファイルにローカル絶対パスが無いこと(門の本体)。
 
@@ -134,6 +162,23 @@ def test_the_published_docs_carry_no_local_paths():
     assert len(files) > 50, "配信対象が %d 件しか見つからない(門が何も見ていない)" % len(files)
     _assert_no_local_paths((rel, io.open(os.path.join(DOCS, rel), encoding="utf-8",
                                          errors="replace").read()) for rel in files)
+
+
+def test_tools_carry_no_repository_local_path_markers():
+    files = []
+    for root, _dirs, names in os.walk(TOOLS):
+        for name in sorted(names):
+            if name.endswith(".py"):
+                files.append(os.path.relpath(os.path.join(root, name), _ROOT).replace(os.sep, "/"))
+    bad = []
+    for rel in files:
+        text = io.open(os.path.join(_ROOT, rel), encoding="utf-8", errors="replace").read()
+        bad.extend(_tool_marker_offences(rel, text))
+    assert not bad, "tools/ に手元のローカルパスが残っている:\n  " + "\n  ".join(bad)
+
+
+def test_tools_path_gate_catches_a_reintroduced_path():
+    assert _tool_marker_offences("tools/example.py", "lock = r'C:/dev/tools/gpu_in_use.lock'")
 
 
 @pytest.mark.parametrize("line", [

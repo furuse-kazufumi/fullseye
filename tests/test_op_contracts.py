@@ -18,7 +18,8 @@ import pytest
 
 import backend_safe as _bs
 import ops
-from conftest import _REQUIRE_OPTIONAL, KNOBS, copy_input, inputs_for, requires_full_registry
+from conftest import (_REQUIRE_OPTIONAL, KNOBS, copy_input, inputs_for,
+                      requires_backend, requires_full_registry)
 
 ALL_OPS = list(ops.REGISTRY)
 OP_IDS = [op.name for op in ALL_OPS]
@@ -105,8 +106,6 @@ SUSPECT = "bug-suspect"        # op 側の欠陥が疑われる(knob の値域�
 #: (op, 入力)で劣化が記録されたら赤にする。台帳の op が電池のどこでも落ちなくなったら
 #: それも赤(直ったら行を消す)。入力名の集合は「これ以上増えない」上限として使う。
 KNOWN_FALLS_BACK_ON_EDGE: dict = {
-    "dl_guided_filter": (BACKEND, frozenset({"tiny4"}),
-        "torch の reflect padding(5)が 4x4 画像より大きい"),
     "img_to_monogenic": (BY_DESIGN, frozenset({"tiny4"}),
         "4x4 画像には波長 9 px 前後の帯域に入る空間周波数が無い(monogenic_signal の明示拒否)。"
         "2026-10-07 まで knob a=0 が波長 2 px(ナイキスト)へ写り全入力で拒否していた —— 写しを 3〜15 px に直した"),
@@ -333,6 +332,37 @@ def _probes(op):
     「なぜ sort 既定では駄目か」の理由)を引かせるため(2026-09-15)。
     """
     return list(inputs_for(op.in_sort, op.name))
+
+
+def test_dl_guided_filter_matches_reflect_reference_and_handles_tiny_edges():
+    """Guided filtering keeps reflect semantics on normal images and handles tiny edges."""
+    requires_backend("torch")
+    from backends_dl import guided
+
+    def box_mean(image, radius):
+        padded = np.pad(image, radius, mode="reflect")
+        windows = np.lib.stride_tricks.sliding_window_view(
+            padded, (2 * radius + 1, 2 * radius + 1))
+        return windows.mean(axis=(-2, -1))
+
+    image = np.linspace(0.0, 1.0, 32 * 32, dtype=np.float64).reshape(32, 32)
+    cases = [(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)]
+    assert len(cases) == 3
+    for a, b in cases:
+        radius = 1 + int(a * 4)
+        eps = 0.001 + 0.05 * b
+        mean_i = box_mean(image, radius)
+        variance = box_mean(image * image, radius) - mean_i * mean_i
+        coeff = variance / (variance + eps)
+        bias = mean_i - coeff * mean_i
+        expected = np.clip(box_mean(coeff, radius) * image + box_mean(bias, radius), 0, 1)
+        np.testing.assert_allclose(guided(image, a, b), expected, rtol=2e-6, atol=2e-6)
+
+    for side in (4, 2):
+        tiny = np.linspace(0.0, 1.0, side * side, dtype=np.float64).reshape(side, side)
+        result = guided(tiny, 1.0, 0.5)
+        assert result.shape == tiny.shape
+        assert np.isfinite(result).all()
 
 
 @pytest.mark.parametrize("op", ALL_OPS, ids=OP_IDS)

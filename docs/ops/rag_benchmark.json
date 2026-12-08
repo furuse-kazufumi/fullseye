@@ -3,7 +3,7 @@
   "description": "Forty development-set questions with industrial wording, grounded to repository PoCs. This is not a held-out evaluation set. Each evidence line must contain its operator name.",
   "metric": "macro-average recall@10; each query recall is |top10 intersect relevant| / |relevant|",
   "thresholds": {
-    "overall_plan": {"measured": 0.800, "minimum": 0.776, "rationale": "40 development-query measurement for typed hypergraph DAG derivation; improvement is recorded, never used as an upper gate; one full-query miss lowers recall by 0.025 and fails"},
+    "overall_plan": {"measured": 0.8625, "minimum": 0.8385, "rationale": "40 development-query measurement for typed hypergraph DAG derivation; current run measured 0.8625; one full-query miss lowers recall by 0.025 to 0.8375, below the 0.8385 lower gate"},
     "overall_executable_plan": {"measured": 0.600, "minimum": 0.576, "rationale": "default path over MCP-executable edges only; one full-query regression (0.025) fails the lower bound"},
     "categories": {
       "multi_product": {"measured": 0.750, "minimum": 0.650, "rationale": "8-query macro recall lower gate; lowered from 0.875 after the planner contract changed, because the committed 40-question development set now measures 0.750"},

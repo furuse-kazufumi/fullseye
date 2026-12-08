@@ -363,6 +363,15 @@ def test_vol_mip_is_normalised_and_unfit_as_a_ratio_denominator():
     assert against_op == pytest.approx(122.6, abs=0.1)           # the documented number
 
 
+def test_vol_mip_rejects_non_3d_volumes():
+    """The registry MIP names invalid volume shapes / 登録 MIP は不正な体積形状を名指しで拒否する。"""
+    import ops
+
+    for value in (np.zeros((2, 3)), np.zeros((2, 3, 4, 1)), np.zeros((0, 3, 4))):
+        with pytest.raises(ValueError, match=r"vol_mip.*shape"):
+            ops._vol_mip(value, 0.0, 0.0)
+
+
 def test_volio_exports_match_all():
     for name in volio.__all__:
         assert hasattr(volio, name), name

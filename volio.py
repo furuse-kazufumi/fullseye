@@ -82,6 +82,7 @@ names the path — never a partially decoded volume.
 from __future__ import annotations
 
 import os
+import math
 import tempfile
 import zipfile
 from dataclasses import dataclass, field
@@ -194,6 +195,24 @@ def _check_voxel_budget(nvox: int, src: str) -> None:
                          % (src, nvox, nbytes, MAX_VOLUME_BYTES))
 
 
+def _checked_nvox(shape, src: str) -> int:
+    """Return an exact Python-integer product of a declared shape.
+
+    A shape comes from an untrusted file header on several volume paths.  Convert
+    each dimension before multiplying so a NumPy int64 product cannot wrap around
+    and bypass :data:`MAX_VOLUME_BYTES`.  Zero-dimensional and empty dimensions
+    retain their existing product semantics; only negative dimensions are rejected.
+    """
+    try:
+        dims = tuple(int(dim) for dim in shape)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: shape has non-integer dimensions: %r" % (src, shape)) from None
+    for axis, dim in enumerate(dims):
+        if dim < 0:
+            raise ValueError("%s: shape dimension %d is negative (%d)" % (src, axis, dim))
+    return math.prod(dims)
+
+
 def _to_finite_f64(arr, src: str) -> np.ndarray:
     """Coerce to contiguous float64 and reject NaN/Inf (a poisoned voxel would
     corrupt every downstream ``vol_*`` result)."""
@@ -254,7 +273,7 @@ def _read_single_sitk(path: str, src_fmt: str = "sitk", n_series: Optional[int] 
         raise _bad_read(str(path), e) from None
     size = reader.GetSize()                                  # (x, y[, z])
     if size:
-        _check_voxel_budget(int(np.prod(size, dtype=np.int64)), str(path))
+        _check_voxel_budget(_checked_nvox(size, str(path)), str(path))
     modality = None
     try:
         modality = (reader.GetMetaData("0008|0060").strip() or None)   # (0008,0060) Modality
@@ -304,8 +323,7 @@ def _read_series(files, src: str, n_series: Optional[int]):
     except Exception:
         sz = None
     if sz:
-        per_slice = int(np.prod(tuple(sz[:2]), dtype=np.int64))
-        _check_voxel_budget(per_slice * len(files), src)
+        _check_voxel_budget(_checked_nvox(tuple(sz[:2]) + (len(files),), src), src)
     reader = sitk.ImageSeriesReader()
     reader.SetFileNames(files)
     try:
@@ -385,7 +403,7 @@ def _read_tiff(path: str):
     if len(shp) != 3:
         raise ValueError("%s: TIFF series has shape %r; only a 3-D (D, H, W) volume is "
                          "supported (4-D / RGB stacks are out of scope)" % (p, shp))
-    _check_voxel_budget(int(np.prod(shp, dtype=np.int64)), p)
+    _check_voxel_budget(_checked_nvox(shp, p), p)
     try:
         arr = np.asarray(tf.imread(p))
     except Exception as e:
@@ -412,7 +430,7 @@ def _read_raw(path: str, shape, dtype):
         raise ValueError("%s: shape must be 3 positive ints (D, H, W), got %r" % (p, shape_values))
     shp = tuple(require_int_param(s, "shape", p, minimum=1) for s in shape_values)
     dt = np.dtype(dtype)
-    nvox = int(np.prod(shp, dtype=np.int64))
+    nvox = _checked_nvox(shp, p)
     _check_voxel_budget(nvox, p)                             # float64 output cap first
     expected = nvox * dt.itemsize
     size = os.path.getsize(p)
@@ -483,7 +501,16 @@ def _read_npz(path: str, key):
         if len(shape) != 3:
             raise ValueError("%s: array %r in .npz is %d-D; a volume must be 3-D (D, H, W)"
                              % (p, key, len(shape)))
-        _check_voxel_budget(int(np.prod(shape, dtype=np.int64)), p)
+        nvox = _checked_nvox(shape, p)
+        if dtype.kind not in "biufc":
+            raise ValueError("%s: array %r has non-numeric dtype %s; refusing before allocation"
+                             % (p, key, dtype))
+        _check_voxel_budget(nvox, p)
+        raw_nbytes = nvox * dtype.itemsize
+        if raw_nbytes > MAX_VOLUME_BYTES:
+            raise ValueError("%s: array %r needs %d raw bytes for dtype %s, over the "
+                             "%d-byte cap (volio.MAX_VOLUME_BYTES) — refusing before allocation"
+                             % (p, key, raw_nbytes, dtype, MAX_VOLUME_BYTES))
         with zf.open(member, "r") as stream:
             arr = np.lib.format.read_array(stream, allow_pickle=False)
     finally:

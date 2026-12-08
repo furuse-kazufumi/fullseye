@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from backend_safe import require_int_param, require_positive_finite
+
 
 def _img(a):
     return np.asarray(a, dtype=np.float64)
@@ -108,9 +110,12 @@ def min_max_gray_n(images):
 
 
 def midrange_image(image, mask_size=3):
-    """局所 (min+max)/2 の midrange フィルタ(midrange_image)。"""
+    """局所 (min+max)/2 の midrange フィルタ(midrange_image)。
+
+    mask_size は 1 以上の整数。
+    """
     from scipy.ndimage import minimum_filter, maximum_filter
-    im = _img(image); k = int(mask_size)
+    im = _img(image); k = require_int_param(mask_size, "mask_size", "midrange_image", minimum=1)
     return (minimum_filter(im, k) + maximum_filter(im, k)) / 2.0
 
 
@@ -124,9 +129,15 @@ def rank_n(images, rank=None):
 
 
 def rank_image(image, mask_size=3, rank=None):
-    """局所ウィンドウの順位統計フィルタ(rank_image)。既定は中央値。"""
+    """局所ウィンドウの順位統計フィルタ(rank_image)。既定は中央値。
+
+    mask_size は 1 以上の整数。
+    """
     from scipy.ndimage import rank_filter, median_filter
-    im = _img(image); k = int(mask_size)
+    im = _img(image)
+    k = int(require_positive_finite(mask_size, "mask_size", "rank_image"))
+    if k < 1:
+        raise ValueError("rank_image: mask_size must be at least 1")
     if rank is None:
         return median_filter(im, size=k)
     return rank_filter(im, rank=int(rank), size=k)

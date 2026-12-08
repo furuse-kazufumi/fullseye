@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from scipy.ndimage import binary_dilation
 from scipy.signal import fftconvolve
 
@@ -290,8 +291,10 @@ def test_222_spatial_selection_is_identity_and_order_identical():
 
 def test_223_neighbors_match_old_for_special_and_positive_iterations():
     masks = _masks()
-    for distance in (-1, 0, 1, 2, 5):
+    for distance in (0, 1, 2, 5):
         assert rs.find_neighbors(masks, distance) == _old_neighbors(masks, distance)
+    with pytest.raises(ValueError, match="find_neighbors.*max_distance"):
+        rs.find_neighbors(masks, -1)
 
 
 def test_224_subset_matches_old_on_random_structured_and_empty_masks():
