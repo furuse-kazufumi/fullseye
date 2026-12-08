@@ -43,8 +43,8 @@ GPU / 経路
 ----------
 重い部分(ガウスのスケール空間、極値の 3×3×3 最大値フィルタ、距離行列、RANSAC の一括残差)は
 numpy + ``scipy.ndimage`` だけで書いてあり、cv2・skimage を呼ばない。``gpu_shadow``(CuPy の
-機械的な GPU 化)が同じソースを動かせる形。キーポイントごとの記述子の組み立ては Python の
-ループなので、GPU で速くなるのはスケール空間と照合の側だけ(実測はしていない)。
+機械的な GPU 化)が同じソースを動かせる形。SIFT は境界・向き・尺度が点ごとに違うため
+点単位の処理を残し、ORB の向きと BRIEF は段単位でまとめて計算する。
 
 呼び出し例 / Example::
 
@@ -399,8 +399,9 @@ def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_thresho
     ホモグラフィの 4 隅誤差 < 0.5 px、0.5 倍の縮小で < 1.5 px、OpenCV の SIFT(5.0)と同じ対で
     4 隅誤差が同じ桁。
 
-    限界: 記述子の組み立てはキーポイントごとの Python ループ(2000 点で数秒)。アフィン不変では
-    ない(強い遠近では壊れる。:func:`features_accuracy_table` で条件ごとに測れる)。
+    限界: SIFT 記述子の組み立てはキーポイントごとの Python 処理(2000 点で数秒)。ORB の
+    向きと BRIEF は段単位でまとめるが、アフィン不変ではない(強い遠近では壊れる。
+    :func:`features_accuracy_table` で条件ごとに測れる)。
 
     Args:
         image: 2-D の濃淡画像(値の尺度は [0, 1] を想定。コントラストのしきい値がこの尺度)。
@@ -528,6 +529,36 @@ def _resize_level(img, scale):
     return ndimage.map_coordinates(sm, [yy * scale, xx * scale], order=1, mode="nearest")
 
 
+def _orb_descriptors_batch(L, S, kp, yy, xx, circ):
+    """Compute one pyramid level's ORB descriptors in a batch / Batch one level's ORB work.
+
+    Moment sums retain the original C-order reduction and ``math.atan2`` is kept
+    for each point; only the rotated BRIEF sampling and bit packing are batched.
+    This preserves the public float fields and the uint8 bit order of the scalar
+    implementation while removing its 256-sample Python loop.
+    """
+    kp = np.asarray(kp, dtype=int)
+    n = kp.shape[0]
+    flat_y, flat_x = yy.ravel(), xx.ravel()
+    patches = L[kp[:, 0, None] + flat_y[None, :],
+                kp[:, 1, None] + flat_x[None, :]].reshape(n, *yy.shape)
+    weights_y = yy * circ
+    weights_x = xx * circ
+    m01 = (patches * weights_y).sum(axis=(1, 2))
+    m10 = (patches * weights_x).sum(axis=(1, 2))
+    angles = np.asarray([math.atan2(float(a), float(b)) for a, b in zip(m01, m10)], dtype=np.float64)
+
+    P = _ORB_PAIRS
+    c = np.cos(angles)[:, None]
+    s_ = np.sin(angles)[:, None]
+    ax = np.rint(c * P[None, :, 0] - s_ * P[None, :, 1]).astype(int)
+    ay = np.rint(s_ * P[None, :, 0] + c * P[None, :, 1]).astype(int)
+    bx = np.rint(c * P[None, :, 2] - s_ * P[None, :, 3]).astype(int)
+    by = np.rint(s_ * P[None, :, 2] + c * P[None, :, 3]).astype(int)
+    bits = S[kp[:, 0, None] + ay, kp[:, 1, None] + ax] < S[kp[:, 0, None] + by, kp[:, 1, None] + bx]
+    return angles, np.packbits(bits, axis=1)
+
+
 def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_threshold=0.08,
                  harris_k=0.04):
     """ORB の特徴点と 256 bit の 2 値記述子(Rublee et al. 2011)。→ table(``kind="features"``)。
@@ -594,21 +625,11 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
         order = np.argsort(-score, kind="stable")[:alloc[lev]]
         kp, score = kp[order], score[order]
         S = ndimage.gaussian_filter(L, 2.0, mode="nearest")
-        for (y, x), sc in zip(kp, score):
-            patch = L[y - _ORB_HALF:y + _ORB_HALF + 1, x - _ORB_HALF:x + _ORB_HALF + 1]
-            m01 = float((patch * yy * circ).sum())
-            m10 = float((patch * xx * circ).sum())
-            ang = math.atan2(m01, m10)
-            c, s_ = math.cos(ang), math.sin(ang)
-            P = _ORB_PAIRS
-            # (dx, dy) を角度 ang だけ回す(画像座標、y 下向き)
-            ax = np.rint(c * P[:, 0] - s_ * P[:, 1]).astype(int)
-            ay = np.rint(s_ * P[:, 0] + c * P[:, 1]).astype(int)
-            bx = np.rint(c * P[:, 2] - s_ * P[:, 3]).astype(int)
-            by = np.rint(s_ * P[:, 2] + c * P[:, 3]).astype(int)
-            bits = S[y + ay, x + ax] < S[y + by, x + bx]
-            descs.append(np.packbits(bits))
-            rows.append((x * scl, y * scl, _ORB_PATCH * scl, math.degrees(ang) % 360.0, float(sc), lev))
+        angles, level_descs = _orb_descriptors_batch(L, S, kp, yy, xx, circ)
+        for (y, x), sc, ang, dsc in zip(kp, score, angles, level_descs):
+            rows.append((x * scl, y * scl, _ORB_PATCH * scl, math.degrees(float(ang)) % 360.0,
+                         float(sc), lev))
+            descs.append(dsc)
     if not rows:
         return _empty_features("orb", img.shape, 32, "binary")
     Rr = np.asarray(rows, np.float64)
