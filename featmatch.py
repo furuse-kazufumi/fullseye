@@ -112,7 +112,9 @@ def native_route_status():
         "import_error": _NATIVE_IMPORT_ERROR,
         "features_default": bool(_NATIVE_FEATURES_DEFAULT_APPROVED),
         "match_default": bool(_NATIVE_MATCH_DEFAULT_APPROVED),
-        "feature_reason": "native SIFT/ORB parity gate is not approved; use *_fast explicitly",
+        "feature_reason": ("native SIFT/ORB parity gate approved"
+                           if _NATIVE_FEATURES_DEFAULT_APPROVED
+                           else "native SIFT/ORB parity gate is not approved; use *_fast explicitly"),
     }
 
 
