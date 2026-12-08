@@ -1,10 +1,13 @@
 """Verified speed ledger gates / 検証済み速度台帳の門。"""
 
+import hashlib
 import json
 import os
+from pathlib import Path
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT_PATH = Path(ROOT)
 
 
 def _read(name):
@@ -13,7 +16,7 @@ def _read(name):
 
 
 def test_speed_ledger_matches_vspd1_classifications_and_ratios():
-    """All 32 rows reproduce VSPD1 / 32 行全てが VSPD1 を再現する。"""
+    """All 32 classifications and non-native ratios reproduce VSPD1 / 分類を再現する。"""
     ledger = _read("fullseye/data/SPEED_RULES.json")
     verification = _read("docs/perf/VERIFY_VSPD1.json")
     rules = {row["id"]: row for row in ledger["rules"]}
@@ -29,28 +32,55 @@ def test_speed_ledger_matches_vspd1_classifications_and_ratios():
         rule = rules[row_id]
         assert rule["classification"] == source["classification"]
         assert rule["ratios"]["orientation"] == "candidate/reference; lower is faster"
-        assert rule["ratios"]["by_bucket"] == {
+        if row_id.startswith("native-"):
+            continue
+        expected_ratios = {
             name: values["median"] for name, values in source["ratio_buckets"].items()
         }
-        assert rule["source_commit"] == (
+        assert rule["ratios"]["by_bucket"] == expected_ratios
+        expected_commit = (
             source["source_revisions"][-1] if source["source_revisions"] else "not recorded"
         )
+        assert rule["source_commit"] == expected_commit
 
 
 def test_native_rules_match_the_runtime_gate_and_public_tophat_key():
     """Generated native conditions equal runtime decisions / native 条件が実行時と一致する。"""
     ledger = _read("fullseye/data/SPEED_RULES.json")
     gate = _read("rust/fullseye_native/auto_gate.json")
+    all_default = _read("docs/perf/native_all_default.json")
     rules = {row["id"]: row for row in ledger["rules"]}
     assert "tophat" in gate["operators"]
     assert "gray_tophat" not in gate["operators"]
     assert gate["default_auto_operators"] == ["median"]
+    assert gate["profile_id"] == "numerical_1_rayon_1"
+    assert set(gate["policy"]["thread_profile"].values()) == {1}
+    assert all_default["profile_id"] == "all_default"
+    assert set(all_default["policy"]["thread_profile"].values()) == {"default"}
     for name, buckets in gate["operators"].items():
         row = rules["native-" + name]
         assert row["conditions"]["native_package"] == "fullseye[native]"
+        assert row["conditions"]["threads"] == {
+            "decisive": {"numerical_libraries": 1, "rayon": 1},
+            "comparison": {"numerical_libraries": "default", "rayon": "default"},
+        }
         assert set(row["conditions"]["size"]["native_buckets"]) == {
             bucket for bucket, value in buckets.items() if value["decision"] == "native"
         }
+        for profile, source in (
+            ("numerical1_rayon1", gate),
+            ("all_default", all_default),
+        ):
+            for bucket in ("256x256", "1024x1024"):
+                measured = source["operators"][name][bucket]
+                key = f"{profile}/{bucket}"
+                assert row["ratios"]["by_bucket"][key] == measured["ratio"]
+                assert row["ratios"]["bucket_details"][key]["best"] == (
+                    measured["ratio_range"]["min"]
+                )
+                assert row["ratios"]["bucket_details"][key]["worst"] == (
+                    measured["ratio_range"]["max"]
+                )
     assert rules["native-median"]["classification"] == "default_auto"
     assert all(
         rules["native-" + name]["classification"] != "default_auto"
@@ -78,11 +108,46 @@ def test_corrected_ratio_direction_and_missing_evidence_are_visible():
     assert "測れず" in rows["rle-area-center"]["provenance"]["external_source"]["status"]
 
 
-def test_native_verified_source_commit_is_the_final_producer_commit():
-    """VSPD1 corrected the stale native revision / 古い native revision を訂正する。"""
+def test_native_source_commit_is_the_corrected_producer_commit():
+    """Native rows cite the corrected producer / 訂正 producer の revision を指す。"""
     ledger = _read("fullseye/data/SPEED_RULES.json")
+    gate = _read("rust/fullseye_native/auto_gate.json")
     native = [row for row in ledger["rules"] if row["id"].startswith("native-")]
     assert native
-    assert {row["source_commit"] for row in native} == {
-        "b34ba827570e4ff9a228a46bd484326ef893508c"
+    assert {row["source_commit"] for row in native} == {gate["source_commit"]}
+
+
+def test_every_speed_source_artifact_has_verifiable_provenance():
+    """Repo artifacts exist and external ones retain hashes / 出典を fail-closed で調べる。"""
+    ledger = _read("fullseye/data/SPEED_RULES.json")
+    serialized = json.dumps(ledger, ensure_ascii=False)
+    assert "…14322 tokens truncated…" not in serialized
+    assert "C:\\" not in serialized
+    assert "C:/" not in serialized
+
+    for rule in ledger["rules"]:
+        artifacts = rule["provenance"]["source_artifacts"]
+        assert artifacts, rule["id"]
+        for artifact in artifacts:
+            assert len(artifact["sha256"]) == 64
+            if artifact["scope"] == "repository":
+                path = ROOT_PATH / artifact["path"]
+                assert path.is_file(), (rule["id"], artifact["path"])
+                assert hashlib.sha256(path.read_bytes()).hexdigest() == artifact["sha256"]
+            else:
+                assert artifact["scope"] == "external"
+                assert "path" not in artifact
+                assert artifact["artifact"]
+                assert artifact["status"] == "repo 外・VSPD1 検証時の hash"
+
+    rules = {row["id"]: row for row in ledger["rules"]}
+    fusion_names = {
+        artifact.get("artifact", artifact.get("path"))
+        for artifact in rules["fusion-scale-gamma-invert"]["provenance"]["source_artifacts"]
     }
+    assert "bench_fused.py" in fusion_names
+    assert "benchmarks.json" in fusion_names
+    assert "rle_bench.py" not in fusion_names
+    assert "SPD9" not in json.dumps(
+        rules["fusion-scale-gamma-invert"]["provenance"], ensure_ascii=False
+    )

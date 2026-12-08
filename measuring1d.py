@@ -22,6 +22,9 @@ import numpy as np
 from lazy_scipy import lazy_attribute
 from backend_safe import require_positive_finite
 
+gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
+map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
+
 
 def gen_measure_rectangle2(row, col, phi, length1, length2, shape):
     """回転測定矩形(長軸 ``phi`` 方向に 1 px 間隔でプロファイルを取る)を定義

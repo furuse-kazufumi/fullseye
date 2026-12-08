@@ -22,10 +22,11 @@ from lazy_scipy import lazy_attribute
 irfftn = lazy_attribute("scipy.fft", "irfftn")
 next_fast_len = lazy_attribute("scipy.fft", "next_fast_len")
 rfftn = lazy_attribute("scipy.fft", "rfftn")
-from lazy_scipy import lazy_attribute
-from lazy_optional import lazy_attribute, module_available
+from lazy_optional import module_available
 
+binary_fill_holes = lazy_attribute("scipy.ndimage", "binary_fill_holes")
 fftconvolve = lazy_attribute("scipy.signal", "fftconvolve")
+gaussian_filter = lazy_attribute("scipy.ndimage", "gaussian_filter")
 Delaunay = lazy_attribute("scipy.spatial", "Delaunay")
 cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
 from backend_safe import require_positive_finite

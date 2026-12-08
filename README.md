@@ -194,19 +194,26 @@ fullseye setup --yes         # try every remaining backend independently + RAG; 
 # from a checkout: pip install -e .   (compatibility extras remain available: .[opencv] .[gpu] ...)
 ```
 
-The native extra is optional. Independent VSPD1 measurement permits only the
-bit-exact median kernel on the automatic route (native/Python median ratios
-0.075 at 256² and 0.049 at 1024²). SIFT and ORB are faster when explicitly
-selected (0.258/0.136 and 0.834/0.274 at 256²/1024²), but their floating fields
-are equal only within the declared absolute `1e-9` budget, so they never enter
-the automatic route. Feature matching remains on Python. Without the extra,
-the portable Python/NumPy/SciPy routes are used automatically.
+The native extra is optional. The corrected SPD6i measurement after VSPD2 used
+nine alternating samples with OMP/MKL/NUMBA/OPENBLAS and Rayon all fixed to one.
+Only the bit-exact median kernel passed the automatic gate: its native/Python
+median ratios were 0.41 `[0.30, 0.48]` at 256² and 0.35 `[0.33, 0.38]` at
+1024² (brackets are the min/max paired per-round ratios). With every thread
+setting left at its default, a separate comparison measured 0.03 `[0.02, 0.16]`
+and 0.06 `[0.04, 0.07]`; these parallel values do not decide the automatic
+route. SIFT and ORB remain explicit because their floating fields agree only
+within the declared absolute `1e-9` budget, not bit-for-bit. Feature matching
+remains on Python. Without the extra, the portable Python/NumPy/SciPy routes
+are used automatically.
 
-native extra は任意です。独立検証 VSPD1 で自動経路に採用できた native 核は、
-bit 一致する median だけでした（native/Python の中央値比は 256² で 0.075、
-1024² で 0.049）。SIFT/ORB は明示指定すれば速くなります（256²/1024² で
-0.258/0.136、0.834/0.274）が、浮動小数 field は宣言した絶対誤差 `1e-9` 内の
-一致であり bit 一致ではないため、自動経路には入りません。feature matching は
+native extra は任意です。VSPD2 後の訂正実測 SPD6i は 9 回の交互測定を行い、
+OMP/MKL/NUMBA/OPENBLAS と Rayon を全て 1 に固定しました。自動経路の門を
+通ったのは bit 一致する median だけで、native/Python の中央値比は 256² で
+0.41 `[0.30, 0.48]`、1024² で 0.35 `[0.33, 0.38]` でした。角括弧は各回の
+比の最小・最大です。全スレッド設定を既定のままにした別の比較では、それぞれ
+0.03 `[0.02, 0.16]`、0.06 `[0.04, 0.07]` でしたが、この並列時の値は自動経路の
+採否には使いません。SIFT/ORB の浮動小数 field は宣言した絶対誤差 `1e-9` 内の
+一致であり bit 一致ではないため、明示経路だけに残します。feature matching は
 Python のままです。extra が無ければ Python/NumPy/SciPy 経路を使います。
 
 `gui` remains a compatibility alias, so `pip install "fullseye[gui]"` still works but adds no

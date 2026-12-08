@@ -50,9 +50,9 @@ from __future__ import annotations
 import numpy as np
 from backend_safe import require_finite, require_positive_finite
 from lazy_scipy import lazy_attribute
-from lazy_optional import lazy_attribute
 
 Delaunay = lazy_attribute("scipy.spatial", "Delaunay")
+map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
 
 __all__ = [
     "warp_piecewise_affine",

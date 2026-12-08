@@ -29,6 +29,8 @@ def test_checked_in_ledger_has_all_measured_operators_and_buckets():
         "features_sift", "features_orb", "features_match",
     }
     assert all(len(rows) == 8 for rows in ledger["operators"].values())
+    assert ledger["profile_id"] == "numerical_1_rayon_1"
+    assert set(ledger["policy"]["thread_profile"].values()) == {1}
 
 
 def test_ledger_keys_are_public_operator_names():
@@ -82,6 +84,18 @@ def test_malformed_ledger_is_fail_closed(tmp_path):
     loaded, reason = native_gate.load_ledger(path)
     assert loaded is None
     assert "invalid" in reason
+
+
+def test_wrong_thread_profile_is_fail_closed(tmp_path):
+    """A Rayon-default timing cannot authorize auto routing / Rayon 既定値を拒否する。"""
+    ledger, reason = native_gate.load_ledger()
+    assert ledger is not None, reason
+    ledger["policy"]["thread_profile"]["RAYON_NUM_THREADS"] = "default"
+    path = tmp_path / "wrong-thread-profile.json"
+    path.write_text(json.dumps(ledger), encoding="utf-8")
+    loaded, reason = native_gate.load_ledger(path)
+    assert loaded is None
+    assert "thread profile" in reason
 
 
 def test_unknown_operator_is_fail_closed():

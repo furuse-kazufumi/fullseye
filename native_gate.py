@@ -111,6 +111,15 @@ def validate_ledger(ledger: Any) -> tuple[bool, str]:
         return False, "ledger representative buckets are not 256x256 and 1024x1024"
     if not isinstance(policy.get("minimum_rounds"), int) or policy["minimum_rounds"] < 9:
         return False, "ledger minimum rounds is below 9"
+    expected_threads = {
+        "OMP_NUM_THREADS": 1,
+        "MKL_NUM_THREADS": 1,
+        "NUMBA_NUM_THREADS": 1,
+        "OPENBLAS_NUM_THREADS": 1,
+        "RAYON_NUM_THREADS": 1,
+    }
+    if policy.get("thread_profile") != expected_threads:
+        return False, "ledger thread profile is not numerical-library=1 and Rayon=1"
     bucket_ids = {spec[0] for spec in BUCKET_SPECS}
     for op, rows in operators.items():
         if not isinstance(op, str) or not isinstance(rows, dict):

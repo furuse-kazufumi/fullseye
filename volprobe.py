@@ -71,6 +71,10 @@ from dataclasses import dataclass
 
 from lazy_scipy import lazy_attribute
 
+gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
+map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
+spline_filter = lazy_attribute("scipy.ndimage", "spline_filter")
+
 __all__ = [
     "PreparedVolProbe", "prepare_vol_probe", "vol_profile_line", "vol_edge_probe", "vol_wall_thickness",
     "VOLPROBE_OPS", "MAX_VOXELS",

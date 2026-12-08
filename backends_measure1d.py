@@ -43,6 +43,9 @@ from __future__ import annotations
 import numpy as np
 from lazy_scipy import lazy_attribute
 
+gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
+map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
+
 _SMOOTH_SIGMA = 1.0          # profile Gaussian smoothing (HALCON "Sigma")
 _MERGE_SEP = 1.5             # merge gradient peaks closer than this (px)
 

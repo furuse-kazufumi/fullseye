@@ -12,26 +12,25 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Added the optional `fullseye-native` 1.3.0 Rust/abi3 package. Install it with
   `pip install "fullseye[native]"`; the ordinary package remains portable.
 - The strict automatic gate now requires bit equality and native/Python median
-  ratios below 0.9 at both 256² and 1024². Independent VSPD1 measurement leaves
-  only the median filter on the automatic native route. SIFT and ORB remain
+  ratios below 0.9 at both 256² and 1024². Corrected SPD6i measurement after
+  VSPD2 leaves only the median filter on the automatic native route. SIFT and ORB remain
   available through explicit backend selection or `*_fast`; feature matching
   stays on Python. Absent or incompatible native code falls back automatically.
 - Integer image normalization is shared by both implementations, including
   uint8 `[0, 255]` to `[0, 1]`. ORB batching, float64 matching, finite-value
   checks, and fail-closed boundary validation are covered by tests.
 
-VSPD1 used nine rotating samples in one process with one thread per numerical
-backend. The values below are native/Python median ratios; below one favours
-native execution. Tolerated-but-nonexact results cannot enter the automatic
-route.
+SPD6i used nine rotating samples in one process with
+`OMP_NUM_THREADS=MKL_NUM_THREADS=NUMBA_NUM_THREADS=OPENBLAS_NUM_THREADS=1`
+and `RAYON_NUM_THREADS=1`. Ratios are native/Python; below one favours native.
+The bit-exact median filter measured 0.41 `[0.30, 0.48]` at 256² and
+0.35 `[0.33, 0.38]` at 1024², where brackets are the min/max paired per-round
+ratios. These are the values supporting its automatic classification.
+Tolerated-but-nonexact results cannot enter the automatic route.
 
-| Operator | 256 x 256 | 1024 x 1024 |
-|---|---:|---:|
-| SIFT (explicit, absolute budget 1e-9) | 0.258 | 0.136 |
-| ORB (explicit, absolute budget 1e-9) | 0.834 | 0.274 |
-| median filter (bit exact, automatic) | 0.075 | 0.049 |
-| bilateral filter (explicit, non-exact) | 0.134 | 0.026 |
-| feature matching (not adopted) | 1.937 | 2.505 |
+In a separate all-default parallel comparison, median measured
+0.03 `[0.02, 0.16]` at 256² and 0.06 `[0.04, 0.07]` at 1024²; those values do
+not participate in the automatic gate.
 
 The release workflow for native wheels is manual and produces abi3 wheels for
 Windows x86_64, Linux x86_64/aarch64 when available, and macOS x86_64/arm64,
