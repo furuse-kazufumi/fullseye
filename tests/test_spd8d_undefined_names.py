@@ -63,6 +63,10 @@ bm.m1_measure_thresh(image, 0.0, 0.5)
 bm.m1_measure_pairs(image, 0.0, 0.1)
 bm.m1_fuzzy_measure_pos(image, 0.0, 0.1)
 
+import backends_filters2 as filters2
+inside = filters2.f2_gray_inside(image, 0.5, 0.5)
+assert inside.shape == image.shape
+
 import edges3d as e3
 gmag, gvec = e3.gradient3d(volume, 1.0)
 e3.canny3d(volume, 0.01, 0.02, 1.0)
@@ -135,5 +139,34 @@ prepared = volprobe.prepare_vol_probe(volume, spline_orders=(2,))
 volprobe.vol_profile_line(prepared, (0, 8, 8), (15, 8, 8), n=16, order=2)
 volprobe.vol_edge_probe(volume, (0, 8, 8), (15, 8, 8), threshold=0.01)
 volprobe.vol_wall_thickness(volume, (0, 8, 8), (15, 8, 8), threshold=0.01)
+"""
+    )
+
+
+def test_f2_gray_inside_without_skimage_fails_closed():
+    """Missing skimage is explicit / skimage 無しは明示的に失敗する。"""
+    _run_in_clean_process(
+        """
+import sys
+import numpy as np
+import lazy_optional
+
+available = lazy_optional.module_available
+lazy_optional.module_available = lambda name: False if name == 'skimage' else available(name)
+sys.modules.pop('backends_filters2', None)
+import backends_filters2 as filters2
+
+image = np.zeros((32, 32), dtype=float)
+image[7:25, 7:25] = 0.8
+image[12:20, 12:20] = 0.1
+try:
+    filters2.f2_gray_inside(image, 0.5, 0.5)
+except ImportError as exc:
+    assert 'scikit-image' in str(exc)
+else:
+    raise AssertionError('f2_gray_inside accepted a missing scikit-image dependency')
+
+skeleton = filters2.f2_gray_skeleton(image, 0.5, 0.5)
+assert skeleton.shape == image.shape
 """
     )

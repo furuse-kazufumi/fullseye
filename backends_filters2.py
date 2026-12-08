@@ -31,17 +31,18 @@ from __future__ import annotations
 
 import numpy as np
 from lazy_scipy import ndimage
-from lazy_optional import lazy_attribute, module_available
+from lazy_optional import lazy_attribute, lazy_module, module_available
 
 # The skeleton operator family uses scikit-image when available.
 # 骨格化 op の族は利用可能なら scikit-image を使う。
 OPTIONAL_DEPENDENCIES = ("skimage",)
 
-_skmorph = module_available("skimage")
+_HAS_SK = module_available("skimage")
+_skmorph = lazy_module("skimage.morphology") if _HAS_SK else None
 
 # scikit-image が無いときの骨格化は bit 一致の numpy 双子(numpy_twins.skeletonize)。
 # 2026-10-25 まで ``f2_gray_skeleton`` は skimage 無しで**入力をそのまま返していた**(別の答え、例外なし)。
-if _skmorph:
+if _HAS_SK:
     _skeletonize = lazy_attribute("skimage.morphology", "skeletonize")
 else:
     from numpy_twins import skeletonize as _skeletonize
@@ -320,7 +321,7 @@ def f2_gray_inside(v, a, b):
     # 2026-10-25 まで skimage 無しでは入力をそのまま返していた(穴埋めをしていないのに例外なし)。
     # ``reconstruction`` は Cython の優先度キューで bit 一致の numpy 版が無いので fail-closed。
     from backend_safe import require_dependency
-    require_dependency(_skmorph is not None, "skimage", "grayscale reconstruction = skimage.morphology.reconstruction")
+    require_dependency(_HAS_SK, "skimage", "grayscale reconstruction = skimage.morphology.reconstruction")
     h = 0.02 + 0.98 * float(a)
     marker = np.minimum(x + h, 1.0)
     marker[0, :] = x[0, :]
