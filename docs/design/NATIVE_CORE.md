@@ -8,7 +8,7 @@
 専用 venv の `maturin 1.16.0` で Windows CPython 3.11 wheel を作り、同じ venv
 だけに `--no-deps` で導入した。SIFT/ORB、照合、Python の optional 経路、FM1
 条件の一致門、256²/1024² の速度測定まで実施済みである。wheel の実測サイズは
-391,365 bytes。公開や共用 venv の変更はしていない。
+391,806 bytes。公開や共用 venv の変更はしていない。
 
 12/05 の Rust の土台は `nk/rust` の `f3a2af327f` にある
 `rust/fullseye_native` とする。既存の `rust/fullseye_core` の C ABI や
