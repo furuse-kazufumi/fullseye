@@ -4289,6 +4289,10 @@ def check_program(text: str, *, known_ops: Iterable[str] | None = None, lang: st
             ln = int(line if line is not None else (m.group(1) if m else 1))
             out.append(_P(ln, 0, ln, len(lines[ln - 1]) if 0 < ln <= len(lines) else 0, "error",
                           "pipeline_syntax", e, ""))
+        for line, message in studio._hdev_last_notice_records():
+            body = re.sub(r"^line \d+: ", "", str(message))
+            out.append(_P(int(line), 0, int(line), len(lines[line - 1]) if 0 < line <= len(lines) else 0,
+                          "warning", "non_constant_if", body, ""))
         if not errs:
             sort_problem = _static_stage_sort_problem(_st, _ln, "HDevelop program")
             if sort_problem is not None:

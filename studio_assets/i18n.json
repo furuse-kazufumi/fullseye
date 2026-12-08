@@ -5411,6 +5411,14 @@
     "‘%s’ takes '%s', not '%s' (the output of stage %d, %s) — it was not added. Click its row to add it anyway.": {
      "ja": "‘%s’ は '%s' を受けます。前の段の出力は '%s'(段 %d、%s)なので、入れませんでした。それでも入れる時は、その行をクリックして選んでください。"
     },
+    "line %d: non-constant if is kept for 1.2.5 compatibility; the then branch always runs": {
+     "ja": "行 %d: 定数でない if は 1.2.5 互換で残し、then 側を常に実行します",
+     "zh": "第 %d 行：非恒定 if 为兼容 1.2.5 而保留，始终执行 then 分支",
+     "tw": "第 %d 行：非固定 if 為相容 1.2.5 而保留，始終執行 then 分支",
+     "ko": "%d행: 상수가 아닌 if는 1.2.5 호환성을 위해 유지되며 then 분기를 항상 실행합니다",
+     "de": "Zeile %d: Nichtkonstante if-Anweisung bleibt aus Kompatibilitätsgründen zu 1.2.5 erhalten; der then-Zweig läuft immer",
+     "hi": "पंक्ति %d: 1.2.5 संगतता के लिए स्थिरांक-विहीन if रखा जाता है; then शाखा हमेशा चलती है"
+    },
     "On: operators whose input type does not match the output of the stage before the insertion point are hidden (they would be refused before running). Nothing is converted. Off: list every operator.": {
      "ja": "オン: 入力の型が、挿入位置の前の段の出力と合わない op を隠します(入れても実行の前に断られる op です)。型の変換はしません。オフ: すべての op を並べます。"
     }

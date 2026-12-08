@@ -142,6 +142,7 @@ CHECK_TEMPLATES = (
     "Switch the input method to half-width, or apply the fix",
     "There is no op named '%s'",
     "There is no op named '%s' — did you mean '%s'?",
+    "non-constant if is kept for 1.2.5 compatibility; the then branch always runs",
     "Check the Operators list",
     "%s takes at most 2 knobs (a, b) after its input(s), got %d",
     "Remove the extra numbers",

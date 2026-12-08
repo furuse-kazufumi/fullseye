@@ -4286,6 +4286,12 @@ def _hdev_last_notices():
     return [msg for ln in sorted(_HDEV_NOTICES) for msg in dict.fromkeys(_HDEV_NOTICES[ln])]
 
 
+def _hdev_last_notice_records():
+    """Return non-fatal parser notices with their source lines."""
+    return [(ln, msg) for ln in sorted(_HDEV_NOTICES)
+            for msg in dict.fromkeys(_HDEV_NOTICES[ln])]
+
+
 def _hdev_parse_op(line, lineno, errs, names):
     """Parse one operator statement — HDevelop `op (a, b)` or the terse `op a b`.
     Returns (name, a, b) clamped to [0,1], or None (appending an error)."""
@@ -4531,6 +4537,9 @@ def parse_hdev_program_lines(text, names):
                         out.extend(body)
             elif kind == "if":
                 cond = _hdev_eval_cond(line[2:].strip())
+                if cond is None:
+                    _HDEV_NOTICES.setdefault(n, []).append(
+                        tr("line %d: non-constant if is kept for 1.2.5 compatibility; the then branch always runs") % n)
                 then_body = parse_block(("else", "endif"))
                 else_body = []
                 if pos[0] < len(toks) and toks[pos[0]][0] == "else":
