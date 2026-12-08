@@ -460,24 +460,34 @@ fn gaussian_kernel_f64(sigma: f64) -> Vec<f64> {
     kernel
 }
 
-fn gaussian_line_f64(values: &[f64], output: &mut [f64], kernel: &[f64]) {
+fn gaussian_line_f64(values: &[f64], output: &mut [f64], kernel: &[f64], reflect: bool) {
     let radius = (kernel.len() / 2) as isize;
     for (column, output) in output.iter_mut().enumerate() {
         let mut sum = 0.0;
         for (tap, weight) in kernel.iter().enumerate() {
-            let source = reflect_index(column as isize + tap as isize - radius, values.len());
+            let position = column as isize + tap as isize - radius;
+            let source = if reflect {
+                reflect_index(position, values.len())
+            } else {
+                clamp_index(position, values.len())
+            };
             sum += values[source] * weight;
         }
         *output = sum;
     }
 }
 
-/// Reflect-boundary float64 Gaussian with cache-friendly row passes.
-pub(crate) fn gaussian_f64_reflect(
+/// Cache-friendly float64 Gaussian with selectable reflect/clamp borders.
+///
+/// The horizontal pass uses contiguous row bands and the vertical pass uses
+/// transposed columns, matching the SPD7b kernel while preserving the original
+/// per-line accumulation order.
+pub(crate) fn gaussian_f64(
     input: &[f64],
     height: usize,
     width: usize,
     sigma: f64,
+    reflect: bool,
 ) -> Vec<f64> {
     let kernel = gaussian_kernel_f64(sigma);
     let mut horizontal = vec![0.0; input.len()];
@@ -486,7 +496,7 @@ pub(crate) fn gaussian_f64_reflect(
         .enumerate()
         .for_each(|(row, output_row)| {
             let line = &input[row * width..(row + 1) * width];
-            gaussian_line_f64(line, output_row, &kernel);
+            gaussian_line_f64(line, output_row, &kernel, reflect);
         });
 
     let mut transposed = vec![0.0; input.len()];
@@ -497,7 +507,7 @@ pub(crate) fn gaussian_f64_reflect(
             let line: Vec<f64> = (0..height)
                 .map(|row| horizontal[row * width + column])
                 .collect();
-            gaussian_line_f64(&line, output_column, &kernel);
+            gaussian_line_f64(&line, output_column, &kernel, reflect);
         });
 
     let mut output = vec![0.0; input.len()];
@@ -510,6 +520,16 @@ pub(crate) fn gaussian_f64_reflect(
             }
         });
     output
+}
+
+/// Reflect-boundary float64 Gaussian / 反射境界の float64 ガウシアン。
+pub(crate) fn gaussian_f64_reflect(
+    input: &[f64],
+    height: usize,
+    width: usize,
+    sigma: f64,
+) -> Vec<f64> {
+    gaussian_f64(input, height, width, sigma, true)
 }
 
 /// Float64 bilateral with a precomputed spatial table and parallel row bands.

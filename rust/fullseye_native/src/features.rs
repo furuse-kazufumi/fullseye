@@ -14,6 +14,8 @@ use pyo3::PyResult;
 use rayon::prelude::*;
 use std::sync::OnceLock;
 
+use crate::kernels;
+
 #[derive(Debug)]
 pub(crate) struct SiftResult {
     pub xy: Vec<f64>,
@@ -49,64 +51,8 @@ fn image_at(a: &[f64], h: usize, w: usize, y: isize, x: isize) -> f64 {
     a[clamp_index(y, h) * w + clamp_index(x, w)]
 }
 
-fn reflect_index(index: isize, len: usize) -> usize {
-    let period = (2 * len) as isize;
-    let wrapped = index.rem_euclid(period);
-    if wrapped < len as isize {
-        wrapped as usize
-    } else {
-        (period - wrapped - 1) as usize
-    }
-}
-
-fn gaussian_kernel(sigma: f64) -> Vec<f64> {
-    let radius = (4.0 * sigma + 0.5).floor() as isize;
-    let mut k: Vec<f64> = (-radius..=radius)
-        .map(|i| (-(i as f64).powi(2) / (2.0 * sigma * sigma)).exp())
-        .collect();
-    let sum: f64 = k.iter().sum();
-    for v in &mut k {
-        *v /= sum;
-    }
-    k
-}
-
 pub(crate) fn gaussian(input: &[f64], h: usize, w: usize, sigma: f64, reflect: bool) -> Vec<f64> {
-    let k = gaussian_kernel(sigma);
-    let r = (k.len() / 2) as isize;
-    let mut horizontal = vec![0.0; input.len()];
-    for y in 0..h {
-        for x in 0..w {
-            let mut sum = 0.0;
-            for (i, weight) in k.iter().enumerate() {
-                let xx = x as isize + i as isize - r;
-                let xx = if reflect {
-                    reflect_index(xx, w)
-                } else {
-                    clamp_index(xx, w)
-                };
-                sum += input[y * w + xx] * weight;
-            }
-            horizontal[y * w + x] = sum;
-        }
-    }
-    let mut output = vec![0.0; input.len()];
-    for y in 0..h {
-        for x in 0..w {
-            let mut sum = 0.0;
-            for (i, weight) in k.iter().enumerate() {
-                let yy = y as isize + i as isize - r;
-                let yy = if reflect {
-                    reflect_index(yy, h)
-                } else {
-                    clamp_index(yy, h)
-                };
-                sum += horizontal[yy * w + x] * weight;
-            }
-            output[y * w + x] = sum;
-        }
-    }
-    output
+    kernels::gaussian_f64(input, h, w, sigma, reflect)
 }
 
 fn bilinear(a: &[f64], h: usize, w: usize, y: f64, x: f64) -> f64 {
