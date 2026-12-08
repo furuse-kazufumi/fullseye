@@ -19,6 +19,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 実測した `fdk_reconstruct` の不規則角度列は合計が `230.675398739` から `230.535764857` に変わり、最後の視野重みは `0.477615090799` から `0.360677322473` になった。これは明示角度の重みを角度差から計算する契約による。
 - `normal_consistency` の同一法線は `0.9999999999984682` から `1.0` になった。ゼロ法線は受け入れるが、非有限法線は引き続き断る。
 - `search_ops` の実測上位 3 件は、`remove noise` が `['xcv3_denoise_tvl1', 'remove_noise_region', 'sk_nlm']`、`cv2.GaussianBlur` が `['xcv3_denoise_tvl1', 'xcv2_lap_var', 'gauss_filter']`、`fft` が `['tb_cx_ifft', 'power_ln', 'spectrum']` になった。
+- RAG の 40 問の typed-plan 再現率が実測 `0.8625` になったため、1 問を全外しした実測 `0.8375` でも落ちるよう overall_plan の下限を `0.776` から `0.8385` に更新した。
 - `json_safety` は 2 MiB の入力上限、重複キーの拒否、NaN/Infinity の拒否を既定の fail-closed 契約として扱う。
 - `sens_sobol` の実測結果に `n_boot_valid=500` が追加され、`vol_orientation_coherence` は長さ 1 の入力を受け入れる。軸の長さが 0 の空の体積は、1.2.7 まで空の配列を黙って返していたが、`ValueError` で断る。`radon_transform(..., allow_narrow_wedge=True)` は 4 視野・5 度で合計 `508.116678787` を返す。
 - それ以外の不正入力は引き続き拒否する。今回の実測対象は、非有限のイベント座標/音声レート/動画フレーム/DOE 応答/法線、負または NaN の granulometry 半径、壊れた動画ファイルである。
