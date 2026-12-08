@@ -17,7 +17,7 @@ CVPR 2010。
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 from backend_safe import require_int_param, require_positive_finite
 
 __all__ = ["swt_map", "text_candidates", "text_lines"]

@@ -141,7 +141,7 @@ import math
 from typing import Any, Optional
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = [
     "strain_from_displacement", "correlation_quality", "speckle_quality",

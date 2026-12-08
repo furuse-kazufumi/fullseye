@@ -32,7 +32,7 @@ covered elsewhere in the registry (``backends_auto``).  See :data:`SKIPPED`.
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 from lazy_optional import lazy_attribute, module_available
 
 # Keep the optional region implementation visible to the indexer.

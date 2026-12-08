@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy.ndimage import map_coordinates
+from lazy_scipy import lazy_attribute
 from lazy_optional import lazy_attribute
 
 minimize = lazy_attribute("scipy.optimize", "minimize")

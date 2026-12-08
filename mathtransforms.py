@@ -27,7 +27,7 @@ from functools import lru_cache
 
 import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
-from scipy import linalg, special
+from lazy_scipy import linalg, special
 from lazy_optional import lazy_module
 
 interpolate = lazy_module("scipy.interpolate")

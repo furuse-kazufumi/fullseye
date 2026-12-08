@@ -23,7 +23,7 @@ Reference (public literature — reimplemented, not derived from any product):
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = ["harris_corners", "fast_corners", "describe_patches",
            "match_descriptors", "match_keypoints"]

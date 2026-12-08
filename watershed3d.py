@@ -70,7 +70,8 @@ import numpy as np
 try:
     # 純 scipy ボロノイ・フォールバック (A) だけが return_indices 付き EDT を直接必要とする。
     # EDT / 極大検出 / 分水嶺の本体は volops 公開 op に委譲する(下の import 参照)。
-    from scipy.ndimage import distance_transform_edt as _edt_indices
+    from lazy_scipy import lazy_attribute
+    _edt_indices = lazy_attribute("scipy.ndimage", "distance_transform_edt")
 except ImportError as exc:  # pragma: no cover - scipy は前提だが明示的に失敗させる
     raise ImportError(
         "watershed3d requires scipy.ndimage "

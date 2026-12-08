@@ -24,7 +24,7 @@ from typing import Any
 import numpy as np
 
 import arrayguard as _arrayguard
-from scipy import ndimage as ndi
+from lazy_scipy import ndimage as ndi
 
 __all__ = [
     "video_spacetime_cube", "vol_render_transfer", "video_cube_cut", "video_cube_orbit",

@@ -22,7 +22,7 @@ import json
 import os
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 from lazy_optional import lazy_module, module_available
 
 # This backend's generated operators require OpenCV.

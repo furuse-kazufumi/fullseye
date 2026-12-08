@@ -69,7 +69,8 @@ import heapq
 from collections import defaultdict
 
 import numpy as np
-from scipy.sparse import csr_matrix
+from lazy_scipy import lazy_attribute
+csr_matrix = lazy_attribute("scipy.sparse", "csr_matrix")
 from lazy_optional import lazy_attribute
 
 ConvexHull = lazy_attribute("scipy.spatial", "ConvexHull")

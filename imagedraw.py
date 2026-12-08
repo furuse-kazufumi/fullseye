@@ -62,7 +62,7 @@ alpha 等)は触らない**(2026-09-03 まではゼロ埋めされ、RGB 色で�
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 import drawstyle
 from drawstyle import DrawStyle

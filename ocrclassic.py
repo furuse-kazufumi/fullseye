@@ -75,7 +75,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = [
     "CHARSET", "FONT_NAMES", "FEATURE_GRID", "FEATURE_LENGTH", "REJECT_FACTOR",

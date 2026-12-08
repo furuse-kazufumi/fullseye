@@ -30,7 +30,7 @@ finite, and fail-soft (never raises on the canonical battery).
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 from lazy_optional import lazy_attribute, module_available
 
 # The skeleton operator family uses scikit-image when available.

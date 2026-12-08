@@ -44,7 +44,7 @@ import math
 import xml.etree.ElementTree as ET
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = [
     "DIABOLO_STATES",

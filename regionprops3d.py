@@ -34,9 +34,10 @@ import numpy as np
 from backend_safe import require_positive_finite
 
 try:
-    from scipy.ndimage import label as _label
-    from scipy.ndimage import find_objects as _find_objects
-    from scipy.ndimage import generate_binary_structure as _gen_struct
+    from lazy_scipy import lazy_attribute
+    _label = lazy_attribute("scipy.ndimage", "label")
+    _find_objects = lazy_attribute("scipy.ndimage", "find_objects")
+    _gen_struct = lazy_attribute("scipy.ndimage", "generate_binary_structure")
 except ImportError as exc:  # pragma: no cover - scipy は前提だが明示的に失敗させる
     raise ImportError(
         "regionprops3d requires scipy.ndimage "

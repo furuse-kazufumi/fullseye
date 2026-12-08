@@ -53,8 +53,9 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy import sparse
-from scipy.sparse import linalg as sparse_linalg
+from lazy_scipy import sparse
+from lazy_scipy import lazy_module
+sparse_linalg = lazy_module("scipy.sparse.linalg")
 
 import imgmetrics as _M
 from metriccontract import MetricContractError

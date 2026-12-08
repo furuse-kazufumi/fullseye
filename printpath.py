@@ -29,7 +29,7 @@ from xml.etree import ElementTree as ET
 from safe_xml import safe_xml_parse_zip_member
 
 import numpy as np
-from scipy import ndimage as ndi
+from lazy_scipy import ndimage as ndi
 from backend_safe import require_int_param
 
 __all__ = [

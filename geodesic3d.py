@@ -20,8 +20,9 @@ from backend_safe import require_finite, require_int_param
 from lazy_optional import lazy_attribute
 
 cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
-from scipy.sparse import csr_matrix
-from scipy.sparse.csgraph import dijkstra
+from lazy_scipy import lazy_attribute
+csr_matrix = lazy_attribute("scipy.sparse", "csr_matrix")
+dijkstra = lazy_attribute("scipy.sparse.csgraph", "dijkstra")
 
 
 def knn_graph(points: np.ndarray, k: int = 8) -> Tuple[np.ndarray, np.ndarray]:

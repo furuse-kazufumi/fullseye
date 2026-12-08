@@ -81,7 +81,7 @@ never silently coerced into a wrong-but-plausible answer.
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = [
     "smooth_funct_1d_gauss", "smooth_funct_1d_mean",

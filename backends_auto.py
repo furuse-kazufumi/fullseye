@@ -36,7 +36,7 @@ import numpy as np
 from fslib import FsValueError
 
 from backend_safe import gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
-from scipy import ndimage
+from lazy_scipy import ndimage
 from lazy_optional import lazy_module, module_available
 
 # Keep lazy imports while making backend requirements explicit to the indexer.

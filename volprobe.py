@@ -69,7 +69,7 @@ import numpy as np
 import arrayguard as _arrayguard
 from dataclasses import dataclass
 
-from scipy.ndimage import gaussian_filter1d, map_coordinates, spline_filter
+from lazy_scipy import lazy_attribute
 
 __all__ = [
     "PreparedVolProbe", "prepare_vol_probe", "vol_profile_line", "vol_edge_probe", "vol_wall_thickness",

@@ -41,7 +41,7 @@ wrappers, each exception-safe, deterministic and finite.
 from __future__ import annotations
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d, map_coordinates
+from lazy_scipy import lazy_attribute
 
 _SMOOTH_SIGMA = 1.0          # profile Gaussian smoothing (HALCON "Sigma")
 _MERGE_SEP = 1.5             # merge gradient peaks closer than this (px)

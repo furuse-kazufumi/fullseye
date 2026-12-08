@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
-from scipy.ndimage import convolve, distance_transform_edt, maximum_filter
+from lazy_scipy import lazy_attribute
 
 __all__ = [
     "distance_ridge",

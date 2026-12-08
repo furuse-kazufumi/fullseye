@@ -25,7 +25,7 @@ mc は僅かに違うが、共有 mc(基準モデルの min_contrast)で全変�
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 try:
     import torch

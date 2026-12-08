@@ -19,7 +19,7 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.ndimage import map_coordinates, gaussian_filter1d
+from lazy_scipy import lazy_attribute
 from backend_safe import require_positive_finite
 
 

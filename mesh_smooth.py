@@ -34,7 +34,8 @@ from __future__ import annotations
 from typing import Sequence, Tuple
 
 import numpy as np
-from scipy.sparse import coo_matrix
+from lazy_scipy import lazy_attribute
+coo_matrix = lazy_attribute("scipy.sparse", "coo_matrix")
 from mesh import _integer_faces
 
 __all__ = ["laplacian_smooth", "taubin_smooth"]

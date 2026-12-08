@@ -22,7 +22,7 @@ from lazy_optional import lazy_module, module_available
 OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 
 from backend_safe import _reflect_padded, signed01
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 
 def _safe(fn, out_sort=None):

@@ -9,7 +9,7 @@ keypoint detector (that stays a future capability).
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = ["skeletonize_mask", "skeleton_nodes", "principal_axis", "pose_descriptor"]
 

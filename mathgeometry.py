@@ -23,8 +23,9 @@ import math
 
 import numpy as np
 from backend_safe import require_finite, require_int_param
-from scipy import sparse
-from scipy.sparse import linalg as splinalg
+from lazy_scipy import sparse
+from lazy_scipy import lazy_module
+splinalg = lazy_module("scipy.sparse.linalg")
 
 __all__ = ["angle_defect", "delaunay_triangulate", "geodesic_heat", "geodesic_heat_grid", "mesh_euler_characteristic",
            "mesh_torus", "nurbs_circle", "nurbs_curve", "nurbs_revolve", "nurbs_surface"]
@@ -221,7 +222,7 @@ def geodesic_heat_grid(mask, source=None, *, spacing=1.0, t: float | None = None
         raise ValueError("geodesic_heat_grid: source は %d 次元の添字" % M.ndim)
     if np.any(src < 0) or np.any(src >= np.array(M.shape)) or not np.all(M[tuple(src.T)]):
         raise ValueError("geodesic_heat_grid: source は mask の中の通れる画素")
-    from scipy import ndimage
+    from lazy_scipy import ndimage
     lab, _ = ndimage.label(M)
     comp = np.isin(lab, np.unique(lab[tuple(src.T)]))
     idx = -np.ones(M.shape, dtype=np.int64)

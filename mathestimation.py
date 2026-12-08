@@ -20,7 +20,7 @@ import itertools
 import math
 
 import numpy as np
-from scipy import linalg
+from lazy_scipy import linalg
 from lazy_optional import lazy_module
 
 optimize = lazy_module("scipy.optimize")

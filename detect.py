@@ -13,7 +13,7 @@ template, use the normalized-correlation operator.
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = ["segment_objects", "object_descriptor", "nearest_prototype", "draw_objects",
            "feature_table"]

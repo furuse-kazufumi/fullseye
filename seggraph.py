@@ -81,9 +81,10 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 import arrayguard as _arrayguard
-from scipy import ndimage as ndi
-from scipy import sparse
-from scipy.sparse import csgraph
+from lazy_scipy import ndimage as ndi
+from lazy_scipy import sparse
+from lazy_scipy import lazy_module
+csgraph = lazy_module("scipy.sparse.csgraph")
 
 import segeval
 

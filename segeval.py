@@ -42,7 +42,7 @@ import math
 from typing import Dict, Tuple
 
 import numpy as np
-from scipy import ndimage as ndi
+from lazy_scipy import ndimage as ndi
 
 import segcompare
 from backend_safe import require_int_param

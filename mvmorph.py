@@ -13,7 +13,7 @@ R. C. Gonzalez and R. E. Woods, Digital Image Processing, 4th ed., ch. 9 (2018)�
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 #: 3x3 の周りの 8 画素を時計回りに並べた順(N から)。45 度の回転はこの輪を 1 つ送る。
 _RING = ((0, 1), (0, 2), (1, 2), (2, 2), (2, 1), (2, 0), (1, 0), (0, 0))

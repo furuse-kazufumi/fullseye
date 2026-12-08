@@ -97,7 +97,7 @@ to a 2-D float64 image in [0,1] of the same HxW.
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 _EPS = 1e-12
 

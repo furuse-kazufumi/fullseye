@@ -30,7 +30,7 @@ Honesty notes
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 # HALCON operators intentionally NOT implemented in this tier (with honest reason).
 SKIPPED: dict[str, str] = {}

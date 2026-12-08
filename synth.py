@@ -52,7 +52,7 @@ and generating the library's own sample images (dogfooding apply/pipeline/save).
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = [
     "feature_distance",

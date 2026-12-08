@@ -18,7 +18,7 @@ not derived from any product).
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = ["disparity_map", "disparity_subpixel", "lr_consistency",
            "depth_from_disparity", "reproject_to_points",

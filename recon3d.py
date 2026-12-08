@@ -18,8 +18,11 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.fft import irfftn, next_fast_len, rfftn
-from scipy.ndimage import gaussian_filter, binary_fill_holes
+from lazy_scipy import lazy_attribute
+irfftn = lazy_attribute("scipy.fft", "irfftn")
+next_fast_len = lazy_attribute("scipy.fft", "next_fast_len")
+rfftn = lazy_attribute("scipy.fft", "rfftn")
+from lazy_scipy import lazy_attribute
 from lazy_optional import lazy_attribute, module_available
 
 fftconvolve = lazy_attribute("scipy.signal", "fftconvolve")

@@ -31,7 +31,7 @@ Pillow が要る(optional extra ``pil``)。フォントの解決と**豆腐(.not
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 import annotate
 

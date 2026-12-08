@@ -19,7 +19,7 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d, map_coordinates
+from lazy_scipy import lazy_attribute
 
 
 def create_metrology_model() -> dict:

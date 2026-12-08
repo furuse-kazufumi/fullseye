@@ -32,7 +32,7 @@ from typing import Sequence, Tuple
 import warnings
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 from backend_safe import require_finite
 
 __all__ = ["synthesize_silhouette", "carve", "visual_hull", "look_at",

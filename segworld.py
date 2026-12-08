@@ -44,7 +44,7 @@ from typing import Dict, List, Sequence, Tuple
 
 import numpy as np
 from backend_safe import require_int_param
-from scipy import ndimage as ndi
+from lazy_scipy import ndimage as ndi
 
 __all__ = [
     "MAX_WORLD_PIXELS", "MAX_OBJECTS",

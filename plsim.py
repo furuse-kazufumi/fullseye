@@ -41,9 +41,9 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_int_param
-from scipy import sparse as _sps
-from scipy import special as _spc
-from scipy.sparse import linalg as _spl
+from lazy_scipy import sparse as _sps, special as _spc
+from lazy_scipy import lazy_module
+_spl = lazy_module("scipy.sparse.linalg")
 
 __all__ = ["pl_diffusion_psf", "pl_image_simulate", "pl_groove_visibility"]
 
@@ -249,7 +249,7 @@ def pl_image_simulate(generation, sink=None, *, diffusion_length_px: float = 8.0
 
     u = _solve_diffusion(g, k, L, _CG_RTOL)
     if psf > 0.0:
-        from scipy import ndimage as _ndi
+        from lazy_scipy import ndimage as _ndi
         u = _ndi.gaussian_filter(u, psf, mode="nearest")
     if nz > 0.0:
         rng = np.random.default_rng(seed)

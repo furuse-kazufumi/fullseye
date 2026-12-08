@@ -45,7 +45,7 @@ from __future__ import annotations
 import functools
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 from symrs import DM_FIELD, RSDecodeError, rs_decode, rs_encode
 

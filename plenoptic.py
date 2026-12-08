@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 import numpy as np
-from scipy import ndimage as _ndi
+from lazy_scipy import ndimage as _ndi
 from lazy_optional import lazy_attribute
 
 _KDTree = lazy_attribute("scipy.spatial", "cKDTree")

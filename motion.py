@@ -12,7 +12,7 @@ A global affine motion model is ``[u; v] = M · [1; x; y]`` with ``M`` shape (2,
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = [
     "frame_motion_energy", "dominant_motion", "flow_from_model",

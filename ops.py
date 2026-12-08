@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 import normalized_threshold as _normalized_threshold
 
 from fslib import FsValueError

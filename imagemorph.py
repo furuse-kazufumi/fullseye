@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_positive_finite
-from scipy.ndimage import map_coordinates
+from lazy_scipy import lazy_attribute
 from lazy_optional import lazy_attribute
 
 Delaunay = lazy_attribute("scipy.spatial", "Delaunay")

@@ -84,7 +84,7 @@ fail-closed(untrusted 入力):3-D でない / 浮動小数のラベル / 負の�
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 import volops
 

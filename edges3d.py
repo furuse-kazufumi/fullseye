@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_positive_finite
-from scipy.ndimage import gaussian_filter, gaussian_laplace, label, map_coordinates
+from lazy_scipy import lazy_attribute
 
 
 # --------------------------------------------------------------------------- #

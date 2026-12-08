@@ -30,7 +30,7 @@ Contract: ``fn(v, a, b)`` maps a 2-D float64 image in [0,1] + two knobs a,b in
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 import fsthreads
 

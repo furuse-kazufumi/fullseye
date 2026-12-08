@@ -101,8 +101,8 @@ from __future__ import annotations
 import numpy as np
 
 import arrayguard as _arrayguard
-from scipy import fft as sfft
-from scipy import ndimage
+from lazy_scipy import fft as sfft
+from lazy_scipy import ndimage
 
 import backends_aug
 import features

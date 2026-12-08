@@ -29,7 +29,7 @@ from __future__ import annotations
 import numpy as np
 
 import accel_seam
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = ["plane_homography", "warp_by_plane", "cost_volume", "plane_sweep_depth"]
 
