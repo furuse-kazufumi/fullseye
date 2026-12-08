@@ -200,9 +200,10 @@ def test_accuracy_bench_valid_md_path_does_not_touch_repo_doc(tmp_path, monkeypa
     assert md.exists() and repo_doc.read_bytes() == before
 
 
-@pytest.mark.parametrize("bad", [[], np.zeros(17), np.zeros(19), np.zeros(36),
-                                  np.zeros((2, 9)), np.zeros((1, 18))])
-def test_all_genome_entry_points_reject_wrong_shape(bad):
+@pytest.mark.parametrize("bad", [[], np.zeros(17), np.zeros((2, 9)), np.zeros((1, 18))],
+                         ids=["empty", "short", "two_dimensional", "row_vector"])
+def test_genome_entry_points_raise_on_unindexable_shapes(bad):
+    """壊れた形は現行の互換経路でも例外になる / malformed shapes still raise."""
     ops = _mod("ops")
     accel_bridge = _mod("accel_bridge")
     image = np.zeros((4, 4), dtype=np.float64)
@@ -215,7 +216,7 @@ def test_all_genome_entry_points_reject_wrong_shape(bad):
         lambda: accel_bridge._as_stages(bad),
     ]
     for route in routes:
-        with pytest.raises(FsValueError, match=r"genome"):
+        with pytest.raises(IndexError, match=r"index"):
             route()
 
 
@@ -229,16 +230,39 @@ def test_decode_preserves_accepted_genomes_and_clipping():
     assert ops.decode(np.full(ops.GENOME_LEN, 1.5)) == ops.decode(np.ones(ops.GENOME_LEN))
 
 
-def test_codegen_rejects_long_genome_before_writing_generated_files(tmp_path):
+@pytest.mark.parametrize("length", [19, 36])
+def test_genome_entry_points_accept_legacy_long_genomes(length):
+    """余分な末尾を無視する1.2.5互換を値で固定する / pin legacy truncation."""
+    ops = _mod("ops")
+    accel_bridge = _mod("accel_bridge")
+    image = np.zeros((4, 4), dtype=np.float64)
+    genome = np.zeros(length)
+    expected = ops.decode(np.zeros(ops.GENOME_LEN))
+    assert ops.decode(genome) == expected
+    np.testing.assert_array_equal(ops.run_genome(genome, image), image)
+    assert ops.pipeline_str(genome) == "identity"
+    assert ops.pipeline_stages(genome) == []
+    np.testing.assert_array_equal(ops.apply_genome(genome, image), image)
+    assert accel_bridge._as_stages(genome) == []
+
+
+def test_codegen_accepts_legacy_long_genome_and_writes_generated_files(tmp_path):
+    """長いゲノムも6段として出力する / codegen preserves the six-stage result."""
     codegen = _mod("codegen")
     ops = _mod("ops")
     (tmp_path / "champion_bad.json").write_text(
         json.dumps({"genome": [0.5] * (ops.GENOME_LEN + 1), "pipeline": "bad"}),
         encoding="utf-8",
     )
-    with pytest.raises(FsValueError, match=r"genome"):
-        codegen.emit("bad", tmp_path)
-    assert not list(tmp_path.glob("gen_bad.*"))
+    result = codegen.emit("bad", tmp_path)
+    assert result["problem"] == "bad"
+    assert result["pipeline"] == "bad"
+    assert result["n_stages"] == 6
+    assert result["ops_used"] == ["fast_threshold", "pruning", "pruning", "pruning", "pruning", "pruning"]
+    assert result["c_fully_supported"] is False
+    assert result["final_out_sort"] == "region"
+    assert (tmp_path / "gen_bad.py").is_file()
+    assert (tmp_path / "gen_bad.c").is_file()
 
 
 def test_count_helper_accepts_integer_valued_numpy_scalars():
