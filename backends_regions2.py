@@ -35,6 +35,10 @@ import numpy as np
 from scipy import ndimage
 from lazy_optional import lazy_attribute, module_available
 
+# Keep the optional region implementation visible to the indexer.
+# optional な領域実装を索引生成器から見えるようにする。
+OPTIONAL_DEPENDENCIES = ("skimage",)
+
 if module_available("skimage"):
     _sk_skeletonize = lazy_attribute("skimage.morphology", "skeletonize")
 else:  # pragma: no cover - environment without skimage

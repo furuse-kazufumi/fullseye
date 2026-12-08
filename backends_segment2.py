@@ -33,6 +33,10 @@ import numpy as np
 from scipy import ndimage
 from lazy_optional import lazy_attribute, module_available
 
+# These segmentation operators require scikit-image.
+# この segmentation op 群は scikit-image を必要とする。
+OPTIONAL_DEPENDENCIES = ("skimage",)
+
 import scipy.linalg as _sla      # scipy は必須依存 —— skimage と同じ try に入れていたせいで、skimage が無いだけで
 #                                  ``sg_normalized_cut_2``(skimage を使わない)まで全零に落ちていた(2026-10-25)
 

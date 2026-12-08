@@ -33,6 +33,10 @@ import numpy as np
 from scipy import ndimage
 from lazy_optional import lazy_attribute, module_available
 
+# The skeleton operator family uses scikit-image when available.
+# 骨格化 op の族は利用可能なら scikit-image を使う。
+OPTIONAL_DEPENDENCIES = ("skimage",)
+
 _skmorph = module_available("skimage")
 
 # scikit-image が無いときの骨格化は bit 一致の numpy 双子(numpy_twins.skeletonize)。

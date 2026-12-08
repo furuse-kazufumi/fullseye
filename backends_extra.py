@@ -17,6 +17,10 @@ from __future__ import annotations
 import numpy as np
 from lazy_optional import lazy_module, module_available
 
+# The two optional implementation families are part of this backend contract.
+# 2 つの optional 実装族を、この backend の契約として明示する。
+OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
+
 from backend_safe import _reflect_padded, signed01
 from scipy import ndimage
 

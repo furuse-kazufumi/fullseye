@@ -19,7 +19,7 @@
   },
   "counts": {
     "fail_closed": 6,
-    "documented_fallback": 11,
+    "documented_fallback": 12,
     "silent_fallback": 3,
     "legitimate_empty": 21,
     "undecided": 1
@@ -332,8 +332,19 @@
     },
     {
       "module": "ops.py",
+      "function": "module_requirements",
+      "line": 2696,
+      "exception_types": [
+        "ValueError, TypeError, SyntaxError"
+      ],
+      "returned_or_assigned": "declared = ()",
+      "classification": "documented_fallback",
+      "reason": "docstringに代替経路が明記されている"
+    },
+    {
+      "module": "ops.py",
       "function": "<module>",
-      "line": 2750,
+      "line": 2766,
       "exception_types": [
         "Exception"
       ],
@@ -344,7 +355,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2758,
+      "line": 2774,
       "exception_types": [
         "Exception"
       ],
@@ -355,7 +366,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3037,
+      "line": 3053,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -366,7 +377,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3100,
+      "line": 3116,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -375,7 +386,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3160,
+      "line": 3176,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -386,7 +397,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3162,
+      "line": 3178,
       "exception_types": [
         "Exception"
       ],
@@ -397,7 +408,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3207,
+      "line": 3223,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -408,7 +419,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3303,
+      "line": 3319,
       "exception_types": [
         "Exception"
       ],

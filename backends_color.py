@@ -25,6 +25,10 @@ import numpy as np
 from scipy import ndimage
 from lazy_optional import lazy_module, module_available
 
+# This backend's generated operators require OpenCV.
+# この backend の生成 op は OpenCV を必要とする。
+OPTIONAL_DEPENDENCIES = ("cv2",)
+
 _HAS_CV = module_available("cv2")
 cv2 = lazy_module("cv2") if _HAS_CV else None
 

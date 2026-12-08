@@ -2681,6 +2681,22 @@ def module_requirements(mod: str) -> list[str]:
     except Exception:  # noqa: BLE001 - ソースが無い/読めない: 案内を諦めるだけで登録は壊さない
         tree = None
     if tree is not None:
+        # Backends declare lazy optional imports because proxy calls are not
+        # imports in the AST. 遅延 proxy は AST 上の import ではないため backend が宣言する。
+        for node in tree.body:
+            value = None
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if any(isinstance(target, ast.Name) and target.id == "OPTIONAL_DEPENDENCIES"
+                       for target in targets):
+                    value = node.value
+            if value is not None:
+                try:
+                    declared = ast.literal_eval(value)
+                except (ValueError, TypeError, SyntaxError):
+                    declared = ()
+                if isinstance(declared, (tuple, list, set, frozenset)):
+                    found.update(name for name in declared if isinstance(name, str))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for a in node.names:

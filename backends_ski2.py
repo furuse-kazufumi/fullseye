@@ -13,6 +13,10 @@ import numpy as np
 from backend_safe import _reflect_padded, require_finite, signed01
 from lazy_optional import lazy_module, module_available
 
+# Keep the scikit-image requirement visible to static index generation.
+# 索引の静的生成から scikit-image の必要性を見えるようにする。
+OPTIONAL_DEPENDENCIES = ("skimage",)
+
 
 def _safe(fn, out_sort=None):
     """Fail-soft wrapper -> the shared, RECORDING guard (backend_safe.guard).

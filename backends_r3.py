@@ -17,6 +17,10 @@ import sys
 import numpy as np
 from lazy_optional import lazy_module, module_available
 
+# Preserve the historical index contract for this recipe backend.
+# この recipe backend の従来の索引契約を保つ。
+OPTIONAL_DEPENDENCIES = ("skimage",)
+
 _NS = {"np": np}
 for _m, _a in (("mahotas", "mahotas"), ("mahotas.features", None), ("mahotas.thresholding", None),
                ("pywt", "pywt"), ("SimpleITK", "SimpleITK"), ("SimpleITK", "sitk"), ("cv2", "cv2")):

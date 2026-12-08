@@ -39,6 +39,10 @@ from backend_safe import gradient_normals, _reflect_padded, signed01, subpixel_r
 from scipy import ndimage
 from lazy_optional import lazy_module, module_available
 
+# Keep lazy imports while making backend requirements explicit to the indexer.
+# 遅延 import を保ちつつ、索引生成器に backend の必要依存を明示する。
+OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 _HAS_SK = module_available("skimage")

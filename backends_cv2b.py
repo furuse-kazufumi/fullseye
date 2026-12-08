@@ -9,6 +9,10 @@ from __future__ import annotations
 import numpy as np
 from lazy_optional import lazy_module, module_available
 
+# This backend is the OpenCV operator family.
+# この backend は OpenCV op の族である。
+OPTIONAL_DEPENDENCIES = ("cv2",)
+
 
 def _safe(fn, out_sort=None):
     """Fail-soft wrapper -> the shared, RECORDING guard (backend_safe.guard).

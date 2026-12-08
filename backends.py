@@ -21,6 +21,10 @@ import numpy as np
 from backend_safe import _reflect_padded, signed01
 from lazy_optional import lazy_module, module_available
 
+# The generator reads this declaration without importing optional packages.
+# 生成器は optional package を import せず、この宣言を静的に読む。
+OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
+
 # ★The _safe fallback is a LAST RESORT and it can MASK A DEAD OP. For
 # out_sort=="image" `backend_safe.fallback` returns the clipped INPUT, so a
 # wrapper whose library call raises on every input looks to evolution / difftest

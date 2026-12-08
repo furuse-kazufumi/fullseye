@@ -57,6 +57,10 @@ import numpy as np
 from scipy import ndimage
 from lazy_optional import lazy_attribute, module_available
 
+# Tomography operators use scikit-image's transform implementation.
+# tomography op は scikit-image の transform 実装を使う。
+OPTIONAL_DEPENDENCIES = ("skimage",)
+
 _HAVE_SKI = module_available("skimage")
 if _HAVE_SKI:
     iradon = lazy_attribute("skimage.transform", "iradon")
