@@ -356,6 +356,209 @@ pub(crate) fn median_f32(input: &[f32], height: usize, width: usize, size: usize
     output
 }
 
+/// Float64 median for the public filter path.
+///
+/// Windows up to 9x9 use an in-place order statistic and rayon row bands.  A
+/// fixed stack buffer keeps the hot loop allocation-free while preserving the
+/// exact selected value of SciPy's finite median oracle.
+pub(crate) fn median_f64_reflect(
+    input: &[f64],
+    height: usize,
+    width: usize,
+    size: usize,
+) -> Vec<f64> {
+    let radius = (size / 2) as isize;
+    let rank = size * size / 2;
+    let mut output = vec![0.0; input.len()];
+    output
+        .par_chunks_mut(width)
+        .enumerate()
+        .for_each(|(row, output_row)| {
+            let mut window = [0.0f64; 81];
+            for (col, output) in output_row.iter_mut().enumerate() {
+                let mut count = 0;
+                for dy in -radius..=radius {
+                    let source_row = reflect_index(row as isize + dy, height);
+                    for dx in -radius..=radius {
+                        window[count] =
+                            input[source_row * width + reflect_index(col as isize + dx, width)];
+                        count += 1;
+                    }
+                }
+                let (_, middle, _) = window[..count].select_nth_unstable_by(rank, f64::total_cmp);
+                *output = *middle;
+            }
+        });
+    output
+}
+
+fn mean_line_f64(values: &[f64], size: usize) -> Vec<f64> {
+    let mut output = Vec::with_capacity(values.len().saturating_sub(size - 1));
+    let mut sum: f64 = values[..size].iter().sum();
+    output.push(sum);
+    for index in size..values.len() {
+        sum += values[index] - values[index - size];
+        output.push(sum);
+    }
+    output
+}
+
+/// Reflect-boundary box mean with contiguous horizontal and transposed
+/// vertical passes.  The per-line sum order is unchanged from the reference.
+pub(crate) fn mean_f64_reflect(
+    input: &[f64],
+    height: usize,
+    width: usize,
+    size: usize,
+) -> Vec<f64> {
+    let radius = (size / 2) as isize;
+    let mut horizontal = vec![0.0; input.len()];
+    horizontal
+        .par_chunks_mut(width)
+        .enumerate()
+        .for_each(|(row, output_row)| {
+            let line: Vec<f64> = (-radius..width as isize + radius)
+                .map(|column| input[row * width + reflect_index(column, width)])
+                .collect();
+            let filtered = mean_line_f64(&line, size);
+            output_row.copy_from_slice(&filtered);
+        });
+
+    let mut transposed = vec![0.0; input.len()];
+    transposed
+        .par_chunks_mut(height)
+        .enumerate()
+        .for_each(|(column, output_column)| {
+            let line: Vec<f64> = (-radius..height as isize + radius)
+                .map(|row| horizontal[reflect_index(row, height) * width + column])
+                .collect();
+            let filtered = mean_line_f64(&line, size);
+            for (row, value) in output_column.iter_mut().enumerate() {
+                *value = filtered[row] / (size * size) as f64;
+            }
+        });
+
+    let mut output = vec![0.0; input.len()];
+    output
+        .par_chunks_mut(width)
+        .enumerate()
+        .for_each(|(row, output_row)| {
+            for (column, value) in output_row.iter_mut().enumerate() {
+                *value = transposed[column * height + row];
+            }
+        });
+    output
+}
+
+fn gaussian_kernel_f64(sigma: f64) -> Vec<f64> {
+    let radius = (4.0 * sigma + 0.5).floor() as isize;
+    let mut kernel: Vec<f64> = (-radius..=radius)
+        .map(|offset| (-0.5 * (offset as f64 / sigma).powi(2)).exp())
+        .collect();
+    let sum: f64 = kernel.iter().sum();
+    kernel.iter_mut().for_each(|value| *value /= sum);
+    kernel
+}
+
+fn gaussian_line_f64(values: &[f64], output: &mut [f64], kernel: &[f64]) {
+    let radius = (kernel.len() / 2) as isize;
+    for (column, output) in output.iter_mut().enumerate() {
+        let mut sum = 0.0;
+        for (tap, weight) in kernel.iter().enumerate() {
+            let source = reflect_index(column as isize + tap as isize - radius, values.len());
+            sum += values[source] * weight;
+        }
+        *output = sum;
+    }
+}
+
+/// Reflect-boundary float64 Gaussian with cache-friendly row passes.
+pub(crate) fn gaussian_f64_reflect(
+    input: &[f64],
+    height: usize,
+    width: usize,
+    sigma: f64,
+) -> Vec<f64> {
+    let kernel = gaussian_kernel_f64(sigma);
+    let mut horizontal = vec![0.0; input.len()];
+    horizontal
+        .par_chunks_mut(width)
+        .enumerate()
+        .for_each(|(row, output_row)| {
+            let line = &input[row * width..(row + 1) * width];
+            gaussian_line_f64(line, output_row, &kernel);
+        });
+
+    let mut transposed = vec![0.0; input.len()];
+    transposed
+        .par_chunks_mut(height)
+        .enumerate()
+        .for_each(|(column, output_column)| {
+            let line: Vec<f64> = (0..height)
+                .map(|row| horizontal[row * width + column])
+                .collect();
+            gaussian_line_f64(&line, output_column, &kernel);
+        });
+
+    let mut output = vec![0.0; input.len()];
+    output
+        .par_chunks_mut(width)
+        .enumerate()
+        .for_each(|(row, output_row)| {
+            for (column, value) in output_row.iter_mut().enumerate() {
+                *value = transposed[column * height + row];
+            }
+        });
+    output
+}
+
+/// Float64 bilateral with a precomputed spatial table and parallel row bands.
+pub(crate) fn bilateral_f64(
+    input: &[f64],
+    height: usize,
+    width: usize,
+    diameter: usize,
+    sigma_color: f64,
+    sigma_space: f64,
+) -> Vec<f64> {
+    let radius = (diameter / 2) as isize;
+    let space_denominator = 2.0 * sigma_space * sigma_space;
+    let spatial: Vec<f64> = (-radius..=radius)
+        .flat_map(|dy| {
+            (-radius..=radius)
+                .map(move |dx| (-((dx * dx + dy * dy) as f64) / space_denominator).exp())
+        })
+        .collect();
+    let color_denominator = 2.0 * sigma_color * sigma_color;
+    let mut output = vec![0.0; input.len()];
+    output
+        .par_chunks_mut(width)
+        .enumerate()
+        .for_each(|(row, output_row)| {
+            for (column, output) in output_row.iter_mut().enumerate() {
+                let center = input[row * width + column];
+                let mut weighted = 0.0;
+                let mut weights = 0.0;
+                for dy in -radius..=radius {
+                    let source_row = clamp_index(row as isize + dy, height);
+                    for dx in -radius..=radius {
+                        let source_column = clamp_index(column as isize + dx, width);
+                        let sample = input[source_row * width + source_column];
+                        let table_index =
+                            ((dy + radius) as usize) * diameter + (dx + radius) as usize;
+                        let difference = sample - center;
+                        let weight = spatial[table_index]
+                            * (-(difference * difference) / color_denominator).exp();
+                        weighted += weight * sample;
+                        weights += weight;
+                    }
+                }
+                *output = weighted / weights.max(1e-300);
+            }
+        });
+    output
+}
+
 struct BilateralLuts {
     spatial: Vec<f32>,
     range_u8: Vec<f32>,
@@ -555,6 +758,24 @@ pub(crate) fn erode_f32(input: &[f32], height: usize, width: usize, size: usize)
 }
 
 pub(crate) fn dilate_f32(input: &[f32], height: usize, width: usize, size: usize) -> Vec<f32> {
+    morph_impl(input, height, width, size, false)
+}
+
+pub(crate) fn erode_f64_reflect(
+    input: &[f64],
+    height: usize,
+    width: usize,
+    size: usize,
+) -> Vec<f64> {
+    morph_impl(input, height, width, size, true)
+}
+
+pub(crate) fn dilate_f64_reflect(
+    input: &[f64],
+    height: usize,
+    width: usize,
+    size: usize,
+) -> Vec<f64> {
     morph_impl(input, height, width, size, false)
 }
 
