@@ -29,6 +29,11 @@ FILTERS = (
     "mean_box", "gauss_filter", "bilateral", "unsharp",
 )
 FEATURES = ("features_sift", "features_orb", "features_match")
+# Keep the filter bake-off on the same square/reflect default path as
+# ``tools/bench_spd7.py``.  ``b=0.8`` selects disc/constant-style branches and
+# measures a different contract, which made SPD6f's ledger reject the fast
+# SPD7b kernels as though they had regressed.
+FILTER_A, FILTER_B = 0.6, 0.4
 
 
 def stats(values: list[float]) -> dict[str, float | int]:
@@ -110,11 +115,11 @@ def match_parity(left: dict, right: dict) -> dict:
 def filter_pair(image, op):
     def python():
         os.environ["FULLSEYE_FILTERS_BACKEND"] = "python"
-        return fullseye.apply(image, op, 0.6, 0.8)
+        return fullseye.apply(image, op, FILTER_A, FILTER_B)
 
     def native():
         os.environ["FULLSEYE_FILTERS_BACKEND"] = "native"
-        used, output = native_filters.try_apply(op, image, 0.6, 0.8)
+        used, output = native_filters.try_apply(op, image, FILTER_A, FILTER_B)
         if not used:
             raise RuntimeError(f"native benchmark route was not used for {op}")
         return output
@@ -173,6 +178,9 @@ def main(output: Path, rounds: int, include_4096: bool, seed: int) -> None:
         raise ValueError("--rounds must be at least 7")
     for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
         os.environ[name] = "1"
+    # The checked-in ledger is the default Rayon route.  Do not let a caller's
+    # single-thread diagnostic setting masquerade as that default measurement.
+    os.environ.pop("RAYON_NUM_THREADS", None)
     os.environ["FULLSEYE_FAST"] = "0"
     specs = [spec for spec in BUCKET_SPECS if include_4096 or spec[0] != "4096x4096"]
     operators = {op: {} for op in (*FILTERS, *FEATURES)}
@@ -205,7 +213,8 @@ def main(output: Path, rounds: int, include_4096: bool, seed: int) -> None:
         "schema_version": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "policy": {"native_ratio_lt": NATIVE_RATIO_LIMIT, "minimum_rounds": rounds,
-                   "bucket_function": "native_gate.bucket_for_shape", "4096_square_measured": include_4096},
+                   "bucket_function": "native_gate.bucket_for_shape", "4096_square_measured": include_4096,
+                   "filter_parameters": {"a": FILTER_A, "b": FILTER_B}},
         "machine": machine_info(),
         "buckets": [{"id": bucket, "height": height, "width": width,
                      "pixels": height * width, "aspect_ratio": max(height, width) / min(height, width)}
