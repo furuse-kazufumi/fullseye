@@ -103,6 +103,20 @@ def main() -> None:
             )),
         }
 
+    sparse = np.zeros((17, 19), dtype=np.float64)
+    sparse[8, 9] = 0.75
+    result["sparse"] = {}
+    for name in OPS:
+        os.environ["FULLSEYE_FILTERS_BACKEND"] = "python"
+        reference = np.asarray(fullseye.apply(sparse, name, 0.6, 0.8))
+        os.environ["FULLSEYE_FILTERS_BACKEND"] = "native"
+        native = np.asarray(fullseye.apply(sparse, name, 0.6, 0.8))
+        result["sparse"][name] = {
+            "max_abs": float(np.max(np.abs(native - reference))),
+            "reference_nonzero": int(np.count_nonzero(reference)),
+            "native_nonzero": int(np.count_nonzero(native)),
+        }
+
     os.environ["FULLSEYE_FILTERS_BACKEND"] = "native"
     small = np.full((1, 1), 0.37, dtype=np.float64)
     result["constant_1x1"] = {name: float(fullseye.apply(small, name, 0.5, 0.5)[0, 0]) for name in OPS}
