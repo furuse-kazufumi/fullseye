@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>events को समय में n_frames बराबर भागों में बाँटता है और हर pixel पर polarity जोड़कर frames (T, H, W) बनाता है (ON = +1, OFF = −1)।</p>
 <p>सभी घटनाओं की ध्रुवताओं का योग फ़्रेमों के कुल योग के बराबर होता है (डिफ़ॉल्ट <code style="color:#22d3bf">shape</code> में कोई घटना नहीं छोड़ी जाती; <code style="color:#22d3bf">shape</code> स्पष्ट रूप से देने पर उसके बाहर पड़ने वाली घटनाएँ छोड़ दी जाती हैं, इसलिए उतना योग मेल नहीं खाता)।</p>
-<p>खाली इनपुट (<code style="color:#22d3bf">events</code> एक खाली dict) पर <code style="color:#22d3bf">ValueError</code> उठता है।</p>
+<p>खाली इनपुट (<code style="color:#22d3bf">events</code> एक खाली dict) पर <code style="color:#22d3bf">ValueError</code> उठता है। जब <code style="color:#22d3bf">T*H*W*itemsize</code> <code style="color:#22d3bf">MAX_EVENT_FRAME_BYTES</code> से अधिक हो तो आउटपुट आवंटन अस्वीकार कर दिया जाता है; यह जाँच <code style="color:#22d3bf">numpy.zeros</code> से पहले होती है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

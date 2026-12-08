@@ -8,7 +8,7 @@ gpu: なし
 examples: [astro_stacking, poc_exoplanet_transit, poc_real_file_formats, poc_search_sweep_width, poc_star_astrometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # star_detect — ASTROSTACK `photometry` op

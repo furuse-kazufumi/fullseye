@@ -389,9 +389,12 @@ def spc_hotelling_t2(data, alpha=0.0027, mean=None, cov=None):
     boolean ``in_control``. The mean row (``x == mu``) has ``T^2 == 0`` (pinned in
     the tests).
 
-    **Raises** ``ValueError``: a non-2-D / empty *data*, fewer than ``p+2``
+    **Raises** ``ValueError``: a non-2-D / empty *data*, zero features, fewer than ``p+2``
     observations in phase I, only one of ``mean`` / ``cov``, ``alpha`` outside
-    ``(0, 1)``, a singular covariance, or non-finite / mislabelled input.
+    ``(0, 1)``, a non-symmetric or non-positive-definite covariance, or
+    non-finite / mislabelled input. Covariance validation uses a relative
+    eigenvalue floor; degenerate matrices are rejected rather than pseudo-inverted,
+    so a negative ``T^2`` can never be returned.
     """
     op = "spc_hotelling_t2"
     arr = _as_float_array(data, "data", op)
@@ -399,6 +402,8 @@ def spc_hotelling_t2(data, alpha=0.0027, mean=None, cov=None):
         raise ValueError("%s: data must be 2-D (m observations x p features), got a "
                          "%d-D array of shape %r" % (op, arr.ndim, arr.shape))
     m, p = arr.shape
+    if p < 1:
+        raise ValueError("%s: need at least 1 feature, got p=%d" % (op, p))
     if not (0.0 < alpha < 1.0):
         raise ValueError("%s: alpha must be in (0, 1), got %r" % (op, alpha))
     if (mean is None) != (cov is None):
@@ -424,13 +429,34 @@ def spc_hotelling_t2(data, alpha=0.0027, mean=None, cov=None):
         if s.shape != (p, p):
             raise ValueError("%s: cov must be (p, p)=(%d, %d), got %r"
                              % (op, p, p, s.shape))
+    # Validate positive-definiteness in standardized coordinates.  A floor on
+    # raw covariance eigenvalues rejects the same data when features use Pa, m,
+    # and degC instead of kPa, um, and degC.
+    # 標準化座標で正定値性を検査し、生の共分散固有値床による単位依存を避ける。
+    diag = np.diag(s)
+    if np.any(diag <= 0.0):
+        raise ValueError("%s: covariance must have positive diagonal" % op)
+    std = np.sqrt(diag)
+    corr = s / (std[:, None] * std[None, :])
+    eig = _validate_symmetric_eigenvalues(corr, op, "standardized covariance")
+    scale = max(float(np.max(np.abs(eig))), np.finfo(np.float64).tiny)
+    eig_floor = 1e-12 * scale
+    if float(eig.min()) <= eig_floor:
+        raise ValueError("%s: covariance is singular or not positive definite "
+                         "(smallest eigenvalue %.3e; relative floor %.3e) — "
+                         "features are collinear or the covariance is invalid"
+                         % (op, float(eig.min()), eig_floor))
+    s = 0.5 * (s + s.T)
     try:
-        s_inv = np.linalg.inv(s)
-    except np.linalg.LinAlgError as exc:
-        raise ValueError("%s: covariance is singular (%s) — features are collinear, "
-                         "so T² is undefined; drop a redundant feature" % (op, exc))
+        chol = np.linalg.cholesky(s)
+    except np.linalg.LinAlgError:
+        raise ValueError("%s: covariance is not positive definite — T² is undefined"
+                         % op) from None
     d = arr - mu
-    t2 = np.einsum("ij,jk,ik->i", d, s_inv, d)
+    whitened = np.linalg.solve(chol, d.T).T
+    # The Cholesky form is a sum of squares, so an invalid negative T² cannot
+    # leak into the chart through an indefinite covariance matrix.
+    t2 = np.einsum("ij,ij->i", whitened, whitened)
     _st = _scipy_stats()
     if known:
         # ★母数既知なら T² ~ chi2_p。以前は charted rows の m から phase-II の F 式を
@@ -1024,6 +1050,22 @@ def _uncertainty_terms(table, op, u, sensitivity):
     return uu, cc
 
 
+def _validate_symmetric_eigenvalues(matrix, op, name):
+    """Validate a finite symmetric matrix and return its eigenvalues.
+
+    The covariance and correlation gates use the same symmetric eigensystem
+    check.  Looking at the matrix eigenvalues, rather than one projected
+    quadratic form, catches an indefinite input before it can produce a
+    misleading statistic.
+    """
+    a = np.asarray(matrix, dtype=np.float64)
+    if not np.isfinite(a).all():
+        raise ValueError("%s: %s contains NaN or inf" % (op, name))
+    if not np.allclose(a, a.T, rtol=0.0, atol=1e-12):
+        raise ValueError("%s: %s is not symmetric" % (op, name))
+    return np.linalg.eigvalsh(0.5 * (a + a.T))
+
+
 def _validate_correlation(correlation, n, op):
     """相関行列そのものを検査して (n, n) の float 配列で返す(fail-closed)。
 
@@ -1034,16 +1076,14 @@ def _validate_correlation(correlation, n, op):
     R = np.asarray(correlation, dtype=np.float64)
     if R.shape != (n, n):
         raise ValueError("%s: correlation must be (%d, %d), got %s" % (op, n, n, R.shape))
-    if not np.isfinite(R).all():
-        raise ValueError("%s: correlation matrix contains NaN or inf" % op)
-    if not np.allclose(R, R.T, rtol=0.0, atol=1e-12):
-        raise ValueError("%s: correlation matrix is not symmetric" % op)
+    eig = _validate_symmetric_eigenvalues(R, op, "correlation matrix")
     if not np.allclose(np.diag(R), 1.0, rtol=0.0, atol=1e-12):
         raise ValueError("%s: correlation matrix must have 1 on the diagonal" % op)
     if (np.abs(R) > 1.0 + 1e-12).any():
         raise ValueError("%s: correlation coefficients must lie in [-1, 1]" % op)
-    lam_min = float(np.linalg.eigvalsh(0.5 * (R + R.T)).min()) if n else 0.0
-    if lam_min < -1e-12:
+    lam_min = float(eig.min()) if n else 0.0
+    scale = max(float(np.max(np.abs(eig))), np.finfo(np.float64).tiny) if n else 1.0
+    if lam_min < -1e-12 * scale:
         raise ValueError(
             "%s: the correlation matrix is not positive semi-definite (smallest "
             "eigenvalue %.3e) — it is not a possible set of correlations, so no "

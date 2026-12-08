@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+from fslib import FsValueError, check_count
 import ops
 import problems
 
@@ -69,8 +70,6 @@ def _score_fixed_genome(prob, genome, data) -> float:
     The random genome is selected on TRAIN with the evolutionary fail-soft
     scorer, but its held-out report is a fixed-pipeline measurement.  A missing
     optional backend must therefore fail closed instead of becoming ``-inf``.
-    選抜は TRAIN の fail-soft のまま、held-out の報告値は固定 pipeline として
-    採点し、optional backend の欠けを ``-inf`` に丸めず呼び出し元へ返す。
     """
     return prob.score_stages(ops.decode(genome, prob.in_sort), data)
 
@@ -103,10 +102,13 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--random-samples", type=int, default=300)
     a = ap.parse_args()
+    try:
+        random_samples = check_count(a.random_samples, "random_samples", "baseline.main")
+    except FsValueError as exc:
+        ap.error(str(exc))
 
-    # Runtime dependency failures are scoped to this baseline run.  They are
-    # discovered on real inputs for reporting; candidate order is unchanged.
-    # 依存欠けの記録は baseline 実行ごとに開始する。
+    # Runtime dependency failures are scoped to this baseline run.
+    # 依存欠けの通知はこの baseline 実行だけに限定する。
     ops.reset_runtime_unavailable()
     prob = problems.PROBLEMS[a.problem]
     wd = Path(a.workdir); wd.mkdir(parents=True, exist_ok=True)
@@ -119,7 +121,7 @@ def main() -> int:
     hand = prob.hand_stages()
     rng = np.random.default_rng(a.seed + 777)
     best_g, best_tr = None, -np.inf
-    for _ in range(a.random_samples):
+    for _ in range(random_samples):
         g = rng.random(ops.GENOME_LEN)
         s = prob.score(g, tr)
         if best_g is None or s > best_tr:
@@ -127,7 +129,7 @@ def main() -> int:
 
     result = {
         "problem": a.problem, "unit": prob.unit,
-        "config": dict(cfg, random_samples=a.random_samples),
+        "config": dict(cfg, random_samples=random_samples),
         "trivial": {"train": floors["trivial"]["train"],
                     "holdout": floors["trivial"]["holdout"],
                     "locked_holdout": floors["trivial"]["locked"],
@@ -136,14 +138,23 @@ def main() -> int:
                  "holdout": floors["hand"]["holdout"],
                  "locked_holdout": floors["hand"]["locked"],
                  "pipeline": _stages_str(hand)},
-        "random": {"train": round(best_tr, 4),
-                   "holdout": round(_score_fixed_genome(prob, best_g, ho), 4),
+        "random": {"train": round(best_tr, 4), "holdout": round(_score_fixed_genome(prob, best_g, ho), 4),
                    "pipeline": ops.pipeline_str(best_g, prob.in_sort), "genome": best_g.tolist()},
     }
-    (wd / f"baseline_{a.problem}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    bad = []
+    for section in ("trivial", "hand", "random"):
+        for field in ("train", "holdout", "locked_holdout"):
+            value = result[section].get(field)
+            if value is not None and not np.isfinite(value):
+                bad.append(f"{section}.{field}={value!r}")
+    if bad:
+        raise SystemExit("[abort] baseline has non-finite score(s) "
+                         + ", ".join(bad) + "; refusing to write an invalid result")
+    result_json = json.dumps(result, indent=2, allow_nan=False)
+    (wd / f"baseline_{a.problem}.json").write_text(result_json, encoding="utf-8")
     if a.out:
         p = a.out if a.out.endswith(".json") else a.out + ".json"
-        Path(p).write_text(json.dumps(result, indent=2), encoding="utf-8")
+        Path(p).write_text(result_json, encoding="utf-8")
     print(f"[baseline:{a.problem}] trivial {result['trivial']['holdout']:.3f} | "
           f"hand {result['hand']['holdout']:.3f} | random {result['random']['holdout']:.3f} ({prob.unit})")
     if (notice := ops.runtime_unavailable_summary()) is not None:

@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery_drive_ballistics, poc_cd_spin_joint]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # fit_aero — DRIVE `ball` op

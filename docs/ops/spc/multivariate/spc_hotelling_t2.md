@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_spc]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # spc_hotelling_t2 — SPC `multivariate` op
@@ -60,9 +60,12 @@ a dict with the per-row ``t2`` array, the ``ucl``, the ``phase`` used
 boolean ``in_control``. The mean row (``x == mu``) has ``T^2 == 0`` (pinned in
 the tests).
 
-**Raises** ``ValueError``: a non-2-D / empty *data*, fewer than ``p+2``
+**Raises** ``ValueError``: a non-2-D / empty *data*, zero features, fewer than ``p+2``
 observations in phase I, only one of ``mean`` / ``cov``, ``alpha`` outside
-``(0, 1)``, a singular covariance, or non-finite / mislabelled input.
+``(0, 1)``, a non-symmetric or non-positive-definite covariance, or
+non-finite / mislabelled input. Covariance validation uses a relative
+eigenvalue floor; degenerate matrices are rejected rather than pseudo-inverted,
+so a negative ``T^2`` can never be returned.
 
 ## 参考(サンプルデータ・文献)
 

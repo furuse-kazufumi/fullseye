@@ -205,6 +205,38 @@ def test_larger_the_better_sn_reuses_spc_and_is_not_the_decision():
         mv.doe_main_effects(d, Y2[:, 0], goal="nominal")                  # 繰り返しが無い
 
 
+def test_doe_sn_keeps_legacy_zero_boundary_behavior():
+    """0/0を含む旧来のS/N結果を保つ / preserve accepted 1.2.5 boundary results."""
+    d = doe.doe_orthogonal_array("L9", 4)
+    zero = np.zeros((d["coded"].shape[0], 3))
+    nominal = mv.doe_main_effects(d, zero, goal="nominal")
+    assert np.all(np.isposinf(nominal["sn_per_run"]))
+
+    constant = np.full_like(zero, 2.0)
+    r = mv.doe_main_effects(d, constant, goal="nominal")
+    assert np.all(np.isposinf(r["sn_per_run"]))
+
+    # Smaller-the-better still accepts zero responses; larger-the-better is
+    # fail-closed because its reciprocal-square S/N is undefined there.
+    smaller = mv.doe_main_effects(d, zero, goal="smaller")
+    assert np.all(np.isfinite(smaller["sn_per_run"]))
+    assert np.all(smaller["sn_per_run"] > 0)
+    larger = mv.doe_main_effects(d, zero, goal="larger")
+    assert np.all(np.isnan(larger["sn_per_run"]))
+
+
+def test_larger_sn_accepts_non_positive_rows_with_undefined_sn():
+    """非正値を受けて位置表を返す / accept non-positive rows and expose undefined S/N."""
+    d = doe.doe_orthogonal_array("L9", 4)
+    y = np.arange(9.0) + 1.0
+    y[3] = 0.0
+    y[7] = -1.0
+    result = mv.doe_main_effects(d, y, goal="larger")
+    assert np.all(np.isnan(result["sn_per_run"]))
+    assert result["best_levels"] == {"x1": 1.0, "x2": 1.0, "x3": 1.0, "x4": -1.0}
+    assert result["sn"] == {"x1": None, "x2": None, "x3": None, "x4": None}
+
+
 # --------------------------------------------------------------------------- #
 # 5. 特徴量                                                                    #
 # --------------------------------------------------------------------------- #

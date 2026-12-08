@@ -100,7 +100,7 @@ site-packages を読まず、素の Python の site-packages を読んでいた 
 
 ### CMake の版 / CMake version
 
-- **1.2.1 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。** この修正は 1.2.7 でも継続している。
+- **1.2.1 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。** この修正は 1.2.8 でも継続している。
   Visual Studio のジェネレータ(Debug と Release、MSVC 19.38.33145)と `MinGW Makefiles`(gcc 16.1.0)で
   `hello_c`・`hello_cpp` がビルド・実行でき、Python と一致した(2026-11-30、同じ PC)。Windows の CI の job も、
   4.0 より前の CMake で回す。

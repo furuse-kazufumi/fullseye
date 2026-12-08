@@ -555,7 +555,9 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-07 1.2.6 の統合: geometry_validation 5、accel_reflect 2、
 #   jacobian_stats 1、accel.prepare_host_input 1、gpu_route.cpu_fallback_reason 1。
 #   geometry_validation は public reachability の重複登録を除き、今回の実測は 1619 になった。
-_HIDDEN_FUNCTIONS_TODAY = 1619
+# Measured on 2026-12-08 after merging 1.2.7 into 1.2.8: 1621 (base 1609, +2 from 1.2.8, +10 from 1.2.7).
+# 2026-12-08 1.2.7 を 1.2.8 に取り込んだ後の実測: 1621(基点 1609、1.2.8 側 +2、1.2.7 側 +10)。
+_HIDDEN_FUNCTIONS_TODAY = 1621
 
 
 def _hidden_total():

@@ -8,7 +8,7 @@ gpu: なし
 examples: [sensitivity_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # sens_sobol — MULTIVAR `sensitivity` op
@@ -34,7 +34,9 @@ it takes part in. ST ~ 0 means the factor can be fixed anywhere in its range;
 ST - S1 large means it acts through interactions. Confidence intervals come from
 ``n_boot`` bootstrap resamples of the N rows (the same row index across A, B and
 A_B^(i)) at ``level``. The sum of S1 (``sum_s1``) is <= 1 up to estimation error; a value
-far below 1 says interactions carry the rest.
+far below 1 says interactions carry the rest. Degenerate resamples with zero output
+variance are discarded; at least two valid resamples are required for a confidence
+interval, otherwise the function raises ``ValueError`` rather than returning NaNs.
 
 ## 詳しい使い方ガイド
 

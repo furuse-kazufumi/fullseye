@@ -64,6 +64,18 @@ MAX_REPLY_BYTES = 64 * 1024 * 1024
 #: 受け渡す木の深さの上限。
 MAX_TREE_DEPTH = 12
 _NUMERIC_KINDS = "biufc"
+
+
+def _checked_shape_product(shape) -> int:
+    """Count an array shape with Python integers, rejecting negative dimensions."""
+    try:
+        dims = tuple(int(value) for value in shape)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("array shape must contain integers") from None
+    for axis, value in enumerate(dims):
+        if value < 0:
+            raise ValueError("array shape dimension %d is negative (%d)" % (axis, value))
+    return math.prod(dims)
 #: 台帳のモジュールの名前の形(点の無い、最上位のモジュールだけ)。
 _MODULE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 #: 親の読み手が、上限を超える 1 行を見た時に置く印。
@@ -174,9 +186,10 @@ def decode_tree(node, folder: str, _depth: int = 0, *, max_elements: int | None 
         if dtype.kind not in _NUMERIC_KINDS:
             raise ValueError("unsupported array dtype")
         shape = tuple(int(x) for x in node["shape"])
-        _spend(_budget, int(np.prod(shape, dtype=np.int64)))
+        nvox = _checked_shape_product(shape)
+        _spend(_budget, nvox)
         raw = base64.b64decode(node["b64"].encode("ascii"), validate=True)
-        if len(raw) != int(np.prod(shape, dtype=np.int64)) * dtype.itemsize:
+        if len(raw) != nvox * dtype.itemsize:
             raise ValueError("array payload does not match its declared shape")
         return np.frombuffer(raw, dtype=dtype).reshape(shape).copy()
     if tag == "n":

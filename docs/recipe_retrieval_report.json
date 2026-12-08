@@ -120,7 +120,7 @@
       "judge": "judge_feature_count",
       "top_2": [
         "Inspect — count corners of rectangular parts",
-        "Keypoints — Harris corners"
+        "Preprocess — segment dark characters on shaded paper for OCR"
       ],
       "hit": true
     },
@@ -156,7 +156,7 @@
       "judge": "judge_feature_count",
       "top_2": [
         "Inspect — count corners of rectangular parts",
-        "Keypoints — Harris corners"
+        "Inspect — bright spots on a vignetted background (white top-hat)"
       ],
       "hit": true
     },
@@ -191,8 +191,8 @@
       "id": "sp_dolp_050",
       "judge": "judge_dolp_mean",
       "top_2": [
-        "Sense — degree of linear polarization map from four analyzer angles (0/45/90/135)",
-        "Inspect — glossy (specular) area from polarization: DoLP map, threshold, area fraction"
+        "Inspect — glossy (specular) area from polarization: DoLP map, threshold, area fraction",
+        "Sense — degree of linear polarization map from four analyzer angles (0/45/90/135)"
       ],
       "hit": true
     },
@@ -210,7 +210,7 @@
       "judge": "judge_phase_mean",
       "top_2": [
         "Measure — wrapped phase from 4-step phase-shifted fringes",
-        "3D — height map from 4-step phase-shift fringes (decode, unwrap, scale)"
+        "3D — height of a bump by phase-shift structured light"
       ],
       "hit": true
     },
@@ -237,7 +237,7 @@
       "judge": "judge_depth_mean",
       "top_2": [
         "3D — height map from 4-step phase-shift fringes (decode, unwrap, scale)",
-        "Measure — wrapped phase from 4-step phase-shifted fringes"
+        "3D — height of a bump by phase-shift structured light"
       ],
       "hit": true
     }
@@ -305,8 +305,8 @@
       "query": "検査画像に寸法線とスケールバーと凡例を入れて、報告書に貼れる図にしたい",
       "top_3": [
         "Inspect — airfoil blade profile deviation from the nominal NACA section",
-        "Simulate — a depth camera over a height map, then the plane back from its point cloud",
-        "Inspect — missing material against the nominal shape (region difference)"
+        "Inspect — missing material against the nominal shape (region difference)",
+        "Simulate — a depth camera over a height map, then the plane back from its point cloud"
       ],
       "family_hit": false,
       "op_hit": false
@@ -416,7 +416,7 @@
       "top_3": [
         "Sense — horizon line a camera sees from a DEM",
         "DEM — slope of a hillside after filling sinks",
-        "DEM — hillshade of a tilted terrain"
+        "Simulate — a depth camera over a height map, then the plane back from its point cloud"
       ],
       "family_hit": true,
       "op_hit": true
@@ -745,8 +745,8 @@
       "query": "オプティカルフローの結果を色付き画像で見たい。ついでに各画素の速さも出したい",
       "top_3": [
         "Sense — self-rotation of a compound eye from optic flow (fly motion vision)",
-        "Inspect — segment a coloured part by saturation (HSV)",
-        "Sense — time to collision with a wall from depth and ego motion"
+        "Sense — time to collision with a wall from depth and ego motion",
+        "Inspect — segment a coloured part by saturation (HSV)"
       ],
       "family_hit": false,
       "op_hit": false
@@ -810,8 +810,8 @@
       "family": "simcal",
       "query": "シミュレーションのパラメータを実測データに合わせて同定し、その不確かさも出したい",
       "top_3": [
-        "Measure — areal roughness Sq: form removal, Gaussian L-filter, ISO 25178 parameters",
         "Measure — observed order of convergence of a grid study (GCI)",
+        "Measure — areal roughness Sq: form removal, Gaussian L-filter, ISO 25178 parameters",
         "Simulate — SEM secondary-electron image of a sloped facet"
       ],
       "family_hit": false,

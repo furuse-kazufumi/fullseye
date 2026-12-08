@@ -35,6 +35,42 @@ def test_to01_by_dtype():
     assert np.allclose(video._to01(np.array([-0.5, 0.3, 2.0])), [0.0, 0.3, 1.0])
 
 
+@pytest.mark.parametrize("suffix", [".gif", ".mp4"])
+def test_write_video_accepts_legacy_rgba_frames(tmp_path, suffix):
+    rgba = np.zeros((2, 2, 4), dtype=np.uint8)
+    try:
+        video.write_video(tmp_path / ("rgba" + suffix), [rgba], verify=False)
+    except RuntimeError as exc:
+        pytest.skip("video encoder unavailable: %s" % exc)
+
+
+def test_gif_keeps_legacy_ragged_spatial_acceptance(tmp_path):
+    cases = [
+        ("small_then_large", (2, 2), (3, 3)),
+        ("large_then_small", (3, 3), (2, 2)),
+        ("width_plus_one", (3, 3), (3, 4)),
+    ]
+    for name, first_shape, second_shape in cases:
+        path = tmp_path / (name + ".gif")
+        frames = [np.zeros(first_shape, dtype=np.float64), np.ones(second_shape, dtype=np.float64)]
+        video.write_video(path, frames, verify=False)
+        assert path.exists()
+
+
+def test_mp4_rejects_ragged_shapes_before_odd_padding(tmp_path):
+    for name, first_shape, second_shape in (
+        ("odd_padding_would_hide", (3, 3), (4, 4)),
+        ("large_then_small", (4, 4), (3, 3)),
+    ):
+        path = tmp_path / (name + ".mp4")
+        frames = [np.zeros(first_shape, dtype=np.float64), np.ones(second_shape, dtype=np.float64)]
+        try:
+            with pytest.raises(ValueError, match=r"frame 1.*\(.*\).*frame 0.*\(.*\)"):
+                video.write_video(path, frames, verify=False)
+        except RuntimeError as exc:
+            pytest.skip("mp4 encoder unavailable: %s" % exc)
+
+
 def test_coerce_gray_from_rgb_uses_luma():
     rgb = np.zeros((4, 5, 3), np.uint8)
     rgb[..., 0] = 255                                    # pure red
@@ -53,6 +89,57 @@ def test_coerce_rgba_drops_alpha():
     rgba = np.zeros((3, 3, 4), np.uint8)
     rgba[..., 3] = 255
     assert video._coerce(rgba, gray=False).shape == (3, 3, 3)
+
+
+@pytest.mark.parametrize("dtype", ["float64", "uint8", "uint16"])
+def test_coerce_rejects_nonfinite_decoded_samples(dtype):
+    bad = np.array([[0.0, np.nan], [np.inf, -np.inf]], dtype=np.float64)
+    with pytest.raises(ValueError, match="NaN or infinity"):
+        video._coerce(bad, gray=True, dtype=dtype)
+
+
+def test_imageio_decode_rejects_nonfinite_frame(tmp_path, monkeypatch):
+    class Reader:
+        def __iter__(self):
+            yield np.array([[0.0, np.nan], [np.inf, -np.inf]], dtype=np.float64)
+
+        def close(self):
+            pass
+
+    class ImageIO:
+        @staticmethod
+        def get_reader(path):
+            return Reader()
+
+    path = tmp_path / "bad.gif"
+    path.touch()
+    monkeypatch.setattr(video, "_imageio", lambda: ImageIO)
+    monkeypatch.setattr(video, "_cv2", lambda: None)
+    with pytest.raises(ValueError, match="NaN or infinity"):
+        video.read_frames(path, gray=True, dtype="uint8")
+
+
+def test_cv2_decode_rejects_nonfinite_frame(tmp_path, monkeypatch):
+    path = tmp_path / "bad.mp4"
+    path.touch()
+    bad = np.array([[0.0, np.nan], [np.inf, -np.inf]], dtype=np.float64)
+    monkeypatch.setattr(video, "_imageio", lambda: None)
+    monkeypatch.setattr(video, "_cv2", lambda: object())
+    monkeypatch.setattr(video, "_iter_cv2", lambda ignored: iter([bad]))
+    with pytest.raises(ValueError, match="NaN or infinity"):
+        video.read_frames(path, gray=True, dtype="float64")
+
+
+def test_deep_png_decode_rejects_nonfinite_frame(tmp_path, monkeypatch):
+    import raster
+
+    path = tmp_path / "bad.png"
+    path.touch()
+    bad = np.array([[0.0, np.nan], [np.inf, -np.inf]], dtype=np.float64)
+    monkeypatch.setattr(raster, "_declared_bits_per_sample", lambda ignored: 16)
+    monkeypatch.setattr(raster, "read_raster", lambda ignored, keep_dtype: (bad, {}))
+    with pytest.raises(ValueError, match="NaN or infinity"):
+        video.read_frames(path, gray=True, dtype="float64")
 
 
 # ---- round-trip integration ---------------------------------------------- #
@@ -130,6 +217,13 @@ def test_gif_timing_respects_fps(tmp_path):
     assert all(abs(d - 200) <= 40 for d in present)
 
 
+def test_write_video_rejects_nonfinite_or_nonpositive_fps(tmp_path):
+    frames = _frames(t=2)
+    for fps in (float("inf"), float("nan"), 0, -1):
+        with pytest.raises(ValueError, match="fps"):
+            video.write_video(str(tmp_path / ("bad_%s.gif" % str(fps))), frames, fps=fps)
+
+
 def test_accepts_pathlib(tmp_path):
     p = tmp_path / "pth.gif"                           # a pathlib.Path, not a str
     video.write_video(p, _frames(t=3), fps=10)
@@ -153,6 +247,19 @@ def test_color_read_roundtrip(tmp_path):
     video.write_video(p, rgb, fps=10)
     back = video.read_frames(p, gray=False)
     assert back.shape == (5, 16, 20, 3)
+
+
+@pytest.mark.parametrize("rgb_first", [False, True])
+def test_gif_gray_rgb_mixture_roundtrips_without_pixel_loss(tmp_path, rgb_first):
+    gray = np.array([[0, 85, 170], [255, 0, 85]], dtype=np.uint8)
+    rgb = np.stack([gray, np.roll(gray, 1, axis=1), np.flipud(gray)], axis=-1)
+    frames = [gray, rgb] if not rgb_first else [rgb, gray]
+    path = tmp_path / ("mixed_rgb_first_%s.gif" % rgb_first)
+    video.write_video(path, frames, fps=10)
+    back = video.read_frames(path, gray=False, dtype="uint8")
+    expected = np.stack([np.repeat(f[..., None], 3, axis=-1) if f.ndim == 2 else f for f in frames])
+    assert np.array_equal(back, expected)
+    assert np.abs(back.astype(np.int16) - expected.astype(np.int16)).max() == 0
 
 
 def test_probe_keys(tmp_path):

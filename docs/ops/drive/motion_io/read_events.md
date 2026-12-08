@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery_drive_world_io]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # read_events — DRIVE `motion_io` op
@@ -24,6 +24,7 @@ version: 1.2.7  # fullseye lib version this note was generated for
 Returns:
     ``x``・``y``(int64)、``t``(float64、ファイルの単位のまま)、``p``(int8、+1 / −1)、``columns``
     (どの列をどれと読んだか —— 推定したなら ``guessed=True``)、``shape``(x・y の最大 + 1)。
+    座標は ``0 <= x,y < MAX_EVENT_DIMENSION`` に制限する(画像の一辺の上限)。
 
 ## 参考(サンプルデータ・文献)
 

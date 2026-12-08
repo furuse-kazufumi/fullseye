@@ -9,7 +9,7 @@ gpu: あり(affine_warp)
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # affine_warp — 2D `geometry` op

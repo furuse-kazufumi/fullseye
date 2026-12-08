@@ -8,7 +8,7 @@ gpu: なし
 examples: [ct_porosity_and_fibre_morphometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # vol_granulometry — 3D `feature` op
@@ -36,8 +36,11 @@ local thickness is at least ``2r``) and one distance transform replaces N
 morphological passes.
 
 *radii* are in the units of *spacing* (millimetres when *spacing* is given,
-voxels otherwise); leave it ``None`` for ``min(spacing)``-steps up to the
-largest thickness present.  Returns ``{"radii": [...], "surviving_fraction":
+voxels otherwise); when provided, they must be one-dimensional, finite and
+non-negative. Their order and duplicate values are retained for compatibility
+with the 1.2.5 result contract.
+Leave it ``None`` for ``min(spacing)``-steps up to the largest thickness
+present.  Returns ``{"sizes": [...], "surviving_fraction":
 [...], "density": [...], "mean_size": float, "d50": float, "units": "mm"|"voxel"}``
 where sizes are **diameters** (``2r``), because that is what a pore diameter
 means.

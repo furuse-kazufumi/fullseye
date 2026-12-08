@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # tb_monogenic_orientation — 2D `typed` op

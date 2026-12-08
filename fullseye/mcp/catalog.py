@@ -167,6 +167,34 @@ def _frontmatter(text: str) -> dict[str, str]:
 
 
 @dataclass
+class Variant:
+    """One typed declaration belonging to a public operator name."""
+
+    in_sort: str | None = None
+    out_sort: str | None = None
+    category: str | None = None
+    tier: str | None = None
+    halcon: str | None = None
+    dim: str | None = None
+    sources: set = field(default_factory=set)
+    note_paths: list = field(default_factory=list)
+    note_refs: list = field(default_factory=list)
+
+    def key(self) -> tuple[str | None, str | None]:
+        return self.in_sort, self.out_sort
+
+    def row(self, name: str, entry_sources: set) -> dict:
+        return {
+            "name": name,
+            "sources": sorted(self.sources or entry_sources),
+            "in_sort": self.in_sort, "out_sort": self.out_sort,
+            "category": self.category, "tier": self.tier,
+            "halcon": self.halcon, "dim": self.dim,
+            "has_note": bool(self.note_refs),
+        }
+
+
+@dataclass
 class Entry:
     name: str
     sources: set = field(default_factory=set)
@@ -180,6 +208,49 @@ class Entry:
     note_paths: list = field(default_factory=list)
     #: ノートの所在(リポジトリ相対 ``docs/ops/...``。wheel でも埋まる = 在ることは分かる)
     note_refs: list = field(default_factory=list)
+    #: 同じ公開名に複数の入出力型があるときの型付き宣言。
+    variants: list[Variant] = field(default_factory=list)
+
+    def variant(self, in_sort: str | None = None, out_sort: str | None = None) -> Variant | None:
+        matches = [v for v in self.variants
+                   if (in_sort is None or v.in_sort == in_sort)
+                   and (out_sort is None or v.out_sort == out_sort)]
+        return matches[0] if len(matches) == 1 else None
+
+    def add_variant(self, *, source: str, in_sort: str | None = None,
+                    out_sort: str | None = None, category: str | None = None,
+                    tier: str | None = None, halcon: str | None = None,
+                    dim: str | None = None, note_ref: str | None = None,
+                    note_path: str | None = None) -> Variant:
+        # Keep catalog rows on the same canonical sort boundary as search/cards.
+        # 検索・カードと同じ正規化済み sort 境界にそろえる。
+        from fullseye.opsearch import normalize_sort
+        in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
+        key = (in_sort, out_sort)
+        v = next((candidate for candidate in self.variants if candidate.key() == key), None)
+        if v is None:
+            v = Variant(in_sort=in_sort, out_sort=out_sort)
+            self.variants.append(v)
+        self.in_sort = self.in_sort or in_sort
+        self.out_sort = self.out_sort or out_sort
+        self.category = self.category or category
+        self.tier = self.tier or tier
+        self.halcon = self.halcon or halcon
+        self.dim = self.dim or dim
+        v.sources.add(source)
+        v.category = v.category or category
+        v.tier = v.tier or tier
+        v.halcon = v.halcon or halcon
+        v.dim = v.dim or dim
+        if note_ref and note_ref not in v.note_refs:
+            v.note_refs.append(note_ref)
+            if note_ref not in self.note_refs:
+                self.note_refs.append(note_ref)
+        if note_path and note_path not in v.note_paths:
+            v.note_paths.append(note_path)
+            if note_path not in self.note_paths:
+                self.note_paths.append(note_path)
+        return v
 
     def quality(self) -> int:
         """並べ替えに使う「揃っている性質」の数(0..3): 索引に載る / ノートがある /
@@ -195,14 +266,22 @@ class Entry:
                 + (bool(s & {"registry", "ledger", "facade"})))
 
     def row(self) -> dict:
-        return {
+        variants = [v.row(self.name, self.sources) for v in self.variants]
+        chosen = variants[0] if len(variants) == 1 else None
+        row = {
             "name": self.name,
             "sources": sorted(self.sources),
-            "in_sort": self.in_sort, "out_sort": self.out_sort,
-            "category": self.category, "tier": self.tier,
-            "halcon": self.halcon, "dim": self.dim,
-            "has_note": bool(self.note_refs),
+            "in_sort": chosen["in_sort"] if chosen else self.in_sort,
+            "out_sort": chosen["out_sort"] if chosen else self.out_sort,
+            "category": chosen["category"] if chosen else self.category,
+            "tier": chosen["tier"] if chosen else self.tier,
+            "halcon": chosen["halcon"] if chosen else self.halcon,
+            "dim": chosen["dim"] if chosen else self.dim,
+            "has_note": bool(self.note_refs) or any(v["has_note"] for v in variants),
         }
+        if len(variants) > 1:
+            row["variants"] = variants
+        return row
 
 
 class Catalog:
@@ -259,10 +338,6 @@ class Catalog:
 
     @classmethod
     def load(cls, *, with_facade: bool = True) -> "Catalog":
-        # Use the generated graph vocabulary for both legacy indexes and current rows.
-        # 旧索引と現行行の双方を、生成済みグラフの型語彙へそろえる。
-        from fullseye.opsearch import normalize_sort
-
         idx, index_source = cls._load_index()
         if not idx.get("ops"):
             raise CatalogError("索引 %s の ops が空(生成が壊れている)" % index_source)
@@ -278,8 +353,9 @@ class Catalog:
         for o in idx["ops"]:
             e = ent(o["name"])
             e.sources.add("index")
-            e.in_sort, e.out_sort = normalize_sort(o.get("in_sort")), normalize_sort(o.get("out_sort"))
-            e.category, e.tier, e.halcon = o.get("category"), o.get("tier"), o.get("halcon")
+            e.add_variant(source="index", in_sort=o.get("in_sort"), out_sort=o.get("out_sort"),
+                          category=o.get("category"), tier=o.get("tier"), halcon=o.get("halcon"),
+                          dim=o.get("dim"))
 
         # 2. レジストリ(`fullseye.apply` が実行できるもの)
         try:
@@ -287,9 +363,8 @@ class Catalog:
             for o in _ops.REGISTRY:
                 e = ent(o.name)
                 e.sources.add("registry")
-                e.in_sort = e.in_sort or normalize_sort(o.in_sort)
-                e.out_sort = e.out_sort or normalize_sort(o.out_sort)
-                e.category = e.category or getattr(o, "category", None)
+                e.add_variant(source="registry", in_sort=o.in_sort, out_sort=o.out_sort,
+                              category=getattr(o, "category", None))
         except Exception as exc:                              # noqa: BLE001
             raise CatalogError("ops.REGISTRY を読めない: %r" % exc) from exc
 
@@ -299,15 +374,10 @@ class Catalog:
             e = ent(name)
             e.sources.add("note")
             for fm in metas:
-                e.note_refs.append(fm["path"])
                 p = os.path.join(ROOT, *fm["path"].split("/"))
-                if os.path.isfile(p):
-                    e.note_paths.append(p)
-                e.dim = e.dim or fm.get("dim")
-                e.category = e.category or fm.get("category")
-                e.in_sort = e.in_sort or normalize_sort(fm.get("in"))
-                e.out_sort = e.out_sort or normalize_sort(fm.get("out"))
-                e.halcon = e.halcon or fm.get("halcon")
+                e.add_variant(source="note", in_sort=fm.get("in"), out_sort=fm.get("out"),
+                              category=fm.get("category"), halcon=fm.get("halcon"), dim=fm.get("dim"),
+                              note_ref=fm["path"], note_path=p if os.path.isfile(p) else None)
 
         # 4. facade(`import fullseye` で呼べる名前)+ 5. 型付き台帳(`fullseye.ledger.<name>`)
         if with_facade:
@@ -321,13 +391,20 @@ class Catalog:
                 #   残る 460 件は `import fullseye` で呼べる実関数 —— 表の目的が違うので設計のまま。
                 obj = getattr(fullseye, n, None)
                 if callable(obj) and not inspect.isclass(obj) and not inspect.ismodule(obj):
-                    ent(n).sources.add("facade")
+                    e = ent(n)
+                    e.sources.add("facade")
+                    for v in e.variants:
+                        v.sources.add("facade")
             led = getattr(fullseye, "ledger", None)
             if led is not None:
                 for n in dir(led):
                     if not n.startswith("_"):
-                        ent(n).sources.add("ledger")
+                        e = ent(n)
+                        e.sources.add("ledger")
+                        for v in e.variants:
+                            v.sources.add("ledger")
 
+        from fullseye.opsearch import normalize_sort
         sorts = sorted({normalize_sort(sort) for sort in (idx.get("sorts") or [])} |
                        {e.in_sort for e in entries.values() if e.in_sort} |
                        {e.out_sort for e in entries.values() if e.out_sort})
@@ -342,44 +419,46 @@ class Catalog:
         返り値には**層別の内訳**(``by_sources``)を付ける —— 「該当 5 件」だけでは
         その 5 件が実行できる op なのかノートだけなのか分からない。
         """
-        # Direct Catalog callers must get the same alias behavior as MCP callers.
-        # Catalog 直呼びも MCP と同じ別名の挙動にする。
         from fullseye.opsearch import normalize_sort
         in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
         q = (query or "").strip().lower()
         toks = [t for t in re.split(r"[\s,]+", q) if t]
         hits = []
         for e in self.entries.values():
-            if in_sort and e.in_sort != in_sort:
-                continue
-            if out_sort and e.out_sort != out_sort:
-                continue
-            if source and source not in e.sources:
-                continue
-            hay = " ".join(x for x in (e.name, e.halcon, e.category, e.dim, e.tier) if x).lower()
-            if toks and not all(t in hay for t in toks):
-                continue
-            if not toks:
-                rank = 2
-            elif e.name.lower() == q or (e.halcon or "").lower() == q:
-                rank = 0
-            elif e.name.lower().startswith(q):
-                rank = 1
-            else:
-                rank = 2
-            # ★同点の割り方は `api.find_op` と同じにする: 別名を複数 op が共有するとき
-            #   `name == halcon` の**正典**を先に。次に層が多い(実行もノートもある)方。
-            #   実測 2026-09-15: "gauss" で `gauss_filter`(正典)と `gaussian` が同点になり、
-            #   名前順だと `_` < `i` で前者が先に来た —— 偶然そうなっていたのを規則にした。
-            canonical = 0 if (e.halcon and e.halcon == e.name) else 1
-            hits.append(((rank, canonical, -e.quality(), e.name), e))
+            variants = e.variants or [Variant(in_sort=e.in_sort, out_sort=e.out_sort,
+                                               category=e.category, tier=e.tier, halcon=e.halcon,
+                                               dim=e.dim, sources=set(e.sources),
+                                               note_paths=list(e.note_paths), note_refs=list(e.note_refs))]
+            for v in variants:
+                if in_sort and v.in_sort != in_sort:
+                    continue
+                if out_sort and v.out_sort != out_sort:
+                    continue
+                variant_sources = v.sources or e.sources
+                if source and source not in variant_sources:
+                    continue
+                hay = " ".join(x for x in (e.name, v.halcon, v.category, v.dim, v.tier) if x).lower()
+                if toks and not all(t in hay for t in toks):
+                    continue
+                if not toks:
+                    rank = 2
+                elif e.name.lower() == q or (v.halcon or "").lower() == q:
+                    rank = 0
+                elif e.name.lower().startswith(q):
+                    rank = 1
+                else:
+                    rank = 2
+                # ★同点の割り方は `api.find_op` と同じにする: 別名を複数 op が共有するとき
+                #   `name == halcon` の**正典**を先に。次に層が多い(実行もノートもある)方。
+                canonical = 0 if (v.halcon and v.halcon == e.name) else 1
+                hits.append(((rank, canonical, -e.quality(), e.name,
+                              v.in_sort or "", v.out_sort or ""), e, v))
         hits.sort(key=lambda t: t[0])
-        hits = [(k[0], k[3], e) for k, e in hits]
         total = len(hits)
-        rows = [e.row() for _, _, e in hits[:limit]]
+        rows = [v.row(e.name, e.sources) for _, e, v in hits[:limit]]
         by_sources: dict[str, int] = {}
-        for _, _, e in hits:
-            k = "+".join(sorted(e.sources))
+        for _, e, v in hits:
+            k = "+".join(sorted(v.sources or e.sources))
             by_sources[k] = by_sources.get(k, 0) + 1
         return {"query": query, "total": total, "returned": len(rows),
                 "truncated": total > len(rows), "by_sources": by_sources, "ops": rows}
@@ -407,43 +486,66 @@ class Catalog:
         return hits[:n]
 
     # ------------------------------------------------------------------- help
-    def help(self, name: str) -> dict:
-        """知識層のノートと図を引く。無ければ**理由つきで** found=False。"""
+    def help(self, name: str, *, in_sort: str | None = None,
+             out_sort: str | None = None) -> dict:
+        """知識層のノートと図を引く。曖昧な型は版一覧を返す。"""
+        from fullseye.opsearch import normalize_sort
+        in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
         e = self.entries.get(name)
         if e is None:
             return {"found": False, "name": name,
                     "reason": "どの層にも無い op 名(%s)" % " / ".join(SOURCES),
                     "nearest": self.nearest(name)}
-        out: dict = {"found": True, **e.row()}
+        variants = e.variants or [Variant(in_sort=e.in_sort, out_sort=e.out_sort,
+                                          category=e.category, tier=e.tier, halcon=e.halcon,
+                                          dim=e.dim, sources=set(e.sources),
+                                          note_paths=list(e.note_paths), note_refs=list(e.note_refs))]
+        selected = [v for v in variants
+                    if (in_sort is None or v.in_sort == in_sort)
+                    and (out_sort is None or v.out_sort == out_sort)]
+        if in_sort is None and out_sort is None and len(selected) > 1:
+            noted = [v for v in selected if v.note_paths]
+            if len(noted) == 1:
+                selected = noted
+        if len(selected) != 1:
+            return {"found": False, "name": name,
+                    "reason": ("型を指定しないと版を選べない" if len(selected) > 1
+                               else "指定された型の版が無い"),
+                    "variants": [v.row(name, e.sources) for v in variants]}
+        variant = selected[0]
+        out: dict = {"found": True, **variant.row(name, e.sources)}
         body, fmt, src = None, None, None
-        if e.note_paths:
-            p = e.note_paths[0]
+        # Entry.note_paths is also the compatibility switch for HTML fallback.
+        # Entry.note_paths は HTML フォールバックを試す互換スイッチでもある。
+        note_paths = variant.note_paths if e.note_paths else []
+        if note_paths:
+            p = note_paths[0]
             with open(p, encoding="utf-8") as f:
                 text = f.read()
             fm = _frontmatter(text)
             body = _FM_RE.sub("", text, count=1)
             fmt, src = "markdown", os.path.relpath(p, ROOT).replace(os.sep, "/")
             out["frontmatter"] = fm
-            if len(e.note_paths) > 1:
+            if len(note_paths) > 1:
                 out["other_notes"] = [os.path.relpath(x, ROOT).replace(os.sep, "/")
-                                      for x in e.note_paths[1:]]
+                                      for x in note_paths[1:]]
         else:
             # wheel: ノート本文は同梱されない。同梱の Studio help HTML(2-D は直下、
             # 台帳族は op_help/<dim>/)に落ち、**落ちたことと本文の在り処**を書く。
             # 2026-10-01: wheel の HTML は固め書きの書庫(helpstore)。報告する在り処はパッケージ内の論理的な場所のまま。
             hroot = _help_html_root()
             html = os.path.join(hroot, name + ".html")
-            if not os.path.exists(html) and e.dim:
-                html = os.path.join(hroot, e.dim, name + ".html")
+            if not os.path.exists(html) and variant.dim:
+                html = os.path.join(hroot, variant.dim, name + ".html")
             if os.path.exists(html):
                 with open(html, encoding="utf-8") as f:
                     body = f.read()
                 fmt, src = "html", "studio_assets/op_help/" + os.path.relpath(html, hroot).replace(os.sep, "/")
-            if e.note_refs:
-                out["note_refs"] = list(e.note_refs)
+            if variant.note_refs:
+                out["note_refs"] = list(variant.note_refs)
                 out["note_body_unavailable"] = (
                     "ノート本文(%s)はこの環境に無い(wheel には frontmatter だけ同梱)。"
-                    "本文は同名の HTML か、公開 docs / リポジトリの docs/ops で読む" % e.note_refs[0])
+                    "本文は同名の HTML か、公開 docs / リポジトリの docs/ops で読む" % variant.note_refs[0])
         out["body"] = body
         out["body_format"] = fmt
         out["body_source"] = src

@@ -51,26 +51,35 @@ Honest limitations — nothing here claims more than its round-trip test proves:
     mis-scaled — document, don't guess silently.
 
 Fail-closed on untrusted input (a hostile file must not exhaust memory): the file
-size is capped (``MAX_FILE_BYTES``) and declared vertex / face / point counts are
-checked against ``MAX_VERTICES`` / ``MAX_FACES`` / ``MAX_POINTS`` **before** any
-large array is allocated; buffer byte ranges are bounds-checked against the data
-actually present; parsed coordinates must be finite and every face index must be
-in range. A missing file raises ``FileNotFoundError``; a broken or unsupported
-file raises ``ValueError`` naming the path.
+size is capped (``MAX_FILE_BYTES``), PCD field counts are capped
+(``MAX_PCD_COUNT``), and declared vertex / face / point counts are checked against
+``MAX_VERTICES`` / ``MAX_FACES`` / ``MAX_POINTS`` **before** any large array is
+allocated; binary-compressed PCD decoded sizes are checked against
+``MAX_DECODED_BYTES`` and the LZF expansion ratio is checked against the format
+bound; buffer byte ranges are bounds-checked against the data actually present;
+parsed coordinates must be finite and every face index must be in range. A
+missing file raises ``FileNotFoundError``; a broken or unsupported file raises
+``ValueError`` naming the path.
 
 Public specs: glTF 2.0 (Khronos Group); LAS (ASPRS LAS Specification); PCD (PCL,
 Point Cloud Data file format).
 """
 from __future__ import annotations
 
+import binascii
+import io
 import os
+import operator
+import struct
 
 import numpy as np
 
 __all__ = [
     "read_gltf", "read_gltf_merged", "read_las", "read_pcd",
     "formats_available", "OPT_FORMATS",
-    "MAX_FILE_BYTES", "MAX_VERTICES", "MAX_FACES", "MAX_POINTS",
+    "MAX_FILE_BYTES", "MAX_VERTICES", "MAX_FACES", "MAX_POINTS", "MAX_PCD_COUNT",
+    "MAX_DECODED_BYTES",
+    "MAX_GLTF_BYTE_STRIDE",
 ]
 
 #: Refuse files larger than this (untrusted input / accidental DoS guard).
@@ -81,6 +90,20 @@ MAX_VERTICES = 50_000_000
 MAX_FACES = 100_000_000
 #: Refuse a declared point count (LAS/PCD) larger than this.
 MAX_POINTS = 200_000_000
+#: Refuse a PCD field-count sum that would make pypcd4 manufacture too many names.
+MAX_PCD_COUNT = 4096
+#: Refuse a decoded binary-compressed PCD payload over this memory budget
+#: before LZF allocates it.  It is large enough for the documented 2e8-point
+#: XYZ cloud, while remaining below uint32's full range.
+#: 展開後の上限。2 億点の XYZ 点群を許しつつ、uint32 全域より小さくする。
+MAX_DECODED_BYTES = 3 * (1 << 30)  # 3 GiB
+#: Maximum expansion ratio of a valid LZF stream (264 output bytes / 3 input
+#: bytes), plus a small allowance for stream bookkeeping.
+#: 正しい LZF の最大展開率(264 / 3)と、形式上の小さな余裕。
+_LZF_MAX_EXPANSION = 88
+_LZF_EXPANSION_ALLOWANCE = 32
+#: glTF 2.0 byteStride is a 4-byte multiple no larger than 255 bytes.
+MAX_GLTF_BYTE_STRIDE = 255
 
 # glTF component types (little-endian by spec) -> numpy scalar dtype.
 _GLTF_COMPONENT = {
@@ -218,6 +241,20 @@ def _node_local_matrix(node) -> np.ndarray:
     return M
 
 
+def _gltf_declared_buffer_length(buf, index: int, src: str):
+    raw_length = getattr(buf, "byteLength", None)
+    if raw_length is None:
+        raise ValueError("%s: buffer %d is missing byteLength" % (src, index))
+    try:
+        length = operator.index(raw_length)
+    except TypeError:
+        raise ValueError("%s: buffer %d has an invalid byteLength %r" %
+                         (src, index, raw_length)) from None
+    if length < 0:
+        raise ValueError("%s: buffer %d has a negative byteLength %d" % (src, index, length))
+    return int(length)
+
+
 def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
     """Resolve every glTF buffer to raw bytes (GLB blob / data URI / external)."""
     import base64
@@ -236,10 +273,17 @@ def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
             comma = uri.find(",")
             if comma < 0:
                 raise ValueError("%s: buffer %d has a malformed data URI" % (src, i))
+            if not uri[:comma].lower().endswith(";base64"):
+                raise ValueError("%s: buffer %d data URI must end its header with ;base64"
+                                 % (src, i))
+            encoded = uri[comma + 1:]
+            for whitespace in "\t\n\f\r ":
+                encoded = encoded.replace(whitespace, "")
             try:
-                data = base64.b64decode(uri[comma + 1:])
-            except Exception as e:
-                raise ValueError("%s: buffer %d data URI is not valid base64: %s" % (src, i, e))
+                data = base64.b64decode(encoded.encode("ascii"), validate=True)
+            except (UnicodeEncodeError, binascii.Error, ValueError) as e:
+                raise ValueError("%s: buffer %d data URI is not valid base64: %s"
+                                 % (src, i, e)) from e
         else:
             ext = os.path.normpath(os.path.join(gltf_dir, unquote(uri)))
             if not os.path.isfile(ext):
@@ -249,6 +293,10 @@ def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
                                  % (src, uri, MAX_FILE_BYTES))
             with open(ext, "rb") as f:
                 data = f.read()
+        declared_length = _gltf_declared_buffer_length(buf, i, src)
+        if len(data) < declared_length:
+            raise ValueError("%s: buffer %d declares %d bytes but provides only %d" %
+                             (src, i, declared_length, len(data)))
         out.append(data)
     return out
 
@@ -292,15 +340,52 @@ def _read_accessor(gltf, buffers, ai: int, src: str, *, indices: bool = False) -
     if bi < 0 or bi >= len(buffers):
         raise ValueError("%s: bufferView %d references missing buffer %d" % (src, bvi, bi))
     data = buffers[bi]
+    buffer_specs = getattr(gltf, "buffers", None) or []
+    declared_length = None
+    if buffer_specs:
+        if bi >= len(buffer_specs):
+            raise ValueError("%s: buffer index %d is out of range" % (src, bi))
+        declared_length = _gltf_declared_buffer_length(buffer_specs[bi], bi, src)
+        if len(data) < declared_length:
+            raise ValueError("%s: buffer %d declares %d bytes but provides only %d" %
+                             (src, bi, declared_length, len(data)))
+    buffer_end = len(data) if declared_length is None else declared_length
     elem = comp.itemsize * ncomp
-    stride = int(getattr(bv, "byteStride", None) or 0) or elem
-    start = int(getattr(bv, "byteOffset", None) or 0) + int(getattr(acc, "byteOffset", None) or 0)
+    raw_view_offset = getattr(bv, "byteOffset", None)
+    view_offset = int(raw_view_offset or 0)
+    raw_view_length = getattr(bv, "byteLength", None)
+    if view_offset < 0:
+        raise ValueError("%s: bufferView %d has a negative byteOffset" % (src, bvi))
+    view_end = buffer_end
+    if raw_view_length is not None:
+        view_length = int(raw_view_length)
+        if view_length < 0 or view_offset > buffer_end or view_length > buffer_end - view_offset:
+            raise ValueError("%s: bufferView %d lies outside buffer %d" % (src, bvi, bi))
+        view_end = view_offset + view_length
+    raw_stride = getattr(bv, "byteStride", None)
+    if raw_stride is None:
+        stride = elem
+    else:
+        try:
+            stride = int(raw_stride)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("%s: accessor %d has an invalid byteStride %r" % (src, ai, raw_stride)) from None
+        if stride < elem or stride % 4 or stride > MAX_GLTF_BYTE_STRIDE:
+            raise ValueError("%s: accessor %d byteStride %d must be >= %d, a multiple of 4, and <= %d"
+                             % (src, ai, stride, elem, MAX_GLTF_BYTE_STRIDE))
+    raw_accessor_offset = getattr(acc, "byteOffset", None)
+    accessor_offset = int(raw_accessor_offset or 0)
+    if accessor_offset < 0 or accessor_offset % comp.itemsize:
+        raise ValueError("%s: accessor %d byteOffset %d is not aligned to component size %d"
+                         % (src, ai, accessor_offset, comp.itemsize))
+    start = view_offset + accessor_offset
     if count == 0:
         return np.zeros((0, ncomp), comp)
     span = start + stride * (count - 1) + elem
-    if start < 0 or span > len(data):
-        raise ValueError("%s: accessor %d needs bytes [%d, %d) but its buffer holds %d"
-                         % (src, ai, start, span, len(data)))
+    if start < view_offset or span > view_end or span > buffer_end or span > len(data):
+        limit_label = "declared buffer" if declared_length is not None else "buffer"
+        raise ValueError("%s: accessor %d needs bytes [%d, %d) but its %s holds %d"
+                         % (src, ai, start, span, limit_label, buffer_end))
     raw = np.frombuffer(data, np.uint8, count=stride * (count - 1) + elem, offset=start)
     view = np.lib.stride_tricks.as_strided(raw, shape=(count, elem),
                                            strides=(stride, 1))
@@ -339,25 +424,44 @@ def _iter_mesh_nodes(gltf, src: str):
     """Yield ``(node, mesh_index, world_matrix)`` for every mesh-bearing node,
     composing parent transforms along the scene graph (depth-first)."""
     nodes = getattr(gltf, "nodes", None) or []
-    if not nodes:
-        return
     scenes = getattr(gltf, "scenes", None) or []
     scene_i = getattr(gltf, "scene", None)
-    if scenes and scene_i is not None and 0 <= scene_i < len(scenes):
-        roots = list(getattr(scenes[scene_i], "nodes", None) or [])
+
+    def node_index(value, relation):
+        try:
+            index = operator.index(value)
+        except TypeError:
+            raise ValueError("%s: %s node index must be an integer, got %r" %
+                             (src, relation, value)) from None
+        if index < 0 or index >= len(nodes):
+            raise ValueError("%s: %s node index %d out of range for %d nodes" %
+                             (src, relation, index, len(nodes)))
+        return int(index)
+
+    if scene_i is not None:
+        try:
+            selected_scene = operator.index(scene_i)
+        except TypeError:
+            raise ValueError("%s: scene index must be an integer, got %r" % (src, scene_i)) from None
+        if selected_scene < 0 or selected_scene >= len(scenes):
+            raise ValueError("%s: scene index %d out of range for %d scenes" %
+                             (src, selected_scene, len(scenes)))
+        roots = list(getattr(scenes[selected_scene], "nodes", None) or [])
     elif scenes:
         roots = list(getattr(scenes[0], "nodes", None) or [])
     else:
         child = set()
         for nd in nodes:
             for c in (getattr(nd, "children", None) or []):
-                child.add(int(c))
+                child.add(node_index(c, "child"))
         roots = [i for i in range(len(nodes)) if i not in child]
-    stack = [(int(r), np.eye(4)) for r in reversed(roots)]
+    if not nodes:
+        return
+    stack = [(node_index(r, "scene root"), np.eye(4)) for r in reversed(roots)]
     visited = set()
     while stack:
         ni, parent = stack.pop()
-        if ni < 0 or ni >= len(nodes) or ni in visited:
+        if ni in visited:
             continue
         visited.add(ni)                                 # guard against cyclic graphs
         node = nodes[ni]
@@ -368,7 +472,7 @@ def _iter_mesh_nodes(gltf, src: str):
         if mi is not None:
             yield node, int(mi), world
         for c in (getattr(node, "children", None) or []):
-            stack.append((int(c), world))
+            stack.append((node_index(c, "child"), world))
 
 
 def read_gltf(path: str) -> list:
@@ -553,6 +657,93 @@ def read_las(path: str):
 # =========================================================================== #
 # PCD (ascii / binary / binary_compressed)                                     #
 # =========================================================================== #
+def _read_pcd_bytes(src: str) -> bytes:
+    """Read one PCD file into bounded bytes, without a second path open."""
+    if not os.path.isfile(src):
+        raise FileNotFoundError(src)
+    with open(src, "rb") as fh:
+        size = os.fstat(fh.fileno()).st_size
+        if size == 0:
+            raise ValueError("%s is empty" % src)
+        if size > MAX_FILE_BYTES:
+            raise ValueError("%s is %d bytes, over the %d-byte cap (meshio_opt.MAX_FILE_BYTES)"
+                             % (src, size, MAX_FILE_BYTES))
+        data = fh.read()
+    if len(data) != size:
+        raise ValueError("%s changed while it was being read (expected %d bytes, got %d)"
+                         % (src, size, len(data)))
+    return data
+
+
+def _pcd_metadata(data: bytes, src: str):
+    """Parse the same bounded header prefix that pypcd4 reads."""
+    from pypcd4.pypcd4 import MetaData
+
+    lines = []
+    stream = io.BytesIO(data)
+    header_end = 0
+    try:
+        for bline in stream:
+            line = bline.decode(encoding="utf-8").strip()
+            if line.startswith("#") or not line:
+                continue
+            lines.append(line)
+            header_end = stream.tell()
+            if line.startswith("DATA") or len(lines) >= 10:
+                break
+        metadata = MetaData.parse_header(lines)
+    except (UnicodeDecodeError, TypeError, ValueError, IndexError, KeyError) as e:
+        raise ValueError("%s: not a valid PCD file (%s: %s)" %
+                         (src, type(e).__name__, e)) from None
+    return metadata, header_end
+
+
+def _check_pcd_header(data: bytes, src: str, metadata, header_end: int) -> None:
+    """Reject PCD declarations that would make pypcd4 allocate too much."""
+    fields = tuple(metadata.fields)
+    sizes = tuple(int(value) for value in metadata.size)
+    types = tuple(metadata.type)
+    counts = tuple(int(value) for value in metadata.count)
+    if not (len(fields) == len(sizes) == len(types) == len(counts)):
+        raise ValueError("%s: PCD FIELDS, SIZE, TYPE, and COUNT lengths must match" % src)
+    count_total = sum(counts)
+    if count_total > MAX_PCD_COUNT:
+        raise ValueError("%s: PCD COUNT total %d over the %d cap "
+                         "(meshio_opt.MAX_PCD_COUNT)"
+                         % (src, count_total, MAX_PCD_COUNT))
+    points = _check_count(int(metadata.points), "points", MAX_POINTS, "MAX_POINTS", src)
+    itemsize = sum(size * count for size, count in zip(sizes, counts))
+    payload_bytes = len(data) - header_end
+    encoding = str(metadata.data.value if hasattr(metadata.data, "value") else metadata.data)
+    if points == 0 or encoding == "ascii":
+        return
+    expected = points * itemsize
+    if encoding == "binary":
+        if expected > payload_bytes:
+            raise ValueError("%s: PCD binary payload has %d bytes, needs %d (size mismatch)"
+                             % (src, payload_bytes, expected))
+        return
+    if payload_bytes < 8:
+        raise ValueError("%s: PCD binary_compressed payload is missing its 8-byte size header"
+                         % src)
+    compressed_size, uncompressed_size = struct.unpack_from("<II", data, header_end)
+    if compressed_size > payload_bytes - 8:
+        raise ValueError("%s: PCD compressed payload declares %d bytes, only %d remain"
+                         % (src, compressed_size, payload_bytes - 8))
+    if uncompressed_size != expected:
+        raise ValueError("%s: PCD uncompressed size %d != %d (points x itemsize)"
+                         % (src, uncompressed_size, expected))
+    if uncompressed_size > (_LZF_MAX_EXPANSION * compressed_size
+                            + _LZF_EXPANSION_ALLOWANCE):
+        raise ValueError("%s: PCD decoded payload %d bytes exceeds the LZF "
+                         "expansion bound for %d compressed bytes"
+                         % (src, uncompressed_size, compressed_size))
+    if uncompressed_size > MAX_DECODED_BYTES:
+        raise ValueError("%s: PCD decoded payload %d bytes over the %d-byte cap "
+                         "(meshio_opt.MAX_DECODED_BYTES)"
+                         % (src, uncompressed_size, MAX_DECODED_BYTES))
+
+
 def read_pcd(path: str):
     """Read a PCD point cloud -> ``(P, attrs)``.
 
@@ -567,17 +758,22 @@ def read_pcd(path: str):
 
     Raises ``FileNotFoundError`` if the path is missing, ``RuntimeError`` if pypcd4
     is not installed, and ``ValueError`` (naming the path) on a broken file, a point
-    count over ``MAX_POINTS``, or a cloud lacking x/y/z fields.
+    count over ``MAX_POINTS``, a decoded payload over ``MAX_DECODED_BYTES``, or a
+    cloud lacking x/y/z fields.  PCD headers are checked before pypcd4 allocates;
+    the declared ``points * itemsize`` must match the compressed header's
+    uncompressed size before the backend is called, the LZF expansion ratio is
+    bounded, and the decoded-size cap is enforced before LZF allocates.
+    圧縮データは展開前に宣言サイズ・LZF 展開率・上限を検査し、危険な入力を拒否する。
     """
     src = str(path)
-    _stat_or_raise(src)
+    data = _read_pcd_bytes(src)
     _need("pypcd4", "read_pcd", "pypcd4")
     from pypcd4 import PointCloud
 
+    metadata, header_end = _pcd_metadata(data, src)
+    _check_pcd_header(data, src, metadata, header_end)
     try:
-        pc = PointCloud.from_path(src)
-    except (ValueError, FileNotFoundError, RuntimeError):
-        raise
+        pc = PointCloud.from_fileobj(io.BytesIO(data))
     except Exception as e:
         raise ValueError("%s: not a valid PCD file (%s: %s)"
                          % (src, type(e).__name__, e)) from None

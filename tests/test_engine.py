@@ -252,3 +252,12 @@ def test_saved_pipeline_name_is_a_string_and_stage_aliases_are_unambiguous():
         engine.load_pipeline_text(conflicting_alias)
     message = str(raised.value)
     assert all(fragment in message for fragment in ("'op' is 'gaussian'", "'name' is 'threshold'", "one stage", "operator は 1 つ"))
+
+
+def test_engine_load_rejects_duplicate_pipeline_keys(tmp_path):
+    path = tmp_path / "duplicate.json"
+    path.write_text(
+        '{"name":"ambiguous","stages":[["identity",0.1,0.2]],'
+        '"stages":[["gaussian",0.3,0.4]]}', encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate key 'stages'"):
+        engine.FullseyeEngine.load(str(path))

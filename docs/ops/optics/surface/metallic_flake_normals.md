@@ -8,7 +8,7 @@ gpu: なし
 examples: [machined_metal_and_materials]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # metallic_flake_normals — OPTICS `surface` op

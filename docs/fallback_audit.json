@@ -18,7 +18,7 @@
     ]
   },
   "counts": {
-    "fail_closed": 10,
+    "fail_closed": 11,
     "documented_fallback": 11,
     "silent_fallback": 3,
     "legitimate_empty": 22,
@@ -138,8 +138,19 @@
     },
     {
       "module": "fslib.py",
+      "function": "check_count",
+      "line": 77,
+      "exception_types": [
+        "TypeError, ValueError, OverflowError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "fslib.py",
       "function": "Region.runs",
-      "line": 112,
+      "line": 131,
       "exception_types": [],
       "returned_or_assigned": "np.zeros((0, 3), dtype=np.int32)",
       "classification": "legitimate_empty",
@@ -148,7 +159,7 @@
     {
       "module": "fslib.py",
       "function": "Seq.__post_init__",
-      "line": 283,
+      "line": 302,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -159,7 +170,7 @@
     {
       "module": "fslib.py",
       "function": "_have_cv2",
-      "line": 462,
+      "line": 481,
       "exception_types": [
         "Exception"
       ],
@@ -170,7 +181,7 @@
     {
       "module": "fslib.py",
       "function": "_validate_gauss_sigma",
-      "line": 731,
+      "line": 750,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -181,7 +192,7 @@
     {
       "module": "fslib.py",
       "function": "_validate_finite_relative",
-      "line": 768,
+      "line": 787,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],

@@ -60,6 +60,32 @@ def test_exact_name_and_halcon_name_come_first():
     assert r["ops"][0]["name"] == "abs_diff_image"
 
 
+def test_opencv_aliases_need_a_prefix_or_a_camel_case_compound():
+    assert opsearch._api_alias("threshold") is None
+    assert opsearch._api_alias("cv2.threshold") == "threshold"
+    assert opsearch._api_alias("cv.Canny") == "cv_canny"
+    assert opsearch._api_alias("findHomography") == "ransac_homography"
+    assert opsearch._api_alias("goodFeaturesToTrack") == "cv_good_features"
+    assert opsearch._api_alias("find homography") is None
+
+
+def test_opencv_aliases_keep_families_and_select_flag_variants():
+    """API names expose related ops while flags select a variant / API 名は族を返し定数で変種を選ぶ。"""
+    family, preferred = opsearch._api_family(
+        "cv2.adaptiveThreshold ADAPTIVE_THRESH_GAUSSIAN_C")
+    assert family[:2] == ("cv_adaptive_mean", "cv_adaptive_gauss")
+    assert preferred == ("cv_adaptive_gauss", "adaptive_gauss_thresh")
+    assert opsearch.search_ops(
+        "cv2.adaptiveThreshold ADAPTIVE_THRESH_GAUSSIAN_C", k=1
+    )["ops"][0]["name"] == "cv_adaptive_gauss"
+    assert opsearch.search_ops(
+        "cv2.morphologyEx MORPH_TOPHAT", k=1
+    )["ops"][0]["name"] == "cv_tophat"
+    assert opsearch.search_ops(
+        "cv2.Laplacian measure sharpness", k=1
+    )["ops"][0]["name"] == "xcv2_lap_var"
+
+
 def test_language_is_inferred_from_the_query():
     assert detect_lang("잡음") == "ko" and detect_lang("ノイズ") == "ja"
     assert detect_lang("降噪") == "zh" and detect_lang("Rauschunterdrückung") == "de"
@@ -85,6 +111,31 @@ def test_tokenizer_splits_cjk_into_bigrams_and_stems_latin():
     assert tokenize("ノイズ除去") == ["ノイ", "イズ", "ズ除", "除去"]
     assert tokenize("denoising") == tokenize("denoise") == ["denois"]
     assert tokenize("gauss_filter") == ["gauss", "filter"]
+
+
+def test_kana_interior_fragments_do_not_match_as_search_evidence():
+    """単独のかな語は語頭だけを検索証拠にし、内部 2-gram の偶然一致を許さない。"""
+    tokens = tokenize("フリッカー")
+    assert tokens == ["フリ", "リツ", "ツカ"]
+    assert opsearch._kana_head_query("フリッカー", tokens) == ["フリ"]
+
+
+def test_metric_operator_gate_is_name_shape_and_text_based():
+    assert opsearch._is_metric_operator({"n": "plane_error"})
+    assert opsearch._is_metric_operator({"n": "similarity_score"})
+    assert opsearch._is_metric_operator({"n": "shape_locate", "s": {"ja": "形状の類似度を返す"}})
+    assert not opsearch._is_metric_operator({"n": "plane_segmentation", "s": {"ja": "平面を抽出する"}})
+
+
+def test_index_has_existing_japanese_help_text_separate_from_display_summary():
+    with open(os.path.join(ROOT, "fullseye", "data", "OP_SEARCH.json"), encoding="utf-8") as f:
+        ix = json.load(f)
+    rows = {row["n"]: row for row in ix["ops"]}
+    row = rows["depth_to_points"]
+    assert row["s"]["ja"]
+    assert row["ja_index"]
+    assert "画素" in row["ja_index"]
+    assert ix["japanese_index_chars"]["with_text"] / ix["n_ops"] >= 0.90
 
 
 def test_index_covers_the_same_ops_as_the_notes():

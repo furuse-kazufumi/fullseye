@@ -8,7 +8,7 @@ gpu: なし
 examples: [ct_porosity_and_fibre_morphometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # vol_euler_number — 3D `feature` op
@@ -31,11 +31,11 @@ counts **tunnels** (handles that pass right through) and ``b2`` counts
 tell a foam with many tunnels from one with many sealed bubbles; the three
 numbers can.
 
-*connectivity* is ``6``, ``18`` or ``26`` for the foreground; the background
-is counted with the complementary neighbourhood (``26`` vs ``6``), which is
-what makes the pair of counts consistent — using the same neighbourhood for
-both is the classical way to produce a set that is simultaneously connected
-and disconnected.
+*connectivity* is ``6``, ``18`` or ``26`` for the foreground. The background
+uses the complementary neighbourhood: ``26`` vs ``6`` for the first and last
+choices, and ``18`` itself for the self-dual middle choice. The 18 case uses
+an explicit cubical-complex calculation because scikit-image only implements
+6 and 26 in 3-D.
 
 Returns ``{"euler": chi, "objects": b0, "tunnels": b1, "cavities": b2,
 "connectivity": connectivity}``.  ``b1`` is derived as ``b0 + b2 - chi``, so

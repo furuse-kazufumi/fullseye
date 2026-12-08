@@ -111,6 +111,46 @@ def _require_rle(r, name: str = "region") -> "VolRLE":
     return VolRLE(r.rows, r.starts, r.ends, (D, H, W))
 
 
+def _normalized_runs(region):
+    """Return one sorted, merged ``(row, start, end)`` array per occupied row.
+
+    Direct queries use the same union semantics as :func:`vol_rle_decode`:
+    overlapping and adjacent runs are counted once.  The input may be a
+    hand-built ``VolRLE`` whose runs are not already canonical.
+    """
+    r = _require_rle(region)
+    if not len(r):
+        empty = np.zeros(0, dtype=np.int32)
+        return empty, empty.copy(), empty.copy()
+    order = np.lexsort((r.starts, r.rows))
+    rows = r.rows[order]
+    starts = r.starts[order]
+    ends = r.ends[order]
+    merged_rows = []
+    merged_starts = []
+    merged_ends = []
+    row = int(rows[0])
+    start = int(starts[0])
+    end = int(ends[0])
+    for next_row, next_start, next_end in zip(rows[1:], starts[1:], ends[1:]):
+        next_row = int(next_row)
+        next_start = int(next_start)
+        next_end = int(next_end)
+        if next_row == row and next_start <= end:
+            end = max(end, next_end)
+            continue
+        merged_rows.append(row)
+        merged_starts.append(start)
+        merged_ends.append(end)
+        row, start, end = next_row, next_start, next_end
+    merged_rows.append(row)
+    merged_starts.append(start)
+    merged_ends.append(end)
+    return (np.asarray(merged_rows, dtype=np.int32),
+            np.asarray(merged_starts, dtype=np.int32),
+            np.asarray(merged_ends, dtype=np.int32))
+
+
 def vol_rle_encode(vol_binary) -> VolRLE:
     """Encode a binary volume as x-runs (the 3-D HALCON-region representation).
 
@@ -222,7 +262,8 @@ def vol_rle_volume(region) -> int:
     """Voxel count of the region, computed on the runs (no decode).
     Measured ~300x faster than summing the dense mask.
 
-    計算: ``sum(ends - starts)``(差は int64 で取るので run 数が多くても溢れない)。
+    計算: 行ごとに重複・隣接 run を union に正規化してから
+    ``sum(ends - starts)``(差は int64 で取るので run 数が多くても溢れない)。
     返り値は Python の ``int``(voxel 個数、単位は voxel。物理体積 mm^3 が欲しければ
     ``spacing`` の積 ``sz*sy*sx`` を自分で掛ける — この op は spacing を受けない)。
 
@@ -230,8 +271,8 @@ def vol_rle_volume(region) -> int:
     不整合、範囲外の run は ``ValueError``)。空の region は ``0`` を返す(エラーに
     しない)。``vol_rle_decode`` してから ``sum()`` するのと同じ値を、密配列を作らずに
     返すのが目的。``vol_rle_components`` の各成分にかければ成分ごとの体積になる。"""
-    r = _require_rle(region)
-    return int((r.ends.astype(np.int64) - r.starts).sum())
+    rows, starts, ends = _normalized_runs(region)
+    return int((ends.astype(np.int64) - starts).sum())
 
 
 def vol_rle_bbox(region):
@@ -253,13 +294,14 @@ def vol_rle_bbox(region):
     使いどころ: ``vol_rle_components`` の各成分の箱を取り、``vol_crop_domain`` 相当の
     ROI 切り出しを密配列を作らずに決める。"""
     r = _require_rle(region)
-    if not len(r):
+    rows, starts, ends = _normalized_runs(r)
+    if not len(rows):
         raise ValueError("region is empty (no runs) — a bounding box is undefined")
     D, H, W = r.shape
-    z = r.rows // H
-    y = r.rows % H
-    return (int(z.min()), int(y.min()), int(r.starts.min()),
-            int(z.max()) + 1, int(y.max()) + 1, int(r.ends.max()))
+    z = rows // H
+    y = rows % H
+    return (int(z.min()), int(y.min()), int(starts.min()),
+            int(z.max()) + 1, int(y.max()) + 1, int(ends.max()))
 
 
 def vol_rle_centroid(region, spacing=None):
@@ -282,16 +324,6 @@ def vol_rle_centroid(region, spacing=None):
     注意: 質量中心ではなく voxel の幾何重心(全 voxel 等重み)。gray 値で重み付けした
     重心が欲しい場合は ``vol_rle_decode`` してから自分で計算する。"""
     r = _require_rle(region)
-    if not len(r):
-        raise ValueError("region is empty (no runs) — a centroid is undefined")
-    D, H, W = r.shape
-    n = (r.ends.astype(np.float64) - r.starts)
-    total = float(n.sum())
-    z = (r.rows // H).astype(np.float64)
-    y = (r.rows % H).astype(np.float64)
-    xmid = (r.starts + r.ends - 1.0) / 2.0
-    c = np.array([float((z * n).sum()), float((y * n).sum()),
-                  float((xmid * n).sum())]) / total
     if spacing is not None:
         try:
             sp = tuple(float(s) for s in
@@ -303,6 +335,20 @@ def vol_rle_centroid(region, spacing=None):
         if len(sp) != 3 or any(not np.isfinite(s) or s <= 0.0 for s in sp):
             raise ValueError("spacing must be 3 positive finite values, got %r"
                              % (spacing,))
+    else:
+        sp = None
+    rows, starts, ends = _normalized_runs(r)
+    if not len(rows):
+        raise ValueError("region is empty (no runs) — a centroid is undefined")
+    D, H, W = r.shape
+    n = (ends.astype(np.float64) - starts)
+    total = float(n.sum())
+    z = (rows // H).astype(np.float64)
+    y = (rows % H).astype(np.float64)
+    xmid = (starts + ends - 1.0) / 2.0
+    c = np.array([float((z * n).sum()), float((y * n).sum()),
+                  float((xmid * n).sum())]) / total
+    if sp is not None:
         c = c * np.asarray(sp)
     return float(c[0]), float(c[1]), float(c[2])
 
@@ -433,8 +479,6 @@ def vol_rle_components(vol_binary, connectivity=26):
 
     Empty input (``vol_binary`` with 0 elements) raises ``ValueError``.
     """
-    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("vol_rle_components: vol_binary is empty — pass at least one element")
     from scipy import ndimage                       # lazy: keep import cost low
     try:                                            # None etc. -> ValueError, not TypeError
         rank = (None if float(connectivity) != int(connectivity)
@@ -444,6 +488,8 @@ def vol_rle_components(vol_binary, connectivity=26):
     if rank is None:
         raise ValueError("connectivity must be 6, 18 or 26 (3-D neighbourhoods),"
                          " got %r" % (connectivity,))
+    if (len(vol_binary) if isinstance(vol_binary, (list, tuple)) else np.asarray(vol_binary).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
+        raise ValueError("vol_rle_components: vol_binary is empty — pass at least one element")
     whole = vol_rle_encode(vol_binary)
     if not len(whole):
         return []

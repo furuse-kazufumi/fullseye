@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>이벤트를 시간으로 n_frames에 균등 분할하고, 화소별로 극성을 더한 프레임 (T, H, W)로 만듭니다(ON = +1, OFF = −1).</p>
 <p>모든 이벤트의 극성의 합은 프레임의 총합과 일치한다(기본 <code style="color:#22d3bf">shape</code> 에서는 버리는 이벤트가 없다. <code style="color:#22d3bf">shape</code> 를 명시하면 그 밖에 떨어지는 이벤트는 버리므로, 그만큼 합이 맞지 않는다).</p>
-<p>빈 입력(<code style="color:#22d3bf">events</code> 이(가) 빈 dict)은 <code style="color:#22d3bf">ValueError</code> 를 발생시킨다.</p>
+<p>빈 입력(<code style="color:#22d3bf">events</code> 이(가) 빈 dict)은 <code style="color:#22d3bf">ValueError</code> 를 발생시킨다. <code style="color:#22d3bf">T*H*W*itemsize</code> 가 <code style="color:#22d3bf">MAX_EVENT_FRAME_BYTES</code> 를 초과하면 출력을 할당하지 않으며, 이 검사는 <code style="color:#22d3bf">numpy.zeros</code> 전에 실행된다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>

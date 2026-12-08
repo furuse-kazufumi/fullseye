@@ -8,7 +8,7 @@ gpu: なし
 examples: [motion_magnification]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # complex_steerable_decompose — MOTIONMAG `decompose` op

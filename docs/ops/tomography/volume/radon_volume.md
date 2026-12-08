@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_battery_ct_degradation, tomography_reconstruct]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # radon_volume — TOMOGRAPHY `volume` op
 
 - **データ種**: `voxel` → `sinostack`
-- **呼び出し**: `import fullseye as fs; fs.ledger.radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device='cpu')` (実装を直接呼ぶなら `import tomography; tomography.radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device='cpu')`、台帳から引くなら `opstomography.get("radon_volume")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device='cpu', *, allow_narrow_wedge=False)` (実装を直接呼ぶなら `import tomography; tomography.radon_volume(volume, angles_deg=None, n_detectors=None, oversample=1, device='cpu', *, allow_narrow_wedge=False)`、台帳から引くなら `opstomography.get("radon_volume")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -34,6 +34,8 @@ applies to it unchanged.
 :param angles_deg: view angles; ``None`` -> uniform ``[0, 180)``, 180 views.
 :param n_detectors: bins; ``None`` -> covers the in-plane diagonal.
 :param oversample: ray samples per pixel, ``1 .. 8``.
+:param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+    wedge; the default rejects it because it may be a radian/degree mistake.
 :param device: ``"cpu"`` (default) stays on this float64 route. ``"auto"`` or
     ``"cuda"`` hands the call to :mod:`tomography_gpu`, single precision on a GPU.
 :returns: ``(Z, n_angles, n_detectors)`` float64 stack.

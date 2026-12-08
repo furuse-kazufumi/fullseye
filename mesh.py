@@ -1222,14 +1222,25 @@ def _write_stl_binary(src: str, V: np.ndarray, F: np.ndarray) -> None:
     nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     ln = np.linalg.norm(nrm, axis=1, keepdims=True)
     nrm = np.divide(nrm, ln, out=np.zeros_like(nrm), where=ln > 0)         # 0 for degenerate
+    tri = _stl_float32(tri, "coordinates", src)
+    nrm = _stl_float32(nrm, "normals", src)
     rec = np.zeros(F.shape[0], _STL_DTYPE)
-    rec["normal"] = nrm.astype("<f4")
-    rec["v"] = tri.astype("<f4")
+    rec["normal"] = nrm
+    rec["v"] = tri
     head = b"binary STL written by fullseye.mesh".ljust(80, b"\0")
     with open(src, "wb") as f:
         f.write(head)
         f.write(np.array([F.shape[0]], "<u4").tobytes())
         f.write(rec.tobytes())
+
+
+def _stl_float32(values: np.ndarray, kind: str, source: str) -> np.ndarray:
+    """Convert STL data to float32 and reject overflow / STL float32 化で溢れる値を拒否する。"""
+    source_values = np.asarray(values)
+    limit = np.finfo(np.float32).max
+    if not np.isfinite(source_values).all() or np.any(np.abs(source_values) > limit):
+        raise ValueError("%s: %s are not representable as finite float32 values" % (source, kind))
+    return source_values.astype("<f4")
 
 
 # ---- point-cloud writer ----------------------------------------------------- #

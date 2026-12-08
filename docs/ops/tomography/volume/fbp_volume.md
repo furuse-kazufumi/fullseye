@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_battery_ct_degradation, tomography_reconstruct]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # fbp_volume — TOMOGRAPHY `volume` op
 
 - **データ種**: `sinostack` → `voxel`
-- **呼び出し**: `import fullseye as fs; fs.ledger.fbp_volume(stack, angles_deg=None, size=None, filter_name='ramp', cutoff=1.0, span_deg=None, device='cpu')` (実装を直接呼ぶなら `import tomography; tomography.fbp_volume(stack, angles_deg=None, size=None, filter_name='ramp', cutoff=1.0, span_deg=None, device='cpu')`、台帳から引くなら `opstomography.get("fbp_volume")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.fbp_volume(stack, angles_deg=None, size=None, filter_name='ramp', cutoff=1.0, span_deg=None, device='cpu', *, allow_narrow_wedge=False)` (実装を直接呼ぶなら `import tomography; tomography.fbp_volume(stack, angles_deg=None, size=None, filter_name='ramp', cutoff=1.0, span_deg=None, device='cpu', *, allow_narrow_wedge=False)`、台帳から引くなら `opstomography.get("fbp_volume")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -39,6 +39,8 @@ tomographic volume becomes a wrong number — see
 :param filter_name: one of :data:`FILTERS`.
 :param cutoff: fraction of Nyquist to keep.
 :param span_deg: angular range for the ``d(theta)`` weight.
+:param allow_narrow_wedge: explicitly accept a deliberately narrow degree
+    wedge; the default rejects it because it may be a radian/degree mistake.
 :param device: ``"cpu"`` (default) stays on this float64 route. ``"auto"`` or
     ``"cuda"`` hands the call to :mod:`tomography_gpu`, single precision on a GPU.
 :returns: ``(Z, size, size)`` float64 volume.

@@ -9,7 +9,7 @@ gpu: あり(lbl_background_seg)
 examples: [gallery2d_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # r3_background_seg — 2D `region` op

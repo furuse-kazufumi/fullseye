@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery_drive_world_io]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.7  # fullseye lib version this note was generated for
+version: 1.2.8  # fullseye lib version this note was generated for
 ---
 
 # events_to_frames — DRIVE `motion_io` op
@@ -25,6 +25,8 @@ version: 1.2.7  # fullseye lib version this note was generated for
 その外に落ちるイベントは捨てるので、その分だけ和は合わない)。
 
 空の入力(``events`` が空の dict)は ValueError。
+The output allocation is refused when ``T*H*W*itemsize`` exceeds
+``MAX_EVENT_FRAME_BYTES``; this check runs before ``numpy.zeros``.
 
 ## 参考(サンプルデータ・文献)
 

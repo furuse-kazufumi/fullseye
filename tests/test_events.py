@@ -38,6 +38,15 @@ def test_static_frames_produce_no_events():
     assert np.all(E.simulate_events(f, f.copy(), thr=0.1) == 0.0)
 
 
+@pytest.mark.parametrize("fn", [
+    E.simulate_events, E.event_count, E.event_image, E.event_rate, E.event_rate_map,
+])
+def test_event_apis_keep_legacy_resize_for_mismatched_pixel_grids(fn):
+    prev = np.zeros((2, 2), dtype=np.float64)
+    nxt = np.zeros((2, 4), dtype=np.float64)
+    fn(prev, nxt, thr=0.1)
+
+
 def test_event_count_is_signed_and_grows_with_the_jump():
     prev = np.full((8, 8), 0.2)
     small = np.full((8, 8), 0.3)

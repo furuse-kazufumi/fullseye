@@ -14,6 +14,7 @@ fitness は pipeline_evolve と同じ metrics3d.chamfer(点群デノイズタス
 """
 import numpy as np
 
+from fslib import check_count
 import metrics3d
 import pcl_filter
 import pcl_augment
@@ -121,6 +122,7 @@ def crossover(a, b, rng, max_len=5):
 
 def evolve_params(task, pop=24, gens=12, elite=3, seed=0, max_len=4):
     """並び + param を共進化。→ dict{best, fitness, n_evals, history}。"""
+    pop = check_count(pop, "pop", "evolve_params.evolve_params")
     rng = np.random.default_rng(seed)
     cache = {}
     population = [random_pchain(rng, max_len) for _ in range(pop)]
