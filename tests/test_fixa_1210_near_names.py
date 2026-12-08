@@ -1,44 +1,133 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License (see LICENSE).
-"""Shared near-name gates for API, Studio, MCP, and search helpers."""
+"""FIXAb near-name corpus and shared-entry-point gates."""
+
+import argparse
 
 import api
 import fullseye
+import imgevolve
 import opassist
 import studio
 import studio_search
 from fullseye.mcp.catalog import Catalog
+from fullseye.mcp.server import ArgError, _resolve_op
 
 
-TYPO_CASES = [
-    ("gausian", "gaussian"),
-    ("sobel_am", "sobel_amp"),
-    ("features_sif", "features_sift"),
-    ("feature_orb", "features_orb"),
-    ("threshol", "threshold"),
-    ("medain", "median"),
-    ("closng_circle", "closing_circle"),
-    ("opening_circl", "opening_circle"),
-    ("blob_cout", "blob_count"),
-    ("rotat_image", "rotate_image"),
+def _mutation_table(op):
+    """Build a deterministic table of one-edit and suffix/format mutations."""
+    rows = []
+    for i in range(len(op)):
+        rows.extend(((op[:i] + op[i + 1:], "delete"),
+                     (op[:i] + "x" + op[i:], "insert")))
+        if i + 1 < len(op):
+            rows.append((op[:i] + op[i + 1] + op[i] + op[i + 2:], "transpose"))
+    for count in (1, 2, 3):
+        if len(op) > count + 3:
+            rows.append((op[:-count], "suffix-truncate"))
+    if "_" in op:
+        rows.append((op.replace("_", ""), "underscore-removed"))
+    rows.append((op.upper(), "case"))
+    seen = set()
+    return [(value, kind) for value, kind in rows
+            if value and value != op and not (value in seen or seen.add(value))]
+
+
+# This is the measured table's source vocabulary.  The first 40 mutations of
+# each name are retained so the table stays readable while covering 1- and
+# 2-character edits, suffix truncation, underscore removal, and case changes.
+TYPO_OPS = (
+    "abs_image",
+    "access_channel",
+    "adaptive_gauss_thresh",
+    "add_noise_distribution",
+    "add_noise_white",
+)
+TYPO_CASES = [(typo, expected, kind)
+              for expected in TYPO_OPS
+              for typo, kind in _mutation_table(expected)[:40]]
+TYPO_CASES += [
+    ("zbs_image", "abs_image", "replace"),
+    ("azs_image", "abs_image", "replace"),
+    ("abz_image", "abs_image", "replace"),
+    ("abszimage", "abs_image", "replace"),
+    ("zccess_channel", "access_channel", "replace"),
+    ("azcess_channel", "access_channel", "replace"),
+    ("aczess_channel", "access_channel", "replace"),
+    ("acczss_channel", "access_channel", "replace"),
+    ("zdaptive_gauss_thresh", "adaptive_gauss_thresh", "replace"),
+    ("adzptive_gauss_thresh", "adaptive_gauss_thresh", "replace"),
+    ("zdd_noise_distribution", "add_noise_distribution", "replace"),
+    ("adz_noise_distribution", "add_noise_distribution", "replace"),
+    ("zdd_noise_white", "add_noise_white", "replace"),
+    ("adz_noise_white", "add_noise_white", "replace"),
+    ("add_zoise_white", "add_noise_white", "replace"),
+    ("zbs_zmage", "abs_image", "replace-2"),
+    ("azs_zmage", "abs_image", "replace-2"),
+    ("zccess_xhannel", "access_channel", "replace-2"),
+    ("adzptxve_gauss_thresh", "adaptive_gauss_thresh", "replace-2"),
+    ("zdd_noise_xistribution", "add_noise_distribution", "replace-2"),
+    ("zdd_noise_xhite", "add_noise_white", "replace-2"),
+    # FIXAb regression and the two earlier public typo examples.
+    ("gaussy", "gaussian", "suffix-typo"),
+    ("gausian", "gaussian", "delete"),
+    ("otsu_thresh", "otsu", "known-prefix"),
+    # Known public aliases are in the same candidate pool as registry names.
+    ("image_companding_mu_lax", "image_companding_mu_law", "alias"),
+    ("glcm_energ", "glcm_energy", "alias"),
+    ("image_fft_highpas", "image_fft_highpass", "alias"),
+    ("image_fft_lowpas", "image_fft_lowpass", "alias"),
+    ("image_invert_unit_rang", "image_invert_unit_range", "alias"),
+    ("image_local_entrop", "image_local_entropy", "alias"),
+    ("image_local_st", "image_local_std", "alias"),
+    ("region_fill_hole", "region_fill_holes", "alias"),
 ]
-UNRELATED = ["bogus", "banana", "xyzzy", "completely_unknown", "poseidon"]
 
 
-def test_typo_table_puts_the_real_operator_first_in_all_name_pools():
+# Deliberately unrelated words, including the original ``bogus`` regression.
+UNRELATED = [
+    "bogus", "banana", "xyzzy", "completely_unknown", "poseidon",
+] + ["not_an_operator_%02d" % i for i in range(45)]
+
+
+def test_typo_table_has_at_least_200_rows_and_100_percent_top_match():
+    assert len(TYPO_CASES) >= 200
+    results = [(typo, expected, api.near_op_names(typo))
+               for typo, expected, _kind in TYPO_CASES]
+    top_matches = sum(bool(got) and got[0] == expected for _typo, expected, got in results)
+    assert top_matches == len(TYPO_CASES), (top_matches, len(TYPO_CASES))
+
+
+def test_unrelated_table_has_zero_candidate_rate_100_percent():
+    empty = sum(not api.near_op_names(name) for name in UNRELATED)
+    assert empty == len(UNRELATED)
+
+
+def test_all_name_entry_points_use_the_shared_candidate_gate(capsys):
     catalog = Catalog.load()
-    for typo, expected in TYPO_CASES:
-        assert api.near_op_names(typo)[0] == expected
-        assert studio_search.nearest_op_names(typo)[0] == expected
-        assert catalog.nearest(typo)[0] == expected
-        assert expected in studio._did_you_mean(typo, api.op_names())
+    typo = "gaussy"
+    assert api.near_op_names(typo, n=1) == ["gaussian"]
+    assert studio_search.nearest_op_names(typo, n=1) == ["gaussian"]
+    assert catalog.nearest(typo, n=1) == ["gaussian"]
+    assert "gaussian" in studio._did_you_mean(typo, api.op_names())
 
-    assert fullseye.op_find("otsu_thresh")[0]["op"] == "otsu"
-    assert opassist.find("otsu_thresh")[0]["op"] == "otsu"
+    try:
+        _resolve_op(typo, catalog)
+    except ArgError as exc:
+        assert "gaussian" in str(exc)
+    else:
+        raise AssertionError("MCP accepted an unknown op")
+
+    assert fullseye.op_find("gausian")[0]["op"] == "gaussian"
+    assert opassist.find("gausian")[0]["op"] == "gaussian"
+
+    rc = imgevolve.cmd_has(argparse.Namespace(op=typo))
+    output = capsys.readouterr().out
+    assert rc == 1 and "did you mean: gaussian" in output
 
 
-def test_unrelated_names_have_no_candidates_in_all_name_pools():
+def test_unknown_names_only_get_the_search_guidance():
     catalog = Catalog.load()
-    for name in UNRELATED:
+    for name in ("bogus", "banana", "xyzzy"):
         assert api.near_op_names(name) == []
         assert studio_search.nearest_op_names(name) == []
         assert catalog.nearest(name) == []

@@ -1824,8 +1824,14 @@ _NEAR_OP_POOL: tuple[str, ...] | None = None
 
 
 def _near_name_metrics(name: str, candidate: str):
-    """Return edit distance and common-run ratio. / 編集距離と共通部分比率を返す。"""
-    left, right = str(name).lower(), str(candidate).lower()
+    """Return normalized edit, run, prefix, and sequence metrics.
+
+    The underscore-free form is only a spelling aid: the returned candidate is
+    still the public spelling. / アンダースコアを無視した綴りの指標を返すが、
+    返す候補そのものは公開名の綴りを保つ。
+    """
+    left = str(name).casefold().replace("_", "")
+    right = str(candidate).casefold().replace("_", "")
     rows = list(range(len(right) + 1))
     for i, char in enumerate(left, 1):
         previous, rows[0] = rows[0], i
@@ -1838,7 +1844,29 @@ def _near_name_metrics(name: str, candidate: str):
     common = difflib.SequenceMatcher(None, left, right).find_longest_match(
         0, len(left), 0, len(right)).size
     shorter = max(1, min(len(left), len(right)))
-    return distance, common / shorter
+    prefix = 0
+    for left_char, right_char in zip(left, right):
+        if left_char != right_char:
+            break
+        prefix += 1
+    return (distance, common / shorter, prefix / shorter,
+            difflib.SequenceMatcher(None, left, right).ratio())
+
+
+def _near_name_shape(name: str, candidate: str):
+    """Return cheap normalized shape metrics before edit distance. / 編集距離前の軽い形状指標。"""
+    left, right = (str(name).casefold().replace("_", ""),
+                   str(candidate).casefold().replace("_", ""))
+    shorter = max(1, min(len(left), len(right)))
+    import difflib
+    match = difflib.SequenceMatcher(None, left, right)
+    common = match.find_longest_match(0, len(left), 0, len(right)).size
+    prefix = 0
+    for left_char, right_char in zip(left, right):
+        if left_char != right_char:
+            break
+        prefix += 1
+    return (left, right, common / shorter, prefix / shorter, match.ratio())
 
 
 def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
@@ -1866,20 +1894,49 @@ def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
             pass
         _NEAR_OP_POOL = tuple(sorted(candidates))
     pool = tuple(sorted(set(_NEAR_OP_POOL if candidates is None else candidates)))
+    # SequenceMatcher is much cheaper than the edit-distance matrix, but it is
+    # still unnecessary for every name in the inventory on every typo.  Keep a
+    # small spelling neighbourhood first; prefix cases are added explicitly so
+    # shortened names such as ``otsu_thresh`` remain supported.
+    import difflib
+    normalized = {candidate: candidate.casefold().replace("_", "") for candidate in pool}
+    query = name.casefold().replace("_", "")
+    quick_names = set(difflib.get_close_matches(
+        query, sorted(set(normalized.values())), n=max(20, int(n) * 8), cutoff=0.45))
+    quick_names.update(right for right in normalized.values()
+                       if query.startswith(right) or right.startswith(query))
     hits = []
     for candidate in pool:
         if candidate == name:
             continue
-        distance, common_ratio = _near_name_metrics(name, candidate)
-        shorter = min(len(name), len(candidate))
-        close_edit = (distance <= 2 and
-                      distance / max(len(name), len(candidate), 1) <= (1.0 / 3.0) and
-                      common_ratio >= 0.5)
-        close_substring = shorter >= 4 and name.lower().find(candidate.lower()) >= 0
-        if close_edit or close_substring:
-            hits.append((distance, -common_ratio, candidate))
+        if normalized[candidate] not in quick_names:
+            continue
+        left, right, common_ratio, prefix_ratio, sequence_ratio = _near_name_shape(name, candidate)
+        shorter = min(len(left), len(right))
+        max_len = max(len(left), len(right), 1)
+        # A user often types the beginning of a long op and then makes one
+        # final typo (``gaussy`` -> ``gaussian``).  This is not a close enough
+        # whole-string edit for a fixed distance gate, but the prefix is still
+        # strong evidence when only a short suffix is missing.
+        close_prefix = (shorter >= 4 and len(right) >= len(left)
+                        and len(right) - len(left) <= 3 and prefix_ratio >= 0.75
+                        and len(left) - int(prefix_ratio * shorter) <= 1)
+        # Keep the established ``otsu_thresh`` -> ``otsu`` spelling hint, but
+        # do not turn arbitrary interior substrings into suggestions.
+        close_prefix_of_query = (shorter >= 4 and left.startswith(right))
+        possible_edit = (abs(len(left) - len(right)) <= 2
+                         and common_ratio >= 0.25 and sequence_ratio >= 0.6)
+        if not (close_prefix or close_prefix_of_query or possible_edit):
+            continue
+        distance, _common, _prefix, _sequence = _near_name_metrics(name, candidate)
+        close_edit = (distance <= 2 and distance / max_len <= (1.0 / 3.0)
+                      and common_ratio >= 0.25 and sequence_ratio >= 0.6)
+        if close_edit or close_prefix or close_prefix_of_query:
+            rank = 0 if left == right else (1 if close_prefix_of_query else 2)
+            hits.append((rank, -sequence_ratio, distance / max_len,
+                         -prefix_ratio, -common_ratio, candidate))
     hits.sort()
-    return [candidate for _distance, _common, candidate in hits[:int(n)]]
+    return [candidate for _rank, _distance, _prefix, _common, _sequence, candidate in hits[:int(n)]]
 
 
 def _did_you_mean(name: str) -> str:
