@@ -39,8 +39,7 @@ DoG(ガウスの差)のスケール空間で 3×3×3 の極値を探し、2 次�
 :func:`features_accuracy_table` で条件ごとに測れる)。
 
 Args:
-    image: 2-D の濃淡画像。uint8 は /255、bool は 0/1、float は値を保つ。
-        それ以外の整数型は尺度が曖昧なので拒否する。
+    image: 2-D の濃淡画像(値の尺度は [0, 1] を想定。コントラストのしきい値がこの尺度)。
     n_octaves: オクターブ数。``None`` なら ``log2(min(H, W)) - 3``(最低 1)。
     n_scales: 1 オクターブあたりの尺度の数(Lowe の s、既定 3)。
     sigma: 土台の σ(既定 1.6)。原画像は σ=0.5 のぼけを持つと仮定する。
@@ -55,8 +54,7 @@ Returns:
     ``descriptor_kind="float"`` / ``image_shape``。
 
 Raises:
-    ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / uint8 以外の整数型 /
-        引数が値域外。
+    ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外。
 
 ## 詳しい使い方ガイド
 

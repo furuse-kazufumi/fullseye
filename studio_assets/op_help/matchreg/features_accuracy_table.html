@@ -13,9 +13,7 @@
 <p>答えの真値は合成のパラメータそのもので、推定側はそれを知らない(使った式で答え合わせする門</p>
 <p>ではない)。限界: 平面の射影変換だけ(視差・遮蔽・鏡面反射は入らない)。照明はこの画像全体に一様(局所の影は入らない)。</p>
 <p>Args:</p>
-<p>image: 2-D の濃淡画像。uint8 は /255、bool は 0/1、float は値を保つ。</p>
-<p>それ以外の整数型は尺度が曖昧なので拒否する。模様の乏しい画像では行がほとんど</p>
-<p>0 になる(それも結果)。</p>
+<p>image: 2-D の濃淡画像 [0, 1]。模様の乏しい画像では行がほとんど 0 になる(それも結果)。</p>
 <p>detector: <code style="color:#22d3bf">&quot;sift&quot;</code> / <code style="color:#22d3bf">&quot;orb&quot;</code>。</p>
 <p>conditions: <code style="color:#22d3bf">None</code> なら <code style="color:#22d3bf">DEFAULT_CONDITIONS</code>。条件名の並び(既定の名前から選ぶ)か、</p>
 <p><code style="color:#22d3bf">(名前, {rotate_deg, scale, perspective, gain, gamma, blur_sigma, noise_sigma})</code> の並び。</p>
@@ -28,8 +26,7 @@
 <p><code style="color:#22d3bf">detector</code> / <code style="color:#22d3bf">tol_px</code> / <code style="color:#22d3bf">image_shape</code> / <code style="color:#22d3bf">n_conditions</code> /</p>
 <p><code style="color:#22d3bf">worst</code>(<code style="color:#22d3bf">corner_error_px</code> が最大か失敗した条件の名前)。</p>
 <p>Raises:</p>
-<p>ValueError: 画像が不正 / uint8 以外の整数型 / 検出器の名前が違う /</p>
-<p>条件の名前・鍵・値が不正。</p>
+<p>ValueError: 画像が不正 / 検出器の名前が違う / 条件の名前・鍵・値が不正。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidematchreg:matching_registration">matching_registration ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

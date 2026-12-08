@@ -11,8 +11,7 @@
 <p>実測(256×256 の <code style="color:#22d3bf">synthetic_scene</code>、<code style="color:#22d3bf">tests/test_featmatch.py</code> が固定): 90 度回転の対でホモグラフィの 4 隅誤差 &lt; 0.5 px、0.5 倍の縮小で &lt; 1.5 px、OpenCV の SIFT(5.0)と同じ対で 4 隅誤差が同じ桁。</p>
 <p>限界: SIFT 記述子の組み立てはキーポイントごとの Python 処理(2000 点で数秒)。ORB の向きと BRIEF は段単位でまとめるが、アフィン不変ではない(強い遠近では壊れる。<code style="color:#22d3bf">features_accuracy_table</code> で条件ごとに測れる)。</p>
 <p>Args:</p>
-<p>image: 2-D の濃淡画像。uint8 は /255、bool は 0/1、float は値を保つ。</p>
-<p>それ以外の整数型は尺度が曖昧なので拒否する。</p>
+<p>image: 2-D の濃淡画像(値の尺度は [0, 1] を想定。コントラストのしきい値がこの尺度)。</p>
 <p>n_octaves: オクターブ数。<code style="color:#22d3bf">None</code> なら <code style="color:#22d3bf">log2(min(H, W)) - 3</code>(最低 1)。</p>
 <p>n_scales: 1 オクターブあたりの尺度の数(Lowe の s、既定 3)。</p>
 <p>sigma: 土台の σ(既定 1.6)。原画像は σ=0.5 のぼけを持つと仮定する。</p>
@@ -25,8 +24,7 @@
 <p><code style="color:#22d3bf">angle</code> (N,) [度] / <code style="color:#22d3bf">response</code> (N,) / <code style="color:#22d3bf">octave</code> (N,) / <code style="color:#22d3bf">descriptors</code> (N,128) float32 /</p>
 <p><code style="color:#22d3bf">descriptor_kind=&quot;float&quot;</code> / <code style="color:#22d3bf">image_shape</code>。</p>
 <p>Raises:</p>
-<p>ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / uint8 以外の整数型 /</p>
-<p>引数が値域外。</p>
+<p>ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidematchreg:matching_registration">matching_registration 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
