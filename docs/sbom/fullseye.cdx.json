@@ -125,6 +125,32 @@
     },
     {
       "type": "library",
+      "bom-ref": "dependency:fullseye-native:e10a3f84b2057771",
+      "name": "fullseye-native",
+      "purl": "pkg:pypi/fullseye-native",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "fullseye:extra",
+          "value": "native"
+        },
+        {
+          "name": "fullseye:requirement",
+          "value": "fullseye-native==1.2.9"
+        },
+        {
+          "name": "fullseye:specifier",
+          "value": "==1.2.9"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "dependency:hypothesis:5b77612fee0e948c",
       "name": "hypothesis",
       "purl": "pkg:pypi/hypothesis",
@@ -1336,6 +1362,10 @@
     },
     {
       "ref": "dependency:cupy-cuda12x:484a81c63f6822ce",
+      "dependsOn": []
+    },
+    {
+      "ref": "dependency:fullseye-native:e10a3f84b2057771",
       "dependsOn": []
     },
     {

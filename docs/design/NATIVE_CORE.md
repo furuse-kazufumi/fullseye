@@ -4,11 +4,11 @@
 
 ## 状態
 
-この文書は SPD6b の実装結果を反映している。`cargo 1.97.1`、`rustc 1.97.1`、
+この文書は SPD6e の実装結果を反映している。`cargo 1.97.1`、`rustc 1.97.1`、
 専用 venv の `maturin 1.16.0` で Windows CPython 3.11 wheel を作り、同じ venv
 だけに `--no-deps` で導入した。SIFT/ORB、照合、Python の optional 経路、FM1
 条件の一致門、256²/1024² の速度測定まで実施済みである。wheel の実測サイズは
-321,679 bytes。公開や共用 venv の変更はしていない。
+391,365 bytes。公開や共用 venv の変更はしていない。
 
 12/05 の Rust の土台は `nk/rust` の `f3a2af327f` にある
 `rust/fullseye_native` とする。既存の `rust/fullseye_core` の C ABI や
@@ -40,14 +40,17 @@ Python 版と合わせる。
 ネイティブ拡張の読み込みは lazy にする。拡張が無い、読み込みに失敗する、または
 版が本体と一致しない場合は、既存の numpy/scipy Python 経路を使う。ただし黙って
 隠さず、`native_route_status()` と `native_routes()` に理由を残す。現在の実装では
-SIFT/ORB は一致門が不合格なので、`auto` の既定経路は Python である。照合は同じ
+SIFT/ORB は共通の一致・速度門を通った場合に `auto` で native を選ぶ。照合は同じ
 descriptor を使った index/距離/ratio 門が通ったため、native を既定にしている。
+拡張の package version または contract version が一致しない場合は、どの operator
+でも `version_mismatch` を ledger に残して Python に戻す。
 
 | 状態 | `route` | 動作 |
 |---|---|---|
 | 拡張なし | `python` | 既存実装を実行し、optional backend 不在を記録 |
 | 拡張あり・SIFT/ORB gate 済み | `native` | Rust の SIFT/ORB を実行 |
-| 拡張あり・SIFT/ORB 未認証 | `python` | 理由を記録し、`*_fast` だけで native を実行 |
+| 拡張あり・SIFT/ORB gate 未認証 | `python` | 理由を記録し、`*_fast` だけで native を実行 |
+| 拡張あり・version mismatch | `python` | `version_mismatch` を記録し、明示 native は例外 |
 | 拡張あり・照合 gate 済み | `native` | Rust の L2/Hamming を実行 |
 | 明示的な native 要求の失敗 | `error` | fail-closed で例外を返す |
 
@@ -73,21 +76,24 @@ descriptor最大差がそれぞれ0.41179962と255だったため、これらは
 一方、同一 descriptor を入力した照合は全40行で index 組が一致し、L2距離差の最大
 3.9424767e-08、ratio差の最大2.1342371e-06だった。
 
-実装済みの `features_sift_fast` / `features_orb_fast` は差を宣言した明示的な高速
-操作であり、既定の SIFT/ORB には入れていない。`FULLSEYE_FEATURES_BACKEND=auto|python|native`
-で経路を選べ、未承認の SIFT/ORB を `native` に指定した場合は例外にする。
+実装済みの `features_sift_fast` / `features_orb_fast` は明示的な native 操作である。
+SIFT/ORB は一致・速度 gate を通った場合に `auto` の native 経路に入る。
+`FULLSEYE_FEATURES_BACKEND=auto|python|native` で経路を選べ、未承認または version
+mismatch の SIFT/ORB を `native` に指定した場合は理由付き例外にする。
 
 ## 配布案
 
-公開時の基本形は本体と別の `fullseye-native` package を作り、
-`fullseye[native]` から要求する形とする。今回の brief は PyPI 公開をしないため、
-この checkout では package index への依存を追加しない。開発時は crate の
-`pyproject.toml` を使って wheel を作り、同じ checkout の Python で検査する。
+公開時の基本形は本体と別の `fullseye-native` package を作り、root の
+`fullseye[native]` extra から `fullseye-native==1.2.9` を要求する形とする。
+開発時は crate の `pyproject.toml` を使って wheel を作り、同じ checkout の
+Python で検査する。wheel の import は package version と contract version の両方を
+照合する。
 
 wheel の対象は OS と architecture の組み合わせごとに用意する。少なくとも Windows
 と Linux、macOS の各 supported architecture を job と成果物名に明示し、CPython の
-minor version ごとに別の実装を作らない abi3 の採否を PyO3 の対応範囲と合わせて固定する。
-abi3 を採用できない platform は job を分け、無理に一つの wheel 名へまとめない。
+PyO3 の `abi3-py311` を使い、CPython minor version ごとの別実装を作らない。
+Windows、Linux、macOS の supported architecture は manual wheel workflow で build
+と clean-venv import を検査する。
 
 本体と native package の version は同じ release 識別子を持たせる。起動時に native
 側の contract version を読み、本体との不一致を `version_mismatch` として記録する。
@@ -106,8 +112,8 @@ native job は少なくとも次を行う。
 - 対象 OS × architecture の wheel build と、wheel を新しい venv に入れた import gate
 - native が無い venv で Python fallback と route ledger を検査
 
-wheel build の job は、wheel を作れない環境を成功扱いにしない。今回の Windows
-job は wheel build、専用 venv への `--no-deps` install、import gate まで完了した。
+wheel build の job は、wheel を作れない環境を成功扱いにしない。license/SBOM の
+入力は `cargo metadata` から job ごとに生成し、成果物と一緒に保存する。
 
 ## 一致と決定性の gate
 
@@ -137,8 +143,8 @@ contrast、境界に近い点、descriptor の bit flip を含める。1 thread 
 実測は OMP/MKL/NUMBA/OPENBLAS を1に固定し、同じプロセスで Python と native を
 交互に7回測った。SIFTの native/Python 中央値比は256²で0.2473、1024²で0.1619、
 ORBはそれぞれ0.8276、0.1375だった。OpenCVの同じ uint8 入力も比較したが、点数と
-descriptorが違うため速度の勝敗だけを主張しない。raw JSONL は
-`C:/dev/data/fullseye_improve/spd6b_features.jsonl` にある。
+descriptorが違うため速度の勝敗だけを主張しない。raw JSONL は benchmark の
+`--output` で指定した場所に保存する。
 
 ## 次に移す核
 

@@ -25,8 +25,6 @@ import fullseye_native as native
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CSV_DIR = Path(r"C:/dev/data/fullseye_improve/native_bakeoff/rust/round2")
-CSV_PATH = CSV_DIR / "nkrust_bakeoff_round2.csv"
 
 
 def scene(height: int, width: int) -> np.ndarray:
@@ -240,30 +238,28 @@ def run_child(mode: str, repeat: int) -> list[dict[str, object]]:
     return rows
 
 
-def write_csv(rows: list[dict[str, object]]) -> None:
-    CSV_DIR.mkdir(parents=True, exist_ok=True)
+def write_csv(rows: list[dict[str, object]], csv_path: Path) -> None:
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
     keys = sorted({key for row in rows for key in row})
-    with CSV_PATH.open("w", newline="", encoding="utf-8") as handle:
+    with csv_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=keys)
         writer.writeheader()
         writer.writerows(rows)
-    print(f"wrote {CSV_PATH}")
+    print(f"wrote {csv_path}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--child", choices=("single", "default"))
     parser.add_argument("--repeat", type=int, default=3)
+    parser.add_argument("--output", type=Path, required=True,
+                        help="CSV output path; no machine-specific default is used")
     args = parser.parse_args()
     if args.child:
         rows = run_child(args.child, args.repeat)
         # A child writes a temporary CSV; the parent combines both measured runs.
-        temp = CSV_DIR / f"nkrust_bakeoff_{args.child}.csv"
-        CSV_DIR.mkdir(parents=True, exist_ok=True)
-        keys = sorted({key for row in rows for key in row})
-        with temp.open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.DictWriter(handle, fieldnames=keys)
-            writer.writeheader(); writer.writerows(rows)
+        temp = args.output
+        write_csv(rows, temp)
         return 0
     all_rows: list[dict[str, object]] = []
     for mode in ("single", "default"):
@@ -276,14 +272,15 @@ def main() -> int:
         else:
             env.pop("RAYON_NUM_THREADS", None)
         command = [sys.executable, str(Path(__file__).resolve()), "--child", mode,
-                   "--repeat", str(args.repeat)]
+                   "--repeat", str(args.repeat), "--output",
+                   str(args.output.with_name("%s.%s.csv" % (args.output.stem, mode)))]
         completed = subprocess.run(command, cwd=ROOT, env=env, check=False)
         if completed.returncode:
             return completed.returncode
-        child_path = CSV_DIR / f"nkrust_bakeoff_{mode}.csv"
+        child_path = args.output.with_name("%s.%s.csv" % (args.output.stem, mode))
         with child_path.open(newline="", encoding="utf-8") as handle:
             all_rows.extend(csv.DictReader(handle))
-    write_csv(all_rows)
+    write_csv(all_rows, args.output)
     return 0
 
 

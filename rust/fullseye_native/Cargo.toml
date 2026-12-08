@@ -1,6 +1,6 @@
 [package]
 name = "fullseye_native"
-version = "0.1.0"
+version = "1.2.9"
 edition = "2021"
 description = "Typed image kernels for the Fullseye native-kernel bake-off"
 license = "Apache-2.0"
@@ -11,7 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 numpy = "0.30"
-pyo3 = { version = "0.30", features = ["extension-module"] }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py311"] }
 rayon = "1.11"
 wide = "0.7"
 

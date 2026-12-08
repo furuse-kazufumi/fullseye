@@ -9,6 +9,7 @@ SPD6c report without inventing quantities.
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import os
@@ -122,5 +123,8 @@ def main(output):
 
 
 if __name__ == "__main__":
-    target = Path(os.environ.get("SPD6C_STAGE_REPORT", r"C:\dev\data\fullseye_improve\spd6c_stage_parity.jsonl"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, required=True,
+                        help="JSONL output path; no machine-specific default is used")
+    target = parser.parse_args().output
     main(target)

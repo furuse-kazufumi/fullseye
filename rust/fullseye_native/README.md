@@ -7,9 +7,8 @@ comparison implementation, while this crate is a typed PyO3/numpy extension.
 ## Build / ビルド
 
 ```powershell
-$env:VIRTUAL_ENV = 'C:\dev\venvs\nk_rust'
-$env:PATH = "$env:VIRTUAL_ENV\Scripts;$env:PATH"
-maturin develop --release --manifest-path rust/fullseye_native/Cargo.toml
+python -m pip install maturin
+python -m maturin build --release --manifest-path rust/fullseye_native/Cargo.toml --out dist
 ```
 
 The stable `wide` crate supplies the f32x8 Gaussian lanes. Rayon splits
@@ -50,13 +49,14 @@ allows the strict `auto` route to use the native implementation.
 The matching entry points do pass the signed index/distance/ratio gate and are
 used by the default Python `features_match` route when the wheel is installed.
 
-The ground-truth example and pytest tests live beside the crate. The single
-reproducible bake-off command is:
+The ground-truth example and pytest tests live beside the crate. Every benchmark
+requires an explicit output path so results stay outside the checkout when desired:
 
 ```powershell
 $env:PYTHONPATH = (Get-Location).Path
-py -3.11 rust/fullseye_native/bench_bakeoff.py --repeat 3
+py -3.11 rust/fullseye_native/bench_bakeoff.py --repeat 3 --output .\native-bakeoff.csv
 ```
 
-It writes raw CSV outside the clone under
-`C:\dev\data\fullseye_improve\native_bakeoff\rust\round2\`.
+The output path is caller-controlled and is not embedded in the public source.
+The CI workflow also emits a dependency license report generated from
+`cargo metadata`.

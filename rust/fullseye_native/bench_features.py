@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -158,6 +159,9 @@ def main(output):
 
 
 if __name__ == "__main__":
-    target = Path(os.environ.get("SPD6B_FEATURE_REPORT", r"C:\dev\data\fullseye_improve\spd6b_features.jsonl"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, required=True,
+                        help="JSONL output path; no machine-specific default is used")
+    target = parser.parse_args().output
     target.parent.mkdir(parents=True, exist_ok=True)
     main(target)
