@@ -1865,15 +1865,28 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                    "output": normalize_sort(e.get("output"))}
                    for e in _graph()["edges"]]
 
-    def graph_edge_for_variant(name, input_sort):
+    def graph_edge_for_variant(name, input_sort, input_sorts=None):
         all_candidates = [e for e in graph_edges if e["op"] == name]
-        candidates = [e for e in all_candidates if
-                      (input_sort is None or normalize_sort(input_sort) in e["inputs"])]
+
+        def sort_matches(expected, actual):
+            return expected in ("unknown", "any") or expected == actual
+
+        def edge_matches(edge):
+            if input_sorts is not None:
+                return (len(input_sorts) == len(edge["inputs"])
+                        and all(sort_matches(expected, actual)
+                                for expected, actual in zip(edge["inputs"], input_sorts)))
+            if input_sort is None:
+                return True
+            actual = normalize_sort(input_sort)
+            return any(sort_matches(expected, actual) for expected in edge["inputs"])
+
+        candidates = [e for e in all_candidates if edge_matches(e)]
         entry = getattr(cat, "entries", {}).get(name)
         declared = entry.variants if entry is not None else []
         # A name-only stage may select a graph edge only when its catalog name
-        # is unambiguous.  Otherwise fail closed with the typed declarations.
-        if input_sort is None and len(declared) > 1:
+        # is unambiguous. Explicit typed references can select the matching edge.
+        if input_sort is None and input_sorts is None and len(declared) > 1:
             return None
         # Preserve the established sort_mismatch diagnostic for an
         # unambiguous name; overloaded names must never borrow another edge.
@@ -1926,10 +1939,15 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
     stage_sorts = {}
     for i, spec in ordered:
         name = spec.get("op")
-        edge = graph_edge_for_variant(name, cur)
         refs = spec.get("inputs")
         if refs is not None:
             refs = [_normalize_pipeline_ref(ref) for ref in refs]
+        input_sorts = None
+        if refs is not None:
+            resolved_sorts = [binding_sorts.get(ref, stage_sorts.get(ref)) for ref in refs]
+            if all(sort is not None for sort in resolved_sorts):
+                input_sorts = [normalize_sort(sort) for sort in resolved_sorts]
+        edge = graph_edge_for_variant(name, cur, input_sorts)
         isolated = _is_isolated(edge)
         literal_names = []
         expected_inputs = list(edge["inputs"]) if edge else []
