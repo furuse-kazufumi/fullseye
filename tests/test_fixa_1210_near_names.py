@@ -7,6 +7,7 @@ import api
 import fullseye
 import imgevolve
 import opassist
+import ops
 import studio
 import studio_search
 from fullseye.mcp.catalog import Catalog
@@ -123,6 +124,24 @@ def test_all_name_entry_points_use_the_shared_candidate_gate(capsys):
     rc = imgevolve.cmd_has(argparse.Namespace(op=typo))
     output = capsys.readouterr().out
     assert rc == 1 and "did you mean: gaussian" in output
+
+
+def test_every_registered_exact_name_is_first_and_only_it_is_exact():
+    """All exact op names win / 全登録 op 名の完全一致が必ず先頭になる。"""
+    failures = []
+    for op in ops.REGISTRY:
+        hits = fullseye.op_find(op.name, limit=3)
+        if (not hits or hits[0]["op"] != op.name or hits[0]["match"] != "exact" or
+                any(row["match"] == "exact" and row["op"] != op.name for row in hits)):
+            failures.append((op.name, [(row["op"], row["match"], row["score"])
+                                       for row in hits]))
+    assert failures == []
+
+
+def test_typo_candidate_stays_first_but_is_not_marked_exact():
+    """Typo ranking stays stable / 綴り違いの順位を保ち、完全一致とは表示しない。"""
+    hit = fullseye.op_find("gausian", limit=1)[0]
+    assert (hit["op"], hit["match"]) == ("gaussian", "name")
 
 
 def test_unknown_names_only_get_the_search_guidance():
