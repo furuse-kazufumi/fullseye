@@ -11718,11 +11718,8 @@ def build_window(model=None, start_mode="pipeline"):
         win._batch_generation = gen
         batch_label = getattr(win, "_batch_summary_label", None)
         if batch_label is not None:
-            source_summary = "Batch: %d image(s), output folder %s, same-name policy: %s"
-            values = (len(plan.files), plan.out_dir.name + "/", studio_batch._POLICY_LABELS[plan.policy])
             language = _UI_LANG.get("code", win._lang)
-            text = STRINGS_I18N.get(source_summary, {}).get(language, source_summary)
-            batch_label.setText(text % values)
+            batch_label.setText(plan.summary(language))
         _set_batch_execute_enabled(False)
         run_status.setText(tr("Batch 0/%d") % len(plan.files))
         run_progress.setRange(0, len(plan.files)); run_progress.setValue(0); run_progress.show()
@@ -13639,10 +13636,8 @@ def build_window(model=None, start_mode="pipeline"):
                     % (n_img, tr("summary.csv") if has_summary else tr("no summary.csv")),
                     tr("Overwrite and run")):
                 return
-            source_summary = "Batch: %d image(s), output folder %s, same-name policy: %s"
-            values = (len(plan.files), plan.out_dir.name + "/", studio_batch._POLICY_LABELS[plan.policy])
             language = _UI_LANG.get("code", win._lang)
-            summary.setText(STRINGS_I18N.get(source_summary, {}).get(language, source_summary) % values)
+            summary.setText(plan.summary(language))
             execute.setEnabled(False)
             start_batch_async(plan)
 

@@ -12,6 +12,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `featmatch` の SIFT/ORB は整数画像を dtype の最大値で割ってから処理するようにしました。256×256 の固定合成画像では、SIFT の点数が float 139 / uint8 328 / uint16 305 (修正前) から float 139 / uint8 141 / uint16 139 (修正後) になり、整数画像のしきい値が 0〜255 のまま適用される問題を直しました。bool は 0/1 にし、float の値は変えません。
 - HDevelop 風と、直線の代入だけで静的に確定できる Python 風の Program は、sort の不一致を実行前に断るようにしました。`otsu → sobel_amp` の再現では、修正前は HDevelop/Python とも 2 段を走らせてから失敗していましたが、修正後は 0 段で行番号つきの誤りを返します。動的な Python の並びは従来どおり実行時に扱います。
 - HDevelop 風の定数でない `if` は、1.2.5 互換の then 側実行を保ったまま、該当行に警告を 1 件出すようにしました。修正前は警告 0 件、修正後は 1 件です。定数条件は引き続き警告 0 件です。
+- `BatchPlan.summary()` に UI 言語を渡せるようにし、Studio の日本語 UI では `対象 1 画像、出力先 results/、同名: 上書きしない` のように表示するようにしました。修正前の `summary()` は日本語 UI でも英語、修正後は日本語で、英語 UI の文は従来どおりです。
 
 ## 1.2.9 — 2026-12-07
 
