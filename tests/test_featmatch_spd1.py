@@ -7,8 +7,10 @@ import numpy as np
 import featmatch as fm
 
 
-def _digest(value):
+def _digest(value, *, normalize_integer=False):
     a = np.asarray(value)
+    if normalize_integer:
+        a = a.astype(np.int64, copy=False)
     h = hashlib.sha256()
     h.update(str(a.dtype).encode())
     h.update(repr(a.shape).encode())
@@ -42,7 +44,14 @@ def test_spd1_feature_outputs_match_frozen_pre_change_values():
         value = getattr(fm, "features_" + detector)(image)
         assert len(value["xy"]) == n_expected
         for name, expected in fields.items():
-            assert _digest(value[name]) == expected, (detector, name)
+            assert _digest(value[name], normalize_integer=name == "octave") == expected, (detector, name)
+
+
+def test_spd1_digest_normalizes_platform_integer_width():
+    values = np.array([-3, 0, 4, 1024], dtype=np.int64)
+    assert _digest(values, normalize_integer=True) == _digest(
+        values.astype(np.int32), normalize_integer=True
+    )
 
 
 def test_spd1_empty_result_is_checked_with_a_nonempty_lower_bound():
