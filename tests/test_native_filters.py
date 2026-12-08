@@ -90,6 +90,17 @@ def test_auto_does_not_select_routes_that_failed_the_speed_gate(image, monkeypat
     assert "slower than Python" in row["reason"]
 
 
+def test_auto_keeps_gdilate_python_until_shape_gate_exists(image, monkeypatch):
+    """The shape-sensitive gdilate result is never promoted by a scalar gate."""
+    native_filters.clear_native_routes()
+    monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
+    fullseye.apply(image, "gdilate", 0.5, 0.5)
+    row = native_filters.native_routes()[-1]
+    assert row["op"] == "gdilate"
+    assert row["route"] == "python"
+    assert "slower than Python" in row["reason"]
+
+
 def test_auto_selects_only_a_measured_winner(image, monkeypatch):
     """A kernel that passed both size gates is selected by auto mode."""
     pytest.importorskip("fullseye_native")
@@ -99,3 +110,14 @@ def test_auto_selects_only_a_measured_winner(image, monkeypatch):
     row = native_filters.native_routes()[-1]
     assert row["op"] == "median"
     assert row["route"] == "native"
+
+
+def test_native_numeric_boundaries_fail_closed(image):
+    """Narrowing and sigma-derived allocation limits never produce NaN or panic."""
+    native = pytest.importorskip("fullseye_native")
+    with pytest.raises(ValueError, match="f32 minimum"):
+        native.gaussian_f32(image.astype(np.float32), 1e-100)
+    with pytest.raises(ValueError, match="safety limit"):
+        native.filters_f64(image, "gauss_filter", 3, "reflect", "square", 1e308, 1.0, 1.0)
+    with pytest.raises(ValueError, match="f32 minimum"):
+        native.bilateral_f32(image.astype(np.float32), 3, 1e-100, 1.0)

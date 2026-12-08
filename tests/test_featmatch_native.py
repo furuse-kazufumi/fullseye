@@ -81,3 +81,64 @@ def test_native_hamming_signed_bit_count_and_empty_shape():
 def test_native_explicit_route_fails_closed_on_bad_image():
     with pytest.raises(ValueError, match="constant"):
         fm.features_sift_fast(np.zeros((32, 32), dtype=np.float64))
+
+
+def test_native_orb_pattern_and_matcher_boundaries_fail_closed():
+    """ORB coordinates and matcher descriptors reject the review reproducers."""
+    import fullseye_native as native
+
+    image = fm.synthetic_scene((128, 128), seed=3)
+    bad_pattern = np.full((256, 4), 100.0, dtype=np.float64)
+    with pytest.raises(ValueError, match="pattern coordinates"):
+        native.features_orb_raw(image, bad_pattern, 80, 8, 1.2, 0.08, 0.04)
+    nan_desc = {"kind": "features", "xy": np.zeros((1, 2)),
+                "descriptors": np.array([[np.nan]], dtype=np.float64),
+                "descriptor_kind": "float", "image_shape": (32, 32)}
+    with pytest.raises(ValueError, match="finite"):
+        fm.features_match_fast(nan_desc, nan_desc)
+
+
+def test_native_float64_matcher_preserves_signed_ratio_case():
+    """The native L2 path keeps float64 distinctions used by the public table."""
+    f1 = {"kind": "features", "xy": np.zeros((1, 2)),
+          "descriptors": np.array([[0.0]], dtype=np.float64),
+          "descriptor_kind": "float", "image_shape": (32, 32)}
+    f2 = {"kind": "features", "xy": np.zeros((2, 2)),
+          "descriptors": np.array([[1.00000001], [1.0]], dtype=np.float64),
+          "descriptor_kind": "float", "image_shape": (32, 32)}
+    got = fm.features_match_fast(f1, f2, ratio=1.0, mutual=False)
+    np.testing.assert_array_equal(got["idx"], np.array([[0, 1]]))
+    np.testing.assert_array_equal(got["distance"], np.array([1.0]))
+
+
+def test_native_version_contract_is_exposed_and_matches():
+    """The extension exposes the release and native contract identifiers."""
+    native = pytest.importorskip("fullseye_native")
+    assert native.__version__ == "1.2.9"
+    assert native.CONTRACT_VERSION == "1"
+
+
+def test_native_feature_compute_releases_gil():
+    """A Python worker makes progress while Rust owns copied feature buffers."""
+    import threading
+
+    native = pytest.importorskip("fullseye_native")
+    image = fm.synthetic_scene((256, 256), seed=8)
+    started = threading.Event()
+    stop = threading.Event()
+    counter = [0]
+
+    def worker():
+        started.set()
+        while not stop.is_set():
+            counter[0] += 1
+
+    thread = threading.Thread(target=worker)
+    thread.start()
+    assert started.wait(2.0)
+    try:
+        native.features_sift_raw(image, None, 3, 1.6, 0.04, 10.0, 200, True)
+    finally:
+        stop.set()
+        thread.join(timeout=2.0)
+    assert counter[0] > 100

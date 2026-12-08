@@ -146,6 +146,15 @@ fn round_even(v: f64) -> isize {
     rounded as isize
 }
 
+fn offset_index(center: usize, offset: isize, len: usize) -> Option<usize> {
+    let index = if offset >= 0 {
+        center.checked_add(offset as usize)?
+    } else {
+        center.checked_sub(offset.unsigned_abs())?
+    };
+    (index < len).then_some(index)
+}
+
 pub(crate) fn orientation(
     g: &[f64],
     h: usize,
@@ -695,7 +704,7 @@ pub(crate) fn orb(
         let selected: Vec<_> = scored.into_iter().take(alloc[lev]).collect();
         let extracted: Vec<_> = selected
             .par_iter()
-            .map(|(score, y, x)| {
+            .filter_map(|(score, y, x)| {
                 let mut m01 = 0.0;
                 let mut m10 = 0.0;
                 for dy in -15..=15 {
@@ -717,13 +726,19 @@ pub(crate) fn orb(
                     let ay = round_even(s * p[0] + c * p[1]);
                     let bx = round_even(c * p[2] - s * p[3]);
                     let by = round_even(s * p[2] + c * p[3]);
-                    if smooth[(*y as isize + ay) as usize * lw + (*x as isize + ax) as usize]
-                        < smooth[(*y as isize + by) as usize * lw + (*x as isize + bx) as usize]
-                    {
+                    let (Some(ay), Some(ax), Some(by), Some(bx)) = (
+                        offset_index(*y, ay, lh),
+                        offset_index(*x, ax, lw),
+                        offset_index(*y, by, lh),
+                        offset_index(*x, bx, lw),
+                    ) else {
+                        return None;
+                    };
+                    if smooth[ay * lw + ax] < smooth[by * lw + bx] {
                         desc[bit / 8] |= 1 << (7 - bit % 8);
                     }
                 }
-                (*score, *y, *x, angle, desc)
+                Some((*score, *y, *x, angle, desc))
             })
             .collect();
         for (score, y, x, angle, desc) in extracted {
@@ -778,13 +793,49 @@ pub(crate) fn match_l2(
     max_distance: Option<f64>,
 ) -> PyResult<MatchResult> {
     validate_match(ratio, max_distance)?;
-    let mut d = vec![0.0f64; na * nb];
+    let cells = na.checked_mul(nb).ok_or_else(|| {
+        PyValueError::new_err("match_l2: descriptor distance matrix is too large")
+    })?;
+    let mut d = vec![0.0f64; cells];
     for i in 0..na {
         for j in 0..nb {
             let mut s = 0.0;
             for k in 0..dim {
                 let z = a[i * dim + k] as f64 - b[j * dim + k] as f64;
                 s += z * z;
+            }
+            d[i * nb + j] = s;
+        }
+    }
+    match_from_distances(&d, na, nb, ratio * ratio, mutual, max_distance, true)
+}
+
+pub(crate) fn match_l2_f64(
+    a: &[f64],
+    b: &[f64],
+    na: usize,
+    nb: usize,
+    dim: usize,
+    ratio: f64,
+    mutual: bool,
+    max_distance: Option<f64>,
+) -> PyResult<MatchResult> {
+    validate_match(ratio, max_distance)?;
+    let cells = na.checked_mul(nb).ok_or_else(|| {
+        PyValueError::new_err("match_l2_f64: descriptor distance matrix is too large")
+    })?;
+    let mut d = vec![0.0f64; cells];
+    for i in 0..na {
+        for j in 0..nb {
+            let mut s = 0.0;
+            for k in 0..dim {
+                let z = a[i * dim + k] - b[j * dim + k];
+                s += z * z;
+            }
+            if !s.is_finite() {
+                return Err(PyValueError::new_err(
+                    "match_l2_f64: distance overflowed to a non-finite value",
+                ));
             }
             d[i * nb + j] = s;
         }
@@ -803,7 +854,10 @@ pub(crate) fn match_hamming(
     max_distance: Option<f64>,
 ) -> PyResult<MatchResult> {
     validate_match(ratio, max_distance)?;
-    let mut d = vec![0.0f64; na * nb];
+    let cells = na.checked_mul(nb).ok_or_else(|| {
+        PyValueError::new_err("match_hamming: descriptor distance matrix is too large")
+    })?;
+    let mut d = vec![0.0f64; cells];
     for i in 0..na {
         for j in 0..nb {
             d[i * nb + j] = (0..dim)

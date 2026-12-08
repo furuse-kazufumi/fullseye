@@ -8,6 +8,8 @@ so an optional backend cannot become a silent fallback.
 from __future__ import annotations
 
 import os
+from importlib import metadata
+from pathlib import Path
 
 import numpy as np
 
@@ -27,12 +29,42 @@ _SUPPORTED = (
 
 # SPD6d re-applied the common speed gate with a fresh seven-round default-rayon
 # run at 256² and 1024².  Only these measured winners pass both ratios: median,
-# gdilate, and bilateral.  ``gclose`` remains out (the repeat was 0.9536 at
-# 1024²), and the other kernels fail at least one required size.  Explicit
-# ``native`` remains available for kernel development and diagnostics.
-_AUTO_NATIVE_OPS: frozenset[str] = frozenset(
-    {"median", "gdilate", "bilateral"}
-)
+# ``gdilate`` is deliberately out because its measured winner reverses by
+# shape.  ``gclose`` remains out (the repeat was 0.9536 at 1024²), and the
+# other kernels fail at least one required size.  Explicit ``native`` remains
+# available for kernel development and diagnostics.
+_AUTO_NATIVE_OPS: frozenset[str] = frozenset({"median", "bilateral"})
+
+_CONTRACT_VERSION = "1"
+
+
+def _package_version() -> str | None:
+    """Resolve the checkout/distribution version without importing the package."""
+    try:
+        return metadata.version("fullseye")
+    except metadata.PackageNotFoundError:
+        try:
+            import tomllib
+
+            with (Path(__file__).with_name("pyproject.toml")).open("rb") as stream:
+                return str(tomllib.load(stream)["project"]["version"])
+        except (OSError, KeyError, TypeError, tomllib.TOMLDecodeError):
+            return None
+
+
+def _native_compatibility() -> tuple[bool, str]:
+    """Check the native ABI contract and release version before routing."""
+    if _native is None:
+        return False, "native unavailable: %s" % _NATIVE_IMPORT_ERROR
+    expected = _package_version()
+    actual = getattr(_native, "__version__", None)
+    contract = getattr(_native, "CONTRACT_VERSION", None)
+    if expected is None or actual != expected or contract != _CONTRACT_VERSION:
+        return False, (
+            "version_mismatch: native package=%r contract=%r, fullseye=%r contract=%r"
+            % (actual, contract, expected, _CONTRACT_VERSION)
+        )
+    return True, "native package and contract versions match"
 
 
 def _record(op: str, route: str, reason: str) -> None:
@@ -43,8 +75,12 @@ def _record(op: str, route: str, reason: str) -> None:
 def native_route_status() -> dict[str, object]:
     """Return backend availability and the exact-contract gate state / 可用性と契約ゲートを返す。"""
     return {
-        "available": _native is not None,
+        "available": _native_compatibility()[0],
         "import_error": _NATIVE_IMPORT_ERROR,
+        "version": _package_version(),
+        "native_version": getattr(_native, "__version__", None),
+        "contract_version": getattr(_native, "CONTRACT_VERSION", None),
+        "compatibility": _native_compatibility()[1],
         "operators": list(_SUPPORTED),
         "default": "Python unless the operator passes the measured speed gate",
         "auto_native_operators": sorted(_AUTO_NATIVE_OPS),
@@ -100,12 +136,12 @@ def try_apply(op: str, image, a: float, b: float):
             "auto keeps Python until the speed gate is remeasured",
         )
         return False, None
-    if _native is None:
-        reason = "native unavailable: %s" % _NATIVE_IMPORT_ERROR
+    compatible, compatibility_reason = _native_compatibility()
+    if not compatible:
+        reason = compatibility_reason
         _record(op, "python", reason)
         if mode == "native":
-            raise RuntimeError("native filter backend requested but fullseye_native is unavailable: %s"
-                               % _NATIVE_IMPORT_ERROR)
+            raise RuntimeError("native filter backend requested but %s" % reason)
         return False, None
 
     native_op = "tophat" if op == "gray_tophat" else op

@@ -78,16 +78,18 @@ fn feature_gaussian_f64<'py>(
         ));
     }
     let (height, width, values) = copy_f64_input(&input, "feature_gaussian_f64")?;
-    output_array(
-        py,
-        height,
-        width,
-        features::gaussian(&values, height, width, sigma, reflect),
-    )
+    let output = py.detach(|| features::gaussian(&values, height, width, sigma, reflect));
+    if output.iter().any(|value| !value.is_finite()) {
+        return Err(PyValueError::new_err(
+            "feature_gaussian_f64: kernel output contains NaN or infinity",
+        ));
+    }
+    output_array(py, height, width, output)
 }
 
 #[pyfunction]
-fn feature_orientation_f64(
+fn feature_orientation_f64<'py>(
+    py: Python<'py>,
     input: PyReadonlyArray2<'_, f64>,
     y: usize,
     x: usize,
@@ -99,11 +101,12 @@ fn feature_orientation_f64(
             "feature_orientation_f64: point out of bounds",
         ));
     }
-    Ok(features::orientation(&values, height, width, y, x, sigma))
+    Ok(py.detach(|| features::orientation(&values, height, width, y, x, sigma)))
 }
 
 #[pyfunction]
-fn feature_sift_descriptor_f64(
+fn feature_sift_descriptor_f64<'py>(
+    py: Python<'py>,
     input: PyReadonlyArray2<'_, f64>,
     y: usize,
     x: usize,
@@ -116,7 +119,9 @@ fn feature_sift_descriptor_f64(
             "feature_sift_descriptor_f64: point out of bounds",
         ));
     }
-    Ok(features::sift_descriptor(&values, height, width, y, x, angle, sigma).map(|v| v.to_vec()))
+    Ok(py.detach(|| {
+        features::sift_descriptor(&values, height, width, y, x, angle, sigma).map(|v| v.to_vec())
+    }))
 }
 
 fn output_array<'py, T>(
@@ -138,7 +143,63 @@ fn validate_sigma(sigma: f64, name: &str) -> PyResult<f32> {
             "{name}: sigma must be finite and > 0"
         )));
     }
-    Ok(sigma as f32)
+    let narrowed = sigma as f32;
+    if !narrowed.is_finite() || narrowed <= 0.0 {
+        return Err(PyValueError::new_err(format!(
+            "{name}: sigma is below the finite f32 minimum"
+        )));
+    }
+    Ok(narrowed)
+}
+
+fn validate_sigma_for_image(sigma: f64, height: usize, width: usize, name: &str) -> PyResult<f32> {
+    let narrowed = validate_sigma(sigma, name)?;
+    let max_dim = height.max(width);
+    let max_radius = max_dim.checked_mul(4).unwrap_or((isize::MAX as usize) / 2);
+    let radius = (4.0 * f64::from(narrowed) + 0.5).floor();
+    if !radius.is_finite() || radius > max_radius as f64 {
+        return Err(PyValueError::new_err(format!(
+            "{name}: sigma-derived radius exceeds the image safety limit"
+        )));
+    }
+    Ok(narrowed)
+}
+
+fn validate_f64_radius(sigma: f64, height: usize, width: usize, name: &str) -> PyResult<()> {
+    if !sigma.is_finite() || sigma <= 0.0 {
+        return Err(PyValueError::new_err(format!(
+            "{name}: sigma must be finite and > 0"
+        )));
+    }
+    let max_dim = height.max(width);
+    let max_radius = max_dim.checked_mul(4).unwrap_or((isize::MAX as usize) / 2);
+    let radius = (4.0 * sigma + 0.5).floor();
+    if !radius.is_finite() || radius > max_radius as f64 {
+        return Err(PyValueError::new_err(format!(
+            "{name}: sigma-derived radius exceeds the image safety limit"
+        )));
+    }
+    Ok(())
+}
+
+fn ensure_finite_f32(values: &[f32], name: &str) -> PyResult<()> {
+    if values.iter().any(|value| !value.is_finite()) {
+        return Err(PyValueError::new_err(format!(
+            "{name}: kernel output contains NaN or infinity"
+        )));
+    }
+    Ok(())
+}
+
+fn output_f32_array<'py>(
+    py: Python<'py>,
+    height: usize,
+    width: usize,
+    values: Vec<f32>,
+    name: &str,
+) -> PyResult<Bound<'py, PyArray2<f32>>> {
+    ensure_finite_f32(&values, name)?;
+    output_array(py, height, width, values)
 }
 
 fn validate_size(size: usize, name: &str) -> PyResult<usize> {
@@ -208,14 +269,9 @@ fn filters_f64<'py>(
             "filters_f64: window size must be an odd integer in 1..=255",
         ));
     }
-    let required_positive = [(sigma, "sigma"), (sigma_space, "sigma_space")];
-    for (value, name) in required_positive {
-        if !value.is_finite() || value <= 0.0 {
-            return Err(PyValueError::new_err(format!(
-                "filters_f64: {name} must be finite and > 0"
-            )));
-        }
-    }
+    let (height, width, values) = copy_input(&input, "filters_f64")?;
+    validate_f64_radius(sigma, height, width, "filters_f64: sigma")?;
+    validate_f64_radius(sigma_space, height, width, "filters_f64: sigma_space")?;
     if !sigma_color.is_finite()
         || (op == "bilateral" && sigma_color <= 0.0)
         || (op == "unsharp" && sigma_color < 0.0)
@@ -224,7 +280,6 @@ fn filters_f64<'py>(
             "filters_f64: sigma_color must be finite and valid for the selected operator",
         ));
     }
-    let (height, width, values) = copy_input(&input, "filters_f64")?;
     if values.iter().any(|value| !value.is_finite()) {
         return Err(PyValueError::new_err(
             "filters_f64: input contains NaN or infinity",
@@ -243,6 +298,11 @@ fn filters_f64<'py>(
         sigma_space,
     )
     .map_err(PyValueError::new_err)?;
+    if values.iter().any(|value| !value.is_finite()) {
+        return Err(PyValueError::new_err(
+            "filters_f64: kernel output contains NaN or infinity",
+        ));
+    }
     output_array(py, height, width, values)
 }
 
@@ -268,14 +328,10 @@ fn gaussian_u8<'py>(
     input: PyReadonlyArray2<'py, u8>,
     sigma: f64,
 ) -> PyResult<Bound<'py, PyArray2<u8>>> {
-    let sigma = validate_sigma(sigma, "gaussian_u8")?;
     let (height, width, values) = copy_input(&input, "gaussian_u8")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::gaussian_u8(&values, height, width, sigma),
-    )
+    let sigma = validate_sigma_for_image(sigma, height, width, "gaussian_u8")?;
+    let output = py.detach(|| kernels::gaussian_u8(&values, height, width, sigma));
+    output_array(py, height, width, output)
 }
 
 /// float32 Gaussian / float32 ガウシアン。Separable float32 taps and reflect border.
@@ -285,14 +341,10 @@ fn gaussian_f32<'py>(
     input: PyReadonlyArray2<'py, f32>,
     sigma: f64,
 ) -> PyResult<Bound<'py, PyArray2<f32>>> {
-    let sigma = validate_sigma(sigma, "gaussian_f32")?;
     let (height, width, values) = copy_f32_input(&input, "gaussian_f32")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::gaussian_f32(&values, height, width, sigma),
-    )
+    let sigma = validate_sigma_for_image(sigma, height, width, "gaussian_f32")?;
+    let output = py.detach(|| kernels::gaussian_f32(&values, height, width, sigma));
+    output_f32_array(py, height, width, output, "gaussian_f32")
 }
 
 /// uint8 median / uint8 メディアン。3x3 network, larger windows histogram.
@@ -304,12 +356,8 @@ fn median_u8<'py>(
 ) -> PyResult<Bound<'py, PyArray2<u8>>> {
     let size = validate_size(size, "median_u8")?;
     let (height, width, values) = copy_input(&input, "median_u8")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::median_u8(&values, height, width, size),
-    )
+    let output = py.detach(|| kernels::median_u8(&values, height, width, size));
+    output_array(py, height, width, output)
 }
 
 /// float32 median / float32 メディアン。The window is a positive odd integer.
@@ -321,12 +369,8 @@ fn median_f32<'py>(
 ) -> PyResult<Bound<'py, PyArray2<f32>>> {
     let size = validate_size(size, "median_f32")?;
     let (height, width, values) = copy_f32_input(&input, "median_f32")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::median_f32(&values, height, width, size),
-    )
+    let output = py.detach(|| kernels::median_f32(&values, height, width, size));
+    output_f32_array(py, height, width, output, "median_f32")
 }
 
 /// uint8 bilateral / uint8 バイラテラル。Uses spatial and 256-entry range LUTs.
@@ -340,12 +384,8 @@ fn bilateral_u8<'py>(
 ) -> PyResult<Bound<'py, PyArray2<u8>>> {
     let (d, color, space) = validate_bilateral(d, sigma_color, sigma_space, "bilateral_u8")?;
     let (height, width, values) = copy_input(&input, "bilateral_u8")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::bilateral_u8(&values, height, width, d, color, space),
-    )
+    let output = py.detach(|| kernels::bilateral_u8(&values, height, width, d, color, space));
+    output_array(py, height, width, output)
 }
 
 /// float32 bilateral / float32 バイラテラル。Uses a spatial LUT and continuous range term.
@@ -359,12 +399,8 @@ fn bilateral_f32<'py>(
 ) -> PyResult<Bound<'py, PyArray2<f32>>> {
     let (d, color, space) = validate_bilateral(d, sigma_color, sigma_space, "bilateral_f32")?;
     let (height, width, values) = copy_f32_input(&input, "bilateral_f32")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::bilateral_f32(&values, height, width, d, color, space),
-    )
+    let output = py.detach(|| kernels::bilateral_f32(&values, height, width, d, color, space));
+    output_f32_array(py, height, width, output, "bilateral_f32")
 }
 
 /// uint8 rectangular erosion / uint8 矩形収縮。van Herk/Gil-Werman, reflect border.
@@ -376,12 +412,8 @@ fn erode_u8<'py>(
 ) -> PyResult<Bound<'py, PyArray2<u8>>> {
     let size = validate_size(size, "erode_u8")?;
     let (height, width, values) = copy_input(&input, "erode_u8")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::erode_u8(&values, height, width, size),
-    )
+    let output = py.detach(|| kernels::erode_u8(&values, height, width, size));
+    output_array(py, height, width, output)
 }
 
 /// uint8 rectangular dilation / uint8 矩形膨張。van Herk/Gil-Werman, reflect border.
@@ -393,12 +425,8 @@ fn dilate_u8<'py>(
 ) -> PyResult<Bound<'py, PyArray2<u8>>> {
     let size = validate_size(size, "dilate_u8")?;
     let (height, width, values) = copy_input(&input, "dilate_u8")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::dilate_u8(&values, height, width, size),
-    )
+    let output = py.detach(|| kernels::dilate_u8(&values, height, width, size));
+    output_array(py, height, width, output)
 }
 
 /// float32 rectangular erosion / float32 矩形収縮。Finite input, odd window.
@@ -410,12 +438,8 @@ fn erode_f32<'py>(
 ) -> PyResult<Bound<'py, PyArray2<f32>>> {
     let size = validate_size(size, "erode_f32")?;
     let (height, width, values) = copy_f32_input(&input, "erode_f32")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::erode_f32(&values, height, width, size),
-    )
+    let output = py.detach(|| kernels::erode_f32(&values, height, width, size));
+    output_f32_array(py, height, width, output, "erode_f32")
 }
 
 /// float32 rectangular dilation / float32 矩形膨張。Finite input, odd window.
@@ -427,12 +451,8 @@ fn dilate_f32<'py>(
 ) -> PyResult<Bound<'py, PyArray2<f32>>> {
     let size = validate_size(size, "dilate_f32")?;
     let (height, width, values) = copy_f32_input(&input, "dilate_f32")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::dilate_f32(&values, height, width, size),
-    )
+    let output = py.detach(|| kernels::dilate_f32(&values, height, width, size));
+    output_f32_array(py, height, width, output, "dilate_f32")
 }
 
 /// Strict cubic affine warp / 厳密 3 次 affine warp。Finite 2x3 matrix, reflect border.
@@ -444,12 +464,8 @@ fn warp_affine_u8<'py>(
 ) -> PyResult<Bound<'py, PyArray2<u8>>> {
     let matrix = matrix_values(&matrix, "warp_affine_u8")?;
     let (height, width, values) = copy_input(&input, "warp_affine_u8")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::warp_affine_u8(&values, height, width, matrix),
-    )
+    let output = py.detach(|| kernels::warp_affine_u8(&values, height, width, matrix));
+    output_array(py, height, width, output)
 }
 
 /// Strict cubic affine warp / 厳密 3 次 affine warp for float32.
@@ -461,12 +477,8 @@ fn warp_affine_f32<'py>(
 ) -> PyResult<Bound<'py, PyArray2<f32>>> {
     let matrix = matrix_values(&matrix, "warp_affine_f32")?;
     let (height, width, values) = copy_f32_input(&input, "warp_affine_f32")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::warp_affine_f32(&values, height, width, matrix),
-    )
+    let output = py.detach(|| kernels::warp_affine_f32(&values, height, width, matrix));
+    output_f32_array(py, height, width, output, "warp_affine_f32")
 }
 
 /// Fast bilinear affine warp / 高速双線形 affine warp for uint8.
@@ -478,12 +490,8 @@ fn warp_affine_u8_fast<'py>(
 ) -> PyResult<Bound<'py, PyArray2<u8>>> {
     let matrix = matrix_values(&matrix, "warp_affine_u8_fast")?;
     let (height, width, values) = copy_input(&input, "warp_affine_u8_fast")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::warp_affine_u8_fast(&values, height, width, matrix),
-    )
+    let output = py.detach(|| kernels::warp_affine_u8_fast(&values, height, width, matrix));
+    output_array(py, height, width, output)
 }
 
 /// Fast bilinear affine warp / 高速双線形 affine warp for float32.
@@ -495,12 +503,8 @@ fn warp_affine_f32_fast<'py>(
 ) -> PyResult<Bound<'py, PyArray2<f32>>> {
     let matrix = matrix_values(&matrix, "warp_affine_f32_fast")?;
     let (height, width, values) = copy_f32_input(&input, "warp_affine_f32_fast")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::warp_affine_f32_fast(&values, height, width, matrix),
-    )
+    let output = py.detach(|| kernels::warp_affine_f32_fast(&values, height, width, matrix));
+    output_f32_array(py, height, width, output, "warp_affine_f32_fast")
 }
 
 /// Normalized Sobel magnitude / 正規化 Sobel 勾配強度 for uint8.
@@ -510,12 +514,8 @@ fn sobel_mag_u8<'py>(
     input: PyReadonlyArray2<'py, u8>,
 ) -> PyResult<Bound<'py, PyArray2<f32>>> {
     let (height, width, values) = copy_input(&input, "sobel_mag_u8")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::sobel_mag_u8(&values, height, width),
-    )
+    let output = py.detach(|| kernels::sobel_mag_u8(&values, height, width));
+    output_f32_array(py, height, width, output, "sobel_mag_u8")
 }
 
 /// Normalized Sobel magnitude / 正規化 Sobel 勾配強度 for float32.
@@ -525,12 +525,8 @@ fn sobel_mag_f32<'py>(
     input: PyReadonlyArray2<'py, f32>,
 ) -> PyResult<Bound<'py, PyArray2<f32>>> {
     let (height, width, values) = copy_f32_input(&input, "sobel_mag_f32")?;
-    output_array(
-        py,
-        height,
-        width,
-        kernels::sobel_mag_f32(&values, height, width),
-    )
+    let output = py.detach(|| kernels::sobel_mag_f32(&values, height, width));
+    output_f32_array(py, height, width, output, "sobel_mag_f32")
 }
 
 /// Native SIFT feature extraction / Rust-native SIFT 特徴抽出。
@@ -553,6 +549,7 @@ fn features_sift_raw<'py>(
     double_image: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let (height, width, values) = copy_f64_input(&input, "features_sift_raw")?;
+    validate_f64_radius(sigma, height, width, "features_sift: sigma")?;
     if n_scales == 0
         || !sigma.is_finite()
         || sigma <= 1.0
@@ -566,18 +563,21 @@ fn features_sift_raw<'py>(
             "features_sift: invalid positive parameter",
         ));
     }
-    let result = features::sift(
-        &values,
-        height,
-        width,
-        n_octaves,
-        n_scales,
-        sigma,
-        contrast_threshold,
-        edge_threshold,
-        max_features,
-        double_image,
-    );
+    let result = py.detach(|| {
+        features::sift(
+            &values,
+            height,
+            width,
+            n_octaves,
+            n_scales,
+            sigma,
+            contrast_threshold,
+            edge_threshold,
+            max_features,
+            double_image,
+        )
+    });
+    ensure_finite_f32(&result.descriptors, "features_sift")?;
     let out = PyDict::new(py);
     out.set_item("xy", array2_f64(py, result.xy, 2)?)?;
     out.set_item("scale", numpy::PyArray1::from_vec(py, result.scale))?;
@@ -608,6 +608,14 @@ fn features_orb_raw<'py>(
         ));
     }
     let pattern_values: Vec<f64> = pattern.as_array().iter().copied().collect();
+    if pattern_values
+        .iter()
+        .any(|value| !value.is_finite() || value.round().abs() > 13.0)
+    {
+        return Err(PyValueError::new_err(
+            "features_orb: pattern coordinates must be finite and round into [-13, 13]",
+        ));
+    }
     let pairs = features::parse_orb_pairs(&pattern_values)
         .ok_or_else(|| PyValueError::new_err("features_orb: invalid pattern"))?;
     if n_features == 0
@@ -621,17 +629,19 @@ fn features_orb_raw<'py>(
     {
         return Err(PyValueError::new_err("features_orb: invalid parameter"));
     }
-    let result = features::orb(
-        &values,
-        height,
-        width,
-        &pairs,
-        n_features,
-        n_levels,
-        scale_factor,
-        fast_threshold,
-        harris_k,
-    );
+    let result = py.detach(|| {
+        features::orb(
+            &values,
+            height,
+            width,
+            &pairs,
+            n_features,
+            n_levels,
+            scale_factor,
+            fast_threshold,
+            harris_k,
+        )
+    });
     let out = PyDict::new(py);
     out.set_item("xy", array2_f64(py, result.xy, 2)?)?;
     out.set_item("scale", numpy::PyArray1::from_vec(py, result.scale))?;
@@ -652,23 +662,52 @@ fn match_l2<'py>(
     mutual: bool,
     max_distance: Option<f64>,
 ) -> PyResult<Bound<'py, PyDict>> {
-    let av: Vec<f32> = a.as_array().iter().copied().collect();
-    let bv: Vec<f32> = b.as_array().iter().copied().collect();
     if a.ndim() != 2 || b.ndim() != 2 || a.shape()[1] != b.shape()[1] {
         return Err(PyValueError::new_err(
             "match_l2: descriptor dimensions differ",
         ));
     }
-    let result = features::match_l2(
-        &av,
-        &bv,
-        a.shape()[0],
-        b.shape()[0],
-        a.shape()[1],
-        ratio,
-        mutual,
-        max_distance,
-    )?;
+    let av: Vec<f32> = a.as_array().iter().copied().collect();
+    let bv: Vec<f32> = b.as_array().iter().copied().collect();
+    if av.iter().any(|value| !value.is_finite()) || bv.iter().any(|value| !value.is_finite()) {
+        return Err(PyValueError::new_err(
+            "match_l2: descriptors must contain only finite values",
+        ));
+    }
+    let na = a.shape()[0];
+    let nb = b.shape()[0];
+    let dim = a.shape()[1];
+    let result =
+        py.detach(|| features::match_l2(&av, &bv, na, nb, dim, ratio, mutual, max_distance))?;
+    match_result_dict(py, result, "l2")
+}
+
+#[pyfunction]
+fn match_l2_f64<'py>(
+    py: Python<'py>,
+    a: PyReadonlyArray2<'py, f64>,
+    b: PyReadonlyArray2<'py, f64>,
+    ratio: f64,
+    mutual: bool,
+    max_distance: Option<f64>,
+) -> PyResult<Bound<'py, PyDict>> {
+    if a.ndim() != 2 || b.ndim() != 2 || a.shape()[1] != b.shape()[1] {
+        return Err(PyValueError::new_err(
+            "match_l2_f64: descriptor dimensions differ",
+        ));
+    }
+    let av: Vec<f64> = a.as_array().iter().copied().collect();
+    let bv: Vec<f64> = b.as_array().iter().copied().collect();
+    if av.iter().any(|value| !value.is_finite()) || bv.iter().any(|value| !value.is_finite()) {
+        return Err(PyValueError::new_err(
+            "match_l2_f64: descriptors must contain only finite values",
+        ));
+    }
+    let na = a.shape()[0];
+    let nb = b.shape()[0];
+    let dim = a.shape()[1];
+    let result =
+        py.detach(|| features::match_l2_f64(&av, &bv, na, nb, dim, ratio, mutual, max_distance))?;
     match_result_dict(py, result, "l2")
 }
 
@@ -682,23 +721,18 @@ fn match_hamming<'py>(
     mutual: bool,
     max_distance: Option<f64>,
 ) -> PyResult<Bound<'py, PyDict>> {
-    let av: Vec<u8> = a.as_array().iter().copied().collect();
-    let bv: Vec<u8> = b.as_array().iter().copied().collect();
     if a.ndim() != 2 || b.ndim() != 2 || a.shape()[1] != b.shape()[1] {
         return Err(PyValueError::new_err(
             "match_hamming: descriptor dimensions differ",
         ));
     }
-    let result = features::match_hamming(
-        &av,
-        &bv,
-        a.shape()[0],
-        b.shape()[0],
-        a.shape()[1],
-        ratio,
-        mutual,
-        max_distance,
-    )?;
+    let av: Vec<u8> = a.as_array().iter().copied().collect();
+    let bv: Vec<u8> = b.as_array().iter().copied().collect();
+    let na = a.shape()[0];
+    let nb = b.shape()[0];
+    let dim = a.shape()[1];
+    let result =
+        py.detach(|| features::match_hamming(&av, &bv, na, nb, dim, ratio, mutual, max_distance))?;
     match_result_dict(py, result, "hamming")
 }
 
@@ -768,6 +802,8 @@ fn array2_i64<'py>(
 
 #[pymodule]
 fn fullseye_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add("__version__", env!("CARGO_PKG_VERSION"))?;
+    m.add("CONTRACT_VERSION", "1")?;
     m.add_function(wrap_pyfunction!(filters_f64, m)?)?;
     m.add_function(wrap_pyfunction!(gaussian_u8, m)?)?;
     m.add_function(wrap_pyfunction!(gaussian_f32, m)?)?;
@@ -791,6 +827,7 @@ fn fullseye_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(feature_orientation_f64, m)?)?;
     m.add_function(wrap_pyfunction!(feature_sift_descriptor_f64, m)?)?;
     m.add_function(wrap_pyfunction!(match_l2, m)?)?;
+    m.add_function(wrap_pyfunction!(match_l2_f64, m)?)?;
     m.add_function(wrap_pyfunction!(match_hamming, m)?)?;
     Ok(())
 }

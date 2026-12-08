@@ -72,6 +72,8 @@ from __future__ import annotations
 
 import math
 import os
+from importlib import metadata
+from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
@@ -101,6 +103,36 @@ _NATIVE_FEATURES_DEFAULT_APPROVED = _NATIVE_FEATURE_PARITY_APPROVED and all(
     for ratio in detector.values()
 )
 _NATIVE_MATCH_DEFAULT_APPROVED = True
+_NATIVE_CONTRACT_VERSION = "1"
+
+
+def _package_version():
+    """Resolve the fullseye release without importing the package facade."""
+    try:
+        return metadata.version("fullseye")
+    except metadata.PackageNotFoundError:
+        try:
+            import tomllib
+
+            with Path(__file__).with_name("pyproject.toml").open("rb") as stream:
+                return str(tomllib.load(stream)["project"]["version"])
+        except (OSError, KeyError, TypeError, tomllib.TOMLDecodeError):
+            return None
+
+
+def _native_compatibility():
+    """Return ``(usable, reason)`` for the optional extension."""
+    if _native is None:
+        return False, "native unavailable: %s" % _NATIVE_IMPORT_ERROR
+    expected = _package_version()
+    actual = getattr(_native, "__version__", None)
+    contract = getattr(_native, "CONTRACT_VERSION", None)
+    if expected is None or actual != expected or contract != _NATIVE_CONTRACT_VERSION:
+        return False, (
+            "version_mismatch: native package=%r contract=%r, fullseye=%r contract=%r"
+            % (actual, contract, expected, _NATIVE_CONTRACT_VERSION)
+        )
+    return True, "native package and contract versions match"
 
 __all__ = [
     "features_sift", "features_orb", "features_match",
@@ -120,8 +152,12 @@ def _record_native_route(op, route, reason):
 def native_route_status():
     """native の可用性と gate を返す。Return availability, approval gates, and import reason."""
     return {
-        "available": _native is not None,
+        "available": _native_compatibility()[0],
         "import_error": _NATIVE_IMPORT_ERROR,
+        "version": _package_version(),
+        "native_version": getattr(_native, "__version__", None),
+        "contract_version": getattr(_native, "CONTRACT_VERSION", None),
+        "compatibility": _native_compatibility()[1],
         "features_default": bool(_NATIVE_FEATURES_DEFAULT_APPROVED),
         "match_default": bool(_NATIVE_MATCH_DEFAULT_APPROVED),
         "feature_speed_gate": _NATIVE_FEATURE_SPEED_GATE,
@@ -552,10 +588,10 @@ def _native_mode(op):
         raise ValueError("FULLSEYE_FEATURES_BACKEND must be 'auto', 'python', or 'native'")
     if mode == "python":
         return "python"
-    if _native is None:
+    compatible, reason = _native_compatibility()
+    if not compatible:
         if mode == "native":
-            raise RuntimeError("native feature backend requested but fullseye_native is unavailable: %s"
-                               % _NATIVE_IMPORT_ERROR)
+            raise RuntimeError("native feature backend requested but %s" % reason)
         return "python"
     return mode
 
@@ -599,11 +635,12 @@ def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_thresho
                   edge_threshold=10.0, max_features=2000, double_image=True):
     """厳密 SIFT 経路。Strict SIFT; native runs only after its measured parity gate is approved."""
     mode = _native_mode("features_sift")
-    if _native is not None and mode in ("auto", "native") and _NATIVE_FEATURES_DEFAULT_APPROVED:
-        _record_native_route("features_sift", "native", "parity and speed gates approved by SPD6d")
+    compatible, compatibility_reason = _native_compatibility()
+    if compatible and mode in ("auto", "native") and _NATIVE_FEATURES_DEFAULT_APPROVED:
+        _record_native_route("features_sift", "native", "parity and speed gates approved")
         return _features_sift_native(image, n_octaves, n_scales, sigma, contrast_threshold,
                                      edge_threshold, max_features, double_image)
-    reason = ("native unavailable" if _native is None
+    reason = (compatibility_reason if not compatible
               else "native SIFT parity or speed gate not approved")
     if mode == "native":
         raise RuntimeError("native feature backend requested for features_sift but %s" % reason)
@@ -615,9 +652,9 @@ def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_thresho
 def features_sift_fast(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_threshold=0.04,
                        edge_threshold=10.0, max_features=2000, double_image=True):
     """明示的な native SIFT。Explicit native SIFT with the measured float64 parity contract."""
-    if _native is None:
-        raise RuntimeError("features_sift_fast requires the optional fullseye-native wheel: %s"
-                           % _NATIVE_IMPORT_ERROR)
+    compatible, reason = _native_compatibility()
+    if not compatible:
+        raise RuntimeError("features_sift_fast requires a compatible fullseye-native wheel: %s" % reason)
     _record_native_route("features_sift_fast", "native", "explicit fast operation")
     return _features_sift_native(image, n_octaves, n_scales, sigma, contrast_threshold,
                                  edge_threshold, max_features, double_image)
@@ -781,10 +818,11 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
                  harris_k=0.04):
     """厳密 ORB 経路。Strict ORB; native runs only after its measured parity gate is approved."""
     mode = _native_mode("features_orb")
-    if _native is not None and mode in ("auto", "native") and _NATIVE_FEATURES_DEFAULT_APPROVED:
-        _record_native_route("features_orb", "native", "parity and speed gates approved by SPD6d")
+    compatible, compatibility_reason = _native_compatibility()
+    if compatible and mode in ("auto", "native") and _NATIVE_FEATURES_DEFAULT_APPROVED:
+        _record_native_route("features_orb", "native", "parity and speed gates approved")
         return _features_orb_native(image, n_features, n_levels, scale_factor, fast_threshold, harris_k)
-    reason = ("native unavailable" if _native is None
+    reason = (compatibility_reason if not compatible
               else "native ORB parity or speed gate not approved")
     if mode == "native":
         raise RuntimeError("native feature backend requested for features_orb but %s" % reason)
@@ -795,9 +833,9 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
 def features_orb_fast(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_threshold=0.08,
                       harris_k=0.04):
     """明示的な native ORB。Explicit native ORB with the measured parity contract."""
-    if _native is None:
-        raise RuntimeError("features_orb_fast requires the optional fullseye-native wheel: %s"
-                           % _NATIVE_IMPORT_ERROR)
+    compatible, reason = _native_compatibility()
+    if not compatible:
+        raise RuntimeError("features_orb_fast requires a compatible fullseye-native wheel: %s" % reason)
     _record_native_route("features_orb_fast", "native", "explicit fast operation")
     return _features_orb_native(image, n_features, n_levels, scale_factor, fast_threshold, harris_k)
 
@@ -825,6 +863,26 @@ def _distances(A, B, kind):
     B = B.astype(np.float64)
     d = (A ** 2).sum(1)[:, None] + (B ** 2).sum(1)[None, :] - 2.0 * A @ B.T
     return np.maximum(d, 0.0)
+
+
+def _validated_descriptors(f1, f2, op):
+    """Validate matcher dtype/finite contracts before any backend conversion."""
+    kind = f1["descriptor_kind"]
+    if kind not in ("float", "binary") or f2["descriptor_kind"] != kind:
+        raise ValueError("%s: descriptor kinds must both be 'float' or both be 'binary'" % op)
+    A = np.asarray(f1["descriptors"])
+    B = np.asarray(f2["descriptors"])
+    if A.ndim != 2 or B.ndim != 2 or A.shape[1] != B.shape[1]:
+        raise ValueError("%s: descriptor dimensions differ (%r vs %r)" % (op, A.shape, B.shape))
+    if kind == "float":
+        if A.dtype not in (np.dtype(np.float32), np.dtype(np.float64)) or \
+                B.dtype not in (np.dtype(np.float32), np.dtype(np.float64)):
+            raise ValueError("%s: float descriptors must have dtype float32 or float64" % op)
+        if not np.isfinite(A).all() or not np.isfinite(B).all():
+            raise ValueError("%s: float descriptors must contain only finite values" % op)
+    elif A.dtype != np.dtype(np.uint8) or B.dtype != np.dtype(np.uint8):
+        raise ValueError("%s: binary descriptors must have dtype uint8" % op)
+    return A, B
 
 
 def _features_match_python(features1, features2, ratio=0.8, mutual=True, max_distance=None):
@@ -858,9 +916,7 @@ def _features_match_python(features1, features2, ratio=0.8, mutual=True, max_dis
     if f1["descriptor_kind"] != f2["descriptor_kind"]:
         raise ValueError("%s: descriptor kinds differ (%s vs %s)" % (op, f1["descriptor_kind"],
                                                                      f2["descriptor_kind"]))
-    A, B = np.asarray(f1["descriptors"]), np.asarray(f2["descriptors"])
-    if A.ndim != 2 or B.ndim != 2 or A.shape[1] != B.shape[1]:
-        raise ValueError("%s: descriptor dimensions differ (%r vs %r)" % (op, A.shape, B.shape))
+    A, B = _validated_descriptors(f1, f2, op)
     r = _pos(ratio, "ratio", op)
     if r > 1.0:
         raise ValueError("%s: ratio must be <= 1, got %r" % (op, ratio))
@@ -921,10 +977,7 @@ def _features_match_native(features1, features2, ratio=0.8, mutual=True, max_dis
     if f1["descriptor_kind"] != f2["descriptor_kind"]:
         raise ValueError("%s: descriptor kinds differ (%s vs %s)" % (op, f1["descriptor_kind"],
                                                                        f2["descriptor_kind"]))
-    A = np.asarray(f1["descriptors"])
-    B = np.asarray(f2["descriptors"])
-    if A.ndim != 2 or B.ndim != 2 or A.shape[1] != B.shape[1]:
-        raise ValueError("%s: descriptor dimensions differ (%r vs %r)" % (op, A.shape, B.shape))
+    A, B = _validated_descriptors(f1, f2, op)
     r = _pos(ratio, "ratio", op)
     if r > 1.0:
         raise ValueError("%s: ratio must be <= 1, got %r" % (op, ratio))
@@ -937,8 +990,12 @@ def _features_match_native(features1, features2, ratio=0.8, mutual=True, max_dis
         raw = _native.match_hamming(np.asarray(A, dtype=np.uint8), np.asarray(B, dtype=np.uint8),
                                     float(r), bool(mutual), md)
     else:
-        raw = _native.match_l2(np.asarray(A, dtype=np.float32), np.asarray(B, dtype=np.float32),
-                               float(r), bool(mutual), md)
+        match_l2 = (_native.match_l2_f64
+                    if A.dtype == np.dtype(np.float64) or B.dtype == np.dtype(np.float64)
+                    else _native.match_l2)
+        if match_l2 is _native.match_l2_f64:
+            A, B = A.astype(np.float64, copy=False), B.astype(np.float64, copy=False)
+        raw = match_l2(A, B, float(r), bool(mutual), md)
     idx = np.asarray(raw["idx"], dtype=int).reshape(-1, 2)
     dist = np.asarray(raw["distance"], dtype=np.float64)
     rv = np.asarray(raw["ratio_value"], dtype=np.float64)
@@ -953,20 +1010,22 @@ def _features_match_native(features1, features2, ratio=0.8, mutual=True, max_dis
 def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=None):
     """記述子を照合する。Match descriptors using native when its contract gate is approved."""
     mode = _native_mode("features_match")
-    if mode in ("auto", "native") and _NATIVE_MATCH_DEFAULT_APPROVED:
+    compatible, compatibility_reason = _native_compatibility()
+    if compatible and mode in ("auto", "native") and _NATIVE_MATCH_DEFAULT_APPROVED:
         _record_native_route("features_match", "native", "matching contract gate approved")
         return _features_match_native(features1, features2, ratio, mutual, max_distance)
     if mode == "native":
-        raise RuntimeError("native feature backend requested for features_match but parity is not approved")
-    _record_native_route("features_match", "python", "native unavailable or disabled")
+        raise RuntimeError("native feature backend requested for features_match but %s" % compatibility_reason)
+    _record_native_route("features_match", "python",
+                         compatibility_reason if not compatible else "native matching gate disabled")
     return _features_match_python(features1, features2, ratio, mutual, max_distance)
 
 
 def features_match_fast(features1, features2, ratio=0.8, mutual=True, max_distance=None):
     """明示的な native L2/Hamming 照合。Explicit native matching; invalid values fail closed."""
-    if _native is None:
-        raise RuntimeError("features_match_fast requires the optional fullseye-native wheel: %s"
-                           % _NATIVE_IMPORT_ERROR)
+    compatible, reason = _native_compatibility()
+    if not compatible:
+        raise RuntimeError("features_match_fast requires a compatible fullseye-native wheel: %s" % reason)
     _record_native_route("features_match_fast", "native", "explicit fast operation")
     return _features_match_native(features1, features2, ratio, mutual, max_distance)
 
