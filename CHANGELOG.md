@@ -10,6 +10,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ### 挙動の変化
 
 - `featmatch` の SIFT/ORB は整数画像を dtype の最大値で割ってから処理するようにしました。256×256 の固定合成画像では、SIFT の点数が float 139 / uint8 328 / uint16 305 (修正前) から float 139 / uint8 141 / uint16 139 (修正後) になり、整数画像のしきい値が 0〜255 のまま適用される問題を直しました。bool は 0/1 にし、float の値は変えません。
+- HDevelop 風と、直線の代入だけで静的に確定できる Python 風の Program は、sort の不一致を実行前に断るようにしました。`otsu → sobel_amp` の再現では、修正前は HDevelop/Python とも 2 段を走らせてから失敗していましたが、修正後は 0 段で行番号つきの誤りを返します。動的な Python の並びは従来どおり実行時に扱います。
 
 ## 1.2.9 — 2026-12-07
 
