@@ -4187,26 +4187,51 @@ def _op_call_problems(tree, known_ops: set, shadowed: set) -> list:
     return out
 
 
-def _static_stage_sort_problem(stages, lines, where):
-    """Return ``(source_line, message)`` for a statically known sort mismatch.
+_STATIC_PROGRAM_EXTRA_INPUT_SORTS = {
+    # ``invert`` は region に対する前景/背景の反転も契約に明記している。
+    # ``invert`` explicitly documents foreground/background inversion for a region.
+    "invert": frozenset({"region"}),
+}
 
-    The shared API checker owns sort compatibility; this adapter only maps its
-    stage number back to the HDevelop source line.  It deliberately does not
-    inspect or execute operator implementations.
+
+def _static_stage_sort_problem(stages, lines, where):
+    """静的に確定した sort 不一致を ``(source_line, message)`` で返す。
+
+    Return ``(source_line, message)`` for a statically known sort mismatch.
+    通常の互換判定と sort の伝播は API と同じ engine の規則を使う。Program の各 op
+    呼び出しが明記する追加の入力 sort だけを認め、実装を試しに実行して判定はしない。
+    Regular compatibility and sort threading use the same engine rules as the API.
+    Only explicitly documented extra Program input sorts are accepted; operator
+    implementations are never probed or executed here.
     """
-    if len(stages) < 2:
+    active = [(stage_number, stage, line)
+              for stage_number, (stage, line) in enumerate(zip(stages, lines), 1)
+              if not getattr(stage, "bypass", False)]
+    if len(active) < 2:
         return None
     import api
-    ops = [api.find_op(stage[0]) for stage in stages]
+    import engine
+    ops = [api.find_op(stage[0]) for _number, stage, _line in active]
     if any(op is None for op in ops):
         return None
-    try:
-        api._check_chain_sorts(ops, where=where)
-    except ValueError as exc:
-        match = re.search(r"stage (\d+)", str(exc))
-        stage = int(match.group(1)) if match else 1
-        line = int(lines[stage - 1]) if 0 < stage <= len(lines) else stage
-        return line, str(exc)
+    current_sort = None
+    previous_name = None
+    previous_stage = None
+    for (stage_number, _stage, line), op in zip(active, ops):
+        compatible = current_sort is None or engine._compatible(current_sort, op.in_sort)
+        extra_inputs = _STATIC_PROGRAM_EXTRA_INPUT_SORTS.get(op.name, ())
+        if not compatible and current_sort not in extra_inputs:
+            message = (
+                "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
+                "-- the chain was refused before any stage ran; insert an op that converts "
+                "%s -> %s between them"
+                % (where, stage_number, op.name, op.in_sort, previous_stage, previous_name,
+                   current_sort, current_sort, op.in_sort)
+            )
+            return int(line), message
+        current_sort = engine._thread_sort(current_sort, op)
+        previous_name = op.name
+        previous_stage = stage_number
     return None
 
 
