@@ -254,13 +254,21 @@ def test_codegen_accepts_legacy_long_genome_and_writes_generated_files(tmp_path)
         json.dumps({"genome": [0.5] * (ops.GENOME_LEN + 1), "pipeline": "bad"}),
         encoding="utf-8",
     )
+    # 比べる相手は「同じ遺伝子を GENOME_LEN で切ったゲノム」。op の名前を決め打ちすると、同じ process の
+    # 他の試験が登録簿(REGISTRY)に op を足した時に読み解きの表がずれて赤になる(CI の shard の組み合わせ次第、
+    # 1.2.8 の master の CI で py3.12/3.14 shard 3 だけ赤)。試すのは「長いゲノムは切った 6 段と同じ」という性質。
+    (tmp_path / "champion_cut.json").write_text(
+        json.dumps({"genome": [0.5] * ops.GENOME_LEN, "pipeline": "cut"}),
+        encoding="utf-8",
+    )
     result = codegen.emit("bad", tmp_path)
+    cut = codegen.emit("cut", tmp_path)
     assert result["problem"] == "bad"
     assert result["pipeline"] == "bad"
-    assert result["n_stages"] == 6
-    assert result["ops_used"] == ["fast_threshold", "pruning", "pruning", "pruning", "pruning", "pruning"]
-    assert result["c_fully_supported"] is False
-    assert result["final_out_sort"] == "region"
+    assert result["n_stages"] == 6 == cut["n_stages"]
+    assert result["ops_used"] == cut["ops_used"] and len(result["ops_used"]) == 6
+    assert result["c_fully_supported"] is cut["c_fully_supported"]
+    assert result["final_out_sort"] == cut["final_out_sort"]
     assert (tmp_path / "gen_bad.py").is_file()
     assert (tmp_path / "gen_bad.c").is_file()
 
