@@ -4098,6 +4098,14 @@
    "ja": "段を下へ", "zh": "下移阶段", "tw": "上移階段",
    "ko": "단계 위로 移動", "de": "Stufe nach unten", "hi": "चरण नीचे ले जाएँ"
   },
+  "copied report to clipboard": {
+   "ja": "レポートをクリップボードへコピーしました", "zh": "已将报告复制到剪贴板", "tw": "已將報告複製到剪貼簿",
+   "ko": "보고서를 클립보드에 복사했습니다", "de": "Bericht in die Zwischenablage kopiert", "hi": "रिपोर्ट को क्लिपबोर्ड पर कॉपी किया गया"
+  },
+  "copied report table to clipboard": {
+   "ja": "レポートの表をクリップボードへコピーしました", "zh": "已将报告表复制到剪贴板", "tw": "已將報告表複製到剪貼簿",
+   "ko": "보고서 표를 클립보드에 복사했습니다", "de": "Berichtstabelle in die Zwischenablage kopiert", "hi": "रिपोर्ट तालिका को क्लिपबोर्ड पर कॉपी किया गया"
+  },
   "copied result image (pipeline output) to clipboard": {
    "ja": "結果画像をクリップボードへコピー", "zh": "复制结果图像", "tw": "複製結果影像",
    "ko": "결과 이미지를 복사", "de": "Ergebnisbild kopiert", "hi": "कोपी की गई"
@@ -4150,6 +4158,12 @@
     },
     "Save view as shown…": {
      "ja": "表示のまま保存…"
+    },
+    "Copy for report": {
+     "ja": "レポート用にコピー"
+    },
+    "Copy table (TSV+HTML)": {
+     "ja": "表をコピー(TSV+HTML)"
     },
     "Copy result image": {
      "ja": "結果画像をコピー"
@@ -5110,6 +5124,9 @@
     },
     "Close Fullseye Studio": {
      "ja": "Fullseye Studio を閉じる"
+    },
+    "Copy the current Studio result for a report as PNG, HTML, and TSV": {
+     "ja": "現在の Studio の結果を PNG・HTML・TSV でレポート用にコピー"
     },
     "Copy the pipeline output image (not the LUT/overlay view) to the clipboard": {
      "ja": "処理手順の出力の画像(LUT・重ね描きの表示ではない)をクリップボードに写す"

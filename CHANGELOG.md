@@ -5,6 +5,11 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.10 — unreleased
+
+- Studio に **レポート用にコピー** (`Ctrl+Shift+C`) を追加しました。現在の処理列、Problems、表示レンジ、版、入力 basename、UTC の日時を `image/png`・`text/html`・TSV の `text/plain` としてクリップボードへ出力します。Pipeline と Problems の表は右クリックから単独でもコピーできます。絶対パスと利用者名は出力しません。
+- Feature CSV のセルを標準 CSV の quoting で書くようにし、名前にカンマ・引用符・改行が含まれても列を壊さないようにしました。通常の数値・名前の出力は従来どおりです。
+
 ## 1.2.9 — 2026-12-07
 
 - Studio の実行・バッチ・ファイル・素材の操作で出る案内を 6 言語にそろえ、実行中・完了・断った理由を画面に出すようにしました。バッチの出力先が入力そのもの、または入力の別名(ジャンクション・シンボリックリンク)になる指定は、1.2.4 と同じく計画の時点で断り、既定の出力先 `<入力フォルダ>/results` はそのまま使えます。

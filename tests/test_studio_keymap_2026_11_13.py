@@ -26,10 +26,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def test_registry_counts_and_every_command_has_a_scope_and_default_keys():
     cmds = km.COMMANDS
     # 件数を先に確かめる(足した・消したら、ここが知らせる)
-    assert len(cmds) == 155                                               # + fixed_panel_menu, + result_to_ledger
-    assert sum(not c.fixed for c in cmds) == 141 and sum(c.fixed for c in cmds) == 14
-    assert sum(bool(c.keys) for c in cmds if not c.fixed) == 91           # ask_ai に既定のキーは無い
-    assert sum(len(c.keys) for c in cmds if not c.fixed) == 97
+    assert len(cmds) == 156                                               # + copy_report
+    assert sum(not c.fixed for c in cmds) == 142 and sum(c.fixed for c in cmds) == 14
+    assert sum(bool(c.keys) for c in cmds if not c.fixed) == 92           # ask_ai に既定のキーは無い
+    assert sum(len(c.keys) for c in cmds if not c.fixed) == 98
     assert len({c.id for c in cmds}) == len(cmds)
     for c in cmds:
         assert re.fullmatch(r"[a-z][a-z0-9_]*", c.id), c.id

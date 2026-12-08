@@ -89,6 +89,12 @@ offscreen では Qt のファイルダイアログを操作できないことが
 - **Save pipeline…（Ctrl+Shift+S）** — パイプラインを JSON 保存（`{"fullseye_pipeline": 1, "stages": [...]}`）。この JSON が `FullseyeEngine.load` / `imgevolve.py run` の入力になります。
 - **Open pipeline…（Ctrl+Shift+O）** — 保存した JSON を読み込み。
 
+### レポート用にコピー
+
+メイン画面の **ファイル ▸ レポート用にコピー**、または `Ctrl+Shift+C` を使うと、現在の状態を一度にクリップボードへ写せます。処理列の段番号・名前・引数 `a` / `b`・バイパス・状態・計時、Problems、表示レンジ、Fullseye の版、入力画像の basename、UTC の ISO 8601 日時を含めます。入力と出力の画像は `image/png`、見出しと表は `text/html`、表のフォールバックはタブ区切りの `text/plain` として同じ `QMimeData` に入ります。
+
+入力の絶対パスと利用者名は report に入れません。`Ctrl+C` は従来どおり、テキスト欄にフォーカスがあると選択文字列のコピーです。Pipeline の段の一覧または Problems を右クリックして **表をコピー(TSV+HTML)** を選ぶと、その表だけをコピーできます。Word・Excel・PowerPoint への実際の貼り付けはこの環境では未確認です。
+
 ---
 
 ## 右パネル: 表示・知覚・解析
