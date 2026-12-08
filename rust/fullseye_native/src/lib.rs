@@ -50,6 +50,74 @@ fn copy_f32_input(
     Ok((height, width, values))
 }
 
+fn copy_f64_input(
+    input: &PyReadonlyArray2<'_, f64>,
+    name: &str,
+) -> PyResult<(usize, usize, Vec<f64>)> {
+    let (height, width, values) = copy_input(input, name)?;
+    if values.iter().any(|value| !value.is_finite()) {
+        return Err(PyValueError::new_err(format!(
+            "{name}: input contains NaN or infinity"
+        )));
+    }
+    Ok((height, width, values))
+}
+
+/// Float64 feature-stage Gaussian used by the parity harness.
+#[pyfunction]
+fn feature_gaussian_f64<'py>(
+    py: Python<'py>,
+    input: PyReadonlyArray2<'py, f64>,
+    sigma: f64,
+    reflect: bool,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    if !sigma.is_finite() || sigma <= 0.0 {
+        return Err(PyValueError::new_err(
+            "feature_gaussian_f64: sigma must be finite and > 0",
+        ));
+    }
+    let (height, width, values) = copy_f64_input(&input, "feature_gaussian_f64")?;
+    output_array(
+        py,
+        height,
+        width,
+        features::gaussian(&values, height, width, sigma, reflect),
+    )
+}
+
+#[pyfunction]
+fn feature_orientation_f64(
+    input: PyReadonlyArray2<'_, f64>,
+    y: usize,
+    x: usize,
+    sigma: f64,
+) -> PyResult<Vec<f64>> {
+    let (height, width, values) = copy_f64_input(&input, "feature_orientation_f64")?;
+    if y >= height || x >= width {
+        return Err(PyValueError::new_err(
+            "feature_orientation_f64: point out of bounds",
+        ));
+    }
+    Ok(features::orientation(&values, height, width, y, x, sigma))
+}
+
+#[pyfunction]
+fn feature_sift_descriptor_f64(
+    input: PyReadonlyArray2<'_, f64>,
+    y: usize,
+    x: usize,
+    angle: f64,
+    sigma: f64,
+) -> PyResult<Option<Vec<f32>>> {
+    let (height, width, values) = copy_f64_input(&input, "feature_sift_descriptor_f64")?;
+    if y >= height || x >= width {
+        return Err(PyValueError::new_err(
+            "feature_sift_descriptor_f64: point out of bounds",
+        ));
+    }
+    Ok(features::sift_descriptor(&values, height, width, y, x, angle, sigma).map(|v| v.to_vec()))
+}
+
 fn output_array<'py, T>(
     py: Python<'py>,
     _height: usize,
@@ -394,7 +462,7 @@ fn sobel_mag_f32<'py>(
 #[allow(clippy::too_many_arguments)]
 fn features_sift_raw<'py>(
     py: Python<'py>,
-    input: PyReadonlyArray2<'py, f32>,
+    input: PyReadonlyArray2<'py, f64>,
     n_octaves: Option<usize>,
     n_scales: usize,
     sigma: f64,
@@ -403,7 +471,7 @@ fn features_sift_raw<'py>(
     max_features: usize,
     double_image: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
-    let (height, width, values) = copy_f32_input(&input, "features_sift_raw")?;
+    let (height, width, values) = copy_f64_input(&input, "features_sift_raw")?;
     if n_scales == 0
         || !sigma.is_finite()
         || sigma <= 1.0
@@ -423,9 +491,9 @@ fn features_sift_raw<'py>(
         width,
         n_octaves,
         n_scales,
-        sigma as f32,
-        contrast_threshold as f32,
-        edge_threshold as f32,
+        sigma,
+        contrast_threshold,
+        edge_threshold,
         max_features,
         double_image,
     );
@@ -444,14 +512,23 @@ fn features_sift_raw<'py>(
 #[allow(clippy::too_many_arguments)]
 fn features_orb_raw<'py>(
     py: Python<'py>,
-    input: PyReadonlyArray2<'py, f32>,
+    input: PyReadonlyArray2<'py, f64>,
+    pattern: PyReadonlyArray2<'py, f64>,
     n_features: usize,
     n_levels: usize,
     scale_factor: f64,
     fast_threshold: f64,
     harris_k: f64,
 ) -> PyResult<Bound<'py, PyDict>> {
-    let (height, width, values) = copy_f32_input(&input, "features_orb_raw")?;
+    let (height, width, values) = copy_f64_input(&input, "features_orb_raw")?;
+    if pattern.shape() != [256, 4] {
+        return Err(PyValueError::new_err(
+            "features_orb: pattern must have shape (256, 4)",
+        ));
+    }
+    let pattern_values: Vec<f64> = pattern.as_array().iter().copied().collect();
+    let pairs = features::parse_orb_pairs(&pattern_values)
+        .ok_or_else(|| PyValueError::new_err("features_orb: invalid pattern"))?;
     if n_features == 0
         || n_levels == 0
         || !scale_factor.is_finite()
@@ -467,11 +544,12 @@ fn features_orb_raw<'py>(
         &values,
         height,
         width,
+        &pairs,
         n_features,
         n_levels,
-        scale_factor as f32,
-        fast_threshold as f32,
-        harris_k as f32,
+        scale_factor,
+        fast_threshold,
+        harris_k,
     );
     let out = PyDict::new(py);
     out.set_item("xy", array2_f64(py, result.xy, 2)?)?;
@@ -627,6 +705,9 @@ fn fullseye_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(sobel_mag_f32, m)?)?;
     m.add_function(wrap_pyfunction!(features_sift_raw, m)?)?;
     m.add_function(wrap_pyfunction!(features_orb_raw, m)?)?;
+    m.add_function(wrap_pyfunction!(feature_gaussian_f64, m)?)?;
+    m.add_function(wrap_pyfunction!(feature_orientation_f64, m)?)?;
+    m.add_function(wrap_pyfunction!(feature_sift_descriptor_f64, m)?)?;
     m.add_function(wrap_pyfunction!(match_l2, m)?)?;
     m.add_function(wrap_pyfunction!(match_hamming, m)?)?;
     Ok(())

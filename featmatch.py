@@ -575,7 +575,7 @@ def _features_sift_native(image, n_octaves=None, n_scales=3, sigma=1.6, contrast
         raise ValueError("%s: sigma must exceed 1.0 (twice the assumed camera blur 0.5)" % op)
     if not isinstance(double_image, (bool, np.bool_)):
         raise ValueError("%s: double_image must be a bool, got %r" % (op, double_image))
-    raw = _native.features_sift_raw(np.asarray(img, dtype=np.float32), no, ns, sig, contrast,
+    raw = _native.features_sift_raw(np.asarray(img, dtype=np.float64), no, ns, sig, contrast,
                                     edge, nmax, bool(double_image))
     return _native_feature_table(raw, "sift", img.shape)
 
@@ -755,7 +755,9 @@ def _features_orb_native(image, n_features=1000, n_levels=8, scale_factor=1.2, f
     hk = _pos(harris_k, "harris_k", op)
     if sf <= 1.0:
         raise ValueError("%s: scale_factor must be > 1, got %r" % (op, scale_factor))
-    raw = _native.features_orb_raw(np.asarray(img, dtype=np.float32), nfeat, nlev, sf, fth, hk)
+    raw = _native.features_orb_raw(np.asarray(img, dtype=np.float64),
+                                   np.asarray(_ORB_PAIRS, dtype=np.float64),
+                                   nfeat, nlev, sf, fth, hk)
     return _native_feature_table(raw, "orb", img.shape)
 
 
