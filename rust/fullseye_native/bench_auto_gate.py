@@ -21,6 +21,22 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+# Thread limits must be fixed before importing NumPy, SciPy, or the Rust wheel.
+# 数値 library と Rayon の thread 数は、それらを import する前に固定する。
+THREAD_ENV = (
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "NUMBA_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "RAYON_NUM_THREADS",
+)
+ALL_DEFAULT_PROFILE = "--all-default-profile" in sys.argv
+for _thread_name in THREAD_ENV:
+    if ALL_DEFAULT_PROFILE:
+        os.environ.pop(_thread_name, None)
+    else:
+        os.environ[_thread_name] = "1"
+
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -380,11 +396,20 @@ def measure_pair(python, native, rounds: int, *, target_s: float,
 
 def row_for(py_stats, native_stats, ratio, parity, orders) -> dict:
     """Build one measured row / 実測 row を作る。"""
+    paired_ratios = [
+        native / python
+        for python, native in zip(py_stats["samples_s"], native_stats["samples_s"])
+    ]
     return {
         "python": py_stats,
         "native": native_stats,
         "ratio": ratio,
         "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+            "method": "per-round native/Python ratios from the alternating samples",
+            "min": float(min(paired_ratios)),
+            "max": float(max(paired_ratios)),
+        },
         "parity": parity,
         "measurement_order": orders,
     }
@@ -416,15 +441,15 @@ def _apply_default_decisions(operators: dict[str, dict]) -> list[str]:
     return sorted(eligible_ops)
 
 
-def main(output: Path, rounds: int, include_4096: bool, seed: int) -> None:
+def main(output: Path, rounds: int, include_4096: bool, seed: int,
+         representative_only: bool = False) -> None:
     """Run and write the deterministic benchmark structure / 実測台帳を書く。"""
     if rounds < 9:
         raise ValueError("--rounds must be at least 9")
-    for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
-        os.environ[name] = "1"
-    os.environ.pop("RAYON_NUM_THREADS", None)
     os.environ["FULLSEYE_FAST"] = "0"
     specs = [spec for spec in BUCKET_SPECS if include_4096 or spec[0] != "4096x4096"]
+    if representative_only:
+        specs = [spec for spec in specs if spec[0] in REPRESENTATIVE_BUCKETS]
     operators = {op: {} for op in (*FILTERS, *FEATURES)}
 
     saved_try = ops._try_native_filter
@@ -506,6 +531,7 @@ def main(output: Path, rounds: int, include_4096: bool, seed: int) -> None:
         "schema_version": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source_commit": source_commit(),
+        "profile_id": "all_default" if ALL_DEFAULT_PROFILE else "numerical_1_rayon_1",
         "policy": {
             "ratio_orientation": "candidate/reference (native/Python)",
             "native_ratio_lt": NATIVE_RATIO_LIMIT,
@@ -518,6 +544,10 @@ def main(output: Path, rounds: int, include_4096: bool, seed: int) -> None:
             "bucket_function": "native_gate.bucket_for_shape",
             "4096_square_measured": include_4096,
             "filter_parameters": {"a": FILTER_A, "b": FILTER_B},
+            "thread_profile": {
+                name: "default" if ALL_DEFAULT_PROFILE else 1
+                for name in THREAD_ENV
+            },
         },
         "machine": machine_info(),
         "buckets": [
@@ -551,6 +581,22 @@ if __name__ == "__main__":
     )
     parser.add_argument("--rounds", type=int, default=9)
     parser.add_argument("--include-4096", action="store_true")
+    parser.add_argument(
+        "--representative-only",
+        action="store_true",
+        help="measure only the decisive 256x256 and 1024x1024 buckets",
+    )
+    parser.add_argument(
+        "--all-default-profile",
+        action="store_true",
+        help="remove all numerical-library and Rayon thread limits before imports",
+    )
     parser.add_argument("--seed", type=int, default=1208)
     args = parser.parse_args()
-    main(args.output, args.rounds, args.include_4096, args.seed)
+    main(
+        args.output,
+        args.rounds,
+        args.include_4096,
+        args.seed,
+        representative_only=args.representative_only,
+    )
