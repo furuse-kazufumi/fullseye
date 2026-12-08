@@ -175,6 +175,24 @@ def _check_voxels(v: np.ndarray, cap: int, op: str, cap_name: str) -> None:
                          % (op, v.size, v.shape, cap, cap_name))
 
 
+def _check_int64_label_range(a: np.ndarray, op: str, name: str) -> None:
+    """Reject label values that would change when converted to ``int64``."""
+    if not a.size:
+        return
+    limit = 2.0 ** 63
+    if a.dtype.kind == "u":
+        mx = int(a.max())
+        if mx > np.iinfo(np.int64).max:
+            raise ValueError(f"{op}: {name} labels are outside the int64 range (max={mx})")
+    elif a.dtype.kind == "f":
+        mn = float(a.min())
+        mx = float(a.max())
+        if mn < -limit or mx >= limit:
+            raise ValueError(
+                f"{op}: {name} labels are outside the int64 range "
+                f"(min={mn:g}, max={mx:g})")
+
+
 def _as_binary(vol, name: str = "vol_binary") -> np.ndarray:
     """A 3-D mask as a bool array. A non-``{0, 1}`` volume is thresholded at
     ``> 0.5`` (documented convention, matching ``ops.vol_count``)."""
@@ -529,6 +547,7 @@ def vol_nearest_label(vol_labels, spacing=None):
         raise ValueError("vol_nearest_label: vol_labels contains NaN / inf")
     if not np.all(a == np.round(a)) or a.min() < 0:
         raise ValueError("vol_nearest_label: labels must be whole numbers >= 0 (0 = unassigned) — not rounding silently")
+    _check_int64_label_range(a, "vol_nearest_label", "vol_labels")
     lab = a.astype(np.int64)
     _check_voxels(lab, MAX_VOXELS, "vol_nearest_label", "MAX_VOXELS")
     seed = lab != 0
@@ -647,9 +666,7 @@ def vol_region_props(labels, spacing=None, surface="auto"):
         raise ValueError("vol_region_props: labels contains NaN / inf")
     if not np.all(L == np.round(L)):
         raise ValueError("vol_region_props: labels must contain whole numbers; refusing to round labels")
-    i64 = np.iinfo(np.int64)
-    if (L < i64.min).any() or (L > i64.max).any():
-        raise ValueError("vol_region_props: labels are outside the int64 range")
+    _check_int64_label_range(L, "vol_region_props", "labels")
     if L.size > MAX_VOXELS:
         raise ValueError("vol_region_props: %d-voxel label volume exceeds the %d cap "
                          "(volops.MAX_VOXELS)" % (L.size, MAX_VOXELS))

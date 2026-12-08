@@ -593,15 +593,16 @@ def radial_reach_filter(background, image, t_p=0.08, agree_thresh=0.625, max_rea
         raise ValueError("%s: min_dirs must be <= 8, got %r" % (op, min_dirs))
     mdf = _fraction(min_decided_fraction, "min_decided_fraction", op)
     H, W = B.shape
-    Bp = np.pad(B, L, mode="constant", constant_values=np.nan)
-    Ip = np.pad(I, L, mode="constant", constant_values=0.0)
+    L_eff = max(1, min(L, max(H, W) - 1))
+    Bp = np.pad(B, L_eff, mode="constant", constant_values=np.nan)
+    Ip = np.pad(I, L_eff, mode="constant", constant_values=0.0)
     reach = np.zeros((8, H, W), np.int32)
     agree = np.zeros((H, W), np.int32)
     with np.errstate(invalid="ignore"):
         for k, (dy, dx) in enumerate(_DIRS8):
             found = np.zeros((H, W), bool)
-            for r in range(1, L + 1):
-                ys, xs = L + r * dy, L + r * dx
+            for r in range(1, L_eff + 1):
+                ys, xs = L_eff + r * dy, L_eff + r * dx
                 Bs = Bp[ys:ys + H, xs:xs + W]
                 hit = (~found) & (np.abs(Bs - B) >= tp)      # NaN(画像の外)は当たらない
                 if hit.any():
@@ -618,8 +619,9 @@ def radial_reach_filter(background, image, t_p=0.08, agree_thresh=0.625, max_rea
     dfrac = float(decided.mean())
     if dfrac < mdf:
         raise ValueError(
-            "%s: only %.4f of the pixels have >= %d directions with a reach (t_p=%g, max_reach=%d); "
-            "the background is too flat to tell a change." % (op, dfrac, md, tp, L))
+            "%s: only %.4f of the pixels have >= %d directions with a reach (t_p=%g, max_reach=%d, effective=%d); "
+            "the background is too flat to tell a change." %
+            (op, dfrac, md, tp, L, L_eff))
     frac = np.where(decided, agree / np.maximum(nvalid, 1), 1.0)
     fg = decided & (frac < at)
     return {

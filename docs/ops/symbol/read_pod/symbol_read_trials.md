@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_symbol_package_1d, poc_symbol_part_dpm]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.6  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # symbol_read_trials — SYMBOL `read_pod` op
@@ -34,7 +34,8 @@ hold the fixed settings of the other knobs; the sensor defaults to
 table's ``text``.
 
 Returns columns ``level``, ``trial``, ``hit`` (1 = read the true text), ``misread``
-(1 = read a different text), ``noread``, ``text`` (object array), plus
+(1 = read a different text), ``noread`` (including conflicts), ``conflict`` (1 =
+different candidate strings were decoded), ``text`` (object array), plus
 ``factor``, ``worse_when_larger``, ``truth``, ``reader``, ``stage``.
 
 ``level_jitter`` (relative, default 0) multiplies each trial's actual level by

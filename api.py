@@ -2592,6 +2592,30 @@ def _check_image_volume_axis(v, op):
         % (op.name, op.in_sort, arr.shape, arr.shape[-1]))
 
 
+def _check_color_channel_axis(v, op):
+    """Return the typed-color channel-axis error, or ``None``.
+
+    Color operators accept grayscale, RGB, and RGBA arrays whose channel count
+    is on the final axis.  The generic ``count_channels`` feature is deliberately
+    excluded because its contract is to inspect arbitrary channel counts.  The
+    default policy records and warns while preserving the backend's historical
+    coercion; ``extra_checks='on'`` and ``on_error='raise'`` reject the ambiguous
+    3-D shape at this boundary.
+    """
+    if op.in_sort != "color" or op.name == "count_channels":
+        return None
+    arr = v if isinstance(v, np.ndarray) else None
+    if arr is None or arr.ndim != 3 or arr.shape[-1] in _IMAGE_LAST_AXIS_OK:
+        return None
+    return ValueError(
+        "op %r expects a color array with last-axis length 1, 3, or 4, got shape %s "
+        "(last axis %d). If channels are first, use np.moveaxis(x, 0, -1); for grayscale "
+        "use np.repeat(g[..., None], 3, -1); for a volume use a volume op. The default "
+        "policy preserves the historical numeric result but warns once per op; "
+        "extra_checks='on' or on_error='raise' refuses this input."
+        % (op.name, arr.shape, arr.shape[-1]))
+
+
 def _fssys():
     import fssystem
     return fssystem
@@ -2642,15 +2666,17 @@ def _annotate_raw(e, name, v) -> None:
 def _guard_input(v, op, policy):
     channel_axis = _check_channel_axis(v, op)
     volume_axis = _check_image_volume_axis(v, op)
+    color_axis = _check_color_channel_axis(v, op)
     err = (_check_input_empty(v, op) or _check_input_sort(v, op) or channel_axis
-           or _check_input_range(v, op) or volume_axis)
+           or _check_input_range(v, op) or volume_axis or color_axis)
     if err is None:
         return
     # §34's opt-in is deliberately stronger than the normal fallback policy:
     # the caller has asked the facade to distinguish colour/volume axes, so
     # continuing with a plausible 2-D answer would contradict that request.
     if (policy == "raise" or (_fssys().get_system("extra_checks") == "on"
-                               and (channel_axis is not None or volume_axis is not None))):
+                               and (channel_axis is not None or volume_axis is not None
+                                    or color_axis is not None))):
         raise err
     _bs.record(op.name, err, op.out_sort, source="input")
 

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_symbol_package_1d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.6  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # symbol_read — SYMBOL `read_pod` op
@@ -19,7 +19,7 @@ version: 1.2.6  # fullseye lib version this note was generated for
 
 ## 使い方
 
-画像を指定の読み取り器で読み、``{"ok", "text", "error"}`` を返す(``table``)。
+画像を指定の読み取り器で読み、``{"ok", "text", "error", "conflict"}`` を返す(``table``)。
 
 Read an image with one of the family's readers (``"barcode1d"`` =
 :func:`barcode1d.read_barcode1d`, ``"qr"`` = ``qrsym.qr_read``, ``"datamatrix"`` =
@@ -27,10 +27,16 @@ Read an image with one of the family's readers (``"barcode1d"`` =
 restricted to ``symbologies`` mapped by :data:`ZXING_FORMATS`; its UPC-A answer is
 normalised to 12 digits) and return ``ok`` (decoded at all), ``text`` (None if not) and
 ``error`` (the reader's message on a no-read). A no-read is not an exception here —
-it is an outcome to be counted.
+it is an outcome to be counted. The result also contains ``conflict``: ``ok``
+means that something was decoded, while ``conflict=True`` means different
+candidate strings were decoded and measurement code must treat the trial as a
+no-read. Duplicate reads of the same string are not a conflict; the key is
+always present and is ``False`` for ordinary single reads and no-reads.
 
 空の入力は ``ValueError``(読み取り器の検査をそのまま通す)。
-拒否(``ValueError``): 未知の ``reader``、2-D でない、非有限。
+拒否(``ValueError``): 未知の ``reader``、2-D でない、非有限、または
+``barcode1d`` / ``zxing`` の空・未知の ``symbologies``。QR と Data Matrix
+は ``symbologies`` を使わないため、この引数を検査しない。
 
 ## 詳しい使い方ガイド
 

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_symbol_package_1d, poc_symbol_part_dpm]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.6  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # read_symbols_zxing — SYMBOL `symbol_bridge` op
@@ -28,7 +28,9 @@ converted to 8-bit). ``formats`` is None (all) or a list of zxing format names
 first as zxing reports them), ``valid`` and ``reader`` = ``"zxing-cpp <version>"``.
 
 空の入力(辺が 0)は ``ValueError``。
-拒否(``ValueError``): 2-D でない、非有限、値が [0, 1] の外、未知の形式名。
+拒否(``ValueError``): 2-D でない、非有限、値が [0, 1] の外、空・未知の形式名、
+または ``NONE``。Empty filters and ``NONE`` are rejected rather than treated as
+all formats.
 zxing-cpp が入っていなければ ``ImportError``(fail-closed、``pip install zxing-cpp``)。
 何も見つからなければ ``n = 0``(読めないことは例外ではなく結果)。
 

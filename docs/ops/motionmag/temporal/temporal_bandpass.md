@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [motion_magnification, poc_beam_modal_video, poc_motion_magnification]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.6  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # temporal_bandpass — MOTIONMAG `temporal` op

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_contour_measure]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.6  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # affine_trans_contour_xld — 2D `contour` op

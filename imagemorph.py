@@ -255,6 +255,21 @@ def warp_tps_image(img, src_pts, dst_pts, lam=0.0, order=1):
         raise ValueError(f"src_pts and dst_pts have mismatched point counts ({src.shape[0]} vs {dst.shape[0]})")
 
     H, W = a.shape[:2]
+    if H > 1 and W > 1:
+        unique_dst = np.unique(dst, axis=0)
+        if unique_dst.shape[0] < 3:
+            raise ValueError(
+                "warp_tps_image: dst control points are affine-rank deficient; "
+                "add_frame_corners or provide non-collinear points"
+            )
+        centered = unique_dst - unique_dst.mean(axis=0)
+        singular = np.linalg.svd(centered, compute_uv=False)
+        ratio = singular[-1] / singular[0] if singular[0] > 0.0 else 0.0
+        if ratio <= 1e-10:
+            raise ValueError(
+                "warp_tps_image: dst control points are affine-rank deficient; "
+                "add_frame_corners or provide non-collinear points"
+            )
     yy, xx = np.mgrid[0:H, 0:W]
     grid = np.stack([xx.ravel(), yy.ravel()], axis=1).astype(np.float64)  # (N,2)
 

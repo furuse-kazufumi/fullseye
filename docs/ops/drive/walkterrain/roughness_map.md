@@ -8,7 +8,7 @@ gpu: なし
 examples: [walking_ops_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.6  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # roughness_map — DRIVE `walkterrain` op
@@ -21,6 +21,8 @@ version: 1.2.6  # fullseye lib version this note was generated for
 
 Per-cell surface roughness = local height standard deviation over a
 ``window`` neighbourhood. High on rubble / vegetation, ~0 on smooth ground.
+
+window must be an integer at least 1; zero has no terrain-filter meaning.
 
 ★``dem_roughness``(Riley 1999 の TRI = 8 近傍との差の二乗平均平方根、近傍 1 セル固定)
 とは**別の量**なので別の op として残す: こちらは窓の中の標準偏差(中心を含む、窓の幅が

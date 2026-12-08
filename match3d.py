@@ -470,7 +470,9 @@ def moment_axes(points, weights=None):
     分解する。``axes[:, i]`` が i 番目に大きい固有値の主軸(降順)。固有値は分散(長さ²)。
     - 固有ベクトルの符号は任意で、``axes`` は左手系(det=−1)になり得る(``match_pca`` は第 3 軸を
     反転して右手系にしている)。
-    - ``weights`` は長さ N。総和 0 は 0 除算で NaN(例外は出ない)。点数 0 は明示的に ValueError。
+    - ``weights`` は長さ N の有限・非負配列。0 の重みは許される。
+      総和 0 は 0 除算で NaN(例外は出ない)という既存契約を保つ。
+      点数 0 は明示的に ValueError。
     - 主軸が縮退(球など)なら軸の向きは不定。
     後段: ``match_pca``、``obb``(有向 bbox)、正準姿勢への回転。
 
@@ -479,8 +481,21 @@ def moment_axes(points, weights=None):
     if (len(points) if isinstance(points, (list, tuple)) else points.numel() if hasattr(points, "numel") else np.asarray(points).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("moment_axes: points is empty — pass at least one element")
     P = np.asarray(points, np.float64)
-    w = np.ones(len(P)) if weights is None else np.asarray(weights, np.float64)
-    w = w / w.sum()
+    w = np.ones(len(P), dtype=np.float64) if weights is None else np.asarray(weights, np.float64).ravel()
+    if w.size != len(P):
+        raise ValueError("moment_axes: weights must have the same length as points")
+    if not np.all(np.isfinite(w)):
+        raise ValueError("moment_axes: weights must be finite")
+    if np.any(w < 0):
+        raise ValueError("moment_axes: weights must be non-negative")
+    total = w.sum()
+    if total == 0:
+        # Existing contract: an all-zero mass has no defined centroid or axes,
+        # so return NaNs rather than changing this documented fail-soft result
+        # into an eigensolver exception.
+        nan3 = np.full(3, np.nan)
+        return nan3, np.full((3, 3), np.nan), nan3.copy()
+    w = w / total
     c = (P * w[:, None]).sum(0)
     Q = P - c
     cov = (Q * w[:, None]).T @ Q

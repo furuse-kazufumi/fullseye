@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_symbol_lot_ocr, poc_symbol_package_1d, poc_symbol_part_dpm]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.6  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # symbol_read_pod — SYMBOL `read_pod` op
@@ -46,7 +46,8 @@ the dots). The result is still returned, flagged.
 Also returns ``per_level`` (level, n, hits, misreads, noreads, read_rate),
 ``misread_total`` / ``decoded_total`` and ``misread_rate_upper`` (one-sided
 Clopper-Pearson upper bound of misreads per decode at ``level``; with zero misreads
-in n decodes it is ``1 − (1 − level)^(1/n)``), ``fit`` (the POD table) and ``factor``.
+in n decodes it is ``1 − (1 − level)^(1/n)``), ``conflict_total`` when the input
+table has a ``conflict`` column, ``fit`` (the POD table) and ``factor``.
 
 空の入力(0 行)は ``ValueError``。
 拒否(``ValueError``): 列の欠け、全部読めた/全部読めない、``level`` が (0, 1) の外。

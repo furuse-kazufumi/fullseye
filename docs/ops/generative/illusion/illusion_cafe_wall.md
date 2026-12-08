@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_calipers_under_illusion]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.6  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # illusion_cafe_wall — GENERATIVE `illusion` op

@@ -5,6 +5,31 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.7 — 2026-12-07
+
+- 共円輪郭の統合が弧の時計回り・反時計回りと入力順に依存せず、共線統合で同距離の端点を決められた順に選ぶようにしました。`distance_lc` は `(K,N,2)` の断片をまたいで結ばず、非有限値を明示的に `NaN` として扱い、有限の退化した直線だけをエラーにします。
+- color の入力軸、Wasserstein の重み、整数 byte 変換の契約を入口で検査し、既存の既定値は保ったまま不正な入力を記録・拒否するようにしました。`decomposeN` / `composeN` は 1.2.5 と同じく、入力のチャンネルの数をそのまま扱います。
+- 中核フィルタ・PSF・確率分布・局所窓・Minkowski 反復の境界値を入口で検査し、負の sigma、非有限値、0 回の反復を明示的に断るようにしました。`gen_psf_motion` / `gen_psf_defocus` / `rank_image` / `edge_transition_width` / `traversability` の有限な大きさ・窓幅は 1.2.5 と同じく `int()` 変換で受け付けます。sigma=0 のデルタ核、length=0 の無ブレ PSF、空領域の補間コピーは仕様どおり受け付けます。
+- TPS とアフィン点対応の退化した制御点を拒否し、負の確率、空 PSF、空間関係の負距離、0.5 回相当の輪郭/シルエット/モーション処理が黙って別の演算になる問題を修正しました。
+- shape matching、並列処理、ボール検出、点群・回折・ファイバ・地形の上限値を入力時に検査し、`foothold_candidates(max_n=None)` は無制限として受け付けるようにしました。
+- blob・seggraph・emproof・volops のラベル、整数、領域形状を明示的に検査し、`blob_seeds(connectivity=4)` の連結と範囲外の run・矩形・行の切り詰めを定義しました。
+- 記号読み取りは候補文字列の食い違いを `conflict` として返し、POD 試行では読めなかったものに数えるようにしました。空・未知の形式指定は `ValueError` で拒否します。
+
+### 挙動の変化(既定の結果が変わる所)
+
+- 形状照合の `max_matches` は `int()` 変換後に 1 以上であることを検査し、正の小数は従来どおり切り捨てて受け付け、0 と負の値は拒否します。
+- `ball_detect` と `points_sojka` は非負の上限を `int()` 変換で受け付け、`fiber_lp_modes` と `foothold_candidates` の上限 0 は 0 件を返します。各上限の負値は拒否します。
+- `diffraction_peaks(max_peaks=None)` は受け付けず、`fiber_lp_modes` と `foothold_candidates` では `None` を無制限として扱います。
+- `curvature_flow` は `t_end` で停止し、`distance_lc` は断片間を結合しません。記号読み取りの conflict と POD の no-read 件数も明示的に変わります。
+- `distance_ss` と `distance_sl` は交わる線分・直線で 0 を返します(例: (0,0)-(2,2) と (0,2)-(2,0) で 1.2.5 は `distance_ss`=0.0744・`distance_sl`=1.4142、1.2.7 は両方 0)。
+- `find_neighbors(max_distance=0)` は、1.2.5 では scipy の `iterations=0`(変わらなくなるまで膨張)のため離れた領域も隣と判定していました(例: 4 画素離れた 2 点で 1.2.5 は `[(0, 1)]`、1.2.7 は `[]`)。1.2.7 は「膨張なし」とし、`max_distance=-1` などの負の値は拒否します。
+- `minkowski_add2(iterations=0)` は 1.2.5 では同じ理由で画像全体まで膨張していました(9×9 で 81 画素)。1.2.7 は 0 回を拒否します。
+- `gen_psf_motion(0)` は 1.2.5 の空の (0,0) 配列から、ブレなしの (1,1) の核 `[[1.0]]` に変わりました。`gen_gauss_filter(sigma=0)` は 1.2.5 の `NaN` から、デルタ核 `[[1.0]]` に変わりました。
+- `find_scaled_shape_models` / `find_aniso_shape_models` で何も見つからない時の `score` は 1.2.5 の `-1.0` から `0.0` に変わりました。
+- `gen_rectangle1`・`gen_region_hline`・`gen_region_runs` の画像の外にはみ出す指定は、はみ出した部分を切り詰めて残りを描きます(1.2.5 は負の座標の矩形が空、負の行の hline が別の行に描かれる場合がありました)。
+- `union_cocircular_contours_xld` と `union_collinear_contours_xld` 系は、入力順や弧の向きによらず同じ連結順になり、後戻りする折れ線を作りません(1.2.5 は共線 48 通りの並べ方のうち 44 通りで後戻りしていました)。
+- `find_neighbors(max_distance=0)` は 1.2.7 で明示した「膨張なし」の意味を保ち、負の距離は拒否します。`vector_to_hom_mat2d` / `vector_to_aniso` は平坦なリストと `(1,N,2)` を受け付けます。region の集合演算は 3-D と numpy broadcast を受け付けます。
+
 ## 1.2.6 — 2026-12-07
 
 - `frame_align` の 6 言語ヘルプを現在の docstring に同期し、退化した幾何入力と affine の未実装条件を明確にしました。camera・twoview・calibration の rank、skew、剛体姿勢、三角測量の fail-closed 検査もそろえました。

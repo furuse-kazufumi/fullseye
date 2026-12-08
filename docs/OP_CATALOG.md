@@ -5121,7 +5121,7 @@ _計 3859 ops / 61 families。並びとノートの在り処は `docs/ops/INDEX.
 - `grade_datacode2d` `image2d → table` GPU: なし — 画像の 2-D シンボル(QR / DataMatrix)の印字品質の等級を返す(``table``)。 · 例: `poc_symbol_part_dpm`
 
 #### symbol / read_pod(3)
-- `symbol_read` `image2d → table` GPU: なし — 画像を指定の読み取り器で読み、``{"ok", "text", "error"}`` を返す(``table``)。 · 例: `poc_symbol_package_1d`
+- `symbol_read` `image2d → table` GPU: なし — 画像を指定の読み取り器で読み、``{"ok", "text", "error", "conflict"}`` を返す(``table``)。 · 例: `poc_symbol_package_1d`
 - `symbol_read_pod` `table → table` GPU: なし — 読み取りの試行表から、POD(当たり = 真の文字列を読めた)と誤読の上限を返す(``table``)。 · 例: `poc_symbol_lot_ocr`, `poc_symbol_package_1d`, `poc_symbol_part_dpm`
 - `symbol_read_trials` `table → table` GPU: なし — 劣化量の各水準でシンボルを ``trials`` 回撮って読み、1 行 = 1 回の結果の表を返す(``table``)。 · 例: `poc_symbol_package_1d`, `poc_symbol_part_dpm`
 

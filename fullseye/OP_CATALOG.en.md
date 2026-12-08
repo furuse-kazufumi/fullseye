@@ -5123,7 +5123,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `grade_datacode2d` `image2d → table` GPU: none — Return the print-quality grade of a 2-D symbol (QR / Data Matrix) in an image (`table`). · examples: `poc_symbol_part_dpm`
 
 #### symbol / read_pod (3)
-- `symbol_read` `image2d → table` GPU: none — Read an image with the chosen reader and return ``{"ok", "text", "error"}`` (`table`). · examples: `poc_symbol_package_1d`
+- `symbol_read` `image2d → table` GPU: none — Read an image with the chosen reader and return ``{"ok", "text", "error", "conflict"}`` (`table`). · examples: `poc_symbol_package_1d`
 - `symbol_read_pod` `table → table` GPU: none — From a table of read trials, return the POD (hit = the true string was read) and the misread upper bound (`table`). · examples: `poc_symbol_lot_ocr`, `poc_symbol_package_1d`, `poc_symbol_part_dpm`
 - `symbol_read_trials` `table → table` GPU: none — Capture and read the symbol ``trials`` times at each degradation level and return one row per attempt (`table`). · examples: `poc_symbol_package_1d`, `poc_symbol_part_dpm`
 

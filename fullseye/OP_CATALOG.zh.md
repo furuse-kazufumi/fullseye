@@ -5123,7 +5123,7 @@ _共 3859 ops / 61 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `grade_datacode2d` `image2d → table` GPU: 无 — 返回图像中二维符号(QR / Data Matrix)的印刷质量等级(`table`)。 · 示例: `poc_symbol_part_dpm`
 
 #### symbol / read_pod (3)
-- `symbol_read` `image2d → table` GPU: 无 — 用指定的读取器读取图像并返回 ``{"ok", "text", "error"}``(`table`)。 · 示例: `poc_symbol_package_1d`
+- `symbol_read` `image2d → table` GPU: 无 — 用指定的读取器读取图像并返回 ``{"ok", "text", "error", "conflict"}``(`table`)。 · 示例: `poc_symbol_package_1d`
 - `symbol_read_pod` `table → table` GPU: 无 — 由读取试验表返回 POD(命中 = 读出真实字符串)及误读率上限(`table`)。 · 示例: `poc_symbol_lot_ocr`, `poc_symbol_package_1d`, `poc_symbol_part_dpm`
 - `symbol_read_trials` `table → table` GPU: 无 — 在每个退化水平下对符号拍摄并读取 ``trials`` 次,返回每次一行的结果表(`table`)。 · 示例: `poc_symbol_package_1d`, `poc_symbol_part_dpm`
 

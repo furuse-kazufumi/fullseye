@@ -62,7 +62,7 @@ NEEDS_PYTHON = {"": "Python 無しでは動きません", "en": "does not run wi
                 "tw": "沒有 Python 無法執行", "ko": "Python 없이는 동작하지 않습니다", "de": "ohne Python läuft es nicht"}
 #: 実測の版と日付(2026-11-30 の報告の値)。トップページの表と docs/C_API.md の両方に、この値で在る。
 FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.6", "fix_release": "1.2.1",
+         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.7", "fix_release": "1.2.1",
          "old_release": "1.2.0", "bad_cmake": "3.31"}
 #: 確かめていない環境と、確かめていない事を勧める言い回し。トップページの節には 1 つも書かない(一覧は C_API.md に在る)。
 NOT_ON_THE_TOP_PAGE = ("MSYS2", "MSVCRT", "ARM64", "Visual Studio 2019", "3.12", "3.21", "clang", "macOS", "--doctor",
@@ -108,12 +108,8 @@ REVIEWED = {"": "393a21e802373177", "en": "e7a040f4351c1183", "zh": "ec341c9f5f7
 VERSIONS_IN_THE_GUIDE = {"3.11", "3.11.9", "19.38.33145", "17.14", "14.38", "19.44.35228", "14.44", "16.1.0", "22.1.8",
                          "4.4.1", "1.2.0", "1.2.1", "0.3", "2.13.6", "2.4.6", "3.31.6", "3.31", "4.0", "3.12", "1.8"}
 
-
-# 2026-12-07(1.2.6、BK1): 「同梱の CMake でも使える」の版を fix_release(1.2.1)で書くようにし、版を上げても文面が
-# 変わらなくなった。その文面は 2026-12-01 に読んで確かめた物と同じ(上の指紋のまま)。
-
 VERSIONS_IN_THE_GUIDE.add("1.2.3")
-VERSIONS_IN_THE_GUIDE.add("1.2.6")
+VERSIONS_IN_THE_GUIDE.add("1.2.7")
 FIX_RELEASE = "1.2.3"
 
 def _name(lang: str) -> str:

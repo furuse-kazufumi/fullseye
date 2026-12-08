@@ -12,6 +12,21 @@ def _img(a):
     return np.asarray(a, dtype=np.float64)
 
 
+def _check_limit(value, name, op):
+    if value is None:
+        return None
+    try:
+        n = int(value)
+        negative = value < 0
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value)) from None
+    if negative or n < 0:
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value))
+    return n
+
+
 # ── 自己校正 ─────────────────────────────────────────────────────────────────── #
 def radial_distortion_self_calibration(line_points, cx, cy, kappa_range=(-1e-4, 1e-4)):
     """本来直線であるべき点列の残差を最小化して半径歪み kappa を推定(plumb-line 法)
@@ -222,6 +237,7 @@ def classify_image_class_svm(feature_images, model):
 def points_sojka(image, sigma=1.0, thresh_rel=0.01, max_points=500):
     """Sojka の勾配共分散に基づくコーナー応答でサブピクセルコーナーを抽出
     (points_sojka)。構造テンソルの最小固有値をコーナー強度とする。"""
+    max_points = _check_limit(max_points, "max_points", "points_sojka")
     from scipy.ndimage import gaussian_filter, maximum_filter
     im = _img(image)
     gy, gx = np.gradient(gaussian_filter(im, sigma))

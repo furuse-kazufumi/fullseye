@@ -8,7 +8,7 @@ gpu: なし
 examples: [walking_ops_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.6  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # foothold_score — DRIVE `walkterrain` op
@@ -20,6 +20,10 @@ version: 1.2.6  # fullseye lib version this note was generated for
 ## 使い方
 
 Per-cell flatness score in [0, 1] (1 = flat & level = good foothold).
+
+window must be an integer at least 1; zero has no terrain-filter meaning.
+
+window must be an integer at least 1; zero has no terrain-filter meaning.
 
 Combines local roughness (height std) and slope into a single score; useful
 to rank candidate step locations for a legged robot.

@@ -15,6 +15,27 @@ HAS = X._HAS_TORCH
 skip = pytest.mark.skipif(not HAS, reason="torch 不在")
 
 
+def test_moment_axes_validates_weight_contract_but_keeps_zero_sum_nan():
+    points = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [10.0, 0.0, 0.0]])
+    with pytest.raises(ValueError, match="non-negative"):
+        X.moment_axes(points, [2.0, -1.0, 0.0])
+    with pytest.raises(ValueError, match="finite"):
+        X.moment_axes(points, [1.0, np.inf, 1.0])
+    with pytest.raises(ValueError, match="same length"):
+        X.moment_axes(points, [1.0, 1.0])
+    with np.errstate(all="ignore"):
+        centroid, axes, eigvals = X.moment_axes(points, [0.0, 0.0, 0.0])
+    assert np.isnan(centroid).all() and np.isnan(axes).all() and np.isnan(eigvals).all()
+
+
+def test_moment_axes_accepts_zero_weight_and_unweighted_points():
+    points = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [10.0, 0.0, 0.0]])
+    weighted = X.moment_axes(points, [1.0, 0.0, 1.0])[0]
+    unweighted = X.moment_axes(points)[0]
+    assert np.allclose(weighted, [5.0, 0.0, 0.0])
+    assert np.allclose(unweighted, [11.0 / 3.0, 0.0, 0.0])
+
+
 @skip
 def test_phase_corr_recovers_shift():
     a = np.random.default_rng(0).random((32, 32, 32))

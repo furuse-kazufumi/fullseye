@@ -8,7 +8,7 @@ gpu: なし
 examples: [consumer_hillco, physical_ai_perception, walking_ops_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.6  # fullseye lib version this note was generated for
+version: 1.2.7  # fullseye lib version this note was generated for
 ---
 
 # foothold_candidates — DRIVE `walkterrain` op
@@ -20,6 +20,10 @@ version: 1.2.6  # fullseye lib version this note was generated for
 ## 使い方
 
 Pick discrete safe stepping targets from the terrain.
+
+window must be an integer at least 1; zero has no terrain-filter meaning.
+
+window must be an integer at least 1; zero has no terrain-filter meaning.
 
 Scores every cell with :func:`foothold_score`, keeps local maxima above
 *min_score*, and greedily suppresses candidates within *min_dist* (world units)
