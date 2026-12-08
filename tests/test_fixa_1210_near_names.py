@@ -2,6 +2,8 @@
 """FIXAb near-name corpus and shared-entry-point gates."""
 
 import argparse
+import json
+from pathlib import Path
 
 import api
 import fullseye
@@ -12,6 +14,12 @@ import studio
 import studio_search
 from fullseye.mcp.catalog import Catalog
 from fullseye.mcp.server import ArgError, _resolve_op
+
+
+# Measured from c5a0cd96f5 with its own opassist.py; all 947 exact names were first.
+_OP_FIND_129_TOP3 = json.loads(
+    (Path(__file__).parent / "data" / "op_find_129_top3.json").read_text(encoding="utf-8")
+)
 
 
 def _mutation_table(op):
@@ -126,15 +134,19 @@ def test_all_name_entry_points_use_the_shared_candidate_gate(capsys):
     assert rc == 1 and "did you mean: gaussian" in output
 
 
-def test_every_registered_exact_name_is_first_and_only_it_is_exact():
-    """All exact op names win / 全登録 op 名の完全一致が必ず先頭になる。"""
+def test_every_registered_exact_name_keeps_129_top_three_order():
+    """Exact-name top three stay at 1.2.9 order / 完全一致の上位 3 件を 1.2.9 順に保つ。"""
+    assert set(_OP_FIND_129_TOP3) == {op.name for op in ops.REGISTRY}
     failures = []
     for op in ops.REGISTRY:
         hits = fullseye.op_find(op.name, limit=3)
-        if (not hits or hits[0]["op"] != op.name or hits[0]["match"] != "exact" or
+        if ([row["op"] for row in hits] != _OP_FIND_129_TOP3[op.name] or
+                not hits or hits[0]["op"] != op.name or hits[0]["match"] != "exact" or
+                hits[0]["score"] != 100 or any(row.get("near") for row in hits) or
                 any(row["match"] == "exact" and row["op"] != op.name for row in hits)):
-            failures.append((op.name, [(row["op"], row["match"], row["score"])
-                                       for row in hits]))
+            failures.append((op.name, _OP_FIND_129_TOP3[op.name],
+                             [(row["op"], row["match"], row["score"])
+                              for row in hits]))
     assert failures == []
 
 
