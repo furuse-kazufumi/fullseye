@@ -26,6 +26,10 @@ import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
 from lazy_scipy import lazy_attribute
 
+convolve = lazy_attribute("scipy.ndimage", "convolve")
+distance_transform_edt = lazy_attribute("scipy.ndimage", "distance_transform_edt")
+maximum_filter = lazy_attribute("scipy.ndimage", "maximum_filter")
+
 __all__ = [
     "distance_ridge",
     "skeletonize_vol",

@@ -25,6 +25,10 @@ import numpy as np
 from backend_safe import require_finite, require_positive_finite
 from lazy_scipy import lazy_attribute
 
+gaussian_filter = lazy_attribute("scipy.ndimage", "gaussian_filter")
+gaussian_laplace = lazy_attribute("scipy.ndimage", "gaussian_laplace")
+label = lazy_attribute("scipy.ndimage", "label")
+map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
 
 # --------------------------------------------------------------------------- #
 # 入力検証                                                                     #

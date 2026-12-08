@@ -21,6 +21,9 @@ from __future__ import annotations
 import numpy as np
 from lazy_scipy import lazy_attribute
 
+gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
+map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
+
 
 def create_metrology_model() -> dict:
     """空の計測モデルを作る(create_metrology_model)。
