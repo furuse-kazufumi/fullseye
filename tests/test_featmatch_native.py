@@ -43,6 +43,17 @@ def test_native_sift_orb_match_python_stage_contract():
             assert np.array_equal(py["descriptors"], native["descriptors"])
 
 
+def test_native_uint8_normalization_matches_python_stage():
+    """uint8 images use the same [0, 1] normalization on both routes."""
+    scene = np.rint(fm.synthetic_scene((160, 160), seed=23) * 255.0).astype(np.uint8)
+    py_sift = fm._features_sift_python(scene, max_features=160)
+    native_sift = fm.features_sift_fast(scene, max_features=160)
+    assert np.array_equal(py_sift["descriptors"], native_sift["descriptors"])
+    assert np.allclose(py_sift["xy"], native_sift["xy"], rtol=0.0, atol=2e-9)
+    py_orb = fm._features_orb_python(scene, n_features=160)
+    native_orb = fm.features_orb_fast(scene, n_features=160)
+    assert np.array_equal(py_orb["descriptors"], native_orb["descriptors"])
+    assert np.allclose(py_orb["xy"], native_orb["xy"], rtol=0.0, atol=2e-9)
 def test_native_feature_hash_is_thread_count_invariant(monkeypatch):
     """Rayon 1 and 4 produce identical serialized feature tables."""
     import hashlib
@@ -114,7 +125,7 @@ def test_native_float64_matcher_preserves_signed_ratio_case():
 def test_native_version_contract_is_exposed_and_matches():
     """The extension exposes the release and native contract identifiers."""
     native = pytest.importorskip("fullseye_native")
-    assert native.__version__ == "1.2.9"
+    assert native.__version__ == "1.3.0"
     assert native.CONTRACT_VERSION == "1"
 
 

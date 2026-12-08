@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fullseye"
-version = "1.2.9"
+version = "1.3.0"
 description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (3,853 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -80,7 +80,7 @@ Documentation = "https://furuse.work/"
 # Kept as a no-op compatibility spelling. The C/C++ source SDK and pybind11
 # headers are installed by default; CMake itself remains a system build tool.
 # 互換用の空 alias。SDK と pybind11 ヘッダは標準導入、CMake は利用側のビルド道具。
-native = ["fullseye-native==1.2.9"]
+native = ["fullseye-native>=1.3,<1.4"]
 # 下限を上げた extras(2026-10-24、OSV の件数は旧い下限の版で数えた):
 #   opencv-python 4.6 → 4.8.1.78: GHSA-qr4w-53vh-m672 / PYSEC-2023-183(同梱 libwebp)の 2 件
 #   Pillow 9 → 13.0: 72 件。13.0.0 は Python 3.11 以上 —— 3.10 を外した理由

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_part_locate_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.9  # fullseye lib version this note was generated for
+version: 1.3.0  # fullseye lib version this note was generated for
 ---
 
 # features_sift — MATCHREG `featmatch` op
@@ -21,40 +21,42 @@ version: 1.2.9  # fullseye lib version this note was generated for
 
 SIFT の特徴点と 128 次元の記述子(DoG の極値、Lowe 2004)。→ table(``kind="features"``)。
 
-DoG(ガウスの差)のスケール空間で 3×3×3 の極値を探し、2 次の当てはめで副画素・副スケールへ
-詰め、低コントラスト(``|D| * n_scales < contrast_threshold``、画像は [0, 1] の尺度)と稜線
-(ヘッセ行列の固有値比が ``edge_threshold`` 超)を捨てる。向きは勾配の 36 ビンの山(最大の
-0.8 倍以上の山ごとに 1 点、同じ位置に複数の向きが出る)、記述子は 4×4 のマス × 8 方向。
+    DoG(ガウスの差)のスケール空間で 3×3×3 の極値を探し、2 次の当てはめで副画素・副スケールへ
+    詰め、低コントラスト(``|D| * n_scales < contrast_threshold``、画像は [0, 1] の尺度)と稜線
+    (ヘッセ行列の固有値比が ``edge_threshold`` 超)を捨てる。向きは勾配の 36 ビンの山(最大の
+    0.8 倍以上の山ごとに 1 点、同じ位置に複数の向きが出る)、記述子は 4×4 のマス × 8 方向。
 
-座標の約束: ``xy`` は原画像の **(x, y)** 画素(画素の中心が整数)。``double_image=True`` の
-拡大は標本点 ``i/2`` の双線形なので、拡大後の座標の半分がちょうど原画像の座標になる
-(OpenCV の拡大は画素中心の扱いが違い、点が約 0.25 px ずれる —— 位置を直接比べるときの注意)。
+    座標の約束: ``xy`` は原画像の **(x, y)** 画素(画素の中心が整数)。``double_image=True`` の
+    拡大は標本点 ``i/2`` の双線形なので、拡大後の座標の半分がちょうど原画像の座標になる
+    (OpenCV の拡大は画素中心の扱いが違い、点が約 0.25 px ずれる —— 位置を直接比べるときの注意)。
 
-実測(256×256 の :func:`synthetic_scene`、``tests/test_featmatch.py`` が固定): 90 度回転の対で
-ホモグラフィの 4 隅誤差 < 0.5 px、0.5 倍の縮小で < 1.5 px、OpenCV の SIFT(5.0)と同じ対で
-4 隅誤差が同じ桁。
+    実測(256×256 の :func:`synthetic_scene`、``tests/test_featmatch.py`` が固定): 90 度回転の対で
+    ホモグラフィの 4 隅誤差 < 0.5 px、0.5 倍の縮小で < 1.5 px、OpenCV の SIFT(5.0)と同じ対で
+    4 隅誤差が同じ桁。
 
-限界: SIFT 記述子の組み立てはキーポイントごとの Python 処理(2000 点で数秒)。ORB の
-向きと BRIEF は段単位でまとめるが、アフィン不変ではない(強い遠近では壊れる。
-:func:`features_accuracy_table` で条件ごとに測れる)。
+    限界: SIFT 記述子の組み立てはキーポイントごとの Python 処理(2000 点で数秒)。ORB の
+    向きと BRIEF は段単位でまとめるが、アフィン不変ではない(強い遠近では壊れる。
+    :func:`features_accuracy_table` で条件ごとに測れる)。
 
-Args:
-    image: 2-D の濃淡画像(値の尺度は [0, 1] を想定。コントラストのしきい値がこの尺度)。
-    n_octaves: オクターブ数。``None`` なら ``log2(min(H, W)) - 3``(最低 1)。
-    n_scales: 1 オクターブあたりの尺度の数(Lowe の s、既定 3)。
-    sigma: 土台の σ(既定 1.6)。原画像は σ=0.5 のぼけを持つと仮定する。
-    contrast_threshold: 低コントラストを捨てるしきい値(既定 0.04)。
-    edge_threshold: 稜線を捨てる固有値比 r(既定 10)。
-    max_features: 応答の強い順に残す上限。
-    double_image: 最初に 2 倍へ拡大するか(既定 True、小さな特徴が拾える)。
+    Args:
+        image: 2-D の濃淡画像(値の尺度は [0, 1] を想定。コントラストのしきい値がこの尺度)。
+        n_octaves: オクターブ数。``None`` なら ``log2(min(H, W)) - 3``(最低 1)。
+        n_scales: 1 オクターブあたりの尺度の数(Lowe の s、既定 3)。
+        sigma: 土台の σ(既定 1.6)。原画像は σ=0.5 のぼけを持つと仮定する。
+        contrast_threshold: 低コントラストを捨てるしきい値(既定 0.04)。
+        edge_threshold: 稜線を捨てる固有値比 r(既定 10)。
+        max_features: 応答の強い順に残す上限。
+        double_image: 最初に 2 倍へ拡大するか(既定 True、小さな特徴が拾える)。
 
-Returns:
-    dict(``kind="features"``, ``detector="sift"``)。``xy`` (N,2) / ``scale`` (N,) [px] /
-    ``angle`` (N,) [度] / ``response`` (N,) / ``octave`` (N,) / ``descriptors`` (N,128) float32 /
-    ``descriptor_kind="float"`` / ``image_shape``。
+    Returns:
+        dict(``kind="features"``, ``detector="sift"``)。``xy`` (N,2) / ``scale`` (N,) [px] /
+        ``angle`` (N,) [度] / ``response`` (N,) / ``octave`` (N,) / ``descriptors`` (N,128) float32 /
+        ``descriptor_kind="float"`` / ``image_shape``。
 
-Raises:
-    ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外。
+    Raises:
+        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外。
+
+経路 / Route: native is selected only after the measured parity gate; use features_sift_fast explicitly otherwise.
 
 ## 詳しい使い方ガイド
 

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_part_locate_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.9  # fullseye lib version this note was generated for
+version: 1.3.0  # fullseye lib version this note was generated for
 ---
 
 # features_orb — MATCHREG `featmatch` op
@@ -21,30 +21,32 @@ version: 1.2.9  # fullseye lib version this note was generated for
 
 ORB の特徴点と 256 bit の 2 値記述子(Rublee et al. 2011)。→ table(``kind="features"``)。
 
-縮小の段(``scale_factor`` ずつ ``n_levels`` 段)ごとに FAST-9 の角(:func:`features.fast_corners`
-を再利用)を拾い、Harris の応答で順位をつけて段ごとの割り当て数だけ残す。向きは半径 15 の円の
-輝度重心(Rosin 1999)、記述子はガウス(σ=2)でならした像の上で、向きに合わせて回した 256 組の
-明暗比較。
+    縮小の段(``scale_factor`` ずつ ``n_levels`` 段)ごとに FAST-9 の角(:func:`features.fast_corners`
+    を再利用)を拾い、Harris の応答で順位をつけて段ごとの割り当て数だけ残す。向きは半径 15 の円の
+    輝度重心(Rosin 1999)、記述子はガウス(σ=2)でならした像の上で、向きに合わせて回した 256 組の
+    明暗比較。
 
-★学習した rBRIEF の対の表は使わない(乱数で固定した対 = steered BRIEF)。OpenCV の ORB の
-記述子とは**ビット単位で一致しない**。比べられるのは「照合して推定したホモグラフィの誤差」まで。
+    ★学習した rBRIEF の対の表は使わない(乱数で固定した対 = steered BRIEF)。OpenCV の ORB の
+    記述子とは**ビット単位で一致しない**。比べられるのは「照合して推定したホモグラフィの誤差」まで。
 
-座標は原画像の **(x, y)**(段の座標 × 段の倍率)。``scale`` は段の倍率 × 31(パッチの一辺)。
+    座標は原画像の **(x, y)**(段の座標 × 段の倍率)。``scale`` は段の倍率 × 31(パッチの一辺)。
 
-Args:
-    image: 2-D の濃淡画像([0, 1] の尺度。``fast_threshold`` がこの尺度)。
-    n_features: 全段の合計の上限(段ごとの割り当ては面積に比例する等比数列)。
-    n_levels: 段の数。
-    scale_factor: 段の縮小率(> 1)。
-    fast_threshold: FAST の明暗差のしきい値(既定 0.08 ≈ 20/255)。
-    harris_k: Harris の k。
+    Args:
+        image: 2-D の濃淡画像([0, 1] の尺度。``fast_threshold`` がこの尺度)。
+        n_features: 全段の合計の上限(段ごとの割り当ては面積に比例する等比数列)。
+        n_levels: 段の数。
+        scale_factor: 段の縮小率(> 1)。
+        fast_threshold: FAST の明暗差のしきい値(既定 0.08 ≈ 20/255)。
+        harris_k: Harris の k。
 
-Returns:
-    dict(``kind="features"``, ``detector="orb"``)。``descriptors`` は (N,32) uint8
-    (256 bit を詰めたもの)、``descriptor_kind="binary"``。他の鍵は :func:`features_sift` と同じ。
+    Returns:
+        dict(``kind="features"``, ``detector="orb"``)。``descriptors`` は (N,32) uint8
+        (256 bit を詰めたもの)、``descriptor_kind="binary"``。他の鍵は :func:`features_sift` と同じ。
 
-Raises:
-    ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外(``scale_factor <= 1`` など)。
+    Raises:
+        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外(``scale_factor <= 1`` など)。
+
+経路 / Route: native is selected only after the measured parity gate; use features_orb_fast explicitly otherwise.
 
 ## 詳しい使い方ガイド
 

@@ -667,7 +667,7 @@ def features_sift_fast(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_th
                                  edge_threshold, max_features, double_image)
 
 
-features_sift.__doc__ = (_features_sift_python.__doc__ or "") + \
+features_sift.__doc__ = (_features_sift_python.__doc__ or "").rstrip() + \
     "\n\n経路 / Route: native is selected only after the measured parity gate; use features_sift_fast explicitly otherwise."
 
 
@@ -869,7 +869,7 @@ def features_orb_fast(image, n_features=1000, n_levels=8, scale_factor=1.2, fast
     return _features_orb_native(image, n_features, n_levels, scale_factor, fast_threshold, harris_k)
 
 
-features_orb.__doc__ = (_features_orb_python.__doc__ or "") + \
+features_orb.__doc__ = (_features_orb_python.__doc__ or "").rstrip() + \
     "\n\n経路 / Route: native is selected only after the measured parity gate; use features_orb_fast explicitly otherwise."
 
 
@@ -1062,7 +1062,7 @@ def features_match_fast(features1, features2, ratio=0.8, mutual=True, max_distan
     return _features_match_native(features1, features2, ratio, mutual, max_distance)
 
 
-features_match.__doc__ = (_features_match_python.__doc__ or "") + \
+features_match.__doc__ = (_features_match_python.__doc__ or "").rstrip() + \
     "\n\n経路 / Route: the native distance core is used after its signed matching gate."
 
 

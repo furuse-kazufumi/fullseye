@@ -5,6 +5,38 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.0 — 2026-12-08
+
+### Optional native core
+
+- Added the optional `fullseye-native` 1.3.0 Rust/abi3 package. Install it with
+  `pip install "fullseye[native]"`; the ordinary package remains portable.
+- SIFT and ORB use the native route when the route ledger allows it. Filter
+  routing is measured per image-size bucket. Feature matching stays on Python
+  because its current parity gate is false, and absent or incompatible native
+  code falls back automatically.
+- Integer image normalization is shared by both implementations, including
+  uint8 `[0, 255]` to `[0, 1]`. ORB batching, float64 matching, finite-value
+  checks, and fail-closed boundary validation are covered by tests.
+
+The checked-in route-ledger run used seven alternating samples with one
+thread per numerical backend. The values below are native median time divided
+by Python median time; below one favours native execution.
+
+| Operator | 256 x 256 | 1024 x 1024 |
+|---|---:|---:|
+| SIFT | 0.430 | 0.178 |
+| ORB | 0.853 | 0.239 |
+| median filter | 0.148 | 0.058 |
+| bilateral filter | 0.814 | 0.047 |
+| feature matching | Python (parity false) | Python (parity false) |
+
+The release workflow for native wheels is manual and produces abi3 wheels for
+Windows x86_64, Linux x86_64/aarch64 when available, and macOS x86_64/arm64,
+plus an sdist. Native artifacts include the Cargo-derived third-party notice
+and CycloneDX SBOM. Publishing uses Trusted Publishing OIDC in the dedicated
+native PyPI environment; the existing CI and release workflows are unchanged.
+
 ## 1.2.10 — 未リリース
 
 ### Studio のレポート用コピー(RC2・RC2b)

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_part_locate_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.9  # fullseye lib version this note was generated for
+version: 1.3.0  # fullseye lib version this note was generated for
 ---
 
 # features_match — MATCHREG `featmatch` op
@@ -21,27 +21,29 @@ version: 1.2.9  # fullseye lib version this note was generated for
 
 2 つの特徴の表を最近傍 + 比の検定(+ 相互最近傍)で照合する。→ table(``kind="feature_matches"``)。
 
-記述子が実数(SIFT)なら L2、2 値(ORB)なら Hamming。1 番目に近い相手が 2 番目より明らかに近い
-(L2 は ``d1 < ratio · d2``、2 乗距離では ``ratio²`` で比べる。Hamming は ``d1 < ratio · d2``)
-ときだけ残し、``mutual=True`` なら相手の側から見ても最近傍であることを求める。
+    記述子が実数(SIFT)なら L2、2 値(ORB)なら Hamming。1 番目に近い相手が 2 番目より明らかに近い
+    (L2 は ``d1 < ratio · d2``、2 乗距離では ``ratio²`` で比べる。Hamming は ``d1 < ratio · d2``)
+    ときだけ残し、``mutual=True`` なら相手の側から見ても最近傍であることを求める。
 
-実数の記述子での規則は :func:`features.match_descriptors` と同じ(同じ入力で同じ組が返ることを
-``tests/test_featmatch.py`` が固定している)。違いは距離行列を一括で作ること(GPU の影の経路に
-乗る形)と、2 値の記述子を受けること。
+    実数の記述子での規則は :func:`features.match_descriptors` と同じ(同じ入力で同じ組が返ることを
+    ``tests/test_featmatch.py`` が固定している)。違いは距離行列を一括で作ること(GPU の影の経路に
+    乗る形)と、2 値の記述子を受けること。
 
-Args:
-    features1, features2: :func:`features_sift` / :func:`features_orb` の表。記述子の種類が同じであること。
-    ratio: 比の検定のしきい値(0 < ratio <= 1、既定 0.8)。
-    mutual: 相互最近傍を求めるか。
-    max_distance: 距離の上限(L2 は距離そのもの、Hamming はビット数)。``None`` なら無し。
+    Args:
+        features1, features2: :func:`features_sift` / :func:`features_orb` の表。記述子の種類が同じであること。
+        ratio: 比の検定のしきい値(0 < ratio <= 1、既定 0.8)。
+        mutual: 相互最近傍を求めるか。
+        max_distance: 距離の上限(L2 は距離そのもの、Hamming はビット数)。``None`` なら無し。
 
-Returns:
-    dict(``kind="feature_matches"``)。``idx`` (M,2) / ``pts1`` / ``pts2`` (M,2) の (x, y) /
-    ``distance`` (M,)(L2 は距離、Hamming はビット数)/ ``ratio_value`` (M,)(d1/d2)/ ``metric`` /
-    ``n1`` / ``n2`` / ``image_shape1`` / ``image_shape2``。
+    Returns:
+        dict(``kind="feature_matches"``)。``idx`` (M,2) / ``pts1`` / ``pts2`` (M,2) の (x, y) /
+        ``distance`` (M,)(L2 は距離、Hamming はビット数)/ ``ratio_value`` (M,)(d1/d2)/ ``metric`` /
+        ``n1`` / ``n2`` / ``image_shape1`` / ``image_shape2``。
 
-Raises:
-    ValueError: 表の種類が違う / 記述子の種類か次元が違う / 引数が値域外。
+    Raises:
+        ValueError: 表の種類が違う / 記述子の種類か次元が違う / 引数が値域外。
+
+経路 / Route: the native distance core is used after its signed matching gate.
 
 ## 詳しい使い方ガイド
 
