@@ -722,6 +722,24 @@ def _ssim_channel(fa, fb, dr, win_size, sigma, K1, K2, crop_border):
     return smap
 
 
+def _validate_ssim_constants(K1, K2):
+    """Return valid SSIM constants; 不正な安定化係数は ValueError で拒否する。"""
+    checked = []
+    for name, value in (("K1", K1), ("K2", K2)):
+        try:
+            value = float(value)
+        except (TypeError, ValueError) as exc:
+            raise MetricContractError(
+                f"{name} must be a non-negative finite number, got {value!r}"
+            ) from exc
+        if not np.isfinite(value) or value < 0.0:
+            raise MetricContractError(
+                f"{name} must be a non-negative finite number, got {value!r}"
+            )
+        checked.append(value)
+    return tuple(checked)
+
+
 #: SSIM で float の幅 1.0 を推定してよい、実際の値の幅(max − min)の下限。
 _SSIM_MIN_SPAN_FOR_UNIT_RANGE = 0.25
 
@@ -799,6 +817,7 @@ def ssim_map(a, b, data_range=None, win_size=11, sigma=1.5, K1=0.01, K2=0.03,
     - 返り値: float64 マップ。1 が局所的に一致、負にもなりうる(構造が反転)。
     - 失敗: 形の不一致 / 空 / 非有限 / ``sigma <= 0`` / 偶数か 3 未満の ``win_size``。
     """
+    K1, K2 = _validate_ssim_constants(K1, K2)
     planes, dr, _ = _prep_ssim(a, b, data_range, win_size, sigma, channel_axis)
     maps = [_ssim_channel(pa, pb, dr, win_size, sigma, K1, K2, crop_border) for pa, pb in planes]
     return maps[0] if len(maps) == 1 else np.mean(np.stack(maps, axis=0), axis=0)
@@ -852,6 +871,7 @@ def ms_ssim(a, b, data_range=None, win_size=11, sigma=1.5, K1=0.01, K2=0.03,
 
     2 次元のグレー画像専用(色は ``channel_axis`` ではなくチャネルごとに呼ぶ)。
     """
+    K1, K2 = _validate_ssim_constants(K1, K2)
     fa, fb = _as_float_pair(a, b)
     if fa.ndim != 2:
         raise MetricContractError(f"ms_ssim takes 2-D grayscale images, got shape {fa.shape}")

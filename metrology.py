@@ -19,7 +19,7 @@
 from __future__ import annotations
 
 import numpy as np
-from lazy_scipy import lazy_attribute
+from lazy_scipy import ndimage
 
 
 def create_metrology_model() -> dict:
@@ -252,8 +252,8 @@ def _edge_on_profile(img, r0, c0, dr, dc, half=6.0, sigma=1.0):
     (符号つき、法線方向に増加なら正)を返す。エッジが無ければ None。"""
     k = int(np.ceil(half))
     ts = np.arange(-k, k + 1, dtype=float)
-    prof = map_coordinates(img, [r0 + ts * dr, c0 + ts * dc], order=1, mode="nearest")
-    sm = gaussian_filter1d(prof, sigma, mode="nearest") if sigma > 0 else prof
+    prof = ndimage.map_coordinates(img, [r0 + ts * dr, c0 + ts * dc], order=1, mode="nearest")
+    sm = ndimage.gaussian_filter1d(prof, sigma, mode="nearest") if sigma > 0 else prof
     g = np.gradient(sm)
     ag = np.abs(g)
     i = int(np.argmax(ag))

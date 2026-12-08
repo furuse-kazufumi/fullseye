@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_positive_finite
-from lazy_scipy import lazy_attribute
+from lazy_scipy import ndimage
 from lazy_optional import lazy_attribute
 
 Delaunay = lazy_attribute("scipy.spatial", "Delaunay")
@@ -97,12 +97,12 @@ def _sample(img, xs, ys, order=1):
     coords = np.stack([ys.ravel(), xs.ravel()], axis=0)  # map_coordinates は [row, col]
     if img.ndim == 3:
         chans = [
-            map_coordinates(img[..., c], coords, order=order, mode="nearest").reshape(H, W)
+            ndimage.map_coordinates(img[..., c], coords, order=order, mode="nearest").reshape(H, W)
             for c in range(img.shape[2])
         ]
         out = np.stack(chans, axis=-1)
     else:
-        out = map_coordinates(img, coords, order=order, mode="nearest").reshape(H, W)
+        out = ndimage.map_coordinates(img, coords, order=order, mode="nearest").reshape(H, W)
     return np.clip(out, 0.0, 1.0)
 
 

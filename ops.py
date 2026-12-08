@@ -2613,6 +2613,10 @@ OPS = tuple((op.name, op.fn) for op in REGISTRY)  # back-compat
 N_OPS = len(REGISTRY)
 N_SLOTS = 6
 GENOME_LEN = N_SLOTS * 3
+# One trailing value was accepted by older serialized records.  It does not
+# select a stage, but rejecting anything longer prevents silent truncation.
+# 旧形式の末尾値は一つだけ受けるが、それを超える入力は切り捨てない。
+GENOME_MAX_INPUT_LEN = 19
 
 # Optional library backends (scikit-image / OpenCV): wrap the ecosystem so op count
 # scales without reimplementing. Disable with IMGEVOLVE_NO_BACKENDS=1 for the pure,
@@ -3245,7 +3249,17 @@ class Stage:
 
 def decode(genome, start: str = IMAGE) -> list[Stage]:
     """Type-aware decode: each slot picks a sort-compatible op; sort threads through."""
-    g = np.clip(np.asarray(genome, np.float64), 0.0, 1.0)
+    try:
+        g = np.asarray(genome, np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("genome must be a one-dimensional numeric sequence") from exc
+    if g.ndim != 1:
+        raise ValueError(f"genome must be one-dimensional, got shape {g.shape}")
+    if g.size > GENOME_MAX_INPUT_LEN:
+        raise ValueError(
+            f"genome has {g.size} values; at most {GENOME_MAX_INPUT_LEN} are supported"
+        )
+    g = np.clip(g, 0.0, 1.0)
     sort = start
     out: list[Stage] = []
     for i in range(N_SLOTS):
