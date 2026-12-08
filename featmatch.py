@@ -94,7 +94,8 @@ _NATIVE_FEATURE_SPEED_GATE = {
     "sift": {256: 0.30716703383283833, 1024: 0.18929354105891877},
     "orb": {256: 0.8222868546855652, 1024: 0.2539410882797287},
 }
-_NATIVE_FEATURES_DEFAULT_APPROVED = all(
+_NATIVE_FEATURE_PARITY_APPROVED = True  # SPD6c の20条件 gate remains green / 20-condition parity is green.
+_NATIVE_FEATURES_DEFAULT_APPROVED = _NATIVE_FEATURE_PARITY_APPROVED and all(
     ratio < 0.9
     for detector in _NATIVE_FEATURE_SPEED_GATE.values()
     for ratio in detector.values()
