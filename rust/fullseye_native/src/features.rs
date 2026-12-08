@@ -11,6 +11,7 @@
 
 use pyo3::exceptions::PyValueError;
 use pyo3::PyResult;
+use rayon::prelude::*;
 use std::sync::OnceLock;
 
 #[derive(Debug)]
@@ -745,34 +746,41 @@ pub(crate) fn orb(
         }
         scored.sort_by(|a, b| b.0.total_cmp(&a.0));
         let smooth = gaussian(&level, lh, lw, 2.0, false);
-        for (score, y, x) in scored.into_iter().take(alloc[lev]) {
-            let mut m01 = 0.0;
-            let mut m10 = 0.0;
-            for dy in -15..=15 {
-                for dx in -15..=15 {
-                    if dx * dx + dy * dy <= 225 {
-                        let value =
-                            level[(y as isize + dy) as usize * lw + (x as isize + dx) as usize];
-                        m01 += value * dy as f64;
-                        m10 += value * dx as f64;
+        let selected: Vec<_> = scored.into_iter().take(alloc[lev]).collect();
+        let extracted: Vec<_> = selected
+            .par_iter()
+            .map(|(score, y, x)| {
+                let mut m01 = 0.0;
+                let mut m10 = 0.0;
+                for dy in -15..=15 {
+                    for dx in -15..=15 {
+                        if dx * dx + dy * dy <= 225 {
+                            let value = level
+                                [(*y as isize + dy) as usize * lw + (*x as isize + dx) as usize];
+                            m01 += value * dy as f64;
+                            m10 += value * dx as f64;
+                        }
                     }
                 }
-            }
-            let angle = m01.atan2(m10);
-            let c = angle.cos();
-            let s = angle.sin();
-            let mut desc = vec![0u8; 32];
-            for (bit, p) in pairs.iter().enumerate() {
-                let ax = round_even(c * p[0] - s * p[1]);
-                let ay = round_even(s * p[0] + c * p[1]);
-                let bx = round_even(c * p[2] - s * p[3]);
-                let by = round_even(s * p[2] + c * p[3]);
-                if smooth[(y as isize + ay) as usize * lw + (x as isize + ax) as usize]
-                    < smooth[(y as isize + by) as usize * lw + (x as isize + bx) as usize]
-                {
-                    desc[bit / 8] |= 1 << (7 - bit % 8);
+                let angle = m01.atan2(m10);
+                let c = angle.cos();
+                let s = angle.sin();
+                let mut desc = vec![0u8; 32];
+                for (bit, p) in pairs.iter().enumerate() {
+                    let ax = round_even(c * p[0] - s * p[1]);
+                    let ay = round_even(s * p[0] + c * p[1]);
+                    let bx = round_even(c * p[2] - s * p[3]);
+                    let by = round_even(s * p[2] + c * p[3]);
+                    if smooth[(*y as isize + ay) as usize * lw + (*x as isize + ax) as usize]
+                        < smooth[(*y as isize + by) as usize * lw + (*x as isize + bx) as usize]
+                    {
+                        desc[bit / 8] |= 1 << (7 - bit % 8);
+                    }
                 }
-            }
+                (*score, *y, *x, angle, desc)
+            })
+            .collect();
+        for (score, y, x, angle, desc) in extracted {
             rows.push((
                 score,
                 x as f64 * scale,
