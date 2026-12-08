@@ -19,7 +19,7 @@
 from __future__ import annotations
 
 import numpy as np
-from lazy_scipy import lazy_attribute
+from lazy_scipy import lazy_attribute, ndimage
 from backend_safe import require_positive_finite
 
 gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
@@ -128,7 +128,7 @@ def _profile(image, measure, pad=0):
     rows, cols = _extended_coords(measure, int(pad))
     w = int(measure.get("width", 1))
     if w <= 1:
-        return map_coordinates(im, [rows, cols], order=1, mode="nearest")
+        return ndimage.map_coordinates(im, [rows, cols], order=1, mode="nearest")
     # 幅方向(測定線の法線)に w サンプル平均
     dr = np.gradient(rows); dc = np.gradient(cols)
     norm = np.hypot(dr, dc) + 1e-12
@@ -136,7 +136,7 @@ def _profile(image, measure, pad=0):
     acc = np.zeros(len(rows))
     offs = np.linspace(-w / 2, w / 2, max(2, w))
     for o in offs:
-        acc += map_coordinates(im, [rows + nr * o, cols + nc * o], order=1, mode="nearest")
+        acc += ndimage.map_coordinates(im, [rows + nr * o, cols + nc * o], order=1, mode="nearest")
     return acc / len(offs)
 
 
@@ -198,10 +198,17 @@ def measure_pos(image, measure, sigma=1.0, threshold=0.1, transition="all"):
         raise ValueError("measure_pos: image is empty — pass at least one element")
     _check_measure_input(image, measure, sigma, "measure_pos")
     n = len(measure["rows"])
-    spacing = float(measure.get("spacing", 1.0))
+    try:
+        spacing = float(measure.get("spacing", 1.0))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("measure_pos: measure spacing must be a positive finite number") from exc
+    if not np.isfinite(spacing) or spacing <= 0.0:
+        raise ValueError(
+            f"measure_pos: measure spacing must be a positive finite number, got {spacing!r}"
+        )
     k = int(np.ceil(3.0 * max(float(sigma), 0.0))) + 2
     prof = _profile(image, measure, pad=k)
-    sm = gaussian_filter1d(prof, sigma, mode="nearest") if sigma > 0 else prof
+    sm = ndimage.gaussian_filter1d(prof, sigma, mode="nearest") if sigma > 0 else prof
     g = np.gradient(sm, spacing)
     ag = np.abs(g)
     rows_e, cols_e = _extended_coords(measure, k)

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 import numpy as np
-from lazy_scipy import lazy_attribute
+from lazy_scipy import lazy_attribute, ndimage
 
 gaussian_filter = lazy_attribute("scipy.ndimage", "gaussian_filter")
 map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
@@ -149,8 +149,8 @@ def _sample(image, uv, wrap_x=False):
         return np.full(uv.shape[:-1] + im.shape[2:], im.flat[0], dtype=float)
     if wrap_x: x=np.mod(x,im.shape[1])
     coords=[y,x]
-    if im.ndim==2: return map_coordinates(im,coords,order=1,mode="nearest")
-    return np.stack([map_coordinates(im[...,c],coords,order=1,mode="nearest") for c in range(im.shape[2])],axis=-1)
+    if im.ndim==2: return ndimage.map_coordinates(im,coords,order=1,mode="nearest")
+    return np.stack([ndimage.map_coordinates(im[...,c],coords,order=1,mode="nearest") for c in range(im.shape[2])],axis=-1)
 
 
 def cubemap_from_equirect(equi, face_size):
@@ -373,9 +373,9 @@ def equirect_filter_gaussian(image,sigma_deg):
     h,w=im.shape[:2]; sy=sigma_deg*h/180; out=np.empty_like(im)
     for y in range(h):
         lat=np.pi/2-(y+.5)*np.pi/h; sx=min(sigma_deg*w/(360*max(np.cos(lat),1e-3)),w/4)
-        row=gaussian_filter(im, (0,sx) if im.ndim==2 else (0,sx,0), mode=("nearest","wrap") if im.ndim==2 else ("nearest","wrap","nearest"))[y]
+        row=ndimage.gaussian_filter(im, (0,sx) if im.ndim==2 else (0,sx,0), mode=("nearest","wrap") if im.ndim==2 else ("nearest","wrap","nearest"))[y]
         out[y]=row
-    return gaussian_filter(out,(sy,0) if im.ndim==2 else (sy,0,0),mode="nearest")
+    return ndimage.gaussian_filter(out,(sy,0) if im.ndim==2 else (sy,0,0),mode="nearest")
 
 
 def equirect_stabilize(frames, residual_limit=0.08, sample_shape=(24, 48)):

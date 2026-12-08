@@ -25,7 +25,16 @@ def _run_in_clean_process(code: str) -> None:
 
 
 def test_fullseye_import_keeps_scipy_ndimage_lazy():
-    """The public import does not load scipy.ndimage / 公開 import は遅延を保つ。"""
+    """The public import does not load scipy.ndimage / 公開 import は遅延を保つ。
+
+    The first import with an empty ``FULLSEYE_CACHE_DIR`` (as the session conftest
+    gives) gates the composite recipes in ``backends_r3`` by running them once,
+    which loads scipy.ndimage, and caches the result. The laziness claim is about
+    the warm import, so prime the cache in one process and check a second one.
+    キャッシュが空の初回は backends_r3 がレシピを 1 度走らせて ndimage を読む
+    (結果はキャッシュ)。遅延の主張は 2 回目以降の import についてなので、先に 1 度 import する。
+    """
+    _run_in_clean_process("import fullseye")
     _run_in_clean_process(
         """
 import sys
