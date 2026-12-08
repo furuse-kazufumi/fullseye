@@ -1,4 +1,4 @@
-"""Optional Rust routes for exact-contract 2-D image filters / 厳密契約の 2-D 画像フィルタ用 Rust 経路。
+"""Optional Rust routes for gated 2-D image filters / gate 付き 2-D 画像フィルタ用 Rust 経路。
 
 The NumPy/SciPy implementations remain the reference and are used when the
 wheel is unavailable, disabled, or raises.  Every attempted call is recorded
@@ -25,7 +25,7 @@ except Exception as _native_error:  # noqa: BLE001
 
 _NATIVE_ROUTES: list[dict[str, str]] = []
 _SUPPORTED = (
-    "median", "gdilate", "gerode", "gopen", "gclose", "bothat", "tophat", "gray_tophat",
+    "median", "gdilate", "gerode", "gopen", "gclose", "bothat", "tophat",
     "mean_box", "gauss_filter", "bilateral", "unsharp",
 )
 
@@ -67,7 +67,7 @@ def _record(op: str, route: str, reason: str) -> None:
 
 
 def native_route_status() -> dict[str, object]:
-    """Return backend availability and the exact-contract gate state / 可用性と契約ゲートを返す。"""
+    """Return backend availability and gate state / 可用性と gate 状態を返す。"""
     return {
         "available": _native_compatibility()[0],
         "import_error": _NATIVE_IMPORT_ERROR,
@@ -109,7 +109,7 @@ def _shape(b: float) -> str:
 
 
 def try_apply(op: str, image, a: float, b: float):
-    """Try one exact-contract Rust filter and return ``(used, output)`` / Rust 経路を試す。
+    """Try one gated Rust filter and return ``(used, output)`` / gate 付き Rust 経路を試す。
 
     ``used=False`` means the caller must run its normal implementation.  An
     explicit ``FULLSEYE_FILTERS_BACKEND=native`` request raises on an absent or
@@ -136,7 +136,7 @@ def try_apply(op: str, image, a: float, b: float):
             raise RuntimeError("native filter backend requested but %s" % reason)
         return False, None
 
-    native_op = "tophat" if op == "gray_tophat" else op
+    native_op = op
     size = _size(a)
     border = "reflect"
     shape = "square"
@@ -169,9 +169,9 @@ def try_apply(op: str, image, a: float, b: float):
         if mode == "native":
             raise RuntimeError("native filter backend failed for %s: %s" % (op, error)) from error
         return False, None
-    route_reason = "exact-contract Rust filter"
+    route_reason = "explicit Rust filter with documented parity budget"
     if mode == "auto":
-        route_reason += "; " + gate_reason
+        route_reason = "bit-exact Rust filter; " + gate_reason
     _record(op, "native", route_reason)
     return True, np.asarray(result, dtype=np.float64)
 

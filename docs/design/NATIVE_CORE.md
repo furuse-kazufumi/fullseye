@@ -17,9 +17,9 @@ incompatible.
 
 ## Public contract / 公開契約
 
-- SIFT and ORB use the Rust detector and descriptor stages through the
-  explicit `*_fast` functions and, when the route ledger permits, through the
-  automatic route.
+- SIFT and ORB use the Rust detector and descriptor stages only through the
+  explicit `*_fast` functions or an explicit native backend request. Their
+  tolerated floating-point differences exclude them from the automatic route.
 - Feature matching uses Hamming for binary descriptors and L2 for floating
   descriptors. Float64 input stays float64 in the native path.
 - Integer images are normalized by their dtype maximum, including uint8
@@ -35,34 +35,64 @@ incompatible.
 Python 側でも形状と有限性を検査します。
 
 ## Routing policy / ルート選択
-
 The policy is stored in `rust/fullseye_native/auto_gate.json` and is measured
-per image-size bucket. A route is enabled only when parity and the measured
-ratio satisfy the ledger gate. The current checked-in run used seven
-alternating samples with the native and Python implementations and one thread
-per numerical backend.
+at the same core boundary on both sides: direct Python/NumPy/SciPy versus the
+direct Rust candidate, including conversion to the public output type. A route
+is eligible for automatic use only when it is bit-for-bit equal and the median
+candidate/reference ratio is below `0.9` at both 256² and 1024². Each bucket
+is then used only when its own row is also exact and below `0.9`. The checked-in
+run uses nine samples in rotating order in one process, with one thread per
+numerical backend. Ratios are always candidate/reference; lower is faster.
 
-| Operator | 256 x 256 | 1024 x 1024 |
-|---|---:|---:|
-| median | native, 0.148 | native, 0.058 |
-| gdilate | Python, 3.127 | Python, 0.912 |
-| gerode | Python, 2.682 | Python, 1.025 |
-| gopen | Python, 2.660 | Python, 0.932 |
-| gclose | Python, 1.907 | Python, 1.021 |
-| bothat | Python, 2.027 | native, 0.784 |
-| gray_tophat | Python, 1.926 | native, 0.871 |
-| bilateral | native, 0.814 | native, 0.047 |
-| mean_box | Python, 6.181 | Python, 1.296 |
-| gauss_filter | Python, 4.673 | Python, 1.070 |
-| unsharp | Python, 5.364 | Python, 0.907 |
-| features_sift | native, 0.430 | native, 0.178 |
-| features_orb | native, 0.853 | native, 0.239 |
-| features_match | Python, parity false | Python, parity false |
+両側を同じ核の境界で測る。すなわち、Python/NumPy/SciPy の核と Rust の核を
+直接呼び、公開出力型への変換までを両側に含める。自動経路に採用する条件は、
+bit 単位で一致し、かつ 256²・1024² の両方で候補/基準の中央値比が `0.9` 未満
+であること。そのうえで、実際の bucket の行も厳密一致かつ `0.9` 未満のときだけ
+使う。同一 process 内で順序を回転しながら 9 回、数値 backend は 1 thread で測る。
+比は常に候補/基準で、小さいほど速い。
 
-The ratio is native median time divided by Python median time; values below
-one favour native execution. The matcher remains on Python because its
-current parity gate is false. Explicit fast functions remain available for
-the native contract and fail closed instead of silently changing semantics.
+VSPD1 independently measured the decisive rows below. Only `median` passes the
+automatic gate. `lazy-import-fullseye` is the other `default_auto` SPEED_RULES
+row because lazy import is already the committed default, not a native kernel.
+
+VSPD1 が独立に測り直した判定用の行を次に示す。native 核で自動 gate を通るのは
+`median` だけ。SPEED_RULES のもう 1 つの `default_auto` である
+`lazy-import-fullseye` は、既に既定の import 経路だからであり、native 核ではない。
+
+| Operator | Equality / 一致 | 256² | 1024² | Route / 経路 |
+|---|---|---:|---:|---|
+| median | bit exact | 0.075 | 0.049 | default auto |
+| gdilate | bit exact | 0.597 | 1.122 | explicit |
+| gerode | bit exact | 0.719 | 1.174 | explicit |
+| gopen | bit exact | 1.033 | 1.164 | explicit |
+| gclose | bit exact | 0.685 | 1.090 | explicit |
+| bothat | bit exact | 1.092 | 1.103 | explicit |
+| tophat | bit exact | 1.152 | 1.063 | explicit |
+| bilateral | non-exact, within budget | 0.134 | 0.026 | explicit |
+| mean_box | non-exact, within budget | 2.016 | 2.234 | explicit |
+| gauss_filter | non-exact, within budget | 2.381 | 1.407 | explicit |
+| unsharp | non-exact, within budget | 2.339 | 0.812 | explicit |
+| features_sift | non-exact, within budget | 0.258 | 0.136 | explicit |
+| features_orb | non-exact, within budget | 0.834 | 0.274 | explicit |
+| features_match | non-exact | 1.937 | 2.505 | not adopted |
+
+The explicit tolerance budget is absolute `1e-9` for floating feature fields
+and exact equality for integer and descriptor fields. In VSPD1, SIFT and ORB
+stayed inside that budget. For filter outputs the same explicit `1e-9` ceiling
+applies; the observed maximum differences were `4.33e-15` (`mean_box`),
+`4.44e-16` (`gauss_filter`), `1.22e-15` (`bilateral`), and `4.44e-16`
+(`unsharp`). These paths remain available through the existing explicit
+backend setting or `features_sift_fast` / `features_orb_fast`; none of those
+tolerated results can silently enter `auto`. `features_match` is not adopted
+because it is non-exact and slower at both decisive sizes.
+
+明示経路の誤差予算は、feature の浮動小数 field が絶対誤差 `1e-9`、整数 field と
+descriptor は厳密一致。VSPD1 では SIFT/ORB がこの範囲に収まった。filter 出力も
+明示経路に限って絶対誤差 `1e-9` とし、実測最大差は `mean_box` が `4.33e-15`、
+`gauss_filter` が `4.44e-16`、`bilateral` が `1.22e-15`、`unsharp` が
+`4.44e-16` だった。既存の backend 明示指定または `features_sift_fast` /
+`features_orb_fast` で選べるが、許容差内という理由で `auto` には入れない。
+`features_match` は bit 不一致かつ両サイズで遅いため不採用。
 
 ## Distribution / 配布
 

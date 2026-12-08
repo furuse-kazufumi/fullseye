@@ -11,25 +11,27 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - Added the optional `fullseye-native` 1.3.0 Rust/abi3 package. Install it with
   `pip install "fullseye[native]"`; the ordinary package remains portable.
-- SIFT and ORB use the native route when the route ledger allows it. Filter
-  routing is measured per image-size bucket. Feature matching stays on Python
-  because its current parity gate is false, and absent or incompatible native
-  code falls back automatically.
+- The strict automatic gate now requires bit equality and native/Python median
+  ratios below 0.9 at both 256² and 1024². Independent VSPD1 measurement leaves
+  only the median filter on the automatic native route. SIFT and ORB remain
+  available through explicit backend selection or `*_fast`; feature matching
+  stays on Python. Absent or incompatible native code falls back automatically.
 - Integer image normalization is shared by both implementations, including
   uint8 `[0, 255]` to `[0, 1]`. ORB batching, float64 matching, finite-value
   checks, and fail-closed boundary validation are covered by tests.
 
-The checked-in route-ledger run used seven alternating samples with one
-thread per numerical backend. The values below are native median time divided
-by Python median time; below one favours native execution.
+VSPD1 used nine rotating samples in one process with one thread per numerical
+backend. The values below are native/Python median ratios; below one favours
+native execution. Tolerated-but-nonexact results cannot enter the automatic
+route.
 
 | Operator | 256 x 256 | 1024 x 1024 |
 |---|---:|---:|
-| SIFT | 0.430 | 0.178 |
-| ORB | 0.853 | 0.239 |
-| median filter | 0.148 | 0.058 |
-| bilateral filter | 0.814 | 0.047 |
-| feature matching | Python (parity false) | Python (parity false) |
+| SIFT (explicit, absolute budget 1e-9) | 0.258 | 0.136 |
+| ORB (explicit, absolute budget 1e-9) | 0.834 | 0.274 |
+| median filter (bit exact, automatic) | 0.075 | 0.049 |
+| bilateral filter (explicit, non-exact) | 0.134 | 0.026 |
+| feature matching (not adopted) | 1.937 | 2.505 |
 
 The release workflow for native wheels is manual and produces abi3 wheels for
 Windows x86_64, Linux x86_64/aarch64 when available, and macOS x86_64/arm64,

@@ -189,15 +189,25 @@ Two more doors, both new since 0.1.11 and both honest about their limits:
 
 ```bash
 pip install fullseye         # portable Studio, image/video/scientific I/O, 3-D interchange, reports and device adapters
-pip install "fullseye[native]"  # optional Rust/abi3 SIFT, ORB and ledger-selected filter routes
+pip install "fullseye[native]"  # optional Rust/abi3: median auto route; explicit SIFT/ORB fast routes
 fullseye setup --yes         # try every remaining backend independently + RAG; CUDA group only when CUDA is detected
 # from a checkout: pip install -e .   (compatibility extras remain available: .[opencv] .[gpu] ...)
 ```
 
-The native extra is optional. On the measured 1.3.0 route ledger it speeds up
-SIFT and ORB and selected filter/image-size buckets; feature matching remains
-on Python where its parity gate is not yet green. Without the extra, the
-portable Python/NumPy/SciPy routes are used automatically.
+The native extra is optional. Independent VSPD1 measurement permits only the
+bit-exact median kernel on the automatic route (native/Python median ratios
+0.075 at 256² and 0.049 at 1024²). SIFT and ORB are faster when explicitly
+selected (0.258/0.136 and 0.834/0.274 at 256²/1024²), but their floating fields
+are equal only within the declared absolute `1e-9` budget, so they never enter
+the automatic route. Feature matching remains on Python. Without the extra,
+the portable Python/NumPy/SciPy routes are used automatically.
+
+native extra は任意です。独立検証 VSPD1 で自動経路に採用できた native 核は、
+bit 一致する median だけでした（native/Python の中央値比は 256² で 0.075、
+1024² で 0.049）。SIFT/ORB は明示指定すれば速くなります（256²/1024² で
+0.258/0.136、0.834/0.274）が、浮動小数 field は宣言した絶対誤差 `1e-9` 内の
+一致であり bit 一致ではないため、自動経路には入りません。feature matching は
+Python のままです。extra が無ければ Python/NumPy/SciPy 経路を使います。
 
 `gui` remains a compatibility alias, so `pip install "fullseye[gui]"` still works but adds no
 duplicate dependency. `PySide6-Essentials` provides Studio's required Qt modules; its optional 3-D

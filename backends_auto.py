@@ -587,13 +587,6 @@ def _sh_graymorph(p):
         if op == "closing":
             return ndimage.grey_closing(x, footprint=fp)
         if op == "tophat":
-            try:
-                from native_filters import try_apply
-                used, output = try_apply("gray_tophat", x, a, 0.5)
-                if used:
-                    return output
-            except ImportError:
-                pass
             return _norm(ndimage.white_tophat(x, footprint=fp))
         if op == "bothat":
             return _norm(ndimage.black_tophat(x, footprint=fp))

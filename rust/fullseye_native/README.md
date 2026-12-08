@@ -44,10 +44,20 @@ The SIFT/ORB raw entry points return NumPy arrays for the `featmatch` adapter.
 The detector and descriptor stages use float64 arithmetic to match the Python
 contract; SIFT descriptors are narrowed to the public float32 table and ORB
 descriptors are 256-bit arrays. `features_sift_fast` and `features_orb_fast`
-are retained as explicit native entry points, while the measured parity gate
-allows the strict `auto` route to use the native implementation.
-The matching entry points do pass the signed index/distance/ratio gate and are
-used by the default Python `features_match` route when the wheel is installed.
+are explicit native entry points. Independent VSPD1 measurement found
+native/Python median ratios of 0.258/0.136 for SIFT and 0.834/0.274 for ORB at
+256²/1024², with floating fields inside an absolute `1e-9` budget but not bit
+exact. They therefore remain explicit and are never selected by strict
+`auto`. The matching entry points also remain explicit; `features_match`
+stays on Python because the native candidate was non-exact and slower at both
+decisive sizes (1.937/2.505).
+
+SIFT/ORB の native 経路は `features_sift_fast` / `features_orb_fast` または
+backend の明示指定で選びます。VSPD1 の native/Python 中央値比は 256²/1024² で
+SIFT が 0.258/0.136、ORB が 0.834/0.274 でしたが、浮動小数 field は絶対誤差
+`1e-9` 内の一致であり bit 一致ではありません。そのため strict `auto` には入りません。
+`features_match` も bit 不一致で、両サイズとも遅かったため（1.937/2.505）、
+既定は Python のままです。
 
 The ground-truth example and pytest tests live beside the crate. Every benchmark
 requires an explicit output path so results stay outside the checkout when desired:

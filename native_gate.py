@@ -16,6 +16,7 @@ from typing import Any
 LEDGER_PATH = Path(__file__).resolve().parent / "rust" / "fullseye_native" / "auto_gate.json"
 SCHEMA_VERSION = 1
 NATIVE_RATIO_LIMIT = 0.9
+REPRESENTATIVE_BUCKETS = ("256x256", "1024x1024")
 BUCKET_SPECS = (
     ("64x64", 64, 64),
     ("128x128", 128, 128),
@@ -51,13 +52,45 @@ def bucket_for_shape(shape: tuple[int, int] | list[int]) -> str:
 
 
 def _valid_stats(value: Any) -> bool:
-    if not isinstance(value, dict) or not isinstance(value.get("n"), int) or value["n"] < 7:
+    if not isinstance(value, dict) or not isinstance(value.get("n"), int) or value["n"] < 9:
         return False
     keys = ("median_s", "min_s", "q1_s", "q3_s")
     if not all(isinstance(value.get(key), (int, float)) and math.isfinite(float(value[key]))
                for key in keys):
         return False
     return value["min_s"] <= value["q1_s"] <= value["median_s"] <= value["q3_s"]
+
+
+def _strict_row(row: Any) -> bool:
+    """Return whether one row is exact and fast / 1 行が厳密かつ速いか返す。"""
+    if not isinstance(row, dict):
+        return False
+    parity = row.get("parity")
+    ratio = row.get("ratio")
+    return bool(
+        isinstance(parity, dict)
+        and parity.get("strict_exact") is True
+        and parity.get("ok") is True
+        and isinstance(ratio, (int, float))
+        and not isinstance(ratio, bool)
+        and math.isfinite(float(ratio))
+        and float(ratio) < NATIVE_RATIO_LIMIT
+    )
+
+
+def operator_passes_default_gate(rows: Any) -> bool:
+    """Apply the fixed two-size gate / 固定した 2 size の既定 gate を適用する。
+
+    Automatic routing requires bit equality and a native/Python median ratio
+    below 0.9 at both 256² and 1024². Tolerated-but-nonexact routes remain
+    available only through an explicit backend request.
+    自動経路は 256² と 1024² の両方で bit 一致かつ中央値比 0.9 未満を要する。
+    許容差内でも bit 不一致なら、明示 backend の経路だけに残す。
+    """
+    return bool(
+        isinstance(rows, dict)
+        and all(_strict_row(rows.get(bucket)) for bucket in REPRESENTATIVE_BUCKETS)
+    )
 
 
 def validate_ledger(ledger: Any) -> tuple[bool, str]:
@@ -67,10 +100,24 @@ def validate_ledger(ledger: Any) -> tuple[bool, str]:
     operators = ledger.get("operators")
     if not isinstance(operators, dict) or not operators:
         return False, "ledger has no operators"
+    policy = ledger.get("policy")
+    if not isinstance(policy, dict):
+        return False, "ledger policy is missing"
+    if policy.get("ratio_orientation") != "candidate/reference (native/Python)":
+        return False, "ledger ratio orientation is not candidate/reference"
+    if policy.get("native_ratio_lt") != NATIVE_RATIO_LIMIT:
+        return False, "ledger ratio limit is not 0.9"
+    if tuple(policy.get("representative_buckets") or ()) != REPRESENTATIVE_BUCKETS:
+        return False, "ledger representative buckets are not 256x256 and 1024x1024"
+    if not isinstance(policy.get("minimum_rounds"), int) or policy["minimum_rounds"] < 9:
+        return False, "ledger minimum rounds is below 9"
     bucket_ids = {spec[0] for spec in BUCKET_SPECS}
     for op, rows in operators.items():
         if not isinstance(op, str) or not isinstance(rows, dict):
             return False, "operator rows are malformed"
+        if not all(bucket in rows for bucket in REPRESENTATIVE_BUCKETS):
+            return False, "operator lacks a representative bucket"
+        eligible = operator_passes_default_gate(rows)
         for bucket, row in rows.items():
             if bucket not in bucket_ids or not isinstance(row, dict):
                 return False, "operator bucket row is malformed"
@@ -82,8 +129,19 @@ def validate_ledger(ledger: Any) -> tuple[bool, str]:
             if row.get("decision") not in {"native", "python"}:
                 return False, "operator decision is malformed"
             parity = row.get("parity")
-            if not isinstance(parity, dict) or not isinstance(parity.get("ok"), bool):
+            if not isinstance(parity, dict) or not isinstance(parity.get("ok"), bool) or not isinstance(
+                parity.get("strict_exact"), bool
+            ):
                 return False, "operator parity result is malformed"
+            expected_decision = "native" if eligible and _strict_row(row) else "python"
+            if row.get("decision") != expected_decision:
+                return False, "operator decision does not follow the fixed two-size gate"
+    recorded = ledger.get("default_auto_operators")
+    expected_operators = sorted(
+        op for op, rows in operators.items() if operator_passes_default_gate(rows)
+    )
+    if recorded != expected_operators:
+        return False, "default_auto_operators does not match the fixed two-size gate"
     return True, "valid"
 
 
@@ -110,26 +168,28 @@ def native_allowed(op: str, shape: tuple[int, int] | list[int],
     row = ledger.get("operators", {}).get(op, {}).get(bucket)
     if not isinstance(row, dict):
         return False, f"auto gate has no {op}/{bucket} measurement; fail-closed"
+    rows = ledger["operators"][op]
+    if not operator_passes_default_gate(rows):
+        return False, f"ledger {op}: representative 256x256/1024x1024 exact-speed gate failed"
     ratio = float(row["ratio"])
-    if row["decision"] == "native" and row["parity"]["ok"] and ratio < NATIVE_RATIO_LIMIT:
+    if row["decision"] == "native" and _strict_row(row):
         return True, f"ledger {op}/{bucket}: native ratio={ratio:.6f} < {NATIVE_RATIO_LIMIT}"
     return False, f"ledger {op}/{bucket}: Python ratio={ratio:.6f} or parity gate failed"
 
 
 def ledger_native_operators(path: Path | str | None = None) -> list[str]:
-    """List operators native in every measured bucket / 全区分で native の op を返す。"""
+    """List operators passing the fixed default gate / 固定既定 gate を通る op を返す。"""
     ledger, _ = load_ledger(path)
     if ledger is None:
         return []
-    result = []
-    for op, rows in ledger["operators"].items():
-        if all(row["decision"] == "native" and row["parity"]["ok"] and row["ratio"] < NATIVE_RATIO_LIMIT
-               for row in rows.values()):
-            result.append(op)
-    return sorted(result)
+    return sorted(
+        op for op, rows in ledger["operators"].items()
+        if operator_passes_default_gate(rows)
+    )
 
 
 __all__ = [
-    "BUCKET_SPECS", "LEDGER_PATH", "NATIVE_RATIO_LIMIT", "bucket_for_shape",
-    "ledger_native_operators", "load_ledger", "native_allowed", "validate_ledger",
+    "BUCKET_SPECS", "LEDGER_PATH", "NATIVE_RATIO_LIMIT", "REPRESENTATIVE_BUCKETS",
+    "bucket_for_shape", "ledger_native_operators", "load_ledger", "native_allowed",
+    "operator_passes_default_gate", "validate_ledger",
 ]

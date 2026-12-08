@@ -7,6 +7,8 @@ import pytest
 
 import featmatch as fm
 import native_gate
+import native_filters
+import ops
 
 
 def test_bucket_boundaries_use_pixel_area_and_aspect_ratio():
@@ -22,11 +24,56 @@ def test_checked_in_ledger_has_all_measured_operators_and_buckets():
     valid, reason = native_gate.validate_ledger(ledger)
     assert valid, reason
     assert set(ledger["operators"]) == {
-        "median", "gdilate", "gerode", "gopen", "gclose", "bothat", "gray_tophat",
+        "median", "gdilate", "gerode", "gopen", "gclose", "bothat", "tophat",
         "mean_box", "gauss_filter", "bilateral", "unsharp",
         "features_sift", "features_orb", "features_match",
     }
     assert all(len(rows) == 8 for rows in ledger["operators"].values())
+
+
+def test_ledger_keys_are_public_operator_names():
+    """Every measured key names its public operation / 全ての台帳 key は公開 op 名。"""
+    ledger, reason = native_gate.load_ledger()
+    assert ledger is not None, reason
+    filter_names = {name for name in ledger["operators"] if not name.startswith("features_")}
+    feature_names = set(ledger["operators"]) - filter_names
+    assert filter_names <= set(ops.RT)
+    assert all(callable(getattr(fm, name, None)) for name in feature_names)
+    assert "tophat" in filter_names
+    assert "gray_tophat" not in filter_names
+
+
+def test_fixed_default_gate_keeps_only_median_and_calls_every_native_bucket(monkeypatch):
+    """Every ledger-native bucket reaches Rust / 台帳が native とした全区分で Rust を呼ぶ。"""
+    pytest.importorskip("fullseye_native")
+    ledger, reason = native_gate.load_ledger()
+    assert ledger is not None, reason
+    assert ledger["default_auto_operators"] == ["median"]
+    assert native_gate.ledger_native_operators() == ["median"]
+    assert native_gate.operator_passes_default_gate(ledger["operators"]["median"])
+    assert all(
+        not native_gate.operator_passes_default_gate(rows)
+        for name, rows in ledger["operators"].items()
+        if name != "median"
+    )
+
+    monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
+    shapes = {bucket: (height, width) for bucket, height, width in native_gate.BUCKET_SPECS}
+    native_rows = [
+        (name, bucket)
+        for name, rows in ledger["operators"].items()
+        for bucket, row in rows.items()
+        if row["decision"] == "native"
+    ]
+    assert native_rows
+    for name, bucket in native_rows:
+        assert name == "median"
+        native_filters.clear_native_routes()
+        image = np.zeros(shapes[bucket], dtype=np.float64)
+        ops.RT[name](image, 0.6, 0.4)
+        route = native_filters.native_routes()[-1]
+        assert route["op"] == name
+        assert route["route"] == "native"
 
 
 def test_malformed_ledger_is_fail_closed(tmp_path):

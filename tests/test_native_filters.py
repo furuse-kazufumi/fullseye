@@ -10,7 +10,7 @@ import native_filters
 
 FILTERS = (
     "median", "gdilate", "gerode", "gopen", "gclose", "bothat",
-    "gray_tophat", "mean_box", "gauss_filter", "bilateral", "unsharp",
+    "tophat", "mean_box", "gauss_filter", "bilateral", "unsharp",
 )
 
 
@@ -88,7 +88,7 @@ def test_auto_does_not_select_routes_that_failed_the_speed_gate(image, monkeypat
     row = native_filters.native_routes()[-1]
     assert row["op"] == "mean_box"
     assert row["route"] == "python"
-    assert "ledger mean_box/64x64" in row["reason"]
+    assert "representative 256x256/1024x1024 exact-speed gate failed" in row["reason"]
 
 
 def test_auto_keeps_gdilate_python_when_the_ledger_rejects_it(image, monkeypatch):
@@ -99,7 +99,7 @@ def test_auto_keeps_gdilate_python_when_the_ledger_rejects_it(image, monkeypatch
     row = native_filters.native_routes()[-1]
     assert row["op"] == "gdilate"
     assert row["route"] == "python"
-    assert "ledger gdilate/64x64" in row["reason"]
+    assert "representative 256x256/1024x1024 exact-speed gate failed" in row["reason"]
 
 
 def test_auto_route_matches_the_measured_bucket(image, monkeypatch):
