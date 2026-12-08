@@ -11,6 +11,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
 mod features;
+mod filters;
 mod kernels;
 
 fn shape<T>(input: &PyReadonlyArray2<'_, T>, name: &str) -> PyResult<(usize, usize)>
@@ -95,6 +96,86 @@ fn validate_bilateral(
     let color = validate_sigma(sigma_color, name)?;
     let space = validate_sigma(sigma_space, name)?;
     Ok((diameter, color, space))
+}
+
+/// Float64 filters matching the public `ops.py` image contract. / 公開 `ops.py` の画像契約に一致する float64 フィルタ。
+#[pyfunction]
+#[allow(clippy::too_many_arguments)]
+fn filters_f64<'py>(
+    py: Python<'py>,
+    input: PyReadonlyArray2<'py, f64>,
+    op: &str,
+    size: usize,
+    border: &str,
+    shape: &str,
+    sigma: f64,
+    sigma_color: f64,
+    sigma_space: f64,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    let border = match border {
+        "reflect" => filters::Border::Reflect,
+        "nearest" => filters::Border::Nearest,
+        "constant" => filters::Border::Constant,
+        "wrap" => filters::Border::Wrap,
+        _ => return Err(PyValueError::new_err("filters_f64: unknown border mode")),
+    };
+    let shape = match shape {
+        "square" => filters::Shape::Square,
+        "cross" => filters::Shape::Cross,
+        "disc" => filters::Shape::Disc,
+        "line" => filters::Shape::Line,
+        _ => {
+            return Err(PyValueError::new_err(
+                "filters_f64: unknown structuring-element shape",
+            ))
+        }
+    };
+    if input.ndim() != 2 {
+        return Err(PyValueError::new_err(
+            "filters_f64: input must be a 2-D image",
+        ));
+    }
+    if size == 0 || size.is_multiple_of(2) || size > 255 {
+        return Err(PyValueError::new_err(
+            "filters_f64: window size must be an odd integer in 1..=255",
+        ));
+    }
+    let required_positive = [(sigma, "sigma"), (sigma_space, "sigma_space")];
+    for (value, name) in required_positive {
+        if !value.is_finite() || value <= 0.0 {
+            return Err(PyValueError::new_err(format!(
+                "filters_f64: {name} must be finite and > 0"
+            )));
+        }
+    }
+    if !sigma_color.is_finite()
+        || (op == "bilateral" && sigma_color <= 0.0)
+        || (op == "unsharp" && sigma_color < 0.0)
+    {
+        return Err(PyValueError::new_err(
+            "filters_f64: sigma_color must be finite and valid for the selected operator",
+        ));
+    }
+    let (height, width, values) = copy_input(&input, "filters_f64")?;
+    if values.iter().any(|value| !value.is_finite()) {
+        return Err(PyValueError::new_err(
+            "filters_f64: input contains NaN or infinity",
+        ));
+    }
+    let values = filters::apply(
+        &values,
+        height,
+        width,
+        op,
+        size,
+        border,
+        shape,
+        sigma,
+        sigma_color,
+        sigma_space,
+    )
+    .map_err(PyValueError::new_err)?;
+    output_array(py, height, width, values)
 }
 
 fn matrix_values(matrix: &PyReadonlyArray2<'_, f64>, name: &str) -> PyResult<[f64; 6]> {
@@ -609,6 +690,7 @@ fn array2_i64<'py>(
 
 #[pymodule]
 fn fullseye_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(filters_f64, m)?)?;
     m.add_function(wrap_pyfunction!(gaussian_u8, m)?)?;
     m.add_function(wrap_pyfunction!(gaussian_f32, m)?)?;
     m.add_function(wrap_pyfunction!(median_u8, m)?)?;

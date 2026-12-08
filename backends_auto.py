@@ -474,6 +474,13 @@ def _sh_linfilter(p):
     def fn(v, a, b):
         x = np.asarray(v, np.float64)
         if kind == "gauss":
+            try:
+                from native_filters import try_apply
+                used, output = try_apply("gauss_filter", x, a, 0.5)
+                if used:
+                    return output
+            except ImportError:
+                pass
             return ndimage.gaussian_filter(x, 0.3 + 2.7 * a)
         if kind == "mean":
             return ndimage.uniform_filter(x, _k(a))
@@ -568,6 +575,13 @@ def _sh_graymorph(p):
         if op == "closing":
             return ndimage.grey_closing(x, footprint=fp)
         if op == "tophat":
+            try:
+                from native_filters import try_apply
+                used, output = try_apply("gray_tophat", x, a, 0.5)
+                if used:
+                    return output
+            except ImportError:
+                pass
             return _norm(ndimage.white_tophat(x, footprint=fp))
         if op == "bothat":
             return _norm(ndimage.black_tophat(x, footprint=fp))
