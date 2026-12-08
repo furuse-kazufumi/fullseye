@@ -11,18 +11,19 @@
   "producer_commit": "c3104885e7b55e81f62a27c685c2879e351278ba",
   "decisive_profile": "numerical1_rayon1",
   "comparison_profile": "all_default",
+  "sha256_kind": "git-blob-lf",
   "rayon1_source": "rust/fullseye_native/auto_gate.json",
-  "rayon1_sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2",
+  "rayon1_sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
   "all_default_source": "docs/perf/native_all_default.json",
-  "all_default_sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+  "all_default_sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2"
  },
  "policy": {
   "ratio_orientation": "candidate/reference everywhere; values below 1 are faster",
   "default_auto": "strict equality and median ratio < 0.9 at both 256x256 and 1024x1024; non-exact paths must remain explicit with a tolerance budget",
   "worst_ratio": "maximum paired candidate/reference ratio across rounds when paired raw samples exist; otherwise the maximum observed case ratio; null means the raw rounds were unavailable",
   "rounds": 9,
-  "decisive_thread_profile": "OMP/MKL/NUMBA/OPENBLAS=1; Rayon unset/default",
-  "also_measured": "process-default numerical thread environment"
+  "decisive_thread_profile": "OMP/MKL/NUMBA/OPENBLAS/Rayon=1",
+  "also_measured": "OMP/MKL/NUMBA/OPENBLAS/Rayon unset/default"
  },
  "auto_gate_policy": {
   "ratio_orientation": "candidate/reference (native/Python)",
@@ -121,7 +122,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -234,7 +236,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -357,7 +360,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -468,7 +472,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -574,7 +579,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -680,7 +686,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -788,7 +795,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -883,7 +891,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -1089,19 +1098,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -1292,19 +1304,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -1706,19 +1721,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -2090,19 +2108,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -2474,19 +2495,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -2677,19 +2701,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -2880,19 +2907,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -3079,19 +3109,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -3278,19 +3311,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -3481,19 +3517,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -3680,19 +3719,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -3883,19 +3925,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -4086,19 +4131,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -4289,19 +4337,22 @@
       "scope": "repository",
       "path": "rust/fullseye_native/bench_auto_gate.py",
       "role": "source benchmark script",
-      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc"
+      "sha256": "b34e113d1c153d203752e8912ea48368d9bc161d4c41a39efe9e7cc219b7fedc",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "rust/fullseye_native/auto_gate.json",
       "role": "Rayon=1 raw result and runtime gate",
-      "sha256": "2f224cd637c7e69c46ca0d0fefd5c76e794904a79527265dc662ec8979c6a0d2"
+      "sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "7aae1fddaf47e674cf135cb952d2e29bb019ab945985e533e387617128e7cf5f"
+      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256_kind": "git-blob-lf"
      }
     ],
     "source_revisions": [
@@ -4398,7 +4449,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -4521,7 +4573,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -4657,7 +4710,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -4784,7 +4838,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -4910,7 +4965,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -5037,7 +5093,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -5160,7 +5217,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -5282,7 +5340,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -5404,7 +5463,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",
@@ -5531,7 +5591,8 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58"
+      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256_kind": "git-blob-lf"
      },
      {
       "scope": "external",

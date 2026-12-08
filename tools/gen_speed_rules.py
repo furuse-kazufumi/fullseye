@@ -34,9 +34,10 @@ def _read(path: Path) -> dict:
         return json.load(stream)
 
 
-def _sha256(path: Path) -> str:
-    """Hash one repository artifact / repo 内の artifact を hash する。"""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def _sha256_lf(path: Path) -> str:
+    """Hash canonical LF blob bytes / LF 正規化した blob bytes を hash する。"""
+    data = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
 
 
 def _gpu_for(name: str, accel: dict, auto: dict) -> dict:
@@ -148,7 +149,8 @@ def _published_artifacts(artifacts: list[dict]) -> list[dict]:
                 "scope": "repository",
                 "path": relative,
                 "role": role,
-                "sha256": _sha256(target),
+                "sha256": _sha256_lf(target),
+                "sha256_kind": "git-blob-lf",
             }
         else:
             name = PureWindowsPath(source_path).name
@@ -464,12 +466,17 @@ def build() -> dict:
             "producer_commit": gate["source_commit"],
             "decisive_profile": "numerical1_rayon1",
             "comparison_profile": "all_default",
+            "sha256_kind": "git-blob-lf",
             "rayon1_source": "rust/fullseye_native/auto_gate.json",
-            "rayon1_sha256": _sha256(AUTO_GATE),
+            "rayon1_sha256": _sha256_lf(AUTO_GATE),
             "all_default_source": "docs/perf/native_all_default.json",
-            "all_default_sha256": _sha256(ALL_DEFAULT),
+            "all_default_sha256": _sha256_lf(ALL_DEFAULT),
         },
-        "policy": verification["policy"],
+        "policy": {
+            **verification["policy"],
+            "decisive_thread_profile": "OMP/MKL/NUMBA/OPENBLAS/Rayon=1",
+            "also_measured": "OMP/MKL/NUMBA/OPENBLAS/Rayon unset/default",
+        },
         "auto_gate_policy": gate["policy"],
         "counts": counts,
         "n_rules": len(rules),

@@ -23,14 +23,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 SPD6i used nine rotating samples in one process with
 `OMP_NUM_THREADS=MKL_NUM_THREADS=NUMBA_NUM_THREADS=OPENBLAS_NUM_THREADS=1`
 and `RAYON_NUM_THREADS=1`. Ratios are native/Python; below one favours native.
-The bit-exact median filter measured 0.41 `[0.30, 0.48]` at 256² and
-0.35 `[0.33, 0.38]` at 1024², where brackets are the min/max paired per-round
-ratios. These are the values supporting its automatic classification.
+Combining the producer and matching independent direct-kernel verification,
+the bit-exact median filter's two nine-round paired ranges are 0.30–0.82 at
+256² and 0.33–0.45 at 1024². Both runs were bit-identical at both sizes, and
+the largest observed ratios, 0.82 and 0.45, are below the strict 0.9 cutoff.
+This is the evidence supporting its automatic classification.
 Tolerated-but-nonexact results cannot enter the automatic route.
 
-In a separate all-default parallel comparison, median measured
-0.03 `[0.02, 0.16]` at 256² and 0.06 `[0.04, 0.07]` at 1024²; those values do
-not participate in the automatic gate.
+In a separate all-default parallel comparison, the producer and independent
+ranges combine to 0.02–0.16 at 256² and 0.04–0.08 at 1024²; those values do not
+participate in the automatic gate.
 
 The release workflow for native wheels is manual and produces abi3 wheels for
 Windows x86_64, Linux x86_64/aarch64 when available, and macOS x86_64/arm64,

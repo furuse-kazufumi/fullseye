@@ -10,6 +10,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT_PATH = Path(ROOT)
 
 
+def _sha256_lf(data):
+    """Hash canonical LF bytes / LF 正規化した bytes を hash する。"""
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
 def _read(name):
     with open(os.path.join(ROOT, name), encoding="utf-8") as stream:
         return json.load(stream)
@@ -57,6 +62,19 @@ def test_native_rules_match_the_runtime_gate_and_public_tophat_key():
     assert set(gate["policy"]["thread_profile"].values()) == {1}
     assert all_default["profile_id"] == "all_default"
     assert set(all_default["policy"]["thread_profile"].values()) == {"default"}
+    assert ledger["policy"]["decisive_thread_profile"] == (
+        "OMP/MKL/NUMBA/OPENBLAS/Rayon=1"
+    )
+    assert ledger["policy"]["also_measured"] == (
+        "OMP/MKL/NUMBA/OPENBLAS/Rayon unset/default"
+    )
+    assert ledger["native_measurement"]["sha256_kind"] == "git-blob-lf"
+    assert ledger["native_measurement"]["rayon1_sha256"] == _sha256_lf(
+        (ROOT_PATH / ledger["native_measurement"]["rayon1_source"]).read_bytes()
+    )
+    assert ledger["native_measurement"]["all_default_sha256"] == _sha256_lf(
+        (ROOT_PATH / ledger["native_measurement"]["all_default_source"]).read_bytes()
+    )
     for name, buckets in gate["operators"].items():
         row = rules["native-" + name]
         assert row["conditions"]["native_package"] == "fullseye[native]"
@@ -133,9 +151,13 @@ def test_every_speed_source_artifact_has_verifiable_provenance():
             if artifact["scope"] == "repository":
                 path = ROOT_PATH / artifact["path"]
                 assert path.is_file(), (rule["id"], artifact["path"])
-                assert hashlib.sha256(path.read_bytes()).hexdigest() == artifact["sha256"]
+                assert artifact["sha256_kind"] == "git-blob-lf"
+                data_lf = path.read_bytes().replace(b"\r\n", b"\n")
+                assert _sha256_lf(data_lf) == artifact["sha256"]
+                assert _sha256_lf(data_lf.replace(b"\n", b"\r\n")) == artifact["sha256"]
             else:
                 assert artifact["scope"] == "external"
+                assert "sha256_kind" not in artifact
                 assert "path" not in artifact
                 assert artifact["artifact"]
                 assert artifact["status"] == "repo 外・VSPD1 検証時の hash"

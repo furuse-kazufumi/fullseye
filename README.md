@@ -196,25 +196,28 @@ fullseye setup --yes         # try every remaining backend independently + RAG; 
 
 The native extra is optional. The corrected SPD6i measurement after VSPD2 used
 nine alternating samples with OMP/MKL/NUMBA/OPENBLAS and Rayon all fixed to one.
-Only the bit-exact median kernel passed the automatic gate: its native/Python
-median ratios were 0.41 `[0.30, 0.48]` at 256² and 0.35 `[0.33, 0.38]` at
-1024² (brackets are the min/max paired per-round ratios). With every thread
-setting left at its default, a separate comparison measured 0.03 `[0.02, 0.16]`
-and 0.06 `[0.04, 0.07]`; these parallel values do not decide the automatic
-route. SIFT and ORB remain explicit because their floating fields agree only
-within the declared absolute `1e-9` budget, not bit-for-bit. Feature matching
-remains on Python. Without the extra, the portable Python/NumPy/SciPy routes
-are used automatically.
+Only the bit-exact median kernel passed the automatic gate. Combining the
+producer and matching independent direct-kernel verification, their two
+nine-round paired ranges are 0.30–0.82 times Python at 256² and 0.33–0.45 times
+at 1024². Both runs were bit-identical at both sizes, and the largest observed
+ratios, 0.82 and 0.45, are below the strict 0.9 cutoff. With every thread setting
+left at its default, the corresponding combined ranges are 0.02–0.16 and
+0.04–0.08; these parallel values do not decide the automatic route. SIFT and
+ORB remain explicit because their floating fields agree only within the declared
+absolute `1e-9` budget, not bit-for-bit. Feature matching remains on Python.
+Without the extra, the portable Python/NumPy/SciPy routes are used automatically.
 
 native extra は任意です。VSPD2 後の訂正実測 SPD6i は 9 回の交互測定を行い、
 OMP/MKL/NUMBA/OPENBLAS と Rayon を全て 1 に固定しました。自動経路の門を
-通ったのは bit 一致する median だけで、native/Python の中央値比は 256² で
-0.41 `[0.30, 0.48]`、1024² で 0.35 `[0.33, 0.38]` でした。角括弧は各回の
-比の最小・最大です。全スレッド設定を既定のままにした別の比較では、それぞれ
-0.03 `[0.02, 0.16]`、0.06 `[0.04, 0.07]` でしたが、この並列時の値は自動経路の
-採否には使いません。SIFT/ORB の浮動小数 field は宣言した絶対誤差 `1e-9` 内の
-一致であり bit 一致ではないため、明示経路だけに残します。feature matching は
-Python のままです。extra が無ければ Python/NumPy/SciPy 経路を使います。
+通ったのは bit 一致する median だけです。producer と同じ direct kernel の独立検証の
+各 9 回の範囲を合わせると、native/Python の時間比は 256² で 0.30〜0.82 倍、
+1024² で 0.33〜0.45 倍でした。両測定とも両サイズで bit 一致し、各サイズの
+最大比 0.82 と 0.45 も厳格な門の 0.9 未満です。全スレッド設定を既定のままにした
+別の比較の合成範囲は、それぞれ 0.02〜0.16 倍、0.04〜0.08 倍でしたが、この
+並列時の値は自動経路の採否には使いません。SIFT/ORB の浮動小数 field は宣言した
+絶対誤差 `1e-9` 内の一致であり bit 一致ではないため、明示経路だけに残します。
+feature matching は Python のままです。extra が無ければ Python/NumPy/SciPy 経路を
+使います。
 
 `gui` remains a compatibility alias, so `pip install "fullseye[gui]"` still works but adds no
 duplicate dependency. `PySide6-Essentials` provides Studio's required Qt modules; its optional 3-D
