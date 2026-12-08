@@ -10,7 +10,8 @@
 ``docs/i18n/op_summary.json`` に en / zh / tw / ko / de の訳がある —— それを検索面にする。
 
 **何を照合するか**: op 名(``_`` で区切った語)・HALCON 名・族 / 分類・入出力の型と、
-要約の多言語訳(ja 原文 + en / zh / tw / ko / de / hi)、それに人が書いた**文脈**(文献層のテーマ → op の
+要約の多言語訳(ja 原文 + en / zh / tw / ko / de / hi)、索引専用の既存日本語ヘルプ本文、
+それに人が書いた**文脈**(文献層のテーマ → op の
 対応表の「テーマ: なぜ使うか」、日本語の原文 ``t`` と英訳 ``te``、2026-10-15)。順位は BM25(語の希少さで重み付け)。
 文脈は要約と同じ重み —— 現場の言い方(「溶接ビード」/ "weld bead")を、表がその op に付けたときだけ拾う。
 
@@ -50,10 +51,27 @@ PKG_TUNING = "TUNING_CARDS.json"
 TEMPLATE_REQUIRED_OPS = frozenset({"ncc_locate", "shape_locate"})
 _STEM = 6
 _K1, _B = 1.2, 0.75
+_RRF_K = 60.0
+_RRF_BASE_WEIGHT = 3.0
+_W_JA_SUMMARY = 2.0
 #: 場ごとの重み: 名前に入っている語は要約の語より強い手掛かり
-_W_NAME, _W_HALCON, _W_META, _W_SUMMARY = 3, 2, 1, 1
+_W_NAME, _W_HALCON, _W_META, _W_SUMMARY, _W_IO = 3, 2, 1, 1, 3
 #: 文脈(文献層のテーマ表で人がその op に書いた行)の重み。要約と同じ。
 _W_CONTEXT = 1
+# An explicit OpenCV spelling identifies a small semantic family, but it is
+# evidence rather than an exact-name command.  Keep this below the ordinary
+# purpose/summary evidence so a family member can still win on the rest of a
+# query.
+# 明示的な OpenCV 名は小さな意味の族を示すが、完全一致の命令ではない。
+# 族の加点は普通の目的・要約の証拠より弱くし、残りの語で族内順位を決める。
+_W_API_FAMILY = 10.0
+_W_API_VARIANT = 20.0
+_W_PURPOSE = 1.75
+# Function words are discarded only while collapsing a matched compound phrase;
+# the broader tokenizer contract remains unchanged for existing queries.
+# 既存検索の契約を変えず、複合語を畳む場面だけ機能語を除く。
+_COMPOUND_STOP = frozenset(("a", "an", "the", "after", "before"))
+_NAME_ORDER_STOP = frozenset(("and", "from", "of", "the", "to"))
 
 _LATIN = re.compile(r"[0-9a-zß-ɏ]+")
 _CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿豈-﫿]+")
@@ -826,13 +844,39 @@ def _load_data(name: str) -> dict:
     return obj
 
 
+def _variant_key(row: dict) -> tuple[str, str | None, str | None]:
+    """Return the public identity of one generated operator variant.
+
+    The generated tables contain several rows for one public name.  The input
+    sort is the discriminant exposed by search and by the pipeline boundary;
+    output sort is retained as a defensive check when a table has two exits.
+    """
+    name = row.get("name", row.get("n", row.get("op")))
+    in_sort = row.get("in_sort", row.get("i"))
+    out_sort = row.get("out_sort", row.get("o"))
+    return str(name), normalize_sort(in_sort), normalize_sort(out_sort)
+
+
+def _variant_rows(rows: list[dict]) -> dict[tuple[str, str | None, str | None], dict]:
+    return {_variant_key(row): row for row in rows}
+
+
 def _probe_map() -> dict:
-    return {r["name"]: r for r in _load_data(PKG_PROBE)["ops"]}
+    """Index probes by variant, never by public name alone."""
+    return _variant_rows(_load_data(PKG_PROBE)["ops"])
 
 
 def _with_probe(row: dict, probes: dict) -> dict:
     out = dict(row)
-    out["probe"] = probes.get(row["name"], {"status": "not_in_registry", "reason": "not executable by fullseye.apply"})
+    key = _variant_key(row)
+    probe = probes.get(key)
+    if probe is None:
+        # A legacy/custom table may contain only one untyped row.  It is safe
+        # to use it only when the requested name has no typed alternative.
+        candidates = [value for probe_key, value in probes.items() if probe_key[0] == key[0]]
+        probe = candidates[0] if len(candidates) == 1 else None
+    out["probe"] = probe or {"status": "not_in_registry", "reason": "not executable by fullseye.apply",
+                              "in_sort": key[1], "out_sort": key[2]}
     return out
 
 
@@ -877,7 +921,8 @@ def prefer_mcp_executable(rows: list[dict], runnable, limit: int,
         raise ValueError("slots must be an int greater than or equal to 0")
     ranked = []
     for i, row in enumerate(rows):
-        executable = row["name"] in runnable
+        key = _variant_key(row)
+        executable = row["name"] in runnable or key in runnable
         ranked.append(((i + (0 if executable else slots), 0 if executable else 1, i), row, executable))
     return [dict(row, executable=executable) for _key, row, executable in sorted(ranked)[:limit]]
 
@@ -915,7 +960,7 @@ def mcp_unavailable(op: str, *, in_sort: str | None = None,
         if category and e.get("category") == category and e.get("verified_executable") and e["op"] != op)
         if shared < 0][:5]
     try:
-        card = next((c for c in _load_data(PKG_CARDS)["ops"] if c["name"] == op), None)
+        card = _card_for_variant(op, in_sort, out_sort)
     except (FileNotFoundError, ValueError):
         card = None
     if available_tools is None or "fullseye_op_help" in available_tools:
@@ -1015,10 +1060,13 @@ def _next_call_skeleton(row: dict, surface: str = "mcp") -> str:
         loader = "fullseye_load_image(path=...)"
     else:
         loader = "obtain handle of sort %s" % (sort or "required input")
-    try:
-        edge = next((e for e in _graph()["edges"] if e["op"] == op), None)
-    except (FileNotFoundError, ValueError):
-        edge = None
+    edge = _graph_edge_for_variant(op, sort, row.get("out_sort"))
+    if edge is None:
+        card = _card_for_variant(op, sort, row.get("out_sort"))
+        if card is not None:
+            return "call from Python: %s" % card["call"]
+        return "type-specific variant %s(%s -> %s) has no verified execution edge" % (
+            op, sort or "?", normalize_sort(row.get("out_sort")) or "?")
     # ★2026-11-03(完成度監査 A-2): MCP で実行できない op(``verified_executable`` でない = 台帳 op の大半)にも
     #   ``fullseye_pipeline(...)`` の骨格を付けていた。従うと ``fullseye_validate_pipeline`` が
     #   ``not_executable_in_mcp`` で拒む。MCP の外での呼び方(カードの ``call``)を返す。
@@ -1035,7 +1083,7 @@ def _next_call_skeleton(row: dict, surface: str = "mcp") -> str:
     if edge is not None and not edge.get("verified_executable"):
         reason = edge.get("not_executable_in_mcp") or edge.get("executable_reason") or "not_verified"
         try:
-            card = next((c for c in _load_data(PKG_CARDS)["ops"] if c["name"] == op), None)
+            card = _card_for_variant(op, sort, row.get("out_sort"))
         except (FileNotFoundError, ValueError):
             card = None
         call = (card or {}).get("call") or "see fullseye_op_cards"
@@ -1066,8 +1114,97 @@ SYNONYMS: tuple = (
     ("denoise", "noise", "despeckle"), ("blur", "smooth", "smoothing"), ("threshold", "binarize", "binarization"),
     ("calibration", "calibrate"), ("edge", "edges"), ("detect", "detection"),
     ("registration", "align", "alignment"),
+    # General English vocabulary bridges compound terms and common operations.
+    # 一般的な英語の語彙橋で、複合語とよく使う処理名をつなぐ。
+    ("deskew", "straighten", "straightening"), ("light field", "lightfield"),
+    ("unsharp mask", "sharpen", "sharpening"),
 )
 _W_SYNONYM = 0.6
+
+# OpenCV spellings are user vocabulary, not additional operators.  Keep this
+# table explicit and point every entry at an operator shipped by the index.
+# OpenCV の API 名は op ではなく利用者の語彙なので、索引にある実在 op だけへ明示的に対応づける。
+_API_ALIASES = {
+    "cv2bilateralfilter": ("cv_bilateral", "bilateral_filter", "bilateral", "xkor_bilateral"),
+    "bilateralfilter": ("cv_bilateral", "bilateral_filter", "bilateral", "xkor_bilateral"),
+    "cv2canny": ("cv_canny", "canny", "sk_canny", "xkor_canny"),
+    "canny": ("cv_canny", "canny", "sk_canny", "xkor_canny"),
+    "cv2threshold": ("threshold", "binary_threshold", "bin_threshold", "otsu", "sk_otsu", "cv_otsu", "cv_trunc"),
+    "threshold": ("threshold", "binary_threshold", "bin_threshold", "otsu", "sk_otsu", "cv_otsu", "cv_trunc"),
+    "cv2adaptivethreshold": ("cv_adaptive_mean", "cv_adaptive_gauss", "adaptive_gauss_thresh", "local_threshold", "dyn_threshold"),
+    "adaptivethreshold": ("cv_adaptive_mean", "cv_adaptive_gauss", "adaptive_gauss_thresh", "local_threshold", "dyn_threshold"),
+    "cv2findcontours": ("sk_find_contours",), "findcontours": ("sk_find_contours",),
+    "cv2houghcircles": ("cv_hough_circles", "hough_circle_trans"), "houghcircles": ("cv_hough_circles", "hough_circle_trans"),
+    "cv2houghlines": ("cv_hough_lines", "hough_line_trans"), "houghlines": ("cv_hough_lines", "hough_line_trans"),
+    "cv2houghlinesp": ("cv_hough_lines", "hough_line_trans"), "houghlinesp": ("cv_hough_lines", "hough_line_trans"),
+    "cv2goodfeaturestotrack": ("cv_good_features", "cv_min_eigen", "xkor_gftt", "cv_corner_harris", "cv_precorner"),
+    "goodfeaturestotrack": ("cv_good_features", "cv_min_eigen", "xkor_gftt", "cv_corner_harris", "cv_precorner"),
+    "cv2connectedcomponents": ("label_components", "blob_label", "connect_and_holes", "count_obj", "blob_count", "cv_cc_count"),
+    "connectedcomponents": ("label_components", "blob_label", "connect_and_holes", "count_obj", "blob_count", "cv_cc_count"),
+    "cv2connectedcomponentswithstats": ("label_components", "blob_label", "connect_and_holes", "count_obj", "blob_count", "cv_cc_count"),
+    "connectedcomponentswithstats": ("label_components", "blob_label", "connect_and_holes", "count_obj", "blob_count", "cv_cc_count"),
+    "cv2distancetransform": ("cv_dist", "distance_transform", "dist_transform", "dist_transform_abs"),
+    "distancetransform": ("cv_dist", "distance_transform", "dist_transform", "dist_transform_abs"),
+    "cv2warpperspective": ("projective_trans_image", "vx_warp_perspective"),
+    "warpperspective": ("projective_trans_image", "vx_warp_perspective"),
+    "cv2calibratecamera": ("camera_calibration", "camera_calibration_lm"),
+    "calibratecamera": ("camera_calibration", "camera_calibration_lm"),
+    "cv2matchtemplate": ("ncc_locate", "scc_match", "correlation_score"),
+    "matchtemplate": ("ncc_locate", "scc_match", "correlation_score"),
+    "cv2fastnlmeansdenoising": ("cv_nlmeans", "sk_nlm"), "fastnlmeansdenoising": ("cv_nlmeans", "sk_nlm"),
+    "cv2findfundamentalmat": ("ransac_fundamental",), "findfundamentalmat": ("ransac_fundamental",),
+    "cv2findhomography": ("ransac_homography",), "findhomography": ("ransac_homography",),
+    "cv2solvepnp": ("pnp_ransac",), "solvepnp": ("pnp_ransac",),
+    "cv2solvepnpransac": ("pnp_ransac",), "solvepnpransac": ("pnp_ransac",),
+    "cv2fitellipse": ("elliptic_axis_xld", "elliptic_axis"), "fitellipse": ("elliptic_axis_xld", "elliptic_axis"),
+    "cv2inpaint": ("xcv3_inpaint_ns", "xcv_inpaint", "xsk_inpaint"), "inpaint": ("xcv3_inpaint_ns", "xcv_inpaint", "xsk_inpaint"),
+    "cv2createclahe": ("cv_clahe", "clahe", "sk_adapthist", "xkor_clahe"), "createclahe": ("cv_clahe", "clahe", "sk_adapthist", "xkor_clahe"),
+    "cv2gaussianblur": ("cv_gaussian", "gauss_filter", "smooth_image", "gaussian"), "gaussianblur": ("cv_gaussian", "gauss_filter", "smooth_image", "gaussian"),
+    "cv2medianblur": ("cv_median", "median_image", "median", "sk_median_disk"), "medianblur": ("cv_median", "median_image", "median", "sk_median_disk"),
+    "cv2laplacian": ("cv_laplacian", "laplace", "xsp_morph_laplace", "xkor_laplacian", "xcv2_lap_var"), "laplacian": ("cv_laplacian", "laplace", "xsp_morph_laplace", "xkor_laplacian", "xcv2_lap_var"),
+    "cv2scharr": ("cv_scharr", "sk_scharr"), "scharr": ("cv_scharr", "sk_scharr"),
+    "cv2erode": ("cv_erode", "erosion_circle", "erosion_rectangle1", "reg_erode"), "erode": ("cv_erode", "erosion_circle", "erosion_rectangle1", "reg_erode"),
+    "cv2dilate": ("cv_dilate", "dilation_circle", "dilation_rectangle1", "reg_dilate"), "dilate": ("cv_dilate", "dilation_circle", "dilation_rectangle1", "reg_dilate"),
+    "cv2pyrmeanshiftfiltering": ("xcv2_meanshift",), "pyrmeanshiftfiltering": ("xcv2_meanshift",),
+    "cv2msercreate": ("segment_image_mser",), "msercreate": ("segment_image_mser",),
+    "cv2warppolar": ("polar_trans_image", "polar_trans_image_inv", "polar_trans_image_ext", "polar_trans_region_inv"),
+    "warppolar": ("polar_trans_image", "polar_trans_image_inv", "polar_trans_image_ext", "polar_trans_region_inv"),
+    "cv2convexhull": ("shape_trans_xld", "convex_hull", "get_region_convex"), "convexhull": ("shape_trans_xld", "convex_hull", "get_region_convex"),
+    "cv2moments": ("moments_xld", "xg_moments"), "moments": ("moments_xld", "xg_moments"),
+    "cv2humoments": ("xcv3_gray_hu1",), "humoments": ("xcv3_gray_hu1",),
+    "cv2fastfeaturedetector": ("xcv2_fast_count",), "fastfeaturedetector": ("xcv2_fast_count",),
+    "cv2agastcreate": ("xcv3_agast_count",), "agastcreate": ("xcv3_agast_count",),
+    "cv2briskcreate": ("xcv3_brisk_count",), "briskcreate": ("xcv3_brisk_count",),
+    "cv2siftcreate": ("xcv3_sift_count", "features_sift"), "siftcreate": ("xcv3_sift_count", "features_sift"),
+    "cv2orbcreate": ("xcv_orb_count", "xsk_orb_count", "features_orb"), "orbcreate": ("xcv_orb_count", "xsk_orb_count", "features_orb"),
+    "cv2createlinesegmentdetector": ("xcv3_lsd_count",), "createlinesegmentdetector": ("xcv3_lsd_count",),
+    "cv2denoisetvl1": ("xcv3_denoise_tvl1", "sk_tv", "sk_tv_bregman"), "denoisetvl1": ("xcv3_denoise_tvl1", "sk_tv", "sk_tv_bregman"),
+    "cv2detailenhance": ("xcv_detail_enhance", "xpil_detail"), "detailenhance": ("xcv_detail_enhance", "xpil_detail"),
+    "cv2edgepreservingfilter": ("xcv_edge_preserving",), "edgepreservingfilter": ("xcv_edge_preserving",),
+    "cv2pencilsketch": ("xcv_pencil_sketch",), "pencilsketch": ("xcv_pencil_sketch",),
+    "cv2stylization": ("xcv_stylization",), "stylization": ("xcv_stylization",),
+}
+
+# OpenCV constants are useful variant evidence, not standalone operators.
+# OpenCV の定数は単独の op ではなく、族内の変種を選ぶ証拠として扱う。
+_API_FLAG_ALIASES = {
+    "adaptivethreshgaussianc": ("cv_adaptive_gauss", "adaptive_gauss_thresh"),
+    "adaptivethreshmeanc": ("cv_adaptive_mean",),
+    "threshotsu": ("cv_otsu", "otsu", "sk_otsu", "binary_threshold", "bin_threshold"),
+    "threshtrunc": ("cv_trunc",),
+    "morphtophat": ("cv_tophat",), "morphblackhat": ("cv_blackhat",),
+    "morphopen": ("cv_open",), "morphclose": ("cv_close",), "morphgradient": ("cv_gradient",),
+    "tmccoeffnormed": ("ncc_locate", "scc_match", "correlation_score"),
+    "inpaintns": ("xcv3_inpaint_ns",), "inpainttelea": ("xcv_inpaint", "xsk_inpaint"),
+}
+# Unprefixed API names are accepted only when their original spelling is a
+# non-ordinary compound.  Keep the compact keys here because the lookup also
+# accepts harmless punctuation and underscores around an identifier.
+# 接頭辞なしで受けるのは、元の綴りが普通の単語でない複合名だけにする。
+_API_COMPOUND_ALIASES = frozenset(
+    key for key in _API_ALIASES
+    if not key.startswith("cv2")
+)
 
 # Failed shop-floor phrasings -> deterministic English retries.  Type names are
 # added separately below, so this table describes intent rather than topology.
@@ -1109,6 +1246,23 @@ JA_TERMS: tuple = (
     ("サーモグラフィ", "サーモグラフィー", "熱画像", "thermography", "thermal", "lockin"),
     ("赤外線", "infrared"), ("熱拡散", "thermal diffusion"), ("穴", "hole"), ("直径", "diameter"),
     ("精度", "accuracy", "uncertainty"), ("ムラ", "むら", "shading", "uneven background"),
+    # General measurement and imaging vocabulary; these are not benchmark-query phrases.
+    # 特定の設問ではなく、計測・画像処理で一般的な語だけを英語術語へ橋渡しする。
+    ("深度", "深度画像", "深度マップ", "depth", "depth map"),
+    ("内部パラメータ", "カメラ内部パラメータ", "intrinsics", "camera intrinsics"),
+    ("三次元", "3次元", "three dimensional", "3d"),
+    ("点群", "ポイントクラウド", "point cloud", "pointcloud"),
+    ("干渉計", "interferometer"), ("波面", "wavefront"), ("ツェルニケ", "Zernike"),
+    ("フィッティング", "fitting", "fit"), ("多項式", "polynomial"),
+    ("天体", "天体写真", "astronomy", "astronomical", "astro"),
+    ("人工衛星", "satellite"),
+    ("軌跡", "trail", "trails"), ("スタック", "stack", "stacking"),
+    ("外れ値", "outlier", "outliers", "clipping", "clip"),
+    ("異常検知", "異常", "anomaly detection", "anomaly"),
+    ("画素レベル", "pixel level", "pixel"), ("評価", "evaluate", "evaluation"),
+    ("成分", "component", "components"), ("分け", "分ける", "split", "separate"),
+    ("拡散反射", "拡散", "diffuse reflection", "diffuse"),
+    ("鏡面反射", "specular reflection", "specular"),
     # ★2026-11-15(独立レビュー): 「ピクセルをミリメートルに変換したい」で pixel_to_world / mm_per_px_from_reference が
     #   上位 5 件に出ず、「各ピクセル」を含む sk_sauvola などが来た。片仮名の語に英語の語の橋を足す
     #   (評価: tools/mcp_find_ops_eval.py。この問いは合わせるのに使ったので tuned と書いてある)。
@@ -1122,11 +1276,18 @@ _JA_REQUEST = __import__("re").compile(
     r"(?:の)?当て方|やり方|方法")
 
 
-def _ja_query(query: str) -> tuple[str, list[str], set[str]]:
+def _ja_query(query: str, tokenizer=None) -> tuple[str, list[str], set[str]]:
     """日本語の問い合わせから、依頼の言い回しを外した本文・橋渡しの英語の語・外す片仮名の切れ端を作る。"""
-    if not _KANA.search(_norm(query)):
+    if tokenizer is None:
+        tokenizer = tokenize
+    normalized = _norm(query)
+    has_japanese_bridge = any(
+        not word.isascii() and _fold(word) in _fold(normalized)
+        for group in JA_TERMS for word in group
+    )
+    if not _KANA.search(normalized) and not has_japanese_bridge:
         return query, [], set()
-    body = _JA_REQUEST.sub(" ", _norm(query))
+    body = _JA_REQUEST.sub(" ", normalized)
     body = body.replace("測りたい", "測定")
     bridged: list[str] = []
     drop: set[str] = set()
@@ -1137,11 +1298,130 @@ def _ja_query(query: str) -> tuple[str, list[str], set[str]]:
             continue
         for w in group:
             if w.isascii():
-                bridged.extend(tokenize(w))
+                bridged.extend(tokenizer(w))
         for w in hits:
+            drop |= set(tokenizer(w))
             if _KATAKANA_WORD.fullmatch(w) and len(w) >= 4:
-                drop |= set(tokenize(w))         # 片仮名の語の 2 文字の切れ端は使わない(英語の語で引く)
+                drop |= set(tokenizer(w))         # 片仮名の語の 2 文字の切れ端は使わない(英語の語で引く)
     return body, list(dict.fromkeys(bridged)), drop
+
+
+def _api_family(query: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return ``(family, preferred_variants)`` for an explicit API spelling.
+
+    The first tuple contains every indexed operator that performs the API's
+    documented job; the second contains members selected by flags such as
+    ``ADAPTIVE_THRESH_GAUSSIAN_C``.  Ordinary words still need the same
+    prefix/camel-case guard as :func:`_api_alias`.
+    明示的な API 名から「同じ働きの op の族」と「定数が選ぶ変種」を返す。
+    普通の単語には従来どおり接頭辞または camelCase 複合名を要求する。
+    """
+    families: list[tuple[str, ...]] = []
+    preferred: list[str] = []
+
+    # A dotted cv/cv2 prefix is the unambiguous signal that an ordinary word
+    # is meant as an OpenCV API name.  Match the identifier before tokenizing
+    # so ``cv2.Canny`` and ``cv.threshold`` remain usable.
+    for match in re.finditer(r"(?<![A-Za-z0-9_])cv(?:2)?\.([A-Za-z][A-Za-z0-9_]*)", query):
+        alias = "cv2" + re.sub(r"[^a-z0-9]+", "", _fold(match.group(1)))
+        family = _API_ALIASES.get(alias)
+        if family is not None:
+            families.append(family)
+
+    # Without the prefix, require the original identifier to show a
+    # camel-case compound.  Lowercasing first would make ordinary words such
+    # as ``canny`` indistinguishable from API spellings.
+    for identifier in re.findall(r"[A-Za-z][A-Za-z0-9_]*", query):
+        if not re.search(r"[a-z][A-Z]", identifier):
+            continue
+        alias = re.sub(r"[^a-z0-9]+", "", _fold(identifier))
+        family = _API_ALIASES.get(alias) if alias in _API_COMPOUND_ALIASES else None
+        if family is not None:
+            families.append(family)
+
+    for identifier in re.findall(r"[A-Za-z][A-Za-z0-9_]*", query):
+        flag = re.sub(r"[^a-z0-9]+", "", _fold(identifier))
+        preferred.extend(_API_FLAG_ALIASES.get(flag, ()))
+
+    family_out = tuple(dict.fromkeys(op for family in families for op in family))
+    preferred_out = tuple(dict.fromkeys(preferred))
+    if not family_out and preferred_out:
+        family_out = preferred_out
+    return family_out, preferred_out
+
+
+def _api_alias(query: str) -> str | None:
+    """Return a shipped operator for an explicit OpenCV/API spelling.
+
+    API names are matched only against the vetted table; arbitrary identifiers
+    still have to earn their rank from the search index.
+    明示表にある API 名だけを解決し、任意の識別子は索引で順位を得る。
+    """
+    family, preferred = _api_family(query)
+    return (preferred[0] if preferred else family[0]) if family else None
+
+
+# Purpose words are deliberately small, reusable groups rather than entries
+# for individual benchmark questions.  Their bonus is stronger than a word
+# bridge but weaker than an exact op name, so ``detect`` can beat a generic
+# bridge while an explicit API family remains context-ranked.
+# 目的語は個別設問の表ではなく再利用できる小さな組にする。橋より強く、
+# op 名の完全一致より弱い加点なので、検出などの目的が一般語橋に負けない。
+_PURPOSE_GROUPS = (
+    ("align", ("位置合わせ", "レジストレーション", "整列", "照合", "合わせる", "align", "alignment", "registration", "register")),
+    ("detect", ("検出", "見つけ", "探す", "detect", "detection", "find")),
+    ("remove", ("除去", "取り除", "除く", "消し", "remove", "denoise", "inpaint")),
+    ("measure", ("測定", "計測", "測り", "measure", "measurement")),
+    ("count", ("数え", "個数", "count", "number of")),
+    ("transform", ("変換", "convert", "transform", "warp")),
+    ("fit", ("当てはめ", "フィット", "fit", "fitting")),
+    ("calibrate", ("校正", "較正", "calibrat")),
+    ("estimate", ("推定", "求め", "estimate", "recover", "solve")),
+    ("split", ("分ける", "分離", "split", "separate")),
+)
+
+_ACTION_PURPOSES = frozenset(("align", "detect", "remove", "count", "transform", "split"))
+_METRIC_NAME = re.compile(
+    r"(?:^|_)(?:error|metric|score|quality|similarity|mutual_information|"
+    r"measure|measurement|residual|loss|rmse|mae|mse|correlation)(?:_|$)"
+)
+_METRIC_TEXT = re.compile(
+    r"(?:\u6307\u6a19|\u985e\u4f3c\u5ea6|\u76f8\u4e92\u60c5\u5831\u91cf|\u504f\u5dee|\u5e73\u5766\u5ea6|"
+    r"\u8a55\u4fa1|\u8ddd\u96e2|\u30b9\u30b3\u30a2|\u985e\u4f3c|metric|similarity|"
+    r"mutual information|deviation|distance|score|quality|error|residual)", re.IGNORECASE
+)
+
+
+def _is_metric_operator(row: dict) -> bool:
+    """Classify measurement/score operators from their reusable name shape.
+
+    This deliberately uses suffix families rather than a list of operator names,
+    so a newly added ``*_metric`` or ``*_error`` op receives the same ordering
+    rule.  指標・誤差の名前の型だけで判定し、個別 op 名の表は持たない。
+    """
+    if _METRIC_NAME.search(_norm(str(row.get("n") or ""))):
+        return True
+    text = " ".join(str(x) for x in ((row.get("s") or {}).values()))
+    text += " " + str(row.get("ja_index") or "")
+    return bool(_METRIC_TEXT.search(text))
+
+
+def _purpose_groups(query: str) -> tuple[str, ...]:
+    """Find reusable purpose groups present in a query / 問いの目的語の組を拾う。"""
+    q = _fold(_norm(query))
+    return tuple(name for name, terms in _PURPOSE_GROUPS
+                 if any(_fold(term) in q for term in terms))
+
+
+def _row_purpose_groups(row: dict) -> set[str]:
+    """Return purpose groups stated by an op's summaries and context / op の目的語を返す。"""
+    text = " ".join(str(x) for x in ((row.get("s") or {}).values()))
+    text += " " + str(row.get("ja_index") or "")
+    text += " " + " ".join(str(x) for x in (row.get("t") or ()))
+    text += " " + " ".join(str(x) for x in (row.get("te") or ()))
+    folded = _fold(text)
+    return {name for name, terms in _PURPOSE_GROUPS
+            if any(_fold(term) in folded for term in terms)}
 
 
 #: ヒンディー語の日常語 → 英語の術語(訳の方針で術語は英語のまま書いたので、日常語で引いても当たるように)。
@@ -1158,11 +1438,31 @@ def _norm(text: str) -> str:
     return unicodedata.normalize("NFKC", text or "").lower()
 
 
+_SEARCH_KANA = str.maketrans({
+    **dict(zip("ぁぃぅぇぉっゃゅょゎゕゖ", "あいうえおつやゆよわかけ")),
+    **dict(zip("ァィゥェォッャュョヮヵヶ", "アイウエオツヤユヨワカケ")),
+    "ー": None,
+})
+
+
+def _search_norm(text: str) -> str:
+    """Normalize Japanese length/small-kana spelling for both sides of search.
+
+    This is orthographic normalization, not a vocabulary or synonym table:
+    ``ー`` is omitted and small kana use their ordinary kana form.  The same
+    function is called while indexing and querying.  索引と問い合わせの
+    両方に同じ長音・小書き仮名の正規化をかけ、語彙表は持たない。
+    """
+    return _norm(text).translate(_SEARCH_KANA)
+
+
 def tokenize(text: str) -> list[str]:
     """検索語に切る: ラテン文字は語(長い語は先頭 6 文字)、漢字・仮名・ハングルは 2 文字ずつ。"""
-    t = _norm(text).replace("_", " ")
+    t = _search_norm(text).replace("_", " ")
     out: list[str] = []
     for w in _LATIN.findall(t):
+        if w.isdigit():
+            continue
         out.append(w[:_STEM] if len(w) > _STEM else w)
     out.extend(w for w in _DEVANAGARI.findall(t) if w not in ("।", "॥") and w not in _HI_STOP)
     for rx in (_CJK, _HANGUL):
@@ -1172,6 +1472,42 @@ def tokenize(text: str) -> list[str]:
             else:
                 out.extend(run[i:i + 2] for i in range(len(run) - 1))
     return out
+
+
+def _legacy_tokenize(text: str) -> list[str]:
+    """Tokenize the established general layer without spelling folding.
+
+    既存の通常層の順位を保つため、正規化前の分割を使う。
+    """
+    t = _norm(text).replace("_", " ")
+    out: list[str] = []
+    for w in _LATIN.findall(t):
+        if not w.isdigit():
+            out.append(w[:_STEM] if len(w) > _STEM else w)
+    out.extend(w for w in _DEVANAGARI.findall(t) if w not in ("।", "॥") and w not in _HI_STOP)
+    for rx in (_CJK, _HANGUL):
+        for run in rx.findall(t):
+            if len(run) == 1:
+                out.append(run)
+            else:
+                out.extend(run[i:i + 2] for i in range(len(run) - 1))
+    return out
+
+
+def _kana_head_query(query: str, tokens: list[str]) -> list[str]:
+    """For a standalone kana word, keep only its word-head n-gram.
+
+    A short interior kana fragment is not enough evidence for a Japanese query.
+    The public tokenizer remains backward-compatible for mixed Japanese text;
+    this guard applies the boundary rule where the query itself is one kana
+    word.  単独のかな語では語頭だけを証拠にし、既存の混在文の分割契約は保つ。
+    """
+    if not re.fullmatch(r"[぀-ヿ\s]+", _norm(query)):
+        return tokens
+    runs = re.findall(r"[぀-ヿ]+", _norm(query))
+    if not runs or any(len(run) < 4 for run in runs):
+        return tokens
+    return [run[:2] if len(run) > 1 else run for run in runs]
 
 
 def detect_lang(query: str) -> str:
@@ -1185,6 +1521,11 @@ def detect_lang(query: str) -> str:
     if _HANGUL.search(q):
         return "ko"
     if _KANA.search(q):
+        return "ja"
+    if any(
+        not word.isascii() and _fold(word) in _fold(q)
+        for group in JA_TERMS for word in group
+    ):
         return "ja"
     if _CJK.search(q):
         return "zh"
@@ -1211,17 +1552,72 @@ def _fold(text: str) -> str:
     return "".join(c for c in t if not unicodedata.combining(c)).replace("ß", "ss")
 
 
-def _synonym_tokens(query: str, have: set) -> list[str]:
+def _synonym_tokens(query: str, have: set, tokenizer=tokenize) -> list[str]:
     """問い合わせに含まれる言い換え表の語について、同じ組の他の語の検索語(既にあるものは除く)。"""
     fq = _fold(query)
     out: list[str] = []
     for group in SYNONYMS + HI_TERMS:
         if any(_fold(w) in fq for w in group):
             for w in group:
-                for tok in tokenize(w):
+                for tok in tokenizer(w):
                     if tok not in have and tok not in out:
                         out.append(tok)
     return out
+
+
+def _phrase_tokens(query: str, have: set, tokenizer=tokenize) -> list[str]:
+    """Return full-weight tokens for a matched compound synonym.
+
+    A compound such as ``light field`` should count as one semantic bridge,
+    not merely as two weak words that lose to a longer summary.
+    「light field」のような複合語は、長い要約に負けないよう通常の重みで橋渡しする。
+    """
+    fq = _fold(query)
+    out: list[str] = []
+    for group in SYNONYMS:
+        if not any(" " in word and _fold(word) in fq for word in group):
+            continue
+        for word in group:
+            if " " in word and _fold(word) in fq:
+                continue
+            for tok in tokenizer(word):
+                if tok not in have and tok not in out:
+                    out.append(tok)
+    return out
+
+
+def _phrase_parts(query: str, tokenizer=tokenize) -> set[str]:
+    """Return component tokens replaced by a matched compound synonym.
+
+    This prevents ``light`` + ``field`` from outranking the exact ``lightfield``
+    metadata match merely because another summary happens to contain both words.
+    複合語の構成片を置き換え、別の要約に同じ 2 語があるだけで上位になるのを防ぐ。
+    """
+    fq = _fold(query)
+    parts: set[str] = set()
+    for group in SYNONYMS:
+        for word in group:
+            if " " in word and _fold(word) in fq:
+                parts.update(tokenizer(word))
+    return parts
+
+
+def _query_tokens(query: str, tokenizer=tokenize) -> tuple[list[str], list[str]]:
+    """Build query tokens for one layer using its tokenizer.
+
+    層ごとの tokenizer を使って検索語を組み立てる。
+    """
+    body, bridged, drop = _ja_query(query, tokenizer=tokenizer)
+    q = [t for t in dict.fromkeys(tokenizer(body) + bridged) if t not in drop]
+    q = _kana_head_query(query, q)
+    if not q:
+        q = list(dict.fromkeys(tokenizer(query)))
+    phrase_parts = _phrase_parts(query, tokenizer=tokenizer)
+    if phrase_parts:
+        q = [token for token in q if token not in phrase_parts and token not in _COMPOUND_STOP]
+    q.extend(_phrase_tokens(query, set(q), tokenizer=tokenizer))
+    q = list(dict.fromkeys(q))
+    return q, _synonym_tokens(query, set(q), tokenizer=tokenizer)
 
 
 def _pick_lang(query: str, qtok: list, top_rows: list) -> str:
@@ -1266,33 +1662,153 @@ def load_index(path: str | None = None) -> dict:
     if not rows:
         raise ValueError("%s に op が 0 件(生成が壊れている)" % PKG_SEARCH)
     docs: list[Counter] = []
+    ja_docs: list[Counter] = []
+    ja_summary_docs: list[Counter] = []
+    ja_detail_docs: list[Counter] = []
+    ja_summary_df: Counter = Counter()
+    ja_detail_df: Counter = Counter()
     df: Counter = Counter()
     for r in rows:
         tf: Counter = Counter()
-        for tok in tokenize(r["n"]):
+        for tok in _legacy_tokenize(r["n"]):
             tf[tok] += _W_NAME
-        for tok in tokenize(r.get("h") or ""):
+        for tok in _legacy_tokenize(r.get("h") or ""):
             tf[tok] += _W_HALCON
-        for tok in tokenize(" ".join(x for x in (r.get("d"), r.get("c"), r.get("i"), r.get("o")) if x)):
+        for tok in _legacy_tokenize(" ".join(x for x in (r.get("d"), r.get("c")) if x)):
             tf[tok] += _W_META
+        for tok in _legacy_tokenize(" ".join(x for x in (r.get("i"), r.get("o")) if x)):
+            tf[tok] += _W_IO
         for txt in (r.get("s") or {}).values():
-            for tok in tokenize(txt):
+            for tok in _legacy_tokenize(txt):
                 tf[tok] += _W_SUMMARY
         for txt in list(r.get("t") or ()) + list(r.get("te") or ()):
-            for tok in tokenize(txt):
+            for tok in _legacy_tokenize(txt):
                 tf[tok] += _W_CONTEXT
         docs.append(tf)
-        df.update(tf.keys())
+        ja_tf = tf.copy()
+        for tok in _legacy_tokenize(r.get("ja_index") or ""):
+            ja_tf[tok] += _W_SUMMARY
+        ja_docs.append(ja_tf)
+        ja_summary_tf = Counter(tokenize(r.get("ja_summary") or ""))
+        ja_detail_tf = Counter(tokenize(r.get("ja_detail") or ""))
+        ja_summary_docs.append(ja_summary_tf)
+        ja_detail_docs.append(ja_detail_tf)
+        ja_summary_df.update(ja_summary_tf.keys())
+        ja_detail_df.update(ja_detail_tf.keys())
+        df.update(ja_tf.keys())
     lens = [sum(tf.values()) for tf in docs]
     avg = sum(lens) / len(lens)
+    # Keep the historical BM25 document length.  The detailed Japanese help is
+    # an auxiliary retrieval field, not a reason to dilute the established
+    # name/summary ranking for every Japanese query.
+    ja_lens = lens
     n = len(rows)
     idf = {t: math.log(1.0 + (n - c + 0.5) / (c + 0.5)) for t, c in df.items()}
+    ja_summary_idf = {t: math.log(1.0 + (n - c + 0.5) / (c + 0.5))
+                      for t, c in ja_summary_df.items()}
+    ja_detail_idf = {t: math.log(1.0 + (n - c + 0.5) / (c + 0.5))
+                     for t, c in ja_detail_df.items()}
     names, aliases = _name_tables(rows)
     built = {"rows": rows, "docs": docs, "lens": lens, "avg": avg, "idf": idf, "names": names,
+             "ja_docs": ja_docs, "ja_lens": ja_lens,
+             "ja_summary_docs": ja_summary_docs, "ja_summary_lens": [sum(x.values()) for x in ja_summary_docs],
+             "ja_summary_avg": sum(sum(x.values()) for x in ja_summary_docs) / n,
+             "ja_summary_idf": ja_summary_idf,
+             "ja_detail_docs": ja_detail_docs, "ja_detail_lens": [sum(x.values()) for x in ja_detail_docs],
+             "ja_detail_avg": sum(sum(x.values()) for x in ja_detail_docs) / n,
+             "ja_detail_idf": ja_detail_idf,
              "aliases": aliases,
              "n_ops": n, "languages": raw.get("languages") or list(LANGS)}
     _CACHE[key] = built
     return built
+
+
+def _bm25_scores(docs: list[Counter], lens: list[int], avg: float, idf: dict,
+                 q: list[str], extra: list[str] | tuple[str, ...] = ()) -> tuple[dict[int, float], Counter]:
+    """Score one retrieval field with deterministic BM25.
+
+    1 つの索引欄を既存の決定的な BM25 規則で採点する。
+    """
+    scores: dict[int, float] = {}
+    matched: Counter = Counter()
+    avg = max(float(avg), 1e-12)
+    for tok in q:
+        w = idf.get(tok)
+        if w is None:
+            continue
+        for i, tf in enumerate(docs):
+            f = tf.get(tok)
+            if f:
+                scores[i] = scores.get(i, 0.0) + w * f * (_K1 + 1) / (
+                    f + _K1 * (1 - _B + _B * lens[i] / avg))
+                matched[i] += 1
+    for tok in extra:
+        w = idf.get(tok)
+        if w is None:
+            continue
+        for i, tf in enumerate(docs):
+            f = tf.get(tok)
+            if f:
+                scores[i] = scores.get(i, 0.0) + _W_SYNONYM * w * f * (_K1 + 1) / (
+                    f + _K1 * (1 - _B + _B * lens[i] / avg))
+    return scores, matched
+
+
+def _apply_search_boosts(scores: dict[int, float], matched: Counter, rows: list[dict], q: list[str],
+                         query: str, purpose: set[str], exact: int | None,
+                         api_family: tuple[tuple[str, ...], tuple[str, ...]]) -> None:
+    """Apply ranking adjustments shared by both layers.
+
+    通常層と日本語層に共通する順位補正を適用する。
+    """
+    for i in scores:
+        scores[i] *= max(matched[i], 0.5) / max(len(q), 1)
+    for i in scores:
+        name_terms = [tok for tok in _legacy_tokenize(rows[i]["n"]) if tok not in _NAME_ORDER_STOP]
+        pos = -1
+        ordered = 0
+        for term in name_terms:
+            try:
+                pos = q.index(term, pos + 1)
+            except ValueError:
+                break
+            ordered += 1
+        if ordered >= 2:
+            scores[i] += 10.0 * (ordered - 1)
+    if purpose:
+        for i in scores:
+            scores[i] += _W_PURPOSE * len(purpose & _row_purpose_groups(rows[i]))
+    query_mentions_metric = bool(_METRIC_TEXT.search(query) or _METRIC_NAME.search(_norm(query)))
+    action_intent = purpose & _ACTION_PURPOSES
+    if action_intent and (query_mentions_metric or len(action_intent) >= 2):
+        for i in scores:
+            if _is_metric_operator(rows[i]) and matched[i] >= 2:
+                scores[i] *= 0.75
+    if exact is not None:
+        scores[exact] = scores.get(exact, 0.0) + 1e6
+    preferred = set(api_family[1])
+    if exact is None and api_family[0]:
+        for api_op in api_family[0]:
+            api_i = next((i for i, row in enumerate(rows) if _norm(row["n"]) == _norm(api_op)), None)
+            if api_i is not None:
+                scores[api_i] = scores.get(api_i, 0.0) + _W_API_FAMILY
+                if api_op in preferred:
+                    scores[api_i] += _W_API_VARIANT
+
+
+def _filtered_order(scores: dict[int, float], rows: list[dict], in_sort: str | None,
+                    out_sort: str | None, dim: str | None) -> list[int]:
+    """Return stable relevance order after public filters.
+
+    公開の型・次元フィルタを適用した決定的な関連度順を返す。
+    """
+    return sorted(
+        (i for i in scores
+         if (not in_sort or normalize_sort(rows[i].get("i")) == in_sort)
+         and (not out_sort or normalize_sort(rows[i].get("o")) == out_sort)
+         and (not dim or rows[i].get("d") == dim)),
+        key=lambda i: (-scores[i], rows[i]["n"], i),
+    )
 
 
 def _name_tables(rows: list) -> tuple[dict, dict]:
@@ -1389,53 +1905,57 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                   "next_tool": "fullseye_find_ops"}
         return result
     ix = load_index(index_path)
-    body, bridged, drop = _ja_query(query)
-    q = [t for t in dict.fromkeys(tokenize(body) + bridged) if t not in drop]
-    if not q:                                            # 言い回しだけの問い合わせ: 元の語で引く
-        q = list(dict.fromkeys(tokenize(query)))
-    extra = _synonym_tokens(query, set(q))
-    rows, docs, lens, avg, idf = ix["rows"], ix["docs"], ix["lens"], ix["avg"], ix["idf"]
-    scores: dict[int, float] = {}
-    matched: Counter = Counter()
-    for tok in q:
-        w = idf.get(tok)
-        if w is None:
-            continue
-        for i, tf in enumerate(docs):
-            f = tf.get(tok)
-            if f:
-                scores[i] = scores.get(i, 0.0) + w * f * (_K1 + 1) / (f + _K1 * (1 - _B + _B * lens[i] / avg))
-                matched[i] += 1
-    for tok in extra:
-        w = idf.get(tok)
-        if w is None:
-            continue
-        for i, tf in enumerate(docs):
-            f = tf.get(tok)
-            if f:
-                scores[i] = scores.get(i, 0.0) + _W_SYNONYM * w * f * (_K1 + 1) / (
-                    f + _K1 * (1 - _B + _B * lens[i] / avg))
-    # 語を多く含む op を上に(一般語 1 つだけで当たった op が、語を全部含む op を追い越さない)。
-    # 言い換えだけで当たった op も 0 にはしない(問い合わせの語が索引に無い言い方でも引けるように)
-    for i in scores:
-        scores[i] *= max(matched[i], 0.5) / max(len(q), 1)
+    q, extra = _query_tokens(query)
+    base_q, base_extra = _query_tokens(query, tokenizer=_legacy_tokenize)
+    rows = ix["rows"]
+    inferred_lang = detect_lang(query)
+    ja_cjk_evidence = False
+    if lang is None and inferred_lang == "zh":
+        ja_hits = sum(sum(doc.get(token, 0) for token in q) for doc in ix["ja_summary_docs"])
+        zh_hits = sum(sum(tokenize((row.get("s") or {}).get("zh", "")).count(token)
+                          for token in q) for row in rows)
+        # Kanji-only Japanese cannot be separated from Chinese by character
+        # class; choose the side whose generated language fields contain more
+        # evidence.  Explicit ``lang="zh"`` remains Chinese-only.
+        ja_cjk_evidence = ja_hits > zh_hits
+    use_ja_index = (lang == "ja" or
+                    (lang is None and (inferred_lang == "ja" or ja_cjk_evidence)))
     key = _norm(query.strip()).replace(" ", "_")
     exact = ix["names"].get(key)                                       # op 名そのものが先
     if exact is None:
         exact = ix.get("aliases", {}).get(key)                         # 次に、apply が走らせる別名先
-    if exact is not None:
-        scores[exact] = scores.get(exact, 0.0) + 1e6                   # 名前そのものなら先頭
-    hits = []
-    for i, s in scores.items():
-        r = rows[i]
-        if in_sort and normalize_sort(r.get("i")) != in_sort:
-            continue
-        if out_sort and normalize_sort(r.get("o")) != out_sort:
-            continue
-        if dim and r.get("d") != dim:
-            continue
-        hits.append((-s, r["n"], i))
-    hits.sort()
+    api_family, preferred = _api_family(query)
+    purpose = set(_purpose_groups(query))
+    base_scores, base_matched = _bm25_scores(ix["docs"], ix["lens"], ix["avg"], ix["idf"], base_q, base_extra)
+    _apply_search_boosts(base_scores, base_matched, rows, base_q, query, purpose, exact, (api_family, preferred))
+    base_order = _filtered_order(base_scores, rows, in_sort, out_sort, dim)
+    if use_ja_index:
+        # Japanese queries always consult both layers.  Summary/detail are
+        # independent BM25 fields; the short summary has a stable, general
+        # weight instead of relying on per-operator vocabulary exceptions.
+        # 日本語の問いでは通常層と補助層を常に引き、要約を重くして融合する。
+        # Keep the ordinary score as the prior in the auxiliary layer.  This
+        # lets Japanese evidence add candidates without discarding strong
+        # name/type/purpose evidence that both layers already share.
+        ja_scores: dict[int, float] = dict(base_scores)
+        ja_matched: Counter = Counter(base_matched)
+        for field, weight in (("ja_summary", _W_JA_SUMMARY), ("ja_detail", 1.0)):
+            part, field_matched = _bm25_scores(
+                ix[field + "_docs"], ix[field + "_lens"], ix[field + "_avg"],
+                ix[field + "_idf"], q, extra)
+            for i, value in part.items():
+                coverage = max(field_matched[i], 0.5) / max(len(q), 1)
+                ja_scores[i] = ja_scores.get(i, 0.0) + weight * value * coverage
+                ja_matched[i] += field_matched[i]
+        ja_order = _filtered_order(ja_scores, rows, in_sort, out_sort, dim)
+        fused: dict[int, float] = {}
+        for rank, i in enumerate(base_order, 1):
+            fused[i] = fused.get(i, 0.0) + _RRF_BASE_WEIGHT / (_RRF_K + rank)
+        for rank, i in enumerate(ja_order, 1):
+            fused[i] = fused.get(i, 0.0) + 1.0 / (_RRF_K + rank)
+        hits = sorted((-score, rows[i]["n"], i) for i, score in fused.items())
+    else:
+        hits = [(-base_scores[i], rows[i]["n"], i) for i in base_order]
     show = lang or _pick_lang(query, q, [rows[i] for _, _, i in hits[:10]])
     out = []
     identity, groups = _identity_tables()
@@ -1499,11 +2019,18 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                                              if row.get("in_sort") not in (None, "any", in_sort)
                                              and "×" not in str(row.get("in_sort"))))
                 for target in targets:
-                    route = plan(in_sort, target, constraints={"k": 1, "max_depth": 4,
-                                                                "max_expansions": 2000},
+                    route = plan(in_sort, target, constraints={"k": 3, "max_depth": 4,
+                                                               "max_expansions": 2000},
                                  _validate_vocab=False)
                     if route["ok"]:
-                        stages = route["plans"][0]["dag"]["stages"]
+                        plans = route["plans"]
+                        # Prefer the explicit RGB-to-gray converter for this
+                        # colour conversion; generic channel access is a less
+                        # informative rescue path. / 色変換では明示的な RGB→gray を優先し、
+                        # 汎用チャンネル取得より利用者に伝わる経路を返す。
+                        preferred = next((candidate for candidate in plans
+                                          if "rgb1_to_gray" in candidate.get("ops", ())), None)
+                        stages = (preferred or plans[0])["dag"]["stages"]
                         conversion_paths.append({"from": in_sort, "to": target,
                                                  "ops": [stage["op"] for stage in stages]})
                     if len(conversion_paths) == 2:
@@ -1603,60 +2130,72 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
         raise ValueError("op_cards: names must be a non-empty list of strings")
     if not isinstance(budget_tokens, int) or budget_tokens < 1:
         raise ValueError("op_cards: budget_tokens must be a positive int")
-    table = {r["name"]: r for r in _load_data(PKG_CARDS)["ops"]}
+    table: dict[str, list[dict]] = {}
+    for row in _load_data(PKG_CARDS)["ops"]:
+        table.setdefault(row["name"], []).append(row)
     try:
         from param_specs import _mcp_physical_param_specs
         physical = _mcp_physical_param_specs()
     except (ImportError, KeyError):
         physical = {}
-    edges={e["op"]:e for e in _graph()["edges"]}
     cards, missing, omitted = [], [], []
     for n_name, name in enumerate(names):
-        card = table.get(name)
-        if card is None:
+        variants = table.get(name)
+        if variants is None:
             from api import near_op_names
             missing.append({"name":name,"reason":"unknown_op",
                             "near":near_op_names(name, candidates=table, n=3)})
             continue
-        card=dict(card); edge=edges.get(name,{})
-        # ★2026-11-13(報告 5): executable は「Python の関数として呼べるか」で、MCP で走るかと食い違っていた
-        #   (true のカードの op を pipeline に渡すと not_executable_in_mcp)。executable = MCP で走るか、
-        #   以前の意味は python_executable に残す。
-        card.update({"inputs":edge.get("inputs",[]),"output":edge.get("output"),
-                     "executable":bool(edge.get("verified_executable")),
-                     "python_executable":bool(edge.get("executable")),
-                     "executable_reason":edge.get("executable_reason"),
-                     "parameters":edge.get("parameter_schema",[])})
-        if not edge.get("verified_executable"):
-            info = mcp_unavailable(name) or {}
-            card["mcp_unavailable"] = {k: info.get(k) for k in ("reason", "why")}
-        if name in physical:
-            card["named_physical_parameters"] = physical[name]
-        executor=edge.get("executor")
-        if executor and executor.get("kind")=="python":
-            card["python_call"]="%s.%s(%s)"%(executor["module"],executor["callable"],
-                ", ".join(edge.get("inputs",[])+[p["name"]+"=..." for p in edge.get("parameter_schema",[])]))
-        # The stored estimate predates the execution/type fields added above.
-        # Recompute the complete card cost to a fixed point (the token count is
-        # itself part of the card), including the JSON list boundary returned by
-        # this API.  A card is either included whole or not included at all.
-        card["tokens"] = 0
-        for _ in range(4):
-            cost=math.ceil(len(json.dumps([card],ensure_ascii=False,separators=(",",":")))/4)
-            if card["tokens"] == cost:
+        for variant_index, source_card in enumerate(variants):
+            card=dict(source_card)
+            edge = _graph_edge_for_variant(name, card.get("in_sort"), card.get("out_sort"))
+            # ★2026-11-13(報告 5): executable は「Python の関数として呼べるか」で、MCP で走るかと食い違っていた
+            #   (true のカードの op を pipeline に渡すと not_executable_in_mcp)。executable = MCP で走るか、
+            #   以前の意味は python_executable に残す。型の違う graph edge は混ぜない。
+            edge = edge or {}
+            card.update({"inputs": edge.get("inputs") or [card.get("in_sort")],
+                         "output": edge.get("output") or card.get("out_sort"),
+                         "executable":bool(edge.get("verified_executable")),
+                         "python_executable":bool(edge.get("executable")),
+                         "executable_reason":edge.get("executable_reason"),
+                         "parameters":edge.get("parameter_schema",[])})
+            if not edge.get("verified_executable"):
+                info = mcp_unavailable(name, in_sort=card.get("in_sort"),
+                                       out_sort=card.get("out_sort")) or {}
+                card["mcp_unavailable"] = {k: info.get(k) for k in ("reason", "why")}
+            if name in physical:
+                card["named_physical_parameters"] = physical[name]
+            executor=edge.get("executor")
+            if executor and executor.get("kind")=="python":
+                card["python_call"]="%s.%s(%s)"%(executor["module"],executor["callable"],
+                    ", ".join(edge.get("inputs",[])+[p["name"]+"=..." for p in edge.get("parameter_schema",[])]))
+            # The stored estimate predates the execution/type fields added above.
+            # Recompute the complete card cost to a fixed point (the token count is
+            # itself part of the card), including the JSON list boundary returned by
+            # this API.  A card is either included whole or not included at all.
+            card["tokens"] = 0
+            for _ in range(4):
+                cost=math.ceil(len(json.dumps([card],ensure_ascii=False,separators=(",",":")))/4)
+                if card["tokens"] == cost:
+                    break
+                card["tokens"] = cost
+            prospective=math.ceil(len(json.dumps(cards+[card],ensure_ascii=False,separators=(",",":")))/4)
+            if prospective > budget_tokens:
+                # 上限で落とした名前(この変種と、まだ見ていない残り)も missing に書く(黙って切り詰めない)
+                remaining = [(x, j) for x in names[n_name:] if x in table
+                             for j in range(len(table[x]))]
+                omitted = [x for x, _ in remaining]
+                missing += [{"name": x, "reason": "budget_tokens",
+                             "card_tokens": card["tokens"] if x == name and j == variant_index else None}
+                            for x, j in remaining]
+                from api import near_op_names
+                missing += [{"name": x, "reason": "unknown_op",
+                             "near": near_op_names(x, candidates=table, n=3)}
+                            for x in names[n_name:] if x not in table]
                 break
-            card["tokens"] = cost
-        prospective=math.ceil(len(json.dumps(cards+[card],ensure_ascii=False,separators=(",",":")))/4)
-        if prospective > budget_tokens:
-            # 上限で落とした名前(この名前と、まだ見ていない残り)も missing に書く(黙って切り詰めない)
-            omitted = [x for x in names[n_name:] if x in table]
-            missing += [{"name": x, "reason": "budget_tokens", "card_tokens": card["tokens"] if x == name else None}
-                        for x in omitted]
-            from api import near_op_names
-            missing += [{"name": x, "reason": "unknown_op", "near": near_op_names(x, candidates=table, n=3)}
-                        for x in names[n_name:] if x not in table]
+            cards.append(card)
+        if omitted:
             break
-        cards.append(card)
     actual_tokens=(math.ceil(len(json.dumps(cards,ensure_ascii=False,separators=(",",":")))/4)
                    if cards else 0)
     return {"cards": cards, "used_tokens": actual_tokens, "budget_tokens": budget_tokens,

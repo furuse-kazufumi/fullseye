@@ -79,6 +79,19 @@ def _positive_int(value, name: str) -> int:
     return value
 
 
+def _wav_rate(value) -> int:
+    """Validate a finite positive WAV rate while retaining legacy truncation."""
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("rate must be a positive number, got %r" % (value,))
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("rate must be a positive number, got %r" % (value,)) from None
+    if not np.isfinite(numeric) or numeric <= 0:
+        raise ValueError("rate must be a positive number, got %r" % (value,))
+    return int(numeric)
+
+
 # --------------------------------------------------------------------------- #
 # I/O
 # --------------------------------------------------------------------------- #
@@ -145,6 +158,7 @@ def write_wav(path, x, rate=44100):
     if isinstance(path, (str, bytes)) and len(path) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("write_wav: path is empty — pass a file path")
     path = _require_path(path, "write_wav")
+    rate = _wav_rate(rate)
     a = np.clip(_require_finite(x), -1.0, 1.0)
     pcm = np.round(a * 32767.0).astype(np.int16)
     # ファイルは自分で開く: wave.open(str) は open に失敗すると半端な Wave_write が残り、
@@ -152,7 +166,7 @@ def write_wav(path, x, rate=44100):
     with open(path, "wb") as f, wave.open(f, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
-        w.setframerate(int(rate))
+        w.setframerate(rate)
         w.writeframes(pcm.tobytes())
     return os.fspath(path)
 

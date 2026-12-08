@@ -34,7 +34,8 @@ hold the fixed settings of the other knobs; the sensor defaults to
 table's ``text``.
 
 Returns columns ``level``, ``trial``, ``hit`` (1 = read the true text), ``misread``
-(1 = read a different text), ``noread``, ``text`` (object array), plus
+(1 = read a different text), ``noread`` (including conflicts), ``conflict`` (1 =
+different candidate strings were decoded), ``text`` (object array), plus
 ``factor``, ``worse_when_larger``, ``truth``, ``reader``, ``stage``.
 
 ``level_jitter`` (relative, default 0) multiplies each trial's actual level by

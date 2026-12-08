@@ -5,7 +5,7 @@ category: gray
 in: image
 out: image
 halcon: equ_histo_image
-gpu: あり(equalize_image)
+gpu: 鎖の中だけ(許可リスト)
 examples: [gallery2d_gray_arith, poc_dehazing]
 author: Kazufumi Furuse
 license: Apache-2.0
@@ -17,7 +17,7 @@ version: 1.2.10  # fullseye lib version this note was generated for
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "equalize", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `equ_histo_image`(意味・パラメータは HALCON リファレンスが参考になる)
-- **GPU**: あり(`equalize_image`、`device="cuda"` で高速経路)
+- **GPU**: 鎖の中だけ(許可リストの機械的 GPU 経路、CuPy)。隣の段も許可リストのときだけGPU に載せたまま走る。単独の呼び出しは CPU
 
 ![equalize: input → output](../../_fig/equalize.png)
 

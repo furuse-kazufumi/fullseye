@@ -135,10 +135,10 @@ def test_a_version_without_current_measurements_fails(data):
     assert any(p.startswith("gate_inventory.json") for p in probs)
 
 
-def test_release_check_requires_a_current_history_row(data):
-    """未リリース枝では凍結行を足さないが、タグを切る直前には必須。"""
+def test_release_check_accepts_the_measured_current_history_row(data):
+    """統合後に実測した現行版の行は release check を満たす。"""
     probs = G.stale_problems(data, release=True)
-    assert len(probs) == 1 and "%s の行が無い" % data["version"] in probs[0], probs
+    assert probs == []
 
 
 def test_a_new_row_alone_is_not_enough(data):
@@ -324,4 +324,7 @@ def test_summary_shows_each_minor_release_and_both_sides_of_each_definition_chan
     assert len(hist["definition_changes"]) == 2
     for ch in hist["definition_changes"]:
         assert ch["version"] in shown and ch["compare_with"] in shown, ch
+    assert hist["rows"][-3]["version"] in shown
+    assert hist["rows"][-2]["version"] in shown
     assert shown[-1] == hist["rows"][-1]["version"]
+    assert shown[-1] == data["version"]

@@ -67,6 +67,27 @@ _LEAKY_SAMPLE = ["gauss_filter", "mean_image", "median", "max_filter",
                  "std_filter", "dog", "sk_frangi", "bothat"]
 _CLEAN_SAMPLE = ["threshold", "sqrt_image", "abs_image", "gamma"]
 
+_COLOR_NAMES = tuple(sorted(
+    op.name for op in api._ops.REGISTRY
+    if op.in_sort == "color" and op.name != "count_channels"
+))
+_COLOR_ALL_NAMES = _COLOR_NAMES + ("count_channels",)
+
+
+def _same_result(actual, expected):
+    """Compare the array/scalar/contour values returned by color operators."""
+    if isinstance(actual, dict) or isinstance(expected, dict):
+        assert actual.keys() == expected.keys()
+        for key in actual:
+            _same_result(actual[key], expected[key])
+        return
+    if isinstance(actual, (list, tuple)) or isinstance(expected, (list, tuple)):
+        assert len(actual) == len(expected)
+        for a, e in zip(actual, expected):
+            _same_result(a, e)
+        return
+    assert np.array_equal(np.asarray(actual), np.asarray(expected))
+
 
 @pytest.mark.parametrize("name", _LEAKY_SAMPLE)
 def test_channel_unsafe_ops_are_listed(name):
@@ -116,6 +137,60 @@ def test_extra_checks_refuses_a_colour_image_even_under_default_policy():
     with fs.system(extra_checks="on"):
         with pytest.raises(ValueError, match="cross colour channels"):
             fs.apply(_color(), "gauss_filter")
+
+
+def test_color_registry_has_ten_typed_channel_ops_and_one_generic_counter():
+    """The color boundary covers the ten typed consumers; count_channels stays generic."""
+    assert len(_COLOR_NAMES) == 10
+    assert "count_channels" in _COLOR_ALL_NAMES
+
+
+@pytest.mark.parametrize("shape", [(16, 16, 2), (16, 16, 5), (6, 7, 31),
+                                    (3, 16, 16), (8, 8, 8)])
+@pytest.mark.parametrize("name", _COLOR_NAMES)
+def test_typed_color_ops_reject_ambiguous_channel_shapes_in_strict_mode(name, shape):
+    """Strict input rejection is shared by every typed color consumer."""
+    with pytest.raises(ValueError, match=r"last axis.*%d" % shape[-1]):
+        fs.apply(np.zeros(shape), name, on_error="raise")
+
+
+@pytest.mark.parametrize("shape", [(16, 16, 2), (16, 16, 5)])
+def test_count_channels_keeps_arbitrary_channel_counts_in_strict_mode(shape):
+    assert fs.apply(np.zeros(shape), "count_channels", on_error="raise") == shape[-1]
+
+
+@pytest.mark.parametrize("shape", [(16, 16, 3), (16, 16, 1), (16, 16, 4),
+                                    (3, 7, 3), (4, 5, 3), (1, 1, 3),
+                                    (480, 640, 3)])
+@pytest.mark.parametrize("name", _COLOR_ALL_NAMES)
+def test_color_ops_preserve_recorded_outputs_for_valid_channel_layouts(name, shape):
+    """1.2.2 outputs remain the ground truth for default and strict calls."""
+    x = np.random.default_rng(1206).random(shape)
+    expected = ops.RT[name](x, 0.5, 0.5)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        actual = fs.apply(x, name)
+        strict = fs.apply(x, name, on_error="raise")
+    _same_result(actual, expected)
+    _same_result(strict, expected)
+
+
+def test_color_uint8_enters_through_the_apply_dtype_contract():
+    x = (np.random.default_rng(1206).random((16, 16, 3)) * 255).astype(np.uint8)
+    expected = ops.RT["linear_trans_color"](x.astype(np.float64) / 255.0, 0.5, 0.5)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        actual = fs.apply(x, "linear_trans_color")
+    assert np.array_equal(actual, expected)
+
+
+def test_color_outputs_chain_through_run_pipeline():
+    """The image-to-color bridge and four color-to-color stages share the guard."""
+    gray = np.random.default_rng(1206).random((16, 16))
+    out = fs.run_pipeline(gray, ["cfa_to_rgb", "trans_from_rgb", "trans_to_rgb",
+                                 "linear_trans_color", "principal_comp"],
+                          on_error="raise")
+    assert out.shape == (16, 16, 3)
 
 
 @pytest.mark.parametrize("name", _LEAKY_SAMPLE + _CLEAN_SAMPLE)

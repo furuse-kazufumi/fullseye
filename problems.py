@@ -20,6 +20,7 @@ from typing import Callable
 import numpy as np
 from lazy_scipy import ndimage
 
+from fslib import FsValueError
 import ops
 from backend_safe import MissingDependencyError
 
@@ -138,6 +139,9 @@ class Problem:
             ``targets[i]``. Targets may be images (H x W) or scalars (counts).
         metric : ``(final_value, target) -> float`` (higher better). Defaults to
             PSNR when the target is a 2-D image, else ``1/(1+|count_err|)``.
+            With the default metric, non-finite numeric targets are rejected;
+            pass a metric that understands NaN markers when NaN means an ignored
+            pixel.
         unit : label for reporting (defaults to a metric-appropriate string).
         in_sort : pipeline start sort (``"image"`` | ``"volume"`` | ...).
         hand_stages : optional ``() -> list`` baseline; defaults to trivial (identity).
@@ -161,7 +165,15 @@ class Problem:
                 return ops.psnr(_as_image(final, np.shape(target)), target)
             return 1.0 / (1.0 + abs(_as_count(final) - float(np.asarray(target).ravel()[0])))
 
-        m = metric or _default_metric
+        using_default_metric = metric is None
+        if using_default_metric and np.issubdtype(tgt.dtype, np.number):
+            if not np.all(np.isfinite(tgt)):
+                raise FsValueError(
+                    "Problem.from_pairs: targets contain non-finite values; "
+                    "use a metric that handles NaN markers or fix targets"
+                )
+
+        m = _default_metric if using_default_metric else metric
         if unit is None:
             unit = "dB PSNR" if tgt.ndim == 3 else "score"
 

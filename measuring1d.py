@@ -74,7 +74,8 @@ def gen_measure_arc(center_row, center_col, radius, angle_start, angle_extent, w
 
     - ``radius``: [px]。``n = max(2, round(|angle_extent| * radius) + 1)`` なので、
       半径や角度幅が小さすぎるとサンプル 2 点・``spacing`` が弧長そのものになる。
-      ``radius = 0`` は ``spacing = 0`` になり後段の微分で破綻する(ここでは検証しない)。
+      ``radius = 0`` は ``spacing = 0`` を返す(ここでは検証しない)。後段で微分する
+      caller はこの退化ケースを自分で扱う。
     - ``width``: 幅方向(法線)の平均化幅 [px]。``int`` に切られ、1 以下なら平均なし。
     - ``shape``: 画像の ``(H, W)``。dict に保存されるだけで、範囲外は
       ``measure_pos`` 側が最近傍で外挿する(例外は出ない)。
@@ -85,7 +86,10 @@ def gen_measure_arc(center_row, center_col, radius, angle_start, angle_extent, w
     ``gen_measure_rectangle2``。位置決め後は ``translate_measure`` で動かす。
     """
     radius = require_positive_finite(radius, "radius", "gen_measure_arc", allow_zero=True)
-    arclen = abs(float(angle_extent)) * radius
+    angle_extent = float(angle_extent)
+    if not np.isfinite(angle_extent) or angle_extent == 0:
+        raise ValueError("gen_measure_arc: angle_extent must be finite and non-zero")
+    arclen = abs(angle_extent) * radius
     n = max(2, int(round(arclen)) + 1)
     ang = angle_start + np.linspace(0.0, angle_extent, n)
     rows = center_row + radius * np.sin(ang)

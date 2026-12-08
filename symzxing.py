@@ -42,7 +42,9 @@ def read_symbols_zxing(image, formats=None, *, try_rotate=True, try_invert=True)
     first as zxing reports them), ``valid`` and ``reader`` = ``"zxing-cpp <version>"``.
 
     空の入力(辺が 0)は ``ValueError``。
-    拒否(``ValueError``): 2-D でない、非有限、値が [0, 1] の外、未知の形式名。
+    拒否(``ValueError``): 2-D でない、非有限、値が [0, 1] の外、空・未知の形式名、
+    または ``NONE``。Empty filters and ``NONE`` are rejected rather than treated as
+    all formats.
     zxing-cpp が入っていなければ ``ImportError``(fail-closed、``pip install zxing-cpp``)。
     何も見つからなければ ``n = 0``(読めないことは例外ではなく結果)。
     """
@@ -64,12 +66,13 @@ def read_symbols_zxing(image, formats=None, *, try_rotate=True, try_invert=True)
     fmt = None
     if formats is not None:
         names = [formats] if isinstance(formats, str) else list(formats)
+        if not names:
+            raise ValueError("%s: formats must contain at least one format name" % op)
         fmt_objs = []
         for n in names:
-            obj = getattr(zxingcpp.BarcodeFormat, str(n), None)
-            if obj is None:
+            if not isinstance(n, str) or n == "NONE" or n not in zxingcpp.BarcodeFormat.__members__:
                 raise ValueError("%s: unknown zxing format %r" % (op, n))
-            fmt_objs.append(obj)
+            fmt_objs.append(zxingcpp.BarcodeFormat.__members__[n])
         fmt = fmt_objs[0]
         for o in fmt_objs[1:]:
             fmt = fmt | o

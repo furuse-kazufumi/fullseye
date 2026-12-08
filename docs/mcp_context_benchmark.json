@@ -12,8 +12,8 @@
     {
       "task": "surface dent from reflected fringes",
       "tool_schema_tokens": 1165,
-      "response_tokens": 499,
-      "total_tokens": 1664,
+      "response_tokens": 476,
+      "total_tokens": 1641,
       "planned": true,
       "expected": "deflectometry_phase_to_slope",
       "expected_rank": 1,
@@ -24,8 +24,8 @@
     {
       "task": "find scratches using polarization",
       "tool_schema_tokens": 1165,
-      "response_tokens": 325,
-      "total_tokens": 1490,
+      "response_tokens": 320,
+      "total_tokens": 1485,
       "planned": true,
       "expected": "polarization_dolp_map",
       "expected_rank": 1,
@@ -36,8 +36,8 @@
     {
       "task": "recover projected fringe height",
       "tool_schema_tokens": 1165,
-      "response_tokens": 288,
-      "total_tokens": 1453,
+      "response_tokens": 297,
+      "total_tokens": 1462,
       "planned": true,
       "expected": "decode_fringe",
       "expected_rank": 1,
@@ -48,8 +48,8 @@
     {
       "task": "locate a part for handling",
       "tool_schema_tokens": 1165,
-      "response_tokens": 334,
-      "total_tokens": 1499,
+      "response_tokens": 335,
+      "total_tokens": 1500,
       "planned": true,
       "expected": "shape_locate",
       "expected_rank": 1,
@@ -60,8 +60,8 @@
     {
       "task": "fast structured-light depth",
       "tool_schema_tokens": 1165,
-      "response_tokens": 340,
-      "total_tokens": 1505,
+      "response_tokens": 330,
+      "total_tokens": 1495,
       "planned": true,
       "expected": "decode_fringe",
       "expected_rank": 2,
@@ -72,8 +72,8 @@
     {
       "task": "switch product and detect corners",
       "tool_schema_tokens": 1165,
-      "response_tokens": 465,
-      "total_tokens": 1630,
+      "response_tokens": 459,
+      "total_tokens": 1624,
       "planned": true,
       "expected": "cv_good_features",
       "expected_rank": 1,
@@ -83,5 +83,5 @@
     }
   ],
   "recall_at_7": 1.0,
-  "max_tokens": 1664
+  "max_tokens": 1641
 }

@@ -28,12 +28,17 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import io
 import json
 import math
 import os
+import pathlib
 import shutil
+import stat
 import stat as _stat
+import sys
 import tempfile
+import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -41,10 +46,86 @@ import numpy as np
 
 from json_safety import escape_json_surrogates
 
+
+_UMASK_READ_LOCK = threading.Lock()
+
+
+def _read_umask_once() -> int:
+    """一度だけ umask を読み、復元する / Read and restore umask once.
+
+    Linux の `/proc/self/status` が使えない POSIX では、import 時のロック下でだけ
+    `umask` を一時的に変更する。書き込み中に process umask を変更しないため、別の
+    thread が作るファイルを一時的に開放的な mode にしない。
+    On systems without the Linux status file, the import-time snapshot is the safest
+    available fallback because POSIX has no non-mutating umask read operation.
+    """
+    with _UMASK_READ_LOCK:
+        old_umask = os.umask(0)
+        try:
+            return old_umask
+        finally:
+            os.umask(old_umask)
+
+
+def _read_proc_umask() -> int:
+    """Linux の現在の umask を読む / Read Linux's current process umask."""
+    with open("/proc/self/status", encoding="ascii") as status:
+        for line in status:
+            if line.startswith("Umask:"):
+                return int(line.split(":", 1)[1].strip(), 8)
+    raise OSError("Umask is missing from /proc/self/status")
+
+
+def _load_initial_umask() -> int:
+    if sys.platform.startswith("linux"):
+        try:
+            return _read_proc_umask()
+        except (OSError, ValueError):
+            pass
+    return _read_umask_once()
+
+
+_INITIAL_UMASK = _load_initial_umask()
+
+
+def _current_umask() -> int:
+    """Return the umask without changing it during an output write.
+
+    Linux can report the live value through procfs. Other systems use the
+    import-time snapshot documented in :func:`_read_umask_once`.
+    """
+    if sys.platform.startswith("linux"):
+        try:
+            return _read_proc_umask()
+        except (OSError, ValueError):
+            pass
+    return _INITIAL_UMASK
+
 KIND_KEY = "fullseye_kind"
 VERSION_KEY = "version"
 CREATED_BY_KEY = "created_by"
 MARKER_KEYS = (KIND_KEY, VERSION_KEY, CREATED_BY_KEY)
+
+
+def check_output_path(path: str | os.PathLike, op: str, *, include_leaf: bool = False) -> str:
+    """Reject symlink/reparse-point components before a caller writes output.
+
+    出力先の親を検査し、``include_leaf`` のときは最終要素も検査する。
+    """
+    target = pathlib.Path(os.path.abspath(os.fspath(path)))
+    parent = target if include_leaf else target.parent
+    current = pathlib.Path(target.anchor)
+    for component in parent.parts[1:]:
+        current /= component
+        try:
+            info = os.lstat(current)
+        except FileNotFoundError:
+            break
+        if stat.S_ISLNK(info.st_mode) or bool(
+                getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)):
+            raise ValueError("%s: output path cannot contain a symlink or reparse point: %r" %
+                             (op, str(current)))
+    return str(target)
 
 #: 配列をそのまま JSON の列にしてよい要素数の上限。これより大きい配列は別ファイルにする。
 MAX_INLINE_ARRAY = 4096
@@ -366,12 +447,7 @@ def write_output(path: str | os.PathLike | int, writer: Callable[[str | int], ob
         return path
 
     old_mode = _stat.S_IMODE(existing.st_mode) if existing is not None else None
-    if old_mode is None:
-        old_umask = os.umask(0)
-        os.umask(old_umask)
-        new_mode = 0o666 & ~old_umask
-    else:
-        new_mode = old_mode
+    new_mode = old_mode if old_mode is not None else 0o666 & ~_current_umask()
 
     def staged_writer(temporary):
         result = writer(temporary)
@@ -533,7 +609,8 @@ def find_file(name: str, search_dirs) -> str:
 
 def resolve_sidecar(ref, base_dir: str, where: str = "$") -> np.ndarray:
     """``{"$array": "x.npy", "sha256": "…"}`` を読む。定義ファイルの場所の内側にあること・SHA-256 が
-    合うことを確かめ(合わなければ DefinitionError)、``np.load(allow_pickle=False)`` で読む。"""
+    合うことを確かめ(合わなければ DefinitionError)、NPY の bytes を一度だけ
+    ``np.load(allow_pickle=False)`` で読む。NPZ や壊れたファイルは受けない。"""
     if not (isinstance(ref, dict) and isinstance(ref.get("$array"), str) and isinstance(ref.get("sha256"), str)):
         raise DefinitionError("%s: an array reference needs {\"$array\": name, \"sha256\": hex}" % where)
     base = os.path.realpath(base_dir)
@@ -543,11 +620,23 @@ def resolve_sidecar(ref, base_dir: str, where: str = "$") -> np.ndarray:
     if not os.path.isfile(p):
         raise DefinitionError("%s: array file %r is missing" % (where, ref["$array"]))
     with open(p, "rb") as fh:
-        h = hashlib.sha256(fh.read()).hexdigest()
+        data = fh.read()
+    h = hashlib.sha256(data).hexdigest()
     if h != ref["sha256"].lower():
         raise DefinitionError("%s: array file %r does not match its sha256 (changed after the definition was saved)"
                               % (where, ref["$array"]))
-    return np.load(p, allow_pickle=False)
+    if not data.startswith(b"\x93NUMPY"):
+        raise DefinitionError("%s: array file %r is not an NPY file" % (where, ref["$array"]))
+    try:
+        arr = np.load(io.BytesIO(data), allow_pickle=False)
+    except (ValueError, OSError, EOFError) as e:
+        raise DefinitionError("%s: array file %r is not a valid NPY array (%s: %s)"
+                              % (where, ref["$array"], type(e).__name__, e)) from e
+    if not isinstance(arr, np.ndarray):
+        arr.close()
+        raise DefinitionError("%s: array file %r is not an NPY ndarray (got %s)"
+                              % (where, ref["$array"], type(arr).__name__))
+    return arr
 
 
 def read_def(path: str, kind: str | None = None, search_dirs=None):

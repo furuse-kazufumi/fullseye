@@ -12,7 +12,10 @@
 <p>p : float</p>
 <p>order। <code style="color:#22d3bf">p=1</code> Earth Mover दूरी है, <code style="color:#22d3bf">p=2</code> 2-Wasserstein।</p>
 <p>u_weights, v_weights : array_like, optional</p>
-<p>हर sample का weight (अंदर ही योग 1 पर normalise होता है)।</p>
+<p>हर sample का non-negative, finite weight। लंबाई value samples के बराबर होनी चाहिए,</p>
+<p>और 0 weight की अनुमति है (अंदर ही योग 1 पर normalise होता है)।</p>
+<p>weights को samples की तरह flatten किया जाता है; negative, non-finite या</p>
+<p>अलग लंबाई वाले weights <code style="color:#22d3bf">MetricContractError</code> देते हैं।</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>float</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">पृष्ठभूमि guides (इस op के पीछे की physics और conventions)</h3>

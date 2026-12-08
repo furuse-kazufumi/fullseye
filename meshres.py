@@ -384,9 +384,43 @@ class _SurfaceProjector:
         return out, np.sqrt(best)
 
 
+def _adds_duplicate_face(F, target, face_fans, a, b):
+    """判定候補が新しい非退化重複面を作るか。 / Check a candidate for a new non-degenerate duplicate face."""
+    # 両端点の面扇だけが変化し、代表 ``a`` を得る。面扇の外の面は
+    # どちらの端点も写らないため、変化した面と一致しない。 /
+    # Only faces incident to either endpoint can change or acquire the
+    # representative ``a``; a face outside this fan cannot become equal
+    # to a changed face because neither endpoint is mapped into it.
+    incident = np.unique(np.asarray(face_fans[a] + face_fans[b], dtype=np.int64))
+    before = target[F[incident]]
+    after = before.copy()
+    after[after == b] = a
+    before_keep = ~((before[:, 0] == before[:, 1]) |
+                    (before[:, 1] == before[:, 2]) |
+                    (before[:, 0] == before[:, 2]))
+    after_keep = ~((after[:, 0] == after[:, 1]) |
+                   (after[:, 1] == after[:, 2]) |
+                   (after[:, 0] == after[:, 2]))
+    before_counts = {}
+    for face in before[before_keep]:
+        key = tuple(sorted(int(x) for x in face))
+        before_counts[key] = before_counts.get(key, 0) + 1
+    after_counts = {}
+    for face in after[after_keep]:
+        key = tuple(sorted(int(x) for x in face))
+        after_counts[key] = after_counts.get(key, 0) + 1
+    return any(n > 1 and n > before_counts.get(key, 0)
+               for key, n in after_counts.items())
+
+
 def _collapse_short_edges(V, F, min_len, max_len):
-    """Collapse edges shorter than min_len into their midpoint when no incident edge would exceed max_len
-    and no face flips. Sequential with a 'touched' lock per pass (one collapse per vertex neighbourhood)."""
+    """Collapse short edges while preserving local triangle topology.
+
+    短い辺を中点へ縮約するが、近傍辺の長さ・面反転・新しい重複面を
+    事前に検査して、閉曲面を背中合わせの平面へ潰さない。 / Collapse
+    edges shorter than ``min_len`` into their midpoint while checking incident
+    edge lengths, face flips, and newly duplicated faces before committing.
+    """
     nv = V.shape[0]
     E, _ = _edges(F)
     L = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1)
@@ -405,10 +439,15 @@ def _collapse_short_edges(V, F, min_len, max_len):
     for (a, b), c in zip(Eu, ecount):
         if c == 1:
             boundary_v.add(int(a)); boundary_v.add(int(b))
+    face_fans = [[] for _ in range(nv)]
+    for fi, face in enumerate(F):
+        for vertex in face:
+            face_fans[int(vertex)].append(fi)
     target = np.arange(nv)
     pos = V.copy()
     locked = np.zeros(nv, bool)
     n_col = 0
+
     for ei in short:
         a, b = int(E[ei, 0]), int(E[ei, 1])
         if locked[a] or locked[b] or a in boundary_v or b in boundary_v:
@@ -424,6 +463,8 @@ def _collapse_short_edges(V, F, min_len, max_len):
             if np.linalg.norm(pos[n] - mid) > max_len:
                 ok = False; break
         if not ok:
+            continue
+        if _adds_duplicate_face(F, target, face_fans, a, b):
             continue
         target[b] = a
         pos[a] = mid

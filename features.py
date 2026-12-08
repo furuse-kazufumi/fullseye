@@ -31,6 +31,21 @@ __all__ = ["harris_corners", "fast_corners", "describe_patches",
 _FAST_RUN_TABLES = {}
 
 
+def _check_max_n(max_n, op):
+    """Validate a non-negative feature-count limit; ``None`` means unlimited."""
+    if max_n is None:
+        return None
+    try:
+        n = int(max_n)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: max_n must be a non-negative integer or None, got %r" %
+                         (op, max_n)) from None
+    if n != max_n or n < 0:
+        raise ValueError("%s: max_n must be a non-negative integer or None, got %r" %
+                         (op, max_n))
+    return n
+
+
 def _fast_run_table(n_contig):
     table = _FAST_RUN_TABLES.get(n_contig)
     if table is None:
@@ -77,6 +92,7 @@ def harris_corners(img, sigma: float = 1.0, k: float = 0.04,
     pixel ``R = det(M) - k*trace(M)^2``, and returns the non-max-suppressed peaks
     above ``thresh_rel * R.max()`` that are at least *min_distance* apart. Returns
     keypoints as (N, 2) ``(row, col)``."""
+    max_n = _check_max_n(max_n, "harris_corners")
     g = _gray(img)
     gy, gx = np.gradient(g)
     Ixx = ndimage.gaussian_filter(gx * gx, sigma)
@@ -98,6 +114,7 @@ def fast_corners(img, thresh: float = 0.05, min_distance: int = 5,
     Bresenham circle are all brighter than centre+thresh or all darker than
     centre-thresh. The corner score (used for NMS ordering) is the summed absolute
     contrast over the ring. Returns (N, 2) ``(row, col)``."""
+    max_n = _check_max_n(max_n, "fast_corners")
     g = _gray(img)
     if not 9 <= int(n_contig) <= 16:
         raise ValueError("n_contig must be between 9 and 16")

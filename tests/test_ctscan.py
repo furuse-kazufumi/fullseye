@@ -99,6 +99,22 @@ def test_splitting_the_work_does_not_change_the_answer(monkeypatch):
     assert np.max(np.abs(ctscan.ct_adjoint_project(fp, geom, device="cpu") - adj)) < 1e-9
 
 
+def test_parallel_partial_arc_redundancy_preserves_density():
+    """A 270-degree parallel scan must not count conjugate lines twice."""
+    ellipsoid = [(0.0, 0.0, 0.0, 0.45, 0.45, 0.45, 0.0, 1.0)]
+    means = {}
+    for arc_deg in (180.0, 270.0, 360.0):
+        geom = ctscan.ct_scan_geometry(
+            "parallel", n_views=90, n_u=48, n_v=16, vol_shape=16,
+            du=1.0, dv=1.0, arc_deg=arc_deg)
+        proj = ctscan.ellipsoid_projections(geom, ellipsoid, device="cpu")
+        rec = ctscan.fdk_reconstruct(proj, geom, device="cpu")
+        means[arc_deg] = float(rec[3:-3, 3:-3, 3:-3].mean())
+
+    assert means[180.0] == pytest.approx(means[360.0], rel=1e-12)
+    assert means[270.0] == pytest.approx(means[180.0], rel=0.01)
+
+
 def test_rays_that_miss_the_volume_are_exactly_zero():
     geom = ctscan.ct_scan_geometry("cone", n_views=4, n_u=128, n_v=128, vol_shape=8)
     fp = ctscan.ct_forward_project(np.ones((8, 8, 8)), geom, device="cpu")
@@ -316,6 +332,14 @@ def test_geometry_refuses_nonsense():
         ctscan.ct_scan_geometry("fan", n_v=4, vol_shape=(1, 8, 8))
     with pytest.raises(ValueError, match="off the detector"):
         ctscan.ct_scan_geometry("cone", n_u=16, offset_u=9.0, n_v=16, vol_shape=8)
+
+
+@pytest.mark.parametrize("scan", ["parallel", "helical"])
+def test_explicit_angles_obey_the_view_cap(scan):
+    angles = np.arange(ctscan.MAX_VIEWS + 1, dtype=np.float64) * 0.001
+    with pytest.raises(ValueError, match="over the .* cap"):
+        ctscan.ct_scan_geometry(scan, n_views=1, angles_deg=angles,
+                                n_u=1, n_v=1, vol_shape=(1, 1, 1))
 
 
 def test_parallel_kernels_equal_tomography_on_the_cpu():

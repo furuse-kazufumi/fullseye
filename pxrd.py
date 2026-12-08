@@ -82,6 +82,21 @@ FORM_FACTORS = {
     "Ce4+": (58, (17.457533, 25.659941, 11.691037, 19.695251, -16.994749, -3.515096, 0.311812, -0.003793, 16.568687, 2.886395, -0.008931)),
 }
 
+
+#: 1-D の山の上限。None は受け付けず、1.2.2 と同じ int() 変換を使う。
+def _check_limit(value, name, op):
+    try:
+        n = int(value)
+        negative = value < 0
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value)) from None
+    if negative or n < 0:
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value)) from None
+    return n
+
+
 #: 標準原子量 [g/mol] (IUPAC の慣用値、4〜5 桁)。密度と重量分率の換算にだけ使う。
 ATOMIC_MASS = {
     "C": 12.011, "O": 15.999, "F": 18.998, "Na": 22.990, "Mg": 24.305, "Al": 26.982, "Si": 28.085, "Cl": 35.45,
@@ -1020,6 +1035,7 @@ def diffraction_peaks(two_theta, intensity, min_snr=6.0, baseline_window=None, m
 
     Raises ValueError: 長さの不一致・非有限・2θ が増えない、``min_snr <= 0``。
     """
+    max_peaks = _check_limit(max_peaks, "max_peaks", "diffraction_peaks")
     x, y = _axis(two_theta, intensity)
     snr = _num(min_snr, "min_snr", positive=True)
     bw = 0.04 * (x[-1] - x[0]) if baseline_window is None else _num(baseline_window, "baseline_window", positive=True)
@@ -1030,7 +1046,7 @@ def diffraction_peaks(two_theta, intensity, min_snr=6.0, baseline_window=None, m
             noise = _vec(noise, "noise", x.size)
             if noise.size != x.size or np.any(noise <= 0):
                 raise ValueError("noise must be a positive scalar or an array of the profile's length")
-    return _peaks_core(x, y, snr, bw, int(max_peaks), noise)
+    return _peaks_core(x, y, snr, bw, max_peaks, noise)
 
 
 def _peaks_core(x, y, snr, bw, max_peaks, noise):
@@ -1061,7 +1077,7 @@ def _peaks_core(x, y, snr, bw, max_peaks, noise):
     for i in cand[np.argsort(-z[cand])]:
         if all(abs(i - j) > 2 for j in keep):
             keep.append(i)
-    keep = sorted(keep[:int(max_peaks)])
+    keep = sorted(keep[:max_peaks])
     from scipy.optimize import least_squares
     out = {k: [] for k in ("two_theta", "height", "fwhm", "area", "snr", "fit_ok")}
     for n, i in enumerate(keep):

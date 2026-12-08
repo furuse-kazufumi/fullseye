@@ -281,7 +281,9 @@ def sens_sobol(design=None, y=None, n_boot=500, level=0.95, seed=0) -> dict:
     ST - S1 large means it acts through interactions. Confidence intervals come from
     ``n_boot`` bootstrap resamples of the N rows (the same row index across A, B and
     A_B^(i)) at ``level``. The sum of S1 (``sum_s1``) is <= 1 up to estimation error; a value
-    far below 1 says interactions carry the rest.
+    far below 1 says interactions carry the rest. Degenerate resamples with zero output
+    variance are discarded; at least two valid resamples are required for a confidence
+    interval, otherwise the function raises ``ValueError`` rather than returning NaNs.
     """
     op = "sens_sobol"
     if design is None or y is None:
@@ -310,21 +312,29 @@ def sens_sobol(design=None, y=None, n_boot=500, level=0.95, seed=0) -> dict:
     if s1 is None:
         raise ValueError("%s: the output does not vary (V = %g) — no variance to decompose" % (op, V))
     ci1 = cit = None
+    n_boot_valid = 0
     if n_boot:
         rng = np.random.default_rng(seed)
-        b1, bt = np.empty((n_boot, k)), np.empty((n_boot, k))
-        for b in range(n_boot):
+        valid_b1, valid_bt = [], []
+        for _ in range(n_boot):
             idx = rng.integers(0, n, n)
             e1, et, _v = _sobol_estimates(fA[idx], fB[idx], [f[idx] for f in fAB])
-            if e1 is None:
-                e1, et = np.full(k, np.nan), np.full(k, np.nan)
-            b1[b], bt[b] = e1, et
+            if e1 is not None:
+                valid_b1.append(e1)
+                valid_bt.append(et)
+        n_boot_valid = len(valid_b1)
+        if n_boot_valid < 2:
+            raise ValueError("%s: only %d valid bootstrap resamples out of %d; "
+                             "need at least 2 for confidence intervals"
+                             % (op, n_boot_valid, n_boot))
+        b1, bt = np.asarray(valid_b1), np.asarray(valid_bt)
         lo, hi = 100 * (1 - float(level)) / 2, 100 * (1 + float(level)) / 2
-        ci1 = np.stack([np.nanpercentile(b1, lo, axis=0), np.nanpercentile(b1, hi, axis=0)], axis=1)
-        cit = np.stack([np.nanpercentile(bt, lo, axis=0), np.nanpercentile(bt, hi, axis=0)], axis=1)
+        ci1 = np.stack([np.percentile(b1, lo, axis=0), np.percentile(b1, hi, axis=0)], axis=1)
+        cit = np.stack([np.percentile(bt, lo, axis=0), np.percentile(bt, hi, axis=0)], axis=1)
     return {"factors": list(design["factors"]), "S1": s1, "ST": st, "S1_ci": ci1, "ST_ci": cit,
             "variance": float(V), "sum_s1": float(s1.sum()), "interaction_share": st - s1, "n": n,
             "n_evaluations": int(yv.size), "level": float(level), "n_boot": n_boot,
+            "n_boot_valid": n_boot_valid,
             "ranking": [design["factors"][i] for i in np.argsort(-st)]}
 
 

@@ -493,16 +493,21 @@ def decimate_qem(V, F, target_faces, protect=None):
     quadrics of its incident face planes; the cheapest edge is collapsed to the
     position minimising that quadric (a midpoint/endpoint fallback when the 3x3
     system is singular, e.g. on a flat face), quadrics are accumulated onto the
-    surviving vertex, and incident edge costs are re-queued. Collapses that would
-    flip a face normal or land on a non-manifold edge are skipped, so the result
-    stays a sane surface.
+    surviving vertex, and incident edge costs are re-queued. Before a collapse
+    is committed, the link condition is checked, newly duplicated vertex-set
+    faces are rejected, and an interior edge joining two boundary vertices is
+    rejected when it would pinch an open surface. Collapses that would flip a
+    face normal are skipped as well, so the result stays a sane surface. On a
+    closed surface this may stop at a tetrahedron instead of reaching a smaller
+    requested target.
 
     Honest scope: this is a **practical** QEM, not production-grade. It has no
     boundary-preservation term, no attribute (colour/UV) quadrics and no
-    aggressive validity recovery, so on awkward meshes a few non-ideal collapses
-    can survive and the collapse may stop a little short of *target_faces* when
-    every remaining candidate is blocked by the flip/manifold guard. Good enough
-    for a cheap collision proxy; not a replacement for a dedicated remesher.
+    aggressive validity recovery. The pre-commit topology guards preserve the
+    local link and do not repair an invalid input mesh; on awkward meshes the
+    collapse may stop short of *target_faces* when every remaining candidate is
+    blocked. Good enough for a cheap collision proxy; not a replacement for a
+    dedicated remesher.
     """
     V, F = _validate(V, F, need_faces=True)
     target_faces = int(target_faces)
@@ -525,6 +530,21 @@ def decimate_qem(V, F, target_faces, protect=None):
         vfaces[a].add(fi); vfaces[b].add(fi); vfaces[c].add(fi)
         neighbors[a].update((b, c)); neighbors[b].update((a, c)); neighbors[c].update((a, b))
     live_faces = len(faces)
+    # Keep local incidence counts alongside the mutable face lists.  They let
+    # candidate collapses be rejected before any state is changed, including
+    # on meshes that already contain a duplicated face.
+    def _face_key(face):
+        return tuple(sorted(int(x) for x in face))
+
+    def _edge_key(a, b):
+        return (min(int(a), int(b)), max(int(a), int(b)))
+
+    face_key_counts = defaultdict(int)
+    edge_counts = defaultdict(int)
+    for face in faces:
+        face_key_counts[_face_key(face)] += 1
+        for a, b in zip(face, (face[1], face[2], face[0])):
+            edge_counts[_edge_key(a, b)] += 1
     heap: list = []
 
     def _opt(vi, vj):
@@ -573,6 +593,57 @@ def decimate_qem(V, F, target_faces, protect=None):
             continue                             # the fan around a protected vertex is kept intact
         if len(shared) > 2:                    # non-manifold edge: refuse
             continue
+        # Link condition: link(vi) ∩ link(vj) must be exactly the vertices
+        # opposite the live faces incident to this edge.  The size is one for
+        # a boundary edge and two for an interior edge; comparing it to a
+        # fixed constant would reject valid boundary collapses.
+        common = neighbors[vi] & neighbors[vj]
+        opposite = {
+            int(x) for f in shared for x in faces[f] if x != vi and x != vj
+        }
+        if common != opposite:
+            continue
+        # A closed tetrahedron satisfies the link condition even when an
+        # attempted collapse would leave two faces with the same vertex set
+        # (the two sides of one flat sheet).  Simulate the affected faces and
+        # reject only a newly-created duplicate before committing it.
+        affected = {f for f in (vfaces[vi] | vfaces[vj]) if face_alive[f]}
+        replacement = {}
+        key_delta = defaultdict(int)
+        invalid_replacement = False
+        for f in affected:
+            old = faces[f]
+            key_delta[_face_key(old)] -= 1
+            if f in shared:
+                continue
+            new = tuple(vi if x == vj else x for x in old)
+            if len(set(new)) != 3:
+                invalid_replacement = True
+                break
+            replacement[f] = new
+            key_delta[_face_key(new)] += 1
+        if invalid_replacement:
+            continue
+        duplicate = False
+        for key, delta in key_delta.items():
+            after = face_key_counts[key] + delta
+            # Existing invalid input is still accepted; this guard prevents
+            # this collapse from adding another duplicate or increasing one.
+            if after > 1 and after > face_key_counts[key]:
+                duplicate = True
+                break
+        if duplicate:
+            continue
+        # Collapsing an interior edge whose two endpoints are both on the
+        # boundary can pinch an open surface at one vertex.  Refuse that
+        # local boundary configuration before changing the incidence graph.
+        def _is_boundary_vertex(vertex):
+            return any(
+                edge_counts[_edge_key(vertex, nb)] == 1
+                for nb in neighbors[vertex]
+            )
+        if len(shared) == 2 and _is_boundary_vertex(vi) and _is_boundary_vertex(vj):
+            continue
         # inversion guard: reject a collapse that folds any surviving face over
         flips = False
         for f in (vfaces[vi] | vfaces[vj]):
@@ -587,17 +658,27 @@ def decimate_qem(V, F, target_faces, protect=None):
         if flips:
             continue
         # commit: retire the shared faces, move vi to vbar, fold vj into vi
-        for f in shared:
-            face_alive[f] = False
-            for x in faces[f]:
-                vfaces[x].discard(f)
+        for f in affected:
+            old = faces[f]
+            face_key_counts[_face_key(old)] -= 1
+            for a, b in zip(old, (old[1], old[2], old[0])):
+                edge_counts[_edge_key(a, b)] -= 1
+            if f in shared:
+                face_alive[f] = False
+                for x in old:
+                    vfaces[x].discard(f)
+            else:
+                faces[f] = replacement[f]
+                face_key_counts[_face_key(faces[f])] += 1
+                for a, b in zip(faces[f], (faces[f][1], faces[f][2], faces[f][0])):
+                    edge_counts[_edge_key(a, b)] += 1
         live_faces -= len(shared)
         pos[vi] = vbar
         Q[vi] = Q[vi] + Q[vj]
         alive[vj] = False
         version[vi] += 1
         for f in list(vfaces[vj]):
-            faces[f] = tuple(vi if x == vj else x for x in faces[f])
+            # The faces were rewritten in the incidence update above.
             vfaces[vi].add(f)
         vfaces[vj] = set()
         ni = set()

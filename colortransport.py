@@ -74,16 +74,27 @@ __all__ = [
 # =========================================================================
 
 def _weighted_quantile_grid(values, weights):
-    order = np.argsort(values, kind="mergesort")
-    v = np.asarray(values, dtype=np.float64)[order]
+    v = np.asarray(values, dtype=np.float64).ravel()
+    order = np.argsort(v, kind="mergesort")
+    v = v[order]
     if weights is None:
         w = np.full(v.size, 1.0 / v.size)
     else:
-        w = np.asarray(weights, dtype=np.float64)[order]
-        total = w.sum()
-        if total <= 0:
+        raw_w = np.asarray(weights, dtype=np.float64).ravel()
+        if raw_w.size != v.size:
+            raise MetricContractError(
+                "weights must have the same number of elements as values "
+                "after flattening; got %d weights for %d values" % (raw_w.size, v.size))
+        if not np.all(np.isfinite(raw_w)):
+            raise MetricContractError("weights must contain only finite values")
+        if np.any(raw_w < 0):
+            raise MetricContractError(
+                "weights must be non-negative; if rounding residue is intentional, "
+                "pass np.clip(weights, 0, None) explicitly")
+        total = raw_w.sum()
+        if not np.isfinite(total) or total <= 0:
             raise MetricContractError("weights must sum to a positive number")
-        w = w / total
+        w = raw_w[order] / total
     return v, np.cumsum(w)
 
 
@@ -102,7 +113,10 @@ def wasserstein_1d(u_values, v_values, p=1, u_weights=None, v_weights=None):
     p : float
         次数。``p=1`` が Earth Mover 距離、``p=2`` が 2-Wasserstein。
     u_weights, v_weights : array_like, optional
-        標本ごとの重み(和は内部で 1 に正規化する)。
+        標本ごとの非負・有限な重み。値の標本と同じ長さが必要で、
+        0 の重みは許される(和は内部で 1 に正規化する)。
+        Weights are flattened like the samples; negative, non-finite, or
+        mismatched-length weights raise ``MetricContractError``.
 
     Returns
     -------

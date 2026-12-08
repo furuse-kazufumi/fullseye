@@ -14,6 +14,13 @@ the same operation. Every op is a real cv2/numpy/skimage implementation; the
 color functional gate (`verify()`) counts only those that run and return the
 declared sort. Fake names are dropped fail-closed.
 
+The typed color boundary also accepts grayscale `(H, W, 1)` and RGBA
+`(H, W, 4)` arrays.  A one-channel input is read as R=G=B and the fourth
+channel of RGBA is ignored by the historical backend coercion.  Ambiguous
+three-dimensional shapes are diagnosed by the API boundary; `_to_color` keeps
+this compatibility coercion for callers that intentionally use the default
+fallback policy.
+
     py -3.11 backends_color.py         # self-report: ops, coverage, verify
 """
 from __future__ import annotations
@@ -37,7 +44,13 @@ COLOR = "color"
 
 
 def _to_color(v):
-    """Coerce anything to H x W x 3 float64 in [0,1]."""
+    """Coerce a compatible grayscale/RGB/RGBA value to H x W x 3 float64.
+
+    The API boundary documents which channel layouts are accepted.  This
+    helper preserves the historical fallback: `(H, W, 1)` is replicated and
+    the fourth RGBA channel is ignored; other channel counts are trimmed or
+    replicated only when the caller has chosen the non-strict fallback path.
+    """
     v = np.asarray(v, np.float64)
     if v.ndim == 2:
         v = np.stack([v, v, v], -1)
@@ -153,7 +166,10 @@ def _principal_comp(v, a, b):                     # color -> color : PCA over th
     H, W, _ = c.shape
     X = c.reshape(-1, 3)
     Xm = X - X.mean(0)
-    cov = np.cov(Xm.T)
+    # ``np.cov`` has no degrees of freedom for a 1-pixel image.  The typed
+    # color contract still permits the smallest valid image, so use its zero
+    # population covariance rather than turning a valid input into NaNs.
+    cov = np.zeros((3, 3), dtype=np.float64) if X.shape[0] < 2 else np.cov(Xm.T)
     w, vec = np.linalg.eigh(cov)
     order = np.argsort(w)[::-1]
     proj = Xm @ vec[:, order]

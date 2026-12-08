@@ -240,12 +240,26 @@ def _as_rgb_volume(rgbvol, name: str = "rgbvol") -> np.ndarray:
 
 
 def _present_labels(L: np.ndarray, n: int) -> tuple:
-    """``(実在するラベル id (昇順), そのボクセル数)``。**max ではなく bincount** で
-    数えるので、番号に欠番があっても成分数を取り違えない。"""
-    counts = np.bincount(L.ravel(), minlength=n + 1)
-    ids = np.nonzero(counts)[0]
-    ids = ids[ids > 0]
-    return ids.astype(np.int64), counts[ids].astype(np.int64)
+    """``(実在するラベル id (昇順), そのボクセル数)`` を返す。
+
+    ``np.unique`` はラベルの最大値ではなく、実際に存在する値だけを保持するので、
+    欠番のある入力でも疎なラベル番号に比例した配列を作らない。
+    """
+    del n  # retained in the private signature for the callers' clarity
+    positive = L[L > 0]
+    if positive.size == 0:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    ids, counts = np.unique(positive, return_counts=True)
+    return ids.astype(np.int64, copy=False), counts.astype(np.int64, copy=False)
+
+
+def _compact_labels(L: np.ndarray) -> tuple:
+    """Return present original ids and a dense label volume for scipy geometry."""
+    foreground = L > 0
+    ids, inverse = np.unique(L[foreground], return_inverse=True)
+    compact = np.zeros(L.shape, dtype=np.int32)
+    compact[foreground] = inverse.astype(np.int32, copy=False) + 1
+    return ids.astype(np.int64, copy=False), compact
 
 
 # --------------------------------------------------------------------------- #
@@ -468,13 +482,14 @@ def vol_label_shape_stats(labels, spacing=None, shape: bool = True):
     sz, sy, sx = (1.0, 1.0, 1.0) if sp is None else sp
     voxvol = float(sz * sy * sx)
     D, H, W = L.shape
-    n = int(L.max())
-    ids, counts = _present_labels(L, n)
+    ids, compact = _compact_labels(L)
+    n = int(ids.size)
+    counts = np.bincount(compact.ravel(), minlength=n + 1).astype(np.float64)
     if ids.size == 0:
         return []
 
-    flat = L.ravel()
-    cnt = np.bincount(flat, minlength=n + 1).astype(np.float64)
+    flat = compact.ravel()
+    cnt = counts
     cnt_safe = np.where(cnt > 0, cnt, 1.0)
 
     # 座標(voxel index)を O(N) の重み配列にして bincount へ。broadcast_to().ravel()
@@ -504,25 +519,26 @@ def vol_label_shape_stats(labels, spacing=None, shape: bool = True):
     del zc, yc, xc, flat
 
     # bbox は find_objects(C 実装・1 パス)で。volops.vol_region_props と同じ定義。
-    slices = ndimage.find_objects(L)
+    slices = ndimage.find_objects(compact)
 
     out = []
-    for lab in ids:
+    for dense_i, lab in enumerate(ids, start=1):
         i = int(lab)
-        sl = slices[i - 1] if i - 1 < len(slices) else None
+        sl = slices[dense_i - 1] if dense_i - 1 < len(slices) else None
         if sl is None:                                  # 起きないはずだが黙らせない
             raise ValueError("label %d is present in the volume but find_objects "
                              "returned no bounding box — the label array changed "
                              "underneath us" % i)
         bbox = (int(sl[0].start), int(sl[0].stop), int(sl[1].start), int(sl[1].stop),
                 int(sl[2].start), int(sl[2].stop))
-        vol_phys = float(cnt[i] * voxvol)
+        vol_phys = float(cnt[dense_i] * voxvol)
         rec = {
             "label": i,
-            "voxel_count": int(cnt[i]),
+            "voxel_count": int(cnt[dense_i]),
             "volume": vol_phys,
-            "centroid": (float(mz[i]), float(my[i]), float(mx[i])),
-            "centroid_mm": (float(mz[i] * sz), float(my[i] * sy), float(mx[i] * sx)),
+            "centroid": (float(mz[dense_i]), float(my[dense_i]), float(mx[dense_i])),
+            "centroid_mm": (float(mz[dense_i] * sz), float(my[dense_i] * sy),
+                            float(mx[dense_i] * sx)),
             "bbox": bbox,
             "extent": (float((bbox[1] - bbox[0]) * sz), float((bbox[3] - bbox[2]) * sy),
                        float((bbox[5] - bbox[4]) * sx)),
@@ -531,9 +547,9 @@ def vol_label_shape_stats(labels, spacing=None, shape: bool = True):
                                    or bbox[3] == H or bbox[4] == 0 or bbox[5] == W),
         }
         if shape:
-            C = np.array([[c_zz[i], c_zy[i], c_zx[i]],
-                          [c_zy[i], c_yy[i], c_yx[i]],
-                          [c_zx[i], c_yx[i], c_xx[i]]], np.float64)
+            C = np.array([[c_zz[dense_i], c_zy[dense_i], c_zx[dense_i]],
+                          [c_zy[dense_i], c_yy[dense_i], c_yx[dense_i]],
+                          [c_zx[dense_i], c_yx[dense_i], c_xx[dense_i]]], np.float64)
             ev = np.linalg.eigvalsh(C)[::-1]            # l1 >= l2 >= l3
             ev = np.maximum(ev, 0.0)                    # 数値誤差の負値を潰す
             l1, l2, l3 = (float(v) for v in ev)
@@ -789,8 +805,8 @@ def vol_label_legend(labels, props=None, seed: int = 0, spacing=None,
     渡したなら ``"sphericity"`` も)。降順に並べ、同点はラベル番号の昇順で割る
     (**決定的**)。*top* を与えると上位 N 件だけ返す。
 
-    実在するラベルは ``np.bincount`` の非ゼロから取る。``labels.max()`` を成分数と
-    見なさないので、番号に欠番があっても件数も順位も狂わない
+    実在するラベルは ``np.unique`` で取る。``labels.max()`` を成分数と見なさないので、
+    番号に欠番があっても件数も順位も狂わない
     (``tests/test_volcolor.py::test_stats_do_not_invent_the_component_count_from_max``)。
 
     Raises ``ValueError`` when *measure* is not a numeric key of *props*, when
@@ -899,6 +915,7 @@ def vol_labels_to_meshes(labels, ids=None, spacing=None, seed: int = 0,
     sz, sy, sx = (1.0, 1.0, 1.0) if sp is None else sp
     n = int(L.max())
     present, _counts = _present_labels(L, n)
+    compact_ids, compact = _compact_labels(L)
     if ids is None:
         want = present
     else:
@@ -912,16 +929,17 @@ def vol_labels_to_meshes(labels, ids=None, spacing=None, seed: int = 0,
                          "select components first (vol_select_labels) or pass ids"
                          % (want.size, MAX_MESHES))
     pal = vol_label_palette(n, seed=seed)               # 行 0 は一度も引かない
-    slices = ndimage.find_objects(L)
+    slices = ndimage.find_objects(compact)
 
     out = []
     for lab in want:
         i = int(lab)
-        sl = slices[i - 1]
+        dense_i = int(np.searchsorted(compact_ids, i)) + 1
+        sl = slices[dense_i - 1]
         z0, z1 = max(0, sl[0].start - 1), min(L.shape[0], sl[0].stop + 1)
         y0, y1 = max(0, sl[1].start - 1), min(L.shape[1], sl[1].stop + 1)
         x0, x1 = max(0, sl[2].start - 1), min(L.shape[2], sl[2].stop + 1)
-        sub = (L[z0:z1, y0:y1, x0:x1] == i).astype(np.float64)
+        sub = (compact[z0:z1, y0:y1, x0:x1] == dense_i).astype(np.float64)
         sub = np.pad(sub, 1)                            # 端に接する成分の面を閉じる
         V, F = render3d.marching_cubes(sub, lv)
         V = V + np.array([z0 - 1.0, y0 - 1.0, x0 - 1.0])     # 部分体 -> 全体の添字

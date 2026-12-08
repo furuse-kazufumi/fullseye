@@ -100,8 +100,7 @@ site-packages を読まず、素の Python の site-packages を読んでいた 
 
 ### CMake の版 / CMake version
 
-- **1.2.10 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。** この修正は、未公開の前版準備 commit で確かめた結果を引き継いでいる。C API のソース(`native/`・`fullseye.h`・`fullseye.hpp`・`rust/`)は、その commit と 1.2.10 の HEAD の `git diff` で同一だった。
-- **1.2.1 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。** この修正は 1.2.10 でも継続している。
+- **1.2.1 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。** この修正は 1.2.8、1.2.9、1.2.10 でも継続している。
   Visual Studio のジェネレータ(Debug と Release、MSVC 19.38.33145)と `MinGW Makefiles`(gcc 16.1.0)で
   `hello_c`・`hello_cpp` がビルド・実行でき、Python と一致した(2026-11-30、同じ PC)。Windows の CI の job も、
   4.0 より前の CMake で回す。
@@ -152,8 +151,9 @@ every output value of gaussian, median, invert and threshold matched Python bit 
 request, the same workflow also runs these consumer tests on a windows-2022 runner (added on 2026-11-30), with MSVC
 (the `Visual Studio 17 2022` generator) and with the runner's MinGW-w64 gcc (`MinGW Makefiles`), and compares the
 output with Python; it sees the versions installed on the runner, not the ones in the table, and it fails when the
- runner's CMake is 4.0 or newer, so that the fix described below stays exercised. **From 1.2.10, the CMake 3.31.6
-bundled with Visual Studio 2022 works too** (the fixed Config was checked with it on the same PC). **With 1.2.0 on
+ runner's CMake is 4.0 or newer, so that the fix described below stays exercised. **From 1.2.1, the CMake 3.31.6
+bundled with Visual Studio 2022 works too** (the fixed Config was checked with it on the same PC and remains in 1.2.8,
+1.2.9, and 1.2.10). **With 1.2.0 on
 Windows, use CMake 4.x**: 3.31.6 stops at configure with `Invalid character escape`. Not verified: MSYS2, MSVCRT-based MinGW-w64, gcc older than 16.1.0 on Windows (apart from the CI runner's), Visual
 Studio 2019 or older, ARM64, macOS, Clang on Linux, Python 3.12 or newer. Not supported: 32-bit builds (`-A Win32`
 cannot link against a 64-bit Python). Known limitation: when the SDK sources sit under a path with non-ASCII
@@ -200,10 +200,19 @@ machine-readable ledger and complete help are generated in
 ABI 0.3 appends `contour` and `points` fields to `fs_input_n_t`; no existing
 field or numeric enum value moved. `fs_points_view_t` is the same stable array
 layout as `fs_array_view_t`, restricted on direct input to a dense `(N,2)` or
-`(N,3)` matrix with `N > 0`; results may be an empty `(0,2)` or `(0,3)` matrix.
+`(N,3)` matrix with `N > 0`; C ABI results must also contain at least one
+non-empty point sequence, so empty `(0,2)` or `(0,3)` results are rejected with
+`FS_E_UNSUPPORTED` and no result ID is created.
 A direct contour input is an image `(height,width)` plus one or more
-`fs_contour_part_t` values; an operator result may contain no parts. Every part
-is a non-empty `(N,2)` coordinate matrix and carries an explicit `closed` flag.
+`fs_contour_part_t` values; C ABI operator results must contain at least one
+part, so a result with no parts is rejected with `FS_E_UNSUPPORTED` and no
+result ID is created. Every part is a non-empty `(N,2)` coordinate matrix and
+carries an explicit `closed` flag.
+Blank or otherwise good images can legitimately produce zero contour sequences
+or zero points, so this rejection is not limited to malformed input. The
+`fs_last_error` text distinguishes that ordinary empty result from an actually
+unsupported operator: look for `returned 0 contour sequences` or
+`returned points shape (0, ...)`.
 `contours_bytes` and `contour_stride_bytes` bound the descriptor array. The flag is semantic: a
 closed C contour has an implicit last-to-first segment. The bridge maps it to
 the Python contour convention by repeating the first point when needed, and
@@ -438,6 +447,18 @@ Rust library を pipeline consumer として使ってはならない。
 `fs_connection`、`fs_measure_all`、`fs_select_shape` と `fs_apply` が含まれる。ABI parity test は
 Rust が名乗る L1 ABI 版がヘッダと一致すること、この実装済み関数集合だけを export すること、
 pipeline API を export しないことを検証する。
+
+### Gaussian domain and allocation contract / Gaussian の定義域と確保失敗
+
+Rust の `fs_gauss` は `4.0 * sigma + 0.5 < 2^31` を満たさない有限の `sigma` を
+`FS_E_INVALID_ARG` として拒否する。カーネルと作業用バッファの容量計算および予約に
+失敗した場合は `FS_E_OUT_OF_MEMORY` を返し、`out` は NULL のままにする。定義域内の
+大きな `sigma` は、画像サイズに応じて相当な時間とメモリを必要とする。
+
+Rust `fs_gauss` rejects finite `sigma` unless `4.0 * sigma + 0.5 < 2^31`.
+Kernel and working-buffer sizing or reservation failures return
+`FS_E_OUT_OF_MEMORY` with `out` left NULL. A large in-domain `sigma` may still
+require substantial time and memory proportional to the image and kernel size.
 
 ## C++ の寿命・エラー・OpenCV
 

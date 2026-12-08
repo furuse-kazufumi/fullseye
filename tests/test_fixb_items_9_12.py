@@ -127,7 +127,6 @@ def _row_fingerprint(row):
 
 
 # Fixed fingerprints cover every column of every recorded row through 1.2.7.
-# There is no 1.2.7 release row to invent; the restored 1.2.6 row is included.
 EXPECTED_HISTORY_FINGERPRINTS = {
     "0.1.0": "e5ba966917077b2ba158d05b1a9a30a57ee23291a237a1ccae26799d4b65c04e",
     "0.1.1": "41774b334905f653bd99225f7a3122f3d6d8de3315d3c8ad3377ad034957df90",
@@ -165,6 +164,7 @@ EXPECTED_HISTORY_FINGERPRINTS = {
     "1.2.4": "e7304c863c26aedea342ac390541bd7f3146044a5b4d13e73bd5b55e7c453a6a",
     "1.2.5": "18609f47101319be94b9d974c1a52890f0e7090732382539e300e8ca3d6c9c89",
     "1.2.6": "44c01bb2ef88ee4e148b414656378bfe9a0632c1cee75aa899047d1e8b422ca3",
+    "1.2.7": "a7bede9828559d7159bf78e526c29e289bae9e5bc882e79db93f28ecd2c1e8e9",
 }
 
 
@@ -192,5 +192,6 @@ def test_release_metadata_uses_the_pyproject_version_everywhere():
     assert declared is not None and declared.group(1) == version
     assert test_count["version"] == version
     assert docs_index.CAPI_FACTS["release"] == version
-    assert f"**{version} からは" in guide
-    assert f"**From {version}," in guide
+    fix_release = docs_index.CAPI_FACTS["fix_release"]
+    assert f"**{fix_release} からは" in guide and f"{version} でも継続" in guide
+    assert f"**From {fix_release}," in guide and f"and {version})" in guide

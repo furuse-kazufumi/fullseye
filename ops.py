@@ -36,6 +36,9 @@ IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
 VOLUME = "volume"                     # 3D voxel array (CT/MRI/depth stacks)
 COLOR = "color"                       # multichannel H x W x 3 (RGB); reached via cfa_to_rgb
+# Typed color inputs use a final channel axis.  The API boundary also accepts
+# HxWx1 grayscale (read as R=G=B) and HxWx4 RGBA (alpha is not used); arbitrary
+# 3-D shapes are not inferred as color from their dimensions.
 # Sorts opened by the typed bridge (backends_typed): the evolution vocabulary and
 # the typed op catalogs (ops3d / ops1d / opsmath / opsoptics) were two disjoint
 # universes — 742 ops vs 382 ops overlapping in only 3 names (measured
@@ -2395,7 +2398,13 @@ def _vol_opening_ball(v, a, b):
 def _vol_mip(v, a, b):
     """最大値投影（Maximum Intensity Projection, MIP）で 3D ボリュームを 2D 画像に潰す。対応する HALCON op は指定されていない。
 
-``a``, ``b`` は未使用。先頭軸（``axis=0``、スライス/深さ方向）に沿った最大値を取り、``_norm`` でそのスライスの最大絶対値を 1 に正規化する。CT/MRI の読影でよく使う投影法。"""
+``a``, ``b`` は未使用。先頭軸（``axis=0``、スライス/深さ方向）に沿った最大値を取り、``_norm`` でそのスライスの最大絶対値を 1 に正規化する。CT/MRI の読影でよく使う投影法。
+入力は空でない 3-D ボリュームに限り、それ以外は形を含む ``ValueError`` になる。
+Input must be a non-empty 3-D volume; other shapes raise a shape-naming ``ValueError``."""
+    v = np.asarray(v)
+    if v.ndim != 3 or any(int(size) == 0 for size in v.shape):
+        raise ValueError(
+            "vol_mip: expected a non-empty 3-D volume, got shape %r" % (v.shape,))
     return _norm(np.max(v, axis=0))                      # volume -> image (max-intensity projection)
 
 

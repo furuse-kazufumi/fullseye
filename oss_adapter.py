@@ -202,7 +202,17 @@ class Watershed:
         return "numpy(fallback)"
 
     def segment(self, image, markers):
-        im = np.asarray(image, np.float64); mk = np.asarray(markers, np.int32)
+        im = np.asarray(image, np.float64)
+        raw_markers = np.asarray(markers)
+        if np.issubdtype(raw_markers.dtype, np.integer) and raw_markers.size:
+            i32 = np.iinfo(np.int32)
+            mn = int(raw_markers.min())
+            mx = int(raw_markers.max())
+            if mn < i32.min or mx > i32.max:
+                raise ValueError(
+                    "Watershed.segment: markers are outside the int32 range "
+                    f"(min={mn}, max={mx}); use int32-compatible labels")
+        mk = np.asarray(markers, np.int32)
         be = self.backend
         if be == "opencv":
             import cv2

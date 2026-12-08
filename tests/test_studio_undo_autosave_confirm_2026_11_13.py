@@ -653,6 +653,7 @@ def test_autosave_does_nothing_for_an_untitled_program_and_the_setting_is_rememb
     win, model = _launch(tmp_path, monkeypatch, name="keep.ini")
     try:
         pm = win._pymode
+        pm._autosave.stop()                                               # 手動呼出しの戻り値を 5 s の退避の timer と競合させない(遅い CI で先に動いた)
         pm.set_autosave_file("idle", 0.5)
         assert pm.file is None
         _type(win, "# untitled work\n")
