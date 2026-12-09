@@ -14,6 +14,18 @@ def _img(a):
     return np.asarray(a, dtype=np.float64)
 
 
+def _local_dft_allocation_bytes(shape, factor: int) -> int:
+    """局所 DFT の一時領域を保守的に見積もる。Estimate local-DFT temporary bytes."""
+    region_size = (3 * int(factor) + 1) // 2
+    local_shape = tuple(1 if int(n) == 1 else region_size for n in shape)
+    kernel_elements = sum(int(local) * int(n) for local, n in zip(local_shape, shape))
+    local_elements = 1
+    for n in local_shape:
+        local_elements *= int(n)
+    # kernel(float64) + 指数行列(exponent matrix, complex128) + 局所 complex 配列 2 本。
+    return 24 * kernel_elements + 32 * local_elements
+
+
 def convol_fft(image, filter_mask):
     """FFT による線形畳み込み(convol_fft/convol_image)。"""
     from scipy.signal import fftconvolve
@@ -95,6 +107,10 @@ def phase_correlation_shift(image1, image2, window: str | None = "hann",
     Returns ``row_shift``/``col_shift`` (also ``dy``/``dx``), ``peak`` and
     ``peak_ratio`` (largest peak divided by the best peak outside its 3x3
     neighbourhood). Constant or relatively textureless inputs raise ``ValueError``.
+    The local-DFT allocation is capped from the input size; the documented default
+    factor 100 always fits, while a larger request that exceeds that cap raises
+    ``ValueError`` before constructing a dense DFT matrix. 局所 DFT の確保量は入力
+    サイズから上限を決め、上限超過は密行列を作る前に ``ValueError`` とする。
     """
     a = _img(image1); b = _img(image2)
     if (a.ndim == 2 and b.ndim == 2
@@ -127,9 +143,24 @@ def phase_correlation_shift(image1, image2, window: str | None = "hann",
         factor = int(upsample_factor)
         shifts = np.array([base["row_shift"], base["col_shift"]], dtype=float)
         if factor > 1:
+            requested_bytes = _local_dft_allocation_bytes(a.shape, factor)
+            allocation_limit = max(
+                _local_dft_allocation_bytes(a.shape, 100),
+                int(a.nbytes + b.nbytes),
+            )
+            if requested_bytes > allocation_limit:
+                raise ValueError(
+                    "phase_correlation_shift: upsample_factor=%d would require "
+                    "approximately %d bytes of local-DFT temporaries; the limit for "
+                    "input shape %s is %d bytes"
+                    % (factor, requested_bytes, a.shape, allocation_limit)
+                )
             shifts = np.round(shifts * factor) / factor
-            region_size = int(np.ceil(1.5 * factor))
-            dftshift = np.fix(region_size / 2.0)
+            region_size = (3 * factor + 1) // 2
+            local_shape = tuple(1 if n == 1 else region_size for n in a.shape)
+            dftshift = np.array(
+                [0.0 if n == 1 else float(np.fix(region_size / 2.0)) for n in a.shape]
+            )
             offsets = dftshift - shifts * factor
             aa, bb = a, b
             if window == "hann":
@@ -141,8 +172,9 @@ def phase_correlation_shift(image1, image2, window: str | None = "hann",
 
             # Each axis is a dense DFT matrix; no padded full-frame FFT is made.
             data = spectrum.conj()
-            for n_items, offset in reversed(list(zip(data.shape, offsets))):
-                kernel = ((np.arange(region_size)[:, None] - offset)
+            for n_items, offset, local_size in reversed(
+                    list(zip(data.shape, offsets, local_shape))):
+                kernel = ((np.arange(local_size)[:, None] - offset)
                           * np.fft.fftfreq(n_items, d=factor))
                 data = np.tensordot(np.exp(-2j * np.pi * kernel), data,
                                     axes=(1, -1))

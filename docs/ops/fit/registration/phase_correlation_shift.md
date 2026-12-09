@@ -36,6 +36,10 @@ Letters 33(2), 156-158, doi:10.1364/OL.33.000156. The sign convention is explici
 Returns ``row_shift``/``col_shift`` (also ``dy``/``dx``), ``peak`` and
 ``peak_ratio`` (largest peak divided by the best peak outside its 3x3
 neighbourhood). Constant or relatively textureless inputs raise ``ValueError``.
+The local-DFT allocation is capped from the input size; the documented default
+factor 100 always fits, while a larger request that exceeds that cap raises
+``ValueError`` before constructing a dense DFT matrix. 局所 DFT の確保量は入力
+サイズから上限を決め、上限超過は密行列を作る前に ``ValueError`` とする。
 
 ## 参考(サンプルデータ・文献)
 

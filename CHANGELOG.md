@@ -5,6 +5,22 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+- core filters・region・segmentation の確定 13 件を修正した。1 行/1 列の位相相関、
+  hit-or-miss、4 連結 blob の分割、空間方向、broadcast region、画素格子、graph cut、
+  符号付き法線計測に、誤結果側と従来の正常入力を同時に固定する回帰試験を追加した。
+- `phase_correlation_shift` の局所 DFT と blob の最大ラベル比例の補助表は、入力サイズから
+  決めた上限を超える要求を密配列の確保前に `ValueError` で断る。
+
+### 挙動の変化
+
+- `filters_arith.div_image([[0.50, 0.25]], [[0.00, 1.00]])` は、有限入力から
+  `[[NaN, 0.25]]` を返していた。HALCON のゼロ除算規約に合わせ、`[[0.0, 0.25]]` を返す。
+- `hierarchical_watershed(n_regions=...)` は、同値 dynamics のため指定数を表せない時に
+  別の領域数を成功として返さず `ValueError` とする。graph cut の二乗コスト overflow、
+  片側だけの Minkowski 参照点、異なる画素格子、零または相殺する法線も同様に fail-closed とする。
+
 ## 1.2.9 — 2026-12-07
 
 - Studio の実行・バッチ・ファイル・素材の操作で出る案内を 6 言語にそろえ、実行中・完了・断った理由を画面に出すようにしました。バッチの出力先が入力そのもの、または入力の別名(ジャンクション・シンボリックリンク)になる指定は、1.2.4 と同じく計画の時点で断り、既定の出力先 `<入力フォルダ>/results` はそのまま使えます。

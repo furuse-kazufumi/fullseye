@@ -43,19 +43,31 @@ def minkowski_sub2(region, se, iterations=1):
     return ndimage.binary_erosion(_r(region), structure=_r(se), iterations=count)
 
 
+def _reference_origin(se, row, col, op):
+    """参照点の組を検査する。Validate a complete in-mask reference point."""
+    if (row is None) != (col is None):
+        raise ValueError(f"{op}: row and col must be provided together")
+    if row is None:
+        return (0, 0)
+    r = require_int_param(row, "row", op, minimum=0)
+    c = require_int_param(col, "col", op, minimum=0)
+    if r >= se.shape[0] or c >= se.shape[1]:
+        raise ValueError(
+            f"{op}: reference point ({r}, {c}) must lie inside structuring "
+            f"element shape {se.shape}"
+        )
+    return (r - se.shape[0] // 2, c - se.shape[1] // 2)
+
+
 def erosion2(region, se, row=None, col=None):
-    """参照点 (row,col) つき構造要素での収縮(erosion2)。"""
+    """参照点 (row,col) つき構造要素での収縮。row/col は両方指定する。Both coordinates are required together."""
     se = _r(se)
-    origin = (0, 0)
-    if row is not None and col is not None:
-        origin = (int(row - se.shape[0] // 2), int(col - se.shape[1] // 2))
+    origin = _reference_origin(se, row, col, "erosion2")
     return ndimage.binary_erosion(_r(region), structure=se, origin=origin)
 
 
 def dilation2(region, se, row=None, col=None):
-    """参照点 (row,col) つき構造要素での膨張(dilation2)。"""
+    """参照点 (row,col) つき構造要素での膨張。row/col は両方指定する。Both coordinates are required together."""
     se = _r(se)
-    origin = (0, 0)
-    if row is not None and col is not None:
-        origin = (int(row - se.shape[0] // 2), int(col - se.shape[1] // 2))
+    origin = _reference_origin(se, row, col, "dilation2")
     return ndimage.binary_dilation(_r(region), structure=se, origin=origin)
