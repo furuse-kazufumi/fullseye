@@ -3,7 +3,7 @@ title: "Vollständiger Leitfaden zu Fullseye Studio"
 description: "Ein Leitfaden zu den Funktionen und Tastaturbefehlen von Fullseye Studio."
 lang: de
 ---
-<!-- i18n-source-sha: 2e0c94f251fe -->
+<!-- i18n-source-sha: 5f3f0a90d3f3 -->
 # Vollständiger Leitfaden zu Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -115,6 +115,12 @@ eingestellt wird, lässt sich am Detail-Label der Stufe und am Tooltip ablesen.
   (`{"fullseye_pipeline": 1, "stages": [...]}`). Dieses JSON ist die Eingabe für `FullseyeEngine.load` /
   `imgevolve.py run`.
 - **Open pipeline … (Strg+Umschalt+O)** — lädt ein gespeichertes JSON.
+
+### Für Berichte kopieren
+
+Mit **File ▸ Copy for report** im Hauptfenster oder `Ctrl+Shift+C` lässt sich der aktuelle Zustand in einem Schritt in die Zwischenablage kopieren. Er enthält Nummer und Namen der Pipeline-Stufen, die Argumente `a` / `b`, das Bypass-Flag, Status und Laufzeit, Problems, den Anzeigebereich, die Fullseye-Version, den basename des Eingabebilds und einen UTC-Zeitstempel nach ISO 8601. Ein- und Ausgabebild werden als `image/png`, Überschriften und Tabellen als `text/html` und die tabulatorgetrennte Ausweichdarstellung der Tabelle als `text/plain` in dasselbe `QMimeData` geschrieben.
+
+Der Bericht enthält niemals einen absoluten Pfad oder den Benutzernamen. Hat ein Textfeld den Fokus, behält `Ctrl+C` seine bisherige Bedeutung und kopiert den ausgewählten Text. Klicken Sie mit der rechten Maustaste auf die Pipeline-Stufenliste oder die Problems-Liste und wählen Sie **Copy table (TSV+HTML)**, um nur diese Tabelle zu kopieren. Das tatsächliche Einfügen in Word, Excel oder PowerPoint wurde in dieser Umgebung nicht geprüft.
 
 ---
 

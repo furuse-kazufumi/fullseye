@@ -3,7 +3,7 @@ title: "Fullseye Studio की पूरी गाइड"
 description: "Fullseye Studio की सुविधाओं और keyboard controls की मार्गदर्शिका।"
 lang: hi
 ---
-<!-- i18n-source-sha: 2e0c94f251fe -->
+<!-- i18n-source-sha: 5f3f0a90d3f3 -->
 # Fullseye Studio की पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -119,6 +119,12 @@ adjust कर रहे हैं, यह stage के detail label और toolt
   (`{"fullseye_pipeline": 1, "stages": [...]}`)। यह JSON `FullseyeEngine.load` /
   `imgevolve.py run` का input है।
 - **Open pipeline… (Ctrl+Shift+O)** — save किया गया JSON load करें।
+
+### रिपोर्ट के लिए copy करें
+
+Main window में **File ▸ Copy for report** या `Ctrl+Shift+C` का उपयोग करके मौजूदा state को एक बार में clipboard पर copy किया जा सकता है। इसमें pipeline stage का number और name, `a` / `b` arguments, bypass flag, status और timing, Problems, display range, Fullseye version, input image का basename और UTC ISO 8601 timestamp शामिल होते हैं। Input और output images को `image/png`, headings और tables को `text/html`, और table के tab-separated fallback को `text/plain` के रूप में एक ही `QMimeData` में रखा जाता है।
+
+Report में absolute path या user name कभी शामिल नहीं होता। Text field पर focus होने पर `Ctrl+C` का मौजूदा अर्थ बना रहता है और वह चुने हुए text को copy करता है। Pipeline stage list या Problems list पर right-click करके **Copy table (TSV+HTML)** चुनें; इससे केवल वही table copy होगा। इस environment में Word, Excel या PowerPoint में इसे वास्तव में paste करके verify नहीं किया गया है।
 
 ---
 

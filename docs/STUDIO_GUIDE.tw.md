@@ -3,7 +3,7 @@ title: "Fullseye Studio 完全指南"
 description: "本指南介紹Fullseye Studio的功能與鍵盤操作。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: 2e0c94f251fe -->
+<!-- i18n-source-sha: 5f3f0a90d3f3 -->
 # Fullseye Studio 完全指南
 
 <!-- i18n-switcher -->
@@ -89,6 +89,12 @@ Save/Open 時請使用一般視窗，或改用 JSON/CLI/API。若 Qt 找不到�
 - **Export（ops string + Python）…（Ctrl+E）** — 將目前的流水線同時以 `--ops "…"` 字串與可獨立執行的 Python 函式兩種形式輸出到對話方塊（便於複製）。
 - **Save pipeline…（Ctrl+Shift+S）** — 將流水線儲存為 JSON（`{"fullseye_pipeline": 1, "stages": [...]}`）。這個 JSON 就是 `FullseyeEngine.load` / `imgevolve.py run` 的輸入。
 - **Open pipeline…（Ctrl+Shift+O）** — 載入已儲存的 JSON。
+
+### 複製報告用內容
+
+在主視窗中使用 **File ▸ Copy for report** 或 `Ctrl+Shift+C`，即可一次將目前狀態複製到剪貼簿。複製的內容包括流水線各階段的編號、名稱、參數 `a` / `b`、略過旗標、狀態和耗時，以及 Problems、顯示範圍、Fullseye 版本、輸入影像的 basename 和 UTC 的 ISO 8601 時間戳記。輸入和輸出影像以 `image/png` 格式、標題和表格以 `text/html` 格式、表格的定位字元分隔備用內容以 `text/plain` 格式放入同一個 `QMimeData`。
+
+報告中絕不會包含絕對路徑或使用者名稱。焦點位於文字欄位時，`Ctrl+C` 仍維持原有功能，用來複製選取的文字。在 Pipeline 階段清單或 Problems 清單上按一下滑鼠右鍵，再選擇 **Copy table (TSV+HTML)**，即可只複製該表格。本環境尚未驗證實際貼到 Word、Excel 或 PowerPoint 的效果。
 
 ---
 
