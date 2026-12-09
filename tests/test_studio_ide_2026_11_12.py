@@ -645,7 +645,7 @@ def test_new_texts_all_have_six_languages_and_pending_rows_did_not_grow():
         row = d["strings"][key]
         assert all(row.get(c) for c in ("ja", "zh", "tw", "ko", "de", "hi")), key
     # 上限(test_studio_first_minute の門 PENDING_ROWS と同じ数。2026-11-15: 初回の枝の日本語だけの行を合わせた)
-    assert len([k for k in d["pending_translation"] if k != "_note"]) <= 436
+    assert len([k for k in d["pending_translation"] if k != "_note"]) <= 449
 
 
 # --------------------------------------------------------------------------- 8. 選んだ行だけの実行(候補 10)

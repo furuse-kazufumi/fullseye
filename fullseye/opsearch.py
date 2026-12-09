@@ -37,7 +37,7 @@ from difflib import get_close_matches
 __all__ = ["search_ops", "plan", "describe", "choose", "plan_chain", "op_cards", "tuning_cards", "choose_op", "required_inputs", "param_space",
            "pipeline_shape", "pattern_skeleton", "sort_guide",
            "load_index", "tokenize", "detect_lang", "normalize_sort", "sort_aliases", "known_sorts", "known_dims",
-           "known_categories", "check_vocab", "LANGS", "main"]
+           "known_categories", "near_names", "known_vocab_preview", "check_vocab", "LANGS", "main"]
 
 #: 要約を持つ言語(ja = 原文)。表示言語の既定は問い合わせの文字種から決める(:func:`detect_lang`)。
 LANGS = ("ja", "en", "zh", "tw", "ko", "de", "hi")
@@ -98,6 +98,39 @@ _ENGLISH_WORDS = frozenset({
 _GERMAN = re.compile(r"[äöüß]|\b(?:%s)\b" % "|".join(sorted(_GERMAN_WORDS)))
 
 _CACHE: dict = {}
+
+# ``difflib.get_close_matches`` compares each candidate against the query in
+# that order, and its ratio is not perfectly symmetric.  At 0.60, unrelated
+# ``nonsense`` -> ``jones`` still passes (0.615), while the useful secondary
+# ``gauss_filtr`` -> ``std_filter`` / ``max_filter`` candidates score 0.667.
+# Keep one public-boundary threshold between those measured values.
+# ``difflib.get_close_matches`` は候補→入力の順で比較し、比率は完全な対称ではない。
+# 実測した無関係な候補 0.615 を落とし、有用な候補 0.667 を残す共通閾値。
+NAME_HINT_CUTOFF = 0.65
+
+
+def near_names(value: str, choices, limit: int = 3) -> list[str]:
+    """Return genuinely close names using the shared public hint threshold.
+
+    共通閾値を満たす名前だけを、決定的な順序で最大 *limit* 件返す。
+    """
+    if not isinstance(value, str) or not value or limit <= 0:
+        return []
+    ordered = sorted({str(x).lower() for x in choices if x is not None
+                      and str(x).lower() != value.lower()})
+    return get_close_matches(value.lower(), ordered, n=limit, cutoff=NAME_HINT_CUTOFF)
+
+
+def known_vocab_preview(label: str, choices, limit: int = 7) -> list[str]:
+    """Return useful known values when there is no honest close-name hint.
+
+    近い候補が無い時の案内。sort は主要な画像処理型を先に見せる。
+    """
+    ordered = sorted({str(x).lower() for x in choices if x is not None})
+    preferred = ("image", "region", "color", "volume", "signal", "points", "table") \
+        if label == "sort" else ()
+    front = [x for x in preferred if x in ordered]
+    return (front + [x for x in ordered if x not in front])[:limit]
 
 # Deterministic shop-floor vocabulary.  The Japanese terms come from the
 # docs/ops descriptions/synonym table; the canonical operator vocabulary is
@@ -224,11 +257,14 @@ def known_categories() -> set[str]:
 
 
 def _vocab_error(label: str, value: str, choices: set[str]) -> ValueError:
-    ordered = sorted(choices)
-    close = get_close_matches(value.lower(), ordered, n=3, cutoff=0.4)
-    detail = "; did you mean: %s?" % ", ".join(repr(x) for x in close) if close else ""
-    candidates = ", ".join(repr(x) for x in (close or ordered[:3]))
-    return ValueError("unknown %s %r (candidates: %s%s)" % (label, value, candidates, detail))
+    close = near_names(value, choices)
+    if close:
+        # Do not print the same names once as "candidates" and again as a hint.
+        detail = "did you mean: %s?" % ", ".join(repr(x) for x in close)
+    else:
+        known = known_vocab_preview(label, choices)
+        detail = "known %s: %s" % ({"category": "categories"}.get(label, label + "s"), ", ".join(repr(x) for x in known))
+    return ValueError("unknown %s %r (%s)" % (label, value, detail))
 
 
 def check_vocab(value: str | None, field: str) -> str | None:
@@ -543,11 +579,11 @@ def _name_suggestions(kind: str, name: str) -> tuple[list[str], list[str]]:
     """Return up to three close names and the known family list for failed describes."""
     if kind == "family":
         known = sorted(f["name"] for f in _load_json(PKG_FAMILIES).get("families", []))
-        return get_close_matches(name, known, n=3, cutoff=0.6), known
+        return near_names(name, known), known
     if kind == "op":
         names = {e.get("op") for e in _graph().get("edges", ()) if e.get("op")}
         names.update(row.get("n") for row in load_index().get("rows", ()) if row.get("n"))
-        return get_close_matches(name, sorted(names), n=3, cutoff=0.6), []
+        return near_names(name, names), []
     return [], []
 
 
@@ -557,11 +593,11 @@ def describe(kind: str, name: str, budget_tokens: int = 800, *, _surface: str = 
         try:
             checked = check_vocab(name, "sort")
         except ValueError:
+            near = near_names(name, known_sorts())
             return _result(False, "unknown name", hint="use fullseye_describe(kind='sort', name=...)" +
-                           ("; near: " + ", ".join(get_close_matches(name, sorted(known_sorts()), n=3, cutoff=.6))
-                            if get_close_matches(name, sorted(known_sorts()), n=3, cutoff=.6) else ""),
+                           ("; near: " + ", ".join(near) if near else ""),
                            next_tool="find_ops", surface=_surface,
-                           description={"found": False, "name": name, "near": []})
+                           description={"found": False, "name": name, "near": near})
         r = sort_guide(checked)
     elif kind == "op":
         edge = next((e for e in _graph()["edges"] if e["op"] == name), None)
@@ -2137,13 +2173,12 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
         physical = _mcp_physical_param_specs()
     except (ImportError, KeyError):
         physical = {}
-    import difflib
     cards, missing, omitted = [], [], []
     for n_name, name in enumerate(names):
         variants = table.get(name)
         if variants is None:
             missing.append({"name":name,"reason":"unknown_op",
-                            "near":[x for x in difflib.get_close_matches(name,table,n=4,cutoff=.45) if x != name][:3]})
+                            "near":near_names(name, table)})
             continue
         for variant_index, source_card in enumerate(variants):
             card=dict(source_card)
@@ -2187,8 +2222,8 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
                 missing += [{"name": x, "reason": "budget_tokens",
                              "card_tokens": card["tokens"] if x == name and j == variant_index else None}
                             for x, j in remaining]
-                missing += [{"name": x, "reason": "unknown_op", "near": [y for y in difflib.get_close_matches(
-                    x, table, n=4, cutoff=.45) if y != x][:3]} for x in names[n_name:] if x not in table]
+                missing += [{"name": x, "reason": "unknown_op", "near": near_names(x, table)}
+                            for x in names[n_name:] if x not in table]
                 break
             cards.append(card)
         if omitted:

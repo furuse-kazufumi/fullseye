@@ -471,9 +471,9 @@ class Catalog:
         「打ち間違い」という**いちばん使う場面で必ず空**になる(2026-09-15 の実 stdio
         往復で発覚)。名前の完全一致は ``entries`` が答え、近さは編集距離が答える。
         """
-        import difflib
+        from fullseye.opsearch import near_names
         pool = list(self.entries)
-        hits = difflib.get_close_matches(name, pool, n=n, cutoff=0.6)
+        hits = near_names(name, pool, n)
         if len(hits) < n:
             # 接頭辞つき/なし(`project` ↔ `tb_project`)も拾う
             low = name.lower()

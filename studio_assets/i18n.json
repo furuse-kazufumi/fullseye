@@ -27,6 +27,10 @@
    "ja": "停止しました（%d/%d 段完了）", "zh": "已停止（完成 %d/%d 阶段）", "tw": "已停止（完成 %d/%d 階段）",
    "ko": "중지됨(%d/%d단계 완료)", "de": "Gestoppt (%d/%d Stufen abgeschlossen)", "hi": "रुका (%d/%d चरण पूर्ण)"
   },
+  "A pipeline run is in progress: wait for it or press Request stop": {
+   "ja": "パイプラインを実行中です。完了を待つか、「停止要求」を押してください", "zh": "管线正在运行：请等待完成，或按“请求停止”", "tw": "管線正在執行：請等待完成，或按「要求停止」",
+   "ko": "파이프라인이 실행 중입니다. 완료될 때까지 기다리거나 '중지 요청'을 누르세요", "de": "Eine Pipeline wird ausgeführt: Warten Sie, bis sie beendet ist, oder klicken Sie auf „Stopp anfordern“", "hi": "पाइपलाइन चल रही है: उसके पूरा होने की प्रतीक्षा करें या 'रोकने का अनुरोध' दबाएँ"
+  },
   "Current settings: unchanged / displayed result: generation %d": {
    "ja": "現在の設定: 変更なし / 表示中の結果: 世代 %d", "zh": "当前设置: 未更改 / 显示结果: 第 %d 代", "tw": "目前設定: 未變更 / 顯示結果: 第 %d 代",
    "ko": "현재 설정: 변경 없음 / 표시 결과: 세대 %d", "de": "Aktuelle Einstellungen: unverändert / angezeigtes Ergebnis: Generation %d", "hi": "वर्तमान सेटिंग: अपरिवर्तित / दिखाया परिणाम: पीढ़ी %d"
@@ -4121,6 +4125,60 @@
  },
  "pending_translation": {
     "_note": "Rows with a Japanese text only. Other languages are NOT yet translated: the UI shows the English text for them (never a machine translation labelled as done). tests/test_studio_first_minute_2026_11_12.py counts the rows still pending per language. When a row gets all languages, move it into strings.",
+    "Clear the Problems list": {
+     "ja": "問題一覧を消去"
+    },
+    "Could not save result": {
+     "ja": "結果を保存できませんでした"
+    },
+    "Ground-truth folder (optional — Cancel to skip)": {
+     "ja": "正解データのフォルダ(省略可。スキップするにはキャンセル)"
+    },
+    "Inserted `%s` on line %d. Press F5 to run it.": {
+     "ja": "`%s` を %d 行目に挿入しました。F5 を押すと実行します。"
+    },
+    "Not run: interpreter not found": {
+     "ja": "実行していません: インタプリタが見つかりません"
+    },
+    "Open frame B": {
+     "ja": "フレーム B を開く"
+    },
+    "Open images": {
+     "ja": "画像を開く"
+    },
+    "Open point cloud": {
+     "ja": "点群を開く"
+    },
+    "Please choose an input folder first": {
+     "ja": "先に入力フォルダを選んでください"
+    },
+    "Python mode: the operator was not inserted because the Program would be invalid: %s": {
+     "ja": "Python モード: Program が不正になるため、オペレータを挿入しませんでした: %s"
+    },
+    "Save 3-D screenshot": {
+     "ja": "3D スクリーンショットを保存"
+    },
+    "Save graphics window": {
+     "ja": "グラフィックス窓を保存"
+    },
+    "Save image": {
+     "ja": "画像を保存"
+    },
+    "Save pipeline as Python": {
+     "ja": "パイプラインを Python として保存"
+    },
+    "Stage added. Adjust its values in the %s panel.": {
+     "ja": "段を追加しました。%s パネルで値を調整してください。"
+    },
+    "The original image %s was not found. Choose another image… or Keep the current image.": {
+     "ja": "元の画像 %s が見つかりません。別の画像を選ぶか、現在の画像を使い続けてください。"
+    },
+    "Tools ▸ System settings ▸ Python Editor interpreter: fix it or leave it empty": {
+     "ja": "ツール ▸ 環境設定 ▸ Python エディタの実行インタプリタ: 修正するか、空欄のままにしてください"
+    },
+    "loaded %s — NaN/Inf %d pixels were set to 0": {
+     "ja": "%s を読み込みました — NaN/Inf の %d 画素を 0 に置き換えました"
+    },
     "Pipeline error": {
      "ja": "パイプラインのエラー"
     },

@@ -1832,8 +1832,6 @@ def near_op_names(name: str) -> list[str]:
     """
     if not isinstance(name, str) or not name:
         return []
-    import difflib
-
     global _NEAR_OP_POOL
     if _NEAR_OP_POOL is None:
         candidates = {o.name for o in _ops.REGISTRY}
@@ -1847,8 +1845,8 @@ def near_op_names(name: str) -> list[str]:
         except Exception:  # noqa: BLE001 - suggestions must never replace the original error / 案内で本来のエラーを隠さない
             pass
         _NEAR_OP_POOL = tuple(sorted(candidates))
-    return [x for x in difflib.get_close_matches(name, _NEAR_OP_POOL, n=3, cutoff=0.6)
-            if x != name]
+    from fullseye.opsearch import near_names
+    return near_names(name, _NEAR_OP_POOL)
 
 
 def _did_you_mean(name: str) -> str:
