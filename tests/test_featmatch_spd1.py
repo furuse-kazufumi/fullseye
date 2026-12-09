@@ -1,8 +1,10 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """SPD1 の小画像で固定した出力と、空結果の一致門。"""
 import hashlib
+from pathlib import Path
 
 import numpy as np
+import pytest
 
 import featmatch as fm
 
@@ -18,18 +20,9 @@ def _digest(value, *, normalize_integer=False):
     return h.hexdigest()
 
 
-_FROZEN = {
+_FROZEN_HASHES = {
     "sift": (108, {
-        # Windows と GitHub Actions Linux の同じ 108 点 / The same 108 points on both runners.
-        "xy": (
-            "eb77e31eda89243c6ba7c87beb3ac2015c536d597b9e1974acbf585afbc6a70d",
-            "56568487b99e800ec1e7981ca047ba807877fe2fcede452d6b317620c0f8dbf9",
-        ),
-        "scale": "6fa198bf928335944c133217dcee78193daa000a48d8276bda707f8df390bcf8",
-        "angle": "961f4a52e09ac1643e2d3c64210e3cfafa81c738abfde8762c440c869525a6f2",
-        "response": "db44558aa704fae0152e590c468149f0e329401af8e01b2a4b2ae68849b2cb3b",
         "octave": "977d47b93f46b630d623ca6fac6d3888fc179521fa8f0e26259a1ba25bd00ab3",
-        "descriptors": "a3a7ee1bc1712711113db5e8007ff7dcc7e38276f238773b2cce0ed47e5cec6d",
     }),
     "orb": (129, {
         "xy": "cd224f6feb2e272287229017adc47d200bd49609a4fdcba6ca49a63a67cb459b",
@@ -41,16 +34,59 @@ _FROZEN = {
     }),
 }
 
+_SIFT_FLOAT_FIELDS = ("xy", "scale", "angle", "response", "descriptors")
+_SIFT_FLOAT_ATOL = {
+    # 画素単位の副画素位置と尺度は 0.001 px 未満だけ許す / Allow subpixel drift below 0.001 px.
+    "xy": 1e-3,
+    "scale": 1e-3,
+    # 向きの演算は OS 間で 0.01 度未満だけ許す / Allow orientation drift below 0.01 degree.
+    "angle": 1e-2,
+    # 応答は無次元 float64 なので小数 6 桁を保つ / Preserve six decimals of float64 response.
+    "response": 1e-6,
+    # 正規化 float32 ヒストグラムの下位演算ビットだけ許す / Allow low-order histogram drift.
+    "descriptors": 1e-5,
+}
+_SIFT_FIXTURE_PATH = Path(__file__).with_name("data") / "featmatch_sift_windows_reference.npz"
+with np.load(_SIFT_FIXTURE_PATH, allow_pickle=False) as _fixture:
+    _SIFT_FROZEN = {
+        name: _fixture["spd1_" + name].copy()
+        for name in _SIFT_FLOAT_FIELDS
+    }
+
+
+def _assert_sift_float_field(actual, expected, *, name):
+    """形・型・順序を保ち、OS 間の下位桁だけ許す / Allow only low-order OS drift."""
+    actual = np.asarray(actual)
+    assert actual.shape == expected.shape, name
+    assert actual.dtype == expected.dtype, name
+    np.testing.assert_allclose(
+        actual,
+        expected,
+        rtol=0.0,
+        atol=_SIFT_FLOAT_ATOL[name],
+        equal_nan=False,
+    )
+
 
 def test_spd1_feature_outputs_match_frozen_pre_change_values():
     image = fm.synthetic_scene((128, 128), seed=3)
-    for detector, (n_expected, fields) in _FROZEN.items():
+    for detector, (n_expected, fields) in _FROZEN_HASHES.items():
         value = getattr(fm, "features_" + detector)(image)
         assert len(value["xy"]) == n_expected
+        if detector == "sift":
+            for name in _SIFT_FLOAT_FIELDS:
+                _assert_sift_float_field(value[name], _SIFT_FROZEN[name], name=name)
         for name, expected in fields.items():
             actual = _digest(value[name], normalize_integer=name == "octave")
-            accepted = expected if isinstance(expected, tuple) else (expected,)
-            assert actual in accepted, (detector, name)
+            assert actual == expected, (detector, name)
+
+
+def test_spd1_sift_tolerance_rejects_hundredth_pixel_coordinate_shift():
+    mutated = _SIFT_FROZEN["xy"].copy()
+    mutated[0, 0] += 0.01
+
+    with pytest.raises(AssertionError):
+        _assert_sift_float_field(mutated, _SIFT_FROZEN["xy"], name="xy")
 
 
 def test_spd1_digest_normalizes_platform_integer_width():

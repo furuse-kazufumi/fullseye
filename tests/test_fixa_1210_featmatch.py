@@ -2,6 +2,7 @@
 """featmatch の画像尺度を 1.2.9 と照合する回帰試験 / 1.2.9 image-scale regression gates."""
 
 import hashlib
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -14,32 +15,48 @@ def _xy_fingerprint(table):
     return hashlib.sha256(table["xy"].tobytes()).hexdigest()
 
 
-def _table_fingerprint(table):
-    """特徴表をビット単位で照合する / Fingerprint a complete feature table."""
-    return hashlib.sha256(table["xy"].tobytes() + table["descriptors"].tobytes()).hexdigest()
+_SIFT_FLOAT_ATOL = {
+    # 画素単位の副画素位置は 0.001 px 未満だけ許す / Allow subpixel drift below 0.001 px.
+    "xy": 1e-3,
+    # 正規化 float32 ヒストグラムの下位演算ビットだけ許す / Allow low-order histogram drift.
+    "descriptors": 1e-5,
+}
+_SIFT_FIXTURE_PATH = Path(__file__).with_name("data") / "featmatch_sift_windows_reference.npz"
+with np.load(_SIFT_FIXTURE_PATH, allow_pickle=False) as _fixture:
+    _SIFT_FROZEN = {
+        name: _fixture[name].copy()
+        for name in ("fixa_uint8_xy", "fixa_float_xy", "fixa_float_descriptors")
+    }
+
+
+def _assert_sift_float_field(actual, expected, *, name):
+    """形・型・順序を保ち、OS 間の下位桁だけ許す / Allow only low-order OS drift."""
+    actual = np.asarray(actual)
+    assert actual.shape == expected.shape, name
+    assert actual.dtype == expected.dtype, name
+    np.testing.assert_allclose(
+        actual,
+        expected,
+        rtol=0.0,
+        atol=_SIFT_FLOAT_ATOL[name],
+        equal_nan=False,
+    )
 
 
 @pytest.mark.parametrize(
-    ("detector", "expected_count", "expected_xy_fingerprints"),
+    ("detector", "expected_count", "expected_xy_fingerprint"),
     [
-        (
-            fm.features_sift,
-            206,
-            (
-                "4f6cbada4e14e142430a861a3f1f209a6a3b4626953e3c8634b2dfc4c816a89e",
-                "39fb80768d5157c6bc1ed5a9e26c4825db01d19796a1886a7918489351417e12",
-            ),
-        ),
+        (fm.features_sift, 206, None),
         (
             fm.features_orb,
             243,
-            ("ee3a1d287e8e0a8a9e49659cd0d691d64e1ee7e1356000ad324ca3f399e96c6c",),
+            "ee3a1d287e8e0a8a9e49659cd0d691d64e1ee7e1356000ad324ca3f399e96c6c",
         ),
     ],
     ids=("sift", "orb"),
 )
 def test_same_0255_values_match_129_for_all_integer_and_float_dtypes(
-    detector, expected_count, expected_xy_fingerprints
+    detector, expected_count, expected_xy_fingerprint
 ):
     """同じ 0..255 値は型によらず 1.2.9 と一致する / Match 1.2.9 across dtypes."""
     scene = fm.synthetic_scene((128, 128), seed=3)
@@ -52,18 +69,26 @@ def test_same_0255_values_match_129_for_all_integer_and_float_dtypes(
     reference_xy = tables[0]["xy"]
     for table in tables:
         assert len(table["xy"]) == expected_count
-        assert _xy_fingerprint(table) in expected_xy_fingerprints
+        if detector is fm.features_sift:
+            _assert_sift_float_field(
+                table["xy"], _SIFT_FROZEN["fixa_uint8_xy"], name="xy"
+            )
+        else:
+            assert _xy_fingerprint(table) == expected_xy_fingerprint
         assert np.array_equal(table["xy"], reference_xy)
 
 
 def test_float_featmatch_output_remains_bit_stable():
-    """SPD1 後の float 結果を保つ / Preserve the post-SPD1 float result bit for bit."""
+    """SPD1 後の float 結果を許容差つきで保つ / Preserve post-SPD1 float values."""
     scene = fm.synthetic_scene((256, 256), seed=3)
-    assert len(fm.features_sift(scene)["xy"]) == 139
-    assert _table_fingerprint(fm.features_sift(scene)) in {
-        "18ae80865520df3af75752ce930c20ce7b20ecc607812214785c495be46012ad",
-        "03ce7f149959857f0880142699c51249f00481bc23104a3494f9c669a8d70f60",
-    }
+    table = fm.features_sift(scene)
+    assert len(table["xy"]) == 139
+    _assert_sift_float_field(table["xy"], _SIFT_FROZEN["fixa_float_xy"], name="xy")
+    _assert_sift_float_field(
+        table["descriptors"],
+        _SIFT_FROZEN["fixa_float_descriptors"],
+        name="descriptors",
+    )
 
 
 def test_bool_image_handling_matches_129():
