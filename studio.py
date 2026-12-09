@@ -11154,8 +11154,11 @@ def build_window(model=None, start_mode="pipeline"):
             lay = QtWidgets.QVBoxLayout(dlg)
             edit = QtWidgets.QPlainTextEdit(); edit.setReadOnly(True)
             edit.setPlainText(info.get("_traceback") or info.get("raw", "")); lay.addWidget(edit)
-            dlg.resize(680, 360); dlg.show()
             win._last_error_log = edit; win._last_error_log_dialog = dlg
+            _register_transient_dialog(
+                dlg, "_last_error_log_dialog",
+                lambda: setattr(win, "_last_error_log", None))
+            dlg.resize(680, 360); dlg.show()
         elif kind == "edit_knob":
             if isinstance(idx, int) and 0 <= idx < len(model.stages):
                 stage_list.setCurrentRow(idx); krow_a.typed.setFocus()
@@ -11168,6 +11171,7 @@ def build_window(model=None, start_mode="pipeline"):
         box = problems_list.itemWidget(item)
         return box.findChildren(QtWidgets.QPushButton) if box is not None else []
     win._problem_buttons = _problem_buttons
+    win._run_problem_action = _run_problem_action
 
     run_ctl = _RunControllerState()
     run_snapshots = {}
@@ -13431,6 +13435,7 @@ def build_window(model=None, start_mode="pipeline"):
             flash(tr("saved %s") % os.path.basename(path))
         b_copy.clicked.connect(_copy_export); b_savepy.clicked.connect(_save_py)
         dlg.setModal(False); win._export_dlg = dlg    # non-modal: keep working while it is open
+        _register_transient_dialog(dlg, "_export_dlg")
         dlg.resize(560, 400); dlg.show()
 
     def verify_exported_python():
@@ -13493,8 +13498,9 @@ def build_window(model=None, start_mode="pipeline"):
         b_editor.clicked.connect(lambda _=False: insert_code_into_editor(script_text(), "pipeline_roundtrip.py"))
         b_first.clicked.connect(lambda _=False: first_mismatch())
         b_run.clicked.connect(lambda _=False: compare_now())
-        dlg.setModal(False); dlg.resize(580, 230); dlg.show()
         win._roundtrip_dlg = dlg
+        _register_transient_dialog(dlg, "_roundtrip_dlg")
+        dlg.setModal(False); dlg.resize(580, 230); dlg.show()
 
     def show_batch_dialog():
         dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("Apply this pipeline to a folder"))
@@ -13660,7 +13666,18 @@ def build_window(model=None, start_mode="pipeline"):
         execute.clicked.connect(execute_batch); failures.clicked.connect(show_failures)
         win._batch_plan_from_dialog = build_plan
         refresh_files()
-        dlg.setModal(False); dlg.resize(620, 400); dlg.show(); win._batch_dlg = dlg
+        def forget_batch_dialog():
+            if fields in batch_dialog_fields:
+                batch_dialog_fields.remove(fields)
+            for name, value in (("_batch_dialog_fields", fields),
+                                ("_batch_summary_label", summary),
+                                ("_batch_failures_button", failures)):
+                if getattr(win, name, None) is value:
+                    setattr(win, name, None)
+
+        win._batch_dlg = dlg
+        _register_transient_dialog(dlg, "_batch_dlg", forget_batch_dialog)
+        dlg.setModal(False); dlg.resize(620, 400); dlg.show()
 
     win._show_batch_dialog = show_batch_dialog
 
@@ -19582,7 +19599,8 @@ def build_window(model=None, start_mode="pipeline"):
         for table in (win._tt_en, win._label_en, win._label_shown):
             for obj in list(table):
                 try:
-                    if obj in objects:
+                    owner = obj[0] if isinstance(obj, tuple) and obj else obj
+                    if owner in objects:
                         table.pop(obj, None)
                 except RuntimeError:
                     table.pop(obj, None)
@@ -19630,6 +19648,26 @@ def build_window(model=None, start_mode="pipeline"):
         studio_theme.release_layout_item_wrappers()      # its filled layouts were put together in Python
         return root
     win._localize = localize
+
+    def _register_transient_dialog(dlg, attr_name, cleanup=None):
+        """Localize and forget a lazy dialog on close; 遅延窓の言語台帳を閉じる時に外す。"""
+        win._localize(dlg)
+        dlg.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
+        forgotten = False
+
+        def forget(_result=0):
+            nonlocal forgotten
+            if forgotten:
+                return
+            forgotten = True
+            _unlocalize(dlg)
+            if getattr(win, attr_name, None) is dlg:
+                setattr(win, attr_name, None)
+            if cleanup is not None:
+                cleanup()
+
+        dlg.finished.connect(forget)
+        return dlg
 
     def _relocalize_dynamic():
         """tr() で組み立てた(ラベル表に載らない)文を、いまの言語で作り直す。コンボの先頭項目・段の欄・
@@ -19829,8 +19867,9 @@ def build_window(model=None, start_mode="pipeline"):
         lay = QtWidgets.QVBoxLayout(dlg)
         tb_ = QtWidgets.QTextBrowser(); tb_.setHtml(_themed_html(_drop_formats_html())); lay.addWidget(tb_)
         dlg._browser = tb_
-        dlg.resize(860, 620); dlg.show()
         win._last_formats_help = dlg
+        _register_transient_dialog(dlg, "_last_formats_help")
+        dlg.resize(860, 620); dlg.show()
         return dlg
     act_formats.triggered.connect(lambda _=False: show_drop_formats())
     win._show_drop_formats = show_drop_formats
@@ -20229,8 +20268,9 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._timer = timer
         dlg._load_csv = load_csv; dlg._update_data_check = update_data_check
         dlg._insert = insert_into_editor; dlg._session_script = session_script
-        dlg.resize(1100, 760); dlg.show()
         win._last_ledger_runner = dlg
+        _register_transient_dialog(dlg, "_last_ledger_runner")
+        dlg.resize(1100, 760); dlg.show()
         return dlg
     act_ledger_run.triggered.connect(lambda _=False: open_ledger_runner())
     win._open_ledger_runner = open_ledger_runner

@@ -325,6 +325,21 @@
   "hi": "Fullseye Studio — क्विक गाइड\n\n• \"Operators\" panel: कोई op चुनें, उसका signature + HTML help पढ़ें और + दबाकर pipeline में डालें।\n• \"प्रोग्राम (कोड) — पाइपलाइन\" panel: pipeline को text के रूप में edit करें, टाइप करते समय autocomplete, breakpoints के लिए gutter पर क्लिक करें, और Program को पाइपलाइन के रूप में चलाएँ: हर पंक्ति, समय के साथ; ब्रेकपॉइंट पर रुकता है हर line का ms दिखाता है।\n• \"Variables & Objects\" panel: हर stage का output; इनमें से किसी को भी graphics window में दिखाएँ।\n• \"विंडो\" मेनू: panels दिखाएँ/float करें और कई graphics windows खोलें; multi-monitor काम के लिए \"Float all panels (multi-display)\"。\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D फ़ाइलें (PLY / STL / PCD / OBJ, ASCII या binary में, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG और audio सही window में खुलते हैं। \"सहायता\"▸\"खोली जा सकने वाली फ़ाइलें (drag & drop)…\" हर प्रकार की सूची देता है।\n• Window की position, panel layout और भाषा sessions के बीच याद रखी जाती है।"
   },
  "strings": {
+  "Export": {
+   "ja": "書き出し", "zh": "导出", "tw": "匯出", "ko": "내보내기", "de": "Export", "hi": "निर्यात"
+  },
+  "Copy": {
+   "ja": "コピー", "zh": "复制", "tw": "複製", "ko": "복사", "de": "Kopieren", "hi": "कॉपी करें"
+  },
+  "Save .py…": {
+   "ja": ".py を保存…", "zh": "保存 .py…", "tw": "儲存 .py…", "ko": ".py 저장…", "de": ".py speichern …", "hi": ".py सहेजें…"
+  },
+  "Apply this pipeline to a folder": {
+   "ja": "この処理手順をフォルダーへ適用", "zh": "将此流水线应用到文件夹", "tw": "將此流程套用到資料夾", "ko": "이 파이프라인을 폴더에 적용", "de": "Diese Pipeline auf einen Ordner anwenden", "hi": "इस पाइपलाइन को फ़ोल्डर पर लागू करें"
+  },
+  "Run batch": {
+   "ja": "一括実行", "zh": "批量运行", "tw": "批次執行", "ko": "일괄 실행", "de": "Stapel ausführen", "hi": "बैच चलाएँ"
+  },
   "Images (%s)": {
    "ja": "画像 (%s)", "zh": "图像（%s）", "tw": "影像（%s）",
    "ko": "이미지 (%s)", "de": "Bilder (%s)", "hi": "चित्र (%s)"
