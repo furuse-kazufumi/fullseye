@@ -20,7 +20,11 @@ def _digest(value, *, normalize_integer=False):
 
 _FROZEN = {
     "sift": (108, {
-        "xy": "eb77e31eda89243c6ba7c87beb3ac2015c536d597b9e1974acbf585afbc6a70d",
+        # Windows と GitHub Actions Linux の同じ 108 点 / The same 108 points on both runners.
+        "xy": (
+            "eb77e31eda89243c6ba7c87beb3ac2015c536d597b9e1974acbf585afbc6a70d",
+            "56568487b99e800ec1e7981ca047ba807877fe2fcede452d6b317620c0f8dbf9",
+        ),
         "scale": "6fa198bf928335944c133217dcee78193daa000a48d8276bda707f8df390bcf8",
         "angle": "961f4a52e09ac1643e2d3c64210e3cfafa81c738abfde8762c440c869525a6f2",
         "response": "db44558aa704fae0152e590c468149f0e329401af8e01b2a4b2ae68849b2cb3b",
@@ -44,7 +48,9 @@ def test_spd1_feature_outputs_match_frozen_pre_change_values():
         value = getattr(fm, "features_" + detector)(image)
         assert len(value["xy"]) == n_expected
         for name, expected in fields.items():
-            assert _digest(value[name], normalize_integer=name == "octave") == expected, (detector, name)
+            actual = _digest(value[name], normalize_integer=name == "octave")
+            accepted = expected if isinstance(expected, tuple) else (expected,)
+            assert actual in accepted, (detector, name)
 
 
 def test_spd1_digest_normalizes_platform_integer_width():

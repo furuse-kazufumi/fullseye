@@ -33,7 +33,19 @@ class LazyOptionalModule:
 
     def _resolve(self) -> ModuleType:
         if self._module is None:
-            self._module = importlib.import_module(self._name)
+            try:
+                self._module = importlib.import_module(self._name)
+            except ImportError as exc:
+                # ``find_spec`` can succeed even when the loader later refuses
+                # the import (broken install, blocked optional backend, etc.).
+                # Convert that late miss to the same fail-closed exception used
+                # by eager optional imports so guards never return a fake value.
+                # find_spec 後に import が失敗しても、偽の fallback 値へ落とさず
+                # eager import と同じ依存欠け例外として扱う。
+                from backend_safe import missing_dependency
+
+                root = self._name.split(".", 1)[0]
+                raise missing_dependency(root, str(exc)) from exc
         return self._module
 
     def __getattr__(self, attr: str):

@@ -4137,6 +4137,22 @@
    "ko": "%d행: 상수가 아닌 if는 1.2.5 호환성을 위해 유지되며 then 분기를 항상 실행합니다",
    "de": "Zeile %d: Nichtkonstante if-Anweisung bleibt aus Kompatibilitätsgründen zu 1.2.5 erhalten; der then-Zweig läuft immer",
    "hi": "पंक्ति %d: 1.2.5 संगतता के लिए स्थिरांक-विहीन if रखा जाता है; then शाखा हमेशा चलती है"
+  },
+  "Copy for report": {
+   "ja": "レポート用にコピー", "zh": "复制用于报告", "tw": "複製供報告使用",
+   "ko": "보고서용으로 복사", "de": "Für Bericht kopieren", "hi": "रिपोर्ट के लिए कॉपी करें"
+  },
+  "Copy table (TSV+HTML)": {
+   "ja": "表をコピー(TSV+HTML)", "zh": "复制表格 (TSV+HTML)", "tw": "複製表格 (TSV+HTML)",
+   "ko": "표 복사 (TSV+HTML)", "de": "Tabelle kopieren (TSV+HTML)", "hi": "तालिका कॉपी करें (TSV+HTML)"
+  },
+  "Copy the current Studio result for a report as PNG, HTML, and TSV": {
+   "ja": "現在の Studio の結果を PNG・HTML・TSV でレポート用にコピー",
+   "zh": "将当前 Studio 结果以 PNG、HTML 和 TSV 格式复制，供报告使用",
+   "tw": "將目前的 Studio 結果以 PNG、HTML 和 TSV 格式複製，供報告使用",
+   "ko": "현재 Studio 결과를 보고서용 PNG, HTML 및 TSV로 복사",
+   "de": "Das aktuelle Studio-Ergebnis als PNG, HTML und TSV für einen Bericht kopieren",
+   "hi": "वर्तमान Studio परिणाम को रिपोर्ट के लिए PNG, HTML और TSV के रूप में कॉपी करें"
   }
  },
  "pending_translation": {
@@ -4224,12 +4240,6 @@
     },
     "Save view as shown…": {
      "ja": "表示のまま保存…"
-    },
-    "Copy for report": {
-     "ja": "レポート用にコピー"
-    },
-    "Copy table (TSV+HTML)": {
-     "ja": "表をコピー(TSV+HTML)"
     },
     "Copy result image": {
      "ja": "結果画像をコピー"
@@ -5190,9 +5200,6 @@
     },
     "Close Fullseye Studio": {
      "ja": "Fullseye Studio を閉じる"
-    },
-    "Copy the current Studio result for a report as PNG, HTML, and TSV": {
-     "ja": "現在の Studio の結果を PNG・HTML・TSV でレポート用にコピー"
     },
     "Copy the pipeline output image (not the LUT/overlay view) to the clipboard": {
      "ja": "処理手順の出力の画像(LUT・重ね描きの表示ではない)をクリップボードに写す"
