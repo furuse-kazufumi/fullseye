@@ -90,55 +90,31 @@ def _rgb_to_hsv_u8_numpy(rgb_u8):
     return np.stack([hue, sat, value], axis=-1).astype(np.uint8)
 
 
-def _rgb_to_lab_u8_numpy(rgb_u8):
-    """sRGB -> OpenCV's 8-bit Lab scale without OpenCV / OpenCV 無しの 8 bit Lab。"""
-    import imgmetrics
-
-    lab = imgmetrics.rgb_to_lab(np.asarray(rgb_u8, dtype=np.float64) / 255.0)
-    encoded = np.stack([lab[..., 0] * (255.0 / 100.0),
-                        lab[..., 1] + 128.0,
-                        lab[..., 2] + 128.0], axis=-1)
-    return np.clip(np.rint(encoded), 0.0, 255.0).astype(np.uint8)
-
-
-def _rgb_to_yuv_u8_numpy(rgb_u8):
-    """OpenCV-scale RGB -> YUV without OpenCV / OpenCV と同じ尺度の YUV。"""
-    c = np.asarray(rgb_u8, dtype=np.float64)
-    r, g, b = c[..., 0], c[..., 1], c[..., 2]
-    y = 0.299 * r + 0.587 * g + 0.114 * b
-    u = (b - y) * 0.492 + 128.0
-    v = (r - y) * 0.877 + 128.0
-    return np.clip(np.rint(np.stack([y, u, v], axis=-1)), 0.0, 255.0).astype(np.uint8)
-
-
-def _rgb_to_xyz_u8_numpy(rgb_u8):
-    """OpenCV-scale RGB -> XYZ without OpenCV / OpenCV と同じ尺度の XYZ。"""
-    matrix = np.array([[0.412453, 0.357580, 0.180423],
-                       [0.212671, 0.715160, 0.072169],
-                       [0.019334, 0.119193, 0.950227]], dtype=np.float64)
-    xyz = np.asarray(rgb_u8, dtype=np.float64) @ matrix.T
-    return np.clip(np.rint(xyz), 0.0, 255.0).astype(np.uint8)
-
-
 def _hsv_u8_to_rgb_numpy(hsv_u8):
-    """OpenCV-scale 8-bit HSV -> RGB without OpenCV / NumPy だけの逆変換。"""
-    c = np.asarray(hsv_u8, dtype=np.float64)
-    hue = (c[..., 0] * 2.0) % 360.0
-    sat = c[..., 1] / 255.0
-    val = c[..., 2] / 255.0
-    sector = np.floor(hue / 60.0).astype(np.int64) % 6
-    frac = hue / 60.0 - np.floor(hue / 60.0)
-    p = val * (1.0 - sat)
-    q = val * (1.0 - sat * frac)
-    t = val * (1.0 - sat * (1.0 - frac))
-    choices = ((val, t, p), (q, val, p), (p, val, t),
-               (p, q, val), (t, p, val), (val, p, q))
-    rgb = np.empty(c.shape, dtype=np.float64)
-    for index, triple in enumerate(choices):
-        mask = sector == index
-        for channel, component in enumerate(triple):
-            rgb[..., channel][mask] = component[mask]
-    return np.clip(np.rint(rgb * 255.0), 0.0, 255.0).astype(np.uint8)
+    """OpenCV-compatible 8-bit HSV -> RGB using only NumPy / NumPy だけの逆変換。"""
+    c = np.asarray(hsv_u8, dtype=np.uint8)
+    hue = c[..., 0].astype(np.float32) * np.float32(6.0 / 180.0)
+    sat = c[..., 1].astype(np.float32) * np.float32(1.0 / 255.0)
+    val = c[..., 2].astype(np.float32) * np.float32(1.0 / 255.0)
+    sector = np.trunc(hue).astype(np.int32)
+    frac = hue - sector.astype(np.float32)
+    sector %= 6
+    one = np.float32(1.0)
+    table = np.stack([val, val * (one - sat), val * (one - sat * frac),
+                      val * (one - sat * (one - frac))], axis=-1)
+    # OpenCV's RGB order is the reverse of its internal BGR sector table. / RGB 順へ戻す。
+    rgb_indices = np.array([[0, 3, 1], [2, 0, 1], [1, 0, 3],
+                            [1, 2, 0], [3, 1, 0], [0, 1, 2]], dtype=np.intp)
+    raw = np.take_along_axis(table, rgb_indices[sector], axis=-1) * np.float32(255.0)
+
+    # OpenCV 4.8+ wheels process 4 x 8 float lanes at a time: SIMD lanes use
+    # truncation while the remaining pixels use saturate_cast/cvRound.  Preserve
+    # that observable 8-bit contract, including a row whose width is not a
+    # multiple of 32. / SIMD 本体と行末で異なる丸めまで再現する。
+    out = np.rint(raw)
+    vector_width = (c.shape[-2] // 32) * 32
+    out[..., :vector_width, :] = np.trunc(raw[..., :vector_width, :])
+    return np.clip(out, 0.0, 255.0).astype(np.uint8)
 
 
 def _norm(x):
@@ -184,8 +160,12 @@ def _trans_from_rgb(v, a, b):                     # color -> color : RGB -> {HSV
     """RGB 画像を別の色空間（HSV / Lab / YUV / XYZ）へ変換する。HALCON の
     ``trans_from_rgb``（RGB 色空間から任意の色空間への変換）に相当。
 
-    OpenCV があれば ``cv2.cvtColor``、無ければ同じ 8bit 尺度の NumPy 実装を使う。
-    標準 install でも HSV / Lab / YUV / XYZ の 4 変換を利用できる。
+    OpenCV があれば ``cv2.cvtColor`` を使う。無い環境で NumPy 実装を使うのは、
+    OpenCV の 8bit 出力と全画素が一致する HSV だけ。Lab / YUV / XYZ は丸めが
+    1--2 LSB 異なる近似を返さず、``MissingBackendError`` で
+    ``fullseye[opencv]`` を案内して断る。
+    Without OpenCV, only the bit-exact HSV conversion uses NumPy; Lab, YUV and
+    XYZ raise ``MissingBackendError`` instead of returning a 1--2 LSB approximation.
 
     a は変換先を 4 通り（HSV, Lab, YUV, XYZ の順）から選ぶ
     （``min(3, int(a * 4))``）。b は未使用。8bit 量子化を経由するため、
@@ -198,8 +178,17 @@ def _trans_from_rgb(v, a, b):                     # color -> color : RGB -> {HSV
                 cv2.COLOR_RGB2YUV, cv2.COLOR_RGB2XYZ)[which]
         out = cv2.cvtColor(c, code)
     else:
-        out = (_rgb_to_hsv_u8_numpy, _rgb_to_lab_u8_numpy,
-               _rgb_to_yuv_u8_numpy, _rgb_to_xyz_u8_numpy)[which](c)
+        if which != 0:
+            from api import MissingBackendError
+
+            space = ("HSV", "Lab", "YUV", "XYZ")[which]
+            raise MissingBackendError(
+                "trans_from_rgb %s mode: needs the optional dependency 'cv2' (opencv-python) "
+                "which is not installed — pip install \"fullseye[opencv]\" / pip install "
+                "opencv-python. There is no numpy-only path that gives exactly the same "
+                "OpenCV 8-bit result, so this mode refuses rather than return a different "
+                "value (fail-closed)." % space)
+        out = _rgb_to_hsv_u8_numpy(c)
     return out.astype(np.float64) / 255.0
 
 
@@ -211,7 +200,9 @@ def _trans_to_rgb(v, a, b):                       # color -> color : HSV -> RGB 
     ``trans_from_rgb`` は a で 4 色空間（HSV/Lab/YUV/XYZ）を選べるのに対し、
     この逆変換は常に入力を HSV とみなして ``cv2.COLOR_HSV2RGB`` を掛ける。
     Lab/YUV/XYZ から呼んだ場合は色空間の解釈を誤ったまま変換するため、
-    出力は破綻した色になる。a, b は未使用。
+    出力は破綻した色になる。a, b は未使用。OpenCV が無い環境では、同じ
+    8bit 出力になる NumPy 実装を使う。
+    Without OpenCV, the NumPy HSV inverse preserves the same 8-bit output.
     """
     c = _rgb_u8(v)
     out = cv2.cvtColor(c, cv2.COLOR_HSV2RGB) if _HAS_CV else _hsv_u8_to_rgb_numpy(c)
@@ -373,8 +364,10 @@ _DEFS = [
     ("count_channels", "features", COLOR, "feature", _count_channels),
 ]
 
-# Only Bayer demosaicing fundamentally needs OpenCV.  Every other definition is
-# NumPy/SciPy-native or has an explicitly tested NumPy colour-conversion path.
+# Only Bayer demosaicing is wholly unavailable without OpenCV. / Bayer だけ全体が利用不可。
+# The registered
+# ``trans_from_rgb`` op remains available for exact HSV, while its Lab/YUV/XYZ
+# modes fail closed instead of returning the old 1--2 LSB approximations.
 _CV_REQUIRED = frozenset({"cfa_to_rgb"})
 
 
@@ -436,7 +429,8 @@ def verify() -> dict:
             continue
         base = gray if i == IMG else col
         try:
-            out = fn(base.copy(), 0.5, 0.4)
+            knob_a = 0.0 if (not _HAS_CV and name == "trans_from_rgb") else 0.5
+            out = fn(base.copy(), knob_a, 0.4)
             if o == COLOR:
                 ok = isinstance(out, np.ndarray) and out.ndim == 3 and out.shape[-1] == 3
             elif o == IMG:

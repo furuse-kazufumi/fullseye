@@ -81,7 +81,7 @@
     {
       "module": "backend_safe.py",
       "function": "_finite",
-      "line": 657,
+      "line": 659,
       "exception_types": [],
       "returned_or_assigned": "np.nan_to_num(real, nan=0.0, posinf=1.0, neginf=0.0)",
       "classification": "documented_fallback",
@@ -90,7 +90,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_int_param",
-      "line": 682,
+      "line": 684,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -101,7 +101,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_positive_finite",
-      "line": 696,
+      "line": 698,
       "exception_types": [
         "TypeError, ValueError"
       ],

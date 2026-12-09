@@ -36,26 +36,23 @@ def _isolated_env(tmp_path: Path) -> dict[str, str]:
     return env
 
 
-def test_numpy_colour_conversions_match_the_opencv_reference(monkeypatch):
-    """HSV is exact; other OpenCV 8-bit transforms agree to measured quantisation / HSV は完全一致。"""
+def test_numpy_hsv_conversions_are_bit_exact_with_opencv(monkeypatch):
+    """Both directions match every sampled OpenCV 8-bit pixel / HSV 往復を全画素比較。"""
     cv2 = pytest.importorskip("cv2")
-    rgb_u8 = np.random.default_rng(0).integers(0, 256, size=(64, 65, 3), dtype=np.uint8)
+    rng = np.random.default_rng(0)
+    rgb_u8 = rng.integers(0, 256, size=(256, 257, 3), dtype=np.uint8)
     rgb = rgb_u8.astype(np.float64) / 255.0
-    cases = [
-        (0.0, cv2.COLOR_RGB2HSV, 0),
-        (0.25, cv2.COLOR_RGB2Lab, 2),
-        (0.5, cv2.COLOR_RGB2YUV, 1),
-        (0.75, cv2.COLOR_RGB2XYZ, 1),
-    ]
-    for knob, code, max_lsb in cases:
-        expected = cv2.cvtColor(rgb_u8, code).astype(np.float64) / 255.0
-        monkeypatch.setattr(color, "_HAS_CV", False)
-        got = color._trans_from_rgb(rgb, knob, 0.5)
-        difference_lsb = np.abs(np.rint(got * 255.0).astype(int)
-                                - np.rint(expected * 255.0).astype(int))
-        assert int(difference_lsb.max()) <= max_lsb
-        if knob == 0.0:
-            assert np.array_equal(got, expected)
+    expected_hsv_u8 = cv2.cvtColor(rgb_u8, cv2.COLOR_RGB2HSV)
+    monkeypatch.setattr(color, "_HAS_CV", False)
+    got_hsv = color._trans_from_rgb(rgb, 0.0, 0.5)
+    assert np.array_equal(got_hsv, expected_hsv_u8.astype(np.float64) / 255.0)
+
+    hsv_u8 = np.empty((256, 257, 3), dtype=np.uint8)
+    hsv_u8[..., 0] = rng.integers(0, 180, size=hsv_u8.shape[:2], dtype=np.uint8)
+    hsv_u8[..., 1:] = rng.integers(0, 256, size=(*hsv_u8.shape[:2], 2), dtype=np.uint8)
+    expected_rgb = cv2.cvtColor(hsv_u8, cv2.COLOR_HSV2RGB).astype(np.float64) / 255.0
+    got_rgb = color._trans_to_rgb(hsv_u8.astype(np.float64) / 255.0, 0.5, 0.5)
+    assert np.array_equal(got_rgb, expected_rgb)
 
 
 def test_numpy_only_colour_ops_register_and_match_channel_ground_truth(tmp_path):
@@ -68,10 +65,17 @@ names = set(fs.op_names())
 rgb = np.arange(24, dtype=float).reshape(2, 4, 3) / 23.0
 green = np.asarray(fs.apply(rgb, "access_channel", a=0.5, on_error="raise"))
 hsv = np.asarray(fs.apply(rgb, "trans_from_rgb", a=0.0, on_error="raise"))
+errors = {}
+for space, knob in (("Lab", 0.25), ("YUV", 0.5), ("XYZ", 0.75)):
+    try:
+        fs.apply(rgb, "trans_from_rgb", a=knob)
+    except Exception as exc:
+        errors[space] = {"missing": isinstance(exc, fs.MissingBackendError), "message": str(exc)}
 print(json.dumps({"access": "access_channel" in names,
                   "transform": "trans_from_rgb" in names,
                   "cfa": "cfa_to_rgb" in names,
-                  "green": green.tolist(), "hsv_finite": bool(np.isfinite(hsv).all())}))
+                  "green": green.tolist(), "hsv_finite": bool(np.isfinite(hsv).all()),
+                  "errors": errors}))
 '''
     done = subprocess.run([sys.executable, "-c", code], cwd=tmp_path,
                           env=_isolated_env(tmp_path), capture_output=True, text=True, timeout=60)
@@ -81,6 +85,12 @@ print(json.dumps({"access": "access_channel" in names,
     assert result["access"] and result["transform"] and not result["cfa"]
     np.testing.assert_array_equal(result["green"], expected)
     assert result["hsv_finite"]
+    errors = result["errors"]
+    assert errors
+    assert set(errors) == {"Lab", "YUV", "XYZ"}
+    for error in errors.values():
+        assert error["missing"]
+        assert 'pip install "fullseye[opencv]"' in error["message"]
 
 
 @pytest.mark.parametrize("module", [

@@ -15,9 +15,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/trans_from_rgb.inputs.jpg">trans_from_rgb: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Converts an RGB image to another color space (HSV / Lab / YUV / XYZ). Corresponds to HALCON&#x27;s <code style="color:#22d3bf">trans_from_rgb</code> (conversion from RGB color space to an arbitrary color space).</p>
-<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
-<p>OpenCV があれば <code style="color:#22d3bf">cv2.cvtColor</code>、無ければ同じ 8bit 尺度の NumPy 実装を使う。標準 install でも HSV / Lab / YUV / XYZ の 4 変換を利用できる。</p>
-<p>a は変換先を 4 通り（HSV, Lab, YUV, XYZ の順）から選ぶ（<code style="color:#22d3bf">min(3, int(a * 4))</code>）。b は未使用。8bit 量子化を経由するため、逆変換（<code style="color:#22d3bf">trans_to_rgb</code>）と組み合わせても厳密には可逆でない。</p>
+<p>When OpenCV is available, this uses <code style="color:#22d3bf">cv2.cvtColor</code>. Without OpenCV, NumPy is used only for HSV, whose 8-bit output matches OpenCV at every pixel. Lab / YUV / XYZ refuse with <code style="color:#22d3bf">MissingBackendError</code> recommending <code style="color:#22d3bf">fullseye[opencv]</code> instead of returning an approximation that differs by 1--2 LSB.</p>
+<p>a selects the target from 4 options (in the order HSV, Lab, YUV, XYZ) (<code style="color:#22d3bf">min(3, int(a * 4))</code>). b is unused. Because it goes through 8bit quantisation, it is not strictly invertible even when combined with the inverse transform (<code style="color:#22d3bf">trans_to_rgb</code>).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>
