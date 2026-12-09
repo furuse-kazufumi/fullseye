@@ -1329,8 +1329,9 @@ def surface_reflectance(n_before=1.0, n_after="BK7", coating=None, wavelength_um
     ``((n₀n_s − n₁²)/(n₀n_s + n₁²))²``), a list ``[(material, thickness_nm), ...]`` from the incident side,
     or ``{"R": r}`` (a given reflectance, e.g. a 50 % beamsplitter coating). Films are evaluated with the
     characteristic-matrix method of ``filmoptics.multilayer_reflectance`` (materials from ``materials``),
-    unpolarised, at *angle_deg* in the incident medium. Returns ``R``, ``T = 1 − R`` (lossless) and the
-    closed-form value where one exists.
+    unpolarised, at *angle_deg* in the incident medium. Returns separate reflected, transmitted and absorbed
+    power fractions ``R``, ``T``, ``A`` with ``R + T + A = 1`` and the closed-form value where one exists.
+    A bare surface, ``{"R": r}``, and transparent films are lossless (``A = 0`` to rounding).
     """
     op = "surface_reflectance"
     wl = _num(wavelength_um, "wavelength_um", op, positive=True)
@@ -1340,16 +1341,21 @@ def surface_reflectance(n_before=1.0, n_after="BK7", coating=None, wavelength_um
     n1 = RT.refractive_index(n_before, wl)
     n2 = RT.refractive_index(n_after, wl)
     spec = _coating(coating, "surface", op)
-    R, closed, layers = _reflectance(n1, n2, spec, wl, ang)
-    return {"R": R, "T": 1.0 - R, "n_before": n1, "n_after": n2, "wavelength_um": wl, "angle_deg": ang,
+    R, T, A, closed, layers = _reflectance(n1, n2, spec, wl, ang)
+    return {"R": R, "T": T, "A": A, "n_before": n1, "n_after": n2, "wavelength_um": wl, "angle_deg": ang,
             "layers": layers, "closed_form": closed}
 
 
 def _reflectance(n1, n2, spec, wl, ang=0.0):
-    """(R, 閉形式の値 or None, 層の列)。膜は入射側から。内側からの反射も同じ値(吸収の無い積層は相反)。"""
+    """``(R, T, A, closed_form, layers)``。膜は入射側から。
+
+    Return separate reflected/transmitted/absorbed power. Reverse-side
+    reflectance is reciprocal only for non-absorbing stacks.
+    """
     import filmoptics as FO
     if spec is not None and "R" in spec:
-        return float(spec["R"]), float(spec["R"]), []
+        R = float(spec["R"])
+        return R, 1.0 - R, 0.0, R, []
     layers = []
     closed = None
     if spec is None:
@@ -1359,14 +1365,25 @@ def _reflectance(n1, n2, spec, wl, ang=0.0):
         dwl = spec.get("design_wavelength_um", wl)
         import materials as _mat
         rec = _mat._record(spec["quarter_wave"], "surface_reflectance")
-        nl = float(_mat._nk(rec, dwl, "surface_reflectance")[0][0])
+        n_layer, k_layer, _, _ = _mat._nk(rec, dwl, "surface_reflectance")
+        nl = float(n_layer[0])
         layers = [(spec["quarter_wave"], 1000.0 * dwl / (4.0 * nl))]
-        if ang == 0.0 and dwl == wl:
+        if ang == 0.0 and dwl == wl and float(k_layer[0]) == 0.0:
             closed = ((n1 * n2 - nl * nl) / (n1 * n2 + nl * nl)) ** 2
     else:
         layers = list(spec["layers"])
-    R = FO.multilayer_reflectance(layers, n2, wavelengths_nm=[1000.0 * wl], angle_deg=ang, ambient=n1)[0, 1]
-    return float(R), closed, [[m, float(d)] for m, d in layers]
+    # R と T は同じ characteristic-matrix run から得て、公開 solver の二重実行を避ける。
+    # Obtain R and T from one characteristic-matrix run rather than evaluating the public solver twice.
+    lam = np.array([1000.0 * wl], dtype=np.float64)
+    n0, layer_n, layer_d, n_sub = FO._resolve_stack(layers, n2, n1, lam, "surface_reflectance")
+    reflected, transmitted = FO._reflect(lam, n0, layer_n, layer_d, n_sub, ang, 0.0,
+                                         "unpolarized", 0.0, "surface_reflectance", want_t=True)
+    R = float(np.asarray(reflected).reshape(-1)[0])
+    T = float(np.asarray(transmitted).reshape(-1)[0])
+    A = 1.0 - R - T
+    if abs(A) <= 32.0 * np.finfo(np.float64).eps:
+        A = 0.0
+    return R, T, A, closed, [[m, float(d)] for m, d in layers]
 
 
 # --------------------------------------------------------------------------- #
@@ -1396,8 +1413,8 @@ def _surface_R(sysd, k, coatings, wl, angle_deg=0.0):
         return R, 0.0
     before, after = _media(sysd)
     spec = coatings.get(k, r["coating"]) if coatings is not None else r["coating"]
-    R, _, _ = _reflectance(before[k], after[k], spec, wl, angle_deg)
-    return R, 1.0 - R
+    R, T, _, _, _ = _reflectance(before[k], after[k], spec, wl, angle_deg)
+    return R, T
 
 
 def _incidence_angles(sysd, f, lay):

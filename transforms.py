@@ -447,16 +447,46 @@ def proj_hom_mat2d_to_pose(H, K):
     """ホモグラフィと内部行列から平面の姿勢(R,t)を分解(proj_hom_mat2d_to_pose)。
 
     ``H ∝ K [r1 r2 t]`` を分解して 4x4 姿勢を返す。``H`` の倍率・符号には依らず、
-    板(z=0 平面)がカメラの前(``t_z > 0``)に来る符号を選ぶ。"""
-    H = _m(H); K = _m(K); Kinv = np.linalg.inv(K)
-    L = Kinv @ H
-    lam = 1.0 / (np.linalg.norm(L[:, 0]) + 1e-12)
+    板(z=0 平面)がカメラの前(``t_z > 0``)に来る符号を選ぶ。``H`` と ``K`` は有限な
+    rank 3 の 3x3 行列でなければならず、退化した homography は ``ValueError`` で断る。
+
+    ``H`` and ``K`` must be finite rank-3 3x3 matrices; degenerate homographies
+    raise ``ValueError`` instead of being replaced by a plausible pose."""
+    op = "proj_hom_mat2d_to_pose"
+    H = np.asarray(H, dtype=np.float64)
+    K = np.asarray(K, dtype=np.float64)
+    if H.shape != (3, 3):
+        raise ValueError(f"{op}: H must be a finite 3x3 homography")
+    if K.shape != (3, 3):
+        raise ValueError(f"{op}: K must be a finite 3x3 camera matrix")
+    try:
+        L = np.linalg.solve(K, H)
+    except np.linalg.LinAlgError:
+        raise ValueError(f"{op}: K must have rank 3; singular camera matrix") from None
+    norm_r1 = float(np.linalg.norm(L[:, 0]))
+    if not np.isfinite(norm_r1) or norm_r1 == 0.0:
+        # 異常入力だけを詳しく調べる / Keep the detailed finite checks off the normal hot path.
+        if not np.isfinite(K).all():
+            raise ValueError(f"{op}: K must be a finite 3x3 camera matrix")
+        if not np.isfinite(H).all():
+            raise ValueError(f"{op}: H must be a finite 3x3 homography")
+        raise ValueError(f"{op}: H has a zero or non-finite first rotation column")
+    lam = 1.0 / norm_r1
     # ★2026-11-05(敵対的検証 G7): H と −H は同じ射影だが、符号を正規化していなかったので
     # −H を渡すと板がカメラの後ろ(t_z < 0)になる姿勢を返した。板が前に来る符号を選ぶ。
     if L[2, 2] * lam < 0:
         lam = -lam
     r1 = L[:, 0] * lam; r2 = L[:, 1] * lam; t = L[:, 2] * lam
     r3 = np.cross(r1, r2)
+    rank_measure = float(np.dot(r3, t))
+    if not np.isfinite(rank_measure):
+        if not np.isfinite(K).all():
+            raise ValueError(f"{op}: K must be a finite 3x3 camera matrix")
+        if not np.isfinite(H).all():
+            raise ValueError(f"{op}: H must be a finite 3x3 homography")
+        raise ValueError(f"{op}: H must have rank 3; degenerate homography")
+    if rank_measure == 0.0:
+        raise ValueError(f"{op}: H must have rank 3; degenerate homography")
     R = np.column_stack([r1, r2, r3])
     U, _, Vt = np.linalg.svd(R)
     R = U @ Vt

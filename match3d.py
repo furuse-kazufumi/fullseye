@@ -1262,26 +1262,32 @@ def sh_descriptor(vol, L=8, nradii=12, ntheta=32, nphi=64, device="cpu"):
     類似度なので**同一 ntheta/nphi 同士の比較には影響しない**が、絶対値を物理量として
     使う・異なる解像度設定間で比較するのは不可。
 
-    引数: ``vol`` は **立方体**(N,N,N)前提。中心 ``c = (N−1)/2`` と座標の正規化に軸 0 の長さ N
-    だけを使うので、非立方体だと軸 1,2 のサンプル位置が歪む(検証は無い)。shell 半径は
-    ``0.2·rmax`` 〜 ``rmax = N/2 − 1`` を ``nradii`` 等分(voxel 単位)、各 shell を
+    引数: ``vol`` は有限な 3-D volume。各軸の中心 ``((D−1)/2, (H−1)/2, (W−1)/2)`` と
+    正規化尺度を別々に使うため、非立方体でも voxel が等方なら余白で形を歪めない。shell 半径は
+    ``0.2·rmax`` 〜 ``rmax = min(D,H,W)/2 − 1`` を ``nradii`` 等分(voxel 単位)、各 shell を
     ``ntheta × nphi`` の (θ,φ) 格子で trilinear サンプルする。``L`` は最大次数。
     返り値 ``(nradii, L+1)`` float32 numpy、``[i, l]`` が i 番目の shell の次数 l のエネルギー
     (非負)。物体は volume の中心に置く(中心がずれると回転不変性が崩れる。``moment_axes`` の
     重心で先に中心合わせを)。scipy の ``sph_harm_y``/``sph_harm`` を呼び出し時 import。
 
-    空の入力(``vol`` が 0 要素)は ValueError。
+    空・非 3-D・非有限・いずれかの軸が 3 未満の入力は ValueError。
     """
     if (len(vol) if isinstance(vol, (list, tuple)) else vol.numel() if hasattr(vol, "numel") else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("sh_descriptor: vol is empty — pass at least one element")
     v = np.asarray(vol, np.float64)
-    N = v.shape[0]
-    c = (N - 1) / 2.0
+    if v.ndim != 3 or min(v.shape) < 3:
+        raise ValueError("sh_descriptor: vol must be a 3-D volume with every axis >= 3, got shape %r"
+                         % (v.shape,))
+    if not np.isfinite(v).all():
+        raise ValueError("sh_descriptor: vol must contain only finite values")
+    v = np.ascontiguousarray(v)
+    D, H, W = v.shape
+    cz, cy, cx = (D - 1) / 2.0, (H - 1) / 2.0, (W - 1) / 2.0
     B, bands, w, TH, PH = _sh_basis(L, ntheta, nphi)
     Bt = torch.as_tensor(B, dtype=torch.complex64, device=device)
     wt = torch.as_tensor(w, dtype=torch.float32, device=device)
     t = torch.as_tensor(v, dtype=torch.float32, device=device)[None, None]
-    rmax = N / 2.0 - 1
+    rmax = min(D, H, W) / 2.0 - 1
     radii = np.linspace(rmax * 0.2, rmax, nradii)
     dirz = torch.as_tensor(np.cos(TH).reshape(-1), dtype=torch.float32, device=device)
     diry = torch.as_tensor((np.sin(TH) * np.sin(PH)).reshape(-1), dtype=torch.float32, device=device)
@@ -1289,9 +1295,9 @@ def sh_descriptor(vol, L=8, nradii=12, ntheta=32, nphi=64, device="cpu"):
     band_masks = [torch.as_tensor(bands == l, device=device) for l in range(L + 1)]
     desc = torch.zeros(nradii, L + 1, device=device)
     for ri, r in enumerate(radii):
-        zz = c + r * dirz; yy = c + r * diry; xx = c + r * dirx
-        grid = torch.stack([xx / (N - 1) * 2 - 1, yy / (N - 1) * 2 - 1,
-                            zz / (N - 1) * 2 - 1], dim=-1)[None, None, None]
+        zz = cz + r * dirz; yy = cy + r * diry; xx = cx + r * dirx
+        grid = torch.stack([xx / (W - 1) * 2 - 1, yy / (H - 1) * 2 - 1,
+                            zz / (D - 1) * 2 - 1], dim=-1)[None, None, None]
         shell = F.grid_sample(t, grid, align_corners=True, mode="bilinear")[0, 0, 0, 0]
         coeff = Bt @ (shell * wt).to(torch.complex64) * (4 * float(np.pi) / (ntheta * nphi))
         p2 = (coeff.conj() * coeff).real
@@ -1306,8 +1312,8 @@ def match_sh_descriptor(a, b, L=8, nradii=12, device="cpu"):
     ``sh_descriptor(a, L, nradii)`` と ``sh_descriptor(b, L, nradii)`` を平坦化して L2 正規化し、
     内積を float で返す。帯域エネルギーは非負なので値は **[0, 1]**(負にならない)。どちらかの
     記述子が全 0(空 volume)なら 0。
-    - ``a``, ``b`` は立方体 volume(``sh_descriptor`` の前提)。形が違ってもよいが、shell 半径が
-    各 N で決まるので **スケールが違う物体は別物**として低く出る(スケール不変ではない)。
+    - ``a``, ``b`` は有限な 3-D volume(``sh_descriptor`` の前提)。形が違ってもよいが、shell 半径が
+      各 volume の最短軸で決まるので **スケールが違う物体は別物**として低く出る(スケール不変ではない)。
     中心ずれにも弱い(重心で中心合わせしてから)。
     - 回転には不変(帯域エネルギー)。ただし鏡像も同じ値になる。
     - ``ntheta``/``nphi`` は既定(32×64)固定。同じ設定同士の比較にだけ意味がある。

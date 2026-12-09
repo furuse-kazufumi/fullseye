@@ -116,13 +116,15 @@ def optimize_pose_graph(poses_init, edges, fix_first=True, max_iter=200):
       見た j」= ``T_i⁻¹ ∘ T_j`` の計測値(``relative_pose`` と同じ規約)。オドメトリ (i, i+1) と
       ループ閉じ(離れた i, j)を同じ形で混ぜてよい。重みは残差に ``sqrt(w)`` を掛ける(省略時 1)。
     - 各エッジの残差は ``measured⁻¹ ∘ predicted`` を回転ベクトル + 並進の 6 次元にしたもので、
-      ``scipy.optimize.least_squares(method="lm")`` で最小化する(``max_nfev = max_iter × パラメータ数``)。
+      ``scipy.optimize.least_squares`` で最小化する。残差数が変数以上なら ``lm``、
+      ``fix_first=False`` などで未知数の方が多ければ ``trf`` を使う
+      (``max_nfev = max_iter × パラメータ数``)。
     - 返り値: ``poses`` (N,6)(``fix_first`` なら先頭は初期値のまま)、``rmse`` =
       ``mean_edge_error(poses, edges)``、``cost`` = 最終コスト(残差 2 乗和の 1/2)。
 
     fail-closed: ノード数 < 2、エッジ 0 本、エッジの添字が ``[0, N)`` を外れる(負の添字の黙った
     折り返しも拒否)場合は ``ValueError``。``fix_first=False`` にすると gauge が残り解は一意でない
-    (LM は初期値近くの 1 つを返す)。回転は rad、並進は座標の単位で、両者を同じ残差ベクトルに
+    (solver は初期値近くの 1 つを返す)。回転は rad、並進は座標の単位で、両者を同じ残差ベクトルに
     並べるため単位が大きく違うときは重みで揃える。3D 点も観測画素も使わない(それらを含めて
     最適化するのは ``bundle_adjust``)。
     """
@@ -147,6 +149,9 @@ def optimize_pose_graph(poses_init, edges, fix_first=True, max_iter=200):
         return pose_graph_residuals(unpack(p), edges)
 
     p0 = poses_init[1:].ravel() if fix_first else poses_init.ravel()
-    sol = least_squares(fun, p0, method="lm", max_nfev=max_iter * max(len(p0), 1))
+    # LM は残差数 < 変数数を扱えない。TRF は gauge が残る最小グラフでも有限な一解を返す。
+    # LM cannot solve m<n; TRF returns one finite solution for a gauged minimal graph.
+    method = "lm" if 6 * len(edges) >= len(p0) else "trf"
+    sol = least_squares(fun, p0, method=method, max_nfev=max_iter * max(len(p0), 1))
     poses = unpack(sol.x)
     return {"poses": poses, "rmse": mean_edge_error(poses, edges), "cost": float(sol.cost)}

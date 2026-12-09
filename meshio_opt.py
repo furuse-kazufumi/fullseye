@@ -184,8 +184,10 @@ def _quat_to_mat(q) -> np.ndarray:
     """Unit quaternion [x, y, z, w] (glTF order) -> 3x3 rotation matrix."""
     x, y, z, w = (float(v) for v in q)
     n = x * x + y * y + z * z + w * w
-    if n <= 0.0:
-        return np.eye(3)
+    if not np.isfinite(n) or n <= 0.0:
+        raise ValueError("glTF node rotation quaternion must have finite non-zero length")
+    # glTF は単位 quaternion を要求する。有限な非単位入力は従来互換のため正規化して解釈する。
+    # glTF requires unit quaternions; normalize finite non-unit input for compatibility.
     s = 2.0 / n
     xx, yy, zz = x * x * s, y * y * s, z * z * s
     xy, xz, yz = x * y * s, x * z * s, y * z * s

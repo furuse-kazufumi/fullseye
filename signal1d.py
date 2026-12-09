@@ -112,20 +112,31 @@ def _gauss_lp_gain(n, cutoff):
     return np.exp(-0.5 * (f / fc) ** 2)
 
 
+def _cutoff(value, op):
+    """Validate a Nyquist-relative cutoff. / Nyquist 比の cutoff を検査する。"""
+    if (isinstance(value, (bool, np.bool_)) or
+            not isinstance(value, (int, float, np.integer, np.floating))):
+        raise ValueError(f"{op}: cutoff must be a finite number in [0, 1], got {value!r}")
+    cutoff = float(value)
+    if not np.isfinite(cutoff) or not 0.0 <= cutoff <= 1.0:
+        raise ValueError(f"{op}: cutoff must be a finite number in [0, 1], got {value!r}")
+    return cutoff
+
+
 def _apply_gain(y, gain):
     return np.fft.irfft(np.fft.rfft(y) * gain, n=y.size)
 
 
 def lowpass(y, cutoff=0.2):
-    """点列 y をローパス(高周波=ノイズ/細部を落として平滑化)。cutoff=ナイキスト割合。"""
+    """点列 y をローパス(高周波=ノイズ/細部を落として平滑化)。cutoff=ナイキスト割合 ``[0,1]``。"""
     a = _as_1d(y, "y")
-    return _apply_gain(a, _gauss_lp_gain(a.size, cutoff))
+    return _apply_gain(a, _gauss_lp_gain(a.size, _cutoff(cutoff, "lowpass")))
 
 
 def highpass(y, cutoff=0.2):
-    """点列 y をハイパス(トレンド=低周波を除き、細部・エッジ・変動だけ残す)。"""
+    """点列 y をハイパス(トレンド=低周波を除き、細部・エッジ・変動だけ残す)。cutoff は ``[0,1]``。"""
     a = _as_1d(y, "y")
-    return a - _apply_gain(a, _gauss_lp_gain(a.size, cutoff))
+    return a - _apply_gain(a, _gauss_lp_gain(a.size, _cutoff(cutoff, "highpass")))
 
 
 def bandpass(y, low=0.1, high=0.4):

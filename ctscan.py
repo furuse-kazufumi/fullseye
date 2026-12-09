@@ -966,9 +966,15 @@ def _operator_norm(b, geom, n=8):
     x = b.asarray(rng.standard_normal(tuple(geom["vol_shape"])))
     value = 1.0
     for _ in range(n):
-        x = x / float((x * x).sum()) ** 0.5
+        norm_x = float((x * x).sum()) ** 0.5
+        if not np.isfinite(norm_x) or norm_x == 0.0:
+            return 0.0
+        x = x / norm_x
         y = _gpu._adjoint(b, _gpu._forward(b, x, geom), geom)
-        value = float((x * y).sum()) ** 0.5
+        value_squared = float((x * y).sum())
+        if not np.isfinite(value_squared) or value_squared <= 0.0:
+            return 0.0
+        value = value_squared ** 0.5
         x = y
     return value
 
@@ -997,8 +1003,9 @@ def tv_reconstruct(projections, geometry, tv_weight=3e-4, n_iter=200, initial=No
         ``True`` (``bool`` or ``numpy.bool_``) stops after that iteration, any other
         return value is ignored (same rule as :func:`sirt_reconstruct`).
     :returns: ``(Z, Y, X)`` float volume.
-    :raises ValueError: on a shape that disagrees with the geometry or a negative
-        weight. Empty input (``projections`` with 0 elements) raises ``ValueError``.
+    :raises ValueError: on a shape that disagrees with the geometry, a negative
+        weight, or a geometry whose rays never intersect the reconstruction volume.
+        Empty input (``projections`` with 0 elements) raises ``ValueError``.
     """
     op = "tv_reconstruct"
     geom, b, p, n_it, _lam, x = _iter_args(projections, geometry, device, n_iter, 1.0,
@@ -1008,6 +1015,8 @@ def tv_reconstruct(projections, geometry, tv_weight=3e-4, n_iter=200, initial=No
         raise ValueError("%s: tv_weight must be >= 0, got %g" % (op, weight))
     shape = tuple(geom["vol_shape"])
     norm_a = _operator_norm(b, geom)
+    if not np.isfinite(norm_a) or norm_a <= 0.0:
+        raise ValueError(f"{op}: geometry has no rays intersecting the reconstruction volume")
     n_axes = sum(1 for n in shape if n >= 2)
     norm_g = (4.0 * n_axes) ** 0.5
     nu = norm_a / norm_g

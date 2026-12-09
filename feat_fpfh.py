@@ -88,7 +88,9 @@ def _fpfh_pair_features(P, Nn, I, J):
     pi, pj = P[I], P[J]
     ni, nj = Nn[I], Nn[J]
     dvec = pj - pi
-    dist = np.linalg.norm(dvec, axis=1).clip(1e-12)
+    dist = np.linalg.norm(dvec, axis=1)
+    if np.any(dist <= 0.0):
+        raise ValueError("compute_fpfh: coincident point pairs have no feature direction")
     unit = dvec / dist[:, None]
     a_i = np.einsum("ni,ni->n", ni, unit)
     a_j = -np.einsum("ni,ni->n", nj, unit)
@@ -142,11 +144,16 @@ def compute_fpfh(points, normals, k=60, n_bins=11):
     tree = cKDTree(P)
     dists, idx = tree.query(P, k=k + 1)             # 自身含む
     idx = idx[:, 1:]                                 # 自身除去 (N,k)
-    dists = dists[:, 1:].clip(1e-12)
+    dists = dists[:, 1:]
+    distinct = dists > 0.0
+    counts = distinct.sum(axis=1)
+    if np.any(counts == 0):
+        first = int(np.flatnonzero(counts == 0)[0])
+        raise ValueError("compute_fpfh: point %d has no distinct neighbours" % first)
     kk = idx.shape[1]
 
-    I = np.repeat(np.arange(n), kk)
-    J = idx.reshape(-1)
+    I = np.repeat(np.arange(n), kk)[distinct.reshape(-1)]
+    J = idx.reshape(-1)[distinct.reshape(-1)]
     alpha, phi, theta = _fpfh_pair_features(P, Nn, I, J)
 
     def _bin(x, lo, hi):
@@ -164,8 +171,11 @@ def compute_fpfh(points, normals, k=60, n_bins=11):
         seg = spfh[:, s * n_bins:(s + 1) * n_bins]
         seg /= seg.sum(axis=1, keepdims=True).clip(1e-12)
 
-    wgt = 1.0 / dists                                # 距離重み (N,k)
-    weighted = (wgt[:, :, None] * spfh[idx]).sum(axis=1) / kk
+    # 重複点は方向を持たないので除外し、距離床による巨大重みを作らない。
+    # Omit coincident neighbours rather than turning a distance floor into a huge weight.
+    wgt = np.zeros_like(dists)
+    np.divide(1.0, dists, out=wgt, where=distinct)
+    weighted = (wgt[:, :, None] * spfh[idx]).sum(axis=1) / counts[:, None]
     fpfh = spfh + weighted                           # FPFH = SPFH + 近傍合成
     for s in range(3):
         seg = fpfh[:, s * n_bins:(s + 1) * n_bins]

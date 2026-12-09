@@ -5,6 +5,11 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+- FITS/glTF の非有限・零長 transform、退化した homography・点群近傍・CT geometry、範囲外の signal cutoff を名指しで断るようにしました。
+- 校正 K の skew、非立方 volume の SH 記述子、点群特徴量の重複点、瞳ぼけの端部光束、吸収膜の R/T/A、float64 全域の volume 濃度変換、Richardson–Lucy の大きな有限 floor、自由 gauge の最小 pose graph を、それぞれ文書どおり扱うようにしました。
+
 ## 1.2.9 — 2026-12-07
 
 - Studio の実行・バッチ・ファイル・素材の操作で出る案内を 6 言語にそろえ、実行中・完了・断った理由を画面に出すようにしました。バッチの出力先が入力そのもの、または入力の別名(ジャンクション・シンボリックリンク)になる指定は、1.2.4 と同じく計画の時点で断り、既定の出力先 `<入力フォルダ>/results` はそのまま使えます。
