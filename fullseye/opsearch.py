@@ -32,12 +32,12 @@ import re
 import time
 import unicodedata
 from collections import Counter
-from difflib import get_close_matches
+from difflib import SequenceMatcher, get_close_matches
 
 __all__ = ["search_ops", "plan", "describe", "choose", "plan_chain", "op_cards", "tuning_cards", "choose_op", "required_inputs", "param_space",
            "pipeline_shape", "pattern_skeleton", "sort_guide",
            "load_index", "tokenize", "detect_lang", "normalize_sort", "sort_aliases", "known_sorts", "known_dims",
-           "known_categories", "check_vocab", "LANGS", "main"]
+           "known_categories", "near_names", "known_vocab_preview", "check_vocab", "LANGS", "main"]
 
 #: 要約を持つ言語(ja = 原文)。表示言語の既定は問い合わせの文字種から決める(:func:`detect_lang`)。
 LANGS = ("ja", "en", "zh", "tw", "ko", "de", "hi")
@@ -98,6 +98,156 @@ _ENGLISH_WORDS = frozenset({
 _GERMAN = re.compile(r"[äöüß]|\b(?:%s)\b" % "|".join(sorted(_GERMAN_WORDS)))
 
 _CACHE: dict = {}
+
+# ``difflib.get_close_matches`` compares each candidate against the query in
+# that order, and its ratio is not perfectly symmetric.  At 0.60, unrelated
+# ``nonsense`` -> ``jones`` still passes (0.615), while the useful secondary
+# ``gauss_filtr`` -> ``std_filter`` / ``max_filter`` candidates score 0.667.
+# Keep one public-boundary threshold between those measured values.
+# ``difflib.get_close_matches`` は候補→入力の順で比較し、比率は完全な対称ではない。
+# 実測した無関係な候補 0.615 を落とし、有用な候補 0.667 を残す共通閾値。
+NAME_HINT_CUTOFF = 0.65
+
+
+def _near_name_metrics(value: str, candidate: str):
+    """Return normalized edit, run, prefix, and sequence metrics.
+
+    The underscore-free form is only a spelling aid: the returned candidate is
+    still the public spelling. / アンダースコアを無視した綴りの指標を返すが、
+    返す候補そのものは公開名の綴りを保つ。
+    """
+    left = str(value).casefold().replace("_", "")
+    right = str(candidate).casefold().replace("_", "")
+    rows = list(range(len(right) + 1))
+    for i, char in enumerate(left, 1):
+        previous, rows[0] = rows[0], i
+        for j, other in enumerate(right, 1):
+            old = rows[j]
+            rows[j] = min(rows[j] + 1, rows[j - 1] + 1, previous + (char != other))
+            previous = old
+    distance = rows[-1]
+    match = SequenceMatcher(None, left, right)
+    common = match.find_longest_match(0, len(left), 0, len(right)).size
+    shorter = max(1, min(len(left), len(right)))
+    prefix = 0
+    for left_char, right_char in zip(left, right):
+        if left_char != right_char:
+            break
+        prefix += 1
+    return distance, common / shorter, prefix / shorter, match.ratio()
+
+
+def _near_name_shape(value: str, candidate: str):
+    """Return cheap normalized shape metrics before edit distance. / 編集距離前の軽い形状指標。"""
+    left, right = (str(value).casefold().replace("_", ""),
+                   str(candidate).casefold().replace("_", ""))
+    shorter = max(1, min(len(left), len(right)))
+    match = SequenceMatcher(None, left, right)
+    common = match.find_longest_match(0, len(left), 0, len(right)).size
+    prefix = 0
+    for left_char, right_char in zip(left, right):
+        if left_char != right_char:
+            break
+        prefix += 1
+    return left, right, common / shorter, prefix / shorter, match.ratio()
+
+
+def near_names(value: str, choices, limit: int = 3) -> list[str]:
+    """Return genuinely close names through the shared public typo gate.
+
+    One- and two-edit mistakes, case/underscore changes, and established token
+    prefix forms are ranked first. Once one such match proves the query is a
+    typo, the measured public threshold may add useful alternatives up to *limit*.
+    1～2 文字の誤り・大小文字・下線・既知のトークン接頭辞形を先に順位付けし、
+    誤記と確認できた時だけ共通閾値の補助候補を最大 *limit* 件まで足す。
+    """
+    if not isinstance(value, str) or not value or limit <= 0:
+        return []
+    pool = tuple(sorted({str(item) for item in choices if item is not None}))
+    normalized = {candidate: candidate.casefold().replace("_", "") for candidate in pool}
+    query = value.casefold().replace("_", "")
+    query_fold = value.casefold()
+    quick_names = set(get_close_matches(
+        query, sorted(set(normalized.values())), n=max(20, int(limit) * 8), cutoff=0.45))
+    quick_names.update(right for right in normalized.values()
+                       if query.startswith(right) or right.startswith(query))
+    quick_names.update(normalized[candidate] for candidate in pool
+                       if (candidate.casefold().startswith(query_fold + "_")
+                           or candidate.casefold().endswith("_" + query_fold)
+                           or query_fold.startswith(candidate.casefold() + "_")
+                           or query_fold.endswith("_" + candidate.casefold())))
+
+    hits = []
+    for candidate in pool:
+        if candidate == value or normalized[candidate] not in quick_names:
+            continue
+        left, right, common_ratio, prefix_ratio, sequence_ratio = _near_name_shape(
+            value, candidate)
+        shorter = min(len(left), len(right))
+        max_len = max(len(left), len(right), 1)
+        candidate_fold = candidate.casefold()
+        close_prefix = (shorter >= 4 and len(right) >= len(left)
+                        and len(right) - len(left) <= 3 and prefix_ratio >= 0.75
+                        and len(left) - int(prefix_ratio * shorter) <= 1)
+        # Keep the established ``otsu_thresh`` -> ``otsu`` spelling hint, but
+        # do not turn arbitrary interior substrings into suggestions.
+        close_prefix_of_query = shorter >= 4 and left.startswith(right)
+        # Preserve established token-prefix forms in both directions, including
+        # ``canny`` <-> ``canny_edge`` and ``project`` <-> ``tb_project``.
+        close_token_form = shorter >= 4 and (
+            candidate_fold.startswith(query_fold + "_")
+            or candidate_fold.endswith("_" + query_fold)
+            or query_fold.startswith(candidate_fold + "_")
+            or query_fold.endswith("_" + candidate_fold))
+        possible_edit = (abs(len(left) - len(right)) <= 2
+                         and common_ratio >= 0.25 and sequence_ratio >= 0.6)
+        if not (close_prefix or close_prefix_of_query or close_token_form or possible_edit):
+            continue
+        distance, _common, _prefix, _sequence = _near_name_metrics(value, candidate)
+        mismatches = [index for index, pair in enumerate(zip(left, right))
+                      if pair[0] != pair[1]]
+        adjacent_transposition = (
+            len(left) == len(right) and len(mismatches) == 2
+            and mismatches[1] == mismatches[0] + 1
+            and left[mismatches[0]] == right[mismatches[1]]
+            and left[mismatches[1]] == right[mismatches[0]])
+        # A neighbouring swap is one human typo even though Levenshtein counts
+        # two edits; keep short forms such as ``imgae`` -> ``image`` useful.
+        close_edit = (distance <= 2
+                      and (distance / max_len <= (1.0 / 3.0) or adjacent_transposition)
+                      and common_ratio >= 0.25 and sequence_ratio >= 0.6)
+        if close_edit or close_prefix or close_prefix_of_query or close_token_form:
+            rank = 0 if left == right else (
+                1 if close_prefix_of_query or close_token_form else 2)
+            hits.append((rank, -sequence_ratio, distance / max_len,
+                         -prefix_ratio, -common_ratio, candidate))
+    hits.sort()
+    result = [candidate for *_metrics, candidate in hits[:int(limit)]]
+
+    # FIXK measured 0.65 between a false ``nonsense`` match (0.615) and useful
+    # secondary ``gauss_filtr`` matches (0.667). Only supplement a query after
+    # the stricter edit/prefix gate found its primary candidate.
+    if result and len(result) < int(limit):
+        by_fold = {}
+        for candidate in pool:
+            if candidate != value:
+                by_fold.setdefault(candidate.casefold(), candidate)
+        extras = get_close_matches(value.casefold(), sorted(by_fold), n=int(limit),
+                                   cutoff=NAME_HINT_CUTOFF)
+        result.extend(by_fold[item] for item in extras if by_fold[item] not in result)
+    return result[:int(limit)]
+
+
+def known_vocab_preview(label: str, choices, limit: int = 7) -> list[str]:
+    """Return useful known values when there is no honest close-name hint.
+
+    近い候補が無い時の案内。sort は主要な画像処理型を先に見せる。
+    """
+    ordered = sorted({str(x).lower() for x in choices if x is not None})
+    preferred = ("image", "region", "color", "volume", "signal", "points", "table") \
+        if label == "sort" else ()
+    front = [x for x in preferred if x in ordered]
+    return (front + [x for x in ordered if x not in front])[:limit]
 
 # Deterministic shop-floor vocabulary.  The Japanese terms come from the
 # docs/ops descriptions/synonym table; the canonical operator vocabulary is
@@ -224,11 +374,14 @@ def known_categories() -> set[str]:
 
 
 def _vocab_error(label: str, value: str, choices: set[str]) -> ValueError:
-    ordered = sorted(choices)
-    close = get_close_matches(value.lower(), ordered, n=3, cutoff=0.4)
-    detail = "; did you mean: %s?" % ", ".join(repr(x) for x in close) if close else ""
-    candidates = ", ".join(repr(x) for x in (close or ordered[:3]))
-    return ValueError("unknown %s %r (candidates: %s%s)" % (label, value, candidates, detail))
+    close = near_names(value, choices)
+    if close:
+        # Do not print the same names once as "candidates" and again as a hint.
+        detail = "did you mean: %s?" % ", ".join(repr(x) for x in close)
+    else:
+        known = known_vocab_preview(label, choices)
+        detail = "known %s: %s" % ({"category": "categories"}.get(label, label + "s"), ", ".join(repr(x) for x in known))
+    return ValueError("unknown %s %r (%s)" % (label, value, detail))
 
 
 def check_vocab(value: str | None, field: str) -> str | None:
@@ -543,12 +696,11 @@ def _name_suggestions(kind: str, name: str) -> tuple[list[str], list[str]]:
     """Return up to three close names and the known family list for failed describes."""
     if kind == "family":
         known = sorted(f["name"] for f in _load_json(PKG_FAMILIES).get("families", []))
-        return get_close_matches(name, known, n=3, cutoff=0.6), known
+        return near_names(name, known), known
     if kind == "op":
         names = {e.get("op") for e in _graph().get("edges", ()) if e.get("op")}
         names.update(row.get("n") for row in load_index().get("rows", ()) if row.get("n"))
-        from api import near_op_names
-        return near_op_names(name, candidates=names, n=3), []
+        return near_names(name, names), []
     return [], []
 
 
@@ -558,11 +710,11 @@ def describe(kind: str, name: str, budget_tokens: int = 800, *, _surface: str = 
         try:
             checked = check_vocab(name, "sort")
         except ValueError:
+            near = near_names(name, known_sorts())
             return _result(False, "unknown name", hint="use fullseye_describe(kind='sort', name=...)" +
-                           ("; near: " + ", ".join(get_close_matches(name, sorted(known_sorts()), n=3, cutoff=.6))
-                            if get_close_matches(name, sorted(known_sorts()), n=3, cutoff=.6) else ""),
+                           ("; near: " + ", ".join(near) if near else ""),
                            next_tool="find_ops", surface=_surface,
-                           description={"found": False, "name": name, "near": []})
+                           description={"found": False, "name": name, "near": near})
         r = sort_guide(checked)
     elif kind == "op":
         edge = next((e for e in _graph()["edges"] if e["op"] == name), None)
@@ -2142,9 +2294,8 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
     for n_name, name in enumerate(names):
         variants = table.get(name)
         if variants is None:
-            from api import near_op_names
             missing.append({"name":name,"reason":"unknown_op",
-                            "near":near_op_names(name, candidates=table, n=3)})
+                            "near":near_names(name, table)})
             continue
         for variant_index, source_card in enumerate(variants):
             card=dict(source_card)
@@ -2188,9 +2339,7 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
                 missing += [{"name": x, "reason": "budget_tokens",
                              "card_tokens": card["tokens"] if x == name and j == variant_index else None}
                             for x, j in remaining]
-                from api import near_op_names
-                missing += [{"name": x, "reason": "unknown_op",
-                             "near": near_op_names(x, candidates=table, n=3)}
+                missing += [{"name": x, "reason": "unknown_op", "near": near_names(x, table)}
                             for x in names[n_name:] if x not in table]
                 break
             cards.append(card)

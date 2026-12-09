@@ -4526,8 +4526,9 @@ def _hdev_strip_comment(line):
 def _did_you_mean(name, names, limit=3):
     """未知の op 名に綴りの近い op 名を最大 *limit* 件(`` — did you mean a, b?``)。無ければ空文字。
 
-    近さは difflib の一致率(綴りの打ち違い)を先に、次に「入力を含む名前」(``canny`` → ``canny_edge``)。"""
-    out = api.near_op_names(str(name), n=limit)
+    共通の綴り判定を使い、渡された名前の集合だけから候補を返す。"""
+    from fullseye.opsearch import near_names
+    out = near_names(str(name), names, limit)
     return (" \u2014 " + tr("did you mean %s?") % ", ".join(out)) if out else ""
 
 

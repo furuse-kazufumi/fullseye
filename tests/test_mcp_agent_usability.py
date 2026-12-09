@@ -95,8 +95,8 @@ def test_zero_hit_rescue_is_visible_to_text_only_mcp_clients():
         "query": "threshold", "in_sort": "color", "out_sort": "region",
     }, Catalog.load())
     text = response["content"][0]["text"]
-    assert "絞らない上位: threshold(image→region)" in text
-    assert "変換: color → image は rgb1_to_gray" in text
+    assert "top without filters: threshold(image→region)" in text
+    assert "conversions: from color to image via rgb1_to_gray" in text
     assert len(text.splitlines()) <= 4
 
 

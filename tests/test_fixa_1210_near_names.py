@@ -134,6 +134,14 @@ def test_all_name_entry_points_use_the_shared_candidate_gate(capsys):
     assert rc == 1 and "did you mean: gaussian" in output
 
 
+def test_established_prefix_forms_use_the_shared_candidate_gate():
+    """Token prefixes stay discoverable / 既存のトークン接頭辞形を共通判定で拾う。"""
+    catalog = Catalog.load()
+    assert "tb_project" in catalog.nearest("project")
+    assert "project" in catalog.nearest("tb_project")
+    assert "canny_edge" in studio._did_you_mean("canny", ["canny_edge"])
+
+
 def test_every_registered_exact_name_keeps_129_top_three_order():
     """Exact-name top three stay at 1.2.9 order / 完全一致の上位 3 件を 1.2.9 順に保つ。"""
     assert set(_OP_FIND_129_TOP3) == {op.name for op in ops.REGISTRY}

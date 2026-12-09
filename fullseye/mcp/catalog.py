@@ -471,9 +471,9 @@ class Catalog:
         「打ち間違い」という**いちばん使う場面で必ず空**になる(2026-09-15 の実 stdio
         往復で発覚)。名前の完全一致は ``entries`` が答え、近さは編集距離が答える。
         """
+        from fullseye.opsearch import near_names
         pool = list(self.entries)
-        from api import near_op_names
-        return near_op_names(name, candidates=pool, n=n)
+        return near_names(name, pool, n)
 
     # ------------------------------------------------------------------- help
     def help(self, name: str, *, in_sort: str | None = None,

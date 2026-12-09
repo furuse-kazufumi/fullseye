@@ -603,7 +603,8 @@ def _check_vocab(value: str | None, field: str) -> str | None:
     """Apply the shared public vocabulary gate / 共通公開語彙ゲートを適用する。"""
     if value is None or value == "":
         return value
-    from fullseye.opsearch import check_vocab, known_sorts
+    from fullseye.opsearch import (check_vocab, known_sorts, known_vocab_preview,
+                                   near_names)
     try:
         return check_vocab(value, field)
     except ValueError as exc:
@@ -620,13 +621,14 @@ def _check_vocab(value: str | None, field: str) -> str | None:
             noun = label
         data = {"field": field, "value": value}
         if choices is not None:
-            from difflib import get_close_matches
-            data["candidates"] = get_close_matches(value.lower(), sorted(choices), n=3, cutoff=0.4)
+            data["candidates"] = near_names(value, choices)
             close = data["candidates"]
             if close:
                 message = "知らない種別(%s) %r。近い%s: %s" % (noun, value, noun, ", ".join(close))
             else:
-                message = "知らない種別(%s) %r(利用できる語を確認してください)" % (noun, value)
+                known = known_vocab_preview("sort" if label in {"sort", "in", "out", "start", "goal"} else label, choices)
+                message = "知らない種別(%s) %r。利用できる%s: %s" % (
+                    noun, value, noun, ", ".join(known))
             if close:
                 message += " (did you mean)"
         raise ArgError(message, data=data) from None

@@ -136,8 +136,12 @@ def test_lazy_studio_windows_use_one_language(monkeypatch, tmp_path):
     viewer = win._show_image_viewer()
     dialogs = [win._samples_dlg, win._ops3d_dlg, win._ex3d_dlg,
                win._ex2d_dlg, win._pyedit_dlg, viewer]
+    assert len(dialogs) == 6
     assert all(d is not None for d in dialogs)
-    assert not any(_CJK.search(value) for dlg in dialogs for value in _all_text(dlg, QtWidgets, QtGui))
+    dialog_texts = [_all_text(dlg, QtWidgets, QtGui) for dlg in dialogs]
+    assert len(dialog_texts) == 6
+    assert all(dialog_texts)
+    assert not any(_CJK.search(value) for values in dialog_texts for value in values)
     assert win._ex2d_dlg.findChildren(QtWidgets.QLineEdit)[0].placeholderText().startswith("filter by")
     _close_windows(win, dialogs)
 
@@ -151,6 +155,8 @@ def test_lazy_studio_windows_use_one_language(monkeypatch, tmp_path):
     viewer = win._show_image_viewer()
     dialogs = [win._samples_dlg, win._ops3d_dlg, win._ex3d_dlg,
                win._ex2d_dlg, win._pyedit_dlg, viewer]
+    assert len(dialogs) == 6
+    assert all(d is not None for d in dialogs)
     assert win._ex2d_dlg.findChildren(QtWidgets.QLineEdit)[0].placeholderText() == studio.tr(
         "filter by name / task / data…")
     editor_outputs = [w.placeholderText() for w in win._pyedit_dlg.findChildren(QtWidgets.QPlainTextEdit)
@@ -158,6 +164,9 @@ def test_lazy_studio_windows_use_one_language(monkeypatch, tmp_path):
     assert editor_outputs == [studio.tr(
         "Run (F5) executes the CURRENT tab with the repo on PYTHONPATH; output streams here")]
     assert viewer.findChildren(QtWidgets.QPushButton)[0].text() == studio.tr("Fit (F)")
-    assert any(_CJK.search(value) for dlg in dialogs for value in _all_text(dlg, QtWidgets, QtGui))
+    dialog_texts = [_all_text(dlg, QtWidgets, QtGui) for dlg in dialogs]
+    assert len(dialog_texts) == 6
+    assert all(dialog_texts)
+    assert any(_CJK.search(value) for values in dialog_texts for value in values)
     win._apply_language("en")
     _close_windows(win, dialogs)

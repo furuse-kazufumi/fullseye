@@ -117,7 +117,9 @@ def test_batch_summary_has_english_source_and_japanese_ui_translation(tmp_path, 
     image = source / "in.png"
     _save_image(image)
     plan = studio_batch.BatchPlan([image], tmp_path / "output", folder=source)
-    assert not any("\u3000" <= char <= "\u9fff" for char in plan.summary())
+    summary = plan.summary()
+    assert summary
+    assert not any("\u3000" <= char <= "\u9fff" for char in summary)
 
     started = threading.Event()
     release = threading.Event()
