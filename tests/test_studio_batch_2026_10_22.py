@@ -192,7 +192,7 @@ def test_fail_closed_validation_and_summary(tmp_path):
     with pytest.raises(ValueError, match="unknown"):
         batch.BatchPlan(files, tmp_path / "out", "mystery", folder=root)
     plan = batch.BatchPlan(files, root / "results", folder=root)
-    assert plan.summary() == "対象 1 画像、出力先 results/、同名: 上書きしない"
+    assert plan.summary() == "Batch: 1 image(s), output folder results/, same-name policy: do not overwrite"
     with pytest.raises(ValueError, match="output folder is inside the selected input set"):
         batch.BatchPlan(files, root, "overwrite", folder=root)
     with pytest.raises(ValueError, match="output folder is inside the selected input set"):
@@ -295,7 +295,9 @@ def test_dialog_plan_and_worker_submission_use_one_generation(tmp_path, monkeypa
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     root, files = _images(tmp_path, 2)
-    win, model = studio.build_window()
+    model = studio.PipelineModel(np.ones((8, 8)))
+    model.stages = [["gaussian", 0.5, 0.5]]
+    win, model = studio.build_window(model=model)
     win._actions["batch_apply"].trigger(); app.processEvents()
     fields = win._batch_dialog_fields
     original = {path: path.read_bytes() for path in files}
@@ -305,7 +307,7 @@ def test_dialog_plan_and_worker_submission_use_one_generation(tmp_path, monkeypa
     assert plan.files == files
     assert plan.policy == "skip"
     assert plan.out_dir == (root / "results").absolute()
-    assert plan.summary() == "対象 2 画像、出力先 results/、同名: 上書きしない"
+    assert plan.summary() == "Batch: 2 image(s), output folder results/, same-name policy: do not overwrite"
     direct = batch.run_batch(
         plan, lambda _path: {"final_image": np.full((2, 2), 3, np.uint8)},
         should_stop=lambda: False, on_progress=lambda *_: None)

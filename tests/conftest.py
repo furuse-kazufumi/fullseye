@@ -410,6 +410,22 @@ def _isolate_api_breakers():
 
 
 @pytest.fixture(autouse=True)
+def _match_template_is_not_carried_over():
+    """照合 op のテンプレート(``ops.set_match_template``)を次のテストへ持ち越さない(2026-12-09)。
+
+    登録したまま解除しないテストがあると、後で走る ``test_op_probe_ledger`` の探針で
+    ``ncc_locate`` / ``shape_locate`` が「テンプレート未設定 = 定数」でなくなり、
+    shard の組み合わせ次第で台帳の試験が赤になった(1.2.9 の PR #401 の CI)。
+    各テストの後に登録を解除する(``set_match_template(None)`` はこのスレッドと共有の既定の両方を戻す)。
+    ops を読んでいないテストでは何もしない。
+    """
+    yield
+    ops = sys.modules.get("ops")
+    if ops is not None and hasattr(ops, "set_match_template"):
+        ops.set_match_template(None)
+
+
+@pytest.fixture(autouse=True)
 def _studio_run_workers_are_quiesced_after_each_test(request):
     """Studio の実行ワーカーの QThread を、走ったまま次のテストへ持ち越さない(2026-11-26)。
 

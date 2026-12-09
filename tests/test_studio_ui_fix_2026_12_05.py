@@ -98,7 +98,8 @@ def test_repro_1_busy_guard_keeps_step_out_of_the_running_worker(tmp_path, monke
         win._do_step()  # keyboard/debugger path, even if called directly
         assert events[before:] == []
         assert max_active == 1
-        assert win._run_ui["status"].text() == "A program is running: stop it first (Ctrl+F2)"
+        assert win._run_ui["status"].text() == (
+            "A pipeline run is in progress: wait for it or press Request stop")
 
         release.set()
         _wait(lambda: not win._run_controller.running)

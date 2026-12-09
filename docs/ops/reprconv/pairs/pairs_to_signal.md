@@ -8,7 +8,7 @@ gpu: なし
 examples: [representation_conversion, representation_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.8  # fullseye lib version this note was generated for
+version: 1.2.9  # fullseye lib version this note was generated for
 ---
 
 # pairs_to_signal — REPRCONV `pairs` op

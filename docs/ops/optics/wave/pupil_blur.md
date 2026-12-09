@@ -8,7 +8,7 @@ gpu: なし
 examples: [optics_imaging, poc_fourier_ptychography, poc_nir_silicon_transmission]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.8  # fullseye lib version this note was generated for
+version: 1.2.9  # fullseye lib version this note was generated for
 ---
 
 # pupil_blur — OPTICS `wave` op

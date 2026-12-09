@@ -145,9 +145,12 @@ def test_run_pipeline_bad_forms_say_why():
         fs.run_pipeline(IMG, [("gaussian", {"a": "x"})])
     with pytest.raises(TypeError, match="expected"):
         fs.run_pipeline(IMG, [("gaussian", "0.3")])
-    with pytest.raises(TypeError, match="stage 0"):
-        fs.run_pipeline(IMG, [(0.3, "gaussian")])
+    # UX-L3b intentionally made public pipeline diagnostics one-based.  Keep
+    # that semantic change explicit here; the remaining legacy assertions are
+    # unchanged.
     with pytest.raises(TypeError, match="stage 1"):
+        fs.run_pipeline(IMG, [(0.3, "gaussian")])
+    with pytest.raises(TypeError, match="stage 2"):
         fs.run_pipeline(IMG, ["gaussian", 42])
     with pytest.raises(KeyError, match="unknown operator 'nope'"):
         fs.run_pipeline(IMG, "gaussian,nope")                 # 1 文字ずつでなく語として引く

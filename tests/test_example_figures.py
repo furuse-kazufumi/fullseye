@@ -309,8 +309,8 @@ def test_studio_figures_tab_lists_and_offers_copy(tmp_path, monkeypatch):
             "図に右クリックが付いていない"
 
     texts = [b.text() for b in area.findChildren(QtWidgets.QPushButton)]
-    assert texts.count("画像をコピー") == 2
-    assert "Excel 用にコピー" in texts and "CSV を保存…" in texts
+    assert texts.count("Copy image") == 2
+    assert "Copy for Excel" in texts and "Save CSV…" in texts
     app.processEvents()
 
 
@@ -326,7 +326,7 @@ def test_studio_figures_tab_says_so_when_there_are_none(tmp_path):
     area, show = studio._figures_tab(QtWidgets, QtCore, QtGui)
     assert show(str(tmp_path)) == 0
     said = [w.text() for w in area.findChildren(QtWidgets.QLabel) if w.text()]
-    assert any("図を出しません" in t for t in said), said
+    assert any("produces no figures" in t for t in said), said
     app.processEvents()
 
 

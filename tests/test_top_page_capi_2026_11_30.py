@@ -62,7 +62,7 @@ NEEDS_PYTHON = {"": "Python 無しでは動きません", "en": "does not run wi
                 "tw": "沒有 Python 無法執行", "ko": "Python 없이는 동작하지 않습니다", "de": "ohne Python läuft es nicht"}
 #: 実測の版と日付(2026-11-30 の報告の値)。トップページの表と docs/C_API.md の両方に、この値で在る。
 FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.8", "fix_release": "1.2.1",
+         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.9", "fix_release": "1.2.1",
          "old_release": "1.2.0", "bad_cmake": "3.31"}
 #: 確かめていない環境と、確かめていない事を勧める言い回し。トップページの節には 1 つも書かない(一覧は C_API.md に在る)。
 NOT_ON_THE_TOP_PAGE = ("MSYS2", "MSVCRT", "ARM64", "Visual Studio 2019", "3.12", "3.21", "clang", "macOS", "--doctor",
@@ -101,7 +101,7 @@ FOLD = ['<details markdown="1">', "<summary>", "</summary>", "</details>"]
 #: 実測の行に CI と書かない・CI の Windows の行に版を書かない、版を書かずに「MSVC で動く」と書かない、Python が要らないと読める書き方をしない、
 #: ``--doctor`` を無条件に勧めない、など)に照らして読み直し、それから新しい指紋(失敗の文に出る)に打ち直す。
 REVIEWED = {"": "393a21e802373177", "en": "e7a040f4351c1183", "zh": "ec341c9f5f7dfcf4", "tw": "fee73633a106fbc7",
-            "ko": "9f984262defee12a", "de": "bc5382a71fe12cfb"}   # 2026-12-01: CI の Windows の行と 1.2.1 の条件の文
+            "ko": "9f984262defee12a", "de": "bc5382a71fe12cfb"}  # 1.2.9: rebuilt wording fingerprints after the 1.2.8 merge
 #: docs/C_API.md の「対応コンパイラと確認の状況」に書いてよい「版らしい数」。確かめた版・条件の版・止まる版(3.31.6 と
 #: 「3.31 系」)・境の版(4.0)・ABI(0.3)と、「確かめていない物」に名前が出る 3.12。1.8 は版でなく、例の出力
 #: (``output_sum=1.8``)。ここに無い版を足すと落ちる。
@@ -110,6 +110,7 @@ VERSIONS_IN_THE_GUIDE = {"3.11", "3.11.9", "19.38.33145", "17.14", "14.38", "19.
 
 VERSIONS_IN_THE_GUIDE.add("1.2.3")
 VERSIONS_IN_THE_GUIDE.add("1.2.8")
+VERSIONS_IN_THE_GUIDE.add("1.2.9")
 FIX_RELEASE = "1.2.3"
 
 def _name(lang: str) -> str:

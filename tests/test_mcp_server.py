@@ -104,7 +104,7 @@ def test_handle_byte_lru_and_stack_pixel_limits(monkeypatch):
         call_tool("fullseye_load_stack",{"paths":["gradient"]*2,"sort":"images"},Catalog.load(),sample_store)
 
 
-def test_failed_stack_and_template_reads_do_not_register_partial_handles(tmp_path):
+def test_failed_stack_and_template_reads_do_not_register_partial_handles(tmp_path, monkeypatch):
     import numpy as np
     from fullseye.mcp.handles import HandleStore
 
@@ -115,6 +115,9 @@ def test_failed_stack_and_template_reads_do_not_register_partial_handles(tmp_pat
     victim = store.put(np.ones((2, 2)), sort="image", provenance=[])["handle"]
     cat = Catalog.load()
 
+    # The product keeps the L3b Japanese default; this legacy expectation is
+    # English on purpose, so pin the test's language rather than changing it.
+    monkeypatch.setenv("FULLSEYE_LANG", "en")
     for _ in range(6):
         with pytest.raises(ArgError, match="one shape"):
             call_tool("fullseye_load_stack", {"paths": ["a.npy", "b.npy"], "sort": "images"}, cat, store)
@@ -123,6 +126,14 @@ def test_failed_stack_and_template_reads_do_not_register_partial_handles(tmp_pat
     with pytest.raises(ArgError, match="template must be"):
         call_tool("fullseye_load_template", {"path": "template.npy", "vision": "none"}, cat, store)
     assert store.stats()["alive"] == 1
+
+
+def test_schema_diagnostics_default_to_japanese(monkeypatch):
+    from fullseye.mcp import server
+    monkeypatch.delenv("FULLSEYE_LANG", raising=False)
+    text = server._schema_message(server._SCHEMA_MAX_ITEMS, path="items", received=2,
+                                  maximum=1, unit="items")
+    assert "ですが" in text and "contains" not in text
 
 
 def test_pipeline_intermediate_and_image_pixel_limits(monkeypatch):

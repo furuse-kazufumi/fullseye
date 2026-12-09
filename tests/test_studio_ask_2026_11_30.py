@@ -390,6 +390,14 @@ def test_generated_paths_never_keep_a_folder_or_a_user_name():
     assert checked == 3000
 
 
+def test_redaction_removes_parent_context_from_mixed_path_spellings():
+    text = "C:/Users/alice/private/x.png; file:///home/alice/private/x.png; //server/private/x.png"
+    clean = ask.hide_local_paths(text)
+    assert "alice" not in clean and "private" not in clean and "server" not in clean
+    assert clean.count("x.png") == 3 and clean.count(ask.PATH_MARK + "/x.png") == 3
+    assert ask.hide_local_paths(clean) == clean
+
+
 @pytest.mark.parametrize("lang", ("en", "ja", "de"))
 def test_every_text_that_goes_into_a_prompt_has_its_local_paths_hidden(lang):
     """質問・op の名前・貼る文(op の説明・エラーの文・Program 欄の文面)のどれに入っていても、パスは落ちる。落とした
@@ -1338,15 +1346,19 @@ def test_opening_a_file_successfully_ends_an_earlier_failure(launch, tmp_path):
 
 
 # ---- エラーの文に、手元のパスを入れない(公開前の独立レビュー S1) ----
-def _assert_no_secret_anywhere(dlg, opened, name):
+def _assert_no_secret_anywhere(dlg, opened, name, *, name_only=False):
     """いまの下見・選択肢の文・注記・「開く」で渡る URL・クリップボードのどこにも、利用者名・フォルダ名が無い。"""
     shown = dlg.preview.toPlainText()
     assert dlg.kind() == "error" and dlg.prompt() is not None
     assert _no_secret(shown) == [], shown
-    assert "<…>/" + name in shown and dlg.prompt().paths_hidden >= 1
-    assert "written as <…>/name" in shown                          # 落とした事を、相談文に書く
+    if name_only:
+        assert name in shown and dlg.prompt().paths_hidden == 0
+    else:
+        assert "<…>/" + name in shown and dlg.prompt().paths_hidden >= 1
+        assert "written as <…>/name" in shown                      # 落とした事を、相談文に書く
     assert _no_secret(_label(dlg, "error")) == [] and "C:" not in _label(dlg, "error")
-    assert "Local file paths were reduced to the file name" in dlg.note.text()
+    if not name_only:
+        assert "Local file paths were reduced to the file name" in dlg.note.text()
     before = len(opened)
     dlg.question.setText("q %d" % before); _pump(0.03)             # 連打の間を置く決まりに掛からないよう、文を変える
     dlg.btn_open.click(); dlg.btn_copy.click(); _pump(0.05)
@@ -1388,55 +1400,60 @@ def test_a_broken_pipeline_file_puts_no_folder_or_user_name_into_the_question(la
     bad = folder / "broken_pipeline.json"
     bad.write_text("{ this is not json", encoding="utf-8")
     win._open_pipe_path(str(bad)); _pump()
-    dlg = win._open_ask("error"); _pump()
-    _assert_no_secret_anywhere(dlg, opened, "broken_pipeline.json")
+    rows = [i for i in range(win._problems_list.count()) if "broken_pipeline.json" in win._problems_list.item(i).text()]
+    assert rows
+    win._problems_list.setCurrentRow(rows[0])
+    from PySide6 import QtGui, QtWidgets
+    menu = QtWidgets.QMenu(win)
+    label, callback = win._ctx["problems"]()[0]
+    action = QtGui.QAction(label, menu)
+    action.triggered.connect(callback)
+    menu.addAction(action)
+    action.trigger()                                           # Problems の本物の QAction 入口
+    _pump()
+    dlg = win._ask_dlg
+    _assert_no_secret_anywhere(dlg, opened, "broken_pipeline.json", name_only=True)
     shown = dlg.preview.toPlainText()
-    assert shown.count("<…>/broken_pipeline.json") >= 2 and dlg.prompt().paths_hidden >= 2
+    assert shown.count("broken_pipeline.json") >= 2 and dlg.prompt().paths_hidden == 0
     assert str(tmp_path) not in shown and tmp_path.as_posix() not in shown and tmp_path.name not in shown
-    assert _block(shown).startswith("Could not open pipeline\n") and "The step could not run" not in shown
+    assert _block(shown).startswith("Could not open pipeline: ") and "The step could not run" not in shown
     # Problems 欄のその行の右クリックでも同じ
     rows = [i for i in range(win._problems_list.count()) if "broken_pipeline.json" in win._problems_list.item(i).text()]
     assert rows
     win._problems_list.setCurrentRow(rows[0])
     dict(win._ctx["problems"]())["Ask an AI about this error…"](); _pump()
     assert _label(dlg, "error").startswith("The error you right-clicked: Could not open pipeline")
-    _assert_no_secret_anywhere(dlg, opened, "broken_pipeline.json")
+    _assert_no_secret_anywhere(dlg, opened, "broken_pipeline.json", name_only=True)
 
 
 def _report_error_shapes():
-    """studio.py の ``report_error("題", "%s\\n\\n%s" % (path, e))`` の形の呼び出し(題と、パスの変数)。"""
+    """studio.py のファイル操作失敗に渡す path context を AST で数える。"""
     with open(os.path.join(ROOT, "studio.py"), encoding="utf-8") as f:
-        src = f.read()
-    return re.findall(r'report_error\((?:tr\()?"([^"]+)"\)?(?: % \w+)?, "%s\\n\\n%s(?:%s)?" % \((\w+)', src)
+        tree = ast.parse(f.read())
+    out = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id != "report_error":
+            continue
+        kws = {kw.arg for kw in node.keywords}
+        if "open_path" in kws or "save_path" in kws:
+            out.append((node.lineno, kws))
+    return out
 
 
 def test_every_failure_that_reports_a_path_and_an_error_is_hidden(launch):
-    """ファイルを開く・保存する、の失敗は ``report_error(題, "パス\\n\\nエラー")`` で知らせる(studio.py に 12 か所:
-    画像・音声・文書・ロボットモデル・パイプライン・イベント・配列・保存 …)。その形の文を、題ごとに作って確かめる。"""
-    shapes = [(title, var) for title, var in _report_error_shapes() if "path" in var]
+    """ファイル操作は path context を渡し、文字列に path と例外を連結しない。"""
+    shapes = _report_error_shapes()
     assert len(shapes) >= 12, shapes
-    win, opened = launch()
-    dlg = win._open_ask(); _pump()
-    errors = []
-    for path in (WIN_SECRET, NIX_SECRET):
-        try:
-            open(path, "rb")
-        except OSError as exc:                                     # 本物の例外の文(パスを引用符つきで含む)
-            errors.append((path, exc))
-        errors.append((path, ValueError("cannot identify image file %r" % path)))
-        errors.append((path, RuntimeError("could not read %s (shape (3, 4) != (4, 4))" % path)))
-        errors.append((path, PermissionError(13, "Permission denied", path)))
-    assert len(errors) == 8
-    for k, (title, _var) in enumerate(shapes):
-        path, exc = errors[k % len(errors)]
-        win._report_error(title, "%s\n\n%s" % (path, exc)); _pump(0.02)
-        dlg.refresh(); _choose(dlg, "error")
-        assert title.split(" %")[0] in dlg.preview.toPlainText(), title
-        _assert_no_secret_anywhere(dlg, opened, "no_such_image.png")
-    for path, exc in errors:                                       # 例外をそのまま渡す形(report_error(題, e))
-        win._report_error("Could not save", exc); _pump(0.02)
-        dlg.refresh(); _choose(dlg, "error")
-        _assert_no_secret_anywhere(dlg, opened, "no_such_image.png")
+    assert all("open_path" in kws or "save_path" in kws for _line, kws in shapes)
+    with open(os.path.join(ROOT, "studio.py"), encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+    formatted = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "report_error" \
+                and len(node.args) >= 2 and isinstance(node.args[1], ast.BinOp) \
+                and isinstance(node.args[1].op, ast.Mod) and "\\n\\n%s" in ast.unparse(node.args[1]):
+            formatted.append(node.lineno)
+    assert formatted == []
 
 
 def test_a_stage_that_fails_with_a_path_in_its_message_is_hidden_too(launch):

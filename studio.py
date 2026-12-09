@@ -10,6 +10,7 @@ pipeline as a `--ops` string or as Python. It is a thin front-end over the
     py -3.11 studio.py            # or: fullseye-studio  (installed console script)
 """
 from __future__ import annotations
+import ast
 
 import inspect
 import json
@@ -295,7 +296,7 @@ def _atomic_write_text(path, text):
     atomic_write(path, write, suffix=".tmp")
 
 
-def _figures_tab(QtWidgets, QtCore, QtGui):
+def _figures_tab(QtWidgets, QtCore, QtGui, localize=None, error_hook=None):
     """例が吐いた図(``FULLSEYE_FIGURE_DIR``)を縦に並べ、**持ち出せる**ようにする。
 
     ★2026-09-06、ユーザー 3 連の指摘でこうなった:
@@ -329,36 +330,42 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
         try:
             with open(path, encoding="utf-8") as fh:
                 QtWidgets.QApplication.clipboard().setText(fh.read())
-        except OSError:
-            pass
+        except OSError as e:
+            hook = error_hook or ERROR_HOOK
+            hook(area, tr("Could not copy"), "%s\n\n%s" % (path, e))
 
     def _save_as(parent, src, filt):
         dst, _ = QtWidgets.QFileDialog.getSaveFileName(
-            parent, "Save", os.path.basename(src), filt)
+            parent, tr("Save"), os.path.basename(src), filt)
         if dst:
             try:
                 atomic_write(dst, lambda temporary: shutil.copyfile(src, temporary),
                              suffix=os.path.splitext(dst)[1] or ".tmp")
-            except OSError:
-                pass
+            except OSError as e:
+                hook = error_hook or ERROR_HOOK
+                hook(parent, tr("Could not save"), "%s\n\n%s" % (dst, e))
+            else:
+                status = getattr(area, "_save_status", None)
+                if status is not None:
+                    status.setText(tr("saved %s") % os.path.basename(dst))
 
     def _figure_menu(widget, pos, pm, ent, figdir):
         """図の右クリックメニュー。ボタン列と同じ操作を並べる。"""
         m = QtWidgets.QMenu(widget)
-        m.addAction("画像をコピー", lambda: _copy_pixmap(pm))
-        m.addAction("PNG を保存…",
+        m.addAction(tr("Copy image"), lambda: _copy_pixmap(pm))
+        m.addAction(tr("Save PNG…"),
                     lambda: _save_as(area, os.path.join(figdir, ent.get("file", "")),
                                      "PNG (*.png)"))
         if ent.get("tsv"):
             m.addSeparator()
-            m.addAction("Excel 用にコピー(タブ区切り)",
+            m.addAction(tr("Copy for Excel (tab-separated)"),
                         lambda: _copy_text(os.path.join(figdir, ent["tsv"])))
         if ent.get("csv"):
-            m.addAction("CSV を保存…",
+            m.addAction(tr("Save CSV…"),
                         lambda: _save_as(area, os.path.join(figdir, ent["csv"]),
                                          "CSV (*.csv)"))
         m.addSeparator()
-        m.addAction("説明をコピー",
+        m.addAction(tr("Copy description"),
                     lambda: QtWidgets.QApplication.clipboard().setText(
                         "%s — %s" % (ent.get("name", ""), ent.get("caption", ""))))
         m.exec(widget.mapToGlobal(pos))
@@ -377,10 +384,12 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
             man = []
         if not man:
             lbl = QtWidgets.QLabel(
-                "この例は図を出しません(examplefig.save を呼んでいない)。"
-                "テキストの結果は Output タブにあります。")
+                tr("This example produces no figures (it does not call examplefig.save). "
+                   "Text output is in the Output tab."))
             lbl.setProperty("muted", True)
             lay.addWidget(lbl)
+            if localize is not None:
+                localize(area)
             return 0
         for ent in man:
             cap = QtWidgets.QLabel("%s — %s" % (ent.get("name", ""), ent.get("caption", "")))
@@ -392,7 +401,7 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
             pic = QtWidgets.QLabel()
             pm = QtGui.QPixmap(png)
             if pm.isNull():
-                pic.setText("(読めない: %s)" % ent.get("file", ""))
+                pic.setText(tr("(unreadable: %s)") % ent.get("file", ""))
                 lay.addWidget(pic)
                 continue
             shown = pm.scaledToWidth(900, QtCore.Qt.SmoothTransformation)                 if pm.width() > 900 else pm
@@ -411,33 +420,33 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
             #   Studio UI 規約 —— **表示系は右クリックからも一通りできること**。
             #   下のボタン列と同じことができる(どちらか一方にしない)。
             pic.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
-            pic.setToolTip("右クリックでコピー / 保存")
+            pic.setToolTip(tr("Right-click to copy / save"))
             pic.customContextMenuRequested.connect(
                 lambda pos, w=pic, q=pm, e=ent: _figure_menu(w, pos, q, e, figdir))
             lay.addWidget(pic)
 
             row = QtWidgets.QHBoxLayout()
-            b_img = QtWidgets.QPushButton("画像をコピー")
-            b_img.setToolTip("元の解像度のまま クリップボードへ(Word / Excel / "
-                             "PowerPoint にそのまま貼れる)")
+            b_img = QtWidgets.QPushButton(tr("Copy image"))
+            b_img.setToolTip(tr("Copy at the original resolution to the clipboard "
+                                "(ready to paste into Word / Excel / PowerPoint)"))
             b_img.clicked.connect(lambda _=False, q=pm: _copy_pixmap(q))
             row.addWidget(b_img)
-            b_png = QtWidgets.QPushButton("PNG を保存…")
+            b_png = QtWidgets.QPushButton(tr("Save PNG…"))
             b_png.clicked.connect(
                 lambda _=False, srcp=png: _save_as(area, srcp, "PNG (*.png)"))
             row.addWidget(b_png)
             tsv = ent.get("tsv")
             if tsv:
-                b_tsv = QtWidgets.QPushButton("Excel 用にコピー")
-                b_tsv.setToolTip("タブ区切りでクリップボードへ。Excel に貼ると"
-                                 "セルへ展開される")
+                b_tsv = QtWidgets.QPushButton(tr("Copy for Excel"))
+                b_tsv.setToolTip(tr("Copy tab-separated text to the clipboard; "
+                                    "pasting into Excel fills cells"))
                 b_tsv.setProperty("accent", True)
                 b_tsv.clicked.connect(
                     lambda _=False, t=os.path.join(figdir, tsv): _copy_text(t))
                 row.addWidget(b_tsv)
             csv_name = ent.get("csv")
             if csv_name:
-                b_csv = QtWidgets.QPushButton("CSV を保存…")
+                b_csv = QtWidgets.QPushButton(tr("Save CSV…"))
                 b_csv.clicked.connect(
                     lambda _=False, srcp=os.path.join(figdir, csv_name):
                     _save_as(area, srcp, "CSV (*.csv)"))
@@ -446,6 +455,8 @@ def _figures_tab(QtWidgets, QtCore, QtGui):
             holder = QtWidgets.QWidget()
             holder.setLayout(row)
             lay.addWidget(holder)
+        if localize is not None:
+            localize(area)
         return len(man)
 
     return area, show
@@ -563,6 +574,7 @@ KNOB_DEBOUNCE_MS = 160            # coalesce knob drags before re-running step_s
 RUN_WORKER_I18N_KEYS = (
     "Run in progress %d/%d stages: %s", "Request stop", "Stop requested",
     "Stop requested (the current stage cannot be interrupted)", "Stopped (%d/%d stages completed)",
+    "A pipeline run is in progress: wait for it or press Request stop",
     "Current settings: unchanged / displayed result: generation %d",
     "Current settings: changed / displayed result: generation %d",
     "The completed result used settings from before the change",
@@ -4221,10 +4233,10 @@ def _did_you_mean(name, names, limit=3):
     """未知の op 名に綴りの近い op 名を最大 *limit* 件(`` — did you mean a, b?``)。無ければ空文字。
 
     近さは difflib の一致率(綴りの打ち違い)を先に、次に「入力を含む名前」(``canny`` → ``canny_edge``)。"""
-    import difflib
+    from fullseye.opsearch import near_names
     low = str(name).lower()
     pool = sorted(names)
-    close = difflib.get_close_matches(low, pool, n=limit, cutoff=0.6)
+    close = near_names(low, pool, limit)
     out = list(close)
     if len(low) >= 3:
         out += [n for n in pool if low in n.lower() and n not in out]
@@ -4232,33 +4244,105 @@ def _did_you_mean(name, names, limit=3):
     return (" \u2014 " + tr("did you mean %s?") % ", ".join(out)) if out else ""
 
 
+class _HdevError(str):
+    """A translated HDevelop error that retains its source line."""
+
+    def __new__(cls, line, text):
+        obj = str.__new__(cls, text)
+        obj.line = int(line)
+        return obj
+
+
+def _hdev_error(errs, line, text):
+    errs.append(_HdevError(line, text))
+
+
+def _hdev_sentence_separator(lang=None):
+    """Return the sentence boundary used between a diagnostic and its hint.
+
+    Use a language-appropriate boundary instead of concatenating two complete
+    sentences with a bare space. / 診断文と案内文の境界を言語ごとにそろえる。
+    """
+    code = lang or _UI_LANG.get("code", "en")
+    if code in ("ja", "zh", "tw"):
+        return "。"
+    if code == "hi":
+        return "। "
+    return ". "
+
+
+def _hdev_join_sentences(parts, lang=None):
+    """Join complete diagnostic sentences with exactly one local boundary."""
+    separator = _hdev_sentence_separator(lang)
+    cleaned = [str(part).rstrip(" \t\r\n" + separator.strip()) for part in parts if str(part).strip()]
+    return separator.join(cleaned)
+
+
+_HDEV_NOTICES: dict = {}
+
+
+def _hdev_last_notices():
+    """Return non-fatal parser notices from the last parse."""
+    return [msg for ln in sorted(_HDEV_NOTICES) for msg in dict.fromkeys(_HDEV_NOTICES[ln])]
+
+
 def _hdev_parse_op(line, lineno, errs, names):
     """Parse one operator statement — HDevelop `op (a, b)` or the terse `op a b`.
     Returns (name, a, b) clamped to [0,1], or None (appending an error)."""
     line = line.strip()
-    if "(" in line and line.endswith(")"):
-        name = line[:line.index("(")].strip()
-        inner = line[line.index("(") + 1:-1].strip()
+    open_pos = line.find("(")
+    inner = ""
+    if open_pos >= 0:
+        close_pos = line.rfind(")")
+        if close_pos < open_pos:
+            _hdev_error(errs, lineno, tr("line %d: missing ')'") % lineno)
+            return None
+        trailing = line[close_pos + 1:].strip()
+        if trailing:
+            _hdev_error(errs, lineno, tr("line %d: unexpected text after ')': %r") % (lineno, trailing))
+            return None
+        name = line[:open_pos].strip()
+        inner = line[open_pos + 1:close_pos].strip()
         args = [p.strip() for p in inner.split(",")] if inner else []
+        while args and not args[-1]:
+            args.pop()
     else:
         parts = line.split()
         name, args = parts[0], parts[1:]
     if name not in names:
-        errs.append("line %d: unknown op '%s'%s" % (lineno, name, _did_you_mean(name, names))); return None
-    try:
-        a = float(args[0]) if len(args) > 0 and args[0] != "" else 0.5
-        b = float(args[1]) if len(args) > 1 and args[1] != "" else 0.5
-    except ValueError:
-        errs.append("line %d: args must be numbers" % lineno); return None
+        _hdev_error(errs, lineno, tr("line %d: unknown op '%s'%s") % (lineno, name, _did_you_mean(name, names)))
+        return None
+    if len(args) > 2:
+        decimal_hint = (_hdev_sentence_separator() + tr(" Use '.' for decimal points.").lstrip()
+                        if re.search(r"\d,\d", inner if open_pos >= 0 else line) else "")
+        _hdev_error(errs, lineno, tr("line %d: %s takes at most 2 arguments (a, b), got %d%s") %
+                    (lineno, name, len(args), decimal_hint))
+        return None
+    values = []
+    for key, raw in zip(("a", "b"), args + ["", ""]):
+        if raw == "":
+            values.append(0.5)
+            continue
+        try:
+            values.append(float(raw))
+        except (TypeError, ValueError):
+            _hdev_error(errs, lineno, tr("line %d: argument %s is not a number: %r") % (lineno, key, raw))
+            return None
+    a, b = values
     if not (math.isfinite(a) and math.isfinite(b)):
         # ★2026-11-12: `gaussian (nan, 0.5)` が a=1.0 として黙って走っていた(max/min が NaN を素通しする)
-        errs.append("line %d: args must be finite numbers" % lineno); return None
+        _hdev_error(errs, lineno, tr("line %d: args must be finite numbers") % lineno)
+        return None
     # ★P-13(2026-11-12): 0..1 の外の値はここで黙って丸めていた。丸めた事実を行ごとに残す(apply_program が画面に出す)。
     for key, val in (("a", a), ("b", b)):
         if not (0.0 <= val <= 1.0):
             shown, used = "%.6g" % val, "%.6g" % max(0.0, min(1.0, val))
             if shown != used:                          # 1.0000000001 のような丸め誤差は知らせない
-                _HDEV_CLAMPED.setdefault(lineno, []).append("%s %s=%s → %s" % (name, key, shown, used))
+                _HDEV_CLAMPED.setdefault(lineno, []).append((name, key, shown, used))
+    if open_pos >= 0 and re.search(r"\d,\d", inner):
+        _HDEV_NOTICES.setdefault(lineno, []).append(
+            tr("line %d: read '%s' as two arguments; if you meant a decimal, write '%s'.") %
+            (lineno, inner, inner.replace(",", ".", 1)))
     return (name, max(0.0, min(1.0, a)), max(0.0, min(1.0, b)))
 
 
@@ -4309,13 +4393,35 @@ def _program_plain_stage_limit_message(line, expanded, limit=MAX_PROGRAM_STAGES)
 
 def hdev_last_clamped():
     """直近の Program の解析で 0..1 に丸めたつまみの一覧(行の順。``"line 3: gaussian a=9 → 1"``)。"""
-    return ["line %d: %s" % (ln, msg) for ln in sorted(_HDEV_CLAMPED) for msg in dict.fromkeys(_HDEV_CLAMPED[ln])]
+    return [tr("line %d: %s") % (ln, tr("%s %s=%s → %s") % tuple(item))
+            for ln in sorted(_HDEV_CLAMPED) for item in dict.fromkeys(_HDEV_CLAMPED[ln])]
 
 
 def _hdev_eval_cond(expr):
     """Evaluate a constant if-condition: a number (0=false) or `x <cmp> y` with
-    numeric constants (< > <= >= = == != #). Unknown -> True (include the block)."""
+    numeric constants (< > <= >= = == != #). Unknown -> None.
+
+    条件を定数として解釈できない場合は ``None`` を返す。``parse_hdev_program`` は 1.2.5 と
+    同じく ``None`` のブロックを含める。Return ``None`` when the condition is not
+    constant; the parser keeps that block exactly as 1.2.5 did.
+    """
     expr = expr.strip().replace("#", "!=")
+    while expr.startswith("(") and expr.endswith(")"):
+        depth = 0
+        enclosed = True
+        for i, ch in enumerate(expr):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0 and i != len(expr) - 1:
+                    enclosed = False
+                    break
+        if not enclosed or depth != 0:
+            break
+        expr = expr[1:-1].strip()
+    if expr.lower() in ("true", "false"):
+        return expr.lower() == "true"
     for sym, fn in (("<=", lambda a, b: a <= b), (">=", lambda a, b: a >= b),
                     ("==", lambda a, b: a == b), ("!=", lambda a, b: a != b),
                     ("<", lambda a, b: a < b), (">", lambda a, b: a > b),
@@ -4324,12 +4430,12 @@ def _hdev_eval_cond(expr):
             try:
                 left, right = expr.split(sym, 1)
                 return bool(fn(float(left), float(right)))
-            except ValueError:
-                return True
+            except (TypeError, ValueError):
+                return None
     try:
         return float(expr) != 0.0
-    except ValueError:
-        return True
+    except (TypeError, ValueError):
+        return None
 
 
 def parse_hdev_program(text, names):
@@ -4355,6 +4461,7 @@ def parse_hdev_program_lines(text, names):
     stage index == editor line (F2 review finding)."""
     names = set(names)
     _HDEV_CLAMPED.clear()
+    _HDEV_NOTICES.clear()
     errs = []
     toks = []
     byp_lines = set()
@@ -4382,7 +4489,7 @@ def parse_hdev_program_lines(text, names):
         """
         expanded = len(out) + len(items)
         if expanded > MAX_PROGRAM_STAGES:
-            errs.append(_program_plain_stage_limit_message(line, expanded))
+            _hdev_error(errs, line, _program_plain_stage_limit_message(line, expanded))
             return False
         out.extend(items)
         return True
@@ -4391,7 +4498,7 @@ def parse_hdev_program_lines(text, names):
         if pos[0] < len(toks) and toks[pos[0]][0] == kw:
             pos[0] += 1
         else:
-            errs.append("missing '%s' (opened at line %d)" % (kw, openln))
+            _hdev_error(errs, openln, tr("missing '%s' (opened at line %d)") % (kw, openln))
 
     def parse_block(terminators):
         out = []
@@ -4404,7 +4511,7 @@ def parse_hdev_program_lines(text, names):
                 try:
                     count = int(float(line.split()[1]))
                 except (IndexError, OverflowError, ValueError):
-                    errs.append("line %d: 'for' needs a count, e.g. 'for 3'" % n); count = 0
+                    _hdev_error(errs, n, tr("line %d: 'for' needs a count, e.g. 'for 3'") % n); count = 0
                 body = parse_block(("endfor",))
                 expect("endfor", n)
                 # Do the multiplication only after checking the expanded size.  The old
@@ -4416,7 +4523,7 @@ def parse_hdev_program_lines(text, names):
                 repeats = max(0, count)
                 expanded = len(out) + len(body) * repeats
                 if expanded > MAX_PROGRAM_STAGES:
-                    errs.append(_program_stage_limit_message(n, repeats, expanded))
+                    _hdev_error(errs, n, _program_stage_limit_message(n, repeats, expanded))
                 elif body:
                     # ``expanded`` was checked before this loop.  Extending one
                     # bounded body at a time avoids materialising a second list.
@@ -4430,20 +4537,22 @@ def parse_hdev_program_lines(text, names):
                     pos[0] += 1
                     else_body = parse_block(("endif",))
                 expect("endif", n)
-                append_stages(out, then_body if cond else else_body, n)
+                # 1.2.5 compatibility: a non-constant condition keeps the block (as 1.2.5 did).
+                # 1.2.5 互換: 定数でない条件はブロックを含める(1.2.5 と同じ。断ると 1.2.5 で走ったプログラムが止まる)。
+                append_stages(out, then_body if (cond is None or cond) else else_body, n)
             elif kind == "while":
-                errs.append("line %d: 'while' not supported — use 'for N'" % n)
+                _hdev_error(errs, n, tr("line %d: 'while' not supported — use 'for N'") % n)
                 parse_block(("endwhile",)); expect("endwhile", n)
             elif kind in ("endfor", "endif", "endwhile", "else", "elseif"):
-                errs.append("line %d: unexpected '%s'" % (n, kind))
+                _hdev_error(errs, n, tr("line %d: unexpected '%s'") % (n, kind))
             else:  # op — or a dev_*/set_system directive, which is not a pipeline stage
                 head = _dev_op_head(line)
                 if (head.startswith("dev_") or head in _CONFIG_DIRECTIVES
                         or head.startswith("disp_")):
                     if head.startswith("dev_") and head not in _DEV_DIRECTIVES:
-                        errs.append("line %d: unsupported dev_ operator '%s'" % (n, head))
+                        _hdev_error(errs, n, tr("line %d: unsupported dev_ operator '%s'") % (n, head))
                     if head.startswith("disp_") and head not in _DISP_DIRECTIVES:
-                        errs.append("line %d: unsupported disp_ operator '%s'" % (n, head))
+                        _hdev_error(errs, n, tr("line %d: unsupported disp_ operator '%s'") % (n, head))
                     continue                       # applied via extract_dev_directives
                 st = _hdev_parse_op(line, n, errs, names)
                 if st:
@@ -4457,7 +4566,7 @@ def parse_hdev_program_lines(text, names):
     # Defensive final gate: each append above is bounded, but keep the parser's
     # public result fail-closed if a future control-flow form forgets that rule.
     if len(pairs) > MAX_PROGRAM_STAGES:
-        errs.append(_program_plain_stage_limit_message(
+        _hdev_error(errs, pairs[MAX_PROGRAM_STAGES][1], _program_plain_stage_limit_message(
             pairs[MAX_PROGRAM_STAGES][1], len(pairs)))
         pairs = pairs[:MAX_PROGRAM_STAGES]
     live = {n for st, n in pairs if not getattr(st, "bypass", False)}   # 実際に走る段の行だけ
@@ -4800,16 +4909,16 @@ def shortcut_table(items):
 #: コマンドパレットの別名(日本語・英語・やりたいことの言い方)。action の鍵 -> 空白区切りの語。
 #: 表示する名前(label)はそのまま、検索のときだけ label + この語に当てる(STUDIO_UX_RULES §6)。
 PALETTE_WORDS = {
-    "project_open": "project folder open folder files explorer tree プロジェクト フォルダ フォルダを開く ファイル ツリー エクスプローラ ctrl+shift+j",
+    "project_open": "project folder open folder files explorer tree プロジェクト フォルダ フォルダを開く ファイル ツリー エクスプローラ",
     "project_new": "project new project create folder プロジェクト 新しいプロジェクト 新規 フォルダ作成 ファイル ツリー",
     "project_panel": "project folder files explorer tree panel プロジェクト フォルダ ファイル ツリー エクスプローラ パネル",
     "params_window": "parameters parameter bundle bundles compare json yaml toml xml パラメータ 束 比べる 設定ファイル",
-    "program_find": "find search 検索 探す 見つける 文字列 テキスト検索 ctrl+f",
-    "program_replace": "replace substitute find and replace 置換 置き換え 置き換える 一括置換 ctrl+h",
-    "program_find_next": "find next next match 次を検索 次へ 次の一致 f3",
-    "program_find_prev": "find previous previous match 前を検索 前へ 前の一致 shift+f3",
-    "program_comment": "comment uncomment toggle comment out コメント コメントアウト コメント解除 行コメント 無効化 ctrl+/",
-    "program_help_here": "help operator reference docs documentation ヘルプ 説明 リファレンス op オペレータ 使い方 f1 shift+f1",
+    "program_find": "find search 検索 探す 見つける 文字列 テキスト検索",
+    "program_replace": "replace substitute find and replace 置換 置き換え 置き換える 一括置換",
+    "program_find_next": "find next next match 次を検索 次へ 次の一致",
+    "program_find_prev": "find previous previous match 前を検索 前へ 前の一致",
+    "program_comment": "comment uncomment toggle comment out コメント コメントアウト コメント解除 行コメント 無効化",
+    "program_help_here": "help operator reference docs documentation ヘルプ 説明 リファレンス op オペレータ 使い方",
     "program_font_bigger": "font size zoom in bigger larger text 文字サイズ 文字 拡大 大きく フォント ズーム",
     "program_font_smaller": "font size zoom out smaller text 文字サイズ 文字 縮小 小さく フォント ズーム",
     "run_selection": "run selection selected lines partial run 選んだ行 選択 部分実行 一部だけ 実行",
@@ -4817,7 +4926,29 @@ PALETTE_WORDS = {
 }
 
 
-def palette_filter(labels, query):
+def _shortcut_hint(widget, command_id):
+    """Return the current registry spelling for a command (現在の登録簿のキーを返す)。
+
+    The editor and stage rows can be created before the Qt keymap controller is
+    installed.  The registry default is therefore the safe fallback; once the
+    window has a controller, user assignments are read live from it.
+    """
+    try:
+        import studio_keymap as _km
+        owner = widget
+        ctl = None
+        while owner is not None:
+            ctl = getattr(owner, "_keymap", None)
+            if ctl is not None:
+                break
+            owner = owner.parentWidget() if hasattr(owner, "parentWidget") else None
+        keys = ctl.keymap.keys(command_id) if ctl is not None else _km.Keymap().keys(command_id)
+        return " / ".join(_km.display_key(key, _UI_LANG.get("code", "en")) for key in keys)
+    except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+        return ""
+
+
+def palette_filter(labels, query, keys=None):
     """Rank *labels* for the command palette by a substring *query*.
 
     Prefix matches rank above word-start matches above bare substrings, then by
@@ -4827,17 +4958,39 @@ def palette_filter(labels, query):
     if not q:
         return list(range(len(labels)))
     scored = []
+    key_query = q.replace(" ", "")
+    key_like = bool(re.fullmatch(r"(?:[a-z]+\+)*[a-z0-9]+", key_query))
     for i, lbl in enumerate(labels):
         h = str(lbl).lower()
         pos = h.find(q)
         if pos < 0:
             continue
-        if h.startswith(q):
+        exact_key = False
+        bare_key = False
+        if key_like and keys is not None and i < len(keys):
+            for key in keys[i] or ():
+                normalized = str(key).lower().replace(" ", "")
+                if normalized == key_query:
+                    exact_key = True
+                    bare_key = "+" not in normalized
+                    break
+        if exact_key and bare_key:
+            rank = -2
+        elif exact_key:
+            rank = -1
+        elif key_like and re.search(r"(?<![a-z0-9])" + re.escape(key_query) + r"(?![a-z0-9])", h):
+            rank = 0
+        elif h.startswith(q):
             rank = 0
         elif any(sep + q in h for sep in (" ", ":", "▸")):
             rank = 1
         else:
             rank = 2
+        # Ctrl+F is shared by the global operator-search action and the
+        # Program's find command.  In the palette the latter is the useful
+        # exact command; keep the global focus action available, but below it.
+        if exact_key and key_query == "ctrl+f" and "find in program" in h:
+            rank -= 1
         scored.append(((rank, pos, len(h)), i))
     scored.sort(key=lambda s: s[0])
     return [i for _, i in scored]
@@ -5586,7 +5739,7 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
             pm = self._item.pixmap()
             if pm.isNull():
                 return
-            path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Save image", "view.png",
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(self, tr("Save image"), "view.png",
                                                             "PNG (*.png);;All files (*)")
             if not path:
                 return
@@ -5975,7 +6128,7 @@ def _viewer3d_class(QtWidgets, QtGui, QtCore):
             if self.screenshot_cb is not None:
                 self.screenshot_cb(self)
                 return
-            path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Save 3-D screenshot",
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(self, tr("Save 3-D screenshot"),
                                                             "view3d.png", "PNG (*.png);;All files (*)")
             if not path:
                 return
@@ -6668,6 +6821,33 @@ def _load_i18n():
 
 LANGUAGES, TOOLTIPS_I18N, HELP_I18N, STRINGS_I18N = _load_i18n()
 
+
+def _translation_percentages():
+    """Return measured non-English translation coverage from the two i18n ledgers.
+
+    The ``strings`` and ``pending_translation`` sections are the source ledgers;
+    a non-empty language value counts as translated. English is the source
+    language and is intentionally absent from the returned rates.
+    """
+    try:
+        with open(os.path.join(_ASSETS, "i18n.json"), encoding="utf-8") as f:
+            data = _loads_limited(f.read(), label="Studio translation JSON")
+    except Exception:
+        return {}
+    rows = dict(data.get("strings", {}) or {})
+    for key, row in (data.get("pending_translation", {}) or {}).items():
+        if key != "_note" and isinstance(row, dict):
+            rows.setdefault(key, row)
+    total = len(rows)
+    if not total:
+        return {}
+    return {code: round(100 * sum(bool(row.get(code)) for row in rows.values()
+                                   if isinstance(row, dict)) / total)
+            for code in (data.get("languages", {}) or {}) if code != "en"}
+
+
+LANGUAGE_TRANSLATION_PERCENT = _translation_percentages()
+
 #: Work-mode / panel names in English (the source text).  Japanese for the same ids is
 #: ``studio_layout.MODES[..].label`` / ``PANELS[..]["name"]`` -- a test keeps the i18n rows equal to them.
 WORK_MODE_EN = {"build": "Build pipeline", "compare": "Compare results",
@@ -6771,6 +6951,11 @@ def tr(text):
     if _UI_LANG["code"] == "en" or not text:
         return text
     return STRINGS_I18N.get(text, {}).get(_UI_LANG["code"], text)
+
+
+def _escape_action_ampersands(text):
+    """Keep literal ampersands in QAction labels from becoming Qt mnemonics."""
+    return re.sub(r"(?<!&)&(?!&)", "&&", str(text))
 
 
 #: ヘルプの言語切替に出す順序。``studio_assets/op_help/`` を走査して**実在するものだけ**
@@ -7296,9 +7481,13 @@ def _code_editor_class(QtWidgets, QtGui, QtCore):
             word = self.word_under_cursor()
             if self.on_open_ledger_op is not None and word and word in ledger_op_names():
                 menu.addSeparator()
-                a = menu.addAction(tr("Try %s in the ledger op window") % word + "\tCtrl+Shift+L")
+                key = _shortcut_hint(self, "python_editor_ledger_op")
+                label = tr("Try %s in the ledger op window") % word
+                a = menu.addAction(label + (("\t" + key) if key else ""))
                 a.triggered.connect(lambda _=False, w=word: self.on_open_ledger_op(w))
-            a2 = menu.addAction(tr("Complete fs. / fs.ledger. name") + "\tCtrl+Space")
+            key = _shortcut_hint(self, "fixed_complete")
+            label = tr("Complete fs. / fs.ledger. name")
+            a2 = menu.addAction(label + (("\t" + key) if key else ""))
             a2.triggered.connect(lambda _=False: self.show_completions(force=True))
             menu.exec(ev.globalPos())
 
@@ -8556,9 +8745,15 @@ def build_window(model=None, start_mode="pipeline"):
 
     # ---- actions (keyboard-first; wired to the closures at the end) ---------- #
     def _act(text, shortcut=None, tip=None):
-        text = tr(text)
+        source_text = text
+        source_tip = tip
+        text = _escape_action_ampersands(tr(text))
         tip = tr(tip) if tip else tip                     # P-05: one i18n path for label and hint
         a = QtGui.QAction(text, win)
+        a.setProperty("_fs_i18n_key", source_text)
+        if source_tip:
+            a.setProperty("_fs_i18n_tip_key", source_tip)
+        a.setData(_escape_action_ampersands(source_text)) # palette search keeps the escaped English source key
         if shortcut:
             a.setShortcut(QtGui.QKeySequence(shortcut))
         if tip:
@@ -8567,8 +8762,9 @@ def build_window(model=None, start_mode="pipeline"):
 
     act_open_img = _act("Open image…", "Ctrl+O", "Load an image file as the base frame")
     act_demo = _act("Synthetic demo", None, "Load the built-in synthetic demo scene")
-    act_save_res = _act("Save result…", "Ctrl+S",
-                        "Save the pipeline OUTPUT (the raw array, not the LUT/overlay view) as a PNG")
+    _save_result_tip = ("Save the pipeline OUTPUT (the raw array, not the LUT/overlay view) "
+                        "as a PNG (Ctrl+S); use ▼ to save the displayed view")
+    act_save_res = _act("Save result…", "Ctrl+S", _save_result_tip)
     act_save_view = _act("Save view as shown…", None,
                          "Save the graphics window exactly as displayed (LUT / overlay applied)")
     act_copy_res = _act("Copy result image", None,
@@ -8676,7 +8872,8 @@ def build_window(model=None, start_mode="pipeline"):
     # 第 2 便: プロジェクト = フォルダ。入口は File メニュー・パレット・パネル一覧・「パネルを探す」・キー・パネルへのフォルダのドロップ
     act_project_open = _act("Open folder…", None, "Choose a folder: it becomes the project and its files are listed in the Project panel")
     act_project_new = _act("New project…", None, "Create a project folder with the standard sub-folders: images, pipelines, programs, params, results")
-    act_project_panel = _act("Project", "Ctrl+Shift+J", "Show the Project panel: the project folder as a tree of files")
+    # Rebound to the dock toggle after the dock is created below.
+    act_project_panel = _act("Project", None, "Show the Project panel: the project folder as a tree of files")
     # D87 (2026-11-15, integration of [束]): the parameter bundles side by side (studio_params_qt), from the Window menu
     # and the palette. It opens empty or with the files it had open before.
     act_params_window = _act("Parameters…", None, "Open the parameter window: several parameter files side by side, "
@@ -8733,9 +8930,11 @@ def build_window(model=None, start_mode="pipeline"):
     m.addAction(act_top); m.addAction(act_bottom)
     m.addSeparator(); m.addAction(act_clear)
     m.addSeparator(); m.addAction(act_focus_search)          # Ctrl+F reachable from the menu too
+    m.addAction(act_code_to_editor)
     menu_view = _menu(mb, "&View", "view")
     menu_view.addAction(act_zin); menu_view.addAction(act_zout)
     menu_view.addSeparator(); menu_view.addAction(act_fit); menu_view.addAction(act_11)
+    menu_view.addSeparator(); menu_view.addAction(act_focus_image); menu_view.addAction(act_find_panel)
     menu_view.addSeparator()          # Display mode submenu + 3D surface appended once the display combo exists
     m = _menu(mb, "&Run", "run")
     m.addAction(act_reset); m.addAction(act_step)
@@ -8782,7 +8981,7 @@ def build_window(model=None, start_mode="pipeline"):
     lang_menu = _menu(menu_tools, "Language / 言語 / 语言", "language")  # UI/help language = a preference, not Help
     m = _menu(mb, "&Help", "help")
     m.addAction(act_op_help); m.addAction(act_samples); m.addSeparator()
-    act_guide = _act("Quick guide (en/ja/zh)", "Shift+F2", "A short guide in the selected language")
+    act_guide = _act("Quick guide", "Shift+F2", "A short guide in the selected language")
     m.addAction(act_guide)
     act_first_steps = _act("First steps", None, "Show the three first steps over the image again")
     m.addAction(act_first_steps)
@@ -9468,7 +9667,11 @@ def build_window(model=None, start_mode="pipeline"):
     for _b in (b_reset, b_step, b_runall):
         erow.addWidget(_b)
     play.addLayout(erow)
-    problems_label = QtWidgets.QLabel("Problems"); problems_label.setProperty("muted", True)
+    problems_label = QtWidgets.QLabel(tr("Problems")); problems_label.setProperty("muted", True)
+    clear_problems_button = QtWidgets.QPushButton(tr("Clear")); clear_problems_button.setObjectName("clear_problems")
+    clear_problems_button.setToolTip(tr("Clear the Problems list"))
+    problems_header = QtWidgets.QHBoxLayout()
+    problems_header.addWidget(problems_label); problems_header.addStretch(1); problems_header.addWidget(clear_problems_button)
     input_confirm_bar = QtWidgets.QFrame(); input_confirm_bar.setObjectName("input_confirm_bar")
     input_confirm_layout = QtWidgets.QVBoxLayout(input_confirm_bar)
     input_confirm_layout.setContentsMargins(4, 4, 4, 4); input_confirm_layout.setSpacing(3)
@@ -9493,7 +9696,7 @@ def build_window(model=None, start_mode="pipeline"):
         input_confirm_buttons[_key] = _button
     input_confirm_buttons["adopt"].hide()
     input_confirm_bar.hide()
-    play.addWidget(problems_label); play.addWidget(input_confirm_bar); play.addWidget(problems_list)
+    play.addLayout(problems_header); play.addWidget(input_confirm_bar); play.addWidget(problems_list)
     mv.addWidget(_group(QtWidgets, "PIPELINE", play), 1)
 
     stage_detail = QtWidgets.QLabel("select a stage to tune its knobs")
@@ -9538,10 +9741,14 @@ def build_window(model=None, start_mode="pipeline"):
     strip_body.setVisible(False)
     _sbl = QtWidgets.QVBoxLayout(strip_body); _sbl.setContentsMargins(0, 2, 0, 2)
     strip_which = QtWidgets.QComboBox()
-    strip_which.addItem(tr("knob a"), "a"); strip_which.addItem(tr("knob b"), "b")
+    for _label, _key in (("knob a", "a"), ("knob b", "b")):
+        strip_which.addItem(tr(_label), _key)
+        strip_which.setItemData(strip_which.count() - 1, _label, QtCore.Qt.UserRole + 1)
     strip_which.setToolTip(tr("Which knob to vary around its current value"))
     strip_count = QtWidgets.QComboBox()
-    strip_count.addItem(tr("3 values"), 3); strip_count.addItem(tr("5 values"), 5)
+    for _label, _key in (("3 values", 3), ("5 values", 5)):
+        strip_count.addItem(tr(_label), _key)
+        strip_count.setItemData(strip_count.count() - 1, _label, QtCore.Qt.UserRole + 1)
     strip_count.setToolTip(tr("How many nearby values to try"))
     _ctl = QtWidgets.QHBoxLayout(); _ctl.addWidget(strip_which); _ctl.addWidget(strip_count); _ctl.addStretch(1)
     _sbl.addLayout(_ctl)
@@ -9583,7 +9790,7 @@ def build_window(model=None, start_mode="pipeline"):
     rv.setContentsMargins(6, 6, 6, 6)
     b_load = _tbtn("open", "Open an image file (Ctrl+O)")
     b_demo = _tbtn("demo", "Load the synthetic demo scene")
-    b_save = _tbtn("save", "Save the displayed result (Ctrl+S)")
+    b_save = _tbtn("save", _save_result_tip)
     ImageView = _image_view_class(QtWidgets, QtGui, QtCore)
     Viewer3D = _viewer3d_class(QtWidgets, QtGui, QtCore)
     win._viewer3d_class = Viewer3D               # for tests / feature-inspection dialog
@@ -9736,14 +9943,20 @@ def build_window(model=None, start_mode="pipeline"):
     win._first_steps_close = _fs_close
 
     display = QtWidgets.QComboBox()
-    display.addItems(["gray", "region overlay", "shaded relief", "height (color)"]
-                     + [c for c in imgio.COLORMAPS if c != "gray"])
-    display.setToolTip("How to render the 2-D result: gray, region overlay (a region drawn "
-                       "on the source image), a false-colour palette, shaded relief, or height")
+    _display_labels = ["gray", "region overlay", "shaded relief", "height (color)"]
+    _display_labels += [c for c in imgio.COLORMAPS if c != "gray"]
+    for _label in _display_labels:
+        display.addItem(tr(_label), _label)
+        display.setItemData(display.count() - 1, _label, QtCore.Qt.UserRole + 1)
+    display.setToolTip(tr("How to render the 2-D result: gray, region overlay (a region drawn "
+                          "on the source image), a false-colour palette, shaded relief, or height"))
     b_3d = _tbtn("cube", "Rotatable 3-D surface of the result (Ctrl+Alt+3)")
     b_loadb = _tbtn("open", "Load a second frame B for two-frame perception (flow / stereo)")
-    percep_mode = QtWidgets.QComboBox(); percep_mode.addItems(list(PerceptionModel.MODES))
-    percep_mode.setToolTip("Two-frame perception mode")
+    percep_mode = QtWidgets.QComboBox()
+    for _label in PerceptionModel.MODES:
+        percep_mode.addItem(tr(_label), _label)
+        percep_mode.setItemData(percep_mode.count() - 1, _label, QtCore.Qt.UserRole + 1)
+    percep_mode.setToolTip(tr("Two-frame perception mode"))
     b_percep = _tbtn("eye", "Run the selected perception mode on frames A + B", accent=True)
     dlay = QtWidgets.QVBoxLayout()
     drow = QtWidgets.QHBoxLayout()
@@ -9886,6 +10099,10 @@ def build_window(model=None, start_mode="pipeline"):
     dock_vars = _mk_dock("Variables & Objects", var_w, "dock_variables")
     proj_w = QtWidgets.QWidget()                      # 第 2 便: プロジェクト(フォルダ)のツリー。中身は build_panel が作る
     dock_project = _mk_dock("Project", proj_w, "dock_project")
+    # The dock's own toggle action is shared by the menus and keymap registry.
+    act_project_panel = dock_project.toggleViewAction()
+    act_project_panel.setObjectName("keymap:project_panel")
+    act_project_panel.setShortcut(QtGui.QKeySequence("Ctrl+Shift+J"))
 
     SyncView = _sync_view_class(QtWidgets, QtGui, QtCore)
     sync_group = ViewSyncGroup()                          # Stage in -> out panes + A / B panes (+ the main view, optionally)
@@ -9916,9 +10133,11 @@ def build_window(model=None, start_mode="pipeline"):
     ab_mode = QtWidgets.QComboBox()
     for _key, _lbl in (("side", "side by side"), ("swipe", "swipe"), ("blink", "blink"), ("diff", "difference")):
         ab_mode.addItem(tr(_lbl), _key)
+        ab_mode.setItemData(ab_mode.count() - 1, _lbl, QtCore.Qt.UserRole + 1)
     ab_diff = QtWidgets.QComboBox()
     for _key, _lbl in (("absolute", "absolute"), ("signed", "signed"), ("ratio", "ratio")):
         ab_diff.addItem(tr(_lbl), _key)
+        ab_diff.setItemData(ab_diff.count() - 1, _lbl, QtCore.Qt.UserRole + 1)
     ab_swipe = QtWidgets.QSlider(QtCore.Qt.Horizontal)
     ab_swipe.setRange(0, 100); ab_swipe.setValue(50)
     ab_swipe.setToolTip(tr("drag: A on the left of the line, B on the right"))
@@ -10100,8 +10319,14 @@ def build_window(model=None, start_mode="pipeline"):
         found = QtWidgets.QListWidget(); layout.addWidget(query); layout.addWidget(found)
         def refill(text=""):
             keep = _list_selection_key(found)
+            _sync_panel_search_names()
             found.clear()
-            for panel in studio_panels.panel_order(win, studio_layout.find_panels(text)):   # D21: the bar's order
+            panels = studio_layout.find_panels(text)
+            if not str(text or "").strip():
+                panels = studio_panels.panel_order(win, panels)
+            for panel in panels:                             # ranked matches; empty query follows the panel rail
+                if panel not in win._docks:                 # result is the central widget, not a QDockWidget
+                    continue
                 item = QtWidgets.QListWidgetItem(win._docks[panel].windowTitle())
                 item.setData(QtCore.Qt.UserRole, panel); found.addItem(item)
             if found.count():
@@ -10230,8 +10455,9 @@ def build_window(model=None, start_mode="pipeline"):
         win._graphics_windows.append(sub)
 
     gsub = mdi.addSubWindow(image_panel)
-    gsub.setWindowTitle("Graphics 1")
+    gsub.setWindowTitle(tr("Graphics %d") % 1)
     gsub.setObjectName("graphics_sub_1")
+    gsub._fs_auto_title = True
     _track_graphics_window(gsub, resident=True)
 
     # The primary graphics sub-window is the HDevelop-style *resident* window: it
@@ -10245,7 +10471,7 @@ def build_window(model=None, start_mode="pipeline"):
         def eventFilter(self, obj, ev):
             if ev.type() == QtCore.QEvent.Close:
                 ev.ignore()
-                flash("the primary graphics window stays open (resident view)")
+                flash(tr("the primary graphics window stays open (resident view)"))
                 return True
             return False
     _resident_guard = _ResidentCloseGuard(win)
@@ -10272,8 +10498,8 @@ def build_window(model=None, start_mode="pipeline"):
         alive = [s for s in win._graphics_windows if s in mdi.subWindowList()]
         cap = int(state["system"].get("max_graphics_windows", 256))
         if len(alive) >= cap:
-            flash("graphics window limit reached (%d) — close one, or raise it via "
-                  "set_system('max_graphics_windows', n)" % cap)
+            flash(tr("graphics window limit reached (%d) — close one, or raise it via "
+                     "set_system('max_graphics_windows', n)") % cap)
             return None
         win._gfx_handle_seq += 1
         h = win._gfx_handle_seq
@@ -10289,7 +10515,9 @@ def build_window(model=None, start_mode="pipeline"):
                 pass
         sub = mdi.addSubWindow(gv)
         sub._fs_handle = h
-        sub.setWindowTitle(title or ("Graphics %d" % h))
+        sub._fs_auto_title = title is None
+        sub._fs_title_key = None
+        sub.setWindowTitle(title or (tr("Graphics %d") % h))
         sub.resize(440, 360)
         sub.show()
         studio_panels.adopt_image_strip(win, gv, "graphics_%d" % h)   # its strip turns / scrolls like every panel's
@@ -10299,7 +10527,7 @@ def build_window(model=None, start_mode="pipeline"):
         _track_graphics_window(sub, view=gv)
         win._current_gfx = sub                     # a freshly opened window becomes current
         _update_current_indicator()
-        win._flash and win._flash("opened %s" % sub.windowTitle())
+        win._flash and win._flash(tr("opened %s") % sub.windowTitle())
         return sub
     win._new_graphics_window = new_graphics_window
 
@@ -10332,7 +10560,7 @@ def build_window(model=None, start_mode="pipeline"):
     def _update_current_indicator():
         lbl = getattr(win, "_current_label", None)
         if lbl is not None:
-            lbl.setText(tr("current: Graphics %d") % _current_handle())
+            lbl.setText(tr("current: %s") % (tr("Graphics %d") % _current_handle()))
 
     def _set_current_gfx(sub):
         """Follow the active MDI sub-window: clicking a graphics window makes it the
@@ -10394,9 +10622,10 @@ def build_window(model=None, start_mode="pipeline"):
     state = {"result": None, "raw": None, "view_raw": False, "reordering": False,
              "dirty": False, "code_dirty": False, "errors": [], "perception_error": None,
              "run_once_available": False,
-             "program_error": None, "structured_errors": [], "stage_lines": None,
-             "renders": 0, "image_path": None, "input_sample": "__demo__" if _starts_on_demo else None,
-             "pipe_path": None, "input_pending": None,
+              "program_error": None, "structured_errors": [], "stage_lines": None,
+              "renders": 0, "image_path": None, "input_sample": "__demo__" if _starts_on_demo else None,
+              "pipe_path": None, "input_pending": None,
+              "last_dialog_dirs": {},
              "roi": None,                    # (x0, y0, x1, y1) region of interest of the main view (Shift + drag), or None
              # HDevelop dev_update_{window,var,pc,time}: whether the graphics window,
              # variable window, execution cursor and per-line timings auto-update during
@@ -10474,7 +10703,7 @@ def build_window(model=None, start_mode="pipeline"):
     win._set_title = _set_title
 
     def report_error(title, text, *, op_name=None, stage_index=None, inputs=None,
-                     show_modal=True, open_path=None):
+                     show_modal=True, open_path=None, save_path=None, file_kind="image"):
         """Surface a recoverable failure: status bar + a modal via ERROR_HOOK.
 
         Also appended to ``state['errors']`` so a headless test can assert on it
@@ -10482,13 +10711,20 @@ def build_window(model=None, start_mode="pipeline"):
         state["errors"].append((title, str(text)))
         exc = text if isinstance(text, BaseException) else RuntimeError(str(text))
         info = studio_errors.explain_failure(
-            exc, op_name=op_name, stage_index=stage_index, inputs=inputs, open_path=open_path)
+            exc, op_name=op_name, stage_index=stage_index, inputs=inputs, open_path=open_path,
+            save_path=save_path, file_kind=file_kind)
         info["_traceback"] = ("".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
                               if isinstance(text, BaseException) else str(text))
         info["_source_title"] = title
         state["structured_errors"].append(info)
         _note_reported_failure(info)
-        flash(studio_errors.localize(info["title"], _UI_LANG.get("code", "en")))
+        shown_title = (title if info.get("class") in ("generic", "unwritable_file") or open_path or save_path
+                       else studio_errors.localize(info["title"], _UI_LANG.get("code", "en")))
+        if open_path or save_path:
+            cause = studio_errors.localize(info.get("cause"), _UI_LANG.get("code", "en")).splitlines()[0]
+            flash(tr(shown_title) + ": " + cause)
+        else:
+            flash(tr(shown_title))
         try:
             refresh_problems(model.cached_step_states())
         except NameError:                         # only possible during early window construction
@@ -10507,6 +10743,20 @@ def build_window(model=None, start_mode="pipeline"):
         Problems 欄の行(structured_errors)は別で、消えない。"""
         info["_seq"], info["_line"] = _next_error_seq(), line
         state["ask_failure"], state["ask_failure_input"] = info, model.image
+
+    def _remove_structured_errors(predicate):
+        """Remove stale Problems rows matching *predicate* without touching Ask's last failure."""
+        rows = state.get("structured_errors") or []
+        state["structured_errors"] = [info for info in rows if not predicate(info)]
+
+    def _clear_input_file_errors():
+        """A successfully opened input resolves prior unreadable-file rows."""
+        _remove_structured_errors(lambda info: info.get("class") == "unreadable_file")
+
+    def _clear_stage_errors(stage_index):
+        """A successful stage clears only its old runtime Problems rows."""
+        _remove_structured_errors(
+            lambda info: info.get("place", {}).get("stage") == stage_index)
 
     def _forget_reported_failure():
         """新しい実行を始めた・ファイルを開けた / 保存できた・入力を差し替えた: それより前に知らせた失敗は、もう
@@ -10660,7 +10910,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:                        # summaries lost -> say so, don't blank
             states = []
             state["errors"].append(("step summaries unavailable", str(e)))
-            flash("step summaries unavailable: %s" % truncate(e, 100))
+            flash(tr("step summaries unavailable: %s") % truncate(e, 100))
         times = model.cached_times()
         mems = model.stage_memory()                   # idea 114: bytes held per stage (None = not held)
         marks = model.stage_marks()                   # which stages were recomputed since the last refresh
@@ -10706,8 +10956,10 @@ def build_window(model=None, start_mode="pipeline"):
             if byp:                                   # switched off: greyed + struck through, still in its place
                 _f = it.font(); _f.setStrikeOut(True); it.setFont(_f)
                 it.setForeground(QtGui.QColor(_C("muted")))
-                it.setToolTip(tr("bypassed: this stage passes its input through unchanged (Ctrl+B switches it on again)")
-                              + "\n\n" + it.toolTip())
+                bypass_key = _shortcut_hint(stage_list, "bypass")
+                bypass_tip = (tr("bypassed: this stage passes its input through unchanged (%s switches it on again)") % bypass_key
+                              if bypass_key else tr("bypassed: this stage passes its input through unchanged; use the stage menu to switch it on again"))
+                it.setToolTip(bypass_tip + "\n\n" + it.toolTip())
             it.setData(QtCore.Qt.UserRole + 1, it.toolTip())    # the row's own tooltip; icons add a status line
             stage_list.addItem(it)
         state["validity_rows"] = validity_rows
@@ -10742,11 +10994,20 @@ def build_window(model=None, start_mode="pipeline"):
             it.setForeground(QtGui.QColor(AMBER))
             problems_list.addItem(it)
         pending_input = state.get("input_pending")
+        if pending_input and pending_input.get("read_failed"):
+            saved_path = str((pending_input.get("ref") or {}).get("path", ""))
+            base_dir = pending_input.get("base_dir") or ""
+            candidate = saved_path if os.path.isabs(saved_path) else os.path.join(base_dir, saved_path)
+            if os.path.isfile(candidate):
+                pending_input["read_failed"] = False
         held_input = pending_input.get("held") if pending_input else None
+        saved_name = (os.path.basename(str((pending_input or {}).get("ref", {}).get("path", "")))
+                      if pending_input else "")
         pending_text = (tr("This image differs from the one saved with the pipeline") if held_input else
-                        tr("The saved input is not loaded yet. Choose how Studio should continue."))
+                        tr("The saved input file %s is not loaded yet. Choose how Studio should continue.") % saved_name)
         input_confirm_label.setText(pending_text)
         input_confirm_bar.setVisible(bool(pending_input))
+        input_confirm_buttons["read"].setEnabled(bool(pending_input and not (pending_input or {}).get("read_failed")))
         input_confirm_buttons["adopt"].setVisible(bool(held_input))
         if pending_input:
             it = QtWidgets.QListWidgetItem(pending_text)
@@ -10851,10 +11112,38 @@ def build_window(model=None, start_mode="pipeline"):
             hint.setData(QtCore.Qt.UserRole, -1)
             problems_list.addItem(hint)
 
+    def clear_problems():
+        """Forget the visible structured failure rows; keep Ask's separate last-failure note."""
+        state["structured_errors"] = []
+        refresh_problems(model.cached_step_states())
+
+    clear_problems_button.clicked.connect(lambda _=False: clear_problems())
+    win._clear_problems = clear_problems
+
     def _run_problem_action(kind, action, info):
         idx = info.get("place", {}).get("stage")
         if kind == "reselect_input":
-            load_image()
+            evidence = next((e for e in info.get("evidence", []) if e.get("kind") == "file"), {})
+            file_kind = evidence.get("file_kind", "image")
+            if file_kind == "pipeline":
+                open_pipe()
+            elif file_kind == "python":
+                _pm = getattr(win, "_pymode", None)
+                if _pm is not None:
+                    _pm.open_program()
+            else:
+                load_image()
+        elif kind == "reselect_output":
+            file_kind = action.get("file_kind") or next(
+                (e.get("file_kind") for e in info.get("evidence", []) if e.get("kind") == "file"), "result")
+            if file_kind == "pipeline":
+                save_pipe()
+            elif file_kind == "python":
+                _pm = getattr(win, "_pymode", None)
+                if _pm is not None:
+                    _pm.save_as()
+            else:
+                save_result()
         elif kind == "show_inputs_side_by_side":
             if isinstance(idx, int) and 0 <= idx < len(model.stages):
                 stage_list.setCurrentRow(idx)
@@ -10897,7 +11186,7 @@ def build_window(model=None, start_mode="pipeline"):
         for fields in list(batch_dialog_fields):
             execute = fields.get("execute")
             try:
-                execute.setEnabled(bool(enabled and fields.get("ready", False)))
+                execute.setEnabled(bool(enabled and model.stages and fields.get("ready", False)))
             except RuntimeError:
                 batch_dialog_fields.remove(fields)
 
@@ -10959,6 +11248,7 @@ def build_window(model=None, start_mode="pipeline"):
             run_ctl.quiescing_generations.discard(gen)
             return
         model._apply_worker_result(snap, i, value, ms)
+        _clear_stage_errors(i)
         run_completed[gen] = i + 1
         run_progress.setValue(i + 1)
 
@@ -11151,8 +11441,14 @@ def build_window(model=None, start_mode="pipeline"):
         update_actions()
         return gen
 
-    def _announce_busy():
-        message = tr("A program is running: stop it first (Ctrl+F2)")
+    def _announce_busy(kind=None):
+        if kind == "pipeline":
+            message = tr("A pipeline run is in progress: wait for it or press Request stop")
+        else:
+            _pm = getattr(win, "_pymode", None)
+            message = tr("A program is running: stop it first (Ctrl+F2)" if kind == "program"
+                         or (_pm is not None and _pm.active)
+                         else "A pipeline run is in progress: wait for it or press Request stop")
         run_status.setText(message)
         run_ctl.status_history.append(message)
         flash(message)
@@ -11185,7 +11481,7 @@ def build_window(model=None, start_mode="pipeline"):
         finally:
             run_ctl.waiting_for_apply = False
 
-    def _run_gate(action=None, *, announce=True, wait_apply=False):
+    def _run_gate(action=None, *, announce=True, wait_apply=False, busy_kind=None):
         """Allow exactly one pipeline evaluation at a time.
 
         実行入口はここを通る / Every Studio execution entry uses this gate.  A
@@ -11198,11 +11494,17 @@ def build_window(model=None, start_mode="pipeline"):
                 pass
             else:
                 if announce:
-                    _announce_busy()
+                    # The single worker gate owns the active execution.  Even
+                    # when the attempted entry is a Program action, the
+                    # refusal is about the already-running pipeline worker.
+                    _announce_busy("pipeline")
                 return False
         if run_ctl.sync_evaluation or run_ctl.waiting_for_apply:
             if announce:
-                _announce_busy()
+                message = tr("A program is running: stop it first (Ctrl+F2)")
+                run_status.setText(message)
+                run_ctl.status_history.append(message)
+                flash(message)
             return False
         return True if action is None else action()
 
@@ -11378,7 +11680,11 @@ def build_window(model=None, start_mode="pipeline"):
         実行中は二重投入を拒否する / Reject a second batch while any Studio
         worker is active, including callers that bypass the dialog.
         """
-        if not _run_gate():
+        if not model.stages:
+            _say_pipeline_is_empty(getattr(win, "_batch_summary_label", None))
+            return None
+        _pm = getattr(win, "_pymode", None)
+        if not _run_gate(busy_kind="program" if _pm is not None and _pm.active else "pipeline"):
             return None
         import threading
         run_ctl.generation += 1
@@ -11401,6 +11707,13 @@ def build_window(model=None, start_mode="pipeline"):
         run_ctl.threads[gen] = (thread, worker)
         win._batch_plan = plan
         win._batch_generation = gen
+        batch_label = getattr(win, "_batch_summary_label", None)
+        if batch_label is not None:
+            source_summary = "Batch: %d image(s), output folder %s, same-name policy: %s"
+            values = (len(plan.files), plan.out_dir.name + "/", studio_batch._POLICY_LABELS[plan.policy])
+            language = _UI_LANG.get("code", win._lang)
+            text = STRINGS_I18N.get(source_summary, {}).get(language, source_summary)
+            batch_label.setText(text % values)
         _set_batch_execute_enabled(False)
         run_status.setText(tr("Batch 0/%d") % len(plan.files))
         run_progress.setRange(0, len(plan.files)); run_progress.setValue(0); run_progress.show()
@@ -11515,20 +11828,20 @@ def build_window(model=None, start_mode="pipeline"):
         if drawable:
             if val.ndim == 2:
                 resolved = _range_for(val)
-                shown = apply_display(val, display.currentText(), base=model.image,
+                shown = apply_display(val, display.currentData(), base=model.image,
                                       draw=state["draw"], vmin=resolved.lo, vmax=resolved.hi)
                 display_info = studio_display.range_info(val, resolved)
                 if (isinstance(shown, np.ndarray) and shown.dtype == np.uint8
                         and shown.shape == val.shape + (3,)
-                        and display.currentText() != "region overlay"):
+                        and display.currentData() != "region overlay"):
                     studio_display.mark_nonfinite(shown, val)
                 warning = ("このモードは表示レンジを使いません"
-                           if display.currentText() == "region overlay" else display_info.warning)
+                           if display.currentData() == "region overlay" else display_info.warning)
                 range_warning.setText(warning)
                 range_warning.setVisible(bool(warning))
                 state["display_range"] = resolved
             else:
-                shown = apply_display(val, display.currentText(), base=model.image,
+                shown = apply_display(val, display.currentData(), base=model.image,
                                       draw=state["draw"])
                 range_warning.hide(); state["display_range"] = None
             qi = _to_qimage(shown, QtGui)
@@ -11572,14 +11885,14 @@ def build_window(model=None, start_mode="pipeline"):
         img = None
         if drawable:
             if val.ndim == 2 and isinstance(rng, studio_display.DisplayRange):
-                img = apply_display(val, display.currentText(), base=(model.image if base is None else base),
+                img = apply_display(val, display.currentData(), base=(model.image if base is None else base),
                                     draw=state["draw"], vmin=rng.lo, vmax=rng.hi)
                 if (isinstance(img, np.ndarray) and img.dtype == np.uint8
                         and img.shape == val.shape + (3,)
-                        and display.currentText() != "region overlay"):
+                        and display.currentData() != "region overlay"):
                     studio_display.mark_nonfinite(img, val)
             else:
-                img = apply_display(val, display.currentText(), base=(model.image if base is None else base),
+                img = apply_display(val, display.currentData(), base=(model.image if base is None else base),
                                     draw=state["draw"], vmin=(rng[0] if rng else None),
                                     vmax=(rng[1] if rng else None))
         else:
@@ -12006,7 +12319,7 @@ def build_window(model=None, start_mode="pipeline"):
             return
         model.input_path = state.get("image_path")
         try:
-            model.pin(display={"mode": display.currentText()})
+            model.pin(display={"mode": display.currentData()})
         except Exception as e:
             report_error("Could not pin", e)
             return
@@ -12039,8 +12352,8 @@ def build_window(model=None, start_mode="pipeline"):
         push_undo(tr("restore %s") % lab)                 # ONE undo entry
         _restore_stages(pin.stage_copies())
         m_ = pin.display.get("mode")
-        if isinstance(m_, str) and display.findText(m_) >= 0 and display.currentText() != m_:
-            display.setCurrentText(m_)
+        if isinstance(m_, str) and display.findData(m_) >= 0 and display.currentData() != m_:
+            display.setCurrentIndex(display.findData(m_))
         flash(tr("%s restored") % lab)
 
     def adopt_b():
@@ -12158,18 +12471,23 @@ def build_window(model=None, start_mode="pipeline"):
         has_sel = 0 <= i < n
         has_res = isinstance(state.get("result"), np.ndarray)
         idle = not run_ctl.running
+        _pm = getattr(win, "_pymode", None)
+        # Empty pipelines still have a useful response: Step/Run explain how to
+        # start instead of becoming disabled, including in Python mode.
+        execution_ready = True
         _set_batch_execute_enabled(idle)
         _enable(has_sel, act_remove, b_rm, act_bypass)
         _enable(has_sel and i > 0, act_up, b_up)
         _enable(has_sel and i < n - 1, act_down, b_dn)
         _enable(has_res, act_save_res, b_save, act_3d, b_3d)
         _enable(n > 0, act_export, b_export, act_save_pipe, b_savep, act_clear)
-        _enable(n > 0 and idle, act_step, b_step, act_reset, b_reset)
-        _enable(n > 0 and idle, act_runall, b_runall)
+        _enable(execution_ready and idle, act_step, b_step, act_dbg_step)
+        _enable(n > 0 and idle, act_reset, b_reset)
+        _enable(idle, act_dbg_reset)
+        _enable(execution_ready and idle, act_runall, b_runall, act_dbg_run)
         # Debugger shortcuts remain useful in Python mode and on an empty
         # pipeline; the pipeline toolbar/menu still requires a selected stage.
         # デバッガーの操作は Python モード・段 0 個でも有効にし、帯の操作は従来どおり段を要求する。
-        _enable(idle, act_dbg_run, act_dbg_step, act_dbg_reset)
         _enable(idle and state.get("run_once_available", False), b_run_once)
         _enable(idle, run_current, b_percep, c_run, c_cont, c_step, act_run_sel, act_batch)
 
@@ -12400,10 +12718,81 @@ def build_window(model=None, start_mode="pipeline"):
     win._sync_undo_actions = _sync_undo_actions
     win._push_undo = push_undo
 
+    def _update_next_stage_hint(*_args):
+        """Show the knob values that the next pipeline insertion will use."""
+        if getattr(getattr(win, "_pymode", None), "active", False):
+            op_hint.hide()
+            return
+        op_hint.setText(tr("Next stage values: a=%s, b=%s") %
+                        (repr(float(op_a_spin.value())), repr(float(op_b_spin.value()))))
+        op_hint.show()
+
+    op_a_spin.valueChanged.connect(_update_next_stage_hint)
+    op_b_spin.valueChanged.connect(_update_next_stage_hint)
+
+    def _python_insert_after(body, cursor_line):
+        """Choose a safe Python insertion line from the cursor and top-level I/O.
+
+        起動直後のカーソルがコメントの先頭にあっても、最後の ``img`` 入力の
+        後ろへ置く。既存の構文が壊れている時はカーソル位置を使い、候補全体を
+        ``compile`` で検査する門を別に通す。
+        """
+        lines = body.splitlines()
+        try:
+            tree = ast.parse(body or "\n")
+        except SyntaxError:
+            return max(0, min(int(cursor_line), len(lines)))
+        last_input = 0
+        for node in tree.body:                 # only top-level assignments count / 最上位の代入だけを数える
+            targets = []
+            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if any(isinstance(t, ast.Name) and t.id == "img" for t in targets):
+                last_input = max(last_input, int(getattr(node, "end_lineno", node.lineno)))
+        cursor_line = max(0, min(int(cursor_line), len(lines)))
+        # QPlainTextEdit reports the current block, while insertion is between
+        # blocks.  Put a block-body statement after the current line, not before
+        # a ``for``/``if`` header; the top-level input rule remains the stronger
+        # placement rule when the cursor is above the last ``img`` assignment.
+        # QPlainTextEdit は現在のブロック番号を返すので、for/if の見出しの前ではなく本体の後ろへ入れる。
+        return last_input if cursor_line < last_input else min(cursor_line + 1, len(lines))
+
+    def _python_insert_line(py_line, cursor_line):
+        """Insert and compile one Python statement; return its 1-based line or None."""
+        body = code_edit.toPlainText()
+        lines = body.splitlines()
+        if not lines:
+            candidate_lines = [py_line]
+            after_line = 0
+        else:
+            after_line = _python_insert_after(body, cursor_line)
+            row = lines[max(0, min(int(cursor_line), len(lines) - 1))]
+            if not row.strip():
+                for previous in reversed(lines[:int(cursor_line)]):
+                    if previous.strip():
+                        row = previous
+                        break
+            indent = row[:len(row) - len(row.lstrip())]
+            if row.strip().endswith(":"):
+                indent += "    "
+            py_line = indent + py_line
+            candidate_lines = lines[:after_line] + [py_line] + lines[after_line:]
+        candidate = "\n".join(candidate_lines)
+        if body.endswith("\n"):
+            candidate += "\n"
+        try:
+            compile(candidate, "<Studio Program>", "exec")
+        except SyntaxError as exc:
+            flash(tr("Python mode: the operator was not inserted because the Program would be invalid: %s")
+                  % exc.msg)
+            return None
+        line = _insert_program_line(py_line, after_line)
+        return line
+
     def add_op(item, raise_tab=True):
         """Insert the op of *item* after the insertion point. ``raise_tab=False`` (Enter in the search box)
         leaves the tabs as they are — see ``_show_pipeline_tab_once``. True when a stage (or, with unapplied
-        Program edits, a Program line) went in."""
+         Program edits, a Program line) went in."""
         name = item.data(QtCore.Qt.UserRole)
         if not name:
             return False
@@ -12418,6 +12807,22 @@ def build_window(model=None, start_mode="pipeline"):
             return False
         a_val, b_val = op_a_spin.value(), op_b_spin.value()
         line = "%s (%r, %r)" % (name, float(a_val), float(b_val))   # repr: full precision
+        _pm = getattr(win, "_pymode", None)
+        if _pm is not None and _pm.active:
+            # Python mode owns the Program text.  Insert an executable assignment instead
+            # of a HDevelop stage, so F5 applies the newly selected operation to ``img``.
+            py_args = [repr(float(a_val))]
+            if param_specs.spec_for(name)["b"].get("kind") != "unused" and not math.isclose(float(b_val), 0.5):
+                py_args.append(repr(float(b_val)))
+            py_line = "img = %s(img, %s)" % (name, ", ".join(py_args))
+            line_no = _python_insert_line(py_line, code_edit.textCursor().blockNumber())
+            if line_no is None:
+                return False
+            _pm.on_text_changed()
+            _pm.check_now()
+            _say = tr("Inserted `%s` on line %d. Press F5 to run it.") % (py_line.strip(), line_no)
+            op_param.setText(_say); op_param_fit.refresh(); flash(_say)
+            return True
         if state.get("code_dirty"):
             # The Program window holds unapplied hand edits: the pipeline and the text
             # are already out of step, so insert the LINE only (at the cursor, HDevelop
@@ -12453,23 +12858,26 @@ def build_window(model=None, start_mode="pipeline"):
         status.clearMessage()
         show_result()
         _place_program_cursor(_stage_line(newpos))
-        if raise_tab:
-            _show_pipeline_tab_once()
+        _show_pipeline_tab_once(raise_tab=raise_tab)
+        _update_next_stage_hint()
+        _say = tr("Stage added. Adjust its values in the %s panel.") % dock_pipe.windowTitle()
+        flash(_say)
         return True
 
-    def _show_pipeline_tab_once():
+    def _show_pipeline_tab_once(raise_tab=True):
         """気づける入口(2026-11-13、初回起動の点検): この窓で最初の op を入れた時に 1 度だけ、段ごとの途中の絵・個数・
         時間・メモリとつまみのある「処理手順と調整」のタブを前へ(op の一覧と同じ所にタブで重なり、隠れている時だけ)。
 
-        ★2026-11-15(PR #316 の独立レビュー): 前へ出す時は、キーボードの焦点も段の一覧へ移す。従来は焦点が隠れた
+        ★2026-11-15(PR #316 の独立レビュー): 通常の + では前へ出す時にキーボードの焦点も段の一覧へ移す。従来は焦点が隠れた
         op の一覧の側(検索欄・一覧・+ ボタン)に残り、続けて打った字や Enter が見えない所で op を足していた。
-        検索欄の Enter で入れた時はタブを切り替えない(``add_op(..., raise_tab=False)``)—— 検索欄は見えたまま、
-        続けて打つ字はそこに入る。"""
+        検索欄の Enter でも隠れた dock は表示するが、タブを切り替えず(``add_op(..., raise_tab=False)``)、
+        検索欄の焦点と選択状態を保つ。"""
         if state.get("pipeline_tab_shown") or len(model.stages) != 1:
             return
         state["pipeline_tab_shown"] = True
         try:
-            if dock_pipe in win.tabifiedDockWidgets(dock_ops) and dock_pipe.visibleRegion().isEmpty():
+            dock_pipe.show()
+            if raise_tab:
                 dock_pipe.raise_()
                 _fw = win.focusWidget()
                 if _fw is not None and (_fw is dock_ops or dock_ops.isAncestorOf(_fw)):
@@ -12562,7 +12970,7 @@ def build_window(model=None, start_mode="pipeline"):
             title += " — FALLBACK"
         pm = None
         if isinstance(out, np.ndarray) and out.ndim in (2, 3):
-            qi = _to_qimage(apply_display(out, display.currentText()), QtGui)
+            qi = _to_qimage(apply_display(out, display.currentData()), QtGui)
             pm = QtGui.QPixmap.fromImage(qi) if qi is not None else None
         if pm is not None:
             cur = win._current_gfx
@@ -12580,7 +12988,8 @@ def build_window(model=None, start_mode="pipeline"):
                 # repeated Run-once tuning doesn't spawn a new window every time
                 v = _current_view()
                 v.set_pixmap(pm); v.fit(); v.set_data(out)
-                flash(tr("ran %s once → Graphics %d (pipeline unchanged)") % (name, _current_handle()))
+                flash(tr("ran %s once → %s (pipeline unchanged)") %
+                      (name, tr("Graphics %d") % _current_handle()))
         else:                                   # scalar feature / contour: no raster preview
             d = inspect_result(out)
             flash(tr("ran %s once → %s (pipeline unchanged)") % (name, d.get("value", d.get("kind", "result"))))
@@ -12591,6 +13000,7 @@ def build_window(model=None, start_mode="pipeline"):
     win._op_buttons = {"insert": b_insert, "run_once": b_run_once, "help": b_help}
     win._op_list = op_list            # exposed for tests (verify the general tier is read-only)
     win._op_param = op_param          # the line above the + button (signature / why an op was not added)
+    win._op_hint = op_hint             # next-stage values / first insertion guidance
 
     class _OpTipFilter(QtCore.QObject):
         """Hovering an op row shows that op's own one-sentence description (first sentence of its help page in the
@@ -12635,7 +13045,7 @@ def build_window(model=None, start_mode="pipeline"):
             pass                                             # the failing stage is recorded and shown in the rows
         refresh_stage_list(select=i, sync_code=False)         # the step has run: rows now read its cache
         _select_var_row(i + 1)                               # sync: highlight this step's output var
-        flash("step %d/%d — %s (showing this stage's result)"
+        flash(tr("step %d/%d — %s (showing this stage's result)")
               % (i + 1, len(model.stages), model.stages[i][0]))
     win._step_to = step_to
 
@@ -12710,7 +13120,8 @@ def build_window(model=None, start_mode="pipeline"):
         on = model.toggle_bypass(i)
         mark_dirty()
         refresh_stage_list(select=i); show_result()
-        flash("stage %d (%s) %s" % (i + 1, model.stages[i][0], "bypassed" if on else "switched on again"))
+        flash(tr("stage %d (%s) %s")
+              % (i + 1, model.stages[i][0], tr("bypassed") if on else tr("switched on again")))
     win._toggle_bypass = toggle_bypass_ui
 
     def duplicate_stage_ui():
@@ -12763,6 +13174,8 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             report_error("Could not open image", e, open_path=path); return False
         model.set_image(arr)
+        _clear_input_file_errors()
+        _remember_dialog_path("image", path)
         state["image_path"] = os.path.abspath(path)
         state["input_sample"] = None
         model.input_path = state["image_path"]        # snapshots (A / B) compare the input by file
@@ -12779,6 +13192,7 @@ def build_window(model=None, start_mode="pipeline"):
         else:
             flash(tr("loaded %s") % os.path.basename(path))
         show_result()
+        refresh_problems(model.cached_step_states())
         return True
 
     _load_image_path = studio_panels.brand_wrap(       # the corner says what is being opened (2026-11-13)
@@ -12787,7 +13201,8 @@ def build_window(model=None, start_mode="pipeline"):
 
     def load_image():
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            win, "Open image", _proj_path("image"), "Images (%s)" % " ".join("*" + e for e in IMAGE_FILE_EXTS))
+            win, tr("Open image"), _proj_path("image"),
+            tr("Images (%s)") % " ".join("*" + e for e in IMAGE_FILE_EXTS))
         if path:
             return _load_image_path(path)
         return False
@@ -12809,7 +13224,7 @@ def build_window(model=None, start_mode="pipeline"):
             import sample_images
             model.set_image(sample_images.load(name))
         except Exception as e:
-            report_error("Could not load sample image", "%s\n\n%s" % (name, e)); return
+            report_error("Could not load sample image", e); return
         state["image_path"] = None; state["input_notes"] = []
         state["input_sample"] = name
         model.input_path = None
@@ -12857,7 +13272,7 @@ def build_window(model=None, start_mode="pipeline"):
             win._docks["program"].show(); win._docks["program"].raise_()
         except Exception:
             pass
-        flash("loaded dev_* visualization demo")
+        flash(tr("loaded dev_* visualization demo"))
     win._load_visual_demo = load_visual_demo
 
     def _result_array():
@@ -12867,15 +13282,17 @@ def build_window(model=None, start_mode="pipeline"):
         return raw if isinstance(raw, np.ndarray) else None
 
     def _save_array(arr, title, default, what):
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, title, _proj_path("result", default),
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, tr(title), _proj_path("result", default),
                                                         "PNG (*.png);;All files (*)")
         if not path:
             return
+        _remember_dialog_path("result", path)
         try:
             atomic_write(path, lambda temporary: imgio.save(temporary, arr),
                          suffix=os.path.splitext(path)[1] or ".tmp")
         except Exception as e:
-            report_error("Could not save %s" % what, "%s\n\n%s" % (path, e)); return
+            title_key = "Could not save view as shown" if what == "view" else "Could not save result"
+            report_error(tr(title_key), e, save_path=path, file_kind="result"); return
         # Ctrl+S saves a PNG of the RESULT; the dirty '*' tracks the PIPELINE. If the
         # pipeline has unsaved edits, say which key saves it so the star isn't a mystery.
         if state.get("dirty") and model.stages:
@@ -12901,12 +13318,13 @@ def build_window(model=None, start_mode="pipeline"):
         path, _ = QtWidgets.QFileDialog.getSaveFileName(win, tr("Save to"), _proj_path("result", "result"), "All files (*)")
         if not path:
             return
+        _remember_dialog_path("result", path)
         try:
             rng = state.get("display_range") or _range_for(arr)
             written = studio_display.save_outputs(
                 arr, rng, os.path.splitext(path)[0], "both", display_rgb=state.get("result"))
         except Exception as e:
-            report_error(tr("Could not save"), e); return
+            report_error(tr("Could not save result"), e, save_path=path, file_kind="result"); return
         flash(tr("Saved: %s") % ", ".join(os.path.basename(str(p)) for p in written))
 
     def save_raw_numeric():
@@ -12917,21 +13335,29 @@ def build_window(model=None, start_mode="pipeline"):
                                                         "NumPy (*.npy)")
         if not path:
             return
+        _remember_dialog_path("result", path)
         try:
             rng = state.get("display_range") or _range_for(arr)
             written = studio_display.save_outputs(arr, rng, os.path.splitext(path)[0], "raw")
         except Exception as e:
-            report_error(tr("Could not save"), e); return
+            report_error(tr("Could not save result"), e, save_path=path, file_kind="result"); return
         flash(tr("Saved: %s") % os.path.basename(str(written[0])))
 
     save_menu = QtWidgets.QMenu(b_save)
-    save_raw_action = save_menu.addAction("○ Raw values")
-    save_display_action = save_menu.addAction("○ Displayed image")
-    save_both_action = save_menu.addAction("○ Both")
+    save_raw_action = save_menu.addAction(tr("Save raw values (.npy)…"))
+    save_display_action = save_menu.addAction(tr("Save displayed image (.png)…"))
+    save_both_action = save_menu.addAction(tr("Save both…"))
+    save_raw_action.setToolTip(tr("Save the raw values as a NumPy .npy file"))
+    save_raw_action.setStatusTip(save_raw_action.toolTip())
+    save_display_action.setToolTip(tr("Save the displayed image as a PNG file"))
+    save_display_action.setStatusTip(save_display_action.toolTip())
+    save_both_action.setToolTip(tr("Save raw values and the displayed image as .npy and .png files"))
+    save_both_action.setStatusTip(save_both_action.toolTip())
     save_raw_action.triggered.connect(save_raw_numeric)
     save_display_action.triggered.connect(save_view)
     save_both_action.triggered.connect(save_both)
     b_save.setMenu(save_menu); b_save.setPopupMode(QtWidgets.QToolButton.MenuButtonPopup)
+    win._save_button = b_save
     win._save_output_actions = {"raw": save_raw_action, "display": save_display_action,
                                 "both": save_both_action}
 
@@ -12945,17 +13371,18 @@ def build_window(model=None, start_mode="pipeline"):
         pm = gv._item.pixmap()
         if pm.isNull():
             flash("nothing to save in this window"); return
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, "Save graphics window", "graphics.png",
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, tr("Save graphics window"), "graphics.png",
                                                         "PNG (*.png);;All files (*)")
         if not path:
             return
+        _remember_dialog_path("result", path)
         try:
             def write(temporary):
                 if not pm.save(temporary):
                     raise OSError("image encoder refused the temporary output")
             atomic_write(path, write, suffix=os.path.splitext(path)[1] or ".tmp")
         except Exception as exc:
-            report_error("Could not save graphics window", exc); return
+            report_error("Could not save graphics window", exc, save_path=path, file_kind="result"); return
         flash(tr("saved %s") % os.path.basename(path))
     win._save_secondary_view = _save_secondary_view
 
@@ -12966,7 +13393,7 @@ def build_window(model=None, start_mode="pipeline"):
         qi = _to_qimage(arr, QtGui)
         if qi is not None:
             QtWidgets.QApplication.clipboard().setImage(qi)
-            flash("copied result image (pipeline output) to clipboard")
+            flash(tr("copied result image (pipeline output) to clipboard"))
 
     def export():
         dlg = QtWidgets.QDialog(win); dlg.setWindowTitle("Export"); v = QtWidgets.QVBoxLayout(dlg)
@@ -12986,21 +13413,22 @@ def build_window(model=None, start_mode="pipeline"):
 
         def _copy_export():
             QtWidgets.QApplication.clipboard().setText(text)
-            flash("copied export to the clipboard")
+            flash(tr("copied export to the clipboard"))
 
         def _save_py():
-            path, _ = QtWidgets.QFileDialog.getSaveFileName(dlg, "Save pipeline as Python",
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(dlg, tr("Save pipeline as Python"),
                                                             "pipeline.py", "Python (*.py)")
             if not path:
                 return
+            _remember_dialog_path("python", path)
             try:
                 def write(temporary):
                     with open(temporary, "w", encoding="utf-8", newline="") as handle:
                         handle.write(_script())
                 atomic_write(path, write, suffix=".py")
             except Exception as e:
-                report_error("Could not save Python", "%s\n\n%s" % (path, e)); return
-            flash("saved " + os.path.basename(path))
+                report_error("Could not save Python", e, save_path=path, file_kind="python"); return
+            flash(tr("saved %s") % os.path.basename(path))
         b_copy.clicked.connect(_copy_export); b_savepy.clicked.connect(_save_py)
         dlg.setModal(False); win._export_dlg = dlg    # non-modal: keep working while it is open
         dlg.resize(560, 400); dlg.show()
@@ -13013,8 +13441,8 @@ def build_window(model=None, start_mode="pipeline"):
         atol = QtWidgets.QDoubleSpinBox(); atol.setDecimals(12); atol.setRange(0, 1e9); atol.setValue(1e-8)
         rtol = QtWidgets.QDoubleSpinBox(); rtol.setDecimals(12); rtol.setRange(0, 1e9); rtol.setValue(1e-5)
         nan = QtWidgets.QComboBox(); nan.addItems(["same_positions", "ignore", "strict"])
-        form.addRow("Absolute tolerance", atol); form.addRow("Relative tolerance", rtol)
-        form.addRow("NaN policy", nan); lay.addLayout(form)
+        form.addRow(tr("Absolute tolerance"), atol); form.addRow(tr("Relative tolerance"), rtol)
+        form.addRow(tr("NaN policy"), nan); lay.addLayout(form)
         result = QtWidgets.QLabel(tr("Ready to compare every stage.")); result.setWordWrap(True)
         lay.addWidget(result)
         row = QtWidgets.QHBoxLayout()
@@ -13117,12 +13545,20 @@ def build_window(model=None, start_mode="pipeline"):
         win._batch_summary_label = summary
         win._batch_failures_button = failures
         current_files = []
+        refresh_timer = QtCore.QTimer(dlg)
+        refresh_timer.setSingleShot(True)
+        refresh_timer.setInterval(300)
 
         def pattern_values():
             return tuple(item for item in re.split(r"[;,\s]+", patterns.text().strip()) if item)
 
         def refresh_files(set_default=False):
             nonlocal current_files
+            if not folder.text().strip():
+                current_files = []; fields["ready"] = False
+                count.setText(tr("Please choose an input folder first"))
+                execute.setEnabled(False)
+                return current_files
             try:
                 current_files = studio_batch.list_inputs(
                     folder.text(), pattern_values(), recursive.isChecked())
@@ -13133,7 +13569,7 @@ def build_window(model=None, start_mode="pipeline"):
             else:
                 fields["ready"] = True
                 count.setText(tr("%d image(s) to process") % len(current_files))
-                execute.setEnabled(not run_ctl.running)
+                execute.setEnabled(not run_ctl.running and bool(model.stages))
                 if set_default or not output.text().strip():
                     output.setText(str(os.path.join(folder.text(), "results")))
             return current_files
@@ -13156,6 +13592,9 @@ def build_window(model=None, start_mode="pipeline"):
                 output.setText(selected)
 
         def run_preview(which):
+            if not model.stages:
+                _say_pipeline_is_empty(summary)
+                return
             if not _run_gate():
                 return
             try:
@@ -13174,6 +13613,9 @@ def build_window(model=None, start_mode="pipeline"):
                 run_preview(selected)
 
         def execute_batch():
+            if not model.stages:
+                _say_pipeline_is_empty(summary)
+                return
             if not _run_gate():
                 return
             try:
@@ -13188,7 +13630,11 @@ def build_window(model=None, start_mode="pipeline"):
                     % (n_img, tr("summary.csv") if has_summary else tr("no summary.csv")),
                     tr("Overwrite and run")):
                 return
-            summary.setText(plan.summary()); execute.setEnabled(False)
+            source_summary = "Batch: %d image(s), output folder %s, same-name policy: %s"
+            values = (len(plan.files), plan.out_dir.name + "/", studio_batch._POLICY_LABELS[plan.policy])
+            language = _UI_LANG.get("code", win._lang)
+            summary.setText(STRINGS_I18N.get(source_summary, {}).get(language, source_summary) % values)
+            execute.setEnabled(False)
             start_batch_async(plan)
 
         def show_failures():
@@ -13200,6 +13646,12 @@ def build_window(model=None, start_mode="pipeline"):
 
         choose_folder.clicked.connect(select_folder); choose_output.clicked.connect(select_output)
         folder.editingFinished.connect(refresh_files); patterns.editingFinished.connect(refresh_files)
+        # Typing a path is already an explicit choice; do not require Enter or
+        # focus loss.  Debounce directory enumeration so a large tree is not
+        # scanned once per keystroke.
+        refresh_timer.timeout.connect(refresh_files)
+        folder.textChanged.connect(lambda _text: refresh_timer.start())
+        patterns.textChanged.connect(lambda _text: refresh_timer.start())
         recursive.toggled.connect(refresh_files)
         preview_buttons["first"].clicked.connect(lambda: run_preview("first"))
         preview_buttons["middle"].clicked.connect(lambda: run_preview("middle"))
@@ -13207,6 +13659,7 @@ def build_window(model=None, start_mode="pipeline"):
         preview_buttons["select"].clicked.connect(select_preview)
         execute.clicked.connect(execute_batch); failures.clicked.connect(show_failures)
         win._batch_plan_from_dialog = build_plan
+        refresh_files()
         dlg.setModal(False); dlg.resize(620, 400); dlg.show(); win._batch_dlg = dlg
 
     win._show_batch_dialog = show_batch_dialog
@@ -13252,7 +13705,7 @@ def build_window(model=None, start_mode="pipeline"):
                                "folder was given and shapes match; otherwise this is a ran/failed + "
                                "timing check.")
         note.setWordWrap(True); note.setProperty("muted", True); v.addWidget(note)
-        okb = QtWidgets.QPushButton("Close"); okb.setProperty("accent", True); okb.clicked.connect(dlg.accept)
+        okb = QtWidgets.QPushButton(tr("Close")); okb.setProperty("accent", True); okb.clicked.connect(dlg.accept)
         v.addWidget(okb, 0, QtCore.Qt.AlignRight)
         dlg.resize(600, 480)
         win._holdout_dialog = dlg
@@ -13265,8 +13718,8 @@ def build_window(model=None, start_mode="pipeline"):
         if not _run_gate():
             return
         if not model.stages:
-            flash("build a pipeline first, then validate it on a holdout set"); return
-        folder = QtWidgets.QFileDialog.getExistingDirectory(win, "Holdout image folder")
+            flash(tr("build a pipeline first, then validate it on a holdout set")); return
+        folder = QtWidgets.QFileDialog.getExistingDirectory(win, tr("Holdout image folder"))
         if not folder:
             return
         try:
@@ -13275,16 +13728,16 @@ def build_window(model=None, start_mode="pipeline"):
             report_error("Holdout folder", e); return
         paths = [os.path.join(folder, f) for f in names]
         if not paths:
-            flash("no images (%s) in that folder" % "/".join(e[1:] for e in _IMG_EXTS)); return
+            flash(tr("no images (%s) in that folder") % "/".join(e[1:] for e in _IMG_EXTS)); return
         gt_dir = QtWidgets.QFileDialog.getExistingDirectory(
-            win, "Ground-truth folder (optional — Cancel to skip)")
+            win, tr("Ground-truth folder (optional — Cancel to skip)"))
         gt_paths = None
         if gt_dir:
             gt_paths = [os.path.join(gt_dir, n) if os.path.exists(os.path.join(gt_dir, n)) else None
                         for n in names]
         summary = run_holdout(model.stages, paths, gt_paths)
         win._last_holdout = summary
-        flash("holdout: %d ran, %d failed%s" % (
+        flash(tr("holdout: %d ran, %d failed%s") % (
             summary["n_ok"], summary["n_err"],
             ("" if summary["mean_metric"] is None
              else " · mean %s %.3f" % (summary["metric_kind"], summary["mean_metric"]))))
@@ -13303,14 +13756,16 @@ def build_window(model=None, start_mode="pipeline"):
             ic.setStyleSheet("padding:4px 12px 4px 4px;"); row.addWidget(ic, 0, QtCore.Qt.AlignTop)
         txt = QtWidgets.QLabel(
             "<b style='font-size:16px; color:%s'>Fullseye Studio</b><br>"
-            "<span style='color:%s'>image pipeline workbench · v%s</span><br><br>"
-            "Interactively build, tune, step through and export fullseye image-operator "
-            "pipelines — then evolve and codegen HALCON-parity operators.<br><br>"
-            "<span style='color:%s'>Part of the FullSense ecosystem.</span>"
-            % (AMBER, MUTED, api.version(), MUTED))
+             "<span style='color:%s'>%s</span><br><br>"
+            "<span style='color:%s'>%s</span><br><br>"
+            "<span style='color:%s'>%s</span>"
+             % (AMBER, TEXT, tr("image pipeline workbench · v%s") % api.version(), MUTED,
+               tr("Interactively build, tune, step through and export fullseye image-operator pipelines — "
+                  "then evolve and codegen HALCON-parity operators."),
+               MUTED, tr("Part of the FullSense ecosystem.")))
         txt.setTextFormat(QtCore.Qt.RichText); txt.setWordWrap(True); row.addWidget(txt, 1)
         v.addLayout(row)
-        ok = QtWidgets.QPushButton("Close"); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
+        ok = QtWidgets.QPushButton(tr("Close")); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
         v.addWidget(ok, 0, QtCore.Qt.AlignRight)
         dlg.resize(480, 220); dlg.exec()
 
@@ -13330,7 +13785,7 @@ def build_window(model=None, start_mode="pipeline"):
         tbl.resizeColumnsToContents()
         tbl.horizontalHeader().setStretchLastSection(True)
         v.addWidget(tbl)
-        ok = QtWidgets.QPushButton("Close"); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
+        ok = QtWidgets.QPushButton(tr("Close")); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
         v.addWidget(ok, 0, QtCore.Qt.AlignRight)
         dlg.resize(460, 540); dlg.exec()
 
@@ -13338,7 +13793,7 @@ def build_window(model=None, start_mode="pipeline"):
         dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("Operator reference"))
         tag_dialog(dlg, "reference")
         v = QtWidgets.QVBoxLayout(dlg)
-        srch = QtWidgets.QLineEdit(); srch.setPlaceholderText("search operators…")
+        srch = QtWidgets.QLineEdit(); srch.setPlaceholderText(tr("search operators…"))
         srch.setClearButtonEnabled(True)
         lst = QtWidgets.QListWidget()
         detail = QtWidgets.QPlainTextEdit(); detail.setReadOnly(True); detail.setFixedHeight(96)
@@ -13374,9 +13829,9 @@ def build_window(model=None, start_mode="pipeline"):
                 detail.setPlainText(op_tooltip(it.data(QtCore.Qt.UserRole)))
         srch.textChanged.connect(refill); lst.currentRowChanged.connect(lambda _=None: show_detail())
         refill()
-        cnt = QtWidgets.QLabel("%d operators" % len(rows)); cnt.setProperty("muted", True)
+        cnt = QtWidgets.QLabel(tr("%d operators") % len(rows)); cnt.setProperty("muted", True)
         v.addWidget(srch); v.addWidget(lst, 1); v.addWidget(cnt); v.addWidget(detail)
-        ok = QtWidgets.QPushButton("Close"); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
+        ok = QtWidgets.QPushButton(tr("Close")); ok.setProperty("accent", True); ok.clicked.connect(dlg.accept)
         v.addWidget(ok, 0, QtCore.Qt.AlignRight)
         dlg.resize(560, 580); dlg.exec()
 
@@ -13448,7 +13903,7 @@ def build_window(model=None, start_mode="pipeline"):
         dlg.setModal(False)                        # lives beside Studio, not on top of it
         h = QtWidgets.QHBoxLayout(dlg)
         filt = QtWidgets.QLineEdit()
-        filt.setPlaceholderText("filter samples… (name or ops words)")
+        filt.setPlaceholderText(tr("filter samples… (name or ops words)"))
         lst = QtWidgets.QListWidget()
 
         def refill(_=None):
@@ -13471,9 +13926,9 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._code_hl = _python_highlighter_class(QtGui, QtCore)(code.document())
         thumb = QtWidgets.QLabel()                 # pre-rendered result (input -> output)
         thumb.setAlignment(QtCore.Qt.AlignCenter)
-        thumb.setToolTip("Pre-rendered result of this sample on a bundled sample image "
-                         "(left: input, right: output) — regenerate with "
-                         "tools/gen_sample_thumbs.py")
+        thumb.setToolTip(tr("Pre-rendered result of this sample on a bundled sample image "
+                            "(left: input, right: output) — regenerate with "
+                            "tools/gen_sample_thumbs.py"))
         thumb.setVisible(False)
 
         def preview(_=None):
@@ -13504,7 +13959,7 @@ def build_window(model=None, start_mode="pipeline"):
             cut = sc[1].rindex("import fullseye")   # the staged form's own header
             text = (sc[1][cut:] if staged else sc[1][:cut].rstrip() + chr(10))
             QtWidgets.QApplication.clipboard().setText(text)
-            flash("copied %s form of '%s' to the clipboard"
+            flash(tr("copied %s form of '%s' to the clipboard")
                   % ("staged" if staged else "one-shot", it.text()))
 
         def load_sample():
@@ -13531,19 +13986,19 @@ def build_window(model=None, start_mode="pipeline"):
             flash(tr("loaded sample '%s' — the gallery stays open") % it.text())
 
         left = QtWidgets.QVBoxLayout()
-        lbl = QtWidgets.QLabel("Sample pipelines"); lbl.setProperty("muted", True)
-        b_load = QtWidgets.QPushButton("Load into Studio"); b_load.setProperty("accent", True)
+        lbl = QtWidgets.QLabel(tr("Sample pipelines")); lbl.setProperty("muted", True)
+        b_load = QtWidgets.QPushButton(tr("Load into Studio")); b_load.setProperty("accent", True)
         b_load.clicked.connect(load_sample)
         left.addWidget(lbl); left.addWidget(filt); left.addWidget(lst, 1); left.addWidget(b_load)
         right = QtWidgets.QVBoxLayout()
-        clbl = QtWidgets.QLabel("Code (ops string + one-shot + staged)")
+        clbl = QtWidgets.QLabel(tr("Code (ops string + one-shot + staged)"))
         clbl.setProperty("muted", True)
         right.addWidget(thumb)                    # result preview sits above the code
         row = QtWidgets.QHBoxLayout()
-        b_copy1 = QtWidgets.QPushButton("Copy one-shot")
-        b_copy2 = QtWidgets.QPushButton("Copy staged")
-        b_copy1.setToolTip("Copy the single-call pipeline function to the clipboard")
-        b_copy2.setToolTip("Copy the stage-by-stage form (splice single stages, add if/for)")
+        b_copy1 = QtWidgets.QPushButton(tr("Copy one-shot"))
+        b_copy2 = QtWidgets.QPushButton(tr("Copy staged"))
+        b_copy1.setToolTip(tr("Copy the single-call pipeline function to the clipboard"))
+        b_copy2.setToolTip(tr("Copy the stage-by-stage form (splice single stages, add if/for)"))
         b_copy1.clicked.connect(lambda: copy_code(False))
         b_copy2.clicked.connect(lambda: copy_code(True))
         row.addWidget(b_copy1); row.addWidget(b_copy2); row.addStretch(1)
@@ -13552,6 +14007,7 @@ def build_window(model=None, start_mode="pipeline"):
         refill()
         persist_dialog_geometry(dlg, "samples")    # position remembered across sessions
         win._samples_dlg = dlg                     # reuse; hidden on close, shown on reopen
+        win._localize(dlg)
         dlg.show()
 
     def show_3d_ops():
@@ -13570,7 +14026,7 @@ def build_window(model=None, start_mode="pipeline"):
             report_error("3-D operators", e); return
         reg = O3.OPS3D
         names = sorted(reg.keys())
-        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle("3-D Operators — Fullseye 3D vision")
+        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("3-D Operators — Fullseye 3D vision"))
         tag_dialog(dlg, "reference"); dlg.setModal(False)
         h = QtWidgets.QHBoxLayout(dlg)
 
@@ -13578,9 +14034,9 @@ def build_window(model=None, start_mode="pipeline"):
             return " × ".join(v) if isinstance(v, (list, tuple)) else str(v)
 
         left = QtWidgets.QVBoxLayout()
-        lbl = QtWidgets.QLabel("3-D operators (%d) — point-cloud / mesh / volume" % len(names))
+        lbl = QtWidgets.QLabel(tr("3-D operators (%d) — point-cloud / mesh / volume") % len(names))
         lbl.setProperty("muted", True)
-        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText("filter by name / category / kind…")
+        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText(tr("filter by name / category / kind…"))
         filt.setClearButtonEnabled(True)
         lst = QtWidgets.QListWidget()
 
@@ -13627,14 +14083,15 @@ def build_window(model=None, start_mode="pipeline"):
                             src = f.read()
                         esc = src.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                         br.setHtml(_themed_html("<h2 style='color:#f5a524'>%s</h2>"
-                                   "<p style='color:#8b91a0'>実行できる検証済みサンプル · "
-                                   "<code>py -3.11 examples_3d/%s.py</code></p>"
-                                   "<pre style='background:#12141b;border:1px solid #2c313f;"
-                                   "padding:6px;color:#22d3bf'>%s</pre>" % (ex, ex, esc)))
-                    except Exception:
-                        pass
+                                    "<p style='color:#8b91a0'>%s · "
+                                    "<code>py -3.11 examples_3d/%s.py</code></p>"
+                                    "<pre style='background:#12141b;border:1px solid #2c313f;"
+                                    "padding:6px;color:#22d3bf'>%s</pre>"
+                                    % (tr("Verified runnable example"), ex, ex, esc)))
+                    except Exception as exc:
+                        report_error("3-D example source", exc, show_modal=False)
                 else:
-                    flash("example source not found: examples_3d/%s.py" % ex)
+                    flash(tr("example source not found: examples_3d/%s.py") % ex)
         br.anchorClicked.connect(_anchor)
         lst.currentRowChanged.connect(
             lambda _=None: show3d(lst.currentItem().data(QtCore.Qt.UserRole)) if lst.currentItem() else None)
@@ -13646,6 +14103,7 @@ def build_window(model=None, start_mode="pipeline"):
         dlg.resize(940, 620)
         win._ops3d_dlg = dlg
         win._ops3d = {"dialog": dlg, "list": lst, "browser": br, "show": show3d}
+        win._localize(dlg)
         dlg.show(); dlg.raise_(); dlg.activateWindow()
 
     def show_3d_examples():
@@ -13663,7 +14121,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             report_error("3-D examples", e); return
         repo_root = os.path.dirname(os.path.abspath(EX.__file__))
-        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle("3-D Examples — Fullseye 3D vision")
+        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("3-D Examples — Fullseye 3D vision"))
         tag_dialog(dlg, "reference"); dlg.setModal(False)
         h = QtWidgets.QHBoxLayout(dlg)
 
@@ -13675,9 +14133,9 @@ def build_window(model=None, start_mode="pipeline"):
                 e = EX.get(i); meta[i] = e
                 rows.append((i, task, "[%s] %s" % (task, e["name"])))
         left = QtWidgets.QVBoxLayout()
-        lbl = QtWidgets.QLabel("3-D examples (%d) — real Itokawa / skeleton-CT / synthetic" % len(EX.names()))
+        lbl = QtWidgets.QLabel(tr("3-D examples (%d) — real Itokawa / skeleton-CT / synthetic") % len(EX.names()))
         lbl.setProperty("muted", True)
-        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText("filter by name / task / data…")
+        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText(tr("filter by name / task / data…"))
         filt.setClearButtonEnabled(True)
         lst = QtWidgets.QListWidget()
         def refill_list(_=None):
@@ -13703,13 +14161,16 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._code_hl = _python_highlighter_class(QtGui, QtCore)(code.document())
         out = QtWidgets.QPlainTextEdit(); out.setReadOnly(True)
         out.setStyleSheet("font-family:Consolas,'Cascadia Mono',monospace;")
-        out.setPlaceholderText("press Run to execute this example and see its ground-truth output here")
-        figs_area, figs_show = _figures_tab(QtWidgets, QtCore, QtGui)
-        tabs.addTab(code, "Code"); tabs.addTab(out, "Output")
-        tabs.addTab(figs_area, "Figures")
-        status = QtWidgets.QLabel("ready"); status.setProperty("hint", True)
-        b_run = QtWidgets.QPushButton("Run"); b_run.setProperty("accent", True)
-        b_copy = QtWidgets.QPushButton("Copy code")
+        out.setPlaceholderText(tr("press Run to execute this example and see its ground-truth output here"))
+        figs_area, figs_show = _figures_tab(
+            QtWidgets, QtCore, QtGui, win._localize,
+            lambda _parent, title, text: report_error(title, text))
+        tabs.addTab(code, tr("Code")); tabs.addTab(out, tr("Output"))
+        tabs.addTab(figs_area, tr("Figures"))
+        status = QtWidgets.QLabel(tr("ready")); status.setProperty("hint", True)
+        figs_area._save_status = status
+        b_run = QtWidgets.QPushButton(tr("Run")); b_run.setProperty("accent", True)
+        b_copy = QtWidgets.QPushButton(tr("Copy code"))
         btnrow = QtWidgets.QHBoxLayout()
         btnrow.addWidget(status, 1); btnrow.addWidget(b_copy); btnrow.addWidget(b_run)
         right.addWidget(summ); right.addWidget(tabs, 1); right.addLayout(btnrow)
@@ -13719,8 +14180,8 @@ def build_window(model=None, start_mode="pipeline"):
             if it is None: return
             i = it.data(QtCore.Qt.UserRole); e = meta[i]
             _nl = chr(10)
-            summ.setText(e["name"] + "  ·  data: " + e["data"] + _nl + e["summary"]
-                         + _nl + "実行: py -3.11 examples_3d/" + i + ".py")
+            summ.setText(e["name"] + "  ·  " + tr("data: ") + e["data"] + _nl + e["summary"]
+                         + _nl + tr("Run: py -3.11 examples_3d/") + i + ".py")
             code.setPlainText(_example_code_or_error(EX, i))   # a read error is shown, not blanked
         lst.currentRowChanged.connect(lambda _=None: preview())
 
@@ -13730,13 +14191,13 @@ def build_window(model=None, start_mode="pipeline"):
             i = it.data(QtCore.Qt.UserRole)
             try:
                 QtWidgets.QApplication.clipboard().setText(EX.code(i))
-                flash("copied 3-D example '%s' to the clipboard" % i)
+                flash(tr("copied 3-D example '%s' to the clipboard") % i)
             except Exception as e:
                 report_error("copy", e)
         b_copy.clicked.connect(copy_code)
 
-        b_edit = QtWidgets.QPushButton("Open in editor")
-        b_edit.setToolTip("Load this example into the Python Editor as editable, runnable code")
+        b_edit = QtWidgets.QPushButton(tr("Open in editor"))
+        b_edit.setToolTip(tr("Load this example into the Python Editor as editable, runnable code"))
         btnrow.insertWidget(1, b_edit)
 
         def edit_code():
@@ -13749,9 +14210,9 @@ def build_window(model=None, start_mode="pipeline"):
                 report_error("editor", e)
         b_edit.clicked.connect(lambda _=False: edit_code())
 
-        b_mdiw = QtWidgets.QPushButton("Open in window")
-        b_mdiw.setToolTip("Open this example's code as its own MDI window — open several "
-                          "samples side by side and copy fragments between them")
+        b_mdiw = QtWidgets.QPushButton(tr("Open in window"))
+        b_mdiw.setToolTip(tr("Open this example's code as its own MDI window — open several "
+                             "samples side by side and copy fragments between them"))
         btnrow.insertWidget(1, b_mdiw)
 
         def win_code():
@@ -13774,7 +14235,7 @@ def build_window(model=None, start_mode="pipeline"):
             i = it.data(QtCore.Qt.UserRole)
             tabs.setCurrentWidget(out)
             out.setPlainText("$ py examples_3d/%s.py%s%s" % (i, chr(10), chr(10)))
-            status.setText("running…")
+            status.setText(tr("running…"))
             proc = QtCore.QProcess(dlg)
             proc.setProcessChannelMode(QtCore.QProcess.MergedChannels)
             proc.setWorkingDirectory(repo_root)
@@ -13796,16 +14257,16 @@ def build_window(model=None, start_mode="pipeline"):
                 on_out()
                 ok = (code_ == 0)
                 n_fig = figs_show(getattr(dlg, "_figdir", ""))
-                status.setText(("PASS ✓" if ok else "FAIL (exit %d)" % code_)
-                               + ("   図 %d 枚" % n_fig if n_fig else ""))
+                status.setText((tr("PASS ✓") if ok else tr("FAIL (exit %d)") % code_)
+                               + ("   " + tr("%d figure(s)") % n_fig if n_fig else ""))
                 if n_fig:
                     tabs.setCurrentWidget(figs_area)
                 dlg._proc = None
-                b_run.setEnabled(True); b_run.setText("Run")
+                b_run.setEnabled(True); b_run.setText(tr("Run"))
             proc.readyRead.connect(on_out)
             proc.finished.connect(on_done)
             dlg._proc = proc
-            b_run.setEnabled(False); b_run.setText("running…")
+            b_run.setEnabled(False); b_run.setText(tr("running…"))
             proc.start(sys.executable, [EX.path(i)])
         b_run.clicked.connect(run_example)
 
@@ -13829,7 +14290,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             report_error("2-D examples", e); return
         repo_root = os.path.dirname(os.path.abspath(EX.__file__))
-        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle("2-D Examples — Fullseye 2D geometric vision")
+        dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("2-D Examples — Fullseye 2D geometric vision"))
         tag_dialog(dlg, "reference"); dlg.setModal(False)
         h = QtWidgets.QHBoxLayout(dlg)
         meta = {}; rows = []
@@ -13838,9 +14299,9 @@ def build_window(model=None, start_mode="pipeline"):
                 e = EX.get(i); meta[i] = e
                 rows.append((i, task, "[%s] %s" % (task, e["name"])))
         left = QtWidgets.QVBoxLayout()
-        lbl = QtWidgets.QLabel("2-D examples (%d) — morph / shape / drawing / signal / spline" % len(EX.names()))
+        lbl = QtWidgets.QLabel(tr("2-D examples (%d) — morph / shape / drawing / signal / spline") % len(EX.names()))
         lbl.setProperty("muted", True)
-        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText("filter by name / task / data…")
+        filt = QtWidgets.QLineEdit(); filt.setPlaceholderText(tr("filter by name / task / data…"))
         filt.setClearButtonEnabled(True)
         lst = QtWidgets.QListWidget()
 
@@ -13863,13 +14324,16 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._code_hl = _python_highlighter_class(QtGui, QtCore)(code.document())
         out = QtWidgets.QPlainTextEdit(); out.setReadOnly(True)
         out.setStyleSheet("font-family:Consolas,'Cascadia Mono',monospace;")
-        out.setPlaceholderText("press Run to execute this example and see its ground-truth output here")
-        figs_area, figs_show = _figures_tab(QtWidgets, QtCore, QtGui)
-        tabs.addTab(code, "Code"); tabs.addTab(out, "Output")
-        tabs.addTab(figs_area, "Figures")
-        status = QtWidgets.QLabel("ready"); status.setProperty("hint", True)
-        b_run = QtWidgets.QPushButton("Run"); b_run.setProperty("accent", True)
-        b_copy = QtWidgets.QPushButton("Copy code")
+        out.setPlaceholderText(tr("press Run to execute this example and see its ground-truth output here"))
+        figs_area, figs_show = _figures_tab(
+            QtWidgets, QtCore, QtGui, win._localize,
+            lambda _parent, title, text: report_error(title, text))
+        tabs.addTab(code, tr("Code")); tabs.addTab(out, tr("Output"))
+        tabs.addTab(figs_area, tr("Figures"))
+        status = QtWidgets.QLabel(tr("ready")); status.setProperty("hint", True)
+        figs_area._save_status = status
+        b_run = QtWidgets.QPushButton(tr("Run")); b_run.setProperty("accent", True)
+        b_copy = QtWidgets.QPushButton(tr("Copy code"))
         btnrow = QtWidgets.QHBoxLayout()
         btnrow.addWidget(status, 1); btnrow.addWidget(b_copy); btnrow.addWidget(b_run)
         right.addWidget(summ); right.addWidget(tabs, 1); right.addLayout(btnrow)
@@ -13878,8 +14342,8 @@ def build_window(model=None, start_mode="pipeline"):
             it = lst.currentItem()
             if it is None: return
             i = it.data(QtCore.Qt.UserRole); e = meta[i]; _nl = chr(10)
-            summ.setText(e["name"] + "  ·  data: " + e["data"] + _nl + e["summary"]
-                         + _nl + "実行: py -3.11 examples/" + i + ".py")
+            summ.setText(e["name"] + "  ·  " + tr("data: ") + e["data"] + _nl + e["summary"]
+                         + _nl + tr("Run: py -3.11 examples/") + i + ".py")
             code.setPlainText(_example_code_or_error(EX, i))   # a read error is shown, not blanked
         lst.currentRowChanged.connect(lambda _=None: preview())
 
@@ -13889,13 +14353,13 @@ def build_window(model=None, start_mode="pipeline"):
             i = it.data(QtCore.Qt.UserRole)
             try:
                 QtWidgets.QApplication.clipboard().setText(EX.code(i))
-                flash("copied 2-D example '%s' to the clipboard" % i)
+                flash(tr("copied 2-D example '%s' to the clipboard") % i)
             except Exception as e:
                 report_error("copy", e)
         b_copy.clicked.connect(copy_code)
 
-        b_edit = QtWidgets.QPushButton("Open in editor")
-        b_edit.setToolTip("Load this example into the Python Editor as editable, runnable code")
+        b_edit = QtWidgets.QPushButton(tr("Open in editor"))
+        b_edit.setToolTip(tr("Load this example into the Python Editor as editable, runnable code"))
         btnrow.insertWidget(1, b_edit)
 
         def edit_code():
@@ -13908,9 +14372,9 @@ def build_window(model=None, start_mode="pipeline"):
                 report_error("editor", e)
         b_edit.clicked.connect(lambda _=False: edit_code())
 
-        b_mdiw = QtWidgets.QPushButton("Open in window")
-        b_mdiw.setToolTip("Open this example's code as its own MDI window — open several "
-                          "samples side by side and copy fragments between them")
+        b_mdiw = QtWidgets.QPushButton(tr("Open in window"))
+        b_mdiw.setToolTip(tr("Open this example's code as its own MDI window — open several "
+                             "samples side by side and copy fragments between them"))
         btnrow.insertWidget(1, b_mdiw)
 
         def win_code():
@@ -13930,7 +14394,7 @@ def build_window(model=None, start_mode="pipeline"):
             i = it.data(QtCore.Qt.UserRole)
             tabs.setCurrentWidget(out)
             out.setPlainText("$ py examples/%s.py%s%s" % (i, chr(10), chr(10)))
-            status.setText("running…")
+            status.setText(tr("running…"))
             proc = QtCore.QProcess(dlg)
             proc.setProcessChannelMode(QtCore.QProcess.MergedChannels)
             proc.setWorkingDirectory(repo_root)
@@ -13951,13 +14415,13 @@ def build_window(model=None, start_mode="pipeline"):
             def on_done(code_, _st=None):
                 on_out(); ok = (code_ == 0)
                 n_fig = figs_show(getattr(dlg, "_figdir", ""))
-                status.setText(("PASS ✓" if ok else "FAIL (exit %d)" % code_)
-                               + ("   図 %d 枚" % n_fig if n_fig else ""))
+                status.setText((tr("PASS ✓") if ok else tr("FAIL (exit %d)") % code_)
+                               + ("   " + tr("%d figure(s)") % n_fig if n_fig else ""))
                 if n_fig:
                     tabs.setCurrentWidget(figs_area)
-                dlg._proc = None; b_run.setEnabled(True); b_run.setText("Run")
+                dlg._proc = None; b_run.setEnabled(True); b_run.setText(tr("Run"))
             proc.readyRead.connect(on_out); proc.finished.connect(on_done)
-            dlg._proc = proc; b_run.setEnabled(False); b_run.setText("running…")
+            dlg._proc = proc; b_run.setEnabled(False); b_run.setText(tr("running…"))
             proc.start(sys.executable, [EX.path(i)])
         b_run.clicked.connect(run_example)
 
@@ -13975,8 +14439,9 @@ def build_window(model=None, start_mode="pipeline"):
             d = _audio_view_data(x, rate)
         except Exception as e:
             hint = ("" if path.lower().endswith(".wav") else
-                    "\n\nWAV 以外(mp3 / flac / ogg …)は soundfile が要る: pip install soundfile")
-            report_error("Could not open audio", "%s\n\n%s%s" % (path, e, hint)); return None
+                    "WAV 以外(mp3 / flac / ogg …)は soundfile が要る: pip install soundfile")
+            report_error("Could not open audio", RuntimeError("%s\n\n%s" % (e, hint)),
+                         open_path=path, file_kind="audio"); return None
         dlg = QtWidgets.QDialog(win); tag_dialog(dlg, "reference"); dlg.setModal(False)
         dlg.setWindowTitle("Audio — %s" % os.path.basename(path))
         lay = QtWidgets.QVBoxLayout(dlg)
@@ -14040,7 +14505,8 @@ def build_window(model=None, start_mode="pipeline"):
             model.set_image(img); state["fit_next"] = True
             state["image_path"] = None; state["input_sample"] = None     # not a file any more
             show_result()
-            flash("pipeline input ← spectrogram of %s (%d × %d, dB normalised)" % (os.path.basename(path), *img.shape))
+            flash(tr("pipeline input ← spectrogram of %s (%d × %d, dB normalised)")
+                  % (os.path.basename(path), *img.shape))
         b_use.clicked.connect(lambda _=False: _use())
         dlg._data = d; dlg._use = _use
         win._localize(dlg)
@@ -14085,7 +14551,7 @@ def build_window(model=None, start_mode="pipeline"):
                 dlg._browser = tb
         except Exception as e:
             dlg.deleteLater()
-            report_error("Could not open document", "%s\n\n%s" % (path, e)); return None
+            report_error("Could not open document", e, open_path=path, file_kind="document"); return None
         dlg.resize(820, 640)
         win._localize(dlg)
         dlg.show()
@@ -14105,22 +14571,22 @@ def build_window(model=None, start_mode="pipeline"):
                 dlg._add(paths)
             return dlg
         dlg = QtWidgets.QDialog(win); tag_dialog(dlg, "reference"); dlg.setModal(False)
-        dlg.setWindowTitle("Image Viewer")
+        dlg.setWindowTitle(tr("Image Viewer"))
         dlg.setAcceptDrops(True)
         ZoomView = _zoom_view_class(QtWidgets, QtGui, QtCore)
         h = QtWidgets.QHBoxLayout(dlg)
         lst = QtWidgets.QListWidget()
         lst.setViewMode(QtWidgets.QListView.ListMode)
         lst.setIconSize(QtCore.QSize(64, 64)); lst.setMinimumWidth(190); lst.setMaximumWidth(260)
-        lst.setToolTip("開いた画像(ここへ画像やフォルダを落とすと足せる)")
+        lst.setToolTip(tr("Images opened here; drop images or a folder here to add them"))
         h.addWidget(lst)
         mid = QtWidgets.QVBoxLayout()
         view = ZoomView()
         mid.addWidget(view, 1)
         bar = QtWidgets.QHBoxLayout()
-        b_fit = QtWidgets.QPushButton("Fit (F)"); b_one = QtWidgets.QPushButton("1:1 (1)")
-        b_use = QtWidgets.QPushButton("Use as pipeline input")
-        b_use.setToolTip("この画像をパイプラインの入力にする(File ▸ Open image と同じ)")
+        b_fit = QtWidgets.QPushButton(tr("Fit (F)")); b_one = QtWidgets.QPushButton(tr("1:1 (1)"))
+        b_use = QtWidgets.QPushButton(tr("Use as pipeline input"))
+        b_use.setToolTip(tr("Use this image as pipeline input (same as File ▸ Open image)"))
         zoom_lbl = QtWidgets.QLabel("100%")
         for wdg in (b_fit, b_one, zoom_lbl):
             bar.addWidget(wdg)
@@ -14133,8 +14599,8 @@ def build_window(model=None, start_mode="pipeline"):
         side = QtWidgets.QVBoxLayout()
         info = QtWidgets.QPlainTextEdit(); info.setReadOnly(True); info.setMaximumWidth(260)
         hist = QtWidgets.QLabel(); hist.setFixedSize(256, 120)
-        side.addWidget(QtWidgets.QLabel("Info")); side.addWidget(info, 1)
-        side.addWidget(QtWidgets.QLabel("Histogram")); side.addWidget(hist)
+        side.addWidget(QtWidgets.QLabel(tr("Info"))); side.addWidget(info, 1)
+        side.addWidget(QtWidgets.QLabel(tr("Histogram"))); side.addWidget(hist)
         h.addLayout(side)
         st = {"arrays": {}, "cur": None}
 
@@ -14174,13 +14640,13 @@ def build_window(model=None, start_mode="pipeline"):
             try:
                 a = _load(path)
             except Exception as e:
-                report_error("Image Viewer", "%s\n\n%s" % (path, e)); return
+                report_error("Image Viewer", e, open_path=path, file_kind="image"); return
             st["cur"] = path
             view.set_pixmap(QtGui.QPixmap.fromImage(_qimage(a)))
             view.fit()
             info.setPlainText(format_inspection(_viewer_image_info(a, path)))
             hist.setPixmap(_hist_pixmap(a))
-            dlg.setWindowTitle("Image Viewer — %s" % os.path.basename(path))
+            dlg.setWindowTitle(tr("Image Viewer — %s") % os.path.basename(path))
 
         def _add(new_paths):
             kinds = _classify_dropped_paths(new_paths)
@@ -14203,7 +14669,7 @@ def build_window(model=None, start_mode="pipeline"):
                     if lst.item(i).data(QtCore.Qt.UserRole) == first:
                         lst.setCurrentRow(i)
             elif kinds["other"]:
-                flash("viewer: not an image — %s" % os.path.basename(kinds["other"][0]))
+                flash(tr("viewer: not an image — %s") % os.path.basename(kinds["other"][0]))
 
         def _on_row(i):
             if 0 <= i < lst.count():
@@ -14215,7 +14681,7 @@ def build_window(model=None, start_mode="pipeline"):
 
         def _use():
             if st["cur"] and _load_image_path(st["cur"]):
-                flash("pipeline input ← %s" % os.path.basename(st["cur"]))
+                flash(tr("pipeline input ← %s") % os.path.basename(st["cur"]))
 
         def _step(k):
             if lst.count():
@@ -14275,20 +14741,20 @@ def build_window(model=None, start_mode="pipeline"):
         tabs_ed.setDocumentMode(True)
         out = QtWidgets.QPlainTextEdit(); out.setReadOnly(True)
         out.setStyleSheet("font-family:Consolas,'Cascadia Mono',monospace;")
-        out.setPlaceholderText("Run (F5) executes the CURRENT tab with the repo on PYTHONPATH; "
-                               "output streams here")
+        out.setPlaceholderText(tr("Run (F5) executes the CURRENT tab with the repo on PYTHONPATH; "
+                                  "output streams here"))
         split = QtWidgets.QSplitter(QtCore.Qt.Vertical)
         split.addWidget(tabs_ed); split.addWidget(out)
         split.setStretchFactor(0, 3); split.setStretchFactor(1, 1)
-        status = QtWidgets.QLabel("ready"); status.setProperty("hint", True)
-        b_new = QtWidgets.QPushButton("New")
-        b_open = QtWidgets.QPushButton("Open…")
-        b_save = QtWidgets.QPushButton("Save")
-        b_saveas = QtWidgets.QPushButton("Save as…")
-        b_samples = QtWidgets.QToolButton(); b_samples.setText("Samples ▾")
+        status = QtWidgets.QLabel(tr("ready")); status.setProperty("hint", True)
+        b_new = QtWidgets.QPushButton(tr("New"))
+        b_open = QtWidgets.QPushButton(tr("Open…"))
+        b_save = QtWidgets.QPushButton(tr("Save"))
+        b_saveas = QtWidgets.QPushButton(tr("Save as…"))
+        b_samples = QtWidgets.QToolButton(); b_samples.setText(tr("Samples ▾"))
         b_samples.setPopupMode(QtWidgets.QToolButton.InstantPopup)
-        b_stop = QtWidgets.QPushButton("Stop"); b_stop.setEnabled(False)
-        b_run = QtWidgets.QPushButton("Run (F5)"); b_run.setProperty("accent", True)
+        b_stop = QtWidgets.QPushButton(tr("Stop")); b_stop.setEnabled(False)
+        b_run = QtWidgets.QPushButton(tr("Run (F5)")); b_run.setProperty("accent", True)
         btnrow = QtWidgets.QHBoxLayout()
         for w in (b_new, b_open, b_save, b_saveas, b_samples):
             btnrow.addWidget(w)
@@ -14308,7 +14774,7 @@ def build_window(model=None, start_mode="pipeline"):
             if i >= 0:
                 tabs_ed.setTabText(i, _tab_title(ed))
             if ed is tabs_ed.currentWidget():
-                dlg.setWindowTitle("Python Editor — %s" % _tab_title(ed))
+                dlg.setWindowTitle(tr("Python Editor — %s") % _tab_title(ed))
 
         def open_tab(text, hint=None, path=None):
             # every document is its own tab (HDevelop main + sub-scripts); nothing is
@@ -14363,11 +14829,11 @@ def build_window(model=None, start_mode="pipeline"):
             try:
                 _atomic_write_text(path, ed.toPlainText())
             except Exception as e:
-                report_error("save", e); return False
+                report_error("Could not save Python file", e, save_path=path, file_kind="python"); return False
             ed._path = path; ed._dirty = False; _sync_tab(ed)
             ed._disk_text = ed.toPlainText()          # 今ディスクに在る中身(外で変わったかの基準)
             ed._disk_stamp = studio_pymode._file_stamp(path)   # 書いた直後のバイトの印(大きさ, SHA-256)
-            flash("saved " + os.path.basename(path))
+            flash(tr("saved %s") % os.path.basename(path))
             return True
 
         def do_save_as():
@@ -14375,9 +14841,10 @@ def build_window(model=None, start_mode="pipeline"):
             if ed is None:
                 return
             p, _f = QtWidgets.QFileDialog.getSaveFileName(
-                dlg, "Save Python file",
-                os.path.join(repo_root, ed._hint or "untitled.py"), "Python (*.py)")
+                dlg, tr("Save Python file"),
+                win._proj_path("python", ed._hint or "untitled.py"), "Python (*.py)")
             if p:
+                _remember_dialog_path("python", p)
                 save_to(p)
 
         def do_save():
@@ -14409,7 +14876,7 @@ def build_window(model=None, start_mode="pipeline"):
                     raw = f.read()
                 text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")   # 今までの読み方(改行を揃える)
             except Exception as e:
-                report_error("open", e); return
+                report_error("Could not open Python file", e, open_path=path, file_kind="python"); return
             ed = open_tab(text, os.path.basename(path), path=path)
             ed._disk_stamp = studio_pymode._bytes_stamp(raw)   # 文面と同じ 1 回の読みから作る
             # ★2026-11-13(レビュー M5): ファイルから開いた Python は、初回の実行の前に確認する(run_code)。
@@ -14418,15 +14885,17 @@ def build_window(model=None, start_mode="pipeline"):
 
         def do_open():
             p, _f = QtWidgets.QFileDialog.getOpenFileName(
-                dlg, "Open Python file", repo_root, "Python (*.py)")
+                dlg, tr("Open Python file"), win._proj_path("python"), "Python (*.py)")
             if p:
+                _remember_dialog_path("python", p)
                 open_path(p)
 
         # -- Samples menu: every 2-D / 3-D worked example, grouped by task. Each opens
         #    as a NEW TAB without a path, so Save routes to Save-as (a shipped,
         #    validate()-checked example can never be overwritten by accident). --
         smenu = QtWidgets.QMenu(dlg)
-        for label, modname in (("2-D examples", "examples2d"), ("3-D examples", "examples3d")):
+        for label, modname in ((tr("2-D examples"), "examples2d"),
+                               (tr("3-D examples"), "examples3d")):
             try:
                 EXm = __import__(modname)
             except Exception:
@@ -14446,7 +14915,7 @@ def build_window(model=None, start_mode="pipeline"):
                 return
             text = ed.toPlainText()
             if not text.strip():
-                flash("nothing to run — the editor is empty"); return
+                flash(tr("nothing to run — the editor is empty")); return
             if getattr(ed, "_from_file", False) and not getattr(ed, "_confirmed", False):
                 # ファイルから開いた Python: 確認が済むまで走らせない(同じ中身なら次からは聞かない。中身が変われば聞き直す)。
                 # 確認した後にこのタブで直した文面は、利用者が打った物として扱う(Python のモードと同じ)
@@ -14454,6 +14923,15 @@ def build_window(model=None, start_mode="pipeline"):
                 if _pm is None or not _pm.confirm_file_program(text, ed._path or getattr(ed, "_origin", None)):
                     status.setText(tr("Not run: the program was not confirmed")); return
                 ed._confirmed = True
+            # Check the configured interpreter before changing the editor to a running state.
+            # A removed venv is a settings problem, not a process that has started.
+            interp = str(_settings()
+                         .value("pyedit/interpreter", "") or "").strip()
+            if interp and not os.path.isfile(interp):
+                status.setText(tr("Not run: interpreter not found") + " — " +
+                               tr("Tools ▸ System settings ▸ Python Editor interpreter: fix it or leave it empty"))
+                flash(status.text())
+                return
             # ★2026-11-13(第 2 回レビュー R4): **走らせるのは常に画面の文面**(一時の写し)。以前は、未編集のタブは
             #   ディスクのファイルを走らせていたので、開いた後でファイルが書き換わると、確認の窓に出した文面と違う物が
             #   走り、確認した後の書き換えは聞かずに走った。元のファイルの場所は PYTHONPATH に足す(隣の .py を import できる)。
@@ -14477,7 +14955,7 @@ def build_window(model=None, start_mode="pipeline"):
                 report_error("run", e); return
             shown_name = os.path.basename(ed._path) if ed._path else os.path.basename(script)
             out.setPlainText(notice + "$ py %s\n\n" % shown_name)
-            status.setText("running…")
+            status.setText(tr("running…"))
             proc = QtCore.QProcess(dlg)
             proc.setProcessChannelMode(QtCore.QProcess.MergedChannels)
             proc.setWorkingDirectory(repo_root)
@@ -14498,9 +14976,9 @@ def build_window(model=None, start_mode="pipeline"):
                 if st == QtCore.QProcess.CrashExit:
                     status.setText("stopped")
                 elif code_ == 0:
-                    status.setText("PASS ✓ (exit 0)")
+                    status.setText(tr("PASS ✓ (exit 0)"))
                 else:
-                    status.setText("FAIL (exit %d)" % code_)
+                    status.setText(tr("FAIL (exit %d)") % code_)
                 dlg._proc = None
                 b_run.setEnabled(True); b_stop.setEnabled(False)
                 if scratch is not None:       # 実行済みスクラッチは残さない(コード残留防止)
@@ -14509,15 +14987,6 @@ def build_window(model=None, start_mode="pipeline"):
                     except OSError:
                         pass
             proc.readyRead.connect(on_out); proc.finished.connect(on_done)
-            # System settings can point Run at another interpreter (venv etc.);
-            # a broken path is refused up-front (fail-closed) instead of a cryptic
-            # QProcess failure.
-            interp = str(_settings()
-                         .value("pyedit/interpreter", "") or "").strip()
-            if interp and not os.path.isfile(interp):
-                report_error("run", "configured interpreter not found: %s" % interp)
-                dlg._proc = None; b_run.setEnabled(True); b_stop.setEnabled(False)
-                return
             dlg._proc = proc; b_run.setEnabled(False); b_stop.setEnabled(True)
             proc.start(interp or sys.executable, [script])
 
@@ -14610,17 +15079,17 @@ def build_window(model=None, start_mode="pipeline"):
         ed.setFont(f)
         ed.setPlainText(text)
         w._hl = _python_highlighter_class(QtGui, QtCore)(ed.document())
-        hint = QtWidgets.QLabel("select any fragment — Ctrl+C copies it")
+        hint = QtWidgets.QLabel(tr("select any fragment — Ctrl+C copies it"))
         hint.setProperty("hint", True)
-        b_copy = QtWidgets.QPushButton("Copy all")
-        b_edit = QtWidgets.QPushButton("Open in editor")
+        b_copy = QtWidgets.QPushButton(tr("Copy all"))
+        b_edit = QtWidgets.QPushButton(tr("Open in editor"))
         row = QtWidgets.QHBoxLayout()
         row.addWidget(hint, 1); row.addWidget(b_copy); row.addWidget(b_edit)
         v.addWidget(ed, 1); v.addLayout(row)
 
         def _copy_all(_=False):
             QtWidgets.QApplication.clipboard().setText(ed.toPlainText())
-            flash("copied '%s' to the clipboard" % title)
+            flash(tr("copied '%s' to the clipboard") % title)
         b_copy.clicked.connect(_copy_all)
         def _open_in_editor(_=False):
             show_python_editor(ed.toPlainText(), title)
@@ -14657,30 +15126,68 @@ def build_window(model=None, start_mode="pipeline"):
         # actions first, then samples, recent files, then every operator — run by name,
         # keyboard-only. Disabled (context-unavailable) actions are skipped so the palette
         # never offers a command that would silently no-op.
-        items = [("▸ " + studio_panels.plain_text(a.text()).replace("…", "").strip(), a.trigger)
-                 for a in win._actions.values() if a is not act_palette and a.isEnabled()]
-        action_keys = [k for k, a in win._actions.items() if a is not act_palette and a.isEnabled()]
-        items += [("sample: " + nm, (lambda idx=i + 1: load_sample(idx)))
-                  for i, nm in enumerate(recipes.names())]
-        items += [("recent: " + os.path.basename(p), (lambda p=p: _open_recent(p)))
-                  for p in _recent_paths()]
-        items += [("op: " + r["name"], (lambda n=r["name"]: add_op_by_name(n))) for r in all_ops]
+        action_sources = []
+        items = []
+        action_keys = []
+        for _key, _action in win._actions.items():
+            if _action is act_palette or not _action.isEnabled():
+                continue
+            _source = _action.data()
+            if not isinstance(_source, str) or not _source:
+                _source = studio_panels.plain_text(_action.text())
+            action_keys.append(_key)
+            action_sources.append(_source)
+            items.append(("▸ " + studio_panels.plain_text(_action.text()).replace("…", "").strip(),
+                          _action.trigger))
+        items += [(tr("sample: ") + nm, (lambda idx=i + 1: load_sample(idx)))
+                   for i, nm in enumerate(recipes.names())]
+        items += [(tr("recent: ") + os.path.basename(p), (lambda p=p: _open_recent(p)))
+                   for p in _recent_paths()]
+        items += [(tr("op: ") + r["name"], (lambda n=r["name"]: add_op_by_name(n))) for r in all_ops]
         # 台帳の op は「実行窓をその op で開く」(Ctrl+P → 名前 → Enter の 3 手で試せる。2026-10-03)
-        items += [("ledger: " + n, (lambda n=n: win._open_ledger_runner(n))) for n in ledger_op_names()]
+        items += [(tr("ledger: ") + n, (lambda n=n: win._open_ledger_runner(n))) for n in ledger_op_names()]
         labels = [lbl for lbl, _ in items]
-        # 検索に当てる文字列 = 表示名 + 別名の語(日本語・英語)。先頭の action だけが別名を持つ
-        hay = [(lbl + " " + PALETTE_WORDS.get(action_keys[i], "")) if i < len(action_keys) else lbl
-               for i, lbl in enumerate(labels)]
+        # 検索の別名は現在の登録キーを含め、古いリテラルキーを残さない。
+        # Search aliases include the current registry assignment, never a stale literal key.
+        def _palette_alias(action_id):
+            alias = PALETTE_WORDS.get(action_id, "")
+            try:
+                import studio_keymap as _km
+                ctl = getattr(win, "_keymap", None)
+                if ctl is not None and action_id in _km.BY_ID:
+                    alias = (alias + " " + " ".join(k.lower() for k in ctl.keymap.keys(action_id))).strip()
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+                pass
+            return alias
+        hay = []
+        for i, lbl in enumerate(labels):
+            if i < len(action_keys):
+                source = action_sources[i].replace("&&", "&")
+                hay.append(lbl + " " + source + " " + _palette_alias(action_keys[i]))
+            else:
+                # Prefixes and names remain searchable in English even when
+                # their displayed label is translated.
+                english = lbl
+                for prefix in ("sample: ", "recent: ", "op: ", "ledger: "):
+                    translated = tr(prefix)
+                    if translated and english.startswith(translated):
+                        english = prefix + english[len(translated):]
+                        break
+                hay.append(lbl + " " + english.replace("&&", "&"))
+        search_keys = [
+            (win._keymap.keymap.keys(cid) if i < len(action_keys) and getattr(win, "_keymap", None) is not None
+             else ()) for i, cid in enumerate(action_keys)
+        ] + [()] * (len(labels) - len(action_keys))
         dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("Command palette"))
         tag_dialog(dlg, "editor")
         v = QtWidgets.QVBoxLayout(dlg)
-        ed = QtWidgets.QLineEdit(); ed.setPlaceholderText("type an action or operator…  (Enter to run)")
+        ed = QtWidgets.QLineEdit(); ed.setPlaceholderText(tr("type an action or operator…  (Enter to run)"))
         lst = QtWidgets.QListWidget()
         v.addWidget(ed); v.addWidget(lst)
 
         def refill(_=None):
             lst.clear()
-            for i in palette_filter(hay, ed.text())[:200]:
+            for i in palette_filter(hay, ed.text(), search_keys)[:200]:
                 it = QtWidgets.QListWidgetItem(labels[i])
                 it.setData(QtCore.Qt.UserRole, i)
                 lst.addItem(it)
@@ -14923,9 +15430,12 @@ def build_window(model=None, start_mode="pipeline"):
     # ONE handler each for Reset / Step / Run all — the pipeline-strip buttons, the Run
     # menu actions and the debugger F-keys below all share them (no duplicated lambdas)
     def _do_step():
+        _pm = getattr(win, "_pymode", None)
+        if (_pm is None or not _pm.active) and not model.stages:
+            _say_pipeline_is_empty()
+            return
         if not _run_gate(wait_apply=True):
             return
-        _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:                  # ★2026-11-13 Python のモード: F6 = 1 行実行
             _pm.step(); return
         step_to(min(selected_index() + 1, len(model.stages) - 1))
@@ -14938,16 +15448,20 @@ def build_window(model=None, start_mode="pipeline"):
         """
         return _do_run_all_async()
 
-    def _say_pipeline_is_empty():
+    def _say_pipeline_is_empty(summary_label=None):
         """L10(2026-11-13、初回起動の点検): 空のパイプラインで F5 を押しても何も起きず、何も言わなかった。"""
-        flash(tr("Nothing to run yet: add an operator first (type in the operator search box and press Enter, "
-                 "or select one and press +)"))
+        message = tr("Nothing to run yet: add an operator first (type in the operator search box and press Enter, "
+                      "or select one and press +)")
+        if summary_label is not None:
+            summary_label.setText(message)
+        run_status.setText(message)
+        flash(message)
 
     def _do_run_all_async():
-        if not _run_gate():
+        _pm = getattr(win, "_pymode", None)
+        if not _run_gate(busy_kind="program"):
             return None
         _forget_reported_failure()
-        _pm = getattr(win, "_pymode", None)
         if _pm is not None and _pm.active:
             _pm.run(); return
         code_edit.clear_runtime_errors()                    # 全体の実行を始める: 前の Program の実行の文は残さない
@@ -15006,7 +15520,9 @@ def build_window(model=None, start_mode="pipeline"):
 
     def _open_viewer_dialog():
         ps, _f = QtWidgets.QFileDialog.getOpenFileNames(
-            win, "Open images", "", "Images (%s)" % " ".join("*" + e for e in IMAGE_FILE_EXTS))
+            win, tr("Open images"), _proj_path("image"), tr("Images (%s)") % " ".join("*" + e for e in IMAGE_FILE_EXTS))
+        for _p in ps:
+            _remember_dialog_path("image", _p)
         show_image_viewer(ps or None)
     act_viewer.triggered.connect(lambda _=False: _open_viewer_dialog())
     act_save_res.triggered.connect(save_result); act_export.triggered.connect(export)
@@ -15056,19 +15572,26 @@ def build_window(model=None, start_mode="pipeline"):
     # with typing, so these are WindowShortcut — press F6 to step from any panel,
     # F5 to run all, Shift+F5 to reset, exactly like a debugger (same _do_* handlers).
 
-    act_dbg_run = _act("Run all (F5 / Ctrl+R)", "F5",
+    act_dbg_run = _act("Run all", "F5",
                        "Run the whole pipeline to the final result (debugger Run). Applies unapplied Program edits first")
     # Ctrl+R = 「実行」の一般的な慣習(GenSpark 第 8 報)。HDevelop 流の F5 はそのまま、別名として足す。
     act_dbg_run.setShortcuts([QtGui.QKeySequence("F5"), QtGui.QKeySequence("Ctrl+R")])
-    act_dbg_step = _act("Step (F6)", "F6", "Advance one pipeline stage (debugger Step) — works from any panel")
-    act_dbg_reset = _act("Reset to start (Shift+F5)", "Shift+F5", "Show the raw image — restart the step-through")
+    act_dbg_step = _act("Step", "F6", "Advance one pipeline stage (debugger Step) — works from any panel")
+    act_dbg_reset = _act("Reset to start", "Shift+F5", "Show the raw image — restart the step-through")
     for _a, _fn in ((act_dbg_run, _do_run_all), (act_dbg_step, _do_step), (act_dbg_reset, reset_to_raw)):
         _a.setShortcutContext(QtCore.Qt.WindowShortcut)   # fires app-wide, not only on the pipeline list
         _a.triggered.connect(_fn)
         win.addAction(_a)                                 # keep the shortcut active even without a menu
-        # P-11 (2026-11-12): these three did the same as Run all / Step forward / Reset to start above, so the
-        # Run menu listed every item twice.  They stay registered (F5 / Ctrl+R, F6, Shift+F5 keep working from
-        # any panel); the menu shows one entry per action and its hint names the second key.
+    # Run メニューは F5/F6/Shift+F5 を実際に所有する窓全体の QAction を出す。
+    # The Run menu must expose the same window-wide actions that actually own F5/F6/Shift+F5.
+    # The stage-list actions remain for their scoped Home/Ctrl+Right/ Ctrl+Return bindings and toolbar buttons.
+    _run_menu = win._menus["run"]
+    _run_menu.setToolTipsVisible(True)
+    for _old in (act_reset, act_step, act_runall):
+        _run_menu.removeAction(_old)
+    _before = act_run_sel if act_run_sel in _run_menu.actions() else None
+    for _dbg in (act_dbg_run, act_dbg_step, act_dbg_reset):
+        _run_menu.insertAction(_before, _dbg)
     # (registered into win._actions below, once that dict exists)
     # -- program / code editor wiring (parse <-> pipeline, timed run, step) ---- #
     import time as _time
@@ -15136,8 +15659,11 @@ def build_window(model=None, start_mode="pipeline"):
         (entry coercion on the first stage, canonical-name resolution, feature ->
         float), so the timed run IS the displayed pipeline. KeyError for an unknown op."""
         if 0 <= i < len(model.stages) and _is_bypassed(model.stages[i]):
-            return v                                  # switched off: the value passes through
-        return api.run_pipeline(v, [(name, a, b)], coerce=(i == 0))
+            result = v                                  # switched off: the value passes through
+        else:
+            result = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0))
+        _clear_stage_errors(i)
+        return result
 
     def sync_program(force=False):
         # Never clobber what the user is typing OR unapplied edits (Codex #9): the
@@ -15204,7 +15730,7 @@ def build_window(model=None, start_mode="pipeline"):
         stages, errs, src_lines = parse_hdev_program_lines(text, op_names)
         if errs:
             code_status.setText("✕ " + "  ·  ".join(errs[:3]))
-            flash("code has %d error(s)" % len(errs))
+            flash(tr("code has %d error(s)") % len(errs))
             _mark_unapplied("  ·  ".join(errs[:3]))
             return
         # defense-in-depth: even though op_names excludes the general tier (so the parser
@@ -15212,11 +15738,11 @@ def build_window(model=None, start_mode="pipeline"):
         # pipeline via this path, which writes model.stages directly (no add_stage backstop).
         general = [s[0] for s in stages if (_op_row(s[0]) or {}).get("backend") == "general"]
         if general:
-            code_status.setText("✕ general-algorithm op(s) can't run in an image pipeline: "
-                                + ", ".join(general[:3]))
-            flash("‘%s’ is a general-algorithm op (seq/scalar) — run it via CLI: "
-                  "fullseye algo run %s" % (general[0], general[0]))
-            _mark_unapplied("general-algorithm op(s) can't run in an image pipeline: " + ", ".join(general[:3]))
+            general_text = tr("general-algorithm op(s) can't run in an image pipeline: %s") % ", ".join(general[:3])
+            code_status.setText("✕ " + general_text)
+            flash(tr("‘%s’ is a general-algorithm op (seq/scalar) — run it via CLI: "
+                     "fullseye algo run %s") % (general[0], general[0]))
+            _mark_unapplied(general_text)
             return
         push_undo()
         view.set_notice(None)                 # this text is being applied
@@ -15235,7 +15761,8 @@ def build_window(model=None, start_mode="pipeline"):
         _set_title()                          # 題の * は dev_* の行も見る(上の mark_dirty の時点では、まだ前の行)
         _set_stage_lines(src_lines)           # gutter <-> stage map for THIS text
         code_edit.clear_exec()                # 旧実行位置は新パイプラインと不整合 — Continue の誤表示防止
-        code_status.setText("applied %d stage(s)" % len(stages))
+        code_status.setText(tr("applied %d stage(s)") % len(stages))
+        flash(tr("applied %d stage(s)") % len(stages))
         # Apply 済みの Program は、展開前のテキストと段→行マップをすでに持っている。
         # The applied Program already owns its unexpanded text and stage-to-line map.
         # ここで同期すると for/if のソース行と実行位置を段の連番へ作り直してしまう。
@@ -15249,20 +15776,25 @@ def build_window(model=None, start_mode="pipeline"):
         # _worker_done renders the result and then reapplies dev_disp_text.
         apply_gen = _start_run_if_idle(apply=True)
         if len(state["errors"]) > n_err:      # a directive was rejected (bad set_system …)
-            code_status.setText("applied %d stage(s)  ·  ✕ %s"
+            code_status.setText(tr("applied %d stage(s)  ·  ✕ %s")
                                 % (len(stages), truncate(state["errors"][-1][1], 100)))
         else:
+            notices = _hdev_last_notices()
+            messages = [_hdev_join_sentences(notices[:3])] if notices else []
             # ★P-13(2026-11-12): `gaussian (9.0, -3.0)` は通り、ライブラリが 0..1 に丸めて走らせる
             # (FullseyeFallbackWarning が出るだけで、画面は何も言わなかった)。どの値を何として走らせたかを言う。
             clamped = hdev_last_clamped()
             if clamped:
                 msg = tr("⚠ knob outside 0..1, ran with the nearest limit: %s") % "  ·  ".join(clamped[:3])
-                code_status.setText("applied %d stage(s)  ·  %s" % (len(stages), msg))
+                messages.append(msg)
+            if messages:
+                msg = _hdev_join_sentences(messages)
+                code_status.setText(tr("applied %d stage(s)  ·  %s") % (len(stages), msg))
                 flash(msg)
         return apply_gen
 
     def run_program(stop_at_breakpoints=True):
-        if not _run_gate(wait_apply=True):
+        if not _run_gate(wait_apply=True, busy_kind="program"):
             return
         code_edit.clear_runtime_errors()  # 新しい実行を始める: 前の実行の文は、走れずに戻る時(cannot run)も残さない
         try:
@@ -15508,8 +16040,9 @@ def build_window(model=None, start_mode="pipeline"):
             _HDEV_CLAMPED.clear(); _HDEV_CLAMPED.update(saved)
         rows = []
         for e in errs_:
-            m_ = re.search(r"line (\d+)", e)
-            ln_ = min(max(int(m_.group(1)), 1), code_edit.blockCount()) if m_ else 1
+            line_ = getattr(e, "line", None)
+            m_ = re.search(r"line (\d+)", e) if line_ is None else None
+            ln_ = min(max(int(line_ if line_ is not None else m_.group(1)), 1), code_edit.blockCount()) if (line_ is not None or m_) else 1
             rows.append((ln_, e))
         per_line = {}
         for ln_, e in rows:
@@ -15674,7 +16207,7 @@ def build_window(model=None, start_mode="pipeline"):
         """A small thumbnail for an iconic variable: image/region shows its raster
         shape, a contour (XLD) shows its polylines. None for control scalars."""
         if isinstance(val, np.ndarray) and val.ndim in (2, 3):
-            qi = _to_qimage(apply_display(val, display.currentText()), QtGui)
+            qi = _to_qimage(apply_display(val, display.currentData()), QtGui)
             if qi is not None:
                 pm = QtGui.QPixmap.fromImage(qi).scaled(
                     _VAR_THUMB, _VAR_THUMB, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
@@ -15742,22 +16275,22 @@ def build_window(model=None, start_mode="pipeline"):
         try:
             val = model.result_upto(it.data(QtCore.Qt.UserRole))
         except Exception as e:
-            flash("cannot display: %s" % e); return
+            flash(tr("cannot display: %s") % e); return
         if isinstance(val, np.ndarray) and val.ndim in (2, 3):
-            qi = _to_qimage(apply_display(val, display.currentText()), QtGui)
+            qi = _to_qimage(apply_display(val, display.currentData()), QtGui)
             pm = QtGui.QPixmap.fromImage(qi) if qi is not None else None
             if pm is None:
-                flash("cannot render variable"); return
+                flash(tr("cannot render variable")); return
             vtitle = "var %s" % it.text().split("  ", 1)[0]
             if target == "new":
                 new_graphics_window(pm, title=vtitle)
             else:
                 v = view if target == "main" else _current_view()
                 v.set_pixmap(pm); v.fit(); v.set_data(val)
-                where = "Graphics %d" % (_current_handle() if target == "current" else 1)
-                flash("displayed %s in %s" % (vtitle, where))
+                where = tr("Graphics %d") % (_current_handle() if target == "current" else 1)
+                flash(tr("displayed %s in %s") % (vtitle, where))
         else:
-            flash("variable is not iconic — see the inspector")
+            flash(tr("variable is not iconic — see the inspector"))
 
     var_list.currentRowChanged.connect(lambda _r: show_variable_inspection())
     var_list.itemDoubleClicked.connect(lambda _it: display_variable("current"))  # HDevelop: → current window
@@ -15891,9 +16424,9 @@ def build_window(model=None, start_mode="pipeline"):
                 break
             _help_cur.update(kind="guide", name=stem, dim="2d")
             help_browser.setHtml(_themed_html(help_lang_bar(stem, "2d", lang, "guide") + body))
-            flash("opened guide: " + stem)
+            flash(tr("opened guide: %s") % stem)
             return
-        flash("guide not built: run `py -3.11 tools/opdocs.py html`")
+        flash(tr("guide not built: run `py -3.11 tools/opdocs.py html`"))
 
     def _help_anchor(url):
         s = url.toString()
@@ -15935,7 +16468,7 @@ def build_window(model=None, start_mode="pipeline"):
                 win._docks["program"].show(); win._docks["program"].raise_()
             except Exception:
                 pass
-            flash("loaded sample pipeline from help")
+            flash(tr("loaded sample pipeline from help"))
         elif s.startswith("example2d:") or s.startswith("example3d:"):   # worked-example source
             scheme, ex = s.split(":", 1)
             sub = "examples_3d" if scheme == "example3d" else "examples"
@@ -15951,11 +16484,11 @@ def build_window(model=None, start_mode="pipeline"):
                         "<code>py -3.11 %s/%s.py</code></p>"
                         "<pre style='background:#12141b;border:1px solid #2c313f;padding:6px;"
                         "color:#22d3bf'>%s</pre>" % (ex, sub, ex, esc)))
-                    flash("opened example source: " + ex)
+                    flash(tr("opened example source: %s") % ex)
                 except Exception:
                     pass
             else:
-                flash("example source not found: %s/%s.py" % (sub, ex))
+                flash(tr("example source not found: %s/%s.py") % (sub, ex))
 
     help_browser.anchorClicked.connect(_help_anchor)
     # entries map display-text -> (dim, name); show_op_help takes (name, dim), so pass them
@@ -15990,14 +16523,14 @@ def build_window(model=None, start_mode="pipeline"):
                 fn = info.get("func")
                 sig = str(_insp.signature(fn)) if fn is not None else "(...)"
                 QtWidgets.QApplication.clipboard().setText("%s.%s%s" % (info.get("module", ""), entry[1], sig))
-                flash("copied signature: " + entry[1] + " (3D)")
+                flash(tr("copied signature: %s (3D)") % entry[1])
             except Exception:
                 pass
             return
         row = _op_row(t)
         if row:
             QtWidgets.QApplication.clipboard().setText(op_signature_detail(row))
-            flash("copied signature: " + t)
+            flash(tr("copied signature: %s") % t)
     hd_copy.clicked.connect(_copy_help_sig)
     hd_back.clicked.connect(help_browser.backward)
     hd_fwd.clicked.connect(help_browser.forward)
@@ -16172,6 +16705,7 @@ def build_window(model=None, start_mode="pipeline"):
             if not items:
                 return
             menu = QtWidgets.QMenu(widget)
+            widget._last_context_menu = menu       # testable record of the real popup / 本物のポップアップを検査可能にする
             for label, cb in items:
                 if label == "---":
                     menu.addSeparator()
@@ -16205,14 +16739,14 @@ def build_window(model=None, start_mode="pipeline"):
         i = stage_list.currentRow()
         if not (0 <= i < len(model.stages)):
             return []
-        return [("Run to here", lambda: step_to(i)),
-                ("Run from here", lambda: win._program["run_from"](i + 1)),
-                ("Continue (to breakpoint / end)", lambda: win._program["continue"]()),
+        return [(tr("Run to here"), lambda: step_to(i)),
+                (tr("Run from here"), lambda: win._program["run_from"](i + 1)),
+                (tr("Continue (to breakpoint / end)"), lambda: win._program["continue"]()),
                 ("---", None),
                 (tr("Bypass stage (on/off)"), toggle_bypass_ui),
-                ("Remove stage", remove),
-                ("Move up", lambda: move(-1)),
-                ("Move down", lambda: move(1))]
+                (tr("Remove stage"), remove),
+                (tr("Move stage up"), lambda: move(-1)),
+                (tr("Move stage down"), lambda: move(1))]
 
     def inspect_variable_popup():
         # right-click "show me the contents" (user spec 2026-08-30): a self-contained
@@ -16256,12 +16790,12 @@ def build_window(model=None, start_mode="pipeline"):
     def _var_ctx():
         if var_list.currentItem() is None:
             return []
-        return [("Inspect in popup…", inspect_variable_popup),
+        return [(tr("Inspect in popup…"), inspect_variable_popup),
                 ("---", None),
-                ("Display → current window", lambda: display_variable("current")),
-                ("Display → new window", lambda: display_variable("new")),
+                (tr("Display → current window"), lambda: display_variable("current")),
+                (tr("Display → new window"), lambda: display_variable("new")),
                 ("---", None),
-                ("Inspect (panel)", show_variable_inspection)]
+                (tr("Inspect (panel)"), show_variable_inspection)]
 
     def _problems_ctx():
         got = _ask_problem_row(problems_list.currentItem())
@@ -16312,13 +16846,13 @@ def build_window(model=None, start_mode="pipeline"):
     def open_3d():
         raw = state.get("raw")
         if not isinstance(raw, np.ndarray):
-            flash("load an image first — 3-D surface needs a height/depth map")
+            flash(tr("load an image first — 3-D surface needs a height/depth map"))
             return
         g = raw if raw.ndim == 2 else imgio.ensure_gray(raw)
         surf = show_3d_surface(g, win)
         win._surf = surf
         if surf is None:                 # GL-less env (offscreen / Remote Desktop / no GPU)
-            flash("3-D surface needs OpenGL — unavailable in this display session")
+            flash(tr("3-D surface needs OpenGL — unavailable in this display session"))
     b_3d.clicked.connect(open_3d); act_3d.triggered.connect(open_3d)
 
     # ---- interactive 3-D viewer (View ▸ 3D viewer, Ctrl+4, disp_* directives) --- #
@@ -16359,7 +16893,7 @@ def build_window(model=None, start_mode="pipeline"):
         try:
             src = sim_source.MuJoCo(mujoco.MjModel.from_xml_path(str(model_path)))
         except Exception as e:
-            report_error("Could not open robot model", "%s\n\n%s" % (model_path, e)); return None
+            report_error("Could not open robot model", e, open_path=model_path, file_kind="model"); return None
         if Q.ndim != 2 or Q.shape[1] != src._m.nq:
             report_error("qpos does not fit the model", "%s: qpos %s, model nq = %d"
                          % (os.path.basename(str(model_path)), Q.shape, src._m.nq)); return None
@@ -16429,35 +16963,35 @@ def build_window(model=None, start_mode="pipeline"):
             P = b["positions"].reshape(-1, 3)
             tt = np.repeat(np.linspace(0.0, 1.0, T), J)
             C = np.column_stack([tt, 0.35 + 0.0 * tt, 1.0 - tt])           # 時間の色: 青 → 赤
-            flash("BVH %s: %d joints × %d frames (%.1f s) — joint paths coloured by time (blue → red)"
+            flash(tr("BVH %s: %d joints × %d frames (%.1f s) — joint paths coloured by time (blue → red)")
                   % (os.path.basename(str(path)), J, T, T * b["frame_time"]))
             return "points", P, None, C
         if ext == ".swc":
             import treemorph
-            tr = treemorph.tree_from_swc(str(path))
+            tree = treemorph.tree_from_swc(str(path))
             pal = np.array([[0.6, 0.6, 0.6], [0.95, 0.85, 0.2], [0.3, 0.6, 1.0], [0.95, 0.35, 0.3],
                             [0.9, 0.4, 0.9], [0.4, 0.9, 0.5]])
-            C = pal[np.clip(np.asarray(tr["type"], int), 0, len(pal) - 1)]
-            flash("SWC %s: %d nodes (soma yellow, axon blue, dendrites red/purple)"
-                  % (os.path.basename(str(path)), len(tr["xyz"])))
-            return "points", np.asarray(tr["xyz"], np.float64), None, C
+            C = pal[np.clip(np.asarray(tree["type"], int), 0, len(pal) - 1)]
+            flash(tr("SWC %s: %d nodes (soma yellow, axon blue, dendrites red/purple)")
+                  % (os.path.basename(str(path)), len(tree["xyz"])))
+            return "points", np.asarray(tree["xyz"], np.float64), None, C
         if ext in (".xml", ".urdf", ".mjcf"):
             kind = _robot_xml_kind(path) or ("urdf" if ext == ".urdf" else "mjcf")
             V, F = _robot_mesh(path)
-            flash("%s %s: %s vertices, %s triangles (joints at qpos = 0)"
+            flash(tr("%s %s: %s vertices, %s triangles (joints at qpos = 0)")
                   % (kind.upper(), os.path.basename(str(path)), f"{len(V):,}", f"{len(F):,}"))
             return "mesh", V, F, None
         import gsplatnp                           # lazy: 3DGS を開く時だけ
         if ext == ".splat" or (ext == ".ply" and gsplatnp._gs_is_splat_ply(path)):
             gs = gsplatnp.gs_read_file(path, min_opacity=0.05)
-            flash("3DGS %s: %s gaussians (%s shown, opacity ≥ 0.05) — centres coloured by SH DC"
+            flash(tr("3DGS %s: %s gaussians (%s shown, opacity ≥ 0.05) — centres coloured by SH DC")
                   % (gs["format"], f"{gs['n_total']:,}", f"{len(gs['xyz']):,}"))
             return "points", gs["xyz"], None, gs["rgb"]
         if ext in _VOLUME_EXTS:
             import volio                          # lazy: SimpleITK etc. optional
             vol, meta = volio.read_volume(str(path))
             P, C, info = volume_to_shell_points(vol, spacing=meta.spacing_mm)
-            flash("volume %s -> shell %s pts (thr %.4g%s)"
+            flash(tr("volume %s -> shell %s pts (thr %.4g%s)")
                   % ("x".join(str(s) for s in info["shape"]), f"{info['n_points']:,}",
                      info["threshold"],
                      ", 1/%d 間引き" % info["downsampled_by"]
@@ -16505,18 +17039,18 @@ def build_window(model=None, start_mode="pipeline"):
         the synthetic demo cloud so the viewer is explorable immediately."""
         if path is None:
             path, _ = QtWidgets.QFileDialog.getOpenFileName(
-                win, "Open 3-D data (Cancel = demo cloud)", "", _POINT_FILE_FILTER)
+                win, tr("Open 3-D data (Cancel = demo cloud)"), "", _POINT_FILE_FILTER)
         if not path:
             return open_viewer3d_window(None)
         try:
             data = _load_3d_file(path)
         except Exception as e:
-            report_error("3D viewer", e)
+            report_error("Could not open 3-D data", e, open_path=path, file_kind="model")
             return None
         sub = open_viewer3d_window(data, title="3D viewer — %s" % os.path.basename(str(path)))
         if sub is not None:
-            flash("3D viewer: %s (%s, %d pts)" % (os.path.basename(str(path)),
-                                                  data[0], data[1].shape[0]))
+            flash(tr("3D viewer: %s (%s, %d pts)") % (os.path.basename(str(path)),
+                                                       data[0], data[1].shape[0]))
         return sub
 
     act_viewer3d.triggered.connect(lambda _=False: open_viewer3d())
@@ -16556,7 +17090,7 @@ def build_window(model=None, start_mode="pipeline"):
             if getattr(win, "_feat_dlg", None) is _d:
                 win._feat_dlg = None
         dlg.destroyed.connect(_feat_dlg_destroyed)
-        dlg.setWindowTitle("Feature inspection")
+        dlg.setWindowTitle(tr("Feature inspection…").rstrip("…"))
         tag_dialog(dlg, "viewer"); dlg.setModal(False)
         outer = QtWidgets.QVBoxLayout(dlg)
         tabs = QtWidgets.QTabWidget(); outer.addWidget(tabs)
@@ -16580,8 +17114,8 @@ def build_window(model=None, start_mode="pipeline"):
         table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
         table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         iv = ImageView()
-        b_csv2 = QtWidgets.QPushButton("Copy as CSV")
-        b_refresh = QtWidgets.QPushButton("Refresh from result")
+        b_csv2 = QtWidgets.QPushButton(tr("Copy as CSV"))
+        b_refresh = QtWidgets.QPushButton(tr("Refresh from result"))
         row2 = QtWidgets.QHBoxLayout()
         row2.addWidget(b_refresh); row2.addStretch(1); row2.addWidget(b_csv2)
         left2.addWidget(info2)
@@ -16589,7 +17123,7 @@ def build_window(model=None, start_mode="pipeline"):
         mid2.addWidget(checks); mid2.addWidget(table, 1)
         left2.addLayout(mid2, 1); left2.addLayout(row2)
         h2.addLayout(left2, 3); h2.addWidget(iv, 2)
-        tabs.addTab(w2, "2-D regions")
+        tabs.addTab(w2, tr("2-D regions"))
 
         def _checked_names():
             return [checks.item(i).text() for i in range(checks.count())
@@ -16688,7 +17222,7 @@ def build_window(model=None, start_mode="pipeline"):
         def _copy_csv2():
             QtWidgets.QApplication.clipboard().setText(
                 feature_table_csv(feat["headers"], feat["rows"]))
-            flash("feature table copied as CSV (%d rows)" % len(feat["rows"]))
+            flash(tr("feature table copied as CSV (%d rows)") % len(feat["rows"]))
 
         table.itemSelectionChanged.connect(_on_row_selected)
         iv.click_cb = _on_image_click
@@ -16699,17 +17233,17 @@ def build_window(model=None, start_mode="pipeline"):
         # ------------------------- 3-D clusters tab -------------------------- #
         w3 = QtWidgets.QWidget(); v3l = QtWidgets.QVBoxLayout(w3)
         bar3 = QtWidgets.QHBoxLayout()
-        b_load3 = QtWidgets.QPushButton("Load point cloud…")
-        b_demo3 = QtWidgets.QPushButton("Demo clusters")
+        b_load3 = QtWidgets.QPushButton(tr("Load point cloud…"))
+        b_demo3 = QtWidgets.QPushButton(tr("Demo clusters"))
         tol_spin = QtWidgets.QDoubleSpinBox(); tol_spin.setDecimals(4)
         tol_spin.setRange(0.0001, 10000.0); tol_spin.setValue(0.05)
-        tol_spin.setPrefix("tol "); tol_spin.setToolTip(
+        tol_spin.setPrefix(tr("tol ")); tol_spin.setToolTip(
             "Euclidean cluster tolerance (pcseg.euclidean_clusters); auto-suggested "
             "from the cloud's nearest-neighbour spacing on load")
         min_spin = QtWidgets.QSpinBox(); min_spin.setRange(1, 1000000); min_spin.setValue(10)
-        min_spin.setPrefix("min "); min_spin.setToolTip("Minimum cluster size (points)")
-        b_clu = QtWidgets.QPushButton("Cluster"); b_clu.setProperty("accent", True)
-        b_csv3 = QtWidgets.QPushButton("Copy as CSV")
+        min_spin.setPrefix(tr("min ")); min_spin.setToolTip(tr("Minimum cluster size (points)"))
+        b_clu = QtWidgets.QPushButton(tr("Cluster")); b_clu.setProperty("accent", True)
+        b_csv3 = QtWidgets.QPushButton(tr("Copy as CSV"))
         for wdg in (b_load3, b_demo3, tol_spin, min_spin, b_clu):
             bar3.addWidget(wdg)
         bar3.addStretch(1); bar3.addWidget(b_csv3)
@@ -16724,7 +17258,7 @@ def build_window(model=None, start_mode="pipeline"):
         v3 = Viewer3D()
         split3.addWidget(table3, 3); split3.addWidget(v3, 2)
         v3l.addLayout(bar3); v3l.addWidget(info3); v3l.addLayout(split3, 1)
-        tabs.addTab(w3, "3-D clusters")
+        tabs.addTab(w3, tr("3-D clusters"))
 
         def _recluster():
             P = feat["P"]
@@ -16772,13 +17306,13 @@ def build_window(model=None, start_mode="pipeline"):
 
         def _load_cloud():
             path, _ = QtWidgets.QFileDialog.getOpenFileName(
-                dlg, "Open point cloud", "", _POINT_FILE_FILTER)
+                dlg, tr("Open point cloud"), "", _POINT_FILE_FILTER)
             if not path:
                 return
             try:
                 kind, A, F_, C = _load_3d_file(path)
             except Exception as e:
-                report_error("point cloud", e); return
+                report_error("Could not open point cloud", e, open_path=path, file_kind="model"); return
             _set_cloud(A, colors=C, label=os.path.basename(path))
 
         def _on_row3_selected():
@@ -16789,7 +17323,7 @@ def build_window(model=None, start_mode="pipeline"):
         def _copy_csv3():
             QtWidgets.QApplication.clipboard().setText(
                 feature_table_csv(feat["headers3"], feat["rows3"]))
-            flash("cluster table copied as CSV (%d rows)" % len(feat["rows3"]))
+            flash(tr("cluster table copied as CSV (%d rows)") % len(feat["rows3"]))
 
         b_load3.clicked.connect(lambda _=False: _load_cloud())
         b_demo3.clicked.connect(lambda _=False: _set_cloud(demo_cluster_cloud()[0],
@@ -16822,19 +17356,20 @@ def build_window(model=None, start_mode="pipeline"):
     win._display_actions = {}
 
     def _set_display_mode(mode):
-        i = display.findText(mode)
+        i = display.findData(mode)
         if i >= 0:
             display.setCurrentIndex(i)             # fires currentIndexChanged -> show_result
 
-    for _mode in [display.itemText(i) for i in range(display.count())]:
-        _a = QtGui.QAction(_mode, win); _a.setCheckable(True); _disp_group.addAction(_a)
+    for _i in range(display.count()):
+        _mode = display.itemData(_i)
+        _a = QtGui.QAction(display.itemText(_i), win); _a.setCheckable(True); _disp_group.addAction(_a)
         disp_menu.addAction(_a); win._display_actions[_mode] = _a
         _a.triggered.connect(lambda _=False, mo=_mode: _set_display_mode(mo))
 
-    def _sync_display_menu(text=None):
-        a = win._display_actions.get(text if text is not None else display.currentText())
+    def _sync_display_menu(_index=None):
+        a = win._display_actions.get(display.currentData())
         a and a.setChecked(True)
-    display.currentTextChanged.connect(_sync_display_menu)
+    display.currentIndexChanged.connect(_sync_display_menu)
     _sync_display_menu()
     menu_view.addSeparator(); menu_view.addAction(act_3d)
     win._display_menu = disp_menu
@@ -16983,13 +17518,13 @@ def build_window(model=None, start_mode="pipeline"):
                 val = model.result_upto(idx)
             except Exception as e:
                 _log_disp(name, args, False, error=truncate(e, 80))
-                flash("%s: %s" % (name, truncate(e, 80)))
+                flash(tr("%s: %s") % (name, truncate(e, 80)))
                 return
             if name == "disp_region":
                 shown = apply_display(val, "region overlay", base=model.image,
                                       draw=state["draw"])
             else:
-                shown = apply_display(val, display.currentText(), base=model.image,
+                shown = apply_display(val, display.currentData(), base=model.image,
                                       draw=state["draw"])
             ok = False
             if isinstance(shown, np.ndarray) and shown.ndim in (2, 3):
@@ -17070,7 +17605,7 @@ def build_window(model=None, start_mode="pipeline"):
                     sub._fs_disp3d_slot = slot
             except Exception as e:
                 _log_disp(name, args, False, error=truncate(e, 100))
-                flash("%s: %s" % (name, truncate(e, 100)))
+                flash(tr("%s: %s") % (name, truncate(e, 100)))
                 return
             _log_disp(name, args, True, kind=data[0],
                       n_points=int(np.asarray(data[1]).shape[0]))
@@ -17126,9 +17661,11 @@ def build_window(model=None, start_mode="pipeline"):
                             if s in mdi.subWindowList()
                             and getattr(s, "_fs_directive_slot", None) == open_slot), None)
                 if sub is None:
-                    sub = new_graphics_window(title="Graphics (program %d)" % open_slot)
+                    sub = new_graphics_window()
                     if sub is None:                    # window cap reached — skip placement
                         continue
+                    sub._fs_title_key = "Graphics (program %d)"
+                    sub.setWindowTitle(tr(sub._fs_title_key) % open_slot)
                     sub._fs_directive_slot = open_slot
                 else:
                     win._current_gfx = sub
@@ -17159,7 +17696,7 @@ def build_window(model=None, start_mode="pipeline"):
             elif name == "dev_close_window":
                 sub = win._current_gfx
                 if sub is win._primary_gsub:
-                    flash("the primary graphics window stays open (resident view)")
+                    flash(tr("the primary graphics window stays open (resident view)"))
                 elif sub is not None and sub in mdi.subWindowList():
                     sub.close()
                     win._current_gfx = win._primary_gsub
@@ -17284,7 +17821,7 @@ def build_window(model=None, start_mode="pipeline"):
         # hand: execution (threads / timeout), windows (cap), display defaults (LUT /
         # region draw), and the developer surface (editor font / run interpreter).
         dlg = QtWidgets.QDialog(win)
-        dlg.setWindowTitle("System settings — Fullseye Studio")
+        dlg.setWindowTitle(tr("System settings") + " — Fullseye Studio")
         tag_dialog(dlg, "system")
         # -- category tree (left, whole-picture overview) + one page per category
         #    (right), Qt Creator preferences style (user spec 2026-08-30) --
@@ -17304,45 +17841,45 @@ def build_window(model=None, start_mode="pipeline"):
             cat_tree.addTopLevelItem(it)
             return pg
         th = QtWidgets.QSpinBox(); th.setRange(0, 256); th.setValue(_get_system_param("thread_num"))
-        th.setToolTip("set_system('thread_num'): OpenCV worker threads (0 = default / all). "
-                      "Affects interactive operator speed.")
+        th.setToolTip(tr("set_system('thread_num'): OpenCV worker threads (0 = default / all). "
+                         "Affects interactive operator speed."))
         to = QtWidgets.QSpinBox(); to.setRange(0, 600000); to.setSuffix(" ms")
         to.setValue(_get_system_param("operator_timeout"))
-        to.setToolTip("set_operator_timeout: SOFT per-stage timeout — a slower stage is flagged "
-                      "in Run status (native ops cannot be hard-interrupted; 0 = off).")
+        to.setToolTip(tr("set_operator_timeout: SOFT per-stage timeout — a slower stage is flagged "
+                         "in Run status (native ops cannot be hard-interrupted; 0 = off)."))
         mw = QtWidgets.QSpinBox(); mw.setRange(1, 4096)
         mw.setValue(_get_system_param("max_graphics_windows"))
-        mw.setToolTip("set_system('max_graphics_windows'): cap on open graphics windows.\n"
-                      "Guards every path (dev_open_window scripts, Ctrl+G, variable display) "
-                      "so a looping program cannot flood the MDI.")
+        mw.setToolTip(tr("set_system('max_graphics_windows'): cap on open graphics windows.\n"
+                         "Guards every path (dev_open_window scripts, Ctrl+G, variable display) "
+                         "so a looping program cannot flood the MDI."))
         sset = _settings()
         dmode = QtWidgets.QComboBox(); dmode.addItems(sorted(win._display_actions))
         cur_mode = next((m for m, a in win._display_actions.items() if a.isChecked()),
                         None)
         if cur_mode is not None:
             dmode.setCurrentText(cur_mode)
-        dmode.setToolTip("Default display mode (LUT) — applied now and restored on startup.")
+        dmode.setToolTip(tr("Default display mode (LUT) — applied now and restored on startup."))
         drawm = QtWidgets.QComboBox(); drawm.addItems(["fill", "margin"])
         drawm.setCurrentText(str(state["draw"].get("mode", "fill")))
-        drawm.setToolTip("dev_set_draw default: how a region result is painted over the image.")
+        drawm.setToolTip(tr("dev_set_draw default: how a region result is painted over the image."))
         drawlw = QtWidgets.QSpinBox(); drawlw.setRange(1, 9)
         drawlw.setValue(int(state["draw"].get("line_width", 1)))
-        drawlw.setToolTip("dev_set_line_width default for the margin draw mode.")
+        drawlw.setToolTip(tr("dev_set_line_width default for the margin draw mode."))
         fpt = QtWidgets.QSpinBox(); fpt.setRange(6, 32)
         fpt.setValue(int(sset.value("ui/mono_font_pt", 10)))
-        fpt.setToolTip("Monospace font size for the program editor, Python Editor tabs "
-                       "and code windows.")
+        fpt.setToolTip(tr("Monospace font size for the program editor, Python Editor tabs "
+                          "and code windows."))
         ffam = QtWidgets.QComboBox()             # code family: "" = studio_theme's table decides
         ffam.addItem(tr("Automatic"), "")
         for _f in studio_theme.code_font_choices():
             ffam.addItem(_f, _f)
         ffam.setCurrentIndex(max(0, ffam.findData(str(sset.value("ui/mono_font_family", "") or ""))))
-        ffam.setToolTip("Typeface of every place that shows or takes code. Automatic: the first installed face "
-                        "whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic).")
+        ffam.setToolTip(tr("Typeface of every place that shows or takes code. Automatic: the first installed face "
+                           "whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic)."))
         interp = QtWidgets.QLineEdit(str(sset.value("pyedit/interpreter", "") or ""))
-        interp.setPlaceholderText(sys.executable + "   (empty = this Studio's Python)")
-        interp.setToolTip("Interpreter used by the Python Editor's Run. Empty = the Python "
-                          "running Studio. A non-existent path is refused (fail-closed).")
+        interp.setPlaceholderText(tr("%s   (empty = this Studio's Python)") % sys.executable)
+        interp.setToolTip(tr("Interpreter used by the Python Editor's Run. Empty = the Python "
+                             "running Studio. A non-existent path is refused (fail-closed)."))
         # ★2026-11-13: Python のファイルへの自動保存(既定は切。メニュー Run ▸ Program mode ▸ Autosave と同じ設定)
         _pm_set = getattr(win, "_pymode", None)
         asave = QtWidgets.QComboBox()
@@ -17407,6 +17944,8 @@ def build_window(model=None, start_mode="pipeline"):
         root.addLayout(body, 1)
         bb = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        bb.button(QtWidgets.QDialogButtonBox.Ok).setText(tr("OK"))
+        bb.button(QtWidgets.QDialogButtonBox.Cancel).setText(tr("Cancel"))
         bb.accepted.connect(dlg.accept); bb.rejected.connect(dlg.reject)
         root.addWidget(bb)
         dlg.resize(640, 420)
@@ -17442,7 +17981,7 @@ def build_window(model=None, start_mode="pipeline"):
                 _pm_set.set_autosave_file(("off", "idle", "focus")[asave.currentIndex()], asave_s.value())
             if system_reason or reason:
                 return                         # 理由は write_settings が出した。「applied」とは言わない
-            flash("settings applied (threads %d · timeout %d ms · windows ≤%d · font %dpt)"
+            flash(tr("settings applied (threads %d · timeout %d ms · windows ≤%d · font %dpt)")
                   % (th.value(), to.value(), mw.value(), fpt.value()))
     win._open_system_settings = open_system_settings
 
@@ -17523,7 +18062,9 @@ def build_window(model=None, start_mode="pipeline"):
         synthetic = eb.provenance.startswith("synthetic")
         dlg = QtWidgets.QDialog(win)
         dlg.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        dlg.setWindowTitle("Compound eye → brain — %s" % ("synthetic surrogate" if synthetic else "MaleCNS right eye + hubs"))
+        title = tr("Compound eye → brain (connectome wave)…").rstrip("…")
+        provenance = tr(" — synthetic surrogate") if synthetic else tr(" — MaleCNS right eye + hubs")
+        dlg.setWindowTitle(title + provenance)
         tag_dialog(dlg, "viewer", backend="conngraph reservoir (numpy)")
         lay = QtWidgets.QVBoxLayout(dlg)
         cap = QtWidgets.QLabel("Move the mouse over the eye: the column under the cursor is stimulated and the response "
@@ -17545,11 +18086,12 @@ def build_window(model=None, start_mode="pipeline"):
         v3 = Viewer3D(); v3.setMinimumSize(480, 480); row.addWidget(v3, 1)
         ctl = QtWidgets.QHBoxLayout(); lay.addLayout(ctl)
         mode = QtWidgets.QComboBox()
-        mode.addItems(["cursor: stimulate the column under the mouse", "image: feed the current Studio image through the eye"])
+        mode.addItems([tr("cursor: stimulate the column under the mouse"),
+                       tr("image: feed the current Studio image through the eye")])
         ctl.addWidget(mode)
-        shuffle = QtWidgets.QCheckBox("degree-preserving shuffle (control)"); ctl.addWidget(shuffle)
-        radius = QtWidgets.QSpinBox(); radius.setRange(0, 4); radius.setValue(1); radius.setPrefix("neighbourhood r = "); ctl.addWidget(radius)
-        status = QtWidgets.QLabel("hover over the eye"); status.setProperty("hint", True); lay.addWidget(status)
+        shuffle = QtWidgets.QCheckBox(tr("degree-preserving shuffle (control)")); ctl.addWidget(shuffle)
+        radius = QtWidgets.QSpinBox(); radius.setRange(0, 4); radius.setValue(1); radius.setPrefix(tr("neighbourhood r = ")); ctl.addWidget(radius)
+        status = QtWidgets.QLabel(tr("hover over the eye")); status.setProperty("hint", True); lay.addWidget(status)
         # 背景 = 全 soma(間引き)、前景 = 部分グラフ。脳を上にする(z を反転)
         flip = lambda Q: np.column_stack([Q[:, 0], Q[:, 1], -Q[:, 2]])          # noqa: E731
         bg = eb.P_all[:: max(1, eb.P_all.shape[0] // 40000)]
@@ -17619,6 +18161,7 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._state = state; dlg._viewer = v3; dlg._mode = mode; dlg._shuffle = shuffle
         win._eye_brain_dialog = dlg
         dlg.resize(900, 560)
+        win._localize(dlg)
         dlg.show()
         return dlg
     win._open_eye_brain_panel = open_eye_brain_panel
@@ -17637,7 +18180,7 @@ def build_window(model=None, start_mode="pipeline"):
                 pass
         dlg = QtWidgets.QDialog(win)
         dlg.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        dlg.setWindowTitle("Video cube — space × time volume")
+        dlg.setWindowTitle(tr("Video cube (space × time volume)…").rstrip("…"))
         tag_dialog(dlg, "viewer", backend="videocube (numpy + scipy)")
         lay = QtWidgets.QVBoxLayout(dlg)
         cap = QtWidgets.QLabel("Drag on the cube to orbit. Trails are coloured by time (blue = start, red = end); the static "
@@ -17679,12 +18222,12 @@ def build_window(model=None, start_mode="pipeline"):
         cut = CutLabel(); cut.setMinimumSize(300, 180); cut.setAlignment(QtCore.Qt.AlignCenter); right.addWidget(cut, 1)
         frame_lbl = QtWidgets.QLabel(); frame_lbl.setMinimumSize(300, 180); frame_lbl.setAlignment(QtCore.Qt.AlignCenter); right.addWidget(frame_lbl, 1)
         ctl = QtWidgets.QHBoxLayout(); lay.addLayout(ctl)
-        source = QtWidgets.QComboBox(); source.addItems(["demo clip (three objects crossing)", "open a clip or stack…"]); ctl.addWidget(source)
-        mode = QtWidgets.QComboBox(); mode.addItems(["motion (clip)", "dark (EM stack: membranes)", "bright (fluorescence)"]); ctl.addWidget(mode)
-        plane = QtWidgets.QComboBox(); plane.addItems(["xt slit scan", "yt slit scan", "xy frame"]); ctl.addWidget(plane)
+        source = QtWidgets.QComboBox(); source.addItems([tr("demo clip (three objects crossing)"), tr("open a clip or stack…")]); ctl.addWidget(source)
+        mode = QtWidgets.QComboBox(); mode.addItems([tr("motion (clip)"), tr("dark (EM stack: membranes)"), tr("bright (fluorescence)")]); ctl.addWidget(mode)
+        plane = QtWidgets.QComboBox(); plane.addItems([tr("xt slit scan"), tr("yt slit scan"), tr("xy frame")]); ctl.addWidget(plane)
         pos = QtWidgets.QSlider(QtCore.Qt.Horizontal); pos.setRange(0, 100); pos.setValue(50); ctl.addWidget(pos, 1)
-        save_btn = QtWidgets.QPushButton("Save GIF…"); ctl.addWidget(save_btn)
-        status = QtWidgets.QLabel("loading the demo clip"); status.setProperty("hint", True); lay.addWidget(status)
+        save_btn = QtWidgets.QPushButton(tr("Save GIF…")); ctl.addWidget(save_btn)
+        status = QtWidgets.QLabel(tr("loading the demo clip")); status.setProperty("hint", True); lay.addWidget(status)
         state = {"clip": None, "A": None, "C": None, "yaw": 35.0, "pitch": 22.0, "t": 0, "cut": None, "name": ""}
         MODES = ("motion", "dark", "bright")
         PLANES = ("xt", "yt", "xy")
@@ -17793,7 +18336,7 @@ def build_window(model=None, start_mode="pipeline"):
             if source.currentIndex() == 0:
                 state["clip"], state["name"] = demo_clip()
             else:
-                path, _f = QtWidgets.QFileDialog.getOpenFileName(dlg, "Open a clip or a stack", "",
+                path, _f = QtWidgets.QFileDialog.getOpenFileName(dlg, tr("Open a clip or a stack"), "",
                                                                  "Clips and stacks (*.npy *.gif *.mp4 *.avi *.hdf *.h5 *.hdf5);;All files (*)")
                 if not path:
                     source.setCurrentIndex(0); return
@@ -17807,7 +18350,7 @@ def build_window(model=None, start_mode="pipeline"):
         def on_save():
             if state["clip"] is None:
                 return
-            path, _f = QtWidgets.QFileDialog.getSaveFileName(dlg, "Save the orbit as GIF", "video_cube.gif", "GIF (*.gif)")
+            path, _f = QtWidgets.QFileDialog.getSaveFileName(dlg, tr("Save the orbit as GIF"), "video_cube.gif", "GIF (*.gif)")
             if not path:
                 return
             m = MODES[mode.currentIndex()]
@@ -17840,6 +18383,7 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._load_file = load_file
         win._video_cube_dialog = dlg
         dlg.resize(980, 620)
+        win._localize(dlg)
         dlg.show()
         return dlg
     win._open_video_cube_panel = open_video_cube_panel
@@ -17882,14 +18426,16 @@ def build_window(model=None, start_mode="pipeline"):
             pass
 
     def load_frame_b():
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(win, "Open frame B", "",
-                                                        "Images (*.png *.jpg *.bmp *.tif)")
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(
+            win, tr("Open frame B"), _proj_path("image"),
+            tr("Images (%s)") % " ".join("*" + e for e in IMAGE_FILE_EXTS))
         if not path:
             return
+        _remember_dialog_path("image", path)
         try:
             arr = imgio.load(path)
         except Exception as e:
-            report_error("Could not open frame B", "%s\n\n%s" % (path, e)); return
+            report_error("Could not open frame B", e, open_path=path, file_kind="image"); return
         pmodel.set_frame_b(arr)
         flash("frame B loaded: " + os.path.basename(path))
 
@@ -17899,7 +18445,7 @@ def build_window(model=None, start_mode="pipeline"):
         easy to miss, leaving the user with a stale image and no explanation."""
         if not _run_gate():
             return
-        mode = percep_mode.currentText()
+        mode = percep_mode.currentData()
         try:
             rgb = pmodel.view(mode, model.image)
         except Exception as e:                                # missing/mismatched frame B, etc.
@@ -17921,7 +18467,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     def save_pipe():
         import json
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, "Save pipeline", _proj_path("pipeline", "pipeline.json"),
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(win, tr("Save pipeline"), _proj_path("pipeline", "pipeline.json"),
                                                         "JSON (*.json)")
         if not path:
             return
@@ -17929,16 +18475,19 @@ def build_window(model=None, start_mode="pipeline"):
             model.input_path = state.get("image_path")          # saved as "input" (path as given + sha256)
             _atomic_write_text(path, json.dumps(model.to_dict(), indent=2))   # never a half file
         except Exception as e:                                # permission / bad path / full disk
-            report_error("Could not save pipeline", "%s\n\n%s" % (path, e)); return
+            report_error("Could not save pipeline", e, save_path=path, file_kind="pipeline"); return
         state["dirty"] = False                                # now matches a file on disk
         state["sample_stages"] = None                         # 以後の基準はファイル(見本の形に戻しても未保存)
         state["pipe_path"] = os.path.abspath(path)
+        _remember_dialog_path("pipeline", path)
         _push_recent(path); _set_title()
         flash(tr("saved %s") % os.path.basename(path))
 
     def _pending_notice():
         """確認待ちの結果を誤認させない表示文。Notice that prevents pending input/result confusion."""
-        return tr("The saved input is not loaded yet. Choose how Studio should continue.")
+        pending = state.get("input_pending") or {}
+        name = os.path.basename(str(pending.get("ref", {}).get("path", "")))
+        return tr("The saved input file %s is not loaded yet. Choose how Studio should continue.") % name
 
     def _decode_confirmed_input(held):
         """保持済みの同じバイト列を復号する。Decode the same bytes already held after confirmation."""
@@ -17986,9 +18535,15 @@ def build_window(model=None, start_mode="pipeline"):
             return False
         result = _read_confirmed_input(pending["ref"], pending["base_dir"])
         if result.get("data") is None:
-            state["input_notes"] = [result["message"]]
-            view.set_notice(_pending_notice() + "\n" + result["message"])
-            _refresh_problems_only(); flash(result["message"])
+            if isinstance(result.get("error"), FileNotFoundError):
+                name = os.path.basename(str(pending.get("ref", {}).get("path", "")))
+                message = tr("The original image %s was not found. Choose another image… or Keep the current image.") % name
+                pending["read_failed"] = True
+            else:
+                message = result["message"]
+            state["input_notes"] = [message]
+            view.set_notice(_pending_notice() + "\n" + message)
+            _refresh_problems_only(); flash(message)
             return False
         held = {"data": result["data"], "sha256": hashlib.sha256(result["data"]).hexdigest(),
                 "path": result["path"]}
@@ -18052,7 +18607,7 @@ def build_window(model=None, start_mode="pipeline"):
     }
 
     def _open_pipe_path(path):
-        if not confirm_discard("Open pipeline"):
+        if not confirm_discard(tr("Open pipeline")):
             return
         try:
             from json_strict import read_untrusted
@@ -18066,7 +18621,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             # load_dict validates into a temporary list before assigning, so the
             # pipeline currently on screen survives a bad file untouched.
-            report_error("Could not open pipeline", "%s\n\n%s" % (path, e)); return
+            report_error("Could not open pipeline", e, open_path=path, file_kind="pipeline"); return
         state["pipe_path"] = os.path.abspath(path)
         state["dirty"] = False                            # freshly loaded == matches the file
         state["sample_stages"] = None                     # 基準はファイル
@@ -18094,7 +18649,7 @@ def build_window(model=None, start_mode="pipeline"):
             elif res["status"] == "needs_confirmation":
                 state["input_pending"] = {
                     "given": res["given"], "reason": res["reason"],
-                    "base_dir": base_dir, "ref": dict(model.input_ref),
+                    "base_dir": base_dir, "ref": dict(model.input_ref), "read_failed": False,
                 }
                 state["input_notes"] = [res["message"]]
             else:
@@ -18146,21 +18701,42 @@ def build_window(model=None, start_mode="pipeline"):
         try:
             text, cut = studio_project.read_text_limited(path)
         except OSError as e:
-            report_error("Could not open file", "%s\n\n%s" % (path, e)); return None
+            report_error("Could not open file", e, open_path=path, file_kind="params"); return None
         title = os.path.basename(path) + " (" + tr("read-only") + ")"
         sub_ = open_code_window(title, text + ("\n\n... " + tr("(cut: the file is larger than 1 MB)") if cut else ""),
                                 source_path=os.path.abspath(path))
         return sub_
     win._open_params_file = open_params_file
 
+    def _remember_dialog_path(kind, path):
+        """Remember the last folder used by a dialog kind for this Studio session."""
+        if not path:
+            return
+        folder = os.path.dirname(os.path.abspath(os.fspath(path)))
+        if os.path.isdir(folder):
+            state.setdefault("last_dialog_dirs", {})[kind] = folder
+
     def _proj_path(kind, default=""):
-        """プロジェクトが開いている間の、保存・開くダイアログの初期位置(種類の置き場所。無ければ聞く)。閉じていれば *default*。"""
+        """Return a dialog start path for a project kind.
+
+        プロジェクトが無い時は、このセッションで同じ種類に最後に使った
+        フォルダーを優先し、まだ無ければ開いた画像のフォルダーを使う。
+        プロジェクトがある時の種類別フォルダー規則は変えない。
+        """
         pj = getattr(win, "_project", None)
         if not pj or not pj["root"]():
+            remembered = state.get("last_dialog_dirs", {}).get(kind)
+            if remembered and os.path.isdir(remembered):
+                return os.path.join(remembered, os.path.basename(default)) if default else remembered
+            image_path = state.get("image_path")
+            if image_path:
+                image_dir = os.path.dirname(str(image_path))
+                return os.path.join(image_dir, default) if default else image_dir
             return default
         d = pj["ensure_kind_dir"](kind)
         return (os.path.join(d, default) if default else d) if d else default
     win._proj_path = _proj_path
+    win._remember_dialog_path = _remember_dialog_path
 
     def _pick_dir(title, start):
         return QtWidgets.QFileDialog.getExistingDirectory(win, title, start or "")
@@ -18208,8 +18784,6 @@ def build_window(model=None, start_mode="pipeline"):
         win._layout_state = studio_layout.set_override(win._layout_state, "project", visible=True, collapsed=False)
         _apply_layout_state(); dock_project.show(); dock_project.raise_(); _save_layout_state()
         win._project["tree"].setFocus()
-    act_project_panel.triggered.connect(lambda _=False: _show_project_panel())
-
     def _params_strip_rule(w_, h_, now_):
         return studio_panels.strip_side(w_, h_, now_, win._panels.get("strip_mode", "auto"))
 
@@ -18227,8 +18801,9 @@ def build_window(model=None, start_mode="pipeline"):
     _rebuild_recent_folders()
 
     def open_pipe():
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(win, "Open pipeline", _proj_path("pipeline"), "JSON (*.json)")
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(win, tr("Open pipeline"), _proj_path("pipeline"), "JSON (*.json)")
         if path:
+            _remember_dialog_path("pipeline", path)
             _open_pipe_path(path)
 
     # drag-and-drop dispatcher: image file -> base frame, .json -> pipeline.
@@ -18284,9 +18859,9 @@ def build_window(model=None, start_mode="pipeline"):
             ev = motionio.read_events(path)
             fr = motionio.events_to_frames(ev, 48)
         except Exception as e:
-            report_error("Could not open events", "%s\n\n%s" % (path, e)); return None
+            report_error("Could not open events", e, open_path=path, file_kind="events"); return None
         m = float(np.abs(fr).max()) or 1.0
-        flash("events %s: %s events, %d×%d, columns %s%s" % (
+        flash(tr("events %s: %s events, %d×%d, columns %s%s") % (
             os.path.basename(path), f"{ev['x'].size:,}", ev["shape"][1], ev["shape"][0], ev["columns"],
             " (guessed from the data)" if ev["guessed"] else ""))
         return open_video_cube_panel(clip=0.5 + 0.5 * fr / m, name=os.path.basename(path))
@@ -18296,17 +18871,30 @@ def build_window(model=None, start_mode="pipeline"):
         try:
             a = np.asarray(np.load(path, allow_pickle=False), np.float64)
         except Exception as e:
-            report_error("Could not open array", "%s\n\n%s" % (path, e)); return False
+            report_error("Could not open array", e, open_path=path, file_kind="array"); return False
+        notices = []
         if a.ndim == 3:
             a = a[..., :3].mean(axis=2)
-        lo, hi = float(np.nanmin(a)), float(np.nanmax(a))
+            notices.append(tr("loaded %s — a colour file, read as greyscale (the pipeline works on one channel)")
+                           % os.path.basename(path))
+        finite = a[np.isfinite(a)]
+        lo = float(finite.min()) if finite.size else 0.0
+        hi = float(finite.max()) if finite.size else 0.0
         if lo < 0.0 or hi > 1.0:
             a = (a - lo) / (hi - lo) if hi > lo else np.zeros_like(a)
-            flash("%s: values [%.4g, %.4g] mapped to [0, 1]" % (os.path.basename(path), lo, hi))
-        model.set_image(np.nan_to_num(a))
+            notices.append(tr("%s: values [%.4g, %.4g] mapped to [0, 1]") % (os.path.basename(path), lo, hi))
+        nonfinite = int((~np.isfinite(a)).sum())
+        if nonfinite:
+            a = np.nan_to_num(a, nan=0.0, posinf=0.0, neginf=0.0)
+            notices.append(tr("loaded %s — NaN/Inf %d pixels were set to 0") % (os.path.basename(path), nonfinite))
+        if not notices:
+            notices.append(tr("loaded %s") % os.path.basename(path))
+        flash(" · ".join(notices))
+        model.set_image(a)
+        _clear_input_file_errors()
         state["image_path"] = os.path.abspath(path); state["fit_next"] = True
         state["input_sample"] = None
-        _set_title(); show_result()
+        _set_title(); show_result(); refresh_problems(model.cached_step_states())
         return True
     win.drop_handler = _handle_drop
 
@@ -18481,6 +19069,8 @@ def build_window(model=None, start_mode="pipeline"):
         return out
     win.rescue_unsaved = _rescue_unsaved
     win._perception = {"model": pmodel, "mode": percep_mode, "run": run_perception}
+    win._display_combo = display
+    win._ab_controls = {"mode": ab_mode, "difference": ab_diff}
     win._flash = flash
     win._state = state                                   # for tests / headless driving
     win._knob_sliders = (sa, sb)
@@ -18497,6 +19087,7 @@ def build_window(model=None, start_mode="pipeline"):
         "open_image": act_open_img, "demo": act_demo, "save_result": act_save_res,
         "save_view": act_save_view, "copy_result": act_copy_res,
         "open_pipeline": act_open_pipe, "save_pipeline": act_save_pipe, "export": act_export,
+        "code_to_editor": act_code_to_editor, "result_to_ledger": act_result_to_ledger,
         "quit": act_quit, "remove": act_remove, "move_up": act_up, "move_down": act_down,
         "clear": act_clear, "undo": act_undo, "redo": act_redo,
         "zoom_in": act_zin, "zoom_out": act_zout, "fit": act_fit,
@@ -18506,6 +19097,7 @@ def build_window(model=None, start_mode="pipeline"):
         "verify_exported": act_roundtrip, "batch_apply": act_batch,
         "feature_inspection": act_featins, "viewer_3d": act_viewer3d,
         "op_reference": act_op_help, "samples": act_samples, "about": act_about,
+        "image_focus": act_focus_image, "find_panel": act_find_panel,
         "dbg_run": act_dbg_run, "dbg_step": act_dbg_step, "dbg_reset": act_dbg_reset,
         "duplicate_stage": act_dup, "bypass": act_bypass, "move_top": act_top, "move_bottom": act_bottom,
         "focus_search": act_focus_search, "pin_a": act_pin, "run_selection": act_run_sel,
@@ -18566,7 +19158,7 @@ def build_window(model=None, start_mode="pipeline"):
             else:
                 d.setFloating(False)
         if win._flash:
-            win._flash("panels floated for multi-display" if floating else "panels re-docked")
+            win._flash(tr("panels floated for multi-display" if floating else "panels re-docked"))
     act_float_all = _act("Float all panels (multi-display)", None,
                          "Detach every tool panel to its own window — move them across monitors")
     act_dock_all = _act("Dock all panels", None, "Re-dock every floated tool panel")
@@ -18602,7 +19194,7 @@ def build_window(model=None, start_mode="pipeline"):
                 live = [s for s in win._graphics_windows if s in mdi.subWindowList()]
                 sub = live[-1] if live else None
             if sub is None:
-                win._flash and win._flash("no graphics window to detach")
+                win._flash and win._flash(tr("no graphics window to detach"))
                 return None
             inner = sub.widget()
             if inner is not None and inner.objectName() == "graphics_primary":
@@ -18611,7 +19203,7 @@ def build_window(model=None, start_mode="pipeline"):
                 # closing the detached top-level) would destroy those controls and
                 # leave update_actions poking at freed QPushButtons. It is the
                 # HDevelop-style resident "current" window — keep it in the workspace.
-                win._flash and win._flash("the primary graphics window stays in the workspace")
+                win._flash and win._flash(tr("the primary graphics window stays in the workspace"))
                 return None
             title = sub.windowTitle()
             mdi.removeSubWindow(sub)                # reparents inner to no parent
@@ -18620,7 +19212,12 @@ def build_window(model=None, start_mode="pipeline"):
             top = QtWidgets.QMainWindow(win)
             top.setWindowFlag(QtCore.Qt.Window, True)
             top.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
-            top.setWindowTitle((title or "Graphics") + " — detached")
+            top._fs_auto_title = getattr(sub, "_fs_auto_title", False)
+            top._fs_title_key = getattr(sub, "_fs_title_key", None)
+            top._fs_handle = getattr(sub, "_fs_handle", 0)
+            title_key = getattr(top, "_fs_title_key", None)
+            base = (tr(title_key) % top._fs_handle) if title_key else (title or (tr("Graphics %d") % top._fs_handle))
+            top.setWindowTitle(base + tr(" — detached"))
             top.setStyleSheet(win.styleSheet())
             if os.path.exists(_ICON_PATH):
                 top.setWindowIcon(QtGui.QIcon(_ICON_PATH))
@@ -18632,7 +19229,7 @@ def build_window(model=None, start_mode="pipeline"):
                 lambda _obj=None, ref=top_ref: _forget_detached_graphics(ref()))
             top.show()
             win._detached_graphics.append(top)
-            win._flash and win._flash("detached %s from the workspace" % (title or "graphics"))
+            win._flash and win._flash(tr("detached %s from the workspace") % (title or tr("Graphics window")))
             return top
         except Exception as e:                     # never let a window op crash the app
             report_error("Detach graphics", e)
@@ -18650,10 +19247,14 @@ def build_window(model=None, start_mode="pipeline"):
         try:
             top = top or (win._detached_graphics[-1] if win._detached_graphics else None)
             if top is None:
-                win._flash and win._flash("no detached graphics window to reattach")
+                win._flash and win._flash(tr("no detached graphics window to reattach"))
                 return None
             inner = top.takeCentralWidget()
-            title = top.windowTitle().replace(" — detached", "")
+            title = top.windowTitle()
+            detached_suffix = tr(" — detached")
+            if title.endswith(detached_suffix):
+                title = title[:-len(detached_suffix)]
+            auto_title = getattr(top, "_fs_auto_title", False)
             if top in win._detached_graphics:
                 win._detached_graphics.remove(top)
             top.close(); top.deleteLater()
@@ -18662,10 +19263,15 @@ def build_window(model=None, start_mode="pipeline"):
             sub = mdi.addSubWindow(inner)
             win._gfx_handle_seq += 1
             sub._fs_handle = win._gfx_handle_seq        # a reattached window gets a fresh handle
-            sub.setWindowTitle(title or ("Graphics %d" % sub._fs_handle))
+            sub._fs_auto_title = auto_title
+            sub._fs_title_key = getattr(top, "_fs_title_key", None)
+            if sub._fs_title_key:
+                sub.setWindowTitle(tr(sub._fs_title_key) % sub._fs_handle)
+            else:
+                sub.setWindowTitle(tr("Graphics %d") % sub._fs_handle if auto_title else title)
             sub.resize(440, 360); sub.show()
             _track_graphics_window(sub, view=inner)
-            win._flash and win._flash("reattached %s to the workspace" % (title or "graphics"))
+            win._flash and win._flash(tr("reattached %s to the workspace") % (title or tr("Graphics window")))
             return sub
         except Exception as e:
             report_error("Reattach graphics", e)
@@ -18692,7 +19298,7 @@ def build_window(model=None, start_mode="pipeline"):
             return False
         win._preset_store[name] = (win.saveGeometry(), win.saveState())
         _persist_presets(); win._rebuild_layouts_menu()
-        win._flash and win._flash("saved layout '%s'" % name)
+        win._flash and win._flash(tr("saved layout '%s'") % name)
         return True
     win._save_layout_preset = save_layout_preset
 
@@ -18708,7 +19314,7 @@ def build_window(model=None, start_mode="pipeline"):
                 win.restoreState(st)
         except Exception as e:
             report_error("Apply layout", e); return False
-        win._flash and win._flash("applied layout '%s'" % name)
+        win._flash and win._flash(tr("applied layout '%s'") % name)
         return True
     win._apply_layout_preset = apply_layout_preset
 
@@ -18716,7 +19322,7 @@ def build_window(model=None, start_mode="pipeline"):
         if name in win._preset_store:
             del win._preset_store[name]
             _persist_presets(); win._rebuild_layouts_menu()
-            win._flash and win._flash("deleted layout '%s'" % name)
+            win._flash and win._flash(tr("deleted layout '%s'") % name)
             return True
         return False
     win._delete_layout_preset = delete_layout_preset
@@ -18727,7 +19333,7 @@ def build_window(model=None, start_mode="pipeline"):
         for _k in ("operators", "pipeline", "display", "program", "variables"):
             win._docks[_k].show()                  # ... then every main panel (the rest stay on the panel bar)
         win._docks["operators"].raise_()
-        win._flash and win._flash("layout: balanced (default)")
+        win._flash and win._flash(tr("layout: balanced (default)"))
 
     def layout_graphics_focus():
         for k in ("operators", "display", "program", "variables"):
@@ -18739,7 +19345,7 @@ def build_window(model=None, start_mode="pipeline"):
             target and target.showMaximized()
         except Exception:
             pass
-        win._flash and win._flash("layout: graphics focus")
+        win._flash and win._flash(tr("layout: graphics focus"))
 
     def layout_code_focus():
         for k in ("operators", "display"):
@@ -18747,7 +19353,7 @@ def build_window(model=None, start_mode="pipeline"):
         for k in ("pipeline", "program", "variables"):
             win._docks[k].show()
         win._docks["program"].raise_()
-        win._flash and win._flash("layout: code focus")
+        win._flash and win._flash(tr("layout: code focus"))
 
     win._builtin_layouts = {"Balanced (default)": layout_balanced,
                             "Graphics focus": layout_graphics_focus,
@@ -18760,7 +19366,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     def _prompt_save_layout():
         try:
-            name, ok = QtWidgets.QInputDialog.getText(win, "Save layout", "Layout name:")
+            name, ok = QtWidgets.QInputDialog.getText(win, tr("Save layout"), tr("Layout name:"))
             if ok and str(name).strip():
                 _nm = str(name).strip()
                 if _nm in win._preset_store and not confirm_action(
@@ -18778,16 +19384,16 @@ def build_window(model=None, start_mode="pipeline"):
         # flat actions are owned by layouts_menu and survive clear()/rebuild.
         layouts_menu.clear()
         for nm, fn in win._builtin_layouts.items():
-            layouts_menu.addAction(nm).triggered.connect(lambda _=False, f=fn: f())
+            layouts_menu.addAction(tr(nm)).triggered.connect(lambda _=False, f=fn: f())
         layouts_menu.addSeparator()
-        layouts_menu.addAction("Save current layout as…").triggered.connect(_prompt_save_layout)
+        layouts_menu.addAction(tr("Save current layout as…")).triggered.connect(_prompt_save_layout)
         if win._preset_store:
             layouts_menu.addSeparator()
             for nm in sorted(win._preset_store):
-                layouts_menu.addAction("Apply layout: %s" % nm).triggered.connect(
+                layouts_menu.addAction(tr("Apply layout: %s") % nm).triggered.connect(
                     lambda _=False, n=nm: apply_layout_preset(n))
             for nm in sorted(win._preset_store):
-                layouts_menu.addAction("Delete layout: %s" % nm).triggered.connect(
+                layouts_menu.addAction(tr("Delete layout: %s") % nm).triggered.connect(
                     lambda _=False, n=nm: confirm_action(
                         win, tr("Delete layout"),
                         tr("The saved layout '%s' is deleted. It cannot be brought back.") % n,
@@ -18838,49 +19444,85 @@ def build_window(model=None, start_mode="pipeline"):
     _UI_LANG["code"] = "en"                    # a fresh window starts from the base language
     win._lang_actions = {}
 
+    def _source_key(obj, value, tables):
+        """Return the English i18n key for a widget built in any UI language."""
+        try:
+            explicit = obj.property("_fs_i18n_key")
+            if isinstance(explicit, str) and explicit:
+                return explicit
+        except (AttributeError, RuntimeError):
+            pass
+        value = str(value or "")
+        if value in tables:
+            return value
+        # Qt stores a literal ampersand as ``&&`` in QAction text, while the
+        # translation table stores the human-facing single ampersand.
+        plain = value.replace("&&", "&")
+        if plain in tables:
+            return plain
+        lang = win._lang
+        for key, row in tables.items():
+            if isinstance(row, dict) and row.get(lang) in (value, plain):
+                return key
+        return value
+
     def _collect_labels(root):
         """(obj -> (setter-kind, english-text)) for the translatable chrome under
         *root*: actions, menus, buttons, group boxes and STATIC labels. Dynamic
         status labels (property hint/muted) are excluded so a language switch never
         clobbers a live status message."""
         out = {}
-        for a in root.findChildren(QtGui.QAction):
+        actions = ([root] if isinstance(root, QtGui.QAction) else []) + list(root.findChildren(QtGui.QAction))
+        for a in actions:
             if a.text():
-                out[a] = ("text", a.text())
-        for w in root.findChildren(QtWidgets.QMenu):
+                out[a] = ("text", _source_key(a, a.text(), STRINGS_I18N))
+        menus = ([root] if isinstance(root, QtWidgets.QMenu) else []) + list(root.findChildren(QtWidgets.QMenu))
+        for w in menus:
             if w.title():
-                out[w] = ("title", w.title())
-        for w in root.findChildren(QtWidgets.QGroupBox):
+                out[w] = ("title", _source_key(w, w.title(), STRINGS_I18N))
+        groups = ([root] if isinstance(root, QtWidgets.QGroupBox) else []) + list(root.findChildren(QtWidgets.QGroupBox))
+        for w in groups:
             if w.title():
-                out[w] = ("title", w.title())
-        for w in root.findChildren(QtWidgets.QPushButton):
+                out[w] = ("title", _source_key(w, w.title(), STRINGS_I18N))
+        buttons = ([root] if isinstance(root, QtWidgets.QPushButton) else []) + list(root.findChildren(QtWidgets.QPushButton))
+        for w in buttons:
             if w.text():
-                out[w] = ("text", w.text())
-        for w in root.findChildren(QtWidgets.QToolButton):
+                out[w] = ("text", _source_key(w, w.text(), STRINGS_I18N))
+        tools = ([root] if isinstance(root, QtWidgets.QToolButton) else []) + list(root.findChildren(QtWidgets.QToolButton))
+        for w in tools:
             if w.text():
-                out[w] = ("text", w.text())
-        for w in root.findChildren(QtWidgets.QLabel):
+                out[w] = ("text", _source_key(w, w.text(), STRINGS_I18N))
+        labels = ([root] if isinstance(root, QtWidgets.QLabel) else []) + list(root.findChildren(QtWidgets.QLabel))
+        for w in labels:
             if not w.text() or "<" in w.text():       # skip rich-text labels
                 continue
             if not w.property("hint") and not w.property("muted"):
-                out[w] = ("text", w.text())
-            elif w.text() in STRINGS_I18N:
+                out[w] = ("text", _source_key(w, w.text(), STRINGS_I18N))
+            elif _source_key(w, w.text(), STRINGS_I18N) in STRINGS_I18N:
                 # a status/hint label may be rewritten while the app runs: translate it only while it
                 # still shows the text it had (a live message is never clobbered by a language switch)
-                out[w] = ("text_guard", w.text())
+                out[w] = ("text_guard", _source_key(w, w.text(), STRINGS_I18N))
         # P-05 (2026-11-12): check boxes, radio buttons, search/placeholder text, dock + toolbar titles
         # used to stay in the language they were written in.
         for cls in (QtWidgets.QCheckBox, QtWidgets.QRadioButton):
-            for w in root.findChildren(cls):
+            for w in (([root] if isinstance(root, cls) else []) + list(root.findChildren(cls))):
                 if w.text():
-                    out[w] = ("text", w.text())
-        for w in root.findChildren(QtWidgets.QLineEdit):
+                    out[w] = ("text", _source_key(w, w.text(), STRINGS_I18N))
+        edits = ([root] if isinstance(root, QtWidgets.QLineEdit) else []) + list(root.findChildren(QtWidgets.QLineEdit))
+        for w in edits:
             if w.placeholderText():
-                out[w] = ("placeholder", w.placeholderText())
+                out[w] = ("placeholder", _source_key(w, w.placeholderText(), STRINGS_I18N))
         for cls in (QtWidgets.QDockWidget, QtWidgets.QToolBar):
-            for w in root.findChildren(cls):
+            for w in (([root] if isinstance(root, cls) else []) + list(root.findChildren(cls))):
                 if w.windowTitle():
-                    out[w] = ("wtitle", w.windowTitle())
+                    out[w] = ("wtitle", _source_key(w, w.windowTitle(), STRINGS_I18N))
+        if isinstance(root, (QtWidgets.QDialog, QtWidgets.QMainWindow)) and root.windowTitle():
+            out[root] = ("wtitle", _source_key(root, root.windowTitle(), STRINGS_I18N))
+        for tabs in (([root] if isinstance(root, QtWidgets.QTabWidget) else []) + list(root.findChildren(QtWidgets.QTabWidget))):
+            for i in range(tabs.count()):
+                page = tabs.widget(i)
+                if page is not None and tabs.tabText(i):
+                    out[(tabs, i)] = ("tab", _source_key(tabs, tabs.tabText(i), STRINGS_I18N))
         return out
     win._label_en.update(_collect_labels(win))
     win._label_shown = {}
@@ -18891,12 +19533,27 @@ def build_window(model=None, start_mode="pipeline"):
         for obj, (kind, en) in list((objs or win._label_en).items()):
             try:
                 txt = en if win._lang == "en" else STRINGS_I18N.get(en, {}).get(win._lang, en)
-                if kind == "text_guard" and obj.text() != win._label_shown.get(obj, en):
+                if kind == "text_guard" and hasattr(obj, "text") and obj.text() != win._label_shown.get(obj, en):
                     continue                           # the app wrote something else here: leave it
-                getattr(obj, _LABEL_SETTER[kind])(txt)
+                if kind == "tab":
+                    obj[0].setTabText(obj[1], txt)
+                elif isinstance(obj, QtGui.QAction):
+                    obj.setText(_escape_action_ampersands(txt))
+                else:
+                    getattr(obj, _LABEL_SETTER[kind])(txt)
                 win._label_shown[obj] = txt
             except Exception:
                 pass                                   # a deleted widget is skipped
+
+    def _sync_panel_search_names():
+        """Keep Find panel matching in step with the visible dock titles."""
+        names = {}
+        for panel, dock in win._docks.items():
+            english_title = win._label_en.get(dock, ("wtitle", dock.windowTitle()))[1]
+            english_name = PANEL_NAME_EN.get(panel)
+            names[panel] = (dock.windowTitle(), english_title, english_name,
+                            tr(english_title), tr(english_name) if english_name else None)
+        studio_layout._set_panel_search_names(names)
 
     def _apply_tooltips(items=None):
         for w, en in list((items or win._tt_en).items()):
@@ -18929,13 +19586,41 @@ def build_window(model=None, start_mode="pipeline"):
                         table.pop(obj, None)
                 except RuntimeError:
                     table.pop(obj, None)
+    def _refresh_shortcut_hints():
+        """Refresh non-QAction hints from the live keymap (非 QAction の案内を登録簿から更新する)。"""
+        ctl = getattr(win, "_keymap", None)
+        if ctl is None:
+            return
+        import studio_keymap as _km
+        keys = ctl.keymap.keys("run_all")
+        base = win._tt_en.get(b_runall, b_runall.toolTip())
+        translated = tr(base)
+        b_runall.setToolTip(_km.retarget_text(
+            translated, [(("Ctrl+Enter", "Ctrl+Return"), keys)], _UI_LANG.get("code", "en")))
+        i = selected_index()
+        refresh_stage_list(select=i if 0 <= i < len(model.stages) else None,
+                           sync_code=False, sync_ui=False)
+        for row in range(min(stage_list.count(), len(model.stages))):
+            item = stage_list.item(row)
+            item.setToolTip(_km.retarget_text(
+                item.toolTip(),
+                [(tuple(_km.Keymap().keys("bypass")), tuple(ctl.keymap.keys("bypass")))],
+                _UI_LANG.get("code", "en")))
+            item.setData(QtCore.Qt.UserRole + 1, item.toolTip())
+
+    win._refresh_shortcut_hints = _refresh_shortcut_hints
 
     def localize(root):
         """Register a lazily-built dialog/window subtree for localisation and apply
         the current language to it immediately (English snapshot = first sight)."""
-        tips = {w: w.toolTip() for w in root.findChildren(QtWidgets.QWidget)
-                if w.toolTip() and w not in win._tt_en}
-        tips.update({a: a.toolTip() for a in root.findChildren(QtGui.QAction)
+        tip_objects = ([root] if isinstance(root, QtWidgets.QWidget) else []) + list(root.findChildren(QtWidgets.QWidget))
+        tips = {w: (w.property("_fs_i18n_tip_key") or _source_key(w, w.toolTip(),
+                                                                  {**TOOLTIPS_I18N, **STRINGS_I18N}))
+                for w in tip_objects if w.toolTip() and w not in win._tt_en}
+        action_objects = ([root] if isinstance(root, QtGui.QAction) else []) + list(root.findChildren(QtGui.QAction))
+        tips.update({a: (a.property("_fs_i18n_tip_key") or _source_key(a, a.toolTip(),
+                                                                       {**TOOLTIPS_I18N, **STRINGS_I18N}))
+                     for a in action_objects
                      if a.toolTip() and a.toolTip() != a.text() and a not in win._tt_en})
         labels = {o: v for o, v in _collect_labels(root).items() if o not in win._label_en}
         win._tt_en.update(tips)
@@ -18950,16 +19635,25 @@ def build_window(model=None, start_mode="pipeline"):
         """tr() で組み立てた(ラベル表に載らない)文を、いまの言語で作り直す。コンボの先頭項目・段の欄・
         問題欄・つまみの名前と説明・空のコード欄のコメント。"""
         try:
+            for _combo in (strip_which, strip_count, ab_mode, ab_diff, display, percep_mode):
+                for _i in range(_combo.count()):
+                    _label = _combo.itemData(_i, QtCore.Qt.UserRole + 1)
+                    if isinstance(_label, str):
+                        _combo.setItemText(_i, tr(_label))
+            for _key, _action in getattr(win, "_display_actions", {}).items():
+                _action.setText(tr(_key))
             samples.setItemText(0, tr("— load a sample —"))
             cat.setItemText(0, tr("all categories"))
             _pj = getattr(win, "_project", None)
             if _pj:                                          # 第 2 便: プロジェクトのパネル(絞り込みの選択肢・標準フォルダの表示名)
                 _pj["retranslate"]()
             _fs_examples.setText(_fs_examples_text())        # 帯の「作例(492)」(数つきの文は表の行で引けない)
+            _rebuild_layouts_menu()
             _fs_fit_links()                                  # 文の長さが言語で変わる
             _update_region_table_button()                    # 「表で見る(N 個)」(数つきの文)
             refill_ops()                                     # 行の「段としては入れられません」と注記(S2)
             on_op_selected(op_list.currentItem())
+            _update_next_stage_hint()
             win._knob_spec_op = None                         # つまみの名前を言語で作り直す(spec は同じ)
             i = selected_index()
             refresh_stage_list(select=i if 0 <= i < len(model.stages) else None,
@@ -19001,6 +19695,31 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as exc:                             # noqa: BLE001 -- 表示の再構築が窓を壊さない
             _log_soft_failure("could not rebuild translated texts after a language switch", exc)
 
+    def _language_menu_label(code):
+        label = LANGUAGES.get(code, HELP_LANG_NAMES.get(code, code))
+        percent = LANGUAGE_TRANSLATION_PERCENT.get(code)
+        if code not in ("en", "ja") and percent is not None and percent < 100:
+            label = "%s (%s)" % (label, tr("Partial translation %d%%") % percent)
+        return label
+
+    def _refresh_language_labels():
+        for code, action in win._lang_actions.items():
+            action.setText(_language_menu_label(code))
+
+    def _refresh_graphics_titles():
+        for sub in win._graphics_windows:
+            title_key = getattr(sub, "_fs_title_key", None)
+            if title_key:
+                sub.setWindowTitle(tr(title_key) % sub._fs_handle)
+            elif getattr(sub, "_fs_auto_title", False):
+                sub.setWindowTitle(tr("Graphics %d") % sub._fs_handle)
+        for top in list(getattr(win, "_detached_graphics", []) or []):
+            title_key = getattr(top, "_fs_title_key", None)
+            if title_key or getattr(top, "_fs_auto_title", False):
+                base = ((tr(title_key) % getattr(top, "_fs_handle", 0)) if title_key
+                        else tr("Graphics %d") % getattr(top, "_fs_handle", 0))
+                top.setWindowTitle(base + tr(" — detached"))
+
     def apply_language(lang):
         # 受け付ける言語は i18n.json の 'languages' が決める —— ここに固定の許可リストを
         # 置いていたあいだ、メニューには出るのに選ぶと英語に戻る言語があった(表に足す
@@ -19015,8 +19734,11 @@ def build_window(model=None, start_mode="pipeline"):
             pass
         _apply_tooltips()
         _apply_labels()
+        _refresh_language_labels()
+        _refresh_graphics_titles()
         _update_current_indicator()
         _relocalize_dynamic()
+        _sync_panel_search_names()
         if getattr(win, "_apply_theme", None) is not None:
             win._apply_theme(save=False)          # the UI font stack is per language
         for code, a in win._lang_actions.items():
@@ -19087,7 +19809,7 @@ def build_window(model=None, start_mode="pipeline"):
     # no code change. English is always present as the base.
     _lang_group = QtGui.QActionGroup(win); _lang_group.setExclusive(True)
     for _code, _label in LANGUAGES.items():
-        _a = QtGui.QAction(_label, win); _a.setCheckable(True); _lang_group.addAction(_a)
+        _a = QtGui.QAction(_language_menu_label(_code), win); _a.setCheckable(True); _lang_group.addAction(_a)
         lang_menu.addAction(_a); win._lang_actions[_code] = _a
         _a.triggered.connect(lambda _checked=False, c=_code: apply_language(c))
     win._lang_actions.get("en") and win._lang_actions["en"].setChecked(True)
@@ -19225,10 +19947,21 @@ def build_window(model=None, start_mode="pipeline"):
             hits = [n for n in names if q.lower() in n.lower()] if q else names
             if q and not hits:
                 try:                                    # 名前に無ければ説明文から探す(和文も可)
-                    hits = [h["name"] for h in opassist.find(q, limit=40) if h.get("name") in names]
+                    hits = [(h.get("op") or h.get("name")) for h in opassist.find(q, limit=40)
+                            if (h.get("op") or h.get("name")) in names]
                 except Exception:                       # noqa: BLE001 — 検索は補助
                     hits = []
             op_list.clear(); op_list.addItems(hits)
+
+        def choose_first_search_result():
+            """Enter chooses the first visible ledger row, including fuzzy hits."""
+            if op_list.count() == 0:
+                return
+            if op_list.currentRow() < 0:
+                op_list.setCurrentRow(0)
+            item = op_list.currentItem()
+            if item is not None and item.text() != st["op"]:
+                select(item.text())
 
         def widget_for(spec):
             kind, d = spec.get("kind"), spec.get("default")
@@ -19480,6 +20213,7 @@ def build_window(model=None, start_mode="pipeline"):
 
         timer.timeout.connect(run)
         search.textChanged.connect(lambda _=0: fill_list())
+        search.returnPressed.connect(choose_first_search_result)
         op_list.currentTextChanged.connect(lambda n: n and n != st["op"] and select(n))
         b_run.clicked.connect(lambda _=False: run())
         b_copy.clicked.connect(lambda _=False: copy_code())
@@ -19627,7 +20361,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     # F5 の説明(実行の入口)もモードに合わせる: Python のモードでは F5 / Ctrl+R / Ctrl+Return は Python として走る
     _RUN_PY_EN = ((act_runall, "Run as Python", "Run the Program text as Python. Also F5 or Ctrl+R from any panel"),
-                  (act_dbg_run, "Run as Python (F5 / Ctrl+R)",
+                  (act_dbg_run, "Run as Python",
                    "Run the Program text as Python (debugger Run); when stopped at a breakpoint: continue"),
                   (b_runall, None, "Run the Program text as Python (Ctrl+Enter)"))
     _run_base = {}
@@ -19653,6 +20387,9 @@ def build_window(model=None, start_mode="pipeline"):
             act_runall.setToolTip(_keymap_text.tooltip_text(
                 act_runall.text().replace("&", "").replace("…", ""), act_runall.statusTip(),
                 _keymap.keymap.keys("run_all")))
+        refresh_hints = getattr(win, "_refresh_shortcut_hints", None)
+        if callable(refresh_hints):
+            refresh_hints()
 
     def _pm_first_steps(py):
         """起動時の案内(最初の 3 手)を Program 欄のモードに合わせる: Python のモードでは「F5 で例を実行」、
@@ -19679,10 +20416,12 @@ def build_window(model=None, start_mode="pipeline"):
         "dock_vars": dock_vars, "refresh_problems": _refresh_problems_only, "check": check_program_syntax,
         "sync_program": lambda: sync_program(force=True), "pipeline_text": program_text_from_model,
         "project_root": lambda: (win._project["root"]() if getattr(win, "_project", None) else None),
-        "proj_path": _proj_path, "set_title": _set_title, "show_panel": _pm_show_panel,
-        "report_error": lambda t_, x_: report_error(t_, x_), "demo_image": demo_image,
+        "proj_path": _proj_path, "remember_dialog_path": _remember_dialog_path,
+        "set_title": _set_title, "show_panel": _pm_show_panel,
+        "report_error": lambda t_, x_, **kw_: report_error(t_, x_, **kw_), "demo_image": demo_image,
         "act": _act, "menus": win._menus, "actions": win._actions, "palette_words": PALETTE_WORDS,
     }, start_mode=start_mode)
+    _update_next_stage_hint()  # pipeline mode also explains the next insertion before stage 1 / 段 1 の前にも次の挿入値を示す
     # 2026-11-15 (integration of the look branch): the Python mode was built after the scheme / density pass.
     # Its popups and the variables' message speak the scheme's roles (filled again on each switch), and the
     # pass runs again so its rows, gaps and code font come from the one table too.
@@ -19750,6 +20489,7 @@ def build_window(model=None, start_mode="pipeline"):
     refresh_stage_list(); show_result()      # refresh_stage_list syncs the knob panel
     state["dirty"] = False                   # a freshly-built window has nothing to lose
     state["renders"] = 0
+    _sync_panel_search_names()
     studio_theme.release_layout_item_wrappers()   # the build put filled layouts together (studio_theme.LayoutEntry)
     return win, model
 

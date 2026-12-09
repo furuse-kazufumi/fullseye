@@ -295,6 +295,13 @@
    "ko": "주 창",
    "de": "Hauptfenster"
   },
+  "Panel": {
+   "ja": "パネル",
+   "zh": "面板",
+   "tw": "面板",
+   "ko": "패널",
+   "de": "Bedienfeld"
+  },
   "Pipeline stage list": {
    "ja": "段の一覧",
    "zh": "流水线步骤列表",
@@ -378,6 +385,13 @@
    "tw": "主視窗",
    "ko": "주 창",
    "de": "dem Hauptfenster"
+  },
+  "panels": {
+   "ja": "パネル",
+   "zh": "面板",
+   "tw": "面板",
+   "ko": "패널",
+   "de": "Bedienfeldern"
   },
   "text fields": {
    "ja": "テキスト欄",
@@ -805,6 +819,13 @@
    "tw": "關閉影像視窗(Qt)",
    "ko": "그래픽 창 닫기 (Qt)",
    "de": "Grafikfenster schließen (Qt)"
+  },
+  "Panel menu": {
+   "ja": "パネルメニュー",
+   "zh": "面板菜单",
+   "tw": "面板選單",
+   "ko": "패널 메뉴",
+   "de": "Panelmenü"
   },
   "Keyboard shortcuts: part of the saved settings could not be used (Tools > Customize keyboard shortcuts)": {
    "ja": "キーボードのショートカット: 保存してあった設定の一部を使えなかった(ツール > キーボードのショートカットの設定)",

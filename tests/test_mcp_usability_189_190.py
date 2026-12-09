@@ -49,7 +49,9 @@ def test_named_physical_parameters_are_ledger_enumerated_and_fail_closed_for_eve
             errors = [row for row in bad["errors"]
                       if row["reason"] == "physical_parameter_out_of_range"]
             assert errors and ("not clipped" in errors[0]["detail"] or
-                               "not rounded" in errors[0]["detail"])
+                               "not rounded" in errors[0]["detail"] or
+                               "\u5207\u308a\u8a70\u3081\u307e\u305b\u3093" in errors[0]["detail"] or
+                               "\u4e38\u3081\u307e\u305b\u3093" in errors[0]["detail"])
 
 
 def test_named_physical_parameter_executes_and_conflicting_ab_is_rejected(tmp_path):
@@ -98,7 +100,10 @@ def test_zero_hit_retry_and_each_search_candidate_has_next_call():
     found = search_ops("remove gaussian noise", 3)
     found_ops = found["ops"]
     assert found_ops
-    assert all("fullseye_" in row["next_call"] and "pipeline" in row["next_call"]
+    # Python search is intentionally Python-first; the MCP tool adds its own
+    # surface-specific calls when it invokes the shared search implementation.
+    # Python 検索は Python 優先で、MCP 層が自分の面の呼び出しを足す。
+    assert all(row["next_call"].startswith(("fullseye.apply(", "fullseye.ledger."))
                for row in found_ops)
 
 
@@ -155,6 +160,7 @@ def test_template_handle_is_required_and_drives_positioning_pipeline(tmp_path):
 def test_new_tools_stay_in_full_profile_without_broadening_minimal_or_execution_allowlist():
     new_tools = {"fullseye_load_template", "fullseye_suggest_pipeline"}
     assert new_tools <= set(TOOLS)
-    assert not (new_tools & MINIMAL_TOOLS)
-    assert len(MINIMAL_TOOLS) == 10
+    assert "fullseye_load_template" in MINIMAL_TOOLS
+    assert "fullseye_suggest_pipeline" not in MINIMAL_TOOLS
+    assert len(MINIMAL_TOOLS) == 11
     assert OP_EXECUTION_TOOLS == {"fullseye_apply", "fullseye_pipeline"}

@@ -167,6 +167,9 @@ def _probe():
 
 @pytest.fixture(scope="module")
 def probe():
+    # 探針は「テンプレート未設定」の契約で測る。前のテストが登録したままでも結果を変えない(2026-12-09)。
+    import ops as _ops
+    _ops.set_match_template(None)
     return _probe()
 
 

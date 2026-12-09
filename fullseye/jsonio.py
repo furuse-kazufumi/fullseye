@@ -569,6 +569,11 @@ def apply_json(image, name, a=0.5, b=0.5, *, readable=False, indent=None, **kw):
 
     op = api.find_op(name)
     if op is None:
-        raise ValueError("apply_json: unknown op %r" % (name,))
+        hint = ""
+        try:
+            hint = api._did_you_mean(name)
+        except Exception:  # noqa: BLE001 - preserve the original fail-closed error
+            pass
+        raise ValueError("apply_json: unknown op %r%s" % (name, hint))
     out = api.apply(as_value(image), name, a, b, **kw)
     return to_json(out, op.out_sort, readable=readable, indent=indent)

@@ -8,7 +8,7 @@ gpu: あり(vol_erode_g)
 examples: [gallery2d_physics_alife_3d, poc_warehouse_flow]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.8  # fullseye lib version this note was generated for
+version: 1.2.9  # fullseye lib version this note was generated for
 ---
 
 # vol_erode — 2D `3d` op

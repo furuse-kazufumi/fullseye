@@ -53,7 +53,9 @@ def test_batch_busy_guard_covers_open_dialogs_and_direct_entry(tmp_path, monkeyp
     input_dir.mkdir()
     imgio.save(str(input_dir / "a.png"), np.zeros((2, 2), np.uint8))
     output_dir = tmp_path / "output"
-    win, _model = studio.build_window()
+    model = studio.PipelineModel(np.ones((2, 2)))
+    model.stages = [["gaussian", 0.5, 0.5]]
+    win, _model = studio.build_window(model=model)
     dialogs = []
     started = []
     release = threading.Event()
@@ -89,7 +91,8 @@ def test_batch_busy_guard_covers_open_dialogs_and_direct_entry(tmp_path, monkeyp
         before_generation = win._run_controller.generation
         assert win._start_batch_async(plan) is None
         assert win._run_controller.generation == before_generation
-        assert win._run_ui["status"].text() == "A program is running: stop it first (Ctrl+F2)"
+        assert win._run_ui["status"].text() == (
+            "A pipeline run is in progress: wait for it or press Request stop")
 
         release.set()
         _wait(lambda: not win._run_controller.running)

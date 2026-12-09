@@ -15,9 +15,9 @@ from defs_io import _reject_linked_path, atomic_write
 
 _POLICIES = {"skip", "overwrite", "suffix"}
 _POLICY_LABELS = {
-    "skip": "上書きしない",
-    "overwrite": "上書き",
-    "suffix": "連番を付ける",
+    "skip": "do not overwrite",
+    "overwrite": "overwrite",
+    "suffix": "add a sequence number",
 }
 
 
@@ -37,6 +37,8 @@ def _path_is_within(path, root):
 def list_inputs(folder, patterns=("*.png", "*.jpg", "*.jpeg", "*.tif", "*.tiff", "*.bmp"),
                 recursive=False):
     """Return matching files in deterministic relative-path order."""
+    if not str(folder or "").strip():
+        raise ValueError("choose an input folder first")
     root = Path(folder).expanduser()
     if not root.is_dir():
         raise ValueError("input folder does not exist: %s" % root)
@@ -137,8 +139,9 @@ class BatchPlan:
             raise ValueError("unknown output selection: %s" % sorted(unknown)[0])
 
     def summary(self):
+        """Return the stable English batch-plan summary for UI translation."""
         shown = self.out_dir.name + "/"
-        return "対象 %d 画像、出力先 %s、同名: %s" % (
+        return "Batch: %d image(s), output folder %s, same-name policy: %s" % (
             len(self.files), shown, _POLICY_LABELS[self.policy])
 
 
@@ -182,6 +185,12 @@ def _numeric_values(result):
     return answer
 
 
+def _save_image(path, value, output_root):
+    import imgio
+    _atomic_write_output(path, lambda temporary: imgio.save(temporary, np.asarray(value)),
+                         output_root, suffix=path.suffix or ".tmp")
+
+
 def _atomic_write_output(path, writer, output_root, *, suffix):
     """Atomically replace a batch output after one final-path link check.
 
@@ -208,12 +217,6 @@ def _same_file_as_any_input(target, inputs):
         except (OSError, ValueError):
             continue
     return False
-
-
-def _save_image(path, value, output_root):
-    import imgio
-    _atomic_write_output(path, lambda temporary: imgio.save(temporary, np.asarray(value)),
-                         output_root, suffix=path.suffix or ".tmp")
 
 
 def run_batch(plan, run_one: Callable, *, should_stop: Callable, on_progress: Callable):

@@ -489,7 +489,11 @@ def test_help_menu_opens_the_formats_table_in_the_ui_language():
     _app()
     win, _model = studio.build_window(studio.PipelineModel(studio.demo_image(32)))
     texts = [a.text() for a in win._menus["help"].actions()]
-    assert "Files you can open (drag & drop)…" in texts
+    assert any(a.text() == "Files you can open (drag && drop)…" and
+               a.data() == "Files you can open (drag && drop)…"
+               for a in win._menus["help"].actions())
+    # QAction keeps && in its raw label on this Qt backend; data() is the
+    # mnemonic-free source label while the visible text is localized below.
     dlg = win._show_drop_formats()
     html = dlg._browser.toPlainText()
     assert ".splat" in html and ".bvh" in html and "binary_compressed" in html

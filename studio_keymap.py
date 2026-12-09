@@ -81,6 +81,7 @@ class Scope(NamedTuple):
 
 SCOPES = {s.name: s for s in (
     Scope("window", "Main window", "qt", "main", chords=True),
+    Scope("panel", "Panel", "qt", "panel", chords=True),
     Scope("pipeline_list", "Pipeline stage list", "qt", "stage_list", chords=True),
     Scope("graphics_subwindow", "Graphics window", "qt", "graphics", chords=True),
     Scope("program_editor", "Program editor", "filter", "code_editor"),
@@ -103,8 +104,9 @@ _MENUS = ("menu_bar", "menu_bar_other")
 _TEXT = ("text", "text_lost")
 PLACES = {
     "main": ("the main window", ("window",) + _MENUS),
+    "panel": ("panels", ("window", "panel") + _MENUS),
     "text_field": ("text fields", ("window",) + _MENUS + _TEXT),
-    "stage_list": ("the stage list", ("window", "pipeline_list") + _MENUS),
+    "stage_list": ("the stage list", ("window", "panel", "pipeline_list") + _MENUS),
     "program_editor": ("the Program editor", ("window", "program_editor", "editor", "editor_box") + _MENUS + _TEXT),
     "program_find": ("the Program find field", ("window", "program_find") + _MENUS + _TEXT),
     "graphics": ("graphics windows", ("window", "graphics_subwindow") + _MENUS),
@@ -323,6 +325,7 @@ COMMANDS = (
     _c("save_pipeline", "Save pipeline…", _W, "Ctrl+Shift+S"),
     _c("export", "Export…", _W, "Ctrl+E"),
     _c("code_to_editor", "Pipeline as code → editor", _W, "Ctrl+Shift+E", "label:Pipeline as code → editor"),
+    _c("result_to_ledger", "Send this result to a ledger op…", _W),
     _c("project_open", "Open folder…", _W),
     _c("project_new", "New project…", _W),
     _c("project_panel", "Project", _W, "Ctrl+Shift+J"),
@@ -421,7 +424,7 @@ COMMANDS = (
     # F1 = ここのヘルプ(D127。初回の枝 07e66baa0a と同じ: キーの一覧は Ctrl+F1、op の一覧は Shift+F1)
     _c("help_here", "Help here", _W, "F1", "own:help_here", ide="help", own_title=True, adopt=("selected_help",)),
     _c("op_reference", "Operator reference…", _W, "Shift+F1"),
-    _c("quick_guide", "Quick guide (en/ja/zh)", _W, "Shift+F2", "label:Quick guide (en/ja/zh)"),
+    _c("quick_guide", "Quick guide", _W, "Shift+F2", "label:Quick guide"),
     _c("shortcuts", "Keyboard shortcuts", _W, "Ctrl+F1"),
     # 「?」(AI に聞く、2026-11-30): 相談文を下見に出す窓を開くだけで、開いても外へは何も出ない。既定のキーは付けない
     # (公開前の独立レビュー): 新しい既定のキーは、利用者が前の版で同じキーに割り当てていた命令を、設定を読む時に
@@ -482,6 +485,7 @@ COMMANDS = (
     _c("fixed_view3d_fov", "3-D view: field of view", "view3d", "+|=|]|-|[", fixed=True, own_title=True),
     _c("fixed_view3d_reset", "3-D view: reset", "view3d", "R", fixed=True, own_title=True),
     _c("fixed_view3d_wireframe", "3-D view: wireframe", "view3d", "W", fixed=True, own_title=True),
+    _c("fixed_panel_menu", "Panel menu", "panel", "Alt+M", fixed=True, own_title=True),
     _c("fixed_mdi_close", "Close the graphics window (Qt)", "graphics_subwindow", "Ctrl+F4|Ctrl+W", fixed=True,
        own_title=True),
 )

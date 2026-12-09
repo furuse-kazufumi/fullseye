@@ -235,17 +235,29 @@ def cmd_ops(a):
     件数の下に何件隠れているかを出す。0 件と「0 件に見えているだけ」は別物である。
     """
     import api as _api
+    if a.sort:
+        try:
+            _vocab_type("sort")(a.sort)
+        except argparse.ArgumentTypeError as exc:
+            print("%s: error: %s" % (_prog(), exc), file=sys.stderr)
+            raise SystemExit(2) from None
     rows = _all_ops()
     ledger = _api.ledger_rows()
     kw = _api._fold(a.search or "")                      # 大小とアクセントを畳む(GenSpark N85 / N132)
 
+    shown = rows + (ledger if a.include_ledger else [])
     def _hit(r):
-        if a.sort and _api._fold(r["in_sort"] or "") != _api._fold(a.sort):
-            return False
+        if a.sort:
+            from fullseye.opsearch import normalize_sort
+            # Preserve an exact legacy row spelling (mask/video/seq) before
+            # falling back to the graph alias. / 行に実在する語を優先する。
+            exact = _api._fold(a.sort) == _api._fold(r["in_sort"] or "")
+            canonical = normalize_sort(a.sort) == normalize_sort(r["in_sort"])
+            if not (exact or canonical):
+                return False
         return not kw or kw in _api._fold(
             r["name"] + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
 
-    shown = rows + (ledger if a.include_ledger else [])
     for r in sorted(shown, key=lambda r: (r["tier"], r["in_sort"] or "", r["name"])):
         if not _hit(r):
             continue
@@ -256,8 +268,7 @@ def cmd_ops(a):
     if not a.include_ledger:
         hidden = sum(1 for r in ledger if _hit(r))
         if hidden:
-            print("--- 台帳層にさらに %d 件(--include-ledger で並ぶ; "
-                  "呼び方は fullseye.op_assist('<op>')) ---" % hidden)
+            print("--- %d typed-ledger matches omitted; rerun with --include-ledger ---" % hidden)
     return 0
 
 
@@ -353,6 +364,9 @@ def _find_op(ops, key):
 def _apply_nary(a, nop):
     """``apply <nary op> A OUT --input2 B``: the n-ary tier from the CLI (GenSpark N60, 2026-09-20)."""
     import api as _api
+    if sys.argv[1] == "--version":
+        print("fullseye %s" % _api.__version__)
+        return 0
     if not a.input2:
         raise SystemExit("%r takes %d inputs (%s): pass the second image with --input2 PATH, e.g.\n  %s apply %s %s %s --input2 <second.png>"
                          % (nop.name, nop.arity, " + ".join(nop.in_sorts), _prog(), nop.name, a.inp, a.out))
@@ -851,6 +865,21 @@ def _auto_register_studio_shortcut(argv) -> None:
         pass
 
 
+def _vocab_type(field):
+    """argparse adapter for the shared vocabulary gate / CLI共通語彙検査。"""
+    from fullseye.opsearch import _vocab_arg
+    return _vocab_arg(field)
+
+
+class _CliArgumentParser(argparse.ArgumentParser):
+    """Keep invalid vocabulary diagnostics to one stderr line / CLIエラーを一行にする。"""
+
+    def error(self, message):
+        if "unknown sort" in message or "unknown dim" in message or "unknown category" in message:
+            self.exit(2, "%s: error: %s\n" % (self.prog, message))
+        super().error(message)
+
+
 def _main() -> int:
     _tolerate_unencodable_output()
     _auto_register_studio_shortcut(sys.argv[1:])
@@ -871,13 +900,22 @@ def _main() -> int:
     if sys.argv[1] == "doctor":
         from fullseye import doctor as _doctor
         return _doctor.main(sys.argv[2:])
-    ap = argparse.ArgumentParser(prog=_prog() if _prog().startswith("python -m") else None,
+    ap = _CliArgumentParser(prog=_prog() if _prog().startswith("python -m") else None,
                                  description=__doc__.replace("py -3.11 imgevolve.py", _prog())
                                  .replace("imgevolve — single CLI", "fullseye — single CLI", 1),
                                  formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog="(installed: `fullseye <cmd>` or `python -m fullseye <cmd>`; "
                                         "for developers, in a checkout: `py -3.11 imgevolve.py <cmd>`)")
     import api as _api
+    # The index generator runs before OP_GRAPH is generated; avoid making that
+    # maintenance entry point depend on a later generated file.
+    if sys.argv[1] == "index":
+        sort_choices = "generated operator vocabulary"
+        category_choices = "mesh, volume, reference, image"
+    else:
+        from fullseye.opsearch import known_categories, known_sorts
+        sort_choices = ", ".join(sorted(known_sorts() | {"any"}))
+        category_choices = ", ".join(sorted(known_categories()))
     ap.add_argument("--version", action="version", version="fullseye %s" % _api.__version__)   # N19: 無かった
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -887,7 +925,8 @@ def _main() -> int:
     p.add_argument("action", nargs="?", choices=["list"], default="list",
                    help="`list` (the default; accepted for symmetry with `fullseye algo list`)")
     p.add_argument("--search", default="")
-    p.add_argument("--sort", default="")
+    p.add_argument("--sort", type=str, default="",
+                   help="input sort (choices: %s)" % sort_choices)
     p.add_argument("--include-ledger", action="store_true",
                    help="型付き台帳の op も並べる(既定は画像の語彙だけ)")
     p.set_defaults(fn=cmd_ops)
@@ -962,7 +1001,8 @@ def _main() -> int:
                         "download/verify: optional convenience")
     p.add_argument("id", nargs="?", default=None, help="a sample id (see `samples list`)")
     p.add_argument("--all", action="store_true", help="apply to all direct-download entries")
-    p.add_argument("--category", default="", help="filter by category (mesh/volume/image/...)")
+    p.add_argument("--category", type=_vocab_type("category"), default="",
+                   help="sample category (choices: %s)" % category_choices)
     p.add_argument("--yes", action="store_true",
                    help="opt in to actually download (otherwise only prints what would be fetched)")
     p.set_defaults(fn=cmd_samples)

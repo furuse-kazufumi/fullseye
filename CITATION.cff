@@ -9,7 +9,7 @@ license: Apache-2.0
 repository-code: "https://github.com/furuse-kazufumi/fullseye"
 url: "https://furuse.work/"
 repository-artifact: "https://pypi.org/project/fullseye/"
-version: 1.2.8
+version: 1.2.9
 date-released: "2026-12-07"
 doi: 10.5281/zenodo.22761195
 identifiers:

@@ -117,6 +117,7 @@ def test_apply_worker_is_waited_by_program_step_and_user_worker_is_refused(tmp_p
         win._program["step"]()
         assert max_active == 1
         assert "stop it first" not in win.statusBar().currentMessage()
+        assert "A pipeline run is in progress" not in win.statusBar().currentMessage()
         assert not win._run_controller.running
 
         # A normal worker is not an Apply worker and must still refuse Run.
@@ -128,7 +129,7 @@ def test_apply_worker_is_waited_by_program_step_and_user_worker_is_refused(tmp_p
         before = win._run_controller.generation
         win._program["run"](True)
         assert win._run_controller.generation == before
-        assert "stop it first" in win.statusBar().currentMessage()
+        assert "A pipeline run is in progress" in win.statusBar().currentMessage()
         release.set()
         _wait(lambda: not win._run_controller.running)
     finally:
@@ -313,7 +314,7 @@ def test_f5_while_run_is_active_reports_busy_gate_not_empty_pipeline(tmp_path, m
         assert win._start_run_async() is not None
         _wait(entered.is_set)
         win._do_run_all_async()                 # the F5/Ctrl+R handler
-        assert "stop it first" in win.statusBar().currentMessage()
+        assert "A pipeline run is in progress" in win.statusBar().currentMessage()
         assert "nothing to run" not in win.statusBar().currentMessage().lower()
         release.set()
         _wait(lambda: not win._run_controller.running, timeout=10)

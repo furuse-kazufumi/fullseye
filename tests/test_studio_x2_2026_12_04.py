@@ -182,11 +182,16 @@ def test_successful_batch_can_be_run_again_from_same_dialog(tmp_path, monkeypatc
         return real_run_batch(*args, **kwargs)
     monkeypatch.setattr(studio_batch, "run_batch", counted_run_batch)
     win, _model = studio.build_window()
+    _model.stages = [["gaussian", 0.5, 0.5]]
+    win._update_actions()
     try:
         win._show_batch_dialog(); app.processEvents()
         fields = win._batch_dialog_fields
         fields["folder"].setText(str(input_dir)); fields["patterns"].setText("*.png")
         fields["output"].setText(str(tmp_path / "out"))
+        deadline = time.monotonic() + 1
+        while not fields["execute"].isEnabled() and time.monotonic() < deadline:
+            app.processEvents(); time.sleep(0.01)
         fields["execute"].click()
         deadline = time.monotonic() + 3
         while win._run_controller.running and time.monotonic() < deadline:
@@ -218,6 +223,8 @@ def test_csv_mapping_list_is_ignored_and_batch_worker_reenables_button(tmp_path,
     csv_path = tmp_path / "input.csv"
     csv_path.write_text("part,operator,value\nA,gaussian,1.0\n", encoding="utf-8")
     win, _model = studio.build_window()
+    _model.stages = [["gaussian", 0.5, 0.5]]
+    win._update_actions()
     try:
         dialog = win._open_ledger_runner("msa_gauge_rr")
         signature = studio.csv_header_signature(studio.csv_table(csv_path))
@@ -232,6 +239,9 @@ def test_csv_mapping_list_is_ignored_and_batch_worker_reenables_button(tmp_path,
         fields["folder"].setText(str(input_dir)); fields["patterns"].setText("*.png")
         fields["output"].setText(str(tmp_path / "out"))
         monkeypatch.setattr(studio_batch, "run_batch", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("worker boom")))
+        deadline = time.monotonic() + 1
+        while not fields["execute"].isEnabled() and time.monotonic() < deadline:
+            app.processEvents(); time.sleep(0.01)
         fields["execute"].click()
         deadline = time.monotonic() + 3
         while win._run_controller.running and time.monotonic() < deadline:

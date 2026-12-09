@@ -407,6 +407,7 @@ class HandleStore:
                     rows.append({"name": it.get("name"), "path": p,
                                  "source": it.get("source"), "licence": it.get("licence"),
                                  "description": it.get("description"),
+                                 "description_ja": it.get("description_ja"),
                                  "has_truth": bool(it.get("truth_mask"))})
         return rows
 

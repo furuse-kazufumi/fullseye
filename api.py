@@ -1820,6 +1820,53 @@ def _nary_by_name() -> dict:
     return _NARY_CACHE
 
 
+_NEAR_OP_POOL: tuple[str, ...] | None = None
+
+
+def near_op_names(name: str) -> list[str]:
+    """Return up to three close public operator names. / 公開 op 名の近い候補を最大 3 つ返す。
+
+    The candidate pool deliberately covers the names users can type through the
+    registry, typed ledgers, and HALCON aliases.  It is built lazily so imports
+    remain unchanged and optional ledger families can stay optional.
+    """
+    if not isinstance(name, str) or not name:
+        return []
+    global _NEAR_OP_POOL
+    if _NEAR_OP_POOL is None:
+        candidates = {o.name for o in _ops.REGISTRY}
+        candidates.update(o.halcon for o in _ops.REGISTRY if o.halcon)
+        candidates.update(_opnames.REGISTRY_ALIASES)
+        candidates.update(_opnames.LEDGER_ALIASES)
+        try:
+            import opassist as _opassist
+            candidates.update(_opassist.known_ops())
+            candidates.update(v for v in _opassist.ledger_halcon_map().values() if v)
+        except Exception:  # noqa: BLE001 - suggestions must never replace the original error / 案内で本来のエラーを隠さない
+            pass
+        _NEAR_OP_POOL = tuple(sorted(candidates))
+    from fullseye.opsearch import near_names
+    return near_names(name, _NEAR_OP_POOL)
+
+
+def _did_you_mean(name: str) -> str:
+    """Format the common typo hint. / 共通の打ち間違い案内を整形する。"""
+    near = near_op_names(name)
+    if not near:
+        return ""
+    quoted = ", ".join(repr(x) for x in near)
+    return " — did you mean %s?" % quoted
+
+
+class UnknownOperatorError(KeyError):
+    """KeyError for an unknown operator with readable traceback text. / 読みやすい未知 op の KeyError。"""
+
+    __module__ = "fullseye"
+
+    def __str__(self):
+        return str(self.args[0]) if self.args else ""
+
+
 def _resolve(name: str):
     op = find_op(name)
     if op is None:
@@ -1839,15 +1886,15 @@ def _resolve(name: str):
         if row.get("tier") == "ledger":
             # ★2026-09-20(GenSpark 第 35 報 N124): 台帳 op の名前を apply に渡すと「unknown operator」と言い、
             # op_names() を案内していた(そこにも無い)。索引は tier を知っているので、正しい入口を言う。
-            raise KeyError(
+            raise UnknownOperatorError(
                 "%r is a typed-ledger operator (ledger %r, module %r), not a single-image op: run it with "
                 "fullseye.op_run(%r, <inputs>) — fullseye.op_assist(%r) shows its inputs and parameters"
                 % (name, row.get("ledger"), row.get("module"), name, name))
-        raise KeyError(
+        raise UnknownOperatorError(
             "unknown operator %r — try the op name or its HALCON alias; search with "
             "fullseye.op_find('<words>'), list with fullseye.op_names(); "
             "CLI: `fullseye has %s` (in a checkout: `py -3.11 imgevolve.py has %s`)"
-            % (name, name, name)
+            % (name, name, name) + _did_you_mean(name)
         )
     return op
 
@@ -1876,6 +1923,11 @@ class MissingBackendError(KeyError):
     ★2026-09-19 の外部レビュー #1 / #2: core install で ``sk_canny`` が「存在しない」と
     案内され、しかも存在しない CLI(``imgevolve.py``)を勧めていた。
     """
+
+    __module__ = "fullseye"
+
+    def __str__(self):
+        return str(self.args[0]) if self.args else ""
 
 
 _SHIPPED_INDEX_CACHE: dict | None = None
@@ -3569,10 +3621,7 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
     return out
 
 
-_NUMBER = (int, float, np.integer, np.floating)
-
-
-def _normalise_stages(image, stages, a, b) -> list:
+def _normalise_stages(image, stages, a, b, stage_offset=0) -> list:
     """*stages* を ``[(name, a, b), ...]`` に揃え、外した書き方は**原因を指す** TypeError にする。
 
     受ける形(全部同じ意味に落ちる):
@@ -3597,7 +3646,7 @@ def _normalise_stages(image, stages, a, b) -> list:
             % (type(image).__name__, type(stages).__name__))
     if isinstance(stages, str):
         stages = [s.strip() for s in stages.split(",") if s.strip()]
-    return [_normalise_stage(i, st, a, b) for i, st in enumerate(stages)]
+    return [_normalise_stage(i, st, a, b) for i, st in enumerate(stages, 1 + stage_offset)]
 
 
 def _stage_knob(i, name, label, x) -> float:
@@ -3611,8 +3660,9 @@ def _stage_knob(i, name, label, x) -> float:
     if isinstance(x, bool):
         return float(x)
     if not isinstance(x, _KNOB_NUMERIC):
-        raise TypeError("stage %d (%r): knobs a and b must be numbers in 0..1 (the rule of "
-                        "fullseye.apply), got %s=%r (%s)" % (i, name, label, x, type(x).__name__))
+        raise TypeError("stage %d (%r): expected numbers in 0..1; knobs a and b must be numbers "
+                        "(the rule of fullseye.apply), got %s=%r (%s)" %
+                        (i, name, label, x, type(x).__name__))
     return float(x)
 
 
@@ -3648,12 +3698,12 @@ def _normalise_stage(i, st, a=0.5, b=0.5) -> tuple:
                 raise TypeError("stage %d (%r): unknown knob(s) %s — ops take only a and b"
                                 % (i, name, sorted(bad)))
             sa, sb = rest[0].get("a", a), rest[0].get("b", b)
-        elif len(rest) <= 2 and all(isinstance(x, _NUMBER) for x in rest):
+        elif len(rest) <= 2:
             # bool は int の部分型: apply と同じく 1.0 / 0.0 として受ける(C4、dict 形と揃える)
             # ★2026-11-04(外部監査 v0.9.0 F1): 以前は ``(rest + [a, b])[:2]`` で、``("op", 0.2)`` の
             #   省いた b に共通の **a** が入っていた(dict 形 ``{"op", "a": 0.2}`` とは別の答え)。
             #   省いた位置の分だけ、その位置の既定値で埋める。
-            sa, sb = rest + [a, b][len(rest):]
+            sa, sb = (rest + [a, b][len(rest):])
         else:
             raise TypeError(
                 "stage %d (%r): expected (name), (name, a), (name, a, b) or (name, {'a': .., 'b': ..}), got %r"
@@ -3664,7 +3714,7 @@ def _normalise_stage(i, st, a=0.5, b=0.5) -> tuple:
     return (name, _stage_knob(i, name, "a", sa), _stage_knob(i, name, "b", sb))
 
 
-def _check_chain_sorts(ops_, where: str = "run_pipeline") -> None:
+def _check_chain_sorts(ops_, where: str = "run_pipeline", stage_offset=0) -> None:
     """段の列 *ops_*(:class:`ops.Op` の列)の型連鎖を、**何も走らせる前に**検査する。
 
     前段の出力 sort を ``engine._thread_sort`` で順に流し(``out_sort == "any"`` の
@@ -3682,7 +3732,7 @@ def _check_chain_sorts(ops_, where: str = "run_pipeline") -> None:
     import engine as _engine                     # engine imports api: resolve lazily
     cur = None
     prev = None
-    for i, op in enumerate(ops_, 1):
+    for i, op in enumerate(ops_, 1 + stage_offset):
         if cur is not None and not _engine._compatible(cur, op.in_sort):
             raise ValueError(
                 "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
@@ -3693,7 +3743,7 @@ def _check_chain_sorts(ops_, where: str = "run_pipeline") -> None:
         prev = op.name
 
 
-def _prepare_pipeline(image, stages, a, b, policy):
+def _prepare_pipeline(image, stages, a, b, policy, stage_offset=0):
     """run_pipeline / ``FullseyeEngine.run_stepwise`` の前処理(**何も走らせない**)。
 
     返り値 = ``(image, norm, ops_)``。段の書き方の正規化、全段の op 解決(未知の名前は
@@ -3705,15 +3755,29 @@ def _prepare_pipeline(image, stages, a, b, policy):
     ``("threshold", nan)`` / ``("threshold", 5.0)`` をそのまま op に渡していた(台帳も空)。
     """
     image = _unwrap_image(image)
-    norm = _normalise_stages(image, stages, a, b)
-    ops_ = [_resolve(name) for name, _, _ in norm]
-    _check_chain_sorts(ops_)
+    norm = _normalise_stages(image, stages, a, b, stage_offset)
+    ops_ = []
+    for stage, (name, _, _) in enumerate(norm, 1 + stage_offset):
+        try:
+            ops_.append(_resolve(name))
+        except (UnknownOperatorError, MissingBackendError) as exc:
+            raise type(exc)("stage %d (%r): %s" % (stage, name, exc)) from exc
+    _check_chain_sorts(ops_, stage_offset=stage_offset)
     checked = []
-    for (name, sa, sb), op in zip(norm, ops_):
-        sa, sb = _check_call_args(image, op.name, sa, sb, policy)
+    for stage, ((name, sa, sb), op) in enumerate(zip(norm, ops_), 1 + stage_offset):
+        try:
+            sa, sb = _check_call_args(image, op.name, sa, sb, policy)
+        except (TypeError, ValueError) as exc:
+            raise type(exc)("stage %d (%r): %s" % (stage, name, exc)) from exc
         checked.append((name, sa, sb))
     if ops_:
-        _refuse_nonfinite(image, ops_[0].name)       # the entry value, once (stage outputs are sanitised by the guard)
+        try:
+            _refuse_nonfinite(image, ops_[0].name)   # the entry value, once (stage outputs are sanitised by the guard)
+        except Exception:
+            # This is the pipeline's input-image gate, not a stage knob or
+            # operator failure. Keep its established ``op: ...`` message;
+            # stage numbering is added only when a particular stage failed.
+            raise
     return image, checked, ops_
 
 
@@ -3767,7 +3831,8 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True):
 
 def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
                  coerce: bool = True, device: str = "cpu", on_error: str | None = None,
-                 fast: bool | None = None, execution_context=None, audit_sink=None):
+                 fast: bool | None = None, execution_context=None, audit_sink=None,
+                 _stage_offset: int = 0):
     """Apply a sequence of operators, threading the array through each.
 
     *stages* is either a list of names (one shared ``a``/``b`` for the whole
@@ -3810,7 +3875,7 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
         def _prepare_recorded_pipeline():
             """段を一度 materialize して監査形にする / Materialize and normalize stages once for audit."""
             value = stages if isinstance(stages, str) else list(stages)
-            norm = _normalise_stages(image, value, a, b)
+            norm = _normalise_stages(image, value, a, b, _stage_offset)
             prepared["stages"] = value
             prepared["norm"] = norm
             audit_stages[:] = [
@@ -3831,17 +3896,17 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
                                    for name, _sa, _sb in prepared.get("norm", ())),
             prepare=_prepare_recorded_pipeline,
             operation=lambda: _run_pipeline_unrecorded(
-                image, prepared["stages"], a, b, coerce, "cpu", "raise", fast),
+                image, prepared["stages"], a, b, coerce, "cpu", "raise", fast, _stage_offset),
             degraded_reader=_bs.fallbacks,
         )
-    return _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast)
+    return _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, _stage_offset)
 
 
-def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast):
+def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, stage_offset=0):
     """既存の pipeline 本体 / The pre-existing unrecorded pipeline implementation."""
     policy = _policy(on_error)
     requested, device = device, resolve_device(device)      # 値の検査はここ(段の検査より先)
-    image, norm, ops_ = _prepare_pipeline(image, stages, a, b, policy)
+    image, norm, ops_ = _prepare_pipeline(image, stages, a, b, policy, stage_offset)
     shadow_paths = None
     if norm:
         decision = _decide(requested, [s[0] for s in norm], getattr(image, "shape", None), 1)
@@ -4032,6 +4097,10 @@ def list_ops(sort: str | None = None, search: str | None = None,
     *sort* and *search* are both case-insensitive, and *search* ignores accents
     (``"ötsu"`` finds ``otsu``; 2026-09-20, GenSpark N85 — ``sort="IMAGE"`` used to match nothing)."""
     kw = _fold(search or "")
+    requested_sort = sort
+    if sort and _fold(sort) != "any":
+        from fullseye.opsearch import check_vocab, normalize_sort
+        sort = check_vocab(sort, "sort")
     sort_key = _fold(sort or "")
     rows = (_rows() + (algo_rows() if include_algo else [])
             #: ``knobs`` はここで足す —— 台帳の行は**機械可読索引と 1 バイト同じ形**に
@@ -4039,14 +4108,19 @@ def list_ops(sort: str | None = None, search: str | None = None,
             #: ``docs/OP_INDEX.json`` が動く)。台帳 op は ``a`` / ``b`` を取らないので常に None。
             + [dict(r, knobs=None) for r in (ledger_rows() if include_ledger else [])])
     if sort_key:
-        known = sorted({r["in_sort"] for r in rows})
-        if sort_key not in {_fold(k) for k in known}:
+        known = sorted({r["in_sort"] for r in rows if r["in_sort"]})
+        raw_key = _fold(requested_sort or "")
+        if raw_key not in {_fold(k) for k in known} and sort_key not in {_fold(k) for k in known} \
+                and normalize_sort(requested_sort) not in {normalize_sort(k) for k in known}:
             # ★2026-09-20(GenSpark 第 24 報 N95): 綴り違いの sort が黙って 0 行だった(「該当なし」と区別できない)。
             raise ValueError("list_ops: unknown sort %r; choose from: %s" % (sort, ", ".join(known)))
     out = []
     for r in rows:
-        if sort_key and _fold(r["in_sort"]) != sort_key:
-            continue
+        if sort_key:
+            raw_match = _fold(requested_sort or "") == _fold(r["in_sort"] or "")
+            canonical_match = normalize_sort(r["in_sort"]) == normalize_sort(requested_sort)
+            if not (raw_match or canonical_match):
+                continue
         hay = _fold(r["name"] + " " + (r["halcon"] or "") + " " + r["category"])
         if kw and kw not in hay:
             continue

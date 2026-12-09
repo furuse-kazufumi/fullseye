@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [poc_emva1288_sensor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.8  # fullseye lib version this note was generated for
+version: 1.2.9  # fullseye lib version this note was generated for
 ---
 
 # emva_spectrogram — OPTICS `sensorchar` op

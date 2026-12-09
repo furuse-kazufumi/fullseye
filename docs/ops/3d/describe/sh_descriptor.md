@@ -8,7 +8,7 @@ gpu: なし
 examples: [sh_descriptor_retrieval, shape_descriptor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.8  # fullseye lib version this note was generated for
+version: 1.2.9  # fullseye lib version this note was generated for
 ---
 
 # sh_descriptor — 3D `describe` op

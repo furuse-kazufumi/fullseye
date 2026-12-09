@@ -766,7 +766,7 @@ class Pipeline:
         try:
             for i, (n, a, b) in enumerate(stages):
                 rec._pipe_ctx = (self.name, i + 1)
-                v = _pipeline_stage(rec, v, n, a, b, first=(i == 0))
+                v = _pipeline_stage(rec, v, n, a, b, first=(i == 0), stage_number=i + 1)
                 steps.append(v)
         finally:
             rec._pipe_ctx = prev
@@ -794,7 +794,7 @@ class Pipeline:
                      suffix=os.path.splitext(path)[1] or ".json")
 
 
-def _pipeline_stage(rec: Recorder, v, name, a, b, first):
+def _pipeline_stage(rec: Recorder, v, name, a, b, first, stage_number=1):
     """パイプラインの 1 段 = ``api.run_pipeline(v, [(name, a, b)], coerce=first)``(Studio の _run_stage と同じ)。"""
     import api
     info = op_table()[name]
@@ -808,7 +808,8 @@ def _pipeline_stage(rec: Recorder, v, name, a, b, first):
     t0 = time.perf_counter()
     cached, value = (rec.memo.get(key) if key is not None else (False, None))
     if not cached:
-        value = api.run_pipeline(v, [(name, a, b)], coerce=first, device=rec.device)
+        value = api.run_pipeline(v, [(name, a, b)], coerce=first, device=rec.device,
+                                 _stage_offset=stage_number - 1)
         if isinstance(value, np.generic):
             value = value.item()
         if isinstance(value, np.ndarray) and value.flags.writeable:
@@ -1447,8 +1448,9 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *,
     result.clamped = studio.hdev_last_clamped()
     if errs:
         result.errors = list(errs)
-        m = re.match(r"line (\d+):", errs[0])
-        result.error_line = int(m.group(1)) if m else None
+        line = getattr(errs[0], "line", None)
+        m = re.match(r"line (\d+):", errs[0]) if line is None else None
+        result.error_line = int(line if line is not None else m.group(1)) if (line is not None or m) else None
         return result
     rec = Recorder(memo=memo, device=device)
     rec.current_stages = list(current_stages or [])
@@ -1499,7 +1501,7 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *,
                 return result
             t0 = time.perf_counter()
             try:
-                value = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0))
+                value = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0), _stage_offset=i)
             except Exception as e:                   # noqa: BLE001 -- 行番号つきで返す
                 result.errors = ["line %d: %s failed: %s: %s" % (ln, name, type(e).__name__, e)]
                 result.error_line = ln
@@ -2859,8 +2861,9 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
     result = ProgramResult(syntax=syn, config=config)
     if errs:
         result.errors = errs
-        m = re.match(r"line (\d+):", errs[0])
-        result.error_line = int(m.group(1)) if m else None
+        line = getattr(errs[0], "line", None)
+        m = re.match(r"line (\d+):", errs[0]) if line is None else None
+        result.error_line = int(line if line is not None else m.group(1)) if (line is not None or m) else None
         return result
     if syn == SYNTAX_HDEVELOP:
         return _hdev_run(text, image, names, result, current_stages, memo=memo,
@@ -3181,6 +3184,8 @@ def _py_cond(cond: str) -> str:
     """HDevelop の定数の条件を Python の式へ。``studio._hdev_eval_cond`` と同じ真偽になる時だけ式を残す。"""
     import studio
     want = studio._hdev_eval_cond(cond)
+    if want is None:
+        return "True:  # was: if %s" % cond.strip()
     expr = cond.strip().replace("#", "!=")
     expr = re.sub(r"(?<![<>=!])=(?!=)", "==", expr)
     try:
@@ -3235,13 +3240,25 @@ def hdev_to_python(text: str, names: Sequence[str] | None = None) -> tuple:
     (行 N の段は書き換えた後も行 N にある。ブレークポイントがそのまま使える)。
 
     ``op (a, b)`` → ``img = op(img, a, b)`` / ``for N`` → ``for _ in range(N):`` /
-    ``if c`` → ``if c:``(``=`` → ``==``、``#`` → ``!=``。数の比較でなければ HDevelop と同じ真偽の定数)/
+    ``if c`` → ``if c:``(``=`` → ``==``、``#`` → ``!=``。条件は定数比較だけを受理し、動的な式は変換しない)/
     ``else`` → ``else:`` / ``endfor``・``endif`` → コメント / ``*`` コメント → ``#`` /
     ``# bypassed: …`` はそのまま(Python 風に切った段は無い)/ 表示指示は呼び出しのまま。
     中身の無いブロックは開く行に ``: pass`` を付ける。"""
     import studio
     names = list(op_table()) if names is None else list(names)
     _st, errs, _ln = studio.parse_hdev_program_lines(text, names)
+    if errs and all("constant condition" in str(error) for error in errs):
+        # 1.2.5 converted a dynamic HDevelop condition conservatively while
+        # the executable Studio parser continued to reject it. Validate a
+        # temporary constant form, then preserve the original source below.
+        checked = []
+        for raw in text.splitlines():
+            stripped = raw.strip()
+            if stripped.lower().startswith("if ") and studio._hdev_eval_cond(stripped[3:]) is None:
+                checked.append(raw[:len(raw) - len(raw.lstrip())] + "if 1")
+            else:
+                checked.append(raw)
+        _st, errs, _ln = studio.parse_hdev_program_lines("\n".join(checked), names)
     if errs:
         return "", list(errs)
     raw_lines = text.splitlines()
@@ -4187,8 +4204,10 @@ def check_program(text: str, *, known_ops: Iterable[str] | None = None, lang: st
         _st, errs, _ln = studio.parse_hdev_program_lines(text, sorted(known_ops))
         out = []
         for e in errs:
-            m = re.match(r"line (\d+): (.*)", e) or re.match(r".*\(opened at line (\d+)\)()", e)
-            ln = int(m.group(1)) if m else 1
+            line = getattr(e, "line", None)
+            m = re.match(r"line (\d+): (.*)", e) if line is None else None
+            m = m or re.match(r".*\(opened at line (\d+)\)()", e) if line is None else None
+            ln = int(line if line is not None else (m.group(1) if m else 1))
             out.append(_P(ln, 0, ln, len(lines[ln - 1]) if 0 < ln <= len(lines) else 0, "error",
                           "pipeline_syntax", e, ""))
         return out

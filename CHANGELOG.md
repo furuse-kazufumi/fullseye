@@ -5,6 +5,32 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.9 — 2026-12-07
+
+- Studio の実行・バッチ・ファイル・素材の操作で出る案内を 6 言語にそろえ、実行中・完了・断った理由を画面に出すようにしました。バッチの出力先が入力そのもの、または入力の別名(ジャンクション・シンボリックリンク)になる指定は、1.2.4 と同じく計画の時点で断り、既定の出力先 `<入力フォルダ>/results` はそのまま使えます。
+- MCP の診断を、長さに上限のある、表示言語に合わせた文にしました。型の不一致では直し方の候補を出し、スキーマ違反では受け取った値を添えます。
+- op の検索で、sort と dim の名前の大文字・小文字を区別しなくなりました(`search_ops(in_sort="IMAGE")` が `image` と同じ結果)。知らない名前は、十分に近い候補だけを 1 度だけ表示し、近い候補が無ければ `image` などの既知の sort を案内します。
+- `fullseye.op.<名前>` の op を位置引数でも呼べるようにし、`__doc__` で op の説明を読めるようにしました。`fullseye.op_find` は打ち間違いに近い名前を返します。
+- `list_ops(sort=..., include_ledger=True)` が台帳の op を含めた時に TypeError で落ちる問題を直しました。台帳を含めた件数は、含めない時の件数以上になります。
+
+### 挙動の変化(1.2.5 → 1.2.9)
+
+- Python の `search_ops(in_sort="IMAGE")` は、1.2.5 では 0 件でした。1.2.9 では `in_sort="image"` と同じ 111 件を返します。MCP の `fullseye_find_ops` も同じで、1.2.5 は ArgError でしたが、1.2.9 は結果を返します。
+- 知らない sort や dim で絞った `search_ops` は、1.2.5 と同じく 0 件の結果を返します(例外にしない)。`hint` の文は、1.2.5 の「語は当たったが絞り込みで 0 件」から、知らない名前と近い候補を示す英文に変わりました。
+- `plan("image", "bogus")` は 1.2.5 と同じく `ok=False` の dict を返します。`reason` は 1.2.5 の `"no executable typed path"` から `"unknown sort"` に変わりました。MCP の `fullseye_plan` / `fullseye_describe(kind="sort")` に知らない sort を渡すと、1.2.5 と同じく `isError=true` のツール結果になり、本文は近い型を示す文に変わりました。
+- Python の `describe` / `choose` の `hint` に、近い名前や使える鍵の一覧が入るようになりました(1.2.5 は空文字または `remove: foo` だけ)。`next_tool` 鍵は 1.2.5 と同じく、どの関数にも MCP の道具名で残ります。
+- 知らない op を `fullseye.apply` やパイプラインに渡した時の例外は、1.2.5 の `KeyError` から、その子クラス `UnknownOperatorError` に変わりました(`except KeyError` はそのまま効きます)。`str()` は 1.2.5 の二重の引用符が付いた文から、引用符の無い文になり、パイプラインでは「stage 2 ('gausian'): …」と段の番号が付きます。
+- `fullseye.op.<知らない名前>` の AttributeError の文は、1.2.5 の日本語から英語になりました。例外の型は `AttributeError` の子クラスで、`args` には描画済みの文が 1 つ入ります(元の引数の組ではありません)。台帳の op の名前を `fullseye.op.<名前>` で引くと、`fullseye.ledger.<名前>` と `fullseye.op_run(...)` を案内します。`fullseye.<知らない名前>` の文には近い名前の候補が付きます。
+- `fullseye.op.gaussian(img, 0.3)` のような位置引数の呼び出しは、1.2.5 では TypeError でした。1.2.9 では受け付けます。`fullseye.op.gaussian.__doc__` は、1.2.5 の 1 行の要約から、op の説明の全文になりました。`fullseye.op_find("gausian")` は 1.2.5 の 0 件から、`cv_gaussian`・`gaussian`・`vol_gaussian` を返すようになりました。
+- `list_ops(sort="mask")` は、1.2.5 では「知らない sort」の ValueError でした。1.2.9 では 134 件を返し、`include_ledger=True` を足すと 151 件です。`list_ops(sort="image", include_ledger=True)` は、1.2.5 の TypeError から 973 件を返すようになりました。CLI `fullseye ops --sort <知らない名前>` は終了コード 2 で終わります。
+- MCP の型の不一致では、直し方の候補が 1.2.5 の 2 件から 3 件になりました。スキーマ違反の文は「arguments.op は必須」から「arguments.op は必須です(受け取った値: なし)」のように、受け取った値を添える形に変わりました。英語の要素数の文は「arguments.names contains 101 items; the maximum is 100 items」です。
+- MCP の minimal profile の道具は 1.2.5 の 10 から 11 になりました(`fullseye_load_template` を追加、説明の合計は 1,165 tokens)。`fullseye_list_samples` は見本ごとの説明を添えます。`fullseye_suggest_pipeline` の検証で不合格の案は `isError=true` で返します。
+- MCP の `fullseye_apply` で `ncc_locate` を template なしで呼ぶと、1.2.5 は定数の結果を返していました。1.2.9 は `missing_template_handle` で断り、`fullseye_load_template(path=...)` を案内します。a・b を使わない op に a・b を渡すと、注意書き(cautions)が付きます。
+- パイプラインの検証の文で、段の番号は 1 から数えます。明示した入力の参照の誤り(`stage:0` など)は、1.2.5 の -32602 のプロトコルエラーから、`isError=true` のツール結果に変わりました。段の無いパイプラインはバッチで走らせられません。
+- Studio でパイプラインの実行中に別の実行を始めようとした時の断りの文は、1.2.5 の「A program is running: stop it first (Ctrl+F2)」から「A pipeline run is in progress: wait for it or press Request stop」に変わりました(Python 風のプログラムが走っている時は 1.2.5 と同じ文)。断る範囲は変わりません。
+- `studio_batch.list_inputs("")` の断りの文は、1.2.5 の「no files match the input patterns」から「choose an input folder first」に変わりました(空白だけの指定も同じ文)。`BatchPlan.summary()` の文は、1.2.5 の「対象 1 画像、出力先 results/、同名: 上書きしない」から「Batch: 1 image(s), output folder results/, same-name policy: do not overwrite」に変わりました。
+- HDevelop の引数の誤りの文は、1.2.5 の「line 1: args must be numbers」から「line 1: argument a is not a number: 'x'」のように、どの引数が何だったかを示す形に変わりました。定数でない `if` の条件(`if foo` など)は、1.2.5 と同じくブロックを含めて実行し、Python 風への変換では `if True:` にします。
+
 ## 1.2.8 — 2026-12-07
 
 - File-I/O validation covers PCD, NPY sidecars, and related fail-closed input paths.

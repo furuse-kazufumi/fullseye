@@ -264,9 +264,10 @@ def test_knob_schema_context_edges_and_system_params():
     missing=[name for name,r in params.items() if not r["hide_from_ai"] or "applied_by" not in r]
     assert missing == []
 
-def test_mcp_minimal_profile_is_ten_tools_and_patterns_are_hidden():
+def test_mcp_minimal_profile_is_eleven_tools_and_patterns_are_hidden():
     from fullseye.mcp.server import handle_tools_list
-    r=handle_tools_list({"profile":"minimal"}); assert len(r["tools"])==10 and r["estimated_tokens"] < 1500
+    # UX-L3b keeps the template loader in the minimal callable surface.
+    r=handle_tools_list({"profile":"minimal"}); assert len(r["tools"])==11 and r["estimated_tokens"] < 1500
     full=handle_tools_list({"profile":"full"}); assert "fullseye_patterns" not in {x["name"] for x in full["tools"]}
 
 def test_round2_honesty_gates_for_choose_region_paths_and_compact_output(tmp_path):
