@@ -6,22 +6,36 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_fullseye_import_does_not_load_heavy_optional_families():
     """The public import keeps optional image/scipy families unloaded."""
+    # 初回だけの backend 探針を隔離済み cache に記録する / prime the isolated probe cache.
+    warmup = subprocess.run(
+        [sys.executable, "-c", "import fullseye; assert len(fullseye.list_ops()) == 964"],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert warmup.returncode == 0, warmup.stderr or warmup.stdout
+
     code = """
 import sys
-import fullseye
 targets = ('numpy.testing', 'scipy.stats', 'scipy.optimize', 'scipy.spatial',
            'scipy.signal', 'SimpleITK', 'cv2', 'skimage.morphology')
+import fullseye
 assert all(name not in sys.modules for name in targets), {
     name: name in sys.modules for name in targets if name in sys.modules}
 assert len(fullseye.list_ops()) == 964
 """
     result = subprocess.run(
         [sys.executable, "-c", code],
-        cwd=str(__file__).rsplit("\\tests\\", 1)[0],
+        cwd=ROOT,
         check=False,
         capture_output=True,
         text=True,
@@ -42,10 +56,10 @@ for name in ('sk_canny', 'cv_gaussian', 'xsk2_rank_geomean'):
     assert out.shape == image.shape and np.isfinite(out).all(), name
 assert 'skimage' in sys.modules
 assert 'cv2' in sys.modules
-"""
+    """
     result = subprocess.run(
         [sys.executable, "-c", code],
-        cwd=str(__file__).rsplit("\\tests\\", 1)[0],
+        cwd=ROOT,
         check=False,
         capture_output=True,
         text=True,

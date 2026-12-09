@@ -23,7 +23,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - SSIM / MS-SSIM と SSIM map は、K1・K2 の負値・NaN・Inf を ValueError として断るようになりました(K1=0 は 1.2.5 互換で受けます)。
 - genome を読む入口は、長さ 19 を超える入力を切り詰めず ValueError として断るようになりました(長さ 19 以下は従来どおりです)。
-- `measure_pos` は spacing が 0・負・NaN・Inf の measure を ValueError として断るようになりました(radius=0 の measure 作成自体は 1.2.5 互換で受けます)。
+- `measure_pos` は負・NaN・Inf の spacing と、長さがあるのに spacing が 0 の measure を ValueError として断るようになりました。radius=0 で座標が一点へ退化した measure は 1.2.9 互換で受け、空の結果を返します。
 
 - 近い op 名の提案を編集距離と共通部分比率の共通判定に統一しました。`Catalog.nearest("bogus")` は修正前 `['bounds']` から修正後 `[]`、`gausian` は `['gaussian']`、`otsu_thresh` は `['otsu']` となり、`op_find("otsu_thresh")` の先頭も修正前 `cv_otsu` から修正後 `otsu` になりました。
 

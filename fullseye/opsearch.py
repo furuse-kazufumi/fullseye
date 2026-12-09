@@ -165,10 +165,14 @@ def near_names(value: str, choices, limit: int = 3) -> list[str]:
         return []
     pool = tuple(sorted({str(item) for item in choices if item is not None}))
     normalized = {candidate: candidate.casefold().replace("_", "") for candidate in pool}
-    query = value.casefold().replace("_", "")
     query_fold = value.casefold()
+    query = query_fold.replace("_", "")
+    query_tokens = tuple(token for token in query_fold.split("_") if len(token) >= 4)
     quick_names = set(get_close_matches(
         query, sorted(set(normalized.values())), n=max(20, int(limit) * 8), cutoff=0.45))
+    for token in query_tokens:
+        quick_names.update(get_close_matches(
+            token, sorted(set(normalized.values())), n=max(20, int(limit) * 8), cutoff=0.45))
     quick_names.update(right for right in normalized.values()
                        if query.startswith(right) or right.startswith(query))
     quick_names.update(normalized[candidate] for candidate in pool
@@ -199,9 +203,22 @@ def near_names(value: str, choices, limit: int = 3) -> list[str]:
             or candidate_fold.endswith("_" + query_fold)
             or query_fold.startswith(candidate_fold + "_")
             or query_fold.endswith("_" + candidate_fold))
+        token_typo = None
+        for token in query_tokens:
+            token_distance, token_common, token_prefix, token_sequence = _near_name_metrics(
+                token, candidate)
+            token_max_len = max(len(token.replace("_", "")), len(right), 1)
+            if (abs(len(token.replace("_", "")) - len(right)) <= 2
+                    and token_distance <= 2
+                    and token_distance / token_max_len <= (1.0 / 3.0)
+                    and token_common >= 0.25 and token_sequence >= 0.6):
+                row = (token_distance / token_max_len, -token_sequence,
+                       -token_prefix, -token_common)
+                token_typo = row if token_typo is None else min(token_typo, row)
         possible_edit = (abs(len(left) - len(right)) <= 2
                          and common_ratio >= 0.25 and sequence_ratio >= 0.6)
-        if not (close_prefix or close_prefix_of_query or close_token_form or possible_edit):
+        if not (close_prefix or close_prefix_of_query or close_token_form
+                or token_typo is not None or possible_edit):
             continue
         distance, _common, _prefix, _sequence = _near_name_metrics(value, candidate)
         mismatches = [index for index, pair in enumerate(zip(left, right))
@@ -216,11 +233,22 @@ def near_names(value: str, choices, limit: int = 3) -> list[str]:
         close_edit = (distance <= 2
                       and (distance / max_len <= (1.0 / 3.0) or adjacent_transposition)
                       and common_ratio >= 0.25 and sequence_ratio >= 0.6)
-        if close_edit or close_prefix or close_prefix_of_query or close_token_form:
-            rank = 0 if left == right else (
-                1 if close_prefix_of_query or close_token_form else 2)
-            hits.append((rank, -sequence_ratio, distance / max_len,
-                         -prefix_ratio, -common_ratio, candidate))
+        if close_edit or close_prefix or close_prefix_of_query or close_token_form or token_typo is not None:
+            if left == right:
+                rank = 0
+            elif close_prefix_of_query or close_token_form:
+                rank = 1
+            elif close_edit or close_prefix:
+                rank = 2
+            else:
+                rank = 3
+            if token_typo is None:
+                hits.append((rank, -sequence_ratio, distance / max_len,
+                             -prefix_ratio, -common_ratio, candidate))
+            else:
+                token_distance_ratio, neg_sequence, neg_prefix, neg_common = token_typo
+                hits.append((rank, neg_sequence, token_distance_ratio,
+                             neg_prefix, neg_common, candidate))
     hits.sort()
     result = [candidate for *_metrics, candidate in hits[:int(limit)]]
 

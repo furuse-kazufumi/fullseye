@@ -105,12 +105,14 @@ def test_measure_pos_rejects_invalid_spacing(spacing):
         measuring1d.measure_pos(np.zeros((41, 41)), _measure_with_spacing(spacing))
 
 
-def test_measure_pos_rejects_zero_radius_measure():
-    """radius=0 remains constructible for compatibility but fails at measurement time."""
+def test_measure_family_keeps_zero_radius_measure_compatibility():
+    """A zero-radius measure keeps the 1.2.9 empty result through its public family."""
     measure = measuring1d.gen_measure_arc(20, 20, 0.0, 0.0, 1.0, 1, (41, 41))
     assert measure["spacing"] == 0.0
-    with pytest.raises(ValueError, match="spacing must be a positive finite number"):
-        measuring1d.measure_pos(np.zeros((41, 41)), measure)
+    image = np.zeros((41, 41))
+    assert measuring1d.measure_pos(image, measure) == []
+    assert measuring1d.measure_pairs(image, measure) == []
+    assert measuring1d.fuzzy_measure_pairing(image, measure, pair_size=1.0) == []
 
 
 @pytest.mark.parametrize("spacing", [0.5, 1.0, 2.0, 3.0, 4.0])

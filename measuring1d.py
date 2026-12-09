@@ -182,6 +182,21 @@ def _check_measure_input(image, measure, sigma, op):
                           RuntimeWarning, stacklevel=3)
 
 
+def _measure_has_zero_extent(measure):
+    """行列座標が同じ一点だけかを返す / Return whether all measure coordinates are one point."""
+    rows = np.asarray(measure["rows"], dtype=float)
+    cols = np.asarray(measure["cols"], dtype=float)
+    return (
+        rows.ndim == cols.ndim == 1
+        and rows.size == cols.size
+        and rows.size > 0
+        and bool(np.isfinite(rows).all())
+        and bool(np.isfinite(cols).all())
+        and bool(np.all(rows == rows[0]))
+        and bool(np.all(cols == cols[0]))
+    )
+
+
 def measure_pos(image, measure, sigma=1.0, threshold=0.1, transition="all"):
     """測定線上のエッジ位置(サブピクセル)と振幅を抽出(measure_pos)。
 
@@ -196,7 +211,9 @@ def measure_pos(image, measure, sigma=1.0, threshold=0.1, transition="all"):
     (``sigma = 0`` は平滑化なし、負の値は黙って 0 と同じになっていた)。測定線の点
     (``rows``/``cols``)が画像の外 ``[-0.5, H-0.5] × [-0.5, W-0.5]`` に出ると RuntimeWarning
     (外は最近傍の外挿で、見えていない所を測っている)、全部が外なら ValueError(戻り値が
-    list なので印は返せない)。正しい入力の結果は変わらない。
+    list なので印は返せない)。負・非有限の ``spacing`` と、長さがあるのに ``spacing = 0``
+    の測定線も ValueError。半径 0 の円弧のように座標が一点へ退化した ``spacing = 0`` の
+    測定線は 1.2.9 互換で空 list を返す。正しい入力の結果は変わらない。
     """
     if (len(image) if isinstance(image, (list, tuple)) else np.asarray(image).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("measure_pos: image is empty — pass at least one element")
@@ -206,6 +223,8 @@ def measure_pos(image, measure, sigma=1.0, threshold=0.1, transition="all"):
         spacing = float(measure.get("spacing", 1.0))
     except (TypeError, ValueError) as exc:
         raise ValueError("measure_pos: measure spacing must be a positive finite number") from exc
+    if spacing == 0.0 and _measure_has_zero_extent(measure):
+        return []
     if not np.isfinite(spacing) or spacing <= 0.0:
         raise ValueError(
             f"measure_pos: measure spacing must be a positive finite number, got {spacing!r}"
