@@ -66,6 +66,21 @@ PROGRAM_FILENAME = "<studio-program>"
 #: 時間の上限の既定(秒)。行ごとに見るので、C の中で回っている重い op の途中では止まらない。
 DEFAULT_TIME_LIMIT_S = 30.0
 
+
+def _validate_time_limit(value):
+    """Return a finite positive limit or ``None``; 時間上限を fail-closed で検証する。"""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError("time_limit_s must be None or a finite number greater than 0")
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("time_limit_s must be None or a finite number greater than 0") from None
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError("time_limit_s must be None or a finite number greater than 0")
+    return value
+
 #: CPython が利用者向けに予約する monitoring tool id 全域 / all user-visible monitoring tool ids.
 MONITORING_TOOL_IDS = (0, 1, 2, 3, 4, 5)
 #: tracer の短い出所名 / short descriptions returned by :func:`external_tracer`.
@@ -1441,6 +1456,7 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *,
     確かめる。1 つの op の中では止めない。解析だけ(``image=None``)は従来どおり制御を
     数えず、HDevelop で使えない Python/Debug の制御は ``notes`` に記録する。
     """
+    time_limit_s = _validate_time_limit(time_limit_s)
     import api
     import studio
     names = list(op_table()) if names is None else list(names)
@@ -2480,6 +2496,7 @@ def _guarded_user_call(fn, text: str, *, recorder, outcome: dict, time_limit_s: 
        (:func:`_restore_when_done`。外側の入口だけ)。内側(選んだ行)は自分の写し(= 止まっている実行の状態)へ
        戻すだけで、外側が先に終わっていれば戻さない。
     6. 知らせ(外した図・``plt.show()``・プログラムが起こして残したスレッド・戻した状態)を ``notes`` に入れる。"""
+    time_limit_s = _validate_time_limit(time_limit_s)
     global _OUTER_ENTRY
     run = _Guarded()
     in_caller = _runs_in_caller(text)
@@ -2594,6 +2611,7 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
     選んだ行を走らせると、続行したプログラムの print が捨てた入れ物に入り、出力に出なかった)。選んだ行が ``print``
     に別の物を入れたら、それは残す。記録役は、名前空間の ``__studio_recorder__`` が :class:`Recorder` **そのもの**の
     時だけ使う(プログラムがそこに置いた物の属性を、入口の外 = 呼び出し側のスレッドで読み書きしない)。"""
+    time_limit_s = _validate_time_limit(time_limit_s)
     ns = getattr(namespace, "namespace", namespace)
     if ns is None:
         return {"value": None, "stdout": "", "error": "no namespace: run the program first (keep_namespace=True)",
@@ -2855,6 +2873,7 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
       待っている間に ``stop_event`` が立てば見張りが止める(フックが見ていなくても戻る)。Qt を直接使う
       プログラムを main スレッドで回す形(§15)では待てないので、今までどおり止まった所で実行を終える。
       止まった所が関数の中なら、その枠の局所変数を ``ProgramResult.locals``、呼び出しの積み重ねを ``stack`` に入れる。"""
+    time_limit_s = _validate_time_limit(time_limit_s)
     if config not in CONFIGS:
         raise ValueError("config must be one of %s, got %r" % (", ".join(CONFIGS), config))
     syn, errs = (syntax, []) if syntax else detect_syntax(text)
@@ -3360,6 +3379,16 @@ def python_to_hdev(text: str) -> tuple:
     tab = op_table()
     code_lines = set()
     stmts = tree.body
+
+    def knob_literal(node):
+        """Return one numeric literal without evaluating AST; 数値リテラルを静的に読む。"""
+        sign = 1.0
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            node, sign = node.operand, -1.0
+        if not (isinstance(node, ast.Constant) and _is_knob(node.value)):
+            return None
+        return sign * float(node.value)
+
     for k, st in enumerate(stmts):
         ln = st.lineno
         if st.end_lineno != st.lineno:
@@ -3403,11 +3432,14 @@ def python_to_hdev(text: str) -> tuple:
             continue
         knobs = []
         for a in args:
-            node = a.operand if isinstance(a, ast.UnaryOp) and isinstance(a.op, ast.USub) else a
-            if not (isinstance(node, ast.Constant) and _is_knob(node.value)):
+            value = knob_literal(a)
+            if value is None:
                 errs.append("line %d: knobs must be number literals to go back" % ln)
                 break
-            knobs.append(-float(node.value) if node is not a else float(node.value))
+            if not math.isfinite(value):
+                errs.append("line %d: knobs must be finite numbers to go back" % ln)
+                break
+            knobs.append(value)
         else:
             kw = {k.arg: k.value for k in call.keywords}
             if len(knobs) > 2:
@@ -3417,13 +3449,16 @@ def python_to_hdev(text: str) -> tuple:
                     if len(knobs) > (0 if key == "a" else 1):
                         errs.append("line %d: %s: %s given twice" % (ln, fname, key))
                         continue
-                    node = kw[key]
-                    if not (isinstance(node, ast.Constant) and _is_knob(node.value)):
+                    value = knob_literal(kw[key])
+                    if value is None:
                         errs.append("line %d: knobs must be number literals to go back" % ln)
                     else:
+                        if not math.isfinite(value):
+                            errs.append("line %d: knobs must be finite numbers to go back" % ln)
+                            continue
                         while len(knobs) < (1 if key == "a" else 2):
                             knobs.append(0.5)
-                        knobs[0 if key == "a" else 1] = float(node.value)
+                        knobs[0 if key == "a" else 1] = value
             if set(kw) - {"a", "b"}:
                 errs.append("line %d: unknown keyword" % ln)
             if tab[fname].out_sort in MEASURE_SORTS and k != len(stmts) - 1:

@@ -14,6 +14,8 @@ from defs_io import _reject_linked_path, atomic_write
 
 
 _POLICIES = {"skip", "overwrite", "suffix"}
+_SUMMARY_FIELDS = frozenset({"file", "status", "ms", "error"})
+_NUMERIC_PREFIX = "numeric_"
 _POLICY_LABELS = {
     "skip": "do not overwrite",
     "overwrite": "overwrite",
@@ -181,7 +183,12 @@ def _numeric_values(result):
     for key, value in values.items():
         array = np.asarray(value)
         if array.size == 1 and array.dtype.kind in "biufc":
-            answer[str(key)] = array.reshape(()).item()
+            name = str(key)
+            if name in _SUMMARY_FIELDS or name.startswith(_NUMERIC_PREFIX):
+                name = _NUMERIC_PREFIX + name
+            if name in answer:
+                raise ValueError("numeric output names collide after CSV normalization: %r" % name)
+            answer[name] = array.reshape(()).item()
     return answer
 
 

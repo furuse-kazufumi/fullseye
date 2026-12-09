@@ -36,7 +36,9 @@ studio.py の Program 欄・段の欄・変数の欄・Problems に繋ぐ。stud
 from __future__ import annotations
 
 import contextlib
+import inspect
 import json
+import math
 import os
 from json_safety import _loads_limited
 import re
@@ -678,7 +680,7 @@ class PyModeController(QtCore.QObject):
     def time_limit_s(self) -> float:
         try:
             v = float(self._get("time_limit_s", DEFAULT_TIME_LIMIT_S))
-            return v if v > 0 else DEFAULT_TIME_LIMIT_S
+            return v if math.isfinite(v) and v > 0 else DEFAULT_TIME_LIMIT_S
         except (TypeError, ValueError):
             return DEFAULT_TIME_LIMIT_S
 
@@ -1765,11 +1767,16 @@ class PyModeController(QtCore.QObject):
         if self._prelude_keys is None:
             self._prelude_keys = set(sp.prelude_namespace(include_heavy=False)) | {"fs"}
         out = {}
+        rec = ns.get("__studio_recorder__")
+        if type(rec) is not sp.Recorder:
+            rec = None
+        # Static lookup cannot run a property or a replaced ``__getattribute__``
+        # on the GUI thread. / 静的な属性参照だけで入力の別名を判定する。
+        rec_input = inspect.getattr_static(rec, "input", object()) if rec is not None else object()
         for k, v in ns.items():
             if type(k) is not str or k.startswith("_") or issubclass(type(v), types.ModuleType):
                 continue                                      # 型だけで決める(メタクラスの __name__ を読まない)
-            rec = ns.get("__studio_recorder__")
-            if k == "print" or (k == "image" and (v is ns.get("img") or (rec is not None and v is rec.input))):
+            if k == "print" or (k == "image" and (v is ns.get("img") or v is rec_input)):
                 continue                                      # 取り込みの print と img の別名は変数の一覧に出さない
             if k in self._prelude_keys and k not in ("img", "image") and callable(v):
                 continue

@@ -719,6 +719,8 @@ def _xml_text(leaves: Mapping[str, Any]) -> str:
 
 def bundle_text(leaves: Mapping[str, Any], fmt: str) -> str:
     """葉の表を ``fmt``(json / yaml / xml)の本文にする(書く前の姿。ファイルには触らない)。"""
+    bundle = ParamBundle(dict(leaves))
+    leaves = {key: bundle[key] for key in bundle}
     if fmt == "json":
         return escape_json_surrogates(
             json.dumps(_nested(leaves), allow_nan=False, ensure_ascii=False, indent=2)
@@ -753,8 +755,8 @@ def _write_bundle_atomic(leaves: Mapping[str, Any], path: str | os.PathLike) -> 
     folder = os.path.dirname(os.path.abspath(p))
     if not os.path.isdir(folder):
         raise ParamError("folder does not exist: %s" % folder)
-    want = dict(leaves)
-    bundle = ParamBundle(want, name=os.path.basename(p))        # 束の門(型・キーの衝突)を書く前にも通す
+    bundle = ParamBundle(dict(leaves), name=os.path.basename(p))  # 束の門(型・キーの衝突)を書く前にも通す
+    want = {key: bundle[key] for key in bundle}
     written_sha256: str | None = None
 
     def write_and_verify(tmp):
