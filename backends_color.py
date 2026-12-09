@@ -95,8 +95,15 @@ def _cfa_to_rgb(v, a, b):                         # image -> color : Bayer demos
     配置が分からない合成画像に対してはどれも「それらしい」RGB化でしかない）。
     """
     u = (_gray(v) * 255).astype(np.uint8)
-    code = (cv2.COLOR_BayerBG2RGB, cv2.COLOR_BayerGB2RGB,
-            cv2.COLOR_BayerRG2RGB, cv2.COLOR_BayerGR2RGB)[min(3, int(a * 4))]
+    # OpenCV's Bayer conversion aliases name the colour at the second row/column
+    # convention used internally, which makes the superficially matching ``2RGB``
+    # constants return BGR for the BGGR/GBRG/RGGB/GRBG mosaics documented above.
+    # The Fullseye ``color`` sort is RGB, so select the constants by measured
+    # output channel order (checked against ``raw_demosaic_bilinear``), not by the
+    # misleading suffix. / Fullseye の color sort は RGB なので、定数名の末尾で
+    # なく実測した出力順に合わせる。
+    code = (cv2.COLOR_BayerBG2BGR, cv2.COLOR_BayerGB2BGR,
+            cv2.COLOR_BayerRG2BGR, cv2.COLOR_BayerGR2BGR)[min(3, int(a * 4))]
     return cv2.cvtColor(u, code).astype(np.float64) / 255.0
 
 

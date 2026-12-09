@@ -1368,7 +1368,12 @@ def _seed_value(v):
     content); a boolean array is a Region.  Values that are already typed pass
     through unchanged, and a 3-channel array is left raw for ``to_gray``.
     """
-    if isinstance(v, (FImage, Region, ObjectSet)):
+    if isinstance(v, FImage):
+        # A caller-created typed wrapper must cross the same real/finite pixel
+        # gate as a raw ndarray. / 型で包んでも生配列と同じ有限性検査を通す。
+        _validate_raw_image_array(np.asarray(v.pixels))
+        return v
+    if isinstance(v, (Region, ObjectSet)):
         return v
     if isinstance(v, np.ndarray):
         if v.ndim == 2 and v.dtype == bool:

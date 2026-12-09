@@ -33,6 +33,21 @@ DEFAULT_CFG = {"n_train": 14, "n_holdout": 8, "size": 64, "seed": 0}
 SPLIT_OFFSET = {"train": 0, "holdout": 10_000, "locked": 20_000}
 
 
+def validate_cfg(cfg, where="baseline.validate_cfg") -> dict:
+    """Validate dataset counts before generation. / データ生成前に個数と画像サイズを検証する。"""
+    if not isinstance(cfg, dict):
+        raise FsValueError(f"{where}: config must be a mapping")
+    missing = [key for key in DEFAULT_CFG if key not in cfg]
+    if missing:
+        raise FsValueError(f"{where}: config is missing {', '.join(missing)}")
+    out = dict(cfg)
+    for key in ("n_train", "n_holdout", "size"):
+        out[key] = check_count(out[key], key, where)
+    if "n_locked" in out:
+        out["n_locked"] = check_count(out["n_locked"], "n_locked", where)
+    return out
+
+
 def _stages_str(stages) -> str:
     parts = [f"{s.op}(a={s.a:.2f},b={s.b:.2f})" for s in stages if s.op != "identity"]
     return " -> ".join(parts) if parts else "identity"
@@ -53,8 +68,8 @@ def resolve_cfg(workdir, problem) -> dict:
         except (OSError, ValueError):
             cfg = None
         if isinstance(cfg, dict) and all(k in cfg for k in DEFAULT_CFG):
-            return dict(cfg)
-    return dict(DEFAULT_CFG)
+            return validate_cfg(cfg, "baseline.resolve_cfg")
+    return validate_cfg(DEFAULT_CFG, "baseline.resolve_cfg")
 
 
 def split_data(prob, cfg, split):
@@ -104,6 +119,11 @@ def main() -> int:
     a = ap.parse_args()
     try:
         random_samples = check_count(a.random_samples, "random_samples", "baseline.main")
+        cfg = validate_cfg(
+            {"n_train": a.n_train, "n_holdout": a.n_holdout,
+             "size": a.size, "seed": a.seed},
+            "baseline.main",
+        )
     except FsValueError as exc:
         ap.error(str(exc))
 
@@ -112,7 +132,6 @@ def main() -> int:
     ops.reset_runtime_unavailable()
     prob = problems.PROBLEMS[a.problem]
     wd = Path(a.workdir); wd.mkdir(parents=True, exist_ok=True)
-    cfg = {"n_train": a.n_train, "n_holdout": a.n_holdout, "size": a.size, "seed": a.seed}
     tr = split_data(prob, cfg, "train")
     ho = split_data(prob, cfg, "holdout")
     # LOCKED split (robust.py's *_locked tally) is scored inside measure_baselines.

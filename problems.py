@@ -166,6 +166,15 @@ class Problem:
             return 1.0 / (1.0 + abs(_as_count(final) - float(np.asarray(target).ravel()[0])))
 
         using_default_metric = metric is None
+        if using_default_metric:
+            invalid = [i for i, target in enumerate(tgt) if np.ndim(target) not in (0, 2)]
+            if invalid:
+                i = invalid[0]
+                raise FsValueError(
+                    "Problem.from_pairs: default metric accepts scalar or 2-D image "
+                    "targets; targets[%d] is %d-D. Pass an explicit metric for vectors "
+                    "or volumes" % (i, np.ndim(tgt[i]))
+                )
         if using_default_metric and np.issubdtype(tgt.dtype, np.number):
             if not np.all(np.isfinite(tgt)):
                 raise FsValueError(

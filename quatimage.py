@@ -665,6 +665,21 @@ def quaternion_to_rgb(qimage, allow_scalar: bool = False) -> np.ndarray:
     return np.ascontiguousarray(q[..., 1:])
 
 
+def _stable_norm_last(a) -> np.ndarray:
+    """Fast last-axis norm with an overflow-safe fallback. / 通常値は速い式、overflow だけ安全に再計算。"""
+    a = np.asarray(a, dtype=np.float64)
+    with np.errstate(over="ignore", invalid="ignore"):
+        # einsum avoids the full-size ``a * a`` temporary.  On measured
+        # 64/256/1024-square quaternion fields it is faster even including the
+        # finite-result scan below. / 中間配列を作らず、通常値の経路も速く保つ。
+        out = np.sqrt(np.einsum("...i,...i->...", a, a))
+    bad = ~np.isfinite(out)
+    if np.any(bad):
+        out = out.copy()
+        out[bad] = np.hypot.reduce(a[bad], axis=-1)
+    return out
+
+
 def quat_norm(qimage) -> np.ndarray:
     """Per-pixel quaternion modulus ``|q| = sqrt(w^2+x^2+y^2+z^2)``. → (H, W).
 
@@ -676,7 +691,7 @@ def quat_norm(qimage) -> np.ndarray:
     Use ``imgio.normalize`` for a displayable view."""
     op = "quat_norm"
     q = _require_qimage(qimage, "qimage", op)
-    return np.sqrt((q * q).sum(axis=-1))
+    return _stable_norm_last(q)
 
 
 def quat_conjugate_image(qimage) -> np.ndarray:
@@ -707,7 +722,7 @@ def quat_normalize_image(qimage) -> np.ndarray:
     **Raises** ``ValueError``: any pixel has modulus 0."""
     op = "quat_normalize_image"
     q = _require_qimage(qimage, "qimage", op)
-    n = np.sqrt((q * q).sum(axis=-1))
+    n = _stable_norm_last(q)
     bad = n <= 0.0
     if bad.any():
         idx = np.argwhere(bad)
@@ -1373,7 +1388,7 @@ def monogenic_amplitude(qimage) -> np.ndarray:
     ``k`` component is non-zero (see :func:`_require_monogenic`)."""
     op = "monogenic_amplitude"
     q = _require_monogenic(qimage, "qimage", op)
-    return np.sqrt(q[..., 0] ** 2 + q[..., 1] ** 2 + q[..., 2] ** 2)
+    return _stable_norm_last(q[..., :3])
 
 
 def monogenic_phase(qimage, display: bool = False) -> np.ndarray:
@@ -1404,7 +1419,7 @@ def monogenic_phase(qimage, display: bool = False) -> np.ndarray:
     if not isinstance(display, (bool, np.bool_)):
         raise ValueError("%s: display must be a bool, got %r"
                          % (op, type(display).__name__))
-    ph = np.arctan2(np.sqrt(q[..., 1] ** 2 + q[..., 2] ** 2), q[..., 0])
+    ph = np.arctan2(_stable_norm_last(q[..., 1:3]), q[..., 0])
     return ph / np.pi if display else ph
 
 
@@ -1465,8 +1480,8 @@ def monogenic_metrics(qimage):
     individual metric functions.  Use this entry when all three are needed.
     """
     q = _require_monogenic(qimage, "qimage", "monogenic_metrics")
-    rmag = np.sqrt(q[..., 1] ** 2 + q[..., 2] ** 2)
-    amplitude = np.sqrt(q[..., 0] ** 2 + rmag ** 2)
+    rmag = _stable_norm_last(q[..., 1:3])
+    amplitude = _stable_norm_last(q[..., :3])
     phase = np.arctan2(rmag, q[..., 0])
     orientation = _fold_orientation(np.arctan2(q[..., 2], q[..., 1]))
     return amplitude, phase, orientation

@@ -18,7 +18,7 @@
     ]
   },
   "counts": {
-    "fail_closed": 11,
+    "fail_closed": 13,
     "documented_fallback": 11,
     "silent_fallback": 3,
     "legitimate_empty": 22,
@@ -149,8 +149,19 @@
     },
     {
       "module": "fslib.py",
+      "function": "check_nonnegative_count",
+      "line": 91,
+      "exception_types": [
+        "TypeError, ValueError, OverflowError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "fslib.py",
       "function": "Region.runs",
-      "line": 131,
+      "line": 145,
       "exception_types": [],
       "returned_or_assigned": "np.zeros((0, 3), dtype=np.int32)",
       "classification": "legitimate_empty",
@@ -158,8 +169,19 @@
     },
     {
       "module": "fslib.py",
+      "function": "FImage.__post_init__",
+      "line": 185,
+      "exception_types": [
+        "TypeError, ValueError, OverflowError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "fslib.py",
       "function": "Seq.__post_init__",
-      "line": 302,
+      "line": 321,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -170,7 +192,7 @@
     {
       "module": "fslib.py",
       "function": "_have_cv2",
-      "line": 481,
+      "line": 500,
       "exception_types": [
         "Exception"
       ],
@@ -181,7 +203,7 @@
     {
       "module": "fslib.py",
       "function": "_validate_gauss_sigma",
-      "line": 750,
+      "line": 769,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -192,7 +214,7 @@
     {
       "module": "fslib.py",
       "function": "_validate_finite_relative",
-      "line": 787,
+      "line": 806,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],

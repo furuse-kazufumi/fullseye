@@ -15,7 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
-from fslib import FsValueError, check_count
+from fslib import FsValueError, check_count, check_nonnegative_count
+import baseline
 import ops
 import problems
 
@@ -67,6 +68,7 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
     it only starts the search from a known point instead of from noise.
     """
     pop = check_count(pop, "pop", "evolve.run")
+    gens = check_nonnegative_count(gens, "gens", "evolve.run")
     if isinstance(problem, problems.Problem):
         prob = problem
         problem = prob.name
@@ -78,7 +80,7 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
     wd = Path(workdir); wd.mkdir(parents=True, exist_ok=True)
     bpath = wd / f"baseline_{problem}.json"
     base = json.loads(bpath.read_text(encoding="utf-8")) if bpath.exists() else {}
-    cfg = base.get("config", {"n_train": 14, "n_holdout": 8, "size": 64, "seed": 0})
+    cfg = baseline.validate_cfg(base.get("config", baseline.DEFAULT_CFG), "evolve.run")
 
     tr = prob.make(cfg["n_train"], cfg["size"], cfg["seed"])
     ho = prob.make(cfg["n_holdout"], cfg["size"], cfg["seed"] + 10_000)
@@ -155,6 +157,7 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
     locked_holdout = round(locked_value, 4)
     champion = {
         "problem": problem, "unit": prob.unit,
+        "input_sort": prob.in_sort,
         "genome": champ.tolist(), "pipeline": ops.pipeline_str(champ, prob.in_sort),
         # Name-pinned, index-independent champion record (cross-install reload via
         # ops.decode_by_names) — additive; does not affect selection or scoring.
@@ -195,9 +198,10 @@ def main() -> int:
     a = ap.parse_args()
     try:
         pop = check_count(a.pop, "pop", "evolve.main")
+        gens = check_nonnegative_count(a.gens, "gens", "evolve.main")
     except FsValueError as exc:
         ap.error(str(exc))
-    run(a.problem, a.workdir, a.gens, pop, a.seed, a.out)
+    run(a.problem, a.workdir, gens, pop, a.seed, a.out)
     return 0
 
 

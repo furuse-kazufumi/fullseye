@@ -12,6 +12,14 @@ def _img(a):
     return np.asarray(a, dtype=np.float64)
 
 
+def _rgb_image(a, op="apply_color_trans_lut"):
+    """Require an H x W x 3 RGB image. / 空間軸を channel と誤認しない RGB 入口検査。"""
+    raw = np.asarray(a)
+    if raw.ndim != 3 or raw.shape[-1] != 3:
+        raise ValueError("%s: RGB image must have shape (H, W, 3), got %r" % (op, raw.shape))
+    return _img(raw)
+
+
 # --------------------------------------------------------------------------- #
 # 測色(colorimetry)。**実体はここに持たない。** 詳細は docs/ops/2d/guides/colorimetry.md。
 #
@@ -64,7 +72,7 @@ def apply_color_trans_lut(image_rgb, lut):
     (OpenCV 実装、uint8 量子化の 8-bit スケール)とは**数値の尺度が違う**。
     混ぜないこと。背景は docs/ops/2d/guides/colorimetry.md。
     """
-    rgb = _img(image_rgb)
+    rgb = _rgb_image(image_rgb)
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     kind = lut["kind"]
     if kind == "rgb_to_hsv":

@@ -5,6 +5,16 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+- 色・分光・四元数の計算で、RGB のチャネル順、降順の色収差較正、有限な大振幅、参照補正後の平らなスペクトル、RGB 画像の軸を正しく扱うようにしました。
+- 進化では、既定 metric が対応しない target の次元を断り、連続 parameter の cache を実行値そのもので区別します。負の世代数と 0 以下のデータ個数・画像サイズは成果物を作る前に断ります。
+- codegen は champion の入力 sort を引き継ぎ、生成物を workdir の内側に限定します。FImage/FScript、EAN-13 の鏡像、DAG の外部入力 sort も入口で矛盾を断つか、向きに合う契約で処理します。
+
+### 挙動の変化
+
+- `cfa_to_rgb` は 4 種類の Bayer 配置で、文書・`color` sort・下流 op が定める RGB 順を返します。以前の実装は OpenCV の変換定数の選択が逆で BGR 順を返していたため、赤と青のチャネル値が入れ替わります。
+
 ## 1.2.9 — 2026-12-07
 
 - Studio の実行・バッチ・ファイル・素材の操作で出る案内を 6 言語にそろえ、実行中・完了・断った理由を画面に出すようにしました。バッチの出力先が入力そのもの、または入力の別名(ジャンクション・シンボリックリンク)になる指定は、1.2.4 と同じく計画の時点で断り、既定の出力先 `<入力フォルダ>/results` はそのまま使えます。

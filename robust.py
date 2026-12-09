@@ -48,7 +48,7 @@ from pathlib import Path
 
 import numpy as np
 
-from fslib import FsValueError, check_count
+from fslib import FsValueError, check_count, check_nonnegative_count
 import baseline
 import evolve
 import problems
@@ -86,6 +86,7 @@ def run_seed_isolated(problem, workdir, gens, pop, seed) -> dict:
     — without the copy the child would silently evolve on a different extraction.
     """
     pop = check_count(pop, "pop", "robust.run_seed_isolated")
+    gens = check_nonnegative_count(gens, "gens", "robust.run_seed_isolated")
     wd = Path(workdir)
     seed_dir = wd / f"_seed{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
@@ -147,11 +148,11 @@ def main() -> int:
         ap.error("--seeds must be >= 1 (nothing to select from otherwise)")
     try:
         pop = check_count(a.pop, "pop", "robust.main")
+        gens = check_nonnegative_count(a.gens, "gens", "robust.main")
     except FsValueError as exc:
         ap.error(str(exc))
 
     wd = Path(a.workdir)
-    wd.mkdir(parents=True, exist_ok=True)
     bpath = wd / f"baseline_{a.problem}.json"
     file_base = json.loads(bpath.read_text(encoding="utf-8")) if bpath.exists() else {}
 
@@ -161,7 +162,11 @@ def main() -> int:
     # also keeps the floors out of reach of the in-process state contamination
     # that --isolate exists to avoid.
     prob = problems.PROBLEMS[a.problem]
-    cfg = baseline.resolve_cfg(a.workdir, a.problem)
+    try:
+        cfg = baseline.resolve_cfg(a.workdir, a.problem)
+    except FsValueError as exc:
+        ap.error(str(exc))
+    wd.mkdir(parents=True, exist_ok=True)
     measured = baseline.measure_baselines(prob, cfg)
     floors, floor_src, mismatch = resolve_floors(measured, file_base)
     hand, trivial = floors["hand"], floors["trivial"]
@@ -174,8 +179,8 @@ def main() -> int:
 
     champs = []
     for s in range(a.seeds):
-        c = (run_seed_isolated(a.problem, a.workdir, a.gens, pop, s) if a.isolate
-             else evolve.run(a.problem, a.workdir, a.gens, pop, s, verbose=False))
+        c = (run_seed_isolated(a.problem, a.workdir, gens, pop, s) if a.isolate
+             else evolve.run(a.problem, a.workdir, gens, pop, s, verbose=False))
         unit = c["unit"]
         champs.append(c)
         print("  seed %d: train %.3f holdout %.3f locked %s" %

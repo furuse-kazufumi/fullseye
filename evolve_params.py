@@ -14,7 +14,7 @@ fitness は pipeline_evolve と同じ metrics3d.chamfer(点群デノイズタス
 """
 import numpy as np
 
-from fslib import check_count
+from fslib import check_count, check_nonnegative_count
 import metrics3d
 import pcl_filter
 import pcl_augment
@@ -75,7 +75,10 @@ def execute(chain, x):
 
 def evaluate(chain, task, cache=None):
     """fitness = -chamfer(出力, 目標)(大きいほど良い)。失敗は大ペナルティ。"""
-    key = tuple((op, round(a, 4)) for op, a in chain)
+    # Cache the value that execute() actually receives.  Rounding belongs only
+    # in display; using it here aliases distinct continuous individuals.
+    # 実行値そのものを鍵にし、表示用の丸めで別個体を同一視しない。
+    key = tuple((op, float(a)) for op, a in chain)
     if cache is not None and key in cache:
         return cache[key]
     out = execute(chain, task.x)
@@ -123,6 +126,7 @@ def crossover(a, b, rng, max_len=5):
 def evolve_params(task, pop=24, gens=12, elite=3, seed=0, max_len=4):
     """並び + param を共進化。→ dict{best, fitness, n_evals, history}。"""
     pop = check_count(pop, "pop", "evolve_params.evolve_params")
+    gens = check_nonnegative_count(gens, "gens", "evolve_params.evolve_params")
     rng = np.random.default_rng(seed)
     cache = {}
     population = [random_pchain(rng, max_len) for _ in range(pop)]
