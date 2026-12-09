@@ -49,6 +49,7 @@ if __name__ == "__main__" and "fullseye" not in sys.modules:
 
 from fullseye import shortcuts as sc
 from fullseye.setup_cmd import detect_lang
+from fullseye.shellquote import quote_powershell_arg, render_powershell_command
 
 M = {
     "ja": {
@@ -465,7 +466,7 @@ def pip_status(python: Optional[str] = None, pkg_dir: Optional[Path] = None) -> 
 
 
 def uv_uninstall_hint() -> str:
-    return 'uv pip uninstall --python "%s" fullseye' % sys.executable
+    return "uv pip uninstall --python %s fullseye" % quote_powershell_arg(sys.executable)
 
 
 def spawn_pip_uninstall() -> str:
@@ -558,7 +559,7 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
     show(data) if data else say(m["none"])
     say()
     cmd = pip_uninstall_command()
-    cmd_txt = " ".join('"%s"' % c if " " in c else c for c in cmd)
+    cmd_txt = render_powershell_command(cmd)
     if pip_externally_managed:
         # install/uninstall.ps1 は台帳の後始末を先にこの関数へ委ね、pip は同じ Python で同期実行する。
         # The PowerShell wrapper owns the synchronous pip step after this ledger cleanup.

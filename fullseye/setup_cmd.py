@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence
 
 from fullseye.license_policy import STRONG_COPYLEFT_EXTRAS
+from fullseye.shellquote import render_powershell_command
 
 # (extra 名, import 名, pip の配布名, 説明 ja, 説明 en) — pyproject の extras と対応。
 PROBES = [
@@ -260,7 +261,8 @@ def guidance(lang: str) -> str:
         "      img = np.random.rand(64, 64)",
         "      print(fullseye.apply(img, \"sobel_amp\").shape)",
         "  " + m["g_3"], "      fullseye-rag     |     claude mcp add fullseye -- fullseye-mcp",
-        " " * 26 + "or: claude mcp add fullseye -- \"%s\" -P -m fullseye.mcp" % exe,
+        " " * 26 + "or: " + render_powershell_command(
+            ("claude", "mcp", "add", "fullseye", "--", exe, "-P", "-m", "fullseye.mcp")),
         "", m["g_tail"], ""])
 
 
@@ -632,7 +634,7 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
         say(m["pip_hdr"])
         for extra, size_mb, reqs in groups:
             cmd = pip_command(reqs)
-            shown = " ".join('"%s"' % c if re.search(r"[<>= ;]", c) else c for c in cmd)
+            shown = render_powershell_command(cmd)
             say("  %-14s ~%s MiB  %s" % (extra, size_mb, shown))
         if not has_cuda:
             say("  %-14s %-7s %s" % ("gpu", "skip", m["skip_gpu"]))
@@ -716,11 +718,13 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
         say(m["mcp_ex"])
         if mcp_cmd:
             say("  " + m["mcp_auto"])
-            say("  " + " ".join(mcp_cmd))
+            say("  " + render_powershell_command(mcp_cmd))
         else:
             say("  " + m["mcp_manual"])
             say("  claude mcp add fullseye -- fullseye-mcp")
-            say('  or: claude mcp add fullseye -- "%s" -P -m fullseye.mcp' % sys.executable)
+            say("  or: " + render_powershell_command(
+                ("claude", "mcp", "add", "fullseye", "--", sys.executable,
+                 "-P", "-m", "fullseye.mcp")))
             say('  {"mcpServers": {"fullseye": {"command": "fullseye-mcp", "args": []}}}')
     if info["probes"]["gpu"]["installed"] is False and "python" in uses:
         say()

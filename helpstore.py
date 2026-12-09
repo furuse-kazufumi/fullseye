@@ -230,6 +230,37 @@ def _remove_stale_cache(path, name):
         print("helpstore: could not remove old help cache %s: %s" % (name, exc), file=sys.stderr)
 
 
+def _quarantine_incomplete_cache(dest):
+    """Atomically move aside an abandoned cache; 未完了 cache を競合せず退避する。
+
+    A locked in-use marker means another process owns the directory and must not
+    be disturbed.  After the rename, ``.complete`` is checked again so a process
+    that finished between the first check and the rename is preserved.
+    """
+    if not os.path.isdir(dest) or os.path.isfile(os.path.join(dest, ".complete")):
+        return None
+    if _cache_held_here(dest) or not _inuse_markers_are_stale(dest):
+        raise OSError("helpstore: incomplete help cache is in use: %r" % dest)
+    quarantine = os.path.join(
+        os.path.dirname(dest), "op_help-tmp-incomplete-" + uuid.uuid4().hex)
+    try:
+        os.replace(dest, quarantine)
+    except FileNotFoundError:
+        return None
+    if os.path.isfile(os.path.join(quarantine, ".complete")):
+        try:
+            os.replace(quarantine, dest)
+        except OSError:
+            # A second complete installation won the canonical name.  Both have
+            # the same archive digest, so the quarantined duplicate is disposable.
+            if os.path.isfile(os.path.join(dest, ".complete")):
+                shutil.rmtree(quarantine, ignore_errors=True)
+            else:
+                raise
+        return None
+    return quarantine
+
+
 def _extract(archive):
     import fileio
 
@@ -257,6 +288,7 @@ def _extract(archive):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         tmp = tempfile.mkdtemp(prefix="op_help-tmp-", dir=os.path.dirname(dest))
         installed = False
+        quarantine = None
         # The help cache keeps only its cache-key and inter-process replacement
         # policy here; archive validation and extraction use the promoted fileio op.
         # キャッシュ固有処理だけを残し、書庫の安全契約は共通 op へ委譲する。
@@ -267,6 +299,7 @@ def _extract(archive):
                 raise ValueError(f"helpstore: unsafe path or invalid help archive: {exc}") from exc
             with open(os.path.join(tmp, ".complete"), "w"):
                 pass
+            quarantine = _quarantine_incomplete_cache(dest)
             try:
                 os.replace(tmp, dest)                   # 別プロセスと競ったら、先に入れ替えた方を使う
                 installed = True
@@ -280,6 +313,15 @@ def _extract(archive):
                 except OSError as exc:
                     print("helpstore: could not remove temporary help cache %s: %s" % (tmp, exc),
                           file=sys.stderr)
+            if quarantine is not None:
+                if installed or os.path.isfile(os.path.join(dest, ".complete")):
+                    shutil.rmtree(quarantine, ignore_errors=True)
+                elif not os.path.exists(dest):
+                    try:
+                        os.replace(quarantine, dest)
+                    except OSError as exc:
+                        print("helpstore: could not restore incomplete help cache %s: %s"
+                              % (quarantine, exc), file=sys.stderr)
 
 
 def _cache_expired(path, now):
