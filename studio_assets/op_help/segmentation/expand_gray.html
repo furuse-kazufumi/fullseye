@@ -6,6 +6,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: あり(許可リストの機械的 GPU 経路、CuPy)。<code style="color:#22d3bf">device=&quot;auto&quot;</code> は測った大きさ(4,194,304 画素)以上で GPU を選ぶ</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>seed から gray 類似(|Δ|&lt;tol)で領域を膨張(expand_gray)。</p>
+<p>適合画素の 4 連結成分を不動点まで成長させる。HALCON の <code style="color:#22d3bf">Iterations</code> の既定値 <code style="color:#22d3bf">&#x27;maximal&#x27;</code> と同じく、既定動作は変化がなくなるまでであり、固定の反復上限では途中で打ち切らない。The default grows to convergence, matching HALCON&#x27;s default <code style="color:#22d3bf">Iterations=&#x27;maximal&#x27;</code> behavior. A finite image guarantees termination because each growth step can add a candidate pixel only once.</p>
 <p>空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">halcon_segmentation ファミリ ガイド</a></p>

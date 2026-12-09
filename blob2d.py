@@ -80,6 +80,7 @@ Inf. Theory* 8 (1962) 179 —— 2 次モーメントと慣性主軸 / Rosenfeld
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 from typing import Any, Optional
 
 import numpy as np
@@ -701,10 +702,46 @@ def blob_boundaries(labels: Any) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # 5. 割る —— 触れ合って 1 個になった塊を戻す                                    #
 # --------------------------------------------------------------------------- #
+@lru_cache(maxsize=16)
+def _exterior_axis_distances(shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
+    """各行・列から画像外までの距離。Cache O(H + W) exterior distances."""
+    height, width = shape
+    rows = np.minimum(np.arange(1, height + 1), np.arange(height, 0, -1))
+    cols = np.minimum(np.arange(1, width + 1), np.arange(width, 0, -1))
+    return rows, cols
+
+
+@lru_cache(maxsize=16)
+def _small_exterior_distances(shape: tuple[int, int]) -> np.ndarray | None:
+    """小画像だけ外周距離をキャッシュする。Cache at most 8 MiB in total."""
+    if math.prod(shape) > 65_536:
+        return None
+    rows, cols = _exterior_axis_distances(shape)
+    return np.asarray(np.minimum(rows[:, None], cols[None, :]), np.float64)
+
+
+def _distance_to_background(region: np.ndarray) -> np.ndarray:
+    """画像の外も背景とみなす EDT。EDT with the image exterior as background."""
+    # 背景の集合は「配列内の背景 ∪ 配列外」。それぞれへの距離の最小値を取れば、
+    # 大きい 2-D padded 配列を作らず同じ EDT になり、1.2.9 の速い経路も保てる。
+    distance = np.asarray(ndimage.distance_transform_edt(region), np.float64)
+    exterior = _small_exterior_distances(region.shape)
+    if exterior is not None:
+        np.minimum(distance, exterior, out=distance)
+    else:
+        rows, cols = _exterior_axis_distances(region.shape)
+        np.minimum(distance, rows[:, None], out=distance)
+        np.minimum(distance, cols[None, :], out=distance)
+    return distance
+
+
 def blob_distance(region: Any, spacing: float = 1.0) -> np.ndarray:
     """前景の各画素から**いちばん近い背景まで**の距離。単位は ``spacing`` 倍。
 
-    ``scipy.ndimage.distance_transform_edt`` そのもの。**わざわざ口を作った
+    画像の外も背景として扱う。The image exterior is background, including when
+    foreground touches an image edge or fills the complete image.
+
+    ``scipy.ndimage.distance_transform_edt`` に画像外の背景を補ったもの。**わざわざ口を作った
     理由**は、進化 op の ``distance_transform`` が最大値で正規化して返すため
     (``poc_cell_counting`` の実測: 出力の最大が常に 1.0)、**画素単位の距離が
     取れない**こと。分水嶺の種を作るには絶対値が要る。
@@ -718,7 +755,7 @@ def blob_distance(region: Any, spacing: float = 1.0) -> np.ndarray:
     """
     m = _as_binary(region, "blob_distance")
     sp = _positive_float(spacing, "blob_distance", "spacing")
-    return np.asarray(ndimage.distance_transform_edt(m), np.float64) * sp
+    return _distance_to_background(m) * sp
 
 
 def _reconstruct_by_dilation(seed: np.ndarray, mask: np.ndarray,
@@ -1127,7 +1164,7 @@ def blob_count_interval(region: Any, rel_lo: float = 0.05, rel_hi: float = 0.15,
 
     lab, n = ndimage.label(m, structure=st)
     lab = np.asarray(lab, np.int32)
-    f = np.asarray(ndimage.distance_transform_edt(m), np.float64)
+    f = _distance_to_background(m)
     c_lab, c_lo, c_hi, c_status, c_area, c_ratio = [], [], [], [], [], []
     p_cols: dict = {k: [] for k in ("component", "row", "col", "height", "prominence",
                                     "rel_prominence", "status")}

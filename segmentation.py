@@ -166,22 +166,24 @@ def classify_image_class_lut(image, lut):
 def expand_gray(image, seed_region, tol=0.05):
     """seed から gray 類似(|Δ|<tol)で領域を膨張(expand_gray)。
 
+    適合画素の 4 連結成分を不動点まで成長させる。HALCON の ``Iterations`` の
+    既定値 ``'maximal'`` と同じく、既定動作は変化がなくなるまでであり、固定の
+    反復上限では途中で打ち切らない。The default grows to convergence, matching
+    HALCON's default ``Iterations='maximal'`` behavior. A finite image guarantees
+    termination because each growth step can add a candidate pixel only once.
+
     空の入力(``image`` が 0 要素)は ValueError。"""
     if np.asarray(image).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("expand_gray: image is empty — pass at least one element")
-    from scipy.ndimage import binary_dilation
+    from scipy.ndimage import binary_propagation
     im = _finite_img(image, "image")
     tol = require_positive_finite(tol, "tol", "expand_gray", allow_zero=True)
     reg = np.asarray(seed_region, bool).copy()
     if reg.shape != im.shape:
         raise ValueError(f"expand_gray: seed_region shape {reg.shape} != image shape {im.shape}")
     ref = im[reg].mean() if reg.any() else 0.0
-    for _ in range(1000):
-        cand = binary_dilation(reg) & ~reg & (np.abs(im - ref) < tol)
-        if not cand.any():
-            break
-        reg |= cand
-    return reg
+    candidates = (np.abs(im - ref) < tol) | reg
+    return np.asarray(binary_propagation(reg, mask=candidates), bool)
 
 
 def regiongrowing_n(feature_images, tol=0.05, min_size=1):

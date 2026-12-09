@@ -21,7 +21,10 @@ version: 1.2.9  # fullseye lib version this note was generated for
 
 前景の各画素から**いちばん近い背景まで**の距離。単位は ``spacing`` 倍。
 
-``scipy.ndimage.distance_transform_edt`` そのもの。**わざわざ口を作った
+画像の外も背景として扱う。The image exterior is background, including when
+foreground touches an image edge or fills the complete image.
+
+``scipy.ndimage.distance_transform_edt`` に画像外の背景を補ったもの。**わざわざ口を作った
 理由**は、進化 op の ``distance_transform`` が最大値で正規化して返すため
 (``poc_cell_counting`` の実測: 出力の最大が常に 1.0)、**画素単位の距離が
 取れない**こと。分水嶺の種を作るには絶対値が要る。

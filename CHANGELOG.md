@@ -7,6 +7,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+- `blob_distance` と `blob_count_interval` は画像外も背景として扱い、画像端に接する
+  物体でも正しい距離・種を返す。`expand_gray` と `expand_gray_ref` は固定 1,000 回で
+  打ち切らず収束まで成長し、`profile_stats` は 1 点の profile を `edge_at=0` として返す。
 - core filters・region・segmentation の確定 13 件を修正した。1 行/1 列の位相相関、
   hit-or-miss、4 連結 blob の分割、空間方向、broadcast region、画素格子、graph cut、
   符号付き法線計測に、誤結果側と従来の正常入力を同時に固定する回帰試験を追加した。
