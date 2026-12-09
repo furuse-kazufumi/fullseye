@@ -23,7 +23,11 @@ version: 1.2.9  # fullseye lib version this note was generated for
 
 輪郭を複素信号 z(t)=x(t)+i·y(t) と見て FFT し、低周波 ``keep`` 本(と対称成分)
 だけ残して逆変換する。keep が小さいほど滑らか(高周波=細部/ノイズを落とす)。
-keep が全周波数以上なら恒等。返り値は入力と同点数の (N,2)。
+keep が全周波数以上なら恒等。返り値は入力と同点数の (N,2)。明示的な重複閉点は
+独立標本から外して平滑化し、出力にも同じ閉点表現を戻す。
+
+An explicitly repeated closing point is excluded from the FFT samples and restored
+exactly, so smoothing preserves both point count and closure representation.
 
 ## 詳しい使い方ガイド
 

@@ -5,6 +5,17 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+- XLD の閉点判定を輪郭の尺度に合わせ、微小な開輪郭を閉輪郭として扱わないようにしました。閉輪郭ブール演算、点統計、多角形近似、点内外判定で同じ規約を使います。
+- 閉輪郭・閉多角形の集合演算と領域交差は、開いた fragment を暗黙に閉じず、確保やラスタライズの前に `ValueError` で断ります。輪郭交点は頂点で重なった結果を 1 点へまとめ、明示閉点を持つ輪郭の Fourier 平滑化は閉点を保ちます。
+- 全面前景 volume の EDT、回転した鞍点、3 頂点未満の丸め多角形を修正し、境界の背景規約、Hessian の主曲率、入力点数の契約を明示しました。
+- MI の同時ヒストグラムと ORB の段数配列を入力寸法から確保前に制限しました。shape matching は負の閾値でも未走査の `-1` 番兵を一致として返さず、translation ECC は線形部分が恒等でない初期 warp を拒否します。
+
+### 挙動の変化
+
+- `union2_closed_contours_xld` へ終点を繰り返していない四角形を渡すと、1.2.9 は暗黙に閉じて面積 `30.0` の 1 輪郭を返しました。修正後は `ValueError` で断ります。他の 8 個の閉輪郭・閉多角形入口も同じ規約です。明示的に閉じた従来の入力はそのまま通ります。
+
 ## 1.2.9 — 2026-12-07
 
 - Studio の実行・バッチ・ファイル・素材の操作で出る案内を 6 言語にそろえ、実行中・完了・断った理由を画面に出すようにしました。バッチの出力先が入力そのもの、または入力の別名(ジャンクション・シンボリックリンク)になる指定は、1.2.4 と同じく計画の時点で断り、既定の出力先 `<入力フォルダ>/results` はそのまま使えます。

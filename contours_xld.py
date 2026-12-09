@@ -13,6 +13,26 @@ def _contour(shape, arrays):
     return {"shape": tuple(shape), "cs": [np.asarray(a, float).reshape(-1, 2) for a in arrays]}
 
 
+def _closing_point_repeated(points):
+    """始点と終点が隣接辺の尺度に対して同じかを返す。
+
+    Return whether the first/last points coincide relative to adjacent edge scale.
+    A relative-only tolerance keeps geometrically similar tiny open contours open.
+    """
+    a = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    if len(a) < 2:
+        return False
+    gap = max(abs(float(a[0, 0]) - float(a[-1, 0])),
+              abs(float(a[0, 1]) - float(a[-1, 1])))
+    if gap == 0.0:
+        return True
+    edge_scale = max(abs(float(a[1, 0]) - float(a[0, 0])),
+                     abs(float(a[1, 1]) - float(a[0, 1])),
+                     abs(float(a[-1, 0]) - float(a[-2, 0])),
+                     abs(float(a[-1, 1]) - float(a[-2, 1])))
+    return gap <= 1e-9 * edge_scale
+
+
 # ── 生成 ─────────────────────────────────────────────────────────────────────── #
 def gen_circle_contour_xld(row, col, radius, n=100, start=0.0, end=2 * np.pi, shape=(256, 256)):
     """円弧輪郭を生成(gen_circle_contour_xld)。"""
@@ -60,10 +80,18 @@ def _unit_or_zero(v):
 
 
 def gen_contour_polygon_rounded_xld(points, radius=2.0, n=8, shape=(256, 256)):
-    """角を丸めた多角形輪郭を生成(gen_contour_polygon_rounded_xld)。"""
+    """角を丸めた多角形輪郭を生成(gen_contour_polygon_rounded_xld)。
+
+    Generate a rounded polygon contour. At least three vertices are required.
+    """
     p = np.asarray(points, float).reshape(-1, 2)
     out = []
     m = len(p)
+    if m < 3:
+        raise ValueError(
+            "gen_contour_polygon_rounded_xld: points needs at least 3 vertices "
+            f"(got {m})"
+        )
     for i in range(m):
         prev = p[(i - 1) % m]; cur = p[i]; nxt = p[(i + 1) % m]
         v1 = prev - cur; v2 = nxt - cur
@@ -111,7 +139,7 @@ def get_polygon_xld(contour, tolerance=2.0):
 
     out = []
     for a in contour["cs"]:
-        closed = len(a) > 2 and np.allclose(a[0], a[-1])
+        closed = len(a) > 2 and _closing_point_repeated(a)
         if closed:
             # 閉輪郭は始点から最遠の点で 2 分割してから DP(退化回避)
             far = int(np.hypot(a[:, 0] - a[0, 0], a[:, 1] - a[0, 1]).argmax())
@@ -125,7 +153,7 @@ def get_polygon_xld(contour, tolerance=2.0):
 def _strip_closing_point(a):
     """閉輪郭の重複した終点(始点と同じ)を落とす(点統計の偏り防止)。"""
     a = np.asarray(a, float).reshape(-1, 2)
-    if len(a) > 2 and np.allclose(a[0], a[-1]):
+    if len(a) > 2 and _closing_point_repeated(a):
         return a[:-1]
     return a
 
@@ -170,7 +198,7 @@ def test_xld_point(contour, row, col):
     res = []
     for a in contour["cs"]:
         n = len(a)
-        if n < 3 or not np.allclose(a[0], a[-1]):
+        if n < 3 or not _closing_point_repeated(a):
             res.append(False)
             continue
         inside = False; j = n - 1
@@ -197,6 +225,31 @@ def local_max_contours_xld(contour, image):
 
 
 # ── 閉輪郭ブール演算(ラスタライズ経由)──────────────────────────────────────── #
+def _require_closed_contours(contour, op):
+    """非空 fragment が明示的な閉輪郭か検査して配列を返す。
+
+    Validate non-empty fragments as explicitly closed contours and return arrays.
+    Empty fragments remain valid no-op inputs.
+    """
+    arrays = []
+    for index, raw in enumerate(contour["cs"]):
+        a = np.asarray(raw, dtype=np.float64).reshape(-1, 2)
+        if len(a) == 0:
+            continue
+        if len(a) < 4:
+            raise ValueError(
+                f"{op}: contour fragment {index} needs at least 3 vertices plus "
+                f"a repeated closing point (got {len(a)} points)"
+            )
+        if not _closing_point_repeated(a):
+            raise ValueError(
+                f"{op}: contour fragment {index} is open; repeat its first point "
+                "at the end to close it explicitly"
+            )
+        arrays.append(a)
+    return arrays
+
+
 def _rasterize(arr, shape):
     from matplotlib.path import Path
     H, W = shape
@@ -274,33 +327,49 @@ def _mask_to_contour(mask, shape):
     return _contour(shape, _trace_mask_boundaries(mask))
 
 
-def _binop_closed(c1, c2, op):
+def _binop_closed(c1, c2, op, op_name):
     shape = c1.get("shape", (256, 256))
     m1 = np.zeros(shape, bool)
-    for a in c1["cs"]:
+    for a in _require_closed_contours(c1, op_name):
         m1 |= _rasterize(a, shape)
     m2 = np.zeros(shape, bool)
-    for a in c2["cs"]:
+    for a in _require_closed_contours(c2, op_name):
         m2 |= _rasterize(a, shape)
     res = op(m1, m2)
     return _mask_to_contour(res, shape)
 
 
 def union2_closed_contours_xld(contour1, contour2):
-    """2 閉輪郭の和(union2_closed_contours_xld)。"""
-    return _binop_closed(contour1, contour2, lambda a, b: a | b)
+    """2 閉輪郭の和。開輪郭は ``ValueError``。
+
+    Union of two explicitly closed contours; open fragments raise ``ValueError``.
+    """
+    return _binop_closed(contour1, contour2, lambda a, b: a | b,
+                         "union2_closed_contours_xld")
 
 
 def intersection_closed_contours_xld(contour1, contour2):
-    """2 閉輪郭の積(intersection_closed_contours_xld)。"""
-    return _binop_closed(contour1, contour2, lambda a, b: a & b)
+    """2 閉輪郭の積。開輪郭は ``ValueError``。
+
+    Intersection of explicitly closed contours; open fragments raise ``ValueError``.
+    """
+    return _binop_closed(contour1, contour2, lambda a, b: a & b,
+                         "intersection_closed_contours_xld")
 
 
 def difference_closed_contours_xld(contour1, contour2):
-    """2 閉輪郭の差(difference_closed_contours_xld)。"""
-    return _binop_closed(contour1, contour2, lambda a, b: a & ~b)
+    """2 閉輪郭の差。開輪郭は ``ValueError``。
+
+    Difference of explicitly closed contours; open fragments raise ``ValueError``.
+    """
+    return _binop_closed(contour1, contour2, lambda a, b: a & ~b,
+                         "difference_closed_contours_xld")
 
 
 def symm_difference_closed_contours_xld(contour1, contour2):
-    """2 閉輪郭の対称差(symm_difference_closed_contours_xld)。"""
-    return _binop_closed(contour1, contour2, lambda a, b: a ^ b)
+    """2 閉輪郭の対称差。開輪郭は ``ValueError``。
+
+    Symmetric difference of explicitly closed contours; open fragments raise ``ValueError``.
+    """
+    return _binop_closed(contour1, contour2, lambda a, b: a ^ b,
+                         "symm_difference_closed_contours_xld")

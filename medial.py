@@ -74,11 +74,21 @@ def distance_ridge(vol, min_radius=0.0):
 
     Returns:
         ridge_mask (bool 3D): medial voxel。
-        edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。
+        edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。配列外は
+            背景として扱う。Outside the array is background for the EDT.
     """
     mask = _as_binary_volume(vol)
     min_radius = require_positive_finite(min_radius, "min_radius", "distance_ridge", allow_zero=True)
-    edt = distance_transform_edt(mask).astype(np.float64)
+    # 前景が配列端へ触れる時だけ 1 voxel の背景を足す。SciPy の EDT は内部に背景が
+    # 無い配列を片側だけにある暗黙の背景から測るため、全面前景では非対称になる。
+    # Pad only boundary-touching foreground; otherwise retain the established fast path.
+    touches_boundary = (mask[0].any() or mask[-1].any() or mask[:, 0].any()
+                        or mask[:, -1].any() or mask[:, :, 0].any() or mask[:, :, -1].any())
+    if touches_boundary:
+        edt = distance_transform_edt(np.pad(mask, 1, mode="constant"))[1:-1, 1:-1, 1:-1]
+    else:
+        edt = distance_transform_edt(mask)
+    edt = edt.astype(np.float64, copy=False)
     # 3x3x3 の最大値フィルタ(外側 = 背景 = 0)。自分自身を含むので edt >= local_max は
     # 「26 近傍で最大(タイ許容)」= 局所極大を意味する。
     local_max = maximum_filter(edt, size=3, mode="constant", cval=0.0)

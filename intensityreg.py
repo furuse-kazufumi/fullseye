@@ -401,6 +401,7 @@ def register_ecc(fixed, moving, motion="affine", n_iter=200, eps=1e-6, warp_init
         n_iter: 段ごとの反復の上限。
         eps: 相関係数の変化がこれ未満で収束。
         warp_init: 初期の変換(2×3 / 3×3、fixed → moving)。``None`` なら恒等。
+            ``motion="translation"`` では線形部分が恒等の warp だけを受け付ける。
         levels: ピラミッドの段数(1 = 原寸だけ、``None`` なら最も粗い段が 16 px 以上で最大 3 段)。
         smooth_sigma: 前処理のガウスの σ [px](OpenCV の ``gaussFiltSize=5`` は σ ≈ 1.1)。0 で無し。
         nonpositive: 相関の 2 次近似の分母が 0 以下になったとき(初期値が遠い・撮像が違う)。``"raise"``
@@ -418,7 +419,8 @@ def register_ecc(fixed, moving, motion="affine", n_iter=200, eps=1e-6, warp_init
 
     Raises:
         ValueError: 画像が不正 / ``motion`` が違う / 引数が値域外 / 初期の変換が特異 / 反復が発散 /
-            テンプレートが画像の外へ出た / 相関が負で ECC が定義できない(``nonpositive="raise"``)/
+            translation に非恒等の線形初期 warp を渡した / テンプレートが画像の外へ出た /
+            相関が負で ECC が定義できない(``nonpositive="raise"``)/
             収束した相関が ``min_rho`` 未満。
     """
     op = "register_ecc"
@@ -437,6 +439,15 @@ def register_ecc(fixed, moving, motion="affine", n_iter=200, eps=1e-6, warp_init
     W = np.eye(3) if warp_init is None else _as_warp(warp_init, op)
     if motion != "homography" and (W[2, 0] != 0 or W[2, 1] != 0):
         raise ValueError("%s: warp_init has a projective row but motion=%r" % (op, motion))
+    if motion == "translation":
+        if (abs(float(W[0, 0]) - 1.0) > 1e-12 or abs(float(W[0, 1])) > 1e-12
+                or abs(float(W[1, 0])) > 1e-12 or abs(float(W[1, 1]) - 1.0) > 1e-12):
+            raise ValueError(
+                "%s: warp_init linear part must be the identity for motion='translation'" % op
+            )
+        # 許した丸め誤差も返り値へ残さず、translation 契約を厳密に保つ。
+        # Remove accepted round-off so the returned warp is exactly translational.
+        W[:2, :2] = np.eye(2)
     Ts = ndimage.gaussian_filter(T, sg, mode="nearest") if sg > 0 else T
     Is = ndimage.gaussian_filter(I, sg, mode="nearest") if sg > 0 else I
     pyr = [(Ts, Is)]
@@ -546,7 +557,8 @@ def register_mi(fixed, moving, model="affine", bins=32, metric="nmi", levels=Non
         fixed: 基準の 2-D 画像。
         moving: 合わせる 2-D 画像(撮像が違ってよい)。
         model: :data:`MI_MODELS`。
-        bins: ヒストグラムのビン数(2 以上)。
+        bins: ヒストグラムのビン数(2 以上)。密な ``bins²`` 表の確保上限は
+            ``max(32, floor(sqrt(fixed.size)))`` (bounded before allocation)。
         metric: ``"nmi"``(既定)/ ``"mi"``(ビット)。
         levels: ピラミッドの段数。``None`` なら最も粗い段が 16 px 以上になる範囲で最大 3 段。
         max_iter: 段ごとの Powell の反復の上限。
@@ -558,7 +570,8 @@ def register_mi(fixed, moving, model="affine", bins=32, metric="nmi", levels=Non
         ``"nmi"`` / ``"mi_bits"``、加えて ``mi_bits`` / ``nmi``(全解像の最後の値)。
 
     Raises:
-        ValueError: 画像が不正 / ``model`` / ``metric`` が違う / 引数が値域外 / 初期の変換が射影 /
+        ValueError: 画像が不正 / ``model`` / ``metric`` が違う / ``bins`` が安全上限を超える /
+            引数が値域外 / 初期の変換が射影 /
             合わせ終わっても重なりが ``min_overlap`` 未満。
     """
     from scipy.optimize import minimize
@@ -573,6 +586,16 @@ def register_mi(fixed, moving, model="affine", bins=32, metric="nmi", levels=Non
     nb = _pos(bins, "bins", op, integer=True)
     if nb < 2:
         raise ValueError("%s: bins must be >= 2" % op)
+    # joint histogram は float64 の bins² 要素。画素数より密な表は情報を増やさず、
+    # 既定 32 を床として入力画素数から確保前の上限を決める。
+    # The dense float64 joint histogram is bounded before allocation by image size.
+    max_bins = max(32, int(math.isqrt(F.size)))
+    if nb > max_bins:
+        raise ValueError(
+            "%s: bins=%d exceeds the safe limit %d for a %d-pixel fixed image "
+            "(the joint histogram would allocate %d cells)"
+            % (op, nb, max_bins, F.size, nb * nb)
+        )
     lv = _auto_levels(levels, F.shape, op)
     mi_ = _pos(max_iter, "max_iter", op, integer=True)
     mo = _pos(min_overlap, "min_overlap", op)

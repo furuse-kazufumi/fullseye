@@ -37,7 +37,8 @@ Args:
 
 Returns:
     ridge_mask (bool 3D): medial voxel。
-    edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。
+    edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。配列外は
+        背景として扱う。Outside the array is background for the EDT.
 
 ## 参考(サンプルデータ・文献)
 

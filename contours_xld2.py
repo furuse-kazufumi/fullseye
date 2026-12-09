@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from contours_xld import (_contour, _rasterize, get_polygon_xld,
+from contours_xld import (_closing_point_repeated, _contour, _rasterize,
+                          _require_closed_contours, get_polygon_xld,
                           union2_closed_contours_xld, intersection_closed_contours_xld,
                           difference_closed_contours_xld, symm_difference_closed_contours_xld)
 from tools_geom import (intersection_segments, intersection_segment_line,
@@ -17,43 +18,83 @@ from tools_geom import (intersection_segments, intersection_segment_line,
 
 # ── 多角形ブール(closed polygons)= 閉輪郭ブールに委譲 ──────────────────────── #
 def union2_closed_polygons_xld(c1, c2):
-    """2 閉多角形の和(union2_closed_polygons_xld)。"""
+    """2 閉多角形の和。開いた fragment は ``ValueError``。
+
+    Union of explicitly closed polygons; open fragments raise ``ValueError``.
+    """
+    _require_closed_contours(c1, "union2_closed_polygons_xld")
+    _require_closed_contours(c2, "union2_closed_polygons_xld")
     return union2_closed_contours_xld(c1, c2)
 
 
 def intersection_closed_polygons_xld(c1, c2):
-    """2 閉多角形の積(intersection_closed_polygons_xld)。"""
+    """2 閉多角形の積。開いた fragment は ``ValueError``。
+
+    Intersection of explicitly closed polygons; open fragments raise ``ValueError``.
+    """
+    _require_closed_contours(c1, "intersection_closed_polygons_xld")
+    _require_closed_contours(c2, "intersection_closed_polygons_xld")
     return intersection_closed_contours_xld(c1, c2)
 
 
 def difference_closed_polygons_xld(c1, c2):
-    """2 閉多角形の差(difference_closed_polygons_xld)。"""
+    """2 閉多角形の差。開いた fragment は ``ValueError``。
+
+    Difference of explicitly closed polygons; open fragments raise ``ValueError``.
+    """
+    _require_closed_contours(c1, "difference_closed_polygons_xld")
+    _require_closed_contours(c2, "difference_closed_polygons_xld")
     return difference_closed_contours_xld(c1, c2)
 
 
 def symm_difference_closed_polygons_xld(c1, c2):
-    """2 閉多角形の対称差(symm_difference_closed_polygons_xld)。"""
+    """2 閉多角形の対称差。開いた fragment は ``ValueError``。
+
+    Symmetric difference of explicitly closed polygons; open fragments raise ``ValueError``.
+    """
+    _require_closed_contours(c1, "symm_difference_closed_polygons_xld")
+    _require_closed_contours(c2, "symm_difference_closed_polygons_xld")
     return symm_difference_closed_contours_xld(c1, c2)
 
 
 def intersection_region_contour_xld(region, contour):
-    """領域と閉輪郭の交差領域(intersection_region_contour_xld)。"""
+    """領域と明示的な閉輪郭の交差。開輪郭は ``ValueError``。
+
+    Intersect a region with explicitly closed contours; open fragments raise ``ValueError``.
+    """
     shape = contour.get("shape", np.asarray(region).shape)
     m = np.zeros(shape, bool)
-    for a in contour["cs"]:
-        if len(a) >= 3:
-            m |= _rasterize(a, shape)
+    for a in _require_closed_contours(contour, "intersection_region_contour_xld"):
+        m |= _rasterize(a, shape)
     return np.asarray(region, bool) & m
 
 
 # ── 輪郭交差(接触点)─────────────────────────────────────────────────────────── #
+def _same_point(a, b):
+    """座標尺度の丸め誤差内で 2 点が同じか。/ Same point at coordinate precision."""
+    scale = max(abs(float(a[0])), abs(float(a[1])), abs(float(b[0])), abs(float(b[1])))
+    tolerance = 64.0 * np.finfo(np.float64).eps * scale
+    return abs(float(a[0]) - float(b[0])) <= tolerance and \
+        abs(float(a[1]) - float(b[1])) <= tolerance
+
+
+def _owned_by_segment(points, index, point, closed):
+    """共有頂点を次の辺だけに所有させる。/ Give a shared vertex to the next edge only."""
+    has_next = index + 1 < len(points) - 1 or closed
+    return not (has_next and _same_point(point, points[index + 1]))
+
+
 def _seg_intersections(a, b):
     out = []
+    closed_a = _closing_point_repeated(a)
+    closed_b = _closing_point_repeated(b)
     for i in range(len(a) - 1):
         for j in range(len(b) - 1):
             p = intersection_segments((a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1]),
                                       (b[j, 0], b[j, 1], b[j + 1, 0], b[j + 1, 1]))
-            if p is not None:
+            if (p is not None
+                    and (not closed_a or _owned_by_segment(a, i, p, True))
+                    and (not closed_b or _owned_by_segment(b, j, p, True))):
                 out.append(p)
     return out
 
@@ -71,9 +112,10 @@ def intersection_line_contour_xld(line, contour):
     """直線(2 端点)と輪郭の交差点(intersection_line_contour_xld)。"""
     out = []
     for a in contour["cs"]:
+        closed = _closing_point_repeated(a)
         for i in range(len(a) - 1):
             p = intersection_segment_line((a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1]), line)
-            if p is not None:
+            if p is not None and (not closed or _owned_by_segment(a, i, p, True)):
                 out.append(p)
     return np.asarray(out) if out else np.zeros((0, 2))
 
@@ -82,9 +124,10 @@ def intersection_segment_contour_xld(seg, contour):
     """線分と輪郭の交差点(intersection_segment_contour_xld)。"""
     out = []
     for a in contour["cs"]:
+        closed = _closing_point_repeated(a)
         for i in range(len(a) - 1):
             p = intersection_segments(seg, (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1]))
-            if p is not None:
+            if p is not None and (not closed or _owned_by_segment(a, i, p, True)):
                 out.append(p)
     return np.asarray(out) if out else np.zeros((0, 2))
 
@@ -93,9 +136,14 @@ def intersection_circle_contour_xld(center, radius, contour):
     """円と輪郭の交差点(intersection_circle_contour_xld)。"""
     out = []
     for a in contour["cs"]:
+        closed = _closing_point_repeated(a)
         for i in range(len(a) - 1):
-            out.extend(intersection_segment_circle(
-                (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1]), center, radius))
+            points = intersection_segment_circle(
+                (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1]), center, radius)
+            if closed:
+                points = [point for point in points
+                          if _owned_by_segment(a, i, point, True)]
+            out.extend(points)
     return np.asarray(out) if out else np.zeros((0, 2))
 
 
