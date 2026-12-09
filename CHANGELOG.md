@@ -5,6 +5,13 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+- CLI が表示する PowerShell コマンドの引数を安全に引用し、XLSX の非有限値を空欄にせず文字列で保持します。JSON table の非有限値と不正な contour shape は書込み前に拒否します。
+- 型付き op 検索で同名 variant の `ledger` / `facade` 出所を実際の入口へ限定し、不完全な help cache は使用中でないことを確かめてから退避・再構築します。
+- Studio の大きい整数の roundtrip 比較、batch summary の列名衝突、XML quantity の往復、開いた dialog の言語切替を修正しました。
+- Studio Program は不正な時間上限と変換時の非有限 knob を実行前に拒否し、変数一覧の更新で利用者が差し替えた属性を評価しません。
+
 ## 1.2.9 — 2026-12-07
 
 - Studio の実行・バッチ・ファイル・素材の操作で出る案内を 6 言語にそろえ、実行中・完了・断った理由を画面に出すようにしました。バッチの出力先が入力そのもの、または入力の別名(ジャンクション・シンボリックリンク)になる指定は、1.2.4 と同じく計画の時点で断り、既定の出力先 `<入力フォルダ>/results` はそのまま使えます。
