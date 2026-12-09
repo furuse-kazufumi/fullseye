@@ -70,9 +70,15 @@ def test_palette_exact_shortcuts_and_english_prefixes(win):
     assert _palette_items(win, "f1")[0] == "▸ Help for the selected operator"
     assert _palette_items(win, "ctrl+shift+j")[0] == "▸ Project"
     win._apply_language("ja")
-    assert any("見本" in item for item in _palette_items(win, "sample"))
-    assert any("Edge" in item for item in _palette_items(win, "sample: edge"))
-    assert any("piv_quiver" in item for item in _palette_items(win, "ledger: piv_quiver"))
+    sample_items = _palette_items(win, "sample")
+    assert sample_items
+    assert any("見本" in item for item in sample_items)
+    edge_items = _palette_items(win, "sample: edge")
+    assert edge_items
+    assert any("Edge" in item for item in edge_items)
+    ledger_items = _palette_items(win, "ledger: piv_quiver")
+    assert ledger_items
+    assert any("piv_quiver" in item for item in ledger_items)
 
 
 def test_run_menu_uses_real_shortcuts_once_and_layout_menu_rebuilds(win):

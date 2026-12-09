@@ -29,10 +29,12 @@ def test_python_search_uses_only_python_calls() -> None:
     result = search_ops("edge detection", k=3, lang="en")
     # 1.2.5 compatibility: the key stays (1.2.5 callers read result["next_tool"]).
     assert result["next_tool"] == "fullseye_plan"
+    ops = result["ops"]
+    assert len(ops) == 3
     assert all(row["next_call"].startswith(("fullseye.apply(", "fullseye.ledger."))
-               for row in result["ops"])
+               for row in ops)
     assert all("fullseye_load_" not in row["next_call"] and "fullseye_pipeline" not in row["next_call"]
-               for row in result["ops"])
+               for row in ops)
     assert "fullseye_plan" not in result["hint"]
 
 

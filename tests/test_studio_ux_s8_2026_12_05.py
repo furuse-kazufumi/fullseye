@@ -89,6 +89,7 @@ def test_japanese_context_labels_and_action_ampersands(win):
                       if isinstance(a.data(), str)]
     assert "Files you can open (drag && drop)…" in source_actions
     assert "Samples && code…" in source_actions
+    assert source_actions
     assert not any(re.search(r"(?<!&)&(?!&)", source) for source in source_actions)
 
 
@@ -97,7 +98,9 @@ def test_japanese_palette_search_uses_english_action_sources(win):
     win._apply_language("ja")
     zoom = _palette_search(win, "zoom")
     save = _palette_search(win, "save")
+    assert zoom
     assert any(item == "▸ 拡大" for item in zoom)
+    assert save
     assert any("保存" in item for item in save)
     assert win._palette["edit"].placeholderText() == "アクションまたは演算子を入力…  (Enterで実行)"
 
