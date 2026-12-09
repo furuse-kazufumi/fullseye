@@ -42,8 +42,8 @@ version: 1.2.9  # fullseye lib version this note was generated for
 RGB 画像を別の色空間（HSV / Lab / YUV / XYZ）へ変換する。HALCON の
 ``trans_from_rgb``（RGB 色空間から任意の色空間への変換）に相当。
 
-内部は OpenCV の ``cv2.cvtColor`` を 8bit 経由で呼ぶだけで、変換先の
-色空間そのものの定義は OpenCV の実装に従う。
+OpenCV があれば ``cv2.cvtColor``、無ければ同じ 8bit 尺度の NumPy 実装を使う。
+標準 install でも HSV / Lab / YUV / XYZ の 4 変換を利用できる。
 
 a は変換先を 4 通り（HSV, Lab, YUV, XYZ の順）から選ぶ
 （``min(3, int(a * 4))``）。b は未使用。8bit 量子化を経由するため、

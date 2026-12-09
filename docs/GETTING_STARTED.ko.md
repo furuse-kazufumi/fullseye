@@ -3,7 +3,7 @@ title: "시작하기 (5분 만에 실행하기)"
 description: "Fullseye를 설치하고5분 안에 첫 연산자를 실행하는 방법을 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: f7ad45e48ef2 -->
+<!-- i18n-source-sha: ed6a7b80c348 -->
 # 시작하기 (5분 만에 실행하기)
 
 <!-- i18n-switcher -->
@@ -47,7 +47,7 @@ Fullseye는 **numpy 배열을 입력·출력으로 하는 이미지 처리 연�
 
 ```powershell
 py -3.11 -m pip install fullseye
-fullseye --version
+python -m fullseye --version
 ```
 
 코어 API는 **numpy와 scipy**로 동작하며, 표준 `pip install fullseye`는 Studio용 PySide6-Essentials와 이미지 I/O용
@@ -56,7 +56,7 @@ Pillow도 설치합니다. OpenCV / scikit-image 같은 무거운 추가 백엔�
 
 ```powershell
 py -3.11 -m pip install "fullseye[opencv]" # OpenCV 전용 이미지 API와 cv_* 연산자
-fullseye-studio                            # 표준 설치 뒤 Studio를 바로 시작
+python -m studio                           # 표준 설치 뒤 Studio를 바로 시작
 ```
 
 extras 목록과 의미는 [INSTALL.md](INSTALL.ko.md)에 정리되어 있습니다. `gui`와 `pil`은 기존 설치 명령을 위한 빈 호환 별칭입니다.
@@ -179,7 +179,7 @@ out = fullseye.run_pipeline(frame, stages)
 보면서 조립할 수 있습니다. Studio는 표준 설치에 포함됩니다. 처음 대화형 터미널에서 `fullseye` 또는 `fullseye-studio`를 실행하면 Windows 시작 메뉴나 Linux 앱 메뉴에 한 번만 등록됩니다. 원하지 않으면 `FULLSEYE_NO_SHORTCUTS=1` 또는 Studio 설정의 `shortcuts/auto_register=false`를 사용합니다.
 
 ```powershell
-py -3.11 studio.py          # 또는 설치되어 있다면: fullseye-studio
+python -m studio            # 설치된 모듈이므로 어느 작업 폴더에서도 실행됩니다
 ```
 
 3개의 패널로 구성됩니다.
@@ -215,16 +215,16 @@ HDevEngine에 해당하는 "설계한 것을 다시 작성하지 않고 실행�
 
 ```powershell
 # 저장한 JSON의 I/O와 각 단계를 확인(이미지 없이 구조만 점검)
-py -3.11 imgevolve.py run edge.json --describe
+python -m fullseye run edge.json --describe
 
 # 이미지에 적용해 결과를 저장
-py -3.11 imgevolve.py run edge.json in.png --out result.png
+python -m fullseye run edge.json in.png --out result.png
 
 # 한 단계씩 결과를 저장(result_00.png, result_01.png, ...)
-py -3.11 imgevolve.py run edge.json in.png --stepwise --out step.png
+python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # 파이프라인을 단독 Python 함수로 내보내기
-py -3.11 imgevolve.py run "gaussian,sobel_amp,otsu" --to-python
+python -m fullseye run "gaussian,sobel_amp,otsu" --to-python
 ```
 
 코드에서 실행할 때는 `FullseyeEngine`을 사용합니다(자세한 내용은 [ENGINE.md](ENGINE.ko.md)).
@@ -244,10 +244,10 @@ steps = eng.run_stepwise(frame)                     # 각 단계의 중간 결�
 이미지 파일을 직접 처리하고 싶을 때는 CLI가 간편합니다(이미지 I/O에 OpenCV나 Pillow가 필요합니다).
 
 ```powershell
-py -3.11 imgevolve.py ops --search edge                    # 연산자 검색
-py -3.11 imgevolve.py has gauss_filter                      # 해당 HALCON 이름이 구현되어 있는지 + 호출 방법
-py -3.11 imgevolve.py apply gauss_filter in.png out.png --a 0.6
-py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
+python -m fullseye ops --search edge                    # 연산자 검색
+python -m fullseye has gauss_filter                     # 해당 HALCON 이름이 구현되어 있는지 + 호출 방법
+python -m fullseye apply gauss_filter in.png out.png --a 0.6
+python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 ```
 
 `apply` / `pipeline`은 각 단계에서 공통의 `--a` / `--b`를 사용합니다. 단계마다 다른 다이얼을 쓰고 싶다면,
@@ -260,7 +260,7 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | 증상 | 대처 |
 |---|---|
 | `ModuleNotFoundError: No module named 'fullseye'` | `pip install -e .`를 실행하거나, 저장소 최상위 디렉터리를 `PYTHONPATH`에 등록 |
-| `fullseye` / `fullseye-studio` 명령이 없음 | 콘솔 스크립트는 `pip install -e .`로 등록됩니다. 설치하지 않았다면 `py -3.11 imgevolve.py ...` / `py -3.11 studio.py`를 사용 |
+| `fullseye` / `fullseye-studio` 명령이 없음 | Fullseye를 설치한 Python에서 `python -m fullseye ...` / `python -m studio`를 사용하세요. 작업 폴더에 소스 파일은 필요 없습니다 |
 | Studio가 실행되지 않음 | 표준 의존성이 손상됨. `pip install --force-reinstall fullseye` |
 | `apply` / `pipeline`에서 `cannot read ...` | 메시지가 경로 없음, 권한 실패, 지원하지 않거나 디코드할 수 없는 형식을 구분한다. 경로/현재 디렉터리, 권한과 PNG/JPEG/BMP/TIFF(또는 설치된 다른 리더 형식)를 확인한 뒤 `fullseye doctor`를 실행한다 |
 | 추가 백엔드의 연산자가 "unknown"으로 표시됨 | 해당 백엔드가 미설치. `.[skimage]` `.[wavelets]` `.[extra]` 등을 추가 |

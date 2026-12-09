@@ -118,12 +118,14 @@ def test_dilation2_with_a_centred_reference_is_plain_dilation():
 
 def test_moving_the_reference_point_translates_the_result_by_one_pixel():
     region = np.zeros((20, 20), bool)
-    region[8:12, 6:10] = True
+    region[10, 10] = True
     se = np.ones((1, 3), bool)
     a = fs.dilation2(region, se, row=0, col=1)
     b = fs.dilation2(region, se, row=0, col=2)
-    shifted = [np.array_equal(b, np.roll(a, s, axis=1)) for s in (-1, 1)]
-    assert sum(shifted) == 1                                   # ちょうど 1 画素の並進
+    assert set(map(tuple, np.argwhere(a))) == {(10, 9), (10, 10), (10, 11)}
+    assert set(map(tuple, np.argwhere(b))) == {(10, 8), (10, 9), (10, 10)}
+    assert np.array_equal(b, np.roll(a, -1, axis=1))            # 右端の参照点は結果を左へ動かす
+    assert not np.array_equal(b, np.roll(a, 1, axis=1))         # 符号を反転した実装を拒む
 
 
 # ---- 外接箱 ----------------------------------------------------------------------- #

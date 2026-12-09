@@ -5,6 +5,13 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+- MT 法は外部の逆相関行列の対称性・有限性・正定値を検査し、有限な極小・極大距離の S/N 比を log 領域で計算します。PLS の交差検証は、すべての fold が実際に学習できる成分だけを Q² と自動選択に使います。
+- C ABI 0.1 の `runtime_root` / `python_home` は共通の 98,301 byte 上限内で NUL 終端を確認してから読みます。MCP の table Markdown は既定の行・列上限を守り、省略件数を表示します。
+- Stokes/Jones の batch helper は CPU 正本と同じ有限性・broadcast 契約になりました。外部データに依存しない回転規約、膨張の参照点の向き、tuple glass の屈折率感度を空振りしない試験に直しました。
+- OpenCV が無い標準 install でも NumPy/SciPy だけの color op を登録し、`access_channel` と 8-bit 尺度の `trans_from_rgb` を利用できます。入門の CLI/Studio 手順は、任意の作業フォルダで動く `python -m fullseye` / `python -m studio` を使います。
+
 ## 1.2.9 — 2026-12-07
 
 - Studio の実行・バッチ・ファイル・素材の操作で出る案内を 6 言語にそろえ、実行中・完了・断った理由を画面に出すようにしました。バッチの出力先が入力そのもの、または入力の別名(ジャンクション・シンボリックリンク)になる指定は、1.2.4 と同じく計画の時点で断り、既定の出力先 `<入力フォルダ>/results` はそのまま使えます。

@@ -1292,6 +1292,18 @@ def test_runtime_path_cap_is_shared_by_abi_0_1_and_abi_0_2():
         assert runtime.value is None
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows VirtualProtect guard-page gate")
+@pytest.mark.parametrize("field", ["runtime_root", "python_home"])
+def test_abi_0_1_unterminated_runtime_paths_stop_before_a_guard_page(field):
+    """The bounded scan returns INVALID_ARG without crossing the guard / 保護 page を越えない。"""
+    probe = ROOT / "tests" / "c_api_abi01_guard_page.py"
+    done = subprocess.run([sys.executable, str(probe), str(_library_path()), field],
+                          capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0, (done.stdout, done.stderr)
+    result = json.loads(done.stdout.strip())
+    assert result == {"status": FS_E_INVALID_ARG, "out": None, "field": field}
+
+
 def test_bounded_strings_do_not_require_nul_and_legacy_entrypoint_remains_abi_0_1_compatible(abi):
     lib, runtime = abi
     op = (C.c_char * len(b"contract:threshold")).from_buffer_copy(b"contract:threshold")

@@ -29,6 +29,15 @@ def test_table_dict_and_list_and_pipe_escaping():
     assert "a\\|b" in M.to_markdown([{"name": "a|b"}], "table")   # pipe never breaks the grid
 
 
+def test_sparse_table_markdown_caps_rows_and_columns_with_explicit_notes():
+    table = [{"c%03d" % i: i} for i in range(80)]
+    md = M.to_markdown(table, "table", max_rows=5, max_cols=4)
+    assert md.count("\n") == 8                        # header, rule, five rows, notes
+    assert "... 75 more rows" in md
+    assert "... 76 more columns" in md
+    assert "c004" not in md
+
+
 def test_numeric_sorts_render_as_capped_number_tables():
     pts = np.arange(60.0).reshape(30, 2)
     md = M.to_markdown(pts, "points", max_rows=5)

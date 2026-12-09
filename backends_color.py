@@ -61,6 +61,86 @@ def _gray(v):
     return np.clip(np.asarray(v, np.float64), 0, 1)
 
 
+def _rgb_u8(v):
+    """Quantise RGB exactly like the historical OpenCV path / 従来経路と同じ 8 bit 化。"""
+    return (_to_color(v) * 255).astype(np.uint8)
+
+
+_HSV_SHIFT = 12
+_HSV_SDIV = np.zeros(256, dtype=np.int64)
+_HSV_HDIV = np.zeros(256, dtype=np.int64)
+_HSV_DENOM = np.arange(1, 256, dtype=np.float64)
+_HSV_SDIV[1:] = np.rint((255 << _HSV_SHIFT) / _HSV_DENOM).astype(np.int64)
+_HSV_HDIV[1:] = np.rint((180 << _HSV_SHIFT) / (6.0 * _HSV_DENOM)).astype(np.int64)
+
+
+def _rgb_to_hsv_u8_numpy(rgb_u8):
+    """OpenCV-compatible 8-bit RGB -> HSV using only NumPy / NumPy だけの HSV 変換。"""
+    c = np.asarray(rgb_u8, dtype=np.uint8)
+    r, g, b = (c[..., k].astype(np.int64) for k in range(3))
+    value = np.maximum(np.maximum(r, g), b)
+    minimum = np.minimum(np.minimum(r, g), b)
+    diff = value - minimum
+    sat = ((diff * _HSV_SDIV[value] + (1 << (_HSV_SHIFT - 1))) >> _HSV_SHIFT)
+    hue_base = np.where(value == r, g - b,
+                        np.where(value == g, b - r + 2 * diff, r - g + 4 * diff))
+    hue = ((hue_base * _HSV_HDIV[diff] + (1 << (_HSV_SHIFT - 1))) >> _HSV_SHIFT)
+    hue = np.where(hue < 0, hue + 180, hue)
+    hue = np.where(diff == 0, 0, hue)
+    return np.stack([hue, sat, value], axis=-1).astype(np.uint8)
+
+
+def _rgb_to_lab_u8_numpy(rgb_u8):
+    """sRGB -> OpenCV's 8-bit Lab scale without OpenCV / OpenCV 無しの 8 bit Lab。"""
+    import imgmetrics
+
+    lab = imgmetrics.rgb_to_lab(np.asarray(rgb_u8, dtype=np.float64) / 255.0)
+    encoded = np.stack([lab[..., 0] * (255.0 / 100.0),
+                        lab[..., 1] + 128.0,
+                        lab[..., 2] + 128.0], axis=-1)
+    return np.clip(np.rint(encoded), 0.0, 255.0).astype(np.uint8)
+
+
+def _rgb_to_yuv_u8_numpy(rgb_u8):
+    """OpenCV-scale RGB -> YUV without OpenCV / OpenCV と同じ尺度の YUV。"""
+    c = np.asarray(rgb_u8, dtype=np.float64)
+    r, g, b = c[..., 0], c[..., 1], c[..., 2]
+    y = 0.299 * r + 0.587 * g + 0.114 * b
+    u = (b - y) * 0.492 + 128.0
+    v = (r - y) * 0.877 + 128.0
+    return np.clip(np.rint(np.stack([y, u, v], axis=-1)), 0.0, 255.0).astype(np.uint8)
+
+
+def _rgb_to_xyz_u8_numpy(rgb_u8):
+    """OpenCV-scale RGB -> XYZ without OpenCV / OpenCV と同じ尺度の XYZ。"""
+    matrix = np.array([[0.412453, 0.357580, 0.180423],
+                       [0.212671, 0.715160, 0.072169],
+                       [0.019334, 0.119193, 0.950227]], dtype=np.float64)
+    xyz = np.asarray(rgb_u8, dtype=np.float64) @ matrix.T
+    return np.clip(np.rint(xyz), 0.0, 255.0).astype(np.uint8)
+
+
+def _hsv_u8_to_rgb_numpy(hsv_u8):
+    """OpenCV-scale 8-bit HSV -> RGB without OpenCV / NumPy だけの逆変換。"""
+    c = np.asarray(hsv_u8, dtype=np.float64)
+    hue = (c[..., 0] * 2.0) % 360.0
+    sat = c[..., 1] / 255.0
+    val = c[..., 2] / 255.0
+    sector = np.floor(hue / 60.0).astype(np.int64) % 6
+    frac = hue / 60.0 - np.floor(hue / 60.0)
+    p = val * (1.0 - sat)
+    q = val * (1.0 - sat * frac)
+    t = val * (1.0 - sat * (1.0 - frac))
+    choices = ((val, t, p), (q, val, p), (p, val, t),
+               (p, q, val), (t, p, val), (val, p, q))
+    rgb = np.empty(c.shape, dtype=np.float64)
+    for index, triple in enumerate(choices):
+        mask = sector == index
+        for channel, component in enumerate(triple):
+            rgb[..., channel][mask] = component[mask]
+    return np.clip(np.rint(rgb * 255.0), 0.0, 255.0).astype(np.uint8)
+
+
 def _norm(x):
     x = np.asarray(x, np.float64)
     mx = float(np.max(np.abs(x)))
@@ -104,17 +184,23 @@ def _trans_from_rgb(v, a, b):                     # color -> color : RGB -> {HSV
     """RGB 画像を別の色空間（HSV / Lab / YUV / XYZ）へ変換する。HALCON の
     ``trans_from_rgb``（RGB 色空間から任意の色空間への変換）に相当。
 
-    内部は OpenCV の ``cv2.cvtColor`` を 8bit 経由で呼ぶだけで、変換先の
-    色空間そのものの定義は OpenCV の実装に従う。
+    OpenCV があれば ``cv2.cvtColor``、無ければ同じ 8bit 尺度の NumPy 実装を使う。
+    標準 install でも HSV / Lab / YUV / XYZ の 4 変換を利用できる。
 
     a は変換先を 4 通り（HSV, Lab, YUV, XYZ の順）から選ぶ
     （``min(3, int(a * 4))``）。b は未使用。8bit 量子化を経由するため、
     逆変換（``trans_to_rgb``）と組み合わせても厳密には可逆でない。
     """
-    c = (_to_color(v) * 255).astype(np.uint8)
-    code, denom = ((cv2.COLOR_RGB2HSV, 255.0), (cv2.COLOR_RGB2Lab, 255.0),
-                   (cv2.COLOR_RGB2YUV, 255.0), (cv2.COLOR_RGB2XYZ, 255.0))[min(3, int(a * 4))]
-    return cv2.cvtColor(c, code).astype(np.float64) / denom
+    c = _rgb_u8(v)
+    which = min(3, int(a * 4))
+    if _HAS_CV:
+        code = (cv2.COLOR_RGB2HSV, cv2.COLOR_RGB2Lab,
+                cv2.COLOR_RGB2YUV, cv2.COLOR_RGB2XYZ)[which]
+        out = cv2.cvtColor(c, code)
+    else:
+        out = (_rgb_to_hsv_u8_numpy, _rgb_to_lab_u8_numpy,
+               _rgb_to_yuv_u8_numpy, _rgb_to_xyz_u8_numpy)[which](c)
+    return out.astype(np.float64) / 255.0
 
 
 def _trans_to_rgb(v, a, b):                       # color -> color : HSV -> RGB (inverse transform)
@@ -127,8 +213,9 @@ def _trans_to_rgb(v, a, b):                       # color -> color : HSV -> RGB 
     Lab/YUV/XYZ から呼んだ場合は色空間の解釈を誤ったまま変換するため、
     出力は破綻した色になる。a, b は未使用。
     """
-    c = (_to_color(v) * 255).astype(np.uint8)
-    return cv2.cvtColor(c, cv2.COLOR_HSV2RGB).astype(np.float64) / 255.0
+    c = _rgb_u8(v)
+    out = cv2.cvtColor(c, cv2.COLOR_HSV2RGB) if _HAS_CV else _hsv_u8_to_rgb_numpy(c)
+    return out.astype(np.float64) / 255.0
 
 
 def _linear_trans_color(v, a, b):                 # color -> color : 3x3 channel mixing matrix
@@ -286,6 +373,10 @@ _DEFS = [
     ("count_channels", "features", COLOR, "feature", _count_channels),
 ]
 
+# Only Bayer demosaicing fundamentally needs OpenCV.  Every other definition is
+# NumPy/SciPy-native or has an explicitly tested NumPy colour-conversion path.
+_CV_REQUIRED = frozenset({"cfa_to_rgb"})
+
 
 def _real_ops() -> set:
     """実在する HALCON 名。出荷される ``halcon_names_data`` を先に、checkout の JSON を次に読む。
@@ -307,13 +398,13 @@ def _real_ops() -> set:
 
 
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
-    """Return color Ops (fail-closed on fake names / missing cv2)."""
-    if not _HAS_CV:
-        build.dropped = ["(cv2 missing — color tier disabled)"]
-        return []
+    """Return color Ops; omit only definitions that truly require cv2 / 必須 op だけ外す。"""
     real = _real_ops()
     out, dropped = [], []
     for (n, cat, i, o, fn) in _DEFS:
+        if not _HAS_CV and n in _CV_REQUIRED:
+            dropped.append(n + " (requires cv2)")
+            continue
         if real and n not in real:
             dropped.append(n)
             continue
@@ -327,14 +418,13 @@ build.dropped = []
 
 def coverage() -> dict:
     real = _real_ops()
-    names = sorted({n for (n, *_ ) in _DEFS if (not real) or n in real}) if _HAS_CV else []
+    names = sorted({n for (n, *_ ) in _DEFS
+                    if ((not real) or n in real) and (_HAS_CV or n not in _CV_REQUIRED)})
     return {"n_ops": len(names), "halcon_names": names, "has_cv2": _HAS_CV}
 
 
 def verify() -> dict:
     """Color functional gate: run each op, check it returns the declared sort."""
-    if not _HAS_CV:
-        return {"n": 0, "pass": 0, "fail": ["cv2 missing"]}
     n = 48
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
     gray = np.clip(xx / n + 0.1 * np.random.default_rng(0).random((n, n)), 0, 1)
@@ -342,6 +432,8 @@ def verify() -> dict:
                   + 0.05 * np.random.default_rng(1).random((n, n, 3)), 0, 1)
     passed, failed = [], []
     for (name, cat, i, o, fn) in _DEFS:
+        if not _HAS_CV and name in _CV_REQUIRED:
+            continue
         base = gray if i == IMG else col
         try:
             out = fn(base.copy(), 0.5, 0.4)
@@ -358,7 +450,7 @@ def verify() -> dict:
             (passed if ok else failed).append(name)
         except Exception as e:  # noqa: BLE001
             failed.append("%s:%r" % (name, e))
-    return {"n": len(_DEFS), "pass": len(passed), "fail": failed, "passing": passed}
+    return {"n": len(passed) + len(failed), "pass": len(passed), "fail": failed, "passing": passed}
 
 
 if __name__ == "__main__":

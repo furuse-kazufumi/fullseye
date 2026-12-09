@@ -100,6 +100,36 @@ def test_pls_q2_rule_picks_the_planted_number_and_flags_noise():
     assert not noise["significant"] and noise["q2"] < 0.0975
 
 
+def test_pls_leave_one_out_never_scores_an_untrained_component():
+    """Four rows leave one trainable component per fold / 未学習の第2成分を Q2 にしない。"""
+    X = np.array([
+        [-1.0796746104382036, -1.5088560591177822],
+        [-0.7002027994599487, 1.407563554551424],
+        [0.20348413480717734, -0.9174942474579578],
+        [-2.2281429003541287, 0.9462531044539879],
+    ])
+    y = np.array([1.3431846923875777, -0.4534643799657697,
+                  0.3361292204595786, 0.6058234508103367])
+    result = mv.mv_pls(X, y, cv=4)
+    assert result["n_components"] == 1
+    assert result["q2_per_component"].shape == (1,)
+    with pytest.raises(ValueError, match="n_components"):
+        mv.mv_pls(X, y, cv=4, n_components=2)
+
+
+def test_pls_cross_validation_can_still_select_two_trained_components():
+    """A genuine rank-two response still selects two / 第2成分が必要なら 2 を選ぶ。"""
+    rng = np.random.default_rng(0)
+    latent = rng.normal(size=(8, 2))
+    X = latent @ np.array([[1.0, 0.3, -0.2, 0.5],
+                           [0.2, -0.8, 0.7, 0.1]]) + 0.01 * rng.normal(size=(8, 4))
+    y = latent @ np.array([1.0, -1.0]) + 0.01 * rng.normal(size=8)
+    result = mv.mv_pls(X, y, cv=7)
+    assert result["n_components"] == 2
+    assert result["q2_per_component"][1] >= result["q2_limit"]
+    assert result["q2_per_component"][2] < result["q2_limit"]
+
+
 def test_pls_two_responses_and_refusals():
     rng = np.random.default_rng(6)
     X = rng.normal(size=(40, 5))
