@@ -65,11 +65,23 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         固定カーネル ``[[0,1,0],[1,-1,1],[0,1,0]]`` を使う（1=前景必須、-1=背景必須、
         0=不問）。``a``, ``b`` は未使用。前景に囲まれた 1 画素の窪み（孤立した背景
         画素）を拾うので、細線化後の欠け検出や形状のノッチ検出に使える。入力は
-        しきい値 0.5 で二値化してから判定する。
+        しきい値 0.5 で二値化してから判定する。画像外は HALCON の「前景・背景の
+        両構造要素を満たす点だけを選ぶ」規約に合わせ、どの必須近傍も満たさない
+        定数 0 境界として扱う。OpenCV's explicit constant-zero border is used so a
+        required foreground or background neighbour outside the image cannot match.
         """
         m = (np.asarray(v) > 0.5).astype(np.uint8)
         ker = np.array([[0, 1, 0], [1, -1, 1], [0, 1, 0]], np.int8)
-        return (cv2.morphologyEx(m, cv2.MORPH_HITMISS, ker) > 0).astype(np.float64)
+        return (
+            cv2.morphologyEx(
+                m,
+                cv2.MORPH_HITMISS,
+                ker,
+                borderType=cv2.BORDER_CONSTANT,
+                borderValue=0,
+            )
+            > 0
+        ).astype(np.float64)
 
     def _lap_var(v, a, b):
         """ラプラシアン分散によるフォーカス（ボケ）指標（``cv2.Laplacian`` の分散）。

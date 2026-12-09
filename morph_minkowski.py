@@ -15,32 +15,44 @@ def _r(x):
     return np.asarray(x, dtype=bool)
 
 
+def _se(x, op):
+    """空の構造要素を名指しで断る。Reject a structuring element with no active pixel."""
+    mask = np.asarray(x, dtype=bool)
+    if np.count_nonzero(mask) == 0:
+        raise ValueError(f"{op}: structuring element must contain at least one active pixel")
+    return mask
+
+
 def minkowski_add1(region, se):
-    """Minkowski 和(構造要素で膨張)(minkowski_add1)。"""
-    return ndimage.binary_dilation(_r(region), structure=_r(se))
+    """Minkowski 和。全 False の構造要素は拒否する。Minkowski sum; an all-false element is invalid."""
+    return ndimage.binary_dilation(_r(region), structure=_se(se, "minkowski_add1"))
 
 
 def minkowski_add2(region, se, iterations=1):
     """反復 Minkowski 和(minkowski_add2)。
 
-    iterations は 1 以上の整数。
+    iterations は 1 以上の整数。全 False の構造要素は拒否する。
     """
     count = require_int_param(iterations, "iterations", "minkowski_add2", minimum=1)
-    return ndimage.binary_dilation(_r(region), structure=_r(se), iterations=count)
+    return ndimage.binary_dilation(
+        _r(region), structure=_se(se, "minkowski_add2"), iterations=count
+    )
 
 
 def minkowski_sub1(region, se):
-    """Minkowski 差(構造要素で収縮)(minkowski_sub1)。"""
-    return ndimage.binary_erosion(_r(region), structure=_r(se))
+    """Minkowski 差。全 False の構造要素は拒否する。Minkowski difference; an all-false element is invalid."""
+    return ndimage.binary_erosion(_r(region), structure=_se(se, "minkowski_sub1"))
 
 
 def minkowski_sub2(region, se, iterations=1):
     """反復 Minkowski 差(minkowski_sub2)。
 
-    iterations は 1 以上の整数。
+    iterations は 1 以上の整数。全 False の構造要素は拒否する。
     """
     count = require_int_param(iterations, "iterations", "minkowski_sub2", minimum=1)
-    return ndimage.binary_erosion(_r(region), structure=_r(se), iterations=count)
+    return ndimage.binary_erosion(
+        _r(region), structure=_se(se, "minkowski_sub2"), iterations=count
+    )
 
 
 def _reference_origin(se, row, col, op):
@@ -60,14 +72,14 @@ def _reference_origin(se, row, col, op):
 
 
 def erosion2(region, se, row=None, col=None):
-    """参照点 (row,col) つき構造要素での収縮。row/col は両方指定する。Both coordinates are required together."""
-    se = _r(se)
+    """参照点つき収縮。row/col は両方指定し、全 False の構造要素は拒否する。Both coordinates are required together; an all-false element is invalid."""
+    se = _se(se, "erosion2")
     origin = _reference_origin(se, row, col, "erosion2")
     return ndimage.binary_erosion(_r(region), structure=se, origin=origin)
 
 
 def dilation2(region, se, row=None, col=None):
-    """参照点 (row,col) つき構造要素での膨張。row/col は両方指定する。Both coordinates are required together."""
-    se = _r(se)
+    """参照点つき膨張。row/col は両方指定し、全 False の構造要素は拒否する。Both coordinates are required together; an all-false element is invalid."""
+    se = _se(se, "dilation2")
     origin = _reference_origin(se, row, col, "dilation2")
     return ndimage.binary_dilation(_r(region), structure=se, origin=origin)

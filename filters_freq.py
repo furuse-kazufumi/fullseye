@@ -5,6 +5,8 @@ image = 2D float64。
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from backend_safe import require_int_param, require_positive_finite
@@ -122,10 +124,23 @@ def phase_correlation_shift(image1, image2, window: str | None = "hann",
         raise ValueError("phase_correlation_shift: upsample_factor must be a positive integer")
     def _relative_texture(im):
         scale = abs(float(np.mean(im))) + float(np.ptp(im))
-        return 0.0 if scale == 0.0 else float(np.std(im)) / scale
-    if a.ndim == 2 and (_relative_texture(a) <= 1e-12
-                        or _relative_texture(b) <= 1e-12):
-        raise ValueError("phase_correlation_shift: images have no usable texture")
+        texture = float(np.std(im))
+        return 0.0 if scale == 0.0 else texture / scale
+    if a.ndim == 2:
+        # 通常値は 1.2.9 と同じ計算だけを通す。有限な統計が overflow した時だけ
+        # 最大絶対値で縮めて測り直す。Keep the ordinary path unchanged and retry
+        # on a unit scale only when finite HDR statistics overflow.
+        texture_a = _relative_texture(a)
+        texture_b = _relative_texture(b)
+        if not math.isfinite(texture_a) or not math.isfinite(texture_b):
+            magnitude_a = max(abs(float(np.min(a))), abs(float(np.max(a))))
+            magnitude_b = max(abs(float(np.min(b))), abs(float(np.max(b))))
+            a = a / magnitude_a if magnitude_a > 0.0 else a
+            b = b / magnitude_b if magnitude_b > 0.0 else b
+            texture_a = _relative_texture(a)
+            texture_b = _relative_texture(b)
+        if texture_a <= 1e-12 or texture_b <= 1e-12:
+            raise ValueError("phase_correlation_shift: images have no usable texture")
     base = phase_correlation_fft(a, b, window=window, whitening=whitening)
     corr = base["correlation"]
     iy, ix = np.unravel_index(np.argmax(corr), corr.shape)

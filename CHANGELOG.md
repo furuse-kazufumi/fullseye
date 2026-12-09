@@ -12,6 +12,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   符号付き法線計測に、誤結果側と従来の正常入力を同時に固定する回帰試験を追加した。
 - `phase_correlation_shift` の局所 DFT と blob の最大ラベル比例の補助表は、入力サイズから
   決めた上限を超える要求を密配列の確保前に `ValueError` で断る。
+- 有限な高ダイナミックレンジ画像でも、P-tile・標準化・robust σ・OpenCV 用 8 bit
+  量子化・位相相関が尺度不変な結果を保つ。`xcv2_hitmiss` は画像外を一致とせず、
+  Minkowski 演算は全 False の構造要素を名指しで拒否する。
 
 ### 挙動の変化
 
@@ -20,6 +23,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `hierarchical_watershed(n_regions=...)` は、同値 dynamics のため指定数を表せない時に
   別の領域数を成功として返さず `ValueError` とする。graph cut の二乗コスト overflow、
   片側だけの Minkowski 参照点、異なる画素格子、零または相殺する法線も同様に fail-closed とする。
+- `xcv2_hitmiss` の画像外は、前景・背景のどちらの必須近傍も満たさない。Minkowski 和・差と
+  `erosion2` / `dilation2` は、有効画素を持たない構造要素を `ValueError` で断る。
 
 ## 1.2.9 — 2026-12-07
 
