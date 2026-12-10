@@ -166,7 +166,7 @@ class ValueTree(QtWidgets.QTreeWidget):
         self._loading = False
         for i in range(self.topLevelItemCount()):
             it = self.topLevelItem(i)
-            if self.node_of(it).path in self._expanded:
+            if V.path_key(self.node_of(it).path) in self._expanded:
                 it.setExpanded(True)
         if sel is not None:
             self._select_path(sel)
@@ -177,7 +177,7 @@ class ValueTree(QtWidgets.QTreeWidget):
         if cycle:
             summ = V.Summary(summ.kind, summ.type_name, self._tr("(circular reference)"), problem="circular")
         return _Node(label, tuple(path), value, summ, ancestors, status, False, cycle,
-                     tuple(self._explicit.get(tuple(path), ())))
+                     tuple(self._explicit.get(V.path_key(path), ())))
 
     def _make_item(self, node: _Node) -> QtWidgets.QTreeWidgetItem:
         tr = self._tr
@@ -243,28 +243,31 @@ class ValueTree(QtWidgets.QTreeWidget):
             if ch.note:
                 ci.setText(3, ch.note)
             item.addChild(ci)
-            if cn.path in self._expanded and not cn.cycle:
+            if V.path_key(cn.path) in self._expanded and not cn.cycle:
                 ci.setExpanded(True)
 
     def _on_expanded(self, item) -> None:
         node = self.node_of(item)
         if node is not None:
-            self._expanded.add(node.path)
+            self._expanded.add(V.path_key(node.path))
             self._load_children(item)
 
     def _on_collapsed(self, item) -> None:
         node = self.node_of(item)
         if node is not None and not self._loading:
-            self._expanded.discard(node.path)
+            self._expanded.discard(V.path_key(node.path))
 
     def _select_path(self, path: tuple) -> None:
+        wanted = V.path_key(path)
+
         def walk(parent_count, getter):
             for i in range(parent_count):
                 it = getter(i)
                 n = self.node_of(it)
-                if n is not None and n.path == path:
+                current = V.path_key(n.path) if n is not None else ()
+                if n is not None and current == wanted:
                     return it
-                if n is not None and n.loaded and path[:len(n.path)] == n.path:
+                if n is not None and n.loaded and wanted[:len(current)] == current:
                     r = walk(it.childCount(), it.child)
                     if r is not None:
                         return r
@@ -274,7 +277,7 @@ class ValueTree(QtWidgets.QTreeWidget):
             self.setCurrentItem(it)
 
     def expand_node(self, path: tuple) -> None:
-        self._expanded.add(tuple(path))
+        self._expanded.add(V.path_key(path))
 
     # ---- 編集 ----
     def _commit(self, item, text: str) -> None:
@@ -313,10 +316,15 @@ class ValueTree(QtWidgets.QTreeWidget):
         tr = self._tr
         m = QtWidgets.QMenu(self)
         acts: dict = {}
+        expression = V.path_to_expression(node.path)
         acts["copy_value"] = m.addAction(tr("Copy value"))
         acts["copy_expr"] = m.addAction(tr("Copy as expression"))
         if node.path:
             acts["watch"] = m.addAction(tr("Add to watch"))
+        if expression is None:
+            acts["copy_expr"].setEnabled(False)
+            if "watch" in acts:
+                acts["watch"].setEnabled(False)
         m.addSeparator()
         v = node.value
         if V.is_image_like(v):
@@ -336,7 +344,7 @@ class ValueTree(QtWidgets.QTreeWidget):
         if chosen is None:
             return
         if sub is not None and chosen.data() and chosen.data()[0] == "attr":
-            key = node.path
+            key = V.path_key(node.path)
             self._explicit[key] = tuple(self._explicit.get(key, ())) + (chosen.data()[1],)
             node.explicit = self._explicit[key]
             node.loaded = False
@@ -350,13 +358,16 @@ class ValueTree(QtWidgets.QTreeWidget):
 
     def _do(self, key: str, node: _Node) -> None:
         v = node.value
-        label = V.path_to_expression(node.path) or node.label
+        expression = V.path_to_expression(node.path)
+        label = expression if expression is not None else V.path_to_display(node.path)
         if key == "copy_value":
             QtWidgets.QApplication.clipboard().setText(self.value_text(v))
         elif key == "copy_expr":
-            QtWidgets.QApplication.clipboard().setText(label)
+            if expression is not None:
+                QtWidgets.QApplication.clipboard().setText(expression)
         elif key == "watch":
-            self.watchRequested.emit(label)
+            if expression is not None:
+                self.watchRequested.emit(expression)
         elif key == "image":
             self.imageRequested.emit(label, v)
         elif key == "table":
@@ -637,7 +648,7 @@ class VariablesPanel(QtWidgets.QWidget):
             if pm is not None:
                 self.preview.setPixmap(pm.scaled(_PREVIEW, _PREVIEW, QtCore.Qt.KeepAspectRatio, QtCore.Qt.FastTransformation))
                 self.preview.show()
-                self._current_image = (V.path_to_expression(node.path) or node.label, node.value)
+                self._current_image = (V.path_to_display(node.path), node.value)
                 return
         self.preview.hide()
         self._current_image = None
@@ -662,7 +673,7 @@ class ValueInspector(QtWidgets.QWidget):
         self._tr = tr
         self.source = source
         self.path = tuple(path)
-        self.name = name or V.path_to_expression(self.path)
+        self.name = name or V.path_to_display(self.path)
         self.pinned = False
         self._pinned_value = value
         self._has_pinned = value is not None

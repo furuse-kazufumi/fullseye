@@ -214,7 +214,7 @@ def test_doctor_japanese_output_has_a_measured_summary_and_single_windows_backsl
     assert text.startswith("問題 %d 件・確認のお願い %d 件・OK %d 件。まず [ACTION] から。\n" %
                            (counts["warning"], counts["info"] + counts["manual"], counts["ok"]))
     assert "コンソールの文字エンコーディング" in text
-    assert '& "C:\\Program Files\\Python311\\python.exe" -m venv $env:USERPROFILE\\fullseye-venv' in text
+    assert "& 'C:\\Program Files\\Python311\\python.exe' -m venv $env:USERPROFILE\\fullseye-venv" in text
     assert r"C:\\Program Files\\Python311\\python.exe" not in text
 
 

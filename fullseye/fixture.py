@@ -63,7 +63,7 @@ def spec_margins(measurements, spec) -> dict:
     ``min_margin`` が負なら少なくとも 1 枚が限界を超えている(= その良品は ng になる)。
     eq / in の規則(数値でない)は ``{"n", "violations"}`` だけ。
     """
-    _validate_spec(spec)
+    spec = _validate_spec(spec)
     out = {}
     for key, rule in spec.items():
         vals = [m.get(key) for m in measurements if isinstance(m, dict) and key in m]
@@ -105,7 +105,7 @@ def inspection_fixture(good, bad, recipe=None, *, measure, spec, sort="image",
     ``report_path``(.xlsx / .md / .jsonl)を渡すと良品と不良品を別々に ``<stem>_good.<ext>`` /
     ``<stem>_bad.<ext>`` に書く。
     """
-    _validate_spec(spec)
+    spec = _validate_spec(spec)
     import os
     rp_good = rp_bad = None
     if report_path:

@@ -631,20 +631,93 @@ class EditError(ValueError):
     """値の編集・書き込みを断る理由(画面に赤で出す)。"""
 
 
-def path_to_expression(path: Sequence) -> str:
-    """路 → 式の文字列(「式としてコピー」「ウォッチに足す」に使う)。"""
+def _literal_expression(value) -> str | None:
+    """安全で正確な組み込み値だけを式にする / Render only safe, exact built-in values as expressions."""
+    t = type(value)
+    if value is None:
+        return "None"
+    if safe.tin(t, (bool, int, str)):
+        try:
+            return repr(value)
+        except (ValueError, MemoryError, RecursionError):
+            return None
+    if t is float:
+        return repr(value) if math.isfinite(value) else None
+    if t is tuple:
+        parts = []
+        for item in tuple.__iter__(value):
+            rendered = _literal_expression(item)
+            if rendered is None:
+                return None
+            parts.append(rendered)
+        if len(parts) == 1:
+            return "(" + parts[0] + ",)"
+        return "(" + ", ".join(parts) + ")"
+    return None
+
+
+def path_key(path: Sequence) -> tuple:
+    """GUI 内部用の安全な路の鍵 / Build a path key without hashing or comparing user objects."""
+    out = []
+    for kind, key in path:
+        literal = _literal_expression(key) if kind in ("item", "field") else None
+        if kind in ("item", "field") and literal is None:
+            out.append((kind, "identity", id(key)))
+        elif kind in ("item", "field"):
+            out.append((kind, "literal", literal))
+        else:
+            out.append((kind, key))
+    return tuple(out)
+
+
+def path_to_expression(path: Sequence) -> str | None:
+    """路を安全な式へ変換する / Convert a path to an expression without executing user code."""
     out = ""
     for kind, key in path:
         if kind == "name":
-            out = str(key)
+            if type(key) is not str:
+                return None
+            out = key
         elif kind == "item":
-            out += "[%r]" % (key,)
+            literal = _literal_expression(key)
+            if literal is None:
+                return None
+            out += "[" + literal + "]"
         elif kind == "attr":
-            out += "." + str(key)
+            if type(key) is not str:
+                return None
+            out += "." + key
         elif kind == "field":
-            out += "[%r]" % (key,)
+            literal = _literal_expression(key)
+            if literal is None:
+                return None
+            out += "[" + literal + "]"
         elif kind == "elem":
+            if type(key) is not int:
+                return None
             out = "list(%s)[%d]" % (out, key)
+        else:
+            return None
+    return out
+
+
+def path_to_display(path: Sequence) -> str:
+    """式にできない鍵も安全な型札で示す / Label unrepresentable keys with a non-executing type tag."""
+    out = ""
+    for kind, key in path:
+        if kind == "name":
+            out = key if type(key) is str else "<%s>" % safe.qualname_of(type(key))
+        elif kind in ("item", "field"):
+            literal = _literal_expression(key)
+            tag = literal if literal is not None else "<%s>" % safe.qualname_of(type(key))
+            out += "[" + tag + "]"
+        elif kind == "attr":
+            out += "." + (key if type(key) is str else "<%s>" % safe.qualname_of(type(key)))
+        elif kind == "elem":
+            out = "list(%s)[%d]" % (out, key) if type(key) is int else "list(%s)[<%s>]" % (
+                out, safe.qualname_of(type(key)))
+        else:
+            out += "[<?>]"
     return out
 
 
@@ -685,7 +758,16 @@ def resolve_path(ns: Mapping, path: Sequence):
     cur = ns[path[0][1]]
     for kind, key in path[1:]:
         if kind == "item":
-            cur = _base_item(cur, key)
+            if _literal_expression(key) is None and _isinst(cur, dict):
+                found = False
+                for candidate, value in dict.items(cur):
+                    if candidate is key:
+                        cur, found = value, True
+                        break
+                if not found:
+                    raise KeyError("item is no longer present")
+            else:
+                cur = _base_item(cur, key)
         elif kind == "attr":
             d = _object_dict(cur)
             if d is not None and key in d:
@@ -892,16 +974,18 @@ class VariableTracker:
 
     def status(self, path: tuple, value) -> str:
         fp = fingerprint(value)
-        self.cur[tuple(path)] = fp
+        key = path_key(path)
+        parent = path_key(path[:-1])
+        self.cur[key] = fp
         if len(path) > 1:
-            self.cur_parents.add(tuple(path[:-1]))
+            self.cur_parents.add(parent)
         if not self.has_prev:
             return "same"
-        old = self.prev.get(tuple(path), _NEVER)
+        old = self.prev.get(key, _NEVER)
         if old is _NEVER:
             if len(path) == 1:
                 return "new"
-            return "new" if tuple(path[:-1]) in self.prev_parents else "same"     # 前に展開していなかった親の子は印なし
+            return "new" if parent in self.prev_parents else "same"     # 前に展開していなかった親の子は印なし
         return "same" if old == fp else "changed"
 
     def removed(self) -> list:
