@@ -33,9 +33,11 @@ def mult_image(image1, image2, mult=1.0, add=0.0):
 
 
 def div_image(image1, image2, mult=1.0, add=0.0):
-    """image1/image2*mult+add(div_image)。0 除算は保護。"""
+    """image1/image2*mult+add(div_image)。0 除算の出力は 0。Zero divisors produce 0."""
     b = _img(image2)
-    return _img(image1) / np.where(np.abs(b) < 1e-12, np.nan, b) * mult + add
+    with np.errstate(divide="ignore", invalid="ignore"):
+        result = _img(image1) / b * mult + add
+    return np.where(b == 0.0, 0.0, result)
 
 
 def abs_diff_image(image1, image2, mult=1.0):

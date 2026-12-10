@@ -228,10 +228,10 @@ def _old_neighbors(regions, max_distance=1):
     ]
 
 
-def _old_select(regions, reference, relation="above"):
+def _expected_select(regions, reference, relation="above"):
     out = []
     for region in regions:
-        spatial = rs.spatial_relation(reference, region)
+        spatial = rs.spatial_relation(region, reference)
         if spatial and relation in spatial["relations"]:
             out.append(region)
     return out
@@ -280,10 +280,10 @@ def test_221_bbox_matches_old_on_random_structured_and_empty_masks():
         assert rs._bbox(mask) == _old_bbox(mask)
 
 
-def test_222_spatial_selection_is_identity_and_order_identical():
+def test_222_spatial_selection_uses_candidate_relative_to_reference_in_input_order():
     masks = _masks()
     for relation in ("above", "below", "left", "right"):
-        expected = _old_select(masks, masks[2], relation)
+        expected = _expected_select(masks, masks[2], relation)
         actual = rs.select_region_spatial(masks, masks[2], relation)
         assert len(actual) == len(expected)
         assert all(got is want for got, want in zip(actual, expected))

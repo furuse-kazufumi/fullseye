@@ -4,6 +4,8 @@ from __future__ import annotations
 import numpy as np
 from lazy_scipy import ndimage
 
+from backend_safe import require_int_param
+
 
 def _disc(r):
     yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
@@ -56,8 +58,14 @@ def bottom_hat(region, size: int = 3):
 
 
 def hit_or_miss(region, size: int = 1):
-    """hit-or-miss 変換: 前景を disc で erode ∧ 背景を disc で erode(hit_or_miss)。角/孤立点検出。"""
+    """hit-or-miss 変換。前景 disc と、その外側の背景 ring は交わらない。The hit disc and miss ring are disjoint."""
     reg = np.asarray(region) > 0.5
-    fg = _disc_erosion(reg, int(size))
-    bg = _disc_erosion(~reg, int(size) + 1)
+    radius = require_int_param(size, "size", "hit_or_miss", minimum=0)
+    hit = _disc(radius)
+    outer = _disc(radius + 1)
+    embedded_hit = np.zeros_like(outer)
+    embedded_hit[1:-1, 1:-1] = hit
+    miss = outer & ~embedded_hit
+    fg = ndimage.binary_erosion(reg, structure=hit)
+    bg = ndimage.binary_erosion(~reg, structure=miss)
     return (fg & bg).astype(np.float64)

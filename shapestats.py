@@ -74,6 +74,19 @@ def _as_family(a, name="shapes"):
     return x
 
 
+def _unit_rows(vectors, name: str) -> np.ndarray:
+    """非零ベクトルを安定に単位化する。Stably normalize non-zero row vectors."""
+    v = np.asarray(vectors, dtype=np.float64)
+    scale = np.max(np.abs(v), axis=1)
+    if not np.isfinite(scale).all() or np.any(scale == 0.0):
+        raise ValueError(f"{name} must contain only finite non-zero vectors")
+    scaled = v / scale[:, None]
+    length = np.linalg.norm(scaled, axis=1)
+    if not np.isfinite(length).all() or np.any(length == 0.0):
+        raise ValueError(f"{name} must contain only finite non-zero vectors")
+    return scaled / length[:, None]
+
+
 # --------------------------------------------------------------------------- #
 # 1. 合成 —— 真値を持つ形の群を作る                                            #
 # --------------------------------------------------------------------------- #
@@ -610,7 +623,9 @@ def landmark_asymmetry(landmarks, pairs=None, plane=None):
     pl = np.asarray(plane, dtype=np.float64)
     if pl.shape != (2, 3):
         raise ValueError("plane must be (2, 3): row 0 point, row 1 normal")
-    c, n = pl[0], pl[1] / max(float(np.linalg.norm(pl[1])), 1e-12)
+    if not np.isfinite(pl).all():
+        raise ValueError("plane must contain only finite values")
+    c, n = pl[0], _unit_rows(pl[1:2], "plane normal")[0]
     left = p[idx[:, 0]] - c
     right = p[idx[:, 1]] - c
     mirrored = left - 2.0 * (left @ n)[:, None] * n         # 左を鏡映して右側へ
@@ -649,13 +664,21 @@ def signed_surface_distance(query, surface, surface_normals=None, k: int = 1):
             raise ValueError("surface_normals has %d rows but surface has %d"
                              % (nrm.shape[0], s.shape[0]))
     kk = max(1, min(int(k), s.shape[0]))
+    if kk == 1:
+        scale = np.max(np.abs(nrm), axis=1)
+        if not np.isfinite(scale).all() or np.any(scale == 0.0):
+            raise ValueError("surface_normals must contain only finite non-zero vectors")
+    else:
+        nrm = _unit_rows(nrm, "surface_normals")
     dist, idx = cKDTree(s).query(q, k=kk)
     if kk == 1:
-        dist = dist[:, None]
-        idx = idx[:, None]
+        selected = nrm[idx] / scale[idx, None]
+        sign = np.sign(np.einsum("qc,qc->q", q - s[idx], selected))
+        sign[sign == 0.0] = 1.0
+        return sign * dist
     w = 1.0 / np.maximum(dist, 1e-12)
     n_avg = np.einsum("qk,qkc->qc", w, nrm[idx]) / w.sum(1)[:, None]
-    n_avg /= np.maximum(np.linalg.norm(n_avg, axis=1, keepdims=True), 1e-12)
+    n_avg = _unit_rows(n_avg, "weighted surface normal")
     sign = np.sign(np.einsum("qc,qc->q", q - s[idx[:, 0]], n_avg))
     sign[sign == 0.0] = 1.0
     return sign * dist[:, 0]

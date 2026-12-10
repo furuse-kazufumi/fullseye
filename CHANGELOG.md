@@ -37,6 +37,27 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - ZMX の `CURV`・`DISZ`・`GLAS`・`CONI`・`DIAM`・`ENPD`・`FNUM`・`OBNA`・`WAVM`・`PWAV` で必須値が欠ける入力は、`IndexError` ではなく行番号と keyword を示す ValueError になります。`moment_axes` / `match_pca` は `(N, 3)` でない点群、`mesh_to_voxel` / `mesh_to_points` は `-1` や `3.5` の face index を断ります。
 - `spc_hotelling_t2` は既知母数でも 0 行の data を断ります。`msa_anova_table` は誤差 0 の反復設計で、正の分子の F 値を `inf`・p 値を `0`、`0/0` を `nan` として返します。`gum_monte_carlo(power=1.000001)` のようなほぼ整数の冪は断り、正の厳密整数だけを受け付けます。
 
+### 中核フィルタ・領域・分割
+
+- core filters・region・segmentation の確定 13 件を修正した。1 行/1 列の位相相関、
+  hit-or-miss、4 連結 blob の分割、空間方向、broadcast region、画素格子、graph cut、
+  符号付き法線計測に、誤結果側と従来の正常入力を同時に固定する回帰試験を追加した。
+- `phase_correlation_shift` の局所 DFT と blob の最大ラベル比例の補助表は、入力サイズから
+  決めた上限を超える要求を密配列の確保前に `ValueError` で断る。
+- 有限な高ダイナミックレンジ画像でも、P-tile・標準化・robust σ・OpenCV 用 8 bit
+  量子化・位相相関が尺度不変な結果を保つ。`xcv2_hitmiss` は画像外を一致とせず、
+  Minkowski 演算は全 False の構造要素を名指しで拒否する。
+
+### 中核フィルタ・領域・分割の挙動の変化
+
+- `filters_arith.div_image([[0.50, 0.25]], [[0.00, 1.00]])` は、有限入力から
+  `[[NaN, 0.25]]` を返していた。HALCON のゼロ除算規約に合わせ、`[[0.0, 0.25]]` を返す。
+- `hierarchical_watershed(n_regions=...)` は、同値 dynamics のため指定数を表せない時に
+  別の領域数を成功として返さず `ValueError` とする。graph cut の二乗コスト overflow、
+  片側だけの Minkowski 参照点、異なる画素格子、零または相殺する法線も同様に fail-closed とする。
+- `xcv2_hitmiss` の画像外は、前景・背景のどちらの必須近傍も満たさない。Minkowski 和・差と
+  `erosion2` / `dilation2` は、有効画素を持たない構造要素を `ValueError` で断る。
+
 ## 1.2.10 — 未リリース
 
 ### Studio のレポート用コピー(RC2・RC2b)
