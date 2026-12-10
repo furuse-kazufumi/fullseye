@@ -690,6 +690,7 @@ class Recorder:
         self.calls.append(rec)
         if not measured:
             self.flow, self.flow_sort, self.flow_line = value, info.out_sort, line
+        self.check_stop(line)
         return value
 
     def show(self, x):
@@ -844,6 +845,7 @@ def _pipeline_stage(rec: Recorder, v, name, a, b, first, stage_number=1):
     rec.calls.append(rc)
     if not rc.measured:
         rec.flow, rec.flow_sort, rec.flow_line = value, info.out_sort, line
+    rec.check_stop(line)
     return value
 
 
@@ -1447,14 +1449,33 @@ def _frame_stack(frame, filename: str) -> list:
     return out
 
 
+def _hdev_stopped(result: ProgramResult, rec: Recorder, stopped: ProgramStopped, time_limit_s,
+                  started: float, output) -> ProgramResult:
+    """HDevelop の停止結果を現在の段で確定する / Finalize an HDevelop stop at the current stage."""
+    result.ran = True
+    result.calls = rec.calls
+    result.stopped = stopped.reason
+    result.stopped_line = stopped.line
+    result.error_line = stopped.line
+    if stopped.reason == "time_limit":
+        result.errors = ["line %d: stopped: time limit %.3g s exceeded" % (stopped.line, time_limit_s)]
+    else:
+        result.errors = ["line %d: stopped on request" % stopped.line]
+    result.elapsed_s = time.perf_counter() - started
+    result.output = output
+    result.output_source = "last op line %d" % rec.calls[-1].line if rec.calls else "input"
+    return result
+
+
 def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *, memo=None,
               time_limit_s: float | None = DEFAULT_TIME_LIMIT_S, breakpoints=(), max_lines=None,
               stop_event=None, device="cpu", conditions=None, pause_hook=None) -> ProgramResult:
     """HDevelop 風の段を走らせる。
 
-    画像を実行する時だけ、各段の op を呼ぶ直前に ``stop_event`` と ``time_limit_s`` を
-    確かめる。1 つの op の中では止めない。解析だけ(``image=None``)は従来どおり制御を
-    数えず、HDevelop で使えない Python/Debug の制御は ``notes`` に記録する。
+    画像を実行する時だけ、各段の op の直前と直後に ``stop_event`` と ``time_limit_s`` を確かめる。
+    Check the stop request and deadline immediately before and after every image stage. 1 つの op の中では
+    止めない。解析だけ(``image=None``)は従来どおり制御を数えず、HDevelop で使えない Python/Debug の
+    制御は ``notes`` に記録する。
     """
     time_limit_s = _validate_time_limit(time_limit_s)
     import api
@@ -1500,21 +1521,7 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *,
             try:
                 rec.check_stop(ln)
             except ProgramStopped as stopped:
-                result.ran = True
-                result.calls = rec.calls
-                result.stopped = stopped.reason
-                result.stopped_line = stopped.line
-                result.error_line = stopped.line
-                if stopped.reason == "time_limit":
-                    result.errors = ["line %d: stopped: time limit %.3g s exceeded" %
-                                     (stopped.line, time_limit_s)]
-                else:
-                    result.errors = ["line %d: stopped on request" % stopped.line]
-                result.elapsed_s = time.perf_counter() - t_all
-                result.output = v
-                result.output_source = ("last op line %d" % rec.calls[-1].line
-                                        if rec.calls else "input")
-                return result
+                return _hdev_stopped(result, rec, stopped, time_limit_s, t_all, v)
             t0 = time.perf_counter()
             try:
                 value = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0), _stage_offset=i)
@@ -1529,6 +1536,11 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *,
         rec.calls.append(CallRecord(index=i, op=name, a=a, b=b, line=ln, inputs=[(_kind_of(v), _shape_of(v))],
                                     out_sort=out_sort, out_shape=_shape_of(value), ms=round(ms, 3),
                                     cached=False, measured=False, bypass=bypass, value=value))
+        if image is not None and not bypass:
+            try:
+                rec.check_stop(ln)
+            except ProgramStopped as stopped:
+                return _hdev_stopped(result, rec, stopped, time_limit_s, t_all, v)
     result.calls = rec.calls
     result.ran = image is not None
     result.elapsed_s = time.perf_counter() - t_all
@@ -2415,6 +2427,8 @@ class _Guarded:
         self.refused_line: int | None = None
         #: 止められずに残した(その実行が終わった所で、状態の取り戻しと見張りの取り外しをもう一度行う)。
         self.abandoned = False
+        #: 呼び出しが戻った直後の関門で見つけた停止理由 / Stop reason found by the post-call gate.
+        self.stopped: str | None = None
         #: 見張りが戻った時刻(``time.perf_counter()``)。
         self.ended = 0.0
         #: 結果に足す知らせ(外した図・``plt.show()``・残ったスレッド・戻した状態、の順)。
@@ -2543,6 +2557,15 @@ def _guarded_user_call(fn, text: str, *, recorder, outcome: dict, time_limit_s: 
     deadline = outcome["deadline"] = None if time_limit_s is None else t0 + time_limit_s + slack_s
     try:
         run.abandoned = _run_with_watchdog(worker, outcome, deadline, stop_event, in_caller=in_caller, clock=clock)
+        if not run.abandoned:
+            user_ended = outcome.get("user_ended", time.perf_counter())
+            requested = outcome.get("stop_requested_at_user_end",
+                                    stop_event is not None and stop_event.is_set())
+            paused_s = clock.paused_s if clock is not None else 0.0
+            if requested:
+                run.stopped = "stop_requested"
+            elif time_limit_s is not None and user_ended - paused_s > t0 + time_limit_s:
+                run.stopped = "time_limit"
     finally:
         run.ended = time.perf_counter()
         left = None
@@ -2629,6 +2652,7 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
     n0 = len(rec.calls)
     shown0 = rec.shown_n
     box: dict = {}
+    outcome: dict = {}
     # op の呼び出しの境目で見る停止の要求と時間の上限は、**この呼び出しの物**にする。記録は前の実行の物を
     # 使い回すので、そのままだと Release の実行の上限が残り、その後の選んだ行の op が「時間切れ」で止まった
     before = (rec.stop_event, rec.time_limit_s, rec.deadline)
@@ -2665,9 +2689,12 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
             body()
         except BaseException:                        # noqa: BLE001 -- body の外で届いた止めの例外
             box.setdefault("err", "stopped")
+        finally:
+            outcome["user_ended"] = time.perf_counter()
+            outcome["stop_requested_at_user_end"] = stop_event is not None and stop_event.is_set()
 
     try:
-        run = _guarded_user_call(guarded, source, recorder=rec, outcome={}, time_limit_s=time_limit_s,
+        run = _guarded_user_call(guarded, source, recorder=rec, outcome=outcome, time_limit_s=time_limit_s,
                                  stop_event=stop_event, namespace=ns)
     finally:
         rec.stop_event, rec.time_limit_s, rec.deadline = before
@@ -2684,6 +2711,9 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
         return {"value": None, "stdout": out.getvalue(), "calls": [], "notes": run.notes, "shown": None,
                 "error": "could not stop the selected lines within %.1f s — they go on running in the background "
                          "and their results are ignored" % _STOP_GRACE_S}
+    if run.stopped is not None:
+        box["value"] = None
+        box["err"] = "stopped: %s" % ("time limit" if run.stopped == "time_limit" else "on request")
     return {"value": box.get("value"), "stdout": out.getvalue(), "error": box.get("err"), "calls": rec.calls[n0:],
             "notes": run.notes, "shown": rec.shown if rec.shown_n != shown0 else None}
 
@@ -2833,6 +2863,15 @@ def _variables(ns: dict, base: dict, rec: Recorder) -> tuple:
         rows.append(VarInfo(k, kind, shape, summ))
         values[k] = v
     return rows, values
+
+
+def _last_program_line(text: str) -> int:
+    """後置関門の行番号を安全に推定する / Safely estimate the source line for a post-run stop."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, MemoryError, RecursionError):
+        return 0
+    return max((getattr(node, "lineno", 0) for node in ast.walk(tree) if isinstance(node, ast.stmt)), default=0)
 
 
 def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | None = None,
@@ -3033,6 +3072,9 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
             body()
         except BaseException:                        # noqa: BLE001 -- body の外で届いた止めの例外は捨てる
             outcome.setdefault("kind", "stopped")
+        finally:
+            outcome["user_ended"] = time.perf_counter()
+            outcome["stop_requested_at_user_end"] = stop_event is not None and stop_event.is_set()
         for _attempt in range(4):                    # 段の切り替えの前後に届いた止めの例外では、やり直す
             try:
                 describe()
@@ -3089,6 +3131,9 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
         _restore_sys_views(ns)
     if run.refused is not None:                      # 上で確かめた後に、残した実行・残ったスレッドが増えていた
         return refuse((run.refused, run.refused_line))
+    if run.stopped is not None and outcome.get("reason") not in ("time_limit", "stop_requested"):
+        line = rec.calls[-1].line if rec.calls else _last_program_line(text)
+        outcome.update(kind="stopped", reason=run.stopped, line=line)
     abandoned, deadline = run.abandoned, outcome.get("deadline")
     result.ran = True
     kind = outcome.get("kind")

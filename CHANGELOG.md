@@ -11,6 +11,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 型付き op 検索で同名 variant の `ledger` / `facade` 出所を実際の入口へ限定し、不完全な help cache は使用中でないことを確かめてから退避・再構築します。
 - Studio の大きい整数の roundtrip 比較、batch summary の列名衝突、XML quantity の往復、開いた dialog の言語切替を修正しました。
 - Studio Program は不正な時間上限と変換時の非有限 knob を実行前に拒否し、変数一覧の更新で利用者が差し替えた属性を評価しません。
+- Studio Program は最後の段が終わった直後にも時間上限と停止要求を確認し、Value Inspector は辞書の任意の鍵を表示するために利用者の特殊メソッドを実行しません。
 
 ## 1.2.9 — 2026-12-07
 
