@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from contours_xld import (_closing_point_repeated, _contour, _rasterize,
+from contours_xld import (_closed_contours_to_mask, _closing_point_repeated, _contour,
                           _require_closed_contours, get_polygon_xld,
                           union2_closed_contours_xld, intersection_closed_contours_xld,
                           difference_closed_contours_xld, symm_difference_closed_contours_xld)
@@ -63,9 +63,7 @@ def intersection_region_contour_xld(region, contour):
     Intersect a region with explicitly closed contours; open fragments raise ``ValueError``.
     """
     shape = contour.get("shape", np.asarray(region).shape)
-    m = np.zeros(shape, bool)
-    for a in _require_closed_contours(contour, "intersection_region_contour_xld"):
-        m |= _rasterize(a, shape)
+    m = _closed_contours_to_mask(contour, shape, "intersection_region_contour_xld")
     return np.asarray(region, bool) & m
 
 
@@ -290,14 +288,35 @@ def gen_parallels_xld(contour, distance=5.0):
     """各輪郭に平行なオフセット輪郭を生成(gen_parallels_xld)。"""
     out = []
     for a in contour["cs"]:
-        d = np.gradient(a, axis=0)
+        closed = _closing_point_repeated(a)
+        points = a[:-1] if closed else a
+        if closed and len(points) == 1:
+            d = np.zeros_like(points)
+        elif closed:
+            d = np.empty_like(points)
+            d[1:-1] = points[2:] - points[:-2]
+            d[0] = points[1] - points[-1]
+            d[-1] = points[0] - points[-2]
+        else:
+            d = np.gradient(points, axis=0)
         # ★1.0 前の修正 2026-11-05 abs-floor: 以前は接線の長さに + 1e-12。座標 1e-6 の輪郭ではオフセットが相対 1e-6 ずれた。
         #   床なしで割り、接線が 0 の点(重なった点)は以前どおりオフセット 0。
         norm = np.hypot(d[:, 0], d[:, 1])[:, None]
         nvec = np.divide(np.column_stack([-d[:, 1], d[:, 0]]), norm,
-                         out=np.zeros_like(a, dtype=float), where=norm > 0.0)
-        out.append(a + distance * nvec)
-        out.append(a - distance * nvec)
+                         out=np.zeros_like(points, dtype=float), where=norm > 0.0)
+        if closed:
+            plus = np.empty_like(a)
+            minus = np.empty_like(a)
+            np.multiply(nvec, distance, out=plus[:-1])
+            np.multiply(nvec, -distance, out=minus[:-1])
+            plus[:-1] += points
+            minus[:-1] += points
+            plus[-1] = plus[0]
+            minus[-1] = minus[0]
+        else:
+            plus = points + distance * nvec
+            minus = points - distance * nvec
+        out.extend([plus, minus])
     return _contour(contour.get("shape", (256, 256)), out)
 
 

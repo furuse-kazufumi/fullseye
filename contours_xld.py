@@ -6,6 +6,8 @@ contour = dict {shape:(H,W), cs:[Nx2 (row,col) float 配列, ...]}。
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 
 
@@ -250,12 +252,90 @@ def _require_closed_contours(contour, op):
     return arrays
 
 
+@lru_cache(maxsize=4)
+def _raster_points(height, width):
+    """小さい同形画像で共有する画素中心。/ Shared pixel centres for small shapes."""
+    rr, cc = np.mgrid[0:height, 0:width]
+    return np.column_stack([rr.ravel(), cc.ravel()])
+
+
 def _rasterize(arr, shape):
     from matplotlib.path import Path
-    H, W = shape
-    rr, cc = np.mgrid[0:H, 0:W]
-    pts = np.column_stack([rr.ravel(), cc.ravel()])
+    H, W = int(shape[0]), int(shape[1])
+    if H * W <= 262_144:
+        pts = _raster_points(H, W)
+    else:
+        rr, cc = np.mgrid[0:H, 0:W]
+        pts = np.column_stack([rr.ravel(), cc.ravel()])
     return Path(arr).contains_points(pts).reshape(H, W)
+
+
+def _signed_area(arr):
+    """輪郭の符号付き面積を返す。/ Return the signed contour area."""
+    a = np.asarray(arr, dtype=np.float64).reshape(-1, 2)
+    if len(a) < 3:
+        return 0.0
+    y, x = a[:, 0], a[:, 1]
+    return 0.5 * float(np.dot(x, np.roll(y, -1))
+                       - np.dot(np.roll(x, -1), y))
+
+
+def _closed_contours_to_mask(contour, shape, op):
+    """明示閉輪郭の集合を、向き付きの入れ子を保って mask にする。
+
+    Rasterize explicitly closed contour fragments while preserving oriented
+    nesting.  A top-level loop is filled regardless of direction, so disjoint
+    clockwise inputs accepted by 1.2.9 remain valid.  Inside that component,
+    an opposite-oriented loop is a hole and the outer orientation is an island.
+    """
+    arrays = _require_closed_contours(contour, op)
+    if not arrays:
+        return np.zeros(shape, dtype=bool)
+    if len(arrays) == 1:
+        return _rasterize(arrays[0], shape)
+
+    areas = [_signed_area(a) for a in arrays]
+    if all(np.signbit(area) == np.signbit(areas[0]) for area in areas[1:]):
+        result = np.zeros(shape, dtype=bool)
+        for a in arrays:
+            result |= _rasterize(a, shape)
+        return result
+
+    entries = []
+    for a, area in zip(arrays, areas):
+        mask = _rasterize(a, shape)
+        rr, cc = np.nonzero(mask)
+        if not len(rr):
+            continue
+        entries.append({
+            "area": area,
+            "mask": mask,
+            "bounds": (int(rr.min()), int(rr.max()), int(cc.min()), int(cc.max())),
+        })
+    entries.sort(key=lambda item: abs(item["area"]), reverse=True)
+
+    result = np.zeros(shape, dtype=bool)
+    roots = []
+    for entry in entries:
+        r0, r1, c0, c1 = entry["bounds"]
+        parent = None
+        for root in roots:
+            q0, q1, d0, d1 = root["bounds"]
+            if q0 > r0 or q1 < r1 or d0 > c0 or d1 < c1:
+                continue
+            child_part = entry["mask"][r0:r1 + 1, c0:c1 + 1]
+            root_part = root["mask"][r0:r1 + 1, c0:c1 + 1]
+            if np.all(~child_part | root_part):
+                parent = root
+                break
+        if parent is None:
+            result |= entry["mask"]
+            roots.append(entry)
+        elif np.signbit(entry["area"]) == np.signbit(parent["area"]):
+            result |= entry["mask"]
+        else:
+            result &= ~entry["mask"]
+    return result
 
 
 def _trace_mask_boundaries(mask):
@@ -329,12 +409,8 @@ def _mask_to_contour(mask, shape):
 
 def _binop_closed(c1, c2, op, op_name):
     shape = c1.get("shape", (256, 256))
-    m1 = np.zeros(shape, bool)
-    for a in _require_closed_contours(c1, op_name):
-        m1 |= _rasterize(a, shape)
-    m2 = np.zeros(shape, bool)
-    for a in _require_closed_contours(c2, op_name):
-        m2 |= _rasterize(a, shape)
+    m1 = _closed_contours_to_mask(c1, shape, op_name)
+    m2 = _closed_contours_to_mask(c2, shape, op_name)
     res = op(m1, m2)
     return _mask_to_contour(res, shape)
 
