@@ -89,19 +89,23 @@ __all__ = [
 # 入口の検証 / input validation (fail-closed, English messages)
 # ---------------------------------------------------------------------------
 
-_MAX_DESCRIPTOR_PAIRS = 64 * 1024 * 1024 // np.dtype(np.float64).itemsize
+_MAX_DISTANCE_CHUNK_BYTES = 64 * 1024 * 1024
+_MAX_DESCRIPTOR_COUNT = _MAX_DISTANCE_CHUNK_BYTES // np.dtype(np.float64).itemsize
 _MAX_RANSAC_ITERS = 10_000
 
 
-def _check_descriptor_pairs(n1, n2, op):
-    """距離行列の確保量を検査する / Bound the dense descriptor distance matrix."""
-    pairs = int(n1) * int(n2)
-    if pairs > _MAX_DESCRIPTOR_PAIRS:
+def _check_descriptor_counts(n1, n2, op):
+    """線形の作業配列も有限に保つ / Bound even the linear bookkeeping arrays."""
+    if int(n1) > _MAX_DESCRIPTOR_COUNT or int(n2) > _MAX_DESCRIPTOR_COUNT:
         raise ValueError(
-            "%s: %d descriptor pairs exceed the safe limit %d "
-            "(64 MiB float64 distance matrix)"
-            % (op, pairs, _MAX_DESCRIPTOR_PAIRS)
+            "%s: descriptor counts (%d, %d) exceed the safe per-set limit %d"
+            % (op, n1, n2, _MAX_DESCRIPTOR_COUNT)
         )
+
+
+def _distance_chunk_rows(n_columns):
+    """64 MiB 以下の距離帯の行数 / Rows in a distance strip of at most 64 MiB."""
+    return max(1, _MAX_DISTANCE_CHUNK_BYTES // (np.dtype(np.float64).itemsize * int(n_columns)))
 
 
 def _image(img, name, op, min_side=16):
@@ -679,14 +683,82 @@ def _distances(A, B, kind):
     """記述子の距離行列(L2 の 2 乗、または Hamming)。"""
     if kind == "binary":
         out = np.empty((A.shape[0], B.shape[0]), np.float64)
-        for i0 in range(0, A.shape[0], 256):
-            x = np.bitwise_xor(A[i0:i0 + 256, None, :], B[None, :, :])
-            out[i0:i0 + 256] = _POPCOUNT[x].sum(-1)
+        xor_itemsize = np.result_type(A.dtype, B.dtype).itemsize
+        xor_row_bytes = max(1, B.shape[0] * max(1, A.shape[1]) * xor_itemsize)
+        xor_rows = max(1, min(256, _MAX_DISTANCE_CHUNK_BYTES // xor_row_bytes))
+        for i0 in range(0, A.shape[0], xor_rows):
+            i1 = min(i0 + xor_rows, A.shape[0])
+            if xor_row_bytes <= _MAX_DISTANCE_CHUNK_BYTES:
+                x = np.bitwise_xor(A[i0:i1, None, :], B[None, :, :])
+                out[i0:i1] = _POPCOUNT[x].sum(-1)
+                continue
+            target = out[i0:i1]
+            target.fill(0.0)
+            pairs = max(1, (i1 - i0) * B.shape[0] * xor_itemsize)
+            descriptor_chunk = max(1, _MAX_DISTANCE_CHUNK_BYTES // pairs)
+            for k0 in range(0, A.shape[1], descriptor_chunk):
+                k1 = min(k0 + descriptor_chunk, A.shape[1])
+                x = np.bitwise_xor(A[i0:i1, None, k0:k1], B[None, :, k0:k1])
+                target += _POPCOUNT[x].sum(-1)
         return out
-    A = A.astype(np.float64)
-    B = B.astype(np.float64)
+    A = A.astype(np.float64, copy=False)
+    B = B.astype(np.float64, copy=False)
     d = (A ** 2).sum(1)[:, None] + (B ** 2).sum(1)[None, :] - 2.0 * A @ B.T
-    return np.maximum(d, 0.0)
+    return np.maximum(d, 0.0, out=d)
+
+
+def _nearest_two_chunked(A, B, kind, mutual):
+    """行帯ごとの最近傍 2 個と列側の最近傍 / Two row neighbours and column neighbours."""
+    n_rows, n_columns = A.shape[0], B.shape[0]
+    best = np.empty(n_rows, dtype=np.intp)
+    best_distance = np.empty(n_rows, dtype=np.float64)
+    second_distance = np.empty(n_rows, dtype=np.float64)
+    back = np.empty(n_columns, dtype=np.intp) if mutual else None
+    back_distance = np.empty(n_columns, dtype=np.float64) if mutual else None
+    columns = np.arange(n_columns)
+    chunk_rows = _distance_chunk_rows(n_columns)
+
+    for i0 in range(0, n_rows, chunk_rows):
+        i1 = min(i0 + chunk_rows, n_rows)
+        block = A[i0:i1]
+        if i1 - i0 < chunk_rows < n_rows:
+            padded = np.zeros((chunk_rows, A.shape[1]), dtype=A.dtype)
+            padded[:i1 - i0] = block
+            block = padded
+        d = _distances(block, B, kind)[:i1 - i0]
+        if n_columns >= 2:
+            nn = np.argpartition(d, 1, axis=1)[:, :2]
+            rows = np.arange(i1 - i0)
+            d0, d1 = d[rows, nn[:, 0]], d[rows, nn[:, 1]]
+            swap = d1 < d0
+            local_best = np.where(swap, nn[:, 1], nn[:, 0])
+            local_best_distance = np.minimum(d0, d1)
+            second_distance[i0:i1] = np.maximum(d0, d1)
+        else:
+            local_best = np.zeros(i1 - i0, dtype=np.intp)
+            local_best_distance = d[:, 0]
+            second_distance[i0:i1] = np.inf
+        # 等距離なら従来どおり最小の列添字を選ぶ / Preserve the smallest-index tie choice.
+        tie = local_best_distance == d.min(axis=1)
+        local_best = np.where(tie, np.argmin(d, axis=1), local_best)
+        best[i0:i1] = local_best
+        best_distance[i0:i1] = local_best_distance
+
+        if mutual:
+            local_back = np.argmin(d, axis=0)
+            local_distance = d[local_back, columns]
+            if i0 == 0:
+                back[:] = local_back
+                back_distance[:] = local_distance
+            else:
+                # 等距離は先の行を残し、NaN は従来の全行列 argmin と同じく最初の NaN を残す。
+                # Keep the first row on ties and the first NaN, matching full-matrix argmin.
+                replace = ((local_distance < back_distance) |
+                           (np.isnan(local_distance) & ~np.isnan(back_distance)))
+                back[replace] = i0 + local_back[replace]
+                back_distance[replace] = local_distance[replace]
+
+    return best, best_distance, second_distance, back
 
 
 def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=None):
@@ -697,8 +769,8 @@ def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=No
     ときだけ残し、``mutual=True`` なら相手の側から見ても最近傍であることを求める。
 
     実数の記述子での規則は :func:`features.match_descriptors` と同じ(同じ入力で同じ組が返ることを
-    ``tests/test_featmatch.py`` が固定している)。違いは距離行列を一括で作ること(GPU の影の経路に
-    乗る形)と、2 値の記述子を受けること。
+    ``tests/test_featmatch.py`` が固定している)。距離は最大 64 MiB の行帯ごとに計算し、全組合せの
+    行列は保持しない。2 値の記述子も受ける。
 
     Args:
         features1, features2: :func:`features_sift` / :func:`features_orb` の表。記述子の種類が同じであること。
@@ -736,27 +808,16 @@ def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=No
              "image_shape1": tuple(f1["image_shape"]), "image_shape2": tuple(f2["image_shape"])}
     if A.shape[0] == 0 or B.shape[0] == 0:
         return empty
-    _check_descriptor_pairs(A.shape[0], B.shape[0], op)
-    d = _distances(A, B, kind)
-    if B.shape[0] >= 2:
-        nn = np.argpartition(d, 1, axis=1)[:, :2]
-        d0, d1_ = d[np.arange(len(d)), nn[:, 0]], d[np.arange(len(d)), nn[:, 1]]
-        swap = d1_ < d0
-        best = np.where(swap, nn[:, 1], nn[:, 0])
-        dbest, dsecond = np.minimum(d0, d1_), np.maximum(d0, d1_)
-    else:
-        best = np.zeros(A.shape[0], int)
-        dbest, dsecond = d[:, 0], np.full(A.shape[0], np.inf)
-    # 同じ距離の候補が並ぶときは match_descriptors と同じく argsort の先頭(番号の小さい方)を取る
-    tie = dbest == d.min(axis=1)
-    first = np.argmin(d, axis=1)
-    best = np.where(tie, first, best)
+    _check_descriptor_counts(A.shape[0], B.shape[0], op)
+    if kind != "binary":
+        A = A.astype(np.float64, copy=False)
+        B = B.astype(np.float64, copy=False)
+    best, dbest, dsecond, back = _nearest_two_chunked(A, B, kind, mutual)
     if metric == "l2":
         passes = np.where(np.isfinite(dsecond), dbest < r * r * dsecond, True)
     else:
         passes = np.where(np.isfinite(dsecond), dbest < r * dsecond, True)
     if mutual:
-        back = np.argmin(d, axis=0)
         passes &= back[best] == np.arange(A.shape[0])
     if max_distance is not None:
         md = _pos(max_distance, "max_distance", op, allow_zero=True)

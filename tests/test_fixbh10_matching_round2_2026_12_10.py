@@ -34,6 +34,55 @@ def _feature_table(descriptors, kind):
     }
 
 
+def _dense_feature_matches(a, b, ratio, mutual):
+    """1.2.9 の全距離行列による答え / Dense 1.2.9 matching answer."""
+    d = (a ** 2).sum(1)[:, None] + (b ** 2).sum(1)[None, :] - 2.0 * a @ b.T
+    d = np.maximum(d, 0.0)
+    nn = np.argsort(d, axis=1)[:, :2]
+    best = nn[:, 0]
+    back = np.argmin(d, axis=0)
+    matches = []
+    for i in range(a.shape[0]):
+        second = d[i, nn[i, 1]] if b.shape[0] > 1 else np.inf
+        passes = d[i, best[i]] < float(ratio) ** 2 * second if np.isfinite(second) else True
+        if passes and (not mutual or back[best[i]] == i):
+            matches.append((i, best[i]))
+    return np.asarray(matches, dtype=int).reshape(-1, 2)
+
+
+def _dense_featmatch_answer(a, b, kind, ratio, mutual):
+    """FIXBH10 前の全距離行列による答え / Dense pre-FIXBH10 matching answer."""
+    d = featmatch._distances(a, b, kind)
+    if b.shape[0] >= 2:
+        nn = np.argpartition(d, 1, axis=1)[:, :2]
+        rows = np.arange(a.shape[0])
+        d0, d1 = d[rows, nn[:, 0]], d[rows, nn[:, 1]]
+        swap = d1 < d0
+        best = np.where(swap, nn[:, 1], nn[:, 0])
+        best_distance, second_distance = np.minimum(d0, d1), np.maximum(d0, d1)
+    else:
+        best = np.zeros(a.shape[0], dtype=int)
+        best_distance = d[:, 0]
+        second_distance = np.full(a.shape[0], np.inf)
+    tie = best_distance == d.min(axis=1)
+    best = np.where(tie, np.argmin(d, axis=1), best)
+    factor = float(ratio) if kind == "binary" else float(ratio) ** 2
+    passes = np.where(np.isfinite(second_distance),
+                      best_distance < factor * second_distance, True)
+    if mutual:
+        passes &= np.argmin(d, axis=0)[best] == np.arange(a.shape[0])
+    i = np.flatnonzero(passes)
+    distance = best_distance[i] if kind == "binary" else np.sqrt(best_distance[i])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio_value = np.where(
+            np.isfinite(second_distance[i]) & (second_distance[i] > 0),
+            (best_distance[i] / second_distance[i] if kind == "binary"
+             else np.sqrt(best_distance[i] / second_distance[i])),
+            0.0,
+        )
+    return np.column_stack([i, best[i]]).astype(int), distance, ratio_value
+
+
 def test_sift_rejects_scale_count_before_building_the_pyramid(monkeypatch):
     image = _image((32, 48))
     calls = []
@@ -57,23 +106,80 @@ def test_sift_keeps_a_supported_129_scale_count():
     assert result["descriptors"].shape[1] == 128
 
 
-def test_feature_matchers_reject_dense_distance_matrix_before_calculation(monkeypatch):
-    n = 3_000
-    binary = _feature_table(np.zeros((n, 1), dtype=np.uint8), "binary")
-    calls = []
+@pytest.mark.parametrize("module", [featmatch, features])
+def test_feature_matchers_plan_supported_large_counts_without_a_dense_matrix(module):
+    module._check_descriptor_counts(100_000, 100_000, "test")
+    rows = module._distance_chunk_rows(5_000)
+    assert 0 < rows < 5_000
+    assert rows * 5_000 * np.dtype(np.float64).itemsize <= module._MAX_DISTANCE_CHUNK_BYTES
+    with pytest.raises(ValueError, match="descriptor counts .* exceed the safe per-set limit"):
+        module._check_descriptor_counts(module._MAX_DESCRIPTOR_COUNT + 1, 1, "test")
 
-    def forbidden(*args, **kwargs):
-        calls.append((args, kwargs))
-        raise AssertionError("distance calculation must not start")
 
-    monkeypatch.setattr(featmatch, "_distances", forbidden)
-    with pytest.raises(ValueError, match="9000000 descriptor pairs exceed the safe limit"):
-        featmatch.features_match(binary, binary)
-    assert calls == []
+@pytest.mark.parametrize("shape", [(1, 1), (7, 1), (1, 9), (7, 11), (11, 7)])
+@pytest.mark.parametrize("ratio, mutual", [(0.8, True), (0.95, False), (1.0, True)])
+def test_chunked_float_matcher_equals_dense_129_for_row_and_column_counts(
+    monkeypatch, shape, ratio, mutual
+):
+    rng = np.random.default_rng(7301 + 17 * shape[0] + shape[1])
+    a = rng.normal(size=(shape[0], 5))
+    b = rng.normal(size=(shape[1], 5))
+    expected = _dense_feature_matches(a, b, ratio, mutual)
+    chunk_bytes = max(8 * shape[1], 3 * 8 * shape[1])
+    seen = []
+    original = features._squared_distances
 
-    floats = np.zeros((n, 1), dtype=np.float64)
-    with pytest.raises(ValueError, match="9000000 descriptor pairs exceed the safe limit"):
-        features.match_descriptors(floats, floats)
+    def recorded(x, y):
+        result = original(x, y)
+        seen.append(result.nbytes)
+        return result
+
+    monkeypatch.setattr(features, "_MAX_DISTANCE_CHUNK_BYTES", chunk_bytes)
+    monkeypatch.setattr(features, "_squared_distances", recorded)
+    actual = features.match_descriptors(a, b, ratio=ratio, mutual=mutual)
+    np.testing.assert_array_equal(actual, expected)
+    assert max(seen) <= chunk_bytes
+    if shape[0] > 3:
+        assert len(seen) > 1
+
+
+@pytest.mark.parametrize("shape", [(1, 1), (7, 1), (1, 9), (7, 11), (11, 7)])
+@pytest.mark.parametrize("kind, two_value", [("float", False), ("float", True), ("binary", True)])
+@pytest.mark.parametrize("ratio, mutual", [(0.8, True), (1.0, False), (1.0, True)])
+def test_chunked_featmatch_equals_dense_answer_with_random_tables_and_ties(
+    monkeypatch, shape, kind, two_value, ratio, mutual
+):
+    rng = np.random.default_rng(9107 + 13 * shape[0] + shape[1])
+    dtype = np.float64 if kind == "float" else np.uint8
+    if two_value:
+        a = rng.integers(0, 2, size=(shape[0], 6)).astype(dtype)
+        b = rng.integers(0, 2, size=(shape[1], 6)).astype(dtype)
+    else:
+        a = rng.normal(size=(shape[0], 6)).astype(dtype)
+        b = rng.normal(size=(shape[1], 6)).astype(dtype)
+    expected_idx, expected_distance, expected_ratio = _dense_featmatch_answer(
+        a, b, kind, ratio, mutual
+    )
+    chunk_bytes = 3 * b.shape[0] * np.dtype(np.float64).itemsize
+    seen = []
+    original = featmatch._distances
+
+    def recorded(x, y, descriptor_kind):
+        result = original(x, y, descriptor_kind)
+        seen.append(result.nbytes)
+        return result
+
+    monkeypatch.setattr(featmatch, "_MAX_DISTANCE_CHUNK_BYTES", chunk_bytes)
+    monkeypatch.setattr(featmatch, "_distances", recorded)
+    got = featmatch.features_match(
+        _feature_table(a, kind), _feature_table(b, kind), ratio=ratio, mutual=mutual
+    )
+    np.testing.assert_array_equal(got["idx"], expected_idx)
+    np.testing.assert_array_equal(got["distance"], expected_distance)
+    np.testing.assert_array_equal(got["ratio_value"], expected_ratio)
+    assert max(seen) <= chunk_bytes
+    if shape[0] > 3:
+        assert len(seen) > 1
 
 
 def test_feature_matchers_keep_129_nearest_neighbour_results():
