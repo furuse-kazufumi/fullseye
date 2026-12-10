@@ -576,7 +576,8 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
     Args:
         image: 2-D の濃淡画像([0, 1] の尺度。``fast_threshold`` がこの尺度)。
         n_features: 全段の合計の上限(段ごとの割り当ては面積に比例する等比数列)。
-        n_levels: 段の数。
+        n_levels: 段の数。既定 8、上限は画像辺・``scale_factor``・33 px の patch support
+            から確保前に決める(The allocation limit follows image and patch geometry)。
         scale_factor: 段の縮小率(> 1)。
         fast_threshold: FAST の明暗差のしきい値(既定 0.08 ≈ 20/255)。
         harris_k: Harris の k。
@@ -586,7 +587,8 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
         (256 bit を詰めたもの)、``descriptor_kind="binary"``。他の鍵は :func:`features_sift` と同じ。
 
     Raises:
-        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外(``scale_factor <= 1`` など)。
+        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外
+            (``scale_factor <= 1``、安全な ``n_levels`` 上限超過など)。
     """
     op = "features_orb"
     img = _image(image, "image", op)
@@ -595,6 +597,23 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
     sf = _pos(scale_factor, "scale_factor", op)
     if sf <= 1.0:
         raise ValueError("%s: scale_factor must be > 1, got %r" % (op, scale_factor))
+    # 有効な patch 段数と、整数画像サイズが取り得る段数の小さい方を確保前の
+    # 上限にする。既定 8 段は小画像でも後段を空として扱う従来契約なので通す。
+    # Bound auxiliary level arrays before allocation while retaining the default 8 levels.
+    min_side = min(img.shape)
+    min_level_side = 2 * _ORB_HALF + 3
+    useful_levels = max(
+        1,
+        int(math.floor(math.log(min_side / min_level_side) / math.log(sf))) + 1,
+    )
+    distinct_sizes = max(1, min_side - min_level_side + 1)
+    max_levels = max(8, min(useful_levels, distinct_sizes))
+    if nlev > max_levels:
+        raise ValueError(
+            "%s: n_levels=%d exceeds the safe limit %d for image shape %r, "
+            "scale_factor=%g, and ORB patch support %d"
+            % (op, nlev, max_levels, img.shape, sf, min_level_side)
+        )
     fth = _pos(fast_threshold, "fast_threshold", op)
     hk = _pos(harris_k, "harris_k", op)
     # 段ごとの割り当て(面積に比例: n_l ∝ sf^-2l)

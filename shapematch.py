@@ -574,7 +574,9 @@ def _nms_from_map(score_map, min_score, max_matches, min_distance, _stats=None):
             idx = np.unravel_index(np.argmax(sm), sm.shape)
             reads += sm.size
         s = float(sm[idx])
-        if s < min_score:
+        # -1 は未走査/NMS 済みの番兵で実スコアではない。負の min_score でも
+        # sentinel を成功として返さない。Real scores follow the documented [0, 1] range.
+        if s < max(float(min_score), 0.0):
             break
         out.append((s, int(idx[0]), int(idx[1])))
         r0 = max(0, idx[0] - min_distance); r1 = min(H, idx[0] + min_distance + 1)

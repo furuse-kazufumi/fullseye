@@ -60,13 +60,20 @@ def _as_contour(points, name="points"):
 
 
 def _closing_point_repeated(p):
-    """末尾の点が先頭の点の繰り返しか(輪郭の広がりに対する相対の判定、abs-floor2)。
+    """末尾の点が先頭の点の繰り返しか(隣接辺に対する相対の判定、abs-floor2)。
 
     以前の ``np.allclose(p[0], p[-1])`` は絶対の許容 1e-8 を含み、広がり 1e-8 以下の
     輪郭(m 単位の微小形状)では**どの 2 点も「同じ」**になった。
     """
-    ext = float(np.max(np.ptp(p, axis=0)))
-    return bool(np.all(np.abs(p[0] - p[-1]) <= 1e-9 * ext))
+    gap = max(abs(float(p[0, 0]) - float(p[-1, 0])),
+              abs(float(p[0, 1]) - float(p[-1, 1])))
+    if gap == 0.0:
+        return True
+    edge_scale = max(abs(float(p[1, 0]) - float(p[0, 0])),
+                     abs(float(p[1, 1]) - float(p[0, 1])),
+                     abs(float(p[-1, 0]) - float(p[-2, 0])),
+                     abs(float(p[-1, 1]) - float(p[-2, 1])))
+    return gap <= 1e-9 * edge_scale
 
 
 def from_xld(contour, i=0):
@@ -346,10 +353,16 @@ def fourier_smooth(points, keep):
 
     輪郭を複素信号 z(t)=x(t)+i·y(t) と見て FFT し、低周波 ``keep`` 本(と対称成分)
     だけ残して逆変換する。keep が小さいほど滑らか(高周波=細部/ノイズを落とす)。
-    keep が全周波数以上なら恒等。返り値は入力と同点数の (N,2)。
+    keep が全周波数以上なら恒等。返り値は入力と同点数の (N,2)。明示的な重複閉点は
+    独立標本から外して平滑化し、出力にも同じ閉点表現を戻す。
+
+    An explicitly repeated closing point is excluded from the FFT samples and restored
+    exactly, so smoothing preserves both point count and closure representation.
     """
     p = _as_contour(points)
-    z = p[:, 0] + 1j * p[:, 1]
+    closed = _closing_point_repeated(p)
+    unique = p[:-1] if closed else p
+    z = unique[:, 0] + 1j * unique[:, 1]
     N = z.shape[0]
     Z = np.fft.fft(z)
     k = int(keep)
@@ -357,13 +370,14 @@ def fourier_smooth(points, keep):
         raise ValueError("keep must be at least 1")
     if k >= (N + 1) // 2:
         return p.copy()
-    mask = np.zeros(N, dtype=bool)
-    mask[0] = True                      # DC(重心)
-    mask[1:k + 1] = True                # 低周波(正)
-    mask[N - k:] = True                 # 低周波(負, 対称)
-    Zf = np.where(mask, Z, 0.0)
-    zf = np.fft.ifft(Zf)
-    return np.column_stack([zf.real, zf.imag])
+    # FFT は新しい配列を返すため、中間帯域をその場でゼロにして追加配列を避ける。
+    # FFT returns a new array, so zero the middle band in place.
+    Z[k + 1:N - k] = 0.0
+    zf = np.fft.ifft(Z)
+    smoothed = np.column_stack([zf.real, zf.imag])
+    if closed:
+        smoothed = np.vstack([smoothed, smoothed[0]])
+    return smoothed
 
 
 # --------------------------------------------------------------------------- #
