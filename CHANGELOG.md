@@ -7,7 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
-- 色移しは空の参照画像を断り、グレー専用 API は RGB/RGBA 入力を断ります。共焦点の外部較正表は狭義単調なものだけを受け付け、Poisson 合成は source と destination のチャネル数を一致させます。
+- 色移しは空の参照画像を断り、グレー専用 API は RGB/RGBA 入力を断ります。共焦点の外部較正表は狭義単調なものだけを受け付けます。Poisson 合成は RGB source を RGBA destination へ合成して destination の alpha を保ち、RGBA source から RGB destination への合成とその他のチャネル数の不一致を断ります。
+- macro は既存の演算子と同名では登録できず、壊れた DNA store が既存演算子を置き換えることもありません。FScript は空画像の灰度統計を分岐へ流す前に明示的に断ります。
 - robust 進化は選抜した seed の champion と pareto を対で保存します。視覚ループの記録遅延を実際のバッファ段数と一致させ、`gens=0` でも初期集団全体から champion を選びます。
 - 色・分光・四元数の計算で、RGB のチャネル順、降順の色収差較正、有限な大振幅、参照補正後の平らなスペクトル、RGB 画像の軸を正しく扱うようにしました。
 - 進化では、既定 metric が対応しない target の次元を断り、連続 parameter の cache を実行値そのもので区別します。負の世代数と 0 以下のデータ個数・画像サイズは成果物を作る前に断ります。

@@ -137,19 +137,48 @@ DOCS = {
 }
 
 
-def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
-    """Construct one ``Op`` per DNA entry. Malformed entries are skipped
-    individually (a single bad row never suppresses the rest). Sorts are plain
-    strings (``"image"``/``"region"``/...), so entry values are used directly."""
+def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm, *, reserved_names=None):
+    """Construct one ``Op`` per DNA entry. / DNA の各行から ``Op`` を構築する。
+
+    Malformed entries are skipped individually, but a name that is already owned
+    by a non-macro operator raises explicitly: silently skipping it would hide a
+    corrupt store, while accepting it would replace the registered operator.
+    壊れた行は個別に飛ばすが、既存の非 macro op と同名なら明示的に拒否する。
+    """
+    if reserved_names is None:
+        # The fallback supports direct callers after ``ops`` has finished importing.
+        # During registry assembly ops.py passes core + earlier backend names because
+        # they have not yet been copied into ``ops.REGISTRY``.
+        import ops
+        reserved_names = {
+            op.name for op in ops.REGISTRY if getattr(op, "category", None) != "macro"
+        }
+    else:
+        reserved_names = set(reserved_names)
+
     out = []
+    seen_names = set()
     for e in _load_entries():
         try:
             name = e["name"]
             in_sort = e.get("in_sort", IMAGE)
             out_sort = e.get("out_sort", IMAGE)
             stages_spec = [(s["op"], float(s["a"]), float(s["b"])) for s in e["stages"]]
-            if not name or not stages_spec:
+            if not isinstance(name, str) or not name or not stages_spec:
                 continue
+        except (KeyError, TypeError, ValueError):
+            continue
+        # Registry-address collisions are store corruption, not a malformed row
+        # that can be skipped. Keep these checks outside the fail-soft parser so
+        # callers and ops.FAILED_BACKENDS see the named failure. / 衝突は黙殺しない。
+        if name in reserved_names:
+            raise ValueError(
+                "macro name %r conflicts with existing operator %r" % (name, name)
+            )
+        if name in seen_names:
+            raise ValueError("duplicate macro name %r in the DNA store" % name)
+        seen_names.add(name)
+        try:
             out.append(Op(name, e.get("category", "macro"), "", in_sort, out_sort,
                           _make_runner(stages_spec, out_sort)))
         except (KeyError, TypeError, ValueError):

@@ -106,10 +106,25 @@ def _pin_dead_b(stages_spec, captured: str) -> tuple:
     return out, pinned
 
 
+def _reject_operator_name_collision(name: str) -> None:
+    """Reject a macro name already owned by a non-macro op. / 既存 op 名を拒否する。"""
+    import ops
+
+    existing = ops._BY_NAME.get(name)
+    if existing is not None and existing.category != "macro":
+        raise SystemExit(
+            "[abort] macro name %r conflicts with existing operator %r; "
+            "--force can replace an existing macro entry only" % (name, existing.name)
+        )
+
+
 def build_entry(champion_path: str, name: str, meta: dict) -> dict:
     import ops
     import problems
 
+    # Check before reading/scoring the champion: a rejected name must never reach
+    # either generated DNA store. / 衝突名は台帳へ届く前に止める。
+    _reject_operator_name_collision(name)
     ch = json.loads(open(champion_path, encoding="utf-8").read())
     stages_spec = ch.get("pipeline_stages")
     if not stages_spec:

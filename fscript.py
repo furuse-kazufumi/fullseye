@@ -1044,7 +1044,9 @@ def _range_for_dtype(dt) -> tuple[float, float]:
 
 
 def _validate_raw_image_array(a, name="image"):
-    """Reject non-real or non-finite raw pixels. / 生画像の実数・有限性を検証する。"""
+    """Reject empty, non-real, or non-finite pixels. / 空・非実数・非有限画素を拒否する。"""
+    if a.size == 0:
+        raise FScriptError("%s is empty; image statistics are undefined" % name)
     if a.dtype.kind == "c":
         raise FScriptError(
             "%s must be a real numeric image; complex pixels need an explicit conversion"
@@ -1323,16 +1325,22 @@ def _relative(img: FImage, value) -> float:
 
 def _b_mean_gray(env, img):
     img = _as_fimage(img)
+    if img.pixels.size == 0:
+        raise FScriptError("mean_gray: image is empty; the mean is undefined")
     return _relative(img, img.pixels.mean())
 
 
 def _b_max_gray(env, img):
     img = _as_fimage(img)
+    if img.pixels.size == 0:
+        raise FScriptError("max_gray: image is empty; the maximum is undefined")
     return _relative(img, img.pixels.max())
 
 
 def _b_min_gray(env, img):
     img = _as_fimage(img)
+    if img.pixels.size == 0:
+        raise FScriptError("min_gray: image is empty; the minimum is undefined")
     return _relative(img, img.pixels.min())
 
 

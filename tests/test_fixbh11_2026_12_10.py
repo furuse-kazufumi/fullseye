@@ -103,7 +103,7 @@ def test_96_every_probe_consumer_rejects_nonmonotonic_external_calibration():
             call()
 
 
-def test_97_poisson_blend_requires_matching_channels_and_defines_rgba_as_four_planes():
+def test_97_poisson_blend_preserves_destination_alpha_for_rgb_into_rgba():
     rng = np.random.default_rng(97)
     src_rgb = rng.random((5, 5, 3))
     dst_rgb = rng.random((9, 9, 3))
@@ -118,9 +118,19 @@ def test_97_poisson_blend_requires_matching_channels_and_defines_rgba_as_four_pl
     assert rgba.shape == dst_rgba.shape and np.isfinite(rgba).all()
     assert info["solved_pixels"] == 9
 
-    for source, destination in ((src_rgb, dst_rgba), (src_rgba, dst_rgb)):
-        with pytest.raises(ValueError, match="same channel count.*RGB/RGBA"):
-            colortransport.poisson_blend(source, destination, mask, offset=(2, 2))
+    rgb_into_rgba, info = colortransport.poisson_blend(
+        src_rgb, dst_rgba, mask, offset=(2, 2)
+    )
+    assert rgb_into_rgba.shape == dst_rgba.shape and info["solved_pixels"] == 9
+    np.testing.assert_array_equal(rgb_into_rgba[..., 3], dst_rgba[..., 3])
+
+    with pytest.raises(ValueError, match="RGBA source.*RGB destination"):
+        colortransport.poisson_blend(src_rgba, dst_rgb, mask, offset=(2, 2))
+
+    with pytest.raises(ValueError, match="same channel count.*RGB source may target RGBA"):
+        colortransport.poisson_blend(
+            src_rgb[..., :1], dst_rgb, mask, offset=(2, 2)
+        )
 
 
 class _ProbeProblem(problems.Problem):
