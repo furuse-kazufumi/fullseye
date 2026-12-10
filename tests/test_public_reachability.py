@@ -85,7 +85,7 @@ _INTERNAL = {
     "backends_color": 3, "backends_cv2b": 1, "backends_dl": 3, "backends_extra": 1,
     "backends_halcon_ext": 1, "backends_kornia": 1, "backends_macro": 1,
     "backends_pil": 1, "backends_r3": 1, "backends_scipy": 1, "backends_ski2": 1,
-    "backends_typed": 1, "baseline": 4, "bench": 1, "catalog": 2, "codegen": 2,
+    "backends_typed": 1, "baseline": 5, "bench": 1, "catalog": 2, "codegen": 2,
     "difftest": 1, "dispositions": 3, "evolve": 2,
     "examples2d": 11, "examples3d": 11, "fast": 31,
     "fscript": 29, "fsruntime": 8,
@@ -566,7 +566,9 @@ def test_pending_exposure_shrinks_when_fixed():
 # Measured on 2026-12-08 after merging 1.2.7 into 1.2.8: 1621 (base 1609, +2 from 1.2.8, +10 from 1.2.7).
 # 2026-12-08 1.2.7 を 1.2.8 に取り込んだ後の実測: 1621(基点 1609、1.2.8 側 +2、1.2.7 側 +10)。
 # 2026-12-09 1.2.9 を 1.2.10 に取り込んだ後の _hidden_total() 実測は 1630。
-_HIDDEN_FUNCTIONS_TODAY = 1630
+# 2026-12-10 FIXBH3/11 の入力検査で baseline.validate_cfg と
+# fslib.check_nonnegative_count の内部補助 2 本を追加した後の実測は 1632。
+_HIDDEN_FUNCTIONS_TODAY = 1632
 
 
 def _hidden_total():

@@ -103,8 +103,10 @@ class FullseyeGraph:
         Sorts are threaded through the graph in topological order the same way
         ``FullseyeEngine`` threads a chain (``engine._thread_sort``: an op whose
         ``out_sort`` is ``"any"`` keeps the incoming sort). External inputs carry no
-        declared sort, so the first op reading one is not checked; every edge between
-        two nodes is. 2026-10-11: there was no sort check at all, so
+        declared sort, so one concrete first consumer defines its requirement. When
+        several nodes read the same external input, their concrete requirements must
+        be mutually compatible; ``any`` remains compatible with every sort. Every
+        edge between two nodes is checked too. 2026-10-11: there was no sort check at all, so
         ``otsu -> blob_count -> vol_gaussian`` validated clean and ran."""
         import math
 
@@ -114,6 +116,32 @@ class FullseyeGraph:
         RT, nary = self._tables()
         probs = []
         sorts: dict = {}                     # node id -> sort it outputs (None = unknown)
+        external_origins: dict = {}
+
+        def require_external(source, node, position, want):
+            """Reconcile every concrete consumer sort for one external input. / 外部入力の要求 sort を照合。"""
+            if source in self.nodes or want in (None, "any"):
+                return False
+            previous = sorts.get(source)
+            if previous is None:
+                sorts[source] = want
+                external_origins[source] = (node, position)
+                return True
+            if previous != want:
+                prior_node, prior_position = external_origins[source]
+                probs.append({
+                    "node": node,
+                    "severity": "error",
+                    "kind": "sort_mismatch",
+                        "msg": (
+                        "external input %r has incompatible consumer sorts: "
+                        "node %r input %d requires %r, but node %r input %d requires %r"
+                            % (source, prior_node, prior_position, previous,
+                               node, position, want)
+                        ),
+                    })
+            return True
+
         for n in order:
             spec = self.nodes[n]
             op, k = spec["op"], len(spec["inputs"])
@@ -130,7 +158,9 @@ class FullseyeGraph:
                     sorts[n] = None
                     continue
                 for jj, (got, want) in enumerate(zip(in_sorts, nop.in_sorts)):
-                    if got is not None and not engine._compatible(got, want):
+                    external_checked = require_external(spec["inputs"][jj], n, jj, want)
+                    if (not external_checked and got is not None
+                            and not engine._compatible(got, want)):
                         probs.append({"node": n, "severity": "error", "kind": "sort_mismatch",
                                       "msg": "input %d of %r (%s) is %r but the op takes %r"
                                              % (jj, op, spec["inputs"][jj], got, want)})
@@ -145,7 +175,29 @@ class FullseyeGraph:
                 if o is None:
                     sorts[n] = None
                     continue
-                if got is not None and not engine._compatible(got, o.in_sort):
+                if spec["inputs"]:
+                    source = spec["inputs"][0]
+                    want = o.in_sort
+                    external_checked = False
+                    if source not in self.nodes and want not in (None, "any"):
+                        external_checked = True
+                        if got is None:
+                            sorts[source] = want
+                            external_origins[source] = (n, 0)
+                        elif got != want:
+                            prior_node, prior_position = external_origins[source]
+                            probs.append({
+                                "node": n,
+                                "severity": "error",
+                                "kind": "sort_mismatch",
+                                "msg": (
+                                    "external input %r has incompatible consumer sorts: "
+                                    "node %r input %d requires %r, but node %r input 0 requires %r"
+                                    % (source, prior_node, prior_position, got, n, want)
+                                ),
+                            })
+                if (not external_checked and got is not None
+                        and not engine._compatible(got, o.in_sort)):
                     probs.append({"node": n, "severity": "error", "kind": "sort_mismatch",
                                   "msg": "op %r takes %r but its input %r outputs %r"
                                          % (op, o.in_sort, spec["inputs"][0], got)})

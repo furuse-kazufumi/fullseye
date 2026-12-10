@@ -18,7 +18,7 @@
     ]
   },
   "counts": {
-    "fail_closed": 12,
+    "fail_closed": 14,
     "documented_fallback": 12,
     "silent_fallback": 3,
     "legitimate_empty": 22,
@@ -149,8 +149,19 @@
     },
     {
       "module": "fslib.py",
+      "function": "check_nonnegative_count",
+      "line": 91,
+      "exception_types": [
+        "TypeError, ValueError, OverflowError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "fslib.py",
       "function": "Region.runs",
-      "line": 131,
+      "line": 145,
       "exception_types": [],
       "returned_or_assigned": "np.zeros((0, 3), dtype=np.int32)",
       "classification": "legitimate_empty",
@@ -158,8 +169,19 @@
     },
     {
       "module": "fslib.py",
+      "function": "FImage.__post_init__",
+      "line": 185,
+      "exception_types": [
+        "TypeError, ValueError, OverflowError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "fslib.py",
       "function": "Seq.__post_init__",
-      "line": 302,
+      "line": 321,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -170,7 +192,7 @@
     {
       "module": "fslib.py",
       "function": "_have_cv2",
-      "line": 481,
+      "line": 500,
       "exception_types": [
         "Exception"
       ],
@@ -181,7 +203,7 @@
     {
       "module": "fslib.py",
       "function": "_validate_gauss_sigma",
-      "line": 750,
+      "line": 769,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -192,7 +214,7 @@
     {
       "module": "fslib.py",
       "function": "_validate_finite_relative",
-      "line": 787,
+      "line": 806,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -397,7 +419,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2779,
+      "line": 2788,
       "exception_types": [
         "Exception"
       ],
@@ -408,7 +430,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2787,
+      "line": 2796,
       "exception_types": [
         "Exception"
       ],
@@ -419,7 +441,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3066,
+      "line": 3075,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -430,7 +452,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3129,
+      "line": 3138,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -439,7 +461,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3189,
+      "line": 3198,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -450,7 +472,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3191,
+      "line": 3200,
       "exception_types": [
         "Exception"
       ],
@@ -461,7 +483,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3236,
+      "line": 3245,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -472,7 +494,7 @@
     {
       "module": "ops.py",
       "function": "decode",
-      "line": 3263,
+      "line": 3272,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -483,7 +505,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3342,
+      "line": 3351,
       "exception_types": [
         "Exception"
       ],

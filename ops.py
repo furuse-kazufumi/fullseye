@@ -2764,7 +2764,16 @@ if _os.environ.get("IMGEVOLVE_NO_BACKENDS", "") != "1":
                  "backends_bridge"):
         try:
             _b = __import__(_mod)
-            _new = _b.build(Op, IMAGE, REGION, FEATURE, CONTOUR, _norm, _bin)
+            if _mod == "backends_macro":
+                # A macro is loaded last and must not replace a core or earlier
+                # backend op. REGISTRY is not extended until this loop ends, so pass
+                # the names accumulated in _extra too. / 既存名の後勝ちを許さない。
+                _new = _b.build(
+                    Op, IMAGE, REGION, FEATURE, CONTOUR, _norm, _bin,
+                    reserved_names={op.name for op in REGISTRY + _extra},
+                )
+            else:
+                _new = _b.build(Op, IMAGE, REGION, FEATURE, CONTOUR, _norm, _bin)
             # backend が module-level DOCS を出していれば積む。**op 名で引く
             # 明示の指定**なので docstring より強い —— backends_r3 の 56 op は
             # 汎用ファクトリが返す**同一の関数オブジェクト**を共有していて、

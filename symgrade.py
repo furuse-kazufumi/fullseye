@@ -123,6 +123,9 @@ def grade_barcode_profile(profile, symbologies=None, *, quiet_zone_x=None):
     * ``decode`` (bool), ``quiet_zone_ok`` (both light zones at least the symbology's
       quiet zone, or ``quiet_zone_x`` X, wide), ``r_min_ok`` (Rmin ≤ 0.5 Rmax),
       ``edge_contrast_ok`` (ECmin ≥ 0.15).
+      ``quiet_zone_x`` in the result is always ``(image-left, image-right)``;
+      when decoding runs right-to-left, the symbology's left/right requirements
+      are swapped before that image-oriented pair is graded.
 
     Grades 4..0 per parameter (``grades``), ``profile_grade`` = the minimum, and
     ``limiting`` = the parameters at that minimum. A profile that does not decode is
@@ -160,6 +163,8 @@ def grade_barcode_profile(profile, symbologies=None, *, quiet_zone_x=None):
         ql, qr = _b1.QUIET[dec["symbology"]]
         if qz_req is not None:
             ql = qr = qz_req
+        if dec.get("reversed", False):
+            ql, qr = qr, ql
         lo = max(0, int(np.floor(a - (ql + 1) * x)))
         hi = min(p.size, int(np.ceil(b + (qr + 1) * x)) + 1)
         seg = p[lo:hi]

@@ -74,6 +74,19 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `union2_closed_contours_xld` へ終点を繰り返していない四角形を渡すと、1.2.9 は暗黙に閉じて面積 `30.0` の 1 輪郭を返しました。修正後は `ValueError` で断ります。他の 8 個の閉輪郭・閉多角形入口も同じ規約です。明示的に閉じた従来の入力はそのまま通ります。
 
+### 色・macro・進化・コード生成
+
+- 色移しは空の参照画像を断り、グレー専用 API は RGB/RGBA 入力を断ります。共焦点の外部較正表は狭義単調なものだけを受け付けます。Poisson 合成は RGB source を RGBA destination へ合成して destination の alpha を保ち、RGBA source から RGB destination への合成とその他のチャネル数の不一致を断ります。
+- macro は既存の演算子と同名では登録できず、壊れた DNA store が既存演算子を置き換えることもありません。FScript は空画像の灰度統計を分岐へ流す前に明示的に断ります。
+- robust 進化は選抜した seed の champion と pareto を対で保存します。視覚ループの記録遅延を実際のバッファ段数と一致させ、`gens=0` でも初期集団全体から champion を選びます。
+- 色・分光・四元数の計算で、RGB のチャネル順、降順の色収差較正、有限な大振幅、参照補正後の平らなスペクトル、RGB 画像の軸を正しく扱うようにしました。
+- 進化では、既定 metric が対応しない target の次元を断り、連続 parameter の cache を実行値そのもので区別します。負の世代数と 0 以下のデータ個数・画像サイズは成果物を作る前に断ります。
+- codegen は champion の入力 sort を引き継ぎ、生成物を workdir の内側に限定します。FImage/FScript、EAN-13 の鏡像、DAG の外部入力 sort も入口で矛盾を断つか、向きに合う契約で処理します。
+
+### Bayer 復元の挙動の変化
+
+- `cfa_to_rgb` は 4 種類の Bayer 配置で、文書・`color` sort・下流 op が定める RGB 順を返します。以前の実装は OpenCV の変換定数の選択が逆で BGR 順を返していたため、赤と青のチャネル値が入れ替わります。
+
 ## 1.2.10 — 未リリース
 
 ### Studio のレポート用コピー(RC2・RC2b)
