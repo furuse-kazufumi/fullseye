@@ -9,6 +9,22 @@ ROOT = Path(__file__).resolve().parents[1]
 def load(name):
     return json.loads((ROOT / "fullseye/data" / name).read_text(encoding="utf-8"))
 
+
+def test_registry_verification_warms_lazy_torch_before_the_per_op_clock(monkeypatch):
+    """Warm torch once outside each op's clock. / op の計時外で torch を 1 回暖機する。"""
+    import sys
+    from types import SimpleNamespace
+    from tools import gen_op_facets
+
+    calls = []
+    fake_backend = SimpleNamespace(_torch=lambda: calls.append("warm"))
+    monkeypatch.setitem(sys.modules, "backends_dl", fake_backend)
+    registry = [SimpleNamespace(name="gaussian"), SimpleNamespace(name="dl_aniso_diffusion")]
+
+    gen_op_facets._warm_registry_verification_dependencies(registry)
+
+    assert calls == ["warm"]
+
 def test_graph_is_non_vacuous_and_edges_have_sources():
     g=load("OP_GRAPH.json")
     assert len(g["nodes"]) >= 90 and len(g["edges"]) >= 2500
