@@ -121,10 +121,13 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
             if g is not None:
                 popm[slot] = g
 
-    champ, champ_tr = popm[0].copy(), train_fit(popm[0])
+    # 初期集団も世代 0 の選抜対象である。gens=0 でも全個体を採点し、
+    # Initial members are candidates even when no offspring generation is requested.
+    fits = np.array([train_fit(g) for g in popm])
+    initial_best = int(np.argmax(fits))
+    champ, champ_tr = popm[initial_best].copy(), float(fits[initial_best])
     history = []
     for gen in range(gens):
-        fits = np.array([train_fit(g) for g in popm])
         elite = popm[np.argsort(-fits)[:mu]].copy()
         best_g, best_s = _refine(elite[0].copy(), train_fit, rng)
         if best_s > champ_tr:
@@ -137,6 +140,8 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
         popm = np.vstack([elite, np.array(children)]) if children else elite.copy()
         history.append({"gen": gen, "best_train": _json_score(champ_tr),
                         "best_holdout": _json_score(holdout_fit(champ))})
+        if gen + 1 < gens:
+            fits = np.array([train_fit(g) for g in popm])
         if verbose and (gen % 10 == 0 or gen == gens - 1):
             print(f"  [{problem}] gen {gen:3d} train {champ_tr:.3f} holdout {holdout_fit(champ):.3f}", flush=True)
 

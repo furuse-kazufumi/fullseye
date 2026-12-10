@@ -387,7 +387,7 @@ def color_transfer(src, ref, method="reinhard", space="lab"):
     ndarray
         ``src`` と同じ形の sRGB ``[0, 1]``(色域外は切り詰められる)。
 
-    空の入力(``src`` が 0 要素)は ValueError。
+    空の入力(``src`` または ``ref`` が 0 要素)は ValueError。
     """
     if (len(src) if isinstance(src, (list, tuple)) else np.asarray(src).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("color_transfer: src is empty — pass at least one element")
@@ -399,6 +399,10 @@ def color_transfer(src, ref, method="reinhard", space="lab"):
     s = _M._to_unit_float(src)
     r = _M._to_unit_float(ref)
     for arr, nm in ((s, "src"), (r, "ref")):
+        if arr.size == 0:
+            raise MetricContractError(
+                f"color_transfer: {nm} is empty — pass at least one RGB pixel"
+            )
         if arr.ndim < 2 or arr.shape[-1] != 3:
             raise MetricContractError(f"{nm} must be an RGB image with 3 channels last, got {arr.shape}")
 
@@ -644,9 +648,12 @@ def poisson_blend(src, dst, mask, offset=(0, 0)):
     Parameters
     ----------
     src : array_like
-        貼る絵。``(H, W)`` または ``(H, W, C)``。
+        貼る絵。``(H, W)`` または ``(H, W, C)``。3-D の場合は ``dst`` と
+        同じチャネル数でなければならない。
     dst : array_like
-        貼り先。``src`` 以上の大きさ。
+        貼り先。``src`` 以上の大きさ。RGBA 同士を渡した場合、alpha は
+        source-over 合成には使わず、RGB と同じ独立した勾配面として解く。
+        RGB/RGBA のようにチャネル数が違う組は ValueError。
     mask : array_like
         ``src`` と同じ ``(H, W)`` の真偽値。**縁に接していてはいけない**
         (境界条件が取れないため明示的に拒否する)。
@@ -664,6 +671,11 @@ def poisson_blend(src, dst, mask, offset=(0, 0)):
         m = m > 0.5
     if s.ndim not in (2, 3) or d.ndim != s.ndim:
         raise MetricContractError(f"src and dst must both be 2-D or both 3-D, got {s.shape} and {d.shape}")
+    if s.ndim == 3 and s.shape[2] != d.shape[2]:
+        raise MetricContractError(
+            "src and dst must have the same channel count; "
+            f"got {s.shape[2]} and {d.shape[2]} (RGB/RGBA mixing is not supported)"
+        )
     if m.shape != s.shape[:2]:
         raise MetricContractError(f"mask must be {s.shape[:2]}, got {m.shape}")
     if not m.any():

@@ -37,9 +37,12 @@ version: 1.2.9  # fullseye lib version this note was generated for
 Parameters
 ----------
 src : array_like
-    貼る絵。``(H, W)`` または ``(H, W, C)``。
+    貼る絵。``(H, W)`` または ``(H, W, C)``。3-D の場合は ``dst`` と
+    同じチャネル数でなければならない。
 dst : array_like
-    貼り先。``src`` 以上の大きさ。
+    貼り先。``src`` 以上の大きさ。RGBA 同士を渡した場合、alpha は
+    source-over 合成には使わず、RGB と同じ独立した勾配面として解く。
+    RGB/RGBA のようにチャネル数が違う組は ValueError。
 mask : array_like
     ``src`` と同じ ``(H, W)`` の真偽値。**縁に接していてはいけない**
     (境界条件が取れないため明示的に拒否する)。

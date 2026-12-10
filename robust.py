@@ -178,21 +178,45 @@ def main() -> int:
     t0 = time.perf_counter()
 
     champs = []
+    paretos = []
     for s in range(a.seeds):
         c = (run_seed_isolated(a.problem, a.workdir, gens, pop, s) if a.isolate
              else evolve.run(a.problem, a.workdir, gens, pop, s, verbose=False))
+        artifact_dir = wd / f"_seed{s}" if a.isolate else wd
+        pareto_path = artifact_dir / f"pareto_{a.problem}.json"
+        if not pareto_path.exists():
+            raise SystemExit(
+                f"[abort] seed {s} wrote no pareto artifact at {pareto_path}; "
+                "champion and pareto must be selected as a pair"
+            )
+        pareto = json.loads(pareto_path.read_text(encoding="utf-8"))
+        pareto_champion = pareto.get("champion")
+        if (not isinstance(pareto_champion, dict)
+                or pareto_champion.get("seed") != c.get("seed")
+                or pareto_champion.get("genome") != c.get("genome")):
+            raise SystemExit(
+                f"[abort] seed {s} champion and pareto artifacts disagree; "
+                "refusing to combine results from different searches"
+            )
         unit = c["unit"]
         champs.append(c)
+        # 次の seed が共有 workdir を上書きする前に対を保持する。
+        # Keep the pair before the next seed overwrites the shared workdir.
+        paretos.append(pareto)
         print("  seed %d: train %.3f holdout %.3f locked %s" %
               (s, c["train"], c["holdout"],
                "n/a" if c.get("locked_holdout") is None else "%.3f" % c["locked_holdout"]))
 
     # SELECT on TRAIN only (holdout stays pure); report the selected champ's holdout.
-    best = max(champs, key=lambda c: c["train"])
-    # Persist the TRAIN-selected champion: evolve.run overwrote champion_<problem>.json
-    # with EACH seed, so without this the file holds the last seed, not the best-of-N.
+    best_index = max(range(len(champs)), key=lambda i: champs[i]["train"])
+    best = champs[best_index]
+    best_pareto = paretos[best_index]
+    # Persist the TRAIN-selected pair: evolve.run overwrote both files for each
+    # seed, so rewriting only the champion would leave a different search history.
     champion_json = json.dumps(best, indent=2, allow_nan=False)
+    pareto_json = json.dumps(best_pareto, indent=2, allow_nan=False)
     (wd / f"champion_{a.problem}.json").write_text(champion_json, encoding="utf-8")
+    (wd / f"pareto_{a.problem}.json").write_text(pareto_json, encoding="utf-8")
     hold = np.array([c["holdout"] for c in champs], float)
     n_beat = int(np.sum(hold > hand))
     n_collapse = int(np.sum(hold < trivial))

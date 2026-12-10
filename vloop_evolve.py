@@ -236,8 +236,8 @@ def loop_score(g: dict, ms: float, res: int = RES, phase: float = 0.0) -> float:
     m, d = lp.model, lp.data
     vloop.mujoco.mj_resetData(m, d)
     rng = np.random.default_rng(4321)
-    meas: list[float | None] = [None] * (lat + 1)
-    cmd_buf = [0.0]
+    meas: list[float | None] = [None] * lat
+    last_cmd = 0.0
     err = np.zeros(STEPS)
     st: dict = {}
     for k in range(STEPS):
@@ -247,11 +247,12 @@ def loop_score(g: dict, ms: float, res: int = RES, phase: float = 0.0) -> float:
         vloop.mujoco.mj_forward(m, d)
         lp.renderer.update_scene(d, camera="top")
         u, st = detect(_noise(lp.renderer.render(), rng), st, g)
-        meas.append(None if u is None else float(lp.pix_to_x(u)))
-        ready = meas.pop(0)
-        cmd = ready if ready is not None else cmd_buf[-1]
-        cmd_buf.append(float(np.clip(cmd, -1.0, 1.0)))
-        d.ctrl[0] = cmd_buf.pop(0)
+        ready = vloop._delay_value(meas, None if u is None else float(lp.pix_to_x(u)))
+        cmd = ready if ready is not None else last_cmd
+        last_cmd = float(np.clip(cmd, -1.0, 1.0))
+        # n_act=0 in this evolutionary loop, so the current command applies now.
+        # 進化用ループは n_act=0 なので、現在の指令を同じステップで適用する。
+        d.ctrl[0] = last_cmd
         vloop.mujoco.mj_step(m, d)
         err[k] = abs(float(d.qpos[lp.px]) - xt)
     w = int(STEPS * 0.2)

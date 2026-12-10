@@ -215,6 +215,13 @@ def _check_probe(probe, op):
         v = np.asarray(probe[k], dtype=np.float64)
         if v.shape != wl.shape or not np.all(np.isfinite(v)):
             raise ValueError("%s: probe[%r] must be finite and the same length as wavelength_nm" % (op, k))
+    calibration = np.asarray(probe["calibration_um"], dtype=np.float64)
+    delta = np.diff(calibration)
+    if not (np.all(delta > 0.0) or np.all(delta < 0.0)):
+        raise ValueError(
+            "%s: probe calibration_um must be strictly monotonic "
+            "(all increasing or all decreasing)" % op
+        )
     return wl
 
 
