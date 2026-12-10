@@ -26,8 +26,9 @@ cut short:
 
 * ``"uniform"`` — ``start + span * k / n``. The textbook scan. A prefix of it
   covers only a wedge, so an interrupted uniform scan is a limited-angle scan.
-* ``"golden"`` — increments of ``180/phi = 111.246...`` degrees, wrapped into
-  ``[start, start+span)``. Every prefix is near-uniform, so an interrupted
+* ``"golden"`` — increments of ``span/phi`` degrees, wrapped into
+  ``[start, start+span)`` (``111.246...`` degrees for the usual 180-degree
+  span). Every prefix is near-uniform, so an interrupted
   golden scan is a *sparse* scan, which is a far easier problem. Largest
   angular gap left by a scan that stops early, measured:
 

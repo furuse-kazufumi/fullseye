@@ -47,7 +47,7 @@ for _name in _BLOCKED:
 import ops3d                      # ← 以前は feat_harris.py:3 / recon3d.py:24 で即死していた
 import pipeline_evolve            # ops3d 経由の消費側も生きる
 import fullseye, measure3d, examples3d, examples2d      # bare-install の主要面
-assert ops3d.get("harris3d_keypoints") is not None or True   # レジストリ構築が走った
+assert ops3d.get("harris3d_keypoints") is not None           # レジストリ構築が走った
 
 # 使用時は「optional backend が要る」ことを明確に伝えて拒否する(fail-closed)
 import feat_harris

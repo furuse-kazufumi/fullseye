@@ -172,7 +172,7 @@ def vol_richardson_lucy(vol, psf, iterations=10, clip_tiny=1e-12):
     k = np.ascontiguousarray(psf, dtype=np.float64)
     if k.ndim != 3:
         raise ValueError("psf must be a 3-D kernel, got a %d-D array" % (k.ndim,))
-    if not np.isfinite(k).all() or (k < 0.0).any() or k.sum() <= 0.0:
+    if not np.isfinite(k).all() or (k < 0.0).any() or not (k > 0.0).any():
         raise ValueError("psf must be non-negative, finite and not all-zero")
     if any(ks > vs for ks, vs in zip(k.shape, v.shape)):
         raise ValueError("psf shape %r exceeds the volume shape %r"
@@ -186,7 +186,17 @@ def vol_richardson_lucy(vol, psf, iterations=10, clip_tiny=1e-12):
         raise ValueError("clip_tiny must be a small positive finite number "
                          "(it floors the RL denominator against 0/0 = NaN), "
                          "got %r" % (clip_tiny,))
-    k = k / k.sum()
+    # Scale before summing: finite PSF coefficients can have an overflowing
+    # direct sum (for example two float64 maxima), even though their
+    # sum-to-one normalisation is perfectly representable.
+    k = k / float(k.max())
+    total = float(k.sum())
+    if not np.isfinite(total) or total <= 0.0:
+        raise ValueError("psf normalisation must have a positive finite sum")
+    k = k / total
+    normalised_total = float(k.sum())
+    if not np.isfinite(k).all() or not np.isfinite(normalised_total) or normalised_total <= 0.0:
+        raise ValueError("psf normalisation produced non-finite or all-zero coefficients")
     k_mirror = k[::-1, ::-1, ::-1]
     from scipy.fft import irfftn, next_fast_len, rfftn
 

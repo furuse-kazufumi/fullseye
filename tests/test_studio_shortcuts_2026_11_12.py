@@ -20,6 +20,12 @@ sys.path.insert(0, str(ROOT))
 from fullseye import setup_cmd, shortcuts  # noqa: E402
 
 WIN = sys.platform == "win32"
+TEST_REGISTRY_ROOT = os.environ["FULLSEYE_TEST_REGISTRY_ROOT"]
+
+
+def _test_regkey(name):
+    """Return this process's HKCU test key / この process 専用の HKCU 試験キーを返す。"""
+    return TEST_REGISTRY_ROOT + "\\" + name
 
 
 @pytest.fixture(autouse=True)
@@ -40,9 +46,10 @@ def test_icon_is_shipped_in_package_data_and_matches_assets():
 # --------------------------------------------------------------------------- Windows .lnk
 @pytest.mark.skipif(not WIN, reason="the .lnk path is Windows-only")
 def test_windows_lnk_create_idempotent_remove(tmp_path):
+    key = _test_regkey("t1")
     dirs = {"start_menu": tmp_path / "Programs" / "Fullseye", "desktop": tmp_path / "Desktop",
             "icon_dir": tmp_path / "local" / "Fullseye" / "setup"}
-    made = shortcuts.install(desktop=True, dirs=dirs, reg_key=r"Software\FullseyeTest\t1")
+    made = shortcuts.install(desktop=True, dirs=dirs, reg_key=key)
     assert [p.name for p in made] == ["Fullseye Studio.lnk"] * 2
     first = shortcuts.read_lnk(made[0])
     assert first["Target"].lower().endswith("pythonw.exe")          # no console window
@@ -52,11 +59,11 @@ def test_windows_lnk_create_idempotent_remove(tmp_path):
     assert Path(first["Icon"].split(",")[0]) == dirs["icon_dir"] / "fullseye.ico"
     assert (dirs["icon_dir"] / "fullseye.ico").read_bytes() == (ROOT / "assets" / "fullseye.ico").read_bytes()
     # twice -> same result, no error
-    again = shortcuts.install(desktop=True, dirs=dirs, reg_key=r"Software\FullseyeTest\t1")
+    again = shortcuts.install(desktop=True, dirs=dirs, reg_key=key)
     assert again == made and shortcuts.read_lnk(again[0]) == first
     # remove: deletes lnks + icon, folders that became empty; second remove is a no-op
-    gone = shortcuts.remove(dirs=dirs, allow_keys=(r"Software\FullseyeTest\t1",))
-    assert not shortcuts.regkey_exists(r"Software\FullseyeTest\t1")
+    gone = shortcuts.remove(dirs=dirs, allow_keys=(key,))
+    assert not shortcuts.regkey_exists(key)
     assert len(gone) == 4 and not any(p.exists() for p in gone)
     assert not dirs["start_menu"].exists() and not dirs["icon_dir"].exists()
     assert shortcuts.remove(dirs=dirs) == []
@@ -64,18 +71,19 @@ def test_windows_lnk_create_idempotent_remove(tmp_path):
 
 @pytest.mark.skipif(not WIN, reason="the .lnk path is Windows-only")
 def test_windows_start_menu_only_by_default_and_venv_python_is_used(tmp_path, monkeypatch):
+    key = _test_regkey("t2")
     fake = tmp_path / "venv" / "Scripts"
     fake.mkdir(parents=True)
     (fake / "python.exe").write_bytes(b"")
     (fake / "pythonw.exe").write_bytes(b"")
     dirs = {"start_menu": tmp_path / "sm", "desktop": tmp_path / "dt", "icon_dir": tmp_path / "ic"}
-    made = shortcuts.install(python=str(fake / "python.exe"), dirs=dirs, reg_key=r"Software\FullseyeTest\t2")
+    made = shortcuts.install(python=str(fake / "python.exe"), dirs=dirs, reg_key=key)
     assert made == [dirs["start_menu"] / "Fullseye Studio.lnk"] and not dirs["desktop"].exists()
     assert Path(shortcuts.read_lnk(made[0])["Target"]) == fake / "pythonw.exe"
     # 登録した物の持ち主はその Python の環境。消すのも、その環境から(別の環境からは消さない = 指摘 11)
     monkeypatch.setattr(shortcuts, "env_owner", lambda: shortcuts.owner_of_python(str(fake / "python.exe")))
-    shortcuts.remove(dirs=dirs, allow_keys=(r"Software\FullseyeTest\t2",))
-    assert not shortcuts.regkey_exists(r"Software\FullseyeTest\t2")
+    shortcuts.remove(dirs=dirs, allow_keys=(key,))
+    assert not shortcuts.regkey_exists(key)
 
 
 @pytest.mark.skipif(not WIN, reason="Windows-only")
@@ -394,26 +402,28 @@ def _un(tmp_path, ledger, dirs, argv, answers=(), tty=True, pip=None):
 
 
 def test_ledger_records_what_install_created_and_is_idempotent(tmp_path):
+    key = _test_regkey("a")
     ledger = tmp_path / "ledger.json"
-    dirs = _register(tmp_path, ledger, r"Software\FullseyeTest\a")
-    _register(tmp_path, ledger, r"Software\FullseyeTest\a")                 # twice: no duplicates
+    dirs = _register(tmp_path, ledger, key)
+    _register(tmp_path, ledger, key)                                      # twice: no duplicates
     ents = shortcuts.ledger_load(ledger)
     keys = [(e["kind"], e["path"]) for e in ents]
     assert len(keys) == len(set(keys))
     assert any(k == "file" for k, _ in keys)
     assert any(k == "dir_if_empty" for k, _ in keys) or not WIN       # 空なら畳むフォルダの記録は Windows だけ(Linux は畳むフォルダを作らない)
     if WIN:
-        assert ("regkey", r"Software\FullseyeTest\a") in keys
-        assert shortcuts.regkey_exists(r"Software\FullseyeTest\a")
-    shortcuts.remove(platform=_plat(), dirs=dirs, ledger=ledger, allow_keys=(r"Software\FullseyeTest\a",))
+        assert ("regkey", key) in keys
+        assert shortcuts.regkey_exists(key)
+    shortcuts.remove(platform=_plat(), dirs=dirs, ledger=ledger, allow_keys=(key,))
     assert not ledger.exists()                                              # 全部消えたら台帳も畳む
     if WIN:
-        assert not shortcuts.regkey_exists(r"Software\FullseyeTest\a")
+        assert not shortcuts.regkey_exists(key)
 
 
 def test_uninstall_removes_only_ledger_items_and_leaves_foreign_files(tmp_path):
+    key = _test_regkey("b")
     ledger = tmp_path / "ledger.json"
-    dirs = _register(tmp_path, ledger, r"Software\FullseyeTest\b")
+    dirs = _register(tmp_path, ledger, key)
     folder = dirs["start_menu"] if WIN else dirs["apps"]
     foreign = folder / "my_own_note.txt"                                    # ユーザーが後から置いた物
     foreign.write_text("keep me", encoding="utf-8")
@@ -424,15 +434,16 @@ def test_uninstall_removes_only_ledger_items_and_leaves_foreign_files(tmp_path):
     made = [e["path"] for e in (shortcuts.ledger_load(ledger) or [])]
     assert not any(Path(p).is_file() for p in made)
     if WIN:
-        assert not shortcuts.regkey_exists(r"Software\FullseyeTest\b")
+        assert not shortcuts.regkey_exists(key)
     # 2 回目: 落ちない
     rc2, out2, _ = _un(tmp_path, ledger, dirs, ["--yes"])
     assert rc2 == 0
 
 
 def test_uninstall_dry_run_deletes_nothing(tmp_path):
+    key = _test_regkey("c")
     ledger = tmp_path / "ledger.json"
-    dirs = _register(tmp_path, ledger, r"Software\FullseyeTest\c")
+    dirs = _register(tmp_path, ledger, key)
     before = ledger.read_text(encoding="utf-8")
     files = sorted(p for p in tmp_path.rglob("*") if p.is_file())
     rc, out, pip = _un(tmp_path, ledger, dirs, ["--dry-run"], tty=False)
@@ -440,24 +451,26 @@ def test_uninstall_dry_run_deletes_nothing(tmp_path):
     assert sorted(p for p in tmp_path.rglob("*") if p.is_file()) == files
     assert ledger.read_text(encoding="utf-8") == before
     if WIN:
-        assert shortcuts.regkey_exists(r"Software\FullseyeTest\c")
-        shortcuts.remove(platform="win", dirs=dirs, ledger=ledger, allow_keys=(r"Software\FullseyeTest\c",))   # 試験用キーの後始末
+        assert shortcuts.regkey_exists(key)
+        shortcuts.remove(platform="win", dirs=dirs, ledger=ledger, allow_keys=(key,))   # 試験用キーの後始末
 
 
 def test_uninstall_non_terminal_without_flags_deletes_nothing(tmp_path):
+    key = _test_regkey("d")
     ledger = tmp_path / "ledger.json"
-    dirs = _register(tmp_path, ledger, r"Software\FullseyeTest\d")
+    dirs = _register(tmp_path, ledger, key)
     files = sorted(p for p in tmp_path.rglob("*") if p.is_file())
     rc, out, pip = _un(tmp_path, ledger, dirs, [], tty=False)
     assert rc == 0 and "not a terminal" in out and pip == []
     assert sorted(p for p in tmp_path.rglob("*") if p.is_file()) == files
     if WIN:
-        shortcuts.remove(platform="win", dirs=dirs, ledger=ledger, allow_keys=(r"Software\FullseyeTest\d",))
+        shortcuts.remove(platform="win", dirs=dirs, ledger=ledger, allow_keys=(key,))
 
 
 def test_uninstall_settings_and_cache_are_kept_unless_confirmed(tmp_path):
+    key = _test_regkey("e")
     ledger = tmp_path / "ledger.json"
-    dirs = _register(tmp_path, ledger, r"Software\FullseyeTest\e")
+    dirs = _register(tmp_path, ledger, key)
     ini = tmp_path / "studio.ini"
     ini.write_text("[x]\na=1\n", encoding="utf-8")
     cache = tmp_path / "cache"

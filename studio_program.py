@@ -1353,16 +1353,15 @@ class _Tracer:
         ln = frame.f_lineno
         if self.sticky is not None:                  # 一度止めたら、捕まえられても次の行でまた止める
             raise ProgramStopped(self.sticky.reason, ln)
-        if self.stop_event is not None and self.stop_event.is_set():
-            self._stop("stop_requested", ln)
-        if self.time_limit_s is not None \
-                and time.perf_counter() - self.t0 - self.clock.paused_s > self.time_limit_s:
-            self._stop("time_limit", ln)
+        self._check_stop(ln)
         reason = None
-        if ln in self.breakpoints and self.lines >= self.resume_after_lines and self._condition_holds(frame, ln):
-            self.hits += 1
-            if self.hits > self.skip_hits:
-                reason = "breakpoint"
+        if ln in self.breakpoints and self.lines >= self.resume_after_lines:
+            condition_holds = self._condition_holds(frame, ln)
+            self._check_stop(ln)
+            if condition_holds:
+                self.hits += 1
+                if self.hits > self.skip_hits:
+                    reason = "breakpoint"
         if reason is None and self.max_lines is not None and self.lines >= self.max_lines:
             reason = "step"
         if reason is not None:
@@ -1404,6 +1403,13 @@ class _Tracer:
     def _stop(self, reason, ln):
         self.sticky = ProgramStopped(reason, ln)
         raise self.sticky
+
+    def _check_stop(self, ln):
+        if self.stop_event is not None and self.stop_event.is_set():
+            self._stop("stop_requested", ln)
+        if self.time_limit_s is not None \
+                and time.perf_counter() - self.t0 - self.clock.paused_s > self.time_limit_s:
+            self._stop("time_limit", ln)
 
 
 class _Clock:

@@ -1024,6 +1024,7 @@ def test_py_editor_with_highlighter_and_assist(app):
     assert ops._assist() is ed.assist and ops._assist_active()
     ed.assist.set_breakpoints({2})
     ops.set_box(1, 0, 2, 3)
+    ed.assist._deco_timer.stop()                                   # Avoid a queued/manual race / 手動更新と競合させない
     ed.assist.refresh_decorations()                                 # 色分けの側が印を付け直しても箱は残る
     assert _box_selection_count(ed, ops) == 2
     assert ops.colors()["sel_bg"] == QtGui.QColor(ed.assist.theme.selection_bg)

@@ -173,6 +173,34 @@ def gaussians_to_voxel(means, scales, opacities, size, bounds, device="cpu"):
     return vol.detach().cpu().numpy().astype(np.float64)
 
 
+def _validated_mesh_faces(vertices, faces, op: str):
+    """Validate mesh vertices and triangle indices / 頂点と (F, 3) 整数 face を検査する。"""
+    try:
+        V = np.asarray(vertices, np.float64)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: vertices must be a (V, 3) array" % op) from None
+    if V.size == 0:
+        raise ValueError("%s: vertices is empty — pass at least one element" % op)
+    if V.ndim != 2 or V.shape[1] != 3:
+        raise ValueError("%s: vertices must be a (V, 3) array" % op)
+    try:
+        raw_faces = np.asarray(faces)
+    except (TypeError, ValueError):
+        raise ValueError("%s: faces must contain integer-valued indices" % op) from None
+    if raw_faces.ndim != 2 or raw_faces.shape[1] != 3 or raw_faces.shape[0] < 1:
+        raise ValueError("%s: faces must be a non-empty (F, 3) array" % op)
+    if raw_faces.dtype.kind in "iu":
+        pass
+    elif raw_faces.dtype.kind == "f":
+        if not np.isfinite(raw_faces).all() or not np.equal(raw_faces, np.floor(raw_faces)).all():
+            raise ValueError("%s: faces must contain finite integer-valued indices" % op)
+    else:
+        raise ValueError("%s: faces must contain integer-valued indices" % op)
+    if (raw_faces < 0).any() or (raw_faces >= V.shape[0]).any():
+        raise ValueError("%s: face index out of range for %d vertices" % (op, V.shape[0]))
+    return V, raw_faces.astype(np.int64, copy=False)
+
+
 def mesh_to_voxel(vertices, faces, size, bounds=None, samples=40000,
                   device="cpu", smooth=0.8):
     """mesh(頂点+面)→ 密度 voxel。面上を一様サンプリング → splat(mesh 行を全手法へ接続)。
@@ -192,8 +220,7 @@ def mesh_to_voxel(vertices, faces, size, bounds=None, samples=40000,
     """
     if np.asarray(vertices).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("mesh_to_voxel: vertices is empty — pass at least one element")
-    V = np.asarray(vertices, np.float64)
-    Fc = np.asarray(faces, np.int64)
+    V, Fc = _validated_mesh_faces(vertices, faces, "mesh_to_voxel")
     tri = V[Fc]                                          # (F,3,3)
     areas = 0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0],
                                           tri[:, 2] - tri[:, 0]), axis=1)
@@ -460,6 +487,19 @@ def match_shape_3d(vol, template, device="cpu", mc=0.05, subvoxel=True):
     return np.array([float(score[idx])] + pos)
 
 
+def _finite_point_cloud(points, op: str, name: str) -> np.ndarray:
+    """Coerce one finite (N, 3) cloud / 有限な (N, 3) 点群だけを受け入れる。"""
+    try:
+        P = np.asarray(points, np.float64)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be a finite (N, 3) cloud" % (op, name)) from None
+    if P.size == 0:
+        return np.zeros((0, 3), np.float64)
+    if P.ndim != 2 or P.shape[1] != 3 or not np.isfinite(P).all():
+        raise ValueError("%s: %s must be a finite (N, 3) cloud" % (op, name))
+    return P
+
+
 def moment_axes(points, weights=None):
     """点群/重み付き点の **重心 + 主軸**(慣性テンソルの固有ベクトル)。姿勢推定の基礎。
 
@@ -480,7 +520,7 @@ def moment_axes(points, weights=None):
     """
     if (len(points) if isinstance(points, (list, tuple)) else points.numel() if hasattr(points, "numel") else np.asarray(points).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("moment_axes: points is empty — pass at least one element")
-    P = np.asarray(points, np.float64)
+    P = _finite_point_cloud(points, "moment_axes", "points")
     w = np.ones(len(P), dtype=np.float64) if weights is None else np.asarray(weights, np.float64).ravel()
     if w.size != len(P):
         raise ValueError("moment_axes: weights must have the same length as points")
@@ -522,8 +562,10 @@ def match_pca(pts_scene, pts_model):
     """
     if (len(pts_scene) if isinstance(pts_scene, (list, tuple)) else pts_scene.numel() if hasattr(pts_scene, "numel") else np.asarray(pts_scene).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("match_pca: pts_scene is empty — pass at least one element")
-    cs, As, _ = moment_axes(pts_scene)
-    cm, Am, _ = moment_axes(pts_model)
+    P_scene = _finite_point_cloud(pts_scene, "match_pca", "pts_scene")
+    P_model = _finite_point_cloud(pts_model, "match_pca", "pts_model")
+    cs, As, _ = moment_axes(P_scene)
+    cm, Am, _ = moment_axes(P_model)
     # eigh の固有ベクトル枠は掌性(det ±1)が不定。S=diag(sx,sy,sx·sy) は常に det=+1 なので
     # det(R)=det(As)·det(Am) が 4 候補すべてで同符号になり、左手系ペアだと全候補が
     # 下の det<0 ガードで棄却され恒等回転に落ちていた(46%/ランダム試行で実測)。
@@ -2468,7 +2510,7 @@ def mesh_to_points(vertices, faces, samples=20000, seed=0):
     """
     if np.asarray(vertices).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("mesh_to_points: vertices is empty — pass at least one element")
-    V = np.asarray(vertices, np.float64); Fc = np.asarray(faces, np.int64)
+    V, Fc = _validated_mesh_faces(vertices, faces, "mesh_to_points")
     tri = V[Fc]
     areas = 0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0],
                                           tri[:, 2] - tri[:, 0]), axis=1)

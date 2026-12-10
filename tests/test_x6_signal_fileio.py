@@ -1,6 +1,8 @@
 """Regression tests for the 2026-12-04 signal/file-I/O bug-hunt fixes."""
 
+import io
 import os
+import zipfile
 
 import numpy as np
 import pytest
@@ -16,6 +18,13 @@ import volio
 import imgio
 import motionio
 import fileio
+
+
+def _write_declared_event_array(handle, count):
+    np.lib.format.write_array_header_1_0(
+        handle,
+        {"descr": "<f8", "fortran_order": False, "shape": (count,)},
+    )
 
 
 def test_event_apis_reject_empty_images_before_reduction():
@@ -165,6 +174,57 @@ def test_event_times_reject_nonfinite_values_at_read_and_bin_boundaries(tmp_path
               "p": np.array([1]), "shape": (3, 3)}
     with pytest.raises(ValueError, match="event times must be finite"):
         motionio.events_to_frames(events)
+
+
+@pytest.mark.parametrize("extension", [".npy", ".npz"])
+def test_read_events_rejects_huge_declared_payload_before_allocation(
+        tmp_path, monkeypatch, extension):
+    count = 1 << 31
+    path = tmp_path / ("declared-huge" + extension)
+    if extension == ".npy":
+        with path.open("wb") as handle:
+            _write_declared_event_array(handle, count)
+        reached = []
+
+        def allocation_reached(*args, **kwargs):
+            reached.append(kwargs.get("count"))
+            raise AssertionError("numpy.fromfile allocation path reached")
+
+        monkeypatch.setattr(motionio.np, "fromfile", allocation_reached)
+    else:
+        header = io.BytesIO()
+        _write_declared_event_array(header, count)
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("arr_0.npy", header.getvalue())
+        reached = []
+
+        def allocation_reached(shape, *args, **kwargs):
+            reached.append(shape)
+            raise AssertionError("numpy.ndarray allocation path reached")
+
+        monkeypatch.setattr(motionio.np, "ndarray", allocation_reached)
+
+    with pytest.raises(ValueError, match=r"read_events: .*17179869184.*536870912"):
+        motionio.read_events(path)
+    assert reached == []
+
+
+def test_read_events_numpy_formats_keep_valid_results(tmp_path):
+    expected = {
+        "x": np.array([0, 1], dtype=np.int64),
+        "y": np.array([5, 6], dtype=np.int64),
+        "t": np.array([0.0, 0.1], dtype=np.float64),
+        "p": np.array([-1, 1], dtype=np.int8),
+    }
+    matrix = np.column_stack(tuple(expected.values()))
+    paths = [tmp_path / "events.npy", tmp_path / "events.npz"]
+    np.save(paths[0], matrix)
+    np.savez(paths[1], **expected)
+
+    for path in paths:
+        actual = motionio.read_events(path)
+        for key, value in expected.items():
+            np.testing.assert_array_equal(actual[key], value)
 
 
 def test_bvh_reader_rejects_nonfinite_motion_and_offsets(tmp_path):

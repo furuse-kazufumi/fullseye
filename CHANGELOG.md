@@ -5,6 +5,38 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.11 — 未リリース
+
+### 断層撮影・体積・MCP の境界値
+
+- `projection_angles` は、有限な巨大 `span_deg` でも比率を先に区間へ収めてから尺度化し、`uniform`・`golden`・`bit-reversed` の全方式で非有限角度を返さないようにしました。通常域では従来の演算順を保ち、180 度の既存列は bit 単位で変わりません。
+- Richardson–Lucy 体積復元は、有限な PSF を最大値で尺度化してから合計 1 に正規化するようにしました。PSF を正の定数倍しても、合計の overflow で全 0 の結果になりません。
+- `vol_euler_number(connectivity=18)` は、公表された 18/18-prime の組に従って空洞を数え、返す前に 3 つの Betti 数の非負性と Euler の恒等式を検査するようにしました。中心を 6 近傍が囲む配置は、`(objects, tunnels, cavities)=(1, 0, 1)` です。
+- CPU の back-projection と SART は検出器補間を共通化し、最終 detector bin の中心では一つ手前でなく最終 bin を直接読むようにしました。最終 bin だけが 1、一つ手前だけが 1、全 bin が 1 の入力を CPU・SART・GPU 補間で照合しています。
+- `fullseye_export_json` は、RLE の run 長の桁数、区切り、shape、JSON 封筒を含む上界を事前に数えるようにしました。応答上限を超える region / mask は、run の Python list と JSON を実体化する前に断ります。
+- `fullseye_estimate_distortion` は、MCP 境界で K の有限性、正の焦点距離、非特異性を検査します。数値計算の RuntimeWarning は絶対ソースパスを stderr に出さず、パスを含まない tool error に変換します。
+
+### Studio の信頼性
+
+- Python モードの条件付きブレークポイントで、条件の評価中に実行時間の上限を超えた場合は、対象の行を実行せず時間切れとして止めるようにしました。通常の真の条件では、従来どおり対象の行を実行する前に停止します。
+- エクスポートした Python と Studio の結果を照合するとき、複素数の実部と虚部を別々に検証するようにしました。一方の成分が NaN でも、もう一方の有限値の差、NaN の位置、無限値、許容誤差を見落としません。
+- Value Inspector で辞書やリストなどの中身を開くとき、派生クラスが上書きした読み取り処理を GUI スレッドで実行しないようにしました。組み込みコンテナは従来どおり展開でき、安全に判別できない値は「変数が無い」表示になります。
+- 新しいプロジェクトを作る前に、ルートと標準フォルダ名の衝突をすべて確認するようにしました。ファイルなどが標準名を使っている場合は、既存の内容を保ったまま、途中のフォルダを残さず失敗します。
+- Audio・Document・Robot の viewer、Detailed log、Files you can open、Run a ledger op の各ウィンドウは、閉じた時点で破棄するようにしました。閉じたウィンドウが Studio の子や言語切り替えの登録に残らず、保持していた画像・音声・実行状態も解放されます。
+
+### 試験の門
+
+- 登録簿へ 7 op を追加する圧力 plugin と Studio の timer を 50 ms に縮める圧力 plugin を、専用の CI step から明示的に読み込むようにしました。各 plugin の番兵試験は、`-p` で実際に圧力が掛からなければ失敗します。
+- 余分な末尾を 1 値だけ持つ legacy genome の試験は、先頭 18 値を互いに異なる非境界値にし、末尾に別の目印を置くようにしました。末尾を捨てる実装と先頭を捨てる実装を、入口と codegen の段・係数で区別します。
+- 偏光の非既定 layout と volume mesh の axes 試験は、値を `zip` で比べる前に、偏光 4 枚、mesh 3 系統の非空・同数、label 集合の一致を要求するようにしました。
+- optional backend 不在時の 3D op 登録、決定的 texture の ORB 検出、Studio dock の floatable feature、Studio project の遅延 Qt import を、常に真にならない表明で検査するようにしました。
+
+### 挙動の変化
+
+- `read_events` は、NPY/NPZ の宣言 payload が実体の長さと一致しない入力、および 536,870,912 bytes を超える宣言を確保前に ValueError として断るようになりました。たとえば 128-byte の NPY が 17,179,869,184 bytes を宣言する入力は読込みません。glTF の count / offset / length / index / mode は `3.5`、`True`、`-1` のような整数でない値または負値を切り捨てず、JSON glTF と GLB の `bufferView.byteLength` の欠落や buffer 範囲外の宣言も断ります。
+- ZMX の `CURV`・`DISZ`・`GLAS`・`CONI`・`DIAM`・`ENPD`・`FNUM`・`OBNA`・`WAVM`・`PWAV` で必須値が欠ける入力は、`IndexError` ではなく行番号と keyword を示す ValueError になります。`moment_axes` / `match_pca` は `(N, 3)` でない点群、`mesh_to_voxel` / `mesh_to_points` は `-1` や `3.5` の face index を断ります。
+- `spc_hotelling_t2` は既知母数でも 0 行の data を断ります。`msa_anova_table` は誤差 0 の反復設計で、正の分子の F 値を `inf`・p 値を `0`、`0/0` を `nan` として返します。`gum_monte_carlo(power=1.000001)` のようなほぼ整数の冪は断り、正の厳密整数だけを受け付けます。
+
 ## 1.2.10 — 未リリース
 
 ### Studio のレポート用コピー(RC2・RC2b)

@@ -467,9 +467,10 @@ def test_dockable_layout_and_program_editor():
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     win, model = studio.build_window(studio.PipelineModel(studio.demo_image(48)))
     # every tool panel is a dockable/floatable window reachable from the Windows menu
+    floatable = QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetFloatable
     for key in ("operators", "pipeline", "display", "program"):
         assert key in win._docks
-        assert win._docks[key].isFloatable() if hasattr(win._docks[key], "isFloatable") else True
+        assert bool(win._docks[key].features() & floatable)
     assert isinstance(win.centralWidget(), QtWidgets.QMdiArea)     # graphics workspace
     assert callable(win._new_graphics_window) and callable(win._reset_layout)
     # multiple graphics windows can be opened (HDevelop allows several)
@@ -3606,6 +3607,7 @@ def test_viewer3d_fp_smooth_walk_timer_key_set():
     assert np.allclose(v._eye, home + fwd * step)
     key(QtCore.Qt.Key_D)                                    # second held key
     assert v._fp_keys == {"W", "D"}
+    v._move_timer.stop()                                    # Stop the real 30 ms timer / 手動 tick と競合させない
     eye0 = v._eye.copy()
     v._move_tick()                                          # one tick walks the diagonal
     assert np.allclose(v._eye, eye0 + (fwd + right) * step)
@@ -3614,6 +3616,7 @@ def test_viewer3d_fp_smooth_walk_timer_key_set():
     v._move_tick()
     assert np.allclose(v._eye, eye1 + (fwd + right) * 4 * step)
     v._fp_mods = QtCore.Qt.NoModifier
+    v._move_timer.start()                                   # Resume for the held-key contract / timer の契約検査を続ける
     key(QtCore.Qt.Key_D, release=True)
     assert v._fp_keys == {"W"} and v._move_timer.isActive()
     key(QtCore.Qt.Key_W, release=True, autorep=True)        # auto-repeat release: ignored

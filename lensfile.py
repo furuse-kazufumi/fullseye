@@ -396,6 +396,20 @@ def _parse(text, op):
     surfs = []
     cur = None
     mce_on = False                       # lines after MNUM are the multi-configuration table
+    required_tokens = {
+        "CURV": (1, "a curvature"), "DISZ": (1, "a thickness"),
+        "GLAS": (1, "a glass name"), "CONI": (1, "a conic constant"),
+        "DIAM": (1, "a diameter"), "ENPD": (1, "an entrance pupil diameter"),
+        "FNUM": (1, "an f-number"), "OBNA": (1, "an object-space NA"),
+        "WAVM": (2, "a slot and a wavelength"), "PWAV": (1, "a wavelength slot"),
+    }
+
+    def require_tokens(keyword, args, lineno):
+        """Report missing recognised-record fields / 既知レコードの不足引数を行番号つきで報告する。"""
+        needed = required_tokens.get(keyword)
+        if needed is not None and len(args) < needed[0]:
+            raise ValueError("%s: line %d: %s needs %s" % (op, lineno, keyword, needed[1]))
+
     for lineno, line in enumerate(text.splitlines(), 1):
         toks = line.split()
         if not toks:
@@ -417,6 +431,7 @@ def _parse(text, op):
         if cur is not None and kw in _READ_SURF:
             rep.r(kw)
             args = toks[1:]
+            require_tokens(kw, args, lineno)
             if kw == "TYPE":
                 cur["type"] = args[0].upper() if args else ""
             elif kw == "CURV":
@@ -475,6 +490,7 @@ def _parse(text, op):
         if kw in _READ_TOP and not (cur is not None and indented and kw not in ("NOTE",)):
             rep.r(kw)
             args = toks[1:]
+            require_tokens(kw, args, lineno)
             if kw == "MODE":
                 top["mode"] = args[0].upper() if args else ""
             elif kw == "NAME":

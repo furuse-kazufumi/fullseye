@@ -732,7 +732,12 @@ def test_mesh_axes_order_is_explicit():
     st = {r["label"]: r for r in volcolor.vol_label_shape_stats(L)}
     xyz = volcolor.vol_labels_to_meshes(L, seed=0, axes="xyz")
     zyx = volcolor.vol_labels_to_meshes(L, seed=0, axes="zyx")
-    for a, b in zip(xyz, zyx):
+    labels = set(st)
+    assert len(xyz) == len(zyx) == len(st) > 0
+    assert {mesh["label"] for mesh in xyz} == labels
+    assert {mesh["label"] for mesh in zyx} == labels
+    for a, b in zip(xyz, zyx, strict=True):
+        assert a["label"] == b["label"]
         assert np.allclose(a["vertices"], b["vertices"][:, ::-1])
         cz, cy, cx = st[a["label"]]["centroid"]
         # zyx の重心は stats の (z, y, x) に一致し、xyz はその逆順

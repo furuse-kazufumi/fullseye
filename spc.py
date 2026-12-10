@@ -404,6 +404,8 @@ def spc_hotelling_t2(data, alpha=0.0027, mean=None, cov=None):
     m, p = arr.shape
     if p < 1:
         raise ValueError("%s: need at least 1 feature, got p=%d" % (op, p))
+    if m < 1:
+        raise ValueError("%s: need at least 1 observation, got m=%d" % (op, m))
     if not (0.0 < alpha < 1.0):
         raise ValueError("%s: alpha must be in (0, 1), got %r" % (op, alpha))
     if (mean is None) != (cov is None):
@@ -656,12 +658,24 @@ def msa_anova_table(table, part="part", operator="operator", value="value"):
     ms = {k: (ss[k] / df[k] if df[k] > 0 else float("nan"))
           for k in ("part", "operator", "interaction", "repeatability")}
     # F 比。交互作用が自由度 0(測定者 1 人)のときは検定できない → nan を返す。
-    f_part = ms["part"] / ms["interaction"] if df["interaction"] > 0 else float("nan")
-    f_oper = ms["operator"] / ms["interaction"] if df["interaction"] > 0 else float("nan")
-    f_int = ms["interaction"] / ms["repeatability"] if df["interaction"] > 0 else float("nan")
+    def _f_ratio(numerator, denominator, d1, d2):
+        """Return a defined zero-denominator F statistic / 分母ゼロの F 値を表の約束どおり返す。"""
+        if d1 <= 0 or d2 <= 0:
+            return float("nan")
+        if denominator == 0.0:
+            return float("inf") if numerator > 0.0 else float("nan")
+        return numerator / denominator
+
+    f_part = _f_ratio(ms["part"], ms["interaction"], df["part"], df["interaction"])
+    f_oper = _f_ratio(ms["operator"], ms["interaction"], df["operator"], df["interaction"])
+    f_int = _f_ratio(ms["interaction"], ms["repeatability"], df["interaction"], df["repeatability"])
 
     def _p(fv, d1, d2):
-        if not np.isfinite(fv) or d1 <= 0 or d2 <= 0:
+        if d1 <= 0 or d2 <= 0:
+            return float("nan")
+        if np.isposinf(fv):
+            return 0.0
+        if not np.isfinite(fv):
             return float("nan")
         return float(_scipy_stats().f.sf(fv, d1, d2))
 
@@ -1508,7 +1522,7 @@ def gum_monte_carlo(table, u="u", sensitivity="sensitivity", n=200_000, seed=0,
     ps = np.ones(m, dtype=np.float64)
     if power is not None:
         ps = _numeric(_component_col(table, op, power, m), power, op)
-        if (ps <= 0).any() or not np.allclose(ps, np.round(ps)):
+        if (ps <= 0).any() or not np.equal(ps, np.floor(ps)).all():
             raise ValueError("%s: power must be a positive whole number per component "
                              "(fractional powers of a negative sample are undefined)" % op)
     if stream and correlation is None and value is None and power is None:

@@ -81,35 +81,75 @@ def _normalize_pipeline_ref(ref):
 
 
 def _estimated_json_bytes(value, sort, *, readable=False) -> int | None:
-    """Return a JSON-size lower bound without materialising a Python list.
+    """Return a JSON-size upper bound without materialising a Python list.
 
-    符号化形式ごとの下限を数え、実際の JSON が収まる値を事前に落とさない。
-    The result omits envelope overhead, so it cannot exceed supported JSON bytes.
+    符号化形式の値・区切り・shape・封筒を数える / Count values, separators,
+    shape, and envelope for each encoding.  The result is at least the byte
+    length of the supported compact JSON representation.
     """
     if not isinstance(value, np.ndarray):
         return None
+
+    def envelope_bytes(payload, *, nonfinite=False):
+        import fullseye.jsonio as _jsonio
+
+        env = {"fullseye_sort": sort, "version": _jsonio.VERSION, "payload": payload}
+        if nonfinite:
+            env["nonfinite"] = True
+        return len(json.dumps(env, ensure_ascii=False).encode("utf-8"))
+
+    def nested_list_bytes(shape, scalar_bytes):
+        # ``ndarray.tolist()`` nests one JSON list per non-empty prefix.
+        nodes = 1
+        structural = 0
+        for size in shape:
+            structural += 2 * nodes                              # [ and ]
+            structural += 2 * nodes * max(0, int(size) - 1)     # ", "
+            nodes *= int(size)
+            if nodes == 0:
+                break
+        return structural + scalar_bytes
+
     n = int(value.size)
     if sort in ("region", "mask"):
         flat = value.reshape(-1) > 0.5
-        if not n:
-            return 0
-        changes = int(np.count_nonzero(flat[1:] != flat[:-1]))
-        runs = changes + 1 + int(bool(flat[0]))
-        # Every run has at least one digit; this is a conservative payload bound.
-        return 3 * runs
-    if readable:
-        if value.dtype.kind == "f" and not np.isfinite(value).all():
-            payload_bytes = 8 * n
-            return 4 * ((payload_bytes + 2) // 3)
-        if value.dtype.kind in "iu":
-            return max(0, 3 * n - 2)
-        if value.dtype.kind == "b":
-            return max(0, 6 * n - 2)
-        if value.dtype.kind == "f":
-            return max(0, 5 * n - 2)
-        return 0
-    payload_bytes = n if value.dtype.kind == "b" else 8 * n
-    return 4 * ((payload_bytes + 2) // 3)
+        if n:
+            changes = np.flatnonzero(flat[1:] != flat[:-1]) + 1
+            runs = np.diff(np.concatenate(([0], changes, [n])))
+            run_count = int(runs.size) + int(bool(flat[0]))
+            digit_bytes = sum(len(str(int(run))) for run in runs)
+            if flat[0]:
+                digit_bytes += 1                                # leading zero run
+            runs_bytes = 2 + digit_bytes + 2 * max(0, run_count - 1)
+        else:
+            runs_bytes = 2                                      # []
+        payload = {"encoding": "rle", "shape": list(value.shape), "runs": None}
+        return envelope_bytes(payload) - 4 + runs_bytes
+
+    kind = value.dtype.kind
+    if kind not in "biuf":
+        return None
+    nonfinite = kind == "f" and not np.isfinite(value).all()
+    use_list = readable and not nonfinite
+    if use_list:
+        if kind == "b":
+            true_count = int(np.count_nonzero(value))
+            scalar_bytes = 4 * true_count + 5 * (n - true_count)
+        elif kind in "iu":
+            scalar_bytes = sum(len(str(int(item))) for item in value.flat)
+        else:
+            scalar_bytes = sum(len(repr(float(item))) for item in value.flat)
+        data_bytes = nested_list_bytes(value.shape, scalar_bytes)
+        payload = {"encoding": "list", "dtype": str(value.dtype),
+                   "shape": list(value.shape), "data": None}
+        return envelope_bytes(payload) - 4 + data_bytes
+
+    raw_bytes = n if kind == "b" else 8 * n
+    data_chars = 4 * ((raw_bytes + 2) // 3)
+    encoding = {"b": "b64u8", "i": "b64i64", "u": "b64i64", "f": "b64f64"}[kind]
+    payload = {"encoding": encoding, "dtype": str(value.dtype),
+               "shape": list(value.shape), "data": ""}
+    return envelope_bytes(payload, nonfinite=nonfinite) + data_chars
 
 def _execution_policy() -> dict:
     return {"status":"declared_not_applied"}
@@ -4003,22 +4043,43 @@ def _estimate_distortion(a: dict) -> dict:
     try:                                                         # 信頼境界: 生配列を再検証
         K = np.asarray(a["K"], dtype=float)
         if K.shape != (3, 3) or not np.all(np.isfinite(K)):
-            raise ValueError("K は有限値の 3x3 でなければならない")
+            raise ValueError("K must be a finite 3x3 matrix")
+        if K[0, 0] <= 0.0 or K[1, 1] <= 0.0:
+            return _tool_error(
+                "歪み係数を推定できない: K focal lengths fx and fy must be positive"
+            )
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", RuntimeWarning)
+                determinant_sign, log_abs_determinant = np.linalg.slogdet(K)
+        except (np.linalg.LinAlgError, RuntimeWarning):
+            return _tool_error("歪み係数を推定できない: K must be non-singular")
+        if determinant_sign == 0.0 or not np.isfinite(log_abs_determinant):
+            return _tool_error("歪み係数を推定できない: K must be non-singular")
         lines = []
         for i, ln in enumerate(a["lines"]):
             arr = np.asarray(ln, dtype=float)
             if arr.ndim != 2 or arr.shape[1] != 2:
-                raise ValueError("lines[%d] は (N, 2) の点列 [[x,y],…] でない" % i)
+                raise ValueError("lines[%d] must be an (N, 2) point array" % i)
             if not np.all(np.isfinite(arr)):
-                raise ValueError("lines[%d] に非有限値がある" % i)
+                raise ValueError("lines[%d] contains a non-finite value" % i)
             lines.append(arr)
     except (ValueError, TypeError) as exc:
-        raise ArgError("lines / K が読めない: %s" % exc) from None
+        raise ArgError("cannot read lines / K: %s" % exc) from None
 
     radial = int(a.get("radial", 2))
     tangential = bool(a.get("tangential", True))
     try:
-        dist = fullseye.estimate_distortion(lines, K, radial=radial, tangential=tangential)
+        with warnings.catch_warnings():
+            # warning の既定表示はソースの絶対パスを含む / default warnings leak source paths.
+            warnings.simplefilter("error", RuntimeWarning)
+            dist = fullseye.estimate_distortion(
+                lines, K, radial=radial, tangential=tangential
+            )
+    except RuntimeWarning:
+        return _tool_error("歪み係数を推定できない: 数値計算で警告が発生した")
+    except np.linalg.LinAlgError:
+        return _tool_error("歪み係数を推定できない: 数値計算が収束しなかった")
     except ValueError as exc:                                    # 線 2 本未満・各線 3 点未満など
         return _tool_error("歪み係数を推定できない: %s" % exc)
     d = [float(x) for x in dist]

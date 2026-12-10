@@ -634,15 +634,9 @@ def _backproject(sino: np.ndarray, angles_rad: np.ndarray, size: int) -> np.ndar
     acc = np.zeros((size, size), dtype=np.float64)
     for i, ang in enumerate(angles_rad):
         s = xg * float(np.cos(ang)) + yg * float(np.sin(ang)) + half
-        j0 = np.floor(s).astype(np.int64)
-        f = s - j0
+        j0, j1, f, ok = _detector_interpolation_geometry(s, n_det)
         row = sino[i]
-        ok = (s >= 0.0) & (s <= n_det - 1.0)
-        if n_det == 1:
-            acc += np.where(ok, row[0], 0.0)
-            continue
-        j0c = np.clip(j0, 0, n_det - 2)
-        acc += np.where(ok, row[j0c] * (1.0 - f) + row[j0c + 1] * f, 0.0)
+        acc += np.where(ok, row[j0] * (1.0 - f) + row[j1] * f, 0.0)
     return acc
 
 
@@ -661,15 +655,22 @@ def _project_geometry(shape: tuple[int, int], angle: float, n_det: int,
     return xs, ys, float(t[1] - t[0])
 
 
+def _detector_interpolation_geometry(s: np.ndarray, n_det: int) -> tuple:
+    """Clipped detector neighbours and fraction; the last bin reads itself."""
+    j0_raw = np.floor(s).astype(np.int64)
+    f = s - j0_raw
+    ok = (s >= 0.0) & (s <= n_det - 1.0)
+    # 終端では両方の添字を最終 bin にする / At the endpoint both indices are last.
+    return (np.clip(j0_raw, 0, n_det - 1),
+            np.clip(j0_raw + 1, 0, n_det - 1), f, ok)
+
+
 def _backproject_geometry(angle: float, size: int, n_det: int) -> tuple:
     """Precompute one view's detector interpolation geometry."""
     grid = np.arange(size, dtype=np.float64) - (size - 1) / 2.0
     s = (grid[None, :] * float(np.cos(angle))
          + grid[:, None] * float(np.sin(angle)) + (n_det - 1) / 2.0)
-    j0 = np.floor(s).astype(np.int64)
-    if n_det == 1:
-        return np.zeros_like(j0), np.zeros_like(s), (s == 0.0)
-    return np.clip(j0, 0, n_det - 2), s - j0, (s >= 0.0) & (s <= n_det - 1.0)
+    return _detector_interpolation_geometry(s, n_det)
 
 
 def _project_from_geometry(img: np.ndarray, geometry: tuple) -> np.ndarray:
@@ -678,10 +679,8 @@ def _project_from_geometry(img: np.ndarray, geometry: tuple) -> np.ndarray:
 
 
 def _backproject_from_geometry(row: np.ndarray, geometry: tuple) -> np.ndarray:
-    j0, f, ok = geometry
-    if row.size == 1:
-        return np.where(ok, row[0], 0.0)
-    return np.where(ok, row[j0] * (1.0 - f) + row[j0 + 1] * f, 0.0)
+    j0, j1, f, ok = geometry
+    return np.where(ok, row[j0] * (1.0 - f) + row[j1] * f, 0.0)
 
 
 def _ramlak_spectrum(n_pad: int) -> np.ndarray:
@@ -793,6 +792,15 @@ def _filter_projections(sino: np.ndarray, kind: str, cutoff: float) -> np.ndarra
 # --------------------------------------------------------------------------- #
 # 1. scan layout                                                               #
 # --------------------------------------------------------------------------- #
+def _scale_grid(span: float, numerators: np.ndarray, denominator: float) -> np.ndarray:
+    """Scale grid fractions without overflow / 格子の比率を overflow なしで尺度化する。"""
+    largest = float(np.max(numerators)) if numerators.size else 0.0
+    if largest == 0.0 or span <= np.finfo(np.float64).max / largest:
+        # Keep the released operation order when it is safe / 安全な既存列は bit 単位で保つ。
+        return span * numerators / denominator
+    return span * (numerators / denominator)
+
+
 def projection_angles(n_angles=180, span_deg=180.0, scheme="uniform",
                       start_deg=0.0):
     """The angle sequence of a scan, in **degrees**, as a 1-D float64 array.
@@ -802,8 +810,9 @@ def projection_angles(n_angles=180, span_deg=180.0, scheme="uniform",
 
     * ``"uniform"`` — ``start + span * k / n``. The textbook scan. A prefix of it
       covers only a wedge, so an interrupted uniform scan is a limited-angle scan.
-    * ``"golden"`` — increments of ``180/phi = 111.246...`` degrees, wrapped into
-      ``[start, start+span)``. Every prefix is near-uniform, so an interrupted
+    * ``"golden"`` — increments of ``span/phi`` degrees, wrapped into
+      ``[start, start+span)`` (``111.246...`` degrees for the usual 180-degree
+      span). Every prefix is near-uniform, so an interrupted
       golden scan is a *sparse* scan, which is a far easier problem. Largest
       angular gap left by a scan that stops early, measured:
 
@@ -839,10 +848,17 @@ def projection_angles(n_angles=180, span_deg=180.0, scheme="uniform",
     start = _finite_scalar(start_deg, "start_deg")
     mode = _choice(scheme, ANGLE_SCHEMES, "scheme", op)
     if mode == "uniform":
-        return start + span * np.arange(n, dtype=np.float64) / float(n)
+        steps = np.arange(n, dtype=np.float64)
+        return start + _scale_grid(span, steps, float(n))
     if mode == "golden":
-        return start + np.mod(GOLDEN_ANGLE_DEG * np.arange(n, dtype=np.float64),
-                              span)
+        phi = (1.0 + np.sqrt(5.0)) / 2.0
+        increment = span / phi
+        steps = np.arange(n, dtype=np.float64)
+        if n == 1 or increment <= np.finfo(np.float64).max / float(n - 1):
+            phase = np.mod(increment * steps, span)
+        else:
+            phase = span * np.mod(steps / phi, 1.0)
+        return start + phase
     bits = 1
     while (1 << bits) < n:
         bits += 1
@@ -854,7 +870,7 @@ def projection_angles(n_angles=180, span_deg=180.0, scheme="uniform",
                 r |= 1 << (bits - 1 - b)
         if r < n:
             order.append(r)
-    return start + span * np.asarray(order[:n], dtype=np.float64) / float(n)
+    return start + _scale_grid(span, np.asarray(order[:n], dtype=np.float64), float(n))
 
 
 def sinogram_design(n_angles=180, n_detectors=None, size=256,

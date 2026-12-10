@@ -132,7 +132,7 @@ def test_inspect_keeps_values_whose_json_fits_the_budget(value, cat):
     assert result["structuredContent"]["value"] is not None
 
 
-def test_lower_bound_matrix_covers_all_requested_encodings():
+def test_upper_bound_matrix_covers_all_requested_encodings():
     cases = []
     specs = {
         "region": (2, 3), "mask": (2, 3), "image": (2, 3),
@@ -155,7 +155,31 @@ def test_lower_bound_matrix_covers_all_requested_encodings():
         estimate = _estimated_json_bytes(value, sort, readable=readable)
         actual = len(json.dumps(fullseye.to_jsonable(value, sort, readable=readable),
                                 ensure_ascii=False).encode("utf-8"))
-        assert estimate <= actual, (sort, value.dtype, readable, estimate, actual)
+        assert estimate >= actual, (sort, value.dtype, readable, estimate, actual)
+
+
+def test_rle_upper_bound_rejects_before_materializing_multiple_digit_runs(monkeypatch, cat):
+    value = np.zeros((1, 1_000_000), dtype=np.uint8)
+    for start in range(200, value.size, 400):
+        value.flat[start:start + 200] = 1
+    actual = len(json.dumps(fullseye.to_jsonable(value, "region"),
+                            ensure_ascii=False).encode("utf-8"))
+    estimate = _estimated_json_bytes(value, "region")
+    assert estimate >= actual > 16_000
+
+    store = HandleStore(roots=[], max_bytes=2_000_000, thumb_dir=None)
+    handle = _put(store, value, "region")
+    calls = []
+
+    def forbidden(*_args, **_kwargs):
+        calls.append(True)
+        raise AssertionError("to_jsonable must not run above the response budget")
+
+    monkeypatch.setattr(fullseye, "to_jsonable", forbidden)
+    result = call_tool("fullseye_export_json", {"handle": handle}, cat, store,
+                       max_structured_bytes=16_000)
+    assert result["isError"] is True
+    assert calls == []
 
 
 @pytest.mark.parametrize("value", [

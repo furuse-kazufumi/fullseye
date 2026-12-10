@@ -133,6 +133,20 @@ def test_with_a_single_operator_the_interaction_cells_are_the_ones_that_vanish()
         assert np.isfinite(float(A["ss"][j])) and np.isfinite(float(A["ms"][j]))
 
 
+def test_zero_residual_anova_reports_defined_infinite_f_ratios():
+    table = {
+        "part": ["p1"] * 4 + ["p2"] * 4,
+        "operator": ["a", "a", "b", "b"] * 2,
+        "value": [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0],
+    }
+    result = spc.msa_anova_table(table)
+    f_values = dict(zip(result["source"], result["f"]))
+    p_values = dict(zip(result["source"], result["p"]))
+    assert np.isposinf(f_values["part"]) and np.isposinf(f_values["operator"])
+    assert p_values["part"] == 0.0 and p_values["operator"] == 0.0
+    assert np.isnan(f_values["interaction"]) and np.isnan(p_values["interaction"])
+
+
 def test_the_anova_table_satisfies_its_internal_identities_on_arbitrary_input():
     """★表の**内部恒等式**を任意の入力で固定する(公表例題とは独立の門)。
 
@@ -820,6 +834,19 @@ def test_a_fractional_power_is_refused():
     with pytest.raises(ValueError, match="whole number"):
         spc.gum_monte_carlo({"u": [1.0], "sensitivity": [1.0], "value": [0.0],
                              "power": [0.5]}, n=10_000, value="value", power="power")
+
+
+def test_gum_monte_carlo_rejects_near_integer_power_and_keeps_integer_result():
+    with pytest.raises(ValueError, match="whole number"):
+        spc.gum_monte_carlo({"u": [1.0], "sensitivity": [1.0], "power": [1.000001]},
+                             n=1_000, seed=0, power="power")
+    result = spc.gum_monte_carlo(
+        {"u": [1.0], "sensitivity": [2.0], "value": [10.0], "power": [2.0]},
+        n=1_000, seed=3, value="value", power="power")
+    np.testing.assert_allclose(
+        [result["u_monte_carlo"][0], result["mean"][0], result["low"][0], result["high"][0]],
+        [40.39119596016389, 203.5691700556107, 126.65163462665794, 280.5877590247783],
+        rtol=0.0, atol=0.0)
 
 
 # --------------------------------------------------------------------------- #

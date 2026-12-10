@@ -222,6 +222,15 @@ def test_hotelling_rejects_zero_features():
         spc.spc_hotelling_t2(np.empty((4, 0)))
 
 
+def test_hotelling_rejects_empty_known_chart_and_keeps_known_t2_values():
+    with pytest.raises(ValueError, match="at least 1 observation"):
+        spc.spc_hotelling_t2(np.empty((0, 2)), mean=np.zeros(2), cov=np.eye(2))
+    actual = spc.spc_hotelling_t2(np.array([[1.0, 0.0], [0.0, 1.0]]),
+                                  mean=np.zeros(2), cov=np.eye(2))
+    assert actual["phase"] == "known"
+    np.testing.assert_array_equal(actual["t2"], np.array([1.0, 1.0]))
+
+
 def test_hotelling_rejects_too_few_observations():
     with pytest.raises(ValueError):
         spc.spc_hotelling_t2(np.random.default_rng(10).normal(0, 1, size=(3, 4)))

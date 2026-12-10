@@ -1014,6 +1014,7 @@ def test_marks_errors_breakpoints_and_brackets_become_selections(qapp):
     ed.assist.set_errors({3: "unknown op"})
     ed.assist.set_breakpoints({2})
     ed.assist.set_executing(1)
+    ed.assist._deco_timer.stop()                                      # Avoid a queued/manual race / 手動更新と競合させない
     ed.assist.refresh_decorations()
     sels = ed.extraSelections()
     waves = [s for s in sels if s.format.underlineStyle() == s.format.UnderlineStyle.WaveUnderline]
@@ -1026,6 +1027,7 @@ def test_marks_errors_breakpoints_and_brackets_become_selections(qapp):
     cur = ed.textCursor()
     cur.setPosition(ed.document().findBlockByNumber(1).position() + 8)       # foo( の ( の右
     ed.setTextCursor(cur)
+    ed.assist._deco_timer.stop()
     ed.assist.refresh_decorations()
     sels = ed.extraSelections()
     assert sels, "no extra selections at all"
@@ -1037,6 +1039,7 @@ def test_same_name_is_highlighted_under_cursor(qapp):
     cur = ed.textCursor()
     cur.setPosition(ed.document().findBlockByNumber(1).position() + 8)
     ed.setTextCursor(cur)
+    ed.assist._deco_timer.stop()
     ed.assist.refresh_decorations()
     th = syn.THEMES["dark"]
     occ = [s for s in ed.extraSelections() if s.format.background().color().name() == th.occurrence_bg]
@@ -1097,12 +1100,14 @@ def test_signature_tip_bolds_current_param(qapp):
     import studio_pyedit_qt as Q
     ed = make_editor(qapp, "x = gaussian(img, ")
     cur = ed.textCursor(); cur.movePosition(cur.MoveOperation.End); ed.setTextCursor(cur)
+    ed.assist._sig_timer.stop()                                       # Avoid a queued/manual race / 手動更新と競合させない
     ed.assist.update_signature()
     tip = ed.assist.tip
     assert tip.isVisible()
     html = tip.label.text()
     assert "<b" in html and "a=0.5" in html and "blur σ" in html
     ed.setPlainText("x = 3")
+    ed.assist._sig_timer.stop()
     ed.assist.update_signature()
     assert not tip.isVisible()
 
@@ -1147,6 +1152,7 @@ def test_assist_attaches_to_an_existing_plain_editor(qapp):
     pump(qapp, 20)
     assert fmt_at(plain, 0, 0).foreground().color().name() == syn.THEMES["light"].style("keyword").color
     assist.external_selections = lambda: []
+    assist._deco_timer.stop()                                          # Avoid a queued/manual race / 手動更新と競合させない
     assist.refresh_decorations()
     assert assist.provider is not None
 
@@ -1163,6 +1169,7 @@ def test_keystroke_redraw_time_on_5000_lines(qapp):
     for _ in range(15):
         t = time.perf_counter()
         ed.textCursor().insertText("x")
+        ed.assist._deco_timer.stop()                                  # Measure one manual draw / 手動描画だけを測る
         ed.assist.refresh_decorations()
         ed.viewport().repaint()
         qapp.processEvents()

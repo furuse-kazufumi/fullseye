@@ -651,6 +651,33 @@ def path_to_expression(path: Sequence) -> str:
 _NO_ATTR = object()
 
 
+def _base_item(value, key):
+    if _isinst(value, dict):
+        if not dict.__contains__(value, key):
+            raise KeyError(key)
+        return dict.__getitem__(value, key)
+    if _isinst(value, list) and type(key) is int:
+        return list.__getitem__(value, key)
+    if _isinst(value, tuple) and type(key) is int:
+        return tuple.__getitem__(value, key)
+    raise KeyError(key)
+
+
+def _base_element(value, index):
+    if type(index) is not int or index < 0:
+        raise KeyError(index)
+    if _isinst(value, set):
+        iterator = set.__iter__(value)
+    elif _isinst(value, frozenset):
+        iterator = frozenset.__iter__(value)
+    else:
+        raise KeyError(index)
+    try:
+        return next(itertools.islice(iterator, index, index + 1))
+    except StopIteration as exc:
+        raise KeyError(index) from exc
+
+
 def resolve_path(ns: Mapping, path: Sequence):
     """路をたどって値を返す(プロパティは呼ばない)。たどれなければ ``KeyError``。"""
     if not path or path[0][0] != "name":
@@ -658,7 +685,7 @@ def resolve_path(ns: Mapping, path: Sequence):
     cur = ns[path[0][1]]
     for kind, key in path[1:]:
         if kind == "item":
-            cur = cur[key]
+            cur = _base_item(cur, key)
         elif kind == "attr":
             d = _object_dict(cur)
             if d is not None and key in d:
@@ -670,9 +697,11 @@ def resolve_path(ns: Mapping, path: Sequence):
                 if safe.type_name(cur) == "member_descriptor":
                     raise KeyError(key)
         elif kind == "field":
-            cur = cur[key]
+            if not _isinst(cur, np.ndarray) or not cur.dtype.names or key not in cur.dtype.names:
+                raise KeyError(key)
+            cur = np.ndarray.__getitem__(cur, key)
         elif kind == "elem":
-            cur = list(itertools.islice(iter(cur), key + 1))[key]
+            cur = _base_element(cur, key)
         else:
             raise KeyError(kind)
     return cur

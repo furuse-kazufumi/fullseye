@@ -695,7 +695,7 @@ def test_vol_euler_number_splits_tunnels_from_cavities():
         volops.vol_euler_number(solid, connectivity=7)
 
 
-def test_vol_euler_number_supports_self_dual_18_connectivity():
+def test_vol_euler_number_supports_18_18_prime_connectivity():
     solid = np.zeros((24, 24, 24), dtype=bool)
     solid[5:19, 5:19, 5:19] = True
     shell = solid.copy()
@@ -714,6 +714,43 @@ def test_vol_euler_number_supports_self_dual_18_connectivity():
     edge[0, 0, 0] = edge[1, 1, 0] = True
     assert volops.vol_euler_number(corner, connectivity=18)["objects"] == 2
     assert volops.vol_euler_number(edge, connectivity=18)["objects"] == 1
+
+
+def test_vol_euler_number_18_uses_the_published_18_18_prime_pair():
+    """Six face neighbours enclose one 18-prime (six-connected) background voxel."""
+    cage = np.zeros((3, 3, 3), dtype=bool)
+    cage[0, 1, 1] = cage[2, 1, 1] = True
+    cage[1, 0, 1] = cage[1, 2, 1] = True
+    cage[1, 1, 0] = cage[1, 1, 2] = True
+
+    result = volops.vol_euler_number(cage, connectivity=18)
+    assert result == {
+        "euler": 2,
+        "objects": 1,
+        "tunnels": 0,
+        "cavities": 1,
+        "connectivity": 18,
+    }
+
+
+def test_vol_euler_number_18_all_local_patterns_have_valid_betti_numbers():
+    """Exhaust the 256 local 2x2x2 patterns used by the published lookup."""
+    positions = tuple(np.ndindex((2, 2, 2)))
+    for code in range(256):
+        pattern = np.zeros((2, 2, 2), dtype=bool)
+        for bit, index in enumerate(positions):
+            pattern[index] = bool((code >> bit) & 1)
+        result = volops.vol_euler_number(pattern, connectivity=18)
+        b0, b1, b2 = result["objects"], result["tunnels"], result["cavities"]
+        assert min(b0, b1, b2) >= 0, (code, result)
+        assert result["euler"] == b0 - b1 + b2, (code, result)
+
+
+def test_vol_euler_number_refuses_an_inconsistent_internal_euler(monkeypatch):
+    """A corrupt lookup must fail closed instead of returning a negative tunnel count."""
+    monkeypatch.setattr(volops, "_euler_number_18", lambda _mask: 2)
+    with pytest.raises(RuntimeError, match="inconsistent Betti numbers"):
+        volops.vol_euler_number(np.ones((1, 1, 1)), connectivity=18)
 
 
 def test_vol_granulometry_recovers_the_sizes_and_their_volume_fractions():

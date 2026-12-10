@@ -643,6 +643,47 @@ class TestLayout:
         assert len(np.unique(np.round(a, 9))) == n
         assert a.min() >= 0.0 and a.max() < 180.0
 
+    def test_golden_increment_scales_with_the_requested_span(self):
+        """A legal span equal to the 180-degree increment must not collapse."""
+        span = tg.GOLDEN_ANGLE_DEG
+        actual = tg.projection_angles(8, span, "golden")
+        phi = (1.0 + np.sqrt(5.0)) / 2.0
+        expected = np.mod((span / phi) * np.arange(8), span)
+        assert np.array_equal(actual, expected)
+        assert len(np.unique(np.round(actual, 12))) == 8
+
+    def test_golden_180_degree_sequence_keeps_its_release_values(self):
+        """The normal half-turn scan remains the documented 180/phi sequence."""
+        actual = tg.projection_angles(8, 180.0, "golden")
+        expected = np.mod(tg.GOLDEN_ANGLE_DEG * np.arange(8), 180.0)
+        assert np.array_equal(actual, expected)
+
+    @pytest.mark.parametrize("span", [180.0, 360.0, 137.25])
+    @pytest.mark.parametrize("scheme", ["uniform", "golden"])
+    def test_normal_spans_are_bit_identical_to_the_pre_overflow_formulas(self, scheme, span):
+        """Safe inputs keep the released arithmetic exactly / 通常域の既存値を bit 単位で保つ。"""
+        n = 17
+        start = 11.125
+        steps = np.arange(n, dtype=np.float64)
+        if scheme == "uniform":
+            expected = start + span * steps / float(n)
+        else:
+            phi = (1.0 + np.sqrt(5.0)) / 2.0
+            expected = start + np.mod((span / phi) * steps, span)
+        actual = tg.projection_angles(n, span, scheme, start_deg=start)
+        assert np.array_equal(actual, expected)
+
+    @pytest.mark.parametrize("n", [4, 17])
+    @pytest.mark.parametrize("scheme", list(tg.ANGLE_SCHEMES))
+    def test_finite_huge_spans_stay_finite_and_inside_the_requested_interval(self, scheme, n):
+        """Accepted huge spans never overflow / 受理した巨大 span でも有限な区間内に収める。"""
+        start = -23.5
+        span = 1.0e308
+        actual = tg.projection_angles(n, span, scheme, start_deg=start)
+        assert np.isfinite(actual).all()
+        assert np.all(actual >= start)
+        assert np.all(actual < start + span)
+
     def test_truncation_gap_table(self):
         """The docstring's table: uniform leaves a 149-degree hole, golden 10."""
         gaps = {}
@@ -777,11 +818,45 @@ class TestLedger:
 # --------------------------------------------------------------------------- #
 # 10. fail-closed                                                              #
 # --------------------------------------------------------------------------- #
-def test_backprojection_includes_the_last_detector_bin():
-    sinogram = np.ones((2, 4), dtype=np.float64)
-    actual = tg.backproject_sinogram(
-        sinogram, angles_deg=np.array([0.0, 90.0]), size=4, span_deg=180.0)
-    assert np.allclose(actual, np.full((4, 4), np.pi))
+def test_backprojection_distinguishes_the_last_two_detector_bins():
+    """Exact bin centres give an analytic row/column back-projection."""
+    import tomography_gpu
+
+    angles_deg = np.array([0.0, 90.0])
+    angles_rad = np.deg2rad(angles_deg)
+    weight = np.pi / 2.0
+    cases = []
+    for active_bin in (3, 2):
+        sinogram = np.zeros((2, 4), dtype=np.float64)
+        sinogram[:, active_bin] = 1.0
+        expected = np.zeros((4, 4), dtype=np.float64)
+        expected[:, active_bin] += weight
+        expected[active_bin, :] += weight
+        cases.append((sinogram, expected))
+    cases.append((np.ones((2, 4), dtype=np.float64),
+                  np.full((4, 4), np.pi, dtype=np.float64)))
+
+    gpu_geometry = tomography_gpu.parallel_slice_geometry(angles_deg, 4, (4, 4), 1)
+    for sinogram, expected in cases:
+        direct = tg.backproject_sinogram(
+            sinogram, angles_deg=angles_deg, size=4, span_deg=180.0)
+        np.testing.assert_allclose(direct, expected, rtol=0.0, atol=1e-15)
+
+        # SART の事前計算経路 / SART's precomputed-geometry route.
+        sart_route = sum(
+            tg._backproject_from_geometry(
+                sinogram[i], tg._backproject_geometry(angle, 4, 4)
+            )
+            for i, angle in enumerate(angles_rad)
+        )
+        np.testing.assert_allclose(sart_route * weight, expected, rtol=0.0, atol=1e-15)
+
+        # GPU と同じ補間器の CPU backend / CPU backend of the GPU interpolator.
+        gpu_route = tomography_gpu.voxel_backproject(
+            sinogram[:, None, :], gpu_geometry,
+            view_weight=np.full(2, weight), device="cpu", strict_u=True,
+        )[0]
+        np.testing.assert_allclose(gpu_route, expected, rtol=0.0, atol=1e-15)
 
 
 class TestFailClosed:

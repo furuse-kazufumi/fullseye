@@ -289,7 +289,7 @@ def test_414_strided_accessor_owned_and_identical():
     vals=np.arange(15,dtype="<f4").reshape(5,3)
     for i,row in enumerate(vals): raw[i*16:i*16+12]=row.tobytes()
     gltf=NS(accessors=[NS(sparse=None,bufferView=0,componentType=5126,type="VEC3",count=5,byteOffset=0)],
-            bufferViews=[NS(buffer=0,byteStride=16,byteOffset=0)])
+            bufferViews=[NS(buffer=0,byteStride=16,byteOffset=0,byteLength=len(raw))])
     got=meshio_opt._read_accessor(gltf,[raw],0,"memory")
     np.testing.assert_array_equal(got,vals)
     assert got.flags.c_contiguous

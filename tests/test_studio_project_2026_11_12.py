@@ -170,7 +170,7 @@ def test_standard_table_is_the_single_source_of_the_words():
     import importlib
     src = open(sp.__file__, encoding="utf-8").read()
     assert "PySide6" not in src.split("def build_panel")[0]                       # 上半分は Qt を import しない
-    assert "PySide6" not in importlib.import_module("studio_project").__dict__.get("__doc__", "") or True
+    assert "PySide6" not in importlib.import_module("studio_project").__dict__.get("__doc__", "")
 
 
 def test_every_word_of_the_table_has_six_languages():

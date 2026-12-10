@@ -11454,8 +11454,10 @@ def build_window(model=None, start_mode="pipeline"):
             lay = QtWidgets.QVBoxLayout(dlg)
             edit = QtWidgets.QPlainTextEdit(); edit.setReadOnly(True)
             edit.setPlainText(info.get("_traceback") or info.get("raw", "")); lay.addWidget(edit)
-            dlg.resize(680, 360); dlg.show()
+            dlg.resize(680, 360)
             win._last_error_log = edit; win._last_error_log_dialog = dlg
+            _finish_one_shot_dialog(dlg, {"_last_error_log": edit, "_last_error_log_dialog": dlg})
+            dlg.show()
         elif kind == "edit_knob":
             if isinstance(idx, int) and 0 <= idx < len(model.stages):
                 stage_list.setCurrentRow(idx); krow_a.typed.setFocus()
@@ -14855,8 +14857,9 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._data = d; dlg._use = _use
         win._localize(dlg)
         dlg.resize(W + L + 40, Hw + Hs + 2 * B + 160)
-        dlg.show()
         win._last_audio = dlg
+        _finish_one_shot_dialog(dlg, {"_last_audio": dlg})
+        dlg.show()
         return dlg
     win._show_audio_viewer = show_audio_viewer
 
@@ -14898,8 +14901,9 @@ def build_window(model=None, start_mode="pipeline"):
             report_error("Could not open document", e, open_path=path, file_kind="document"); return None
         dlg.resize(820, 640)
         win._localize(dlg)
-        dlg.show()
         win._last_document = dlg
+        _finish_one_shot_dialog(dlg, {"_last_document": dlg})
+        dlg.show()
         return dlg
     win._show_document_viewer = show_document_viewer
 
@@ -17274,8 +17278,10 @@ def build_window(model=None, start_mode="pipeline"):
         dlg.finished.connect(lambda _r: (timer.stop(), src.close()))
         show_frame(0)
         dlg._show_frame = show_frame; dlg._slider = sl; dlg._viewer = v3
-        win._localize(dlg); dlg.resize(760, 620); dlg.show()
+        win._localize(dlg); dlg.resize(760, 620)
         win._last_robot_player = dlg
+        _finish_one_shot_dialog(dlg, {"_last_robot_player": dlg})
+        dlg.show()
         return dlg
     win._show_robot_player = show_robot_player
 
@@ -19979,6 +19985,21 @@ def build_window(model=None, start_mode="pipeline"):
         return root
     win._localize = localize
 
+    def _finish_one_shot_dialog(dialog, references):
+        """Delete a one-shot modeless dialog and its retained state / 単発のモードレス窓と保持状態を片付ける。"""
+        dialog.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
+        dialog.finished.connect(lambda _result, root=dialog: _unlocalize(root))
+
+        def clear_references(*_args):
+            for name, value in references.items():
+                if getattr(win, name, None) is value:
+                    setattr(win, name, None)
+
+        dialog.destroyed.connect(clear_references)
+        return dialog
+
+    win._finish_one_shot_dialog = _finish_one_shot_dialog
+
     def _relocalize_dynamic():
         """tr() で組み立てた(ラベル表に載らない)文を、いまの言語で作り直す。コンボの先頭項目・段の欄・
         問題欄・つまみの名前と説明・空のコード欄のコメント。"""
@@ -20177,8 +20198,10 @@ def build_window(model=None, start_mode="pipeline"):
         lay = QtWidgets.QVBoxLayout(dlg)
         tb_ = QtWidgets.QTextBrowser(); tb_.setHtml(_themed_html(_drop_formats_html())); lay.addWidget(tb_)
         dlg._browser = tb_
-        dlg.resize(860, 620); dlg.show()
+        dlg.resize(860, 620)
         win._last_formats_help = dlg
+        _finish_one_shot_dialog(dlg, {"_last_formats_help": dlg})
+        dlg.show()
         return dlg
     act_formats.triggered.connect(lambda _=False: show_drop_formats())
     win._show_drop_formats = show_drop_formats
@@ -20577,8 +20600,10 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._timer = timer
         dlg._load_csv = load_csv; dlg._update_data_check = update_data_check
         dlg._insert = insert_into_editor; dlg._session_script = session_script
-        dlg.resize(1100, 760); dlg.show()
+        dlg.resize(1100, 760)
         win._last_ledger_runner = dlg
+        _finish_one_shot_dialog(dlg, {"_last_ledger_runner": dlg})
+        dlg.show()
         return dlg
     act_ledger_run.triggered.connect(lambda _=False: open_ledger_runner())
     win._open_ledger_runner = open_ledger_runner
