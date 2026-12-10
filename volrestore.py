@@ -153,6 +153,10 @@ def vol_richardson_lucy(vol, psf, iterations=10, clip_tiny=1e-12):
     recovers slowly. What converges fast is the *forward consistency*:
     re-blurring the estimate reproduces the observation almost exactly (that
     is the quantity the RL update actually optimises).
+
+    ``clip_tiny`` floors only the forward-model denominator. It does not set
+    the initial estimate's scale; every positive finite value therefore keeps
+    the arithmetic finite, although an excessively large floor suppresses the update.
     """
     v = _require_volume(vol)
     vmin = float(v.min())
@@ -223,11 +227,13 @@ def vol_richardson_lucy(vol, psf, iterations=10, clip_tiny=1e-12):
         full = full[tuple(slice(0, size) for size in full_shape)]
         return full[crop]
 
-    est = np.full(v.shape, max(float(v.mean()), ct))
+    est = np.full(v.shape, float(v.mean()))
     for _ in range(n):
         # 核のスペクトルを 1 回だけ作り(第 3 便)、同じ FFT 形で畳み込む。
         denom = convolve_crop(est, spectrum, same_crop)
         ratio = v / np.maximum(denom, ct)
         est = est * convolve_crop(ratio, mirror_spectrum, adj_crop)
         np.maximum(est, 0.0, out=est)
+        if not np.isfinite(est).all():
+            raise ValueError("vol_richardson_lucy: update became non-finite; rescale vol or clip_tiny")
     return np.ascontiguousarray(est, dtype=np.float64)

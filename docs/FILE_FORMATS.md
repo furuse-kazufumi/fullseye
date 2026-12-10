@@ -13,9 +13,9 @@
 | DICOM | `.dcm` | `volio.read_volume` | `volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_execution_record.py`<br>`tests/test_fileio_fi5_2026_12_05.py`<br>+4 | — |
 | DICOM | `.dicom` | `volio.read_volume` | `volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_fileio_fi5_2026_12_05.py`<br>`tests/test_public_api.py`<br>+3 | — |
 | ASTM E57 | `.e57` | `fileio.e57_read` | `fileio.e57_write` | `e57_read`<br>`e57_write` | optional: pye57 | `tests/test_audit_file_formats.py`<br>`tests/test_fileio_e57.py`<br>+2 | `pye57` |
-| FITS | `.fits` | `fileio.astro_fits_read` | `fileio.astro_fits_write` | `astro_fits_read`<br>`astro_fits_write` | stdlib / core | `tests/test_fileio_scientific.py`<br>`tests/test_kendama_combo.py`<br>+1 | `astropy` |
+| FITS | `.fits` | `fileio.astro_fits_read` | `fileio.astro_fits_write` | `astro_fits_read`<br>`astro_fits_write` | stdlib / core | `tests/test_fileio_scientific.py`<br>`tests/test_fixbh5_2026_12_10.py`<br>+2 | `astropy` |
 | GIF | `.gif` | — | `examplefig.save_gif`<br>`projmap.save_gif`<br>`videocube.video_write_gif` | `video_write_gif` | optional: PIL, fullseye, mujoco | `tests/test_article_media_tool_2026_11_11.py`<br>`tests/test_docs_index_reachable.py`<br>+20 | — |
-| glTF | `.gltf` | `meshio_opt.read_gltf`<br>`meshio_opt.read_gltf_merged` | — | — | stdlib / core | `tests/test_fileio_fi3_2026_12_05.py`<br>`tests/test_fileio_fi5_2026_12_05.py`<br>+3 | — |
+| glTF | `.gltf` | `meshio_opt.read_gltf`<br>`meshio_opt.read_gltf_merged` | — | — | stdlib / core | `tests/test_fileio_fi3_2026_12_05.py`<br>`tests/test_fileio_fi5_2026_12_05.py`<br>+4 | — |
 | Radiance HDR | `.hdr` | `volio.read_volume` | `specops.write_envi`<br>`volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_caps_before_conversion_2026_11_24.py`<br>`tests/test_fileio_fi5_2026_12_05.py`<br>+9 | — |
 | IMG | `.img` | `volio.read_volume` | `specops.write_envi`<br>`volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_fileio_fi5_2026_12_05.py`<br>`tests/test_public_api.py`<br>+7 | — |
 | JPEG | `.jpeg` | `raster.read_raster` | — | — | optional: cv2, imageio, tifffile | `tests/test_docs_index_reachable.py`<br>`tests/test_imgforensics.py`<br>+5 | — |
@@ -57,7 +57,7 @@
 | TMP | `.tmp` | — | `defs_io.atomic_write`<br>`studio_display.save_outputs` | — | stdlib / core | `tests/test_ci_local_tool_2026_11_10.py`<br>`tests/test_fileio_fi3_2026_12_05.py`<br>+8 | — |
 | TOML | `.toml` | `studio_params_model.read_bundle` | — | — | stdlib / core | `tests/test_c_api_sdk_static.py`<br>`tests/test_ci_local_tool_2026_11_10.py`<br>+49 | — |
 | Text/XYZ | `.txt` | `mesh.read_points` | `mesh.write_points` | — | stdlib / core | `tests/test_acquire_contract.py`<br>`tests/test_anim3d_i18n_builders_2026_10_25.py`<br>+61 | — |
-| VOL | `.vol` | `volio.read_volume` | `volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_caps_before_conversion_2026_11_24.py`<br>`tests/test_ctscan.py`<br>+39 | — |
+| VOL | `.vol` | `volio.read_volume` | `volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_caps_before_conversion_2026_11_24.py`<br>`tests/test_ctscan.py`<br>+40 | — |
 | WAV | `.wav` | `dsp.read_wav` | `dsp.write_wav` | `read_wav`<br>`write_wav` | stdlib / core | `tests/test_chain_type_contracts.py`<br>`tests/test_docstring_audit_wave1_2026_10_22.py`<br>+24 | — |
 | WebM video | `.webm` | — | `video.write_video` | — | optional: PIL, imageio | `tests/test_gen_visionlab_video.py`<br>`tests/test_perf_batch20_2026_10_20.py`<br>+3 | — |
 | Excel workbook | `.xlsx` | — | `fullseye.xlsxio.save_xlsx_report` | — | optional: openpyxl | `tests/test_cli_tools_cl1_2026_12_06.py`<br>`tests/test_fileio_fi3_2026_12_05.py`<br>+5 | — |

@@ -228,7 +228,9 @@ def _pair_table(P, N, dist_step, angle_bins):
         i, j = i[keep], j[keep]
         d = P[j] - P[i]
         distance = np.linalg.norm(d, axis=1)
-        keep = distance >= 1e-9
+        # Exact duplicates have no pair direction; non-zero distances remain valid at any scale.
+        # 完全重複は方向を持たないので除外し、非零距離には絶対値の床を置かない。
+        keep = distance > 0.0
         if not np.any(keep):
             continue
         i, j, d, distance = i[keep], j[keep], d[keep], distance[keep]

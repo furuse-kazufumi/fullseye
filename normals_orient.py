@@ -111,7 +111,15 @@ def _estimate_normals_from_idx(P: np.ndarray, idx: np.ndarray) -> np.ndarray:
     nb = P[idx]                                   # (N, kq, 3)
     c = nb - nb.mean(1, keepdims=True)
     cov = np.einsum("nki,nkj->nij", c, c)         # 各点の近傍共分散 (N,3,3)
-    _, V = np.linalg.eigh(cov)                    # 昇順固有値
+    values, V = np.linalg.eigh(cov)               # 昇順固有値
+    # 局所面には独立な 2 方向が必要。線・同一点では法線が定義できない。
+    # A local surface needs two independent directions; lines/coincident points have no normal.
+    tolerance = 64.0 * np.finfo(np.float64).eps * values[:, 2]
+    bad = values[:, 1] <= tolerance
+    if np.any(bad):
+        first = int(np.flatnonzero(bad)[0])
+        raise ValueError("normal estimation needs locally non-collinear points; "
+                         "degenerate neighborhood at point %d" % first)
     normals = V[:, :, 0]                          # 最小固有値方向 = 法線
     mag = np.linalg.norm(normals, axis=1, keepdims=True)
     return normals / np.maximum(mag, 1e-12)

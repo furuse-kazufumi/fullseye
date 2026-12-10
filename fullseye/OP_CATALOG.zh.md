@@ -840,8 +840,8 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poly_fit(x, y, degree)` — 用 degree 次多项式对点列 (x, y) 做最小二乘近似，返回系数(从最高次开始)。
 - `poly_eval(coef, x)` — 在点 x 处计算多项式系数 coef(从最高次开始)的值。
 - `fft_spectrum(y, sample_spacing=1.0)` — 返回点列 y 的单边幅度谱 ``(freqs, magnitude)``。
-- `lowpass(y, cutoff=0.2)` — 对点列 y 做低通(去掉高频 = 噪声/细节，即平滑)。cutoff = 奈奎斯特比例。
-- `highpass(y, cutoff=0.2)` — 对点列 y 做高通(去掉趋势 = 低频，只保留细节、边缘与变动)。
+- `lowpass(y, cutoff=0.2)` — 对点列 y 做低通(去掉高频 = 噪声/细节，即平滑)。cutoff 是 ``[0,1]`` 内的奈奎斯特比例。
+- `highpass(y, cutoff=0.2)` — 对点列 y 做高通(去掉趋势 = 低频，只保留细节、边缘与变动)。cutoff 必须在 ``[0,1]`` 内。
 - `bandpass(y, low=0.1, high=0.4)` — 点列 y 的带通(只通过 low..high 之间的频带)。low<high(奈奎斯特比例)。
 - `smooth(y, window=5, method='exact')` — 移动平均平滑(window 为奇数窗宽，两端复制边缘)。
 - `spline_fit(x, y, smooth=0.0)` — 用三次样条对点列 (x, y) 插值/平滑，返回可求值的 spline object。

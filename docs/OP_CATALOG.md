@@ -838,8 +838,8 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - `poly_fit(x, y, degree)` — 点列 (x, y) を次数 degree の多項式で最小二乗近似し、係数を返す(最高次から)。
 - `poly_eval(coef, x)` — 多項式係数 coef(最高次から)を点 x で評価する。
 - `fft_spectrum(y, sample_spacing=1.0)` — 点列 y の片側振幅スペクトルを返す ``(freqs, magnitude)``。
-- `lowpass(y, cutoff=0.2)` — 点列 y をローパス(高周波=ノイズ/細部を落として平滑化)。cutoff=ナイキスト割合。
-- `highpass(y, cutoff=0.2)` — 点列 y をハイパス(トレンド=低周波を除き、細部・エッジ・変動だけ残す)。
+- `lowpass(y, cutoff=0.2)` — 点列 y をローパス(高周波=ノイズ/細部を落として平滑化)。cutoff=ナイキスト割合 ``[0,1]``。
+- `highpass(y, cutoff=0.2)` — 点列 y をハイパス(トレンド=低周波を除き、細部・エッジ・変動だけ残す)。cutoff は ``[0,1]``。
 - `bandpass(y, low=0.1, high=0.4)` — 点列 y のバンドパス(low..high の中間帯だけ通す)。low<high(ナイキスト割合)。
 - `smooth(y, window=5, method='exact')` — 移動平均による平滑化(window は奇数の窓幅、端はエッジ複製)。
 - `spline_fit(x, y, smooth=0.0)` — 点列 (x, y) を3次スプラインで補間/平滑化し、評価可能な spline object を返す。

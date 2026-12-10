@@ -95,6 +95,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Studio Program は不正な時間上限と変換時の非有限 knob を実行前に拒否し、変数一覧の更新で利用者が差し替えた属性を評価しません。
 - Studio Program は最後の段が終わった直後にも時間上限と停止要求を確認し、Value Inspector は辞書の任意の鍵を表示するために利用者の特殊メソッドを実行しません。
 
+### 数値・ファイル I/O・3-D の境界値
+
+- FITS/glTF の非有限・零長 transform、退化した homography・点群近傍・CT geometry、範囲外の signal cutoff を名指しで断るようにしました。
+- 校正 K の skew、非立方 volume の SH 記述子、点群特徴量の重複点、瞳ぼけの端部光束、吸収膜の R/T/A、float64 全域の volume 濃度変換、Richardson–Lucy の大きな有限 floor、自由 gauge の最小 pose graph を、それぞれ文書どおり扱うようにしました。
+
 ## 1.2.10 — 未リリース
 
 ### Studio のレポート用コピー(RC2・RC2b)
