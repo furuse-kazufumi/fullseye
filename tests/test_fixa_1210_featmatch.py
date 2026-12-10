@@ -1,7 +1,6 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License (see LICENSE).
 """featmatch の画像尺度を 1.2.9 と照合する回帰試験 / 1.2.9 image-scale regression gates."""
 
-import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -9,27 +8,33 @@ import pytest
 
 import featmatch as fm
 
-
-def _xy_fingerprint(table):
-    """座標の完全一致を短い固定値で照合する / Fingerprint exact feature coordinates."""
-    return hashlib.sha256(table["xy"].tobytes()).hexdigest()
-
-
-_SIFT_FLOAT_ATOL = {
-    # 画素単位の副画素位置は 0.001 px 未満だけ許す / Allow subpixel drift below 0.001 px.
+_FLOAT_ATOL = {
+    # 画素単位の副画素位置と尺度は 0.001 px 未満だけ許す / Allow subpixel drift below 0.001 px.
     "xy": 1e-3,
+    "scale": 1e-3,
+    # 向きの演算は OS 間で 0.01 度未満だけ許す / Allow orientation drift below 0.01 degree.
+    "angle": 1e-2,
+    # 応答は無次元 float64 なので小数 6 桁を保つ / Preserve six decimals of float64 response.
+    "response": 1e-6,
     # 正規化 float32 ヒストグラムの下位演算ビットだけ許す / Allow low-order histogram drift.
     "descriptors": 1e-5,
 }
-_SIFT_FIXTURE_PATH = Path(__file__).with_name("data") / "featmatch_sift_windows_reference.npz"
-with np.load(_SIFT_FIXTURE_PATH, allow_pickle=False) as _fixture:
-    _SIFT_FROZEN = {
-        name: _fixture[name].copy()
-        for name in ("fixa_uint8_xy", "fixa_float_xy", "fixa_float_descriptors")
+_FLOAT_FIXTURE_PATH = Path(__file__).with_name("data") / "featmatch_windows_reference.npz"
+with np.load(_FLOAT_FIXTURE_PATH, allow_pickle=False) as _fixture:
+    _FROZEN_FLOATS = {
+        case: {
+            detector: {
+                name.removeprefix(f"{case}_{detector}_"): _fixture[name].copy()
+                for name in _fixture.files
+                if name.startswith(f"{case}_{detector}_")
+            }
+            for detector in ("sift", "orb")
+        }
+        for case in ("fixa_uint8", "fixa_float")
     }
 
 
-def _assert_sift_float_field(actual, expected, *, name):
+def _assert_float_field(actual, expected, *, name):
     """形・型・順序を保ち、OS 間の下位桁だけ許す / Allow only low-order OS drift."""
     actual = np.asarray(actual)
     assert actual.shape == expected.shape, name
@@ -38,25 +43,21 @@ def _assert_sift_float_field(actual, expected, *, name):
         actual,
         expected,
         rtol=0.0,
-        atol=_SIFT_FLOAT_ATOL[name],
+        atol=_FLOAT_ATOL[name],
         equal_nan=False,
     )
 
 
 @pytest.mark.parametrize(
-    ("detector", "expected_count", "expected_xy_fingerprint"),
+    ("detector", "expected_count"),
     [
-        (fm.features_sift, 206, None),
-        (
-            fm.features_orb,
-            243,
-            "ee3a1d287e8e0a8a9e49659cd0d691d64e1ee7e1356000ad324ca3f399e96c6c",
-        ),
+        (fm.features_sift, 206),
+        (fm.features_orb, 243),
     ],
     ids=("sift", "orb"),
 )
 def test_same_0255_values_match_129_for_all_integer_and_float_dtypes(
-    detector, expected_count, expected_xy_fingerprint
+    detector, expected_count
 ):
     """同じ 0..255 値は型によらず 1.2.9 と一致する / Match 1.2.9 across dtypes."""
     scene = fm.synthetic_scene((128, 128), seed=3)
@@ -67,28 +68,53 @@ def test_same_0255_values_match_129_for_all_integer_and_float_dtypes(
     ]
 
     reference_xy = tables[0]["xy"]
+    detector_name = detector.__name__.removeprefix("features_")
+    expected_fields = _FROZEN_FLOATS["fixa_uint8"][detector_name]
     for table in tables:
         assert len(table["xy"]) == expected_count
-        if detector is fm.features_sift:
-            _assert_sift_float_field(
-                table["xy"], _SIFT_FROZEN["fixa_uint8_xy"], name="xy"
-            )
-        else:
-            assert _xy_fingerprint(table) == expected_xy_fingerprint
+        actual_float_fields = {
+            name
+            for name, column in table.items()
+            if np.issubdtype(np.asarray(column).dtype, np.floating)
+        }
+        assert actual_float_fields == set(expected_fields), detector_name
+        for name, expected in expected_fields.items():
+            _assert_float_field(table[name], expected, name=name)
         assert np.array_equal(table["xy"], reference_xy)
 
 
-def test_float_featmatch_output_remains_bit_stable():
+def test_float_featmatch_output_remains_within_frozen_tolerances():
     """SPD1 後の float 結果を許容差つきで保つ / Preserve post-SPD1 float values."""
     scene = fm.synthetic_scene((256, 256), seed=3)
     table = fm.features_sift(scene)
     assert len(table["xy"]) == 139
-    _assert_sift_float_field(table["xy"], _SIFT_FROZEN["fixa_float_xy"], name="xy")
-    _assert_sift_float_field(
-        table["descriptors"],
-        _SIFT_FROZEN["fixa_float_descriptors"],
-        name="descriptors",
-    )
+    expected_fields = _FROZEN_FLOATS["fixa_float"]["sift"]
+    actual_float_fields = {
+        name
+        for name, column in table.items()
+        if np.issubdtype(np.asarray(column).dtype, np.floating)
+    }
+    assert actual_float_fields == set(expected_fields)
+    for name, expected in expected_fields.items():
+        _assert_float_field(table[name], expected, name=name)
+
+
+@pytest.mark.parametrize(
+    ("case", "detector", "name"),
+    [
+        (case, detector, name)
+        for case, detectors in _FROZEN_FLOATS.items()
+        for detector, fields in detectors.items()
+        for name in fields
+    ],
+)
+def test_frozen_float_tolerances_reject_a_two_tolerance_shift(case, detector, name):
+    expected = _FROZEN_FLOATS[case][detector][name]
+    mutated = expected.copy()
+    mutated.flat[0] += 2 * _FLOAT_ATOL[name]
+
+    with pytest.raises(AssertionError):
+        _assert_float_field(mutated, expected, name=name)
 
 
 def test_bool_image_handling_matches_129():
