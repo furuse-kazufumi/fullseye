@@ -12,7 +12,7 @@
 <p>fixed: 基準の 2-D 画像。</p>
 <p>method: <code style="color:#22d3bf">ACCURACY_METHODS</code>。</p>
 <p>offsets_px: 試す並進の大きさ [px] の並び(正、昇順でなくてよい)。</p>
-<p>n_directions: 方向の数。</p>
+<p>n_directions: 方向の数。<code style="color:#22d3bf">len(offsets_px) * n_directions</code> は 360 試行以下。</p>
 <p>success_px: 成功とみなす EPE の平均の上限 [px]。</p>
 <p>rotation_deg: 並進に加える回転(中心まわり、度)。</p>
 <p>modality / noise_sigma / seed / method_kwargs: <code style="color:#22d3bf">register_accuracy_map</code> と同じ。</p>
@@ -22,7 +22,7 @@
 <p><code style="color:#22d3bf">median_epe</code> / <code style="color:#22d3bf">n_trials</code> / <code style="color:#22d3bf">failures</code>)/ <code style="color:#22d3bf">capture_range_px</code> / <code style="color:#22d3bf">method</code> / <code style="color:#22d3bf">success_px</code> /</p>
 <p><code style="color:#22d3bf">rotation_deg</code> / <code style="color:#22d3bf">modality</code>。</p>
 <p>Raises:</p>
-<p>ValueError: 画像が不正 / method・modality が違う / 引数が値域外。</p>
+<p>ValueError: 画像が不正 / method・modality が違う / 引数が値域外 / 試行数が安全上限を超える。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidematchreg:matching_registration">Leitfaden zur Familie matching_registration</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

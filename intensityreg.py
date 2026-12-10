@@ -89,6 +89,17 @@ ECC_MOTIONS = ("translation", "euclidean", "affine", "homography")
 MI_MODELS = ("rigid", "similarity", "affine")
 MODALITIES = ("same", "inverted", "gamma", "folded")
 ACCURACY_METHODS = ("ecc", "mi", "ffd", "demons", "phase")
+_MAX_OPTIMIZER_ITERATIONS = 10_000
+_MAX_CAPTURE_TRIALS = 360
+
+
+def _check_iteration_limit(value, name, op):
+    """反復数を実行前に制限する / Bound user-controlled optimizer work before running."""
+    if value > _MAX_OPTIMIZER_ITERATIONS:
+        raise ValueError(
+            "%s: %s=%d exceeds the safe limit %d"
+            % (op, name, value, _MAX_OPTIMIZER_ITERATIONS)
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -429,6 +440,7 @@ def register_ecc(fixed, moving, motion="affine", n_iter=200, eps=1e-6, warp_init
     if motion not in ECC_MOTIONS:
         raise ValueError("%s: motion must be one of %s, got %r" % (op, ECC_MOTIONS, motion))
     n = _pos(n_iter, "n_iter", op, integer=True)
+    _check_iteration_limit(n, "n_iter", op)
     e = _pos(eps, "eps", op)
     lv = _auto_levels(levels, T.shape, op)
     sg = _pos(smooth_sigma, "smooth_sigma", op, allow_zero=True)
@@ -598,6 +610,7 @@ def register_mi(fixed, moving, model="affine", bins=32, metric="nmi", levels=Non
         )
     lv = _auto_levels(levels, F.shape, op)
     mi_ = _pos(max_iter, "max_iter", op, integer=True)
+    _check_iteration_limit(mi_, "max_iter", op)
     mo = _pos(min_overlap, "min_overlap", op)
     if mo >= 1:
         raise ValueError("%s: min_overlap must be < 1" % op)
@@ -850,6 +863,7 @@ def register_ffd(fixed, moving, grid_spacing=8, levels=None, max_iter=150, reg_w
         raise ValueError("%s: grid_spacing must be >= 4 px, got %r" % (op, grid_spacing))
     lv = _auto_levels(levels, F.shape, op)
     mi_ = _pos(max_iter, "max_iter", op, integer=True)
+    _check_iteration_limit(mi_, "max_iter", op)
     lam = _pos(reg_weight, "reg_weight", op, allow_zero=True)
     mem = _pos(membrane_weight, "membrane_weight", op, allow_zero=True)
     mcs = _pos(min_coarse_spacing, "min_coarse_spacing", op)
@@ -1123,7 +1137,7 @@ def register_capture_range(fixed, method="ecc", offsets_px=(1, 2, 4, 8, 12, 16, 
         fixed: 基準の 2-D 画像。
         method: :data:`ACCURACY_METHODS`。
         offsets_px: 試す並進の大きさ [px] の並び(正、昇順でなくてよい)。
-        n_directions: 方向の数。
+        n_directions: 方向の数。``len(offsets_px) * n_directions`` は 360 試行以下。
         success_px: 成功とみなす EPE の平均の上限 [px]。
         rotation_deg: 並進に加える回転(中心まわり、度)。
         modality / noise_sigma / seed / method_kwargs: :func:`register_accuracy_map` と同じ。
@@ -1135,7 +1149,7 @@ def register_capture_range(fixed, method="ecc", offsets_px=(1, 2, 4, 8, 12, 16, 
         ``rotation_deg`` / ``modality``。
 
     Raises:
-        ValueError: 画像が不正 / method・modality が違う / 引数が値域外。
+        ValueError: 画像が不正 / method・modality が違う / 引数が値域外 / 試行数が安全上限を超える。
     """
     op = "register_capture_range"
     F = _image(fixed, "fixed", op)
@@ -1145,6 +1159,12 @@ def register_capture_range(fixed, method="ecc", offsets_px=(1, 2, 4, 8, 12, 16, 
     if not offs:
         raise ValueError("%s: offsets_px is empty" % op)
     nd = _pos(n_directions, "n_directions", op, integer=True)
+    n_trials = len(offs) * nd
+    if n_trials > _MAX_CAPTURE_TRIALS:
+        raise ValueError(
+            "%s: %d trials from %d offsets and n_directions=%d exceed the safe limit %d"
+            % (op, n_trials, len(offs), nd, _MAX_CAPTURE_TRIALS)
+        )
     sp = _pos(success_px, "success_px", op)
     rot = rotation_deg
     if isinstance(rot, bool) or not isinstance(rot, (int, float)) or not math.isfinite(rot):
