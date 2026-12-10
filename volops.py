@@ -93,7 +93,7 @@ and caps the voxel count *before* any heavy allocation. A malformed input raises
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 import arrayguard as _arrayguard
 from backend_safe import require_finite, require_int_param, require_positive_finite

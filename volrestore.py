@@ -32,7 +32,9 @@ from __future__ import annotations
 import numpy as np
 
 import arrayguard as _arrayguard
-from scipy.signal import fftconvolve
+from lazy_optional import lazy_attribute
+
+fftconvolve = lazy_attribute("scipy.signal", "fftconvolve")
 
 __all__ = ["vol_richardson_lucy", "vol_gaussian_psf", "VOLRESTORE_OPS",
            "MAX_VOXELS"]

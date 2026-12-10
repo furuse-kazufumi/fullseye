@@ -14,6 +14,7 @@ import io
 import importlib.metadata
 import importlib.util
 import json
+import ntpath
 import os
 import shlex
 import ssl
@@ -292,7 +293,7 @@ def collect(*, env: Optional[dict[str, str]] = None, executable: Optional[str] =
     ))
     path_sep = ";" if windows else os.pathsep
     path_parts = [p for p in environment.get("PATH", "").split(path_sep) if p]
-    exe_dir = (exe.rsplit("\\", 1)[0] if windows and "\\" in exe else os.path.dirname(exe))
+    exe_dir = ntpath.dirname(exe) if windows else os.path.dirname(exe)
     has_python_dir = exe_dir in path_parts
     command_names = ("python.exe", "py.exe", "python", "py") if windows else ("python", "python3")
     has_python_command = any((Path(folder) / name).is_file() for folder in path_parts for name in command_names)

@@ -24,7 +24,11 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
-from scipy.ndimage import convolve, distance_transform_edt, maximum_filter
+from lazy_scipy import lazy_attribute, ndimage
+
+convolve = lazy_attribute("scipy.ndimage", "convolve")
+distance_transform_edt = lazy_attribute("scipy.ndimage", "distance_transform_edt")
+maximum_filter = lazy_attribute("scipy.ndimage", "maximum_filter")
 
 __all__ = [
     "distance_ridge",
@@ -78,10 +82,10 @@ def distance_ridge(vol, min_radius=0.0):
     """
     mask = _as_binary_volume(vol)
     min_radius = require_positive_finite(min_radius, "min_radius", "distance_ridge", allow_zero=True)
-    edt = distance_transform_edt(mask).astype(np.float64)
+    edt = ndimage.distance_transform_edt(mask).astype(np.float64)
     # 3x3x3 の最大値フィルタ(外側 = 背景 = 0)。自分自身を含むので edt >= local_max は
     # 「26 近傍で最大(タイ許容)」= 局所極大を意味する。
-    local_max = maximum_filter(edt, size=3, mode="constant", cval=0.0)
+    local_max = ndimage.maximum_filter(edt, size=3, mode="constant", cval=0.0)
     ridge_mask = mask & (edt >= local_max) & (edt > min_radius)
     return ridge_mask, edt
 
@@ -164,7 +168,7 @@ def _skeleton_degree(skel):
     """各骨格 voxel の 26 近傍次数(骨格 voxel の数)。"""
     kernel = np.ones((3, 3, 3), dtype=np.int32)
     kernel[1, 1, 1] = 0
-    return convolve(skel.astype(np.int32), kernel, mode="constant", cval=0)
+    return ndimage.convolve(skel.astype(np.int32), kernel, mode="constant", cval=0)
 
 
 def _ensure_skeleton(vol, name="vol"):
@@ -702,7 +706,7 @@ def topology_signature(skeleton):
     skel = _as_binary_volume(skeleton, name="skeleton")
     kernel = np.ones((3, 3, 3), dtype=np.int32)
     kernel[1, 1, 1] = 0
-    degree = convolve(skel.astype(np.int32), kernel, mode="constant", cval=0)
+    degree = ndimage.convolve(skel.astype(np.int32), kernel, mode="constant", cval=0)
     deg = degree[skel]                                            # 骨格 voxel の次数のみ
     if deg.size == 0:
         return {"endpoints": 0, "branches": 0, "normal": 0, "isolated": 0,

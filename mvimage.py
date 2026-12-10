@@ -15,7 +15,7 @@ docstring に書く。比較で測っていない優劣は書かない。
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 from backend_safe import require_int_param
 
 

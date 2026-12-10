@@ -30,9 +30,13 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_int_param
-from scipy.spatial import cKDTree
-from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import minimum_spanning_tree, connected_components
+from lazy_optional import lazy_attribute
+
+cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
+from lazy_scipy import lazy_attribute
+coo_matrix = lazy_attribute("scipy.sparse", "coo_matrix")
+minimum_spanning_tree = lazy_attribute("scipy.sparse.csgraph", "minimum_spanning_tree")
+connected_components = lazy_attribute("scipy.sparse.csgraph", "connected_components")
 
 __all__ = ["estimate_normals", "orient_normals", "estimate_oriented_normals"]
 

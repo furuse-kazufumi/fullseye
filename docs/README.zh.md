@@ -3,7 +3,7 @@ title: "Fullseye 文档索引"
 description: "本页汇总Fullseye文档索引以及安装、运行和Studio使用入口。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: bf68b1082332 -->
+<!-- i18n-source-sha: c3e09847755f -->
 # Fullseye 文档索引
 
 <img src="assets/img/fullseye_256.png" alt="Fullseye 标志" width="80" height="80">
@@ -82,7 +82,7 @@ lang: zh-CN
 
 这里的数字都不是手写的: `tools/gen_trust_block.py` 根据 `docs/` 中的测量数据(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)生成本节,若本节与数据不一致,`tests/test_trust_block.py` 就会失败。每个数字都附有测量时的版本和日期。
 
-**回归测试 34,408 个** — 包含在 1.2.9 中,commit `c5a0cd96f5`,2026-12-08 用 `pytest --collect-only` 统计(安装了全部可选后端的环境。未安装时,依赖该后端的测试不会被收集,数量会更少)。
+**回归测试 34,477 个** — 包含在 1.2.10 中,commit `37482f5ae2`,2026-12-09 用 `pytest --collect-only` 统计(安装了全部可选后端的环境。未安装时,依赖该后端的测试不会被收集,数量会更少)。
 
 ### 新增一个算子时,有哪些检查会验证它
 
@@ -106,7 +106,7 @@ lang: zh-CN
 
 ### 验证阶段
 
-101 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.2.9)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
+101 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.2.10)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
 
 | 阶段 | 含义 | 能力 |
 |---|---|---|
@@ -138,6 +138,7 @@ lang: zh-CN
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.2.8 | 2026-12-08 | 3,853 | 2,889 | 1,017 | 318 | 34,291 |
 | 1.2.9 | 2026-12-08 | 3,853 | 2,889 | 1,017 | 318 | 34,408 |
+| 1.2.10 | 2026-12-09 | 3,853 | 2,889 | 1,017 | 318 | 34,477 |
 
 - 0.1.0–0.1.8 的 HALCON 对应数 323 是当时的记录值;自 0.1.9 起按修订后的计数方法为 979(并非新增了 656 个实现)。
 - 0.2.0 首次将类型化台账纳入索引: 918 → 1,942 是计数口径的变化,并非新的实现(台账自 0.1.6 起就存在,但在索引之外)。

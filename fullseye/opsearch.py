@@ -32,7 +32,7 @@ import re
 import time
 import unicodedata
 from collections import Counter
-from difflib import get_close_matches
+from difflib import SequenceMatcher, get_close_matches
 
 __all__ = ["search_ops", "plan", "describe", "choose", "plan_chain", "op_cards", "tuning_cards", "choose_op", "required_inputs", "param_space",
            "pipeline_shape", "pattern_skeleton", "sort_guide",
@@ -109,16 +109,161 @@ _CACHE: dict = {}
 NAME_HINT_CUTOFF = 0.65
 
 
-def near_names(value: str, choices, limit: int = 3) -> list[str]:
-    """Return genuinely close names using the shared public hint threshold.
+def _near_name_metrics(value: str, candidate: str):
+    """Return normalized edit, run, prefix, and sequence metrics.
 
-    共通閾値を満たす名前だけを、決定的な順序で最大 *limit* 件返す。
+    The underscore-free form is only a spelling aid: the returned candidate is
+    still the public spelling. / アンダースコアを無視した綴りの指標を返すが、
+    返す候補そのものは公開名の綴りを保つ。
+    """
+    left = str(value).casefold().replace("_", "")
+    right = str(candidate).casefold().replace("_", "")
+    rows = list(range(len(right) + 1))
+    for i, char in enumerate(left, 1):
+        previous, rows[0] = rows[0], i
+        for j, other in enumerate(right, 1):
+            old = rows[j]
+            rows[j] = min(rows[j] + 1, rows[j - 1] + 1, previous + (char != other))
+            previous = old
+    distance = rows[-1]
+    match = SequenceMatcher(None, left, right)
+    common = match.find_longest_match(0, len(left), 0, len(right)).size
+    shorter = max(1, min(len(left), len(right)))
+    prefix = 0
+    for left_char, right_char in zip(left, right):
+        if left_char != right_char:
+            break
+        prefix += 1
+    return distance, common / shorter, prefix / shorter, match.ratio()
+
+
+def _near_name_shape(value: str, candidate: str):
+    """Return cheap normalized shape metrics before edit distance. / 編集距離前の軽い形状指標。"""
+    left, right = (str(value).casefold().replace("_", ""),
+                   str(candidate).casefold().replace("_", ""))
+    shorter = max(1, min(len(left), len(right)))
+    match = SequenceMatcher(None, left, right)
+    common = match.find_longest_match(0, len(left), 0, len(right)).size
+    prefix = 0
+    for left_char, right_char in zip(left, right):
+        if left_char != right_char:
+            break
+        prefix += 1
+    return left, right, common / shorter, prefix / shorter, match.ratio()
+
+
+def near_names(value: str, choices, limit: int = 3) -> list[str]:
+    """Return genuinely close names through the shared public typo gate.
+
+    One- and two-edit mistakes, case/underscore changes, and established token
+    prefix forms are ranked first. Once one such match proves the query is a
+    typo, the measured public threshold may add useful alternatives up to *limit*.
+    1～2 文字の誤り・大小文字・下線・既知のトークン接頭辞形を先に順位付けし、
+    誤記と確認できた時だけ共通閾値の補助候補を最大 *limit* 件まで足す。
     """
     if not isinstance(value, str) or not value or limit <= 0:
         return []
-    ordered = sorted({str(x).lower() for x in choices if x is not None
-                      and str(x).lower() != value.lower()})
-    return get_close_matches(value.lower(), ordered, n=limit, cutoff=NAME_HINT_CUTOFF)
+    pool = tuple(sorted({str(item) for item in choices if item is not None}))
+    normalized = {candidate: candidate.casefold().replace("_", "") for candidate in pool}
+    query_fold = value.casefold()
+    query = query_fold.replace("_", "")
+    query_tokens = tuple(token for token in query_fold.split("_") if len(token) >= 4)
+    quick_names = set(get_close_matches(
+        query, sorted(set(normalized.values())), n=max(20, int(limit) * 8), cutoff=0.45))
+    for token in query_tokens:
+        quick_names.update(get_close_matches(
+            token, sorted(set(normalized.values())), n=max(20, int(limit) * 8), cutoff=0.45))
+    quick_names.update(right for right in normalized.values()
+                       if query.startswith(right) or right.startswith(query))
+    quick_names.update(normalized[candidate] for candidate in pool
+                       if (candidate.casefold().startswith(query_fold + "_")
+                           or candidate.casefold().endswith("_" + query_fold)
+                           or query_fold.startswith(candidate.casefold() + "_")
+                           or query_fold.endswith("_" + candidate.casefold())))
+
+    hits = []
+    for candidate in pool:
+        if candidate == value or normalized[candidate] not in quick_names:
+            continue
+        left, right, common_ratio, prefix_ratio, sequence_ratio = _near_name_shape(
+            value, candidate)
+        shorter = min(len(left), len(right))
+        max_len = max(len(left), len(right), 1)
+        candidate_fold = candidate.casefold()
+        close_prefix = (shorter >= 4 and len(right) >= len(left)
+                        and len(right) - len(left) <= 3 and prefix_ratio >= 0.75
+                        and len(left) - int(prefix_ratio * shorter) <= 1)
+        # Keep the established ``otsu_thresh`` -> ``otsu`` spelling hint, but
+        # do not turn arbitrary interior substrings into suggestions.
+        close_prefix_of_query = shorter >= 4 and left.startswith(right)
+        # Preserve established token-prefix forms in both directions, including
+        # ``canny`` <-> ``canny_edge`` and ``project`` <-> ``tb_project``.
+        close_token_form = shorter >= 4 and (
+            candidate_fold.startswith(query_fold + "_")
+            or candidate_fold.endswith("_" + query_fold)
+            or query_fold.startswith(candidate_fold + "_")
+            or query_fold.endswith("_" + candidate_fold))
+        token_typo = None
+        for token in query_tokens:
+            token_distance, token_common, token_prefix, token_sequence = _near_name_metrics(
+                token, candidate)
+            token_max_len = max(len(token.replace("_", "")), len(right), 1)
+            if (abs(len(token.replace("_", "")) - len(right)) <= 2
+                    and token_distance <= 2
+                    and token_distance / token_max_len <= (1.0 / 3.0)
+                    and token_common >= 0.25 and token_sequence >= 0.6):
+                row = (token_distance / token_max_len, -token_sequence,
+                       -token_prefix, -token_common)
+                token_typo = row if token_typo is None else min(token_typo, row)
+        possible_edit = (abs(len(left) - len(right)) <= 2
+                         and common_ratio >= 0.25 and sequence_ratio >= 0.6)
+        if not (close_prefix or close_prefix_of_query or close_token_form
+                or token_typo is not None or possible_edit):
+            continue
+        distance, _common, _prefix, _sequence = _near_name_metrics(value, candidate)
+        mismatches = [index for index, pair in enumerate(zip(left, right))
+                      if pair[0] != pair[1]]
+        adjacent_transposition = (
+            len(left) == len(right) and len(mismatches) == 2
+            and mismatches[1] == mismatches[0] + 1
+            and left[mismatches[0]] == right[mismatches[1]]
+            and left[mismatches[1]] == right[mismatches[0]])
+        # A neighbouring swap is one human typo even though Levenshtein counts
+        # two edits; keep short forms such as ``imgae`` -> ``image`` useful.
+        close_edit = (distance <= 2
+                      and (distance / max_len <= (1.0 / 3.0) or adjacent_transposition)
+                      and common_ratio >= 0.25 and sequence_ratio >= 0.6)
+        if close_edit or close_prefix or close_prefix_of_query or close_token_form or token_typo is not None:
+            if left == right:
+                rank = 0
+            elif close_prefix_of_query or close_token_form:
+                rank = 1
+            elif close_edit or close_prefix:
+                rank = 2
+            else:
+                rank = 3
+            if token_typo is None:
+                hits.append((rank, -sequence_ratio, distance / max_len,
+                             -prefix_ratio, -common_ratio, candidate))
+            else:
+                token_distance_ratio, neg_sequence, neg_prefix, neg_common = token_typo
+                hits.append((rank, neg_sequence, token_distance_ratio,
+                             neg_prefix, neg_common, candidate))
+    hits.sort()
+    result = [candidate for *_metrics, candidate in hits[:int(limit)]]
+
+    # FIXK measured 0.65 between a false ``nonsense`` match (0.615) and useful
+    # secondary ``gauss_filtr`` matches (0.667). Only supplement a query after
+    # the stricter edit/prefix gate found its primary candidate.
+    if result and len(result) < int(limit):
+        by_fold = {}
+        for candidate in pool:
+            if candidate != value:
+                by_fold.setdefault(candidate.casefold(), candidate)
+        extras = get_close_matches(value.casefold(), sorted(by_fold), n=int(limit),
+                                   cutoff=NAME_HINT_CUTOFF)
+        result.extend(by_fold[item] for item in extras if by_fold[item] not in result)
+    return result[:int(limit)]
 
 
 def known_vocab_preview(label: str, choices, limit: int = 7) -> list[str]:

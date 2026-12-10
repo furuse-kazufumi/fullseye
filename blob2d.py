@@ -84,7 +84,7 @@ from typing import Any, Optional
 
 import numpy as np
 from backend_safe import require_int_param
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = [
     "blob_label", "blob_features", "blob_select", "blob_select_largest",

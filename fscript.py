@@ -40,7 +40,7 @@ import os
 import re
 
 import numpy as np
-from scipy import ndimage as ndi
+from lazy_scipy import ndimage as ndi
 
 import fslib
 from fslib import FImage, ObjectSet, Region

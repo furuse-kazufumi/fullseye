@@ -15,8 +15,10 @@ GT 検証 = 合成 N カメラ+点群で観測生成 → 姿勢と点に摂動 �
 用途: 単眼/多眼 SfM の後段最適化、hand-eye 較正の精緻化、マルチカメラ計測の一括調整(Physical AI)。
 """
 import numpy as np
-from scipy.optimize import least_squares
-from scipy.spatial.transform import Rotation
+from lazy_optional import lazy_attribute
+
+least_squares = lazy_attribute("scipy.optimize", "least_squares")
+Rotation = lazy_attribute("scipy.spatial.transform", "Rotation")
 
 
 def rvec_to_R(rvec):

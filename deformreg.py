@@ -68,7 +68,7 @@ of raising.
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = [
     "warp_by_field",

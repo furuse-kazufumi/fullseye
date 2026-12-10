@@ -333,6 +333,7 @@ COMMANDS = (
     _c("save_result", "Save result…", _W, "Ctrl+S"),
     _c("save_view", "Save view as shown…", _W),
     _c("copy_result", "Copy result image", _W),
+    _c("copy_report", "Copy for report", _W, "Ctrl+Shift+C"),
     _c("quit", "Quit", _W, "Ctrl+Q"),
     _c("pymode_new", "New Python program", _W, "Ctrl+N"),
     _c("pymode_open", "Open Python program…", _W, "Ctrl+Alt+O"),

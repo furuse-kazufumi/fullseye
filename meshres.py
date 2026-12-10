@@ -55,7 +55,9 @@ import math
 
 import numpy as np
 from backend_safe import require_finite, require_int_param
-from scipy.spatial import cKDTree
+from lazy_optional import lazy_attribute
+
+cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
 
 MAX_VERTICES = 4_000_000
 MAX_FACES = 8_000_000

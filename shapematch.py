@@ -11,7 +11,7 @@ handle でなく軽量 dict。画像/テンプレートは [0,1] の 2D float64�
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 
 def _check_max_matches(value, op):

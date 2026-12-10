@@ -25,7 +25,7 @@ import itertools
 import math
 
 import numpy as np
-from scipy import ndimage as ndi
+from lazy_scipy import ndimage as ndi
 
 __all__ = [
     "disk", "threshold_otsu", "apply_hysteresis_threshold", "skeletonize", "thin",

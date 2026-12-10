@@ -18,8 +18,8 @@
     ]
   },
   "counts": {
-    "fail_closed": 11,
-    "documented_fallback": 11,
+    "fail_closed": 12,
+    "documented_fallback": 12,
     "silent_fallback": 3,
     "legitimate_empty": 22,
     "undecided": 1
@@ -375,7 +375,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2690,
+      "line": 2694,
       "exception_types": [
         "Exception"
       ],
@@ -385,8 +385,19 @@
     },
     {
       "module": "ops.py",
+      "function": "module_requirements",
+      "line": 2709,
+      "exception_types": [
+        "ValueError, TypeError, SyntaxError"
+      ],
+      "returned_or_assigned": "declared = ()",
+      "classification": "documented_fallback",
+      "reason": "docstringに代替経路が明記されている"
+    },
+    {
+      "module": "ops.py",
       "function": "<module>",
-      "line": 2759,
+      "line": 2779,
       "exception_types": [
         "Exception"
       ],
@@ -397,7 +408,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2767,
+      "line": 2787,
       "exception_types": [
         "Exception"
       ],
@@ -408,7 +419,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3046,
+      "line": 3066,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -419,7 +430,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3109,
+      "line": 3129,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -428,7 +439,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3169,
+      "line": 3189,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -439,7 +450,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3171,
+      "line": 3191,
       "exception_types": [
         "Exception"
       ],
@@ -450,7 +461,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3216,
+      "line": 3236,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -460,8 +471,19 @@
     },
     {
       "module": "ops.py",
+      "function": "decode",
+      "line": 3263,
+      "exception_types": [
+        "TypeError, ValueError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "ops.py",
       "function": "apply_genome",
-      "line": 3312,
+      "line": 3342,
       "exception_types": [
         "Exception"
       ],

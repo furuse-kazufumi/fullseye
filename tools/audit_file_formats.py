@@ -108,6 +108,31 @@ def _imports(tree: ast.Module, local: set[str]) -> tuple[set[str], set[str]]:
     return required, optional
 
 
+def _declared_optional_dependencies(tree: ast.Module) -> set[str]:
+    """Read a backend's static lazy-dependency declaration.
+
+    Lazy proxy calls are intentionally not imports, so the backend declaration
+    keeps this independent audit truthful. 遅延 proxy は import ではないため、
+    backend の宣言を読んで独立監査の依存表示を保つ。
+    """
+    for node in tree.body:
+        value = None
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if any(isinstance(target, ast.Name) and target.id == "OPTIONAL_DEPENDENCIES"
+                   for target in targets):
+                value = node.value
+        if value is None:
+            continue
+        try:
+            declared = ast.literal_eval(value)
+        except (ValueError, TypeError, SyntaxError):
+            return set()
+        if isinstance(declared, (tuple, list, set, frozenset)):
+            return {name for name in declared if isinstance(name, str)}
+    return set()
+
+
 def _lazy_imports_and_calls(tree: ast.Module, local: set[str]):
     """Map each function to its lazy imports and same-module call targets."""
     imports, calls = {}, {}
@@ -157,6 +182,7 @@ def _source_inventory():
             continue
         module = _module_name(path)
         required, optional = _imports(tree, local)
+        optional.update(_declared_optional_dependencies(tree))
         lazy_imports, calls = _lazy_imports_and_calls(tree, local)
         globals_by_name = {}
         for node in tree.body:

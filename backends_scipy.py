@@ -8,7 +8,8 @@ single-gray-image ones; exception-safe, output in [0,1]. Prefixed `xsp_`.
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
+from lazy_optional import lazy_module
 
 from backend_safe import signed01
 
@@ -92,7 +93,7 @@ DOCS = {
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     out = []
     try:
-        from scipy import signal
+        signal = lazy_module("scipy.signal")
 
         def _wiener(v, a, b):
             """Wiener 適応フィルタ（``scipy.signal.wiener``）でノイズを抑える。
@@ -142,7 +143,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         pass
 
     try:
-        from scipy import fft as sfft
+        from lazy_scipy import fft as sfft
 
         def _dct(v, a, b):
             """2 次元離散コサイン変換（DCT-II, ortho 正規化）のパワースペクトルを対数圧縮して表示する。
@@ -191,7 +192,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
 
     # scipy.signal spline / detrend + ndimage morphological laplace / chamfer distance
     try:
-        from scipy import signal as _sig
+        _sig = lazy_module("scipy.signal")
 
         out += [
             Op("xsp_cspline_smooth", "smoothing", "", IMAGE, IMAGE, _safe(

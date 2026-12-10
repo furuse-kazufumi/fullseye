@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 from fslib import FsValueError
 import ops

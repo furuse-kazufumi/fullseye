@@ -200,9 +200,15 @@ def test_accuracy_bench_valid_md_path_does_not_touch_repo_doc(tmp_path, monkeypa
     assert md.exists() and repo_doc.read_bytes() == before
 
 
-@pytest.mark.parametrize("bad", [[], np.zeros(17), np.zeros((2, 9)), np.zeros((1, 18))],
-                         ids=["empty", "short", "two_dimensional", "row_vector"])
-def test_genome_entry_points_raise_on_unindexable_shapes(bad):
+@pytest.mark.parametrize(
+    "bad,error,match",
+    [([], IndexError, r"index"),
+     (np.zeros(17), IndexError, r"index"),
+     (np.zeros((2, 9)), ValueError, r"one-dimensional"),
+     (np.zeros((1, 18)), ValueError, r"one-dimensional")],
+    ids=["empty", "short", "two_dimensional", "row_vector"],
+)
+def test_genome_entry_points_raise_on_unindexable_shapes(bad, error, match):
     """壊れた形は現行の互換経路でも例外になる / malformed shapes still raise."""
     ops = _mod("ops")
     accel_bridge = _mod("accel_bridge")
@@ -216,7 +222,7 @@ def test_genome_entry_points_raise_on_unindexable_shapes(bad):
         lambda: accel_bridge._as_stages(bad),
     ]
     for route in routes:
-        with pytest.raises(IndexError, match=r"index"):
+        with pytest.raises(error, match=match):
             route()
 
 
@@ -230,13 +236,26 @@ def test_decode_preserves_accepted_genomes_and_clipping():
     assert ops.decode(np.full(ops.GENOME_LEN, 1.5)) == ops.decode(np.ones(ops.GENOME_LEN))
 
 
-@pytest.mark.parametrize("length", [19, 36])
-def test_genome_entry_points_accept_legacy_long_genomes(length):
-    """余分な末尾を無視する1.2.5互換を値で固定する / pin legacy truncation."""
+@pytest.mark.parametrize("length,accepted", [(19, True), (36, False)])
+def test_genome_entry_points_enforce_the_supported_length_limit(length, accepted):
+    """19 values remain compatible; longer legacy input fails closed."""
     ops = _mod("ops")
     accel_bridge = _mod("accel_bridge")
     image = np.zeros((4, 4), dtype=np.float64)
     genome = np.zeros(length)
+    routes = [
+        lambda: ops.decode(genome),
+        lambda: ops.run_genome(genome, image),
+        lambda: ops.pipeline_str(genome),
+        lambda: ops.pipeline_stages(genome),
+        lambda: ops.apply_genome(genome, image),
+        lambda: accel_bridge._as_stages(genome),
+    ]
+    if not accepted:
+        for route in routes:
+            with pytest.raises(ValueError, match=r"at most 19"):
+                route()
+        return
     expected = ops.decode(np.zeros(ops.GENOME_LEN))
     assert ops.decode(genome) == expected
     np.testing.assert_array_equal(ops.run_genome(genome, image), image)

@@ -682,7 +682,7 @@ class TemporalBilateral(_RingOp):
 
 
 class Deflicker(StatefulOp):
-    """Luminance deflicker using one all-channel mean and shared gain.
+    """Luminance deflicker that rescales with one all-channel mean and shared gain.
 
     Gray or colour input produces float64 ``(H, W)`` or ``(H, W, C)`` output;
     colour channels receive the same multiplier.

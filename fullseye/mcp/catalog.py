@@ -473,17 +473,7 @@ class Catalog:
         """
         from fullseye.opsearch import near_names
         pool = list(self.entries)
-        hits = near_names(name, pool, n)
-        if len(hits) < n:
-            # 接頭辞つき/なし(`project` ↔ `tb_project`)も拾う
-            low = name.lower()
-            for k in pool:
-                kl = k.lower()
-                if k not in hits and (kl.endswith("_" + low) or low.endswith("_" + kl)):
-                    hits.append(k)
-                if len(hits) >= n:
-                    break
-        return hits[:n]
+        return near_names(name, pool, n)
 
     # ------------------------------------------------------------------- help
     def help(self, name: str, *, in_sort: str | None = None,

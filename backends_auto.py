@@ -36,24 +36,26 @@ import numpy as np
 from fslib import FsValueError
 
 from backend_safe import gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
-from scipy import ndimage
+from lazy_scipy import ndimage
+from lazy_optional import lazy_module, module_available
+
+# Keep lazy imports while making backend requirements explicit to the indexer.
+# 遅延 import を保ちつつ、索引生成器に backend の必要依存を明示する。
+OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-try:
-    import skimage  # noqa: F401
-    from skimage import (filters as skfilters, morphology as skmorph,
-                         measure as skmeasure, segmentation as skseg,
-                         feature as skfeat, transform as sktrans)
-    _HAS_SK = True
-except Exception:  # pragma: no cover - skimage is expected but optional
-    _HAS_SK = False
-
-try:
-    import cv2
-    _HAS_CV = True
-except Exception:  # pragma: no cover
-    _HAS_CV = False
+_HAS_SK = module_available("skimage")
+if _HAS_SK:
+    skfilters = lazy_module("skimage.filters")
+    skmorph = lazy_module("skimage.morphology")
+    skmeasure = lazy_module("skimage.measure")
+    skseg = lazy_module("skimage.segmentation")
+    skfeat = lazy_module("skimage.feature")
+    sktrans = lazy_module("skimage.transform")
+_HAS_CV = module_available("cv2")
+if _HAS_CV:
+    cv2 = lazy_module("cv2")
 
 import numpy_twins as _nt
 from backend_safe import missing_dependency as _missing_dep, require_dependency as _require_dep
@@ -64,20 +66,30 @@ from backend_safe import missing_dependency as _missing_dep, require_dependency 
 #: **89 本が例外なく走って別の値を返した**(``tools/check_fallback_parity.py`` で再現できる)。
 #: bit 一致で書けるものは ``numpy_twins`` に写し(門: ``tests/test_numpy_twins_2026_10_25.py``)、書けないものは
 #: ``_require_dep`` で :class:`backend_safe.MissingDependencyError` を投げる(門: ``tests/test_fallback_parity_2026_10_25.py``)。
-_disk = skmorph.disk if _HAS_SK else _nt.disk
-_threshold_otsu = skfilters.threshold_otsu if _HAS_SK else _nt.threshold_otsu
-_hysteresis_threshold = skfilters.apply_hysteresis_threshold if _HAS_SK else _nt.apply_hysteresis_threshold
-_skeletonize = skmorph.skeletonize if _HAS_SK else _nt.skeletonize
-_thin = skmorph.thin if _HAS_SK else _nt.thin
-_remove_small_holes = skmorph.remove_small_holes if _HAS_SK else _nt.remove_small_holes
-_euler_number = skmeasure.euler_number if _HAS_SK else _nt.euler_number
-_moments_central = skmeasure.moments_central if _HAS_SK else _nt.moments_central
-_moments_normalized = skmeasure.moments_normalized if _HAS_SK else _nt.moments_normalized
-_moments_hu = skmeasure.moments_hu if _HAS_SK else _nt.moments_hu
-_graycomatrix = skfeat.graycomatrix if _HAS_SK else _nt.graycomatrix
-_graycoprops = skfeat.graycoprops if _HAS_SK else _nt.graycoprops
-_corner_harris = skfeat.corner_harris if _HAS_SK else _nt.corner_harris
-_corner_foerstner = skfeat.corner_foerstner if _HAS_SK else _nt.corner_foerstner
+def _lazy_attr(module, name, fallback):
+    """Return a delayed optional attribute or the established fallback.
+
+    オプション属性の解決を遅らせ、未導入時は従来の numpy fallback を使う。
+    """
+    if module is None:
+        return fallback
+    return lambda *args, **kwargs: getattr(module, name)(*args, **kwargs)
+
+
+_disk = _lazy_attr(skmorph if _HAS_SK else None, "disk", _nt.disk)
+_threshold_otsu = _lazy_attr(skfilters if _HAS_SK else None, "threshold_otsu", _nt.threshold_otsu)
+_hysteresis_threshold = _lazy_attr(skfilters if _HAS_SK else None, "apply_hysteresis_threshold", _nt.apply_hysteresis_threshold)
+_skeletonize = _lazy_attr(skmorph if _HAS_SK else None, "skeletonize", _nt.skeletonize)
+_thin = _lazy_attr(skmorph if _HAS_SK else None, "thin", _nt.thin)
+_remove_small_holes = _lazy_attr(skmorph if _HAS_SK else None, "remove_small_holes", _nt.remove_small_holes)
+_euler_number = _lazy_attr(skmeasure if _HAS_SK else None, "euler_number", _nt.euler_number)
+_moments_central = _lazy_attr(skmeasure if _HAS_SK else None, "moments_central", _nt.moments_central)
+_moments_normalized = _lazy_attr(skmeasure if _HAS_SK else None, "moments_normalized", _nt.moments_normalized)
+_moments_hu = _lazy_attr(skmeasure if _HAS_SK else None, "moments_hu", _nt.moments_hu)
+_graycomatrix = _lazy_attr(skfeat if _HAS_SK else None, "graycomatrix", _nt.graycomatrix)
+_graycoprops = _lazy_attr(skfeat if _HAS_SK else None, "graycoprops", _nt.graycoprops)
+_corner_harris = _lazy_attr(skfeat if _HAS_SK else None, "corner_harris", _nt.corner_harris)
+_corner_foerstner = _lazy_attr(skfeat if _HAS_SK else None, "corner_foerstner", _nt.corner_foerstner)
 
 
 def _region_props(mask):

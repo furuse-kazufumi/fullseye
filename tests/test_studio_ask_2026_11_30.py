@@ -1405,7 +1405,8 @@ def test_a_broken_pipeline_file_puts_no_folder_or_user_name_into_the_question(la
     win._problems_list.setCurrentRow(rows[0])
     from PySide6 import QtGui, QtWidgets
     menu = QtWidgets.QMenu(win)
-    label, callback = win._ctx["problems"]()[0]
+    label = "Ask an AI about this error…"
+    callback = dict(win._ctx["problems"]())[label]
     action = QtGui.QAction(label, menu)
     action.triggered.connect(callback)
     menu.addAction(action)
@@ -1561,13 +1562,15 @@ def test_right_click_entries_open_the_window_on_their_context(launch):
     # Problems 欄: エラーの行
     assert win._problems_list.contextMenuPolicy() == QtCore.Qt.CustomContextMenu
     win._problems_list.setCurrentRow(0)
-    assert win._ctx["problems"]() == []                             # 「問題はありません」の行には出さない
+    assert [label for label, _cb in win._ctx["problems"]()] == [
+        "Copy table (TSV+HTML)"
+    ]                                                               # 問題なしでも表はコピーできる
     _make_error(win, "gaussian (0.5, 0.5)\nmedian (0.5, 0.5)\nnot_an_op (0.5, 0.5)\n")
     rows = [win._problems_list.item(i).text() for i in range(win._problems_list.count())]
     assert rows and rows[0].startswith("✕") and "not_an_op" in rows[0]
     win._problems_list.setCurrentRow(0)
     items = dict(win._ctx["problems"]())
-    assert list(items) == ["Ask an AI about this error…"]
+    assert list(items) == ["Copy table (TSV+HTML)", "---", "Ask an AI about this error…"]
     dlg.close(); _pump()
     items["Ask an AI about this error…"](); _pump()
     assert dlg.isVisible() and dlg.kind() == "error"
@@ -1594,7 +1597,7 @@ def test_the_right_click_menus_really_show_the_entry(launch):
     QtCore.QTimer.singleShot(300, _catch)
     ops.customContextMenuRequested.emit(ops.visualItemRect(ops.item(1)).center()); _pump(0.5)
     assert len(shown) == 2, shown
-    assert shown[0] == ["Ask an AI about this error…"]
+    assert shown[0] == ["Copy table (TSV+HTML)", "Ask an AI about this error…"]
     assert shown[1][-1] == "Ask an AI about this operator…" and "Operator help…" in shown[1]
 
 
@@ -1634,7 +1637,9 @@ def test_japanese_ui_leaves_no_english_text_in_the_window(launch, monkeypatch):
     _make_error(win)
     assert [label for label, _cb in win._ctx["operators"]()][-1] == "この op を AI に聞く…"
     win._problems_list.setCurrentRow(0)
-    assert [label for label, _cb in win._ctx["problems"]()] == ["このエラーを AI に聞く…"]
+    assert [label for label, _cb in win._ctx["problems"]()] == [
+        "表をコピー(TSV+HTML)", "---", "このエラーを AI に聞く…"
+    ]
     dlg = win._open_ask(); _pump()
     assert dlg.windowTitle() == "AI に聞く" and dlg.preview.toPlainText() == "先に、質問を書いてください。"
     for platform in ("linux", "win32"):                            # リンクに収まる時の文・収まらない時の文の両方

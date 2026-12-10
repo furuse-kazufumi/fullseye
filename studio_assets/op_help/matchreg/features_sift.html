@@ -8,7 +8,7 @@
 <p>DoG(ガウスの差)のスケール空間で 3×3×3 の極値を探し、2 次の当てはめで副画素・副スケールへ詰め、低コントラスト(<code style="color:#22d3bf">|D| * n_scales &lt; contrast_threshold</code>、画像は [0, 1] の尺度)と稜線(ヘッセ行列の固有値比が <code style="color:#22d3bf">edge_threshold</code> 超)を捨てる。向きは勾配の 36 ビンの山(最大の 0.8 倍以上の山ごとに 1 点、同じ位置に複数の向きが出る)、記述子は 4×4 のマス × 8 方向。</p>
 <p>座標の約束: <code style="color:#22d3bf">xy</code> は原画像の <b>(x, y)</b> 画素(画素の中心が整数)。<code style="color:#22d3bf">double_image=True</code> の拡大は標本点 <code style="color:#22d3bf">i/2</code> の双線形なので、拡大後の座標の半分がちょうど原画像の座標になる(OpenCV の拡大は画素中心の扱いが違い、点が約 0.25 px ずれる —— 位置を直接比べるときの注意)。</p>
 <p>実測(256×256 の <code style="color:#22d3bf">synthetic_scene</code>、<code style="color:#22d3bf">tests/test_featmatch.py</code> が固定): 90 度回転の対でホモグラフィの 4 隅誤差 &lt; 0.5 px、0.5 倍の縮小で &lt; 1.5 px、OpenCV の SIFT(5.0)と同じ対で 4 隅誤差が同じ桁。</p>
-<p>限界: 記述子の組み立てはキーポイントごとの Python ループ(2000 点で数秒)。アフィン不変ではない(強い遠近では壊れる。<code style="color:#22d3bf">features_accuracy_table</code> で条件ごとに測れる)。</p>
+<p>限界: SIFT 記述子の組み立てはキーポイントごとの Python 処理(2000 点で数秒)。ORB の向きと BRIEF は段単位でまとめるが、アフィン不変ではない(強い遠近では壊れる。<code style="color:#22d3bf">features_accuracy_table</code> で条件ごとに測れる)。</p>
 <p>Args:</p>
 <p>image: 2-D の濃淡画像(値の尺度は [0, 1] を想定。コントラストのしきい値がこの尺度)。</p>
 <p>n_octaves: オクターブ数。<code style="color:#22d3bf">None</code> なら <code style="color:#22d3bf">log2(min(H, W)) - 3</code>(最低 1)。</p>

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_int_param
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 
 def _ink(image_or_region, op):

@@ -38,7 +38,7 @@ References:
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 # Assumed point-spread widths / defaults (small, as the ops advertise). Exposed as
 # module constants so ground-truth tests can degrade an image with the SAME model

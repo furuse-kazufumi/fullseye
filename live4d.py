@@ -27,7 +27,7 @@ from typing import Any
 import numpy as np
 
 import arrayguard as _arrayguard
-from scipy import ndimage as ndi
+from lazy_scipy import ndimage as ndi
 
 import videocube
 from videocube import _count, _finite, _time_colors, _unit

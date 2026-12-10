@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import math
 import numpy as np
-from scipy import ndimage as _ndi
-from scipy.spatial import cKDTree as _KDTree
+from lazy_scipy import ndimage as _ndi
+from lazy_optional import lazy_attribute
+
+_KDTree = lazy_attribute("scipy.spatial", "cKDTree")
 
 import lensrender as LR
 import lightfield as LF

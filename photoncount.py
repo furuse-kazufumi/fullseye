@@ -153,7 +153,8 @@ mistyped exponent fails instead of allocating the machine's memory.
 from __future__ import annotations
 
 import numpy as np
-from scipy.special import erf
+from lazy_scipy import lazy_attribute
+erf = lazy_attribute("scipy.special", "erf")
 
 __all__ = [
     "photon_sample", "photon_statistics", "photon_uncertainty",

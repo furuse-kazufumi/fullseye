@@ -72,8 +72,8 @@ a,b in [0,1]) to a 2-D float64 image in [0,1]. Deterministic, finite, fail-soft
 from __future__ import annotations
 
 import numpy as np
-from scipy import fft as sfft
-from scipy import ndimage
+from lazy_scipy import fft as sfft
+from lazy_scipy import ndimage
 
 
 # --------------------------------------------------------------------------- #

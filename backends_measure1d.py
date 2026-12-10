@@ -41,7 +41,10 @@ wrappers, each exception-safe, deterministic and finite.
 from __future__ import annotations
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d, map_coordinates
+from lazy_scipy import lazy_attribute, ndimage
+
+gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
+map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
 
 _SMOOTH_SIGMA = 1.0          # profile Gaussian smoothing (HALCON "Sigma")
 _MERGE_SEP = 1.5             # merge gradient peaks closer than this (px)
@@ -141,7 +144,7 @@ def _sample(img, a, offset01, band=0.0):
     if band <= 0.0:
         rows = c0[0] + ts * d[0]
         cols = c0[1] + ts * d[1]
-        prof = map_coordinates(img, [rows, cols], order=1, mode="nearest")
+        prof = ndimage.map_coordinates(img, [rows, cols], order=1, mode="nearest")
     else:
         k = max(1, int(round(band)))
         ws = np.linspace(-band, band, 2 * k + 1)
@@ -150,7 +153,7 @@ def _sample(img, a, offset01, band=0.0):
             cc = c0 + w * n
             rows = cc[0] + ts * d[0]
             cols = cc[1] + ts * d[1]
-            acc += map_coordinates(img, [rows, cols], order=1, mode="nearest")
+            acc += ndimage.map_coordinates(img, [rows, cols], order=1, mode="nearest")
         prof = acc / len(ws)
     prof = np.nan_to_num(np.asarray(prof, np.float64), nan=0.0, posinf=1.0, neginf=0.0)
     return {"prof": prof, "c0": c0, "d": d, "tmin": tmin, "ds": length / (N - 1)}
@@ -186,7 +189,7 @@ def _profile_edges(prof):
     """
     p = np.asarray(prof, np.float64)
     if p.size >= 3:
-        p = gaussian_filter1d(p, _SMOOTH_SIGMA, mode="nearest")
+        p = ndimage.gaussian_filter1d(p, _SMOOTH_SIGMA, mode="nearest")
     g = np.gradient(p)
     ag = np.abs(g)
     out = []

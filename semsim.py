@@ -49,7 +49,7 @@ from __future__ import annotations
 import threading
 
 import numpy as np
-from scipy import ndimage as _ndi
+from lazy_scipy import ndimage as _ndi
 from backend_safe import require_int_param
 
 __all__ = ["sem_render", "sem_electron_mc", "sem_se_universal_curve", "sem_yield_curve",
@@ -717,7 +717,7 @@ class _HeightGeom:
 
     def _build_distance(self, lam_max):
         """表面近くの殻の 3-D 距離変換(壁を通って出る二次電子のため)。"""
-        from scipy import ndimage as ndi
+        from lazy_scipy import ndimage as ndi
         relief = self.z_free - self.z_top
         if relief <= 1e-9:
             self._edt = None

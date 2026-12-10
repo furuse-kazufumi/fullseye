@@ -49,8 +49,10 @@ Reference (public):
 from __future__ import annotations
 
 import numpy as np
-from scipy import linalg as sla
-from scipy.optimize import least_squares
+from lazy_scipy import linalg as sla
+from lazy_optional import lazy_attribute
+
+least_squares = lazy_attribute("scipy.optimize", "least_squares")
 
 __all__ = ["fit_cone", "fit_torus", "fit_ellipsoid"]
 

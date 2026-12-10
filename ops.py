@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 import normalized_threshold as _normalized_threshold
 
 from fslib import FsValueError
@@ -2622,6 +2622,10 @@ OPS = tuple((op.name, op.fn) for op in REGISTRY)  # back-compat
 N_OPS = len(REGISTRY)
 N_SLOTS = 6
 GENOME_LEN = N_SLOTS * 3
+# One trailing value was accepted by older serialized records.  It does not
+# select a stage, but rejecting anything longer prevents silent truncation.
+# 旧形式の末尾値は一つだけ受けるが、それを超える入力は切り捨てない。
+GENOME_MAX_INPUT_LEN = 19
 
 # Optional library backends (scikit-image / OpenCV): wrap the ecosystem so op count
 # scales without reimplementing. Disable with IMGEVOLVE_NO_BACKENDS=1 for the pure,
@@ -2690,6 +2694,22 @@ def module_requirements(mod: str) -> list[str]:
     except Exception:  # noqa: BLE001 - ソースが無い/読めない: 案内を諦めるだけで登録は壊さない
         tree = None
     if tree is not None:
+        # Backends declare lazy optional imports because proxy calls are not
+        # imports in the AST. 遅延 proxy は AST 上の import ではないため backend が宣言する。
+        for node in tree.body:
+            value = None
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if any(isinstance(target, ast.Name) and target.id == "OPTIONAL_DEPENDENCIES"
+                       for target in targets):
+                    value = node.value
+            if value is not None:
+                try:
+                    declared = ast.literal_eval(value)
+                except (ValueError, TypeError, SyntaxError):
+                    declared = ()
+                if isinstance(declared, (tuple, list, set, frozenset)):
+                    found.update(name for name in declared if isinstance(name, str))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for a in node.names:
@@ -3238,7 +3258,17 @@ class Stage:
 
 def decode(genome, start: str = IMAGE) -> list[Stage]:
     """Type-aware decode: each slot picks a sort-compatible op; sort threads through."""
-    g = np.clip(np.asarray(genome, np.float64), 0.0, 1.0)
+    try:
+        g = np.asarray(genome, np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("genome must be a one-dimensional numeric sequence") from exc
+    if g.ndim != 1:
+        raise ValueError(f"genome must be one-dimensional, got shape {g.shape}")
+    if g.size > GENOME_MAX_INPUT_LEN:
+        raise ValueError(
+            f"genome has {g.size} values; at most {GENOME_MAX_INPUT_LEN} are supported"
+        )
+    g = np.clip(g, 0.0, 1.0)
     sort = start
     out: list[Stage] = []
     for i in range(N_SLOTS):

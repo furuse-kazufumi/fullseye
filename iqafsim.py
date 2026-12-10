@@ -45,7 +45,10 @@ import math
 from typing import Dict, Tuple
 
 import numpy as np
-from scipy.signal import convolve2d, fftconvolve
+from lazy_optional import lazy_attribute
+
+convolve2d = lazy_attribute("scipy.signal", "convolve2d")
+fftconvolve = lazy_attribute("scipy.signal", "fftconvolve")
 
 __all__ = [
     "fsim", "fsimc", "fsim_pair", "gmsd", "gmsd_map", "vifp", "phase_congruency_pc",

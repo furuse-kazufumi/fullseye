@@ -18,7 +18,7 @@ synthetic data with a known surface.
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 from backend_safe import require_finite, require_int_param, require_positive_finite
 
 __all__ = ["elevation_map", "fill_gaps", "traversability", "foothold_score",

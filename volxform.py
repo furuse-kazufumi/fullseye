@@ -68,7 +68,7 @@ from __future__ import annotations
 import numpy as np
 
 import arrayguard as _arrayguard
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = [
     "vol_resize", "vol_rotate", "vol_affine",

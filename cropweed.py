@@ -40,7 +40,7 @@ import math
 from typing import Dict, Optional, Sequence
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 #: 1 枚の画像の画素数の上限(他の 2-D 族と同じ桁)。
 MAX_PIXELS = 50_000_000

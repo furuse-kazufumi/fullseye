@@ -5,6 +5,33 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.10 — 未リリース
+
+### Studio のレポート用コピー(RC2・RC2b)
+
+- Studio に **レポート用にコピー** (`Ctrl+Shift+C`) を追加しました。現在の処理列、Problems、表示レンジ、版、入力 basename、UTC の日時を `image/png`・`text/html`・TSV の `text/plain` としてクリップボードへ出力します。Pipeline と Problems の表は右クリックから単独でもコピーできます。絶対パスと利用者名は出力しません。
+- Feature CSV のセルを標準 CSV の quoting で書くようにし、名前にカンマ・引用符・改行が含まれても列を壊さないようにしました。通常の数値・名前の出力は従来どおりです。
+- レポートに入る文字列(Problems の文・例外の文・段の名前など)の中の絶対パスはファイル名だけに、利用者名は伏せ字にします。Studio の画面の表示は変えません。
+
+### SPD8 measured startup and MCP speed work
+
+- MCP validation now reuses an immutable normalized graph snapshot and rebuilds it only when the operator registry or catalog fingerprint changes. The cache is lock-protected and preserves canonical validation JSON.
+- Optional backend imports are resolved on first use. `import fullseye` retained 964 listed operators and 947 registry names, with identical catalog fingerprints before and after (`fc79ae9a3287175a379a2b4c3a351c4b2c5a2e21ffb29f228790c5ecdb8c4817` for `list_ops`).
+- Measured on the same Windows/Python 3.11 environment with seven fresh processes: `import fullseye` median 1,498,212 µs → 774,299 µs; Studio offscreen import median 2,423.8 ms → 975.2 ms; direct MCP initialize path median 1,702.6 ms → 717.0 ms.
+
+### 挙動の変化
+
+- SSIM / MS-SSIM と SSIM map は、K1・K2 の負値・NaN・Inf を ValueError として断るようになりました(K1=0 は 1.2.5 互換で受けます)。
+- genome を読む入口は、長さ 19 を超える入力を切り詰めず ValueError として断るようになりました(長さ 19 以下は従来どおりです)。
+- `measure_pos` は負・NaN・Inf の spacing と、長さがあるのに spacing が 0 の measure を ValueError として断るようになりました。radius=0 で座標が一点へ退化した measure は 1.2.9 互換で受け、空の結果を返します。
+
+- 近い op 名の提案を編集距離と共通部分比率の共通判定に統一しました。`Catalog.nearest("bogus")` は修正前 `['bounds']` から修正後 `[]`、`gausian` は `['gaussian']`、`otsu_thresh` は `['otsu']` となり、`op_find("otsu_thresh")` の先頭も修正前 `cv_otsu` から修正後 `otsu` になりました。
+
+- 1.2.10 の開発中に入った `featmatch` の整数画像の尺度変更を取り消し、1.2.9 と同じ扱いに戻しました。未公開の変更だったため、利用者から見た 1.2.9 との差はありません。
+- HDevelop 風と、直線の代入だけで静的に確定できる Python 風の Program は、sort の不一致を実行前に断るようにしました。`otsu → sobel_amp` の再現では、修正前は HDevelop/Python とも 2 段を走らせてから失敗していましたが、修正後は 0 段で行番号つきの誤りを返します。動的な Python の並びは従来どおり実行時に扱います。
+- HDevelop 風の定数でない `if` は、1.2.5 互換の then 側実行を保ったまま、該当行に警告を 1 件出すようにしました。修正前は警告 0 件、修正後は 1 件です。定数条件は引き続き警告 0 件です。
+- `BatchPlan.summary()` に UI 言語を渡せるようにし、Studio の日本語 UI では `対象 1 画像、出力先 results/、同名: 上書きしない` のように表示するようにしました。修正前の `summary()` は日本語 UI でも英語、修正後は日本語で、英語 UI の文は従来どおりです。
+
 ## 1.2.9 — 2026-12-07
 
 - Studio の実行・バッチ・ファイル・素材の操作で出る案内を 6 言語にそろえ、実行中・完了・断った理由を画面に出すようにしました。バッチの出力先が入力そのもの、または入力の別名(ジャンクション・シンボリックリンク)になる指定は、1.2.4 と同じく計画の時点で断り、既定の出力先 `<入力フォルダ>/results` はそのまま使えます。

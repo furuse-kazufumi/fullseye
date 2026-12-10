@@ -27,7 +27,7 @@ derived from any product).
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = [
     "optical_flow_lk", "optical_flow_hs", "warp_by_flow",

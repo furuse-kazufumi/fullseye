@@ -20,7 +20,11 @@ import itertools
 import math
 
 import numpy as np
-from scipy import linalg, optimize, stats
+from lazy_scipy import linalg
+from lazy_optional import lazy_module
+
+optimize = lazy_module("scipy.optimize")
+stats = lazy_module("scipy.stats")
 from backend_safe import require_positive_finite
 
 from jacobian_stats import scaled_jacobian_covariance

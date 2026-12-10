@@ -48,7 +48,7 @@ image の候補リストが伸び、既存の champion が黙って別の op に
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 from backend_safe import guard
 

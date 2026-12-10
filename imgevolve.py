@@ -320,6 +320,9 @@ def cmd_has(a):
             print("  disposition: %s" % d["status"])
             print("  reason: %s  [chapter=%s, arity=%d]" % (d["reason"], d["chapter"], d["arity"]))
             return 0
+        near_names = _api.near_op_names(a.op)
+        if near_names:
+            print("  did you mean: %s" % ", ".join(near_names))
         near = [r for r in rows if q in r["name"].lower() or q in (r["halcon"] or "").lower()]
         print("unknown op: %s — neither an op name, a HALCON alias, nor a HALCON reference operator "
               "(search: %s ops --search <word>, or fullseye.op_find('<words>'))" % (a.op, _prog()))

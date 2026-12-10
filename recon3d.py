@@ -18,14 +18,23 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.fft import irfftn, next_fast_len, rfftn
-from scipy.ndimage import gaussian_filter, binary_fill_holes
-from scipy.signal import fftconvolve
-from scipy.spatial import Delaunay, cKDTree
+from lazy_scipy import lazy_attribute, ndimage
+irfftn = lazy_attribute("scipy.fft", "irfftn")
+next_fast_len = lazy_attribute("scipy.fft", "next_fast_len")
+rfftn = lazy_attribute("scipy.fft", "rfftn")
+from lazy_optional import module_available
+
+binary_fill_holes = lazy_attribute("scipy.ndimage", "binary_fill_holes")
+gaussian_filter = lazy_attribute("scipy.ndimage", "gaussian_filter")
+fftconvolve = lazy_attribute("scipy.signal", "fftconvolve")
+Delaunay = lazy_attribute("scipy.spatial", "Delaunay")
+cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
 from backend_safe import require_positive_finite
 
 try:
-    from skimage.measure import marching_cubes
+    if not module_available("skimage"):
+        raise ImportError("skimage is not installed")
+    marching_cubes = lazy_attribute("skimage.measure", "marching_cubes")
 except ImportError:                       # scikit-image は optional(skimage/threed extra)
     # import 自体は成功させ(3D レジストリを殺さない)、使用時に明確に拒否する。
     # Keep this module importable without scikit-image; fail clearly on use.
@@ -122,7 +131,7 @@ def _winding_indicator(gp, normals, size, sigma, idx, method="exact"):
     else:
         raise ValueError("method must be 'exact' or 'fast', got %r" % (method,))
     w /= 4.0 * np.pi
-    w = gaussian_filter(w, sigma)
+    w = ndimage.gaussian_filter(w, sigma)
 
     lo_ref = np.percentile(w, 5.0)
     hi_ref = np.percentile(w, 95.0)
@@ -198,7 +207,7 @@ def poisson_lite(points, size=64, sigma=1.0, iso=0.5, normals=None,
     if normals is None:
         grid = np.zeros((size, size, size), dtype=np.float64)
         np.add.at(grid, (idx[:, 0], idx[:, 1], idx[:, 2]), 1.0)   # 占有 splat
-        grid = gaussian_filter(grid, sigma)
+        grid = ndimage.gaussian_filter(grid, sigma)
         mx = float(grid.max())
         if mx <= 0.0:
             raise ValueError("occupancy field is empty (no points landed on the grid)")
@@ -212,9 +221,9 @@ def poisson_lite(points, size=64, sigma=1.0, iso=0.5, normals=None,
         # 充填が実際に内部を埋めた(バンドと中実で差が出た=閉曲面が watertight だった)時のみ採用。
         # 埋まらなければ(開曲面/疎すぎ)occ のまま返す — その場合の二重殻性は honest な縮退。
         level = float(iso)
-        solid = binary_fill_holes(occ >= level)
+        solid = ndimage.binary_fill_holes(occ >= level)
         if solid.any() and int(solid.sum()) > int((occ >= level).sum()):
-            filled = gaussian_filter(solid.astype(np.float64), sigma)
+            filled = ndimage.gaussian_filter(solid.astype(np.float64), sigma)
             fmx = float(filled.max())
             if fmx > 0.0:
                 occ = filled / fmx

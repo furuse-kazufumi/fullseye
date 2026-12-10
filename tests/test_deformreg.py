@@ -81,7 +81,9 @@ def test_no_third_party_imports():
         s = line.strip()
         if s.startswith(("import ", "from ")):
             mod = s.split()[1].split(".")[0]
-            assert mod in {"__future__", "numpy", "scipy", "backend_safe"}, f"unexpected import: {s}"
+            assert mod in {"__future__", "numpy", "scipy", "lazy_scipy", "backend_safe"}, (
+                f"unexpected import: {s}"
+            )
 
 
 # --------------------------------------------------------------------------- #

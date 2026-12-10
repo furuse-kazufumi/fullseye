@@ -23,7 +23,7 @@ Reference (public literature — reimplemented, not derived from any product):
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = ["harris_corners", "fast_corners", "describe_patches",
            "match_descriptors", "match_keypoints"]
@@ -126,14 +126,28 @@ def fast_corners(img, thresh: float = 0.05, min_distance: int = 5,
     if H < 7 or W < 7:
         return np.empty((0, 2), int)
     centre = g[3:-3, 3:-3]
-    bright = np.zeros(centre.shape, np.uint16)
-    dark = np.zeros(centre.shape, np.uint16)
-    inner_score = np.zeros_like(centre)
-    for bit, (dy, dx) in enumerate(ring):
-        sample = g[3 + dy:H - 3 + dy, 3 + dx:W - 3 + dx]
-        bright |= ((sample > centre + thresh).astype(np.uint16) << bit)
-        dark |= ((sample < centre - thresh).astype(np.uint16) << bit)
-        inner_score += np.abs(sample - centre)
+    if H * W <= 256 * 256:
+        # The batch allocation costs more than 16 small slices on small levels.
+        # 小さい段では一括配列の確保費が勝たないため、従来の exact path を使う。
+        bright = np.zeros(centre.shape, np.uint16)
+        dark = np.zeros(centre.shape, np.uint16)
+        inner_score = np.zeros_like(centre)
+        for bit, (dy, dx) in enumerate(ring):
+            sample = g[3 + dy:H - 3 + dy, 3 + dx:W - 3 + dx]
+            bright |= ((sample > centre + thresh).astype(np.uint16) << bit)
+            dark |= ((sample < centre - thresh).astype(np.uint16) << bit)
+            inner_score += np.abs(sample - centre)
+    else:
+        # Build the 16 ring samples once; mask reduction is batched while the
+        # score keeps the original left-to-right accumulation order exactly.
+        # 大きい画像では輪を一度に比較し、応答の加算順は従来どおり保つ。
+        samples = np.stack([g[3 + dy:H - 3 + dy, 3 + dx:W - 3 + dx] for dy, dx in ring], axis=0)
+        bits = np.arange(16, dtype=np.uint16)[:, None, None]
+        bright = np.bitwise_or.reduce((samples > centre[None] + thresh).astype(np.uint16) << bits, axis=0)
+        dark = np.bitwise_or.reduce((samples < centre[None] - thresh).astype(np.uint16) << bits, axis=0)
+        inner_score = np.zeros_like(centre)
+        for bit in range(16):
+            inner_score += np.abs(samples[bit] - centre)
     table = _fast_run_table(int(n_contig))
     is_corner = table[bright] | table[dark]
     score[3:-3, 3:-3] = inner_score * is_corner

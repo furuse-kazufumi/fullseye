@@ -25,7 +25,7 @@ import numpy as np
 from backend_safe import require_finite, require_int_param
 
 import accel_seam
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = ["occupancy_grid_2d", "inflate_obstacles", "clearance_map",
            "line_of_sight", "frontier_cells",

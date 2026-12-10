@@ -23,8 +23,12 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_positive_finite
-from scipy.ndimage import gaussian_filter, gaussian_laplace, label, map_coordinates
+from lazy_scipy import lazy_attribute, ndimage
 
+gaussian_filter = lazy_attribute("scipy.ndimage", "gaussian_filter")
+gaussian_laplace = lazy_attribute("scipy.ndimage", "gaussian_laplace")
+label = lazy_attribute("scipy.ndimage", "label")
+map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
 
 # --------------------------------------------------------------------------- #
 # 入力検証                                                                     #
@@ -76,7 +80,7 @@ def gradient3d(vol, sigma: float = 1.0):
     """
     arr = _check_vol(vol)
     sigma = require_positive_finite(sigma, "sigma", "gradient3d", allow_zero=True)
-    smoothed = gaussian_filter(arr, sigma=sigma, mode="nearest") if sigma > 0 else arr
+    smoothed = ndimage.gaussian_filter(arr, sigma=sigma, mode="nearest") if sigma > 0 else arr
     # np.gradient は各軸ごとの偏微分を list で返す(axis0, axis1, axis2)。
     g0, g1, g2 = np.gradient(smoothed)
     gvec = np.stack([g0, g1, g2], axis=-1)
@@ -102,8 +106,8 @@ def _nms3d(gmag: np.ndarray, gvec: np.ndarray) -> np.ndarray:
 
     fwd = np.stack([zz + uz, yy + uy, xx + ux], axis=0)   # 勾配方向へ +1 step
     bwd = np.stack([zz - uz, yy - uy, xx - ux], axis=0)   # 勾配方向へ -1 step
-    g_fwd = map_coordinates(gmag, fwd, order=1, mode="nearest")
-    g_bwd = map_coordinates(gmag, bwd, order=1, mode="nearest")
+    g_fwd = ndimage.map_coordinates(gmag, fwd, order=1, mode="nearest")
+    g_bwd = ndimage.map_coordinates(gmag, bwd, order=1, mode="nearest")
 
     # 後方は狭義(>)、前方は広義(>=)。対称ピークのタイを後方側 1 voxel に寄せる。
     keep = (gmag > g_bwd) & (gmag >= g_fwd) & (gmag > 0.0)
@@ -117,7 +121,7 @@ def _hysteresis(nms_keep: np.ndarray, gmag: np.ndarray, low: float, high: float)
     if not strong.any():
         return np.zeros_like(nms_keep, dtype=bool)
     structure = np.ones((3, 3, 3), dtype=int)  # 26 連結
-    labels, _ = label(weak, structure=structure)
+    labels, _ = ndimage.label(weak, structure=structure)
     # strong voxel が属するラベル集合を取り、その連結成分だけ残す。
     keep_labels = np.unique(labels[strong])
     keep_labels = keep_labels[keep_labels != 0]
@@ -197,7 +201,7 @@ def log_zero_crossings(vol, sigma: float = 1.5, rel_thresh: float = 1e-3) -> np.
     sigma = require_positive_finite(sigma, "sigma", "log_zero_crossings")
     rel_thresh = require_finite(rel_thresh, "log_zero_crossings: rel_thresh")
 
-    L = gaussian_laplace(arr, sigma=sigma, mode="nearest")
+    L = ndimage.gaussian_laplace(arr, sigma=sigma, mode="nearest")
     scale = float(np.abs(L).max())
     edges = np.zeros(L.shape, dtype=bool)
     if scale == 0.0:
@@ -265,7 +269,7 @@ def link_edges(edge_mask):
         raise ValueError("link_edges: edge_mask is empty — pass at least one element")
     mask = _check_mask(edge_mask)
     structure = np.ones((3, 3, 3), dtype=int)  # 26 連結
-    labels, n = label(mask, structure=structure)
+    labels, n = ndimage.label(mask, structure=structure)
     return labels, int(n)
 
 

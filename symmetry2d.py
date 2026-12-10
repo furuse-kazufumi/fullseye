@@ -11,8 +11,10 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy.ndimage import map_coordinates
-from scipy.optimize import minimize
+from lazy_scipy import lazy_attribute, ndimage
+
+map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
+minimize = lazy_attribute("scipy.optimize", "minimize")
 
 from measuring1d import gen_measure_rectangle2, measure_pos
 
@@ -188,7 +190,7 @@ def _reflect(image, angle_deg, offset_px, order=1):
     d = n[0] * (rr - centre[0]) + n[1] * (cc - centre[1]) - float(offset_px)
     src_r = rr - 2.0 * d * n[0]
     src_c = cc - 2.0 * d * n[1]
-    return map_coordinates(image, [src_r, src_c], order=order, mode="constant", cval=0.0)
+    return ndimage.map_coordinates(image, [src_r, src_c], order=order, mode="constant", cval=0.0)
 
 
 def _rotate(image, center, angle_deg, order=1):
@@ -200,7 +202,7 @@ def _rotate(image, center, angle_deg, order=1):
     y, x = rr - cr, cc - cl
     src_r = cr + ct * y + st * x
     src_c = cl - st * y + ct * x
-    return map_coordinates(image, [src_r, src_c], order=order, mode="constant", cval=0.0)
+    return ndimage.map_coordinates(image, [src_r, src_c], order=order, mode="constant", cval=0.0)
 
 
 def _difference_cost(a, b):
@@ -328,7 +330,7 @@ def _polar_image(image, center, radial_samples, angular_samples):
     theta = np.linspace(0.0, 2.0 * math.pi, angular_samples, endpoint=False)
     rr = cr + radii[:, None] * np.sin(theta)[None, :]
     cols = cc + radii[:, None] * np.cos(theta)[None, :]
-    return map_coordinates(image, [rr, cols], order=1, mode="constant", cval=0.0)
+    return ndimage.map_coordinates(image, [rr, cols], order=1, mode="constant", cval=0.0)
 
 
 def rotational_symmetry(image, max_order=12, angular_samples=720, score_threshold=0.18):

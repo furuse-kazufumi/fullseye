@@ -6,7 +6,7 @@ region = bool 2D、構造要素 se = bool 2D。
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 from backend_safe import require_int_param
 

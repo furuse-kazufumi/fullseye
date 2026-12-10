@@ -69,8 +69,11 @@ import heapq
 from collections import defaultdict
 
 import numpy as np
-from scipy.sparse import csr_matrix
-from scipy.spatial import ConvexHull
+from lazy_scipy import lazy_attribute
+csr_matrix = lazy_attribute("scipy.sparse", "csr_matrix")
+from lazy_optional import lazy_attribute
+
+ConvexHull = lazy_attribute("scipy.spatial", "ConvexHull")
 
 __all__ = [
     "is_watertight", "is_edge_manifold", "boundary_edges",

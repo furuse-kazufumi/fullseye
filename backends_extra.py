@@ -15,9 +15,14 @@ is no faithful HALCON name — these lift *other-library* coverage, not HALCON's
 from __future__ import annotations
 
 import numpy as np
+from lazy_optional import lazy_module, module_available
+
+# The two optional implementation families are part of this backend contract.
+# 2 つの optional 実装族を、この backend の契約として明示する。
+OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 
 from backend_safe import _reflect_padded, signed01
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 
 def _safe(fn, out_sort=None):
@@ -81,7 +86,12 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
 
     # ---- scikit-image distinctive ------------------------------------------ #
     try:
-        from skimage import restoration, feature, segmentation, filters
+        if not module_available("skimage"):
+            raise ImportError("skimage is not installed")
+        restoration = lazy_module("skimage.restoration")
+        feature = lazy_module("skimage.feature")
+        segmentation = lazy_module("skimage.segmentation")
+        filters = lazy_module("skimage.filters")
 
         def _inpaint(v, a, b):
             """欠損領域を推定して埋める修復(inpainting)。
@@ -272,7 +282,9 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
 
     # ---- OpenCV photo / NPR / segmentation --------------------------------- #
     try:
-        import cv2
+        if not module_available("cv2"):
+            raise ImportError("cv2 is not installed")
+        cv2 = lazy_module("cv2")
 
         def _to3(v):
             return cv2.cvtColor(_u8(v), cv2.COLOR_GRAY2BGR)

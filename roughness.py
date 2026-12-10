@@ -38,7 +38,8 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy import linalg, ndimage, sparse
+from lazy_scipy import linalg, sparse
+from lazy_scipy import ndimage
 from backend_safe import require_int_param
 
 __all__ = [

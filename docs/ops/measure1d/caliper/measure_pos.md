@@ -9,7 +9,7 @@ gpu: なし
 examples: [poc_barcode_1d, poc_battery_electrode_breathing, poc_calipers_under_illusion, poc_dimensional_inspection, poc_screw_thread_metrology, poc_solar_limb_darkening, poc_telecentric_metrology, poc_tree_ring_dendro, poc_water_level, poc_weld_bead_profile, poc_weld_radiograph_porosity]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.9  # fullseye lib version this note was generated for
+version: 1.2.10  # fullseye lib version this note was generated for
 ---
 
 # measure_pos — MEASURE1D `caliper` op
@@ -34,7 +34,9 @@ NaN でエッジが黙って消え、遠くなら黙って通っていた)。``s
 (``sigma = 0`` は平滑化なし、負の値は黙って 0 と同じになっていた)。測定線の点
 (``rows``/``cols``)が画像の外 ``[-0.5, H-0.5] × [-0.5, W-0.5]`` に出ると RuntimeWarning
 (外は最近傍の外挿で、見えていない所を測っている)、全部が外なら ValueError(戻り値が
-list なので印は返せない)。正しい入力の結果は変わらない。
+list なので印は返せない)。負・非有限の ``spacing`` と、長さがあるのに ``spacing = 0``
+の測定線も ValueError。半径 0 の円弧のように座標が一点へ退化した ``spacing = 0`` の
+測定線は 1.2.9 互換で空 list を返す。正しい入力の結果は変わらない。
 
 ## 詳しい使い方ガイド
 

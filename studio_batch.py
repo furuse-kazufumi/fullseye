@@ -19,6 +19,20 @@ _POLICY_LABELS = {
     "overwrite": "overwrite",
     "suffix": "add a sequence number",
 }
+_SUMMARY_SOURCE = "Batch: %d image(s), output folder %s, same-name policy: %s"
+_SUMMARY_TRANSLATIONS = {
+    "ja": "対象 %d 画像、出力先 %s、同名: %s",
+    "zh": "处理 %d 张图像，输出文件夹 %s，同名策略：%s",
+    "tw": "處理 %d 張影像，輸出資料夾 %s，同名策略：%s",
+    "ko": "%d개 이미지, 출력 폴더 %s, 같은 이름 정책: %s",
+    "de": "%d Bild(er), Ausgabeordner %s, Richtlinie für gleiche Namen: %s",
+    "hi": "%d छवियाँ, आउटपुट फ़ोल्डर %s, समान नाम नीति: %s",
+}
+_POLICY_LABELS_JA = {
+    "skip": "上書きしない",
+    "overwrite": "上書きする",
+    "suffix": "連番を付ける",
+}
 
 
 def _path_is_within(path, root):
@@ -138,11 +152,17 @@ class BatchPlan:
         if unknown:
             raise ValueError("unknown output selection: %s" % sorted(unknown)[0])
 
-    def summary(self):
-        """Return the stable English batch-plan summary for UI translation."""
+    def summary(self, lang="en"):
+        """Return the stable batch-plan summary in *lang* (English is the default).
+
+        The UI passes its current language here so the plan and the dialog use
+        one summary source.  Unknown language codes deliberately fall back to
+        the existing English text.
+        """
         shown = self.out_dir.name + "/"
-        return "Batch: %d image(s), output folder %s, same-name policy: %s" % (
-            len(self.files), shown, _POLICY_LABELS[self.policy])
+        template = _SUMMARY_TRANSLATIONS.get(str(lang), _SUMMARY_SOURCE)
+        policy = _POLICY_LABELS_JA[self.policy] if lang == "ja" else _POLICY_LABELS[self.policy]
+        return template % (len(self.files), shown, policy)
 
 
 def existing_outputs(plan) -> tuple:

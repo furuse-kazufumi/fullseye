@@ -1467,6 +1467,21 @@ def find(query: str, limit: int = 20) -> list[dict]:
                 continue
         hits.append({"op": fname, "ledger": "facade", "module": getattr(fobj, "__module__", None),
                      "category": "facade", "doc": doc, "call": "fullseye.%s(...)" % fname, "score": score})
+    exact_name_hit = any(hit["op"].casefold() == q for hit in hits)
+    near_rank = {}
+    if not exact_name_hit:
+        try:
+            import api as _api
+            near_rank = {name: index for index, name in enumerate(_api.near_op_names(q), 1)}
+        except Exception:  # noqa: BLE001 - suggestions must never replace search results
+            near_rank = {}
+    for hit in hits:
+        exact_name = hit["op"].casefold() == q
+        if exact_name:
+            hit["score"] = max(hit["score"], 100)
+        elif hit["op"] in near_rank:
+            hit["score"] = max(hit["score"], 100 - near_rank[hit["op"]])
+            hit["near"] = True
     if not hits:
         # A typo should still return a normal op row so callers that already consume
         # ``op_find`` lists can render the suggestion without a second API shape.
@@ -1476,25 +1491,27 @@ def find(query: str, limit: int = 20) -> list[dict]:
             near = _api.near_op_names(q)
         except Exception:  # noqa: BLE001 - search suggestions are best effort
             near = []
-        for candidate in near:
+        for near_index, candidate in enumerate(near, 1):
+            near_score = 100 - near_index
             row = next((op for op in _registry_ops() if op.name == candidate), None)
             if row is not None:
                 hits.append({"op": row.name, "ledger": _REGISTRY_LEDGER, "module": "ops",
                              "category": row.category, "doc": str(row.doc or "") or _note_first_line(row.name),
-                             "call": "apply", "score": 0, "near": True})
+                             "call": "apply", "score": near_score, "near": True})
                 continue
             mod_name, entry = _ledger_entry(candidate)
             if entry is not None:
                 hits.append({"op": candidate, "ledger": mod_name, "module": entry.get("module"),
                              "category": entry.get("category"), "doc": entry.get("doc"),
-                             "call": "run", "score": 0, "near": True})
+                             "call": "run", "score": near_score, "near": True})
     # ★2026-09-20: 何で当たったかを ``match`` に(exact = 名前の完全一致 / name = 名前の部分一致 / stem = 語幹 /
   #   doc = 説明・カテゴリの語)。doc をノートで埋めた(N119)途端、PoC の「op が無い」検査が説明文の語で当たって
-  #   落ちた —— 件数で「在る」と言わず、name 以上の当たりだけを見るための鍵。GenSpark 第 33 報の exact もこれで読める。
+    #   落ちた —— 件数で「在る」と言わず、name 以上の当たりだけを見るための鍵。GenSpark 第 33 報の exact もこれで読める。
     for h in hits:
         sc = h["score"]
-        h["match"] = "exact" if sc >= 99 else "name" if sc >= 59 else "stem" if sc >= 40 else "doc"
-    hits.sort(key=lambda h: (-h["score"], h["op"]))
+        h["match"] = ("exact" if h["op"].casefold() == q else
+                      "name" if sc >= 59 else "stem" if sc >= 40 else "doc")
+    hits.sort(key=lambda h: (h["op"].casefold() != q, -h["score"], h["op"]))
     return hits[: max(int(limit), 1)]
 
 

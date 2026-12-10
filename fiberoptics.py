@@ -22,7 +22,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy import special
+from lazy_scipy import special
 
 from numpy_compat import trapezoid
 from backend_safe import require_int_param

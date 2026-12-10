@@ -170,7 +170,7 @@ innocently and is 8.6 GB.
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage as _ndi
+from lazy_scipy import ndimage as _ndi
 
 import optics as _optics
 

@@ -3,7 +3,7 @@ title: "The complete guide to Fullseye Studio"
 description: "A guide to Fullseye Studio features and keyboard controls."
 lang: en
 ---
-<!-- i18n-source-sha: 2e0c94f251fe -->
+<!-- i18n-source-sha: 5f3f0a90d3f3 -->
 # The complete guide to Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -86,6 +86,12 @@ at the end.
 ---
 
 ## Centre panel: building the pipeline and step execution
+
+### Copy for report
+
+Use **File ▸ Copy for report**, or `Ctrl+Shift+C`, to put the current state on the clipboard in one operation. It includes the stage number, name, `a` / `b` arguments, bypass flag, status and timing, Problems, display range, the Fullseye version, the input basename, and a UTC ISO 8601 timestamp. The input/output image is `image/png`; headings and tables are `text/html`; and the tab-separated fallback is `text/plain`, all in the same `QMimeData`.
+
+The report never includes an absolute path or the user's name. `Ctrl+C` keeps its existing meaning in a focused text field and copies the selected text. Right-click the Pipeline stage list or Problems list and choose **Copy table (TSV+HTML)** to copy only that table. Pasting into Word, Excel, or PowerPoint has not been verified in this environment.
 
 ### PIPELINE (the list of stages)
 Each row is of the form `N. op (a=…, b=…) -> summary of the result`, with the state of the result

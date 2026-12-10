@@ -4102,6 +4102,14 @@
    "ja": "段を下へ", "zh": "下移阶段", "tw": "上移階段",
    "ko": "단계 위로 移動", "de": "Stufe nach unten", "hi": "चरण नीचे ले जाएँ"
   },
+  "copied report to clipboard": {
+   "ja": "レポートをクリップボードへコピーしました", "zh": "已将报告复制到剪贴板", "tw": "已將報告複製到剪貼簿",
+   "ko": "보고서를 클립보드에 복사했습니다", "de": "Bericht in die Zwischenablage kopiert", "hi": "रिपोर्ट को क्लिपबोर्ड पर कॉपी किया गया"
+  },
+  "copied report table to clipboard": {
+   "ja": "レポートの表をクリップボードへコピーしました", "zh": "已将报告表复制到剪贴板", "tw": "已將報告表複製到剪貼簿",
+   "ko": "보고서 표를 클립보드에 복사했습니다", "de": "Berichtstabelle in die Zwischenablage kopiert", "hi": "रिपोर्ट तालिका को क्लिपबोर्ड पर कॉपी किया गया"
+  },
   "copied result image (pipeline output) to clipboard": {
    "ja": "結果画像をクリップボードへコピー", "zh": "复制结果图像", "tw": "複製結果影像",
    "ko": "결과 이미지를 복사", "de": "Ergebnisbild kopiert", "hi": "कोपी की गई"
@@ -4121,6 +4129,30 @@
   "copied signature: %s": {
    "ja": "シグネチャ: %s", "zh": "签名: %s", "tw": "簽名: %s",
    "ko": "시그니처: %s", "de": "Signatur: %s", "hi": "हस्ताक्षर: %s"
+  },
+  "line %d: non-constant if is kept for 1.2.5 compatibility; the then branch always runs": {
+   "ja": "行 %d: 定数でない if は 1.2.5 互換で残し、then 側を常に実行します",
+   "zh": "第 %d 行：非恒定 if 为兼容 1.2.5 而保留，始终执行 then 分支",
+   "tw": "第 %d 行：非固定 if 為相容 1.2.5 而保留，始終執行 then 分支",
+   "ko": "%d행: 상수가 아닌 if는 1.2.5 호환성을 위해 유지되며 then 분기를 항상 실행합니다",
+   "de": "Zeile %d: Nichtkonstante if-Anweisung bleibt aus Kompatibilitätsgründen zu 1.2.5 erhalten; der then-Zweig läuft immer",
+   "hi": "पंक्ति %d: 1.2.5 संगतता के लिए स्थिरांक-विहीन if रखा जाता है; then शाखा हमेशा चलती है"
+  },
+  "Copy for report": {
+   "ja": "レポート用にコピー", "zh": "复制用于报告", "tw": "複製供報告使用",
+   "ko": "보고서용으로 복사", "de": "Für Bericht kopieren", "hi": "रिपोर्ट के लिए कॉपी करें"
+  },
+  "Copy table (TSV+HTML)": {
+   "ja": "表をコピー(TSV+HTML)", "zh": "复制表格 (TSV+HTML)", "tw": "複製表格 (TSV+HTML)",
+   "ko": "표 복사 (TSV+HTML)", "de": "Tabelle kopieren (TSV+HTML)", "hi": "तालिका कॉपी करें (TSV+HTML)"
+  },
+  "Copy the current Studio result for a report as PNG, HTML, and TSV": {
+   "ja": "現在の Studio の結果を PNG・HTML・TSV でレポート用にコピー",
+   "zh": "将当前 Studio 结果以 PNG、HTML 和 TSV 格式复制，供报告使用",
+   "tw": "將目前的 Studio 結果以 PNG、HTML 和 TSV 格式複製，供報告使用",
+   "ko": "현재 Studio 결과를 보고서용 PNG, HTML 및 TSV로 복사",
+   "de": "Das aktuelle Studio-Ergebnis als PNG, HTML und TSV für einen Bericht kopieren",
+   "hi": "वर्तमान Studio परिणाम को रिपोर्ट के लिए PNG, HTML और TSV के रूप में कॉपी करें"
   }
  },
  "pending_translation": {

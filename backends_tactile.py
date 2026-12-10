@@ -63,7 +63,7 @@ const_mid / tiny4 / single_bright), fail-soft via the shared ``sanitize``.
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 _EPS = 1e-12
 

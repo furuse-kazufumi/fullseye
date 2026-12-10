@@ -69,7 +69,11 @@ import numpy as np
 import arrayguard as _arrayguard
 from dataclasses import dataclass
 
-from scipy.ndimage import gaussian_filter1d, map_coordinates, spline_filter
+from lazy_scipy import lazy_attribute, ndimage
+
+gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
+map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
+spline_filter = lazy_attribute("scipy.ndimage", "spline_filter")
 
 __all__ = [
     "PreparedVolProbe", "prepare_vol_probe", "vol_profile_line", "vol_edge_probe", "vol_wall_thickness",
@@ -107,7 +111,7 @@ def prepare_vol_probe(vol, spline_orders=()):
     # map_coordinates(..., mode="nearest") pre-pads by 12 before filtering.
     # Retaining that padded coefficient field is required for result identity.
     padded = np.pad(v, 12, mode="edge") if orders else None
-    coeffs = tuple((o, spline_filter(padded, order=o, mode="nearest"))
+    coeffs = tuple((o, ndimage.spline_filter(padded, order=o, mode="nearest"))
                    for o in sorted(set(orders)))
     for _, c in coeffs:
         c.flags.writeable = False
@@ -262,7 +266,7 @@ def vol_profile_line(vol, p0, p1, n=None, spacing=None, order=1):
         prepared_coeff = dict(vol.spline_coefficients).get(order)
     source = prepared_coeff if prepared_coeff is not None else v
     sample_coords = coords + 12.0 if prepared_coeff is not None else coords
-    values = map_coordinates(source, [sample_coords[:, 0], sample_coords[:, 1],
+    values = ndimage.map_coordinates(source, [sample_coords[:, 0], sample_coords[:, 1],
                                       sample_coords[:, 2]],
                              order=order, mode="nearest",
                              prefilter=prepared_coeff is None)
@@ -320,7 +324,7 @@ def vol_edge_probe(vol, p0, p1, sigma=1.0, threshold=0.1, spacing=None,
 
     t_mm, values = vol_profile_line(vol, p0, p1, spacing=spacing, order=1)
     n = len(values)
-    smoothed = (gaussian_filter1d(values, sigma, mode="nearest")
+    smoothed = (ndimage.gaussian_filter1d(values, sigma, mode="nearest")
                 if sigma > 0.0 and n >= 3 else values)
     g = np.gradient(smoothed, t_mm)                     # d gray / d t (physical)
     ag = np.abs(g)

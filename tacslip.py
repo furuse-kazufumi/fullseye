@@ -42,7 +42,7 @@ import math
 import os
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 import blob2d as _blob
 from backend_safe import require_finite, require_int_param

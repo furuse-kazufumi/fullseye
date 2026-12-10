@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_part_locate_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.9  # fullseye lib version this note was generated for
+version: 1.2.10  # fullseye lib version this note was generated for
 ---
 
 # features_sift — MATCHREG `featmatch` op
@@ -34,8 +34,9 @@ DoG(ガウスの差)のスケール空間で 3×3×3 の極値を探し、2 次�
 ホモグラフィの 4 隅誤差 < 0.5 px、0.5 倍の縮小で < 1.5 px、OpenCV の SIFT(5.0)と同じ対で
 4 隅誤差が同じ桁。
 
-限界: 記述子の組み立てはキーポイントごとの Python ループ(2000 点で数秒)。アフィン不変では
-ない(強い遠近では壊れる。:func:`features_accuracy_table` で条件ごとに測れる)。
+限界: SIFT 記述子の組み立てはキーポイントごとの Python 処理(2000 点で数秒)。ORB の
+向きと BRIEF は段単位でまとめるが、アフィン不変ではない(強い遠近では壊れる。
+:func:`features_accuracy_table` で条件ごとに測れる)。
 
 Args:
     image: 2-D の濃淡画像(値の尺度は [0, 1] を想定。コントラストのしきい値がこの尺度)。

@@ -8,7 +8,7 @@ SAD の放物線による小数の補間を足す。``get_circle_pose`` は楕�
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 import stereo
 from backend_safe import require_int_param, require_positive_finite

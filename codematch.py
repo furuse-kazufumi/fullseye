@@ -65,8 +65,10 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy import ndimage
-from scipy.signal import fftconvolve
+from lazy_scipy import ndimage
+from lazy_optional import lazy_attribute
+
+fftconvolve = lazy_attribute("scipy.signal", "fftconvolve")
 
 __all__ = [
     "orientation_code", "increment_sign",

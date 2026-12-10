@@ -28,7 +28,7 @@ non-finite sample, or ``T < 1``) — the same fail-closed discipline as
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = [
     "temporal_mean", "temporal_median", "temporal_std",

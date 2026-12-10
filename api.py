@@ -1823,17 +1823,18 @@ def _nary_by_name() -> dict:
 _NEAR_OP_POOL: tuple[str, ...] | None = None
 
 
-def near_op_names(name: str) -> list[str]:
-    """Return up to three close public operator names. / 公開 op 名の近い候補を最大 3 つ返す。
+def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
+    """Return close public operator names. / 公開 op 名の近い候補を返す。
 
     The candidate pool deliberately covers the names users can type through the
     registry, typed ledgers, and HALCON aliases.  It is built lazily so imports
     remain unchanged and optional ledger families can stay optional.
+    編集距離と最長共通部分の比率を併用し、無関係な候補は返さない。
     """
-    if not isinstance(name, str) or not name:
+    if not isinstance(name, str) or not name or int(n) < 1:
         return []
     global _NEAR_OP_POOL
-    if _NEAR_OP_POOL is None:
+    if candidates is None and _NEAR_OP_POOL is None:
         candidates = {o.name for o in _ops.REGISTRY}
         candidates.update(o.halcon for o in _ops.REGISTRY if o.halcon)
         candidates.update(_opnames.REGISTRY_ALIASES)
@@ -1845,8 +1846,9 @@ def near_op_names(name: str) -> list[str]:
         except Exception:  # noqa: BLE001 - suggestions must never replace the original error / 案内で本来のエラーを隠さない
             pass
         _NEAR_OP_POOL = tuple(sorted(candidates))
+    pool = _NEAR_OP_POOL if candidates is None else candidates
     from fullseye.opsearch import near_names
-    return near_names(name, _NEAR_OP_POOL)
+    return near_names(name, pool, int(n))
 
 
 def _did_you_mean(name: str) -> str:

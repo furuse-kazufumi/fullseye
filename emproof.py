@@ -25,7 +25,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-from scipy import ndimage as ndi
+from lazy_scipy import ndimage as ndi
 
 __all__ = [
     "seg_membrane_response", "seg_membrane_chord_score", "seg_boundary_membrane_gap",

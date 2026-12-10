@@ -32,7 +32,7 @@ import heapq
 import math
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 __all__ = ["car_dubins_path", "car_reeds_shepp_path", "car_hybrid_astar"]
 

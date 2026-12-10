@@ -27,7 +27,7 @@ from dataclasses import dataclass, field, replace
 from typing import Callable
 
 import numpy as np
-from scipy import ndimage as ndi
+from lazy_scipy import ndimage as ndi
 
 __all__ = [
     "FImage", "Region", "ObjectSet", "Seq", "Scalar", "SORTS", "sort_of",

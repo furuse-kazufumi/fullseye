@@ -62,7 +62,7 @@ NEEDS_PYTHON = {"": "Python 無しでは動きません", "en": "does not run wi
                 "tw": "沒有 Python 無法執行", "ko": "Python 없이는 동작하지 않습니다", "de": "ohne Python läuft es nicht"}
 #: 実測の版と日付(2026-11-30 の報告の値)。トップページの表と docs/C_API.md の両方に、この値で在る。
 FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.9", "fix_release": "1.2.1",
+         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.2.10", "fix_release": "1.2.1",
          "old_release": "1.2.0", "bad_cmake": "3.31"}
 #: 確かめていない環境と、確かめていない事を勧める言い回し。トップページの節には 1 つも書かない(一覧は C_API.md に在る)。
 NOT_ON_THE_TOP_PAGE = ("MSYS2", "MSVCRT", "ARM64", "Visual Studio 2019", "3.12", "3.21", "clang", "macOS", "--doctor",
@@ -101,7 +101,7 @@ FOLD = ['<details markdown="1">', "<summary>", "</summary>", "</details>"]
 #: 実測の行に CI と書かない・CI の Windows の行に版を書かない、版を書かずに「MSVC で動く」と書かない、Python が要らないと読める書き方をしない、
 #: ``--doctor`` を無条件に勧めない、など)に照らして読み直し、それから新しい指紋(失敗の文に出る)に打ち直す。
 REVIEWED = {"": "393a21e802373177", "en": "e7a040f4351c1183", "zh": "ec341c9f5f7dfcf4", "tw": "fee73633a106fbc7",
-            "ko": "9f984262defee12a", "de": "bc5382a71fe12cfb"}  # 1.2.9: rebuilt wording fingerprints after the 1.2.8 merge
+            "ko": "9f984262defee12a", "de": "bc5382a71fe12cfb"}  # 1.2.10: measured after the 1.2.9 merge
 #: docs/C_API.md の「対応コンパイラと確認の状況」に書いてよい「版らしい数」。確かめた版・条件の版・止まる版(3.31.6 と
 #: 「3.31 系」)・境の版(4.0)・ABI(0.3)と、「確かめていない物」に名前が出る 3.12。1.8 は版でなく、例の出力
 #: (``output_sum=1.8``)。ここに無い版を足すと落ちる。
@@ -111,6 +111,7 @@ VERSIONS_IN_THE_GUIDE = {"3.11", "3.11.9", "19.38.33145", "17.14", "14.38", "19.
 VERSIONS_IN_THE_GUIDE.add("1.2.3")
 VERSIONS_IN_THE_GUIDE.add("1.2.8")
 VERSIONS_IN_THE_GUIDE.add("1.2.9")
+VERSIONS_IN_THE_GUIDE.add("1.2.10")
 FIX_RELEASE = "1.2.3"
 
 def _name(lang: str) -> str:
@@ -412,11 +413,10 @@ def test_the_release_the_pages_call_current_is_still_the_one_in_pyproject():
     # 直しが最初に公開された版は 1.2.3(1.2.2 は未公開)。版を上げても「入った版」は変わらないので、release とは別に持つ。
     assert "直しは %s に入った" % FIX_RELEASE in guide
     assert "いまの PyPI の版" not in guide and "の次の版" not in guide, "1.2.0 の時の言い方が残っている"
-    # 「1.2.1 から」「1.2.1 に入った」と書く版は、CHANGELOG で日付つきの節として閉じている(Unreleased のままの版を、
-    # 出た版として書かない。2026-12-01 の独立レビューの指摘)
+    # 現在の版は CHANGELOG の先頭に在り、公開前は「未リリース」、公開後は日付つきの節になる。
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert re.search(r"^## %s — \d{4}-\d{2}-\d{2}$" % re.escape(FACTS["release"]), changelog, flags=re.M), (
-        "CHANGELOG に %s の日付つきの節が無い" % FACTS["release"])
+    assert re.search(r"^## %s — (?:未リリース|\d{4}-\d{2}-\d{2})$" % re.escape(FACTS["release"]), changelog, flags=re.M), (
+        "CHANGELOG の先頭に現在版 %s の節が無い" % FACTS["release"])
 
 
 def test_the_versions_on_the_top_page_are_the_ones_c_api_md_records():

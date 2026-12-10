@@ -129,7 +129,7 @@ Honest limitations
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 import palette
 
@@ -2038,7 +2038,7 @@ def lens_shading_gain(flat, pattern=None, smooth_sigma=0.0):
     for sl in planes:
         f = img[sl]
         if sig > 0.0:
-            from scipy import ndimage as _ndi
+            from lazy_scipy import ndimage as _ndi
             f = _ndi.gaussian_filter(f, sig, mode="nearest")
         if f.min() <= 0.0:
             raise ValueError("lens_shading_gain: the flat has a pixel <= 0 (%g); no gain can "
@@ -2147,7 +2147,7 @@ def raw_demosaic_bilinear(raw, pattern="RGGB"):
     """
     img = _require_raw(raw)
     pos = _bayer_offsets(pattern)
-    from scipy import ndimage as _ndi
+    from lazy_scipy import ndimage as _ndi
     pad = np.pad(img, 2, mode="reflect")
     out = np.empty(img.shape + (3,), dtype=np.float64)
     for k, chans in enumerate((("R",), ("G1", "G2"), ("B",))):

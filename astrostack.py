@@ -94,10 +94,13 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
-from scipy import sparse
-from scipy import ndimage
-from scipy.optimize import least_squares
-from scipy.special import erf
+from lazy_scipy import sparse
+from lazy_scipy import ndimage
+from lazy_optional import lazy_attribute
+
+least_squares = lazy_attribute("scipy.optimize", "least_squares")
+from lazy_scipy import lazy_attribute
+erf = lazy_attribute("scipy.special", "erf")
 
 import arrayguard as _arrayguard
 import defectgen

@@ -1452,6 +1452,12 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *,
         m = re.match(r"line (\d+):", errs[0]) if line is None else None
         result.error_line = int(line if line is not None else m.group(1)) if (line is not None or m) else None
         return result
+    sort_problem = _static_stage_sort_problem(stages, lines, "HDevelop program")
+    if sort_problem is not None:
+        line, message = sort_problem
+        result.errors = ["line %d: %s" % (line, message)]
+        result.error_line = line
+        return result
     rec = Recorder(memo=memo, device=device)
     rec.current_stages = list(current_stages or [])
     rec.stop_event = stop_event
@@ -2895,7 +2901,8 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
     if filename and program_dir is None:
         program_dir = os.path.dirname(code_name)
     try:
-        code = compile(text, code_name, "exec")
+        tree = ast.parse(text, code_name)
+        code = compile(tree, code_name, "exec")
     except SyntaxError as e:
         result.errors = ["line %d: SyntaxError: %s" % (e.lineno or 0, e.msg)]
         result.error_line = e.lineno
@@ -2903,6 +2910,12 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
     except (ValueError, MemoryError, RecursionError) as e:
         result.errors = ["line 1: cannot compile: %s" % e]
         result.error_line = 1
+        return result
+    sort_problem = _static_python_sort_problem(tree)
+    if sort_problem is not None:
+        line, message = sort_problem
+        result.errors = ["line %d: %s" % (line, message)]
+        result.error_line = line
         return result
     rec = Recorder(memo=memo, device=device, program_filename=code_name)
     rec.current_stages = list(current_stages or [])
@@ -4112,8 +4125,8 @@ def _op_call_problems(tree, known_ops: set, shadowed: set) -> list:
             if name is None:
                 continue
             if name.startswith("?"):
-                import difflib
-                near = difflib.get_close_matches(name[1:], list(tab), n=1, cutoff=0.75)
+                import api
+                near = api.near_op_names(name[1:], candidates=tab, n=1)
                 a0 = c.args[0]
                 out.append(_P(a0.lineno, a0.col_offset, a0.end_lineno, a0.end_col_offset, "error", "unknown_op",
                               "There is no op named '%s'%s" % (name[1:], " — did you mean '%s'?" % near[0] if near else ""),
@@ -4182,6 +4195,105 @@ def _op_call_problems(tree, known_ops: set, shadowed: set) -> list:
     return out
 
 
+_STATIC_PROGRAM_EXTRA_INPUT_SORTS = {
+    # ``invert`` は region に対する前景/背景の反転も契約に明記している。
+    # ``invert`` explicitly documents foreground/background inversion for a region.
+    "invert": frozenset({"region"}),
+}
+
+
+def _static_stage_sort_problem(stages, lines, where):
+    """静的に確定した sort 不一致を ``(source_line, message)`` で返す。
+
+    Return ``(source_line, message)`` for a statically known sort mismatch.
+    通常の互換判定と sort の伝播は API と同じ engine の規則を使う。Program の各 op
+    呼び出しが明記する追加の入力 sort だけを認め、実装を試しに実行して判定はしない。
+    Regular compatibility and sort threading use the same engine rules as the API.
+    Only explicitly documented extra Program input sorts are accepted; operator
+    implementations are never probed or executed here.
+    """
+    active = [(stage_number, stage, line)
+              for stage_number, (stage, line) in enumerate(zip(stages, lines), 1)
+              if not getattr(stage, "bypass", False)]
+    if len(active) < 2:
+        return None
+    import api
+    import engine
+    ops = [api.find_op(stage[0]) for _number, stage, _line in active]
+    if any(op is None for op in ops):
+        return None
+    current_sort = None
+    previous_name = None
+    previous_stage = None
+    for (stage_number, _stage, line), op in zip(active, ops):
+        compatible = current_sort is None or engine._compatible(current_sort, op.in_sort)
+        extra_inputs = _STATIC_PROGRAM_EXTRA_INPUT_SORTS.get(op.name, ())
+        if not compatible and current_sort not in extra_inputs:
+            message = (
+                "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
+                "-- the chain was refused before any stage ran; insert an op that converts "
+                "%s -> %s between them"
+                % (where, stage_number, op.name, op.in_sort, previous_stage, previous_name,
+                   current_sort, current_sort, op.in_sort)
+            )
+            return int(line), message
+        current_sort = engine._thread_sort(current_sort, op)
+        previous_name = op.name
+        previous_stage = stage_number
+    return None
+
+
+def _static_python_chain(tree):
+    """Extract a straight, unary assignment chain or return ``None``.
+
+    Python can compute names and control flow dynamically, so only a top-level
+    chain rooted at ``img``/``image`` is eligible for the preflight gate.  A
+    skipped program remains ordinary Python and is checked when it runs.
+    """
+    tab = op_table()
+    stages, lines = [], []
+    previous_target = None
+    for statement in tree.body:
+        if isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call):
+            if isinstance(statement.value.func, ast.Name) and statement.value.func.id in {"show", "print"}:
+                continue
+            return None
+        if not (isinstance(statement, ast.Assign) and len(statement.targets) == 1
+                and isinstance(statement.targets[0], ast.Name)
+                and isinstance(statement.value, ast.Call)):
+            return None
+        call = statement.value
+        if isinstance(call.func, ast.Name) and call.func.id in tab:
+            name, args = call.func.id, list(call.args)
+        elif (isinstance(call.func, ast.Name) and call.func.id == "op" and call.args
+              and isinstance(call.args[0], ast.Constant) and isinstance(call.args[0].value, str)
+              and call.args[0].value in tab):
+            name, args = call.args[0].value, list(call.args[1:])
+        else:
+            return None
+        if tab[name].arity != 1 or not args or not isinstance(args[0], ast.Name):
+            return None
+        input_name = args[0].id
+        if previous_target is None:
+            if input_name not in {"img", "image"}:
+                return None
+        elif input_name != previous_target:
+            return None
+        stages.append((name, 0.5, 0.5))
+        lines.append(int(statement.lineno))
+        previous_target = statement.targets[0].id
+    return (stages, lines) if len(stages) >= 2 else None
+
+
+def _static_python_sort_problem(tree):
+    """Return a source-line sort mismatch for a fully determined Python chain."""
+    chain = _static_python_chain(tree)
+    if chain is None:
+        return None
+    stages, lines = chain
+    return _static_stage_sort_problem(stages, lines, "Python program")
+
+
 def check_program(text: str, *, known_ops: Iterable[str] | None = None, lang: str = "en",
                   syntax: str | None = None) -> list:
     """書いている最中の指摘(**実行しない**: ``compile`` と ``ast`` だけ、import もしない)。``list[Problem]``。
@@ -4210,6 +4322,16 @@ def check_program(text: str, *, known_ops: Iterable[str] | None = None, lang: st
             ln = int(line if line is not None else (m.group(1) if m else 1))
             out.append(_P(ln, 0, ln, len(lines[ln - 1]) if 0 < ln <= len(lines) else 0, "error",
                           "pipeline_syntax", e, ""))
+        for line, _message in studio._hdev_last_notice_records():
+            body = "non-constant if is kept for 1.2.5 compatibility; the then branch always runs"
+            out.append(_P(int(line), 0, int(line), len(lines[line - 1]) if 0 < line <= len(lines) else 0,
+                          "warning", "non_constant_if", body, ""))
+        if not errs:
+            sort_problem = _static_stage_sort_problem(_st, _ln, "HDevelop program")
+            if sort_problem is not None:
+                ln, message = sort_problem
+                out.append(_P(ln, 0, ln, len(lines[ln - 1]) if 0 < ln <= len(lines) else 0,
+                              "error", "pipeline_sort_mismatch", message, ""))
         return out
     problems = _fullwidth_problems(text)
     if syntax == SYNTAX_PYTHON:
@@ -4224,6 +4346,11 @@ def check_program(text: str, *, known_ops: Iterable[str] | None = None, lang: st
         return problems + [sp_] + _parso_more_errors(text, {p.line for p in problems} | {sp_.line})
     except (ValueError, RecursionError, MemoryError) as e:
         return problems + [_P(1, 0, 1, 0, "error", "syntax_error", "Cannot read the program: %s" % e)]
+    sort_problem = _static_python_sort_problem(tree)
+    if sort_problem is not None:
+        ln, message = sort_problem
+        problems.append(_P(ln, 0, ln, len(lines[ln - 1]) if 0 < ln <= len(lines) else 0,
+                           "error", "pipeline_sort_mismatch", message, ""))
     shadowed = _bound_names(tree)
     known = _prelude_names() | known_ops
     problems += _name_problems(tree, known, _try_import("pyflakes.checker"))

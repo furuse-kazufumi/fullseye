@@ -36,7 +36,7 @@ this cluster is single-gray-image only.
 from __future__ import annotations
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 
 def _safe(fn, out_sort=None):
