@@ -141,6 +141,18 @@ def test_selected_lines_check_the_limit_after_the_final_call():
     assert result["error"] == "stopped: time limit"
 
 
+def test_selected_lines_keep_the_specific_error_that_ends_a_late_call():
+    """期限後に具体的な誤りで終われば保つ / Preserve a specific error that ends a late call."""
+    def late_error():
+        time.sleep(0.01)
+        raise RuntimeError("specific failure")
+
+    result = sp.evaluate("late_error()", {"late_error": late_error}, time_limit_s=0.001)
+
+    assert result["value"] is None
+    assert result["error"] == "line 1: RuntimeError: specific failure"
+
+
 class _HostileKey:
     def __init__(self, calls):
         self.calls = calls

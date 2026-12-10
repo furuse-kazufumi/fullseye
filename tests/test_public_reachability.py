@@ -185,10 +185,14 @@ _INTERNAL = {
     #   name_of、同一性の tin、実体で決める is_library_class、利用者のコードを呼ばない exception_text)、
     #   studio_pyedit_values 30 → 31(stray_threads: 残った __repr__ 用のスレッドの一覧)。
     "studio_project": 23, "studio_pymode": 22, "studio_pyedit_syntax": 22, "studio_pyedit_complete": 35,
-    "studio_pyedit_values": 31, "studio_pyedit_i18n": 5, "studio_pyedit_qt": 9, "studio_pyedit_vars_qt": 14,
+    # 2026-12-10 FIXBH14: opaque dict-key inspection added 2 internal helpers, 31 -> 33.
+    # 2026-12-10 FIXBH14: opaque dict key の調査に内部 helper 2 本を追加、31 -> 33。
+    "studio_pyedit_values": 33, "studio_pyedit_i18n": 5, "studio_pyedit_qt": 9, "studio_pyedit_vars_qt": 14,
     # studio_program_i18n 4 → 5 2026-11-30(同じ便): line_label_forms(「line N: 」の UI の全言語の言い方。右側の 1 行から
     #   その行自身を指す前置きを落とすのに使う)。
-    "studio_program_i18n": 5, "studio_pyedit_safe": 20,  # 2026-12-06 1.2.4: 静的な説明の取り出し 3 本(sp2)
+    # 2026-12-10 FIXBH14: safe base-item lookup added 1 internal helper, 20 -> 21.
+    # 2026-12-10 FIXBH14: safe な base-item 取得に内部 helper 1 本を追加、20 -> 21。
+    "studio_program_i18n": 5, "studio_pyedit_safe": 21,  # 2026-12-06 1.2.4: 静的な説明の取り出し 3 本(sp2)
     # ★2026-11-13(feat/studio-blockselect): コードエディタの矩形選択・複数カーソル・行の操作。Studio の GUI の内側の
     #   部品で、利用者の入口は Studio のエディタ(キー・右クリックのメニュー)。op にも facade にも出さない。
     #   studio_editops 43(Qt なし: 見た目の桁 ↔ 文字の位置・箱 → 行ごとの選択・編集の計画・括弧・キーの表・対訳)、
@@ -568,7 +572,8 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-09 1.2.9 を 1.2.10 に取り込んだ後の _hidden_total() 実測は 1630。
 # 2026-12-10 FIXBH3/11 の入力検査で baseline.validate_cfg と
 # fslib.check_nonnegative_count の内部補助 2 本を追加した後の実測は 1632。
-_HIDDEN_FUNCTIONS_TODAY = 1632
+# 2026-12-10 FIXBH14 の Value Inspector の内部補助 3 本を追加した後の実測は 1635。
+_HIDDEN_FUNCTIONS_TODAY = 1635
 
 
 def _hidden_total():

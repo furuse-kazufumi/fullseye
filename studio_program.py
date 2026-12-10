@@ -2723,7 +2723,11 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
         return {"value": None, "stdout": out.getvalue(), "calls": [], "notes": run.notes, "shown": None,
                 "error": "could not stop the selected lines within %.1f s — they go on running in the background "
                          "and their results are ignored" % _STOP_GRACE_S}
-    if run.stopped is not None:
+    # 期限を越えて戻った正常値だけを停止に替える。利用者コードを終わらせた具体的な誤り
+    # (GUI import の拒否など)は、後置の時計で一般的な time-limit 表示に上書きしない。
+    # Replace only a late successful value with the stop result.  Preserve the
+    # specific error that ended user code (for example, a refused GUI import).
+    if run.stopped is not None and box.get("err") is None:
         box["value"] = None
         box["err"] = "stopped: %s" % ("time limit" if run.stopped == "time_limit" else "on request")
     return {"value": box.get("value"), "stdout": out.getvalue(), "error": box.get("err"), "calls": rec.calls[n0:],

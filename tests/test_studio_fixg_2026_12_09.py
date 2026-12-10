@@ -76,7 +76,9 @@ def test_matching_real_and_complex_roundtrips_remain_valid():
     )
 
     assert report.ok
-    assert all(stage.nan_ok and stage.finite_ok and stage.values_ok for stage in report.stages)
+    stages = report.stages
+    assert stages
+    assert all(stage.nan_ok and stage.finite_ok and stage.values_ok for stage in stages)
 
 
 def test_value_paths_do_not_call_overridden_container_accessors():
