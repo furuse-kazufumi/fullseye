@@ -371,16 +371,16 @@ Every operator carries a machine-readable Markdown note under `docs/ops/`
 fingerprint) — a single source of truth that generates the Studio help pages and
 doubles as a **retrieval (RAG) corpus for AI coding assistants**: an agent such as
 Claude Code can look up operators by contract, chain them by sort, and inspect every
-intermediate result. One command installs the bundled Claude Code skill and pins the
-corpus path (`py -3.11 tools/setup_claude_rag.py` — see `docs/AI_RAG_GUIDE.en.md`).
+intermediate result. One installed-module command sets up the bundled Claude Code skill
+(`python -m fullseye.rag_setup` — see `docs/AI_RAG_GUIDE.en.md`).
 Coverage against HALCON's 2313 operators is measured, not asserted
-(`py -3.11 imgevolve.py coverage`).
+(`python -m fullseye coverage`).
 
 ```bash
-py -3.11 imgevolve.py ops --search edge      # search implemented operators
-py -3.11 imgevolve.py apply gaussian in.png out.png --a 0.6
-py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
-py -3.11 imgevolve.py coverage               # honest coverage numbers
+python -m fullseye ops --search edge      # search implemented operators
+python -m fullseye apply gaussian in.png out.png --a 0.6
+python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
+python -m fullseye coverage               # honest coverage numbers
 ```
 
 In the PyPI wheel, `coverage` exits successfully but explains that the detailed HALCON chapter
@@ -473,7 +473,7 @@ amortizes over large parallelism.
 
 ## Fullseye Studio (HDevelop-style IDE)
 
-`fullseye-studio` (or `py -3.11 studio.py` from a checkout) opens the visual
+`fullseye-studio` (or `python -m studio`) opens the visual
 workbench: operator browser with generated help
 (2-D and 3-D), pipeline editor with per-stage timing, breakpoints, continue /
 run-from-line execution control, a variable window with watch expressions and

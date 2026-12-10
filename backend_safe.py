@@ -362,6 +362,8 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
         except MissingDependencyError:   # fail-closed: no sort-valid stand-in for a missing library
             raise
         except Exception as e:           # noqa: BLE001 - the whole point is to record it
+            if getattr(e, "_fullseye_fail_closed", False):
+                raise
             if is_strict():
                 raise
             record(name or getattr(_TL, "op", None) or getattr(fn, "__qualname__", repr(fn)),

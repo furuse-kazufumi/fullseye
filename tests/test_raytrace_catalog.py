@@ -210,7 +210,12 @@ def test_index_tolerance_never_touches_air_gaps():
     t = RT.tolerance_analysis(s, trials=3, tolerances={"index": 0.5, "radius_pct": 0, "thickness_mm": 0,
                                                        "decenter_mm": 0, "tilt_deg": 0})
     assert t["failed"] == 0                                      # a 0.5 index step on air would raise (n < 1)
-    assert all(r["surface"] != 2 for r in t["sensitivity"] if r["parameter"] == "n")
+    n_rows = [r for r in t["sensitivity"] if r["parameter"] == "n"]
+    assert {r["surface"] for r in n_rows} == {0, 1}               # 空集合の all() で通さない
+    assert len(n_rows) == 2
+    assert all(np.isfinite(r["d_efl"]) and np.isfinite(r["d_rms_spot"])
+               and (r["d_efl"] != 0.0 or r["d_rms_spot"] != 0.0) for r in n_rows)
+    assert all(r["surface"] != 2 for r in n_rows)
 
 
 def test_with_wavelength_keeps_everything_but_the_index():

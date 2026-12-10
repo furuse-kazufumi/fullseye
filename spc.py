@@ -1779,6 +1779,45 @@ def _mt_md(arr: np.ndarray, mean, std, inv_corr) -> np.ndarray:
     return np.sqrt(np.maximum(quad / arr.shape[1], 0.0))
 
 
+def _validate_external_inv_corr(inv: np.ndarray, op: str) -> None:
+    """Validate a caller-supplied inverse correlation matrix / 外部の逆相関行列を検査する。
+
+    A genuine inverse correlation matrix is symmetric positive definite.  Unit
+    spaces produced here may additionally contain exact all-zero rows/columns
+    for features that were measured as flat; validate the remaining active
+    principal submatrix so that this documented round trip keeps working.
+    """
+    scale = max(1.0, float(np.max(np.abs(inv))))
+    symmetry_limit = 64.0 * np.finfo(float).eps * scale
+    asymmetry = float(np.max(np.abs(inv - inv.T)))
+    if asymmetry > symmetry_limit:
+        raise ValueError(
+            "%s: inv_corr must be symmetric; maximum |A-A.T|=%g exceeds %g"
+            % (op, asymmetry, symmetry_limit))
+
+    # ``spc_mt_unit_space`` represents a truly flat feature by an exact zero
+    # row and column.  It is the only permitted semidefinite exception: an
+    # arbitrary singular matrix must not silently erase a measured direction.
+    inactive = np.max(np.abs(inv), axis=0) == 0.0
+    if np.any(inactive):
+        rows_inactive = np.max(np.abs(inv), axis=1) == 0.0
+        if not np.array_equal(inactive, rows_inactive):
+            raise ValueError("%s: inv_corr has a zero column without the matching zero row" % op)
+    active = ~inactive
+    if not np.any(active):
+        raise ValueError("%s: inv_corr must have at least one positive-definite active feature" % op)
+
+    active_inv = 0.5 * (inv[np.ix_(active, active)] + inv[np.ix_(active, active)].T)
+    eigenvalues = np.linalg.eigvalsh(active_inv)
+    eig_scale = max(1.0, float(np.max(np.abs(eigenvalues))))
+    eigenvalue_floor = 64.0 * np.finfo(float).eps * max(1, active_inv.shape[0]) * eig_scale
+    minimum = float(eigenvalues[0])
+    if minimum <= eigenvalue_floor:
+        raise ValueError(
+            "%s: inv_corr must be positive definite; minimum eigenvalue %g must exceed %g"
+            % (op, minimum, eigenvalue_floor))
+
+
 def spc_mt_unit_space(data):
     """Build an MT-method unit space from known-good observations.
 
@@ -1855,8 +1894,9 @@ def spc_mt_distance(data, mean=None, std=None, inv_corr=None, threshold=3.0):
 
     **Raises** ``ValueError``: a non-2-D / empty *data*, a non-positive
     ``threshold``, a unit space given only in part, a ``mean`` / ``std`` /
-    ``inv_corr`` whose shape disagrees with ``p``, a non-positive entry in
-    ``std``, or non-finite input.
+    ``inv_corr`` whose shape disagrees with ``p`` or which is not symmetric
+    positive definite (apart from exact zero rows/columns emitted for flat
+    features), a non-positive entry in ``std``, or non-finite input.
     """
     op = "spc_mt_distance"
     arr = _as_float_array(data, "data", op)
@@ -1893,7 +1933,8 @@ def spc_mt_distance(data, mean=None, std=None, inv_corr=None, threshold=3.0):
             raise ValueError("%s: std must be positive everywhere (a zero entry "
                              "means that feature had no spread in the unit space; "
                              "spc_mt_unit_space reports it as flat_features and "
-                             "substitutes 1.0)" % op)
+                              "substitutes 1.0)" % op)
+        _validate_external_inv_corr(inv, op)
     else:
         if m < 2:
             raise ValueError("%s: need at least 2 observations to build a unit space "
@@ -1942,15 +1983,24 @@ def spc_mt_sn_ratio(md):
     """
     op = "spc_mt_sn_ratio"
     arr = _as_1d(md, "md", op)
-    if np.any(arr <= 0.0):
+    scale = float(np.min(arr))
+    if scale <= 0.0:
         bad = int(np.flatnonzero(arr <= 0.0)[0])
         raise ValueError("%s: md must be positive everywhere, got %r at index %d "
                          "(a zero distance means that abnormal sample sits on the "
                          "unit-space centre, so the subset separates nothing)"
                          % (op, float(arr[bad]), bad))
-    hm = float(np.mean(1.0 / (arr ** 2)))
+    # Scale by the smallest distance before squaring: ``scale / arr`` is in
+    # (0, 1], so neither it nor its square can overflow.  This is the same
+    # inverse-square mean with the dangerous reciprocal factored out.
+    mean_scaled_inverse_sq = float(np.mean(np.square(scale / arr)))
+    log_mean_inverse_sq = (float(np.log(mean_scaled_inverse_sq))
+                           - 2.0 * float(np.log(scale)))
+    log_float_max = float(np.log(np.finfo(float).max))
+    hm = (float(np.exp(log_mean_inverse_sq))
+          if log_mean_inverse_sq <= log_float_max else float("inf"))
     return {
-        "sn_ratio_db": float(-10.0 * np.log10(hm)),
+        "sn_ratio_db": float(-10.0 / np.log(10.0) * log_mean_inverse_sq),
         "harmonic_mean_md_sq": hm,
         "n": int(arr.size),
     }

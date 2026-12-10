@@ -18,6 +18,7 @@ import fullseye  # noqa: E402
 from fullseye.mcp import Catalog, call_tool  # noqa: E402
 from fullseye.mcp.handles import HandleStore  # noqa: E402
 from fullseye.mcp.server import ArgError, MAX_STRUCTURED_BYTES  # noqa: E402
+from fssystem import system  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -91,6 +92,19 @@ def test_import_of_a_non_array_sort_returns_a_value_not_a_handle(cat):
     assert r["structuredContent"]["handle"] is None and r["structuredContent"]["sort"] == "feature"
     val, sort = fullseye.from_jsonable(r["structuredContent"]["value"])
     assert sort == "feature" and val == 2.5
+
+
+def test_sparse_table_import_markdown_stays_within_the_response_budget(cat):
+    store = HandleStore()
+    rows = [{"c%04d" % i: 0} for i in range(800)]
+    envelope = {"fullseye_sort": "table", "version": 1, "payload": rows}
+    budget = 16_000
+    with system(mcp_response_budget=budget):
+        result = call_tool("fullseye_import_json", {"envelope": envelope}, cat, store)
+    text = result["content"][0]["text"]
+    assert result["isError"] is False
+    assert len(text.encode("utf-8")) <= budget
+    assert "more rows" in text and "more columns" in text
 
 
 def test_import_is_fail_closed(cat):

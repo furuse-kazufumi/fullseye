@@ -3,7 +3,7 @@ title: "Erste Schritte (in 5 Minuten startklar)"
 description: "Installieren Sie Fullseye und führen Sie in fünf Minuten Ihren ersten Operator aus."
 lang: de
 ---
-<!-- i18n-source-sha: f7ad45e48ef2 -->
+<!-- i18n-source-sha: ed6a7b80c348 -->
 # Erste Schritte (in 5 Minuten startklar)
 
 <!-- i18n-switcher -->
@@ -50,7 +50,7 @@ Voraussetzung: **Python 3.11** (unter Windows `py -3.11`, unter Linux `python3.1
 
 ```powershell
 py -3.11 -m pip install fullseye
-fullseye --version
+python -m fullseye --version
 ```
 
 Die Kern-API läuft mit **numpy und scipy**, und ein normales `pip install fullseye` installiert zusätzlich
@@ -59,7 +59,7 @@ fehlen sie, werden lediglich die für dieses Backend spezifischen Operatoren dea
 
 ```powershell
 py -3.11 -m pip install "fullseye[opencv]" # OpenCV-exklusive Bild-API und cv_*-Operatoren
-fullseye-studio                            # Studio startet nach der Standardinstallation
+python -m studio                           # Studio startet nach der Standardinstallation
 ```
 
 Die Liste der Extras samt Bedeutung ist in [INSTALL.md](INSTALL.de.md) zusammengefasst. `gui` und `pil` sind leere
@@ -191,7 +191,7 @@ interaktiven `fullseye`- oder `fullseye-studio`-Aufruf wird es einmalig im Windo
 registriert; `FULLSEYE_NO_SHORTCUTS=1` oder `shortcuts/auto_register=false` in den Studio-Einstellungen verhindert dies.
 
 ```powershell
-py -3.11 studio.py          # oder, falls installiert: fullseye-studio
+python -m studio            # installiertes Modul; funktioniert in jedem Arbeitsordner
 ```
 
 Der Aufbau besteht aus 3 Bereichen.
@@ -233,16 +233,16 @@ anwenden. Das ist der zu HDevEngine äquivalente Weg, "das Entworfene auszuführ
 
 ```powershell
 # I/O und Stufen des gespeicherten JSON prüfen (Strukturprüfung ohne Bild)
-py -3.11 imgevolve.py run edge.json --describe
+python -m fullseye run edge.json --describe
 
 # Auf ein Bild anwenden und das Ergebnis speichern
-py -3.11 imgevolve.py run edge.json in.png --out result.png
+python -m fullseye run edge.json in.png --out result.png
 
 # Ergebnisse stufenweise speichern (result_00.png, result_01.png, ...)
-py -3.11 imgevolve.py run edge.json in.png --stepwise --out step.png
+python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # Die Pipeline als eigenständige Python-Funktion exportieren
-py -3.11 imgevolve.py run "gaussian,sobel_amp,otsu" --to-python
+python -m fullseye run "gaussian,sobel_amp,otsu" --to-python
 ```
 
 Zur Ausführung aus Code wird `FullseyeEngine` verwendet (Details in [ENGINE.md](ENGINE.de.md)).
@@ -263,10 +263,10 @@ Wenn man Bilddateien direkt bearbeiten möchte, ist die CLI die bequemste Wahl (
 Pillow benötigt).
 
 ```powershell
-py -3.11 imgevolve.py ops --search edge                    # Operatoren durchsuchen
-py -3.11 imgevolve.py has gauss_filter                      # prüfen, ob der HALCON-Name implementiert ist + Aufrufform
-py -3.11 imgevolve.py apply gauss_filter in.png out.png --a 0.6
-py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
+python -m fullseye ops --search edge                    # Operatoren durchsuchen
+python -m fullseye has gauss_filter                     # prüfen, ob der HALCON-Name implementiert ist + Aufrufform
+python -m fullseye apply gauss_filter in.png out.png --a 0.6
+python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 ```
 
 `apply` / `pipeline` verwenden in jeder Stufe dieselben `--a` / `--b`. Wenn jede Stufe eigene Regler benötigt,
@@ -279,7 +279,7 @@ verwenden Sie stattdessen `run_pipeline` (Python) oder Studio, wie oben beschrie
 | Symptom | Abhilfe |
 |---|---|
 | `ModuleNotFoundError: No module named 'fullseye'` | `pip install -e .` ausführen oder das Repository-Wurzelverzeichnis in `PYTHONPATH` eintragen |
-| Kein Befehl `fullseye` / `fullseye-studio` vorhanden | Die Konsolen-Skripte werden erst durch `pip install -e .` registriert. Ohne Installation `py -3.11 imgevolve.py ...` bzw. `py -3.11 studio.py` verwenden |
+| Kein Befehl `fullseye` / `fullseye-studio` vorhanden | Mit dem Python der Fullseye-Installation `python -m fullseye ...` / `python -m studio` verwenden; im Arbeitsordner ist keine Quelldatei nötig |
 | Studio startet nicht | Standardabhängigkeit beschädigt. `pip install --force-reinstall fullseye` |
 | `apply` / `pipeline` meldet `cannot read ...` | Die Meldung unterscheidet fehlenden Pfad, Berechtigungsfehler und nicht unterstütztes/nicht dekodierbares Format. Pfad/aktuelles Verzeichnis, Rechte und PNG/JPEG/BMP/TIFF (oder ein anderes installiertes Lesemodul) prüfen, danach `fullseye doctor` ausführen |
 | Operatoren eines zusätzlichen Backends erscheinen als "unknown" | Das betreffende Backend ist nicht installiert. `.[skimage]`, `.[wavelets]`, `.[extra]` usw. ergänzen |

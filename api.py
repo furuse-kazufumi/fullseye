@@ -1927,6 +1927,7 @@ class MissingBackendError(KeyError):
     """
 
     __module__ = "fullseye"
+    _fullseye_fail_closed = True
 
     def __str__(self):
         return str(self.args[0]) if self.args else ""
@@ -2966,6 +2967,8 @@ def _run_guarded(name, fn, policy, out_sort=None, v=None):
         except _bs.MissingDependencyError:   # fail-closed under every policy (see backend_safe)
             raise
         except Exception as e:           # noqa: BLE001 - recorded, sort-valid fallback
+            if getattr(e, "_fullseye_fail_closed", False):
+                raise
             if policy == "warn":
                 with _bs.quiet_warnings():
                     _bs.record(name, e, out_sort, source="op")

@@ -62,7 +62,7 @@
   "test_pipeline_evolve.py": 1,
   "test_precision_union.py": 3,
   "test_rangedoppler.py": 1,
-  "test_raytrace_catalog.py": 2,
+  "test_raytrace_catalog.py": 1,
   "test_robust.py": 1,
   "test_scene_registry.py": 1,
   "test_shapematch_gpu.py": 1,

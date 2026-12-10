@@ -1812,16 +1812,25 @@ FS_API fs_status_t FS_CALL fs_runtime_create(const fs_init_options_t *options, f
                 home.assign(options->python_home, options->python_home_bytes);
             }
         } else {
-            root = options->runtime_root == nullptr ? "" : options->runtime_root;
-            home = options->python_home == nullptr ? "" : options->python_home;
-            // ABI 0.1 keeps its valid NUL-terminated-string contract, but uses
-            // the same path cap as ABI 0.2 after the string has been read.
-            // ABI 0.1 は正当な NUL 終端文字列の契約を保ちつつ、読み取り後は
-            // ABI 0.2 と同じ path 上限を適用する。
-            if (root.size() > kMaxRuntimePathBytes || home.size() > kMaxRuntimePathBytes) {
-                set_error(nullptr, "runtime_root and python_home exceed the 98301-byte path limit");
+            // ABI 0.1 uses NUL-terminated strings.  Find the terminator within
+            // the same path cap before constructing std::string; an unbounded
+            // constructor can walk beyond a caller's allocation and terminate
+            // the host process. / ABI 0.1 は NUL 終端だが、std::string を作る
+            // 前に ABI 0.2 と同じ上限内で終端を探し、境界外の読み取りを防ぐ。
+            size_t root_bytes = 0u;
+            size_t home_bytes = 0u;
+            if (options->runtime_root != nullptr
+                && !legacy_c_string_bytes(options->runtime_root, kMaxRuntimePathBytes, &root_bytes)) {
+                set_error(nullptr, "ABI 0.1 runtime_root is not NUL-terminated within the 98301-byte path limit");
                 return FS_E_INVALID_ARG;
             }
+            if (options->python_home != nullptr
+                && !legacy_c_string_bytes(options->python_home, kMaxRuntimePathBytes, &home_bytes)) {
+                set_error(nullptr, "ABI 0.1 python_home is not NUL-terminated within the 98301-byte path limit");
+                return FS_E_INVALID_ARG;
+            }
+            if (options->runtime_root != nullptr) root.assign(options->runtime_root, root_bytes);
+            if (options->python_home != nullptr) home.assign(options->python_home, home_bytes);
         }
         // Preserve the one-interpreter-per-process contract before automatic
         // recovery can consider a different environment. / 同一 process の
