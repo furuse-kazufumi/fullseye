@@ -6,7 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: हाँ (allow-list का mechanical GPU path, CuPy)। <code style="color:#22d3bf">device=&quot;auto&quot;</code> मापे गए आकार (4,194,304 pixel) और उससे बड़े पर GPU चुनता है</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>seed से grey समानता (|Δ|&lt;tol) द्वारा region फैलाता है (expand_gray)।</p>
-<p>खाली input (<code style="color:#22d3bf">image</code> में 0 elements) पर ValueError आता है।</p>
+<p>योग्य 4-connected component को fixed point तक बढ़ाया जाता है। HALCON के default <code style="color:#22d3bf">Iterations=&#x27;maximal&#x27;</code> की तरह default behavior तब तक चलता है जब तक कोई बदलाव न हो और किसी तय iteration limit पर नहीं रुकता। finite image में termination निश्चित है, क्योंकि हर candidate pixel केवल एक बार जोड़ा जा सकता है।</p>
+<p>खाली input (<code style="color:#22d3bf">image</code> में 0 elements) पर ValueError उठता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">halcon_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

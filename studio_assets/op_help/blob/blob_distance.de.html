@@ -5,7 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: ja (mechanischer GPU-Pfad aus der Allow-List, CuPy). <code style="color:#22d3bf">device=&quot;auto&quot;</code> wählt die GPU ab der gemessenen Größe (4,194,304 Pixel)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Abstand jedes Vordergrundpixels <b>zum nächstgelegenen Hintergrund</b>. Die Einheit ist ein Vielfaches von <code style="color:#22d3bf">spacing</code>.</p>
-<p>Genau <code style="color:#22d3bf">scipy.ndimage.distance_transform_edt</code>. <b>Der Grund für einen eigenen Einstiegspunkt</b> ist, dass das evolvierte op <code style="color:#22d3bf">distance_transform</code> sein Ergebnis auf das Maximum normiert zurückgibt (gemessen in <code style="color:#22d3bf">poc_cell_counting</code>: das Ausgabemaximum ist immer 1.0), sodass <b>Abstände in Pixeleinheiten nicht zu bekommen sind</b>. Für Wasserscheiden-Saaten braucht man absolute Werte.</p>
+<p>Der Bereich außerhalb des Bildes wird als Hintergrund behandelt, auch wenn der Vordergrund einen Bildrand berührt oder das gesamte Bild ausfüllt.</p>
+<p>Dies ist <code style="color:#22d3bf">scipy.ndimage.distance_transform_edt</code> mit ergänztem Außenhintergrund. <b>Der Grund für einen eigenen Einstiegspunkt</b> ist, dass das evolvierte op <code style="color:#22d3bf">distance_transform</code> sein Ergebnis auf das Maximum normiert zurückgibt (gemessen in <code style="color:#22d3bf">poc_cell_counting</code>: Das Ausgabemaximum ist immer 1.0), sodass <b>Abstände in Pixeleinheiten nicht erhältlich sind</b>. Für Wasserscheiden-Saaten braucht man absolute Werte.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
 <p>&gt;&gt;&gt; import numpy as np</p>
 <p>&gt;&gt;&gt; m = np.zeros((21, 21), bool); m[5:16, 5:16] = True</p>

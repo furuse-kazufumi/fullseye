@@ -6,7 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(許可清單中的機械式 GPU 路徑,CuPy)。<code style="color:#22d3bf">device=&quot;auto&quot;</code> 在實測尺寸(4,194,304 像素)以上選擇 GPU</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>從種子依灰階相似性(|Δ| &lt; tol)擴張區域(expand_gray)。</p>
-<p>空輸入(<code style="color:#22d3bf">image</code> 為 0 個元素)會引發 ValueError。</p>
+<p>將符合條件的 4 連通元件成長到不動點。與 HALCON 的預設值 <code style="color:#22d3bf">Iterations=&#x27;maximal&#x27;</code> 一樣，預設行為會持續到不再發生變化，不會在固定迭代次數處中止。有限影像可保證終止，因為每個候選像素最多只會加入一次。</p>
+<p>空輸入（<code style="color:#22d3bf">image</code> 為 0 個元素）會引發 ValueError。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">halcon_segmentation 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

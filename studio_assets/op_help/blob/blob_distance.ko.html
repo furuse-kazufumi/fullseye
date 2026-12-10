@@ -5,7 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 있음(허용 목록의 기계적 GPU 경로, CuPy). <code style="color:#22d3bf">device=&quot;auto&quot;</code> 는 측정한 크기(4,194,304 픽셀) 이상에서 GPU를 선택</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>전경의 각 픽셀에서 <b>가장 가까운 배경까지</b>의 거리. 단위는 <code style="color:#22d3bf">spacing</code>의 배수.</p>
-<p><code style="color:#22d3bf">scipy.ndimage.distance_transform_edt</code> 그 자체. <b>일부러 입구를 만든이유</b>는 진화 op 의 <code style="color:#22d3bf">distance_transform</code> 이 최댓값으로 정규화해서 반환하기 때문에(<code style="color:#22d3bf">poc_cell_counting</code> 의 실측: 출력의 최댓값이 항상 1.0) <b>화소 단위의 거리를얻을 수 없다</b>는 것. 분수령의 씨앗을 만들려면 절댓값이 필요하다.</p>
+<p>영상 바깥도 배경으로 취급한다. 전경이 영상 가장자리에 닿거나 영상 전체를 채우는 경우도 포함한다.</p>
+<p><code style="color:#22d3bf">scipy.ndimage.distance_transform_edt</code> 에 영상 외부 배경을 보완한 구현이다. <b>별도 진입점을 만든 이유</b>는 진화 op <code style="color:#22d3bf">distance_transform</code> 이 최댓값으로 정규화한 결과를 반환하므로(<code style="color:#22d3bf">poc_cell_counting</code> 실측: 출력 최댓값은 항상 1.0), <b>화소 단위의 거리를 얻을 수 없기</b> 때문이다. 분수령의 씨앗을 만들려면 절댓값이 필요하다.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
 <p>&gt;&gt;&gt; import numpy as np</p>
 <p>&gt;&gt;&gt; m = np.zeros((21, 21), bool); m[5:16, 5:16] = True</p>
