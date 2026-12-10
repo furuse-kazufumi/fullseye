@@ -89,6 +89,20 @@ __all__ = [
 # 入口の検証 / input validation (fail-closed, English messages)
 # ---------------------------------------------------------------------------
 
+_MAX_DESCRIPTOR_PAIRS = 64 * 1024 * 1024 // np.dtype(np.float64).itemsize
+_MAX_RANSAC_ITERS = 10_000
+
+
+def _check_descriptor_pairs(n1, n2, op):
+    """距離行列の確保量を検査する / Bound the dense descriptor distance matrix."""
+    pairs = int(n1) * int(n2)
+    if pairs > _MAX_DESCRIPTOR_PAIRS:
+        raise ValueError(
+            "%s: %d descriptor pairs exceed the safe limit %d "
+            "(64 MiB float64 distance matrix)"
+            % (op, pairs, _MAX_DESCRIPTOR_PAIRS)
+        )
+
 
 def _image(img, name, op, min_side=16):
     """2-D の有限な画像を float64 で返す。定数画像は拒む(特徴が無い)。"""
@@ -405,7 +419,7 @@ def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_thresho
     Args:
         image: 2-D の濃淡画像(値の尺度は [0, 1] を想定。コントラストのしきい値がこの尺度)。
         n_octaves: オクターブ数。``None`` なら ``log2(min(H, W)) - 3``(最低 1)。
-        n_scales: 1 オクターブあたりの尺度の数(Lowe の s、既定 3)。
+        n_scales: 1 オクターブあたりの尺度の数(Lowe の s、既定 3)。最短辺から決める安全上限まで。
         sigma: 土台の σ(既定 1.6)。原画像は σ=0.5 のぼけを持つと仮定する。
         contrast_threshold: 低コントラストを捨てるしきい値(既定 0.04)。
         edge_threshold: 稜線を捨てる固有値比 r(既定 10)。
@@ -418,7 +432,8 @@ def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_thresho
         ``descriptor_kind="float"`` / ``image_shape``。
 
     Raises:
-        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外。
+        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外 / ``n_scales`` が
+            画像から決めた安全上限を超える。
     """
     op = "features_sift"
     img = _image(image, "image", op)
@@ -431,6 +446,17 @@ def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_thresho
         raise ValueError("%s: double_image must be a bool, got %r" % (op, double_image))
     if sigma0 <= 2 * 0.5:
         raise ValueError("%s: sigma must exceed 1.0 (twice the assumed camera blur 0.5)" % op)
+    # 最短辺が持つ dyadic resolution の数を、1 octave 内の subdivision の保守的な
+    # 上限にする。巨大な scale list と Gaussian stack を作る前に断る。
+    # Use the shortest side's dyadic resolution count as a conservative subdivision cap.
+    base_shape = tuple(2 * n - 1 for n in img.shape) if double_image else img.shape
+    max_scales = max(3, int(math.ceil(math.log2(min(base_shape)))))
+    if s > max_scales:
+        raise ValueError(
+            "%s: n_scales=%d exceeds the safe limit %d for image shape %r "
+            "and double_image=%r"
+            % (op, s, max_scales, img.shape, bool(double_image))
+        )
     base = _upsample2(img) if double_image else img
     blur0 = 1.0 if double_image else 0.5
     base = ndimage.gaussian_filter(base, math.sqrt(sigma0 ** 2 - blur0 ** 2), mode="nearest")
@@ -710,6 +736,7 @@ def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=No
              "image_shape1": tuple(f1["image_shape"]), "image_shape2": tuple(f2["image_shape"])}
     if A.shape[0] == 0 or B.shape[0] == 0:
         return empty
+    _check_descriptor_pairs(A.shape[0], B.shape[0], op)
     d = _distances(A, B, kind)
     if B.shape[0] >= 2:
         nn = np.argpartition(d, 1, axis=1)[:, :2]
@@ -944,6 +971,11 @@ def _ransac_common(matches, op, thresh, confidence, max_iters, score, local_opti
     if conf >= 1.0:
         raise ValueError("%s: confidence must be < 1, got %r" % (op, confidence))
     mi = _pos(max_iters, "max_iters", op, integer=True)
+    if mi > _MAX_RANSAC_ITERS:
+        raise ValueError(
+            "%s: max_iters=%d exceeds the safe limit %d"
+            % (op, mi, _MAX_RANSAC_ITERS)
+        )
     if score not in ("msac", "ransac"):
         raise ValueError("%s: score must be 'msac' or 'ransac', got %r" % (op, score))
     if not isinstance(local_optimization, (bool, np.bool_)):

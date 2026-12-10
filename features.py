@@ -29,6 +29,18 @@ __all__ = ["harris_corners", "fast_corners", "describe_patches",
            "match_descriptors", "match_keypoints"]
 
 _FAST_RUN_TABLES = {}
+_MAX_DESCRIPTOR_PAIRS = 64 * 1024 * 1024 // np.dtype(np.float64).itemsize
+
+
+def _check_descriptor_pairs(n1, n2, op):
+    """距離行列の確保量を検査する / Bound the dense descriptor distance matrix."""
+    pairs = int(n1) * int(n2)
+    if pairs > _MAX_DESCRIPTOR_PAIRS:
+        raise ValueError(
+            "%s: %d descriptor pairs exceed the safe limit %d "
+            "(64 MiB float64 distance matrix)"
+            % (op, pairs, _MAX_DESCRIPTOR_PAIRS)
+        )
 
 
 def _check_max_n(max_n, op):
@@ -179,6 +191,7 @@ def match_descriptors(desc1, desc2, ratio: float = 0.8, mutual: bool = True):
         return np.empty((0, 2), int)
     if A.shape[1] != B.shape[1]:
         raise ValueError("descriptor dimensions differ")
+    _check_descriptor_pairs(A.shape[0], B.shape[0], "match_descriptors")
     # squared distances (M1, M2); ||a-b||^2 = |a|^2 + |b|^2 - 2 a.b
     d = (A ** 2).sum(1)[:, None] + (B ** 2).sum(1)[None, :] - 2.0 * A @ B.T
     d = np.maximum(d, 0.0)

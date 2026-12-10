@@ -34,7 +34,7 @@ Args:
     fixed: 基準の 2-D 画像。
     method: :data:`ACCURACY_METHODS`。
     offsets_px: 試す並進の大きさ [px] の並び(正、昇順でなくてよい)。
-    n_directions: 方向の数。
+    n_directions: 方向の数。``len(offsets_px) * n_directions`` は 360 試行以下。
     success_px: 成功とみなす EPE の平均の上限 [px]。
     rotation_deg: 並進に加える回転(中心まわり、度)。
     modality / noise_sigma / seed / method_kwargs: :func:`register_accuracy_map` と同じ。
@@ -46,7 +46,7 @@ Returns:
     ``rotation_deg`` / ``modality``。
 
 Raises:
-    ValueError: 画像が不正 / method・modality が違う / 引数が値域外。
+    ValueError: 画像が不正 / method・modality が違う / 引数が値域外 / 試行数が安全上限を超える。
 
 ## 詳しい使い方ガイド
 
