@@ -360,6 +360,19 @@ def test_mt_rejects_an_invalid_external_inverse_correlation(inv_corr, reason):
                             std=np.ones(2), inv_corr=inv_corr)
 
 
+def test_mt_unit_space_inverse_roundtrips_when_features_are_strongly_correlated():
+    """The producer returns a symmetric matrix / 強相関でも生成値をそのまま再利用できる。"""
+    rng = np.random.default_rng(13122)
+    latent = rng.normal(size=(32, 3))
+    data = latent @ rng.normal(size=(3, 8)) + 1e-2 * rng.normal(size=(32, 8))
+    unit = spc.spc_mt_unit_space(data)
+    np.testing.assert_array_equal(unit["inv_corr"], unit["inv_corr"].T)
+    scored = spc.spc_mt_distance(
+        data, mean=unit["mean"], std=unit["std"], inv_corr=unit["inv_corr"]
+    )
+    np.testing.assert_allclose(scored["md"], unit["md"], rtol=1e-12, atol=1e-12)
+
+
 def test_mt_unit_space_reports_a_feature_with_no_spread():
     """潰れた列は距離に 1 も寄与させず、**数えて報告する**(黙って無視しない)。"""
     a = _correlated()

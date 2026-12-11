@@ -404,11 +404,15 @@ class Catalog:
                     return candidate.in_sort, candidate.out_sort
                 return None
 
-            def _primary_sort(value):
-                """Take the catalog's primary sort from nested ledger signatures."""
-                while isinstance(value, (list, tuple)):
-                    value = value[0] if value else None
-                return value if isinstance(value, str) else None
+            def _ledger_input_sort(value):
+                """Join declared argument sorts / 宣言された全引数の型を結合する。"""
+                if not isinstance(value, (list, tuple)):
+                    return value if isinstance(value, str) else None
+                if not value:
+                    return None
+                if not all(isinstance(sort, str) for sort in value):
+                    return None
+                return " × ".join(value)
 
             for n in getattr(fullseye, "__all__", ()):
                 # ★2026-09-20(GenSpark 第 41 報 N141): 「callable なら op」でクラス 41 個(Image / Pipeline /
@@ -438,8 +442,9 @@ class Catalog:
                         _module, declaration, _key = led._resolve(n)
                         if isinstance(declaration, dict):
                             e.add_variant(source="ledger",
-                                          in_sort=_primary_sort(declaration.get("in")),
-                                          out_sort=_primary_sort(declaration.get("out")))
+                                          in_sort=_ledger_input_sort(declaration.get("in")),
+                                          out_sort=declaration.get("out")
+                                          if isinstance(declaration.get("out"), str) else None)
                         else:
                             e.add_variant(source="ledger")
 

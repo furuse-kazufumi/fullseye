@@ -1760,6 +1760,11 @@ def _mt_unit_space(arr: np.ndarray, op: str):
         singular = True
     else:
         singular = False
+    # A numerical inverse of a symmetric correlation matrix can differ from its
+    # transpose by several ulps when the features are strongly correlated.  The
+    # public round trip validates symmetry, so return the mathematical symmetric
+    # representative here. / 強相関でも公開 round trip が拒否しない対称表現に戻す。
+    inv_corr = 0.5 * (inv_corr + inv_corr.T)
     if n_flat:
         # ★ std = 1 alone does NOT make a flat feature "contribute nothing": a new
         #   observation that leaves the flat value is scored in raw units, so the

@@ -267,7 +267,9 @@ def orientation_tensor(theta_rad, weights=None) -> dict:
     m = min(a.size, 20000)
     idx = np.argsort(-w)[:m]
     a = np.repeat(a[idx], np.maximum(1, np.rint(w[idx] / w[idx].max() * 8)).astype(int))
-    p = np.column_stack([np.cos(a), np.sin(a)])
+    # moment_axes は 3-D 点群専用。z=0 平面へ埋め込めば 2-D 配向テンソルは不変。
+    # moment_axes accepts 3-D clouds; embedding in z=0 preserves the 2-D tensor.
+    p = np.column_stack([np.cos(a), np.sin(a), np.zeros_like(a)])
     pts = np.vstack([p, -p])
     _, axes, eig = fs.ledger.moment_axes(pts)
     a1, a2 = float(eig[0]), float(eig[1])
@@ -721,19 +723,24 @@ def section_tool_gaps() -> None:
           "が無い。この PoC の 2 節が示すとおり、**無いと確実に間違える** 種類の"
           "道具なので、族に入れる価値が高い。")
 
-    # (e) ★同じ族の 2 本で入力検査が食い違う
+    # (e) 3-D 点群の契約は同じ族でそろう / The 3-D cloud contract is consistent.
     p2 = np.random.default_rng(0).normal(size=(30, 2))
-    got = fs.ledger.moment_axes(p2)               # (N,2) を **黙って受ける**
-    assert np.asarray(got[1]).shape == (2, 2)
     try:
-        fs.ledger.principal_moments(p2)           # 同じ族なのに (N,2) を拒む
-        raise AssertionError("拒まなくなった(この節を書き換えること)")
+        fs.ledger.moment_axes(p2)
+        raise AssertionError("moment_axes must reject an (N,2) cloud")
     except ValueError:
         pass
-    print("  (e) ★moment_axes は (N,2) の点群を **黙って受けて 2x2 を返す** のに、"
-          "同じ族の principal_moments は (N,3) 以外を拒む。台帳の宣言は両方とも"
-          "3-D。受けるほうが便利だったので本 PoC は使っているが、"
-          "**同じ族で入力検査が食い違うのは事故のもと**。")
+    try:
+        fs.ledger.principal_moments(p2)
+        raise AssertionError("principal_moments must reject an (N,2) cloud")
+    except ValueError:
+        pass
+    p3 = np.column_stack([p2, np.zeros(len(p2))])
+    got = fs.ledger.moment_axes(p3)
+    assert np.asarray(got[1]).shape == (3, 3)
+    assert abs(float(np.asarray(got[2])[-1])) < 1e-12
+    print("  (e) moment_axes と principal_moments は台帳どおり (N,3) 以外を拒む。"
+          "2-D 配向は z=0 平面へ明示的に埋め込み、第三主値が 0 の 3-D 点群として測る。")
 
     # (f) 角度画像を「周期的な量」として塗る LUT —— 直接の口は無いが代用が在る
     assert hasattr(fs, "colorize_depth") and hasattr(fs, "diverging_lut")
