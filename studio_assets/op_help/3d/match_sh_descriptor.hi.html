@@ -5,14 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>दो SH descriptors के बीच cosine similarity (rotation-invariant shape matching)। 1 के जितना पास, shape उतनी समान। voxel × SH column।</p>
-<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
-<p><code style="color:#22d3bf">sh_descriptor(a, L, nradii)</code> と <code style="color:#22d3bf">sh_descriptor(b, L, nradii)</code> を平坦化して L2 正規化し、内積を float で返す。帯域エネルギーは非負なので値は <b>[0, 1]</b>(負にならない)。どちらかの記述子が全 0(空 volume)なら 0。</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は有限な 3-D volume(<code style="color:#22d3bf">sh_descriptor</code> の前提)。形が違ってもよいが、shell 半径が各 volume の最短軸で決まるので <b>スケールが違う物体は別物</b>として低く出る(スケール不変ではない)。</p>
-<p>中心ずれにも弱い(重心で中心合わせしてから)。</p>
-<p style="margin:2px 0 2px 12px">• 回転には不変(帯域エネルギー)。ただし鏡像も同じ値になる。</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">ntheta</code>/<code style="color:#22d3bf">nphi</code> は既定(32×64)固定。同じ設定同士の比較にだけ意味がある。</p>
-<p style="margin:2px 0 2px 12px">• 位置は返さない。「どこにあるか」は <code style="color:#22d3bf">match_shape_3d</code> 等、「同じ形か」は本 op。</p>
-<p>空の入力(<code style="color:#22d3bf">a</code> が 0 要素)は ValueError。</p>
+<p><code style="color:#22d3bf">sh_descriptor(a, L, nradii)</code> और <code style="color:#22d3bf">sh_descriptor(b, L, nradii)</code> को flatten और L2-normalise करके उनका inner product <b>[0, 1]</b> के float के रूप में लौटाता है। किसी एक descriptor के पूरा zero होने पर 0 लौटता है।</p>
+<p><code style="color:#22d3bf">a</code> और <code style="color:#22d3bf">b</code> finite 3-D volume होने चाहिए; उनके shape अलग हो सकते हैं। shell radius हर volume की सबसे छोटी axis से तय होता है, इसलिए अलग scale के object कम score पाते हैं: यह scale invariant नहीं है। centre offset भी score घटाता है, इसलिए पहले centre मिलाएँ। band energy rotation invariant है, लेकिन mirror image समान score दे सकती है। <code style="color:#22d3bf">ntheta</code>/<code style="color:#22d3bf">nphi</code> 32×64 पर स्थिर हैं और केवल समान settings की तुलना अर्थपूर्ण है। यह similarity देता है, position नहीं; position के लिए <code style="color:#22d3bf">match_shape_3d</code> उपयोग करें। खाली <code style="color:#22d3bf">a</code> पर <code style="color:#22d3bf">ValueError</code> उठता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

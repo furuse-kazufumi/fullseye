@@ -564,27 +564,12 @@ jobs:
           python -c "import torch, kornia, mahotas, cv2; print(torch.__version__, cv2.__version__); assert hasattr(cv2, 'xfeatures2d')"
       - name: Registry and Studio timer pressure plugins
         run: |
+          mapfile -t registry_pressure < tools/ci_registry_pressure_tests.txt
           pytest -p no:xdist -q -p tests.registry_pollution_plugin \
-            tests/registry_pollution_plugin.py::test_registry_pressure_plugin_is_loaded \
-            tests/test_ev1_evolution_inputs_2026_12_06.py::test_codegen_accepts_legacy_long_genome_and_writes_generated_files \
-            tests/test_pipeline_engine.py::test_decode_is_deterministic \
-            tests/test_fr6_followup.py::test_runtime_failure_does_not_change_candidate_order_or_decode \
-            tests/test_wave0.py::test_decode_is_deterministic_across_sorts \
-            tests/test_wave0.py::test_pipeline_str_pinned_for_fixed_genomes_and_sorts
+            "${registry_pressure[@]}"
+          mapfile -t timer_pressure < tools/ci_timer_pressure_tests.txt
           pytest -p no:xdist -q -p tests.timer_pressure_plugin \
-            tests/timer_pressure_plugin.py::test_timer_pressure_plugin_is_loaded \
-            tests/test_studio.py::test_viewer3d_fp_smooth_walk_timer_key_set \
-            tests/test_studio_editops_qt_2026_11_13.py::test_py_editor_with_highlighter_and_assist \
-            tests/test_studio_pyedit_2026_11_12.py::test_marks_errors_breakpoints_and_brackets_become_selections \
-            tests/test_studio_pyedit_2026_11_12.py::test_same_name_is_highlighted_under_cursor \
-            tests/test_studio_pyedit_2026_11_12.py::test_signature_tip_bolds_current_param \
-            tests/test_studio_pyedit_2026_11_12.py::test_assist_attaches_to_an_existing_plain_editor \
-            tests/test_studio_pyedit_2026_11_12.py::test_keystroke_redraw_time_on_5000_lines \
-            tests/test_studio_python_mode_review3_2026_11_15.py::test_s3_a_file_changed_outside_is_never_overwritten_without_asking \
-            tests/test_studio_python_mode_review3_2026_11_15.py::test_s3_the_same_bytes_are_not_a_change_and_an_unreadable_file_is \
-            tests/test_studio_r4_su1_2026_12_06.py::test_compare_reentry_is_busy_and_automatic_strip_is_silent \
-            tests/test_studio_undo_autosave_confirm_2026_11_13.py::test_autosave_is_off_by_default_and_idle_mode_saves_after_a_pause \
-            tests/test_studio_undo_autosave_confirm_2026_11_13.py::test_autosave_does_nothing_for_an_untitled_program_and_the_setting_is_remembered
+            "${timer_pressure[@]}"
       - name: The test selection (PR only)
         if: needs.changes.outputs.mode == 'selected'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2

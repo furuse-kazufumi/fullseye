@@ -5,7 +5,7 @@
 
 This repository records *why* things are the way they are in **comments in the source**. The ones marked `★` are the load-bearing ones — what was measured, what went wrong, why it is built this way. This page is collected from them mechanically; the source is the single copy of record, so the two cannot drift apart.
 
-**Translation status**: 660 of 2115. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
+**Translation status**: 661 of 2116. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
 
 
 ## `_archive_tarxz.py`
@@ -792,6 +792,7 @@ This repository records *why* things are the way they are in **comments in the s
 - **L471** — Section 4. ★★Without choosing weights, the orientation degree always comes out small # --------------------------------------------------------------------------- #
 - **L501** — ★Because angle is a periodic quantity, coloring it with colorize_depth makes 0 degrees and 179 degrees opposite colors. fullseye has no name for a cyclic LUT, but passing (cos2θ, sin2θ) to colorize_flow gives a double-angle cyclic LUT (see "tool gaps" (f) at the end).
 - **L695** — ★The name "coherence" exists, but it is the two-signal coherence of signal processing (a different thing).
+- **L726** — (e) ★The 3-D point-cloud contract is consistent within the family.
 
 ## `examples/poc_fly_optomotor_steering.py`
 

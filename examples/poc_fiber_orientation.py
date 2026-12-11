@@ -723,7 +723,7 @@ def section_tool_gaps() -> None:
           "が無い。この PoC の 2 節が示すとおり、**無いと確実に間違える** 種類の"
           "道具なので、族に入れる価値が高い。")
 
-    # (e) 3-D 点群の契約は同じ族でそろう / The 3-D cloud contract is consistent.
+    # (e) ★3-D 点群の契約は同じ族でそろう / The 3-D cloud contract is consistent.
     p2 = np.random.default_rng(0).normal(size=(30, 2))
     try:
         fs.ledger.moment_axes(p2)

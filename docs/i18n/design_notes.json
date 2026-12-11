@@ -925,12 +925,12 @@
    "ko": "★\"coherence\"라는 이름은 있지만, 그것은 신호 처리의 2신호 코히런스(다른 것).",
    "de": "★Der Name \"coherence\" existiert, aber es ist die Zwei-Signal-Kohärenz aus der Signalverarbeitung (etwas anderes)."
   },
-  "(e) ★同じ族の 2 本で入力検査が食い違う": {
-   "en": "(e) ★Two members of the same family disagree in their input checks.",
-   "zh": "(e) ★同一族的两个在输入检查上不一致。",
-   "tw": "(e) ★同一族的兩個在輸入檢查上不一致。",
-   "ko": "(e) ★같은 족의 둘이 입력 검사에서 어긋난다.",
-   "de": "(e) ★Zwei Vertreter derselben Familie weichen in ihren Eingabeprüfungen voneinander ab."
+  "(e) ★3-D 点群の契約は同じ族でそろう / The 3-D cloud contract is consistent.": {
+   "en": "(e) ★The 3-D point-cloud contract is consistent within the family.",
+   "zh": "(e) ★同一系列的 3-D 点云契约保持一致。",
+   "tw": "(e) ★同一系列的 3-D 點雲契約保持一致。",
+   "ko": "(e) ★같은 계열의 3-D 점군 계약이 일관된다.",
+   "de": "(e) ★Der Vertrag für 3-D-Punktwolken ist innerhalb der Familie einheitlich."
   },
   "★穴 (a) は「定数地図」なので、絵にすれば数字を読むまでもない。": {
    "en": "★Gap (a) is a \"constant map\", so drawing it makes reading the numbers unnecessary.",

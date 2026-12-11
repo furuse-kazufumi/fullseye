@@ -5,11 +5,9 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>球諧描述子。以 (半徑 × 頻率) 回傳同心球殼的 SH 頻帶能量 ‖f_l(r)‖。</p>
-<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
-<p>2D 閉輪郭を 1D Fourier 記述子で表す <b>線→面リフト</b>: 3D 閉曲面は SH で表し、帯域エネルギーは回転で m を帯域内に混ぜるだけ=<b>回転不変</b>(Kazhdan 2003)。全 shell を grid_sample で取り、固定 SH 基底との内積 → 帯域二乗和。retrieval/verification 用の大域シグネチャ。返り値 (nradii,L+1)。</p>
-<p>honest 開示(2026-08-30 レビュー実測): 球面求積は一様 θ×φ グリッド和(Gauss-Legendre でない)ため、値は<b>厳密な SH 帯域エネルギーの近似</b>(既定 32×64 で l=4 自己内積が理論値の ~0.62 倍、解像度↑で 1 に収束)。match_sh_descriptor は L2 正規化+コサイン類似度なので<b>同一 ntheta/nphi 同士の比較には影響しない</b>が、絶対値を物理量として使う・異なる解像度設定間で比較するのは不可。</p>
-<p>引数: <code style="color:#22d3bf">vol</code> は有限な 3-D volume。各軸の中心 <code style="color:#22d3bf">((D−1)/2, (H−1)/2, (W−1)/2)</code> と正規化尺度を別々に使うため、非立方体でも voxel が等方なら余白で形を歪めない。shell 半径は <code style="color:#22d3bf">0.2·rmax</code> 〜 <code style="color:#22d3bf">rmax = min(D,H,W)/2 − 1</code> を <code style="color:#22d3bf">nradii</code> 等分(voxel 単位)、各 shell を <code style="color:#22d3bf">ntheta × nphi</code> の (θ,φ) 格子で trilinear サンプルする。<code style="color:#22d3bf">L</code> は最大次数。返り値 <code style="color:#22d3bf">(nradii, L+1)</code> float32 numpy、<code style="color:#22d3bf">[i, l]</code> が i 番目の shell の次数 l のエネルギー(非負)。物体は volume の中心に置く(中心がずれると回転不変性が崩れる。<code style="color:#22d3bf">moment_axes</code> の重心で先に中心合わせを)。scipy の <code style="color:#22d3bf">sph_harm_y</code>/<code style="color:#22d3bf">sph_harm</code> を呼び出し時 import。</p>
-<p>空・非 3-D・非有限・いずれかの軸が 3 未満の入力は ValueError。</p>
+<p>這是 1-D Fourier 描述子的線到面提升：以球諧函數（SH）表示閉合 3-D 表面。旋轉只會在同一頻帶內混合 <code style="color:#22d3bf">m</code>，因此頻帶能量具有旋轉不變性。對 shell 做三線性取樣並投影到固定 SH 基底，得到用於檢索與驗證的 <code style="color:#22d3bf">(nradii, L+1)</code> float32 全域簽名。</p>
+<p>球面積分使用均勻 θ×φ 網格而非 Gauss-Legendre，因此所得值是嚴格 SH 頻帶能量的近似。預設 32×64 下，實測 l=4 自內積約為理論值的 0.62，解析度提高時趨近 1。<code style="color:#22d3bf">match_sh_descriptor</code> 會做 L2 正規化，所以同解析度比較有效；不可將絕對值視為物理量，也不可跨解析度比較。</p>
+<p><code style="color:#22d3bf">vol</code> 必須是有限 3-D volume，但不必是立方體。各軸分別使用中心 <code style="color:#22d3bf">((D−1)/2,(H−1)/2,(W−1)/2)</code> 與尺度，等方 voxel 不會因留白而失真。<code style="color:#22d3bf">nradii</code> 個 shell 從 <code style="color:#22d3bf">0.2·rmax</code> 到 <code style="color:#22d3bf">rmax=min(D,H,W)/2−1</code>。須先將物體對中，中心偏移會破壞旋轉不變性。空、非 3-D、含非有限值或任一軸短於 3 都會引發 <code style="color:#22d3bf">ValueError</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

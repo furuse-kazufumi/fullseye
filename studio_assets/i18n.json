@@ -326,7 +326,7 @@
   },
  "strings": {
   "Export": {
-   "ja": "書き出し", "zh": "导出", "tw": "匯出", "ko": "내보내기", "de": "Export", "hi": "निर्यात"
+   "ja": "書き出し", "zh": "导出", "tw": "匯出", "ko": "내보내기", "de": "Exportieren", "hi": "निर्यात"
   },
   "Copy": {
    "ja": "コピー", "zh": "复制", "tw": "複製", "ko": "복사", "de": "Kopieren", "hi": "कॉपी करें"
@@ -4490,9 +4490,6 @@
     "Copy sig": {
      "ja": "署名をコピー"
     },
-    "Export": {
-     "ja": "書き出し"
-    },
     "Display:": {
      "ja": "表示:"
     },
@@ -4559,9 +4556,6 @@
     "ready": {
      "ja": "準備完了"
     },
-    "Apply this pipeline to a folder": {
-     "ja": "この処理をフォルダに適用"
-    },
     "Choose…": {
      "ja": "選択…"
     },
@@ -4615,9 +4609,6 @@
     },
     "Show failures": {
      "ja": "失敗一覧を開く"
-    },
-    "Run batch": {
-     "ja": "実行"
     },
     "Batch preview": {
      "ja": "バッチのプレビュー"
