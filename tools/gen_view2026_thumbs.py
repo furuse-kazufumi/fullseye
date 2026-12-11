@@ -30,7 +30,9 @@ from pathlib import Path
 
 from PIL import Image, ImageSequence
 
-from poc_collection import validate_view_roster
+# tools/ の隣の module を、台本として走らせた時も import した時も同じに読む(試験の順番に依らない)。
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from poc_collection import validate_view_roster  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
