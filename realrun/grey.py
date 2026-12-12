@@ -1,0 +1,228 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""Image with a Domain, and grey morphology inside the Domain (box element).
+
+An image with a Domain is a numpy grey array plus a :class:`~realrun.runset.RunSet`
+region of the same run type.  The Domain's extent is the array box ``((0, n0), ...)`` and
+its endpoints must lie on pixel boundaries (a real-endpoint Domain is snapped explicitly
+with ``RunSet.snap(rule)`` first).
+
+Grey dilation (erosion) with the box of half-widths ``radii``:
+``out(p) = max (min) of img over (p + box) ∩ Domain``.  Pixels outside the Domain are
+never read (``-inf`` for dilation, ``+inf`` for erosion).
+
+Algorithm (numpy reference, separable):
+
+1. supports: the output Domain ``O`` dilated by the box part of the axes still to come;
+   the last-axis pass works on ``O ⊕ (leading box)``, each leading pass on a smaller one,
+   all computed as run dilations;
+2. last-axis pass: van Herk / Gil-Werman over the support runs only (each run with its
+   ``r`` margins packed into one 1-D buffer, ``-inf`` outside the Domain or the array);
+3. leading-axis passes (one per axis, last leading axis first): on the support runs only,
+   reading ``2r + 1`` rows per point (the memo's P-5);
+4. the result is written on ``O``.
+
+Output Domain (PROVISIONAL): ``out_domain`` defaults to the input Domain (G-1).  Pixels
+outside the output Domain keep their input values.  A point of ``O`` whose window holds
+no Domain pixel gets ``-inf`` (``+inf`` for erosion); with ``O`` = input Domain this cannot
+happen.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from . import _native
+from . import se as S
+from .morph import dilate
+from .runset import RunSet, _units_per_pixel
+
+
+class DomainImage:
+    """``values`` (ndarray) and ``domain`` (RunSet over the array box)."""
+
+    def __init__(self, values, domain=None):
+        v = np.asarray(values)
+        if v.ndim < 1:
+            raise ValueError("values need at least one axis")
+        if domain is None:
+            domain = RunSet.full(tuple((0, n) for n in v.shape))
+        _check_domain(domain, v.shape)
+        self.values = v
+        self.domain = domain
+
+    @property
+    def shape(self):
+        return self.values.shape
+
+    def masked(self, fill=np.nan):
+        """Dense copy with ``fill`` outside the Domain (for display / comparison)."""
+        out = np.array(self.values, np.float64, copy=True)
+        out[~self.domain.to_dense()] = fill
+        return out
+
+
+def _check_domain(domain, shape):
+    if not isinstance(domain, RunSet):
+        raise TypeError("domain must be a RunSet")
+    box = tuple((0, int(n)) for n in shape)
+    if domain.ndim != len(shape) or domain.extent is None:
+        raise ValueError("domain must have an extent equal to the array box %r" % (box,))
+    ext = tuple((int(lo), int(hi)) if float(lo) == int(lo) and float(hi) == int(hi)
+                else (lo, hi) for lo, hi in domain.extent)
+    if ext != box:
+        raise ValueError("domain extent %r != array box %r" % (domain.extent, box))
+    if not domain.on_pixel_boundaries():
+        raise ValueError("domain endpoints are not on pixel boundaries; snap it with "
+                         "RunSet.snap(rule) first")
+
+
+def _pixel_runs(R: RunSet):
+    upp = _units_per_pixel(R.quantum)
+    return R.keys, R.ustarts // upp, R.uends // upp
+
+
+def _flat_index(keys, ps, pe, W):
+    lens = pe - ps
+    total = int(lens.sum()) if len(lens) else 0
+    if total == 0:
+        return np.zeros(0, np.int64), lens
+    first = keys * W + ps
+    start_of = np.cumsum(lens) - lens
+    idx = np.repeat(first - start_of, lens) + np.arange(total, dtype=np.int64)
+    return idx, lens
+
+
+def _vhgw_runs(V0, keys, ps, pe, W, r):
+    """Max over ``[x - r, x + r]`` of the flat array V0 (row length W) at every pixel of
+    the runs; one vectorised van Herk / Gil-Werman pass over all padded runs."""
+    lens = pe - ps
+    seg = lens + 2 * r
+    total = int(seg.sum())
+    seg_start = np.cumsum(seg) - seg
+    pos = np.repeat(ps - r - seg_start, seg) + np.arange(total, dtype=np.int64)  # x coords
+    rowk = np.repeat(keys, seg)
+    ok = (pos >= 0) & (pos < W)
+    buf = np.full(total, -np.inf)
+    buf[ok] = V0[rowk[ok] * W + pos[ok]]
+    k = 2 * r + 1
+    nb = -(-total // k)
+    pad = np.full(nb * k + k, -np.inf)
+    pad[:total] = buf
+    blocks = pad[:nb * k].reshape(nb, k)
+    g = np.maximum.accumulate(blocks, axis=1).reshape(-1)
+    h = np.maximum.accumulate(blocks[:, ::-1], axis=1)[:, ::-1].reshape(-1)
+    g = np.concatenate([g, np.full(k, -np.inf)])
+    # centre indices inside each padded segment: seg_start + r + j, j < len
+    cidx = np.repeat(seg_start + r, lens) + (np.arange(int(lens.sum()), dtype=np.int64)
+                                             - np.repeat(np.cumsum(lens) - lens, lens))
+    a = cidx - r
+    return np.maximum(h[a], g[a + k - 1])
+
+
+def _grey(values, domain, radii, out_domain, erode, use_native="auto"):
+    v = np.asarray(values, np.float64)
+    _check_domain(domain, v.shape)
+    O = domain if out_domain is None else out_domain
+    _check_domain(O, v.shape)
+    radii = tuple(int(r) for r in radii)
+    if len(radii) != v.ndim or any(r < 0 for r in radii):
+        raise ValueError("radii need one non-negative integer per axis")
+    if erode:
+        v = -v
+    shape = v.shape
+    W = shape[-1]
+    lead = shape[:-1]
+    nlead = len(lead)
+    N = v.size
+    flatv = np.ascontiguousarray(v).reshape(-1)
+    lead_r = radii[:-1]
+    rx = radii[-1]
+    native = (use_native is True or use_native == "auto") and _native.available() and nlead <= 8
+    if use_native is True and not native:
+        raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
+    info = {"native": bool(native), "support_pixels": []}
+
+    # supports: O dilated by the box over the leading axes not yet processed
+    def support(upto):          # leading axes 0..upto-1 still to come
+        if not any(lead_r[:upto]):
+            return O
+        rad = tuple(lead_r[:upto]) + (0,) * (nlead - upto) + (0,)
+        return dilate(O, S.box(rad), path="runs", native="off")
+
+    dk, ds, de = _pixel_runs(domain)
+    Sx = support(nlead)
+    sk, ss, se_ = _pixel_runs(Sx)
+    sidx, _ = _flat_index(sk, ss, se_, W)
+    info["support_pixels"].append(int(sidx.size))
+    cur = np.full(N, -np.inf)
+    if native:
+        _native.grey_x(flatv, W, (dk, ds, de), (sk, ss, se_),
+                       int(np.prod(lead)) if nlead else 1, rx, cur)
+    else:
+        V0 = np.full(N, -np.inf)
+        didx, _ = _flat_index(dk, ds, de, W)
+        V0[didx] = flatv[didx]
+        if sidx.size:
+            cur[sidx] = _vhgw_runs(V0, sk, ss, se_, W, rx) if rx else V0[sidx]
+    strides = [1] * nlead
+    for a in range(nlead - 2, -1, -1):
+        strides[a] = strides[a + 1] * lead[a + 1]
+    for a in range(nlead - 1, -1, -1):
+        r = lead_r[a]
+        if r == 0:
+            continue
+        Sa = support(a)
+        sk, ss, se_ = _pixel_runs(Sa)
+        nxt = np.full(N, -np.inf)
+        if native:
+            _native.grey_lead(cur, W, np.asarray(lead, np.int64), a, (sk, ss, se_), r, nxt)
+        else:
+            idx, lens = _flat_index(sk, ss, se_, W)
+            if idx.size:
+                ca = np.repeat((sk // strides[a]) % lead[a], lens)
+                acc = np.full(idx.size, -np.inf)
+                step = strides[a] * W
+                for t in range(-r, r + 1):
+                    ok = (ca + t >= 0) & (ca + t < lead[a])
+                    src = np.where(ok, idx + t * step, 0)
+                    acc = np.maximum(acc, np.where(ok, cur[src], -np.inf))
+                nxt[idx] = acc
+        info["support_pixels"].append(int(_flat_index(sk, ss, se_, W)[0].size))
+        cur = nxt
+    out = np.array(v, np.float64, copy=True).reshape(-1)
+    ok_, ol_, oh_ = _pixel_runs(O)
+    oidx, _ = _flat_index(ok_, ol_, oh_, W)
+    out[oidx] = cur[oidx]
+    out = out.reshape(shape)
+    if erode:
+        out = -out
+    return out, O, info
+
+
+def grey_dilate(img, radii, *, out_domain=None, native="auto", info=None) -> DomainImage:
+    """Grey dilation of a :class:`DomainImage` by a box with half-widths ``radii``."""
+    vals, O, rec = _grey(img.values, img.domain, radii, out_domain, False,
+                         use_native=(native if native != "on" else True)
+                         if native != "off" else False)
+    if info is not None:
+        info.clear()
+        info.update(rec)
+    return DomainImage(vals, O)
+
+
+def grey_erode(img, radii, *, out_domain=None, native="auto", info=None) -> DomainImage:
+    """Grey erosion (min over the box inside the Domain)."""
+    vals, O, rec = _grey(img.values, img.domain, radii, out_domain, True,
+                         use_native=(native if native != "on" else True)
+                         if native != "off" else False)
+    if info is not None:
+        info.clear()
+        info.update(rec)
+    return DomainImage(vals, O)
+
+
+def grey_opening(img, radii, **kw) -> DomainImage:
+    return grey_dilate(grey_erode(img, radii, **kw), radii, **kw)
+
+
+def grey_closing(img, radii, **kw) -> DomainImage:
+    return grey_erode(grey_dilate(img, radii, **kw), radii, **kw)

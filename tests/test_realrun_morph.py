@@ -1,0 +1,310 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""Binary morphology on runs against a brute-force dense reference (background outside the
+array), real-endpoint rules by hand, the dense switch and the optional native layer."""
+import numpy as np
+import pytest
+
+import realrun as R
+from realrun import _native, se as S
+from realrun.runset import RunSet
+
+
+# ----------------------------------------------------------------- dense reference ---
+def _shift(m, off, fill=False):
+    out = np.full_like(m, fill)
+    src, dst = [], []
+    for d, n in zip(off, m.shape):
+        if abs(d) >= n:
+            return out
+        src.append(slice(max(0, -d), n - max(0, d)))
+        dst.append(slice(max(0, d), n - max(0, -d)))
+    out[tuple(dst)] = m[tuple(src)]
+    return out
+
+
+def ref_dilate(m, fp, c):
+    out = np.zeros_like(m)
+    for idx in np.argwhere(fp):
+        out |= _shift(m, tuple(int(i - cc) for i, cc in zip(idx, c)))
+    return out
+
+
+def ref_erode(m, fp, c):
+    out = np.ones_like(m)
+    for idx in np.argwhere(fp):
+        out &= _shift(m, tuple(-int(i - cc) for i, cc in zip(idx, c)))
+    return out
+
+
+def _cases(shape, seed):
+    rng = np.random.default_rng(seed)
+    yield "empty", np.zeros(shape, bool)
+    yield "full", np.ones(shape, bool)
+    yield "sparse", rng.random(shape) < 0.1
+    yield "half", rng.random(shape) < 0.5
+    m = np.zeros(shape, bool)
+    m[tuple(slice(n // 4, max(n // 4 + 1, 3 * n // 4)) for n in shape)] = True
+    m |= rng.random(shape) < 0.05
+    yield "blob", m
+
+
+ELEMS_2D = [
+    S.box((0, 0)), S.box((1, 1)), S.box((2, 3)), S.box((0, 4)), S.box((3, 0)),
+    S.cross((1, 1)), S.cross((2, 3)),
+    S.disc(1, exact=True), S.disc(3, exact=True), S.disc(5.5, exact=True),
+    S.disc(2), S.disc(4), S.disc(7),
+    S.line((1, 1), -2, 2), S.line((1, -2), 0, 2), S.line((0, 1), -3, 1),
+    S.from_footprint(np.array([[1, 0, 1], [0, 1, 0], [1, 1, 0]], bool)),
+]
+ELEMS_3D = [
+    S.box((0, 0, 0)), S.box((1, 1, 1)), S.box((2, 1, 3)),
+    S.cross((1, 1, 1)), S.cross((2, 0, 1)),
+    S.ball(1, exact=True), S.ball(2, exact=True), S.ball(3, exact=True),
+    S.ball(2), S.ball(3), S.ball(5),
+    S.line((1, 1, 1), -1, 1),
+]
+
+
+@pytest.mark.parametrize("shape", [(1, 1), (1, 9), (7, 1), (17, 23), (30, 41)])
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_binary_2d_matches_dense_reference(shape, seed):
+    for name, m in _cases(shape, seed):
+        A = RunSet.from_dense(m)
+        for el in ELEMS_2D:
+            fp, c = el.footprint()
+            for op, ref in ((R.dilate, ref_dilate), (R.erode, ref_erode)):
+                got = op(A, el, path="runs", native="off").to_dense()
+                assert np.array_equal(got, ref(m, fp, c)), (name, el, op.__name__)
+
+
+@pytest.mark.parametrize("shape", [(1, 1, 1), (3, 1, 8), (5, 7, 9), (9, 11, 13)])
+@pytest.mark.parametrize("seed", [0, 1])
+def test_binary_3d_matches_dense_reference(shape, seed):
+    for name, m in _cases(shape, seed):
+        A = RunSet.from_dense(m)
+        for el in ELEMS_3D:
+            fp, c = el.footprint()
+            for op, ref in ((R.dilate, ref_dilate), (R.erode, ref_erode)):
+                got = op(A, el, path="runs", native="off").to_dense()
+                assert np.array_equal(got, ref(m, fp, c)), (name, el, op.__name__)
+
+
+@pytest.mark.parametrize("shape,elems", [((24, 31), [S.box((2, 2)), S.disc(3, exact=True),
+                                                     S.disc(5), S.cross((1, 2))]),
+                                         ((7, 9, 12), [S.box((1, 2, 1)), S.ball(2, exact=True),
+                                                       S.ball(3)])])
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_opening_closing_tophat_match_dense(shape, elems, seed):
+    for name, m in _cases(shape, seed):
+        A = RunSet.from_dense(m)
+        for el in elems:
+            fp, c = el.footprint()
+            op_ref = ref_dilate(ref_erode(m, fp, c), fp, c)
+            cl_ref = ref_erode(ref_dilate(m, fp, c), fp, c)
+            assert np.array_equal(R.opening(A, el, path="runs").to_dense(), op_ref)
+            assert np.array_equal(R.closing(A, el, path="runs").to_dense(), cl_ref)
+            assert np.array_equal(R.top_hat(A, el, path="runs").to_dense(), m & ~op_ref)
+            assert np.array_equal(R.bottom_hat(A, el, path="runs").to_dense(), cl_ref & ~m)
+
+
+def test_hit_or_miss_matches_dense():
+    rng = np.random.default_rng(5)
+    m = rng.random((20, 26)) < 0.5
+    A = RunSet.from_dense(m)
+    hit = S.from_footprint(np.array([[0, 0, 0], [0, 1, 1], [0, 1, 0]], bool))
+    miss = S.from_footprint(np.array([[1, 1, 1], [1, 0, 0], [1, 0, 0]], bool))
+    fh, ch = hit.footprint()
+    fm, cm = miss.footprint()
+    ref = ref_erode(m, fh, ch) & ref_erode(~m, fm, cm)
+    assert np.array_equal(R.hit_or_miss(A, hit, miss).to_dense(), ref)
+
+
+@pytest.mark.parametrize("ndim,r", [(2, 1), (2, 3), (2, 7), (2, 12), (3, 1), (3, 3), (3, 7)])
+def test_polygonal_element_lies_inside_the_digital_ball_and_is_close(ndim, r):
+    poly = S.sphere(ndim, r)
+    exact = S.sphere(ndim, r, exact=True)
+    fp, c = poly.footprint()
+    fe, ce = exact.footprint()
+    # same centre convention, poly is a subset of the digital ball
+    pad = [(e - p, e - p) for p, e in zip(c, ce)]
+    fpp = np.pad(fp, pad)
+    assert fpp.shape == fe.shape
+    assert not np.any(fpp & ~fe)
+    assert fp.sum() >= 0.85 * fe.sum()
+    # the stored decomposition equals the Minkowski sum of its segments (dense check)
+    pt = np.zeros_like(fe)
+    pt[tuple(ce)] = True
+    assert np.array_equal(R._dense.morph(pt, poly, False), fpp)
+
+
+def test_polygon_lengths_rule():
+    assert S.polygon_lengths(2, 0) == (0, 0, 0)
+    for nd in (2, 3):
+        for r in (1, 2, 3):
+            # small radii: the exact digital base alone is the best fit
+            assert S.polygon_lengths(nd, r) == (r,) + (0,) * (nd)
+            assert np.array_equal(S.sphere(nd, r).footprint()[0],
+                                  S.sphere(nd, r, exact=True).footprint()[0])
+    # larger radii use segments (cost ~ log r per direction) and stay close
+    r0, a, b = S.polygon_lengths(2, 12)
+    assert a > 0 and b > 0
+    el = S.sphere(2, 12, lengths=(r0, a, b))
+    assert el.footprint()[0].sum() >= 0.9 * S.disc(12, exact=True).footprint()[0].sum()
+
+
+# ---------------------------------------------------------------- real endpoints ---
+def test_real_endpoint_dilation_erosion_half_open_rules():
+    A = RunSet.from_rows([0], [0.2], [0.6])
+    d = R.dilate(A, S.box((0, 1)))
+    q = R.DEFAULT_QUANTUM
+    s0, e0 = A.starts[0], A.ends[0]
+    assert d.starts.tolist() == [s0 - 1] and d.ends.tolist() == [e0 + 1]
+    # a closed segment [lo, hi] maps [s, e) to [s + lo, e + hi)
+    seg = S.from_rows([[0]], [-0.25], [0.5])
+    g = R.dilate(RunSet.from_rows([0], [1.0], [2.0]), seg)
+    assert (g.starts[0], g.ends[0]) == (0.75, 2.5)
+    # erosion maps [s, e) to [s - lo, e - hi); shorter runs vanish
+    e = R.erode(RunSet.from_rows([0, 0], [0.0, 5.0], [3.0, 5.5]), S.box((0, 0.5)))
+    assert e.starts.tolist() == [0.5] and e.ends.tolist() == [2.5]
+    # erosion by a zero-length segment keeps everything, dilation by it too
+    z = RunSet.from_rows([0], [0.25], [0.75])
+    assert R.erode(z, S.box((0, 0))).equals(z) and R.dilate(z, S.box((0, 0))).equals(z)
+    # dilate then erode by the same segment returns the run exactly (lattice arithmetic)
+    w = RunSet.from_rows([0], [0.25], [0.75])
+    assert R.erode(R.dilate(w, S.box((0, 0.125))), S.box((0, 0.125))).equals(w)
+    # two runs whose widened images touch merge into one; a quantum short they do not
+    t = RunSet.from_rows([0, 0], [0.0, 2.0], [1.0, 3.0])
+    assert len(R.dilate(t, S.box((0, 0.5)))) == 1
+    assert len(R.dilate(t, S.box((0, 0.5 - q)))) == 2
+    # leading axes stay a lattice: rows above and below get the widened run
+    v = R.dilate(RunSet.from_rows([3], [0.2], [0.6]), S.box((1, 0.25)))
+    assert v.rows()[:, 0].tolist() == [2, 3, 4]
+    assert set(v.starts.tolist()) == {s0 - 0.25} and set(v.ends.tolist()) == {e0 + 0.25}
+
+
+def test_real_endpoint_erosion_needs_whole_segment_inside_one_run():
+    # [0, 1) and [1 + q, 2): the gap is one quantum, so a segment of length 1.5 fits nowhere
+    q = R.DEFAULT_QUANTUM
+    A = RunSet.from_rows([0, 0], [0.0, 1.0 + q], [1.0, 2.0])
+    assert len(R.erode(A, S.from_rows([[0]], [0.0], [0.75]))) == 2
+    assert len(R.erode(A, S.from_rows([[0]], [0.0], [1.5]))) == 0
+
+
+def test_real_endpoint_dilation_is_clipped_to_the_extent():
+    A = RunSet.from_rows([0], [0.25], [0.75], extent=((0, 2), (0.0, 1.5)))
+    d = R.dilate(A, S.box((1, 1.0)))
+    assert d.rows()[:, 0].tolist() == [0, 1]
+    assert d.starts.tolist() == [0.0, 0.0] and d.ends.tolist() == [1.5, 1.5]
+
+
+# ------------------------------------------------------------------- dense switch ---
+def test_dense_switch_same_result_and_path_recorded():
+    rng = np.random.default_rng(11)
+    m = rng.random((64, 80)) < 0.5                      # speckle: many runs per row
+    A = RunSet.from_dense(m)
+    for el in (S.box((1, 1)), S.disc(2, exact=True), S.disc(3), S.cross((1, 2))):
+        info = {}
+        auto = R.dilate(A, el, info=info, dense_threshold=4)
+        assert info["path"] == "dense" and R.last_path()["path"] == "dense"
+        assert "runs_per_row" in info["reason"]
+        runs = R.dilate(A, el, path="runs", native="off")
+        assert R.last_path()["path"] == "runs"
+        assert auto.equals(runs)
+        e_auto = R.erode(A, el, dense_threshold=4)
+        assert R.last_path()["path"] == "dense"
+        assert e_auto.equals(R.erode(A, el, path="runs", native="off"))
+        o_info = {}
+        assert R.opening(A, el, dense_threshold=4, info=o_info).equals(
+            R.opening(A, el, path="runs"))
+        assert o_info["path"] == "dense" and o_info["op"] == "opening"
+    # a compact shape stays on runs with the default threshold
+    blob = np.zeros((64, 80), bool)
+    blob[10:50, 5:70] = True
+    R.dilate(RunSet.from_dense(blob), S.box((2, 2)))
+    assert R.last_path()["path"] == "runs"
+
+
+def test_dense_switch_never_taken_when_lossy_or_unbounded():
+    rng = np.random.default_rng(2)
+    rows = np.repeat(np.arange(4), 40)
+    starts = np.tile(np.arange(40) * 2.0, 4) + 0.25          # off pixel boundaries
+    A = RunSet.from_rows(rows, starts, starts + 1.0, extent=((0, 4), (0, 90)))
+    info = {}
+    R.dilate(A, S.box((1, 1)), dense_threshold=1, info=info)
+    assert info["path"] == "runs" and "not lossless" in info["reason"]
+    # integer data, real element -> also lossy
+    B = RunSet.from_dense(rng.random((8, 50)) < 0.5)
+    R.dilate(B, S.box((1, 0.5)), dense_threshold=1, info=info)
+    assert info["path"] == "runs" and not info["lossless"]
+    # no extent -> runs
+    R.dilate(B.with_extent(None), S.box((1, 1)), dense_threshold=1, info=info)
+    assert info["path"] == "runs" and "extent" in info["reason"]
+    with pytest.raises(ValueError):
+        R.dilate(A, S.box((1, 1)), path="dense")
+
+
+# ------------------------------------------------------------------- native layer ---
+def test_native_layer_matches_numpy_when_present():
+    if not _native.available():
+        pytest.skip("native library not built: %s" % _native.status()["reason"])
+    for shape, els in (((37, 53), [S.box((2, 3)), S.disc(4, exact=True), S.box((0, 5))]),
+                       ((9, 11, 17), [S.box((1, 2, 3)), S.ball(3, exact=True)])):
+        for seed in range(3):
+            for _, m in _cases(shape, seed):
+                A = RunSet.from_dense(m)
+                for el in els:
+                    for op in (R.dilate, R.erode):
+                        info = {}
+                        nat = op(A, el, path="runs", native="on", info=info)
+                        assert info["native"] is True
+                        assert nat.equals(op(A, el, path="runs", native="off"))
+    # real endpoints in lattice units go through the native layer too
+    A = RunSet.from_rows([0, 1, 1], [0.25, 0.5, 3.0], [1.75, 2.0, 3.5], extent=((0, 3), (0, 6)))
+    el = S.from_rows([[-1], [0], [1]], [-0.5, -0.25, 0.0], [0.5, 0.75, 0.0])
+    for op in (R.dilate, R.erode):
+        assert op(A, el, native="on").equals(op(A, el, native="off"))
+
+
+def test_missing_native_library_falls_back_silently(tmp_path):
+    saved = dict(_native._STATE)
+    try:
+        _native.reset(path=str(tmp_path / "nope.so"))
+        assert not _native.available()
+        assert _native.status()["reason"] == "library not found"
+        m = np.eye(6, dtype=bool)
+        A = RunSet.from_dense(m)
+        info = {}
+        out = R.dilate(A, S.box((1, 1)), info=info)
+        assert info["native"] is False
+        assert np.array_equal(out.to_dense(), ref_dilate(m, np.ones((3, 3), bool), (1, 1)))
+    finally:
+        _native._STATE.clear()
+        _native._STATE.update(saved)
+
+
+def test_unbounded_dilation_without_extent_matches_padded_dense():
+    rng = np.random.default_rng(8)
+    m = rng.random((9, 12)) < 0.3
+    A = RunSet.from_dense(m, extent=False)
+    for el in (S.box((2, 3)), S.disc(4), S.line((1, 1), -3, 3)):
+        fp, c = el.footprint()
+        pad = 6
+        big = np.pad(m, pad)
+        ref = ref_dilate(big, fp, c)
+        got = R.dilate(A, el).translate((pad, pad)).to_dense(box=((0, big.shape[0]),
+                                                                  (0, big.shape[1])))
+        assert np.array_equal(got, ref)
+        # erosion without an extent: rows that are absent are background
+        assert np.array_equal(R.erode(A, el).with_extent(((0, 9), (0, 12))).to_dense(),
+                              ref_erode(m, fp, c))
+
+
+def test_dense_switch_3d():
+    rng = np.random.default_rng(12)
+    m = rng.random((6, 10, 60)) < 0.5
+    A = RunSet.from_dense(m)
+    for el in (S.box((1, 1, 1)), S.ball(2, exact=True), S.ball(4)):
+        info = {}
+        auto = R.closing(A, el, dense_threshold=4, info=info)
+        assert info["path"] == "dense"
+        assert auto.equals(R.closing(A, el, path="runs", native="off"))
