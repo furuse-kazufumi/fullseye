@@ -65,9 +65,9 @@ DENSE_RUNS_PER_ROW = 16.0
 #: (runs merge or vanish pass by pass), but its ratio to the bitset engine follows the run
 #: density per bitset word closely.  Features: :func:`_features_from`.
 COSTS = {
-    "native-bits": [42900.0, 0.795, 1.83, 14.2],
-    "native-dist": [0.0, 0.25, 0.0233, 15.8, 51.6],
-    "runs-vs-bits": [-0.74, -0.34, -0.215, -0.452],
+    "native-bits": [47800.0, 0.813, 1.49, 13.5],
+    "native-dist": [0.0, 0.189, 0.0212, 15.0, 33.7],
+    "runs-vs-bits": [-0.733, -0.341, -0.225, -0.439],
     "numpy-runs": [0.0, 8.09, 37.6],
     "numpy-dense": [0.0, 1.85],
 }

@@ -38,6 +38,16 @@
 #include <omp.h>
 #endif
 
+/* Portable builds (no -march) still get an AVX2 copy of the hot distance loops, picked
+ * at load time; baseline x86-64 has no unsigned 16-bit min, so the default copy is
+ * several times slower. */
+#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__) && defined(__linux__) \
+	&& !defined(__AVX2__)
+#define RR_CLONES __attribute__((target_clones("avx2", "default")))
+#else
+#define RR_CLONES
+#endif
+
 typedef int64_t i64;
 typedef uint64_t u64;
 typedef uint16_t u16;
@@ -2357,6 +2367,89 @@ static void dist_x_row(u16 *restrict f, i64 W, const i64 *ps, const i64 *pe, i64
 }
 
 /* out row (o, y) = min over |t| <= R of in row (o, y + t) + t^2, capped at C. */
+/* Row kernels of the distance passes, kept out of the OpenMP bodies so that RR_CLONES
+ * (which does not reach outlined parallel regions) can give them an AVX2 copy. */
+RR_CLONES static void row_add(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
+{
+	for (i64 x = 0; x < W; x++)
+	{
+		d[x] = (u16)(s[x] + tt);
+	}
+}
+
+RR_CLONES static void row_min_add(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
+{
+	for (i64 x = 0; x < W; x++)
+	{
+		u16 v = (u16)(s[x] + tt), m = d[x];
+		if (v < m)
+		{
+			m = v;
+		}
+		d[x] = m;   /* unconditional store: vectorises without masked stores */
+	}
+}
+
+RR_CLONES static void row_min_const(u16 *restrict d, u16 tt, i64 W)
+{
+	for (i64 x = 0; x < W; x++)
+	{
+		u16 m = d[x];
+		if (tt < m)
+		{
+			m = tt;
+		}
+		d[x] = m;
+	}
+}
+
+RR_CLONES static void row_cap(u16 *restrict d, u16 C, i64 W)
+{
+	for (i64 x = 0; x < W; x++)
+	{
+		u16 m = d[x];
+		if (m > C)
+		{
+			m = C;
+		}
+		d[x] = m;
+	}
+}
+
+/* bit w of b[k] = (row[64k + w] <= thr) (le=1) or (> thr) (le=0) */
+RR_CLONES static void row_thresh(u64 *restrict b, const u16 *restrict row, i64 nw, u16 thr,
+	int le)
+{
+#if defined(__AVX512BW__)
+	for (i64 w = 0; w < nw; w++)
+	{
+		b[w] = cmp64(row + 64 * w, thr, le);
+	}
+#else
+	for (i64 w = 0; w < nw; w++)
+	{
+		uint8_t t[64];
+		const u16 *p = row + 64 * w;
+		u64 m = 0;
+		for (int k = 0; k < 64; k++)
+		{
+			t[k] = (uint8_t)(p[k] <= thr);
+		}
+		for (int k = 0; k < 8; k++)
+		{
+			u64 x;
+			memcpy(&x, t + 8 * k, 8);
+			m |= ((x * 0x0102040810204080ULL) >> 56) << (8 * k);
+		}
+		if (!le)
+		{
+			m = ~m;
+		}
+		b[w] = m;
+	}
+#endif
+}
+
 static void dist_lead(u16 *restrict out, const u16 *restrict in, const uint8_t *fin,
 	uint8_t *fout, i64 ny, i64 rstride, i64 W, i64 R, u16 C, int erode, i64 nouter,
 	i64 ostride)
@@ -2392,35 +2485,15 @@ static void dist_lead(u16 *restrict out, const u16 *restrict in, const uint8_t *
 						i64 yy = y + sg * t;
 						if (yy < 0 || yy >= ny || fin[o * fo + yy * fy])
 						{
-							for (i64 x = 0; x < W; x++)
-							{
-								if (tt < d[x])
-								{
-									d[x] = tt;
-								}
-							}
+							row_min_const(d, tt, W);
 						}
 						else
 						{
-							const u16 *restrict s = in + o * ostride + yy * rstride;
-							for (i64 x = 0; x < W; x++)
-							{
-								u16 v = (u16)(s[x] + tt);
-								if (v < d[x])
-								{
-									d[x] = v;
-								}
-							}
+							row_min_add(d, in + o * ostride + yy * rstride, tt, W);
 						}
 					}
 				}
-				for (i64 x = 0; x < W; x++)
-				{
-					if (d[x] > C)
-					{
-						d[x] = C;
-					}
-				}
+				row_cap(d, C, W);
 				continue;
 			}
 			/* dilation: flagged rows (all C) contribute nothing */
@@ -2436,22 +2509,12 @@ static void dist_lead(u16 *restrict out, const u16 *restrict in, const uint8_t *
 				s = in + o * ostride + yy * rstride;
 				if (!have)
 				{
-					for (i64 x = 0; x < W; x++)
-					{
-						d[x] = (u16)(s[x] + tt);
-					}
+					row_add(d, s, tt, W);
 					have = 1;
 				}
 				else
 				{
-					for (i64 x = 0; x < W; x++)
-					{
-						u16 v = (u16)(s[x] + tt);
-						if (v < d[x])
-						{
-							d[x] = v;
-						}
-					}
+					row_min_add(d, s, tt, W);
 				}
 			}
 			if (!have)
@@ -2460,13 +2523,7 @@ static void dist_lead(u16 *restrict out, const u16 *restrict in, const uint8_t *
 				continue;
 			}
 			fout[fr] = 0;
-			for (i64 x = 0; x < W; x++)
-			{
-				if (d[x] > C)
-				{
-					d[x] = C;
-				}
-			}
+			row_cap(d, C, W);
 		}
 	}
 }
@@ -2588,10 +2645,7 @@ static int run_dist(rr_out_t *out, i64 n, const i64 *keys, const i64 *s, const i
 			{
 				continue;
 			}
-			for (i64 w = 0; w < nw; w++)
-			{
-				b[w] = cmp64(row + 64 * w, (u16)r2, !erode);
-			}
+			row_thresh(b, row, nw, (u16)r2, !erode);
 			if (W % 64)
 			{
 				b[nw - 1] &= (~(u64)0) >> (64 - (W % 64));
