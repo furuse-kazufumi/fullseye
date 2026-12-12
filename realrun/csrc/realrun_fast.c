@@ -995,7 +995,7 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 				}
 				for (int d = 0; d < nl && full[r]; d++)
 				{
-					i64 ad = own[2 + 2 * d], td = own[3 + 2 * d], st = g->stride[d];
+					i64 ad = imin(own[2 + 2 * d], pad[d]), td = own[3 + 2 * d], st = g->stride[d];
 					uint8_t *mm = memo[d];
 					for (i64 k = 1; k <= ad && full[r]; k++)
 					{
