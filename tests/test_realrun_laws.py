@@ -514,7 +514,7 @@ def test_B15_closing_not_extensive_at_the_border_by_design(seed):
 
 
 def test_B17_sieve_for_boxes():
-    """B17 (conditional): γ_{rB} γ_{sB} = γ_{max(r,s)B} for boxes."""
+    """B17 (conditional): γ_{rB} γ_{sB} = γ_{max(r,s)B} for boxes; not for discs."""
     for seed in SEEDS:
         for X, ext, els, rng in cases(seed, "pix"):
             nl = len(ext) - 1
@@ -522,6 +522,13 @@ def test_B17_sieve_for_boxes():
                 a, b = S.box((r,) * (nl + 1)), S.box((s,) * (nl + 1))
                 m = S.box((max(r, s),) * (nl + 1))
                 assert same(R.opening(R.opening(X, b), a), R.opening(X, m))
+    # discs (polygonal and exact): disc(3) is not open by disc(1) (its axis tips are one
+    # pixel wide), so the sieve law fails on the disc itself
+    for exact in (False, True):
+        fp, _ = S.disc(3, exact=exact).footprint()
+        D = RunSet.from_dense(np.pad(fp, 4))
+        big, small = S.disc(3, exact=exact), S.disc(1, exact=exact)
+        assert not same(R.opening(R.opening(D, small), big), R.opening(D, big))
 
 
 @pytest.mark.parametrize("seed", SEEDS)
