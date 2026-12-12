@@ -50,6 +50,13 @@
 #define RR_CLONES
 #endif
 
+/* force inlining where a constant argument should specialise a kernel */
+#if defined(__GNUC__)
+#define RR_INLINE static inline __attribute__((always_inline))
+#else
+#define RR_INLINE static inline
+#endif
+
 typedef int64_t i64;
 typedef uint64_t u64;
 typedef uint16_t u16;
@@ -1052,6 +1059,22 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 	fullr = mask_rows(full, nrows, &nfull);   /* frees the mask */
 	bands = padu > 0 && (!origin || !centred);
 	virt = virt && !bands && padu > 0;
+	if (virt && !nfull)
+	{
+		/* the virtual edge mapping moves only runs touching an x edge: without one (and
+		 * without outside rows) the store reads the same without it, and the kernels keep
+		 * their plain loops */
+		int touch = 0;
+		for (i64 i = 0; i < a->nocc && !touch; i++)
+		{
+			i64 r = a->occ[i], n = a->cnt[r];
+			if (n)
+			{
+				touch = rs_sp(a, r)[0] <= x0 || rs_ep(a, r)[n - 1] >= x1;
+			}
+		}
+		virt = touch;
+	}
 	if (virt)
 	{
 		/* the kernels that read this store extend the edge runs as they read them */
@@ -1752,11 +1775,179 @@ static void tree_union(scratch_t *sc, i64 k, vec2_t *out)
 	out->n += src->n;
 }
 
+/* one erosion row of rs_rows: the shrunk first row (srow[0]) intersected with the others;
+ * returns sc->a or sc->b.  ign: the border rule "ignore" (whole outside rows, the x
+ * window); virt: the store maps its edge runs (read through rs_ends; galloping over the
+ * edge pieces).  Both are constants at each call, so that a store without edge runs keeps
+ * the plain merge */
+RR_INLINE vec2_t *rs_rows_erode(scratch_t *sc, const rs_t *A, const i64 *srow, i64 m,
+	const i64 *lo, const i64 *hi, i64 wx0, i64 wx1, const int ign, const int virt)
+{
+	vec2_t *cur = &sc->a, *nxt = &sc->b;
+	i64 rr = srow[0];
+	const i64 *as = rs_sp(A, rr), *ae = rs_ep(A, rr);
+	i64 na = A->cnt[rr], fs, le;
+	if (virt)
+	{
+		rs_ends(A, as, ae, na, &fs, &le);
+	}
+	else
+	{
+		fs = as[0];
+		le = ae[na - 1];
+	}
+	cur->n = 0;
+	v2_reserve(cur, na);
+	for (i64 i = 0; i < na; i++)
+	{
+		i64 s, e;
+		if (virt)
+		{
+			s = imax((i ? as[i] : fs) - lo[0], wx0);
+			e = imin((i + 1 < na ? ae[i] : le) - hi[0], wx1);
+		}
+		else if (ign)
+		{
+			s = imax(as[i] - lo[0], wx0);
+			e = imin(ae[i] - hi[0], wx1);
+		}
+		else
+		{
+			s = as[i] - lo[0];
+			e = ae[i] - hi[0];
+		}
+		if (e > s)
+		{
+			cur->s[cur->n] = s;
+			cur->e[cur->n] = e;
+			cur->n++;
+		}
+	}
+	for (i64 j = 1; j < m && cur->n; j++)
+	{
+		i64 q = srow[j];
+		const i64 *bs, *be;
+		i64 nb, ii = 0, jj = 0, bfs, ble;
+		if (ign && A->off[q] == ~(i64)0)
+		{
+			/* a whole outside row of the border rule "ignore": it
+			 * covers the extent after any shift within the reach */
+			continue;
+		}
+		bs = rs_sp(A, q);
+		be = rs_ep(A, q);
+		nb = A->cnt[q];
+		if (virt)
+		{
+			rs_ends(A, bs, be, nb, &bfs, &ble);
+		}
+		else
+		{
+			bfs = bs[0];
+			ble = be[nb - 1];
+		}
+		i64 dl = lo[j], dh = hi[j];
+		nxt->n = 0;
+		v2_reserve(nxt, cur->n + nb);
+		while (ii < cur->n && jj < nb)
+		{
+			i64 b0 = bs[jj] - dl, b1 = be[jj] - dh;
+			i64 a0, a1, l2, h2;
+			if (virt)
+			{
+				b0 = (jj ? bs[jj] : bfs) - dl;
+				b1 = (jj + 1 < nb ? be[jj] : ble) - dh;
+			}
+			if (b1 <= b0)
+			{
+				jj++;
+				continue;
+			}
+			a0 = cur->s[ii];
+			a1 = cur->e[ii];
+			if (virt && b1 <= a0 && jj + 1 < nb)
+			{
+				/* gallop over the runs of this row before a0 (few runs left
+				 * in cur, many in the row: the edge pieces of "ignore") */
+				i64 lo2 = jj, st2 = 1, hi2;
+				while (jj + st2 < nb && (jj + st2 + 1 < nb ? be[jj + st2] : ble) - dh <= a0)
+				{
+					lo2 = jj + st2;
+					st2 *= 2;
+				}
+				hi2 = imin(jj + st2, nb);
+				while (hi2 - lo2 > 1)
+				{
+					i64 mid = (lo2 + hi2) / 2;
+					if ((mid + 1 < nb ? be[mid] : ble) - dh <= a0)
+					{
+						lo2 = mid;
+					}
+					else
+					{
+						hi2 = mid;
+					}
+				}
+				jj = hi2;
+				continue;
+			}
+			if (virt && a1 <= b0 && ii + 1 < cur->n)
+			{
+				/* the same over the runs of cur before b0 (the edge run of a row
+				 * is often the only run that its shrink leaves) */
+				i64 lo2 = ii, st2 = 1, hi2;
+				while (ii + st2 < cur->n && cur->e[ii + st2] <= b0)
+				{
+					lo2 = ii + st2;
+					st2 *= 2;
+				}
+				hi2 = imin(ii + st2, cur->n);
+				while (hi2 - lo2 > 1)
+				{
+					i64 mid = (lo2 + hi2) / 2;
+					if (cur->e[mid] <= b0)
+					{
+						lo2 = mid;
+					}
+					else
+					{
+						hi2 = mid;
+					}
+				}
+				ii = hi2;
+				continue;
+			}
+			l2 = imax(a0, b0);
+			h2 = imin(a1, b1);
+			if (h2 > l2)
+			{
+				nxt->s[nxt->n] = l2;
+				nxt->e[nxt->n] = h2;
+				nxt->n++;
+			}
+			if (a1 < b1)
+			{
+				ii++;
+			}
+			else
+			{
+				jj++;
+			}
+		}
+		{
+			vec2_t *t = cur;
+			cur = nxt;
+			nxt = t;
+		}
+	}
+	return cur;
+}
+
 /* row-set factor: rows (off[m][nlead], lo[m], hi[m]).  Erosion keeps only x in [wx0, wx1)
  * (what the rest of the term and the extent read; the border rule "ignore" would otherwise
  * carry pieces of the outside bands through every element row) */
 static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *off,
-	const i64 *lo, const i64 *hi, int erode, i64 wx0, i64 wx1)
+	const i64 *lo, const i64 *hi, int erode, i64 wx0, i64 wx1, int ign)
 {
 	i64 nrows = g->nrows;
 	i64 *cnt = (i64 *)xcalloc((size_t)nrows, sizeof(i64));
@@ -1836,127 +2027,18 @@ static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *o
 					}
 					/* start with the shrunk first row, intersect the others */
 					{
-						vec2_t *cur = &sc.a, *nxt = &sc.b;
-						i64 rr = srow[0];
-						const i64 *as = rs_sp(A, rr), *ae = rs_ep(A, rr);
-						i64 na = A->cnt[rr], fs, le;
-						rs_ends(A, as, ae, na, &fs, &le);
-						cur->n = 0;
-						v2_reserve(cur, na);
-						for (i64 i = 0; i < na; i++)
+						vec2_t *cur;
+						if (A->virt)
 						{
-							i64 s = imax((i ? as[i] : fs) - lo[0], wx0);
-							i64 e = imin((i + 1 < na ? ae[i] : le) - hi[0], wx1);
-							if (e > s)
-							{
-								cur->s[cur->n] = s;
-								cur->e[cur->n] = e;
-								cur->n++;
-							}
+							cur = rs_rows_erode(&sc, A, srow, m, lo, hi, wx0, wx1, 1, 1);
 						}
-						for (i64 j = 1; j < m && cur->n; j++)
+						else if (ign)
 						{
-							i64 q = srow[j];
-							const i64 *bs, *be;
-							i64 nb, ii = 0, jj = 0, bfs, ble;
-							if (A->off[q] == ~(i64)0)
-							{
-								/* a whole outside row of the border rule "ignore": it
-								 * covers the extent after any shift within the reach */
-								continue;
-							}
-							bs = rs_sp(A, q);
-							be = rs_ep(A, q);
-							nb = A->cnt[q];
-							rs_ends(A, bs, be, nb, &bfs, &ble);
-							i64 dl = lo[j], dh = hi[j];
-							nxt->n = 0;
-							v2_reserve(nxt, cur->n + nb);
-							while (ii < cur->n && jj < nb)
-							{
-								i64 b0 = (jj ? bs[jj] : bfs) - dl, b1 = (jj + 1 < nb ? be[jj] : ble) - dh;
-								i64 a0, a1, l2, h2;
-								if (b1 <= b0)
-								{
-									jj++;
-									continue;
-								}
-								a0 = cur->s[ii];
-								a1 = cur->e[ii];
-								if (b1 <= a0 && jj + 1 < nb)
-								{
-									/* gallop over the runs of this row before a0 (few runs left
-									 * in cur, many in the row: the edge pieces of "ignore") */
-									i64 lo2 = jj, st2 = 1, hi2;
-									while (jj + st2 < nb && (jj + st2 + 1 < nb ? be[jj + st2] : ble) - dh <= a0)
-									{
-										lo2 = jj + st2;
-										st2 *= 2;
-									}
-									hi2 = imin(jj + st2, nb);
-									while (hi2 - lo2 > 1)
-									{
-										i64 mid = (lo2 + hi2) / 2;
-										if ((mid + 1 < nb ? be[mid] : ble) - dh <= a0)
-										{
-											lo2 = mid;
-										}
-										else
-										{
-											hi2 = mid;
-										}
-									}
-									jj = hi2;
-									continue;
-								}
-								if (a1 <= b0 && ii + 1 < cur->n)
-								{
-									/* the same over the runs of cur before b0 (the edge run of a row
-									 * is often the only run that its shrink leaves) */
-									i64 lo2 = ii, st2 = 1, hi2;
-									while (ii + st2 < cur->n && cur->e[ii + st2] <= b0)
-									{
-										lo2 = ii + st2;
-										st2 *= 2;
-									}
-									hi2 = imin(ii + st2, cur->n);
-									while (hi2 - lo2 > 1)
-									{
-										i64 mid = (lo2 + hi2) / 2;
-										if (cur->e[mid] <= b0)
-										{
-											lo2 = mid;
-										}
-										else
-										{
-											hi2 = mid;
-										}
-									}
-									ii = hi2;
-									continue;
-								}
-								l2 = imax(a0, b0);
-								h2 = imin(a1, b1);
-								if (h2 > l2)
-								{
-									nxt->s[nxt->n] = l2;
-									nxt->e[nxt->n] = h2;
-									nxt->n++;
-								}
-								if (a1 < b1)
-								{
-									ii++;
-								}
-								else
-								{
-									jj++;
-								}
-							}
-							{
-								vec2_t *t = cur;
-								cur = nxt;
-								nxt = t;
-							}
+							cur = rs_rows_erode(&sc, A, srow, m, lo, hi, wx0, wx1, 1, 0);
+						}
+						else
+						{
+							cur = rs_rows_erode(&sc, A, srow, m, lo, hi, wx0, wx1, 0, 0);
 						}
 						if (cur->n)
 						{
@@ -2292,7 +2374,7 @@ static void run_term(rs_t *o, const grid_t *g, const rs_t *A, const term_t *tm, 
 					wx0 = x0 - xr;
 					wx1 = x1 + xr;
 				}
-				rs_rows(&nxt, g, src, m, off, lo, hi, erode, wx0, wx1);
+				rs_rows(&nxt, g, src, m, off, lo, hi, erode, wx0, wx1, last);
 			}
 			free(off);
 			free(lo);
