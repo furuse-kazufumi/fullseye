@@ -572,6 +572,23 @@ def _crop(out, pd):
     return R
 
 
+def _inside_reach(A, se):
+    """Whether every point of ``A`` keeps the element's reach box inside the extent (then
+    both border rules give the same erosion, for an element containing the origin)."""
+    if len(A) == 0:
+        return True
+    lead_r, xr = se.reach()
+    nz = np.flatnonzero(np.diff(A.row_ptr))
+    shape = A.space.shape
+    for c, n, p in zip(np.unravel_index(nz, shape), shape, lead_r):
+        p = int(p)
+        if p and (int(c.min()) < p or int(c.max()) >= int(n) - p):
+            return False
+    x0u, x1u = _extent_x_units(A.extent, A.quantum)
+    xr_u = int(math.ceil(float(xr) * _units_per_pixel(A.quantum)))
+    return int(A.ustarts.min()) >= x0u + xr_u and int(A.uends.max()) <= x1u - xr_u
+
+
 def _erosion_input(A, se, border):
     """``(Y, pad)``: the set the background-rule erosion runs on, and the crop to apply
     after it (``None`` when the erosion runs on ``A`` itself)."""
@@ -579,6 +596,8 @@ def _erosion_input(A, se, border):
         return A, None
     if A.space != _extent_space(A.extent):
         A = A.with_extent(A.extent)
+    if se.contains_origin() and _inside_reach(A, se):
+        return A, None                   # no window of a point of A leaves the extent
     pd = _Pad(A, se)
     pd.contains_origin = se.contains_origin()
     if pd.Es.size == 0 or pd.x1u <= pd.x0u:
