@@ -185,7 +185,7 @@ class RunSet:
     ``quantum``, ``extent`` (or ``None``).
     """
     __slots__ = ("ndim", "keys", "ustarts", "uends", "space", "frame", "quantum",
-                 "extent", "_fs", "_fe")
+                 "extent", "_fs", "_fe", "_pix")
 
     # -- construction ---------------------------------------------------------
     def __init__(self, ndim, keys, ustarts, uends, space, frame, quantum, extent):
@@ -200,6 +200,7 @@ class RunSet:
         self.extent = extent
         self._fs = None
         self._fe = None
+        self._pix = None
 
     @staticmethod
     def _prepare(ndim, frame, quantum, extent):
@@ -286,22 +287,45 @@ class RunSet:
                    fr, q, ext)
 
     @classmethod
-    def from_dense(cls, mask, *, frame=None, quantum=None, extent=True):
+    def from_dense(cls, mask, *, frame=None, quantum=None, extent=True, native="auto"):
         """Dense boolean mask -> run set.  Pixel ``c`` covers ``[c, c + 1)``.  The extent is
-        the array box unless ``extent`` is ``False`` (no extent) or an explicit box."""
+        the array box unless ``extent`` is ``False`` (no extent) or an explicit box.
+        ``native``: ``"auto"`` uses the C converter when it is available, ``"on"`` requires
+        it, ``"off"`` stays in numpy."""
         m = np.asarray(mask)
         if m.ndim < 1:
             raise ValueError("mask must have at least one axis")
         if m.dtype != bool:
             if m.size and not np.all(np.isfinite(m)):
                 raise ValueError("mask values must be finite")
-            m = m > 0.5 if m.dtype.kind == "f" else m != 0
+            if m.dtype.kind == "f":
+                m = m > 0.5
+            else:
+                m = m != 0
         ndim = m.ndim
-        ext = (tuple((0, n) for n in m.shape) if extent is True
-               else (None if extent is False else extent))
+        if extent is True:
+            ext = tuple((0, n) for n in m.shape)
+        elif extent is False:
+            ext = None
+        else:
+            ext = extent
         ndim, fr, q, ext = cls._prepare(ndim, frame, quantum, ext)
         W = m.shape[-1]
         lead = m.shape[:-1]
+        upp = _units_per_pixel(q)
+        space = K.KeySpace((0,) * (ndim - 1), tuple(lead))
+        if native != "off" and m.size and W > 0:
+            from . import _native
+            if _native.available():
+                flat = np.ascontiguousarray(m).reshape(-1, W)
+                keys, us, ue = _native.from_dense(flat, upp)
+                if ext is not None and ext == tuple((0, n) for n in m.shape):
+                    out = cls(ndim, keys, us, ue, space, fr, q, ext)
+                    out._pix = True
+                    return out
+                return cls._finish(ndim, keys, us, ue, space, fr, q, ext, normalized=True)
+            if native == "on":
+                raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
         flat = m.reshape(-1, W)
         pad = np.zeros((flat.shape[0], W + 2), np.int8)
         pad[:, 1:-1] = flat
@@ -311,8 +335,6 @@ class RunSet:
         rs = nz[0::2] // (W + 1)
         cs = nz[0::2] % (W + 1)
         ce = nz[1::2] % (W + 1)
-        upp = _units_per_pixel(q)
-        space = K.KeySpace((0,) * (ndim - 1), tuple(lead))
         keys = rs.astype(np.int64)
         return cls._finish(ndim, keys, cs.astype(np.int64) * upp, ce.astype(np.int64) * upp,
                            space, fr, q, ext, normalized=True)
@@ -351,13 +373,21 @@ class RunSet:
         return int(np.count_nonzero(np.diff(self.keys)) + 1)
 
     def on_pixel_boundaries(self) -> bool:
-        """True when every endpoint (and the extent's last-axis bounds) is an integer."""
+        """True when every endpoint (and the extent's last-axis bounds) is an integer.
+        Cached (run sets are immutable); producers that know the answer set it."""
+        if self._pix is not None:
+            return self._pix
         upp = _units_per_pixel(self.quantum)
-        ok = bool(np.all(self.ustarts % upp == 0) and np.all(self.uends % upp == 0))
+        ok = True
+        if len(self.ustarts):
+            # upp is a power of two: one OR over all endpoints tests every remainder at once
+            bits = int(np.bitwise_or.reduce(self.ustarts)) | int(np.bitwise_or.reduce(self.uends))
+            ok = (bits & (upp - 1)) == 0
         if ok and self.extent is not None:
             x0, x1 = _extent_x_units(self.extent, self.quantum)
             ok = x0 % upp == 0 and x1 % upp == 0
-        return ok
+        self._pix = bool(ok)
+        return self._pix
 
     def area(self) -> float:
         """Exact measure: sum of run lengths times the pitches."""
@@ -399,7 +429,7 @@ class RunSet:
                               ext, normalized=normalized)
 
     # -- dense ----------------------------------------------------------------
-    def to_dense(self, box=None, rule=None) -> np.ndarray:
+    def to_dense(self, box=None, rule=None, native="auto") -> np.ndarray:
         """Paint into a boolean array covering ``box`` (default: the extent).
 
         Lossless only when every endpoint is on a pixel boundary; otherwise ``rule`` must
@@ -416,10 +446,20 @@ class RunSet:
         lead_box = _extent_space(box)
         W = (bx1 - bx0) // upp
         shape = tuple(lead_box.shape) + (W,)
-        out = np.zeros(shape, bool)
         if not len(self) or W <= 0 or lead_box.size == 0:
-            return out
+            return np.zeros(shape, bool)
         us, ue = self.ustarts, self.uends
+        if native != "off" and self.space == lead_box:
+            from . import _native
+            if _native.available():
+                # the native painter checks pixel alignment itself (no pass in numpy)
+                out = np.empty(shape, bool)
+                if _native.to_dense(self.keys, us, ue, lead_box.size, W, upp, bx0 // upp,
+                                    out.reshape(-1, W)) is not None:
+                    return out
+            elif native == "on":
+                raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
+        out = np.zeros(shape, bool)
         exact = bool(np.all(us % upp == 0) and np.all(ue % upp == 0))
         if not exact:
             if rule is None:
@@ -599,25 +639,32 @@ def _combine(a: RunSet, b: RunSet):
 
 
 # ------------------------------------------------------------------ set operations ---
-def union(a: RunSet, b: RunSet) -> RunSet:
+def _setop(a: RunSet, b: RunSet, op: int, keep, wb: int, native="auto") -> RunSet:
     ext, space, ka, kb = _combine(a, b)
-    k, s, e = _sweep([(ka, a.ustarts, a.uends, 1), (kb, b.ustarts, b.uends, 1)],
-                     lambda c: c > 0)
+    from . import _native
+    if native != "off" and _native.available():
+        k, s, e = _native.setop(ka, a.ustarts, a.uends, kb, b.ustarts, b.uends, op)
+        if ext is not None and space == _extent_space(ext):
+            # both operands are clipped to the same extent, so the result is too
+            return RunSet(a.ndim, k, s, e, space, a.frame, a.quantum, ext)
+        return a._like(k, s, e, space, normalized=True, extent=ext)
+    if native == "on":
+        raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
+    k, s, e = _sweep([(ka, a.ustarts, a.uends, 1), (kb, b.ustarts, b.uends, wb)], keep)
     return a._like(k, s, e, space, normalized=True, extent=ext)
 
 
-def intersection(a: RunSet, b: RunSet) -> RunSet:
-    ext, space, ka, kb = _combine(a, b)
-    k, s, e = _sweep([(ka, a.ustarts, a.uends, 1), (kb, b.ustarts, b.uends, 1)],
-                     lambda c: c == 2)
-    return a._like(k, s, e, space, normalized=True, extent=ext)
+def union(a: RunSet, b: RunSet, native="auto") -> RunSet:
+    """``native``: ``"auto"`` (C merge when built), ``"off"`` (numpy) or ``"on"``."""
+    return _setop(a, b, 0, lambda c: c > 0, 1, native)
 
 
-def difference(a: RunSet, b: RunSet) -> RunSet:
-    ext, space, ka, kb = _combine(a, b)
-    k, s, e = _sweep([(ka, a.ustarts, a.uends, 1), (kb, b.ustarts, b.uends, -2)],
-                     lambda c: c == 1)
-    return a._like(k, s, e, space, normalized=True, extent=ext)
+def intersection(a: RunSet, b: RunSet, native="auto") -> RunSet:
+    return _setop(a, b, 1, lambda c: c == 2, 1, native)
+
+
+def difference(a: RunSet, b: RunSet, native="auto") -> RunSet:
+    return _setop(a, b, 2, lambda c: c == 1, -2, native)
 
 
 def complement(a: RunSet) -> RunSet:

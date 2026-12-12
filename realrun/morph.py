@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""Binary morphology on real-endpoint runs (numpy reference), with the dense switch.
+"""Binary morphology on real-endpoint runs, with the engine choice (dense switch).
 
 Border convention: **outside the extent is background**.  Dilation results are clipped to
 the extent; erosion treats rows and x positions outside the extent (or with no runs) as
@@ -10,34 +10,67 @@ Real endpoints: an element row ``(offset, [lo, hi])`` maps the half-open run ``[
 ``key - offset`` (erosion; empty results dropped).  Element values are rounded to the run
 set's quantum lattice once.
 
-Dense switch (H-2, first version, thresholds provisional)
----------------------------------------------------------
-At the entry of every operation the path is chosen once:
+Engines
+-------
+All engines give the same result (tested against each other and a brute-force reference).
+
+* ``runs``  -- the run lists themselves: the C run engine when the native layer is loaded,
+  else the numpy run engine.  Works for every input (real endpoints, no extent).
+* ``dense`` -- a pixel grid: the C bitset engine (``bits``), or for an exact digital
+  disc/ball the C capped squared-distance engine (``dist``); without the native layer the
+  numpy dense engine.  Needs an extent, and endpoints, extent and element on pixel
+  boundaries (so that the switch is lossless).
+
+Path choice (cost model)
+------------------------
+At the entry of every operation (each half of an opening / closing separately):
 
 * ``path="runs"`` / ``"dense"`` force a path (``"dense"`` raises if it would be lossy);
-* ``path="auto"`` takes the dense path when the input has an extent, every endpoint, the
-  extent and the element lie on pixel boundaries (so the switch is lossless), and the mean
-  number of runs per occupied row is at least ``dense_threshold``
-  (default :data:`DENSE_RUNS_PER_ROW`).
+* ``path="auto"``: every applicable engine gets an estimated time **including the
+  conversions** (the bitset and distance engines read and write runs themselves), and the
+  cheapest one runs.  Inputs of the estimate: run count, the runs left after the element's
+  x reach (merged gaps for dilation, dropped short runs for erosion; from a sample of at
+  most 4096 runs), work rows, bitset words, pixels and the decomposition passes.  The
+  coefficients (:data:`COSTS`) were fitted on the benchmark inputs with
+  ``tools/calibrate_realrun_costs.py``; on those inputs the engine picked was the fastest
+  one or within x1.04 of it on average (worst case x2.0).
+* ``dense_threshold=<x>`` keeps the first version's rule (dense when the runs per occupied
+  row reach ``x``), for callers that want a fixed switch.
 
-The choice and its reason are written to ``info`` (if a dict is passed) and to the
-module-level record read by :func:`last_path`.  Per-tile mixing (H-3) is an extension
-point: :func:`_choose_path` is the single place that decides, and a tiled engine would
-plug in next to :func:`_run_dense`.
+The choice, the engine and the estimates are written to ``info`` (if a dict is passed) and
+to the module-level record read by :func:`last_path`.
 """
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
 from . import _dense
 from . import _keys as K
 from . import _native
-from .runset import (RunSet, _merge_sorted, _normalize, _sweep, _to_units, complement,
-                     difference, intersection)
+from .runset import (RunSet, _extent_x_units, _merge_sorted, _normalize, _sweep, _to_units,
+                     _units_per_pixel, complement, difference, intersection)
 from .se import StructElem
 
-#: PROVISIONAL: mean runs per occupied row at or above which ``path="auto"`` goes dense.
+#: Legacy rule (first version): mean runs per occupied row at or above which a fixed switch
+#: goes dense.  Used only when ``dense_threshold`` is passed; ``path="auto"`` uses the cost
+#: model otherwise.
 DENSE_RUNS_PER_ROW = 16.0
+
+#: Cost model (fitted by ``tools/calibrate_realrun_costs.py`` on the benchmark inputs, one
+#: thread; see that script for the procedure).  ``native-bits`` / ``native-dist`` /
+#: ``numpy-*``: time (ns) = dot(costs, features); ``runs-vs-bits``: coefficients of
+#: log(time bits / time runs) -- the run engine's time is far from linear in simple counts
+#: (runs merge or vanish pass by pass), but its ratio to the bitset engine follows the run
+#: density per bitset word closely.  Features: :func:`_features_from`.
+COSTS = {
+    "native-bits": [42900.0, 0.795, 1.83, 14.2],
+    "native-dist": [0.0, 0.25, 0.0233, 15.8, 51.6],
+    "runs-vs-bits": [-0.74, -0.34, -0.215, -0.452],
+    "numpy-runs": [0.0, 8.09, 37.6],
+    "numpy-dense": [0.0, 1.85],
+}
 
 _LAST = {}
 
@@ -47,16 +80,133 @@ def last_path() -> dict:
     return dict(_LAST)
 
 
+# ------------------------------------------------------------------ cost model ---
+def _passes(count):
+    return max(1, int(math.ceil(math.log2(max(count, 1)))))
+
+
+def _counts(A: RunSet, se: StructElem, lossless: bool):
+    """Raw work counts of an operation (inputs of the cost features)."""
+    n = float(max(len(A), 1))
+    nlead = A.nlead
+    lead_r, xr = se.reach()
+    shape = tuple(int(v) for v in A.space.shape)
+    wrows = 1.0
+    for s_, p_ in zip(shape, lead_r):
+        wrows *= s_ + 2 * int(math.ceil(p_))
+    _, stats = _native.program(se, A.quantum, nlead)
+    ru_x = ru_line = ru_row = 0.0
+    bit_units = 0.0
+    for st in stats:
+        if st["x"]:
+            ru_x += 1.0
+        for cnt in st["lines"]:
+            ru_line += _passes(cnt)
+            bit_units += _passes(cnt)
+        for m, nv in st["rows"]:
+            ru_row += m * (1.0 + 0.25 * math.log2(max(m, 2)))
+            bit_units += m / 4.0 + nv * _passes(2 * xr + 1)
+        bit_units += 1.0            # pack / accumulate
+    c = {"n": n, "nlead": nlead, "wrows": wrows, "ru_x": ru_x, "ru_line": ru_line,
+         "ru_row": ru_row, "bit_units": bit_units, "lossless": bool(lossless)}
+    # runs left after the x reach: dilation merges runs whose gap is at most 2 xr, erosion
+    # drops runs no longer than 2 xr; estimated on a sample of at most 8 x 512 runs
+    c["n_dil"], c["n_ero"] = _survivors(A, 2.0 * float(xr) * _units_per_pixel(A.quantum))
+    if lossless and A.extent is not None:
+        upp = _units_per_pixel(A.quantum)
+        x0, x1 = _extent_x_units(A.extent, A.quantum)
+        W = (x1 - x0) // upp
+        npx = float(W)
+        for s_ in shape:
+            npx *= s_
+        c["npx"] = npx
+        c["nw"] = float((W + 2 * int(math.ceil(xr)) + 63) // 64 + 1)
+        r2 = _native.sphere_r2(se)
+        if r2 is not None and nlead <= 2:
+            c["R"] = float(math.isqrt(r2))
+    return c
+
+
+def _survivors(A: RunSet, width_units: float, chunks=8, size=512):
+    n = len(A)
+    if n == 0:
+        return 1.0, 1.0
+    if n <= chunks * size:
+        idx = np.arange(n)
+    else:
+        starts = np.linspace(0, n - size, chunks).astype(np.int64)
+        idx = (starts[:, None] + np.arange(size)[None, :]).ravel()
+    k = A.keys[idx]
+    s = A.ustarts[idx]
+    e = A.uends[idx]
+    same = (k[1:] == k[:-1]) & (idx[1:] == idx[:-1] + 1)
+    merged = np.count_nonzero(same & (s[1:] - e[:-1] <= width_units))
+    keep_d = 1.0 - merged / float(len(idx))
+    keep_e = np.count_nonzero(e - s > width_units) / float(len(idx))
+    return max(n * keep_d, 1.0), max(n * keep_e, 1.0)
+
+
+def _features_from(c, erode, native_ok):
+    """Cost features from :func:`_counts`: one vector per entry of :data:`COSTS` that
+    applies (see there)."""
+    n, wrows = c["n"], c["wrows"]
+    ru = max(c["ru_x"] + c["ru_line"] + c["ru_row"], 1.0)
+    if erode:
+        n2 = c["n_ero"]
+    else:
+        n2 = c["n_dil"]
+    f = {}
+    if "npx" not in c:
+        if not native_ok:
+            f["numpy-runs"] = [1.0, n, n2 * ru]
+        return f
+    npx = c["npx"]
+    if native_ok:
+        words = wrows * c["nw"]
+        f["native-bits"] = [1.0, words * (c["bit_units"] + 2.0), n, n2]
+        f["runs-vs-bits"] = [1.0, math.log(n2 / words + 0.003), math.log(n / words + 0.003),
+                             math.log(ru / (c["bit_units"] + 2.0))]
+        if "R" in c:
+            f["native-dist"] = [1.0, npx, npx * c["nlead"] * (2 * c["R"] + 1), n, n2]
+    else:
+        f["numpy-runs"] = [1.0, n, n2 * ru]
+        f["numpy-dense"] = [1.0, npx * (ru + 4.0)]
+    return f
+
+
+def _features(A: RunSet, se: StructElem, lossless: bool, native_ok: bool, erode=False):
+    """Work counts per applicable engine (see :data:`COSTS`)."""
+    return _features_from(_counts(A, se, lossless), erode, native_ok)
+
+
+def _estimate_from(feats):
+    """Estimated time (ns) per engine from :func:`_features_from`."""
+    out = {}
+    for eng, fv in feats.items():
+        if eng == "runs-vs-bits":
+            continue
+        out[eng] = float(sum(c * v for c, v in zip(COSTS[eng], fv)))
+    if "runs-vs-bits" in feats:
+        lr = sum(c * v for c, v in zip(COSTS["runs-vs-bits"], feats["runs-vs-bits"]))
+        out["native-runs"] = out["native-bits"] / math.exp(lr)
+    return out
+
+
+def _estimate(A: RunSet, se: StructElem, lossless: bool, native_ok: bool, erode=False):
+    """Estimated cost (ns) per applicable engine."""
+    return _estimate_from(_features(A, se, lossless, native_ok, erode))
+
+
 # ------------------------------------------------------------------- path choice ---
-def _choose_path(A: RunSet, se: StructElem, path, threshold, op):
-    threshold = DENSE_RUNS_PER_ROW if threshold is None else float(threshold)
-    rows = A.occupied_rows()
-    rpr = (len(A) / rows) if rows else 0.0
-    lossless = (A.extent is not None and A.on_pixel_boundaries() and se.is_integer())
-    rec = {"op": op, "runs": len(A), "occupied_rows": rows, "runs_per_row": rpr,
-           "threshold": threshold, "lossless": lossless}
+def _choose_path(A: RunSet, se: StructElem, path, threshold, op, native, erode=False):
+    lossless = (A.extent is not None and se.is_integer() and A.on_pixel_boundaries())
+    native_ok = native != "off" and _native.available() and 1 <= A.nlead <= 8
+    if native == "on" and not native_ok:
+        raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
+    rec = {"op": op, "runs": len(A), "threshold": threshold, "lossless": lossless}
     if path not in ("auto", "runs", "dense"):
         raise ValueError("path must be 'auto', 'runs' or 'dense'")
+    est = None
     if path == "dense":
         if not lossless:
             raise ValueError("dense path requested but the switch would be lossy "
@@ -68,13 +218,48 @@ def _choose_path(A: RunSet, se: StructElem, path, threshold, op):
         chosen, reason = "runs", "no extent (dense needs a box)"
     elif not lossless:
         chosen, reason = "runs", "not lossless: endpoints or element off pixel boundaries"
-    elif rpr >= threshold:
-        chosen, reason = "dense", "runs_per_row %.2f >= %.2f" % (rpr, threshold)
+    elif threshold is not None:
+        threshold = float(threshold)
+        rows = A.occupied_rows()
+        rpr = (len(A) / rows) if rows else 0.0
+        rec["occupied_rows"] = rows
+        rec["runs_per_row"] = rpr
+        if rpr >= threshold:
+            chosen, reason = "dense", "runs_per_row %.2f >= %.2f" % (rpr, threshold)
+        else:
+            chosen, reason = "runs", "runs_per_row %.2f < %.2f" % (rpr, threshold)
     else:
-        chosen, reason = "runs", "runs_per_row %.2f < %.2f" % (rpr, threshold)
+        est = _estimate(A, se, lossless, native_ok, erode)
+        best = min(est, key=est.get)
+        if best.endswith("-runs"):
+            chosen = "runs"
+        else:
+            chosen = "dense"
+        reason = "cost model: %s" % ", ".join("%s %.3f ms" % (k, v / 1e6)
+                                              for k, v in sorted(est.items()))
+    engine = _engine_for(chosen, A, se, native_ok, est, erode)
     rec["path"] = chosen
+    rec["engine"] = engine
     rec["reason"] = reason
-    return chosen, rec
+    if est is not None:
+        rec["estimates_ms"] = {k: v / 1e6 for k, v in est.items()}
+    return chosen, engine, rec
+
+
+def _engine_for(chosen, A, se, native_ok, est, erode=False):
+    """Concrete engine name: native-runs / native-bits / native-dist / numpy-runs /
+    numpy-dense."""
+    if chosen == "runs":
+        if native_ok:
+            return "native-runs"
+        return "numpy-runs"
+    if not native_ok:
+        return "numpy-dense"
+    if est is None:
+        est = _estimate(A, se, True, True, erode)
+    if est.get("native-dist", float("inf")) <= est.get("native-bits", float("inf")):
+        return "native-dist"
+    return "native-bits"
 
 
 def _record(rec, info, native_used=None):
@@ -97,14 +282,14 @@ def _check(A, se):
 
 
 # ------------------------------------------------------------------- dense engine ---
-def _run_dense(A: RunSet, se: StructElem, erode: bool) -> RunSet:
-    m = A.to_dense()
+def _run_dense(A: RunSet, se: StructElem, erode: bool, native="auto") -> RunSet:
+    m = A.to_dense(native=native)
     out = _dense.morph(m, se, erode)
-    return _from_dense_in_extent(out, A)
+    return _from_dense_in_extent(out, A, native)
 
 
-def _from_dense_in_extent(mask, A):
-    r = RunSet.from_dense(mask, frame=A.frame, quantum=A.quantum, extent=False)
+def _from_dense_in_extent(mask, A, native="auto"):
+    r = RunSet.from_dense(mask, frame=A.frame, quantum=A.quantum, extent=False, native=native)
     lo = tuple(lo for lo, _ in A.extent)
     if any(lo):
         r = r.translate(lo)
@@ -203,20 +388,35 @@ def _run_runs(A: RunSet, se: StructElem, erode: bool) -> RunSet:
 
 
 # ---------------------------------------------------------------------- public ops ---
+_NATIVE_ENGINE = {"native-runs": _native.ENGINE_RUNS, "native-bits": _native.ENGINE_BITS,
+                  "native-dist": _native.ENGINE_DIST}
+
+
+def _apply(A, se, erode, engine, native):
+    out, used = _apply0(A, se, erode, engine, native)
+    if A._pix and se.is_integer() and (A.extent is None or out.extent == A.extent):
+        out._pix = True      # integer moves of pixel-aligned runs stay aligned
+    return out, used
+
+
+def _apply0(A, se, erode, engine, native):
+    if engine in _NATIVE_ENGINE:
+        out = _native.morph(A, se, erode, _NATIVE_ENGINE[engine])
+        if out is not None:
+            return out, True
+        if native == "on":
+            raise RuntimeError("native engine %s failed" % engine)
+        engine = "numpy-runs"
+    if engine == "numpy-dense":
+        return _run_dense(A, se, erode, native), False
+    return _run_runs(A, se, erode), False
+
+
 def _op(A, se, erode, path, dense_threshold, native, info, name):
     _check(A, se)
-    chosen, rec = _choose_path(A, se, path, dense_threshold, name)
-    native_used = False
-    if chosen == "dense":
-        out = _run_dense(A, se, erode)
-    else:
-        out = None
-        if native != "off":
-            out = _native.try_binary(A, se, erode, require=(native == "on"))
-            native_used = out is not None
-        if out is None:
-            out = _run_runs(A, se, erode)
-    _record(rec, info, native_used)
+    chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native, erode)
+    out, used = _apply(A, se, erode, engine, native)
+    _record(rec, info, used)
     return out
 
 
@@ -232,16 +432,20 @@ def erode(A, se, *, path="auto", dense_threshold=None, native="auto", info=None)
 
 def _pair(A, se, first_erode, path, dense_threshold, native, info, name):
     _check(A, se)
-    chosen, rec = _choose_path(A, se, path, dense_threshold, name)
-    sub = {}
-    mid = _op(A, se, first_erode, chosen, None, native, sub, name)
-    out = _op(mid, se, not first_erode, chosen, None, native, sub, name)
-    _record(rec, info, sub.get("native"))
+    # each half is chosen on its own input (the intermediate result can be far sparser)
+    chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native,
+                                       first_erode)
+    mid, u1 = _apply(A, se, first_erode, engine, native)
+    chosen2, engine2, rec2 = _choose_path(mid, se, path, dense_threshold, name, native,
+                                          not first_erode)
+    out, u2 = _apply(mid, se, not first_erode, engine2, native)
+    rec["second"] = {"path": chosen2, "engine": engine2, "reason": rec2["reason"]}
+    _record(rec, info, u1 or u2)
     return out
 
 
 def opening(A, se, *, path="auto", dense_threshold=None, native="auto", info=None) -> RunSet:
-    """Erosion then dilation (path chosen once at entry)."""
+    """Erosion then dilation (each half chooses its engine on its own input)."""
     return _pair(A, se, True, path, dense_threshold, native, info, "opening")
 
 

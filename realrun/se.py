@@ -67,6 +67,13 @@ class StructElem:
 
     def is_integer(self) -> bool:
         """True when every x value (segment bounds and line steps) is an integer."""
+        cached = self.__dict__.get("_is_integer")
+        if cached is not None:
+            return cached
+        self.__dict__["_is_integer"] = self._is_integer()
+        return self.__dict__["_is_integer"]
+
+    def _is_integer(self) -> bool:
         for term in self.terms:
             for f in term:
                 if f[0] == "x":

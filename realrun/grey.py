@@ -119,24 +119,23 @@ def _vhgw_runs(V0, keys, ps, pe, W, r):
 
 
 def _grey(values, domain, radii, out_domain, erode, use_native="auto"):
-    v = np.asarray(values, np.float64)
+    v = np.asarray(values)
+    if v.dtype != np.float64 and not (use_native in (True, "auto") and v.dtype == np.float32):
+        v = v.astype(np.float64)
     _check_domain(domain, v.shape)
     O = domain if out_domain is None else out_domain
     _check_domain(O, v.shape)
     radii = tuple(int(r) for r in radii)
     if len(radii) != v.ndim or any(r < 0 for r in radii):
         raise ValueError("radii need one non-negative integer per axis")
-    if erode:
-        v = -v
     shape = v.shape
     W = shape[-1]
     lead = shape[:-1]
     nlead = len(lead)
-    N = v.size
-    flatv = np.ascontiguousarray(v).reshape(-1)
     lead_r = radii[:-1]
     rx = radii[-1]
-    native = (use_native is True or use_native == "auto") and _native.available() and nlead <= 8
+    native = ((use_native is True or use_native == "auto") and _native.available()
+              and 1 <= nlead <= 8)
     if use_native is True and not native:
         raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
     info = {"native": bool(native), "support_pixels": []}
@@ -146,23 +145,41 @@ def _grey(values, domain, radii, out_domain, erode, use_native="auto"):
         if not any(lead_r[:upto]):
             return O
         rad = tuple(lead_r[:upto]) + (0,) * (nlead - upto) + (0,)
-        return dilate(O, S.box(rad), path="runs", native="off")
+        return dilate(O, S.box(rad), path="runs", native="auto" if native else "off")
 
+    if native:
+        upp = _units_per_pixel(domain.quantum)
+        sups = [None] * (nlead + 1)
+        sups[nlead] = support(nlead)
+        for a in range(nlead):
+            if lead_r[a]:
+                sups[a] = support(a)
+        # the output starts as a float64 copy of the input; the C passes read the values
+        # from it too (all reads come before the writes on the output Domain)
+        out = _native.float64_copy(v)
+        _native.grey(out, lead, W, upp, (domain.keys, domain.ustarts, domain.uends),
+                     [None if s is None else (s.keys, s.ustarts, s.uends) for s in sups],
+                     (O.keys, O.ustarts, O.uends), radii, erode, out)
+        info["support_pixels"] = [int(np.sum(s.uends - s.ustarts)) // upp
+                                  for s in sups if s is not None]
+        return out, O, info
+
+    v = np.asarray(v, np.float64)
+    if erode:
+        v = -v
+    N = v.size
+    flatv = np.ascontiguousarray(v).reshape(-1)
     dk, ds, de = _pixel_runs(domain)
     Sx = support(nlead)
     sk, ss, se_ = _pixel_runs(Sx)
     sidx, _ = _flat_index(sk, ss, se_, W)
     info["support_pixels"].append(int(sidx.size))
     cur = np.full(N, -np.inf)
-    if native:
-        _native.grey_x(flatv, W, (dk, ds, de), (sk, ss, se_),
-                       int(np.prod(lead)) if nlead else 1, rx, cur)
-    else:
-        V0 = np.full(N, -np.inf)
-        didx, _ = _flat_index(dk, ds, de, W)
-        V0[didx] = flatv[didx]
-        if sidx.size:
-            cur[sidx] = _vhgw_runs(V0, sk, ss, se_, W, rx) if rx else V0[sidx]
+    V0 = np.full(N, -np.inf)
+    didx, _ = _flat_index(dk, ds, de, W)
+    V0[didx] = flatv[didx]
+    if sidx.size:
+        cur[sidx] = _vhgw_runs(V0, sk, ss, se_, W, rx) if rx else V0[sidx]
     strides = [1] * nlead
     for a in range(nlead - 2, -1, -1):
         strides[a] = strides[a + 1] * lead[a + 1]
@@ -173,20 +190,17 @@ def _grey(values, domain, radii, out_domain, erode, use_native="auto"):
         Sa = support(a)
         sk, ss, se_ = _pixel_runs(Sa)
         nxt = np.full(N, -np.inf)
-        if native:
-            _native.grey_lead(cur, W, np.asarray(lead, np.int64), a, (sk, ss, se_), r, nxt)
-        else:
-            idx, lens = _flat_index(sk, ss, se_, W)
-            if idx.size:
-                ca = np.repeat((sk // strides[a]) % lead[a], lens)
-                acc = np.full(idx.size, -np.inf)
-                step = strides[a] * W
-                for t in range(-r, r + 1):
-                    ok = (ca + t >= 0) & (ca + t < lead[a])
-                    src = np.where(ok, idx + t * step, 0)
-                    acc = np.maximum(acc, np.where(ok, cur[src], -np.inf))
-                nxt[idx] = acc
-        info["support_pixels"].append(int(_flat_index(sk, ss, se_, W)[0].size))
+        idx, lens = _flat_index(sk, ss, se_, W)
+        if idx.size:
+            ca = np.repeat((sk // strides[a]) % lead[a], lens)
+            acc = np.full(idx.size, -np.inf)
+            step = strides[a] * W
+            for t in range(-r, r + 1):
+                ok = (ca + t >= 0) & (ca + t < lead[a])
+                src = np.where(ok, idx + t * step, 0)
+                acc = np.maximum(acc, np.where(ok, cur[src], -np.inf))
+            nxt[idx] = acc
+        info["support_pixels"].append(int(idx.size))
         cur = nxt
     out = np.array(v, np.float64, copy=True).reshape(-1)
     ok_, ol_, oh_ = _pixel_runs(O)

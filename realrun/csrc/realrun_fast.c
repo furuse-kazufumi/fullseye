@@ -1,0 +1,3459 @@
+/* Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+ *
+ * realrun_fast -- native engines for real-endpoint run sets (the realrun package).
+ *
+ * Plain C99 + OpenMP (optional), no other dependency; loaded with ctypes.  The numpy code
+ * in the package stays the reference; this library is used only after it has matched the
+ * reference on a self-check.
+ *
+ * Data model shared with Python
+ * -----------------------------
+ * A run set is three int64 arrays (keys, starts, ends) sorted by (key, start), runs
+ * half-open [start, end), non-overlapping and non-touching within a key.  Endpoints are
+ * exact lattice units (start / quantum).  A key is the row-major flattening of the
+ * leading-axis row coordinates over a key space of shape ishape[nlead].
+ *
+ * Engines for binary morphology (all give the same result):
+ *  - runs : gapped CSR over a work grid (the key space grown by the element's reach),
+ *           row-parallel; shifts are row-index arithmetic; unions/intersections are
+ *           linear merges; a row-set factor is a tree of pairwise unions per row;
+ *  - bits : the same decomposition on a padded bitset (one bit per pixel), for sets whose
+ *           endpoints and element are on pixel boundaries;
+ *  - dist : exact digital disc/ball (|d|^2 <= r^2) through a capped, separable squared
+ *           distance (16-bit lanes) -- cost independent of the number of element rows.
+ *
+ * Every function that returns runs allocates them with malloc and hands them over in an
+ * rr_out_t; the caller releases each array with rr_free.
+ */
+#define _DEFAULT_SOURCE
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <sys/mman.h>
+#if defined(__AVX2__) || defined(__AVX512BW__)
+#include <immintrin.h>
+#endif
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
+typedef int64_t i64;
+typedef uint64_t u64;
+typedef uint16_t u16;
+
+#define RR_VERSION 5
+#define MAXLEAD 8
+#define OP_UNION 0
+#define OP_INTER 1
+#define OP_DIFF 2
+
+typedef struct
+{
+	i64 n;
+	i64 *keys;
+	i64 *s;
+	i64 *e;
+} rr_out_t;
+
+/* ------------------------------------------------------------------ threads --- */
+static int g_threads = 0;
+
+void rr_set_threads(int n)
+{
+	g_threads = n;
+}
+
+int rr_get_threads(void)
+{
+	if (g_threads > 0)
+	{
+		return g_threads;
+	}
+#ifdef _OPENMP
+	return omp_get_max_threads();
+#else
+	return 1;
+#endif
+}
+
+int rr_has_openmp(void)
+{
+#ifdef _OPENMP
+	return 1;
+#else
+	return 0;
+#endif
+}
+
+int rr_version(void)
+{
+	return RR_VERSION;
+}
+
+
+/* Threads for a job of about `work` elementary steps: one thread below ~64k steps. */
+static int nthreads_for(i64 work)
+{
+	int nt = rr_get_threads();
+	i64 lim = work / 65536 + 1;
+	if (lim < nt)
+	{
+		nt = (int)lim;
+	}
+	if (nt < 1)
+	{
+		nt = 1;
+	}
+	return nt;
+}
+
+/* ------------------------------------------------------------ block cache --- */
+/* Every allocation carries a 64-byte header.  Freed blocks of 256 KiB or more are kept
+ * (up to a byte limit) and handed out again: on a virtual machine the first touch of a
+ * fresh page costs about a microsecond, which is more than the work on it for most of the
+ * passes here.  Large fresh blocks ask for transparent huge pages. */
+#define HDR 64
+#define BIG ((size_t)256 << 10)
+#define MAGIC 0x52524D454D424C4BULL
+#define NCACHE 48
+
+typedef struct
+{
+	size_t cap;
+	u64 magic;
+	void *base;
+} hdr_t;
+
+static unsigned g_colour = 0;
+
+static void *g_cache[NCACHE];
+static size_t g_cache_bytes = 0;
+static size_t g_cache_limit = (size_t)512 << 20;
+static int g_cache_lock = 0;
+
+static void cache_lock(void)
+{
+	while (__sync_lock_test_and_set(&g_cache_lock, 1))
+	{
+		while (g_cache_lock)
+		{
+		}
+	}
+}
+
+static void cache_unlock(void)
+{
+	__sync_lock_release(&g_cache_lock);
+}
+
+/* A fresh large block starts at a varying offset ("colour") inside its first page:
+ * arrays that are walked together (keys, starts, ends) would otherwise share their low
+ * 12 address bits and stall on 4K aliasing. */
+static hdr_t *raw_big(size_t n)
+{
+	void *b = NULL;
+	size_t align = 64, total = n + HDR + 4096;
+	size_t colour = (size_t)((__sync_fetch_and_add(&g_colour, 1) * 7u) & 15u) * 256;
+	hdr_t *h;
+	if (total >= ((size_t)4 << 20))
+	{
+		align = (size_t)2 << 20;
+	}
+	if (posix_memalign(&b, align, total))
+	{
+		return NULL;
+	}
+#if defined(MADV_HUGEPAGE)
+	if (align > 64)
+	{
+		madvise(b, total & ~(align - 1), MADV_HUGEPAGE);
+	}
+#endif
+	h = (hdr_t *)((char *)b + colour);
+	h->base = b;
+	return h;
+}
+
+static void *xmalloc(size_t n)
+{
+	hdr_t *h = NULL;
+	size_t total;
+	if (n == 0)
+	{
+		n = 1;
+	}
+	total = n + HDR;
+	if (n >= BIG)
+	{
+		int best = -1;
+		size_t bcap = 0;
+		cache_lock();
+		for (int i = 0; i < NCACHE; i++)
+		{
+			hdr_t *c = (hdr_t *)g_cache[i];
+			if (c && c->cap >= n && c->cap <= 2 * n + BIG && (best < 0 || c->cap < bcap))
+			{
+				best = i;
+				bcap = c->cap;
+			}
+		}
+		if (best >= 0)
+		{
+			h = (hdr_t *)g_cache[best];
+			g_cache[best] = NULL;
+			g_cache_bytes -= h->cap + HDR;
+		}
+		cache_unlock();
+		if (!h)
+		{
+			h = raw_big(n);
+			if (h)
+			{
+				h->cap = n;
+			}
+		}
+	}
+	else
+	{
+		h = (hdr_t *)malloc(total);
+		if (h)
+		{
+			h->cap = n;
+			h->base = h;
+		}
+	}
+	if (!h)
+	{
+		abort();
+	}
+	h->magic = MAGIC;
+	return (char *)h + HDR;
+}
+
+static void xfree(void *p)
+{
+	hdr_t *h;
+	if (!p)
+	{
+		return;
+	}
+	h = (hdr_t *)((char *)p - HDR);
+	if (h->magic != MAGIC)
+	{
+		abort();
+	}
+	h->magic = 0;
+	if (h->cap >= BIG)
+	{
+		int put = 0;
+		cache_lock();
+		if (g_cache_bytes + h->cap + HDR <= g_cache_limit)
+		{
+			for (int i = 0; i < NCACHE; i++)
+			{
+				if (!g_cache[i])
+				{
+					g_cache[i] = h;
+					g_cache_bytes += h->cap + HDR;
+					put = 1;
+					break;
+				}
+			}
+		}
+		cache_unlock();
+		if (put)
+		{
+			return;
+		}
+	}
+	free(h->base);
+}
+
+static void *xcalloc(size_t n, size_t k)
+{
+	void *p = xmalloc(n * k);
+	memset(p, 0, n * k);
+	return p;
+}
+
+static void *xrealloc(void *p, size_t n)
+{
+	void *q;
+	size_t cap;
+	if (!p)
+	{
+		return xmalloc(n);
+	}
+	cap = ((hdr_t *)((char *)p - HDR))->cap;
+	if (cap >= n)
+	{
+		return p;
+	}
+	q = xmalloc(n);
+	memcpy(q, p, cap);
+	xfree(p);
+	return q;
+}
+
+/* free an array handed out by this library */
+void rr_free(void *p)
+{
+	xfree(p);
+}
+
+/* drop every cached block */
+void rr_release_workspace(void)
+{
+	cache_lock();
+	for (int i = 0; i < NCACHE; i++)
+	{
+		if (g_cache[i])
+		{
+			free(((hdr_t *)g_cache[i])->base);
+			g_cache[i] = NULL;
+		}
+	}
+	g_cache_bytes = 0;
+	cache_unlock();
+}
+
+/* bytes kept for reuse at most (0 keeps nothing) */
+void rr_set_cache_limit(i64 bytes)
+{
+	if (bytes < 0)
+	{
+		bytes = 0;
+	}
+	g_cache_limit = (size_t)bytes;
+	if (bytes == 0)
+	{
+		rr_release_workspace();
+	}
+}
+
+/* all frees below go through the cache */
+#define free(p) xfree(p)
+
+static inline i64 imin(i64 a, i64 b)
+{
+	if (a < b)
+	{
+		return a;
+	}
+	return b;
+}
+
+static inline i64 imax(i64 a, i64 b)
+{
+	if (a > b)
+	{
+		return a;
+	}
+	return b;
+}
+
+static inline i64 iabs(i64 a)
+{
+	if (a < 0)
+	{
+		return -a;
+	}
+	return a;
+}
+
+/* floor division for a possibly negative numerator and positive divisor */
+static inline i64 fdiv(i64 a, i64 b)
+{
+	i64 q = a / b;
+	if ((a % b) != 0 && a < 0)
+	{
+		q--;
+	}
+	return q;
+}
+
+/* ---------------------------------------------------------- growable run list --- */
+typedef struct
+{
+	i64 n, cap;
+	i64 *s, *e;
+} vec2_t;
+
+static void v2_init(vec2_t *v, i64 cap)
+{
+	if (cap < 16)
+	{
+		cap = 16;
+	}
+	v->n = 0;
+	v->cap = cap;
+	v->s = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
+	v->e = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
+}
+
+static void v2_reserve(vec2_t *v, i64 need)
+{
+	if (v->n + need > v->cap)
+	{
+		i64 c = v->cap * 2;
+		if (c < v->n + need)
+		{
+			c = v->n + need;
+		}
+		v->s = (i64 *)xrealloc(v->s, sizeof(i64) * (size_t)c);
+		v->e = (i64 *)xrealloc(v->e, sizeof(i64) * (size_t)c);
+		v->cap = c;
+	}
+}
+
+static inline void v2_push(vec2_t *v, i64 a, i64 b)
+{
+	if (v->n == v->cap)
+	{
+		v2_reserve(v, 1);
+	}
+	v->s[v->n] = a;
+	v->e[v->n] = b;
+	v->n++;
+}
+
+static void v2_free(vec2_t *v)
+{
+	free(v->s);
+	free(v->e);
+	v->s = NULL;
+	v->e = NULL;
+	v->n = 0;
+	v->cap = 0;
+}
+
+/* --------------------------------------------------------------------- grid --- */
+typedef struct
+{
+	int nlead;
+	i64 shape[MAXLEAD];
+	i64 stride[MAXLEAD];
+	i64 nrows;
+} grid_t;
+
+static void grid_init(grid_t *g, int nlead, const i64 *shape)
+{
+	i64 acc = 1;
+	g->nlead = nlead;
+	for (int i = nlead - 1; i >= 0; i--)
+	{
+		g->shape[i] = shape[i];
+		g->stride[i] = acc;
+		acc *= shape[i];
+	}
+	g->nrows = acc;
+}
+
+static inline void grid_coords(const grid_t *g, i64 r, i64 *c)
+{
+	for (int i = g->nlead - 1; i >= 0; i--)
+	{
+		c[i] = r % g->shape[i];
+		r /= g->shape[i];
+	}
+}
+
+static inline void grid_next(const grid_t *g, i64 *c)
+{
+	for (int i = g->nlead - 1; i >= 0; i--)
+	{
+		if (++c[i] < g->shape[i])
+		{
+			return;
+		}
+		c[i] = 0;
+	}
+}
+
+static inline i64 grid_delta(const grid_t *g, const i64 *off)
+{
+	i64 k = 0;
+	for (int i = 0; i < g->nlead; i++)
+	{
+		k += off[i] * g->stride[i];
+	}
+	return k;
+}
+
+/* Row index r + sign * delta when coords c + sign * off stay inside the grid, else -1. */
+static inline i64 grid_move(const grid_t *g, const i64 *c, i64 r, const i64 *off, i64 delta,
+	i64 sign)
+{
+	for (int i = 0; i < g->nlead; i++)
+	{
+		i64 v = c[i] + sign * off[i];
+		if (v < 0 || v >= g->shape[i])
+		{
+			return -1;
+		}
+	}
+	return r + sign * delta;
+}
+
+/* Row index of coords c + sign * off, or -1 when outside the grid. */
+static inline i64 grid_shift(const grid_t *g, const i64 *c, const i64 *off, i64 sign)
+{
+	i64 k = 0;
+	for (int i = 0; i < g->nlead; i++)
+	{
+		i64 v = c[i] + sign * off[i];
+		if (v < 0 || v >= g->shape[i])
+		{
+			return -1;
+		}
+		k += v * g->stride[i];
+	}
+	return k;
+}
+
+/* ------------------------------------------------------------ gapped CSR store --- */
+typedef struct
+{
+	i64 nrows;
+	i64 *off;     /* nrows; meaningful where cnt > 0 */
+	i64 *cnt;     /* nrows */
+	i64 *s, *e;   /* run storage */
+	i64 nocc;     /* rows with runs, ascending: every pass visits only these and the */
+	i64 *occ;     /* rows they reach, not the whole (mostly empty) work grid */
+	int own;      /* s/e owned (freed with the store) */
+} rs_t;
+
+static void rs_free(rs_t *a)
+{
+	free(a->off);
+	free(a->cnt);
+	free(a->occ);
+	if (a->own)
+	{
+		free(a->s);
+		free(a->e);
+	}
+	memset(a, 0, sizeof(*a));
+}
+
+static i64 rs_total(const rs_t *a)
+{
+	i64 t = 0;
+	for (i64 i = 0; i < a->nocc; i++)
+	{
+		t += a->cnt[a->occ[i]];
+	}
+	return t;
+}
+
+/* rows marked in a byte mask (nrows) -> ascending list; frees the mask */
+static i64 *mask_rows(uint8_t *mask, i64 nrows, i64 *n_out)
+{
+	i64 n = 0, k = 0, w;
+	i64 *list;
+	for (w = 0; w + 8 <= nrows; w += 8)
+	{
+		u64 x;
+		memcpy(&x, mask + w, 8);
+		n += __builtin_popcountll(x);
+	}
+	for (; w < nrows; w++)
+	{
+		n += mask[w];
+	}
+	list = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	for (w = 0; w + 8 <= nrows; w += 8)
+	{
+		u64 x;
+		memcpy(&x, mask + w, 8);
+		while (x)
+		{
+			list[k++] = w + (__builtin_ctzll(x) >> 3);
+			x &= x - 1;      /* mask bytes are 0 or 1: one bit per marked row */
+		}
+	}
+	for (; w < nrows; w++)
+	{
+		if (mask[w])
+		{
+			list[k++] = w;
+		}
+	}
+	free(mask);
+	*n_out = k;
+	return list;
+}
+
+/* mark the rows that occupied rows of A reach under coords + sign * off */
+static void mark_shifted(uint8_t *mask, const grid_t *g, const rs_t *A, const i64 *off,
+	i64 sign)
+{
+	i64 delta = grid_delta(g, off);
+	for (i64 i = 0; i < A->nocc; i++)
+	{
+		i64 r = A->occ[i], c[MAXLEAD], t;
+		grid_coords(g, r, c);
+		t = grid_move(g, c, r, off, delta, sign);
+		if (t >= 0)
+		{
+			mask[t] = 1;
+		}
+	}
+}
+
+/* Build a store over grid g from runs keyed in the space `ishape` (same nlead); input row
+ * c lands on work row c + pad.  Run storage is borrowed (not copied). */
+static void rs_from_input(rs_t *a, const grid_t *g, i64 n, const i64 *keys, const i64 *s,
+	const i64 *e, const i64 *ishape, const i64 *pad)
+{
+	grid_t ig;
+	i64 i = 0;
+	grid_init(&ig, g->nlead, ishape);
+	a->nrows = g->nrows;
+	a->off = (i64 *)xmalloc(sizeof(i64) * (size_t)(g->nrows + 1));
+	a->cnt = (i64 *)xcalloc((size_t)g->nrows, sizeof(i64));
+	a->occ = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	a->nocc = 0;
+	a->s = (i64 *)s;
+	a->e = (i64 *)e;
+	a->own = 0;
+	while (i < n)
+	{
+		i64 k = keys[i];
+		i64 j = i + 1;
+		i64 c[MAXLEAD];
+		i64 w = 0;
+		while (j < n && keys[j] == k)
+		{
+			j++;
+		}
+		grid_coords(&ig, k, c);
+		for (int d = 0; d < g->nlead; d++)
+		{
+			w += (c[d] + pad[d]) * g->stride[d];
+		}
+		a->off[w] = i;
+		a->cnt[w] = j - i;
+		a->occ[a->nocc++] = w;   /* input keys ascend, and so do their work rows */
+		i = j;
+	}
+}
+
+/* Chunked row output: rows [b[c], b[c+1]) of chunk c write into v[c]; cnt[r] per row. */
+typedef struct
+{
+	i64 nch;
+	i64 *b;
+	vec2_t *v;
+} chunks_t;
+
+static void chunks_init(chunks_t *ch, i64 nrows, i64 nch)
+{
+	if (nch < 1)
+	{
+		nch = 1;
+	}
+	if (nch > nrows && nrows > 0)
+	{
+		nch = nrows;
+	}
+	ch->nch = nch;
+	ch->b = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	for (i64 c = 0; c <= nch; c++)
+	{
+		ch->b[c] = (nrows * c) / nch;
+	}
+	ch->v = (vec2_t *)xcalloc((size_t)nch, sizeof(vec2_t));
+}
+
+/* Turn chunk outputs into an owned store (copies into one contiguous array).  Chunk c
+ * covers the candidate rows cand[b[c] .. b[c+1]); cand is taken over (freed or kept as
+ * the occupied-row list). */
+static void rs_from_chunks(rs_t *o, i64 nrows, chunks_t *ch, i64 *cnt, i64 *cand,
+	i64 ncand, int nt)
+{
+	i64 *base = (i64 *)xmalloc(sizeof(i64) * (size_t)(ch->nch + 1));
+	i64 tot = 0, k = 0;
+	for (i64 c = 0; c < ch->nch; c++)
+	{
+		base[c] = tot;
+		tot += ch->v[c].n;
+	}
+	base[ch->nch] = tot;
+	o->nrows = nrows;
+	o->cnt = cnt;
+	o->off = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
+	o->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	o->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	o->own = 1;
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
+	for (i64 c = 0; c < ch->nch; c++)
+	{
+		i64 p = base[c];
+		if (ch->v[c].n)
+		{
+			memcpy(o->s + p, ch->v[c].s, sizeof(i64) * (size_t)ch->v[c].n);
+			memcpy(o->e + p, ch->v[c].e, sizeof(i64) * (size_t)ch->v[c].n);
+		}
+		for (i64 i = ch->b[c]; i < ch->b[c + 1]; i++)
+		{
+			o->off[cand[i]] = p;
+			p += cnt[cand[i]];
+		}
+		v2_free(&ch->v[c]);
+	}
+	for (i64 i = 0; i < ncand; i++)
+	{
+		if (cnt[cand[i]])
+		{
+			cand[k++] = cand[i];
+		}
+	}
+	o->occ = cand;
+	o->nocc = k;
+	free(base);
+	free(ch->b);
+	free(ch->v);
+}
+
+static i64 chunk_count(i64 nrows, int nt)
+{
+	i64 c = (i64)nt * 16;
+	if (nt <= 1)
+	{
+		c = 1;
+	}
+	if (c > nrows)
+	{
+		c = nrows;
+	}
+	if (c < 1)
+	{
+		c = 1;
+	}
+	return c;
+}
+
+/* ------------------------------------------------------------ list kernels --- */
+/* union of two sorted, internally disjoint lists shifted by da / db */
+static void merge_union(const i64 *as, const i64 *ae, i64 na, i64 da, const i64 *bs,
+	const i64 *be, i64 nb, i64 db, vec2_t *o)
+{
+	i64 i = 0, j = 0, cs = 0, ce = 0;
+	int have = 0;
+	v2_reserve(o, na + nb);
+	while (i < na || j < nb)
+	{
+		i64 s, e;
+		if (j >= nb || (i < na && as[i] + da <= bs[j] + db))
+		{
+			s = as[i] + da;
+			e = ae[i] + da;
+			i++;
+		}
+		else
+		{
+			s = bs[j] + db;
+			e = be[j] + db;
+			j++;
+		}
+		if (!have)
+		{
+			cs = s;
+			ce = e;
+			have = 1;
+		}
+		else if (s <= ce)
+		{
+			if (e > ce)
+			{
+				ce = e;
+			}
+		}
+		else
+		{
+			o->s[o->n] = cs;
+			o->e[o->n] = ce;
+			o->n++;
+			cs = s;
+			ce = e;
+		}
+	}
+	if (have)
+	{
+		o->s[o->n] = cs;
+		o->e[o->n] = ce;
+		o->n++;
+	}
+}
+
+static void merge_inter(const i64 *as, const i64 *ae, i64 na, i64 da, const i64 *bs,
+	const i64 *be, i64 nb, i64 db, vec2_t *o)
+{
+	i64 i = 0, j = 0;
+	v2_reserve(o, na + nb);
+	while (i < na && j < nb)
+	{
+		i64 a0 = as[i] + da, a1 = ae[i] + da, b0 = bs[j] + db, b1 = be[j] + db;
+		i64 lo = imax(a0, b0), hi = imin(a1, b1);
+		if (hi > lo)
+		{
+			o->s[o->n] = lo;
+			o->e[o->n] = hi;
+			o->n++;
+		}
+		if (a1 < b1)
+		{
+			i++;
+		}
+		else
+		{
+			j++;
+		}
+	}
+}
+
+/* a minus b */
+static void merge_diff(const i64 *as, const i64 *ae, i64 na, const i64 *bs, const i64 *be,
+	i64 nb, vec2_t *o)
+{
+	i64 j = 0;
+	v2_reserve(o, na + nb);
+	for (i64 i = 0; i < na; i++)
+	{
+		i64 s = as[i], e = ae[i];
+		while (j < nb && be[j] <= s)
+		{
+			j++;
+		}
+		i64 k = j;
+		while (k < nb && bs[k] < e)
+		{
+			if (bs[k] > s)
+			{
+				o->s[o->n] = s;
+				o->e[o->n] = bs[k];
+				o->n++;
+			}
+			if (be[k] > s)
+			{
+				s = be[k];
+			}
+			if (s >= e)
+			{
+				break;
+			}
+			k++;
+		}
+		if (e > s)
+		{
+			o->s[o->n] = s;
+			o->e[o->n] = e;
+			o->n++;
+		}
+	}
+}
+
+static void merge_op(int op, const i64 *as, const i64 *ae, i64 na, i64 da, const i64 *bs,
+	const i64 *be, i64 nb, i64 db, vec2_t *o)
+{
+	if (op == OP_UNION)
+	{
+		merge_union(as, ae, na, da, bs, be, nb, db, o);
+	}
+	else if (op == OP_INTER)
+	{
+		merge_inter(as, ae, na, da, bs, be, nb, db, o);
+	}
+	else
+	{
+		merge_diff(as, ae, na, bs, be, nb, o);
+	}
+}
+
+/* ----------------------------------------------------------- store operations --- */
+/* out row r = op(A row r - oA shifted by dxA, B row r - oB shifted by dxB) */
+static void rs_pair(rs_t *o, const grid_t *g, const rs_t *A, const i64 *oA, i64 dxA,
+	const rs_t *B, const i64 *oB, i64 dxB, int op)
+{
+	i64 nrows = g->nrows;
+	i64 *cnt = (i64 *)xcalloc((size_t)nrows, sizeof(i64));
+	i64 dA = grid_delta(g, oA), dB = grid_delta(g, oB);
+	uint8_t *mask = (uint8_t *)xcalloc((size_t)nrows + 8, 1);
+	i64 ncand, *cand;
+	int nt;
+	chunks_t ch;
+	/* candidate rows: where a shifted occupied row of A (and of B for union / difference)
+	 * lands; intersection needs both, so A's suffice */
+	mark_shifted(mask, g, A, oA, 1);
+	if (op != OP_INTER)
+	{
+		mark_shifted(mask, g, B, oB, 1);
+	}
+	cand = mask_rows(mask, nrows, &ncand);
+	nt = nthreads_for(ncand * 4 + rs_total(A) + rs_total(B));
+	chunks_init(&ch, ncand, chunk_count(ncand, nt));
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
+	for (i64 c = 0; c < ch.nch; c++)
+	{
+		vec2_t *v = &ch.v[c];
+		i64 cc[MAXLEAD];
+		i64 prev = -2;
+		v2_init(v, 64);
+		for (i64 ci = ch.b[c]; ci < ch.b[c + 1]; ci++)
+		{
+			i64 r = cand[ci];
+			i64 ra, rb, na = 0, nb = 0, before = v->n;
+			if (r == prev + 1)
+			{
+				grid_next(g, cc);
+			}
+			else
+			{
+				grid_coords(g, r, cc);
+			}
+			prev = r;
+			ra = grid_move(g, cc, r, oA, dA, -1);
+			rb = grid_move(g, cc, r, oB, dB, -1);
+			if (ra >= 0)
+			{
+				na = A->cnt[ra];
+			}
+			if (rb >= 0)
+			{
+				nb = B->cnt[rb];
+			}
+			if (op == OP_INTER && (na == 0 || nb == 0))
+			{
+				continue;
+			}
+			if (op != OP_INTER && na == 0 && nb == 0)
+			{
+				continue;
+			}
+			{
+				const i64 *as = NULL, *ae = NULL, *bs = NULL, *be = NULL;
+				if (na)
+				{
+					as = A->s + A->off[ra];
+					ae = A->e + A->off[ra];
+				}
+				if (nb)
+				{
+					bs = B->s + B->off[rb];
+					be = B->e + B->off[rb];
+				}
+				merge_op(op, as, ae, na, dxA, bs, be, nb, dxB, v);
+			}
+			cnt[r] = v->n - before;
+		}
+	}
+	rs_from_chunks(o, nrows, &ch, cnt, cand, ncand, nt);
+}
+
+/* widen (dilate) or shrink (erode) every run along x by [lo, hi] */
+static void rs_x(rs_t *o, const grid_t *g, const rs_t *A, i64 lo, i64 hi, int erode)
+{
+	i64 nrows = g->nrows;
+	i64 *cnt = (i64 *)xcalloc((size_t)nrows, sizeof(i64));
+	i64 ncand = A->nocc;
+	i64 *cand = (i64 *)xmalloc(sizeof(i64) * (size_t)(ncand + 1));
+	int nt = nthreads_for(ncand * 4 + rs_total(A));
+	chunks_t ch;
+	memcpy(cand, A->occ, sizeof(i64) * (size_t)ncand);
+	chunks_init(&ch, ncand, chunk_count(ncand, nt));
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
+	for (i64 c = 0; c < ch.nch; c++)
+	{
+		vec2_t *v = &ch.v[c];
+		v2_init(v, 64);
+		for (i64 ci = ch.b[c]; ci < ch.b[c + 1]; ci++)
+		{
+			i64 r = cand[ci];
+			i64 n = A->cnt[r], before = v->n;
+			const i64 *as = A->s + A->off[r], *ae = A->e + A->off[r];
+			v2_reserve(v, n);
+			if (erode)
+			{
+				for (i64 i = 0; i < n; i++)
+				{
+					i64 s = as[i] - lo, e = ae[i] - hi;
+					if (e > s)
+					{
+						v->s[v->n] = s;
+						v->e[v->n] = e;
+						v->n++;
+					}
+				}
+			}
+			else
+			{
+				i64 cs = as[0] + lo, ce = ae[0] + hi;
+				for (i64 i = 1; i < n; i++)
+				{
+					i64 s = as[i] + lo, e = ae[i] + hi;
+					if (s <= ce)
+					{
+						if (e > ce)
+						{
+							ce = e;
+						}
+					}
+					else
+					{
+						v->s[v->n] = cs;
+						v->e[v->n] = ce;
+						v->n++;
+						cs = s;
+						ce = e;
+					}
+				}
+				v->s[v->n] = cs;
+				v->e[v->n] = ce;
+				v->n++;
+			}
+			cnt[r] = v->n - before;
+		}
+	}
+	rs_from_chunks(o, nrows, &ch, cnt, cand, ncand, nt);
+}
+
+/* thread scratch for the row-set factor */
+typedef struct
+{
+	vec2_t a, b;
+	i64 *bnd, *bnd2;
+	i64 nb_cap;
+} scratch_t;
+
+/* Union of all lists in sc->a (boundaries bnd[0..k]) by a tree of pairwise unions;
+ * result appended to out. */
+static void tree_union(scratch_t *sc, i64 k, vec2_t *out)
+{
+	vec2_t *src = &sc->a, *dst = &sc->b;
+	i64 *bs = sc->bnd, *bd = sc->bnd2;
+	while (k > 1)
+	{
+		i64 nk = 0;
+		dst->n = 0;
+		v2_reserve(dst, src->n);
+		for (i64 i = 0; i < k; i += 2)
+		{
+			bd[nk] = dst->n;
+			if (i + 1 < k)
+			{
+				merge_union(src->s + bs[i], src->e + bs[i], bs[i + 1] - bs[i], 0,
+					src->s + bs[i + 1], src->e + bs[i + 1], bs[i + 2] - bs[i + 1], 0, dst);
+			}
+			else
+			{
+				i64 m = bs[i + 1] - bs[i];
+				memcpy(dst->s + dst->n, src->s + bs[i], sizeof(i64) * (size_t)m);
+				memcpy(dst->e + dst->n, src->e + bs[i], sizeof(i64) * (size_t)m);
+				dst->n += m;
+			}
+			nk++;
+		}
+		bd[nk] = dst->n;
+		{
+			vec2_t *t = src;
+			i64 *tb = bs;
+			src = dst;
+			dst = t;
+			bs = bd;
+			bd = tb;
+		}
+		k = nk;
+	}
+	v2_reserve(out, src->n);
+	memcpy(out->s + out->n, src->s, sizeof(i64) * (size_t)src->n);
+	memcpy(out->e + out->n, src->e, sizeof(i64) * (size_t)src->n);
+	out->n += src->n;
+}
+
+/* row-set factor: rows (off[m][nlead], lo[m], hi[m]) */
+static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *off,
+	const i64 *lo, const i64 *hi, int erode)
+{
+	i64 nrows = g->nrows;
+	i64 *cnt = (i64 *)xcalloc((size_t)nrows, sizeof(i64));
+	int nt;
+	chunks_t ch;
+	int nl = g->nlead;
+	i64 *dl = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	uint8_t *mask = (uint8_t *)xcalloc((size_t)nrows + 8, 1);
+	i64 ncand, *cand;
+	for (i64 j = 0; j < m; j++)
+	{
+		dl[j] = grid_delta(g, off + j * nl);
+	}
+	/* candidates: dilation -- every row an occupied row reaches; erosion -- rows whose
+	 * first element row is occupied (all rows must be) */
+	if (erode)
+	{
+		if (m > 0)
+		{
+			mark_shifted(mask, g, A, off, -1);
+		}
+	}
+	else
+	{
+		for (i64 j = 0; j < m; j++)
+		{
+			mark_shifted(mask, g, A, off + j * nl, 1);
+		}
+	}
+	cand = mask_rows(mask, nrows, &ncand);
+	nt = nthreads_for((ncand * 4 + rs_total(A)) * (m / 4 + 1));
+	chunks_init(&ch, ncand, chunk_count(ncand, nt));
+#pragma omp parallel num_threads(nt)
+	{
+		scratch_t sc;
+		i64 *srow = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+		v2_init(&sc.a, 256);
+		v2_init(&sc.b, 256);
+		sc.bnd = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 2));
+		sc.bnd2 = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 2));
+#pragma omp for schedule(dynamic, 1)
+		for (i64 c = 0; c < ch.nch; c++)
+		{
+			vec2_t *v = &ch.v[c];
+			i64 cc[MAXLEAD];
+			i64 prev = -2;
+			v2_init(v, 64);
+			for (i64 ci = ch.b[c]; ci < ch.b[c + 1]; ci++)
+			{
+				i64 r = cand[ci];
+				i64 before = v->n;
+				if (r == prev + 1)
+				{
+					grid_next(g, cc);
+				}
+				else
+				{
+					grid_coords(g, r, cc);
+				}
+				prev = r;
+				if (erode)
+				{
+					int ok = 1;
+					for (i64 j = 0; j < m; j++)
+					{
+						i64 rr = grid_move(g, cc, r, off + j * nl, dl[j], 1);
+						if (rr < 0 || A->cnt[rr] == 0)
+						{
+							ok = 0;
+							break;
+						}
+						srow[j] = rr;
+					}
+					if (!ok)
+					{
+						continue;
+					}
+					/* start with the shrunk first row, intersect the others */
+					{
+						vec2_t *cur = &sc.a, *nxt = &sc.b;
+						i64 rr = srow[0];
+						const i64 *as = A->s + A->off[rr], *ae = A->e + A->off[rr];
+						cur->n = 0;
+						v2_reserve(cur, A->cnt[rr]);
+						for (i64 i = 0; i < A->cnt[rr]; i++)
+						{
+							i64 s = as[i] - lo[0], e = ae[i] - hi[0];
+							if (e > s)
+							{
+								cur->s[cur->n] = s;
+								cur->e[cur->n] = e;
+								cur->n++;
+							}
+						}
+						for (i64 j = 1; j < m && cur->n; j++)
+						{
+							i64 q = srow[j];
+							const i64 *bs = A->s + A->off[q], *be = A->e + A->off[q];
+							i64 nb = A->cnt[q], ii = 0, jj = 0;
+							i64 dl = lo[j], dh = hi[j];
+							nxt->n = 0;
+							v2_reserve(nxt, cur->n + nb);
+							while (ii < cur->n && jj < nb)
+							{
+								i64 b0 = bs[jj] - dl, b1 = be[jj] - dh;
+								i64 a0, a1, l2, h2;
+								if (b1 <= b0)
+								{
+									jj++;
+									continue;
+								}
+								a0 = cur->s[ii];
+								a1 = cur->e[ii];
+								l2 = imax(a0, b0);
+								h2 = imin(a1, b1);
+								if (h2 > l2)
+								{
+									nxt->s[nxt->n] = l2;
+									nxt->e[nxt->n] = h2;
+									nxt->n++;
+								}
+								if (a1 < b1)
+								{
+									ii++;
+								}
+								else
+								{
+									jj++;
+								}
+							}
+							{
+								vec2_t *t = cur;
+								cur = nxt;
+								nxt = t;
+							}
+						}
+						if (cur->n)
+						{
+							v2_reserve(v, cur->n);
+							memcpy(v->s + v->n, cur->s, sizeof(i64) * (size_t)cur->n);
+							memcpy(v->e + v->n, cur->e, sizeof(i64) * (size_t)cur->n);
+							v->n += cur->n;
+						}
+					}
+				}
+				else
+				{
+					i64 k = 0;
+					sc.a.n = 0;
+					for (i64 j = 0; j < m; j++)
+					{
+						i64 rr = grid_move(g, cc, r, off + j * nl, dl[j], -1);
+						i64 n, a, b, cs, ce;
+						const i64 *as, *ae;
+						if (rr < 0 || A->cnt[rr] == 0)
+						{
+							continue;
+						}
+						n = A->cnt[rr];
+						as = A->s + A->off[rr];
+						ae = A->e + A->off[rr];
+						a = lo[j];
+						b = hi[j];
+						sc.bnd[k] = sc.a.n;
+						v2_reserve(&sc.a, n);
+						cs = as[0] + a;
+						ce = ae[0] + b;
+						for (i64 i = 1; i < n; i++)
+						{
+							i64 s = as[i] + a, e = ae[i] + b;
+							if (s <= ce)
+							{
+								if (e > ce)
+								{
+									ce = e;
+								}
+							}
+							else
+							{
+								sc.a.s[sc.a.n] = cs;
+								sc.a.e[sc.a.n] = ce;
+								sc.a.n++;
+								cs = s;
+								ce = e;
+							}
+						}
+						sc.a.s[sc.a.n] = cs;
+						sc.a.e[sc.a.n] = ce;
+						sc.a.n++;
+						k++;
+					}
+					if (k == 0)
+					{
+						continue;
+					}
+					sc.bnd[k] = sc.a.n;
+					tree_union(&sc, k, v);
+				}
+				cnt[r] = v->n - before;
+			}
+		}
+		v2_free(&sc.a);
+		v2_free(&sc.b);
+		free(sc.bnd);
+		free(sc.bnd2);
+		free(srow);
+	}
+	free(dl);
+	rs_from_chunks(o, nrows, &ch, cnt, cand, ncand, nt);
+}
+
+/* ------------------------------------------------------------- program parse --- */
+typedef struct
+{
+	int type;            /* 0 x, 1 line, 2 rows */
+	i64 lo, hi;          /* x */
+	i64 v[MAXLEAD], vx, nlo, nhi;   /* line */
+	i64 m;               /* rows */
+	const i64 *rows;     /* m * (nlead + 2): off..., lo, hi */
+} factor_t;
+
+typedef struct
+{
+	int nf;
+	factor_t *f;
+} term_t;
+
+typedef struct
+{
+	int nt;
+	term_t *t;
+} prog_t;
+
+static int prog_parse(prog_t *p, const i64 *a, i64 na, int nlead)
+{
+	i64 k = 0;
+	if (na < 1)
+	{
+		return -1;
+	}
+	p->nt = (int)a[k++];
+	p->t = (term_t *)xcalloc((size_t)p->nt, sizeof(term_t));
+	for (int t = 0; t < p->nt; t++)
+	{
+		term_t *tm = &p->t[t];
+		if (k >= na)
+		{
+			return -1;
+		}
+		tm->nf = (int)a[k++];
+		tm->f = (factor_t *)xcalloc((size_t)(tm->nf + 1), sizeof(factor_t));
+		for (int f = 0; f < tm->nf; f++)
+		{
+			factor_t *fc = &tm->f[f];
+			if (k >= na)
+			{
+				return -1;
+			}
+			fc->type = (int)a[k++];
+			if (fc->type == 0)
+			{
+				fc->lo = a[k++];
+				fc->hi = a[k++];
+			}
+			else if (fc->type == 1)
+			{
+				for (int d = 0; d < nlead; d++)
+				{
+					fc->v[d] = a[k++];
+				}
+				fc->vx = a[k++];
+				fc->nlo = a[k++];
+				fc->nhi = a[k++];
+			}
+			else if (fc->type == 2)
+			{
+				fc->m = a[k++];
+				fc->rows = a + k;
+				k += fc->m * (nlead + 2);
+			}
+			else
+			{
+				return -1;
+			}
+			if (k > na)
+			{
+				return -1;
+			}
+		}
+	}
+	return 0;
+}
+
+static void prog_free(prog_t *p)
+{
+	for (int t = 0; t < p->nt; t++)
+	{
+		free(p->t[t].f);
+	}
+	free(p->t);
+}
+
+/* x reach (units) of every factor of a term, and lead reach per axis */
+static void term_reach(const term_t *tm, int nlead, i64 *lead, i64 *xr)
+{
+	*xr = 0;
+	for (int d = 0; d < nlead; d++)
+	{
+		lead[d] = 0;
+	}
+	for (int f = 0; f < tm->nf; f++)
+	{
+		const factor_t *fc = &tm->f[f];
+		if (fc->type == 0)
+		{
+			*xr += imax(iabs(fc->lo), iabs(fc->hi));
+		}
+		else if (fc->type == 1)
+		{
+			i64 mm = imax(iabs(fc->nlo), iabs(fc->nhi));
+			for (int d = 0; d < nlead; d++)
+			{
+				lead[d] += iabs(fc->v[d]) * mm;
+			}
+			*xr += iabs(fc->vx) * mm;
+		}
+		else
+		{
+			i64 ml[MAXLEAD] = {0}, mx = 0;
+			for (i64 j = 0; j < fc->m; j++)
+			{
+				const i64 *rw = fc->rows + j * (nlead + 2);
+				for (int d = 0; d < nlead; d++)
+				{
+					ml[d] = imax(ml[d], iabs(rw[d]));
+				}
+				mx = imax(mx, imax(iabs(rw[nlead]), iabs(rw[nlead + 1])));
+			}
+			for (int d = 0; d < nlead; d++)
+			{
+				lead[d] += ml[d];
+			}
+			*xr += mx;
+		}
+	}
+}
+
+/* ------------------------------------------------------------------ runs engine --- */
+/* Apply one term to store A (work grid g); result in *o (owned). */
+static void run_term(rs_t *o, const grid_t *g, const rs_t *A, const term_t *tm, int erode)
+{
+	rs_t cur, nxt;
+	int have = 0;
+	i64 xlo = 0, xhi = 0;
+	int anyx = 0;
+	int nl = g->nlead;
+	i64 sg = 1;
+	if (erode)
+	{
+		sg = -1;
+	}
+	for (int f = 0; f < tm->nf; f++)
+	{
+		if (tm->f[f].type == 0)
+		{
+			xlo += tm->f[f].lo;
+			xhi += tm->f[f].hi;
+			anyx = 1;
+		}
+	}
+	if (anyx)
+	{
+		rs_x(&cur, g, A, xlo, xhi, erode);
+		have = 1;
+	}
+	for (int f = 0; f < tm->nf; f++)
+	{
+		const factor_t *fc = &tm->f[f];
+		const rs_t *src = A;
+		if (fc->type == 0)
+		{
+			continue;
+		}
+		if (have)
+		{
+			src = &cur;
+		}
+		if (fc->type == 1)
+		{
+			i64 count = fc->nhi - fc->nlo + 1;
+			i64 o1[MAXLEAD], o2[MAXLEAD];
+			int op = OP_UNION;
+			i64 L;
+			if (erode)
+			{
+				op = OP_INTER;
+			}
+			for (int d = 0; d < nl; d++)
+			{
+				o1[d] = sg * fc->nlo * fc->v[d];
+				o2[d] = sg * (fc->nlo + 1) * fc->v[d];
+			}
+			if (count == 1)
+			{
+				rs_pair(&nxt, g, src, o1, sg * fc->nlo * fc->vx, src, o1,
+					sg * fc->nlo * fc->vx, OP_UNION);
+				L = 1;
+			}
+			else
+			{
+				rs_pair(&nxt, g, src, o1, sg * fc->nlo * fc->vx, src, o2,
+					sg * (fc->nlo + 1) * fc->vx, op);
+				L = 2;
+			}
+			if (have)
+			{
+				rs_free(&cur);
+			}
+			cur = nxt;
+			have = 1;
+			while (L < count)
+			{
+				i64 step = imin(L, count - L);
+				i64 z[MAXLEAD] = {0};
+				for (int d = 0; d < nl; d++)
+				{
+					o2[d] = sg * step * fc->v[d];
+				}
+				rs_pair(&nxt, g, &cur, z, 0, &cur, o2, sg * step * fc->vx, op);
+				rs_free(&cur);
+				cur = nxt;
+				L += step;
+			}
+		}
+		else
+		{
+			i64 m = fc->m;
+			i64 *off = (i64 *)xmalloc(sizeof(i64) * (size_t)(m * nl + 1));
+			i64 *lo = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+			i64 *hi = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+			for (i64 j = 0; j < m; j++)
+			{
+				const i64 *rw = fc->rows + j * (nl + 2);
+				for (int d = 0; d < nl; d++)
+				{
+					off[j * nl + d] = rw[d];
+				}
+				lo[j] = rw[nl];
+				hi[j] = rw[nl + 1];
+			}
+			rs_rows(&nxt, g, src, m, off, lo, hi, erode);
+			free(off);
+			free(lo);
+			free(hi);
+			if (have)
+			{
+				rs_free(&cur);
+			}
+			cur = nxt;
+			have = 1;
+		}
+	}
+	if (!have)
+	{
+		/* empty term: the identity -> copy A */
+		i64 z[MAXLEAD] = {0};
+		rs_pair(&cur, g, A, z, 0, A, z, 0, OP_UNION);
+	}
+	*o = cur;
+}
+
+/* --------------------------------------------------------------------- emit --- */
+/* Write store rows into output arrays.  clip: output rows are the input space (rows of g
+ * shifted by -pad) with x clipped to [x0, x1); otherwise every grid row, keys = grid rows. */
+static void emit_rs(rr_out_t *out, const grid_t *g, const rs_t *A, int clip,
+	const i64 *ishape, const i64 *pad, i64 x0, i64 x1)
+{
+	grid_t ig;
+	i64 nocc = A->nocc;
+	i64 *key = (i64 *)xmalloc(sizeof(i64) * (size_t)(nocc + 1));
+	i64 *cnt = (i64 *)xmalloc(sizeof(i64) * (size_t)(nocc + 1));
+	i64 *offs = (i64 *)xmalloc(sizeof(i64) * (size_t)(nocc + 1));
+	i64 tot = 0;
+	int nt = nthreads_for(nocc * 4 + rs_total(A));
+	if (clip)
+	{
+		grid_init(&ig, g->nlead, ishape);
+	}
+	/* occupied work rows ascend, and so do their output keys */
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 i = 0; i < nocc; i++)
+	{
+		i64 w = A->occ[i], n = A->cnt[w], k = 0;
+		const i64 *as = A->s + A->off[w], *ae = A->e + A->off[w];
+		key[i] = w;
+		if (!clip)
+		{
+			cnt[i] = n;
+			continue;
+		}
+		{
+			i64 c[MAXLEAD], r = 0;
+			grid_coords(g, w, c);
+			for (int d = 0; d < g->nlead; d++)
+			{
+				i64 v = c[d] - pad[d];
+				if (v < 0 || v >= ishape[d])
+				{
+					r = -1;
+					break;
+				}
+				r += v * ig.stride[d];
+			}
+			key[i] = r;
+			if (r < 0)
+			{
+				cnt[i] = 0;
+				continue;
+			}
+		}
+		for (i64 j = 0; j < n; j++)
+		{
+			if (imin(ae[j], x1) > imax(as[j], x0))
+			{
+				k++;
+			}
+		}
+		cnt[i] = k;
+	}
+	for (i64 i = 0; i < nocc; i++)
+	{
+		offs[i] = tot;
+		tot += cnt[i];
+	}
+	out->n = tot;
+	out->keys = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 i = 0; i < nocc; i++)
+	{
+		i64 w = A->occ[i], n, p = offs[i];
+		const i64 *as, *ae;
+		if (!cnt[i])
+		{
+			continue;
+		}
+		n = A->cnt[w];
+		as = A->s + A->off[w];
+		ae = A->e + A->off[w];
+		for (i64 j = 0; j < n; j++)
+		{
+			i64 s = as[j], e = ae[j];
+			if (clip)
+			{
+				s = imax(s, x0);
+				e = imin(e, x1);
+				if (e <= s)
+				{
+					continue;
+				}
+			}
+			out->keys[p] = key[i];
+			out->s[p] = s;
+			out->e[p] = e;
+			p++;
+		}
+	}
+	free(key);
+	free(cnt);
+	free(offs);
+}
+
+/* ---------------------------------------------------------------- bit engine --- */
+typedef struct
+{
+	i64 nrows, nw;
+	u64 *w;
+} bits_t;
+
+static void bits_alloc(bits_t *b, i64 nrows, i64 nw, int zero)
+{
+	b->nrows = nrows;
+	b->nw = nw;
+	if (zero)
+	{
+		b->w = (u64 *)xcalloc((size_t)(nrows * nw + 1), sizeof(u64));
+	}
+	else
+	{
+		b->w = (u64 *)xmalloc(sizeof(u64) * (size_t)(nrows * nw + 1));
+	}
+}
+
+static inline void bits_set_range(u64 *row, i64 a, i64 b)
+{
+	i64 wa, wb;
+	if (b <= a)
+	{
+		return;
+	}
+	wa = a >> 6;
+	wb = (b - 1) >> 6;
+	if (wa == wb)
+	{
+		u64 m = (~(u64)0) << (a & 63);
+		u64 m2 = (~(u64)0) >> (63 - ((b - 1) & 63));
+		row[wa] |= m & m2;
+		return;
+	}
+	row[wa] |= (~(u64)0) << (a & 63);
+	for (i64 w = wa + 1; w < wb; w++)
+	{
+		row[w] = ~(u64)0;
+	}
+	row[wb] |= (~(u64)0) >> (63 - ((b - 1) & 63));
+}
+
+/* word w of (row shifted towards higher bit indices by `sh` bits); outside = 0 */
+static inline u64 shifted_word(const u64 *row, i64 nw, i64 w, i64 sh)
+{
+	i64 q = fdiv(sh, 64);
+	int b = (int)(sh - q * 64);
+	i64 i = w - q;
+	u64 lo = 0, hi = 0;
+	if (i >= 0 && i < nw)
+	{
+		hi = row[i];
+	}
+	if (b == 0)
+	{
+		return hi;
+	}
+	if (i - 1 >= 0 && i - 1 < nw)
+	{
+		lo = row[i - 1];
+	}
+	return (hi << b) | (lo >> (64 - b));
+}
+
+/* t = row shifted by sh bits (outside = 0) */
+static void row_shift(u64 *restrict t, const u64 *restrict s, i64 nw, i64 sh)
+{
+	i64 q = fdiv(sh, 64);
+	int b = (int)(sh - q * 64);
+	if (b == 0)
+	{
+		for (i64 w = 0; w < nw; w++)
+		{
+			i64 i = w - q;
+			u64 x = 0;
+			if (i >= 0 && i < nw)
+			{
+				x = s[i];
+			}
+			t[w] = x;
+		}
+		return;
+	}
+	for (i64 w = 0; w < nw; w++)
+	{
+		i64 i = w - q;
+		u64 hi = 0, lo = 0;
+		if (i >= 0 && i < nw)
+		{
+			hi = s[i];
+		}
+		if (i >= 1 && i - 1 < nw)
+		{
+			lo = s[i - 1];
+		}
+		t[w] = (hi << b) | (lo >> (64 - b));
+	}
+}
+
+/* dst row r = op(src row r - o1 shifted by s1, src row r - o2 shifted by s2) */
+static void bits_pair(bits_t *dst, const grid_t *g, const bits_t *A, const i64 *o1, i64 s1,
+	const bits_t *B, const i64 *o2, i64 s2, int op)
+{
+	i64 nw = A->nw;
+	int nt = nthreads_for(g->nrows * nw * 2);
+	i64 d1 = grid_delta(g, o1), d2 = grid_delta(g, o2);
+	i64 nch = chunk_count(g->nrows, nt);
+#pragma omp parallel num_threads(nt)
+	{
+		u64 *ta = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+		u64 *tb = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+#pragma omp for schedule(dynamic, 1)
+		for (i64 c = 0; c < nch; c++)
+		{
+			i64 r0 = (g->nrows * c) / nch, r1 = (g->nrows * (c + 1)) / nch;
+			i64 cc[MAXLEAD];
+			grid_coords(g, r0, cc);
+			for (i64 r = r0; r < r1; r++, grid_next(g, cc))
+			{
+				i64 ra = grid_move(g, cc, r, o1, d1, -1);
+				i64 rb = grid_move(g, cc, r, o2, d2, -1);
+				u64 *d = dst->w + r * nw;
+				if (op == OP_INTER)
+				{
+					if (ra < 0 || rb < 0)
+					{
+						memset(d, 0, sizeof(u64) * (size_t)nw);
+						continue;
+					}
+					row_shift(ta, A->w + ra * nw, nw, s1);
+					row_shift(tb, B->w + rb * nw, nw, s2);
+					for (i64 w = 0; w < nw; w++)
+					{
+						d[w] = ta[w] & tb[w];
+					}
+				}
+				else
+				{
+					if (ra < 0 && rb < 0)
+					{
+						memset(d, 0, sizeof(u64) * (size_t)nw);
+						continue;
+					}
+					if (ra >= 0)
+					{
+						row_shift(ta, A->w + ra * nw, nw, s1);
+					}
+					else
+					{
+						memset(ta, 0, sizeof(u64) * (size_t)nw);
+					}
+					if (rb >= 0)
+					{
+						row_shift(tb, B->w + rb * nw, nw, s2);
+					}
+					else
+					{
+						memset(tb, 0, sizeof(u64) * (size_t)nw);
+					}
+					for (i64 w = 0; w < nw; w++)
+					{
+						d[w] = ta[w] | tb[w];
+					}
+				}
+			}
+		}
+		free(ta);
+		free(tb);
+	}
+}
+
+/* x dilation by [lo, hi] bits (union of shifts lo..hi) or erosion (intersection of
+ * shifts -hi..-lo), computed by doubling inside every row */
+static void bits_x(bits_t *dst, const bits_t *A, i64 lo, i64 hi, int erode)
+{
+	i64 nw = A->nw;
+	i64 count = hi - lo + 1;
+	int nt = nthreads_for(A->nrows * nw * 4);
+#pragma omp parallel num_threads(nt)
+	{
+		u64 *t1 = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+		u64 *t2 = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+#pragma omp for schedule(static)
+		for (i64 r = 0; r < A->nrows; r++)
+		{
+			const u64 *src = A->w + r * nw;
+			u64 *d = dst->w + r * nw;
+			i64 base = lo, L = 1;
+			u64 any = 0;
+			for (i64 w = 0; w < nw; w++)
+			{
+				any |= src[w];
+			}
+			if (!any)
+			{
+				memset(d, 0, sizeof(u64) * (size_t)nw);
+				continue;
+			}
+			if (erode)
+			{
+				base = -hi;
+			}
+			row_shift(d, src, nw, base);
+			while (L < count)
+			{
+				i64 step = imin(L, count - L);
+				row_shift(t2, d, nw, step);
+				if (erode)
+				{
+					for (i64 w = 0; w < nw; w++)
+					{
+						d[w] &= t2[w];
+					}
+				}
+				else
+				{
+					for (i64 w = 0; w < nw; w++)
+					{
+						d[w] |= t2[w];
+					}
+				}
+				L += step;
+			}
+		}
+		free(t1);
+		free(t2);
+	}
+}
+
+/* row-set factor on bits: x versions per distinct (lo, hi), then OR / AND of rows */
+static void bits_rows(bits_t *dst, const grid_t *g, const bits_t *A, i64 m, const i64 *rows,
+	i64 upp, int erode)
+{
+	int nl = g->nlead;
+	i64 nw = A->nw;
+	i64 *ulo = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	i64 *uhi = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	i64 *ver = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	i64 nv = 0;
+	bits_t *vb;
+	int nt;
+	for (i64 j = 0; j < m; j++)
+	{
+		const i64 *rw = rows + j * (nl + 2);
+		i64 lo = rw[nl] / upp, hi = rw[nl + 1] / upp;
+		i64 k;
+		for (k = 0; k < nv; k++)
+		{
+			if (ulo[k] == lo && uhi[k] == hi)
+			{
+				break;
+			}
+		}
+		if (k == nv)
+		{
+			ulo[nv] = lo;
+			uhi[nv] = hi;
+			nv++;
+		}
+		ver[j] = k;
+	}
+	vb = (bits_t *)xcalloc((size_t)nv, sizeof(bits_t));
+	for (i64 k = 0; k < nv; k++)
+	{
+		bits_alloc(&vb[k], A->nrows, nw, 0);
+		bits_x(&vb[k], A, ulo[k], uhi[k], erode);
+	}
+	nt = nthreads_for(g->nrows * nw * m);
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 r = 0; r < g->nrows; r++)
+	{
+		i64 cc[MAXLEAD];
+		u64 *d = dst->w + r * nw;
+		int first = 1;
+		grid_coords(g, r, cc);
+		if (erode)
+		{
+			for (i64 w = 0; w < nw; w++)
+			{
+				d[w] = ~(u64)0;
+			}
+		}
+		else
+		{
+			memset(d, 0, sizeof(u64) * (size_t)nw);
+		}
+		for (i64 j = 0; j < m; j++)
+		{
+			const i64 *rw = rows + j * (nl + 2);
+			i64 sgn = 1;
+			i64 rr;
+			const u64 *p;
+			if (!erode)
+			{
+				sgn = -1;
+			}
+			rr = grid_shift(g, cc, rw, sgn);
+			if (rr < 0)
+			{
+				if (erode)
+				{
+					memset(d, 0, sizeof(u64) * (size_t)nw);
+					break;
+				}
+				continue;
+			}
+			p = vb[ver[j]].w + rr * nw;
+			if (erode)
+			{
+				u64 any = 0;
+				for (i64 w = 0; w < nw; w++)
+				{
+					d[w] &= p[w];
+					any |= d[w];
+				}
+				if (!any)
+				{
+					break;
+				}
+			}
+			else
+			{
+				for (i64 w = 0; w < nw; w++)
+				{
+					d[w] |= p[w];
+				}
+			}
+			first = 0;
+		}
+		(void)first;
+	}
+	for (i64 k = 0; k < nv; k++)
+	{
+		free(vb[k].w);
+	}
+	free(vb);
+	free(ulo);
+	free(uhi);
+	free(ver);
+}
+
+/* pack a store into bits: bit b <-> pixel (b + bx0); endpoints in units, upp per pixel */
+static void bits_pack(bits_t *b, const rs_t *A, i64 nrows, i64 nw, i64 bx0, i64 upp)
+{
+	int nt = nthreads_for(nrows * nw + rs_total(A));
+	bits_alloc(b, nrows, nw, 0);
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 r = 0; r < nrows; r++)
+	{
+		u64 *row = b->w + r * nw;
+		int sh = __builtin_ctzll((u64)upp);
+		i64 n = A->cnt[r];
+		const i64 *as, *ae;
+		memset(row, 0, sizeof(u64) * (size_t)nw);
+		if (!n)
+		{
+			continue;
+		}
+		as = A->s + A->off[r];
+		ae = A->e + A->off[r];
+		for (i64 i = 0; i < n; i++)
+		{
+			bits_set_range(row, (as[i] >> sh) - bx0, (ae[i] >> sh) - bx0);
+		}
+	}
+}
+
+/* count / emit runs of bit rows; clip to bits [c0, c1) */
+static i64 bits_row_runs(const u64 *row, i64 nw, i64 c0, i64 c1, i64 *os, i64 *oe)
+{
+	/* boundaries alternate start, end, start, ...: store the k-th one in (os, oe)[k & 1]
+	 * at k >> 1 without a data-dependent branch */
+	i64 k = 0;
+	u64 carry = 0;
+	i64 w0 = c0 >> 6, w1 = (c1 + 63) >> 6;
+	i64 *dst[2];
+	dst[0] = os;
+	dst[1] = oe;
+	if (w1 > nw)
+	{
+		w1 = nw;
+	}
+	for (i64 w = w0; w < w1; w++)
+	{
+		u64 x = row[w];
+		u64 t;
+		if (w == w0 && (c0 & 63))
+		{
+			x &= (~(u64)0) << (c0 & 63);
+		}
+		if (w == ((c1 - 1) >> 6) && (c1 & 63))
+		{
+			x &= (~(u64)0) >> (64 - (c1 & 63));
+		}
+		t = x ^ ((x << 1) | carry);
+		carry = x >> 63;
+		if (!os)
+		{
+			k += __builtin_popcountll(t);
+			continue;
+		}
+		while (t)
+		{
+			dst[k & 1][k >> 1] = w * 64 + __builtin_ctzll(t);
+			k++;
+			t &= t - 1;
+		}
+	}
+	if (carry)
+	{
+		if (os)
+		{
+			oe[k >> 1] = w1 * 64;
+		}
+		k++;
+	}
+	return k >> 1;
+}
+
+static void emit_bits(rr_out_t *out, const grid_t *g, const bits_t *B, const i64 *ishape,
+	const i64 *pad, i64 bx0, i64 upp, i64 px0, i64 px1)
+{
+	grid_t ig;
+	i64 *cnt, *offs, tot = 0;
+	int nt;
+	i64 c0 = px0 - bx0, c1 = px1 - bx0;
+	grid_init(&ig, g->nlead, ishape);
+	cnt = (i64 *)xcalloc((size_t)(ig.nrows + 1), sizeof(i64));
+	offs = (i64 *)xmalloc(sizeof(i64) * (size_t)(ig.nrows + 1));
+	nt = nthreads_for(ig.nrows * B->nw * 2);
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 r = 0; r < ig.nrows; r++)
+	{
+		i64 c[MAXLEAD], w = 0;
+		grid_coords(&ig, r, c);
+		for (int d = 0; d < g->nlead; d++)
+		{
+			w += (c[d] + pad[d]) * g->stride[d];
+		}
+		cnt[r] = bits_row_runs(B->w + w * B->nw, B->nw, c0, c1, NULL, NULL);
+	}
+	for (i64 r = 0; r < ig.nrows; r++)
+	{
+		offs[r] = tot;
+		tot += cnt[r];
+	}
+	out->n = tot;
+	out->keys = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 r = 0; r < ig.nrows; r++)
+	{
+		i64 c[MAXLEAD], w = 0, p = offs[r], n;
+		if (!cnt[r])
+		{
+			continue;
+		}
+		grid_coords(&ig, r, c);
+		for (int d = 0; d < g->nlead; d++)
+		{
+			w += (c[d] + pad[d]) * g->stride[d];
+		}
+		n = bits_row_runs(B->w + w * B->nw, B->nw, c0, c1, out->s + p, out->e + p);
+		for (i64 i = 0; i < n; i++)
+		{
+			out->keys[p + i] = r;
+			out->s[p + i] = (out->s[p + i] + bx0) * upp;
+			out->e[p + i] = (out->e[p + i] + bx0) * upp;
+		}
+	}
+	free(cnt);
+	free(offs);
+}
+
+/* ------------------------------------------------------- bit-row helpers --- */
+/* 64 bytes (any non-zero = set) -> 64-bit mask */
+static inline u64 pack64(const uint8_t *p)
+{
+#if defined(__AVX512BW__)
+	__m512i v = _mm512_loadu_si512((const void *)p);
+	return (u64)_mm512_test_epi8_mask(v, v);
+#elif defined(__AVX2__)
+	__m256i z = _mm256_setzero_si256();
+	__m256i a = _mm256_loadu_si256((const __m256i *)p);
+	__m256i b = _mm256_loadu_si256((const __m256i *)(p + 32));
+	u64 ma = (uint32_t)~_mm256_movemask_epi8(_mm256_cmpeq_epi8(a, z));
+	u64 mb = (uint32_t)~_mm256_movemask_epi8(_mm256_cmpeq_epi8(b, z));
+	return ma | (mb << 32);
+#else
+	u64 m = 0;
+	for (int k = 0; k < 8; k++)
+	{
+		u64 x;
+		memcpy(&x, p + 8 * k, 8);
+		x = (x | (x >> 1) | (x >> 2) | (x >> 3) | (x >> 4) | (x >> 5) | (x >> 6) | (x >> 7))
+			& 0x0101010101010101ULL;
+		m |= ((x * 0x0102040810204080ULL) >> 56) << (8 * k);
+	}
+	return m;
+#endif
+}
+
+/* 64-bit mask -> 64 bytes of 0/1 */
+static inline void unpack64(uint8_t *p, u64 m)
+{
+#if defined(__AVX512BW__)
+	_mm512_storeu_si512((void *)p, _mm512_maskz_set1_epi8((__mmask64)m, 1));
+#else
+	for (int k = 0; k < 8; k++)
+	{
+		u64 x = (m >> (8 * k)) & 0xFF;
+		x = (x | (x << 28)) & 0x0000000F0000000FULL;
+		x = (x | (x << 14)) & 0x0003000300030003ULL;
+		x = (x | (x << 7)) & 0x0101010101010101ULL;
+		memcpy(p + 8 * k, &x, 8);
+	}
+#endif
+}
+
+/* 64 u16 values -> mask of (v <= thr) (le=1) or (v > thr) (le=0) */
+static inline u64 cmp64(const u16 *p, u16 thr, int le)
+{
+#if defined(__AVX512BW__)
+	__m512i t = _mm512_set1_epi16((short)thr);
+	__m512i a = _mm512_loadu_si512((const void *)p);
+	__m512i b = _mm512_loadu_si512((const void *)(p + 32));
+	u64 m = (u64)_mm512_cmple_epu16_mask(a, t) | ((u64)_mm512_cmple_epu16_mask(b, t) << 32);
+	if (!le)
+	{
+		m = ~m;
+	}
+	return m;
+#else
+	u64 m = 0;
+	for (int k = 0; k < 64; k++)
+	{
+		u64 v;
+		if (le)
+		{
+			v = p[k] <= thr;
+		}
+		else
+		{
+			v = p[k] > thr;
+		}
+		m |= v << k;
+	}
+	return m;
+#endif
+}
+
+static inline i64 row_count_runs(const u64 *b, i64 nw)
+{
+	u64 carry = 0;
+	i64 k = 0;
+	for (i64 w = 0; w < nw; w++)
+	{
+		u64 x = b[w];
+		k += __builtin_popcountll(x & ~((x << 1) | carry));
+		carry = x >> 63;
+	}
+	return k;
+}
+
+/* Runs of bit rows (bits beyond nbits must be 0).  Row r -> key r; pixel p -> units
+ * (p + xoff) * upp.  cnt[r] must hold the run count of every row (0 to skip). */
+static void emit_bitrows(rr_out_t *out, const u64 *bits, i64 nrows, i64 nw, const i64 *cnt,
+	i64 xoff, i64 upp, int nt)
+{
+	i64 *offs = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
+	i64 tot = 0;
+	for (i64 r = 0; r < nrows; r++)
+	{
+		offs[r] = tot;
+		tot += cnt[r];
+	}
+	out->n = tot;
+	out->keys = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 r = 0; r < nrows; r++)
+	{
+		i64 p = offs[r], k;
+		if (!cnt[r])
+		{
+			continue;
+		}
+		k = bits_row_runs(bits + r * nw, nw, 0, nw * 64, out->s + p, out->e + p);
+		for (i64 i = 0; i < k; i++)
+		{
+			out->keys[p + i] = r;
+			out->s[p + i] = (out->s[p + i] + xoff) * upp;
+			out->e[p + i] = (out->e[p + i] + xoff) * upp;
+		}
+	}
+	free(offs);
+}
+
+/* ---------------------------------------------------------- distance engine --- */
+/* Exact digital disc/ball |d|^2 <= r2 by capped separable squared distances in 16-bit
+ * lanes over the extent (no padding: outside the extent is background).
+ * Dilation: D = squared distance to the set; keep D <= r2.
+ * Erosion : D = squared distance to the complement (outside counts as complement);
+ *           keep D > r2.
+ * A row flag marks a row that is known to be all C (dilation) or all 0 (erosion); such
+ * rows are never written nor read. */
+
+/* f[x] = min((x - o)^2, C) for x in [a, b), x - o >= 0 */
+static inline void sq_from(u16 *restrict f, i64 a, i64 b, i64 o, u16 C)
+{
+	for (i64 x = a; x < b; x++)
+	{
+		uint32_t d = (uint32_t)imin(x - o, 255);
+		uint32_t dd = d * d;
+		if (dd > C)
+		{
+			dd = C;
+		}
+		f[x] = (u16)dd;
+	}
+}
+
+/* f[x] = min((o - x)^2, C) for x in [a, b), o - x >= 0 */
+static inline void sq_to(u16 *restrict f, i64 a, i64 b, i64 o, u16 C)
+{
+	for (i64 x = a; x < b; x++)
+	{
+		uint32_t d = (uint32_t)imin(o - x, 255);
+		uint32_t dd = d * d;
+		if (dd > C)
+		{
+			dd = C;
+		}
+		f[x] = (u16)dd;
+	}
+}
+
+static inline void fill16(u16 *restrict f, i64 a, i64 b, u16 v)
+{
+	for (i64 x = a; x < b; x++)
+	{
+		f[x] = v;
+	}
+}
+
+static void dist_x_row(u16 *restrict f, i64 W, const i64 *ps, const i64 *pe, i64 n, u16 C,
+	int erode)
+{
+	if (!erode)
+	{
+		i64 x = 0, prev = -1;     /* prev: last foreground pixel */
+		for (i64 i = 0; i <= n; i++)
+		{
+			i64 gs = W;
+			if (i < n)
+			{
+				gs = ps[i];
+			}
+			if (prev < 0)
+			{
+				sq_to(f, x, gs, gs, C);
+			}
+			else if (i == n)
+			{
+				sq_from(f, x, gs, prev, C);
+			}
+			else
+			{
+				i64 mid = (prev + gs + 1) / 2;   /* x < mid: closer to prev (ties either) */
+				sq_from(f, x, mid, prev, C);
+				sq_to(f, mid, gs, gs, C);
+			}
+			if (i < n)
+			{
+				fill16(f, ps[i], pe[i], 0);
+				x = pe[i];
+				prev = pe[i] - 1;
+			}
+		}
+	}
+	else
+	{
+		i64 x = 0;
+		for (i64 i = 0; i < n; i++)
+		{
+			i64 s = ps[i], e = pe[i], mid = (s - 1 + e + 1) / 2;
+			fill16(f, x, s, 0);
+			sq_from(f, s, mid, s - 1, C);
+			sq_to(f, mid, e, e, C);
+			x = e;
+		}
+		fill16(f, x, W, 0);
+	}
+}
+
+/* out row (o, y) = min over |t| <= R of in row (o, y + t) + t^2, capped at C. */
+static void dist_lead(u16 *restrict out, const u16 *restrict in, const uint8_t *fin,
+	uint8_t *fout, i64 ny, i64 rstride, i64 W, i64 R, u16 C, int erode, i64 nouter,
+	i64 ostride)
+{
+	i64 fy = rstride / W, fo = ostride / W;
+	int nt = nthreads_for(nouter * ny * W * (2 * R + 1) / 16);
+#pragma omp parallel for collapse(2) schedule(dynamic, 16) num_threads(nt)
+	for (i64 o = 0; o < nouter; o++)
+	{
+		for (i64 y = 0; y < ny; y++)
+		{
+			i64 fr = o * fo + y * fy;
+			u16 *restrict d = out + o * ostride + y * rstride;
+			int have = 0;
+			if (erode)
+			{
+				if (fin[fr])
+				{
+					fout[fr] = 1;
+					continue;
+				}
+				fout[fr] = 0;
+				memcpy(d, in + o * ostride + y * rstride, sizeof(u16) * (size_t)W);
+				for (i64 t = 1; t <= R; t++)
+				{
+					u16 tt = (u16)(t * t);
+					if (tt >= C)
+					{
+						break;
+					}
+					for (int sg = -1; sg <= 1; sg += 2)
+					{
+						i64 yy = y + sg * t;
+						if (yy < 0 || yy >= ny || fin[o * fo + yy * fy])
+						{
+							for (i64 x = 0; x < W; x++)
+							{
+								if (tt < d[x])
+								{
+									d[x] = tt;
+								}
+							}
+						}
+						else
+						{
+							const u16 *restrict s = in + o * ostride + yy * rstride;
+							for (i64 x = 0; x < W; x++)
+							{
+								u16 v = (u16)(s[x] + tt);
+								if (v < d[x])
+								{
+									d[x] = v;
+								}
+							}
+						}
+					}
+				}
+				for (i64 x = 0; x < W; x++)
+				{
+					if (d[x] > C)
+					{
+						d[x] = C;
+					}
+				}
+				continue;
+			}
+			/* dilation: flagged rows (all C) contribute nothing */
+			for (i64 t = -R; t <= R; t++)
+			{
+				i64 yy = y + t;
+				u16 tt = (u16)(t * t);
+				const u16 *restrict s;
+				if (yy < 0 || yy >= ny || tt >= C || fin[o * fo + yy * fy])
+				{
+					continue;
+				}
+				s = in + o * ostride + yy * rstride;
+				if (!have)
+				{
+					for (i64 x = 0; x < W; x++)
+					{
+						d[x] = (u16)(s[x] + tt);
+					}
+					have = 1;
+				}
+				else
+				{
+					for (i64 x = 0; x < W; x++)
+					{
+						u16 v = (u16)(s[x] + tt);
+						if (v < d[x])
+						{
+							d[x] = v;
+						}
+					}
+				}
+			}
+			if (!have)
+			{
+				fout[fr] = 1;
+				continue;
+			}
+			fout[fr] = 0;
+			for (i64 x = 0; x < W; x++)
+			{
+				if (d[x] > C)
+				{
+					d[x] = C;
+				}
+			}
+		}
+	}
+}
+
+static int run_dist(rr_out_t *out, i64 n, const i64 *keys, const i64 *s, const i64 *e,
+	int nlead, const i64 *shape, i64 x0u, i64 x1u, i64 upp, i64 r2, int erode)
+{
+	grid_t g;
+	i64 W = (x1u - x0u) / upp;
+	i64 R = 0, Wp, nw;
+	u16 C;
+	u16 *f, *h;
+	uint8_t *fa, *fb;
+	int nt;
+	char *ws;
+	size_t need;
+	if (r2 < 0 || r2 >= 16000 || nlead < 1 || nlead > 2 || W <= 0)
+	{
+		return -1;
+	}
+	while ((R + 1) * (R + 1) <= r2)
+	{
+		R++;
+	}
+	C = (u16)(r2 + 1);
+	grid_init(&g, nlead, shape);
+	Wp = ((W + 63) / 64) * 64;          /* rows padded to whole 64-lane blocks */
+	nw = Wp / 64;
+	need = sizeof(u16) * (size_t)(g.nrows * Wp) * 2 + (size_t)g.nrows * 2 + 64;
+	ws = (char *)xmalloc(need);
+	f = (u16 *)ws;
+	h = f + g.nrows * Wp;
+	fa = (uint8_t *)(h + g.nrows * Wp);
+	fb = fa + g.nrows;
+	nt = nthreads_for(g.nrows * W / 4 + n);
+	/* x pass from the runs (row index = key) */
+	{
+		i64 *rp = (i64 *)xcalloc((size_t)(g.nrows + 1), sizeof(i64));
+		for (i64 i = 0; i < n; i++)
+		{
+			rp[keys[i] + 1]++;
+		}
+		for (i64 r = 0; r < g.nrows; r++)
+		{
+			rp[r + 1] += rp[r];
+		}
+#pragma omp parallel num_threads(nt)
+		{
+			i64 cap = 64;
+			i64 *ps = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
+			i64 *pe = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
+			int sh = __builtin_ctzll((u64)upp);
+#pragma omp for schedule(dynamic, 16)
+			for (i64 r = 0; r < g.nrows; r++)
+			{
+				i64 a = rp[r], b = rp[r + 1];
+				u16 *row = f + r * Wp;
+				if (a == b)
+				{
+					fa[r] = 1;
+					continue;
+				}
+				fa[r] = 0;
+				if (b - a > cap)
+				{
+					cap = (b - a) * 2;
+					ps = (i64 *)xrealloc(ps, sizeof(i64) * (size_t)cap);
+					pe = (i64 *)xrealloc(pe, sizeof(i64) * (size_t)cap);
+				}
+				for (i64 i = a; i < b; i++)
+				{
+					ps[i - a] = (s[i] - x0u) >> sh;
+					pe[i - a] = (e[i] - x0u) >> sh;
+				}
+				dist_x_row(row, W, ps, pe, b - a, C, erode);
+				/* padding lanes: never kept (C for dilation, 0 for erosion) */
+				if (erode)
+				{
+					fill16(row, W, Wp, 0);
+				}
+				else
+				{
+					fill16(row, W, Wp, C);
+				}
+			}
+			free(ps);
+			free(pe);
+		}
+		free(rp);
+	}
+	{
+		u16 *res;
+		uint8_t *fres;
+		u64 *bits;
+		i64 *cnt;
+		if (nlead == 1)
+		{
+			dist_lead(h, f, fa, fb, g.shape[0], Wp, Wp, R, C, erode, 1, 0);
+			res = h;
+			fres = fb;
+		}
+		else
+		{
+			dist_lead(h, f, fa, fb, g.shape[1], Wp, Wp, R, C, erode, g.shape[0],
+				g.shape[1] * Wp);
+			dist_lead(f, h, fb, fa, g.shape[0], g.shape[1] * Wp, Wp, R, C, erode, g.shape[1],
+				Wp);
+			res = f;
+			fres = fa;
+		}
+		bits = (u64 *)xmalloc(sizeof(u64) * (size_t)(g.nrows * nw + 1));
+		cnt = (i64 *)xcalloc((size_t)(g.nrows + 1), sizeof(i64));
+#pragma omp parallel for schedule(static) num_threads(nt)
+		for (i64 r = 0; r < g.nrows; r++)
+		{
+			u64 *b = bits + r * nw;
+			const u16 *row = res + r * Wp;
+			if (fres[r])
+			{
+				continue;
+			}
+			for (i64 w = 0; w < nw; w++)
+			{
+				b[w] = cmp64(row + 64 * w, (u16)r2, !erode);
+			}
+			if (W % 64)
+			{
+				b[nw - 1] &= (~(u64)0) >> (64 - (W % 64));
+			}
+			cnt[r] = row_count_runs(b, nw);
+		}
+		emit_bitrows(out, bits, g.nrows, nw, cnt, x0u / upp, upp, nt);
+		free(bits);
+		free(cnt);
+	}
+	free(ws);
+	return 0;
+}
+
+/* ---------------------------------------------------------------- morph entry --- */
+/* engine: 0 runs, 1 bits, 2 dist (prog is ignored; r2 = floor(r^2) of the exact sphere).
+ * clip != 0: the input has an extent; ishape is its lead shape, x in [x0, x1) units; output
+ * keys are in the input space.  clip == 0: output keys are rows of the work grid
+ * (ishape + 2 * pad). */
+int rr_morph(i64 n, const i64 *keys, const i64 *s, const i64 *e, int nlead,
+	const i64 *ishape, const i64 *pad, int clip, i64 x0, i64 x1, const i64 *prog, i64 nprog,
+	int erode, int engine, i64 upp, i64 r2, rr_out_t *out)
+{
+	grid_t g;
+	i64 wshape[MAXLEAD];
+	prog_t p;
+	rs_t A;
+	memset(out, 0, sizeof(*out));
+	if (nlead < 1 || nlead > MAXLEAD)
+	{
+		return -1;
+	}
+	if (engine == 2)
+	{
+		if (!clip)
+		{
+			return -1;
+		}
+		return run_dist(out, n, keys, s, e, nlead, ishape, x0, x1, upp, r2, erode);
+	}
+	if (prog_parse(&p, prog, nprog, nlead) != 0)
+	{
+		return -2;
+	}
+	for (int d = 0; d < nlead; d++)
+	{
+		wshape[d] = ishape[d] + 2 * pad[d];
+	}
+	grid_init(&g, nlead, wshape);
+	rs_from_input(&A, &g, n, keys, s, e, ishape, pad);
+	if (engine == 0)
+	{
+		rs_t acc;
+		int have = 0;
+		for (int t = 0; t < p.nt; t++)
+		{
+			rs_t cur;
+			run_term(&cur, &g, &A, &p.t[t], erode);
+			if (!have)
+			{
+				acc = cur;
+				have = 1;
+			}
+			else
+			{
+				rs_t nx;
+				i64 z[MAXLEAD] = {0};
+				int op = OP_UNION;
+				if (erode)
+				{
+					op = OP_INTER;
+				}
+				rs_pair(&nx, &g, &acc, z, 0, &cur, z, 0, op);
+				rs_free(&acc);
+				rs_free(&cur);
+				acc = nx;
+			}
+		}
+		if (!have)
+		{
+			i64 z[MAXLEAD] = {0};
+			rs_pair(&acc, &g, &A, z, 0, &A, z, 0, OP_UNION);
+		}
+		emit_rs(out, &g, &acc, clip, ishape, pad, x0, x1);
+		rs_free(&acc);
+	}
+	else
+	{
+		/* bits: needs clip (an extent) and pixel-aligned data / element */
+		i64 xr_all = 0;
+		i64 px0, px1, xpad, bx0, nw;
+		bits_t acc;
+		int have = 0;
+		if (!clip)
+		{
+			rs_free(&A);
+			prog_free(&p);
+			return -1;
+		}
+		for (int t = 0; t < p.nt; t++)
+		{
+			i64 ld[MAXLEAD], xr;
+			term_reach(&p.t[t], nlead, ld, &xr);
+			xr_all = imax(xr_all, xr);
+		}
+		px0 = x0 / upp;
+		px1 = x1 / upp;
+		xpad = (xr_all + upp - 1) / upp;
+		bx0 = px0 - xpad;
+		nw = (px1 - px0 + 2 * xpad + 63) / 64 + 1;
+		for (int t = 0; t < p.nt; t++)
+		{
+			const term_t *tm = &p.t[t];
+			rs_t xr_rs;
+			const rs_t *src = &A;
+			bits_t cur, nxt;
+			i64 xlo = 0, xhi = 0;
+			int anyx = 0;
+			i64 sg = 1;
+			if (erode)
+			{
+				sg = -1;
+			}
+			for (int f = 0; f < tm->nf; f++)
+			{
+				if (tm->f[f].type == 0)
+				{
+					xlo += tm->f[f].lo;
+					xhi += tm->f[f].hi;
+					anyx = 1;
+				}
+			}
+			if (anyx)
+			{
+				rs_x(&xr_rs, &g, &A, xlo, xhi, erode);
+				src = &xr_rs;
+			}
+			bits_pack(&cur, src, g.nrows, nw, bx0, upp);
+			if (anyx)
+			{
+				rs_free(&xr_rs);
+			}
+			bits_alloc(&nxt, g.nrows, nw, 0);
+			for (int f = 0; f < tm->nf; f++)
+			{
+				const factor_t *fc = &tm->f[f];
+				if (fc->type == 1)
+				{
+					i64 count = fc->nhi - fc->nlo + 1;
+					i64 o1[MAXLEAD], o2[MAXLEAD], L;
+					i64 vx = fc->vx / upp;
+					int op = OP_UNION;
+					if (erode)
+					{
+						op = OP_INTER;
+					}
+					for (int d = 0; d < nlead; d++)
+					{
+						o1[d] = sg * fc->nlo * fc->v[d];
+						o2[d] = sg * (fc->nlo + 1) * fc->v[d];
+					}
+					if (count == 1)
+					{
+						bits_pair(&nxt, &g, &cur, o1, sg * fc->nlo * vx, &cur, o1,
+							sg * fc->nlo * vx, OP_UNION);
+						L = 1;
+					}
+					else
+					{
+						bits_pair(&nxt, &g, &cur, o1, sg * fc->nlo * vx, &cur, o2,
+							sg * (fc->nlo + 1) * vx, op);
+						L = 2;
+					}
+					{
+						bits_t t2 = cur;
+						cur = nxt;
+						nxt = t2;
+					}
+					while (L < count)
+					{
+						i64 step = imin(L, count - L);
+						i64 z[MAXLEAD] = {0};
+						for (int d = 0; d < nlead; d++)
+						{
+							o2[d] = sg * step * fc->v[d];
+						}
+						bits_pair(&nxt, &g, &cur, z, 0, &cur, o2, sg * step * vx, op);
+						{
+							bits_t t2 = cur;
+							cur = nxt;
+							nxt = t2;
+						}
+						L += step;
+					}
+				}
+				else if (fc->type == 2)
+				{
+					bits_rows(&nxt, &g, &cur, fc->m, fc->rows, upp, erode);
+					{
+						bits_t t2 = cur;
+						cur = nxt;
+						nxt = t2;
+					}
+				}
+			}
+			free(nxt.w);
+			if (!have)
+			{
+				acc = cur;
+				have = 1;
+			}
+			else
+			{
+				i64 tot = acc.nrows * acc.nw;
+				int nt = nthreads_for(tot);
+#pragma omp parallel for schedule(static) num_threads(nt)
+				for (i64 i = 0; i < tot; i++)
+				{
+					if (erode)
+					{
+						acc.w[i] &= cur.w[i];
+					}
+					else
+					{
+						acc.w[i] |= cur.w[i];
+					}
+				}
+				free(cur.w);
+			}
+		}
+		if (!have)
+		{
+			bits_pack(&acc, &A, g.nrows, nw, bx0, upp);
+		}
+		emit_bits(out, &g, &acc, ishape, pad, bx0, upp, px0, px1);
+		free(acc.w);
+	}
+	rs_free(&A);
+	prog_free(&p);
+	return 0;
+}
+
+/* --------------------------------------------------------------- set operations --- */
+/* a op b for two run sets keyed in the same space (sorted by key, start). */
+int rr_setop(i64 na, const i64 *ak, const i64 *as, const i64 *ae, i64 nb, const i64 *bk,
+	const i64 *bs, const i64 *be, int op, rr_out_t *out)
+{
+	int nt = nthreads_for(na + nb);
+	i64 nch = 1;
+	i64 *ia, *ib;
+	vec2_t *v;
+	i64 **vk;
+	i64 *base, tot = 0;
+	memset(out, 0, sizeof(*out));
+	if (nt > 1)
+	{
+		nch = (i64)nt * 8;
+	}
+	/* split points on the key line, by quantiles of a then b */
+	ia = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	ib = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	ia[0] = 0;
+	ib[0] = 0;
+	for (i64 c = 1; c < nch; c++)
+	{
+		/* key boundary: the key at quantile c/nch of the merged positions */
+		i64 key;
+		i64 lo, hi;
+		if (na >= nb)
+		{
+			i64 i = (na * c) / nch;
+			if (na == 0)
+			{
+				key = 0;
+			}
+			else if (i >= na)
+			{
+				key = ak[na - 1] + 1;
+			}
+			else
+			{
+				key = ak[i];
+			}
+		}
+		else
+		{
+			i64 i = (nb * c) / nch;
+			if (i >= nb)
+			{
+				key = bk[nb - 1] + 1;
+			}
+			else
+			{
+				key = bk[i];
+			}
+		}
+		/* first index with k >= key in both */
+		lo = 0;
+		hi = na;
+		while (lo < hi)
+		{
+			i64 mid = (lo + hi) / 2;
+			if (ak[mid] < key)
+			{
+				lo = mid + 1;
+			}
+			else
+			{
+				hi = mid;
+			}
+		}
+		ia[c] = imax(lo, ia[c - 1]);
+		lo = 0;
+		hi = nb;
+		while (lo < hi)
+		{
+			i64 mid = (lo + hi) / 2;
+			if (bk[mid] < key)
+			{
+				lo = mid + 1;
+			}
+			else
+			{
+				hi = mid;
+			}
+		}
+		ib[c] = imax(lo, ib[c - 1]);
+	}
+	ia[nch] = na;
+	ib[nch] = nb;
+	v = (vec2_t *)xcalloc((size_t)nch, sizeof(vec2_t));
+	vk = (i64 **)xcalloc((size_t)nch, sizeof(i64 *));
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
+	for (i64 c = 0; c < nch; c++)
+	{
+		i64 i = ia[c], j = ib[c], i1 = ia[c + 1], j1 = ib[c + 1];
+		i64 kcap = (i1 - i) + (j1 - j) + 16;
+		i64 *kk = (i64 *)xmalloc(sizeof(i64) * (size_t)kcap);
+		v2_init(&v[c], kcap);
+		while (i < i1 || j < j1)
+		{
+			i64 key, i2 = i, j2 = j, before = v[c].n;
+			if (j >= j1 || (i < i1 && ak[i] <= bk[j]))
+			{
+				key = ak[i];
+			}
+			else
+			{
+				key = bk[j];
+			}
+			while (i2 < i1 && ak[i2] == key)
+			{
+				i2++;
+			}
+			while (j2 < j1 && bk[j2] == key)
+			{
+				j2++;
+			}
+			merge_op(op, as + i, ae + i, i2 - i, 0, bs + j, be + j, j2 - j, 0, &v[c]);
+			for (i64 t = before; t < v[c].n; t++)
+			{
+				kk[t] = key;
+			}
+			i = i2;
+			j = j2;
+		}
+		vk[c] = kk;
+	}
+	base = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	for (i64 c = 0; c < nch; c++)
+	{
+		base[c] = tot;
+		tot += v[c].n;
+	}
+	out->n = tot;
+	out->keys = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
+	for (i64 c = 0; c < nch; c++)
+	{
+		i64 m = v[c].n;
+		if (m)
+		{
+			memcpy(out->keys + base[c], vk[c], sizeof(i64) * (size_t)m);
+			memcpy(out->s + base[c], v[c].s, sizeof(i64) * (size_t)m);
+			memcpy(out->e + base[c], v[c].e, sizeof(i64) * (size_t)m);
+		}
+		free(vk[c]);
+		v2_free(&v[c]);
+	}
+	free(base);
+	free(v);
+	free(vk);
+	free(ia);
+	free(ib);
+	return 0;
+}
+
+/* ----------------------------------------------------------- dense conversion --- */
+/* boolean mask (rows x W bytes, 0/1) -> runs in units (pixel * upp); keys = row index */
+int rr_from_dense(const uint8_t *m, i64 rows, i64 W, i64 upp, rr_out_t *out)
+{
+	i64 nw = (W + 63) / 64;
+	u64 *bits = (u64 *)xmalloc(sizeof(u64) * (size_t)(rows * nw + 1));
+	i64 *cnt = (i64 *)xcalloc((size_t)(rows + 1), sizeof(i64));
+	int nt = nthreads_for(rows * W / 8);
+	memset(out, 0, sizeof(*out));
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 r = 0; r < rows; r++)
+	{
+		const uint8_t *row = m + r * W;
+		u64 *b = bits + r * nw;
+		i64 full = W / 64;
+		for (i64 w = 0; w < full; w++)
+		{
+			b[w] = pack64(row + 64 * w);
+		}
+		if (W % 64)
+		{
+			u64 x = 0;
+			for (i64 i = full * 64; i < W; i++)
+			{
+				if (row[i])
+				{
+					x |= (u64)1 << (i - full * 64);
+				}
+			}
+			b[full] = x;
+		}
+		cnt[r] = row_count_runs(b, nw);
+	}
+	emit_bitrows(out, bits, rows, nw, cnt, 0, upp, nt);
+	free(bits);
+	free(cnt);
+	return 0;
+}
+
+/* runs (keys = rows of the box) -> bytes (rows x W), x offset x0 px.  Returns 1 (nothing
+ * written) when an endpoint is not on a pixel boundary. */
+int rr_to_dense(i64 n, const i64 *keys, const i64 *s, const i64 *e, i64 rows, i64 W,
+	i64 upp, i64 x0px, uint8_t *m)
+{
+	i64 *rp;
+	i64 nw = (W + 63) / 64;
+	int nt = nthreads_for(rows * W / 8 + n);
+	int sh = __builtin_ctzll((u64)upp);
+	u64 bad = 0;
+	for (i64 i = 0; i < n; i++)
+	{
+		bad |= (u64)(s[i] | e[i]);
+	}
+	if (bad & (u64)(upp - 1))
+	{
+		return 1;
+	}
+	rp = (i64 *)xcalloc((size_t)(rows + 1), sizeof(i64));
+	for (i64 i = 0; i < n; i++)
+	{
+		if (keys[i] >= 0 && keys[i] < rows)
+		{
+			rp[keys[i] + 1]++;
+		}
+	}
+	for (i64 r = 0; r < rows; r++)
+	{
+		rp[r + 1] += rp[r];
+	}
+#pragma omp parallel num_threads(nt)
+	{
+		u64 *b = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+#pragma omp for schedule(static)
+		for (i64 r = 0; r < rows; r++)
+		{
+			uint8_t *row = m + r * W;
+			i64 full = W / 64;
+			if (rp[r] == rp[r + 1])
+			{
+				memset(row, 0, (size_t)W);
+				continue;
+			}
+			/* toggle a bit at every run boundary, then prefix-xor: branch-free for the
+			 * many short runs of speckle (runs of a row are disjoint) */
+			memset(b, 0, sizeof(u64) * (size_t)(nw + 1));
+			for (i64 i = rp[r]; i < rp[r + 1]; i++)
+			{
+				i64 a = (s[i] >> sh) - x0px, c = (e[i] >> sh) - x0px;
+				a = imax(imin(a, W), 0);
+				c = imax(imin(c, W), a);
+				b[a >> 6] ^= (u64)1 << (a & 63);
+				b[c >> 6] ^= (u64)1 << (c & 63);
+			}
+			{
+				u64 carry = 0;
+				for (i64 w = 0; w < nw; w++)
+				{
+					u64 x = b[w];
+					x ^= x << 1;
+					x ^= x << 2;
+					x ^= x << 4;
+					x ^= x << 8;
+					x ^= x << 16;
+					x ^= x << 32;
+					x ^= carry;
+					carry = (u64)0 - (x >> 63);
+					b[w] = x;
+				}
+			}
+			for (i64 w = 0; w < full; w++)
+			{
+				unpack64(row + 64 * w, b[w]);
+			}
+			for (i64 i = full * 64; i < W; i++)
+			{
+				row[i] = (uint8_t)((b[full] >> (i - full * 64)) & 1);
+			}
+		}
+		free(b);
+	}
+	free(rp);
+	return 0;
+}
+
+/* ------------------------------------------------------- grey in a Domain --- */
+/* Pixel runs with CSR over rows: off[rows + 1]. */
+typedef struct
+{
+	i64 rows;
+	i64 *off;
+	i64 *s, *e;    /* pixels */
+	i64 *pos;      /* packed position of the first pixel of each run (support stores) */
+	i64 npix;
+} prun_t;
+
+static void prun_build(prun_t *p, i64 rows, i64 n, const i64 *keys, const i64 *s,
+	const i64 *e, i64 upp)
+{
+	int sh = __builtin_ctzll((u64)upp);
+	p->rows = rows;
+	p->off = (i64 *)xcalloc((size_t)(rows + 1), sizeof(i64));
+	p->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	p->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	p->pos = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	p->npix = 0;
+	for (i64 i = 0; i < n; i++)
+	{
+		p->off[keys[i] + 1]++;
+		p->s[i] = s[i] >> sh;
+		p->e[i] = e[i] >> sh;
+		p->pos[i] = p->npix;
+		p->npix += p->e[i] - p->s[i];
+	}
+	for (i64 r = 0; r < rows; r++)
+	{
+		p->off[r + 1] += p->off[r];
+	}
+}
+
+static void prun_free(prun_t *p)
+{
+	free(p->off);
+	free(p->s);
+	free(p->e);
+	free(p->pos);
+}
+
+/* index of the run of row r containing pixel x (runs are sorted), or -1 */
+static inline i64 prun_find(const prun_t *p, i64 r, i64 x)
+{
+	i64 lo = p->off[r], hi = p->off[r + 1];
+	while (lo < hi)
+	{
+		i64 mid = (lo + hi) / 2;
+		if (p->e[mid] <= x)
+		{
+			lo = mid + 1;
+		}
+		else
+		{
+			hi = mid;
+		}
+	}
+	if (lo < p->off[r + 1] && p->s[lo] <= x)
+	{
+		return lo;
+	}
+	return -1;
+}
+
+/* window max (or min) of width 2R+1 by doubling with overlap:  out[x] = max buf[x..x+2R] */
+static void window_ext(double *buf, i64 n, i64 R, int ismin, double *tmp)
+{
+	i64 k = 2 * R + 1, L = 1;
+	if (R == 0)
+	{
+		return;
+	}
+	/* buf holds n + 2R values; after the loop buf[x] = ext(buf[x .. x + L - 1]) */
+	memcpy(tmp, buf, sizeof(double) * (size_t)(n + 2 * R));
+	while (2 * L <= k)
+	{
+		i64 m = n + 2 * R - L;
+		for (i64 x = 0; x < m; x++)
+		{
+			double a = tmp[x], b = tmp[x + L];
+			if (ismin)
+			{
+				if (b < a)
+				{
+					a = b;
+				}
+			}
+			else
+			{
+				if (b > a)
+				{
+					a = b;
+				}
+			}
+			tmp[x] = a;
+		}
+		L *= 2;
+	}
+	for (i64 x = 0; x < n; x++)
+	{
+		double a = tmp[x], b = tmp[x + k - L];
+		if (ismin)
+		{
+			if (b < a)
+			{
+				a = b;
+			}
+		}
+		else
+		{
+			if (b > a)
+			{
+				a = b;
+			}
+		}
+		buf[x] = a;
+	}
+}
+
+/* Grey dilation (erode=0) / erosion (erode=1) by a box inside a Domain.
+ * vals may be out itself: every read of vals happens before the first write to out.
+ * vals: the array (rows x W doubles, rows = prod(lead)); dom: Domain runs; sup[k]: support
+ * run sets, sup[nlead] for the x pass and sup[a] for the pass of leading axis a (only the
+ * passes with r > 0 are used); outd: the output Domain.  out: a full array that already
+ * holds the input values; the result is written on the output Domain only. */
+int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 upp,
+	i64 nd, const i64 *dk, const i64 *ds, const i64 *de,
+	const i64 *nsup, const i64 *const *supk, const i64 *const *sups, const i64 *const *supe,
+	i64 no, const i64 *ok_, const i64 *os, const i64 *oe,
+	const i64 *radii, int erode, double *out)
+{
+	grid_t g;
+	prun_t D, S, O, P;
+	double *cur, *nxt;
+	double inf = INFINITY;
+	int nt;
+	i64 last = -1;   /* index into sup of the store that holds `cur` */
+	grid_init(&g, nlead, lead);
+	if (!erode)
+	{
+		inf = -inf;
+	}
+	prun_build(&D, g.nrows, nd, dk, ds, de, upp);
+	prun_build(&S, g.nrows, nsup[nlead], supk[nlead], sups[nlead], supe[nlead], upp);
+	cur = (double *)xmalloc(sizeof(double) * (size_t)(S.npix + 1));
+	nt = nthreads_for(S.npix * 2 + g.nrows);
+	/* x pass */
+	{
+		i64 R = radii[nlead];
+#pragma omp parallel num_threads(nt)
+		{
+			i64 cap = 1024;
+			double *buf = (double *)xmalloc(sizeof(double) * (size_t)cap);
+			double *tmp = (double *)xmalloc(sizeof(double) * (size_t)cap);
+#pragma omp for schedule(dynamic, 64)
+			for (i64 r = 0; r < g.nrows; r++)
+			{
+				const double *vrow = vals + r * W;
+				i64 d0 = D.off[r], d1 = D.off[r + 1];
+				for (i64 i = S.off[r]; i < S.off[r + 1]; i++)
+				{
+					i64 a = S.s[i] - R, b = S.e[i] + R, len = S.e[i] - S.s[i];
+					i64 di = d0;
+					if (b - a + 8 > cap)
+					{
+						cap = (b - a + 8) * 2;
+						buf = (double *)xrealloc(buf, sizeof(double) * (size_t)cap);
+						tmp = (double *)xrealloc(tmp, sizeof(double) * (size_t)cap);
+					}
+					for (i64 x = a; x < b; x++)
+					{
+						buf[x - a] = inf;
+					}
+					/* domain pixels inside [a, b) */
+					while (di < d1 && D.e[di] <= a)
+					{
+						di++;
+					}
+					for (; di < d1 && D.s[di] < b; di++)
+					{
+						i64 xa = imax(D.s[di], a), xb = imin(D.e[di], b);
+						for (i64 x = xa; x < xb; x++)
+						{
+							buf[x - a] = vrow[x];
+						}
+					}
+					window_ext(buf, len, R, erode, tmp);
+					memcpy(cur + S.pos[i], buf, sizeof(double) * (size_t)len);
+				}
+			}
+			free(buf);
+			free(tmp);
+		}
+	}
+	last = nlead;
+	P = S;
+	/* leading passes, last leading axis first */
+	for (int a = nlead - 1; a >= 0; a--)
+	{
+		i64 R = radii[a];
+		if (R == 0)
+		{
+			continue;
+		}
+		prun_build(&S, g.nrows, nsup[a], supk[a], sups[a], supe[a], upp);
+		nxt = (double *)xmalloc(sizeof(double) * (size_t)(S.npix + 1));
+		nt = nthreads_for(S.npix * (2 * R + 1) + g.nrows);
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
+		for (i64 r = 0; r < g.nrows; r++)
+		{
+			i64 cc[MAXLEAD];
+			int first = 1;
+			if (S.off[r] == S.off[r + 1])
+			{
+				continue;
+			}
+			grid_coords(&g, r, cc);
+			/* offsets outer, runs inner: every run of row r lies inside one run of each
+			 * source row (supports nest), found by walking both sorted lists once */
+			for (i64 t = -R; t <= R; t++)
+			{
+				i64 ca = cc[a] + t, rr, j, j1;
+				if (ca < 0 || ca >= g.shape[a])
+				{
+					continue;
+				}
+				rr = r + t * g.stride[a];
+				j = P.off[rr];
+				j1 = P.off[rr + 1];
+				for (i64 i = S.off[r]; i < S.off[r + 1]; i++)
+				{
+					i64 xs = S.s[i], len = S.e[i] - S.s[i];
+					double *restrict d = nxt + S.pos[i];
+					const double *restrict src;
+					while (j < j1 && P.e[j] <= xs)
+					{
+						j++;
+					}
+					src = cur + P.pos[j] + (xs - P.s[j]);
+					if (first)
+					{
+						memcpy(d, src, sizeof(double) * (size_t)len);
+					}
+					else if (erode)
+					{
+						for (i64 x = 0; x < len; x++)
+						{
+							double v = src[x];
+							if (v < d[x])
+							{
+								d[x] = v;
+							}
+						}
+					}
+					else
+					{
+						for (i64 x = 0; x < len; x++)
+						{
+							double v = src[x];
+							if (v > d[x])
+							{
+								d[x] = v;
+							}
+						}
+					}
+				}
+				first = 0;
+			}
+		}
+		free(cur);
+		prun_free(&P);
+		cur = nxt;
+		P = S;
+		last = a;
+	}
+	(void)last;
+	/* write the output Domain */
+	prun_build(&O, g.nrows, no, ok_, os, oe, upp);
+	nt = nthreads_for(O.npix + g.nrows);
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
+	for (i64 r = 0; r < g.nrows; r++)
+	{
+		i64 j = P.off[r], j1 = P.off[r + 1];
+		for (i64 i = O.off[r]; i < O.off[r + 1]; i++)
+		{
+			i64 x = O.s[i];
+			while (x < O.e[i])
+			{
+				i64 m;
+				while (j < j1 && P.e[j] <= x)
+				{
+					j++;
+				}
+				if (j >= j1)
+				{
+					break;
+				}
+				if (P.s[j] > x)
+				{
+					x = imin(P.s[j], O.e[i]);
+					continue;
+				}
+				m = imin(O.e[i], P.e[j]) - x;
+				memcpy(out + r * W + x, cur + P.pos[j] + (x - P.s[j]), sizeof(double) * (size_t)m);
+				x += m;
+			}
+		}
+	}
+	free(cur);
+	prun_free(&P);
+	prun_free(&O);
+	prun_free(&D);
+	return 0;
+}
+
+/* an array of n doubles from the block cache (release with rr_free) */
+double *rr_alloc_f64(i64 n)
+{
+	return (double *)xmalloc(sizeof(double) * (size_t)(n + 1));
+}
+
+/* parallel float32 -> float64 copy */
+void rr_copy_f32(double *dst, const float *src, i64 n)
+{
+	int nt = nthreads_for(n / 4);
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 i = 0; i < n; i++)
+	{
+		dst[i] = (double)src[i];
+	}
+}
+
+/* parallel copy (the output array of grey ops starts as a copy of the input) */
+void rr_copy(double *dst, const double *src, i64 n)
+{
+	int nt = nthreads_for(n / 4);
+	i64 nch = nt;
+	if (nch < 1)
+	{
+		nch = 1;
+	}
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 c = 0; c < nch; c++)
+	{
+		i64 a = (n * c) / nch, b = (n * (c + 1)) / nch;
+		memcpy(dst + a, src + a, sizeof(double) * (size_t)(b - a));
+	}
+}
