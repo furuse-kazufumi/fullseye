@@ -10,13 +10,14 @@ Grey dilation (erosion) with the box of half-widths ``radii``:
 ``out(p) = max (min) of img over (p + box) ∩ Domain``.  Pixels outside the Domain are
 never read (``-inf`` for dilation, ``+inf`` for erosion).
 
-Border rule, unlike binary morphology: grey morphology *ignores* what lies outside the
-Domain (and the array), binary erosion of a region treats the outside of its extent as
-background.  So thresholding commutes with grey dilation
-(``{dilate_D f >= t} == dilate({f >= t} & D) & D``) but not with grey erosion: there
-``{erode_D f >= t} == erode({f >= t} | (E' - D)) & D`` with ``E'`` the array box grown by
-the element's reach, and the plain binary erosion of ``{f >= t} & D`` is smaller wherever
-the window leaves the Domain.
+Border rule, the same as binary morphology: grey morphology *ignores* what lies outside
+the Domain (and the array), and binary erosion of a region ignores what lies outside its
+extent.  So thresholding commutes with grey dilation
+(``{dilate_D f >= t} == dilate({f >= t} & D) & D``) and, when the Domain is the whole
+array box ``E`` (the binary extent), with grey erosion (``{erode_D f >= t} ==
+erode({f >= t})``).  For a smaller Domain the binary erosion still reads ``E - D`` as
+background; filling it gives the exact form ``{erode_D f >= t} == erode({f >= t} | (E - D))
+& D``.
 
 Algorithm (numpy reference, separable):
 

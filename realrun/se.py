@@ -87,6 +87,20 @@ class StructElem:
                     return False
         return True
 
+    def contains_origin(self) -> bool:
+        """True when the element contains the origin (cached; from the exact row form)."""
+        cached = self.__dict__.get("_has_origin")
+        if cached is not None:
+            return cached
+        o, lo, hi = self.rows()
+        if len(o):
+            z = np.all(o == 0, axis=1)
+            ok = bool(np.any(z & (lo <= 0) & (hi >= 0)))
+        else:
+            ok = False
+        self.__dict__["_has_origin"] = ok
+        return ok
+
     def reach(self):
         """Per-axis bound ``(lead_reach (nlead,), x_reach)`` on the displacement of any point
         (from the decomposition, so it never needs the full row form)."""

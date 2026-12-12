@@ -47,8 +47,14 @@ of the atlas by the same element -- the same engines, cost model and semantics a
 region -- is the per-element result for all of them; the shelves keep the rows long, which
 the engines prefer.  Elements are grouped by the size class of their height and
 cross-section so that one large element does not inflate the slots of many small ones.
-Results are moved back and clipped to the family's extent (outside the extent is
-background, as for single regions).
+Results are moved back and clipped to the family's extent.  Every element uses the
+family's extent with the single-region border rule (``border="ignore"`` by default: the
+erosion ignores element positions outside the extent): before an erosion the part of each
+slot that lies outside the extent is filled as foreground, the atlas is eroded with the
+background rule (the slot margins and gaps keep the elements apart), and the fill is cut
+away again with the extent.  An element that does not contain the origin can erode to
+points far from its input (where the whole window lies outside the extent), which no slot
+holds; such an element runs element by element instead.
 
 Storage (structure of arrays, one store for all elements)
 ---------------------------------------------------------
@@ -1135,7 +1141,8 @@ def to_labels(F, overlap="error", box=None, native="auto") -> np.ndarray:
 ATLAS_MAX_PIXELS = 1 << 24
 
 
-def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", info=None):
+def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", info=None,
+               border="ignore"):
     """Apply the single-region operations ``seq`` (tuple of ``"dilate"`` / ``"erode"``)
     to every element in one batch (see the module docstring).  Returns a family."""
     from . import morph as M
@@ -1144,10 +1151,16 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
         raise TypeError("expected a StructElem")
     if se.ndim != F.ndim:
         raise ValueError("element ndim %d != family ndim %d" % (se.ndim, F.ndim))
+    M._check_border(border)
     m = F.count()
     meta = _meta(F)
-    ne = np.flatnonzero(F.run_counts() > 0)
+    fill = F.extent is not None and border == "ignore" and "erode" in seq
     rec = {"op": "+".join(seq), "count": m, "batches": 0, "engines": []}
+    if fill:
+        rec["border"] = "ignore"
+        if not se.contains_origin():
+            return _morph_each_loop(F, se, seq, path, dense_threshold, native, info, rec)
+    ne = np.flatnonzero(F.run_counts() > 0)
     if not len(ne):
         if info is not None:
             info.clear()
@@ -1185,11 +1198,17 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
                                                    shape, lay["shelf_ptr"]))
         else:
             A = _atlas_build(F, lay)
+        outside = _atlas_outside(F, lay, mlead, mx, shape) if fill else None
         for i, op in enumerate(seq):
             sub = {}
-            fn = M.dilate if op == "dilate" else M.erode
-            A = fn(A, se, path=path, dense_threshold=dense_threshold, native=native,
-                   info=sub)
+            if op == "dilate":
+                A = M.dilate(A, se, path=path, dense_threshold=dense_threshold,
+                             native=native, info=sub)
+            else:
+                if outside is not None:
+                    A = _union_atlas(A, outside, native)
+                A = M.erode(A, se, path=path, dense_threshold=dense_threshold,
+                            native=native, info=sub, border="background")
             rec["engines"].append(sub.get("engine"))
             if F.extent is not None and i + 1 < len(seq):
                 if use_c:
@@ -1220,6 +1239,87 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
                                     ext)
         return RunFamily(meta.ndim, meta.frame, meta.quantum, meta.extent, *out)
     return _assemble(meta, m, parts, F)
+
+
+def _morph_each_loop(F, se, seq, path, dense_threshold, native, info, rec):
+    """Element by element (elements that do not contain the origin, see the module
+    docstring): every element, empty ones included, through the single-region ops."""
+    from . import morph as M
+    out = []
+    for i in range(F.count()):
+        X = _element(F, i)
+        for op in seq:
+            fn = M.dilate if op == "dilate" else M.erode
+            X = fn(X, se, path=path, dense_threshold=dense_threshold, native=native)
+        out.append(X)
+    rec["batches"] = 0
+    rec["engines"] = ["per-element"]
+    if info is not None:
+        info.clear()
+        info.update(rec)
+    if not out:
+        return RunFamily.empty(0, F.ndim, extent=F.extent, frame=F.frame, quantum=F.quantum)
+    return RunFamily.from_runsets(out)
+
+
+def _atlas_outside(F, lay, mlead, mx, shape):
+    """Runs (in atlas coordinates) covering the part of every slot of the layout that
+    lies outside the family's extent, as one run set over the atlas, or ``None`` when no
+    slot reaches the outside."""
+    nl = F.nlead
+    upp = _units_per_pixel(F.quantum)
+    ids = lay["ids"]
+    lo = F.box_lo[ids] - mlead                    # slot box, global rows
+    cs = F.box_shape[ids] + 2 * mlead
+    xshift = lay["xshift"] * upp
+    cx0 = xshift + lay["xoff"] * upp              # slot x range, global units
+    cx1 = cx0 + (lay["slot"] - 1) * upp
+    elo = np.array([a for a, _ in F.extent[:-1]], np.int64)
+    ehi = np.array([b for _, b in F.extent[:-1]], np.int64)
+    x0, x1 = _extent_x_units(F.extent, F.quantum)
+    need = (cx0 < x0) | (cx1 > x1)
+    for a in range(nl):
+        need |= (lo[:, a] < elo[a]) | (lo[:, a] + cs[:, a] > ehi[a])
+    j = np.flatnonzero(need)
+    if not len(j):
+        return None
+    cs_j = cs[j]
+    tot = np.prod(cs_j, axis=1)
+    pos = np.repeat(np.arange(len(j), dtype=np.int64), tot)
+    t = _ranges(np.zeros(len(j), np.int64), tot)
+    loc = np.empty((len(t), nl), np.int64)
+    rest = t
+    for a in range(nl - 1, -1, -1):
+        n = cs_j[pos, a]
+        loc[:, a] = rest % n
+        rest = rest // n
+    g = loc + lo[j][pos]
+    inl = np.ones(len(t), bool)
+    for a in range(nl):
+        inl &= (g[:, a] >= elo[a]) & (g[:, a] < ehi[a])
+    a0, a1 = cx0[j][pos], cx1[j][pos]
+    # rows outside the extent: the whole slot row; rows inside: the bands beyond x0 / x1
+    s_parts = [a0[~inl], a0[inl & (a0 < x0)], np.maximum(a0, x1)[inl & (a1 > x1)]]
+    e_parts = [a1[~inl], np.minimum(a1, x0)[inl & (a0 < x0)], a1[inl & (a1 > x1)]]
+    r_parts = [np.flatnonzero(~inl), np.flatnonzero(inl & (a0 < x0)),
+               np.flatnonzero(inl & (a1 > x1))]
+    r = np.concatenate(r_parts)
+    s = np.concatenate(s_parts) - xshift[j][pos[r]]
+    e = np.concatenate(e_parts) - xshift[j][pos[r]]
+    key = lay["bstart"][j][pos[r]] + loc[r, 0]
+    for a in range(1, nl):
+        key = key * shape[a] + loc[r, a]
+    k, s, e = _normalize(key, s, e)
+    out = RunSet(F.ndim, k, s, e, K.KeySpace((0,) * nl, shape), F.frame, F.quantum,
+                 tuple((0, n) for n in shape) + ((0, lay["W"]),))
+    return out
+
+
+def _union_atlas(A, P, native):
+    from .runset import union
+    out = union(A, P, native=native)
+    out._pix = A._pix and P.on_pixel_boundaries()
+    return out
 
 
 def _atlas_runset(F, shape, W, ptr, s, e):

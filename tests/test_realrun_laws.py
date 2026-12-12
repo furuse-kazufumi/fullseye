@@ -86,6 +86,29 @@ def elems3():
             S.cross((1, 1, 1))]
 
 
+def off_origin(nd):
+    """Elements without the origin (an x shift, a line starting one step out, a row
+    offset with a real segment)."""
+    lead = [0] * (nd - 1)
+    return [S.from_rows([lead], [1.0], [2.0], ndim=nd),
+            S.line((1,) * (nd - 1) + (1,), 1, 2),
+            S.from_rows([[1] + lead[1:]], [-0.5], [0.25], ndim=nd)]
+
+
+def outside_of(ext, el):
+    """The outside of ``ext`` within the element's reach, as a set without an extent."""
+    lead_r, xr = el.reach()
+    pad = [int(r) for r in lead_r] + [int(np.ceil(xr)) + 1]
+    big = tuple((lo - p, hi + p) for (lo, hi), p in zip(ext, pad))
+    return free(R.difference(full(big), inside(full(ext), big)))
+
+
+def erode_by_definition(X, el):
+    """ε_B(X ∪ Eᶜ) ∩ E with the unbounded erosion (no extent involved)."""
+    ext = X.extent
+    return inside(R.erode(R.union(free(X), outside_of(ext, el)), el), ext)
+
+
 def has_origin(el):
     o, lo, hi = el.rows()
     z = np.all(o == 0, axis=1)
@@ -360,19 +383,25 @@ def test_B1_B2_B4_B11_exact(seed, kind):
             assert subset(R.erode(X, big), R.erode(X, a))
 
 
-def test_B3_whole_extent_not_kept_by_design():
-    """B3 (by design): ε(E) and γ(E) shrink at the border; ε(E) is E shrunk by the reach."""
-    E = EXT2
-    F = full(E)
-    shape = tuple(h - l for l, h in E)
+def test_B3_whole_extent_kept():
+    """B3 (exact): ε(E) = E for every element (outside the extent is ignored), γ(E) = E and
+    φ(E) = E for elements containing the origin.  With ``border="background"`` (the
+    earlier rule) ε(E) is E shrunk by the reach."""
+    for E, els in ((EXT2, elems2() + off_origin(2)), (EXT3, elems3() + off_origin(3)),
+                   (((0, 3), (0.25, 7.5)), elems2())):
+        F = full(E)
+        for el in els:
+            assert same(R.erode(F, el), F)
+            assert same(R.erode(F, el, path="runs", native="off"), F)
+            if has_origin(el):
+                assert same(R.opening(F, el), F) and same(R.closing(F, el), F)
+    F = full(EXT2)
+    shape = tuple(h - l for l, h in EXT2)
     for el in elems2():
-        if not el.is_integer():
-            continue
-        e = R.erode(F, el)
-        assert same(e, RunSet.from_dense(_dense.morph(np.ones(shape, bool), el, True)))
-        if has_origin(el):
-            assert not same(e, F)
-    assert not same(R.opening(F, S.disc(3)), F)
+        if el.is_integer():
+            e = R.erode(F, el, border="background")
+            assert same(e, RunSet.from_dense(_dense.morph(np.ones(shape, bool), el, True)))
+    assert not same(R.opening(F, S.disc(3), border="background"), F)
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -387,53 +416,64 @@ def test_B5_extensivity_with_origin(seed, kind):
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_B6_adjunction_conditional(seed):
-    """B6 (conditional): δX ⊆ Y ⇔ X ⊆ εY without an extent; with one, ⇐ always and ⇒
-    when the unclipped dilation stays inside the extent."""
+def test_B6_adjunction(seed):
+    """B6 (exact): δX ⊆ Y ⇔ X ⊆ εY, without an extent and inside one (the erosion that
+    ignores the outside is the upper adjoint of the clipped dilation), for every element.
+    With ``border="background"`` ⇒ can fail at the edge."""
     for X, ext, els, rng in cases(seed, "real"):
         Xf = free(X)
-        for el in els:
+        for el in els + off_origin(len(ext)):
             Y = R.union(R.dilate(Xf, el), free(real(rng, ext, n=3)))
             for A in (Xf, R.union(Xf, free(real(rng, ext, n=2)))):
                 assert subset(R.dilate(A, el), Y) == subset(A, R.erode(Y, el))
-            # with an extent
+            # with an extent, both ways
             Ye = inside(Y, ext)
-            A = R.intersection(R.erode(Ye, el), X)
-            assert subset(R.dilate(A, el), Ye)                         # ⇐
-            if subset(free(R.dilate(Xf, el)), free(full(ext))):
-                assert subset(R.dilate(X, el), Ye) == subset(X, R.erode(Ye, el))
+            for A in (X, R.intersection(R.erode(Ye, el), X), real(rng, ext, n=2)):
+                assert subset(R.dilate(A, el), Ye) == subset(A, R.erode(Ye, el))
+            # δεY ⊆ Y and X ⊆ εδX
+            assert subset(R.dilate(R.erode(Ye, el), el), Ye)
+            assert subset(X, R.erode(R.dilate(X, el), el))
     E = ((0, 1), (0, 10))
     X = RunSet.from_rows([0], [0.0], [1.0], extent=E)
     b = S.box((0, 1))
     Y = R.dilate(X, b)
-    assert subset(R.dilate(X, b), Y) and not subset(X, R.erode(Y, b))
+    assert subset(R.dilate(X, b), Y) and subset(X, R.erode(Y, b))
+    assert not subset(X, R.erode(Y, b, border="background"))
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_B7_B16_duality_on_the_inner_region_by_design(seed):
-    """B7, B16 (by design): duality holds on ε_B(E) (resp. ε_{B⊕B̌}(E)), not at the
-    border."""
+def test_B7_B16_duality(seed):
+    """B7, B16 (exact): ε_B X = ∁δ_{B̌}∁X and X•B = ∁(∁X∘B̌) with the complement inside the
+    extent, for every element.  With ``border="background"`` they hold only on ε_B(E)
+    (resp. ε_{B⊕B̌}(E)) of that rule."""
+    c = R.complement
     for X, ext, els, rng in cases(seed, "real"):
+        for el in els + off_origin(len(ext)):
+            rf = el.reflected()
+            assert same(R.erode(X, el), c(R.dilate(c(X), rf)))
+            assert same(R.closing(X, el), c(R.opening(c(X), rf)))
+            assert same(R.opening(X, el), c(R.closing(c(X), rf)))
+        bg = dict(border="background")
         for el in els:
             rf = el.reflected()
-            c = R.complement
-            I = R.erode(full(ext), el)
-            lhs = R.intersection(R.erode(X, el), I)
+            I = R.erode(full(ext), el, **bg)
+            lhs = R.intersection(R.erode(X, el, **bg), I)
             rhs = R.intersection(c(R.dilate(c(X), rf)), I)
             assert same(lhs, rhs)
-            I2 = R.erode(full(ext), mink(el, rf))
-            assert same(R.intersection(R.closing(X, el), I2),
-                        R.intersection(c(R.opening(c(X), rf)), I2))
+            I2 = R.erode(full(ext), mink(el, rf), **bg)
+            assert same(R.intersection(R.closing(X, el, **bg), I2),
+                        R.intersection(c(R.opening(c(X), rf, **bg)), I2))
     F = full(EXT2)
     el = S.box((1, 1))
-    assert not same(R.erode(F, el), R.complement(R.dilate(R.complement(F), el.reflected())))
+    assert same(R.erode(F, el), c(R.dilate(c(F), el.reflected())))
+    assert not same(R.erode(F, el, border="background"), c(R.dilate(c(F), el.reflected())))
 
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_B8_B10_composition_conditional(seed):
     """B8, B10 (conditional): δ_A δ_B = δ_{A⊕B} and ε_A ε_B = ε_{A⊕B} without an extent;
-    with one, ⊆ for dilation (equal for boxes in a box) and equal for erosion when the
-    element applied first contains the origin."""
+    with one, δ_A δ_B ⊆ δ_{A⊕B} and ε_{A⊕B} ⊆ ε_A ε_B (the adjoint inclusion), equal for
+    boxes in a box."""
     for X, ext, els, rng in cases(seed, "real"):
         Xf = free(X)
         for a, b in zip(els, els[1:] + els[:1]):
@@ -441,16 +481,26 @@ def test_B8_B10_composition_conditional(seed):
             assert same(R.dilate(R.dilate(Xf, b), a), R.dilate(Xf, ab))
             assert same(R.erode(R.erode(Xf, b), a), R.erode(Xf, ab))
             assert subset(R.dilate(R.dilate(X, b), a), R.dilate(X, ab))
-            if has_origin(b):
-                assert same(R.erode(R.erode(X, b), a), R.erode(X, ab))
+            assert subset(R.erode(X, ab), R.erode(R.erode(X, b), a))
         nl = len(ext) - 1
         b1, b2 = S.box((1,) * nl + (2,)), S.box((0,) * nl + (1,))
         assert same(R.dilate(R.dilate(X, b1), b2), R.dilate(X, mink(b1, b2)))
+        assert same(R.erode(R.erode(X, b1), b2), R.erode(X, mink(b1, b2)))
+        assert same(R.erode(R.erode(X, b2), b1), R.erode(X, mink(b1, b2)))
     # through the outside of the extent: the two-step dilation loses the detour
     E = ((0, 1), (0, 6))
     X = RunSet.from_rows([0], [0.0], [1.0], extent=E)
     a, b = S.from_rows([[0]], [-5.0], [-5.0]), S.from_rows([[0]], [7.0], [7.0])
     assert not same(R.dilate(R.dilate(X, b), a), R.dilate(X, mink(a, b)))
+    # two diagonal segments (both with the origin) in a corner: from (0, 2) the two-step
+    # erosion steps out of the extent first and never reads (2, 2), which the one-step
+    # erosion reads inside the extent
+    m = np.ones((3, 3), bool)
+    m[2, 2] = False
+    X = RunSet.from_dense(m)
+    a, b = S.line((1, 1), 0, 1), S.line((1, -1), 0, 1)
+    assert not same(R.erode(R.erode(X, b), a), R.erode(X, mink(a, b)))
+    assert subset(R.erode(X, mink(a, b)), R.erode(R.erode(X, b), a))
 
 
 def test_B9_disc_radii_do_not_add_by_design():
@@ -487,30 +537,57 @@ def test_B12_translation_invariance_conditional(seed):
 @pytest.mark.parametrize("kind", ["pix", "real"])
 def test_B13_B14_opening_closing(seed, kind):
     """B13 (exact): opening idempotent, anti-extensive, increasing.  B14 (exact): closing
-    idempotent, increasing, and φ^E(X) = φ(X) ∩ ε_B(E)."""
+    idempotent, extensive, increasing; φ^E(X) = ε_B(δ_B X ∪ Eᶜ) ∩ E ⊇ φ_∞(X) ∩ E."""
     for X, ext, els, rng in cases(seed, kind):
         Y = R.union(X, real(rng, ext, n=4))
-        for el in els:
+        for el in els + off_origin(len(ext)):
             o, c = R.opening(X, el), R.closing(X, el)
             assert same(R.opening(o, el), o) and subset(o, X)
             assert subset(o, R.opening(Y, el))
             assert same(R.closing(c, el), c) and subset(c, R.closing(Y, el))
-            unb = inside(R.closing(free(X), el), ext)
-            assert same(c, R.intersection(unb, R.erode(full(ext), el)))
+            assert subset(X, c)
+            assert same(c, erode_by_definition(R.dilate(X, el), el))
+            assert subset(inside(R.closing(free(X), el), ext), c)
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_B15_closing_not_extensive_at_the_border_by_design(seed):
-    """B15 (by design): X ⊆ X•B fails near the extent edge; X ∩ ε_B(E) ⊆ X•B holds; the
-    left inclusion X∘B ⊆ X always holds."""
-    for X, ext, els, rng in cases(seed, "real"):
+@pytest.mark.parametrize("kind", ["pix", "real"])
+def test_B15_opening_in_input_in_closing(seed, kind):
+    """B15 (exact): X∘B ⊆ X ⊆ X•B, also at the extent's edge.  With ``border="background"``
+    the right inclusion holds only on ε_B(E) of that rule (the earlier behaviour)."""
+    bg = dict(border="background")
+    for X, ext, els, rng in cases(seed, kind):
         for el in els:
-            assert subset(R.intersection(X, R.erode(full(ext), el)), R.closing(X, el))
-            assert subset(R.opening(X, el), X)
+            assert subset(R.opening(X, el), X) and subset(X, R.closing(X, el))
+            assert subset(R.intersection(X, R.erode(full(ext), el, **bg)),
+                          R.closing(X, el, **bg))
     E = ((0, 5), (0, 5))
     F = full(E)
-    c = R.closing(F, S.box((1, 1)))
+    assert same(R.closing(F, S.box((1, 1))), F)
+    c = R.closing(F, S.box((1, 1)), **bg)
     assert not subset(F, c) and units(c) == 9 * 256
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_B_edge_erosion_is_the_definition(seed):
+    """The rule itself: ε(X) = ε_B(X ∪ Eᶜ) ∩ E (the unbounded erosion of the set with the
+    outside added), on every path, for 2-D and 3-D, pixel and real endpoints, boxes,
+    polygonal and exact discs and balls, general and off-origin elements, and sets that
+    touch the edge; the closing contains its input there."""
+    for kind in ("pix", "real"):
+        for X, ext, els, rng in cases(seed, kind):
+            nd = len(ext)
+            rim = R.difference(full(ext), R.erode(full(ext), S.box((1,) * nd),
+                                                  border="background"))
+            for A in (X, R.union(X, rim)):
+                for el in els + off_origin(nd):
+                    ref = erode_by_definition(A, el)
+                    assert same(R.erode(A, el), ref)
+                    assert same(R.erode(A, el, path="runs", native="off"), ref)
+                    if el.is_integer() and A.on_pixel_boundaries():
+                        assert same(R.erode(A, el, path="dense"), ref)
+                        assert same(R.erode(A, el, path="dense", native="off"), ref)
+                    assert subset(A, R.closing(A, el))
 
 
 def test_B17_sieve_for_boxes():
@@ -556,15 +633,22 @@ def test_B18_path_and_implementation_independence(seed):
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_B19_pixel_sets_equal_discrete_morphology(seed):
-    """B19 (exact): pixel inputs and integer elements give the discrete result."""
+    """B19 (exact): pixel inputs and integer elements give the discrete result (the
+    erosion of the array padded with foreground, cut back; the dilation of the array)."""
     for X, ext, els, rng in cases(seed, "pix"):
         m = X.to_dense()
-        for el in els:
+        for el in els + off_origin(len(ext))[:2]:
             if not el.is_integer():
                 continue
-            for erode in (False, True):
-                got = (R.erode if erode else R.dilate)(X, el)
-                assert np.array_equal(got.to_dense(), _dense.morph(m, el, erode))
+            fp, c = el.footprint()
+            pad = [(int(v), int(v)) for v in c]
+            big = np.pad(m, pad, constant_values=True)
+            ref = _dense.morph(big, el, True)[tuple(slice(p, p + n) for (p, _), n
+                                                    in zip(pad, m.shape))]
+            assert np.array_equal(R.erode(X, el).to_dense(), ref)
+            assert np.array_equal(R.dilate(X, el).to_dense(), _dense.morph(m, el, False))
+            assert np.array_equal(R.erode(X, el, border="background").to_dense(),
+                                  _dense.morph(m, el, True))
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -586,24 +670,31 @@ def test_B20_row_form_is_the_applied_set(seed):
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_B21_hit_or_miss_depends_on_the_extent_by_design(seed):
-    """B21 (by design): equal where the background element fits in E."""
+def test_B21_hit_or_miss_and_the_extent_conditional(seed):
+    """B21 (conditional): hit-or-miss in E equals the one in a larger E2 cut to E where the
+    foreground element fits in E, and contains it everywhere (the background part ignores
+    the outside of E, and E2 adds only background there)."""
     rng = np.random.default_rng(seed)
     E, E2 = EXT2, ((-3, 12), (-3, 17))
-    hit = S.box((0, 0))
     miss = S.from_rows([[-1], [1], [0], [0]], [0.0, 0.0, -1.0, 1.0], [0.0, 0.0, -1.0, 1.0])
-    for _ in range(3):
-        X = RunSet.from_dense(rng.random((9, 14)) < 0.5)
-        a = R.hit_or_miss(X, hit, miss)
-        b = inside(R.hit_or_miss(inside(X, E2), hit, miss), E)
-        I = R.erode(full(E), miss)
-        assert same(R.intersection(a, I), R.intersection(b, I))
+    for hit in (S.box((0, 0)), S.box((0, 1)), S.box((1, 0))):
+        I = R.erode(full(E), hit, border="background")
+        for _ in range(3):
+            X = RunSet.from_dense(rng.random((9, 14)) < 0.5)
+            a = R.hit_or_miss(X, hit, miss)
+            b = inside(R.hit_or_miss(inside(X, E2), hit, miss), E)
+            assert subset(b, a)
+            assert same(R.intersection(a, I), R.intersection(b, I))
     m = np.zeros((9, 14), bool)
     m[0, 0] = True                                   # isolated pixel in the corner
     X = RunSet.from_dense(m)
-    a = R.hit_or_miss(X, hit, miss)
-    b = inside(R.hit_or_miss(inside(X, E2), hit, miss), E)
-    assert not same(a, b)
+    assert same(R.hit_or_miss(X, S.box((0, 0)), miss), X)
+    m[4, 12:] = True                                 # a segment ending at the right edge
+    X = RunSet.from_dense(m)
+    vert = S.from_rows([[-1], [1]], [0.0, 0.0], [0.0, 0.0])
+    a = R.hit_or_miss(X, S.box((0, 1)), vert)
+    b = inside(R.hit_or_miss(inside(X, E2), S.box((0, 1)), vert), E)
+    assert not same(a, b) and subset(b, a)
 
 
 # ============================================================== G: grey, Domain ===
@@ -713,26 +804,34 @@ def test_G7_threshold_commutes_with_dilation(seed):
 
 
 @pytest.mark.parametrize("seed", SEEDS[:3])
-def test_G8_threshold_and_erosion_by_design(seed):
-    """G8 (by design): binary erosion reads the outside as background, grey erosion
-    ignores it; {ε_D f ≥ t} = ε({f ≥ t} ∪ (E' \\ D)) ∩ D with E' the frame grown by the
-    reach."""
+def test_G8_threshold_commutes_with_erosion_conditional(seed):
+    """G8 (conditional): binary erosion ignores the outside of its extent and grey erosion
+    the outside of its Domain, so {ε_D f ≥ t} = ε({f ≥ t}) when D is the whole extent E;
+    for any D, {ε_D f ≥ t} = ε({f ≥ t} ∪ (E ∖ D)) ∩ D."""
     for F, _, rng in grey_cases(seed):
         Dm = F.domain.to_dense()
+        D = F.domain
         for r in radii_for(F):
             el = S.box(r)
             e = grey_erode(F, r)
-            pad = [(int(v), int(v)) for v in r]
             for t in (-5.0, 0.0, 7.0):
-                Z = np.pad((F.values >= t) | ~Dm, pad, constant_values=True)
-                rhs = _dense.morph(Z, el, True)
-                rhs = rhs[tuple(slice(p, p + n) for (p, _), n in zip(pad, Dm.shape))] & Dm
-                assert np.array_equal((e.values >= t) & Dm, rhs)
+                X = RunSet.from_dense((F.values >= t) & Dm)
+                rhs = R.intersection(R.erode(R.union(X, R.complement(D)), el), D)
+                assert np.array_equal((e.values >= t) & Dm, rhs.to_dense())
+                if Dm.all():
+                    assert np.array_equal(e.values >= t, R.erode(X, el).to_dense())
     f = np.full((5, 5), 9.0)
     img = DomainImage(f)
     lhs = grey_erode(img, (1, 1)).values >= 1.0
-    rhs = _dense.morph(f >= 1.0, S.box((1, 1)), True)
-    assert not np.array_equal(lhs, rhs)
+    X = RunSet.from_dense(f >= 1.0)
+    assert np.array_equal(lhs, R.erode(X, S.box((1, 1))).to_dense())
+    assert not np.array_equal(lhs, R.erode(X, S.box((1, 1)), border="background").to_dense())
+    m = np.ones((5, 5), bool)
+    m[2, 0] = False                                  # a Domain smaller than the extent
+    D = RunSet.from_dense(m)
+    lhs = (grey_erode(DomainImage(f, D), (1, 1)).values >= 1.0) & m
+    plain = R.intersection(R.erode(D, S.box((1, 1))), D)
+    assert not np.array_equal(lhs, plain.to_dense())
 
 
 @pytest.mark.parametrize("seed", SEEDS[:3])
@@ -836,10 +935,10 @@ def test_F2_erode_open_close_each_only_included(seed):
         for el in els:
             for fn in (R.erode, R.opening, R.closing):
                 assert subset(R.union_all(fn(F, el, family="each")), fn(U, el))
-    E = ((0, 1), (0, 6))
+    E = ((0, 1), (0, 8))
     b = S.box((0, 1))
-    F = R.family_of(RunSet.from_rows([0], [0.0], [2.0], extent=E),
-                    RunSet.from_rows([0], [2.0], [4.0], extent=E))
+    F = R.family_of(RunSet.from_rows([0], [1.0], [3.0], extent=E),
+                    RunSet.from_rows([0], [3.0], [5.0], extent=E))
     assert R.is_empty(R.erode(F, b, family="union")) is False
     assert R.is_empty(R.erode(F, b, family="each"), family="union")
     assert R.is_empty(R.opening(F, b, family="each"), family="union")

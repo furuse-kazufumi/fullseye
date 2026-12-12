@@ -18,6 +18,19 @@ NATIVE = _native.available()
 ENGINES = ["numpy-runs", "numpy-dense", "native-runs", "native-bits", "native-dist"]
 
 
+def ref_erode_bg(m, fp, c):
+    return ref_erode(m, fp, c, False)
+
+
+def _erode_ignore(A, el, engine):
+    """Erosion with the outside of the extent ignored, through one given engine (the
+    engines themselves read the outside as background; the fill and the cut are around
+    them)."""
+    Y, pd = M._erosion_input(A, el, "ignore")
+    got, _ = M._apply(Y, el, True, engine, "auto")
+    return M._crop(got, pd) if pd is not None else got
+
+
 def _need(engine):
     if engine.startswith("native") and not NATIVE:
         pytest.skip("native layer not built: %s" % _native.status()["reason"])
@@ -67,9 +80,11 @@ def test_engines_2d_match_brute_force(engine, shape, seed):
             if not _applicable(engine, A, el):
                 continue
             fp, c = el.footprint()
-            for erode, ref in ((False, ref_dilate), (True, ref_erode)):
+            for erode, ref in ((False, ref_dilate), (True, ref_erode_bg)):
                 got, _ = M._apply(A, el, erode, engine, "auto")
                 assert np.array_equal(got.to_dense(), ref(m, fp, c)), (name, el, erode)
+            got = _erode_ignore(A, el, engine)
+            assert np.array_equal(got.to_dense(), ref_erode(m, fp, c)), (name, el, "ignore")
 
 
 @pytest.mark.parametrize("engine", ENGINES)
@@ -83,9 +98,11 @@ def test_engines_3d_match_brute_force(engine, shape, seed):
             if not _applicable(engine, A, el):
                 continue
             fp, c = el.footprint()
-            for erode, ref in ((False, ref_dilate), (True, ref_erode)):
+            for erode, ref in ((False, ref_dilate), (True, ref_erode_bg)):
                 got, _ = M._apply(A, el, erode, engine, "auto")
                 assert np.array_equal(got.to_dense(), ref(m, fp, c)), (name, el, erode)
+            got = _erode_ignore(A, el, engine)
+            assert np.array_equal(got.to_dense(), ref_erode(m, fp, c)), (name, el, "ignore")
 
 
 @pytest.mark.parametrize("engine", ENGINES)
@@ -100,10 +117,13 @@ def test_engines_with_offset_extent(engine):
         if not _applicable(engine, A, el):
             continue
         fp, c = el.footprint()
-        for erode, ref in ((False, ref_dilate), (True, ref_erode)):
+        for erode, ref in ((False, ref_dilate), (True, ref_erode_bg)):
             got, _ = M._apply(A, el, erode, engine, "auto")
             assert got.extent == A.extent
             assert np.array_equal(got.to_dense(), ref(m, fp, c))
+        got = _erode_ignore(A, el, engine)
+        assert got.extent == A.extent
+        assert np.array_equal(got.to_dense(), ref_erode(m, fp, c))
 
 
 @pytest.mark.parametrize("native", ["off", "auto"])

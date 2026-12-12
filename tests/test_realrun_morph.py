@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""Binary morphology on runs against a brute-force dense reference (background outside the
-array), real-endpoint rules by hand, the dense switch and the optional native layer."""
+"""Binary morphology on runs against a brute-force dense reference (outside the array is
+ignored by erosion; the earlier rule, background outside, with ``border="background"``),
+real-endpoint rules by hand, the dense switch and the optional native layer."""
 import numpy as np
 import pytest
 
@@ -29,10 +30,13 @@ def ref_dilate(m, fp, c):
     return out
 
 
-def ref_erode(m, fp, c):
+def ref_erode(m, fp, c, outside=True):
+    """``out[p] = all(m[p + b])`` over the element positions ``p + b`` inside the array;
+    a position outside the array counts as ``outside`` (True: ignored, the default rule;
+    False: background)."""
     out = np.ones_like(m)
     for idx in np.argwhere(fp):
-        out &= _shift(m, tuple(-int(i - cc) for i, cc in zip(idx, c)))
+        out &= _shift(m, tuple(-int(i - cc) for i, cc in zip(idx, c)), fill=outside)
     return out
 
 
@@ -75,6 +79,8 @@ def test_binary_2d_matches_dense_reference(shape, seed):
             for op, ref in ((R.dilate, ref_dilate), (R.erode, ref_erode)):
                 got = op(A, el, path="runs", native="off").to_dense()
                 assert np.array_equal(got, ref(m, fp, c)), (name, el, op.__name__)
+            got = R.erode(A, el, path="runs", native="off", border="background").to_dense()
+            assert np.array_equal(got, ref_erode(m, fp, c, False)), (name, el, "background")
 
 
 @pytest.mark.parametrize("shape", [(1, 1, 1), (3, 1, 8), (5, 7, 9), (9, 11, 13)])
@@ -87,6 +93,8 @@ def test_binary_3d_matches_dense_reference(shape, seed):
             for op, ref in ((R.dilate, ref_dilate), (R.erode, ref_erode)):
                 got = op(A, el, path="runs", native="off").to_dense()
                 assert np.array_equal(got, ref(m, fp, c)), (name, el, op.__name__)
+            got = R.erode(A, el, path="runs", native="off", border="background").to_dense()
+            assert np.array_equal(got, ref_erode(m, fp, c, False)), (name, el, "background")
 
 
 @pytest.mark.parametrize("shape,elems", [((24, 31), [S.box((2, 2)), S.disc(3, exact=True),
@@ -105,6 +113,12 @@ def test_opening_closing_tophat_match_dense(shape, elems, seed):
             assert np.array_equal(R.closing(A, el, path="runs").to_dense(), cl_ref)
             assert np.array_equal(R.top_hat(A, el, path="runs").to_dense(), m & ~op_ref)
             assert np.array_equal(R.bottom_hat(A, el, path="runs").to_dense(), cl_ref & ~m)
+            assert not np.any(m & ~cl_ref)                       # closing contains A
+            bg = dict(path="runs", border="background")
+            op_bg = ref_dilate(ref_erode(m, fp, c, False), fp, c)
+            cl_bg = ref_erode(ref_dilate(m, fp, c), fp, c, False)
+            assert np.array_equal(R.opening(A, el, **bg).to_dense(), op_bg)
+            assert np.array_equal(R.closing(A, el, **bg).to_dense(), cl_bg)
 
 
 def test_hit_or_miss_matches_dense():
@@ -117,6 +131,15 @@ def test_hit_or_miss_matches_dense():
     fm, cm = miss.footprint()
     ref = ref_erode(m, fh, ch) & ref_erode(~m, fm, cm)
     assert np.array_equal(R.hit_or_miss(A, hit, miss).to_dense(), ref)
+    # the earlier rule: both erosions read the outside as background
+    ref = ref_erode(m, fh, ch, False) & ref_erode(~m, fm, cm, False)
+    assert np.array_equal(R.hit_or_miss(A, hit, miss, border="background").to_dense(), ref)
+    # at the edge, the visible part of the pattern decides: an isolated pixel in a corner
+    m = np.zeros((5, 6), bool)
+    m[0, 0] = True
+    iso = S.from_rows([[-1], [1], [0], [0]], [0.0, 0.0, -1.0, 1.0], [0.0, 0.0, -1.0, 1.0])
+    got = R.hit_or_miss(RunSet.from_dense(m), S.box((0, 0)), iso)
+    assert np.array_equal(got.to_dense(), m)
 
 
 @pytest.mark.parametrize("ndim,r", [(2, 1), (2, 3), (2, 7), (2, 12), (3, 1), (3, 3), (3, 7)])
@@ -294,9 +317,9 @@ def test_unbounded_dilation_without_extent_matches_padded_dense():
         got = R.dilate(A, el).translate((pad, pad)).to_dense(box=((0, big.shape[0]),
                                                                   (0, big.shape[1])))
         assert np.array_equal(got, ref)
-        # erosion without an extent: rows that are absent are background
+        # erosion without an extent: rows that are absent are background (no edge)
         assert np.array_equal(R.erode(A, el).with_extent(((0, 9), (0, 12))).to_dense(),
-                              ref_erode(m, fp, c))
+                              ref_erode(m, fp, c, False))
 
 
 def test_dense_switch_3d():

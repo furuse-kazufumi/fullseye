@@ -1,9 +1,27 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Binary morphology on real-endpoint runs, with the engine choice (dense switch).
 
-Border convention: **outside the extent is background**.  Dilation results are clipped to
-the extent; erosion treats rows and x positions outside the extent (or with no runs) as
-background.  Without an extent the operations are unbounded (no clipping).
+Border convention: **outside the extent is ignored** (``border="ignore"``, the default) --
+the same rule as grey morphology in a Domain.  Dilation results are clipped to the extent.
+Erosion at a point of the extent reads only the element positions that fall inside the
+extent: a position outside counts as neither foreground nor background (equivalently, the
+outside is foreground for erosion and background for dilation)::
+
+    erode(X) = {p in E : (p + B) & E <= X} = erode_unbounded(X | (outside of E)) & E
+
+So the erosion of the whole extent is the whole extent, the closing contains its input,
+erosion is the upper adjoint of the clipped dilation inside the extent, and erosion and
+dilation are dual under the complement inside the extent (with the reflected element).
+Rows and x positions of the extent that hold no runs are background as usual.  Without an
+extent the operations are unbounded (no clipping, no edge) and ``border`` plays no part.
+
+``border="background"`` keeps the earlier rule (outside the extent is background: erosion
+shrinks at the extent's edge and the closing need not contain its input).
+
+Implementation of ``"ignore"``: the outside of the extent within the element's reach is
+added as foreground runs (only near the input when the element contains the origin, since
+the erosion then stays inside the input), the set is eroded with the background rule in
+the extent grown by the reach (any engine), and the result is cut back to the extent.
 
 Real endpoints: an element row ``(offset, [lo, hi])`` maps the half-open run ``[s, e)`` to
 ``[s + lo, e + hi)`` in row ``key + offset`` (dilation) and to ``[s - lo, e - hi)`` in row
@@ -50,8 +68,9 @@ from . import _dense
 from . import family as FM
 from . import _keys as K
 from . import _native
-from .runset import (RunSet, _extent_x_units, _merge_sorted, _normalize, _sweep, _to_units,
-                     _units_per_pixel, complement, difference, intersection)
+from .runset import (RunSet, _extent_space, _extent_x_units, _merge_sorted, _normalize,
+                     _sweep, _to_units, _units_per_pixel, complement, difference,
+                     intersection)
 from .se import StructElem
 
 #: Legacy rule (first version): mean runs per occupied row at or above which a fixed switch
@@ -392,6 +411,181 @@ def _run_runs(A: RunSet, se: StructElem, erode: bool) -> RunSet:
     return A._like(k, s, e, w.space, normalized=True)
 
 
+# ------------------------------------------------------ border: outside is ignored ---
+#: Border rules of erosion with an extent (see the module docstring).
+BORDERS = ("ignore", "background")
+
+
+def _check_border(border):
+    if border not in BORDERS:
+        raise ValueError("border must be 'ignore' or 'background', got %r" % (border,))
+
+
+def _box_dilate(mask, r):
+    """Boolean grid dilated by the box of half-widths ``r`` (one per axis), no wrap."""
+    out = mask
+    for ax, rr in enumerate(r):
+        n = out.shape[ax]
+        if rr <= 0 or n == 0:
+            continue
+        cs = np.cumsum(out, axis=ax, dtype=np.int64)
+        zshape = list(out.shape)
+        zshape[ax] = 1
+        cs = np.concatenate([np.zeros(zshape, np.int64), cs], axis=ax)
+        i = np.arange(n)
+        a = np.clip(i - rr, 0, n)
+        b = np.clip(i + rr + 1, 0, n)
+        out = (np.take(cs, b, axis=ax) - np.take(cs, a, axis=ax)) > 0
+    return out
+
+
+class _Pad:
+    """The extent ``E`` of a run set, the extent grown by an element's reach (``outer``)
+    and the rows of ``E`` inside the grown key space (``inner``)."""
+
+    def __init__(self, A, se):
+        E = A.extent
+        q = A.quantum
+        self.upp = _units_per_pixel(q)
+        lead_r, xr = se.reach()
+        self.pl = [int(v) for v in lead_r]
+        self.xr = float(xr)
+        self.padu = int(math.ceil(self.xr)) * self.upp
+        self.x0u, self.x1u = _extent_x_units(E, q)
+        self.E = E
+        self.Es = A.space
+        self.G = K.grow(self.Es, self.pl, self.pl)
+        self.outer = tuple((lo - p, hi + p) for (lo, hi), p in zip(E[:-1], self.pl)) + \
+            (((self.x0u - self.padu) * q, (self.x1u + self.padu) * q),)
+        gst = self.G.strides
+        idx = np.zeros((1,) * len(self.Es.shape), np.int64)
+        for a, (n, p) in enumerate(zip(self.Es.shape, self.pl)):
+            sh = [1] * len(self.Es.shape)
+            sh[a] = int(n)
+            idx = idx + ((np.arange(int(n), dtype=np.int64) + p) * gst[a]).reshape(sh)
+        self.inner = idx.reshape(-1)
+
+
+def _pad_outside(A, se, pd):
+    """``A`` plus the outside of its extent (within the element's reach) as foreground
+    runs, in the grown extent ``pd.outer``.  When the element contains the origin the
+    erosion stays inside ``A``, so only the outside rows and edge bands that a point of
+    ``A`` can read get runs."""
+    nE = pd.Es.size
+    gshape = tuple(int(n) for n in pd.G.shape)
+    ptr = A.row_ptr
+    cnt = np.diff(ptr)
+    x0u, x1u, padu = pd.x0u, pd.x1u, pd.padu
+    inside = np.zeros(pd.G.size, bool)
+    inside[pd.inner] = True
+    occ = cnt > 0
+    first = ptr[:-1][occ]
+    last = ptr[1:][occ] - 1
+    if pd.contains_origin:
+        xr_u = int(math.ceil(pd.xr * pd.upp))
+
+        def near(rows):
+            g = np.zeros(pd.G.size, bool)
+            g[pd.inner] = rows
+            return _box_dilate(g.reshape(gshape), pd.pl).reshape(-1)
+
+        full_rows = (near(occ) & ~inside) if any(pd.pl) else np.zeros(pd.G.size, bool)
+        if padu:
+            nl = np.zeros(nE, bool)
+            nl[occ] = A.ustarts[first] < x0u + xr_u
+            nr = np.zeros(nE, bool)
+            nr[occ] = A.uends[last] > x1u - xr_u
+            if any(pd.pl):
+                band_l = near(nl)[pd.inner]
+                band_r = near(nr)[pd.inner]
+            else:
+                band_l, band_r = nl, nr
+        else:
+            band_l = band_r = np.zeros(nE, bool)
+    else:
+        full_rows = ~inside
+        band_l = band_r = np.full(nE, bool(padu))
+    # the first (last) run touching the edge takes the band in; otherwise a band run
+    m_l = np.zeros(nE, bool)
+    m_l[occ] = A.ustarts[first] <= x0u
+    m_l &= band_l
+    m_r = np.zeros(nE, bool)
+    m_r[occ] = A.uends[last] >= x1u
+    m_r &= band_r
+    add_l = band_l & ~m_l
+    add_r = band_r & ~m_r
+    gcnt = full_rows.astype(np.int64)
+    gcnt[pd.inner] = cnt + add_l + add_r
+    gptr = np.zeros(pd.G.size + 1, np.int64)
+    np.cumsum(gcnt, out=gptr[1:])
+    tot = int(gptr[-1])
+    s = np.empty(tot, np.int64)
+    e = np.empty(tot, np.int64)
+    pos = gptr[:-1][full_rows]
+    s[pos] = x0u - padu
+    e[pos] = x1u + padu
+    base = gptr[pd.inner]
+    pos = base[add_l]
+    s[pos] = x0u - padu
+    e[pos] = x0u
+    n = len(A)
+    if n:
+        row = np.repeat(np.arange(nE, dtype=np.int64), cnt)
+        dest = base[row] + add_l[row] + (np.arange(n, dtype=np.int64) - ptr[row])
+        s[dest] = A.ustarts
+        e[dest] = A.uends
+        s[base[m_l]] = x0u - padu
+        e[(base + add_l + cnt - 1)[m_r]] = x1u + padu
+    pos = (base + add_l + cnt)[add_r]
+    s[pos] = x1u
+    e[pos] = x1u + padu
+    Y = RunSet(A.ndim, None, s, e, pd.G, A.frame, A.quantum, pd.outer, ptr=gptr)
+    Y._pix = A._pix
+    return Y
+
+
+def _crop(out, pd):
+    """Rows of the extent of ``out`` (a set over the grown space), clipped to the extent."""
+    if out.space != pd.G:
+        out = out.with_extent(pd.outer)
+    ptr = out.row_ptr
+    a = ptr[pd.inner]
+    c = ptr[pd.inner + 1] - a
+    tot = int(c.sum())
+    if tot:
+        off = np.zeros(len(c), np.int64)
+        np.cumsum(c[:-1], out=off[1:])
+        ri = np.repeat(a - off, c) + np.arange(tot, dtype=np.int64)
+        s = np.maximum(out.ustarts[ri], pd.x0u)
+        e = np.minimum(out.uends[ri], pd.x1u)
+        keep = e > s
+        if not keep.all():
+            row = np.repeat(np.arange(len(c), dtype=np.int64), c)[keep]
+            c = np.bincount(row, minlength=len(c))
+            s, e = s[keep], e[keep]
+    else:
+        s = e = np.zeros(0, np.int64)
+    ptr2 = np.zeros(len(c) + 1, np.int64)
+    np.cumsum(c, out=ptr2[1:])
+    R = RunSet(out.ndim, None, s, e, pd.Es, out.frame, out.quantum, pd.E, ptr=ptr2)
+    R._pix = out._pix
+    return R
+
+
+def _erosion_input(A, se, border):
+    """``(Y, pad)``: the set the background-rule erosion runs on, and the crop to apply
+    after it (``None`` when the erosion runs on ``A`` itself)."""
+    if border == "background" or A.extent is None:
+        return A, None
+    if A.space != _extent_space(A.extent):
+        A = A.with_extent(A.extent)
+    pd = _Pad(A, se)
+    pd.contains_origin = se.contains_origin()
+    if pd.Es.size == 0 or pd.x1u <= pd.x0u:
+        return A, None                   # empty extent: every set is empty
+    return _pad_outside(A, se, pd), pd
+
+
 # ---------------------------------------------------------------------- public ops ---
 _NATIVE_ENGINE = {"native-runs": _native.ENGINE_RUNS, "native-bits": _native.ENGINE_BITS,
                   "native-dist": _native.ENGINE_DIST}
@@ -417,6 +611,21 @@ def _apply0(A, se, erode, engine, native):
     return _run_runs(A, se, erode), False
 
 
+def _half(A, se, erode, path, dense_threshold, native, name, border):
+    """One dilation or erosion with its own engine choice -> (result, record, native)."""
+    pd = None
+    if erode:
+        A, pd = _erosion_input(A, se, border)
+    chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native, erode)
+    out, used = _apply(A, se, erode, engine, native)
+    if pd is not None:
+        rec["border"] = "ignore"
+        out = _crop(out, pd)
+    elif erode and A.extent is not None:
+        rec["border"] = "background"
+    return out, rec, used
+
+
 def _family(A, family, name):
     """Family dispatch: ``(A, each)`` -- ``A`` merged for ``family="union"``, ``each`` True
     when the operation runs element-wise."""
@@ -430,14 +639,16 @@ def _family(A, family, name):
     return A, True
 
 
-def _op(A, se, erode, path, dense_threshold, native, info, name, family=None):
+def _op(A, se, erode, path, dense_threshold, native, info, name, family=None,
+        border="ignore"):
+    _check_border(border)
     A, each = _family(A, family, name)
     if each:
         return FM.morph_each(A, se, ("erode" if erode else "dilate",), path=path,
-                             dense_threshold=dense_threshold, native=native, info=info)
+                             dense_threshold=dense_threshold, native=native, info=info,
+                             border=border)
     _check(A, se)
-    chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native, erode)
-    out, used = _apply(A, se, erode, engine, native)
+    out, rec, used = _half(A, se, erode, path, dense_threshold, native, name, border)
     _record(rec, info, used)
     return out
 
@@ -445,9 +656,15 @@ def _op(A, se, erode, path, dense_threshold, native, info, name, family=None):
 _FAMILY_DOC = """
 
     Region families: ``family="each"`` applies the operation to every element in one
-    batch (a family of the same count and order; elements may come to overlap),
-    ``family="union"`` merges the elements first (one region).  A family without
-    ``family=`` raises ``TypeError``."""
+    batch (a family of the same count and order; elements may come to overlap; every
+    element uses the family's extent), ``family="union"`` merges the elements first (one
+    region).  A family without ``family=`` raises ``TypeError``."""
+
+_BORDER_DOC = """
+
+    ``border``: ``"ignore"`` (default) -- element positions outside the extent are ignored
+    by the erosion; ``"background"`` -- they count as background (the earlier rule).  No
+    effect without an extent."""
 
 
 def dilate(A, se, *, path="auto", dense_threshold=None, native="auto", info=None,
@@ -457,45 +674,50 @@ def dilate(A, se, *, path="auto", dense_threshold=None, native="auto", info=None
 
 
 def erode(A, se, *, path="auto", dense_threshold=None, native="auto", info=None,
-          family=None) -> RunSet:
-    """Binary erosion (Minkowski difference); outside the extent is background."""
-    return _op(A, se, True, path, dense_threshold, native, info, "erode", family)
+          family=None, border="ignore") -> RunSet:
+    """Binary erosion (Minkowski difference) inside the extent: a point ``p`` stays when
+    every position of ``p + se`` that lies inside the extent is in ``A``.  The whole
+    extent erodes to itself."""
+    return _op(A, se, True, path, dense_threshold, native, info, "erode", family, border)
 
 
-def _pair(A, se, first_erode, path, dense_threshold, native, info, name, family=None):
+def _pair(A, se, first_erode, path, dense_threshold, native, info, name, family=None,
+          border="ignore"):
+    _check_border(border)
     A, each = _family(A, family, name)
     if each:
         seq = ("erode", "dilate") if first_erode else ("dilate", "erode")
         return FM.morph_each(A, se, seq, path=path, dense_threshold=dense_threshold,
-                             native=native, info=info)
+                             native=native, info=info, border=border)
     _check(A, se)
     # each half is chosen on its own input (the intermediate result can be far sparser)
-    chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native,
-                                       first_erode)
-    mid, u1 = _apply(A, se, first_erode, engine, native)
-    chosen2, engine2, rec2 = _choose_path(mid, se, path, dense_threshold, name, native,
-                                          not first_erode)
-    out, u2 = _apply(mid, se, not first_erode, engine2, native)
-    rec["second"] = {"path": chosen2, "engine": engine2, "reason": rec2["reason"]}
+    mid, rec, u1 = _half(A, se, first_erode, path, dense_threshold, native, name, border)
+    out, rec2, u2 = _half(mid, se, not first_erode, path, dense_threshold, native, name,
+                          border)
+    rec["second"] = {"path": rec2["path"], "engine": rec2["engine"],
+                     "reason": rec2["reason"]}
+    if "border" in rec2:
+        rec["border"] = rec2["border"]
     _record(rec, info, u1 or u2)
     return out
 
 
 def opening(A, se, *, path="auto", dense_threshold=None, native="auto", info=None,
-            family=None) -> RunSet:
-    """Erosion then dilation (each half chooses its engine on its own input)."""
-    return _pair(A, se, True, path, dense_threshold, native, info, "opening", family)
+            family=None, border="ignore") -> RunSet:
+    """Erosion then dilation (each half chooses its engine on its own input).  Idempotent,
+    contained in ``A``, increasing."""
+    return _pair(A, se, True, path, dense_threshold, native, info, "opening", family, border)
 
 
 def closing(A, se, *, path="auto", dense_threshold=None, native="auto", info=None,
-            family=None) -> RunSet:
-    """Dilation (clipped to the extent) then erosion with background outside.
+            family=None, border="ignore") -> RunSet:
+    """Dilation (clipped to the extent) then erosion (outside the extent ignored).
 
-    With an extent the closing is **not** extensive near the extent's edge: the erosion
-    reads the outside as background, so points of ``A`` within the element's reach of the
-    edge can disappear (``closing(A) == closing_unbounded(A) & erode(full, se)``).  Without
-    an extent ``A`` is always contained in its closing."""
-    return _pair(A, se, False, path, dense_threshold, native, info, "closing", family)
+    Idempotent, increasing and extensive: ``A`` is contained in its closing, also at the
+    extent's edge.  With ``border="background"`` the erosion reads the outside as
+    background and points of ``A`` within the element's reach of the edge can disappear
+    (then ``closing(A) == closing_unbounded(A) & erode(full, se, border="background")``)."""
+    return _pair(A, se, False, path, dense_threshold, native, info, "closing", family, border)
 
 
 def _hat_family(A, family, name):
@@ -516,8 +738,8 @@ def top_hat(A, se, family=None, **kw) -> RunSet:
 
 
 def bottom_hat(A, se, family=None, **kw) -> RunSet:
-    """Black top-hat: ``closing(A) - A`` (near the extent's edge the closing need not
-    contain ``A``, see :func:`closing`)."""
+    """Black top-hat: ``closing(A) - A`` (the closing contains ``A``, so this is the set
+    the closing adds)."""
     A, fam = _hat_family(A, family, "bottom_hat")
     info = kw.pop("info", None)
     sub = {}
@@ -530,7 +752,15 @@ def bottom_hat(A, se, family=None, **kw) -> RunSet:
 
 def hit_or_miss(A, se_hit, se_miss, family=None, **kw) -> RunSet:
     """``erode(A, hit) & erode(complement(A), miss)``; the complement is taken inside the
-    extent, so the background does not continue past the extent (needs an extent)."""
+    extent (needs an extent).
+
+    At the extent's edge both erosions ignore the positions outside the extent (the
+    default ``border="ignore"``): a pattern cut by the edge matches when its part inside
+    the extent matches, so the background element is not required to find background
+    beyond the edge.  With ``border="background"`` both erosions read the outside as
+    background, so the foreground element fails there while the background element (an
+    erosion of the complement) cannot find background beyond the edge either: no point
+    whose pattern leaves the extent matches."""
     A, fam = _hat_family(A, family, "hit_or_miss")
     if A.extent is None:
         raise ValueError("hit_or_miss needs an extent for the background")
@@ -541,3 +771,5 @@ def hit_or_miss(A, se_hit, se_miss, family=None, **kw) -> RunSet:
 
 for _f in (dilate, erode, opening, closing, top_hat, bottom_hat, hit_or_miss):
     _f.__doc__ += _FAMILY_DOC
+for _f in (erode, opening, closing, top_hat, bottom_hat, hit_or_miss):
+    _f.__doc__ += _BORDER_DOC

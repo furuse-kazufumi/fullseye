@@ -11,6 +11,8 @@ import realrun as R
 from realrun import _dense, _native, family as FM, se as S
 from realrun.runset import RunSet
 
+from test_realrun_morph import ref_dilate, ref_erode
+
 NATIVE = _native.available()
 SEEDS = [0, 1, 2]
 SHAPES = [(23, 31), (1, 19), (17, 1), (5, 8, 13), (1, 1, 9)]
@@ -98,10 +100,16 @@ def _elements(nd):
     return [S.box((1, 1, 1)), S.box((0, 1, 2)), S.sphere(3, 2), S.sphere(3, 2, exact=True)]
 
 
-def _dense_seq(mask, el, seq):
+def _dense_seq(mask, el, seq, outside=True):
+    """Brute-force reference (the array box is the extent; erosion ignores the outside,
+    or reads it as background with ``outside=False``)."""
+    fp, c = el.footprint()
     out = mask
     for op in seq:
-        out = _dense.morph(out, el, op == "erode")
+        if op == "erode":
+            out = ref_erode(out, fp, c, outside)
+        else:
+            out = ref_dilate(out, fp, c)
     return out
 
 
@@ -183,6 +191,38 @@ def test_per_element_morphology_matches_dense(shape, seed, op):
         d = _dense_of(got)
         for i, r in enumerate(F):
             assert np.array_equal(d[i], _dense_seq(r.to_dense(), el, SEQS[op])), (op, el.name, i)
+        if op != "dilate":
+            got = getattr(R, op)(F, el, family="each", border="background")
+            d = _dense_of(got)
+            for i, r in enumerate(F):
+                ref = _dense_seq(r.to_dense(), el, SEQS[op], False)
+                assert np.array_equal(d[i], ref), (op, el.name, i, "background")
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+@pytest.mark.parametrize("op", sorted(SEQS))
+def test_per_element_morphology_at_the_extent_edge(seed, op):
+    """Elements that touch the extent's edge (the fill of the slots outside the extent),
+    elements without the origin (element by element) and empty elements."""
+    rng = np.random.default_rng(seed)
+    for shape in ((9, 13), (4, 6, 11)):
+        m = rng.random(shape) < 0.55
+        F = R.connection(RunSet.from_dense(m), 4 if len(shape) == 2 else 6)
+        F = R.concat(F, RunFamily_empty_like(F, 1),
+                     R.family_of(RunSet.full(tuple((0, n) for n in shape))))
+        nd = len(shape)
+        els = _elements(nd) + [S.line((1,) * nd, 0, 2), S.line((1,) * nd, 1, 2),
+                               S.from_rows([[0] * (nd - 1)], [1.0], [2.0], ndim=nd),
+                               S.from_rows([[1] + [0] * (nd - 2), [0] * (nd - 1)],
+                                           [0.0, -2.0], [0.0, -2.0], ndim=nd)]
+        for el in els:
+            for native in ("auto", "off"):
+                got = getattr(R, op)(F, el, family="each", native=native)
+                assert R.count(got) == F.count()
+                for i, r in enumerate(F):
+                    ref = _dense_seq(r.to_dense(), el, SEQS[op])
+                    assert np.array_equal(got[i].to_dense(), ref), (op, el.name, i, native)
+                    assert got[i].equals(getattr(R, op)(r, el, native=native))
 
 
 @pytest.mark.skipif(not NATIVE, reason="native layer not built")
