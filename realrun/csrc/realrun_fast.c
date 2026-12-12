@@ -3551,3 +3551,1185 @@ void rr_copy(double *dst, const double *src, i64 n)
 		memcpy(dst + a, src + a, sizeof(double) * (size_t)(b - a));
 	}
 }
+
+/* =============================================================== region families === */
+/* A family is several run sets in one store: eptr (m + 1) gives the runs of element i,
+ * [eptr[i], eptr[i + 1]); each element has a leading-axis box blo / bsh (m x nlead; shape
+ * 0 for an empty element) and a CSR row index over that box: the rows of element i are
+ * rptr[roff[i] .. roff[i] + rows_i] (absolute run positions; rows_i = prod(bsh[i]), 0 for
+ * an empty element).  Runs of an element are in (row, start) order, normalised. */
+typedef struct
+{
+	i64 m;
+	i64 nlead;
+	const i64 *eptr, *s, *e, *blo, *bsh, *roff, *rptr;
+} rr_fam_in_t;
+
+typedef struct
+{
+	i64 m, n, nrp;
+	i64 *eptr, *s, *e, *blo, *bsh, *roff, *rptr;
+} rr_fam_t;
+
+/* growable runs with one extra column (row index or label) */
+typedef struct
+{
+	i64 n, cap;
+	i64 *s, *e, *r;
+} vec3_t;
+
+static void v3_init(vec3_t *v, i64 cap)
+{
+	if (cap < 16)
+	{
+		cap = 16;
+	}
+	v->n = 0;
+	v->cap = cap;
+	v->s = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
+	v->e = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
+	v->r = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
+}
+
+static void v3_reserve(vec3_t *v, i64 need)
+{
+	if (v->n + need > v->cap)
+	{
+		i64 c = v->cap * 2;
+		if (c < v->n + need)
+		{
+			c = v->n + need;
+		}
+		v->s = (i64 *)xrealloc(v->s, sizeof(i64) * (size_t)c);
+		v->e = (i64 *)xrealloc(v->e, sizeof(i64) * (size_t)c);
+		v->r = (i64 *)xrealloc(v->r, sizeof(i64) * (size_t)c);
+		v->cap = c;
+	}
+}
+
+static void v3_free(vec3_t *v)
+{
+	free(v->s);
+	free(v->e);
+	free(v->r);
+	memset(v, 0, sizeof(*v));
+}
+
+static inline i64 fam_rows(const rr_fam_in_t *F, i64 i)
+{
+	return F->roff[i + 1] - F->roff[i] - 1;
+}
+
+/* row index (local to element i's box) of global coordinates c, or -1 outside the box */
+static inline i64 fam_local(const rr_fam_in_t *F, i64 i, const i64 *c)
+{
+	i64 r = 0;
+	for (int d = 0; d < F->nlead; d++)
+	{
+		i64 v = c[d] - F->blo[i * F->nlead + d], n = F->bsh[i * F->nlead + d];
+		if (v < 0 || v >= n)
+		{
+			return -1;
+		}
+		r = r * n + v;
+	}
+	return r;
+}
+
+/* boxes and row index of a family whose eptr, n and m are set, from the global leading
+ * coordinates of every run (n x nlead; runs grouped by element, in row order) */
+static void fam_finish(rr_fam_t *o, int nlead, const i64 *coords)
+{
+	i64 m = o->m;
+	i64 *nr = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	int nt = nthreads_for(o->n + m * 4);
+	o->blo = (i64 *)xcalloc((size_t)(m * nlead + 1), sizeof(i64));
+	o->bsh = (i64 *)xcalloc((size_t)(m * nlead + 1), sizeof(i64));
+	o->roff = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+#pragma omp parallel for schedule(dynamic, 256) num_threads(nt)
+	for (i64 i = 0; i < m; i++)
+	{
+		i64 a = o->eptr[i], b = o->eptr[i + 1], rows = 1;
+		if (a == b)
+		{
+			nr[i] = 0;
+			continue;
+		}
+		for (int d = 0; d < nlead; d++)
+		{
+			i64 lo = coords[a * nlead + d], hi = lo;
+			for (i64 p = a + 1; p < b; p++)
+			{
+				i64 v = coords[p * nlead + d];
+				lo = imin(lo, v);
+				hi = imax(hi, v);
+			}
+			o->blo[i * nlead + d] = lo;
+			o->bsh[i * nlead + d] = hi - lo + 1;
+			rows *= hi - lo + 1;
+		}
+		nr[i] = rows;
+	}
+	o->roff[0] = 0;
+	for (i64 i = 0; i < m; i++)
+	{
+		o->roff[i + 1] = o->roff[i] + nr[i] + 1;
+	}
+	o->nrp = o->roff[m];
+	o->rptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(o->nrp + 1));
+#pragma omp parallel for schedule(dynamic, 256) num_threads(nt)
+	for (i64 i = 0; i < m; i++)
+	{
+		i64 a = o->eptr[i], b = o->eptr[i + 1], p = a, base = o->roff[i];
+		i64 j = 0;
+		for (; p < b; p++)
+		{
+			i64 loc = 0;
+			for (int d = 0; d < nlead; d++)
+			{
+				loc = loc * o->bsh[i * nlead + d] + (coords[p * nlead + d]
+					- o->blo[i * nlead + d]);
+			}
+			while (j <= loc)
+			{
+				o->rptr[base + j++] = p;
+			}
+		}
+		while (j <= nr[i])
+		{
+			o->rptr[base + j++] = b;
+		}
+	}
+	free(nr);
+}
+
+static void fam_out_zero(rr_fam_t *o)
+{
+	memset(o, 0, sizeof(*o));
+}
+
+/* Family arrays from runs grouped by element: elem (n, non-decreasing in [0, m)) and global
+ * leading coordinates; the runs themselves stay with the caller (out->s / out->e NULL). */
+int rr_fam_build(i64 m, int nlead, i64 n, const i64 *elem, const i64 *coords, rr_fam_t *out)
+{
+	fam_out_zero(out);
+	if (nlead < 1 || nlead > MAXLEAD)
+	{
+		return -1;
+	}
+	out->m = m;
+	out->n = n;
+	out->eptr = (i64 *)xcalloc((size_t)(m + 2), sizeof(i64));
+	for (i64 p = 0; p < n; p++)
+	{
+		if (elem[p] < 0 || elem[p] >= m || (p && elem[p] < elem[p - 1]))
+		{
+			free(out->eptr);
+			out->eptr = NULL;
+			return -2;
+		}
+		out->eptr[elem[p] + 1]++;
+	}
+	for (i64 i = 0; i < m; i++)
+	{
+		out->eptr[i + 1] += out->eptr[i];
+	}
+	fam_finish(out, nlead, coords);
+	return 0;
+}
+
+/* Per-element exact sums: area (units), sum of (s + e)(e - s), sum of row * length per
+ * leading axis (sc: m x nlead).  The caller checks that int64 cannot overflow. */
+int rr_fam_moments(const rr_fam_in_t *F, i64 *area, i64 *sx, i64 *sc)
+{
+	int nl = (int)F->nlead;
+	int nt = nthreads_for(F->eptr[F->m] - F->eptr[0] + F->m * 4);
+#pragma omp parallel for schedule(dynamic, 256) num_threads(nt)
+	for (i64 i = 0; i < F->m; i++)
+	{
+		i64 nr = fam_rows(F, i), base = F->roff[i];
+		i64 c[MAXLEAD], ar = 0, mx = 0, mc[MAXLEAD];
+		grid_t g;
+		for (int d = 0; d < nl; d++)
+		{
+			c[d] = 0;
+			mc[d] = 0;
+		}
+		if (nr > 0)
+		{
+			grid_init(&g, nl, F->bsh + i * nl);
+		}
+		for (i64 j = 0; j < nr; j++)
+		{
+			i64 a = F->rptr[base + j], b = F->rptr[base + j + 1];
+			if (a < b)
+			{
+				i64 rl = 0;
+				for (i64 p = a; p < b; p++)
+				{
+					i64 l = F->e[p] - F->s[p];
+					rl += l;
+					mx += (F->s[p] + F->e[p]) * l;
+				}
+				ar += rl;
+				for (int d = 0; d < nl; d++)
+				{
+					mc[d] += (c[d] + F->blo[i * nl + d]) * rl;
+				}
+			}
+			grid_next(&g, c);
+		}
+		area[i] = ar;
+		sx[i] = mx;
+		for (int d = 0; d < nl; d++)
+		{
+			sc[i * nl + d] = mc[d];
+		}
+	}
+	return 0;
+}
+
+/* chunk bounds over m items balanced on the prefix sums `work` (m + 1 entries) */
+static i64 *balanced_bounds(const i64 *work, i64 m, i64 nch)
+{
+	i64 *bnd = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	bnd[0] = 0;
+	for (i64 c = 1; c < nch; c++)
+	{
+		i64 want = (work[m] * c) / nch, lo = bnd[c - 1], hi = m;
+		while (lo < hi)
+		{
+			i64 mid = (lo + hi) / 2;
+			if (work[mid] < want)
+			{
+				lo = mid + 1;
+			}
+			else
+			{
+				hi = mid;
+			}
+		}
+		bnd[c] = lo;
+	}
+	bnd[nch] = m;
+	return bnd;
+}
+
+/* Hand chunk outputs (runs + local row in the element's output box) over to a family:
+ * cnt[i] runs per element, olo / osh the output boxes (m x nlead). */
+static void fam_from_chunks(rr_fam_t *out, i64 m, int nlead, vec3_t *v, const i64 *bnd,
+	i64 nch, const i64 *cnt, const i64 *olo, const i64 *osh, int nt)
+{
+	i64 *coords;
+	i64 *cbase = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	out->m = m;
+	out->eptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	out->eptr[0] = 0;
+	for (i64 i = 0; i < m; i++)
+	{
+		out->eptr[i + 1] = out->eptr[i] + cnt[i];
+	}
+	out->n = out->eptr[m];
+	for (i64 c = 0; c < nch; c++)
+	{
+		cbase[c] = out->eptr[bnd[c]];
+	}
+	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
+	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
+	coords = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n * nlead + 1));
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
+	for (i64 c = 0; c < nch; c++)
+	{
+		i64 p = cbase[c], q = 0;
+		if (v[c].n)
+		{
+			memcpy(out->s + p, v[c].s, sizeof(i64) * (size_t)v[c].n);
+			memcpy(out->e + p, v[c].e, sizeof(i64) * (size_t)v[c].n);
+		}
+		for (i64 i = bnd[c]; i < bnd[c + 1]; i++)
+		{
+			for (i64 k = 0; k < cnt[i]; k++, q++)
+			{
+				i64 r = v[c].r[q];
+				for (int d = nlead - 1; d >= 0; d--)
+				{
+					i64 n = osh[i * nlead + d];
+					coords[(p + q) * nlead + d] = olo[i * nlead + d] + r % n;
+					r /= n;
+				}
+			}
+		}
+		v3_free(&v[c]);
+	}
+	fam_finish(out, nlead, coords);
+	free(coords);
+	free(cbase);
+}
+
+/* Element-wise a op b.  a_single / b_single: that operand is one region (a family of one)
+ * broadcast to every element; m is the result count. */
+int rr_fam_setop(const rr_fam_in_t *A, int a_single, const rr_fam_in_t *B, int b_single,
+	i64 m, int op, rr_fam_t *out)
+{
+	int nl = (int)A->nlead;
+	i64 *work, *bnd, *cnt, *olo, *osh, nch;
+	vec3_t *v;
+	int nt;
+	fam_out_zero(out);
+	if (nl < 1 || nl > MAXLEAD || B->nlead != nl)
+	{
+		return -1;
+	}
+	work = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	work[0] = 0;
+	for (i64 i = 0; i < m; i++)
+	{
+		i64 ia = a_single ? 0 : i, ib = b_single ? 0 : i;
+		work[i + 1] = work[i] + 4 + (A->eptr[ia + 1] - A->eptr[ia]) + (B->eptr[ib + 1]
+			- B->eptr[ib]) + fam_rows(A, ia) / 4 + fam_rows(B, ib) / 4;
+	}
+	nt = nthreads_for(work[m]);
+	nch = chunk_count(m, nt);
+	bnd = balanced_bounds(work, m, nch);
+	cnt = (i64 *)xcalloc((size_t)(m + 1), sizeof(i64));
+	olo = (i64 *)xcalloc((size_t)(m * nl + 1), sizeof(i64));
+	osh = (i64 *)xcalloc((size_t)(m * nl + 1), sizeof(i64));
+	v = (vec3_t *)xcalloc((size_t)nch, sizeof(vec3_t));
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
+	for (i64 c = 0; c < nch; c++)
+	{
+		vec3_t *vc = &v[c];
+		vec2_t tmp;
+		v3_init(vc, 64);
+		v2_init(&tmp, 64);
+		for (i64 i = bnd[c]; i < bnd[c + 1]; i++)
+		{
+			i64 ia = a_single ? 0 : i, ib = b_single ? 0 : i;
+			i64 na = A->eptr[ia + 1] - A->eptr[ia], nb = B->eptr[ib + 1] - B->eptr[ib];
+			i64 *lo = olo + i * nl, *sh = osh + i * nl, rows = 1, cc[MAXLEAD], q[MAXLEAD];
+			int empty = 0;
+			if (op == OP_INTER && (na == 0 || nb == 0))
+			{
+				continue;
+			}
+			if (op == OP_DIFF && na == 0)
+			{
+				continue;
+			}
+			if (na == 0 && nb == 0)
+			{
+				continue;
+			}
+			for (int d = 0; d < nl; d++)
+			{
+				i64 a0 = A->blo[ia * nl + d], a1 = a0 + A->bsh[ia * nl + d];
+				i64 b0 = B->blo[ib * nl + d], b1 = b0 + B->bsh[ib * nl + d];
+				i64 l, h;
+				if (op == OP_INTER)
+				{
+					l = imax(a0, b0);
+					h = imin(a1, b1);
+				}
+				else if (op == OP_DIFF || nb == 0)
+				{
+					l = a0;
+					h = a1;
+				}
+				else if (na == 0)
+				{
+					l = b0;
+					h = b1;
+				}
+				else
+				{
+					l = imin(a0, b0);
+					h = imax(a1, b1);
+				}
+				if (h <= l)
+				{
+					empty = 1;
+					break;
+				}
+				lo[d] = l;
+				sh[d] = h - l;
+				rows *= h - l;
+			}
+			if (empty)
+			{
+				continue;
+			}
+			for (int d = 0; d < nl; d++)
+			{
+				q[d] = 0;
+				cc[d] = lo[d];
+			}
+			for (i64 j = 0; j < rows; j++)
+			{
+				i64 ra = -1, rb = -1, la = 0, lb = 0, pa = 0, pb = 0;
+				if (na)
+				{
+					ra = fam_local(A, ia, cc);
+				}
+				if (nb)
+				{
+					rb = fam_local(B, ib, cc);
+				}
+				if (ra >= 0)
+				{
+					pa = A->rptr[A->roff[ia] + ra];
+					la = A->rptr[A->roff[ia] + ra + 1] - pa;
+				}
+				if (rb >= 0)
+				{
+					pb = B->rptr[B->roff[ib] + rb];
+					lb = B->rptr[B->roff[ib] + rb + 1] - pb;
+				}
+				if (!((op == OP_INTER && (la == 0 || lb == 0)) || (op == OP_DIFF && la == 0)
+					|| (la == 0 && lb == 0)))
+				{
+					tmp.n = 0;
+					merge_op(op, A->s + pa, A->e + pa, la, 0, B->s + pb, B->e + pb, lb, 0,
+						&tmp);
+					v3_reserve(vc, tmp.n);
+					for (i64 k = 0; k < tmp.n; k++)
+					{
+						vc->s[vc->n] = tmp.s[k];
+						vc->e[vc->n] = tmp.e[k];
+						vc->r[vc->n] = j;
+						vc->n++;
+					}
+					cnt[i] += tmp.n;
+				}
+				for (int d = nl - 1; d >= 0; d--)
+				{
+					if (++q[d] < sh[d])
+					{
+						cc[d]++;
+						break;
+					}
+					q[d] = 0;
+					cc[d] = lo[d];
+				}
+			}
+		}
+		v2_free(&tmp);
+	}
+	fam_from_chunks(out, m, nl, v, bnd, nch, cnt, olo, osh, nt);
+	free(v);
+	free(work);
+	free(bnd);
+	free(cnt);
+	free(olo);
+	free(osh);
+	return 0;
+}
+
+/* Runs of a family that lie in the box (lo, shape) grouped by box row, in element order
+ * within a row: *rp (rows + 1) row index into *idx (run positions). */
+static void fam_by_row(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i64 **rp,
+	i64 **idx, i64 *nsel)
+{
+	int nl = (int)F->nlead;
+	i64 n = F->eptr[F->m] - F->eptr[0];
+	i64 *key = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	grid_t bx;
+	i64 *cnt, *pos;
+	int nt = nthreads_for(n + F->m * 4);
+	grid_init(&bx, nl, shape);
+#pragma omp parallel for schedule(dynamic, 256) num_threads(nt)
+	for (i64 i = 0; i < F->m; i++)
+	{
+		i64 nr = fam_rows(F, i), base = F->roff[i];
+		i64 c[MAXLEAD];
+		grid_t g;
+		if (nr <= 0)
+		{
+			continue;
+		}
+		grid_init(&g, nl, F->bsh + i * nl);
+		for (int d = 0; d < nl; d++)
+		{
+			c[d] = 0;
+		}
+		for (i64 j = 0; j < nr; j++)
+		{
+			i64 a = F->rptr[base + j], b = F->rptr[base + j + 1];
+			if (a < b)
+			{
+				i64 k = 0;
+				for (int d = 0; d < nl; d++)
+				{
+					i64 v = c[d] + F->blo[i * nl + d] - lo[d];
+					if (v < 0 || v >= shape[d])
+					{
+						k = -1;
+						break;
+					}
+					k += v * bx.stride[d];
+				}
+				for (i64 p = a; p < b; p++)
+				{
+					key[p] = k;
+				}
+			}
+			grid_next(&g, c);
+		}
+	}
+	cnt = (i64 *)xcalloc((size_t)(bx.nrows + 2), sizeof(i64));
+	for (i64 p = 0; p < n; p++)
+	{
+		if (key[p] >= 0)
+		{
+			cnt[key[p] + 1]++;
+		}
+	}
+	for (i64 r = 0; r < bx.nrows; r++)
+	{
+		cnt[r + 1] += cnt[r];
+	}
+	*nsel = cnt[bx.nrows];
+	*idx = (i64 *)xmalloc(sizeof(i64) * (size_t)(cnt[bx.nrows] + 1));
+	pos = (i64 *)xmalloc(sizeof(i64) * (size_t)(bx.nrows + 1));
+	memcpy(pos, cnt, sizeof(i64) * (size_t)(bx.nrows + 1));
+	for (i64 p = 0; p < n; p++)
+	{
+		if (key[p] >= 0)
+		{
+			(*idx)[pos[key[p]]++] = p;
+		}
+	}
+	free(pos);
+	free(key);
+	*rp = cnt;
+}
+
+static int cmp_run(const void *x, const void *y)
+{
+	const i64 *a = (const i64 *)x, *b = (const i64 *)y;
+	return (a[0] > b[0]) - (a[0] < b[0]);
+}
+
+/* Union of every element, indexed by the rows of the box (lo, shape) (the caller's key
+ * space: it holds every run). */
+int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, rr_out_t *out)
+{
+	int nl = (int)F->nlead;
+	i64 *rp, *idx, nsel, nrows = 1, nch, *bnd, *cnt, *base, tot = 0;
+	vec2_t *v;
+	int nt;
+	memset(out, 0, sizeof(*out));
+	for (int d = 0; d < nl; d++)
+	{
+		nrows *= shape[d];
+	}
+	fam_by_row(F, lo, shape, &rp, &idx, &nsel);
+	nt = nthreads_for(nsel * 2 + nrows / 4);
+	nch = chunk_count(nrows, nt);
+	bnd = balanced_bounds(rp, nrows, nch);
+	cnt = (i64 *)xcalloc((size_t)(nrows + 1), sizeof(i64));
+	v = (vec2_t *)xcalloc((size_t)nch, sizeof(vec2_t));
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
+	for (i64 c = 0; c < nch; c++)
+	{
+		i64 cap = 64;
+		i64 *buf = (i64 *)xmalloc(sizeof(i64) * (size_t)(2 * cap));
+		v2_init(&v[c], rp[bnd[c + 1]] - rp[bnd[c]] + 16);
+		for (i64 r = bnd[c]; r < bnd[c + 1]; r++)
+		{
+			i64 a = rp[r], b = rp[r + 1], k = b - a, before = v[c].n, sorted = 1;
+			i64 cs, ce;
+			if (!k)
+			{
+				continue;
+			}
+			if (k > cap)
+			{
+				cap = 2 * k;
+				buf = (i64 *)xrealloc(buf, sizeof(i64) * (size_t)(2 * cap));
+			}
+			for (i64 t = 0; t < k; t++)
+			{
+				buf[2 * t] = F->s[idx[a + t]];
+				buf[2 * t + 1] = F->e[idx[a + t]];
+				if (t && buf[2 * t] < buf[2 * t - 2])
+				{
+					sorted = 0;
+				}
+			}
+			if (!sorted)
+			{
+				if (k <= 16)
+				{
+					for (i64 t = 1; t < k; t++)
+					{
+						i64 s0 = buf[2 * t], e0 = buf[2 * t + 1], u = t - 1;
+						while (u >= 0 && buf[2 * u] > s0)
+						{
+							buf[2 * u + 2] = buf[2 * u];
+							buf[2 * u + 3] = buf[2 * u + 1];
+							u--;
+						}
+						buf[2 * u + 2] = s0;
+						buf[2 * u + 3] = e0;
+					}
+				}
+				else
+				{
+					qsort(buf, (size_t)k, 2 * sizeof(i64), cmp_run);
+				}
+			}
+			cs = buf[0];
+			ce = buf[1];
+			for (i64 t = 1; t < k; t++)
+			{
+				if (buf[2 * t] <= ce)
+				{
+					ce = imax(ce, buf[2 * t + 1]);
+				}
+				else
+				{
+					v2_push(&v[c], cs, ce);
+					cs = buf[2 * t];
+					ce = buf[2 * t + 1];
+				}
+			}
+			v2_push(&v[c], cs, ce);
+			cnt[r] = v[c].n - before;
+		}
+		free(buf);
+	}
+	base = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	for (i64 c = 0; c < nch; c++)
+	{
+		base[c] = tot;
+		tot += v[c].n;
+	}
+	out->n = tot;
+	out->ptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
+	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
+	for (i64 c = 0; c < nch; c++)
+	{
+		i64 p = base[c];
+		if (v[c].n)
+		{
+			memcpy(out->s + p, v[c].s, sizeof(i64) * (size_t)v[c].n);
+			memcpy(out->e + p, v[c].e, sizeof(i64) * (size_t)v[c].n);
+		}
+		for (i64 r = bnd[c]; r < bnd[c + 1]; r++)
+		{
+			out->ptr[r] = p;
+			p += cnt[r];
+		}
+		v2_free(&v[c]);
+	}
+	out->ptr[nrows] = tot;
+	free(base);
+	free(v);
+	free(cnt);
+	free(bnd);
+	free(rp);
+	free(idx);
+	return 0;
+}
+
+/* Paint a family into a label image (element i -> i + 1) over the box (lo, shape) x
+ * [x0px, x0px + W).  mode 0: error on overlap (returns 1, image partly painted), 1: the
+ * lowest element wins, 2: the highest wins.  is64: int64 labels, else int32.  The image
+ * must be zero on entry; endpoints must be pixel aligned. */
+int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i64 x0px,
+	i64 W, i64 upp, int mode, int is64, void *img)
+{
+	i64 *rp, *idx, nsel, nrows = 1;
+	int nl = (int)F->nlead, bad = 0, nt;
+	i64 *elem;
+	int sh = __builtin_ctzll((u64)upp);
+	for (int d = 0; d < nl; d++)
+	{
+		nrows *= shape[d];
+	}
+	fam_by_row(F, lo, shape, &rp, &idx, &nsel);
+	/* element of every selected run (runs of a row come in element order) */
+	elem = (i64 *)xmalloc(sizeof(i64) * (size_t)(nsel + 1));
+	nt = nthreads_for(nsel * 4 + F->m);
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 t = 0; t < nsel; t++)
+	{
+		i64 p = idx[t], a = 0, b = F->m;
+		while (b - a > 1)
+		{
+			i64 mid = (a + b) / 2;
+			if (F->eptr[mid] <= p)
+			{
+				a = mid;
+			}
+			else
+			{
+				b = mid;
+			}
+		}
+		elem[t] = a + 1;
+	}
+	nt = nthreads_for(nsel * 4 + nrows);
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nt) reduction(|:bad)
+	for (i64 r = 0; r < nrows; r++)
+	{
+		for (i64 t = rp[r]; t < rp[r + 1]; t++)
+		{
+			i64 p = idx[t], lab = elem[t];
+			i64 a = (F->s[p] >> sh) - x0px, b = (F->e[p] >> sh) - x0px;
+			if (a < 0)
+			{
+				a = 0;
+			}
+			if (b > W)
+			{
+				b = W;
+			}
+			if (is64)
+			{
+				i64 *row = (i64 *)img + r * W;
+				for (i64 x = a; x < b; x++)
+				{
+					if (row[x] && mode != 2)
+					{
+						if (mode == 0)
+						{
+							bad = 1;
+						}
+						continue;
+					}
+					row[x] = lab;
+				}
+			}
+			else
+			{
+				int32_t *row = (int32_t *)img + r * W;
+				int32_t l32 = (int32_t)lab;
+				if (mode == 2)
+				{
+					for (i64 x = a; x < b; x++)
+					{
+						row[x] = l32;
+					}
+					continue;
+				}
+				for (i64 x = a; x < b; x++)
+				{
+					if (row[x])
+					{
+						bad |= (mode == 0);
+						continue;
+					}
+					row[x] = l32;
+				}
+			}
+		}
+	}
+	free(rp);
+	free(idx);
+	free(elem);
+	return bad;
+}
+
+/* Label image (rows x W, int32 or int64, 0 = background, labels 1..m) -> family:
+ * element i = label i + 1.  lead: shape of the leading axes (rows = prod(lead)). */
+int rr_fam_from_labels(const void *img, int is64, i64 rows, i64 W, int nlead,
+	const i64 *lead, i64 upp, i64 m, rr_fam_t *out)
+{
+	i64 *rc = (i64 *)xcalloc((size_t)(rows + 1), sizeof(i64));
+	i64 *rs, *re, *rl, *rr_, n, *pos, *coords;
+	int nt = nthreads_for(rows * W / 8);
+	int bad = 0;
+	grid_t g;
+	fam_out_zero(out);
+	if (nlead < 1 || nlead > MAXLEAD)
+	{
+		free(rc);
+		return -1;
+	}
+	grid_init(&g, nlead, lead);
+#pragma omp parallel for schedule(static) num_threads(nt) reduction(|:bad)
+	for (i64 r = 0; r < rows; r++)
+	{
+		i64 k = 0, prev = 0;
+		for (i64 x = 0; x < W; x++)
+		{
+			i64 v = is64 ? ((const i64 *)img)[r * W + x] : ((const int32_t *)img)[r * W + x];
+			if (v != prev)
+			{
+				if (v)
+				{
+					k++;
+					if (v < 0 || v > m)
+					{
+						bad = 1;
+					}
+				}
+				prev = v;
+			}
+		}
+		rc[r + 1] = k;
+	}
+	if (bad)
+	{
+		free(rc);
+		return -3;
+	}
+	for (i64 r = 0; r < rows; r++)
+	{
+		rc[r + 1] += rc[r];
+	}
+	n = rc[rows];
+	rs = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	re = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	rl = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	rr_ = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (i64 r = 0; r < rows; r++)
+	{
+		i64 k = rc[r], prev = 0;
+		for (i64 x = 0; x < W; x++)
+		{
+			i64 v = is64 ? ((const i64 *)img)[r * W + x] : ((const int32_t *)img)[r * W + x];
+			if (v != prev)
+			{
+				if (prev)
+				{
+					re[k - 1] = x * upp;
+				}
+				if (v)
+				{
+					rs[k] = x * upp;
+					rl[k] = v;
+					rr_[k] = r;
+					k++;
+				}
+				prev = v;
+			}
+		}
+		if (prev)
+		{
+			re[k - 1] = W * upp;
+		}
+	}
+	free(rc);
+	/* stable counting sort by label */
+	out->m = m;
+	out->n = n;
+	out->eptr = (i64 *)xcalloc((size_t)(m + 2), sizeof(i64));
+	for (i64 p = 0; p < n; p++)
+	{
+		out->eptr[rl[p]]++;
+	}
+	for (i64 i = 0; i < m; i++)
+	{
+		out->eptr[i + 1] += out->eptr[i];
+	}
+	pos = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	memcpy(pos, out->eptr, sizeof(i64) * (size_t)(m + 1));
+	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	coords = (i64 *)xmalloc(sizeof(i64) * (size_t)(n * nlead + 1));
+	for (i64 p = 0; p < n; p++)
+	{
+		i64 q = pos[rl[p] - 1]++, r = rr_[p];
+		out->s[q] = rs[p];
+		out->e[q] = re[p];
+		for (int d = nlead - 1; d >= 0; d--)
+		{
+			coords[q * nlead + d] = r % g.shape[d];
+			r /= g.shape[d];
+		}
+	}
+	free(pos);
+	free(rs);
+	free(re);
+	free(rl);
+	free(rr_);
+	fam_finish(out, nlead, coords);
+	free(coords);
+	return 0;
+}
+
+/* ------------------------------------------------------------ connected components --- */
+static inline i64 uf_find(i64 *par, i64 x)
+{
+	while (par[x] != x)
+	{
+		par[x] = par[par[x]];
+		x = par[x];
+	}
+	return x;
+}
+
+static inline void uf_union(i64 *par, i64 a, i64 b)
+{
+	a = uf_find(par, a);
+	b = uf_find(par, b);
+	if (a == b)
+	{
+		return;
+	}
+	if (a < b)
+	{
+		par[b] = a;      /* the root is always the smallest run index of its component */
+	}
+	else
+	{
+		par[a] = b;
+	}
+}
+
+/* adjacent runs of two rows: touch (closed intervals meet) or overlap (positive length) */
+static void uf_scan(i64 *par, const i64 *s, const i64 *e, i64 a0, i64 a1, i64 b0, i64 b1,
+	int touch)
+{
+	i64 i = a0, j = b0;
+	while (i < a1 && j < b1)
+	{
+		i64 lo = imax(s[i], s[j]), hi = imin(e[i], e[j]);
+		if (hi > lo || (touch && hi == lo))
+		{
+			uf_union(par, i, j);
+		}
+		if (e[i] < e[j])
+		{
+			i++;
+		}
+		else if (e[j] < e[i])
+		{
+			j++;
+		}
+		else
+		{
+			i++;
+			j++;
+		}
+	}
+}
+
+/* Connected components of a run set (CSR over the grid `shape` at `origin`, ptr[0] == 0),
+ * in the order of each component's first run.  k: the largest number of axes that may
+ * differ between adjacent pixels (2-D 4 -> 1, 8 -> 2; 3-D 6 -> 1, 18 -> 2, 26 -> 3). */
+int rr_connection(const i64 *ptr, const i64 *s, const i64 *e, int nlead, const i64 *origin,
+	const i64 *shape, int k, rr_fam_t *out)
+{
+	grid_t g;
+	i64 n, nslab, slab, nch, *zb, *par, *cid, ncomp = 0, *pos, *coords, *rowof;
+	i64 offs[81 * MAXLEAD];
+	int touch[81], nofs = 0, nt;
+	fam_out_zero(out);
+	if (nlead < 1 || nlead > 4)
+	{
+		return -1;
+	}
+	grid_init(&g, nlead, shape);
+	n = ptr[g.nrows] - ptr[0];
+	if (ptr[0] != 0)
+	{
+		return -2;
+	}
+	/* lexicographically positive offsets in {-1, 0, 1}^nlead with at most k non-zero */
+	{
+		i64 tot = 1, d[MAXLEAD];
+		for (int a = 0; a < nlead; a++)
+		{
+			tot *= 3;
+		}
+		for (i64 t = 0; t < tot && nofs < 81; t++)
+		{
+			i64 x = t;
+			int nz = 0, first = 0;
+			for (int a = nlead - 1; a >= 0; a--)
+			{
+				d[a] = x % 3 - 1;
+				x /= 3;
+			}
+			for (int a = 0; a < nlead; a++)
+			{
+				if (d[a])
+				{
+					if (!nz)
+					{
+						first = (int)d[a];
+					}
+					nz++;
+				}
+			}
+			if (!nz || first < 0 || nz > k)
+			{
+				continue;
+			}
+			for (int a = 0; a < nlead; a++)
+			{
+				offs[nofs * MAXLEAD + a] = d[a];
+			}
+			touch[nofs] = nz < k;
+			nofs++;
+		}
+	}
+	par = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	rowof = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	nslab = g.shape[0];
+	slab = g.stride[0];
+	nt = nthreads_for(n * 2 + g.nrows / 4);
+	nch = chunk_count(nslab, nt);
+	zb = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	{
+		/* chunks of whole first-axis slabs, balanced on runs */
+		i64 *wk = (i64 *)xmalloc(sizeof(i64) * (size_t)(nslab + 1));
+		i64 *b2;
+		for (i64 z = 0; z <= nslab; z++)
+		{
+			wk[z] = ptr[z * slab] + z;
+		}
+		b2 = balanced_bounds(wk, nslab, nch);
+		memcpy(zb, b2, sizeof(i64) * (size_t)(nch + 1));
+		free(b2);
+		free(wk);
+	}
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
+	for (i64 c = 0; c < nch; c++)
+	{
+		i64 r0 = zb[c] * slab, r1 = zb[c + 1] * slab, cc[MAXLEAD], t[MAXLEAD];
+		for (i64 p = ptr[r0]; p < ptr[r1]; p++)
+		{
+			par[p] = p;
+		}
+		if (r0 < r1)
+		{
+			grid_coords(&g, r0, cc);
+		}
+		for (i64 r = r0; r < r1; r++)
+		{
+			i64 a0 = ptr[r], a1 = ptr[r + 1];
+			for (i64 p = a0; p < a1; p++)
+			{
+				rowof[p] = r;
+			}
+			if (a0 < a1)
+			{
+				for (int o = 0; o < nofs; o++)
+				{
+					const i64 *dd = offs + o * MAXLEAD;
+					i64 tr = 0;
+					int in = 1;
+					for (int a = 0; a < nlead; a++)
+					{
+						t[a] = cc[a] - dd[a];
+						if (t[a] < 0 || t[a] >= g.shape[a])
+						{
+							in = 0;
+							break;
+						}
+						tr += t[a] * g.stride[a];
+					}
+					if (!in || tr < r0)
+					{
+						continue;        /* outside, or in an earlier chunk: second pass */
+					}
+					uf_scan(par, s, e, a0, a1, ptr[tr], ptr[tr + 1], touch[o]);
+				}
+			}
+			grid_next(&g, cc);
+		}
+	}
+	/* pairs across chunk borders: the first slab of a chunk against the slab before */
+	for (i64 c = 1; c < nch; c++)
+	{
+		i64 r0 = zb[c] * slab, r1 = r0 + slab, cc[MAXLEAD], t[MAXLEAD];
+		if (zb[c] >= zb[c + 1])
+		{
+			continue;
+		}
+		grid_coords(&g, r0, cc);
+		for (i64 r = r0; r < r1; r++)
+		{
+			i64 a0 = ptr[r], a1 = ptr[r + 1];
+			if (a0 < a1)
+			{
+				for (int o = 0; o < nofs; o++)
+				{
+					const i64 *dd = offs + o * MAXLEAD;
+					i64 tr = 0;
+					int in = 1;
+					if (dd[0] != 1)
+					{
+						continue;
+					}
+					for (int a = 0; a < nlead; a++)
+					{
+						t[a] = cc[a] - dd[a];
+						if (t[a] < 0 || t[a] >= g.shape[a])
+						{
+							in = 0;
+							break;
+						}
+						tr += t[a] * g.stride[a];
+					}
+					if (in)
+					{
+						uf_scan(par, s, e, a0, a1, ptr[tr], ptr[tr + 1], touch[o]);
+					}
+				}
+			}
+			grid_next(&g, cc);
+		}
+	}
+	/* roots are the smallest index of their component: number them in run order */
+	cid = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	for (i64 p = 0; p < n; p++)
+	{
+		i64 q = par[p];
+		if (q == p)
+		{
+			cid[p] = ncomp++;
+		}
+		else
+		{
+			while (par[q] != q)
+			{
+				q = par[q];
+			}
+			par[p] = q;
+			cid[p] = cid[q];
+		}
+	}
+	out->m = ncomp;
+	out->n = n;
+	out->eptr = (i64 *)xcalloc((size_t)(ncomp + 2), sizeof(i64));
+	for (i64 p = 0; p < n; p++)
+	{
+		out->eptr[cid[p] + 1]++;
+	}
+	for (i64 i = 0; i < ncomp; i++)
+	{
+		out->eptr[i + 1] += out->eptr[i];
+	}
+	pos = (i64 *)xmalloc(sizeof(i64) * (size_t)(ncomp + 1));
+	memcpy(pos, out->eptr, sizeof(i64) * (size_t)(ncomp + 1));
+	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	coords = (i64 *)xmalloc(sizeof(i64) * (size_t)(n * nlead + 1));
+	for (i64 p = 0; p < n; p++)
+	{
+		i64 q = pos[cid[p]]++, r = rowof[p];
+		out->s[q] = s[p];
+		out->e[q] = e[p];
+		for (int d = nlead - 1; d >= 0; d--)
+		{
+			coords[q * nlead + d] = origin[d] + r % g.shape[d];
+			r /= g.shape[d];
+		}
+	}
+	free(pos);
+	free(cid);
+	free(par);
+	free(rowof);
+	free(zb);
+	fam_finish(out, nlead, coords);
+	free(coords);
+	return 0;
+}

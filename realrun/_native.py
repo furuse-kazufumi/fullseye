@@ -7,7 +7,7 @@ The numpy code is the source of truth.  The compiled library is used only when
 2. it loads, exposes the expected symbols and reports the expected version, and
 3. a self-check on fixed random inputs matches the numpy reference exactly (binary
    dilation/erosion with every engine, set operations, dense conversions, grey morphology
-   in a Domain).
+   in a Domain, the family entry points).
 
 Otherwise every caller silently falls back to numpy; :func:`status` says why.  Build the
 library with ``python3 tools/build_realrun_native.py`` (output in ``build/``, git-ignored,
@@ -20,7 +20,10 @@ What the native layer covers:
   and element) and ``dist`` (exact digital disc/ball through capped squared distances);
 * union / intersection / difference / symmetric difference of run sets in one key space;
 * dense <-> runs conversion for pixel-boundary data;
-* grey dilation/erosion by a box inside a Domain.
+* grey dilation/erosion by a box inside a Domain;
+* region families: building the per-element row index, exact per-element moments,
+  element-wise (and broadcast) set operations, union of every element, connected
+  components, and label image conversions.
 
 Threads: :func:`set_threads` (``0`` = the OpenMP default, normally every core).  Small jobs
 run on one thread whatever the setting.
@@ -52,6 +55,22 @@ class _Out(ct.Structure):
     _fields_ = [("n", _I64), ("ptr", _VP), ("s", _VP), ("e", _VP)]
 
 
+class _FamIn(ct.Structure):
+    _fields_ = [("m", _I64), ("nlead", _I64)] + [(k, _VP) for k in
+                                                ("eptr", "s", "e", "blo", "bsh", "roff",
+                                                 "rptr")]
+
+
+class _FamOut(ct.Structure):
+    _fields_ = [("m", _I64), ("n", _I64), ("nrp", _I64)] + [(k, _VP) for k in
+                                                            ("eptr", "s", "e", "blo", "bsh",
+                                                             "roff", "rptr")]
+
+
+_FAMILY_SYMBOLS = ("rr_fam_build", "rr_fam_moments", "rr_fam_setop", "rr_fam_union_all",
+                   "rr_fam_to_labels", "rr_fam_from_labels", "rr_connection")
+
+
 _STATE = {"tried": False, "lib": None, "path": None, "ok": False, "reason": "not loaded"}
 
 
@@ -80,8 +99,9 @@ def available() -> bool:
 
 
 def has_family() -> bool:
-    """True when the loaded library has the batched family entry points."""
-    return False
+    """True when the loaded library has the batched family entry points (they are part
+    of the expected version, so this is :func:`available`)."""
+    return _load() is not None
 
 
 def set_threads(n: int):
@@ -121,6 +141,17 @@ def _declare(lib):
     lib.rr_alloc_f64.argtypes = [_I64]
     lib.rr_alloc_f64.restype = P
     lib.rr_set_cache_limit.argtypes = [_I64]
+    P2 = ct.POINTER(_FamIn)
+    PO = ct.POINTER(_FamOut)
+    lib.rr_fam_build.argtypes = [_I64, _INT, _I64, P, P, PO]
+    lib.rr_fam_moments.argtypes = [P2, P, P, P]
+    lib.rr_fam_setop.argtypes = [P2, _INT, P2, _INT, _I64, _INT, PO]
+    lib.rr_fam_union_all.argtypes = [P2, P, P, ct.POINTER(_Out)]
+    lib.rr_fam_to_labels.argtypes = [P2, P, P, _I64, _I64, _I64, _INT, _INT, P]
+    lib.rr_fam_from_labels.argtypes = [P, _INT, _I64, _I64, _INT, P, _I64, _I64, PO]
+    lib.rr_connection.argtypes = [P, P, P, _INT, P, P, _INT, PO]
+    for name in _FAMILY_SYMBOLS:
+        getattr(lib, name).restype = _INT
     lib.rr_release_workspace.argtypes = []
 
 
@@ -388,7 +419,194 @@ def set_cache_limit(nbytes):
     _load().rr_set_cache_limit(int(nbytes))
 
 
+
+# ---------------------------------------------------------------- region families ---
+def _fam_in(F):
+    """C view of a family (``F`` a RunFamily, or a RunSet as a family of one)."""
+    keep = []
+    if getattr(F, "sort", None) != "regionfamily":
+        X = F
+        nl = X.nlead
+        n = len(X)
+        sp = X.space
+        rows = int(sp.size)
+        eptr = np.array([0, n], np.int64)
+        blo = np.array([list(sp.origin)], np.int64).reshape(1, nl)
+        bsh = np.array([list(sp.shape)], np.int64).reshape(1, nl)
+        if n == 0:
+            bsh[:] = 0
+            roff = np.array([0, 1], np.int64)
+            rptr = np.zeros(1, np.int64)
+        else:
+            roff = np.array([0, rows + 1], np.int64)
+            rptr = _c64(X.row_ptr)
+        arrs = (eptr, _c64(X.ustarts), _c64(X.uends), blo, bsh, roff, rptr)
+        m = 1
+    else:
+        nl = F.nlead
+        arrs = tuple(_c64(a) for a in (F.elem_ptr, F.ustarts, F.uends, F.box_lo,
+                                        F.box_shape, F.row_off, F.row_ptr))
+        m = F.count()
+    keep.extend(arrs)
+    st = _FamIn(m, nl, *[_p(a) for a in arrs])
+    return st, keep
+
+
+def _fam_take(lib, out, nlead, s=None, e=None):
+    m, n, nrp = int(out.m), int(out.n), int(out.nrp)
+    eptr = _wrap(lib, out.eptr, m + 1)
+    if not len(eptr):
+        eptr = np.zeros(m + 1, np.int64)
+    if s is None:
+        s, e = _wrap(lib, out.s, n), _wrap(lib, out.e, n)
+    blo = _wrap(lib, out.blo, m * nlead)
+    bsh = _wrap(lib, out.bsh, m * nlead)
+    if not len(blo):
+        blo = np.zeros(m * nlead, np.int64)
+        bsh = np.zeros(m * nlead, np.int64)
+    roff = _wrap(lib, out.roff, m + 1)
+    if not len(roff):
+        roff = np.zeros(m + 1, np.int64)
+    rptr = _wrap(lib, out.rptr, nrp)
+    return (eptr, s, e, blo.reshape(m, nlead), bsh.reshape(m, nlead), roff, rptr)
+
+
+def fam_build(m, nlead, elem, coords, s, e):
+    """Family arrays from runs grouped by element (``elem`` non-decreasing)."""
+    lib = _load()
+    elem, coords = _c64(elem), _c64(coords)
+    out = _FamOut()
+    if lib.rr_fam_build(int(m), int(nlead), len(elem), _p(elem), _p(coords),
+                        ct.byref(out)):
+        return None
+    return _fam_take(lib, out, nlead, _c64(s), _c64(e))
+
+
+def fam_moments(F):
+    """Exact per-element ``(area, sum (s + e) * len, sum row * len per axis)``."""
+    lib = _load()
+    st, keep = _fam_in(F)
+    m = F.count()
+    area = np.empty(m, np.int64)
+    sx = np.empty(m, np.int64)
+    sc = np.empty((m, F.nlead), np.int64)
+    if m:
+        lib.rr_fam_moments(ct.byref(st), _p(area), _p(sx), _p(sc))
+    return area, sx, sc
+
+
+def fam_setop(a, b, op):
+    """Element-wise ``a op b``; one side may be a single region (broadcast)."""
+    lib = _load()
+    sa, ka = _fam_in(a)
+    sb, kb = _fam_in(b)
+    fa = getattr(a, "sort", None) == "regionfamily"
+    fb = getattr(b, "sort", None) == "regionfamily"
+    m = a.count() if fa else b.count()
+    out = _FamOut()
+    if lib.rr_fam_setop(ct.byref(sa), int(not fa), ct.byref(sb), int(not fb), int(m),
+                        int(op), ct.byref(out)):
+        return None
+    return _fam_take(lib, out, a.nlead)
+
+
+def fam_union_all(F, space):
+    """Union of every element as ``(ptr, s, e)`` over ``space`` (holds every run)."""
+    lib = _load()
+    st, keep = _fam_in(F)
+    lo = np.array(space.origin, np.int64)
+    sh = np.array(space.shape, np.int64)
+    out = _Out()
+    lib.rr_fam_union_all(ct.byref(st), _p(lo), _p(sh), ct.byref(out))
+    return _take(lib, out, int(space.size))
+
+
+def connection(X, k):
+    """Connected components of ``X`` (largest count ``k`` of differing leading axes)."""
+    lib = _load()
+    nl = X.nlead
+    if nl > 4:
+        return None
+    sp = X.space
+    ptr, s, e = _c64(X.row_ptr), _c64(X.ustarts), _c64(X.uends)
+    lo = np.array(sp.origin, np.int64)
+    sh = np.array(sp.shape, np.int64)
+    out = _FamOut()
+    if lib.rr_connection(_p(ptr), _p(s), _p(e), nl, _p(lo), _p(sh), int(k), ct.byref(out)):
+        return None
+    return _fam_take(lib, out, nl)
+
+
+def from_labels(L2d, lead, upp, m):
+    """``(rows, W)`` label image -> family arrays (element ``i`` = label ``i + 1``)."""
+    lib = _load()
+    if L2d.dtype == np.int64 or L2d.dtype == np.uint32 or L2d.dtype == np.uint64:
+        if L2d.dtype != np.int64 and int(L2d.max(initial=0)) >= 2 ** 63:
+            return None
+        L2d, is64 = np.ascontiguousarray(L2d, np.int64), 1
+    elif L2d.dtype == np.int32:
+        L2d, is64 = np.ascontiguousarray(L2d), 0
+    else:
+        L2d, is64 = np.ascontiguousarray(L2d, np.int32), 0
+    lead = np.array(lead, np.int64)
+    out = _FamOut()
+    rc = lib.rr_fam_from_labels(_p(L2d), is64, L2d.shape[0], L2d.shape[1], len(lead),
+                                _p(lead), int(upp), int(m), ct.byref(out))
+    if rc:
+        return None
+    return _fam_take(lib, out, len(lead))
+
+
+def to_labels(F, lead_space, x0px, W, upp, overlap, dtype):
+    """Paint ``F`` into a flat label image over ``lead_space`` x ``[x0px, x0px + W)``;
+    returns the array, or an error message when elements overlap (``overlap='error'``)."""
+    lib = _load()
+    st, keep = _fam_in(F)
+    lo = np.array(lead_space.origin, np.int64)
+    sh = np.array(lead_space.shape, np.int64)
+    img = np.zeros(int(lead_space.size) * int(W), dtype)
+    mode = {"error": 0, "first": 1, "last": 2}[overlap]
+    rc = lib.rr_fam_to_labels(ct.byref(st), _p(lo), _p(sh), int(x0px), int(W), int(upp),
+                              mode, int(img.dtype == np.int64), _p(img))
+    if rc:
+        return "elements overlap; pass overlap='first' or 'last'"
+    return img
+
 # ------------------------------------------------------------------- self-check ---
+def _family_check(A, B):
+    """Family entry points against the numpy code on one pair of regions."""
+    from . import family as FM
+    bad = []
+    nd = A.ndim
+
+    def same(x, y):
+        return all(np.array_equal(u, v) for u, v in zip(
+            (x.elem_ptr, x.ustarts, x.uends, x.box_lo, x.box_shape, x.row_off, x.row_ptr),
+            (y.elem_ptr, y.ustarts, y.uends, y.box_lo, y.box_shape, y.row_off, y.row_ptr)))
+
+    for c in ((4, 8) if nd == 2 else (6, 18, 26)):
+        F = FM.connection(A, c, native="off")
+        if not same(FM.connection(A, c, native="on"), F):
+            bad.append("connection %dD %d" % (nd, c))
+    G = FM.translate_each(F, (1,) * (nd - 1) + (0,))
+    for name in ("union", "intersection", "difference", "symmetric_difference"):
+        for other in (G, B):
+            if not same(FM.setop(name, F, other, "each", "on"),
+                        FM.setop(name, F, other, "each", "off")):
+                bad.append("family %s %dD" % (name, nd))
+    if not FM.union_all(F, native="on").equals(A):
+        bad.append("union_all %dD" % nd)
+    if not all(np.array_equal(u, v) for u, v in zip(FM._moment_parts(F, "on"),
+                                                    FM._moment_parts(F, "off"))):
+        bad.append("moments %dD" % nd)
+    L = FM.to_labels(F, native="off")
+    if not np.array_equal(FM.to_labels(F, native="on"), L):
+        bad.append("to_labels %dD" % nd)
+    if not same(FM.from_labels(L, native="on"), FM.from_labels(L, native="off")):
+        bad.append("from_labels %dD" % nd)
+    return bad
+
+
 def _self_check():
     from . import grey as G
     from . import morph as M
@@ -428,6 +646,7 @@ def _self_check():
             if not (np.array_equal(p, _ptr_from_keys(rk, nr)) and np.array_equal(s, rs)
                     and np.array_equal(e, re_)):
                 bad.append("setop %d %s" % (op, shape))
+        bad.extend(_family_check(A, B))
         img = rng.random(shape) * 100
         dom = RunSet.from_dense(rng.random(shape) < 0.6, native="off")
         for radii in ((1,) * nd, (2,) * nd):
