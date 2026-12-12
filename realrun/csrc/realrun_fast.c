@@ -3034,6 +3034,11 @@ int rr_from_dense(const uint8_t *m, i64 rows, i64 W, i64 upp, rr_out_t *out)
 /* runs (indexed by the rows of the box) -> bytes (rows x W), x offset x0 px.  Returns 1
  * (nothing written) when an endpoint is not on a pixel boundary; checked = 1: the caller
  * knows they all are. */
+/* rows with fewer than W / 3 runs are painted run by run (memset); denser rows (runs a
+ * few pixels apart) go through boundary bits and a prefix-xor.  Measured on the bench
+ * inputs: memset is as fast or faster down to speckle at 50 % fill, and 10 % faster on
+ * 3-D porous volumes. */
+#define TD_RUNS_PER_BYTE 3
 int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 W, i64 upp,
 	i64 x0px, int checked, uint8_t *m)
 {
@@ -3064,6 +3069,19 @@ int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 W, i64 
 			if (rp[r] == rp[r + 1])
 			{
 				memset(row, 0, (size_t)W);
+				continue;
+			}
+			if ((rp[r + 1] - rp[r]) * TD_RUNS_PER_BYTE <= W)
+			{
+				/* few runs for the row's width: clear and fill each run */
+				memset(row, 0, (size_t)W);
+				for (i64 i = rp[r]; i < rp[r + 1]; i++)
+				{
+					i64 a = (s[i] >> sh) - x0px, c = (e[i] >> sh) - x0px;
+					a = imax(imin(a, W), 0);
+					c = imax(imin(c, W), a);
+					memset(row + a, 1, (size_t)(c - a));
+				}
 				continue;
 			}
 			/* toggle a bit at every run boundary, then prefix-xor: branch-free for the
