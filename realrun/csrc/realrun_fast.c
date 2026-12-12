@@ -812,10 +812,10 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 	const i64 *pad, i64 x0, i64 x1, i64 padu, i64 xr, int origin, int centred, int virt,
 	const i64 *own)
 {
-	i64 nrows = g->nrows, nchg = 0, side = 0, nfull = 0;
+	i64 nrows = g->nrows, nchg = 0, side = 0, nfull = 0, nnear = 0;
 	int nl = g->nlead, anylead = 0, bands;
 	uint8_t *in, *full, *bl = NULL, *br = NULL, *fl;
-	i64 *chg, *soff;
+	i64 *chg, *soff, *near, *fullr;
 	if (x1 <= x0)
 	{
 		return 0;
@@ -838,6 +838,7 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 	/* in: 0 outside the extent; inside 2 within the lead reach of its edge (the only rows
 	 * that reach an outside row), 3 within twice that, 1 deeper */
 	in = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
+	near = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
 	{
 		int L = nl - 1;
 		i64 n = ishape[L], st = g->stride[L], nout = 1, c[MAXLEAD];
@@ -876,6 +877,7 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 				for (i64 i = 0; i < n; i++)
 				{
 					dst[i * st] = 2;
+					near[nnear++] = w + i * st;
 				}
 			}
 			else if (lv == 3)
@@ -890,6 +892,16 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 				for (i64 i = 0; i < n; i++)
 				{
 					dst[i * st] = lane[i];
+				}
+			}
+			if (lv != 2)
+			{
+				for (i64 i = 0; i < n; i++)
+				{
+					if (lane[i] == 2)
+					{
+						near[nnear++] = w + i * st;
+					}
 				}
 			}
 			for (int d = L - 1; d >= 0; d--)
@@ -931,18 +943,20 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 		 * a seed also needs every row r + k e_d inside the extent to hold such a run (or a
 		 * run touching an x edge).  Lower bounds all: fewer seeds would be wrong, more only
 		 * slower. */
-		int nt = nthreads_for(a->nocc / 64);
+		int nt = nthreads_for(nnear / 64);
 		i64 sl = imax(own[0], 0), sr = imax(own[1], 0);
 #pragma omp parallel for schedule(static) num_threads(nt)
-		for (i64 i = 0; i < a->nocc; i++)
+		for (i64 i = 0; i < nnear; i++)
 		{
-			i64 r = a->occ[i], n = a->cnt[r];
-			const i64 *ss = rs_sp(a, r), *ee = rs_ep(a, r);
+			i64 r = near[i], n = a->cnt[r];
+			const i64 *ss, *ee;
 			int ok = 0;
-			if (in[r] != 2)
+			if (!n)
 			{
 				continue;
 			}
+			ss = rs_sp(a, r);
+			ee = rs_ep(a, r);
 			for (i64 k = 0; k < n && !ok; k++)
 			{
 				i64 lo = ss[k] <= x0 ? x0 : ss[k] + sl;
@@ -972,9 +986,9 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 					memo[d] = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
 				}
 			}
-			for (i64 i = 0; i < a->nocc; i++)
+			for (i64 i = 0; i < nnear; i++)
 			{
-				i64 r = a->occ[i];
+				i64 r = near[i];
 				if (!full[r])
 				{
 					continue;
@@ -1034,6 +1048,8 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 			full[r] &= (uint8_t)(in[r] == 0);
 		}
 	}
+	free(near);
+	fullr = mask_rows(full, nrows, &nfull);   /* frees the mask */
 	bands = padu > 0 && (!origin || !centred);
 	virt = virt && !bands && padu > 0;
 	if (virt)
@@ -1078,18 +1094,18 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 	}
 	/* changed rows of the extent: side storage after the shared whole-row run (slot 0);
 	 * fl: 1 add a left band run, 2 add a right one, 4 extend the first run, 8 the last */
-	chg = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
-	soff = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
-	fl = (uint8_t *)xmalloc((size_t)nrows + 1);
+	chg = (i64 *)xmalloc(sizeof(i64) * (size_t)(padu > 0 && !virt ? nrows + 1 : 1));
+	soff = NULL;
+	fl = NULL;
 	side = 1;
-	for (i64 r = 0; r < nrows; r++)
+	if (padu > 0 && !virt)
 	{
-		if (full[r])
-		{
-			nfull++;
-			continue;
-		}
-		if (in[r] && padu > 0 && !virt)
+		soff = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
+		fl = (uint8_t *)xmalloc((size_t)nrows + 1);
+	}
+	for (i64 r = 0; r < nrows && fl; r++)
+	{
+		if (in[r])
 		{
 			i64 n = a->cnt[r];
 			int tl = 0, tr = 0, f = 0;
@@ -1128,7 +1144,7 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 	free(in);
 	if (!nchg && !nfull)
 	{
-		free(full);
+		free(fullr);
 		free(chg);
 		free(soff);
 		free(fl);
@@ -1181,29 +1197,49 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 		}
 	}
 	{
-		uint8_t *occ = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
-		for (i64 i = 0; i < nchg; i++)
+		/* occupied rows: merge of the old list, the changed rows and the whole rows (all
+		 * ascending; a changed row may be new, a whole row always is) */
+		i64 *occ = (i64 *)xmalloc(sizeof(i64) * (size_t)(a->nocc + nchg + nfull + 1));
+		i64 i = 0, j = 0, k = 0, n = 0;
+		for (i64 q = 0; q < nchg; q++)
 		{
-			i64 r = chg[i];
+			i64 r = chg[q];
 			a->cnt[r] += (fl[r] & 1) + ((fl[r] >> 1) & 1);
 			a->off[r] = ~soff[r];
 		}
-		for (i64 r = 0; r < nrows; r++)
+		for (i64 q = 0; q < nfull; q++)
 		{
-			if (full[r])
+			a->cnt[fullr[q]] = 1;
+			a->off[fullr[q]] = ~(i64)0;
+		}
+		while (i < a->nocc || j < nchg || k < nfull)
+		{
+			i64 r = INT64_MAX;
+			if (i < a->nocc)
 			{
-				a->cnt[r] = 1;
-				a->off[r] = ~(i64)0;
+				r = a->occ[i];
 			}
-			occ[r] = (uint8_t)(a->cnt[r] > 0);
+			if (j < nchg && chg[j] < r)
+			{
+				r = chg[j];
+			}
+			if (k < nfull && fullr[k] < r)
+			{
+				r = fullr[k];
+			}
+			i += i < a->nocc && a->occ[i] == r;
+			j += j < nchg && chg[j] == r;
+			k += k < nfull && fullr[k] == r;
+			occ[n++] = r;
 		}
 		free(a->occ);
-		a->occ = mask_rows(occ, nrows, &a->nocc);
+		a->occ = occ;
+		a->nocc = n;
 	}
 	free(chg);
 	free(soff);
 	free(fl);
-	free(full);
+	free(fullr);
 	return 1;
 }
 
