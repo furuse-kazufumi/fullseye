@@ -704,15 +704,33 @@ def _apply0(A, se, erode, engine, native):
     return _run_runs(A, se, erode), False
 
 
+def _native_ignore(A, se, engine):
+    """Erosion with the border rule ``"ignore"`` handled inside a native engine (no padding
+    in numpy), or ``None`` when the native call is unavailable."""
+    if A.space != _extent_space(A.extent):
+        A = A.with_extent(A.extent)
+    out = _native.morph(A, se, True, _NATIVE_ENGINE[engine], ignore=True)
+    if out is not None and A._pix and se.is_integer():
+        out._pix = True
+    return out
+
+
 def _half(A, se, erode, path, dense_threshold, native, name, border):
     """One dilation or erosion with its own engine choice -> (result, record, native)."""
     # the engine is chosen on the input itself: the few runs that the edge padding adds
     # would only blur the cost model's survivor estimate
     chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native, erode)
     pd = None
+    if erode and A.extent is not None:
+        rec["border"] = border
+        if border == "ignore" and engine in _NATIVE_ENGINE:
+            out = _native_ignore(A, se, engine)
+            if out is not None:
+                return out, rec, True
+            if native == "on":
+                raise RuntimeError("native engine %s failed" % engine)
+            engine = "numpy-runs"
     if erode:
-        if A.extent is not None:
-            rec["border"] = border
         A, pd = _erosion_input(A, se, border)
     out, used = _apply(A, se, erode, engine, native)
     if pd is not None:

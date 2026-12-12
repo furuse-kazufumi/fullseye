@@ -40,7 +40,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(_HERE)
 DEFAULT_LIB = os.path.join(_REPO, "build", "realrun_native", "librealrun_fast.so")
 SOURCE = os.path.join(_HERE, "csrc", "realrun_fast.c")
-EXPECTED_VERSION = 7
+EXPECTED_VERSION = 8
 
 ENGINE_RUNS, ENGINE_BITS, ENGINE_DIST = 0, 1, 2
 ENGINE_NAMES = {ENGINE_RUNS: "runs", ENGINE_BITS: "bits", ENGINE_DIST: "dist"}
@@ -69,6 +69,11 @@ class _FamOut(ct.Structure):
 
 class _Atlas(ct.Structure):
     _fields_ = [("ptr", _VP), ("s", _VP), ("e", _VP), ("shape", _I64 * 8)]
+
+
+class _AtlasFill(ct.Structure):
+    _fields_ = [(k, _VP) for k in ("need", "xa", "xe", "bsh", "elo", "ehi")] + \
+        [("x0", _I64), ("x1", _I64)]
 
 
 _FAMILY_SYMBOLS = ("rr_atlas_build", "rr_atlas_clip", "rr_atlas_extract", "rr_fam_build", "rr_fam_moments", "rr_fam_setop", "rr_fam_union_all",
@@ -130,7 +135,7 @@ def _declare(lib):
     lib.rr_has_openmp.restype = _INT
     lib.rr_free.argtypes = [P]
     lib.rr_morph.argtypes = [P, P, P, _INT, P, P, _INT, _I64, _I64, P, _I64, _INT, _INT,
-                             _I64, _I64, P]
+                             _I64, _I64, _INT, P]
     lib.rr_morph.restype = _INT
     lib.rr_setop.argtypes = [_I64, P, P, P, P, P, P, _INT, P]
     lib.rr_setop.restype = _INT
@@ -154,9 +159,9 @@ def _declare(lib):
     lib.rr_fam_to_labels.argtypes = [P2, P, P, _I64, _I64, _I64, _INT, _INT, P]
     lib.rr_fam_from_labels.argtypes = [P, _INT, _I64, _I64, _INT, P, _I64, _I64, PO]
     lib.rr_connection.argtypes = [P, P, P, _INT, P, P, _INT, PO]
-    lib.rr_atlas_build.argtypes = [P2, _I64, P, P, P, P, P, _I64, P, ct.POINTER(_Out)]
+    lib.rr_atlas_build.argtypes = [P2, _I64, P, P, P, P, P, _I64, P, P, ct.POINTER(_Out)]
     lib.rr_atlas_clip.argtypes = [P, P, P, _INT, P, P, P, P, P, P, P, P, _I64, _I64, _I64, P,
-                                  P, P, ct.POINTER(_Out)]
+                                  P, P, P, ct.POINTER(_Out)]
     lib.rr_atlas_extract.argtypes = [P, _INT, _I64, P, P, P, P, P, P, P, P, _INT, P, P, _I64,
                                      _I64, PO]
     for name in _FAMILY_SYMBOLS:
@@ -285,8 +290,18 @@ def sphere_r2(se):
 
 
 # ---------------------------------------------------------------- binary morph ---
-def morph(A, se, erode, engine):
-    """Dilation/erosion of run set ``A`` by ``se`` with a native engine, or ``None``."""
+#: Flags of ``rr_morph``: border rule "ignore" (erosion with an extent reads the outside of
+#: the extent as foreground) and two facts about the element that let the run and bitset
+#: engines pad less (it contains the origin; every row spans x = 0).
+BORDER_IGNORE, SE_ORIGIN, SE_CENTRED = 1, 2, 4
+
+
+def morph(A, se, erode, engine, ignore=False):
+    """Dilation/erosion of run set ``A`` by ``se`` with a native engine, or ``None``.
+
+    ``ignore``: erosion with the border rule ``"ignore"`` (positions outside the extent
+    are ignored), handled inside the engines; ``A``'s key space must be its extent's.
+    Without it (or without an extent) the outside is background."""
     lib = _load()
     if lib is None or A.nlead < 1 or A.nlead > 8:
         return None
@@ -312,11 +327,18 @@ def morph(A, se, erode, engine):
     x0 = x1 = 0
     if clip:
         x0, x1 = _extent_x_units(A.extent, q)
+    flags = 0
+    if ignore and erode and clip:
+        flags = BORDER_IGNORE
+        if se.contains_origin():
+            flags |= SE_ORIGIN
+            if se.x_centred():
+                flags |= SE_CENTRED
     rp, s, e = _c64(A.row_ptr), _c64(A.ustarts), _c64(A.uends)
     out = _Out()
     rc = lib.rr_morph(_p(rp), _p(s), _p(e), A.nlead, _p(ishape), _p(pad),
                       int(clip), int(x0), int(x1), _p(prog), len(prog), int(bool(erode)),
-                      int(engine), int(upp), int(r2), ct.byref(out))
+                      int(engine), int(upp), int(r2), int(flags), ct.byref(out))
     if rc != 0:
         _take(lib, out, 0)
         return None
@@ -596,31 +618,47 @@ def to_labels(F, lead_space, x0px, W, upp, overlap, dtype):
     return img
 
 
-def atlas_build(F, ids, b0, xs, ml, ashape, shelf_ptr):
+def _atlas_fill(fill):
+    """``(struct pointer or None, arrays to keep alive)`` for the atlas fill of the border
+    rule "ignore": ``fill`` is ``None`` or ``(need, xa, xe, box_shape, elo, ehi, x0, x1)``
+    (per position: whether the slot box reaches outside the extent, the slot's x range in
+    atlas units without the gap; the family's box shapes; the family extent)."""
+    if fill is None:
+        return None, ()
+    arrs = [_c64(a) for a in fill[:6]]
+    st = _AtlasFill(*[_p(a) for a in arrs], int(fill[6]), int(fill[7]))
+    return ct.byref(st), (arrs, st)
+
+
+def atlas_build(F, ids, b0, xs, ml, ashape, shelf_ptr, fill=None):
     """Runs of the elements ``ids`` (shelf by shelf, ``shelf_ptr``) placed in one atlas ->
-    ``(ptr, s, e)`` over its rows."""
+    ``(ptr, s, e)`` over its rows.  ``fill``: see :func:`_atlas_fill` (the part of the
+    slots outside the family extent is added as foreground)."""
     lib = _load()
     st, keep = _fam_in(F)
     ids, b0, xs, ml, sp = (_c64(a) for a in (ids, b0, xs, ml, shelf_ptr))
     sh = np.array(ashape, np.int64)
+    fp, keep2 = _atlas_fill(fill)
     out = _Out()
     lib.rr_atlas_build(ct.byref(st), len(ids), _p(ids), _p(b0), _p(xs), _p(ml), _p(sh),
-                       len(sp) - 1, _p(sp), ct.byref(out))
+                       len(sp) - 1, _p(sp), fp, ct.byref(out))
     return _take(lib, out, int(np.prod(sh)))
 
 
 def atlas_clip(ptr, s, e, ashape, ids, b0, xs, ml, blo, elo, ehi, x0, x1, shelf_ptr,
-               shelf_start, xa):
-    """Atlas runs clipped to the family extent element by element -> ``(ptr, s, e)``."""
+               shelf_start, xa, fill=None):
+    """Atlas runs clipped to the family extent element by element -> ``(ptr, s, e)``;
+    ``fill`` as in :func:`atlas_build` (for an erosion that follows)."""
     lib = _load()
     arrs = [_c64(a) for a in (ptr, s, e, ids, b0, xs, ml, blo, elo, ehi, shelf_ptr,
                               shelf_start, xa)]
     ptr, s, e, ids, b0, xs, ml, blo, elo, ehi, sp, ss, xa = arrs
     sh = np.array(ashape, np.int64)
+    fp, keep2 = _atlas_fill(fill)
     out = _Out()
     lib.rr_atlas_clip(_p(ptr), _p(s), _p(e), len(sh), _p(sh), _p(ids), _p(b0), _p(xs), _p(ml),
                       _p(blo), _p(elo), _p(ehi), int(x0), int(x1), len(sp) - 1, _p(sp),
-                      _p(ss), _p(xa), ct.byref(out))
+                      _p(ss), _p(xa), fp, ct.byref(out))
     return _take(lib, out, int(np.prod(sh)))
 
 
@@ -696,6 +734,9 @@ def _self_check():
         m = rng.random(shape) < 0.35
         m[tuple(slice(1, n // 2) for n in shape)] = True
         A = RunSet.from_dense(m, native="off")
+        m2 = m.copy()
+        m2[tuple(slice(n // 2, n) for n in shape)] = True
+        A2 = RunSet.from_dense(m2, native="off")
         if not RunSet.from_dense(m, native="on").equals(A):
             bad.append("from_dense %s" % (shape,))
         if not np.array_equal(A.to_dense(native="on"), m):
@@ -703,6 +744,9 @@ def _self_check():
         nd = len(shape)
         els = [S.box((1,) * nd), S.box((2,) * (nd - 1) + (1,)), S.sphere(nd, 2, exact=True),
                S.sphere(nd, 3), S.cross((1,) * nd)]
+        # off-centre rows, with and without the origin
+        els.append(S.from_rows([(0,) * (nd - 1), (1,) * (nd - 1)], [0.0, 1.0], [0.0, 2.0]))
+        els.append(S.from_rows([(1,) * (nd - 1)], [1.0], [2.0]))
         for el in els:
             for er in (False, True):
                 ref = M._run_runs(A, el, er)
@@ -713,6 +757,20 @@ def _self_check():
                     if got is None or not ref.equals(got):
                         bad.append("%s %s %s %s" % (shape, el.name, ENGINE_NAMES[eng],
                                                     "erode" if er else "dilate"))
+            # border rule "ignore" (the second input fills a corner of the extent):
+            # against the padded numpy erosion
+            for X in (A, A2):
+                Y, pd = M._erosion_input(X, el, "ignore")
+                ref = M._run_runs(Y, el, True)
+                if pd is not None:
+                    ref = M._crop(ref, pd)
+                for eng in (ENGINE_RUNS, ENGINE_BITS, ENGINE_DIST):
+                    if eng == ENGINE_DIST and sphere_r2(el) is None:
+                        continue
+                    got = morph(X, el, True, eng, ignore=True)
+                    if got is None or not ref.equals(got):
+                        bad.append("%s %s %s erode ignore" % (shape, el.name,
+                                                             ENGINE_NAMES[eng]))
         B = RunSet.from_dense(rng.random(shape) < 0.5, native="off")
         nr = A.space.size
         for op, keep, wb in ((OP_UNION, lambda c: c > 0, 1), (OP_INTER, lambda c: c == 2, 1),

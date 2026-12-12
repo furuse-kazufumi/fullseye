@@ -23,9 +23,13 @@ def ref_erode_bg(m, fp, c):
 
 
 def _erode_ignore(A, el, engine):
-    """Erosion with the outside of the extent ignored, through one given engine (the
-    engines themselves read the outside as background; the fill and the cut are around
-    them)."""
+    """Erosion with the outside of the extent ignored, through one given engine: the
+    native engines handle the rule themselves; the numpy engines read the outside as
+    background, with the fill and the cut around them."""
+    if engine in M._NATIVE_ENGINE:
+        got = M._native_ignore(A, el, engine)
+        assert got is not None
+        return got
     Y, pd = M._erosion_input(A, el, "ignore")
     got, _ = M._apply(Y, el, True, engine, "auto")
     return M._crop(got, pd) if pd is not None else got

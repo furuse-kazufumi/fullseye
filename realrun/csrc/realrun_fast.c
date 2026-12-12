@@ -54,7 +54,7 @@ typedef int64_t i64;
 typedef uint64_t u64;
 typedef uint16_t u16;
 
-#define RR_VERSION 7
+#define RR_VERSION 8
 #define MAXLEAD 8
 #define OP_UNION 0
 #define OP_INTER 1
@@ -543,7 +543,49 @@ typedef struct
 	i64 nocc;     /* rows with runs, ascending: every pass visits only these and the */
 	i64 *occ;     /* rows they reach, not the whole (mostly empty) work grid */
 	int own;      /* s/e owned (freed with the store) */
+	i64 *xs, *xe; /* owned side storage of rows whose off is negative (~off indexes it): */
+	              /* the rows that the border rule "ignore" adds or changes */
+	int virt;     /* read a start <= vx0 as start - vpad and an end >= vx1 as end + vpad */
+	i64 vx0, vx1, vpad;   /* (edge runs of the border rule "ignore", not materialised) */
 } rs_t;
+
+static inline i64 vmap_s(const rs_t *A, i64 s)
+{
+	if (A->virt && s <= A->vx0)
+	{
+		return s - A->vpad;
+	}
+	return s;
+}
+
+static inline i64 vmap_e(const rs_t *A, i64 e)
+{
+	if (A->virt && e >= A->vx1)
+	{
+		return e + A->vpad;
+	}
+	return e;
+}
+
+static inline const i64 *rs_sp(const rs_t *A, i64 r)
+{
+	i64 o = A->off[r];
+	if (o >= 0)
+	{
+		return A->s + o;
+	}
+	return A->xs + ~o;
+}
+
+static inline const i64 *rs_ep(const rs_t *A, i64 r)
+{
+	i64 o = A->off[r];
+	if (o >= 0)
+	{
+		return A->e + o;
+	}
+	return A->xe + ~o;
+}
 
 static void rs_free(rs_t *a)
 {
@@ -555,6 +597,8 @@ static void rs_free(rs_t *a)
 		free(a->s);
 		free(a->e);
 	}
+	free(a->xs);
+	free(a->xe);
 	memset(a, 0, sizeof(*a));
 }
 
@@ -640,6 +684,8 @@ static void rs_from_input(rs_t *a, const grid_t *g, const i64 *ptr, const i64 *s
 	a->s = (i64 *)s;
 	a->e = (i64 *)e;
 	a->own = 0;
+	a->xs = a->xe = NULL;
+	a->virt = 0;
 	for (int d = 0; d < g->nlead; d++)
 	{
 		c[d] = 0;
@@ -661,6 +707,307 @@ static void rs_from_input(rs_t *a, const grid_t *g, const i64 *ptr, const i64 *s
 		}
 		grid_next(&ig, c);
 	}
+}
+
+/* Box dilation of a byte mask over grid g along axis d (radius p), in place. */
+static void mask_dilate_axis(uint8_t *m, const grid_t *g, int d, i64 p)
+{
+	i64 n = g->shape[d], st = g->stride[d], outer;
+	uint8_t *tmp;
+	if (p <= 0 || n <= 1)
+	{
+		return;
+	}
+	outer = g->nrows / (n * st);
+	tmp = (uint8_t *)xmalloc((size_t)n);
+	for (i64 o = 0; o < outer; o++)
+	{
+		for (i64 k = 0; k < st; k++)
+		{
+			uint8_t *b = m + o * n * st + k;
+			i64 last = -(p + 1), next = n + p + 1;
+			for (i64 i = 0; i < n; i++)
+			{
+				if (b[i * st])
+				{
+					last = i;
+				}
+				tmp[i] = (uint8_t)(i - last <= p);
+			}
+			for (i64 i = n - 1; i >= 0; i--)
+			{
+				if (b[i * st])
+				{
+					next = i;
+				}
+				b[i * st] = (uint8_t)(tmp[i] | (next - i <= p));
+			}
+		}
+	}
+	free(tmp);
+}
+
+/* Border rule "ignore" of erosion with an extent: the outside of the extent within the
+ * element's reach (rows of the work grid outside the extent, and the bands [x0 - padu, x0)
+ * and [x1, x1 + padu)) counts as foreground.  The rows that change are written to the
+ * store's side storage (the input runs stay borrowed); every whole outside row shares one
+ * stored run.  With origin (the element contains the origin) the erosion stays inside the
+ * input, so only outside rows within the lead reach of an occupied row get a run, and the
+ * bands only rows within that reach of a row whose first (last) run starts (ends) within
+ * the x reach xr of the edge; with centred (every element row spans x = 0) no band run is
+ * added at all: a window that leaves the extent in some row also covers the extent's edge
+ * cell of that row, so only a run touching the edge is extended.  Without the origin every
+ * outside row and band is added.  Returns 1 when the store changed. */
+static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 *off,
+	const i64 *pad, i64 x0, i64 x1, i64 padu, i64 xr, int origin, int centred, int virt)
+{
+	i64 nrows = g->nrows, nchg = 0, side = 0, nfull = 0;
+	int nl = g->nlead, anylead = 0, bands;
+	uint8_t *in, *full, *bl = NULL, *br = NULL, *fl;
+	i64 *chg, *soff;
+	if (x1 <= x0)
+	{
+		return 0;
+	}
+	for (int d = 0; d < nl; d++)
+	{
+		if (ishape[d] <= 0)
+		{
+			return 0;
+		}
+		if (pad[d] > 0)
+		{
+			anylead = 1;
+		}
+	}
+	if (padu <= 0 && !anylead)
+	{
+		return 0;
+	}
+	in = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
+	{
+		grid_t ig;
+		i64 c[MAXLEAD], base = 0;
+		grid_init(&ig, nl, ishape);
+		for (int d = 0; d < nl; d++)
+		{
+			c[d] = 0;
+			base += off[d] * g->stride[d];
+		}
+		for (i64 r = 0; r < ig.nrows; r++)
+		{
+			i64 w = base;
+			for (int d = 0; d < nl; d++)
+			{
+				w += c[d] * g->stride[d];
+			}
+			in[w] = 1;
+			grid_next(&ig, c);
+		}
+	}
+	full = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
+	if (!origin)
+	{
+		/* every outside row within the lead reach of the extent */
+		i64 c[MAXLEAD];
+		grid_coords(g, 0, c);
+		for (i64 r = 0; r < nrows; r++)
+		{
+			int ok = !in[r];
+			for (int d = 0; d < nl && ok; d++)
+			{
+				ok = c[d] >= off[d] - pad[d] && c[d] < off[d] + ishape[d] + pad[d];
+			}
+			full[r] = (uint8_t)ok;
+			grid_next(g, c);
+		}
+	}
+	else if (anylead)
+	{
+		for (i64 i = 0; i < a->nocc; i++)
+		{
+			full[a->occ[i]] = 1;
+		}
+		for (int d = 0; d < nl; d++)
+		{
+			mask_dilate_axis(full, g, d, pad[d]);
+		}
+		for (i64 r = 0; r < nrows; r++)
+		{
+			full[r] &= (uint8_t)!in[r];
+		}
+	}
+	bands = padu > 0 && (!origin || !centred);
+	virt = virt && !bands && padu > 0;
+	if (virt)
+	{
+		/* the kernels that read this store extend the edge runs as they read them */
+		a->virt = 1;
+		a->vx0 = x0;
+		a->vx1 = x1;
+		a->vpad = padu;
+	}
+	if (bands)
+	{
+		bl = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
+		br = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
+		if (!origin)
+		{
+			memcpy(bl, in, (size_t)nrows);
+			memcpy(br, in, (size_t)nrows);
+		}
+		else
+		{
+			for (i64 i = 0; i < a->nocc; i++)
+			{
+				i64 r = a->occ[i], n = a->cnt[r];
+				bl[r] = (uint8_t)(rs_sp(a, r)[0] < x0 + xr);
+				br[r] = (uint8_t)(rs_ep(a, r)[n - 1] > x1 - xr);
+			}
+			if (anylead)
+			{
+				for (int d = 0; d < nl; d++)
+				{
+					mask_dilate_axis(bl, g, d, pad[d]);
+					mask_dilate_axis(br, g, d, pad[d]);
+				}
+				for (i64 r = 0; r < nrows; r++)
+				{
+					bl[r] &= in[r];
+					br[r] &= in[r];
+				}
+			}
+		}
+	}
+	/* changed rows of the extent: side storage after the shared whole-row run (slot 0);
+	 * fl: 1 add a left band run, 2 add a right one, 4 extend the first run, 8 the last */
+	chg = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
+	soff = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
+	fl = (uint8_t *)xmalloc((size_t)nrows + 1);
+	side = 1;
+	for (i64 r = 0; r < nrows; r++)
+	{
+		if (full[r])
+		{
+			nfull++;
+			continue;
+		}
+		if (in[r] && padu > 0 && !virt)
+		{
+			i64 n = a->cnt[r];
+			int tl = 0, tr = 0, f = 0;
+			if (n)
+			{
+				tl = rs_sp(a, r)[0] <= x0;
+				tr = rs_ep(a, r)[n - 1] >= x1;
+			}
+			if (bl && bl[r] && !tl)
+			{
+				f |= 1;
+			}
+			if (br && br[r] && !tr)
+			{
+				f |= 2;
+			}
+			if (tl && (!bl || bl[r]))
+			{
+				f |= 4;
+			}
+			if (tr && (!br || br[r]))
+			{
+				f |= 8;
+			}
+			if (f)
+			{
+				chg[nchg++] = r;
+				fl[r] = (uint8_t)f;
+				soff[r] = side;
+				side += n + (f & 1) + ((f >> 1) & 1);
+			}
+		}
+	}
+	free(bl);
+	free(br);
+	free(in);
+	if (!nchg && !nfull)
+	{
+		free(full);
+		free(chg);
+		free(soff);
+		free(fl);
+		return 0;
+	}
+	a->xs = (i64 *)xmalloc(sizeof(i64) * (size_t)side);
+	a->xe = (i64 *)xmalloc(sizeof(i64) * (size_t)side);
+	a->xs[0] = x0 - padu;
+	a->xe[0] = x1 + padu;
+	{
+		int nt = nthreads_for(side);
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
+		for (i64 i = 0; i < nchg; i++)
+		{
+			i64 r = chg[i], n = a->cnt[r], q = soff[r], k = 0;
+			int f = fl[r];
+			const i64 *ss = NULL, *ee = NULL;
+			i64 *ds = a->xs + q, *de = a->xe + q;
+			if (n)
+			{
+				ss = rs_sp(a, r);
+				ee = rs_ep(a, r);
+			}
+			if (f & 1)
+			{
+				ds[k] = x0 - padu;
+				de[k] = x0;
+				k++;
+			}
+			if (n)
+			{
+				memcpy(ds + k, ss, sizeof(i64) * (size_t)n);
+				memcpy(de + k, ee, sizeof(i64) * (size_t)n);
+				if (f & 4)
+				{
+					ds[k] = x0 - padu;
+				}
+				if (f & 8)
+				{
+					de[k + n - 1] = x1 + padu;
+				}
+				k += n;
+			}
+			if (f & 2)
+			{
+				ds[k] = x1;
+				de[k] = x1 + padu;
+				k++;
+			}
+		}
+	}
+	{
+		uint8_t *occ = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
+		for (i64 i = 0; i < nchg; i++)
+		{
+			i64 r = chg[i];
+			a->cnt[r] += (fl[r] & 1) + ((fl[r] >> 1) & 1);
+			a->off[r] = ~soff[r];
+		}
+		for (i64 r = 0; r < nrows; r++)
+		{
+			if (full[r])
+			{
+				a->cnt[r] = 1;
+				a->off[r] = ~(i64)0;
+			}
+			occ[r] = (uint8_t)(a->cnt[r] > 0);
+		}
+		free(a->occ);
+		a->occ = mask_rows(occ, nrows, &a->nocc);
+	}
+	free(chg);
+	free(soff);
+	free(fl);
+	free(full);
+	return 1;
 }
 
 /* Chunked row output: rows [b[c], b[c+1]) of chunk c write into v[c]; cnt[r] per row. */
@@ -710,6 +1057,8 @@ static void rs_from_chunks(rs_t *o, i64 nrows, chunks_t *ch, i64 *cnt, i64 *cand
 	o->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 	o->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 	o->own = 1;
+	o->xs = o->xe = NULL;
+	o->virt = 0;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
 	for (i64 c = 0; c < ch->nch; c++)
 	{
@@ -1032,13 +1381,13 @@ static void rs_pair(rs_t *o, const grid_t *g, const rs_t *A, const i64 *oA, i64 
 				const i64 *as = NULL, *ae = NULL, *bs = NULL, *be = NULL;
 				if (na)
 				{
-					as = A->s + A->off[ra];
-					ae = A->e + A->off[ra];
+					as = rs_sp(A, ra);
+					ae = rs_ep(A, ra);
 				}
 				if (nb)
 				{
-					bs = B->s + B->off[rb];
-					be = B->e + B->off[rb];
+					bs = rs_sp(B, rb);
+					be = rs_ep(B, rb);
 				}
 				merge_op(op, as, ae, na, dxA, bs, be, nb, dxB, v);
 			}
@@ -1068,13 +1417,13 @@ static void rs_x(rs_t *o, const grid_t *g, const rs_t *A, i64 lo, i64 hi, int er
 		{
 			i64 r = cand[ci];
 			i64 n = A->cnt[r], before = v->n;
-			const i64 *as = A->s + A->off[r], *ae = A->e + A->off[r];
+			const i64 *as = rs_sp(A, r), *ae = rs_ep(A, r);
 			v2_reserve(v, n);
 			if (erode)
 			{
 				for (i64 i = 0; i < n; i++)
 				{
-					i64 s = as[i] - lo, e = ae[i] - hi;
+					i64 s = vmap_s(A, as[i]) - lo, e = vmap_e(A, ae[i]) - hi;
 					if (e > s)
 					{
 						v->s[v->n] = s;
@@ -1085,10 +1434,10 @@ static void rs_x(rs_t *o, const grid_t *g, const rs_t *A, i64 lo, i64 hi, int er
 			}
 			else
 			{
-				i64 cs = as[0] + lo, ce = ae[0] + hi;
+				i64 cs = vmap_s(A, as[0]) + lo, ce = vmap_e(A, ae[0]) + hi;
 				for (i64 i = 1; i < n; i++)
 				{
-					i64 s = as[i] + lo, e = ae[i] + hi;
+					i64 s = vmap_s(A, as[i]) + lo, e = vmap_e(A, ae[i]) + hi;
 					if (s <= ce)
 					{
 						if (e > ce)
@@ -1252,12 +1601,12 @@ static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *o
 					{
 						vec2_t *cur = &sc.a, *nxt = &sc.b;
 						i64 rr = srow[0];
-						const i64 *as = A->s + A->off[rr], *ae = A->e + A->off[rr];
+						const i64 *as = rs_sp(A, rr), *ae = rs_ep(A, rr);
 						cur->n = 0;
 						v2_reserve(cur, A->cnt[rr]);
 						for (i64 i = 0; i < A->cnt[rr]; i++)
 						{
-							i64 s = as[i] - lo[0], e = ae[i] - hi[0];
+							i64 s = vmap_s(A, as[i]) - lo[0], e = vmap_e(A, ae[i]) - hi[0];
 							if (e > s)
 							{
 								cur->s[cur->n] = s;
@@ -1268,14 +1617,14 @@ static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *o
 						for (i64 j = 1; j < m && cur->n; j++)
 						{
 							i64 q = srow[j];
-							const i64 *bs = A->s + A->off[q], *be = A->e + A->off[q];
+							const i64 *bs = rs_sp(A, q), *be = rs_ep(A, q);
 							i64 nb = A->cnt[q], ii = 0, jj = 0;
 							i64 dl = lo[j], dh = hi[j];
 							nxt->n = 0;
 							v2_reserve(nxt, cur->n + nb);
 							while (ii < cur->n && jj < nb)
 							{
-								i64 b0 = bs[jj] - dl, b1 = be[jj] - dh;
+								i64 b0 = vmap_s(A, bs[jj]) - dl, b1 = vmap_e(A, be[jj]) - dh;
 								i64 a0, a1, l2, h2;
 								if (b1 <= b0)
 								{
@@ -1330,8 +1679,8 @@ static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *o
 							continue;
 						}
 						n = A->cnt[rr];
-						as = A->s + A->off[rr];
-						ae = A->e + A->off[rr];
+						as = rs_sp(A, rr);
+						ae = rs_ep(A, rr);
 						a = lo[j];
 						b = hi[j];
 						sc.bnd[k] = sc.a.n;
@@ -1520,7 +1869,8 @@ static void term_reach(const term_t *tm, int nlead, i64 *lead, i64 *xr)
 
 /* ------------------------------------------------------------------ runs engine --- */
 /* Apply one term to store A (work grid g); result in *o (owned). */
-static void run_term(rs_t *o, const grid_t *g, const rs_t *A, const term_t *tm, int erode)
+static void run_term(rs_t *o, const grid_t *g, const rs_t *A, const term_t *tm, int erode,
+	int last)
 {
 	rs_t cur, nxt;
 	int have = 0;
@@ -1560,48 +1910,53 @@ static void run_term(rs_t *o, const grid_t *g, const rs_t *A, const term_t *tm, 
 		}
 		if (fc->type == 1)
 		{
+			/* op of src(r - sg k v), k in [nlo, nhi], by doubling.  The shift by the first
+			 * multiple nlo comes in the first pass (every intermediate row then lies within
+			 * the reach of the input's rows: nothing is lost at the edge of the work grid
+			 * when the output is not clipped), or with `last` in the last pass (every
+			 * intermediate row then lies within the reach of the rows it serves: the
+			 * padding of the border rule "ignore" is all that they read) */
 			i64 count = fc->nhi - fc->nlo + 1;
 			i64 o1[MAXLEAD], o2[MAXLEAD];
 			int op = OP_UNION;
-			i64 L;
+			i64 L = 1, b = 0;
 			if (erode)
 			{
 				op = OP_INTER;
 			}
-			for (int d = 0; d < nl; d++)
-			{
-				o1[d] = sg * fc->nlo * fc->v[d];
-				o2[d] = sg * (fc->nlo + 1) * fc->v[d];
-			}
 			if (count == 1)
 			{
+				for (int d = 0; d < nl; d++)
+				{
+					o1[d] = sg * fc->nlo * fc->v[d];
+				}
 				rs_pair(&nxt, g, src, o1, sg * fc->nlo * fc->vx, src, o1,
 					sg * fc->nlo * fc->vx, OP_UNION);
-				L = 1;
+				if (have)
+				{
+					rs_free(&cur);
+				}
+				cur = nxt;
+				have = 1;
 			}
-			else
-			{
-				rs_pair(&nxt, g, src, o1, sg * fc->nlo * fc->vx, src, o2,
-					sg * (fc->nlo + 1) * fc->vx, op);
-				L = 2;
-			}
-			if (have)
-			{
-				rs_free(&cur);
-			}
-			cur = nxt;
-			have = 1;
 			while (L < count)
 			{
 				i64 step = imin(L, count - L);
-				i64 z[MAXLEAD] = {0};
+				const rs_t *in = (L == 1) ? src : &cur;
+				b = (last ? L + step == count : L == 1) ? fc->nlo : 0;
 				for (int d = 0; d < nl; d++)
 				{
-					o2[d] = sg * step * fc->v[d];
+					o1[d] = sg * b * fc->v[d];
+					o2[d] = sg * (b + step) * fc->v[d];
 				}
-				rs_pair(&nxt, g, &cur, z, 0, &cur, o2, sg * step * fc->vx, op);
-				rs_free(&cur);
+				rs_pair(&nxt, g, in, o1, sg * b * fc->vx, in, o2, sg * (b + step) * fc->vx,
+					op);
+				if (L > 1 || have)
+				{
+					rs_free(&cur);
+				}
 				cur = nxt;
+				have = 1;
 				L += step;
 			}
 		}
@@ -1665,7 +2020,7 @@ static void emit_rs(rr_out_t *out, const grid_t *g, const rs_t *A, int clip,
 	for (i64 i = 0; i < nocc; i++)
 	{
 		i64 w = A->occ[i], n = A->cnt[w], k = 0;
-		const i64 *as = A->s + A->off[w], *ae = A->e + A->off[w];
+		const i64 *as = rs_sp(A, w), *ae = rs_ep(A, w);
 		key[i] = w;
 		if (!clip)
 		{
@@ -1736,8 +2091,8 @@ static void emit_rs(rr_out_t *out, const grid_t *g, const rs_t *A, int clip,
 		}
 		p = out->ptr[key[i]];
 		n = A->cnt[w];
-		as = A->s + A->off[w];
-		ae = A->e + A->off[w];
+		as = rs_sp(A, w);
+		ae = rs_ep(A, w);
 		for (i64 j = 0; j < n; j++)
 		{
 			i64 s = as[j], e = ae[j];
@@ -1935,14 +2290,14 @@ static void bits_pair(bits_t *dst, const grid_t *g, const bits_t *A, const i64 *
 
 /* x dilation by [lo, hi] bits (union of shifts lo..hi) or erosion (intersection of
  * shifts -hi..-lo), computed by doubling inside every row */
-static void bits_x(bits_t *dst, const bits_t *A, i64 lo, i64 hi, int erode)
+static void bits_x(bits_t *dst, const bits_t *A, i64 lo, i64 hi, int erode, int last)
 {
 	i64 nw = A->nw;
 	i64 count = hi - lo + 1;
 	int nt = nthreads_for(A->nrows * nw * 4);
 #pragma omp parallel num_threads(nt)
 	{
-		u64 *t1 = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+		u64 *t1buf = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1)), *t1 = t1buf;
 		u64 *t2 = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
 #pragma omp for schedule(static)
 		for (i64 r = 0; r < A->nrows; r++)
@@ -1964,36 +2319,53 @@ static void bits_x(bits_t *dst, const bits_t *A, i64 lo, i64 hi, int erode)
 			{
 				base = -hi;
 			}
-			row_shift(d, src, nw, base);
+			if (count == 1 || !last)
+			{
+				/* shift first, then double in place */
+				row_shift(d, src, nw, base);
+				t1 = d;
+			}
+			else
+			{
+				/* t1[x] = op of src[x - k], k in [0, L), by doubling; the shift by base
+				 * comes last, so that no intermediate bit lies outside the window it
+				 * serves (border rule "ignore") */
+				memcpy(t1, src, sizeof(u64) * (size_t)nw);
+			}
 			while (L < count)
 			{
 				i64 step = imin(L, count - L);
-				row_shift(t2, d, nw, step);
+				row_shift(t2, t1, nw, step);
 				if (erode)
 				{
 					for (i64 w = 0; w < nw; w++)
 					{
-						d[w] &= t2[w];
+						t1[w] &= t2[w];
 					}
 				}
 				else
 				{
 					for (i64 w = 0; w < nw; w++)
 					{
-						d[w] |= t2[w];
+						t1[w] |= t2[w];
 					}
 				}
 				L += step;
 			}
+			if (t1 != d)
+			{
+				row_shift(d, t1, nw, base);
+			}
+			t1 = t1buf;
 		}
-		free(t1);
+		free(t1buf);
 		free(t2);
 	}
 }
 
 /* row-set factor on bits: x versions per distinct (lo, hi), then OR / AND of rows */
 static void bits_rows(bits_t *dst, const grid_t *g, const bits_t *A, i64 m, const i64 *rows,
-	i64 upp, int erode)
+	i64 upp, int erode, int last)
 {
 	int nl = g->nlead;
 	i64 nw = A->nw;
@@ -2027,7 +2399,7 @@ static void bits_rows(bits_t *dst, const grid_t *g, const bits_t *A, i64 m, cons
 	for (i64 k = 0; k < nv; k++)
 	{
 		bits_alloc(&vb[k], A->nrows, nw, 0);
-		bits_x(&vb[k], A, ulo[k], uhi[k], erode);
+		bits_x(&vb[k], A, ulo[k], uhi[k], erode, last);
 	}
 	nt = nthreads_for(g->nrows * nw * m);
 #pragma omp parallel for schedule(static) num_threads(nt)
@@ -2120,11 +2492,13 @@ static void bits_pack(bits_t *b, const rs_t *A, i64 nrows, i64 nw, i64 bx0, i64 
 		{
 			continue;
 		}
-		as = A->s + A->off[r];
-		ae = A->e + A->off[r];
+		as = rs_sp(A, r);
+		ae = rs_ep(A, r);
 		for (i64 i = 0; i < n; i++)
 		{
-			bits_set_range(row, (as[i] >> sh) - bx0, (ae[i] >> sh) - bx0);
+			/* clipped to the row: runs of the border padding may reach past it */
+			bits_set_range(row, imax((vmap_s(A, as[i]) >> sh) - bx0, 0),
+				imin((vmap_e(A, ae[i]) >> sh) - bx0, 64 * nw));
 		}
 	}
 }
@@ -2364,8 +2738,9 @@ static void emit_bitrows(rr_out_t *out, const u64 *bits, i64 nrows, i64 nw, cons
 /* Exact digital disc/ball |d|^2 <= r2 by capped separable squared distances in 16-bit
  * lanes over the extent (no padding: outside the extent is background).
  * Dilation: D = squared distance to the set; keep D <= r2.
- * Erosion : D = squared distance to the complement (outside counts as complement);
- *           keep D > r2.
+ * Erosion : D = squared distance to the complement; keep D > r2.  The outside of the
+ *           extent counts as complement (border rule "background"), or not at all
+ *           (border rule "ignore": no distance is measured across the extent's edge).
  * A row flag marks a row that is known to be all C (dilation) or all 0 (erosion); such
  * rows are never written nor read. */
 
@@ -2408,7 +2783,7 @@ static inline void fill16(u16 *restrict f, i64 a, i64 b, u16 v)
 }
 
 static void dist_x_row(u16 *restrict f, i64 W, const i64 *ps, const i64 *pe, i64 n, u16 C,
-	int erode)
+	int erode, int ignore)
 {
 	if (!erode)
 	{
@@ -2449,6 +2824,24 @@ static void dist_x_row(u16 *restrict f, i64 W, const i64 *ps, const i64 *pe, i64
 		{
 			i64 s = ps[i], e = pe[i], mid = (s - 1 + e + 1) / 2;
 			fill16(f, x, s, 0);
+			if (ignore && (s == 0 || e == W))
+			{
+				/* outside the extent is not complement: no distance across the edge */
+				if (s == 0 && e == W)
+				{
+					fill16(f, s, e, C);
+				}
+				else if (s == 0)
+				{
+					sq_to(f, s, e, e, C);
+				}
+				else
+				{
+					sq_from(f, s, e, s - 1, C);
+				}
+				x = e;
+				continue;
+			}
 			sq_from(f, s, mid, s - 1, C);
 			sq_to(f, mid, e, e, C);
 			x = e;
@@ -2543,7 +2936,7 @@ RR_CLONES static void row_thresh(u64 *restrict b, const u16 *restrict row, i64 n
 
 static void dist_lead(u16 *restrict out, const u16 *restrict in, const uint8_t *fin,
 	uint8_t *fout, i64 ny, i64 rstride, i64 W, i64 R, u16 C, int erode, i64 nouter,
-	i64 ostride)
+	i64 ostride, int ignore)
 {
 	i64 fy = rstride / W, fo = ostride / W;
 	int nt = nthreads_for(nouter * ny * W * (2 * R + 1) / 16);
@@ -2574,7 +2967,14 @@ static void dist_lead(u16 *restrict out, const u16 *restrict in, const uint8_t *
 					for (int sg = -1; sg <= 1; sg += 2)
 					{
 						i64 yy = y + sg * t;
-						if (yy < 0 || yy >= ny || fin[o * fo + yy * fy])
+						if (yy < 0 || yy >= ny)
+						{
+							if (!ignore)
+							{
+								row_min_const(d, tt, W);    /* outside is complement */
+							}
+						}
+						else if (fin[o * fo + yy * fy])
 						{
 							row_min_const(d, tt, W);
 						}
@@ -2620,7 +3020,7 @@ static void dist_lead(u16 *restrict out, const u16 *restrict in, const uint8_t *
 }
 
 static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
-	int nlead, const i64 *shape, i64 x0u, i64 x1u, i64 upp, i64 r2, int erode)
+	int nlead, const i64 *shape, i64 x0u, i64 x1u, i64 upp, i64 r2, int erode, int ignore)
 {
 	grid_t g;
 	i64 W = (x1u - x0u) / upp;
@@ -2681,7 +3081,7 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
 					ps[i - a] = (s[i] - x0u) >> sh;
 					pe[i - a] = (e[i] - x0u) >> sh;
 				}
-				dist_x_row(row, W, ps, pe, b - a, C, erode);
+				dist_x_row(row, W, ps, pe, b - a, C, erode, ignore);
 				/* padding lanes: never kept (C for dilation, 0 for erosion) */
 				if (erode)
 				{
@@ -2703,16 +3103,16 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
 		i64 *cnt;
 		if (nlead == 1)
 		{
-			dist_lead(h, f, fa, fb, g.shape[0], Wp, Wp, R, C, erode, 1, 0);
+			dist_lead(h, f, fa, fb, g.shape[0], Wp, Wp, R, C, erode, 1, 0, ignore);
 			res = h;
 			fres = fb;
 		}
 		else
 		{
 			dist_lead(h, f, fa, fb, g.shape[1], Wp, Wp, R, C, erode, g.shape[0],
-				g.shape[1] * Wp);
+				g.shape[1] * Wp, ignore);
 			dist_lead(f, h, fb, fa, g.shape[0], g.shape[1] * Wp, Wp, R, C, erode, g.shape[1],
-				Wp);
+				Wp, ignore);
 			res = f;
 			fres = fa;
 		}
@@ -2743,6 +3143,13 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
 }
 
 /* ---------------------------------------------------------------- morph entry --- */
+/* flags of rr_morph: border rule "ignore" for erosion with an extent (outside the extent
+ * counts as foreground), and what the element is (it contains the origin; every row spans
+ * x = 0) for the padding of the run and bitset engines */
+#define RR_BORDER_IGNORE 1
+#define RR_SE_ORIGIN 2
+#define RR_SE_CENTRED 4
+
 /* engine: 0 runs, 1 bits, 2 dist (prog is ignored; r2 = floor(r^2) of the exact sphere).
  * The input is indexed by the rows of the grid ishape (ptr: rows + 1).
  * clip != 0: the input has an extent; ishape is its lead shape, x in [x0, x1) units; the
@@ -2750,10 +3157,11 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
  * work grid (ishape + 2 * pad). */
 int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 	const i64 *ishape, const i64 *pad, int clip, i64 x0, i64 x1, const i64 *prog, i64 nprog,
-	int erode, int engine, i64 upp, i64 r2, rr_out_t *out)
+	int erode, int engine, i64 upp, i64 r2, int flags, rr_out_t *out)
 {
+	int ignore = erode && clip && (flags & RR_BORDER_IGNORE);
 	grid_t g;
-	i64 wshape[MAXLEAD];
+	i64 wshape[MAXLEAD], wpad[MAXLEAD], reach[MAXLEAD];
 	prog_t p;
 	rs_t A;
 	memset(out, 0, sizeof(*out));
@@ -2767,18 +3175,57 @@ int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 		{
 			return -1;
 		}
-		return run_dist(out, ptr, s, e, nlead, ishape, x0, x1, upp, r2, erode);
+		return run_dist(out, ptr, s, e, nlead, ishape, x0, x1, upp, r2, erode, ignore);
 	}
 	if (prog_parse(&p, prog, nprog, nlead) != 0)
 	{
 		return -2;
 	}
+	/* work margin: the lead reach (every intermediate row of a factor lies within the
+	 * element's reach of the rows it serves, so with the border rule "ignore" the padding
+	 * of the reach is all that the points of the extent read) */
 	for (int d = 0; d < nlead; d++)
 	{
-		wshape[d] = ishape[d] + 2 * pad[d];
+		reach[d] = pad[d];
+		wpad[d] = pad[d];
+		wshape[d] = ishape[d] + 2 * wpad[d];
 	}
+	pad = wpad;
 	grid_init(&g, nlead, wshape);
 	rs_from_input(&A, &g, ptr, s, e, ishape, pad);
+	if (ignore)
+	{
+		/* the outside within the reach as foreground (band width: the x reach in whole
+		 * pixels, as the bitset engine's margin) */
+		i64 xr_all = 0;
+		int virt = p.nt > 0;
+		for (int t = 0; t < p.nt; t++)
+		{
+			i64 ld[MAXLEAD], xr;
+			int anyx = 0, first = -1;
+			term_reach(&p.t[t], nlead, ld, &xr);
+			xr_all = imax(xr_all, xr);
+			/* the edge runs can stay virtual when every term reads the input first through
+			 * the x factor or the bitset packing (bits) or a row-set factor (runs) */
+			for (int f = 0; f < p.t[t].nf; f++)
+			{
+				if (p.t[t].f[f].type == 0)
+				{
+					anyx = 1;
+				}
+				else if (first < 0)
+				{
+					first = p.t[t].f[f].type;
+				}
+			}
+			if (!anyx && engine == 0 && first != 2)
+			{
+				virt = 0;
+			}
+		}
+		rs_pad_ignore(&A, &g, ishape, wpad, reach, x0, x1, ((xr_all + upp - 1) / upp) * upp,
+			xr_all, (flags & RR_SE_ORIGIN) != 0, (flags & RR_SE_CENTRED) != 0, virt);
+	}
 	if (engine == 0)
 	{
 		rs_t acc;
@@ -2786,7 +3233,7 @@ int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 		for (int t = 0; t < p.nt; t++)
 		{
 			rs_t cur;
-			run_term(&cur, &g, &A, &p.t[t], erode);
+			run_term(&cur, &g, &A, &p.t[t], erode, ignore);
 			if (!have)
 			{
 				acc = cur;
@@ -2877,45 +3324,41 @@ int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 				const factor_t *fc = &tm->f[f];
 				if (fc->type == 1)
 				{
+					/* doubling as in run_term (shift by the first multiple in the first
+					 * pass, or in the last one under the border rule "ignore") */
 					i64 count = fc->nhi - fc->nlo + 1;
-					i64 o1[MAXLEAD], o2[MAXLEAD], L;
+					i64 o1[MAXLEAD], o2[MAXLEAD], L = 1, b = 0;
 					i64 vx = fc->vx / upp;
 					int op = OP_UNION;
 					if (erode)
 					{
 						op = OP_INTER;
 					}
-					for (int d = 0; d < nlead; d++)
-					{
-						o1[d] = sg * fc->nlo * fc->v[d];
-						o2[d] = sg * (fc->nlo + 1) * fc->v[d];
-					}
 					if (count == 1)
 					{
+						for (int d = 0; d < nlead; d++)
+						{
+							o1[d] = sg * fc->nlo * fc->v[d];
+						}
 						bits_pair(&nxt, &g, &cur, o1, sg * fc->nlo * vx, &cur, o1,
 							sg * fc->nlo * vx, OP_UNION);
-						L = 1;
-					}
-					else
-					{
-						bits_pair(&nxt, &g, &cur, o1, sg * fc->nlo * vx, &cur, o2,
-							sg * (fc->nlo + 1) * vx, op);
-						L = 2;
-					}
-					{
-						bits_t t2 = cur;
-						cur = nxt;
-						nxt = t2;
+						{
+							bits_t t2 = cur;
+							cur = nxt;
+							nxt = t2;
+						}
 					}
 					while (L < count)
 					{
 						i64 step = imin(L, count - L);
-						i64 z[MAXLEAD] = {0};
+						b = (ignore ? L + step == count : L == 1) ? fc->nlo : 0;
 						for (int d = 0; d < nlead; d++)
 						{
-							o2[d] = sg * step * fc->v[d];
+							o1[d] = sg * b * fc->v[d];
+							o2[d] = sg * (b + step) * fc->v[d];
 						}
-						bits_pair(&nxt, &g, &cur, z, 0, &cur, o2, sg * step * vx, op);
+						bits_pair(&nxt, &g, &cur, o1, sg * b * vx, &cur, o2,
+							sg * (b + step) * vx, op);
 						{
 							bits_t t2 = cur;
 							cur = nxt;
@@ -2926,7 +3369,7 @@ int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 				}
 				else if (fc->type == 2)
 				{
-					bits_rows(&nxt, &g, &cur, fc->m, fc->rows, upp, erode);
+					bits_rows(&nxt, &g, &cur, fc->m, fc->rows, upp, erode, ignore);
 					{
 						bits_t t2 = cur;
 						cur = nxt;
@@ -4751,11 +5194,83 @@ static inline i64 atlas_row(const grid_t *ga, const i64 *ml, i64 b0, const i64 *
 	return r;
 }
 
+/* Border rule "ignore" in an atlas (erosion of every element in the family extent): the
+ * part of every slot outside the family extent ([elo, ehi) per leading axis, [x0, x1) on
+ * the last axis, global units) is foreground.  Position j: need[j] when its slot box
+ * reaches outside the extent; slot x range [xa[j], xe[j]) in atlas units (without the gap
+ * to the next slot); the slot box is the element's box (bsh, element-major) grown by ml. */
+typedef struct
+{
+	const i64 *need, *xa, *xe, *bsh, *elo, *ehi;
+	i64 x0, x1;
+} rr_atlas_fill_t;
+
+/* runs written (or only counted, s == NULL) with touching runs joined; pushes come in
+ * increasing start order */
+typedef struct
+{
+	i64 *s, *e;
+	i64 k, le;
+} emit_t;
+
+static inline void em_push(emit_t *o, i64 a, i64 b)
+{
+	if (b <= a)
+	{
+		return;
+	}
+	if (o->k && o->le >= a)
+	{
+		if (b > o->le)
+		{
+			o->le = b;
+			if (o->s)
+			{
+				o->e[o->k - 1] = b;
+			}
+		}
+		return;
+	}
+	if (o->s)
+	{
+		o->s[o->k] = a;
+		o->e[o->k] = b;
+	}
+	o->k++;
+	o->le = b;
+}
+
+/* whether the slot box of position j (element i) covers atlas row coordinates c, and then
+ * (*inside) whether that row's global leading coordinates lie in the extent */
+static inline int slot_covers(const rr_atlas_fill_t *fl, int nl, i64 j, i64 i, const i64 *c,
+	const i64 *ml, i64 b0, const i64 *blo, int *inside)
+{
+	const i64 *bs = fl->bsh + i * nl, *lo = blo + i * nl;
+	*inside = 1;
+	for (int a = 0; a < nl; a++)
+	{
+		i64 v = c[a] - (a ? 0 : b0), g;
+		if (v < 0 || v >= bs[a] + 2 * ml[a])
+		{
+			return 0;
+		}
+		g = v - ml[a] + lo[a];
+		if (g < fl->elo[a] || g >= fl->ehi[a])
+		{
+			*inside = 0;
+		}
+	}
+	(void)j;
+	return 1;
+}
+
 /* Runs of the elements ids (na of them) placed in one atlas of leading shape ashape.  The
  * elements come shelf by shelf (shelf s holds positions [sp[s], sp[s + 1])), in slot order
- * along the last axis, so the runs of one atlas row are already sorted. */
+ * along the last axis, so the runs of one atlas row are already sorted.  With fill (not
+ * NULL) the outside of the extent in the slots that reach it is added as foreground. */
 int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i64 *b0,
-	const i64 *xs, const i64 *ml, const i64 *ashape, i64 nsh, const i64 *sp, rr_out_t *out)
+	const i64 *xs, const i64 *ml, const i64 *ashape, i64 nsh, const i64 *sp,
+	const rr_atlas_fill_t *fill, rr_out_t *out)
 {
 	int nl = (int)F->nlead;
 	grid_t ga;
@@ -4795,6 +5310,82 @@ int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i64 *b0,
 				grid_t g;
 				if (nr <= 0)
 				{
+					continue;
+				}
+				if (fill && fill->need[j])
+				{
+					/* every row of the slot box: bands / whole rows outside the extent */
+					i64 cs[MAXLEAD], lc[MAXLEAD], X0 = fill->x0 - shx, X1 = fill->x1 - shx;
+					const i64 *bs = F->bsh + i * nl;
+					grid_t gs;
+					for (int d = 0; d < nl; d++)
+					{
+						cs[d] = bs[d] + 2 * ml[d];
+						lc[d] = 0;
+					}
+					grid_init(&gs, nl, cs);
+					for (i64 r = 0; r < gs.nrows; r++)
+					{
+						i64 ar = (b0[j] + lc[0]) * ga.stride[0], er = 0;
+						int inside = 1, inbox = 1;
+						emit_t o;
+						for (int d = 0; d < nl; d++)
+						{
+							i64 v = lc[d] - ml[d], gl = v + F->blo[i * nl + d];
+							if (d)
+							{
+								ar += lc[d] * ga.stride[d];
+							}
+							if (gl < fill->elo[d] || gl >= fill->ehi[d])
+							{
+								inside = 0;
+							}
+							if (v < 0 || v >= bs[d])
+							{
+								inbox = 0;
+							}
+							er = er * bs[d] + v;
+						}
+						o.s = o.e = NULL;
+						o.k = 0;
+						o.le = 0;
+						if (pass)
+						{
+							o.s = out->s + cur[ar];
+							o.e = out->e + cur[ar];
+						}
+						if (!inside)
+						{
+							em_push(&o, fill->xa[j], fill->xe[j]);
+						}
+						else
+						{
+							if (fill->xa[j] < X0)
+							{
+								em_push(&o, fill->xa[j], imin(X0, fill->xe[j]));
+							}
+							if (inbox)
+							{
+								for (i64 q = F->rptr[base + er]; q < F->rptr[base + er + 1]; q++)
+								{
+									em_push(&o, F->s[q] - shx, F->e[q] - shx);
+								}
+							}
+							if (fill->xe[j] > X1)
+							{
+								em_push(&o, imax(X1, fill->xa[j]), fill->xe[j]);
+							}
+						}
+						if (pass)
+						{
+							cur[ar] += o.k;
+						}
+						else
+						{
+							cnt[ar + 1] += o.k;
+						}
+						grid_next(&gs, lc);
+					}
 					continue;
 				}
 				grid_init(&g, nl, F->bsh + i * nl);
@@ -4867,6 +5458,71 @@ static inline i64 slot_of(const i64 *xa, i64 lo, i64 hi, i64 x)
 	return lo;
 }
 
+/* One atlas row of rr_atlas_clip with the outside of the extent added as foreground in the
+ * slots that reach it (positions [j0, j1) of the row's shelf).  Writes to (os, oe), or
+ * stores the count in *cntp. */
+static void clip_fill_row(const grid_t *ga, i64 r, const i64 *c, const i64 *ptr,
+	const i64 *s, const i64 *e, const i64 *ids, const i64 *b0, const i64 *xs, const i64 *ml,
+	const i64 *blo, const i64 *elo, const i64 *ehi, i64 x0, i64 x1, i64 j0, i64 j1,
+	const i64 *xa, const rr_atlas_fill_t *fill, i64 *os, i64 *oe, i64 *cntp)
+{
+	int nl = ga->nlead;
+	i64 p = ptr[r], pe = ptr[r + 1], g[MAXLEAD];
+	emit_t o;
+	o.s = os;
+	o.e = oe;
+	o.k = 0;
+	o.le = 0;
+	for (i64 j = j0; j <= j1; j++)
+	{
+		i64 lim = (j < j1) ? xa[j] : INT64_MAX;
+		int inside = 1;
+		if (j < j1 && !fill->need[j])
+		{
+			continue;
+		}
+		/* clipped runs of the slots before */
+		for (; p < pe && s[p] < lim; p++)
+		{
+			i64 jj = slot_of(xa, j0, j1, s[p]);
+			if (atlas_global(nl, c, ml, b0[jj], blo + ids[jj] * nl, elo, ehi, g))
+			{
+				em_push(&o, imax(s[p], x0 - xs[jj]), imin(e[p], x1 - xs[jj]));
+			}
+		}
+		if (j == j1 || !slot_covers(fill, nl, j, ids[j], c, ml, b0[j], blo, &inside))
+		{
+			continue;
+		}
+		if (!inside)
+		{
+			em_push(&o, fill->xa[j], fill->xe[j]);    /* its runs are all clipped away */
+			continue;
+		}
+		{
+			i64 X0 = x0 - xs[j], X1 = x1 - xs[j];
+			i64 nxt = (j + 1 < j1) ? xa[j + 1] : INT64_MAX;
+			if (fill->xa[j] < X0)
+			{
+				em_push(&o, fill->xa[j], imin(X0, fill->xe[j]));
+			}
+			for (; p < pe && s[p] < nxt; p++)
+			{
+				em_push(&o, imax(s[p], X0), imin(e[p], X1));
+			}
+			if (fill->xe[j] > X1)
+			{
+				em_push(&o, imax(X1, fill->xa[j]), fill->xe[j]);
+			}
+		}
+	}
+	(void)r;
+	if (cntp)
+	{
+		*cntp = o.k;
+	}
+}
+
 /* Clip an atlas (ptr over its rows) to the family extent ([elo, ehi) per leading axis,
  * [x0, x1) on the last axis), element by element (between the halves of an opening).
  * Shelf s covers first-axis rows [ss[s], ss[s + 1]) and positions [sp[s], sp[s + 1]),
@@ -4874,7 +5530,7 @@ static inline i64 slot_of(const i64 *xa, i64 lo, i64 hi, i64 x)
 int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, const i64 *ashape,
 	const i64 *ids, const i64 *b0, const i64 *xs, const i64 *ml, const i64 *blo,
 	const i64 *elo, const i64 *ehi, i64 x0, i64 x1, i64 nsh, const i64 *sp, const i64 *ss,
-	const i64 *xa, rr_out_t *out)
+	const i64 *xa, const rr_atlas_fill_t *fill, rr_out_t *out)
 {
 	grid_t ga;
 	i64 *cnt, nrows, tot = 0;
@@ -4906,6 +5562,25 @@ int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, const i64 
 				continue;
 			}
 			grid_coords(&ga, r0, c);
+			if (fill)
+			{
+				int any = 0;
+				for (i64 j = sp[sh]; j < sp[sh + 1] && !any; j++)
+				{
+					any = fill->need[j] != 0;
+				}
+				if (any)
+				{
+					for (i64 r = r0; r < r1; r++)
+					{
+						clip_fill_row(&ga, r, c, ptr, s, e, ids, b0, xs, ml, blo, elo, ehi, x0,
+							x1, sp[sh], sp[sh + 1], xa, fill, pass ? out->s + cnt[r] : NULL,
+							pass ? out->e + cnt[r] : NULL, pass ? NULL : cnt + r + 1);
+						grid_next(&ga, c);
+					}
+					continue;
+				}
+			}
 			for (i64 r = r0; r < r1; r++)
 			{
 				i64 k = 0, q = pass ? cnt[r] : 0;

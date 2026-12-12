@@ -1192,13 +1192,21 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
         shape = (lay["rows0"],) + tuple(lay["cross"])
         space = K.KeySpace((0,) * nl, shape)
         lxs = lay["xshift"] * upp
+        # border rule "ignore": the part of the slots outside the family extent is
+        # foreground before each erosion (added by the native atlas build / clip, or as a
+        # union with the numpy code)
+        cfill = outside = None
+        if fill and use_c:
+            cfill = _atlas_fill_args(F, lay, mlead, upp, (elo, ehi, x0, x1))
+        elif fill:
+            outside = _atlas_outside(F, lay, mlead, mx, shape)
         if use_c:
             A = _atlas_runset(F, shape, lay["W"],
                               *_native.atlas_build(F, lay["ids"], lay["bstart"], lxs, mlead,
-                                                   shape, lay["shelf_ptr"]))
+                                                   shape, lay["shelf_ptr"],
+                                                   cfill if seq[0] == "erode" else None))
         else:
             A = _atlas_build(F, lay)
-        outside = _atlas_outside(F, lay, mlead, mx, shape) if fill else None
         for i, op in enumerate(seq):
             sub = {}
             if op == "dilate":
@@ -1215,7 +1223,8 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
                     A = _atlas_runset(F, shape, lay["W"], *_native.atlas_clip(
                         _ptr_in(A, space), A.ustarts, A.uends, shape, lay["ids"],
                         lay["bstart"], lxs, mlead, F.box_lo, elo, ehi, x0, x1,
-                        lay["shelf_ptr"], lay["shelf_start"], lay["xoff"] * upp))
+                        lay["shelf_ptr"], lay["shelf_start"], lay["xoff"] * upp,
+                        cfill if seq[i + 1] == "erode" else None))
                 else:
                     A = _atlas_clip(A, F, lay)
         rec["batches"] += 1
@@ -1260,6 +1269,24 @@ def _morph_each_loop(F, se, seq, path, dense_threshold, native, info, rec):
     if not out:
         return RunFamily.empty(0, F.ndim, extent=F.extent, frame=F.frame, quantum=F.quantum)
     return RunFamily.from_runsets(out)
+
+
+def _atlas_fill_args(F, lay, mlead, upp, ext):
+    """Arguments of the native atlas fill (see ``_native.atlas_build``) for one layout, or
+    ``None`` when no slot reaches outside the family extent ``ext = (elo, ehi, x0, x1)``."""
+    elo, ehi, x0, x1 = ext
+    ids = lay["ids"]
+    lo = F.box_lo[ids] - mlead
+    cs = F.box_shape[ids] + 2 * mlead
+    xs = lay["xshift"] * upp
+    xa = lay["xoff"] * upp
+    xe = xa + (lay["slot"] - 1) * upp
+    need = (xa + xs < x0) | (xe + xs > x1)
+    for a in range(F.nlead):
+        need |= (lo[:, a] < elo[a]) | (lo[:, a] + cs[:, a] > ehi[a])
+    if not need.any():
+        return None
+    return need.astype(np.int64), xa, xe, F.box_shape, elo, ehi, x0, x1
 
 
 def _atlas_outside(F, lay, mlead, mx, shape):
