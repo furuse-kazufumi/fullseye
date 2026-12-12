@@ -38,15 +38,17 @@ Type rules
 
 Per-element morphology (how it runs in one batch)
 -------------------------------------------------
-Every element is translated into its own band of an *atlas*: a run set whose first
-leading axis stacks the elements, each in a band of its bounding box plus a margin of the
-element's reach (twice the reach for opening / closing), and whose other axes are the
-largest box of the batch.  Separated by those margins, the elements cannot interact, so
-one dilation / erosion of the atlas by the same element -- the same engines, cost model
-and semantics as a single region -- is the per-element result for all of them.  Elements
-are grouped by the size class of their cross-section so that one large element does not
-widen the atlas of many small ones.  Results are moved back and clipped to the family's
-extent (outside the extent is background, as for single regions).
+Every element is translated into its own slot of an *atlas*: a run set in which the
+elements sit side by side along the last axis in *shelves*, and shelves are stacked along
+the first axis.  A slot is the element's bounding box plus a margin of the element's reach
+on every side (twice the reach for opening / closing) and one pixel of gap along the last
+axis.  Separated by those margins, the elements cannot interact, so one dilation / erosion
+of the atlas by the same element -- the same engines, cost model and semantics as a single
+region -- is the per-element result for all of them; the shelves keep the rows long, which
+the engines prefer.  Elements are grouped by the size class of their height and
+cross-section so that one large element does not inflate the slots of many small ones.
+Results are moved back and clipped to the family's extent (outside the extent is
+background, as for single regions).
 
 Storage (structure of arrays, one store for all elements)
 ---------------------------------------------------------
@@ -1165,6 +1167,8 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
         b0 = np.zeros(m, np.int64)
         b1 = np.zeros(m, np.int64)
         xs = np.zeros(m, np.int64)
+        xa = np.zeros(m, np.int64)
+        xb = np.zeros(m, np.int64)
         atlases = []
         if F.extent is not None:
             x0, x1 = _extent_x_units(F.extent, F.quantum)
@@ -1172,13 +1176,13 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
             ehi = np.array([hi for _, hi in F.extent[:-1]], np.int64)
     parts = []
     for li, lay in enumerate(layouts):
-        shape = (lay["rows0"],) + tuple(lay["cross"][:-1])
+        shape = (lay["rows0"],) + tuple(lay["cross"])
         space = K.KeySpace((0,) * nl, shape)
         lxs = lay["xshift"] * upp
         if use_c:
             A = _atlas_runset(F, shape, lay["W"],
                               *_native.atlas_build(F, lay["ids"], lay["bstart"], lxs, mlead,
-                                                   shape))
+                                                   shape, lay["shelf_ptr"]))
         else:
             A = _atlas_build(F, lay)
         for i, op in enumerate(seq):
@@ -1191,7 +1195,8 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
                 if use_c:
                     A = _atlas_runset(F, shape, lay["W"], *_native.atlas_clip(
                         _ptr_in(A, space), A.ustarts, A.uends, shape, lay["ids"],
-                        lay["bstart"], lay["bend"], lxs, mlead, F.box_lo, elo, ehi, x0, x1))
+                        lay["bstart"], lxs, mlead, F.box_lo, elo, ehi, x0, x1,
+                        lay["shelf_ptr"], lay["shelf_start"], lay["xoff"] * upp))
                 else:
                     A = _atlas_clip(A, F, lay)
         rec["batches"] += 1
@@ -1201,6 +1206,8 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
             b0[ids] = lay["bstart"]
             b1[ids] = lay["bend"]
             xs[ids] = lxs
+            xa[ids] = lay["xoff"] * upp
+            xb[ids] = (lay["xoff"] + lay["slot"]) * upp
             atlases.append((_ptr_in(A, space), A.ustarts, A.uends, shape))
         else:
             parts.append(_atlas_extract(A, F, lay))
@@ -1209,7 +1216,8 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
         info.update(rec)
     if use_c:
         ext = None if F.extent is None else (elo, ehi, x0, x1)
-        out = _native.atlas_extract(atlases, nl, m, atl, b0, b1, xs, mlead, F.box_lo, ext)
+        out = _native.atlas_extract(atlases, nl, m, atl, b0, b1, xs, xa, xb, mlead, F.box_lo,
+                                    ext)
         return RunFamily(meta.ndim, meta.frame, meta.quantum, meta.extent, *out)
     return _assemble(meta, m, parts, F)
 
@@ -1234,9 +1242,24 @@ def _ptr_in(A, space):
     return _ptr_from_keys(K.encode(A.rows(), space), space.size)
 
 
+#: Target width (pixels) of one shelf of an atlas: elements are placed side by side along
+#: the last axis up to about this width, so that the engines see long rows.
+ATLAS_SHELF_WIDTH = 1024
+
+
+def _size_class(v):
+    return np.ceil(np.log2(np.maximum(v, 1))).astype(np.int64)
+
+
 def _atlas_layouts(F, ne, mlead, mx, upp):
-    """Group the non-empty elements ``ne`` into atlases (size classes of the cross-section,
-    split so that no atlas exceeds :data:`ATLAS_MAX_PIXELS`)."""
+    """Place the non-empty elements ``ne`` in atlases.
+
+    Elements are grouped by the size class of their band height and cross-section; within
+    a group they are put side by side along the last axis in *shelves* (slots of width
+    ``box + 2 * mx`` pixels plus one pixel of gap, about :data:`ATLAS_SHELF_WIDTH` per
+    shelf), and shelves are stacked along the first axis (height of the tallest element
+    plus ``2 * mlead[0]``).  Atlases are split so that none exceeds
+    :data:`ATLAS_MAX_PIXELS`."""
     nl = F.nlead
     xl, xh = F.x_ranges()
     px0 = xl[ne] // upp                               # floor
@@ -1244,30 +1267,48 @@ def _atlas_layouts(F, ne, mlead, mx, upp):
     wpx = px1 - px0 + 2 * mx
     shp = F.box_shape[ne]
     band = shp[:, 0] + 2 * mlead[0]
-    cross = [shp[:, a] + 2 * mlead[a] for a in range(1, nl)] + [wpx]
-    cls_ = np.zeros(len(ne), np.int64)
+    cross = [shp[:, a] + 2 * mlead[a] for a in range(1, nl)]
+    cls_ = _size_class(band)
     for c in cross:
-        b = np.ceil(np.log2(np.maximum(c, 1))).astype(np.int64)
-        cls_ = cls_ * 64 + b
+        cls_ = cls_ * 64 + _size_class(c)
     out = []
     order = np.argsort(cls_, kind="stable")
     bounds = np.flatnonzero(np.diff(cls_[order])) + 1
     for grp in np.split(order, bounds):
-        grp = np.sort(grp)                            # element order within the atlas
-        cmax = [int(c[grp].max()) for c in cross]
-        per = band[grp] * int(np.prod(cmax))
-        cum = np.cumsum(per)
+        grp = np.sort(grp)                            # element order within the group
+        slot = wpx[grp] + 1
+        wt = max(ATLAS_SHELF_WIDTH, int(slot.max()))
+        before = np.zeros(len(grp), np.int64)
+        np.cumsum(slot[:-1], out=before[1:])
+        shelf = before // wt
+        first = np.flatnonzero(np.r_[True, shelf[1:] != shelf[:-1]])
+        sid = np.cumsum(np.r_[True, shelf[1:] != shelf[:-1]]) - 1
+        xoff = before - before[first][sid]
+        swidth = np.maximum.reduceat(xoff + slot, first)
+        sband = np.maximum.reduceat(band[grp], first)
+        cm = [int(c[grp].max()) for c in cross]
+        cprod = int(np.prod(cm)) if cm else 1
+        spix = sband * cprod * swidth
+        cum = np.cumsum(spix)
+        ns = len(first)
         start = 0
-        while start < len(grp):
+        while start < ns:
             lim = (cum[start - 1] if start else 0) + ATLAS_MAX_PIXELS
             stop = max(start + 1, int(np.searchsorted(cum, lim, "right")))
-            g = grp[start:stop]
-            cm = [int(c[g].max()) for c in cross]
-            bstart = np.zeros(len(g), np.int64)
-            np.cumsum(band[g][:-1], out=bstart[1:])
-            out.append({"ids": ne[g], "bstart": bstart, "bend": bstart + band[g],
-                        "rows0": int(band[g].sum()), "cross": cm, "mlead": mlead,
-                        "xshift": px0[g] - mx, "W": cm[-1]})
+            e0 = first[start]
+            e1 = first[stop] if stop < ns else len(grp)
+            g = grp[e0:e1]
+            lsid = sid[e0:e1] - start
+            sstart = np.zeros(stop - start + 1, np.int64)
+            np.cumsum(sband[start:stop], out=sstart[1:])
+            sptr = np.r_[first[start:stop] - e0, e1 - e0].astype(np.int64)
+            b0 = sstart[lsid]
+            xo = xoff[e0:e1]
+            out.append({"ids": ne[g], "shelf": lsid, "shelf_ptr": sptr, "shelf_start": sstart,
+                        "bstart": b0, "bend": b0 + band[g], "rows0": int(sstart[-1]),
+                        "cross": cm, "mlead": mlead, "xoff": xo,
+                        "xshift": px0[g] - mx - xo, "slot": slot[e0:e1],
+                        "W": int(swidth[start:stop].max())})
             start = stop
     return out
 
@@ -1282,15 +1323,17 @@ def _atlas_build(F, lay):
     c = F.coords[ri]
     lo = F.box_lo[ids][pos]
     mlead = lay["mlead"]
-    shape = (lay["rows0"],) + tuple(lay["cross"][:-1])
+    shape = (lay["rows0"],) + tuple(lay["cross"])
     key = lay["bstart"][pos] + mlead[0] + (c[:, 0] - lo[:, 0])
     for a in range(1, nl):
         key = key * shape[a] + (mlead[a] + c[:, a] - lo[:, a])
     upp = _units_per_pixel(F.quantum)
     sh = lay["xshift"][pos] * upp
+    s, e = F.ustarts[ri] - sh, F.uends[ri] - sh
+    o = np.lexsort((s, key))
     ext = tuple((0, n) for n in shape) + ((0, lay["W"]),)
-    A = RunSet(F.ndim, key, F.ustarts[ri] - sh, F.uends[ri] - sh,
-               K.KeySpace((0,) * nl, shape), F.frame, F.quantum, ext)
+    A = RunSet(F.ndim, key[o], s[o], e[o], K.KeySpace((0,) * nl, shape), F.frame, F.quantum,
+               ext)
     A._pix = F._pix if F._pix is not None else None
     return A
 
@@ -1299,7 +1342,11 @@ def _atlas_map(A, F, lay):
     """Element (position in the atlas) and global coordinates of every run of ``A``."""
     nl = F.nlead
     c = A.rows()
-    pos = np.searchsorted(lay["bend"], c[:, 0], "right")
+    upp = _units_per_pixel(F.quantum)
+    big = (lay["W"] + 2) * upp
+    shelf = np.searchsorted(lay["shelf_start"], c[:, 0], "right") - 1
+    el_key = lay["shelf"] * big + lay["xoff"] * upp
+    pos = np.searchsorted(el_key, shelf * big + A.ustarts, "right") - 1
     ids = lay["ids"]
     lo = F.box_lo[ids][pos]
     g = np.empty_like(c)
@@ -1345,15 +1392,14 @@ def _assemble(meta, m, parts, F):
     if not parts:
         return RunFamily.empty(m, meta.ndim, extent=meta.extent, frame=meta.frame,
                                quantum=meta.quantum)
-    if len(parts) == 1:
-        elem, coords, s, e = parts[0]
-    else:
-        elem = np.concatenate([p[0] for p in parts])
-        coords = np.concatenate([p[1] for p in parts])
-        s = np.concatenate([p[2] for p in parts])
-        e = np.concatenate([p[3] for p in parts])
-        order = np.argsort(elem, kind="stable")
-        elem, coords, s, e = elem[order], coords[order], s[order], e[order]
+    # elements of one shelf share atlas rows: group by element (stable keeps each
+    # element's runs in row order)
+    elem = np.concatenate([p[0] for p in parts])
+    coords = np.concatenate([p[1] for p in parts])
+    s = np.concatenate([p[2] for p in parts])
+    e = np.concatenate([p[3] for p in parts])
+    order = np.argsort(elem, kind="stable")
+    elem, coords, s, e = elem[order], coords[order], s[order], e[order]
     out = _build(meta, m, elem, coords, s, e)
     return out
 

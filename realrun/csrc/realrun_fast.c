@@ -4751,13 +4751,15 @@ static inline i64 atlas_row(const grid_t *ga, const i64 *ml, i64 b0, const i64 *
 	return r;
 }
 
-/* Runs of the elements ids (na of them) placed in one atlas of leading shape ashape. */
+/* Runs of the elements ids (na of them) placed in one atlas of leading shape ashape.  The
+ * elements come shelf by shelf (shelf s holds positions [sp[s], sp[s + 1])), in slot order
+ * along the last axis, so the runs of one atlas row are already sorted. */
 int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i64 *b0,
-	const i64 *xs, const i64 *ml, const i64 *ashape, rr_out_t *out)
+	const i64 *xs, const i64 *ml, const i64 *ashape, i64 nsh, const i64 *sp, rr_out_t *out)
 {
 	int nl = (int)F->nlead;
 	grid_t ga;
-	i64 *cnt, tot = 0, nrows;
+	i64 *cnt, *cur = NULL, tot = 0, nrows;
 	int nt;
 	memset(out, 0, sizeof(*out));
 	grid_init(&ga, nl, ashape);
@@ -4768,68 +4770,66 @@ int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i64 *b0,
 		tot += F->eptr[ids[j] + 1] - F->eptr[ids[j]];
 	}
 	nt = nthreads_for(tot + na * 4);
-	/* each atlas row belongs to one element: counts, then offsets, then copies */
-#pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
-	for (i64 j = 0; j < na; j++)
+	/* rows belong to one shelf: count per shelf, then offsets, then copies */
+	for (int pass = 0; pass < 2; pass++)
 	{
-		i64 i = ids[j], nr = fam_rows(F, i), base = F->roff[i], c[MAXLEAD];
-		grid_t g;
-		if (nr <= 0)
+		if (pass)
 		{
-			continue;
-		}
-		grid_init(&g, nl, F->bsh + i * nl);
-		for (int d = 0; d < nl; d++)
-		{
-			c[d] = 0;
-		}
-		for (i64 r = 0; r < nr; r++)
-		{
-			i64 k = F->rptr[base + r + 1] - F->rptr[base + r];
-			if (k)
+			for (i64 r = 0; r < nrows; r++)
 			{
-				cnt[atlas_row(&ga, ml, b0[j], c) + 1] = k;
+				cnt[r + 1] += cnt[r];
 			}
-			grid_next(&g, c);
+			out->n = cnt[nrows];
+			out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
+			out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
+			cur = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
+			memcpy(cur, cnt, sizeof(i64) * (size_t)(nrows + 1));
 		}
-	}
-	for (i64 r = 0; r < nrows; r++)
-	{
-		cnt[r + 1] += cnt[r];
-	}
-	out->n = cnt[nrows];
-	out->ptr = cnt;
-	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
-	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
-#pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
-	for (i64 j = 0; j < na; j++)
-	{
-		i64 i = ids[j], nr = fam_rows(F, i), base = F->roff[i], c[MAXLEAD], sh = xs[j];
-		grid_t g;
-		if (nr <= 0)
+#pragma omp parallel for schedule(dynamic, 4) num_threads(nt)
+		for (i64 sh = 0; sh < nsh; sh++)
 		{
-			continue;
-		}
-		grid_init(&g, nl, F->bsh + i * nl);
-		for (int d = 0; d < nl; d++)
-		{
-			c[d] = 0;
-		}
-		for (i64 r = 0; r < nr; r++)
-		{
-			i64 a = F->rptr[base + r], b = F->rptr[base + r + 1];
-			if (a < b)
+			for (i64 j = sp[sh]; j < sp[sh + 1]; j++)
 			{
-				i64 q = cnt[atlas_row(&ga, ml, b0[j], c)];
-				for (i64 p = a; p < b; p++, q++)
+				i64 i = ids[j], nr = fam_rows(F, i), base = F->roff[i], c[MAXLEAD];
+				i64 shx = xs[j];
+				grid_t g;
+				if (nr <= 0)
 				{
-					out->s[q] = F->s[p] - sh;
-					out->e[q] = F->e[p] - sh;
+					continue;
+				}
+				grid_init(&g, nl, F->bsh + i * nl);
+				for (int d = 0; d < nl; d++)
+				{
+					c[d] = 0;
+				}
+				for (i64 r = 0; r < nr; r++)
+				{
+					i64 a = F->rptr[base + r], b = F->rptr[base + r + 1];
+					if (a < b)
+					{
+						i64 ar = atlas_row(&ga, ml, b0[j], c);
+						if (!pass)
+						{
+							cnt[ar + 1] += b - a;
+						}
+						else
+						{
+							i64 q = cur[ar];
+							for (i64 p = a; p < b; p++, q++)
+							{
+								out->s[q] = F->s[p] - shx;
+								out->e[q] = F->e[p] - shx;
+							}
+							cur[ar] = q;
+						}
+					}
+					grid_next(&g, c);
 				}
 			}
-			grid_next(&g, c);
 		}
 	}
+	free(cur);
+	out->ptr = cnt;
 	return 0;
 }
 
@@ -4849,11 +4849,32 @@ static inline int atlas_global(int nl, const i64 *c, const i64 *ml, i64 b0, cons
 	return 1;
 }
 
+/* position in [lo, hi) of the last slot whose start xa[] is <= x */
+static inline i64 slot_of(const i64 *xa, i64 lo, i64 hi, i64 x)
+{
+	while (hi - lo > 1)
+	{
+		i64 mid = (lo + hi) / 2;
+		if (xa[mid] <= x)
+		{
+			lo = mid;
+		}
+		else
+		{
+			hi = mid;
+		}
+	}
+	return lo;
+}
+
 /* Clip an atlas (ptr over its rows) to the family extent ([elo, ehi) per leading axis,
- * [x0, x1) on the last axis), element by element (between the halves of an opening). */
+ * [x0, x1) on the last axis), element by element (between the halves of an opening).
+ * Shelf s covers first-axis rows [ss[s], ss[s + 1]) and positions [sp[s], sp[s + 1]),
+ * whose slots start at xa[] (atlas units, increasing). */
 int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, const i64 *ashape,
-	i64 na, const i64 *ids, const i64 *b0, const i64 *b1, const i64 *xs, const i64 *ml,
-	const i64 *blo, const i64 *elo, const i64 *ehi, i64 x0, i64 x1, rr_out_t *out)
+	const i64 *ids, const i64 *b0, const i64 *xs, const i64 *ml, const i64 *blo,
+	const i64 *elo, const i64 *ehi, i64 x0, i64 x1, i64 nsh, const i64 *sp, const i64 *ss,
+	const i64 *xa, rr_out_t *out)
 {
 	grid_t ga;
 	i64 *cnt, nrows, tot = 0;
@@ -4875,41 +4896,43 @@ int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, const i64 
 			out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 			out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 		}
-#pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
-		for (i64 j = 0; j < na; j++)
+#pragma omp parallel for schedule(dynamic, 4) num_threads(nt)
+		for (i64 sh = 0; sh < nsh; sh++)
 		{
-			i64 r0 = b0[j] * ga.stride[0], r1 = b1[j] * ga.stride[0], c[MAXLEAD], g[MAXLEAD];
-			const i64 *lo = blo + ids[j] * nl;
-			i64 x0j = x0 - xs[j], x1j = x1 - xs[j];
-			if (r0 >= r1)
+			i64 r0 = ss[sh] * ga.stride[0], r1 = ss[sh + 1] * ga.stride[0], c[MAXLEAD];
+			i64 g[MAXLEAD];
+			if (r0 >= r1 || sp[sh] >= sp[sh + 1])
 			{
 				continue;
 			}
 			grid_coords(&ga, r0, c);
 			for (i64 r = r0; r < r1; r++)
 			{
-				i64 a = ptr[r], b = ptr[r + 1];
-				if (a < b && atlas_global(nl, c, ml, b0[j], lo, elo, ehi, g))
+				i64 k = 0, q = pass ? cnt[r] : 0;
+				for (i64 p = ptr[r]; p < ptr[r + 1]; p++)
 				{
-					i64 k = 0, q = pass ? cnt[r] : 0;
-					for (i64 p = a; p < b; p++)
+					i64 j = slot_of(xa, sp[sh], sp[sh + 1], s[p]);
+					i64 ss_, ee;
+					if (!atlas_global(nl, c, ml, b0[j], blo + ids[j] * nl, elo, ehi, g))
 					{
-						i64 ss = imax(s[p], x0j), ee = imin(e[p], x1j);
-						if (ee > ss)
+						continue;
+					}
+					ss_ = imax(s[p], x0 - xs[j]);
+					ee = imin(e[p], x1 - xs[j]);
+					if (ee > ss_)
+					{
+						if (pass)
 						{
-							if (pass)
-							{
-								out->s[q] = ss;
-								out->e[q] = ee;
-								q++;
-							}
-							k++;
+							out->s[q] = ss_;
+							out->e[q] = ee;
+							q++;
 						}
+						k++;
 					}
-					if (!pass)
-					{
-						cnt[r + 1] = k;
-					}
+				}
+				if (!pass)
+				{
+					cnt[r + 1] = k;
 				}
 				grid_next(&ga, c);
 			}
@@ -4926,12 +4949,31 @@ typedef struct
 	i64 shape[MAXLEAD];
 } rr_atlas_t;
 
+/* first run of [a, b) whose start is >= x */
+static inline i64 lower_start(const i64 *s, i64 a, i64 b, i64 x)
+{
+	while (a < b)
+	{
+		i64 mid = (a + b) / 2;
+		if (s[mid] < x)
+		{
+			a = mid + 1;
+		}
+		else
+		{
+			b = mid;
+		}
+	}
+	return a;
+}
+
 /* Family of m elements from atlases: element i sits in atlas atl[i] (-1: empty) at band
- * [b0[i], b1[i]) with last-axis shift xs[i]; blo is the source family's box origin.
- * With has_ext the runs are clipped to [elo, ehi) x [x0, x1). */
+ * [b0[i], b1[i]) and slot [xa[i], xb[i]) (atlas units) with last-axis shift xs[i]; blo
+ * is the source family's box origin.  With has_ext the runs are clipped to
+ * [elo, ehi) x [x0, x1). */
 int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64 *atl,
-	const i64 *b0, const i64 *b1, const i64 *xs, const i64 *ml, const i64 *blo, int has_ext,
-	const i64 *elo, const i64 *ehi, i64 x0, i64 x1, rr_fam_t *out)
+	const i64 *b0, const i64 *b1, const i64 *xs, const i64 *xa, const i64 *xb, const i64 *ml,
+	const i64 *blo, int has_ext, const i64 *elo, const i64 *ehi, i64 x0, i64 x1, rr_fam_t *out)
 {
 	i64 *cnt = (i64 *)xcalloc((size_t)(m + 1), sizeof(i64));
 	i64 *coords = NULL, tot = 0;
@@ -4941,16 +4983,10 @@ int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64 *atl,
 	{
 		if (atl[i] >= 0)
 		{
-			const rr_atlas_t *A = atl_list + atl[i];
-			i64 st = 1;
-			for (int a = 1; a < nl; a++)
-			{
-				st *= A->shape[a];
-			}
-			tot += A->ptr[b1[i] * st] - A->ptr[b0[i] * st];
+			tot += 8 * (b1[i] - b0[i]);
 		}
 	}
-	nt = nthreads_for(tot * 2 + m * 4);
+	nt = nthreads_for(tot + m * 4);
 	out->m = m;
 	out->eptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
 	for (int pass = 0; pass < 2; pass++)
@@ -4993,7 +5029,7 @@ int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64 *atl,
 				if (a < b && atlas_global(nl, c, ml, b0[i], blo + i * nl,
 					has_ext ? elo : NULL, ehi, g))
 				{
-					for (i64 p = a; p < b; p++)
+					for (i64 p = lower_start(A->s, a, b, xa[i]); p < b && A->s[p] < xb[i]; p++)
 					{
 						i64 ss = A->s[p] + sh, ee = A->e[p] + sh;
 						if (has_ext)

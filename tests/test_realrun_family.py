@@ -212,16 +212,21 @@ def test_per_element_morphology_large_elements_and_batches():
     assert info["count"] == F.count() and info["batches"] >= 1
     for i, r in enumerate(F):
         assert got[i].equals(R.dilate(r, S.disc(3)))
-    old = FM.ATLAS_MAX_PIXELS
+    old = FM.ATLAS_MAX_PIXELS, FM.ATLAS_SHELF_WIDTH
     try:
-        FM.ATLAS_MAX_PIXELS = 512                    # force many small atlases
-        info2 = {}
-        got2 = R.closing(F, S.box((2, 2)), family="each", info=info2)
-        assert info2["batches"] > info["batches"]
-        for i, r in enumerate(F):
-            assert got2[i].equals(R.closing(r, S.box((2, 2))))
+        for limit, width in ((512, 8), (1 << 24, 1024), (2048, 64)):
+            FM.ATLAS_MAX_PIXELS, FM.ATLAS_SHELF_WIDTH = limit, width
+            for native in ("auto", "off"):
+                info2 = {}
+                got2 = R.closing(F, S.box((2, 2)), family="each", info=info2, native=native)
+                for i, r in enumerate(F):
+                    assert got2[i].equals(R.closing(r, S.box((2, 2))))
+                if limit == 512:
+                    info3 = {}
+                    R.dilate(F, S.disc(3), family="each", info=info3, native=native)
+                    assert info3["batches"] > info["batches"]
     finally:
-        FM.ATLAS_MAX_PIXELS = old
+        FM.ATLAS_MAX_PIXELS, FM.ATLAS_SHELF_WIDTH = old
 
 
 def test_morphology_on_empty_and_single_element_families():

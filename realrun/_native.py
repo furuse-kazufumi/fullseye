@@ -154,11 +154,11 @@ def _declare(lib):
     lib.rr_fam_to_labels.argtypes = [P2, P, P, _I64, _I64, _I64, _INT, _INT, P]
     lib.rr_fam_from_labels.argtypes = [P, _INT, _I64, _I64, _INT, P, _I64, _I64, PO]
     lib.rr_connection.argtypes = [P, P, P, _INT, P, P, _INT, PO]
-    lib.rr_atlas_build.argtypes = [P2, _I64, P, P, P, P, P, ct.POINTER(_Out)]
-    lib.rr_atlas_clip.argtypes = [P, P, P, _INT, P, _I64, P, P, P, P, P, P, P, P, _I64, _I64,
-                                  ct.POINTER(_Out)]
-    lib.rr_atlas_extract.argtypes = [P, _INT, _I64, P, P, P, P, P, P, _INT, P, P, _I64, _I64,
-                                     PO]
+    lib.rr_atlas_build.argtypes = [P2, _I64, P, P, P, P, P, _I64, P, ct.POINTER(_Out)]
+    lib.rr_atlas_clip.argtypes = [P, P, P, _INT, P, P, P, P, P, P, P, P, _I64, _I64, _I64, P,
+                                  P, P, ct.POINTER(_Out)]
+    lib.rr_atlas_extract.argtypes = [P, _INT, _I64, P, P, P, P, P, P, P, P, _INT, P, P, _I64,
+                                     _I64, PO]
     for name in _FAMILY_SYMBOLS:
         getattr(lib, name).restype = _INT
     lib.rr_release_workspace.argtypes = []
@@ -582,32 +582,35 @@ def to_labels(F, lead_space, x0px, W, upp, overlap, dtype):
     return img
 
 
-def atlas_build(F, ids, b0, xs, ml, ashape):
-    """Runs of the elements ``ids`` placed in one atlas -> ``(ptr, s, e)`` over its rows."""
+def atlas_build(F, ids, b0, xs, ml, ashape, shelf_ptr):
+    """Runs of the elements ``ids`` (shelf by shelf, ``shelf_ptr``) placed in one atlas ->
+    ``(ptr, s, e)`` over its rows."""
     lib = _load()
     st, keep = _fam_in(F)
-    ids, b0, xs, ml = _c64(ids), _c64(b0), _c64(xs), _c64(ml)
+    ids, b0, xs, ml, sp = (_c64(a) for a in (ids, b0, xs, ml, shelf_ptr))
     sh = np.array(ashape, np.int64)
     out = _Out()
     lib.rr_atlas_build(ct.byref(st), len(ids), _p(ids), _p(b0), _p(xs), _p(ml), _p(sh),
-                       ct.byref(out))
+                       len(sp) - 1, _p(sp), ct.byref(out))
     return _take(lib, out, int(np.prod(sh)))
 
 
-def atlas_clip(ptr, s, e, ashape, ids, b0, b1, xs, ml, blo, elo, ehi, x0, x1):
+def atlas_clip(ptr, s, e, ashape, ids, b0, xs, ml, blo, elo, ehi, x0, x1, shelf_ptr,
+               shelf_start, xa):
     """Atlas runs clipped to the family extent element by element -> ``(ptr, s, e)``."""
     lib = _load()
-    arrs = [_c64(a) for a in (ptr, s, e, ids, b0, b1, xs, ml, blo, elo, ehi)]
-    ptr, s, e, ids, b0, b1, xs, ml, blo, elo, ehi = arrs
+    arrs = [_c64(a) for a in (ptr, s, e, ids, b0, xs, ml, blo, elo, ehi, shelf_ptr,
+                              shelf_start, xa)]
+    ptr, s, e, ids, b0, xs, ml, blo, elo, ehi, sp, ss, xa = arrs
     sh = np.array(ashape, np.int64)
     out = _Out()
-    lib.rr_atlas_clip(_p(ptr), _p(s), _p(e), len(sh), _p(sh), len(ids), _p(ids), _p(b0),
-                      _p(b1), _p(xs), _p(ml), _p(blo), _p(elo), _p(ehi), int(x0), int(x1),
-                      ct.byref(out))
+    lib.rr_atlas_clip(_p(ptr), _p(s), _p(e), len(sh), _p(sh), _p(ids), _p(b0), _p(xs), _p(ml),
+                      _p(blo), _p(elo), _p(ehi), int(x0), int(x1), len(sp) - 1, _p(sp),
+                      _p(ss), _p(xa), ct.byref(out))
     return _take(lib, out, int(np.prod(sh)))
 
 
-def atlas_extract(atlases, nl, m, atl, b0, b1, xs, ml, blo, ext):
+def atlas_extract(atlases, nl, m, atl, b0, b1, xs, xa, xb, ml, blo, ext):
     """Family arrays of ``m`` elements from atlases ``[(ptr, s, e, shape), ...]``;
     ``ext``: ``None`` or ``(elo, ehi, x0, x1)``."""
     lib = _load()
@@ -619,7 +622,7 @@ def atlas_extract(atlases, nl, m, atl, b0, b1, xs, ml, blo, ext):
         arr[i].ptr, arr[i].s, arr[i].e = _p(ptr), _p(s), _p(e)
         for a, n in enumerate(shape):
             arr[i].shape[a] = int(n)
-    atl, b0, b1, xs, ml, blo = (_c64(a) for a in (atl, b0, b1, xs, ml, blo))
+    atl, b0, b1, xs, xa, xb, ml, blo = (_c64(a) for a in (atl, b0, b1, xs, xa, xb, ml, blo))
     if ext is None:
         elo = ehi = np.zeros(max(nl, 1), np.int64)
         x0 = x1 = 0
@@ -628,8 +631,8 @@ def atlas_extract(atlases, nl, m, atl, b0, b1, xs, ml, blo, ext):
         x0, x1 = ext[2], ext[3]
     out = _FamOut()
     lib.rr_atlas_extract(ct.byref(arr), int(nl), int(m), _p(atl), _p(b0), _p(b1), _p(xs),
-                         _p(ml), _p(blo), int(ext is not None), _p(elo), _p(ehi), int(x0),
-                         int(x1), ct.byref(out))
+                         _p(xa), _p(xb), _p(ml), _p(blo), int(ext is not None), _p(elo),
+                         _p(ehi), int(x0), int(x1), ct.byref(out))
     return _fam_take(lib, out, nl)
 
 
