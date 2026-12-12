@@ -1158,9 +1158,29 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
     mlead = np.asarray(lead_r, np.int64) * k
     mx = int(math.ceil(float(xr))) * k
     layouts = _atlas_layouts(F, ne, mlead, mx, upp)
+    use_c = native != "off" and _native.available() and _native.has_family()
+    nl = F.nlead
+    if use_c:
+        atl = np.full(m, -1, np.int64)
+        b0 = np.zeros(m, np.int64)
+        b1 = np.zeros(m, np.int64)
+        xs = np.zeros(m, np.int64)
+        atlases = []
+        if F.extent is not None:
+            x0, x1 = _extent_x_units(F.extent, F.quantum)
+            elo = np.array([lo for lo, _ in F.extent[:-1]], np.int64)
+            ehi = np.array([hi for _, hi in F.extent[:-1]], np.int64)
     parts = []
-    for lay in layouts:
-        A = _atlas_build(F, lay)
+    for li, lay in enumerate(layouts):
+        shape = (lay["rows0"],) + tuple(lay["cross"][:-1])
+        space = K.KeySpace((0,) * nl, shape)
+        lxs = lay["xshift"] * upp
+        if use_c:
+            A = _atlas_runset(F, shape, lay["W"],
+                              *_native.atlas_build(F, lay["ids"], lay["bstart"], lxs, mlead,
+                                                   shape))
+        else:
+            A = _atlas_build(F, lay)
         for i, op in enumerate(seq):
             sub = {}
             fn = M.dilate if op == "dilate" else M.erode
@@ -1168,13 +1188,50 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
                    info=sub)
             rec["engines"].append(sub.get("engine"))
             if F.extent is not None and i + 1 < len(seq):
-                A = _atlas_clip(A, F, lay)
+                if use_c:
+                    A = _atlas_runset(F, shape, lay["W"], *_native.atlas_clip(
+                        _ptr_in(A, space), A.ustarts, A.uends, shape, lay["ids"],
+                        lay["bstart"], lay["bend"], lxs, mlead, F.box_lo, elo, ehi, x0, x1))
+                else:
+                    A = _atlas_clip(A, F, lay)
         rec["batches"] += 1
-        parts.append(_atlas_extract(A, F, lay))
+        if use_c:
+            ids = lay["ids"]
+            atl[ids] = li
+            b0[ids] = lay["bstart"]
+            b1[ids] = lay["bend"]
+            xs[ids] = lxs
+            atlases.append((_ptr_in(A, space), A.ustarts, A.uends, shape))
+        else:
+            parts.append(_atlas_extract(A, F, lay))
     if info is not None:
         info.clear()
         info.update(rec)
+    if use_c:
+        ext = None if F.extent is None else (elo, ehi, x0, x1)
+        out = _native.atlas_extract(atlases, nl, m, atl, b0, b1, xs, mlead, F.box_lo, ext)
+        return RunFamily(meta.ndim, meta.frame, meta.quantum, meta.extent, *out)
     return _assemble(meta, m, parts, F)
+
+
+def _atlas_runset(F, shape, W, ptr, s, e):
+    nl = len(shape)
+    ext = tuple((0, n) for n in shape) + ((0, W),)
+    A = RunSet(F.ndim, None, s, e, K.KeySpace((0,) * nl, shape), F.frame, F.quantum, ext,
+               ptr=ptr)
+    A._pix = F._pix
+    return A
+
+
+def _ptr_in(A, space):
+    """Row index of ``A`` over ``space`` (which holds every run of ``A``)."""
+    if not len(A):
+        return np.zeros(space.size + 1, np.int64)
+    if tuple(A.space.origin) == tuple(space.origin) and \
+            tuple(A.space.shape) == tuple(space.shape):
+        return A.row_ptr
+    from .runset import _ptr_from_keys
+    return _ptr_from_keys(K.encode(A.rows(), space), space.size)
 
 
 def _atlas_layouts(F, ne, mlead, mx, upp):

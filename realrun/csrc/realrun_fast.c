@@ -4733,3 +4733,300 @@ int rr_connection(const i64 *ptr, const i64 *s, const i64 *e, int nlead, const i
 	free(coords);
 	return 0;
 }
+
+/* ------------------------------------------------------------ per-element atlases --- */
+/* An atlas holds several elements side by side for one single-region engine call: the
+ * element at atlas position j occupies the band of first-axis rows [b0[j], b1[j]); its box
+ * row c (local, per leading axis) sits at atlas row (b0[j] + ml[0] + c[0], ml[a] + c[a]),
+ * and its last-axis values are shifted by -xs[j] (units). */
+
+/* atlas grid row of a family box row (local coordinates c of element i at position j) */
+static inline i64 atlas_row(const grid_t *ga, const i64 *ml, i64 b0, const i64 *c)
+{
+	i64 r = (b0 + ml[0] + c[0]) * ga->stride[0];
+	for (int a = 1; a < ga->nlead; a++)
+	{
+		r += (ml[a] + c[a]) * ga->stride[a];
+	}
+	return r;
+}
+
+/* Runs of the elements ids (na of them) placed in one atlas of leading shape ashape. */
+int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i64 *b0,
+	const i64 *xs, const i64 *ml, const i64 *ashape, rr_out_t *out)
+{
+	int nl = (int)F->nlead;
+	grid_t ga;
+	i64 *cnt, tot = 0, nrows;
+	int nt;
+	memset(out, 0, sizeof(*out));
+	grid_init(&ga, nl, ashape);
+	nrows = ga.nrows;
+	cnt = (i64 *)xcalloc((size_t)(nrows + 1), sizeof(i64));
+	for (i64 j = 0; j < na; j++)
+	{
+		tot += F->eptr[ids[j] + 1] - F->eptr[ids[j]];
+	}
+	nt = nthreads_for(tot + na * 4);
+	/* each atlas row belongs to one element: counts, then offsets, then copies */
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
+	for (i64 j = 0; j < na; j++)
+	{
+		i64 i = ids[j], nr = fam_rows(F, i), base = F->roff[i], c[MAXLEAD];
+		grid_t g;
+		if (nr <= 0)
+		{
+			continue;
+		}
+		grid_init(&g, nl, F->bsh + i * nl);
+		for (int d = 0; d < nl; d++)
+		{
+			c[d] = 0;
+		}
+		for (i64 r = 0; r < nr; r++)
+		{
+			i64 k = F->rptr[base + r + 1] - F->rptr[base + r];
+			if (k)
+			{
+				cnt[atlas_row(&ga, ml, b0[j], c) + 1] = k;
+			}
+			grid_next(&g, c);
+		}
+	}
+	for (i64 r = 0; r < nrows; r++)
+	{
+		cnt[r + 1] += cnt[r];
+	}
+	out->n = cnt[nrows];
+	out->ptr = cnt;
+	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
+	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
+	for (i64 j = 0; j < na; j++)
+	{
+		i64 i = ids[j], nr = fam_rows(F, i), base = F->roff[i], c[MAXLEAD], sh = xs[j];
+		grid_t g;
+		if (nr <= 0)
+		{
+			continue;
+		}
+		grid_init(&g, nl, F->bsh + i * nl);
+		for (int d = 0; d < nl; d++)
+		{
+			c[d] = 0;
+		}
+		for (i64 r = 0; r < nr; r++)
+		{
+			i64 a = F->rptr[base + r], b = F->rptr[base + r + 1];
+			if (a < b)
+			{
+				i64 q = cnt[atlas_row(&ga, ml, b0[j], c)];
+				for (i64 p = a; p < b; p++, q++)
+				{
+					out->s[q] = F->s[p] - sh;
+					out->e[q] = F->e[p] - sh;
+				}
+			}
+			grid_next(&g, c);
+		}
+	}
+	return 0;
+}
+
+/* Global leading coordinates g of atlas row coordinates c for the element with box origin
+ * lo at band start b0; returns 0 when g falls outside [elo, ehi) (when elo is given). */
+static inline int atlas_global(int nl, const i64 *c, const i64 *ml, i64 b0, const i64 *lo,
+	const i64 *elo, const i64 *ehi, i64 *g)
+{
+	for (int a = 0; a < nl; a++)
+	{
+		g[a] = c[a] - ml[a] + lo[a] - (a ? 0 : b0);
+		if (elo && (g[a] < elo[a] || g[a] >= ehi[a]))
+		{
+			return 0;
+		}
+	}
+	return 1;
+}
+
+/* Clip an atlas (ptr over its rows) to the family extent ([elo, ehi) per leading axis,
+ * [x0, x1) on the last axis), element by element (between the halves of an opening). */
+int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, const i64 *ashape,
+	i64 na, const i64 *ids, const i64 *b0, const i64 *b1, const i64 *xs, const i64 *ml,
+	const i64 *blo, const i64 *elo, const i64 *ehi, i64 x0, i64 x1, rr_out_t *out)
+{
+	grid_t ga;
+	i64 *cnt, nrows, tot = 0;
+	int nt;
+	memset(out, 0, sizeof(*out));
+	grid_init(&ga, nl, ashape);
+	nrows = ga.nrows;
+	cnt = (i64 *)xcalloc((size_t)(nrows + 1), sizeof(i64));
+	nt = nthreads_for(ptr[nrows] - ptr[0] + nrows / 4);
+	for (int pass = 0; pass < 2; pass++)
+	{
+		if (pass)
+		{
+			for (i64 r = 0; r < nrows; r++)
+			{
+				cnt[r + 1] += cnt[r];
+			}
+			tot = cnt[nrows];
+			out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+			out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+		}
+#pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
+		for (i64 j = 0; j < na; j++)
+		{
+			i64 r0 = b0[j] * ga.stride[0], r1 = b1[j] * ga.stride[0], c[MAXLEAD], g[MAXLEAD];
+			const i64 *lo = blo + ids[j] * nl;
+			i64 x0j = x0 - xs[j], x1j = x1 - xs[j];
+			if (r0 >= r1)
+			{
+				continue;
+			}
+			grid_coords(&ga, r0, c);
+			for (i64 r = r0; r < r1; r++)
+			{
+				i64 a = ptr[r], b = ptr[r + 1];
+				if (a < b && atlas_global(nl, c, ml, b0[j], lo, elo, ehi, g))
+				{
+					i64 k = 0, q = pass ? cnt[r] : 0;
+					for (i64 p = a; p < b; p++)
+					{
+						i64 ss = imax(s[p], x0j), ee = imin(e[p], x1j);
+						if (ee > ss)
+						{
+							if (pass)
+							{
+								out->s[q] = ss;
+								out->e[q] = ee;
+								q++;
+							}
+							k++;
+						}
+					}
+					if (!pass)
+					{
+						cnt[r + 1] = k;
+					}
+				}
+				grid_next(&ga, c);
+			}
+		}
+	}
+	out->n = tot;
+	out->ptr = cnt;
+	return 0;
+}
+
+typedef struct
+{
+	const i64 *ptr, *s, *e;
+	i64 shape[MAXLEAD];
+} rr_atlas_t;
+
+/* Family of m elements from atlases: element i sits in atlas atl[i] (-1: empty) at band
+ * [b0[i], b1[i]) with last-axis shift xs[i]; blo is the source family's box origin.
+ * With has_ext the runs are clipped to [elo, ehi) x [x0, x1). */
+int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64 *atl,
+	const i64 *b0, const i64 *b1, const i64 *xs, const i64 *ml, const i64 *blo, int has_ext,
+	const i64 *elo, const i64 *ehi, i64 x0, i64 x1, rr_fam_t *out)
+{
+	i64 *cnt = (i64 *)xcalloc((size_t)(m + 1), sizeof(i64));
+	i64 *coords = NULL, tot = 0;
+	int nt;
+	fam_out_zero(out);
+	for (i64 i = 0; i < m; i++)
+	{
+		if (atl[i] >= 0)
+		{
+			const rr_atlas_t *A = atl_list + atl[i];
+			i64 st = 1;
+			for (int a = 1; a < nl; a++)
+			{
+				st *= A->shape[a];
+			}
+			tot += A->ptr[b1[i] * st] - A->ptr[b0[i] * st];
+		}
+	}
+	nt = nthreads_for(tot * 2 + m * 4);
+	out->m = m;
+	out->eptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	for (int pass = 0; pass < 2; pass++)
+	{
+		if (pass)
+		{
+			out->eptr[0] = 0;
+			for (i64 i = 0; i < m; i++)
+			{
+				out->eptr[i + 1] = out->eptr[i] + cnt[i];
+			}
+			out->n = out->eptr[m];
+			out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
+			out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
+			coords = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n * nl + 1));
+		}
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
+		for (i64 i = 0; i < m; i++)
+		{
+			const rr_atlas_t *A;
+			grid_t ga;
+			i64 r0, r1, c[MAXLEAD], g[MAXLEAD], k = 0, q, sh = xs[i];
+			if (atl[i] < 0)
+			{
+				continue;
+			}
+			A = atl_list + atl[i];
+			grid_init(&ga, nl, A->shape);
+			r0 = b0[i] * ga.stride[0];
+			r1 = b1[i] * ga.stride[0];
+			q = pass ? out->eptr[i] : 0;
+			if (r0 >= r1)
+			{
+				continue;
+			}
+			grid_coords(&ga, r0, c);
+			for (i64 r = r0; r < r1; r++)
+			{
+				i64 a = A->ptr[r], b = A->ptr[r + 1];
+				if (a < b && atlas_global(nl, c, ml, b0[i], blo + i * nl,
+					has_ext ? elo : NULL, ehi, g))
+				{
+					for (i64 p = a; p < b; p++)
+					{
+						i64 ss = A->s[p] + sh, ee = A->e[p] + sh;
+						if (has_ext)
+						{
+							ss = imax(ss, x0);
+							ee = imin(ee, x1);
+						}
+						if (ee > ss)
+						{
+							if (pass)
+							{
+								out->s[q] = ss;
+								out->e[q] = ee;
+								for (int d = 0; d < nl; d++)
+								{
+									coords[q * nl + d] = g[d];
+								}
+								q++;
+							}
+							k++;
+						}
+					}
+				}
+				grid_next(&ga, c);
+			}
+			if (!pass)
+			{
+				cnt[i] = k;
+			}
+		}
+	}
+	free(cnt);
+	fam_finish(out, nl, coords);
+	free(coords);
+	return 0;
+}
