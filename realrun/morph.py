@@ -65,9 +65,9 @@ DENSE_RUNS_PER_ROW = 16.0
 #: (runs merge or vanish pass by pass), but its ratio to the bitset engine follows the run
 #: density per bitset word closely.  Features: :func:`_features_from`.
 COSTS = {
-    "native-bits": [47800.0, 0.813, 1.49, 13.5],
-    "native-dist": [0.0, 0.189, 0.0212, 15.0, 33.7],
-    "runs-vs-bits": [-0.733, -0.341, -0.225, -0.439],
+    "native-bits": [41600.0, 0.688, 1.03, 12.6],
+    "native-dist": [97700.0, 0.0218, 0.0208, 12.6, 34.6],
+    "runs-vs-bits": [-1.03, -0.39, -0.168, -0.513, 0.594, 0.0614],
     "numpy-runs": [0.0, 8.09, 37.6],
     "numpy-dense": [0.0, 1.85],
 }
@@ -164,8 +164,12 @@ def _features_from(c, erode, native_ok):
     if native_ok:
         words = wrows * c["nw"]
         f["native-bits"] = [1.0, words * (c["bit_units"] + 2.0), n, n2]
+        # erosion: the run engine only carries the runs that survive, the bitset engine
+        # still sweeps every word -- an indicator and the survivor share of the input
+        e = 1.0 if erode else 0.0
         f["runs-vs-bits"] = [1.0, math.log(n2 / words + 0.003), math.log(n / words + 0.003),
-                             math.log(ru / (c["bit_units"] + 2.0))]
+                             math.log(ru / (c["bit_units"] + 2.0)),
+                             e, e * math.log(c["n_ero"] / n)]
         if "R" in c:
             f["native-dist"] = [1.0, npx, npx * c["nlead"] * (2 * c["R"] + 1), n, n2]
     else:
