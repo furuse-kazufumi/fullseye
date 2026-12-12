@@ -22,6 +22,9 @@ Implementation of ``"ignore"``: the outside of the extent within the element's r
 added as foreground runs (only near the input when the element contains the origin, since
 the erosion then stays inside the input), the set is eroded with the background rule in
 the extent grown by the reach (any engine), and the result is cut back to the extent.
+When the element contains the origin and no window of a point of the input leaves the
+extent, both rules agree and the input is eroded as it is.  The engine is chosen on the
+input before the padding; the record's ``border`` says which rule ran.
 
 Real endpoints: an element row ``(offset, [lo, hi])`` maps the half-open run ``[s, e)`` to
 ``[s + lo, e + hi)`` in row ``key + offset`` (dilation) and to ``[s - lo, e - hi)`` in row
@@ -423,20 +426,24 @@ def _check_border(border):
 
 def _box_dilate(mask, r):
     """Boolean grid dilated by the box of half-widths ``r`` (one per axis), no wrap."""
-    out = mask
+    out = np.asarray(mask, bool)
     for ax, rr in enumerate(r):
+        rr = int(rr)
         n = out.shape[ax]
         if rr <= 0 or n == 0:
             continue
-        cs = np.cumsum(out, axis=ax, dtype=np.int64)
         zshape = list(out.shape)
-        zshape[ax] = 1
-        cs = np.concatenate([np.zeros(zshape, np.int64), cs], axis=ax)
-        i = np.arange(n)
-        a = np.clip(i - rr, 0, n)
-        b = np.clip(i + rr + 1, 0, n)
-        out = (np.take(cs, b, axis=ax) - np.take(cs, a, axis=ax)) > 0
-    return out
+        zshape[ax] = rr
+        f = np.concatenate([np.zeros(zshape, bool), out, np.zeros(zshape, bool)], axis=ax)
+        f = np.moveaxis(f, ax, 0)
+        # f[i] = any(padded[i .. i + w - 1]), w doubled up to the window 2 rr + 1
+        w, L = 1, 2 * rr + 1
+        while w < L:
+            step = min(w, L - w)
+            f[:-step] |= f[step:]
+            w += step
+        out = np.moveaxis(f[:n], 0, ax)
+    return np.ascontiguousarray(out)
 
 
 class _Pad:
@@ -481,20 +488,24 @@ def _pad_outside(A, se, pd):
     occ = cnt > 0
     first = ptr[:-1][occ]
     last = ptr[1:][occ] - 1
+    s_first = A.ustarts[first]
+    e_last = A.uends[last]
     if pd.contains_origin:
         xr_u = int(math.ceil(pd.xr * pd.upp))
 
         def near(rows):
             g = np.zeros(pd.G.size, bool)
-            g[pd.inner] = rows
-            return _box_dilate(g.reshape(gshape), pd.pl).reshape(-1)
+            if rows.any():
+                g[pd.inner] = rows
+                g = _box_dilate(g.reshape(gshape), pd.pl).reshape(-1)
+            return g
 
         full_rows = (near(occ) & ~inside) if any(pd.pl) else np.zeros(pd.G.size, bool)
         if padu:
             nl = np.zeros(nE, bool)
-            nl[occ] = A.ustarts[first] < x0u + xr_u
+            nl[occ] = s_first < x0u + xr_u
             nr = np.zeros(nE, bool)
-            nr[occ] = A.uends[last] > x1u - xr_u
+            nr[occ] = e_last > x1u - xr_u
             if any(pd.pl):
                 band_l = near(nl)[pd.inner]
                 band_r = near(nr)[pd.inner]
@@ -507,10 +518,10 @@ def _pad_outside(A, se, pd):
         band_l = band_r = np.full(nE, bool(padu))
     # the first (last) run touching the edge takes the band in; otherwise a band run
     m_l = np.zeros(nE, bool)
-    m_l[occ] = A.ustarts[first] <= x0u
+    m_l[occ] = s_first <= x0u
     m_l &= band_l
     m_r = np.zeros(nE, bool)
-    m_r[occ] = A.uends[last] >= x1u
+    m_r[occ] = e_last >= x1u
     m_r &= band_r
     add_l = band_l & ~m_l
     add_r = band_r & ~m_r
@@ -519,26 +530,33 @@ def _pad_outside(A, se, pd):
     gptr = np.zeros(pd.G.size + 1, np.int64)
     np.cumsum(gcnt, out=gptr[1:])
     tot = int(gptr[-1])
-    s = np.empty(tot, np.int64)
-    e = np.empty(tot, np.int64)
-    pos = gptr[:-1][full_rows]
-    s[pos] = x0u - padu
-    e[pos] = x1u + padu
+    s = _native.int64_empty(tot)
+    e = _native.int64_empty(tot)
     base = gptr[pd.inner]
-    pos = base[add_l]
-    s[pos] = x0u - padu
-    e[pos] = x0u
+    pos_f = gptr[:-1][full_rows]
+    pos_l = base[add_l]
+    pos_r = (base + add_l + cnt)[add_r]
     n = len(A)
+    if tot > n:
+        # the runs of A keep their order: one masked copy, then the added runs
+        old = np.ones(tot, bool)
+        old[pos_f] = False
+        old[pos_l] = False
+        old[pos_r] = False
+        s[old] = A.ustarts
+        e[old] = A.uends
+    else:
+        s[:] = A.ustarts
+        e[:] = A.uends
+    s[pos_f] = x0u - padu
+    e[pos_f] = x1u + padu
+    s[pos_l] = x0u - padu
+    e[pos_l] = x0u
+    s[pos_r] = x1u
+    e[pos_r] = x1u + padu
     if n:
-        row = np.repeat(np.arange(nE, dtype=np.int64), cnt)
-        dest = base[row] + add_l[row] + (np.arange(n, dtype=np.int64) - ptr[row])
-        s[dest] = A.ustarts
-        e[dest] = A.uends
         s[base[m_l]] = x0u - padu
         e[(base + add_l + cnt - 1)[m_r]] = x1u + padu
-    pos = (base + add_l + cnt)[add_r]
-    s[pos] = x1u
-    e[pos] = x1u + padu
     Y = RunSet(A.ndim, None, s, e, pd.G, A.frame, A.quantum, pd.outer, ptr=gptr)
     Y._pix = A._pix
     return Y
@@ -578,7 +596,8 @@ def _inside_reach(A, se):
     if len(A) == 0:
         return True
     lead_r, xr = se.reach()
-    nz = np.flatnonzero(np.diff(A.row_ptr))
+    ptr = A.row_ptr
+    nz = np.flatnonzero(ptr[1:] != ptr[:-1])
     shape = A.space.shape
     for c, n, p in zip(np.unravel_index(nz, shape), shape, lead_r):
         p = int(p)
@@ -586,7 +605,9 @@ def _inside_reach(A, se):
             return False
     x0u, x1u = _extent_x_units(A.extent, A.quantum)
     xr_u = int(math.ceil(float(xr) * _units_per_pixel(A.quantum)))
-    return int(A.ustarts.min()) >= x0u + xr_u and int(A.uends.max()) <= x1u - xr_u
+    # rows are sorted: the first and last run of each occupied row bound it
+    return (int(A.ustarts[ptr[nz]].min()) >= x0u + xr_u
+            and int(A.uends[ptr[nz + 1] - 1].max()) <= x1u - xr_u)
 
 
 def _erosion_input(A, se, border):
@@ -632,16 +653,17 @@ def _apply0(A, se, erode, engine, native):
 
 def _half(A, se, erode, path, dense_threshold, native, name, border):
     """One dilation or erosion with its own engine choice -> (result, record, native)."""
+    # the engine is chosen on the input itself: the few runs that the edge padding adds
+    # would only blur the cost model's survivor estimate
+    chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native, erode)
     pd = None
     if erode:
+        if A.extent is not None:
+            rec["border"] = border
         A, pd = _erosion_input(A, se, border)
-    chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native, erode)
     out, used = _apply(A, se, erode, engine, native)
     if pd is not None:
-        rec["border"] = "ignore"
         out = _crop(out, pd)
-    elif erode and A.extent is not None:
-        rec["border"] = "background"
     return out, rec, used
 
 

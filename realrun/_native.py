@@ -418,6 +418,20 @@ def float64_copy(values):
     return out
 
 
+def int64_empty(n):
+    """Uninitialised int64 array of ``n`` items from the library's block cache when the
+    library is loaded (no page faults on repeated calls; freed with the array), else
+    ``np.empty``."""
+    n = int(n)
+    lib = _load() if available() else None
+    if lib is None or n < 4096:
+        return np.empty(n, np.int64)
+    ptr = lib.rr_alloc_f64(n)
+    buf = (ct.c_int64 * n).from_address(ptr)
+    weakref.finalize(buf, lib.rr_free, ptr)
+    return np.frombuffer(buf, np.int64)
+
+
 def release_cache():
     """Return the arrays kept for reuse to the system."""
     _load().rr_release_workspace()
