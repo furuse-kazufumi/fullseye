@@ -625,6 +625,9 @@ class RunSet:
     def difference(self, other) -> "RunSet":
         return difference(self, other)
 
+    def symmetric_difference(self, other) -> "RunSet":
+        return symmetric_difference(self, other)
+
     def complement(self) -> "RunSet":
         return complement(self)
 
@@ -634,6 +637,7 @@ class RunSet:
     __or__ = union
     __and__ = intersection
     __sub__ = difference
+    __xor__ = symmetric_difference
     __invert__ = complement
 
 
@@ -673,6 +677,20 @@ def _extent_x_units(extent, q):
     return int(round(lo / q)), int(round(hi / q))
 
 
+def _check_extents(ea, eb):
+    """Both operands of a binary operation carry the same extent, or neither has one.
+
+    A mixed pair (one extent, one none) is refused: clipping the result to the one extent
+    silently maps two carriers onto one and breaks the lattice laws (absorption
+    ``A & (A | B) == A`` fails when only ``B`` is bounded).  Give both the same extent
+    explicitly with :meth:`RunSet.with_extent` (or drop it with ``with_extent(None)``)."""
+    if (ea is None) != (eb is None):
+        raise ValueError("one operand has an extent and the other has none (%r vs %r); "
+                         "align them with with_extent() first" % (ea, eb))
+    if ea is not None and ea != eb:
+        raise ValueError("run sets have different extents: %r vs %r" % (ea, eb))
+
+
 def _check_pair(a: RunSet, b: RunSet):
     if not isinstance(a, RunSet) or not isinstance(b, RunSet):
         raise TypeError("expected RunSet operands")
@@ -682,8 +700,7 @@ def _check_pair(a: RunSet, b: RunSet):
         raise ValueError("run sets live in different frames; map one explicitly first")
     if a.quantum != b.quantum:
         raise ValueError("run sets differ in quantum (%r vs %r)" % (a.quantum, b.quantum))
-    if a.extent is not None and b.extent is not None and a.extent != b.extent:
-        raise ValueError("run sets have different extents: %r vs %r" % (a.extent, b.extent))
+    _check_extents(a.extent, b.extent)
 
 
 def _combine(a: RunSet, b: RunSet):
@@ -695,8 +712,7 @@ def _combine(a: RunSet, b: RunSet):
         raise ValueError("run sets live in different frames; map one explicitly first")
     if a.quantum != b.quantum:
         raise ValueError("run sets differ in quantum (%r vs %r)" % (a.quantum, b.quantum))
-    if a.extent is not None and b.extent is not None and a.extent != b.extent:
-        raise ValueError("run sets have different extents: %r vs %r" % (a.extent, b.extent))
+    _check_extents(a.extent, b.extent)
     ext = a.extent if a.extent is not None else b.extent
     space = K.union(a.space, b.space)
     ka = K.recode(a.keys, a.space, space)
@@ -742,6 +758,11 @@ def intersection(a: RunSet, b: RunSet, native="auto") -> RunSet:
 
 def difference(a: RunSet, b: RunSet, native="auto") -> RunSet:
     return _setop(a, b, 2, lambda c: c == 1, -2, native)
+
+
+def symmetric_difference(a: RunSet, b: RunSet, native="auto") -> RunSet:
+    """Points in exactly one of ``a`` and ``b`` (``(a - b) | (b - a)``)."""
+    return _setop(a, b, 3, lambda c: c == 1, 1, native)
 
 
 def complement(a: RunSet) -> RunSet:

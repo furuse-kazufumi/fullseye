@@ -54,11 +54,12 @@ typedef int64_t i64;
 typedef uint64_t u64;
 typedef uint16_t u16;
 
-#define RR_VERSION 6
+#define RR_VERSION 7
 #define MAXLEAD 8
 #define OP_UNION 0
 #define OP_INTER 1
 #define OP_DIFF 2
+#define OP_XOR 3
 
 typedef struct
 {
@@ -877,6 +878,75 @@ static void merge_diff(const i64 *as, const i64 *ae, i64 na, const i64 *bs, cons
 	}
 }
 
+/* symmetric difference of two sorted, internally disjoint lists shifted by da / db;
+ * pieces that touch are joined (normal form) */
+static void merge_xor(const i64 *as, const i64 *ae, i64 na, i64 da, const i64 *bs,
+	const i64 *be, i64 nb, i64 db, vec2_t *o)
+{
+	i64 i = 0, j = 0, cs = 0, n0;
+	int ina = 0, inb = 0;
+	v2_reserve(o, na + nb + 1);
+	n0 = o->n;
+	while (i < na || j < nb)
+	{
+		i64 xa = INT64_MAX, xb = INT64_MAX, x;
+		int before, after;
+		if (i < na)
+		{
+			xa = (ina ? ae[i] : as[i]) + da;
+		}
+		if (j < nb)
+		{
+			xb = (inb ? be[j] : bs[j]) + db;
+		}
+		x = imin(xa, xb);
+		before = ina ^ inb;
+		if (xa == x)
+		{
+			if (ina)
+			{
+				ina = 0;
+				i++;
+			}
+			else
+			{
+				ina = 1;
+			}
+		}
+		if (xb == x)
+		{
+			if (inb)
+			{
+				inb = 0;
+				j++;
+			}
+			else
+			{
+				inb = 1;
+			}
+		}
+		after = ina ^ inb;
+		if (!before && after)
+		{
+			if (o->n > n0 && o->e[o->n - 1] == x)
+			{
+				o->n--;
+				cs = o->s[o->n];
+			}
+			else
+			{
+				cs = x;
+			}
+		}
+		else if (before && !after)
+		{
+			o->s[o->n] = cs;
+			o->e[o->n] = x;
+			o->n++;
+		}
+	}
+}
+
 static void merge_op(int op, const i64 *as, const i64 *ae, i64 na, i64 da, const i64 *bs,
 	const i64 *be, i64 nb, i64 db, vec2_t *o)
 {
@@ -887,6 +957,10 @@ static void merge_op(int op, const i64 *as, const i64 *ae, i64 na, i64 da, const
 	else if (op == OP_INTER)
 	{
 		merge_inter(as, ae, na, da, bs, be, nb, db, o);
+	}
+	else if (op == OP_XOR)
+	{
+		merge_xor(as, ae, na, da, bs, be, nb, db, o);
 	}
 	else
 	{

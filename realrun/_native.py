@@ -18,7 +18,7 @@ What the native layer covers:
 * binary dilation/erosion by any element (every decomposition factor), with three
   engines: ``runs`` (row-parallel run lists), ``bits`` (padded bitset; pixel-aligned data
   and element) and ``dist`` (exact digital disc/ball through capped squared distances);
-* union / intersection / difference of run sets in one key space;
+* union / intersection / difference / symmetric difference of run sets in one key space;
 * dense <-> runs conversion for pixel-boundary data;
 * grey dilation/erosion by a box inside a Domain.
 
@@ -37,11 +37,11 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(_HERE)
 DEFAULT_LIB = os.path.join(_REPO, "build", "realrun_native", "librealrun_fast.so")
 SOURCE = os.path.join(_HERE, "csrc", "realrun_fast.c")
-EXPECTED_VERSION = 6
+EXPECTED_VERSION = 7
 
 ENGINE_RUNS, ENGINE_BITS, ENGINE_DIST = 0, 1, 2
 ENGINE_NAMES = {ENGINE_RUNS: "runs", ENGINE_BITS: "bits", ENGINE_DIST: "dist"}
-OP_UNION, OP_INTER, OP_DIFF = 0, 1, 2
+OP_UNION, OP_INTER, OP_DIFF, OP_XOR = 0, 1, 2, 3
 
 _VP = ct.c_void_p
 _I64 = ct.c_int64
@@ -415,7 +415,7 @@ def _self_check():
         B = RunSet.from_dense(rng.random(shape) < 0.5, native="off")
         nr = A.space.size
         for op, keep, wb in ((OP_UNION, lambda c: c > 0, 1), (OP_INTER, lambda c: c == 2, 1),
-                             (OP_DIFF, lambda c: c == 1, -2)):
+                             (OP_DIFF, lambda c: c == 1, -2), (OP_XOR, lambda c: c == 1, 1)):
             p, s, e = setop(nr, A.row_ptr, A.ustarts, A.uends, B.row_ptr, B.ustarts, B.uends,
                             op)
             rk, rs, re_ = _sweep([(A.keys, A.ustarts, A.uends, 1),

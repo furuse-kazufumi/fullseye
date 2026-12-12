@@ -17,8 +17,9 @@ Minkowski sum of factors:
   (computed with shifted unions/intersections and doubling: 1, 2, 4, ... steps);
 * ``("rows", offsets, lo, hi)``            -- a general row set, applied in one pass.
 
-``element.rows()`` always gives the exact row form of the whole element; the
-decomposition is only a faster route to the same set.
+``element.rows()`` always gives the exact row form of the whole element (the set the
+decomposition applies, also on real-endpoint runs: pieces that are only lattice-adjacent
+are kept apart); the decomposition is only a faster route to the same set.
 """
 from __future__ import annotations
 
@@ -171,13 +172,16 @@ def _minkowski(o1, lo1, hi1, o2, lo2, hi2):
 
 
 def _merge_rows(o, lo, hi):
-    """Sort rows by (offset, lo); join closed segments that overlap or touch.  Integer
-    segments that are lattice-adjacent (``hi + 1 == lo``) are joined too: as pixel sets
-    they are the same element."""
+    """Sort rows by (offset, lo); join closed segments that overlap or share an end point.
+
+    Segments that are only lattice-adjacent (``hi + 1 == lo``, e.g. the single points
+    ``{0}`` and ``{1}``) stay apart: on real-endpoint runs they are different elements
+    (``[0, 0.5)`` dilated by ``{0} | {1}`` is ``[0, 0.5) | [1, 1.5)``, by ``[0, 1]`` it is
+    ``[0, 1.5)``), and the decomposition applies them apart.  On pixel-boundary runs the
+    two forms give the same result."""
     if not len(lo):
         return o, lo, hi
-    integer = bool(np.all(lo == np.floor(lo)) and np.all(hi == np.floor(hi)))
-    gap = 1.0 if integer else 0.0
+    gap = 0.0
     order = np.lexsort((lo,) + tuple(o[:, i] for i in reversed(range(o.shape[1]))))
     o, lo, hi = o[order], lo[order], hi[order]
     if o.shape[1]:
