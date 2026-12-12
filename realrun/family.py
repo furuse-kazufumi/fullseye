@@ -50,9 +50,10 @@ cross-section so that one large element does not inflate the slots of many small
 Results are moved back and clipped to the family's extent.  Every element uses the
 family's extent with the single-region border rule (``border="ignore"`` by default: the
 erosion ignores element positions outside the extent): before an erosion the part of each
-slot that lies outside the extent is filled as foreground, the atlas is eroded with the
-background rule (the slot margins and gaps keep the elements apart), and the fill is cut
-away again with the extent.  An element that does not contain the origin can erode to
+slot that lies outside the extent is filled as foreground (in C while the atlas is built or
+cut, or in numpy without the native layer), the atlas is eroded with the background rule
+(the slot margins and gaps keep the elements apart), and the fill is cut away again with
+the extent.  An element that does not contain the origin can erode to
 points far from its input (where the whole window lies outside the extent), which no slot
 holds; such an element runs element by element instead.
 

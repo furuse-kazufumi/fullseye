@@ -18,13 +18,20 @@ extent the operations are unbounded (no clipping, no edge) and ``border`` plays 
 ``border="background"`` keeps the earlier rule (outside the extent is background: erosion
 shrinks at the extent's edge and the closing need not contain its input).
 
-Implementation of ``"ignore"``: the outside of the extent within the element's reach is
-added as foreground runs (only near the input when the element contains the origin, since
-the erosion then stays inside the input), the set is eroded with the background rule in
-the extent grown by the reach (any engine), and the result is cut back to the extent.
-When the element contains the origin and no window of a point of the input leaves the
-extent, both rules agree and the input is eroded as it is.  The engine is chosen on the
-input before the padding; the record's ``border`` says which rule ran.
+Implementation of ``"ignore"``: the native engines handle the rule themselves.  The run
+and bitset engines read the outside of the extent within the element's reach as foreground
+inside their work grid: a run touching the extent's x edge is read as reaching past it
+(nothing is copied), and whole outside rows are added only around rows where a point can
+survive the element's own row and its rows along each lead axis (when the element contains
+the origin; every outside row and band otherwise).  Row-set erosion skips whole outside
+rows and keeps only the x window that the rest of the term reads.  The distance engine
+measures no distance across the extent's edge.  The output is the extent's rows, as with
+the background rule.  Without the native layer the outside within the reach is added as
+foreground runs in numpy (only near the input when the element contains the origin), the
+set is eroded with the background rule in the extent grown by the reach, and the result is
+cut back to the extent; when the element contains the origin and no window of a point of
+the input leaves the extent, both rules agree and the input is eroded as it is.  Either
+way the engine is chosen on the input; the record's ``border`` says which rule ran.
 
 Real endpoints: an element row ``(offset, [lo, hi])`` maps the half-open run ``[s, e)`` to
 ``[s + lo, e + hi)`` in row ``key + offset`` (dilation) and to ``[s - lo, e - hi)`` in row
