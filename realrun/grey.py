@@ -157,9 +157,14 @@ def _grey(values, domain, radii, out_domain, erode, use_native="auto"):
         # the output starts as a float64 copy of the input; the C passes read the values
         # from it too (all reads come before the writes on the output Domain)
         out = _native.float64_copy(v)
-        _native.grey(out, lead, W, upp, (domain.keys, domain.ustarts, domain.uends),
-                     [None if s is None else (s.keys, s.ustarts, s.uends) for s in sups],
-                     (O.keys, O.ustarts, O.uends), radii, erode, out)
+        csr = []
+        for s in sups:
+            if s is None:
+                csr.append(None)
+            else:
+                csr.append((s.row_ptr, s.ustarts, s.uends))
+        _native.grey(out, lead, W, upp, (domain.row_ptr, domain.ustarts, domain.uends), csr,
+                     (O.row_ptr, O.ustarts, O.uends), radii, erode, out)
         info["support_pixels"] = [int(np.sum(s.uends - s.ustarts)) // upp
                                   for s in sups if s is not None]
         return out, O, info

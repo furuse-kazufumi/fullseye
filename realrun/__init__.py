@@ -3,8 +3,7 @@
 
 EXPERIMENTAL and not shipped in the wheel (pyproject lists packages explicitly and this
 package is not listed).  Names, defaults and thresholds are provisional; see the design
-memo ``docs/design/REALRUN_MORPHOLOGY_STRUCTURE.md`` (branch
-``cloud/realrun-morphology-structure``).
+memo ``docs/design/REALRUN_MORPHOLOGY_STRUCTURE.md`` (kept on its own design branch).
 
 Modules:
 

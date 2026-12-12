@@ -173,3 +173,24 @@ def test_offset_extent_dense_box():
     d = A.to_dense()
     assert d.shape == (2, 3, 6)
     assert np.argwhere(d).tolist() == [[1, 1, 2], [1, 1, 3]]
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_row_index_and_keys_agree(shape):
+    """``row_ptr`` (CSR row index) and the derived ``keys`` describe the same runs, whatever
+    path built the set (native or numpy, morphology, set operations)."""
+    rng = np.random.default_rng(7)
+    a = rng.random(shape) < 0.4
+    b = rng.random(shape) < 0.6
+    for native in ("off", "auto"):
+        A = RunSet.from_dense(a, native=native)
+        B = RunSet.from_dense(b, native=native)
+        for S in (A, B, R.union(A, B, native=native), R.intersection(A, B, native=native),
+                  R.difference(A, B, native=native)):
+            p = S.row_ptr
+            assert p.dtype == np.int64 and len(p) == S.space.size + 1
+            assert p[0] == 0 and p[-1] == len(S) and np.all(np.diff(p) >= 0)
+            rows = np.repeat(np.arange(S.space.size), np.diff(p))
+            assert np.array_equal(rows, S.keys)
+            idx = np.arange(len(S))
+            assert np.array_equal(S.rows_of(idx), S.keys)

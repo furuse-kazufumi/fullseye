@@ -37,7 +37,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(_HERE)
 DEFAULT_LIB = os.path.join(_REPO, "build", "realrun_native", "librealrun_fast.so")
 SOURCE = os.path.join(_HERE, "csrc", "realrun_fast.c")
-EXPECTED_VERSION = 5
+EXPECTED_VERSION = 6
 
 ENGINE_RUNS, ENGINE_BITS, ENGINE_DIST = 0, 1, 2
 ENGINE_NAMES = {ENGINE_RUNS: "runs", ENGINE_BITS: "bits", ENGINE_DIST: "dist"}
@@ -49,7 +49,7 @@ _INT = ct.c_int
 
 
 class _Out(ct.Structure):
-    _fields_ = [("n", _I64), ("keys", _VP), ("s", _VP), ("e", _VP)]
+    _fields_ = [("n", _I64), ("ptr", _VP), ("s", _VP), ("e", _VP)]
 
 
 _STATE = {"tried": False, "lib": None, "path": None, "ok": False, "reason": "not loaded"}
@@ -100,17 +100,16 @@ def _declare(lib):
     lib.rr_get_threads.restype = _INT
     lib.rr_has_openmp.restype = _INT
     lib.rr_free.argtypes = [P]
-    lib.rr_morph.argtypes = [_I64, P, P, P, _INT, P, P, _INT, _I64, _I64, P, _I64, _INT, _INT,
+    lib.rr_morph.argtypes = [P, P, P, _INT, P, P, _INT, _I64, _I64, P, _I64, _INT, _INT,
                              _I64, _I64, P]
     lib.rr_morph.restype = _INT
-    lib.rr_setop.argtypes = [_I64, P, P, P, _I64, P, P, P, _INT, P]
+    lib.rr_setop.argtypes = [_I64, P, P, P, P, P, P, _INT, P]
     lib.rr_setop.restype = _INT
     lib.rr_from_dense.argtypes = [P, _I64, _I64, _I64, P]
     lib.rr_from_dense.restype = _INT
-    lib.rr_to_dense.argtypes = [_I64, P, P, P, _I64, _I64, _I64, _I64, P]
+    lib.rr_to_dense.argtypes = [P, P, P, _I64, _I64, _I64, _I64, _INT, P]
     lib.rr_to_dense.restype = _INT
-    lib.rr_grey.argtypes = [P, _INT, P, _I64, _I64, _I64, P, P, P, P, P, P, P, _I64, P, P, P,
-                            P, _INT, P]
+    lib.rr_grey.argtypes = [P, _INT, P, _I64, _I64, P, P, P, P, P, P, P, P, P, P, _INT, P]
     lib.rr_grey.restype = _INT
     lib.rr_copy.argtypes = [P, P, _I64]
     lib.rr_copy_f32.argtypes = [P, P, _I64]
@@ -166,20 +165,24 @@ def _c64(a):
     return a
 
 
-def _take(lib, out):
-    """Hand the malloc'd result arrays to numpy without copying (freed with the arrays)."""
+def _wrap(lib, ptr, n):
+    if n == 0 or not ptr:
+        if ptr:
+            lib.rr_free(ptr)
+        return np.zeros(0, np.int64)
+    buf = (ct.c_int64 * n).from_address(ptr)
+    weakref.finalize(buf, lib.rr_free, ptr)
+    return np.frombuffer(buf, np.int64)
+
+
+def _take(lib, out, nrows):
+    """Hand the result arrays (row index over ``nrows`` rows, starts, ends) to numpy without
+    copying (freed with the arrays)."""
     n = int(out.n)
-    arrs = []
-    for ptr in (out.keys, out.s, out.e):
-        if n == 0 or not ptr:
-            if ptr:
-                lib.rr_free(ptr)
-            arrs.append(np.zeros(0, np.int64))
-            continue
-        buf = (ct.c_int64 * n).from_address(ptr)
-        weakref.finalize(buf, lib.rr_free, ptr)
-        arrs.append(np.frombuffer(buf, np.int64))
-    return arrs
+    ptr = _wrap(lib, out.ptr, int(nrows) + 1)
+    if not len(ptr):
+        ptr = np.zeros(int(nrows) + 1, np.int64)
+    return ptr, _wrap(lib, out.s, n), _wrap(lib, out.e, n)
 
 
 # ----------------------------------------------------------- element program ---
@@ -264,51 +267,56 @@ def morph(A, se, erode, engine):
     x0 = x1 = 0
     if clip:
         x0, x1 = _extent_x_units(A.extent, q)
-    keys, s, e = _c64(A.keys), _c64(A.ustarts), _c64(A.uends)
+    rp, s, e = _c64(A.row_ptr), _c64(A.ustarts), _c64(A.uends)
     out = _Out()
-    rc = lib.rr_morph(len(keys), _p(keys), _p(s), _p(e), A.nlead, _p(ishape), _p(pad),
+    rc = lib.rr_morph(_p(rp), _p(s), _p(e), A.nlead, _p(ishape), _p(pad),
                       int(clip), int(x0), int(x1), _p(prog), len(prog), int(bool(erode)),
                       int(engine), int(upp), int(r2), ct.byref(out))
     if rc != 0:
-        _take(lib, out)
+        _take(lib, out, 0)
         return None
-    k, us, ue = _take(lib, out)
     if clip:
-        return RunSet(A.ndim, k, us, ue, A.space, A.frame, q, A.extent)
+        p, us, ue = _take(lib, out, A.space.size)
+        return RunSet(A.ndim, None, us, ue, A.space, A.frame, q, A.extent, ptr=p)
     space = K.KeySpace(tuple(o - int(p) for o, p in zip(A.space.origin, pad)),
                        tuple(int(n) + 2 * int(p) for n, p in zip(A.space.shape, pad)))
-    return RunSet._finish(A.ndim, k, us, ue, space, A.frame, q, None, normalized=True)
+    p, us, ue = _take(lib, out, space.size)
+    from .runset import _keys_from_ptr
+    return RunSet._finish(A.ndim, _keys_from_ptr(p), us, ue, space, A.frame, q, None,
+                          normalized=True)
 
 
 # --------------------------------------------------------------- set operations ---
-def setop(ka, sa, ea, kb, sb, eb, op):
+def setop(nrows, pa, sa, ea, pb, sb, eb, op):
+    """Row-wise ``a op b`` of two sets indexed by the same ``nrows`` rows -> (ptr, s, e)."""
     lib = _load()
-    ka, sa, ea, kb, sb, eb = (_c64(a) for a in (ka, sa, ea, kb, sb, eb))
+    pa, sa, ea, pb, sb, eb = (_c64(a) for a in (pa, sa, ea, pb, sb, eb))
     out = _Out()
-    lib.rr_setop(len(ka), _p(ka), _p(sa), _p(ea), len(kb), _p(kb), _p(sb), _p(eb), int(op),
+    lib.rr_setop(int(nrows), _p(pa), _p(sa), _p(ea), _p(pb), _p(sb), _p(eb), int(op),
                  ct.byref(out))
-    return _take(lib, out)
+    return _take(lib, out, nrows)
 
 
 # ------------------------------------------------------------ dense conversions ---
 def from_dense(mask2d, upp):
-    """``(rows, W)`` bool/uint8 C-contiguous array -> keys (= row index), starts, ends."""
+    """``(rows, W)`` bool/uint8 C-contiguous array -> row index (rows + 1), starts, ends."""
     lib = _load()
     m = mask2d
     if m.dtype != np.uint8:
         m = m.view(np.uint8)
     out = _Out()
     lib.rr_from_dense(_p(m), m.shape[0], m.shape[1], int(upp), ct.byref(out))
-    return _take(lib, out)
+    return _take(lib, out, m.shape[0])
 
 
-def to_dense(keys, s, e, rows, W, upp, x0px, out):
-    """Paint runs (keys = rows of the box) into ``out`` (bool, rows x W).  Returns ``out``,
-    or ``None`` (nothing written) when an endpoint is not on a pixel boundary."""
+def to_dense(ptr, s, e, rows, W, upp, x0px, out, checked=False):
+    """Paint runs (row index over the rows of the box) into ``out`` (bool, rows x W).
+    Returns ``out``, or ``None`` (nothing written) when an endpoint is not on a pixel
+    boundary.  ``checked``: the caller knows every endpoint is."""
     lib = _load()
-    keys, s, e = _c64(keys), _c64(s), _c64(e)
-    rc = lib.rr_to_dense(len(keys), _p(keys), _p(s), _p(e), int(rows), int(W), int(upp),
-                         int(x0px), _p(out.view(np.uint8)))
+    ptr, s, e = _c64(ptr), _c64(s), _c64(e)
+    rc = lib.rr_to_dense(_p(ptr), _p(s), _p(e), int(rows), int(W), int(upp),
+                         int(x0px), int(bool(checked)), _p(out.view(np.uint8)))
     if rc:
         return None
     return out
@@ -317,25 +325,24 @@ def to_dense(keys, s, e, rows, W, upp, x0px, out):
 # ----------------------------------------------------------------------- grey ---
 def grey(vals, lead, W, upp, dom, sups, outd, radii, erode, out):
     """Box grey dilation/erosion in a Domain (see ``rr_grey``).  ``dom``/``outd``/``sups[k]``
-    are ``(keys, ustarts, uends)``; ``out`` already holds the input values."""
+    are ``(row_ptr, ustarts, uends)`` over the rows of ``lead``; ``out`` already holds the
+    input values."""
     lib = _load()
     lead = np.asarray(lead, np.int64)
     nl = len(lead)
     dk, ds, de = (_c64(a) for a in dom)
     ok_, os_, oe_ = (_c64(a) for a in outd)
     keep = [dk, ds, de, ok_, os_, oe_]
-    nsup = np.zeros(nl + 1, np.int64)
     PK, PS, PE = (_VP * (nl + 1))(), (_VP * (nl + 1))(), (_VP * (nl + 1))()
     for i, sp in enumerate(sups):
         if sp is None:
             continue
         k, s, e = (_c64(a) for a in sp)
         keep += [k, s, e]
-        nsup[i] = len(k)
         PK[i], PS[i], PE[i] = _p(k), _p(s), _p(e)
     rad = np.asarray(radii, np.int64)
-    lib.rr_grey(_p(vals), nl, _p(lead), int(W), int(upp), len(dk), _p(dk), _p(ds), _p(de),
-                _p(nsup), ct.addressof(PK), ct.addressof(PS), ct.addressof(PE), len(ok_),
+    lib.rr_grey(_p(vals), nl, _p(lead), int(W), int(upp), _p(dk), _p(ds), _p(de),
+                ct.addressof(PK), ct.addressof(PS), ct.addressof(PE),
                 _p(ok_), _p(os_), _p(oe_), _p(rad), int(bool(erode)), _p(out))
     del keep
     return out
@@ -381,7 +388,7 @@ def _self_check():
     from . import grey as G
     from . import morph as M
     from . import se as S
-    from .runset import RunSet, _sweep
+    from .runset import RunSet, _ptr_from_keys, _sweep
     rng = np.random.default_rng(20261212)
     bad = []
     for shape in ((23, 37), (5, 9, 70)):
@@ -406,17 +413,16 @@ def _self_check():
                         bad.append("%s %s %s %s" % (shape, el.name, ENGINE_NAMES[eng],
                                                     "erode" if er else "dilate"))
         B = RunSet.from_dense(rng.random(shape) < 0.5, native="off")
-        for op, keep in ((OP_UNION, lambda c: c > 0), (OP_INTER, lambda c: c == 2)):
-            k, s, e = setop(A.keys, A.ustarts, A.uends, B.keys, B.ustarts, B.uends, op)
+        nr = A.space.size
+        for op, keep, wb in ((OP_UNION, lambda c: c > 0, 1), (OP_INTER, lambda c: c == 2, 1),
+                             (OP_DIFF, lambda c: c == 1, -2)):
+            p, s, e = setop(nr, A.row_ptr, A.ustarts, A.uends, B.row_ptr, B.ustarts, B.uends,
+                            op)
             rk, rs, re_ = _sweep([(A.keys, A.ustarts, A.uends, 1),
-                                  (B.keys, B.ustarts, B.uends, 1)], keep)
-            if not (np.array_equal(k, rk) and np.array_equal(s, rs) and np.array_equal(e, re_)):
+                                  (B.keys, B.ustarts, B.uends, wb)], keep)
+            if not (np.array_equal(p, _ptr_from_keys(rk, nr)) and np.array_equal(s, rs)
+                    and np.array_equal(e, re_)):
                 bad.append("setop %d %s" % (op, shape))
-        k, s, e = setop(A.keys, A.ustarts, A.uends, B.keys, B.ustarts, B.uends, OP_DIFF)
-        rk, rs, re_ = _sweep([(A.keys, A.ustarts, A.uends, 1),
-                              (B.keys, B.ustarts, B.uends, -2)], lambda c: c == 1)
-        if not (np.array_equal(k, rk) and np.array_equal(s, rs) and np.array_equal(e, re_)):
-            bad.append("setop diff %s" % (shape,))
         img = rng.random(shape) * 100
         dom = RunSet.from_dense(rng.random(shape) < 0.6, native="off")
         for radii in ((1,) * nd, (2,) * nd):

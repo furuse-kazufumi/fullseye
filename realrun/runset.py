@@ -7,9 +7,16 @@ Layout
   row of the leading axes.  A row is the band ``[c, c + 1)`` on every leading axis (the
   band height is the row pitch), so the leading coordinates are integers and only the
   last axis is real.
-* Every run carries an int64 row key (see :mod:`realrun._keys`: the row-major flattening
-  over a key space).  Arrays: ``keys`` (int64), ``starts`` / ``ends`` (float64), sorted
-  by ``(key, start)``, non-overlapping and merged (touching runs are joined).
+* Rows are numbered row-major over the set's key space (:mod:`realrun._keys`).  Storage is
+  structure-of-arrays with a CSR row index: ``row_ptr`` (int64, rows of the key space + 1;
+  the runs of row ``r`` are ``[row_ptr[r], row_ptr[r + 1])``), ``ustarts`` / ``uends``
+  (int64 lattice units), runs of a row sorted, non-overlapping and merged (touching runs
+  are joined).  ``keys`` (int64 row per run) is derived on demand and kept; either form
+  can be the one a set was built with, the other is computed on first use.  (Chosen by
+  measurement on the fixed benchmark ``tools/realrun_bench``: the native engines read and
+  write the row index directly, which is faster than a key per run on set operations,
+  conversions and inputs with many runs.  Endpoints stay int64 lattice units: narrower
+  int32 / int16 endpoints gained only a few per cent on the run kernels there.)
 * 2-D and 3-D (and N-D) share this one implementation; ``ndim`` is a parameter.
 
 Quantisation (provisional)
@@ -177,21 +184,39 @@ def _sweep(parts, keep):
 
 
 # ------------------------------------------------------------------------ run set ---
+def _ptr_from_keys(keys, nrows):
+    """CSR row index of sorted row keys over ``nrows`` rows."""
+    ptr = np.zeros(int(nrows) + 1, np.int64)
+    if len(keys):
+        np.cumsum(np.bincount(keys, minlength=int(nrows)), out=ptr[1:])
+    return ptr
+
+
+def _keys_from_ptr(ptr):
+    """Row of every run from a CSR row index."""
+    cnt = np.diff(ptr)
+    rows = np.flatnonzero(cnt)
+    return np.repeat(rows.astype(np.int64), cnt[rows])
+
+
 class RunSet:
     """Real-endpoint run set.  Build with the ``from_*`` constructors.
 
-    Attributes: ``ndim``, ``keys`` (int64), ``starts`` / ``ends`` (float64 views of the
-    exact lattice units ``ustarts`` / ``uends``), ``space`` (key space), ``frame``,
-    ``quantum``, ``extent`` (or ``None``).
+    Attributes: ``ndim``, ``row_ptr`` (int64 CSR row index over the key space), ``keys``
+    (int64 row per run, derived), ``starts`` / ``ends`` (float64 views of the exact
+    lattice units ``ustarts`` / ``uends``), ``space`` (key space), ``frame``, ``quantum``,
+    ``extent`` (or ``None``).
     """
-    __slots__ = ("ndim", "keys", "ustarts", "uends", "space", "frame", "quantum",
+    __slots__ = ("ndim", "_keys", "_ptr", "ustarts", "uends", "space", "frame", "quantum",
                  "extent", "_fs", "_fe", "_pix")
 
     # -- construction ---------------------------------------------------------
-    def __init__(self, ndim, keys, ustarts, uends, space, frame, quantum, extent):
-        # Private: arrays are assumed normalised and inside the extent.
+    def __init__(self, ndim, keys, ustarts, uends, space, frame, quantum, extent, ptr=None):
+        # Private: arrays are assumed normalised and inside the extent.  Give ``keys`` or
+        # ``ptr`` (a CSR row index over ``space``) or both.
         self.ndim = int(ndim)
-        self.keys = keys
+        self._keys = keys
+        self._ptr = ptr
         self.ustarts = ustarts
         self.uends = uends
         self.space = space
@@ -318,12 +343,13 @@ class RunSet:
             from . import _native
             if _native.available():
                 flat = np.ascontiguousarray(m).reshape(-1, W)
-                keys, us, ue = _native.from_dense(flat, upp)
+                ptr, us, ue = _native.from_dense(flat, upp)
                 if ext is not None and ext == tuple((0, n) for n in m.shape):
-                    out = cls(ndim, keys, us, ue, space, fr, q, ext)
+                    out = cls(ndim, None, us, ue, space, fr, q, ext, ptr=ptr)
                     out._pix = True
                     return out
-                return cls._finish(ndim, keys, us, ue, space, fr, q, ext, normalized=True)
+                return cls._finish(ndim, _keys_from_ptr(ptr), us, ue, space, fr, q, ext,
+                                   normalized=True)
             if native == "on":
                 raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
         flat = m.reshape(-1, W)
@@ -345,6 +371,26 @@ class RunSet:
         return self.ndim - 1
 
     @property
+    def keys(self) -> np.ndarray:
+        """int64 row (key) of every run; derived from ``row_ptr`` on first use."""
+        if self._keys is None:
+            self._keys = _keys_from_ptr(self._ptr)
+        return self._keys
+
+    @property
+    def row_ptr(self) -> np.ndarray:
+        """CSR row index over the key space (``space.size + 1`` entries)."""
+        if self._ptr is None:
+            self._ptr = _ptr_from_keys(self._keys, self.space.size)
+        return self._ptr
+
+    def rows_of(self, idx) -> np.ndarray:
+        """Row (key) of the runs at positions ``idx`` (without building ``keys``)."""
+        if self._keys is not None:
+            return self._keys[idx]
+        return np.searchsorted(self._ptr, idx, side="right") - 1
+
+    @property
     def starts(self) -> np.ndarray:
         if self._fs is None:
             self._fs = self.ustarts.astype(np.float64) * self.quantum
@@ -357,7 +403,7 @@ class RunSet:
         return self._fe
 
     def __len__(self) -> int:
-        return len(self.keys)
+        return len(self.ustarts)
 
     def __repr__(self) -> str:
         return "RunSet(ndim=%d, runs=%d, extent=%r, quantum=%r)" % (
@@ -368,8 +414,10 @@ class RunSet:
         return K.decode(self.keys, self.space)
 
     def occupied_rows(self) -> int:
-        if not len(self.keys):
+        if not len(self):
             return 0
+        if self._ptr is not None:
+            return int(np.count_nonzero(np.diff(self._ptr)))
         return int(np.count_nonzero(np.diff(self.keys)) + 1)
 
     def on_pixel_boundaries(self) -> bool:
@@ -413,9 +461,14 @@ class RunSet:
             return False
         if not len(self):
             return True
-        return (np.array_equal(self.rows(), other.rows())
-                and np.array_equal(self.ustarts, other.ustarts)
-                and np.array_equal(self.uends, other.uends))
+        if not (np.array_equal(self.ustarts, other.ustarts)
+                and np.array_equal(self.uends, other.uends)):
+            return False
+        if self.space == other.space:
+            if self._ptr is not None and other._ptr is not None:
+                return np.array_equal(self._ptr, other._ptr)
+            return np.array_equal(self.keys, other.keys)
+        return np.array_equal(self.rows(), other.rows())
 
     def with_extent(self, extent) -> "RunSet":
         """Same runs under another extent (clipped to it); ``None`` drops the extent."""
@@ -454,8 +507,8 @@ class RunSet:
             if _native.available():
                 # the native painter checks pixel alignment itself (no pass in numpy)
                 out = np.empty(shape, bool)
-                if _native.to_dense(self.keys, us, ue, lead_box.size, W, upp, bx0 // upp,
-                                    out.reshape(-1, W)) is not None:
+                if _native.to_dense(self.row_ptr, us, ue, lead_box.size, W, upp, bx0 // upp,
+                                    out.reshape(-1, W), self._pix is True) is not None:
                     return out
             elif native == "on":
                 raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
@@ -620,6 +673,19 @@ def _extent_x_units(extent, q):
     return int(round(lo / q)), int(round(hi / q))
 
 
+def _check_pair(a: RunSet, b: RunSet):
+    if not isinstance(a, RunSet) or not isinstance(b, RunSet):
+        raise TypeError("expected RunSet operands")
+    if a.ndim != b.ndim:
+        raise ValueError("run sets differ in ndim: %d vs %d" % (a.ndim, b.ndim))
+    if a.frame != b.frame:
+        raise ValueError("run sets live in different frames; map one explicitly first")
+    if a.quantum != b.quantum:
+        raise ValueError("run sets differ in quantum (%r vs %r)" % (a.quantum, b.quantum))
+    if a.extent is not None and b.extent is not None and a.extent != b.extent:
+        raise ValueError("run sets have different extents: %r vs %r" % (a.extent, b.extent))
+
+
 def _combine(a: RunSet, b: RunSet):
     if not isinstance(a, RunSet) or not isinstance(b, RunSet):
         raise TypeError("expected RunSet operands")
@@ -640,14 +706,25 @@ def _combine(a: RunSet, b: RunSet):
 
 # ------------------------------------------------------------------ set operations ---
 def _setop(a: RunSet, b: RunSet, op: int, keep, wb: int, native="auto") -> RunSet:
-    ext, space, ka, kb = _combine(a, b)
     from . import _native
     if native != "off" and _native.available():
-        k, s, e = _native.setop(ka, a.ustarts, a.uends, kb, b.ustarts, b.uends, op)
+        _check_pair(a, b)
+        ext = a.extent
+        if ext is None:
+            ext = b.extent
+        if a.space == b.space:
+            space, pa, pb = a.space, a.row_ptr, b.row_ptr
+        else:
+            _, space, ka, kb = _combine(a, b)
+            pa = _ptr_from_keys(ka, space.size)
+            pb = _ptr_from_keys(kb, space.size)
+        p, s, e = _native.setop(space.size, pa, a.ustarts, a.uends, pb, b.ustarts, b.uends,
+                                op)
         if ext is not None and space == _extent_space(ext):
             # both operands are clipped to the same extent, so the result is too
-            return RunSet(a.ndim, k, s, e, space, a.frame, a.quantum, ext)
-        return a._like(k, s, e, space, normalized=True, extent=ext)
+            return RunSet(a.ndim, None, s, e, space, a.frame, a.quantum, ext, ptr=p)
+        return a._like(_keys_from_ptr(p), s, e, space, normalized=True, extent=ext)
+    ext, space, ka, kb = _combine(a, b)
     if native == "on":
         raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
     k, s, e = _sweep([(ka, a.ustarts, a.uends, 1), (kb, b.ustarts, b.uends, wb)], keep)

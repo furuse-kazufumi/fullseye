@@ -136,7 +136,7 @@ def _survivors(A: RunSet, width_units: float, chunks=8, size=512):
     else:
         starts = np.linspace(0, n - size, chunks).astype(np.int64)
         idx = (starts[:, None] + np.arange(size)[None, :]).ravel()
-    k = A.keys[idx]
+    k = A.rows_of(idx)
     s = A.ustarts[idx]
     e = A.uends[idx]
     same = (k[1:] == k[:-1]) & (idx[1:] == idx[:-1] + 1)
