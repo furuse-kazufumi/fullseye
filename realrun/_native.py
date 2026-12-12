@@ -135,7 +135,7 @@ def _declare(lib):
     lib.rr_has_openmp.restype = _INT
     lib.rr_free.argtypes = [P]
     lib.rr_morph.argtypes = [P, P, P, _INT, P, P, _INT, _I64, _I64, P, _I64, _INT, _INT,
-                             _I64, _I64, _INT, P]
+                             _I64, _I64, _INT, P, P]
     lib.rr_morph.restype = _INT
     lib.rr_setop.argtypes = [_I64, P, P, P, P, P, P, _INT, P]
     lib.rr_setop.restype = _INT
@@ -296,6 +296,54 @@ def sphere_r2(se):
 BORDER_IGNORE, SE_ORIGIN, SE_CENTRED = 1, 2, 4
 
 
+def own_reach(se, upp):
+    """Lower bounds (units) on what a surviving point needs, for the padding of the border
+    rule "ignore" (the engines pad only around rows where a point can survive; cached):
+    ``[l, r, a_0, t_0, ..., a_n, t_n]`` -- the element's own row (lead offset 0, the
+    interval holding x = 0) reaches l to the left and r to the right; along lead axis d it
+    has rows holding x = 0 at every offset k e_d, |k| <= a_d, each needing a run longer
+    than t_d."""
+    key = "_own_reach_%d" % upp
+    got = se.__dict__.get(key)
+    if got is None:
+        nl = se.nlead
+        got = [-1, -1] + [0, -1] * nl
+        o, lo, hi = se.rows()
+        z = np.all(o == 0, axis=1) & (lo <= 0) & (hi >= 0) if len(o) else np.zeros(0, bool)
+        if np.any(z):
+            # one or two units less than the scaled reach: safe against any rounding of
+            # the element's endpoints to units
+            got[0] = int(np.floor(-float(np.min(lo[z])) * upp)) - 1
+            got[1] = int(np.floor(float(np.max(hi[z])) * upp)) - 1
+            w0 = float(np.max((hi - lo)[z]))
+            for d in range(nl):
+                # widest interval per offset k e_d; stop where a row is missing or where the
+                # rows get narrower than half the own row (a longer line would only weaken
+                # the bound t_d)
+                width, k, a = [], 1, 0
+                while True:
+                    ok = []
+                    for sg in (1, -1):
+                        e = np.zeros(nl, np.int64)
+                        e[d] = sg * k
+                        # the interval holding x = 0 (one that does not may lie wholly
+                        # outside the extent for points near its x edge: no bound)
+                        m = np.all(o == e, axis=1) & (lo <= 0) & (hi >= 0)
+                        if not np.any(m):
+                            break
+                        ok.append(float(np.max((hi - lo)[m])))
+                    if len(ok) < 2 or min(ok) < 0.5 * w0:
+                        break
+                    width += ok
+                    a = k
+                    k += 1
+                if a:
+                    got[2 + 2 * d] = a
+                    got[3 + 2 * d] = int(np.floor(min(width + [w0]) * upp)) - 2
+        se.__dict__[key] = got
+    return got
+
+
 def morph(A, se, erode, engine, ignore=False):
     """Dilation/erosion of run set ``A`` by ``se`` with a native engine, or ``None``.
 
@@ -328,17 +376,21 @@ def morph(A, se, erode, engine, ignore=False):
     if clip:
         x0, x1 = _extent_x_units(A.extent, q)
     flags = 0
+    own = np.zeros(2 + 2 * A.nlead, np.int64)
+    own[:2] = -1
     if ignore and erode and clip:
         flags = BORDER_IGNORE
         if se.contains_origin():
             flags |= SE_ORIGIN
             if se.x_centred():
                 flags |= SE_CENTRED
+            own[:] = own_reach(se, upp)
     rp, s, e = _c64(A.row_ptr), _c64(A.ustarts), _c64(A.uends)
     out = _Out()
     rc = lib.rr_morph(_p(rp), _p(s), _p(e), A.nlead, _p(ishape), _p(pad),
                       int(clip), int(x0), int(x1), _p(prog), len(prog), int(bool(erode)),
-                      int(engine), int(upp), int(r2), int(flags), ct.byref(out))
+                      int(engine), int(upp), int(r2), int(flags), _p(own),
+                      ct.byref(out))
     if rc != 0:
         _take(lib, out, 0)
         return None

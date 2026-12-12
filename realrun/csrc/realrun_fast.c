@@ -549,22 +549,25 @@ typedef struct
 	i64 vx0, vx1, vpad;   /* (edge runs of the border rule "ignore", not materialised) */
 } rs_t;
 
-static inline i64 vmap_s(const rs_t *A, i64 s)
+/* first start and last end of a row (n > 0 runs as, ae) as the kernels read them: only
+ * these can touch the extent's x edges, so only these move under virt (the loops read
+ * them from locals and every other run as stored) */
+static inline void rs_ends(const rs_t *A, const i64 *as, const i64 *ae, i64 n, i64 *fs,
+	i64 *le)
 {
-	if (A->virt && s <= A->vx0)
+	*fs = as[0];
+	*le = ae[n - 1];
+	if (A->virt)
 	{
-		return s - A->vpad;
+		if (*fs <= A->vx0)
+		{
+			*fs -= A->vpad;
+		}
+		if (*le >= A->vx1)
+		{
+			*le += A->vpad;
+		}
 	}
-	return s;
-}
-
-static inline i64 vmap_e(const rs_t *A, i64 e)
-{
-	if (A->virt && e >= A->vx1)
-	{
-		return e + A->vpad;
-	}
-	return e;
 }
 
 static inline const i64 *rs_sp(const rs_t *A, i64 r)
@@ -709,7 +712,7 @@ static void rs_from_input(rs_t *a, const grid_t *g, const i64 *ptr, const i64 *s
 	}
 }
 
-/* Box dilation of a byte mask over grid g along axis d (radius p), in place. */
+/* Box dilation of a byte mask (0/1) over grid g along axis d (radius p), in place. */
 static void mask_dilate_axis(uint8_t *m, const grid_t *g, int d, i64 p)
 {
 	i64 n = g->shape[d], st = g->stride[d], outer;
@@ -719,6 +722,53 @@ static void mask_dilate_axis(uint8_t *m, const grid_t *g, int d, i64 p)
 		return;
 	}
 	outer = g->nrows / (n * st);
+	if (st >= 16)
+	{
+		/* lanes contiguous in k: a sliding count of the window [i - p, i + p] per lane */
+		uint8_t *src = (uint8_t *)xmalloc((size_t)(n * st));
+		uint16_t *cnt = (uint16_t *)xmalloc(sizeof(uint16_t) * (size_t)st);
+		for (i64 o = 0; o < outer; o++)
+		{
+			uint8_t *b = m + o * n * st;
+			memcpy(src, b, (size_t)(n * st));
+			memset(cnt, 0, sizeof(uint16_t) * (size_t)st);
+			for (i64 i = 0; i < imin(p, n); i++)
+			{
+				const uint8_t *r = src + i * st;
+				for (i64 k = 0; k < st; k++)
+				{
+					cnt[k] += r[k];
+				}
+			}
+			for (i64 i = 0; i < n; i++)
+			{
+				uint8_t *dst = b + i * st;
+				if (i + p < n)
+				{
+					const uint8_t *r = src + (i + p) * st;
+					for (i64 k = 0; k < st; k++)
+					{
+						cnt[k] += r[k];
+					}
+				}
+				if (i - p - 1 >= 0)
+				{
+					const uint8_t *r = src + (i - p - 1) * st;
+					for (i64 k = 0; k < st; k++)
+					{
+						cnt[k] -= r[k];
+					}
+				}
+				for (i64 k = 0; k < st; k++)
+				{
+					dst[k] = (uint8_t)(cnt[k] != 0);
+				}
+			}
+		}
+		free(src);
+		free(cnt);
+		return;
+	}
 	tmp = (uint8_t *)xmalloc((size_t)n);
 	for (i64 o = 0; o < outer; o++)
 	{
@@ -759,7 +809,8 @@ static void mask_dilate_axis(uint8_t *m, const grid_t *g, int d, i64 p)
  * cell of that row, so only a run touching the edge is extended.  Without the origin every
  * outside row and band is added.  Returns 1 when the store changed. */
 static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 *off,
-	const i64 *pad, i64 x0, i64 x1, i64 padu, i64 xr, int origin, int centred, int virt)
+	const i64 *pad, i64 x0, i64 x1, i64 padu, i64 xr, int origin, int centred, int virt,
+	const i64 *own)
 {
 	i64 nrows = g->nrows, nchg = 0, side = 0, nfull = 0;
 	int nl = g->nlead, anylead = 0, bands;
@@ -784,26 +835,73 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 	{
 		return 0;
 	}
+	/* in: 0 outside the extent; inside 2 within the lead reach of its edge (the only rows
+	 * that reach an outside row), 3 within twice that, 1 deeper */
 	in = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
 	{
-		grid_t ig;
-		i64 c[MAXLEAD], base = 0;
-		grid_init(&ig, nl, ishape);
-		for (int d = 0; d < nl; d++)
+		int L = nl - 1;
+		i64 n = ishape[L], st = g->stride[L], nout = 1, c[MAXLEAD];
+		uint8_t *lane = (uint8_t *)xmalloc((size_t)n + 1);
+		for (int d = 0; d < L; d++)
 		{
+			nout *= ishape[d];
 			c[d] = 0;
-			base += off[d] * g->stride[d];
 		}
-		for (i64 r = 0; r < ig.nrows; r++)
+		for (i64 i = 0; i < n; i++)
 		{
-			i64 w = base;
-			for (int d = 0; d < nl; d++)
-			{
-				w += c[d] * g->stride[d];
-			}
-			in[w] = 1;
-			grid_next(&ig, c);
+			i64 dist = imin(i, n - 1 - i);
+			lane[i] = (uint8_t)(dist < pad[L] ? 2 : dist < 2 * pad[L] ? 3 : 1);
 		}
+		for (i64 o = 0; o < nout; o++)
+		{
+			i64 w = off[L] * st;
+			int lv = 1;
+			uint8_t *dst;
+			for (int d = 0; d < L; d++)
+			{
+				i64 dist = imin(c[d], ishape[d] - 1 - c[d]);
+				w += (c[d] + off[d]) * g->stride[d];
+				if (dist < pad[d])
+				{
+					lv = 2;
+				}
+				else if (dist < 2 * pad[d] && lv == 1)
+				{
+					lv = 3;
+				}
+			}
+			dst = in + w;
+			if (lv == 2)
+			{
+				for (i64 i = 0; i < n; i++)
+				{
+					dst[i * st] = 2;
+				}
+			}
+			else if (lv == 3)
+			{
+				for (i64 i = 0; i < n; i++)
+				{
+					dst[i * st] = (uint8_t)(lane[i] == 2 ? 2 : 3);
+				}
+			}
+			else
+			{
+				for (i64 i = 0; i < n; i++)
+				{
+					dst[i * st] = lane[i];
+				}
+			}
+			for (int d = L - 1; d >= 0; d--)
+			{
+				if (++c[d] < ishape[d])
+				{
+					break;
+				}
+				c[d] = 0;
+			}
+		}
+		free(lane);
 	}
 	full = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
 	if (!origin)
@@ -824,9 +922,108 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 	}
 	else if (anylead)
 	{
+		/* seeds: the rows (near the edge) where a point of the extent can survive at all.
+		 * own[0], own[1] = lower bounds (units) of how far the element's own row (lead
+		 * offset 0) reaches to the left and to the right: a point p survives only inside a
+		 * run [s, e) (the edge runs unbounded on the edge's side) with s + own[0] <= p and
+		 * p + own[1] < e.  own[2 + 2d], own[3 + 2d] = (a, t): the element has rows holding
+		 * x = 0 at every lead offset k e_d, |k| <= a, each needing a run longer than t; so
+		 * a seed also needs every row r + k e_d inside the extent to hold such a run (or a
+		 * run touching an x edge).  Lower bounds all: fewer seeds would be wrong, more only
+		 * slower. */
+		int nt = nthreads_for(a->nocc / 64);
+		i64 sl = imax(own[0], 0), sr = imax(own[1], 0);
+#pragma omp parallel for schedule(static) num_threads(nt)
 		for (i64 i = 0; i < a->nocc; i++)
 		{
-			full[a->occ[i]] = 1;
+			i64 r = a->occ[i], n = a->cnt[r];
+			const i64 *ss = rs_sp(a, r), *ee = rs_ep(a, r);
+			int ok = 0;
+			if (in[r] != 2)
+			{
+				continue;
+			}
+			for (i64 k = 0; k < n && !ok; k++)
+			{
+				i64 lo = ss[k] <= x0 ? x0 : ss[k] + sl;
+				i64 hi = ee[k] >= x1 ? x1 : ee[k] - sr;
+				ok = hi > lo;
+			}
+			full[r] = (uint8_t)ok;
+		}
+		{
+			/* the lines: checked per seed, with a memo per bound t (1 ok, 2 not) */
+			uint8_t *memo[MAXLEAD] = {NULL};
+			for (int d = 0; d < nl; d++)
+			{
+				if (own[2 + 2 * d] <= 0)
+				{
+					continue;
+				}
+				for (int d2 = 0; d2 < d && !memo[d]; d2++)
+				{
+					if (memo[d2] && own[3 + 2 * d2] == own[3 + 2 * d])
+					{
+						memo[d] = memo[d2];
+					}
+				}
+				if (!memo[d])
+				{
+					memo[d] = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
+				}
+			}
+			for (i64 i = 0; i < a->nocc; i++)
+			{
+				i64 r = a->occ[i];
+				if (!full[r])
+				{
+					continue;
+				}
+				for (int d = 0; d < nl && full[r]; d++)
+				{
+					i64 ad = own[2 + 2 * d], td = own[3 + 2 * d], st = g->stride[d];
+					uint8_t *mm = memo[d];
+					for (i64 k = 1; k <= ad && full[r]; k++)
+					{
+						for (int sg = -1; sg <= 1; sg += 2)
+						{
+							i64 q = r + sg * k * st, n;
+							if (!in[q])
+							{
+								continue;   /* outside: foreground */
+							}
+							if (!mm[q])
+							{
+								const i64 *ss = rs_sp(a, q), *ee = rs_ep(a, q);
+								int ok = 0;
+								n = a->cnt[q];
+								for (i64 k2 = 0; k2 < n && !ok; k2++)
+								{
+									ok = ss[k2] <= x0 || ee[k2] >= x1 || ee[k2] - ss[k2] > td;
+								}
+								mm[q] = (uint8_t)(ok ? 1 : 2);
+							}
+							if (mm[q] == 2)
+							{
+								full[r] = 0;
+								break;
+							}
+						}
+					}
+				}
+			}
+			for (int d = 0; d < nl; d++)
+			{
+				int shared = 0;
+				for (int d2 = d + 1; d2 < nl; d2++)
+				{
+					shared |= memo[d2] == memo[d];
+				}
+				if (!shared)
+				{
+					free(memo[d]);
+				}
+			}
 		}
 		for (int d = 0; d < nl; d++)
 		{
@@ -834,7 +1031,7 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 		}
 		for (i64 r = 0; r < nrows; r++)
 		{
-			full[r] &= (uint8_t)!in[r];
+			full[r] &= (uint8_t)(in[r] == 0);
 		}
 	}
 	bands = padu > 0 && (!origin || !centred);
@@ -873,8 +1070,8 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 				}
 				for (i64 r = 0; r < nrows; r++)
 				{
-					bl[r] &= in[r];
-					br[r] &= in[r];
+					bl[r] &= (uint8_t)(in[r] != 0);
+					br[r] &= (uint8_t)(in[r] != 0);
 				}
 			}
 		}
@@ -1418,12 +1615,14 @@ static void rs_x(rs_t *o, const grid_t *g, const rs_t *A, i64 lo, i64 hi, int er
 			i64 r = cand[ci];
 			i64 n = A->cnt[r], before = v->n;
 			const i64 *as = rs_sp(A, r), *ae = rs_ep(A, r);
+			i64 fs, le;
+			rs_ends(A, as, ae, n, &fs, &le);
 			v2_reserve(v, n);
 			if (erode)
 			{
 				for (i64 i = 0; i < n; i++)
 				{
-					i64 s = vmap_s(A, as[i]) - lo, e = vmap_e(A, ae[i]) - hi;
+					i64 s = (i ? as[i] : fs) - lo, e = (i + 1 < n ? ae[i] : le) - hi;
 					if (e > s)
 					{
 						v->s[v->n] = s;
@@ -1434,10 +1633,10 @@ static void rs_x(rs_t *o, const grid_t *g, const rs_t *A, i64 lo, i64 hi, int er
 			}
 			else
 			{
-				i64 cs = vmap_s(A, as[0]) + lo, ce = vmap_e(A, ae[0]) + hi;
+				i64 cs = fs + lo, ce = (n > 1 ? ae[0] : le) + hi;
 				for (i64 i = 1; i < n; i++)
 				{
-					i64 s = vmap_s(A, as[i]) + lo, e = vmap_e(A, ae[i]) + hi;
+					i64 s = as[i] + lo, e = (i + 1 < n ? ae[i] : le) + hi;
 					if (s <= ce)
 					{
 						if (e > ce)
@@ -1517,9 +1716,11 @@ static void tree_union(scratch_t *sc, i64 k, vec2_t *out)
 	out->n += src->n;
 }
 
-/* row-set factor: rows (off[m][nlead], lo[m], hi[m]) */
+/* row-set factor: rows (off[m][nlead], lo[m], hi[m]).  Erosion keeps only x in [wx0, wx1)
+ * (what the rest of the term and the extent read; the border rule "ignore" would otherwise
+ * carry pieces of the outside bands through every element row) */
 static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *off,
-	const i64 *lo, const i64 *hi, int erode)
+	const i64 *lo, const i64 *hi, int erode, i64 wx0, i64 wx1)
 {
 	i64 nrows = g->nrows;
 	i64 *cnt = (i64 *)xcalloc((size_t)nrows, sizeof(i64));
@@ -1602,11 +1803,14 @@ static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *o
 						vec2_t *cur = &sc.a, *nxt = &sc.b;
 						i64 rr = srow[0];
 						const i64 *as = rs_sp(A, rr), *ae = rs_ep(A, rr);
+						i64 na = A->cnt[rr], fs, le;
+						rs_ends(A, as, ae, na, &fs, &le);
 						cur->n = 0;
-						v2_reserve(cur, A->cnt[rr]);
-						for (i64 i = 0; i < A->cnt[rr]; i++)
+						v2_reserve(cur, na);
+						for (i64 i = 0; i < na; i++)
 						{
-							i64 s = vmap_s(A, as[i]) - lo[0], e = vmap_e(A, ae[i]) - hi[0];
+							i64 s = imax((i ? as[i] : fs) - lo[0], wx0);
+							i64 e = imin((i + 1 < na ? ae[i] : le) - hi[0], wx1);
 							if (e > s)
 							{
 								cur->s[cur->n] = s;
@@ -1617,14 +1821,24 @@ static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *o
 						for (i64 j = 1; j < m && cur->n; j++)
 						{
 							i64 q = srow[j];
-							const i64 *bs = rs_sp(A, q), *be = rs_ep(A, q);
-							i64 nb = A->cnt[q], ii = 0, jj = 0;
+							const i64 *bs, *be;
+							i64 nb, ii = 0, jj = 0, bfs, ble;
+							if (A->off[q] == ~(i64)0)
+							{
+								/* a whole outside row of the border rule "ignore": it
+								 * covers the extent after any shift within the reach */
+								continue;
+							}
+							bs = rs_sp(A, q);
+							be = rs_ep(A, q);
+							nb = A->cnt[q];
+							rs_ends(A, bs, be, nb, &bfs, &ble);
 							i64 dl = lo[j], dh = hi[j];
 							nxt->n = 0;
 							v2_reserve(nxt, cur->n + nb);
 							while (ii < cur->n && jj < nb)
 							{
-								i64 b0 = vmap_s(A, bs[jj]) - dl, b1 = vmap_e(A, be[jj]) - dh;
+								i64 b0 = (jj ? bs[jj] : bfs) - dl, b1 = (jj + 1 < nb ? be[jj] : ble) - dh;
 								i64 a0, a1, l2, h2;
 								if (b1 <= b0)
 								{
@@ -1633,6 +1847,58 @@ static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *o
 								}
 								a0 = cur->s[ii];
 								a1 = cur->e[ii];
+								if (b1 <= a0 && jj + 1 < nb)
+								{
+									/* gallop over the runs of this row before a0 (few runs left
+									 * in cur, many in the row: the edge pieces of "ignore") */
+									i64 lo2 = jj, st2 = 1, hi2;
+									while (jj + st2 < nb && (jj + st2 + 1 < nb ? be[jj + st2] : ble) - dh <= a0)
+									{
+										lo2 = jj + st2;
+										st2 *= 2;
+									}
+									hi2 = imin(jj + st2, nb);
+									while (hi2 - lo2 > 1)
+									{
+										i64 mid = (lo2 + hi2) / 2;
+										if ((mid + 1 < nb ? be[mid] : ble) - dh <= a0)
+										{
+											lo2 = mid;
+										}
+										else
+										{
+											hi2 = mid;
+										}
+									}
+									jj = hi2;
+									continue;
+								}
+								if (a1 <= b0 && ii + 1 < cur->n)
+								{
+									/* the same over the runs of cur before b0 (the edge run of a row
+									 * is often the only run that its shrink leaves) */
+									i64 lo2 = ii, st2 = 1, hi2;
+									while (ii + st2 < cur->n && cur->e[ii + st2] <= b0)
+									{
+										lo2 = ii + st2;
+										st2 *= 2;
+									}
+									hi2 = imin(ii + st2, cur->n);
+									while (hi2 - lo2 > 1)
+									{
+										i64 mid = (lo2 + hi2) / 2;
+										if (cur->e[mid] <= b0)
+										{
+											lo2 = mid;
+										}
+										else
+										{
+											hi2 = mid;
+										}
+									}
+									ii = hi2;
+									continue;
+								}
 								l2 = imax(a0, b0);
 								h2 = imin(a1, b1);
 								if (h2 > l2)
@@ -1870,7 +2136,7 @@ static void term_reach(const term_t *tm, int nlead, i64 *lead, i64 *xr)
 /* ------------------------------------------------------------------ runs engine --- */
 /* Apply one term to store A (work grid g); result in *o (owned). */
 static void run_term(rs_t *o, const grid_t *g, const rs_t *A, const term_t *tm, int erode,
-	int last)
+	int last, i64 x0, i64 x1)
 {
 	rs_t cur, nxt;
 	int have = 0;
@@ -1976,7 +2242,22 @@ static void run_term(rs_t *o, const grid_t *g, const rs_t *A, const term_t *tm, 
 				lo[j] = rw[nl];
 				hi[j] = rw[nl + 1];
 			}
-			rs_rows(&nxt, g, src, m, off, lo, hi, erode);
+			{
+				/* x window of an erosion under "ignore": the extent widened by the x reach of
+				 * the factors still to come */
+				i64 wx0 = INT64_MIN / 4, wx1 = INT64_MAX / 4;
+				if (last)
+				{
+					term_t rest = *tm;
+					i64 ld[MAXLEAD], xr;
+					rest.f = tm->f + f + 1;
+					rest.nf = tm->nf - f - 1;
+					term_reach(&rest, nl, ld, &xr);
+					wx0 = x0 - xr;
+					wx1 = x1 + xr;
+				}
+				rs_rows(&nxt, g, src, m, off, lo, hi, erode, wx0, wx1);
+			}
 			free(off);
 			free(lo);
 			free(hi);
@@ -2485,7 +2766,7 @@ static void bits_pack(bits_t *b, const rs_t *A, i64 nrows, i64 nw, i64 bx0, i64 
 	{
 		u64 *row = b->w + r * nw;
 		int sh = __builtin_ctzll((u64)upp);
-		i64 n = A->cnt[r];
+		i64 n = A->cnt[r], fs, le;
 		const i64 *as, *ae;
 		memset(row, 0, sizeof(u64) * (size_t)nw);
 		if (!n)
@@ -2494,11 +2775,12 @@ static void bits_pack(bits_t *b, const rs_t *A, i64 nrows, i64 nw, i64 bx0, i64 
 		}
 		as = rs_sp(A, r);
 		ae = rs_ep(A, r);
+		rs_ends(A, as, ae, n, &fs, &le);
 		for (i64 i = 0; i < n; i++)
 		{
 			/* clipped to the row: runs of the border padding may reach past it */
-			bits_set_range(row, imax((vmap_s(A, as[i]) >> sh) - bx0, 0),
-				imin((vmap_e(A, ae[i]) >> sh) - bx0, 64 * nw));
+			bits_set_range(row, imax(((i ? as[i] : fs) >> sh) - bx0, 0),
+				imin(((i + 1 < n ? ae[i] : le) >> sh) - bx0, 64 * nw));
 		}
 	}
 }
@@ -3157,7 +3439,7 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
  * work grid (ishape + 2 * pad). */
 int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 	const i64 *ishape, const i64 *pad, int clip, i64 x0, i64 x1, const i64 *prog, i64 nprog,
-	int erode, int engine, i64 upp, i64 r2, int flags, rr_out_t *out)
+	int erode, int engine, i64 upp, i64 r2, int flags, const i64 *own, rr_out_t *out)
 {
 	int ignore = erode && clip && (flags & RR_BORDER_IGNORE);
 	grid_t g;
@@ -3224,7 +3506,7 @@ int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 			}
 		}
 		rs_pad_ignore(&A, &g, ishape, wpad, reach, x0, x1, ((xr_all + upp - 1) / upp) * upp,
-			xr_all, (flags & RR_SE_ORIGIN) != 0, (flags & RR_SE_CENTRED) != 0, virt);
+			xr_all, (flags & RR_SE_ORIGIN) != 0, (flags & RR_SE_CENTRED) != 0, virt, own);
 	}
 	if (engine == 0)
 	{
@@ -3233,7 +3515,7 @@ int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 		for (int t = 0; t < p.nt; t++)
 		{
 			rs_t cur;
-			run_term(&cur, &g, &A, &p.t[t], erode, ignore);
+			run_term(&cur, &g, &A, &p.t[t], erode, ignore, x0, x1);
 			if (!have)
 			{
 				acc = cur;
