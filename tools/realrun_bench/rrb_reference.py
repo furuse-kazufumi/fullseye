@@ -3,10 +3,13 @@
 
 Semantics (the contract every implementation is checked against):
 
-* binary: outside the array is background.  Dilation ``out[x] = any(A[x - b], b in B)``,
-  erosion ``out[x] = all(A[x + b], b in B)`` (a point whose window leaves the array is
-  removed), both on the array box; ``open = dilate(erode(A))``, ``close = erode(dilate(A))``
-  with the intermediate clipped to the array.  Every bench element is symmetric.
+* binary: the array box is the extent.  Dilation ``out[x] = any(A[x - b], b in B)``,
+  clipped to the array.  Erosion ``out[x] = all(A[x + b], b in B, x + b in the array)``:
+  window positions outside the array are ignored (``border="ignore"``, the default; the
+  array is padded with foreground).  ``border="background"`` is the older rule: outside
+  the array is background, so a point whose window leaves the array is removed.
+  ``open = dilate(erode(A))``, ``close = erode(dilate(A))`` with the intermediate clipped
+  to the array.  Every bench element is symmetric.
 * set operations: element-wise or / and / and-not.
 * conversions: dense <-> runs, lossless.
 * grey: values float32, a Domain mask, box of half-width r on every axis.  On the Domain,
@@ -91,15 +94,31 @@ def binary(m, kind, r, erode):
     return out
 
 
-def binary_op(m, op, kind, r):
+BORDERS = ("ignore", "background")
+
+
+def erode(m, kind, r, border="ignore"):
+    """Erosion.  ``ignore``: pad with foreground by r, erode, crop back."""
+    if border not in BORDERS:
+        raise ValueError("border must be one of %r" % (BORDERS,))
+    m = np.asarray(m, bool)
+    if border == "background":
+        return binary(m, kind, r, True)
+    pad = np.pad(m, r, constant_values=True)
+    out = binary(pad, kind, r, True)
+    return np.ascontiguousarray(out[tuple(slice(r, r + n) for n in m.shape)])
+
+
+def binary_op(m, op, kind, r, border="ignore"):
+    """``border`` applies to the erosion step of erode / open / close."""
     if op == "dilate":
         return binary(m, kind, r, False)
     if op == "erode":
-        return binary(m, kind, r, True)
+        return erode(m, kind, r, border)
     if op == "open":
-        return binary(binary(m, kind, r, True), kind, r, False)
+        return binary(erode(m, kind, r, border), kind, r, False)
     if op == "close":
-        return binary(binary(m, kind, r, False), kind, r, True)
+        return erode(binary(m, kind, r, False), kind, r, border)
     raise ValueError(op)
 
 

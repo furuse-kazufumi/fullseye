@@ -22,9 +22,10 @@ Files: `rrbench.py` (harness), `rrb_cases.py` (inputs, elements, case list),
 
 ## Case set
 
-`rrb_cases.CASE_SET` (currently `rrbench-1`) names the inputs, elements and case list.
-Results are comparable only within one case set; any change to an input, an element or
-the list bumps it.  Every generator is seeded.
+`rrb_cases.CASE_SET` (currently `rrbench-2`) names the inputs, elements, case list and
+reference rules.  Results are comparable only within one case set; any change to an input,
+an element, the list or a reference rule bumps it.  `rrbench-2` has the inputs and cases
+of `rrbench-1`; binary erosion now ignores the outside of the array (below).  Every generator is seeded.
 
 * **Binary inputs** (`bool`): 2-D 512^2 / 1024^2 / 2048^2 -- `part` (plate with holes, a
   ring and a slot), `text` (glyph-sized strokes, fixed glyph size), `speckle10` /
@@ -51,10 +52,14 @@ Case ids read `family/op/input[/element]`, e.g. `binary/erode/3d256_porous/poly7
 
 ## Semantics (what the reference computes)
 
-* Binary: outside the array is background.  Dilation `out[x] = any(A[x - b], b in B)`;
-  erosion `out[x] = all(A[x + b], b in B)` -- a point whose window leaves the array is
-  removed.  Results on the array box.  `open = dilate(erode(A))`, `close =
-  erode(dilate(A))`, the intermediate clipped to the array box.
+* Binary: the array box is the extent.  Dilation `out[x] = any(A[x - b], b in B)`,
+  clipped to the array.  Erosion `out[x] = all(A[x + b], b in B, x + b in the array)`:
+  window positions outside the array are ignored (border rule `ignore`; the whole array
+  erodes to itself, and closing contains its input up to the edge).  `open =
+  dilate(erode(A))`, `close = erode(dilate(A))`, the intermediate clipped to the array.
+  An adapter whose erosion treats the outside as background (a point whose window leaves
+  the array is removed; `rrbench-1`'s rule) declares `border = "background"` and is
+  checked against that reference instead.
 * Set operations: element-wise or / and / and-not.  Conversions: lossless.
 * Grey: on the Domain, `max` (dilate) / `min` (erode) of the values over the box window
   intersected with the Domain; outside the Domain the input value is kept.  The result is
@@ -79,11 +84,12 @@ run of the 3-D cases with large elements takes minutes for the references.
 `--out FILE` writes JSON lines.  The first line is the header:
 
 ```
-{"type": "header", "bench": "rrbench", "bench_version": "1.0", "case_set": "rrbench-1",
+{"type": "header", "bench": "rrbench", "bench_version": "1.0", "case_set": "rrbench-2",
  "suite": ..., "repeat": 5, "warmup": 1, "slow_ms": 2000.0, "threads": [1, 4],
  "machine": {"cpu", "logical_cores", "usable_cores", "simd", "os", "arch", "python",
              "numpy", "machine_id"},
- "date": ..., "impls": {name: {"available", "reason", "describe", "threaded", "spec"}}}
+ "date": ..., "impls": {name: {"available", "reason", "describe", "threaded", "spec",
+                               "border"}}}
 ```
 
 then one line per timed result:
@@ -92,8 +98,11 @@ then one line per timed result:
 {"type": "result", "case_set": ..., "case": "binary/erode/3d256_porous/poly7",
  "family": "binary", "op": "erode", "input": "3d256_porous", "params": {"se": "poly", "r": 7},
  "impl": "fullseye", "threads": 4, "median_ms": 13.6, "min_ms": 13.4, "repeat": 5,
- "ok": true, "error": null, "note": "", "machine_id": "..."}
+ "ok": true, "error": null, "note": "", "machine_id": "...", "border": "ignore"}
 ```
+
+`border` is present on binary erode / open / close; `note` says `border=background` when
+the adapter uses that rule.
 
 `ok` is false when the result differs from the reference (`error` says how many elements)
 or when `prepare` / `run` raised (`median_ms` is then null).  The text table (`--table`,
@@ -122,6 +131,7 @@ harness never needs editing.  The contract is five members: `name`, `supports(ca
 | `set_threads(n)` | no | called before the runs of each thread count |
 | `available() -> (bool, reason)` | no | `False` skips the adapter and records the reason |
 | `describe() -> str` | no | version / build line recorded in the header |
+| `border` or `border_rule() -> str` | no | erosion at the array edge: `"ignore"` (default) or `"background"`; selects the reference for binary erode / open / close |
 
 `case` (`rrb_cases.Case`): `id`, `family`, `op`, `input`, `ndim`, `params`
 (binary: `{"se": "box"|"poly"|"exact", "r": int}`; grey: `{"r": int}`), and
@@ -207,9 +217,9 @@ long-running cases; a server process started in `prepare` avoids that).
 | adapter | options | what |
 |---|---|---|
 | `dense_numpy` | -- | the reference itself (baseline) |
-| `fullseye` | `root=DIR`, `native=auto\|off`, `lib=PATH`, `label=NAME` | fullseye's `realrun` package of a checkout (default: the checkout around this folder, or `$RRBENCH_FULLSEYE_ROOT`); `native=off` = its numpy engines; works for every version with the `RunSet` API (the first version included) |
-| `fullseye_v1` | `root=DIR` (required), `lib=PATH`, `native=off` | the first version of the `realrun` package, in another checkout (`$RRBENCH_FULLSEYE_V1_ROOT`); its compiled layer only if `lib` (or its checkout) provides one |
-| `layout_lab` | `layout=NAME`, `root=DIR` | fullseye's layout comparison kernels (`realrun/_layouts.py`; needs `tools/build_realrun_native.py --layouts`) |
+| `fullseye` | `root=DIR`, `native=auto\|off`, `lib=PATH`, `label=NAME`, `border=auto\|ignore\|background` | fullseye's `realrun` package of a checkout (default: the checkout around this folder, or `$RRBENCH_FULLSEYE_ROOT`); `native=off` = its numpy engines; works for every version with the `RunSet` API (the first version included); `border=auto` uses `ignore` when the package's `erode` takes a `border` argument, else `background` (older versions) |
+| `fullseye_v1` | `root=DIR` (required), `lib=PATH`, `native=off` | the first version of the `realrun` package, in another checkout (`$RRBENCH_FULLSEYE_V1_ROOT`); its compiled layer only if `lib` (or its checkout) provides one; erosion rule `background` |
+| `layout_lab` | `layout=NAME`, `root=DIR` | fullseye's layout comparison kernels (`realrun/_layouts.py`; needs `tools/build_realrun_native.py --layouts`); erosion rule `background` |
 | `example_subprocess` | `cmd=...` | the subprocess pattern (dense numpy in a child process) |
 
 ## Region-family suite (`rrb_family.py`)

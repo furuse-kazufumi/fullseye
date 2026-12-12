@@ -30,7 +30,8 @@ Methods (each timed on its own):
   record says so);
 * ``label`` -- numpy on the label image, done fairly: per label, the bounding box
   (computed once, untimed, like ``find_objects``) grown by the element's reach is cut out
-  and the dense decomposed morphology is applied to ``crop == label``; features with
+  and the dense decomposed morphology is applied to ``crop == label`` (an erosion of a
+  crop that meets the image edge pads it with foreground there: the outside is ignored); features with
   ``bincount``; intersection as ``(L == L2) & (L > 0)``; connection by label propagation
   over the dense image (min over the neighbours with pointer jumping until stable).
 
@@ -217,19 +218,31 @@ def m_label(R, ctx, op):
     seq = {"dilate": (False,), "erode": (True,), "opening": (True, False)}[name]
     lead_r, xr = el.reach()
     reach = np.array(list(lead_r) + [int(math.ceil(xr))], np.int64) * len(seq)
+    step = np.array(list(lead_r) + [int(math.ceil(xr))], np.int64)
     lo, hi = ctx["boxes"]
-    sl = []
+    sl, pads = [], []
     for i in range(m):
         a = np.maximum(lo[i] - reach, 0)
         b = np.minimum(hi[i] + reach, L.shape)
         sl.append(tuple(slice(int(x), int(y)) for x, y in zip(a, b)))
+        # erosion ignores the outside of the image: pad with foreground where the crop
+        # meets the image edge (None: the crop is inside, nothing to pad)
+        pw = [(int(s) if x == 0 else 0, int(s) if y == n else 0)
+              for x, y, n, s in zip(a, b, L.shape, step)]
+        pads.append(pw if any(u or v for u, v in pw) else None)
 
     def run():
         out = []
         for i in range(m):
             cur = L[sl[i]] == i + 1
+            pw = pads[i]
             for er in seq:
-                cur = _dense.morph(cur, el, er)
+                if er and pw is not None:
+                    big = np.pad(cur, pw, constant_values=True)
+                    big = _dense.morph(big, el, True)
+                    cur = big[tuple(slice(u, u + n) for (u, _), n in zip(pw, cur.shape))]
+                else:
+                    cur = _dense.morph(cur, el, er)
             out.append(cur)
         return out
     return run

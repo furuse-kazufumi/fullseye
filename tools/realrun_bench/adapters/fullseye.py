@@ -1,13 +1,16 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Adapter: fullseye's ``realrun`` package (any version that has the RunSet API).
 
-Options (``--impl fullseye:root=DIR,native=auto,label=NAME,lib=PATH``):
+Options (``--impl fullseye:root=DIR,native=auto,label=NAME,lib=PATH,border=auto``):
 
 * ``root``   -- checkout that contains ``realrun/`` (default: ``$RRBENCH_FULLSEYE_ROOT``, else
   the checkout this bench folder sits in);
 * ``native`` -- ``auto`` (default: use the compiled layer when it loads), ``off``;
 * ``lib``    -- path of the compiled layer to load instead of the package default;
-* ``label``  -- name in the results (default ``fullseye`` + ``_np`` when native=off).
+* ``label``  -- name in the results (default ``fullseye`` + ``_np`` when native=off);
+* ``border`` -- erosion at the array edge: ``auto`` (default: ``ignore`` when the package's
+  ``erode`` takes a ``border`` argument, else ``background``, the rule of older versions),
+  ``ignore`` or ``background``.  The bench checks against the reference of that rule.
 
 The package is imported under a private module name, so two checkouts can be benchmarked
 in one run.  Run sets come from ``RunSet.from_dense`` (untimed); binary operations use
@@ -15,6 +18,7 @@ in one run.  Run sets come from ``RunSet.from_dense`` (untimed); binary operatio
 """
 import hashlib
 import importlib.util
+import inspect
 import os
 import sys
 
@@ -22,18 +26,20 @@ import numpy as np
 
 name = "fullseye"
 threaded = True
-_CFG = {"root": None, "native": "auto", "lib": None}
+_CFG = {"root": None, "native": "auto", "lib": None, "border": "auto"}
 _PKG = {}
 
 
-def configure(root=None, native="auto", lib=None, label=None):
+def configure(root=None, native="auto", lib=None, label=None, border="auto"):
     global name, threaded
     if root is None:
         root = os.environ.get("RRBENCH_FULLSEYE_ROOT")
     if root is None:
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
             os.path.abspath(__file__)))))
-    _CFG.update(root=os.path.abspath(root), native=native, lib=lib)
+    if border not in ("auto", "ignore", "background"):
+        raise ValueError("border must be auto, ignore or background")
+    _CFG.update(root=os.path.abspath(root), native=native, lib=lib, border=border)
     if label:
         name = label
     elif native == "off":
@@ -68,6 +74,19 @@ def _pkg():
     return mod
 
 
+def _has_border():
+    if "border" not in _PKG:
+        _PKG["border"] = "border" in inspect.signature(_pkg().erode).parameters
+    return _PKG["border"]
+
+
+def border_rule():
+    """Erosion rule at the array edge: ``ignore`` or ``background``."""
+    if _CFG["border"] != "auto":
+        return _CFG["border"]
+    return "ignore" if _has_border() else "background"
+
+
 def available():
     pkgdir = os.path.join(_CFG["root"] or "", "realrun")
     if _CFG["root"] is None or not os.path.isdir(pkgdir):
@@ -76,6 +95,8 @@ def available():
         _pkg()
     except Exception as exc:  # noqa: BLE001
         return False, "import failed: %r" % (exc,)
+    if _CFG["border"] == "ignore" and not _has_border():
+        return False, "this version has no border argument (its rule is background)"
     return True, ""
 
 
@@ -149,6 +170,8 @@ def run(p, case):
             kw["native"] = "off"
         if case.op == "dilate":
             return mod.dilate(A, el, **kw)
+        if _CFG["border"] != "auto" and _has_border():
+            kw["border"] = _CFG["border"]
         if case.op == "erode":
             return mod.erode(A, el, **kw)
         if case.op == "open":

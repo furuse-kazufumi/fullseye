@@ -122,6 +122,18 @@ class Adapter:
         if hasattr(self.mod, "set_threads"):
             self.mod.set_threads(int(n))
 
+    @property
+    def border(self):
+        """Erosion rule at the array edge (``ignore`` unless the adapter declares one)."""
+        fn = getattr(self.mod, "border_rule", None)
+        if callable(fn):
+            b = fn()
+        else:
+            b = getattr(self.mod, "border", "ignore")
+        if b not in REF.BORDERS:
+            raise SystemExit("adapter %s: border must be one of %r" % (self.name, REF.BORDERS))
+        return b
+
     def describe(self):
         if hasattr(self.mod, "describe"):
             try:
@@ -205,14 +217,19 @@ class Store:
             h.update(np.ascontiguousarray(a).view(np.uint8).reshape(-1).data)
         return h.hexdigest()
 
-    def reference(self, case, inp):
+    def reference(self, case, inp, border="ignore"):
+        """``border`` matters only for binary erode / open / close."""
         if case.family == "convert":
             return inp.a
+        if not border_matters(case):
+            border = "ignore"
         path = None
         srcs = [x for x in (inp.a, inp.b, inp.values, inp.domain) if x is not None]
         sha = self._sha(srcs)
         if self.cache_dir:
             safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", case.id)
+            if border != "ignore":
+                safe += "." + border
             path = os.path.join(self.cache_dir, C.CASE_SET, safe + ".npz")
             if os.path.isfile(path):
                 try:
@@ -225,7 +242,7 @@ class Store:
                 except (OSError, KeyError, ValueError):
                     pass
         if case.family == "binary":
-            ref = REF.binary_op(inp.a, case.op, case.params["se"], case.params["r"])
+            ref = REF.binary_op(inp.a, case.op, case.params["se"], case.params["r"], border)
         elif case.family == "setop":
             ref = REF.setop(inp.a, inp.b, case.op)
         else:
@@ -239,6 +256,10 @@ class Store:
                 np.savez(tmp, ref=np.packbits(ref.reshape(-1)), sha=sha)
             os.replace(tmp, path)
         return ref
+
+
+def border_matters(case):
+    return case.family == "binary" and case.op != "dilate"
 
 
 def check(case, ref, dense):
@@ -364,6 +385,8 @@ def run_bench(args):
         header["impls"][ad.name] = {"available": ok, "reason": why, "describe": desc,
                                     "threaded": ad.threaded, "spec": os.path.basename(ad.spec)}
         if ok:
+            header["impls"][ad.name]["border"] = ad.border
+        if ok:
             live.append(ad)
         else:
             print("# %s unavailable: %s" % (ad.name, why), file=sys.stderr)
@@ -383,7 +406,7 @@ def run_bench(args):
     rows = []
     for ci, case in enumerate(cases):
         inp = store.inputs_for(case)
-        ref = store.reference(case, inp)
+        refs = {}
         cells = {}
         for ad in live:
             try:
@@ -405,6 +428,11 @@ def run_bench(args):
                        "params": case.params, "impl": ad.name, "threads": t,
                        "median_ms": None, "min_ms": None, "repeat": 0, "ok": False,
                        "error": None, "note": "", "machine_id": machine["machine_id"]}
+                border = ad.border if border_matters(case) else None
+                if border is not None:
+                    rec["border"] = border
+                    if border != "ignore":
+                        rec["note"] = "border=" + border
                 if isinstance(prepared, Exception):
                     rec["error"] = "prepare: %r" % (prepared,)
                 else:
@@ -415,8 +443,12 @@ def run_bench(args):
                         rec["median_ms"] = float(np.median(ts))
                         rec["min_ms"] = float(np.min(ts))
                         rec["repeat"] = len(ts)
-                        rec["note"] = note
-                        ok, err = check(case, ref, ad.mod.to_dense(res, case))
+                        if note:
+                            rec["note"] = (rec["note"] + "; " + note).lstrip("; ")
+                        key = border or "ignore"
+                        if key not in refs:
+                            refs[key] = store.reference(case, inp, key)
+                        ok, err = check(case, refs[key], ad.mod.to_dense(res, case))
                         rec["ok"] = ok
                         rec["error"] = err
                         del res

@@ -5,7 +5,8 @@ Options (``--impl layout_lab:layout=csr32,root=DIR``): ``layout`` -- one of
 ``realrun._layouts.LAYOUTS`` (default ``csr32``); ``root`` -- checkout (default:
 ``$RRBENCH_FULLSEYE_ROOT``, else the checkout this bench folder sits in).  The library is
 ``build/realrun_native/librr_layouts.so`` of that checkout (``$REALRUN_LAYOUTS_LIB``
-overrides).  Covers binary morphology (run engine only), set operations and conversions.
+overrides).  Covers binary morphology (run engine only, the older ``background`` rule at
+the array edge), set operations and conversions.
 """
 import os
 import sys
@@ -14,6 +15,7 @@ import numpy as np
 
 name = "lab_csr32"
 threaded = True
+border = "background"    # its kernels remove a point whose window leaves the array
 _CFG = {"layout": "csr32", "root": None}
 _M = {}
 

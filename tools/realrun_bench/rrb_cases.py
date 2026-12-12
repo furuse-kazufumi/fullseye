@@ -15,7 +15,7 @@ import math
 import numpy as np
 
 #: Version of the inputs + elements + case list.  Results are comparable only within one.
-CASE_SET = "rrbench-1"
+CASE_SET = "rrbench-2"
 
 SUITES = ("quick", "standard", "full")
 
