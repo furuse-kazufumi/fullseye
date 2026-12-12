@@ -501,6 +501,8 @@ def _pad_outside(A, se, pd):
             return g
 
         full_rows = (near(occ) & ~inside) if any(pd.pl) else np.zeros(pd.G.size, bool)
+        if padu and se.x_centred():
+            return _pad_centred(A, pd, full_rows, occ, s_first, e_last, cnt)
         if padu:
             nl = np.zeros(nE, bool)
             nl[occ] = s_first < x0u + xr_u
@@ -557,6 +559,57 @@ def _pad_outside(A, se, pd):
     if n:
         s[base[m_l]] = x0u - padu
         e[(base + add_l + cnt - 1)[m_r]] = x1u + padu
+    Y = RunSet(A.ndim, None, s, e, pd.G, A.frame, A.quantum, pd.outer, ptr=gptr)
+    Y._pix = A._pix
+    return Y
+
+
+def _pad_centred(A, pd, full_rows, occ, s_first, e_last, cnt):
+    """Padding for an element whose rows all span x = 0 (boxes, discs, balls).  A window
+    that leaves the extent on the left in some row also covers the extent's first cell in
+    that row; where that cell is background the window fails whatever lies outside, so the
+    left band matters only in rows whose first run starts at the edge, and there it is
+    joined to that run (the same on the right).  Only whole rows outside the extent are
+    added: the runs of ``A`` are copied block by block."""
+    x0u, x1u, padu = pd.x0u, pd.x1u, pd.padu
+    gcnt = full_rows.astype(np.int64)
+    gcnt[pd.inner] = cnt
+    gptr = np.zeros(pd.G.size + 1, np.int64)
+    np.cumsum(gcnt, out=gptr[1:])
+    tot = int(gptr[-1])
+    s = _native.int64_empty(tot)
+    e = _native.int64_empty(tot)
+    # blocks of rows in the grown space's order: runs of the extent's rows (contiguous in
+    # A) and runs of whole outside rows
+    rows = np.flatnonzero(gcnt)
+    if len(rows):
+        kind = full_rows[rows]
+        cut = np.flatnonzero(kind[1:] != kind[:-1]) + 1
+        b0 = np.concatenate(([0], cut))
+        b1 = np.concatenate((cut, [len(rows)]))
+        eidx = np.zeros(pd.G.size, np.int64)
+        eidx[pd.inner] = np.arange(len(pd.inner), dtype=np.int64)
+        ptr = A.row_ptr
+        isf = kind[b0]
+        k = int((b1 - b0)[isf].max()) if isf.any() else 0
+        fs = np.full(k, x0u - padu, np.int64)
+        fe = np.full(k, x1u + padu, np.int64)
+        ra = ptr[eidx[rows[b0]]].tolist()
+        rb = ptr[eidx[rows[b1 - 1]] + 1].tolist()
+        sp, ep = [], []
+        us, ue = A.ustarts, A.uends
+        for f, i0, i1, a, b in zip(isf.tolist(), b0.tolist(), b1.tolist(), ra, rb):
+            if f:
+                sp.append(fs[:i1 - i0])
+                ep.append(fe[:i1 - i0])
+            else:
+                sp.append(us[a:b])
+                ep.append(ue[a:b])
+        np.concatenate(sp, out=s)
+        np.concatenate(ep, out=e)
+        base = gptr[pd.inner][occ]
+        s[base[s_first <= x0u]] = x0u - padu
+        e[(base + cnt[occ] - 1)[e_last >= x1u]] = x1u + padu
     Y = RunSet(A.ndim, None, s, e, pd.G, A.frame, A.quantum, pd.outer, ptr=gptr)
     Y._pix = A._pix
     return Y

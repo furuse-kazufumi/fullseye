@@ -101,6 +101,16 @@ class StructElem:
         self.__dict__["_has_origin"] = ok
         return ok
 
+    def x_centred(self) -> bool:
+        """True when every row of the element spans x = 0 (``lo <= 0 <= hi``; cached)."""
+        cached = self.__dict__.get("_x_centred")
+        if cached is not None:
+            return cached
+        o, lo, hi = self.rows()
+        ok = bool(len(o)) and bool(np.all((lo <= 0) & (hi >= 0)))
+        self.__dict__["_x_centred"] = ok
+        return ok
+
     def reach(self):
         """Per-axis bound ``(lead_reach (nlead,), x_reach)`` on the displacement of any point
         (from the decomposition, so it never needs the full row form)."""
