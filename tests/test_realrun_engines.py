@@ -259,3 +259,22 @@ def test_threads_setting_does_not_change_results():
             assert all(a.equals(b) for a, b in zip(res[0], r))
     finally:
         _native.set_threads(old)
+
+
+def test_large_parallel_set_ops_share_the_block_cache():
+    """Several threads take and return cached blocks (>= 256 KiB) at once."""
+    if not NATIVE:
+        pytest.skip("native layer not built")
+    rng = np.random.default_rng(8)
+    a = rng.random((1024, 2048)) < 0.5
+    b = rng.random((1024, 2048)) < 0.5
+    A, B = RunSet.from_dense(a), RunSet.from_dense(b)
+    old = _native.get_threads()
+    try:
+        _native.set_threads(4)
+        for _ in range(3):
+            for fn, ref in ((R.union, a | b), (R.intersection, a & b),
+                            (R.difference, a & ~b)):
+                assert np.array_equal(fn(A, B).to_dense(), ref)
+    finally:
+        _native.set_threads(old)

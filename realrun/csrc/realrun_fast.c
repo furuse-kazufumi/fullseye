@@ -93,6 +93,10 @@ int rr_version(void)
 
 
 /* Threads for a job of about `work` elementary steps: one thread below ~64k steps. */
+/* The run passes (x and rows factors) are short and many per call; waking the team for
+ * each costs more than it saves below ~256k steps (measured: 3D 256^3 box r=7 dilation
+ * 4.1 ms on 1 thread, 6.5 ms on 4 with the plain grain, 4.1 ms with this one). */
+#define RUNS_GRAIN 4
 static int nthreads_for(i64 work)
 {
 	int nt = rr_get_threads();
@@ -136,8 +140,12 @@ static void cache_lock(void)
 {
 	while (__sync_lock_test_and_set(&g_cache_lock, 1))
 	{
-		while (g_cache_lock)
+		/* atomic load: a plain read may be hoisted out of the loop and spin forever */
+		while (__atomic_load_n(&g_cache_lock, __ATOMIC_RELAXED))
 		{
+#if defined(__x86_64__) || defined(__i386__)
+			__builtin_ia32_pause();
+#endif
 		}
 	}
 }
@@ -892,7 +900,7 @@ static void rs_pair(rs_t *o, const grid_t *g, const rs_t *A, const i64 *oA, i64 
 		mark_shifted(mask, g, B, oB, 1);
 	}
 	cand = mask_rows(mask, nrows, &ncand);
-	nt = nthreads_for(ncand * 4 + rs_total(A) + rs_total(B));
+	nt = nthreads_for((ncand * 4 + rs_total(A) + rs_total(B)) / RUNS_GRAIN);
 	chunks_init(&ch, ncand, chunk_count(ncand, nt));
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
 	for (i64 c = 0; c < ch.nch; c++)
@@ -959,7 +967,7 @@ static void rs_x(rs_t *o, const grid_t *g, const rs_t *A, i64 lo, i64 hi, int er
 	i64 *cnt = (i64 *)xcalloc((size_t)nrows, sizeof(i64));
 	i64 ncand = A->nocc;
 	i64 *cand = (i64 *)xmalloc(sizeof(i64) * (size_t)(ncand + 1));
-	int nt = nthreads_for(ncand * 4 + rs_total(A));
+	int nt = nthreads_for((ncand * 4 + rs_total(A)) / RUNS_GRAIN);
 	chunks_t ch;
 	memcpy(cand, A->occ, sizeof(i64) * (size_t)ncand);
 	chunks_init(&ch, ncand, chunk_count(ncand, nt));
@@ -1105,7 +1113,7 @@ static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *o
 		}
 	}
 	cand = mask_rows(mask, nrows, &ncand);
-	nt = nthreads_for((ncand * 4 + rs_total(A)) * (m / 4 + 1));
+	nt = nthreads_for((ncand * 4 + rs_total(A)) * (m / 4 + 1) / RUNS_GRAIN);
 	chunks_init(&ch, ncand, chunk_count(ncand, nt));
 #pragma omp parallel num_threads(nt)
 	{
@@ -1558,7 +1566,7 @@ static void emit_rs(rr_out_t *out, const grid_t *g, const rs_t *A, int clip,
 	i64 *cnt = (i64 *)xmalloc(sizeof(i64) * (size_t)(nocc + 1));
 	i64 *offs = (i64 *)xmalloc(sizeof(i64) * (size_t)(nocc + 1));
 	i64 tot = 0;
-	int nt = nthreads_for(nocc * 4 + rs_total(A));
+	int nt = nthreads_for((nocc * 4 + rs_total(A)) / RUNS_GRAIN);
 	if (clip)
 	{
 		grid_init(&ig, g->nlead, ishape);
