@@ -17,7 +17,8 @@ python3 rrbench.py --compare a.jsonl b.jsonl    # same cases on two machines / v
 
 Files: `rrbench.py` (harness), `rrb_cases.py` (inputs, elements, case list),
 `rrb_reference.py` (dense reference), `rrb_exchange.py` (run exchange format),
-`adapters/` (shipped adapters), `examples/` (an implementation behind a subprocess).
+`adapters/` (shipped adapters), `examples/` (an implementation behind a subprocess),
+`rrb_family.py` (region-family suite, below).
 
 ## Case set
 
@@ -210,6 +211,38 @@ long-running cases; a server process started in `prepare` avoids that).
 | `fullseye_v1` | `root=DIR` (required), `lib=PATH`, `native=off` | the first version of the `realrun` package, in another checkout (`$RRBENCH_FULLSEYE_V1_ROOT`); its compiled layer only if `lib` (or its checkout) provides one |
 | `layout_lab` | `layout=NAME`, `root=DIR` | fullseye's layout comparison kernels (`realrun/_layouts.py`; needs `tools/build_realrun_native.py --layouts`) |
 | `example_subprocess` | `cmd=...` | the subprocess pattern (dense numpy in a child process) |
+
+## Region-family suite (`rrb_family.py`)
+
+A separate script times per-element operations on many regions at once (fullseye's
+`realrun` region families; it needs that package, found in the checkout around this
+folder or with `--root DIR`):
+
+```
+python3 rrb_family.py --suite quick
+python3 rrb_family.py --suite standard --threads 1,4 --out family.jsonl --table family.txt
+```
+
+* **Inputs** (seeded): blobs on a jittered grid, each a perturbed ellipse / ellipsoid in its
+  own cell (blobs never touch): 2-D 2048^2 with 1k / 10k / 100k blobs and 8 large ones,
+  3-D 256^3 with 1k / 10k blobs and 4 large ones.  The family is read from the label image
+  (untimed).
+* **Ops**: `connection` of the union; per-element `dilate` / `erode` / `opening` with box
+  r = 1, 3, 7 and polygonal disc / ball r = 3, 7; per-element `features` (area, bounding
+  box, centroid); element-wise `intersection` with the family shifted by one pixel.
+* **Methods**: `batched` (the family call, every thread count), `numpy` (the same call with
+  the compiled layer off), `loop` (the single-region call in a Python loop over the
+  elements, every thread count), `label` (numpy on the label image: per-label bounding-box
+  crops grown by the reach with the dense decomposed morphology, `bincount` features,
+  `(L == L2) & (L > 0)` for the intersection, label propagation for connection; skipped
+  for connection on the large-blob inputs).  A single region with an extent keeps row
+  pointers over the whole extent box, so the loop is skipped when that would need more
+  than `--loop-mem-gb` (default 2) for the elements alone (a `skipped` record).
+* **Timing**: one warm-up, then best of `--repeat`; a first run slower than `--slow-ms` is
+  the only run (`*` in the table).  Each method's per-element areas (or component count)
+  are checked against the first method's; a mismatch is marked `!`.
+* **Output**: JSON lines (header, then one record per input / op / method / threads) and a
+  table with the loop / batched and label / batched ratios.
 
 ## Exchange format for run sets (`rrbench-runs-1`)
 

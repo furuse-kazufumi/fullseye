@@ -4,6 +4,7 @@
 
     python3 rrb_family.py [--suite quick|standard] [--cases REGEX] [--threads 1,4]
         [--repeat 3] [--slow-ms 2000] [--methods batched,numpy,loop,label]
+        [--loop-mem-gb 2]
         [--out family.jsonl] [--table family.txt] [--root DIR]
 
 Inputs (seeded): blobs on a jittered grid (each blob a perturbed ellipse / ellipsoid in its
@@ -22,7 +23,11 @@ Methods (each timed on its own):
   thread count;
 * ``numpy`` -- the same call with the native layer off (single thread);
 * ``loop`` -- the single-region operation in a Python loop over the elements (elements
-  taken out of the family untimed), at every thread count;
+  taken out of the family untimed), at every thread count.  A single region with an
+  extent keeps its row pointers over the whole extent box, so the loop needs about
+  ``elements * extent rows * 8`` bytes for the elements and as much again per result
+  list; above ``--loop-mem-gb`` for one such array the loop is skipped (a ``skipped``
+  record says so);
 * ``label`` -- numpy on the label image, done fairly: per label, the bounding box
   (computed once, untimed, like ``find_objects``) grown by the element's reach is cut out
   and the dense decomposed morphology is applied to ``crop == label``; features with
@@ -324,7 +329,8 @@ def build_ctx(R, name):
     L2[(slice(1, None),) * nd] = L[(slice(None, -1),) * nd]
     G = R.from_labels(L2, count=m)
     ctx = {"L": L, "L2": L2, "F": F, "G": G, "m": m, "X": R.union_all(F),
-           "large": n < 100, "boxes": _boxes(L, m)}
+           "large": n < 100, "boxes": _boxes(L, m),
+           "loop_bytes": m * (int(np.prod(shape[:-1])) + 1) * 8}
     ctx["elems"] = list(F)
     ctx["gelems"] = list(G)
     return ctx
@@ -338,6 +344,7 @@ def main(argv=None):
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--slow-ms", type=float, default=2000.0)
     ap.add_argument("--methods", default="batched,numpy,loop,label")
+    ap.add_argument("--loop-mem-gb", type=float, default=2.0)
     ap.add_argument("--root", default=None, help="checkout that contains realrun/")
     ap.add_argument("--out", default=None)
     ap.add_argument("--table", default=None)
@@ -378,6 +385,15 @@ def main(argv=None):
                     plan += [(meth, th, m_batched(R, ctx, op, "auto")) for th in threads]
                 elif meth == "numpy":
                     plan.append((meth, 1, m_batched(R, ctx, op, "off")))
+                elif meth == "loop" and ctx["loop_bytes"] > args.loop_mem_gb * 2**30:
+                    rec = {"type": "skipped", "case_set": CASE_SET, "input": name,
+                           "op": op, "method": meth,
+                           "note": "per-element row pointers need %.1f GB" % (
+                               ctx["loop_bytes"] / 2**30)}
+                    if out:
+                        out.write(json.dumps(rec) + "\n")
+                    print("  %-16s %-12s %-8s skipped (%s)" % (name, op, meth, rec["note"]),
+                          flush=True)
                 elif meth == "loop":
                     fn = m_loop(R, ctx, op)
                     if fn is not None:
