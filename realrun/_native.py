@@ -79,6 +79,11 @@ def available() -> bool:
     return _load() is not None
 
 
+def has_family() -> bool:
+    """True when the loaded library has the batched family entry points."""
+    return False
+
+
 def set_threads(n: int):
     """Threads for the native engines (``0``: OpenMP default)."""
     lib = _load()

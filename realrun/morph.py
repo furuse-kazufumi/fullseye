@@ -47,6 +47,7 @@ import math
 import numpy as np
 
 from . import _dense
+from . import family as FM
 from . import _keys as K
 from . import _native
 from .runset import (RunSet, _extent_x_units, _merge_sorted, _normalize, _sweep, _to_units,
@@ -416,7 +417,24 @@ def _apply0(A, se, erode, engine, native):
     return _run_runs(A, se, erode), False
 
 
-def _op(A, se, erode, path, dense_threshold, native, info, name):
+def _family(A, family, name):
+    """Family dispatch: ``(A, each)`` -- ``A`` merged for ``family="union"``, ``each`` True
+    when the operation runs element-wise."""
+    FM.check_mode(family)
+    if not FM.is_family(A):
+        return A, False
+    if family is None:
+        FM.refuse(name)
+    if family == "union":
+        return FM.union_all(A), False
+    return A, True
+
+
+def _op(A, se, erode, path, dense_threshold, native, info, name, family=None):
+    A, each = _family(A, family, name)
+    if each:
+        return FM.morph_each(A, se, ("erode" if erode else "dilate",), path=path,
+                             dense_threshold=dense_threshold, native=native, info=info)
     _check(A, se)
     chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native, erode)
     out, used = _apply(A, se, erode, engine, native)
@@ -424,17 +442,32 @@ def _op(A, se, erode, path, dense_threshold, native, info, name):
     return out
 
 
-def dilate(A, se, *, path="auto", dense_threshold=None, native="auto", info=None) -> RunSet:
+_FAMILY_DOC = """
+
+    Region families: ``family="each"`` applies the operation to every element in one
+    batch (a family of the same count and order; elements may come to overlap),
+    ``family="union"`` merges the elements first (one region).  A family without
+    ``family=`` raises ``TypeError``."""
+
+
+def dilate(A, se, *, path="auto", dense_threshold=None, native="auto", info=None,
+           family=None) -> RunSet:
     """Binary dilation (Minkowski sum) of ``A`` by ``se``; clipped to the extent."""
-    return _op(A, se, False, path, dense_threshold, native, info, "dilate")
+    return _op(A, se, False, path, dense_threshold, native, info, "dilate", family)
 
 
-def erode(A, se, *, path="auto", dense_threshold=None, native="auto", info=None) -> RunSet:
+def erode(A, se, *, path="auto", dense_threshold=None, native="auto", info=None,
+          family=None) -> RunSet:
     """Binary erosion (Minkowski difference); outside the extent is background."""
-    return _op(A, se, True, path, dense_threshold, native, info, "erode")
+    return _op(A, se, True, path, dense_threshold, native, info, "erode", family)
 
 
-def _pair(A, se, first_erode, path, dense_threshold, native, info, name):
+def _pair(A, se, first_erode, path, dense_threshold, native, info, name, family=None):
+    A, each = _family(A, family, name)
+    if each:
+        seq = ("erode", "dilate") if first_erode else ("dilate", "erode")
+        return FM.morph_each(A, se, seq, path=path, dense_threshold=dense_threshold,
+                             native=native, info=info)
     _check(A, se)
     # each half is chosen on its own input (the intermediate result can be far sparser)
     chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native,
@@ -448,41 +481,63 @@ def _pair(A, se, first_erode, path, dense_threshold, native, info, name):
     return out
 
 
-def opening(A, se, *, path="auto", dense_threshold=None, native="auto", info=None) -> RunSet:
+def opening(A, se, *, path="auto", dense_threshold=None, native="auto", info=None,
+            family=None) -> RunSet:
     """Erosion then dilation (each half chooses its engine on its own input)."""
-    return _pair(A, se, True, path, dense_threshold, native, info, "opening")
+    return _pair(A, se, True, path, dense_threshold, native, info, "opening", family)
 
 
-def closing(A, se, *, path="auto", dense_threshold=None, native="auto", info=None) -> RunSet:
-    """Dilation (clipped to the extent) then erosion with background outside."""
-    return _pair(A, se, False, path, dense_threshold, native, info, "closing")
+def closing(A, se, *, path="auto", dense_threshold=None, native="auto", info=None,
+            family=None) -> RunSet:
+    """Dilation (clipped to the extent) then erosion with background outside.
+
+    With an extent the closing is **not** extensive near the extent's edge: the erosion
+    reads the outside as background, so points of ``A`` within the element's reach of the
+    edge can disappear (``closing(A) == closing_unbounded(A) & erode(full, se)``).  Without
+    an extent ``A`` is always contained in its closing."""
+    return _pair(A, se, False, path, dense_threshold, native, info, "closing", family)
 
 
-def top_hat(A, se, **kw) -> RunSet:
+def _hat_family(A, family, name):
+    A, each = _family(A, family, name)
+    return A, ("each" if each else None)
+
+
+def top_hat(A, se, family=None, **kw) -> RunSet:
     """White top-hat: ``A - opening(A)``."""
+    A, fam = _hat_family(A, family, "top_hat")
     info = kw.pop("info", None)
     sub = {}
-    o = opening(A, se, info=sub, **kw)
+    o = opening(A, se, info=sub, family=fam, **kw)
     if info is not None:
         info.clear()
         info.update(sub)
-    return difference(A, o)
+    return difference(A, o, family=fam)
 
 
-def bottom_hat(A, se, **kw) -> RunSet:
-    """Black top-hat: ``closing(A) - A``."""
+def bottom_hat(A, se, family=None, **kw) -> RunSet:
+    """Black top-hat: ``closing(A) - A`` (near the extent's edge the closing need not
+    contain ``A``, see :func:`closing`)."""
+    A, fam = _hat_family(A, family, "bottom_hat")
     info = kw.pop("info", None)
     sub = {}
-    c = closing(A, se, info=sub, **kw)
+    c = closing(A, se, info=sub, family=fam, **kw)
     if info is not None:
         info.clear()
         info.update(sub)
-    return difference(c, A)
+    return difference(c, A, family=fam)
 
 
-def hit_or_miss(A, se_hit, se_miss, **kw) -> RunSet:
+def hit_or_miss(A, se_hit, se_miss, family=None, **kw) -> RunSet:
     """``erode(A, hit) & erode(complement(A), miss)``; the complement is taken inside the
     extent, so the background does not continue past the extent (needs an extent)."""
+    A, fam = _hat_family(A, family, "hit_or_miss")
     if A.extent is None:
         raise ValueError("hit_or_miss needs an extent for the background")
-    return intersection(erode(A, se_hit, **kw), erode(complement(A), se_miss, **kw))
+    return intersection(erode(A, se_hit, family=fam, **kw),
+                        erode(complement(A, family=fam), se_miss, family=fam, **kw),
+                        family=fam)
+
+
+for _f in (dilate, erode, opening, closing, top_hat, bottom_hat, hit_or_miss):
+    _f.__doc__ += _FAMILY_DOC

@@ -747,37 +747,94 @@ def _setop(a: RunSet, b: RunSet, op: int, keep, wb: int, native="auto") -> RunSe
     return a._like(k, s, e, space, normalized=True, extent=ext)
 
 
-def union(a: RunSet, b: RunSet, native="auto") -> RunSet:
-    """``native``: ``"auto"`` (C merge when built), ``"off"`` (numpy) or ``"on"``."""
+def _is_family(x) -> bool:
+    return getattr(x, "sort", None) == "regionfamily"
+
+
+def _family_setop(name, a, b, native, family):
+    from . import family as FM
+    FM.check_mode(family)
+    if _is_family(a) or _is_family(b):
+        return FM.setop(name, a, b, family=family, native=native)
+    return None
+
+
+_FAMILY_DOC = """
+
+    Region families: a family operand raises ``TypeError`` unless ``family=`` is given --
+    ``"each"`` pairs element ``i`` with element ``i`` (equal counts, else ``ValueError``)
+    or broadcasts a single region to every element, and returns a family; ``"union"``
+    merges each family operand first and returns one region."""
+
+
+def union(a: RunSet, b: RunSet, native="auto", family=None) -> RunSet:
+    """Union.  ``native``: ``"auto"`` (C merge when built), ``"off"`` (numpy) or
+    ``"on"``."""
+    out = _family_setop("union", a, b, native, family)
+    if out is not None:
+        return out
     return _setop(a, b, 0, lambda c: c > 0, 1, native)
 
 
-def intersection(a: RunSet, b: RunSet, native="auto") -> RunSet:
+def intersection(a: RunSet, b: RunSet, native="auto", family=None) -> RunSet:
+    """Intersection (see :func:`union` for ``native``)."""
+    out = _family_setop("intersection", a, b, native, family)
+    if out is not None:
+        return out
     return _setop(a, b, 1, lambda c: c == 2, 1, native)
 
 
-def difference(a: RunSet, b: RunSet, native="auto") -> RunSet:
+def difference(a: RunSet, b: RunSet, native="auto", family=None) -> RunSet:
+    """``a`` minus ``b`` (see :func:`union` for ``native``)."""
+    out = _family_setop("difference", a, b, native, family)
+    if out is not None:
+        return out
     return _setop(a, b, 2, lambda c: c == 1, -2, native)
 
 
-def symmetric_difference(a: RunSet, b: RunSet, native="auto") -> RunSet:
+def symmetric_difference(a: RunSet, b: RunSet, native="auto", family=None) -> RunSet:
     """Points in exactly one of ``a`` and ``b`` (``(a - b) | (b - a)``)."""
+    out = _family_setop("symmetric_difference", a, b, native, family)
+    if out is not None:
+        return out
     return _setop(a, b, 3, lambda c: c == 1, 1, native)
 
 
-def complement(a: RunSet) -> RunSet:
-    """Extent minus the set.  Raises without an extent."""
+for _f in (union, intersection, difference, symmetric_difference):
+    _f.__doc__ += _FAMILY_DOC
+
+
+def complement(a: RunSet, family=None) -> RunSet:
+    """Extent minus the set.  Raises without an extent.  A family needs ``family=``
+    (``"each"``: every element's complement; ``"union"``: complement of the merge)."""
+    if _is_family(a):
+        from . import family as FM
+        FM.check_mode(family)
+        if family is None:
+            FM.refuse("complement")
+        if family == "each":
+            return FM.complement_each(a)
+        a = FM.union_all(a)
     if a.extent is None:
         raise ValueError("complement needs an extent (the run set has none)")
     return difference(RunSet.full(a.extent, frame=a.frame, quantum=a.quantum), a)
 
 
-def translate(a: RunSet, offset) -> RunSet:
+def translate(a: RunSet, offset, family=None) -> RunSet:
     """Move by ``offset`` (one value per axis, in run coordinates).
 
     Leading offsets must be integers (rows are a lattice).  The last-axis offset is real:
     it is rounded to the quantum lattice **once** (ties to even), so the move is rigid and
-    every run keeps its length; the result is clipped to the extent."""
+    every run keeps its length; the result is clipped to the extent.  A family needs
+    ``family=`` (``"each"`` moves every element, ``"union"`` merges first)."""
+    if _is_family(a):
+        from . import family as FM
+        FM.check_mode(family)
+        if family is None:
+            FM.refuse("translate")
+        if family == "each":
+            return FM.translate_each(a, offset)
+        a = FM.union_all(a)
     off = tuple(offset)
     if len(off) != a.ndim:
         raise ValueError("offset needs %d entries" % a.ndim)
