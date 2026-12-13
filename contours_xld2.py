@@ -142,7 +142,15 @@ def _segment_parameter(segment, point):
 
 
 def _point_on_line(point, line):
-    """丸め誤差の範囲で点が直線上か調べる。/ Test line incidence at coordinate precision."""
+    """丸め誤差の範囲で点が直線上か調べる。/ Test line incidence at coordinate precision.
+
+    残差と許容は直線の始点からの差で測る(絶対座標の大きさを許容に入れると、座標
+    (24245, -8971) では 3e-10 まで外れた点も「直線上」になり、1e-3 の辺では頂点の許容
+    1.6e-8 × 辺長を超える。RV-01)。
+    The residual and its tolerance are measured from differences to the line's first
+    point.  An absolute-coordinate scale let a point 3e-10 off the line count as on it
+    at (24245, -8971), more than the 1.6e-8 vertex tolerance of a 1e-3 edge (RV-01).
+    """
     row, col = point
     r0, c0, r1, c1 = line
     dr = r1 - r0
@@ -150,31 +158,64 @@ def _point_on_line(point, line):
     length = math.hypot(dr, dc)
     if length == 0.0:
         return False
-    distance = abs(dr * (col - c0) - dc * (row - r0)) / length
-    scale = max(1.0, abs(row), abs(col), abs(r0), abs(c0), abs(r1), abs(c1))
+    drow = row - r0
+    dcol = col - c0
+    distance = abs(dr * dcol - dc * drow) / length
+    scale = max(abs(drow), abs(dcol), abs(dr), abs(dc))
     return distance <= _COORDINATE_EPS_FACTOR * _FLOAT64_EPS * scale
+
+
+def _local_segment_parameter(segment, other):
+    """線分の始点を原点にして、相手の直線と交わる無次元位置を求める(平行なら None)。
+
+    Return the parameter along ``segment`` where it meets the line ``other``, computed
+    from differences to the segment start (None for parallel lines).
+    ``intersection_lines`` multiplies absolute coordinates (``c1 * r2 - r1 * c2``); at a
+    large common offset such as (24245, -8971) that cancels to ~1e-9 in the point,
+    i.e. ~3e-6 of a 1e-3 edge, so a parameter taken from that point cannot decide the
+    1.6e-8 vertex tolerance (RV-01).  Differences of nearby coordinates are exact, so
+    this parameter keeps the relative precision of the edge itself.
+    """
+    r0, c0, r1, c1 = segment
+    o0r, o0c, o1r, o1c = other
+    er = r1 - r0
+    ec = c1 - c0
+    fr = o1r - o0r
+    fc = o1c - o0c
+    denominator = er * fc - ec * fr
+    if denominator == 0.0:
+        return None
+    return float(((o0r - r0) * fc - (o0c - c0) * fr) / denominator)
 
 
 def _hit_on_segment(segment, other, point):
     """交点が線分内なら ``(point, t)`` を返す。/ Return ``(point, t)`` for a hit inside a segment.
 
     端から十分離れた交点は従来の ``intersection_segment_line`` と同じ点を返す。端の近く
-    (``t`` が 0/1 から 1e-3 以内。浅い角度の短い辺では t の丸めが 1e-8 を超える)だけ、相手の直線上にある線分端点へ寄せ、頂点の判定を
+    (``t`` が 0/1 から 1e-3 以内)だけ、相手の直線上にある線分端点へ寄せ、頂点の判定を
     隣の辺と一致させる(片方の辺が断り、もう片方が所有を譲って頂点が消える 1.2.11 途中版の誤りを防ぐ)。
+    ``t`` は交点 ``point`` からでなく線分の始点からの差で求める(大きな座標の短い辺では
+    ``point`` の桁落ちが頂点の許容 1.6e-8 を超え、外れた直線を頂点や内部の交点とした。RV-01)。
     Only hits within 1e-3 of an end are refined; interior hits keep the 1.2.10 point.
+    ``t`` is computed relative to the segment start, not from ``point``: at a large
+    coordinate offset the cancellation in ``point`` exceeds the vertex tolerance of a
+    short edge and turned a missing line into a vertex or interior hit (RV-01).
     """
-    t = _segment_parameter(segment, point)
+    t = _local_segment_parameter(segment, other)
     if t is None:
-        return None
+        t = _segment_parameter(segment, point)
+        if t is None:
+            return None
     if _NEAR_END_WINDOW < t < 1.0 - _NEAR_END_WINDOW:
         return point, t
     if t < -_NEAR_END_WINDOW or t > 1.0 + _NEAR_END_WINDOW:
         return None
     if _point_on_line(segment[:2], other):
         point = np.array(segment[:2], dtype=np.float64)
+        t = 0.0
     elif _point_on_line(segment[2:], other):
         point = np.array(segment[2:], dtype=np.float64)
-    t = _segment_parameter(segment, point)
+        t = 1.0
     if -_VERTEX_PARAMETER_TOLERANCE <= t <= 1.0 + _VERTEX_PARAMETER_TOLERANCE:
         return point, t
     return None

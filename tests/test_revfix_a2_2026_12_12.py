@@ -273,6 +273,20 @@ def test_r17_short_spur_graph_contract_is_documented_and_pinned():
     assert "次数 1 の先端が接合塊へ直接触れるヒゲ" in medial.skeleton_graph3d.__doc__
 
 
+def test_r17_one_voxel_spur_control_keeps_the_1_2_10_graph():
+    """RV-02 control: a 1-voxel spur stays inside the chain, as in 1.2.10 (only the
+    2-voxel spur above changed).  Pruning has nothing to remove."""
+    volume = np.zeros((11, 11, 21), dtype=bool)
+    volume[5, 5, :] = True
+    volume[5, 6, 10] = True
+
+    for kwargs in ({}, {"min_branch_len": 0}, {"min_branch_len": 2.0}):
+        graph = medial.skeleton_graph3d(volume, **kwargs)
+        assert (graph["n_nodes"], graph["n_edges"], graph["n_pruned_branches"]) == (3, 2, 0)
+        assert sorted(node["kind"] for node in graph["nodes"]) == ["chain", "endpoint", "endpoint"]
+        assert sorted(edge["length"] for edge in graph["edges"]) == [9.0, 9.0]
+
+
 def _low_inlier_homography_matches():
     rng = np.random.default_rng(3)
     count, inliers = 400, 60

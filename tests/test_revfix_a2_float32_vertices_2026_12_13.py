@@ -108,3 +108,85 @@ def test_n1_float32_random_chords_lose_no_vertex_and_repeat_only_the_closing_poi
             duplicated += count > 1
     assert lost == 0
     assert duplicated <= 1
+
+
+# ── RV-01: short edges at a large coordinate offset ─────────────────────────── #
+# Independent review of the float64 fix (VERIFY_VREVFIX_A2 RV-01): an edge of length
+# ~1e-3 near (24245, -8971) and a line that misses its end B by 3.1e-6 edge lengths
+# (about 195 times the documented 1.6e-8 vertex tolerance).  The cancellation of the
+# absolute-coordinate products in ``intersection_lines`` put the computed edge
+# parameter within 3.3e-9 of 1, so all three entries snapped the line to B.  1.2.10
+# (079a1e918c) returned no hit for all three, as the geometry requires.
+RV01_A = np.array([24245.438912599107, -8971.267340174672])
+RV01_B = np.array([24245.439834864566, -8971.266953617529])
+RV01_LINE = (24246.212949153865, -8973.111484532337, 24244.666720581015, -8969.422422700312)
+
+
+def _rv01_entries(line, edge_points):
+    edge = {"shape": (1, 1), "cs": [np.asarray(edge_points, dtype=np.float64)]}
+    other = {"shape": (1, 1), "cs": [np.array([line[:2], line[2:]], dtype=np.float64)]}
+    return {
+        "line": contours_xld2.intersection_line_contour_xld(line, edge),
+        "segment": contours_xld2.intersection_segment_contour_xld(line, edge),
+        "contour": contours_xld2.intersection_contours_xld(edge, other),
+    }
+
+
+def test_rv01_fixed_input_really_misses_the_edge_end_by_more_than_the_tolerance():
+    direction = np.subtract(RV01_LINE[2:], RV01_LINE[:2])
+    miss = abs(direction[0] * (RV01_B[1] - RV01_LINE[1])
+               - direction[1] * (RV01_B[0] - RV01_LINE[0])) / np.hypot(*direction)
+    edge_length = np.hypot(*(RV01_B - RV01_A))
+    assert 1e-3 - 1e-9 < edge_length < 1e-3 + 1e-9
+    assert miss / edge_length > 100 * 1.6e-8   # 3.1e-6 of the edge length
+
+
+@pytest.mark.parametrize("entry", ["line", "segment", "contour"])
+def test_rv01_short_edge_at_large_offset_missed_by_the_line_returns_no_hit(entry):
+    hits = _rv01_entries(RV01_LINE, [RV01_A, RV01_B])[entry]
+    assert hits.shape == (0, 2)
+
+
+@pytest.mark.parametrize("entry", ["line", "segment", "contour"])
+def test_rv01_control_line_through_the_short_edge_end_returns_it_once(entry):
+    """1.2.2 usage: a line that does pass through a vertex keeps returning it, at a
+    large coordinate offset and on a 1e-3 edge, once and at the input vertex."""
+    direction = np.subtract(RV01_LINE[2:], RV01_LINE[:2])
+    through_b = (*RV01_B, *(RV01_B + direction))
+    hits = _rv01_entries(through_b, [RV01_A, RV01_B])[entry]
+    assert hits.shape == (1, 2)
+    np.testing.assert_array_equal(hits[0], RV01_B)
+
+
+@pytest.mark.parametrize("entry", ["line", "segment", "contour"])
+def test_rv01_control_interior_vertex_at_large_offset_is_returned_once(entry):
+    """1.2.2 usage: an open polyline with an interior vertex at (24245, -8971) and a
+    line through that vertex (given by points 2 px away on either side)."""
+    vertex = RV01_B
+    polyline = [vertex + [-0.7, -0.4], vertex, vertex + [0.6, -0.5]]
+    line = (*(vertex - [2.0, 0.3]), *(vertex + [2.0, 0.3]))
+    hits = _rv01_entries(line, polyline)[entry]
+    assert hits.shape == (1, 2)
+    np.testing.assert_allclose(hits[0], vertex, rtol=0, atol=1e-9)
+
+
+def test_rv01_seeded_short_edges_at_large_offsets_no_false_or_lost_vertex():
+    """Seeded sweep: edges 3e-4..10 long at offsets up to 3e4.  A line missing an
+    end by 1e-6 edge lengths gives no hit; a line through the end gives it once."""
+    rng = np.random.default_rng(11)
+    false_hits = bad_true = 0
+    for _ in range(200):
+        offset = rng.uniform(-3e4, 3e4, 2)
+        length = 10 ** rng.uniform(-3.5, 1.0)
+        angle = rng.uniform(0.0, np.pi)
+        a = offset
+        b = offset + length * np.array([np.cos(angle), np.sin(angle)])
+        beta = angle + rng.uniform(0.3, np.pi - 0.3)
+        u = np.array([np.cos(beta), np.sin(beta)])
+        outside = b + (b - a) / np.hypot(*(b - a)) * length * 1e-6
+        missing = (*(outside - 2 * u), *(outside + 2 * u))
+        false_hits += sum(len(h) for h in _rv01_entries(missing, [a, b]).values())
+        for h in _rv01_entries((*b, *(b + 2 * u)), [a, b]).values():
+            bad_true += not (h.shape == (1, 2) and np.array_equal(h[0], b))
+    assert false_hits == 0
+    assert bad_true == 0
