@@ -405,3 +405,19 @@ def test_dense_result_from_library_cache(monkeypatch):
     np.testing.assert_array_equal(A.to_dense(), m)
     small = _native.empty_bool((3, 5))
     assert small.shape == (3, 5) and small.dtype == bool
+
+
+def test_dense_breakdown_tool_runs(tmp_path):
+    if not _native.available():
+        pytest.skip("native layer unavailable")
+    T = _tool("realrun_dense_breakdown_t", ("tools", "realrun_dense_breakdown.py"))
+    out = tmp_path / "b.jsonl"
+    assert T.main(["--input", "2d512_speckle50", "--repeat", "1", "--json", str(out)]) == 0
+    import json
+    lines = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
+    assert lines[0]["kind"] == "machine"
+    row = lines[1]
+    assert row["input"] == "2d512_speckle50" and row["rows"] == 512 and row["W"] == 512
+    assert row["rows_empty"] + row["rows_memset"] + row["rows_bits"] == row["rows"]
+    for k in ("total", "first_touch", "kernel_warm", "kernel_1t", "kernel_noruns"):
+        assert row[k] >= 0
