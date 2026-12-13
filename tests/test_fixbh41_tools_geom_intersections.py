@@ -103,8 +103,8 @@ def test_segment_operators_keep_a_crisp_inside_hit(operator):
     tools_geom.intersection_segment_line,
     tools_geom.intersection_segments,
 ])
-def test_segment_membership_does_not_depend_on_line_point_spacing(operator, half_span):
-    """直線の点間隔に依らない。/ Keep a 1e-6 miss outside up to a 1e6 point span."""
+def test_control_segment_membership_does_not_depend_on_line_point_spacing(operator, half_span):
+    """対照: 直線の点間隔に依らない。/ Control: reject the same miss at every span."""
     edge = (0.0, 0.0, 1e-3, 0.0)
     direction = np.array([0.6, 0.8])
     outside = np.array([1e-3 * (1.0 + 1e-6), 0.0])
@@ -120,11 +120,41 @@ def test_segment_membership_does_not_depend_on_line_point_spacing(operator, half
     tools_geom.intersection_segment_line,
     tools_geom.intersection_segments,
 ])
-def test_segment_operators_keep_an_exact_endpoint(operator):
-    """端点を含む 1e-9 許容を保つ。/ Keep the 1e-9 allowance inclusive at an endpoint."""
+def test_control_segment_operators_keep_an_exact_endpoint(operator):
+    """対照: 端点を含む。/ Control: keep the inclusive endpoint contract."""
     edge = (0.0, 0.0, 1e-3, 0.0)
     line = (1e-3, -5e5, 1e-3, 5e5)
     np.testing.assert_array_equal(operator(edge, line), [1e-3, 0.0])
+
+
+@pytest.mark.parametrize("operator", [
+    tools_geom.intersection_segment_line,
+    tools_geom.intersection_segments,
+])
+def test_segment_operators_keep_a_far_represented_exact_endpoint(operator):
+    """R5: 遠い始点の直線でも厳密な端点を保つ。/ R5: keep the exact endpoint."""
+    segment = (-0.0005261794765201167, -0.42369068977962665,
+               -0.0005260909959817072, -0.42369072089997056)
+    line = (65290.119271932286, -55158.75022059484,
+            -0.0005260909959817072, -0.42369072089997056)
+    expected = np.array(segment[2:])
+    np.testing.assert_array_equal(operator(segment, line), expected)
+
+
+@pytest.mark.parametrize("operator", [
+    tools_geom.intersection_segment_line,
+    tools_geom.intersection_segments,
+])
+def test_segment_operators_reject_far_represented_r6_outside_hit(operator):
+    """R6: 厳密に t=1.0256 の交点を返さない。/ R6: reject the exact t=1.0256 hit."""
+    segment = (-918.4016690344174, 443.74507754999973,
+               -918.4016690627706, 443.74507755353244)
+    line = (206737.13880372522, -25249.614310776124,
+            -918.4016690650897, 443.74507755382)
+    exact = _exact_parameters(segment, line)
+    assert exact is not None and exact[0] > 1 + 100 * PARAMETER_TOLERANCE
+    assert float(exact[0]) == pytest.approx(1.025553362934508)
+    assert operator(segment, line) is None
 
 
 def test_v122_supported_ordinary_intersection_uses_still_work():
