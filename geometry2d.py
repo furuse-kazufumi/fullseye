@@ -484,16 +484,20 @@ def distance_lc(r1, c1, r2, c2, contour) -> float:
         return float("nan")
     if not fragments or all(len(a) == 0 for a in fragments):
         return 0.0
-    line_coef_a, line_coef_b, line_coef_c = _line_ab(r1, c1, r2, c2)
+    _line_ab(r1, c1, r2, c2)  # validate the finite line before local residuals
     line_a = np.array([r1, c1], dtype=float)
     line_b = np.array([r2, c2], dtype=float)
+    direction = line_b - line_a
+    line_length = float(np.hypot(*direction))
+    unit_direction = direction / line_length
     distances = []
     for fragment in fragments:
-        distances.extend(np.abs(line_coef_c + line_coef_b * fragment[:, 0] +
-                                line_coef_a * fragment[:, 1]).tolist())
+        delta = fragment - line_a
+        distances.extend(np.abs(unit_direction[0] * delta[:, 1] -
+                                unit_direction[1] * delta[:, 0]).tolist())
         for p, q in zip(fragment[:-1], fragment[1:]):
-            side_p = _line_side(p, line_coef_a, line_coef_b, line_coef_c, line_a, line_b)
-            side_q = _line_side(q, line_coef_a, line_coef_b, line_coef_c, line_a, line_b)
+            side_p = _line_side(p, line_a, line_b)
+            side_q = _line_side(q, line_a, line_b)
             if side_p == 0 or side_q == 0 or side_p != side_q:
                 return 0.0
     return float(min(distances))
