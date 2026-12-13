@@ -192,6 +192,15 @@ def test_copy_runtime_dlls_follows_dependencies(tmp_path):
         assert (out / c).is_file()
 
 
+def test_compiler_output_decoding():
+    msg = "エラー C3015: OpenMP 'for' ステートメントの初期化"
+    assert B._decode(msg.encode("utf-8"), pages=[]) == msg
+    assert B._decode(msg.encode("cp932"), pages=["cp932"]) == msg
+    text = B._decode(msg.encode("cp932"), pages=["ascii"])    # nothing fits: still shown
+    assert "C3015" in text and "\ufffd" in text
+    assert B._decode(None) == "" and B._decode("x") == "x"
+
+
 def test_openmp_probe_has_the_library_loop_shape():
     assert "int64_t i, n = 0;" in B.OPENMP_PROBE
     assert "schedule(dynamic, 1) num_threads(nt) reduction(+:n)" in B.OPENMP_PROBE

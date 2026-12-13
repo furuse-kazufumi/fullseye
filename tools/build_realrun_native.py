@@ -29,6 +29,9 @@ one found in the compiler's runtime directories (its ``bin`` directory and the d
 other names are taken to be Windows system DLLs.  ``--static-runtime`` links the runtime into
 the DLL instead.
 
+Compiler output is decoded as UTF-8, else in the console / ANSI code page (e.g. cp932 for a
+Japanese ``cl``), so the messages are shown whatever language the compiler speaks.
+
 Portable vs ``--native``: the portable build uses baseline instructions (SSE2 on x86-64),
 except that with gcc / clang on x86 the hot row kernels (distance passes, dense <-> runs,
 bit rows) also get an AVX2 + popcnt copy, picked at run time when the CPU has AVX2
@@ -146,11 +149,51 @@ def command(cc, src, out, native=False, openmp=True, defines=(), cflags=(), wind
     return cmd + ["-o", out, src, "-lm"]
 
 
+def _code_pages():
+    """Encodings to try after UTF-8 for compiler output: the console (OEM) and ANSI code
+    pages on Windows, then the locale's."""
+    pages = []
+    if WINDOWS:
+        try:
+            import ctypes
+            k32 = ctypes.windll.kernel32
+            pages += ["cp%d" % k32.GetConsoleOutputCP(), "cp%d" % k32.GetOEMCP(),
+                      "cp%d" % k32.GetACP()]
+        except Exception:          # pragma: no cover - no console / not Windows
+            pass
+    import locale
+    pages.append(locale.getpreferredencoding(False))
+    return [p for p in pages if p and p != "cp0"]
+
+
+def _decode(data, pages=None):
+    """Compiler output as text: strict UTF-8, else the first code page that decodes it
+    (``cl`` writes in the console code page, e.g. cp932), else UTF-8 with U+FFFD for the
+    bytes it cannot read -- never an exception, so the output is always shown."""
+    if data is None:
+        return ""
+    if isinstance(data, str):
+        return data
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        pass
+    for enc in (_code_pages() if pages is None else pages):
+        try:
+            return data.decode(enc)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return data.decode("utf-8", errors="replace")
+
+
 def _run(cmd, cwd=None):
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
+        r = subprocess.run(cmd, capture_output=True, cwd=cwd)
     except OSError as exc:
         raise BuildError("cannot run %s: %s" % (cmd[0], exc)) from exc
+    r.stdout = _decode(r.stdout)
+    r.stderr = _decode(r.stderr)
+    return r
 
 
 def _output(r):
