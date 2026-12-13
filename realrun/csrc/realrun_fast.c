@@ -37,9 +37,6 @@
 #if defined(_MSC_VER)
 #include <intrin.h>
 #endif
-#if defined(__AVX2__) || defined(__AVX512BW__)
-#include <immintrin.h>
-#endif
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -138,21 +135,31 @@ typedef int rr_atomic_t;
 #endif
 #endif
 
-/* Portable builds (no -march) still get an AVX2 copy of the hot distance loops, picked
- * at load time; baseline x86-64 has no unsigned 16-bit min, so the default copy is
- * several times slower. */
-#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__) && defined(__linux__) \
-	&& !defined(__AVX2__)
-#define RR_CLONES __attribute__((target_clones("avx2", "default")))
+/* Runtime ISA dispatch.  Portable x86 builds (no -mavx2) made with gcc or clang compile the
+ * hot row kernels twice -- a baseline copy and an AVX2 + popcnt copy -- and pick one from
+ * the CPU at the first call (rr_set_simd overrides).  Baseline x86-64 has no unsigned 16-bit
+ * min and no popcnt, so the baseline copies of the distance passes and of the dense
+ * conversions are several times slower.  Builds with -march=... use their own instruction
+ * set everywhere (no dispatch); MSVC builds and other architectures use the baseline copy.
+ * -DRR_NO_DISPATCH turns the dispatch off.  The target attribute (not target_clones) works
+ * on MinGW too: it needs no ifunc. */
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(__i386__)) \
+	&& !defined(__AVX2__) && !defined(RR_NO_DISPATCH)
+#define RR_DISPATCH 1
+#define RR_AVX2_FN static __attribute__((target("avx2,popcnt")))
+#define RR_AVX2_INL static inline __attribute__((target("avx2,popcnt"), always_inline))
 #else
-#define RR_CLONES
+#define RR_DISPATCH 0
+#endif
+#if defined(__AVX2__) || defined(__AVX512BW__) || RR_DISPATCH
+#include <immintrin.h>
 #endif
 
 typedef int64_t i64;
 typedef uint64_t u64;
 typedef uint16_t u16;
 
-#define RR_VERSION 8
+#define RR_VERSION 9
 #define MAXLEAD 8
 #define OP_UNION 0
 #define OP_INTER 1
@@ -200,6 +207,62 @@ RR_API int rr_has_openmp(void)
 RR_API int rr_version(void)
 {
 	return RR_VERSION;
+}
+
+/* ------------------------------------------------------------ ISA dispatch --- */
+#if RR_DISPATCH
+static int g_simd = -1;        /* -1: not chosen yet, 0: baseline copies, 1: AVX2 copies */
+
+static int cpu_avx2(void)
+{
+	__builtin_cpu_init();
+	return __builtin_cpu_supports("avx2") && __builtin_cpu_supports("popcnt");
+}
+
+static inline int use_avx2(void)
+{
+	int v = __atomic_load_n(&g_simd, __ATOMIC_RELAXED);
+	if (v < 0)
+	{
+		v = cpu_avx2();
+		__atomic_store_n(&g_simd, v, __ATOMIC_RELAXED);
+	}
+	return v;
+}
+
+/* the copy of kernel f for this CPU */
+#define RR_PICK(f) (use_avx2() ? f##_avx2 : f##_base)
+#else
+#define RR_PICK(f) f##_base
+#endif
+
+/* Instruction set of the row kernels: 0 baseline copies, 1 AVX2 copies picked at run
+ * time, 2 the build's own instruction set includes AVX2 (-march / -mavx2), 3 with
+ * AVX-512BW. */
+RR_API int rr_simd_level(void)
+{
+#if defined(__AVX512BW__)
+	return 3;
+#elif defined(__AVX2__)
+	return 2;
+#elif RR_DISPATCH
+	return use_avx2();
+#else
+	return 0;
+#endif
+}
+
+/* Choose the copies of a dispatching build: -1 by the CPU, 0 baseline, 1 AVX2 (only if
+ * the CPU has it).  No effect on other builds.  Returns rr_simd_level(). */
+RR_API int rr_set_simd(int level)
+{
+#if RR_DISPATCH
+	int v = level < 0 ? cpu_avx2() : (level > 0 && cpu_avx2());
+	__atomic_store_n(&g_simd, v, __ATOMIC_RELAXED);
+#else
+	(void)level;
+#endif
+	return rr_simd_level();
 }
 
 
@@ -2723,7 +2786,7 @@ static inline u64 shifted_word(const u64 *row, i64 nw, i64 w, i64 sh)
 }
 
 /* t = row shifted by sh bits (outside = 0) */
-static void row_shift(u64 *restrict t, const u64 *restrict s, i64 nw, i64 sh)
+RR_INLINE void row_shift_body(u64 *restrict t, const u64 *restrict s, i64 nw, i64 sh)
 {
 	i64 q = fdiv(sh, 64);
 	int b = (int)(sh - q * 64);
@@ -2755,6 +2818,55 @@ static void row_shift(u64 *restrict t, const u64 *restrict s, i64 nw, i64 sh)
 		}
 		t[w] = (hi << b) | (lo >> (64 - b));
 	}
+}
+
+static void row_shift_base(u64 *restrict t, const u64 *restrict s, i64 nw, i64 sh)
+{
+	row_shift_body(t, s, nw, sh);
+}
+
+/* d = d | p (erode = 0) or d & p (erode = 1); returns the OR of the result words */
+RR_INLINE u64 row_combine_body(u64 *restrict d, const u64 *restrict p, i64 nw, int erode)
+{
+	u64 any = 0;
+	if (erode)
+	{
+		for (i64 w = 0; w < nw; w++)
+		{
+			d[w] &= p[w];
+			any |= d[w];
+		}
+	}
+	else
+	{
+		for (i64 w = 0; w < nw; w++)
+		{
+			d[w] |= p[w];
+		}
+	}
+	return any;
+}
+
+static u64 row_combine_base(u64 *restrict d, const u64 *restrict p, i64 nw, int erode)
+{
+	return row_combine_body(d, p, nw, erode);
+}
+
+#if RR_DISPATCH
+RR_AVX2_FN void row_shift_avx2(u64 *restrict t, const u64 *restrict s, i64 nw, i64 sh)
+{
+	row_shift_body(t, s, nw, sh);
+}
+
+RR_AVX2_FN u64 row_combine_avx2(u64 *restrict d, const u64 *restrict p, i64 nw, int erode)
+{
+	return row_combine_body(d, p, nw, erode);
+}
+#endif
+
+static void row_shift(u64 *restrict t, const u64 *restrict s, i64 nw, i64 sh)
+{
+	RR_PICK(row_shift)(t, s, nw, sh);
 }
 
 /* dst row r = op(src row r - o1 shifted by s1, src row r - o2 shifted by s2) */
@@ -2982,25 +3094,9 @@ static void bits_rows(bits_t *dst, const grid_t *g, const bits_t *A, i64 m, cons
 				continue;
 			}
 			p = vb[ver[j]].w + rr * nw;
-			if (erode)
+			if (!RR_PICK(row_combine)(d, p, nw, erode) && erode)
 			{
-				u64 any = 0;
-				for (i64 w = 0; w < nw; w++)
-				{
-					d[w] &= p[w];
-					any |= d[w];
-				}
-				if (!any)
-				{
-					break;
-				}
-			}
-			else
-			{
-				for (i64 w = 0; w < nw; w++)
-				{
-					d[w] |= p[w];
-				}
+				break;
 			}
 			first = 0;
 		}
@@ -3046,7 +3142,7 @@ static void bits_pack(bits_t *b, const rs_t *A, i64 nrows, i64 nw, i64 bx0, i64 
 }
 
 /* count / emit runs of bit rows; clip to bits [c0, c1) */
-static i64 bits_row_runs(const u64 *row, i64 nw, i64 c0, i64 c1, i64 *os, i64 *oe)
+RR_INLINE i64 bits_row_runs_body(const u64 *row, i64 nw, i64 c0, i64 c1, i64 *os, i64 *oe)
 {
 	/* boundaries alternate start, end, start, ...: store the k-th one in (os, oe)[k & 1]
 	 * at k >> 1 without a data-dependent branch */
@@ -3095,6 +3191,23 @@ static i64 bits_row_runs(const u64 *row, i64 nw, i64 c0, i64 c1, i64 *os, i64 *o
 		k++;
 	}
 	return k >> 1;
+}
+
+static i64 bits_row_runs_base(const u64 *row, i64 nw, i64 c0, i64 c1, i64 *os, i64 *oe)
+{
+	return bits_row_runs_body(row, nw, c0, c1, os, oe);
+}
+
+#if RR_DISPATCH
+RR_AVX2_FN i64 bits_row_runs_avx2(const u64 *row, i64 nw, i64 c0, i64 c1, i64 *os, i64 *oe)
+{
+	return bits_row_runs_body(row, nw, c0, c1, os, oe);      /* popcnt instruction */
+}
+#endif
+
+static i64 bits_row_runs(const u64 *row, i64 nw, i64 c0, i64 c1, i64 *os, i64 *oe)
+{
+	return RR_PICK(bits_row_runs)(row, nw, c0, c1, os, oe);
 }
 
 static void emit_bits(rr_out_t *out, const grid_t *g, const bits_t *B, const i64 *ishape,
@@ -3229,7 +3342,7 @@ static inline u64 cmp64(const u16 *p, u16 thr, int le)
 #endif
 }
 
-static inline i64 row_count_runs(const u64 *b, i64 nw)
+RR_INLINE i64 row_count_runs_body(const u64 *b, i64 nw)
 {
 	u64 carry = 0;
 	i64 k = 0;
@@ -3241,6 +3354,161 @@ static inline i64 row_count_runs(const u64 *b, i64 nw)
 	}
 	return k;
 }
+
+static i64 row_count_runs_base(const u64 *b, i64 nw)
+{
+	return row_count_runs_body(b, nw);
+}
+
+#if RR_DISPATCH
+/* AVX2 forms of the helpers above, for the dispatched copies (same results) */
+RR_AVX2_INL u64 pack64_avx2(const uint8_t *p)
+{
+	__m256i z = _mm256_setzero_si256();
+	__m256i a = _mm256_loadu_si256((const __m256i *)p);
+	__m256i b = _mm256_loadu_si256((const __m256i *)(p + 32));
+	u64 ma = (uint32_t)~_mm256_movemask_epi8(_mm256_cmpeq_epi8(a, z));
+	u64 mb = (uint32_t)~_mm256_movemask_epi8(_mm256_cmpeq_epi8(b, z));
+	return ma | (mb << 32);
+}
+
+/* 32 mask bits -> 32 bytes of 0/1: byte i takes mask byte i / 8, then tests bit i % 8 */
+RR_AVX2_INL void unpack32_avx2(uint8_t *p, uint32_t m)
+{
+	const __m256i sel = _mm256_setr_epi8(0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1,
+		2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3);
+	const __m256i bit = _mm256_set1_epi64x((long long)0x8040201008040201ULL);
+	__m256i v = _mm256_shuffle_epi8(_mm256_set1_epi32((int)m), sel);
+	v = _mm256_cmpeq_epi8(_mm256_and_si256(v, bit), bit);
+	_mm256_storeu_si256((__m256i *)p, _mm256_and_si256(v, _mm256_set1_epi8(1)));
+}
+
+RR_AVX2_INL void unpack64_avx2(uint8_t *p, u64 m)
+{
+	unpack32_avx2(p, (uint32_t)m);
+	unpack32_avx2(p + 32, (uint32_t)(m >> 32));
+}
+
+/* 64 u16 values -> mask of (v <= thr) */
+RR_AVX2_INL u64 cmple64_avx2(const u16 *p, u16 thr)
+{
+	const __m256i t = _mm256_set1_epi16((short)thr);
+	u64 m = 0;
+	for (int h = 0; h < 2; h++)
+	{
+		__m256i a = _mm256_loadu_si256((const __m256i *)(p + 32 * h));
+		__m256i b = _mm256_loadu_si256((const __m256i *)(p + 32 * h + 16));
+		__m256i la = _mm256_cmpeq_epi16(_mm256_min_epu16(a, t), a);
+		__m256i lb = _mm256_cmpeq_epi16(_mm256_min_epu16(b, t), b);
+		/* packs interleaves the 128-bit halves: a0-7 b0-7 a8-15 b8-15 -> reorder */
+		__m256i pk = _mm256_permute4x64_epi64(_mm256_packs_epi16(la, lb), 0xD8);
+		m |= (u64)(uint32_t)_mm256_movemask_epi8(pk) << (32 * h);
+	}
+	return m;
+}
+
+RR_AVX2_FN i64 row_count_runs_avx2(const u64 *b, i64 nw)
+{
+	return row_count_runs_body(b, nw);                       /* popcnt instruction */
+}
+#endif
+
+static i64 row_count_runs(const u64 *b, i64 nw)
+{
+	return RR_PICK(row_count_runs)(b, nw);
+}
+
+/* one dense row (W bytes, any non-zero = set) -> bits b[nw] (bits past W are 0); returns
+ * the number of runs */
+RR_INLINE void dense_row_tail(const uint8_t *row, u64 *b, i64 W)
+{
+	i64 full = W / 64;
+	if (W % 64)
+	{
+		u64 x = 0;
+		for (i64 i = full * 64; i < W; i++)
+		{
+			if (row[i])
+			{
+				x |= (u64)1 << (i - full * 64);
+			}
+		}
+		b[full] = x;
+	}
+}
+
+static i64 dense_row_bits_base(const uint8_t *row, u64 *b, i64 W, i64 nw)
+{
+	for (i64 w = 0; w < W / 64; w++)
+	{
+		b[w] = pack64(row + 64 * w);
+	}
+	dense_row_tail(row, b, W);
+	return row_count_runs_body(b, nw);
+}
+
+#if RR_DISPATCH
+RR_AVX2_FN i64 dense_row_bits_avx2(const uint8_t *row, u64 *b, i64 W, i64 nw)
+{
+	for (i64 w = 0; w < W / 64; w++)
+	{
+		b[w] = pack64_avx2(row + 64 * w);
+	}
+	dense_row_tail(row, b, W);
+	return row_count_runs_body(b, nw);
+}
+#endif
+
+/* one row of boundary bits (a bit toggled at every run start and end) -> W bytes of 0/1:
+ * prefix-xor (b is overwritten), then unpack */
+RR_INLINE void prefix_xor_row(u64 *b, i64 nw)
+{
+	u64 carry = 0;
+	for (i64 w = 0; w < nw; w++)
+	{
+		u64 x = b[w];
+		x ^= x << 1;
+		x ^= x << 2;
+		x ^= x << 4;
+		x ^= x << 8;
+		x ^= x << 16;
+		x ^= x << 32;
+		x ^= carry;
+		carry = (u64)0 - (x >> 63);
+		b[w] = x;
+	}
+}
+
+RR_INLINE void bits_row_tail(uint8_t *row, const u64 *b, i64 W)
+{
+	i64 full = W / 64;
+	for (i64 i = full * 64; i < W; i++)
+	{
+		row[i] = (uint8_t)((b[full] >> (i - full * 64)) & 1);
+	}
+}
+
+static void edges_to_dense_row_base(uint8_t *row, u64 *b, i64 W, i64 nw)
+{
+	prefix_xor_row(b, nw);
+	for (i64 w = 0; w < W / 64; w++)
+	{
+		unpack64(row + 64 * w, b[w]);
+	}
+	bits_row_tail(row, b, W);
+}
+
+#if RR_DISPATCH
+RR_AVX2_FN void edges_to_dense_row_avx2(uint8_t *row, u64 *b, i64 W, i64 nw)
+{
+	prefix_xor_row(b, nw);
+	for (i64 w = 0; w < W / 64; w++)
+	{
+		unpack64_avx2(row + 64 * w, b[w]);
+	}
+	bits_row_tail(row, b, W);
+}
+#endif
 
 /* Runs of bit rows (bits beyond nbits must be 0).  Row r -> output row r; pixel p -> units
  * (p + xoff) * upp.  cnt[r] must hold the run count of every row (0 to skip). */
@@ -3393,9 +3661,10 @@ static void dist_x_row(u16 *restrict f, i64 W, const i64 *ps, const i64 *pe, i64
 }
 
 /* out row (o, y) = min over |t| <= R of in row (o, y + t) + t^2, capped at C. */
-/* Row kernels of the distance passes, kept out of the OpenMP bodies so that RR_CLONES
- * (which does not reach outlined parallel regions) can give them an AVX2 copy. */
-RR_CLONES static void row_add(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
+/* Row kernels of the distance passes, kept out of the OpenMP bodies: each has a baseline
+ * copy and, in dispatching builds, an AVX2 copy (the same loop, vectorised for AVX2; the
+ * threshold uses explicit AVX2). */
+RR_INLINE void row_add_body(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
 {
 	for (i64 x = 0; x < W; x++)
 	{
@@ -3403,7 +3672,7 @@ RR_CLONES static void row_add(u16 *restrict d, const u16 *restrict s, u16 tt, i6
 	}
 }
 
-RR_CLONES static void row_min_add(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
+RR_INLINE void row_min_add_body(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
 {
 	for (i64 x = 0; x < W; x++)
 	{
@@ -3416,7 +3685,7 @@ RR_CLONES static void row_min_add(u16 *restrict d, const u16 *restrict s, u16 tt
 	}
 }
 
-RR_CLONES static void row_min_const(u16 *restrict d, u16 tt, i64 W)
+RR_INLINE void row_min_const_body(u16 *restrict d, u16 tt, i64 W)
 {
 	for (i64 x = 0; x < W; x++)
 	{
@@ -3429,7 +3698,7 @@ RR_CLONES static void row_min_const(u16 *restrict d, u16 tt, i64 W)
 	}
 }
 
-RR_CLONES static void row_cap(u16 *restrict d, u16 C, i64 W)
+RR_INLINE void row_cap_body(u16 *restrict d, u16 C, i64 W)
 {
 	for (i64 x = 0; x < W; x++)
 	{
@@ -3443,8 +3712,7 @@ RR_CLONES static void row_cap(u16 *restrict d, u16 C, i64 W)
 }
 
 /* bit w of b[k] = (row[64k + w] <= thr) (le=1) or (> thr) (le=0) */
-RR_CLONES static void row_thresh(u64 *restrict b, const u16 *restrict row, i64 nw, u16 thr,
-	int le)
+static void row_thresh_base(u64 *restrict b, const u16 *restrict row, i64 nw, u16 thr, int le)
 {
 #if defined(__AVX512BW__)
 	for (i64 w = 0; w < nw; w++)
@@ -3474,6 +3742,83 @@ RR_CLONES static void row_thresh(u64 *restrict b, const u16 *restrict row, i64 n
 		b[w] = m;
 	}
 #endif
+}
+
+static void row_add_base(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
+{
+	row_add_body(d, s, tt, W);
+}
+
+static void row_min_add_base(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
+{
+	row_min_add_body(d, s, tt, W);
+}
+
+static void row_min_const_base(u16 *restrict d, u16 tt, i64 W)
+{
+	row_min_const_body(d, tt, W);
+}
+
+static void row_cap_base(u16 *restrict d, u16 C, i64 W)
+{
+	row_cap_body(d, C, W);
+}
+
+#if RR_DISPATCH
+RR_AVX2_FN void row_add_avx2(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
+{
+	row_add_body(d, s, tt, W);
+}
+
+RR_AVX2_FN void row_min_add_avx2(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
+{
+	row_min_add_body(d, s, tt, W);
+}
+
+RR_AVX2_FN void row_min_const_avx2(u16 *restrict d, u16 tt, i64 W)
+{
+	row_min_const_body(d, tt, W);
+}
+
+RR_AVX2_FN void row_cap_avx2(u16 *restrict d, u16 C, i64 W)
+{
+	row_cap_body(d, C, W);
+}
+
+RR_AVX2_FN void row_thresh_avx2(u64 *restrict b, const u16 *restrict row, i64 nw, u16 thr,
+	int le)
+{
+	u64 flip = le ? 0 : ~(u64)0;
+	for (i64 w = 0; w < nw; w++)
+	{
+		b[w] = cmple64_avx2(row + 64 * w, thr) ^ flip;
+	}
+}
+#endif
+
+static void row_add(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
+{
+	RR_PICK(row_add)(d, s, tt, W);
+}
+
+static void row_min_add(u16 *restrict d, const u16 *restrict s, u16 tt, i64 W)
+{
+	RR_PICK(row_min_add)(d, s, tt, W);
+}
+
+static void row_min_const(u16 *restrict d, u16 tt, i64 W)
+{
+	RR_PICK(row_min_const)(d, tt, W);
+}
+
+static void row_cap(u16 *restrict d, u16 C, i64 W)
+{
+	RR_PICK(row_cap)(d, C, W);
+}
+
+static void row_thresh(u64 *restrict b, const u16 *restrict row, i64 nw, u16 thr, int le)
+{
+	RR_PICK(row_thresh)(b, row, nw, thr, le);
 }
 
 static void dist_lead(u16 *restrict out, const u16 *restrict in, const uint8_t *fin,
@@ -4064,26 +4409,7 @@ RR_API int rr_from_dense(const uint8_t *m, i64 rows, i64 W, i64 upp, rr_out_t *o
 #pragma omp parallel for schedule(static) num_threads(nt)
 	for (i64 r = 0; r < rows; r++)
 	{
-		const uint8_t *row = m + r * W;
-		u64 *b = bits + r * nw;
-		i64 full = W / 64;
-		for (i64 w = 0; w < full; w++)
-		{
-			b[w] = pack64(row + 64 * w);
-		}
-		if (W % 64)
-		{
-			u64 x = 0;
-			for (i64 i = full * 64; i < W; i++)
-			{
-				if (row[i])
-				{
-					x |= (u64)1 << (i - full * 64);
-				}
-			}
-			b[full] = x;
-		}
-		cnt[r] = row_count_runs(b, nw);
+		cnt[r] = RR_PICK(dense_row_bits)(m + r * W, bits + r * nw, W, nw);
 	}
 	emit_bitrows(out, bits, rows, nw, cnt, 0, upp, nt);
 	free(bits);
@@ -4125,7 +4451,6 @@ RR_API int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 
 		for (i64 r = 0; r < rows; r++)
 		{
 			uint8_t *row = m + r * W;
-			i64 full = W / 64;
 			if (rp[r] == rp[r + 1])
 			{
 				memset(row, 0, (size_t)W);
@@ -4155,30 +4480,7 @@ RR_API int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 
 				b[a >> 6] ^= (u64)1 << (a & 63);
 				b[c >> 6] ^= (u64)1 << (c & 63);
 			}
-			{
-				u64 carry = 0;
-				for (i64 w = 0; w < nw; w++)
-				{
-					u64 x = b[w];
-					x ^= x << 1;
-					x ^= x << 2;
-					x ^= x << 4;
-					x ^= x << 8;
-					x ^= x << 16;
-					x ^= x << 32;
-					x ^= carry;
-					carry = (u64)0 - (x >> 63);
-					b[w] = x;
-				}
-			}
-			for (i64 w = 0; w < full; w++)
-			{
-				unpack64(row + 64 * w, b[w]);
-			}
-			for (i64 i = full * 64; i < W; i++)
-			{
-				row[i] = (uint8_t)((b[full] >> (i - full * 64)) & 1);
-			}
+			RR_PICK(edges_to_dense_row)(row, b, W, nw);
 		}
 		free(b);
 	}

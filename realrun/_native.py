@@ -28,6 +28,10 @@ What the native layer covers:
 
 Threads: :func:`set_threads` (``0`` = the OpenMP default, normally every core).  Small jobs
 run on one thread whatever the setting.
+
+Instruction set: a portable x86 build made with gcc / clang carries baseline and AVX2 copies
+of its hot row kernels and picks one from the CPU; :func:`status` reports it (``simd``),
+:func:`set_simd` or ``$REALRUN_NATIVE_SIMD=baseline`` force the baseline copies (tests).
 """
 from __future__ import annotations
 
@@ -43,7 +47,7 @@ _REPO = os.path.dirname(_HERE)
 LIB_SUFFIX = ".dll" if os.name == "nt" else ".so"
 DEFAULT_LIB = os.path.join(_REPO, "build", "realrun_native", "librealrun_fast" + LIB_SUFFIX)
 SOURCE = os.path.join(_HERE, "csrc", "realrun_fast.c")
-EXPECTED_VERSION = 8
+EXPECTED_VERSION = 9
 
 ENGINE_RUNS, ENGINE_BITS, ENGINE_DIST = 0, 1, 2
 ENGINE_NAMES = {ENGINE_RUNS: "runs", ENGINE_BITS: "bits", ENGINE_DIST: "dist"}
@@ -86,13 +90,19 @@ _FAMILY_SYMBOLS = ("rr_atlas_build", "rr_atlas_clip", "rr_atlas_extract", "rr_fa
 _STATE = {"tried": False, "lib": None, "path": None, "ok": False, "reason": "not loaded"}
 
 
+SIMD_NAMES = {0: "baseline", 1: "avx2 (runtime dispatch)", 2: "avx2 (build)",
+              3: "avx512bw (build)"}
+
+
 def status() -> dict:
-    """``{'ok', 'path', 'reason', 'threads', 'openmp'}`` of the native layer."""
+    """``{'ok', 'path', 'reason', 'threads', 'openmp', 'simd'}`` of the native layer
+    (``simd``: instruction set of the row kernels, see :data:`SIMD_NAMES`)."""
     lib = _load()
     st = {k: _STATE[k] for k in ("ok", "path", "reason")}
     if lib is not None:
         st["threads"] = int(lib.rr_get_threads())
         st["openmp"] = bool(lib.rr_has_openmp())
+        st["simd"] = SIMD_NAMES.get(int(lib.rr_simd_level()), "?")
     return st
 
 
@@ -123,6 +133,17 @@ def set_threads(n: int):
         lib.rr_set_threads(int(n))
 
 
+def set_simd(level: int) -> int:
+    """Row kernels of a portable x86 build: ``-1`` by the CPU (default), ``0`` the baseline
+    copies, ``1`` the AVX2 copies (if the CPU has AVX2).  ``$REALRUN_NATIVE_SIMD``
+    (``auto`` / ``baseline`` / ``avx2``) sets it at load.  Returns the level in use (see
+    :data:`SIMD_NAMES`); no effect on builds without runtime dispatch."""
+    lib = _load()
+    if lib is None:
+        return 0
+    return int(lib.rr_set_simd(int(level)))
+
+
 def get_threads() -> int:
     lib = _load()
     if lib is None:
@@ -137,6 +158,9 @@ def _declare(lib):
     lib.rr_get_threads.restype = _INT
     lib.rr_has_openmp.restype = _INT
     lib.rr_free.argtypes = [P]
+    lib.rr_simd_level.restype = _INT
+    lib.rr_set_simd.argtypes = [_INT]
+    lib.rr_set_simd.restype = _INT
     lib.rr_morph.argtypes = [P, P, P, _INT, P, P, _INT, _I64, _I64, P, _I64, _INT, _INT,
                              _I64, _I64, _INT, P, P]
     lib.rr_morph.restype = _INT
@@ -234,6 +258,8 @@ def _load():
     if ver != EXPECTED_VERSION:
         _STATE["reason"] = "library version %d != %d (rebuild it)" % (ver, EXPECTED_VERSION)
         return None
+    simd = os.environ.get("REALRUN_NATIVE_SIMD", "auto").strip().lower()
+    lib.rr_set_simd({"baseline": 0, "avx2": 1}.get(simd, -1))
     _STATE["lib"] = lib
     _STATE["ok"] = True           # provisionally, so the self-check can call through
     try:

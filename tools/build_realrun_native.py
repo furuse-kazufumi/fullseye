@@ -24,10 +24,13 @@ MinGW-w64: the library links libgcc statically and the OpenMP runtime DLLs
 (``libgomp-1.dll``, ``libwinpthread-1.dll``) are copied next to it, so it loads without the
 MinGW ``bin`` directory on ``PATH``; ``--static-runtime`` links them into the DLL instead.
 
-Portable vs ``--native``: the portable build uses only baseline instructions (SSE2 on
-x86-64).  ``--native`` lets the compiler use the CPU's vector extensions (AVX2 /
-AVX-512BW), which the source uses explicitly for byte <-> bit packing and the 16-bit
-distance compare.  The library built with ``--native`` may not run on another CPU.
+Portable vs ``--native``: the portable build uses baseline instructions (SSE2 on x86-64),
+except that with gcc / clang on x86 the hot row kernels (distance passes, dense <-> runs,
+bit rows) also get an AVX2 + popcnt copy, picked at run time when the CPU has AVX2
+(``status()['simd']``; ``$REALRUN_NATIVE_SIMD=baseline`` forces the baseline copy).  MSVC
+builds use the baseline copy.  ``--native`` lets the compiler use the CPU's vector
+extensions everywhere (AVX2 / AVX-512BW).  The library built with ``--native`` may not run
+on another CPU.
 
 Test switches: ``-D RR_FORCE_PORTABLE_ALLOC -D RR_NO_BUILTINS`` build the allocation and
 bit-count code that Windows uses (testable on Linux); ``--cflags`` adds compiler flags

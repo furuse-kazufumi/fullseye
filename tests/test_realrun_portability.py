@@ -1,8 +1,11 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""Platform-independent parts of the native layer's tooling: library naming and the DLL
-search path of the loader (Windows), the build script's command lines and error
-classification, and the benchmark's adapter specs and machine description."""
+"""Portability of the native layer and its tools: library naming and the DLL search path
+of the loader (Windows), the build script's command lines and error classification, the
+benchmark's adapter specs and machine description, and the baseline / AVX2 copies of the
+row kernels (same results)."""
 import os
+
+import numpy as np
 
 from realrun import _native
 
@@ -200,3 +203,59 @@ def test_subprocess_adapter_command_split():
         ["C:\\Py\\python.exe", "C:\\My Dir\\x.py", "-v"]
     assert ex.split_command("python3 /a/b.py 'x y'", windows=False) == \
         ["python3", "/a/b.py", "x y"]
+
+
+# --------------------------------------------------- baseline vs AVX2 row kernels ---
+def _dispatching():
+    if not _native.available():
+        return False
+    return _native.status()["simd"].startswith("avx2 (runtime")
+
+
+@pytest.mark.skipif(not _dispatching(), reason="needs a portable x86 build on an AVX2 CPU")
+@pytest.mark.parametrize("W", [1, 63, 64, 65, 127, 200, 333])
+def test_baseline_and_avx2_copies_agree(W):
+    from realrun import morph as M, se as S
+    from realrun.runset import RunSet
+
+    rng = np.random.default_rng(W)
+    masks = [rng.random((37, W)) < p for p in (0.1, 0.5, 0.9)]
+    masks.append(np.zeros((5, W), bool))
+    masks.append(np.ones((5, W), bool))
+    alt = np.zeros((6, W), bool)        # > W / 3 runs per row: the boundary-bit painter
+    alt[:, ::2] = True
+    alt[1:3] ^= rng.random((2, W)) < 0.1
+    masks.append(alt)
+    v = rng.random((9, 11, W)) < 0.4
+    masks.append(v)
+    els = {2: [S.disc(3, exact=True), S.disc(7, exact=True), S.box((1, 2))],
+           3: [S.sphere(3, 2, exact=True), S.box((1, 1, 1))]}
+    results = {}
+    try:
+        for level in (0, 1):
+            assert _native.set_simd(level) == level
+            out = []
+            for m in masks:
+                mu8 = (m * rng.integers(1, 255, m.shape)).astype(np.uint8)  # any non-zero
+                A = RunSet.from_dense(m)
+                out.append((A.row_ptr.copy(), A.ustarts.copy(), A.uends.copy()))
+                B = RunSet.from_dense(mu8)
+                assert B.equals(A)
+                out.append(A.to_dense().copy())
+                for el in els[m.ndim]:
+                    for engine in ("native-dist", "native-bits"):
+                        if engine == "native-dist" and _native.sphere_r2(el) is None:
+                            continue
+                        for erode in (False, True):
+                            got, _ = M._apply(A, el, erode, engine, "auto")
+                            out.append(got.to_dense().copy())
+            results[level] = out
+    finally:
+        _native.set_simd(-1)
+    assert len(results[0]) == len(results[1])
+    for a, b in zip(results[0], results[1]):
+        if isinstance(a, tuple):
+            for x, y in zip(a, b):
+                np.testing.assert_array_equal(x, y)
+        else:
+            np.testing.assert_array_equal(a, b)
