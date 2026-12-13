@@ -16,10 +16,11 @@ def _contour(shape, arrays):
 
 
 def _closing_point_repeated(points):
-    """始点と終点が隣接辺の尺度に対して同じかを返す。
+    """始点と終点が輪郭の尺度に対して 1e-6 以内で同じかを返す。
 
-    Return whether the first/last points coincide relative to adjacent edge scale.
-    A relative-only tolerance keeps geometrically similar tiny open contours open.
+    Return whether the first/last points coincide within 1e-6 of the adjacent-edge
+    or contour-extent scale.  The relative-only tolerance accepts float32 closing
+    round-off while keeping geometrically similar tiny open contours open.
     """
     a = np.asarray(points, dtype=np.float64).reshape(-1, 2)
     if len(a) < 2:
@@ -32,7 +33,8 @@ def _closing_point_repeated(points):
                      abs(float(a[1, 1]) - float(a[0, 1])),
                      abs(float(a[-1, 0]) - float(a[-2, 0])),
                      abs(float(a[-1, 1]) - float(a[-2, 1])))
-    return gap <= 1e-9 * edge_scale
+    extent = max(float(np.ptp(a[:, 0])), float(np.ptp(a[:, 1])))
+    return gap <= 1e-6 * max(edge_scale, extent)
 
 
 # ── 生成 ─────────────────────────────────────────────────────────────────────── #
@@ -162,7 +164,8 @@ def _strip_closing_point(a):
 
 def moments_any_points_xld(contour):
     """輪郭点集合の重心・2 次中心モーメント(点あたり平均)(moments_any_points_xld)。
-    閉輪郭の重複終点は数えない。"""
+    閉輪郭の重複終点は数えない。閉点は輪郭の隣接辺または広がりの 1e-6 以内で判定し、
+    float32 の丸めを受ける。Closing points within 1e-6 of edge/extent scale are omitted."""
     cs = [_strip_closing_point(a) for a in contour["cs"]]
     cs = [a for a in cs if len(a)]
     if not cs:
@@ -196,7 +199,9 @@ def get_regress_params_xld(contour):
 def test_xld_point(contour, row, col):
     """点が閉輪郭の内部にあるか(交差数法)(test_xld_point)。
     **閉じていない輪郭(始点≠終点)は HALCON と同じく常に False**(以前は暗黙に
-    始点-終点を結んで判定していた: 半円の中心が True になっていた)。"""
+    始点-終点を結んで判定していた: 半円の中心が True になっていた)。閉点は輪郭の
+    隣接辺または広がりの 1e-6 以内で判定する。Closure uses a relative 1e-6
+    edge/extent tolerance so float32 round-off remains closed."""
     res = []
     for a in contour["cs"]:
         n = len(a)
@@ -419,6 +424,14 @@ def union2_closed_contours_xld(contour1, contour2):
     """2 閉輪郭の和。開輪郭は ``ValueError``。
 
     Union of two explicitly closed contours; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a | b,
                          "union2_closed_contours_xld")
@@ -428,6 +441,14 @@ def intersection_closed_contours_xld(contour1, contour2):
     """2 閉輪郭の積。開輪郭は ``ValueError``。
 
     Intersection of explicitly closed contours; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a & b,
                          "intersection_closed_contours_xld")
@@ -437,6 +458,14 @@ def difference_closed_contours_xld(contour1, contour2):
     """2 閉輪郭の差。開輪郭は ``ValueError``。
 
     Difference of explicitly closed contours; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a & ~b,
                          "difference_closed_contours_xld")
@@ -446,6 +475,14 @@ def symm_difference_closed_contours_xld(contour1, contour2):
     """2 閉輪郭の対称差。開輪郭は ``ValueError``。
 
     Symmetric difference of explicitly closed contours; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a ^ b,
                          "symm_difference_closed_contours_xld")

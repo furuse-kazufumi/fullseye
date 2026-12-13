@@ -5,6 +5,7 @@ contours_xld のヘルパ(_contour/_rasterize/get_polygon_xld/*_closed_contours_
 """
 from __future__ import annotations
 
+import math
 
 import numpy as np
 
@@ -12,8 +13,7 @@ from contours_xld import (_closed_contours_to_mask, _closing_point_repeated, _co
                           _require_closed_contours, get_polygon_xld,
                           union2_closed_contours_xld, intersection_closed_contours_xld,
                           difference_closed_contours_xld, symm_difference_closed_contours_xld)
-from tools_geom import (intersection_segments, intersection_segment_line,
-                        intersection_segment_circle)
+from tools_geom import intersection_line_circle, intersection_lines
 
 
 # ── 多角形ブール(closed polygons)= 閉輪郭ブールに委譲 ──────────────────────── #
@@ -21,6 +21,14 @@ def union2_closed_polygons_xld(c1, c2):
     """2 閉多角形の和。開いた fragment は ``ValueError``。
 
     Union of explicitly closed polygons; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
     """
     _require_closed_contours(c1, "union2_closed_polygons_xld")
     _require_closed_contours(c2, "union2_closed_polygons_xld")
@@ -31,6 +39,14 @@ def intersection_closed_polygons_xld(c1, c2):
     """2 閉多角形の積。開いた fragment は ``ValueError``。
 
     Intersection of explicitly closed polygons; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
     """
     _require_closed_contours(c1, "intersection_closed_polygons_xld")
     _require_closed_contours(c2, "intersection_closed_polygons_xld")
@@ -41,6 +57,14 @@ def difference_closed_polygons_xld(c1, c2):
     """2 閉多角形の差。開いた fragment は ``ValueError``。
 
     Difference of explicitly closed polygons; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
     """
     _require_closed_contours(c1, "difference_closed_polygons_xld")
     _require_closed_contours(c2, "difference_closed_polygons_xld")
@@ -51,6 +75,14 @@ def symm_difference_closed_polygons_xld(c1, c2):
     """2 閉多角形の対称差。開いた fragment は ``ValueError``。
 
     Symmetric difference of explicitly closed polygons; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
     """
     _require_closed_contours(c1, "symm_difference_closed_polygons_xld")
     _require_closed_contours(c2, "symm_difference_closed_polygons_xld")
@@ -61,6 +93,14 @@ def intersection_region_contour_xld(region, contour):
     """領域と明示的な閉輪郭の交差。開輪郭は ``ValueError``。
 
     Intersect a region with explicitly closed contours; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
     """
     shape = contour.get("shape", np.asarray(region).shape)
     m = _closed_contours_to_mask(contour, shape, "intersection_region_contour_xld")
@@ -68,80 +108,266 @@ def intersection_region_contour_xld(region, contour):
 
 
 # ── 輪郭交差(接触点)─────────────────────────────────────────────────────────── #
-def _same_point(a, b):
-    """座標尺度の丸め誤差内で 2 点が同じか。/ Same point at coordinate precision."""
-    scale = max(abs(float(a[0])), abs(float(a[1])), abs(float(b[0])), abs(float(b[1])))
-    tolerance = 64.0 * np.finfo(np.float64).eps * scale
-    return abs(float(a[0]) - float(b[0])) <= tolerance and \
-        abs(float(a[1]) - float(b[1])) <= tolerance
+_SEGMENT_PARAMETER_TOLERANCE = 1e-9   # tools_geom.intersection_segment_line と同じ / same as tools_geom
+_VERTEX_PARAMETER_TOLERANCE = 16.0 * _SEGMENT_PARAMETER_TOLERANCE
+_NEAR_END_WINDOW = 1e-3
+_COORDINATE_EPS_FACTOR = 64.0
+_FLOAT64_EPS = float(np.finfo(np.float64).eps)
 
 
-def _owned_by_segment(points, index, point, closed):
-    """共有頂点を次の辺だけに所有させる。/ Give a shared vertex to the next edge only."""
-    has_next = index + 1 < len(points) - 1 or closed
-    return not (has_next and _same_point(point, points[index + 1]))
+def _as_float64_points(a):
+    """fragment を float64 の (N, 2) にする(R15 の ``gen_parallels_xld`` と同じ形)。
+
+    Return a fragment as float64 ``(N, 2)`` points.  float32 fragments are widened
+    before the edge parameters are computed, so a hit through a vertex snaps to that
+    vertex exactly as it does for the same coordinates given in float64.
+    """
+    return np.asarray(a, dtype=np.float64).reshape(-1, 2)
+
+
+def _as_float64_values(values):
+    """直線・線分・中心の座標を float64 の tuple にする。/ Widen coordinates to float64."""
+    return tuple(np.asarray(values, dtype=np.float64).tolist())
+
+
+def _segment_parameter(segment, point):
+    """線分上の無次元位置。/ Return the dimensionless position along a segment."""
+    r0, c0, r1, c1 = segment
+    dr = r1 - r0
+    dc = c1 - c0
+    denominator = dr * dr + dc * dc
+    if denominator == 0.0:
+        return None
+    return float(((point[0] - r0) * dr + (point[1] - c0) * dc) / denominator)
+
+
+def _point_on_line(point, line):
+    """丸め誤差の範囲で点が直線上か調べる。/ Test line incidence at coordinate precision."""
+    row, col = point
+    r0, c0, r1, c1 = line
+    dr = r1 - r0
+    dc = c1 - c0
+    length = math.hypot(dr, dc)
+    if length == 0.0:
+        return False
+    distance = abs(dr * (col - c0) - dc * (row - r0)) / length
+    scale = max(1.0, abs(row), abs(col), abs(r0), abs(c0), abs(r1), abs(c1))
+    return distance <= _COORDINATE_EPS_FACTOR * _FLOAT64_EPS * scale
+
+
+def _hit_on_segment(segment, other, point):
+    """交点が線分内なら ``(point, t)`` を返す。/ Return ``(point, t)`` for a hit inside a segment.
+
+    端から十分離れた交点は従来の ``intersection_segment_line`` と同じ点を返す。端の近く
+    (``t`` が 0/1 から 1e-3 以内。浅い角度の短い辺では t の丸めが 1e-8 を超える)だけ、相手の直線上にある線分端点へ寄せ、頂点の判定を
+    隣の辺と一致させる(片方の辺が断り、もう片方が所有を譲って頂点が消える 1.2.11 途中版の誤りを防ぐ)。
+    Only hits within 1e-3 of an end are refined; interior hits keep the 1.2.10 point.
+    """
+    t = _segment_parameter(segment, point)
+    if t is None:
+        return None
+    if _NEAR_END_WINDOW < t < 1.0 - _NEAR_END_WINDOW:
+        return point, t
+    if t < -_NEAR_END_WINDOW or t > 1.0 + _NEAR_END_WINDOW:
+        return None
+    if _point_on_line(segment[:2], other):
+        point = np.array(segment[:2], dtype=np.float64)
+    elif _point_on_line(segment[2:], other):
+        point = np.array(segment[2:], dtype=np.float64)
+    t = _segment_parameter(segment, point)
+    if -_VERTEX_PARAMETER_TOLERANCE <= t <= 1.0 + _VERTEX_PARAMETER_TOLERANCE:
+        return point, t
+    return None
+
+
+def _vertex_index(points, index, t, closed):
+    """端点の交点なら輪郭の頂点番号、内部なら None。/ Vertex index for an end hit, else None."""
+    if t <= _VERTEX_PARAMETER_TOLERANCE:
+        vertex = index
+    elif t >= 1.0 - _VERTEX_PARAMETER_TOLERANCE:
+        vertex = index + 1
+    else:
+        return None
+    if closed and vertex == len(points) - 1:
+        vertex = 0   # 明示的な閉点は始点と同じ頂点 / the closing point is the first vertex
+    return vertex
+
+
+class _FragmentHits:
+    """1 つの輪郭 fragment の交点を集め、同じ頂点の交点を 1 点にまとめる。
+
+    Collect one fragment's hits; hits snapped to the same vertex are reported once, in
+    encounter order.  Hits away from vertices are kept exactly as in 1.2.10.
+    """
+
+    def __init__(self, out):
+        self.out = out
+        self.seen = set()
+
+    def add(self, point, vertex=None):
+        if vertex is None:
+            self.out.append(point)
+            return
+        # 両輪郭の頂点が重なる時も 1 点にするため、寄せた座標で数える。
+        # Key by the snapped coordinates so coincident vertices of both contours merge.
+        key = (float(point[0]), float(point[1]))
+        if key not in self.seen:
+            self.seen.add(key)
+            self.out.append(point)
+
+
+def _snap_to_vertex(points, index, hit, closed):
+    """``(point, t)`` を頂点へ寄せて ``(point, key)`` を返す。/ Snap an end hit to its vertex."""
+    point, t = hit
+    vertex = _vertex_index(points, index, t, closed)
+    if vertex is None:
+        return point, None
+    return np.array([points[vertex, 0], points[vertex, 1]], dtype=np.float64), vertex
 
 
 def _seg_intersections(a, b):
+    # 頂点を通る交点は隣り合う 2 辺から 2 度数えず、入力頂点の座標で 1 点だけ返す
+    # (開いた輪郭の内部頂点も同じ)。line・segment・circle の入口も同じ規約。
+    # A vertex hit is reported once, at the input vertex, for open and closed contours.
     out = []
+    hits = _FragmentHits(out)
     closed_a = _closing_point_repeated(a)
     closed_b = _closing_point_repeated(b)
     for i in range(len(a) - 1):
+        s1 = (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1])
         for j in range(len(b) - 1):
-            p = intersection_segments((a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1]),
-                                      (b[j, 0], b[j, 1], b[j + 1, 0], b[j + 1, 1]))
-            if (p is not None
-                    and (not closed_a or _owned_by_segment(a, i, p, True))
-                    and (not closed_b or _owned_by_segment(b, j, p, True))):
-                out.append(p)
+            s2 = (b[j, 0], b[j, 1], b[j + 1, 0], b[j + 1, 1])
+            p = intersection_lines(s1, s2)
+            if p is None:
+                continue
+            h1 = _hit_on_segment(s1, s2, p)
+            if h1 is None:
+                continue
+            h2 = _hit_on_segment(s2, s1, h1[0])
+            if h2 is None:
+                continue
+            va = _vertex_index(a, i, h1[1], closed_a)
+            if va is not None:
+                hits.add(np.array([a[va, 0], a[va, 1]], dtype=np.float64), ("a", va))
+                continue
+            point, key = _snap_to_vertex(b, j, h2, closed_b)
+            hits.add(point, None if key is None else ("b", key))
     return out
 
 
 def intersection_contours_xld(contour1, contour2):
-    """2 輪郭の交差点を返す(intersection_contours_xld)。"""
+    """2 輪郭の交差点(intersection_contours_xld)。
+
+    頂点を通る交点は隣り合う 2 辺から 2 度数えず、fragment ごとに入力頂点の座標で 1 回だけ
+    返す(開いた輪郭の内部頂点も同じ)。辺の端から辺の長さの 1.6e-8 以内の交点を頂点とみなす。
+    座標は float64 で計算する(float32 の輪郭も同じ座標の float64 と同じ結果)。
+    A hit through a vertex is returned once per fragment, at the input vertex's
+    coordinates (interior vertices of open contours included); a hit within 1.6e-8 of
+    the edge length from an edge end counts as a vertex hit.  Coordinates are computed
+    in float64, so float32 contours give the result of the same coordinates in float64.
+    """
     out = []
+    fragments2 = [_as_float64_points(b) for b in contour2["cs"]]
     for a in contour1["cs"]:
-        for b in contour2["cs"]:
+        a = _as_float64_points(a)
+        for b in fragments2:
             out.extend(_seg_intersections(a, b))
     return np.asarray(out) if out else np.zeros((0, 2))
 
 
 def intersection_line_contour_xld(line, contour):
-    """直線(2 端点)と輪郭の交差点(intersection_line_contour_xld)。"""
+    """直線(2 端点)と輪郭の交差点(intersection_line_contour_xld)。
+
+    頂点を通る交点は隣り合う 2 辺から 2 度数えず、fragment ごとに入力頂点の座標で 1 回だけ
+    返す(開いた輪郭の内部頂点も同じ)。辺の端から辺の長さの 1.6e-8 以内の交点を頂点とみなす。
+    座標は float64 で計算する(float32 の輪郭も同じ座標の float64 と同じ結果)。
+    A hit through a vertex is returned once per fragment, at the input vertex's
+    coordinates (interior vertices of open contours included); a hit within 1.6e-8 of
+    the edge length from an edge end counts as a vertex hit.  Coordinates are computed
+    in float64, so float32 contours give the result of the same coordinates in float64.
+    """
+    line = _as_float64_values(line)
     out = []
     for a in contour["cs"]:
+        a = _as_float64_points(a)
+        hits = _FragmentHits(out)
         closed = _closing_point_repeated(a)
         for i in range(len(a) - 1):
-            p = intersection_segment_line((a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1]), line)
-            if p is not None and (not closed or _owned_by_segment(a, i, p, True)):
-                out.append(p)
+            edge = (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1])
+            p = intersection_lines(edge, line)
+            if p is None:
+                continue
+            hit = _hit_on_segment(edge, line, p)
+            if hit is not None:
+                hits.add(*_snap_to_vertex(a, i, hit, closed))
     return np.asarray(out) if out else np.zeros((0, 2))
 
 
 def intersection_segment_contour_xld(seg, contour):
-    """線分と輪郭の交差点(intersection_segment_contour_xld)。"""
+    """線分と輪郭の交差点(intersection_segment_contour_xld)。
+
+    頂点を通る交点は隣り合う 2 辺から 2 度数えず、fragment ごとに入力頂点の座標で 1 回だけ
+    返す(開いた輪郭の内部頂点も同じ)。辺の端から辺の長さの 1.6e-8 以内の交点を頂点とみなす。
+    座標は float64 で計算する(float32 の輪郭も同じ座標の float64 と同じ結果)。
+    A hit through a vertex is returned once per fragment, at the input vertex's
+    coordinates (interior vertices of open contours included); a hit within 1.6e-8 of
+    the edge length from an edge end counts as a vertex hit.  Coordinates are computed
+    in float64, so float32 contours give the result of the same coordinates in float64.
+    """
+    seg = _as_float64_values(seg)
     out = []
     for a in contour["cs"]:
+        a = _as_float64_points(a)
+        hits = _FragmentHits(out)
         closed = _closing_point_repeated(a)
         for i in range(len(a) - 1):
-            p = intersection_segments(seg, (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1]))
-            if p is not None and (not closed or _owned_by_segment(a, i, p, True)):
-                out.append(p)
+            edge = (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1])
+            p = intersection_lines(seg, edge)
+            if p is None:
+                continue
+            h1 = _hit_on_segment(seg, edge, p)
+            if h1 is None:
+                continue
+            h2 = _hit_on_segment(edge, seg, h1[0])
+            if h2 is not None:
+                hits.add(*_snap_to_vertex(a, i, h2, closed))
     return np.asarray(out) if out else np.zeros((0, 2))
 
 
+def _segment_circle_hits(segment, center, radius):
+    """線分内の円との交点 ``(point, t)``。/ Circle hits inside a segment with their parameter."""
+    if _segment_parameter(segment, segment[:2]) is None:
+        return []
+    out = []
+    for point in intersection_line_circle(segment, center, radius):
+        t = _segment_parameter(segment, point)
+        if -_SEGMENT_PARAMETER_TOLERANCE <= t <= 1.0 + _SEGMENT_PARAMETER_TOLERANCE:
+            out.append((point, t))
+    return out
+
+
 def intersection_circle_contour_xld(center, radius, contour):
-    """円と輪郭の交差点(intersection_circle_contour_xld)。"""
+    """円と輪郭の交差点(intersection_circle_contour_xld)。
+
+    頂点を通る交点は隣り合う 2 辺から 2 度数えず、fragment ごとに入力頂点の座標で 1 回だけ
+    返す(開いた輪郭の内部頂点も同じ)。辺の端から辺の長さの 1.6e-8 以内の交点を頂点とみなす。
+    座標は float64 で計算する(float32 の輪郭も同じ座標の float64 と同じ結果)。
+    A hit through a vertex is returned once per fragment, at the input vertex's
+    coordinates (interior vertices of open contours included); a hit within 1.6e-8 of
+    the edge length from an edge end counts as a vertex hit.  Coordinates are computed
+    in float64, so float32 contours give the result of the same coordinates in float64.
+    """
+    center = _as_float64_values(center)
+    radius = float(radius)
     out = []
     for a in contour["cs"]:
+        a = _as_float64_points(a)
+        hits = _FragmentHits(out)
         closed = _closing_point_repeated(a)
         for i in range(len(a) - 1):
-            points = intersection_segment_circle(
-                (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1]), center, radius)
-            if closed:
-                points = [point for point in points
-                          if _owned_by_segment(a, i, point, True)]
-            out.extend(points)
+            edge = (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1])
+            for hit in _segment_circle_hits(edge, center, radius):
+                hits.add(*_snap_to_vertex(a, i, hit, closed))
     return np.asarray(out) if out else np.zeros((0, 2))
 
 
@@ -288,6 +514,7 @@ def gen_parallels_xld(contour, distance=5.0):
     """各輪郭に平行なオフセット輪郭を生成(gen_parallels_xld)。"""
     out = []
     for a in contour["cs"]:
+        a = np.asarray(a, dtype=np.float64).reshape(-1, 2)
         closed = _closing_point_repeated(a)
         points = a[:-1] if closed else a
         if closed and len(points) == 1:
