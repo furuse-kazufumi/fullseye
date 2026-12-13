@@ -8,6 +8,7 @@ the rejected allocation or work.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -20,7 +21,6 @@ import featmatch
 import fourierdesc
 import intensityreg
 import medial
-import tools_geom
 import volops
 
 
@@ -359,18 +359,26 @@ def test_r10_register_mi_accepts_more_bins_than_sqrt_pixels_on_a_48px_image():
     assert np.all(np.isfinite(result["warp"]))
 
 
-def _expected_129_hits(points, line):
-    """1.2.10 の辺ごとの交点(頂点を通らない時はこれと完全一致する)。"""
+def _expected_local_hits(points, line):
+    """入力 float64 値の厳密な辺交点。/ Exact edge hits for the input floats."""
+    exact_line = tuple(Fraction(float(value)) for value in line)
     hits = []
     for i in range(len(points) - 1):
-        edge = (points[i, 0], points[i, 1], points[i + 1, 0], points[i + 1, 1])
-        hit = tools_geom.intersection_segment_line(edge, line)
-        if hit is not None:
-            hits.append(hit)
+        r0, c0 = (Fraction(float(value)) for value in points[i])
+        r1, c1 = (Fraction(float(value)) for value in points[i + 1])
+        o0r, o0c, o1r, o1c = exact_line
+        er, ec = r1 - r0, c1 - c0
+        fr, fc = o1r - o0r, o1c - o0c
+        denominator = er * fc - ec * fr
+        if denominator == 0:
+            continue
+        t = ((o0r - r0) * fc - (o0c - c0) * fr) / denominator
+        if 0 < t < 1:
+            hits.append([float(r0 + t * er), float(c0 + t * ec)])
     return np.asarray(hits).reshape(-1, 2)
 
 
-def test_r11_hits_away_from_vertices_keep_the_1210_values_and_order():
+def test_r11_hits_away_from_vertices_use_exact_local_values_and_keep_order():
     rng = np.random.default_rng(11)
     checked = 0
     for _ in range(200):
@@ -381,7 +389,9 @@ def test_r11_hits_away_from_vertices_keep_the_1210_values_and_order():
         got = contours_xld2.intersection_line_contour_xld(
             line, {"shape": (256, 256), "cs": [points]}
         )
-        np.testing.assert_array_equal(got, _expected_129_hits(points, line))
+        expected = _expected_local_hits(points, line)
+        scale = max(np.linalg.norm(np.diff(points, axis=0), axis=1), default=1.0)
+        np.testing.assert_allclose(got, expected, rtol=0, atol=scale * 1e-12)
         checked += len(got)
     assert checked > 100
 

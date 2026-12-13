@@ -11,6 +11,9 @@ were 0 (lost) or 2 (duplicated) for the pinned chords below.
 
 from __future__ import annotations
 
+import math
+from fractions import Fraction
+
 import numpy as np
 import pytest
 
@@ -190,3 +193,92 @@ def test_rv01_seeded_short_edges_at_large_offsets_no_false_or_lost_vertex():
             bad_true += not (h.shape == (1, 2) and np.array_equal(h[0], b))
     assert false_hits == 0
     assert bad_true == 0
+
+
+# ── A2b C1: accepted hits must lie on the contour edge ──────────────────────── #
+def _exact_edge_hit(edge, line):
+    """Return the exact intersection parameter/point for the input float64 values."""
+    r0, c0, r1, c1 = map(lambda value: Fraction(float(value)), edge)
+    o0r, o0c, o1r, o1c = map(lambda value: Fraction(float(value)), line)
+    er, ec = r1 - r0, c1 - c0
+    fr, fc = o1r - o0r, o1c - o0c
+    denominator = er * fc - ec * fr
+    if denominator == 0:
+        return None
+    t = ((o0r - r0) * fc - (o0c - c0) * fr) / denominator
+    return t, np.array([float(r0 + t * er), float(c0 + t * ec)])
+
+
+@pytest.mark.parametrize("theta", [0.1, 1e-4])
+@pytest.mark.parametrize("entry", ["line", "segment", "contour"])
+def test_a2b_c1_interior_hit_uses_the_local_edge_parameter(theta, entry):
+    """D2: ``intersection_lines`` is off-edge by 2..2061 edge lengths here."""
+    a = np.array([40000.0, 60000.0])
+    b = a + [1e-3, 0.0]
+    midpoint = a + 0.5 * (b - a)
+    direction = np.array([math.cos(theta), math.sin(theta)])
+    line = (*np.subtract(midpoint, 5.0 * direction),
+            *np.add(midpoint, 5.0 * direction))
+    exact_t, expected = _exact_edge_hit((*a, *b), line)
+    assert abs(float(exact_t) - 0.5) < 1e-8
+
+    hits = _rv01_entries(line, [a, b])[entry]
+    assert hits.shape == (1, 2)
+    assert np.linalg.norm(hits[0] - expected) <= 1e-9
+
+
+CASE_5975_POINTS = np.array([
+    [40346.461493205374, 60075.433555136384],
+    [40346.46148210132, 60075.433717155574],
+    [40346.46133050617, 60075.433846328524],
+    [40346.46111822971, 60075.43343204899],
+    [40346.461493205374, 60075.433555136384],
+])
+CASE_5975_LINE = (
+    40347.5049904606, 60077.47065705332,
+    40344.90851175324, 60072.40335936174,
+)
+
+
+def _point_segment_distance(point, a, b):
+    direction = b - a
+    t = float(np.dot(point - a, direction) / np.dot(direction, direction))
+    nearest = a + np.clip(t, 0.0, 1.0) * direction
+    return float(np.linalg.norm(point - nearest))
+
+
+@pytest.mark.parametrize("entry", ["line", "segment", "contour"])
+def test_a2b_c1_review_case_5975_returns_only_points_on_its_edges(entry):
+    hits = _rv01_entries(CASE_5975_LINE, CASE_5975_POINTS)[entry]
+    assert hits.shape == (3, 2)
+    relative_distances = []
+    for point in hits:
+        relative_distances.append(min(
+            _point_segment_distance(point, a, b) / np.linalg.norm(b - a)
+            for a, b in zip(CASE_5975_POINTS[:-1], CASE_5975_POINTS[1:])
+        ))
+    assert max(relative_distances) <= 1e-6
+
+
+def test_a2b_c1_seeded_hits_stay_within_edge_scaled_position_tolerance():
+    """Count every returned hit; none may be farther than 1e-6 edge lengths."""
+    rng = np.random.default_rng(5975)
+    checked = violations = 0
+    for _ in range(400):
+        a = rng.uniform(-1e5, 1e5, 2)
+        length = 10 ** rng.uniform(-3.5, 1.0)
+        edge_angle = rng.uniform(-np.pi, np.pi)
+        b = a + length * np.array([math.cos(edge_angle), math.sin(edge_angle)])
+        t = rng.uniform(-1e-8, 1.0 + 1e-8)
+        target = a + t * (b - a)
+        crossing_angle = edge_angle + rng.choice([-1.0, 1.0]) * 10 ** rng.uniform(-4, -0.1)
+        direction = np.array([math.cos(crossing_angle), math.sin(crossing_angle)])
+        half_length = 10 ** rng.uniform(0.0, 2.0)
+        line = (*np.subtract(target, half_length * direction),
+                *np.add(target, half_length * direction))
+        for hits in _rv01_entries(line, [a, b]).values():
+            for point in hits:
+                checked += 1
+                violations += _point_segment_distance(point, a, b) > length * 1e-6
+    assert checked >= 1000
+    assert violations == 0

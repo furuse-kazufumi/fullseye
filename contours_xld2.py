@@ -191,25 +191,27 @@ def _local_segment_parameter(segment, other):
 def _hit_on_segment(segment, other, point):
     """交点が線分内なら ``(point, t)`` を返す。/ Return ``(point, t)`` for a hit inside a segment.
 
-    端から十分離れた交点は従来の ``intersection_segment_line`` と同じ点を返す。端の近く
-    (``t`` が 0/1 から 1e-3 以内)だけ、相手の直線上にある線分端点へ寄せ、頂点の判定を
+    返す点は局所パラメータから ``A + t * (B - A)`` で作る。端の近く
+    (``t`` が 0/1 から 1e-3 以内)では、相手の直線上にある線分端点へ寄せ、頂点の判定を
     隣の辺と一致させる(片方の辺が断り、もう片方が所有を譲って頂点が消える 1.2.11 途中版の誤りを防ぐ)。
     ``t`` は交点 ``point`` からでなく線分の始点からの差で求める(大きな座標の短い辺では
     ``point`` の桁落ちが頂点の許容 1.6e-8 を超え、外れた直線を頂点や内部の交点とした。RV-01)。
-    Only hits within 1e-3 of an end are refined; interior hits keep the 1.2.10 point.
+    Returned points are rebuilt as ``A + t * (B - A)`` from the local parameter.
+    Hits within 1e-3 of an end may additionally snap to an incident segment endpoint.
     ``t`` is computed relative to the segment start, not from ``point``: at a large
     coordinate offset the cancellation in ``point`` exceeds the vertex tolerance of a
     short edge and turned a missing line into a vertex or interior hit (RV-01).
     """
     t = _local_segment_parameter(segment, other)
     if t is None:
-        t = _segment_parameter(segment, point)
-        if t is None:
-            return None
-    if _NEAR_END_WINDOW < t < 1.0 - _NEAR_END_WINDOW:
-        return point, t
+        return None
     if t < -_NEAR_END_WINDOW or t > 1.0 + _NEAR_END_WINDOW:
         return None
+    start = np.array(segment[:2], dtype=np.float64)
+    direction = np.subtract(segment[2:], segment[:2], dtype=np.float64)
+    point = start + t * direction
+    if _NEAR_END_WINDOW < t < 1.0 - _NEAR_END_WINDOW:
+        return point, t
     if _point_on_line(segment[:2], other):
         point = np.array(segment[:2], dtype=np.float64)
         t = 0.0
@@ -238,7 +240,8 @@ class _FragmentHits:
     """1 つの輪郭 fragment の交点を集め、同じ頂点の交点を 1 点にまとめる。
 
     Collect one fragment's hits; hits snapped to the same vertex are reported once, in
-    encounter order.  Hits away from vertices are kept exactly as in 1.2.10.
+    encounter order.  Hits away from vertices use the local edge parameter so the
+    returned coordinates remain on the accepted edge.
     """
 
     def __init__(self, out):
