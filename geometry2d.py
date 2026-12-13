@@ -66,15 +66,12 @@ def distance_ps(row, col, r1, c1, r2, c2) -> float:
     return float(np.hypot(*(p - (A + t * ab))))
 
 
-def _line_side(point, coef_a, coef_b, coef_c, line_start, line_end) -> int:
-    """Return a stable sign for a point against a normalized line."""
-    value = coef_a * point[1] + coef_b * point[0] + coef_c
-    if value != 0.0:
-        return 1 if value > 0.0 else -1
-    # The normalized evaluation can underflow at subnormal scales; the exact
-    # dyadic predicate still distinguishes a point from the line there.
-    # 正規化した式が非正規化数で 0 になっても、二進有理の厳密符号を使う。
-    return predicates.orient2d_exact(line_start, line_end, point)
+def _line_side(point, line_start, line_end) -> int:
+    """Return the robust orientation sign of a point against a line."""
+    side = predicates.orient2d(line_start, line_end, point)
+    # The fast predicate can underflow both products to zero at subnormal scales.
+    # 高速判定の積がともに 0 へアンダーフローした場合だけ厳密符号で確定する。
+    return predicates.orient2d_exact(line_start, line_end, point) if side == 0 else side
 
 
 def _on_segment(a, b, p) -> bool:
@@ -127,17 +124,17 @@ def distance_sl(a1, b1, a2, b2, r1, c1, r2, c2) -> float:
     # 非有限値は直線の退化検査より先に扱い、有限の一致点だけを拒否する。
     if not np.isfinite(values).all():
         return float("nan")
-    coef_a, coef_b, coef_c = _line_ab(r1, c1, r2, c2)
+    _line_ab(r1, c1, r2, c2)  # validate the finite line before robust side tests
     line_a = np.array([r1, c1], dtype=float)
     line_b = np.array([r2, c2], dtype=float)
     seg_a = np.array([a1, b1], dtype=float)
     seg_b = np.array([a2, b2], dtype=float)
-    side_a = _line_side(seg_a, coef_a, coef_b, coef_c, line_a, line_b)
-    side_b = _line_side(seg_b, coef_a, coef_b, coef_c, line_a, line_b)
+    side_a = _line_side(seg_a, line_a, line_b)
+    side_b = _line_side(seg_b, line_a, line_b)
     if side_a == 0 or side_b == 0 or side_a != side_b:
         return 0.0
-    return float(min(abs(coef_c + coef_b * a1 + coef_a * b1),
-                     abs(coef_c + coef_b * a2 + coef_a * b2)))
+    return float(min(distance_pl(a1, b1, r1, c1, r2, c2),
+                     distance_pl(a2, b2, r1, c1, r2, c2)))
 
 
 def angle_lx(r1, c1, r2, c2) -> float:
