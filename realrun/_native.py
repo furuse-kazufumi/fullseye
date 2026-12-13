@@ -251,8 +251,11 @@ def _load():
     except (OSError, AttributeError) as exc:
         hint = ""
         if os.name == "nt" and isinstance(exc, OSError):
-            hint = (" (a MinGW build needs its runtime DLLs: rebuild with the default static "
-                    "runtime, or set REALRUN_DLL_PATH to the MinGW bin directory)")
+            hint = (" (a MinGW build needs the runtime DLLs it imports -- libgomp-1, "
+                    "libwinpthread-1, libgcc_s_seh-1, libdl, ...: tools/build_realrun_native.py "
+                    "copies them next to the library and warns about any it cannot find; "
+                    "or rebuild with --static-runtime, or set REALRUN_DLL_PATH to the "
+                    "directory that holds them)")
         _STATE["reason"] = "load failed: %s%s" % (exc, hint)
         return None
     if ver != EXPECTED_VERSION:

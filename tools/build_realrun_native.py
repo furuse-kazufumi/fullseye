@@ -20,9 +20,14 @@ fails, the compiler has no usable OpenMP and the library is built single-threade
 probe's error is shown).  If the probe works, a failure of the real build is a real compile
 error: it is reported as such, with the compiler output, and nothing is retried.
 
-MinGW-w64: the library links libgcc statically and the OpenMP runtime DLLs
-(``libgomp-1.dll``, ``libwinpthread-1.dll``) are copied next to it, so it loads without the
-MinGW ``bin`` directory on ``PATH``; ``--static-runtime`` links them into the DLL instead.
+MinGW-w64: the library links libgcc statically.  The script then reads the DLL names the
+built library imports (its PE import table), and those of each DLL it finds, and copies every
+one found in the compiler's runtime directories (its ``bin`` directory and the directories
+``gcc -print-file-name`` gives, e.g. ``libgomp-1.dll``, ``libwinpthread-1.dll``,
+``libgcc_s_seh-1.dll``, ``libdl.dll``) next to the library, so it loads without the MinGW
+``bin`` directory on ``PATH``.  An imported ``lib*.dll`` found nowhere is reported on stderr;
+other names are taken to be Windows system DLLs.  ``--static-runtime`` links the runtime into
+the DLL instead.
 
 Portable vs ``--native``: the portable build uses baseline instructions (SSE2 on x86-64),
 except that with gcc / clang on x86 the hot row kernels (distance passes, dense <-> runs,
@@ -42,6 +47,7 @@ import argparse
 import os
 import shlex
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -54,8 +60,8 @@ OUT = os.path.join(ROOT, "build", "realrun_native", "librealrun_fast" + LIB_SUFF
 LAYOUT_SRC = os.path.join(ROOT, "realrun", "csrc", "rr_layouts.c")
 LAYOUT_LIB = "librr_layouts" + LIB_SUFFIX
 
-#: MinGW OpenMP runtime DLLs copied next to the library (when not linked statically)
-MINGW_RUNTIME_DLLS = ("libgomp-1.dll", "libwinpthread-1.dll")
+#: MinGW runtime DLLs whose directories are searched besides the compiler's own ``bin``
+MINGW_RUNTIME_DLLS = ("libgomp-1.dll", "libwinpthread-1.dll", "libgcc_s_seh-1.dll")
 
 # The second function has the loop shape of the library: a 64-bit loop variable declared
 # before ``#pragma omp ... for`` (MSVC's OpenMP 2.0 rejects a declaration in the for-init,
@@ -166,18 +172,130 @@ def probe_openmp(cc, cflags=(), windows=WINDOWS):
         return False, _output(r) or "exit status %d" % r.returncode
 
 
-def copy_mingw_runtime(cc, out_dir, verbose=True):
-    """Copy the MinGW OpenMP runtime DLLs next to the library (names the compiler knows)."""
-    copied = []
+def pe_imports(path):
+    """Names of the DLLs a PE file (``.dll`` / ``.exe``) imports, in table order; ``[]`` when
+    the file is not a PE image.  Reads the import directory only (no delay-load table)."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    if len(data) < 0x40 or data[:2] != b"MZ":
+        return []
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    if pe + 24 > len(data) or data[pe:pe + 4] != b"PE\0\0":
+        return []
+    nsec, = struct.unpack_from("<H", data, pe + 6)
+    opt_size, = struct.unpack_from("<H", data, pe + 20)
+    opt = pe + 24
+    magic, = struct.unpack_from("<H", data, opt)
+    if magic == 0x10B:             # PE32
+        ndir_off, dir_off = opt + 92, opt + 96
+    elif magic == 0x20B:           # PE32+
+        ndir_off, dir_off = opt + 108, opt + 112
+    else:
+        return []
+    ndir, = struct.unpack_from("<I", data, ndir_off)
+    if ndir < 2:
+        return []
+    imp_rva, imp_size = struct.unpack_from("<II", data, dir_off + 8)
+    if not imp_rva:
+        return []
+    sections = []
+    sec = opt + opt_size
+    for k in range(nsec):
+        vsize, vaddr, rsize, raddr = struct.unpack_from("<IIII", data, sec + 40 * k + 8)
+        sections.append((vaddr, max(vsize, rsize), raddr))
+
+    def off(rva):
+        for vaddr, size, raddr in sections:
+            if vaddr <= rva < vaddr + size:
+                return rva - vaddr + raddr
+        raise ValueError("rva %#x outside every section" % rva)
+
+    names = []
+    try:
+        d = off(imp_rva)
+        while d + 20 <= len(data):
+            name_rva = struct.unpack_from("<5I", data, d)[3]
+            if not name_rva:
+                break
+            o = off(name_rva)
+            end = data.index(b"\0", o)
+            names.append(data[o:end].decode("ascii", "replace"))
+            d += 20
+    except (ValueError, struct.error):
+        pass
+    return names
+
+
+def mingw_runtime_dirs(cc, which=shutil.which):
+    """Directories that hold the MinGW runtime DLLs: the compiler's own directory, then those
+    of the absolute paths ``cc -print-file-name=<dll>`` gives."""
+    dirs = []
+    path = cc if os.path.isabs(cc) else which(cc)
+    if path:
+        dirs.append(os.path.dirname(os.path.abspath(path)))
     for name in MINGW_RUNTIME_DLLS:
-        r = _run([cc, "-print-file-name=" + name])
-        path = r.stdout.strip()
-        if r.returncode != 0 or not path or not os.path.isabs(path) or not os.path.isfile(path):
+        try:
+            r = _run([cc, "-print-file-name=" + name])
+        except BuildError:
+            break
+        p = r.stdout.strip()
+        if r.returncode == 0 and p and os.path.isabs(p) and os.path.isfile(p):
+            dirs.append(os.path.dirname(p))
+    out = []
+    for d in dirs:
+        if d not in out:
+            out.append(d)
+    return out
+
+
+def _find_in(dirs, name):
+    low = name.lower()
+    for d in dirs:
+        try:
+            for f in os.listdir(d):
+                if f.lower() == low:
+                    return os.path.join(d, f)
+        except OSError:
             continue
-        shutil.copy2(path, os.path.join(out_dir, name))
-        copied.append(name)
+    return None
+
+
+def copy_runtime_dlls(lib, dirs):
+    """Copy the DLLs ``lib`` needs from ``dirs`` next to it, following the imports of every
+    DLL copied.  Returns ``(copied, missing)``: the names copied, and the imported
+    ``lib*.dll`` names found in none of ``dirs`` (other names are Windows system DLLs)."""
+    out_dir = os.path.dirname(os.path.abspath(lib))
+    copied, missing, seen = [], [], set()
+    todo = [os.path.abspath(lib)]
+    while todo:
+        for name in pe_imports(todo.pop()):
+            key = name.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            src = _find_in(dirs, name)
+            if src is None:
+                if key.startswith("lib"):
+                    missing.append(name)
+                continue
+            dst = os.path.join(out_dir, os.path.basename(src))
+            if os.path.abspath(src) != os.path.abspath(dst):
+                shutil.copy2(src, dst)
+            copied.append(os.path.basename(src))
+            todo.append(dst)
+    return copied, missing
+
+
+def copy_mingw_runtime(cc, lib, verbose=True):
+    """Copy the MinGW runtime DLLs the built library ``lib`` imports next to it."""
+    copied, missing = copy_runtime_dlls(lib, mingw_runtime_dirs(cc))
     if verbose and copied:
-        print("copied", ", ".join(copied), "to", out_dir)
+        print("copied", ", ".join(copied), "to", os.path.dirname(os.path.abspath(lib)))
+    if missing:
+        print("warning: %s imports %s, not found next to %s; the library may not load "
+              "(rebuild with --static-runtime, or set REALRUN_DLL_PATH to the directory that "
+              "holds them)" % (os.path.basename(lib), ", ".join(missing), cc),
+              file=sys.stderr)
     return copied
 
 
@@ -208,7 +326,7 @@ def build(out=OUT, native=False, openmp=True, cc=None, verbose=True, src=SRC, de
     if verbose and r.stderr.strip():
         print(r.stderr.strip())
     if windows and kind == "gnu" and openmp and not static_runtime:
-        copy_mingw_runtime(cc, os.path.dirname(out), verbose)
+        copy_mingw_runtime(cc, out, verbose)
     return out
 
 
@@ -226,8 +344,8 @@ def main(argv=None):
     ap.add_argument("--cflags", default="",
                     help="extra compiler flags, one string (e.g. '-fsanitize=address')")
     ap.add_argument("--static-runtime", action="store_true",
-                    help="MinGW: link libgomp / winpthread into the DLL (default: copy their "
-                         "DLLs next to it)")
+                    help="MinGW: link the runtime (libgomp, winpthread, libgcc) into the DLL "
+                         "(default: copy the runtime DLLs it imports next to it)")
     ap.add_argument("--layouts", action="store_true",
                     help="also build the layout comparison library (%s, next to the main "
                          "one; used by the benchmark's layout_lab adapter)" % LAYOUT_LIB)

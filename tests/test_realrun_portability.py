@@ -132,6 +132,66 @@ def test_main_exit_status_on_compile_error(tmp_path, monkeypatch, capsys):
     assert "compile failed" in capsys.readouterr().err
 
 
+def _make_pe(path, imports, pe32=False):
+    """A minimal PE image whose import directory names ``imports`` (enough for
+    :func:`pe_imports`; it does not run)."""
+    import struct
+    sec_rva, sec_raw = 0x1000, 0x200
+    desc = b""
+    names = b""
+    base = 20 * (len(imports) + 1)
+    for n in imports:
+        desc += struct.pack("<5I", 0, 0, 0, sec_rva + base + len(names), 0)
+        names += n.encode("ascii") + b"\0"
+    body = desc + b"\0" * 20 + names
+    opt_size = (96 if pe32 else 112) + 16 * 8
+    hdr = bytearray(sec_raw)
+    hdr[0:2] = b"MZ"
+    struct.pack_into("<I", hdr, 0x3C, 0x40)
+    hdr[0x40:0x44] = b"PE\0\0"
+    struct.pack_into("<HHIIIHH", hdr, 0x44, 0x8664, 1, 0, 0, 0, opt_size, 0x2022)
+    opt = 0x58
+    struct.pack_into("<H", hdr, opt, 0x10B if pe32 else 0x20B)
+    ndir_off = opt + (92 if pe32 else 108)
+    struct.pack_into("<I", hdr, ndir_off, 16)
+    struct.pack_into("<II", hdr, ndir_off + 4 + 8, sec_rva, len(body))
+    sec = opt + opt_size
+    hdr[sec:sec + 8] = b".idata\0\0"
+    struct.pack_into("<IIII", hdr, sec + 8, len(body), sec_rva, len(body), sec_raw)
+    with open(path, "wb") as fh:
+        fh.write(bytes(hdr) + body)
+
+
+def test_pe_imports_reads_the_import_table(tmp_path):
+    for pe32 in (False, True):
+        f = tmp_path / ("a32.dll" if pe32 else "a64.dll")
+        _make_pe(str(f), ["libgomp-1.dll", "KERNEL32.dll", "msvcrt.dll"], pe32=pe32)
+        assert B.pe_imports(str(f)) == ["libgomp-1.dll", "KERNEL32.dll", "msvcrt.dll"]
+    junk = tmp_path / "junk.so"
+    junk.write_bytes(b"\x7fELF" + b"\0" * 100)
+    assert B.pe_imports(str(junk)) == []
+
+
+def test_copy_runtime_dlls_follows_dependencies(tmp_path):
+    rt = tmp_path / "mingw" / "bin"
+    rt.mkdir(parents=True)
+    _make_pe(str(rt / "libgomp-1.dll"), ["libwinpthread-1.dll", "libgcc_s_seh-1.dll",
+                                         "KERNEL32.dll"])
+    _make_pe(str(rt / "libwinpthread-1.dll"), ["KERNEL32.dll"])
+    _make_pe(str(rt / "libgcc_s_seh-1.dll"), ["libwinpthread-1.dll"])
+    _make_pe(str(rt / "LIBDL.DLL"), ["KERNEL32.dll"])
+    out = tmp_path / "out"
+    out.mkdir()
+    lib = out / "librealrun_fast.dll"
+    _make_pe(str(lib), ["libgomp-1.dll", "libdl.dll", "libmissing-9.dll", "USER32.dll"])
+    copied, missing = B.copy_runtime_dlls(str(lib), [str(tmp_path / "nowhere"), str(rt)])
+    assert sorted(c.lower() for c in copied) == ["libdl.dll", "libgcc_s_seh-1.dll",
+                                                 "libgomp-1.dll", "libwinpthread-1.dll"]
+    assert missing == ["libmissing-9.dll"]          # system DLLs are not reported
+    for c in copied:
+        assert (out / c).is_file()
+
+
 def test_openmp_probe_has_the_library_loop_shape():
     assert "int64_t i, n = 0;" in B.OPENMP_PROBE
     assert "schedule(dynamic, 1) num_threads(nt) reduction(+:n)" in B.OPENMP_PROBE
