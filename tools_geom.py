@@ -123,17 +123,14 @@ def intersection_line_circle(line, center, radius):
 
 def intersection_segment_line(seg, line):
     """線分と直線の交点(線分内のみ)(intersection_segment_line)。"""
-    pt = intersection_lines(seg, line)
-    if pt is None:
+    parameters = _segment_parameters(seg, line)
+    if parameters is None:
         return None
     # ★2026-11-05 敵対的検証 N1: 長さ・長さ² に固定の 1e-12 を足していた。座標 1e-6 の図形では
     # 床が本体と同じ桁になり、線分外の交点を返す・2 円の交点が 1 個・Plücker 距離が半分になった。
     # 床は外し、退化(長さ 0)は明示的に扱う。
-    r1, c1, r2, c2 = seg
-    t_num = (pt[0] - r1) * (r2 - r1) + (pt[1] - c1) * (c2 - c1)
-    t_den = (r2 - r1) ** 2 + (c2 - c1) ** 2          # > 0(長さ 0 なら intersection_lines が None)
-    t = t_num / t_den
-    return pt if -1e-9 <= t <= 1 + 1e-9 else None
+    t = parameters[0]
+    return _point_at_parameter(seg, t) if -1e-9 <= t <= 1 + 1e-9 else None
 
 
 def intersection_segments(s1, s2):
