@@ -2465,6 +2465,9 @@ static void run_term(rs_t *o, const grid_t *g, const rs_t *A, const term_t *tm, 
 	int have = 0;
 	i64 xlo = 0, xhi = 0;
 	int anyx = 0;
+	/* cur is set before every read (tracked by have); cleared so that compilers that cannot
+	 * follow `have` (clang -Wconditional-uninitialized) see no uninitialised use */
+	memset(&cur, 0, sizeof(cur));
 	int nl = g->nlead;
 	i64 sg = 1;
 	if (erode)
