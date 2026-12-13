@@ -31,8 +31,16 @@ def _line_ab(r1, c1, r2, c2):
 
 def distance_pl(row, col, r1, c1, r2, c2) -> float:
     """点から(無限)直線までの垂直距離(distance_pl)。"""
-    a, b, c = _line_ab(r1, c1, r2, c2)
-    return float(abs(a * col + b * row + c))
+    dr, dc = r2 - r1, c2 - c1
+    length = float(np.hypot(dr, dc))
+    if not length > 0.0:
+        raise ValueError("the line's two points coincide; no line is defined")
+    if (row == r1 and col == c1) or (row == r2 and col == c2):
+        return 0.0
+    # 始点からの差で残差を測り、絶対座標の項どうしを相殺させない。
+    # Measure the residual from the start point; do not cancel absolute terms.
+    unit_dr, unit_dc = dr / length, dc / length
+    return float(abs(unit_dr * (col - c1) - unit_dc * (row - r1)))
 
 
 def projection_pl(row, col, r1, c1, r2, c2):
