@@ -23,14 +23,26 @@ def _p(x):
 # ── 交点 ─────────────────────────────────────────────────────────────────────── #
 def _intersection_parameters(l1, l2):
     """局所パラメータと誤差上限を返す。/ Return local parameters and error bounds."""
-    if any(isinstance(value, (int, np.integer)) for value in (*l1, *l2)):
+    first_type, second_type = type(l1[0]), type(l2[0])
+    if first_type is int or second_type is int:
+        integer_input = True
+    elif first_type in (float, np.float64) and second_type in (float, np.float64):
+        integer_input = False
+    else:
+        integer_input = ((isinstance(l1, np.ndarray)
+                          and np.issubdtype(l1.dtype, np.integer))
+                         or (isinstance(l2, np.ndarray)
+                             and np.issubdtype(l2.dtype, np.integer))
+                         or isinstance(l1[0], np.integer)
+                         or isinstance(l2[0], np.integer))
+    if integer_input:
         exact = _exact_intersection_data(l1, l2)
         if exact is None:
             return None
         t, u, exact_denominator, exact_n1, exact_n2 = exact
         if exact_denominator <= 1e-12 * exact_n1 * exact_n2:
             return None
-        return t, u, (0.0, 0.0)
+        return t, u, (0.0, 0.0, exact_n1, exact_n2)
     r1, c1, r2, c2 = map(float, l1)
     r3, c3, r4, c4 = map(float, l2)
     if not all(map(math.isfinite, (r1, c1, r2, c2, r3, c3, r4, c4))):
@@ -56,7 +68,7 @@ def _intersection_parameters(l1, l2):
         t, u, exact_denominator, exact_n1, exact_n2 = exact
         if exact_denominator <= 1e-12 * exact_n1 * exact_n2:
             return None
-        return t, u, (0.0, 0.0)
+        return t, u, (0.0, 0.0, exact_n1, exact_n2)
     if abs(denominator) <= parallel_limit:
         return None
     # 始点どうしの差だけで解き、絶対座標の積の差による桁落ちを避ける。
@@ -73,7 +85,7 @@ def _intersection_parameters(l1, l2):
                * (abs(t_left) + abs(t_right)) / abs(denominator))
     u_error = (_ERROR_BOUND_FACTOR * _FLOAT64_EPS
                * (abs(u_left) + abs(u_right)) / abs(denominator))
-    return t, u, (t_error, u_error)
+    return t, u, (t_error, u_error, n1, n2)
 
 
 def _exact_intersection_data(l1, l2):
@@ -133,7 +145,8 @@ def _segment_parameters(l1, l2, check_second=False):
     parameters = _intersection_parameters(l1, l2)
     if parameters is None:
         return None
-    t, u, (t_error, u_error) = parameters
+    t, u, error_data = parameters
+    t_error, u_error = error_data[:2]
     uncertain_t = _parameter_bound_is_uncertain(t, t_error)
     uncertain_u = check_second and _parameter_bound_is_uncertain(u, u_error)
     if uncertain_t:
@@ -175,7 +188,20 @@ def intersection_lines(l1, l2):
     parameters = _intersection_parameters(l1, l2)
     if parameters is None:
         return None
-    return _point_at_parameter(l1, parameters[0])
+    t, u, error_data = parameters
+    n1, n2 = error_data[2], error_data[3]
+    first_distance = abs(t) * n1
+    second_distance = abs(u) * n2
+    # 交点に近い始点から作り、同距離なら座標順で引数交換にも同じ側を選ぶ。
+    # Build from the nearer start; break equal-distance ties independently of argument order.
+    if second_distance < first_distance:
+        return _point_at_parameter(l2, u)
+    if second_distance == first_distance:
+        first = tuple(map(float, l1))
+        second = tuple(map(float, l2))
+        if second < first:
+            return _point_at_parameter(l2, u)
+    return _point_at_parameter(l1, t)
 
 
 def intersection_line_circle(line, center, radius):

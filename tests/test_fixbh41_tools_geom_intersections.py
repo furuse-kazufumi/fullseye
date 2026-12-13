@@ -65,6 +65,24 @@ def test_intersection_lines_builds_the_point_from_local_coordinates():
                                rtol=0.0, atol=1e-10)
 
 
+@pytest.mark.parametrize("theta", [1e-2, 1e-3, 1e-4, 1e-5])
+def test_intersection_lines_builds_from_the_nearer_start_in_either_order(theta):
+    """遠い第1始点を避ける。/ Build from the nearer start in either argument order."""
+    short = (0.0, 0.0, 1e-3, 0.0)
+    far = 1e6
+    direction = np.array([math.cos(theta), math.sin(theta)])
+    long_line = (0.5e-3 - far * direction[0], -far * direction[1],
+                 0.5e-3 + 1e-3 * direction[0], 1e-3 * direction[1])
+    exact = _exact_parameters(short, long_line)
+    assert exact is not None
+    expected = np.array([float(value) for value in exact[2]])
+
+    first = tools_geom.intersection_lines(long_line, short)
+    second = tools_geom.intersection_lines(short, long_line)
+    np.testing.assert_array_equal(first, second)
+    assert np.linalg.norm(first - expected) / 1e-3 < 1e-6
+
+
 @pytest.mark.parametrize("operator", [
     tools_geom.intersection_segment_line,
     tools_geom.intersection_segments,
