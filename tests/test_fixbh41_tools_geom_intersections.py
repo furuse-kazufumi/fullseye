@@ -139,6 +139,31 @@ def test_v122_supported_ordinary_intersection_uses_still_work():
                                   [2.0, 3.0])
 
 
+@pytest.mark.parametrize("bad", [float("inf"), float("-inf"), float("nan")])
+@pytest.mark.parametrize("operator", [
+    tools_geom.intersection_lines,
+    tools_geom.intersection_segment_line,
+    tools_geom.intersection_segments,
+])
+def test_intersection_operators_fail_soft_for_nonfinite_coordinates(operator, bad):
+    """非有限座標は例外でなく None。/ Non-finite coordinates fail soft to ``None``."""
+    first = (0.0, 0.0, bad, 0.0)
+    second = (0.0, 1.0, 1.0, 0.0)
+    assert operator(first, second) is None
+
+
+@pytest.mark.parametrize("operator", [
+    tools_geom.intersection_lines,
+    tools_geom.intersection_segment_line,
+    tools_geom.intersection_segments,
+])
+def test_intersection_operators_fail_soft_when_finite_products_overflow(operator):
+    """有限な巨大座標も例外でなく None。/ Huge finite coordinates fail soft to ``None``."""
+    first = (0.0, 0.0, 1e300, 1e300)
+    second = (0.0, 1e300, 1e300, 0.0)
+    assert operator(first, second) is None
+
+
 def test_geometry2d_distance_pl_uses_a_local_residual():
     """大きな座標でも端点距離は 0。/ An endpoint stays on-line at a large offset."""
     start = (47251.785744923516, 94491.46951508994)

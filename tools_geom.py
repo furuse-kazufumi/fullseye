@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 
@@ -17,12 +19,17 @@ def _intersection_parameters(l1, l2):
     """局所の交点パラメータを返す。/ Return local ``t, u`` intersection parameters."""
     r1, c1, r2, c2 = map(float, l1)
     r3, c3, r4, c4 = map(float, l2)
+    if not all(map(math.isfinite, (r1, c1, r2, c2, r3, c3, r4, c4))):
+        return None
     dr1, dc1 = r2 - r1, c2 - c1
     dr2, dc2 = r4 - r3, c4 - c3
     first_product = dr1 * dc2
     second_product = dc1 * dr2
     denominator = first_product - second_product
-    n1 = float(np.hypot(dr1, dc1)); n2 = float(np.hypot(dr2, dc2))
+    n1 = math.hypot(dr1, dc1); n2 = math.hypot(dr2, dc2)
+    if not all(map(math.isfinite, (dr1, dc1, dr2, dc2, first_product,
+                                   second_product, denominator, n1, n2))):
+        return None
     if n1 == 0.0 or n2 == 0.0:
         return None
     product_scale = abs(first_product) + abs(second_product)
@@ -56,11 +63,17 @@ def _exact_intersection_data(l1, l2):
     if denominator == 0:
         return None
     delta_r, delta_c = r3 - r1, c3 - c1
+    try:
+        denominator_scale = abs(float(denominator))
+        n1 = math.hypot(float(dr1), float(dc1))
+        n2 = math.hypot(float(dr2), float(dc2))
+    except OverflowError:
+        return None
+    if not all(map(math.isfinite, (denominator_scale, n1, n2))):
+        return None
     return ((delta_r * dc2 - delta_c * dr2) / denominator,
             (delta_r * dc1 - delta_c * dr1) / denominator,
-            abs(float(denominator)),
-            float(np.hypot(float(dr1), float(dc1))),
-            float(np.hypot(float(dr2), float(dc2))))
+            denominator_scale, n1, n2)
 
 
 def _exact_intersection_parameters(l1, l2):
