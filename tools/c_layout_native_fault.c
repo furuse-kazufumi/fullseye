@@ -1,9 +1,13 @@
 /* Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
  *
- * Native layout fault reproducer.  Compile this translation unit with rr_layouts.c's normal
- * optimisation flags; it includes the implementation so AddressSanitizer can diagnose the
- * same allocation and row-assembly paths used by the layout comparison DLL.
- * native layout fault の再現器。rr_layouts.c と同じ最適化でこの翻訳単位をコンパイルし、
+ * Native layout fault reproducer.  This is a manual diagnostic tool, not a pytest input:
+ * compile it with rr_layouts.c's normal optimisation flags (for example,
+ * `x86_64-w64-mingw32-gcc -O3 -march=x86-64-v3 -fopenmp tools/c_layout_native_fault.c`)
+ * when investigating a compiler/runtime failure.  It includes the implementation so
+ * AddressSanitizer can diagnose the same allocation and row-assembly paths used by the
+ * layout comparison DLL.
+ * native layout fault の再現器。pytest の入力ではなく、compiler/runtime failure を調べる
+ * 手動診断用である。rr_layouts.c と同じ最適化 flag で compile し、実装を include して
  * AddressSanitizer が layout comparison DLL と同じ確保・行結合経路を診断できるようにする。
  */
 #include <stdio.h>
