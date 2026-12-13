@@ -67,7 +67,7 @@ def distance_ps(row, col, r1, c1, r2, c2) -> float:
 
 
 def _line_side(point, line_start, line_end) -> int:
-    """Return the robust orientation sign of a point against a line."""
+    """直線に対する点の向きを安定に返す。/ Return a robust point-versus-line sign."""
     side = predicates.orient2d(line_start, line_end, point)
     # The fast predicate can underflow both products to zero at subnormal scales.
     # 高速判定の積がともに 0 へアンダーフローした場合だけ厳密符号で確定する。

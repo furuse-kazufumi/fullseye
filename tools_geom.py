@@ -14,7 +14,7 @@ def _p(x):
 
 # ── 交点 ─────────────────────────────────────────────────────────────────────── #
 def _intersection_parameters(l1, l2):
-    """Return local parameters ``t, u`` for ``A + t*(B-A) == C + u*(D-C)``."""
+    """局所の交点パラメータを返す。/ Return local ``t, u`` intersection parameters."""
     r1, c1, r2, c2 = map(float, l1)
     r3, c3, r4, c4 = map(float, l2)
     dr1, dc1 = r2 - r1, c2 - c1
@@ -45,7 +45,7 @@ def _intersection_parameters(l1, l2):
 
 
 def _exact_intersection_data(l1, l2):
-    """Return exact local parameters and float scales for a near-parallel decision."""
+    """浅い交差を厳密に解く。/ Return exact parameters and scales for a shallow crossing."""
     from fractions import Fraction
 
     r1, c1, r2, c2 = map(Fraction, map(float, l1))
@@ -64,13 +64,13 @@ def _exact_intersection_data(l1, l2):
 
 
 def _exact_intersection_parameters(l1, l2):
-    """Recompute local parameters exactly for an uncertain segment decision."""
+    """不確かな線分判定を厳密に解き直す。/ Recompute uncertain segment parameters exactly."""
     data = _exact_intersection_data(l1, l2)
     return None if data is None else data[:2]
 
 
 def _segment_parameters(l1, l2, check_second=False):
-    """Return parameters, resolving only numerically uncertain bounds exactly."""
+    """不確かな端だけ厳密に判定する。/ Resolve only numerically uncertain bounds exactly."""
     parameters = _intersection_parameters(l1, l2)
     if parameters is None:
         return None
@@ -88,7 +88,7 @@ def _segment_parameters(l1, l2, check_second=False):
 
 
 def _point_at_parameter(line, parameter):
-    """Build a point from a line's start and local direction."""
+    """始点と局所方向から点を作る。/ Build a point from a start and local direction."""
     r1, c1, r2, c2 = map(float, line)
     return np.array([r1 + parameter * (r2 - r1),
                      c1 + parameter * (c2 - c1)])
