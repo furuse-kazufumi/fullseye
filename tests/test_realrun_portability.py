@@ -4,6 +4,7 @@ of the loader (Windows), the build script's command lines and error classificati
 benchmark's adapter specs and machine description, and the baseline / AVX2 copies of the
 row kernels (same results)."""
 import os
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -66,6 +67,73 @@ def test_command_lines():
     msvc = B.command("cl", "a.c", "o.dll", native=True, openmp=True, windows=True)
     assert "/LD" in msvc and "/openmp" in msvc and "/arch:AVX2" in msvc
     assert msvc[-1] == "/Fe:o.dll"
+
+
+def test_mingw_gcc_identity_rejects_clang_and_non_mingw_targets():
+    """The assembler workaround is limited to GNU GCC targeting MinGW.
+
+    assembler workaround は MinGW 向け GNU GCC だけに限る。
+    """
+    def run_gcc(cmd):
+        text = "x86_64-w64-mingw32-gcc (GCC) 15.1.0" if cmd[-1] == "--version" else "x86_64-w64-mingw32"
+        return SimpleNamespace(returncode=0, stdout=text, stderr="")
+
+    def run_clang(cmd):
+        text = "clang version 20.0.0" if cmd[-1] == "--version" else "x86_64-w64-mingw32"
+        return SimpleNamespace(returncode=0, stdout=text, stderr="")
+
+    def run_linux(cmd):
+        text = "gcc (GCC) 15.1.0" if cmd[-1] == "--version" else "x86_64-pc-linux-gnu"
+        return SimpleNamespace(returncode=0, stdout=text, stderr="")
+
+    assert B.is_mingw_gcc("x86_64-w64-mingw32-gcc", run=run_gcc)
+    assert not B.is_mingw_gcc("clang", run=run_clang)
+    assert not B.is_mingw_gcc("gcc", run=run_linux)
+
+
+def test_mingw_unaligned_vector_move_is_probed_before_the_real_build(monkeypatch, tmp_path, capsys):
+    """Supported MinGW receives the workaround; every other build mode is untouched.
+
+    対応する MinGW だけが workaround を受け、他の build mode は変えない。
+    """
+    calls = []
+    real_command = B.command
+
+    def command(*args, **kwargs):
+        calls.append(tuple(args[6]))
+        return real_command(*args, **kwargs)
+
+    monkeypatch.setattr(B, "command", command)
+    monkeypatch.setattr(B, "_run", lambda *args, **kwargs:
+                        SimpleNamespace(returncode=0, stdout="", stderr=""))
+    monkeypatch.setattr(B, "is_mingw_gcc", lambda cc: cc == "mingw-gcc")
+
+    probed = []
+
+    def probe(cc, cflags, windows):
+        probed.append((cc, tuple(cflags), windows))
+        return cc != "old-mingw-gcc", "GNU as: unknown option"
+
+    monkeypatch.setattr(B, "probe_mingw_unaligned_vector_move", probe)
+    src = tmp_path / "ok.c"
+    src.write_text("int f(void) { return 1; }\n")
+
+    B.build(str(tmp_path / "mingw.dll"), cc="mingw-gcc", src=str(src), openmp=False,
+            windows=True, verbose=False, cflags=("-DTEST=1",))
+    assert calls[-1] == ("-DTEST=1", B.MINGW_UNALIGNED_VECTOR_MOVE)
+    assert probed[-1] == ("mingw-gcc", ("-DTEST=1",), True)
+
+    monkeypatch.setattr(B, "is_mingw_gcc", lambda cc: cc == "old-mingw-gcc")
+    B.build(str(tmp_path / "old.dll"), cc="old-mingw-gcc", src=str(src), openmp=False,
+            windows=True, cflags=("-DTEST=1",))
+    assert calls[-1] == ("-DTEST=1",)
+    assert "does not support" in capsys.readouterr().out
+
+    B.build(str(tmp_path / "linux.so"), cc="gcc", src=str(src), openmp=False,
+            windows=False, verbose=False)
+    B.build(str(tmp_path / "clang.dll"), cc="clang", src=str(src), openmp=False,
+            windows=True, verbose=False)
+    assert calls[-2:] == [(), ()]
 
 
 def test_find_compiler_order():

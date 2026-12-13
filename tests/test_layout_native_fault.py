@@ -19,6 +19,26 @@ ROOT = Path(__file__).resolve().parents[1]
 PYTHON = sys.executable
 
 
+def build_compiler() -> str | None:
+    """Choose a compiler in the same order as the native build tool.
+
+    native build tool と同じ順で compiler を選ぶ。
+    """
+    if os.environ.get("CC"):
+        return os.environ["CC"]
+    for name in ("gcc", "cc", "clang", "cl"):
+        compiler = shutil.which(name)
+        if compiler:
+            return compiler
+    return None
+
+
+COMPILER = build_compiler()
+pytestmark = pytest.mark.skipif(
+    os.name != "nt" or COMPILER is None,
+    reason="requires Windows and the compiler selected by $CC or the native-build search")
+
+
 def run(command: list[str], *, timeout: float = 180.0) -> subprocess.CompletedProcess[str]:
     """Run one command against this checkout with the required native-test environment.
 
@@ -31,7 +51,6 @@ def run(command: list[str], *, timeout: float = 180.0) -> subprocess.CompletedPr
                           timeout=timeout, check=False)
 
 
-@pytest.mark.skipif(shutil.which("gcc") is None, reason="requires a GCC-compatible C compiler")
 def test_host_tuned_layout_dll_survives_fresh_processes_and_matches_numpy(tmp_path: Path) -> None:
     """Keep the native AVX ABI regression red on old source and green after the struct fix.
 
@@ -42,8 +61,8 @@ def test_host_tuned_layout_dll_survives_fresh_processes_and_matches_numpy(tmp_pa
     portable_main = tmp_path / "portable" / f"librealrun_fast{suffix}"
     build = ROOT / "tools" / "build_realrun_native.py"
     for extra, output in ((["--native"], native_main), ([], portable_main)):
-        completed = run([PYTHON, "-P", "-B", str(build), *extra, "--layouts", "--out",
-                         str(output)])
+        completed = run([PYTHON, "-P", "-B", str(build), "--cc", COMPILER, *extra,
+                         "--layouts", "--out", str(output)])
         assert completed.returncode == 0, completed.stdout + completed.stderr
     stress = ROOT / "tools" / "layout_native_fault.py"
     native = run([PYTHON, "-P", "-B", str(stress), "--library",

@@ -67,6 +67,12 @@ LAYOUT_LIB = "librr_layouts" + LIB_SUFFIX
 #: MinGW runtime DLLs whose directories are searched besides the compiler's own ``bin``
 MINGW_RUNTIME_DLLS = ("libgomp-1.dll", "libwinpthread-1.dll", "libgcc_s_seh-1.dll")
 
+# GNU as 2.38 added this switch.  It changes aligned vector moves into their unaligned
+# equivalents, which avoids a Windows x64 stack-alignment fault in affected MinGW builds.
+# GNU as 2.38 で加わった switch。整列 vector move を非整列版に替え、影響を受ける
+# MinGW build で Windows x64 の stack alignment fault を避ける。
+MINGW_UNALIGNED_VECTOR_MOVE = "-Wa,-muse-unaligned-vector-move"
+
 # The second function has the loop shape of the library: a 64-bit loop variable declared
 # before ``#pragma omp ... for`` (MSVC's OpenMP 2.0 rejects a declaration in the for-init,
 # C3015) and the clauses the library uses.  A compiler that fails here would fail there.
@@ -87,6 +93,18 @@ int64_t rr_probe_loop(int64_t m, int nt)
 	for (i = 0; i < m; i++)
 		n += i;
 	return n;
+}
+"""
+
+
+# This deliberately has no vector code: the question is whether the assembler accepts the
+# option, not whether a particular optimizer happened to vectorize the probe.
+# 意図的に vector code を置かない。調べるのは optimizer の都合ではなく、assembler が
+# option を受け付けるかどうかである。
+MINGW_UNALIGNED_VECTOR_MOVE_PROBE = r"""
+int rr_unaligned_vector_move_probe(int value)
+{
+	return value + 1;
 }
 """
 
@@ -199,6 +217,46 @@ def _run(cmd, cwd=None):
 
 def _output(r):
     return "\n".join(x for x in (r.stdout.strip(), r.stderr.strip()) if x)
+
+
+def is_mingw_gcc(cc, run=None):
+    """True only for GNU GCC that targets MinGW; clang, MSVC, and other GNU-style drivers
+    return False.
+
+    MinGW 向けの GNU GCC だけで True。clang、MSVC、その他の GNU 風 driver は False にする。
+    """
+    if compiler_kind(cc) != "gnu":
+        return False
+    run = _run if run is None else run
+    try:
+        version = run([cc, "--version"])
+        target = run([cc, "-dumpmachine"])
+    except BuildError:
+        return False
+    identity = (version.stdout + "\n" + version.stderr).lower()
+    machine = (target.stdout + "\n" + target.stderr).lower()
+    return (version.returncode == 0 and target.returncode == 0 and "gcc" in identity
+            and "clang" not in identity and "mingw" in machine)
+
+
+def probe_mingw_unaligned_vector_move(cc, cflags=(), windows=WINDOWS):
+    """``(True, '')`` when a tiny MinGW build accepts the unaligned-vector-move assembler
+    switch; otherwise return the compiler output without changing the real build.
+
+    小さな MinGW build が unaligned-vector-move assembler switch を受け付ければ
+    ``(True, '')`` を返す。受け付けないときは実 build を変えず compiler output を返す。
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, "unaligned_vector_move_probe.c")
+        with open(src, "w") as fh:
+            fh.write(MINGW_UNALIGNED_VECTOR_MOVE_PROBE)
+        out = os.path.join(tmp, "unaligned_vector_move_probe" + (".dll" if windows else ".so"))
+        r = _run(command(cc, src, out, openmp=False,
+                         cflags=tuple(cflags) + (MINGW_UNALIGNED_VECTOR_MOVE,), windows=windows),
+                 cwd=tmp)
+        if r.returncode == 0 and os.path.isfile(out):
+            return True, ""
+        return False, _output(r) or "exit status %d" % r.returncode
 
 
 def probe_openmp(cc, cflags=(), windows=WINDOWS):
@@ -377,7 +435,15 @@ def build(out=OUT, native=False, openmp=True, cc=None, verbose=True, src=SRC, de
             if verbose:
                 print(why)
             openmp = False
-    cmd = command(cc, src, out, native, openmp, defines, cflags, windows, static_runtime)
+    build_cflags = tuple(cflags)
+    if windows and is_mingw_gcc(cc):
+        ok, why = probe_mingw_unaligned_vector_move(cc, build_cflags, windows=windows)
+        if ok:
+            build_cflags += (MINGW_UNALIGNED_VECTOR_MOVE,)
+        elif verbose:
+            print("MinGW assembler does not support %s; building without the workaround.\n"
+                  "Probe output:\n%s" % (MINGW_UNALIGNED_VECTOR_MOVE, why))
+    cmd = command(cc, src, out, native, openmp, defines, build_cflags, windows, static_runtime)
     if verbose:
         print(" ".join(shlex.quote(c) for c in cmd))
     with tempfile.TemporaryDirectory() as tmp:
