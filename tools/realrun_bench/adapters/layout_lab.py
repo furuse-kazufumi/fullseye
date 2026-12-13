@@ -4,7 +4,7 @@
 Options (``--impl layout_lab:layout=csr32,root=DIR``): ``layout`` -- one of
 ``realrun._layouts.LAYOUTS`` (default ``csr32``); ``root`` -- checkout (default:
 ``$RRBENCH_FULLSEYE_ROOT``, else the checkout this bench folder sits in).  The library is
-``build/realrun_native/librr_layouts.so`` of that checkout (``$REALRUN_LAYOUTS_LIB``
+``build/realrun_native/librr_layouts.so`` (``.dll`` on Windows) of that checkout (``$REALRUN_LAYOUTS_LIB``
 overrides).  Covers binary morphology (run engine only, the older ``background`` rule at
 the array edge), set operations and conversions.
 """

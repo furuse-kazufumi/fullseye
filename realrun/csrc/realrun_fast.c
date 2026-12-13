@@ -27,17 +27,115 @@
  * (row index over the output grid + starts + ends); the caller releases each array with
  * rr_free.
  */
+#if !defined(_WIN32)
 #define _DEFAULT_SOURCE
+#endif
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-#include <sys/mman.h>
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
 #if defined(__AVX2__) || defined(__AVX512BW__)
 #include <immintrin.h>
 #endif
 #ifdef _OPENMP
 #include <omp.h>
+#endif
+
+/* ------------------------------------------------------------- portability --- */
+/* Targets: gcc / clang on Linux and macOS, MinGW-w64 gcc and MSVC on Windows.
+ *
+ * Allocation: the POSIX build takes large blocks from posix_memalign and asks for
+ * transparent huge pages.  Windows (and any build with RR_FORCE_PORTABLE_ALLOC, which lets
+ * that path be tested on Linux) uses plain malloc / free with the alignment done here:
+ * no posix_memalign, no madvise, no <sys/mman.h>.  Build with
+ * -DRR_FORCE_PORTABLE_ALLOC -DRR_NO_BUILTINS to run the Windows code paths on Linux. */
+#if defined(_WIN32) || defined(RR_FORCE_PORTABLE_ALLOC)
+#define RR_PORTABLE_ALLOC 1
+#else
+#define RR_PORTABLE_ALLOC 0
+#include <sys/mman.h>
+#endif
+
+/* exported entry points (a DLL exports only what is marked once anything is marked) */
+#if defined(_WIN32)
+#define RR_API __declspec(dllexport)
+#else
+#define RR_API
+#endif
+
+/* MSVC before C11 mode spells restrict as __restrict */
+#if defined(_MSC_VER) && !defined(__clang__) \
+	&& (!defined(__STDC_VERSION__) || __STDC_VERSION__ < 199901L)
+#define restrict __restrict
+#endif
+
+/* force inlining where a constant argument should specialise a kernel */
+#if defined(__GNUC__) || defined(__clang__)
+#define RR_INLINE static inline __attribute__((always_inline))
+#elif defined(_MSC_VER)
+#define RR_INLINE static __forceinline
+#else
+#define RR_INLINE static inline
+#endif
+
+/* bit counts (u64); RR_NO_BUILTINS selects the compiler-independent code (tests) */
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(RR_NO_BUILTINS)
+#define rr_popcount64(x) __builtin_popcountll(x)
+#define rr_ctz64(x) __builtin_ctzll(x)
+#else
+static __inline int rr_popcount64(uint64_t x)
+{
+	/* SWAR: the popcnt instruction is not part of baseline x86-64 */
+	x = x - ((x >> 1) & 0x5555555555555555ULL);
+	x = (x & 0x3333333333333333ULL) + ((x >> 2) & 0x3333333333333333ULL);
+	x = (x + (x >> 4)) & 0x0F0F0F0F0F0F0F0FULL;
+	return (int)((x * 0x0101010101010101ULL) >> 56);
+}
+
+static __inline int rr_ctz64(uint64_t x)    /* x != 0 */
+{
+#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_ARM64))
+	unsigned long i;
+	_BitScanForward64(&i, x);
+	return (int)i;
+#else
+	int n = 0;
+	while (!(x & 1))
+	{
+		x >>= 1;
+		n++;
+	}
+	return n;
+#endif
+}
+#endif
+
+/* atomics: a spin lock and a counter */
+#if defined(_MSC_VER) && !defined(__clang__)
+typedef volatile long rr_atomic_t;
+#define rr_atomic_xchg1(p) _InterlockedExchange((p), 1)
+#define rr_atomic_load(p) (*(p))
+#define rr_atomic_release(p) _InterlockedExchange((p), 0)
+#define rr_atomic_inc(p) ((unsigned)_InterlockedExchangeAdd((p), 1))
+#if defined(_M_X64) || defined(_M_IX86)
+#define rr_cpu_relax() _mm_pause()
+#else
+#define rr_cpu_relax() ((void)0)
+#endif
+#else
+typedef int rr_atomic_t;
+#define rr_atomic_xchg1(p) __sync_lock_test_and_set((p), 1)
+#define rr_atomic_load(p) __atomic_load_n((p), __ATOMIC_RELAXED)
+#define rr_atomic_release(p) __sync_lock_release(p)
+#define rr_atomic_inc(p) ((unsigned)__sync_fetch_and_add((p), 1))
+#if defined(__x86_64__) || defined(__i386__)
+#define rr_cpu_relax() __builtin_ia32_pause()
+#else
+#define rr_cpu_relax() ((void)0)
+#endif
 #endif
 
 /* Portable builds (no -march) still get an AVX2 copy of the hot distance loops, picked
@@ -48,13 +146,6 @@
 #define RR_CLONES __attribute__((target_clones("avx2", "default")))
 #else
 #define RR_CLONES
-#endif
-
-/* force inlining where a constant argument should specialise a kernel */
-#if defined(__GNUC__)
-#define RR_INLINE static inline __attribute__((always_inline))
-#else
-#define RR_INLINE static inline
 #endif
 
 typedef int64_t i64;
@@ -79,12 +170,12 @@ typedef struct
 /* ------------------------------------------------------------------ threads --- */
 static int g_threads = 0;
 
-void rr_set_threads(int n)
+RR_API void rr_set_threads(int n)
 {
 	g_threads = n;
 }
 
-int rr_get_threads(void)
+RR_API int rr_get_threads(void)
 {
 	if (g_threads > 0)
 	{
@@ -97,7 +188,7 @@ int rr_get_threads(void)
 #endif
 }
 
-int rr_has_openmp(void)
+RR_API int rr_has_openmp(void)
 {
 #ifdef _OPENMP
 	return 1;
@@ -106,7 +197,7 @@ int rr_has_openmp(void)
 #endif
 }
 
-int rr_version(void)
+RR_API int rr_version(void)
 {
 	return RR_VERSION;
 }
@@ -149,45 +240,58 @@ typedef struct
 	void *base;
 } hdr_t;
 
-static unsigned g_colour = 0;
+static rr_atomic_t g_colour = 0;
 
 static void *g_cache[NCACHE];
 static size_t g_cache_bytes = 0;
 static size_t g_cache_limit = (size_t)512 << 20;
-static int g_cache_lock = 0;
+static rr_atomic_t g_cache_lock = 0;
 
 static void cache_lock(void)
 {
-	while (__sync_lock_test_and_set(&g_cache_lock, 1))
+	while (rr_atomic_xchg1(&g_cache_lock))
 	{
 		/* atomic load: a plain read may be hoisted out of the loop and spin forever */
-		while (__atomic_load_n(&g_cache_lock, __ATOMIC_RELAXED))
+		while (rr_atomic_load(&g_cache_lock))
 		{
-#if defined(__x86_64__) || defined(__i386__)
-			__builtin_ia32_pause();
-#endif
+			rr_cpu_relax();
 		}
 	}
 }
 
 static void cache_unlock(void)
 {
-	__sync_lock_release(&g_cache_lock);
+	rr_atomic_release(&g_cache_lock);
 }
 
-/* A fresh large block starts at a varying offset ("colour") inside its first page:
- * arrays that are walked together (keys, starts, ends) would otherwise share their low
- * 12 address bits and stall on 4K aliasing. */
-static hdr_t *raw_big(size_t n)
+/* Large blocks from the system, aligned to `align` (a power of two, at least 64).
+ * POSIX: posix_memalign (+ transparent huge pages for 2 MiB alignment).
+ * Portable (Windows, RR_FORCE_PORTABLE_ALLOC): malloc of the size + alignment, the block
+ * pointer stored just below the aligned address; huge pages are not asked for (large
+ * pages on Windows need a privilege), so the alignment is capped at one page. */
+#define RR_PAGE ((size_t)4096)
+static void *sys_alloc_big(size_t total, size_t align)
 {
-	void *b = NULL;
-	size_t align = 64, total = n + HDR + 4096;
-	size_t colour = (size_t)((__sync_fetch_and_add(&g_colour, 1) * 7u) & 15u) * 256;
-	hdr_t *h;
-	if (total >= ((size_t)4 << 20))
+#if RR_PORTABLE_ALLOC
+	char *raw, *p;
+	if (align > RR_PAGE)
 	{
-		align = (size_t)2 << 20;
+		align = RR_PAGE;
 	}
+	if (total > (size_t)-1 - align - sizeof(void *))
+	{
+		return NULL;
+	}
+	raw = (char *)malloc(total + align + sizeof(void *));
+	if (!raw)
+	{
+		return NULL;
+	}
+	p = (char *)(((uintptr_t)(raw + sizeof(void *)) + (align - 1)) & ~(uintptr_t)(align - 1));
+	memcpy(p - sizeof(void *), &raw, sizeof(void *));
+	return p;
+#else
+	void *b = NULL;
 	if (posix_memalign(&b, align, total))
 	{
 		return NULL;
@@ -198,6 +302,43 @@ static hdr_t *raw_big(size_t n)
 		madvise(b, total & ~(align - 1), MADV_HUGEPAGE);
 	}
 #endif
+	return b;
+#endif
+}
+
+static void sys_free_big(void *b)
+{
+#if RR_PORTABLE_ALLOC
+	void *raw;
+	if (!b)
+	{
+		return;
+	}
+	memcpy(&raw, (char *)b - sizeof(void *), sizeof(void *));
+	free(raw);
+#else
+	free(b);
+#endif
+}
+
+/* A fresh large block starts at a varying offset ("colour") inside its first page:
+ * arrays that are walked together (keys, starts, ends) would otherwise share their low
+ * 12 address bits and stall on 4K aliasing. */
+static hdr_t *raw_big(size_t n)
+{
+	void *b;
+	size_t align = 64, total = n + HDR + 4096;
+	size_t colour = (size_t)((rr_atomic_inc(&g_colour) * 7u) & 15u) * 256;
+	hdr_t *h;
+	if (total >= ((size_t)4 << 20))
+	{
+		align = (size_t)2 << 20;
+	}
+	b = sys_alloc_big(total, align);
+	if (!b)
+	{
+		return NULL;
+	}
 	h = (hdr_t *)((char *)b + colour);
 	h->base = b;
 	return h;
@@ -290,10 +431,11 @@ static void xfree(void *p)
 			}
 		}
 		cache_unlock();
-		if (put)
+		if (!put)
 		{
-			return;
+			sys_free_big(h->base);
 		}
+		return;
 	}
 	free(h->base);
 }
@@ -325,20 +467,20 @@ static void *xrealloc(void *p, size_t n)
 }
 
 /* free an array handed out by this library */
-void rr_free(void *p)
+RR_API void rr_free(void *p)
 {
 	xfree(p);
 }
 
 /* drop every cached block */
-void rr_release_workspace(void)
+RR_API void rr_release_workspace(void)
 {
 	cache_lock();
 	for (int i = 0; i < NCACHE; i++)
 	{
 		if (g_cache[i])
 		{
-			free(((hdr_t *)g_cache[i])->base);
+			sys_free_big(((hdr_t *)g_cache[i])->base);
 			g_cache[i] = NULL;
 		}
 	}
@@ -347,7 +489,7 @@ void rr_release_workspace(void)
 }
 
 /* bytes kept for reuse at most (0 keeps nothing) */
-void rr_set_cache_limit(i64 bytes)
+RR_API void rr_set_cache_limit(i64 bytes)
 {
 	if (bytes < 0)
 	{
@@ -631,7 +773,7 @@ static i64 *mask_rows(uint8_t *mask, i64 nrows, i64 *n_out)
 	{
 		u64 x;
 		memcpy(&x, mask + w, 8);
-		n += __builtin_popcountll(x);
+		n += rr_popcount64(x);
 	}
 	for (; w < nrows; w++)
 	{
@@ -644,7 +786,7 @@ static i64 *mask_rows(uint8_t *mask, i64 nrows, i64 *n_out)
 		memcpy(&x, mask + w, 8);
 		while (x)
 		{
-			list[k++] = w + (__builtin_ctzll(x) >> 3);
+			list[k++] = w + (rr_ctz64(x) >> 3);
 			x &= x - 1;      /* mask bytes are 0 or 1: one bit per marked row */
 		}
 	}
@@ -2883,7 +3025,7 @@ static void bits_pack(bits_t *b, const rs_t *A, i64 nrows, i64 nw, i64 bx0, i64 
 	for (i64 r = 0; r < nrows; r++)
 	{
 		u64 *row = b->w + r * nw;
-		int sh = __builtin_ctzll((u64)upp);
+		int sh = rr_ctz64((u64)upp);
 		i64 n = A->cnt[r], fs, le;
 		const i64 *as, *ae;
 		memset(row, 0, sizeof(u64) * (size_t)nw);
@@ -2934,12 +3076,12 @@ static i64 bits_row_runs(const u64 *row, i64 nw, i64 c0, i64 c1, i64 *os, i64 *o
 		carry = x >> 63;
 		if (!os)
 		{
-			k += __builtin_popcountll(t);
+			k += rr_popcount64(t);
 			continue;
 		}
 		while (t)
 		{
-			dst[k & 1][k >> 1] = w * 64 + __builtin_ctzll(t);
+			dst[k & 1][k >> 1] = w * 64 + rr_ctz64(t);
 			k++;
 			t &= t - 1;
 		}
@@ -3094,7 +3236,7 @@ static inline i64 row_count_runs(const u64 *b, i64 nw)
 	for (i64 w = 0; w < nw; w++)
 	{
 		u64 x = b[w];
-		k += __builtin_popcountll(x & ~((x << 1) | carry));
+		k += rr_popcount64(x & ~((x << 1) | carry));
 		carry = x >> 63;
 	}
 	return k;
@@ -3340,11 +3482,12 @@ static void dist_lead(u16 *restrict out, const u16 *restrict in, const uint8_t *
 {
 	i64 fy = rstride / W, fo = ostride / W;
 	int nt = nthreads_for(nouter * ny * W * (2 * R + 1) / 16);
-#pragma omp parallel for collapse(2) schedule(dynamic, 16) num_threads(nt)
-	for (i64 o = 0; o < nouter; o++)
+	/* one flat loop over (o, y): what collapse(2) did, also under OpenMP 2.0 (MSVC) */
+#pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
+	for (i64 k = 0; k < nouter * ny; k++)
 	{
-		for (i64 y = 0; y < ny; y++)
 		{
+			i64 o = k / ny, y = k % ny;
 			i64 fr = o * fo + y * fy;
 			u16 *restrict d = out + o * ostride + y * rstride;
 			int have = 0;
@@ -3458,7 +3601,7 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
 			i64 cap = 64;
 			i64 *ps = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
 			i64 *pe = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
-			int sh = __builtin_ctzll((u64)upp);
+			int sh = rr_ctz64((u64)upp);
 #pragma omp for schedule(dynamic, 16)
 			for (i64 r = 0; r < g.nrows; r++)
 			{
@@ -3555,7 +3698,7 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
  * clip != 0: the input has an extent; ishape is its lead shape, x in [x0, x1) units; the
  * output is indexed by the same rows.  clip == 0: the output is indexed by the rows of the
  * work grid (ishape + 2 * pad). */
-int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
+RR_API int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 	const i64 *ishape, const i64 *pad, int clip, i64 x0, i64 x1, const i64 *prog, i64 nprog,
 	int erode, int engine, i64 upp, i64 r2, int flags, const i64 *own, rr_out_t *out)
 {
@@ -3816,7 +3959,7 @@ int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 
 /* --------------------------------------------------------------- set operations --- */
 /* a op b for two run sets indexed by the same rows (row-parallel merges). */
-int rr_setop(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, const i64 *bp,
+RR_API int rr_setop(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, const i64 *bp,
 	const i64 *bs, const i64 *be, int op, rr_out_t *out)
 {
 	i64 na = ap[nrows] - ap[0], nb = bp[nrows] - bp[0];
@@ -3911,7 +4054,7 @@ int rr_setop(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, const i64 *
 
 /* ----------------------------------------------------------- dense conversion --- */
 /* boolean mask (rows x W bytes, 0/1) -> runs in units (pixel * upp), indexed by row */
-int rr_from_dense(const uint8_t *m, i64 rows, i64 W, i64 upp, rr_out_t *out)
+RR_API int rr_from_dense(const uint8_t *m, i64 rows, i64 W, i64 upp, rr_out_t *out)
 {
 	i64 nw = (W + 63) / 64;
 	u64 *bits = (u64 *)xmalloc(sizeof(u64) * (size_t)(rows * nw + 1));
@@ -3956,13 +4099,13 @@ int rr_from_dense(const uint8_t *m, i64 rows, i64 W, i64 upp, rr_out_t *out)
  * inputs: memset is as fast or faster down to speckle at 50 % fill, and 10 % faster on
  * 3-D porous volumes. */
 #define TD_RUNS_PER_BYTE 3
-int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 W, i64 upp,
+RR_API int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 W, i64 upp,
 	i64 x0px, int checked, uint8_t *m)
 {
 	i64 n = rp[rows] - rp[0];
 	i64 nw = (W + 63) / 64;
 	int nt = nthreads_for(rows * W / 8 + n);
-	int sh = __builtin_ctzll((u64)upp);
+	int sh = rr_ctz64((u64)upp);
 	if (!checked)
 	{
 		u64 bad = 0;
@@ -4056,7 +4199,7 @@ typedef struct
 static void prun_build(prun_t *p, i64 rows, const i64 *ptr, const i64 *s, const i64 *e,
 	i64 upp)
 {
-	int sh = __builtin_ctzll((u64)upp);
+	int sh = rr_ctz64((u64)upp);
 	i64 n = ptr[rows] - ptr[0];
 	s += ptr[0];
 	e += ptr[0];
@@ -4171,7 +4314,7 @@ static void window_ext(double *buf, i64 n, i64 R, int ismin, double *tmp)
  * run sets, sup[nlead] for the x pass and sup[a] for the pass of leading axis a (only the
  * passes with r > 0 are used); outd: the output Domain.  out: a full array that already
  * holds the input values; the result is written on the output Domain only. */
-int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 upp,
+RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 upp,
 	const i64 *dk, const i64 *ds, const i64 *de,
 	const i64 *const *supk, const i64 *const *sups, const i64 *const *supe,
 	const i64 *ok_, const i64 *os, const i64 *oe,
@@ -4362,13 +4505,13 @@ int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 upp,
 }
 
 /* an array of n doubles from the block cache (release with rr_free) */
-double *rr_alloc_f64(i64 n)
+RR_API double *rr_alloc_f64(i64 n)
 {
 	return (double *)xmalloc(sizeof(double) * (size_t)(n + 1));
 }
 
 /* parallel float32 -> float64 copy */
-void rr_copy_f32(double *dst, const float *src, i64 n)
+RR_API void rr_copy_f32(double *dst, const float *src, i64 n)
 {
 	int nt = nthreads_for(n / 4);
 #pragma omp parallel for schedule(static) num_threads(nt)
@@ -4379,7 +4522,7 @@ void rr_copy_f32(double *dst, const float *src, i64 n)
 }
 
 /* parallel copy (the output array of grey ops starts as a copy of the input) */
-void rr_copy(double *dst, const double *src, i64 n)
+RR_API void rr_copy(double *dst, const double *src, i64 n)
 {
 	int nt = nthreads_for(n / 4);
 	i64 nch = nt;
@@ -4553,7 +4696,7 @@ static void fam_out_zero(rr_fam_t *o)
 
 /* Family arrays from runs grouped by element: elem (n, non-decreasing in [0, m)) and global
  * leading coordinates; the runs themselves stay with the caller (out->s / out->e NULL). */
-int rr_fam_build(i64 m, int nlead, i64 n, const i64 *elem, const i64 *coords, rr_fam_t *out)
+RR_API int rr_fam_build(i64 m, int nlead, i64 n, const i64 *elem, const i64 *coords, rr_fam_t *out)
 {
 	fam_out_zero(out);
 	if (nlead < 1 || nlead > MAXLEAD)
@@ -4583,7 +4726,7 @@ int rr_fam_build(i64 m, int nlead, i64 n, const i64 *elem, const i64 *coords, rr
 
 /* Per-element exact sums: area (units), sum of (s + e)(e - s), sum of row * length per
  * leading axis (sc: m x nlead).  The caller checks that int64 cannot overflow. */
-int rr_fam_moments(const rr_fam_in_t *F, i64 *area, i64 *sx, i64 *sc)
+RR_API int rr_fam_moments(const rr_fam_in_t *F, i64 *area, i64 *sx, i64 *sc)
 {
 	int nl = (int)F->nlead;
 	int nt = nthreads_for(F->eptr[F->m] - F->eptr[0] + F->m * 4);
@@ -4711,7 +4854,7 @@ static void fam_from_chunks(rr_fam_t *out, i64 m, int nlead, vec3_t *v, const i6
 
 /* Element-wise a op b.  a_single / b_single: that operand is one region (a family of one)
  * broadcast to every element; m is the result count. */
-int rr_fam_setop(const rr_fam_in_t *A, int a_single, const rr_fam_in_t *B, int b_single,
+RR_API int rr_fam_setop(const rr_fam_in_t *A, int a_single, const rr_fam_in_t *B, int b_single,
 	i64 m, int op, rr_fam_t *out)
 {
 	int nl = (int)A->nlead;
@@ -4954,7 +5097,7 @@ static int cmp_run(const void *x, const void *y)
 
 /* Union of every element, indexed by the rows of the box (lo, shape) (the caller's key
  * space: it holds every run). */
-int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, rr_out_t *out)
+RR_API int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, rr_out_t *out)
 {
 	int nl = (int)F->nlead;
 	i64 *rp, *idx, nsel, nrows = 1, nch, *bnd, *cnt, *base, tot = 0;
@@ -5081,13 +5224,13 @@ int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, rr_o
  * [x0px, x0px + W).  mode 0: error on overlap (returns 1, image partly painted), 1: the
  * lowest element wins, 2: the highest wins.  is64: int64 labels, else int32.  The image
  * must be zero on entry; endpoints must be pixel aligned. */
-int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i64 x0px,
+RR_API int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i64 x0px,
 	i64 W, i64 upp, int mode, int is64, void *img)
 {
 	i64 *rp, *idx, nsel, nrows = 1;
 	int nl = (int)F->nlead, bad = 0, nt;
 	i64 *elem;
-	int sh = __builtin_ctzll((u64)upp);
+	int sh = rr_ctz64((u64)upp);
 	for (int d = 0; d < nl; d++)
 	{
 		nrows *= shape[d];
@@ -5178,7 +5321,7 @@ int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i64 
 
 /* Label image (rows x W, int32 or int64, 0 = background, labels 1..m) -> family:
  * element i = label i + 1.  lead: shape of the leading axes (rows = prod(lead)). */
-int rr_fam_from_labels(const void *img, int is64, i64 rows, i64 W, int nlead,
+RR_API int rr_fam_from_labels(const void *img, int is64, i64 rows, i64 W, int nlead,
 	const i64 *lead, i64 upp, i64 m, rr_fam_t *out)
 {
 	i64 *rc = (i64 *)xcalloc((size_t)(rows + 1), sizeof(i64));
@@ -5356,7 +5499,7 @@ static void uf_scan(i64 *par, const i64 *s, const i64 *e, i64 a0, i64 a1, i64 b0
 /* Connected components of a run set (CSR over the grid `shape` at `origin`, ptr[0] == 0),
  * in the order of each component's first run.  k: the largest number of axes that may
  * differ between adjacent pixels (2-D 4 -> 1, 8 -> 2; 3-D 6 -> 1, 18 -> 2, 26 -> 3). */
-int rr_connection(const i64 *ptr, const i64 *s, const i64 *e, int nlead, const i64 *origin,
+RR_API int rr_connection(const i64 *ptr, const i64 *s, const i64 *e, int nlead, const i64 *origin,
 	const i64 *shape, int k, rr_fam_t *out)
 {
 	grid_t g;
@@ -5668,7 +5811,7 @@ static inline int slot_covers(const rr_atlas_fill_t *fl, int nl, i64 j, i64 i, c
  * elements come shelf by shelf (shelf s holds positions [sp[s], sp[s + 1])), in slot order
  * along the last axis, so the runs of one atlas row are already sorted.  With fill (not
  * NULL) the outside of the extent in the slots that reach it is added as foreground. */
-int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i64 *b0,
+RR_API int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i64 *b0,
 	const i64 *xs, const i64 *ml, const i64 *ashape, i64 nsh, const i64 *sp,
 	const rr_atlas_fill_t *fill, rr_out_t *out)
 {
@@ -5927,7 +6070,7 @@ static void clip_fill_row(const grid_t *ga, i64 r, const i64 *c, const i64 *ptr,
  * [x0, x1) on the last axis), element by element (between the halves of an opening).
  * Shelf s covers first-axis rows [ss[s], ss[s + 1]) and positions [sp[s], sp[s + 1]),
  * whose slots start at xa[] (atlas units, increasing). */
-int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, const i64 *ashape,
+RR_API int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, const i64 *ashape,
 	const i64 *ids, const i64 *b0, const i64 *xs, const i64 *ml, const i64 *blo,
 	const i64 *elo, const i64 *ehi, i64 x0, i64 x1, i64 nsh, const i64 *sp, const i64 *ss,
 	const i64 *xa, const rr_atlas_fill_t *fill, rr_out_t *out)
@@ -6046,7 +6189,7 @@ static inline i64 lower_start(const i64 *s, i64 a, i64 b, i64 x)
  * [b0[i], b1[i]) and slot [xa[i], xb[i]) (atlas units) with last-axis shift xs[i]; blo
  * is the source family's box origin.  With has_ext the runs are clipped to
  * [elo, ehi) x [x0, x1). */
-int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64 *atl,
+RR_API int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64 *atl,
 	const i64 *b0, const i64 *b1, const i64 *xs, const i64 *xa, const i64 *xb, const i64 *ml,
 	const i64 *blo, int has_ext, const i64 *elo, const i64 *ehi, i64 x0, i64 x1, rr_fam_t *out)
 {

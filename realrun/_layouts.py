@@ -28,7 +28,8 @@ import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(_HERE)
-DEFAULT_LIB = os.path.join(_REPO, "build", "realrun_native", "librr_layouts.so")
+DEFAULT_LIB = os.path.join(_REPO, "build", "realrun_native",
+                           "librr_layouts" + (".dll" if os.name == "nt" else ".so"))
 SOURCE = os.path.join(_HERE, "csrc", "rr_layouts.c")
 
 #: name -> (coordinate dtype, kind, unit) ; kind: csr | aos | aosrow | keys | coo | runimg
@@ -61,6 +62,8 @@ def lib():
     if "lib" in _LIB:
         return _LIB["lib"]
     path = os.environ.get("REALRUN_LAYOUTS_LIB") or DEFAULT_LIB
+    from . import _native
+    _native._add_dll_dirs()
     L = ct.CDLL(path)
     P, I64, INT = ct.c_void_p, ct.c_int64, ct.c_int
     L.lab_free.argtypes = [P]

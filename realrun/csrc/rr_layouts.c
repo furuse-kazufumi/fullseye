@@ -149,12 +149,12 @@ static int lab_parse(const i64 *a, i64 na, int nl, lab_fac_t *f, int maxf)
 	return (int)nf;
 }
 
-int lab_version(void)
+RR_API int lab_version(void)
 {
 	return 1;
 }
 
-void lab_free(void *p)
+RR_API void lab_free(void *p)
 {
 	xfree(p);
 }

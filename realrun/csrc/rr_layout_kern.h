@@ -627,7 +627,7 @@ static void F(publish)(lstore_t *o)
 }
 
 /* ------------------------------------------------------------ public entries --- */
-int F(lab_morph)(const lstore_t *in, int nl, const i64 *shape, const i64 *pad, const i64 *prog,
+RR_API int F(lab_morph)(const lstore_t *in, int nl, const i64 *shape, const i64 *pad, const i64 *prog,
 	i64 nprog, int erode, i64 x0, i64 x1, lstore_t *out)
 {
 	geom_t GI, GW;
@@ -778,7 +778,7 @@ int F(lab_morph)(const lstore_t *in, int nl, const i64 *shape, const i64 *pad, c
 	return 0;
 }
 
-int F(lab_setop)(const lstore_t *a, const lstore_t *b, i64 nrows, int op, lstore_t *out)
+RR_API int F(lab_setop)(const lstore_t *a, const lstore_t *b, i64 nrows, int op, lstore_t *out)
 {
 	lstore_t va, vb;
 	int nt;
@@ -825,7 +825,7 @@ int F(lab_setop)(const lstore_t *a, const lstore_t *b, i64 nrows, int op, lstore
 	return 0;
 }
 
-int F(lab_from_dense)(const uint8_t *m, i64 nrows, i64 W, i64 upp, lstore_t *out)
+RR_API int F(lab_from_dense)(const uint8_t *m, i64 nrows, i64 W, i64 upp, lstore_t *out)
 {
 	int nt = nthreads_for(nrows * W / 64);
 	i64 nch = chunk_count(nrows, nt);
@@ -883,7 +883,7 @@ int F(lab_from_dense)(const uint8_t *m, i64 nrows, i64 W, i64 upp, lstore_t *out
 	return 0;
 }
 
-int F(lab_to_dense)(const lstore_t *a, i64 nrows, i64 W, i64 upp, uint8_t *out)
+RR_API int F(lab_to_dense)(const lstore_t *a, i64 nrows, i64 W, i64 upp, uint8_t *out)
 {
 	lstore_t va;
 	int nt = nthreads_for((nrows * W / 16 + a->n) / RUNS_GRAIN);

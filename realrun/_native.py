@@ -3,7 +3,8 @@
 
 The numpy code is the source of truth.  The compiled library is used only when
 
-1. it is found (``$REALRUN_NATIVE_LIB`` or ``<repo>/build/realrun_native/librealrun_fast.so``),
+1. it is found (``$REALRUN_NATIVE_LIB`` or ``<repo>/build/realrun_native/librealrun_fast.so``;
+   ``librealrun_fast.dll`` on Windows),
 2. it loads, exposes the expected symbols and reports the expected version, and
 3. a self-check on fixed random inputs matches the numpy reference exactly (binary
    dilation/erosion with every engine, set operations, dense conversions, grey morphology
@@ -38,7 +39,9 @@ import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(_HERE)
-DEFAULT_LIB = os.path.join(_REPO, "build", "realrun_native", "librealrun_fast.so")
+#: file suffix of a shared library on this platform (``.dll`` on Windows, else ``.so``)
+LIB_SUFFIX = ".dll" if os.name == "nt" else ".so"
+DEFAULT_LIB = os.path.join(_REPO, "build", "realrun_native", "librealrun_fast" + LIB_SUFFIX)
 SOURCE = os.path.join(_HERE, "csrc", "realrun_fast.c")
 EXPECTED_VERSION = 8
 
@@ -169,6 +172,42 @@ def _declare(lib):
     lib.rr_release_workspace.argtypes = []
 
 
+_DLL_DIRS = []
+
+
+def dll_search_dirs(env=None, which=None):
+    """Directories to add to the Windows DLL search path before loading a MinGW build:
+    ``$REALRUN_DLL_PATH`` (``os.pathsep``-separated), then the directory of the ``gcc`` on
+    ``PATH`` (the MinGW runtime DLLs -- libgomp, libwinpthread, libgcc_s -- sit next to it
+    when the library was not linked with ``-static``).  Python 3.8+ no longer searches
+    ``PATH`` for the dependencies of a DLL loaded by ctypes."""
+    env = os.environ if env is None else env
+    if which is None:
+        import shutil
+        which = shutil.which
+    dirs = [d for d in env.get("REALRUN_DLL_PATH", "").split(os.pathsep) if d]
+    gcc = which("gcc")
+    if gcc:
+        dirs.append(os.path.dirname(os.path.abspath(gcc)))
+    out = []
+    for d in dirs:
+        if d not in out:
+            out.append(d)
+    return out
+
+
+def _add_dll_dirs():
+    """Windows only: make the MinGW runtime DLLs findable (once per process)."""
+    if os.name != "nt" or _DLL_DIRS or not hasattr(os, "add_dll_directory"):
+        return
+    for d in dll_search_dirs():
+        if os.path.isdir(d):
+            try:
+                _DLL_DIRS.append(os.add_dll_directory(d))   # keep the handle open
+            except OSError:
+                pass
+
+
 def _load():
     if _STATE["tried"]:
         if _STATE["ok"]:
@@ -180,12 +219,17 @@ def _load():
     if not os.path.isfile(path):
         _STATE["reason"] = "library not found"
         return None
+    _add_dll_dirs()
     try:
         lib = ct.CDLL(path)
         _declare(lib)
         ver = int(lib.rr_version())
     except (OSError, AttributeError) as exc:
-        _STATE["reason"] = "load failed: %s" % exc
+        hint = ""
+        if os.name == "nt" and isinstance(exc, OSError):
+            hint = (" (a MinGW build needs its runtime DLLs: rebuild with the default static "
+                    "runtime, or set REALRUN_DLL_PATH to the MinGW bin directory)")
+        _STATE["reason"] = "load failed: %s%s" % (exc, hint)
         return None
     if ver != EXPECTED_VERSION:
         _STATE["reason"] = "library version %d != %d (rebuild it)" % (ver, EXPECTED_VERSION)
