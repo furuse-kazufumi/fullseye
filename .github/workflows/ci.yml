@@ -611,13 +611,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # The negative control reads 19f094bbdc as well as HEAD.  Keep enough history for it
-      # instead of allowing a shallow checkout to skip that half of the gate.
-      # 負の対照は HEAD と 19f094bbdc の両方を読む。shallow checkout で gate の半分を
-      # skip しないよう、必要な history を取る。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          fetch-depth: 10
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.11"

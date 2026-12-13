@@ -8,12 +8,13 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 import shutil
-import subprocess
 
 import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+FIXTURE_DIR = ROOT / "tests" / "fixtures" / "layout_native_asm"
+PRE_FIX_LAYOUT_HEADER = FIXTURE_DIR / "rr_layout_kern.h"
 _SPEC = importlib.util.spec_from_file_location(
     "check_layout_native_asm_t", ROOT / "tools" / "check_layout_native_asm.py")
 ASM = importlib.util.module_from_spec(_SPEC)
@@ -35,22 +36,18 @@ def test_fixed_source_has_no_unsafe_mingw_fixed_stack_moves() -> None:
     assert report["findings"] == []
 
 
-def test_gate_is_red_for_the_pre_fix_layout_source(tmp_path: Path) -> None:
+def test_gate_is_red_for_the_fixture_pre_fix_layout_source(tmp_path: Path) -> None:
     """The 19f094bbdc source is the negative control: this gate must find its unsafe moves.
 
     19f094bbdc source は負の対照で、この gate は危険な move を見つけなければならない。
     """
-    historic_root = tmp_path / "before"
-    historic_csrc = historic_root / "realrun" / "csrc"
-    historic_csrc.mkdir(parents=True)
-    names = ("realrun_fast.c", "rr_layouts.c", "rr_layout_kern.h")
-    for name in names:
-        completed = subprocess.run(["git", "show", "19f094bbdc:realrun/csrc/" + name],
-                                   cwd=ROOT, text=True, capture_output=True, check=False)
-        if completed.returncode != 0:
-            pytest.skip("the pre-fix negative control is unavailable in this shallow checkout")
-        (historic_csrc / name).write_text(completed.stdout, encoding="utf-8")
-    report = ASM.check(CROSS_COMPILER, ASM.native_sources(historic_root))
+    fixture_root = tmp_path / "pre_fix"
+    fixture_csrc = fixture_root / "realrun" / "csrc"
+    fixture_csrc.mkdir(parents=True)
+    for name in ("realrun_fast.c", "rr_layouts.c"):
+        shutil.copy2(ROOT / "realrun" / "csrc" / name, fixture_csrc / name)
+    shutil.copy2(PRE_FIX_LAYOUT_HEADER, fixture_csrc / PRE_FIX_LAYOUT_HEADER.name)
+    report = ASM.check(CROSS_COMPILER, ASM.native_sources(fixture_root))
     assert report["source_files"] >= ASM.MIN_SOURCE_FILES
     assert report["functions"] >= ASM.MIN_FUNCTIONS
-    assert report["findings"], "the pre-fix source must make this assembly gate red"
+    assert len(report["findings"]) >= 1, "the pre-fix fixture must make this assembly gate red"
