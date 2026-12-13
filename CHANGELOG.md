@@ -34,6 +34,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ### 挙動の変化
 
 - `tools_geom` の `intersection_lines`・`intersection_segment_line`・`intersection_segments` は、float32 入力にも float64 の戻り値を返します。局所パラメータを float64 で解いて得た精度を再量子化で失わないため、従来の float32 戻り値には戻しません。
+- 同じ 3 交点演算は絶対座標の式から局所パラメータの式へ演算順を変えたため、原点付近の通常入力でも 1.2.10 の戻り値とビット単位では一致しないことがあります。交点の有無と文書化した許容は変わりません。
 - `read_events` は、NPY/NPZ の宣言 payload が実体の長さと一致しない入力、および 536,870,912 bytes を超える宣言を確保前に ValueError として断るようになりました。たとえば 128-byte の NPY が 17,179,869,184 bytes を宣言する入力は読込みません。glTF の count / offset / length / index / mode は `3.5`、`True`、`-1` のような整数でない値または負値を切り捨てず、JSON glTF と GLB の `bufferView.byteLength` の欠落や buffer 範囲外の宣言も断ります。
 - ZMX の `CURV`・`DISZ`・`GLAS`・`CONI`・`DIAM`・`ENPD`・`FNUM`・`OBNA`・`WAVM`・`PWAV` で必須値が欠ける入力は、`IndexError` ではなく行番号と keyword を示す ValueError になります。`moment_axes` / `match_pca` は `(N, 3)` でない点群、`mesh_to_voxel` / `mesh_to_points` は `-1` や `3.5` の face index を断ります。
 - `spc_hotelling_t2` は既知母数でも 0 行の data を断ります。`msa_anova_table` は誤差 0 の反復設計で、正の分子の F 値を `inf`・p 値を `0`、`0/0` を `nan` として返します。`gum_monte_carlo(power=1.000001)` のようなほぼ整数の冪は断り、正の厳密整数だけを受け付けます。
