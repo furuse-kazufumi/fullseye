@@ -13,21 +13,97 @@ def _p(x):
 
 
 # ── 交点 ─────────────────────────────────────────────────────────────────────── #
+def _intersection_parameters(l1, l2):
+    """Return local parameters ``t, u`` for ``A + t*(B-A) == C + u*(D-C)``."""
+    r1, c1, r2, c2 = map(float, l1)
+    r3, c3, r4, c4 = map(float, l2)
+    dr1, dc1 = r2 - r1, c2 - c1
+    dr2, dc2 = r4 - r3, c4 - c3
+    first_product = dr1 * dc2
+    second_product = dc1 * dr2
+    denominator = first_product - second_product
+    n1 = float(np.hypot(dr1, dc1)); n2 = float(np.hypot(dr2, dc2))
+    if n1 == 0.0 or n2 == 0.0:
+        return None
+    product_scale = abs(first_product) + abs(second_product)
+    if product_scale > 0.0 and abs(denominator) <= 1e-6 * product_scale:
+        exact = _exact_intersection_data(l1, l2)
+        if exact is None:
+            return None
+        t, u, exact_denominator, exact_n1, exact_n2 = exact
+        if exact_denominator <= 1e-12 * exact_n1 * exact_n2:
+            return None
+        return t, u, False
+    if abs(denominator) <= 1e-12 * n1 * n2:
+        return None
+    # 始点どうしの差だけで解き、絶対座標の積の差による桁落ちを避ける。
+    # Solve from the start-point delta, avoiding cancellation of absolute products.
+    delta_r, delta_c = r3 - r1, c3 - c1
+    t = (delta_r * dc2 - delta_c * dr2) / denominator
+    u = (delta_r * dc1 - delta_c * dr1) / denominator
+    return t, u, abs(denominator) < 1e-8 * n1 * n2
+
+
+def _exact_intersection_data(l1, l2):
+    """Return exact local parameters and float scales for a near-parallel decision."""
+    from fractions import Fraction
+
+    r1, c1, r2, c2 = map(Fraction, map(float, l1))
+    r3, c3, r4, c4 = map(Fraction, map(float, l2))
+    dr1, dc1 = r2 - r1, c2 - c1
+    dr2, dc2 = r4 - r3, c4 - c3
+    denominator = dr1 * dc2 - dc1 * dr2
+    if denominator == 0:
+        return None
+    delta_r, delta_c = r3 - r1, c3 - c1
+    return ((delta_r * dc2 - delta_c * dr2) / denominator,
+            (delta_r * dc1 - delta_c * dr1) / denominator,
+            abs(float(denominator)),
+            float(np.hypot(float(dr1), float(dc1))),
+            float(np.hypot(float(dr2), float(dc2))))
+
+
+def _exact_intersection_parameters(l1, l2):
+    """Recompute local parameters exactly for an uncertain segment decision."""
+    data = _exact_intersection_data(l1, l2)
+    return None if data is None else data[:2]
+
+
+def _segment_parameters(l1, l2, check_second=False):
+    """Return parameters, resolving only numerically uncertain bounds exactly."""
+    parameters = _intersection_parameters(l1, l2)
+    if parameters is None:
+        return None
+    t, u, ill_conditioned = parameters
+    # 長い直線の端点差や浅い角度で端の判定が不確かな場合だけ、float64 入力を
+    # 二進有理数として再計算する。通常経路は float 演算のままにする。
+    # Re-evaluate only uncertain bounds as exact dyadic input; keep the usual path fast.
+    near_first_end = min(abs(t), abs(t - 1.0)) <= 1e-5
+    near_second_end = check_second and min(abs(u), abs(u - 1.0)) <= 1e-5
+    if ill_conditioned or near_first_end or near_second_end:
+        exact = _exact_intersection_parameters(l1, l2)
+        if exact is not None:
+            return exact
+    return t, u
+
+
+def _point_at_parameter(line, parameter):
+    """Build a point from a line's start and local direction."""
+    r1, c1, r2, c2 = map(float, line)
+    return np.array([r1 + parameter * (r2 - r1),
+                     c1 + parameter * (c2 - c1)])
+
+
 def intersection_lines(l1, l2):
     """2 直線(各 2 点)の交点 (row, col) を返す(intersection_lines)。
 
     平行(なす角の正弦 < 1e-12)か、どちらかの直線の 2 点が一致するなら None。判定は長さに
     対する相対量で、座標の尺度に依らない(2026-11-05 敵対的検証 N1: 以前は外積の絶対値 < 1e-12 で、
     座標 1e-7 の直交する 2 直線を「平行」とした)。"""
-    r1, c1, r2, c2 = l1; r3, c3, r4, c4 = l2
-    d = (c1 - c2) * (r3 - r4) - (r1 - r2) * (c3 - c4)
-    n1 = float(np.hypot(r1 - r2, c1 - c2)); n2 = float(np.hypot(r3 - r4, c3 - c4))
-    if n1 == 0.0 or n2 == 0.0 or abs(d) <= 1e-12 * n1 * n2:
+    parameters = _intersection_parameters(l1, l2)
+    if parameters is None:
         return None
-    a = c1 * r2 - r1 * c2; b = c3 * r4 - r3 * c4
-    col = (a * (c3 - c4) - (c1 - c2) * b) / d
-    row = (a * (r3 - r4) - (r1 - r2) * b) / d
-    return np.array([row, col])
+    return _point_at_parameter(l1, parameters[0])
 
 
 def intersection_line_circle(line, center, radius):
