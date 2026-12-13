@@ -55,66 +55,68 @@ typedef struct
 	i64 st, n, as, ae;
 } F(lst_t);
 
-static inline F(lst_t) F(row)(const lstore_t *a, i64 r, i64 as, i64 ae)
+/* Fill a list view in caller-owned storage.  Do not pass this six-word structure by value:
+ * MinGW's AVX code generator otherwise makes 32-byte-aligned temporaries on a Windows ABI
+ * stack that promises only 16-byte alignment.
+ * 呼び出し元が持つ領域へ list view を書く。六語の構造体を値渡ししてはならない。MinGW の AVX
+ * コード生成器が 16-byte だけを保証する Windows ABI の stack 上に 32-byte 整列の一時領域を置くため。 */
+static inline void F(row)(F(lst_t) *l, const lstore_t *a, i64 r, i64 as, i64 ae)
 {
-	F(lst_t) l;
 	i64 b;
-	l.st = RS;
-	l.as = as;
-	l.ae = ae;
+	l->st = RS;
+	l->as = as;
+	l->ae = ae;
 	if (r < 0)
 	{
-		l.n = 0;
-		l.s = l.e = NULL;
-		return l;
+		l->n = 0;
+		l->s = l->e = NULL;
+		return;
 	}
 #if LRUNIMG
 	b = r * a->cap;
-	l.n = a->cnt[r];
+	l->n = a->cnt[r];
 #else
 	b = a->ptr[r];
-	l.n = a->ptr[r + 1] - b;
+	l->n = a->ptr[r + 1] - b;
 #endif
 #if LSOA
-	l.s = (const LT *)a->s + b;
-	l.e = (const LT *)a->e + b;
+	l->s = (const LT *)a->s + b;
+	l->e = (const LT *)a->e + b;
 #else
-	l.s = (const LT *)a->s + b * LREC + LSO;
-	l.e = (const LT *)a->s + b * LREC + LEO;
+	l->s = (const LT *)a->s + b * LREC + LSO;
+	l->e = (const LT *)a->s + b * LREC + LEO;
 #endif
-	return l;
 }
 
-static inline F(lst_t) F(vlist)(const F(vec_t) *v, i64 as, i64 ae)
+static inline void F(vlist)(F(lst_t) *l, const F(vec_t) *v, i64 as, i64 ae)
 {
-	F(lst_t) l;
-	l.s = v->s;
-	l.e = v->e;
-	l.st = 1;
-	l.n = v->n;
-	l.as = as;
-	l.ae = ae;
-	return l;
+	l->s = v->s;
+	l->e = v->e;
+	l->st = 1;
+	l->n = v->n;
+	l->as = as;
+	l->ae = ae;
 }
 
 /* union of two lists (each sorted by start; a list may overlap itself after widening) */
-static void F(u2)(F(lst_t) A, F(lst_t) B, F(vec_t) *o)
+static void F(u2)(const F(lst_t) *A, const F(lst_t) *B, F(vec_t) *o)
 {
 	i64 i = 0, j = 0, cs = 0, ce = 0;
 	int have = 0;
-	while (i < A.n || j < B.n)
+	while (i < A->n || j < B->n)
 	{
 		i64 s, e;
-		if (j >= B.n || (i < A.n && (i64)A.s[i * A.st] + A.as <= (i64)B.s[j * B.st] + B.as))
+		if (j >= B->n || (i < A->n && (i64)A->s[i * A->st] + A->as <=
+			(i64)B->s[j * B->st] + B->as))
 		{
-			s = (i64)A.s[i * A.st] + A.as;
-			e = (i64)A.e[i * A.st] + A.ae;
+			s = (i64)A->s[i * A->st] + A->as;
+			e = (i64)A->e[i * A->st] + A->ae;
 			i++;
 		}
 		else
 		{
-			s = (i64)B.s[j * B.st] + B.as;
-			e = (i64)B.e[j * B.st] + B.ae;
+			s = (i64)B->s[j * B->st] + B->as;
+			e = (i64)B->e[j * B->st] + B->ae;
 			j++;
 		}
 		if (e <= s)
@@ -146,13 +148,13 @@ static void F(u2)(F(lst_t) A, F(lst_t) B, F(vec_t) *o)
 }
 
 /* intersection (lists sorted, disjoint; empty elements skipped) */
-static void F(i2)(F(lst_t) A, F(lst_t) B, F(vec_t) *o)
+static void F(i2)(const F(lst_t) *A, const F(lst_t) *B, F(vec_t) *o)
 {
 	i64 i = 0, j = 0;
-	while (i < A.n && j < B.n)
+	while (i < A->n && j < B->n)
 	{
-		i64 s1 = (i64)A.s[i * A.st] + A.as, e1 = (i64)A.e[i * A.st] + A.ae;
-		i64 s2 = (i64)B.s[j * B.st] + B.as, e2 = (i64)B.e[j * B.st] + B.ae;
+		i64 s1 = (i64)A->s[i * A->st] + A->as, e1 = (i64)A->e[i * A->st] + A->ae;
+		i64 s2 = (i64)B->s[j * B->st] + B->as, e2 = (i64)B->e[j * B->st] + B->ae;
 		i64 s, e;
 		if (e1 <= s1)
 		{
@@ -190,21 +192,21 @@ static void F(i2)(F(lst_t) A, F(lst_t) B, F(vec_t) *o)
 }
 
 /* A minus B (both normalised, no offsets) */
-static void F(d2)(F(lst_t) A, F(lst_t) B, F(vec_t) *o)
+static void F(d2)(const F(lst_t) *A, const F(lst_t) *B, F(vec_t) *o)
 {
 	i64 j = 0;
-	for (i64 i = 0; i < A.n; i++)
+	for (i64 i = 0; i < A->n; i++)
 	{
-		i64 s = (i64)A.s[i * A.st] + A.as, e = (i64)A.e[i * A.st] + A.ae;
-		while (j < B.n && (i64)B.e[j * B.st] + B.ae <= s)
+		i64 s = (i64)A->s[i * A->st] + A->as, e = (i64)A->e[i * A->st] + A->ae;
+		while (j < B->n && (i64)B->e[j * B->st] + B->ae <= s)
 		{
 			j++;
 		}
 		{
 			i64 k = j;
-			while (k < B.n && (i64)B.s[k * B.st] + B.as < e)
+			while (k < B->n && (i64)B->s[k * B->st] + B->as < e)
 			{
-				i64 bs = (i64)B.s[k * B.st] + B.as, be = (i64)B.e[k * B.st] + B.ae;
+				i64 bs = (i64)B->s[k * B->st] + B->as, be = (i64)B->e[k * B->st] + B->ae;
 				if (bs > s)
 				{
 					F(vpush)(o, s, bs);
@@ -228,18 +230,18 @@ static void F(d2)(F(lst_t) A, F(lst_t) B, F(vec_t) *o)
 }
 
 /* one list through a transform: dilation coalesces, erosion drops empties */
-static void F(x1)(F(lst_t) A, int erode, F(vec_t) *o)
+static void F(x1)(const F(lst_t) *A, int erode, F(vec_t) *o)
 {
 	if (!erode)
 	{
-		F(lst_t) z = A;
+		F(lst_t) z = *A;
 		z.n = 0;
-		F(u2)(A, z, o);
+		F(u2)(A, &z, o);
 		return;
 	}
-	for (i64 i = 0; i < A.n; i++)
+	for (i64 i = 0; i < A->n; i++)
 	{
-		i64 s = (i64)A.s[i * A.st] + A.as, e = (i64)A.e[i * A.st] + A.ae;
+		i64 s = (i64)A->s[i * A->st] + A->as, e = (i64)A->e[i * A->st] + A->ae;
 		if (s < e)
 		{
 			F(vpush)(o, s, e);
@@ -248,11 +250,11 @@ static void F(x1)(F(lst_t) A, int erode, F(vec_t) *o)
 }
 
 /* x clip to [x0, x1) */
-static void F(clip1)(F(lst_t) A, i64 x0, i64 x1, F(vec_t) *o)
+static void F(clip1)(const F(lst_t) *A, i64 x0, i64 x1, F(vec_t) *o)
 {
-	for (i64 i = 0; i < A.n; i++)
+	for (i64 i = 0; i < A->n; i++)
 	{
-		i64 s = (i64)A.s[i * A.st] + A.as, e = (i64)A.e[i * A.st] + A.ae;
+		i64 s = (i64)A->s[i * A->st] + A->as, e = (i64)A->e[i * A->st] + A->ae;
 		if (s < x0)
 		{
 			s = x0;
@@ -430,7 +432,9 @@ static void F(pass)(lstore_t *o, const geom_t *T, const lstore_t *S, const geom_
 				i64 sr = geom_row(G, cc, p->d1);
 				if (sr >= 0)
 				{
-					F(x1)(F(row)(S, sr, p->a1s, p->a1e), p->erode, out);
+					F(lst_t) l;
+					F(row)(&l, S, sr, p->a1s, p->a1e);
+					F(x1)(&l, p->erode, out);
 				}
 			}
 			else if (p->kind == PK_CLIP)
@@ -438,26 +442,30 @@ static void F(pass)(lstore_t *o, const geom_t *T, const lstore_t *S, const geom_
 				i64 sr = geom_row(G, cc, p->d1);
 				if (sr >= 0)
 				{
-					F(clip1)(F(row)(S, sr, 0, 0), p->x0, p->x1, out);
+					F(lst_t) l;
+					F(row)(&l, S, sr, 0, 0);
+					F(clip1)(&l, p->x0, p->x1, out);
 				}
 			}
 			else if (p->kind == PK_PAIR)
 			{
-				F(lst_t) l1 = F(row)(S, geom_row(G, cc, p->d1), p->a1s, p->a1e);
+				F(lst_t) l1;
+				F(row)(&l1, S, geom_row(G, cc, p->d1), p->a1s, p->a1e);
 				if (!p->two)
 				{
-					F(x1)(l1, 0, out);
+					F(x1)(&l1, 0, out);
 				}
 				else
 				{
-					F(lst_t) l2 = F(row)(S, geom_row(G, cc, p->d2), p->a2s, p->a2e);
+					F(lst_t) l2;
+					F(row)(&l2, S, geom_row(G, cc, p->d2), p->a2s, p->a2e);
 					if (p->erode)
 					{
-						F(i2)(l1, l2, out);
+						F(i2)(&l1, &l2, out);
 					}
 					else
 					{
-						F(u2)(l1, l2, out);
+						F(u2)(&l1, &l2, out);
 					}
 				}
 			}
@@ -486,7 +494,7 @@ static void F(pass)(lstore_t *o, const geom_t *T, const lstore_t *S, const geom_
 					sr = geom_row(G, cc, d);
 					if (p->erode)
 					{
-						l = F(row)(S, sr, -rw[nl], -rw[nl + 1]);
+						F(row)(&l, S, sr, -rw[nl], -rw[nl + 1]);
 						if (l.n == 0)
 						{
 							dead = 1;
@@ -495,7 +503,7 @@ static void F(pass)(lstore_t *o, const geom_t *T, const lstore_t *S, const geom_
 					}
 					else
 					{
-						l = F(row)(S, sr, rw[nl], rw[nl + 1]);
+						F(row)(&l, S, sr, rw[nl], rw[nl + 1]);
 						if (l.n == 0)
 						{
 							continue;
@@ -504,16 +512,20 @@ static void F(pass)(lstore_t *o, const geom_t *T, const lstore_t *S, const geom_
 					acc[1 - cur].n = 0;
 					if (!started)
 					{
-						F(x1)(l, p->erode, &acc[1 - cur]);
+						F(x1)(&l, p->erode, &acc[1 - cur]);
 						started = 1;
 					}
 					else if (p->erode)
 					{
-						F(i2)(F(vlist)(&acc[cur], 0, 0), l, &acc[1 - cur]);
+						F(lst_t) prior;
+						F(vlist)(&prior, &acc[cur], 0, 0);
+						F(i2)(&prior, &l, &acc[1 - cur]);
 					}
 					else
 					{
-						F(u2)(F(vlist)(&acc[cur], 0, 0), l, &acc[1 - cur]);
+						F(lst_t) prior;
+						F(vlist)(&prior, &acc[cur], 0, 0);
+						F(u2)(&prior, &l, &acc[1 - cur]);
 					}
 					cur = 1 - cur;
 					if (p->erode && acc[cur].n == 0)
@@ -807,18 +819,20 @@ RR_API int F(lab_setop)(const lstore_t *a, const lstore_t *b, i64 nrows, int op,
 		for (i64 r = bb[c]; r < bb[c + 1]; r++)
 		{
 			i64 before = v[c].n;
-			F(lst_t) la = F(row)(&va, r, 0, 0), lb = F(row)(&vb, r, 0, 0);
+			F(lst_t) la, lb;
+			F(row)(&la, &va, r, 0, 0);
+			F(row)(&lb, &vb, r, 0, 0);
 			if (op == 0)
 			{
-				F(u2)(la, lb, &v[c]);
+				F(u2)(&la, &lb, &v[c]);
 			}
 			else if (op == 1)
 			{
-				F(i2)(la, lb, &v[c]);
+				F(i2)(&la, &lb, &v[c]);
 			}
 			else
 			{
-				F(d2)(la, lb, &v[c]);
+				F(d2)(&la, &lb, &v[c]);
 			}
 			cnt[r] = v[c].n - before;
 		}
@@ -905,7 +919,8 @@ RR_API int F(lab_to_dense)(const lstore_t *a, i64 nrows, i64 W, i64 upp, uint8_t
 	for (r = 0; r < nrows; r++)
 	{
 		uint8_t *row = out + r * W;
-		F(lst_t) l = F(row)(&va, r, 0, 0);
+		F(lst_t) l;
+		F(row)(&l, &va, r, 0, 0);
 		memset(row, 0, (size_t)W);
 		for (i64 i = 0; i < l.n; i++)
 		{
