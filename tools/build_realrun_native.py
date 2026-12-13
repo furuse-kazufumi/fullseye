@@ -57,7 +57,11 @@ LAYOUT_LIB = "librr_layouts" + LIB_SUFFIX
 #: MinGW OpenMP runtime DLLs copied next to the library (when not linked statically)
 MINGW_RUNTIME_DLLS = ("libgomp-1.dll", "libwinpthread-1.dll")
 
+# The second function has the loop shape of the library: a 64-bit loop variable declared
+# before ``#pragma omp ... for`` (MSVC's OpenMP 2.0 rejects a declaration in the for-init,
+# C3015) and the clauses the library uses.  A compiler that fails here would fail there.
 OPENMP_PROBE = r"""
+#include <stdint.h>
 #include <omp.h>
 int rr_probe(void)
 {
@@ -65,6 +69,14 @@ int rr_probe(void)
 #pragma omp parallel reduction(+:n)
 	n += 1;
 	return n + omp_get_max_threads();
+}
+int64_t rr_probe_loop(int64_t m, int nt)
+{
+	int64_t i, n = 0;
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nt) reduction(+:n)
+	for (i = 0; i < m; i++)
+		n += i;
+	return n;
 }
 """
 

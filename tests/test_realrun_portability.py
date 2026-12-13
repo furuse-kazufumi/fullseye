@@ -132,6 +132,36 @@ def test_main_exit_status_on_compile_error(tmp_path, monkeypatch, capsys):
     assert "compile failed" in capsys.readouterr().err
 
 
+def test_openmp_probe_has_the_library_loop_shape():
+    assert "int64_t i, n = 0;" in B.OPENMP_PROBE
+    assert "schedule(dynamic, 1) num_threads(nt) reduction(+:n)" in B.OPENMP_PROBE
+    assert "for (i = 0;" in B.OPENMP_PROBE
+
+
+def test_no_declarations_in_openmp_for_init():
+    """MSVC's OpenMP 2.0 rejects ``for (int64_t i = ...`` under ``#pragma omp ... for``
+    (C3015): every such loop declares its variable before the pragma."""
+    import re
+    bad = []
+    for name in ("realrun_fast.c", "rr_layout_kern.h", "rr_layouts.c"):
+        path = os.path.join(_ROOT, "realrun", "csrc", name)
+        if not os.path.isfile(path):
+            continue
+        with open(path) as fh:
+            lines = fh.read().splitlines()
+        for k, line in enumerate(lines):
+            if not re.match(r"\s*#\s*pragma\s+omp\b.*\bfor\b", line):
+                continue
+            j = k
+            while j < len(lines) and lines[j].rstrip().endswith("\\"):
+                j += 1                  # a pragma continued over several lines
+            j += 1
+            nxt = lines[j].strip() if j < len(lines) else ""
+            if re.match(r"for\s*\(\s*[A-Za-z_][\w\s\*]*\s+[A-Za-z_]\w*\s*=", nxt):
+                bad.append("%s:%d" % (name, j + 1))
+    assert not bad, "declaration in an OpenMP for-init: " + ", ".join(bad)
+
+
 # ------------------------------------------------------------------- benchmark ---
 _BENCH = os.path.join(_ROOT, "tools", "realrun_bench")
 

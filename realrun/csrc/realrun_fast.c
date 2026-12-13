@@ -1157,8 +1157,9 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 		 * slower. */
 		int nt = nthreads_for(nnear / 64);
 		i64 sl = imax(own[0], 0), sr = imax(own[1], 0);
+		i64 i;
 #pragma omp parallel for schedule(static) num_threads(nt)
-		for (i64 i = 0; i < nnear; i++)
+		for (i = 0; i < nnear; i++)
 		{
 			i64 r = near[i], n = a->cnt[r];
 			const i64 *ss, *ee;
@@ -1384,8 +1385,9 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 	a->xe[0] = x1 + padu;
 	{
 		int nt = nthreads_for(side);
+		i64 i;
 #pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
-		for (i64 i = 0; i < nchg; i++)
+		for (i = 0; i < nchg; i++)
 		{
 			i64 r = chg[i], n = a->cnt[r], q = soff[r], k = 0;
 			int f = fl[r];
@@ -1520,8 +1522,9 @@ static void rs_from_chunks(rs_t *o, i64 nrows, chunks_t *ch, i64 *cnt, i64 *cand
 	o->own = 1;
 	o->xs = o->xe = NULL;
 	o->virt = 0;
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < ch->nch; c++)
+	for (c = 0; c < ch->nch; c++)
 	{
 		i64 p = base[c];
 		if (ch->v[c].n)
@@ -1800,8 +1803,9 @@ static void rs_pair(rs_t *o, const grid_t *g, const rs_t *A, const i64 *oA, i64 
 	cand = mask_rows(mask, nrows, &ncand);
 	nt = nthreads_for((ncand * 4 + rs_total(A) + rs_total(B)) / RUNS_GRAIN);
 	chunks_init(&ch, ncand, chunk_count(ncand, nt));
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < ch.nch; c++)
+	for (c = 0; c < ch.nch; c++)
 	{
 		vec2_t *v = &ch.v[c];
 		i64 cc[MAXLEAD];
@@ -1869,8 +1873,9 @@ static void rs_x(rs_t *o, const grid_t *g, const rs_t *A, i64 lo, i64 hi, int er
 	chunks_t ch;
 	memcpy(cand, A->occ, sizeof(i64) * (size_t)ncand);
 	chunks_init(&ch, ncand, chunk_count(ncand, nt));
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < ch.nch; c++)
+	for (c = 0; c < ch.nch; c++)
 	{
 		vec2_t *v = &ch.v[c];
 		v2_init(v, 64);
@@ -2193,8 +2198,9 @@ static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *o
 		v2_init(&sc.b, 256);
 		sc.bnd = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 2));
 		sc.bnd2 = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 2));
+		i64 c;
 #pragma omp for schedule(dynamic, 1)
-		for (i64 c = 0; c < ch.nch; c++)
+		for (c = 0; c < ch.nch; c++)
 		{
 			vec2_t *v = &ch.v[c];
 			i64 cc[MAXLEAD];
@@ -2623,8 +2629,9 @@ static void emit_rs(rr_out_t *out, const grid_t *g, const rs_t *A, int clip,
 		nout = ig.nrows;
 	}
 	/* occupied work rows ascend, and so do their output keys */
+	i64 i;
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 i = 0; i < nocc; i++)
+	for (i = 0; i < nocc; i++)
 	{
 		i64 w = A->occ[i], n = A->cnt[w], k = 0;
 		const i64 *as = rs_sp(A, w), *ae = rs_ep(A, w);
@@ -2688,7 +2695,7 @@ static void emit_rs(rr_out_t *out, const grid_t *g, const rs_t *A, int clip,
 	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 i = 0; i < nocc; i++)
+	for (i = 0; i < nocc; i++)
 	{
 		i64 w = A->occ[i], n, p;
 		const i64 *as, *ae;
@@ -2884,8 +2891,9 @@ static void bits_pair(bits_t *dst, const grid_t *g, const bits_t *A, const i64 *
 	{
 		u64 *ta = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
 		u64 *tb = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+		i64 c;
 #pragma omp for schedule(dynamic, 1)
-		for (i64 c = 0; c < nch; c++)
+		for (c = 0; c < nch; c++)
 		{
 			i64 r0 = (g->nrows * c) / nch, r1 = (g->nrows * (c + 1)) / nch;
 			i64 cc[MAXLEAD];
@@ -2955,8 +2963,9 @@ static void bits_x(bits_t *dst, const bits_t *A, i64 lo, i64 hi, int erode, int 
 	{
 		u64 *t1buf = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1)), *t1 = t1buf;
 		u64 *t2 = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+		i64 r;
 #pragma omp for schedule(static)
-		for (i64 r = 0; r < A->nrows; r++)
+		for (r = 0; r < A->nrows; r++)
 		{
 			const u64 *src = A->w + r * nw;
 			u64 *d = dst->w + r * nw;
@@ -3058,8 +3067,9 @@ static void bits_rows(bits_t *dst, const grid_t *g, const bits_t *A, i64 m, cons
 		bits_x(&vb[k], A, ulo[k], uhi[k], erode, last);
 	}
 	nt = nthreads_for(g->nrows * nw * m);
+	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 r = 0; r < g->nrows; r++)
+	for (r = 0; r < g->nrows; r++)
 	{
 		i64 cc[MAXLEAD];
 		u64 *d = dst->w + r * nw;
@@ -3120,8 +3130,9 @@ static void bits_pack(bits_t *b, const rs_t *A, i64 nrows, i64 nw, i64 bx0, i64 
 {
 	int nt = nthreads_for(nrows * nw + rs_total(A));
 	bits_alloc(b, nrows, nw, 0);
+	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 r = 0; r < nrows; r++)
+	for (r = 0; r < nrows; r++)
 	{
 		u64 *row = b->w + r * nw;
 		int sh = rr_ctz64((u64)upp);
@@ -3224,8 +3235,9 @@ static void emit_bits(rr_out_t *out, const grid_t *g, const bits_t *B, const i64
 	cnt = (i64 *)xcalloc((size_t)(ig.nrows + 1), sizeof(i64));
 	offs = (i64 *)xmalloc(sizeof(i64) * (size_t)(ig.nrows + 1));
 	nt = nthreads_for(ig.nrows * B->nw * 2);
+	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 r = 0; r < ig.nrows; r++)
+	for (r = 0; r < ig.nrows; r++)
 	{
 		i64 c[MAXLEAD], w = 0;
 		grid_coords(&ig, r, c);
@@ -3246,7 +3258,7 @@ static void emit_bits(rr_out_t *out, const grid_t *g, const bits_t *B, const i64
 	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 r = 0; r < ig.nrows; r++)
+	for (r = 0; r < ig.nrows; r++)
 	{
 		i64 c[MAXLEAD], w = 0, p = offs[r], n;
 		if (!cnt[r])
@@ -3530,8 +3542,9 @@ static void emit_bitrows(rr_out_t *out, const u64 *bits, i64 nrows, i64 nw, cons
 	out->ptr = offs;
 	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 r = 0; r < nrows; r++)
+	for (r = 0; r < nrows; r++)
 	{
 		i64 p = offs[r], k;
 		if (!cnt[r])
@@ -3831,8 +3844,9 @@ static void dist_lead(u16 *restrict out, const u16 *restrict in, const uint8_t *
 	i64 fy = rstride / W, fo = ostride / W;
 	int nt = nthreads_for(nouter * ny * W * (2 * R + 1) / 16);
 	/* one flat loop over (o, y): what collapse(2) did, also under OpenMP 2.0 (MSVC) */
+	i64 k;
 #pragma omp parallel for schedule(dynamic, 16) num_threads(nt)
-	for (i64 k = 0; k < nouter * ny; k++)
+	for (k = 0; k < nouter * ny; k++)
 	{
 		{
 			i64 o = k / ny, y = k % ny;
@@ -3950,8 +3964,9 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
 			i64 *ps = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
 			i64 *pe = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
 			int sh = rr_ctz64((u64)upp);
+			i64 r;
 #pragma omp for schedule(dynamic, 16)
-			for (i64 r = 0; r < g.nrows; r++)
+			for (r = 0; r < g.nrows; r++)
 			{
 				i64 a = rp[r], b = rp[r + 1];
 				u16 *row = f + r * Wp;
@@ -4009,8 +4024,9 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
 		}
 		bits = (u64 *)xmalloc(sizeof(u64) * (size_t)(g.nrows * nw + 1));
 		cnt = (i64 *)xcalloc((size_t)(g.nrows + 1), sizeof(i64));
+		i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
-		for (i64 r = 0; r < g.nrows; r++)
+		for (r = 0; r < g.nrows; r++)
 		{
 			u64 *b = bits + r * nw;
 			const u16 *row = res + r * Wp;
@@ -4278,8 +4294,9 @@ RR_API int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 			{
 				i64 tot = acc.nrows * acc.nw;
 				int nt = nthreads_for(tot);
+				i64 i;
 #pragma omp parallel for schedule(static) num_threads(nt)
-				for (i64 i = 0; i < tot; i++)
+				for (i = 0; i < tot; i++)
 				{
 					if (erode)
 					{
@@ -4339,8 +4356,9 @@ RR_API int rr_setop(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, cons
 	bnd[nch] = nrows;
 	cnt = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
 	v = (vec2_t *)xcalloc((size_t)nch, sizeof(vec2_t));
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		i64 r0 = bnd[c], r1 = bnd[c + 1];
 		v2_init(&v[c], (ap[r1] - ap[r0]) + (bp[r1] - bp[r0]) + 16);
@@ -4377,7 +4395,7 @@ RR_API int rr_setop(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, cons
 	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		i64 m = v[c].n, p = base[c];
 		if (m)
@@ -4409,8 +4427,9 @@ RR_API int rr_from_dense(const uint8_t *m, i64 rows, i64 W, i64 upp, rr_out_t *o
 	i64 *cnt = (i64 *)xcalloc((size_t)(rows + 1), sizeof(i64));
 	int nt = nthreads_for(rows * W / 8);
 	memset(out, 0, sizeof(*out));
+	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 r = 0; r < rows; r++)
+	for (r = 0; r < rows; r++)
 	{
 		cnt[r] = RR_PICK(dense_row_bits)(m + r * W, bits + r * nw, W, nw);
 	}
@@ -4450,8 +4469,9 @@ RR_API int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 
 #pragma omp parallel num_threads(nt)
 	{
 		u64 *b = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+		i64 r;
 #pragma omp for schedule(static)
-		for (i64 r = 0; r < rows; r++)
+		for (r = 0; r < rows; r++)
 		{
 			uint8_t *row = m + r * W;
 			if (rp[r] == rp[r + 1])
@@ -4648,8 +4668,9 @@ RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 up
 			i64 cap = 1024;
 			double *buf = (double *)xmalloc(sizeof(double) * (size_t)cap);
 			double *tmp = (double *)xmalloc(sizeof(double) * (size_t)cap);
+			i64 r;
 #pragma omp for schedule(dynamic, 64)
-			for (i64 r = 0; r < g.nrows; r++)
+			for (r = 0; r < g.nrows; r++)
 			{
 				const double *vrow = vals + r * W;
 				i64 d0 = D.off[r], d1 = D.off[r + 1];
@@ -4701,8 +4722,9 @@ RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 up
 		prun_build(&S, g.nrows, supk[a], sups[a], supe[a], upp);
 		nxt = (double *)xmalloc(sizeof(double) * (size_t)(S.npix + 1));
 		nt = nthreads_for(S.npix * (2 * R + 1) + g.nrows);
+		i64 r;
 #pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
-		for (i64 r = 0; r < g.nrows; r++)
+		for (r = 0; r < g.nrows; r++)
 		{
 			i64 cc[MAXLEAD];
 			int first = 1;
@@ -4773,8 +4795,9 @@ RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 up
 	/* write the output Domain */
 	prun_build(&O, g.nrows, ok_, os, oe, upp);
 	nt = nthreads_for(O.npix + g.nrows);
+	i64 r;
 #pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
-	for (i64 r = 0; r < g.nrows; r++)
+	for (r = 0; r < g.nrows; r++)
 	{
 		i64 j = P.off[r], j1 = P.off[r + 1];
 		for (i64 i = O.off[r]; i < O.off[r + 1]; i++)
@@ -4819,8 +4842,9 @@ RR_API double *rr_alloc_f64(i64 n)
 RR_API void rr_copy_f32(double *dst, const float *src, i64 n)
 {
 	int nt = nthreads_for(n / 4);
+	i64 i;
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 i = 0; i < n; i++)
+	for (i = 0; i < n; i++)
 	{
 		dst[i] = (double)src[i];
 	}
@@ -4835,8 +4859,9 @@ RR_API void rr_copy(double *dst, const double *src, i64 n)
 	{
 		nch = 1;
 	}
+	i64 c;
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		i64 a = (n * c) / nch, b = (n * (c + 1)) / nch;
 		memcpy(dst + a, src + a, sizeof(double) * (size_t)(b - a));
@@ -4937,8 +4962,9 @@ static void fam_finish(rr_fam_t *o, int nlead, const i64 *coords)
 	o->blo = (i64 *)xcalloc((size_t)(m * nlead + 1), sizeof(i64));
 	o->bsh = (i64 *)xcalloc((size_t)(m * nlead + 1), sizeof(i64));
 	o->roff = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	i64 i;
 #pragma omp parallel for schedule(dynamic, 256) num_threads(nt)
-	for (i64 i = 0; i < m; i++)
+	for (i = 0; i < m; i++)
 	{
 		i64 a = o->eptr[i], b = o->eptr[i + 1], rows = 1;
 		if (a == b)
@@ -4969,7 +4995,7 @@ static void fam_finish(rr_fam_t *o, int nlead, const i64 *coords)
 	o->nrp = o->roff[m];
 	o->rptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(o->nrp + 1));
 #pragma omp parallel for schedule(dynamic, 256) num_threads(nt)
-	for (i64 i = 0; i < m; i++)
+	for (i = 0; i < m; i++)
 	{
 		i64 a = o->eptr[i], b = o->eptr[i + 1], p = a, base = o->roff[i];
 		i64 j = 0;
@@ -5035,8 +5061,9 @@ RR_API int rr_fam_moments(const rr_fam_in_t *F, i64 *area, i64 *sx, i64 *sc)
 {
 	int nl = (int)F->nlead;
 	int nt = nthreads_for(F->eptr[F->m] - F->eptr[0] + F->m * 4);
+	i64 i;
 #pragma omp parallel for schedule(dynamic, 256) num_threads(nt)
-	for (i64 i = 0; i < F->m; i++)
+	for (i = 0; i < F->m; i++)
 	{
 		i64 nr = fam_rows(F, i), base = F->roff[i];
 		i64 c[MAXLEAD], ar = 0, mx = 0, mc[MAXLEAD];
@@ -5128,8 +5155,9 @@ static void fam_from_chunks(rr_fam_t *out, i64 m, int nlead, vec3_t *v, const i6
 	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
 	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
 	coords = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n * nlead + 1));
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		i64 p = cbase[c], q = 0;
 		if (v[c].n)
@@ -5186,8 +5214,9 @@ RR_API int rr_fam_setop(const rr_fam_in_t *A, int a_single, const rr_fam_in_t *B
 	olo = (i64 *)xcalloc((size_t)(m * nl + 1), sizeof(i64));
 	osh = (i64 *)xcalloc((size_t)(m * nl + 1), sizeof(i64));
 	v = (vec3_t *)xcalloc((size_t)nch, sizeof(vec3_t));
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		vec3_t *vc = &v[c];
 		vec2_t tmp;
@@ -5327,8 +5356,9 @@ static void fam_by_row(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i6
 	i64 *cnt, *pos;
 	int nt = nthreads_for(n + F->m * 4);
 	grid_init(&bx, nl, shape);
+	i64 i;
 #pragma omp parallel for schedule(dynamic, 256) num_threads(nt)
-	for (i64 i = 0; i < F->m; i++)
+	for (i = 0; i < F->m; i++)
 	{
 		i64 nr = fam_rows(F, i), base = F->roff[i];
 		i64 c[MAXLEAD];
@@ -5419,8 +5449,9 @@ RR_API int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
 	bnd = balanced_bounds(rp, nrows, nch);
 	cnt = (i64 *)xcalloc((size_t)(nrows + 1), sizeof(i64));
 	v = (vec2_t *)xcalloc((size_t)nch, sizeof(vec2_t));
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		i64 cap = 64;
 		i64 *buf = (i64 *)xmalloc(sizeof(i64) * (size_t)(2 * cap));
@@ -5500,7 +5531,7 @@ RR_API int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
 	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		i64 p = base[c];
 		if (v[c].n)
@@ -5544,8 +5575,9 @@ RR_API int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
 	/* element of every selected run (runs of a row come in element order) */
 	elem = (i64 *)xmalloc(sizeof(i64) * (size_t)(nsel + 1));
 	nt = nthreads_for(nsel * 4 + F->m);
+	i64 t;
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 t = 0; t < nsel; t++)
+	for (t = 0; t < nsel; t++)
 	{
 		i64 p = idx[t], a = 0, b = F->m;
 		while (b - a > 1)
@@ -5563,8 +5595,9 @@ RR_API int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
 		elem[t] = a + 1;
 	}
 	nt = nthreads_for(nsel * 4 + nrows);
+	i64 r;
 #pragma omp parallel for schedule(dynamic, 64) num_threads(nt) reduction(|:bad)
-	for (i64 r = 0; r < nrows; r++)
+	for (r = 0; r < nrows; r++)
 	{
 		for (i64 t = rp[r]; t < rp[r + 1]; t++)
 		{
@@ -5641,8 +5674,9 @@ RR_API int rr_fam_from_labels(const void *img, int is64, i64 rows, i64 W, int nl
 		return -1;
 	}
 	grid_init(&g, nlead, lead);
+	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt) reduction(|:bad)
-	for (i64 r = 0; r < rows; r++)
+	for (r = 0; r < rows; r++)
 	{
 		i64 k = 0, prev = 0;
 		for (i64 x = 0; x < W; x++)
@@ -5678,7 +5712,7 @@ RR_API int rr_fam_from_labels(const void *img, int is64, i64 rows, i64 W, int nl
 	rl = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
 	rr_ = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 r = 0; r < rows; r++)
+	for (r = 0; r < rows; r++)
 	{
 		i64 k = rc[r], prev = 0;
 		for (i64 x = 0; x < W; x++)
@@ -5881,8 +5915,9 @@ RR_API int rr_connection(const i64 *ptr, const i64 *s, const i64 *e, int nlead, 
 		free(b2);
 		free(wk);
 	}
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		i64 r0 = zb[c] * slab, r1 = zb[c + 1] * slab, cc[MAXLEAD], t[MAXLEAD];
 		for (i64 p = ptr[r0]; p < ptr[r1]; p++)
@@ -6148,8 +6183,9 @@ RR_API int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i6
 			cur = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
 			memcpy(cur, cnt, sizeof(i64) * (size_t)(nrows + 1));
 		}
+		i64 sh;
 #pragma omp parallel for schedule(dynamic, 4) num_threads(nt)
-		for (i64 sh = 0; sh < nsh; sh++)
+		for (sh = 0; sh < nsh; sh++)
 		{
 			for (i64 j = sp[sh]; j < sp[sh + 1]; j++)
 			{
@@ -6400,8 +6436,9 @@ RR_API int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, con
 			out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 			out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
 		}
+		i64 sh;
 #pragma omp parallel for schedule(dynamic, 4) num_threads(nt)
-		for (i64 sh = 0; sh < nsh; sh++)
+		for (sh = 0; sh < nsh; sh++)
 		{
 			i64 r0 = ss[sh] * ga.stride[0], r1 = ss[sh + 1] * ga.stride[0], c[MAXLEAD];
 			i64 g[MAXLEAD];
@@ -6526,8 +6563,9 @@ RR_API int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64
 			out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
 			coords = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n * nl + 1));
 		}
+		i64 i;
 #pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
-		for (i64 i = 0; i < m; i++)
+		for (i = 0; i < m; i++)
 		{
 			const rr_atlas_t *A;
 			grid_t ga;

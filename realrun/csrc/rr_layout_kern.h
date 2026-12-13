@@ -297,8 +297,9 @@ static void F(assemble)(lstore_t *o, i64 nrows, i64 nch, const i64 *b, F(vec_t) 
 		o->cnt = (int32_t *)xmalloc(sizeof(int32_t) * (size_t)(nrows + 1));
 		o->s = xmalloc(sizeof(LT) * (size_t)(nrows * cap + 1));
 		o->e = xmalloc(sizeof(LT) * (size_t)(nrows * cap + 1));
+		i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-		for (i64 c = 0; c < nch; c++)
+		for (c = 0; c < nch; c++)
 		{
 			i64 p = 0;
 			for (i64 r = b[c]; r < b[c + 1]; r++)
@@ -324,8 +325,9 @@ static void F(assemble)(lstore_t *o, i64 nrows, i64 nch, const i64 *b, F(vec_t) 
 #else
 	o->s = xmalloc(sizeof(LT) * (size_t)(tot * LREC + 1));
 #endif
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		i64 p = base[c];
 #if LSOA
@@ -411,8 +413,9 @@ static void F(pass)(lstore_t *o, const geom_t *T, const lstore_t *S, const geom_
 	}
 	cnt = (i64 *)xmalloc(sizeof(i64) * (size_t)(T->nrows + 1));
 	v = (F(vec_t) *)xcalloc((size_t)nch, sizeof(F(vec_t)));
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		i64 cc[LAB_MAXL];
 		F(vec_t) *out = &v[c];
@@ -607,8 +610,9 @@ static void F(publish)(lstore_t *o)
 #else
 		int32_t *k = (int32_t *)xmalloc(sizeof(int32_t) * (size_t)(o->n + 1));
 #endif
+		i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
-		for (i64 r = 0; r < nrows; r++)
+		for (r = 0; r < nrows; r++)
 		{
 			for (i64 i = o->ptr[r]; i < o->ptr[r + 1]; i++)
 			{
@@ -795,8 +799,9 @@ RR_API int F(lab_setop)(const lstore_t *a, const lstore_t *b, i64 nrows, int op,
 	}
 	cnt = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
 	v = (F(vec_t) *)xcalloc((size_t)nch, sizeof(F(vec_t)));
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		for (i64 r = bb[c]; r < bb[c + 1]; r++)
 		{
@@ -836,8 +841,9 @@ RR_API int F(lab_from_dense)(const uint8_t *m, i64 nrows, i64 W, i64 upp, lstore
 	{
 		bb[c] = (nrows * c) / nch;
 	}
+	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
-	for (i64 c = 0; c < nch; c++)
+	for (c = 0; c < nch; c++)
 	{
 		for (i64 r = bb[c]; r < bb[c + 1]; r++)
 		{
@@ -893,8 +899,9 @@ RR_API int F(lab_to_dense)(const lstore_t *a, i64 nrows, i64 W, i64 upp, uint8_t
 		sh++;
 	}
 	F(view_in)(&va, a, nrows);
+	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
-	for (i64 r = 0; r < nrows; r++)
+	for (r = 0; r < nrows; r++)
 	{
 		uint8_t *row = out + r * W;
 		F(lst_t) l = F(row)(&va, r, 0, 0);
