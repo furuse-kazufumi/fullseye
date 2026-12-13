@@ -576,17 +576,24 @@ def int64_empty(n):
     return np.frombuffer(buf, np.int64)
 
 
+#: dense results of at least this many bytes come from the library's block cache (see
+#: :func:`empty_bool`): 256 KiB on Windows, where every large ``malloc`` is fresh memory;
+#: 4 MiB elsewhere, where the few microseconds of the ctypes wrapper would show on small
+#: arrays and glibc already reuses freed heap memory
+EMPTY_FROM_CACHE_MIN = (1 << 18) if os.name == "nt" else (1 << 22)
+
+
 def empty_bool(shape):
-    """Uninitialised C-contiguous bool array for a dense result.  Large ones (256 KiB or
-    more) live in a block of the library's cache, so a repeated conversion reuses the pages
-    of a freed result instead of taking fresh memory from the system each time (on Windows
-    every large ``malloc`` is fresh, zero-filled memory faulted in page by page; glibc
-    reuses freed heap memory).  Freed with the array; small ones are plain ``np.empty``."""
+    """Uninitialised C-contiguous bool array for a dense result.  Large ones
+    (:data:`EMPTY_FROM_CACHE_MIN`) live in a block of the library's cache, so a repeated
+    conversion reuses the pages of a freed result instead of taking fresh memory from the
+    system each time (on Windows every large ``malloc`` is fresh, zero-filled memory faulted
+    in page by page).  Freed with the array; smaller ones are plain ``np.empty``."""
     n = 1
     for d in shape:
         n *= int(d)
     lib = _load()
-    if lib is None or n < (1 << 18):
+    if lib is None or n < max(EMPTY_FROM_CACHE_MIN, 1 << 18):
         return np.empty(shape, bool)
     ptr = lib.rr_alloc_f64((n + 7) // 8)
     buf = (ct.c_uint8 * n).from_address(ptr)

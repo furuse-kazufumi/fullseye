@@ -276,9 +276,10 @@ def test_byte_masks_need_no_bool_copy():
         assert RunSet.from_dense(raw[:, ::2]).equals(RunSet.from_dense(m[:, ::2]))
 
 
-def test_dense_result_from_library_cache():
+def test_dense_result_from_library_cache(monkeypatch):
     from realrun.runset import RunSet
 
+    monkeypatch.setattr(_native, "EMPTY_FROM_CACHE_MIN", 1 << 18)   # the Windows threshold
     rng = np.random.default_rng(4)
     m = rng.random((64, 64, 80)) < 0.3          # 327680 bytes: above the cache threshold
     A = RunSet.from_dense(m)
@@ -287,6 +288,8 @@ def test_dense_result_from_library_cache():
         assert d.dtype == bool and d.shape == m.shape and d.flags.c_contiguous
         assert d.flags.writeable
         np.testing.assert_array_equal(d, m)
+        if _native.available():
+            assert d.base is not None             # a block of the library's cache
         d[0, 0, 0] = not d[0, 0, 0]              # writable, independent of A
     np.testing.assert_array_equal(A.to_dense(), m)
     small = _native.empty_bool((3, 5))
