@@ -114,7 +114,9 @@ on `(case, impl, threads)` and prints the ratio last / first.
 ## Adapters
 
 An adapter is a Python file.  `--impl NAME` loads `adapters/NAME.py`; `--impl PATH.py`
-loads any file; `:key=value,key=value` after either passes options to `configure`.  The
+loads any file; `:key=value,key=value` after either passes options to `configure` (the
+options start at the first `:` followed by `key=`, so `C:\dir\a.py:k=v` and Windows paths
+in values work; values cannot contain commas).  The
 harness never needs editing.  The contract is five members: `name`, `supports(case)`,
 `prepare(case, inputs)` (untimed), `run(prepared, case)` (timed; the operation is
 `case.op` with `case.params`) and `to_dense(result, case)` (untimed).

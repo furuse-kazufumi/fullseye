@@ -127,3 +127,76 @@ def test_main_exit_status_on_compile_error(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(B, "build", build)
     assert B.main(["--out", str(tmp_path / "x.so"), "--cc", _GCC]) == 2
     assert "compile failed" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------- benchmark ---
+_BENCH = os.path.join(_ROOT, "tools", "realrun_bench")
+
+
+@pytest.fixture(scope="module")
+def rrbench():
+    sys.path.insert(0, _BENCH)
+    try:
+        yield _tool("rrbench_t", ("tools", "realrun_bench", "rrbench.py"))
+    finally:
+        sys.path.remove(_BENCH)
+
+
+@pytest.mark.parametrize("spec, path, opts", [
+    ("dense_numpy", "dense_numpy", {}),
+    ("dense_numpy:", "dense_numpy", {}),
+    ("fullseye:native=off", "fullseye", {"native": "off"}),
+    ("fullseye:root=/src/fs,lib=/b/lib.so", "fullseye", {"root": "/src/fs", "lib": "/b/lib.so"}),
+    ("/opt/bench/my_adapter.py:variant=simd,x=1", "/opt/bench/my_adapter.py",
+     {"variant": "simd", "x": "1"}),
+    ("rel/dir/a.py", "rel/dir/a.py", {}),
+    ("C:\\bench\\my_adapter.py", "C:\\bench\\my_adapter.py", {}),
+    ("C:\\bench\\my_adapter.py:variant=simd", "C:\\bench\\my_adapter.py", {"variant": "simd"}),
+    ("C:/bench/my_adapter.py:variant=simd", "C:/bench/my_adapter.py", {"variant": "simd"}),
+    ("fullseye:root=C:\\src\\fs,lib=D:\\b\\librealrun_fast.dll", "fullseye",
+     {"root": "C:\\src\\fs", "lib": "D:\\b\\librealrun_fast.dll"}),
+    ("\\\\server\\share\\a.py:k=v", "\\\\server\\share\\a.py", {"k": "v"}),
+])
+def test_impl_spec_parsing(rrbench, spec, path, opts):
+    assert rrbench.parse_impl_spec(spec) == (path, opts)
+
+
+def test_impl_spec_existing_file_wins(rrbench, tmp_path):
+    p = tmp_path / "odd:name=x.py"
+    try:
+        p.write_text("")
+    except OSError:                   # ':' is not allowed in Windows file names
+        pytest.skip("file system rejects ':'")
+    assert rrbench.parse_impl_spec(str(p)) == (str(p), {})
+
+
+def test_impl_spec_rejects_option_without_value(rrbench):
+    with pytest.raises(SystemExit):
+        rrbench.parse_impl_spec("fullseye:native=off,oops")
+
+
+def test_machine_info_fallbacks(rrbench, tmp_path):
+    cpu, flags = rrbench._cpu_linux(str(tmp_path / "missing"))
+    assert cpu is None and flags == set()
+    f = tmp_path / "cpuinfo"
+    f.write_text("processor\t: 0\nmodel name\t: Test CPU\nflags\t\t: fpu sse4_2 avx2\n"
+                 "processor\t: 1\nmodel name\t: Other\n")
+    assert rrbench._cpu_linux(str(f)) == ("Test CPU", {"fpu", "sse4_2", "avx2"})
+    if os.name != "nt":
+        cpu, flags = rrbench._cpu_windows(env={"PROCESSOR_IDENTIFIER": "Intel64 Family 6"})
+        assert cpu == "Intel64 Family 6" and flags == set()
+    info = rrbench.machine_info(system="Windows")
+    assert info["cpu"] and info["usable_cores"] >= 1 and len(info["machine_id"]) == 12
+
+
+def test_subprocess_adapter_command_split():
+    sys.path.insert(0, _BENCH)
+    try:
+        ex = _tool("rrb_example_subprocess_t",
+                   ("tools", "realrun_bench", "adapters", "example_subprocess.py"))
+    finally:
+        sys.path.remove(_BENCH)
+    assert ex.split_command('C:\\Py\\python.exe "C:\\My Dir\\x.py" -v', windows=True) == \
+        ["C:\\Py\\python.exe", "C:\\My Dir\\x.py", "-v"]
+    assert ex.split_command("python3 /a/b.py 'x y'", windows=False) == \
+        ["python3", "/a/b.py", "x y"]

@@ -39,29 +39,68 @@ BENCH_VERSION = "1.0"
 
 
 # ===================================================================== machine ===
-def machine_info():
-    cpu = platform.processor() or platform.machine()
-    flags = set()
+SIMD_FLAGS = ("sse4_2", "avx2", "avx512f", "avx512bw", "neon", "asimd")
+
+# IsProcessorFeaturePresent ids (winnt.h) of the SIMD flags reported on Windows
+_WIN_PF = {"sse4_2": 38, "avx2": 40, "avx512f": 41}
+
+
+def _cpu_linux(path="/proc/cpuinfo"):
+    """``(model name or None, flags)`` from /proc/cpuinfo (empty when it is missing)."""
+    cpu, flags = None, set()
     try:
-        with open("/proc/cpuinfo") as fh:
+        with open(path) as fh:
             for line in fh:
-                if line.startswith("model name"):
+                if line.startswith("model name") and cpu is None:
                     cpu = line.split(":", 1)[1].strip()
-                elif line.startswith("flags"):
+                elif line.startswith(("flags", "Features")):
                     flags = set(line.split(":", 1)[1].split())
                     break
     except OSError:
         pass
+    return cpu, flags
+
+
+def _cpu_windows(env=None):
+    """``(model name or None, flags)`` on Windows: the registry's processor name (else
+    ``%PROCESSOR_IDENTIFIER%``) and the SIMD flags that ``IsProcessorFeaturePresent``
+    reports."""
+    env = os.environ if env is None else env
+    cpu, flags = None, set()
     try:
-        usable = len(os.sched_getaffinity(0))
-    except AttributeError:
-        usable = os.cpu_count() or 1
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+            cpu = str(winreg.QueryValueEx(k, "ProcessorNameString")[0]).strip() or None
+    except (ImportError, OSError):
+        pass
+    if not cpu:
+        cpu = env.get("PROCESSOR_IDENTIFIER") or None
+    try:
+        import ctypes
+        present = ctypes.windll.kernel32.IsProcessorFeaturePresent
+        flags = {f for f, pf in _WIN_PF.items() if present(pf)}
+    except (ImportError, AttributeError, OSError):
+        pass
+    return cpu, flags
+
+
+def machine_info(system=None):
+    system = system or platform.system()
+    cpu, flags = (_cpu_windows() if system == "Windows" else _cpu_linux())
+    cpu = cpu or platform.processor() or platform.machine()
+    if hasattr(os, "process_cpu_count"):            # Python 3.13+: honours the affinity
+        usable = os.process_cpu_count() or 1
+    else:
+        try:
+            usable = len(os.sched_getaffinity(0))
+        except AttributeError:                      # Windows, macOS
+            usable = os.cpu_count() or 1
     info = {
         "cpu": cpu,
         "logical_cores": os.cpu_count() or 1,
         "usable_cores": usable,
-        "simd": sorted(f for f in flags if f in ("sse4_2", "avx2", "avx512f", "avx512bw",
-                                                 "neon", "asimd")),
+        "simd": sorted(f for f in flags if f in SIMD_FLAGS),
         "os": platform.system() + " " + platform.release(),
         "arch": platform.machine(),
         "python": platform.python_version(),
@@ -73,16 +112,43 @@ def machine_info():
 
 
 # ==================================================================== adapters ===
+_OPT_SEP = re.compile(r":(?=[A-Za-z_][A-Za-z0-9_]*=)")
+_DRIVE = re.compile(r"^[A-Za-z]:[\\/]")
+
+
+def parse_impl_spec(spec):
+    """``--impl`` value -> ``(adapter name or path, {option: value})``.
+
+    ``NAME``, ``PATH.py``, then optionally ``:key=value,key=value``.  The options start at the
+    first ``:`` that is followed by ``key=``, so a Windows drive letter (``C:\\x\\a.py``) and
+    paths inside option values (``lib=C:\\b\\x.dll``) are kept whole.  Values cannot contain
+    commas."""
+    spec = spec.strip()
+    if os.path.isfile(spec):
+        return spec, {}
+    if spec.endswith(":") and len(spec) > 2:           # "NAME:" = no options
+        spec = spec[:-1]
+    start = 2 if _DRIVE.match(spec) else 0
+    m = _OPT_SEP.search(spec, start)
+    if m is None:
+        return spec, {}
+    path, optstr = spec[:m.start()], spec[m.end():]
+    opts = {}
+    for kv in optstr.split(","):
+        if not kv.strip():
+            continue
+        k, sep, v = kv.partition("=")
+        if not sep:
+            raise SystemExit("bad adapter option %r in %r (want key=value)" % (kv, spec))
+        opts[k.strip()] = v.strip()
+    return path, opts
+
+
 class Adapter:
     """Loaded adapter module + its options."""
 
     def __init__(self, spec):
-        path, _, optstr = spec.partition(":")
-        opts = {}
-        if optstr:
-            for kv in optstr.split(","):
-                k, _, v = kv.partition("=")
-                opts[k.strip()] = v.strip()
+        path, opts = parse_impl_spec(spec)
         if not path.endswith(".py"):
             path = os.path.join(HERE, "adapters", path + ".py")
         if not os.path.isfile(path):

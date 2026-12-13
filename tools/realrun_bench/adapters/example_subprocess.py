@@ -22,10 +22,24 @@ _CMD = [sys.executable, os.path.join(_HERE, "examples", "external_dense.py")]
 _TMP = tempfile.mkdtemp(prefix="rrbench_")
 
 
+def split_command(cmd, windows=None):
+    """Command string -> argv.  POSIX shell rules, except on Windows, where backslashes are
+    path separators (``C:\\Python\\python.exe x.py``) and only double quotes group."""
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        return shlex.split(cmd)
+    lex = shlex.shlex(cmd, posix=True)
+    lex.whitespace_split = True
+    lex.escape = ""                 # no backslash escapes
+    lex.quotes = '"'
+    return list(lex)
+
+
 def configure(cmd=None, label=None):
     global _CMD, name
     if cmd:
-        _CMD = shlex.split(cmd)
+        _CMD = split_command(cmd)
     if label:
         name = label
 
