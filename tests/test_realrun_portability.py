@@ -80,16 +80,28 @@ def test_find_compiler_order():
 
 
 _GCC = shutil.which("gcc")
-needs_gcc = pytest.mark.skipif(_GCC is None or os.name == "nt", reason="needs gcc (POSIX)")
+needs_gcc = pytest.mark.skipif(_GCC is None, reason="needs gcc on PATH")
 
 
 def _fake_cc(tmp_path, reject):
-    """A compiler wrapper that fails on any argument in ``reject`` and runs gcc otherwise."""
-    p = tmp_path / "fakecc"
-    p.write_text("#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in %s) echo \"fakecc: "
-                 "unsupported option $a\" >&2; exit 1;; esac; done\nexec %s \"$@\"\n"
-                 % ("|".join(reject), _GCC))
-    p.chmod(p.stat().st_mode | stat.S_IEXEC)
+    """A compiler wrapper that fails on any argument in ``reject`` and runs gcc otherwise.
+    The logic is a Python script, started by ``/bin/sh`` on POSIX and by a ``.cmd`` file on
+    Windows, so the test runs on both."""
+    script = tmp_path / "fakecc.py"
+    script.write_text(
+        "import subprocess, sys\n"
+        "for a in sys.argv[1:]:\n"
+        "    if a in %r:\n"
+        "        sys.stderr.write('fakecc: unsupported option %%s\\n' %% a)\n"
+        "        sys.exit(1)\n"
+        "sys.exit(subprocess.call([%r] + sys.argv[1:]))\n" % (list(reject), _GCC))
+    if os.name == "nt":
+        p = tmp_path / "fakecc.cmd"
+        p.write_text('@"%s" "%s" %%*\r\n' % (sys.executable, script))
+    else:
+        p = tmp_path / "fakecc"
+        p.write_text('#!/bin/sh\nexec "%s" "%s" "$@"\n' % (sys.executable, script))
+        p.chmod(p.stat().st_mode | stat.S_IEXEC)
     return str(p)
 
 
