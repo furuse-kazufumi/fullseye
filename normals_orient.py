@@ -66,17 +66,20 @@ def _as_points(points) -> np.ndarray:
     return P
 
 
-def _as_normals(normals, n: int) -> np.ndarray:
-    """法線を (n,3) 単位ベクトルへ検証・正規化。fail-closed(形状不正/非有限/ゼロ長)。"""
+def _as_normals(normals, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """法線を単位化し、未定義行を NaN のまま残す。 / Normalise defined rows only."""
     N = np.asarray(normals, np.float64)
     if N.shape != (n, 3):
         raise ValueError(f"normals must be ({n}, 3), got shape {N.shape}")
-    if not np.all(np.isfinite(N)):
-        raise ValueError("normals contains non-finite values")
-    mag = np.linalg.norm(N, axis=1, keepdims=True)
+    valid = np.isfinite(N).all(axis=1)
+    if not np.any(valid):
+        raise ValueError("normals has no finite row to orient")
+    mag = np.linalg.norm(N[valid], axis=1, keepdims=True)
     if np.any(mag < 1e-12):
         raise ValueError("normals contains a zero-length vector (undefined direction)")
-    return N / mag
+    out = np.full((n, 3), np.nan, np.float64)
+    out[valid] = N[valid] / mag
+    return out, valid
 
 
 def _knn(P: np.ndarray, k: int):
@@ -199,10 +202,10 @@ def orient_normals(points, normals, k: int = 20, seed_dir=None) -> np.ndarray:
     n = len(P)
     if n < k:
         raise ValueError(f"need at least k={k} points for orientation, got {n}")
-    N = _as_normals(normals, n).copy()
+    N, valid = _as_normals(normals, n)
 
     idx = _knn(P, k)
-    return _orient_normals_from_idx(P, N, idx, seed_dir)
+    return _orient_normals_from_idx(P, N, idx, seed_dir, valid=valid)
 
 
 def _orient_normals_from_idx(P: np.ndarray, N: np.ndarray, idx: np.ndarray,

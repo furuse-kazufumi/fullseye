@@ -89,7 +89,9 @@ def _validate_normals(normals, n):
     if nrm.shape != (n, 3):
         raise ValueError(f"normals must have shape ({n}, 3), got {nrm.shape}")
     if not np.all(np.isfinite(nrm)):
-        raise ValueError("normals must be finite")
+        raise ValueError(
+            "normals must be finite. Drop undefined rows first with "
+            "mask = np.isfinite(n).all(1), then pass points[mask] and n[mask].")
     if np.any(np.linalg.norm(nrm, axis=1) < 1e-12):
         raise ValueError("normals must be nonzero (each row needs an orientation)")
     return nrm

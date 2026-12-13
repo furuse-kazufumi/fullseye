@@ -133,9 +133,13 @@ def compute_fpfh(points, normals, k=60, n_bins=11):
         raise ValueError("compute_fpfh: normals must pair one normal with each "
                          "point — points %r vs normals %r"
                          % (P.shape, np.shape(normals)))
-    if not (np.isfinite(P).all() and np.isfinite(Nn).all()):
-        raise ValueError("compute_fpfh: points/normals contain non-finite "
-                         "value(s) (NaN/Inf)")
+    if not np.isfinite(P).all():
+        raise ValueError("compute_fpfh: points contain non-finite value(s) (NaN/Inf)")
+    if not np.isfinite(Nn).all():
+        raise ValueError(
+            "compute_fpfh: normals contain non-finite value(s) (NaN/Inf). "
+            "Drop undefined rows first with mask = np.isfinite(n).all(1), then pass "
+            "points[mask] and n[mask].")
     n = len(P)
     if n < 4:
         raise ValueError("compute_fpfh: need at least 4 points for k-NN "
