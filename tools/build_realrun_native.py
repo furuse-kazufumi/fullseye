@@ -15,9 +15,10 @@ numpy reference; ``$REALRUN_NATIVE_LIB`` points the loader to another file.
 Compiler: ``--cc``, else ``$CC``, else ``gcc``, ``cc``, ``clang`` from ``PATH`` (and ``cl`` on
 Windows).  ``cl`` / ``clang-cl`` get MSVC-style flags.
 
-OpenMP: the script first compiles a tiny OpenMP program with the chosen compiler.  If that
-fails, the compiler has no usable OpenMP and the library is built single-threaded (the
-probe's error is shown).  If the probe works, a failure of the real build is a real compile
+OpenMP: the script first compiles a tiny OpenMP program with the chosen compiler and the
+``--cflags``.  If that fails, the library is built single-threaded and the probe's error is
+shown, with the reason: when the probe also fails without the ``--cflags``, the compiler has
+no usable OpenMP; when it builds without them, the ``--cflags`` are the cause.  If the probe works, a failure of the real build is a real compile
 error: it is reported as such, with the compiler output, and nothing is retried.
 
 MinGW-w64: the library links libgcc statically.  The script then reads the DLL names the
@@ -215,6 +216,26 @@ def probe_openmp(cc, cflags=(), windows=WINDOWS):
         return False, _output(r) or "exit status %d" % r.returncode
 
 
+def openmp_check(cc, cflags=(), windows=WINDOWS, probe=None):
+    """``(True, '')`` when the OpenMP probe builds with ``cc`` and ``cflags``, else
+    ``(False, message)``: the message says whether the compiler has no usable OpenMP (the
+    probe fails without ``cflags`` too) or the ``cflags`` broke the probe, then gives the
+    probe's output."""
+    probe = probe_openmp if probe is None else probe
+    ok, err = probe(cc, cflags, windows=windows)
+    if ok:
+        return True, ""
+    name = os.path.basename(cc)
+    if cflags and probe(cc, (), windows=windows)[0]:
+        head = ("OpenMP probe failed with %s and --cflags %s; it builds without those flags, "
+                "so the flags are the cause; building single-threaded."
+                % (name, " ".join(shlex.quote(c) for c in cflags)))
+    else:
+        head = ("OpenMP probe failed with %s%s: this compiler has no usable OpenMP; building "
+                "single-threaded." % (name, " (also without --cflags)" if cflags else ""))
+    return False, "%s\nOpenMP probe output:\n%s" % (head, err)
+
+
 def pe_imports(path):
     """Names of the DLLs a PE file (``.dll`` / ``.exe``) imports, in table order; ``[]`` when
     the file is not a PE image.  Reads the import directory only (no delay-load table)."""
@@ -351,11 +372,10 @@ def build(out=OUT, native=False, openmp=True, cc=None, verbose=True, src=SRC, de
     out = os.path.abspath(out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if openmp:
-        ok, err = probe_openmp(cc, cflags, windows=windows)
+        ok, why = openmp_check(cc, cflags, windows=windows)
         if not ok:
             if verbose:
-                print("OpenMP is not available with %s; building single-threaded.\n"
-                      "OpenMP probe output:\n%s" % (cc, err))
+                print(why)
             openmp = False
     cmd = command(cc, src, out, native, openmp, defines, cflags, windows, static_runtime)
     if verbose:

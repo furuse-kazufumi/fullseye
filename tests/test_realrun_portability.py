@@ -113,7 +113,32 @@ def test_build_without_openmp_support_falls_back(tmp_path, capsys):
                   src=str(src), windows=False)
     assert os.path.isfile(out)
     msg = capsys.readouterr().out
-    assert "OpenMP is not available" in msg and "unsupported option -fopenmp" in msg
+    assert "no usable OpenMP" in msg and "unsupported option -fopenmp" in msg
+
+
+def test_openmp_check_names_the_reason():
+    calls = []
+
+    def probe(flags_ok, omp_ok):
+        def run(cc, cflags, windows=False):
+            calls.append(tuple(cflags))
+            if not omp_ok:
+                return False, "no omp.h"
+            if cflags and not flags_ok:
+                return False, "bad flag"
+            return True, ""
+        return run
+
+    assert B.openmp_check("gcc", ("-O1",), probe=probe(True, True)) == (True, "")
+    ok, msg = B.openmp_check("/usr/bin/gcc", ("-fbad", "-x y"), probe=probe(False, True))
+    assert not ok and "--cflags -fbad '-x y'" in msg and "the flags are the cause" in msg
+    assert "bad flag" in msg and "no usable OpenMP" not in msg
+    ok, msg = B.openmp_check("gcc", ("-O1",), probe=probe(True, False))
+    assert not ok and "no usable OpenMP" in msg and "also without --cflags" in msg
+    calls.clear()
+    ok, msg = B.openmp_check("cl", (), probe=probe(True, False))
+    assert not ok and "with cl: this compiler has no usable OpenMP" in msg
+    assert "also without" not in msg and calls == [()]      # no second probe without flags
 
 
 @needs_gcc
@@ -124,7 +149,7 @@ def test_build_reports_real_compile_errors(tmp_path, capsys):
         B.build(str(tmp_path / "libbad.so"), cc=_GCC, src=str(src), windows=False)
     assert "undeclared_name" in str(ei.value)
     assert "-fopenmp" in str(ei.value)          # the OpenMP build was the one that failed
-    assert "OpenMP is not available" not in capsys.readouterr().out
+    assert "OpenMP probe failed" not in capsys.readouterr().out
 
 
 @needs_gcc
