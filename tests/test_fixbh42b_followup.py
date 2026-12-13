@@ -129,3 +129,40 @@ def test_ransac_cylinder_drops_nan_normals_without_runtime_warning():
     assert mask.shape == (240,) and not mask[:8].any() and mask[8:].all()
     assert info["dropped_normal_rows"] == 8
     assert info["n_inliers"] == 232 and info["n_points"] == 240
+
+
+def test_noisy_line_profiler_is_a_fixed_known_limitation_not_an_xfail():
+    """準共線 + 雑音では有限の誤法線になる現状を数で固定する。 / Known limitation PoC."""
+    xs = np.arange(0.0, 10.0, 0.05)
+    base = np.concatenate([
+        np.column_stack([xs, np.full_like(xs, y), np.full_like(xs, 0.1 * y)])
+        for y in np.arange(0.0, 8.0, 1.0)
+    ])
+    truth = np.array([0.0, -0.1, 1.0])
+    truth /= np.linalg.norm(truth)
+    ops = {
+        "oriented": lambda p, k: normals_orient.estimate_oriented_normals(
+            p, k=k, seed_dir=(0.0, 0.0, 1.0)),
+        "point": lambda p, k: match3d.estimate_point_normals(
+            p, k=k, viewpoint=(0.0, 0.0, 10.0)),
+        "curvature": lambda p, k: curvature3d.estimate_normals(p, k=k),
+    }
+    expected = {
+        (1e-6, 5): {"oriented": (43, 1411), "point": (43, 1406),
+                     "curvature": (44, 1403)},
+        (1e-6, 20): {"oriented": (44, 1386), "point": (44, 1373),
+                      "curvature": (46, 1427)},
+        (1e-3, 5): {"oriented": (43, 1406), "point": (43, 1408),
+                     "curvature": (44, 1402)},
+        (1e-3, 20): {"oriented": (44, 1386), "point": (44, 1372),
+                      "curvature": (46, 1427)},
+    }
+
+    for (sigma, k), expected_ops in expected.items():
+        points = base + sigma * np.random.default_rng(3).normal(size=base.shape)
+        for name, estimate in ops.items():
+            normals = estimate(points, k)
+            assert np.isfinite(normals).all() and len(normals) == 1600
+            error = np.degrees(np.arccos(np.clip(np.abs(normals @ truth), 0.0, 1.0)))
+            measured = (int(np.rint(np.median(error))), int(np.count_nonzero(error > 10.0)))
+            assert measured == expected_ops[name]

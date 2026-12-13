@@ -13,6 +13,7 @@
 <p>seed_dir: global reference orientation (3,). If None, outward from the centroid.</p>
 <p>Returns:</p>
 <p>(N,3) globally consistent, oriented unit normals.</p>
+<p>Known limitation: <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> detects only numerically exact rank loss. In near-collinear neighbourhoods where noise raises the ratio above the threshold, returned normals may be finite but unreliable. On a length-10 line profiler with line spacing 1, noise sigma=1e-6 to 1e-3 and k=5/20, all 1600/1600 rows stayed finite and the measured median angular error was 43?44 degrees.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blender_interop">blender_interop</a> — Using Blender alongside — build the shape, measure it with fullseye (pitfalls: axes, units, ground truth)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

@@ -10,6 +10,7 @@
 <p style="margin:2px 0 2px 12px">• 方向是局部啟發式,對封閉凸形狀朝外,但在開放曲面、薄板、凹部,相鄰點之間的方向可能不一致(不保證全域一致性)。若要全域統一,請通過 <code style="color:#22d3bf">orient_normals</code>,或從一開始就使用 <code style="color:#22d3bf">estimate_oriented_normals</code>。對於 organized 深度影像,<code style="color:#22d3bf">normals_from_depth</code> 以視點方向且更快。</p>
 <p style="margin:2px 0 2px 12px">• 回傳值為 float64 (N,3)。<code style="color:#22d3bf">k</code> 預設 25。決定性。</p>
 <p style="margin:2px 0 2px 12px">• 內部經過與 <code style="color:#22d3bf">principal_curvatures</code> 相同的計算(法線估計也會執行到二次曲面擬合),因此點數多時較慢。</p>
+<p>?????<code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> ??????????????????????????????????????????????????? 10?????? 1??? sigma=1e-6 ? 1e-3 ????????k=5/20???? 1600/1600 ???????????????? 44?46 ??</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識指南(該運算子背後的物理與規範)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — 矩陣分解為何慢 —— BLAS 執行緒、快取、記憶體配置</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
