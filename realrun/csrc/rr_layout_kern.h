@@ -417,7 +417,7 @@ static void F(pass)(lstore_t *o, const geom_t *T, const lstore_t *S, const geom_
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
 	for (c = 0; c < nch; c++)
 	{
-		i64 cc[LAB_MAXL];
+		i64 cc[LAB_MAXL] = {0};
 		F(vec_t) *out = &v[c];
 		F(vec_t) acc[2];
 		memset(acc, 0, sizeof(acc));
@@ -468,7 +468,8 @@ static void F(pass)(lstore_t *o, const geom_t *T, const lstore_t *S, const geom_
 				for (i64 j = 0; j < p->m && !dead; j++)
 				{
 					const i64 *rw = p->rows + j * (nl + 2);
-					i64 d[LAB_MAXL];
+					/* zero-filled past nl: gcc 16 cannot see that geom_row reads only nl entries */
+					i64 d[LAB_MAXL] = {0};
 					i64 sr;
 					F(lst_t) l;
 					for (int a = 0; a < nl; a++)
