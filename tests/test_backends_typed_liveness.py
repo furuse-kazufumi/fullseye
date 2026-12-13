@@ -659,6 +659,9 @@ KNOWN_NONFINITE_BY_CONTRACT = {
     "tb_estimate_oriented_normals":
         "NaN rows mark points whose neighborhood covariance has rank below two; "
         "replacing them with finite vectors would fabricate a surface normal.",
+    "tb_estimate_point_normals":
+        "NaN rows mark points whose neighborhood covariance has rank below two; "
+        "replacing them with finite vectors would fabricate a surface normal.",
 }
 
 

@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
+import match3d
 import normals_orient
 
 
@@ -62,6 +63,8 @@ def _centered_degenerate(points, neighbours):
 _OPS = (
     ("oriented", lambda p, k: normals_orient.estimate_oriented_normals(
         p, k=k, seed_dir=(0.0, 0.0, 1.0)), lambda k: k + 1),
+    ("point", lambda p, k: match3d.estimate_point_normals(
+        p, k=k, viewpoint=(0.0, 0.0, 10.0)), lambda k: k),
 )
 
 

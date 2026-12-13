@@ -8,7 +8,8 @@ correlation はここ)を集約する。GPU=torch cu128 / RTX5090。cv2/HALCON �
 from __future__ import annotations
 
 import numpy as np
-from backend_safe import require_finite, require_int_param, require_positive_finite
+from backend_safe import (_mark_undefined_normals, require_finite,
+                          require_int_param, require_positive_finite)
 
 # torch は import 時ではなく初回使用時に読み込む(実測 ~700 ms を起動から外す)。
 # torch_lazy が旧 _TorchMissing の役割も兼ねる: 不在なら使用時に明確な ImportError、
@@ -2464,8 +2465,12 @@ def estimate_point_normals(points, k=16, viewpoint=None):
     その共分散の最小固有ベクトルを法線にする。返り値 ``(N,3)`` float64 の単位ベクトル。
     ``viewpoint`` は 3 次元の座標(センサ位置)。近傍の点数 ``min(k, N)`` が 3 未満(点が
     1〜2 個、または ``k < 3``)なら ``ValueError`` —— 3 点未満では面が決まらない(1 点だと
-    共分散すら作れず、2026-10-07 までは einsum の内部エラーで落ちていた)。近傍が同一直線上だと
-    法線は不定のまま返る(検証は無い)。``k`` が小さいとノイズに弱く、大きいと角が丸まる。
+    共分散すら作れず、2026-10-07 までは einsum の内部エラーで落ちていた)。局所共分散の
+    固有値比 ``lambda1/lambda2 <= 1e-12``(尺度不変)なら法線は定義できず、その行だけ
+    ``NaN``。``~np.isfinite(result).all(1)`` が点 mask で、理由は rank 2 未満(共線または
+    同一点)。未定義が全点または固定既定 50% を超えるときだけ ``ValueError`` とし、重複点・
+    無効点を除くか ``k`` を上げるよう案内する。戻り形と署名を保つため上限は登録 op で固定。
+    ``k`` が小さいとノイズに弱く、大きいと角が丸まる。
     後段: ``icp_point2plane`` の ``dst_normals``、``render_shaded`` 用の法線、``normals_to_egi``。
     ``pointcloud.estimate_normals``(台帳 ``estimate_normals``)と同じ規約。
     """
@@ -2484,7 +2489,7 @@ def estimate_point_normals(points, k=16, viewpoint=None):
     nn = P[idx]
     Q = nn - nn.mean(1, keepdims=True)
     cov = np.einsum("nki,nkj->nij", Q, Q) / Q.shape[1]
-    _, v = np.linalg.eigh(cov)
+    values, v = np.linalg.eigh(cov)
     nrm = v[:, :, 0]                                        # 最小固有値の固有ベクトル
     if viewpoint is None:
         # 重心基準=外向き: 重心の方を向いた法線を裏返す
@@ -2495,7 +2500,8 @@ def estimate_point_normals(points, k=16, viewpoint=None):
                          np.asarray(viewpoint, np.float64) - P) < 0
     nrm[flip] *= -1
     norms = np.linalg.norm(nrm, axis=1, keepdims=True)
-    return np.divide(nrm, norms, out=np.zeros_like(nrm), where=norms != 0.0)
+    nrm = np.divide(nrm, norms, out=np.zeros_like(nrm), where=norms != 0.0)
+    return _mark_undefined_normals(nrm, values, "estimate_point_normals")[0]
 
 
 def mesh_to_points(vertices, faces, samples=20000, seed=0):

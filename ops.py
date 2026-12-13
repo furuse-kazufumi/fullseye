@@ -2870,6 +2870,9 @@ NONFINITE_IS_MEANINGFUL = {
     "tb_estimate_oriented_normals":
         "局所共分散が rank 2 未満の点だけ NaN。有限ベクトルに潰すと、定義できない法線が"
         "もっともらしい法線に化ける。mask は ~isfinite(out).all(1)、理由は docstring に明記。",
+    "tb_estimate_point_normals":
+        "局所共分散が rank 2 未満の点だけ NaN。有限ベクトルに潰すと、定義できない法線が"
+        "もっともらしい法線に化ける。mask は ~isfinite(out).all(1)、理由は docstring に明記。",
 }
 
 
