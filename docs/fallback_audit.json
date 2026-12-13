@@ -247,7 +247,7 @@
     {
       "module": "geometry2d.py",
       "function": "intersection_lines",
-      "line": 153,
+      "line": 158,
       "exception_types": [
         "ValueError"
       ],
@@ -258,7 +258,7 @@
     {
       "module": "geometry2d.py",
       "function": "_cs_pts",
-      "line": 205,
+      "line": 210,
       "exception_types": [],
       "returned_or_assigned": "np.concatenate([np.asarray(c, float) for c in cs], 0) if cs else np.zeros((0, 2))",
       "classification": "legitimate_empty",
@@ -267,7 +267,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_cc_min",
-      "line": 214,
+      "line": 219,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -276,7 +276,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_cc",
-      "line": 223,
+      "line": 228,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -285,7 +285,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_contours_xld",
-      "line": 232,
+      "line": 237,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -294,7 +294,7 @@
     {
       "module": "geometry2d.py",
       "function": "_distance_lc_fragments",
-      "line": 447,
+      "line": 452,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -305,7 +305,7 @@
     {
       "module": "geometry2d.py",
       "function": "_distance_lc_fragments",
-      "line": 450,
+      "line": 455,
       "exception_types": [],
       "returned_or_assigned": "[]",
       "classification": "legitimate_empty",
@@ -314,7 +314,7 @@
     {
       "module": "geometry2d.py",
       "function": "distance_lc",
-      "line": 481,
+      "line": 486,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -323,15 +323,6 @@
     {
       "module": "geometry2d.py",
       "function": "distance_lr",
-      "line": 502,
-      "exception_types": [],
-      "returned_or_assigned": "0.0",
-      "classification": "legitimate_empty",
-      "reason": "空入力を明示的に検査して空の値を返す経路"
-    },
-    {
-      "module": "geometry2d.py",
-      "function": "distance_sr",
       "line": 511,
       "exception_types": [],
       "returned_or_assigned": "0.0",
@@ -340,8 +331,17 @@
     },
     {
       "module": "geometry2d.py",
-      "function": "distance_cc_min_points",
+      "function": "distance_sr",
       "line": 520,
+      "exception_types": [],
+      "returned_or_assigned": "0.0",
+      "classification": "legitimate_empty",
+      "reason": "空入力を明示的に検査して空の値を返す経路"
+    },
+    {
+      "module": "geometry2d.py",
+      "function": "distance_cc_min_points",
+      "line": 529,
       "exception_types": [],
       "returned_or_assigned": "{'distance': 0.0}",
       "classification": "legitimate_empty",
