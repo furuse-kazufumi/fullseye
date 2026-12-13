@@ -242,7 +242,7 @@ def main(argv=None):
         _native.reset()
         st = _native.status()
         print("self-check:", st["reason"], "| threads", st.get("threads"),
-              "| openmp", st.get("openmp"))
+              "| openmp", st.get("openmp"), "| simd", st.get("simd"))
         if not st["ok"]:
             return 1
     return 0
