@@ -23,6 +23,14 @@ def _p(x):
 # ── 交点 ─────────────────────────────────────────────────────────────────────── #
 def _intersection_parameters(l1, l2):
     """局所パラメータと誤差上限を返す。/ Return local parameters and error bounds."""
+    if any(isinstance(value, (int, np.integer)) for value in (*l1, *l2)):
+        exact = _exact_intersection_data(l1, l2)
+        if exact is None:
+            return None
+        t, u, exact_denominator, exact_n1, exact_n2 = exact
+        if exact_denominator <= 1e-12 * exact_n1 * exact_n2:
+            return None
+        return t, u, (0.0, 0.0)
     r1, c1, r2, c2 = map(float, l1)
     r3, c3, r4, c4 = map(float, l2)
     if not all(map(math.isfinite, (r1, c1, r2, c2, r3, c3, r4, c4))):
@@ -72,8 +80,12 @@ def _exact_intersection_data(l1, l2):
     """浅い交差を厳密に解く。/ Return exact parameters and scales for a shallow crossing."""
     from fractions import Fraction
 
-    r1, c1, r2, c2 = map(Fraction, map(float, l1))
-    r3, c3, r4, c4 = map(Fraction, map(float, l2))
+    def exact_coordinate(value):
+        return Fraction(int(value)) if isinstance(value, (int, np.integer)) \
+            else Fraction(float(value))
+
+    r1, c1, r2, c2 = map(exact_coordinate, l1)
+    r3, c3, r4, c4 = map(exact_coordinate, l2)
     dr1, dc1 = r2 - r1, c2 - c1
     dr2, dc2 = r4 - r3, c4 - c3
     denominator = dr1 * dc2 - dc1 * dr2

@@ -194,6 +194,18 @@ def test_intersection_operators_fail_soft_when_finite_products_overflow(operator
     assert operator(first, second) is None
 
 
+@pytest.mark.parametrize("operator", [
+    tools_geom.intersection_lines,
+    tools_geom.intersection_segment_line,
+    tools_geom.intersection_segments,
+])
+def test_intersection_operators_preserve_python_integers_beyond_float_precision(operator):
+    """2^53 超の整数差を保つ。/ Preserve integer differences beyond float precision."""
+    first = (10**20, 0, 10**20 + 4, 4)
+    second = (10**20, 4, 10**20 + 4, 0)
+    np.testing.assert_array_equal(operator(first, second), [1e20, 2.0])
+
+
 def test_geometry2d_distance_pl_uses_a_local_residual():
     """大きな座標でも端点距離は 0。/ An endpoint stays on-line at a large offset."""
     start = (47251.785744923516, 94491.46951508994)
