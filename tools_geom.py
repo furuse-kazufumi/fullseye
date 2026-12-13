@@ -135,10 +135,13 @@ def intersection_segment_line(seg, line):
 
 def intersection_segments(s1, s2):
     """2 線分の交点(両線分内のみ)(intersection_segments)。"""
-    pt = intersection_segment_line(s1, s2)
-    if pt is None:
+    parameters = _segment_parameters(s1, s2, check_second=True)
+    if parameters is None:
         return None
-    return pt if intersection_segment_line(s2, s1) is not None else None
+    t, u = parameters
+    if -1e-9 <= t <= 1 + 1e-9 and -1e-9 <= u <= 1 + 1e-9:
+        return _point_at_parameter(s1, t)
+    return None
 
 
 def intersection_segment_circle(seg, center, radius):
