@@ -4446,7 +4446,40 @@ RR_API int rr_from_dense(const uint8_t *m, i64 rows, i64 W, i64 upp, rr_out_t *o
  * few pixels apart) go through boundary bits and a prefix-xor.  Measured on the bench
  * inputs: memset is as fast or faster down to speckle at 50 % fill, and 10 % faster on
  * 3-D porous volumes. */
+#ifndef TD_RUNS_PER_BYTE
 #define TD_RUNS_PER_BYTE 3
+#endif
+
+/* Paints one run of a row that was cleared first; the runs of a row are painted in their
+ * order (sorted, disjoint).  A run of at most TD_SHORT_RUN bytes is painted with one
+ * fixed-size store of ones that may reach past its end, then one store of zeros at its end
+ * puts back the zeros there: the ones end before end + TD_SHORT_RUN, and a later run of the
+ * row starts at or after the end, so it is painted after.  Two fixed stores and one
+ * predictable branch per run, in place of a call to memset with a short, varying length
+ * (about 4 ns a run with glibc and 8 ns with the Windows runtime).  Longer runs, and runs
+ * that end within TD_SHORT_RUN bytes of the row's end, use memset.  -D RR_FILL_MEMSET keeps
+ * memset for every run (to compare). */
+#define TD_SHORT_RUN 32
+
+RR_INLINE void fill_run(uint8_t *row, i64 a, i64 c, i64 W)
+{
+#ifndef RR_FILL_MEMSET
+	static const uint8_t ones[TD_SHORT_RUN] = {
+		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+	static const uint8_t zeros[TD_SHORT_RUN] = {0};
+	if (c - a <= TD_SHORT_RUN && c + TD_SHORT_RUN <= W)
+	{
+		memcpy(row + a, ones, TD_SHORT_RUN);
+		memcpy(row + c, zeros, TD_SHORT_RUN);
+		return;
+	}
+#else
+	(void)W;
+#endif
+	memset(row + a, 1, (size_t)(c - a));
+}
+
 RR_API int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 W, i64 upp,
 	i64 x0px, int checked, uint8_t *m)
 {
@@ -4481,14 +4514,18 @@ RR_API int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 
 			}
 			if ((rp[r + 1] - rp[r]) * TD_RUNS_PER_BYTE <= W)
 			{
-				/* few runs for the row's width: clear and fill each run */
-				memset(row, 0, (size_t)W);
-				for (i64 i = rp[r]; i < rp[r + 1]; i++)
+				/* few runs for the row's width: clear and fill each run (copies in locals,
+				 * which the byte stores cannot alias) */
+				const i64 *rs = s, *re = e;
+				const i64 w = W, x0 = x0px, i1 = rp[r + 1];
+				const int k = sh;
+				memset(row, 0, (size_t)w);
+				for (i64 i = rp[r]; i < i1; i++)
 				{
-					i64 a = (s[i] >> sh) - x0px, c = (e[i] >> sh) - x0px;
-					a = imax(imin(a, W), 0);
-					c = imax(imin(c, W), a);
-					memset(row + a, 1, (size_t)(c - a));
+					i64 a = (rs[i] >> k) - x0, c = (re[i] >> k) - x0;
+					a = imax(imin(a, w), 0);
+					c = imax(imin(c, w), a);
+					fill_run(row, a, c, w);
 				}
 				continue;
 			}

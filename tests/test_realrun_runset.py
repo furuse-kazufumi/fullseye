@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 import realrun as R
+from realrun import _native
 from realrun.runset import RunSet
 
 SHAPES = [(1, 1), (1, 17), (9, 1), (13, 29), (32, 40), (1, 1, 1), (4, 7, 11), (6, 9, 23)]
@@ -35,6 +36,34 @@ def test_dense_round_trip_and_set_ops_match_numpy(shape, seed):
         assert np.array_equal((B - A).to_dense(), other & ~m)
         assert np.array_equal(A.complement().to_dense(), ~m)
         assert (A | B).equals(B | A)
+
+
+@pytest.mark.parametrize("W", [1, 31, 32, 33, 63, 64, 65, 100, 257])
+def test_dense_painting_of_short_and_long_runs(W):
+    """Rows of few runs (painted run by run): runs of every length near 32 bytes, gaps of
+    0 to 3 pixels, and runs that end in the last 64 bytes of the row, including at its end."""
+    rng = np.random.default_rng(W)
+    rows = []
+    for length in range(0, 70):
+        for end in range(max(W - 66, 0), W + 1):
+            m = np.zeros(W, bool)
+            m[max(end - length, 0):end] = True
+            rows.append(m)
+    for _ in range(400):
+        m = np.zeros(W, bool)
+        x = int(rng.integers(0, 40))
+        while x < W:
+            n = int(rng.integers(1, 40))
+            m[x:x + n] = True
+            x += n + int(rng.integers(1, 4)) + (int(rng.integers(0, 3)) * 30)
+        rows.append(m)
+    m = np.array(rows)
+    m3 = m.reshape(1, len(rows), W)
+    for native in ("off", "on"):
+        if native == "on" and not _native.available():
+            pytest.skip("native layer not built: %s" % _native.status()["reason"])
+        assert np.array_equal(RunSet.from_dense(m).to_dense(native=native), m)
+        assert np.array_equal(RunSet.from_dense(m3).to_dense(native=native), m3)
 
 
 @pytest.mark.parametrize("shape", [(13, 29), (4, 7, 11)])
