@@ -10,8 +10,8 @@ Modules:
 * :mod:`realrun.runset` -- the N-D run set, frame/extent, quantisation, dense and legacy
   run-format conversions, set operations, translation, area;
 * :mod:`realrun.se` -- structuring elements (row form + decomposition): box, cross,
-  line, disc (polygon by default, exact digital disc on request), ball (exact digital ball
-  by default, polyhedron on request);
+  line, disc and ball (exact digital disc/ball by default, polygon/polyhedron with
+  ``exact=False``);
 * :mod:`realrun.morph` -- binary dilation/erosion/opening/closing/top-hat/hit-or-miss on
   runs, with the dense switch (H-2) and its path record;
 * :mod:`realrun.grey` -- image with a Domain and grey box morphology inside it;

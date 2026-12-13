@@ -305,11 +305,13 @@ def from_footprint(fp, center=None) -> StructElem:
                       "footprint")
 
 
-def disc(r, exact=False, lengths=None) -> StructElem:
-    """2-D disc of radius ``r``.  Default: a polygon -- a small exact digital disc (radius
-    ``r0``) Minkowski-summed with axis and diagonal digital segments, parameters chosen by
-    :func:`polygon_lengths` so that it lies inside the digital disc and is close to it.
-    ``exact=True``: the digital disc ``{(dy, dx) : dy**2 + dx**2 <= r**2}`` in row form."""
+def disc(r, exact=None, lengths=None) -> StructElem:
+    """2-D disc of radius ``r``.  Default: the exact digital disc
+    ``{(dy, dx) : dy**2 + dx**2 <= r**2}`` in row form -- the same footprint as the existing
+    ``*_circle`` ops.  ``exact=False``, or ``lengths`` given: a polygon -- a small exact
+    digital disc (radius ``r0``) Minkowski-summed with axis and diagonal digital segments,
+    parameters chosen by :func:`polygon_lengths` so that it lies inside the digital disc and
+    is close to it."""
     return sphere(2, r, exact=exact, lengths=lengths)
 
 
@@ -323,13 +325,13 @@ def ball(r, exact=None, lengths=None) -> StructElem:
 
 
 def sphere(ndim, r, exact=None, lengths=None) -> StructElem:
-    """Disc/ball in ``ndim`` dimensions.  ``exact=None`` (default) picks the default form:
-    the exact digital ball for ``ndim >= 3`` and the polygonal disc for ``ndim == 2``;
-    giving ``lengths`` (``(r0, n_axis, n_diag[, n_body])``, overriding the automatic choice
+    """Disc/ball in ``ndim`` dimensions.  ``exact=None`` (default) picks the default form,
+    the exact digital disc/ball ``{d : |d|**2 <= r**2}``; ``exact=False`` or giving
+    ``lengths`` (``(r0, n_axis, n_diag[, n_body])``, overriding the automatic choice
     of the polygonal form) selects the polygonal form.  ``exact=True`` with ``lengths`` is
     an error."""
     if exact is None:
-        exact = lengths is None and ndim != 2
+        exact = lengths is None
     elif exact and lengths is not None:
         raise ValueError("lengths selects the polygonal form; it cannot be used with exact=True")
     r = float(r)
@@ -412,7 +414,7 @@ POLY_MAX_BASE = 3
 @functools.lru_cache(maxsize=64)
 def polygon_lengths(ndim, r):
     """Parameters ``(r0, n_axis, n_diag[, n_body])`` of the polygonal/polyhedral form
-    (the default for discs; for balls with ``exact=False``).
+    (chosen with ``exact=False``; the default disc and ball are exact).
 
     The form is ``digital_ball(r0) ⊕ Σ segments`` (one half-length per direction group:
     axis, (face) diagonal, body diagonal).  Rule (documented choice, provisional): among

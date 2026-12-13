@@ -56,7 +56,7 @@ ELEMS_2D = [
     S.box((0, 0)), S.box((1, 1)), S.box((2, 3)), S.box((0, 4)), S.box((3, 0)),
     S.cross((1, 1)), S.cross((2, 3)),
     S.disc(1, exact=True), S.disc(3, exact=True), S.disc(5.5, exact=True),
-    S.disc(2), S.disc(4), S.disc(7),
+    S.disc(2, exact=False), S.disc(4, exact=False), S.disc(7, exact=False),
     S.line((1, 1), -2, 2), S.line((1, -2), 0, 2), S.line((0, 1), -3, 1),
     S.from_footprint(np.array([[1, 0, 1], [0, 1, 0], [1, 1, 0]], bool)),
 ]
@@ -98,7 +98,7 @@ def test_binary_3d_matches_dense_reference(shape, seed):
 
 
 @pytest.mark.parametrize("shape,elems", [((24, 31), [S.box((2, 2)), S.disc(3, exact=True),
-                                                     S.disc(5), S.cross((1, 2))]),
+                                                     S.disc(5, exact=False), S.cross((1, 2))]),
                                          ((7, 9, 12), [S.box((1, 2, 1)), S.ball(2, exact=True),
                                                        S.ball(3, exact=False)])])
 @pytest.mark.parametrize("seed", [0, 1, 2])
@@ -309,7 +309,7 @@ def test_unbounded_dilation_without_extent_matches_padded_dense():
     rng = np.random.default_rng(8)
     m = rng.random((9, 12)) < 0.3
     A = RunSet.from_dense(m, extent=False)
-    for el in (S.box((2, 3)), S.disc(4), S.line((1, 1), -3, 3)):
+    for el in (S.box((2, 3)), S.disc(4, exact=False), S.line((1, 1), -3, 3)):
         fp, c = el.footprint()
         pad = 6
         big = np.pad(m, pad)
@@ -333,7 +333,7 @@ def test_dense_switch_3d():
         assert auto.equals(R.closing(A, el, path="runs", native="off"))
 
 
-def test_default_ball_is_exact_and_disc_is_polygon():
+def test_default_disc_and_ball_are_exact():
     # 3-D: the exact digital ball is the default; the polyhedron is chosen explicitly.
     for r in (1, 4, 5, 7):
         dflt = S.ball(r)
@@ -347,10 +347,16 @@ def test_default_ball_is_exact_and_disc_is_polygon():
     assert np.array_equal(el.footprint()[0], S.ball(7, exact=False).footprint()[0])
     with pytest.raises(ValueError):
         S.ball(7, exact=True, lengths=(1, 1, 1, 0))
-    # 2-D: the polygon stays the default
-    assert S.disc(7).name == "polygon_disc"
-    assert S.sphere(2, 7).name == "polygon_disc"
-    assert S.disc(7, exact=True).name == "digital_disc"
+    # 2-D: the exact digital disc is the default too; the polygon is chosen explicitly.
+    for r in (1, 4, 7, 31):
+        dflt = S.disc(r)
+        assert dflt.name == "digital_disc" and dflt.params.get("exact")
+        assert np.array_equal(dflt.footprint()[0], S.disc(r, exact=True).footprint()[0])
+        assert np.array_equal(S.sphere(2, r).footprint()[0], dflt.footprint()[0])
+        assert S.disc(r, exact=False).name == "polygon_disc"
+    assert S.disc(7, lengths=(3, 1, 1)).name == "polygon_disc"
+    with pytest.raises(ValueError):
+        S.disc(7, exact=True, lengths=(3, 1, 1))
     # the polyhedron lies inside the exact ball and is smaller from r = 4 on
     for r in (4, 5):
         p, pc = S.ball(r, exact=False).footprint()
@@ -374,3 +380,72 @@ def test_default_ball_dilation_matches_exact_dense_reference():
     got = R.dilate(A, S.ball(3)).to_dense()
     assert np.array_equal(got, want)
     assert np.array_equal(got, R.dilate(A, S.ball(3, exact=True)).to_dense())
+
+
+def _circle_footprint(r):
+    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+    return (yy * yy + xx * xx) <= r * r, (r, r)
+
+
+def _existing_circle(op, m, r):
+    """What the existing ``*_circle`` region ops compute, in numpy: the footprint
+    ``x**2 + y**2 <= r**2``; dilation/erosion/opening with the outside of the image as
+    background; closing on the unbounded plane (pad, close, crop back)."""
+    fp, c = _circle_footprint(r)
+    d = lambda x: ref_dilate(x, fp, c)
+    e = lambda x: ref_erode(x, fp, c, False)
+    if op == "dilate":
+        return d(m)
+    if op == "erode":
+        return e(m)
+    if op == "opening":
+        return d(e(m))
+    p = r + 1
+    return e(d(np.pad(m, p)))[p:-p, p:-p]
+
+
+@pytest.mark.parametrize("r", [1, 2, 3, 4, 6])
+@pytest.mark.parametrize("seed", [0, 1, 2, 3])
+def test_default_disc_matches_existing_circle_ops(r, seed):
+    """The default (exact) disc gives the results of the existing ``*_circle`` ops:
+    everywhere for dilation, for erosion/opening with ``border='background'`` and for
+    closing computed without an extent; with the default ``border='ignore'`` erosion,
+    opening and closing differ only within ``2 r`` of the image border."""
+    rng = np.random.default_rng(100 + seed)
+    shape = (23, 31)
+    m = rng.random(shape) < (0.2 + 0.15 * seed)
+    A = RunSet.from_dense(m)
+    el = S.disc(r)
+    assert np.array_equal(el.footprint()[0], _circle_footprint(r)[0])
+    inner = (slice(2 * r, shape[0] - 2 * r), slice(2 * r, shape[1] - 2 * r))
+    for op in ("dilate", "erode", "opening", "closing"):
+        old = _existing_circle(op, m, r)
+        got = getattr(R, op)(A, el).to_dense()
+        assert np.array_equal(got[inner], old[inner]), (op, "ignore")
+        if op == "dilate":
+            assert np.array_equal(got, old)
+        elif op == "closing":
+            unb = R.closing(RunSet.from_dense(m, extent=False), el)
+            assert np.array_equal(unb.with_extent(((0, shape[0]), (0, shape[1]))).to_dense(), old)
+            assert (got >= old).all()            # the ignore rule only adds near the border
+        else:
+            bg = getattr(R, op)(A, el, border="background").to_dense()
+            assert np.array_equal(bg, old), (op, "background")
+
+
+def test_default_disc_matches_registered_circle_ops_when_scipy_is_present():
+    pytest.importorskip("scipy")
+    import backends_auto as B
+    rng = np.random.default_rng(7)
+    m = rng.random((29, 37)) < 0.45
+    A = RunSet.from_dense(m)
+    for r, a in ((1, 0.0), (2, 0.34), (3, 0.67), (4, 0.99)):
+        assert np.array_equal(B._disk(r).astype(bool), _circle_footprint(r)[0])
+        for name, fn, kw in (("dilation", R.dilate, {}), ("erosion", R.erode,
+                             {"border": "background"}), ("opening", R.opening,
+                             {"border": "background"})):
+            old = B._sh_binmorph({"op": name, "shape": "disk"})(m.astype(float), a, 0.0) > 0.5
+            assert np.array_equal(fn(A, S.disc(r), **kw).to_dense(), old), (name, r)
+        old = B._sh_binmorph({"op": "closing", "shape": "disk"})(m.astype(float), a, 0.0) > 0.5
+        unb = R.closing(RunSet.from_dense(m, extent=False), S.disc(r))
+        assert np.array_equal(unb.with_extent(((0, 29), (0, 37))).to_dense(), old), ("closing", r)
