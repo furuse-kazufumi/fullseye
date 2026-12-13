@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Kombination aus PCA-Normalenschätzung und globaler Hoppe-Orientierung. → (N,3) orientierte Einheitsnormalen.</p>
 <p>Durchläuft <code style="color:#22d3bf">estimate_normals</code> (Orientierung unbestimmt) → <code style="color:#22d3bf">orient_normals</code> (MST-Ausbreitung). Bei einer geschlossenen Fläche zeigen alle Punkte nach außen, bei einer Ebene liegen alle in derselben Hemisphäre. Übergibt man die erhaltenen Normalen an <code style="color:#22d3bf">curvature3d.shape_index</code>, ergibt sich das korrekte Vorzeichen für konkav/konvex.</p>
+<p>Wenn das skalenunabhängige Verhältnis der lokalen Kovarianz <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> ist, besitzt der Punkt keine definierte Normale und seine Zeile wird <code style="color:#22d3bf">NaN</code>. <code style="color:#22d3bf">~np.isfinite(result).all(1)</code> ist die Punktmaske; der Grund ist Rang kleiner 2 (kollinear oder koinzident). Nur wenn alle Punkte oder mehr als der feste Standardgrenzwert von 50% undefiniert sind, wird <code style="color:#22d3bf">ValueError</code> ausgelöst. Doppelte/ungültige Punkte entfernen oder <code style="color:#22d3bf">k</code> erhöhen, bis Scanlinien überbrückt werden. Der feste Grenzwert erhält Rückgabeform und Signatur der registrierten Op.</p>
 <p>Args:</p>
 <p>points: (N,3)-Punktwolke.</p>
 <p>k: Nachbarzahl für PCA und für den kNN-Graphen (gemeinsam).</p>

@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>PCA normal estimation + Hoppe global orientation का संयोजन। → (N,3) oriented unit normals।</p>
 <p><code style="color:#22d3bf">estimate_normals</code> (दिशा अनिश्चित) → <code style="color:#22d3bf">orient_normals</code> (MST propagation) से गुज़ारता है। closed surface पर सभी point बाहर की ओर, plane पर सभी point एक ही hemisphere में संरेखित होते हैं। मिले हुए normal को <code style="color:#22d3bf">curvature3d.shape_index</code> में देने पर concave/convex का sign सही निकलता है।</p>
+<p>यदि scale-independent local covariance अनुपात <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> हो, तो उस point का normal परिभाषित नहीं है और उसकी row <code style="color:#22d3bf">NaN</code> लौटती है। <code style="color:#22d3bf">~np.isfinite(result).all(1)</code> point mask है; कारण rank 2 से कम (collinear या coincident) है। केवल सभी point या fixed default सीमा 50% से अधिक point अपरिभाषित होने पर <code style="color:#22d3bf">ValueError</code> उठता है। duplicate/invalid point हटाएँ या scan line पार होने तक <code style="color:#22d3bf">k</code> बढ़ाएँ। fixed सीमा registered op की मौजूदा return shape और signature बचाती है।</p>
 <p>Args:</p>
 <p>points: (N,3) point cloud।</p>
 <p>k: PCA neighbour संख्या और kNN graph neighbour संख्या (साझा)।</p>

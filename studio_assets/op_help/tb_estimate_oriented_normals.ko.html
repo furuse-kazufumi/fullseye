@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>PCA 법선 추정과 Hoppe 전역 방향 부여의 결합. → (N,3)의 방향이 부여된 단위 법선.</p>
 <p><code style="color:#22d3bf">estimate_normals</code>(방향 미정)→ <code style="color:#22d3bf">orient_normals</code>(MST 전파)를 거친다. 닫힌 곡면이면 모든 점이 바깥쪽, 평면이면 모든 점이 같은 반구로 정렬된다. 얻은 법선을 <code style="color:#22d3bf">curvature3d.shape_index</code>에 넘기면 오목/볼록 부호가 올바르게 나온다.</p>
+<p>스케일에 무관한 국소 공분산 비율 <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code>이면 해당 점의 법선은 정의되지 않으므로 그 행을 <code style="color:#22d3bf">NaN</code>으로 반환한다. <code style="color:#22d3bf">~np.isfinite(result).all(1)</code>이 점 마스크이며, 이유는 rank 2 미만(공선 또는 중복)이다. 모든 점 또는 고정 기본 상한 50%를 넘는 점이 미정의일 때만 <code style="color:#22d3bf">ValueError</code>를 낸다. 중복점/무효점을 제거하거나 스캔 선을 가로지를 때까지 <code style="color:#22d3bf">k</code>를 늘린다. 고정 상한은 등록 op의 기존 반환 shape과 signature를 유지한다.</p>
 <p>Args:</p>
 <p>points: (N,3)의 점군.</p>
 <p>k: PCA 근방 수와 kNN 그래프 근방 수(공통).</p>

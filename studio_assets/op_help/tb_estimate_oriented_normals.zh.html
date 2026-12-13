@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>PCA 法线估计与 Hoppe 全局定向传播的组合。→ (N,3) 的定向单位法线。</p>
 <p>依次通过 <code style="color:#22d3bf">estimate_normals</code>(方向未定)→ <code style="color:#22d3bf">orient_normals</code>(MST 传播)。闭曲面时所有点朝外，平面时所有点统一到同一半球。把得到的法线传给 <code style="color:#22d3bf">curvature3d.shape_index</code> 可得到正确的凹/凸符号。</p>
+<p>当尺度无关的局部协方差比 <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> 时，该点的法线无定义，对应行返回 <code style="color:#22d3bf">NaN</code>。<code style="color:#22d3bf">~np.isfinite(result).all(1)</code> 是点掩码；原因是秩小于 2(共线或重合)。仅当全部点或超过固定默认上限 50% 的点无定义时才抛出 <code style="color:#22d3bf">ValueError</code>。请删除重复点/无效点，或增大 <code style="color:#22d3bf">k</code> 直到跨越扫描线。固定上限可保持注册 op 既有的返回形状和签名。</p>
 <p>Args:</p>
 <p>points: (N,3) 的点云。</p>
 <p>k: PCA 邻域点数与 kNN 图邻域点数(共用)。</p>

@@ -6,6 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>PCA 法線估計 + Hoppe 全域定向的組合。→ (N,3) 帶朝向的單位法線。</p>
 <p>依序經過 <code style="color:#22d3bf">estimate_normals</code>(朝向未定)→ <code style="color:#22d3bf">orient_normals</code>(MST 傳播)。閉曲面上所有點朝外,平面上所有點統一到同一半球。將得到的法線傳給 <code style="color:#22d3bf">curvature3d.shape_index</code>,凹/凸符號就能正確給出。</p>
+<p>當尺度無關的局部共變異數比 <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> 時，該點的法線無定義，對應列回傳 <code style="color:#22d3bf">NaN</code>。<code style="color:#22d3bf">~np.isfinite(result).all(1)</code> 是點遮罩；原因是秩小於 2(共線或重合)。僅當全部點或超過固定預設上限 50% 的點無定義時才拋出 <code style="color:#22d3bf">ValueError</code>。請刪除重複點/無效點，或增大 <code style="color:#22d3bf">k</code> 直到跨越掃描線。固定上限可保持註冊 op 既有的回傳形狀和簽章。</p>
 <p>Args:</p>
 <p>points: (N,3) 的點雲。</p>
 <p>k: PCA 鄰域點數與 kNN 圖鄰域點數(共用)。</p>

@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>統一朝外(遠離鄰域重心)的點雲法線。→ (N,3)。</p>
 <p>步驟(每個點,Python 迴圈): 以 <code style="color:#22d3bf">cKDTree</code> 取包含自身在內的 k+1 個鄰域點(k 截斷為 N-1),以查詢點為原點的鄰域座標散布矩陣 <code style="color:#22d3bf">local.T @ local</code> 的最小特徵向量作為法線(單位長度)。方向為「與鄰域質心的內積為正則翻轉」= 統一到遠離鄰域質心的一側。</p>
-<p style="margin:2px 0 2px 12px">• 鄰域少於 5 個點的點回傳固定值 <code style="color:#22d3bf">(0, 0, 1)</code>(未進行估計)。</p>
+<p style="margin:2px 0 2px 12px">• 局部共變異數的尺度不變特徵值比 <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> 時，法線未定義，僅該列寫成 <code style="color:#22d3bf">NaN</code>。<code style="color:#22d3bf">~np.isfinite(result).all(1)</code> 是點遮罩，原因是秩小於 2（共線或重合點）。只有全部列或超過固定預設 50% 未定義時才拋出 <code style="color:#22d3bf">ValueError</code>，並提示移除重複／無效點或增大 <code style="color:#22d3bf">k</code>；登錄 op 為維持簽章而固定此上限。近鄰少於 5 點時不擬合二次曲面，只用共變異數 PCA 估計法線。</p>
 <p style="margin:2px 0 2px 12px">• 方向是局部啟發式,對封閉凸形狀朝外,但在開放曲面、薄板、凹部,相鄰點之間的方向可能不一致(不保證全域一致性)。若要全域統一,請通過 <code style="color:#22d3bf">orient_normals</code>,或從一開始就使用 <code style="color:#22d3bf">estimate_oriented_normals</code>。對於 organized 深度影像,<code style="color:#22d3bf">normals_from_depth</code> 以視點方向且更快。</p>
 <p style="margin:2px 0 2px 12px">• 回傳值為 float64 (N,3)。<code style="color:#22d3bf">k</code> 預設 25。決定性。</p>
 <p style="margin:2px 0 2px 12px">• 內部經過與 <code style="color:#22d3bf">principal_curvatures</code> 相同的計算(法線估計也會執行到二次曲面擬合),因此點數多時較慢。</p>

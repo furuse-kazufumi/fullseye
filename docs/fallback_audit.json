@@ -18,7 +18,7 @@
     ]
   },
   "counts": {
-    "fail_closed": 14,
+    "fail_closed": 16,
     "documented_fallback": 12,
     "silent_fallback": 3,
     "legitimate_empty": 22,
@@ -89,8 +89,30 @@
     },
     {
       "module": "backend_safe.py",
+      "function": "_normal_degeneracy",
+      "line": 693,
+      "exception_types": [
+        "TypeError, ValueError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "backend_safe.py",
+      "function": "_mark_undefined_normals",
+      "line": 713,
+      "exception_types": [
+        "TypeError, ValueError"
+      ],
+      "returned_or_assigned": "-",
+      "classification": "fail_closed",
+      "reason": "捕捉した例外をそのまま(または別の例外として)送出する経路"
+    },
+    {
+      "module": "backend_safe.py",
       "function": "require_int_param",
-      "line": 684,
+      "line": 748,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -101,7 +123,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_positive_finite",
-      "line": 698,
+      "line": 762,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -441,7 +463,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3075,
+      "line": 3084,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -452,7 +474,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3138,
+      "line": 3147,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -461,7 +483,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3198,
+      "line": 3207,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -472,7 +494,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3200,
+      "line": 3209,
       "exception_types": [
         "Exception"
       ],
@@ -483,7 +505,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3245,
+      "line": 3254,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -494,7 +516,7 @@
     {
       "module": "ops.py",
       "function": "decode",
-      "line": 3272,
+      "line": 3281,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -505,7 +527,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3351,
+      "line": 3360,
       "exception_types": [
         "Exception"
       ],

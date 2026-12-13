@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
+import curvature3d
 import match3d
 import normals_orient
 
@@ -65,6 +66,8 @@ _OPS = (
         p, k=k, seed_dir=(0.0, 0.0, 1.0)), lambda k: k + 1),
     ("point", lambda p, k: match3d.estimate_point_normals(
         p, k=k, viewpoint=(0.0, 0.0, 10.0)), lambda k: k),
+    ("curvature", lambda p, k: curvature3d.estimate_normals(p, k=k),
+     lambda k: k + 1),
 )
 
 

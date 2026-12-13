@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>PCA 法線推定 + Hoppe 大域向き付けの合成。→ (N,3) の向き付き単位法線。</p>
 <p><code style="color:#22d3bf">estimate_normals</code>(向き未定)→ <code style="color:#22d3bf">orient_normals</code>(MST 伝播)を通す。閉曲面なら全点外向き、平面なら全点同一半球にそろう。得た法線を <code style="color:#22d3bf">curvature3d.shape_index</code> に渡すと凹/凸符号が正しく出る。</p>
+<p>局所共分散の固有値比 <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code>(尺度不変)なら、その点の法線は定義できないため行を <code style="color:#22d3bf">NaN</code> にする。<code style="color:#22d3bf">~np.isfinite(result).all(1)</code> がどの点かを示す mask で、理由は rank 2 未満(共線または同一点)。未定義が全点、または既定上限 50% を超えるときだけ <code style="color:#22d3bf">ValueError</code>。その場合は重複点・無効点を除くか、走査線を跨ぐまで <code style="color:#22d3bf">k</code> を上げる。戻り値の形を変えず既存 op 契約を保つため、この 50% は登録 op の固定既定である。</p>
 <p>Args:</p>
 <p>points: (N,3) の点群。</p>
 <p>k: PCA 近傍数と kNN グラフ近傍数(共通)。</p>
