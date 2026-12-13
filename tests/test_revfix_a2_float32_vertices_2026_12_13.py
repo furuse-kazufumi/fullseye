@@ -282,3 +282,102 @@ def test_a2b_c1_seeded_hits_stay_within_edge_scaled_position_tolerance():
                 violations += _point_segment_distance(point, a, b) > length * 1e-6
     assert checked >= 1000
     assert violations == 0
+
+
+# ── A2b C2: endpoint tolerance must not grow with line representation ───────── #
+@pytest.mark.parametrize("half_length, outside_fraction", [(1e5, 1e-6), (1e6, 1e-6), (1e6, 1e-5)])
+@pytest.mark.parametrize("entry", ["line", "segment", "contour"])
+def test_a2b_c2_long_line_outside_a_short_edge_is_not_snapped(
+        half_length, outside_fraction, entry):
+    a = np.array([0.0, 0.0])
+    b = np.array([1e-3, 0.0])
+    direction = np.array([0.6, 0.8])
+    outside = b + outside_fraction * (b - a)
+    line = (*np.subtract(outside, half_length * direction),
+            *np.add(outside, half_length * direction))
+    exact_t, _ = _exact_edge_hit((*a, *b), line)
+    assert float(exact_t - 1) > 50 * 1.6e-8
+    assert _rv01_entries(line, [a, b])[entry].shape == (0, 2)
+
+
+CASE_4128_POINTS = np.array([
+    [-0.0, -0.0],
+    [-0.00010000055937156608, 9.152218987907454e-05],
+    [-0.00038435468745205004, 0.00010800246023445168],
+    [-0.0005433071389569176, -0.00018889086706765155],
+    [-0.0004514365259789537, -0.0003864701204057963],
+    [-0.0, -0.0],
+])
+CASE_4128_LINE = (
+    414.6737065839262, -92.86452475555195,
+    -377.08153469097556, 84.44603959501555,
+)
+
+
+@pytest.mark.parametrize("entry", ["line", "segment", "contour"])
+def test_a2b_c2_review_case_4128_has_no_intersection(entry):
+    exact_parameters = [
+        _exact_edge_hit((*a, *b), CASE_4128_LINE)[0]
+        for a, b in zip(CASE_4128_POINTS[:-1], CASE_4128_POINTS[1:])
+    ]
+    assert all(not (-Fraction(16, 10**9) <= t <= 1 + Fraction(16, 10**9))
+               for t in exact_parameters)
+    assert _rv01_entries(CASE_4128_LINE, CASE_4128_POINTS)[entry].shape == (0, 2)
+
+
+def _exact_expected_single_edge(edge, line):
+    exact_t, exact_point = _exact_edge_hit(edge, line)
+    vertex_tolerance = Fraction(16, 10**9)
+    if abs(exact_t) <= vertex_tolerance:
+        return np.asarray(edge[:2], dtype=np.float64)
+    if abs(exact_t - 1) <= vertex_tolerance:
+        return np.asarray(edge[2:], dtype=np.float64)
+    if 0 < exact_t < 1:
+        return exact_point
+    return None
+
+
+def test_a2b_fraction_sweep_is_exact_for_lines_up_to_one_million():
+    """Float inputs get a ``Fraction`` truth; all three entries must match it."""
+    rng = np.random.default_rng(20261214)
+    line_half_lengths = np.array([2.0, 1e5, 3e5, 1e6])
+    wrong = checked = 0
+    used_lengths = set()
+    for index in range(600):
+        a = rng.uniform(-1e5, 1e5, 2)
+        length = 10 ** rng.uniform(-3.0, 1.0)
+        edge_angle = rng.uniform(-np.pi, np.pi)
+        edge_direction = np.array([math.cos(edge_angle), math.sin(edge_angle)])
+        b = a + length * edge_direction
+        crossing_angle = edge_angle + rng.uniform(0.2, np.pi - 0.2)
+        line_direction = np.array([math.cos(crossing_angle), math.sin(crossing_angle)])
+        half_length = float(line_half_lengths[index % len(line_half_lengths)])
+        used_lengths.add(half_length)
+
+        kind = index % 3
+        if kind == 0:  # accepted use: one point is the exact input vertex
+            target = b
+            line = (*target, *np.add(target, half_length * line_direction))
+        elif kind == 1:  # interior intersection
+            target = a + rng.uniform(0.05, 0.95) * (b - a)
+            line = (*np.subtract(target, half_length * line_direction),
+                    *np.add(target, half_length * line_direction))
+        else:  # crisp outside miss, 62.5..62500 times the vertex tolerance
+            target = b + 10 ** rng.uniform(-6.0, -3.0) * (b - a)
+            line = (*np.subtract(target, half_length * line_direction),
+                    *np.add(target, half_length * line_direction))
+
+        edge = (*a, *b)
+        expected = _exact_expected_single_edge(edge, line)
+        for hits in _rv01_entries(line, [a, b]).values():
+            checked += 1
+            if expected is None:
+                wrong += len(hits) != 0
+            else:
+                wrong += not (
+                    hits.shape == (1, 2)
+                    and np.linalg.norm(hits[0] - expected) <= length * 1e-6
+                )
+    assert used_lengths == {2.0, 1e5, 3e5, 1e6}
+    assert checked == 1800
+    assert wrong == 0

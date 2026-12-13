@@ -13,7 +13,7 @@ from contours_xld import (_closed_contours_to_mask, _closing_point_repeated, _co
                           _require_closed_contours, get_polygon_xld,
                           union2_closed_contours_xld, intersection_closed_contours_xld,
                           difference_closed_contours_xld, symm_difference_closed_contours_xld)
-from tools_geom import intersection_line_circle, intersection_lines
+from tools_geom import intersection_line_circle
 
 
 # ── 多角形ブール(closed polygons)= 閉輪郭ブールに委譲 ──────────────────────── #
@@ -141,15 +141,16 @@ def _segment_parameter(segment, point):
     return float(((point[0] - r0) * dr + (point[1] - c0) * dc) / denominator)
 
 
-def _point_on_line(point, line):
-    """丸め誤差の範囲で点が直線上か調べる。/ Test line incidence at coordinate precision.
+def _point_on_line(point, line, segment):
+    """辺長基準の頂点許容で点が直線上か調べる。/ Test incidence at edge scale.
 
-    残差と許容は直線の始点からの差で測る(絶対座標の大きさを許容に入れると、座標
-    (24245, -8971) では 3e-10 まで外れた点も「直線上」になり、1e-3 の辺では頂点の許容
-    1.6e-8 × 辺長を超える。RV-01)。
-    The residual and its tolerance are measured from differences to the line's first
-    point.  An absolute-coordinate scale let a point 3e-10 off the line count as on it
-    at (24245, -8971), more than the 1.6e-8 vertex tolerance of a 1e-3 edge (RV-01).
+    許容は相手の直線を表す 2 点の距離でなく、辺長 × 1.6e-8 × 交差角の正弦とする。
+    これは局所の辺パラメータで端から 1.6e-8 以内という公開契約と同じであり、長い
+    直線が辺の外を通る点を頂点へ寄せない。浮動小数点の余裕 64 eps も辺長基準で足す。
+    The tolerance is edge length times 1.6e-8 times the sine of the crossing angle,
+    not the distance between the two points representing ``line``.  This is the public
+    local-parameter vertex tolerance and prevents a long line from snapping an outside
+    hit to the endpoint.  The 64-epsilon arithmetic allowance is edge-scaled too.
     """
     row, col = point
     r0, c0, r1, c1 = line
@@ -158,18 +159,27 @@ def _point_on_line(point, line):
     length = math.hypot(dr, dc)
     if length == 0.0:
         return False
+    sr0, sc0, sr1, sc1 = segment
+    er = sr1 - sr0
+    ec = sc1 - sc0
+    edge_length = math.hypot(er, ec)
+    if edge_length == 0.0:
+        return False
     drow = row - r0
     dcol = col - c0
     distance = abs(dr * dcol - dc * drow) / length
-    scale = max(abs(drow), abs(dcol), abs(dr), abs(dc))
-    return distance <= _COORDINATE_EPS_FACTOR * _FLOAT64_EPS * scale
+    sin_angle = abs(er * dc - ec * dr) / (edge_length * length)
+    tolerance = edge_length * sin_angle * (
+        _VERTEX_PARAMETER_TOLERANCE + _COORDINATE_EPS_FACTOR * _FLOAT64_EPS
+    )
+    return distance <= tolerance
 
 
 def _local_segment_parameter(segment, other):
     """線分の始点を原点にして、相手の直線と交わる無次元位置を求める(平行なら None)。
 
     Return the parameter along ``segment`` where it meets the line ``other``, computed
-    from differences to the segment start (None for parallel lines).
+    from differences to the segment start (None for parallel or zero-length lines).
     ``intersection_lines`` multiplies absolute coordinates (``c1 * r2 - r1 * c2``); at a
     large common offset such as (24245, -8971) that cancels to ~1e-9 in the point,
     i.e. ~3e-6 of a 1e-3 edge, so a parameter taken from that point cannot decide the
@@ -183,12 +193,31 @@ def _local_segment_parameter(segment, other):
     fr = o1r - o0r
     fc = o1c - o0c
     denominator = er * fc - ec * fr
-    if denominator == 0.0:
+    edge_length = math.hypot(er, ec)
+    other_length = math.hypot(fr, fc)
+    if (edge_length == 0.0 or other_length == 0.0
+            or abs(denominator) <= 1e-12 * edge_length * other_length):
         return None
     return float(((o0r - r0) * fc - (o0c - c0) * fr) / denominator)
 
 
-def _hit_on_segment(segment, other, point):
+def _segment_hit_parameter(segment, other):
+    """交点が線分内なら局所 t を返す。/ Return local ``t`` for a hit on a segment."""
+    t = _local_segment_parameter(segment, other)
+    if t is None or t < -_NEAR_END_WINDOW or t > 1.0 + _NEAR_END_WINDOW:
+        return None
+    if _NEAR_END_WINDOW < t < 1.0 - _NEAR_END_WINDOW:
+        return t
+    if _point_on_line(segment[:2], other, segment):
+        t = 0.0
+    elif _point_on_line(segment[2:], other, segment):
+        t = 1.0
+    if -_VERTEX_PARAMETER_TOLERANCE <= t <= 1.0 + _VERTEX_PARAMETER_TOLERANCE:
+        return t
+    return None
+
+
+def _hit_on_segment(segment, other):
     """交点が線分内なら ``(point, t)`` を返す。/ Return ``(point, t)`` for a hit inside a segment.
 
     返す点は局所パラメータから ``A + t * (B - A)`` で作る。端の近く
@@ -202,25 +231,12 @@ def _hit_on_segment(segment, other, point):
     coordinate offset the cancellation in ``point`` exceeds the vertex tolerance of a
     short edge and turned a missing line into a vertex or interior hit (RV-01).
     """
-    t = _local_segment_parameter(segment, other)
+    t = _segment_hit_parameter(segment, other)
     if t is None:
         return None
-    if t < -_NEAR_END_WINDOW or t > 1.0 + _NEAR_END_WINDOW:
-        return None
-    start = np.array(segment[:2], dtype=np.float64)
-    direction = np.subtract(segment[2:], segment[:2], dtype=np.float64)
-    point = start + t * direction
-    if _NEAR_END_WINDOW < t < 1.0 - _NEAR_END_WINDOW:
-        return point, t
-    if _point_on_line(segment[:2], other):
-        point = np.array(segment[:2], dtype=np.float64)
-        t = 0.0
-    elif _point_on_line(segment[2:], other):
-        point = np.array(segment[2:], dtype=np.float64)
-        t = 1.0
-    if -_VERTEX_PARAMETER_TOLERANCE <= t <= 1.0 + _VERTEX_PARAMETER_TOLERANCE:
-        return point, t
-    return None
+    r0, c0, r1, c1 = segment
+    point = np.array([r0 + t * (r1 - r0), c0 + t * (c1 - c0)], dtype=np.float64)
+    return point, t
 
 
 def _vertex_index(points, index, t, closed):
@@ -281,16 +297,13 @@ def _seg_intersections(a, b):
         s1 = (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1])
         for j in range(len(b) - 1):
             s2 = (b[j, 0], b[j, 1], b[j + 1, 0], b[j + 1, 1])
-            p = intersection_lines(s1, s2)
-            if p is None:
+            t1 = _segment_hit_parameter(s1, s2)
+            if t1 is None:
                 continue
-            h1 = _hit_on_segment(s1, s2, p)
-            if h1 is None:
-                continue
-            h2 = _hit_on_segment(s2, s1, h1[0])
+            h2 = _hit_on_segment(s2, s1)
             if h2 is None:
                 continue
-            va = _vertex_index(a, i, h1[1], closed_a)
+            va = _vertex_index(a, i, t1, closed_a)
             if va is not None:
                 hits.add(np.array([a[va, 0], a[va, 1]], dtype=np.float64), ("a", va))
                 continue
@@ -338,10 +351,7 @@ def intersection_line_contour_xld(line, contour):
         closed = _closing_point_repeated(a)
         for i in range(len(a) - 1):
             edge = (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1])
-            p = intersection_lines(edge, line)
-            if p is None:
-                continue
-            hit = _hit_on_segment(edge, line, p)
+            hit = _hit_on_segment(edge, line)
             if hit is not None:
                 hits.add(*_snap_to_vertex(a, i, hit, closed))
     return np.asarray(out) if out else np.zeros((0, 2))
@@ -366,13 +376,9 @@ def intersection_segment_contour_xld(seg, contour):
         closed = _closing_point_repeated(a)
         for i in range(len(a) - 1):
             edge = (a[i, 0], a[i, 1], a[i + 1, 0], a[i + 1, 1])
-            p = intersection_lines(seg, edge)
-            if p is None:
+            if _segment_hit_parameter(seg, edge) is None:
                 continue
-            h1 = _hit_on_segment(seg, edge, p)
-            if h1 is None:
-                continue
-            h2 = _hit_on_segment(edge, seg, h1[0])
+            h2 = _hit_on_segment(edge, seg)
             if h2 is not None:
                 hits.add(*_snap_to_vertex(a, i, h2, closed))
     return np.asarray(out) if out else np.zeros((0, 2))
