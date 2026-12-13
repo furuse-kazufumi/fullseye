@@ -313,16 +313,25 @@ def disc(r, exact=False, lengths=None) -> StructElem:
     return sphere(2, r, exact=exact, lengths=lengths)
 
 
-def ball(r, exact=False, lengths=None) -> StructElem:
-    """3-D ball of radius ``r``.  Default: a polyhedron -- a small exact digital ball
-    Minkowski-summed with axis, face-diagonal and body-diagonal digital segments (see
-    :func:`polygon_lengths`).  ``exact=True``: the digital ball in row form."""
+def ball(r, exact=None, lengths=None) -> StructElem:
+    """3-D ball of radius ``r``.  Default: the exact digital ball
+    ``{d : |d|**2 <= r**2}`` in row form (the dense engines handle it in time nearly
+    independent of ``r``).  ``exact=False``, or ``lengths`` given: a polyhedron -- a small
+    exact digital ball Minkowski-summed with axis, face-diagonal and body-diagonal digital
+    segments (see :func:`polygon_lengths`); it lies inside the digital ball."""
     return sphere(3, r, exact=exact, lengths=lengths)
 
 
-def sphere(ndim, r, exact=False, lengths=None) -> StructElem:
-    """Disc/ball in ``ndim`` dimensions; ``lengths = (r0, n_axis, n_diag[, n_body])``
-    overrides the automatic choice of the polygonal form."""
+def sphere(ndim, r, exact=None, lengths=None) -> StructElem:
+    """Disc/ball in ``ndim`` dimensions.  ``exact=None`` (default) picks the default form:
+    the exact digital ball for ``ndim >= 3`` and the polygonal disc for ``ndim == 2``;
+    giving ``lengths`` (``(r0, n_axis, n_diag[, n_body])``, overriding the automatic choice
+    of the polygonal form) selects the polygonal form.  ``exact=True`` with ``lengths`` is
+    an error."""
+    if exact is None:
+        exact = lengths is None and ndim != 2
+    elif exact and lengths is not None:
+        raise ValueError("lengths selects the polygonal form; it cannot be used with exact=True")
     r = float(r)
     if r < 0:
         raise ValueError("radius must be >= 0")
@@ -402,7 +411,8 @@ POLY_MAX_BASE = 3
 
 @functools.lru_cache(maxsize=64)
 def polygon_lengths(ndim, r):
-    """Parameters ``(r0, n_axis, n_diag[, n_body])`` of the default polygonal/polyhedral form.
+    """Parameters ``(r0, n_axis, n_diag[, n_body])`` of the polygonal/polyhedral form
+    (the default for discs; for balls with ``exact=False``).
 
     The form is ``digital_ball(r0) ⊕ Σ segments`` (one half-length per direction group:
     axis, (face) diagonal, body diagonal).  Rule (documented choice, provisional): among

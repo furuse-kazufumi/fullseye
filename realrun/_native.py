@@ -890,7 +890,7 @@ def _self_check():
             bad.append("to_dense %s" % (shape,))
         nd = len(shape)
         els = [S.box((1,) * nd), S.box((2,) * (nd - 1) + (1,)), S.sphere(nd, 2, exact=True),
-               S.sphere(nd, 3), S.cross((1,) * nd)]
+               S.sphere(nd, 3, exact=False), S.cross((1,) * nd)]
         # off-centre rows, with and without the origin
         els.append(S.from_rows([(0,) * (nd - 1), (1,) * (nd - 1)], [0.0, 1.0], [0.0, 2.0]))
         els.append(S.from_rows([(1,) * (nd - 1)], [1.0], [2.0]))

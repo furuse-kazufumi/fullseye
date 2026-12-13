@@ -141,7 +141,7 @@ def element(R, op_name, nd):
     r = int(r)
     if kind == "box":
         return R.se.box((r,) * nd)
-    return R.se.sphere(nd, r)
+    return R.se.sphere(nd, r, exact=False)
 
 
 # ===================================================================== methods ===

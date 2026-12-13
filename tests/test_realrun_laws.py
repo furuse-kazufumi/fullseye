@@ -82,7 +82,7 @@ def elems2():
 
 
 def elems3():
-    return [S.box((1, 1, 1)), S.box((0, 1, 2)), S.sphere(3, 2), S.sphere(3, 2, exact=True),
+    return [S.box((1, 1, 1)), S.box((0, 1, 2)), S.sphere(3, 2, exact=False), S.sphere(3, 2, exact=True),
             S.cross((1, 1, 1))]
 
 

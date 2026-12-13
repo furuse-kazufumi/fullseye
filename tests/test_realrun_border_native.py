@@ -50,7 +50,7 @@ def _elements(nd, rng):
     z = (0,) * (nd - 1)
     one = (1,) + (0,) * (nd - 2)
     out = [S.box((1,) * nd), S.box((2,) * (nd - 1) + (5,)), S.box((0,) * (nd - 1) + (3,)),
-           S.box((3,) + (0,) * (nd - 1)), S.cross((2,) * nd), S.sphere(nd, 3),
+           S.box((3,) + (0,) * (nd - 1)), S.cross((2,) * nd), S.sphere(nd, 3, exact=False),
            S.sphere(nd, 3, exact=True), S.sphere(nd, 4.5, exact=True),
            S.line((1,) * nd, -2, 2), S.line((1,) * (nd - 1) + (-2,), -1, 2),
            S.line((1,) * nd, 1, 3),                                     # no origin

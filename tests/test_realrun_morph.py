@@ -64,7 +64,7 @@ ELEMS_3D = [
     S.box((0, 0, 0)), S.box((1, 1, 1)), S.box((2, 1, 3)),
     S.cross((1, 1, 1)), S.cross((2, 0, 1)),
     S.ball(1, exact=True), S.ball(2, exact=True), S.ball(3, exact=True),
-    S.ball(2), S.ball(3), S.ball(5),
+    S.ball(2, exact=False), S.ball(3, exact=False), S.ball(5, exact=False),
     S.line((1, 1, 1), -1, 1),
 ]
 
@@ -100,7 +100,7 @@ def test_binary_3d_matches_dense_reference(shape, seed):
 @pytest.mark.parametrize("shape,elems", [((24, 31), [S.box((2, 2)), S.disc(3, exact=True),
                                                      S.disc(5), S.cross((1, 2))]),
                                          ((7, 9, 12), [S.box((1, 2, 1)), S.ball(2, exact=True),
-                                                       S.ball(3)])])
+                                                       S.ball(3, exact=False)])])
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_opening_closing_tophat_match_dense(shape, elems, seed):
     for name, m in _cases(shape, seed):
@@ -144,7 +144,7 @@ def test_hit_or_miss_matches_dense():
 
 @pytest.mark.parametrize("ndim,r", [(2, 1), (2, 3), (2, 7), (2, 12), (3, 1), (3, 3), (3, 7)])
 def test_polygonal_element_lies_inside_the_digital_ball_and_is_close(ndim, r):
-    poly = S.sphere(ndim, r)
+    poly = S.sphere(ndim, r, exact=False)
     exact = S.sphere(ndim, r, exact=True)
     fp, c = poly.footprint()
     fe, ce = exact.footprint()
@@ -166,7 +166,7 @@ def test_polygon_lengths_rule():
         for r in (1, 2, 3):
             # small radii: the exact digital base alone is the best fit
             assert S.polygon_lengths(nd, r) == (r,) + (0,) * (nd)
-            assert np.array_equal(S.sphere(nd, r).footprint()[0],
+            assert np.array_equal(S.sphere(nd, r, exact=False).footprint()[0],
                                   S.sphere(nd, r, exact=True).footprint()[0])
     # larger radii use segments (cost ~ log r per direction) and stay close
     r0, a, b = S.polygon_lengths(2, 12)
@@ -326,8 +326,51 @@ def test_dense_switch_3d():
     rng = np.random.default_rng(12)
     m = rng.random((6, 10, 60)) < 0.5
     A = RunSet.from_dense(m)
-    for el in (S.box((1, 1, 1)), S.ball(2, exact=True), S.ball(4)):
+    for el in (S.box((1, 1, 1)), S.ball(2, exact=True), S.ball(4, exact=False)):
         info = {}
         auto = R.closing(A, el, dense_threshold=4, info=info)
         assert info["path"] == "dense"
         assert auto.equals(R.closing(A, el, path="runs", native="off"))
+
+
+def test_default_ball_is_exact_and_disc_is_polygon():
+    # 3-D: the exact digital ball is the default; the polyhedron is chosen explicitly.
+    for r in (1, 4, 5, 7):
+        dflt = S.ball(r)
+        assert dflt.name == "digital_ball" and dflt.params.get("exact")
+        assert np.array_equal(dflt.footprint()[0], S.ball(r, exact=True).footprint()[0])
+        assert np.array_equal(S.sphere(3, r).footprint()[0], dflt.footprint()[0])
+        assert S.ball(r, exact=False).name == "polyhedral_ball"
+    # giving lengths selects the polyhedron
+    el = S.ball(7, lengths=(1, 1, 1, 0))
+    assert el.name == "polyhedral_ball"
+    assert np.array_equal(el.footprint()[0], S.ball(7, exact=False).footprint()[0])
+    with pytest.raises(ValueError):
+        S.ball(7, exact=True, lengths=(1, 1, 1, 0))
+    # 2-D: the polygon stays the default
+    assert S.disc(7).name == "polygon_disc"
+    assert S.sphere(2, 7).name == "polygon_disc"
+    assert S.disc(7, exact=True).name == "digital_disc"
+    # the polyhedron lies inside the exact ball and is smaller from r = 4 on
+    for r in (4, 5):
+        p, pc = S.ball(r, exact=False).footprint()
+        x, xc = S.ball(r).footprint()
+        pts = np.argwhere(p) - np.asarray(pc) + np.asarray(xc)
+        assert (pts >= 0).all() and (pts < np.asarray(x.shape)).all()
+        assert x[tuple(pts.T)].all() and len(pts) < x.sum()
+
+
+def test_default_ball_dilation_matches_exact_dense_reference():
+    rng = np.random.default_rng(11)
+    m = rng.random((9, 11, 13)) < 0.08
+    A = RunSet.from_dense(m)
+    fp, c = S.ball(3).footprint()
+    want = np.zeros_like(m)
+    for d in np.argwhere(fp):
+        off = d - np.asarray(c)
+        src = tuple(slice(max(0, -o), m.shape[k] - max(0, o)) for k, o in enumerate(off))
+        dst = tuple(slice(max(0, o), m.shape[k] - max(0, -o)) for k, o in enumerate(off))
+        want[dst] |= m[src]
+    got = R.dilate(A, S.ball(3)).to_dense()
+    assert np.array_equal(got, want)
+    assert np.array_equal(got, R.dilate(A, S.ball(3, exact=True)).to_dense())

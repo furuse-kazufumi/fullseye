@@ -97,7 +97,7 @@ def _elements(nd):
     if nd == 2:
         return [S.box((1, 1)), S.box((0, 2)), S.disc(2), S.disc(3, exact=True),
                 S.cross((1, 1))]
-    return [S.box((1, 1, 1)), S.box((0, 1, 2)), S.sphere(3, 2), S.sphere(3, 2, exact=True)]
+    return [S.box((1, 1, 1)), S.box((0, 1, 2)), S.sphere(3, 2, exact=False), S.sphere(3, 2, exact=True)]
 
 
 def _dense_seq(mask, el, seq, outside=True):

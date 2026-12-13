@@ -58,7 +58,7 @@ def _masks(shape, seed):
 
 def _elems(nd):
     out = [S.box((0,) * nd), S.box((1,) * nd), S.box((3,) * nd), S.box((1,) * (nd - 1) + (6,)),
-           S.cross((1,) * nd), S.sphere(nd, 2), S.sphere(nd, 3), S.sphere(nd, 2, exact=True),
+           S.cross((1,) * nd), S.sphere(nd, 2, exact=False), S.sphere(nd, 3, exact=False), S.sphere(nd, 2, exact=True),
            S.sphere(nd, 3, exact=True), S.sphere(nd, 4.5, exact=True)]
     if nd == 2:
         out += [S.box((7, 7)), S.disc(7), S.disc(7, exact=True), S.disc(15, exact=True),
