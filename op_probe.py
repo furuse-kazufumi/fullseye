@@ -349,7 +349,7 @@ def _oriented_normals_probe(side: int = 13) -> np.ndarray:
 OP_PROBE_OVERRIDE = {
     "tb_estimate_oriented_normals": (_oriented_normals_probe,
         "points の一般形は平面部分を折れ線で作るため、小さい k では近傍が共線になる。"
-        "法線推定は局所的に独立な 2 方向を要し、共線近傍を明示的に拒否する"),
+        "法線推定はその行を NaN で明示するため、全行が定義された曲面でノブ感度も監査する"),
     "tb_intrinsics_to_fullseye": (_intrinsics_probe,
         "matrix の一般形(乱数の 2-D)は 3×3 の K ではなく fail-closed で拒否される →"
         " fallback が入力を通し、恒等の顔をする。主点を 0.5 画素ずらす op なので K を渡せば差が出る"),

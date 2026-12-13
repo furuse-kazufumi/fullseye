@@ -2867,6 +2867,9 @@ NONFINITE_IS_MEANINGFUL = {
     "tb_mat_cond": "スペクトル条件数 s_max/s_min。厳密に特異な行列は s_min=0 なので"
                    "inf が正しい答え(mathops.mat_cond は例外を投げず inf を返す)。"
                    "有限に潰すと『十分に良条件』と読めてしまう。",
+    "tb_estimate_oriented_normals":
+        "局所共分散が rank 2 未満の点だけ NaN。有限ベクトルに潰すと、定義できない法線が"
+        "もっともらしい法線に化ける。mask は ~isfinite(out).all(1)、理由は docstring に明記。",
 }
 
 

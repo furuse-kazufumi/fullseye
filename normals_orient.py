@@ -29,7 +29,8 @@ Reference (public): H. Hoppe, T. DeRose, T. Duchamp, J. McDonald, W. Stuetzle,
 from __future__ import annotations
 
 import numpy as np
-from backend_safe import require_finite, require_int_param
+from backend_safe import (_mark_undefined_normals, require_finite,
+                          require_int_param)
 from lazy_optional import lazy_attribute
 
 cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
@@ -90,7 +91,8 @@ def estimate_normals(points, k: int = 20) -> np.ndarray:
 
     各点の k 近傍(自身含む)の共分散行列の最小固有値方向が局所面の法線。符号は
     未定(``eigh`` 依存)なので、大域一貫させるには :func:`orient_normals` を続けて掛ける。
-    縮退(点数 < k)は fail-closed(ValueError)。
+    局所共分散が rank 2 未満の点はその行だけ NaN。全点または 50% 超が未定義なら
+    fail-closed(ValueError)し、重複点・無効点を除くか k を上げるよう案内する。
 
     Args:
         points: (N,3) の点群。
@@ -102,27 +104,21 @@ def estimate_normals(points, k: int = 20) -> np.ndarray:
     P = _as_points(points)
     n = len(P)
     if n < k:
-        raise ValueError(f"need at least k={k} points for normal estimation, got {n}")
+        raise ValueError(f"need at least k={k} points for normal estimation, got {n}; "
+                         "add more points or lower k")
     idx = _knn(P, k)
-    return _estimate_normals_from_idx(P, idx)
+    return _estimate_normals_from_idx(P, idx, "estimate_normals")
 
 
-def _estimate_normals_from_idx(P: np.ndarray, idx: np.ndarray) -> np.ndarray:
+def _estimate_normals_from_idx(P: np.ndarray, idx: np.ndarray, op: str) -> np.ndarray:
     nb = P[idx]                                   # (N, kq, 3)
     c = nb - nb.mean(1, keepdims=True)
     cov = np.einsum("nki,nkj->nij", c, c)         # 各点の近傍共分散 (N,3,3)
     values, V = np.linalg.eigh(cov)               # 昇順固有値
-    # 局所面には独立な 2 方向が必要。線・同一点では法線が定義できない。
-    # A local surface needs two independent directions; lines/coincident points have no normal.
-    tolerance = 64.0 * np.finfo(np.float64).eps * values[:, 2]
-    bad = values[:, 1] <= tolerance
-    if np.any(bad):
-        first = int(np.flatnonzero(bad)[0])
-        raise ValueError("normal estimation needs locally non-collinear points; "
-                         "degenerate neighborhood at point %d" % first)
     normals = V[:, :, 0]                          # 最小固有値方向 = 法線
     mag = np.linalg.norm(normals, axis=1, keepdims=True)
-    return normals / np.maximum(mag, 1e-12)
+    normals /= np.maximum(mag, 1e-12)
+    return _mark_undefined_normals(normals, values, op)[0]
 
 
 def _orient_seed(N: np.ndarray, seed: int, refdir) -> None:
@@ -210,8 +206,11 @@ def orient_normals(points, normals, k: int = 20, seed_dir=None) -> np.ndarray:
 
 
 def _orient_normals_from_idx(P: np.ndarray, N: np.ndarray, idx: np.ndarray,
-                             seed_dir=None) -> np.ndarray:
+                             seed_dir=None, valid=None) -> np.ndarray:
     n = len(P)
+    valid = np.ones(n, bool) if valid is None else np.asarray(valid, bool)
+    if valid.shape != (n,):
+        raise ValueError("valid normal mask must have shape (%d,)" % n)
     neigh = idx[:, 1:]                            # 自身を除く近傍 (N, m)
     m = neigh.shape[1]
     if m == 0:                                    # 近傍が取れない(N==1 等)→ 種のみ
@@ -221,6 +220,8 @@ def _orient_normals_from_idx(P: np.ndarray, N: np.ndarray, idx: np.ndarray,
     else:
         rows = np.repeat(np.arange(n), m)
         cols = neigh.ravel()
+        keep = valid[rows] & valid[cols]
+        rows, cols = rows[keep], cols[keep]
         dots = np.abs(np.einsum("ij,ij->i", N[rows], N[cols]))
         weights = 1.0 - dots + 1e-6              # 厳密に正(疎行列の暗黙ゼロを避ける)
     W = coo_matrix((weights, (rows, cols)), shape=(n, n)).tocsr()
@@ -230,7 +231,7 @@ def _orient_normals_from_idx(P: np.ndarray, N: np.ndarray, idx: np.ndarray,
     indptr, indices = M.indptr, M.indices
 
     ncomp, labels = connected_components(M, directed=False)
-    centroid = P.mean(0)
+    centroid = P[valid].mean(0)
     ref = None
     if seed_dir is not None:
         r = np.asarray(seed_dir, np.float64).reshape(3)
@@ -241,7 +242,9 @@ def _orient_normals_from_idx(P: np.ndarray, N: np.ndarray, idx: np.ndarray,
 
     visited = np.zeros(n, bool)
     for comp in range(ncomp):
-        members = np.where(labels == comp)[0]
+        members = np.where((labels == comp) & valid)[0]
+        if not len(members):
+            continue
         if ref is not None:
             seed = int(members[np.argmax(P[members] @ ref)])   # 基準向きの最突出点
             refdir = ref
@@ -277,6 +280,13 @@ def estimate_oriented_normals(points, k: int = 20, seed_dir=None) -> np.ndarray:
     閉曲面なら全点外向き、平面なら全点同一半球にそろう。得た法線を
     ``curvature3d.shape_index`` に渡すと凹/凸符号が正しく出る。
 
+    局所共分散の固有値比 ``lambda1/lambda2 <= 1e-12``(尺度不変)なら、その点の
+    法線は定義できないため行を ``NaN`` にする。``~np.isfinite(result).all(1)`` が
+    どの点かを示す mask で、理由は rank 2 未満(共線または同一点)。未定義が全点、
+    または既定上限 50% を超えるときだけ ``ValueError``。その場合は重複点・無効点を
+    除くか、走査線を跨ぐまで ``k`` を上げる。戻り値の形を変えず既存 op 契約を保つため、
+    この 50% は登録 op の固定既定である。
+
     Args:
         points: (N,3) の点群。
         k: PCA 近傍数と kNN グラフ近傍数(共通)。
@@ -287,7 +297,9 @@ def estimate_oriented_normals(points, k: int = 20, seed_dir=None) -> np.ndarray:
     k = require_int_param(k, "k", "estimate_oriented_normals", minimum=1)
     P = _as_points(points)
     if len(P) < k:
-        raise ValueError(f"need at least k={k} points for normal estimation, got {len(P)}")
+        raise ValueError(f"need at least k={k} points for normal estimation, got {len(P)}; "
+                         "add more points or lower k")
     idx = _knn(P, k)
-    N = _estimate_normals_from_idx(P, idx)
-    return _orient_normals_from_idx(P, _as_normals(N, len(P)).copy(), idx, seed_dir)
+    N = _estimate_normals_from_idx(P, idx, "estimate_oriented_normals")
+    valid = np.isfinite(N).all(axis=1)
+    return _orient_normals_from_idx(P, N.copy(), idx, seed_dir, valid=valid)

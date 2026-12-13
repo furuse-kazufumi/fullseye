@@ -668,6 +668,70 @@ def _finite(out, v, out_sort=None):
     return out
 
 
+# 法線を定義する局所面には独立な 2 方向が要る。固有値を昇順 λ0 <= λ1 <= λ2
+# としたとき λ1/λ2 は点群の単位や一様拡大に依らず、0 なら近傍は線以下である。
+# A normal needs two independent tangent directions.  The ascending-eigenvalue
+# ratio lambda1/lambda2 is invariant to units and uniform scaling.
+_NORMAL_EIGENVALUE_RATIO = 1e-12
+_NORMAL_MAX_DEGENERATE_FRACTION = 0.5
+_NORMAL_DEGENERACY_REASON = (
+    "neighborhood covariance has rank < 2 "
+    "(lambda1/lambda2 <= %.0e)" % _NORMAL_EIGENVALUE_RATIO
+)
+
+
+def _normal_degeneracy(eigenvalues, *, relative_tolerance=_NORMAL_EIGENVALUE_RATIO):
+    """近傍共分散の固有値 ``(N,3)`` → ``(退化 mask, λ1/λ2)``。 / Scale-free test."""
+    values = np.asarray(eigenvalues, np.float64)
+    if values.ndim != 2 or values.shape[1] != 3:
+        raise ValueError("normal degeneracy: eigenvalues must have shape (N, 3), got %r"
+                         % (values.shape,))
+    if not np.isfinite(values).all():
+        raise ValueError("normal degeneracy: eigenvalues must be finite")
+    try:
+        tolerance = float(relative_tolerance)
+    except (TypeError, ValueError):
+        raise ValueError("normal degeneracy: relative_tolerance must be a finite number") from None
+    if not np.isfinite(tolerance) or tolerance < 0.0:
+        raise ValueError("normal degeneracy: relative_tolerance must be finite and >= 0")
+    largest = values[:, 2]
+    ratio = np.divide(np.maximum(values[:, 1], 0.0), largest,
+                      out=np.zeros(len(values), np.float64), where=largest > 0.0)
+    return (largest <= 0.0) | (ratio <= tolerance), ratio
+
+
+def _mark_undefined_normals(normals, eigenvalues, op,
+                            *, max_degenerate_fraction=_NORMAL_MAX_DEGENERATE_FRACTION):
+    """未定義行を NaN にし、多すぎるときだけ説明つきで拒否。 / Mark rows; reject excess."""
+    out = np.asarray(normals, np.float64)
+    values = np.asarray(eigenvalues, np.float64)
+    if out.ndim != 2 or out.shape[1] != 3 or values.shape != out.shape:
+        raise ValueError("%s: normals and covariance eigenvalues must both have shape (N, 3)"
+                         % op)
+    try:
+        limit = float(max_degenerate_fraction)
+    except (TypeError, ValueError):
+        raise ValueError("%s: max_degenerate_fraction must be a finite number in [0, 1]" % op) from None
+    if not np.isfinite(limit) or not 0.0 <= limit <= 1.0:
+        raise ValueError("%s: max_degenerate_fraction must be a finite number in [0, 1]" % op)
+    bad, _ratio = _normal_degeneracy(values)
+    count = int(np.count_nonzero(bad))
+    total = len(out)
+    fraction = count / total if total else 0.0
+    if count and (count == total or fraction > limit):
+        first = ", ".join(map(str, np.flatnonzero(bad)[:8]))
+        raise ValueError(
+            "%s: normal is undefined at %d/%d points (%.1f%%; allowed %.1f%%) because %s; "
+            "first point indices: [%s]. Remove duplicate/invalid points or increase k."
+            % (op, count, total, 100.0 * fraction, 100.0 * limit,
+               _NORMAL_DEGENERACY_REASON, first)
+        )
+    if count:
+        out = out.copy()
+        out[bad] = np.nan
+    return out, bad, _NORMAL_DEGENERACY_REASON
+
+
 def require_int_param(value, name, op, *, minimum=None):
     """整数であるべき引数(個数・窓・bins・index・shape)を検査して int で返す。
 

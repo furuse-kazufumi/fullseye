@@ -17,15 +17,18 @@ def _neighborhood_eigenvalues(points, k):
     return np.linalg.eigvalsh(np.einsum("nki,nkj->nij", centered, centered))
 
 
-def test_shared_points_probe_really_contains_rank_one_neighborhoods():
-    """共通探針の拒否は op の欠陥ではない。/ The shared probe is truly degenerate here."""
+def test_shared_points_probe_marks_only_rank_one_neighborhoods():
+    """共通探針の共線点だけを印す。/ Mark only the rank-one rows in the shared probe."""
     points = op_probe.structured_points()
     values = _neighborhood_eigenvalues(points, k=5)
 
     assert values[0, 1] == pytest.approx(0.0, abs=1e-18)
     assert values[0, 2] > 0.02
-    with pytest.raises(ValueError, match="locally non-collinear"):
-        normals_orient.estimate_oriented_normals(points, k=5)
+    got = normals_orient.estimate_oriented_normals(points, k=5)
+    undefined = np.isnan(got).all(axis=1)
+    assert np.array_equal(undefined, values[:, 1] / values[:, 2] <= 1e-12)
+    assert 0 < int(undefined.sum()) <= len(points) / 2
+    assert np.isfinite(got[~undefined]).all()
 
 
 def test_oriented_normals_probe_keeps_the_valid_surface_use_from_122():
@@ -43,5 +46,6 @@ def test_oriented_normals_probe_keeps_the_valid_surface_use_from_122():
         got = api.apply(points, "tb_estimate_oriented_normals", a, b,
                         on_error="raise", device="cpu", fast=False)
         np.testing.assert_allclose(np.linalg.norm(got, axis=1), 1.0, rtol=0, atol=1e-12)
-        assert np.min(np.abs(np.einsum("ij,ij->i", got, truth))) > 0.97
+        signed_cosine = np.einsum("ij,ij->i", got, truth)
+        assert np.max(signed_cosine) < -0.97  # 既定の最外点はこの曲面を下向きに固定する
         assert float(np.ptp(got[:, 0])) > 0.5
