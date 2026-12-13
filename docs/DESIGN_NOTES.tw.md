@@ -747,7 +747,7 @@
 
 ## `examples/poc_em_second_opinion.py`
 
-- **L115** _(ja)_ — ★面積で揃える: 仕込んだ融合は「min_area 以上の 2 ラベルの和」なので必ず大きい。負例をそのまま 使うと「大きいラベル = 怪しい」だけで AUC が出てしまう(最初の実測: 弦 0.86 に対し面積だけで 0.87)。 負例は正例と同じ下限(2 × merge_area)以上の成分に限り、基準の「面積だけ」も同じ集合で測る。
+- **L116** _(ja)_ — ★面積の下限だけを揃える: 仕込んだ融合は「min_area 以上の 2 ラベルの和」なので必ず大きい。負例を そのまま使うと「大きいラベル = 怪しい」だけで AUC が出る。負例を同じ下限(2 × merge_area)以上に 限るが、分布そのものは揃わない。だから「面積だけ」も同じ集合で測り、残る交絡を数値で露出する。 Match only the area floor, not the distributions; the size-only baseline exposes residual confounding.
 
 ## `examples/poc_emva1288_in_camera_processing.py`
 
