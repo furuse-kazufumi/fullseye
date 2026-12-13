@@ -1156,7 +1156,8 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
     m = F.count()
     meta = _meta(F)
     fill = F.extent is not None and border == "ignore" and "erode" in seq
-    rec = {"op": "+".join(seq), "count": m, "batches": 0, "engines": []}
+    rec = {"op": "+".join(seq), "count": m, "batches": 0, "engines": [],
+           "se": M._se_record(se)}
     if fill:
         rec["border"] = "ignore"
         if not se.contains_origin():

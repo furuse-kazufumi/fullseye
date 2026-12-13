@@ -449,3 +449,54 @@ def test_default_disc_matches_registered_circle_ops_when_scipy_is_present():
         old = B._sh_binmorph({"op": "closing", "shape": "disk"})(m.astype(float), a, 0.0) > 0.5
         unb = R.closing(RunSet.from_dense(m, extent=False), S.disc(r))
         assert np.array_equal(unb.with_extent(((0, 29), (0, 37))).to_dense(), old), ("closing", r)
+
+
+def _poly_error(nd, r):
+    """Hausdorff distance (pixels) from the exact digital disc/ball to the polygonal form,
+    and the polygon's share of the exact form's cells (the polygon lies inside)."""
+    P = S.sphere(nd, r, exact=False).footprint()[0]
+    X = S.sphere(nd, r, exact=True).footprint()[0]
+    pad = [((a - b) // 2, (a - b) - (a - b) // 2) for a, b in zip(X.shape, P.shape)]
+    P = np.pad(P, pad)
+    assert not (P & ~X).any()
+    miss = np.argwhere(X & ~P)
+    if not len(miss):
+        return 0.0, 1.0
+    inner = P.copy()
+    for ax in range(nd):
+        for s in (1, -1):
+            inner &= np.roll(P, s, ax)
+    edge = np.argwhere(P & ~inner)
+    h = 0
+    for i in range(0, len(miss), 1024):
+        m = miss[i:i + 1024]
+        h = max(h, int(((m[:, None, :] - edge[None, :, :]) ** 2).sum(-1).min(1).max()))
+    return float(np.sqrt(h)), float(P.sum()) / float(X.sum())
+
+
+@pytest.mark.parametrize("nd,rmax", [(2, 31), (3, 15)])
+def test_polygon_error_budget(nd, rmax):
+    """Gate for ``se.POLY_ERROR_BUDGET``: every radius stays inside its declared band."""
+    bands = S.POLY_ERROR_BUDGET[nd]
+    for r in range(1, rmax + 1):
+        h, ratio = _poly_error(nd, r)
+        if r <= S.POLY_MAX_BASE:
+            assert h == 0.0 and ratio == 1.0, (nd, r)
+        r_max, h_max, q_min = next(b for b in bands if r <= b[0])
+        assert h <= h_max + 1e-9 and ratio >= q_min, (nd, r, h, ratio)
+
+
+def test_run_record_keeps_the_element_form():
+    m = np.zeros((12, 14), bool)
+    m[3:9, 4:10] = True
+    A = RunSet.from_dense(m)
+    for el, name in ((S.disc(5), "digital_disc"), (S.disc(5, exact=False), "polygon_disc")):
+        info = {}
+        R.dilate(A, el, info=info)
+        assert info["se"]["name"] == name and R.last_path()["se"]["name"] == name
+        info = {}
+        R.closing(A, el, info=info)
+        assert info["se"]["name"] == name
+    info = {}
+    R.dilate(R.family_of(A), S.disc(4, exact=False), family="each", info=info)
+    assert info["se"]["name"] == "polygon_disc" and "lengths" in info["se"]["params"]

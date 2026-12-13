@@ -232,12 +232,20 @@ def _estimate(A: RunSet, se: StructElem, lossless: bool, native_ok: bool, erode=
 
 
 # ------------------------------------------------------------------- path choice ---
+def _se_record(se):
+    """The element as the run record keeps it: its form (``digital_disc``, ``polygon_disc``,
+    ``digital_ball``, ``polyhedral_ball``, ``box``, ...) and parameters, so that a record
+    shows whether the exact or the approximate disc/ball was used."""
+    return {"name": se.name, "params": dict(se.params)}
+
+
 def _choose_path(A: RunSet, se: StructElem, path, threshold, op, native, erode=False):
     lossless = (A.extent is not None and se.is_integer() and A.on_pixel_boundaries())
     native_ok = native != "off" and _native.available() and 1 <= A.nlead <= 8
     if native == "on" and not native_ok:
         raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
-    rec = {"op": op, "runs": len(A), "threshold": threshold, "lossless": lossless}
+    rec = {"op": op, "runs": len(A), "threshold": threshold, "lossless": lossless,
+           "se": _se_record(se)}
     if path not in ("auto", "runs", "dense"):
         raise ValueError("path must be 'auto', 'runs' or 'dense'")
     est = None

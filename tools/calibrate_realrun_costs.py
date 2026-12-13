@@ -74,7 +74,9 @@ def elements(nd):
     return [("box1", S.box((1,) * nd)), ("box3", S.box((3,) * nd)), ("box7", S.box((7,) * nd)),
             ("box15", S.box((15,) * nd)), ("poly3", S.sphere(nd, 3, exact=False)), ("poly7", S.sphere(nd, 7, exact=False)),
             ("poly15", S.sphere(nd, 15, exact=False)), ("exact3", S.sphere(nd, 3, exact=True)),
-            ("exact7", S.sphere(nd, 7, exact=True)), ("exact15", S.sphere(nd, 15, exact=True))]
+            ("exact7", S.sphere(nd, 7, exact=True)), ("exact15", S.sphere(nd, 15, exact=True)),
+            ("poly4", S.sphere(nd, 4, exact=False)), ("poly31", S.sphere(nd, 31, exact=False)),
+            ("exact4", S.sphere(nd, 4, exact=True)), ("exact31", S.sphere(nd, 31, exact=True))]
 
 
 def fit(raw, native_ok):

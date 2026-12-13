@@ -410,6 +410,21 @@ _POLY_GROUPS = {
 #: PROVISIONAL: largest radius of the exact digital base of the polygonal form.
 POLY_MAX_BASE = 3
 
+#: Error budget of the polygonal disc / polyhedral ball (``exact=False``) against the exact
+#: digital disc/ball of the same radius, per dimension: ``(r_max, hausdorff_px, min_ratio)``
+#: bands -- for every radius up to ``r_max`` the Hausdorff distance (pixels) from the exact
+#: form to the polygon is at most ``hausdorff_px`` and the polygon keeps at least
+#: ``min_ratio`` of the exact form's cells.  The polygon always lies inside the exact form,
+#: and the two are equal for ``r <= POLY_MAX_BASE``.  Measured for every radius up to 31
+#: (2026-12-13): 2-D Hausdorff 1 for r = 4..15 and at most 3 up to 31, cell ratio 0.918 or
+#: more; 3-D Hausdorff 1 for r = 4..5, at most 2 up to 15 and at most 3 up to 31, cell
+#: ratio 0.696 at r = 4, 0.755 at 5 and 0.872 or more from 6 to 31.  A test checks the
+#: bands (2-D up to r = 31, 3-D up to r = 15); changing ``polygon_lengths`` must keep them.
+POLY_ERROR_BUDGET = {
+    2: ((15, 1.0, 0.91), (31, 3.0, 0.91)),
+    3: ((5, 1.0, 0.69), (15, 2.0, 0.87), (31, 3.0, 0.87)),
+}
+
 
 @functools.lru_cache(maxsize=64)
 def polygon_lengths(ndim, r):
