@@ -576,6 +576,24 @@ def int64_empty(n):
     return np.frombuffer(buf, np.int64)
 
 
+def empty_bool(shape):
+    """Uninitialised C-contiguous bool array for a dense result.  Large ones (256 KiB or
+    more) live in a block of the library's cache, so a repeated conversion reuses the pages
+    of a freed result instead of taking fresh memory from the system each time (on Windows
+    every large ``malloc`` is fresh, zero-filled memory faulted in page by page; glibc
+    reuses freed heap memory).  Freed with the array; small ones are plain ``np.empty``."""
+    n = 1
+    for d in shape:
+        n *= int(d)
+    lib = _load()
+    if lib is None or n < (1 << 18):
+        return np.empty(shape, bool)
+    ptr = lib.rr_alloc_f64((n + 7) // 8)
+    buf = (ct.c_uint8 * n).from_address(ptr)
+    weakref.finalize(buf, lib.rr_free, ptr)
+    return np.frombuffer(buf, np.bool_).reshape(shape)
+
+
 def release_cache():
     """Return the arrays kept for reuse to the system."""
     _load().rr_release_workspace()

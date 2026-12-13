@@ -320,13 +320,19 @@ class RunSet:
         m = np.asarray(mask)
         if m.ndim < 1:
             raise ValueError("mask must have at least one axis")
+        raw8 = None
         if m.dtype != bool:
-            if m.size and not np.all(np.isfinite(m)):
-                raise ValueError("mask values must be finite")
-            if m.dtype.kind == "f":
-                m = m > 0.5
+            if m.dtype.kind in "iu" and m.dtype.itemsize == 1:
+                # the native converter reads any non-zero byte as set: no dense temporary
+                # (integers are always finite); numpy converts below if it is needed
+                raw8 = m
             else:
-                m = m != 0
+                if m.dtype.kind not in "iu" and m.size and not np.all(np.isfinite(m)):
+                    raise ValueError("mask values must be finite")
+                if m.dtype.kind == "f":
+                    m = m > 0.5
+                else:
+                    m = m != 0
         ndim = m.ndim
         if extent is True:
             ext = tuple((0, n) for n in m.shape)
@@ -342,7 +348,7 @@ class RunSet:
         if native != "off" and m.size and W > 0:
             from . import _native
             if _native.available():
-                flat = np.ascontiguousarray(m).reshape(-1, W)
+                flat = np.ascontiguousarray(m if raw8 is None else raw8).reshape(-1, W)
                 ptr, us, ue = _native.from_dense(flat, upp)
                 if ext is not None and ext == tuple((0, n) for n in m.shape):
                     out = cls(ndim, None, us, ue, space, fr, q, ext, ptr=ptr)
@@ -352,6 +358,8 @@ class RunSet:
                                    normalized=True)
             if native == "on":
                 raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
+        if raw8 is not None:
+            m = raw8 != 0
         flat = m.reshape(-1, W)
         pad = np.zeros((flat.shape[0], W + 2), np.int8)
         pad[:, 1:-1] = flat
@@ -505,8 +513,9 @@ class RunSet:
         if native != "off" and self.space == lead_box:
             from . import _native
             if _native.available():
-                # the native painter checks pixel alignment itself (no pass in numpy)
-                out = np.empty(shape, bool)
+                # the native painter checks pixel alignment itself (no pass in numpy); the
+                # array comes from the library's block cache (see _native.empty_bool)
+                out = _native.empty_bool(shape)
                 if _native.to_dense(self.row_ptr, us, ue, lead_box.size, W, upp, bx0 // upp,
                                     out.reshape(-1, W), self._pix is True) is not None:
                     return out

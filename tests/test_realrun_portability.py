@@ -259,3 +259,35 @@ def test_baseline_and_avx2_copies_agree(W):
                 np.testing.assert_array_equal(x, y)
         else:
             np.testing.assert_array_equal(a, b)
+
+
+# ------------------------------------------------------------ dense conversions ---
+def test_byte_masks_need_no_bool_copy():
+    from realrun.runset import RunSet
+
+    rng = np.random.default_rng(3)
+    m = rng.random((40, 130)) < 0.4
+    for dt, vals in ((np.uint8, (1, 7, 128, 255)), (np.int8, (1, -1, -128, 127))):
+        raw = np.zeros(m.shape, dt)
+        raw[m] = rng.choice(np.array(vals, dt), int(m.sum()))
+        ref = RunSet.from_dense(m, native="off")
+        assert RunSet.from_dense(raw, native="off").equals(ref)
+        assert RunSet.from_dense(raw).equals(ref)
+        assert RunSet.from_dense(raw[:, ::2]).equals(RunSet.from_dense(m[:, ::2]))
+
+
+def test_dense_result_from_library_cache():
+    from realrun.runset import RunSet
+
+    rng = np.random.default_rng(4)
+    m = rng.random((64, 64, 80)) < 0.3          # 327680 bytes: above the cache threshold
+    A = RunSet.from_dense(m)
+    for _ in range(3):
+        d = A.to_dense()
+        assert d.dtype == bool and d.shape == m.shape and d.flags.c_contiguous
+        assert d.flags.writeable
+        np.testing.assert_array_equal(d, m)
+        d[0, 0, 0] = not d[0, 0, 0]              # writable, independent of A
+    np.testing.assert_array_equal(A.to_dense(), m)
+    small = _native.empty_bool((3, 5))
+    assert small.shape == (3, 5) and small.dtype == bool
