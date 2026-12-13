@@ -2879,12 +2879,32 @@ static void row_shift(u64 *restrict t, const u64 *restrict s, i64 nw, i64 sh)
 	RR_PICK(row_shift)(t, s, nw, sh);
 }
 
+/* Work estimates of the bitset passes for nthreads_for: a fixed cost per row (BITS_ROW:
+ * the call, the empty-row test, the loop) plus two units per word each pass shifts or
+ * combines.  Counting words alone made a 1024 x 1024 image (18 words a row) look too small
+ * to share, and the 2-D bitset engine ran on one thread whatever the thread count.  The
+ * weights were set on the calibration cases at 4 threads: the bitset engine 15 % faster
+ * (geometric mean), up to 2.5 times on 2-D 1024 exact discs, no case slower beyond
+ * timing noise; smaller weights left most of the gain, larger ones slowed small images. */
+#define BITS_ROW 32
+
+/* doubling steps of bits_x for a window of count shifts */
+static i64 bits_doublings(i64 count)
+{
+	i64 s = 0;
+	for (i64 L = 1; L < count; L *= 2)
+	{
+		s++;
+	}
+	return s;
+}
+
 /* dst row r = op(src row r - o1 shifted by s1, src row r - o2 shifted by s2) */
 static void bits_pair(bits_t *dst, const grid_t *g, const bits_t *A, const i64 *o1, i64 s1,
 	const bits_t *B, const i64 *o2, i64 s2, int op)
 {
 	i64 nw = A->nw;
-	int nt = nthreads_for(g->nrows * nw * 2);
+	int nt = nthreads_for(g->nrows * (BITS_ROW + nw * 6));
 	i64 d1 = grid_delta(g, o1), d2 = grid_delta(g, o2);
 	i64 nch = chunk_count(g->nrows, nt);
 #pragma omp parallel num_threads(nt)
@@ -2958,7 +2978,7 @@ static void bits_x(bits_t *dst, const bits_t *A, i64 lo, i64 hi, int erode, int 
 {
 	i64 nw = A->nw;
 	i64 count = hi - lo + 1;
-	int nt = nthreads_for(A->nrows * nw * 4);
+	int nt = nthreads_for(A->nrows * (BITS_ROW + nw * (4 * bits_doublings(count) + 4)));
 #pragma omp parallel num_threads(nt)
 	{
 		u64 *t1buf = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1)), *t1 = t1buf;
@@ -3066,7 +3086,7 @@ static void bits_rows(bits_t *dst, const grid_t *g, const bits_t *A, i64 m, cons
 		bits_alloc(&vb[k], A->nrows, nw, 0);
 		bits_x(&vb[k], A, ulo[k], uhi[k], erode, last);
 	}
-	nt = nthreads_for(g->nrows * nw * m);
+	nt = nthreads_for(g->nrows * (BITS_ROW + nw * m * 2));
 	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
 	for (r = 0; r < g->nrows; r++)
@@ -3128,7 +3148,7 @@ static void bits_rows(bits_t *dst, const grid_t *g, const bits_t *A, i64 m, cons
 /* pack a store into bits: bit b <-> pixel (b + bx0); endpoints in units, upp per pixel */
 static void bits_pack(bits_t *b, const rs_t *A, i64 nrows, i64 nw, i64 bx0, i64 upp)
 {
-	int nt = nthreads_for(nrows * nw + rs_total(A));
+	int nt = nthreads_for(nrows * (BITS_ROW + nw * 2) + rs_total(A) * 4);
 	bits_alloc(b, nrows, nw, 0);
 	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
@@ -3234,7 +3254,7 @@ static void emit_bits(rr_out_t *out, const grid_t *g, const bits_t *B, const i64
 	grid_init(&ig, g->nlead, ishape);
 	cnt = (i64 *)xcalloc((size_t)(ig.nrows + 1), sizeof(i64));
 	offs = (i64 *)xmalloc(sizeof(i64) * (size_t)(ig.nrows + 1));
-	nt = nthreads_for(ig.nrows * B->nw * 2);
+	nt = nthreads_for(ig.nrows * (BITS_ROW + B->nw * 8));
 	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
 	for (r = 0; r < ig.nrows; r++)
