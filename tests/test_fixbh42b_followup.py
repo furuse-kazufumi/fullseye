@@ -166,3 +166,24 @@ def test_noisy_line_profiler_is_a_fixed_known_limitation_not_an_xfail():
             error = np.degrees(np.arccos(np.clip(np.abs(normals @ truth), 0.0, 1.0)))
             measured = (int(np.rint(np.median(error))), int(np.count_nonzero(error > 10.0)))
             assert measured == expected_ops[name]
+
+
+def test_curvature_fast_normal_uses_one_centered_eigendecomposition(monkeypatch):
+    """fast は中心化共分散 1 回で法線と退化判定を共用する。 / One batched eigh."""
+    rng = np.random.default_rng(4242)
+    direction = rng.normal(size=(200, 3))
+    direction /= np.linalg.norm(direction, axis=1, keepdims=True)
+    points = direction + 0.003 * rng.normal(size=direction.shape)
+    real_eigh = np.linalg.eigh
+    calls = []
+
+    def counted_eigh(value):
+        calls.append(np.shape(value))
+        return real_eigh(value)
+
+    monkeypatch.setattr(curvature3d.np.linalg, "eigh", counted_eigh)
+    normals = curvature3d.estimate_normals(points, k=20, method="fast")
+    assert calls == [(200, 3, 3)]
+    assert np.isfinite(normals).all()
+    np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1.0,
+                               rtol=0, atol=2e-15)

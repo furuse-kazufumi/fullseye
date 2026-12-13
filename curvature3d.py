@@ -305,14 +305,11 @@ def estimate_normals(points, k=25, *, method="exact"):
     centered_covariance = np.einsum("nki,nkj->nij", centered, centered)
     values, centered_vectors = np.linalg.eigh(centered_covariance)
     local = neighbourhood - p[:, None, :]
-    cov = np.einsum("nki,nkj->nij", local, local)
-    _values, vectors = np.linalg.eigh(cov)
-    normals = vectors[:, :, 0]
+    # 中心化共分散の最小固有ベクトルは PCA 法線そのもの。退化判定用に求めた
+    # 同じ eigensystem を使い、クエリ点原点の散布行列で 2 回目の eigh をしない。
+    # The centered covariance supplies both the PCA normal and rank test.
+    normals = centered_vectors[:, :, 0].copy()
     centroids = local.mean(axis=1)
     flip = np.einsum("ij,ij->i", centroids, normals) > 0.0
     normals[flip] *= -1.0
-    if local.shape[1] < 5:
-        normals = centered_vectors[:, :, 0]
-        flip = np.einsum("ij,ij->i", centroids, normals) > 0.0
-        normals[flip] *= -1.0
     return _mark_undefined_normals(normals, values, "estimate_normals")[0]
