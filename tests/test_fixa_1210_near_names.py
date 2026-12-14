@@ -12,6 +12,7 @@ import opassist
 import ops
 import studio
 import studio_search
+from conftest import _have_backend
 from fullseye.mcp.catalog import Catalog
 from fullseye.mcp.server import ArgError, _resolve_op
 
@@ -20,6 +21,33 @@ from fullseye.mcp.server import ArgError, _resolve_op
 _OP_FIND_129_TOP3 = json.loads(
     (Path(__file__).parent / "data" / "op_find_129_top3.json").read_text(encoding="utf-8")
 )
+
+# Missing optional families may be filtered only when their backend is unavailable.
+# optional 族を表から外してよいのは、その backend が本当に無い時だけ。
+_OPTIONAL_FAMILY_REQUIREMENTS = {
+    "dl_": ("torch",),
+    "xkor_": ("torch", "kornia"),
+    "xmh_": ("mahotas",),
+    "xwt_": ("pywt",),
+    "xsitk_": ("SimpleITK",),
+    "xcv3_": ("cv2.xfeatures2d",),
+}
+
+
+def _assert_missing_ops_need_an_unavailable_backend(names):
+    unexplained = {}
+    for name in sorted(names):
+        requirements = next(
+            (deps for prefix, deps in _OPTIONAL_FAMILY_REQUIREMENTS.items()
+             if name.startswith(prefix)),
+            (),
+        )
+        unavailable = [dep for dep in requirements if not _have_backend(dep)]
+        if not unavailable:
+            unexplained[name] = requirements
+    assert not unexplained, (
+        "pinned operators disappeared without an unavailable backend: %r" % unexplained
+    )
 
 
 def _mutation_table(op):
@@ -144,11 +172,21 @@ def test_established_prefix_forms_use_the_shared_candidate_gate():
 
 def test_every_registered_exact_name_keeps_129_top_three_order():
     """Exact-name top three stay at 1.2.9 order / 完全一致の上位 3 件を 1.2.9 順に保つ。"""
-    assert set(_OP_FIND_129_TOP3) == {op.name for op in ops.REGISTRY}
+    registered = {op.name for op in ops.REGISTRY}
+    pinned = set(_OP_FIND_129_TOP3)
+    assert not registered - pinned, (
+        "registered operators are absent from the 1.2.9 ranking table: %r"
+        % sorted(registered - pinned)
+    )
+    missing = pinned - registered
+    _assert_missing_ops_need_an_unavailable_backend(missing)
     failures = []
     for op in ops.REGISTRY:
         hits = fullseye.op_find(op.name, limit=3)
-        if ([row["op"] for row in hits] != _OP_FIND_129_TOP3[op.name] or
+        # The 1.2.9 secondary order was measured on the full candidate corpus.
+        # 完全な候補集合では従来の上位 3 を固定し、縮んだ環境でも完全一致の契約は全件見る。
+        ranking_moved = not missing and [row["op"] for row in hits] != _OP_FIND_129_TOP3[op.name]
+        if (ranking_moved or
                 not hits or hits[0]["op"] != op.name or hits[0]["match"] != "exact" or
                 hits[0]["score"] != 100 or any(row.get("near") for row in hits) or
                 any(row["match"] == "exact" and row["op"] != op.name for row in hits)):

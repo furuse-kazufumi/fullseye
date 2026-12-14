@@ -12,11 +12,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+_COUNT_INVARIANT = """
+import imgops_nary
+import ops
+listed = fullseye.list_ops()
+expected = len(ops.REGISTRY) + len(imgops_nary.build_nary())
+assert len(listed) == expected, (len(listed), expected)
+if len(ops.REGISTRY) == 947:
+    assert len(listed) == 964
+"""
+
+
 def test_fullseye_import_does_not_load_heavy_optional_families():
     """The public import keeps optional image/scipy families unloaded."""
     # 初回だけの backend 探針を隔離済み cache に記録する / prime the isolated probe cache.
     warmup = subprocess.run(
-        [sys.executable, "-c", "import fullseye; assert len(fullseye.list_ops()) == 964"],
+        [sys.executable, "-c", "import fullseye\n" + _COUNT_INVARIANT],
         cwd=ROOT,
         check=False,
         capture_output=True,
@@ -29,9 +40,9 @@ import sys
 targets = ('numpy.testing', 'scipy.stats', 'scipy.optimize', 'scipy.spatial',
            'scipy.signal', 'SimpleITK', 'cv2', 'skimage.morphology')
 import fullseye
+""" + _COUNT_INVARIANT + """
 assert all(name not in sys.modules for name in targets), {
     name: name in sys.modules for name in targets if name in sys.modules}
-assert len(fullseye.list_ops()) == 964
 """
     result = subprocess.run(
         [sys.executable, "-c", code],

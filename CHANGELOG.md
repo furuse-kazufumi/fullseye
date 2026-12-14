@@ -5,7 +5,7 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.2.11 — 未リリース
+## 1.2.11 — 2026-12-14
 
 ### 断層撮影・体積・MCP の境界値
 
@@ -116,7 +116,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Stokes/Jones の batch helper は CPU 正本と同じ有限性・broadcast 契約になりました。外部データに依存しない回転規約、膨張の参照点の向き、tuple glass の屈折率感度を空振りしない試験に直しました。
 - OpenCV が無い標準 install でも NumPy/SciPy だけの color op を登録し、`access_channel` と OpenCV と完全一致する 8-bit HSV の `trans_from_rgb` / `trans_to_rgb` を利用できます。Lab / YUV / XYZ は 1--2 LSB 違う近似を返さず `MissingBackendError` で `fullseye[opencv]` を案内します。入門の CLI/Studio 手順は、任意の作業フォルダで動く `python -m fullseye` / `python -m studio` を使います。
 
-## 1.2.10 — 未リリース
+## 1.2.10 — 2026-12-10
 
 ### Studio のレポート用コピー(RC2・RC2b)
 
