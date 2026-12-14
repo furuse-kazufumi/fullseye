@@ -325,13 +325,16 @@ def _check_meta(a, b):
 
 
 # ------------------------------------------------------------------ store helpers ---
-def _build(meta, m, elem, coords, s, e):
+def _build(meta, m, elem, coords, s, e, native="auto"):
     """Family from runs grouped by element: ``elem`` non-decreasing, runs of an element
-    in ``(row, start)`` order and normalised; ``coords`` global leading coordinates."""
+    in ``(row, start)`` order and normalised; ``coords`` global leading coordinates.
+    ``native="off"`` keeps it in numpy (so the numpy path of a family op is numpy only)."""
     nl = meta.ndim - 1
     m = int(m)
     n = len(s)
-    if _native.available() and n and _native.has_family():
+    if (m + 1) * max(nl, 1) > np.iinfo(np.intp).max // 8:
+        raise MemoryError("a family of %d elements does not fit in memory" % m)
+    if native != "off" and _native.available() and n and _native.has_family():
         out = _native.fam_build(m, nl, elem, coords, s, e)
         if out is not None:
             return RunFamily(meta.ndim, meta.frame, meta.quantum, meta.extent, *out)
@@ -832,7 +835,7 @@ def _setop_each(name, a, b, native):
     k, s, e = _sweep([pa + (1,), pb + (wb,)], keep)
     elem = k // S
     coords = K.decode(k % S, space)
-    return _build(meta, m, elem, coords, s, e)
+    return _build(meta, m, elem, coords, s, e, native)
 
 
 def _composite(x, other, m, space, S, name, left):
@@ -943,7 +946,7 @@ def connection(X, connectivity=None, native="auto", family=None) -> RunFamily:
     order = np.argsort(comp, kind="stable")
     coords = X.rows()
     out = _build(meta, len(roots), comp[order], coords[order], X.ustarts[order],
-                 X.uends[order])
+                 X.uends[order], native)
     out._pix = X._pix
     return out
 
@@ -1064,7 +1067,7 @@ def from_labels(labels, *, count=None, frame=None, quantum=None, extent=True,
     coords = np.stack(np.unravel_index(rr, lead), axis=1).astype(np.int64).reshape(-1,
                                                                                   len(lead))
     out = _build(meta, m, lab - 1, coords, xs.astype(np.int64) * upp,
-                 xe.astype(np.int64) * upp)
+                 xe.astype(np.int64) * upp, native)
     out._pix = True
     if ext is not None and ext != tuple((0, n) for n in L.shape):
         out = out.with_extent(ext)
@@ -1249,7 +1252,7 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
         out = _native.atlas_extract(atlases, nl, m, atl, b0, b1, xs, xa, xb, mlead, F.box_lo,
                                     ext)
         return RunFamily(meta.ndim, meta.frame, meta.quantum, meta.extent, *out)
-    return _assemble(meta, m, parts, F)
+    return _assemble(meta, m, parts, F, native)
 
 
 def _morph_each_loop(F, se, seq, path, dense_threshold, native, info, rec):
@@ -1516,7 +1519,7 @@ def _atlas_extract(A, F, lay):
     return _clip_parts(F, lay["ids"][pos], g, A.ustarts + sh, A.uends + sh, F.extent)
 
 
-def _assemble(meta, m, parts, F):
+def _assemble(meta, m, parts, F, native="auto"):
     parts = [p for p in parts if len(p[0])]
     if not parts:
         return RunFamily.empty(m, meta.ndim, extent=meta.extent, frame=meta.frame,
@@ -1529,7 +1532,7 @@ def _assemble(meta, m, parts, F):
     e = np.concatenate([p[3] for p in parts])
     order = np.argsort(elem, kind="stable")
     elem, coords, s, e = elem[order], coords[order], s[order], e[order]
-    out = _build(meta, m, elem, coords, s, e)
+    out = _build(meta, m, elem, coords, s, e, native)
     return out
 
 

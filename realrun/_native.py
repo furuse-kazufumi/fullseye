@@ -901,6 +901,12 @@ def _family_check(A, B):
         bad.append("to_labels %dD" % nd)
     if not same(FM.from_labels(L, native="on"), FM.from_labels(L, native="off")):
         bad.append("from_labels %dD" % nd)
+    from . import se as SE
+    el = SE.box((1,) * nd)
+    for seq in (("dilate",), ("erode",), ("dilate", "erode"), ("erode", "dilate")):
+        if not same(FM.morph_each(F, el, seq, native="on"),
+                    FM.morph_each(F, el, seq, native="off")):
+            bad.append("morph_each %s %dD" % ("+".join(seq), nd))
     return bad
 
 
