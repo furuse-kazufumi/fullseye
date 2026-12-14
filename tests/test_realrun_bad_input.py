@@ -239,3 +239,24 @@ def test_from_rows_and_union_match_with_a_32_bit_default_integer(monkeypatch):
     assert len(got_u) == len(want_u)
     assert got.equals(want)
     assert got_u.equals(want_u)
+
+
+def test_numpy_run_engine_cuts_large_work_into_row_blocks(monkeypatch):
+    """The numpy run engine holds one shifted copy of the runs per element row.  Past
+    WORK_RUNS it works in blocks of output rows, with the same result; an element with more
+    rows than WORK_RUNS is refused before any work."""
+    from realrun import morph as M
+    rng = np.random.default_rng(7)
+    for shape in ((40, 60), (9, 10, 12)):
+        A = R.RunSet.from_dense(rng.random(shape) < 0.4, extent=True)
+        for el in (R.se.box((2,) * len(shape)), R.se.sphere(len(shape), 3)):
+            for op in (R.dilate, R.erode, R.opening, R.closing):
+                monkeypatch.setattr(M, "WORK_RUNS", 1 << 22)
+                want = op(A, el, path="runs", native="off")
+                for budget in (30, 300):
+                    monkeypatch.setattr(M, "WORK_RUNS", budget)
+                    assert op(A, el, path="runs", native="off").equals(want)
+    monkeypatch.setattr(M, "WORK_RUNS", 3)
+    with pytest.raises(MemoryError, match="WORK_RUNS"):
+        R.dilate(R.RunSet.from_rows([0], [0.0], [1.0]), R.se.sphere(2, 3), path="runs",
+                 native="off")

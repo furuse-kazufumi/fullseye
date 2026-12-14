@@ -394,20 +394,60 @@ def _apply_factor(space, cur, f, q, erode):
     _, off, lo, hi = f
     lo_u = _to_units(lo, q, "element")
     hi_u = _to_units(hi, q, "element")
+    m = len(off)
+    if not m:
+        z = np.zeros(0, np.int64)
+        return z, z.copy(), z.copy()
+    # One shifted copy of the runs per element row: ``m * len(k)`` runs at once.  Past
+    # WORK_RUNS the output rows are cut into key blocks, each built from the input rows that
+    # reach it; the blocks share no key, so their results join in order unchanged.
+    sgn = -1 if erode else 1
+    deltas = [sgn * sum(int(c) * st for c, st in zip(o, space.strides)) for o in off]
+    per = max(1, WORK_RUNS // m)
+    if m > WORK_RUNS:
+        raise MemoryError("a structuring element of %d rows needs more than WORK_RUNS=%d runs "
+                          "of work memory" % (m, WORK_RUNS))
+    if m * len(k) <= WORK_RUNS:
+        return _rows_block(k, s, e, deltas, lo_u, hi_u, erode, 0, len(k), None, None)
+    cuts = np.unique(k[per::per])
+    edges = [None] + [int(c) for c in cuts] + [None]
+    out = [_rows_block(k, s, e, deltas, lo_u, hi_u, erode, 0, len(k), edges[j], edges[j + 1])
+           for j in range(len(edges) - 1)]
+    return tuple(np.concatenate([o[i] for o in out]) for i in range(3))
+
+
+#: Most runs the numpy run engine holds at once for one element factor (the shifted copies of
+#: the input, one per element row).  Larger work is cut into blocks of output rows; a single
+#: element of more rows than this is refused with MemoryError before any work.
+WORK_RUNS = 1 << 22
+
+
+def _rows_block(k, s, e, deltas, lo_u, hi_u, erode, i0, i1, ylo, yhi):
+    """Output rows with keys in ``[ylo, yhi)`` (``None`` = open) of one row factor."""
+    ks, ss, es = [], [], []
+    for d, a, b in zip(deltas, lo_u, hi_u):
+        j0 = i0 if ylo is None else int(np.searchsorted(k, ylo - d, "left"))
+        j1 = i1 if yhi is None else int(np.searchsorted(k, yhi - d, "left"))
+        if j1 <= j0:
+            continue
+        kk = k[j0:j1] + d if d else k[j0:j1]
+        if erode:
+            s2, e2 = s[j0:j1] - a, e[j0:j1] - b
+        else:
+            s2, e2 = s[j0:j1] + a, e[j0:j1] + b
+        ks.append(kk)
+        ss.append(s2)
+        es.append(e2)
     if erode:
+        if len(ks) < len(deltas):        # an element row with no input here: nothing stays
+            z = np.zeros(0, np.int64)
+            return z, z.copy(), z.copy()
         parts = []
-        for o, a, b in zip(off, lo_u, hi_u):
-            kk = K.shift_keys(k, space, -o)
-            s2, e2 = s - a, e - b
+        for kk, s2, e2 in zip(ks, ss, es):
             keep = e2 > s2
             parts.append((kk[keep], s2[keep], e2[keep], 1))
         m = len(parts)
         return _sweep(parts, lambda c: c == m)
-    ks, ss, es = [], [], []
-    for o, a, b in zip(off, lo_u, hi_u):
-        ks.append(K.shift_keys(k, space, o))
-        ss.append(s + a)
-        es.append(e + b)
     if not ks:
         z = np.zeros(0, np.int64)
         return z, z.copy(), z.copy()
