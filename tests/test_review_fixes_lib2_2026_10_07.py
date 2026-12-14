@@ -298,6 +298,8 @@ _EXEMPT_FILES = {
     "tests/test_exhibits.py": "展示の生成器が手元パスを拒否することを確かめる fixture",
     "tests/test_studio_ask_2026_11_30.py": ("Studio の「?」が、相談文に入る前に手元のパスをファイル名だけにすることを確かめる "
                                             "fixture(架空の利用者名とフォルダ名の見本。この機械のパスは持たない)"),
+    "tests/test_studio_report_rc2.py": ("Studio の「レポート用にコピー」が絶対パスと利用者名を出さないことを確かめる "
+                                        "fixture(架空の利用者 alice・RC2bSecretUser の見本。この機械のパスは持たない)"),
 }
 
 

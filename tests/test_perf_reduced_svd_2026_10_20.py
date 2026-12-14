@@ -154,10 +154,12 @@ def test_reduced_svd_preserves_tall_and_wide_nullspace_probe():
 def test_camera_estimates_stable_for_correspondence_counts(monkeypatch):
     rng = np.random.default_rng(13); K = camera.intrinsic_matrix(700, 710, 320, 240)
     R, t = camera.rodrigues([.1,-.2,.05]), np.array([.2,-.1,4.])
+    R2, t2 = camera.rodrigues([-.08,.04,.03]), np.array([.45,-.18,4.3])
     for n in (8, 9, 50, 2000):
         X = rng.normal(size=(n,3)); uv, _ = camera.project_points(X, K, R, t)
-        f = camera.fundamental_matrix(uv, uv + [.3, -.2])
-        e = camera.essential_matrix(uv, uv + [.3, -.2], K)
+        uv2, _ = camera.project_points(X, K, R2, t2)
+        f = camera.fundamental_matrix(uv, uv2)
+        e = camera.essential_matrix(uv, uv2, K)
         rr, tt = camera._pnp_dlt(X, uv, K)
         real_svd = np.linalg.svd
         def full_svd(a, *args, **kwargs):
@@ -165,8 +167,8 @@ def test_camera_estimates_stable_for_correspondence_counts(monkeypatch):
             return real_svd(a, *args, full_matrices=True, **kwargs)
         with monkeypatch.context() as m:
             m.setattr(np.linalg, "svd", full_svd)
-            f0 = camera.fundamental_matrix(uv, uv + [.3, -.2])
-            e0 = camera.essential_matrix(uv, uv + [.3, -.2], K)
+            f0 = camera.fundamental_matrix(uv, uv2)
+            e0 = camera.essential_matrix(uv, uv2, K)
             rr0, tt0 = camera._pnp_dlt(X, uv, K)
         np.testing.assert_allclose(f, f0, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(e, e0, rtol=1e-12, atol=1e-12)

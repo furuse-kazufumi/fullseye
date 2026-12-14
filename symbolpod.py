@@ -56,6 +56,24 @@ ZXING_FORMATS = {"ean13": "EAN13", "upca": "UPCA", "code128": "Code128", "code39
                  "itf": "ITF", "qr": "QRCode", "datamatrix": "DataMatrix"}
 
 
+def _normalise_decoded_text(text, symbology=None):
+    """EAN-13/UPC-A の共通表現を正規化する。 / Normalize the shared representation."""
+    text = str(text)
+    if symbology in ("ean13", "upca", "EAN13", "UPCA") and len(text) == 13 and text.startswith("0"):
+        return text[1:]
+    return text
+
+
+def _barcode_conflict(reading):
+    """票の復号文字列が異なるか返す。 / Return whether votes contain different strings."""
+    texts = []
+    for vote in reading.get("votes", {}):
+        symbology, separator, text = str(vote).partition(":")
+        if separator:
+            texts.append(_normalise_decoded_text(text, symbology))
+    return len(set(texts)) > 1
+
+
 def _reader_for(symbol, reader):
     if reader not in (None, "auto") + READERS:
         raise ValueError("symbol_read: reader must be 'auto' or one of %s, got %r" % (READERS, reader))
@@ -74,7 +92,7 @@ def _reader_for(symbol, reader):
 
 
 def symbol_read(image, reader="barcode1d", symbologies=None):
-    """画像を指定の読み取り器で読み、``{"ok", "text", "error"}`` を返す(``table``)。
+    """画像を指定の読み取り器で読み、``{"ok", "text", "error", "conflict"}`` を返す(``table``)。
 
     Read an image with one of the family's readers (``"barcode1d"`` =
     :func:`barcode1d.read_barcode1d`, ``"qr"`` = ``qrsym.qr_read``, ``"datamatrix"`` =
@@ -82,23 +100,50 @@ def symbol_read(image, reader="barcode1d", symbologies=None):
     restricted to ``symbologies`` mapped by :data:`ZXING_FORMATS`; its UPC-A answer is
     normalised to 12 digits) and return ``ok`` (decoded at all), ``text`` (None if not) and
     ``error`` (the reader's message on a no-read). A no-read is not an exception here —
-    it is an outcome to be counted.
+    it is an outcome to be counted. The result also contains ``conflict``: ``ok``
+    means that something was decoded, while ``conflict=True`` means different
+    candidate strings were decoded and measurement code must treat the trial as a
+    no-read. Duplicate reads of the same string are not a conflict; the key is
+    always present and is ``False`` for ordinary single reads and no-reads.
 
     空の入力は ``ValueError``(読み取り器の検査をそのまま通す)。
-    拒否(``ValueError``): 未知の ``reader``、2-D でない、非有限。
+    拒否(``ValueError``): 未知の ``reader``、2-D でない、非有限、または
+    ``barcode1d`` / ``zxing`` の空・未知の ``symbologies``。QR と Data Matrix
+    は ``symbologies`` を使わないため、この引数を検査しない。
     """
     if reader not in READERS:
         raise ValueError("symbol_read: reader must be one of %s, got %r" % (READERS, reader))
     a = np.asarray(image, dtype=np.float64)
     if a.ndim != 2 or a.size == 0 or not np.isfinite(a).all():
         raise ValueError("symbol_read: image must be a finite, non-empty 2-D array")
+    if reader in ("barcode1d", "zxing"):
+        if isinstance(symbologies, str):
+            symbologies = (symbologies,)
+        elif symbologies is not None:
+            try:
+                symbologies = tuple(symbologies)
+            except TypeError as exc:
+                raise ValueError("symbol_read: symbologies must be a name or iterable of names") from exc
+    if reader in ("barcode1d", "zxing") and symbologies is not None:
+        if reader == "barcode1d":
+            import barcode1d
+            allowed = barcode1d.SYMBOLOGIES_1D
+            label = "symbology"
+        else:
+            allowed = tuple(ZXING_FORMATS)
+            label = "zxing symbology"
+        unknown = [name for name in symbologies if name not in allowed]
+        if not symbologies or unknown:
+            detail = unknown if unknown else list(symbologies)
+            raise ValueError("symbol_read: unknown or empty %s name(s): %r" % (label, detail))
     try:
         if reader == "barcode1d":
             import barcode1d
             r = barcode1d.read_barcode1d(a, symbologies)
+            conflict = _barcode_conflict(r)
             if r["conflict"]:
                 # 走査線どうしが食い違う = 誤読の兆候。多数決の文字列を返しつつ旗を残す
-                return {"ok": True, "text": r["text"], "error": None, "conflict": True}
+                return {"ok": True, "text": r["text"], "error": None, "conflict": conflict}
         elif reader == "qr":
             import qrsym
             r = qrsym.qr_read(a)
@@ -109,17 +154,23 @@ def symbol_read(image, reader="barcode1d", symbologies=None):
             import symzxing
             fm = None
             if symbologies is not None:
-                fm = [ZXING_FORMATS[s] for s in symbologies if s in ZXING_FORMATS]
+                fm = [ZXING_FORMATS[s] for s in symbologies]
             z = symzxing.read_symbols_zxing(a, fm)
             if z["n"] == 0:
-                return {"ok": False, "text": None, "error": "zxing-cpp found no symbol"}
+                return {"ok": False, "text": None, "error": "zxing-cpp found no symbol", "conflict": False}
             t = z["texts"][0]
             if symbologies is not None and "upca" in symbologies and len(t) == 13 and t[0] == "0":
                 t = t[1:]
-            return {"ok": True, "text": t, "error": None, "conflict": z["n"] > 1}
+            formats = z.get("formats", ())
+            conflict_texts = [_normalise_decoded_text(text, fmt)
+                              for text, fmt in zip(z["texts"], formats)]
+            if len(conflict_texts) < z["n"]:
+                conflict_texts.extend(z["texts"][len(conflict_texts):])
+            return {"ok": True, "text": t, "error": None,
+                    "conflict": len(set(conflict_texts)) > 1}
     except ValueError as exc:            # 各読み取り器の「読めない」は ValueError の派生
-        return {"ok": False, "text": None, "error": str(exc)}
-    return {"ok": True, "text": r["text"], "error": None}
+        return {"ok": False, "text": None, "error": str(exc), "conflict": False}
+    return {"ok": True, "text": r["text"], "error": None, "conflict": False}
 
 
 def _levels(levels, op):
@@ -151,7 +202,8 @@ def symbol_read_trials(symbol, factor, levels, *, trials=20, reader="auto", symb
     table's ``text``.
 
     Returns columns ``level``, ``trial``, ``hit`` (1 = read the true text), ``misread``
-    (1 = read a different text), ``noread``, ``text`` (object array), plus
+    (1 = read a different text), ``noread`` (including conflicts), ``conflict`` (1 =
+    different candidate strings were decoded), ``text`` (object array), plus
     ``factor``, ``worse_when_larger``, ``truth``, ``reader``, ``stage``.
 
     ``level_jitter`` (relative, default 0) multiplies each trial's actual level by
@@ -202,7 +254,8 @@ def symbol_read_trials(symbol, factor, levels, *, trials=20, reader="auto", symb
     if not np.isfinite(jit) or not 0.0 <= jit <= 0.5:
         raise ValueError("%s: level_jitter must lie in [0, 0.5], got %r" % (op, level_jitter))
     rng = np.random.default_rng(seed)
-    rows = {"level": [], "trial": [], "hit": [], "misread": [], "noread": [], "text": [],
+    rows = {"level": [], "trial": [], "hit": [], "misread": [], "noread": [],
+            "conflict": [], "text": [],
             "stage": []}
     is1d = rd == "barcode1d" or (isinstance(symbol, dict) and "edges" in symbol)
 
@@ -229,13 +282,15 @@ def symbol_read_trials(symbol, factor, levels, *, trials=20, reader="auto", symb
                 c["seed"] = int(rng.integers(0, 2 ** 31 - 1))
                 img = _sr.capture_degrade(_sr.render_symbol(symbol, **r), **c)
                 res = symbol_read(img, rd, symbologies)
-                hit = bool(res["ok"] and res["text"] == truth)
-                mis = bool(res["ok"] and res["text"] != truth)
+                conflict = bool(res.get("conflict", False))
+                hit = bool(res["ok"] and not conflict and res["text"] == truth)
+                mis = bool(res["ok"] and not conflict and res["text"] != truth)
                 rows["level"].append(float(L))
                 rows["trial"].append(t)
                 rows["hit"].append(int(hit))
                 rows["misread"].append(int(mis))
-                rows["noread"].append(int(not res["ok"]))
+                rows["noread"].append(int(conflict or not res["ok"]))
+                rows["conflict"].append(int(conflict))
                 rows["text"].append(res["text"])
                 rows["stage"].append(tag)
 
@@ -296,7 +351,8 @@ def symbol_read_pod(trials_table, *, link="logit", level=0.95):
     Also returns ``per_level`` (level, n, hits, misreads, noreads, read_rate),
     ``misread_total`` / ``decoded_total`` and ``misread_rate_upper`` (one-sided
     Clopper-Pearson upper bound of misreads per decode at ``level``; with zero misreads
-    in n decodes it is ``1 − (1 − level)^(1/n)``), ``fit`` (the POD table) and ``factor``.
+    in n decodes it is ``1 − (1 − level)^(1/n)``), ``conflict_total`` when the input
+    table has a ``conflict`` column, ``fit`` (the POD table) and ``factor``.
 
     空の入力(0 行)は ``ValueError``。
     拒否(``ValueError``): 列の欠け、全部読めた/全部読めない、``level`` が (0, 1) の外。
@@ -347,6 +403,11 @@ def symbol_read_pod(trials_table, *, link="logit", level=0.95):
               "misread_total": int(mis.sum()), "decoded_total": ndec,
               "misread_rate_upper": float(ci["upper"]), "confidence": lv_f,
               "monotone": bool(max_z <= 3.0), "nonmonotone_z": float(max_z)}
+    if "conflict" in trials_table:
+        conflict = np.asarray(trials_table["conflict"]).astype(int)
+        if conflict.size != L.size:
+            raise ValueError("%s: columns differ in length" % op)
+        common["conflict_total"] = int(conflict.sum())
     if hit.sum() == 0 or hit.sum() == hit.size:
         raise ValueError("%s: every capture was %s — a POD needs both reads and failures; "
                          "widen the levels" % (op, "read" if hit.sum() else "unread"))

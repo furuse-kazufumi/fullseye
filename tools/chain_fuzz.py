@@ -1159,20 +1159,28 @@ def _b_two_view_pts(with_k):
     """``essential_8point`` / ``fundamental_8point`` / ``recover_pose`` は
     **(N,2) の対応点** を取るのに、台帳は ``['image2d','image2d']`` と宣言している。
     triangulate と同じ形の宣言ミスで、絵を渡すと「pts1 は (N,2)」で必ず拒否される。
-    対応は既知の左右ステレオから作る(視差が無いと本質行列が退化する)。
+    対応は、奥行きの異なる 3-D 点を回転・並進のある 2 台のカメラに投影して作る。
+    純粋な画像平行移動は 1 枚のホモグラフィで説明できる退化入力なので使わない。
 
     ``fundamental_8point`` だけは **内部標定を取らない**(F は較正不要)。最初は
     3 つとも ``K1`` を渡してしまい、素の ``TypeError`` になった —— 幾何の意味を
     型でなく引数名で確かめるべき場所だった。
     """
     def build(pool, rng):
-        kp = pool.get("keypoints")
-        if not kp:
-            return None
-        p1 = np.asarray(kp[rng.integers(len(kp))], dtype=float)
-        if len(p1) < 8:
-            return None
-        p2 = p1 + np.array([1.5, 0.0])    # 水平視差 = 左右カメラ
+        # Consume one parent draw only: changing the number of point draws must
+        # not shift later choices in a shared chain RNG.
+        local = np.random.default_rng(int(rng.integers(2**31)))
+        import camera
+
+        points3d = np.column_stack([
+            local.uniform(-1.0, 1.0, 16),
+            local.uniform(-1.0, 1.0, 16),
+            local.uniform(4.0, 8.0, 16),
+        ])
+        R2 = camera.rodrigues([0.04, -0.08, 0.03])
+        t2 = np.array([-1.0, 0.15, 0.1])
+        p1, _ = camera.project_points(points3d, _K32)
+        p2, _ = camera.project_points(points3d, _K32, R=R2, t=t2)
         return ([p1, p2], {"K1": _K32}) if with_k else ([p1, p2], {})
     return build
 

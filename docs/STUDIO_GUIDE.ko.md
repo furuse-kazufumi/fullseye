@@ -3,7 +3,7 @@ title: "Fullseye Studio 완전 가이드"
 description: "Fullseye Studio 기능과 키보드 조작을 설명하는 안내서입니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 2e0c94f251fe -->
+<!-- i18n-source-sha: 5f3f0a90d3f3 -->
 # Fullseye Studio 완전 가이드
 
 <!-- i18n-switcher -->
@@ -89,6 +89,12 @@ font directory를 찾지 못하면 Studio는 `fullseye-studio: Qt font files are
 - **Export(ops string + Python)…(Ctrl+E)** — 현재 파이프라인을 `--ops "…"` 문자열과 단독 실행 가능한 Python 함수, 두 가지 형태로 대화상자에 출력(복사용).
 - **Save pipeline…(Ctrl+Shift+S)** — 파이프라인을 JSON으로 저장(`{"fullseye_pipeline": 1, "stages": [...]}`). 이 JSON이 `FullseyeEngine.load` / `imgevolve.py run`의 입력이 됩니다.
 - **Open pipeline…(Ctrl+Shift+O)** — 저장한 JSON을 불러오기.
+
+### 보고서용으로 복사
+
+메인 창에서 **File ▸ Copy for report** 또는 `Ctrl+Shift+C`를 사용하면 현재 상태를 한 번에 클립보드로 복사할 수 있습니다. 파이프라인 단계 번호와 이름, `a` / `b` 인수, 우회 플래그, 상태와 실행 시간, Problems, 표시 범위, Fullseye 버전, 입력 이미지의 basename, UTC ISO 8601 타임스탬프가 포함됩니다. 입력 및 출력 이미지는 `image/png`, 제목과 표는 `text/html`, 탭으로 구분한 표의 대체 데이터는 `text/plain` 형식으로 동일한 `QMimeData`에 들어갑니다.
+
+보고서에는 절대 경로나 사용자 이름이 포함되지 않습니다. 텍스트 필드에 포커스가 있을 때 `Ctrl+C`는 기존과 마찬가지로 선택한 텍스트를 복사합니다. Pipeline 단계 목록이나 Problems 목록을 마우스 오른쪽 버튼으로 클릭한 다음 **Copy table (TSV+HTML)**을 선택하면 해당 표만 복사할 수 있습니다. 이 환경에서는 Word, Excel 또는 PowerPoint에 실제로 붙여 넣는 동작을 확인하지 않았습니다.
 
 ---
 

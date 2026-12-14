@@ -100,7 +100,7 @@ def test_the_probe_cache_gives_the_same_registry_as_probing_for_real():
         % (sorted(set(cached) - set(real)), sorted(set(real) - set(cached))))
 
 
-def test_the_probe_key_moves_when_a_backend_version_moves():
+def test_the_probe_key_moves_when_a_backend_version_moves(monkeypatch):
     """鍵に**バックエンドの版**が入っていること。
 
     版を無視した鍵だと、ライブラリを入れ替えても古い合否を使い続ける ——
@@ -109,13 +109,16 @@ def test_the_probe_key_moves_when_a_backend_version_moves():
     import backends_r3 as B
 
     before = B._probe_key()
-    import numpy as _np
-    real = _np.__version__
-    try:
-        _np.__version__ = real + ".test"
+    real_version = B.importlib.metadata.version
+
+    def moved_version(distribution):
+        """numpy の配布版だけを動かす / Move only the NumPy distribution version."""
+        version = real_version(distribution)
+        return version + ".test" if distribution == "numpy" else version
+
+    with monkeypatch.context() as context:
+        context.setattr(B.importlib.metadata, "version", moved_version)
         after = B._probe_key()
-    finally:
-        _np.__version__ = real
     assert after != before, "バックエンドの版を変えても鍵が動かない"
     assert B._probe_key() == before, "版を戻したら鍵も戻ること"
 

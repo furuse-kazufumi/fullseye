@@ -6,23 +6,9 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>搬运梯度场的无缝合成(Pérez, Gangnet &amp; Blake, SIGGRAPH 2003)。</p>
-<p>在 <code style="color:#22d3bf">mask</code> 内部保持<b><code style="color:#22d3bf">src</code> 的梯度</b>，同时求解一个<b>在边界上等于 <code style="color:#22d3bf">dst</code> 的值</b>的图像。因此输出<b>按构造</b>满足下面 2 条，</p>
-<p>这正是正确性的验算:</p>
-<p style="margin:2px 0 2px 12px">• 内部的拉普拉斯与 <code style="color:#22d3bf">src</code> 的拉普拉斯一致(至多相差求解的残差)</p>
-<p style="margin:2px 0 2px 12px">• 掩模之外与 <code style="color:#22d3bf">dst</code> <b>严格一致</b>(连 1 个像素都不动)</p>
-<p><b>贴上去的物体颜色会改变。</b> 这正是该处理的目的，但若直接用于「测量所贴物体的颜色」这类用途，<b>测到的其实是贴入目标处的颜色</b>。返回值为 <code style="color:#22d3bf">(blended, info)</code>,<code style="color:#22d3bf">info[&quot;changed_pixels&quot;]</code> 和 <code style="color:#22d3bf">info[&quot;max_shift&quot;]</code> 说明实际变动了多少。</p>
-<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
-<p>src : array_like</p>
-<p>要贴的图。<code style="color:#22d3bf">(H, W)</code> 或 <code style="color:#22d3bf">(H, W, C)</code>。</p>
-<p>dst : array_like</p>
-<p>贴入目标。尺寸不小于 <code style="color:#22d3bf">src</code>。</p>
-<p>mask : array_like</p>
-<p>与 <code style="color:#22d3bf">src</code> 相同 <code style="color:#22d3bf">(H, W)</code> 的布尔值。<b>不得接触边缘</b></p>
-<p>(因无法取得边界条件而明确拒绝)。</p>
-<p>offset : (int, int)</p>
-<p>在 <code style="color:#22d3bf">dst</code> 中放置 <code style="color:#22d3bf">src</code> 左上角的 <code style="color:#22d3bf">(row, col)</code>。</p>
-<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
-<p>(ndarray, dict)</p>
+<p>在 <code style="color:#22d3bf">mask</code> 内保持 <code style="color:#22d3bf">src</code> 的梯度，同时求解边界值等于 <code style="color:#22d3bf">dst</code> 的图像。按构造，内部拉普拉斯与 <code style="color:#22d3bf">src</code> 一致（至多相差求解残差），掩模外每个像素都与 <code style="color:#22d3bf">dst</code> 严格一致。</p>
+<p>贴入物体的颜色会改变，之后测到的是受目标影响的颜色。返回 <code style="color:#22d3bf">(blended, info)</code>，其中 <code style="color:#22d3bf">changed_pixels</code> 与 <code style="color:#22d3bf">max_shift</code> 量化变化。</p>
+<p>通道契约：RGB <code style="color:#22d3bf">src</code> 可以贴入 RGBA <code style="color:#22d3bf">dst</code>；只求解三个颜色平面，目标 alpha 逐位不变。RGBA source 不能贴入 RGB，其他通道数不一致也会被拒绝。双方都是 RGBA 时，alpha 作为独立梯度平面求解，不做 source-over 合成。<code style="color:#22d3bf">src</code> 为 <code style="color:#22d3bf">(H,W)</code> 或 <code style="color:#22d3bf">(H,W,C)</code>；<code style="color:#22d3bf">dst</code> 至少同样大。布尔 <code style="color:#22d3bf">mask</code> 与 source 的 <code style="color:#22d3bf">(H,W)</code> 相同且不得接触边缘。<code style="color:#22d3bf">offset</code> 是 source 左上角在目标中的 <code style="color:#22d3bf">(row,col)</code>。返回 <code style="color:#22d3bf">(ndarray, dict)</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecolortransport:colorimetry">colorimetry</a> — 测色与光谱知识 —— 颜色只由“光谱 × 光源 × 观察者”决定</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

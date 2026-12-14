@@ -229,7 +229,7 @@ def inspect_batch(paths_or_dir, recipe=None, *, measure, spec=None, report_path=
         raise ValueError("inspect_batch: measure must be callable(processed) -> dict")
     if spec is not None:
         from fullseye.judge import _validate_spec
-        _validate_spec(spec)                                 # 仕様の壊れは 1 枚目の前に落とす
+        spec = _validate_spec(spec)                          # 仕様の壊れは 1 枚目の前に落とす
     paths = _list_inputs(paths_or_dir)
     if not paths:
         raise ValueError("inspect_batch: no input images (looked for %s)" % (IMAGE_EXTS,))

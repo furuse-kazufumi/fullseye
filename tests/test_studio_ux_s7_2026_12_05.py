@@ -95,6 +95,7 @@ def test_panel_menu_is_fixed_and_alt_m_assignment_is_rejected(win):
     fixed = km.BY_ID["fixed_panel_menu"]
     assert fixed.fixed and fixed.scope == "panel" and fixed.keys == ("Alt+M",)
     problems = win._keymap.assign("work_mode_build", ("Alt+M",))
+    assert problems
     assert any(p.code == "ambiguous" and p.other == "fixed_panel_menu" for p in problems)
     assert win._keymap.keymap.keys("work_mode_build") == ("Ctrl+1",)
 

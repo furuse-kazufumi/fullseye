@@ -39,6 +39,8 @@ import math
 
 import numpy as np
 
+from contours_xld import _closing_point_repeated
+
 CATEGORY = "xldgeom"
 
 
@@ -87,7 +89,7 @@ def _openpts(cs):
     harmless there), and contour->contour ops keep it."""
     out = []
     for c in cs:
-        if len(c) > 2 and np.allclose(c[0], c[-1]):
+        if len(c) > 2 and _closing_point_repeated(c):
             c = c[:-1]
         out.append(c)
     return _allpts(out)

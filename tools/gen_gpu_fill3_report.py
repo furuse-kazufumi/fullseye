@@ -195,9 +195,16 @@ def consistency(data) -> list:
         if r["op"] == "convol_image@9x9" and r["verdict"] != "採用":
             adopted.discard("convol_image")
     ledger = set(data["adopted_2d"]) | set(data["adopted_nary"]) | set(data["adopted_typed"])
+    import gpu_route
+    parity_cpu_only = set(getattr(gpu_route, "_PARITY_CPU_ONLY", ()))
     for n in sorted(ledger - adopted):
         bad.append("registered without a passing measurement: %s" % n)
     for n in sorted(adopted - ledger):
+        # A benchmark can pass while the bounded CPU/GPU contract audit rejects
+        # the route; such a kernel is intentionally a CPU-only candidate.
+        # 実寸ベンチが通っても小形の契約監査で落ちる核は CPU 専用候補にする。
+        if n in parity_cpu_only:
+            continue
         bad.append("passing measurement but not registered: %s" % n)
     measured = {r["op"] for r in data["required"]}
     roster = set(_required_roster())

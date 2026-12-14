@@ -255,8 +255,9 @@ def test_csv_mapping_list_is_ignored_and_batch_worker_reenables_button(tmp_path,
         win.quiesce(); win.close(); app.processEvents()
 
 
-def test_selected_leading_blank_keeps_editor_error_line(monkeypatch):
+def test_selected_leading_blank_keeps_editor_error_line(tmp_path, monkeypatch):
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(tmp_path / "studio.ini"))
     from PySide6 import QtGui, QtWidgets
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     win, _model = studio.build_window(start_mode="python")

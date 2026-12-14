@@ -41,7 +41,7 @@ SIFT の特徴点と 128 次元の記述子(DoG の極値、Lowe 2004)。→ tab
     Args:
         image: 2-D の濃淡画像(値の尺度は [0, 1] を想定。コントラストのしきい値がこの尺度)。
         n_octaves: オクターブ数。``None`` なら ``log2(min(H, W)) - 3``(最低 1)。
-        n_scales: 1 オクターブあたりの尺度の数(Lowe の s、既定 3)。
+        n_scales: 1 オクターブあたりの尺度の数(Lowe の s、既定 3)。最短辺から決める安全上限まで。
         sigma: 土台の σ(既定 1.6)。原画像は σ=0.5 のぼけを持つと仮定する。
         contrast_threshold: 低コントラストを捨てるしきい値(既定 0.04)。
         edge_threshold: 稜線を捨てる固有値比 r(既定 10)。
@@ -54,7 +54,8 @@ SIFT の特徴点と 128 次元の記述子(DoG の極値、Lowe 2004)。→ tab
         ``descriptor_kind="float"`` / ``image_shape``。
 
     Raises:
-        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外。
+        ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外 / ``n_scales`` が
+            画像から決めた安全上限を超える。
 
 経路 / Route: native is selected only after the measured parity gate; use features_sift_fast explicitly otherwise.
 

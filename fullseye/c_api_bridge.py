@@ -122,6 +122,10 @@ def _params(row: dict, text: str | None) -> dict:
         _validate(schema, value)
     except ArgError as exc:
         raise _Refuse(FS_E_BAD_PARAMS, "op %r: %s" % (row["id"], exc)) from exc
+    if (row["tier"] == "contract" and row["name"] == "threshold"
+            and float(value["lo"]) > float(value["hi"])):
+        raise _Refuse(FS_E_BAD_PARAMS,
+                      "op %r: lo must not exceed hi" % row["id"])
     return {key: value[key] if key in value else spec["default"]
             for key, spec in schema["properties"].items()
             if key in value or "default" in spec}
@@ -239,7 +243,9 @@ def _output(value, row: dict) -> dict:
                              "closed": closed})
         return {"kind": "contour", "h": int(shape[0]), "w": int(shape[1]),
                 "contours": contours}
+    image_range = (0.0, 1.0)
     if isinstance(value, fslib.FImage):
+        image_range = value.value_range
         value = value.pixels
     array = np.asarray(value, dtype=np.float64)
     want_dims = {"image": (2,), "color": (3,), "volume": (3, 4), "points": (2,)}[sort]
@@ -259,7 +265,8 @@ def _output(value, row: dict) -> dict:
     array = np.ascontiguousarray(array, dtype=np.float64)
     if sort == "image":
         return {"kind": "image", "h": int(array.shape[0]), "w": int(array.shape[1]),
-                "lo": 0.0, "hi": 1.0, "pixels": array.tobytes()}
+                "lo": float(image_range[0]), "hi": float(image_range[1]),
+                "pixels": array.tobytes()}
     return {"kind": sort, "shape": list(map(int, array.shape)), "pixels": array.tobytes()}
 
 

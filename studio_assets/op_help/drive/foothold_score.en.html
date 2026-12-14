@@ -5,6 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Per-cell flatness score in [0, 1] (1 = flat &amp; level = good foothold).</p>
+<p>window must be an integer at least 1; zero has no terrain-filter meaning.</p>
+<p>window must be an integer at least 1; zero has no terrain-filter meaning.</p>
 <p>Combines local roughness (height std) and slope into a single score; useful to rank candidate step locations for a legged robot.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>

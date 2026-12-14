@@ -340,6 +340,19 @@ def video_cube_orbit(video, n_frames: int = 36, pitch: float = 25.0, yaw_start: 
     op = "video_cube_orbit"
     v = _video(video, op)
     nf = _count(n_frames, op, "n_frames", 1, 4096)
+    n = _count(size, op, "size", 8, 4096)
+    nd = max(v.shape) if depth_samples is None else _count(depth_samples, op, "depth_samples", 2, 4096)
+    sample_elements = n * n * nd
+    if sample_elements > MAX_CUBE_ELEMENTS * 4:
+        raise ValueError(f"{op}: size² × depth_samples = {sample_elements} is too large; lower size or depth_samples")
+    output_shape = (nf, n, n, 3)
+    output_elements = nf * n * n * 3
+    output_itemsize = np.dtype(np.float64).itemsize
+    output_bytes = output_elements * output_itemsize
+    output_cap = MAX_CUBE_ELEMENTS * 3
+    if output_elements > output_cap:
+        raise ValueError(f"{op}: output shape {output_shape} needs {output_elements} float64 elements "
+                         f"({output_bytes} bytes), over the {output_cap}-element output cap")
     y0 = _finite(yaw_start, op, "yaw_start")
     ys = _finite(yaw_span, op, "yaw_span")
     if color not in ("time", "intensity"):
@@ -348,9 +361,9 @@ def video_cube_orbit(video, n_frames: int = 36, pitch: float = 25.0, yaw_start: 
         raise ValueError(f"{op}: mode must be 'motion', 'dark' or 'bright', got {mode!r}")
     A = video_spacetime_cube(v, mode, sigma=sigma, floor=floor)
     C = video_spacetime_cube(v, "intensity") if color == "intensity" else None
-    out = np.empty((nf, int(size), int(size), 3))
+    out = np.empty(output_shape, dtype=np.float64)
     for k in range(nf):
-        out[k] = vol_render_transfer(A, C, yaw=y0 + ys * k / nf, pitch=pitch, size=size, alpha_gain=alpha_gain,
+        out[k] = vol_render_transfer(A, C, yaw=y0 + ys * k / nf, pitch=pitch, size=n, alpha_gain=alpha_gain,
                                      static_alpha=static_alpha, depth_samples=depth_samples)
     return out
 

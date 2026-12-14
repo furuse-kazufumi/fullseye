@@ -21,6 +21,14 @@ import accel_match as M
 import accel_bridge as B
 
 HAS = M._HAS_TORCH
+
+
+def test_run_batch_names_a_retired_gpu_op_with_a_reason():
+    """1.2.6 で GPU の表から外した op を直接呼ぶと、素の KeyError でなく理由つきの例外になる。"""
+    import accel
+    assert "illuminate" not in accel.ACCEL
+    with pytest.raises(KeyError, match="no GPU kernel"):
+        accel.run_batch("illuminate", [np.zeros((4, 4))], device="cpu")
 skip = pytest.mark.skipif(not HAS, reason="torch 不在")
 
 

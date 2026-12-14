@@ -36,6 +36,9 @@ IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
 VOLUME = "volume"                     # 3D voxel array (CT/MRI/depth stacks)
 COLOR = "color"                       # multichannel H x W x 3 (RGB); reached via cfa_to_rgb
+# Typed color inputs use a final channel axis.  The API boundary also accepts
+# HxWx1 grayscale (read as R=G=B) and HxWx4 RGBA (alpha is not used); arbitrary
+# 3-D shapes are not inferred as color from their dimensions.
 # Sorts opened by the typed bridge (backends_typed): the evolution vocabulary and
 # the typed op catalogs (ops3d / ops1d / opsmath / opsoptics) were two disjoint
 # universes — 742 ops vs 382 ops overlapping in only 3 names (measured
@@ -2442,7 +2445,13 @@ def _vol_opening_ball(v, a, b):
 def _vol_mip(v, a, b):
     """最大値投影（Maximum Intensity Projection, MIP）で 3D ボリュームを 2D 画像に潰す。対応する HALCON op は指定されていない。
 
-``a``, ``b`` は未使用。先頭軸（``axis=0``、スライス/深さ方向）に沿った最大値を取り、``_norm`` でそのスライスの最大絶対値を 1 に正規化する。CT/MRI の読影でよく使う投影法。"""
+``a``, ``b`` は未使用。先頭軸（``axis=0``、スライス/深さ方向）に沿った最大値を取り、``_norm`` でそのスライスの最大絶対値を 1 に正規化する。CT/MRI の読影でよく使う投影法。
+入力は空でない 3-D ボリュームに限り、それ以外は形を含む ``ValueError`` になる。
+Input must be a non-empty 3-D volume; other shapes raise a shape-naming ``ValueError``."""
+    v = np.asarray(v)
+    if v.ndim != 3 or any(int(size) == 0 for size in v.shape):
+        raise ValueError(
+            "vol_mip: expected a non-empty 3-D volume, got shape %r" % (v.shape,))
     return _norm(np.max(v, axis=0))                      # volume -> image (max-intensity projection)
 
 
@@ -2660,6 +2669,10 @@ OPS = tuple((op.name, op.fn) for op in REGISTRY)  # back-compat
 N_OPS = len(REGISTRY)
 N_SLOTS = 6
 GENOME_LEN = N_SLOTS * 3
+# One trailing value was accepted by older serialized records.  It does not
+# select a stage, but rejecting anything longer prevents silent truncation.
+# 旧形式の末尾値は一つだけ受けるが、それを超える入力は切り捨てない。
+GENOME_MAX_INPUT_LEN = 19
 
 # Optional library backends (scikit-image / OpenCV): wrap the ecosystem so op count
 # scales without reimplementing. Disable with IMGEVOLVE_NO_BACKENDS=1 for the pure,
@@ -2798,7 +2811,16 @@ if _os.environ.get("IMGEVOLVE_NO_BACKENDS", "") != "1":
                  "backends_bridge"):
         try:
             _b = __import__(_mod)
-            _new = _b.build(Op, IMAGE, REGION, FEATURE, CONTOUR, _norm, _bin)
+            if _mod == "backends_macro":
+                # A macro is loaded last and must not replace a core or earlier
+                # backend op. REGISTRY is not extended until this loop ends, so pass
+                # the names accumulated in _extra too. / 既存名の後勝ちを許さない。
+                _new = _b.build(
+                    Op, IMAGE, REGION, FEATURE, CONTOUR, _norm, _bin,
+                    reserved_names={op.name for op in REGISTRY + _extra},
+                )
+            else:
+                _new = _b.build(Op, IMAGE, REGION, FEATURE, CONTOUR, _norm, _bin)
             # backend が module-level DOCS を出していれば積む。**op 名で引く
             # 明示の指定**なので docstring より強い —— backends_r3 の 56 op は
             # 汎用ファクトリが返す**同一の関数オブジェクト**を共有していて、
@@ -2892,6 +2914,15 @@ NONFINITE_IS_MEANINGFUL = {
     "tb_mat_cond": "スペクトル条件数 s_max/s_min。厳密に特異な行列は s_min=0 なので"
                    "inf が正しい答え(mathops.mat_cond は例外を投げず inf を返す)。"
                    "有限に潰すと『十分に良条件』と読めてしまう。",
+    "tb_estimate_oriented_normals":
+        "局所共分散が rank 2 未満の点だけ NaN。有限ベクトルに潰すと、定義できない法線が"
+        "もっともらしい法線に化ける。mask は ~isfinite(out).all(1)、理由は docstring に明記。",
+    "tb_estimate_point_normals":
+        "局所共分散が rank 2 未満の点だけ NaN。有限ベクトルに潰すと、定義できない法線が"
+        "もっともらしい法線に化ける。mask は ~isfinite(out).all(1)、理由は docstring に明記。",
+    "tb_estimate_normals":
+        "局所共分散が rank 2 未満の点だけ NaN。有限ベクトルに潰すと、定義できない法線が"
+        "もっともらしい法線に化ける。mask は ~isfinite(out).all(1)、理由は docstring に明記。",
 }
 
 
@@ -3292,7 +3323,17 @@ class Stage:
 
 def decode(genome, start: str = IMAGE) -> list[Stage]:
     """Type-aware decode: each slot picks a sort-compatible op; sort threads through."""
-    g = np.clip(np.asarray(genome, np.float64), 0.0, 1.0)
+    try:
+        g = np.asarray(genome, np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("genome must be a one-dimensional numeric sequence") from exc
+    if g.ndim != 1:
+        raise ValueError(f"genome must be one-dimensional, got shape {g.shape}")
+    if g.size > GENOME_MAX_INPUT_LEN:
+        raise ValueError(
+            f"genome has {g.size} values; at most {GENOME_MAX_INPUT_LEN} are supported"
+        )
+    g = np.clip(g, 0.0, 1.0)
     sort = start
     out: list[Stage] = []
     for i in range(N_SLOTS):

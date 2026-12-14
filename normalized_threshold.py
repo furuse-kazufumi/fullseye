@@ -2,12 +2,15 @@
 """画像を先に正規化し、画像ごとに意味が変わらない単位でしきい値を決める。"""
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 
 _POLARITIES = ("bright", "dark")
 _SIGMA_POLARITIES = ("bright", "dark", "both")
 _STANDARDIZE_METHODS = ("zscore", "robust", "percentile")
+_STAT_SAFE_MAGNITUDE = 1.0e145
 
 
 def _finite_image(image, op: str) -> np.ndarray:
@@ -20,6 +23,31 @@ def _finite_image(image, op: str) -> np.ndarray:
     if not np.isfinite(x).all():
         raise ValueError(f"{op}: image must contain only finite values")
     return x
+
+
+def _finite_image_and_magnitude(image, op: str) -> tuple[np.ndarray, float]:
+    """有限画像と最大絶対値を一度の検査で返す。Return a finite image and its magnitude."""
+    x = np.asarray(image, dtype=np.float64)
+    if x.ndim != 2:
+        raise ValueError(f"{op}: image must be a 2-D array")
+    if x.size == 0:
+        raise ValueError(f"{op}: empty input has no intensity distribution")
+    if x.size < 4096:
+        magnitude = float(abs(x).max())
+    else:
+        lo, hi = float(np.min(x)), float(np.max(x))
+        magnitude = max(abs(lo), abs(hi))
+    if not np.isfinite(magnitude):
+        raise ValueError(f"{op}: image must contain only finite values")
+    return x, magnitude
+
+
+def _magnitude(x: np.ndarray) -> float:
+    """有限画像の最大絶対値を返す。Return the magnitude of an already-finite image."""
+    if x.size < 4096:
+        return float(abs(x).max())
+    lo, hi = float(np.min(x)), float(np.max(x))
+    return max(abs(lo), abs(hi))
 
 
 def ptile_threshold(image, p: float = 0.01, polarity: str = "bright") -> float:
@@ -69,7 +97,12 @@ def ptile_threshold(image, p: float = 0.01, polarity: str = "bright") -> float:
     count = min(values.size - 1, max(1, int(np.ceil(float(p) * values.size))))
     split = values.size - count if polarity == "bright" else count
     lower, upper = float(values[split - 1]), float(values[split])
-    return lower + 0.5 * (upper - lower)
+    midpoint = lower + 0.5 * (upper - lower)
+    if math.isfinite(midpoint):
+        return midpoint
+    # 半分ずつ足せば、有限な両端の差が float64 を越えても中点は有限に保てる。
+    # Add the halves so opposite finite extremes do not overflow.
+    return 0.5 * lower + 0.5 * upper
 
 
 def image_standardize_raw(image, method: str = "zscore", p_lo: float = 1.0,
@@ -108,25 +141,53 @@ def image_standardize_raw(image, method: str = "zscore", p_lo: float = 1.0,
     P. J. Rousseeuw and C. Croux, "Alternatives to the Median Absolute
     Deviation," *Journal of the American Statistical Association*, 88(424), 1993.
     """
-    x = _finite_image(image, "image_standardize_raw")
     if method not in _STANDARDIZE_METHODS:
         raise ValueError("image_standardize_raw: method must be 'zscore', 'robust', or 'percentile'")
+    if method == "percentile" and (
+        not np.isfinite(p_lo)
+        or not np.isfinite(p_hi)
+        or not 0.0 <= float(p_lo) < float(p_hi) <= 100.0
+    ):
+        raise ValueError("image_standardize_raw: percentiles must satisfy 0 <= p_lo < p_hi <= 100")
+
     if method == "zscore":
+        x = _finite_image(image, "image_standardize_raw")
         center = float(np.mean(x))
         scale = float(np.std(x))
+        scaled_hdr = not math.isfinite(center) or not math.isfinite(scale)
+        if scaled_hdr:
+            work = x / _magnitude(x)
+            center = float(np.mean(work))
+            scale = float(np.std(work))
+        else:
+            work = x
     elif method == "robust":
-        center = float(np.median(x))
-        scale = 1.4826 * float(np.median(np.abs(x - center)))
+        x, magnitude = _finite_image_and_magnitude(image, "image_standardize_raw")
+        scaled_hdr = magnitude > _STAT_SAFE_MAGNITUDE
+        work = x / magnitude if scaled_hdr else x
+        center = float(np.median(work))
+        scale = 1.4826 * float(np.median(np.abs(work - center)))
     else:
-        if (not np.isfinite(p_lo) or not np.isfinite(p_hi)
-                or not 0.0 <= float(p_lo) < float(p_hi) <= 100.0):
-            raise ValueError("image_standardize_raw: percentiles must satisfy 0 <= p_lo < p_hi <= 100")
-        lo, hi = np.percentile(x, [float(p_lo), float(p_hi)])
-        center = float(lo + 0.5 * (hi - lo))
-        scale = float(0.5 * (hi - lo))
-    if not np.isfinite(scale) or scale <= 0.0:
-        return np.zeros_like(x, dtype=np.float64)
-    return (x - center) / scale
+        x = _finite_image(image, "image_standardize_raw")
+        lo, hi = map(float, np.percentile(x, [float(p_lo), float(p_hi)]))
+        center = lo + 0.5 * (hi - lo)
+        scale = 0.5 * (hi - lo)
+        scaled_hdr = not math.isfinite(center) or not math.isfinite(scale)
+        if scaled_hdr:
+            work = x / _magnitude(x)
+            lo, hi = map(float, np.percentile(work, [float(p_lo), float(p_hi)]))
+            center = float(0.5 * lo + 0.5 * hi)
+            scale = float(0.5 * hi - 0.5 * lo)
+        else:
+            work = x
+    if not math.isfinite(center) or not math.isfinite(scale):
+        raise ValueError("image_standardize_raw: finite input has an unrepresentable scale")
+    if scale <= 0.0:
+        return np.zeros_like(work, dtype=np.float64)
+    result = (work - center) / scale
+    if scaled_hdr and not np.isfinite(result).all():
+        raise ValueError("image_standardize_raw: finite input has an unrepresentable scale")
+    return result
 
 
 def image_standardize(image, method: str = "zscore", p_lo: float = 1.0,

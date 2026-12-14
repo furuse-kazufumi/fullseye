@@ -13,7 +13,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv2_hitmiss.inputs.jpg">xcv2_hitmiss: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>使用击中击不中变换（hit-or-miss transform）检测「中心为背景、上下左右为前景」的十字形图案（<code style="color:#22d3bf">cv2.MORPH_HITMISS</code>）。</p>
-<p>使用固定核 <code style="color:#22d3bf">[[0,1,0],[1,-1,1],[0,1,0]]</code>（1=必须为前景，-1=必须为背景，0=不限）。<code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。会检出被前景包围的 1 像素凹陷（孤立的背景像素），因此可用于细化后的缺口检测或形状的凹口检测。输入先以阈值 0.5 二值化后再判定。</p>
+<p>使用固定核 <code style="color:#22d3bf">[[0,1,0],[1,-1,1],[0,1,0]]</code>（1=必须为前景，-1=必须为背景，0=不限）。<code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。会检出被前景包围的 1 像素凹陷（孤立的背景像素），因此可用于细化后的缺口检测或形状的凹口检测。输入先以阈值 0.5 二值化后再判定。图像外按 HALCON“只选择同时满足前景和背景结构元素的点”的规则视为常数 0 边界。显式使用 OpenCV 的常数 0 边界，确保图像外所需的前景或背景邻点都不会匹配。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

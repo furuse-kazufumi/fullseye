@@ -1281,8 +1281,9 @@ def pupil_blur(image, pupil, defocus_waves=0.0, wavelength_um=0.55, f_number=5.6
     The forward imaging model of *one* spectral band: the PSF of
     :func:`pupil_psf` (same pupil / defocus / wavelength / f-number
     arguments), **binned to the image's pixel pitch** so the blur is in the
-    image's own units, convolved with the image (FFT, reflect-padded borders so
-    a flat field stays flat and nothing wraps around). Call it once per band
+    image's own units, convolved with the image (FFT, symmetric-reflection
+    borders that include the edge sample, so both a flat field and total flux
+    are preserved without wraparound). Call it once per band
     with that band's ``defocus_waves`` (from :func:`defocus_from_shift` and a
     focal shift versus wavelength) and you have the polychromatic image of a
     lens with longitudinal chromatic aberration seen through any pupil — the
@@ -1299,7 +1300,8 @@ def pupil_blur(image, pupil, defocus_waves=0.0, wavelength_um=0.55, f_number=5.6
     ``defocus_waves = 0`` and a diffraction spot much smaller than the pixel
     (``lambda N = 0.8 um`` on a 5 um pitch) a sharp edge is unchanged to
     within 1 % — the *identity at focus*; the blurred image's total is the
-    input's total to 1e-9 (flux is conserved by the reflect padding).
+    input's total to 1e-9 (flux is conserved by the symmetric padding, including
+    a point source at every border position).
 
     **Raises** ``ValueError``: everything :func:`pupil_psf` raises, plus
     *image* not 2-D / smaller than 2x2 / over the size cap / complex / masked
@@ -1315,7 +1317,9 @@ def pupil_blur(image, pupil, defocus_waves=0.0, wavelength_um=0.55, f_number=5.6
     from scipy.signal import fftconvolve                  # scipy is a hard dependency
     half = psf.shape[0] // 2
     h, w = img.shape
-    padded = np.pad(img, half, mode="reflect") if half > 0 else img
+    # 端画素を含む対称反射は正規化 PSF の行和と列和をともに 1 に保つ。
+    # Symmetric reflection (including the edge sample) preserves both row and column sums.
+    padded = np.pad(img, half, mode="symmetric") if half > 0 else img
     with np.errstate(over="ignore", invalid="ignore"):
         out = fftconvolve(padded, psf, mode="same")[half:half + h, half:half + w]
     if not np.isfinite(out).all():
@@ -2726,6 +2730,25 @@ POLARIZATION_MOSAIC_LAYOUT = ((90.0, 45.0), (135.0, 0.0))
 POLARIZATION_SWEEP_ANGLES = (0.0, 45.0, 90.0, 135.0)
 
 
+def _validate_polarization_layout(layout, name="polarization_demosaic"):
+    """偏光解析の両経路で使う厳密な2x2配置を検査・正規化する。
+
+    Validate and normalise the exact 2x2 analyser layout used by both backends.
+    """
+    try:
+        rows = list(layout)
+        if len(rows) != 2 or any(len(row) != 2 for row in rows):
+            raise ValueError
+        lay = [[float(value) % 180.0 for value in row] for row in rows]
+    except (TypeError, IndexError, ValueError, OverflowError):
+        raise ValueError("%s: layout must be ((a00, a01), (a10, a11)) in degrees, got %r"
+                         % (name, layout)) from None
+    if sorted(value for row in lay for value in row) != sorted(POLARIZATION_SWEEP_ANGLES):
+        raise ValueError("%s: layout %r must contain each of %s exactly once"
+                         % (name, layout, POLARIZATION_SWEEP_ANGLES))
+    return lay
+
+
 def polarization_demosaic(raw, layout=POLARIZATION_MOSAIC_LAYOUT):
     """Split a polarisation-sensor mosaic into the four analyser images.
 
@@ -2776,15 +2799,7 @@ def polarization_demosaic(raw, layout=POLARIZATION_MOSAIC_LAYOUT):
                          "width must be even (got %dx%d)" % a.shape)
     if not np.isfinite(a).all():
         raise ValueError("polarization_demosaic: raw contains non-finite values")
-    try:
-        lay = [[float(layout[r][c]) for c in range(2)] for r in range(2)]
-    except (TypeError, IndexError, ValueError):
-        raise ValueError("polarization_demosaic: layout must be ((a00, a01), (a10, a11)) in "
-                         "degrees, got %r" % (layout,)) from None
-    flat = sorted(v % 180.0 for row in lay for v in row)
-    if flat != sorted(POLARIZATION_SWEEP_ANGLES):
-        raise ValueError("polarization_demosaic: layout %r must contain each of %s exactly once"
-                         % (layout, POLARIZATION_SWEEP_ANGLES))
+    lay = _validate_polarization_layout(layout)
     from scipy import ndimage as _ndi
     kernel = np.array([[1.0, 2.0, 1.0], [2.0, 4.0, 2.0], [1.0, 2.0, 1.0]]) / 4.0
     # ★縁は**モザイクのまま**鏡映で 2 画素広げてから抜く。広げ幅が偶数で ``reflect``

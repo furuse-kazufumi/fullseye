@@ -5,7 +5,15 @@
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
+import predicates
+
+
+_FLOAT64_EPS = np.finfo(np.float64).eps
+_PARAMETER_TOLERANCE = 1e-9
+_ERROR_BOUND_FACTOR = 16.0
 
 
 def _p(x):
@@ -13,21 +21,187 @@ def _p(x):
 
 
 # ── 交点 ─────────────────────────────────────────────────────────────────────── #
+def _intersection_parameters(l1, l2):
+    """局所パラメータと誤差上限を返す。/ Return local parameters and error bounds."""
+    first_type, second_type = type(l1[0]), type(l2[0])
+    if first_type is int or second_type is int:
+        integer_input = True
+    elif first_type in (float, np.float64) and second_type in (float, np.float64):
+        integer_input = False
+    else:
+        integer_input = ((isinstance(l1, np.ndarray)
+                          and np.issubdtype(l1.dtype, np.integer))
+                         or (isinstance(l2, np.ndarray)
+                             and np.issubdtype(l2.dtype, np.integer))
+                         or isinstance(l1[0], np.integer)
+                         or isinstance(l2[0], np.integer))
+    if integer_input:
+        exact = _exact_intersection_data(l1, l2)
+        if exact is None:
+            return None
+        t, u, exact_denominator, exact_n1, exact_n2 = exact
+        if exact_denominator <= 1e-12 * exact_n1 * exact_n2:
+            return None
+        return t, u, (0.0, 0.0, exact_n1, exact_n2)
+    r1, c1, r2, c2 = map(float, l1)
+    r3, c3, r4, c4 = map(float, l2)
+    if not all(map(math.isfinite, (r1, c1, r2, c2, r3, c3, r4, c4))):
+        return None
+    dr1, dc1 = r2 - r1, c2 - c1
+    dr2, dc2 = r4 - r3, c4 - c3
+    first_product = dr1 * dc2
+    second_product = dc1 * dr2
+    denominator = first_product - second_product
+    n1 = math.hypot(dr1, dc1); n2 = math.hypot(dr2, dc2)
+    if not all(map(math.isfinite, (dr1, dc1, dr2, dc2, first_product,
+                                   second_product, denominator, n1, n2))):
+        return None
+    if n1 == 0.0 or n2 == 0.0:
+        return None
+    product_scale = abs(first_product) + abs(second_product)
+    parallel_limit = 1e-12 * n1 * n2
+    denominator_error = _ERROR_BOUND_FACTOR * _FLOAT64_EPS * product_scale
+    if abs(abs(denominator) - parallel_limit) <= denominator_error:
+        exact = _exact_intersection_data(l1, l2)
+        if exact is None:
+            return None
+        t, u, exact_denominator, exact_n1, exact_n2 = exact
+        if exact_denominator <= 1e-12 * exact_n1 * exact_n2:
+            return None
+        return t, u, (0.0, 0.0, exact_n1, exact_n2)
+    if abs(denominator) <= parallel_limit:
+        return None
+    # 始点どうしの差だけで解き、絶対座標の積の差による桁落ちを避ける。
+    # Solve from the start-point delta, avoiding cancellation of absolute products.
+    delta_r, delta_c = r3 - r1, c3 - c1
+    t_left, t_right = delta_r * dc2, delta_c * dr2
+    u_left, u_right = delta_r * dc1, delta_c * dr1
+    if not all(map(math.isfinite, (delta_r, delta_c, t_left, t_right,
+                                   u_left, u_right))):
+        return None
+    t = (t_left - t_right) / denominator
+    u = (u_left - u_right) / denominator
+    t_error = (_ERROR_BOUND_FACTOR * _FLOAT64_EPS
+               * (abs(t_left) + abs(t_right)) / abs(denominator))
+    u_error = (_ERROR_BOUND_FACTOR * _FLOAT64_EPS
+               * (abs(u_left) + abs(u_right)) / abs(denominator))
+    return t, u, (t_error, u_error, n1, n2)
+
+
+def _exact_intersection_data(l1, l2):
+    """浅い交差を厳密に解く。/ Return exact parameters and scales for a shallow crossing."""
+    from fractions import Fraction
+
+    def exact_coordinate(value):
+        return Fraction(int(value)) if isinstance(value, (int, np.integer)) \
+            else Fraction(float(value))
+
+    r1, c1, r2, c2 = map(exact_coordinate, l1)
+    r3, c3, r4, c4 = map(exact_coordinate, l2)
+    dr1, dc1 = r2 - r1, c2 - c1
+    dr2, dc2 = r4 - r3, c4 - c3
+    denominator = dr1 * dc2 - dc1 * dr2
+    if denominator == 0:
+        return None
+    delta_r, delta_c = r3 - r1, c3 - c1
+    try:
+        denominator_scale = abs(float(denominator))
+        n1 = math.hypot(float(dr1), float(dc1))
+        n2 = math.hypot(float(dr2), float(dc2))
+    except OverflowError:
+        return None
+    if not all(map(math.isfinite, (denominator_scale, n1, n2))):
+        return None
+    return ((delta_r * dc2 - delta_c * dr2) / denominator,
+            (delta_r * dc1 - delta_c * dr1) / denominator,
+            denominator_scale, n1, n2)
+
+
+def _exact_intersection_parameters(l1, l2):
+    """不確かな線分判定を厳密に解き直す。/ Recompute uncertain segment parameters exactly."""
+    data = _exact_intersection_data(l1, l2)
+    return None if data is None else data[:2]
+
+
+def _parameter_bound_is_uncertain(parameter, error):
+    """契約境界が誤差帯に入るか。/ Whether the error interval meets a contract bound."""
+    lower = -_PARAMETER_TOLERANCE
+    upper = 1.0 + _PARAMETER_TOLERANCE
+    return abs(parameter - lower) <= error or abs(parameter - upper) <= error
+
+
+def _endpoint_on_line(endpoint, line):
+    """端点が直線上に厳密にあるか。/ Whether an endpoint lies exactly on a line."""
+    point = (endpoint[0], endpoint[1])
+    first = (line[0], line[1])
+    second = (line[2], line[3])
+    # 輪郭で頻出する同一座標は適応述語を呼ばずに確定する。
+    # Resolve the common identical-coordinate case without invoking the predicate.
+    return point == first or point == second or predicates.orient2d(first, second, point) == 0
+
+
+def _segment_parameters(l1, l2, check_second=False):
+    """不確かな端だけ厳密に判定する。/ Resolve only numerically uncertain bounds exactly."""
+    parameters = _intersection_parameters(l1, l2)
+    if parameters is None:
+        return None
+    t, u, error_data = parameters
+    t_error, u_error = error_data[:2]
+    uncertain_t = _parameter_bound_is_uncertain(t, t_error)
+    uncertain_u = check_second and _parameter_bound_is_uncertain(u, u_error)
+    if uncertain_t:
+        if _endpoint_on_line(l1[:2], l2):
+            t = 0.0
+            uncertain_t = False
+        elif _endpoint_on_line(l1[2:], l2):
+            t = 1.0
+            uncertain_t = False
+    if uncertain_u:
+        if _endpoint_on_line(l2[:2], l1):
+            u = 0.0
+            uncertain_u = False
+        elif _endpoint_on_line(l2[2:], l1):
+            u = 1.0
+            uncertain_u = False
+    # 計算誤差帯が契約境界に重なる場合だけ、入力を二進有理数として解き直す。
+    # Recompute as exact dyadics only when the error interval meets a contract bound.
+    if uncertain_t or uncertain_u:
+        exact = _exact_intersection_parameters(l1, l2)
+        if exact is not None:
+            return exact
+    return t, u
+
+
+def _point_at_parameter(line, parameter):
+    """始点と局所方向から点を作る。/ Build a point from a start and local direction."""
+    r1, c1, r2, c2 = map(float, line)
+    return np.array([r1 + parameter * (r2 - r1),
+                     c1 + parameter * (c2 - c1)])
+
+
 def intersection_lines(l1, l2):
     """2 直線(各 2 点)の交点 (row, col) を返す(intersection_lines)。
 
     平行(なす角の正弦 < 1e-12)か、どちらかの直線の 2 点が一致するなら None。判定は長さに
     対する相対量で、座標の尺度に依らない(2026-11-05 敵対的検証 N1: 以前は外積の絶対値 < 1e-12 で、
     座標 1e-7 の直交する 2 直線を「平行」とした)。"""
-    r1, c1, r2, c2 = l1; r3, c3, r4, c4 = l2
-    d = (c1 - c2) * (r3 - r4) - (r1 - r2) * (c3 - c4)
-    n1 = float(np.hypot(r1 - r2, c1 - c2)); n2 = float(np.hypot(r3 - r4, c3 - c4))
-    if n1 == 0.0 or n2 == 0.0 or abs(d) <= 1e-12 * n1 * n2:
+    parameters = _intersection_parameters(l1, l2)
+    if parameters is None:
         return None
-    a = c1 * r2 - r1 * c2; b = c3 * r4 - r3 * c4
-    col = (a * (c3 - c4) - (c1 - c2) * b) / d
-    row = (a * (r3 - r4) - (r1 - r2) * b) / d
-    return np.array([row, col])
+    t, u, error_data = parameters
+    n1, n2 = error_data[2], error_data[3]
+    first_distance = abs(t) * n1
+    second_distance = abs(u) * n2
+    # 交点に近い始点から作り、同距離なら座標順で引数交換にも同じ側を選ぶ。
+    # Build from the nearer start; break equal-distance ties independently of argument order.
+    if second_distance < first_distance:
+        return _point_at_parameter(l2, u)
+    if second_distance == first_distance:
+        first = tuple(map(float, l1))
+        second = tuple(map(float, l2))
+        if second < first:
+            return _point_at_parameter(l2, u)
+    return _point_at_parameter(l1, t)
 
 
 def intersection_line_circle(line, center, radius):
@@ -47,25 +221,27 @@ def intersection_line_circle(line, center, radius):
 
 def intersection_segment_line(seg, line):
     """線分と直線の交点(線分内のみ)(intersection_segment_line)。"""
-    pt = intersection_lines(seg, line)
-    if pt is None:
+    parameters = _segment_parameters(seg, line)
+    if parameters is None:
         return None
     # ★2026-11-05 敵対的検証 N1: 長さ・長さ² に固定の 1e-12 を足していた。座標 1e-6 の図形では
     # 床が本体と同じ桁になり、線分外の交点を返す・2 円の交点が 1 個・Plücker 距離が半分になった。
     # 床は外し、退化(長さ 0)は明示的に扱う。
-    r1, c1, r2, c2 = seg
-    t_num = (pt[0] - r1) * (r2 - r1) + (pt[1] - c1) * (c2 - c1)
-    t_den = (r2 - r1) ** 2 + (c2 - c1) ** 2          # > 0(長さ 0 なら intersection_lines が None)
-    t = t_num / t_den
-    return pt if -1e-9 <= t <= 1 + 1e-9 else None
+    t = parameters[0]
+    return (_point_at_parameter(seg, t)
+            if -_PARAMETER_TOLERANCE <= t <= 1 + _PARAMETER_TOLERANCE else None)
 
 
 def intersection_segments(s1, s2):
     """2 線分の交点(両線分内のみ)(intersection_segments)。"""
-    pt = intersection_segment_line(s1, s2)
-    if pt is None:
+    parameters = _segment_parameters(s1, s2, check_second=True)
+    if parameters is None:
         return None
-    return pt if intersection_segment_line(s2, s1) is not None else None
+    t, u = parameters
+    if (-_PARAMETER_TOLERANCE <= t <= 1 + _PARAMETER_TOLERANCE
+            and -_PARAMETER_TOLERANCE <= u <= 1 + _PARAMETER_TOLERANCE):
+        return _point_at_parameter(s1, t)
+    return None
 
 
 def intersection_segment_circle(seg, center, radius):

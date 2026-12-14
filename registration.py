@@ -214,14 +214,24 @@ def point_to_plane_icp(src, dst, dst_normals=None, k_normals: int = 16,
     ``reproducible=True`` replaces the least-squares solve by the 6x6 normal equations
     ``(JᵀJ) x = Jᵀb`` with both products from :mod:`ozakimm` (independent of point order
     and BLAS threads), applies the transform element by element and sums the RMS with
-    ``math.fsum``. The default path (``lstsq``) is unchanged."""
+    ``math.fsum``. The default path (``lstsq``) is unchanged.
+
+    Rows of ``dst_normals`` that are zero or non-finite are excluded from
+    correspondence selection; fewer than three usable rows raise ``ValueError``.
+    / 零・非有限の法線行は対応から外し、3 行未満なら ``ValueError`` とする。"""
     from scipy.spatial import cKDTree
     from scipy.spatial.transform import Rotation
     import pointcloud
 
     P0, Q = _validate_pair(src, dst, "point_to_plane_icp")
-    N = (np.asarray(dst_normals, np.float64) if dst_normals is not None
-         else pointcloud.estimate_normals(Q, k=k_normals))
+    from geometry_validation import usable_normal_rows
+    raw_normals = (np.asarray(dst_normals, np.float64) if dst_normals is not None
+                   else pointcloud.estimate_normals(Q, k=k_normals))
+    N, normal_mask = usable_normal_rows(
+        raw_normals, name="point_to_plane_icp dst_normals", expected_rows=Q.shape[0])
+    if not np.all(normal_mask):
+        Q = Q[normal_mask]
+        N = N[normal_mask]
     tree = cKDTree(Q)
     L = _cloud_size(Q)
     tol_abs = float(tol) * L
@@ -407,8 +417,10 @@ def point_to_plane_icp_gated(src, dst, max_corr_dist, dst_normals=None,
     fraction of source points within the gate.
 
     Raises:
-        ValueError: ``max_corr_dist`` not a positive number, or fewer than 3
-            pairs within the gate at any iteration.
+        ValueError: ``max_corr_dist`` not a positive number, fewer than 3
+            pairs within the gate at any iteration, or fewer than three usable
+            normal rows remain. Zero/non-finite normal rows are excluded before
+            the gate. / 零・非有限の法線行はゲート前に除外する。
     """
     from scipy.spatial import cKDTree
     from scipy.spatial.transform import Rotation
@@ -416,8 +428,14 @@ def point_to_plane_icp_gated(src, dst, max_corr_dist, dst_normals=None,
 
     gate = _gate_value(max_corr_dist)
     P0, Q = _validate_pair(src, dst, "point_to_plane_icp_gated")
-    N = (np.asarray(dst_normals, np.float64) if dst_normals is not None
-         else pointcloud.estimate_normals(Q, k=k_normals))
+    from geometry_validation import usable_normal_rows
+    raw_normals = (np.asarray(dst_normals, np.float64) if dst_normals is not None
+                   else pointcloud.estimate_normals(Q, k=k_normals))
+    N, normal_mask = usable_normal_rows(
+        raw_normals, name="point_to_plane_icp_gated dst_normals", expected_rows=Q.shape[0])
+    if not np.all(normal_mask):
+        Q = Q[normal_mask]
+        N = N[normal_mask]
     tree = cKDTree(Q)
     L = _cloud_size(Q)
     tol_abs = float(tol) * L

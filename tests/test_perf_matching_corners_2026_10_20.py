@@ -133,6 +133,7 @@ def test_cocircular_fits_each_input_once_plus_each_merge(monkeypatch):
         return original(points)
 
     def old_union(value, max_radius_diff=5.0):
+        """The 1.2.2 reference: input-order vstack, retained as an oracle."""
         cs = [a.copy() for a in value["cs"]]
         merged = True
         while merged and len(cs) > 1:

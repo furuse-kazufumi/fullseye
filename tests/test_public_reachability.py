@@ -56,6 +56,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 数字は不可視な関数の本数で、増減しても意図的なら書き換えてよい。
 _INTERNAL = {
     "accel_bridge": 9, "accel_vol": 3,
+    # 2026-12-07 1.2.6: geometry_validation (5), accel_reflect (2), and
+    # jacobian_stats (1), plus accel.prepare_host_input and
+    # gpu_route.cpu_fallback_reason, are implementation-only helpers.
+    "accel_reflect": 2, "geometry_validation": 5, "jacobian_stats": 1,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。
     "arrayguard": 3,
     # 2026-11-12 safe_xml(fix/safe-xml-parse-2026-11-12): XML を DOCTYPE・実体の増幅なしで読む内部の層 4 本。
@@ -68,6 +72,11 @@ _INTERNAL = {
     # numpy_compat.trapezoid is a shipped internal compatibility shim for the
     # NumPy 1/2 integration-name change; it is not a public API and remains one hidden function.
     "numpy_compat": 1,
+    # 2026-12-09 1.2.10: lazy_optional の 5 本は optional dependency を遅延 import
+    # する起動用の内部部品であり、利用者向け API ではない。
+    # The five lazy_optional callables are startup infrastructure for optional imports,
+    # not user-facing operators.
+    "lazy_optional": 5,
     # 2026-12-04(1.2.2): gpu_tier_rules は wheel の `fullseye index` が checkout の tools 無しで GPU tier を
     # 付けるための依存なしの写し(正本は tools/gpu_tier_rules.py)。json_safety.reject_duplicate_keys は MCP の
     # import_json が埋め込み JSON の重複キーを断るための object_pairs_hook。どちらも内部の部品で、利用者の入口ではない。
@@ -76,7 +85,7 @@ _INTERNAL = {
     "backends_color": 3, "backends_cv2b": 1, "backends_dl": 3, "backends_extra": 1,
     "backends_halcon_ext": 1, "backends_kornia": 1, "backends_macro": 1,
     "backends_pil": 1, "backends_r3": 1, "backends_scipy": 1, "backends_ski2": 1,
-    "backends_typed": 1, "baseline": 4, "bench": 1, "catalog": 2, "codegen": 2,
+    "backends_typed": 1, "baseline": 5, "bench": 1, "catalog": 2, "codegen": 2,
     "difftest": 1, "dispositions": 3, "evolve": 2,
     "examples2d": 11, "examples3d": 11, "fast": 31,
     "fscript": 29, "fsruntime": 8,
@@ -130,7 +139,10 @@ _INTERNAL = {
     # studio 107 → 111 2026-11-30(Program 欄の行の右側のエラー文、f37e500dc6 / feb510d526): fit_inline_text(幅に収める)・
     #   inline_error_text / inline_error_line(右側に出す 1 行)・shift_error_lines(行の増減でエラーの行番号をずらす)。
     #   どれも ProgramEditor の内側の部品で、試験が直接呼ぶ。その 2 便は台帳を上げていなかった(門が赤のままだった)。
-    "studio": 111, "studio_errors": 3, "studio_search": 8, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
+    # studio 111 → 115 2026-12-09 (1.2.10): report_snapshot / report_html /
+    # report_png_bytes / report_mime_data are Studio's report-export internals;
+    # Studio のレポート出力から使う GUI 内部部品であり、op ではない。
+    "studio": 115, "studio_errors": 3, "studio_search": 8, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
     # ★2026-09-14: この 13 本は 2026-09-05 から wheel に**入っていなかった**もので、
     #   py-modules へ足した結果ここに現れた。演算子としては `unified._3DGS_OPS` が
     #   `_lazy_call(モジュール名, 関数名)` で**文字列から**登録しているので、利用者には
@@ -173,10 +185,14 @@ _INTERNAL = {
     #   name_of、同一性の tin、実体で決める is_library_class、利用者のコードを呼ばない exception_text)、
     #   studio_pyedit_values 30 → 31(stray_threads: 残った __repr__ 用のスレッドの一覧)。
     "studio_project": 23, "studio_pymode": 22, "studio_pyedit_syntax": 22, "studio_pyedit_complete": 35,
-    "studio_pyedit_values": 31, "studio_pyedit_i18n": 5, "studio_pyedit_qt": 9, "studio_pyedit_vars_qt": 14,
+    # 2026-12-10 FIXBH14: opaque dict-key inspection added 2 internal helpers, 31 -> 33.
+    # 2026-12-10 FIXBH14: opaque dict key の調査に内部 helper 2 本を追加、31 -> 33。
+    "studio_pyedit_values": 33, "studio_pyedit_i18n": 5, "studio_pyedit_qt": 9, "studio_pyedit_vars_qt": 14,
     # studio_program_i18n 4 → 5 2026-11-30(同じ便): line_label_forms(「line N: 」の UI の全言語の言い方。右側の 1 行から
     #   その行自身を指す前置きを落とすのに使う)。
-    "studio_program_i18n": 5, "studio_pyedit_safe": 20,  # 2026-12-06 1.2.4: 静的な説明の取り出し 3 本(sp2)
+    # 2026-12-10 FIXBH14: safe base-item lookup added 1 internal helper, 20 -> 21.
+    # 2026-12-10 FIXBH14: safe な base-item 取得に内部 helper 1 本を追加、20 -> 21。
+    "studio_program_i18n": 5, "studio_pyedit_safe": 21,  # 2026-12-06 1.2.4: 静的な説明の取り出し 3 本(sp2)
     # ★2026-11-13(feat/studio-blockselect): コードエディタの矩形選択・複数カーソル・行の操作。Studio の GUI の内側の
     #   部品で、利用者の入口は Studio のエディタ(キー・右クリックのメニュー)。op にも facade にも出さない。
     #   studio_editops 43(Qt なし: 見た目の桁 ↔ 文字の位置・箱 → 行ごとの選択・編集の計画・括弧・キーの表・対訳)、
@@ -548,7 +564,16 @@ def test_pending_exposure_shrinks_when_fixed():
 #   backend_safe.require_int_param / require_positive_finite(op 入力の共通の検査)、defs_io.atomic_write /
 #   atomic_write_pair(書き込みの原子性)、gpu_tier_rules の 5 本と json_safety.reject_duplicate_keys(上の _INTERNAL)。
 # 2026-12-06 1.2.5 の統合: defs_io と MCP の内部補助 5 本が増え、実測 1609 になった。
-_HIDDEN_FUNCTIONS_TODAY = 1609
+# 2026-12-07 1.2.6 の統合: geometry_validation 5、accel_reflect 2、
+#   jacobian_stats 1、accel.prepare_host_input 1、gpu_route.cpu_fallback_reason 1。
+#   geometry_validation は public reachability の重複登録を除き、今回の実測は 1619 になった。
+# Measured on 2026-12-08 after merging 1.2.7 into 1.2.8: 1621 (base 1609, +2 from 1.2.8, +10 from 1.2.7).
+# 2026-12-08 1.2.7 を 1.2.8 に取り込んだ後の実測: 1621(基点 1609、1.2.8 側 +2、1.2.7 側 +10)。
+# 2026-12-09 1.2.9 を 1.2.10 に取り込んだ後の _hidden_total() 実測は 1630。
+# 2026-12-10 FIXBH3/11 の入力検査で baseline.validate_cfg と
+# fslib.check_nonnegative_count の内部補助 2 本を追加した後の実測は 1632。
+# 2026-12-10 FIXBH14 の Value Inspector の内部補助 3 本を追加した後の実測は 1635。
+_HIDDEN_FUNCTIONS_TODAY = 1635
 
 
 def _hidden_total():

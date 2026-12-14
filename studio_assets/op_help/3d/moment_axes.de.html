@@ -9,7 +9,7 @@
 <p>Definition: Normalisieren Sie „w“ auf eine Summe von 1, Schwerpunkt „c = Σ w p“, Streumatrix „C = Σ w (p−c)(p−c)ᵀ“. (Kovarianz. Der Trägheitstensor „tr(C)I − C“ und die Eigenvektoren sind gemeinsam, aber die Reihenfolge der Eigenwerte ist umgekehrt) durch „eigh“. Zerlegen. „axes[:, i]“ ist die Hauptachse des i-ten größten Eigenwerts (in absteigender Reihenfolge). Der Eigenwert ist die Varianz (Länge²).</p>
 <p style="margin:2px 0 2px 12px">• Die Vorzeichen der Eigenvektoren sind beliebig und „Achsen“ können linkshändig sein (det=−1) („match_pca“ legt die dritte Achse fest</p>
 <p>(Invertiert, um es rechtshändig zu machen).</p>
-<p style="margin:2px 0 2px 12px">• „Gewichte“ ist die Länge N. Die Summe von 0 ist NaN, wenn sie durch 0 geteilt wird (es tritt keine Ausnahme auf). Eine Punktzahl von 0 ist explizit ein ValueError.</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">weights</code> ist ein endliches, nichtnegatives Array der Länge N. Gewichte von 0 sind erlaubt. Der bestehende Vertrag bleibt: Eine Gewichtssumme von 0 teilt durch 0 und ergibt NaN (keine Ausnahme). Null Punkte lösen ausdrücklich einen ValueError aus.</p>
 <p style="margin:2px 0 2px 12px">• Wenn die Hauptachse entartet ist (z. B. eine Kugel), ist die Richtung der Achse unbestimmt.</p>
 <p>Später: „match_pca“, „obb“ (gerichtete Bbox), Rotation zur kanonischen Einstellung.</p>
 <p>Eine leere Eingabe („Punkte“ von 0 Elementen) führt zu einem ValueError.</p>

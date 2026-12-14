@@ -97,7 +97,10 @@ def _face_quadric(p0: np.ndarray, p1: np.ndarray, p2: np.ndarray):
     """
     n = np.cross(p1 - p0, p2 - p0)
     ln = float(np.linalg.norm(n))
-    if ln < 1e-14:
+    edge_scale = max(float(np.linalg.norm(p1 - p0)),
+                     float(np.linalg.norm(p2 - p0)),
+                     float(np.linalg.norm(p2 - p1)))
+    if ln <= 1e-12 * edge_scale * edge_scale:
         return None
     n = n / ln
     d = -float(n @ p0)
@@ -115,7 +118,8 @@ def _boundary_quadric(pa: np.ndarray, pb: np.ndarray, face_normal: np.ndarray):
     e = pb - pa
     m = np.cross(e, face_normal)
     lm = float(np.linalg.norm(m))
-    if lm < 1e-14:
+    edge_scale = float(np.linalg.norm(e))
+    if lm <= 1e-12 * edge_scale:
         return None
     m = m / lm
     d = -float(m @ pa)
@@ -139,7 +143,7 @@ def _optimal_placement(Qsum: np.ndarray, pi: np.ndarray, pj: np.ndarray):
         if np.all(np.isfinite(v)):
             mid = 0.5 * (pi + pj)
             edge_len = float(np.linalg.norm(pj - pi))
-            far = _FALLBACK_DIST_RATIO * max(edge_len, 1e-12)
+            far = _FALLBACK_DIST_RATIO * edge_len
             if float(np.linalg.norm(v[:3] - mid)) <= far:
                 pos = v[:3]
     except np.linalg.LinAlgError:
@@ -204,7 +208,9 @@ def decimate_qem_manifold(vertices, faces, target_faces: int):
     tri = V0[F0]
     areas = 0.5 * np.linalg.norm(
         np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
-    nondegen = (areas > 1e-14) & (F0[:, 0] != F0[:, 1]) & \
+    extent = float(np.max(V0.max(axis=0) - V0.min(axis=0))) if len(V0) else 1.0
+    mesh_scale = extent if extent > 0.0 else 1.0
+    nondegen = (areas > 0.5e-12 * mesh_scale * mesh_scale) & (F0[:, 0] != F0[:, 1]) & \
                (F0[:, 1] != F0[:, 2]) & (F0[:, 0] != F0[:, 2])
     F0 = F0[nondegen]
     if len(F0) == 0:
@@ -233,7 +239,7 @@ def decimate_qem_manifold(vertices, faces, target_faces: int):
             continue
         Q[a] += K; Q[b] += K; Q[c] += K
         nrm = np.cross(V[b] - V[a], V[c] - V[a])
-        face_normals[fi] = nrm / (np.linalg.norm(nrm) + 1e-14)
+        face_normals[fi] = nrm / np.linalg.norm(nrm)
 
     # --- 2) 境界エッジ拘束を Q に追加(開いた面のみ効く) ---
     edge_face_count: dict[tuple[int, int], int] = {}

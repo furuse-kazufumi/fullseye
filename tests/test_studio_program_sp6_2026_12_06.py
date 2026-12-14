@@ -40,7 +40,7 @@ def test_hdevelop_stop_request_is_checked_before_the_first_operator(monkeypatch)
     assert not result.ok
 
 
-def test_hdevelop_time_limit_stops_at_the_next_stage_boundary(monkeypatch):
+def test_hdevelop_time_limit_stops_after_the_completed_stage(monkeypatch):
     calls = []
 
     def slow_pipeline(value, stages, **kwargs):
@@ -53,13 +53,13 @@ def test_hdevelop_time_limit_stops_at_the_next_stage_boundary(monkeypatch):
                             syntax=sp.SYNTAX_HDEVELOP, time_limit_s=0.05)
     assert calls == ["gaussian"]
     assert result.stopped == "time_limit"
-    assert result.stopped_line == result.error_line == 2
-    assert result.errors == ["line 2: stopped: time limit 0.05 s exceeded"]
+    assert result.stopped_line == result.error_line == 1
+    assert result.errors == ["line 1: stopped: time limit 0.05 s exceeded"]
     assert result.output is not None
     assert not result.ok
 
 
-def test_hdevelop_stop_set_during_an_operator_stops_before_the_next_one(monkeypatch):
+def test_hdevelop_stop_set_during_an_operator_stops_at_that_operator(monkeypatch):
     calls = []
     event = threading.Event()
 
@@ -72,7 +72,7 @@ def test_hdevelop_stop_set_during_an_operator_stops_before_the_next_one(monkeypa
     result = sp.run_program("gaussian (0.1)\nmedian (0.2)\n", _gray(),
                             syntax=sp.SYNTAX_HDEVELOP, time_limit_s=None, stop_event=event)
     assert calls == ["gaussian"]
-    assert result.stopped == "stop_requested" and result.stopped_line == 2
+    assert result.stopped == "stop_requested" and result.stopped_line == 1
     assert result.calls[0].line == 1
 
 

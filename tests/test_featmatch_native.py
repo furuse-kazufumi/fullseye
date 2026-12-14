@@ -43,17 +43,35 @@ def test_native_sift_orb_match_python_stage_contract():
             assert np.array_equal(py["descriptors"], native["descriptors"])
 
 
-def test_native_uint8_normalization_matches_python_stage():
-    """uint8 images use the same [0, 1] normalization on both routes."""
-    scene = np.rint(fm.synthetic_scene((160, 160), seed=23) * 255.0).astype(np.uint8)
-    py_sift = fm._features_sift_python(scene, max_features=160)
-    native_sift = fm.features_sift_fast(scene, max_features=160)
-    assert np.array_equal(py_sift["descriptors"], native_sift["descriptors"])
-    assert np.allclose(py_sift["xy"], native_sift["xy"], rtol=0.0, atol=2e-9)
-    py_orb = fm._features_orb_python(scene, n_features=160)
-    native_orb = fm.features_orb_fast(scene, n_features=160)
-    assert np.array_equal(py_orb["descriptors"], native_orb["descriptors"])
-    assert np.allclose(py_orb["xy"], native_orb["xy"], rtol=0.0, atol=2e-9)
+def test_native_integer_dtypes_keep_the_129_sample_value_contract():
+    """Explicit native paths retain the 1.2.9 0..255 contract across dtypes."""
+    uint8_scene = np.rint(fm.synthetic_scene((160, 160), seed=23) * 255.0).astype(np.uint8)
+    for dtype in (np.uint8, np.uint16, np.int64, np.float64):
+        scene = uint8_scene.astype(dtype)
+        py_sift = fm._features_sift_python(scene, max_features=160)
+        native_sift = fm.features_sift_fast(scene, max_features=160)
+        assert np.array_equal(py_sift["descriptors"], native_sift["descriptors"])
+        assert np.allclose(py_sift["xy"], native_sift["xy"], rtol=0.0, atol=2e-9)
+        py_orb = fm._features_orb_python(scene, n_features=160)
+        native_orb = fm.features_orb_fast(scene, n_features=160)
+        assert np.array_equal(py_orb["descriptors"], native_orb["descriptors"])
+        assert np.allclose(py_orb["xy"], native_orb["xy"], rtol=0.0, atol=2e-9)
+
+
+def test_native_match_keeps_the_python_descriptor_count_gate(monkeypatch):
+    """The explicit Rust route must not bypass the 1.2.11 linear-allocation bound."""
+    monkeypatch.setattr(fm, "_MAX_DESCRIPTOR_COUNT", 1)
+    table = {
+        "kind": "features",
+        "xy": np.zeros((2, 2)),
+        "descriptors": np.zeros((2, 1), dtype=np.float64),
+        "descriptor_kind": "float",
+        "image_shape": (32, 32),
+    }
+    with pytest.raises(ValueError, match="descriptor counts .* exceed the safe per-set limit"):
+        fm.features_match_fast(table, table, mutual=False)
+
+
 def test_native_feature_hash_is_thread_count_invariant(monkeypatch):
     """Rayon 1 and 4 produce identical serialized feature tables."""
     import hashlib

@@ -80,6 +80,7 @@ Inf. Theory* 8 (1962) 179 —— 2 次モーメントと慣性主軸 / Rosenfeld
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 from typing import Any, Optional
 
 import numpy as np
@@ -175,7 +176,54 @@ def _as_labels(labels: Any, op: str, name: str = "labels") -> np.ndarray:
             "without a rounding rule")
     if int(a.min()) < 0:
         raise ValueError(f"{op}: {name} has negative labels (min={int(a.min())})")
+    mx = int(a.max())
+    if mx > np.iinfo(np.int32).max:
+        raise ValueError(
+            f"{op}: {name} has labels above the int32 range "
+            f"(max={mx} > {np.iinfo(np.int32).max}); renumber them to 1..n first, "
+            "e.g. np.unique(labels, return_inverse=True)")
     return np.asarray(a, np.int32)
+
+
+def _guard_label_table(lab: np.ndarray, op: str) -> int:
+    """最大ラベル比例の表を入力画素数で制限する。Bound max-label tables by input size."""
+    max_label = int(lab.max())
+    requested = max_label + 1
+    # 1.2.9 の既存門は 1 画素の label 10,000,000 を正常入力として固定している。
+    # The compatibility floor preserves that measured legacy case; above it the
+    # limit grows with the input, while all accepted labels are compacted before use.
+    limit = max(10_000_001, 4 * int(lab.size))
+    if requested > limit:
+        raise ValueError(
+            f"{op}: max label {requested - 1} would require a {requested}-entry "
+            f"helper table for only {lab.size} pixels; renumber labels densely first"
+        )
+    return max_label
+
+
+def _working_labels(
+    lab: np.ndarray, op: str
+) -> tuple[np.ndarray, np.ndarray | None, int]:
+    """必要な時だけ疎な番号を密にする。Compact only disproportionate sparse IDs."""
+    max_label = _guard_label_table(lab, op)
+    if max_label <= 4 * int(lab.size):
+        return lab, None, max_label
+    values, inverse = np.unique(lab, return_inverse=True)
+    has_background = values.size > 0 and values[0] == 0
+    dense = inverse.reshape(lab.shape) + (0 if has_background else 1)
+    source_labels = np.asarray(values[values > 0], np.int32)
+    return np.asarray(dense, np.int32), source_labels, int(source_labels.size)
+
+
+def _different_labels_touch(lab: np.ndarray) -> bool:
+    """8 近傍で異なる正ラベルが触れるか調べる。Detect unlike positive 8-neighbours."""
+    pairs = (
+        (lab[:, :-1], lab[:, 1:]),
+        (lab[:-1, :], lab[1:, :]),
+        (lab[:-1, :-1], lab[1:, 1:]),
+        (lab[1:, :-1], lab[:-1, 1:]),
+    )
+    return any(np.any((a != b) & (a > 0) & (b > 0)) for a, b in pairs)
 
 
 def _positive_float(value: Any, op: str, name: str) -> float:
@@ -367,9 +415,9 @@ def blob_features(labels: Any, spacing: float = 1.0) -> dict:
     >>> int(f["n"]), float(f["area"][0])
     (1, 50.0)
     """
-    lab = _as_labels(labels, "blob_features")
+    source_lab = _as_labels(labels, "blob_features")
+    lab, source_labels, n = _working_labels(source_lab, "blob_features")
     sp = _positive_float(spacing, "blob_features", "spacing")
-    n = int(lab.max())
 
     units = {
         "label": "-", "area": "unit^2", "row": "px", "col": "px",
@@ -427,7 +475,7 @@ def blob_features(labels: Any, spacing: float = 1.0) -> dict:
         pad = np.pad(sub, 1)
         _, nbg = ndimage.label(~pad, structure=ndimage.generate_binary_structure(2, 1))
 
-        cols["label"].append(idx)
+        cols["label"].append(idx if source_labels is None else int(source_labels[idx - 1]))
         cols["area"].append(area_px * sp * sp)
         cols["row"].append(row)
         cols["col"].append(col)
@@ -468,37 +516,53 @@ def blob_features(labels: Any, spacing: float = 1.0) -> dict:
 def _renumber(lab: np.ndarray, keep) -> np.ndarray:
     """``keep``(1 起点のラベル番号の並び)だけ残し、その順に 1..k を振り直す。"""
     keep = np.asarray(keep, np.int64)
-    lut = np.zeros(int(lab.max()) + 1, np.int32)
-    lut[keep] = np.arange(1, len(keep) + 1, dtype=np.int32)
-    return lut[lab]
+    max_label = int(lab.max())
+    if max_label <= 4 * int(lab.size):
+        lut = np.zeros(max_label + 1, np.int32)
+        lut[keep] = np.arange(1, len(keep) + 1, dtype=np.int32)
+        return lut[lab]
+    out = np.zeros(lab.shape, np.int32)
+    if keep.size == 0:
+        return out
+    order = np.argsort(keep, kind="stable")
+    sorted_keep = keep[order]
+    flat = np.asarray(lab, np.int64).ravel()
+    pos = np.searchsorted(sorted_keep, flat)
+    matched = pos < sorted_keep.size
+    matched_idx = np.flatnonzero(matched)
+    matched[matched_idx] = sorted_keep[pos[matched_idx]] == flat[matched_idx]
+    out.ravel()[matched] = (order[pos[matched]] + 1).astype(np.int32)
+    return out
 
 
 def _selection_feature(lab: np.ndarray, feature: str, spacing: float):
     """Return present labels and a selection feature without unrelated work."""
-    counts = np.bincount(lab.ravel(), minlength=int(lab.max()) + 1)
+    dense, source_labels, max_label = _working_labels(lab, "blob_select")
+    counts = np.bincount(dense.ravel(), minlength=max_label + 1)
     labels = np.flatnonzero(counts[1:]) + 1
+    output_labels = labels if source_labels is None else source_labels[labels - 1]
     if feature == "area":
-        return labels, counts[labels].astype(np.float64) * spacing * spacing
+        return output_labels, counts[labels].astype(np.float64) * spacing * spacing
     if feature == "touches_border":
         h, w = lab.shape
-        boxes = ndimage.find_objects(lab)
+        boxes = ndimage.find_objects(dense)
         values = [
             box[0].start == 0 or box[1].start == 0
             or box[0].stop == h or box[1].stop == w
             for label in labels
             for box in (boxes[int(label) - 1],)
         ]
-        return labels, np.asarray(values, bool)
+        return output_labels, np.asarray(values, bool)
     if feature == "circularity":
-        boxes = ndimage.find_objects(lab)
+        boxes = ndimage.find_objects(dense)
         values = []
         for label in labels:
             box = boxes[int(label) - 1]
-            perimeter = _perimeter(lab[box] == label)
+            perimeter = _perimeter(dense[box] == label)
             area = float(counts[label])
             values.append(min(1.0, 4.0 * math.pi * area / (perimeter * perimeter))
                           if perimeter > 0 else 0.0)                 # blob_features と同じく 1 で頭打ち
-        return labels, np.asarray(values, np.float64)
+        return output_labels, np.asarray(values, np.float64)
     features = blob_features(lab, spacing)
     return features["label"], np.asarray(features[feature])
 
@@ -559,11 +623,13 @@ def blob_select_largest(labels: Any, count: int = 1) -> np.ndarray:
     """
     c = require_int_param(count, "count", "blob_select_largest", minimum=1)
     lab = _as_labels(labels, "blob_select_largest")
-    counts = np.bincount(lab.ravel(), minlength=int(lab.max()) + 1)
-    labels_present = np.flatnonzero(counts[1:]) + 1
-    if labels_present.size == 0:
+    dense, source_labels, max_label = _working_labels(lab, "blob_select_largest")
+    counts = np.bincount(dense.ravel(), minlength=max_label + 1)
+    dense_labels = np.flatnonzero(counts[1:]) + 1
+    if dense_labels.size == 0:
         return np.zeros_like(lab)
-    order = np.argsort(-counts[labels_present], kind="stable")
+    labels_present = dense_labels if source_labels is None else source_labels[dense_labels - 1]
+    order = np.argsort(-counts[dense_labels], kind="stable")
     return _renumber(lab, labels_present[order[:c]])
 
 
@@ -636,10 +702,46 @@ def blob_boundaries(labels: Any) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # 5. 割る —— 触れ合って 1 個になった塊を戻す                                    #
 # --------------------------------------------------------------------------- #
+@lru_cache(maxsize=16)
+def _exterior_axis_distances(shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
+    """各行・列から画像外までの距離。Cache O(H + W) exterior distances."""
+    height, width = shape
+    rows = np.minimum(np.arange(1, height + 1), np.arange(height, 0, -1))
+    cols = np.minimum(np.arange(1, width + 1), np.arange(width, 0, -1))
+    return rows, cols
+
+
+@lru_cache(maxsize=16)
+def _small_exterior_distances(shape: tuple[int, int]) -> np.ndarray | None:
+    """小画像だけ外周距離をキャッシュする。Cache at most 8 MiB in total."""
+    if math.prod(shape) > 65_536:
+        return None
+    rows, cols = _exterior_axis_distances(shape)
+    return np.asarray(np.minimum(rows[:, None], cols[None, :]), np.float64)
+
+
+def _distance_to_background(region: np.ndarray) -> np.ndarray:
+    """画像の外も背景とみなす EDT。EDT with the image exterior as background."""
+    # 背景の集合は「配列内の背景 ∪ 配列外」。それぞれへの距離の最小値を取れば、
+    # 大きい 2-D padded 配列を作らず同じ EDT になり、1.2.9 の速い経路も保てる。
+    distance = np.asarray(ndimage.distance_transform_edt(region), np.float64)
+    exterior = _small_exterior_distances(region.shape)
+    if exterior is not None:
+        np.minimum(distance, exterior, out=distance)
+    else:
+        rows, cols = _exterior_axis_distances(region.shape)
+        np.minimum(distance, rows[:, None], out=distance)
+        np.minimum(distance, cols[None, :], out=distance)
+    return distance
+
+
 def blob_distance(region: Any, spacing: float = 1.0) -> np.ndarray:
     """前景の各画素から**いちばん近い背景まで**の距離。単位は ``spacing`` 倍。
 
-    ``scipy.ndimage.distance_transform_edt`` そのもの。**わざわざ口を作った
+    画像の外も背景として扱う。The image exterior is background, including when
+    foreground touches an image edge or fills the complete image.
+
+    ``scipy.ndimage.distance_transform_edt`` に画像外の背景を補ったもの。**わざわざ口を作った
     理由**は、進化 op の ``distance_transform`` が最大値で正規化して返すため
     (``poc_cell_counting`` の実測: 出力の最大が常に 1.0)、**画素単位の距離が
     取れない**こと。分水嶺の種を作るには絶対値が要る。
@@ -653,17 +755,26 @@ def blob_distance(region: Any, spacing: float = 1.0) -> np.ndarray:
     """
     m = _as_binary(region, "blob_distance")
     sp = _positive_float(spacing, "blob_distance", "spacing")
-    return np.asarray(ndimage.distance_transform_edt(m), np.float64) * sp
+    return _distance_to_background(m) * sp
 
 
-def _reconstruct_by_dilation(seed: np.ndarray, mask: np.ndarray) -> np.ndarray:
+def _reconstruct_by_dilation(seed: np.ndarray, mask: np.ndarray,
+                             structure: np.ndarray | None = None) -> np.ndarray:
     """測地膨張による再構成(seed <= mask)。``mask`` の外へは広がらない。"""
     from collections import deque
 
+    if structure is None:
+        structure = ndimage.generate_binary_structure(2, 2)
     out = np.minimum(seed, mask).copy()
     h, w = out.shape
-    before = ((-1, -1), (-1, 0), (-1, 1), (0, -1))
-    after = ((0, 1), (1, -1), (1, 0), (1, 1))
+    offsets = tuple(
+        (dr, dc)
+        for dr, dc in ((-1, -1), (-1, 0), (-1, 1), (0, -1),
+                       (0, 1), (1, -1), (1, 0), (1, 1))
+        if structure[dr + 1, dc + 1]
+    )
+    before = tuple((dr, dc) for dr, dc in offsets if dr < 0 or (dr == 0 and dc < 0))
+    after = tuple((dr, dc) for dr, dc in offsets if dr > 0 or (dr == 0 and dc > 0))
 
     # Hybrid reconstruction: the two raster scans perform the cheap directed
     # propagation first. The FIFO then visits only pixels on a still-growing
@@ -761,7 +872,7 @@ def blob_seeds(distance: Any, h: float, connectivity: int = 8) -> np.ndarray:
         raise ValueError(
             f"blob_seeds: connectivity must be 4 or 8, got {connectivity!r}")
 
-    st = np.ones((3, 3), bool)
+    st = ndimage.generate_binary_structure(2, 1 if connectivity == 4 else 2)
     lab, _ = ndimage.label(f > 0, structure=st)
     out = np.zeros(f.shape, bool)
     for idx, sl in enumerate(ndimage.find_objects(lab), start=1):
@@ -770,10 +881,8 @@ def blob_seeds(distance: Any, h: float, connectivity: int = 8) -> np.ndarray:
         pad = (slice(max(sl[0].start - 1, 0), sl[0].stop + 1),
                slice(max(sl[1].start - 1, 0), sl[1].stop + 1))
         sub = np.where(lab[pad] == idx, f[pad], 0.0)
-        out[pad] |= (sub - _reconstruct_by_dilation(sub - hh, sub)) > 0
-    seed_st = (st if connectivity == 8
-               else ndimage.generate_binary_structure(2, 1))
-    return np.asarray(ndimage.label(out, structure=seed_st)[0], np.int32)
+        out[pad] |= (sub - _reconstruct_by_dilation(sub - hh, sub, st)) > 0
+    return np.asarray(ndimage.label(out, structure=st)[0], np.int32)
 
 
 def blob_split(labels: Any, seeds: Any, distance: Any) -> np.ndarray:
@@ -815,22 +924,58 @@ def blob_split(labels: Any, seeds: Any, distance: Any) -> np.ndarray:
     if not cur.any():
         return _renumber(lab, np.unique(lab[fg]))   # 種が無ければそのまま
     fp = np.ones((3, 3), bool)
-    # 距離の高い順に「その高さ以上でまだ番号の無い画素」へ広げる。値の段数は
-    # ふつう数十しかないので、段ごとに膨張が収まるまで回しても十分速い。
-    for level in np.unique(f[fg])[::-1]:
-        allowed = fg & (f >= level)
-        while True:
-            grown = ndimage.grey_dilation(cur, footprint=fp)
-            nxt = np.where((cur == 0) & allowed, grown, cur)
-            if np.array_equal(nxt, cur):
-                break
-            cur = nxt
-    # 種を 1 つも含まなかった塊は、元の 1 個としてそのまま残す
-    left = fg & (cur == 0)
-    if left.any():
-        keep, _ = ndimage.label(left, structure=fp)
-        cur = np.where(left, keep + int(cur.max()), cur)
-    return _renumber(cur, np.unique(cur[cur > 0]))
+    # 異なる元ラベルが成長 footprint 内で触れなければ、従来の全画面経路で
+    # 境界を越えることはない。Keep the vectorized legacy path in that common case.
+    labels_touch = _different_labels_touch(lab)
+    if not labels_touch:
+        for level in np.unique(f[fg])[::-1]:
+            allowed = fg & (f >= level)
+            while True:
+                grown = ndimage.grey_dilation(cur, footprint=fp)
+                nxt = np.where((cur == 0) & allowed, grown, cur)
+                if np.array_equal(nxt, cur):
+                    break
+                cur = nxt
+        left = fg & (cur == 0)
+        if left.any():
+            keep, _ = ndimage.label(left, structure=fp)
+            cur = np.where(left, keep + int(cur.max()), cur)
+        return _renumber(cur, np.unique(cur[cur > 0]))
+
+    dense_lab, _, _ = _working_labels(lab, "blob_split")
+    out = np.zeros(lab.shape, np.int32)
+    next_label = 0
+    # 元ラベルごとに育て、4 連結で分かれていた別物体の境界を越えない。
+    # Grow inside each original label so distinct 4-connected objects cannot merge.
+    for original, sl in enumerate(ndimage.find_objects(dense_lab), start=1):
+        if sl is None:
+            continue
+        component = dense_lab[sl] == original
+        local = np.where(component, sd[sl], 0).astype(np.int32)
+        seed_ids = np.unique(local[local > 0])
+        if seed_ids.size == 0:
+            local = component.astype(np.int32)
+        else:
+            local = _renumber(local, seed_ids)
+            local_distance = f[sl]
+            for level in np.unique(local_distance[component])[::-1]:
+                allowed = component & (local_distance >= level)
+                while True:
+                    grown = ndimage.grey_dilation(local, footprint=fp)
+                    nxt = np.where((local == 0) & allowed, grown, local)
+                    if np.array_equal(nxt, local):
+                        break
+                    local = nxt
+            left = component & (local == 0)
+            if left.any():
+                keep, _ = ndimage.label(left, structure=fp)
+                local = np.where(left, keep + int(local.max()), local)
+            local = _renumber(local, np.unique(local[local > 0]))
+        target = out[sl]
+        target[component] = local[component] + next_label
+        out[sl] = target
+        next_label += int(local.max())
+    return out
 
 
 # --------------------------------------------------------------------------- #
@@ -1019,7 +1164,7 @@ def blob_count_interval(region: Any, rel_lo: float = 0.05, rel_hi: float = 0.15,
 
     lab, n = ndimage.label(m, structure=st)
     lab = np.asarray(lab, np.int32)
-    f = np.asarray(ndimage.distance_transform_edt(m), np.float64)
+    f = _distance_to_background(m)
     c_lab, c_lo, c_hi, c_status, c_area, c_ratio = [], [], [], [], [], []
     p_cols: dict = {k: [] for k in ("component", "row", "col", "height", "prominence",
                                     "rel_prominence", "status")}

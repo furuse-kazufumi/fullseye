@@ -6,22 +6,9 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Seamless compositing that carries the gradient field (Pérez, Gangnet &amp; Blake, SIGGRAPH 2003).</p>
-<p>Inside <code style="color:#22d3bf">mask</code> it keeps <b>the gradient of <code style="color:#22d3bf">src</code></b> and solves for the image that equals <b>the values of <code style="color:#22d3bf">dst</code> on the boundary</b>. Hence the output satisfies the following 2 properties <b>by construction</b>, and that serves as a cross-check of correctness:</p>
-<p style="margin:2px 0 2px 12px">• the Laplacian inside matches the Laplacian of <code style="color:#22d3bf">src</code> (up to the residual of the solve)</p>
-<p style="margin:2px 0 2px 12px">• outside the mask it <b>matches <code style="color:#22d3bf">dst</code> exactly</b> (not 1 pixel is touched)</p>
-<p><b>The colour of the pasted object changes.</b> That is the purpose of the operation, but if you feed it as-is into a use such as &quot;measure the colour of the pasted object&quot;, <b>what you measure is the colour of the destination</b>. The return value is <code style="color:#22d3bf">(blended, info)</code>, and <code style="color:#22d3bf">info[&quot;changed_pixels&quot;]</code> and <code style="color:#22d3bf">info[&quot;max_shift&quot;]</code> tell how much actually moved.</p>
-<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
-<p>src : array_like</p>
-<p>The picture to paste. <code style="color:#22d3bf">(H, W)</code> or <code style="color:#22d3bf">(H, W, C)</code>.</p>
-<p>dst : array_like</p>
-<p>The destination. At least as large as <code style="color:#22d3bf">src</code>.</p>
-<p>mask : array_like</p>
-<p>Boolean of the same <code style="color:#22d3bf">(H, W)</code> as <code style="color:#22d3bf">src</code>. <b>It must not touch the border</b></p>
-<p>(explicitly rejected, because the boundary condition cannot be taken).</p>
-<p>offset : (int, int)</p>
-<p><code style="color:#22d3bf">(row, col)</code> at which the top-left of <code style="color:#22d3bf">src</code> is placed within <code style="color:#22d3bf">dst</code>.</p>
-<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
-<p>(ndarray, dict)</p>
+<p>Inside <code style="color:#22d3bf">mask</code> the operation preserves the gradient of <code style="color:#22d3bf">src</code> while solving for an image that equals <code style="color:#22d3bf">dst</code> at the boundary. By construction, the interior Laplacian matches that of <code style="color:#22d3bf">src</code> up to solver residual, and every pixel outside the mask matches <code style="color:#22d3bf">dst</code> exactly.</p>
+<p>The pasted object&#x27;s colour changes; measuring it afterwards measures the destination-influenced colour. The return value is <code style="color:#22d3bf">(blended, info)</code>; <code style="color:#22d3bf">changed_pixels</code> and <code style="color:#22d3bf">max_shift</code> quantify the change.</p>
+<p>Channel contract: RGB <code style="color:#22d3bf">src</code> may target RGBA <code style="color:#22d3bf">dst</code>; the three colour planes are solved and destination alpha is copied bit-for-bit. RGBA source cannot target RGB, and other channel-count mismatches are rejected. With RGBA on both sides, alpha is solved as an independent gradient plane rather than source-over composited. <code style="color:#22d3bf">src</code> is <code style="color:#22d3bf">(H,W)</code> or <code style="color:#22d3bf">(H,W,C)</code>; <code style="color:#22d3bf">dst</code> is at least as large. Boolean <code style="color:#22d3bf">mask</code> has the source&#x27;s <code style="color:#22d3bf">(H,W)</code> and must not touch its border. <code style="color:#22d3bf">offset</code> is the destination <code style="color:#22d3bf">(row,col)</code> of the source&#x27;s top-left. Returns <code style="color:#22d3bf">(ndarray, dict)</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecolortransport:colorimetry">colorimetry</a> — Colorimetry and spectra — colour is fixed only by spectrum × illuminant × observer</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

@@ -1,7 +1,7 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">sinogram_center_of_rotation — TOMOGRAPHY <code style="color:#22d3bf">geometry</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">sinogram</code> → <code style="color:#22d3bf">measurement</code></p>
-<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02)</code>(要直接调用实现,<code style="color:#22d3bf">import tomography; tomography.sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02)</code>;从台账取用则 <code style="color:#22d3bf">opstomography.get(&quot;sinogram_center_of_rotation&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02, *, allow_narrow_wedge=False)</code>(要直接调用实现,<code style="color:#22d3bf">import tomography; tomography.sinogram_center_of_rotation(sinogram, angles_deg=None, min_condition=0.02, *, allow_narrow_wedge=False)</code>;从台账取用则 <code style="color:#22d3bf">opstomography.get(&quot;sinogram_center_of_rotation&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>旋转轴实际在哪里(距中心多少个探测器 bin)。</p>
@@ -28,6 +28,8 @@
 <p>45 deg   1.17e-02   +0.7041     0.2959 px   &lt;- and refuses this</p>
 <p>20 deg   2.26e-03   +1.7113     0.7113 px</p>
 <p>10 deg   5.54e-04   -6.9765     7.9765 px</p>
+<p>:param allow_narrow_wedge: explicitly accept a deliberately narrow degree</p>
+<p>wedge; the default rejects it because it may be a radian/degree mistake.</p>
 <p>The 10-degree row is why the check exists at all: the answer is finite,</p>
 <p>the sign is wrong, and the magnitude is eight pixels on a one-pixel</p>
 <p>error. Nothing about it looks like a failure.</p>

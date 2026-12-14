@@ -6,6 +6,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>지형에서 이산적인 안전한 발 디딤 목표를 고른다.</p>
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>window must be an integer at least 1; zero has no terrain-filter meaning.</p>
+<p>window must be an integer at least 1; zero has no terrain-filter meaning.</p>
 <p>Scores every cell with <code style="color:#22d3bf">foothold_score</code>, keeps local maxima above *min_score*, and greedily suppresses candidates within *min_dist* (world units) of a better one — turning the continuous flatness field into a short list of &quot;here are places you may put a foot&quot;. Returns a list of dicts sorted best-first, each with <code style="color:#22d3bf">cell</code> (row, col), <code style="color:#22d3bf">score</code>, and <code style="color:#22d3bf">xy</code> (world) when *extent* is given. The actionable output a foot-placement planner consumes.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>

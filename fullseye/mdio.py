@@ -119,21 +119,40 @@ def _stats_line(a):
         float(finite.min()), float(finite.max()), float(finite.mean()))
 
 
-def _table_to_md(value, float_fmt):
+def _table_to_md(value, max_rows, max_cols, float_fmt):
+    notes = []
     if isinstance(value, dict):
-        rows = [[_cell(k, float_fmt), _cell(v, float_fmt)] for k, v in value.items()]
-        return _gfm_table(["key", "value"], rows)
+        items = list(value.items())
+        rows = [[_cell(k, float_fmt), _cell(v, float_fmt)] for k, v in items[:max_rows]]
+        if len(items) > max_rows:
+            notes.append("... %d more rows" % (len(items) - max_rows))
+        body = _gfm_table(["key", "value"], rows)
+        return body + (("\n\n" + " / ".join(notes)) if notes else "")
     if isinstance(value, (list, tuple)):
         if value and all(isinstance(r, dict) for r in value):
             headers = []
-            for r in value:                                     # union of keys, first-seen order
+            # Collect columns from the complete table, but stop as soon as the
+            # visible cap is full.  Sparse rows can otherwise create a quadratic
+            # 800 x 800 rendering from a roughly 10 kB JSON envelope.
+            all_headers = set()
+            for r in value:
                 for k in r:
-                    if k not in headers:
+                    all_headers.add(k)
+                    if k not in headers and len(headers) < max_cols:
                         headers.append(k)
-            rows = [[_cell(r.get(h, ""), float_fmt) for h in headers] for r in value]
-            return _gfm_table(headers, rows)
-        rows = [[_cell(v, float_fmt)] for v in value]
-        return _gfm_table(["value"], rows)
+            rows = [[_cell(r.get(h, ""), float_fmt) for h in headers]
+                    for r in value[:max_rows]]
+            if len(value) > max_rows:
+                notes.append("... %d more rows" % (len(value) - max_rows))
+            if len(all_headers) > max_cols:
+                notes.append("... %d more columns" % (len(all_headers) - max_cols))
+            body = _gfm_table(headers, rows)
+            return body + (("\n\n" + " / ".join(notes)) if notes else "")
+        rows = [[_cell(v, float_fmt)] for v in value[:max_rows]]
+        if len(value) > max_rows:
+            notes.append("... %d more rows" % (len(value) - max_rows))
+        body = _gfm_table(["value"], rows)
+        return body + (("\n\n" + " / ".join(notes)) if notes else "")
     return "`%s`" % _fmt(value, float_fmt)
 
 
@@ -146,7 +165,7 @@ def to_markdown(value, sort, *, max_rows=20, max_cols=12, float_fmt="%.6g", titl
         raise ValueError("to_markdown: sort %r has no Markdown rendering (have %s)"
                          % (sort, _J.JSON_SORTS))
     if sort == "table":
-        body = _table_to_md(value, float_fmt)
+        body = _table_to_md(value, max_rows, max_cols, float_fmt)
     elif sort in ("feature", "scalar"):
         body = "`%s`" % _fmt(float(value), float_fmt)
     elif sort in ("region", "mask"):

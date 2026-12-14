@@ -374,14 +374,17 @@ def _note(t: dict, history: dict, ch: dict) -> str:
 
 
 def summary_versions(history: dict) -> list:
-    """トップに出す版: 各 x.y.0 と、定義の変わり目の前後(注記が指す版)と、現行の版。"""
+    """トップに出す版: 各 x.y.0、定義の変わり目の前後、直近 2 版。
+
+    Show every x.y.0, both sides of definition changes, and the latest two releases.
+    """
     named = set()
     for ch in history["definition_changes"]:
         named.update((ch["version"], ch["compare_with"]))
     rows = history["rows"]
-    last = rows[-1]["version"] if rows else None     # 現行の版(パッチ版でも必ず出す)
+    recent = {row["version"] for row in rows[-3:]}
     return [r["version"] for r in rows
-            if r["version"].endswith(".0") or r["version"] in named or r["version"] == last]
+            if r["version"].endswith(".0") or r["version"] in named or r["version"] in recent]
 
 
 def build_block(lang: str, data: dict, link_prefix: str = "") -> str:
@@ -527,10 +530,14 @@ def drift_problems(data: dict | None = None, root: str = _ROOT) -> list:
 def stale_problems(data: dict | None = None, release: bool = False) -> list:
     """データが今の版のものでなければ列挙する(= 版を上げたのに測り直していない)。
 
-    * pyproject の版の行が ``op_count_history.json`` に無い
+    * ``release=True`` では、pyproject の版の行が ``op_count_history.json`` に無い
     * ``test_count.json`` / ``gate_inventory.json`` が別の版のもの
     * 現行の行が索引より**多い**(リリースした op が索引から消えた)
     * ``release=True``(リリース直前)なら、現行の行と索引が層ごとに**厳密に一致**すること
+
+    通常の ``--check`` は未リリース版を許す。版ごとの行は公開済みの凍結記録なので、
+    リリース準備の枝では test_count / gate_inventory だけを現行版に揃え、行はタグを
+    切る側が ``--release-check`` と一緒に足す。
     """
     data = data or load_all()
     ver, hist, idx = data["version"], data["history"], data["index"]
@@ -542,8 +549,9 @@ def stale_problems(data: dict | None = None, release: bool = False) -> list:
         row = _row(hist, ver)
     except KeyError:
         row = None
-        probs.append("op_count_history.json に版 %s の行が無い —— リリースしたら 1 行足す"
-                     "(CONTRIBUTING.md「Cutting a release」)" % ver)
+        if release:
+            probs.append("op_count_history.json に版 %s の行が無い —— リリースしたら 1 行足す"
+                         "(CONTRIBUTING.md「Cutting a release」)" % ver)
     if data["tests"]["version"] != ver:
         probs.append("test_count.json は版 %s のもの(pyproject は %s)—— 件数を測り直す"
                      % (data["tests"]["version"], ver))

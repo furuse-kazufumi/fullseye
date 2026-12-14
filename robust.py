@@ -48,6 +48,7 @@ from pathlib import Path
 
 import numpy as np
 
+from fslib import FsValueError, check_count, check_nonnegative_count
 import baseline
 import evolve
 import problems
@@ -84,6 +85,8 @@ def run_seed_isolated(problem, workdir, gens, pop, seed) -> dict:
     ``evolve.run`` resolves its split config (and its seeded random genome) from it
     — without the copy the child would silently evolve on a different extraction.
     """
+    pop = check_count(pop, "pop", "robust.run_seed_isolated")
+    gens = check_nonnegative_count(gens, "gens", "robust.run_seed_isolated")
     wd = Path(workdir)
     seed_dir = wd / f"_seed{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
@@ -143,9 +146,13 @@ def main() -> int:
     a = ap.parse_args()
     if a.seeds < 1:
         ap.error("--seeds must be >= 1 (nothing to select from otherwise)")
+    try:
+        pop = check_count(a.pop, "pop", "robust.main")
+        gens = check_nonnegative_count(a.gens, "gens", "robust.main")
+    except FsValueError as exc:
+        ap.error(str(exc))
 
     wd = Path(a.workdir)
-    wd.mkdir(parents=True, exist_ok=True)
     bpath = wd / f"baseline_{a.problem}.json"
     file_base = json.loads(bpath.read_text(encoding="utf-8")) if bpath.exists() else {}
 
@@ -155,32 +162,61 @@ def main() -> int:
     # also keeps the floors out of reach of the in-process state contamination
     # that --isolate exists to avoid.
     prob = problems.PROBLEMS[a.problem]
-    cfg = baseline.resolve_cfg(a.workdir, a.problem)
+    try:
+        cfg = baseline.resolve_cfg(a.workdir, a.problem)
+    except FsValueError as exc:
+        ap.error(str(exc))
+    wd.mkdir(parents=True, exist_ok=True)
     measured = baseline.measure_baselines(prob, cfg)
     floors, floor_src, mismatch = resolve_floors(measured, file_base)
     hand, trivial = floors["hand"], floors["trivial"]
     hand_lk, trivial_lk = floors["hand_locked"], floors["trivial_locked"]
-    if any(v is None for v in floors.values()):    # fail-closed: never publish a null floor
-        raise SystemExit("[abort] a baseline floor came out null — refusing to write "
-                         "a result that cannot be compared against anything")
+    if any(v is None or not np.isfinite(v) for v in floors.values()):
+        raise SystemExit("[abort] a baseline floor came out null or non-finite — "
+                         "refusing to write a result that cannot be compared against anything")
     unit = prob.unit
     t0 = time.perf_counter()
 
     champs = []
+    paretos = []
     for s in range(a.seeds):
-        c = (run_seed_isolated(a.problem, a.workdir, a.gens, a.pop, s) if a.isolate
-             else evolve.run(a.problem, a.workdir, a.gens, a.pop, s, verbose=False))
+        c = (run_seed_isolated(a.problem, a.workdir, gens, pop, s) if a.isolate
+             else evolve.run(a.problem, a.workdir, gens, pop, s, verbose=False))
+        artifact_dir = wd / f"_seed{s}" if a.isolate else wd
+        pareto_path = artifact_dir / f"pareto_{a.problem}.json"
+        if not pareto_path.exists():
+            raise SystemExit(
+                f"[abort] seed {s} wrote no pareto artifact at {pareto_path}; "
+                "champion and pareto must be selected as a pair"
+            )
+        pareto = json.loads(pareto_path.read_text(encoding="utf-8"))
+        pareto_champion = pareto.get("champion")
+        if (not isinstance(pareto_champion, dict)
+                or pareto_champion.get("seed") != c.get("seed")
+                or pareto_champion.get("genome") != c.get("genome")):
+            raise SystemExit(
+                f"[abort] seed {s} champion and pareto artifacts disagree; "
+                "refusing to combine results from different searches"
+            )
         unit = c["unit"]
         champs.append(c)
+        # 次の seed が共有 workdir を上書きする前に対を保持する。
+        # Keep the pair before the next seed overwrites the shared workdir.
+        paretos.append(pareto)
         print("  seed %d: train %.3f holdout %.3f locked %s" %
               (s, c["train"], c["holdout"],
                "n/a" if c.get("locked_holdout") is None else "%.3f" % c["locked_holdout"]))
 
     # SELECT on TRAIN only (holdout stays pure); report the selected champ's holdout.
-    best = max(champs, key=lambda c: c["train"])
-    # Persist the TRAIN-selected champion: evolve.run overwrote champion_<problem>.json
-    # with EACH seed, so without this the file holds the last seed, not the best-of-N.
-    (wd / f"champion_{a.problem}.json").write_text(json.dumps(best, indent=2), encoding="utf-8")
+    best_index = max(range(len(champs)), key=lambda i: champs[i]["train"])
+    best = champs[best_index]
+    best_pareto = paretos[best_index]
+    # Persist the TRAIN-selected pair: evolve.run overwrote both files for each
+    # seed, so rewriting only the champion would leave a different search history.
+    champion_json = json.dumps(best, indent=2, allow_nan=False)
+    pareto_json = json.dumps(best_pareto, indent=2, allow_nan=False)
+    (wd / f"champion_{a.problem}.json").write_text(champion_json, encoding="utf-8")
+    (wd / f"pareto_{a.problem}.json").write_text(pareto_json, encoding="utf-8")
     hold = np.array([c["holdout"] for c in champs], float)
     n_beat = int(np.sum(hold > hand))
     n_collapse = int(np.sum(hold < trivial))
@@ -259,7 +295,8 @@ def main() -> int:
             "vs_hand_locked_abs": None if best_lk is None else round(best_lk - hand_lk, 4),
         },
     }
-    (wd / f"robust_{a.problem}.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    robust_json = json.dumps(out, indent=2, allow_nan=False)
+    (wd / f"robust_{a.problem}.json").write_text(robust_json, encoding="utf-8")
 
     print("\n[robust:%s] %d seeds%s, floors measured on %s" %
           (a.problem, a.seeds, " (isolated)" if a.isolate else "", json.dumps(cfg)))

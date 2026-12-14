@@ -179,15 +179,31 @@ def _explicit_orbit(angles_deg, op, max_arc_deg=None):
     ang = np.deg2rad(np.asarray(angles_deg, dtype=np.float64).ravel())
     if ang.size < 1 or not np.all(np.isfinite(ang)):
         raise ValueError("%s: angles_deg must be finite and non-empty" % (op,))
+    if ang.size > MAX_VIEWS:
+        raise ValueError("%s: angles_deg has %d views, over the %d cap"
+                         % (op, ang.size, MAX_VIEWS))
     if ang.size > 1 and not np.all(np.diff(ang) > 0.0):
         raise ValueError("%s: angles_deg must be strictly increasing" % (op,))
     if ang.size == 1:
         return ang, np.array([2.0 * np.pi]), 360.0
-    steps = np.gradient(ang)
-    arc = float(np.rad2deg(ang[-1] - ang[0] + np.median(np.diff(ang))))
+    gaps = np.diff(ang)
+    terminal_step = float(np.median(gaps))
+    # Interior cells use the trapezoid half-widths.  Keep the established
+    # one-sided first cell and close the declared domain with the final cell;
+    # this preserves existing explicit-angle weights while preventing an
+    # irregular terminal gap from being counted twice.
+    steps = np.empty_like(ang)
+    steps[0] = gaps[0]
+    if steps.size > 2:
+        steps[1:-1] = 0.5 * (gaps[:-1] + gaps[1:])
+    arc = float(np.rad2deg(ang[-1] - ang[0] + terminal_step))
+    steps[-1] = np.deg2rad(arc) - steps[:-1].sum()
     if max_arc_deg is not None and arc > max_arc_deg + 1e-9:
         raise ValueError("%s: explicit angles_deg must cover at most 360 degrees; "
                          "an endpoint overlapping the first view is invalid" % op)
+    if not np.all(steps > 0.0) or not np.isclose(
+            steps.sum(), np.deg2rad(arc), rtol=1e-12, atol=1e-12):
+        raise ValueError("%s: explicit angles_deg produced invalid view weights" % op)
     return ang, steps, arc
 
 
@@ -638,7 +654,12 @@ def _redundancy(geom, allow_incomplete, op):
             raise ValueError("%s: a parallel scan needs 180 degrees, got %g; use "
                              "sirt_reconstruct or tv_reconstruct, or pass "
                              "allow_incomplete=True" % (op, geom["arc_deg"]))
-        return np.ones((n, nu)), "half-turn"
+        if geom["arc_deg"] <= 180.0 + 1e-6:
+            return np.ones((n, nu)), "half-turn"
+        beta = (geom["angles_rad"] - geom["angles_rad"][0]) % (2.0 * np.pi)
+        overlap = (beta < arc - np.pi) | (beta >= np.pi)
+        weights = np.where(overlap, 0.5, 1.0)
+        return np.broadcast_to(weights[:, None], (n, nu)).copy(), "parallel-overlap"
     gamma = _fan_angles(geom)
     half_fan = float(np.max(np.abs(gamma)))
     offset = geom.get("offset_u", 0.0)
@@ -945,9 +966,15 @@ def _operator_norm(b, geom, n=8):
     x = b.asarray(rng.standard_normal(tuple(geom["vol_shape"])))
     value = 1.0
     for _ in range(n):
-        x = x / float((x * x).sum()) ** 0.5
+        norm_x = float((x * x).sum()) ** 0.5
+        if not np.isfinite(norm_x) or norm_x == 0.0:
+            return 0.0
+        x = x / norm_x
         y = _gpu._adjoint(b, _gpu._forward(b, x, geom), geom)
-        value = float((x * y).sum()) ** 0.5
+        value_squared = float((x * y).sum())
+        if not np.isfinite(value_squared) or value_squared <= 0.0:
+            return 0.0
+        value = value_squared ** 0.5
         x = y
     return value
 
@@ -976,8 +1003,9 @@ def tv_reconstruct(projections, geometry, tv_weight=3e-4, n_iter=200, initial=No
         ``True`` (``bool`` or ``numpy.bool_``) stops after that iteration, any other
         return value is ignored (same rule as :func:`sirt_reconstruct`).
     :returns: ``(Z, Y, X)`` float volume.
-    :raises ValueError: on a shape that disagrees with the geometry or a negative
-        weight. Empty input (``projections`` with 0 elements) raises ``ValueError``.
+    :raises ValueError: on a shape that disagrees with the geometry, a negative
+        weight, or a geometry whose rays never intersect the reconstruction volume.
+        Empty input (``projections`` with 0 elements) raises ``ValueError``.
     """
     op = "tv_reconstruct"
     geom, b, p, n_it, _lam, x = _iter_args(projections, geometry, device, n_iter, 1.0,
@@ -987,6 +1015,8 @@ def tv_reconstruct(projections, geometry, tv_weight=3e-4, n_iter=200, initial=No
         raise ValueError("%s: tv_weight must be >= 0, got %g" % (op, weight))
     shape = tuple(geom["vol_shape"])
     norm_a = _operator_norm(b, geom)
+    if not np.isfinite(norm_a) or norm_a <= 0.0:
+        raise ValueError(f"{op}: geometry has no rays intersecting the reconstruction volume")
     n_axes = sum(1 for n in shape if n >= 2)
     norm_g = (4.0 * n_axes) ** 0.5
     nu = norm_a / norm_g

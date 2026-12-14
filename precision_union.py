@@ -47,6 +47,7 @@ reported by :meth:`max_abs_error`.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -291,7 +292,7 @@ class PrecisionUnion:
 
     @property
     def dense_nbytes(self) -> int:
-        return int(np.prod(self.shape)) * self.dtype.itemsize
+        return math.prod(self.shape) * self.dtype.itemsize
 
     @property
     def ratio(self) -> float:

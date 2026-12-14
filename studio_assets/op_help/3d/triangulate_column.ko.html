@@ -12,12 +12,15 @@
 <p>(<code style="color:#22d3bf">render3d.render_mesh</code> / <code style="color:#22d3bf">camera.depth_to_points</code>와 같은 약속).</p>
 <p>k_proj: 프로젝터 내부 행렬 3x3. 쓰는 것은 제0 행(컬럼 방향)과 제2 행뿐.</p>
 <p>rot:    3x3 회전. 카메라계 → 프로젝터계(X_proj = rot·X_cam + trans).</p>
+<p>유한한 정회전만 허용한다: max(abs(rot.T @ rot - I))와 abs(det(rot) - 1)이 각각 &lt;= 1e-5여야 한다.</p>
+<p>소수점 6자리로 저장한 보정값은 허용하지만 5자리 이하로 반올림한 값은 거부될 수 있다. 입력을 가까운 회전으로 투영하지 않는다.</p>
 <p>trans:  길이 3의 병진(위와 같음, 단위는 장면과 같음). <b>영벡터는 금지</b></p>
 <p>(기선 0 = 카메라와 프로젝터가 같은 점. 평면과 시선이 교차하지 않아 깊이를 정의할 수 없다).</p>
 <p>반환값: (H, W) float64의 깊이 맵(카메라 전방의 Z, <code style="color:#22d3bf">render_mesh</code>의 depth와 같은 양).</p>
 <p>교점이 후방(Z&lt;=0)이거나 시선이 평면과 평행한 화소는 NaN.</p>
 <p>유도: X_cam = Z·d(d = K_cam⁻¹[u,v,1]). 프로젝터 측의 컬럼 조건은(K_proj[0] − u_p·K_proj[2])·X_proj = 0. X_proj = rot·X_cam + trans를 대입하여 Z에 대해 풀면 Z = −(a·trans) / (a·(rot·d)), a = K_proj[0] − u_p·K_proj[2].</p>
-<p>Raises: 형상·행렬 불량, 기선 0, 특이한 카메라 행렬에서 ValueError.</p>
+<p>Raises: 형상·행렬 불량, 1e-5 허용차를 벗어난 rot, 기선 0, 특이한 카메라 행렬에서 ValueError.</p>
+<p>rot를 다시 저장할 때는 소수점 6자리 이상을 사용하거나, 전달 전에 SVD (U @ Vt)로 가장 가까운 회전에 투영한다.</p>
 <p>출처(공개 문헌): 광선과 평면의 교점에 의한 구조광 삼각측량 — Hartley &amp; Zisserman, *Multiple View Geometry* 2nd ed. §12(사영 기하의 교차)/ Salvi et al., *Pattern Recognition* 43 2010(구조광 패턴의 분류와 복호).</p>
 <p>빈 입력(<code style="color:#22d3bf">column</code> 이(가) 0 개 요소)은 <code style="color:#22d3bf">ValueError</code> 를 발생시킨다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>

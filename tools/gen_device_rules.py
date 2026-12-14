@@ -21,10 +21,22 @@ ROOT = Path(__file__).resolve().parents[1]
 LOGS = ROOT / "docs" / "perf" / "logs" / "crossover"
 OUT = ROOT / "fullseye" / "data" / "DEVICE_RULES.json"
 
+# The generator is also run directly by ``regen_all.py``.  Resolve the route
+# contract from this checkout before importing it, even when another
+# fullseye installation is present on the interpreter's search path.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 # 測定の揺れ(同じ点を測り直した差)より小さい負けは負けと数えない。CPU が GPU の 1+TOLERANCE 倍以内なら CPU 可。
 TOLERANCE = 0.10
 # これ未満の差は判断に使わない(タイマーと OS の揺れの大きさ)。
 FLOOR_S = 50e-6
+
+# Keep the generated auto table in lockstep with the central route contract.
+# (自動経路の台帳は中央の GPU 経路契約と同じ CPU-only 集合から作る。)
+from gpu_route import _PARITY_CPU_ONLY
+
+CPU_ONLY_AUTO_OPS = frozenset(_PARITY_CPU_ONLY)
 
 # accel の kernel 関数 -> 族。単 op の閾値には使わず(op ごとに測ってある)、枚数方向の閾値の束ね方にだけ使う。
 FAMILY_OF_KERNEL = {
@@ -286,7 +298,8 @@ def build(logs: Path = LOGS, accel_kernels: dict | None = None, accelerated=None
         "basis": "docs/perf/gpu_crossover_2026-11-02.md",
         "tolerance": TOLERANCE,
         "floor_s": FLOOR_S,
-        "ops": {op: {"family": family_of.get(op, "other"), "min_pixels": thresholds[op]} for op in sorted(thresholds)},
+        "ops": {op: {"family": family_of.get(op, "other"), "min_pixels": thresholds[op]}
+                for op in sorted(thresholds) if op not in CPU_ONLY_AUTO_OPS},
         "batch": batch_thresholds(read_logs("cpu_*.jsonl", logs), read_logs("gpu.jsonl", logs), grid_family),
     }
     table["pipeline"] = pipeline_rule(table, pipeline_points(logs), _chains(), accelerated)

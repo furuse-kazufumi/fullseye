@@ -3,7 +3,7 @@
 HALCON 26.05 で「Supports OpenCL compute devices」が付く古典演算子 84 件(正本 `docs/perf/halcon_2605_opencl_ops.json`)を、Fullseye の機械可読索引(`docs/OP_INDEX.json` の `halcon` 欄)と実装台帳(`accel.ACCEL` ほか)に対応づけた。
 
 - **Fullseye 対応あり N1 = 84**
-- **そのうち GPU 経路あり N2 = 36**
+- **そのうち GPU 経路あり N2 = 32**
 - **未対応 N3 = 0**
 
 門: N1 + N3 = 84 + 0 = **84**。
@@ -57,9 +57,9 @@ HALCON 26.05 で「Supports OpenCL compute devices」が付く古典演算子 84
 | `polar_trans_image_ext` | FILTERS | `polar_trans_image_ext` | なし | Fullseye 対応あり(CPU のみ) |
 | `polar_trans_image_inv` | FILTERS | `polar_trans_image_inv` | なし | Fullseye 対応あり(CPU のみ) |
 | `pow_image` | FILTERS | `gamma`, `pow_image` | あり | Fullseye 対応あり(GPU 経路あり) |
-| `principal_comp` | FILTERS | `principal_comp` | あり | Fullseye 対応あり(GPU 経路あり) |
-| `projective_trans_image` | FILTERS | `projective_trans_image` | あり | Fullseye 対応あり(GPU 経路あり) |
-| `projective_trans_image_size` | FILTERS | `projective_trans_image_size` | あり | Fullseye 対応あり(GPU 経路あり) |
+| `principal_comp` | FILTERS | `principal_comp` | なし | Fullseye 対応あり(CPU のみ) |
+| `projective_trans_image` | FILTERS | `projective_trans_image` | なし | Fullseye 対応あり(CPU のみ) |
+| `projective_trans_image_size` | FILTERS | `projective_trans_image_size` | なし | Fullseye 対応あり(CPU のみ) |
 | `rgb1_to_gray` | FILTERS | `rgb1_to_gray` | なし | Fullseye 対応あり(CPU のみ) |
 | `rgb3_to_gray` | FILTERS | `rgb3_to_gray` | なし | Fullseye 対応あり(CPU のみ) |
 | `rotate_image` | FILTERS | `rotate_image`, `rotate_img` | あり | Fullseye 対応あり(GPU 経路あり) |
@@ -78,7 +78,7 @@ HALCON 26.05 で「Supports OpenCL compute devices」が付く古典演算子 84
 | `area_center_gray` | IMAGE | `area_center_gray` | なし | Fullseye 対応あり(CPU のみ) |
 | `convert_image_type` | IMAGE | `it_convert_image_type` | なし | Fullseye 対応あり(CPU のみ) |
 | `crop_domain` | IMAGE | `it_crop_domain` | なし | Fullseye 対応あり(CPU のみ) |
-| `crop_part` | IMAGE | `it_crop_part` | あり | Fullseye 対応あり(GPU 経路あり) |
+| `crop_part` | IMAGE | `it_crop_part` | なし | Fullseye 対応あり(CPU のみ) |
 | `crop_rectangle1` | IMAGE | `it_crop_rectangle1` | あり | Fullseye 対応あり(GPU 経路あり) |
 | `crop_rectangle2` | IMAGE | `crop_rectangle2` | なし | Fullseye 対応あり(CPU のみ) |
 | `gray_histo` | IMAGE | `gray_histo` | なし | Fullseye 対応あり(CPU のみ) |

@@ -9,7 +9,7 @@
 <p>परिभाषा: <code style="color:#22d3bf">w</code> को 1 के योग तक सामान्यीकृत करें, केन्द्रक <code style="color:#22d3bf">c = Σ w p</code>, स्कैटर मैट्रिक्स <code style="color:#22d3bf">C = Σ w (p−c)(p−c)ᵀ</code> (सहप्रसरण। जड़त्व टेंसर <code style="color:#22d3bf">tr(C)I − C</code> और eigenvectors सामान्य हैं, लेकिन eigenvalues ​​का क्रम उलटा है) <code style="color:#22d3bf">eigh</code> द्वारा। जुदा करना. <code style="color:#22d3bf">अक्ष[:, i]</code> i-वें सबसे बड़े eigenvalue (घटते क्रम में) का प्रमुख अक्ष है। आइगेनवैल्यू विचरण (लंबाई²) है।</p>
 <p style="margin:2px 0 2px 12px">• eigenvectors के संकेत मनमाने हैं, और <code style="color:#22d3bf">अक्ष</code> बाएं हाथ के हो सकते हैं (det=−1) (<code style="color:#22d3bf">match_pca</code> तीसरी धुरी सेट करता है</p>
 <p>(इसे दाएं हाथ से बनाने के लिए उलटा करें)।</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">वजन</code> लंबाई N है। 0 से विभाजित करने पर 0 का योग NaN होता है (कोई अपवाद नहीं होता है)। 0 का स्कोर स्पष्ट रूप से एक वैल्यूएरर है।</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">weights</code> लंबाई N का finite, non-negative array है। 0 weight की अनुमति है। मौजूदा अनुबंध बना रहता है: weights का योग 0 हो तो 0 से भाग होकर NaN मिलता है (कोई exception नहीं)। points की संख्या 0 हो तो स्पष्ट रूप से ValueError।</p>
 <p style="margin:2px 0 2px 12px">• यदि मुख्य अक्ष विकृत है (जैसे कोई गोला), तो अक्ष की दिशा अनिश्चित है।</p>
 <p>बाद में: <code style="color:#22d3bf">match_pca</code>, <code style="color:#22d3bf">obb</code> (निर्देशित बॉक्स), विहित दृष्टिकोण के लिए रोटेशन।</p>
 <p>खाली इनपुट (0 तत्वों के <code style="color:#22d3bf">अंक</code>) के परिणामस्वरूप वैल्यूएरर होता है।</p>

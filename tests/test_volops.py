@@ -218,6 +218,35 @@ def test_region_props_faces_surface_is_deterministic_cube():
     assert p["surface_area"] == pytest.approx(6 * 9)  # 6 faces x 9 unit voxel-faces
 
 
+def test_region_props_validates_surface_for_empty_and_nonempty_labels():
+    for labels in (np.zeros((2, 2, 2)), np.pad(np.ones((1, 1, 1)), 1)):
+        with pytest.raises(ValueError, match="surface must be"):
+            volops.vol_region_props(labels, surface="bogus")
+
+
+def test_region_props_compacts_sparse_labels_before_find_objects(monkeypatch):
+    labels = np.zeros((1, 1, 1), dtype=np.int64)
+    labels[0, 0, 0] = 10_000_000
+    original = volops.ndimage.find_objects
+    seen = {}
+
+    def capture(array):
+        result = original(array)
+        seen["slots"] = len(result)
+        return result
+
+    monkeypatch.setattr(volops.ndimage, "find_objects", capture)
+    props = volops.vol_region_props(labels, surface="faces")
+    assert seen["slots"] == 10_000_000
+    assert props[0]["label"] == 10_000_000
+    assert props[0]["voxel_count"] == 1
+
+
+def test_region_props_has_no_1_2_8_sparse_label_caps():
+    labels = np.array([[[1]]], dtype=np.int64)
+    assert volops.vol_region_props(labels)[0]["label"] == 1
+
+
 # --------------------------------------------------------------------------- #
 # vol_gradient_magnitude — response localises at a step edge                  #
 # --------------------------------------------------------------------------- #
@@ -666,6 +695,64 @@ def test_vol_euler_number_splits_tunnels_from_cavities():
         volops.vol_euler_number(solid, connectivity=7)
 
 
+def test_vol_euler_number_supports_18_18_prime_connectivity():
+    solid = np.zeros((24, 24, 24), dtype=bool)
+    solid[5:19, 5:19, 5:19] = True
+    shell = solid.copy()
+    shell[9:15, 9:15, 9:15] = False
+    zz, yy, xx = np.mgrid[0:32, 0:32, 0:32]
+    q = np.sqrt((yy - 16.0) ** 2 + (xx - 16.0) ** 2) - 9.0
+    torus = (q ** 2 + (zz - 16.0) ** 2) <= 16.0
+
+    assert volops.vol_euler_number(solid, connectivity=18)["euler"] == 1
+    assert volops.vol_euler_number(shell, connectivity=18)["euler"] == 2
+    assert volops.vol_euler_number(torus, connectivity=18)["euler"] == 0
+
+    corner = np.zeros((3, 3, 3), dtype=bool)
+    corner[0, 0, 0] = corner[1, 1, 1] = True
+    edge = np.zeros((3, 3, 3), dtype=bool)
+    edge[0, 0, 0] = edge[1, 1, 0] = True
+    assert volops.vol_euler_number(corner, connectivity=18)["objects"] == 2
+    assert volops.vol_euler_number(edge, connectivity=18)["objects"] == 1
+
+
+def test_vol_euler_number_18_uses_the_published_18_18_prime_pair():
+    """Six face neighbours enclose one 18-prime (six-connected) background voxel."""
+    cage = np.zeros((3, 3, 3), dtype=bool)
+    cage[0, 1, 1] = cage[2, 1, 1] = True
+    cage[1, 0, 1] = cage[1, 2, 1] = True
+    cage[1, 1, 0] = cage[1, 1, 2] = True
+
+    result = volops.vol_euler_number(cage, connectivity=18)
+    assert result == {
+        "euler": 2,
+        "objects": 1,
+        "tunnels": 0,
+        "cavities": 1,
+        "connectivity": 18,
+    }
+
+
+def test_vol_euler_number_18_all_local_patterns_have_valid_betti_numbers():
+    """Exhaust the 256 local 2x2x2 patterns used by the published lookup."""
+    positions = tuple(np.ndindex((2, 2, 2)))
+    for code in range(256):
+        pattern = np.zeros((2, 2, 2), dtype=bool)
+        for bit, index in enumerate(positions):
+            pattern[index] = bool((code >> bit) & 1)
+        result = volops.vol_euler_number(pattern, connectivity=18)
+        b0, b1, b2 = result["objects"], result["tunnels"], result["cavities"]
+        assert min(b0, b1, b2) >= 0, (code, result)
+        assert result["euler"] == b0 - b1 + b2, (code, result)
+
+
+def test_vol_euler_number_refuses_an_inconsistent_internal_euler(monkeypatch):
+    """A corrupt lookup must fail closed instead of returning a negative tunnel count."""
+    monkeypatch.setattr(volops, "_euler_number_18", lambda _mask: 2)
+    with pytest.raises(RuntimeError, match="inconsistent Betti numbers"):
+        volops.vol_euler_number(np.ones((1, 1, 1)), connectivity=18)
+
+
 def test_vol_granulometry_recovers_the_sizes_and_their_volume_fractions():
     """既知の 3 つの球径と、その体積分率をそのまま返すこと。
 
@@ -693,6 +780,34 @@ def test_vol_granulometry_recovers_the_sizes_and_their_volume_fractions():
         assert abs(peaks[s] - want[s]) < 1e-9, f"直径 {s} の体積分率が合わない"
 
 
+@pytest.mark.parametrize("radii", ([3, 2, 1], [2, 1, 3], [1, 1, 2]))
+def test_vol_granulometry_accepts_legacy_non_increasing_explicit_radii(radii):
+    """Legacy callers may provide repeated or non-increasing radius bins."""
+    volume = np.zeros((9, 9, 9), dtype=np.float64)
+    volume[2:7, 2:7, 2:7] = 1.0
+
+    result = volops.vol_granulometry(volume, radii=radii)
+    assert result["sizes"] == [2.0 * radius for radius in radii]
+
+
+@pytest.mark.parametrize("radii", ([0, 1, 2], [2], []))
+def test_vol_granulometry_accepts_valid_boundary_radii(radii):
+    """Empty, singleton, and zero-starting radius sequences remain valid."""
+    volume = np.zeros((9, 9, 9), dtype=np.float64)
+    volume[2:7, 2:7, 2:7] = 1.0
+
+    result = volops.vol_granulometry(volume, radii=radii)
+    assert result["sizes"] == [2.0 * radius for radius in radii]
+
+
+def test_vol_granulometry_rejects_nonfinite_explicit_radii():
+    """Non-finite explicit radii remain fail-closed."""
+    volume = np.ones((3, 3, 3), dtype=np.float64)
+
+    with pytest.raises(ValueError, match="finite"):
+        volops.vol_granulometry(volume, radii=[np.nan, 1.0])
+
+
 def test_vol_orientation_coherence_separates_one_direction_from_none():
     """一方向の構造は 1 に近く、等方雑音は低く、一様ブロックはちょうど 0。
 
@@ -718,3 +833,18 @@ def test_the_stereology_ops_are_fail_closed_on_a_non_volume():
         volops.vol_local_std(flat)
     with pytest.raises(ValueError, match="D, H, W"):
         volops.vol_orientation_coherence(flat)
+
+
+@pytest.mark.parametrize("shape", [(1, 3, 3), (2, 3, 3), (3, 2, 3), (3, 3, 1)])
+def test_vol_orientation_coherence_handles_short_axes(shape):
+    out = volops.vol_orientation_coherence(np.ones(shape, dtype=np.float64))
+    assert out.shape == shape
+    assert np.isfinite(out).all()
+    assert np.all(out == 0.0)
+
+
+@pytest.mark.parametrize("shape", [(0, 3, 3), (3, 0, 3), (3, 3, 0)])
+def test_vol_orientation_coherence_rejects_empty_volume(shape):
+    # 2026-12-08: 空の体積は黙って空を返さず断る(長さ 1 の軸は上の試験どおり受け付ける)。
+    with pytest.raises(ValueError, match="empty volume"):
+        volops.vol_orientation_coherence(np.ones(shape, dtype=np.float64))

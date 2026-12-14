@@ -156,6 +156,7 @@ def test_compare_reentry_is_busy_and_automatic_strip_is_silent(tmp_path, monkeyp
         win._strip["toggle"].setChecked(True)
         ctl.sync_evaluation = True
         before_status = win.statusBar().currentMessage()
+        win._strip_timer.stop()                                       # Avoid a queued/manual race / 手動 emit と競合させない
         win._strip_timer.timeout.emit()
         assert ctl.generation == before
         assert win.statusBar().currentMessage() == before_status

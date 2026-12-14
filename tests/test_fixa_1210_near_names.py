@@ -2,15 +2,52 @@
 """FIXAb near-name corpus and shared-entry-point gates."""
 
 import argparse
+import json
+from pathlib import Path
 
 import api
 import fullseye
 import imgevolve
 import opassist
+import ops
 import studio
 import studio_search
+from conftest import _have_backend
 from fullseye.mcp.catalog import Catalog
 from fullseye.mcp.server import ArgError, _resolve_op
+
+
+# Measured from c5a0cd96f5 with its own opassist.py; all 947 exact names were first.
+_OP_FIND_129_TOP3 = json.loads(
+    (Path(__file__).parent / "data" / "op_find_129_top3.json").read_text(encoding="utf-8")
+)
+
+# Missing optional families may be filtered only when their backend is unavailable.
+# optional 族を表から外してよいのは、その backend が本当に無い時だけ。
+_OPTIONAL_FAMILY_REQUIREMENTS = {
+    "dl_": ("torch",),
+    "xkor_": ("torch", "kornia"),
+    "xmh_": ("mahotas",),
+    "xwt_": ("pywt",),
+    "xsitk_": ("SimpleITK",),
+    "xcv3_": ("cv2.xfeatures2d",),
+}
+
+
+def _assert_missing_ops_need_an_unavailable_backend(names):
+    unexplained = {}
+    for name in sorted(names):
+        requirements = next(
+            (deps for prefix, deps in _OPTIONAL_FAMILY_REQUIREMENTS.items()
+             if name.startswith(prefix)),
+            (),
+        )
+        unavailable = [dep for dep in requirements if not _have_backend(dep)]
+        if not unavailable:
+            unexplained[name] = requirements
+    assert not unexplained, (
+        "pinned operators disappeared without an unavailable backend: %r" % unexplained
+    )
 
 
 def _mutation_table(op):
@@ -123,6 +160,46 @@ def test_all_name_entry_points_use_the_shared_candidate_gate(capsys):
     rc = imgevolve.cmd_has(argparse.Namespace(op=typo))
     output = capsys.readouterr().out
     assert rc == 1 and "did you mean: gaussian" in output
+
+
+def test_established_prefix_forms_use_the_shared_candidate_gate():
+    """Token prefixes stay discoverable / 既存のトークン接頭辞形を共通判定で拾う。"""
+    catalog = Catalog.load()
+    assert "tb_project" in catalog.nearest("project")
+    assert "project" in catalog.nearest("tb_project")
+    assert "canny_edge" in studio._did_you_mean("canny", ["canny_edge"])
+
+
+def test_every_registered_exact_name_keeps_129_top_three_order():
+    """Exact-name top three stay at 1.2.9 order / 完全一致の上位 3 件を 1.2.9 順に保つ。"""
+    registered = {op.name for op in ops.REGISTRY}
+    pinned = set(_OP_FIND_129_TOP3)
+    assert not registered - pinned, (
+        "registered operators are absent from the 1.2.9 ranking table: %r"
+        % sorted(registered - pinned)
+    )
+    missing = pinned - registered
+    _assert_missing_ops_need_an_unavailable_backend(missing)
+    failures = []
+    for op in ops.REGISTRY:
+        hits = fullseye.op_find(op.name, limit=3)
+        # The 1.2.9 secondary order was measured on the full candidate corpus.
+        # 完全な候補集合では従来の上位 3 を固定し、縮んだ環境でも完全一致の契約は全件見る。
+        ranking_moved = not missing and [row["op"] for row in hits] != _OP_FIND_129_TOP3[op.name]
+        if (ranking_moved or
+                not hits or hits[0]["op"] != op.name or hits[0]["match"] != "exact" or
+                hits[0]["score"] != 100 or any(row.get("near") for row in hits) or
+                any(row["match"] == "exact" and row["op"] != op.name for row in hits)):
+            failures.append((op.name, _OP_FIND_129_TOP3[op.name],
+                             [(row["op"], row["match"], row["score"])
+                              for row in hits]))
+    assert failures == []
+
+
+def test_typo_candidate_stays_first_but_is_not_marked_exact():
+    """Typo ranking stays stable / 綴り違いの順位を保ち、完全一致とは表示しない。"""
+    hit = fullseye.op_find("gausian", limit=1)[0]
+    assert (hit["op"], hit["match"]) == ("gaussian", "name")
 
 
 def test_unknown_names_only_get_the_search_guidance():

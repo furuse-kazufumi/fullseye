@@ -389,9 +389,12 @@ def spc_hotelling_t2(data, alpha=0.0027, mean=None, cov=None):
     boolean ``in_control``. The mean row (``x == mu``) has ``T^2 == 0`` (pinned in
     the tests).
 
-    **Raises** ``ValueError``: a non-2-D / empty *data*, fewer than ``p+2``
+    **Raises** ``ValueError``: a non-2-D / empty *data*, zero features, fewer than ``p+2``
     observations in phase I, only one of ``mean`` / ``cov``, ``alpha`` outside
-    ``(0, 1)``, a singular covariance, or non-finite / mislabelled input.
+    ``(0, 1)``, a non-symmetric or non-positive-definite covariance, or
+    non-finite / mislabelled input. Covariance validation uses a relative
+    eigenvalue floor; degenerate matrices are rejected rather than pseudo-inverted,
+    so a negative ``T^2`` can never be returned.
     """
     op = "spc_hotelling_t2"
     arr = _as_float_array(data, "data", op)
@@ -399,6 +402,10 @@ def spc_hotelling_t2(data, alpha=0.0027, mean=None, cov=None):
         raise ValueError("%s: data must be 2-D (m observations x p features), got a "
                          "%d-D array of shape %r" % (op, arr.ndim, arr.shape))
     m, p = arr.shape
+    if p < 1:
+        raise ValueError("%s: need at least 1 feature, got p=%d" % (op, p))
+    if m < 1:
+        raise ValueError("%s: need at least 1 observation, got m=%d" % (op, m))
     if not (0.0 < alpha < 1.0):
         raise ValueError("%s: alpha must be in (0, 1), got %r" % (op, alpha))
     if (mean is None) != (cov is None):
@@ -424,13 +431,34 @@ def spc_hotelling_t2(data, alpha=0.0027, mean=None, cov=None):
         if s.shape != (p, p):
             raise ValueError("%s: cov must be (p, p)=(%d, %d), got %r"
                              % (op, p, p, s.shape))
+    # Validate positive-definiteness in standardized coordinates.  A floor on
+    # raw covariance eigenvalues rejects the same data when features use Pa, m,
+    # and degC instead of kPa, um, and degC.
+    # 標準化座標で正定値性を検査し、生の共分散固有値床による単位依存を避ける。
+    diag = np.diag(s)
+    if np.any(diag <= 0.0):
+        raise ValueError("%s: covariance must have positive diagonal" % op)
+    std = np.sqrt(diag)
+    corr = s / (std[:, None] * std[None, :])
+    eig = _validate_symmetric_eigenvalues(corr, op, "standardized covariance")
+    scale = max(float(np.max(np.abs(eig))), np.finfo(np.float64).tiny)
+    eig_floor = 1e-12 * scale
+    if float(eig.min()) <= eig_floor:
+        raise ValueError("%s: covariance is singular or not positive definite "
+                         "(smallest eigenvalue %.3e; relative floor %.3e) — "
+                         "features are collinear or the covariance is invalid"
+                         % (op, float(eig.min()), eig_floor))
+    s = 0.5 * (s + s.T)
     try:
-        s_inv = np.linalg.inv(s)
-    except np.linalg.LinAlgError as exc:
-        raise ValueError("%s: covariance is singular (%s) — features are collinear, "
-                         "so T² is undefined; drop a redundant feature" % (op, exc))
+        chol = np.linalg.cholesky(s)
+    except np.linalg.LinAlgError:
+        raise ValueError("%s: covariance is not positive definite — T² is undefined"
+                         % op) from None
     d = arr - mu
-    t2 = np.einsum("ij,jk,ik->i", d, s_inv, d)
+    whitened = np.linalg.solve(chol, d.T).T
+    # The Cholesky form is a sum of squares, so an invalid negative T² cannot
+    # leak into the chart through an indefinite covariance matrix.
+    t2 = np.einsum("ij,ij->i", whitened, whitened)
     _st = _scipy_stats()
     if known:
         # ★母数既知なら T² ~ chi2_p。以前は charted rows の m から phase-II の F 式を
@@ -630,12 +658,24 @@ def msa_anova_table(table, part="part", operator="operator", value="value"):
     ms = {k: (ss[k] / df[k] if df[k] > 0 else float("nan"))
           for k in ("part", "operator", "interaction", "repeatability")}
     # F 比。交互作用が自由度 0(測定者 1 人)のときは検定できない → nan を返す。
-    f_part = ms["part"] / ms["interaction"] if df["interaction"] > 0 else float("nan")
-    f_oper = ms["operator"] / ms["interaction"] if df["interaction"] > 0 else float("nan")
-    f_int = ms["interaction"] / ms["repeatability"] if df["interaction"] > 0 else float("nan")
+    def _f_ratio(numerator, denominator, d1, d2):
+        """Return a defined zero-denominator F statistic / 分母ゼロの F 値を表の約束どおり返す。"""
+        if d1 <= 0 or d2 <= 0:
+            return float("nan")
+        if denominator == 0.0:
+            return float("inf") if numerator > 0.0 else float("nan")
+        return numerator / denominator
+
+    f_part = _f_ratio(ms["part"], ms["interaction"], df["part"], df["interaction"])
+    f_oper = _f_ratio(ms["operator"], ms["interaction"], df["operator"], df["interaction"])
+    f_int = _f_ratio(ms["interaction"], ms["repeatability"], df["interaction"], df["repeatability"])
 
     def _p(fv, d1, d2):
-        if not np.isfinite(fv) or d1 <= 0 or d2 <= 0:
+        if d1 <= 0 or d2 <= 0:
+            return float("nan")
+        if np.isposinf(fv):
+            return 0.0
+        if not np.isfinite(fv):
             return float("nan")
         return float(_scipy_stats().f.sf(fv, d1, d2))
 
@@ -1024,6 +1064,22 @@ def _uncertainty_terms(table, op, u, sensitivity):
     return uu, cc
 
 
+def _validate_symmetric_eigenvalues(matrix, op, name):
+    """Validate a finite symmetric matrix and return its eigenvalues.
+
+    The covariance and correlation gates use the same symmetric eigensystem
+    check.  Looking at the matrix eigenvalues, rather than one projected
+    quadratic form, catches an indefinite input before it can produce a
+    misleading statistic.
+    """
+    a = np.asarray(matrix, dtype=np.float64)
+    if not np.isfinite(a).all():
+        raise ValueError("%s: %s contains NaN or inf" % (op, name))
+    if not np.allclose(a, a.T, rtol=0.0, atol=1e-12):
+        raise ValueError("%s: %s is not symmetric" % (op, name))
+    return np.linalg.eigvalsh(0.5 * (a + a.T))
+
+
 def _validate_correlation(correlation, n, op):
     """相関行列そのものを検査して (n, n) の float 配列で返す(fail-closed)。
 
@@ -1034,16 +1090,14 @@ def _validate_correlation(correlation, n, op):
     R = np.asarray(correlation, dtype=np.float64)
     if R.shape != (n, n):
         raise ValueError("%s: correlation must be (%d, %d), got %s" % (op, n, n, R.shape))
-    if not np.isfinite(R).all():
-        raise ValueError("%s: correlation matrix contains NaN or inf" % op)
-    if not np.allclose(R, R.T, rtol=0.0, atol=1e-12):
-        raise ValueError("%s: correlation matrix is not symmetric" % op)
+    eig = _validate_symmetric_eigenvalues(R, op, "correlation matrix")
     if not np.allclose(np.diag(R), 1.0, rtol=0.0, atol=1e-12):
         raise ValueError("%s: correlation matrix must have 1 on the diagonal" % op)
     if (np.abs(R) > 1.0 + 1e-12).any():
         raise ValueError("%s: correlation coefficients must lie in [-1, 1]" % op)
-    lam_min = float(np.linalg.eigvalsh(0.5 * (R + R.T)).min()) if n else 0.0
-    if lam_min < -1e-12:
+    lam_min = float(eig.min()) if n else 0.0
+    scale = max(float(np.max(np.abs(eig))), np.finfo(np.float64).tiny) if n else 1.0
+    if lam_min < -1e-12 * scale:
         raise ValueError(
             "%s: the correlation matrix is not positive semi-definite (smallest "
             "eigenvalue %.3e) — it is not a possible set of correlations, so no "
@@ -1468,7 +1522,7 @@ def gum_monte_carlo(table, u="u", sensitivity="sensitivity", n=200_000, seed=0,
     ps = np.ones(m, dtype=np.float64)
     if power is not None:
         ps = _numeric(_component_col(table, op, power, m), power, op)
-        if (ps <= 0).any() or not np.allclose(ps, np.round(ps)):
+        if (ps <= 0).any() or not np.equal(ps, np.floor(ps)).all():
             raise ValueError("%s: power must be a positive whole number per component "
                              "(fractional powers of a negative sample are undefined)" % op)
     if stream and correlation is None and value is None and power is None:
@@ -1706,6 +1760,11 @@ def _mt_unit_space(arr: np.ndarray, op: str):
         singular = True
     else:
         singular = False
+    # A numerical inverse of a symmetric correlation matrix can differ from its
+    # transpose by several ulps when the features are strongly correlated.  The
+    # public round trip validates symmetry, so return the mathematical symmetric
+    # representative here. / 強相関でも公開 round trip が拒否しない対称表現に戻す。
+    inv_corr = 0.5 * (inv_corr + inv_corr.T)
     if n_flat:
         # ★ std = 1 alone does NOT make a flat feature "contribute nothing": a new
         #   observation that leaves the flat value is scored in raw units, so the
@@ -1723,6 +1782,45 @@ def _mt_md(arr: np.ndarray, mean, std, inv_corr) -> np.ndarray:
     z = (arr - mean) / std
     quad = np.einsum("ij,jk,ik->i", z, inv_corr, z)
     return np.sqrt(np.maximum(quad / arr.shape[1], 0.0))
+
+
+def _validate_external_inv_corr(inv: np.ndarray, op: str) -> None:
+    """Validate a caller-supplied inverse correlation matrix / 外部の逆相関行列を検査する。
+
+    A genuine inverse correlation matrix is symmetric positive definite.  Unit
+    spaces produced here may additionally contain exact all-zero rows/columns
+    for features that were measured as flat; validate the remaining active
+    principal submatrix so that this documented round trip keeps working.
+    """
+    scale = max(1.0, float(np.max(np.abs(inv))))
+    symmetry_limit = 64.0 * np.finfo(float).eps * scale
+    asymmetry = float(np.max(np.abs(inv - inv.T)))
+    if asymmetry > symmetry_limit:
+        raise ValueError(
+            "%s: inv_corr must be symmetric; maximum |A-A.T|=%g exceeds %g"
+            % (op, asymmetry, symmetry_limit))
+
+    # ``spc_mt_unit_space`` represents a truly flat feature by an exact zero
+    # row and column.  It is the only permitted semidefinite exception: an
+    # arbitrary singular matrix must not silently erase a measured direction.
+    inactive = np.max(np.abs(inv), axis=0) == 0.0
+    if np.any(inactive):
+        rows_inactive = np.max(np.abs(inv), axis=1) == 0.0
+        if not np.array_equal(inactive, rows_inactive):
+            raise ValueError("%s: inv_corr has a zero column without the matching zero row" % op)
+    active = ~inactive
+    if not np.any(active):
+        raise ValueError("%s: inv_corr must have at least one positive-definite active feature" % op)
+
+    active_inv = 0.5 * (inv[np.ix_(active, active)] + inv[np.ix_(active, active)].T)
+    eigenvalues = np.linalg.eigvalsh(active_inv)
+    eig_scale = max(1.0, float(np.max(np.abs(eigenvalues))))
+    eigenvalue_floor = 64.0 * np.finfo(float).eps * max(1, active_inv.shape[0]) * eig_scale
+    minimum = float(eigenvalues[0])
+    if minimum <= eigenvalue_floor:
+        raise ValueError(
+            "%s: inv_corr must be positive definite; minimum eigenvalue %g must exceed %g"
+            % (op, minimum, eigenvalue_floor))
 
 
 def spc_mt_unit_space(data):
@@ -1801,8 +1899,9 @@ def spc_mt_distance(data, mean=None, std=None, inv_corr=None, threshold=3.0):
 
     **Raises** ``ValueError``: a non-2-D / empty *data*, a non-positive
     ``threshold``, a unit space given only in part, a ``mean`` / ``std`` /
-    ``inv_corr`` whose shape disagrees with ``p``, a non-positive entry in
-    ``std``, or non-finite input.
+    ``inv_corr`` whose shape disagrees with ``p`` or which is not symmetric
+    positive definite (apart from exact zero rows/columns emitted for flat
+    features), a non-positive entry in ``std``, or non-finite input.
     """
     op = "spc_mt_distance"
     arr = _as_float_array(data, "data", op)
@@ -1839,7 +1938,8 @@ def spc_mt_distance(data, mean=None, std=None, inv_corr=None, threshold=3.0):
             raise ValueError("%s: std must be positive everywhere (a zero entry "
                              "means that feature had no spread in the unit space; "
                              "spc_mt_unit_space reports it as flat_features and "
-                             "substitutes 1.0)" % op)
+                              "substitutes 1.0)" % op)
+        _validate_external_inv_corr(inv, op)
     else:
         if m < 2:
             raise ValueError("%s: need at least 2 observations to build a unit space "
@@ -1888,15 +1988,24 @@ def spc_mt_sn_ratio(md):
     """
     op = "spc_mt_sn_ratio"
     arr = _as_1d(md, "md", op)
-    if np.any(arr <= 0.0):
+    scale = float(np.min(arr))
+    if scale <= 0.0:
         bad = int(np.flatnonzero(arr <= 0.0)[0])
         raise ValueError("%s: md must be positive everywhere, got %r at index %d "
                          "(a zero distance means that abnormal sample sits on the "
                          "unit-space centre, so the subset separates nothing)"
                          % (op, float(arr[bad]), bad))
-    hm = float(np.mean(1.0 / (arr ** 2)))
+    # Scale by the smallest distance before squaring: ``scale / arr`` is in
+    # (0, 1], so neither it nor its square can overflow.  This is the same
+    # inverse-square mean with the dangerous reciprocal factored out.
+    mean_scaled_inverse_sq = float(np.mean(np.square(scale / arr)))
+    log_mean_inverse_sq = (float(np.log(mean_scaled_inverse_sq))
+                           - 2.0 * float(np.log(scale)))
+    log_float_max = float(np.log(np.finfo(float).max))
+    hm = (float(np.exp(log_mean_inverse_sq))
+          if log_mean_inverse_sq <= log_float_max else float("inf"))
     return {
-        "sn_ratio_db": float(-10.0 * np.log10(hm)),
+        "sn_ratio_db": float(-10.0 / np.log(10.0) * log_mean_inverse_sq),
         "harmonic_mean_md_sq": hm,
         "n": int(arr.size),
     }

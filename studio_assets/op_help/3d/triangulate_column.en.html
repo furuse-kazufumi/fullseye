@@ -12,12 +12,17 @@
 <p>(the same convention as <code style="color:#22d3bf">render3d.render_mesh</code> / <code style="color:#22d3bf">camera.depth_to_points</code>).</p>
 <p>k_proj: projector intrinsic matrix 3x3. Only row 0 (column direction) and row 2 are used.</p>
 <p>rot:    3x3 rotation. Camera frame → projector frame (X_proj = rot·X_cam + trans).</p>
+<p>A finite proper rotation is required: max(abs(rot.T @ rot - I)) and abs(det(rot) - 1)</p>
+<p>must each be &lt;= 1e-3. Four-decimal calibration values are accepted; five-decimal-or-coarser</p>
+<p>values may be rejected. The input is used as supplied, without projection onto a nearby rotation.</p>
 <p>trans:  translation of length 3 (as above, same unit as the scene). <b>The zero vector is forbidden</b></p>
 <p>(baseline 0 = camera and projector at the same point. The plane and the line of sight do not intersect and the depth is undefined).</p>
 <p>Returns: (H, W) float64 depth map (Z in front of the camera, the same quantity as the depth of <code style="color:#22d3bf">render_mesh</code>).</p>
 <p>Pixels whose intersection is behind (Z&lt;=0) or whose line of sight is parallel to the plane are NaN.</p>
 <p>Derivation: X_cam = Z·d (d = K_cam⁻¹[u,v,1]). The column condition on the projector side is (K_proj[0] − u_p·K_proj[2])·X_proj = 0. Substituting X_proj = rot·X_cam + trans and solving for Z gives Z = −(a·trans) / (a·(rot·d)), a = K_proj[0] − u_p·K_proj[2].</p>
-<p>Raises: ValueError on bad shapes or matrices, zero baseline, or a singular camera matrix.</p>
+<p>Raises: ValueError on bad shapes or matrices, a rot outside the 1e-3 tolerances, zero baseline,</p>
+<p>or a singular camera matrix. Save rot with at least 6 decimal digits, or project it to the</p>
+<p>nearest rotation with SVD (U @ Vt) before passing it.</p>
 <p>Provenance (public literature): structured-light triangulation by ray-plane intersection — Hartley &amp; Zisserman, *Multiple View Geometry* 2nd ed. §12 (intersections in projective geometry) / Salvi et al., *Pattern Recognition* 43 2010 (classification and decoding of structured-light patterns).</p>
 <p>Empty input (<code style="color:#22d3bf">column</code> with 0 elements) raises <code style="color:#22d3bf">ValueError</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>

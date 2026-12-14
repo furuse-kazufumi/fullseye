@@ -161,8 +161,9 @@ def motion_segments(u, v, threshold: float, subtract_dominant: bool = True,
         # Pad by edge-replication first so a moving region touching the frame
         # border is not eroded away by the closing's zero-valued exterior.
         it = int(round(smooth))
-        padded = ndimage.binary_closing(np.pad(mask, it, mode="edge"), iterations=it)
-        mask = padded[it:-it, it:-it]
+        if it >= 1:
+            padded = ndimage.binary_closing(np.pad(mask, it, mode="edge"), iterations=it)
+            mask = padded[it:-it, it:-it]
     lbl, n = ndimage.label(mask)
     segments = []
     for i, bounds in enumerate(ndimage.find_objects(lbl), start=1):

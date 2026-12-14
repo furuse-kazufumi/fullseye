@@ -34,6 +34,7 @@ import numpy as np
 from lazy_scipy import ndimage
 
 import annotate
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
     "FONT_CANDIDATES", "available_fonts", "render_glyph", "render_text",
@@ -380,6 +381,8 @@ def edge_transition_width(v: np.ndarray, window: int = 7, rel_floor: float = 1e-
                           abs_floor: float = 1e-6) -> np.ndarray:
     """局所の**エッジ遷移幅**(= 実効 PSF の広がり)を画素単位で返す。
 
+    window must be an integer at least 1; it is then rounded up to an odd width.
+
     幅 ≒ 局所の振幅 ÷ 局所の最大勾配。合成した字を周囲と同じだけ鈍らせるために要る
     —— これをしないと数値は合っているのに「貼った感」が出る。
 
@@ -391,7 +394,7 @@ def edge_transition_width(v: np.ndarray, window: int = 7, rel_floor: float = 1e-
     x = np.asarray(v, np.float64)
     gy, gx = np.gradient(x)
     grad = np.hypot(gy, gx)
-    k = int(window) | 1
+    k = int(require_positive_finite(window, "window", "edge_transition_width")) | 1
     amp = ndimage.maximum_filter(x, size=k) - ndimage.minimum_filter(x, size=k)
     gmax = ndimage.maximum_filter(grad, size=k)
     scale = float(np.ptp(x))                       # 画像全体の振幅が基準

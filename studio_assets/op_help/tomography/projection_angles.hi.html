@@ -8,7 +8,7 @@
 <p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
 <p>Three schemes, and the difference between them is what happens when a scan is cut short:</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;uniform&quot;</code> — <code style="color:#22d3bf">start + span * k / n</code>. The textbook scan. A prefix of it covers only a wedge, so an interrupted uniform scan is a limited-angle scan.</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;golden&quot;</code> — increments of <code style="color:#22d3bf">180/phi = 111.246...</code> degrees, wrapped into <code style="color:#22d3bf">[start, start+span)</code>. Every prefix is near-uniform, so an interrupted golden scan is a *sparse* scan, which is a far easier problem. Largest angular gap left by a scan that stops early, measured:</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;golden&quot;</code> — increments of <code style="color:#22d3bf">span/phi</code> degrees, wrapped into <code style="color:#22d3bf">[start, start+span)</code> (<code style="color:#22d3bf">111.246...</code> degrees for the usual 180-degree span). Every prefix is near-uniform, so an interrupted golden scan is a *sparse* scan, which is a far easier problem. Largest angular gap left by a scan that stops early, measured:</p>
 <p>scheme          after 32 of 180    all 180</p>
 <p>uniform            149.000 deg     1.000 deg</p>
 <p>golden              10.031 deg     1.464 deg</p>

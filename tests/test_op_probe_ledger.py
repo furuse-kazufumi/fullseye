@@ -167,6 +167,9 @@ def _probe():
 
 @pytest.fixture(scope="module")
 def probe():
+    # 探針は「テンプレート未設定」の契約で測る。前のテストが登録したままでも結果を変えない(2026-12-09)。
+    import ops as _ops
+    _ops.set_match_template(None)
     return _probe()
 
 
@@ -233,3 +236,17 @@ def test_allowlist_has_no_stale_entries(probe, allow):
     stale = [k for k in allow["ops"] if k not in degenerate and k in probe]
     gone = [k for k in allow["ops"] if k not in probe]
     assert not stale and not gone, {"no_longer_degenerate": stale, "not_in_registry": gone}
+
+
+def test_normal_ops_do_not_silently_define_rank_one_neighbourhoods():
+    """共線近傍を有限法線に化けさせない。/ Rank-one rows must be explicit."""
+    points = _opb().structured_points()
+    for name in ("tb_estimate_oriented_normals", "tb_estimate_point_normals",
+                 "tb_estimate_normals"):
+        got = api.apply(points, name, 0.0, 0.0, on_error="raise")
+        undefined = np.isnan(got).all(axis=1)
+        assert 0 < int(undefined.sum()) <= len(points) / 2, name
+        assert np.isfinite(got[~undefined]).all(), name
+        defined_plane = ~undefined[:80]
+        assert int(defined_plane.sum()) > 0, name
+        assert np.min(np.abs(got[:80][defined_plane, 2])) >= 0.999, name

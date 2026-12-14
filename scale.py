@@ -220,6 +220,21 @@ def scale_class(op) -> dict:
 
 
 # --- haloed tiling ---------------------------------------------------------- #
+def _check_tile_halo(tile, halo, op):
+    """Validate tiling geometry and return integer ``(tile, halo)`` values."""
+    try:
+        t, h = int(tile), int(halo)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(
+            "%s: tile must be an integer >= 1 and halo must be an integer >= 0" % op
+        ) from None
+    if t != tile or t < 1:
+        raise ValueError("%s: tile must be an integer >= 1, got %r" % (op, tile))
+    if h != halo or h < 0:
+        raise ValueError("%s: halo must be an integer >= 0, got %r" % (op, halo))
+    return t, h
+
+
 def process_tiled(fn, img, a=0.5, b=0.5, tile=1024, halo=16):
     """Apply a LOCAL image->image op over haloed tiles; bounded memory at any size.
 
@@ -237,6 +252,7 @@ def process_tiled(fn, img, a=0.5, b=0.5, tile=1024, halo=16):
     for them (class `global_reduce`) and for every other measured non-local op
     (`_NOT_TILE_SAFE`); check it before tiling.
     """
+    tile, halo = _check_tile_halo(tile, halo, "process_tiled")
     src = np.asarray(img, np.float64)
     H, W = src.shape[:2]
     out = np.empty(src.shape, np.float64)           # preserve trailing channel dims, if any
@@ -253,6 +269,7 @@ def process_tiled(fn, img, a=0.5, b=0.5, tile=1024, halo=16):
 
 def tiling_error(fn, img, a=0.5, b=0.5, tile=64, halo=16):
     """Max abs diff between whole-image and tiled results (0 for local ops)."""
+    tile, halo = _check_tile_halo(tile, halo, "tiling_error")
     whole = np.asarray(fn(np.asarray(img, np.float64), a, b), np.float64)
     tiled = process_tiled(fn, img, a, b, tile=tile, halo=halo)
     return float(np.max(np.abs(whole - tiled)))
@@ -261,7 +278,7 @@ def tiling_error(fn, img, a=0.5, b=0.5, tile=64, halo=16):
 # --- multithreaded + out-of-core tiling (HALCON-XL scale) ------------------- #
 def _tile_specs(H, W, tile, halo):
     """Geometry of every haloed tile: (core y0,y1,x0,x1 ; extended ey0,ey1,ex0,ex1)."""
-    t, h = int(tile), int(halo)
+    t, h = _check_tile_halo(tile, halo, "_tile_specs")
     specs = []
     for y0 in range(0, H, t):
         for x0 in range(0, W, t):
@@ -293,6 +310,7 @@ def process_tiled_mt(fn, img, a=0.5, b=0.5, tile=1024, halo=16, workers=None):
     compute-bound tile-safe ops at XL sizes — with a bit-identical result to the
     serial version. ``workers`` defaults to the CPU count. Use for tile-safe ops
     (check :func:`scale_class`); NOT for global ops."""
+    tile, halo = _check_tile_halo(tile, halo, "process_tiled_mt")
     src = np.asarray(img, np.float64)
     H, W = src.shape[:2]
     out = np.empty(src.shape, np.float64)           # preserve trailing channel dims, if any
@@ -334,6 +352,7 @@ def process_tiled_memmap(fn, src, dst, a=0.5, b=0.5, tile=1024, halo=16, workers
     processes tiles concurrently (each reads/writes disjoint disk regions). Result
     matches whole-image processing wherever the op's receptive field <= halo.
     Returns the ``dst`` memmap (flushed)."""
+    tile, halo = _check_tile_halo(tile, halo, "process_tiled_memmap")
     S = open_memmap(src, mode="r") if isinstance(src, str) else src
     H, W = S.shape[:2]
     if isinstance(dst, str):

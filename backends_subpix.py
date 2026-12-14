@@ -115,9 +115,9 @@ def _offsets(coeffs):
     safe = np.abs(det) > 1e-9
     dx = np.zeros_like(det)
     dy = np.zeros_like(det)
-    d = np.where(safe, det, 1.0)
-    dx = np.where(safe, -(2.0 * c4 * c1 - c5 * c2) / d, 0.0)
-    dy = np.where(safe, -(-c5 * c1 + 2.0 * c3 * c2) / d, 0.0)
+    np.divide(c5 * c2 - 2.0 * c4 * c1, det, out=dx, where=safe)
+    np.divide(c5 * c1 - 2.0 * c3 * c2, det, out=dy, where=safe)
+    # 有効点だけ直接除算する。/ Divide directly only at valid points.
     return dx, dy, det, safe
 
 
@@ -201,16 +201,22 @@ def _saddles(v, a):
     _, coeffs = fit
     Wi = img.shape[1] - 2
     dx, dy, det, safe = _offsets(coeffs)
-    # Saddle prominence = the smaller |principal curvature| (both axes must
-    # genuinely curve); scale-robust unlike raw |det|.
-    strength = np.minimum(np.abs(2.0 * coeffs[3]), np.abs(2.0 * coeffs[4]))
+    # 鞍点の向きに依らない Hessian の主曲率を使う。混合項を無視すると 45 度回転した
+    # saddle の対角項が 0 になり、強度 0 と誤判定する。
+    # Use rotation-invariant Hessian eigenvalues so the mixed term is retained.
     thr = 1e-4 + 0.02 * float(np.clip(a, 0.0, 1.0))
-    keep = safe & (det < 0.0) & (np.abs(dx) <= 0.5) & (np.abs(dy) <= 0.5) & (strength >= thr)
+    # 固有値が -a, b (a,b > 0) のとき、min(a,b) >= threshold は次式と等価。
+    # For eigenvalues -a and b, this inequality is exactly min(a,b) >= threshold.
+    strong = -det >= thr * thr + (2.0 * thr) * np.abs(coeffs[3] + coeffs[4])
+    keep = safe & (det < 0.0) & (np.abs(dx) <= 0.5) & (np.abs(dy) <= 0.5) & strong
     idx = np.where(keep)[0]
     rows = (idx // Wi) + 1
     cols = (idx % Wi) + 1
-    pts = [(rows[k] + dy[idx[k]], cols[k] + dx[idx[k]]) for k in range(idx.size)]
-    return _points_dict(img.shape, pts)
+    points = np.column_stack((rows + dy[idx], cols + dx[idx]))
+    # 候補は有限な内点でオフセットもセル内なので、点ごとの clip は不要。
+    # Candidates are finite interior points with in-cell offsets; no per-point clip is needed.
+    return {"shape": tuple(img.shape),
+            "cs": [points[k:k + 1] for k in range(points.shape[0])]}
 
 
 def _critical(v, a):

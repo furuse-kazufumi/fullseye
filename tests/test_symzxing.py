@@ -36,6 +36,25 @@ def test_reads_ean_and_qr_when_installed():
     assert Z.read_symbols_zxing(np.full((60, 60), 0.8))["n"] == 0   # 読めないのは結果
 
 
+
+@pytest.mark.parametrize("formats", ["EAN13", ["EAN13", "UPCA"], "LinearCodes",
+                                      "AllLinear", "All"])
+def test_format_strings_and_groups_still_read_ean(formats):
+    pytest.importorskip("zxingcpp")
+    image = SR.render_symbol(B.encode_barcode1d("4006381333931", "ean13"), 3.0)
+    result = Z.read_symbols_zxing(image, formats)
+    assert result["texts"] == ["4006381333931"]
+
+
+@pytest.mark.parametrize("formats", ["QRCode", "MatrixCodes"])
+def test_qr_format_string_and_group_still_read_qr(formats):
+    pytest.importorskip("zxingcpp")
+    qrsym = pytest.importorskip("qrsym")
+    image = SR.render_symbol(qrsym.qr_encode("FULLSEYE"), 4.0)
+    result = Z.read_symbols_zxing(image, formats)
+    assert result["texts"] == ["FULLSEYE"]
+
+
 def test_input_validation():
     with pytest.raises(ValueError):
         Z.read_symbols_zxing(np.ones((4, 4, 3)))
@@ -44,5 +63,6 @@ def test_input_validation():
     with pytest.raises(ValueError):
         Z.read_symbols_zxing(np.full((10, 10), 2.0))
     if Z.zxing_available():
-        with pytest.raises(ValueError):
-            Z.read_symbols_zxing(np.ones((10, 10)), ["NotAFormat"])
+        for formats in ([], (), ["NONE"], ["numerator"], ["bit_length"], ["NotAFormat"]):
+            with pytest.raises(ValueError):
+                Z.read_symbols_zxing(np.ones((10, 10)), formats)

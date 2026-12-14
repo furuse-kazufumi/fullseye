@@ -159,6 +159,8 @@ so a mistyped exponent fails instead of allocating the machine's memory.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 __all__ = [
@@ -396,7 +398,7 @@ def _as_beat_cube(a, name: str, op: str) -> np.ndarray:
             "— got a %d-D array of shape %r. A single-antenna acquisition is "
             "(1, C, S), not (C, S); nothing is reshaped silently."
             % (op, name, len(shape), shape))
-    size = int(np.prod(shape)) if shape else 0
+    size = math.prod(shape) if shape else 0
     if size > MAX_CUBE_ELEMENTS:
         raise ValueError(
             "%s: %s is %dx%dx%d = %d elements, over the %d cap "
@@ -456,7 +458,7 @@ def _as_map(a, name: str, op: str) -> np.ndarray:
     if len(shape) != 2:
         raise ValueError("%s: %s must be a 2-D (n_doppler, n_range) map, got a "
                          "%d-D array of shape %r" % (op, name, len(shape), shape))
-    size = int(np.prod(shape)) if shape else 0
+    size = math.prod(shape) if shape else 0
     if size > MAX_CUBE_ELEMENTS:
         raise ValueError("%s: %s has %d elements (shape %r), over the %d cap"
                          % (op, name, size, shape, MAX_CUBE_ELEMENTS))

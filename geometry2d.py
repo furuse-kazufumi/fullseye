@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import numpy as np
 
+import predicates
+
 
 def distance_pp(row1, col1, row2, col2) -> float:
     """2 点間の距離(distance_pp)。"""
@@ -29,8 +31,16 @@ def _line_ab(r1, c1, r2, c2):
 
 def distance_pl(row, col, r1, c1, r2, c2) -> float:
     """点から(無限)直線までの垂直距離(distance_pl)。"""
-    a, b, c = _line_ab(r1, c1, r2, c2)
-    return float(abs(a * col + b * row + c))
+    dr, dc = r2 - r1, c2 - c1
+    length = float(np.hypot(dr, dc))
+    if not length > 0.0:
+        raise ValueError("the line's two points coincide; no line is defined")
+    if (row == r1 and col == c1) or (row == r2 and col == c2):
+        return 0.0
+    # 始点からの差で残差を測り、絶対座標の項どうしを相殺させない。
+    # Measure the residual from the start point; do not cancel absolute terms.
+    unit_dr, unit_dc = dr / length, dc / length
+    return float(abs(unit_dr * (col - c1) - unit_dc * (row - r1)))
 
 
 def projection_pl(row, col, r1, c1, r2, c2):
@@ -56,22 +66,75 @@ def distance_ps(row, col, r1, c1, r2, c2) -> float:
     return float(np.hypot(*(p - (A + t * ab))))
 
 
-def _seg_pts(r1, c1, r2, c2, n=20):
-    t = np.linspace(0, 1, n)[:, None]
-    return np.array([r1, c1]) + t * np.array([r2 - r1, c2 - c1])
+def _line_side(point, line_start, line_end) -> int:
+    """直線に対する点の向きを安定に返す。/ Return a robust point-versus-line sign."""
+    side = predicates.orient2d(line_start, line_end, point)
+    # The fast predicate can underflow both products to zero at subnormal scales.
+    # 高速判定の積がともに 0 へアンダーフローした場合だけ厳密符号で確定する。
+    return predicates.orient2d_exact(line_start, line_end, point) if side == 0 else side
+
+
+def _on_segment(a, b, p) -> bool:
+    """Return whether the collinear point p lies on the closed segment a--b."""
+    return (min(a[0], b[0]) <= p[0] <= max(a[0], b[0]) and
+            min(a[1], b[1]) <= p[1] <= max(a[1], b[1]))
+
+
+def _segments_intersect(a, b, c, d) -> bool:
+    """Return whether two finite segments intersect, including endpoints."""
+    o1 = predicates.orient2d(a, b, c)
+    o2 = predicates.orient2d(a, b, d)
+    o3 = predicates.orient2d(c, d, a)
+    o4 = predicates.orient2d(c, d, b)
+    if o1 == 0 and _on_segment(a, b, c):
+        return True
+    if o2 == 0 and _on_segment(a, b, d):
+        return True
+    if o3 == 0 and _on_segment(c, d, a):
+        return True
+    if o4 == 0 and _on_segment(c, d, b):
+        return True
+    return o1 != o2 and o3 != o4
 
 
 def distance_ss(a1, b1, a2, b2, a3, b3, a4, b4) -> float:
     """2 線分間の最小距離(distance_ss)。"""
-    s1 = _seg_pts(a1, b1, a2, b2)
-    d = min(distance_ps(p[0], p[1], a3, b3, a4, b4) for p in s1)
-    s2 = _seg_pts(a3, b3, a4, b4)
-    return float(min(d, min(distance_ps(p[0], p[1], a1, b1, a2, b2) for p in s2)))
+    points = np.asarray([a1, b1, a2, b2, a3, b3, a4, b4], dtype=float)
+    if not np.isfinite(points).all():
+        return float("nan")
+    first = np.array([a1, b1], dtype=float)
+    second = np.array([a2, b2], dtype=float)
+    third = np.array([a3, b3], dtype=float)
+    fourth = np.array([a4, b4], dtype=float)
+    if _segments_intersect(first, second, third, fourth):
+        return 0.0
+    return float(min(
+        distance_ps(a1, b1, a3, b3, a4, b4),
+        distance_ps(a2, b2, a3, b3, a4, b4),
+        distance_ps(a3, b3, a1, b1, a2, b2),
+        distance_ps(a4, b4, a1, b1, a2, b2),
+    ))
 
 
 def distance_sl(a1, b1, a2, b2, r1, c1, r2, c2) -> float:
-    """線分から直線までの最小距離(端点の垂直距離の小さい方、distance_sl)。"""
-    return float(min(distance_pl(a1, b1, r1, c1, r2, c2), distance_pl(a2, b2, r1, c1, r2, c2)))
+    """線分から直線までの最小距離(distance_sl)。交差または接触なら 0。"""
+    values = np.asarray([a1, b1, a2, b2, r1, c1, r2, c2], dtype=float)
+    # Check finiteness before validating the line.  Non-finite input is a
+    # documented NaN result; only finite coincident line points are invalid.
+    # 非有限値は直線の退化検査より先に扱い、有限の一致点だけを拒否する。
+    if not np.isfinite(values).all():
+        return float("nan")
+    _line_ab(r1, c1, r2, c2)  # validate the finite line before robust side tests
+    line_a = np.array([r1, c1], dtype=float)
+    line_b = np.array([r2, c2], dtype=float)
+    seg_a = np.array([a1, b1], dtype=float)
+    seg_b = np.array([a2, b2], dtype=float)
+    side_a = _line_side(seg_a, line_a, line_b)
+    side_b = _line_side(seg_b, line_a, line_b)
+    if side_a == 0 or side_b == 0 or side_a != side_b:
+        return 0.0
+    return float(min(distance_pl(a1, b1, r1, c1, r2, c2),
+                     distance_pl(a2, b2, r1, c1, r2, c2)))
 
 
 def angle_lx(r1, c1, r2, c2) -> float:
@@ -369,12 +432,75 @@ def area_intersection_rectangle2(row1, col1, phi1, l1a, l1b,
     return float(both.sum() * cell)
 
 
+def _distance_lc_fragments(contour):
+    """Normalize the supported contour forms without inventing cross-fragment edges.
+
+    (N,2) is one polyline; (K,N,2) and ``dict['cs']`` are separate fragments.
+    (N,2) は 1 本の折れ線、(K,N,2) と ``dict['cs']`` は別々の断片として扱う。
+    """
+    if isinstance(contour, dict):
+        raw = contour.get("cs", [])
+        if isinstance(raw, np.ndarray) and raw.ndim == 3:
+            raw = list(raw)
+        elif isinstance(raw, np.ndarray) and raw.ndim == 2:
+            raw = [raw]
+        else:
+            raw = list(raw)
+    else:
+        try:
+            array = np.asarray(contour, dtype=float)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("distance_lc: contour must have shape (N, 2) or (K, N, 2)") from exc
+        if array.size == 0:
+            return []
+        if array.ndim == 2 and array.shape[1] == 2:
+            raw = [array]
+        elif array.ndim == 3 and array.shape[2] == 2:
+            raw = list(array)
+        else:
+            raise ValueError("distance_lc: contour must have shape (N, 2) or (K, N, 2)")
+
+    fragments = []
+    for index, fragment in enumerate(raw):
+        array = np.asarray(fragment, dtype=float)
+        if array.size == 0:
+            array = np.empty((0, 2), dtype=float)
+        if array.ndim != 2 or array.shape[1] != 2:
+            raise ValueError(f"distance_lc: fragment {index} must have shape (N, 2)")
+        fragments.append(array)
+    return fragments
+
+
 def distance_lc(r1, c1, r2, c2, contour) -> float:
-    """直線から contour までの最小距離(distance_lc)。"""
-    p = _cs_pts(contour)
-    if len(p) == 0:
+    """直線から contour の折れ線までの最小距離(distance_lc)。交差なら 0。
+
+    ``(N,2)`` arrays are one polyline; ``(K,N,2)`` arrays and ``dict['cs']``
+    keep fragments separate.  Non-finite input returns NaN, while a finite
+    coincident line raises ``ValueError``.
+    """
+    fragments = _distance_lc_fragments(contour)
+    line_values = np.asarray([r1, c1, r2, c2], dtype=float)
+    if not np.isfinite(line_values).all() or any(not np.isfinite(a).all() for a in fragments):
+        return float("nan")
+    if not fragments or all(len(a) == 0 for a in fragments):
         return 0.0
-    return float(min(distance_pl(pt[0], pt[1], r1, c1, r2, c2) for pt in p))
+    _line_ab(r1, c1, r2, c2)  # validate the finite line before local residuals
+    line_a = np.array([r1, c1], dtype=float)
+    line_b = np.array([r2, c2], dtype=float)
+    direction = line_b - line_a
+    line_length = float(np.hypot(*direction))
+    unit_direction = direction / line_length
+    distances = []
+    for fragment in fragments:
+        delta = fragment - line_a
+        distances.extend(np.abs(unit_direction[0] * delta[:, 1] -
+                                unit_direction[1] * delta[:, 0]).tolist())
+        for p, q in zip(fragment[:-1], fragment[1:]):
+            side_p = _line_side(p, line_a, line_b)
+            side_q = _line_side(q, line_a, line_b)
+            if side_p == 0 or side_q == 0 or side_p != side_q:
+                return 0.0
+    return float(min(distances))
 
 
 def distance_lr(r1, c1, r2, c2, region) -> float:

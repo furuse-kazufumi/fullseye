@@ -1,7 +1,7 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">metal_trace_interpolate — TOMOGRAPHY <code style="color:#22d3bf">artifact</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">sinogram</code> → <code style="color:#22d3bf">sinogram</code></p>
-<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None, mask=None, size=None)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import tomography; tomography.metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None, mask=None, size=None)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opstomography.get(&quot;metal_trace_interpolate&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None, mask=None, size=None, *, allow_narrow_wedge=False)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import tomography; tomography.metal_trace_interpolate(sinogram, angles_deg=None, image_threshold=None, mask=None, size=None, *, allow_narrow_wedge=False)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opstomography.get(&quot;metal_trace_interpolate&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>선형 보간에 의한 금속 아티팩트 저감(LI-MAR).</p>
@@ -25,6 +25,8 @@
 <p>is the route to use when the trace comes from a segmentation you trust.</p>
 <p>:param size: side of the internal reconstruction; <code style="color:#22d3bf">None</code> -&gt; the inscribed</p>
 <p>square.</p>
+<p>:param allow_narrow_wedge: explicitly accept a deliberately narrow degree</p>
+<p>wedge; the default rejects it because it may be a radian/degree mistake.</p>
 <p>:returns: <code style="color:#22d3bf">(n_angles, n_detectors)</code> float64 sinogram. :raises ValueError: if the mask shape disagrees with the sinogram, if the mask</p>
 <p>is not boolean, if nothing is left to interpolate from, or if any *row* is</p>
 <p>entirely masked.</p>

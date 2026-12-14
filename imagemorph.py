@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_positive_finite
-from lazy_scipy import lazy_attribute
+from lazy_scipy import lazy_attribute, ndimage
 
 Delaunay = lazy_attribute("scipy.spatial", "Delaunay")
 map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
@@ -97,12 +97,12 @@ def _sample(img, xs, ys, order=1):
     coords = np.stack([ys.ravel(), xs.ravel()], axis=0)  # map_coordinates は [row, col]
     if img.ndim == 3:
         chans = [
-            map_coordinates(img[..., c], coords, order=order, mode="nearest").reshape(H, W)
+            ndimage.map_coordinates(img[..., c], coords, order=order, mode="nearest").reshape(H, W)
             for c in range(img.shape[2])
         ]
         out = np.stack(chans, axis=-1)
     else:
-        out = map_coordinates(img, coords, order=order, mode="nearest").reshape(H, W)
+        out = ndimage.map_coordinates(img, coords, order=order, mode="nearest").reshape(H, W)
     return np.clip(out, 0.0, 1.0)
 
 
@@ -257,6 +257,21 @@ def warp_tps_image(img, src_pts, dst_pts, lam=0.0, order=1):
         raise ValueError(f"src_pts and dst_pts have mismatched point counts ({src.shape[0]} vs {dst.shape[0]})")
 
     H, W = a.shape[:2]
+    if H > 1 and W > 1:
+        unique_dst = np.unique(dst, axis=0)
+        if unique_dst.shape[0] < 3:
+            raise ValueError(
+                "warp_tps_image: dst control points are affine-rank deficient; "
+                "add_frame_corners or provide non-collinear points"
+            )
+        centered = unique_dst - unique_dst.mean(axis=0)
+        singular = np.linalg.svd(centered, compute_uv=False)
+        ratio = singular[-1] / singular[0] if singular[0] > 0.0 else 0.0
+        if ratio <= 1e-10:
+            raise ValueError(
+                "warp_tps_image: dst control points are affine-rank deficient; "
+                "add_frame_corners or provide non-collinear points"
+            )
     yy, xx = np.mgrid[0:H, 0:W]
     grid = np.stack([xx.ravel(), yy.ravel()], axis=1).astype(np.float64)  # (N,2)
 

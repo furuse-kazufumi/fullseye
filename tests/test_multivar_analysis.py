@@ -100,6 +100,36 @@ def test_pls_q2_rule_picks_the_planted_number_and_flags_noise():
     assert not noise["significant"] and noise["q2"] < 0.0975
 
 
+def test_pls_leave_one_out_never_scores_an_untrained_component():
+    """Four rows leave one trainable component per fold / 未学習の第2成分を Q2 にしない。"""
+    X = np.array([
+        [-1.0796746104382036, -1.5088560591177822],
+        [-0.7002027994599487, 1.407563554551424],
+        [0.20348413480717734, -0.9174942474579578],
+        [-2.2281429003541287, 0.9462531044539879],
+    ])
+    y = np.array([1.3431846923875777, -0.4534643799657697,
+                  0.3361292204595786, 0.6058234508103367])
+    result = mv.mv_pls(X, y, cv=4)
+    assert result["n_components"] == 1
+    assert result["q2_per_component"].shape == (1,)
+    with pytest.raises(ValueError, match="n_components"):
+        mv.mv_pls(X, y, cv=4, n_components=2)
+
+
+def test_pls_cross_validation_can_still_select_two_trained_components():
+    """A genuine rank-two response still selects two / 第2成分が必要なら 2 を選ぶ。"""
+    rng = np.random.default_rng(0)
+    latent = rng.normal(size=(8, 2))
+    X = latent @ np.array([[1.0, 0.3, -0.2, 0.5],
+                           [0.2, -0.8, 0.7, 0.1]]) + 0.01 * rng.normal(size=(8, 4))
+    y = latent @ np.array([1.0, -1.0]) + 0.01 * rng.normal(size=8)
+    result = mv.mv_pls(X, y, cv=7)
+    assert result["n_components"] == 2
+    assert result["q2_per_component"][1] >= result["q2_limit"]
+    assert result["q2_per_component"][2] < result["q2_limit"]
+
+
 def test_pls_two_responses_and_refusals():
     rng = np.random.default_rng(6)
     X = rng.normal(size=(40, 5))
@@ -203,6 +233,38 @@ def test_larger_the_better_sn_reuses_spc_and_is_not_the_decision():
     assert r2["best_levels"]["x2"] == 1.0
     with pytest.raises(ValueError):
         mv.doe_main_effects(d, Y2[:, 0], goal="nominal")                  # 繰り返しが無い
+
+
+def test_doe_sn_keeps_legacy_zero_boundary_behavior():
+    """0/0を含む旧来のS/N結果を保つ / preserve accepted 1.2.5 boundary results."""
+    d = doe.doe_orthogonal_array("L9", 4)
+    zero = np.zeros((d["coded"].shape[0], 3))
+    nominal = mv.doe_main_effects(d, zero, goal="nominal")
+    assert np.all(np.isposinf(nominal["sn_per_run"]))
+
+    constant = np.full_like(zero, 2.0)
+    r = mv.doe_main_effects(d, constant, goal="nominal")
+    assert np.all(np.isposinf(r["sn_per_run"]))
+
+    # Smaller-the-better still accepts zero responses; larger-the-better is
+    # fail-closed because its reciprocal-square S/N is undefined there.
+    smaller = mv.doe_main_effects(d, zero, goal="smaller")
+    assert np.all(np.isfinite(smaller["sn_per_run"]))
+    assert np.all(smaller["sn_per_run"] > 0)
+    larger = mv.doe_main_effects(d, zero, goal="larger")
+    assert np.all(np.isnan(larger["sn_per_run"]))
+
+
+def test_larger_sn_accepts_non_positive_rows_with_undefined_sn():
+    """非正値を受けて位置表を返す / accept non-positive rows and expose undefined S/N."""
+    d = doe.doe_orthogonal_array("L9", 4)
+    y = np.arange(9.0) + 1.0
+    y[3] = 0.0
+    y[7] = -1.0
+    result = mv.doe_main_effects(d, y, goal="larger")
+    assert np.all(np.isnan(result["sn_per_run"]))
+    assert result["best_levels"] == {"x1": 1.0, "x2": 1.0, "x3": 1.0, "x4": -1.0}
+    assert result["sn"] == {"x1": None, "x2": None, "x3": None, "x4": None}
 
 
 # --------------------------------------------------------------------------- #

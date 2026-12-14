@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Kombination aus PCA-Normalenschätzung und globaler Hoppe-Orientierung. → (N,3) orientierte Einheitsnormalen.</p>
 <p>Durchläuft <code style="color:#22d3bf">estimate_normals</code> (Orientierung unbestimmt) → <code style="color:#22d3bf">orient_normals</code> (MST-Ausbreitung). Bei einer geschlossenen Fläche zeigen alle Punkte nach außen, bei einer Ebene liegen alle in derselben Hemisphäre. Übergibt man die erhaltenen Normalen an <code style="color:#22d3bf">curvature3d.shape_index</code>, ergibt sich das korrekte Vorzeichen für konkav/konvex.</p>
+<p>Wenn das skalenunabhängige Verhältnis der lokalen Kovarianz <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> ist, besitzt der Punkt keine definierte Normale und seine Zeile wird <code style="color:#22d3bf">NaN</code>. <code style="color:#22d3bf">~np.isfinite(result).all(1)</code> ist die Punktmaske; der Grund ist Rang kleiner 2 (kollinear oder koinzident). Nur wenn alle Punkte oder mehr als der feste Standardgrenzwert von 50% undefiniert sind, wird <code style="color:#22d3bf">ValueError</code> ausgelöst. Doppelte/ungültige Punkte entfernen oder <code style="color:#22d3bf">k</code> erhöhen, bis Scanlinien überbrückt werden. Der feste Grenzwert erhält Rückgabeform und Signatur der registrierten Op.</p>
 <p>Args:</p>
 <p>points: (N,3)-Punktwolke.</p>
 <p>k: Nachbarzahl für PCA und für den kNN-Graphen (gemeinsam).</p>
@@ -22,6 +23,7 @@
 <p>Returns:</p>
 <p>(N,3) global konsistente, orientierte Einheitsnormalen.</p>
 <p>Die 3d-Op <code style="color:#22d3bf">estimate_oriented_normals</code>, in die 2-D-Evolutionsregistry überbrückt. Die Implementierung ist dieselbe; nur die Aufrufkonvention ist an <code style="color:#22d3bf">op(v, a, b)</code> angepasst. <code style="color:#22d3bf">a</code> variiert <code style="color:#22d3bf">k</code> (Standard 20). <code style="color:#22d3bf">b</code> wird nicht verwendet.</p>
+<p>Bekannte Grenze: <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> erkennt nur einen numerisch exakten Rangverlust. In nahezu kollinearen Nachbarschaften, bei denen Rauschen das Verh?ltnis ?ber die Schwelle hebt, k?nnen die zur?ckgegebenen Normalen endlich, aber unzuverl?ssig sein. Bei einem Linienprofil mit Gesamtl?nge 10, Linienabstand 1, Rauschen sigma=1e-6 bis 1e-3 und k=5/20 blieben gemessen alle 1600/1600 Zeilen endlich; der Median des Winkelfehlers betrug 43?44 Grad.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

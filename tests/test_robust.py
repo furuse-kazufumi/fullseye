@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 import baseline
 import evolve
@@ -60,7 +61,23 @@ def _champ(seed, train, holdout, locked):
 
 def _run_robust(wd, champs, monkeypatch, extra=()):
     it = iter(champs)
-    monkeypatch.setattr(evolve, "run", lambda *a, **k: next(it))
+
+    def fake_run(problem, workdir, *args, **kwargs):
+        """Mirror evolve.run's paired artifacts. / evolve.run の対の成果物も模倣する。"""
+        champion = next(it)
+        path = Path(workdir)
+        path.mkdir(parents=True, exist_ok=True)
+        (path / f"champion_{problem}.json").write_text(
+            json.dumps(champion), encoding="utf-8"
+        )
+        (path / f"pareto_{problem}.json").write_text(
+            json.dumps({"problem": problem, "seed": champion["seed"],
+                        "history": [], "champion": champion}),
+            encoding="utf-8",
+        )
+        return champion
+
+    monkeypatch.setattr(evolve, "run", fake_run)
     monkeypatch.setattr(sys, "argv", ["robust.py", "--problem", "denoise",
                                       "--workdir", str(wd), "--seeds", str(len(champs)),
                                       "--gens", "1", "--pop", "2", *extra])

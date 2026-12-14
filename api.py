@@ -1823,52 +1823,6 @@ def _nary_by_name() -> dict:
 _NEAR_OP_POOL: tuple[str, ...] | None = None
 
 
-def _near_name_metrics(name: str, candidate: str):
-    """Return normalized edit, run, prefix, and sequence metrics.
-
-    The underscore-free form is only a spelling aid: the returned candidate is
-    still the public spelling. / アンダースコアを無視した綴りの指標を返すが、
-    返す候補そのものは公開名の綴りを保つ。
-    """
-    left = str(name).casefold().replace("_", "")
-    right = str(candidate).casefold().replace("_", "")
-    rows = list(range(len(right) + 1))
-    for i, char in enumerate(left, 1):
-        previous, rows[0] = rows[0], i
-        for j, other in enumerate(right, 1):
-            old = rows[j]
-            rows[j] = min(rows[j] + 1, rows[j - 1] + 1, previous + (char != other))
-            previous = old
-    distance = rows[-1]
-    import difflib
-    common = difflib.SequenceMatcher(None, left, right).find_longest_match(
-        0, len(left), 0, len(right)).size
-    shorter = max(1, min(len(left), len(right)))
-    prefix = 0
-    for left_char, right_char in zip(left, right):
-        if left_char != right_char:
-            break
-        prefix += 1
-    return (distance, common / shorter, prefix / shorter,
-            difflib.SequenceMatcher(None, left, right).ratio())
-
-
-def _near_name_shape(name: str, candidate: str):
-    """Return cheap normalized shape metrics before edit distance. / 編集距離前の軽い形状指標。"""
-    left, right = (str(name).casefold().replace("_", ""),
-                   str(candidate).casefold().replace("_", ""))
-    shorter = max(1, min(len(left), len(right)))
-    import difflib
-    match = difflib.SequenceMatcher(None, left, right)
-    common = match.find_longest_match(0, len(left), 0, len(right)).size
-    prefix = 0
-    for left_char, right_char in zip(left, right):
-        if left_char != right_char:
-            break
-        prefix += 1
-    return (left, right, common / shorter, prefix / shorter, match.ratio())
-
-
 def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
     """Return close public operator names. / 公開 op 名の近い候補を返す。
 
@@ -1879,7 +1833,6 @@ def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
     """
     if not isinstance(name, str) or not name or int(n) < 1:
         return []
-
     global _NEAR_OP_POOL
     if candidates is None and _NEAR_OP_POOL is None:
         candidates = {o.name for o in _ops.REGISTRY}
@@ -1893,50 +1846,9 @@ def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
         except Exception:  # noqa: BLE001 - suggestions must never replace the original error / 案内で本来のエラーを隠さない
             pass
         _NEAR_OP_POOL = tuple(sorted(candidates))
-    pool = tuple(sorted(set(_NEAR_OP_POOL if candidates is None else candidates)))
-    # SequenceMatcher is much cheaper than the edit-distance matrix, but it is
-    # still unnecessary for every name in the inventory on every typo.  Keep a
-    # small spelling neighbourhood first; prefix cases are added explicitly so
-    # shortened names such as ``otsu_thresh`` remain supported.
-    import difflib
-    normalized = {candidate: candidate.casefold().replace("_", "") for candidate in pool}
-    query = name.casefold().replace("_", "")
-    quick_names = set(difflib.get_close_matches(
-        query, sorted(set(normalized.values())), n=max(20, int(n) * 8), cutoff=0.45))
-    quick_names.update(right for right in normalized.values()
-                       if query.startswith(right) or right.startswith(query))
-    hits = []
-    for candidate in pool:
-        if candidate == name:
-            continue
-        if normalized[candidate] not in quick_names:
-            continue
-        left, right, common_ratio, prefix_ratio, sequence_ratio = _near_name_shape(name, candidate)
-        shorter = min(len(left), len(right))
-        max_len = max(len(left), len(right), 1)
-        # A user often types the beginning of a long op and then makes one
-        # final typo (``gaussy`` -> ``gaussian``).  This is not a close enough
-        # whole-string edit for a fixed distance gate, but the prefix is still
-        # strong evidence when only a short suffix is missing.
-        close_prefix = (shorter >= 4 and len(right) >= len(left)
-                        and len(right) - len(left) <= 3 and prefix_ratio >= 0.75
-                        and len(left) - int(prefix_ratio * shorter) <= 1)
-        # Keep the established ``otsu_thresh`` -> ``otsu`` spelling hint, but
-        # do not turn arbitrary interior substrings into suggestions.
-        close_prefix_of_query = (shorter >= 4 and left.startswith(right))
-        possible_edit = (abs(len(left) - len(right)) <= 2
-                         and common_ratio >= 0.25 and sequence_ratio >= 0.6)
-        if not (close_prefix or close_prefix_of_query or possible_edit):
-            continue
-        distance, _common, _prefix, _sequence = _near_name_metrics(name, candidate)
-        close_edit = (distance <= 2 and distance / max_len <= (1.0 / 3.0)
-                      and common_ratio >= 0.25 and sequence_ratio >= 0.6)
-        if close_edit or close_prefix or close_prefix_of_query:
-            rank = 0 if left == right else (1 if close_prefix_of_query else 2)
-            hits.append((rank, -sequence_ratio, distance / max_len,
-                         -prefix_ratio, -common_ratio, candidate))
-    hits.sort()
-    return [candidate for _rank, _distance, _prefix, _common, _sequence, candidate in hits[:int(n)]]
+    pool = _NEAR_OP_POOL if candidates is None else candidates
+    from fullseye.opsearch import near_names
+    return near_names(name, pool, int(n))
 
 
 def _did_you_mean(name: str) -> str:
@@ -2015,6 +1927,7 @@ class MissingBackendError(KeyError):
     """
 
     __module__ = "fullseye"
+    _fullseye_fail_closed = True
 
     def __str__(self):
         return str(self.args[0]) if self.args else ""
@@ -2268,7 +2181,7 @@ def explain_device(device: str = "auto", *, stages=None, shape=None, n: int = 1)
     ``FULLSEYE_DEVICE``)/ ``resolved``(:func:`resolve_device` の値)/ ``device``(実際に計算が走る装置)/
     ``path``(``accel`` / ``allow_single`` / ``allow_resident`` / ``allow_pipeline`` / ``cpu``、鎖で段ごとに
     違えば ``mixed``)/ ``reason``(``cpu`` を選んだ理由: ``requested_cpu`` / ``env_cpu`` / ``no_cuda`` /
-    ``vram_low`` / ``crossover`` / ``not_listed`` / ``chain_only`` / ``no_cupy`` / ``below_measured_size`` /
+    ``vram_low`` / ``crossover`` / ``not_listed`` / ``parity`` / ``chain_only`` / ``no_cupy`` / ``below_measured_size`` /
     ``native_not_wired``)。op にどの GPU 経路があるかは :func:`gpu_route.route` だけが決める。
     2 段以上なら ``stages``(段ごとの ``op`` / ``path`` / ``reason``)。空き VRAM を見たときは
     ``vram_free_mb`` / ``vram_min_free_mb``。
@@ -2329,7 +2242,7 @@ def _decide(device, stages, shape, n, assume_cuda: bool = False) -> dict:
     accelerated = gpu_route.accelerated_names()
     runnable = (lambda r: r is not None and r.kind in ("accel", "shadow")) if assume_cuda else gpu_route.runnable
     paths = device_policy.plan_paths(names, shape if auto else None, route_of=gpu_route.route,
-                                     runnable=runnable, auto=auto)
+                                     runnable=runnable, auto=auto, reason_of=gpu_route.cpu_fallback_reason)
     if not auto:
         return finish("cuda", paths)
     shadow_on = any(p.startswith("allow_") for p, _r in paths)
@@ -2365,6 +2278,7 @@ def _stage_names(stages) -> list:
 #: :func:`explain_pipeline` の切り替わりの理由の語彙(``reason`` が CPU 側の段の理由、``detail`` は台帳の根拠)。
 SWITCH_REASONS = {
     "not_listed": "GPU 経路が無い(手書き・許可リスト・native のどれにも無い)",
+    "parity": "CPU 正本との一致を測定できないため GPU 経路から外した",
     "crossover": "損益分岐: この大きさでは転送込みで GPU が CPU に勝たない(DEVICE_RULES.json)",
     "below_measured_size": "損益分岐: 倍率を測った大きさ未満(勝つと言えない)",
     "chain_only": "鎖の枠だけの経路で、隣が GPU の段でない(常駐でしか勝たない)",
@@ -2733,6 +2647,30 @@ def _check_image_volume_axis(v, op):
         % (op.name, op.in_sort, arr.shape, arr.shape[-1]))
 
 
+def _check_color_channel_axis(v, op):
+    """Return the typed-color channel-axis error, or ``None``.
+
+    Color operators accept grayscale, RGB, and RGBA arrays whose channel count
+    is on the final axis.  The generic ``count_channels`` feature is deliberately
+    excluded because its contract is to inspect arbitrary channel counts.  The
+    default policy records and warns while preserving the backend's historical
+    coercion; ``extra_checks='on'`` and ``on_error='raise'`` reject the ambiguous
+    3-D shape at this boundary.
+    """
+    if op.in_sort != "color" or op.name == "count_channels":
+        return None
+    arr = v if isinstance(v, np.ndarray) else None
+    if arr is None or arr.ndim != 3 or arr.shape[-1] in _IMAGE_LAST_AXIS_OK:
+        return None
+    return ValueError(
+        "op %r expects a color array with last-axis length 1, 3, or 4, got shape %s "
+        "(last axis %d). If channels are first, use np.moveaxis(x, 0, -1); for grayscale "
+        "use np.repeat(g[..., None], 3, -1); for a volume use a volume op. The default "
+        "policy preserves the historical numeric result but warns once per op; "
+        "extra_checks='on' or on_error='raise' refuses this input."
+        % (op.name, arr.shape, arr.shape[-1]))
+
+
 def _fssys():
     import fssystem
     return fssystem
@@ -2783,15 +2721,17 @@ def _annotate_raw(e, name, v) -> None:
 def _guard_input(v, op, policy):
     channel_axis = _check_channel_axis(v, op)
     volume_axis = _check_image_volume_axis(v, op)
+    color_axis = _check_color_channel_axis(v, op)
     err = (_check_input_empty(v, op) or _check_input_sort(v, op) or channel_axis
-           or _check_input_range(v, op) or volume_axis)
+           or _check_input_range(v, op) or volume_axis or color_axis)
     if err is None:
         return
     # §34's opt-in is deliberately stronger than the normal fallback policy:
     # the caller has asked the facade to distinguish colour/volume axes, so
     # continuing with a plausible 2-D answer would contradict that request.
     if (policy == "raise" or (_fssys().get_system("extra_checks") == "on"
-                               and (channel_axis is not None or volume_axis is not None))):
+                               and (channel_axis is not None or volume_axis is not None
+                                    or color_axis is not None))):
         raise err
     _bs.record(op.name, err, op.out_sort, source="input")
 
@@ -3027,6 +2967,8 @@ def _run_guarded(name, fn, policy, out_sort=None, v=None):
         except _bs.MissingDependencyError:   # fail-closed under every policy (see backend_safe)
             raise
         except Exception as e:           # noqa: BLE001 - recorded, sort-valid fallback
+            if getattr(e, "_fullseye_fail_closed", False):
+                raise
             if policy == "warn":
                 with _bs.quiet_warnings():
                     _bs.record(name, e, out_sort, source="op")
@@ -3069,6 +3011,19 @@ def _accel_reverse(accel) -> dict:
     return _ACCEL_REV[1]
 
 
+def _mark_gpu_decision_cpu(reason="gpu_failure"):
+    """Record the CPU path when a selected GPU backend did not actually run."""
+    dec = getattr(_DECISION, "value", None)
+    if not dec or dec.get("device") != "cuda":
+        return
+    dec = dict(dec)
+    dec.update(resolved="cpu", device="cpu", path="cpu", reason=reason,
+               _paths=["cpu"], _reasons=[reason])
+    if "stages" in dec:
+        dec["stages"] = [dict(row, path="cpu", reason=reason) for row in dec["stages"]]
+    _DECISION.value = dec
+
+
 def _try_fast(op, v, a, b):
     """CPU fast-twin path (``fast.py``, cv2/IPP). ``_NOACCEL`` when there is no twin.
 
@@ -3106,34 +3061,55 @@ def _try_accel(op, v, a, b, device):
     try:
         import accel
     except ImportError:
+        _mark_gpu_decision_cpu("no_accel_backend")
         return _NOACCEL
+    backend = accel
     try:
-        accel_name = _accel_reverse(accel).get(op.name)
+        if op.in_sort == "volume":
+            import accel_vol
+            accel_name = {core: name for name, (_fn, core) in accel_vol.VOL_ACCEL.items()}.get(op.name)
+            backend = accel_vol
+        elif op.name == "ncc_locate":
+            import accel_match
+            accel_name = accel_match.MATCH_ACCEL.get(op.name)
+            backend = accel_match
+        else:
+            accel_name = _accel_reverse(accel).get(op.name)
     except Exception as e:               # noqa: BLE001 - malformed table is a bug, not an absence
         if _bs.is_strict():
             raise
         _bs.record(op.name, e, op.out_sort, source="gpu")
+        _mark_gpu_decision_cpu("gpu_backend_error")
         return _NOACCEL
     if accel_name is None or (op.name in _GPU_OPEN and not _bs.is_strict()):
+        if accel_name is not None:
+            _mark_gpu_decision_cpu("gpu_breaker_open")
         return _NOACCEL                  # breaker open; strict mode retries so "raise" can raise
-    _falls_back = getattr(accel, "_b_falls_back", None)
+    _falls_back = getattr(backend, "_b_falls_back", None)
     if _falls_back is not None and _falls_back(accel_name, a, b):
         # 敵対的検証 2026-11-05 第 2 巡 T6: kernel は b の選ぶ端の扱い・構造要素を実装していない → core
+        _mark_gpu_decision_cpu("backend_contract")
         return _NOACCEL
     try:
-        if str(device) == "cuda" and getattr(accel, "_HAS_TORCH", False) and not cuda_available():
+        if str(device) == "cuda" and getattr(backend, "_HAS_TORCH", False) and not cuda_available():
             # torch が「CUDA なし」と答える機械では torch の kernel を起こさない(N117 の説明で記録して CPU へ)。
             # 以前は torch の生の例外に任せていたので、torch.cuda.is_available() だけが False の機械
             # (GPU のある loco で is_available を差し替えた門)では kernel が走ってしまい門が落ちていた。
             # torch を持たない差し替えの accel 表(故障注入の門)は従来どおり kernel を呼ぶ。
             raise RuntimeError("torch.cuda.is_available() is False")
-        return accel.run_batch(accel_name, [v], a, b, device)[0]
+        if backend is accel:
+            return backend.run_batch(accel_name, [v], a, b, device)[0]
+        if op.in_sort == "volume":
+            return backend.run_batch_vol(accel_name, [v], a, b, device)[0]
+        template = _ops._MATCH_CTX.get("template")
+        return backend.ncc_locate_batch([v], template, device)[0]
     except Exception as e:               # noqa: BLE001
         e = _explain_gpu_failure(device, e)
         if _bs.is_strict():
             raise e
         _GPU_OPEN.add(op.name)           # breaker opens: no more GPU attempts until reset_gpu()
         _bs.record(op.name, e, op.out_sort, source="gpu")
+        _mark_gpu_decision_cpu("gpu_failure")
         return _NOACCEL
 
 
@@ -3335,6 +3311,10 @@ def _apply_unrecorded(image, name, a, b, coerce, device, on_error, template, fas
     if decision.get("reason") == "chain_only":
         # 鎖の枠だけの経路(常駐でしか CPU に勝たない)は、明示の cuda でも単独では GPU に送らない。
         # 送ると「cpu / chain_only」と説明しながら GPU で走る(説明と実行が食い違う)。
+        device = "cpu"
+    elif decision.get("reason") == "parity":
+        # A parity-demoted route must not be sent to the bridge merely because
+        # the caller explicitly requested CUDA (CPU に戻した経路は明示 cuda でも橋へ送らない)。
         device = "cpu"
     shadow = decision.get("path") == "allow_single" and decision["device"] == "cuda"
     if template is None:
@@ -3941,6 +3921,10 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
             if decision["device"] == "cuda" and decision["_paths"]:
                 # 段ごとの経路(allow_* は影の区間、chain_only で cpu になった手書き経路は CPU 区間)
                 shadow_paths = list(decision["_paths"])
+            elif decision.get("reason") == "parity":
+                # A CUDA request with only CPU/parity stages stays on the CPU.
+                # (CPU/境界経路だけの CUDA 要求は CPU で実行する。)
+                device = "cpu"
 
     if isinstance(image, PrecisionUnion) and device != "cpu":
         image = image.to_dense()      # the lazy union path is CPU-only; the GPU bridge needs a dense array
@@ -3955,22 +3939,33 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
             v0 = _coerce_input(image, first_op) if coerce else image
             v0 = _contract_dtype(v0, first_op, policy)
             _guard_input(v0, first_op, policy)
+            precheck_error = None
             try:
                 with _bs.current_op("run_pipeline[gpu]"):
+                    if (str(device) == "cuda" and getattr(_bridge, "_TORCH", False)
+                            and not cuda_available()):
+                        precheck_error = RuntimeError("torch.cuda.is_available() is False")
+                        raise precheck_error
                     if policy == "raise":
                         with _bs.strict_mode(True):
                             return _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
                     return _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
             except Exception as e:       # noqa: BLE001 - bridge failed: recorded, then the CPU path runs
+                # Explain only the deliberate no-CUDA pre-check (意図した CUDA
+                # 不在検査だけを説明する)。A bridge failure must keep its
+                # original type and message (bridge 固有の型と文は保持する)。
+                explained = _explain_gpu_failure(device, e) if e is precheck_error else e
                 if policy == "raise":
-                    raise
+                    if explained is e:
+                        raise
+                    raise explained from e
                 if policy == "warn":
                     with _bs.quiet_warnings():
-                        _bs.record("run_pipeline[gpu]", e, None, source="gpu")
-                    warnings.warn("fullseye: GPU pipeline failed, running on CPU (%s)" % _bs._fmt_exc(e),
+                        _bs.record("run_pipeline[gpu]", explained, None, source="gpu")
+                    warnings.warn("fullseye: GPU pipeline failed, running on CPU (%s)" % _bs._fmt_exc(explained),
                                   FullseyeFallbackWarning, stacklevel=2)
                 else:
-                    _bs.record("run_pipeline[gpu]", e, None, source="gpu")
+                    _bs.record("run_pipeline[gpu]", explained, None, source="gpu")
 
     v = image
     for v in _pipeline_steps(image, norm, ops_, coerce, policy, _fast_on(fast)):

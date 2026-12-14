@@ -79,7 +79,18 @@ def test_lazy_torch_import_error_says_whether_torch_is_installed(monkeypatch):
 
 
 def test_list_ops_unknown_sort_is_refused_and_lists_the_known_ones():
-    with pytest.raises(ValueError, match="unknown sort 'nonsense'.*image"):
+    with pytest.raises(ValueError) as unrelated:
         fs.list_ops(sort="nonsense")
+    message = str(unrelated.value)
+    assert "unknown sort 'nonsense'" in message and "image" in message
+    assert "did you mean" not in message
+
+    with pytest.raises(ValueError) as typo:
+        fs.list_ops(sort="regoin")
+    typo_message = str(typo.value)
+    assert "did you mean: 'region'?" in typo_message
+    assert typo_message.count("'region'") == 1
+
     assert len(fs.list_ops(sort="")) == len(fs.list_ops())
     assert fs.list_ops(sort="region")
+    assert fs.list_ops(sort="IMAGE") == fs.list_ops(sort="image")

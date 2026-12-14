@@ -51,6 +51,17 @@ def test_records_follow_gpu_route():
     assert kinds[("native", "single")] + kinds[("native", "chain")] >= 14
 
 
+def test_otsu_public_docs_describe_pipeline_only():
+    """A parity-demoted single call is documented as pipeline-only."""
+    assert gpu_route.route("otsu", "single") is None
+    pipeline = gpu_route.route("otsu", "pipeline")
+    assert pipeline is not None and pipeline.kind == "accel"
+    info = opdocs.gpu_route_of("otsu")
+    assert info == {"kind": "accel", "use": "pipeline", "accel": "otsu",
+                    "ratio": None, "min_elements": None}
+    assert "otsu" in opdocs.gpu_status_text(info)
+
+
 def _notes():
     for path in (ROOT / "docs" / "ops").rglob("*.md"):
         text = path.read_text(encoding="utf-8")

@@ -43,7 +43,9 @@ as 0, indistinguishable from a uniform block; pair it with ``vol_local_std``
 to tell "no direction" from "no structure".  (3) Voxels whose tensor trace is
 below ``1e-6`` of the volume maximum return 0.
 
-Returns a ``(D, H, W)`` float64 volume in ``[0, 1]``.
+Returns a ``(D, H, W)`` float64 volume in ``[0, 1]``. A singleton axis
+has no measurable derivative and contributes a zero gradient component;
+axes of length two use the first-order finite difference supported there.
 
 ## 参考(サンプルデータ・文献)
 

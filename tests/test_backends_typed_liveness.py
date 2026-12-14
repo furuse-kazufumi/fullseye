@@ -656,11 +656,20 @@ KNOWN_NONFINITE_BY_CONTRACT = {
         "the graph disconnects and unreachable points are inf by definition "
         "(geodesic3d docstring: 不達は inf). A finite fill would be a fabricated "
         "distance.",
+    "tb_estimate_oriented_normals":
+        "NaN rows mark points whose neighborhood covariance has rank below two; "
+        "replacing them with finite vectors would fabricate a surface normal.",
+    "tb_estimate_point_normals":
+        "NaN rows mark points whose neighborhood covariance has rank below two; "
+        "replacing them with finite vectors would fabricate a surface normal.",
+    "tb_estimate_normals":
+        "NaN rows mark points whose neighborhood covariance has rank below two; "
+        "replacing them with finite vectors would fabricate a surface normal.",
 }
 
 
 def _finite_battery(gk):
-    """Generator samples (3 seeds) + degenerate zeros/ones of the same shape."""
+    """Generator samples + degenerate zeros/ones; points also get a mixed-rank cloud."""
     g = _gens()[gk]
     out = []
     for seed in (1, 7, 29):
@@ -676,6 +685,9 @@ def _finite_battery(gk):
                 out.append(np.ones_like(a))
             except Exception:                            # noqa: BLE001
                 pass
+    if gk == "points":
+        import op_probe
+        out.append(op_probe.structured_points())
     return out
 
 

@@ -15,6 +15,42 @@ HAS = X._HAS_TORCH
 skip = pytest.mark.skipif(not HAS, reason="torch 不在")
 
 
+def test_moment_axes_validates_weight_contract_but_keeps_zero_sum_nan():
+    points = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [10.0, 0.0, 0.0]])
+    with pytest.raises(ValueError, match="non-negative"):
+        X.moment_axes(points, [2.0, -1.0, 0.0])
+    with pytest.raises(ValueError, match="finite"):
+        X.moment_axes(points, [1.0, np.inf, 1.0])
+    with pytest.raises(ValueError, match="same length"):
+        X.moment_axes(points, [1.0, 1.0])
+    with np.errstate(all="ignore"):
+        centroid, axes, eigvals = X.moment_axes(points, [0.0, 0.0, 0.0])
+    assert np.isnan(centroid).all() and np.isnan(axes).all() and np.isnan(eigvals).all()
+
+
+def test_moment_axes_accepts_zero_weight_and_unweighted_points():
+    points = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [10.0, 0.0, 0.0]])
+    weighted = X.moment_axes(points, [1.0, 0.0, 1.0])[0]
+    unweighted = X.moment_axes(points)[0]
+    assert np.allclose(weighted, [5.0, 0.0, 0.0])
+    assert np.allclose(unweighted, [11.0 / 3.0, 0.0, 0.0])
+
+
+@pytest.mark.parametrize("points", [
+    np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+    np.zeros((3, 4)),
+    np.array([[0.0, 0.0, np.nan]]),
+])
+def test_moment_axes_and_match_pca_reject_non_3d_clouds(points):
+    valid = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+    with pytest.raises(ValueError, match=r"finite \(N, 3\) cloud"):
+        X.moment_axes(points)
+    with pytest.raises(ValueError, match=r"finite \(N, 3\) cloud"):
+        X.match_pca(points, valid)
+    with pytest.raises(ValueError, match=r"finite \(N, 3\) cloud"):
+        X.match_pca(valid, points)
+
+
 @skip
 def test_phase_corr_recovers_shift():
     a = np.random.default_rng(0).random((32, 32, 32))
@@ -55,6 +91,44 @@ def test_points_to_voxel_and_mip():
     assert vol.shape == (24, 24, 24) and vol.sum() > 0
     mips = X.voxel_to_mips(vol)
     assert len(mips) == 3 and all(m.shape == (24, 24) for m in mips)
+
+
+def test_voxel_to_mips_rejects_ambiguous_dimensions_and_keeps_rgb_channels():
+    """MIP input shapes fail closed / 曖昧な次元を拒否し RGB はチャンネル別に投影する。"""
+    invalid = (
+        np.zeros((2, 3, 4, 5)),
+        np.zeros((1, 2, 3, 4)),
+        np.zeros((2, 3, 4, 3, 1)),
+        np.zeros((2, 3)),
+        np.zeros((0, 3, 4)),
+    )
+    for value in invalid:
+        with pytest.raises(ValueError, match=r"voxel_to_mips.*shape"):
+            X.voxel_to_mips(value)
+
+    single = X.voxel_to_mips(np.zeros((1, 3, 4)))
+    assert [item.shape for item in single] == [(3, 4), (1, 4), (1, 3)]
+
+    singleton_channel = X.voxel_to_mips(np.zeros((2, 3, 4, 1)))
+    assert [item.shape for item in singleton_channel] == [(3, 4, 1), (2, 4, 1), (2, 3, 1)]
+
+    rgb = np.arange(2 * 3 * 4 * 3, dtype=np.float64).reshape(2, 3, 4, 3)
+    got = X.voxel_to_mips(rgb)
+    assert len(got) == 3
+    expected = [rgb.max(axis=0), rgb.max(axis=1), rgb.max(axis=2)]
+    assert all(np.array_equal(actual, wanted) for actual, wanted in zip(got, expected))
+
+
+def test_match_mip_2d_rejects_non_3d_scene_or_model():
+    """2-D MIP matching names bad volumes / 2-D MIP マッチングは不正な体積を名指しで拒否する。"""
+    scene = np.zeros((4, 5, 6))
+    for model in (np.zeros((2, 3, 4, 1)), np.zeros((2, 3, 4, 3)), np.zeros((1, 2, 3, 4))):
+        with pytest.raises(ValueError, match=r"match_mip_2d: model_vol.*3-D"):
+            X.match_mip_2d(scene, model)
+    with pytest.raises(ValueError, match=r"match_mip_2d: scene_vol.*3-D"):
+        X.match_mip_2d(np.zeros((2, 3, 4, 1)), scene)
+    with pytest.raises(ValueError, match=r"match_mip_2d: scene_vol.*3-D"):
+        X.match_mip_2d(np.zeros((2, 3, 4, 1)), np.zeros((2, 3, 4, 1)))
 
 
 @skip
@@ -130,6 +204,37 @@ def test_mesh_to_voxel_matches_translation():
     true = tuple(int(round((c2 - c1) * 39))
                  for c1, c2 in zip([0.4, 0.5, 0.5], [0.5, 0.55, 0.45]))
     assert sum(abs(a - t) for a, t in zip(sh, true)) <= 2
+
+
+@pytest.mark.parametrize("faces", [
+    np.array([[-1, 0, 1]]), np.array([[3.5, 0.0, 1.0]]),
+    np.array([[0, 1]]), np.array([[0, 1, 4]]),
+])
+def test_mesh_sampling_rejects_invalid_face_indices_before_indexing(faces):
+    vertices = np.array([[0.0, 0.0, 0.0], [3.0, 0.0, 0.0],
+                         [0.0, 2.0, 0.0], [0.0, 0.0, 4.0]])
+    with pytest.raises(ValueError, match="faces|face index"):
+        X.mesh_to_points(vertices, faces, samples=8, seed=17)
+    with pytest.raises(ValueError, match="faces|face index"):
+        X.mesh_to_voxel(vertices, faces, size=6,
+                        bounds=(np.zeros(3), np.full(3, 4.0)), samples=8, smooth=0.0)
+
+
+def test_mesh_to_points_keeps_fixed_seed_samples_for_valid_faces():
+    vertices = np.array([[0.0, 0.0, 0.0], [3.0, 0.0, 0.0],
+                         [0.0, 2.0, 0.0], [0.0, 0.0, 4.0]])
+    actual = X.mesh_to_points(vertices, np.array([[3, 0, 1]]), samples=8, seed=17)
+    expected = np.array([
+        [1.2973805605546662, 0.0, 1.2157027346469245],
+        [1.8280204111353104, 0.0, 1.5014808254327399],
+        [0.02077973854280468, 0.0, 2.95613002677237],
+        [0.5372516217397036, 0.0, 0.8670810860913414],
+        [0.49476664057918707, 0.0, 3.0053643671458445],
+        [1.6141262713984075, 0.0, 1.8388863618273628],
+        [1.2989891513181222, 0.0, 1.5973989629119858],
+        [1.3557276715114552, 0.0, 2.045253673982094],
+    ])
+    np.testing.assert_allclose(actual, expected, rtol=0.0, atol=1e-15)
 
 
 @skip
@@ -789,6 +894,79 @@ def test_refine_lk_lm_reject_bad_init_pos():
             fn(vol, vol, {"z": 0})
         with pytest.raises(ValueError, match="init_pos"):
             fn(vol, vol, [1.0, 2.0])                               # 2 成分
+
+
+@pytest.mark.parametrize("shape, expected", [
+    ((0, 16, 16), "scene is empty"),
+    ((16, 0, 16), "scene is empty"),
+    ((0, 1, 8), "scene is empty"),
+])
+def test_refinement_empty_volume_names_argument_before_axis_validation(shape, expected):
+    """Empty scene/score volumes report their named argument before axis checks."""
+    empty = np.zeros(shape, dtype=np.float32)
+    template = np.ones((2, 2, 2), dtype=np.float32)
+    assert expected.endswith("is empty")
+    for fn in (X.refine_translation_lk, X.refine_lm):
+        with pytest.raises(ValueError, match=expected):
+            fn(empty, template, [1, 1, 1], iters=1)
+    with pytest.raises(ValueError, match="score is empty"):
+        X.refine_peak_newton(empty, [1, 1, 1], max_iter=1)
+
+
+@pytest.mark.parametrize("fn", [X.refine_translation_lk, X.refine_lm])
+def test_refinement_volume_shape_errors_name_argument(fn):
+    """Shape and singleton-axis failures identify scene/template, not only the op."""
+    scene = np.ones((8, 8, 8), dtype=np.float32)
+    template = np.ones((2, 2, 2), dtype=np.float32)
+    with pytest.raises(ValueError, match=r": volume must be a 3-D array") as exc:
+        fn(scene[:, :, 0], template, [1, 1, 1], iters=1)
+    assert f"{fn.__name__}: scene" in str(exc.value)
+
+    with pytest.raises(ValueError, match=r": volume must be a 3-D array") as exc:
+        fn(scene, template[:, :, 0], [1, 1, 1], iters=1)
+    assert f"{fn.__name__}: template" in str(exc.value)
+
+    singleton_scene = np.random.default_rng(1207).normal(size=(1, 8, 8)).astype(np.float32)
+    singleton_template = singleton_scene[:, 1:3, 1:3].copy()
+    if fn is X.refine_lm:
+        with pytest.raises(ValueError, match=r": volume axes must be at least 2 samples") as exc:
+            fn(singleton_scene, singleton_template, [0, 1, 1], iters=1)
+        assert f"{fn.__name__}: scene" in str(exc.value)
+    else:
+        pytest.importorskip("torch", reason="the singleton success path is torch-backed (CI installs torch only on py3.11)")
+        got = fn(singleton_scene, singleton_template, [0, 1, 1], iters=1)
+        assert got.shape == (3,) and np.isfinite(got).all()
+
+    with pytest.raises(ValueError, match=r": template is empty") as exc:
+        fn(scene, np.zeros((0, 2, 2), dtype=np.float32), [1, 1, 1], iters=1)
+    assert f"{fn.__name__}: template" in str(exc.value)
+
+
+def test_3d_volume_singletons_and_pyramid_levels():
+    """LK/scene-flow/peak accept singleton axes; LM keeps its 2-sample contract."""
+    pytest.importorskip("torch", reason="LK/scene-flow/peak are torch-backed (CI installs torch only on py3.11)")
+    rng = np.random.default_rng(1205)
+    for shape, template_shape, init_pos in (
+        ((1, 8, 8), (1, 4, 4), (0, 2, 2)),
+        ((8, 1, 8), (4, 1, 4), (2, 0, 2)),
+        ((8, 8, 1), (4, 4, 1), (2, 2, 0)),
+    ):
+        scene = rng.normal(size=shape).astype(np.float32)
+        template = rng.normal(size=template_shape).astype(np.float32)
+        got = X.refine_translation_lk(scene, template, init_pos, iters=1)
+        assert got.shape == (3,) and np.isfinite(got).all()
+        with pytest.raises(ValueError, match="at least 2 samples"):
+            X.refine_lm(scene, template, init_pos, iters=1)
+        peak = X.refine_peak_newton(scene, init_pos, max_iter=1)
+        assert peak.shape == (4,) and np.isfinite(peak).all()
+        flow = X.scene_flow_lk(scene, scene, levels=1, iters=1)
+        assert flow.shape == (3,) + shape and np.isfinite(flow).all()
+
+    volume = rng.normal(size=(2, 8, 8)).astype(np.float32)
+    with pytest.raises(ValueError, match="at most 2 levels"):
+        X.scene_flow_lk(volume, volume, levels=3, iters=1)
+    flow = X.scene_flow_lk(volume, volume, levels=2, iters=1)
+    assert flow.shape == (3, 2, 8, 8) and np.isfinite(flow).all()
 
 
 def test_icp_point2plane_rejects_normals_mismatch():

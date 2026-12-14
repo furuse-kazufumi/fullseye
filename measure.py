@@ -38,11 +38,36 @@ def angle(p0, p1) -> float:
 
 
 def profile_stats(prof) -> dict:
-    """min / max / mean / and the index of the strongest edge (|gradient| peak)."""
+    """min / max / mean / and the index of the strongest edge (|gradient| peak).
+
+    1 点の profile には推定できる勾配がないため ``edge_at=0`` と定義する。
+    A one-sample profile has no estimable gradient, so its documented sentinel is
+    ``edge_at=0``; its finite sample still defines min, max, and mean. Empty input
+    is rejected with a named ``ValueError``.
+    """
     p = np.asarray(prof, np.float64)
-    g = np.abs(np.gradient(p if p.ndim == 1 else p.mean(-1)))
-    return {"n": int(len(p)), "min": float(np.min(p)), "max": float(np.max(p)),
-            "mean": float(np.mean(p)), "edge_at": int(np.argmax(g))}
+    n = len(p)
+    if n == 0:
+        raise ValueError("profile_stats: prof is empty — pass at least one sample")
+    trace = p if p.ndim == 1 else p.mean(-1)
+    edge_at = 0
+    if n > 1:
+        if not np.isfinite(trace).all():
+            # 非有限入力に対する従来の NumPy の位置規約も変えない。
+            edge_at = int(np.argmax(np.abs(np.gradient(trace))))
+        elif n == 2:
+            edge_at = 0  # 前進差分と後退差分が同じなので先頭が tie-break。
+        else:
+            best = float(abs(trace[1] - trace[0]))
+            inner = np.abs(trace[2:] - trace[:-2]) * 0.5
+            inner_at = int(np.argmax(inner))
+            if float(inner[inner_at]) > best:
+                best = float(inner[inner_at])
+                edge_at = inner_at + 1
+            if float(abs(trace[-1] - trace[-2])) > best:
+                edge_at = n - 1
+    return {"n": int(n), "min": float(np.min(p)), "max": float(np.max(p)),
+            "mean": float(np.mean(p)), "edge_at": edge_at}
 
 
 def region_perimeter_estimate(region, method: str = "skimage") -> float:

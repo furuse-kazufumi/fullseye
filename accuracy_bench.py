@@ -20,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
+from fslib import FsValueError, check_count
 import evolve
 import ops
 import problems
@@ -38,6 +39,8 @@ def _score_fixed_genome(prob, genome, data) -> float:
 
 
 def bench_problem(name, workdir, gens, pop, seed, n_train, n_holdout, size, random_samples):
+    pop = check_count(pop, "pop", "accuracy_bench.bench_problem")
+    random_samples = check_count(random_samples, "random_samples", "accuracy_bench.bench_problem")
     prob = problems.PROBLEMS[name]
     tr = prob.make(n_train, size, seed)
     ho = prob.make(n_holdout, size, seed + 10_000)
@@ -76,6 +79,8 @@ def bench_problem(name, workdir, gens, pop, seed, n_train, n_holdout, size, rand
 
 def run(workdir="out/accuracy_bench", gens=8, pop=10, seed=0, n_train=6, n_holdout=4,
         size=32, random_samples=80, problem_names=None):
+    pop = check_count(pop, "pop", "accuracy_bench.run")
+    random_samples = check_count(random_samples, "random_samples", "accuracy_bench.run")
     os.makedirs(workdir, exist_ok=True)
     names = problem_names or list(problems.PROBLEMS)
     rows = []
@@ -129,9 +134,14 @@ def main() -> int:
     ap.add_argument("--problems", default=None, help="comma-separated subset")
     ap.add_argument("--md", default="docs/ACCURACY_BENCH.md")
     a = ap.parse_args()
+    try:
+        pop = check_count(a.pop, "pop", "accuracy_bench.main")
+        random_samples = check_count(a.random_samples, "random_samples", "accuracy_bench.main")
+    except FsValueError as exc:
+        ap.error(str(exc))
     names = [s.strip() for s in a.problems.split(",")] if a.problems else None
-    result = run(a.workdir, a.gens, a.pop, a.seed, a.n_train, a.n_holdout, a.size,
-                 a.random_samples, names)
+    result = run(a.workdir, a.gens, pop, a.seed, a.n_train, a.n_holdout, a.size,
+                 random_samples, names)
     Path(a.workdir, "accuracy_bench.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     os.makedirs(os.path.dirname(a.md) or ".", exist_ok=True)
     Path(a.md).write_text(to_markdown(result), encoding="utf-8")

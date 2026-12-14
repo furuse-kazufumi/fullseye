@@ -14,6 +14,7 @@ import io
 import importlib.metadata
 import importlib.util
 import json
+import ntpath
 import os
 import shlex
 import ssl
@@ -25,6 +26,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Optional, Sequence
 
 import backend_safe
+from fullseye.shellquote import quote_powershell_arg, render_powershell_command
 
 
 # 日英のトラブルシューティング表と同じ順に保つ。 / Keep the order of both troubleshooting tables.
@@ -86,11 +88,24 @@ def _quote_bash(part: str) -> str:
 
 def _render_command(command: Command) -> dict[str, str]:
     """表示の直前に一か所だけで shell 用にエスケープする。 / Escape commands in one place, immediately before display."""
-    powershell = command.powershell_script or " ".join(_quote_powershell(part) for part in command.powershell)
+    if command.powershell_script:
+        powershell = command.powershell_script
+    elif command.powershell == command.bash:
+        powershell = render_powershell_command(command.powershell)
+    else:
+        # ``_shell`` tokens may intentionally contain PowerShell grammar.  Only
+        # the command path is always literal; later tokens retain that grammar.
+        head = quote_powershell_arg(command.powershell[0]) if command.powershell else ""
+        tail = [_quote_powershell(part) for part in command.powershell[1:]]
+        powershell = " ".join([head, *tail])
+        if head.startswith("'"):
+            powershell = "& " + powershell
     # 空白を含む実行ファイルは call operator が必要。無いと ScriptBlock は引用パスをコマンドでなく文字列式として読む。
     # A quoted executable needs PowerShell's call operator; otherwise ScriptBlock
     # parses the quoted path as a string expression instead of a command invocation.
-    if command.powershell and any(c.isspace() for c in command.powershell[0]):
+    if (command.powershell and command.powershell != command.bash
+            and not powershell.startswith("& ")
+            and any(c.isspace() for c in command.powershell[0])):
         powershell = "& " + powershell
     return {
         "powershell": powershell,
@@ -292,7 +307,7 @@ def collect(*, env: Optional[dict[str, str]] = None, executable: Optional[str] =
     ))
     path_sep = ";" if windows else os.pathsep
     path_parts = [p for p in environment.get("PATH", "").split(path_sep) if p]
-    exe_dir = (exe.rsplit("\\", 1)[0] if windows and "\\" in exe else os.path.dirname(exe))
+    exe_dir = ntpath.dirname(exe) if windows else os.path.dirname(exe)
     has_python_dir = exe_dir in path_parts
     command_names = ("python.exe", "py.exe", "python", "py") if windows else ("python", "python3")
     has_python_command = any((Path(folder) / name).is_file() for folder in path_parts for name in command_names)

@@ -17,7 +17,7 @@
 <p>min_radius: इस EDT मान या उससे कम वाले कमजोर ridge को हटाने का threshold (default 0 = कुछ नहीं हटता)। noise दबाने के लिए।</p>
 <p>Returns:</p>
 <p>ridge_mask (bool 3D): medial voxel।</p>
-<p>edt (float64 3D): हर voxel से background तक की Euclidean distance (= local radius)।</p>
+<p>edt (float64 3D): हर voxel से background तक की Euclidean distance (= local radius)। EDT के लिए array के बाहर को background माना जाता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

@@ -9,9 +9,10 @@ Zung 2017、Dmitriev 2018、ConnectomeBench 2025)はすべて深層学習で候�
 * 融合の疑い = ラベルの**内部**を横切る膜の弦(``seg_membrane_chord_score``)。閉じた輪(ミトコンドリア)は除く。
 * 分断の疑い = 膜の無い境界(``seg_boundary_membrane_gap``)。
 
-**主張は 1 つだけ**: 正解ラベルに人工の融合・分断を仕込み、閾値を訓練断面で選んで**別の断面**で測ると
-(``holdout_threshold``)、膜の無い境界は分断を、内部の弦は融合を、乱数や大きさの基準より確実に指す。
-数字は評価断面の AUC / TPR / FPR。
+**主張**: 正解ラベルに人工の融合・分断を仕込み、閾値を訓練断面で選んで**別の断面**で測る
+(``holdout_threshold``)。CREMI では膜の無い境界は分断を、内部の弦は融合を、乱数や大きさの基準より
+確実に指す。合成の代替では分断だけを同じ主張に使う。融合は「大きな 2 細胞の和」が正例になるため
+大きさだけで完全分離し、この代替データから弦の優位を主張しない。数字は評価断面の AUC / TPR / FPR。
 
 図:
 1. ``second_opinion_slice``: 評価断面 1 枚 —— 生 EM | 膜応答 | 重ね描き(白 = ラベル境界、マゼンタ = 融合の
@@ -112,12 +113,13 @@ def process_slice(raw, lab, z, knobs):
     is_merge = np.isin(chord["label"], list(merged_ids))
     pair_keys = list(zip(gap["label_a"].tolist(), gap["label_b"].tolist()))
     is_split = np.array([k in split_pairs for k in pair_keys], bool)
-    # ★面積で揃える: 仕込んだ融合は「min_area 以上の 2 ラベルの和」なので必ず大きい。負例をそのまま
-    #   使うと「大きいラベル = 怪しい」だけで AUC が出てしまう(最初の実測: 弦 0.86 に対し面積だけで 0.87)。
-    #   負例は正例と同じ下限(2 × merge_area)以上の成分に限り、基準の「面積だけ」も同じ集合で測る。
-    matched = (chord["area"] >= 2 * knobs["merge_area"]) | is_merge
+    # ★面積の下限だけを揃える: 仕込んだ融合は「min_area 以上の 2 ラベルの和」なので必ず大きい。負例を
+    #   そのまま使うと「大きいラベル = 怪しい」だけで AUC が出る。負例を同じ下限(2 × merge_area)以上に
+    #   限るが、分布そのものは揃わない。だから「面積だけ」も同じ集合で測り、残る交絡を数値で露出する。
+    # Match only the area floor, not the distributions; the size-only baseline exposes residual confounding.
+    eligible = (chord["area"] >= 2 * knobs["merge_area"]) | is_merge
     return {"M": M, "cut": cut, "chord": chord, "gap": gap, "is_merge": is_merge, "is_split": is_split,
-            "merged_ids": merged_ids, "split_pairs": split_pairs, "lab": lab, "matched": matched,
+            "merged_ids": merged_ids, "split_pairs": split_pairs, "lab": lab, "eligible": eligible,
             "merge_area": chord["area"].astype(float), "split_len": gap["length"].astype(float)}
 
 
@@ -224,9 +226,9 @@ def main() -> int:
     train, test = results[:half], results[half:]
 
     def sel(r, key, positive):
-        """正例 / 負例の行(融合は面積で揃えた集合の中だけ)。"""
+        """正例 / 負例の行(融合は面積下限を揃えた集合)。/ Rows above the shared area floor."""
         flag = r["is_merge"] if key == "chord" else r["is_split"]
-        m = (flag if positive else ~flag) & (r["matched"] if key == "chord" else True)
+        m = (flag if positive else ~flag) & (r["eligible"] if key == "chord" else True)
         return m
 
     def scores(part, key, flag):
@@ -266,10 +268,18 @@ def main() -> int:
             name_, h["tau"], h["train_auc"], h["test_auc"], h["test_tpr"], h["test_fpr"], h["n_test_pos"], h["n_test_neg"]))
         print("%-24s random AUC %.2f   size-only AUC %.2f" % ("", summary[key + "_random"]["test_auc"], summary[key + "_size"]["test_auc"]))
 
-    # 真値: 分断は膜の無い境界でほぼ確実、融合は弦で乱数・大きさより上(数字は評価断面)
+    # 真値: 分断は膜の無い境界でほぼ確実。融合の優位は実データだけで主張し、合成では大きさの
+    # 交絡を逆向きの門として固定する。/ Claim chord superiority only on real data; pin the synthetic confound.
     assert summary["gap"]["test_auc"] >= (0.9 if real else 0.95), summary["gap"]
     assert summary["chord"]["test_auc"] >= (0.65 if real else 0.8), summary["chord"]
-    assert summary["chord"]["test_auc"] > summary["chord_random"]["test_auc"] + 0.1
+    if real:
+        assert summary["chord"]["test_auc"] > summary["chord_random"]["test_auc"] + 0.1
+        assert summary["chord"]["test_auc"] > summary["chord_size"]["test_auc"]
+    else:
+        assert summary["chord_size"]["test_auc"] > summary["chord"]["test_auc"]
+        print("LIMITATION: synthetic merges are size-confounded: size-only AUC %.2f > chord AUC %.2f; "
+              "this surrogate does not support a chord-over-size claim" %
+              (summary["chord_size"]["test_auc"], summary["chord"]["test_auc"]))
     assert summary["gap"]["test_auc"] > summary["gap_size"]["test_auc"]
     assert 0.25 <= summary["gap_random"]["test_auc"] <= 0.75
     assert summary["gap"]["train_fpr"] <= 0.05 + 1e-9                          # 閾値は訓練側の FPR で選ぶ
@@ -292,7 +302,8 @@ def main() -> int:
                        caption="ROC on the held-out slices; thresholds were chosen on the other half", xlim=(0, 1), ylim=(0, 1))
         figs.save_table("holdout_numbers", ["detector", "tau (train)", "train AUC", "test AUC", "test TPR", "test FPR", "test pos / neg"], rows,
                         title="second opinion vs baselines (held-out slices)",
-                        caption="tau = smallest threshold with train FPR <= 5 %; every number in the test columns comes from slices the threshold never saw")
+                        caption="tau = smallest threshold with train FPR <= 5 %; every test number is held out" +
+                                ("" if real else "; synthetic merge scores are size-confounded, so size is a limitation baseline"))
         assert not figs.errors(), figs.errors()
     print("elapsed %.0fs" % (time.time() - t0))
     print("\nPASS")

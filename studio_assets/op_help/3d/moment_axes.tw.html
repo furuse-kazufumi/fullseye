@@ -9,7 +9,9 @@
 <p>定義：將<code style="color:#22d3bf">w</code>標準化為總和1，質心<code style="color:#22d3bf">c = Σ w p</code>，散點矩陣<code style="color:#22d3bf">C = Σ w (p−c)(p−c)ᵀ</code> （協方差。慣性張量<code style="color:#22d3bf">tr(C)I − C</code>和特徵向量是通用的，但特徵值的順序相反）透過<code style="color:#22d3bf">eigh</code>。拆卸。 <code style="color:#22d3bf">axes[:, i]</code> 是第 i 個最大特徵值的主軸（依降序排列）。特徵值是變異數（長度²）。</p>
 <p style="margin:2px 0 2px 12px">• 特徵向量的符號是任意的，並且“axes”可以是左手的（det=−1）（“match_pca”設定第三個軸</p>
 <p>（顛倒過來使其成為右手）。</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">weights</code> 的長度為 N。 0 的和除以 0 時為 NaN（無例外）。 0 分顯然是一個 ValueError。</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">weights</code> 是長度為 N 的有限、非負陣列。允許 0 權重。</p>
+<p>保持既有約定: 權重總和為 0 時除以 0 得到 NaN(不拋出例外)。</p>
+<p>點數為 0 時明確拋出 ValueError。</p>
 <p style="margin:2px 0 2px 12px">• 如果主軸是退化的（例如球體），則軸的方向是不確定的。</p>
 <p>後來：<code style="color:#22d3bf">match_pca</code>，<code style="color:#22d3bf">obb</code>（定向 bbox），旋轉到規範態度。</p>
 <p>空輸入（0 個元素的“points”）會導致 ValueError。</p>

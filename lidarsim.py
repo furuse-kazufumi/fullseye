@@ -322,7 +322,9 @@ def _triangle_bins(Vs: np.ndarray, F: np.ndarray, spec) -> tuple:
 
     sel = keep & all_cols
     tri_list.append(idx[sel]); r0_list.append(r0[sel]); r1_list.append(r1[sel])
-    c0_list.append(np.zeros(int(sel.sum()), np.int64)); c1_list.append(np.full(int(sel.sum()), na - 1, np.int64))
+    n_all_cols = int(np.sum(sel, dtype=np.int64))
+    c0_list.append(np.zeros(n_all_cols, np.int64))
+    c1_list.append(np.full(n_all_cols, na - 1, np.int64))
 
     part = keep & ~all_cols
     neg = part & (c0 < 0)
@@ -409,7 +411,7 @@ def lidar_scan(V, F, spec, T_sensor, *, labels=None, seed: int = 0) -> dict:
     if tri.size:
         width = c1 - c0 + 1
         count = (r1 - r0 + 1) * width
-        cum = np.concatenate([[0], np.cumsum(count)])
+        cum = np.concatenate([[0], np.cumsum(count, dtype=np.int64)])
         total = int(cum[-1])
         for s in range(0, total, _PAIR_CHUNK):
             p = np.arange(s, min(s + _PAIR_CHUNK, total), dtype=np.int64)

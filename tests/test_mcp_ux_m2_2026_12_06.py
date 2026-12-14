@@ -84,4 +84,6 @@ def test_all_listed_samples_have_bilingual_descriptions(mcp_store) -> None:
     rows = result["structuredContent"]["sample_details"]
     assert rows and all(row["what"] and row["what_ja"] for row in rows)
     manifest = json.loads((Path(SAMPLE_DIR) / "manifest.json").read_text(encoding="utf-8"))
-    assert all(item.get("description") and item.get("description_ja") for item in manifest["images"])
+    images = manifest["images"]
+    assert images
+    assert all(item.get("description") and item.get("description_ja") for item in images)

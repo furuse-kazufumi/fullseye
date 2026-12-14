@@ -17,7 +17,7 @@
 <p>min_radius: 丢弃 EDT 值不超过此值的弱脊的阈值(默认 0 = 不丢弃)。用于抑制噪声。</p>
 <p>Returns:</p>
 <p>ridge_mask (bool 3D): medial voxel。</p>
-<p>edt (float64 3D): 各 voxel 到背景的欧氏距离(= 局部半径)。</p>
+<p>edt (float64 3D): 各 voxel 到背景的欧氏距离(= 局部半径)。计算 EDT 时将数组外视为背景。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

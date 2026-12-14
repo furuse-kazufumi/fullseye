@@ -40,6 +40,10 @@ recovers slowly. What converges fast is the *forward consistency*:
 re-blurring the estimate reproduces the observation almost exactly (that
 is the quantity the RL update actually optimises).
 
+``clip_tiny`` floors only the forward-model denominator. It does not set
+the initial estimate's scale; every positive finite value therefore keeps
+the arithmetic finite, although an excessively large floor suppresses the update.
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

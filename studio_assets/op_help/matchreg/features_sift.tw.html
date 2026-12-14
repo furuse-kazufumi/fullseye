@@ -13,7 +13,7 @@
 <p>Args:</p>
 <p>image: 2-D の濃淡画像(値の尺度は [0, 1] を想定。コントラストのしきい値がこの尺度)。</p>
 <p>n_octaves: オクターブ数。<code style="color:#22d3bf">None</code> なら <code style="color:#22d3bf">log2(min(H, W)) - 3</code>(最低 1)。</p>
-<p>n_scales: 1 オクターブあたりの尺度の数(Lowe の s、既定 3)。</p>
+<p>n_scales: 1 オクターブあたりの尺度の数(Lowe の s、既定 3)。最短辺から決める安全上限まで。</p>
 <p>sigma: 土台の σ(既定 1.6)。原画像は σ=0.5 のぼけを持つと仮定する。</p>
 <p>contrast_threshold: 低コントラストを捨てるしきい値(既定 0.04)。</p>
 <p>edge_threshold: 稜線を捨てる固有値比 r(既定 10)。</p>
@@ -24,7 +24,8 @@
 <p><code style="color:#22d3bf">angle</code> (N,) [度] / <code style="color:#22d3bf">response</code> (N,) / <code style="color:#22d3bf">octave</code> (N,) / <code style="color:#22d3bf">descriptors</code> (N,128) float32 /</p>
 <p><code style="color:#22d3bf">descriptor_kind=&quot;float&quot;</code> / <code style="color:#22d3bf">image_shape</code>。</p>
 <p>Raises:</p>
-<p>ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外。</p>
+<p>ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外 / <code style="color:#22d3bf">n_scales</code> が</p>
+<p>画像から決めた安全上限を超える。</p>
 <p>経路 / Route: native is selected only after the measured parity gate; use features_sift_fast explicitly otherwise.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidematchreg:matching_registration">matching_registration 族使用指南</a></p>

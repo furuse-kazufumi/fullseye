@@ -209,7 +209,7 @@ def _assert_a_zero_is_not_a_silent_zero(out: str) -> None:
     同日に塞がれており、**この一覧だけが 3 面目として残っていた**。
     """
     assert "0 ops match" in out, out[-200:]
-    assert "台帳層にさらに" in out, (
+    assert "typed-ledger matches omitted" in out, (
         "当たりが台帳に在るのに、一覧が黙って 0 件と答えている: %s" % out[-200:])
 
 
@@ -221,7 +221,7 @@ def test_the_silent_zero_gate_catches_a_listing_that_hides_the_ledger(monkeypatc
     """★門を壊して確かめる —— 添え書きを消した出力は落ちること。"""
     out = _ops_out(monkeypatch, capsys, "--search", "msa")
     with pytest.raises(AssertionError):
-        _assert_a_zero_is_not_a_silent_zero(out.replace("台帳層にさらに", "(消した)"))
+        _assert_a_zero_is_not_a_silent_zero(out.replace("typed-ledger matches omitted", "(removed)"))
 
 
 def test_the_ledger_is_reachable_from_the_listing(monkeypatch, capsys):

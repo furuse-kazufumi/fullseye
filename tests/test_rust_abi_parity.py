@@ -82,6 +82,7 @@ def rust():
                                     C.c_int32,          # ★fs_dtype_t(契約の第 5 引数)
                                     C.c_double, C.c_double, C.POINTER(C.c_void_p)]
     lib.fs_threshold.argtypes = [C.c_void_p, C.c_double, C.c_double, C.POINTER(C.c_void_p)]
+    lib.fs_image_absolute.argtypes = [C.c_void_p, C.c_double, C.POINTER(C.c_double)]
     lib.fs_region_area.argtypes = [C.c_void_p, C.POINTER(C.c_int64)]
     lib.fs_region_run_count.argtypes = [C.c_void_p, C.POINTER(C.c_int64)]
     lib.fs_connection.argtypes = [C.c_void_p, C.POINTER(C.c_void_p)]
@@ -146,6 +147,134 @@ def test_rust_image_create_rejects_a_positive_stride_shorter_than_one_row(rust):
     assert not image.value
 
 
+def test_rust_image_create_matches_native_boundary_validation(rust):
+    """Rust applies the native image-view contract before reading pixels / Rust も native と同じ境界検査をする。"""
+    pixels = (C.c_double * 4)(0.0, 0.5, 1.0, 0.25)
+
+    def create(data, stride, lo=0.0, hi=1.0):
+        image = C.c_void_p(0x1234)
+        status = rust.fs_image_create(data, 2, 2, stride, FS_DTYPE_F64,
+                                      lo, hi, C.byref(image))
+        if image.value:
+            rust.fs_image_release(image)
+        return status, image.value
+
+    for stride in (0, -8):
+        assert create(C.cast(pixels, C.c_void_p), stride) == (3, None)
+
+    misaligned = (C.c_ubyte * 33)()
+    C.memmove(C.addressof(misaligned) + 1, C.addressof(pixels), C.sizeof(pixels))
+    assert create(C.c_void_p(C.addressof(misaligned) + 1), 16) == (3, None)
+
+    for value in (float("nan"), float("inf"), float("-inf")):
+        nonfinite = (C.c_double * 4)(0.0, value, 1.0, 0.25)
+        assert create(C.cast(nonfinite, C.c_void_p), 16) == (1, None)
+
+    for lo, hi in ((float("-inf"), 1.0), (0.0, float("inf")), (1.0, 0.0)):
+        assert create(C.cast(pixels, C.c_void_p), 16, lo, hi) == (4, None)
+
+
+def test_typed_handle_outputs_are_cleared_before_validation(rust):
+    """Every typed creator fails closed instead of retaining a stale handle."""
+    pixels = (C.c_double * 4)(0.0, 1.0, 1.0, 0.0)
+    image = C.c_void_p()
+    assert rust.fs_image_create(C.cast(pixels, C.c_void_p), 2, 2, 16,
+                                FS_DTYPE_F64, 0.0, 1.0, C.byref(image)) == 0
+    try:
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_image_create(None, 2, 2, 16, FS_DTYPE_F64,
+                                    0.0, 1.0, C.byref(stale)) == 1
+        assert not stale.value
+
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_threshold(image, 0.8, 0.2, C.byref(stale)) == 1
+        assert not stale.value
+
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_connection(None, C.byref(stale)) == 1
+        assert not stale.value
+
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_objectset_region(None, 0, C.byref(stale)) == 1
+        assert not stale.value
+
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_gauss(image, 0.0, C.byref(stale)) == 1
+        assert not stale.value
+
+        area = C.c_void_p(0x1234)
+        row = C.c_void_p(0x1234)
+        column = C.c_void_p(0x1234)
+        assert rust.fs_measure_all(None, C.byref(area), C.byref(row), C.byref(column)) == 1
+        assert not area.value and not row.value and not column.value
+
+        stale = C.c_void_p(0x1234)
+        assert rust.fs_select_shape(None, None, 0.0, 1.0, C.byref(stale)) == 1
+        assert not stale.value
+    finally:
+        rust.fs_image_release(image)
+
+
+@pytest.mark.parametrize("relative", [-1.0, 2.0])
+def test_rust_and_python_accept_finite_out_of_range_relative_values(rust, relative):
+    """Rust and Python reject the same invalid relative values / 両経路で拒否する。"""
+    pixels = np.full((2, 2), 0.5, dtype=np.float64)
+    image = C.c_void_p()
+    assert rust.fs_image_create(pixels.ctypes.data_as(C.c_void_p), 2, 2,
+                                pixels.strides[0], FS_DTYPE_F64, 0.0, 1.0,
+                                C.byref(image)) == 0
+    try:
+        absolute = C.c_double()
+        assert rust.fs_image_absolute(image, relative, C.byref(absolute)) == 0
+        assert absolute.value == pytest.approx(-1.0 if relative == -1.0 else 2.0)
+        region = C.c_void_p()
+        assert rust.fs_threshold(image, relative, 2.0, C.byref(region)) == 0
+        assert region.value
+        rust.fs_region_release(region)
+        assert fslib.FImage(pixels).absolute(relative) == pytest.approx(
+            -1.0 if relative == -1.0 else 2.0)
+        assert fslib.threshold(fslib.FImage(pixels), relative, 2.0).area() == (
+            4 if relative == -1.0 else 0)
+    finally:
+        rust.fs_image_release(image)
+
+
+@pytest.mark.parametrize("relative", [float("nan"), float("inf"), -float("inf")])
+def test_rust_and_python_reject_nonfinite_relative_values(rust, relative):
+    """Non-finite relative values fail on both routes / 非有限値は両経路で拒否する。"""
+    pixels = np.full((2, 2), 0.5, dtype=np.float64)
+    image = C.c_void_p()
+    assert rust.fs_image_create(pixels.ctypes.data_as(C.c_void_p), 2, 2,
+                                pixels.strides[0], FS_DTYPE_F64, 0.0, 1.0,
+                                C.byref(image)) == 0
+    try:
+        absolute = C.c_double()
+        assert rust.fs_image_absolute(image, relative, C.byref(absolute)) == 1
+        region = C.c_void_p()
+        assert rust.fs_threshold(image, relative, 1.0, C.byref(region)) == 1
+        with pytest.raises((fslib.FsValueError, fslib.FsTypeError)):
+            fslib.FImage(pixels).absolute(relative)
+        with pytest.raises((fslib.FsValueError, fslib.FsTypeError)):
+            fslib.threshold(fslib.FImage(pixels), relative, 1.0)
+    finally:
+        rust.fs_image_release(image)
+
+
+def test_python_accepts_mixed_nonfinite_pixels_while_rust_image_creation_rejects_them(rust):
+    """Python masks partial NaN/Inf pixels; Rust image creation remains finite-only.
+
+    Python は部分的な NaN/Inf をマスクできるが、Rust の画像ハンドルは有限画素だけを受け付ける。
+    """
+    pixels = np.array([[np.nan, 0.5], [0.9, np.inf]], dtype=np.float64)
+    py_region = fslib.threshold(fslib.FImage(pixels), 0.4, 0.95)
+    assert py_region.area() == 2
+    image = C.c_void_p()
+    assert rust.fs_image_create(pixels.ctypes.data_as(C.c_void_p), 2, 2,
+                                pixels.strides[0], FS_DTYPE_F64, 0.0, 1.0,
+                                C.byref(image)) == 1
+    assert not image.value
+
+
 def _python_run(px, lo, hi, vrange):
     img = fslib.FImage(np.ascontiguousarray(px, dtype=np.float64), value_range=vrange)
     try:
@@ -169,7 +298,6 @@ CASES = [
     ("横縞", lambda: _stripes(), 0.5, 1.0, (0.0, 1.0)),
     ("値域100..300(相対しきい値の写し)", lambda: _wide_range(), 0.5, 1.0, (100.0, 300.0)),
     ("逆さの区間 lo>hi(R-1: 失敗と空を区別)", lambda: np.full((4, 4), 0.5), 0.8, 0.2, (0.0, 1.0)),
-    ("NaN と inf が混じる", lambda: _with_nonfinite(), 0.4, 0.6, (0.0, 1.0)),
     ("枠(端で切れる run)", lambda: _frame(), 0.5, 1.0, (0.0, 1.0)),
     ("値域の外に出た画素", lambda: np.array([[-5.0, 0.5, 7.0], [0.0, 1.0, 0.25]]), 0.0, 1.0, (0.0, 1.0)),
     ("定数画像", lambda: np.full((6, 6), 0.7), 0.7, 0.7, (0.0, 1.0)),
@@ -272,7 +400,7 @@ GAUSS_CASES = [
 ]
 
 
-@pytest.mark.parametrize("sigma", [1.0, 2.5])
+@pytest.mark.parametrize("sigma", [0.1, 0.125, 1.0, 2.5, 1.0e-300])
 @pytest.mark.parametrize("name,make", GAUSS_CASES, ids=[c[0] for c in GAUSS_CASES])
 def test_gauss_matches_the_python_oracle(rust, name, make, sigma):
     """`fs_gauss` は**端まで**一致する。
@@ -291,6 +419,7 @@ def test_gauss_matches_the_python_oracle(rust, name, make, sigma):
     rust.fs_image_release(out)
     rust.fs_image_release(img)
     got = buf.reshape(a.shape)
+    assert np.isfinite(got).all(), "%s sigma=%g: Rust が非有限画素を返した" % (name, sigma)
     oracle = np.asarray(
         fslib._REGISTRY["gauss"]["numpy"](
             fslib.FImage(a, value_range=(0.0, 1.0)), sigma).pixels, dtype=np.float64)
@@ -304,14 +433,32 @@ def test_gauss_matches_the_python_oracle(rust, name, make, sigma):
         % (name, sigma, d[~inner].max(), d[inner].max() if inner.any() else float("nan")))
 
 
-def test_gauss_rejects_a_nonpositive_sigma(rust):
-    """sigma <= 0 は両方が拒む(R-1: 失敗と「何も起きない」を分ける)。"""
+def test_gauss_keeps_backend_behavior_for_nonpositive_sigma(rust):
+    """Rust keeps its ABI domain while Python keeps its historical backend behavior. / Rust は ABI の定義域を保ち、Python は従来の backend 挙動を保つ。"""
     img, _ = _rust_image(rust, np.full((8, 8), 0.5), (0.0, 1.0))
     out = C.c_void_p()
     for s in (0.0, -1.0):
         assert rust.fs_gauss(img, s, C.byref(out)) != 0, "Rust が sigma=%r を受けた" % s
-        with pytest.raises(Exception):
-            fslib.gauss(fslib.FImage(np.full((8, 8), 0.5), value_range=(0.0, 1.0)), s)
+        with fslib.profile("reference"):
+            got = fslib.gauss(
+                fslib.FImage(np.full((8, 8), 0.5), value_range=(0.0, 1.0)), s)
+        np.testing.assert_array_equal(got.pixels, 0.5)
+    with fslib.profile("reference"):
+        got = fslib.gauss(
+            fslib.FImage(np.full((8, 8), 0.5), value_range=(0.0, 1.0)), float("nan"))
+    np.testing.assert_array_equal(got.pixels, 0.5)
+    rust.fs_image_release(img)
+
+
+def test_gauss_rejects_out_of_domain_sigma_without_process_failure(rust):
+    img, _ = _rust_image(rust, np.full((2, 2), 0.5), (0.0, 1.0))
+    for sigma in (2.0e18, 1.0e300):
+        out = C.c_void_p(0x1234)
+        assert rust.fs_gauss(img, sigma, C.byref(out)) == 1
+        assert not out.value
+    out = C.c_void_p()
+    assert rust.fs_gauss(img, 1.0, C.byref(out)) == 0
+    rust.fs_image_release(out)
     rust.fs_image_release(img)
 
 

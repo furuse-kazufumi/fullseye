@@ -60,10 +60,17 @@ def _not_listed():
 def test_min_free_mb_reads_the_environment(monkeypatch):
     monkeypatch.delenv("FULLSEYE_GPU_MIN_FREE_MB", raising=False)
     assert device_policy.min_free_mb() == device_policy.DEFAULT_MIN_FREE_MB
-    for raw, want in (("512", 512), ("0", 0), ("1.5e3", 1500), ("-3", device_policy.DEFAULT_MIN_FREE_MB),
-                      ("lots", device_policy.DEFAULT_MIN_FREE_MB)):
+    for raw, want in (("512", 512), ("0", 0), ("1.5e3", 1500), ("1.5", device_policy.DEFAULT_MIN_FREE_MB),
+                      ("inf", device_policy.DEFAULT_MIN_FREE_MB), ("nan", device_policy.DEFAULT_MIN_FREE_MB),
+                      ("-3", device_policy.DEFAULT_MIN_FREE_MB), ("lots", device_policy.DEFAULT_MIN_FREE_MB)):
         monkeypatch.setenv("FULLSEYE_GPU_MIN_FREE_MB", raw)
         assert device_policy.min_free_mb() == want, raw
+
+
+@pytest.mark.parametrize("raw", ["inf", "nan", "-3"])
+def test_invalid_min_free_mb_does_not_break_auto(gpu_box, monkeypatch, raw):
+    monkeypatch.setenv("FULLSEYE_GPU_MIN_FREE_MB", raw)
+    assert api.resolve_device("auto") == "cuda"
 
 
 def test_auto_picks_cpu_when_vram_is_low(gpu_box, monkeypatch):

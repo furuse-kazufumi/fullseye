@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tracemalloc
 from pathlib import Path
 
 import numpy as np
@@ -201,9 +202,14 @@ class Session:
     def runs(self, ptr) -> np.ndarray:
         n = C.c_int64()
         assert self.lib.fs_region_run_count(ptr, C.byref(n)) == FS_OK
-        buf = (FsRun * max(1, n.value))()
         w = C.c_int64()
-        assert self.lib.fs_region_runs(ptr, buf, max(1, n.value), C.byref(w)) == FS_OK
+        if n.value == 0:
+            assert self.lib.fs_region_runs(ptr, None, 0, C.byref(w)) == FS_OK
+            assert w.value == 0
+            return np.empty((0, 3), dtype=np.int32)
+        buf = (FsRun * n.value)()
+        assert self.lib.fs_region_runs(ptr, buf, n.value, C.byref(w)) == FS_OK
+        assert w.value == n.value
         return np.array([(r.row, r.col_begin, r.col_end) for r in buf[:n.value]],
                         dtype=np.int32).reshape(-1, 3)
 
@@ -252,6 +258,19 @@ def s(rust):
 
 def _msg(info: FsApplyInfo) -> str:
     return info.message.decode("utf-8", "replace")
+
+
+def test_conftest_preserves_rust_toolchain_locations_for_child_builds():
+    """USERPROFILE isolation must not hide the caller's rustup/cargo toolchain."""
+    from conftest import _REAL_ENV
+
+    original_profile = _REAL_ENV.get("USERPROFILE")
+    for name, suffix in (("RUSTUP_HOME", ".rustup"), ("CARGO_HOME", ".cargo")):
+        configured = _REAL_ENV.get(name)
+        if configured is not None:
+            assert os.environ.get(name) == configured
+        elif sys.platform == "win32" and original_profile:
+            assert os.environ.get(name) == os.path.join(original_profile, suffix)
 
 
 # --------------------------------------------------------------------------- #
@@ -388,7 +407,7 @@ def test_contract_gauss_through_python_route_is_bit_identical_to_fslib(s, name, 
 # 3. 差分: native(route 1)vs python(route 2)
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize("name,make", PROBES, ids=[p[0] for p in PROBES])
-@pytest.mark.parametrize("sigma", [1.0, 2.5])
+@pytest.mark.parametrize("sigma", [0.1, 0.125, 1.0, 2.5])
 def test_gauss_native_and_python_agree_to_the_edge(s, name, make, sigma):
     """契約: 半径 4σ、`(d c b a | a b c d)` の折り返し。**端まで**比べる(端だけ違うなら折り返し、
     全体が違うなら半径 —— 2026-09-14 に 13% の食い違いが出た場所)。"""
@@ -422,6 +441,60 @@ def test_threshold_native_and_python_agree_run_for_run(s, name, make, lo, hi):
     r1, r2 = s.region(o1[0]), s.region(o2[0])
     assert r1.shape == r2.shape and np.array_equal(r1, r2), (
         "%s [%g,%g]: run が違う native %d 本 / python %d 本" % (name, lo, hi, len(r1), len(r2)))
+
+
+def test_empty_region_runs_accepts_null_zero_and_rejects_missing_storage(s):
+    """An empty region accepts NULL+0, while a non-empty region still needs storage."""
+    empty = s.image(np.zeros((2, 2), dtype=np.float64))
+    st, outputs, info = s.apply("threshold", [empty], '{"lo": 0.5, "hi": 1.0}', ROUTE_NATIVE)
+    assert st == FS_OK, _msg(info)
+    region = outputs[0].ptr
+
+    count = C.c_int64()
+    assert s.lib.fs_region_run_count(region, C.byref(count)) == FS_OK
+    assert count.value == 0
+    tracemalloc.start()
+    try:
+        empty_runs = s.runs(region)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert empty_runs.shape == (0, 3)
+    assert peak < 4 * 1024 * 1024, "empty-region extraction allocated too much: %d bytes" % peak
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, None, 0, C.byref(written)) == FS_OK
+    assert written.value == 0
+    dummy = FsRun()
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, C.byref(dummy), 0, C.byref(written)) == FS_OK
+    assert written.value == 0
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, None, 1, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == 0
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, None, -1, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == 0
+
+    nonempty = s.image(np.ones((2, 2), dtype=np.float64))
+    st, outputs, info = s.apply("threshold", [nonempty], '{"lo": 0.5, "hi": 1.0}', ROUTE_NATIVE)
+    assert st == FS_OK, _msg(info)
+    region = outputs[0].ptr
+    assert s.lib.fs_region_run_count(region, C.byref(count)) == FS_OK
+    assert count.value > 0
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, None, 0, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == count.value
+    written = C.c_int64(-1)
+    assert s.lib.fs_region_runs(region, None, count.value, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == count.value
+    written = C.c_int64(-1)
+    short = (FsRun * max(1, count.value - 1))()
+    assert s.lib.fs_region_runs(region, short, count.value - 1, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == count.value
+    written = C.c_int64(-7)
+    assert s.lib.fs_region_runs(None, None, 0, C.byref(written)) == FS_E_INVALID_ARG
+    assert written.value == -7
+    assert s.lib.fs_region_runs(region, None, 0, None) == FS_E_INVALID_ARG
 
 
 @pytest.mark.parametrize("name,make", PROBES, ids=[p[0] for p in PROBES])
@@ -467,6 +540,41 @@ def test_inverted_intervals_are_refused_with_the_same_code_on_both_routes(s):
         assert st == FS_E_INVALID_ARG, (route, st, _msg(i))
 
 
+def test_python_route_rejects_a_null_handle_before_dereferencing_it(rust):
+    """A NULL typed handle must return promptly and fail closed / NULL handle は即時拒否する。"""
+    script = r'''
+import ctypes as C
+import sys
+
+class Handle(C.Structure):
+    _fields_ = [("kind", C.c_int), ("ptr", C.c_void_p)]
+
+class Info(C.Structure):
+    _fields_ = [("route", C.c_char * 16), ("op", C.c_char * 64),
+                ("backend", C.c_char * 32), ("degraded", C.c_int),
+                ("message", C.c_char * 512)]
+
+lib = C.CDLL(sys.argv[1])
+lib.fs_apply.argtypes = [C.c_char_p, C.POINTER(Handle), C.c_int, C.c_char_p,
+                         C.c_int, C.POINTER(Handle), C.c_int, C.POINTER(C.c_int),
+                         C.POINTER(Info)]
+lib.fs_apply.restype = C.c_int
+inputs = (Handle * 1)(Handle(1, None))
+outputs = (Handle * 1)()
+n_out = C.c_int(-1)
+status = lib.fs_apply(b"gauss", inputs, 1, b'{"sigma":1.0}', 2,
+                      outputs, 1, C.byref(n_out), C.byref(Info()))
+print(status, n_out.value)
+'''
+    env = dict(os.environ, FULLSEYE_ROOT=str(ROOT), PYTHONPATH=str(ROOT))
+    completed = subprocess.run(
+        [sys.executable, "-c", script, str(Path(rust._name).resolve())],
+        capture_output=True, text=True, timeout=10, env=env,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == "1 0", completed.stdout
+
+
 # --------------------------------------------------------------------------- #
 # 4. fail-closed
 # --------------------------------------------------------------------------- #
@@ -486,6 +594,20 @@ def test_bad_params_are_refused_on_both_routes(s, route, params):
     assert not o and _msg(i), "拒否に理由が無い"
 
 
+@pytest.mark.parametrize("route", [ROUTE_AUTO, ROUTE_NATIVE, ROUTE_PYTHON])
+@pytest.mark.parametrize("sigma", [2.0e18, 1.0e300])
+def test_extreme_gauss_sigma_is_rejected_on_every_route(s, route, sigma):
+    st, outputs, info = s.apply("gauss", [s.image(_checker())],
+                                '{"sigma": %r}' % sigma, route)
+    assert st == FS_E_INVALID_ARG, (route, sigma, st, _msg(info))
+    assert not outputs and _msg(info)
+
+    # The rejection must not poison the runtime or leave a stale output handle.
+    st, outputs, info = s.apply("gauss", [s.image(_checker())],
+                                '{"sigma": 1.0}', route)
+    assert st == FS_OK and outputs, (route, _msg(info))
+
+
 def test_int_and_float_are_kept_apart_on_the_way_to_python(s):
     """`2` は int、`2.0` は float として Python に届く(message に型が出る)。結果は同じ画素。"""
     img = s.image(_gradient())
@@ -498,6 +620,16 @@ def test_int_and_float_are_kept_apart_on_the_way_to_python(s):
     # ブリッジ単体でも同じ(往復で型が化けていないことの直接の観測)
     assert type(abi_bridge.validate("gauss", '{"sigma": 2}')["sigma"]) is int
     assert type(abi_bridge.validate("gauss", '{"sigma": 2.0}')["sigma"]) is float
+
+
+def test_python_route_preserves_gauss_zero_sigma_behavior(s):
+    """The Python contract route keeps sigma=0 as the backend identity operation. / Python 経路の sigma=0 は従来どおり恒等変換。"""
+    image = _gradient()
+    with fslib.profile("reference"):
+        st, outputs, info = s.apply("gauss", [s.image(image)], '{"sigma": 0}', ROUTE_PYTHON)
+        want = fslib.gauss(fslib.FImage(image, value_range=(0.0, 1.0)), 0).pixels
+    assert st == FS_OK and outputs and info.route == b"python", _msg(info)
+    assert np.array_equal(s.pixels(outputs[0]), want)
 
 
 def test_forcing_native_on_a_registry_op_is_unsupported_not_silent(s):

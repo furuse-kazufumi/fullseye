@@ -71,9 +71,11 @@ def _put(ws, row, col, value):
 
 
 def _cell_value(v):
-    """セルに書ける値へ: numpy のスカラは数値のまま(str にしない)、他は str。"""
+    """Return an explicit Excel cell value; 非有限値は消さず文字列で残す。"""
     if isinstance(v, np.generic) and v.dtype.kind in "biuf":
         v = v.item()
+    if isinstance(v, float) and not math.isfinite(v):
+        return str(v)
     return v if isinstance(v, (int, float, str)) or v is None else str(v)
 
 
@@ -108,7 +110,7 @@ def _write_tabular(ws, r, value, sort, Font, float_fmt, max_rows):
         a = a.reshape(-1, 1)                                    # 1-D は縦に並べる
     for i in range(min(a.shape[0], max_rows)):
         for j in range(a.shape[1]):
-            _put(ws, r, j + 1, float(a[i, j]))
+            _put(ws, r, j + 1, _cell_value(float(a[i, j])))
         r += 1
     if a.shape[0] > max_rows:
         _put(ws, r, 1, "… %d 行中 %d 行のみ表示" % (a.shape[0], max_rows))

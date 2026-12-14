@@ -1416,7 +1416,7 @@ def _moore_boundaries(mask):
         back = 6
         cy, cx, cb = sy, sx, back
         seen_at_start = {back}                  # Jacob's criterion, state-based
-        limit = 4 * int(comp.sum()) + 8         # hard cap: boundary <= 4*area
+        limit = 4 * int(np.sum(comp, dtype=np.int64)) + 8  # hard cap: boundary <= 4*area
         for _ in range(limit):
             step = None
             for k in range(1, 9):               # clockwise sweep after the backtrack

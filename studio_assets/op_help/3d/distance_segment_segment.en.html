@@ -20,6 +20,7 @@
 <p>ValueError: when an endpoint cannot be converted to <code style="color:#22d3bf">(3,)</code>, or is non-finite.</p>
 <p>Parallel and degenerate cases (segments collapsed to a point) are also handled correctly by branching (Ericson, *Real-Time Collision Detection*, §5.1.9, clamped closest-point method). The distance between <b>capsules</b> (core line + radius) is <code style="color:#22d3bf">distance - r1 - r2</code>; interference means that it becomes negative.</p>
 <p>Reference (public): C. Ericson, *Real-Time Collision Detection*, Morgan Kaufmann 2005, §5.1.9 &quot;Closest Points of Two Line Segments&quot;.</p>
+<p>The zero-length test is exact and the direction tolerance is scale-relative, so changing coordinate units cannot turn a small overlap into a separated pair.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>

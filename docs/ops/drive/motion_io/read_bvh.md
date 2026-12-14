@@ -27,7 +27,9 @@ Returns:
     ``motion`` (T, C) の生の値。
 
 Raises:
-    ValueError: HIERARCHY / MOTION が無い、括弧の対応が崩れている、コマの値の数が CHANNELS の合計と違う。
+    ValueError: HIERARCHY / MOTION が無い、括弧の対応が崩れている、未知の
+    CHANNELS 名がある、コマの値の数が CHANNELS の合計と違う、または順運動学の
+    結果が有限でない。
 
 ## 参考(サンプルデータ・文献)
 

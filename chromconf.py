@@ -215,6 +215,13 @@ def _check_probe(probe, op):
         v = np.asarray(probe[k], dtype=np.float64)
         if v.shape != wl.shape or not np.all(np.isfinite(v)):
             raise ValueError("%s: probe[%r] must be finite and the same length as wavelength_nm" % (op, k))
+    calibration = np.asarray(probe["calibration_um"], dtype=np.float64)
+    delta = np.diff(calibration)
+    if not (np.all(delta > 0.0) or np.all(delta < 0.0)):
+        raise ValueError(
+            "%s: probe calibration_um must be strictly monotonic "
+            "(all increasing or all decreasing)" % op
+        )
     return wl
 
 
@@ -580,7 +587,8 @@ def chromatic_confocal_probe(surfaces=None, stop: int = 0, wl_min_nm: float = 45
             "calibration_um": cal.tolist(), "lsa_um": lsa.tolist(), "na": na.tolist(),
             "efl_mm": efl, "fwhm_um": fw, "fwhm_closed_um": fwc.tolist(), "peak_response": pk,
             "dz_dlambda_um_per_nm": np.gradient(cal, wl).tolist(),
-            "range_um": float(cal[-1] - cal[0]), "range_paraxial_um": float((par[-1] - par[0]) * 1e3),
+            "range_um": float(abs(cal[-1] - cal[0])),
+            "range_paraxial_um": float(abs(par[-1] - par[0]) * 1e3),
             "working_distance_mm": float(par[0]), "origin_mm": float(origin * 1e-3),
             "beam_radius_mm": h, "surfaces": [_json_surface(s) for s in surfaces],
             "stop": int(base["stop"])}
@@ -706,6 +714,7 @@ def chromatic_confocal_spectrum(probe, surface_um: float = 500.0, stack=(), subs
     lsa_extra = np.zeros(nb)
     any_in_range = False
     cal = np.asarray(probe["calibration_um"], dtype=np.float64)
+    cal_lo, cal_hi = float(np.min(cal)), float(np.max(cal))
     for i in range(len(media) - 1):
         m1, m2 = media[i], media[i + 1]
         R = np.abs((m1 - m2) / (m1 + m2)) ** 2
@@ -718,7 +727,7 @@ def chromatic_confocal_spectrum(probe, surface_um: float = 500.0, stack=(), subs
             pt = _response_bins(dz, lam * 1e-3, na, lsa, "point")
             spec_part = R * trans * (ftilt * tis * resp + (1.0 - tis) * na * na * pt)
         spec += spec_part
-        if np.any((z_app >= cal[0]) & (z_app <= cal[-1])):
+        if np.any((z_app >= cal_lo) & (z_app <= cal_hi)):
             any_in_range = True
         if i < len(layers):                              # 次の界面へ: 往復の透過・見かけの深さ・板の球面収差
             m, t = layers[i]
@@ -730,7 +739,7 @@ def chromatic_confocal_spectrum(probe, surface_um: float = 500.0, stack=(), subs
     if not any_in_range:
         raise ValueError("%s: no interface lies inside the calibrated range %.6g..%.6g µm (top surface at "
                          "%.6g µm) — no wavelength focuses on it; the sensor reports 'no surface'"
-                         % (op, cal[0], cal[-1], zs))
+                          % (op, cal_lo, cal_hi, zs))
     if source is not None:
         s = _curve(source, "source", op, lam[0], lam[-1])
         spec = spec * np.interp(lam, s[:, 0], s[:, 1])
@@ -801,10 +810,6 @@ def chromatic_confocal_peaks(spectrum, reference=None, max_peaks: int = 2, mode:
         raise ValueError("%s: subtract_background must be True/False" % op)
     if float(y.max()) <= 0.0:
         raise ValueError("%s: the spectrum is all zero — nothing returned to the pinhole" % op)
-    tied = int((y == y.max()).sum())
-    if tied >= 3:
-        raise ValueError("%s: %d bins share the maximum %g — a flat top: the spectrometer is saturated, the "
-                         "peak itself is missing" % (op, tied, float(y.max())))
     if reference is not None:
         r = _curve(reference, "reference", op, lam[0], lam[-1])
         rv = np.interp(lam, r[:, 0], r[:, 1])
@@ -816,6 +821,10 @@ def chromatic_confocal_peaks(spectrum, reference=None, max_peaks: int = 2, mode:
     top = float(y.max())
     if top <= 0.0:
         raise ValueError("%s: no peak above the background" % op)
+    tied = int((y == top).sum())
+    if tied >= 3:
+        raise ValueError("%s: %d bins share the maximum %g after reference/background correction — "
+                         "a flat top has no unique peak (the signal may be saturated)" % (op, tied, top))
     idx, props = find_peaks(np.concatenate([[0.0], y, [0.0]]), prominence=prom * top)
     idx = idx - 1
     if idx.size == 0:
@@ -887,9 +896,14 @@ def chromatic_confocal_readout(peaks, probe, layer_material=None) -> dict:
             raise ValueError("%s: a layer thickness needs exactly 2 peaks (top and bottom face), got %d — a "
                              "layer thinner than the axial resolution merges into one peak "
                              "(see chromatic_confocal_limits)" % (op, len(wls)))
-        n = float(_medium_nk(layer_material, wls[1], op).real[0])
-        na = float(_spline(w, probe["na"])(wls[1]))
-        app = z[1] - z[0]
+        # Wavelength order and physical depth order are opposite for a decreasing
+        # calibration.  Pick the lower/upper interface by calibrated z, then use
+        # the deeper interface's wavelength for n and NA. / 降順較正でも物理位置で
+        # 上下面を決め、下面の波長の屈折率を使う。
+        (z_top, _wl_top), (z_bottom, wl_bottom) = sorted(zip(z, wls))
+        n = float(_medium_nk(layer_material, wl_bottom, op).real[0])
+        na = float(_spline(w, probe["na"])(wl_bottom))
+        app = z_bottom - z_top
         g = float(_plate_g(n, na))
         out.update({"apparent_thickness_um": app, "n_layer": n, "na": na,
                     "thickness_paraxial_um": n * app, "thickness_um": n * app / (1.0 - 0.5 * n * g)})
@@ -927,11 +941,12 @@ def chromatic_confocal_limits(probe, layer_material=None, tilt_max_deg: float = 
     n = float(_medium_nk(layer_material, w[i_mid], op).real[0])
     g = float(_plate_g(n, na[i_mid]))
     sep = SPARROW_FRACTION * fw[i_mid]
-    return {"range_um": float(probe["calibration_um"][-1] - probe["calibration_um"][0]),
+    cal_range = abs(float(probe["calibration_um"][-1] - probe["calibration_um"][0]))
+    return {"range_um": cal_range,
             "wavelength_nm": [float(w[0]), float(w[i_mid]), float(w[-1])],
             "fwhm_closed_um": [float(fwc[0]), float(fwc[i_mid]), float(fwc[-1])],
             "fwhm_um": [float(fw[0]), float(fw[i_mid]), float(fw[-1])],
-            "range_over_fwhm": float((probe["calibration_um"][-1] - probe["calibration_um"][0]) / fw[i_mid]),
+            "range_over_fwhm": float(cal_range / fw[i_mid]),
             "max_tilt_deg": float(tmax.min()), "tilt_return": np.column_stack([th, curve]),
             "sparrow_fraction": float(SPARROW_FRACTION), "min_apparent_separation_um": float(sep),
             "n_layer": n, "min_thickness_um": float(n * sep / (1.0 - 0.5 * n * g))}

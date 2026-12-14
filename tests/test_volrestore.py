@@ -42,3 +42,18 @@ def test_richardson_lucy_still_rejects_genuinely_negative_data():
 
 def test_negative_dust_tolerance_is_tiny_and_exported():
     assert 0.0 < volrestore.NEGATIVE_DUST_TOL <= 1e-6
+
+
+def test_richardson_lucy_is_invariant_to_a_finite_positive_psf_scale():
+    """[1, 1] and max-float * [1, 1] both normalise exactly to [1/2, 1/2]."""
+    volume = np.ones((1, 1, 2), dtype=np.float64)
+    unit_psf = np.ones((1, 1, 2), dtype=np.float64)
+    scaled_psf = unit_psf * np.finfo(np.float64).max
+
+    with np.errstate(over="raise", invalid="raise"):
+        reference = volrestore.vol_richardson_lucy(volume, unit_psf, iterations=1)
+        actual = volrestore.vol_richardson_lucy(volume, scaled_psf, iterations=1)
+
+    expected = np.array([[[1.5, 0.5]]], dtype=np.float64)
+    np.testing.assert_array_equal(reference, expected)
+    np.testing.assert_array_equal(actual, expected)

@@ -30,6 +30,15 @@ def _finite_img(a, name: str) -> np.ndarray:
     return out
 
 
+def _same_image_grid(op: str, **images: np.ndarray) -> None:
+    """画素ごとの入力格子を検査する。Validate equal 2-D grids for pixelwise inputs."""
+    shapes = {name: value.shape for name, value in images.items()}
+    if any(value.ndim != 2 for value in images.values()):
+        raise ValueError(f"{op}: pixelwise inputs must be 2-D, got {shapes}")
+    if len(set(shapes.values())) != 1:
+        raise ValueError(f"{op}: pixelwise inputs must have the same shape, got {shapes}")
+
+
 def _feature_table(features, name: str, min_samples: int) -> np.ndarray:
     """特徴表を検査する。Validate a sample-first feature table for model learning."""
     try:
@@ -53,6 +62,7 @@ def check_difference(image, ref_image, tol=0.1):
     """基準画像との差が tol を超える画素を領域として返す(check_difference)。"""
     a = _finite_img(image, "image")
     b = _finite_img(ref_image, "ref_image")
+    _same_image_grid("check_difference", image=a, ref_image=b)
     tol = require_positive_finite(tol, "tol", "check_difference", allow_zero=True)
     return np.abs(a - b) > tol
 
@@ -66,7 +76,9 @@ def class_2dim_sup(image1, image2, ref_region):
     if np.asarray(image1).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("class_2dim_sup: image1 is empty — pass at least one element")
     a = _finite_img(image1, "image1"); b = _finite_img(image2, "image2")
-    m = np.asarray(_finite_img(ref_region, "ref_region"), bool)
+    ref = _finite_img(ref_region, "ref_region")
+    _same_image_grid("class_2dim_sup", image1=a, image2=b, ref_region=ref)
+    m = np.asarray(ref, bool)
     fa = a[m]; fb = b[m]
     lo_a, hi_a = fa.min(), fa.max(); lo_b, hi_b = fb.min(), fb.max()
     return (a >= lo_a) & (a <= hi_a) & (b >= lo_b) & (b <= hi_b)
@@ -120,6 +132,7 @@ def class_2dim_unsup(image1, image2, n_clusters=3, iters=20):
     clustering so invalid coordinates cannot silently choose a cluster.
     """
     a = _finite_img(image1, "image1"); b = _finite_img(image2, "image2")
+    _same_image_grid("class_2dim_unsup", image1=a, image2=b)
     n_clusters = require_int_param(n_clusters, "n_clusters", "class_2dim_unsup", minimum=1)
     iters = require_int_param(iters, "iters", "class_2dim_unsup", minimum=1)
     X = np.column_stack([a.ravel(), b.ravel()])
@@ -153,22 +166,24 @@ def classify_image_class_lut(image, lut):
 def expand_gray(image, seed_region, tol=0.05):
     """seed から gray 類似(|Δ|<tol)で領域を膨張(expand_gray)。
 
+    適合画素の 4 連結成分を不動点まで成長させる。HALCON の ``Iterations`` の
+    既定値 ``'maximal'`` と同じく、既定動作は変化がなくなるまでであり、固定の
+    反復上限では途中で打ち切らない。The default grows to convergence, matching
+    HALCON's default ``Iterations='maximal'`` behavior. A finite image guarantees
+    termination because each growth step can add a candidate pixel only once.
+
     空の入力(``image`` が 0 要素)は ValueError。"""
     if np.asarray(image).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("expand_gray: image is empty — pass at least one element")
-    from scipy.ndimage import binary_dilation
+    from scipy.ndimage import binary_propagation
     im = _finite_img(image, "image")
     tol = require_positive_finite(tol, "tol", "expand_gray", allow_zero=True)
     reg = np.asarray(seed_region, bool).copy()
     if reg.shape != im.shape:
         raise ValueError(f"expand_gray: seed_region shape {reg.shape} != image shape {im.shape}")
     ref = im[reg].mean() if reg.any() else 0.0
-    for _ in range(1000):
-        cand = binary_dilation(reg) & ~reg & (np.abs(im - ref) < tol)
-        if not cand.any():
-            break
-        reg |= cand
-    return reg
+    candidates = (np.abs(im - ref) < tol) | reg
+    return np.asarray(binary_propagation(reg, mask=candidates), bool)
 
 
 def regiongrowing_n(feature_images, tol=0.05, min_size=1):

@@ -1296,7 +1296,12 @@ def gpu_route_of(name: str):
         accel = ({c: k for k, (_f, c, _h) in _accel.ACCEL.items()}.get(name)
                  or {c: k for k, (_f, c) in accel_vol.VOL_ACCEL.items()}.get(name)
                  or dict(accel_match.MATCH_ACCEL).get(name))
-    return {"kind": r.kind, "use": r.use if single is None else "single", "accel": accel,
+    # ``Route.use`` records the measured ledger contract.  A parity-demoted
+    # operator such as ``otsu`` can retain ``use="single"`` in that ledger
+    # while only being reachable from the resident pipeline context here.
+    # Public notes must describe the context that selected the route, not the
+    # ledger's single-call measurement label.
+    return {"kind": r.kind, "use": "single" if single is not None else "pipeline", "accel": accel,
             "ratio": r.ratio, "min_elements": r.min_elements}
 
 

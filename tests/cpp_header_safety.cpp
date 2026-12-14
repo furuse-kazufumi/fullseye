@@ -2,9 +2,11 @@
 #include <fullseye.hpp>
 
 #include <cstddef>
+#include <cstring>
 #include <span>
 #include <stdexcept>
 #include <type_traits>
+#include <utility>
 
 #ifdef _WIN32
 #  define WIN32_LEAN_AND_MEAN
@@ -77,6 +79,26 @@ int main() {
     const std::string diagnosis = fullseye::Runtime::diagnose();
     if (diagnosis.find("Tried:") == std::string::npos
         || diagnosis.find("FULLSEYE_PYTHON_ROOT") == std::string::npos) return 2;
+    const std::pair<fs_status_t, const char *> status_names[] = {
+        {FS_OK, "FS_OK"},
+        {FS_E_INVALID_ARG, "FS_E_INVALID_ARG"},
+        {FS_E_TYPE, "FS_E_TYPE"},
+        {FS_E_SHAPE, "FS_E_SHAPE"},
+        {FS_E_RANGE, "FS_E_RANGE"},
+        {FS_E_NO_BACKEND, "FS_E_NO_BACKEND"},
+        {FS_E_UNSUPPORTED, "FS_E_UNSUPPORTED"},
+        {FS_E_OUT_OF_MEMORY, "FS_E_OUT_OF_MEMORY"},
+        {FS_E_DEADLINE, "FS_E_DEADLINE"},
+        {FS_E_INTERNAL, "FS_E_INTERNAL"},
+        {FS_E_NO_PYTHON, "FS_E_NO_PYTHON"},
+        {FS_E_UNKNOWN_OP, "FS_E_UNKNOWN_OP"},
+        {FS_E_BAD_PARAMS, "FS_E_BAD_PARAMS"},
+        {FS_E_PY_EXCEPTION, "FS_E_PY_EXCEPTION"},
+        {FS_E_BUSY, "FS_E_BUSY"},
+    };
+    for (const auto &[status, expected] : status_names) {
+        if (std::strcmp(fullseye::status_name(status), expected) != 0) return 3;
+    }
 
     GuardedDouble guarded;
     try {

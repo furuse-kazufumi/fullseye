@@ -51,6 +51,10 @@ def _labels(x: Any, op: str, name: str = "labels") -> np.ndarray:
                          "label a mask with blob_label first")
     if a.size > MAX_LABEL_PIXELS:
         raise ValueError(f"{op}: {name} has {a.size} pixels > MAX_LABEL_PIXELS={MAX_LABEL_PIXELS}")
+    if a.dtype.kind == "u" and a.size:
+        mx = int(a.max())
+        if mx > np.iinfo(np.int64).max:
+            raise ValueError(f"{op}: {name} has labels outside the int64 range (max={mx})")
     if int(a.min()) < 0:
         raise ValueError(f"{op}: {name} has negative ids (min={int(a.min())})")
     return a.astype(np.int64, copy=False)

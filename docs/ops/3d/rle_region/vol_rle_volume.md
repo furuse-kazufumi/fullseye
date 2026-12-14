@@ -23,7 +23,8 @@ Voxel count of the region, computed on the runs (no decode).
 
 Measured ~300x faster than summing the dense mask.
 
-計算: ``sum(ends - starts)``(差は int64 で取るので run 数が多くても溢れない)。
+計算: 行ごとに重複・隣接 run を union に正規化してから
+``sum(ends - starts)``(差は int64 で取るので run 数が多くても溢れない)。
 返り値は Python の ``int``(voxel 個数、単位は voxel。物理体積 mm^3 が欲しければ
 ``spacing`` の積 ``sz*sy*sx`` を自分で掛ける — この op は spacing を受けない)。
 

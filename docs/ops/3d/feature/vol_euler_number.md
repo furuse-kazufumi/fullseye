@@ -31,11 +31,18 @@ counts **tunnels** (handles that pass right through) and ``b2`` counts
 tell a foam with many tunnels from one with many sealed bubbles; the three
 numbers can.
 
-*connectivity* is ``6``, ``18`` or ``26`` for the foreground; the background
-is counted with the complementary neighbourhood (``26`` vs ``6``), which is
-what makes the pair of counts consistent — using the same neighbourhood for
-both is the classical way to produce a set that is simultaneously connected
-and disconnected.
+*connectivity* is ``6``, ``18`` or ``26`` for the foreground. The background
+uses the complementary digital topology: ``26`` vs ``6`` for the first and
+last choices, and published ``18-prime`` for an 18-connected foreground.
+18-prime has the same connected-component rule as 6-connectivity (its one
+special six-voxel configuration changes the local hole complex), so cavities
+in that case are the finite 6-connected background components. The 18 Euler
+value uses an explicit cubical-complex calculation because scikit-image only
+implements 6 and 26 in 3-D.
+
+Definition source: Forma 17 (2002), pp. 183-209, Definitions 4-7 and
+Tables 1-2 (the permissible ``18/18-prime`` pair and its local simplex
+contributions).
 
 Returns ``{"euler": chi, "objects": b0, "tunnels": b1, "cavities": b2,
 "connectivity": connectivity}``.  ``b1`` is derived as ``b0 + b2 - chi``, so

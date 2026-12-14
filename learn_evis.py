@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from fslib import check_count
+
 TASK = "HumanoidTorque.walk.perfect"
 DIMS = None          # set after env introspection: [obs, 64, 64, act]
 
@@ -114,6 +116,7 @@ def _weval(theta):
 # ----------------------------------------------------------------- Evolution Strategies trainer
 def train(out_npz="out/evis_policy.npz", *, iters=60, pop=32, sigma=0.04, lr=0.03,
           hidden=64, horizon=500, seed=0, workers=None, log=print):
+    pop = check_count(pop, "pop", "learn_evis.train")
     import os
     import multiprocessing as mp
     import matplotlib

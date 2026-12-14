@@ -65,6 +65,32 @@ def test_fractional_surface_number_is_rejected():
         L.lens_file_read(text)
 
 
+@pytest.mark.parametrize("keyword, text", [
+    ("CURV", "VERS 0\nMODE SEQ\nSURF 0\n CURV\n"),
+    ("DISZ", "VERS 0\nMODE SEQ\nSURF 0\n DISZ\n"),
+    ("GLAS", "VERS 0\nMODE SEQ\nSURF 0\n GLAS\n"),
+    ("CONI", "VERS 0\nMODE SEQ\nSURF 0\n CONI\n"),
+    ("DIAM", "VERS 0\nMODE SEQ\nSURF 0\n DIAM\n"),
+    ("ENPD", "VERS 0\nMODE SEQ\nENPD\nSURF 0\n"),
+    ("FNUM", "VERS 0\nMODE SEQ\nFNUM\nSURF 0\n"),
+    ("OBNA", "VERS 0\nMODE SEQ\nOBNA\nSURF 0\n"),
+    ("WAVM", "VERS 0\nMODE SEQ\nWAVM 1\nSURF 0\n"),
+    ("PWAV", "VERS 0\nMODE SEQ\nPWAV\nSURF 0\n"),
+])
+def test_lens_file_read_names_missing_known_record_fields(keyword, text):
+    with pytest.raises(ValueError, match=r"line \d+: %s needs" % keyword):
+        L.lens_file_read(text)
+
+
+def test_lens_file_read_existing_example_keeps_its_wavelengths():
+    parsed = L.lens_file_read(L.ZMX_EXAMPLE)
+    assert parsed["wavelengths"] == [
+        {"um": 0.48613, "weight": 1.0}, {"um": 0.58756, "weight": 1.0},
+        {"um": 0.65627, "weight": 1.0},
+    ]
+    assert parsed["primary"] == 1
+
+
 def test_round_trip_of_an_edited_system_keeps_fields_and_drops_stale_solves():
     p = L.lens_file_read(None)
     s = p["system"]

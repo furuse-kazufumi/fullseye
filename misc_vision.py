@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from regions_gen import _clip_inclusive
+
 
 def _img(a):
     return np.asarray(a, dtype=np.float64)
@@ -100,7 +102,12 @@ def merge_regions_line_scan(runs_list, shape):
     runs_list: [(row, col_start, col_end), ...]。"""
     m = np.zeros(shape, bool)
     for row, c0, c1 in runs_list:
-        m[int(row), int(c0):int(c1) + 1] = True
+        row = int(row)
+        if not 0 <= row < m.shape[0]:
+            continue
+        cols = _clip_inclusive(c0, c1, m.shape[1])
+        if cols is not None:
+            m[row, cols[0]:cols[1] + 1] = True
     from scipy import ndimage
     lab, n = ndimage.label(m)
     return {"region": m, "labels": lab, "num": n}
@@ -124,16 +131,17 @@ def select_shape_proto(regions, prototype, feature="area", max_diff=0.2):
 
 
 def expand_gray_ref(image, seed_region, ref_image, tol=0.05):
-    """参照画像のグレー類似で seed を膨張(expand_gray_ref)。"""
-    from scipy.ndimage import binary_dilation
+    """参照画像のグレー類似で seed を収束まで膨張(expand_gray_ref)。
+
+    HALCON の既定 ``Iterations='maximal'`` と同じく、適合画素の 4 連結成分を
+    変化がなくなるまで成長させる。Grow the eligible 4-connected component to
+    convergence, matching HALCON's default ``Iterations='maximal'`` behavior.
+    """
+    from scipy.ndimage import binary_propagation
     im = _img(image); ref = _img(ref_image)
     reg = np.asarray(seed_region, bool).copy()
-    for _ in range(1000):
-        cand = binary_dilation(reg) & ~reg & (np.abs(im - ref) < tol)
-        if not cand.any():
-            break
-        reg |= cand
-    return reg
+    candidates = (np.abs(im - ref) < tol) | reg
+    return np.asarray(binary_propagation(reg, mask=candidates), bool)
 
 
 def classify_image_class_knn(feature_images, train_features, train_labels, k=3):

@@ -806,7 +806,8 @@ def _trace(o, d, p):
         P = o[hit] + t[hit, None] * d[hit]
         tbest[hit] = t[hit]
         pt[hit] = P
-        n = np.stack([P[:, 0], P[:, 1], np.zeros(int(hit.sum()))], 1)
+        n = np.stack([P[:, 0], P[:, 1],
+                      np.zeros(int(np.sum(hit, dtype=np.int64)))], 1)
         nrm[hit] = n / np.linalg.norm(n, axis=1, keepdims=True)
         kind[hit] = 4
     return tbest, kind, pt, nrm

@@ -3,7 +3,7 @@ title: "快速上手（5 分钟运行起来）"
 description: "本页介绍如何安装Fullseye并在五分钟内运行第一个算子。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: f7ad45e48ef2 -->
+<!-- i18n-source-sha: ed6a7b80c348 -->
 # 快速上手（5 分钟运行起来）
 
 <!-- i18n-switcher -->
@@ -41,14 +41,14 @@ Fullseye 是一个**以 numpy 数组为输入输出的图像处理算子库**，
 
 ```powershell
 py -3.11 -m pip install fullseye
-fullseye --version
+python -m fullseye --version
 ```
 
 核心 API 以 **numpy 和 scipy** 运行，标准 `pip install fullseye` 还会安装 Studio 的 PySide6-Essentials 与图像 I/O 的 Pillow。只有 OpenCV / scikit-image 等较重的后端是可选的；未安装时仅该后端特有的算子会被禁用（优雅降级）。
 
 ```powershell
 py -3.11 -m pip install "fullseye[opencv]" # OpenCV 专用图像 API 与 cv_* 算子
-fullseye-studio                            # 标准安装后即可启动 Studio
+python -m studio                           # 标准安装后即可启动 Studio
 ```
 
 extras 的清单和含义汇总在 [INSTALL.md](INSTALL.zh.md)。`gui` 与 `pil` 是兼容旧安装命令的空别名。
@@ -155,7 +155,7 @@ out = fullseye.run_pipeline(frame, stages)
 不用写代码，搜索并排列算子，用滑块调节旋钮，一段一段执行并实时查看中间结果来搭建流水线。Studio 属于标准安装。第一次在交互终端执行 `fullseye` 或 `fullseye-studio` 时，会一次性注册到 Windows 开始菜单或 Linux 应用菜单；用 `FULLSEYE_NO_SHORTCUTS=1` 或 Studio 设置的 `shortcuts/auto_register=false` 可退出。
 
 ```powershell
-py -3.11 studio.py          # 或者已安装的话: fullseye-studio
+python -m studio            # 已安装的模块，可从任意工作目录启动
 ```
 
 由 3 个面板构成。
@@ -174,16 +174,16 @@ py -3.11 studio.py          # 或者已安装的话: fullseye-studio
 
 ```powershell
 # 检查保存的 JSON 的 I/O 和各阶段（不用图像，只做结构检查）
-py -3.11 imgevolve.py run edge.json --describe
+python -m fullseye run edge.json --describe
 
 # 应用到图像并保存结果
-py -3.11 imgevolve.py run edge.json in.png --out result.png
+python -m fullseye run edge.json in.png --out result.png
 
 # 逐段保存结果（result_00.png, result_01.png, ...）
-py -3.11 imgevolve.py run edge.json in.png --stepwise --out step.png
+python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # 把流水线导出为独立的 Python 函数
-py -3.11 imgevolve.py run "gaussian,sobel_amp,otsu" --to-python
+python -m fullseye run "gaussian,sobel_amp,otsu" --to-python
 ```
 
 从代码执行时使用 `FullseyeEngine`（详见 [ENGINE.md](ENGINE.zh.md)）。
@@ -203,10 +203,10 @@ steps = eng.run_stepwise(frame)                     # 各阶段的中间结果�
 想直接处理图像文件时用 CLI 更方便（图像 I/O 需要 OpenCV 或 Pillow）。
 
 ```powershell
-py -3.11 imgevolve.py ops --search edge                    # 搜索算子
-py -3.11 imgevolve.py has gauss_filter                      # 该 HALCON 名是否已实现 + 调用方式
-py -3.11 imgevolve.py apply gauss_filter in.png out.png --a 0.6
-py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
+python -m fullseye ops --search edge                    # 搜索算子
+python -m fullseye has gauss_filter                     # 该 HALCON 名是否已实现 + 调用方式
+python -m fullseye apply gauss_filter in.png out.png --a 0.6
+python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 ```
 
 `apply` / `pipeline` 在各阶段共用相同的 `--a` / `--b`。想在每个阶段使用不同旋钮时，请使用上面的 `run_pipeline`（Python）或 Studio。
@@ -218,7 +218,7 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | 症状 | 处理方法 |
 |---|---|
 | `ModuleNotFoundError: No module named 'fullseye'` | 执行 `pip install -e .`，或把仓库根目录加入 `PYTHONPATH` |
-| 没有 `fullseye` / `fullseye-studio` 命令 | 控制台脚本是通过 `pip install -e .` 注册的。未安装时用 `py -3.11 imgevolve.py ...` / `py -3.11 studio.py` |
+| 没有 `fullseye` / `fullseye-studio` 命令 | 请用安装 Fullseye 的 Python 运行 `python -m fullseye ...` / `python -m studio`；工作目录中无需源码文件 |
 | Studio 无法启动 | 标准依赖损坏。`pip install --force-reinstall fullseye` |
 | `apply` / `pipeline` 报 `cannot read ...` | 消息会区分路径不存在、权限失败和不支持/无法解码的格式。检查路径/当前目录、权限及 PNG/JPEG/BMP/TIFF（或其他已安装的读取器格式），然后运行 `fullseye doctor` |
 | 额外后端的算子显示为"unknown" | 该后端未安装。追加 `.[skimage]` `.[wavelets]` `.[extra]` 等 |

@@ -41,6 +41,7 @@ Args:
     n_iter: 段ごとの反復の上限。
     eps: 相関係数の変化がこれ未満で収束。
     warp_init: 初期の変換(2×3 / 3×3、fixed → moving)。``None`` なら恒等。
+        ``motion="translation"`` では線形部分が恒等の warp だけを受け付ける。
     levels: ピラミッドの段数(1 = 原寸だけ、``None`` なら最も粗い段が 16 px 以上で最大 3 段)。
     smooth_sigma: 前処理のガウスの σ [px] (OpenCV の ``gaussFiltSize=5`` は σ ≈ 1.1)。0 で無し。
     nonpositive: 相関の 2 次近似の分母が 0 以下になったとき(初期値が遠い・撮像が違う)。``"raise"``
@@ -58,7 +59,8 @@ Returns:
 
 Raises:
     ValueError: 画像が不正 / ``motion`` が違う / 引数が値域外 / 初期の変換が特異 / 反復が発散 /
-        テンプレートが画像の外へ出た / 相関が負で ECC が定義できない(``nonpositive="raise"``)/
+        translation に非恒等の線形初期 warp を渡した / テンプレートが画像の外へ出た /
+        相関が負で ECC が定義できない(``nonpositive="raise"``)/
         収束した相関が ``min_rho`` 未満。
 
 ## 詳しい使い方ガイド

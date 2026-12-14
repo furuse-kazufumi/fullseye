@@ -517,6 +517,22 @@ def test_compile_many_matches_one_by_one():
         G.compile_many([s0, other], device="cpu")
 
 
+@pytest.mark.parametrize("key,value", [("decenter", (1.25, 0.0)), ("tilt", (1.5, -0.5))])
+def test_compile_many_batches_per_design_surface_pose(key, value):
+    base = RT.example_system("singlet")
+    surfaces = [dict(s) for s in base["surfaces"]]
+    surfaces[0][key] = value
+    changed = RT.lens_system(surfaces, stop=base["stop"], object_mm=base["object_mm"],
+                             image_mm=base["image_mm"])
+    many = G.compile_many([base, changed], device="cpu")
+    batch = G.bundle_batch(many, field=1.0, rings=3)
+    single = G.bundle_batch(G.compile_lens(changed, device="cpu"), field=1.0, rings=3)
+    mask = batch["valid"][1] & single["valid"][0]
+    assert mask.any()
+    assert torch.equal(batch["valid"][1], single["valid"][0])
+    np.testing.assert_allclose(batch["y"][1][mask].numpy(), single["y"][0][mask].numpy(), atol=1e-12, rtol=0.0)
+
+
 def test_merit_function_device_matches_default():
     s = triplet()
     kw = dict(fields=[0.0, 10.0, 14.0], wavelengths=WL, rings=4, efl_target=50.0, field_weights=[1.0, 1.0, 0.5])

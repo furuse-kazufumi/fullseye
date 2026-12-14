@@ -32,7 +32,14 @@ warnings.filterwarnings("ignore")
 # Capture the user's paths before the session fixture redirects the process.
 # These are used only for read-only before/after checks of the real locations.
 _REAL_ENV = {name: os.environ.get(name) for name in
-             ("APPDATA", "LOCALAPPDATA", "USERPROFILE", "PUBLIC", "ProgramData")}
+             ("APPDATA", "LOCALAPPDATA", "USERPROFILE", "RUSTUP_HOME",
+              "CARGO_HOME", "PUBLIC", "ProgramData")}
+
+# One registry subtree per pytest process prevents concurrent shards from
+# deleting each other's keys. / pytest process ごとに HKCU の試験用部分木を分け、
+# 同時実行中の別 shard のキーへ触れない。
+_PROCESS_REGISTRY_ROOT = rf"Software\FullseyeTest\pytest_{os.getpid()}"
+os.environ["FULLSEYE_TEST_REGISTRY_ROOT"] = _PROCESS_REGISTRY_ROOT
 
 
 # --------------------------------------------------------------------------- #
@@ -54,6 +61,7 @@ _INSTALLER_ISOLATION_ENV = (
     "FULLSEYE_CACHE_DIR", _STUDIO_SETTINGS_ENV, "FULLSEYE_TEST_ISOLATION",
     "FULLSEYE_TEST_DESKTOP", "FULLSEYE_TEST_PROGRAMS",
     "FULLSEYE_TEST_LOCALAPPDATA", "FULLSEYE_ISOLATED_UNINSTALL_KEY",
+    "RUSTUP_HOME", "CARGO_HOME",
 )
 
 
@@ -138,6 +146,34 @@ def _no_leftover_value_helper_threads():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _fresh_studio_settings_per_test(_isolate_windows_installer_state):
+    """試験ごとに空の Studio の設定(ini)を使う。
+
+    ★2026-12-07(便 FL1): 設定の ini はセッションで 1 つだけで、前の試験が保存した Python のファイル(未確認の
+    プログラム)を次の試験の ``build_window`` が復元し、選択範囲の実行が信頼の確認で断られて ``assert False`` に
+    なった(master の定期 CI、shard 3/6。並び順でだけ起きる)。``build_window`` を呼ぶ試験の多くは自分の設定を
+    持たないので、ここで 1 試験 1 ファイルにする。試験の中で ``monkeypatch.setenv`` した値は、この fixture の後に作られるので上書きできる。
+    """
+    global _STUDIO_SETTINGS_SEQ
+    _STUDIO_SETTINGS_SEQ += 1
+    ini = _isolate_windows_installer_state / "settings" / ("t%06d" % _STUDIO_SETTINGS_SEQ) / "studio.ini"
+    # monkeypatch は使わない: ここで monkeypatch を先に作ると、その後始末(試験の os.stat の差し替えの戻し)が
+    # 他の autouse の後始末(デスクトップ・スタートメニューの走査)より後になり、差し替えたままの os で走る。
+    previous = os.environ.get(_STUDIO_SETTINGS_ENV)
+    os.environ[_STUDIO_SETTINGS_ENV] = str(ini)
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(_STUDIO_SETTINGS_ENV, None)
+        else:
+            os.environ[_STUDIO_SETTINGS_ENV] = previous
+
+
+_STUDIO_SETTINGS_SEQ = 0
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _isolate_windows_installer_state(tmp_path_factory):
     """登録先を一時フォルダへ替え、本物の既知フォルダーと HKCU Uninstall を隔離する。"""
@@ -157,7 +193,16 @@ def _isolate_windows_installer_state(tmp_path_factory):
         programs = appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs"
         for path in (appdata, local, profile, desktop, programs):
             path.mkdir(parents=True, exist_ok=True)
-        isolated_key = r"Software\FullseyeTest\pytest_session"
+        # Keep rustup/cargo visible after USERPROFILE is redirected.  Preserve
+        # explicit user settings; otherwise inherit the old profile defaults.
+        # USERPROFILE を差し替えても Rust の既定 toolchain を見えるようにする。
+        original_profile = _REAL_ENV.get("USERPROFILE")
+        if original_profile:
+            for name, suffix in (("RUSTUP_HOME", ".rustup"),
+                                 ("CARGO_HOME", ".cargo")):
+                if name not in os.environ:
+                    os.environ[name] = os.path.join(original_profile, suffix)
+        isolated_key = _PROCESS_REGISTRY_ROOT + r"\session_uninstall"
         os.environ.update({
             "APPDATA": str(appdata),
             "LOCALAPPDATA": str(local),
@@ -187,14 +232,20 @@ def _isolate_windows_installer_state(tmp_path_factory):
         drop_fullseye_test_regkey()
 
 
-def drop_fullseye_test_regkey():
-    """試験用レジストリキー HKCU\\Software\\FullseyeTest を、子キーごと消す(Windows 以外では何もしない)。
+def drop_fullseye_test_regkey(root: str | None = None):
+    """Delete this process's test subtree / この process の試験用部分木だけを子キーごと消す。
 
-    テストの後始末が親キーを残すと、空の Software\\FullseyeTest が利用者の実レジストリに居座る(2026-11-12 のレビューで実測)。
-    この名前空間はテスト専用(本番コードは許さない)なので、残っていれば全部消してよい。"""
+    ``HKCU\\Software\\FullseyeTest`` 全体を消すと、同時に走る別 pytest process の
+    キーも消す。PID つきの現在の部分木と、その子だけを許す。
+    Never delete the shared parent because another pytest process may own a sibling.
+    """
     if sys.platform != "win32":
         return
     import winreg
+
+    root = root or _PROCESS_REGISTRY_ROOT
+    if root != _PROCESS_REGISTRY_ROOT and not root.startswith(_PROCESS_REGISTRY_ROOT + "\\"):
+        raise ValueError("test registry cleanup must stay inside this pytest process namespace")
 
     def rec(parent, name):
         try:
@@ -212,7 +263,7 @@ def drop_fullseye_test_regkey():
             winreg.DeleteKey(parent, name)
         except OSError:
             pass
-    rec(winreg.HKEY_CURRENT_USER, r"Software\FullseyeTest")
+    rec(winreg.HKEY_CURRENT_USER, root)
 
 
 # --------------------------------------------------------------------------- #
@@ -368,6 +419,22 @@ def _isolate_api_breakers():
     """テストが開けた遮断器を次のテストへ持ち越さない(中で開けて中で確かめるのは従来どおり)。"""
     with _api_breakers_restored():
         yield
+
+
+@pytest.fixture(autouse=True)
+def _match_template_is_not_carried_over():
+    """照合 op のテンプレート(``ops.set_match_template``)を次のテストへ持ち越さない(2026-12-09)。
+
+    登録したまま解除しないテストがあると、後で走る ``test_op_probe_ledger`` の探針で
+    ``ncc_locate`` / ``shape_locate`` が「テンプレート未設定 = 定数」でなくなり、
+    shard の組み合わせ次第で台帳の試験が赤になった(1.2.9 の PR #401 の CI)。
+    各テストの後に登録を解除する(``set_match_template(None)`` はこのスレッドと共有の既定の両方を戻す)。
+    ops を読んでいないテストでは何もしない。
+    """
+    yield
+    ops = sys.modules.get("ops")
+    if ops is not None and hasattr(ops, "set_match_template"):
+        ops.set_match_template(None)
 
 
 @pytest.fixture(autouse=True)

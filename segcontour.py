@@ -1083,6 +1083,8 @@ def curvature_flow(phi, *, t_end: float = 50.0, dt: float = 0.2, eta: float = 1e
 
     陽的な中心差分: φ_t = (φ_xx φ_y² − 2 φ_x φ_y φ_xy + φ_yy φ_x²) / (φ_x² + φ_y² + η)、刻み dt ≤ 0.25(安定条件)。
     ``phi`` = φ か bool のマスク(符号付き距離に直す)。面積は各刻みで ``clip(0.5 − φ/|∇φ|, 0, 1)`` の和。
+    ``t_end`` で停止し、割り切れない場合も刻みを ``dt`` 以下へ一様に縮める。
+    Stops exactly at ``t_end``; when needed, the uniform step is reduced to at most ``dt``.
     門: 単純閉曲線の囲む面積は dA/dt = −∮ κ ds = −2π(回転数 1、凸でなくても)。円なら r(t)² = r0² − 2t。
     返り値: ``phi``、``mask``、``times``、``areas``、``area_rate``(面積 vs 時間の最小二乗の傾き)、``area_rate_theory`` = −2π、
     ``history``(record_every 刻みごとのマスク)、``n_steps``。"""
@@ -1095,6 +1097,9 @@ def curvature_flow(phi, *, t_end: float = 50.0, dt: float = 0.2, eta: float = 1e
     n = int(math.ceil(te / st))
     if n > MAX_ITER:
         raise ValueError("%s: t_end/dt = %d steps > MAX_ITER=%d" % (op, n, MAX_ITER))
+    # Shrink the step uniformly so the explicit scheme stops at t_end exactly.
+    # 刻みを dt 以下に揃え、要求時刻 t_end で停止する。
+    st = te / n
     times = [0.0]
     areas = [_area_from_phi(p)]
     history: List[np.ndarray] = [p < 0] if rec else []
@@ -1107,7 +1112,7 @@ def curvature_flow(phi, *, t_end: float = 50.0, dt: float = 0.2, eta: float = 1e
         pxy = 0.25 * (q[2:, 2:] - q[2:, :-2] - q[:-2, 2:] + q[:-2, :-2])
         num = pxx * py * py - 2 * px * py * pxy + pyy * px * px
         p = p + st * num / (px * px + py * py + et)
-        times.append((i + 1) * st)
+        times.append(te if i + 1 == n else (i + 1) * st)
         areas.append(_area_from_phi(p))
         if rec and (i + 1) % rec == 0:
             history.append(p < 0)

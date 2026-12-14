@@ -39,6 +39,14 @@ def test_threshold_keeps_cpu_boundary_values():
 
 
 @skip
+def test_median_handles_singleton_volume_axis():
+    """3-D median padding uses a safe border policy when torch reflect cannot pad an axis."""
+    volume = np.arange(8 * 8, dtype=np.float64).reshape(1, 8, 8)
+    got = V.run_batch_vol("vol_median_g", [volume], 0.5, 0.4, "cpu")[0]
+    assert got.shape == volume.shape and np.isfinite(got).all()
+
+
+@skip
 @pytest.mark.parametrize("name", list(V.VOL_ACCEL))
 def test_parity_interior(name):
     core = V.VOL_ACCEL[name][1]

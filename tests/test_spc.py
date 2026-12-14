@@ -210,6 +210,27 @@ def test_hotelling_rejects_singular_covariance():
         spc.spc_hotelling_t2(data)
 
 
+def test_hotelling_rejects_indefinite_known_covariance():
+    data = np.array([[3.0, 0.0]])
+    cov = np.array([[1.0, 2.0], [2.0, 1.0]])
+    with pytest.raises(ValueError, match="positive definite|singular"):
+        spc.spc_hotelling_t2(data, mean=np.zeros(2), cov=cov)
+
+
+def test_hotelling_rejects_zero_features():
+    with pytest.raises(ValueError, match="at least 1 feature"):
+        spc.spc_hotelling_t2(np.empty((4, 0)))
+
+
+def test_hotelling_rejects_empty_known_chart_and_keeps_known_t2_values():
+    with pytest.raises(ValueError, match="at least 1 observation"):
+        spc.spc_hotelling_t2(np.empty((0, 2)), mean=np.zeros(2), cov=np.eye(2))
+    actual = spc.spc_hotelling_t2(np.array([[1.0, 0.0], [0.0, 1.0]]),
+                                  mean=np.zeros(2), cov=np.eye(2))
+    assert actual["phase"] == "known"
+    np.testing.assert_array_equal(actual["t2"], np.array([1.0, 1.0]))
+
+
 def test_hotelling_rejects_too_few_observations():
     with pytest.raises(ValueError):
         spc.spc_hotelling_t2(np.random.default_rng(10).normal(0, 1, size=(3, 4)))
@@ -317,6 +338,41 @@ def test_mt_flags_a_row_pushed_outside_the_unit_space():
     assert d["md"][3] > 3.0 * d["md"][:3].max()
 
 
+def test_mt_accepts_valid_external_and_internally_built_unit_spaces():
+    """The 1.2.9 valid paths remain accepted / 既存の正しい外部・内部経路は通す。"""
+    data = _correlated(n=30)
+    internal = spc.spc_mt_distance(data)
+    external = spc.spc_mt_distance(data, mean=data.mean(0), std=data.std(0, ddof=1),
+                                   inv_corr=np.eye(data.shape[1]))
+    assert np.isfinite(internal["md"]).all()
+    assert np.isfinite(external["md"]).all()
+
+
+@pytest.mark.parametrize("inv_corr, reason", [
+    (np.array([[-1.0, 0.0], [0.0, -1.0]]), "positive definite"),
+    (np.array([[1.0, 0.25], [0.0, 1.0]]), "symmetric"),
+    (np.array([[1.0, 0.0], [0.0, 1e-20]]), "positive definite"),
+    (np.array([[np.nan, 0.0], [0.0, 1.0]]), "finite"),
+])
+def test_mt_rejects_an_invalid_external_inverse_correlation(inv_corr, reason):
+    with pytest.raises(ValueError, match="inv_corr.*" + reason):
+        spc.spc_mt_distance(np.array([[100.0, 0.0]]), mean=np.zeros(2),
+                            std=np.ones(2), inv_corr=inv_corr)
+
+
+def test_mt_unit_space_inverse_roundtrips_when_features_are_strongly_correlated():
+    """The producer returns a symmetric matrix / 強相関でも生成値をそのまま再利用できる。"""
+    rng = np.random.default_rng(13122)
+    latent = rng.normal(size=(32, 3))
+    data = latent @ rng.normal(size=(3, 8)) + 1e-2 * rng.normal(size=(32, 8))
+    unit = spc.spc_mt_unit_space(data)
+    np.testing.assert_array_equal(unit["inv_corr"], unit["inv_corr"].T)
+    scored = spc.spc_mt_distance(
+        data, mean=unit["mean"], std=unit["std"], inv_corr=unit["inv_corr"]
+    )
+    np.testing.assert_allclose(scored["md"], unit["md"], rtol=1e-12, atol=1e-12)
+
+
 def test_mt_unit_space_reports_a_feature_with_no_spread():
     """潰れた列は距離に 1 も寄与させず、**数えて報告する**(黙って無視しない)。"""
     a = _correlated()
@@ -342,6 +398,13 @@ def test_mt_sn_ratio_of_a_constant_distance_is_twenty_log10():
         r = spc.spc_mt_sn_ratio(np.full(9, d))
         assert r["sn_ratio_db"] == pytest.approx(20.0 * np.log10(d), abs=1e-12)
         assert r["n"] == 9
+
+
+@pytest.mark.parametrize("distance", [1e-200, 1e200])
+def test_mt_sn_ratio_stays_finite_at_the_finite_float_extremes(distance):
+    result = spc.spc_mt_sn_ratio(np.array([distance]))
+    assert np.isfinite(result["sn_ratio_db"])
+    assert result["sn_ratio_db"] == pytest.approx(20.0 * np.log10(distance), abs=1e-10)
 
 
 def test_mt_sn_ratio_is_dragged_down_by_one_unseparated_sample():

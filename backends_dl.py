@@ -110,7 +110,8 @@ def guided(v, a, b):
     x = _t(v); r = 1 + int(a * 4); eps = 0.001 + 0.05 * b; k = 2 * r + 1
 
     def bf(t):
-        return F.avg_pool2d(F.pad(t, (r, r, r, r), mode="reflect"), k, 1)
+        mode = "reflect" if min(int(t.shape[-2]), int(t.shape[-1])) > r else "replicate"
+        return F.avg_pool2d(F.pad(t, (r, r, r, r), mode=mode), k, 1)
 
     mean_i = bf(x); var = bf(x * x) - mean_i * mean_i
     aa = var / (var + eps); bb = mean_i - aa * mean_i

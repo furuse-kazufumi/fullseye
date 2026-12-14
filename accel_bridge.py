@@ -10,12 +10,11 @@ GPU 化した op は **常駐パイプライン**(``accel.run_pipeline``、host-
 op を足すのでなく、進化が実際に選ぶ op を優先して wave を組むための honest な計画装置。
 
 honest な限界:
-- accel op は core と interior<5e-3 の faithful だが、torch の reflect/pool 規約が scipy と
-  端で違うため、bridge 出力は core champion と **bit 一致しない(近似)**。妥当性は
-  (1) interior 画素差 (2) タスク指標(PSNR/精度)が holdout で保たれるか で検証する
+- accel op は対応する境界規約を含めて core と一致するよう検査する。GPU の float32
+  丸めと backend 固有の規約を持つ op はなお別途 parity/指標で検証する
   (``validate_champion``)。
-- accel は 2D image op のみ。volume(vol_*)・region モルフォロジ・feature/matching・
-  backend 固有 op(sk_tv/cv_sharpen/illuminate 等)は現状すべて CPU 区間になる。
+- volume・matching も単発の api.apply と常駐 bridge の両方から対応 backend に届く。
+  未対応の feature/backend 固有 op(sk_tv/cv_sharpen 等)は CPU 区間になる。
 """
 from __future__ import annotations
 
@@ -90,7 +89,7 @@ def _as_stages(x, start=ops.IMAGE) -> list:
         return [s for s in x if s.op != "identity"]
     arr = np.asarray(x, dtype=object)
     # 全要素が数値なら genome とみなす
-    if arr.ndim == 1 and all(isinstance(v, (int, float, np.floating, np.integer)) for v in x):
+    if all(isinstance(v, (int, float, np.integer, np.floating)) for v in arr.ravel()):
         return [s for s in ops.decode(np.asarray(x, np.float64), start)
                 if s.op != "identity"]
     return ops.decode_by_names(x)

@@ -27,6 +27,10 @@
    "ja": "停止しました（%d/%d 段完了）", "zh": "已停止（完成 %d/%d 阶段）", "tw": "已停止（完成 %d/%d 階段）",
    "ko": "중지됨(%d/%d단계 완료)", "de": "Gestoppt (%d/%d Stufen abgeschlossen)", "hi": "रुका (%d/%d चरण पूर्ण)"
   },
+  "A pipeline run is in progress: wait for it or press Request stop": {
+   "ja": "パイプラインを実行中です。完了を待つか、「停止要求」を押してください", "zh": "管线正在运行：请等待完成，或按“请求停止”", "tw": "管線正在執行：請等待完成，或按「要求停止」",
+   "ko": "파이프라인이 실행 중입니다. 완료될 때까지 기다리거나 '중지 요청'을 누르세요", "de": "Eine Pipeline wird ausgeführt: Warten Sie, bis sie beendet ist, oder klicken Sie auf „Stopp anfordern“", "hi": "पाइपलाइन चल रही है: उसके पूरा होने की प्रतीक्षा करें या 'रोकने का अनुरोध' दबाएँ"
+  },
   "Current settings: unchanged / displayed result: generation %d": {
    "ja": "現在の設定: 変更なし / 表示中の結果: 世代 %d", "zh": "当前设置: 未更改 / 显示结果: 第 %d 代", "tw": "目前設定: 未變更 / 顯示結果: 第 %d 代",
    "ko": "현재 설정: 변경 없음 / 표시 결과: 세대 %d", "de": "Aktuelle Einstellungen: unverändert / angezeigtes Ergebnis: Generation %d", "hi": "वर्तमान सेटिंग: अपरिवर्तित / दिखाया परिणाम: पीढ़ी %d"
@@ -321,6 +325,21 @@
   "hi": "Fullseye Studio — क्विक गाइड\n\n• \"Operators\" panel: कोई op चुनें, उसका signature + HTML help पढ़ें और + दबाकर pipeline में डालें।\n• \"प्रोग्राम (कोड) — पाइपलाइन\" panel: pipeline को text के रूप में edit करें, टाइप करते समय autocomplete, breakpoints के लिए gutter पर क्लिक करें, और Program को पाइपलाइन के रूप में चलाएँ: हर पंक्ति, समय के साथ; ब्रेकपॉइंट पर रुकता है हर line का ms दिखाता है।\n• \"Variables & Objects\" panel: हर stage का output; इनमें से किसी को भी graphics window में दिखाएँ।\n• \"विंडो\" मेनू: panels दिखाएँ/float करें और कई graphics windows खोलें; multi-monitor काम के लिए \"Float all panels (multi-display)\"。\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D फ़ाइलें (PLY / STL / PCD / OBJ, ASCII या binary में, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG और audio सही window में खुलते हैं। \"सहायता\"▸\"खोली जा सकने वाली फ़ाइलें (drag & drop)…\" हर प्रकार की सूची देता है।\n• Window की position, panel layout और भाषा sessions के बीच याद रखी जाती है।"
   },
  "strings": {
+  "Export": {
+   "ja": "書き出し", "zh": "导出", "tw": "匯出", "ko": "내보내기", "de": "Exportieren", "hi": "निर्यात"
+  },
+  "Copy": {
+   "ja": "コピー", "zh": "复制", "tw": "複製", "ko": "복사", "de": "Kopieren", "hi": "कॉपी करें"
+  },
+  "Save .py…": {
+   "ja": ".py を保存…", "zh": "保存 .py…", "tw": "儲存 .py…", "ko": ".py 저장…", "de": ".py speichern …", "hi": ".py सहेजें…"
+  },
+  "Apply this pipeline to a folder": {
+   "ja": "この処理手順をフォルダーへ適用", "zh": "将此流水线应用到文件夹", "tw": "將此流程套用到資料夾", "ko": "이 파이프라인을 폴더에 적용", "de": "Diese Pipeline auf einen Ordner anwenden", "hi": "इस पाइपलाइन को फ़ोल्डर पर लागू करें"
+  },
+  "Run batch": {
+   "ja": "一括実行", "zh": "批量运行", "tw": "批次執行", "ko": "일괄 실행", "de": "Stapel ausführen", "hi": "बैच चलाएँ"
+  },
   "Images (%s)": {
    "ja": "画像 (%s)", "zh": "图像（%s）", "tw": "影像（%s）",
    "ko": "이미지 (%s)", "de": "Bilder (%s)", "hi": "चित्र (%s)"
@@ -4125,10 +4144,88 @@
   "copied signature: %s": {
    "ja": "シグネチャ: %s", "zh": "签名: %s", "tw": "簽名: %s",
    "ko": "시그니처: %s", "de": "Signatur: %s", "hi": "हस्ताक्षर: %s"
+  },
+  "line %d: non-constant if is kept for 1.2.5 compatibility; the then branch always runs": {
+   "ja": "行 %d: 定数でない if は 1.2.5 互換で残し、then 側を常に実行します",
+   "zh": "第 %d 行：非恒定 if 为兼容 1.2.5 而保留，始终执行 then 分支",
+   "tw": "第 %d 行：非固定 if 為相容 1.2.5 而保留，始終執行 then 分支",
+   "ko": "%d행: 상수가 아닌 if는 1.2.5 호환성을 위해 유지되며 then 분기를 항상 실행합니다",
+   "de": "Zeile %d: Nichtkonstante if-Anweisung bleibt aus Kompatibilitätsgründen zu 1.2.5 erhalten; der then-Zweig läuft immer",
+   "hi": "पंक्ति %d: 1.2.5 संगतता के लिए स्थिरांक-विहीन if रखा जाता है; then शाखा हमेशा चलती है"
+  },
+  "Copy for report": {
+   "ja": "レポート用にコピー", "zh": "复制用于报告", "tw": "複製供報告使用",
+   "ko": "보고서용으로 복사", "de": "Für Bericht kopieren", "hi": "रिपोर्ट के लिए कॉपी करें"
+  },
+  "Copy table (TSV+HTML)": {
+   "ja": "表をコピー(TSV+HTML)", "zh": "复制表格 (TSV+HTML)", "tw": "複製表格 (TSV+HTML)",
+   "ko": "표 복사 (TSV+HTML)", "de": "Tabelle kopieren (TSV+HTML)", "hi": "तालिका कॉपी करें (TSV+HTML)"
+  },
+  "Copy the current Studio result for a report as PNG, HTML, and TSV": {
+   "ja": "現在の Studio の結果を PNG・HTML・TSV でレポート用にコピー",
+   "zh": "将当前 Studio 结果以 PNG、HTML 和 TSV 格式复制，供报告使用",
+   "tw": "將目前的 Studio 結果以 PNG、HTML 和 TSV 格式複製，供報告使用",
+   "ko": "현재 Studio 결과를 보고서용 PNG, HTML 및 TSV로 복사",
+   "de": "Das aktuelle Studio-Ergebnis als PNG, HTML und TSV für einen Bericht kopieren",
+   "hi": "वर्तमान Studio परिणाम को रिपोर्ट के लिए PNG, HTML और TSV के रूप में कॉपी करें"
   }
  },
  "pending_translation": {
     "_note": "Rows with a Japanese text only. Other languages are NOT yet translated: the UI shows the English text for them (never a machine translation labelled as done). tests/test_studio_first_minute_2026_11_12.py counts the rows still pending per language. When a row gets all languages, move it into strings.",
+    "Clear the Problems list": {
+     "ja": "問題一覧を消去"
+    },
+    "Could not save result": {
+     "ja": "結果を保存できませんでした"
+    },
+    "Ground-truth folder (optional — Cancel to skip)": {
+     "ja": "正解データのフォルダ(省略可。スキップするにはキャンセル)"
+    },
+    "Inserted `%s` on line %d. Press F5 to run it.": {
+     "ja": "`%s` を %d 行目に挿入しました。F5 を押すと実行します。"
+    },
+    "Not run: interpreter not found": {
+     "ja": "実行していません: インタプリタが見つかりません"
+    },
+    "Open frame B": {
+     "ja": "フレーム B を開く"
+    },
+    "Open images": {
+     "ja": "画像を開く"
+    },
+    "Open point cloud": {
+     "ja": "点群を開く"
+    },
+    "Please choose an input folder first": {
+     "ja": "先に入力フォルダを選んでください"
+    },
+    "Python mode: the operator was not inserted because the Program would be invalid: %s": {
+     "ja": "Python モード: Program が不正になるため、オペレータを挿入しませんでした: %s"
+    },
+    "Save 3-D screenshot": {
+     "ja": "3D スクリーンショットを保存"
+    },
+    "Save graphics window": {
+     "ja": "グラフィクス窓を保存"
+    },
+    "Save image": {
+     "ja": "画像を保存"
+    },
+    "Save pipeline as Python": {
+     "ja": "パイプラインを Python として保存"
+    },
+    "Stage added. Adjust its values in the %s panel.": {
+     "ja": "段を追加しました。%s パネルで値を調整してください。"
+    },
+    "The original image %s was not found. Choose another image… or Keep the current image.": {
+     "ja": "元の画像 %s が見つかりません。別の画像を選ぶか、現在の画像を使い続けてください。"
+    },
+    "Tools ▸ System settings ▸ Python Editor interpreter: fix it or leave it empty": {
+     "ja": "ツール ▸ 環境設定 ▸ Python エディタの実行インタプリタ: 修正するか、空欄のままにしてください"
+    },
+    "loaded %s — NaN/Inf %d pixels were set to 0": {
+     "ja": "%s を読み込みました — NaN/Inf の %d 画素を 0 に置き換えました"
+    },
     "Pipeline error": {
      "ja": "パイプラインのエラー"
     },
@@ -4158,12 +4255,6 @@
     },
     "Save view as shown…": {
      "ja": "表示のまま保存…"
-    },
-    "Copy for report": {
-     "ja": "レポート用にコピー"
-    },
-    "Copy table (TSV+HTML)": {
-     "ja": "表をコピー(TSV+HTML)"
     },
     "Copy result image": {
      "ja": "結果画像をコピー"
@@ -4399,9 +4490,6 @@
     "Copy sig": {
      "ja": "署名をコピー"
     },
-    "Export": {
-     "ja": "書き出し"
-    },
     "Display:": {
      "ja": "表示:"
     },
@@ -4468,9 +4556,6 @@
     "ready": {
      "ja": "準備完了"
     },
-    "Apply this pipeline to a folder": {
-     "ja": "この処理をフォルダに適用"
-    },
     "Choose…": {
      "ja": "選択…"
     },
@@ -4524,9 +4609,6 @@
     },
     "Show failures": {
      "ja": "失敗一覧を開く"
-    },
-    "Run batch": {
-     "ja": "実行"
     },
     "Batch preview": {
      "ja": "バッチのプレビュー"
@@ -5125,9 +5207,6 @@
     "Close Fullseye Studio": {
      "ja": "Fullseye Studio を閉じる"
     },
-    "Copy the current Studio result for a report as PNG, HTML, and TSV": {
-     "ja": "現在の Studio の結果を PNG・HTML・TSV でレポート用にコピー"
-    },
     "Copy the pipeline output image (not the LUT/overlay view) to the clipboard": {
      "ja": "処理手順の出力の画像(LUT・重ね描きの表示ではない)をクリップボードに写す"
     },
@@ -5427,14 +5506,6 @@
     },
     "‘%s’ takes '%s', not '%s' (the output of stage %d, %s) — it was not added. Click its row to add it anyway.": {
      "ja": "‘%s’ は '%s' を受けます。前の段の出力は '%s'(段 %d、%s)なので、入れませんでした。それでも入れる時は、その行をクリックして選んでください。"
-    },
-    "line %d: non-constant if is kept for 1.2.5 compatibility; the then branch always runs": {
-     "ja": "行 %d: 定数でない if は 1.2.5 互換で残し、then 側を常に実行します",
-     "zh": "第 %d 行：非恒定 if 为兼容 1.2.5 而保留，始终执行 then 分支",
-     "tw": "第 %d 行：非固定 if 為相容 1.2.5 而保留，始終執行 then 分支",
-     "ko": "%d행: 상수가 아닌 if는 1.2.5 호환성을 위해 유지되며 then 분기를 항상 실행합니다",
-     "de": "Zeile %d: Nichtkonstante if-Anweisung bleibt aus Kompatibilitätsgründen zu 1.2.5 erhalten; der then-Zweig läuft immer",
-     "hi": "पंक्ति %d: 1.2.5 संगतता के लिए स्थिरांक-विहीन if रखा जाता है; then शाखा हमेशा चलती है"
     },
     "On: operators whose input type does not match the output of the stage before the insertion point are hidden (they would be refused before running). Nothing is converted. Off: list every operator.": {
      "ja": "オン: 入力の型が、挿入位置の前の段の出力と合わない op を隠します(入れても実行の前に断られる op です)。型の変換はしません。オフ: すべての op を並べます。"

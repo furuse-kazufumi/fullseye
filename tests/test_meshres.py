@@ -180,6 +180,41 @@ def test_isotropic_remesh_makes_the_sphere_uniform_and_keeps_it_closed():
     assert len(V2) - len(E) + len(F2) == 2
 
 
+def test_short_edge_collapse_stops_before_flattening_a_closed_cube():
+    """短辺の重複面を生む縮約を拒否し、立方体を固体として保つ。 /
+    Short-edge batches reject a newly duplicated face and keep a solid cube.
+    """
+    V, F = cube(1)
+    sign0 = np.sign(meshrepair._signed_volume(V, F))
+    Vd, Fd = V, F
+    for _ in range(5):
+        Vd, Fd, _ = M._collapse_short_edges(Vd, Fd, 5.0, 50.0)
+        keys = [tuple(sorted(map(int, face))) for face in Fd]
+        assert meshrepair.is_edge_manifold(Vd, Fd)
+        assert meshrepair.is_watertight(Vd, Fd)
+        assert len(keys) == len(set(keys))
+        assert np.sign(meshrepair._signed_volume(Vd, Fd)) == sign0
+        assert meshrepair._signed_volume(Vd, Fd) != pytest.approx(0.0)
+    assert Fd.shape[0] == 4
+
+    for target_edge in (2.0, 4.0, 8.0):
+        Vr, Fr = M.mesh_isotropic_remesh(V, F, target_edge)
+        keys = [tuple(sorted(map(int, face))) for face in Fr]
+        assert Fr.shape[0] >= 4
+        assert len(keys) == len(set(keys))
+        assert meshrepair.is_watertight(Vr, Fr)
+        assert meshrepair._signed_volume(Vr, Fr) != pytest.approx(0.0)
+
+
+def test_duplicate_face_guard_reads_only_the_endpoint_face_fans():
+    """面扇外の面を重複検査へ読み込まない。 / Keep the duplicate-face check local to endpoint fans."""
+    F = np.array([[0, 1, 2], [99, 100, 101]], dtype=np.int64)
+    target = np.arange(3, dtype=np.int64)
+    face_fans = [[0], [0], [0]]
+
+    assert M._adds_duplicate_face(F, target, face_fans, 0, 1) is False
+
+
 def test_split_long_edges_is_exact_and_t_junction_free():
     V, F = uv_sphere(nu=8, nv=16)
     V2, F2 = M.mesh_split_long_edges(V, F, 0.15)

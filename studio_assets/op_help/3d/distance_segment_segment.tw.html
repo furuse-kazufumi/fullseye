@@ -20,6 +20,7 @@
 <p>ValueError: 端點無法轉換為 <code style="color:#22d3bf">(3,)</code>,或非有限時。</p>
 <p>平行、退化(塌縮為點的線段)的情況也透過分支正確處理(Ericson, *Real-Time Collision Detection*, §5.1.9 的 clamped closest-point 法)。<b>膠囊體</b>(芯線 + 半徑) 之間的距離為 <code style="color:#22d3bf">distance - r1 - r2</code>,干涉即其為負。</p>
 <p>Reference (public): C. Ericson, *Real-Time Collision Detection*, Morgan Kaufmann 2005, §5.1.9 &quot;Closest Points of Two Line Segments&quot;.</p>
+<p>零長度判斷是精確的，方向容差按尺度相對計算，因此改變座標單位不會把小重疊誤判為分離。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

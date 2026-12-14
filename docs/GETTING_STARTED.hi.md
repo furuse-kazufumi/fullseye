@@ -3,7 +3,7 @@ title: "शुरुआत करें (5 मिनट में चालू)"
 description: "Fullseye इंस्टॉल करके पाँच मिनट में अपना पहला operator चलाने की प्रक्रिया।"
 lang: hi
 ---
-<!-- i18n-source-sha: f7ad45e48ef2 -->
+<!-- i18n-source-sha: ed6a7b80c348 -->
 # शुरुआत करें (5 मिनट में चालू)
 
 <!-- i18n-switcher -->
@@ -50,7 +50,7 @@ Prerequisite: **Python 3.11** (Windows पर `py -3.11`, Linux पर `python3.
 
 ```powershell
 py -3.11 -m pip install fullseye
-fullseye --version
+python -m fullseye --version
 ```
 
 Core API **numpy और scipy** पर चलता है, और सामान्य `pip install fullseye` Studio के लिए
@@ -59,7 +59,7 @@ PySide6-Essentials तथा image I/O के लिए Pillow भी install �
 
 ```powershell
 py -3.11 -m pip install "fullseye[opencv]" # OpenCV-only image API and cv_* operators
-fullseye-studio                            # Studio starts after standard installation
+python -m studio                           # Studio starts after standard installation
 ```
 
 Extras की list और हर एक का मतलब [INSTALL.md](INSTALL.hi.md) में इकट्ठा है। `gui` और `pil` पुराने install commands के लिए खाली compatibility aliases हैं।
@@ -188,7 +188,7 @@ Code लिखे बिना आप operators search करके उन्ह
 Studio standard installation में शामिल है। पहली interactive `fullseye` या `fullseye-studio` command पर Windows Start menu या Linux app menu में एक बार registration होता है; बाहर रहने के लिए `FULLSEYE_NO_SHORTCUTS=1` या Studio setting `shortcuts/auto_register=false` इस्तेमाल करें।
 
 ```powershell
-py -3.11 studio.py          # or, if installed: fullseye-studio
+python -m studio            # installed module; works from any working directory
 ```
 
 इसमें तीन panels हैं।
@@ -230,16 +230,16 @@ Studio में `Save pipeline` किया गया JSON (या एक `--o
 
 ```powershell
 # check the saved JSON's I/O and stages (structure check, no image)
-py -3.11 imgevolve.py run edge.json --describe
+python -m fullseye run edge.json --describe
 
 # apply to an image and save the result
-py -3.11 imgevolve.py run edge.json in.png --out result.png
+python -m fullseye run edge.json in.png --out result.png
 
 # save the result of each stage (result_00.png, result_01.png, ...)
-py -3.11 imgevolve.py run edge.json in.png --stepwise --out step.png
+python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # export the pipeline as a standalone Python function
-py -3.11 imgevolve.py run "gaussian,sobel_amp,otsu" --to-python
+python -m fullseye run "gaussian,sobel_amp,otsu" --to-python
 ```
 
 Code से चलाने के लिए `FullseyeEngine` इस्तेमाल करें (विवरण [ENGINE.md](ENGINE.md) में)।
@@ -260,10 +260,10 @@ steps = eng.run_stepwise(frame)                     # intermediate result of eac
 ज़रूरी)।
 
 ```powershell
-py -3.11 imgevolve.py ops --search edge                    # search operators
-py -3.11 imgevolve.py has gauss_filter                     # is the HALCON name implemented + how to call it
-py -3.11 imgevolve.py apply gauss_filter in.png out.png --a 0.6
-py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
+python -m fullseye ops --search edge                    # search operators
+python -m fullseye has gauss_filter                     # is the HALCON name implemented + how to call it
+python -m fullseye apply gauss_filter in.png out.png --a 0.6
+python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 ```
 
 `apply` / `pipeline` हर stage के लिए एक साझा `--a` / `--b` लेते हैं। जब आपको हर stage के लिए अलग knobs
@@ -276,7 +276,7 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | लक्षण | क्या करें |
 |---|---|
 | `ModuleNotFoundError: No module named 'fullseye'` | `pip install -e .` चलाएँ, या repo root को `PYTHONPATH` में डालें |
-| `fullseye` / `fullseye-studio` command नहीं है | console scripts `pip install -e .` से register होती हैं। Install नहीं किया है तो `py -3.11 imgevolve.py ...` / `py -3.11 studio.py` इस्तेमाल करें |
+| `fullseye` / `fullseye-studio` command नहीं है | जिस Python में Fullseye install है उससे `python -m fullseye ...` / `python -m studio` चलाएँ; working directory में source file की जरूरत नहीं है |
 | Studio शुरू नहीं होता | standard dependency टूटी हुई है। `pip install --force-reinstall fullseye` |
 | `apply` / `pipeline` में `cannot read ...` | message missing path, permission failure और unsupported/undecodable format में अंतर बताता है। path/current directory, permissions और PNG/JPEG/BMP/TIFF (या installed reader का कोई अन्य format) जाँचकर `fullseye doctor` चलाएँ |
 | किसी extra backend का operator "unknown" है | वह backend install नहीं है। `.[skimage]` `.[wavelets]` `.[extra]` आदि जोड़ें |

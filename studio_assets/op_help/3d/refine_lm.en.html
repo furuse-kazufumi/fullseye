@@ -27,6 +27,7 @@
 <p>gain  : luminance gain (1.0 if gain=False)</p>
 <p>cost  : final SSD, rms: residual RMS per 1 voxel, iters: number of iterations run</p>
 <p>Empty input (<code style="color:#22d3bf">scene</code> with 0 elements) raises <code style="color:#22d3bf">ValueError</code>.</p>
+<p>Empty <code style="color:#22d3bf">scene</code> or <code style="color:#22d3bf">template</code> input and singleton scene axes raise <code style="color:#22d3bf">ValueError</code>. The normalized sampling grid divides by <code style="color:#22d3bf">D-1</code>, <code style="color:#22d3bf">H-1</code> and <code style="color:#22d3bf">W-1</code>, so scene axes need at least two samples; template axes may be 1.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>

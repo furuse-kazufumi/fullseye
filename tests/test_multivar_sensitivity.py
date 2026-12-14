@@ -75,6 +75,13 @@ def test_saltelli_layout_and_power_of_two():
         se.sens_sobol(doe.doe_lhs(10, 3), np.zeros(10))       # Saltelli の計画でない
 
 
+def test_sobol_bootstrap_rejects_too_few_valid_resamples():
+    d = se.doe_saltelli(2, [("x1", 0.0, 1.0)], seed=0)
+    y = np.array([0.0, 1.0, 0.0, 1.0, 0.0, 1.0])
+    with pytest.raises(ValueError, match="valid bootstrap resamples"):
+        se.sens_sobol(d, y, n_boot=1, level=0.95, seed=0)
+
+
 def test_additive_model_has_s1_equal_st_and_known_shares():
     d = se.doe_saltelli(2 ** 12, [("a", 0, 1), ("b", 0, 1), ("c", 0, 1)], seed=2)
     x = d["natural"]

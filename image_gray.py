@@ -18,8 +18,12 @@ def _checked(image, region, op):
     im = _img(image)
     if im.size == 0:
         raise ValueError("%s: image is empty — pass at least one pixel" % op)
-    if im.ndim != 2 or not np.isfinite(im).all():
-        raise ValueError("%s: image must be a finite 2-D array" % op)
+    if im.ndim != 2:
+        raise ValueError(
+            "%s: image must be a 2-D grayscale array; RGB/RGBA images are not accepted" % op
+        )
+    if not np.isfinite(im).all():
+        raise ValueError("%s: image must contain only finite grayscale values" % op)
     if region is not None and np.shape(region) != im.shape:
         raise ValueError("%s: region shape %r differs from the image %r"
                          % (op, np.shape(region), im.shape))
@@ -50,7 +54,7 @@ def area_center_gray(image, region=None):
 
 def moments_gray_plane(image, region=None):
     """1 次グレーモーメント(平面近似係数 alpha,beta,mean)(moments_gray_plane)。"""
-    im = _img(image); m = _mask(region, im.shape)
+    im = _checked(image, region, "moments_gray_plane"); m = _mask(region, im.shape)
     rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]
     r = rr[m].astype(float); c = cc[m].astype(float); g = im[m]
     A = np.column_stack([c - c.mean(), r - r.mean(), np.ones_like(c)])
@@ -61,7 +65,7 @@ def moments_gray_plane(image, region=None):
 
 def elliptic_axis_gray(image, region=None):
     """グレー値重み 2 次モーメントの等価楕円 (ra, rb, phi)(elliptic_axis_gray)。"""
-    im = _img(image); m = _mask(region, im.shape)
+    im = _checked(image, region, "elliptic_axis_gray"); m = _mask(region, im.shape)
     g = np.where(m, im, 0.0); s = g.sum()
     rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]
     if s <= 1e-12:
@@ -98,14 +102,14 @@ def gray_histo(image, region=None, bins=256):
 
 def gray_histo_range(image, region=None, minv=0.0, maxv=1.0, bins=256):
     """指定レンジのグレーヒストグラム(gray_histo_range)。"""
-    im = _img(image); m = _mask(region, im.shape)
+    im = _checked(image, region, "gray_histo_range"); m = _mask(region, im.shape)
     hist, edges = np.histogram(im[m], bins=int(bins), range=(float(minv), float(maxv)))
     return {"absolute": hist, "edges": edges, "min": float(minv), "max": float(maxv)}
 
 
 def gray_features(image, region=None):
     """領域のグレー特徴(mean/deviation/min/max/median/area)(gray_features)。"""
-    im = _img(image); m = _mask(region, im.shape)
+    im = _checked(image, region, "gray_features"); m = _mask(region, im.shape)
     v = im[m]
     if v.size == 0:
         return {k: 0.0 for k in ("mean", "deviation", "min", "max", "median", "area")}
@@ -128,14 +132,21 @@ def gray_projections(image, region=None):
 
 def histo_2dim(image1, image2, region=None, bins=64):
     """2 チャネルの 2 次元ヒストグラム(histo_2dim)。"""
-    a = _img(image1); b = _img(image2); m = _mask(region, a.shape)
+    a = _checked(image1, region, "histo_2dim")
+    b = _checked(image2, None, "histo_2dim")
+    if b.shape != a.shape:
+        raise ValueError(
+            "histo_2dim: image1 and image2 must have the same shape, got %r and %r"
+            % (a.shape, b.shape)
+        )
+    m = _mask(region, a.shape)
     H, _, _ = np.histogram2d(a[m], b[m], bins=int(bins), range=[[0, 1], [0, 1]])
     return H
 
 
 def gen_cooc_matrix(image, region=None, ldgray=8, direction=0):
     """グレー共起行列 (GLCM)(gen_cooc_matrix)。direction=0/45/90/135 度。"""
-    im = _img(image); m = _mask(region, im.shape)
+    im = _checked(image, region, "gen_cooc_matrix"); m = _mask(region, im.shape)
     L = int(ldgray)
     q = np.clip((im * (L - 1)).round().astype(int), 0, L - 1)
     dr, dc = {0: (0, 1), 45: (-1, 1), 90: (-1, 0), 135: (-1, -1)}[int(direction)]
@@ -176,14 +187,14 @@ def fuzzy_entropy(image, region=None, bins=256):
 
 def fuzzy_perimeter(image, region=None):
     """グレー勾配総和による fuzzy 周長(fuzzy_perimeter)。"""
-    im = _img(image); m = _mask(region, im.shape)
+    im = _checked(image, region, "fuzzy_perimeter"); m = _mask(region, im.shape)
     gy, gx = np.gradient(np.where(m, im, 0.0))
     return float(np.hypot(gx, gy)[m].sum())
 
 
 def get_grayval(image, row, col):
     """(row,col) のグレー値を返す(最近傍)(get_grayval)。"""
-    im = _img(image)
+    im = _checked(image, None, "get_grayval")
     r = int(np.clip(round(row), 0, im.shape[0] - 1))
     c = int(np.clip(round(col), 0, im.shape[1] - 1))
     return float(im[r, c])
@@ -191,7 +202,7 @@ def get_grayval(image, row, col):
 
 def get_grayval_interpolated(image, row, col):
     """(row,col) の双一次補間グレー値(get_grayval_interpolated)。"""
-    im = _img(image)
+    im = _checked(image, None, "get_grayval_interpolated")
     r = np.clip(row, 0, im.shape[0] - 1.0); c = np.clip(col, 0, im.shape[1] - 1.0)
     r0, c0 = int(np.floor(r)), int(np.floor(c))
     r1 = min(r0 + 1, im.shape[0] - 1); c1 = min(c0 + 1, im.shape[1] - 1)

@@ -37,7 +37,7 @@ def voxel_downsample(points, voxel_size):
     ks = key[order]; Ps = P[order]
     uniq = np.ones(len(ks), bool)
     uniq[1:] = np.any(ks[1:] != ks[:-1], axis=1)
-    grp = np.cumsum(uniq) - 1
+    grp = np.cumsum(uniq, dtype=np.int64) - 1
     out = np.zeros((grp[-1] + 1, 3)); cnt = np.zeros(grp[-1] + 1)
     np.add.at(out, grp, Ps); np.add.at(cnt, grp, 1.0)
     return out / cnt[:, None]
@@ -88,7 +88,9 @@ def _fpfh_pair_features(P, Nn, I, J):
     pi, pj = P[I], P[J]
     ni, nj = Nn[I], Nn[J]
     dvec = pj - pi
-    dist = np.linalg.norm(dvec, axis=1).clip(1e-12)
+    dist = np.linalg.norm(dvec, axis=1)
+    if np.any(dist <= 0.0):
+        raise ValueError("compute_fpfh: coincident point pairs have no feature direction")
     unit = dvec / dist[:, None]
     a_i = np.einsum("ni,ni->n", ni, unit)
     a_j = -np.einsum("ni,ni->n", nj, unit)
@@ -131,9 +133,13 @@ def compute_fpfh(points, normals, k=60, n_bins=11):
         raise ValueError("compute_fpfh: normals must pair one normal with each "
                          "point — points %r vs normals %r"
                          % (P.shape, np.shape(normals)))
-    if not (np.isfinite(P).all() and np.isfinite(Nn).all()):
-        raise ValueError("compute_fpfh: points/normals contain non-finite "
-                         "value(s) (NaN/Inf)")
+    if not np.isfinite(P).all():
+        raise ValueError("compute_fpfh: points contain non-finite value(s) (NaN/Inf)")
+    if not np.isfinite(Nn).all():
+        raise ValueError(
+            "compute_fpfh: normals contain non-finite value(s) (NaN/Inf). "
+            "Drop undefined rows first with mask = np.isfinite(n).all(1), then pass "
+            "points[mask] and n[mask].")
     n = len(P)
     if n < 4:
         raise ValueError("compute_fpfh: need at least 4 points for k-NN "
@@ -142,11 +148,16 @@ def compute_fpfh(points, normals, k=60, n_bins=11):
     tree = cKDTree(P)
     dists, idx = tree.query(P, k=k + 1)             # 自身含む
     idx = idx[:, 1:]                                 # 自身除去 (N,k)
-    dists = dists[:, 1:].clip(1e-12)
+    dists = dists[:, 1:]
+    distinct = dists > 0.0
+    counts = distinct.sum(axis=1)
+    if np.any(counts == 0):
+        first = int(np.flatnonzero(counts == 0)[0])
+        raise ValueError("compute_fpfh: point %d has no distinct neighbours" % first)
     kk = idx.shape[1]
 
-    I = np.repeat(np.arange(n), kk)
-    J = idx.reshape(-1)
+    I = np.repeat(np.arange(n), kk)[distinct.reshape(-1)]
+    J = idx.reshape(-1)[distinct.reshape(-1)]
     alpha, phi, theta = _fpfh_pair_features(P, Nn, I, J)
 
     def _bin(x, lo, hi):
@@ -164,8 +175,11 @@ def compute_fpfh(points, normals, k=60, n_bins=11):
         seg = spfh[:, s * n_bins:(s + 1) * n_bins]
         seg /= seg.sum(axis=1, keepdims=True).clip(1e-12)
 
-    wgt = 1.0 / dists                                # 距離重み (N,k)
-    weighted = (wgt[:, :, None] * spfh[idx]).sum(axis=1) / kk
+    # 重複点は方向を持たないので除外し、距離床による巨大重みを作らない。
+    # Omit coincident neighbours rather than turning a distance floor into a huge weight.
+    wgt = np.zeros_like(dists)
+    np.divide(1.0, dists, out=wgt, where=distinct)
+    weighted = (wgt[:, :, None] * spfh[idx]).sum(axis=1) / counts[:, None]
     fpfh = spfh + weighted                           # FPFH = SPFH + 近傍合成
     for s in range(3):
         seg = fpfh[:, s * n_bins:(s + 1) * n_bins]
@@ -382,7 +396,7 @@ def register_fpfh(src, dst, src_normals=None, dst_normals=None,
     info = {"n_corr": n_corr,
             "inliers": int(best_mask.sum()) if best_mask is not None else 0,
             "inlier_ratio": float(best_mask.mean()) if best_mask is not None else 0.0,
-            "fitness": best_score, "rmse": rmse, "inlier_thr": inlier_thr,
+            "fitness": max(0.0, best_score), "rmse": rmse, "inlier_thr": inlier_thr,
             "src_corr": src_idx, "dst_corr": dst_idx}
     R_out, t_out = _wrap(best_R, best_t)
     return R_out, t_out, info

@@ -19,7 +19,7 @@
 from __future__ import annotations
 
 import numpy as np
-from lazy_scipy import lazy_attribute
+from lazy_scipy import lazy_attribute, ndimage
 from backend_safe import require_positive_finite
 
 gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
@@ -74,7 +74,8 @@ def gen_measure_arc(center_row, center_col, radius, angle_start, angle_extent, w
 
     - ``radius``: [px]。``n = max(2, round(|angle_extent| * radius) + 1)`` なので、
       半径や角度幅が小さすぎるとサンプル 2 点・``spacing`` が弧長そのものになる。
-      ``radius = 0`` は ``spacing = 0`` になり後段の微分で破綻する(ここでは検証しない)。
+      ``radius = 0`` は ``spacing = 0`` を返す(ここでは検証しない)。後段で微分する
+      caller はこの退化ケースを自分で扱う。
     - ``width``: 幅方向(法線)の平均化幅 [px]。``int`` に切られ、1 以下なら平均なし。
     - ``shape``: 画像の ``(H, W)``。dict に保存されるだけで、範囲外は
       ``measure_pos`` 側が最近傍で外挿する(例外は出ない)。
@@ -85,7 +86,10 @@ def gen_measure_arc(center_row, center_col, radius, angle_start, angle_extent, w
     ``gen_measure_rectangle2``。位置決め後は ``translate_measure`` で動かす。
     """
     radius = require_positive_finite(radius, "radius", "gen_measure_arc", allow_zero=True)
-    arclen = abs(float(angle_extent)) * radius
+    angle_extent = float(angle_extent)
+    if not np.isfinite(angle_extent) or angle_extent == 0:
+        raise ValueError("gen_measure_arc: angle_extent must be finite and non-zero")
+    arclen = abs(angle_extent) * radius
     n = max(2, int(round(arclen)) + 1)
     ang = angle_start + np.linspace(0.0, angle_extent, n)
     rows = center_row + radius * np.sin(ang)
@@ -128,7 +132,7 @@ def _profile(image, measure, pad=0):
     rows, cols = _extended_coords(measure, int(pad))
     w = int(measure.get("width", 1))
     if w <= 1:
-        return map_coordinates(im, [rows, cols], order=1, mode="nearest")
+        return ndimage.map_coordinates(im, [rows, cols], order=1, mode="nearest")
     # 幅方向(測定線の法線)に w サンプル平均
     dr = np.gradient(rows); dc = np.gradient(cols)
     norm = np.hypot(dr, dc) + 1e-12
@@ -136,7 +140,7 @@ def _profile(image, measure, pad=0):
     acc = np.zeros(len(rows))
     offs = np.linspace(-w / 2, w / 2, max(2, w))
     for o in offs:
-        acc += map_coordinates(im, [rows + nr * o, cols + nc * o], order=1, mode="nearest")
+        acc += ndimage.map_coordinates(im, [rows + nr * o, cols + nc * o], order=1, mode="nearest")
     return acc / len(offs)
 
 
@@ -178,6 +182,21 @@ def _check_measure_input(image, measure, sigma, op):
                           RuntimeWarning, stacklevel=3)
 
 
+def _measure_has_zero_extent(measure):
+    """行列座標が同じ一点だけかを返す / Return whether all measure coordinates are one point."""
+    rows = np.asarray(measure["rows"], dtype=float)
+    cols = np.asarray(measure["cols"], dtype=float)
+    return (
+        rows.ndim == cols.ndim == 1
+        and rows.size == cols.size
+        and rows.size > 0
+        and bool(np.isfinite(rows).all())
+        and bool(np.isfinite(cols).all())
+        and bool(np.all(rows == rows[0]))
+        and bool(np.all(cols == cols[0]))
+    )
+
+
 def measure_pos(image, measure, sigma=1.0, threshold=0.1, transition="all"):
     """測定線上のエッジ位置(サブピクセル)と振幅を抽出(measure_pos)。
 
@@ -192,16 +211,27 @@ def measure_pos(image, measure, sigma=1.0, threshold=0.1, transition="all"):
     (``sigma = 0`` は平滑化なし、負の値は黙って 0 と同じになっていた)。測定線の点
     (``rows``/``cols``)が画像の外 ``[-0.5, H-0.5] × [-0.5, W-0.5]`` に出ると RuntimeWarning
     (外は最近傍の外挿で、見えていない所を測っている)、全部が外なら ValueError(戻り値が
-    list なので印は返せない)。正しい入力の結果は変わらない。
+    list なので印は返せない)。負・非有限の ``spacing`` と、長さがあるのに ``spacing = 0``
+    の測定線も ValueError。半径 0 の円弧のように座標が一点へ退化した ``spacing = 0`` の
+    測定線は 1.2.9 互換で空 list を返す。正しい入力の結果は変わらない。
     """
     if (len(image) if isinstance(image, (list, tuple)) else np.asarray(image).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("measure_pos: image is empty — pass at least one element")
     _check_measure_input(image, measure, sigma, "measure_pos")
     n = len(measure["rows"])
-    spacing = float(measure.get("spacing", 1.0))
+    try:
+        spacing = float(measure.get("spacing", 1.0))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("measure_pos: measure spacing must be a positive finite number") from exc
+    if spacing == 0.0 and _measure_has_zero_extent(measure):
+        return []
+    if not np.isfinite(spacing) or spacing <= 0.0:
+        raise ValueError(
+            f"measure_pos: measure spacing must be a positive finite number, got {spacing!r}"
+        )
     k = int(np.ceil(3.0 * max(float(sigma), 0.0))) + 2
     prof = _profile(image, measure, pad=k)
-    sm = gaussian_filter1d(prof, sigma, mode="nearest") if sigma > 0 else prof
+    sm = ndimage.gaussian_filter1d(prof, sigma, mode="nearest") if sigma > 0 else prof
     g = np.gradient(sm, spacing)
     ag = np.abs(g)
     rows_e, cols_e = _extended_coords(measure, k)

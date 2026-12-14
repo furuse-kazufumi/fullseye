@@ -29,6 +29,91 @@ __all__ = ["harris_corners", "fast_corners", "describe_patches",
            "match_descriptors", "match_keypoints"]
 
 _FAST_RUN_TABLES = {}
+_MAX_DISTANCE_CHUNK_BYTES = 64 * 1024 * 1024
+_MAX_DESCRIPTOR_COUNT = _MAX_DISTANCE_CHUNK_BYTES // np.dtype(np.float64).itemsize
+
+
+def _check_descriptor_counts(n1, n2, op):
+    """線形の作業配列も有限に保つ / Bound even the linear bookkeeping arrays."""
+    if int(n1) > _MAX_DESCRIPTOR_COUNT or int(n2) > _MAX_DESCRIPTOR_COUNT:
+        raise ValueError(
+            "%s: descriptor counts (%d, %d) exceed the safe per-set limit %d"
+            % (op, n1, n2, _MAX_DESCRIPTOR_COUNT)
+        )
+
+
+def _distance_chunk_rows(n_columns):
+    """64 MiB 以下の距離帯の行数 / Rows in a distance strip of at most 64 MiB."""
+    return max(1, _MAX_DISTANCE_CHUNK_BYTES // (np.dtype(np.float64).itemsize * int(n_columns)))
+
+
+def _squared_distances(A, B):
+    """実数記述子の L2 距離の 2 乗 / Squared L2 distances for float descriptors."""
+    d = (A ** 2).sum(1)[:, None] + (B ** 2).sum(1)[None, :] - 2.0 * A @ B.T
+    return np.maximum(d, 0.0, out=d)
+
+
+def _nearest_two_chunked(A, B, mutual):
+    """行帯ごとの最近傍 2 個と列側の最近傍 / Two row neighbours and column neighbours."""
+    n_rows, n_columns = A.shape[0], B.shape[0]
+    best = np.empty(n_rows, dtype=np.intp)
+    best_distance = np.empty(n_rows, dtype=np.float64)
+    second_distance = np.empty(n_rows, dtype=np.float64)
+    back = np.empty(n_columns, dtype=np.intp) if mutual else None
+    back_distance = np.empty(n_columns, dtype=np.float64) if mutual else None
+    columns = np.arange(n_columns)
+    chunk_rows = _distance_chunk_rows(n_columns)
+
+    for i0 in range(0, n_rows, chunk_rows):
+        i1 = min(i0 + chunk_rows, n_rows)
+        block = A[i0:i1]
+        if i1 - i0 < chunk_rows < n_rows:
+            padded = np.zeros((chunk_rows, A.shape[1]), dtype=A.dtype)
+            padded[:i1 - i0] = block
+            block = padded
+        d = _squared_distances(block, B)[:i1 - i0]
+        if n_columns >= 2:
+            nn = np.argsort(d, axis=1)[:, :2]
+            rows = np.arange(i1 - i0)
+            best[i0:i1] = nn[:, 0]
+            best_distance[i0:i1] = d[rows, nn[:, 0]]
+            second_distance[i0:i1] = d[rows, nn[:, 1]]
+        else:
+            best[i0:i1] = 0
+            best_distance[i0:i1] = d[:, 0]
+            second_distance[i0:i1] = np.inf
+
+        if mutual:
+            local_back = np.argmin(d, axis=0)
+            local_distance = d[local_back, columns]
+            if i0 == 0:
+                back[:] = local_back
+                back_distance[:] = local_distance
+            else:
+                # ``argmin`` picks the first row on equal distances.  A NaN also wins over a
+                # finite value in NumPy's current full-matrix ``argmin``; keep that behaviour.
+                # 等距離は先の行を残す。NaN も従来の全行列 argmin と同じ選択にする。
+                replace = ((local_distance < back_distance) |
+                           (np.isnan(local_distance) & ~np.isnan(back_distance)))
+                back[replace] = i0 + local_back[replace]
+                back_distance[replace] = local_distance[replace]
+
+    return best, best_distance, second_distance, back
+
+
+def _check_max_n(max_n, op):
+    """Validate a non-negative feature-count limit; ``None`` means unlimited."""
+    if max_n is None:
+        return None
+    try:
+        n = int(max_n)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: max_n must be a non-negative integer or None, got %r" %
+                         (op, max_n)) from None
+    if n != max_n or n < 0:
+        raise ValueError("%s: max_n must be a non-negative integer or None, got %r" %
+                         (op, max_n))
+    return n
 
 
 def _fast_run_table(n_contig):
@@ -77,6 +162,7 @@ def harris_corners(img, sigma: float = 1.0, k: float = 0.04,
     pixel ``R = det(M) - k*trace(M)^2``, and returns the non-max-suppressed peaks
     above ``thresh_rel * R.max()`` that are at least *min_distance* apart. Returns
     keypoints as (N, 2) ``(row, col)``."""
+    max_n = _check_max_n(max_n, "harris_corners")
     g = _gray(img)
     gy, gx = np.gradient(g)
     Ixx = ndimage.gaussian_filter(gx * gx, sigma)
@@ -98,6 +184,7 @@ def fast_corners(img, thresh: float = 0.05, min_distance: int = 5,
     Bresenham circle are all brighter than centre+thresh or all darker than
     centre-thresh. The corner score (used for NMS ordering) is the summed absolute
     contrast over the ring. Returns (N, 2) ``(row, col)``."""
+    max_n = _check_max_n(max_n, "fast_corners")
     g = _gray(img)
     if not 9 <= int(n_contig) <= 16:
         raise ValueError("n_contig must be between 9 and 16")
@@ -176,22 +263,15 @@ def match_descriptors(desc1, desc2, ratio: float = 0.8, mutual: bool = True):
         return np.empty((0, 2), int)
     if A.shape[1] != B.shape[1]:
         raise ValueError("descriptor dimensions differ")
-    # squared distances (M1, M2); ||a-b||^2 = |a|^2 + |b|^2 - 2 a.b
-    d = (A ** 2).sum(1)[:, None] + (B ** 2).sum(1)[None, :] - 2.0 * A @ B.T
-    d = np.maximum(d, 0.0)
-    nn = np.argsort(d, axis=1)[:, :2]
-    best = nn[:, 0]
-    matches = []
-    b_best = np.argmin(d, axis=0)                      # set2 -> best set1 (for mutual)
+    _check_descriptor_counts(A.shape[0], B.shape[0], "match_descriptors")
+    best, best_distance, second_distance, b_best = _nearest_two_chunked(A, B, mutual)
     r2 = float(ratio) ** 2
-    for i in range(A.shape[0]):
-        j = int(best[i])
-        d1 = d[i, j]
-        d2 = d[i, nn[i, 1]] if B.shape[0] > 1 else np.inf
-        passes_ratio = (d1 < r2 * d2) if np.isfinite(d2) else True   # sole candidate accepted
-        if passes_ratio and (not mutual or b_best[j] == i):
-            matches.append((i, j))
-    return np.asarray(matches, int).reshape(-1, 2)
+    passes = np.where(np.isfinite(second_distance),
+                      best_distance < r2 * second_distance, True)
+    if mutual:
+        passes &= b_best[best] == np.arange(A.shape[0])
+    i = np.flatnonzero(passes)
+    return np.column_stack([i, best[i]]).astype(int)
 
 
 def match_keypoints(img1, img2, detector: str = "harris", patch: int = 9,

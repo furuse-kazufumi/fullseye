@@ -6,6 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>contour को complex FFT से band-limit करके smooth करता है।</p>
 <p>contour को complex signal z(t)=x(t)+i·y(t) मानकर FFT करता है, केवल <code style="color:#22d3bf">keep</code> निम्न आवृत्तियाँ (और symmetric components) रखकर inverse transform करता है। keep जितना छोटा, उतना smooth (ऊँची आवृत्ति = विवरण/noise हट जाते हैं)। keep सभी आवृत्तियों के बराबर या अधिक हो तो identity। return value input जितने ही points वाला (N,2) है।</p>
+<p>स्पष्ट रूप से दोहराए गए closing point को FFT samples से बाहर रखकर ठीक उसी तरह बहाल किया जाता है, इसलिए smoothing point count और closure representation दोनों बनाए रखती है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

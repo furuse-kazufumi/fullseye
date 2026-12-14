@@ -327,6 +327,9 @@ KNOB_EXEMPT = {
         "read only when terrain is given; the probe runs without a terrain grid",
     ("road_surface_heightmap", "blend_width"):
         "read only when terrain is given; the probe runs without a terrain grid",
+    ("recover_pose", "planar_tol"):
+        "acceptance bound: changing it only accepts or rejects a near-planar pair; "
+        "an accepted pose is unchanged",
 }
 
 

@@ -90,7 +90,7 @@ def main() -> int:
     bad_forms = (
         (([("gaussian",), ("otsu",)], img), "swapped"),           # 引数の順が逆
         ((img, [("gaussian", {"sigma": 2})]), "unknown knob"),    # op は a と b しか持たない
-        ((img, [(0.3, "gaussian")]), "stage 0"),                  # 段は名前で始まる
+        ((img, [(0.3, "gaussian")]), "stage 1"),                  # Names first, one-based / 名前が先、番号は 1 始まり
     )
     for bad, why in bad_forms:
         try:

@@ -13,13 +13,13 @@ import fullseye
 from fullseye.mcp import server as mcp_server
 from fullseye.mcp.catalog import Catalog
 from fullseye.mcp.handles import HandleStore
-from fullseye.opsearch import check_vocab, search_ops
+from fullseye.opsearch import check_vocab, op_cards, search_ops
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_shared_gate_normalizes_and_suggests_three_choices() -> None:
+def test_shared_gate_normalizes_and_suggests_only_close_choices() -> None:
     """Known values normalize; unknown values fail closed with close choices."""
     assert check_vocab("2D", "dim") == "2d"
     assert check_vocab("IMAGE", "sort") == "image"
@@ -27,6 +27,9 @@ def test_shared_gate_normalizes_and_suggests_three_choices() -> None:
         check_vocab("regoin", "sort")
     with pytest.raises(ValueError, match=r"unknown category 'imgae'.*image"):
         check_vocab("imgae", "category")
+    with pytest.raises(ValueError) as unrelated:
+        check_vocab("nonsense", "sort")
+    assert "image" in str(unrelated.value) and "did you mean" not in str(unrelated.value)
 
 
 def test_python_search_and_listing_fail_closed_with_zero_results() -> None:
@@ -56,7 +59,7 @@ def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
     "args,needle",
     [
         (("imgevolve.py", "ops", "--sort", "regoin"), "unknown sort 'regoin'"),
-        (("-m", "fullseye.opsearch", "remove noise", "--dim", "imag"), "unknown dim 'imag'"),
+        (("-m", "fullseye.opsearch", "remove noise", "--dim", "2dd"), "unknown dim '2dd'"),
         (("imgevolve.py", "samples", "list", "--category", "imgae"), "unknown category 'imgae'"),
     ],
 )
@@ -107,6 +110,26 @@ def test_mcp_plan_and_describe_return_tool_errors_for_unknown_sorts() -> None:
 
     found = mcp_server.call_tool("fullseye_find_ops", {"query": "edge", "dim": "2D"}, cat, store)
     assert found["structuredContent"]["total"] > 0
+
+
+def test_mcp_unrelated_sort_lists_known_values_without_a_false_hint() -> None:
+    """MCP uses Python's honest threshold and fallback vocabulary.
+
+    MCP も Python と同じ閾値と既知語を使う。
+    """
+    with pytest.raises(mcp_server.ArgError) as caught:
+        mcp_server._check_vocab("nonsense", "in_sort")
+    assert caught.value.data["candidates"] == []
+    assert "image" in str(caught.value) and "did you mean" not in str(caught.value)
+
+
+def test_op_cards_use_the_shared_name_hint_threshold() -> None:
+    """Card hints reject noise and keep measured close names / カード候補も共通閾値に従う。"""
+    unrelated = op_cards(["banana_widget_zeppelin"], 1000)["missing"]
+    assert unrelated == [{"name": "banana_widget_zeppelin", "reason": "unknown_op", "near": []}]
+    typo = op_cards(["gauss_filtr"], 1000)["missing"]
+    assert typo == [{"name": "gauss_filtr", "reason": "unknown_op",
+                     "near": ["gauss_filter", "std_filter", "max_filter"]}]
 
 
 def test_mcp_schema_exposes_sort_and_dimension_filters() -> None:

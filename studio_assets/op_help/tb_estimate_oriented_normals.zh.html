@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>PCA 法线估计与 Hoppe 全局定向传播的组合。→ (N,3) 的定向单位法线。</p>
 <p>依次通过 <code style="color:#22d3bf">estimate_normals</code>(方向未定)→ <code style="color:#22d3bf">orient_normals</code>(MST 传播)。闭曲面时所有点朝外，平面时所有点统一到同一半球。把得到的法线传给 <code style="color:#22d3bf">curvature3d.shape_index</code> 可得到正确的凹/凸符号。</p>
+<p>当尺度无关的局部协方差比 <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> 时，该点的法线无定义，对应行返回 <code style="color:#22d3bf">NaN</code>。<code style="color:#22d3bf">~np.isfinite(result).all(1)</code> 是点掩码；原因是秩小于 2(共线或重合)。仅当全部点或超过固定默认上限 50% 的点无定义时才抛出 <code style="color:#22d3bf">ValueError</code>。请删除重复点/无效点，或增大 <code style="color:#22d3bf">k</code> 直到跨越扫描线。固定上限可保持注册 op 既有的返回形状和签名。</p>
 <p>Args:</p>
 <p>points: (N,3) 的点云。</p>
 <p>k: PCA 邻域点数与 kNN 图邻域点数(共用)。</p>
@@ -22,6 +23,7 @@
 <p>Returns:</p>
 <p>(N,3) 的全局一致、带方向的单位法线。</p>
 <p>桥接到 2-D 进化注册表的 3d op <code style="color:#22d3bf">estimate_oriented_normals</code>。实现相同，只是调用约定改为 <code style="color:#22d3bf">op(v, a, b)</code>。<code style="color:#22d3bf">a</code> 调节 <code style="color:#22d3bf">k</code>(默认 20)。<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>?????<code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> ??????????????????????????????????????????????????? 10?????? 1??? sigma=1e-6 ? 1e-3 ????????k=5/20???? 1600/1600 ???????????????? 43?44 ??</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

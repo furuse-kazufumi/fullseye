@@ -12,7 +12,10 @@
 <p>p : float</p>
 <p>Die Ordnung. <code style="color:#22d3bf">p=1</code> ist der Earth-Mover-Abstand, <code style="color:#22d3bf">p=2</code> der 2-Wasserstein.</p>
 <p>u_weights, v_weights : array_like, optional</p>
-<p>Gewichte pro Stichprobe (intern auf Summe 1 normiert).</p>
+<p>Nichtnegative, endliche Gewichte pro Stichprobe. Sie müssen dieselbe Länge wie die Wertestichproben haben;</p>
+<p>Gewichte von 0 sind erlaubt (intern auf Summe 1 normiert).</p>
+<p>Gewichte werden wie die Stichproben abgeflacht; negative, nicht endliche oder</p>
+<p>in der Länge abweichende Gewichte lösen <code style="color:#22d3bf">MetricContractError</code> aus.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>float</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Hintergrundwissen (Physik und Konventionen hinter diesem Operator)</h3>

@@ -6,12 +6,14 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>PCA-Normalenschätzung kombiniert mit Hoppes globaler Orientierung. → orientierte Einheitsnormalen (N,3).</p>
 <p>Führt <code style="color:#22d3bf">estimate_normals</code> (Orientierung unbestimmt) → <code style="color:#22d3bf">orient_normals</code> (MST-Ausbreitung) aus. Bei einer geschlossenen Fläche zeigen alle Punkte nach außen, bei einer Ebene richten sich alle Punkte auf dieselbe Hemisphäre aus. Übergibt man die erhaltenen Normalen an <code style="color:#22d3bf">curvature3d.shape_index</code>, ergibt sich das korrekte konkav/konvex-Vorzeichen.</p>
+<p>Wenn das skalenunabhängige Verhältnis der lokalen Kovarianz <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> ist, besitzt der Punkt keine definierte Normale und seine Zeile wird <code style="color:#22d3bf">NaN</code>. <code style="color:#22d3bf">~np.isfinite(result).all(1)</code> ist die Punktmaske; der Grund ist Rang kleiner 2 (kollinear oder koinzident). Nur wenn alle Punkte oder mehr als der feste Standardgrenzwert von 50% undefiniert sind, wird <code style="color:#22d3bf">ValueError</code> ausgelöst. Doppelte/ungültige Punkte entfernen oder <code style="color:#22d3bf">k</code> erhöhen, bis Scanlinien überbrückt werden. Der feste Grenzwert erhält Rückgabeform und Signatur der registrierten Op.</p>
 <p>Args:</p>
 <p>points: (N,3)-Punktwolke.</p>
 <p>k: Anzahl der PCA-Nachbarn und der kNN-Graph-Nachbarn (gemeinsam).</p>
 <p>seed_dir: globale Referenzorientierung (3,). Bei None vom Schwerpunkt nach außen.</p>
 <p>Returns:</p>
 <p>(N,3) global konsistente, orientierte Einheitsnormalen.</p>
+<p>Bekannte Grenze: <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code> erkennt nur einen numerisch exakten Rangverlust. In nahezu kollinearen Nachbarschaften, bei denen Rauschen das Verh?ltnis ?ber die Schwelle hebt, k?nnen die zur?ckgegebenen Normalen endlich, aber unzuverl?ssig sein. Bei einem Linienprofil mit Gesamtl?nge 10, Linienabstand 1, Rauschen sigma=1e-6 bis 1e-3 und k=5/20 blieben gemessen alle 1600/1600 Zeilen endlich; der Median des Winkelfehlers betrug 43?44 Grad.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Hintergrundwissen (Physik und Konventionen hinter diesem Operator)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blender_interop">blender_interop</a> — Zusammen mit Blender — Form bauen, mit fullseye messen (Fallstricke: Achsen, Einheiten, Referenzdaten)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

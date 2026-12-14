@@ -267,9 +267,15 @@ def _large_loss_panel(truth_diameter, state):
     series, colors, rows = [], [], []
     for key, label, y, role in categories:
         selected = state == key
-        series.append((label, truth_diameter[selected], np.full(int(selected.sum()), y)))
-        colors.append(role)
-        rows.append([label, str(int(selected.sum()))])
+        count = int(selected.sum())
+        rows.append([label, str(count)])
+        # plot_series correctly refuses an empty series.  Keep zero counts in the
+        # table, but only draw loss states that occurred. / 0 件は表に残し、rug
+        # には実在した損失だけを渡す。
+        if count:
+            series.append((label, truth_diameter[selected], np.full(count, y)))
+            colors.append(role)
+    assert series, "large validation must exercise at least one documented loss state"
     rug = figs.render_plot(series, xlabel="true diameter [mm]", ylabel="loss state (true position)",
                            title="Losses are not CDF curves", size=(800, 360), ylim=(.5, 3.5),
                            kinds=["scatter"] * len(series), colors=colors, legend_position="outside", scale=1,

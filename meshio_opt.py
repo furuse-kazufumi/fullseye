@@ -51,26 +51,36 @@ Honest limitations — nothing here claims more than its round-trip test proves:
     mis-scaled — document, don't guess silently.
 
 Fail-closed on untrusted input (a hostile file must not exhaust memory): the file
-size is capped (``MAX_FILE_BYTES``) and declared vertex / face / point counts are
-checked against ``MAX_VERTICES`` / ``MAX_FACES`` / ``MAX_POINTS`` **before** any
-large array is allocated; buffer byte ranges are bounds-checked against the data
-actually present; parsed coordinates must be finite and every face index must be
-in range. A missing file raises ``FileNotFoundError``; a broken or unsupported
-file raises ``ValueError`` naming the path.
+size is capped (``MAX_FILE_BYTES``), PCD field counts are capped
+(``MAX_PCD_COUNT``), and declared vertex / face / point counts are checked against
+``MAX_VERTICES`` / ``MAX_FACES`` / ``MAX_POINTS`` **before** any large array is
+allocated; binary-compressed PCD decoded sizes are checked against
+``MAX_DECODED_BYTES`` and the LZF expansion ratio is checked against the format
+bound; buffer byte ranges are bounds-checked against the data actually present;
+parsed coordinates must be finite and every face index must be in range. A
+missing file raises ``FileNotFoundError``; a broken or unsupported file raises
+``ValueError`` naming the path.
 
 Public specs: glTF 2.0 (Khronos Group); LAS (ASPRS LAS Specification); PCD (PCL,
 Point Cloud Data file format).
 """
 from __future__ import annotations
 
+import binascii
+import io
+import json
 import os
+import operator
+import struct
 
 import numpy as np
 
 __all__ = [
     "read_gltf", "read_gltf_merged", "read_las", "read_pcd",
     "formats_available", "OPT_FORMATS",
-    "MAX_FILE_BYTES", "MAX_VERTICES", "MAX_FACES", "MAX_POINTS",
+    "MAX_FILE_BYTES", "MAX_VERTICES", "MAX_FACES", "MAX_POINTS", "MAX_PCD_COUNT",
+    "MAX_DECODED_BYTES",
+    "MAX_GLTF_BYTE_STRIDE",
 ]
 
 #: Refuse files larger than this (untrusted input / accidental DoS guard).
@@ -81,6 +91,20 @@ MAX_VERTICES = 50_000_000
 MAX_FACES = 100_000_000
 #: Refuse a declared point count (LAS/PCD) larger than this.
 MAX_POINTS = 200_000_000
+#: Refuse a PCD field-count sum that would make pypcd4 manufacture too many names.
+MAX_PCD_COUNT = 4096
+#: Refuse a decoded binary-compressed PCD payload over this memory budget
+#: before LZF allocates it.  It is large enough for the documented 2e8-point
+#: XYZ cloud, while remaining below uint32's full range.
+#: 展開後の上限。2 億点の XYZ 点群を許しつつ、uint32 全域より小さくする。
+MAX_DECODED_BYTES = 3 * (1 << 30)  # 3 GiB
+#: Maximum expansion ratio of a valid LZF stream (264 output bytes / 3 input
+#: bytes), plus a small allowance for stream bookkeeping.
+#: 正しい LZF の最大展開率(264 / 3)と、形式上の小さな余裕。
+_LZF_MAX_EXPANSION = 88
+_LZF_EXPANSION_ALLOWANCE = 32
+#: glTF 2.0 byteStride is a 4-byte multiple no larger than 255 bytes.
+MAX_GLTF_BYTE_STRIDE = 255
 
 # glTF component types (little-endian by spec) -> numpy scalar dtype.
 _GLTF_COMPONENT = {
@@ -161,8 +185,10 @@ def _quat_to_mat(q) -> np.ndarray:
     """Unit quaternion [x, y, z, w] (glTF order) -> 3x3 rotation matrix."""
     x, y, z, w = (float(v) for v in q)
     n = x * x + y * y + z * z + w * w
-    if n <= 0.0:
-        return np.eye(3)
+    if not np.isfinite(n) or n <= 0.0:
+        raise ValueError("glTF node rotation quaternion must have finite non-zero length")
+    # glTF は単位 quaternion を要求する。有限な非単位入力は従来互換のため正規化して解釈する。
+    # glTF requires unit quaternions; normalize finite non-unit input for compatibility.
     s = 2.0 / n
     xx, yy, zz = x * x * s, y * y * s, z * z * s
     xy, xz, yz = x * y * s, x * z * s, y * z * s
@@ -218,6 +244,130 @@ def _node_local_matrix(node) -> np.ndarray:
     return M
 
 
+def _gltf_nonnegative_integer(value, what: str, src: str) -> int:
+    """Require a non-negative glTF structural integer / 構造値を厳密な非負整数にする。"""
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("%s: %s must be a non-negative integer, got %r" % (src, what, value))
+    try:
+        result = operator.index(value)
+    except TypeError:
+        raise ValueError("%s: %s must be a non-negative integer, got %r" %
+                         (src, what, value)) from None
+    if result < 0:
+        raise ValueError("%s: %s must be a non-negative integer, got %d" % (src, what, result))
+    return int(result)
+
+
+def _gltf_declared_buffer_length(buf, index: int, src: str):
+    raw_length = getattr(buf, "byteLength", None)
+    if raw_length is None:
+        raise ValueError("%s: buffer %d is missing byteLength" % (src, index))
+    return _gltf_nonnegative_integer(raw_length, "buffer %d byteLength" % index, src)
+
+
+def _gltf_raw_document(path: str, src: str):
+    """Read glTF JSON before backend coercion / backend が値を丸める前の JSON を読む。"""
+    try:
+        with open(path, "rb") as stream:
+            first = stream.read(12)
+            if first[:4] != b"glTF":
+                stream.seek(0)
+                raw_json = stream.read()
+            else:
+                if len(first) != 12:
+                    raise ValueError("truncated GLB header")
+                _magic, version, total_length = struct.unpack("<4sII", first)
+                if version != 2:
+                    raise ValueError("unsupported GLB version %d" % version)
+                if total_length < 20 or total_length > os.fstat(stream.fileno()).st_size:
+                    raise ValueError("invalid GLB length %d" % total_length)
+                chunk_head = stream.read(8)
+                if len(chunk_head) != 8:
+                    raise ValueError("truncated GLB JSON chunk header")
+                chunk_length, chunk_type = struct.unpack("<I4s", chunk_head)
+                if chunk_type != b"JSON" or chunk_length > total_length - 20:
+                    raise ValueError("missing or invalid GLB JSON chunk")
+                raw_json = stream.read(chunk_length)
+                if len(raw_json) != chunk_length:
+                    raise ValueError("truncated GLB JSON chunk")
+        document = json.loads(raw_json)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("%s: not a valid glTF/GLB JSON declaration (%s)" % (src, exc)) from None
+    if not isinstance(document, dict):
+        raise ValueError("%s: glTF JSON declaration must be an object" % src)
+    return document
+
+
+def _gltf_raw_entries(document, name: str):
+    """Return a JSON array or no entries / JSON 配列だけを構造検査の対象にする。"""
+    values = document.get(name, [])
+    return values if isinstance(values, list) else []
+
+
+def _validate_gltf_raw_integers(path: str, src: str) -> None:
+    """Reject structural JSON coercions before decoding / 構造整数の丸め受理を復号前に防ぐ。"""
+    document = _gltf_raw_document(path, src)
+    for i, buffer in enumerate(_gltf_raw_entries(document, "buffers")):
+        if isinstance(buffer, dict):
+            _gltf_nonnegative_integer(buffer.get("byteLength"), "buffer %d byteLength" % i, src)
+    for i, view in enumerate(_gltf_raw_entries(document, "bufferViews")):
+        if isinstance(view, dict):
+            _gltf_nonnegative_integer(view.get("buffer"), "bufferView %d buffer" % i, src)
+            _gltf_nonnegative_integer(view.get("byteLength"),
+                                      "bufferView %d byteLength" % i, src)
+            for key in ("byteOffset", "byteStride"):
+                if key in view:
+                    _gltf_nonnegative_integer(view[key], "bufferView %d %s" % (i, key), src)
+    for i, accessor in enumerate(_gltf_raw_entries(document, "accessors")):
+        if isinstance(accessor, dict):
+            if accessor.get("bufferView") is not None:
+                _gltf_nonnegative_integer(accessor["bufferView"], "accessor %d bufferView" % i, src)
+            _gltf_nonnegative_integer(accessor.get("count"), "accessor %d count" % i, src)
+            component_type = _gltf_nonnegative_integer(
+                accessor.get("componentType"), "accessor %d componentType" % i, src)
+            if component_type not in _GLTF_COMPONENT:
+                raise ValueError("%s: accessor %d unknown componentType %r" %
+                                 (src, i, component_type))
+            accessor_type = accessor.get("type")
+            if not isinstance(accessor_type, str) or accessor_type not in _GLTF_NCOMP:
+                raise ValueError("%s: accessor %d unknown type %r" %
+                                 (src, i, accessor_type))
+            if "byteOffset" in accessor:
+                _gltf_nonnegative_integer(accessor["byteOffset"], "accessor %d byteOffset" % i, src)
+    for i, mesh in enumerate(_gltf_raw_entries(document, "meshes")):
+        if not isinstance(mesh, dict):
+            continue
+        primitives = mesh.get("primitives", [])
+        if not isinstance(primitives, list):
+            continue
+        for j, primitive in enumerate(primitives):
+            if not isinstance(primitive, dict):
+                continue
+            prefix = "mesh %d primitive %d" % (i, j)
+            if "mode" in primitive:
+                _gltf_nonnegative_integer(primitive["mode"], "%s mode" % prefix, src)
+            if "indices" in primitive and primitive["indices"] is not None:
+                _gltf_nonnegative_integer(primitive["indices"], "%s indices accessor" % prefix, src)
+            attributes = primitive.get("attributes")
+            if isinstance(attributes, dict) and "POSITION" in attributes:
+                _gltf_nonnegative_integer(attributes["POSITION"], "%s POSITION accessor" % prefix, src)
+    for i, node in enumerate(_gltf_raw_entries(document, "nodes")):
+        if not isinstance(node, dict):
+            continue
+        if "mesh" in node and node["mesh"] is not None:
+            _gltf_nonnegative_integer(node["mesh"], "node %d mesh index" % i, src)
+        children = node.get("children", [])
+        if isinstance(children, list):
+            for j, child in enumerate(children):
+                _gltf_nonnegative_integer(child, "node %d child %d index" % (i, j), src)
+    for i, scene in enumerate(_gltf_raw_entries(document, "scenes")):
+        if isinstance(scene, dict) and isinstance(scene.get("nodes", []), list):
+            for j, node in enumerate(scene["nodes"]):
+                _gltf_nonnegative_integer(node, "scene %d node %d index" % (i, j), src)
+    if document.get("scene") is not None:
+        _gltf_nonnegative_integer(document["scene"], "scene index", src)
+
+
 def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
     """Resolve every glTF buffer to raw bytes (GLB blob / data URI / external)."""
     import base64
@@ -236,10 +386,17 @@ def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
             comma = uri.find(",")
             if comma < 0:
                 raise ValueError("%s: buffer %d has a malformed data URI" % (src, i))
+            if not uri[:comma].lower().endswith(";base64"):
+                raise ValueError("%s: buffer %d data URI must end its header with ;base64"
+                                 % (src, i))
+            encoded = uri[comma + 1:]
+            for whitespace in "\t\n\f\r ":
+                encoded = encoded.replace(whitespace, "")
             try:
-                data = base64.b64decode(uri[comma + 1:])
-            except Exception as e:
-                raise ValueError("%s: buffer %d data URI is not valid base64: %s" % (src, i, e))
+                data = base64.b64decode(encoded.encode("ascii"), validate=True)
+            except (UnicodeEncodeError, binascii.Error, ValueError) as e:
+                raise ValueError("%s: buffer %d data URI is not valid base64: %s"
+                                 % (src, i, e)) from e
         else:
             ext = os.path.normpath(os.path.join(gltf_dir, unquote(uri)))
             if not os.path.isfile(ext):
@@ -249,6 +406,10 @@ def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
                                  % (src, uri, MAX_FILE_BYTES))
             with open(ext, "rb") as f:
                 data = f.read()
+        declared_length = _gltf_declared_buffer_length(buf, i, src)
+        if len(data) < declared_length:
+            raise ValueError("%s: buffer %d declares %d bytes but provides only %d" %
+                             (src, i, declared_length, len(data)))
         out.append(data)
     return out
 
@@ -258,15 +419,17 @@ def _read_accessor(gltf, buffers, ai: int, src: str, *, indices: bool = False) -
 
     Sparse accessors are not supported (they carry no dense geometry in the meshes
     this reader targets); an accessor without a bufferView is rejected."""
+    ai = _gltf_nonnegative_integer(ai, "accessor index", src)
     accessors = getattr(gltf, "accessors", None) or []
     if ai < 0 or ai >= len(accessors):
         raise ValueError("%s: accessor index %d out of range" % (src, ai))
     acc = accessors[ai]
     if getattr(acc, "sparse", None) is not None:
         raise ValueError("%s: sparse accessors are not supported" % src)
-    bvi = getattr(acc, "bufferView", None)
-    if bvi is None:
+    raw_bvi = getattr(acc, "bufferView", None)
+    if raw_bvi is None:
         raise ValueError("%s: accessor %d has no bufferView" % (src, ai))
+    bvi = _gltf_nonnegative_integer(raw_bvi, "accessor %d bufferView" % ai, src)
     ctype = getattr(acc, "componentType", None)
     if ctype not in _GLTF_COMPONENT:
         raise ValueError("%s: accessor %d unknown componentType %r" % (src, ai, ctype))
@@ -281,26 +444,63 @@ def _read_accessor(gltf, buffers, ai: int, src: str, *, indices: bool = False) -
                          % (src, ai, atype))
     comp = np.dtype(_GLTF_COMPONENT[ctype])
     ncomp = _GLTF_NCOMP[atype]
-    count = int(getattr(acc, "count", 0) or 0)
+    count = _gltf_nonnegative_integer(getattr(acc, "count", None),
+                                      "accessor %d count" % ai, src)
     _check_count(count, "accessor elements", MAX_VERTICES, "MAX_VERTICES", src)
 
     bviews = getattr(gltf, "bufferViews", None) or []
     if bvi < 0 or bvi >= len(bviews):
         raise ValueError("%s: bufferView index %d out of range" % (src, bvi))
     bv = bviews[bvi]
-    bi = int(getattr(bv, "buffer", -1))
-    if bi < 0 or bi >= len(buffers):
+    bi = _gltf_nonnegative_integer(getattr(bv, "buffer", None),
+                                   "bufferView %d buffer" % bvi, src)
+    if bi >= len(buffers):
         raise ValueError("%s: bufferView %d references missing buffer %d" % (src, bvi, bi))
     data = buffers[bi]
+    buffer_specs = getattr(gltf, "buffers", None) or []
+    declared_length = None
+    if buffer_specs:
+        if bi >= len(buffer_specs):
+            raise ValueError("%s: buffer index %d is out of range" % (src, bi))
+        declared_length = _gltf_declared_buffer_length(buffer_specs[bi], bi, src)
+        if len(data) < declared_length:
+            raise ValueError("%s: buffer %d declares %d bytes but provides only %d" %
+                             (src, bi, declared_length, len(data)))
+    buffer_end = len(data) if declared_length is None else declared_length
     elem = comp.itemsize * ncomp
-    stride = int(getattr(bv, "byteStride", None) or 0) or elem
-    start = int(getattr(bv, "byteOffset", None) or 0) + int(getattr(acc, "byteOffset", None) or 0)
+    raw_view_offset = getattr(bv, "byteOffset", None)
+    view_offset = 0 if raw_view_offset is None else _gltf_nonnegative_integer(
+        raw_view_offset, "bufferView %d byteOffset" % bvi, src)
+    raw_view_length = getattr(bv, "byteLength", None)
+    if raw_view_length is None:
+        raise ValueError("%s: bufferView %d is missing byteLength" % (src, bvi))
+    view_length = _gltf_nonnegative_integer(raw_view_length,
+                                            "bufferView %d byteLength" % bvi, src)
+    if view_offset > buffer_end or view_length > buffer_end - view_offset:
+        raise ValueError("%s: bufferView %d lies outside buffer %d" % (src, bvi, bi))
+    view_end = view_offset + view_length
+    raw_stride = getattr(bv, "byteStride", None)
+    if raw_stride is None:
+        stride = elem
+    else:
+        stride = _gltf_nonnegative_integer(raw_stride, "accessor %d byteStride" % ai, src)
+        if stride < elem or stride % 4 or stride > MAX_GLTF_BYTE_STRIDE:
+            raise ValueError("%s: accessor %d byteStride %d must be >= %d, a multiple of 4, and <= %d"
+                             % (src, ai, stride, elem, MAX_GLTF_BYTE_STRIDE))
+    raw_accessor_offset = getattr(acc, "byteOffset", None)
+    accessor_offset = 0 if raw_accessor_offset is None else _gltf_nonnegative_integer(
+        raw_accessor_offset, "accessor %d byteOffset" % ai, src)
+    if accessor_offset % comp.itemsize:
+        raise ValueError("%s: accessor %d byteOffset %d is not aligned to component size %d"
+                         % (src, ai, accessor_offset, comp.itemsize))
+    start = view_offset + accessor_offset
     if count == 0:
         return np.zeros((0, ncomp), comp)
     span = start + stride * (count - 1) + elem
-    if start < 0 or span > len(data):
-        raise ValueError("%s: accessor %d needs bytes [%d, %d) but its buffer holds %d"
-                         % (src, ai, start, span, len(data)))
+    if start < view_offset or span > view_end or span > buffer_end or span > len(data):
+        limit_label = "declared buffer" if declared_length is not None else "buffer"
+        raise ValueError("%s: accessor %d needs bytes [%d, %d) but its %s holds %d"
+                         % (src, ai, start, span, limit_label, buffer_end))
     raw = np.frombuffer(data, np.uint8, count=stride * (count - 1) + elem, offset=start)
     view = np.lib.stride_tricks.as_strided(raw, shape=(count, elem),
                                            strides=(stride, 1))
@@ -314,7 +514,7 @@ def _triangulate_indices(idx: np.ndarray, mode, src: str) -> np.ndarray:
     non-triangle modes return an empty face array (the caller skips the primitive).
     """
     idx = np.asarray(idx, np.int64).ravel()
-    m = _MODE_TRIANGLES if mode is None else int(mode)
+    m = _MODE_TRIANGLES if mode is None else _gltf_nonnegative_integer(mode, "primitive mode", src)
     if m == _MODE_TRIANGLES:
         if idx.size % 3:
             raise ValueError("%s: TRIANGLES primitive has %d indices, not a multiple of 3"
@@ -339,25 +539,37 @@ def _iter_mesh_nodes(gltf, src: str):
     """Yield ``(node, mesh_index, world_matrix)`` for every mesh-bearing node,
     composing parent transforms along the scene graph (depth-first)."""
     nodes = getattr(gltf, "nodes", None) or []
-    if not nodes:
-        return
     scenes = getattr(gltf, "scenes", None) or []
     scene_i = getattr(gltf, "scene", None)
-    if scenes and scene_i is not None and 0 <= scene_i < len(scenes):
-        roots = list(getattr(scenes[scene_i], "nodes", None) or [])
+
+    def node_index(value, relation):
+        index = _gltf_nonnegative_integer(value, "%s node index" % relation, src)
+        if index >= len(nodes):
+            raise ValueError("%s: %s node index %d out of range for %d nodes" %
+                             (src, relation, index, len(nodes)))
+        return int(index)
+
+    if scene_i is not None:
+        selected_scene = _gltf_nonnegative_integer(scene_i, "scene index", src)
+        if selected_scene >= len(scenes):
+            raise ValueError("%s: scene index %d out of range for %d scenes" %
+                             (src, selected_scene, len(scenes)))
+        roots = list(getattr(scenes[selected_scene], "nodes", None) or [])
     elif scenes:
         roots = list(getattr(scenes[0], "nodes", None) or [])
     else:
         child = set()
         for nd in nodes:
             for c in (getattr(nd, "children", None) or []):
-                child.add(int(c))
+                child.add(node_index(c, "child"))
         roots = [i for i in range(len(nodes)) if i not in child]
-    stack = [(int(r), np.eye(4)) for r in reversed(roots)]
+    if not nodes:
+        return
+    stack = [(node_index(r, "scene root"), np.eye(4)) for r in reversed(roots)]
     visited = set()
     while stack:
         ni, parent = stack.pop()
-        if ni < 0 or ni >= len(nodes) or ni in visited:
+        if ni in visited:
             continue
         visited.add(ni)                                 # guard against cyclic graphs
         node = nodes[ni]
@@ -366,9 +578,9 @@ def _iter_mesh_nodes(gltf, src: str):
             raise ValueError("glTF node %d world transform contains non-finite values" % ni)
         mi = getattr(node, "mesh", None)
         if mi is not None:
-            yield node, int(mi), world
+            yield node, _gltf_nonnegative_integer(mi, "node mesh index", src), world
         for c in (getattr(node, "children", None) or []):
-            stack.append((int(c), world))
+            stack.append((node_index(c, "child"), world))
 
 
 def read_gltf(path: str) -> list:
@@ -395,6 +607,7 @@ def read_gltf(path: str) -> list:
     """
     src = str(path)
     _stat_or_raise(src)
+    _validate_gltf_raw_integers(src, src)
     pygltflib = _need("pygltflib", "read_gltf", "pygltflib")
     try:
         gltf = pygltflib.GLTF2().load(src)
@@ -412,6 +625,7 @@ def read_gltf(path: str) -> list:
     accessor_cache = {}
 
     def accessor(ai, *, indices=False):
+        ai = _gltf_nonnegative_integer(ai, "accessor index", src)
         key = (ai, indices)
         if key not in accessor_cache:
             accessor_cache[key] = _read_accessor(gltf, buffers, ai, src, indices=indices)
@@ -426,11 +640,11 @@ def read_gltf(path: str) -> list:
             pos_ai = getattr(attrs, "POSITION", None) if attrs is not None else None
             if pos_ai is None:
                 continue                                # nothing to place (e.g. pure morph target)
-            V = _finite_points(accessor(int(pos_ai))
-                               .astype(np.float64), "vertices", src)
+            V = _finite_points(accessor(pos_ai)
+                                .astype(np.float64), "vertices", src)
             idx_ai = getattr(prim, "indices", None)
             if idx_ai is not None:
-                idx = accessor(int(idx_ai), indices=True).astype(np.int64).ravel()
+                idx = accessor(idx_ai, indices=True).astype(np.int64).ravel()
             else:
                 idx = np.arange(V.shape[0], dtype=np.int64)
             F = _triangulate_indices(idx, getattr(prim, "mode", None), src)
@@ -553,6 +767,93 @@ def read_las(path: str):
 # =========================================================================== #
 # PCD (ascii / binary / binary_compressed)                                     #
 # =========================================================================== #
+def _read_pcd_bytes(src: str) -> bytes:
+    """Read one PCD file into bounded bytes, without a second path open."""
+    if not os.path.isfile(src):
+        raise FileNotFoundError(src)
+    with open(src, "rb") as fh:
+        size = os.fstat(fh.fileno()).st_size
+        if size == 0:
+            raise ValueError("%s is empty" % src)
+        if size > MAX_FILE_BYTES:
+            raise ValueError("%s is %d bytes, over the %d-byte cap (meshio_opt.MAX_FILE_BYTES)"
+                             % (src, size, MAX_FILE_BYTES))
+        data = fh.read()
+    if len(data) != size:
+        raise ValueError("%s changed while it was being read (expected %d bytes, got %d)"
+                         % (src, size, len(data)))
+    return data
+
+
+def _pcd_metadata(data: bytes, src: str):
+    """Parse the same bounded header prefix that pypcd4 reads."""
+    from pypcd4.pypcd4 import MetaData
+
+    lines = []
+    stream = io.BytesIO(data)
+    header_end = 0
+    try:
+        for bline in stream:
+            line = bline.decode(encoding="utf-8").strip()
+            if line.startswith("#") or not line:
+                continue
+            lines.append(line)
+            header_end = stream.tell()
+            if line.startswith("DATA") or len(lines) >= 10:
+                break
+        metadata = MetaData.parse_header(lines)
+    except (UnicodeDecodeError, TypeError, ValueError, IndexError, KeyError) as e:
+        raise ValueError("%s: not a valid PCD file (%s: %s)" %
+                         (src, type(e).__name__, e)) from None
+    return metadata, header_end
+
+
+def _check_pcd_header(data: bytes, src: str, metadata, header_end: int) -> None:
+    """Reject PCD declarations that would make pypcd4 allocate too much."""
+    fields = tuple(metadata.fields)
+    sizes = tuple(int(value) for value in metadata.size)
+    types = tuple(metadata.type)
+    counts = tuple(int(value) for value in metadata.count)
+    if not (len(fields) == len(sizes) == len(types) == len(counts)):
+        raise ValueError("%s: PCD FIELDS, SIZE, TYPE, and COUNT lengths must match" % src)
+    count_total = sum(counts)
+    if count_total > MAX_PCD_COUNT:
+        raise ValueError("%s: PCD COUNT total %d over the %d cap "
+                         "(meshio_opt.MAX_PCD_COUNT)"
+                         % (src, count_total, MAX_PCD_COUNT))
+    points = _check_count(int(metadata.points), "points", MAX_POINTS, "MAX_POINTS", src)
+    itemsize = sum(size * count for size, count in zip(sizes, counts))
+    payload_bytes = len(data) - header_end
+    encoding = str(metadata.data.value if hasattr(metadata.data, "value") else metadata.data)
+    if points == 0 or encoding == "ascii":
+        return
+    expected = points * itemsize
+    if encoding == "binary":
+        if expected > payload_bytes:
+            raise ValueError("%s: PCD binary payload has %d bytes, needs %d (size mismatch)"
+                             % (src, payload_bytes, expected))
+        return
+    if payload_bytes < 8:
+        raise ValueError("%s: PCD binary_compressed payload is missing its 8-byte size header"
+                         % src)
+    compressed_size, uncompressed_size = struct.unpack_from("<II", data, header_end)
+    if compressed_size > payload_bytes - 8:
+        raise ValueError("%s: PCD compressed payload declares %d bytes, only %d remain"
+                         % (src, compressed_size, payload_bytes - 8))
+    if uncompressed_size != expected:
+        raise ValueError("%s: PCD uncompressed size %d != %d (points x itemsize)"
+                         % (src, uncompressed_size, expected))
+    if uncompressed_size > (_LZF_MAX_EXPANSION * compressed_size
+                            + _LZF_EXPANSION_ALLOWANCE):
+        raise ValueError("%s: PCD decoded payload %d bytes exceeds the LZF "
+                         "expansion bound for %d compressed bytes"
+                         % (src, uncompressed_size, compressed_size))
+    if uncompressed_size > MAX_DECODED_BYTES:
+        raise ValueError("%s: PCD decoded payload %d bytes over the %d-byte cap "
+                         "(meshio_opt.MAX_DECODED_BYTES)"
+                         % (src, uncompressed_size, MAX_DECODED_BYTES))
+
+
 def read_pcd(path: str):
     """Read a PCD point cloud -> ``(P, attrs)``.
 
@@ -567,17 +868,22 @@ def read_pcd(path: str):
 
     Raises ``FileNotFoundError`` if the path is missing, ``RuntimeError`` if pypcd4
     is not installed, and ``ValueError`` (naming the path) on a broken file, a point
-    count over ``MAX_POINTS``, or a cloud lacking x/y/z fields.
+    count over ``MAX_POINTS``, a decoded payload over ``MAX_DECODED_BYTES``, or a
+    cloud lacking x/y/z fields.  PCD headers are checked before pypcd4 allocates;
+    the declared ``points * itemsize`` must match the compressed header's
+    uncompressed size before the backend is called, the LZF expansion ratio is
+    bounded, and the decoded-size cap is enforced before LZF allocates.
+    圧縮データは展開前に宣言サイズ・LZF 展開率・上限を検査し、危険な入力を拒否する。
     """
     src = str(path)
-    _stat_or_raise(src)
+    data = _read_pcd_bytes(src)
     _need("pypcd4", "read_pcd", "pypcd4")
     from pypcd4 import PointCloud
 
+    metadata, header_end = _pcd_metadata(data, src)
+    _check_pcd_header(data, src, metadata, header_end)
     try:
-        pc = PointCloud.from_path(src)
-    except (ValueError, FileNotFoundError, RuntimeError):
-        raise
+        pc = PointCloud.from_fileobj(io.BytesIO(data))
     except Exception as e:
         raise ValueError("%s: not a valid PCD file (%s: %s)"
                          % (src, type(e).__name__, e)) from None

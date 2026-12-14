@@ -1217,7 +1217,8 @@ def test_polarization_demosaic_is_exact_on_affine_fields_and_keeps_the_angle_ord
     # 別の配列(0 が左上)を渡せば、その読みで元に戻る。
     lay = ((0.0, 45.0), (135.0, 90.0))
     out2 = O.polarization_demosaic(_mosaic(fields, lay), layout=lay)
-    for got, want in zip(out2, fields):
+    assert len(out2) == len(fields) == 4
+    for got, want in zip(out2, fields, strict=True):
         assert np.allclose(got[1:-1, 1:-1], want[1:-1, 1:-1], atol=1e-12)
 
 
@@ -1242,6 +1243,12 @@ def test_polarization_demosaic_refuses_bad_shapes_and_bad_layouts():
         O.polarization_demosaic(np.full((4, 4), np.nan))
     with pytest.raises(ValueError, match="exactly once"):
         O.polarization_demosaic(np.zeros((4, 4)), layout=((0, 0), (90, 135)))
+    for bad in (((90, 45, 0), (135, 0, 90)), ((90, 45), (135, 0), 99),
+                ((0, 45), (90, 90)), ((0, 45), (90, 0))):
+        with pytest.raises(ValueError):
+            O.polarization_demosaic(np.zeros((4, 4)), layout=bad)
+    valid = ((90, 45), (135, 0))
+    np.testing.assert_allclose(O.polarization_demosaic(np.zeros((4, 4)), valid), 0.0)
 
 
 def _design(with_retarder=True):
@@ -1351,3 +1358,7 @@ def test_polarization_demosaic_color_is_exact_on_affine_planes_for_all_angles_an
         O.polarization_demosaic_color(np.zeros((30, 48)))
     with pytest.raises(ValueError, match="pattern"):
         O.polarization_demosaic_color(raw, bayer="RGBW")
+    for bad in (((90, 45, 0), (135, 0, 90)), ((90, 45), (135, 0), 99),
+                ((0, 45), (90, 90)), ((0, 45), (90, 0))):
+        with pytest.raises(ValueError):
+            O.polarization_demosaic_color(raw, layout=bad)

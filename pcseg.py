@@ -400,7 +400,7 @@ def euclidean_clusters(points, tol: float = 0.05, min_size: int = 10,
     keep = ((sizes >= int(min_size))
             & ((max_size is None) | (sizes <= (n if max_size is None else int(max_size)))))
     order = np.argsort(labels, kind="stable")
-    starts = np.r_[0, np.cumsum(sizes)]
+    starts = np.r_[0, np.cumsum(sizes, dtype=np.int64)]
     components = [c for c in range(component) if keep[c]]
     components.sort(key=lambda c: -sizes[c])
     return [order[starts[c]:starts[c + 1]] for c in components]

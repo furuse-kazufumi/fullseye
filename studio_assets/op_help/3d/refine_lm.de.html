@@ -27,6 +27,7 @@
 <p>gain  : Leuchtdichte-Gain (1.0 bei gain=False)</p>
 <p>cost  : finale SSD, rms: Residuum-RMS pro 1 Voxel, iters: Anzahl ausgeführter Iterationen</p>
 <p>Leere Eingabe (<code style="color:#22d3bf">scene</code> mit 0 Elementen) löst <code style="color:#22d3bf">ValueError</code> aus.</p>
+<p>Leere Eingaben für <code style="color:#22d3bf">scene</code> oder <code style="color:#22d3bf">template</code> sowie Singleton-Achsen der Szene lösen <code style="color:#22d3bf">ValueError</code> aus. Das normalisierte Abtastgitter teilt durch <code style="color:#22d3bf">D-1</code>, <code style="color:#22d3bf">H-1</code> und <code style="color:#22d3bf">W-1</code>; Szenenachsen brauchen daher mindestens zwei Samples, Template-Achsen dürfen 1 sein.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

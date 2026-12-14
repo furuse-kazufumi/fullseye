@@ -46,6 +46,7 @@ def test_real_viewport_context_events_open_all_four_list_menus():
             assert menu is not None
             labels = [action.text().replace("&", "") for action in menu.actions()
                       if not action.isSeparator()]
+            assert labels
             assert any(expected in label for label in labels), (expected, labels)
     finally:
         win.quiesce()

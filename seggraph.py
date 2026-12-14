@@ -178,6 +178,11 @@ def _labels_in(x, name: str, op: str, shape=None) -> np.ndarray:
         a = a.astype(np.int64)
     if a.dtype.kind not in "iu" or a.ndim != 2:
         raise ValueError("%s: %s must be a 2-D integer label image" % (op, name))
+    if a.dtype.kind == "u" and a.size:
+        mx = int(a.max())
+        if mx > np.iinfo(np.int64).max:
+            raise ValueError("%s: %s has labels outside the int64 range (max=%d)" %
+                             (op, name, mx))
     if a.size > 0 and int(a.min()) < 0:
         raise ValueError("%s: %s has negative labels" % (op, name))
     if shape is not None and a.shape != tuple(shape):
@@ -229,13 +234,36 @@ def _is_nested(fine: np.ndarray, coarse: np.ndarray) -> bool:
 
 
 # ───────────────────────────── 1. 最小カット(共通の芯) ─────────────────────────────
-def _mincut(u0: np.ndarray, u1: np.ndarray, pa: np.ndarray, pb: np.ndarray, pw: np.ndarray, op: str) -> Dict[str, object]:
+def _require_finite_costs(op: str, **costs: np.ndarray) -> None:
+    """エネルギー項の overflow を拒否する。Reject overflowed energy terms."""
+    bad = [name for name, values in costs.items() if not np.isfinite(values).all()]
+    if bad:
+        raise ValueError(
+            "%s: energy terms overflowed to NaN/inf (%s); rescale the image and means"
+            % (op, ", ".join(bad))
+        )
+
+
+def _mincut(
+    u0: np.ndarray,
+    u1: np.ndarray,
+    pa: np.ndarray,
+    pb: np.ndarray,
+    pw: np.ndarray,
+    op: str,
+    *,
+    pairwise_known_finite: bool = False,
+) -> Dict[str, object]:
     """Σ_p (y_p = 0 なら u0_p、1 なら u1_p) + Σ_k pw_k [y_(pa_k) = 1 かつ y_(pb_k) = 0] を最小化する(pw ≥ 0)。
 
     y = 1 ⇔ 頂点が源 S の側。S→p の容量 u0_p(p が T 側 = y_p = 0 で切れる)、p→T の容量 u1_p、pa→pb の容量 pw。
     単項は画素ごとに min(u0, u1) を定数へ移して非負にする。容量は整数(scale 倍して丸め、整数ならそのまま)。
     返す: y(bool)・整数のカットの値・最大フローの値・定数・scale・整数か。
     """
+    costs = {"unary_0": u0, "unary_1": u1}
+    if not pairwise_known_finite:
+        costs["pairwise"] = pw
+    _require_finite_costs(op, **costs)
     n = int(u0.size)
     if np.count_nonzero(pw < 0) > 0:
         raise ValueError("%s: pairwise weights must be non-negative (submodular)" % op)
@@ -258,8 +286,10 @@ def _mincut(u0: np.ndarray, u1: np.ndarray, pa: np.ndarray, pb: np.ndarray, pw: 
     s0 = q0 > 0
     s1 = q1 > 0
     sw = qw > 0
-    rows = np.concatenate([np.full(int(s0.sum()), S), pix[s1], pa[sw]])
-    cols = np.concatenate([pix[s0], np.full(int(s1.sum()), T), pb[sw]])
+    rows = np.concatenate([
+        np.full(int(np.sum(s0, dtype=np.int64)), S), pix[s1], pa[sw]])
+    cols = np.concatenate([
+        pix[s0], np.full(int(np.sum(s1, dtype=np.int64)), T), pb[sw]])
     caps = np.concatenate([q0[s0], q1[s1], qw[sw]])
     C = sparse.coo_matrix((caps, (rows, cols)), shape=(n + 2, n + 2)).tocsr()
     C.sum_duplicates()
@@ -323,8 +353,9 @@ def graph_cut_binary(image, *, lam: float = 1.0, mu_bg: Optional[float] = None, 
         mu_fg = m1 if mu_fg is None else mu_fg
     mu_bg = _num(mu_bg, "mu_bg", op)
     mu_fg = _num(mu_fg, "mu_fg", op)
-    u0 = (a - mu_bg) ** 2
-    u1 = (a - mu_fg) ** 2
+    with np.errstate(over="ignore", invalid="ignore"):
+        u0 = (a - mu_bg) ** 2
+        u1 = (a - mu_fg) ** 2
     ei, ej, ed = _grid_edges(h, w, conn)
     if contrast_sigma is None:
         wt = 1.0 / ed
@@ -346,7 +377,9 @@ def graph_cut_binary(image, *, lam: float = 1.0, mu_bg: Optional[float] = None, 
     pa = np.concatenate([ei, ej])
     pb = np.concatenate([ej, ei])
     pww = np.concatenate([pw, pw])
-    r = _mincut(u0, u1, pa, pb, pww, op)
+    # pww is lam times finite grid weights; unary squares are the only
+    # overflow-prone graph_cut_binary terms. / pww は有限な格子重み由来。
+    r = _mincut(u0, u1, pa, pb, pww, op, pairwise_known_finite=True)
     y = r["y"]
     data_e = float(np.where(y, data_u1, data_u0).sum())
     smooth_e = float(pw[y[ei] != y[ej]].sum())
@@ -422,7 +455,9 @@ def alpha_expansion(image, means: Optional[Sequence[float]] = None, *, lam: floa
     h, w = img.shape
     a = img.ravel()
     n = a.size
-    D = (a[:, None] - mu[None, :]) ** 2
+    with np.errstate(over="ignore", invalid="ignore"):
+        D = (a[:, None] - mu[None, :]) ** 2
+    _require_finite_costs(op, data=D)
     ei, ej, ed = _grid_edges(h, w, conn)
     wt = 1.0 / ed
     if init is None:
@@ -902,15 +937,23 @@ def hierarchical_watershed(image, *, threshold: float = 0.0, n_regions: Optional
         srt = np.sort(dyn)[::-1]
         thr = 0.0 if k >= srt.size else float(srt[k])          # k 番目に大きい dynamics より上は残す
         thr = max(thr, 0.0)
+        n_expected = int(np.count_nonzero(dyn > thr))
+        if n_expected != k:
+            raise ValueError(
+                "hierarchical_watershed: n_regions=%d cannot be represented exactly "
+                "because tied dynamics at threshold %r would produce %d regions"
+                % (k, thr, n_expected)
+            )
     else:
         thr = _num(threshold, "threshold", op, 0.0)
+        n_expected = int(np.count_nonzero(dyn > thr))
     keep = core["ts"] <= thr
     n = img.size
     lab = _components(n, core["ti"][keep], core["tj"][keep])
     out = _relabel(np.where(core["mask"], lab + 1, 0).reshape(img.shape), keep_zero=True)
     return {"labels": out, "n_regions": int(out.max()), "basins": core["basin"].reshape(img.shape),
             "n_basins": core["n_basins"], "dynamics": dyn, "levels": hb["levels"], "threshold": thr,
-            "n_expected": int(np.count_nonzero(dyn > thr))}
+            "n_expected": n_expected}
 
 
 def ultrametric_contour_map(image, *, mask=None, connectivity: int = 4, distance_matrix: bool = False) -> Dict[str, object]:

@@ -24,8 +24,9 @@ Blur an image with the PSF of a pupil shape at one wavelength band.
 The forward imaging model of *one* spectral band: the PSF of
 :func:`pupil_psf` (same pupil / defocus / wavelength / f-number
 arguments), **binned to the image's pixel pitch** so the blur is in the
-image's own units, convolved with the image (FFT, reflect-padded borders so
-a flat field stays flat and nothing wraps around). Call it once per band
+image's own units, convolved with the image (FFT, symmetric-reflection
+borders that include the edge sample, so both a flat field and total flux
+are preserved without wraparound). Call it once per band
 with that band's ``defocus_waves`` (from :func:`defocus_from_shift` and a
 focal shift versus wavelength) and you have the polychromatic image of a
 lens with longitudinal chromatic aberration seen through any pupil — the
@@ -42,7 +43,8 @@ image is unchanged to 1e-12; a delta image returns the binned PSF itself
 ``defocus_waves = 0`` and a diffraction spot much smaller than the pixel
 (``lambda N = 0.8 um`` on a 5 um pitch) a sharp edge is unchanged to
 within 1 % — the *identity at focus*; the blurred image's total is the
-input's total to 1e-9 (flux is conserved by the reflect padding).
+input's total to 1e-9 (flux is conserved by the symmetric padding, including
+a point source at every border position).
 
 **Raises** ``ValueError``: everything :func:`pupil_psf` raises, plus
 *image* not 2-D / smaller than 2x2 / over the size cap / complex / masked

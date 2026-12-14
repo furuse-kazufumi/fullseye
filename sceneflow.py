@@ -141,8 +141,8 @@ def ego_translation_from_flow(u, v, K, min_speed: float = 1e-3) -> np.ndarray:
     if not np.isfinite(foe[0]):
         return np.array([np.nan, np.nan, np.nan])
     K = np.asarray(K, np.float64)
-    if K.shape != (3, 3):
-        raise ValueError("K must be 3x3")
+    from geometry_validation import validate_intrinsics
+    K = validate_intrinsics(K)
     d = np.linalg.inv(K) @ np.array([foe[0], foe[1], 1.0])
     d = d / max(np.linalg.norm(d), 1e-12)
     # the same point is the focus of expansion for forward motion and the focus of

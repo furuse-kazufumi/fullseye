@@ -20,6 +20,8 @@ from __future__ import annotations
 import numpy as np
 from lazy_scipy import ndimage
 
+from geometry_validation import integral_value
+
 __all__ = ["disparity_map", "disparity_subpixel", "lr_consistency",
            "depth_from_disparity", "reproject_to_points",
            "census_transform", "disparity_census", "disparity_sgm",
@@ -51,6 +53,17 @@ def _prepare_pair(left, right, op):
     return L, R, bad
 
 
+def _validate_block(block):
+    """Require a positive integer matching window. / 窓幅は正の整数に限る。"""
+    try:
+        block = integral_value(block, "block")
+    except ValueError:
+        raise ValueError("block must be a positive integer (got %r)" % (block,))
+    if block < 1:
+        raise ValueError("block must be a positive integer (got %r)" % (block,))
+    return block
+
+
 def _cost_volume(L: np.ndarray, R: np.ndarray, max_disp: int, block: int,
                  method: str) -> np.ndarray:
     """Per-disparity matching cost volume ``vol[d, y, x]`` (lower = better).
@@ -58,7 +71,11 @@ def _cost_volume(L: np.ndarray, R: np.ndarray, max_disp: int, block: int,
     The same windowed SAD/SSD/(1-NCC) cost the winner-take-all matcher argmin's
     over — sharing it lets the sub-pixel refiner read the cost curvature."""
     H, W = L.shape
-    k = int(block)
+    k = _validate_block(block)
+    if k > min(H, W):
+        raise ValueError(
+            "block must not exceed the image dimensions (got %r for shape %r)"
+            % (k, (H, W)))
 
     def box(a):
         return ndimage.uniform_filter(a, k, mode="nearest")
@@ -91,7 +108,7 @@ def disparity_map(left, right, max_disp: int = 16, block: int = 7,
     ----------
     left, right : (H, W) float arrays in [0, 1], rectified, same shape.
     max_disp    : largest disparity searched (0..max_disp inclusive).
-    block       : matching window side (odd).
+    block       : matching window side (any positive integer no larger than the image).
     method      : 'sad' (default), 'ssd', or 'ncc' (zero-mean normalized).
     reference   : 'left' (default) indexes the map by left-image columns; 'right'
                   indexes it by right-image columns (the map needed for a
@@ -499,7 +516,7 @@ def disparity_confidence(left, right, max_disp: int = 16, block: int = 7,
     almost as good (textureless region, the disparity is untrustworthy), gives
     ``conf -> 0``. Use it to gate depth before building a cloud. Returns (H, W)."""
     L, R, bad = _prepare_pair(left, right, "disparity_confidence")
-    vol = _cost_volume(L, R, int(max_disp), int(block), method)
+    vol = _cost_volume(L, R, int(max_disp), block, method)
     D = vol.shape[0]
     d1 = vol.argmin(0)
     c1 = vol.min(0)

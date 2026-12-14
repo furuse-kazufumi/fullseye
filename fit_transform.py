@@ -38,7 +38,9 @@ def _pairs(src, dst, op, minimum):
 
 def vector_to_hom_mat2d(src, dst) -> np.ndarray:
     """対応点から 2D アフィン変換行列(3x3)を最小二乗で求める(vector_to_hom_mat2d)。"""
-    s, d = _pts(src), _pts(dst)
+    from calib import _validate_affine_correspondences
+    s, d = _pairs(src, dst, "vector_to_hom_mat2d", 3)
+    s, d = _validate_affine_correspondences(s, d, "vector_to_hom_mat2d")
     A = np.column_stack([s, np.ones(len(s))])            # [row, col, 1]
     # row', col' を別々に回帰
     cr, *_ = np.linalg.lstsq(A, d[:, 0], rcond=None)

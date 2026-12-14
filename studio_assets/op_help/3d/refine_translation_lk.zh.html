@@ -31,6 +31,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">grad_scale=32</code> 是可分离 sobel3d(导数[-1,0,1]×平滑[1,2,1]²)的固定尺度(线性斜坡实测 32.0)。将其归一化到真实梯度以修正 Δp 的尺度。</p>
 <p style="margin:2px 0 2px 12px">• H 中加入微小的 Levenberg 正则化,防止梯度贫乏的平坦模板出现数值崩溃。</p>
 <p>空输入(<code style="color:#22d3bf">scene</code> 为 0 个元素)会引发 <code style="color:#22d3bf">ValueError</code>。</p>
+<p>空的 <code style="color:#22d3bf">scene</code> 或 <code style="color:#22d3bf">template</code> 输入以及 scene 的 singleton 轴会引发 <code style="color:#22d3bf">ValueError</code>。scene 每个轴至少需要两个样本，因为角点对齐的三线性网格要除以 <code style="color:#22d3bf">D-1</code>、<code style="color:#22d3bf">H-1</code> 和 <code style="color:#22d3bf">W-1</code>；template 的轴可以为 1。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

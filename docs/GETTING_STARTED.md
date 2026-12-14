@@ -40,14 +40,14 @@ Fullseye は **numpy 配列を入力・出力とする画像処理オペレー�
 
 ```powershell
 py -3.11 -m pip install fullseye
-fullseye --version
+python -m fullseye --version
 ```
 
 コア API は **numpy と scipy**で動き、標準の `pip install fullseye` は Studio 用の PySide6-Essentials と画像 I/O 用 Pillow も導入します。OpenCV / scikit-image など重い追加バックエンドだけが任意で、入っていなくても、そのバックエンド固有のオペレータだけが無効になるだけです（graceful degradation）。
 
 ```powershell
 py -3.11 -m pip install "fullseye[opencv]" # OpenCV 固有の画像 API と cv_* 系
-fullseye-studio                            # Studio は標準インストール直後に起動できる
+python -m studio                           # Studio は標準インストール直後に起動できる
 ```
 
 extras の一覧と意味は [INSTALL.md](INSTALL.md) にまとめてあります。`gui` と `pil` は既存の install 指定を壊さない空の互換別名です。
@@ -155,7 +155,7 @@ out = fullseye.run_pipeline(frame, stages)
 コードを書かずに、オペレータを検索して並べ、つまみをスライダーで回し、1 段ずつ実行して途中結果を目で見ながら組めます。Studio は標準インストールに含まれます。最初の `fullseye` または `fullseye-studio` 実行時には、対話端末で Windows のスタートメニューまたは Linux のアプリメニューに一度だけ登録されます。不要なら `FULLSEYE_NO_SHORTCUTS=1`、または Studio 設定の `shortcuts/auto_register=false` を使います。
 
 ```powershell
-py -3.11 studio.py          # または、インストール済みなら: fullseye-studio
+python -m studio            # インストール先の module なので、作業フォルダを問わない
 ```
 
 3 パネル構成です。
@@ -174,16 +174,16 @@ Studio で `Save pipeline` した JSON（あるいは `--ops` 文字列）を、
 
 ```powershell
 # 保存した JSON の I/O と各段を確認（画像なしで構造チェック）
-py -3.11 imgevolve.py run edge.json --describe
+python -m fullseye run edge.json --describe
 
 # 画像に適用して結果を保存
-py -3.11 imgevolve.py run edge.json in.png --out result.png
+python -m fullseye run edge.json in.png --out result.png
 
 # 1 段ずつ結果を保存（result_00.png, result_01.png, ...）
-py -3.11 imgevolve.py run edge.json in.png --stepwise --out step.png
+python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # パイプラインを単体 Python 関数として書き出す
-py -3.11 imgevolve.py run "gaussian,sobel_amp,otsu" --to-python
+python -m fullseye run "gaussian,sobel_amp,otsu" --to-python
 ```
 
 コードから実行する場合は `FullseyeEngine` を使います（詳細は [ENGINE.md](ENGINE.md)）。
@@ -203,10 +203,10 @@ steps = eng.run_stepwise(frame)                     # 各段の途中結果（�
 画像ファイルを直接処理したいときは CLI が手軽です（画像 I/O に OpenCV か Pillow が必要）。
 
 ```powershell
-py -3.11 imgevolve.py ops --search edge                    # オペレータを検索
-py -3.11 imgevolve.py has gauss_filter                     # HALCON 名が実装済みか + 呼び方
-py -3.11 imgevolve.py apply gauss_filter in.png out.png --a 0.6
-py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
+python -m fullseye ops --search edge                    # オペレータを検索
+python -m fullseye has gauss_filter                     # HALCON 名が実装済みか + 呼び方
+python -m fullseye apply gauss_filter in.png out.png --a 0.6
+python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 ```
 
 `apply` / `pipeline` は各段で共通の `--a` / `--b` を取ります。段ごとに違うつまみを使いたいときは、上の `run_pipeline`（Python）か Studio を使ってください。
@@ -218,9 +218,9 @@ py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | 症状 | 対処 |
 |---|---|
 | `ModuleNotFoundError: No module named 'fullseye'` | `pip install -e .` を実行するか、リポジトリ直下を `PYTHONPATH` に通す |
-| `fullseye` / `fullseye-studio` コマンドが無い | コンソールスクリプトは `pip install -e .` で登録される。未インストールなら `py -3.11 imgevolve.py ...` / `py -3.11 studio.py` を使う |
+| `fullseye` / `fullseye-studio` コマンドが無い | インストールした Python で `python -m fullseye ...` / `python -m studio` を使う。作業フォルダにソースファイルは要らない |
 | Studio が起動しない | 標準依存の破損。`pip install --force-reinstall fullseye` |
-| `apply` / `pipeline` で `cannot read ...` | 文面で「存在しない」「権限」「対応形式でない」を区別する。パス/カレントディレクトリ、読み取り権限、PNG/JPEG/BMP/TIFF 等の形式を確認し、最後に `fullseye doctor` |
+| `apply` / `pipeline` で `cannot read ...` | 文面で「存在しない」「権限」「対応形式でない」を区別する。パス/カレントディレクトリ、読み取り権限、PNG/JPEG/BMP/TIFF 等の形式を確認し、最後に `python -m fullseye doctor` |
 | 追加バックエンドのオペレータが「unknown」 | そのバックンドが未導入。`.[skimage]` `.[wavelets]` `.[extra]` などを足す |
 
 より詳しいトラブルシュートは [INSTALL.md](INSTALL.md) を参照してください。

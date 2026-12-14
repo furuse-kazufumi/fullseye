@@ -153,6 +153,9 @@ if(FULLSEYE_BUILD_NATIVE)
     add_executable(fullseye_cpp_header_safety tests/cpp_header_safety.cpp)
     target_compile_features(fullseye_cpp_header_safety PRIVATE cxx_std_20)
     target_link_libraries(fullseye_cpp_header_safety PRIVATE Fullseye::CXX)
+    add_executable(fullseye_cpp_pipeline_input_lifetime tests/cpp_pipeline_input_lifetime.cpp)
+    target_compile_features(fullseye_cpp_pipeline_input_lifetime PRIVATE cxx_std_17)
+    target_link_libraries(fullseye_cpp_pipeline_input_lifetime PRIVATE Fullseye::CXX)
     add_test(NAME fullseye_c_lifecycle
              COMMAND fullseye_c_example ${CMAKE_CURRENT_SOURCE_DIR})
     add_test(NAME fullseye_cpp_lifecycle
@@ -180,5 +183,7 @@ if(FULLSEYE_BUILD_NATIVE)
              COMMAND fullseye_c_runtime_diagnose)
     add_test(NAME fullseye_cpp_header_safety
              COMMAND fullseye_cpp_header_safety)
+    add_test(NAME fullseye_cpp_pipeline_input_lifetime
+             COMMAND fullseye_cpp_pipeline_input_lifetime ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 endif()

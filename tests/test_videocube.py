@@ -118,6 +118,34 @@ def test_orbit_and_keyframes():
         V.video_summary_keyframes(v, k=0)
 
 
+def test_orbit_validates_size_before_output_allocation(monkeypatch):
+    requested = []
+    real_empty = V.np.empty
+
+    def guarded_empty(shape, *args, **kwargs):
+        requested.append(tuple(int(value) for value in shape))
+        return real_empty((1, 1, 1, 3), *args, **kwargs)
+
+    monkeypatch.setattr(V.np, "empty", guarded_empty)
+    with pytest.raises(ValueError, match="video_cube_orbit: size"):
+        V.video_cube_orbit(np.zeros((2, 2, 2)), n_frames=1, size=4097, depth_samples=2)
+    assert requested == []
+
+
+def test_orbit_validates_output_budget_before_output_allocation(monkeypatch):
+    requested = []
+    real_empty = V.np.empty
+
+    def guarded_empty(shape, *args, **kwargs):
+        requested.append(tuple(int(value) for value in shape))
+        return real_empty((1, 1, 1, 3), *args, **kwargs)
+
+    monkeypatch.setattr(V.np, "empty", guarded_empty)
+    with pytest.raises(ValueError, match="output shape"):
+        V.video_cube_orbit(np.zeros((2, 2, 2)), n_frames=4096, size=4096, depth_samples=2)
+    assert requested == []
+
+
 def test_dark_mode_turns_a_z_stack_of_sections_into_membranes():
     """EM の連続断面(膜 = 暗い)を同じ立方体として見る: 暗い所だけが不透明になる。"""
     yy, xx = np.mgrid[0:40, 0:40]

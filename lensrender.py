@@ -948,12 +948,38 @@ def _ring_weights(pupil_xy, rings):
 
 
 def _solid_angle(rho, d_axial, radius):
-    """Solid angle of a disc of *radius* at axial distance *d_axial*, seen from a point *rho* off its axis."""
-    dist = math.hypot(rho, d_axial)
-    om0 = math.pi * radius * radius * (d_axial / dist) / (dist * dist)
-    a = math.atan(radius / dist)
-    corr = 2.0 * (1.0 - math.cos(a)) / math.tan(a) ** 2 if a > 1e-8 else 1.0
-    return om0 * corr
+    """Return the exact solid angle of an off-axis pupil disc.
+
+    For a source whose perpendicular foot is displaced by ``rho`` from the
+    pupil centre, this evaluates the boundary integral
+    ``integral R (R - rho*cos(theta)) / (D*(D + d)) dtheta``, where
+    ``s^2 = R^2 + rho^2 - 2*R*rho*cos(theta)`` and
+    ``D = sqrt(d^2 + s^2)``.  The midpoint rule doubles from 64 to 2**18
+    points until successive values differ relatively by at most 1e-12; the
+    last value is returned at the cap.  The axis case uses the same integral
+    in closed form, avoiding cancellation.  This is an exact solid angle up
+    to the deterministic quadrature tolerance, not the former axis-only
+    scalar correction. (厳密な立体角を適応求積し、軸上だけ閉形式で返す。)
+    """
+    if rho == 0.0:
+        dist = math.hypot(d_axial, radius)
+        return 2.0 * math.pi * radius * radius / (dist * (dist + d_axial))
+
+    step = 2.0 * math.pi
+    previous = None
+    n = 64
+    while True:
+        theta = (np.arange(n, dtype=float) + 0.5) * (step / n)
+        cost = np.cos(theta)
+        s2 = radius * radius + rho * rho - 2.0 * radius * rho * cost
+        dist = np.sqrt(d_axial * d_axial + s2)
+        value = float(np.sum(radius * (radius - rho * cost) / (dist * (dist + d_axial))) * (step / n))
+        if previous is not None and abs(value - previous) <= 1e-12 * max(abs(value), abs(previous)):
+            return value
+        if n >= 1 << 18:
+            return value
+        previous = value
+        n *= 2
 
 
 def _rot2(xy, ang):

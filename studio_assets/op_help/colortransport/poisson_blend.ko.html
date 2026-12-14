@@ -6,22 +6,9 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>기울기장을 옮기는 이음매 없는 합성(Pérez, Gangnet &amp; Blake, SIGGRAPH 2003).</p>
-<p><code style="color:#22d3bf">mask</code> 내부에서 <b><code style="color:#22d3bf">src</code> 의 기울기</b>를 유지하면서 <b>경계에서 <code style="color:#22d3bf">dst</code> 의 값</b>과일치하는 상을 푼다. 따라서 출력은 다음 2 가지를 <b>구성상</b> 만족하며, 그것이 정확성의 검산이 된다:</p>
-<p style="margin:2px 0 2px 12px">• 내부의 라플라시안이 <code style="color:#22d3bf">src</code> 의 라플라시안과 일치(해의 잔차만큼까지)</p>
-<p style="margin:2px 0 2px 12px">• 마스크 밖은 <code style="color:#22d3bf">dst</code> 와 <b>엄밀히 일치</b>(1 화소도 건드리지 않는다)</p>
-<p><b>붙인 물체의 색은 바뀐다.</b> 그것이 목적인 처리이지만, &quot;붙인 물체의 색을 측정하는&quot; 용도에 그대로 흘리면 <b>측정하는 것은 붙여 넣은 곳의 색</b>이 된다. 반환값은 <code style="color:#22d3bf">(blended, info)</code> 이고, <code style="color:#22d3bf">info[&quot;changed_pixels&quot;]</code> 와 <code style="color:#22d3bf">info[&quot;max_shift&quot;]</code> 가 실제로 얼마나 움직였는지를 알려 준다.</p>
-<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
-<p>src : array_like</p>
-<p>붙일 그림. <code style="color:#22d3bf">(H, W)</code> 또는 <code style="color:#22d3bf">(H, W, C)</code>.</p>
-<p>dst : array_like</p>
-<p>붙여 넣을 곳. <code style="color:#22d3bf">src</code> 이상의 크기.</p>
-<p>mask : array_like</p>
-<p><code style="color:#22d3bf">src</code> 와 같은 <code style="color:#22d3bf">(H, W)</code> 의 불리언. <b>가장자리에 닿아서는 안 된다</b></p>
-<p>(경계 조건을 잡을 수 없으므로 명시적으로 거부한다).</p>
-<p>offset : (int, int)</p>
-<p><code style="color:#22d3bf">dst</code> 안에서 <code style="color:#22d3bf">src</code> 의 왼쪽 위를 놓을 <code style="color:#22d3bf">(row, col)</code>.</p>
-<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
-<p>(ndarray, dict)</p>
+<p><code style="color:#22d3bf">mask</code> 안에서 <code style="color:#22d3bf">src</code>의 기울기를 유지하면서 경계값이 <code style="color:#22d3bf">dst</code>와 같은 영상을 푼다. 구성상 내부 라플라시안은 solver 잔차 범위에서 <code style="color:#22d3bf">src</code>와 같고, 마스크 밖 모든 픽셀은 <code style="color:#22d3bf">dst</code>와 정확히 같다.</p>
+<p>붙인 물체의 색은 바뀌며, 이후 측정값은 목적지의 영향을 받은 색이다. 반환값은 <code style="color:#22d3bf">(blended, info)</code>이고 <code style="color:#22d3bf">changed_pixels</code>와 <code style="color:#22d3bf">max_shift</code>가 변화를 수치화한다.</p>
+<p>채널 계약: RGB <code style="color:#22d3bf">src</code>를 RGBA <code style="color:#22d3bf">dst</code>에 붙일 수 있다. 세 색 평면만 풀고 목적지 alpha는 비트 단위로 그대로 복사한다. RGBA source는 RGB를 대상으로 할 수 없으며 다른 채널 수 불일치도 거부한다. 양쪽이 RGBA이면 alpha를 source-over 합성하지 않고 독립 기울기 평면으로 푼다. <code style="color:#22d3bf">src</code>는 <code style="color:#22d3bf">(H,W)</code> 또는 <code style="color:#22d3bf">(H,W,C)</code>, <code style="color:#22d3bf">dst</code>는 그 이상 크기이다. 불리언 <code style="color:#22d3bf">mask</code>는 source와 같은 <code style="color:#22d3bf">(H,W)</code>이고 가장자리에 닿으면 안 된다. <code style="color:#22d3bf">offset</code>은 목적지에서 source 왼쪽 위의 <code style="color:#22d3bf">(row,col)</code>이다. <code style="color:#22d3bf">(ndarray, dict)</code>를 반환한다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecolortransport:colorimetry">colorimetry</a> — 측색과 분광 지식 — 색은 ‘분광 × 광원 × 관찰자’로만 정해진다</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

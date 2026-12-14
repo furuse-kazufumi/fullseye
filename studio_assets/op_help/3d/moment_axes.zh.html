@@ -9,7 +9,9 @@
 <p>定义：将<code style="color:#22d3bf">w</code>标准化为总和1，质心<code style="color:#22d3bf">c = Σ w p</code>，散点矩阵<code style="color:#22d3bf">C = Σ w (p−c)(p−c)ᵀ</code> （协方差。惯性张量<code style="color:#22d3bf">tr(C)I − C</code>和特征向量是通用的，但特征值的顺序相反）通过<code style="color:#22d3bf">eigh</code>。拆卸。 <code style="color:#22d3bf">axes[:, i]</code> 是第 i 个最大特征值的主轴（按降序排列）。特征值是方差（长度²）。</p>
 <p style="margin:2px 0 2px 12px">• 特征向量的符号是任意的，并且“axes”可以是左手的（det=−1）（“match_pca”设置第三个轴</p>
 <p>（颠倒过来使其成为右手）。</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">weights</code> 的长度为 N。0 的和除以 0 时为 NaN（无例外）。 0 分显然是一个 ValueError。</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">weights</code> 是长度为 N 的有限、非负数组。允许 0 权重。</p>
+<p>保持现有约定: 权重总和为 0 时除以 0 得到 NaN(不抛出异常)。</p>
+<p>点数为 0 时明确抛出 ValueError。</p>
 <p style="margin:2px 0 2px 12px">• 如果主轴是退化的（例如球体），则轴的方向是不确定的。</p>
 <p>后来：<code style="color:#22d3bf">match_pca</code>，<code style="color:#22d3bf">obb</code>（定向 bbox），旋转到规范态度。</p>
 <p>空输入（0 个元素的“points”）会导致 ValueError。</p>

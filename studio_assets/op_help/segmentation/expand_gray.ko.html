@@ -6,7 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 있음(허용 목록의 기계적 GPU 경로, CuPy). <code style="color:#22d3bf">device=&quot;auto&quot;</code> 는 측정한 크기(4,194,304 픽셀) 이상에서 GPU를 선택</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>씨앗에서 그레이 유사도(|Δ| &lt; tol)로 영역을 팽창(expand_gray).</p>
-<p>빈 입력(<code style="color:#22d3bf">image</code>가 0개 요소)은 ValueError.</p>
+<p>조건을 만족하는 4-연결 성분을 고정점까지 성장시킨다. HALCON의 기본값 <code style="color:#22d3bf">Iterations=&#x27;maximal&#x27;</code> 과 같이 기본 동작은 변화가 없어질 때까지 계속되며 고정된 반복 횟수에서 중단하지 않는다. 유한한 영상에서는 각 후보 화소가 한 번만 추가될 수 있으므로 반드시 종료한다.</p>
+<p>빈 입력(<code style="color:#22d3bf">image</code>의 요소 수가 0)이면 ValueError를 발생시킨다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">halcon_segmentation 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

@@ -179,3 +179,11 @@ def test_components_respect_connectivity_and_conserve_volume():
         vr.vol_rle_components(v, connectivity=None)
     with pytest.raises(ValueError, match="connectivity"):
         vr.vol_rle_components(v, connectivity="all")
+
+
+def test_empty_component_and_centroid_still_validate_arguments():
+    with pytest.raises(ValueError, match="connectivity"):
+        vr.vol_rle_components(np.zeros((2, 2, 2)), connectivity="all")
+    empty = vr.vol_rle_encode(np.zeros((2, 2, 2)))
+    with pytest.raises(ValueError, match="spacing"):
+        vr.vol_rle_centroid(empty, spacing=(1.0, 0.0, 1.0))

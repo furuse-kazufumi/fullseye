@@ -66,6 +66,21 @@ PROGRAM_FILENAME = "<studio-program>"
 #: 時間の上限の既定(秒)。行ごとに見るので、C の中で回っている重い op の途中では止まらない。
 DEFAULT_TIME_LIMIT_S = 30.0
 
+
+def _validate_time_limit(value):
+    """Return a finite positive limit or ``None``; 時間上限を fail-closed で検証する。"""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError("time_limit_s must be None or a finite number greater than 0")
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("time_limit_s must be None or a finite number greater than 0") from None
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError("time_limit_s must be None or a finite number greater than 0")
+    return value
+
 #: CPython が利用者向けに予約する monitoring tool id 全域 / all user-visible monitoring tool ids.
 MONITORING_TOOL_IDS = (0, 1, 2, 3, 4, 5)
 #: tracer の短い出所名 / short descriptions returned by :func:`external_tracer`.
@@ -675,6 +690,7 @@ class Recorder:
         self.calls.append(rec)
         if not measured:
             self.flow, self.flow_sort, self.flow_line = value, info.out_sort, line
+        self.check_stop(line)
         return value
 
     def show(self, x):
@@ -829,6 +845,7 @@ def _pipeline_stage(rec: Recorder, v, name, a, b, first, stage_number=1):
     rec.calls.append(rc)
     if not rc.measured:
         rec.flow, rec.flow_sort, rec.flow_line = value, info.out_sort, line
+    rec.check_stop(line)
     return value
 
 
@@ -964,7 +981,15 @@ def _studio_input(path: str | None = None):
             raise SystemExit("usage: %s INPUT_IMAGE [OUTPUT]" % os.path.basename(sys.argv[0]))
         path = sys.argv[1]
     if path.lower().endswith(".npy"):
-        arr = np.load(path, allow_pickle=False)
+        try:
+            arr = np.load(path, allow_pickle=False)
+        except (ValueError, EOFError) as e:
+            raise ValueError("%s: expected a readable NPY ndarray (%s: %s)"
+                             % (path, type(e).__name__, e)) from e
+        if not isinstance(arr, np.ndarray):
+            arr.close()
+            raise ValueError("%s: expected an NPY ndarray, got %s" %
+                             (path, type(arr).__name__))
     else:
         import fullseye
         arr = fullseye.read_image(path)
@@ -1345,16 +1370,15 @@ class _Tracer:
         ln = frame.f_lineno
         if self.sticky is not None:                  # 一度止めたら、捕まえられても次の行でまた止める
             raise ProgramStopped(self.sticky.reason, ln)
-        if self.stop_event is not None and self.stop_event.is_set():
-            self._stop("stop_requested", ln)
-        if self.time_limit_s is not None \
-                and time.perf_counter() - self.t0 - self.clock.paused_s > self.time_limit_s:
-            self._stop("time_limit", ln)
+        self._check_stop(ln)
         reason = None
-        if ln in self.breakpoints and self.lines >= self.resume_after_lines and self._condition_holds(frame, ln):
-            self.hits += 1
-            if self.hits > self.skip_hits:
-                reason = "breakpoint"
+        if ln in self.breakpoints and self.lines >= self.resume_after_lines:
+            condition_holds = self._condition_holds(frame, ln)
+            self._check_stop(ln)
+            if condition_holds:
+                self.hits += 1
+                if self.hits > self.skip_hits:
+                    reason = "breakpoint"
         if reason is None and self.max_lines is not None and self.lines >= self.max_lines:
             reason = "step"
         if reason is not None:
@@ -1397,6 +1421,13 @@ class _Tracer:
         self.sticky = ProgramStopped(reason, ln)
         raise self.sticky
 
+    def _check_stop(self, ln):
+        if self.stop_event is not None and self.stop_event.is_set():
+            self._stop("stop_requested", ln)
+        if self.time_limit_s is not None \
+                and time.perf_counter() - self.t0 - self.clock.paused_s > self.time_limit_s:
+            self._stop("time_limit", ln)
+
 
 class _Clock:
     """実行の時計: ブレークポイントで待っていた時間(``paused_s``)は時間の上限に数えない。``paused`` の間、
@@ -1424,15 +1455,35 @@ def _frame_stack(frame, filename: str) -> list:
     return out
 
 
+def _hdev_stopped(result: ProgramResult, rec: Recorder, stopped: ProgramStopped, time_limit_s,
+                  started: float, output) -> ProgramResult:
+    """HDevelop の停止結果を現在の段で確定する / Finalize an HDevelop stop at the current stage."""
+    result.ran = True
+    result.calls = rec.calls
+    result.stopped = stopped.reason
+    result.stopped_line = stopped.line
+    result.error_line = stopped.line
+    if stopped.reason == "time_limit":
+        result.errors = ["line %d: stopped: time limit %.3g s exceeded" % (stopped.line, time_limit_s)]
+    else:
+        result.errors = ["line %d: stopped on request" % stopped.line]
+    result.elapsed_s = time.perf_counter() - started
+    result.output = output
+    result.output_source = "last op line %d" % rec.calls[-1].line if rec.calls else "input"
+    return result
+
+
 def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *, memo=None,
               time_limit_s: float | None = DEFAULT_TIME_LIMIT_S, breakpoints=(), max_lines=None,
               stop_event=None, device="cpu", conditions=None, pause_hook=None) -> ProgramResult:
     """HDevelop 風の段を走らせる。
 
-    画像を実行する時だけ、各段の op を呼ぶ直前に ``stop_event`` と ``time_limit_s`` を
-    確かめる。1 つの op の中では止めない。解析だけ(``image=None``)は従来どおり制御を
-    数えず、HDevelop で使えない Python/Debug の制御は ``notes`` に記録する。
+    画像を実行する時だけ、各段の op の直前と直後に ``stop_event`` と ``time_limit_s`` を確かめる。
+    Check the stop request and deadline immediately before and after every image stage. 1 つの op の中では
+    止めない。解析だけ(``image=None``)は従来どおり制御を数えず、HDevelop で使えない Python/Debug の
+    制御は ``notes`` に記録する。
     """
+    time_limit_s = _validate_time_limit(time_limit_s)
     import api
     import studio
     names = list(op_table()) if names is None else list(names)
@@ -1482,21 +1533,7 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *,
             try:
                 rec.check_stop(ln)
             except ProgramStopped as stopped:
-                result.ran = True
-                result.calls = rec.calls
-                result.stopped = stopped.reason
-                result.stopped_line = stopped.line
-                result.error_line = stopped.line
-                if stopped.reason == "time_limit":
-                    result.errors = ["line %d: stopped: time limit %.3g s exceeded" %
-                                     (stopped.line, time_limit_s)]
-                else:
-                    result.errors = ["line %d: stopped on request" % stopped.line]
-                result.elapsed_s = time.perf_counter() - t_all
-                result.output = v
-                result.output_source = ("last op line %d" % rec.calls[-1].line
-                                        if rec.calls else "input")
-                return result
+                return _hdev_stopped(result, rec, stopped, time_limit_s, t_all, v)
             t0 = time.perf_counter()
             try:
                 value = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0), _stage_offset=i)
@@ -1511,6 +1548,11 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *,
         rec.calls.append(CallRecord(index=i, op=name, a=a, b=b, line=ln, inputs=[(_kind_of(v), _shape_of(v))],
                                     out_sort=out_sort, out_shape=_shape_of(value), ms=round(ms, 3),
                                     cached=False, measured=False, bypass=bypass, value=value))
+        if image is not None and not bypass:
+            try:
+                rec.check_stop(ln)
+            except ProgramStopped as stopped:
+                return _hdev_stopped(result, rec, stopped, time_limit_s, t_all, v)
     result.calls = rec.calls
     result.ran = image is not None
     result.elapsed_s = time.perf_counter() - t_all
@@ -2397,6 +2439,8 @@ class _Guarded:
         self.refused_line: int | None = None
         #: 止められずに残した(その実行が終わった所で、状態の取り戻しと見張りの取り外しをもう一度行う)。
         self.abandoned = False
+        #: 呼び出しが戻った直後の関門で見つけた停止理由 / Stop reason found by the post-call gate.
+        self.stopped: str | None = None
         #: 見張りが戻った時刻(``time.perf_counter()``)。
         self.ended = 0.0
         #: 結果に足す知らせ(外した図・``plt.show()``・残ったスレッド・戻した状態、の順)。
@@ -2478,6 +2522,7 @@ def _guarded_user_call(fn, text: str, *, recorder, outcome: dict, time_limit_s: 
        (:func:`_restore_when_done`。外側の入口だけ)。内側(選んだ行)は自分の写し(= 止まっている実行の状態)へ
        戻すだけで、外側が先に終わっていれば戻さない。
     6. 知らせ(外した図・``plt.show()``・プログラムが起こして残したスレッド・戻した状態)を ``notes`` に入れる。"""
+    time_limit_s = _validate_time_limit(time_limit_s)
     global _OUTER_ENTRY
     run = _Guarded()
     in_caller = _runs_in_caller(text)
@@ -2524,6 +2569,15 @@ def _guarded_user_call(fn, text: str, *, recorder, outcome: dict, time_limit_s: 
     deadline = outcome["deadline"] = None if time_limit_s is None else t0 + time_limit_s + slack_s
     try:
         run.abandoned = _run_with_watchdog(worker, outcome, deadline, stop_event, in_caller=in_caller, clock=clock)
+        if not run.abandoned:
+            user_ended = outcome.get("user_ended", time.perf_counter())
+            requested = outcome.get("stop_requested_at_user_end",
+                                    stop_event is not None and stop_event.is_set())
+            paused_s = clock.paused_s if clock is not None else 0.0
+            if requested:
+                run.stopped = "stop_requested"
+            elif time_limit_s is not None and user_ended - paused_s > t0 + time_limit_s:
+                run.stopped = "time_limit"
     finally:
         run.ended = time.perf_counter()
         left = None
@@ -2592,6 +2646,7 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
     選んだ行を走らせると、続行したプログラムの print が捨てた入れ物に入り、出力に出なかった)。選んだ行が ``print``
     に別の物を入れたら、それは残す。記録役は、名前空間の ``__studio_recorder__`` が :class:`Recorder` **そのもの**の
     時だけ使う(プログラムがそこに置いた物の属性を、入口の外 = 呼び出し側のスレッドで読み書きしない)。"""
+    time_limit_s = _validate_time_limit(time_limit_s)
     ns = getattr(namespace, "namespace", namespace)
     if ns is None:
         return {"value": None, "stdout": "", "error": "no namespace: run the program first (keep_namespace=True)",
@@ -2609,6 +2664,7 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
     n0 = len(rec.calls)
     shown0 = rec.shown_n
     box: dict = {}
+    outcome: dict = {}
     # op の呼び出しの境目で見る停止の要求と時間の上限は、**この呼び出しの物**にする。記録は前の実行の物を
     # 使い回すので、そのままだと Release の実行の上限が残り、その後の選んだ行の op が「時間切れ」で止まった
     before = (rec.stop_event, rec.time_limit_s, rec.deadline)
@@ -2645,9 +2701,12 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
             body()
         except BaseException:                        # noqa: BLE001 -- body の外で届いた止めの例外
             box.setdefault("err", "stopped")
+        finally:
+            outcome["user_ended"] = time.perf_counter()
+            outcome["stop_requested_at_user_end"] = stop_event is not None and stop_event.is_set()
 
     try:
-        run = _guarded_user_call(guarded, source, recorder=rec, outcome={}, time_limit_s=time_limit_s,
+        run = _guarded_user_call(guarded, source, recorder=rec, outcome=outcome, time_limit_s=time_limit_s,
                                  stop_event=stop_event, namespace=ns)
     finally:
         rec.stop_event, rec.time_limit_s, rec.deadline = before
@@ -2664,6 +2723,13 @@ def evaluate(source: str, namespace, *, trusted: bool = True, time_limit_s: floa
         return {"value": None, "stdout": out.getvalue(), "calls": [], "notes": run.notes, "shown": None,
                 "error": "could not stop the selected lines within %.1f s — they go on running in the background "
                          "and their results are ignored" % _STOP_GRACE_S}
+    # 期限を越えて戻った正常値だけを停止に替える。利用者コードを終わらせた具体的な誤り
+    # (GUI import の拒否など)は、後置の時計で一般的な time-limit 表示に上書きしない。
+    # Replace only a late successful value with the stop result.  Preserve the
+    # specific error that ended user code (for example, a refused GUI import).
+    if run.stopped is not None and box.get("err") is None:
+        box["value"] = None
+        box["err"] = "stopped: %s" % ("time limit" if run.stopped == "time_limit" else "on request")
     return {"value": box.get("value"), "stdout": out.getvalue(), "error": box.get("err"), "calls": rec.calls[n0:],
             "notes": run.notes, "shown": rec.shown if rec.shown_n != shown0 else None}
 
@@ -2815,6 +2881,15 @@ def _variables(ns: dict, base: dict, rec: Recorder) -> tuple:
     return rows, values
 
 
+def _last_program_line(text: str) -> int:
+    """後置関門の行番号を安全に推定する / Safely estimate the source line for a post-run stop."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, MemoryError, RecursionError):
+        return 0
+    return max((getattr(node, "lineno", 0) for node in ast.walk(tree) if isinstance(node, ast.stmt)), default=0)
+
+
 def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | None = None,
                 memo: OpMemo | None = None, names: Sequence[str] | None = None,
                 time_limit_s: float | None = DEFAULT_TIME_LIMIT_S, breakpoints: Iterable[int] = (),
@@ -2853,6 +2928,7 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
       待っている間に ``stop_event`` が立てば見張りが止める(フックが見ていなくても戻る)。Qt を直接使う
       プログラムを main スレッドで回す形(§15)では待てないので、今までどおり止まった所で実行を終える。
       止まった所が関数の中なら、その枠の局所変数を ``ProgramResult.locals``、呼び出しの積み重ねを ``stack`` に入れる。"""
+    time_limit_s = _validate_time_limit(time_limit_s)
     if config not in CONFIGS:
         raise ValueError("config must be one of %s, got %r" % (", ".join(CONFIGS), config))
     syn, errs = (syntax, []) if syntax else detect_syntax(text)
@@ -3019,6 +3095,9 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
             body()
         except BaseException:                        # noqa: BLE001 -- body の外で届いた止めの例外は捨てる
             outcome.setdefault("kind", "stopped")
+        finally:
+            outcome["user_ended"] = time.perf_counter()
+            outcome["stop_requested_at_user_end"] = stop_event is not None and stop_event.is_set()
         for _attempt in range(4):                    # 段の切り替えの前後に届いた止めの例外では、やり直す
             try:
                 describe()
@@ -3075,6 +3154,9 @@ def run_program(text: str, image=None, *, trusted: bool = True, syntax: str | No
         _restore_sys_views(ns)
     if run.refused is not None:                      # 上で確かめた後に、残した実行・残ったスレッドが増えていた
         return refuse((run.refused, run.refused_line))
+    if run.stopped is not None and outcome.get("reason") not in ("time_limit", "stop_requested"):
+        line = rec.calls[-1].line if rec.calls else _last_program_line(text)
+        outcome.update(kind="stopped", reason=run.stopped, line=line)
     abandoned, deadline = run.abandoned, outcome.get("deadline")
     result.ran = True
     kind = outcome.get("kind")
@@ -3365,6 +3447,16 @@ def python_to_hdev(text: str) -> tuple:
     tab = op_table()
     code_lines = set()
     stmts = tree.body
+
+    def knob_literal(node):
+        """Return one numeric literal without evaluating AST; 数値リテラルを静的に読む。"""
+        sign = 1.0
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            node, sign = node.operand, -1.0
+        if not (isinstance(node, ast.Constant) and _is_knob(node.value)):
+            return None
+        return sign * float(node.value)
+
     for k, st in enumerate(stmts):
         ln = st.lineno
         if st.end_lineno != st.lineno:
@@ -3408,11 +3500,14 @@ def python_to_hdev(text: str) -> tuple:
             continue
         knobs = []
         for a in args:
-            node = a.operand if isinstance(a, ast.UnaryOp) and isinstance(a.op, ast.USub) else a
-            if not (isinstance(node, ast.Constant) and _is_knob(node.value)):
+            value = knob_literal(a)
+            if value is None:
                 errs.append("line %d: knobs must be number literals to go back" % ln)
                 break
-            knobs.append(-float(node.value) if node is not a else float(node.value))
+            if not math.isfinite(value):
+                errs.append("line %d: knobs must be finite numbers to go back" % ln)
+                break
+            knobs.append(value)
         else:
             kw = {k.arg: k.value for k in call.keywords}
             if len(knobs) > 2:
@@ -3422,13 +3517,16 @@ def python_to_hdev(text: str) -> tuple:
                     if len(knobs) > (0 if key == "a" else 1):
                         errs.append("line %d: %s: %s given twice" % (ln, fname, key))
                         continue
-                    node = kw[key]
-                    if not (isinstance(node, ast.Constant) and _is_knob(node.value)):
+                    value = knob_literal(kw[key])
+                    if value is None:
                         errs.append("line %d: knobs must be number literals to go back" % ln)
                     else:
+                        if not math.isfinite(value):
+                            errs.append("line %d: knobs must be finite numbers to go back" % ln)
+                            continue
                         while len(knobs) < (1 if key == "a" else 2):
                             knobs.append(0.5)
-                        knobs[0 if key == "a" else 1] = float(node.value)
+                        knobs[0 if key == "a" else 1] = value
             if set(kw) - {"a", "b"}:
                 errs.append("line %d: unknown keyword" % ln)
             if tab[fname].out_sort in MEASURE_SORTS and k != len(stmts) - 1:
@@ -4187,26 +4285,51 @@ def _op_call_problems(tree, known_ops: set, shadowed: set) -> list:
     return out
 
 
-def _static_stage_sort_problem(stages, lines, where):
-    """Return ``(source_line, message)`` for a statically known sort mismatch.
+_STATIC_PROGRAM_EXTRA_INPUT_SORTS = {
+    # ``invert`` は region に対する前景/背景の反転も契約に明記している。
+    # ``invert`` explicitly documents foreground/background inversion for a region.
+    "invert": frozenset({"region"}),
+}
 
-    The shared API checker owns sort compatibility; this adapter only maps its
-    stage number back to the HDevelop source line.  It deliberately does not
-    inspect or execute operator implementations.
+
+def _static_stage_sort_problem(stages, lines, where):
+    """静的に確定した sort 不一致を ``(source_line, message)`` で返す。
+
+    Return ``(source_line, message)`` for a statically known sort mismatch.
+    通常の互換判定と sort の伝播は API と同じ engine の規則を使う。Program の各 op
+    呼び出しが明記する追加の入力 sort だけを認め、実装を試しに実行して判定はしない。
+    Regular compatibility and sort threading use the same engine rules as the API.
+    Only explicitly documented extra Program input sorts are accepted; operator
+    implementations are never probed or executed here.
     """
-    if len(stages) < 2:
+    active = [(stage_number, stage, line)
+              for stage_number, (stage, line) in enumerate(zip(stages, lines), 1)
+              if not getattr(stage, "bypass", False)]
+    if len(active) < 2:
         return None
     import api
-    ops = [api.find_op(stage[0]) for stage in stages]
+    import engine
+    ops = [api.find_op(stage[0]) for _number, stage, _line in active]
     if any(op is None for op in ops):
         return None
-    try:
-        api._check_chain_sorts(ops, where=where)
-    except ValueError as exc:
-        match = re.search(r"stage (\d+)", str(exc))
-        stage = int(match.group(1)) if match else 1
-        line = int(lines[stage - 1]) if 0 < stage <= len(lines) else stage
-        return line, str(exc)
+    current_sort = None
+    previous_name = None
+    previous_stage = None
+    for (stage_number, _stage, line), op in zip(active, ops):
+        compatible = current_sort is None or engine._compatible(current_sort, op.in_sort)
+        extra_inputs = _STATIC_PROGRAM_EXTRA_INPUT_SORTS.get(op.name, ())
+        if not compatible and current_sort not in extra_inputs:
+            message = (
+                "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
+                "-- the chain was refused before any stage ran; insert an op that converts "
+                "%s -> %s between them"
+                % (where, stage_number, op.name, op.in_sort, previous_stage, previous_name,
+                   current_sort, current_sort, op.in_sort)
+            )
+            return int(line), message
+        current_sort = engine._thread_sort(current_sort, op)
+        previous_name = op.name
+        previous_stage = stage_number
     return None
 
 
@@ -4289,8 +4412,8 @@ def check_program(text: str, *, known_ops: Iterable[str] | None = None, lang: st
             ln = int(line if line is not None else (m.group(1) if m else 1))
             out.append(_P(ln, 0, ln, len(lines[ln - 1]) if 0 < ln <= len(lines) else 0, "error",
                           "pipeline_syntax", e, ""))
-        for line, message in studio._hdev_last_notice_records():
-            body = re.sub(r"^line \d+: ", "", str(message))
+        for line, _message in studio._hdev_last_notice_records():
+            body = "non-constant if is kept for 1.2.5 compatibility; the then branch always runs"
             out.append(_P(int(line), 0, int(line), len(lines[line - 1]) if 0 < line <= len(lines) else 0,
                           "warning", "non_constant_if", body, ""))
         if not errs:

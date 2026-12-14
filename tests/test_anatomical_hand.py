@@ -18,7 +18,6 @@ import pytest
 # 既定は repo と並んだ checkout(手元の絶対パスを書かない)。MYO_SIM_DIR で上書き。
 _MYO = Path(os.environ.get("MYO_SIM_DIR") or Path(__file__).resolve().parents[2] / "myo_sim")
 _XML = _MYO / "hand" / "myohand.xml"
-pytestmark = pytest.mark.skipif(not _XML.exists(), reason="myo_sim (MyoHub/myo_sim) not present")
 
 
 def _mod():
@@ -31,6 +30,8 @@ def _mod():
 
 @pytest.fixture(scope="module")
 def bones():
+    if not _XML.exists():
+        pytest.skip("myo_sim (MyoHub/myo_sim) not present")
     return _mod().load_mjcf_bone_meshes(_XML)
 
 

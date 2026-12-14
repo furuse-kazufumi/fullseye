@@ -17,7 +17,8 @@
 <p>min_radius: この EDT 値以下の弱い尾根を捨てる閾値(既定 0 = 捨てない)。ノイズ抑制用。</p>
 <p>Returns:</p>
 <p>ridge_mask (bool 3D): medial voxel。</p>
-<p>edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。</p>
+<p>edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。配列外は</p>
+<p>背景として扱う。Outside the array is background for the EDT.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
 <p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
 <p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>

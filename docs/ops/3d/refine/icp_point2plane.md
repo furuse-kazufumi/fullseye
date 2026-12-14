@@ -55,6 +55,10 @@ RMSE 1.7e-16・回転誤差 0° に回復(point-to-point は 17 反復で RMSE 4
     R (3,3), t (3,), aligned (N,3)=R·src+t, rmse(採用点の点-面 RMSE),
     n_iter(実反復数)。
 
+Zero or non-finite rows in ``dst_normals`` are excluded before nearest-neighbour
+selection and trimming; fewer than three usable rows raise ``ValueError``.
+/ 零・非有限の法線行は対応選択前に除外し、3 行未満なら ``ValueError``。
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

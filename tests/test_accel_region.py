@@ -42,6 +42,21 @@ def test_threshold_keeps_cpu_boundary_values():
 
 
 @skip
+@pytest.mark.parametrize("name", ["fill_holes", "fill_up", "invert_region", "dilation_rectangle1"])
+@pytest.mark.parametrize("value", [0.5 - 1e-8, 0.5 + 1e-8])
+def test_binary_siblings_keep_float64_boundary_values(name, value):
+    """float64 閾値の上下で各二値 sibling が一致すること。
+
+    Each binary sibling must agree on both sides of the float64 threshold.
+    """
+    image = np.full((9, 9), 0.4, dtype=np.float64)
+    image[4, 4] = value
+    expected = np.asarray(ops.RT[accel.ACCEL[name][1]](image.copy(), 0.5, 0.4))
+    actual = np.asarray(accel.run_batch(name, [image], 0.5, 0.4, "cpu")[0])
+    assert np.array_equal(actual, expected), name
+
+
+@skip
 @pytest.mark.parametrize("core_op", REGION_OPS)
 @pytest.mark.parametrize("a", [0.2, 0.56, 0.82])
 def test_region_op_bit_exact(core_op, a):

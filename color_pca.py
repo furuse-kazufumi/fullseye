@@ -12,6 +12,14 @@ def _img(a):
     return np.asarray(a, dtype=np.float64)
 
 
+def _rgb_image(a, op="apply_color_trans_lut"):
+    """Require an H x W x 3 RGB image. / 空間軸を channel と誤認しない RGB 入口検査。"""
+    raw = np.asarray(a)
+    if raw.ndim != 3 or raw.shape[-1] != 3:
+        raise ValueError("%s: RGB image must have shape (H, W, 3), got %r" % (op, raw.shape))
+    return _img(raw)
+
+
 # --------------------------------------------------------------------------- #
 # 測色(colorimetry)。**実体はここに持たない。** 詳細は docs/ops/2d/guides/colorimetry.md。
 #
@@ -64,7 +72,7 @@ def apply_color_trans_lut(image_rgb, lut):
     (OpenCV 実装、uint8 量子化の 8-bit スケール)とは**数値の尺度が違う**。
     混ぜないこと。背景は docs/ops/2d/guides/colorimetry.md。
     """
-    rgb = _img(image_rgb)
+    rgb = _rgb_image(image_rgb)
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     kind = lut["kind"]
     if kind == "rgb_to_hsv":
@@ -111,14 +119,26 @@ def trans_from_rgb(image_rgb, color_space="hsv"):
 
 
 def convert_map_type(map_array, target="float"):
-    """マップ/画像の型変換(convert_map_type)。"""
+    """マップ/画像の型変換(convert_map_type)。
+
+    ``target='byte'`` は float を [0, 1] から 255 倍して飽和し、整数は
+    値そのものを 0..255 に飽和する。Float inputs are scaled from [0, 1]
+    and integer inputs are clipped as literal byte values; no integer
+    wrap-around is allowed.
+    """
     a = np.asarray(map_array)
     if target in ("float", "real"):
         return a.astype(np.float64)
     if target in ("int", "int32"):
         return a.astype(np.int32)
     if target == "byte":
-        return np.clip(a * 255, 0, 255).astype(np.uint8) if a.dtype.kind == "f" else a.astype(np.uint8)
+        if a.dtype.kind == "f":
+            return np.clip(a * 255, 0, 255).astype(np.uint8)
+        if a.dtype.kind == "b":
+            return a.astype(np.uint8)
+        if np.issubdtype(a.dtype, np.integer):
+            return np.clip(a, 0, 255).astype(np.uint8)
+        return a.astype(np.uint8)
     return a
 
 
@@ -198,7 +218,9 @@ def inpainting_ced(image, region, iterations=300, sigma=1.0):
 def inpainting_mcf(image, region, iterations=300, dt=0.1):
     """平均曲率流(Mean Curvature Flow)インペイント(inpainting_mcf)。
     穴を調和充填で初期化してから曲率流で等値線を滑らかにする(数値安定化)。"""
-    im = _img(image).copy(); m = np.asarray(region, bool)
+    im = _img(image).copy(); m = np.broadcast_to(np.asarray(region, bool), im.shape)
+    if not m.any():
+        return im
     # 調和(Laplace)事前充填で sharp 初期不連続を除去
     for _ in range(400):
         avg = 0.25 * (np.roll(im, 1, 0) + np.roll(im, -1, 0)

@@ -42,8 +42,9 @@ on the standardised matrix the covariance *is* the correlation, so
 
 **Raises** ``ValueError``: a non-2-D / empty *data*, a non-positive
 ``threshold``, a unit space given only in part, a ``mean`` / ``std`` /
-``inv_corr`` whose shape disagrees with ``p``, a non-positive entry in
-``std``, or non-finite input.
+``inv_corr`` whose shape disagrees with ``p`` or which is not symmetric
+positive definite (apart from exact zero rows/columns emitted for flat
+features), a non-positive entry in ``std``, or non-finite input.
 
 ## 参考(サンプルデータ・文献)
 

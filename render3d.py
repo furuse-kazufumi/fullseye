@@ -113,6 +113,8 @@ pitch cannot allocate an unbounded buffer. Degenerate cameras / intrinsics raise
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 import mesh
@@ -446,7 +448,7 @@ def _raster_all(Ff, su, sv, depth_v, fnorm, w, h, zbuf, sil, normals,
     bw = cmax[ids] - cmin[ids] + 1
     bh = rmax[ids] - rmin[ids] + 1
     npx = bw * bh
-    cum = np.cumsum(npx)
+    cum = np.cumsum(npx, dtype=np.int64)
     inv_all = np.zeros(M, np.float64)
     inv_all[ids] = 1.0 / denom[ids]
     d0, d1, d2 = d[:, 0], d[:, 1], d[:, 2]
@@ -1470,8 +1472,8 @@ def _tessellate(Vv, Ff, n_seg, target: float):
     E, fe = _unique_edges(Ff)
     n0 = Vv.shape[0]
     n_in = n_seg - 1
-    off = np.cumsum(n_in) - n_in + n0                       # first point id per edge
-    tot = int(n_in.sum())
+    off = np.cumsum(n_in, dtype=np.int64) - n_in + n0       # first point id per edge
+    tot = int(np.sum(n_in, dtype=np.int64))
     ke = np.repeat(np.arange(E.shape[0]), n_in)
     kk = np.arange(tot) - np.repeat(off - n0, n_in) + 1
     t = kk / n_seg[ke]
@@ -1598,7 +1600,8 @@ def mesh_subdivide(V, F, *, levels: int = 1, target_edge=None,
         return Vv.copy(), Ff.copy()
     fn = n_seg[fe]
     m = np.maximum(1, np.rint(fn.mean(axis=1)).astype(np.int64))
-    est = int((fn.sum(axis=1) + m * m).sum())                          # upper-ish bound
+    est = int(np.sum(np.sum(fn, axis=1, dtype=np.int64) + m * m,
+                     dtype=np.int64))                                 # upper-ish bound
     if est > mf:
         raise ValueError("adaptive tessellation would produce ~%d faces > max_faces=%d "
                          "(raise max_faces or target_edge)" % (est, mf))
@@ -1938,7 +1941,7 @@ def geodesic_dome(frequency=3, radius=1.0, hemisphere=False):
     if hemisphere:
         keep = V[:, 2] >= -1e-12
         idx = -np.ones(V.shape[0], dtype=np.int64)
-        idx[keep] = np.arange(int(keep.sum()))
+        idx[keep] = np.arange(int(np.sum(keep, dtype=np.int64)))
         good = keep[F].all(axis=1)
         V, F = V[keep], idx[F[good]]
     return V, F
@@ -2172,7 +2175,7 @@ def gyroid_isosurface(shape=(64, 64, 64), level=0.0, periods=1.0):
 def _gyroid_field(op, shape, periods):
     """ジャイロイドの節関数を格子で標本化する(メッシュ形と固体形で共有)。"""
     sh = tuple(int(s) for s in shape)
-    if len(sh) != 3 or min(sh) < 8 or int(np.prod(sh)) > _SURF_MAX_VERTS * 4:
+    if len(sh) != 3 or min(sh) < 8 or math.prod(sh) > _SURF_MAX_VERTS * 4:
         raise ValueError("%s: shape %r must be 3-D with at least 8 per axis and under "
                          "the cap" % (op, shape))
     p = float(periods)

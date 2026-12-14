@@ -279,7 +279,7 @@ def gs_render(gs: dict, pose, K, width: int, height: int, *, light=(0.3, -0.5, 0
     op = gs["opacity"][idx[sel]] * comp[sel]
     us, vs, ds, rs = u[sel], v[sel], dd[sel], r[sel]
     lab = gs["label"][idx[sel]]
-    n_pairs = int(((2 * rs + 1) ** 2).sum())
+    n_pairs = int(np.sum((2 * rs + 1) ** 2, dtype=np.int64))
     if n_pairs > int(max_pairs):
         raise ValueError("gs_render: %d splat-pixel pairs > max_pairs %d (raise spacing / max_per_object, or render a window)"
                          % (n_pairs, int(max_pairs)))

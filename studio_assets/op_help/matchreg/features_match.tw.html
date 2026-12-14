@@ -7,7 +7,7 @@
 <p>以最近鄰 + 比率檢定(+ 互為最近鄰)匹配兩個特徵表。→ table(<code style="color:#22d3bf">kind=&quot;feature_matches&quot;</code>)。</p>
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
 <p>記述子が実数(SIFT)なら L2、2 値(ORB)なら Hamming。1 番目に近い相手が 2 番目より明らかに近い(L2 は <code style="color:#22d3bf">d1 &lt; ratio · d2</code>、2 乗距離では <code style="color:#22d3bf">ratio²</code> で比べる。Hamming は <code style="color:#22d3bf">d1 &lt; ratio · d2</code>) ときだけ残し、<code style="color:#22d3bf">mutual=True</code> なら相手の側から見ても最近傍であることを求める。</p>
-<p>実数の記述子での規則は <code style="color:#22d3bf">features.match_descriptors</code> と同じ(同じ入力で同じ組が返ることを <code style="color:#22d3bf">tests/test_featmatch.py</code> が固定している)。違いは距離行列を一括で作ること(GPU の影の経路に乗る形)と、2 値の記述子を受けること。</p>
+<p>実数の記述子での規則は <code style="color:#22d3bf">features.match_descriptors</code> と同じ(同じ入力で同じ組が返ることを <code style="color:#22d3bf">tests/test_featmatch.py</code> が固定している)。距離は最大 64 MiB の行帯ごとに計算し、全組合せの行列は保持しない。2 値の記述子も受ける。</p>
 <p>Args:</p>
 <p>features1, features2: <code style="color:#22d3bf">features_sift</code> / <code style="color:#22d3bf">features_orb</code> の表。記述子の種類が同じであること。</p>
 <p>ratio: 比の検定のしきい値(0 &lt; ratio &lt;= 1、既定 0.8)。</p>

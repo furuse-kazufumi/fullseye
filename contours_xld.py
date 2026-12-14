@@ -6,11 +6,35 @@ contour = dict {shape:(H,W), cs:[Nx2 (row,col) float 配列, ...]}。
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 
 
 def _contour(shape, arrays):
     return {"shape": tuple(shape), "cs": [np.asarray(a, float).reshape(-1, 2) for a in arrays]}
+
+
+def _closing_point_repeated(points):
+    """始点と終点が輪郭の尺度に対して 1e-6 以内で同じかを返す。
+
+    Return whether the first/last points coincide within 1e-6 of the adjacent-edge
+    or contour-extent scale.  The relative-only tolerance accepts float32 closing
+    round-off while keeping geometrically similar tiny open contours open.
+    """
+    a = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    if len(a) < 2:
+        return False
+    gap = max(abs(float(a[0, 0]) - float(a[-1, 0])),
+              abs(float(a[0, 1]) - float(a[-1, 1])))
+    if gap == 0.0:
+        return True
+    edge_scale = max(abs(float(a[1, 0]) - float(a[0, 0])),
+                     abs(float(a[1, 1]) - float(a[0, 1])),
+                     abs(float(a[-1, 0]) - float(a[-2, 0])),
+                     abs(float(a[-1, 1]) - float(a[-2, 1])))
+    extent = max(float(np.ptp(a[:, 0])), float(np.ptp(a[:, 1])))
+    return gap <= 1e-6 * max(edge_scale, extent)
 
 
 # ── 生成 ─────────────────────────────────────────────────────────────────────── #
@@ -60,10 +84,18 @@ def _unit_or_zero(v):
 
 
 def gen_contour_polygon_rounded_xld(points, radius=2.0, n=8, shape=(256, 256)):
-    """角を丸めた多角形輪郭を生成(gen_contour_polygon_rounded_xld)。"""
+    """角を丸めた多角形輪郭を生成(gen_contour_polygon_rounded_xld)。
+
+    Generate a rounded polygon contour. At least three vertices are required.
+    """
     p = np.asarray(points, float).reshape(-1, 2)
     out = []
     m = len(p)
+    if m < 3:
+        raise ValueError(
+            "gen_contour_polygon_rounded_xld: points needs at least 3 vertices "
+            f"(got {m})"
+        )
     for i in range(m):
         prev = p[(i - 1) % m]; cur = p[i]; nxt = p[(i + 1) % m]
         v1 = prev - cur; v2 = nxt - cur
@@ -111,7 +143,7 @@ def get_polygon_xld(contour, tolerance=2.0):
 
     out = []
     for a in contour["cs"]:
-        closed = len(a) > 2 and np.allclose(a[0], a[-1])
+        closed = len(a) > 2 and _closing_point_repeated(a)
         if closed:
             # 閉輪郭は始点から最遠の点で 2 分割してから DP(退化回避)
             far = int(np.hypot(a[:, 0] - a[0, 0], a[:, 1] - a[0, 1]).argmax())
@@ -125,14 +157,15 @@ def get_polygon_xld(contour, tolerance=2.0):
 def _strip_closing_point(a):
     """閉輪郭の重複した終点(始点と同じ)を落とす(点統計の偏り防止)。"""
     a = np.asarray(a, float).reshape(-1, 2)
-    if len(a) > 2 and np.allclose(a[0], a[-1]):
+    if len(a) > 2 and _closing_point_repeated(a):
         return a[:-1]
     return a
 
 
 def moments_any_points_xld(contour):
     """輪郭点集合の重心・2 次中心モーメント(点あたり平均)(moments_any_points_xld)。
-    閉輪郭の重複終点は数えない。"""
+    閉輪郭の重複終点は数えない。閉点は輪郭の隣接辺または広がりの 1e-6 以内で判定し、
+    float32 の丸めを受ける。Closing points within 1e-6 of edge/extent scale are omitted."""
     cs = [_strip_closing_point(a) for a in contour["cs"]]
     cs = [a for a in cs if len(a)]
     if not cs:
@@ -166,18 +199,20 @@ def get_regress_params_xld(contour):
 def test_xld_point(contour, row, col):
     """点が閉輪郭の内部にあるか(交差数法)(test_xld_point)。
     **閉じていない輪郭(始点≠終点)は HALCON と同じく常に False**(以前は暗黙に
-    始点-終点を結んで判定していた: 半円の中心が True になっていた)。"""
+    始点-終点を結んで判定していた: 半円の中心が True になっていた)。閉点は輪郭の
+    隣接辺または広がりの 1e-6 以内で判定する。Closure uses a relative 1e-6
+    edge/extent tolerance so float32 round-off remains closed."""
     res = []
     for a in contour["cs"]:
         n = len(a)
-        if n < 3 or not np.allclose(a[0], a[-1]):
+        if n < 3 or not _closing_point_repeated(a):
             res.append(False)
             continue
         inside = False; j = n - 1
         for i in range(n):
             ri, ci = a[i]; rj, cj = a[j]
             if ((ci > col) != (cj > col)) and \
-               (row < (rj - ri) * (col - ci) / (cj - ci + 1e-12) + ri):
+               (row < (rj - ri) * (col - ci) / (cj - ci) + ri):
                 inside = not inside
             j = i
         res.append(inside)
@@ -197,12 +232,115 @@ def local_max_contours_xld(contour, image):
 
 
 # ── 閉輪郭ブール演算(ラスタライズ経由)──────────────────────────────────────── #
+def _require_closed_contours(contour, op):
+    """非空 fragment が明示的な閉輪郭か検査して配列を返す。
+
+    Validate non-empty fragments as explicitly closed contours and return arrays.
+    Empty fragments remain valid no-op inputs.
+    """
+    arrays = []
+    for index, raw in enumerate(contour["cs"]):
+        a = np.asarray(raw, dtype=np.float64).reshape(-1, 2)
+        if len(a) == 0:
+            continue
+        if len(a) < 4:
+            raise ValueError(
+                f"{op}: contour fragment {index} needs at least 3 vertices plus "
+                f"a repeated closing point (got {len(a)} points)"
+            )
+        if not _closing_point_repeated(a):
+            raise ValueError(
+                f"{op}: contour fragment {index} is open; repeat its first point "
+                "at the end to close it explicitly"
+            )
+        arrays.append(a)
+    return arrays
+
+
+@lru_cache(maxsize=4)
+def _raster_points(height, width):
+    """小さい同形画像で共有する画素中心。/ Shared pixel centres for small shapes."""
+    rr, cc = np.mgrid[0:height, 0:width]
+    return np.column_stack([rr.ravel(), cc.ravel()])
+
+
 def _rasterize(arr, shape):
     from matplotlib.path import Path
-    H, W = shape
-    rr, cc = np.mgrid[0:H, 0:W]
-    pts = np.column_stack([rr.ravel(), cc.ravel()])
+    H, W = int(shape[0]), int(shape[1])
+    if H * W <= 262_144:
+        pts = _raster_points(H, W)
+    else:
+        rr, cc = np.mgrid[0:H, 0:W]
+        pts = np.column_stack([rr.ravel(), cc.ravel()])
     return Path(arr).contains_points(pts).reshape(H, W)
+
+
+def _signed_area(arr):
+    """輪郭の符号付き面積を返す。/ Return the signed contour area."""
+    a = np.asarray(arr, dtype=np.float64).reshape(-1, 2)
+    if len(a) < 3:
+        return 0.0
+    y, x = a[:, 0], a[:, 1]
+    return 0.5 * float(np.dot(x, np.roll(y, -1))
+                       - np.dot(np.roll(x, -1), y))
+
+
+def _closed_contours_to_mask(contour, shape, op):
+    """明示閉輪郭の集合を、向き付きの入れ子を保って mask にする。
+
+    Rasterize explicitly closed contour fragments while preserving oriented
+    nesting.  A top-level loop is filled regardless of direction, so disjoint
+    clockwise inputs accepted by 1.2.9 remain valid.  Inside that component,
+    an opposite-oriented loop is a hole and the outer orientation is an island.
+    """
+    arrays = _require_closed_contours(contour, op)
+    if not arrays:
+        return np.zeros(shape, dtype=bool)
+    if len(arrays) == 1:
+        return _rasterize(arrays[0], shape)
+
+    areas = [_signed_area(a) for a in arrays]
+    if all(np.signbit(area) == np.signbit(areas[0]) for area in areas[1:]):
+        result = np.zeros(shape, dtype=bool)
+        for a in arrays:
+            result |= _rasterize(a, shape)
+        return result
+
+    entries = []
+    for a, area in zip(arrays, areas):
+        mask = _rasterize(a, shape)
+        rr, cc = np.nonzero(mask)
+        if not len(rr):
+            continue
+        entries.append({
+            "area": area,
+            "mask": mask,
+            "bounds": (int(rr.min()), int(rr.max()), int(cc.min()), int(cc.max())),
+        })
+    entries.sort(key=lambda item: abs(item["area"]), reverse=True)
+
+    result = np.zeros(shape, dtype=bool)
+    roots = []
+    for entry in entries:
+        r0, r1, c0, c1 = entry["bounds"]
+        parent = None
+        for root in roots:
+            q0, q1, d0, d1 = root["bounds"]
+            if q0 > r0 or q1 < r1 or d0 > c0 or d1 < c1:
+                continue
+            child_part = entry["mask"][r0:r1 + 1, c0:c1 + 1]
+            root_part = root["mask"][r0:r1 + 1, c0:c1 + 1]
+            if np.all(~child_part | root_part):
+                parent = root
+                break
+        if parent is None:
+            result |= entry["mask"]
+            roots.append(entry)
+        elif np.signbit(entry["area"]) == np.signbit(parent["area"]):
+            result |= entry["mask"]
+        else:
+            result &= ~entry["mask"]
+    return result
 
 
 def _trace_mask_boundaries(mask):
@@ -274,33 +412,77 @@ def _mask_to_contour(mask, shape):
     return _contour(shape, _trace_mask_boundaries(mask))
 
 
-def _binop_closed(c1, c2, op):
+def _binop_closed(c1, c2, op, op_name):
     shape = c1.get("shape", (256, 256))
-    m1 = np.zeros(shape, bool)
-    for a in c1["cs"]:
-        m1 |= _rasterize(a, shape)
-    m2 = np.zeros(shape, bool)
-    for a in c2["cs"]:
-        m2 |= _rasterize(a, shape)
+    m1 = _closed_contours_to_mask(c1, shape, op_name)
+    m2 = _closed_contours_to_mask(c2, shape, op_name)
     res = op(m1, m2)
     return _mask_to_contour(res, shape)
 
 
 def union2_closed_contours_xld(contour1, contour2):
-    """2 閉輪郭の和(union2_closed_contours_xld)。"""
-    return _binop_closed(contour1, contour2, lambda a, b: a | b)
+    """2 閉輪郭の和。開輪郭は ``ValueError``。
+
+    Union of two explicitly closed contours; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
+    """
+    return _binop_closed(contour1, contour2, lambda a, b: a | b,
+                         "union2_closed_contours_xld")
 
 
 def intersection_closed_contours_xld(contour1, contour2):
-    """2 閉輪郭の積(intersection_closed_contours_xld)。"""
-    return _binop_closed(contour1, contour2, lambda a, b: a & b)
+    """2 閉輪郭の積。開輪郭は ``ValueError``。
+
+    Intersection of explicitly closed contours; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
+    """
+    return _binop_closed(contour1, contour2, lambda a, b: a & b,
+                         "intersection_closed_contours_xld")
 
 
 def difference_closed_contours_xld(contour1, contour2):
-    """2 閉輪郭の差(difference_closed_contours_xld)。"""
-    return _binop_closed(contour1, contour2, lambda a, b: a & ~b)
+    """2 閉輪郭の差。開輪郭は ``ValueError``。
+
+    Difference of explicitly closed contours; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
+    """
+    return _binop_closed(contour1, contour2, lambda a, b: a & ~b,
+                         "difference_closed_contours_xld")
 
 
 def symm_difference_closed_contours_xld(contour1, contour2):
-    """2 閉輪郭の対称差(symm_difference_closed_contours_xld)。"""
-    return _binop_closed(contour1, contour2, lambda a, b: a ^ b)
+    """2 閉輪郭の対称差。開輪郭は ``ValueError``。
+
+    Symmetric difference of explicitly closed contours; open fragments raise ``ValueError``.
+    入れ子の反対向き loop は穴、同じ向きは island。同じ向きだけの集合は単純な和。
+    Nested opposite-oriented loops are holes; nested loops with the same orientation
+    are islands.  A set whose loops all share one orientation remains a plain union.
+    入れ子でない loop は向きに依らず塗る。閉点(終点が始点と同じ)は隣接辺または輪郭の
+    広がりの 1e-6 以内で判定し、float32 の丸めを受ける。
+    Loops that are not nested are filled whatever their orientation.  The closing point
+    matches the first point within 1e-6 of the adjacent-edge or extent scale, so
+    float32 round-off stays closed.
+    """
+    return _binop_closed(contour1, contour2, lambda a, b: a ^ b,
+                         "symm_difference_closed_contours_xld")

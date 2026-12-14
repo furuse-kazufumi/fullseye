@@ -6,22 +6,9 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Nahtloses Compositing, das das Gradientenfeld überträgt (Pérez, Gangnet &amp; Blake, SIGGRAPH 2003).</p>
-<p>Innerhalb von <code style="color:#22d3bf">mask</code> wird <b>der Gradient von <code style="color:#22d3bf">src</code></b> beibehalten und ein Bild gelöst, das <b>auf dem Rand den Werten von <code style="color:#22d3bf">dst</code></b> entspricht. Die Ausgabe erfüllt daher die folgenden 2 Eigenschaften <b>konstruktionsbedingt</b>, und genau das dient als Gegenprobe der Korrektheit:</p>
-<p style="margin:2px 0 2px 12px">• der Laplace-Operator im Inneren stimmt mit dem Laplace-Operator von <code style="color:#22d3bf">src</code> überein (bis auf das Residuum der Lösung)</p>
-<p style="margin:2px 0 2px 12px">• außerhalb der Maske <b>stimmt sie exakt mit <code style="color:#22d3bf">dst</code> überein</b> (kein 1 Pixel wird angefasst)</p>
-<p><b>Die Farbe des eingefügten Objekts ändert sich.</b> Genau das ist Zweck der Operation, aber wer sie unverändert für &quot;die Farbe des eingefügten Objekts messen&quot; verwendet, <b>misst in Wahrheit die Farbe des Ziels</b>. Der Rückgabewert ist <code style="color:#22d3bf">(blended, info)</code>; <code style="color:#22d3bf">info[&quot;changed_pixels&quot;]</code> und <code style="color:#22d3bf">info[&quot;max_shift&quot;]</code> geben an, wie viel sich tatsächlich bewegt hat.</p>
-<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
-<p>src : array_like</p>
-<p>Das einzufügende Bild. <code style="color:#22d3bf">(H, W)</code> oder <code style="color:#22d3bf">(H, W, C)</code>.</p>
-<p>dst : array_like</p>
-<p>Das Ziel. Mindestens so groß wie <code style="color:#22d3bf">src</code>.</p>
-<p>mask : array_like</p>
-<p>Boolesch, gleiches <code style="color:#22d3bf">(H, W)</code> wie <code style="color:#22d3bf">src</code>. <b>Sie darf den Rand nicht berühren</b></p>
-<p>(wird ausdrücklich abgewiesen, da sich keine Randbedingung bilden lässt).</p>
-<p>offset : (int, int)</p>
-<p><code style="color:#22d3bf">(row, col)</code>, an dem die linke obere Ecke von <code style="color:#22d3bf">src</code> in <code style="color:#22d3bf">dst</code> platziert wird.</p>
-<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
-<p>(ndarray, dict)</p>
+<p>Innerhalb von <code style="color:#22d3bf">mask</code> bleibt der Gradient von <code style="color:#22d3bf">src</code> erhalten, während ein Bild mit den Randwerten von <code style="color:#22d3bf">dst</code> gelöst wird. Konstruktionsbedingt stimmt der innere Laplace-Operator bis auf das Lösungsresiduum mit <code style="color:#22d3bf">src</code> überein, und jedes Pixel außerhalb der Maske stimmt exakt mit <code style="color:#22d3bf">dst</code> überein.</p>
+<p>Die Farbe des eingefügten Objekts ändert sich; eine spätere Messung erfasst die vom Ziel beeinflusste Farbe. Rückgabewert ist <code style="color:#22d3bf">(blended, info)</code>; <code style="color:#22d3bf">changed_pixels</code> und <code style="color:#22d3bf">max_shift</code> quantifizieren die Änderung.</p>
+<p>Kanalvertrag: RGB-<code style="color:#22d3bf">src</code> darf in RGBA-<code style="color:#22d3bf">dst</code> eingefügt werden; die drei Farbebenen werden gelöst und Ziel-Alpha bitgenau kopiert. Eine RGBA-Quelle darf nicht auf RGB zielen; andere Kanalzahlabweichungen werden ebenfalls abgewiesen. Bei RGBA auf beiden Seiten wird Alpha als unabhängige Gradientenebene gelöst, nicht source-over zusammengesetzt. <code style="color:#22d3bf">src</code> ist <code style="color:#22d3bf">(H,W)</code> oder <code style="color:#22d3bf">(H,W,C)</code>, <code style="color:#22d3bf">dst</code> mindestens ebenso groß. Die boolesche <code style="color:#22d3bf">mask</code> hat das <code style="color:#22d3bf">(H,W)</code> der Quelle und darf deren Rand nicht berühren. <code style="color:#22d3bf">offset</code> ist die Zielposition <code style="color:#22d3bf">(row,col)</code> der linken oberen Quellenecke. Rückgabe: <code style="color:#22d3bf">(ndarray, dict)</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Hintergrundwissen (Physik und Konventionen hinter diesem Operator)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecolortransport:colorimetry">colorimetry</a> — Farbmetrik und Spektren — Farbe ist nur durch Spektrum × Lichtart × Beobachter bestimmt</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

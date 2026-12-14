@@ -710,8 +710,10 @@ def test_s3_a_file_changed_outside_is_never_overwritten_without_asking(kind, tmp
         outside = _S3_OUTSIDE[kind]
         p.write_bytes(outside)                                            # Studio の外の書き換え
         assert pm.disk_changed() is True
+        pm._file_save_timer.stop()                                        # Avoid a queued/manual save race / 手動保存と競合させない
         assert pm.autosave_file("idle") is False and p.read_bytes() == outside
         assert "not autosaved" in pm.autosave_note.text()
+        pm._file_save_timer.start(int(pm.autosave_idle_s() * 1000))        # Also check the timer path / timer 経路も確かめる
         _pump(1.0)                                                        # 待っていた自動保存の時計が鳴っても同じ
         assert p.read_bytes() == outside
         assert pm.save() is False                                         # 保存は聞く。キャンセルなら書かない
@@ -741,12 +743,14 @@ def test_s3_the_same_bytes_are_not_a_change_and_an_unreadable_file_is(tmp_path, 
         p.write_bytes(original)                                           # 同じ中身の書き直し
         assert pm.disk_changed() is False
         _type_at_end(win, "# mine\n")
+        pm._file_save_timer.stop()                                        # Avoid a queued/manual save race / 手動保存と競合させない
         assert pm.autosave_file("idle") is True and b"# mine" in p.read_bytes()
         assert pm.disk_changed() is False                                 # 自分で書いた中身
         _type_at_end(win, "# more\n")
         real = getattr(pm_mod, "_file_stamp", None)
         monkeypatch.setattr(pm_mod, "_file_stamp", lambda path: None, raising=False)   # 読めない(権限・壊れた媒体)
         assert pm.disk_changed() is True
+        pm._file_save_timer.stop()
         assert pm.autosave_file("idle") is False and b"# more" not in p.read_bytes()
         assert pm.save() is False and len(ask.calls) == 1 and b"# more" not in p.read_bytes()
         monkeypatch.setattr(pm_mod, "_file_stamp", real, raising=False)

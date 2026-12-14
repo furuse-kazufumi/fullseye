@@ -132,6 +132,15 @@ def _payload_shape(p, name):
     return tuple(shp)
 
 
+def _contour_shape(p, name):
+    """Validate an image-backed contour shape; 輪郭の正の画像寸法を検証する。"""
+    shape = _payload_shape(p, name)
+    if len(shape) != 2 or any(size <= 0 for size in shape):
+        raise ValueError("%s: contour shape must contain two positive ints, got %r"
+                         % (name, shape))
+    return shape
+
+
 def _cast_exact(arr, dt, name):
     """Cast *arr* to *dt* only if every value survives (range / precision check)."""
     with np.errstate(all="ignore"):
@@ -303,13 +312,15 @@ def _jsonable_scalar_tree(v):
     if isinstance(v, (list, tuple)):
         return [_jsonable_scalar_tree(x) for x in v]
     if isinstance(v, np.ndarray):
-        return v.tolist()
+        return _jsonable_scalar_tree(v.tolist())
     if isinstance(v, (np.bool_,)):
         return bool(v)
     if isinstance(v, np.integer):
         return int(v)
     if isinstance(v, np.floating):
-        return float(v)
+        return _jsonable_scalar_tree(float(v))
+    if isinstance(v, float) and not math.isfinite(v):
+        raise ValueError("to_jsonable: table contains a non-finite float %r" % v)
     if isinstance(v, (str, int, float, bool)) or v is None:
         return v
     raise ValueError("table: cannot serialise a %s" % type(v).__name__)
@@ -364,7 +375,8 @@ def to_jsonable(value, sort, readable=False):
             if a.ndim != 2 or a.shape[1] != 2:
                 raise ValueError("to_jsonable: each contour must be (N, 2), got %r" % (a.shape,))
             cs.append(_encode_array(a, readable))
-        env["payload"] = {"shape": [int(s) for s in value["shape"]], "cs": cs}
+        shape = _contour_shape(value, "to_jsonable: contour")
+        env["payload"] = {"shape": list(shape), "cs": cs}
         return env
     if sort == "table":
         env["payload"] = _jsonable_scalar_tree(value)
@@ -434,9 +446,7 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
             raise ValueError("from_jsonable: contour payload needs shape and cs")
         if not isinstance(p["cs"], list):
             raise ValueError("from_jsonable: contour cs must be a list")
-        shape = _payload_shape(p, "contour")
-        if len(shape) != 2:
-            raise ValueError("from_jsonable: contour shape must be (H, W), got %r" % (shape,))
+        shape = _contour_shape(p, "from_jsonable: contour")
         declared = _check_declared(shape, 8, "from_jsonable: contour", max_bytes, max_pixels)
         for index, payload in enumerate(p["cs"]):
             point_shape = _payload_shape(payload, "from_jsonable: contour cs[%d]" % index)

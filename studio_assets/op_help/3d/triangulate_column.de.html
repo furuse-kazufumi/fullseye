@@ -12,12 +12,16 @@
 <p>(dieselbe Konvention wie <code style="color:#22d3bf">render3d.render_mesh</code> / <code style="color:#22d3bf">camera.depth_to_points</code>).</p>
 <p>k_proj: Intrinsische Projektormatrix 3x3. Verwendet werden nur Zeile 0 (Spaltenrichtung) und Zeile 2.</p>
 <p>rot:    3x3-Rotation. Kamerasystem → Projektorsystem (X_proj = rot·X_cam + trans).</p>
+<p>Nur eine endliche echte Rotation ist zulässig: max(abs(rot.T @ rot - I)) und abs(det(rot) - 1)</p>
+<p>müssen jeweils &lt;= 1e-5 sein. Kalibrierwerte mit sechs Nachkommastellen werden akzeptiert;</p>
+<p>auf fünf oder weniger Stellen gerundete Werte können abgelehnt werden. Die Eingabe wird nicht auf eine nahe Rotation projiziert.</p>
 <p>trans:  Translation der Länge 3 (wie oben, Einheit wie die Szene). <b>Der Nullvektor ist verboten</b></p>
 <p>(Basislinie 0 = Kamera und Projektor am selben Punkt. Ebene und Sichtstrahl schneiden sich nicht, die Tiefe ist undefiniert).</p>
 <p>Rückgabewert: (H, W) float64-Tiefenkarte (Z vor der Kamera, dieselbe Größe wie depth von <code style="color:#22d3bf">render_mesh</code>).</p>
 <p>Pixel, deren Schnittpunkt hinten liegt (Z&lt;=0) oder deren Sichtstrahl parallel zur Ebene ist, sind NaN.</p>
 <p>Herleitung: X_cam = Z·d (d = K_cam⁻¹[u,v,1]). Die Spaltenbedingung auf der Projektorseite ist (K_proj[0] − u_p·K_proj[2])·X_proj = 0. Einsetzen von X_proj = rot·X_cam + trans und Auflösen nach Z ergibt Z = −(a·trans) / (a·(rot·d)), a = K_proj[0] − u_p·K_proj[2].</p>
-<p>Raises: ValueError bei ungültigen Formen oder Matrizen, Basislinie null oder singulärer Kameramatrix.</p>
+<p>Raises: ValueError bei ungültigen Formen oder Matrizen, bei rot außerhalb der 1e-5-Toleranzen, Basislinie null oder singulärer Kameramatrix.</p>
+<p>rot mit mindestens sechs Nachkommastellen speichern oder vor der Übergabe per SVD (U @ Vt) auf die nächste Rotation projizieren.</p>
 <p>Herkunft (öffentliche Literatur): Streifenlicht-Triangulation per Schnitt von Strahl und Ebene -- Hartley &amp; Zisserman, *Multiple View Geometry* 2nd ed. §12 (Schnitte in der projektiven Geometrie) / Salvi et al., *Pattern Recognition* 43 2010 (Klassifikation und Dekodierung von Streifenlichtmustern).</p>
 <p>Leere Eingabe (<code style="color:#22d3bf">column</code> mit 0 Elementen) löst <code style="color:#22d3bf">ValueError</code> aus.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Hintergrundwissen (Physik und Konventionen hinter diesem Operator)</h3>

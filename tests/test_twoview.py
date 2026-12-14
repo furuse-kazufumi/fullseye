@@ -114,9 +114,9 @@ def test_recover_pose_rejects_coplanar_degenerate_scene():
     """共平面 3D 点は 8 点法/本質行列の退化配置。旧実装は Sampson~0 のまま誤った並進方向
     (t_dot~0.5=約 60°誤り)を黙って返した。fail-closed で ValueError を要求する。"""
     _, pts1, pts2, K, _, _ = _coplanar_scene(n=40, seed=0, Z=6.0)
-    # 退化にもかかわらず見かけの適合は「完璧」(Sampson~0)であることを明示 — だからこそ危険
-    F = twoview.fundamental_8point(pts1, pts2)
-    assert np.max(twoview.sampson_distance(F, pts1, pts2)) < 1e-6
+    # 設計行列の rank 不足を F 推定の入口で明示的に断る。
+    with pytest.raises(ValueError, match="degenerate correspondences"):
+        twoview.fundamental_8point(pts1, pts2)
     with pytest.raises(ValueError):
         twoview.recover_pose(pts1, pts2, K)
 

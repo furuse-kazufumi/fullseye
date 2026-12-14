@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from fslib import check_count
 import walk_physics as WP
 
 # ------------------------------------------------------------------ policy (numpy MLP)
@@ -166,6 +167,7 @@ def train_figure8(out_npz="out/fig8_policy.npz", *, iters=40, pop=24, sigma=0.15
                   panel=(1.2, 1.8), seed=0, workers=None, log=print):
     """Train the steering policy by mirrored-sampling Evolution Strategies. Deterministic
     physics → clean fitness ranking. Saves the weights and an honest learning curve."""
+    pop = check_count(pop, "pop", "learn_figure8.train_figure8")
     import os
     import multiprocessing as mp
     import matplotlib
