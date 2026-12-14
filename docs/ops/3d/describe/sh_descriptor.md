@@ -8,7 +8,7 @@ gpu: なし
 examples: [sh_descriptor_retrieval, shape_descriptor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # sh_descriptor — 3D `describe` op
@@ -31,15 +31,15 @@ honest 開示(2026-08-30 レビュー実測): 球面求積は一様 θ×φ グ�
 類似度なので**同一 ntheta/nphi 同士の比較には影響しない**が、絶対値を物理量として
 使う・異なる解像度設定間で比較するのは不可。
 
-引数: ``vol`` は **立方体**(N,N,N)前提。中心 ``c = (N−1)/2`` と座標の正規化に軸 0 の長さ N
-だけを使うので、非立方体だと軸 1,2 のサンプル位置が歪む(検証は無い)。shell 半径は
-``0.2·rmax`` 〜 ``rmax = N/2 − 1`` を ``nradii`` 等分(voxel 単位)、各 shell を
+引数: ``vol`` は有限な 3-D volume。各軸の中心 ``((D−1)/2, (H−1)/2, (W−1)/2)`` と
+正規化尺度を別々に使うため、非立方体でも voxel が等方なら余白で形を歪めない。shell 半径は
+``0.2·rmax`` 〜 ``rmax = min(D,H,W)/2 − 1`` を ``nradii`` 等分(voxel 単位)、各 shell を
 ``ntheta × nphi`` の (θ,φ) 格子で trilinear サンプルする。``L`` は最大次数。
 返り値 ``(nradii, L+1)`` float32 numpy、``[i, l]`` が i 番目の shell の次数 l のエネルギー
 (非負)。物体は volume の中心に置く(中心がずれると回転不変性が崩れる。``moment_axes`` の
 重心で先に中心合わせを)。scipy の ``sph_harm_y``/``sph_harm`` を呼び出し時 import。
 
-空の入力(``vol`` が 0 要素)は ValueError。
+空・非 3-D・非有限・いずれかの軸が 3 未満の入力は ValueError。
 
 ## 参考(サンプルデータ・文献)
 

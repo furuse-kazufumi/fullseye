@@ -24,11 +24,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
-from lazy_scipy import lazy_attribute, ndimage
-
-convolve = lazy_attribute("scipy.ndimage", "convolve")
-distance_transform_edt = lazy_attribute("scipy.ndimage", "distance_transform_edt")
-maximum_filter = lazy_attribute("scipy.ndimage", "maximum_filter")
+from lazy_scipy import ndimage
 
 __all__ = [
     "distance_ridge",
@@ -78,11 +74,21 @@ def distance_ridge(vol, min_radius=0.0):
 
     Returns:
         ridge_mask (bool 3D): medial voxel。
-        edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。
+        edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。配列外は
+            背景として扱う。Outside the array is background for the EDT.
     """
     mask = _as_binary_volume(vol)
     min_radius = require_positive_finite(min_radius, "min_radius", "distance_ridge", allow_zero=True)
-    edt = ndimage.distance_transform_edt(mask).astype(np.float64)
+    # 前景が配列端へ触れる時だけ 1 voxel の背景を足す。SciPy の EDT は内部に背景が
+    # 無い配列を片側だけにある暗黙の背景から測るため、全面前景では非対称になる。
+    # Pad only boundary-touching foreground; otherwise retain the established fast path.
+    touches_boundary = (mask[0].any() or mask[-1].any() or mask[:, 0].any()
+                        or mask[:, -1].any() or mask[:, :, 0].any() or mask[:, :, -1].any())
+    if touches_boundary:
+        edt = ndimage.distance_transform_edt(np.pad(mask, 1, mode="constant"))[1:-1, 1:-1, 1:-1]
+    else:
+        edt = ndimage.distance_transform_edt(mask)
+    edt = edt.astype(np.float64, copy=False)
     # 3x3x3 の最大値フィルタ(外側 = 背景 = 0)。自分自身を含むので edt >= local_max は
     # 「26 近傍で最大(タイ許容)」= 局所極大を意味する。
     local_max = ndimage.maximum_filter(edt, size=3, mode="constant", cval=0.0)
@@ -534,9 +540,21 @@ def skeleton_graph3d(vol, distance=None, spacing=(1.0, 1.0, 1.0), min_branch_len
 
     st26 = np.ones((3, 3, 3), dtype=np.int32)
     deg_vox = _skeleton_degree(skel)
-    node_mask = skel & (deg_vox != 2)
-    node_of, n_node = label(node_mask, structure=st26)
-    node_of = node_of.astype(np.int64)
+    # 接合 voxel だけを塊にする。端点まで 26 連結で label すると、隣接する
+    # 2 voxel の線の両端が 1 個の孤立ノードへ潰れる。
+    # Cluster junction voxels only.  Endpoints remain individual graph nodes.
+    junction_mask = skel & (deg_vox >= 3)
+    if junction_mask.any():
+        node_of, n_node = label(junction_mask, structure=st26)
+        node_of = node_of.astype(np.int64)
+    else:
+        node_of = np.zeros(skel.shape, dtype=np.int64)
+        n_node = 0
+    endpoint_mask = skel & (deg_vox <= 1)
+    n_endpoint = int(endpoint_mask.sum())
+    node_of[endpoint_mask] = np.arange(n_node + 1, n_node + n_endpoint + 1)
+    n_node += n_endpoint
+    node_mask = node_of > 0
     comp_of, n_comp = label(skel, structure=st26)
 
     # 閉ループだけの成分にはノードになる voxel が 1 つも無い。種を 1 つ立てて

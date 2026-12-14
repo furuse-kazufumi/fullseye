@@ -31,8 +31,16 @@ def _line_ab(r1, c1, r2, c2):
 
 def distance_pl(row, col, r1, c1, r2, c2) -> float:
     """点から(無限)直線までの垂直距離(distance_pl)。"""
-    a, b, c = _line_ab(r1, c1, r2, c2)
-    return float(abs(a * col + b * row + c))
+    dr, dc = r2 - r1, c2 - c1
+    length = float(np.hypot(dr, dc))
+    if not length > 0.0:
+        raise ValueError("the line's two points coincide; no line is defined")
+    if (row == r1 and col == c1) or (row == r2 and col == c2):
+        return 0.0
+    # 始点からの差で残差を測り、絶対座標の項どうしを相殺させない。
+    # Measure the residual from the start point; do not cancel absolute terms.
+    unit_dr, unit_dc = dr / length, dc / length
+    return float(abs(unit_dr * (col - c1) - unit_dc * (row - r1)))
 
 
 def projection_pl(row, col, r1, c1, r2, c2):
@@ -58,15 +66,12 @@ def distance_ps(row, col, r1, c1, r2, c2) -> float:
     return float(np.hypot(*(p - (A + t * ab))))
 
 
-def _line_side(point, coef_a, coef_b, coef_c, line_start, line_end) -> int:
-    """Return a stable sign for a point against a normalized line."""
-    value = coef_a * point[1] + coef_b * point[0] + coef_c
-    if value != 0.0:
-        return 1 if value > 0.0 else -1
-    # The normalized evaluation can underflow at subnormal scales; the exact
-    # dyadic predicate still distinguishes a point from the line there.
-    # 正規化した式が非正規化数で 0 になっても、二進有理の厳密符号を使う。
-    return predicates.orient2d_exact(line_start, line_end, point)
+def _line_side(point, line_start, line_end) -> int:
+    """直線に対する点の向きを安定に返す。/ Return a robust point-versus-line sign."""
+    side = predicates.orient2d(line_start, line_end, point)
+    # The fast predicate can underflow both products to zero at subnormal scales.
+    # 高速判定の積がともに 0 へアンダーフローした場合だけ厳密符号で確定する。
+    return predicates.orient2d_exact(line_start, line_end, point) if side == 0 else side
 
 
 def _on_segment(a, b, p) -> bool:
@@ -119,17 +124,17 @@ def distance_sl(a1, b1, a2, b2, r1, c1, r2, c2) -> float:
     # 非有限値は直線の退化検査より先に扱い、有限の一致点だけを拒否する。
     if not np.isfinite(values).all():
         return float("nan")
-    coef_a, coef_b, coef_c = _line_ab(r1, c1, r2, c2)
+    _line_ab(r1, c1, r2, c2)  # validate the finite line before robust side tests
     line_a = np.array([r1, c1], dtype=float)
     line_b = np.array([r2, c2], dtype=float)
     seg_a = np.array([a1, b1], dtype=float)
     seg_b = np.array([a2, b2], dtype=float)
-    side_a = _line_side(seg_a, coef_a, coef_b, coef_c, line_a, line_b)
-    side_b = _line_side(seg_b, coef_a, coef_b, coef_c, line_a, line_b)
+    side_a = _line_side(seg_a, line_a, line_b)
+    side_b = _line_side(seg_b, line_a, line_b)
     if side_a == 0 or side_b == 0 or side_a != side_b:
         return 0.0
-    return float(min(abs(coef_c + coef_b * a1 + coef_a * b1),
-                     abs(coef_c + coef_b * a2 + coef_a * b2)))
+    return float(min(distance_pl(a1, b1, r1, c1, r2, c2),
+                     distance_pl(a2, b2, r1, c1, r2, c2)))
 
 
 def angle_lx(r1, c1, r2, c2) -> float:
@@ -479,16 +484,20 @@ def distance_lc(r1, c1, r2, c2, contour) -> float:
         return float("nan")
     if not fragments or all(len(a) == 0 for a in fragments):
         return 0.0
-    line_coef_a, line_coef_b, line_coef_c = _line_ab(r1, c1, r2, c2)
+    _line_ab(r1, c1, r2, c2)  # validate the finite line before local residuals
     line_a = np.array([r1, c1], dtype=float)
     line_b = np.array([r2, c2], dtype=float)
+    direction = line_b - line_a
+    line_length = float(np.hypot(*direction))
+    unit_direction = direction / line_length
     distances = []
     for fragment in fragments:
-        distances.extend(np.abs(line_coef_c + line_coef_b * fragment[:, 0] +
-                                line_coef_a * fragment[:, 1]).tolist())
+        delta = fragment - line_a
+        distances.extend(np.abs(unit_direction[0] * delta[:, 1] -
+                                unit_direction[1] * delta[:, 0]).tolist())
         for p, q in zip(fragment[:-1], fragment[1:]):
-            side_p = _line_side(p, line_coef_a, line_coef_b, line_coef_c, line_a, line_b)
-            side_q = _line_side(q, line_coef_a, line_coef_b, line_coef_c, line_a, line_b)
+            side_p = _line_side(p, line_a, line_b)
+            side_q = _line_side(q, line_a, line_b)
             if side_p == 0 or side_q == 0 or side_p != side_q:
                 return 0.0
     return float(min(distances))

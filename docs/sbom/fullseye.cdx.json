@@ -13,10 +13,10 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "pkg:pypi/fullseye@1.2.10",
+      "bom-ref": "pkg:pypi/fullseye@1.2.11",
       "name": "fullseye",
-      "version": "1.2.10",
-      "purl": "pkg:pypi/fullseye@1.2.10",
+      "version": "1.2.11",
+      "purl": "pkg:pypi/fullseye@1.2.11",
       "licenses": [
         {
           "license": {
@@ -1294,7 +1294,7 @@
   ],
   "dependencies": [
     {
-      "ref": "pkg:pypi/fullseye@1.2.10",
+      "ref": "pkg:pypi/fullseye@1.2.11",
       "dependsOn": [
         "dependency:asyncua:0d08a0f64fe43bd3",
         "dependency:imageio-ffmpeg:f8511f02ec792e47",

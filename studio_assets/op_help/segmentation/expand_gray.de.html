@@ -6,7 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: ja (mechanischer GPU-Pfad aus der Allow-List, CuPy). <code style="color:#22d3bf">device=&quot;auto&quot;</code> wählt die GPU ab der gemessenen Größe (4,194,304 Pixel)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Erweitert eine Region vom Keim aus nach Grauwertähnlichkeit (|Δ| &lt; tol) (expand_gray).</p>
-<p>Leere Eingabe (<code style="color:#22d3bf">image</code> mit 0 Elementen) löst ValueError aus.</p>
+<p>Die zulässige 4-zusammenhängende Komponente wird bis zu einem Fixpunkt erweitert. Wie bei HALCONs Standardwert <code style="color:#22d3bf">Iterations=&#x27;maximal&#x27;</code> läuft das Standardverhalten bis zur Konvergenz und bricht nicht nach einer festen Iterationszahl ab. Bei einem endlichen Bild ist die Terminierung garantiert, weil jedes Kandidatenpixel nur einmal hinzugefügt werden kann.</p>
+<p>Eine leere Eingabe (<code style="color:#22d3bf">image</code> mit 0 Elementen) löst ValueError aus.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidesegmentation:halcon_segmentation">Leitfaden zur Familie halcon_segmentation</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

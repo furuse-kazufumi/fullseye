@@ -163,8 +163,8 @@ def insertion_failure_validate(table=None) -> dict:
                 overlaps.append((i, j))
     covered = set(r["cls"] for r in table)
     missing = sorted(set(FAILURE_CLASSES) - covered - {"unknown"})
-    n_sig = int(np.prod([len(v) for v in SIGNATURE_FIELDS.values()]))
-    n_cov = sum(int(np.prod([len(s[f]) for f in fields])) for s in sets)
+    n_sig = math.prod(len(v) for v in SIGNATURE_FIELDS.values())
+    n_cov = sum(math.prod(len(s[f]) for f in fields) for s in sets)
     out = {"n_rows": len(table), "classes_covered": sorted(covered), "classes_missing": missing, "n_signatures": n_sig,
            "n_covered": n_cov, "coverage": n_cov / n_sig, "overlaps": overlaps}
     if overlaps:

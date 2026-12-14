@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [blob_split_tour, poc_bone_trabecular_thickness, poc_compendial_particle_microscopy, poc_dense_bubble_count, poc_real_sem_metal_layer, poc_segmentation_gauntlet]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # blob_distance — BLOB `split` op
@@ -21,7 +21,10 @@ version: 1.2.10  # fullseye lib version this note was generated for
 
 前景の各画素から**いちばん近い背景まで**の距離。単位は ``spacing`` 倍。
 
-``scipy.ndimage.distance_transform_edt`` そのもの。**わざわざ口を作った
+画像の外も背景として扱う。The image exterior is background, including when
+foreground touches an image edge or fills the complete image.
+
+``scipy.ndimage.distance_transform_edt`` に画像外の背景を補ったもの。**わざわざ口を作った
 理由**は、進化 op の ``distance_transform`` が最大値で正規化して返すため
 (``poc_cell_counting`` の実測: 出力の最大が常に 1.0)、**画素単位の距離が
 取れない**こと。分水嶺の種を作るには絶対値が要る。

@@ -8,7 +8,7 @@ gpu: なし
 examples: [fpfh_correspondence]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # estimate_point_normals — 3D `transform` op
@@ -32,8 +32,16 @@ FPFH/SHOT/点-面 ICP が要る法線を raw 点群から生成。向きの規�
 その共分散の最小固有ベクトルを法線にする。返り値 ``(N,3)`` float64 の単位ベクトル。
 ``viewpoint`` は 3 次元の座標(センサ位置)。近傍の点数 ``min(k, N)`` が 3 未満(点が
 1〜2 個、または ``k < 3``)なら ``ValueError`` —— 3 点未満では面が決まらない(1 点だと
-共分散すら作れず、2026-10-07 までは einsum の内部エラーで落ちていた)。近傍が同一直線上だと
-法線は不定のまま返る(検証は無い)。``k`` が小さいとノイズに弱く、大きいと角が丸まる。
+共分散すら作れず、2026-10-07 までは einsum の内部エラーで落ちていた)。局所共分散の
+固有値比 ``lambda1/lambda2 <= 1e-12``(尺度不変)なら法線は定義できず、その行だけ
+``NaN``。``~np.isfinite(result).all(1)`` が点 mask で、理由は rank 2 未満(共線または
+同一点)。未定義が全点または固定既定 50% を超えるときだけ ``ValueError`` とし、重複点・
+無効点を除くか ``k`` を上げるよう案内する。戻り形と署名を保つため上限は登録 op で固定。
+``k`` が小さいとノイズに弱く、大きいと角が丸まる。
+既知の限界: ``lambda1/lambda2 <= 1e-12`` は数値的に厳密な rank 落ちだけを検出する。
+雑音で比がしきい値を超える準共線近傍では、有限でも信頼できない法線を返し得る。
+全長 10、走査線間隔 1、雑音 sigma=1e-6〜1e-3 のラインプロファイラ(k=5/20)では
+1600/1600 行が有限のまま、真値との角度誤差中央値を 43〜44 度と実測した。
 後段: ``icp_point2plane`` の ``dst_normals``、``render_shaded`` 用の法線、``normals_to_egi``。
 ``pointcloud.estimate_normals``(台帳 ``estimate_normals``)と同じ規約。
 

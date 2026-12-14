@@ -25,25 +25,24 @@ def test_decode_threads_sort_through_stages():
 
 
 def test_decode_is_deterministic():
+    """同じ登録簿では再現し、各値が現在の候補表の正しい位置を選ぶ。
+
+    Repeat decoding with one registry and verify each value selects the exact
+    quantile of the current candidate table.  Operator names are deliberately
+    not pinned: another test may coherently add operators in this process.
+    """
     g = np.random.default_rng(1).random(ops.GENOME_LEN)
-    expected = [
-        ("xsk_unwrap_phase", "image"),
-        ("hx_gen_lowpass", "image"),
-        ("tf_radon_sinogram", "image"),
-        ("runlength_smear", "image"),
-        ("sobel_dir", "image"),
-        ("zero_crossing_sub_pix", "image"),
-    ]
     first = [(s.op, s.sort) for s in ops.decode(g)]
     assert first == [(s.op, s.sort) for s in ops.decode(g)]
-    # decode は登録表の並びから op を選ぶので、optional backend(torch など)が無い環境では
-    # 候補の表が短くなり、同じ遺伝子が別の op になる(2026-12-05: py3.12/3.14 の master CI)。
-    # 固定の期待値は全 backend が読めた時だけ確かめる。環境をまたいで同じ pipeline を
-    # 再現したい時は名前で復元する ``ops.decode_by_names`` を使う。
-    try:
-        import kornia  # noqa: F401  (backends_kornia の op 14 本が登録表の途中に入る)
-    except ImportError:
-        pytest.skip("kornia/torch が無い環境では登録表が短く、遺伝子 -> op の対応が変わる")
+    expected = []
+    sort = ops.IMAGE
+    for slot in range(ops.N_SLOTS):
+        candidates = ops._candidates(sort)
+        position = min(len(candidates) - 1, int(g[3 * slot] * len(candidates)))
+        selected = candidates[position]
+        expected.append((selected.name, sort))
+        if selected.name != "identity":
+            sort = selected.out_sort
     assert first == expected
 
 

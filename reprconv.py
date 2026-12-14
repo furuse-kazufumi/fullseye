@@ -350,8 +350,16 @@ def normals_to_egi(normals, n_az=36, n_el=18):
             ベクトルを含むとき(位置の点群を法線として渡した事故を捕まえる)。
     """
     n_el_i, n_az_i = _shape2((n_el, n_az), "egi bins")
+    raw = np.asarray(normals, np.float64)
+    if raw.ndim == 2 and raw.shape[1] == 3:
+        # 法線推定器の NaN 行は「その点へ法線を割り当てない」という mask。EGI は
+        # 方向の計数なので、その行を bin に偽装せず除外すれば既存の返り形を保てる。
+        # NaN normal rows mean "unassigned"; omit them instead of inventing a bin.
+        raw = raw[np.isfinite(raw).all(axis=1)]
+        if not len(raw):
+            raise ValueError("normals_to_egi: no finite normal rows remain")
     if _fssystem().get_system("extra_checks") == "on":
-        v = np.asarray(normals, np.float64)
+        v = raw
         if v.ndim == 2 and v.shape[1] == 3 and v.size:
             r = np.linalg.norm(v, axis=1)
             off = np.abs(r - 1.0)
@@ -362,7 +370,7 @@ def normals_to_egi(normals, n_az=36, n_el=18):
                     "plausible histogram with no error, so extra_checks='on' refuses it; "
                     "normalise first, or drop that system setting to opt back in"
                     % (int((off > 1e-6).sum()), len(v), float(off.max())))
-    a = normals_to_angles(normals)
+    a = normals_to_angles(raw)
     az_i = np.clip(((a[:, 0] + 180.0) / 360.0 * n_az_i).astype(np.int64), 0, n_az_i - 1)
     el_i = np.clip(((np.sin(np.radians(a[:, 1])) + 1.0) / 2.0 * n_el_i).astype(np.int64),
                    0, n_el_i - 1)

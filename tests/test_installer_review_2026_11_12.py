@@ -23,7 +23,7 @@ from fullseye import rag_setup, setup_cmd, shortcuts, uninstall  # noqa: E402
 
 WIN = sys.platform == "win32"
 winonly = pytest.mark.skipif(not WIN, reason="Windows-only")
-KEY = r"Software\FullseyeTest\rev_"        # 試験用キーの接頭辞(本番コードは Software\FullseyeTest を許さない。引数で渡す)
+KEY = os.environ["FULLSEYE_TEST_REGISTRY_ROOT"] + r"\rev_"  # PID ごとの試験用接頭辞 / per-process test prefix
 
 
 # --------------------------------------------------------------------------- 共通
@@ -450,11 +450,12 @@ def test_8_session_ledger_is_isolated_and_fullseye_rag_does_not_write_the_real_o
 def test_10_test_registry_parent_key_is_removed_by_the_helper():
     import winreg
     from conftest import drop_fullseye_test_regkey
-    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, r"Software\FullseyeTest\leftover\deep", 0, winreg.KEY_SET_VALUE):
+    root = KEY + "leftover"
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, root + r"\deep", 0, winreg.KEY_SET_VALUE):
         pass
-    assert shortcuts.regkey_exists(r"Software\FullseyeTest")
-    drop_fullseye_test_regkey()
-    assert not shortcuts.regkey_exists(r"Software\FullseyeTest")
+    assert shortcuts.regkey_exists(root)
+    drop_fullseye_test_regkey(root)
+    assert not shortcuts.regkey_exists(root)
 
 
 # --------------------------------------------------------------------------- 9: Uninstall キーは完全一致
@@ -751,7 +752,8 @@ def test_15_spawn_flags_do_not_combine_detached_with_no_window_and_fall_back_wit
 @winonly
 def test_16_settings_registry_tree_is_deleted_through_the_real_reg_delete_tree(tmp_path):
     import winreg
-    tree = r"Software\FullseyeTest\tree\Studio"
+    parent = KEY + "tree"
+    tree = parent + r"\Studio"
     with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, tree + r"\sub", 0, winreg.KEY_SET_VALUE) as k:
         winreg.SetValueEx(k, "v", 0, winreg.REG_SZ, "1")
     with pytest.raises(shortcuts.ShortcutError, match="refusing"):                     # 許可なしでは消さない
@@ -764,8 +766,8 @@ def test_16_settings_registry_tree_is_deleted_through_the_real_reg_delete_tree(t
         assert it["kind"] != "regkey" or it["path"].startswith("Software\\FullseyeTest\\"), it
     rc, out, _ = _un(tmp_path, tmp_path / "none.json", _dirs(tmp_path), [], answers=["y", "n"], tty=True,
                      regtree=tree, registry=True)
-    assert rc == 0 and "settings (registry)" in out and "Software\\FullseyeTest\\tree\\Studio" in out
-    assert not shortcuts.regkey_exists(tree) and not shortcuts.regkey_exists(r"Software\FullseyeTest\tree")
+    assert rc == 0 and "settings (registry)" in out and tree in out
+    assert not shortcuts.regkey_exists(tree) and not shortcuts.regkey_exists(parent)
 
 
 @winonly

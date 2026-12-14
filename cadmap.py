@@ -756,7 +756,7 @@ def cad_defect_to_cad(mesh, labels, K=None, R=None, t=None, cull_backfaces=True,
                                            "cad_defect_to_cad", reports=True)
 
     fg = lab != bg
-    _check_budget(int(fg.sum()), F.shape[0])     # ★ float64 昇格の前に
+    _check_budget(int(np.sum(fg, dtype=np.int64)), F.shape[0])  # ★ float64 昇格の前に
     K, R, t = _resolve_camera(V, K, R, t, W, H)
     fx, fy = float(K[0, 0]), float(K[1, 1])
 

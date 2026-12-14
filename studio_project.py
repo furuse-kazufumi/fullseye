@@ -336,20 +336,22 @@ def create_project(parent, name):
     作る(``had_content=True``。呼び出し側が先にそう言う)。名前が不正・*parent* の外へ出るなら ValueError。"""
     name = validate_name(name)
     root = resolve_inside(parent, name)
-    if os.path.exists(root) and not os.path.isdir(root):
+    root_is_dir = os.path.isdir(root)
+    if os.path.lexists(root) and not root_is_dir:
         raise ValueError("%s exists and is not a folder" % name)
-    had_content = os.path.isdir(root) and bool(os.listdir(root))
-    os.makedirs(root, exist_ok=True)
     created, existing = [], []
     for folder in STANDARD_FOLDER_NAMES:
         p = os.path.join(root, folder)
         if os.path.isdir(p):
             existing.append(folder)
+        elif os.path.lexists(p):
+            raise ValueError("%s exists and is not a folder" % folder)
         else:
-            if os.path.exists(p):
-                raise ValueError("%s exists and is not a folder" % folder)
-            os.makedirs(p)
             created.append(folder)
+    had_content = root_is_dir and bool(os.listdir(root))
+    os.makedirs(root, exist_ok=True)
+    for folder in created:
+        os.makedirs(os.path.join(root, folder))
     return {"root": root, "created": created, "existing": existing, "had_content": had_content}
 
 

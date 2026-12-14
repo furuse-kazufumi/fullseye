@@ -337,8 +337,19 @@ def _intrinsics_probe(rng=None):
     return np.array([[320.0, 0.0, 320.0], [0.0, 320.0, 180.0], [0.0, 0.0, 1.0]])
 
 
+def _oriented_normals_probe(side: int = 13) -> np.ndarray:
+    """法線推定用の曲面格子。/ A curved grid with defined local surface normals."""
+    u = np.linspace(-1.0, 1.0, side)
+    y, x = np.meshgrid(u, u, indexing="ij")
+    z = 0.25 * x * x + 0.15 * y * y
+    return np.column_stack([x.ravel(), y.ravel(), z.ravel()])
+
+
 #: ``op 名 -> (探針を作る関数, なぜ sort 既定では駄目か)``
 OP_PROBE_OVERRIDE = {
+    "tb_estimate_oriented_normals": (_oriented_normals_probe,
+        "points の一般形は平面部分を折れ線で作るため、小さい k では近傍が共線になる。"
+        "法線推定はその行を NaN で明示するため、全行が定義された曲面でノブ感度も監査する"),
     "tb_intrinsics_to_fullseye": (_intrinsics_probe,
         "matrix の一般形(乱数の 2-D)は 3×3 の K ではなく fail-closed で拒否される →"
         " fallback が入力を通し、恒等の顔をする。主点を 0.5 画素ずらす op なので K を渡せば差が出る"),

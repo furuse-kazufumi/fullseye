@@ -95,6 +95,9 @@ def find_neighbors(regions, max_distance=1):
     """
     from scipy.ndimage import binary_dilation
     masks = list(_same_shape("find_neighbors", *regions))
+    if masks and any(mask.shape != masks[0].shape for mask in masks[1:]):
+        common_shape = np.broadcast_shapes(*(mask.shape for mask in masks))
+        masks = [np.broadcast_to(mask, common_shape) for mask in masks]
     distance = require_int_param(max_distance, "max_distance", "find_neighbors", minimum=0)
     dil = masks if distance == 0 else [binary_dilation(m, iterations=distance) for m in masks]
     boxes = [_bbox(m) for m in masks]
@@ -143,10 +146,10 @@ def select_region_spatial(regions, ref_region, relation="above"):
         if rows.size == 0:
             continue
         row, col = rows.mean(), cols.mean()
-        matches = ((relation == "above" and ref_row < row) or
-                   (relation == "below" and ref_row > row) or
-                   (relation == "left" and ref_col < col) or
-                   (relation == "right" and ref_col > col))
+        matches = ((relation == "above" and row < ref_row) or
+                   (relation == "below" and row > ref_row) or
+                   (relation == "left" and col < ref_col) or
+                   (relation == "right" and col > ref_col))
         if matches:
             out.append(reg)
     return out

@@ -52,7 +52,7 @@ def test_bilateral_fallback_close_to_opencv():
 def test_orb_and_harris_detect_keypoints():
     """F4: ORB(cv2)も Harris(numpy フォールバック)も keypoints を返す。"""
     tex = gaussian_filter(np.random.default_rng(1).random((80, 80)), 0.8)
-    assert len(O.features.ORB(n=100).detect(tex)) >= 0     # cv2 は少ないこともある
+    assert len(O.features.ORB(n=100).detect(tex)) > 0
     assert len(O.features.ORB(n=100, prefer="numpy").detect(tex)) > 0
 
 

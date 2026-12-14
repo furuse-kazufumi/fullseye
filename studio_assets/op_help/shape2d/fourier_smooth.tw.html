@@ -6,6 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>以複數 FFT 對輪廓進行頻帶限制以達到平滑。</p>
 <p>把輪廓視為複數訊號 z(t)=x(t)+i·y(t) 做 FFT，只保留低頻 <code style="color:#22d3bf">keep</code> 個(及對稱分量) 再做逆變換。keep 越小越平滑(去掉高頻=細節/雜訊)。keep 不小於全部頻率數時為恆等變換。回傳值是與輸入點數相同的 (N,2)。</p>
+<p>明確重複的閉合點不參與 FFT 取樣，之後會原樣還原，因此平滑處理同時保留點數與閉合表示。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

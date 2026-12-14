@@ -162,15 +162,16 @@ def _spfh(P, N, idx, bins):
             continue
         d = P[neigh] - P[start:stop, None, :]
         dist = np.linalg.norm(d, axis=2)
-        valid = dist > 1e-12
+        valid = dist > 0.0
         safe_dist = np.where(valid, dist, 1.0)
         d = d / safe_dist[:, :, None]
         u = N[start:stop, None, :]
         nq = N[neigh]
         v = np.cross(d, u)
         vn = np.linalg.norm(v, axis=2)
-        valid &= vn > 1e-12
-        v = v / np.where(vn > 1e-12, vn, 1.0)[:, :, None]
+        directional_floor = 64.0 * np.finfo(np.float64).eps
+        valid &= vn > directional_floor
+        v = v / np.where(vn > directional_floor, vn, 1.0)[:, :, None]
         w = np.cross(np.broadcast_to(u, v.shape), v)
         features = (
             np.sum(v * nq, axis=2),
@@ -244,8 +245,12 @@ def fpfh(points, normals=None, k: int = 16, bins: int = 11):
     out = spfh.copy()
     for i in range(P.shape[0]):
         neigh, dd = idx[i, 1:], dist[i, 1:]
+        # 重複 record は方向を持たないため重みから外す。距離床で巨大な重みにしない。
+        # Coincident records have no direction: omit them instead of creating a huge floored weight.
+        distinct = dd > 0.0
+        neigh, dd = neigh[distinct], dd[distinct]
         if neigh.size == 0:
-            continue
-        wgt = 1.0 / np.maximum(dd, 1e-12)
+            raise ValueError("fpfh: point %d has no distinct neighbours" % i)
+        wgt = 1.0 / dd
         out[i] = spfh[i] + (wgt[:, None] * spfh[neigh]).sum(0) / neigh.size
     return out

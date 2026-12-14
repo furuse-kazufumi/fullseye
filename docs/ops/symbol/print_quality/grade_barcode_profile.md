@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_symbol_package_1d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # grade_barcode_profile — SYMBOL `print_quality` op
@@ -42,6 +42,9 @@ quiet zones. Quantities (reflectances in [0, 1]):
 * ``decode`` (bool), ``quiet_zone_ok`` (both light zones at least the symbology's
   quiet zone, or ``quiet_zone_x`` X, wide), ``r_min_ok`` (Rmin ≤ 0.5 Rmax),
   ``edge_contrast_ok`` (ECmin ≥ 0.15).
+  ``quiet_zone_x`` in the result is always ``(image-left, image-right)``;
+  when decoding runs right-to-left, the symbology's left/right requirements
+  are swapped before that image-oriented pair is graded.
 
 Grades 4..0 per parameter (``grades``), ``profile_grade`` = the minimum, and
 ``limiting`` = the parameters at that minimum. A profile that does not decode is

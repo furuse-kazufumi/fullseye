@@ -90,7 +90,7 @@ on plain numpy arrays, so other projects can drop it into a vision pipeline dire
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**34,477 regression tests** — included in 1.2.10, commit `37482f5ae2`, counted with `pytest --collect-only` on 2026-12-09 with every optional backend installed (without them, tests for the missing backends are not collected and the count is lower).
+**34,931 regression tests** — included in 1.2.11, commit `747fce2ed5`, counted with `pytest --collect-only` on 2026-12-10 with every optional backend installed (without them, tests for the missing backends are not collected and the count is lower).
 
 ### If you add one operator, what checks it
 
@@ -114,7 +114,7 @@ Not measured: plausible but wrong values (distance from ground truth), speed, OS
 
 ### Verification stage
 
-The 101 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.2.10); stage definitions in [MATURITY.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MATURITY.md)).
+The 101 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.2.11); stage definitions in [MATURITY.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MATURITY.md)).
 
 | stage | meaning | capabilities |
 |---|---|---|
@@ -144,9 +144,9 @@ Of 507 examples, 502 are actually run by a gate.
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.8 | 2026-12-08 | 3,853 | 2,889 | 1,017 | 318 | 34,291 |
 | 1.2.9 | 2026-12-08 | 3,853 | 2,889 | 1,017 | 318 | 34,408 |
 | 1.2.10 | 2026-12-09 | 3,853 | 2,889 | 1,017 | 318 | 34,477 |
+| 1.2.11 | 2026-12-10 | 3,853 | 2,889 | 1,017 | 318 | 34,931 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).
@@ -371,16 +371,16 @@ Every operator carries a machine-readable Markdown note under `docs/ops/`
 fingerprint) — a single source of truth that generates the Studio help pages and
 doubles as a **retrieval (RAG) corpus for AI coding assistants**: an agent such as
 Claude Code can look up operators by contract, chain them by sort, and inspect every
-intermediate result. One command installs the bundled Claude Code skill and pins the
-corpus path (`py -3.11 tools/setup_claude_rag.py` — see `docs/AI_RAG_GUIDE.en.md`).
+intermediate result. One installed-module command sets up the bundled Claude Code skill
+(`python -m fullseye.rag_setup` — see `docs/AI_RAG_GUIDE.en.md`).
 Coverage against HALCON's 2313 operators is measured, not asserted
-(`py -3.11 imgevolve.py coverage`).
+(`python -m fullseye coverage`).
 
 ```bash
-py -3.11 imgevolve.py ops --search edge      # search implemented operators
-py -3.11 imgevolve.py apply gaussian in.png out.png --a 0.6
-py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
-py -3.11 imgevolve.py coverage               # honest coverage numbers
+python -m fullseye ops --search edge      # search implemented operators
+python -m fullseye apply gaussian in.png out.png --a 0.6
+python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
+python -m fullseye coverage               # honest coverage numbers
 ```
 
 In the PyPI wheel, `coverage` exits successfully but explains that the detailed HALCON chapter
@@ -473,7 +473,7 @@ amortizes over large parallelism.
 
 ## Fullseye Studio (HDevelop-style IDE)
 
-`fullseye-studio` (or `py -3.11 studio.py` from a checkout) opens the visual
+`fullseye-studio` (or `python -m studio`) opens the visual
 workbench: operator browser with generated help
 (2-D and 3-D), pipeline editor with per-stage timing, breakpoints, continue /
 run-from-line execution control, a variable window with watch expressions and

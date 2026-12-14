@@ -345,6 +345,14 @@ def test_s1b_the_selection_while_paused_runs_under_the_paused_runs_guard_and_not
         release.set()
         t.join(30)
     assert res["r"].errors == [] and res["r"].values["z"] == 3
+    # Wait on the entry the refusal itself reads (sp._OUTER_ENTRY), not on builtins.__import__:
+    # the first run's guard can come off a moment after t.join, which changed __import__ before
+    # the second run had started and let the selection run (CI 2026-12-15, PR #404).
+    # 断りが読む外側の入口そのものを待つ(1 つ目の実行が抜けきり、2 つ目が入った所)。
+    end = time.monotonic() + 10
+    while sp._OUTER_ENTRY is not None and time.monotonic() < end:
+        time.sleep(0.005)
+    assert sp._OUTER_ENTRY is None                                      # 1 つ目は抜けきった
     imp0 = builtins.__import__
     started, res2 = threading.Event(), {}
     t2 = threading.Thread(target=lambda: res2.setdefault("r", sp.run_program(
@@ -352,9 +360,9 @@ def test_s1b_the_selection_while_paused_runs_under_the_paused_runs_guard_and_not
     t2.start()
     try:
         end = time.monotonic() + 10
-        while builtins.__import__ is imp0 and time.monotonic() < end:
+        while (sp._OUTER_ENTRY is None or builtins.__import__ is imp0) and time.monotonic() < end:
             time.sleep(0.005)
-        assert builtins.__import__ is not imp0                          # 走っている
+        assert sp._OUTER_ENTRY is not None and builtins.__import__ is not imp0   # 走っている
         e = sp.evaluate("q = 1", res["r"], time_limit_s=5)
         assert e["error"] == sp.ANOTHER_RUN_BLOCKS_RUN and "q" not in res["r"].namespace
     finally:

@@ -348,14 +348,16 @@ def seg_wiring_variation(a, b, synapses, spacing=None, background=0):
     ends_a = np.concatenate([ua, va])
     ends_b = np.concatenate([ub, vb]).copy()
     off = ends_b == bg
-    ends_b[off] = int(max(ends_b.max(), 0)) + 1 + np.arange(int(off.sum()))
+    ends_b[off] = (int(max(ends_b.max(), 0)) + 1
+                   + np.arange(int(np.sum(off, dtype=np.int64))))
     split, merge, _, _ = _voi_codes(ends_a, ends_b)
     # connections
     ea, ca, _ = _codes(ua, va)
     lost = (ub == bg) | (vb == bg)
     _, cb, _ = _codes(ub, vb)
     cb = cb.copy()
-    cb[lost] = cb.max() + 1 + np.arange(int(lost.sum()))     # each lost synapse on its own
+    cb[lost] = (cb.max() + 1
+                + np.arange(int(np.sum(lost, dtype=np.int64))))  # each lost synapse on its own
     c_split, c_merge, ia, ib = _voi_codes(ca, cb)
     pairs = np.unique(np.stack([ia, ib], 1), axis=0)
     n_b_per_a = np.bincount(pairs[:, 0])
@@ -400,7 +402,8 @@ def seg_synapse_nri(a, b, synapses, spacing=None, background=0):
     if ends_a.size < 2:
         raise ValueError("%s: need at least 2 synapse ends outside the background" % op)
     off = ends_b == bg
-    ends_b[off] = int(max(ends_b.max(), 0)) + 1 + np.arange(int(off.sum()))
+    ends_b[off] = (int(max(ends_b.max(), 0)) + 1
+                   + np.arange(int(np.sum(off, dtype=np.int64))))
     _, ia = np.unique(ends_a, return_inverse=True)
     _, ib = np.unique(ends_b, return_inverse=True)
     ia, ib = ia.ravel().astype(np.int64), ib.ravel().astype(np.int64)

@@ -241,54 +241,70 @@ def test_genome_entry_points_enforce_the_supported_length_limit(length, accepted
     """19 values remain compatible; longer legacy input fails closed."""
     ops = _mod("ops")
     accel_bridge = _mod("accel_bridge")
-    image = np.zeros((4, 4), dtype=np.float64)
-    genome = np.zeros(length)
-    routes = [
-        lambda: ops.decode(genome),
-        lambda: ops.run_genome(genome, image),
-        lambda: ops.pipeline_str(genome),
-        lambda: ops.pipeline_stages(genome),
-        lambda: ops.apply_genome(genome, image),
-        lambda: accel_bridge._as_stages(genome),
-    ]
+    image = np.arange(256, dtype=np.float64).reshape(16, 16) / 255.0
+    prefix = (np.arange(ops.GENOME_LEN, dtype=np.float64) + 1.0) / (
+        ops.GENOME_LEN + 2.0
+    )
+    genome = np.concatenate([prefix, np.full(length - ops.GENOME_LEN, 0.9375)])
     if not accepted:
-        for route in routes:
+        for route in (
+            lambda: ops.decode(genome),
+            lambda: ops.run_genome(genome, image),
+            lambda: ops.pipeline_str(genome),
+            lambda: ops.pipeline_stages(genome),
+            lambda: ops.apply_genome(genome, image),
+            lambda: accel_bridge._as_stages(genome),
+        ):
             with pytest.raises(ValueError, match=r"at most 19"):
                 route()
         return
-    expected = ops.decode(np.zeros(ops.GENOME_LEN))
+
+    cut = genome[:ops.GENOME_LEN]
+    expected = ops.decode(cut)
     assert ops.decode(genome) == expected
-    np.testing.assert_array_equal(ops.run_genome(genome, image), image)
-    assert ops.pipeline_str(genome) == "identity"
-    assert ops.pipeline_stages(genome) == []
-    np.testing.assert_array_equal(ops.apply_genome(genome, image), image)
-    assert accel_bridge._as_stages(genome) == []
+    np.testing.assert_array_equal(ops.run_genome(genome, image),
+                                  ops.run_genome(cut, image))
+    assert ops.pipeline_str(genome) == ops.pipeline_str(cut)
+    assert ops.pipeline_stages(genome) == ops.pipeline_stages(cut)
+    np.testing.assert_array_equal(ops.apply_genome(genome, image),
+                                  ops.apply_genome(cut, image))
+    assert accel_bridge._as_stages(genome) == accel_bridge._as_stages(cut)
 
 
 def test_codegen_accepts_legacy_long_genome_and_writes_generated_files(tmp_path):
     """長いゲノムも6段として出力する / codegen preserves the six-stage result."""
     codegen = _mod("codegen")
     ops = _mod("ops")
+    prefix = (np.arange(ops.GENOME_LEN, dtype=np.float64) + 1.0) / (
+        ops.GENOME_LEN + 2.0
+    )
+    genome = np.concatenate([prefix, [0.9375]])
+    expected = ops.decode(genome[:ops.GENOME_LEN])
     (tmp_path / "champion_bad.json").write_text(
-        json.dumps({"genome": [0.5] * (ops.GENOME_LEN + 1), "pipeline": "bad"}),
+        json.dumps({"genome": genome.tolist(), "pipeline": "bad"}),
         encoding="utf-8",
     )
     # 比べる相手は「同じ遺伝子を GENOME_LEN で切ったゲノム」。op の名前を決め打ちすると、同じ process の
     # 他の試験が登録簿(REGISTRY)に op を足した時に読み解きの表がずれて赤になる(CI の shard の組み合わせ次第、
     # 1.2.8 の master の CI で py3.12/3.14 shard 3 だけ赤)。試すのは「長いゲノムは切った 6 段と同じ」という性質。
     (tmp_path / "champion_cut.json").write_text(
-        json.dumps({"genome": [0.5] * ops.GENOME_LEN, "pipeline": "cut"}),
+        json.dumps({"genome": genome[:ops.GENOME_LEN].tolist(), "pipeline": "cut"}),
         encoding="utf-8",
     )
     result = codegen.emit("bad", tmp_path)
     cut = codegen.emit("cut", tmp_path)
     assert result["problem"] == "bad"
     assert result["pipeline"] == "bad"
-    assert result["n_stages"] == 6 == cut["n_stages"]
-    assert result["ops_used"] == cut["ops_used"] and len(result["ops_used"]) == 6
+    assert result["n_stages"] == len(expected) == cut["n_stages"] == 6
+    expected_ops = [stage.op for stage in expected if stage.op != "identity"]
+    assert result["ops_used"] == cut["ops_used"] == expected_ops
     assert result["c_fully_supported"] is cut["c_fully_supported"]
     assert result["final_out_sort"] == cut["final_out_sort"]
-    assert (tmp_path / "gen_bad.py").is_file()
+    generated = (tmp_path / "gen_bad.py").read_text(encoding="utf-8")
+    for stage in expected:
+        if stage.op != "identity":
+            call = f"ops.RT[{stage.op!r}](x, {float(stage.a)!r}, {float(stage.b)!r})"
+            assert call in generated
     assert (tmp_path / "gen_bad.c").is_file()
 
 

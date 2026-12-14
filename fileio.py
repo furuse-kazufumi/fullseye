@@ -70,6 +70,8 @@ _FITS_WCS_KEYS = (
     "PC3_1", "PC3_2", "PC3_3", "CD1_1", "CD1_2", "CD1_3",
     "CD2_1", "CD2_2", "CD2_3", "CD3_1", "CD3_2", "CD3_3",
 )
+_FITS_WCS_TEXT_KEYS = frozenset({"RADESYS", "CTYPE1", "CTYPE2", "CTYPE3",
+                                 "CUNIT1", "CUNIT2", "CUNIT3"})
 _MRC_MODE_DTYPES = {0: np.dtype("i1"), 1: np.dtype("i2"),
                     2: np.dtype("f4"), 6: np.dtype("u2")}
 _NRRD_DTYPES = {
@@ -1764,7 +1766,19 @@ def astro_fits_read(data):
         array = array.view(np.uint64) ^ np.uint64(1 << 63)
     elif bzero != 0 or bscale != 1:
         array = array.astype(np.float64) * float(bscale) + float(bzero)
-    wcs = {key: values[key] for key in _FITS_WCS_KEYS if key in values}
+    wcs = {}
+    for key in _FITS_WCS_KEYS:
+        if key not in values:
+            continue
+        value = values[key]
+        if key not in _FITS_WCS_TEXT_KEYS:
+            # WCS の数値カードは writer と同じ有限値契約にする。
+            # Numeric WCS cards use the writer's finite-value contract.
+            if (isinstance(value, (bool, np.bool_)) or
+                    not isinstance(value, (int, float, np.integer, np.floating)) or
+                    not math.isfinite(float(value))):
+                raise ValueError(f"{op}: WCS header key {key} must be a finite numeric value")
+        wcs[key] = value
     return array, {"format": "FITS", "bitpix": int(bitpix), "bzero": bzero,
                    "bscale": bscale, "wcs": wcs}
 

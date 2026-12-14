@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_noncoaxial_optics]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # surface_reflectance — OPTICS `noncoaxial` op
@@ -27,8 +27,9 @@ single layer of that material at *wavelength_um*, e.g. ``"MGF2"``; closed form
 ``((n₀n_s − n₁²)/(n₀n_s + n₁²))²``), a list ``[(material, thickness_nm), ...]`` from the incident side,
 or ``{"R": r}`` (a given reflectance, e.g. a 50 % beamsplitter coating). Films are evaluated with the
 characteristic-matrix method of ``filmoptics.multilayer_reflectance`` (materials from ``materials``),
-unpolarised, at *angle_deg* in the incident medium. Returns ``R``, ``T = 1 − R`` (lossless) and the
-closed-form value where one exists.
+unpolarised, at *angle_deg* in the incident medium. Returns separate reflected, transmitted and absorbed
+power fractions ``R``, ``T``, ``A`` with ``R + T + A = 1`` and the closed-form value where one exists.
+A bare surface, ``{"R": r}``, and transparent films are lossless (``A = 0`` to rounding).
 
 ## ファミリ共通の入力契約(fail-closed)
 

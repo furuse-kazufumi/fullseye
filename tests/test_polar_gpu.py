@@ -27,6 +27,15 @@ def test_jones_elements_match(kind):
     np.testing.assert_allclose(got, ref, atol=1e-14)
 
 
+def test_jones_retarder_broadcast_fields_match_cpu_reference():
+    angle = np.array([[0.0], [45.0]])
+    retardance = np.array([[30.0, 60.0, 90.0]])
+    got = P.jones_element_batch("retarder", angle, retardance, device="cpu").numpy()
+    expected = optics.jones_element("retarder", angle, retardance)
+    assert got.shape == expected.shape == (2, 3, 2, 2)
+    np.testing.assert_allclose(got, expected, atol=1e-14)
+
+
 @pytest.mark.parametrize("kind", ["polarizer", "retarder", "quarter_wave", "half_wave", "rotator", "depolarizer"])
 def test_mueller_elements_match_and_are_physical(kind):
     a = np.linspace(-90.0, 180.0, 13)
@@ -103,6 +112,13 @@ def test_jones_malus_and_stokes_from_jones():
     np.testing.assert_allclose(got, np.stack([optics.stokes_from_jones(x) for x in v]), atol=1e-15)
 
 
+@pytest.mark.parametrize("bad", [complex(float("nan"), 0.0), complex(float("inf"), 0.0)])
+def test_stokes_from_jones_batch_rejects_non_finite_inputs_like_cpu(bad):
+    state = torch.as_tensor([[1.0 + 0.0j, bad]], dtype=torch.complex128)
+    with pytest.raises(ValueError, match="non-finite"):
+        P.stokes_from_jones_batch(state)
+
+
 def test_jones_to_mueller_equals_mueller_element():
     for kind in ("polarizer", "retarder", "quarter_wave", "half_wave", "rotator"):
         a = np.linspace(0.0, 170.0, 8)
@@ -131,6 +147,13 @@ def test_stokes_analyze_matches_scalar():
             else:
                 assert abs(float(r[k][i]) - c[k]) < 1e-12
         assert float(r["handedness"][i]) == {"right": 1.0, "left": -1.0, "linear": 0.0}[c["handedness"]]
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf")])
+def test_stokes_analyze_batch_rejects_non_finite_inputs_like_cpu(bad):
+    stokes = torch.as_tensor([[1.0, bad, 0.0, 0.0]], dtype=torch.float64)
+    with pytest.raises(ValueError, match="non-finite"):
+        P.stokes_analyze_batch(stokes)
 
 
 def test_demosaic_matches_cpu_bit_for_bit_scale():

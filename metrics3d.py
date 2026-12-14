@@ -17,7 +17,7 @@ def _kd(pts):
     return cKDTree(np.asarray(pts, float))
 
 
-def _require_cloud(pts, name):
+def _require_cloud(pts, name, *, normal_rows=False):
     """空でない (N,3) 点群であることを入口で保証(fail-closed)。
 
     空点群の平均は無言の NaN になり、進化探索の fitness に毒として流れ込む
@@ -35,6 +35,11 @@ def _require_cloud(pts, name):
                          "cropping / downsampling) probably removed every "
                          "point; the metric would be a silent NaN" % (name,))
     if not np.isfinite(p).all():
+        if normal_rows:
+            raise ValueError(
+                "%s contains non-finite values. Drop undefined rows first with "
+                "mask = np.isfinite(n).all(1), then pass the corresponding "
+                "points[mask] and n[mask]." % name)
         raise ValueError("%s contains non-finite values" % name)
     return p
 
@@ -194,8 +199,8 @@ def normal_consistency(points_a, normals_a, points_b, normals_b):
     from scipy.spatial import cKDTree
     pa = _require_cloud(points_a, "points_a")
     pb = _require_cloud(points_b, "points_b")
-    na = _require_cloud(normals_a, "normals_a")
-    nb_all = _require_cloud(normals_b, "normals_b")
+    na = _require_cloud(normals_a, "normals_a", normal_rows=True)
+    nb_all = _require_cloud(normals_b, "normals_b", normal_rows=True)
     if len(na) != len(pa) or len(nb_all) != len(pb):
         raise ValueError("normals must pair one normal with each point — "
                          "points_a %d/normals_a %d, points_b %d/normals_b %d"

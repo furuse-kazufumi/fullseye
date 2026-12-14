@@ -22,7 +22,7 @@ import numpy as np
 from lazy_optional import lazy_attribute
 
 cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
-from backend_safe import require_int_param
+from backend_safe import _mark_undefined_normals, require_int_param
 
 
 def _knn_idx(points, k):
@@ -89,13 +89,16 @@ def _validate_normals(normals, n):
     if nrm.shape != (n, 3):
         raise ValueError(f"normals must have shape ({n}, 3), got {nrm.shape}")
     if not np.all(np.isfinite(nrm)):
-        raise ValueError("normals must be finite")
+        raise ValueError(
+            "normals must be finite. Drop undefined rows first with "
+            "mask = np.isfinite(n).all(1), then pass points[mask] and n[mask].")
     if np.any(np.linalg.norm(nrm, axis=1) < 1e-12):
         raise ValueError("normals must be nonzero (each row needs an orientation)")
     return nrm
 
 
-def _curvatures(points, k, normals=None, *, method="exact"):
+def _curvatures(points, k, normals=None, *, method="exact",
+                _return_covariance_eigenvalues=False):
     """全点の (k1, k2, normals)。→ (N,), (N,), (N,3)。
 
     normals(向き付き参照法線, (N,3))を渡すと各点の局所法線をそれへ整合させ凹/凸符号を正しく出す。
@@ -108,13 +111,28 @@ def _curvatures(points, k, normals=None, *, method="exact"):
     if normals is not None:
         normals = _validate_normals(normals, n)
     idx = _knn_idx(p, k)
+    covariance_eigenvalues = None
+    if _return_covariance_eigenvalues:
+        neighbourhood = p[idx]
+        centered = neighbourhood - neighbourhood.mean(axis=1, keepdims=True)
+        covariance = np.einsum("nki,nkj->nij", centered, centered)
+        covariance_eigenvalues, covariance_eigenvectors = np.linalg.eigh(covariance)
     K1 = np.zeros(n)
     K2 = np.zeros(n)
     NRM = np.zeros((n, 3))
     for i in range(n):
         local = p[idx[i]] - p[i]     # クエリ点を原点に
         orient = None if normals is None else normals[i]
-        K1[i], K2[i], NRM[i] = _principal_at(local, orient, analytic=method == "fast")
+        if _return_covariance_eigenvalues and len(local) < 5:
+            # 曲率の 5 係数は解けなくても、rank 2 なら PCA 法線は定義できる。
+            NRM[i] = covariance_eigenvectors[i, :, 0]
+            if np.dot(local.mean(axis=0), NRM[i]) > 0:
+                NRM[i] *= -1.0
+        else:
+            K1[i], K2[i], NRM[i] = _principal_at(
+                local, orient, analytic=method == "fast")
+    if _return_covariance_eigenvalues:
+        return K1, K2, NRM, covariance_eigenvalues
     return K1, K2, NRM
 
 
@@ -261,24 +279,37 @@ def estimate_normals(points, k=25, *, method="exact"):
 
     手順(各点、Python ループ): ``cKDTree`` で自身を含む k+1 近傍(k は N-1 に切り詰め)を取り、クエリ点を原点にした近傍座標の散布行列 ``local.T @ local`` の最小固有ベクトルを法線にする(単位長)。向きは「近傍重心との内積が正なら反転」= 近傍重心から離れる側に揃える。
 
-    - 近傍が 5 点未満の点は固定値 ``(0, 0, 1)`` を返す(推定していない)。
+    - 局所共分散の固有値比 ``lambda1/lambda2 <= 1e-12``(尺度不変)なら法線は定義できず、
+      その行だけ ``NaN``。``~np.isfinite(result).all(1)`` が点 mask で、理由は rank 2 未満
+      (共線または同一点)。未定義が全点または固定既定 50% を超えるときだけ ``ValueError``
+      とし、重複点・無効点を除くか ``k`` を上げるよう案内する。戻り形と署名を保つため上限は
+      登録 op で固定。近傍が 5 点未満では二次曲面でなく共分散 PCA から法線だけを推定する。
+    - 既知の限界: ``lambda1/lambda2 <= 1e-12`` は数値的に厳密な rank 落ちだけを検出する。
+      雑音で比がしきい値を超える準共線近傍では、有限でも信頼できない法線を返し得る。
+      全長 10、走査線間隔 1、雑音 sigma=1e-6〜1e-3 のラインプロファイラ(k=5/20)では
+      1600/1600 行が有限のまま、真値との角度誤差中央値を 44〜46 度と実測した。
     - 向き付けは局所ヒューリスティクスで、閉じた凸形状なら外向きだが、開いた面・薄板・凹部では隣接点どうしで向きが食い違い得る(大域一貫性は保証しない)。大域的に揃えるには ``orient_normals`` に通すか、最初から ``estimate_oriented_normals`` を使う。organized 深度画像なら ``normals_from_depth`` が視点向きで速い。
     - 返り値は float64 (N,3)。``k`` 既定 25。決定論的。
     - 内部は ``principal_curvatures`` と同じ計算を通る(法線推定にも二次曲面フィットまで走る)ので、点数が多いと遅い。
     """
     if method == "exact":
-        return _curvatures(points, k)[2]
+        _, _, normals, values = _curvatures(
+            points, k, _return_covariance_eigenvalues=True)
+        return _mark_undefined_normals(normals, values, "estimate_normals")[0]
     if method != "fast":
         raise ValueError("method must be 'exact' or 'fast'")
     p = np.asarray(points, float)
     idx = _knn_idx(p, k)
-    local = p[idx] - p[:, None, :]
-    cov = np.einsum("nki,nkj->nij", local, local)
-    _values, vectors = np.linalg.eigh(cov)
-    normals = vectors[:, :, 0]
+    neighbourhood = p[idx]
+    centered = neighbourhood - neighbourhood.mean(axis=1, keepdims=True)
+    centered_covariance = np.einsum("nki,nkj->nij", centered, centered)
+    values, centered_vectors = np.linalg.eigh(centered_covariance)
+    local = neighbourhood - p[:, None, :]
+    # 中心化共分散の最小固有ベクトルは PCA 法線そのもの。退化判定用に求めた
+    # 同じ eigensystem を使い、クエリ点原点の散布行列で 2 回目の eigh をしない。
+    # The centered covariance supplies both the PCA normal and rank test.
+    normals = centered_vectors[:, :, 0].copy()
     centroids = local.mean(axis=1)
     flip = np.einsum("ij,ij->i", centroids, normals) > 0.0
     normals[flip] *= -1.0
-    if local.shape[1] < 5:
-        normals[:] = (0.0, 0.0, 1.0)
-    return normals
+    return _mark_undefined_normals(normals, values, "estimate_normals")[0]

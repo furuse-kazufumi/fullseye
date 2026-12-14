@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_mt_hidden_fault, poc_spc]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # spc_mt_distance — SPC `mt` op
@@ -42,8 +42,9 @@ on the standardised matrix the covariance *is* the correlation, so
 
 **Raises** ``ValueError``: a non-2-D / empty *data*, a non-positive
 ``threshold``, a unit space given only in part, a ``mean`` / ``std`` /
-``inv_corr`` whose shape disagrees with ``p``, a non-positive entry in
-``std``, or non-finite input.
+``inv_corr`` whose shape disagrees with ``p`` or which is not symmetric
+positive definite (apart from exact zero rows/columns emitted for flat
+features), a non-positive entry in ``std``, or non-finite input.
 
 ## 参考(サンプルデータ・文献)
 

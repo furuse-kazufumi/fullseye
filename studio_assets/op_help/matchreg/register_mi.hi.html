@@ -13,7 +13,8 @@
 <p>fixed: 基準の 2-D 画像。</p>
 <p>moving: 合わせる 2-D 画像(撮像が違ってよい)。</p>
 <p>model: <code style="color:#22d3bf">MI_MODELS</code>。</p>
-<p>bins: ヒストグラムのビン数(2 以上)。</p>
+<p>bins: ヒストグラムのビン数(2 以上)。密な <code style="color:#22d3bf">bins²</code> 表の確保上限は</p>
+<p><code style="color:#22d3bf">max(32, floor(sqrt(fixed.size)))</code> (bounded before allocation)。</p>
 <p>metric: <code style="color:#22d3bf">&quot;nmi&quot;</code>(既定)/ <code style="color:#22d3bf">&quot;mi&quot;</code>(ビット)。</p>
 <p>levels: ピラミッドの段数。<code style="color:#22d3bf">None</code> なら最も粗い段が 16 px 以上になる範囲で最大 3 段。</p>
 <p>max_iter: 段ごとの Powell の反復の上限。</p>
@@ -23,7 +24,8 @@
 <p>dict(<code style="color:#22d3bf">kind=&quot;registration&quot;</code>, <code style="color:#22d3bf">method=&quot;mi&quot;</code>)。鍵は <code style="color:#22d3bf">register_ecc</code> と同じ。<code style="color:#22d3bf">metric_name</code> は</p>
 <p><code style="color:#22d3bf">&quot;nmi&quot;</code> / <code style="color:#22d3bf">&quot;mi_bits&quot;</code>、加えて <code style="color:#22d3bf">mi_bits</code> / <code style="color:#22d3bf">nmi</code>(全解像の最後の値)。</p>
 <p>Raises:</p>
-<p>ValueError: 画像が不正 / <code style="color:#22d3bf">model</code> / <code style="color:#22d3bf">metric</code> が違う / 引数が値域外 / 初期の変換が射影 /</p>
+<p>ValueError: 画像が不正 / <code style="color:#22d3bf">model</code> / <code style="color:#22d3bf">metric</code> が違う / <code style="color:#22d3bf">bins</code> が安全上限を超える /</p>
+<p>引数が値域外 / 初期の変換が射影 /</p>
 <p>合わせ終わっても重なりが <code style="color:#22d3bf">min_overlap</code> 未満。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidematchreg:matching_registration">matching_registration family guide</a></p>

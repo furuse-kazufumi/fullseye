@@ -8,7 +8,7 @@ gpu: なし
 examples: [sh_descriptor_retrieval, shape_descriptor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # match_sh_descriptor — 3D `describe` op
@@ -24,8 +24,8 @@ SH 記述子同士のコサイン類似度(回転不変な形状照合)。1 に�
 ``sh_descriptor(a, L, nradii)`` と ``sh_descriptor(b, L, nradii)`` を平坦化して L2 正規化し、
 内積を float で返す。帯域エネルギーは非負なので値は **[0, 1]**(負にならない)。どちらかの
 記述子が全 0(空 volume)なら 0。
-- ``a``, ``b`` は立方体 volume(``sh_descriptor`` の前提)。形が違ってもよいが、shell 半径が
-各 N で決まるので **スケールが違う物体は別物**として低く出る(スケール不変ではない)。
+- ``a``, ``b`` は有限な 3-D volume(``sh_descriptor`` の前提)。形が違ってもよいが、shell 半径が
+  各 volume の最短軸で決まるので **スケールが違う物体は別物**として低く出る(スケール不変ではない)。
 中心ずれにも弱い(重心で中心合わせしてから)。
 - 回転には不変(帯域エネルギー)。ただし鏡像も同じ値になる。
 - ``ntheta``/``nphi`` は既定(32×64)固定。同じ設定同士の比較にだけ意味がある。

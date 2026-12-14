@@ -17,7 +17,7 @@
 <p>min_radius: 捨棄 EDT 值不超過此值的弱脊的閾值(預設 0 = 不捨棄)。用於抑制雜訊。</p>
 <p>Returns:</p>
 <p>ridge_mask (bool 3D): medial voxel。</p>
-<p>edt (float64 3D): 各 voxel 到背景的歐氏距離(= 局部半徑)。</p>
+<p>edt (float64 3D): 各 voxel 到背景的歐氏距離(= 局部半徑)。計算 EDT 時將陣列外視為背景。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

@@ -1044,7 +1044,9 @@ def _range_for_dtype(dt) -> tuple[float, float]:
 
 
 def _validate_raw_image_array(a, name="image"):
-    """Reject non-real or non-finite raw pixels. / 生画像の実数・有限性を検証する。"""
+    """Reject empty, non-real, or non-finite pixels. / 空・非実数・非有限画素を拒否する。"""
+    if a.size == 0:
+        raise FScriptError("%s is empty; image statistics are undefined" % name)
     if a.dtype.kind == "c":
         raise FScriptError(
             "%s must be a real numeric image; complex pixels need an explicit conversion"
@@ -1323,16 +1325,22 @@ def _relative(img: FImage, value) -> float:
 
 def _b_mean_gray(env, img):
     img = _as_fimage(img)
+    if img.pixels.size == 0:
+        raise FScriptError("mean_gray: image is empty; the mean is undefined")
     return _relative(img, img.pixels.mean())
 
 
 def _b_max_gray(env, img):
     img = _as_fimage(img)
+    if img.pixels.size == 0:
+        raise FScriptError("max_gray: image is empty; the maximum is undefined")
     return _relative(img, img.pixels.max())
 
 
 def _b_min_gray(env, img):
     img = _as_fimage(img)
+    if img.pixels.size == 0:
+        raise FScriptError("min_gray: image is empty; the minimum is undefined")
     return _relative(img, img.pixels.min())
 
 
@@ -1368,7 +1376,12 @@ def _seed_value(v):
     content); a boolean array is a Region.  Values that are already typed pass
     through unchanged, and a 3-channel array is left raw for ``to_gray``.
     """
-    if isinstance(v, (FImage, Region, ObjectSet)):
+    if isinstance(v, FImage):
+        # A caller-created typed wrapper must cross the same real/finite pixel
+        # gate as a raw ndarray. / 型で包んでも生配列と同じ有限性検査を通す。
+        _validate_raw_image_array(np.asarray(v.pixels))
+        return v
+    if isinstance(v, (Region, ObjectSet)):
         return v
     if isinstance(v, np.ndarray):
         if v.ndim == 2 and v.dtype == bool:

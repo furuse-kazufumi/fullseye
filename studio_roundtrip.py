@@ -89,7 +89,7 @@ class RoundtripStage:
     finite_ok: bool
     nan_ok: bool
     values_ok: bool
-    max_abs_error: float | None = None
+    max_abs_error: float | int | None = None
     max_rel_error: float | None = None
     message: str = ""
 
@@ -222,6 +222,36 @@ np.savez(output_path, **arrays)
     return dict(sorted(out.items()))
 
 
+def _integer_errors(a, b):
+    """Return exact integer max error and a diagnostic ratio. / 整数の最大誤差を厳密に返す。"""
+    if a.dtype == b.dtype:
+        if a.dtype.kind == "b":
+            left = a.astype(np.uint8, copy=False).astype(np.uint64, copy=False)
+            right = b.astype(np.uint8, copy=False).astype(np.uint64, copy=False)
+        elif a.dtype.kind == "u":
+            left = a.astype(np.uint64, copy=False)
+            right = b.astype(np.uint64, copy=False)
+        else:
+            # Flip the sign bit to retain signed ordering. / 符号ビット反転で順序を保つ。
+            sign_bit = np.uint64(1 << 63)
+            left = a.astype(np.int64, copy=False).view(np.uint64) ^ sign_bit
+            right = b.astype(np.int64, copy=False).view(np.uint64) ^ sign_bit
+        delta = np.maximum(left, right) - np.minimum(left, right)
+        max_abs = int(np.max(delta))
+        denominator = np.maximum(np.abs(b.astype(np.float64)), np.finfo(float).tiny)
+        max_rel = float(np.max(delta.astype(np.float64) / denominator))
+        return max_abs, max_rel
+
+    # Mixed signedness can exceed uint64. / 符号混在は uint64 を超え得る。
+    max_abs = 0
+    max_rel = 0.0
+    for left, right in zip(a.flat, b.flat):
+        error = abs(int(left) - int(right))
+        max_abs = max(max_abs, error)
+        max_rel = max(max_rel, error / max(abs(int(right)), np.finfo(float).tiny))
+    return max_abs, max_rel
+
+
 def compare_results(gui_results, exported_results, *, atol=0.0, rtol=0.0,
                     nan_policy="same_positions"):
     """Compare aligned stage mappings without changing either set of values."""
@@ -251,33 +281,71 @@ def compare_results(gui_results, exported_results, *, atol=0.0, rtol=0.0,
         if not dtype_ok:
             messages.append("dtype %s != %s" % (a.dtype, b.dtype))
         if shape_ok:
-            try:
-                a_nan, b_nan = np.isnan(a), np.isnan(b)
-                a_inf, b_inf = np.isinf(a), np.isinf(b)
-            except TypeError:
+            integer_values = a.dtype.kind in "bui" and b.dtype.kind in "bui"
+            if integer_values:
                 a_nan = b_nan = np.zeros(a.shape, dtype=bool)
                 a_inf = b_inf = np.zeros(a.shape, dtype=bool)
-            nan_ok = (not np.any(a_nan | b_nan) if nan_policy == "strict"
-                      else True if nan_policy == "ignore" else np.array_equal(a_nan, b_nan))
-            finite_ok = np.array_equal(a_inf, b_inf)
-            if finite_ok and np.any(a_inf):
-                finite_ok = np.array_equal(a[a_inf], b[b_inf])
-            mask = ~(a_nan | b_nan | a_inf | b_inf)
-            try:
-                values_ok = bool(np.allclose(a[mask], b[mask], atol=atol, rtol=rtol,
-                                             equal_nan=False))
-                if np.any(mask):
-                    # Subtract only after promotion: uint8/uint16 subtraction
-                    # otherwise wraps before the diagnostic error is measured.
-                    number_type = np.result_type(a.dtype, b.dtype, np.float64)
-                    af = a[mask].astype(number_type, copy=False)
-                    bf = b[mask].astype(number_type, copy=False)
-                    delta = np.abs(af - bf)
-                    max_abs = float(np.max(delta))
-                    denom = np.maximum(np.abs(bf), np.finfo(float).tiny)
-                    max_rel = float(np.max(delta / denom))
-            except (TypeError, ValueError):
-                values_ok = bool(np.array_equal(a[mask], b[mask]))
+                nan_ok = finite_ok = True
+                mask = np.ones(a.shape, dtype=bool)
+                try:
+                    # Integer reports are exact by contract.  Avoid float64,
+                    # which aliases distinct int64/uint64 values above 2**53.
+                    if a.dtype == b.dtype:
+                        values_ok = bool(np.array_equal(a[mask], b[mask]))
+                    else:
+                        values_ok = all(int(x) == int(y)
+                                        for x, y in zip(a[mask].flat, b[mask].flat))
+                    if np.any(mask):
+                        if values_ok:
+                            max_abs, max_rel = 0, 0.0
+                        else:
+                            max_abs, max_rel = _integer_errors(a[mask], b[mask])
+                except (TypeError, ValueError):
+                    values_ok = bool(np.array_equal(a[mask], b[mask]))
+            else:
+                components = ((a.real, b.real), (a.imag, b.imag)) \
+                    if np.iscomplexobj(a) or np.iscomplexobj(b) else ((a, b),)
+                nan_ok = finite_ok = values_ok = True
+                abs_errors = []
+                rel_errors = []
+                for a_component, b_component in components:
+                    try:
+                        a_nan, b_nan = np.isnan(a_component), np.isnan(b_component)
+                        a_inf, b_inf = np.isinf(a_component), np.isinf(b_component)
+                    except TypeError:
+                        a_nan = b_nan = np.zeros(a.shape, dtype=bool)
+                        a_inf = b_inf = np.zeros(a.shape, dtype=bool)
+                    component_nan_ok = (
+                        not np.any(a_nan | b_nan) if nan_policy == "strict"
+                        else True if nan_policy == "ignore" else np.array_equal(a_nan, b_nan)
+                    )
+                    component_finite_ok = np.array_equal(a_inf, b_inf)
+                    if component_finite_ok and np.any(a_inf):
+                        component_finite_ok = np.array_equal(a_component[a_inf], b_component[b_inf])
+                    mask = ~(a_nan | b_nan | a_inf | b_inf)
+                    try:
+                        component_values_ok = bool(np.allclose(
+                            a_component[mask], b_component[mask], atol=atol, rtol=rtol,
+                            equal_nan=False,
+                        ))
+                        if np.any(mask):
+                            number_type = np.result_type(
+                                a_component.dtype, b_component.dtype, np.float64)
+                            af = a_component[mask].astype(number_type, copy=False)
+                            bf = b_component[mask].astype(number_type, copy=False)
+                            delta = np.abs(af - bf)
+                            abs_errors.append(float(np.max(delta)))
+                            denom = np.maximum(np.abs(bf), np.finfo(float).tiny)
+                            rel_errors.append(float(np.max(delta / denom)))
+                    except (TypeError, ValueError):
+                        component_values_ok = bool(np.array_equal(
+                            a_component[mask], b_component[mask]))
+                    nan_ok = nan_ok and component_nan_ok
+                    finite_ok = finite_ok and component_finite_ok
+                    values_ok = values_ok and component_values_ok
+                if abs_errors:
+                    max_abs = max(abs_errors)
+                    max_rel = max(rel_errors)
             if not nan_ok:
                 messages.append("NaN positions differ" if nan_policy != "strict" else "NaN is not allowed")
             if not finite_ok:

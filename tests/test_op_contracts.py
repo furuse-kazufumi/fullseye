@@ -126,9 +126,14 @@ KNOWN_FALLS_BACK_ON_EDGE: dict = {
     "tb_estimate_alpha": (BY_DESIGN, frozenset({"coincident", "single"}),
         "全点一致・1 点では最近傍距離が無い(明示拒否)"),
     "tb_estimate_oriented_normals": (BY_DESIGN, frozenset({"coincident", "collinear", "single"}),
-        "k=22 近傍に足りない点数(明示拒否)"),
-    "tb_estimate_point_normals": (BY_DESIGN, frozenset({"single"}),
-        "1 点の雲は 3 近傍が取れず法線が定義されない(明示拒否。2026-10-07 まで einsum の内部エラーだった)"),
+        "1 点は k 近傍に不足し、全点一致・全点共線は全法線が未定義なので明示拒否。"
+        "混在入力は未定義が 50% 以下ならその行だけ NaN"),
+    "tb_estimate_point_normals": (BY_DESIGN, frozenset({"coincident", "collinear", "single"}),
+        "1 点は 3 近傍に不足し、全点一致・全点共線は全法線が未定義なので明示拒否。"
+        "混在入力は未定義が 50% 以下ならその行だけ NaN"),
+    "tb_estimate_normals": (BY_DESIGN, frozenset({"coincident", "collinear", "single"}),
+        "全点一致・全点共線は全法線が未定義なので明示拒否。"
+        "混在入力は未定義が 50% 以下ならその行だけ NaN"),
     "tb_region_growing": (BY_DESIGN, frozenset({"coincident", "collinear"}),
         "全点一致・共線点群では法線を定められず拒否"),
     "tb_fit_spline_curve": (BACKEND, frozenset({"coincident", "single"}),

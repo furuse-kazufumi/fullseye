@@ -79,7 +79,8 @@ def _accessor_for_stride(stride, *, count=3, byte_length=None):
     values = np.array([[1.0, 2.0, 3.0], [10.0, 20.0, 30.0], [100.0, 200.0, 300.0]],
                       dtype="<f4")
     raw = values.tobytes()
-    bv = NS(buffer=0, byteOffset=0, byteStride=stride, byteLength=byte_length)
+    view_length = stride * (count - 1) + 12 if byte_length is None else byte_length
+    bv = NS(buffer=0, byteOffset=0, byteStride=stride, byteLength=view_length)
     acc = NS(bufferView=0, byteOffset=0, componentType=5126, count=count, type="VEC3",
              sparse=None)
     gltf = NS(accessors=[acc], bufferViews=[bv])
@@ -102,7 +103,7 @@ def test_gltf_accepts_valid_byte_stride_boundaries(stride):
 
 @pytest.mark.parametrize("stride", [8, 13, 256])
 def test_gltf_rejects_invalid_byte_stride_values(stride):
-    gltf, buffers, _ = _accessor_for_stride(stride)
+    gltf, buffers, _ = _accessor_for_stride(stride, byte_length=36)
     with pytest.raises(ValueError, match="byteStride"):
         meshio_opt._read_accessor(gltf, buffers, 0, "stride-test")
 

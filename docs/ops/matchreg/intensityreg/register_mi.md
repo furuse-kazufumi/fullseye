@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_multimodal_mi_registration]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # register_mi — MATCHREG `intensityreg` op
@@ -38,7 +38,8 @@ Args:
     fixed: 基準の 2-D 画像。
     moving: 合わせる 2-D 画像(撮像が違ってよい)。
     model: :data:`MI_MODELS`。
-    bins: ヒストグラムのビン数(2 以上)。
+    bins: ヒストグラムのビン数(2 以上)。密な ``bins²`` 表の確保上限は
+        ``max(32, floor(sqrt(fixed.size)))`` (bounded before allocation)。
     metric: ``"nmi"``(既定)/ ``"mi"``(ビット)。
     levels: ピラミッドの段数。``None`` なら最も粗い段が 16 px 以上になる範囲で最大 3 段。
     max_iter: 段ごとの Powell の反復の上限。
@@ -50,7 +51,8 @@ Returns:
     ``"nmi"`` / ``"mi_bits"``、加えて ``mi_bits`` / ``nmi``(全解像の最後の値)。
 
 Raises:
-    ValueError: 画像が不正 / ``model`` / ``metric`` が違う / 引数が値域外 / 初期の変換が射影 /
+    ValueError: 画像が不正 / ``model`` / ``metric`` が違う / ``bins`` が安全上限を超える /
+        引数が値域外 / 初期の変換が射影 /
         合わせ終わっても重なりが ``min_overlap`` 未満。
 
 ## 詳しい使い方ガイド

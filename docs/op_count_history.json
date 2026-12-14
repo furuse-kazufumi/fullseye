@@ -806,6 +806,26 @@
    "halcon": 1017,
    "poc": 318,
    "tests": 34477
+  },
+  {
+   "version": "1.2.11",
+   "tag": "v1.2.11",
+   "date": "2026-12-10",
+   "registry": 935,
+   "nary": 17,
+   "color": 12,
+   "ledger": 2889,
+   "ledger_families": 61,
+   "index": 3853,
+   "index_tiers": [
+    "color",
+    "ledger",
+    "nary",
+    "registry"
+   ],
+   "halcon": 1017,
+   "poc": 318,
+   "tests": 34931
   }
  ]
 }

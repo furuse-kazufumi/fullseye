@@ -6,22 +6,9 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>gradient field को ले जाने वाला बिना जोड़ का compositing (Pérez, Gangnet &amp; Blake, SIGGRAPH 2003)।</p>
-<p><code style="color:#22d3bf">mask</code> के अंदर <b><code style="color:#22d3bf">src</code> का gradient</b> बनाए रखते हुए, ऐसी image हल की जाती है जो <b>boundary पर <code style="color:#22d3bf">dst</code> के मानों</b> से मेल खाती है। इसलिए output नीचे की 2 बातें <b>construction से ही</b> पूरी करता है, और यही सही होने का cross-check है:</p>
-<p style="margin:2px 0 2px 12px">• अंदर का Laplacian <code style="color:#22d3bf">src</code> के Laplacian से मेल खाता है (solve के residual तक)</p>
-<p style="margin:2px 0 2px 12px">• mask के बाहर यह <code style="color:#22d3bf">dst</code> से <b>बिल्कुल मेल खाता है</b> (1 pixel भी नहीं छुआ जाता)</p>
-<p><b>चिपकाई गई वस्तु का रंग बदल जाता है।</b> यही इस processing का उद्देश्य है, पर अगर इसे सीधे &quot;चिपकाई गई वस्तु का रंग मापने&quot; जैसे उपयोग में डाला जाए, तो <b>जो मापा जा रहा है वह destination का रंग है</b> । return value है <code style="color:#22d3bf">(blended, info)</code>, और <code style="color:#22d3bf">info[&quot;changed_pixels&quot;]</code> तथा <code style="color:#22d3bf">info[&quot;max_shift&quot;]</code> बताते हैं कि वास्तव में कितना बदला।</p>
-<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
-<p>src : array_like</p>
-<p>चिपकाने वाली picture। <code style="color:#22d3bf">(H, W)</code> या <code style="color:#22d3bf">(H, W, C)</code>।</p>
-<p>dst : array_like</p>
-<p>destination। आकार <code style="color:#22d3bf">src</code> के बराबर या बड़ा।</p>
-<p>mask : array_like</p>
-<p><code style="color:#22d3bf">src</code> जैसा ही <code style="color:#22d3bf">(H, W)</code> का boolean। <b>यह border को नहीं छूना चाहिए</b></p>
-<p>(boundary condition नहीं ली जा सकती, इसलिए इसे स्पष्ट रूप से reject किया जाता है)।</p>
-<p>offset : (int, int)</p>
-<p><code style="color:#22d3bf">dst</code> के अंदर <code style="color:#22d3bf">(row, col)</code> जहाँ <code style="color:#22d3bf">src</code> का top-left रखा जाता है।</p>
-<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
-<p>(ndarray, dict)</p>
+<p><code style="color:#22d3bf">mask</code> के अंदर <code style="color:#22d3bf">src</code> का gradient रखते हुए ऐसी image हल की जाती है जिसकी boundary values <code style="color:#22d3bf">dst</code> के बराबर हों। construction से interior Laplacian solver residual तक <code style="color:#22d3bf">src</code> से मिलता है और mask के बाहर हर pixel <code style="color:#22d3bf">dst</code> से बिल्कुल मिलता है।</p>
+<p>चिपकाई वस्तु का रंग बदलता है; बाद का measurement destination से प्रभावित रंग मापता है। return value <code style="color:#22d3bf">(blended, info)</code> है, और <code style="color:#22d3bf">changed_pixels</code> व <code style="color:#22d3bf">max_shift</code> बदलाव की मात्रा बताते हैं।</p>
+<p>Channel contract: RGB <code style="color:#22d3bf">src</code> को RGBA <code style="color:#22d3bf">dst</code> में blend किया जा सकता है; तीन colour planes हल होते हैं और destination alpha bit-for-bit copy होता है। RGBA source RGB को target नहीं कर सकता, और दूसरे channel-count mismatch reject होते हैं। दोनों RGBA हों तो alpha को source-over compose नहीं किया जाता, बल्कि independent gradient plane की तरह हल किया जाता है। <code style="color:#22d3bf">src</code> <code style="color:#22d3bf">(H,W)</code> या <code style="color:#22d3bf">(H,W,C)</code> है और <code style="color:#22d3bf">dst</code> कम से कम उतना बड़ा। boolean <code style="color:#22d3bf">mask</code> source के <code style="color:#22d3bf">(H,W)</code> जैसा है और border को नहीं छू सकता। <code style="color:#22d3bf">offset</code> destination में source के top-left का <code style="color:#22d3bf">(row,col)</code> है। <code style="color:#22d3bf">(ndarray, dict)</code> लौटता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">पृष्ठभूमि guides (इस op के पीछे की physics और conventions)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecolortransport:colorimetry">colorimetry</a> — Colorimetry और spectra — रंग केवल spectrum × illuminant × observer से तय होता है</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

@@ -3,7 +3,7 @@ title: "Getting started (running in 5 minutes)"
 description: "Install Fullseye and run your first operator in five minutes."
 lang: en
 ---
-<!-- i18n-source-sha: f7ad45e48ef2 -->
+<!-- i18n-source-sha: ed6a7b80c348 -->
 # Getting started (running in 5 minutes)
 
 <!-- i18n-switcher -->
@@ -51,7 +51,7 @@ Prerequisite: **Python 3.11** (`py -3.11` on Windows, `python3.11` on Linux).
 
 ```powershell
 py -3.11 -m pip install fullseye
-fullseye --version
+python -m fullseye --version
 ```
 
 The core API runs on **numpy and scipy**, and a standard `pip install fullseye` also installs
@@ -61,7 +61,7 @@ disabled (graceful degradation).
 
 ```powershell
 py -3.11 -m pip install "fullseye[opencv]" # OpenCV-only image API and cv_* operators
-fullseye-studio                            # Studio starts after the standard install
+python -m studio                           # Studio starts after the standard install
 ```
 
 The list of extras and what each means is collected in [INSTALL.md](INSTALL.en.md). `gui` and `pil`
@@ -195,7 +195,7 @@ Studio is part of the standard installation. On the first interactive `fullseye`
 `FULLSEYE_NO_SHORTCUTS=1` or `shortcuts/auto_register=false` in Studio settings to opt out.
 
 ```powershell
-py -3.11 studio.py          # or, if installed: fullseye-studio
+python -m studio            # installed module; works from any working directory
 ```
 
 It has three panels.
@@ -237,16 +237,16 @@ the HDevEngine-equivalent path of "run what you designed without rewriting it".
 
 ```powershell
 # check the saved JSON's I/O and stages (structure check, no image)
-py -3.11 imgevolve.py run edge.json --describe
+python -m fullseye run edge.json --describe
 
 # apply to an image and save the result
-py -3.11 imgevolve.py run edge.json in.png --out result.png
+python -m fullseye run edge.json in.png --out result.png
 
 # save the result of each stage (result_00.png, result_01.png, ...)
-py -3.11 imgevolve.py run edge.json in.png --stepwise --out step.png
+python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # export the pipeline as a standalone Python function
-py -3.11 imgevolve.py run "gaussian,sobel_amp,otsu" --to-python
+python -m fullseye run "gaussian,sobel_amp,otsu" --to-python
 ```
 
 To run from code, use `FullseyeEngine` (details in [ENGINE.md](ENGINE.en.md)).
@@ -267,10 +267,10 @@ When you want to process an image file directly, the CLI is the quickest (OpenCV
 for image I/O).
 
 ```powershell
-py -3.11 imgevolve.py ops --search edge                    # search operators
-py -3.11 imgevolve.py has gauss_filter                     # is the HALCON name implemented + how to call it
-py -3.11 imgevolve.py apply gauss_filter in.png out.png --a 0.6
-py -3.11 imgevolve.py pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
+python -m fullseye ops --search edge                    # search operators
+python -m fullseye has gauss_filter                     # is the HALCON name implemented + how to call it
+python -m fullseye apply gauss_filter in.png out.png --a 0.6
+python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 ```
 
 `apply` / `pipeline` take a common `--a` / `--b` for every stage. When you want different knobs per
@@ -283,9 +283,9 @@ stage, use `run_pipeline` (Python) above, or Studio.
 | Symptom | What to do |
 |---|---|
 | `ModuleNotFoundError: No module named 'fullseye'` | run `pip install -e .`, or put the repo root on `PYTHONPATH` |
-| no `fullseye` / `fullseye-studio` command | console scripts are registered by `pip install -e .`. If not installed, use `py -3.11 imgevolve.py ...` / `py -3.11 studio.py` |
+| no `fullseye` / `fullseye-studio` command | use `python -m fullseye ...` / `python -m studio` with the Python where Fullseye is installed; no source file is needed in the working directory |
 | Studio won't start | broken standard dependency. `pip install --force-reinstall fullseye` |
-| `cannot read ...` in `apply` / `pipeline` | the message distinguishes a missing path, permission failure, and unsupported/undecodable format. Check the path/current directory, permissions, and PNG/JPEG/BMP/TIFF (or another installed-reader format), then run `fullseye doctor` |
+| `cannot read ...` in `apply` / `pipeline` | the message distinguishes a missing path, permission failure, and unsupported/undecodable format. Check the path/current directory, permissions, and PNG/JPEG/BMP/TIFF (or another installed-reader format), then run `python -m fullseye doctor` |
 | an extra backend's operator is "unknown" | that backend isn't installed. Add `.[skimage]` `.[wavelets]` `.[extra]`, etc. |
 
 For fuller troubleshooting see [INSTALL.md](INSTALL.en.md).

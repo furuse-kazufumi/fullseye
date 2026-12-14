@@ -8,7 +8,7 @@ gpu: なし
 examples: [ct_scan_modes, poc_ct_casting_sparse_views, poc_real_walnut_cbct]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # tv_reconstruct — TOMOGRAPHY `ct_scan` op
@@ -41,8 +41,9 @@ behaves alike across grid sizes.
     ``True`` (``bool`` or ``numpy.bool_``) stops after that iteration, any other
     return value is ignored (same rule as :func:`sirt_reconstruct`).
 :returns: ``(Z, Y, X)`` float volume.
-:raises ValueError: on a shape that disagrees with the geometry or a negative
-    weight. Empty input (``projections`` with 0 elements) raises ``ValueError``.
+:raises ValueError: on a shape that disagrees with the geometry, a negative
+    weight, or a geometry whose rays never intersect the reconstruction volume.
+    Empty input (``projections`` with 0 elements) raises ``ValueError``.
 
 ## 参考(サンプルデータ・文献)
 

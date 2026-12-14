@@ -155,6 +155,25 @@ def _normalise_ppf_normals(normals, shape, name):
     return N / lengths[:, None]
 
 
+def _drop_undefined_ppf_normals(points, normals, name):
+    """PPF の NaN 法線行を対応点ごと除外。 / Drop unassigned normal rows with points."""
+    P = np.asarray(points, np.float64)
+    N = np.asarray(normals, np.float64)
+    if N.shape != P.shape:
+        raise ValueError(f"{name} must have the same shape as points")
+    # 3 法線推定器が返す NaN 行だけを「未割当」として受ける。inf は計算事故なので
+    # 従来どおり fail-closed。 / Only estimator NaNs are masks; infinities stay errors.
+    if np.isinf(N).any():
+        raise ValueError(f"{name} must contain only finite values")
+    keep = np.isfinite(N).all(axis=1)
+    dropped = int(np.count_nonzero(~keep))
+    if not np.any(keep):
+        raise ValueError(f"{name} has no finite row for PPF")
+    P = P[keep]
+    N = _normalise_ppf_normals(N[keep], P.shape, name)
+    return P, N, dropped
+
+
 def _rot_align(a, b):
     """Rotation matrix taking unit vector ``a`` onto unit vector ``b``."""
     a = _unit(np.asarray(a, np.float64))
@@ -228,7 +247,9 @@ def _pair_table(P, N, dist_step, angle_bins):
         i, j = i[keep], j[keep]
         d = P[j] - P[i]
         distance = np.linalg.norm(d, axis=1)
-        keep = distance >= 1e-9
+        # Exact duplicates have no pair direction; non-zero distances remain valid at any scale.
+        # 完全重複は方向を持たないので除外し、非零距離には絶対値の床を置かない。
+        keep = distance > 0.0
         if not np.any(keep):
             continue
         i, j, d, distance = i[keep], j[keep], d[keep], distance[keep]
@@ -297,7 +318,8 @@ def _vote(table, scene_keys, scene_alphas, model_size, angle_bins):
             continue
         block_counts = counts[cursor:end]
         repeated = np.repeat(np.arange(end - cursor), block_counts)
-        block_offsets = np.repeat(np.cumsum(block_counts) - block_counts, block_counts)
+        block_offsets = np.repeat(
+            np.cumsum(block_counts, dtype=np.int64) - block_counts, block_counts)
         model_rows = starts[cursor:end][repeated] + np.arange(repeated.size) - block_offsets
         bins = np.rint(((table.alphas[model_rows] - scene_alphas[cursor:end][repeated]) % two_pi)
                        / (two_pi / angle_bins)).astype(np.int64) % angle_bins
@@ -355,12 +377,6 @@ def ppf_model(points, normals=None, dist_step: float = None, angle_bins: int = 3
         raise ValueError("points must be (N, 3)")
     if not np.isfinite(P).all():
         raise ValueError("points must contain only finite values")
-    M = P.shape[0]
-    if M < 5:
-        raise ValueError("need >= 5 model points")
-    diam = _invariant_diameter(P)
-    if not np.isfinite(diam) or diam <= 0.0:
-        raise ValueError("model diameter must be finite and positive")
     if normals is None:
         # ★ 素の PCA 法線は**符号が任意**で、回転すると 4 割の点で裏返る。PPF の
         #   特徴は法線どうしの角度なので、裏返れば鍵が変わる。実測(400 点、
@@ -371,7 +387,13 @@ def ppf_model(points, normals=None, dist_step: float = None, angle_bins: int = 3
         N = estimate_oriented_normals(P, k=k_normals)
     else:
         N = np.asarray(normals, np.float64)
-    N = _normalise_ppf_normals(N, P.shape, "normals")
+    P, N, dropped_normal_rows = _drop_undefined_ppf_normals(P, N, "normals")
+    M = P.shape[0]
+    if M < 5:
+        raise ValueError("need >= 5 model points with finite normals")
+    diam = _invariant_diameter(P)
+    if not np.isfinite(diam) or diam <= 0.0:
+        raise ValueError("model diameter must be finite and positive")
     if dist_step is None:
         dist_step = diam / 20.0
     try:
@@ -387,7 +409,7 @@ def ppf_model(points, normals=None, dist_step: float = None, angle_bins: int = 3
     table = _pair_table(P, N, step, bins)
     return {"points": P, "normals": N, "table": table,
             "dist_step": step, "angle_bins": bins,
-            "diameter": diam}
+            "diameter": diam, "dropped_normal_rows": dropped_normal_rows}
 
 
 def _default_scene_normals(S, k_normals):
@@ -460,6 +482,8 @@ def surface_match(model: dict, scene_points, scene_normals=None,
     S = np.asarray(scene_points, np.float64)
     if S.ndim != 2 or S.shape[1] != 3:
         raise ValueError("scene_points must be (N, 3)")
+    if not np.isfinite(S).all():
+        raise ValueError("scene_points must contain only finite values")
     if scene_normals is None:
         SN = _default_scene_normals(S, k_normals)
         # ★2026-11-09 独立レビュー: 向き付き法線の符号は「場面の重心から外向き」に決まる。
@@ -468,8 +492,11 @@ def surface_match(model: dict, scene_points, scene_normals=None,
         #   当てはまりで選ぶ(符号を渡されたときは渡された向きを信じる)。
         sign_choices = (1.0, -1.0)
     else:
-        SN = _unit(np.asarray(scene_normals, np.float64))
+        SN = np.asarray(scene_normals, np.float64)
         sign_choices = (1.0,)
+    S, SN, dropped_scene_normal_rows = _drop_undefined_ppf_normals(
+        S, SN, "scene_normals")
+    dropped_model_normal_rows = int(model.get("dropped_normal_rows", 0))
     ns = S.shape[0]
     M = model_points.shape[0]
     dist_step = model["dist_step"]
@@ -487,7 +514,9 @@ def surface_match(model: dict, scene_points, scene_normals=None,
 
     if not hypotheses:
         return {"R": np.eye(3), "t": np.zeros(3), "rmse": float("inf"),
-                "votes": 0.0, "inlier_fraction": 0.0}
+                "votes": 0.0, "inlier_fraction": 0.0,
+                "dropped_model_normal_rows": dropped_model_normal_rows,
+                "dropped_scene_normal_rows": dropped_scene_normal_rows}
 
     hypotheses.sort(key=lambda h: -h[0])
     tol = 2.0 * dist_step
@@ -511,7 +540,9 @@ def surface_match(model: dict, scene_points, scene_normals=None,
             best = (score, R, t, rmse, votes, inlier)
     _, R, t, rmse, votes, inlier = best
     return {"R": R, "t": t, "rmse": float(rmse), "votes": float(votes),
-            "inlier_fraction": float(inlier)}
+            "inlier_fraction": float(inlier),
+            "dropped_model_normal_rows": dropped_model_normal_rows,
+            "dropped_scene_normal_rows": dropped_scene_normal_rows}
 
 
 def _accumulator_local_peaks(accumulator, maximum: int):
@@ -592,6 +623,15 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
     空の入力(``model_points`` が 0 要素)は ``ValueError``。
     拒否(``ValueError``): 点群が (N, 3) でない、モデル点が 5 個未満、場面の点群が空。
     """
+    if isinstance(scene_points, dict):
+        # 再現台本の二段呼び出し ``find_surface_pose(scene, ppf_model)`` も受ける。
+        # descriptor を再構築せず、場面側の未定義法線だけを surface_match
+        # で除外する。 / Compatibility form: (scene cloud, reusable descriptor).
+        if np.asarray(model_points).size == 0:
+            raise ValueError("find_surface_pose: scene_points is empty — pass the scene cloud")
+        supplied_scene_normals = scene_normals if scene_normals is not None else model_normals
+        return surface_match(scene_points, model_points, supplied_scene_normals,
+                             k_normals=k_normals, **kw)
     if np.asarray(model_points).size == 0:
         raise ValueError("find_surface_pose: model_points is empty — pass at least 5 (x, y, z) points")
     if np.asarray(scene_points).size == 0:

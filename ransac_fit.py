@@ -353,6 +353,16 @@ def ransac_cylinder(points, normals, thresh, iters=800, seed=0):
     if Nrm.shape != P.shape:
         raise ValueError(f"ransac_cylinder: normals must have the same shape (N,3) as points"
                          f" (points={P.shape}, normals={Nrm.shape})")
+    original_count = len(P)
+    finite_normal = np.isfinite(Nrm).all(axis=1)
+    dropped_normal_rows = int(np.count_nonzero(~finite_normal))
+    if int(np.count_nonzero(finite_normal)) < 2:
+        raise ValueError("ransac_cylinder: at least 2 finite normal rows are required")
+    # 未定義法線の点は仮説にも採点にも使わない。先に落とすことで det/cross の
+    # RuntimeWarning と NaN 仮説を防ぎ、返す mask では元の行を False に戻す。
+    # Undefined normals do not participate; expand the measured mask on return.
+    P = P[finite_normal]
+    Nrm = Nrm[finite_normal]
     # 法線は単位化(未正規化でも安全に)
     Nn = Nrm / np.linalg.norm(Nrm, axis=1, keepdims=True).clip(1e-12)
     rng = np.random.default_rng(seed)
@@ -455,5 +465,11 @@ def ransac_cylinder(points, normals, thresh, iters=800, seed=0):
                 dist = np.abs(np.linalg.norm(q_all - c2, axis=1) - r)
                 mask = dist < thresh
     params = {"axis": _unit(axis), "point": point3d, "radius": float(r)}
+    if dropped_normal_rows:
+        expanded = np.zeros(original_count, dtype=bool)
+        expanded[finite_normal] = mask
+        mask = expanded
     # mask は常に dist<thresh の実測(all-True 詐称なし)。fallback は honest 開示フラグ。
-    return params, mask, _info(mask, iters, degenerate=fallback)
+    info = _info(mask, iters, degenerate=fallback)
+    info["dropped_normal_rows"] = dropped_normal_rows
+    return params, mask, info

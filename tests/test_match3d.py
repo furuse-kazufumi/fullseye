@@ -36,6 +36,21 @@ def test_moment_axes_accepts_zero_weight_and_unweighted_points():
     assert np.allclose(unweighted, [11.0 / 3.0, 0.0, 0.0])
 
 
+@pytest.mark.parametrize("points", [
+    np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+    np.zeros((3, 4)),
+    np.array([[0.0, 0.0, np.nan]]),
+])
+def test_moment_axes_and_match_pca_reject_non_3d_clouds(points):
+    valid = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+    with pytest.raises(ValueError, match=r"finite \(N, 3\) cloud"):
+        X.moment_axes(points)
+    with pytest.raises(ValueError, match=r"finite \(N, 3\) cloud"):
+        X.match_pca(points, valid)
+    with pytest.raises(ValueError, match=r"finite \(N, 3\) cloud"):
+        X.match_pca(valid, points)
+
+
 @skip
 def test_phase_corr_recovers_shift():
     a = np.random.default_rng(0).random((32, 32, 32))
@@ -189,6 +204,37 @@ def test_mesh_to_voxel_matches_translation():
     true = tuple(int(round((c2 - c1) * 39))
                  for c1, c2 in zip([0.4, 0.5, 0.5], [0.5, 0.55, 0.45]))
     assert sum(abs(a - t) for a, t in zip(sh, true)) <= 2
+
+
+@pytest.mark.parametrize("faces", [
+    np.array([[-1, 0, 1]]), np.array([[3.5, 0.0, 1.0]]),
+    np.array([[0, 1]]), np.array([[0, 1, 4]]),
+])
+def test_mesh_sampling_rejects_invalid_face_indices_before_indexing(faces):
+    vertices = np.array([[0.0, 0.0, 0.0], [3.0, 0.0, 0.0],
+                         [0.0, 2.0, 0.0], [0.0, 0.0, 4.0]])
+    with pytest.raises(ValueError, match="faces|face index"):
+        X.mesh_to_points(vertices, faces, samples=8, seed=17)
+    with pytest.raises(ValueError, match="faces|face index"):
+        X.mesh_to_voxel(vertices, faces, size=6,
+                        bounds=(np.zeros(3), np.full(3, 4.0)), samples=8, smooth=0.0)
+
+
+def test_mesh_to_points_keeps_fixed_seed_samples_for_valid_faces():
+    vertices = np.array([[0.0, 0.0, 0.0], [3.0, 0.0, 0.0],
+                         [0.0, 2.0, 0.0], [0.0, 0.0, 4.0]])
+    actual = X.mesh_to_points(vertices, np.array([[3, 0, 1]]), samples=8, seed=17)
+    expected = np.array([
+        [1.2973805605546662, 0.0, 1.2157027346469245],
+        [1.8280204111353104, 0.0, 1.5014808254327399],
+        [0.02077973854280468, 0.0, 2.95613002677237],
+        [0.5372516217397036, 0.0, 0.8670810860913414],
+        [0.49476664057918707, 0.0, 3.0053643671458445],
+        [1.6141262713984075, 0.0, 1.8388863618273628],
+        [1.2989891513181222, 0.0, 1.5973989629119858],
+        [1.3557276715114552, 0.0, 2.045253673982094],
+    ])
+    np.testing.assert_allclose(actual, expected, rtol=0.0, atol=1e-15)
 
 
 @skip

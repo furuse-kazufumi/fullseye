@@ -29,6 +29,8 @@ the multiplicative update), voxel cap before FFT allocations.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 import arrayguard as _arrayguard
@@ -113,7 +115,7 @@ def vol_gaussian_psf(sigma, truncate=4.0):
     # (2⌈truncate·σ⌉+1)³ を従順に確保してしまう(連鎖ファザー wave-4 実測:
     # σ≈300 で 64GB / 90 秒)。暗黙の前提を fail-closed で明示する。
     sides = 2 * np.ceil(tr * s).astype(np.int64) + 1
-    if int(np.prod(sides)) > PSF_MAX_ELEMENTS:
+    if math.prod(int(side) for side in sides) > PSF_MAX_ELEMENTS:
         raise ValueError(
             "PSF kernel would be %s voxels (> PSF_MAX_ELEMENTS=%d, ~%d MB); "
             "PSFs are small by nature — check sigma=%r / truncate=%r"
@@ -153,6 +155,10 @@ def vol_richardson_lucy(vol, psf, iterations=10, clip_tiny=1e-12):
     recovers slowly. What converges fast is the *forward consistency*:
     re-blurring the estimate reproduces the observation almost exactly (that
     is the quantity the RL update actually optimises).
+
+    ``clip_tiny`` floors only the forward-model denominator. It does not set
+    the initial estimate's scale; every positive finite value therefore keeps
+    the arithmetic finite, although an excessively large floor suppresses the update.
     """
     v = _require_volume(vol)
     vmin = float(v.min())
@@ -172,7 +178,7 @@ def vol_richardson_lucy(vol, psf, iterations=10, clip_tiny=1e-12):
     k = np.ascontiguousarray(psf, dtype=np.float64)
     if k.ndim != 3:
         raise ValueError("psf must be a 3-D kernel, got a %d-D array" % (k.ndim,))
-    if not np.isfinite(k).all() or (k < 0.0).any() or k.sum() <= 0.0:
+    if not np.isfinite(k).all() or (k < 0.0).any() or not (k > 0.0).any():
         raise ValueError("psf must be non-negative, finite and not all-zero")
     if any(ks > vs for ks, vs in zip(k.shape, v.shape)):
         raise ValueError("psf shape %r exceeds the volume shape %r"
@@ -186,7 +192,17 @@ def vol_richardson_lucy(vol, psf, iterations=10, clip_tiny=1e-12):
         raise ValueError("clip_tiny must be a small positive finite number "
                          "(it floors the RL denominator against 0/0 = NaN), "
                          "got %r" % (clip_tiny,))
-    k = k / k.sum()
+    # Scale before summing: finite PSF coefficients can have an overflowing
+    # direct sum (for example two float64 maxima), even though their
+    # sum-to-one normalisation is perfectly representable.
+    k = k / float(k.max())
+    total = float(k.sum())
+    if not np.isfinite(total) or total <= 0.0:
+        raise ValueError("psf normalisation must have a positive finite sum")
+    k = k / total
+    normalised_total = float(k.sum())
+    if not np.isfinite(k).all() or not np.isfinite(normalised_total) or normalised_total <= 0.0:
+        raise ValueError("psf normalisation produced non-finite or all-zero coefficients")
     k_mirror = k[::-1, ::-1, ::-1]
     from scipy.fft import irfftn, next_fast_len, rfftn
 
@@ -213,11 +229,13 @@ def vol_richardson_lucy(vol, psf, iterations=10, clip_tiny=1e-12):
         full = full[tuple(slice(0, size) for size in full_shape)]
         return full[crop]
 
-    est = np.full(v.shape, max(float(v.mean()), ct))
+    est = np.full(v.shape, float(v.mean()))
     for _ in range(n):
         # 核のスペクトルを 1 回だけ作り(第 3 便)、同じ FFT 形で畳み込む。
         denom = convolve_crop(est, spectrum, same_crop)
         ratio = v / np.maximum(denom, ct)
         est = est * convolve_crop(ratio, mirror_spectrum, adj_crop)
         np.maximum(est, 0.0, out=est)
+        if not np.isfinite(est).all():
+            raise ValueError("vol_richardson_lucy: update became non-finite; rescale vol or clip_tiny")
     return np.ascontiguousarray(est, dtype=np.float64)

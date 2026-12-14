@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [pcl_geodesic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # distance_ridge — 3D `medial` op
@@ -37,7 +37,8 @@ Args:
 
 Returns:
     ridge_mask (bool 3D): medial voxel。
-    edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。
+    edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。配列外は
+        背景として扱う。Outside the array is background for the EDT.
 
 ## 参考(サンプルデータ・文献)
 

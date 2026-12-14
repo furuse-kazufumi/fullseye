@@ -915,11 +915,11 @@ def _pixel_gather(hit, patches, pix_patch, cand, occluders, eps, chunk=400000):
     pt, nh = hit["point"], hit["normal"]
     polys, nrm, cen = patches["polygons"], patches["normals"], patches["centers"]
     pix = np.flatnonzero(pix_patch >= 0)
-    nb = cand.sum(1)
+    nb = np.sum(cand, axis=1, dtype=np.int64)
     cnt = nb[pix_patch[pix]]
     rows, cols, vals = [], [], []
     lists = [np.flatnonzero(cand[i]) for i in range(cand.shape[0])]
-    starts = np.concatenate([[0], np.cumsum(cnt)])
+    starts = np.concatenate([[0], np.cumsum(cnt, dtype=np.int64)])
     s = 0
     while s < pix.size:
         e = int(np.searchsorted(starts, starts[s] + chunk, side="right")) - 1
@@ -1134,7 +1134,7 @@ def render_optscene_gi(scene, camera, lights, bounces=None, patch_mm=2.0, outer_
             rho_pix[sel] = np.asarray(obj["material"]["albedo"], float).reshape(3)
     E_pix = np.zeros(npx)
     E_patch = np.zeros(pt["polygons"].shape[0])
-    bg = np.zeros(int((~m).sum()))
+    bg = np.zeros(int(np.sum(~m, dtype=np.int64)))
     for lt in lights:
         d = _gi_direct(g, scene, lt, nq)
         inten = float(lt.get("intensity", 1.0))

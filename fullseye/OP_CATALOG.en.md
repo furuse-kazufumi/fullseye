@@ -840,8 +840,8 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 - `poly_fit(x, y, degree)` — Least-squares fit of the point sequence (x, y) by a polynomial of degree degree; returns the coefficients (highest degree first).
 - `poly_eval(coef, x)` — Evaluate the polynomial coefficients coef (highest degree first) at the points x.
 - `fft_spectrum(y, sample_spacing=1.0)` — Return the one-sided amplitude spectrum of the point sequence y ``(freqs, magnitude)``.
-- `lowpass(y, cutoff=0.2)` — Low-pass the point sequence y (drop high frequencies = noise / detail, i.e. smooth). cutoff = fraction of Nyquist.
-- `highpass(y, cutoff=0.2)` — High-pass the point sequence y (remove the trend = low frequencies, keep only detail, edges and variation).
+- `lowpass(y, cutoff=0.2)` — Low-pass the point sequence y (drop high frequencies = noise / detail, i.e. smooth). cutoff is a Nyquist fraction in ``[0,1]``.
+- `highpass(y, cutoff=0.2)` — High-pass the point sequence y (remove the trend = low frequencies, keep only detail, edges and variation). cutoff must be in ``[0,1]``.
 - `bandpass(y, low=0.1, high=0.4)` — Band-pass of the point sequence y (pass only the band between low..high). low<high (fraction of Nyquist).
 - `smooth(y, window=5, method='exact')` — Smoothing by moving average (window is an odd window width; the ends replicate the edge).
 - `spline_fit(x, y, smooth=0.0)` — Interpolate / smooth the point sequence (x, y) with a cubic spline and return an evaluable spline object.

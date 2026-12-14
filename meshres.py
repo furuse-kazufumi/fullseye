@@ -254,7 +254,7 @@ def _split_pass(V, F, max_len):
     if not long.any():
         return V, F, 0
     idx = np.full(E.shape[0], -1, np.int64)
-    idx[long] = V.shape[0] + np.arange(int(long.sum()))
+    idx[long] = V.shape[0] + np.arange(int(np.sum(long, dtype=np.int64)))
     mids = 0.5 * (V[E[long, 0]] + V[E[long, 1]])
     Vn = np.concatenate([V, mids], 0)
     out = []
@@ -493,7 +493,8 @@ def _collapse_short_edges(V, F, min_len, max_len):
         Fm = Fm[keep]
     # compact
     used = np.zeros(nv, bool); used[Fm.ravel()] = True
-    remap = -np.ones(nv, np.int64); remap[used] = np.arange(int(used.sum()))
+    remap = -np.ones(nv, np.int64)
+    remap[used] = np.arange(int(np.sum(used, dtype=np.int64)))
     return pos[used], remap[Fm], n_col
 
 

@@ -15,7 +15,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/trans_from_rgb.inputs.jpg">trans_from_rgb: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>將 RGB 影像轉換為其他色彩空間（HSV / Lab / YUV / XYZ）。相當於 HALCON 的 <code style="color:#22d3bf">trans_from_rgb</code>（從 RGB 色彩空間轉換為任意色彩空間）。</p>
-<p>內部只是經由 8bit 呼叫 OpenCV 的 <code style="color:#22d3bf">cv2.cvtColor</code>，目標色彩空間本身的定義遵循 OpenCV 的實作。</p>
+<p>已安裝 OpenCV 時使用 <code style="color:#22d3bf">cv2.cvtColor</code>。沒有 OpenCV 時，僅 HSV 使用 NumPy 實作，且其 8-bit 輸出與 OpenCV 逐像素完全一致。Lab / YUV / XYZ 不會回傳相差 1--2 LSB 的近似值，而是拋出 <code style="color:#22d3bf">MissingBackendError</code> 並提示安裝 <code style="color:#22d3bf">fullseye[opencv]</code>。</p>
 <p>a 從 4 種（依 HSV, Lab, YUV, XYZ 的順序）中選擇轉換目標（<code style="color:#22d3bf">min(3, int(a * 4))</code>）。b 未使用。由於經過 8bit 量化，即使與逆轉換（<code style="color:#22d3bf">trans_to_rgb</code>）組合也並非嚴格可逆。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 族使用指南</a></p>

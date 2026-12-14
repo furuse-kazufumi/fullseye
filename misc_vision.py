@@ -131,16 +131,17 @@ def select_shape_proto(regions, prototype, feature="area", max_diff=0.2):
 
 
 def expand_gray_ref(image, seed_region, ref_image, tol=0.05):
-    """参照画像のグレー類似で seed を膨張(expand_gray_ref)。"""
-    from scipy.ndimage import binary_dilation
+    """参照画像のグレー類似で seed を収束まで膨張(expand_gray_ref)。
+
+    HALCON の既定 ``Iterations='maximal'`` と同じく、適合画素の 4 連結成分を
+    変化がなくなるまで成長させる。Grow the eligible 4-connected component to
+    convergence, matching HALCON's default ``Iterations='maximal'`` behavior.
+    """
+    from scipy.ndimage import binary_propagation
     im = _img(image); ref = _img(ref_image)
     reg = np.asarray(seed_region, bool).copy()
-    for _ in range(1000):
-        cand = binary_dilation(reg) & ~reg & (np.abs(im - ref) < tol)
-        if not cand.any():
-            break
-        reg |= cand
-    return reg
+    candidates = (np.abs(im - ref) < tol) | reg
+    return np.asarray(binary_propagation(reg, mask=candidates), bool)
 
 
 def classify_image_class_knn(feature_images, train_features, train_labels, k=3):

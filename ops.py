@@ -2764,7 +2764,16 @@ if _os.environ.get("IMGEVOLVE_NO_BACKENDS", "") != "1":
                  "backends_bridge"):
         try:
             _b = __import__(_mod)
-            _new = _b.build(Op, IMAGE, REGION, FEATURE, CONTOUR, _norm, _bin)
+            if _mod == "backends_macro":
+                # A macro is loaded last and must not replace a core or earlier
+                # backend op. REGISTRY is not extended until this loop ends, so pass
+                # the names accumulated in _extra too. / 既存名の後勝ちを許さない。
+                _new = _b.build(
+                    Op, IMAGE, REGION, FEATURE, CONTOUR, _norm, _bin,
+                    reserved_names={op.name for op in REGISTRY + _extra},
+                )
+            else:
+                _new = _b.build(Op, IMAGE, REGION, FEATURE, CONTOUR, _norm, _bin)
             # backend が module-level DOCS を出していれば積む。**op 名で引く
             # 明示の指定**なので docstring より強い —— backends_r3 の 56 op は
             # 汎用ファクトリが返す**同一の関数オブジェクト**を共有していて、
@@ -2858,6 +2867,15 @@ NONFINITE_IS_MEANINGFUL = {
     "tb_mat_cond": "スペクトル条件数 s_max/s_min。厳密に特異な行列は s_min=0 なので"
                    "inf が正しい答え(mathops.mat_cond は例外を投げず inf を返す)。"
                    "有限に潰すと『十分に良条件』と読めてしまう。",
+    "tb_estimate_oriented_normals":
+        "局所共分散が rank 2 未満の点だけ NaN。有限ベクトルに潰すと、定義できない法線が"
+        "もっともらしい法線に化ける。mask は ~isfinite(out).all(1)、理由は docstring に明記。",
+    "tb_estimate_point_normals":
+        "局所共分散が rank 2 未満の点だけ NaN。有限ベクトルに潰すと、定義できない法線が"
+        "もっともらしい法線に化ける。mask は ~isfinite(out).all(1)、理由は docstring に明記。",
+    "tb_estimate_normals":
+        "局所共分散が rank 2 未満の点だけ NaN。有限ベクトルに潰すと、定義できない法線が"
+        "もっともらしい法線に化ける。mask は ~isfinite(out).all(1)、理由は docstring に明記。",
 }
 
 

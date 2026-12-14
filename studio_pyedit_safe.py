@@ -178,6 +178,15 @@ def name_of(cls) -> str:
         return "object"
 
 
+def qualname_of(cls) -> str:
+    """クラスの修飾名を利用者のメタクラスを通さずに読む / Read a class qualname without user metaclass code."""
+    try:
+        n = _T["__qualname__"].__get__(cls)
+        return n if type(n) is str else "object"
+    except Exception:                                        # noqa: BLE001
+        return "object"
+
+
 def tin(t, types_) -> bool:
     """*t* が *types_* のどれかと**同一**か。``t in (int, str)`` は ``==`` を呼び、メタクラスの ``__eq__``
     (利用者のコード)が走るので使わない。"""

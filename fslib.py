@@ -32,7 +32,7 @@ from lazy_scipy import ndimage as ndi
 __all__ = [
     "FImage", "Region", "ObjectSet", "Seq", "Scalar", "SORTS", "sort_of",
     "FsValueError", "FsTypeError", "FsBackendError",
-    "check_count",
+    "check_count", "check_nonnegative_count",
     "profile", "current_profile", "backends_for", "op",
     "unmet_ops", "readiness_report", "require_ready",
     "gauss", "threshold", "connection", "connection_opts", "region_features", "select_shape", "measure_all",
@@ -80,6 +80,20 @@ def check_count(value, name: str, where: str) -> int:
         ) from exc
     if not valid:
         raise FsValueError(f"{where}: {name} must be an integer >= 1; got {value!r}")
+    return count
+
+
+def check_nonnegative_count(value, name: str, where: str) -> int:
+    """Validate an integer budget that may be zero. / 0 を許す整数予算を検証する。"""
+    try:
+        count = int(value)
+        valid = count == value and count >= 0
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise FsValueError(
+            f"{where}: {name} must be an integer >= 0; got {value!r}"
+        ) from exc
+    if not valid:
+        raise FsValueError(f"{where}: {name} must be an integer >= 0; got {value!r}")
     return count
 
 
@@ -166,9 +180,14 @@ class FImage:
         if p.ndim != 2:
             raise FsTypeError("FImage must be 2-D (single channel), got %dD" % p.ndim)
         object.__setattr__(self, "pixels", p)
-        lo, hi = self.value_range
-        if not (hi > lo):
+        try:
+            lo, hi = (float(v) for v in self.value_range)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise FsTypeError("value_range must contain two finite numbers, got %r"
+                              % (self.value_range,)) from exc
+        if not (math.isfinite(lo) and math.isfinite(hi) and hi > lo):
             raise FsTypeError("value_range must be increasing, got %r" % (self.value_range,))
+        object.__setattr__(self, "value_range", (lo, hi))
         if self.domain is not None and self.domain.shape != p.shape:
             raise FsTypeError("domain shape %r does not match pixels %r"
                               % (self.domain.shape, p.shape))

@@ -8,7 +8,7 @@ gpu: なし
 examples: [pose_graph_slam]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # optimize_pose_graph — 3D `pose_graph` op
@@ -28,13 +28,15 @@ fix_first=True で先頭ノードを固定し gauge を除く。
   見た j」= ``T_i⁻¹ ∘ T_j`` の計測値(``relative_pose`` と同じ規約)。オドメトリ (i, i+1) と
   ループ閉じ(離れた i, j)を同じ形で混ぜてよい。重みは残差に ``sqrt(w)`` を掛ける(省略時 1)。
 - 各エッジの残差は ``measured⁻¹ ∘ predicted`` を回転ベクトル + 並進の 6 次元にしたもので、
-  ``scipy.optimize.least_squares(method="lm")`` で最小化する(``max_nfev = max_iter × パラメータ数``)。
+  ``scipy.optimize.least_squares`` で最小化する。残差数が変数以上なら ``lm``、
+  ``fix_first=False`` などで未知数の方が多ければ ``trf`` を使う
+  (``max_nfev = max_iter × パラメータ数``)。
 - 返り値: ``poses`` (N,6)(``fix_first`` なら先頭は初期値のまま)、``rmse`` =
   ``mean_edge_error(poses, edges)``、``cost`` = 最終コスト(残差 2 乗和の 1/2)。
 
 fail-closed: ノード数 < 2、エッジ 0 本、エッジの添字が ``[0, N)`` を外れる(負の添字の黙った
 折り返しも拒否)場合は ``ValueError``。``fix_first=False`` にすると gauge が残り解は一意でない
-(LM は初期値近くの 1 つを返す)。回転は rad、並進は座標の単位で、両者を同じ残差ベクトルに
+(solver は初期値近くの 1 つを返す)。回転は rad、並進は座標の単位で、両者を同じ残差ベクトルに
 並べるため単位が大きく違うときは重みで揃える。3D 点も観測画素も使わない(それらを含めて
 最適化するのは ``bundle_adjust``)。
 

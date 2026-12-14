@@ -8,7 +8,7 @@ gpu: なし
 examples: [ct_reconstruction, poc_battery_ct_degradation, poc_ct_fidelity, tomography_reconstruct]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # projection_angles — TOMOGRAPHY `layout` op
@@ -26,8 +26,9 @@ cut short:
 
 * ``"uniform"`` — ``start + span * k / n``. The textbook scan. A prefix of it
   covers only a wedge, so an interrupted uniform scan is a limited-angle scan.
-* ``"golden"`` — increments of ``180/phi = 111.246...`` degrees, wrapped into
-  ``[start, start+span)``. Every prefix is near-uniform, so an interrupted
+* ``"golden"`` — increments of ``span/phi`` degrees, wrapped into
+  ``[start, start+span)`` (``111.246...`` degrees for the usual 180-degree
+  span). Every prefix is near-uniform, so an interrupted
   golden scan is a *sparse* scan, which is a far easier problem. Largest
   angular gap left by a scan that stops early, measured:
 

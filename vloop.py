@@ -129,6 +129,15 @@ def _centroid_x(img: np.ndarray) -> float | None:
     return m10 / m00
 
 
+def _delay_value(queue: list, value):
+    """Queue a value and return the one delayed by the queue's original length.
+
+    キューの初期段数だけ値を遅らせる。空なら現在値を同じステップで返す。
+    """
+    queue.append(value)
+    return queue.pop(0)
+
+
 class VLoop:
     """遅延を持つ視覚閉ループ。1 回の run で誤差の時系列を返す。"""
 
@@ -166,15 +175,15 @@ class VLoop:
 
         # 遅延の実装 = 単純なリングバッファ 3 本
         img_delay = max(c.n_sensor, 0)
-        meas_buf: list[float | None] = [None] * (c.n_compute + 1)
-        cmd_buf: list[float] = [0.0] * (c.n_act + 1)
-        frames: list[np.ndarray] = []
+        meas_buf: list[float | None] = [None] * c.n_compute
+        cmd_buf: list[float] = [0.0] * c.n_act
+        frames: list[np.ndarray | None] = [None] * img_delay
 
         err = np.zeros(c.steps)
         tgt = np.zeros(c.steps)
         trk = np.zeros(c.steps)
         miss = 0
-        last_meas, last_t = 0.0, 0
+        last_meas, last_t, last_cmd = 0.0, 0, 0.0
 
         for k in range(c.steps):
             xt = float(target_x(k, c, phase))
@@ -185,19 +194,15 @@ class VLoop:
             mujoco.mj_forward(m, d)
 
             self.renderer.update_scene(d, camera="top")
-            frames.append(self.renderer.render())
-            if len(frames) > img_delay + 1:
-                frames.pop(0)
-            img = frames[0]              # 先頭 = img_delay 歩前のフレーム
+            img = _delay_value(frames, self.renderer.render())
 
-            u = _centroid_x(img)
+            u = None if img is None else _centroid_x(img)
             if u is None:
                 miss += 1
                 meas = None
             else:
                 meas = float(self.pix_to_x(u))
-            meas_buf.append(meas)
-            ready = meas_buf.pop(0)
+            ready = _delay_value(meas_buf, meas)
 
             if ready is not None:
                 if c.predict:                     # 実効遅延ぶん外挿する
@@ -208,9 +213,9 @@ class VLoop:
                     cmd = ready
                 last_meas, last_t = ready, k
             else:
-                cmd = cmd_buf[-1]
-            cmd_buf.append(float(np.clip(cmd, -1.0, 1.0)))
-            applied = cmd_buf.pop(0)
+                cmd = last_cmd
+            last_cmd = float(np.clip(cmd, -1.0, 1.0))
+            applied = _delay_value(cmd_buf, last_cmd)
 
             d.ctrl[0] = 0.0 if c.open_loop else applied
             mujoco.mj_step(m, d)

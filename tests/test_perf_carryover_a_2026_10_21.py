@@ -44,9 +44,17 @@ def test_batch20_113_114_exact_default_keeps_original_and_fast_is_bounded():
                         float(np.max(np.abs(fast[1] - ref[1]))))
             assert np.array_equal(fast[2], ref[2])
             assert np.array_equal(curvature3d.estimate_normals(points, k), ref[2])
+            # FIXBH42b: fast 法線は退化判定と同じ中心化共分散 1 回から得る。
+            idx = curvature3d._knn_idx(points, k)
+            neighbours = points[idx]
+            centered = neighbours - neighbours.mean(axis=1, keepdims=True)
+            _, vectors = np.linalg.eigh(np.einsum("nki,nkj->nij", centered, centered))
+            expected_normals = vectors[:, :, 0]
+            centroids = (neighbours - points[:, None, :]).mean(axis=1)
+            expected_normals[np.einsum("ij,ij->i", centroids, expected_normals) > 0.0] *= -1.0
             np.testing.assert_allclose(
-                curvature3d.estimate_normals(points, k, method="fast"), ref[2],
-                atol=2e-12, rtol=0)
+                curvature3d.estimate_normals(points, k, method="fast"),
+                expected_normals, atol=2e-12, rtol=0)
     assert worst <= 2e-12
 
 

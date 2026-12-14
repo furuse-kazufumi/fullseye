@@ -7,6 +7,7 @@ import os
 import base64
 import json
 import sys
+import warnings
 
 import numpy as np
 import pytest
@@ -17,6 +18,7 @@ import fullseye  # noqa: E402
 from fullseye.mcp import Catalog, call_tool  # noqa: E402
 from fullseye.mcp.handles import HandleStore  # noqa: E402
 from fullseye.mcp.server import ArgError, MAX_STRUCTURED_BYTES  # noqa: E402
+from fssystem import system  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -90,6 +92,19 @@ def test_import_of_a_non_array_sort_returns_a_value_not_a_handle(cat):
     assert r["structuredContent"]["handle"] is None and r["structuredContent"]["sort"] == "feature"
     val, sort = fullseye.from_jsonable(r["structuredContent"]["value"])
     assert sort == "feature" and val == 2.5
+
+
+def test_sparse_table_import_markdown_stays_within_the_response_budget(cat):
+    store = HandleStore()
+    rows = [{"c%04d" % i: 0} for i in range(800)]
+    envelope = {"fullseye_sort": "table", "version": 1, "payload": rows}
+    budget = 16_000
+    with system(mcp_response_budget=budget):
+        result = call_tool("fullseye_import_json", {"envelope": envelope}, cat, store)
+    text = result["content"][0]["text"]
+    assert result["isError"] is False
+    assert len(text.encode("utf-8")) <= budget
+    assert "more rows" in text and "more columns" in text
 
 
 def test_import_is_fail_closed(cat):
@@ -175,6 +190,44 @@ def test_estimate_distortion_revalidates_untrusted_lines_and_K(cat):
     # 線が 1 本(スキーマ minItems=2)→ -32602
     with pytest.raises(ArgError):
         call_tool("fullseye_estimate_distortion", {"lines": good[:1], "K": K.tolist()}, cat)
+
+
+@pytest.mark.parametrize(
+    "bad_K",
+    [
+        np.zeros((3, 3)),
+        np.array([[-180.0, 0.0, 99.5], [0.0, 180.0, 99.5], [0.0, 0.0, 1.0]]),
+        np.array([[180.0, 0.0, 99.5], [0.0, 180.0, 99.5], [0.0, 0.0, 0.0]]),
+    ],
+)
+def test_estimate_distortion_rejects_degenerate_intrinsics_without_warnings(
+        bad_K, cat, capsys):
+    lines = [[[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]],
+             [[0.0, 1.0], [1.0, 1.0], [2.0, 1.0]]]
+    with warnings.catch_warnings():
+        warnings.simplefilter("always", RuntimeWarning)
+        result = call_tool("fullseye_estimate_distortion",
+                           {"lines": lines, "K": bad_K.tolist()}, cat)
+    assert result["isError"] is True
+    assert "K " in result["content"][0]["text"]
+    assert capsys.readouterr().err == ""
+
+
+def test_estimate_distortion_converts_runtime_warnings_to_path_free_errors(
+        monkeypatch, cat, capsys):
+    K = fullseye.intrinsic_matrix(180.0, 180.0, 99.5, 99.5)
+    lines = [[[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]],
+             [[0.0, 1.0], [1.0, 1.0], [2.0, 1.0]]]
+
+    def warning_estimator(*_args, **_kwargs):
+        warnings.warn(r"C:\private\checkout\camera.py", RuntimeWarning, stacklevel=2)
+
+    monkeypatch.setattr(fullseye, "estimate_distortion", warning_estimator)
+    result = call_tool("fullseye_estimate_distortion",
+                       {"lines": lines, "K": K.tolist()}, cat)
+    assert result["isError"] is True
+    assert "camera.py" not in result["content"][0]["text"]
+    assert capsys.readouterr().err == ""
 
 
 def test_estimate_distortion_fail_closed_on_short_line(cat):

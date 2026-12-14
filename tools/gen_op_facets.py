@@ -242,6 +242,29 @@ def _mcp_unsafe_parameter(parameters: list[dict]) -> str | None:
     return None
 
 
+def _warm_registry_verification_dependencies(registry) -> None:
+    """Warm lazy optional imports before timing ops. / op 計時前に遅延 import を暖機する。
+
+    The two ``backends_dl`` operators deliberately import torch on first use.
+    Counting that process-wide import against one operator made the two-second
+    execution gate depend on the Windows file cache.  Import failure is left for
+    the normal guarded call below to record; only successful setup is moved out
+    of the per-operator clock.
+
+    ``backends_dl`` の 2 op は初回呼び出し時だけ torch を import する。この
+    process-wide な初期化を 1 op の 2 秒門に含めると、Windows の file cache
+    によって生成結果が反転する。import 失敗は後段の通常の guarded call
+    に記録させ、成功した初期化だけを op ごとの計時外に移す。
+    """
+    if not any(op.name in {"dl_aniso_diffusion", "dl_guided_filter"} for op in registry):
+        return
+    try:
+        import backends_dl
+        backends_dl._torch()
+    except Exception:  # noqa: BLE001 - the guarded op call records a broken optional backend
+        pass
+
+
 def _verified_registry_ops() -> dict[str, dict]:
     """CPU-only execution allowlist; verification happens in this generation run."""
     import warnings
@@ -249,6 +272,7 @@ def _verified_registry_ops() -> dict[str, dict]:
     import chain_fuzz
     import op_probe
     import ops
+    _warm_registry_verification_dependencies(ops.REGISTRY)
     results = {}
     for registry_op in ops.REGISTRY:
         name, out_sort = registry_op.name, registry_op.out_sort

@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [halcon_segmentation_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # expand_gray — SEGMENTATION `grow` op
@@ -22,6 +22,12 @@ version: 1.2.10  # fullseye lib version this note was generated for
 ## 使い方
 
 seed から gray 類似(|Δ|<tol)で領域を膨張(expand_gray)。
+
+適合画素の 4 連結成分を不動点まで成長させる。HALCON の ``Iterations`` の
+既定値 ``'maximal'`` と同じく、既定動作は変化がなくなるまでであり、固定の
+反復上限では途中で打ち切らない。The default grows to convergence, matching
+HALCON's default ``Iterations='maximal'`` behavior. A finite image guarantees
+termination because each growth step can add a candidate pixel only once.
 
 空の入力(``image`` が 0 要素)は ValueError。
 

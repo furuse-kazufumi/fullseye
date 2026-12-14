@@ -8,7 +8,7 @@ gpu: なし
 examples: [color_transport]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # poisson_blend — COLORTRANSPORT `blend` op
@@ -34,12 +34,21 @@ version: 1.2.10  # fullseye lib version this note was generated for
 ``(blended, info)`` で、``info["changed_pixels"]`` と
 ``info["max_shift"]`` が実際にどれだけ動いたかを言う。
 
+Channel contract / チャネル契約: an RGB source may be blended into an RGBA
+destination by solving the three colour planes and copying the destination
+alpha bit-for-bit. An RGBA source cannot target RGB because its alpha has no
+destination. Other channel-count mismatches are rejected.
+
 Parameters
 ----------
 src : array_like
-    貼る絵。``(H, W)`` または ``(H, W, C)``。
+    貼る絵。``(H, W)`` または ``(H, W, C)``。3-D は原則 ``dst`` と同じ
+    チャネル数。例外として RGB source と RGBA destination の組を受け付ける。
 dst : array_like
-    貼り先。``src`` 以上の大きさ。
+    貼り先。``src`` 以上の大きさ。RGBA 同士を渡した場合、alpha は
+    source-over 合成には使わず、RGB と同じ独立した勾配面として解く。
+    RGB source と RGBA destination では RGB だけを解き、destination の
+    alpha をそのまま残す。RGBA source と RGB destination は ValueError。
 mask : array_like
     ``src`` と同じ ``(H, W)`` の真偽値。**縁に接していてはいけない**
     (境界条件が取れないため明示的に拒否する)。

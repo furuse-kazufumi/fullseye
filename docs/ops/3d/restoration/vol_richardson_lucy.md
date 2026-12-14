@@ -8,7 +8,7 @@ gpu: なし
 examples: [deconv_fft_restore]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # vol_richardson_lucy — 3D `restoration` op
@@ -39,6 +39,10 @@ because the residual is dominated by the spheres' hard edges, which RL
 recovers slowly. What converges fast is the *forward consistency*:
 re-blurring the estimate reproduces the observation almost exactly (that
 is the quantity the RL update actually optimises).
+
+``clip_tiny`` floors only the forward-model denominator. It does not set
+the initial estimate's scale; every positive finite value therefore keeps
+the arithmetic finite, although an excessively large floor suppresses the update.
 
 ## 参考(サンプルデータ・文献)
 

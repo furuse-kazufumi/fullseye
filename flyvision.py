@@ -1958,7 +1958,7 @@ def fly_view_plane_texture(lattice, distance_m, period_m, pattern="vertical",
                  np.linalg.norm(Jv[:, 1, :], axis=1).min()) / P
     f_cut = np.sqrt(np.log(1e6) / catt)
     m_max = int(min(MAX_HARMONIC, max(1, np.ceil(f_cut / max(f_fund, 1e-12)))))
-    s = np.zeros(int(visible.sum()))
+    s = np.zeros(int(np.sum(visible, dtype=np.int64)))
     for amp, k, phase0 in _texture_terms(pat, P, m_max):
         k_ang = Jv[:, 0, :] * k[0] + Jv[:, 1, :] * k[1]              # J^T k, (n, 2)
         att = np.exp(-catt * (k_ang * k_ang).sum(axis=1))
@@ -2165,7 +2165,7 @@ def fly_expansion_readout(flow, lattice, axis=None, weights=None):
     gt = np.stack([-gr[:, 1], gr[:, 0]], axis=1)
     xdot = (sec * sec * fr_u)[:, None] * gr + (sec * ft_u)[:, None] * gt
     xdot[centre] = fu[centre]
-    X = np.concatenate([g, np.ones((int(use.sum()), 1))], axis=1)
+    X = np.concatenate([g, np.ones((int(np.sum(use, dtype=np.int64)), 1))], axis=1)
     sw = np.sqrt(ww)[:, None]
     coef, *_ = np.linalg.lstsq(X * sw, xdot * sw, rcond=None)         # (3, 2)
     A = coef[:2, :].T                                                  # f = A x + b
@@ -2404,7 +2404,7 @@ def lattice_moire_peak(signal, lattice, fmax_cycles_per_deg=0.0, n_freq=48,
     theta, _radial, gn = _axis_frame(lattice, dirs, el, ax0, op)
     ok = np.isfinite(gn).all(axis=1)
     x = np.degrees(gn[ok])
-    w = np.ones(int(ok.sum()))
+    w = np.ones(int(np.sum(ok, dtype=np.int64)))
     if win == "hann":
         rho = theta[ok]
         w = 0.5 * (1.0 + np.cos(np.pi * rho / max(float(rho.max()), 1e-12)))

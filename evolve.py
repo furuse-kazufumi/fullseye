@@ -15,7 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
-from fslib import FsValueError, check_count
+from fslib import FsValueError, check_count, check_nonnegative_count
+import baseline
 import ops
 import problems
 
@@ -67,6 +68,7 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
     it only starts the search from a known point instead of from noise.
     """
     pop = check_count(pop, "pop", "evolve.run")
+    gens = check_nonnegative_count(gens, "gens", "evolve.run")
     if isinstance(problem, problems.Problem):
         prob = problem
         problem = prob.name
@@ -78,7 +80,7 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
     wd = Path(workdir); wd.mkdir(parents=True, exist_ok=True)
     bpath = wd / f"baseline_{problem}.json"
     base = json.loads(bpath.read_text(encoding="utf-8")) if bpath.exists() else {}
-    cfg = base.get("config", {"n_train": 14, "n_holdout": 8, "size": 64, "seed": 0})
+    cfg = baseline.validate_cfg(base.get("config", baseline.DEFAULT_CFG), "evolve.run")
 
     tr = prob.make(cfg["n_train"], cfg["size"], cfg["seed"])
     ho = prob.make(cfg["n_holdout"], cfg["size"], cfg["seed"] + 10_000)
@@ -119,10 +121,13 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
             if g is not None:
                 popm[slot] = g
 
-    champ, champ_tr = popm[0].copy(), train_fit(popm[0])
+    # 初期集団も世代 0 の選抜対象である。gens=0 でも全個体を採点し、
+    # Initial members are candidates even when no offspring generation is requested.
+    fits = np.array([train_fit(g) for g in popm])
+    initial_best = int(np.argmax(fits))
+    champ, champ_tr = popm[initial_best].copy(), float(fits[initial_best])
     history = []
     for gen in range(gens):
-        fits = np.array([train_fit(g) for g in popm])
         elite = popm[np.argsort(-fits)[:mu]].copy()
         best_g, best_s = _refine(elite[0].copy(), train_fit, rng)
         if best_s > champ_tr:
@@ -135,6 +140,8 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
         popm = np.vstack([elite, np.array(children)]) if children else elite.copy()
         history.append({"gen": gen, "best_train": _json_score(champ_tr),
                         "best_holdout": _json_score(holdout_fit(champ))})
+        if gen + 1 < gens:
+            fits = np.array([train_fit(g) for g in popm])
         if verbose and (gen % 10 == 0 or gen == gens - 1):
             print(f"  [{problem}] gen {gen:3d} train {champ_tr:.3f} holdout {holdout_fit(champ):.3f}", flush=True)
 
@@ -155,6 +162,7 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
     locked_holdout = round(locked_value, 4)
     champion = {
         "problem": problem, "unit": prob.unit,
+        "input_sort": prob.in_sort,
         "genome": champ.tolist(), "pipeline": ops.pipeline_str(champ, prob.in_sort),
         # Name-pinned, index-independent champion record (cross-install reload via
         # ops.decode_by_names) — additive; does not affect selection or scoring.
@@ -195,9 +203,10 @@ def main() -> int:
     a = ap.parse_args()
     try:
         pop = check_count(a.pop, "pop", "evolve.main")
+        gens = check_nonnegative_count(a.gens, "gens", "evolve.main")
     except FsValueError as exc:
         ap.error(str(exc))
-    run(a.problem, a.workdir, a.gens, pop, a.seed, a.out)
+    run(a.problem, a.workdir, gens, pop, a.seed, a.out)
     return 0
 
 

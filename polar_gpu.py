@@ -63,6 +63,13 @@ def jones_element_batch(kind, angle_deg=0.0, retardance_deg=90.0, device="cpu", 
     if not bool(torch.isfinite(a_raw).all()):
         raise ValueError("jones_element_batch: angle_deg must be finite")
     a = torch.deg2rad(a_raw)
+    d = None
+    if kind == "retarder":
+        d_raw = _tens(retardance_deg, device, dtype)
+        if not bool(torch.isfinite(d_raw).all()):
+            raise ValueError("jones_element_batch: retardance_deg must be finite")
+        d = torch.deg2rad(d_raw)
+        a, d = torch.broadcast_tensors(a, d)
     c, s = torch.cos(a), torch.sin(a)
     r = torch.stack((torch.stack((c, -s), -1), torch.stack((s, c), -1)), -2).to(torch.complex128 if a.dtype == torch.float64 else torch.complex64)
     if kind == "rotator":
@@ -71,16 +78,9 @@ def jones_element_batch(kind, angle_deg=0.0, retardance_deg=90.0, device="cpu", 
     if kind == "polarizer":
         j0[..., 0, 0] = 1.0
     else:
-        if kind == "retarder":
-            d_raw = _tens(retardance_deg, device, dtype)
-            if not bool(torch.isfinite(d_raw).all()):
-                raise ValueError("jones_element_batch: retardance_deg must be finite")
-            d = torch.deg2rad(d_raw)
-        else:
+        if d is None:
             d = \
             torch.deg2rad(torch.full_like(a, {"quarter_wave": 90.0, "half_wave": 180.0}[kind]))
-        d = d.expand_as(a) if d.ndim <= a.ndim else d
-        r = r.expand(d.shape + (2, 2))
         j0 = torch.zeros_like(r)
         j0[..., 0, 0] = torch.polar(torch.ones_like(d), -0.5 * d)
         j0[..., 1, 1] = torch.polar(torch.ones_like(d), 0.5 * d)
@@ -149,6 +149,9 @@ def chain(matrices):
 
 def stokes_from_jones_batch(state):
     """``(..., 2)`` の Jones ベクトル → ``(..., 4)`` の Stokes。``optics.stokes_from_jones`` の式。"""
+    if not bool(torch.isfinite(state).all()):
+        count = int((~torch.isfinite(state)).sum())
+        raise ValueError("stokes_from_jones_batch: state has %d non-finite value(s) (NaN/Inf)" % count)
     ex, ey = state[..., 0], state[..., 1]
     a, b = ex.abs() ** 2, ey.abs() ** 2
     cross = ex * torch.conj(ey)
@@ -242,6 +245,9 @@ def stokes_analyze_batch(stokes):
 
     S0 == 0 の画素は全部 NaN(スカラー版は例外、場では暗い画素が普通に在るので印で返す)。
     """
+    if not bool(torch.isfinite(stokes).all()):
+        count = int((~torch.isfinite(stokes)).sum())
+        raise ValueError("stokes_analyze_batch: stokes has %d non-finite value(s) (NaN/Inf)" % count)
     s0, s1, s2, s3 = stokes[..., 0], stokes[..., 1], stokes[..., 2], stokes[..., 3]
     pol = _pol_norm(s1, s2, s3)
     if bool(((s0 < 0) | (pol > s0 * (1.0 + 1e-9) + _realisable_slack(s0))).any()):

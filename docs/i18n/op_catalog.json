@@ -180,16 +180,16 @@
    "zh": "返回点列 y 的单边幅度谱 ``(freqs, magnitude)``。"
   },
   "signal1d.highpass": {
-   "fp": "c3c86b8bd5cd",
-   "ja": "点列 y をハイパス(トレンド=低周波を除き、細部・エッジ・変動だけ残す)。",
-   "en": "High-pass the point sequence y (remove the trend = low frequencies, keep only detail, edges and variation).",
-   "zh": "对点列 y 做高通(去掉趋势 = 低频，只保留细节、边缘与变动)。"
+   "fp": "20469ccf3e7e",
+   "ja": "点列 y をハイパス(トレンド=低周波を除き、細部・エッジ・変動だけ残す)。cutoff は ``[0,1]``。",
+   "en": "High-pass the point sequence y (remove the trend = low frequencies, keep only detail, edges and variation). cutoff must be in ``[0,1]``.",
+   "zh": "对点列 y 做高通(去掉趋势 = 低频，只保留细节、边缘与变动)。cutoff 必须在 ``[0,1]`` 内。"
   },
   "signal1d.lowpass": {
-   "fp": "69122f74b8fd",
-   "ja": "点列 y をローパス(高周波=ノイズ/細部を落として平滑化)。cutoff=ナイキスト割合。",
-   "en": "Low-pass the point sequence y (drop high frequencies = noise / detail, i.e. smooth). cutoff = fraction of Nyquist.",
-   "zh": "对点列 y 做低通(去掉高频 = 噪声/细节，即平滑)。cutoff = 奈奎斯特比例。"
+   "fp": "8a3a9ed5ee20",
+   "ja": "点列 y をローパス(高周波=ノイズ/細部を落として平滑化)。cutoff=ナイキスト割合 ``[0,1]``。",
+   "en": "Low-pass the point sequence y (drop high frequencies = noise / detail, i.e. smooth). cutoff is a Nyquist fraction in ``[0,1]``.",
+   "zh": "对点列 y 做低通(去掉高频 = 噪声/细节，即平滑)。cutoff 是 ``[0,1]`` 内的奈奎斯特比例。"
   },
   "signal1d.poly_eval": {
    "fp": "363018bfa93e",

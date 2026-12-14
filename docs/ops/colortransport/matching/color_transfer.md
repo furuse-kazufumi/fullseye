@@ -8,7 +8,7 @@ gpu: なし
 examples: [color_transport]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # color_transfer — COLORTRANSPORT `matching` op
@@ -48,7 +48,7 @@ Returns
 ndarray
     ``src`` と同じ形の sRGB ``[0, 1]``(色域外は切り詰められる)。
 
-空の入力(``src`` が 0 要素)は ValueError。
+空の入力(``src`` または ``ref`` が 0 要素)は ValueError。
 
 ## 背景知識ガイド(この op の手前にある物理・規約)
 

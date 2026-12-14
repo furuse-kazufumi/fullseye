@@ -254,6 +254,42 @@ jobs:
           tests/test_docs_index_reachable.py tests/test_docs_index_numbers.py
           tests/test_i18n_docs.py tests/test_capabilities.py tests/test_wingpoc_gallery.py
 
+  # Windows の NumPy 1.x は既定整数が int32。通常の行列へ混ぜず 1 job だけで、
+  # shape の積・bool/int32 の累積和が上限検査を巻き戻さないことを直接見る。
+  numpy1-windows:
+    name: Windows NumPy 1.x integer-width gates
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+      FULLSEYE_NO_SHORTCUTS: "1"
+      OMP_NUM_THREADS: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: pip と証明書を更新(eMudhra / emSign の中間 CA 失効 = pip>=26.2.2・certifi>=2026.10.19)
+        run: python -m pip install --upgrade "pip>=26.2.2" "certifi>=2026.10.19"
+      - name: Install the NumPy 1.x compatibility lane
+        run: |
+          python -m pip install "numpy==1.26.*" "scipy==1.14.*" "pytest>=9.0.3"
+          python -m pip install --no-deps -e .
+      - name: Run integer-width gates and short existing neighbours
+        run: >
+          python -P -B -m pytest -p no:xdist -q
+          tests/test_fixbh46_numpy1_int32_wrap.py
+          tests/test_rangedoppler.py::TestDesign::test_cube_size_is_reported_before_it_is_allocated
+          tests/test_rangedoppler.py::TestFailClosed::test_size_cap_bites_before_the_complex128_promotion
+          tests/test_render3d.py::test_mesh_to_sdf_respects_voxel_cap
+          tests/test_render3d.py::test_render_caps_output_pixels
+          tests/test_ctscan.py::test_filter_matches_tomography_on_the_cpu
+          tests/test_precision_union.py::test_nbytes_matches_component_sum
+          tests/test_precision_union.py::test_integer_roundtrip_is_lossless
+
   core-minimal:
     name: core (numpy+scipy only)
     runs-on: ubuntu-latest
@@ -562,6 +598,14 @@ jobs:
           pip uninstall -y opencv-python
           pip install "opencv-contrib-python>=4.8.1.78"
           python -c "import torch, kornia, mahotas, cv2; print(torch.__version__, cv2.__version__); assert hasattr(cv2, 'xfeatures2d')"
+      - name: Registry and Studio timer pressure plugins
+        run: |
+          mapfile -t registry_pressure < tools/ci_registry_pressure_tests.txt
+          python -m pytest -p no:xdist -q -p tests.registry_pollution_plugin \
+            "${registry_pressure[@]}"
+          mapfile -t timer_pressure < tools/ci_timer_pressure_tests.txt
+          python -m pytest -p no:xdist -q -p tests.timer_pressure_plugin \
+            "${timer_pressure[@]}"
       - name: The test selection (PR only)
         if: needs.changes.outputs.mode == 'selected'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2

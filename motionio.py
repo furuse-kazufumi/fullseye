@@ -15,19 +15,26 @@ stdlib + numpy だけ。
 """
 from __future__ import annotations
 
+import io
 import math
 import os
+import operator
+import zipfile
 
 import numpy as np
 
 __all__ = [
     "read_bvh", "read_events", "events_to_frames",
-    "MAX_EVENT_DIMENSION", "MAX_EVENT_FRAME_BYTES",
+    "MAX_EVENT_DIMENSION", "MAX_EVENT_FRAME_BYTES", "MAX_EVENT_ARRAY_BYTES",
 ]
 
 # 画像の一辺とフレーム化バッファの上限。/ Explicit bounds for untrusted event files.
 MAX_EVENT_DIMENSION = 1 << 16
 MAX_EVENT_FRAME_BYTES = 512 * 1024 * 1024
+# NPY/NPZ event arrays have the same explicit 512 MiB budget as frame output.
+# 入力配列も frame 出力と同じ 512 MiB を超えたら、確保前に拒否する。
+MAX_EVENT_ARRAY_BYTES = MAX_EVENT_FRAME_BYTES
+_MAX_EVENT_NPY_HEADER_BYTES = 10_000
 
 
 # ── BVH ──────────────────────────────────────────────────────────────────────────── #
@@ -197,6 +204,94 @@ def _guess_columns(A: np.ndarray) -> dict:
     return {"x": xy[0], "y": xy[1], "t": tcol, "p": pcol}
 
 
+def _event_npy_header(stream, src: str) -> int:
+    """Read only an event NPY header / event NPY の見出しだけを上限付きで読む。"""
+    try:
+        version = np.lib.format.read_magic(stream)
+    except (EOFError, ValueError) as exc:
+        raise ValueError("read_events: %s has an invalid NPY header (%s)" % (src, exc)) from None
+    if version == (1, 0):
+        length_size = 2
+        read_header = np.lib.format.read_array_header_1_0
+    elif version in ((2, 0), (3, 0)):
+        length_size = 4
+        read_header = np.lib.format.read_array_header_2_0
+    else:
+        raise ValueError("read_events: %s has an unsupported NPY version %r" % (src, version))
+    length_raw = stream.read(length_size)
+    if len(length_raw) != length_size:
+        raise ValueError("read_events: %s has a truncated NPY header length" % src)
+    header_size = int.from_bytes(length_raw, "little")
+    if header_size > _MAX_EVENT_NPY_HEADER_BYTES:
+        raise ValueError("read_events: %s declares a %d-byte NPY header, over the %d-byte limit"
+                         % (src, header_size, _MAX_EVENT_NPY_HEADER_BYTES))
+    header = stream.read(header_size)
+    if len(header) != header_size:
+        raise ValueError("read_events: %s has a truncated NPY header" % src)
+    try:
+        shape, _fortran, dtype = read_header(io.BytesIO(length_raw + header),
+                                              max_header_size=_MAX_EVENT_NPY_HEADER_BYTES)
+    except (EOFError, SyntaxError, TypeError, ValueError) as exc:
+        raise ValueError("read_events: %s has an invalid NPY header (%s)" % (src, exc)) from None
+    if dtype.hasobject:
+        raise ValueError("read_events: %s has an object NPY dtype; refusing before allocation" % src)
+    try:
+        dims = tuple(operator.index(dim) for dim in shape)
+    except TypeError:
+        raise ValueError("read_events: %s has non-integer NPY dimensions %r" % (src, shape)) from None
+    if any(dim < 0 for dim in dims):
+        raise ValueError("read_events: %s has a negative NPY dimension %r" % (src, dims))
+    raw_bytes = math.prod(dims) * dtype.itemsize
+    if raw_bytes > MAX_EVENT_ARRAY_BYTES:
+        raise ValueError("read_events: %s declares %d raw bytes, over the %d-byte limit; "
+                         "refusing before allocation"
+                         % (src, raw_bytes, MAX_EVENT_ARRAY_BYTES))
+    return raw_bytes
+
+
+def _check_event_npy(path: str) -> None:
+    """Validate NPY size before NumPy materialises it / NPY を確保前に検査する。"""
+    with open(path, "rb") as stream:
+        raw_bytes = _event_npy_header(stream, path)
+        payload_bytes = os.fstat(stream.fileno()).st_size - stream.tell()
+    if payload_bytes != raw_bytes:
+        raise ValueError("read_events: %s declares %d raw bytes but contains %d bytes"
+                         % (path, raw_bytes, payload_bytes))
+
+
+def _check_event_npz(path: str) -> None:
+    """Validate selected NPZ members before they are decompressed / NPZ を展開前に検査する。"""
+    try:
+        with zipfile.ZipFile(path, "r") as archive:
+            members = [(info.filename[:-4], info) for info in archive.infolist()
+                       if not info.is_dir() and info.filename.endswith(".npy")]
+            if not members:
+                raise ValueError("read_events: %s contains no NPY arrays" % path)
+            keys = [key for key, _info in members]
+            if len(set(keys)) != len(keys):
+                raise ValueError("read_events: %s contains duplicate NPY member names" % path)
+            if all(any(alias in keys for alias in aliases) for aliases in _ALIASES.values()):
+                selected = [next((key, info) for key, info in members if key in aliases)
+                            for aliases in _ALIASES.values()]
+            else:
+                selected = members[:1]
+            total_raw_bytes = 0
+            for key, info in selected:
+                with archive.open(info, "r") as stream:
+                    raw_bytes = _event_npy_header(stream, "%s:%s" % (path, key))
+                    payload_bytes = info.file_size - stream.tell()
+                if payload_bytes != raw_bytes:
+                    raise ValueError("read_events: %s:%s declares %d raw bytes but ZipInfo.file_size "
+                                     "contains %d bytes" % (path, key, raw_bytes, payload_bytes))
+                total_raw_bytes += raw_bytes
+                if total_raw_bytes > MAX_EVENT_ARRAY_BYTES:
+                    raise ValueError("read_events: %s declares %d raw bytes across selected arrays, over "
+                                     "the %d-byte limit; refusing before allocation"
+                                     % (path, total_raw_bytes, MAX_EVENT_ARRAY_BYTES))
+    except zipfile.BadZipFile as exc:
+        raise ValueError("read_events: %s is not a valid NPZ archive (%s)" % (path, exc)) from None
+
+
 def read_events(path) -> dict:
     """イベントカメラのイベント列を読む(.txt / .csv / .npy / .npz)。
 
@@ -209,16 +304,24 @@ def read_events(path) -> dict:
     ext = os.path.splitext(p_)[1].lower()
     named = None
     if ext in (".npy", ".npz"):
-        obj = np.load(p_, allow_pickle=False)
-        if isinstance(obj, np.lib.npyio.NpzFile):
-            keys = list(obj.keys())
-            if all(any(a in keys for a in al) for al in _ALIASES.values()):
-                named = {k: np.asarray(obj[next(a for a in al if a in keys)]) for k, al in _ALIASES.items()}
-                A = None
-            else:
-                A = np.asarray(obj[keys[0]])
+        if ext == ".npy":
+            _check_event_npy(p_)
         else:
-            A = obj
+            _check_event_npz(p_)
+        obj = np.load(p_, allow_pickle=False)
+        try:
+            if isinstance(obj, np.lib.npyio.NpzFile):
+                keys = list(obj.keys())
+                if all(any(a in keys for a in al) for al in _ALIASES.values()):
+                    named = {k: np.asarray(obj[next(a for a in al if a in keys)]) for k, al in _ALIASES.items()}
+                    A = None
+                else:
+                    A = np.asarray(obj[keys[0]])
+            else:
+                A = obj
+        finally:
+            if isinstance(obj, np.lib.npyio.NpzFile):
+                obj.close()
         if named is None and A.dtype.names:
             nm = A.dtype.names
             named = {k: np.asarray(A[next(a for a in al if a in nm)]) for k, al in _ALIASES.items()}

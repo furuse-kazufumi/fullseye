@@ -175,7 +175,8 @@ def compare_to_golden(image, golden, *, align=True, max_shift=None, mask=None,
     # 連結成分の番号を「残した成分だけ」で振り直す(落とした成分の番号が飛ばない)。
     if n:
         remap = np.zeros(n + 1, dtype=labels.dtype)
-        remap[np.flatnonzero(keep)] = np.arange(1, int(keep.sum()) + 1)
+        remap[np.flatnonzero(keep)] = np.arange(
+            1, int(np.sum(keep, dtype=np.int64)) + 1)
         labels = remap[labels]
     return {"measurements": meas, "diff": diff, "defect_mask": defect_mask, "labels": labels,
             "valid": valid, "aligned": aligned}

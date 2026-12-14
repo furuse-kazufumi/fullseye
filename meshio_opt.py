@@ -68,6 +68,7 @@ from __future__ import annotations
 
 import binascii
 import io
+import json
 import os
 import operator
 import struct
@@ -184,8 +185,10 @@ def _quat_to_mat(q) -> np.ndarray:
     """Unit quaternion [x, y, z, w] (glTF order) -> 3x3 rotation matrix."""
     x, y, z, w = (float(v) for v in q)
     n = x * x + y * y + z * z + w * w
-    if n <= 0.0:
-        return np.eye(3)
+    if not np.isfinite(n) or n <= 0.0:
+        raise ValueError("glTF node rotation quaternion must have finite non-zero length")
+    # glTF は単位 quaternion を要求する。有限な非単位入力は従来互換のため正規化して解釈する。
+    # glTF requires unit quaternions; normalize finite non-unit input for compatibility.
     s = 2.0 / n
     xx, yy, zz = x * x * s, y * y * s, z * z * s
     xy, xz, yz = x * y * s, x * z * s, y * z * s
@@ -241,18 +244,128 @@ def _node_local_matrix(node) -> np.ndarray:
     return M
 
 
+def _gltf_nonnegative_integer(value, what: str, src: str) -> int:
+    """Require a non-negative glTF structural integer / 構造値を厳密な非負整数にする。"""
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("%s: %s must be a non-negative integer, got %r" % (src, what, value))
+    try:
+        result = operator.index(value)
+    except TypeError:
+        raise ValueError("%s: %s must be a non-negative integer, got %r" %
+                         (src, what, value)) from None
+    if result < 0:
+        raise ValueError("%s: %s must be a non-negative integer, got %d" % (src, what, result))
+    return int(result)
+
+
 def _gltf_declared_buffer_length(buf, index: int, src: str):
     raw_length = getattr(buf, "byteLength", None)
     if raw_length is None:
         raise ValueError("%s: buffer %d is missing byteLength" % (src, index))
+    return _gltf_nonnegative_integer(raw_length, "buffer %d byteLength" % index, src)
+
+
+def _gltf_raw_document(path: str, src: str):
+    """Read glTF JSON before backend coercion / backend が値を丸める前の JSON を読む。"""
     try:
-        length = operator.index(raw_length)
-    except TypeError:
-        raise ValueError("%s: buffer %d has an invalid byteLength %r" %
-                         (src, index, raw_length)) from None
-    if length < 0:
-        raise ValueError("%s: buffer %d has a negative byteLength %d" % (src, index, length))
-    return int(length)
+        with open(path, "rb") as stream:
+            first = stream.read(12)
+            if first[:4] != b"glTF":
+                stream.seek(0)
+                raw_json = stream.read()
+            else:
+                if len(first) != 12:
+                    raise ValueError("truncated GLB header")
+                _magic, version, total_length = struct.unpack("<4sII", first)
+                if version != 2:
+                    raise ValueError("unsupported GLB version %d" % version)
+                if total_length < 20 or total_length > os.fstat(stream.fileno()).st_size:
+                    raise ValueError("invalid GLB length %d" % total_length)
+                chunk_head = stream.read(8)
+                if len(chunk_head) != 8:
+                    raise ValueError("truncated GLB JSON chunk header")
+                chunk_length, chunk_type = struct.unpack("<I4s", chunk_head)
+                if chunk_type != b"JSON" or chunk_length > total_length - 20:
+                    raise ValueError("missing or invalid GLB JSON chunk")
+                raw_json = stream.read(chunk_length)
+                if len(raw_json) != chunk_length:
+                    raise ValueError("truncated GLB JSON chunk")
+        document = json.loads(raw_json)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("%s: not a valid glTF/GLB JSON declaration (%s)" % (src, exc)) from None
+    if not isinstance(document, dict):
+        raise ValueError("%s: glTF JSON declaration must be an object" % src)
+    return document
+
+
+def _gltf_raw_entries(document, name: str):
+    """Return a JSON array or no entries / JSON 配列だけを構造検査の対象にする。"""
+    values = document.get(name, [])
+    return values if isinstance(values, list) else []
+
+
+def _validate_gltf_raw_integers(path: str, src: str) -> None:
+    """Reject structural JSON coercions before decoding / 構造整数の丸め受理を復号前に防ぐ。"""
+    document = _gltf_raw_document(path, src)
+    for i, buffer in enumerate(_gltf_raw_entries(document, "buffers")):
+        if isinstance(buffer, dict):
+            _gltf_nonnegative_integer(buffer.get("byteLength"), "buffer %d byteLength" % i, src)
+    for i, view in enumerate(_gltf_raw_entries(document, "bufferViews")):
+        if isinstance(view, dict):
+            _gltf_nonnegative_integer(view.get("buffer"), "bufferView %d buffer" % i, src)
+            _gltf_nonnegative_integer(view.get("byteLength"),
+                                      "bufferView %d byteLength" % i, src)
+            for key in ("byteOffset", "byteStride"):
+                if key in view:
+                    _gltf_nonnegative_integer(view[key], "bufferView %d %s" % (i, key), src)
+    for i, accessor in enumerate(_gltf_raw_entries(document, "accessors")):
+        if isinstance(accessor, dict):
+            if accessor.get("bufferView") is not None:
+                _gltf_nonnegative_integer(accessor["bufferView"], "accessor %d bufferView" % i, src)
+            _gltf_nonnegative_integer(accessor.get("count"), "accessor %d count" % i, src)
+            component_type = _gltf_nonnegative_integer(
+                accessor.get("componentType"), "accessor %d componentType" % i, src)
+            if component_type not in _GLTF_COMPONENT:
+                raise ValueError("%s: accessor %d unknown componentType %r" %
+                                 (src, i, component_type))
+            accessor_type = accessor.get("type")
+            if not isinstance(accessor_type, str) or accessor_type not in _GLTF_NCOMP:
+                raise ValueError("%s: accessor %d unknown type %r" %
+                                 (src, i, accessor_type))
+            if "byteOffset" in accessor:
+                _gltf_nonnegative_integer(accessor["byteOffset"], "accessor %d byteOffset" % i, src)
+    for i, mesh in enumerate(_gltf_raw_entries(document, "meshes")):
+        if not isinstance(mesh, dict):
+            continue
+        primitives = mesh.get("primitives", [])
+        if not isinstance(primitives, list):
+            continue
+        for j, primitive in enumerate(primitives):
+            if not isinstance(primitive, dict):
+                continue
+            prefix = "mesh %d primitive %d" % (i, j)
+            if "mode" in primitive:
+                _gltf_nonnegative_integer(primitive["mode"], "%s mode" % prefix, src)
+            if "indices" in primitive and primitive["indices"] is not None:
+                _gltf_nonnegative_integer(primitive["indices"], "%s indices accessor" % prefix, src)
+            attributes = primitive.get("attributes")
+            if isinstance(attributes, dict) and "POSITION" in attributes:
+                _gltf_nonnegative_integer(attributes["POSITION"], "%s POSITION accessor" % prefix, src)
+    for i, node in enumerate(_gltf_raw_entries(document, "nodes")):
+        if not isinstance(node, dict):
+            continue
+        if "mesh" in node and node["mesh"] is not None:
+            _gltf_nonnegative_integer(node["mesh"], "node %d mesh index" % i, src)
+        children = node.get("children", [])
+        if isinstance(children, list):
+            for j, child in enumerate(children):
+                _gltf_nonnegative_integer(child, "node %d child %d index" % (i, j), src)
+    for i, scene in enumerate(_gltf_raw_entries(document, "scenes")):
+        if isinstance(scene, dict) and isinstance(scene.get("nodes", []), list):
+            for j, node in enumerate(scene["nodes"]):
+                _gltf_nonnegative_integer(node, "scene %d node %d index" % (i, j), src)
+    if document.get("scene") is not None:
+        _gltf_nonnegative_integer(document["scene"], "scene index", src)
 
 
 def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
@@ -306,15 +419,17 @@ def _read_accessor(gltf, buffers, ai: int, src: str, *, indices: bool = False) -
 
     Sparse accessors are not supported (they carry no dense geometry in the meshes
     this reader targets); an accessor without a bufferView is rejected."""
+    ai = _gltf_nonnegative_integer(ai, "accessor index", src)
     accessors = getattr(gltf, "accessors", None) or []
     if ai < 0 or ai >= len(accessors):
         raise ValueError("%s: accessor index %d out of range" % (src, ai))
     acc = accessors[ai]
     if getattr(acc, "sparse", None) is not None:
         raise ValueError("%s: sparse accessors are not supported" % src)
-    bvi = getattr(acc, "bufferView", None)
-    if bvi is None:
+    raw_bvi = getattr(acc, "bufferView", None)
+    if raw_bvi is None:
         raise ValueError("%s: accessor %d has no bufferView" % (src, ai))
+    bvi = _gltf_nonnegative_integer(raw_bvi, "accessor %d bufferView" % ai, src)
     ctype = getattr(acc, "componentType", None)
     if ctype not in _GLTF_COMPONENT:
         raise ValueError("%s: accessor %d unknown componentType %r" % (src, ai, ctype))
@@ -329,15 +444,17 @@ def _read_accessor(gltf, buffers, ai: int, src: str, *, indices: bool = False) -
                          % (src, ai, atype))
     comp = np.dtype(_GLTF_COMPONENT[ctype])
     ncomp = _GLTF_NCOMP[atype]
-    count = int(getattr(acc, "count", 0) or 0)
+    count = _gltf_nonnegative_integer(getattr(acc, "count", None),
+                                      "accessor %d count" % ai, src)
     _check_count(count, "accessor elements", MAX_VERTICES, "MAX_VERTICES", src)
 
     bviews = getattr(gltf, "bufferViews", None) or []
     if bvi < 0 or bvi >= len(bviews):
         raise ValueError("%s: bufferView index %d out of range" % (src, bvi))
     bv = bviews[bvi]
-    bi = int(getattr(bv, "buffer", -1))
-    if bi < 0 or bi >= len(buffers):
+    bi = _gltf_nonnegative_integer(getattr(bv, "buffer", None),
+                                   "bufferView %d buffer" % bvi, src)
+    if bi >= len(buffers):
         raise ValueError("%s: bufferView %d references missing buffer %d" % (src, bvi, bi))
     data = buffers[bi]
     buffer_specs = getattr(gltf, "buffers", None) or []
@@ -352,30 +469,28 @@ def _read_accessor(gltf, buffers, ai: int, src: str, *, indices: bool = False) -
     buffer_end = len(data) if declared_length is None else declared_length
     elem = comp.itemsize * ncomp
     raw_view_offset = getattr(bv, "byteOffset", None)
-    view_offset = int(raw_view_offset or 0)
+    view_offset = 0 if raw_view_offset is None else _gltf_nonnegative_integer(
+        raw_view_offset, "bufferView %d byteOffset" % bvi, src)
     raw_view_length = getattr(bv, "byteLength", None)
-    if view_offset < 0:
-        raise ValueError("%s: bufferView %d has a negative byteOffset" % (src, bvi))
-    view_end = buffer_end
-    if raw_view_length is not None:
-        view_length = int(raw_view_length)
-        if view_length < 0 or view_offset > buffer_end or view_length > buffer_end - view_offset:
-            raise ValueError("%s: bufferView %d lies outside buffer %d" % (src, bvi, bi))
-        view_end = view_offset + view_length
+    if raw_view_length is None:
+        raise ValueError("%s: bufferView %d is missing byteLength" % (src, bvi))
+    view_length = _gltf_nonnegative_integer(raw_view_length,
+                                            "bufferView %d byteLength" % bvi, src)
+    if view_offset > buffer_end or view_length > buffer_end - view_offset:
+        raise ValueError("%s: bufferView %d lies outside buffer %d" % (src, bvi, bi))
+    view_end = view_offset + view_length
     raw_stride = getattr(bv, "byteStride", None)
     if raw_stride is None:
         stride = elem
     else:
-        try:
-            stride = int(raw_stride)
-        except (TypeError, ValueError, OverflowError):
-            raise ValueError("%s: accessor %d has an invalid byteStride %r" % (src, ai, raw_stride)) from None
+        stride = _gltf_nonnegative_integer(raw_stride, "accessor %d byteStride" % ai, src)
         if stride < elem or stride % 4 or stride > MAX_GLTF_BYTE_STRIDE:
             raise ValueError("%s: accessor %d byteStride %d must be >= %d, a multiple of 4, and <= %d"
                              % (src, ai, stride, elem, MAX_GLTF_BYTE_STRIDE))
     raw_accessor_offset = getattr(acc, "byteOffset", None)
-    accessor_offset = int(raw_accessor_offset or 0)
-    if accessor_offset < 0 or accessor_offset % comp.itemsize:
+    accessor_offset = 0 if raw_accessor_offset is None else _gltf_nonnegative_integer(
+        raw_accessor_offset, "accessor %d byteOffset" % ai, src)
+    if accessor_offset % comp.itemsize:
         raise ValueError("%s: accessor %d byteOffset %d is not aligned to component size %d"
                          % (src, ai, accessor_offset, comp.itemsize))
     start = view_offset + accessor_offset
@@ -399,7 +514,7 @@ def _triangulate_indices(idx: np.ndarray, mode, src: str) -> np.ndarray:
     non-triangle modes return an empty face array (the caller skips the primitive).
     """
     idx = np.asarray(idx, np.int64).ravel()
-    m = _MODE_TRIANGLES if mode is None else int(mode)
+    m = _MODE_TRIANGLES if mode is None else _gltf_nonnegative_integer(mode, "primitive mode", src)
     if m == _MODE_TRIANGLES:
         if idx.size % 3:
             raise ValueError("%s: TRIANGLES primitive has %d indices, not a multiple of 3"
@@ -428,22 +543,15 @@ def _iter_mesh_nodes(gltf, src: str):
     scene_i = getattr(gltf, "scene", None)
 
     def node_index(value, relation):
-        try:
-            index = operator.index(value)
-        except TypeError:
-            raise ValueError("%s: %s node index must be an integer, got %r" %
-                             (src, relation, value)) from None
-        if index < 0 or index >= len(nodes):
+        index = _gltf_nonnegative_integer(value, "%s node index" % relation, src)
+        if index >= len(nodes):
             raise ValueError("%s: %s node index %d out of range for %d nodes" %
                              (src, relation, index, len(nodes)))
         return int(index)
 
     if scene_i is not None:
-        try:
-            selected_scene = operator.index(scene_i)
-        except TypeError:
-            raise ValueError("%s: scene index must be an integer, got %r" % (src, scene_i)) from None
-        if selected_scene < 0 or selected_scene >= len(scenes):
+        selected_scene = _gltf_nonnegative_integer(scene_i, "scene index", src)
+        if selected_scene >= len(scenes):
             raise ValueError("%s: scene index %d out of range for %d scenes" %
                              (src, selected_scene, len(scenes)))
         roots = list(getattr(scenes[selected_scene], "nodes", None) or [])
@@ -470,7 +578,7 @@ def _iter_mesh_nodes(gltf, src: str):
             raise ValueError("glTF node %d world transform contains non-finite values" % ni)
         mi = getattr(node, "mesh", None)
         if mi is not None:
-            yield node, int(mi), world
+            yield node, _gltf_nonnegative_integer(mi, "node mesh index", src), world
         for c in (getattr(node, "children", None) or []):
             stack.append((node_index(c, "child"), world))
 
@@ -499,6 +607,7 @@ def read_gltf(path: str) -> list:
     """
     src = str(path)
     _stat_or_raise(src)
+    _validate_gltf_raw_integers(src, src)
     pygltflib = _need("pygltflib", "read_gltf", "pygltflib")
     try:
         gltf = pygltflib.GLTF2().load(src)
@@ -516,6 +625,7 @@ def read_gltf(path: str) -> list:
     accessor_cache = {}
 
     def accessor(ai, *, indices=False):
+        ai = _gltf_nonnegative_integer(ai, "accessor index", src)
         key = (ai, indices)
         if key not in accessor_cache:
             accessor_cache[key] = _read_accessor(gltf, buffers, ai, src, indices=indices)
@@ -530,11 +640,11 @@ def read_gltf(path: str) -> list:
             pos_ai = getattr(attrs, "POSITION", None) if attrs is not None else None
             if pos_ai is None:
                 continue                                # nothing to place (e.g. pure morph target)
-            V = _finite_points(accessor(int(pos_ai))
-                               .astype(np.float64), "vertices", src)
+            V = _finite_points(accessor(pos_ai)
+                                .astype(np.float64), "vertices", src)
             idx_ai = getattr(prim, "indices", None)
             if idx_ai is not None:
-                idx = accessor(int(idx_ai), indices=True).astype(np.int64).ravel()
+                idx = accessor(idx_ai, indices=True).astype(np.int64).ravel()
             else:
                 idx = np.arange(V.shape[0], dtype=np.int64)
             F = _triangulate_indices(idx, getattr(prim, "mode", None), src)

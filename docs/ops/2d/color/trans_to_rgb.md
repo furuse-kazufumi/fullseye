@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_color_artistic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # trans_to_rgb — 2D `color` op
@@ -44,7 +44,9 @@ RGB 色空間への変換）に相当するとされるが、**実装は HSV→R
 ``trans_from_rgb`` は a で 4 色空間（HSV/Lab/YUV/XYZ）を選べるのに対し、
 この逆変換は常に入力を HSV とみなして ``cv2.COLOR_HSV2RGB`` を掛ける。
 Lab/YUV/XYZ から呼んだ場合は色空間の解釈を誤ったまま変換するため、
-出力は破綻した色になる。a, b は未使用。
+出力は破綻した色になる。a, b は未使用。OpenCV が無い環境では、同じ
+8bit 出力になる NumPy 実装を使う。
+Without OpenCV, the NumPy HSV inverse preserves the same 8-bit output.
 
 ## 詳しい使い方ガイド
 

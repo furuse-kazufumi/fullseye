@@ -6,6 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Smooths a contour by band-limiting it with a complex FFT.</p>
 <p>Treats the contour as the complex signal z(t)=x(t)+i·y(t), applies an FFT, keeps only the <code style="color:#22d3bf">keep</code> low frequencies (and their symmetric components), and transforms back. The smaller keep is, the smoother (high frequencies = detail/noise are dropped). If keep is at least the total number of frequencies, it is the identity. Returns (N,2) with the same number of points as the input.</p>
+<p>An explicitly repeated closing point is excluded from the FFT samples and restored exactly, so smoothing preserves both point count and closure representation.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

@@ -8,7 +8,8 @@ correlation はここ)を集約する。GPU=torch cu128 / RTX5090。cv2/HALCON �
 from __future__ import annotations
 
 import numpy as np
-from backend_safe import require_finite, require_int_param, require_positive_finite
+from backend_safe import (_mark_undefined_normals, require_finite,
+                          require_int_param, require_positive_finite)
 
 # torch は import 時ではなく初回使用時に読み込む(実測 ~700 ms を起動から外す)。
 # torch_lazy が旧 _TorchMissing の役割も兼ねる: 不在なら使用時に明確な ImportError、
@@ -173,6 +174,34 @@ def gaussians_to_voxel(means, scales, opacities, size, bounds, device="cpu"):
     return vol.detach().cpu().numpy().astype(np.float64)
 
 
+def _validated_mesh_faces(vertices, faces, op: str):
+    """Validate mesh vertices and triangle indices / 頂点と (F, 3) 整数 face を検査する。"""
+    try:
+        V = np.asarray(vertices, np.float64)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: vertices must be a (V, 3) array" % op) from None
+    if V.size == 0:
+        raise ValueError("%s: vertices is empty — pass at least one element" % op)
+    if V.ndim != 2 or V.shape[1] != 3:
+        raise ValueError("%s: vertices must be a (V, 3) array" % op)
+    try:
+        raw_faces = np.asarray(faces)
+    except (TypeError, ValueError):
+        raise ValueError("%s: faces must contain integer-valued indices" % op) from None
+    if raw_faces.ndim != 2 or raw_faces.shape[1] != 3 or raw_faces.shape[0] < 1:
+        raise ValueError("%s: faces must be a non-empty (F, 3) array" % op)
+    if raw_faces.dtype.kind in "iu":
+        pass
+    elif raw_faces.dtype.kind == "f":
+        if not np.isfinite(raw_faces).all() or not np.equal(raw_faces, np.floor(raw_faces)).all():
+            raise ValueError("%s: faces must contain finite integer-valued indices" % op)
+    else:
+        raise ValueError("%s: faces must contain integer-valued indices" % op)
+    if (raw_faces < 0).any() or (raw_faces >= V.shape[0]).any():
+        raise ValueError("%s: face index out of range for %d vertices" % (op, V.shape[0]))
+    return V, raw_faces.astype(np.int64, copy=False)
+
+
 def mesh_to_voxel(vertices, faces, size, bounds=None, samples=40000,
                   device="cpu", smooth=0.8):
     """mesh(頂点+面)→ 密度 voxel。面上を一様サンプリング → splat(mesh 行を全手法へ接続)。
@@ -192,8 +221,7 @@ def mesh_to_voxel(vertices, faces, size, bounds=None, samples=40000,
     """
     if np.asarray(vertices).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("mesh_to_voxel: vertices is empty — pass at least one element")
-    V = np.asarray(vertices, np.float64)
-    Fc = np.asarray(faces, np.int64)
+    V, Fc = _validated_mesh_faces(vertices, faces, "mesh_to_voxel")
     tri = V[Fc]                                          # (F,3,3)
     areas = 0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0],
                                           tri[:, 2] - tri[:, 0]), axis=1)
@@ -460,6 +488,19 @@ def match_shape_3d(vol, template, device="cpu", mc=0.05, subvoxel=True):
     return np.array([float(score[idx])] + pos)
 
 
+def _finite_point_cloud(points, op: str, name: str) -> np.ndarray:
+    """Coerce one finite (N, 3) cloud / 有限な (N, 3) 点群だけを受け入れる。"""
+    try:
+        P = np.asarray(points, np.float64)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be a finite (N, 3) cloud" % (op, name)) from None
+    if P.size == 0:
+        return np.zeros((0, 3), np.float64)
+    if P.ndim != 2 or P.shape[1] != 3 or not np.isfinite(P).all():
+        raise ValueError("%s: %s must be a finite (N, 3) cloud" % (op, name))
+    return P
+
+
 def moment_axes(points, weights=None):
     """点群/重み付き点の **重心 + 主軸**(慣性テンソルの固有ベクトル)。姿勢推定の基礎。
 
@@ -480,7 +521,7 @@ def moment_axes(points, weights=None):
     """
     if (len(points) if isinstance(points, (list, tuple)) else points.numel() if hasattr(points, "numel") else np.asarray(points).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("moment_axes: points is empty — pass at least one element")
-    P = np.asarray(points, np.float64)
+    P = _finite_point_cloud(points, "moment_axes", "points")
     w = np.ones(len(P), dtype=np.float64) if weights is None else np.asarray(weights, np.float64).ravel()
     if w.size != len(P):
         raise ValueError("moment_axes: weights must have the same length as points")
@@ -522,8 +563,10 @@ def match_pca(pts_scene, pts_model):
     """
     if (len(pts_scene) if isinstance(pts_scene, (list, tuple)) else pts_scene.numel() if hasattr(pts_scene, "numel") else np.asarray(pts_scene).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("match_pca: pts_scene is empty — pass at least one element")
-    cs, As, _ = moment_axes(pts_scene)
-    cm, Am, _ = moment_axes(pts_model)
+    P_scene = _finite_point_cloud(pts_scene, "match_pca", "pts_scene")
+    P_model = _finite_point_cloud(pts_model, "match_pca", "pts_model")
+    cs, As, _ = moment_axes(P_scene)
+    cm, Am, _ = moment_axes(P_model)
     # eigh の固有ベクトル枠は掌性(det ±1)が不定。S=diag(sx,sy,sx·sy) は常に det=+1 なので
     # det(R)=det(As)·det(Am) が 4 候補すべてで同符号になり、左手系ペアだと全候補が
     # 下の det<0 ガードで棄却され恒等回転に落ちていた(46%/ランダム試行で実測)。
@@ -1262,26 +1305,32 @@ def sh_descriptor(vol, L=8, nradii=12, ntheta=32, nphi=64, device="cpu"):
     類似度なので**同一 ntheta/nphi 同士の比較には影響しない**が、絶対値を物理量として
     使う・異なる解像度設定間で比較するのは不可。
 
-    引数: ``vol`` は **立方体**(N,N,N)前提。中心 ``c = (N−1)/2`` と座標の正規化に軸 0 の長さ N
-    だけを使うので、非立方体だと軸 1,2 のサンプル位置が歪む(検証は無い)。shell 半径は
-    ``0.2·rmax`` 〜 ``rmax = N/2 − 1`` を ``nradii`` 等分(voxel 単位)、各 shell を
+    引数: ``vol`` は有限な 3-D volume。各軸の中心 ``((D−1)/2, (H−1)/2, (W−1)/2)`` と
+    正規化尺度を別々に使うため、非立方体でも voxel が等方なら余白で形を歪めない。shell 半径は
+    ``0.2·rmax`` 〜 ``rmax = min(D,H,W)/2 − 1`` を ``nradii`` 等分(voxel 単位)、各 shell を
     ``ntheta × nphi`` の (θ,φ) 格子で trilinear サンプルする。``L`` は最大次数。
     返り値 ``(nradii, L+1)`` float32 numpy、``[i, l]`` が i 番目の shell の次数 l のエネルギー
     (非負)。物体は volume の中心に置く(中心がずれると回転不変性が崩れる。``moment_axes`` の
     重心で先に中心合わせを)。scipy の ``sph_harm_y``/``sph_harm`` を呼び出し時 import。
 
-    空の入力(``vol`` が 0 要素)は ValueError。
+    空・非 3-D・非有限・いずれかの軸が 3 未満の入力は ValueError。
     """
     if (len(vol) if isinstance(vol, (list, tuple)) else vol.numel() if hasattr(vol, "numel") else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("sh_descriptor: vol is empty — pass at least one element")
     v = np.asarray(vol, np.float64)
-    N = v.shape[0]
-    c = (N - 1) / 2.0
+    if v.ndim != 3 or min(v.shape) < 3:
+        raise ValueError("sh_descriptor: vol must be a 3-D volume with every axis >= 3, got shape %r"
+                         % (v.shape,))
+    if not np.isfinite(v).all():
+        raise ValueError("sh_descriptor: vol must contain only finite values")
+    v = np.ascontiguousarray(v)
+    D, H, W = v.shape
+    cz, cy, cx = (D - 1) / 2.0, (H - 1) / 2.0, (W - 1) / 2.0
     B, bands, w, TH, PH = _sh_basis(L, ntheta, nphi)
     Bt = torch.as_tensor(B, dtype=torch.complex64, device=device)
     wt = torch.as_tensor(w, dtype=torch.float32, device=device)
     t = torch.as_tensor(v, dtype=torch.float32, device=device)[None, None]
-    rmax = N / 2.0 - 1
+    rmax = min(D, H, W) / 2.0 - 1
     radii = np.linspace(rmax * 0.2, rmax, nradii)
     dirz = torch.as_tensor(np.cos(TH).reshape(-1), dtype=torch.float32, device=device)
     diry = torch.as_tensor((np.sin(TH) * np.sin(PH)).reshape(-1), dtype=torch.float32, device=device)
@@ -1289,9 +1338,9 @@ def sh_descriptor(vol, L=8, nradii=12, ntheta=32, nphi=64, device="cpu"):
     band_masks = [torch.as_tensor(bands == l, device=device) for l in range(L + 1)]
     desc = torch.zeros(nradii, L + 1, device=device)
     for ri, r in enumerate(radii):
-        zz = c + r * dirz; yy = c + r * diry; xx = c + r * dirx
-        grid = torch.stack([xx / (N - 1) * 2 - 1, yy / (N - 1) * 2 - 1,
-                            zz / (N - 1) * 2 - 1], dim=-1)[None, None, None]
+        zz = cz + r * dirz; yy = cy + r * diry; xx = cx + r * dirx
+        grid = torch.stack([xx / (W - 1) * 2 - 1, yy / (H - 1) * 2 - 1,
+                            zz / (D - 1) * 2 - 1], dim=-1)[None, None, None]
         shell = F.grid_sample(t, grid, align_corners=True, mode="bilinear")[0, 0, 0, 0]
         coeff = Bt @ (shell * wt).to(torch.complex64) * (4 * float(np.pi) / (ntheta * nphi))
         p2 = (coeff.conj() * coeff).real
@@ -1306,8 +1355,8 @@ def match_sh_descriptor(a, b, L=8, nradii=12, device="cpu"):
     ``sh_descriptor(a, L, nradii)`` と ``sh_descriptor(b, L, nradii)`` を平坦化して L2 正規化し、
     内積を float で返す。帯域エネルギーは非負なので値は **[0, 1]**(負にならない)。どちらかの
     記述子が全 0(空 volume)なら 0。
-    - ``a``, ``b`` は立方体 volume(``sh_descriptor`` の前提)。形が違ってもよいが、shell 半径が
-    各 N で決まるので **スケールが違う物体は別物**として低く出る(スケール不変ではない)。
+    - ``a``, ``b`` は有限な 3-D volume(``sh_descriptor`` の前提)。形が違ってもよいが、shell 半径が
+      各 volume の最短軸で決まるので **スケールが違う物体は別物**として低く出る(スケール不変ではない)。
     中心ずれにも弱い(重心で中心合わせしてから)。
     - 回転には不変(帯域エネルギー)。ただし鏡像も同じ値になる。
     - ``ntheta``/``nphi`` は既定(32×64)固定。同じ設定同士の比較にだけ意味がある。
@@ -2416,8 +2465,16 @@ def estimate_point_normals(points, k=16, viewpoint=None):
     その共分散の最小固有ベクトルを法線にする。返り値 ``(N,3)`` float64 の単位ベクトル。
     ``viewpoint`` は 3 次元の座標(センサ位置)。近傍の点数 ``min(k, N)`` が 3 未満(点が
     1〜2 個、または ``k < 3``)なら ``ValueError`` —— 3 点未満では面が決まらない(1 点だと
-    共分散すら作れず、2026-10-07 までは einsum の内部エラーで落ちていた)。近傍が同一直線上だと
-    法線は不定のまま返る(検証は無い)。``k`` が小さいとノイズに弱く、大きいと角が丸まる。
+    共分散すら作れず、2026-10-07 までは einsum の内部エラーで落ちていた)。局所共分散の
+    固有値比 ``lambda1/lambda2 <= 1e-12``(尺度不変)なら法線は定義できず、その行だけ
+    ``NaN``。``~np.isfinite(result).all(1)`` が点 mask で、理由は rank 2 未満(共線または
+    同一点)。未定義が全点または固定既定 50% を超えるときだけ ``ValueError`` とし、重複点・
+    無効点を除くか ``k`` を上げるよう案内する。戻り形と署名を保つため上限は登録 op で固定。
+    ``k`` が小さいとノイズに弱く、大きいと角が丸まる。
+    既知の限界: ``lambda1/lambda2 <= 1e-12`` は数値的に厳密な rank 落ちだけを検出する。
+    雑音で比がしきい値を超える準共線近傍では、有限でも信頼できない法線を返し得る。
+    全長 10、走査線間隔 1、雑音 sigma=1e-6〜1e-3 のラインプロファイラ(k=5/20)では
+    1600/1600 行が有限のまま、真値との角度誤差中央値を 43〜44 度と実測した。
     後段: ``icp_point2plane`` の ``dst_normals``、``render_shaded`` 用の法線、``normals_to_egi``。
     ``pointcloud.estimate_normals``(台帳 ``estimate_normals``)と同じ規約。
     """
@@ -2436,7 +2493,7 @@ def estimate_point_normals(points, k=16, viewpoint=None):
     nn = P[idx]
     Q = nn - nn.mean(1, keepdims=True)
     cov = np.einsum("nki,nkj->nij", Q, Q) / Q.shape[1]
-    _, v = np.linalg.eigh(cov)
+    values, v = np.linalg.eigh(cov)
     nrm = v[:, :, 0]                                        # 最小固有値の固有ベクトル
     if viewpoint is None:
         # 重心基準=外向き: 重心の方を向いた法線を裏返す
@@ -2447,7 +2504,8 @@ def estimate_point_normals(points, k=16, viewpoint=None):
                          np.asarray(viewpoint, np.float64) - P) < 0
     nrm[flip] *= -1
     norms = np.linalg.norm(nrm, axis=1, keepdims=True)
-    return np.divide(nrm, norms, out=np.zeros_like(nrm), where=norms != 0.0)
+    nrm = np.divide(nrm, norms, out=np.zeros_like(nrm), where=norms != 0.0)
+    return _mark_undefined_normals(nrm, values, "estimate_point_normals")[0]
 
 
 def mesh_to_points(vertices, faces, samples=20000, seed=0):
@@ -2468,7 +2526,7 @@ def mesh_to_points(vertices, faces, samples=20000, seed=0):
     """
     if np.asarray(vertices).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("mesh_to_points: vertices is empty — pass at least one element")
-    V = np.asarray(vertices, np.float64); Fc = np.asarray(faces, np.int64)
+    V, Fc = _validated_mesh_faces(vertices, faces, "mesh_to_points")
     tri = V[Fc]
     areas = 0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0],
                                           tri[:, 2] - tri[:, 0]), axis=1)

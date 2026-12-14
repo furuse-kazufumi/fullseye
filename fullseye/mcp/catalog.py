@@ -129,6 +129,16 @@ FIGURE_KINDS = (
 #: 480 個の機能を残骸と呼んでいた。
 SOURCES = ("index", "registry", "ledger", "note", "facade")
 
+# The three overloaded legacy facade names are intentionally different from
+# their registry/ledger namesakes.  Their canonical aliases identify the
+# measured facade contract; keep that contract beside source assignment so it
+# cannot leak to another typed variant. / 同名の別 op がある facade 3 件の実契約。
+_OVERLOADED_FACADE_CONTRACTS = {
+    "signal_lowpass": ("signal", "signal"),
+    "signal_highpass": ("signal", "signal"),
+    "mesh_fill_holes": ("mesh", "mesh"),
+}
+
 _FM_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.S)
 
 
@@ -382,6 +392,28 @@ class Catalog:
         # 4. facade(`import fullseye` で呼べる名前)+ 5. 型付き台帳(`fullseye.ledger.<name>`)
         if with_facade:
             import fullseye
+            import opnames
+
+            def _entry_pair(candidate):
+                """Return one declared contract; 宣言が一意なときだけ型組を返す。"""
+                pairs = {(v.in_sort, v.out_sort) for v in candidate.variants
+                         if v.in_sort is not None or v.out_sort is not None}
+                if len(pairs) == 1:
+                    return next(iter(pairs))
+                if not candidate.variants and (candidate.in_sort or candidate.out_sort):
+                    return candidate.in_sort, candidate.out_sort
+                return None
+
+            def _ledger_input_sort(value):
+                """Join declared argument sorts / 宣言された全引数の型を結合する。"""
+                if not isinstance(value, (list, tuple)):
+                    return value if isinstance(value, str) else None
+                if not value:
+                    return None
+                if not all(isinstance(sort, str) for sort in value):
+                    return None
+                return " × ".join(value)
+
             for n in getattr(fullseye, "__all__", ()):
                 # ★2026-09-20(GenSpark 第 41 報 N141): 「callable なら op」でクラス 41 個(Image / Pipeline /
                 #   MissingBackendError / TcpChannel …)が facade 層に op として混ざり、`fullseye_search_ops`
@@ -393,16 +425,28 @@ class Catalog:
                 if callable(obj) and not inspect.isclass(obj) and not inspect.ismodule(obj):
                     e = ent(n)
                     e.sources.add("facade")
-                    for v in e.variants:
-                        v.sources.add("facade")
+                    canonical = opnames.RENAMED.get(n, {}).get("facade")
+                    pair = _OVERLOADED_FACADE_CONTRACTS.get(canonical)
+                    if pair is None:
+                        pair = _entry_pair(entries[canonical]) if canonical in entries else _entry_pair(e)
+                    if pair is None:
+                        e.add_variant(source="facade")
+                    else:
+                        e.add_variant(source="facade", in_sort=pair[0], out_sort=pair[1])
             led = getattr(fullseye, "ledger", None)
             if led is not None:
                 for n in dir(led):
                     if not n.startswith("_"):
                         e = ent(n)
                         e.sources.add("ledger")
-                        for v in e.variants:
-                            v.sources.add("ledger")
+                        _module, declaration, _key = led._resolve(n)
+                        if isinstance(declaration, dict):
+                            e.add_variant(source="ledger",
+                                          in_sort=_ledger_input_sort(declaration.get("in")),
+                                          out_sort=declaration.get("out")
+                                          if isinstance(declaration.get("out"), str) else None)
+                        else:
+                            e.add_variant(source="ledger")
 
         from fullseye.opsearch import normalize_sort
         sorts = sorted({normalize_sort(sort) for sort in (idx.get("sorts") or [])} |

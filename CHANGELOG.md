@@ -5,6 +5,117 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.2.11 — 2026-12-14
+
+### 断層撮影・体積・MCP の境界値
+
+- Windows の NumPy 1.x でも shape の積と bool/int32 の累積値を 64 bit 以上で数え、gyroid、range-Doppler、GPU 断層撮影、圧縮率などの大きさ・予算・オフセット検査が 2^31 要素で巻き戻らないようにしました。巨大な入力は実体化する前に従来の上限で断り、Windows × NumPy 1.26 の専用 CI で固定します。
+- `projection_angles` は、有限な巨大 `span_deg` でも比率を先に区間へ収めてから尺度化し、`uniform`・`golden`・`bit-reversed` の全方式で非有限角度を返さないようにしました。通常域では従来の演算順を保ち、180 度の既存列は bit 単位で変わりません。
+- Richardson–Lucy 体積復元は、有限な PSF を最大値で尺度化してから合計 1 に正規化するようにしました。PSF を正の定数倍しても、合計の overflow で全 0 の結果になりません。
+- `vol_euler_number(connectivity=18)` は、公表された 18/18-prime の組に従って空洞を数え、返す前に 3 つの Betti 数の非負性と Euler の恒等式を検査するようにしました。中心を 6 近傍が囲む配置は、`(objects, tunnels, cavities)=(1, 0, 1)` です。
+- CPU の back-projection と SART は検出器補間を共通化し、最終 detector bin の中心では一つ手前でなく最終 bin を直接読むようにしました。最終 bin だけが 1、一つ手前だけが 1、全 bin が 1 の入力を CPU・SART・GPU 補間で照合しています。
+- `fullseye_export_json` は、RLE の run 長の桁数、区切り、shape、JSON 封筒を含む上界を事前に数えるようにしました。応答上限を超える region / mask は、run の Python list と JSON を実体化する前に断ります。
+- `fullseye_estimate_distortion` は、MCP 境界で K の有限性、正の焦点距離、非特異性を検査します。数値計算の RuntimeWarning は絶対ソースパスを stderr に出さず、パスを含まない tool error に変換します。
+
+### Studio の信頼性
+
+- Python モードの条件付きブレークポイントで、条件の評価中に実行時間の上限を超えた場合は、対象の行を実行せず時間切れとして止めるようにしました。通常の真の条件では、従来どおり対象の行を実行する前に停止します。
+- エクスポートした Python と Studio の結果を照合するとき、複素数の実部と虚部を別々に検証するようにしました。一方の成分が NaN でも、もう一方の有限値の差、NaN の位置、無限値、許容誤差を見落としません。
+- Value Inspector で辞書やリストなどの中身を開くとき、派生クラスが上書きした読み取り処理を GUI スレッドで実行しないようにしました。組み込みコンテナは従来どおり展開でき、安全に判別できない値は「変数が無い」表示になります。
+- 新しいプロジェクトを作る前に、ルートと標準フォルダ名の衝突をすべて確認するようにしました。ファイルなどが標準名を使っている場合は、既存の内容を保ったまま、途中のフォルダを残さず失敗します。
+- Audio・Document・Robot の viewer、Detailed log、Files you can open、Run a ledger op の各ウィンドウは、閉じた時点で破棄するようにしました。閉じたウィンドウが Studio の子や言語切り替えの登録に残らず、保持していた画像・音声・実行状態も解放されます。
+
+### 試験の門
+
+- 登録簿へ 7 op を追加する圧力 plugin と Studio の timer を 50 ms に縮める圧力 plugin を、専用の CI step から明示的に読み込むようにしました。各 plugin の番兵試験は、`-p` で実際に圧力が掛からなければ失敗します。
+- 余分な末尾を 1 値だけ持つ legacy genome の試験は、先頭 18 値を互いに異なる非境界値にし、末尾に別の目印を置くようにしました。末尾を捨てる実装と先頭を捨てる実装を、入口と codegen の段・係数で区別します。
+- 偏光の非既定 layout と volume mesh の axes 試験は、値を `zip` で比べる前に、偏光 4 枚、mesh 3 系統の非空・同数、label 集合の一致を要求するようにしました。
+- optional backend 不在時の 3D op 登録、決定的 texture の ORB 検出、Studio dock の floatable feature、Studio project の遅延 Qt import を、常に真にならない表明で検査するようにしました。
+
+### 挙動の変化
+
+- `read_events` は、NPY/NPZ の宣言 payload が実体の長さと一致しない入力、および 536,870,912 bytes を超える宣言を確保前に ValueError として断るようになりました。たとえば 128-byte の NPY が 17,179,869,184 bytes を宣言する入力は読込みません。glTF の count / offset / length / index / mode は `3.5`、`True`、`-1` のような整数でない値または負値を切り捨てず、JSON glTF と GLB の `bufferView.byteLength` の欠落や buffer 範囲外の宣言も断ります。
+- ZMX の `CURV`・`DISZ`・`GLAS`・`CONI`・`DIAM`・`ENPD`・`FNUM`・`OBNA`・`WAVM`・`PWAV` で必須値が欠ける入力は、`IndexError` ではなく行番号と keyword を示す ValueError になります。`moment_axes` / `match_pca` は `(N, 3)` でない点群、`mesh_to_voxel` / `mesh_to_points` は `-1` や `3.5` の face index を断ります。
+- `spc_hotelling_t2` は既知母数でも 0 行の data を断ります。`msa_anova_table` は誤差 0 の反復設計で、正の分子の F 値を `inf`・p 値を `0`、`0/0` を `nan` として返します。`gum_monte_carlo(power=1.000001)` のようなほぼ整数の冪は断り、正の厳密整数だけを受け付けます。
+
+### 輪郭交点・点群法線・検証の直し
+
+- `contours_xld2` の line・segment・contour・circle 交点は、入力を float64 にそろえ、辺の始点からの局所パラメータと辺長に比例する頂点許容で求めるようにしました。大きな座標にある短い辺でも内外を取り違えず、頂点を通る交点は隣接する 2 辺から重複して返さず入力頂点の座標で 1 点だけ返します。
+- `tools_geom` の `intersection_lines`・`intersection_segment_line`・`intersection_segments` は、絶対座標の式でなく近い始点からの局所パラメータで交点と範囲を判定し、大きな整数は誤差上限に応じて厳密に扱います。非有限入力は文書どおり fail-soft にし、float32 入力にも float64 の戻り値を返します。演算順の変更により、通常入力でも 1.2.10 と bit 単位では一致しないことがあります。
+- `tb_estimate_oriented_normals` の構造化探針を、局所近傍が共線になる共通点群から、法線の定まる曲面格子へ替えました。正しい曲面入力を全ノブで通し、実装の失敗を探針の退化による対象外として見逃さない門にしました。
+- `poc_em_second_opinion` は、合成データの融合正例が面積だけで完全分離できる交絡を限界として表示し、合成データから膜弦の優位を主張しないようにしました。融合の優位は実 CREMI、合成代替は分断だけの所見とし、面積だけの基準が膜弦を上回ることを回帰試験で固定します。
+- `estimate_oriented_normals`・`estimate_point_normals`・`estimate_normals` は、局所近傍が退化した行だけを NaN とし、法線が定まる行の計算を続けます。下流の orient・EGI・PPF は未定義行を除外し、有限な法線が必須の入口は fail-soft にします。点群全体が退化した入力は引き続き拒否し、近共線の限界を docstring に明記しました。
+
+### 中核フィルタ・領域・分割
+
+- `blob_distance` と `blob_count_interval` は画像外も背景として扱い、画像端に接する
+  物体でも正しい距離・種を返す。`expand_gray` と `expand_gray_ref` は固定 1,000 回で
+  打ち切らず収束まで成長し、`profile_stats` は 1 点の profile を `edge_at=0` として返す。
+- core filters・region・segmentation の確定 13 件を修正した。1 行/1 列の位相相関、
+  hit-or-miss、4 連結 blob の分割、空間方向、broadcast region、画素格子、graph cut、
+  符号付き法線計測に、誤結果側と従来の正常入力を同時に固定する回帰試験を追加した。
+- `phase_correlation_shift` の局所 DFT と blob の最大ラベル比例の補助表は、入力サイズから
+  決めた上限を超える要求を密配列の確保前に `ValueError` で断る。
+- 有限な高ダイナミックレンジ画像でも、P-tile・標準化・robust σ・OpenCV 用 8 bit
+  量子化・位相相関が尺度不変な結果を保つ。`xcv2_hitmiss` は画像外を一致とせず、
+  Minkowski 演算は全 False の構造要素を名指しで拒否する。
+
+### 中核フィルタ・領域・分割の挙動の変化
+
+- `filters_arith.div_image([[0.50, 0.25]], [[0.00, 1.00]])` は、有限入力から
+  `[[NaN, 0.25]]` を返していた。HALCON のゼロ除算規約に合わせ、`[[0.0, 0.25]]` を返す。
+- `hierarchical_watershed(n_regions=...)` は、同値 dynamics のため指定数を表せない時に
+  別の領域数を成功として返さず `ValueError` とする。graph cut の二乗コスト overflow、
+  片側だけの Minkowski 参照点、異なる画素格子、零または相殺する法線も同様に fail-closed とする。
+- `xcv2_hitmiss` の画像外は、前景・背景のどちらの必須近傍も満たさない。Minkowski 和・差と
+  `erosion2` / `dilation2` は、有効画素を持たない構造要素を `ValueError` で断る。
+
+### 輪郭・照合・3-D 骨格
+
+- 穴を含む XLD 集合演算の結果を次の集合演算・領域交差へ渡しても、内側の輪郭を前景へ戻さないようにしました。明示的に閉じた輪郭の平行オフセットは閉点を保ち、2 voxel の 3-D 骨格は 2 端点・1 枝として返します。
+- XLD の閉点判定を輪郭の尺度に合わせ、微小な開輪郭を閉輪郭として扱わないようにしました。閉輪郭ブール演算、点統計、多角形近似、点内外判定で同じ規約を使います。
+- 閉輪郭・閉多角形の集合演算と領域交差は、開いた fragment を暗黙に閉じず、確保やラスタライズの前に `ValueError` で断ります。明示閉点を持つ輪郭の Fourier 平滑化は閉点を保ちます。
+- 全面前景 volume の EDT、回転した鞍点、3 頂点未満の丸め多角形を修正し、境界の背景規約、Hessian の主曲率、入力点数の契約を明示しました。
+- MI の同時ヒストグラムと ORB の段数配列を入力寸法から確保前に制限しました。shape matching は負の閾値でも未走査の `-1` 番兵を一致として返さず、translation ECC は線形部分が恒等でない初期 warp を拒否します。
+- SIFT の尺度段数、位置合わせの反復・capture-range 試行を実行前に制限しました。特徴記述子の距離は行のかたまりごとに計算して全組合せの行列を保持しません。shape model は HALCON と同名の 3 種以外の `metric` を明示的に拒否します。
+
+### 輪郭集合演算の挙動の変化
+
+- `union2_closed_contours_xld` へ終点を繰り返していない四角形を渡すと、1.2.9 は暗黙に閉じて面積 `30.0` の 1 輪郭を返しました。修正後は `ValueError` で断ります。他の 8 個の閉輪郭・閉多角形入口も同じ規約です。明示的に閉じた従来の入力はそのまま通ります。
+
+### 色・macro・進化・コード生成
+
+- 色移しは空の参照画像を断り、グレー専用 API は RGB/RGBA 入力を断ります。共焦点の外部較正表は狭義単調なものだけを受け付けます。Poisson 合成は RGB source を RGBA destination へ合成して destination の alpha を保ち、RGBA source から RGB destination への合成とその他のチャネル数の不一致を断ります。
+- macro は既存の演算子と同名では登録できず、壊れた DNA store が既存演算子を置き換えることもありません。FScript は空画像の灰度統計を分岐へ流す前に明示的に断ります。
+- robust 進化は選抜した seed の champion と pareto を対で保存します。視覚ループの記録遅延を実際のバッファ段数と一致させ、`gens=0` でも初期集団全体から champion を選びます。
+- 色・分光・四元数の計算で、RGB のチャネル順、降順の色収差較正、有限な大振幅、参照補正後の平らなスペクトル、RGB 画像の軸を正しく扱うようにしました。
+- 進化では、既定 metric が対応しない target の次元を断り、連続 parameter の cache を実行値そのもので区別します。負の世代数と 0 以下のデータ個数・画像サイズは成果物を作る前に断ります。
+- codegen は champion の入力 sort を引き継ぎ、生成物を workdir の内側に限定します。FImage/FScript、EAN-13 の鏡像、DAG の外部入力 sort も入口で矛盾を断つか、向きに合う契約で処理します。
+
+### Bayer 復元の挙動の変化
+
+- `cfa_to_rgb` は 4 種類の Bayer 配置で、文書・`color` sort・下流 op が定める RGB 順を返します。以前の実装は OpenCV の変換定数の選択が逆で BGR 順を返していたため、赤と青のチャネル値が入れ替わります。
+
+### CLI・I/O・Studio の境界値
+
+- CLI が表示する PowerShell コマンドの引数を安全に引用し、XLSX の非有限値を空欄にせず文字列で保持します。JSON table の非有限値と不正な contour shape は書込み前に拒否します。
+- 型付き op 検索で同名 variant の `ledger` / `facade` 出所を実際の入口へ限定し、不完全な help cache は使用中でないことを確かめてから退避・再構築します。
+- Studio の大きい整数の roundtrip 比較、batch summary の列名衝突、XML quantity の往復、開いた dialog の言語切替を修正しました。
+- Studio Program は不正な時間上限と変換時の非有限 knob を実行前に拒否し、変数一覧の更新で利用者が差し替えた属性を評価しません。
+- Studio Program は最後の段が終わった直後にも時間上限と停止要求を確認し、Value Inspector は辞書の任意の鍵を表示するために利用者の特殊メソッドを実行しません。
+
+### 数値・ファイル I/O・3-D の境界値
+
+- FITS/glTF の非有限・零長 transform、退化した homography・点群近傍・CT geometry、範囲外の signal cutoff を名指しで断るようにしました。
+- 校正 K の skew、非立方 volume の SH 記述子、点群特徴量の重複点、瞳ぼけの端部光束、吸収膜の R/T/A、float64 全域の volume 濃度変換、Richardson–Lucy の大きな有限 floor、自由 gauge の最小 pose graph を、それぞれ文書どおり扱うようにしました。
+
+### 多変量・C ABI・色変換の境界値
+
+- MT 法は外部の逆相関行列の対称性・有限性・正定値を検査し、有限な極小・極大距離の S/N 比を log 領域で計算します。PLS の交差検証は、すべての fold が実際に学習できる成分だけを Q² と自動選択に使います。
+- C ABI 0.1 の `runtime_root` / `python_home` は共通の 98,301 byte 上限内で NUL 終端を確認してから読みます。MCP の table Markdown は既定の行・列上限を守り、省略件数を表示します。
+- Stokes/Jones の batch helper は CPU 正本と同じ有限性・broadcast 契約になりました。外部データに依存しない回転規約、膨張の参照点の向き、tuple glass の屈折率感度を空振りしない試験に直しました。
+- OpenCV が無い標準 install でも NumPy/SciPy だけの color op を登録し、`access_channel` と OpenCV と完全一致する 8-bit HSV の `trans_from_rgb` / `trans_to_rgb` を利用できます。Lab / YUV / XYZ は 1--2 LSB 違う近似を返さず `MissingBackendError` で `fullseye[opencv]` を案内します。入門の CLI/Studio 手順は、任意の作業フォルダで動く `python -m fullseye` / `python -m studio` を使います。
+
 ## 1.2.10 — 2026-12-10
 
 ### Studio のレポート用コピー(RC2・RC2b)
@@ -247,7 +358,6 @@ Studio の不具合の直しの版です。
 - Studio の Python ファイルを一度確認した後に編集した場合、編集後の文面も再確認するようにした。
 - Studio の自動判定は、`print("hello")` や未知の helper 呼出しを HDevelop の op と誤認しないようにした。
 - FScript の `trace` は、ループ本体ではなく完了したトップレベル文を一度ずつ通知するようにした。
-- 点群の局所近傍が共線でも、法線を定められない点だけを未割当として残し、法線が定まる点の領域成長を続けるようにした。
 - glTF の面 index に浮動小数 accessor を渡したとき、整数へ切り捨てず入力エラーとして知らせるようにした。
 - glTF の node transform に NaN/Inf が含まれる scene を、非有限行列のまま返さず入力エラーにするようにした。
 - LAS の GPS time と RGB 属性に NaN/Inf が含まれる場合、属性をそのまま返さず入力エラーにするようにした。
@@ -309,7 +419,6 @@ Studio の不具合の直しの版です。
 - TSDF 融合が無限大の bounds やカメラ行列・姿勢の非有限値を受け付けず、未更新の volume を有効な結果として返さないようにした。
 - 3-D 幾何・曲面フィットが NaN/無限大の座標から NaN の線や距離、係数を返さず、入力を明確に拒否するようにした。
 - PPF モデルを作るとき、非有限な点・法線や不正な量子化パラメータを descriptor に混ぜず、`ValueError` で知らせるようにした。
-- 法線推定が 1/2 点や共線点群から任意の法線を返さず、法線が定まらない点群を明確に拒否するようにした。
 - 3-D 評価指標が NaN/無限大の点群・法線・姿勢から NaN の RMSE、法線一致度、並進誤差を返さず、入力を拒否するようにした。
 - 応答曲面が一定応答を分析するとき、ゼロ係数を有意と誤判定せず、係数検定を `t=0, p=1`、モデル検定を `F=0, p=1` と明示するようにした。
 - XYZ→Lab 変換が NaN/無限大の XYZ や白色点から NaN を返さず、色変換の契約エラーとして拒否するようにした。
@@ -318,7 +427,6 @@ Studio の不具合の直しの版です。
 - 同時に別の課題を作る MCP 呼び出しでも、真値の上限を超えず、空き枠が無ければ明示的に断るようにした。
 - C API の Runtime に文字列で期限を渡しても、検証した数値を保存して通常の判定を返すようにした。
 - 一様フレームの回帰試験が、演算実装の任意の例外を optional 依存欠如として見逃さないようにした。
-- 特徴量の探針が、登録済み feature の全入力失敗を「対象外」として SKIP せず、実装エラーとして報告するようにした。
 - 決定性試験に固定された正解を併記し、同じ入力を二度呼ぶだけの偽実装でも通る穴を塞いだ。
 - GPU の float32 転送でしきい値の直上の値が CPU と反転しないよう、境界判定は CPU の正本と同じ結果を返すようにした。
 - `xkor_clahe` が小さい画像でも、入力を黙って fallback にせず CLAHE の結果を返すようにした。

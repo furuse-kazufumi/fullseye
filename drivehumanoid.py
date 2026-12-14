@@ -276,7 +276,8 @@ def humanoid_walk_clip(model_path, *, n_frames: int = 24, tri_budget: int = 1500
     parts = _local_meshes(m)
     simp, cell, n0, dev, dropped = _simplify_all(parts, int(tri_budget))
     F = np.vstack([G + off for (_g, W, G, _c), off in
-                   zip(simp, np.cumsum([0] + [len(W) for _g, W, _G, _c in simp])[:-1])])
+                   zip(simp, np.cumsum(
+                       [0] + [len(W) for _g, W, _G, _c in simp], dtype=np.int64)[:-1])])
     C = np.vstack([np.tile(c, (len(G), 1)) for _g, _W, G, c in simp])
     ank_body = {s: int(m.jnt_bodyid[J[(s, "ankle")]]) if (s, "ankle") in J else int(m.jnt_bodyid[J[(s, "knee")]])
                 for s in ("left", "right")}

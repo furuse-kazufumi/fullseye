@@ -347,9 +347,14 @@ def lab_a(img):
 
 
 def lab_a_8bit(img):
-    """``trans_from_rgb`` a=0.25 → Lab(OpenCV 8 bit)。a* = ch·255 - 128。"""
-    lab = np.asarray(fs.apply(img, "trans_from_rgb", a=0.25))
-    return lab[..., 1] * 255.0 - 128.0
+    """``trans_from_rgb`` Lab を使い、OpenCV 無しではこの比較行だけ明示的に量子化する。"""
+    try:
+        lab = np.asarray(fs.apply(img, "trans_from_rgb", a=0.25))
+        return lab[..., 1] * 255.0 - 128.0
+    except fs.MissingBackendError:
+        # This is deliberately local to the PoC comparison row: it must not
+        # masquerade as the bit-exact trans_from_rgb fallback. / PoC 内だけの近似。
+        return np.clip(np.rint(lab_a(img) + 128.0), 0.0, 255.0) - 128.0
 
 
 def specfree_g(img):

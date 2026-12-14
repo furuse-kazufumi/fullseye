@@ -15,11 +15,12 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>바깥쪽(근방 무게중심에서 멀어지는 방향)으로 통일한 점군 법선. → (N,3).</p>
 <p>절차(각 점, Python 루프): <code style="color:#22d3bf">cKDTree</code>로 자신을 포함한 k+1 근방(k는 N-1로 잘림)을 취하고, 쿼리 점을 원점으로 한 근방 좌표의 산포 행렬 <code style="color:#22d3bf">local.T @ local</code>의 최소 고유벡터를 법선으로 한다(단위 길이). 방향은 &quot;근방 무게중심과의 내적이 양이면 반전&quot; = 근방 무게중심에서 멀어지는 쪽으로 맞춘다.</p>
-<p style="margin:2px 0 2px 12px">• 근방이 5점 미만인 점은 고정값 <code style="color:#22d3bf">(0, 0, 1)</code>을 반환한다(추정하지 않음).</p>
+<p style="margin:2px 0 2px 12px">• 국소 공분산의 척도 불변 고유값 비 <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code>이면 법선은 정의되지 않으며 해당 행만 <code style="color:#22d3bf">NaN</code>이다. <code style="color:#22d3bf">~np.isfinite(result).all(1)</code>이 점 마스크이고, 이유는 rank 2 미만(공선 또는 중복 점)이다. 모든 행 또는 고정 기본값 50%를 초과해 미정의일 때만 <code style="color:#22d3bf">ValueError</code>를 내고 중복·무효 점 제거 또는 <code style="color:#22d3bf">k</code> 증가를 안내한다. 등록 op는 시그니처 유지를 위해 이 한도를 고정한다. 근방이 5점 미만이면 이차 곡면 대신 공분산 PCA로 법선만 추정한다.</p>
 <p style="margin:2px 0 2px 12px">• 방향 지정은 국소 휴리스틱으로, 닫힌 볼록 형상이면 바깥쪽이지만 열린 면·얇은 판·오목부에서는 이웃 점끼리 방향이 어긋날 수 있다(대역 일관성은 보장하지 않는다). 대역적으로 맞추려면 <code style="color:#22d3bf">orient_normals</code>에 통과시키거나 처음부터 <code style="color:#22d3bf">estimate_oriented_normals</code>를 쓴다. organized 깊이 영상이라면 <code style="color:#22d3bf">normals_from_depth</code>가 시점 방향이고 빠르다.</p>
 <p style="margin:2px 0 2px 12px">• 반환값은 float64 (N,3). <code style="color:#22d3bf">k</code> 기본값 25. 결정론적.</p>
 <p style="margin:2px 0 2px 12px">• 내부는 <code style="color:#22d3bf">principal_curvatures</code>와 같은 계산을 거치므로(법선 추정에도 이차 곡면 피팅까지 돈다) 점 수가 많으면 느리다.</p>
 <p>2-D 진화 레지스트리에 연결한 3d op <code style="color:#22d3bf">estimate_normals</code>. 구현은 같고, 호출 규약만 <code style="color:#22d3bf">op(v, a, b)</code>에 맞춰 두었다. <code style="color:#22d3bf">a</code>가 <code style="color:#22d3bf">k</code>(기본값 25)를 바꾼다. <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
+<p>??? ??: <code style="color:#22d3bf">lambda1/lambda2 &lt;= 1e-12</code>? ????? ??? ?? ??? ?????. ???? ? ?? ???? ?? ??? ????? ?? ??? ???? ??? ? ?? ? ????. ?? ?? 10, ??? ?? 1, ?? sigma=1e-6~1e-3? ?? ?????(k=5/20)?? 1600/1600?? ?? ??? ?? ???, ?? ?? ???? 44?46?? ???????.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>

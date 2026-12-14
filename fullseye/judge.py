@@ -53,10 +53,17 @@ def _as_float(v) -> float:
     return float(v)
 
 
-def _validate_spec(spec) -> None:
+def _validate_spec(spec) -> dict:
+    """Validate and freeze one-shot membership rules; 仕様を検証して反復可能にする。
+
+    ``in`` may be any non-string iterable.  It is materialized exactly once so
+    validation and judgment inspect the same values, including for generators.
+    """
     if not isinstance(spec, dict) or not spec:
         raise ValueError("judge: spec must be a non-empty dict of {key: rule}")
-    for key, rule in spec.items():
+    normalized = {}
+    for key, original_rule in spec.items():
+        rule = dict(original_rule) if isinstance(original_rule, dict) else original_rule
         if not isinstance(rule, dict) or not rule:
             raise ValueError("judge: rule for %r must be a non-empty dict" % (key,))
         unknown = set(rule) - RULE_KEYS
@@ -82,15 +89,17 @@ def _validate_spec(spec) -> None:
         if "min" in rule and "max" in rule and float(rule["min"]) > float(rule["max"]):
             raise ValueError("judge: 'min' > 'max' for %r" % (key,))
         if "in" in rule:
-            try:
-                iter(rule["in"])
-            except TypeError:
-                raise ValueError("judge: 'in' for %r must be iterable" % (key,)) from None
             if isinstance(rule["in"], (str, bytes)):
                 raise ValueError("judge: 'in' for %r must be a collection, not a string" % (key,))
+            try:
+                rule["in"] = tuple(rule["in"])
+            except TypeError:
+                raise ValueError("judge: 'in' for %r must be iterable" % (key,)) from None
             bad = [a for a in rule["in"] if _is_number(a) and not math.isfinite(float(a))]
             if bad:
                 raise ValueError("judge: 'in' for %r contains non-finite value(s) %r" % (key, bad))
+        normalized[key] = rule
+    return normalized
 
 
 def _check_one(key, value, rule):
@@ -119,7 +128,7 @@ def _check_one(key, value, rule):
         if not _equal(value, want):
             viol.append({"key": key, "value": _plain(value), "rule": "eq", "limit": _plain(want)})
     if "in" in rule:
-        allowed = list(rule["in"])
+        allowed = rule["in"]
         if _is_number(value) and not math.isfinite(_as_float(value)):
             return [], "%s=%r is not finite" % (key, value)
         if not any(_equal(value, a) for a in allowed):
@@ -166,7 +175,7 @@ def judge(measurements: dict, spec: dict, *, strict: bool = True) -> Verdict:
     ``ValueError``(誤字の規則を「検査しない」で通さない)。
     """
     t0 = time.perf_counter()
-    _validate_spec(spec)
+    spec = _validate_spec(spec)
     if not isinstance(measurements, dict):
         raise ValueError("judge: measurements must be a dict, got %s" % type(measurements).__name__)
 

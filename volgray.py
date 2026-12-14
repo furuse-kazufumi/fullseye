@@ -118,6 +118,34 @@ def _finite_scalar(x, name: str) -> float:
     return f
 
 
+def _normalise_finite_range(values, lo: float, hi: float) -> np.ndarray:
+    """Map a finite ``[lo, hi]`` range to ``[0, 1]`` without span overflow.
+
+    有限範囲を ``[0, 1]`` へ写す。符号をまたぐ時は引く前に半分へ縮め、
+    ``hi - lo`` が float64 で overflow しないようにする。
+    """
+    values = np.asarray(values, dtype=np.float64)
+    if lo < 0.0 < hi:
+        lo_half, hi_half = 0.5 * lo, 0.5 * hi
+        out = np.multiply(values, 0.5)
+        out -= lo_half
+        out /= hi_half - lo_half
+    else:
+        out = np.subtract(values, lo)
+        out /= hi - lo
+    np.clip(out, 0.0, 1.0, out=out)
+    return out
+
+
+def _lerp_finite_range(lo: float, hi: float, fraction) -> np.ndarray:
+    """Convex interpolation that does not form the possibly overflowing span."""
+    t = np.asarray(fraction, dtype=np.float64)
+    if lo < 0.0 and hi > np.finfo(np.float64).max + lo:
+        # 幅が overflow する時だけ凸結合を使う / Use the convex form only for an overflowing span.
+        return lo * (1.0 - t) + hi * t
+    return lo + t * (hi - lo)
+
+
 # --------------------------------------------------------------------------- #
 # vol_window_level                                                             #
 # --------------------------------------------------------------------------- #
@@ -172,7 +200,7 @@ def vol_window_level(vol, center, width, out_range=(0.0, 1.0)):
     # linear map of [c - w/2, c + w/2] -> [0, 1], clip, then -> [lo, hi]
     t = (v - (c - w / 2.0)) / w
     np.clip(t, 0.0, 1.0, out=t)
-    return lo + t * (hi - lo)
+    return _lerp_finite_range(lo, hi, t)
 
 
 # --------------------------------------------------------------------------- #
@@ -241,8 +269,14 @@ def vol_equalize(vol, nbins=256, mask=None):
     # whose range is below nbins*ulp — where np.histogram's bin edges collapse
     # and it raises its internal "Too many bins" error — equalises fine (its
     # two values land in the first and last bin).
-    scale = nb / (vmax - vmin)
-    idx = ((v - vmin) * scale).astype(np.int64)
+    if vmin < 0.0 and vmax > np.finfo(np.float64).max + vmin:
+        unit = _normalise_finite_range(v, vmin, vmax)
+        unit *= nb
+        idx = unit.astype(np.int64)
+    else:
+        # 通常範囲は従来の低メモリ経路を保つ。/ Keep the established low-memory path for ordinary spans.
+        scale = nb / (vmax - vmin)
+        idx = ((v - vmin) * scale).astype(np.int64)
     np.clip(idx, 0, nb - 1, out=idx)                  # vmax lands in the last bin
     hist = np.bincount(idx.ravel() if m is None else idx[m], minlength=nb)
     cdf = np.cumsum(hist, dtype=np.float64)
@@ -293,8 +327,14 @@ def vol_gamma(vol, gamma):
     vmax = float(v.max())
     if vmax <= vmin:
         return v.copy()                               # constant: pass through
-    t = (v - vmin) / (vmax - vmin)
-    return vmin + np.power(t, g) * (vmax - vmin)
+    if g == 1.0:
+        return v.copy()                               # documented exact identity
+    if not (vmin < 0.0 and vmax > np.finfo(np.float64).max + vmin):
+        # 通常範囲は従来の一時配列数を保つ / Preserve the established fast path for ordinary ranges.
+        t = (v - vmin) / (vmax - vmin)
+        return vmin + np.power(t, g) * (vmax - vmin)
+    t = _normalise_finite_range(v, vmin, vmax)
+    return _lerp_finite_range(vmin, vmax, np.power(t, g))
 
 
 # --------------------------------------------------------------------------- #
@@ -345,11 +385,18 @@ def vol_stretch(vol, p_low=1.0, p_high=99.0):
     if pl >= ph:
         raise ValueError("p_low must be < p_high, got p_low=%r p_high=%r"
                          % (p_low, p_high))
-    lo, hi = np.percentile(v, [pl, ph])
+    # 通常範囲は一度で求め、補間が overflow した時だけ縮尺を変えて再試行する。
+    # Compute the ordinary case once; rescale and retry only if percentile interpolation overflows.
+    with np.errstate(over="ignore", invalid="ignore"):
+        lo, hi = np.percentile(v, [pl, ph])
+    values = v
+    if not (np.isfinite(lo) and np.isfinite(hi)):
+        vmin, vmax = float(v.min()), float(v.max())
+        scale = max(abs(vmin), abs(vmax))
+        values = v / scale
+        lo, hi = np.percentile(values, [pl, ph])
     lo = float(lo)
     hi = float(hi)
     if hi <= lo:
         return v.copy()                               # degenerate: pass through
-    out = (v - lo) / (hi - lo)
-    np.clip(out, 0.0, 1.0, out=out)
-    return out
+    return _normalise_finite_range(values, lo, hi)

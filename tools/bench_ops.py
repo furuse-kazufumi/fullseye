@@ -49,6 +49,7 @@ import difflib
 import gc
 import hashlib
 import json
+import math
 import os
 import platform
 import statistics
@@ -207,7 +208,7 @@ def measure_video_stream(name: str, clip: np.ndarray, *, warm: int = 1, repeat: 
     """
     T = int(clip.shape[0])
     frame_bytes = int(clip[0].nbytes)
-    npx = int(np.prod(clip.shape[1:3]))
+    npx = math.prod(clip.shape[1:3])
     skip = min(T // 3, 8)                      # drop warm-up frames (ring still filling)
 
     def one_pass(collect):
@@ -593,7 +594,7 @@ def measure_op(name: str, x: np.ndarray, *, warm: int = 1, repeat: int = 3,
         samples.append(time.perf_counter() - t0)
     ms = statistics.median(samples) * 1e3
 
-    npx = int(np.prod(x.shape[:2]))
+    npx = math.prod(x.shape[:2])
     nbytes = int(x.nbytes)
     return {
         "ms": round(ms, 4),

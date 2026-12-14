@@ -14,6 +14,7 @@ numpy/scipy core; the core keeps working when neither library is present.
 """
 from __future__ import annotations
 
+import math
 import os
 
 import numpy as np
@@ -90,13 +91,21 @@ def _u8(v):
     この関数を通る op は backends.py だけで 23 本あるので、1 か所で直す。
 
     **[0,1] に収まっている入力の結果は 1 ビットも変えない** —— 範囲外の
-    ときだけ ``(v - min) / (max - min)`` へ写す。定数画像は 0 にする。
+    ときだけ ``(v - min) / (max - min)`` へ写す。定数画像は 0 にする。有限な
+    両極値の差が float64 を越える時は、差を取る前に最大絶対値で縮める。
     """
     a = np.asarray(v, np.float64)
     if a.size:
         lo = float(np.nanmin(a)); hi = float(np.nanmax(a))
         if hi > 1.0 or lo < 0.0:
-            a = (a - lo) / (hi - lo) if hi - lo > 1e-12 else np.zeros_like(a)
+            span = hi - lo
+            if not math.isfinite(span):
+                magnitude = max(abs(lo), abs(hi))
+                scaled = a / magnitude
+                scaled_lo, scaled_hi = lo / magnitude, hi / magnitude
+                a = (scaled - scaled_lo) / (scaled_hi - scaled_lo)
+            else:
+                a = (a - lo) / span if span > 1e-12 else np.zeros_like(a)
     return (np.clip(a, 0, 1) * 255).astype(np.uint8)
 
 

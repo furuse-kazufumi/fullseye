@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_part_locate_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.10  # fullseye lib version this note was generated for
+version: 1.2.11  # fullseye lib version this note was generated for
 ---
 
 # features_match — MATCHREG `featmatch` op
@@ -26,8 +26,8 @@ version: 1.2.10  # fullseye lib version this note was generated for
 ときだけ残し、``mutual=True`` なら相手の側から見ても最近傍であることを求める。
 
 実数の記述子での規則は :func:`features.match_descriptors` と同じ(同じ入力で同じ組が返ることを
-``tests/test_featmatch.py`` が固定している)。違いは距離行列を一括で作ること(GPU の影の経路に
-乗る形)と、2 値の記述子を受けること。
+``tests/test_featmatch.py`` が固定している)。距離は最大 64 MiB の行帯ごとに計算し、全組合せの
+行列は保持しない。2 値の記述子も受ける。
 
 Args:
     features1, features2: :func:`features_sift` / :func:`features_orb` の表。記述子の種類が同じであること。

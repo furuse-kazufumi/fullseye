@@ -909,11 +909,14 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
 # =========================================================================== #
 # Fullseye だけの層: 真値つきの誤差の地図・不確かさの地図・次の 1 枚
 # =========================================================================== #
-def _cal_params(cal, op, name="calibration"):
+def _cal_params(cal, op, name="calibration", include_skew=False):
     if not isinstance(cal, dict) or "K" not in cal or "dist" not in cal:
         raise ValueError("%s: %s must be a camera_calibration_lm table (needs K and dist)" % (op, name))
     K = _kmat(cal["K"], op)
-    return np.array([K[0, 0], K[1, 1], K[0, 2], K[1, 2]]), _dist(cal["dist"], op)
+    intr = [K[0, 0], K[1, 1], K[0, 2], K[1, 2]]
+    if include_skew:
+        intr.append(K[0, 1])
+    return np.array(intr), _dist(cal["dist"], op)
 
 
 def _grid(shape, step, op):
@@ -926,8 +929,9 @@ def _grid(shape, step, op):
 
 
 def _pixel_to_norm(u, v, intr, dist):
-    xd = (u - intr[2]) / intr[0]
     yd = (v - intr[3]) / intr[1]
+    skew = intr[4] if len(intr) == 5 else 0.0
+    xd = (u - intr[2] - skew * yd) / intr[0]
     return _undistort_norm(xd, yd, dist, iters=50)
 
 
@@ -968,9 +972,9 @@ def calibration_error_map(calibration, K_true, dist_true, image_shape, step=16, 
     **Raises** ``ValueError``: 校正の表が不正、K が正でない、``image_shape``・``step``・``depth`` の範囲外。
     """
     op = "calibration_error_map"
-    ie, de = _cal_params(calibration, op)
+    ie, de = _cal_params(calibration, op, include_skew=True)
     Kt = _kmat(K_true, op)
-    it_ = np.array([Kt[0, 0], Kt[1, 1], Kt[0, 2], Kt[1, 2]])
+    it_ = np.array([Kt[0, 0], Kt[1, 1], Kt[0, 2], Kt[1, 2], Kt[0, 1]])
     dt = _dist(dist_true, op)
     if not isinstance(remove_rotation, (bool, np.bool_)):
         raise ValueError("%s: remove_rotation must be a bool" % op)

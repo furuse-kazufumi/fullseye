@@ -13,6 +13,22 @@ from __future__ import annotations
 import numpy as np
 from lazy_scipy import ndimage
 
+_SHAPE_METRICS = (
+    "use_polarity",
+    "ignore_global_polarity",
+    "ignore_local_polarity",
+)
+
+
+def _check_metric(metric, op):
+    """HALCON 互換の metric 名を検査する / Validate the HALCON-compatible metric name."""
+    if metric not in _SHAPE_METRICS:
+        raise ValueError(
+            "%s: metric must be one of %s, got %r"
+            % (op, _SHAPE_METRICS, metric)
+        )
+    return metric
+
 
 def _check_max_matches(value, op):
     """正のマッチ数上限を検査し、従来の ``int()`` 変換を維持する。
@@ -74,7 +90,11 @@ def create_shape_model(template, min_grad: float = 0.1,
       明暗が反転していても一致する(部分ごとの反転は許さない)。
     - ``"ignore_local_polarity"`` —— 点ごとに絶対値。**最も緩く、偽陽性が出やすい**
       (HALCON の説明も同じ警告をしている)。
+
+    Raises:
+        ValueError: ``metric`` が上の 3 名のいずれでもない。
     """
+    metric = _check_metric(metric, "create_shape_model")
     t = np.asarray(template, dtype=np.float64)
     gx, gy, mag = _grad_field(t)
     thr = min_grad * (mag.max() + 1e-9)
@@ -94,7 +114,7 @@ def create_shape_model(template, min_grad: float = 0.1,
             # |cos| の平均が 2/pi = 0.637 に張り付く。実測でも純雑音の画像で
             # 最良スコアが 0.73-0.75 出ており、**既定の min_score=0.5 では
             # 何も棄却できなかった**。閾値未満の点は 0 点として数える。
-            "min_contrast": float(thr), "metric": str(metric)}
+            "min_contrast": float(thr), "metric": metric}
 
 
 def create_generic_shape_model(template, min_grad: float = 0.1,
@@ -133,7 +153,7 @@ def _score_at(model, gy_img, gx_img, mag_img, r0, c0, normalised=False):
     # **画像外へ出た点も 0 点**として全点数で割る。見えている点だけの平均だと、
     # 端で model が半分はみ出た位置が数点の平均で高得点になった(実測)。
     n = len(pts)
-    metric = model.get("metric", "use_polarity")
+    metric = _check_metric(model.get("metric", "use_polarity"), "shape model scoring")
     if metric == "ignore_local_polarity":
         # 点ごとに絶対値を取る。**これが雑音の下駄の正体**。向きが乱数でも
         # E[|cos|] = 2/pi = 0.637 が残るので、雑音の強い画像では min_score が
@@ -443,6 +463,7 @@ def _search_transforms_gpu(model, image, combos, device):
     テンプレート無し(点だけのモデルは変換を作り直せない) / metric が
     ``ignore_local_polarity``(点ごと abs は conv で表現できない)。
     """
+    _check_metric(model.get("metric", "use_polarity"), "shape model search")
     if device != "cuda":
         return None
     try:
@@ -574,7 +595,9 @@ def _nms_from_map(score_map, min_score, max_matches, min_distance, _stats=None):
             idx = np.unravel_index(np.argmax(sm), sm.shape)
             reads += sm.size
         s = float(sm[idx])
-        if s < min_score:
+        # -1 は未走査/NMS 済みの番兵で実スコアではない。負の min_score でも
+        # sentinel を成功として返さない。Real scores follow the documented [0, 1] range.
+        if s < max(float(min_score), 0.0):
             break
         out.append((s, int(idx[0]), int(idx[1])))
         r0 = max(0, idx[0] - min_distance); r1 = min(H, idx[0] + min_distance + 1)
@@ -618,6 +641,7 @@ def _find_shape_models_gpu(model, image, min_score, max_matches, min_distance,
     全解像度のマップをそのまま NMS にかけられる。フォールバック条件は
     _search_transforms_gpu と同じ(cuda/GPU/template/metric)。
     """
+    _check_metric(model.get("metric", "use_polarity"), "shape model search")
     if device != "cuda":
         return None
     try:

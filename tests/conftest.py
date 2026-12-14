@@ -35,6 +35,12 @@ _REAL_ENV = {name: os.environ.get(name) for name in
              ("APPDATA", "LOCALAPPDATA", "USERPROFILE", "RUSTUP_HOME",
               "CARGO_HOME", "PUBLIC", "ProgramData")}
 
+# One registry subtree per pytest process prevents concurrent shards from
+# deleting each other's keys. / pytest process ごとに HKCU の試験用部分木を分け、
+# 同時実行中の別 shard のキーへ触れない。
+_PROCESS_REGISTRY_ROOT = rf"Software\FullseyeTest\pytest_{os.getpid()}"
+os.environ["FULLSEYE_TEST_REGISTRY_ROOT"] = _PROCESS_REGISTRY_ROOT
+
 
 # --------------------------------------------------------------------------- #
 # ★利用者の Windows 登録をセッション全体で一時フォルダへ逃がす。                 #
@@ -196,7 +202,7 @@ def _isolate_windows_installer_state(tmp_path_factory):
                                  ("CARGO_HOME", ".cargo")):
                 if name not in os.environ:
                     os.environ[name] = os.path.join(original_profile, suffix)
-        isolated_key = r"Software\FullseyeTest\pytest_session"
+        isolated_key = _PROCESS_REGISTRY_ROOT + r"\session_uninstall"
         os.environ.update({
             "APPDATA": str(appdata),
             "LOCALAPPDATA": str(local),
@@ -226,14 +232,20 @@ def _isolate_windows_installer_state(tmp_path_factory):
         drop_fullseye_test_regkey()
 
 
-def drop_fullseye_test_regkey():
-    """試験用レジストリキー HKCU\\Software\\FullseyeTest を、子キーごと消す(Windows 以外では何もしない)。
+def drop_fullseye_test_regkey(root: str | None = None):
+    """Delete this process's test subtree / この process の試験用部分木だけを子キーごと消す。
 
-    テストの後始末が親キーを残すと、空の Software\\FullseyeTest が利用者の実レジストリに居座る(2026-11-12 のレビューで実測)。
-    この名前空間はテスト専用(本番コードは許さない)なので、残っていれば全部消してよい。"""
+    ``HKCU\\Software\\FullseyeTest`` 全体を消すと、同時に走る別 pytest process の
+    キーも消す。PID つきの現在の部分木と、その子だけを許す。
+    Never delete the shared parent because another pytest process may own a sibling.
+    """
     if sys.platform != "win32":
         return
     import winreg
+
+    root = root or _PROCESS_REGISTRY_ROOT
+    if root != _PROCESS_REGISTRY_ROOT and not root.startswith(_PROCESS_REGISTRY_ROOT + "\\"):
+        raise ValueError("test registry cleanup must stay inside this pytest process namespace")
 
     def rec(parent, name):
         try:
@@ -251,7 +263,7 @@ def drop_fullseye_test_regkey():
             winreg.DeleteKey(parent, name)
         except OSError:
             pass
-    rec(winreg.HKEY_CURRENT_USER, r"Software\FullseyeTest")
+    rec(winreg.HKEY_CURRENT_USER, root)
 
 
 # --------------------------------------------------------------------------- #

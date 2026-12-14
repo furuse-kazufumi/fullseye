@@ -97,7 +97,9 @@ def _winding_indicator(gp, normals, size, sigma, idx, method="exact"):
         raise ValueError(
             f"normals must have the same shape (N,3) as points (points={gp.shape}, normals={n.shape})")
     if not np.isfinite(n).all():
-        raise ValueError("normals contain NaN/Inf")
+        raise ValueError(
+            "normals contain NaN/Inf. Drop undefined rows first with "
+            "mask = np.isfinite(n).all(1), then pass points[mask] and n[mask].")
     nn = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)   # 単位化
 
     ijk = (idx[:, 0], idx[:, 1], idx[:, 2])

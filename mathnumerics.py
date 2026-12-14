@@ -407,7 +407,7 @@ def chebyshev_coeffs_nd(values, box=None, *, method="exact") -> dict:
     B = _box(box, d)
     C = V[tuple(slice(None, None, -1) for _ in range(d))]          # 昇順 → cos(jπ/(n−1)) の降順
     if method == "fast":
-        C = _fft.dctn(C, type=1) / np.prod(np.asarray(C.shape) - 1)
+        C = _fft.dctn(C, type=1) / math.prod(n - 1 for n in C.shape)
     elif method != "exact":
         raise ValueError("chebyshev_coeffs_nd: method must be 'exact' or 'fast'")
     for ax in range(d):

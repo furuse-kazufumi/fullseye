@@ -1217,7 +1217,8 @@ def test_polarization_demosaic_is_exact_on_affine_fields_and_keeps_the_angle_ord
     # 別の配列(0 が左上)を渡せば、その読みで元に戻る。
     lay = ((0.0, 45.0), (135.0, 90.0))
     out2 = O.polarization_demosaic(_mosaic(fields, lay), layout=lay)
-    for got, want in zip(out2, fields):
+    assert len(out2) == len(fields) == 4
+    for got, want in zip(out2, fields, strict=True):
         assert np.allclose(got[1:-1, 1:-1], want[1:-1, 1:-1], atol=1e-12)
 
 

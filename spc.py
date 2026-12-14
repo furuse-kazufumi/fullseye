@@ -404,6 +404,8 @@ def spc_hotelling_t2(data, alpha=0.0027, mean=None, cov=None):
     m, p = arr.shape
     if p < 1:
         raise ValueError("%s: need at least 1 feature, got p=%d" % (op, p))
+    if m < 1:
+        raise ValueError("%s: need at least 1 observation, got m=%d" % (op, m))
     if not (0.0 < alpha < 1.0):
         raise ValueError("%s: alpha must be in (0, 1), got %r" % (op, alpha))
     if (mean is None) != (cov is None):
@@ -656,12 +658,24 @@ def msa_anova_table(table, part="part", operator="operator", value="value"):
     ms = {k: (ss[k] / df[k] if df[k] > 0 else float("nan"))
           for k in ("part", "operator", "interaction", "repeatability")}
     # F 比。交互作用が自由度 0(測定者 1 人)のときは検定できない → nan を返す。
-    f_part = ms["part"] / ms["interaction"] if df["interaction"] > 0 else float("nan")
-    f_oper = ms["operator"] / ms["interaction"] if df["interaction"] > 0 else float("nan")
-    f_int = ms["interaction"] / ms["repeatability"] if df["interaction"] > 0 else float("nan")
+    def _f_ratio(numerator, denominator, d1, d2):
+        """Return a defined zero-denominator F statistic / 分母ゼロの F 値を表の約束どおり返す。"""
+        if d1 <= 0 or d2 <= 0:
+            return float("nan")
+        if denominator == 0.0:
+            return float("inf") if numerator > 0.0 else float("nan")
+        return numerator / denominator
+
+    f_part = _f_ratio(ms["part"], ms["interaction"], df["part"], df["interaction"])
+    f_oper = _f_ratio(ms["operator"], ms["interaction"], df["operator"], df["interaction"])
+    f_int = _f_ratio(ms["interaction"], ms["repeatability"], df["interaction"], df["repeatability"])
 
     def _p(fv, d1, d2):
-        if not np.isfinite(fv) or d1 <= 0 or d2 <= 0:
+        if d1 <= 0 or d2 <= 0:
+            return float("nan")
+        if np.isposinf(fv):
+            return 0.0
+        if not np.isfinite(fv):
             return float("nan")
         return float(_scipy_stats().f.sf(fv, d1, d2))
 
@@ -1508,7 +1522,7 @@ def gum_monte_carlo(table, u="u", sensitivity="sensitivity", n=200_000, seed=0,
     ps = np.ones(m, dtype=np.float64)
     if power is not None:
         ps = _numeric(_component_col(table, op, power, m), power, op)
-        if (ps <= 0).any() or not np.allclose(ps, np.round(ps)):
+        if (ps <= 0).any() or not np.equal(ps, np.floor(ps)).all():
             raise ValueError("%s: power must be a positive whole number per component "
                              "(fractional powers of a negative sample are undefined)" % op)
     if stream and correlation is None and value is None and power is None:
@@ -1746,6 +1760,11 @@ def _mt_unit_space(arr: np.ndarray, op: str):
         singular = True
     else:
         singular = False
+    # A numerical inverse of a symmetric correlation matrix can differ from its
+    # transpose by several ulps when the features are strongly correlated.  The
+    # public round trip validates symmetry, so return the mathematical symmetric
+    # representative here. / 強相関でも公開 round trip が拒否しない対称表現に戻す。
+    inv_corr = 0.5 * (inv_corr + inv_corr.T)
     if n_flat:
         # ★ std = 1 alone does NOT make a flat feature "contribute nothing": a new
         #   observation that leaves the flat value is scored in raw units, so the
@@ -1763,6 +1782,45 @@ def _mt_md(arr: np.ndarray, mean, std, inv_corr) -> np.ndarray:
     z = (arr - mean) / std
     quad = np.einsum("ij,jk,ik->i", z, inv_corr, z)
     return np.sqrt(np.maximum(quad / arr.shape[1], 0.0))
+
+
+def _validate_external_inv_corr(inv: np.ndarray, op: str) -> None:
+    """Validate a caller-supplied inverse correlation matrix / 外部の逆相関行列を検査する。
+
+    A genuine inverse correlation matrix is symmetric positive definite.  Unit
+    spaces produced here may additionally contain exact all-zero rows/columns
+    for features that were measured as flat; validate the remaining active
+    principal submatrix so that this documented round trip keeps working.
+    """
+    scale = max(1.0, float(np.max(np.abs(inv))))
+    symmetry_limit = 64.0 * np.finfo(float).eps * scale
+    asymmetry = float(np.max(np.abs(inv - inv.T)))
+    if asymmetry > symmetry_limit:
+        raise ValueError(
+            "%s: inv_corr must be symmetric; maximum |A-A.T|=%g exceeds %g"
+            % (op, asymmetry, symmetry_limit))
+
+    # ``spc_mt_unit_space`` represents a truly flat feature by an exact zero
+    # row and column.  It is the only permitted semidefinite exception: an
+    # arbitrary singular matrix must not silently erase a measured direction.
+    inactive = np.max(np.abs(inv), axis=0) == 0.0
+    if np.any(inactive):
+        rows_inactive = np.max(np.abs(inv), axis=1) == 0.0
+        if not np.array_equal(inactive, rows_inactive):
+            raise ValueError("%s: inv_corr has a zero column without the matching zero row" % op)
+    active = ~inactive
+    if not np.any(active):
+        raise ValueError("%s: inv_corr must have at least one positive-definite active feature" % op)
+
+    active_inv = 0.5 * (inv[np.ix_(active, active)] + inv[np.ix_(active, active)].T)
+    eigenvalues = np.linalg.eigvalsh(active_inv)
+    eig_scale = max(1.0, float(np.max(np.abs(eigenvalues))))
+    eigenvalue_floor = 64.0 * np.finfo(float).eps * max(1, active_inv.shape[0]) * eig_scale
+    minimum = float(eigenvalues[0])
+    if minimum <= eigenvalue_floor:
+        raise ValueError(
+            "%s: inv_corr must be positive definite; minimum eigenvalue %g must exceed %g"
+            % (op, minimum, eigenvalue_floor))
 
 
 def spc_mt_unit_space(data):
@@ -1841,8 +1899,9 @@ def spc_mt_distance(data, mean=None, std=None, inv_corr=None, threshold=3.0):
 
     **Raises** ``ValueError``: a non-2-D / empty *data*, a non-positive
     ``threshold``, a unit space given only in part, a ``mean`` / ``std`` /
-    ``inv_corr`` whose shape disagrees with ``p``, a non-positive entry in
-    ``std``, or non-finite input.
+    ``inv_corr`` whose shape disagrees with ``p`` or which is not symmetric
+    positive definite (apart from exact zero rows/columns emitted for flat
+    features), a non-positive entry in ``std``, or non-finite input.
     """
     op = "spc_mt_distance"
     arr = _as_float_array(data, "data", op)
@@ -1879,7 +1938,8 @@ def spc_mt_distance(data, mean=None, std=None, inv_corr=None, threshold=3.0):
             raise ValueError("%s: std must be positive everywhere (a zero entry "
                              "means that feature had no spread in the unit space; "
                              "spc_mt_unit_space reports it as flat_features and "
-                             "substitutes 1.0)" % op)
+                              "substitutes 1.0)" % op)
+        _validate_external_inv_corr(inv, op)
     else:
         if m < 2:
             raise ValueError("%s: need at least 2 observations to build a unit space "
@@ -1928,15 +1988,24 @@ def spc_mt_sn_ratio(md):
     """
     op = "spc_mt_sn_ratio"
     arr = _as_1d(md, "md", op)
-    if np.any(arr <= 0.0):
+    scale = float(np.min(arr))
+    if scale <= 0.0:
         bad = int(np.flatnonzero(arr <= 0.0)[0])
         raise ValueError("%s: md must be positive everywhere, got %r at index %d "
                          "(a zero distance means that abnormal sample sits on the "
                          "unit-space centre, so the subset separates nothing)"
                          % (op, float(arr[bad]), bad))
-    hm = float(np.mean(1.0 / (arr ** 2)))
+    # Scale by the smallest distance before squaring: ``scale / arr`` is in
+    # (0, 1], so neither it nor its square can overflow.  This is the same
+    # inverse-square mean with the dangerous reciprocal factored out.
+    mean_scaled_inverse_sq = float(np.mean(np.square(scale / arr)))
+    log_mean_inverse_sq = (float(np.log(mean_scaled_inverse_sq))
+                           - 2.0 * float(np.log(scale)))
+    log_float_max = float(np.log(np.finfo(float).max))
+    hm = (float(np.exp(log_mean_inverse_sq))
+          if log_mean_inverse_sq <= log_float_max else float("inf"))
     return {
-        "sn_ratio_db": float(-10.0 * np.log10(hm)),
+        "sn_ratio_db": float(-10.0 / np.log(10.0) * log_mean_inverse_sq),
         "harmonic_mean_md_sq": hm,
         "n": int(arr.size),
     }

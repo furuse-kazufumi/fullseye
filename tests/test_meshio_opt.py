@@ -34,8 +34,8 @@ def tri_set(V, F):
 REF = tri_set(CUBE_V, CUBE_F)
 
 
-def _write_minimal_gltf(tmp_path, component_type=5123, translation=None):
-    import json
+def _minimal_gltf_payload(component_type=5123, translation=None):
+    """Build one valid declaration and blob / 正しい最小宣言と binary blob を組み立てる。"""
     import struct
 
     if component_type == 5126:
@@ -60,7 +60,6 @@ def _write_minimal_gltf(tmp_path, component_type=5123, translation=None):
     else:
         position_bytes = 36
         index_bytes = 6
-    (tmp_path / "buffer.bin").write_bytes(raw)
     node = {"mesh": 0}
     if translation is not None:
         node["translation"] = translation
@@ -80,8 +79,42 @@ def _write_minimal_gltf(tmp_path, component_type=5123, translation=None):
         "scenes": [{"nodes": [0]}],
         "scene": 0,
     }
+    return raw, document
+
+
+def _write_minimal_gltf(tmp_path, component_type=5123, translation=None):
+    import json
+
+    raw, document = _minimal_gltf_payload(component_type, translation)
+    document["buffers"][0]["uri"] = "buffer.bin"
+    (tmp_path / "buffer.bin").write_bytes(raw)
     path = tmp_path / "scene.gltf"
     path.write_text(json.dumps(document), encoding="utf-8")
+    return path
+
+
+def _write_gltf_container(tmp_path, container, document, raw):
+    """Write the same declaration as JSON or GLB / 同じ宣言を JSON または GLB に書く。"""
+    import json
+    import struct
+
+    path = tmp_path / ("malformed." + container)
+    if container == "gltf":
+        document["buffers"][0]["uri"] = "buffer.bin"
+        (tmp_path / "buffer.bin").write_bytes(raw)
+        path.write_text(json.dumps(document), encoding="utf-8")
+        return path
+
+    document["buffers"][0].pop("uri", None)
+    declaration = json.dumps(document, separators=(",", ":")).encode("utf-8")
+    declaration += b" " * (-len(declaration) % 4)
+    blob = raw + b"\0" * (-len(raw) % 4)
+    total = 12 + 8 + len(declaration) + 8 + len(blob)
+    path.write_bytes(
+        struct.pack("<4sII", b"glTF", 2, total)
+        + struct.pack("<I4s", len(declaration), b"JSON") + declaration
+        + struct.pack("<I4s", len(blob), b"BIN\0") + blob
+    )
     return path
 
 
@@ -231,6 +264,109 @@ def test_read_gltf_rejects_float_index_accessor(tmp_path):
 def test_read_gltf_rejects_nonfinite_node_transform(tmp_path):
     path = _write_minimal_gltf(tmp_path, translation=[float("nan"), 0.0, 0.0])
     with pytest.raises(ValueError, match="finite"):
+        meshio_opt.read_gltf(path)
+
+
+@pytest.mark.parametrize("container", ["gltf", "glb"])
+@pytest.mark.parametrize("case", ["missing", "negative", "fractional", "outside"])
+def test_read_gltf_requires_valid_bufferview_byte_length(tmp_path, container, case):
+    """JSON and GLB require a bounded view / JSON・GLB とも view の範囲宣言を必須にする。"""
+    raw, document = _minimal_gltf_payload()
+    view = document["bufferViews"][0]
+    if case == "missing":
+        view.pop("byteLength")
+        match = r"bufferView 0 byteLength"
+    elif case == "negative":
+        view["byteLength"] = -1
+        match = "non-negative integer"
+    elif case == "fractional":
+        view["byteLength"] = 35.5
+        match = "non-negative integer"
+    else:
+        view["byteLength"] = len(raw) + 1
+        match = "outside buffer"
+    path = _write_gltf_container(tmp_path, container, document, raw)
+    with pytest.raises(ValueError, match=match):
+        meshio_opt.read_gltf(path)
+
+
+@pytest.mark.parametrize("container", ["gltf", "glb"])
+@pytest.mark.parametrize("field", [
+    "buffer.byteLength", "accessor.count", "accessor.componentType", "accessor.type",
+])
+def test_read_gltf_rejects_missing_sibling_required_fields(tmp_path, container, field):
+    """Sibling schema requirements also fail closed / 隣接する必須欄も欠落を断る。"""
+    raw, document = _minimal_gltf_payload()
+    owner_name, key = field.split(".")
+    if owner_name == "buffer":
+        owner = document["buffers"][0]
+    else:
+        owner = dict(document["accessors"][0])
+        document["accessors"].append(owner)  # Unused entries are still schema-checked / 未参照でも検査する。
+    owner.pop(key)
+    path = _write_gltf_container(tmp_path, container, document, raw)
+    with pytest.raises(ValueError, match=key):
+        meshio_opt.read_gltf(path)
+
+
+def test_read_accessor_defensively_rejects_missing_bufferview_byte_length():
+    """The decoder checks even without raw JSON / decoder 単体でも欠落を断る。"""
+    from types import SimpleNamespace as NS
+
+    gltf = NS(
+        accessors=[NS(sparse=None, bufferView=0, componentType=5126, type="VEC3",
+                      count=1, byteOffset=0)],
+        bufferViews=[NS(buffer=0, byteOffset=0, byteLength=None, byteStride=None)],
+        buffers=[NS(byteLength=12)],
+    )
+    with pytest.raises(ValueError, match="missing byteLength"):
+        meshio_opt._read_accessor(gltf, [bytes(12)], 0, "decoder-test")
+
+
+@pytest.mark.parametrize("field", [
+    "buffer.byteLength", "accessor.count", "bufferView.buffer", "bufferView.byteOffset", "bufferView.byteLength",
+    "accessor.byteOffset", "primitive.mode", "node.mesh", "primitive.POSITION", "primitive.indices",
+])
+def test_read_gltf_rejects_fractional_structural_fields(tmp_path, field):
+    import json
+
+    path = _write_minimal_gltf(tmp_path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if field == "buffer.byteLength":
+        document["buffers"][0]["byteLength"] = 42.5
+    elif field == "accessor.count":
+        document["accessors"][0]["count"] = 3.5
+    elif field == "bufferView.buffer":
+        document["bufferViews"][0]["buffer"] = 0.5
+    elif field == "bufferView.byteOffset":
+        document["bufferViews"][0]["byteOffset"] = 0.5
+    elif field == "bufferView.byteLength":
+        document["bufferViews"][0]["byteLength"] = 42.5
+    elif field == "accessor.byteOffset":
+        document["accessors"][1]["byteOffset"] = 36.5
+    elif field == "primitive.mode":
+        document["meshes"][0]["primitives"][0]["mode"] = 4.5
+    elif field == "node.mesh":
+        document["nodes"][0]["mesh"] = 0.5
+    elif field == "primitive.POSITION":
+        document["meshes"][0]["primitives"][0]["attributes"]["POSITION"] = 0.5
+    else:
+        document["meshes"][0]["primitives"][0]["indices"] = 1.5
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="non-negative integer"):
+        meshio_opt.read_gltf(path)
+
+
+@pytest.mark.parametrize("value", [True, -1])
+def test_read_gltf_rejects_boolean_and_negative_structural_fields(tmp_path, value):
+    import json
+
+    path = _write_minimal_gltf(tmp_path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["accessors"][0]["count"] = value
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="non-negative integer"):
         meshio_opt.read_gltf(path)
 
 
