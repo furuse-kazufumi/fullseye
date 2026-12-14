@@ -194,6 +194,33 @@ def _declare(lib):
     for name in _FAMILY_SYMBOLS:
         getattr(lib, name).restype = _INT
     lib.rr_release_workspace.argtypes = []
+    # out of memory (or a size that would overflow) comes back as RR_ENOMEM / NULL
+    for name in _GUARDED_SYMBOLS:
+        fn = getattr(lib, name, None)
+        if fn is not None:
+            fn.errcheck = _check_rc
+    lib.rr_alloc_f64.errcheck = _check_ptr
+
+
+RR_ENOMEM = -12
+_GUARDED_SYMBOLS = ("rr_morph", "rr_setop", "rr_from_dense", "rr_to_dense", "rr_grey",
+                    "rr_fam_build", "rr_fam_moments", "rr_fam_setop", "rr_fam_union_all",
+                    "rr_fam_to_labels", "rr_fam_from_labels", "rr_connection",
+                    "rr_atlas_build", "rr_atlas_clip", "rr_atlas_extract")
+
+
+def _check_rc(rc, func, args):
+    if rc == RR_ENOMEM:
+        raise MemoryError("%s: out of memory (or a size too large to allocate)"
+                          % func.__name__)
+    return rc
+
+
+def _check_ptr(ptr, func, args):
+    if not ptr:
+        raise MemoryError("%s: out of memory (or a size too large to allocate)"
+                          % func.__name__)
+    return ptr
 
 
 _DLL_DIRS = []

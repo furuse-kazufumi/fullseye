@@ -34,6 +34,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <setjmp.h>
 #if defined(_MSC_VER)
 #include <intrin.h>
 #endif
@@ -384,6 +385,69 @@ static void sys_free_big(void *b)
 #endif
 }
 
+/* Out of memory.  An exported entry point that allocates runs its body under a guard
+ * (RR_GUARDED below): a failed or overflowing allocation on the calling thread, outside
+ * any parallel region, jumps back to the guard, which returns RR_ENOMEM (the Python layer
+ * raises MemoryError).  Blocks taken before the failure in that call are not returned to
+ * the system.  A failure inside a parallel region, or outside a guard, cannot be
+ * unwound and still aborts. */
+#define RR_ENOMEM (-12)
+#if defined(_MSC_VER) && !defined(__clang__)
+#define RR_TLS __declspec(thread)
+#else
+#define RR_TLS __thread
+#endif
+static RR_TLS jmp_buf *g_oom_jmp = NULL;
+
+static void rr_oom(void)
+{
+	int par = 0;
+#ifdef _OPENMP
+	par = omp_in_parallel();
+#endif
+	if (g_oom_jmp && !par)
+	{
+		longjmp(*g_oom_jmp, 1);
+	}
+	abort();
+}
+
+/* size arithmetic that cannot wrap */
+static size_t sz_mul(size_t a, size_t b)
+{
+	if (b && a > SIZE_MAX / b)
+	{
+		rr_oom();
+	}
+	return a * b;
+}
+
+/* a count from the callers (i64) as a size; negative or huge counts are out of memory */
+static size_t sz_of(i64 n)
+{
+	if (n < 0 || (uint64_t)n > (uint64_t)(SIZE_MAX / 4))
+	{
+		rr_oom();
+	}
+	return (size_t)n;
+}
+
+/* a product of counts that must not wrap (a caller may pass a huge count) */
+static i64 i64_mul(i64 a, i64 b)
+{
+	if (a < 0 || b < 0 || (b && a > (INT64_MAX - 1) / b))
+	{
+		rr_oom();
+	}
+	return a * b;
+}
+
+/* bytes for n items of k bytes */
+static size_t sz_arr(size_t k, i64 n)
+{
+	return sz_mul(k, sz_of(n));
+}
+
 /* A fresh large block starts at a varying offset ("colour") inside its first page:
  * arrays that are walked together (keys, starts, ends) would otherwise share their low
  * 12 address bits and stall on 4K aliasing. */
@@ -414,6 +478,10 @@ static void *xmalloc(size_t n)
 	if (n == 0)
 	{
 		n = 1;
+	}
+	if (n > SIZE_MAX / 4)
+	{
+		rr_oom();
 	}
 	total = n + HDR;
 	if (n >= BIG)
@@ -457,7 +525,7 @@ static void *xmalloc(size_t n)
 	}
 	if (!h)
 	{
-		abort();
+		rr_oom();
 	}
 	h->magic = MAGIC;
 	return (char *)h + HDR;
@@ -505,8 +573,9 @@ static void xfree(void *p)
 
 static void *xcalloc(size_t n, size_t k)
 {
-	void *p = xmalloc(n * k);
-	memset(p, 0, n * k);
+	size_t b = sz_mul(n, k);
+	void *p = xmalloc(b);
+	memset(p, 0, b);
 	return p;
 }
 
@@ -621,8 +690,8 @@ static void v2_init(vec2_t *v, i64 cap)
 	}
 	v->n = 0;
 	v->cap = cap;
-	v->s = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
-	v->e = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
+	v->s = (i64 *)xmalloc(sz_arr(sizeof(i64), cap));
+	v->e = (i64 *)xmalloc(sz_arr(sizeof(i64), cap));
 }
 
 static void v2_reserve(vec2_t *v, i64 need)
@@ -634,8 +703,8 @@ static void v2_reserve(vec2_t *v, i64 need)
 		{
 			c = v->n + need;
 		}
-		v->s = (i64 *)xrealloc(v->s, sizeof(i64) * (size_t)c);
-		v->e = (i64 *)xrealloc(v->e, sizeof(i64) * (size_t)c);
+		v->s = (i64 *)xrealloc(v->s, sz_arr(sizeof(i64), c));
+		v->e = (i64 *)xrealloc(v->e, sz_arr(sizeof(i64), c));
 		v->cap = c;
 	}
 }
@@ -842,7 +911,7 @@ static i64 *mask_rows(uint8_t *mask, i64 nrows, i64 *n_out)
 	{
 		n += mask[w];
 	}
-	list = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	list = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
 	for (w = 0; w + 8 <= nrows; w += 8)
 	{
 		u64 x;
@@ -892,9 +961,9 @@ static void rs_from_input(rs_t *a, const grid_t *g, const i64 *ptr, const i64 *s
 	i64 base = 0;
 	grid_init(&ig, g->nlead, ishape);
 	a->nrows = g->nrows;
-	a->off = (i64 *)xmalloc(sizeof(i64) * (size_t)(g->nrows + 1));
+	a->off = (i64 *)xmalloc(sz_arr(sizeof(i64), g->nrows + 1));
 	a->cnt = (i64 *)xcalloc((size_t)g->nrows, sizeof(i64));
-	a->occ = (i64 *)xmalloc(sizeof(i64) * (size_t)(ptr[ig.nrows] - ptr[0] + 1));
+	a->occ = (i64 *)xmalloc(sz_arr(sizeof(i64), ptr[ig.nrows] - ptr[0] + 1));
 	a->nocc = 0;
 	a->s = (i64 *)s;
 	a->e = (i64 *)e;
@@ -937,8 +1006,8 @@ static void mask_dilate_axis(uint8_t *m, const grid_t *g, int d, i64 p)
 	if (st >= 16)
 	{
 		/* lanes contiguous in k: a sliding count of the window [i - p, i + p] per lane */
-		uint8_t *src = (uint8_t *)xmalloc((size_t)(n * st));
-		uint16_t *cnt = (uint16_t *)xmalloc(sizeof(uint16_t) * (size_t)st);
+		uint8_t *src = (uint8_t *)xmalloc(sz_arr((size_t)st, n));
+		uint16_t *cnt = (uint16_t *)xmalloc(sz_arr(sizeof(uint16_t), st));
 		for (i64 o = 0; o < outer; o++)
 		{
 			uint8_t *b = m + o * n * st;
@@ -981,7 +1050,7 @@ static void mask_dilate_axis(uint8_t *m, const grid_t *g, int d, i64 p)
 		free(cnt);
 		return;
 	}
-	tmp = (uint8_t *)xmalloc((size_t)n);
+	tmp = (uint8_t *)xmalloc(sz_arr(1, n));
 	for (i64 o = 0; o < outer; o++)
 	{
 		for (i64 k = 0; k < st; k++)
@@ -1050,11 +1119,11 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 	/* in: 0 outside the extent; inside 2 within the lead reach of its edge (the only rows
 	 * that reach an outside row), 3 within twice that, 1 deeper */
 	in = (uint8_t *)xcalloc((size_t)nrows + 1, 1);
-	near = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
+	near = (i64 *)xmalloc(sz_arr(sizeof(i64), nrows + 1));
 	{
 		int L = nl - 1;
 		i64 n = ishape[L], st = g->stride[L], nout = 1, c[MAXLEAD];
-		uint8_t *lane = (uint8_t *)xmalloc((size_t)n + 1);
+		uint8_t *lane = (uint8_t *)xmalloc(sz_arr(1, n + 1));
 		for (int d = 0; d < L; d++)
 		{
 			nout *= ishape[d];
@@ -1323,14 +1392,14 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 	}
 	/* changed rows of the extent: side storage after the shared whole-row run (slot 0);
 	 * fl: 1 add a left band run, 2 add a right one, 4 extend the first run, 8 the last */
-	chg = (i64 *)xmalloc(sizeof(i64) * (size_t)(padu > 0 && !virt ? nrows + 1 : 1));
+	chg = (i64 *)xmalloc(sz_arr(sizeof(i64), padu > 0 && !virt ? nrows + 1 : 1));
 	soff = NULL;
 	fl = NULL;
 	side = 1;
 	if (padu > 0 && !virt)
 	{
-		soff = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
-		fl = (uint8_t *)xmalloc((size_t)nrows + 1);
+		soff = (i64 *)xmalloc(sz_arr(sizeof(i64), nrows + 1));
+		fl = (uint8_t *)xmalloc(sz_arr(1, nrows + 1));
 	}
 	for (i64 r = 0; r < nrows && fl; r++)
 	{
@@ -1379,8 +1448,8 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 		free(fl);
 		return 0;
 	}
-	a->xs = (i64 *)xmalloc(sizeof(i64) * (size_t)side);
-	a->xe = (i64 *)xmalloc(sizeof(i64) * (size_t)side);
+	a->xs = (i64 *)xmalloc(sz_arr(sizeof(i64), side));
+	a->xe = (i64 *)xmalloc(sz_arr(sizeof(i64), side));
 	a->xs[0] = x0 - padu;
 	a->xe[0] = x1 + padu;
 	{
@@ -1429,7 +1498,7 @@ static int rs_pad_ignore(rs_t *a, const grid_t *g, const i64 *ishape, const i64 
 	{
 		/* occupied rows: merge of the old list, the changed rows and the whole rows (all
 		 * ascending; a changed row may be new, a whole row always is) */
-		i64 *occ = (i64 *)xmalloc(sizeof(i64) * (size_t)(a->nocc + nchg + nfull + 1));
+		i64 *occ = (i64 *)xmalloc(sz_arr(sizeof(i64), a->nocc + nchg + nfull + 1));
 		i64 i = 0, j = 0, k = 0, n = 0;
 		for (i64 q = 0; q < nchg; q++)
 		{
@@ -1492,7 +1561,7 @@ static void chunks_init(chunks_t *ch, i64 nrows, i64 nch)
 		nch = nrows;
 	}
 	ch->nch = nch;
-	ch->b = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	ch->b = (i64 *)xmalloc(sz_arr(sizeof(i64), nch + 1));
 	for (i64 c = 0; c <= nch; c++)
 	{
 		ch->b[c] = (nrows * c) / nch;
@@ -1506,7 +1575,7 @@ static void chunks_init(chunks_t *ch, i64 nrows, i64 nch)
 static void rs_from_chunks(rs_t *o, i64 nrows, chunks_t *ch, i64 *cnt, i64 *cand,
 	i64 ncand, int nt)
 {
-	i64 *base = (i64 *)xmalloc(sizeof(i64) * (size_t)(ch->nch + 1));
+	i64 *base = (i64 *)xmalloc(sz_arr(sizeof(i64), ch->nch + 1));
 	i64 tot = 0, k = 0;
 	for (i64 c = 0; c < ch->nch; c++)
 	{
@@ -1516,9 +1585,9 @@ static void rs_from_chunks(rs_t *o, i64 nrows, chunks_t *ch, i64 *cnt, i64 *cand
 	base[ch->nch] = tot;
 	o->nrows = nrows;
 	o->cnt = cnt;
-	o->off = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
-	o->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
-	o->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	o->off = (i64 *)xmalloc(sz_arr(sizeof(i64), nrows + 1));
+	o->s = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
+	o->e = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
 	o->own = 1;
 	o->xs = o->xe = NULL;
 	o->virt = 0;
@@ -1868,7 +1937,7 @@ static void rs_x(rs_t *o, const grid_t *g, const rs_t *A, i64 lo, i64 hi, int er
 	i64 nrows = g->nrows;
 	i64 *cnt = (i64 *)xcalloc((size_t)nrows, sizeof(i64));
 	i64 ncand = A->nocc;
-	i64 *cand = (i64 *)xmalloc(sizeof(i64) * (size_t)(ncand + 1));
+	i64 *cand = (i64 *)xmalloc(sz_arr(sizeof(i64), ncand + 1));
 	int nt = nthreads_for((ncand * 4 + rs_total(A)) / RUNS_GRAIN);
 	chunks_t ch;
 	memcpy(cand, A->occ, sizeof(i64) * (size_t)ncand);
@@ -2164,7 +2233,7 @@ static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *o
 	int nt;
 	chunks_t ch;
 	int nl = g->nlead;
-	i64 *dl = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	i64 *dl = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
 	uint8_t *mask = (uint8_t *)xcalloc((size_t)nrows + 8, 1);
 	i64 ncand, *cand;
 	for (i64 j = 0; j < m; j++)
@@ -2193,11 +2262,11 @@ static void rs_rows(rs_t *o, const grid_t *g, const rs_t *A, i64 m, const i64 *o
 #pragma omp parallel num_threads(nt)
 	{
 		scratch_t sc;
-		i64 *srow = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+		i64 *srow = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
 		v2_init(&sc.a, 256);
 		v2_init(&sc.b, 256);
-		sc.bnd = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 2));
-		sc.bnd2 = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 2));
+		sc.bnd = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 2));
+		sc.bnd2 = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 2));
 		i64 c;
 #pragma omp for schedule(dynamic, 1)
 		for (c = 0; c < ch.nch; c++)
@@ -2561,9 +2630,9 @@ static void run_term(rs_t *o, const grid_t *g, const rs_t *A, const term_t *tm, 
 		else
 		{
 			i64 m = fc->m;
-			i64 *off = (i64 *)xmalloc(sizeof(i64) * (size_t)(m * nl + 1));
-			i64 *lo = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
-			i64 *hi = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+			i64 *off = (i64 *)xmalloc(sz_arr(sizeof(i64), i64_mul(m, nl) + 1));
+			i64 *lo = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
+			i64 *hi = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
 			for (i64 j = 0; j < m; j++)
 			{
 				const i64 *rw = fc->rows + j * (nl + 2);
@@ -2618,8 +2687,8 @@ static void emit_rs(rr_out_t *out, const grid_t *g, const rs_t *A, int clip,
 {
 	grid_t ig;
 	i64 nocc = A->nocc;
-	i64 *key = (i64 *)xmalloc(sizeof(i64) * (size_t)(nocc + 1));
-	i64 *cnt = (i64 *)xmalloc(sizeof(i64) * (size_t)(nocc + 1));
+	i64 *key = (i64 *)xmalloc(sz_arr(sizeof(i64), nocc + 1));
+	i64 *cnt = (i64 *)xmalloc(sz_arr(sizeof(i64), nocc + 1));
 	i64 nout = g->nrows;
 	i64 tot = 0;
 	int nt = nthreads_for((nocc * 4 + rs_total(A)) / RUNS_GRAIN);
@@ -2671,7 +2740,7 @@ static void emit_rs(rr_out_t *out, const grid_t *g, const rs_t *A, int clip,
 		cnt[i] = k;
 	}
 	/* row index over the output grid (occupied rows ascend, and so do their keys) */
-	out->ptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(nout + 1));
+	out->ptr = (i64 *)xmalloc(sz_arr(sizeof(i64), nout + 1));
 	{
 		i64 r = 0;
 		for (i64 i = 0; i < nocc; i++)
@@ -2692,8 +2761,8 @@ static void emit_rs(rr_out_t *out, const grid_t *g, const rs_t *A, int clip,
 		}
 	}
 	out->n = tot;
-	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
-	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->s = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
+	out->e = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
 #pragma omp parallel for schedule(static) num_threads(nt)
 	for (i = 0; i < nocc; i++)
 	{
@@ -2745,7 +2814,7 @@ static void bits_alloc(bits_t *b, i64 nrows, i64 nw, int zero)
 	}
 	else
 	{
-		b->w = (u64 *)xmalloc(sizeof(u64) * (size_t)(nrows * nw + 1));
+		b->w = (u64 *)xmalloc(sz_arr(sizeof(u64), nrows * nw + 1));
 	}
 }
 
@@ -2909,8 +2978,8 @@ static void bits_pair(bits_t *dst, const grid_t *g, const bits_t *A, const i64 *
 	i64 nch = chunk_count(g->nrows, nt);
 #pragma omp parallel num_threads(nt)
 	{
-		u64 *ta = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
-		u64 *tb = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+		u64 *ta = (u64 *)xmalloc(sz_arr(sizeof(u64), nw + 1));
+		u64 *tb = (u64 *)xmalloc(sz_arr(sizeof(u64), nw + 1));
 		i64 c;
 #pragma omp for schedule(dynamic, 1)
 		for (c = 0; c < nch; c++)
@@ -2981,8 +3050,8 @@ static void bits_x(bits_t *dst, const bits_t *A, i64 lo, i64 hi, int erode, int 
 	int nt = nthreads_for(A->nrows * (BITS_ROW + nw * (4 * bits_doublings(count) + 4)));
 #pragma omp parallel num_threads(nt)
 	{
-		u64 *t1buf = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1)), *t1 = t1buf;
-		u64 *t2 = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+		u64 *t1buf = (u64 *)xmalloc(sz_arr(sizeof(u64), nw + 1)), *t1 = t1buf;
+		u64 *t2 = (u64 *)xmalloc(sz_arr(sizeof(u64), nw + 1));
 		i64 r;
 #pragma omp for schedule(static)
 		for (r = 0; r < A->nrows; r++)
@@ -3054,9 +3123,9 @@ static void bits_rows(bits_t *dst, const grid_t *g, const bits_t *A, i64 m, cons
 {
 	int nl = g->nlead;
 	i64 nw = A->nw;
-	i64 *ulo = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
-	i64 *uhi = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
-	i64 *ver = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	i64 *ulo = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
+	i64 *uhi = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
+	i64 *ver = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
 	i64 nv = 0;
 	bits_t *vb;
 	int nt;
@@ -3253,7 +3322,7 @@ static void emit_bits(rr_out_t *out, const grid_t *g, const bits_t *B, const i64
 	i64 c0 = px0 - bx0, c1 = px1 - bx0;
 	grid_init(&ig, g->nlead, ishape);
 	cnt = (i64 *)xcalloc((size_t)(ig.nrows + 1), sizeof(i64));
-	offs = (i64 *)xmalloc(sizeof(i64) * (size_t)(ig.nrows + 1));
+	offs = (i64 *)xmalloc(sz_arr(sizeof(i64), ig.nrows + 1));
 	nt = nthreads_for(ig.nrows * (BITS_ROW + B->nw * 8));
 	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
@@ -3275,8 +3344,8 @@ static void emit_bits(rr_out_t *out, const grid_t *g, const bits_t *B, const i64
 	offs[ig.nrows] = tot;
 	out->n = tot;
 	out->ptr = offs;
-	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
-	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->s = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
+	out->e = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
 #pragma omp parallel for schedule(static) num_threads(nt)
 	for (r = 0; r < ig.nrows; r++)
 	{
@@ -3550,7 +3619,7 @@ RR_AVX2_FN void edges_to_dense_row_avx2(uint8_t *row, u64 *b, i64 W, i64 nw)
 static void emit_bitrows(rr_out_t *out, const u64 *bits, i64 nrows, i64 nw, const i64 *cnt,
 	i64 xoff, i64 upp, int nt)
 {
-	i64 *offs = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
+	i64 *offs = (i64 *)xmalloc(sz_arr(sizeof(i64), nrows + 1));
 	i64 tot = 0;
 	for (i64 r = 0; r < nrows; r++)
 	{
@@ -3560,8 +3629,8 @@ static void emit_bitrows(rr_out_t *out, const u64 *bits, i64 nrows, i64 nw, cons
 	offs[nrows] = tot;
 	out->n = tot;
 	out->ptr = offs;
-	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
-	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->s = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
+	out->e = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
 	i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
 	for (r = 0; r < nrows; r++)
@@ -3981,8 +4050,8 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
 #pragma omp parallel num_threads(nt)
 		{
 			i64 cap = 64;
-			i64 *ps = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
-			i64 *pe = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
+			i64 *ps = (i64 *)xmalloc(sz_arr(sizeof(i64), cap));
+			i64 *pe = (i64 *)xmalloc(sz_arr(sizeof(i64), cap));
 			int sh = rr_ctz64((u64)upp);
 			i64 r;
 #pragma omp for schedule(dynamic, 16)
@@ -3999,8 +4068,8 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
 				if (b - a > cap)
 				{
 					cap = (b - a) * 2;
-					ps = (i64 *)xrealloc(ps, sizeof(i64) * (size_t)cap);
-					pe = (i64 *)xrealloc(pe, sizeof(i64) * (size_t)cap);
+					ps = (i64 *)xrealloc(ps, sz_arr(sizeof(i64), cap));
+					pe = (i64 *)xrealloc(pe, sz_arr(sizeof(i64), cap));
 				}
 				for (i64 i = a; i < b; i++)
 				{
@@ -4042,7 +4111,7 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
 			res = f;
 			fres = fa;
 		}
-		bits = (u64 *)xmalloc(sizeof(u64) * (size_t)(g.nrows * nw + 1));
+		bits = (u64 *)xmalloc(sz_arr(sizeof(u64), g.nrows * nw + 1));
 		cnt = (i64 *)xcalloc((size_t)(g.nrows + 1), sizeof(i64));
 		i64 r;
 #pragma omp parallel for schedule(static) num_threads(nt)
@@ -4082,7 +4151,7 @@ static int run_dist(rr_out_t *out, const i64 *ptr, const i64 *s, const i64 *e,
  * clip != 0: the input has an extent; ishape is its lead shape, x in [x0, x1) units; the
  * output is indexed by the same rows.  clip == 0: the output is indexed by the rows of the
  * work grid (ishape + 2 * pad). */
-RR_API int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
+static int rr_morph_body(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 	const i64 *ishape, const i64 *pad, int clip, i64 x0, i64 x1, const i64 *prog, i64 nprog,
 	int erode, int engine, i64 upp, i64 r2, int flags, const i64 *own, rr_out_t *out)
 {
@@ -4344,7 +4413,7 @@ RR_API int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 
 /* --------------------------------------------------------------- set operations --- */
 /* a op b for two run sets indexed by the same rows (row-parallel merges). */
-RR_API int rr_setop(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, const i64 *bp,
+static int rr_setop_body(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, const i64 *bp,
 	const i64 *bs, const i64 *be, int op, rr_out_t *out)
 {
 	i64 na = ap[nrows] - ap[0], nb = bp[nrows] - bp[0];
@@ -4354,7 +4423,7 @@ RR_API int rr_setop(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, cons
 	vec2_t *v;
 	memset(out, 0, sizeof(*out));
 	/* chunk bounds balanced on the runs of a and b (rows are uneven in 3-D) */
-	bnd = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	bnd = (i64 *)xmalloc(sz_arr(sizeof(i64), nch + 1));
 	bnd[0] = 0;
 	for (i64 c = 1; c < nch; c++)
 	{
@@ -4374,7 +4443,7 @@ RR_API int rr_setop(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, cons
 		bnd[c] = lo;
 	}
 	bnd[nch] = nrows;
-	cnt = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
+	cnt = (i64 *)xmalloc(sz_arr(sizeof(i64), nrows + 1));
 	v = (vec2_t *)xcalloc((size_t)nch, sizeof(vec2_t));
 	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
@@ -4404,16 +4473,16 @@ RR_API int rr_setop(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, cons
 			cnt[r] = v[c].n - before;
 		}
 	}
-	base = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	base = (i64 *)xmalloc(sz_arr(sizeof(i64), nch + 1));
 	for (i64 c = 0; c < nch; c++)
 	{
 		base[c] = tot;
 		tot += v[c].n;
 	}
 	out->n = tot;
-	out->ptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
-	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
-	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->ptr = (i64 *)xmalloc(sz_arr(sizeof(i64), nrows + 1));
+	out->s = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
+	out->e = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
 	for (c = 0; c < nch; c++)
 	{
@@ -4440,10 +4509,10 @@ RR_API int rr_setop(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, cons
 
 /* ----------------------------------------------------------- dense conversion --- */
 /* boolean mask (rows x W bytes, 0/1) -> runs in units (pixel * upp), indexed by row */
-RR_API int rr_from_dense(const uint8_t *m, i64 rows, i64 W, i64 upp, rr_out_t *out)
+static int rr_from_dense_body(const uint8_t *m, i64 rows, i64 W, i64 upp, rr_out_t *out)
 {
 	i64 nw = (W + 63) / 64;
-	u64 *bits = (u64 *)xmalloc(sizeof(u64) * (size_t)(rows * nw + 1));
+	u64 *bits = (u64 *)xmalloc(sz_arr(sizeof(u64), rows * nw + 1));
 	i64 *cnt = (i64 *)xcalloc((size_t)(rows + 1), sizeof(i64));
 	int nt = nthreads_for(rows * W / 8);
 	memset(out, 0, sizeof(*out));
@@ -4500,7 +4569,7 @@ RR_INLINE void fill_run(uint8_t *row, i64 a, i64 c, i64 W)
 	memset(row + a, 1, (size_t)(c - a));
 }
 
-RR_API int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 W, i64 upp,
+static int rr_to_dense_body(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 W, i64 upp,
 	i64 x0px, int checked, uint8_t *m)
 {
 	i64 n = rp[rows] - rp[0];
@@ -4521,7 +4590,7 @@ RR_API int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 
 	}
 #pragma omp parallel num_threads(nt)
 	{
-		u64 *b = (u64 *)xmalloc(sizeof(u64) * (size_t)(nw + 1));
+		u64 *b = (u64 *)xmalloc(sz_arr(sizeof(u64), nw + 1));
 		i64 r;
 #pragma omp for schedule(static)
 		for (r = 0; r < rows; r++)
@@ -4586,10 +4655,10 @@ static void prun_build(prun_t *p, i64 rows, const i64 *ptr, const i64 *s, const 
 	s += ptr[0];
 	e += ptr[0];
 	p->rows = rows;
-	p->off = (i64 *)xmalloc(sizeof(i64) * (size_t)(rows + 1));
-	p->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
-	p->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
-	p->pos = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	p->off = (i64 *)xmalloc(sz_arr(sizeof(i64), rows + 1));
+	p->s = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
+	p->e = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
+	p->pos = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
 	p->npix = 0;
 	for (i64 r = 0; r <= rows; r++)
 	{
@@ -4696,7 +4765,7 @@ static void window_ext(double *buf, i64 n, i64 R, int ismin, double *tmp)
  * run sets, sup[nlead] for the x pass and sup[a] for the pass of leading axis a (only the
  * passes with r > 0 are used); outd: the output Domain.  out: a full array that already
  * holds the input values; the result is written on the output Domain only. */
-RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 upp,
+static int rr_grey_body(const double *vals, int nlead, const i64 *lead, i64 W, i64 upp,
 	const i64 *dk, const i64 *ds, const i64 *de,
 	const i64 *const *supk, const i64 *const *sups, const i64 *const *supe,
 	const i64 *ok_, const i64 *os, const i64 *oe,
@@ -4715,7 +4784,7 @@ RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 up
 	}
 	prun_build(&D, g.nrows, dk, ds, de, upp);
 	prun_build(&S, g.nrows, supk[nlead], sups[nlead], supe[nlead], upp);
-	cur = (double *)xmalloc(sizeof(double) * (size_t)(S.npix + 1));
+	cur = (double *)xmalloc(sz_arr(sizeof(double), S.npix + 1));
 	nt = nthreads_for(S.npix * 2 + g.nrows);
 	/* x pass */
 	{
@@ -4723,8 +4792,8 @@ RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 up
 #pragma omp parallel num_threads(nt)
 		{
 			i64 cap = 1024;
-			double *buf = (double *)xmalloc(sizeof(double) * (size_t)cap);
-			double *tmp = (double *)xmalloc(sizeof(double) * (size_t)cap);
+			double *buf = (double *)xmalloc(sz_arr(sizeof(double), cap));
+			double *tmp = (double *)xmalloc(sz_arr(sizeof(double), cap));
 			i64 r;
 #pragma omp for schedule(dynamic, 64)
 			for (r = 0; r < g.nrows; r++)
@@ -4738,8 +4807,8 @@ RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 up
 					if (b - a + 8 > cap)
 					{
 						cap = (b - a + 8) * 2;
-						buf = (double *)xrealloc(buf, sizeof(double) * (size_t)cap);
-						tmp = (double *)xrealloc(tmp, sizeof(double) * (size_t)cap);
+						buf = (double *)xrealloc(buf, sz_arr(sizeof(double), cap));
+						tmp = (double *)xrealloc(tmp, sz_arr(sizeof(double), cap));
 					}
 					for (i64 x = a; x < b; x++)
 					{
@@ -4777,7 +4846,7 @@ RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 up
 			continue;
 		}
 		prun_build(&S, g.nrows, supk[a], sups[a], supe[a], upp);
-		nxt = (double *)xmalloc(sizeof(double) * (size_t)(S.npix + 1));
+		nxt = (double *)xmalloc(sz_arr(sizeof(double), S.npix + 1));
 		nt = nthreads_for(S.npix * (2 * R + 1) + g.nrows);
 		i64 r;
 #pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
@@ -4890,9 +4959,9 @@ RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 up
 }
 
 /* an array of n doubles from the block cache (release with rr_free) */
-RR_API double *rr_alloc_f64(i64 n)
+static double *rr_alloc_f64_body(i64 n)
 {
-	return (double *)xmalloc(sizeof(double) * (size_t)(n + 1));
+	return (double *)xmalloc(sz_arr(sizeof(double), n + 1));
 }
 
 /* parallel float32 -> float64 copy */
@@ -4959,9 +5028,9 @@ static void v3_init(vec3_t *v, i64 cap)
 	}
 	v->n = 0;
 	v->cap = cap;
-	v->s = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
-	v->e = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
-	v->r = (i64 *)xmalloc(sizeof(i64) * (size_t)cap);
+	v->s = (i64 *)xmalloc(sz_arr(sizeof(i64), cap));
+	v->e = (i64 *)xmalloc(sz_arr(sizeof(i64), cap));
+	v->r = (i64 *)xmalloc(sz_arr(sizeof(i64), cap));
 }
 
 static void v3_reserve(vec3_t *v, i64 need)
@@ -4973,9 +5042,9 @@ static void v3_reserve(vec3_t *v, i64 need)
 		{
 			c = v->n + need;
 		}
-		v->s = (i64 *)xrealloc(v->s, sizeof(i64) * (size_t)c);
-		v->e = (i64 *)xrealloc(v->e, sizeof(i64) * (size_t)c);
-		v->r = (i64 *)xrealloc(v->r, sizeof(i64) * (size_t)c);
+		v->s = (i64 *)xrealloc(v->s, sz_arr(sizeof(i64), c));
+		v->e = (i64 *)xrealloc(v->e, sz_arr(sizeof(i64), c));
+		v->r = (i64 *)xrealloc(v->r, sz_arr(sizeof(i64), c));
 		v->cap = c;
 	}
 }
@@ -5014,11 +5083,11 @@ static inline i64 fam_local(const rr_fam_in_t *F, i64 i, const i64 *c)
 static void fam_finish(rr_fam_t *o, int nlead, const i64 *coords)
 {
 	i64 m = o->m;
-	i64 *nr = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	i64 *nr = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
 	int nt = nthreads_for(o->n + m * 4);
-	o->blo = (i64 *)xcalloc((size_t)(m * nlead + 1), sizeof(i64));
-	o->bsh = (i64 *)xcalloc((size_t)(m * nlead + 1), sizeof(i64));
-	o->roff = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	o->blo = (i64 *)xcalloc((size_t)(i64_mul(m, nlead) + 1), sizeof(i64));
+	o->bsh = (i64 *)xcalloc((size_t)(i64_mul(m, nlead) + 1), sizeof(i64));
+	o->roff = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
 	i64 i;
 #pragma omp parallel for schedule(dynamic, 256) num_threads(nt)
 	for (i = 0; i < m; i++)
@@ -5050,7 +5119,7 @@ static void fam_finish(rr_fam_t *o, int nlead, const i64 *coords)
 		o->roff[i + 1] = o->roff[i] + nr[i] + 1;
 	}
 	o->nrp = o->roff[m];
-	o->rptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(o->nrp + 1));
+	o->rptr = (i64 *)xmalloc(sz_arr(sizeof(i64), o->nrp + 1));
 #pragma omp parallel for schedule(dynamic, 256) num_threads(nt)
 	for (i = 0; i < m; i++)
 	{
@@ -5084,7 +5153,7 @@ static void fam_out_zero(rr_fam_t *o)
 
 /* Family arrays from runs grouped by element: elem (n, non-decreasing in [0, m)) and global
  * leading coordinates; the runs themselves stay with the caller (out->s / out->e NULL). */
-RR_API int rr_fam_build(i64 m, int nlead, i64 n, const i64 *elem, const i64 *coords, rr_fam_t *out)
+static int rr_fam_build_body(i64 m, int nlead, i64 n, const i64 *elem, const i64 *coords, rr_fam_t *out)
 {
 	fam_out_zero(out);
 	if (nlead < 1 || nlead > MAXLEAD)
@@ -5114,7 +5183,7 @@ RR_API int rr_fam_build(i64 m, int nlead, i64 n, const i64 *elem, const i64 *coo
 
 /* Per-element exact sums: area (units), sum of (s + e)(e - s), sum of row * length per
  * leading axis (sc: m x nlead).  The caller checks that int64 cannot overflow. */
-RR_API int rr_fam_moments(const rr_fam_in_t *F, i64 *area, i64 *sx, i64 *sc)
+static int rr_fam_moments_body(const rr_fam_in_t *F, i64 *area, i64 *sx, i64 *sc)
 {
 	int nl = (int)F->nlead;
 	int nt = nthreads_for(F->eptr[F->m] - F->eptr[0] + F->m * 4);
@@ -5167,7 +5236,7 @@ RR_API int rr_fam_moments(const rr_fam_in_t *F, i64 *area, i64 *sx, i64 *sc)
 /* chunk bounds over m items balanced on the prefix sums `work` (m + 1 entries) */
 static i64 *balanced_bounds(const i64 *work, i64 m, i64 nch)
 {
-	i64 *bnd = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	i64 *bnd = (i64 *)xmalloc(sz_arr(sizeof(i64), nch + 1));
 	bnd[0] = 0;
 	for (i64 c = 1; c < nch; c++)
 	{
@@ -5196,9 +5265,9 @@ static void fam_from_chunks(rr_fam_t *out, i64 m, int nlead, vec3_t *v, const i6
 	i64 nch, const i64 *cnt, const i64 *olo, const i64 *osh, int nt)
 {
 	i64 *coords;
-	i64 *cbase = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	i64 *cbase = (i64 *)xmalloc(sz_arr(sizeof(i64), nch + 1));
 	out->m = m;
-	out->eptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	out->eptr = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
 	out->eptr[0] = 0;
 	for (i64 i = 0; i < m; i++)
 	{
@@ -5209,9 +5278,9 @@ static void fam_from_chunks(rr_fam_t *out, i64 m, int nlead, vec3_t *v, const i6
 	{
 		cbase[c] = out->eptr[bnd[c]];
 	}
-	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
-	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
-	coords = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n * nlead + 1));
+	out->s = (i64 *)xmalloc(sz_arr(sizeof(i64), out->n + 1));
+	out->e = (i64 *)xmalloc(sz_arr(sizeof(i64), out->n + 1));
+	coords = (i64 *)xmalloc(sz_arr(sizeof(i64), out->n * nlead + 1));
 	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
 	for (c = 0; c < nch; c++)
@@ -5244,7 +5313,7 @@ static void fam_from_chunks(rr_fam_t *out, i64 m, int nlead, vec3_t *v, const i6
 
 /* Element-wise a op b.  a_single / b_single: that operand is one region (a family of one)
  * broadcast to every element; m is the result count. */
-RR_API int rr_fam_setop(const rr_fam_in_t *A, int a_single, const rr_fam_in_t *B, int b_single,
+static int rr_fam_setop_body(const rr_fam_in_t *A, int a_single, const rr_fam_in_t *B, int b_single,
 	i64 m, int op, rr_fam_t *out)
 {
 	int nl = (int)A->nlead;
@@ -5256,7 +5325,7 @@ RR_API int rr_fam_setop(const rr_fam_in_t *A, int a_single, const rr_fam_in_t *B
 	{
 		return -1;
 	}
-	work = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	work = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
 	work[0] = 0;
 	for (i64 i = 0; i < m; i++)
 	{
@@ -5268,8 +5337,8 @@ RR_API int rr_fam_setop(const rr_fam_in_t *A, int a_single, const rr_fam_in_t *B
 	nch = chunk_count(m, nt);
 	bnd = balanced_bounds(work, m, nch);
 	cnt = (i64 *)xcalloc((size_t)(m + 1), sizeof(i64));
-	olo = (i64 *)xcalloc((size_t)(m * nl + 1), sizeof(i64));
-	osh = (i64 *)xcalloc((size_t)(m * nl + 1), sizeof(i64));
+	olo = (i64 *)xcalloc((size_t)(i64_mul(m, nl) + 1), sizeof(i64));
+	osh = (i64 *)xcalloc((size_t)(i64_mul(m, nl) + 1), sizeof(i64));
 	v = (vec3_t *)xcalloc((size_t)nch, sizeof(vec3_t));
 	i64 c;
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
@@ -5408,7 +5477,7 @@ static void fam_by_row(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i6
 {
 	int nl = (int)F->nlead;
 	i64 n = F->eptr[F->m] - F->eptr[0];
-	i64 *key = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	i64 *key = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
 	grid_t bx;
 	i64 *cnt, *pos;
 	int nt = nthreads_for(n + F->m * 4);
@@ -5466,8 +5535,8 @@ static void fam_by_row(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i6
 		cnt[r + 1] += cnt[r];
 	}
 	*nsel = cnt[bx.nrows];
-	*idx = (i64 *)xmalloc(sizeof(i64) * (size_t)(cnt[bx.nrows] + 1));
-	pos = (i64 *)xmalloc(sizeof(i64) * (size_t)(bx.nrows + 1));
+	*idx = (i64 *)xmalloc(sz_arr(sizeof(i64), cnt[bx.nrows] + 1));
+	pos = (i64 *)xmalloc(sz_arr(sizeof(i64), bx.nrows + 1));
 	memcpy(pos, cnt, sizeof(i64) * (size_t)(bx.nrows + 1));
 	for (i64 p = 0; p < n; p++)
 	{
@@ -5489,7 +5558,7 @@ static int cmp_run(const void *x, const void *y)
 
 /* Union of every element, indexed by the rows of the box (lo, shape) (the caller's key
  * space: it holds every run). */
-RR_API int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, rr_out_t *out)
+static int rr_fam_union_all_body(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, rr_out_t *out)
 {
 	int nl = (int)F->nlead;
 	i64 *rp, *idx, nsel, nrows = 1, nch, *bnd, *cnt, *base, tot = 0;
@@ -5511,7 +5580,7 @@ RR_API int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
 	for (c = 0; c < nch; c++)
 	{
 		i64 cap = 64;
-		i64 *buf = (i64 *)xmalloc(sizeof(i64) * (size_t)(2 * cap));
+		i64 *buf = (i64 *)xmalloc(sz_arr(sizeof(i64), 2 * cap));
 		v2_init(&v[c], rp[bnd[c + 1]] - rp[bnd[c]] + 16);
 		for (i64 r = bnd[c]; r < bnd[c + 1]; r++)
 		{
@@ -5524,7 +5593,7 @@ RR_API int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
 			if (k > cap)
 			{
 				cap = 2 * k;
-				buf = (i64 *)xrealloc(buf, sizeof(i64) * (size_t)(2 * cap));
+				buf = (i64 *)xrealloc(buf, sz_arr(sizeof(i64), 2 * cap));
 			}
 			for (i64 t = 0; t < k; t++)
 			{
@@ -5577,16 +5646,16 @@ RR_API int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
 		}
 		free(buf);
 	}
-	base = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	base = (i64 *)xmalloc(sz_arr(sizeof(i64), nch + 1));
 	for (i64 c = 0; c < nch; c++)
 	{
 		base[c] = tot;
 		tot += v[c].n;
 	}
 	out->n = tot;
-	out->ptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
-	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
-	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+	out->ptr = (i64 *)xmalloc(sz_arr(sizeof(i64), nrows + 1));
+	out->s = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
+	out->e = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
 #pragma omp parallel for schedule(dynamic, 1) num_threads(nt)
 	for (c = 0; c < nch; c++)
 	{
@@ -5617,7 +5686,7 @@ RR_API int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
  * [x0px, x0px + W).  mode 0: error on overlap (returns 1, image partly painted), 1: the
  * lowest element wins, 2: the highest wins.  is64: int64 labels, else int32.  The image
  * must be zero on entry; endpoints must be pixel aligned. */
-RR_API int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i64 x0px,
+static int rr_fam_to_labels_body(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i64 x0px,
 	i64 W, i64 upp, int mode, int is64, void *img)
 {
 	i64 *rp, *idx, nsel, nrows = 1;
@@ -5630,7 +5699,7 @@ RR_API int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
 	}
 	fam_by_row(F, lo, shape, &rp, &idx, &nsel);
 	/* element of every selected run (runs of a row come in element order) */
-	elem = (i64 *)xmalloc(sizeof(i64) * (size_t)(nsel + 1));
+	elem = (i64 *)xmalloc(sz_arr(sizeof(i64), nsel + 1));
 	nt = nthreads_for(nsel * 4 + F->m);
 	i64 t;
 #pragma omp parallel for schedule(static) num_threads(nt)
@@ -5716,7 +5785,7 @@ RR_API int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
 
 /* Label image (rows x W, int32 or int64, 0 = background, labels 1..m) -> family:
  * element i = label i + 1.  lead: shape of the leading axes (rows = prod(lead)). */
-RR_API int rr_fam_from_labels(const void *img, int is64, i64 rows, i64 W, int nlead,
+static int rr_fam_from_labels_body(const void *img, int is64, i64 rows, i64 W, int nlead,
 	const i64 *lead, i64 upp, i64 m, rr_fam_t *out)
 {
 	i64 *rc = (i64 *)xcalloc((size_t)(rows + 1), sizeof(i64));
@@ -5764,10 +5833,10 @@ RR_API int rr_fam_from_labels(const void *img, int is64, i64 rows, i64 W, int nl
 		rc[r + 1] += rc[r];
 	}
 	n = rc[rows];
-	rs = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
-	re = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
-	rl = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
-	rr_ = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	rs = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
+	re = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
+	rl = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
+	rr_ = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
 #pragma omp parallel for schedule(static) num_threads(nt)
 	for (r = 0; r < rows; r++)
 	{
@@ -5809,11 +5878,11 @@ RR_API int rr_fam_from_labels(const void *img, int is64, i64 rows, i64 W, int nl
 	{
 		out->eptr[i + 1] += out->eptr[i];
 	}
-	pos = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	pos = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
 	memcpy(pos, out->eptr, sizeof(i64) * (size_t)(m + 1));
-	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
-	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
-	coords = (i64 *)xmalloc(sizeof(i64) * (size_t)(n * nlead + 1));
+	out->s = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
+	out->e = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
+	coords = (i64 *)xmalloc(sz_arr(sizeof(i64), n * nlead + 1));
 	for (i64 p = 0; p < n; p++)
 	{
 		i64 q = pos[rl[p] - 1]++, r = rr_[p];
@@ -5895,7 +5964,7 @@ static void uf_scan(i64 *par, const i64 *s, const i64 *e, i64 a0, i64 a1, i64 b0
 /* Connected components of a run set (CSR over the grid `shape` at `origin`, ptr[0] == 0),
  * in the order of each component's first run.  k: the largest number of axes that may
  * differ between adjacent pixels (2-D 4 -> 1, 8 -> 2; 3-D 6 -> 1, 18 -> 2, 26 -> 3). */
-RR_API int rr_connection(const i64 *ptr, const i64 *s, const i64 *e, int nlead, const i64 *origin,
+static int rr_connection_body(const i64 *ptr, const i64 *s, const i64 *e, int nlead, const i64 *origin,
 	const i64 *shape, int k, rr_fam_t *out)
 {
 	grid_t g;
@@ -5952,16 +6021,16 @@ RR_API int rr_connection(const i64 *ptr, const i64 *s, const i64 *e, int nlead, 
 			nofs++;
 		}
 	}
-	par = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
-	rowof = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	par = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
+	rowof = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
 	nslab = g.shape[0];
 	slab = g.stride[0];
 	nt = nthreads_for(n * 2 + g.nrows / 4);
 	nch = chunk_count(nslab, nt);
-	zb = (i64 *)xmalloc(sizeof(i64) * (size_t)(nch + 1));
+	zb = (i64 *)xmalloc(sz_arr(sizeof(i64), nch + 1));
 	{
 		/* chunks of whole first-axis slabs, balanced on runs */
-		i64 *wk = (i64 *)xmalloc(sizeof(i64) * (size_t)(nslab + 1));
+		i64 *wk = (i64 *)xmalloc(sz_arr(sizeof(i64), nslab + 1));
 		i64 *b2;
 		for (i64 z = 0; z <= nslab; z++)
 		{
@@ -6062,7 +6131,7 @@ RR_API int rr_connection(const i64 *ptr, const i64 *s, const i64 *e, int nlead, 
 		}
 	}
 	/* roots are the smallest index of their component: number them in run order */
-	cid = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
+	cid = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
 	for (i64 p = 0; p < n; p++)
 	{
 		i64 q = par[p];
@@ -6091,11 +6160,11 @@ RR_API int rr_connection(const i64 *ptr, const i64 *s, const i64 *e, int nlead, 
 	{
 		out->eptr[i + 1] += out->eptr[i];
 	}
-	pos = (i64 *)xmalloc(sizeof(i64) * (size_t)(ncomp + 1));
+	pos = (i64 *)xmalloc(sz_arr(sizeof(i64), ncomp + 1));
 	memcpy(pos, out->eptr, sizeof(i64) * (size_t)(ncomp + 1));
-	out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
-	out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(n + 1));
-	coords = (i64 *)xmalloc(sizeof(i64) * (size_t)(n * nlead + 1));
+	out->s = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
+	out->e = (i64 *)xmalloc(sz_arr(sizeof(i64), n + 1));
+	coords = (i64 *)xmalloc(sz_arr(sizeof(i64), n * nlead + 1));
 	for (i64 p = 0; p < n; p++)
 	{
 		i64 q = pos[cid[p]]++, r = rowof[p];
@@ -6208,7 +6277,7 @@ static inline int slot_covers(const rr_atlas_fill_t *fl, int nl, i64 j, i64 i, c
  * elements come shelf by shelf (shelf s holds positions [sp[s], sp[s + 1])), in slot order
  * along the last axis, so the runs of one atlas row are already sorted.  With fill (not
  * NULL) the outside of the extent in the slots that reach it is added as foreground. */
-RR_API int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i64 *b0,
+static int rr_atlas_build_body(const rr_fam_in_t *F, i64 na, const i64 *ids, const i64 *b0,
 	const i64 *xs, const i64 *ml, const i64 *ashape, i64 nsh, const i64 *sp,
 	const rr_atlas_fill_t *fill, rr_out_t *out)
 {
@@ -6235,9 +6304,9 @@ RR_API int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i6
 				cnt[r + 1] += cnt[r];
 			}
 			out->n = cnt[nrows];
-			out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
-			out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
-			cur = (i64 *)xmalloc(sizeof(i64) * (size_t)(nrows + 1));
+			out->s = (i64 *)xmalloc(sz_arr(sizeof(i64), out->n + 1));
+			out->e = (i64 *)xmalloc(sz_arr(sizeof(i64), out->n + 1));
+			cur = (i64 *)xmalloc(sz_arr(sizeof(i64), nrows + 1));
 			memcpy(cur, cnt, sizeof(i64) * (size_t)(nrows + 1));
 		}
 		i64 sh;
@@ -6468,7 +6537,7 @@ static void clip_fill_row(const grid_t *ga, i64 r, const i64 *c, const i64 *ptr,
  * [x0, x1) on the last axis), element by element (between the halves of an opening).
  * Shelf s covers first-axis rows [ss[s], ss[s + 1]) and positions [sp[s], sp[s + 1]),
  * whose slots start at xa[] (atlas units, increasing). */
-RR_API int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, const i64 *ashape,
+static int rr_atlas_clip_body(const i64 *ptr, const i64 *s, const i64 *e, int nl, const i64 *ashape,
 	const i64 *ids, const i64 *b0, const i64 *xs, const i64 *ml, const i64 *blo,
 	const i64 *elo, const i64 *ehi, i64 x0, i64 x1, i64 nsh, const i64 *sp, const i64 *ss,
 	const i64 *xa, const rr_atlas_fill_t *fill, rr_out_t *out)
@@ -6490,8 +6559,8 @@ RR_API int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, con
 				cnt[r + 1] += cnt[r];
 			}
 			tot = cnt[nrows];
-			out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
-			out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(tot + 1));
+			out->s = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
+			out->e = (i64 *)xmalloc(sz_arr(sizeof(i64), tot + 1));
 		}
 		i64 sh;
 #pragma omp parallel for schedule(dynamic, 4) num_threads(nt)
@@ -6588,7 +6657,7 @@ static inline i64 lower_start(const i64 *s, i64 a, i64 b, i64 x)
  * [b0[i], b1[i]) and slot [xa[i], xb[i]) (atlas units) with last-axis shift xs[i]; blo
  * is the source family's box origin.  With has_ext the runs are clipped to
  * [elo, ehi) x [x0, x1). */
-RR_API int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64 *atl,
+static int rr_atlas_extract_body(const rr_atlas_t *atl_list, int nl, i64 m, const i64 *atl,
 	const i64 *b0, const i64 *b1, const i64 *xs, const i64 *xa, const i64 *xb, const i64 *ml,
 	const i64 *blo, int has_ext, const i64 *elo, const i64 *ehi, i64 x0, i64 x1, rr_fam_t *out)
 {
@@ -6605,7 +6674,7 @@ RR_API int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64
 	}
 	nt = nthreads_for(tot + m * 4);
 	out->m = m;
-	out->eptr = (i64 *)xmalloc(sizeof(i64) * (size_t)(m + 1));
+	out->eptr = (i64 *)xmalloc(sz_arr(sizeof(i64), m + 1));
 	for (int pass = 0; pass < 2; pass++)
 	{
 		if (pass)
@@ -6616,9 +6685,9 @@ RR_API int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64
 				out->eptr[i + 1] = out->eptr[i] + cnt[i];
 			}
 			out->n = out->eptr[m];
-			out->s = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
-			out->e = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n + 1));
-			coords = (i64 *)xmalloc(sizeof(i64) * (size_t)(out->n * nl + 1));
+			out->s = (i64 *)xmalloc(sz_arr(sizeof(i64), out->n + 1));
+			out->e = (i64 *)xmalloc(sz_arr(sizeof(i64), out->n + 1));
+			coords = (i64 *)xmalloc(sz_arr(sizeof(i64), out->n * nl + 1));
 		}
 		i64 i;
 #pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
@@ -6683,4 +6752,283 @@ RR_API int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64
 	fam_finish(out, nl, coords);
 	free(coords);
 	return 0;
+}
+
+/* -------------------------------------------------- guarded entry points --- */
+/* Each runs its body with the out-of-memory jump armed (see rr_oom). */
+
+RR_API int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
+	const i64 *ishape, const i64 *pad, int clip, i64 x0, i64 x1, const i64 *prog, i64 nprog,
+	int erode, int engine, i64 upp, i64 r2, int flags, const i64 *own, rr_out_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_morph_body(ptr, s, e, nlead, ishape, pad, clip, x0, x1, prog, nprog, erode, engine, upp, r2, flags, own, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_setop(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, const i64 *bp,
+	const i64 *bs, const i64 *be, int op, rr_out_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_setop_body(nrows, ap, as, ae, bp, bs, be, op, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_from_dense(const uint8_t *m, i64 rows, i64 W, i64 upp, rr_out_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_from_dense_body(m, rows, W, upp, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_to_dense(const i64 *rp, const i64 *s, const i64 *e, i64 rows, i64 W, i64 upp,
+	i64 x0px, int checked, uint8_t *m)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_to_dense_body(rp, s, e, rows, W, upp, x0px, checked, m);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 upp,
+	const i64 *dk, const i64 *ds, const i64 *de,
+	const i64 *const *supk, const i64 *const *sups, const i64 *const *supe,
+	const i64 *ok_, const i64 *os, const i64 *oe,
+	const i64 *radii, int erode, double *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_grey_body(vals, nlead, lead, W, upp, dk, ds, de, supk, sups, supe, ok_, os, oe, radii, erode, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_fam_build(i64 m, int nlead, i64 n, const i64 *elem, const i64 *coords, rr_fam_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_fam_build_body(m, nlead, n, elem, coords, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_fam_moments(const rr_fam_in_t *F, i64 *area, i64 *sx, i64 *sc)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_fam_moments_body(F, area, sx, sc);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_fam_setop(const rr_fam_in_t *A, int a_single, const rr_fam_in_t *B, int b_single,
+	i64 m, int op, rr_fam_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_fam_setop_body(A, a_single, B, b_single, m, op, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, rr_out_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_fam_union_all_body(F, lo, shape, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i64 x0px,
+	i64 W, i64 upp, int mode, int is64, void *img)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_fam_to_labels_body(F, lo, shape, x0px, W, upp, mode, is64, img);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_fam_from_labels(const void *img, int is64, i64 rows, i64 W, int nlead,
+	const i64 *lead, i64 upp, i64 m, rr_fam_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_fam_from_labels_body(img, is64, rows, W, nlead, lead, upp, m, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_connection(const i64 *ptr, const i64 *s, const i64 *e, int nlead, const i64 *origin,
+	const i64 *shape, int k, rr_fam_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_connection_body(ptr, s, e, nlead, origin, shape, k, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i64 *b0,
+	const i64 *xs, const i64 *ml, const i64 *ashape, i64 nsh, const i64 *sp,
+	const rr_atlas_fill_t *fill, rr_out_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_atlas_build_body(F, na, ids, b0, xs, ml, ashape, nsh, sp, fill, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, const i64 *ashape,
+	const i64 *ids, const i64 *b0, const i64 *xs, const i64 *ml, const i64 *blo,
+	const i64 *elo, const i64 *ehi, i64 x0, i64 x1, i64 nsh, const i64 *sp, const i64 *ss,
+	const i64 *xa, const rr_atlas_fill_t *fill, rr_out_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_atlas_clip_body(ptr, s, e, nl, ashape, ids, b0, xs, ml, blo, elo, ehi, x0, x1, nsh, sp, ss, xa, fill, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64 *atl,
+	const i64 *b0, const i64 *b1, const i64 *xs, const i64 *xa, const i64 *xb, const i64 *ml,
+	const i64 *blo, int has_ext, const i64 *elo, const i64 *ehi, i64 x0, i64 x1, rr_fam_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_atlas_extract_body(atl_list, nl, m, atl, b0, b1, xs, xa, xb, ml, blo, has_ext, elo, ehi, x0, x1, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+/* NULL when out of memory */
+RR_API double *rr_alloc_f64(i64 n)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	double *p;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return NULL;
+	}
+	g_oom_jmp = &jb;
+	p = rr_alloc_f64_body(n);
+	g_oom_jmp = prev;
+	return p;
 }

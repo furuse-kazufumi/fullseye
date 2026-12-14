@@ -149,6 +149,9 @@ def _grey(values, domain, radii, out_domain, erode, use_native="auto"):
     radii = tuple(int(r) for r in radii)
     if len(radii) != v.ndim or any(r < 0 for r in radii):
         raise ValueError("radii need one non-negative integer per axis")
+    # A window of half-width n - 1 already spans the whole axis of length n, so larger
+    # radii give the same result; clamping keeps the buffers the size of the array.
+    radii = tuple(min(r, max(int(n) - 1, 0)) for r, n in zip(radii, v.shape))
     shape = v.shape
     W = shape[-1]
     lead = shape[:-1]
