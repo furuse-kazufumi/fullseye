@@ -309,5 +309,5 @@ def estimate_oriented_normals(points, k: int = 20, seed_dir=None) -> np.ndarray:
                          "add more points or lower k")
     idx = _knn(P, k)
     N = _estimate_normals_from_idx(P, idx, "estimate_oriented_normals")
-    valid = np.isfinite(N).all(axis=1)
-    return _orient_normals_from_idx(P, N.copy(), idx, seed_dir, valid=valid)
+    N, valid = _as_normals(N, len(P))
+    return _orient_normals_from_idx(P, N, idx, seed_dir, valid=valid)

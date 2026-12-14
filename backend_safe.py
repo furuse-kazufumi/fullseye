@@ -721,7 +721,8 @@ def _mark_undefined_normals(normals, eigenvalues, op,
     if count and (count == total or fraction > limit):
         first = ", ".join(map(str, np.flatnonzero(bad)[:8]))
         raise ValueError(
-            "%s: normal is undefined at %d/%d points (%.1f%%; allowed %.1f%%) because %s; "
+            "%s: a non-collinear neighborhood is required; normal is undefined at "
+            "%d/%d points (%.1f%%; allowed %.1f%%) because %s; "
             "first point indices: [%s]. Remove duplicate/invalid points or increase k."
             % (op, count, total, 100.0 * fraction, 100.0 * limit,
                _NORMAL_DEGENERACY_REASON, first)
