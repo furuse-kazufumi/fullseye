@@ -32,6 +32,8 @@ Modules:
   (outer and hole contours), their signed areas and lengths;
 * :mod:`realrun.inner` -- largest shapes inside a 2-D region: the inner circle (pixel
   centres) and the largest axis-parallel rectangle (exact);
+* :mod:`realrun.shape` -- shape features of 2-D solid regions: circularity, roundness,
+  third-order central moments and Hu's invariants;
 * :mod:`realrun.thin` -- thinning and thickening by hit-or-miss pairs and Golay letters
   (one pass, or repeated until nothing changes), and the Zhang-Suen skeleton;
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
@@ -60,26 +62,28 @@ from .region import (boundary, boundary_measure, clear_border, clip, contains, r
                      zoom)
 from .se import (StructElem, ball, box, cross, disc, from_footprint, from_rows, line,
                  polygon_lengths, sphere)
+from .shape import central_moments, circularity, hu_moments, roundness
 from .thin import (GOLAY_LETTERS, golay_elements, skeleton, thickening, thickening_golay,
                    thickening_seq, thinning, thinning_golay, thinning_seq)
 
 __all__ = [
     "DEFAULT_QUANTUM", "DENSE_RUNS_PER_ROW", "DomainImage", "Frame", "GOLAY_LETTERS",
     "RunFamily", "RunSet", "StructElem", "area", "ball", "bbox", "bottom_hat", "boundary",
-    "boundary_measure", "box", "centroid", "change_domain", "clear_border", "clip", "closing",
-    "complement", "concat", "connection", "contains", "contour_length", "contours",
-    "convex_fill", "convex_hull", "convexity", "count", "crop_domain", "cross", "diameter",
-    "difference", "dilate", "disc", "distance_transform", "drop_empty", "erode", "euler_number",
-    "family_of", "features", "fill_up", "fill_up_shape", "from_footprint", "from_labels",
-    "from_rows", "full_domain", "geodesic_dilate", "geodesic_erode", "get_domain",
-    "golay_elements", "gradient", "grey_closing", "grey_dilate", "grey_erode", "grey_opening",
-    "hit_or_miss", "holes", "hull_area", "inner_circle", "inner_rectangle1", "intersection",
-    "intersection_all", "is_connected", "is_disjoint", "is_empty", "is_family", "last_path",
-    "line", "mirror", "moments", "only", "opening", "partition", "point_distance",
-    "polygon_area", "polygon_lengths", "rank_region", "reconstruct", "rectangle",
-    "reduce_domain", "run_stats", "select", "select_point", "select_runs", "select_shape",
-    "signed_distance", "skeleton", "smallest_circle", "smallest_rectangle2", "sort_by",
-    "sphere", "symmetric_difference", "thickening", "thickening_golay", "thickening_seq",
-    "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate",
-    "transpose", "union", "union_all", "zoom",
+    "boundary_measure", "box", "central_moments", "centroid", "change_domain", "circularity",
+    "clear_border", "clip", "closing", "complement", "concat", "connection", "contains",
+    "contour_length", "contours", "convex_fill", "convex_hull", "convexity", "count",
+    "crop_domain", "cross", "diameter", "difference", "dilate", "disc", "distance_transform",
+    "drop_empty", "erode", "euler_number", "family_of", "features", "fill_up", "fill_up_shape",
+    "from_footprint", "from_labels", "from_rows", "full_domain", "geodesic_dilate",
+    "geodesic_erode", "get_domain", "golay_elements", "gradient", "grey_closing", "grey_dilate",
+    "grey_erode", "grey_opening", "hit_or_miss", "holes", "hu_moments", "hull_area",
+    "inner_circle", "inner_rectangle1", "intersection", "intersection_all", "is_connected",
+    "is_disjoint", "is_empty", "is_family", "last_path", "line", "mirror", "moments", "only",
+    "opening", "partition", "point_distance", "polygon_area", "polygon_lengths", "rank_region",
+    "reconstruct", "rectangle", "reduce_domain", "roundness", "run_stats", "select",
+    "select_point", "select_runs", "select_shape", "signed_distance", "skeleton",
+    "smallest_circle", "smallest_rectangle2", "sort_by", "sphere", "symmetric_difference",
+    "thickening", "thickening_golay", "thickening_seq", "thinning", "thinning_golay",
+    "thinning_seq", "to_labels", "top_hat", "translate", "transpose", "union", "union_all",
+    "zoom"
 ]
