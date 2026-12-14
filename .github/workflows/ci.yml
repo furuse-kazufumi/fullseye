@@ -601,10 +601,10 @@ jobs:
       - name: Registry and Studio timer pressure plugins
         run: |
           mapfile -t registry_pressure < tools/ci_registry_pressure_tests.txt
-          pytest -p no:xdist -q -p tests.registry_pollution_plugin \
+          python -m pytest -p no:xdist -q -p tests.registry_pollution_plugin \
             "${registry_pressure[@]}"
           mapfile -t timer_pressure < tools/ci_timer_pressure_tests.txt
-          pytest -p no:xdist -q -p tests.timer_pressure_plugin \
+          python -m pytest -p no:xdist -q -p tests.timer_pressure_plugin \
             "${timer_pressure[@]}"
       - name: The test selection (PR only)
         if: needs.changes.outputs.mode == 'selected'
