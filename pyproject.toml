@@ -1,6 +1,6 @@
 [build-system]
 # 2026-10-24: 61 には OSV で 9 件(PYSEC-2025-49 ほか)。0 件の最も古い版は 84.1.0(GHSA-xmj3-9gf7-h52w の修正)。
-requires = ["setuptools>=84.1"]
+requires = ["setuptools>=84.1", "numpy>=2.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -167,12 +167,12 @@ dev = ["pytest>=9.0.3", "pytest-cov>=4", "ruff>=0.4", "pytest-timeout>=2.3",
 # adapters stay opt-in (a desktop user does not need pymodbus/asyncua by default).
 all-cpu = [
   "opencv-python>=4.10.0.84", "PyWavelets>=1.6", "mitsuba>=3.5", "mahotas>=1.4",
-  "SimpleITK>=2.2", "mediapipe>=0.10.30", "pye57>=0.4", "astropy>=7.0",
+  "SimpleITK>=2.2", "mediapipe>=0.10.30; platform_system != 'Darwin' or platform_machine == 'arm64'", "pye57>=0.4", "astropy>=7.0",
 ]
 all = [
   "opencv-python>=4.10.0.84", "PyWavelets>=1.6", "torch>=2.13", "kornia>=0.9",
   "cupy-cuda12x>=14; platform_system != 'Darwin'", "mitsuba>=3.5", "mahotas>=1.4",
-  "SimpleITK>=2.2", "mediapipe>=0.10.30", "pye57>=0.4", "astropy>=7.0",
+  "SimpleITK>=2.2", "mediapipe>=0.10.30; platform_system != 'Darwin' or platform_machine == 'arm64'", "pye57>=0.4", "astropy>=7.0",
 ]
 
 [project.scripts]

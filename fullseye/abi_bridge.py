@@ -182,12 +182,22 @@ def _note(args: dict) -> str:
 # --------------------------------------------------------------------------- #
 # ハンドル表現 ↔ fslib / numpy
 # --------------------------------------------------------------------------- #
+def _run_flat_endpoints(runs: np.ndarray, w: int) -> tuple[np.ndarray, np.ndarray]:
+    """RLE の端点を int64 の平坦 index にする / Return int64 flat run endpoints."""
+    wide = np.asarray(runs, dtype=np.int64)
+    width = np.int64(w)
+    return wide[:, 0] * width + wide[:, 1], wide[:, 0] * width + wide[:, 2]
+
+
 def _runs_to_mask(h: int, w: int, runs: np.ndarray) -> np.ndarray:
-    m = np.zeros(h * w + 1, dtype=np.int32)
+    # 差分配列も int64 にして、巨大画像での累積値と index の折り返しを防ぐ。
+    # Keep both endpoints and the difference accumulator wide under NumPy 2.
+    m = np.zeros(h * w + 1, dtype=np.int64)
     if runs.size:
-        np.add.at(m, runs[:, 0] * w + runs[:, 1], 1)
-        np.add.at(m, runs[:, 0] * w + runs[:, 2], -1)
-    return (np.cumsum(m[:-1]) > 0).reshape(h, w)
+        starts, ends = _run_flat_endpoints(runs, w)
+        np.add.at(m, starts, 1)
+        np.add.at(m, ends, -1)
+    return (np.cumsum(m[:-1], dtype=np.int64) > 0).reshape(h, w)
 
 
 def _runs_of(d: dict) -> np.ndarray:

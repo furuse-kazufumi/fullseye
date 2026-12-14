@@ -358,6 +358,32 @@
       "properties": [
         {
           "name": "fullseye:extra",
+          "value": "handpose"
+        },
+        {
+          "name": "fullseye:requirement",
+          "value": "mediapipe>=0.10.30"
+        },
+        {
+          "name": "fullseye:specifier",
+          "value": ">=0.10.30"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "dependency:mediapipe:d180835babca45fa",
+      "name": "mediapipe",
+      "purl": "pkg:pypi/mediapipe",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "fullseye:extra",
           "value": "all"
         },
         {
@@ -365,12 +391,12 @@
           "value": "all-cpu"
         },
         {
-          "name": "fullseye:extra",
-          "value": "handpose"
+          "name": "fullseye:marker",
+          "value": "platform_system != 'Darwin' or platform_machine == 'arm64'"
         },
         {
           "name": "fullseye:requirement",
-          "value": "mediapipe>=0.10.30"
+          "value": "mediapipe>=0.10.30; platform_system != 'Darwin' or platform_machine == 'arm64'"
         },
         {
           "name": "fullseye:specifier",
@@ -1402,6 +1428,10 @@
     },
     {
       "ref": "dependency:mediapipe:35307777c7e05581",
+      "dependsOn": []
+    },
+    {
+      "ref": "dependency:mediapipe:d180835babca45fa",
       "dependsOn": []
     },
     {

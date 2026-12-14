@@ -939,10 +939,17 @@ def _probe_key():
             vers[_m] = importlib.metadata.version(_dists.get(_m, _m))
         except Exception:                                  # noqa: BLE001 - 不在も指紋の一部
             vers[_m] = None
+    # A distribution may be installed but deliberately unavailable to this
+    # process (for example the standard-install harness blocks optional imports).
+    # Its partial probe result must not overwrite the cache used by a process
+    # where the same distribution versions are importable.
+    # 配布版が同じでも import を遮断したプロセスの部分結果は別環境として扱う。
+    available = {_m: module_available(_m) for _m in _PROBE_LIBS}
     payload = _json.dumps({
         "recipes": {k: v.get("recipe", "") for k, v in RECIPES.items()},
         "sorts": {k: (v.get("in"), v.get("out")) for k, v in RECIPES.items()},
         "versions": vers,
+        "available": available,
         "python": _sys.version,
         "platform": platform.platform(),
     }, sort_keys=True, ensure_ascii=False)

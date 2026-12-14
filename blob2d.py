@@ -920,7 +920,9 @@ def blob_split(labels: Any, seeds: Any, distance: Any) -> np.ndarray:
             "same shape" % (lab.shape, sd.shape, f.shape))
 
     fg = lab > 0
-    cur = np.where(fg, sd, 0).astype(np.int32)      # 領域の外の種は捨てる
+    # 種ラベルが int32 上限でも、未割当成分を足す途中計算は折り返さない。
+    # NumPy 2 keeps Python scalars in the array dtype, so widen before additions.
+    cur = np.where(fg, sd, 0).astype(np.int64)      # 領域の外の種は捨てる
     if not cur.any():
         return _renumber(lab, np.unique(lab[fg]))   # 種が無ければそのまま
     fp = np.ones((3, 3), bool)
@@ -939,7 +941,8 @@ def blob_split(labels: Any, seeds: Any, distance: Any) -> np.ndarray:
         left = fg & (cur == 0)
         if left.any():
             keep, _ = ndimage.label(left, structure=fp)
-            cur = np.where(left, keep + int(cur.max()), cur)
+            keep64 = np.asarray(keep, dtype=np.int64)
+            cur = np.where(left, keep64 + np.int64(cur.max()), cur)
         return _renumber(cur, np.unique(cur[cur > 0]))
 
     dense_lab, _, _ = _working_labels(lab, "blob_split")
@@ -951,12 +954,12 @@ def blob_split(labels: Any, seeds: Any, distance: Any) -> np.ndarray:
         if sl is None:
             continue
         component = dense_lab[sl] == original
-        local = np.where(component, sd[sl], 0).astype(np.int32)
+        local = np.where(component, sd[sl], 0).astype(np.int64)
         seed_ids = np.unique(local[local > 0])
         if seed_ids.size == 0:
-            local = component.astype(np.int32)
+            local = component.astype(np.int64)
         else:
-            local = _renumber(local, seed_ids)
+            local = _renumber(local, seed_ids).astype(np.int64)
             local_distance = f[sl]
             for level in np.unique(local_distance[component])[::-1]:
                 allowed = component & (local_distance >= level)
@@ -969,8 +972,9 @@ def blob_split(labels: Any, seeds: Any, distance: Any) -> np.ndarray:
             left = component & (local == 0)
             if left.any():
                 keep, _ = ndimage.label(left, structure=fp)
-                local = np.where(left, keep + int(local.max()), local)
-            local = _renumber(local, np.unique(local[local > 0]))
+                keep64 = np.asarray(keep, dtype=np.int64)
+                local = np.where(left, keep64 + np.int64(local.max()), local)
+            local = _renumber(local, np.unique(local[local > 0])).astype(np.int64)
         target = out[sl]
         target[component] = local[component] + next_label
         out[sl] = target

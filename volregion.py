@@ -356,6 +356,13 @@ def vol_rle_centroid(region, spacing=None):
 # --------------------------------------------------------------------------- #
 # set algebra on runs — union / intersection / difference without decoding     #
 # --------------------------------------------------------------------------- #
+def _global_run_endpoints(rows, starts, ends, stride):
+    """体積 run を int64 の全体 index にする / Map volume runs to int64 indices."""
+    base = np.asarray(rows, dtype=np.int64) * np.int64(stride)
+    return (base + np.asarray(starts, dtype=np.int64),
+            base + np.asarray(ends, dtype=np.int64))
+
+
 def _rle_boolean(a: "VolRLE", b: "VolRLE", keep) -> "VolRLE":
     """Shared sweep engine for the set operations.
 
@@ -372,9 +379,9 @@ def _rle_boolean(a: "VolRLE", b: "VolRLE", keep) -> "VolRLE":
                           % (A.shape, B.shape))
     D, H, W = A.shape
     stride = W + 1
-    ga = A.rows.astype(np.int64) * stride
-    gb = B.rows.astype(np.int64) * stride
-    pos = np.concatenate([ga + A.starts, ga + A.ends, gb + B.starts, gb + B.ends])
+    astart, aend = _global_run_endpoints(A.rows, A.starts, A.ends, stride)
+    bstart, bend = _global_run_endpoints(B.rows, B.starts, B.ends, stride)
+    pos = np.concatenate([astart, aend, bstart, bend])
     da = np.concatenate([np.ones(len(A), np.int64), -np.ones(len(A), np.int64),
                          np.zeros(2 * len(B), np.int64)])
     db = np.concatenate([np.zeros(2 * len(A), np.int64),
@@ -394,9 +401,11 @@ def _rle_boolean(a: "VolRLE", b: "VolRLE", keep) -> "VolRLE":
     nxt = np.concatenate([inside, [False]])
     span_s = upos[:-1][inside & ~prev[:-1]]
     span_e = upos[1:][inside & ~nxt[1:]]
-    rows = (span_s // stride).astype(np.int32)
-    starts = (span_s % stride).astype(np.int32)
-    ends = (starts + (span_e - span_s)).astype(np.int32)
+    rows = (span_s // np.int64(stride)).astype(np.int32)
+    starts64 = span_s % np.int64(stride)
+    ends64 = starts64 + (span_e - span_s)
+    starts = starts64.astype(np.int32)
+    ends = ends64.astype(np.int32)
     return VolRLE(rows, starts, ends, A.shape)
 
 

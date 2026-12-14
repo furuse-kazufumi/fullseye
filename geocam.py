@@ -681,8 +681,12 @@ def skyline_extract(image, sky_is_bright=True, smooth=1.5, max_jump=3, jump_pena
     edge = np.clip(g / scale, 0.0, 1.0)                                 # 境界らしさ 0〜1
     cost = 1.0 - edge
     H, W = cost.shape
+    # 画像高より大きいずらしは到達先を増やさない。先に実効幅へ縮めることで、
+    # int32 を越す Python 整数を offset 配列へ代入して折り返す経路もなくす。
+    # A jump wider than the image adds no candidates; bound it before choosing dtype.
+    mj = min(mj, H - 1)
     acc = cost[:, 0].copy()
-    offset_dtype = np.int8 if mj <= 127 else np.int16 if mj <= 32767 else np.int32
+    offset_dtype = np.int8 if mj <= 127 else np.int16 if mj <= 32767 else np.int64
     back = np.zeros((H, W), dtype=offset_dtype)
     rows = np.arange(H)
     for u in range(1, W):
@@ -698,7 +702,7 @@ def skyline_extract(image, sky_is_bright=True, smooth=1.5, max_jump=3, jump_pena
             arg[better] = j
         acc = best + cost[:, u]
         back[:, u] = arg
-    path = np.zeros(W, dtype=np.int32)
+    path = np.zeros(W, dtype=np.int64)
     path[-1] = int(np.argmin(acc))
     for u in range(W - 1, 0, -1):
         path[u - 1] = path[u] + int(back[path[u], u])
