@@ -42,3 +42,17 @@ def test_grey_radius_beyond_the_array_equals_the_whole_axis(nat):
             a = op(img, big, native=nat).values
             b = op(img, same, native=nat).values
             assert np.array_equal(a, b)
+
+
+@pytest.mark.parametrize("q", [2.0, 4.0, 2.0 ** 10])
+def test_quantum_above_one_pixel_is_refused(q):
+    with pytest.raises(ValueError, match="at most one pixel"):
+        R.RunSet.from_rows([0], [0.0], [3.0], quantum=q)
+    with pytest.raises(ValueError, match="at most one pixel"):
+        R.RunSet.full(((0, 2), (0, 3)), quantum=q)
+
+
+def test_quantum_of_one_pixel_works():
+    A = R.RunSet.from_dense(np.array([[0, 1, 1, 0]], bool), quantum=1.0)
+    for nat in NATIVE:
+        assert R.erode(A, R.se.box((0, 0)), native=nat).equals(A)

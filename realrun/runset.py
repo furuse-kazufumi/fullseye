@@ -91,6 +91,9 @@ def _check_quantum(q) -> float:
     m, _ = math.frexp(q)
     if m != 0.5:
         raise ValueError("quantum must be a power of two (exact lattice in float64), got %r" % q)
+    if q > 1.0:
+        # a pixel must hold a whole number of lattice units (units per pixel >= 1)
+        raise ValueError("quantum must be at most one pixel (1, 1/2, 1/4, ...), got %r" % q)
     return q
 
 
