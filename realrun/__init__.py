@@ -24,6 +24,8 @@ Modules:
   zoom and transpose;
 * :mod:`realrun.distance` -- exact distance transforms (euclidean, city-block,
   chessboard), signed distance and the closest-point transform;
+* :mod:`realrun.hull` -- exact convex hull of 2-D regions, convex fill, convexity,
+  diameter, smallest rotated rectangle and smallest circle;
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
 """
 from __future__ import annotations
@@ -35,6 +37,8 @@ from .family import (RunFamily, area, bbox, centroid, concat, connection, count,
                      select_shape, sort_by, to_labels, union_all)
 from .grey import (DomainImage, change_domain, crop_domain, full_domain, get_domain,
                    grey_closing, grey_dilate, grey_erode, grey_opening, reduce_domain)
+from .hull import (convex_fill, convex_hull, convexity, diameter, hull_area,
+                   smallest_circle, smallest_rectangle2)
 from .morph import (DENSE_RUNS_PER_ROW, bottom_hat, closing, dilate, erode, hit_or_miss,
                     last_path, opening, top_hat)
 from .runset import (DEFAULT_QUANTUM, Frame, RunSet, complement, difference, intersection,
@@ -47,19 +51,18 @@ from .se import (StructElem, ball, box, cross, disc, from_footprint, from_rows, 
                  polygon_lengths, sphere)
 
 __all__ = [
-    "DEFAULT_QUANTUM", "DENSE_RUNS_PER_ROW", "DomainImage", "Frame", "RunFamily",
-    "RunSet", "StructElem", "area", "ball", "bbox", "bottom_hat", "boundary",
-    "boundary_measure", "box", "centroid", "change_domain", "clear_border", "clip",
-    "closing", "complement", "concat", "connection", "contains", "count", "crop_domain",
-    "cross", "difference", "dilate", "disc", "distance_transform", "drop_empty", "erode",
-    "euler_number",
-    "family_of", "features", "fill_up", "fill_up_shape", "from_footprint", "from_labels",
-    "from_rows", "full_domain", "get_domain", "gradient", "grey_closing", "grey_dilate",
-    "grey_erode", "grey_opening", "hit_or_miss", "holes", "intersection",
-    "intersection_all", "is_connected", "is_disjoint", "is_empty", "is_family",
-    "last_path", "line", "mirror", "moments", "only", "opening", "partition",
-    "polygon_lengths", "rectangle", "reduce_domain", "run_stats", "select",
-    "select_point", "select_runs", "select_shape", "signed_distance", "sort_by", "sphere",
-    "symmetric_difference", "to_labels", "top_hat", "translate", "transpose", "union",
-    "union_all", "zoom",
+    "DEFAULT_QUANTUM", "DENSE_RUNS_PER_ROW", "DomainImage", "Frame", "RunFamily", "RunSet",
+    "StructElem", "area", "ball", "bbox", "bottom_hat", "boundary", "boundary_measure",
+    "box", "centroid", "change_domain", "clear_border", "clip", "closing", "complement",
+    "concat", "connection", "contains", "convex_fill", "convex_hull", "convexity", "count",
+    "crop_domain", "cross", "diameter", "difference", "dilate", "disc",
+    "distance_transform", "drop_empty", "erode", "euler_number", "family_of", "features",
+    "fill_up", "fill_up_shape", "from_footprint", "from_labels", "from_rows", "full_domain",
+    "get_domain", "gradient", "grey_closing", "grey_dilate", "grey_erode", "grey_opening",
+    "hit_or_miss", "holes", "hull_area", "intersection", "intersection_all", "is_connected",
+    "is_disjoint", "is_empty", "is_family", "last_path", "line", "mirror", "moments",
+    "only", "opening", "partition", "polygon_lengths", "rectangle", "reduce_domain",
+    "run_stats", "select", "select_point", "select_runs", "select_shape", "signed_distance",
+    "smallest_circle", "smallest_rectangle2", "sort_by", "sphere", "symmetric_difference",
+    "to_labels", "top_hat", "translate", "transpose", "union", "union_all", "zoom",
 ]
