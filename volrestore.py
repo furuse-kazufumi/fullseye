@@ -29,6 +29,8 @@ the multiplicative update), voxel cap before FFT allocations.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 import arrayguard as _arrayguard
@@ -113,7 +115,7 @@ def vol_gaussian_psf(sigma, truncate=4.0):
     # (2⌈truncate·σ⌉+1)³ を従順に確保してしまう(連鎖ファザー wave-4 実測:
     # σ≈300 で 64GB / 90 秒)。暗黙の前提を fail-closed で明示する。
     sides = 2 * np.ceil(tr * s).astype(np.int64) + 1
-    if int(np.prod(sides)) > PSF_MAX_ELEMENTS:
+    if math.prod(int(side) for side in sides) > PSF_MAX_ELEMENTS:
         raise ValueError(
             "PSF kernel would be %s voxels (> PSF_MAX_ELEMENTS=%d, ~%d MB); "
             "PSFs are small by nature — check sigma=%r / truncate=%r"

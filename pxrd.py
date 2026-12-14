@@ -909,7 +909,7 @@ def azimuthal_integrate(image, geometry, n_bins=None, two_theta_range=None, mask
                 vals.append((im / corr)[sel])
                 cors.append(corr[sel])
                 tths.append(tth[sel])
-                wts.append(np.full(int(sel.sum()), 1.0 / ss ** 2))
+                wts.append(np.full(int(np.sum(sel, dtype=np.int64)), 1.0 / ss ** 2))
         val, tt = np.concatenate(vals), np.concatenate(tths)
         wt, cr = np.concatenate(wts), np.concatenate(cors)
         if tt.size == 0:

@@ -931,7 +931,7 @@ def hopper_discharge_rate(mass_below, times, mass_total: float, *, lo: float = 0
     sel = (m > lo * M) & (m < hi * M)
     if sel.sum() < 3:
         raise ValueError("only %d frames in the %g-%g band of the total mass: discharge too fast to fit" % (int(sel.sum()), lo, hi))
-    A = np.column_stack([t[sel], np.ones(int(sel.sum()))])
+    A = np.column_stack([t[sel], np.ones(int(np.sum(sel, dtype=np.int64)))])
     coef, *_ = np.linalg.lstsq(A, m[sel], rcond=None)
     resid = m[sel] - A @ coef
     return {"rate": float(coef[0]), "n_frames": int(sel.sum()), "t_range": (float(t[sel][0]), float(t[sel][-1])),

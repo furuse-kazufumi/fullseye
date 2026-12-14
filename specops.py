@@ -1425,9 +1425,10 @@ def spec_band_selection_fisher(cube, labels, n_select: int = 4, ridge: float = 1
     if not (np.isfinite(rg) and rg >= 0.0):
         raise ValueError("spec_band_selection_fisher: ridge must be finite and >= 0, got %r" % (ridge,))
     m = lab >= 0
-    if int(m.sum()) > MAX_SELECT_PIXELS:
+    n_labelled = int(np.sum(m, dtype=np.int64))
+    if n_labelled > MAX_SELECT_PIXELS:
         raise ValueError("spec_band_selection_fisher: %d labelled pixels exceed MAX_SELECT_PIXELS=%d"
-                         % (int(m.sum()), MAX_SELECT_PIXELS))
+                         % (n_labelled, MAX_SELECT_PIXELS))
     X = c[m]
     y = lab[m]
     classes, counts = np.unique(y, return_counts=True)

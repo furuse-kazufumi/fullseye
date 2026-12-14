@@ -37,7 +37,7 @@ def voxel_downsample(points, voxel_size):
     ks = key[order]; Ps = P[order]
     uniq = np.ones(len(ks), bool)
     uniq[1:] = np.any(ks[1:] != ks[:-1], axis=1)
-    grp = np.cumsum(uniq) - 1
+    grp = np.cumsum(uniq, dtype=np.int64) - 1
     out = np.zeros((grp[-1] + 1, 3)); cnt = np.zeros(grp[-1] + 1)
     np.add.at(out, grp, Ps); np.add.at(cnt, grp, 1.0)
     return out / cnt[:, None]

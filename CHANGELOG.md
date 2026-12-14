@@ -9,6 +9,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### 断層撮影・体積・MCP の境界値
 
+- Windows の NumPy 1.x でも shape の積と bool/int32 の累積値を 64 bit 以上で数え、gyroid、range-Doppler、GPU 断層撮影、圧縮率などの大きさ・予算・オフセット検査が 2^31 要素で巻き戻らないようにしました。巨大な入力は実体化する前に従来の上限で断り、Windows × NumPy 1.26 の専用 CI で固定します。
 - `projection_angles` は、有限な巨大 `span_deg` でも比率を先に区間へ収めてから尺度化し、`uniform`・`golden`・`bit-reversed` の全方式で非有限角度を返さないようにしました。通常域では従来の演算順を保ち、180 度の既存列は bit 単位で変わりません。
 - Richardson–Lucy 体積復元は、有限な PSF を最大値で尺度化してから合計 1 に正規化するようにしました。PSF を正の定数倍しても、合計の overflow で全 0 の結果になりません。
 - `vol_euler_number(connectivity=18)` は、公表された 18/18-prime の組に従って空洞を数え、返す前に 3 つの Betti 数の非負性と Euler の恒等式を検査するようにしました。中心を 6 近傍が囲む配置は、`(objects, tunnels, cavities)=(1, 0, 1)` です。

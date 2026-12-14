@@ -318,7 +318,8 @@ def _vote(table, scene_keys, scene_alphas, model_size, angle_bins):
             continue
         block_counts = counts[cursor:end]
         repeated = np.repeat(np.arange(end - cursor), block_counts)
-        block_offsets = np.repeat(np.cumsum(block_counts) - block_counts, block_counts)
+        block_offsets = np.repeat(
+            np.cumsum(block_counts, dtype=np.int64) - block_counts, block_counts)
         model_rows = starts[cursor:end][repeated] + np.arange(repeated.size) - block_offsets
         bins = np.rint(((table.alphas[model_rows] - scene_alphas[cursor:end][repeated]) % two_pi)
                        / (two_pi / angle_bins)).astype(np.int64) % angle_bins

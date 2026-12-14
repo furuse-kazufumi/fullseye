@@ -415,9 +415,9 @@ def _occluded_parallel(O: np.ndarray, d: np.ndarray, A: np.ndarray, B: np.ndarra
     nx = c1[:, 0] - c0[:, 0] + 1
     ny = c1[:, 1] - c0[:, 1] + 1
     counts = nx * ny
-    total = int(counts.sum())
+    total = int(np.sum(counts, dtype=np.int64))
     tri_id = np.repeat(np.arange(A.shape[0]), counts)
-    offs = np.repeat(np.cumsum(counts) - counts, counts)
+    offs = np.repeat(np.cumsum(counts, dtype=np.int64) - counts, counts)
     k = np.arange(total) - offs
     ny_r = np.repeat(ny, counts)
     ix = k // ny_r
@@ -457,7 +457,7 @@ def _occluded_parallel(O: np.ndarray, d: np.ndarray, A: np.ndarray, B: np.ndarra
     nz_all = np.abs(det_all) > 1e-14
     inv_all = np.zeros_like(det_all)
     inv_all[nz_all] = 1.0 / det_all[nz_all]
-    cum = np.cumsum(n_per_ray)
+    cum = np.cumsum(n_per_ray, dtype=np.int64)
     start = 0
     n_r = ray_idx.size
     while start < n_r:
@@ -465,9 +465,9 @@ def _occluded_parallel(O: np.ndarray, d: np.ndarray, A: np.ndarray, B: np.ndarra
         end = int(np.searchsorted(cum, base + _PAIR_CHUNK, side="right"))
         end = min(max(end, start + 1), n_r)
         cnt = n_per_ray[start:end]
-        total = int(cnt.sum())
+        total = int(np.sum(cnt, dtype=np.int64))
         rr = np.repeat(ray_idx[start:end], cnt)
-        offs = np.repeat(np.cumsum(cnt) - cnt, cnt)
+        offs = np.repeat(np.cumsum(cnt, dtype=np.int64) - cnt, cnt)
         k = np.arange(total, dtype=np.int64) - offs
         tt = tri_id[np.repeat(t_start[cell_r[start:end]], cnt) + k]
         Op = O[rr]

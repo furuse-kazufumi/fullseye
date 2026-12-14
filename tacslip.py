@@ -741,7 +741,10 @@ def fem_vs_halfspace(fz: dict, fxz: dict) -> dict:
     sel = r < 10e-3
     R_dome = float("nan")
     if sel.sum() >= 3:
-        co = np.linalg.lstsq(np.column_stack([r[sel] ** 2, np.ones(sel.sum())]), fz["Z"][sel], rcond=None)[0]
+        co = np.linalg.lstsq(
+            np.column_stack([r[sel] ** 2,
+                             np.ones(int(np.sum(sel, dtype=np.int64)))]),
+            fz["Z"][sel], rcond=None)[0]
         R_dome = 1.0 / (2.0 * co[0]) if abs(co[0]) > 1e-30 else float("inf")
     edges = np.array([0.4, 0.55, 0.7, 0.85, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0]) * 1e-3
 

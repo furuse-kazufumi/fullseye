@@ -387,7 +387,8 @@ def _rle_boolean(a: "VolRLE", b: "VolRLE", keep) -> "VolRLE":
     cb = np.zeros(len(upos), np.int64)
     np.add.at(ca, inv, da)
     np.add.at(cb, inv, db)
-    inside = keep(np.cumsum(ca) > 0, np.cumsum(cb) > 0)[:-1]  # state on [upos_i, upos_i+1)
+    inside = keep(np.cumsum(ca, dtype=np.int64) > 0,
+                  np.cumsum(cb, dtype=np.int64) > 0)[:-1]  # state on [upos_i, upos_i+1)
     # maximal kept spans over the interval decomposition
     prev = np.concatenate([[False], inside])
     nxt = np.concatenate([inside, [False]])
@@ -506,7 +507,7 @@ def vol_rle_components(vol_binary, connectivity=26):
     run_label = labels[z, y, whole.starts]
     order = np.argsort(run_label, kind="stable")
     counts = np.bincount(run_label, minlength=n + 1)
-    cuts = np.cumsum(counts)
+    cuts = np.cumsum(counts, dtype=np.int64)
     out = []
     for lab in range(1, n + 1):
         sel = order[cuts[lab - 1]:cuts[lab]]

@@ -226,7 +226,7 @@ def geodesic_heat_grid(mask, source=None, *, spacing=1.0, t: float | None = None
     lab, _ = ndimage.label(M)
     comp = np.isin(lab, np.unique(lab[tuple(src.T)]))
     idx = -np.ones(M.shape, dtype=np.int64)
-    idx[comp] = np.arange(int(comp.sum()))
+    idx[comp] = np.arange(int(np.sum(comp, dtype=np.int64)))
     n = int(comp.sum())
     # 辺(隣り合う通れる画素の組)ごとの差分行列 G: (G u)_e = (u_j − u_i) / h。Δ = −GᵀG、∇· = −Gᵀ。
     # ★最初は発散を np.gradient(中心差分)で取り、Poisson を 5 点 Laplacian で解いていた —— 2 つが互いの随伴でなく、
@@ -322,7 +322,7 @@ def geodesic_heat(vertices, faces=None, source=0, *, t: float | None = None) -> 
     n_all = n
     if not keep.all():
         remap = -np.ones(n_all, dtype=np.int64)
-        remap[keep] = np.arange(int(keep.sum()))
+        remap[keep] = np.arange(int(np.sum(keep, dtype=np.int64)))
         fk = keep[F[:, 0]]                                        # 面は 1 つの成分に丸ごと属する
         V, F, A, Nf = V[keep], remap[F[fk]], A[fk], Nf[fk]
         src = remap[src]

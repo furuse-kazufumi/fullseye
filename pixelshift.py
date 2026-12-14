@@ -291,7 +291,8 @@ def _bins(frames, shifts, pattern, scale, fn):
         orr = rr * scale + qi[i, 0]
         occ = cc * scale + qi[i, 1]
         ok = (orr >= 0) & (orr < Ho) & (occ >= 0) & (occ < Wo)
-        idx = np.stack([np.full(ok.sum(), i), orr[ok], occ[ok], cfa[ok]], axis=1)
+        idx = np.stack([np.full(int(np.sum(ok, dtype=np.int64)), i),
+                        orr[ok], occ[ok], cfa[ok]], axis=1)
         recs.append((idx, frames[i][ok]))
     return nch, (Ho, Wo), recs, qi
 

@@ -286,8 +286,10 @@ def _mincut(
     s0 = q0 > 0
     s1 = q1 > 0
     sw = qw > 0
-    rows = np.concatenate([np.full(int(s0.sum()), S), pix[s1], pa[sw]])
-    cols = np.concatenate([pix[s0], np.full(int(s1.sum()), T), pb[sw]])
+    rows = np.concatenate([
+        np.full(int(np.sum(s0, dtype=np.int64)), S), pix[s1], pa[sw]])
+    cols = np.concatenate([
+        pix[s0], np.full(int(np.sum(s1, dtype=np.int64)), T), pb[sw]])
     caps = np.concatenate([q0[s0], q1[s1], qw[sw]])
     C = sparse.coo_matrix((caps, (rows, cols)), shape=(n + 2, n + 2)).tocsr()
     C.sum_duplicates()

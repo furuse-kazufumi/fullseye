@@ -205,7 +205,7 @@ def _boundary(lab: np.ndarray) -> np.ndarray:
 def _directed(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
     """src の各境界画素から dst の最も近い境界画素までのユークリッド距離(距離変換)。dst が空なら inf。"""
     if not dst.any():
-        return np.full(int(src.sum()), np.inf)
+        return np.full(int(np.sum(src, dtype=np.int64)), np.inf)
     dt = ndi.distance_transform_edt(~dst)
     return dt[src]
 

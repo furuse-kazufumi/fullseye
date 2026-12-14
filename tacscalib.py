@@ -228,7 +228,8 @@ def lights_fit_from_sphere(diffs, normals, masks, order: int = 0) -> dict:
     for d, n, m in items:
         if d.shape[:2] != shape:
             raise ValueError("lights_fit_from_sphere: all images must share one shape")
-        F = np.column_stack([np.ones(int(m.sum())), n[m]])                      # (p, 4)
+        F = np.column_stack([
+            np.ones(int(np.sum(m, dtype=np.int64))), n[m]])                    # (p, 4)
         if order == 2:
             ys, xs = np.nonzero(m)
             Pb = _pos_basis(ys, xs, "unit", shape)

@@ -1607,7 +1607,8 @@ def road_surface_heightmap(alignment, cell: float = 0.05, *, extent=None, margin
         hi_end = (base == n - 2) & (u > hseg[n - 2])
         if np.any(lo_end):
             u0, e0 = _foot_on_local_arc(Pt[lo_end], xy[[0]].repeat(lo_end.sum(), 0),
-                                        np.full(lo_end.sum(), H[0]), np.zeros(lo_end.sum()))
+                                        np.full(int(np.sum(lo_end, dtype=np.int64)), H[0]),
+                                        np.zeros(int(np.sum(lo_end, dtype=np.int64))))
             u[lo_end], e[lo_end], kap[lo_end], hd[lo_end] = u0, e0, 0.0, H[0]
         if np.any(hi_end):
             m_ = int(hi_end.sum())

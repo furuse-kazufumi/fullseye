@@ -40,6 +40,7 @@ are accepted on the GPU route only, because those caps exist for the float64 rou
 from __future__ import annotations
 
 import importlib.util
+import math
 import os
 from concurrent.futures import ThreadPoolExecutor
 
@@ -654,7 +655,7 @@ def _filter_rows(b, stack, kind, cutoff, d_gamma):
         n_pad <<= 1
     h = b.asarray(_filter_spectrum(n_pad, kind, cutoff, d_gamma))
     bytes_per_row = 3 * n_pad * 4
-    n_rows = int(np.prod(stack.shape[:-1]))
+    n_rows = math.prod(stack.shape[:-1])
     head = stack.reshape(-1, nu)
     if b.fits(n_rows * bytes_per_row):
         spec = b.rfft(b.asarray(head), n_pad) * h

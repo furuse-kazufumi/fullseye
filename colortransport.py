@@ -721,7 +721,8 @@ def poisson_blend(src, dst, mask, offset=(0, 0)):
         ny, nx = ys + dy, xs + dx
         nid = idx[ny, nx]
         inside = nid >= 0
-        rows.append(np.arange(n)[inside]); cols.append(nid[inside]); vals.append(np.full(inside.sum(), -1.0))
+        rows.append(np.arange(n)[inside]); cols.append(nid[inside]); vals.append(
+            np.full(int(np.sum(inside, dtype=np.int64)), -1.0))
         neighbours.append((ny, nx, inside))
     A = sparse.csr_matrix(
         (np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n))
