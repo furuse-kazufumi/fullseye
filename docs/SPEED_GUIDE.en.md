@@ -1,4 +1,7 @@
+<!-- i18n-source-sha: 92ddc2ebcc91 -->
 # Speed-condition guide
+
+[日本語](SPEED_GUIDE.md) · **English**
 
 This page explains the measured ledger in `fullseye/data/SPEED_RULES.json`. The numbers come from the 2026-12-08 evidence set; each row keeps its `source_report` and `source_commit`. Unmeasured conditions remain unmeasured.
 

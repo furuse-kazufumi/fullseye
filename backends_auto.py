@@ -487,8 +487,8 @@ def _sh_linfilter(p):
         x = np.asarray(v, np.float64)
         if kind == "gauss":
             try:
-                from native_filters import try_apply
-                used, output = try_apply("gauss_filter", x, a, 0.5)
+                from native_filters import _try_apply
+                used, output = _try_apply("gauss_filter", x, a, 0.5)
                 if used:
                     return output
             except ImportError:

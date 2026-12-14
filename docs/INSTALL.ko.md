@@ -3,7 +3,7 @@ title: "설치 / 환경 구축 완전 가이드"
 description: "Fullseye 설치 방법, 선택 의존성, 설치 확인 절차를 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 24670361950b -->
+<!-- i18n-source-sha: 8b1f5efb161d -->
 # 설치 / 환경 구축 완전 가이드
 
 <!-- i18n-switcher -->
@@ -51,7 +51,7 @@ py -3.11 -m pip install -e .            # 표준: Python API + Studio + Pillow. 
 <!-- extras-table:start -->
 | extra | pyproject.toml이 추가하는 의존성 |
 |---|---|
-| `native` | — |
+| `native` | `fullseye-native>=1.3,<1.4` |
 | `opencv` | `opencv-python>=4.10.0.84` |
 | `skimage` | — |
 | `pil` | — |

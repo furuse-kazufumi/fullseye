@@ -209,17 +209,17 @@ ORB remain explicit because their floating fields agree only within the declared
 absolute `1e-9` budget, not bit-for-bit. Feature matching remains on Python.
 Without the extra, the portable Python/NumPy/SciPy routes are used automatically.
 
-native extra は任意です。VSPD2 後の訂正実測 SPD6i は 9 回の交互測定を行い、
-OMP/MKL/NUMBA/OPENBLAS と Rayon を全て 1 に固定しました。自動経路の門を
-通ったのは bit 一致する median だけです。producer と同じ direct kernel の独立検証の
-各 9 回の範囲を合わせると、native/Python の時間比は 256² で 0.30〜0.82 倍、
-1024² で 0.33〜0.45 倍でした。両測定とも両サイズで bit 一致し、各サイズの
-最大比 0.82 と 0.45 も厳格な門の 0.9 未満です。全スレッド設定を既定のままにした
-別の比較の合成範囲は、それぞれ 0.02〜0.16 倍、0.04〜0.08 倍でしたが、この
-並列時の値は自動経路の採否には使いません。SIFT/ORB の浮動小数 field は宣言した
-絶対誤差 `1e-9` 内の一致であり bit 一致ではないため、明示経路だけに残します。
-feature matching は Python のままです。extra が無ければ Python/NumPy/SciPy 経路を
-使います。
+The native extra is optional. The corrected SPD6i measurement after VSPD2 used nine
+alternating runs with OMP/MKL/NUMBA/OPENBLAS and Rayon all fixed to one thread. Only
+bit-exact median passed the automatic-route gate. Combining the nine-run ranges from
+that producer and the independent direct-kernel verification gave native/Python time
+ratios of 0.30–0.82 at 256² and 0.33–0.45 at 1024². Both measurements were bit-exact
+at both sizes, and the worst ratios, 0.82 and 0.45, remained below the strict 0.9 gate.
+A separate comparison with default thread settings gave combined ranges of 0.02–0.16
+and 0.04–0.08, but those parallel results do not decide automatic routing. SIFT/ORB
+floating-point fields agree within the declared absolute `1e-9` tolerance rather than
+bit-for-bit, so they remain explicit routes. Feature matching stays on Python. Without
+the extra, Fullseye uses the Python/NumPy/SciPy routes.
 
 `gui` remains a compatibility alias, so `pip install "fullseye[gui]"` still works but adds no
 duplicate dependency. `PySide6-Essentials` provides Studio's required Qt modules; its optional 3-D

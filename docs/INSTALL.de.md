@@ -3,7 +3,7 @@ title: "Installations- und Einrichtungshandbuch"
 description: "Installationswege, optionale Abhängigkeiten und Prüfschritte für Fullseye."
 lang: de
 ---
-<!-- i18n-source-sha: 24670361950b -->
+<!-- i18n-source-sha: 8b1f5efb161d -->
 # Installations- und Einrichtungshandbuch
 
 <!-- i18n-switcher -->
@@ -51,7 +51,7 @@ Zusätzliche Backends werden über **Extras** ausgewählt (definiert unter `[pro
 <!-- extras-table:start -->
 | Extra | Von pyproject.toml hinzugefügte Abhängigkeiten |
 |---|---|
-| `native` | — |
+| `native` | `fullseye-native>=1.3,<1.4` |
 | `opencv` | `opencv-python>=4.10.0.84` |
 | `skimage` | — |
 | `pil` | — |

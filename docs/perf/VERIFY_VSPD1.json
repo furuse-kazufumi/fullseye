@@ -2,7 +2,7 @@
   "schema_version": 1,
   "verification": "VSPD1",
   "generated_at_utc": "2026-12-08T12:26:07.392812+00:00",
-  "source": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\VERIFY_VSPD1.json",
+  "source": "external/codex_briefs_1205/spd/VSPD1_work/VERIFY_VSPD1.json",
   "source_sha256": "48b78677fb1d71553f349c1d87b7a831b78e188c962d84dc9ec1cdfcc2c4abce",
   "policy": {
     "ratio_orientation": "candidate/reference everywhere; values below 1 are faster",
@@ -26,21 +26,21 @@
   "external_sources": {
     "SPD4": {
       "status": "repo 外・未追跡の出典",
-      "script": "C:/dev/data/clones/fs_spd4/experiments/spd4/survey_2d.py",
-      "raw_result": "C:/dev/data/clones/fs_spd4/experiments/spd4/results.jsonl",
+      "script": "external/clones/fs_spd4/experiments/spd4/survey_2d.py",
+      "raw_result": "external/clones/fs_spd4/experiments/spd4/results.jsonl",
       "source_revision": "c5a0cd96f5eb7c69588883121d0960bae579c187"
     },
     "SPD8": {
       "status": "測れず",
-      "report": "C:/dev/data/clones/fs_spd8/REPORT_SPD8.md",
+      "report": "external/clones/fs_spd8/REPORT_SPD8.md",
       "reason": "seven-run timing output and a dedicated timing script were not committed"
     },
     "SPD9": {
       "status": "producer JSONL は測れず; VSPD1 の独立 JSON で訂正",
-      "report": "C:/dev/data/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
+      "report": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
       "independent_raw_results": [
-        "C:/dev/data/codex_briefs_1205/spd/VSPD1_work/rle_threads1.json",
-        "C:/dev/data/codex_briefs_1205/spd/VSPD1_work/rle_default.json"
+        "external/codex_briefs_1205/spd/VSPD1_work/rle_threads1.json",
+        "external/codex_briefs_1205/spd/VSPD1_work/rle_default.json"
       ]
     }
   },
@@ -74,42 +74,42 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd2\\REPORT_SPD2.md",
+          "path": "external/clones/fs_spd2/REPORT_SPD2.md",
           "role": "source report",
           "exists": true,
           "sha256": "1d901d1c8bcdecea59f9007f52e363030ce205d8b19a932ac595698f0e6d7486",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd2\\experiments\\spd2\\bench_keypoint_preproc.py",
+          "path": "external/clones/fs_spd2/experiments/spd2/bench_keypoint_preproc.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "bffe514f6b8f1dce8114a73e4e70dd94fc60e8c8fb09220672b61f3140a3bcf2",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd2\\experiments\\spd2\\sweep_robustness.py",
+          "path": "external/clones/fs_spd2/experiments/spd2/sweep_robustness.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "81fed8eb749ec521b439f9fe79e242fe916ac8cf9a4cbbea77bb1cb1b7cb7cb1",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd2\\experiments\\spd2\\run_20261208.json",
+          "path": "external/clones/fs_spd2/experiments/spd2/run_20261208.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "45e8b95980d52f72ceb54a7400297ae16e7c1e4368f3972b9fb63d0925e3d4ca",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd2\\experiments\\spd2\\sweep_20261208.jsonl",
+          "path": "external/clones/fs_spd2/experiments/spd2/sweep_20261208.jsonl",
           "role": "source raw result",
           "exists": true,
           "sha256": "b9f8ad4099fff774e67e22f5fa993d4837a2d923ada25dec7042d32ab17c61a2",
@@ -150,42 +150,42 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd2\\REPORT_SPD2.md",
+          "path": "external/clones/fs_spd2/REPORT_SPD2.md",
           "role": "source report",
           "exists": true,
           "sha256": "1d901d1c8bcdecea59f9007f52e363030ce205d8b19a932ac595698f0e6d7486",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd2\\experiments\\spd2\\bench_keypoint_preproc.py",
+          "path": "external/clones/fs_spd2/experiments/spd2/bench_keypoint_preproc.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "bffe514f6b8f1dce8114a73e4e70dd94fc60e8c8fb09220672b61f3140a3bcf2",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd2\\experiments\\spd2\\sweep_robustness.py",
+          "path": "external/clones/fs_spd2/experiments/spd2/sweep_robustness.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "81fed8eb749ec521b439f9fe79e242fe916ac8cf9a4cbbea77bb1cb1b7cb7cb1",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd2\\experiments\\spd2\\run_20261208.json",
+          "path": "external/clones/fs_spd2/experiments/spd2/run_20261208.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "45e8b95980d52f72ceb54a7400297ae16e7c1e4368f3972b9fb63d0925e3d4ca",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd2\\experiments\\spd2\\sweep_20261208.jsonl",
+          "path": "external/clones/fs_spd2/experiments/spd2/sweep_20261208.jsonl",
           "role": "source raw result",
           "exists": true,
           "sha256": "b9f8ad4099fff774e67e22f5fa993d4837a2d923ada25dec7042d32ab17c61a2",
@@ -231,28 +231,28 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\REPORT_SPD3.md",
+          "path": "external/clones/fs_spd3/REPORT_SPD3.md",
           "role": "source report",
           "exists": true,
           "sha256": "bcae70d9a53e7fca8b2bddae28f4e3e984ad052cbdd18a41b98a038dbe95c06a",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\experiments\\spd3\\bench_fused.py",
+          "path": "external/clones/fs_spd3/experiments/spd3/bench_fused.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "a75c48024a8dec6c312566a86d94288fcf95b588db3dd33368e4e5069ca6e6c9",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\experiments\\spd3\\benchmarks.json",
+          "path": "external/clones/fs_spd3/experiments/spd3/benchmarks.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "6721535332e3810c293a2bc1da197d24b2a67d7c1f96934586f018578bb945d5",
@@ -300,28 +300,28 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\REPORT_SPD3.md",
+          "path": "external/clones/fs_spd3/REPORT_SPD3.md",
           "role": "source report",
           "exists": true,
           "sha256": "bcae70d9a53e7fca8b2bddae28f4e3e984ad052cbdd18a41b98a038dbe95c06a",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\experiments\\spd3\\bench_fused.py",
+          "path": "external/clones/fs_spd3/experiments/spd3/bench_fused.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "a75c48024a8dec6c312566a86d94288fcf95b588db3dd33368e4e5069ca6e6c9",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\experiments\\spd3\\benchmarks.json",
+          "path": "external/clones/fs_spd3/experiments/spd3/benchmarks.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "6721535332e3810c293a2bc1da197d24b2a67d7c1f96934586f018578bb945d5",
@@ -365,28 +365,28 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\REPORT_SPD3.md",
+          "path": "external/clones/fs_spd3/REPORT_SPD3.md",
           "role": "source report",
           "exists": true,
           "sha256": "bcae70d9a53e7fca8b2bddae28f4e3e984ad052cbdd18a41b98a038dbe95c06a",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\experiments\\spd3\\bench_fused.py",
+          "path": "external/clones/fs_spd3/experiments/spd3/bench_fused.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "a75c48024a8dec6c312566a86d94288fcf95b588db3dd33368e4e5069ca6e6c9",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\experiments\\spd3\\benchmarks.json",
+          "path": "external/clones/fs_spd3/experiments/spd3/benchmarks.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "6721535332e3810c293a2bc1da197d24b2a67d7c1f96934586f018578bb945d5",
@@ -430,28 +430,28 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\REPORT_SPD3.md",
+          "path": "external/clones/fs_spd3/REPORT_SPD3.md",
           "role": "source report",
           "exists": true,
           "sha256": "bcae70d9a53e7fca8b2bddae28f4e3e984ad052cbdd18a41b98a038dbe95c06a",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\experiments\\spd3\\bench_fused.py",
+          "path": "external/clones/fs_spd3/experiments/spd3/bench_fused.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "a75c48024a8dec6c312566a86d94288fcf95b588db3dd33368e4e5069ca6e6c9",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\experiments\\spd3\\benchmarks.json",
+          "path": "external/clones/fs_spd3/experiments/spd3/benchmarks.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "6721535332e3810c293a2bc1da197d24b2a67d7c1f96934586f018578bb945d5",
@@ -496,27 +496,27 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\REPORT_SPD3.md",
+          "path": "external/clones/fs_spd3/REPORT_SPD3.md",
           "role": "source report",
           "exists": true,
           "sha256": "bcae70d9a53e7fca8b2bddae28f4e3e984ad052cbdd18a41b98a038dbe95c06a",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\clones\\fs_spd3\\experime…14322 tokens truncated…enerator input",
+          "path": "external/clones/fs_spd3/experime…14322 tokens truncated…enerator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_spd9\\experiments\\spd9\\rle_bench.py",
+          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -528,24 +528,1416 @@
       ],
       "verification_verdict": "部分的"
     },
-    {"id":"lazy-import-fullseye","operators":["import fullseye"],"classification":"default_auto","classification_reason":"the lazy import is the committed default path, not an opt-in route","ratio_orientation":"candidate/reference (after/before); lower is faster","ratio_buckets":{"process-default/process_startup":{"median":0.5168153772630308,"worst":null,"worst_status":"\u6e2c\u308c\u305a: seven-run raw timing output was not committed","rounds_reported":7}},"parity":{"ok":true,"kind":"catalog hash exact","max_abs":0.0},"source_report":"REPORT_SPD8.md","source_revisions":["7e543499a96b6018044a6b1f568bafef5277658b"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd8\\REPORT_SPD8.md","role":"source report","exists":true,"sha256":"4cf4adadbb3702003321b3808df9671149f8a2da080516b8f936abcc4f9aec7c","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json","role":"generator input","exists":true,"sha256":"fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\clones\\fs_spd8\\tests\\test_lazy_import_spd8.py","role":"source benchmark script","exists":true,"sha256":"a76b4afa4b88f39cede1178b85de3c57944489d15599df16e541ae2eb6c29158","tracked_at_source_revision":true}],"provenance_issues":["ledger says source_commit=not recorded","raw seven-run timing output and a dedicated timing script were not committed"],"verification_verdict":"\u90e8\u5206\u7684"},
-    {"id":"native-bilateral","operators":["bilateral"],"classification":"explicit","classification_reason":"fast but not bit-exact; keep only an explicit mode with a stated tolerance","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":0.13397042523970645,"worst":1.149430042957789,"best":0.07449725070347955,"rounds":9},"threads1/1024x1024":{"median":0.026347501477568237,"worst":0.0331266322473185,"best":0.020218164962260293,"rounds":9},"default/256x256":{"median":0.09196887817746519,"worst":1.3032274361549037,"best":0.05210906813587799,"rounds":9},"default/1024x1024":{"median":0.026868174985271054,"worst":0.045900722931026594,"best":0.024191352024244793,"rounds":9}},"parity":{"ok":false,"strict_exact":false,"within_tolerance":false,"kind":"failed","max_abs":1.2212453270876722e-15,"tolerance_budget":"absolute 1e-9 for floating fields/output; integer and descriptor fields exact"},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u5426\u5b9a"},
-    {"id":"native-bothat","operators":["bothat"],"classification":"explicit","classification_reason":"bit-exact but slower than raw SciPy at both representative single-thread buckets","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":1.0919984331838994,"worst":1.4975443416832013,"best":0.37066493543003953,"rounds":9},"threads1/1024x1024":{"median":1.1031474037772289,"worst":1.349355464655561,"best":0.9340566457408279,"rounds":9},"default/256x256":{"median":1.0923741271325695,"worst":1.4228978141228361,"best":0.16234241198307706,"rounds":9},"default/1024x1024":{"median":0.7496147769668748,"worst":1.0273315143033996,"best":0.5864679001022342,"rounds":9}},"parity":{"ok":true,"strict_exact":true,"within_tolerance":true,"kind":"exact","max_abs":0.0},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u5426\u5b9a"},
-    {"id":"native-features_match","operators":["features_match"],"classification":"not_adopted","classification_reason":"bit-exact bucketed candidate; classification follows the independently measured raw-reference buckets","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":1.9365560839558391,"worst":6.146828888425634,"best":0.21077717963368497},"threads1/1024x1024":{"median":2.5049006986404847,"worst":16.894040571960762,"best":0.3137360193319025},"default/256x256":{"median":0.6697151281766187,"worst":4.981825625056796,"best":0.18334282777223637},"default/1024x1024":{"median":0.7958711521025824,"worst":3.8824205160519036,"best":0.11712698656565215}},"parity":{"ok":false,"strict_exact":false,"within_tolerance":false,"kind":"failed","max_abs":4.010598277093269e-13,"tolerance_budget":"absolute 1e-9 for floating fields/output; integer and descriptor fields exact"},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate","producer benchmark used mutual=False while the public default is mutual=True"],"verification_verdict":"\u90e8\u5206\u7684"},
-    {"id":"native-features_orb","operators":["features_orb"],"classification":"explicit","classification_reason":"fast but floating fields are not bit-exact; an explicit features_orb_fast route exists","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":0.8339939849115106,"worst":0.9022428691087352,"best":0.5633006804569434,"rounds":9},"threads1/1024x1024":{"median":0.2740551869395933,"worst":0.2996694489466069,"best":0.22756547783830586,"rounds":9},"default/256x256":{"median":0.9222133834843638,"worst":1.2238914332918862,"best":0.6542487960383283,"rounds":9},"default/1024x1024":{"median":0.25887679075306097,"worst":0.3416205563881333,"best":0.23630377271805145,"rounds":9}},"parity":{"ok":false,"strict_exact":false,"within_tolerance":true,"kind":"explicit_tolerance","max_abs":6.139089236967266e-12,"tolerance_budget":"absolute 1e-9 for floating fields/output; integer and descriptor fields exact"},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u90e8\u5206\u7684"},
-    {"id":"native-features_sift","operators":["features_sift"],"classification":"explicit","classification_reason":"fast but floating fields are not bit-exact; an explicit features_sift_fast route exists","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":0.2583276979100438,"worst":0.3272987512630817,"best":0.21925057054313288,"rounds":9},"threads1/1024x1024":{"median":0.13612663215638043,"worst":0.15039136531846634,"best":0.11410006809612085,"rounds":9},"default/256x256":{"median":0.26392076026734534,"worst":0.3231050679945538,"best":0.22939254702879394,"rounds":9},"default/1024x1024":{"median":0.14708525289971106,"worst":0.15695871165710462,"best":0.13997775795073025,"rounds":9}},"parity":{"ok":false,"strict_exact":false,"within_tolerance":true,"kind":"explicit_tolerance","max_abs":1.8758328224066645e-12,"tolerance_budget":"absolute 1e-9 for floating fields/output; integer and descriptor fields exact"},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u5426\u5b9a"},
-    {"id":"native-gauss_filter","operators":["gauss_filter"],"classification":"explicit","classification_reason":"bit-exact bucketed candidate; classification follows the independently measured raw-reference buckets","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":2.3806800518234668,"worst":3.3991913223311467,"best":0.8417249951198248,"rounds":9},"threads1/1024x1024":{"median":1.4068888933980506,"worst":1.854370901878572,"best":0.9360046412620272,"rounds":9},"default/256x256":{"median":2.684497663555766,"worst":3.2445429763535967,"best":0.9525868007985332,"rounds":9},"default/1024x1024":{"median":1.1254360851498266,"worst":1.4895240729370187,"best":0.6816471287366239,"rounds":9}},"parity":{"ok":false,"strict_exact":false,"within_tolerance":false,"kind":"failed","max_abs":4.440892098500626e-16,"tolerance_budget":"absolute 1e-9 for floating fields/output; integer and descriptor fields exact"},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u90e8\u5206\u7684"},
-    {"id":"native-gclose","operators":["gclose"],"classification":"explicit","classification_reason":"bit-exact, but the independently measured 1024x1024 single-thread ratio is not below 0.9","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":0.6850258237636332,"worst":6.179022533559059,"best":0.2930951017107735,"rounds":9},"threads1/1024x1024":{"median":1.0904775031148524,"worst":1.4650169763887975,"best":0.9473824928094742,"rounds":9},"default/256x256":{"median":0.6372761356811499,"worst":1.7979512082825195,"best":0.3811260525485227,"rounds":9},"default/1024x1024":{"median":0.9118530216748683,"worst":1.0468191126054336,"best":0.6629180985621073,"rounds":9}},"parity":{"ok":true,"strict_exact":true,"within_tolerance":true,"kind":"exact","max_abs":0.0},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u90e8\u5206\u7684"},
-    {"id":"native-gdilate","operators":["gdilate"],"classification":"explicit","classification_reason":"bit-exact, but the independently measured 1024x1024 ratios are not below 0.9","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":0.59704659624871,"worst":1.6079548474810483,"best":0.26335521069158324,"rounds":9},"threads1/1024x1024":{"median":1.121675307575449,"worst":1.316759235979247,"best":0.9369039348846572,"rounds":9},"default/256x256":{"median":0.8274748103115791,"worst":6.551608758241032,"best":0.27161801480111736,"rounds":9},"default/1024x1024":{"median":1.3688612165718035,"worst":3.270003023646932,"best":0.44722820840457594,"rounds":9}},"parity":{"ok":true,"strict_exact":true,"within_tolerance":true,"kind":"exact","max_abs":0.0},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u5426\u5b9a"},
-    {"id":"native-gerode","operators":["gerode"],"classification":"explicit","classification_reason":"bit-exact, but the independently measured 1024x1024 ratios are not below 0.9","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":0.7188928141023786,"worst":1.6003608528645685,"best":0.19552383710747653,"rounds":9},"threads1/1024x1024":{"median":1.1742376685849099,"worst":1.6063868285731382,"best":1.0077693629950593,"rounds":9},"default/256x256":{"median":1.6063177751130961,"worst":1.7392589468852544,"best":0.374100190238281,"rounds":9},"default/1024x1024":{"median":1.0298682884329826,"worst":1.601337863171492,"best":0.6362972131685889,"rounds":9}},"parity":{"ok":true,"strict_exact":true,"within_tolerance":true,"kind":"exact","max_abs":0.0},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u90e8\u5206\u7684"},
-    {"id":"native-gopen","operators":["gopen"],"classification":"explicit","classification_reason":"bit-exact bucketed candidate; classification follows the independently measured raw-reference buckets","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":1.0332641048798887,"worst":1.195805917919286,"best":0.28582679784433274,"rounds":9},"threads1/1024x1024":{"median":1.1640503888524247,"worst":1.3156608615144025,"best":0.7593975764075679,"rounds":9},"default/256x256":{"median":4.217716061515132,"worst":6.802525391456381,"best":0.1561567669229002,"rounds":9},"default/1024x1024":{"median":0.982307917349964,"worst":1.3202378993794919,"best":0.6964038607621176,"rounds":9}},"parity":{"ok":true,"strict_exact":true,"within_tolerance":true,"kind":"exact","max_abs":0.0},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u90e8\u5206\u7684"},
-    {"id":"native-tophat","verified_id":"native-gray_tophat","operators":["tophat"],"classification":"explicit","classification_reason":"bit-exact, but the native candidate is slower in both representative single-thread buckets","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":1.1518579575369716,"worst":2.0853542715891673,"best":0.3317143980833251,"rounds":9},"threads1/1024x1024":{"median":1.062975092346681,"worst":1.3294227610772558,"best":0.8471015349739683,"rounds":9},"default/256x256":{"median":0.530388709749191,"worst":6.108022755221786,"best":0.11958265841133786,"rounds":9},"default/1024x1024":{"median":0.9088135324412756,"worst":1.338560814486864,"best":0.7388684994690762,"rounds":9}},"parity":{"ok":true,"strict_exact":true,"within_tolerance":true,"kind":"exact","max_abs":0.0},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u5426\u5b9a"},
-    {"id":"native-mean_box","operators":["mean_box"],"classification":"explicit","classification_reason":"not bit-exact and slower in both representative buckets; explicit tolerance mode only","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":2.016279298900326,"worst":2.8485819026969277,"best":0.7194292577563878,"rounds":9},"threads1/1024x1024":{"median":2.2344241590337206,"worst":2.7677147144760292,"best":0.7969650347433923,"rounds":9},"default/256x256":{"median":2.488855119428279,"worst":2.6957430656634034,"best":1.0344508448944771,"rounds":9},"default/1024x1024":{"median":1.378353209192824,"worst":2.1815082749390378,"best":0.4469247886846047,"rounds":9}},"parity":{"ok":false,"strict_exact":false,"within_tolerance":false,"kind":"failed","max_abs":4.3298697960381105e-15,"tolerance_budget":"absolute 1e-9 for floating fields/output; integer and descriptor fields exact"},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u5426\u5b9a"},
-    {"id":"native-median","operators":["median"],"classification":"default_auto","classification_reason":"bit-exact bucketed candidate; classification follows the independently measured raw-reference buckets","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":0.07516595475084983,"worst":0.1012437756365097,"best":0.035696560862104036,"rounds":9},"threads1/1024x1024":{"median":0.04937213837423135,"worst":0.06273476253507683,"best":0.041965679432263175,"rounds":9},"default/256x256":{"median":0.047366843411825954,"worst":0.28720644969934495,"best":0.031088139380831787,"rounds":9},"default/1024x1024":{"median":0.04907721643890435,"worst":0.05252708832013599,"best":0.0330272493655498,"rounds":9}},"parity":{"ok":true,"strict_exact":true,"within_tolerance":true,"kind":"exact","max_abs":0.0},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u90e8\u5206\u7684"},
-    {"id":"native-unsharp","operators":["unsharp"],"classification":"explicit","classification_reason":"not bit-exact; explicit tolerance mode only","ratio_orientation":"candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster","ratio_buckets":{"threads1/256x256":{"median":2.338594431049969,"worst":3.906717300515708,"best":0.6312010900694065,"rounds":9},"threads1/1024x1024":{"median":0.8119833590814551,"worst":0.9560982065609119,"best":0.5546407799970843,"rounds":9},"default/256x256":{"median":3.2666039741404416,"worst":3.61590973518398,"best":2.5881441050940017,"rounds":9},"default/1024x1024":{"median":0.7086399565513712,"worst":1.1065732471065892,"best":0.431715264243817,"rounds":9}},"parity":{"ok":false,"strict_exact":false,"within_tolerance":false,"kind":"failed","max_abs":4.440892098500626e-16,"tolerance_budget":"absolute 1e-9 for floating fields/output; integer and descriptor fields exact"},"source_report":"REPORT_SPD6.md","source_revisions":["b34ba827570e4ff9a228a46bd484326ef893508c"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd6\\REPORT_SPD6.md","role":"source report","exists":true,"sha256":"fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"generator input","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\bench_auto_gate.py","role":"source benchmark script","exists":true,"sha256":"655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\rust\\fullseye_native\\auto_gate.json","role":"source raw result","exists":true,"sha256":"76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d","tracked_at_source_revision":true}],"provenance_issues":["SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757","producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"],"verification_verdict":"\u90e8\u5206\u7684"},
-    {"id":"opencv-bilateral","operators":["bilateral"],"classification":"not_adopted","classification_reason":"candidate is faster but every compared output differs; it cannot replace the default operation","ratio_orientation":"candidate/reference (OpenCV wrapper / Fullseye reference); lower is faster","ratio_buckets":{"threads1/256x256/float64":{"median":0.03975899474232827,"worst":0.03975899474232827},"threads1/256x256/uint8":{"median":0.019265848852464157,"worst":0.019265848852464157},"threads1/1024x1024/float64":{"median":0.016221043271187206,"worst":0.016221043271187206},"threads1/1024x1024/uint8":{"median":0.013848821057928605,"worst":0.013848821057928605}},"parity":{"ok":false,"kind":"not_equal","max_abs":null,"different_cases":"0/76 exact"},"source_report":"REPORT_SPD4.md","source_revisions":["measurement checkout c5a0cd96f5eb7c69588883121d0960bae579c187"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd4\\REPORT_SPD4.md","role":"source report","exists":true,"sha256":"510bcb6628031c782f01d6190053a42cc49a31d954f9f5e9872c7589e23e1476","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json","role":"generator input","exists":true,"sha256":"fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\clones\\fs_spd4\\experiments\\spd4\\survey_2d.py","role":"source benchmark script","exists":true,"sha256":"031aeb68b109383d9fa14884f68f68e20bef35e13d798ef833d97bc6ff837c80","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\clones\\fs_spd4\\experiments\\spd4\\results.jsonl","role":"source raw result","exists":true,"sha256":"e44dc030c0607616806a08f6883421f450a79778541af0d5072d5da54c2c80d2","tracked_at_source_revision":false}],"provenance_issues":["ledger records reference/candidate speedup while most rows use candidate/reference","source script and JSONL are untracked files"],"verification_verdict":"\u90e8\u5206\u7684"},
-    {"id":"opencv-median","operators":["median"],"classification":"not_adopted","classification_reason":"candidate is faster but every compared output differs; it cannot replace the default operation","ratio_orientation":"candidate/reference (OpenCV wrapper / Fullseye reference); lower is faster","ratio_buckets":{"threads1/256x256/float64":{"median":0.005643771113194293,"worst":0.005643771113194293},"threads1/256x256/uint8":{"median":0.006634611537492968,"worst":0.006634611537492968},"threads1/1024x1024/float64":{"median":0.019858822751012792,"worst":0.019858822751012792},"threads1/1024x1024/uint8":{"median":0.03481200925964104,"worst":0.03481200925964104}},"parity":{"ok":false,"kind":"not_equal","max_abs":null,"different_cases":"0/76 exact"},"source_report":"REPORT_SPD4.md","source_revisions":["measurement checkout c5a0cd96f5eb7c69588883121d0960bae579c187"],"source_artifacts":[{"path":"C:\\dev\\data\\clones\\fs_spd4\\REPORT_SPD4.md","role":"source report","exists":true,"sha256":"510bcb6628031c782f01d6190053a42cc49a31d954f9f5e9872c7589e23e1476","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json","role":"generator input","exists":true,"sha256":"fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\clones\\fs_spd4\\experiments\\spd4\\survey_2d.py","role":"source benchmark script","exists":true,"sha256":"031aeb68b109383d9fa14884f68f68e20bef35e13d798ef833d97bc6ff837c80","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\clones\\fs_spd4\\experiments\\spd4\\results.jsonl","role":"source raw result","exists":true,"sha256":"e44dc030c0607616806a08f6883421f450a79778541af0d5072d5da54c2c80d2","tracked_at_source_revision":false}],"provenance_issues":["ledger records reference/candidate speedup while most rows use candidate/reference","source script and JSONL are untracked files"],"verification_verdict":"\u90e8\u5206\u7684"},
-    {"id":"rle-area-center","operators":["area_center"],"classification":"explicit","classification_reason":"exact internal candidate; keep explicit because it is not a public/default route","ratio_orientation":"candidate/reference (Rust dense boundary / raw NumPy-SciPy); lower is faster","ratio_buckets":{"threads1/256x256":{"median":0.2831328769532737,"worst":2.946143692322294,"best":0.04962800131019798,"cells":9},"threads1/1024x1024":{"median":0.22307077699332092,"worst":3.1102791229217863,"best":0.027589554574194427,"cells":9},"default/256x256":{"median":0.1958241632280971,"worst":1.5421840767529158,"best":0.03850095810516337,"cells":9},"default/1024x1024":{"median":0.21563362550160947,"worst":2.9215091857475732,"best":0.05507554052846235,"cells":9}},"parity":{"ok":true,"strict_exact":true,"within_tolerance":true,"kind":"exact","max_abs":0.0},"source_report":"REPORT_SPD9.md","source_revisions":["f2e9a5119975cdff27d726aff0c407c669d5c252"],"source_artifacts":[{"path":"C:\\dev\\data\\codex_briefs_1205\\reports_spd\\REPORT_SPD9.md","role":"source report","exists":true,"sha256":"61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4","tracked_at_source_revision":false},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json","role":"generator input","exists":true,"sha256":"fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c","tracked_at_source_revision":true},{"path":"C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_spd9\\experiments\\spd9\\rle_bench.py","role":"source benchmark script","exists":true,"sha256":"e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700","tracked_at_source_revision":true}],"provenance_issues":["SPD9 raw speed_gate/parity JSONL files were not committed; independent VSPD1 raw JSON replaces them for correction"],"verification_verdict":"\u90e8\u5206\u7684"},
+    {
+      "id": "lazy-import-fullseye",
+      "operators": [
+        "import fullseye"
+      ],
+      "classification": "default_auto",
+      "classification_reason": "the lazy import is the committed default path, not an opt-in route",
+      "ratio_orientation": "candidate/reference (after/before); lower is faster",
+      "ratio_buckets": {
+        "process-default/process_startup": {
+          "median": 0.5168153772630308,
+          "worst": null,
+          "worst_status": "測れず: seven-run raw timing output was not committed",
+          "rounds_reported": 7
+        }
+      },
+      "parity": {
+        "ok": true,
+        "kind": "catalog hash exact",
+        "max_abs": 0.0
+      },
+      "source_report": "REPORT_SPD8.md",
+      "source_revisions": [
+        "7e543499a96b6018044a6b1f568bafef5277658b"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd8/REPORT_SPD8.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "4cf4adadbb3702003321b3808df9671149f8a2da080516b8f936abcc4f9aec7c",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "docs/perf/speed_rules_evidence.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "external/clones/fs_spd8/tests/test_lazy_import_spd8.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "a76b4afa4b88f39cede1178b85de3c57944489d15599df16e541ae2eb6c29158",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "ledger says source_commit=not recorded",
+        "raw seven-run timing output and a dedicated timing script were not committed"
+      ],
+      "verification_verdict": "部分的"
+    },
+    {
+      "id": "native-bilateral",
+      "operators": [
+        "bilateral"
+      ],
+      "classification": "explicit",
+      "classification_reason": "fast but not bit-exact; keep only an explicit mode with a stated tolerance",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 0.13397042523970645,
+          "worst": 1.149430042957789,
+          "best": 0.07449725070347955,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 0.026347501477568237,
+          "worst": 0.0331266322473185,
+          "best": 0.020218164962260293,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 0.09196887817746519,
+          "worst": 1.3032274361549037,
+          "best": 0.05210906813587799,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 0.026868174985271054,
+          "worst": 0.045900722931026594,
+          "best": 0.024191352024244793,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": false,
+        "strict_exact": false,
+        "within_tolerance": false,
+        "kind": "failed",
+        "max_abs": 1.2212453270876722e-15,
+        "tolerance_budget": "absolute 1e-9 for floating fields/output; integer and descriptor fields exact"
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "否定"
+    },
+    {
+      "id": "native-bothat",
+      "operators": [
+        "bothat"
+      ],
+      "classification": "explicit",
+      "classification_reason": "bit-exact but slower than raw SciPy at both representative single-thread buckets",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 1.0919984331838994,
+          "worst": 1.4975443416832013,
+          "best": 0.37066493543003953,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 1.1031474037772289,
+          "worst": 1.349355464655561,
+          "best": 0.9340566457408279,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 1.0923741271325695,
+          "worst": 1.4228978141228361,
+          "best": 0.16234241198307706,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 0.7496147769668748,
+          "worst": 1.0273315143033996,
+          "best": 0.5864679001022342,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": true,
+        "strict_exact": true,
+        "within_tolerance": true,
+        "kind": "exact",
+        "max_abs": 0.0
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "否定"
+    },
+    {
+      "id": "native-features_match",
+      "operators": [
+        "features_match"
+      ],
+      "classification": "not_adopted",
+      "classification_reason": "bit-exact bucketed candidate; classification follows the independently measured raw-reference buckets",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 1.9365560839558391,
+          "worst": 6.146828888425634,
+          "best": 0.21077717963368497
+        },
+        "threads1/1024x1024": {
+          "median": 2.5049006986404847,
+          "worst": 16.894040571960762,
+          "best": 0.3137360193319025
+        },
+        "default/256x256": {
+          "median": 0.6697151281766187,
+          "worst": 4.981825625056796,
+          "best": 0.18334282777223637
+        },
+        "default/1024x1024": {
+          "median": 0.7958711521025824,
+          "worst": 3.8824205160519036,
+          "best": 0.11712698656565215
+        }
+      },
+      "parity": {
+        "ok": false,
+        "strict_exact": false,
+        "within_tolerance": false,
+        "kind": "failed",
+        "max_abs": 4.010598277093269e-13,
+        "tolerance_budget": "absolute 1e-9 for floating fields/output; integer and descriptor fields exact"
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate",
+        "producer benchmark used mutual=False while the public default is mutual=True"
+      ],
+      "verification_verdict": "部分的"
+    },
+    {
+      "id": "native-features_orb",
+      "operators": [
+        "features_orb"
+      ],
+      "classification": "explicit",
+      "classification_reason": "fast but floating fields are not bit-exact; an explicit features_orb_fast route exists",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 0.8339939849115106,
+          "worst": 0.9022428691087352,
+          "best": 0.5633006804569434,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 0.2740551869395933,
+          "worst": 0.2996694489466069,
+          "best": 0.22756547783830586,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 0.9222133834843638,
+          "worst": 1.2238914332918862,
+          "best": 0.6542487960383283,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 0.25887679075306097,
+          "worst": 0.3416205563881333,
+          "best": 0.23630377271805145,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": false,
+        "strict_exact": false,
+        "within_tolerance": true,
+        "kind": "explicit_tolerance",
+        "max_abs": 6.139089236967266e-12,
+        "tolerance_budget": "absolute 1e-9 for floating fields/output; integer and descriptor fields exact"
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "部分的"
+    },
+    {
+      "id": "native-features_sift",
+      "operators": [
+        "features_sift"
+      ],
+      "classification": "explicit",
+      "classification_reason": "fast but floating fields are not bit-exact; an explicit features_sift_fast route exists",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 0.2583276979100438,
+          "worst": 0.3272987512630817,
+          "best": 0.21925057054313288,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 0.13612663215638043,
+          "worst": 0.15039136531846634,
+          "best": 0.11410006809612085,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 0.26392076026734534,
+          "worst": 0.3231050679945538,
+          "best": 0.22939254702879394,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 0.14708525289971106,
+          "worst": 0.15695871165710462,
+          "best": 0.13997775795073025,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": false,
+        "strict_exact": false,
+        "within_tolerance": true,
+        "kind": "explicit_tolerance",
+        "max_abs": 1.8758328224066645e-12,
+        "tolerance_budget": "absolute 1e-9 for floating fields/output; integer and descriptor fields exact"
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "否定"
+    },
+    {
+      "id": "native-gauss_filter",
+      "operators": [
+        "gauss_filter"
+      ],
+      "classification": "explicit",
+      "classification_reason": "bit-exact bucketed candidate; classification follows the independently measured raw-reference buckets",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 2.3806800518234668,
+          "worst": 3.3991913223311467,
+          "best": 0.8417249951198248,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 1.4068888933980506,
+          "worst": 1.854370901878572,
+          "best": 0.9360046412620272,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 2.684497663555766,
+          "worst": 3.2445429763535967,
+          "best": 0.9525868007985332,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 1.1254360851498266,
+          "worst": 1.4895240729370187,
+          "best": 0.6816471287366239,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": false,
+        "strict_exact": false,
+        "within_tolerance": false,
+        "kind": "failed",
+        "max_abs": 4.440892098500626e-16,
+        "tolerance_budget": "absolute 1e-9 for floating fields/output; integer and descriptor fields exact"
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "部分的"
+    },
+    {
+      "id": "native-gclose",
+      "operators": [
+        "gclose"
+      ],
+      "classification": "explicit",
+      "classification_reason": "bit-exact, but the independently measured 1024x1024 single-thread ratio is not below 0.9",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 0.6850258237636332,
+          "worst": 6.179022533559059,
+          "best": 0.2930951017107735,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 1.0904775031148524,
+          "worst": 1.4650169763887975,
+          "best": 0.9473824928094742,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 0.6372761356811499,
+          "worst": 1.7979512082825195,
+          "best": 0.3811260525485227,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 0.9118530216748683,
+          "worst": 1.0468191126054336,
+          "best": 0.6629180985621073,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": true,
+        "strict_exact": true,
+        "within_tolerance": true,
+        "kind": "exact",
+        "max_abs": 0.0
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "部分的"
+    },
+    {
+      "id": "native-gdilate",
+      "operators": [
+        "gdilate"
+      ],
+      "classification": "explicit",
+      "classification_reason": "bit-exact, but the independently measured 1024x1024 ratios are not below 0.9",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 0.59704659624871,
+          "worst": 1.6079548474810483,
+          "best": 0.26335521069158324,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 1.121675307575449,
+          "worst": 1.316759235979247,
+          "best": 0.9369039348846572,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 0.8274748103115791,
+          "worst": 6.551608758241032,
+          "best": 0.27161801480111736,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 1.3688612165718035,
+          "worst": 3.270003023646932,
+          "best": 0.44722820840457594,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": true,
+        "strict_exact": true,
+        "within_tolerance": true,
+        "kind": "exact",
+        "max_abs": 0.0
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "否定"
+    },
+    {
+      "id": "native-gerode",
+      "operators": [
+        "gerode"
+      ],
+      "classification": "explicit",
+      "classification_reason": "bit-exact, but the independently measured 1024x1024 ratios are not below 0.9",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 0.7188928141023786,
+          "worst": 1.6003608528645685,
+          "best": 0.19552383710747653,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 1.1742376685849099,
+          "worst": 1.6063868285731382,
+          "best": 1.0077693629950593,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 1.6063177751130961,
+          "worst": 1.7392589468852544,
+          "best": 0.374100190238281,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 1.0298682884329826,
+          "worst": 1.601337863171492,
+          "best": 0.6362972131685889,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": true,
+        "strict_exact": true,
+        "within_tolerance": true,
+        "kind": "exact",
+        "max_abs": 0.0
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "部分的"
+    },
+    {
+      "id": "native-gopen",
+      "operators": [
+        "gopen"
+      ],
+      "classification": "explicit",
+      "classification_reason": "bit-exact bucketed candidate; classification follows the independently measured raw-reference buckets",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 1.0332641048798887,
+          "worst": 1.195805917919286,
+          "best": 0.28582679784433274,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 1.1640503888524247,
+          "worst": 1.3156608615144025,
+          "best": 0.7593975764075679,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 4.217716061515132,
+          "worst": 6.802525391456381,
+          "best": 0.1561567669229002,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 0.982307917349964,
+          "worst": 1.3202378993794919,
+          "best": 0.6964038607621176,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": true,
+        "strict_exact": true,
+        "within_tolerance": true,
+        "kind": "exact",
+        "max_abs": 0.0
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "部分的"
+    },
+    {
+      "id": "native-tophat",
+      "verified_id": "native-gray_tophat",
+      "operators": [
+        "tophat"
+      ],
+      "classification": "explicit",
+      "classification_reason": "bit-exact, but the native candidate is slower in both representative single-thread buckets",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 1.1518579575369716,
+          "worst": 2.0853542715891673,
+          "best": 0.3317143980833251,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 1.062975092346681,
+          "worst": 1.3294227610772558,
+          "best": 0.8471015349739683,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 0.530388709749191,
+          "worst": 6.108022755221786,
+          "best": 0.11958265841133786,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 0.9088135324412756,
+          "worst": 1.338560814486864,
+          "best": 0.7388684994690762,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": true,
+        "strict_exact": true,
+        "within_tolerance": true,
+        "kind": "exact",
+        "max_abs": 0.0
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "否定"
+    },
+    {
+      "id": "native-mean_box",
+      "operators": [
+        "mean_box"
+      ],
+      "classification": "explicit",
+      "classification_reason": "not bit-exact and slower in both representative buckets; explicit tolerance mode only",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 2.016279298900326,
+          "worst": 2.8485819026969277,
+          "best": 0.7194292577563878,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 2.2344241590337206,
+          "worst": 2.7677147144760292,
+          "best": 0.7969650347433923,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 2.488855119428279,
+          "worst": 2.6957430656634034,
+          "best": 1.0344508448944771,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 1.378353209192824,
+          "worst": 2.1815082749390378,
+          "best": 0.4469247886846047,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": false,
+        "strict_exact": false,
+        "within_tolerance": false,
+        "kind": "failed",
+        "max_abs": 4.3298697960381105e-15,
+        "tolerance_budget": "absolute 1e-9 for floating fields/output; integer and descriptor fields exact"
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "否定"
+    },
+    {
+      "id": "native-median",
+      "operators": [
+        "median"
+      ],
+      "classification": "default_auto",
+      "classification_reason": "bit-exact bucketed candidate; classification follows the independently measured raw-reference buckets",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 0.07516595475084983,
+          "worst": 0.1012437756365097,
+          "best": 0.035696560862104036,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 0.04937213837423135,
+          "worst": 0.06273476253507683,
+          "best": 0.041965679432263175,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 0.047366843411825954,
+          "worst": 0.28720644969934495,
+          "best": 0.031088139380831787,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 0.04907721643890435,
+          "worst": 0.05252708832013599,
+          "best": 0.0330272493655498,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": true,
+        "strict_exact": true,
+        "within_tolerance": true,
+        "kind": "exact",
+        "max_abs": 0.0
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "部分的"
+    },
+    {
+      "id": "native-unsharp",
+      "operators": [
+        "unsharp"
+      ],
+      "classification": "explicit",
+      "classification_reason": "not bit-exact; explicit tolerance mode only",
+      "ratio_orientation": "candidate/reference (native kernel / raw Python NumPy-SciPy core); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 2.338594431049969,
+          "worst": 3.906717300515708,
+          "best": 0.6312010900694065,
+          "rounds": 9
+        },
+        "threads1/1024x1024": {
+          "median": 0.8119833590814551,
+          "worst": 0.9560982065609119,
+          "best": 0.5546407799970843,
+          "rounds": 9
+        },
+        "default/256x256": {
+          "median": 3.2666039741404416,
+          "worst": 3.61590973518398,
+          "best": 2.5881441050940017,
+          "rounds": 9
+        },
+        "default/1024x1024": {
+          "median": 0.7086399565513712,
+          "worst": 1.1065732471065892,
+          "best": 0.431715264243817,
+          "rounds": 9
+        }
+      },
+      "parity": {
+        "ok": false,
+        "strict_exact": false,
+        "within_tolerance": false,
+        "kind": "failed",
+        "max_abs": 4.440892098500626e-16,
+        "tolerance_budget": "absolute 1e-9 for floating fields/output; integer and descriptor fields exact"
+      },
+      "source_report": "REPORT_SPD6.md",
+      "source_revisions": [
+        "b34ba827570e4ff9a228a46bd484326ef893508c"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/bench_auto_gate.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "655609f95bdfd4d797491b584171e0bd8fa465cda7f24392db86d5b7dd277c9b",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "rust/fullseye_native/auto_gate.json",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "76e5e58a5ff8538301b2c8e385c9fb05fe131d0a820b547171d2053b6e93e87d",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPEED_RULES cites e387023e6c, but final auto_gate.json and its harness were regenerated in b34ba82757",
+        "producer timed fullseye.apply for Python but native_filters.try_apply for Rust; corrected ratios use raw Python core versus direct native candidate"
+      ],
+      "verification_verdict": "部分的"
+    },
+    {
+      "id": "opencv-bilateral",
+      "operators": [
+        "bilateral"
+      ],
+      "classification": "not_adopted",
+      "classification_reason": "candidate is faster but every compared output differs; it cannot replace the default operation",
+      "ratio_orientation": "candidate/reference (OpenCV wrapper / Fullseye reference); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256/float64": {
+          "median": 0.03975899474232827,
+          "worst": 0.03975899474232827
+        },
+        "threads1/256x256/uint8": {
+          "median": 0.019265848852464157,
+          "worst": 0.019265848852464157
+        },
+        "threads1/1024x1024/float64": {
+          "median": 0.016221043271187206,
+          "worst": 0.016221043271187206
+        },
+        "threads1/1024x1024/uint8": {
+          "median": 0.013848821057928605,
+          "worst": 0.013848821057928605
+        }
+      },
+      "parity": {
+        "ok": false,
+        "kind": "not_equal",
+        "max_abs": null,
+        "different_cases": "0/76 exact"
+      },
+      "source_report": "REPORT_SPD4.md",
+      "source_revisions": [
+        "measurement checkout c5a0cd96f5eb7c69588883121d0960bae579c187"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd4/REPORT_SPD4.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "510bcb6628031c782f01d6190053a42cc49a31d954f9f5e9872c7589e23e1476",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "docs/perf/speed_rules_evidence.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "external/clones/fs_spd4/experiments/spd4/survey_2d.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "031aeb68b109383d9fa14884f68f68e20bef35e13d798ef833d97bc6ff837c80",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "external/clones/fs_spd4/experiments/spd4/results.jsonl",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "e44dc030c0607616806a08f6883421f450a79778541af0d5072d5da54c2c80d2",
+          "tracked_at_source_revision": false
+        }
+      ],
+      "provenance_issues": [
+        "ledger records reference/candidate speedup while most rows use candidate/reference",
+        "source script and JSONL are untracked files"
+      ],
+      "verification_verdict": "部分的"
+    },
+    {
+      "id": "opencv-median",
+      "operators": [
+        "median"
+      ],
+      "classification": "not_adopted",
+      "classification_reason": "candidate is faster but every compared output differs; it cannot replace the default operation",
+      "ratio_orientation": "candidate/reference (OpenCV wrapper / Fullseye reference); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256/float64": {
+          "median": 0.005643771113194293,
+          "worst": 0.005643771113194293
+        },
+        "threads1/256x256/uint8": {
+          "median": 0.006634611537492968,
+          "worst": 0.006634611537492968
+        },
+        "threads1/1024x1024/float64": {
+          "median": 0.019858822751012792,
+          "worst": 0.019858822751012792
+        },
+        "threads1/1024x1024/uint8": {
+          "median": 0.03481200925964104,
+          "worst": 0.03481200925964104
+        }
+      },
+      "parity": {
+        "ok": false,
+        "kind": "not_equal",
+        "max_abs": null,
+        "different_cases": "0/76 exact"
+      },
+      "source_report": "REPORT_SPD4.md",
+      "source_revisions": [
+        "measurement checkout c5a0cd96f5eb7c69588883121d0960bae579c187"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/clones/fs_spd4/REPORT_SPD4.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "510bcb6628031c782f01d6190053a42cc49a31d954f9f5e9872c7589e23e1476",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "docs/perf/speed_rules_evidence.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "external/clones/fs_spd4/experiments/spd4/survey_2d.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "031aeb68b109383d9fa14884f68f68e20bef35e13d798ef833d97bc6ff837c80",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "external/clones/fs_spd4/experiments/spd4/results.jsonl",
+          "role": "source raw result",
+          "exists": true,
+          "sha256": "e44dc030c0607616806a08f6883421f450a79778541af0d5072d5da54c2c80d2",
+          "tracked_at_source_revision": false
+        }
+      ],
+      "provenance_issues": [
+        "ledger records reference/candidate speedup while most rows use candidate/reference",
+        "source script and JSONL are untracked files"
+      ],
+      "verification_verdict": "部分的"
+    },
+    {
+      "id": "rle-area-center",
+      "operators": [
+        "area_center"
+      ],
+      "classification": "explicit",
+      "classification_reason": "exact internal candidate; keep explicit because it is not a public/default route",
+      "ratio_orientation": "candidate/reference (Rust dense boundary / raw NumPy-SciPy); lower is faster",
+      "ratio_buckets": {
+        "threads1/256x256": {
+          "median": 0.2831328769532737,
+          "worst": 2.946143692322294,
+          "best": 0.04962800131019798,
+          "cells": 9
+        },
+        "threads1/1024x1024": {
+          "median": 0.22307077699332092,
+          "worst": 3.1102791229217863,
+          "best": 0.027589554574194427,
+          "cells": 9
+        },
+        "default/256x256": {
+          "median": 0.1958241632280971,
+          "worst": 1.5421840767529158,
+          "best": 0.03850095810516337,
+          "cells": 9
+        },
+        "default/1024x1024": {
+          "median": 0.21563362550160947,
+          "worst": 2.9215091857475732,
+          "best": 0.05507554052846235,
+          "cells": 9
+        }
+      },
+      "parity": {
+        "ok": true,
+        "strict_exact": true,
+        "within_tolerance": true,
+        "kind": "exact",
+        "max_abs": 0.0
+      },
+      "source_report": "REPORT_SPD9.md",
+      "source_revisions": [
+        "f2e9a5119975cdff27d726aff0c407c669d5c252"
+      ],
+      "source_artifacts": [
+        {
+          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
+          "role": "source report",
+          "exists": true,
+          "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
+          "tracked_at_source_revision": false
+        },
+        {
+          "path": "docs/perf/speed_rules_evidence.json",
+          "role": "generator input",
+          "exists": true,
+          "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
+          "tracked_at_source_revision": true
+        },
+        {
+          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
+          "role": "source benchmark script",
+          "exists": true,
+          "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
+          "tracked_at_source_revision": true
+        }
+      ],
+      "provenance_issues": [
+        "SPD9 raw speed_gate/parity JSONL files were not committed; independent VSPD1 raw JSON replaces them for correction"
+      ],
+      "verification_verdict": "部分的"
+    },
     {
       "id": "rle-area-frac",
       "operators": [
@@ -593,21 +1985,21 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\reports_spd\\REPORT_SPD9.md",
+          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_spd9\\experiments\\spd9\\rle_bench.py",
+          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -666,21 +2058,21 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\reports_spd\\REPORT_SPD9.md",
+          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_spd9\\experiments\\spd9\\rle_bench.py",
+          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -739,21 +2131,21 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\reports_spd\\REPORT_SPD9.md",
+          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_spd9\\experiments\\spd9\\rle_bench.py",
+          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -812,21 +2204,21 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\reports_spd\\REPORT_SPD9.md",
+          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_spd9\\experiments\\spd9\\rle_bench.py",
+          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -885,21 +2277,21 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\reports_spd\\REPORT_SPD9.md",
+          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_spd9\\experiments\\spd9\\rle_bench.py",
+          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -958,21 +2350,21 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\reports_spd\\REPORT_SPD9.md",
+          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_spd9\\experiments\\spd9\\rle_bench.py",
+          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -1031,21 +2423,21 @@
       ],
       "source_artifacts": [
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\reports_spd\\REPORT_SPD9.md",
+          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
           "tracked_at_source_revision": false
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_fs130\\docs\\perf\\speed_rules_evidence.json",
+          "path": "docs/perf/speed_rules_evidence.json",
           "role": "generator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "C:\\dev\\data\\codex_briefs_1205\\spd\\VSPD1_work\\tree_spd9\\experiments\\spd9\\rle_bench.py",
+          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",

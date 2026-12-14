@@ -108,7 +108,7 @@ def _shape(b: float) -> str:
     return ("cross", "disc", "line")[min(2, int((b - 0.5) / (0.5 / 3.0)))]
 
 
-def try_apply(op: str, image, a: float, b: float):
+def _try_apply(op: str, image, a: float, b: float):
     """Try one gated Rust filter and return ``(used, output)`` / gate 付き Rust 経路を試す。
 
     ``used=False`` means the caller must run its normal implementation.  An
@@ -123,8 +123,15 @@ def try_apply(op: str, image, a: float, b: float):
     if mode == "python":
         _record(op, "python", "explicit Python backend")
         return False, None
+    image_array = np.asarray(image)
+    if image_array.ndim != 2:
+        reason = "native filters require a 2-D image, got shape %s" % (image_array.shape,)
+        _record(op, "python", reason)
+        if mode == "native":
+            raise ValueError(reason)
+        return False, None
     if mode == "auto":
-        allowed, gate_reason = native_gate.native_allowed(op, np.asarray(image).shape)
+        allowed, gate_reason = native_gate.native_allowed(op, image_array.shape)
         if not allowed:
             _record(op, "python", gate_reason)
             return False, None
@@ -176,4 +183,4 @@ def try_apply(op: str, image, a: float, b: float):
     return True, np.asarray(result, dtype=np.float64)
 
 
-__all__ = ["native_route_status", "native_routes", "clear_native_routes", "try_apply"]
+__all__ = ["native_route_status", "native_routes", "clear_native_routes"]

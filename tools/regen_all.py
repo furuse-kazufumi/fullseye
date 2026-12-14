@@ -52,6 +52,10 @@ CHAIN = [
     #   spec を足して回し忘れても誰も気づけなかった)。
     (["gen_auto_specs_data.py"], "auto_specs_data.py(data/auto_specs/*.json の wheel 同梱用ミラー)"),
     (["tools/gen_sbom.py"], "docs/sbom/fullseye.cdx.json(pyproject.toml の宣言依存、未解決の CycloneDX SBOM)"),
+    (["tools/native_license_report.py", "--manifest-path", "rust/fullseye_native/Cargo.toml",
+      "--output", "rust/fullseye_native/THIRD_PARTY_NOTICES.md", "--sbom-output",
+      "rust/fullseye_native/SBOM.cdx.json"],
+     "Rust wheel の cargo metadata 由来ライセンス表と CycloneDX SBOM"),
     (["tools/sync_figure_provenance.py"], "docs/articles/assets/poc/**/figures.json(公開図の出典欄を監査台帳から同期)"),
     (["tools/license_audit.py"], "docs/licenses の棚卸し + THIRD_PARTY_NOTICES.md + wheel 用の写し"),
     # ★2026-11-03: GPU の台帳 2 本は op ノートより前に。op ノートの GPU 欄は gpu_route(この 2 本と許可リスト)
@@ -183,6 +187,8 @@ CHAIN = [
 OUTPUTS = {
     "gen_auto_specs_data.py": ["auto_specs_data.py"],
     "tools/gen_sbom.py": ["docs/sbom/fullseye.cdx.json"],
+    "tools/native_license_report.py": ["rust/fullseye_native/THIRD_PARTY_NOTICES.md",
+                                         "rust/fullseye_native/SBOM.cdx.json"],
     "tools/sync_figure_provenance.py": ["docs/articles/assets/poc/*/figures.json"],
     "tools/license_audit.py": ["docs/licenses/DEPENDENCY_INVENTORY.md",
                                 "docs/licenses/THIRD_PARTY_INVENTORY.md",
@@ -818,6 +824,9 @@ EXCLUDED = {
 #: だから**釣れたものは全部ここに名前と理由を書いて外す**(印は緩めない)。
 _OUT_REASON = "出力は out/(gitignore)で、コミット物を書かない。"
 NOT_A_GENERATOR = {
+    "tools/bench_spd6d_features.py": ("SIFT/ORB の Python・Rust・OpenCV 経路を交互に実測するベンチ。"
+                                       "書くのは必須の --output で指定した repo 外の生ログで、"
+                                       "時間は機械と負荷で変わるため生成鎖には入れない。"),
     "tools/poc_collection_pages.py": "共有ページ部品。生成器から呼ばれる同期・描画関数だけを持ち、単体ではリポジトリの生成物を書かない。",
     "tools/gpu_parity_audit.py": "CPU/torch/CUDA の小さな parity を監査する道具。%s" % _OUT_REASON,
     # ---- 2026-11-10: CI の道具(PR のテストの選択・依存の版の比較・全数の失敗の記録)。CI の作業場にだけ書く ----

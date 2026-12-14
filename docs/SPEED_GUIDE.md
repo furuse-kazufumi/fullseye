@@ -1,5 +1,7 @@
 # 速度条件ガイド
 
+**日本語** · [English](SPEED_GUIDE.en.md)
+
 このページは、`fullseye/data/SPEED_RULES.json` の実測台帳を人間向けに読むための案内です。速度の数値は 2026-12-08 の実測資料から生成され、台帳の `source_report` と `source_commit` で追跡できます。未計測の条件は推測しません。
 
 ## まず選ぶ条件

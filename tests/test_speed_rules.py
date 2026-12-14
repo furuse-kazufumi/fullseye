@@ -100,9 +100,11 @@ def test_native_rules_match_the_runtime_gate_and_public_tophat_key():
                     measured["ratio_range"]["max"]
                 )
     assert rules["native-median"]["classification"] == "default_auto"
+    operator_names = list(gate["operators"])
+    assert operator_names
     assert all(
         rules["native-" + name]["classification"] != "default_auto"
-        for name in gate["operators"]
+        for name in operator_names
         if name != "median"
     )
 
@@ -143,7 +145,9 @@ def test_every_speed_source_artifact_has_verifiable_provenance():
     assert "C:\\" not in serialized
     assert "C:/" not in serialized
 
-    for rule in ledger["rules"]:
+    ledger_rules = ledger["rules"]
+    assert ledger_rules
+    for rule in ledger_rules:
         artifacts = rule["provenance"]["source_artifacts"]
         assert artifacts, rule["id"]
         for artifact in artifacts:

@@ -16,7 +16,7 @@ def test_native_sdk_is_standard_and_pybind11_is_pinned_without_a_build_tool():
     assert "pybind11==2.13.6" in project["dependencies"]
     assert not any(item.startswith("cmake") for item in project["dependencies"])
     native = project["optional-dependencies"]["native"]
-    assert native == []
+    assert native == ["fullseye-native>=1.3,<1.4"]
 
 
 def test_sdk_is_a_standard_component_with_fixed_wheel_destinations():

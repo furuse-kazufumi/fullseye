@@ -204,8 +204,8 @@ def _try_native_filter(name, v, a, b):
     optional wheel keeps the established NumPy/SciPy route available.
     """
     try:
-        from native_filters import try_apply
-        used, output = try_apply(name, v, a, b)
+        from native_filters import _try_apply
+        used, output = _try_apply(name, v, a, b)
     except ImportError:
         return None
     return output if used else None
