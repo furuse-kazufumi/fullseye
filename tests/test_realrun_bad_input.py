@@ -164,3 +164,17 @@ def test_grey_radii_must_be_integers(radii):
     with pytest.raises(ValueError, match="radii"):
         R.grey_dilate(img, radii)
     assert R.grey_dilate(img, (2.0, 1)).values.shape == (4, 5)
+
+
+def test_short_runs_are_dropped_and_counted_or_refused():
+    q = 2.0 ** -4
+    info = {}
+    A = R.RunSet.from_rows([0, 0, 1], [0.0, 2.01, 1.0], [1.0, 2.02, 1.0], quantum=q,
+                           info=info)
+    assert info["short_runs_dropped"] == 1      # [2.01, 2.02) rounds to [2, 2); [1, 1) was empty
+    assert len(A) == 1
+    with pytest.raises(ValueError, match="become empty"):
+        R.RunSet.from_rows([0, 0], [0.0, 2.01], [1.0, 2.02], quantum=q, short_runs="error")
+    assert len(R.RunSet.from_rows([0], [0.0], [1.0], quantum=q, short_runs="error")) == 1
+    with pytest.raises(ValueError, match="short_runs"):
+        R.RunSet.from_rows([0], [0.0], [1.0], short_runs="keep")

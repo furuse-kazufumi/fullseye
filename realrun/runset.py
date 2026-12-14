@@ -23,8 +23,10 @@ Quantisation (provisional)
 --------------------------
 Endpoints are rounded **once**, on entry, to the lattice ``quantum * Z`` (round half to
 even) and then compared exactly; runs never join by tolerance.  Runs that become empty
-after rounding are dropped.  ``quantum`` is per object and must be a power of two so
-that every lattice value is exact in float64; the default ``2**-8`` is provisional.
+after rounding are dropped (``from_rows`` counts them, or refuses them with
+``short_runs="error"``).  ``quantum`` is per object and must be a power of two, at most
+one pixel, so that every lattice value is exact in float64; the default ``2**-8`` is
+provisional.
 Internally the endpoints are held as exact int64 lattice units (``start / quantum``);
 ``starts`` / ``ends`` are the float64 view of them.
 
@@ -271,9 +273,15 @@ class RunSet:
 
     @classmethod
     def from_rows(cls, rows, starts, ends, *, ndim=None, extent=None, frame=None,
-                  quantum=None):
+                  quantum=None, short_runs="drop", info=None):
         """Build from row coordinates (``(n, ndim-1)`` ints, or ``(n,)`` for 2-D) and real
-        ``starts`` / ``ends``.  Endpoints are quantised, empties dropped, runs merged."""
+        ``starts`` / ``ends``.  Endpoints are quantised, empties dropped, runs merged.
+
+        A run of positive length that rounding makes empty is dropped
+        (``short_runs="drop"``, the default) or refused (``short_runs="error"``).  When
+        ``info`` is a dict, ``info["short_runs_dropped"]`` is set to the number dropped."""
+        if short_runs not in ("drop", "error"):
+            raise ValueError("short_runs must be 'drop' or 'error'")
         starts = np.asarray(starts, np.float64).reshape(-1)
         ends = np.asarray(ends, np.float64).reshape(-1)
         rows = np.asarray(rows)
@@ -289,6 +297,12 @@ class RunSet:
             raise ValueError("starts and ends differ in length")
         us = _to_units(starts, q)
         ue = _to_units(ends, q)
+        short = int(np.count_nonzero((ends > starts) & (ue <= us)))
+        if short and short_runs == "error":
+            raise ValueError("%d run(s) of positive length become empty on the quantum %g "
+                             "lattice" % (short, q))
+        if info is not None:
+            info["short_runs_dropped"] = short
         lo = rows.min(axis=0) if len(rows) else np.zeros(nlead, np.int64)
         hi = rows.max(axis=0) + 1 if len(rows) else np.zeros(nlead, np.int64)
         space = K.space_from_bounds(lo, hi)
