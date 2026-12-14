@@ -25,6 +25,8 @@ nothing to measure to gets ``inf``.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from . import family as FM
@@ -275,3 +277,72 @@ def signed_distance(X, metric="euclidean", *, border="ignore", box=None):
     din = distance_transform(X, metric, side="inside", border=border, box=box)
     dout = distance_transform(X, metric, side="outside", box=box)
     return np.where(din > 0, -din, dout)
+
+
+def _point_one(X, p, rule):
+    if not len(X):
+        return math.nan, math.nan
+    nl = X.nlead
+    pitch = np.asarray(X.frame.pitch, np.float64)
+    lo = np.empty((len(X), X.ndim))
+    hi = np.empty((len(X), X.ndim))
+    rows = X.rows().astype(np.float64).reshape(len(X), nl)
+    if rule == "solid":
+        lo[:, :nl] = rows
+        hi[:, :nl] = rows + 1.0
+        lo[:, nl] = X.starts
+        hi[:, nl] = X.ends
+        dmin = np.maximum(np.maximum(lo - p, p - hi), 0.0)
+    else:                                  # pixel centres inside the runs
+        first = np.ceil(X.starts - 0.5)
+        last = np.ceil(X.ends - 0.5) - 1.0
+        ok = first <= last
+        if not ok.any():
+            return math.nan, math.nan
+        rows, first, last = rows[ok], first[ok], last[ok]
+        lo = np.empty((len(rows), X.ndim))
+        hi = np.empty((len(rows), X.ndim))
+        lo[:, :nl] = rows + 0.5
+        hi[:, :nl] = rows + 0.5
+        lo[:, nl] = first + 0.5
+        hi[:, nl] = last + 0.5
+        near = np.clip(np.floor(p[nl]) + 0.5, lo[:, nl], hi[:, nl])
+        dmin = np.abs(lo - p)
+        dmin[:, nl] = np.abs(near - p[nl])
+    dmax = np.maximum(np.abs(lo - p), np.abs(hi - p))
+    dmin = np.sqrt(np.min(np.sum((dmin * pitch) ** 2, axis=1)))
+    dmax = np.sqrt(np.max(np.sum((dmax * pitch) ** 2, axis=1)))
+    return float(dmin), float(dmax)
+
+
+def point_distance(X, point, *, rule="solid", family=None):
+    """Shortest and longest euclidean distance from a point to a region:
+    ``{"min": dmin, "max": dmax}`` in the frame's physical units (pitch applied).
+
+    ``point`` is in run coordinates (``(row, column)`` in 2-D; a pixel's centre is
+    ``(r + 0.5, c + 0.5)``).  ``rule="solid"`` (default) measures to the region taken as the
+    union of its run boxes, exactly (``min`` is 0 when the point lies in it);
+    ``rule="pixel"`` measures to the centres of the pixels whose centre lies in the region
+    (HALCON's ``distance_pr`` on pixel regions).  An empty region, or no pixel centre with
+    ``"pixel"``, gives NaN.  ``family="each"``: arrays, one value per element."""
+    if rule not in ("solid", "pixel"):
+        raise ValueError("rule must be 'solid' or 'pixel', got %r" % (rule,))
+    each = False
+    if FM.is_family(X):
+        FM.check_mode(family)
+        if family is None:
+            FM.refuse("point_distance")
+        if family == "union":
+            X = FM.union_all(X)
+        else:
+            each = True
+    elif not isinstance(X, RunSet):
+        raise TypeError("point_distance takes a RunSet or a RunFamily")
+    p = np.asarray(point, np.float64).reshape(-1)
+    if len(p) != X.ndim or not np.all(np.isfinite(p)):
+        raise ValueError("point needs %d finite coordinates" % X.ndim)
+    if each:
+        res = [_point_one(r, p, rule) for r in X]
+        return {"min": np.array([a for a, _ in res]), "max": np.array([b for _, b in res])}
+    a, b = _point_one(X, p, rule)
+    return {"min": a, "max": b}
