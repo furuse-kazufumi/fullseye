@@ -19,14 +19,16 @@ Layout
   int32 / int16 endpoints gained only a few per cent on the run kernels there.)
 * 2-D and 3-D (and N-D) share this one implementation; ``ndim`` is a parameter.
 
-Quantisation (provisional)
---------------------------
+Quantisation
+------------
 Endpoints are rounded **once**, on entry, to the lattice ``quantum * Z`` (round half to
 even) and then compared exactly; runs never join by tolerance.  Runs that become empty
 after rounding are dropped (``from_rows`` counts them, or refuses them with
 ``short_runs="error"``).  ``quantum`` is per object and must be a power of two, at most
-one pixel, so that every lattice value is exact in float64; the default ``2**-8`` is
-provisional.
+one pixel, so that every lattice value is exact in float64; the default is ``2**-8``
+(rounding error at most 1/512 pixel per endpoint).  Accuracy gates such as 1/32 pixel per
+endpoint or 1/64 pixel per difference of two endpoints are test thresholds, not storage
+steps; a finer step is used only when the caller asks for it.
 Internally the endpoints are held as exact int64 lattice units (``start / quantum``);
 ``starts`` / ``ends`` are the float64 view of them.
 
@@ -56,7 +58,7 @@ import numpy as np
 
 from . import _keys as K
 
-#: PROVISIONAL default lattice step for endpoints (1/256 of a pixel).
+#: Default lattice step for endpoints (1/256 of a pixel).
 DEFAULT_QUANTUM = 2.0 ** -8
 
 _I64_SAFE = 2 ** 62
