@@ -1,0 +1,277 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""Distance transforms of real-run regions.
+
+:func:`distance_transform` gives, for every pixel of a box, the distance from its centre
+to the nearest pixel centre on the other side of the region (``side="inside"``: pixels of
+the region measure to the nearest pixel outside it; ``side="outside"``: pixels outside
+measure to the nearest pixel of the region).  A pixel belongs to the region when its
+centre does (``to_dense(rule="center")``), so on sets whose endpoints lie on pixel
+boundaries the result is the classical exact transform (``distance_transform_edt`` and
+its city-block and chessboard counterparts).  Distances are physical: the step along axis
+``a`` is ``frame.pitch[a]``.
+
+:func:`signed_distance` puts both sides in one array, and ``return_indices=True`` also
+gives the nearest pixel itself (the closest-point transform).
+
+The transform is separable.  The last axis is done in one vectorised pass over all rows
+(the nearest target to the left and to the right of every pixel); each leading axis is a
+lower-envelope scan (Meijster, Roerdink and Hesselink 2000) run in lock step over all
+columns for the euclidean and chessboard metrics, and a forward and backward running
+minimum for the city-block metric; all three are exact.  ``border`` says what lies outside the
+box: ``"ignore"`` (nothing: only pixels in the box are measured to, the default, as for
+the other operations) or ``"background"`` (pixels outside the region, so ``side="inside"``
+distances never exceed the distance to the box's edge plus one step).  A pixel with
+nothing to measure to gets ``inf``.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from . import family as FM
+from .runset import RunSet, _norm_extent
+
+METRICS = ("euclidean", "cityblock", "chessboard")
+
+
+def _sep(metric, gi, gu, i, u, w):
+    """Largest integer ``x`` at which source ``i`` is no worse than source ``u > i``."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        if metric == "euclidean":
+            x = (i + u) / 2.0 + (gu - gi) / (2.0 * w * w * (u - i))
+        else:
+            a, b = gi / w, gu / w
+            mid = np.floor((i + u) / 2.0)
+            x = np.where(a <= b, np.maximum(np.floor(i + b), mid),
+                         np.minimum(np.floor(u - a), mid))
+    return np.floor(x)
+
+
+def _f(metric, x, i, gi, w):
+    d = w * np.abs(x - i)
+    if metric == "euclidean":
+        return d * d + gi
+    if metric == "cityblock":
+        return d + gi
+    return np.maximum(d, gi)
+
+
+def _l1_pass(g, axis, w, idx):
+    """City-block pass along ``axis``: a forward and a backward running minimum."""
+    g = np.moveaxis(g, axis, 0).copy()
+    src = np.broadcast_to(np.arange(g.shape[0]).reshape((-1,) + (1,) * (g.ndim - 1)),
+                          g.shape).copy()
+    for order in (range(1, g.shape[0]), range(g.shape[0] - 2, -1, -1)):
+        step = 1 if order.step == 1 else -1
+        for u in order:
+            cand = g[u - step] + w
+            better = cand < g[u]
+            g[u] = np.where(better, cand, g[u])
+            src[u] = np.where(better, src[u - step], src[u])
+    out = np.moveaxis(g, 0, axis)
+    if idx is not None:
+        sr = np.moveaxis(src, 0, axis)
+        idx = [np.take_along_axis(a, sr, axis=axis) for a in idx]
+    return out, idx
+
+
+def _lead_pass(g, axis, metric, w, idx):
+    """One lower-envelope scan along ``axis`` of ``g`` (squared values for euclidean)."""
+    if metric == "cityblock":
+        return _l1_pass(g, axis, w, idx)
+    g = np.moveaxis(g, axis, 0)
+    m = g.shape[0]
+    rest = g.shape[1:]
+    g2 = np.ascontiguousarray(g).reshape(m, -1)
+    C = g2.shape[1]
+    out = np.empty_like(g2)
+    src = np.empty((m, C), np.int64)
+    if m == 0 or C == 0:
+        return np.moveaxis(out.reshape((m,) + rest), 0, axis), idx
+    cols = np.arange(C)
+    s = np.zeros((m, C), np.int64)
+    t = np.zeros((m, C), np.int64)
+    q = np.zeros(C, np.int64)
+    for u in range(1, m):
+        gu = g2[u]
+        while True:
+            qq = np.maximum(q, 0)
+            sq = s[qq, cols]
+            tq = t[qq, cols]
+            pop = (q >= 0) & (_f(metric, tq, sq, g2[sq, cols], w) > _f(metric, tq, u, gu, w))
+            if not pop.any():
+                break
+            q = q - pop
+        neg = q < 0
+        if neg.any():
+            q[neg] = 0
+            s[0, cols[neg]] = u
+            t[0, cols[neg]] = 0
+        pos = ~neg
+        if pos.any():
+            cp = cols[pos]
+            qp = q[pos]
+            sp = s[qp, cp]
+            wv = 1.0 + _sep(metric, g2[sp, cp], gu[cp], sp, u, w)
+            push = wv < m
+            if push.any():
+                cq = cp[push]
+                qn = qp[push] + 1
+                q[cq] = qn
+                s[qn, cq] = u
+                t[qn, cq] = np.maximum(wv[push], 0).astype(np.int64)
+    for u in range(m - 1, -1, -1):
+        sq = s[q, cols]
+        out[u] = _f(metric, u, sq, g2[sq, cols], w)
+        src[u] = sq
+        q = q - (t[q, cols] == u)
+    out = np.moveaxis(out.reshape((m,) + rest), 0, axis)
+    if idx is not None:
+        sr = np.moveaxis(src.reshape((m,) + rest), 0, axis)
+        idx = [np.take_along_axis(a, sr, axis=axis) for a in idx]
+    return out, idx
+
+
+def _x_pass(target, metric, w, want_idx):
+    """Distance along the last axis to the nearest target (vectorised over all rows)."""
+    W = target.shape[-1]
+    pos = np.arange(W)
+    left = np.where(target, pos, -1)
+    left = np.maximum.accumulate(left, axis=-1)
+    right = np.where(target, pos, W)
+    right = np.flip(np.minimum.accumulate(np.flip(right, -1), axis=-1), -1)
+    dl = np.where(left >= 0, pos - left, np.iinfo(np.int64).max).astype(np.float64)
+    dr = np.where(right < W, right - pos, np.iinfo(np.int64).max).astype(np.float64)
+    useleft = dl <= dr
+    d = np.where(useleft, dl, dr)
+    none = (left < 0) & (right >= W)
+    d = d * w
+    if metric == "euclidean":
+        d = d * d
+    d[none] = np.inf
+    nearest = np.where(useleft, left, right) if want_idx else None
+    return d, nearest
+
+
+def _samples(X, box):
+    if X.on_pixel_boundaries():
+        return X.to_dense(box)
+    return X.to_dense(box, rule="center")
+
+
+def _transform(target, metric, pitch, want_idx):
+    """Exact separable transform of a boolean ``target`` array (distance to the nearest
+    True), with ``inf`` where there is none."""
+    nd = target.ndim
+    pitch = [float(p) for p in pitch]
+    if not target.size:
+        d = np.zeros(target.shape)
+        return d, ([np.zeros(target.shape, np.int64)] * nd if want_idx else None)
+    g, near = _x_pass(target, metric, pitch[-1], want_idx)
+    idx = None
+    if want_idx:
+        idx = [np.broadcast_to(np.arange(n).reshape((-1,) + (1,) * (nd - 1 - a)),
+                               target.shape).copy() for a, n in enumerate(target.shape[:-1])]
+        idx.append(np.where(near < 0, 0, np.minimum(near, target.shape[-1] - 1)))
+    if nd > 1:
+        span = sum(n * p for n, p in zip(target.shape, pitch))
+        big = 4.0 * span * span + 1.0 if metric == "euclidean" else 2.0 * span + 1.0
+        g = np.where(np.isinf(g), big, g)
+        for a in range(nd - 2, -1, -1):
+            g, idx = _lead_pass(g, a, metric, pitch[a], idx)
+        g = np.where(g >= big, np.inf, g)
+    if metric == "euclidean":
+        g = np.sqrt(g)
+    return g, idx
+
+
+def _box_of(X, box):
+    box = X.extent if box is None else _norm_extent(box, X.ndim, X.quantum)
+    if box is None:
+        raise ValueError("a distance transform needs an extent or an explicit box")
+    x0, x1 = box[-1]
+    if float(x0) != int(x0) or float(x1) != int(x1):
+        raise ValueError("the box must have integer last-axis bounds")
+    return box
+
+
+def _one(X, metric, side, border, box, squared, return_indices):
+    box = _box_of(X, box)
+    inside = _samples(X, box)
+    target = ~inside if side == "inside" else inside
+    pad = border == "background" and side == "inside"
+    if pad:
+        target = np.pad(target, 1, constant_values=True)
+    d, idx = _transform(target, metric, X.frame.pitch, return_indices)
+    if pad:
+        core = tuple(slice(1, -1) for _ in range(target.ndim))
+        d = d[core]
+        if idx is not None:
+            idx = [a[core] - 1 for a in idx]
+    zero = ~inside if side == "inside" else inside
+    d = np.where(zero, 0.0, d)
+    if squared:
+        d = d * d if metric == "euclidean" else d
+    if not return_indices:
+        return d
+    lo = np.array([int(b[0]) for b in box], np.int64)
+    coords = np.stack([a + lo[k] for k, a in enumerate(idx)])
+    own = np.indices(d.shape) + lo.reshape((-1,) + (1,) * d.ndim)
+    coords = np.where(zero[None], own, coords)
+    coords = np.where(np.isinf(d)[None], -1, coords)
+    return d, coords
+
+
+def _check(metric, side, border):
+    if metric not in METRICS:
+        raise ValueError("metric must be one of %s, got %r" % (METRICS, metric))
+    if side not in ("inside", "outside"):
+        raise ValueError("side must be 'inside' or 'outside', got %r" % (side,))
+    if border not in ("ignore", "background"):
+        raise ValueError("border must be 'ignore' or 'background', got %r" % (border,))
+
+
+def distance_transform(X, metric="euclidean", *, side="inside", border="ignore", box=None,
+                       squared=False, return_indices=False, family=None):
+    """Distance from every pixel centre of ``box`` (default: the extent) to the nearest
+    pixel centre on the other side of ``X`` (see the module notes).
+
+    ``metric``: ``"euclidean"`` (default), ``"cityblock"`` or ``"chessboard"``.
+    ``side="inside"``: pixels of ``X`` get their distance to the nearest pixel outside it,
+    the rest 0; ``side="outside"``: the reverse.  ``squared=True`` returns squared
+    euclidean distances (ignored for the other metrics).  ``return_indices=True`` also
+    returns the nearest pixel, an integer array ``(ndim, *shape)`` of pixel coordinates
+    (row numbers and last-axis pixel numbers, as in ``to_dense``); a pixel that measures
+    0 points to itself, one with nothing to measure to gets ``-1``.
+
+    With a family, ``family="union"`` transforms the union and ``family="each"`` stacks one
+    transform per element (shape ``(count, *shape)``)."""
+    _check(metric, side, border)
+    if FM.is_family(X):
+        FM.check_mode(family)
+        if family is None:
+            FM.refuse("distance_transform")
+        if family == "union":
+            X = FM.union_all(X)
+        else:
+            res = [_one(r, metric, side, border, box, squared, return_indices) for r in X]
+            if not res:
+                raise ValueError("distance_transform of an empty family has no shape")
+            if return_indices:
+                return np.stack([r[0] for r in res]), np.stack([r[1] for r in res])
+            return np.stack(res)
+    if not isinstance(X, RunSet):
+        raise TypeError("distance_transform takes a RunSet or a RunFamily")
+    return _one(X, metric, side, border, box, squared, return_indices)
+
+
+def signed_distance(X, metric="euclidean", *, border="ignore", box=None):
+    """Signed distance: ``-`` (distance to the nearest pixel outside ``X``) on pixels of
+    ``X`` and ``+`` (distance to the nearest pixel of ``X``) elsewhere, so the inside is
+    negative as in ITK's signed Maurer map by default.  Neither side is 0: a pixel next
+    to the boundary measures one step.  ``border`` applies to the inside distances."""
+    _check(metric, "inside", border)
+    if not isinstance(X, RunSet):
+        raise TypeError("signed_distance takes a RunSet")
+    din = distance_transform(X, metric, side="inside", border=border, box=box)
+    dout = distance_transform(X, metric, side="outside", box=box)
+    return np.where(din > 0, -din, dout)

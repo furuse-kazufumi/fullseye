@@ -22,10 +22,13 @@ Modules:
   bounding rectangle, point tests, border clearing, run-length filtering and statistics,
   exact boundary measure and moments, partition into cells, Euler number, mirror,
   zoom and transpose;
+* :mod:`realrun.distance` -- exact distance transforms (euclidean, city-block,
+  chessboard), signed distance and the closest-point transform;
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
 """
 from __future__ import annotations
 
+from .distance import distance_transform, signed_distance
 from .family import (RunFamily, area, bbox, centroid, concat, connection, count,
                      drop_empty, family_of, features, from_labels, intersection_all,
                      is_connected, is_disjoint, is_empty, is_family, only, select,
@@ -48,14 +51,15 @@ __all__ = [
     "RunSet", "StructElem", "area", "ball", "bbox", "bottom_hat", "boundary",
     "boundary_measure", "box", "centroid", "change_domain", "clear_border", "clip",
     "closing", "complement", "concat", "connection", "contains", "count", "crop_domain",
-    "cross", "difference", "dilate", "disc", "drop_empty", "erode", "euler_number",
+    "cross", "difference", "dilate", "disc", "distance_transform", "drop_empty", "erode",
+    "euler_number",
     "family_of", "features", "fill_up", "fill_up_shape", "from_footprint", "from_labels",
     "from_rows", "full_domain", "get_domain", "gradient", "grey_closing", "grey_dilate",
     "grey_erode", "grey_opening", "hit_or_miss", "holes", "intersection",
     "intersection_all", "is_connected", "is_disjoint", "is_empty", "is_family",
     "last_path", "line", "mirror", "moments", "only", "opening", "partition",
     "polygon_lengths", "rectangle", "reduce_domain", "run_stats", "select",
-    "select_point", "select_runs", "select_shape", "sort_by", "sphere",
+    "select_point", "select_runs", "select_shape", "signed_distance", "sort_by", "sphere",
     "symmetric_difference", "to_labels", "top_hat", "translate", "transpose", "union",
     "union_all", "zoom",
 ]
