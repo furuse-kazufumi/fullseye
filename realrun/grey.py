@@ -69,6 +69,52 @@ class DomainImage:
         return out
 
 
+def get_domain(img: DomainImage) -> RunSet:
+    """The image's Domain (a run set over the array box)."""
+    return img.domain
+
+
+def full_domain(img: DomainImage) -> DomainImage:
+    """Same values with the whole array box as Domain."""
+    return DomainImage(img.values)
+
+
+def reduce_domain(img: DomainImage, region: RunSet) -> DomainImage:
+    """Same values with the Domain ``domain & region``.  ``region`` must lie on pixel
+    boundaries (snap a real-endpoint region with ``RunSet.snap(rule)`` first); its extent
+    must be the array box or none."""
+    if not isinstance(region, RunSet):
+        raise TypeError("region must be a RunSet")
+    box = tuple((0, int(n)) for n in img.shape)
+    if region.extent is None:
+        region = region.with_extent(box)
+    if not region.on_pixel_boundaries():
+        raise ValueError("region endpoints are not on pixel boundaries; snap it with "
+                         "RunSet.snap(rule) first")
+    region = _same_lattice(region, img.domain.quantum)
+    return DomainImage(img.values, img.domain & region)
+
+
+def change_domain(img: DomainImage, region: RunSet) -> DomainImage:
+    """Same values with ``region`` as Domain (clipped to the array box; pixel
+    boundaries required as for :func:`reduce_domain`)."""
+    return reduce_domain(full_domain(img), region)
+
+
+def crop_domain(img: DomainImage) -> DomainImage:
+    """Values cut to the Domain's bounding box, with the Domain moved to match (the
+    box's corner becomes the origin).  An empty Domain gives an empty image."""
+    D = img.domain
+    if not len(D):
+        return DomainImage(img.values[tuple(slice(0, 0) for _ in img.shape)])
+    bb = D.bbox()
+    lo = [int(a) for a, _ in bb]
+    hi = [int(np.ceil(b)) for _, b in bb]
+    vals = img.values[tuple(slice(a, b) for a, b in zip(lo, hi))]
+    moved = D.translate(tuple(-v for v in lo)).with_extent(None)
+    return DomainImage(vals, moved.with_extent(tuple((0, b - a) for a, b in zip(lo, hi))))
+
+
 def _check_domain(domain, shape):
     if not isinstance(domain, RunSet):
         raise TypeError("domain must be a RunSet")
