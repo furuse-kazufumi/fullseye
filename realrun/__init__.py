@@ -26,10 +26,13 @@ Modules:
   chessboard), signed distance and the closest-point transform;
 * :mod:`realrun.hull` -- exact convex hull of 2-D regions, convex fill, convexity,
   diameter, smallest rotated rectangle and smallest circle;
+* :mod:`realrun.contour` -- exact outlines of 2-D regions as rectilinear polygons
+  (outer and hole contours), their signed areas and lengths;
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
 """
 from __future__ import annotations
 
+from .contour import contour_length, contours, polygon_area
 from .distance import distance_transform, signed_distance
 from .family import (RunFamily, area, bbox, centroid, concat, connection, count,
                      drop_empty, family_of, features, from_labels, intersection_all,
@@ -52,17 +55,18 @@ from .se import (StructElem, ball, box, cross, disc, from_footprint, from_rows, 
 
 __all__ = [
     "DEFAULT_QUANTUM", "DENSE_RUNS_PER_ROW", "DomainImage", "Frame", "RunFamily", "RunSet",
-    "StructElem", "area", "ball", "bbox", "bottom_hat", "boundary", "boundary_measure",
-    "box", "centroid", "change_domain", "clear_border", "clip", "closing", "complement",
-    "concat", "connection", "contains", "convex_fill", "convex_hull", "convexity", "count",
-    "crop_domain", "cross", "diameter", "difference", "dilate", "disc",
+    "StructElem", "area", "ball", "bbox", "bottom_hat", "boundary", "boundary_measure", "box",
+    "centroid", "change_domain", "clear_border", "clip", "closing", "complement", "concat",
+    "connection", "contains", "contour_length", "contours", "convex_fill", "convex_hull",
+    "convexity", "count", "crop_domain", "cross", "diameter", "difference", "dilate", "disc",
     "distance_transform", "drop_empty", "erode", "euler_number", "family_of", "features",
     "fill_up", "fill_up_shape", "from_footprint", "from_labels", "from_rows", "full_domain",
     "get_domain", "gradient", "grey_closing", "grey_dilate", "grey_erode", "grey_opening",
     "hit_or_miss", "holes", "hull_area", "intersection", "intersection_all", "is_connected",
-    "is_disjoint", "is_empty", "is_family", "last_path", "line", "mirror", "moments",
-    "only", "opening", "partition", "polygon_lengths", "rank_region", "rectangle", "reduce_domain",
-    "run_stats", "select", "select_point", "select_runs", "select_shape", "signed_distance",
-    "smallest_circle", "smallest_rectangle2", "sort_by", "sphere", "symmetric_difference",
-    "to_labels", "top_hat", "translate", "transpose", "union", "union_all", "zoom",
+    "is_disjoint", "is_empty", "is_family", "last_path", "line", "mirror", "moments", "only",
+    "opening", "partition", "polygon_area", "polygon_lengths", "rank_region", "rectangle",
+    "reduce_domain", "run_stats", "select", "select_point", "select_runs", "select_shape",
+    "signed_distance", "smallest_circle", "smallest_rectangle2", "sort_by", "sphere",
+    "symmetric_difference", "to_labels", "top_hat", "translate", "transpose", "union",
+    "union_all", "zoom",
 ]
