@@ -6847,6 +6847,8 @@ RR_API int rr_grey(const double *vals, int nlead, const i64 *lead, i64 W, i64 up
 
 RR_API int rr_fam_build(i64 m, int nlead, i64 n, const i64 *elem, const i64 *coords, rr_fam_t *out)
 {
+	if (nlead < 1 || nlead > MAXLEAD)
+		return -1;   /* refused before any work: MAXLEAD leading axes at most */
 	jmp_buf jb;
 	jmp_buf *prev = g_oom_jmp;
 	int rc;
@@ -6863,6 +6865,8 @@ RR_API int rr_fam_build(i64 m, int nlead, i64 n, const i64 *elem, const i64 *coo
 
 RR_API int rr_fam_moments(const rr_fam_in_t *F, i64 *area, i64 *sx, i64 *sc)
 {
+	if (F->nlead < 1 || F->nlead > MAXLEAD)
+		return -1;   /* refused before any work: MAXLEAD leading axes at most */
 	jmp_buf jb;
 	jmp_buf *prev = g_oom_jmp;
 	int rc;
@@ -6880,6 +6884,8 @@ RR_API int rr_fam_moments(const rr_fam_in_t *F, i64 *area, i64 *sx, i64 *sc)
 RR_API int rr_fam_setop(const rr_fam_in_t *A, int a_single, const rr_fam_in_t *B, int b_single,
 	i64 m, int op, rr_fam_t *out)
 {
+	if (A->nlead < 1 || A->nlead > MAXLEAD || B->nlead != A->nlead)
+		return -1;   /* refused before any work: MAXLEAD leading axes at most */
 	jmp_buf jb;
 	jmp_buf *prev = g_oom_jmp;
 	int rc;
@@ -6896,6 +6902,8 @@ RR_API int rr_fam_setop(const rr_fam_in_t *A, int a_single, const rr_fam_in_t *B
 
 RR_API int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, rr_out_t *out)
 {
+	if (F->nlead < 1 || F->nlead > MAXLEAD)
+		return -1;   /* refused before any work: MAXLEAD leading axes at most */
 	jmp_buf jb;
 	jmp_buf *prev = g_oom_jmp;
 	int rc;
@@ -6913,6 +6921,8 @@ RR_API int rr_fam_union_all(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
 RR_API int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shape, i64 x0px,
 	i64 W, i64 upp, int mode, int is64, void *img)
 {
+	if (F->nlead < 1 || F->nlead > MAXLEAD)
+		return -1;   /* refused before any work: MAXLEAD leading axes at most */
 	jmp_buf jb;
 	jmp_buf *prev = g_oom_jmp;
 	int rc;
@@ -6930,6 +6940,8 @@ RR_API int rr_fam_to_labels(const rr_fam_in_t *F, const i64 *lo, const i64 *shap
 RR_API int rr_fam_from_labels(const void *img, int is64, i64 rows, i64 W, int nlead,
 	const i64 *lead, i64 upp, i64 m, rr_fam_t *out)
 {
+	if (nlead < 1 || nlead > MAXLEAD)
+		return -1;   /* refused before any work: MAXLEAD leading axes at most */
 	jmp_buf jb;
 	jmp_buf *prev = g_oom_jmp;
 	int rc;
@@ -6947,6 +6959,8 @@ RR_API int rr_fam_from_labels(const void *img, int is64, i64 rows, i64 W, int nl
 RR_API int rr_connection(const i64 *ptr, const i64 *s, const i64 *e, int nlead, const i64 *origin,
 	const i64 *shape, int k, rr_fam_t *out)
 {
+	if (nlead < 1 || nlead > MAXLEAD)
+		return -1;   /* refused before any work: MAXLEAD leading axes at most */
 	jmp_buf jb;
 	jmp_buf *prev = g_oom_jmp;
 	int rc;
@@ -6965,6 +6979,8 @@ RR_API int rr_atlas_build(const rr_fam_in_t *F, i64 na, const i64 *ids, const i6
 	const i64 *xs, const i64 *ml, const i64 *ashape, i64 nsh, const i64 *sp,
 	const rr_atlas_fill_t *fill, rr_out_t *out)
 {
+	if (F->nlead < 1 || F->nlead > MAXLEAD)
+		return -1;   /* refused before any work: MAXLEAD leading axes at most */
 	jmp_buf jb;
 	jmp_buf *prev = g_oom_jmp;
 	int rc;
@@ -6984,6 +7000,8 @@ RR_API int rr_atlas_clip(const i64 *ptr, const i64 *s, const i64 *e, int nl, con
 	const i64 *elo, const i64 *ehi, i64 x0, i64 x1, i64 nsh, const i64 *sp, const i64 *ss,
 	const i64 *xa, const rr_atlas_fill_t *fill, rr_out_t *out)
 {
+	if (nl < 1 || nl > MAXLEAD)
+		return -1;   /* refused before any work: MAXLEAD leading axes at most */
 	jmp_buf jb;
 	jmp_buf *prev = g_oom_jmp;
 	int rc;
@@ -7002,6 +7020,8 @@ RR_API int rr_atlas_extract(const rr_atlas_t *atl_list, int nl, i64 m, const i64
 	const i64 *b0, const i64 *b1, const i64 *xs, const i64 *xa, const i64 *xb, const i64 *ml,
 	const i64 *blo, int has_ext, const i64 *elo, const i64 *ehi, i64 x0, i64 x1, rr_fam_t *out)
 {
+	if (nl < 1 || nl > MAXLEAD)
+		return -1;   /* refused before any work: MAXLEAD leading axes at most */
 	jmp_buf jb;
 	jmp_buf *prev = g_oom_jmp;
 	int rc;

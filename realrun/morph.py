@@ -241,8 +241,10 @@ def _se_record(se):
 
 def _choose_path(A: RunSet, se: StructElem, path, threshold, op, native, erode=False):
     lossless = (A.extent is not None and se.is_integer() and A.on_pixel_boundaries())
-    native_ok = native != "off" and _native.available() and 1 <= A.nlead <= 8
+    native_ok = native != "off" and _native.available() and 1 <= A.nlead <= _native.MAX_LEAD
     if native == "on" and not native_ok:
+        if _native.available():
+            raise ValueError("the native engines take 1 to %d leading axes" % _native.MAX_LEAD)
         raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
     rec = {"op": op, "runs": len(A), "threshold": threshold, "lossless": lossless,
            "se": _se_record(se)}

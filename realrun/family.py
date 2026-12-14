@@ -325,6 +325,14 @@ def _check_meta(a, b):
 
 
 # ------------------------------------------------------------------ store helpers ---
+def _no_native(nlead):
+    """The error for ``native="on"`` when the native family path cannot run."""
+    if _native.available() and not _native.has_family(nlead):
+        return ValueError("the native family operations take 1 to %d leading axes"
+                          % _native.MAX_LEAD)
+    return RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
+
+
 def _build(meta, m, elem, coords, s, e, native="auto"):
     """Family from runs grouped by element: ``elem`` non-decreasing, runs of an element
     in ``(row, start)`` order and normalised; ``coords`` global leading coordinates.
@@ -334,7 +342,7 @@ def _build(meta, m, elem, coords, s, e, native="auto"):
     n = len(s)
     if (m + 1) * max(nl, 1) > np.iinfo(np.intp).max // 8:
         raise MemoryError("a family of %d elements does not fit in memory" % m)
-    if native != "off" and _native.available() and n and _native.has_family():
+    if native != "off" and _native.available() and n and _native.has_family(nl):
         out = _native.fam_build(m, nl, elem, coords, s, e)
         if out is not None:
             return RunFamily(meta.ndim, meta.frame, meta.quantum, meta.extent, *out)
@@ -608,7 +616,7 @@ def _moment_parts(F, native="auto"):
     for a in range(F.nlead):
         C = max(C, int(np.abs(F.box_lo[:, a]).max() + F.box_shape[:, a].max()))
     exact = 2 * M * L < _I64_SAFE and C * L < _I64_SAFE
-    if exact and native != "off" and _native.available() and _native.has_family():
+    if exact and native != "off" and _native.available() and _native.has_family(F.nlead):
         out = _native.fam_moments(F)
         if out is not None:
             return out + (True,)
@@ -762,7 +770,7 @@ def union_all(F, native="auto") -> RunSet:
     if not F.run_count():
         return RunSet.empty(F.ndim, extent=F.extent, frame=F.frame, quantum=F.quantum)
     space = _space_of(F)
-    if native != "off" and _native.available() and _native.has_family():
+    if native != "off" and _native.available() and _native.has_family(F.nlead):
         out = _native.fam_union_all(F, space)
         if out is not None:
             p, s, e = out
@@ -819,12 +827,12 @@ def setop(name, a, b, family=None, native="auto"):
 def _setop_each(name, a, b, native):
     op, keep, wb = _OPS[name]
     meta = _meta(a)
-    if native != "off" and _native.available() and _native.has_family():
+    if native != "off" and _native.available() and _native.has_family(a.nlead):
         out = _native.fam_setop(a, b, op)
         if out is not None:
             return RunFamily(meta.ndim, meta.frame, meta.quantum, meta.extent, *out)
     if native == "on":
-        raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
+        raise _no_native(a.nlead)
     m = a.count() if is_family(a) else b.count()
     space = _space_of(a, b)
     S = max(space.size, 1)
@@ -934,7 +942,7 @@ def connection(X, connectivity=None, native="auto", family=None) -> RunFamily:
     meta = _meta(X)
     if n == 0:
         return RunFamily.empty(0, X.ndim, extent=X.extent, frame=X.frame, quantum=X.quantum)
-    if native != "off" and _native.available() and _native.has_family():
+    if native != "off" and _native.available() and _native.has_family(X.nlead):
         out = _native.connection(X, k)
         if out is not None:
             return RunFamily(meta.ndim, meta.frame, meta.quantum, meta.extent, *out)
@@ -1041,7 +1049,7 @@ def from_labels(labels, *, count=None, frame=None, quantum=None, extent=True,
     W = L.shape[-1]
     upp = _units_per_pixel(q)
     lead = L.shape[:-1]
-    if native != "off" and _native.available() and _native.has_family() and L.size:
+    if native != "off" and _native.available() and _native.has_family(len(lead)) and L.size:
         out = _native.from_labels(L.reshape(-1, W), lead, upp, m)
         if out is not None:
             fam = RunFamily(ndim, fr, q, ext, *out)
@@ -1049,7 +1057,7 @@ def from_labels(labels, *, count=None, frame=None, quantum=None, extent=True,
             return fam if ext is None or ext == tuple((0, n) for n in L.shape) else \
                 fam.with_extent(ext)
     if native == "on":
-        raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
+        raise _no_native(len(lead))
     flat = L.reshape(-1, W).astype(np.int64)
     rows = flat.shape[0]
     pad = np.zeros((rows, W + 2), np.int64)
@@ -1098,14 +1106,14 @@ def to_labels(F, overlap="error", box=None, native="auto") -> np.ndarray:
     m = F.count()
     dt = np.int32 if m < 2 ** 31 - 1 else np.int64
     shape = tuple(lead.shape) + (W,)
-    if native != "off" and _native.available() and _native.has_family() and m and W > 0:
+    if native != "off" and _native.available() and _native.has_family(F.nlead) and m and W > 0:
         out = _native.to_labels(F, lead, bx0 // upp, W, upp, overlap, dt)
         if out is not None:
             if isinstance(out, str):
                 raise ValueError(out)
             return out.reshape(shape)
     if native == "on":
-        raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])
+        raise _no_native(F.nlead)
     lab = np.zeros(int(lead.size) * W, dt)
     if not F.run_count() or W <= 0:
         return lab.reshape(shape)
@@ -1178,7 +1186,7 @@ def morph_each(F, se, seq, *, path="auto", dense_threshold=None, native="auto", 
     mlead = np.asarray(lead_r, np.int64) * k
     mx = int(math.ceil(float(xr))) * k
     layouts = _atlas_layouts(F, ne, mlead, mx, upp)
-    use_c = native != "off" and _native.available() and _native.has_family()
+    use_c = native != "off" and _native.available() and _native.has_family(F.nlead)
     nl = F.nlead
     if use_c:
         atl = np.full(m, -1, np.int64)

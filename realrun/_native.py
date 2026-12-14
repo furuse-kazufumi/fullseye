@@ -120,9 +120,15 @@ def available() -> bool:
     return _load() is not None
 
 
-def has_family() -> bool:
+MAX_LEAD = 8   # leading axes the native family entry points take (MAXLEAD in the C file)
+
+
+def has_family(nlead=None) -> bool:
     """True when the loaded library has the batched family entry points (they are part
-    of the expected version, so this is :func:`available`)."""
+    of the expected version, so this is :func:`available`) and, when ``nlead`` is given,
+    they take that many leading axes (1 to :data:`MAX_LEAD`)."""
+    if nlead is not None and not 1 <= nlead <= MAX_LEAD:
+        return False
     return _load() is not None
 
 
@@ -717,7 +723,8 @@ def fam_moments(F):
     sx = np.empty(m, np.int64)
     sc = np.empty((m, F.nlead), np.int64)
     if m:
-        lib.rr_fam_moments(ct.byref(st), _p(area), _p(sx), _p(sc))
+        if lib.rr_fam_moments(ct.byref(st), _p(area), _p(sx), _p(sc)):
+            return None
     return area, sx, sc
 
 
@@ -743,7 +750,8 @@ def fam_union_all(F, space):
     lo = np.array(space.origin, np.int64)
     sh = np.array(space.shape, np.int64)
     out = _Out()
-    lib.rr_fam_union_all(ct.byref(st), _p(lo), _p(sh), ct.byref(out))
+    if lib.rr_fam_union_all(ct.byref(st), _p(lo), _p(sh), ct.byref(out)):
+        return None
     return _take(lib, out, int(space.size))
 
 

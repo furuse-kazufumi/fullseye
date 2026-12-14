@@ -96,3 +96,45 @@ def test_digital_ball_uses_the_exact_square_of_the_radius():
     assert worst == 25                             # |d|**2 = 26 lies outside
     o, lo, hi = R.se.ball(np.nextafter(math.sqrt(26.0), 10.0)).rows()
     assert max(int(np.dot(a, a)) + int(h) ** 2 for a, h in zip(o, hi)) == 26
+
+
+def _nine_lead_family():
+    m = np.zeros((2,) * 9 + (6,), bool)
+    m[(0,) * 9 + (slice(1, 3),)] = True
+    m[(1,) * 9 + (slice(2, 5),)] = True
+    return F.connection(R.RunSet.from_dense(m, native="off"), 2, native="off")
+
+
+@pytest.mark.parametrize("nat", ["off", "auto"])
+def test_nine_leading_axes_stay_in_numpy(nat):
+    G = _nine_lead_family()
+    assert G.count() == 2
+    L = F.to_labels(G, native="off")
+    assert np.array_equal(F.to_labels(G, native=nat), L)
+    assert F.from_labels(L, native=nat).equals(F.from_labels(L, native="off"))
+    assert F.union_all(G, native=nat).equals(F.union_all(G, native="off"))
+    a = F._moment_parts(G, nat)
+    b = F._moment_parts(G, "off")
+    assert all(np.array_equal(u, v) for u, v in zip(a, b))
+    el = R.se.box((1,) * 10)
+    assert F.morph_each(G, el, ("dilate",), native=nat).equals(
+        F.morph_each(G, el, ("dilate",), native="off"))
+    assert F.setop("union", G, G, "each", nat).equals(G)
+
+
+def test_native_family_entry_refuses_nine_leading_axes():
+    if not _native.available():
+        pytest.skip("native library not built: %s" % _native.status()["reason"])
+    G = _nine_lead_family()
+    with pytest.raises(ValueError, match="leading axes"):
+        F.setop("union", G, G, "each", "on")
+    with pytest.raises(ValueError, match="leading axes"):
+        F.to_labels(G, native="on")
+    with pytest.raises(ValueError, match="leading axes"):
+        F.from_labels(F.to_labels(G, native="off"), native="on")
+    with pytest.raises(ValueError, match="leading axes"):
+        F.morph_each(G, R.se.box((1,) * 10), ("dilate",), native="on")
+    # the C entry itself refuses before reading the arrays
+    z = np.zeros(1, np.int64)
+    assert _native.fam_build(1, 9, z, np.zeros((1, 9), np.int64), z, z + 1) is None
+    assert _native.fam_build(1, 0, z, np.zeros((1, 0), np.int64), z, z + 1) is None
