@@ -15,7 +15,7 @@
   "rayon1_source": "rust/fullseye_native/auto_gate.json",
   "rayon1_sha256": "de368e70440b8039cebbc0ec6ccf16e9868ba4efec70a53ee82347b7a06c2a9b",
   "all_default_source": "docs/perf/native_all_default.json",
-  "all_default_sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2"
+  "all_default_sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef"
  },
  "policy": {
   "ratio_orientation": "candidate/reference everywhere; values below 1 are faster",
@@ -1112,7 +1112,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -1318,7 +1318,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -1735,7 +1735,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -2122,7 +2122,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -2509,7 +2509,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -2715,7 +2715,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -2921,7 +2921,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -3123,7 +3123,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -3325,7 +3325,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -3531,7 +3531,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -3733,7 +3733,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -3939,7 +3939,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -4145,7 +4145,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
@@ -4351,7 +4351,7 @@
       "scope": "repository",
       "path": "docs/perf/native_all_default.json",
       "role": "all-default representative raw result",
-      "sha256": "eccb31cfa4cb3e43ec74297f6e44b4d0ff04c840e8dc1ebebbd49b8b274304d2",
+      "sha256": "3537f4132d18a22775f48bfe9702c578598a01f28ee5418da01733d457f3b6ef",
       "sha256_kind": "git-blob-lf"
      }
     ],
