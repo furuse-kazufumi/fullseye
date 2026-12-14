@@ -59,7 +59,7 @@ _FALLBACK_REQ = {
     "gpu": ["torch>=2.13", "kornia>=0.9", "cupy-cuda12x>=14; platform_system != 'Darwin'"],
     "gi": ["mitsuba>=3.5"],
     "extra": ["mahotas>=1.4", "SimpleITK>=2.2"],
-    "handpose": ["mediapipe>=0.10"],
+    "handpose": ["mediapipe>=0.10.30"],
     "volume": ["SimpleITK>=2.2"],
     "e57": ["pye57>=0.4"],
     "export-verify": ["pye57>=0.4", "astropy>=7.0", "plyfile>=1.0"],

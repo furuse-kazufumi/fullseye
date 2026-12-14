@@ -38,6 +38,12 @@ def test_runtime_and_both_build_systems_require_numpy_2():
 
 def test_mediapipe_marker_resolves_for_four_platform_environments():
     """The aggregate extras omit only Intel macOS / 集合 extra は Intel Mac だけを外す。"""
+    from fullseye import setup_cmd
+
+    fallback = Requirement(setup_cmd._FALLBACK_REQ["handpose"][0])
+    assert fallback.name == "mediapipe"
+    assert str(fallback.specifier) == ">=0.10.30"
+
     extras = _toml(ROOT / "pyproject.toml")["project"]["optional-dependencies"]
     handpose = _named(extras["handpose"], "mediapipe")
     assert len(handpose) == 1
