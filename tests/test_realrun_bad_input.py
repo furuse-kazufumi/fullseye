@@ -204,3 +204,38 @@ def test_merge_keeps_int64_where_the_default_integer_is_32_bit(monkeypatch):
     assert len(got[0]) == len(want[0]) == 40000
     for g, w in zip(got, want):
         assert np.array_equal(g, w)
+
+
+def test_from_rows_and_union_match_with_a_32_bit_default_integer(monkeypatch):
+    """Reduced case from a Windows NumPy 1.x report: 257 rows of 256 runs, period
+    1024 pixels, at the default quantum.  Row offsets of the merge pass 2**31 lattice units
+    after a few dozen rows; the result must not depend on the default integer width."""
+    from realrun import runset as RS
+    nrow, nrun, period = 257, 256, 1024.0
+    rows = np.repeat(np.arange(nrow), nrun)
+    starts = np.tile(np.arange(nrun) * period, nrow)
+    ends = starts + period / 2
+    want = R.RunSet.from_rows(rows, starts, ends)
+    want_u = R.union(want, R.RunSet.from_rows(rows, starts + 256.0, ends + 256.0),
+                     native="off")
+
+    class _Int32Default:
+        def __getattr__(self, name):
+            return getattr(np, name)
+
+        def cumsum(self, a, axis=None, dtype=None, out=None):
+            a = np.asarray(a)
+            if dtype is None and out is None and a.dtype.kind == "b":
+                dtype = np.int32
+            return np.cumsum(a, axis=axis, dtype=dtype, out=out)
+
+    monkeypatch.setattr(RS, "np", _Int32Default())
+    got = R.RunSet.from_rows(rows, starts, ends)
+    got_u = R.union(got, R.RunSet.from_rows(rows, starts + 256.0, ends + 256.0),
+                    native="off")
+    assert len(want) == nrow * nrun
+    assert len(got) == len(want)
+    assert len(want_u) == nrow * nrun
+    assert len(got_u) == len(want_u)
+    assert got.equals(want)
+    assert got_u.equals(want_u)
