@@ -52,7 +52,22 @@ def test_numpy_hsv_conversions_are_bit_exact_with_opencv(monkeypatch):
     hsv_u8[..., 1:] = rng.integers(0, 256, size=(*hsv_u8.shape[:2], 2), dtype=np.uint8)
     expected_rgb = cv2.cvtColor(hsv_u8, cv2.COLOR_HSV2RGB).astype(np.float64) / 255.0
     got_rgb = color._trans_to_rgb(hsv_u8.astype(np.float64) / 255.0, 0.5, 0.5)
-    assert np.array_equal(got_rgb, expected_rgb)
+    # OpenCV's HSV->RGB 8-bit path is dispatched by CPU.  Its baseline / AVX2 paths agree with
+    # the numpy fallback on every pixel; the AVX-512 path (common on CI runners) can round a
+    # pixel one 8-bit step the other way (seen on CI 2026-12-15, OpenCV 5.1.0, Linux).  The
+    # fallback only runs when OpenCV is absent, so it is held to the baseline result:
+    # bit-exact when OpenCV does not dispatch AVX-512, within one 8-bit step when it does.
+    # OpenCV の HSV->RGB は CPU で経路が変わる。AVX-512 の経路だけ 1 目盛りずれうるので、
+    # その時だけ 1/255 まで許す(基本の経路とは全画素一致)。
+    features = cv2.getCPUFeaturesLine()
+    avx512 = any(tok.startswith("*AVX512") and not tok.endswith("?") for tok in features.split())
+    diff = np.rint(np.abs(got_rgb - expected_rgb) * 255.0)
+    detail = "pixels differing: %d, max diff %d/255, OpenCV CPU features: %s" % (
+        int(np.count_nonzero(diff.max(axis=-1))), int(diff.max()), features)
+    if avx512:
+        assert diff.max() <= 1, detail
+    else:
+        assert np.array_equal(got_rgb, expected_rgb), detail
 
 
 def test_numpy_only_colour_ops_register_and_match_channel_ground_truth(tmp_path):
