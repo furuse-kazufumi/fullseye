@@ -556,10 +556,14 @@ def float64_copy(values):
     buf = (ct.c_double * max(n, 1)).from_address(ptr)
     weakref.finalize(buf, lib.rr_free, ptr)
     out = np.frombuffer(buf, np.float64)[:n].reshape(v.shape)
-    if v.dtype == np.float64:
-        lib.rr_copy(_p(out), _p(np.ascontiguousarray(v)), n)
-    elif v.dtype == np.float32:
-        lib.rr_copy_f32(_p(out), _p(np.ascontiguousarray(v)), n)
+    if v.dtype == np.float64 or v.dtype == np.float32:
+        # Keep the contiguous source in a local: a temporary passed straight to ``_p``
+        # is freed before the C call reads it.
+        src = np.ascontiguousarray(v)
+        if v.dtype == np.float64:
+            lib.rr_copy(_p(out), _p(src), n)
+        else:
+            lib.rr_copy_f32(_p(out), _p(src), n)
     else:
         out[...] = v
     return out
