@@ -178,3 +178,29 @@ def test_short_runs_are_dropped_and_counted_or_refused():
     assert len(R.RunSet.from_rows([0], [0.0], [1.0], quantum=q, short_runs="error")) == 1
     with pytest.raises(ValueError, match="short_runs"):
         R.RunSet.from_rows([0], [0.0], [1.0], short_runs="keep")
+
+
+def test_merge_keeps_int64_where_the_default_integer_is_32_bit(monkeypatch):
+    """NumPy 1.x on Windows sums booleans into 32-bit integers.  The group offsets of the
+    run merge must stay int64 there, or rows past 2**31 / span lattice units merge wrongly."""
+    from realrun import runset as RS
+    k = np.repeat(np.arange(20000, dtype=np.int64), 2)
+    s = np.tile(np.array([0, 4096 * 32 - 4], np.int64), 20000)
+    e = s + 2
+    want = RS._merge_sorted(k, s, e)
+
+    class _Int32Default:
+        def __getattr__(self, name):
+            return getattr(np, name)
+
+        def cumsum(self, a, axis=None, dtype=None, out=None):
+            a = np.asarray(a)
+            if dtype is None and out is None and a.dtype.kind == "b":
+                dtype = np.int32
+            return np.cumsum(a, axis=axis, dtype=dtype, out=out)
+
+    monkeypatch.setattr(RS, "np", _Int32Default())
+    got = RS._merge_sorted(k, s, e)
+    assert len(got[0]) == len(want[0]) == 40000
+    for g, w in zip(got, want):
+        assert np.array_equal(g, w)

@@ -131,7 +131,7 @@ def _merge_sorted(k, s, e):
     newkey = np.empty(n, bool)
     newkey[0] = True
     np.not_equal(k[1:], k[:-1], out=newkey[1:])
-    grp = np.cumsum(newkey) - 1
+    grp = np.cumsum(newkey, dtype=np.int64) - 1
     emin = int(e.min())
     span = int(e.max()) - emin + 1
     if (int(grp[-1]) + 1) * span < _I64_SAFE:
