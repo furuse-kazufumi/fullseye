@@ -89,3 +89,39 @@ def test_grey_native_matches_numpy_when_present():
             a = op(img, radii, native="on", info=info).values
             assert info["native"] is True
             assert np.array_equal(a, op(img, radii, native="off").values)
+
+
+def test_grey_native_reads_non_contiguous_values():
+    # The contiguous copy of a transposed array must stay alive while C reads it.
+    if not _native.available():
+        pytest.skip("native library not built: %s" % _native.status()["reason"])
+    rng = np.random.default_rng(5)
+    for dtype in (np.float64, np.float32):
+        for _ in range(20):
+            vals = rng.random((70, 60)).astype(dtype).T
+            assert not vals.flags.c_contiguous
+            img = R.DomainImage(vals)
+            junk = [np.ones(4200) for _ in range(20)]  # reuse any freed block
+            for op in (R.grey_dilate, R.grey_erode):
+                a = op(img, (2, 3), native="on").values
+                assert np.array_equal(a, op(img, (2, 3), native="off").values)
+            del junk
+
+
+@pytest.mark.parametrize("q", [2.0 ** -4, 2.0 ** -8, 2.0 ** -10])
+def test_grey_output_domain_in_another_quantum(q):
+    vals = np.arange(100, dtype=float).reshape(10, 10)
+    img = R.DomainImage(vals)
+    O = RunSet.from_rows([3, 4], [1, 2], [9, 9], extent=((0, 10), (0, 10)), quantum=q)
+    modes = ["off"] + (["on"] if _native.available() else [])
+    for op in (R.grey_dilate, R.grey_erode):
+        res = [op(img, (1, 1), out_domain=O, native=m) for m in modes]
+        for r in res:
+            assert r.domain is O
+            assert np.array_equal(r.values, res[0].values)
+    # brute force on the numpy result
+    want = vals.copy()
+    for (row, c0, c1) in ((3, 1, 9), (4, 2, 9)):
+        for c in range(c0, c1):
+            want[row, c] = vals[row - 1:row + 2, max(c - 1, 0):c + 2].max()
+    assert np.array_equal(R.grey_dilate(img, (1, 1), out_domain=O, native="off").values, want)

@@ -84,6 +84,18 @@ def _check_domain(domain, shape):
                          "RunSet.snap(rule) first")
 
 
+def _same_lattice(R: RunSet, q) -> RunSet:
+    """``R`` with its endpoints in the lattice of quantum ``q`` (exact: ``R`` is on pixel
+    boundaries, and every quantum divides one pixel)."""
+    if R.quantum == q:
+        return R
+    ur, u = _units_per_pixel(R.quantum), _units_per_pixel(q)
+    out = RunSet(R.ndim, R.keys, R.ustarts // ur * u, R.uends // ur * u, R.space, R.frame,
+                 q, R.extent, ptr=R.row_ptr)
+    out._pix = True
+    return out
+
+
 def _pixel_runs(R: RunSet):
     upp = _units_per_pixel(R.quantum)
     return R.keys, R.ustarts // upp, R.uends // upp
@@ -158,6 +170,9 @@ def _grey(values, domain, radii, out_domain, erode, use_native="auto"):
 
     if native:
         upp = _units_per_pixel(domain.quantum)
+        # The C passes read every run set in the input Domain's lattice units.
+        O_in = O
+        O = _same_lattice(O, domain.quantum)
         sups = [None] * (nlead + 1)
         sups[nlead] = support(nlead)
         for a in range(nlead):
@@ -176,7 +191,7 @@ def _grey(values, domain, radii, out_domain, erode, use_native="auto"):
                      (O.row_ptr, O.ustarts, O.uends), radii, erode, out)
         info["support_pixels"] = [int(np.sum(s.uends - s.ustarts)) // upp
                                   for s in sups if s is not None]
-        return out, O, info
+        return out, O_in, info
 
     v = np.asarray(v, np.float64)
     if erode:
