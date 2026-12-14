@@ -31,7 +31,7 @@ Modules:
 * :mod:`realrun.inner` -- largest shapes inside a 2-D region: the inner circle (pixel
   centres) and the largest axis-parallel rectangle (exact);
 * :mod:`realrun.thin` -- thinning and thickening by hit-or-miss pairs and Golay letters
-  (one pass, or repeated until nothing changes);
+  (one pass, or repeated until nothing changes), and the Zhang-Suen skeleton;
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
 """
 from __future__ import annotations
@@ -57,7 +57,7 @@ from .region import (boundary, boundary_measure, clear_border, clip, contains, r
                      zoom)
 from .se import (StructElem, ball, box, cross, disc, from_footprint, from_rows, line,
                  polygon_lengths, sphere)
-from .thin import (GOLAY_LETTERS, golay_elements, thickening, thickening_golay,
+from .thin import (GOLAY_LETTERS, golay_elements, skeleton, thickening, thickening_golay,
                    thickening_seq, thinning, thinning_golay, thinning_seq)
 
 __all__ = [
@@ -74,8 +74,8 @@ __all__ = [
     "is_disjoint", "is_empty", "is_family", "last_path", "line", "mirror", "moments", "only",
     "opening", "partition", "polygon_area", "polygon_lengths", "rank_region", "rectangle",
     "reduce_domain", "run_stats", "select", "select_point", "select_runs", "select_shape",
-    "signed_distance", "smallest_circle", "smallest_rectangle2", "sort_by", "sphere",
-    "symmetric_difference", "thickening", "thickening_golay", "thickening_seq", "thinning",
-    "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate", "transpose", "union",
-    "union_all", "zoom",
+    "signed_distance", "skeleton", "smallest_circle", "smallest_rectangle2", "sort_by",
+    "sphere", "symmetric_difference", "thickening", "thickening_golay", "thickening_seq",
+    "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate",
+    "transpose", "union", "union_all", "zoom",
 ]

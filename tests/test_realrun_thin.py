@@ -158,3 +158,63 @@ def test_refusals():
         T.thinning_golay(RunSet.from_rows([0], [0], [3]))
     with pytest.raises(TypeError):
         T.thinning_golay(np.ones((2, 2)))
+
+
+def _zhang_suen(m):
+    """Zhang and Suen (1984) on a mask padded with background."""
+    m = np.pad(m.astype(np.uint8), 1)
+    nb = ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1))
+    while True:
+        changed = False
+        for sub in (0, 1):
+            dele = []
+            for y, x in np.argwhere(m):
+                p = [int(m[y + a, x + b]) for a, b in nb]
+                B = sum(p)
+                A = sum(1 for k in range(8) if p[k] == 0 and p[(k + 1) % 8] == 1)
+                P2, _, P4, _, P6, _, P8, _ = p
+                if 2 <= B <= 6 and A == 1:
+                    if sub == 0 and P2 * P4 * P6 == 0 and P4 * P6 * P8 == 0:
+                        dele.append((y, x))
+                    if sub == 1 and P2 * P4 * P8 == 0 and P2 * P6 * P8 == 0:
+                        dele.append((y, x))
+            for y, x in dele:
+                m[y, x] = 0
+            changed |= bool(dele)
+        if not changed:
+            return m[1:-1, 1:-1].astype(bool)
+
+
+@pytest.mark.parametrize("i", range(len(MASKS)))
+def test_skeleton_matches_zhang_suen(i):
+    m = MASKS[i]
+    X = RunSet.from_dense(m)
+    S = T.skeleton(X)
+    assert np.array_equal(S.to_dense(), _zhang_suen(m))
+    assert S.extent == X.extent
+    assert T.skeleton(S).equals(S)
+
+
+def test_skeleton_shapes_and_family():
+    yy, xx = np.mgrid[:41, :41]
+    disc = ((yy - 20) ** 2 + (xx - 20) ** 2) <= 15 ** 2
+    S = T.skeleton(RunSet.from_dense(disc))
+    assert np.array_equal(S.to_dense(), _zhang_suen(disc))
+    assert S.area() <= 4 and S.to_dense()[19:22, 19:22].any()
+    bar = np.zeros((9, 30), bool)
+    bar[2:7, 1:29] = True
+    B = T.skeleton(RunSet.from_dense(bar))
+    assert R.is_connected(B) and B.to_dense()[4, 5:25].all()
+    F = R.connection(RunSet.from_dense(MASKS[2]))
+    each = T.skeleton(F, family="each")
+    assert each.count() == F.count()
+    for a, b in zip(each, F):
+        assert a.equals(T.skeleton(b))
+    assert T.skeleton(RunSet.from_dense(bar), max_iterations=0).equals(RunSet.from_dense(bar))
+    real = RunSet.from_rows([0, 1, 2], [0.25, 0.25, 0.25], [6.5, 6.5, 6.5],
+                            extent=((0, 3), (0, 8)))
+    assert R.is_connected(T.skeleton(real))
+    with pytest.raises(ValueError, match="max_iterations"):
+        T.skeleton(RunSet.from_dense(bar), max_iterations=-1)
+    with pytest.raises(Exception):
+        T.skeleton(F)

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Thinning and thickening by hit-or-miss pairs on real runs, with Golay letters on the
-square grid.
+square grid, and the parallel skeleton of Zhang and Suen (:func:`skeleton`).
 
 ``thinning(X, hit, miss) = X - hit_or_miss(X, hit, miss)`` and
 ``thickening(X, hit, miss) = X | hit_or_miss(X, hit, miss)``, with the border rule of
@@ -34,10 +34,10 @@ import numpy as np
 from . import family as FM
 from . import se as S
 from .morph import hit_or_miss
-from .runset import RunSet, difference, union
+from .runset import RunSet, difference, translate, union
 
 __all__ = ["golay_elements", "thinning", "thickening", "thinning_golay",
-           "thickening_golay", "thinning_seq", "thickening_seq", "GOLAY_LETTERS"]
+           "thickening_golay", "thinning_seq", "thickening_seq", "GOLAY_LETTERS", "skeleton"]
 
 _LETTERS = {
     "l": ("000", ".1.", "111"),
@@ -188,3 +188,120 @@ def thickening_seq(X, letter="l", iterations=None, *, border="ignore", family=No
     ``iterations`` passes."""
     return _seq("thickening_seq", thickening, X, letter, iterations, border, family,
                 native)
+
+
+# ------------------------------------------------------------------ skeleton ---
+# neighbours P2..P9 of Zhang and Suen: N, NE, E, SE, S, SW, W, NW (rows going down)
+_NB = ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1))
+
+
+def _zs_deletable(p, sub):
+    b = sum(p)
+    a = sum(1 for k in range(8) if p[k] == 0 and p[(k + 1) % 8] == 1)
+    p2, _, p4, _, p6, _, p8, _ = p
+    if not (2 <= b <= 6 and a == 1):
+        return False
+    if sub == 0:
+        return p2 * p4 * p6 == 0 and p4 * p6 * p8 == 0
+    return p2 * p4 * p8 == 0 and p2 * p6 * p8 == 0
+
+
+def _zs_patterns(sub):
+    """Neighbourhood patterns (tuples of 1, 0 or None for either) whose union is the
+    deletable configurations of sub-iteration ``sub``: prime implicants by merging, then
+    a greedy cover (an exact cover of the same set; fewer patterns, fewer intersections)."""
+    import itertools
+    ms = {b for b in itertools.product((0, 1), repeat=8) if _zs_deletable(b, sub)}
+    terms, primes = set(ms), set()
+    while terms:
+        merged, used = set(), set()
+        for x in terms:
+            for k in range(8):
+                if x[k] is None:
+                    continue
+                y = x[:k] + (1 - x[k],) + x[k + 1:]
+                if y in terms:
+                    merged.add(x[:k] + (None,) + x[k + 1:])
+                    used.add(x)
+        primes |= terms - used
+        terms = merged
+
+    def covers(p, m):
+        return all(v is None or v == w for v, w in zip(p, m))
+
+    left, cover = set(ms), []
+    order = sorted(primes, key=lambda p: tuple(-1 if v is None else v for v in p))
+    while left:
+        best = max(order, key=lambda p: sum(covers(p, m) for m in left))
+        cover.append(best)
+        left = {m for m in left if not covers(best, m)}
+    return tuple(cover)
+
+
+_ZS = (_zs_patterns(0), _zs_patterns(1))
+
+
+def _intersect_all(sets):
+    from .runset import intersection
+    out = sets[0]
+    for s in sets[1:]:
+        if not len(out):
+            break
+        out = intersection(out, s)
+    return out
+
+
+def _zs_step(Xp, sub):
+    from .runset import complement
+    C = complement(Xp)
+    one = [translate(Xp, (-dr, -dc)) for dr, dc in _NB]
+    zero = [translate(C, (-dr, -dc)) for dr, dc in _NB]
+    D = None
+    for pat in _ZS[sub]:
+        parts = [Xp] + [one[k] for k in range(8) if pat[k] == 1] + \
+                [zero[k] for k in range(8) if pat[k] == 0]
+        h = _intersect_all(parts)
+        D = h if D is None else union(D, h)
+    return difference(Xp, D), len(D) > 0
+
+
+def _skeleton_one(X, max_iterations):
+    _check2d(X, "skeleton")
+    if not len(X):
+        return X
+    r = X.rows()[:, 0]
+    box = ((int(r.min()) - 1, int(r.max()) + 2),
+           (float(np.floor(X.starts.min())) - 1.0, float(np.ceil(X.ends.max())) + 1.0))
+    Xp = X.with_extent(None).with_extent(box)
+    k = 0
+    while max_iterations is None or k < max_iterations:
+        Xp, c0 = _zs_step(Xp, 0)
+        Xp, c1 = _zs_step(Xp, 1)
+        k += 1
+        if not (c0 or c1):
+            break
+    return Xp.with_extent(None).with_extent(X.extent)
+
+
+def skeleton(X, *, max_iterations=None, family=None):
+    """8-connected skeleton of a 2-D region by the parallel thinning of Zhang and Suen
+    (1984): each iteration has two sub-iterations, and each deletes at once every point of
+    the region whose 3 x 3 neighbourhood has 2 to 6 points of the region, one 0-to-1 step
+    going round, and (first sub-iteration) no north-east-south / east-south-west triple,
+    (second) no north-east-west / north-south-west triple.  Repeated until nothing changes
+    (or ``max_iterations`` iterations).  Outside the region, the extent included, is
+    background.  The deletable neighbourhoods are matched as intersections of shifted
+    copies of the region and of its complement, so the result is exact on runs and equals
+    the same algorithm on pixel masks for pixel-boundary regions.  It is not HALCON's
+    ``skeleton`` algorithm; shapes can differ by a pixel along diagonals.
+    ``family="each"``: one skeleton per element."""
+    if max_iterations is not None:
+        if isinstance(max_iterations, (bool, np.bool_)) or \
+                not isinstance(max_iterations, (int, np.integer)) or max_iterations < 0:
+            raise ValueError("max_iterations must be None or a non-negative integer")
+    X, fam = _dispatch(X, family, "skeleton")
+    if fam == "each":
+        _check2d(X, "skeleton")
+        return FM.family_of(*[_skeleton_one(e, max_iterations) for e in X]) if X.count() \
+            else X
+    return _skeleton_one(X, max_iterations)
