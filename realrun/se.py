@@ -26,6 +26,7 @@ from __future__ import annotations
 import functools
 import itertools
 import math
+from fractions import Fraction
 
 import numpy as np
 
@@ -237,8 +238,10 @@ def box(radii) -> StructElem:
     radii = tuple(radii)
     ndim = len(radii)
     nlead = ndim - 1
+    if ndim < 1:
+        raise ValueError("box needs at least one radius")
     lead = [_int_radius(r) for r in radii[:-1]]
-    rx = float(radii[-1])
+    rx = _finite(radii[-1], "x radius")
     if rx < 0:
         raise ValueError("radius must be >= 0")
     term = [("x", -rx, rx)]
@@ -253,7 +256,11 @@ def cross(radii) -> StructElem:
     radii = tuple(radii)
     ndim = len(radii)
     nlead = ndim - 1
-    rx = float(radii[-1])
+    if ndim < 1:
+        raise ValueError("cross needs at least one radius")
+    rx = _finite(radii[-1], "x radius")
+    if rx < 0:
+        raise ValueError("radius must be >= 0")
     terms = [[("x", -rx, rx)]]
     for a, r in enumerate(radii[:-1]):
         r = _int_radius(r)
@@ -266,8 +273,17 @@ def line(vector, n_lo, n_hi) -> StructElem:
     """Digital segment ``{t * vector : n_lo <= t <= n_hi}`` (leading components integer)."""
     vector = tuple(vector)
     ndim = len(vector)
+    if ndim < 1:
+        raise ValueError("line needs a vector with at least one component")
+    n_lo = _integer(n_lo, "n_lo")
+    n_hi = _integer(n_hi, "n_hi")
+    if n_lo > n_hi:
+        raise ValueError("line needs n_lo <= n_hi, got %d > %d (an empty element)"
+                         % (n_lo, n_hi))
+    for v in vector[:-1]:
+        _integer(v, "leading component of the line vector")
     vl = tuple(_int_radius(abs(v)) * (1 if v >= 0 else -1) for v in vector[:-1])
-    vx = float(vector[-1])
+    vx = _finite(vector[-1], "x component of the line vector")
     if ndim == 1 or not any(vl):
         lo, hi = sorted((n_lo * vx, n_hi * vx))
         return StructElem(ndim, [[("x", lo, hi)]], "line", {"vector": vector})
@@ -277,12 +293,28 @@ def line(vector, n_lo, n_hi) -> StructElem:
 
 def from_rows(offsets, lo, hi, ndim=None) -> StructElem:
     """General element from explicit rows."""
-    offsets = np.asarray(offsets, np.int64)
+    raw = np.asarray(offsets)
+    if raw.size and (raw.dtype.kind not in "iub"):
+        f = raw.astype(np.float64)
+        if not np.all(np.isfinite(f)) or np.any(f != np.floor(f)):
+            raise ValueError("row offsets must be integers")
+    offsets = raw.astype(np.int64)
     if offsets.ndim == 1:
         offsets = offsets[:, None]
     nd = offsets.shape[1] + 1 if ndim is None else int(ndim)
-    return StructElem(nd, [[("rows", offsets.reshape(-1, nd - 1), np.asarray(lo, np.float64),
-                             np.asarray(hi, np.float64))]], "rows")
+    offsets = offsets.reshape(-1, nd - 1)
+    lo = np.asarray(lo, np.float64).reshape(-1)
+    hi = np.asarray(hi, np.float64).reshape(-1)
+    if not (len(offsets) == len(lo) == len(hi)):
+        raise ValueError("offsets, lo and hi need the same number of rows (%d, %d, %d)"
+                         % (len(offsets), len(lo), len(hi)))
+    if not len(lo):
+        raise ValueError("a structuring element needs at least one row")
+    if not (np.all(np.isfinite(lo)) and np.all(np.isfinite(hi))):
+        raise ValueError("row bounds must be finite")
+    if np.any(lo > hi):
+        raise ValueError("every row needs lo <= hi (closed segment [lo, hi])")
+    return StructElem(nd, [[("rows", offsets, lo, hi)]], "rows")
 
 
 def from_footprint(fp, center=None) -> StructElem:
@@ -300,6 +332,8 @@ def from_footprint(fp, center=None) -> StructElem:
             offs.append([i - c for i, c in zip(idx, center[:-1])])
             los.append(float(s - center[-1]))
             his.append(float(e - 1 - center[-1]))
+    if not los:
+        raise ValueError("a structuring element needs at least one set pixel")
     off = np.asarray(offs, np.int64).reshape(-1, nlead)
     return StructElem(fp.ndim, [[("rows", off, np.asarray(los), np.asarray(his))]],
                       "footprint")
@@ -334,7 +368,7 @@ def sphere(ndim, r, exact=None, lengths=None) -> StructElem:
         exact = lengths is None
     elif exact and lengths is not None:
         raise ValueError("lengths selects the polygonal form; it cannot be used with exact=True")
-    r = float(r)
+    r = _finite(r, "radius")
     if r < 0:
         raise ValueError("radius must be >= 0")
     if exact:
@@ -371,13 +405,13 @@ def _digital_sphere(ndim, r):
     nlead = ndim - 1
     R = int(math.floor(r))
     offs, los, his = [], [], []
-    r2 = r * r
+    # exact r**2 (a float squared can round up onto an integer: r = sqrt(26) - 1 ulp)
+    r2 = Fraction(r) ** 2
     for idx in itertools.product(range(-R, R + 1), repeat=nlead):
         s = sum(v * v for v in idx)
         if s > r2:
             continue
-        rem = r2 - s
-        h = math.isqrt(int(rem)) if float(rem).is_integer() else int(math.floor(math.sqrt(rem)))
+        h = math.isqrt(math.floor(r2 - s))
         offs.append(idx)
         los.append(-float(h))
         his.append(float(h))
@@ -388,9 +422,22 @@ def _digital_sphere(ndim, r):
 
 
 def _int_radius(r):
-    if float(r) != int(r) or int(r) < 0:
+    if not math.isfinite(float(r)) or float(r) != int(r) or int(r) < 0:
         raise ValueError("leading-axis radii must be non-negative integers, got %r" % (r,))
     return int(r)
+
+
+def _finite(x, what):
+    x = float(x)
+    if not math.isfinite(x):
+        raise ValueError("%s must be finite, got %r" % (what, x))
+    return x
+
+
+def _integer(n, what):
+    if isinstance(n, (bool, np.bool_)) or not math.isfinite(float(n)) or float(n) != int(n):
+        raise ValueError("%s must be an integer, got %r" % (what, n))
+    return int(n)
 
 
 # -------------------------------------------------- polygonal / polyhedral lengths ---
