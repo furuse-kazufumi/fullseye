@@ -199,18 +199,18 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency:imageio:282cbb94388e225e",
+      "bom-ref": "dependency:imageio:df286ab2821536cb",
       "name": "imageio",
       "purl": "pkg:pypi/imageio",
       "scope": "required",
       "properties": [
         {
           "name": "fullseye:requirement",
-          "value": "imageio>=2.28"
+          "value": "imageio>=2.34.2"
         },
         {
           "name": "fullseye:specifier",
-          "value": ">=2.28"
+          "value": ">=2.34.2"
         }
       ],
       "licenses": [
@@ -329,18 +329,18 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency:matplotlib:2f5491f9521f5efc",
+      "bom-ref": "dependency:matplotlib:b95a57cad6820b19",
       "name": "matplotlib",
       "purl": "pkg:pypi/matplotlib",
       "scope": "required",
       "properties": [
         {
           "name": "fullseye:requirement",
-          "value": "matplotlib>=3.5"
+          "value": "matplotlib>=3.8.4"
         },
         {
           "name": "fullseye:specifier",
-          "value": ">=3.5"
+          "value": ">=3.8.4"
         }
       ],
       "licenses": [
@@ -351,7 +351,7 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency:mediapipe:70e0661e6686247b",
+      "bom-ref": "dependency:mediapipe:35307777c7e05581",
       "name": "mediapipe",
       "purl": "pkg:pypi/mediapipe",
       "scope": "optional",
@@ -370,11 +370,11 @@
         },
         {
           "name": "fullseye:requirement",
-          "value": "mediapipe>=0.10"
+          "value": "mediapipe>=0.10.30"
         },
         {
           "name": "fullseye:specifier",
-          "value": ">=0.10"
+          "value": ">=0.10.30"
         }
       ],
       "licenses": [
@@ -485,18 +485,18 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency:numpy:0ea3e51cd447c867",
+      "bom-ref": "dependency:numpy:03c015aed21d5801",
       "name": "numpy",
       "purl": "pkg:pypi/numpy",
       "scope": "required",
       "properties": [
         {
           "name": "fullseye:requirement",
-          "value": "numpy>=1.23"
+          "value": "numpy>=2.0"
         },
         {
           "name": "fullseye:specifier",
-          "value": ">=1.23"
+          "value": ">=2.0"
         }
       ],
       "licenses": [
@@ -507,7 +507,7 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency:opencv-python:402b6666690d35b9",
+      "bom-ref": "dependency:opencv-python:1d09a6bb4dd8224a",
       "name": "opencv-python",
       "purl": "pkg:pypi/opencv-python",
       "scope": "optional",
@@ -526,11 +526,11 @@
         },
         {
           "name": "fullseye:requirement",
-          "value": "opencv-python>=4.8.1.78"
+          "value": "opencv-python>=4.10.0.84"
         },
         {
           "name": "fullseye:specifier",
-          "value": ">=4.8.1.78"
+          "value": ">=4.10.0.84"
         }
       ],
       "licenses": [
@@ -585,18 +585,18 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency:pandas:802b713af4cdf3a1",
+      "bom-ref": "dependency:pandas:79b06f96e91f33aa",
       "name": "pandas",
       "purl": "pkg:pypi/pandas",
       "scope": "required",
       "properties": [
         {
           "name": "fullseye:requirement",
-          "value": "pandas>=2.0"
+          "value": "pandas>=2.2.2"
         },
         {
           "name": "fullseye:specifier",
-          "value": ">=2.0"
+          "value": ">=2.2.2"
         }
       ],
       "licenses": [
@@ -1003,7 +1003,7 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency:pywavelets:4c9ae8d8e4363634",
+      "bom-ref": "dependency:pywavelets:a4b5740cacefe37f",
       "name": "pywavelets",
       "purl": "pkg:pypi/pywavelets",
       "scope": "optional",
@@ -1022,11 +1022,11 @@
         },
         {
           "name": "fullseye:requirement",
-          "value": "PyWavelets>=1.4"
+          "value": "PyWavelets>=1.6"
         },
         {
           "name": "fullseye:specifier",
-          "value": ">=1.4"
+          "value": ">=1.6"
         }
       ],
       "licenses": [
@@ -1089,18 +1089,18 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency:scikit-image:accab0e959097b1e",
+      "bom-ref": "dependency:scikit-image:e580860655e080e7",
       "name": "scikit-image",
       "purl": "pkg:pypi/scikit-image",
       "scope": "required",
       "properties": [
         {
           "name": "fullseye:requirement",
-          "value": "scikit-image>=0.20"
+          "value": "scikit-image>=0.23.1"
         },
         {
           "name": "fullseye:specifier",
-          "value": ">=0.20"
+          "value": ">=0.23.1"
         }
       ],
       "licenses": [
@@ -1111,18 +1111,18 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency:scipy:7b4a15d34b14013a",
+      "bom-ref": "dependency:scipy:e6276620d30a7d3e",
       "name": "scipy",
       "purl": "pkg:pypi/scipy",
       "scope": "required",
       "properties": [
         {
           "name": "fullseye:requirement",
-          "value": "scipy>=1.10"
+          "value": "scipy>=1.13"
         },
         {
           "name": "fullseye:specifier",
-          "value": ">=1.10"
+          "value": ">=1.13"
         }
       ],
       "licenses": [
@@ -1219,18 +1219,18 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency:tifffile:2779e5a2ad25ea42",
+      "bom-ref": "dependency:tifffile:8891306680e191fb",
       "name": "tifffile",
       "purl": "pkg:pypi/tifffile",
       "scope": "required",
       "properties": [
         {
           "name": "fullseye:requirement",
-          "value": "tifffile>=2023.1"
+          "value": "tifffile>=2024.4.24"
         },
         {
           "name": "fullseye:specifier",
-          "value": ">=2023.1"
+          "value": ">=2024.4.24"
         }
       ],
       "licenses": [
@@ -1324,17 +1324,17 @@
       "dependsOn": [
         "dependency:asyncua:0d08a0f64fe43bd3",
         "dependency:imageio-ffmpeg:f8511f02ec792e47",
-        "dependency:imageio:282cbb94388e225e",
+        "dependency:imageio:df286ab2821536cb",
         "dependency:laspy:9cdde403a0a95ed6",
         "dependency:lazrs:b3e559ac76d0e7f8",
-        "dependency:matplotlib:2f5491f9521f5efc",
+        "dependency:matplotlib:b95a57cad6820b19",
         "dependency:mrcfile:d39db71613c770b8",
         "dependency:nibabel:4fffd841ff2aecd4",
         "dependency:numpy-stl:4a2653c496f105ae",
-        "dependency:numpy:0ea3e51cd447c867",
+        "dependency:numpy:03c015aed21d5801",
         "dependency:openpyxl:ea35272b15ad0d1f",
         "dependency:paho-mqtt:278ef57f810f7c0a",
-        "dependency:pandas:802b713af4cdf3a1",
+        "dependency:pandas:79b06f96e91f33aa",
         "dependency:pillow:712a69576be02cdb",
         "dependency:pybind11:15d579d579fe7eea",
         "dependency:pygltflib:1588c1c8ac24794d",
@@ -1343,11 +1343,11 @@
         "dependency:pypcd4:0e644a45e07e1643",
         "dependency:pyserial:09e5cd7debbb7a09",
         "dependency:pyside6-essentials:60e329f71a9bdbfb",
-        "dependency:scikit-image:accab0e959097b1e",
-        "dependency:scipy:7b4a15d34b14013a",
+        "dependency:scikit-image:e580860655e080e7",
+        "dependency:scipy:e6276620d30a7d3e",
         "dependency:soundfile:ac273e32324e6de0",
         "dependency:threadpoolctl:1a8416879673e721",
-        "dependency:tifffile:2779e5a2ad25ea42",
+        "dependency:tifffile:8891306680e191fb",
         "dependency:trimesh:f4bba1d0e0a3376e",
         "dependency:zxing-cpp:d99771976a107258"
       ]
@@ -1377,7 +1377,7 @@
       "dependsOn": []
     },
     {
-      "ref": "dependency:imageio:282cbb94388e225e",
+      "ref": "dependency:imageio:df286ab2821536cb",
       "dependsOn": []
     },
     {
@@ -1397,11 +1397,11 @@
       "dependsOn": []
     },
     {
-      "ref": "dependency:matplotlib:2f5491f9521f5efc",
+      "ref": "dependency:matplotlib:b95a57cad6820b19",
       "dependsOn": []
     },
     {
-      "ref": "dependency:mediapipe:70e0661e6686247b",
+      "ref": "dependency:mediapipe:35307777c7e05581",
       "dependsOn": []
     },
     {
@@ -1421,11 +1421,11 @@
       "dependsOn": []
     },
     {
-      "ref": "dependency:numpy:0ea3e51cd447c867",
+      "ref": "dependency:numpy:03c015aed21d5801",
       "dependsOn": []
     },
     {
-      "ref": "dependency:opencv-python:402b6666690d35b9",
+      "ref": "dependency:opencv-python:1d09a6bb4dd8224a",
       "dependsOn": []
     },
     {
@@ -1437,7 +1437,7 @@
       "dependsOn": []
     },
     {
-      "ref": "dependency:pandas:802b713af4cdf3a1",
+      "ref": "dependency:pandas:79b06f96e91f33aa",
       "dependsOn": []
     },
     {
@@ -1505,7 +1505,7 @@
       "dependsOn": []
     },
     {
-      "ref": "dependency:pywavelets:4c9ae8d8e4363634",
+      "ref": "dependency:pywavelets:a4b5740cacefe37f",
       "dependsOn": []
     },
     {
@@ -1517,11 +1517,11 @@
       "dependsOn": []
     },
     {
-      "ref": "dependency:scikit-image:accab0e959097b1e",
+      "ref": "dependency:scikit-image:e580860655e080e7",
       "dependsOn": []
     },
     {
-      "ref": "dependency:scipy:7b4a15d34b14013a",
+      "ref": "dependency:scipy:e6276620d30a7d3e",
       "dependsOn": []
     },
     {
@@ -1537,7 +1537,7 @@
       "dependsOn": []
     },
     {
-      "ref": "dependency:tifffile:2779e5a2ad25ea42",
+      "ref": "dependency:tifffile:8891306680e191fb",
       "dependsOn": []
     },
     {

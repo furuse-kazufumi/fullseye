@@ -36,7 +36,7 @@ CUDA 用の `torch` / `kornia` / CuPy も含みます。`[all]` を入れた ven
 |---|---|
 | Python | **3.11**（`pyproject.toml` の `requires-python = ">=3.11"`。開発・検証は 3.11） |
 | 実行コマンド | Windows: `py -3.11` / Linux: `python3.11` |
-| 標準依存 | `numpy>=1.23`, `scipy>=1.10`, `PySide6-Essentials>=6.5,!=6.12.0`, `Pillow>=13.0`（`pip install -e .` で自動導入） |
+| 標準依存 | `numpy>=2.0`, `scipy>=1.13`, `PySide6-Essentials>=6.5,!=6.12.0`, `Pillow>=13.0`（`pip install -e .` で自動導入） |
 | OS | Windows 10/11、Linux（組み込み含む）。macOS も Python が動けば可 |
 
 ---
@@ -56,16 +56,16 @@ py -3.11 -m pip install -e .            # 標準: Python API + Studio + Pillow�
 | extras | pyproject.toml が追加する依存 |
 |---|---|
 | `native` | — |
-| `opencv` | `opencv-python>=4.8.1.78` |
+| `opencv` | `opencv-python>=4.10.0.84` |
 | `skimage` | — |
 | `pil` | — |
 | `yaml` | `PyYAML>=6.0` |
-| `wavelets` | `PyWavelets>=1.4` |
+| `wavelets` | `PyWavelets>=1.6` |
 | `gpu` | `torch>=2.13`<br>`kornia>=0.9`<br>`cupy-cuda12x>=14; platform_system != 'Darwin'` |
 | `gi` | `mitsuba>=3.5` |
 | `extra` | `mahotas>=1.4`<br>`SimpleITK>=2.2` |
 | `gui` | — |
-| `handpose` | `mediapipe>=0.10` |
+| `handpose` | `mediapipe>=0.10.30` |
 | `video` | — |
 | `audio` | — |
 | `volume` | `SimpleITK>=2.2` |
@@ -84,8 +84,8 @@ py -3.11 -m pip install -e .            # 標準: Python API + Studio + Pillow�
 | `mqtt` | — |
 | `opcua` | — |
 | `dev` | `pytest>=9.0.3`<br>`pytest-cov>=4`<br>`ruff>=0.4`<br>`pytest-timeout>=2.3`<br>`hypothesis>=6.100`<br>`pytest-randomly>=3.15`<br>`pytest-xdist>=3.5`<br>`pip-audit>=2.7` |
-| `all-cpu` | `opencv-python>=4.8.1.78`<br>`PyWavelets>=1.4`<br>`mitsuba>=3.5`<br>`mahotas>=1.4`<br>`SimpleITK>=2.2`<br>`mediapipe>=0.10`<br>`pye57>=0.4`<br>`astropy>=7.0` |
-| `all` | `opencv-python>=4.8.1.78`<br>`PyWavelets>=1.4`<br>`torch>=2.13`<br>`kornia>=0.9`<br>`cupy-cuda12x>=14; platform_system != 'Darwin'`<br>`mitsuba>=3.5`<br>`mahotas>=1.4`<br>`SimpleITK>=2.2`<br>`mediapipe>=0.10`<br>`pye57>=0.4`<br>`astropy>=7.0` |
+| `all-cpu` | `opencv-python>=4.10.0.84`<br>`PyWavelets>=1.6`<br>`mitsuba>=3.5`<br>`mahotas>=1.4`<br>`SimpleITK>=2.2`<br>`mediapipe>=0.10.30`<br>`pye57>=0.4`<br>`astropy>=7.0` |
+| `all` | `opencv-python>=4.10.0.84`<br>`PyWavelets>=1.6`<br>`torch>=2.13`<br>`kornia>=0.9`<br>`cupy-cuda12x>=14; platform_system != 'Darwin'`<br>`mitsuba>=3.5`<br>`mahotas>=1.4`<br>`SimpleITK>=2.2`<br>`mediapipe>=0.10.30`<br>`pye57>=0.4`<br>`astropy>=7.0` |
 <!-- extras-table:end -->
 
 
