@@ -146,9 +146,15 @@ def _grey(values, domain, radii, out_domain, erode, use_native="auto"):
     _check_domain(domain, v.shape)
     O = domain if out_domain is None else out_domain
     _check_domain(O, v.shape)
-    radii = tuple(int(r) for r in radii)
-    if len(radii) != v.ndim or any(r < 0 for r in radii):
+    radii = tuple(radii)
+    if (len(radii) != v.ndim or any(isinstance(r, (bool, np.bool_)) for r in radii)
+            or any(not float(r).is_integer() or r < 0 for r in radii)):
         raise ValueError("radii need one non-negative integer per axis")
+    radii = tuple(int(r) for r in radii)
+    if v.dtype.kind == "f" and np.isnan(v).any() and (
+            np.isnan(v) & domain.to_dense(native="off")).any():
+        # max/min have no single answer with NaN (numpy spreads it, a comparison drops it)
+        raise ValueError("values inside the Domain must not be NaN")
     # A window of half-width n - 1 already spans the whole axis of length n, so larger
     # radii give the same result; clamping keeps the buffers the size of the array.
     radii = tuple(min(r, max(int(n) - 1, 0)) for r, n in zip(radii, v.shape))

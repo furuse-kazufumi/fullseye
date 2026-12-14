@@ -986,6 +986,10 @@ def _self_check():
                 b = G._grey(img, dom, radii, None, er, use_native=True)[0]
                 if not np.array_equal(a, b):
                     bad.append("grey %s %s %s" % (shape, radii, er))
+                # values that are not C-contiguous go through a copy on the C side
+                c = G._grey(np.asfortranarray(img), dom, radii, None, er, use_native=True)[0]
+                if not np.array_equal(a, c):
+                    bad.append("grey non-contiguous %s %s %s" % (shape, radii, er))
     # real endpoints through the run engine
     A = RunSet.from_rows([0, 1, 1], [0.25, 0.5, 3.0], [1.75, 2.0, 3.5], extent=((0, 3), (0, 6)))
     el = S.from_rows([[-1], [0], [1]], [-0.5, -0.25, 0.0], [0.5, 0.75, 0.0])

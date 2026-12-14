@@ -138,3 +138,29 @@ def test_native_family_entry_refuses_nine_leading_axes():
     z = np.zeros(1, np.int64)
     assert _native.fam_build(1, 9, z, np.zeros((1, 9), np.int64), z, z + 1) is None
     assert _native.fam_build(1, 0, z, np.zeros((1, 0), np.int64), z, z + 1) is None
+
+
+@pytest.mark.parametrize("nat", NATIVE)
+def test_grey_nan_inside_the_domain_is_refused(nat):
+    rng = np.random.default_rng(3)
+    v = rng.random((12, 15))
+    m = rng.random((12, 15)) < 0.8
+    v[3, 4] = v[8, 10] = np.nan
+    m[3, 4] = m[8, 10] = False
+    img = R.DomainImage(v, R.RunSet.from_dense(m))
+    for op in (R.grey_dilate, R.grey_erode):
+        # NaN outside the Domain is never read: both layers agree
+        a = op(img, (1, 2), native=nat).values
+        b = op(img, (1, 2), native="off").values
+        assert np.array_equal(a, b, equal_nan=True)
+    m[3, 4] = True
+    with pytest.raises(ValueError, match="NaN"):
+        R.grey_dilate(R.DomainImage(v, R.RunSet.from_dense(m)), (1, 1), native=nat)
+
+
+@pytest.mark.parametrize("radii", [(1.9, 1), (1, 0.5), (-1, 1), (True, 1), (1,)])
+def test_grey_radii_must_be_integers(radii):
+    img = R.DomainImage(np.zeros((4, 5)), R.RunSet.from_dense(np.ones((4, 5), bool)))
+    with pytest.raises(ValueError, match="radii"):
+        R.grey_dilate(img, radii)
+    assert R.grey_dilate(img, (2.0, 1)).values.shape == (4, 5)
