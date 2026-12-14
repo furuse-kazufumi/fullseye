@@ -21,7 +21,7 @@ Modules:
 * :mod:`realrun.region` -- region operations on runs: boundaries, holes / fill-up, clip,
   bounding rectangle, point tests, border clearing, run-length filtering and statistics,
   exact boundary measure and moments, partition into cells, Euler number, mirror,
-  zoom and transpose;
+  zoom, transpose and rank regions;
 * :mod:`realrun.distance` -- exact distance transforms (euclidean, city-block,
   chessboard), signed distance and the closest-point transform;
 * :mod:`realrun.hull` -- exact convex hull of 2-D regions, convex fill, convexity,
@@ -43,7 +43,7 @@ from .morph import (DENSE_RUNS_PER_ROW, bottom_hat, closing, dilate, erode, hit_
                     last_path, opening, top_hat)
 from .runset import (DEFAULT_QUANTUM, Frame, RunSet, complement, difference, intersection,
                      symmetric_difference, translate, union)
-from .region import (boundary, boundary_measure, clear_border, clip, contains,
+from .region import (boundary, boundary_measure, clear_border, clip, contains, rank_region,
                      euler_number, fill_up, fill_up_shape, gradient, holes, mirror, moments,
                      partition, rectangle, run_stats, select_point, select_runs, transpose,
                      zoom)
@@ -61,7 +61,7 @@ __all__ = [
     "get_domain", "gradient", "grey_closing", "grey_dilate", "grey_erode", "grey_opening",
     "hit_or_miss", "holes", "hull_area", "intersection", "intersection_all", "is_connected",
     "is_disjoint", "is_empty", "is_family", "last_path", "line", "mirror", "moments",
-    "only", "opening", "partition", "polygon_lengths", "rectangle", "reduce_domain",
+    "only", "opening", "partition", "polygon_lengths", "rank_region", "rectangle", "reduce_domain",
     "run_stats", "select", "select_point", "select_runs", "select_shape", "signed_distance",
     "smallest_circle", "smallest_rectangle2", "sort_by", "sphere", "symmetric_difference",
     "to_labels", "top_hat", "translate", "transpose", "union", "union_all", "zoom",

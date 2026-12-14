@@ -23,7 +23,8 @@ import numpy as np
 from . import family as FM
 from . import se as S
 from .morph import dilate, erode
-from .runset import RunSet, _to_units, difference, symmetric_difference, translate, union
+from .runset import (RunSet, _to_units, _units_per_pixel, difference, symmetric_difference,
+                     translate, union)
 
 
 def _dispatch(X, family, name):
@@ -514,3 +515,99 @@ def transpose(X):
 def _swap(fr):
     from .runset import Frame
     return Frame(tuple(reversed(fr.pitch)), tuple(reversed(fr.origin)))
+
+
+# ------------------------------------------------------------------- rank region ---
+def _ceil_div(a, b):
+    return -((-a) // b)
+
+
+def rank_region(X, size, k, *, rule="exact", family=None):
+    """Points whose window holds at least ``k`` of the region.
+
+    The window of a point ``(row, x)`` is the rows ``row - h .. row + h`` (``size`` gives
+    the full height per leading axis, an odd integer ``2h + 1``) times
+    ``[x - w/2, x + w/2]`` (``w = size[-1]``, a positive length with ``w/2`` on the
+    quantum lattice).  Its content is the region's length inside it summed over the rows
+    (the area in run units); ``k > 0`` is a multiple of the quantum.  The content is
+    piecewise linear in ``x``, so the result is computed exactly:
+
+    * ``rule="exact"`` (default): the set where the content is at least ``k``, with each
+      crossing rounded to the nearest lattice point (halves up).
+    * ``rule="pixel"``: the pixels whose centre passes -- on pixel sets with odd sizes
+      this counts the region's pixels in the ``height x width`` window around each pixel
+      (HALCON's ``rank_region``).
+
+    Nothing outside the region counts; the result is clipped to the extent."""
+    if rule not in ("exact", "pixel"):
+        raise ValueError("rule must be 'exact' or 'pixel', got %r" % (rule,))
+    X, each = _dispatch(X, family, "rank_region")
+    if each:
+        return FM.RunFamily.from_runsets([rank_region(r, size, k, rule=rule) for r in X],
+                                         ndim=X.ndim, extent=X.extent, frame=X.frame,
+                                         quantum=X.quantum)
+    size = tuple(size)
+    if len(size) != X.ndim:
+        raise ValueError("size needs %d entries" % X.ndim)
+    half = []
+    for v in size[:-1]:
+        if float(v) != int(v) or int(v) < 1 or int(v) % 2 == 0:
+            raise ValueError("leading window sizes must be odd positive integers, got %r"
+                             % (v,))
+        half.append(int(v) // 2)
+    q = X.quantum
+    upp = _units_per_pixel(q)
+    a = float(size[-1]) / 2.0 / q
+    if not np.isfinite(a) or a <= 0 or a != int(a):
+        raise ValueError("the window width must be positive with its half on the quantum "
+                         "lattice")
+    K = float(k) / q
+    if not np.isfinite(K) or K <= 0 or K != int(K):
+        raise ValueError("k must be a positive multiple of the quantum, got %r" % (k,))
+    a, K = int(a), int(K)
+    if not len(X):
+        return X
+    import itertools
+    off = np.array(list(itertools.product(*[range(-h, h + 1) for h in half])),
+                   np.int64).reshape(-1, X.nlead)
+    rows = (X.rows()[:, None, :] + off[None]).reshape(-1, X.nlead)
+    s = np.repeat(X.ustarts, len(off))
+    e = np.repeat(X.uends, len(off))
+    lo = rows.min(axis=0)
+    span = rows.max(axis=0) - lo + 1
+    rid = np.ravel_multi_index(tuple((rows - lo).T), tuple(span))
+    pos = np.concatenate([s - a, s + a, e - a, e + a])
+    dlt = np.repeat(np.array([1, -1, -1, 1], np.int64), len(s))
+    rid4 = np.tile(rid, 4)
+    o = np.lexsort((pos, rid4))
+    pos, dlt, rid4 = pos[o], dlt[o], rid4[o]
+    S = np.cumsum(dlt)                              # slope after each event
+    dp = np.diff(pos)
+    V = np.concatenate([[0], np.cumsum(S[:-1] * dp)])  # content at each event
+    p0, p1, v0, v1, sl = pos[:-1], pos[1:], V[:-1], V[1:], S[:-1]
+    seg = (rid4[:-1] == rid4[1:]) & (p1 > p0)
+    p0, p1, v0, v1, sl, r = p0[seg], p1[seg], v0[seg], v1[seg], sl[seg], rid4[:-1][seg]
+    up, dn, flat = sl > 0, sl < 0, sl == 0
+    if rule == "exact":
+        sabs = np.where(sl == 0, 1, np.abs(sl))
+        cross = p0 + np.where(up, (2 * (K - v0) + sabs) // (2 * sabs),
+                              (2 * (v0 - K) + sabs) // (2 * sabs))
+        ls = np.where(up, np.maximum(p0, cross), p0)
+        le = np.where(dn, np.minimum(p1, cross), p1)
+        ok = np.where(flat, v0 >= K, np.where(up, v1 >= K, v0 >= K)) & (le > ls)
+        ls, le, r = ls[ok], le[ok], r[ok]
+    else:
+        # pixel c's centre in doubled units is 2*c*upp + upp
+        c_lo = _ceil_div(2 * p0 - upp, 2 * upp)
+        c_hi = (2 * p1 - upp) // (2 * upp)
+        sabs = np.where(sl == 0, 1, np.abs(sl))
+        num = 2 * (K - v0) + sl * (2 * p0 - upp)        # centre >= p0 + (K - v0) / sl
+        c_up = _ceil_div(num, 2 * sl * upp + (sl == 0))
+        num_d = -(2 * (K - v0) + sl * (2 * p0 - upp))
+        c_dn = num_d // (2 * sabs * upp)
+        c0 = np.where(up, np.maximum(c_lo, c_up), c_lo)
+        c1 = np.where(dn, np.minimum(c_hi, c_dn), c_hi)
+        ok = np.where(flat, v0 >= K, np.where(up, v1 >= K, v0 >= K)) & (c1 >= c0)
+        ls, le, r = c0[ok] * upp, (c1[ok] + 1) * upp, r[ok]
+    out_rows = np.stack(np.unravel_index(r, tuple(span)), 1) + lo
+    return _from_parts(X, out_rows.reshape(-1, X.nlead), ls, le)
