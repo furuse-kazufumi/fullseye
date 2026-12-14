@@ -25,6 +25,7 @@ Modules:
 * :mod:`realrun.distance` -- exact distance transforms (euclidean, city-block,
   chessboard), signed distance, the closest-point transform and point-to-region
   distances;
+* :mod:`realrun.geodesic` -- geodesic dilation and erosion, and reconstruction;
 * :mod:`realrun.hull` -- exact convex hull of 2-D regions, convex fill, convexity,
   diameter, smallest rotated rectangle and smallest circle;
 * :mod:`realrun.contour` -- exact outlines of 2-D regions as rectilinear polygons
@@ -43,6 +44,7 @@ from .family import (RunFamily, area, bbox, centroid, concat, connection, count,
                      drop_empty, family_of, features, from_labels, intersection_all,
                      is_connected, is_disjoint, is_empty, is_family, only, select,
                      select_shape, sort_by, to_labels, union_all)
+from .geodesic import geodesic_dilate, geodesic_erode, reconstruct
 from .grey import (DomainImage, change_domain, crop_domain, full_domain, get_domain,
                    grey_closing, grey_dilate, grey_erode, grey_opening, reduce_domain)
 from .hull import (convex_fill, convex_hull, convexity, diameter, hull_area,
@@ -69,14 +71,15 @@ __all__ = [
     "convex_fill", "convex_hull", "convexity", "count", "crop_domain", "cross", "diameter",
     "difference", "dilate", "disc", "distance_transform", "drop_empty", "erode", "euler_number",
     "family_of", "features", "fill_up", "fill_up_shape", "from_footprint", "from_labels",
-    "from_rows", "full_domain", "get_domain", "golay_elements", "gradient", "grey_closing",
-    "grey_dilate", "grey_erode", "grey_opening", "hit_or_miss", "holes", "hull_area",
-    "inner_circle", "inner_rectangle1", "intersection", "intersection_all", "is_connected",
-    "is_disjoint", "is_empty", "is_family", "last_path", "line", "mirror", "moments", "only",
-    "opening", "partition", "point_distance", "polygon_area", "polygon_lengths", "rank_region",
-    "rectangle", "reduce_domain", "run_stats", "select", "select_point", "select_runs",
-    "select_shape", "signed_distance", "skeleton", "smallest_circle", "smallest_rectangle2",
-    "sort_by", "sphere", "symmetric_difference", "thickening", "thickening_golay",
-    "thickening_seq", "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat",
-    "translate", "transpose", "union", "union_all", "zoom",
+    "from_rows", "full_domain", "geodesic_dilate", "geodesic_erode", "get_domain",
+    "golay_elements", "gradient", "grey_closing", "grey_dilate", "grey_erode", "grey_opening",
+    "hit_or_miss", "holes", "hull_area", "inner_circle", "inner_rectangle1", "intersection",
+    "intersection_all", "is_connected", "is_disjoint", "is_empty", "is_family", "last_path",
+    "line", "mirror", "moments", "only", "opening", "partition", "point_distance",
+    "polygon_area", "polygon_lengths", "rank_region", "reconstruct", "rectangle",
+    "reduce_domain", "run_stats", "select", "select_point", "select_runs", "select_shape",
+    "signed_distance", "skeleton", "smallest_circle", "smallest_rectangle2", "sort_by",
+    "sphere", "symmetric_difference", "thickening", "thickening_golay", "thickening_seq",
+    "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate",
+    "transpose", "union", "union_all", "zoom",
 ]
