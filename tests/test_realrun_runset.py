@@ -223,3 +223,27 @@ def test_row_index_and_keys_agree(shape):
             assert np.array_equal(rows, S.keys)
             idx = np.arange(len(S))
             assert np.array_equal(S.rows_of(idx), S.keys)
+
+
+def test_default_frame_puts_pixel_centres_on_integers():
+    """The default frame: pixel ``c`` is ``c * pitch`` plus or minus half a pitch seen
+    from outside, while run coordinates keep ``[c, c + 1)``."""
+    from realrun.runset import Frame
+    assert Frame.default(2) == Frame((1.0, 1.0), (-0.5, -0.5))
+    f = Frame.make(3, (0.5, 2.0, 0.25))
+    assert f.origin == (-0.25, -1.0, -0.125)
+    assert Frame.make(2, origin=(0.0, 0.0)).origin == (0.0, 0.0)
+    m = np.zeros((5, 7), bool)
+    m[3, 4] = True
+    X = RunSet.from_dense(m)
+    assert X.frame == Frame.default(2)
+    assert X.starts.tolist() == [4.0] and X.ends.tolist() == [5.0]
+    c = R.centroid(X)
+    assert np.allclose(X.frame.to_physical(c), (3.0, 4.0))
+    Y = RunSet.from_dense(m, frame=Frame.make(2, (0.5, 0.25)))
+    assert np.allclose(Y.frame.to_physical(R.centroid(Y)), (1.5, 1.0))
+    p = np.array([[1.25, -3.5], [0.0, 2.0]])
+    assert np.allclose(Frame.make(2, (0.5, 0.25)).to_run(
+        Frame.make(2, (0.5, 0.25)).to_physical(p)), p)
+    with pytest.raises(ValueError):
+        Frame.default(2).to_physical([1.0, 2.0, 3.0])

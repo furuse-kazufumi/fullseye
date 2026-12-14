@@ -44,8 +44,12 @@ clipped to it (outside the extent is background).
 Dense convention
 ----------------
 Pixel index ``c`` covers ``[c, c + 1)`` in run coordinates, so endpoints on pixel
-boundaries are integers and a dense mask converts both ways exactly.  (Putting pixel
-centres on integer *physical* coordinates is the frame's job: ``origin = -0.5``.)
+boundaries are integers and a dense mask converts both ways exactly.  Seen from outside,
+a pixel is its centre plus or minus half a pitch: the default frame has
+``origin = -0.5 * pitch`` on every axis, so the centre of pixel ``c`` is at the physical
+coordinate ``c * pitch`` (pixel ``c`` covers ``[(c - 0.5) pitch, (c + 0.5) pitch)``, the
+convention HALCON uses).  Run coordinates stay as they are; convert with
+:meth:`Frame.to_physical` and :meth:`Frame.to_run`.
 A run set whose endpoints are not all integers converts to dense only through
 :meth:`RunSet.to_dense` with an explicit ``rule``.
 """
@@ -67,18 +71,22 @@ _I64_SAFE = 2 ** 62
 # --------------------------------------------------------------------------- frame ---
 @dataclass(frozen=True)
 class Frame:
-    """Minimal frame: pitch and origin per axis (physical = origin + pitch * u)."""
+    """Minimal frame: pitch and origin per axis (physical = origin + pitch * u).
+
+    The default origin is ``-0.5 * pitch``: pixel centres fall on ``c * pitch``."""
     pitch: tuple
     origin: tuple
 
     @staticmethod
     def default(ndim: int) -> "Frame":
-        return Frame((1.0,) * ndim, (0.0,) * ndim)
+        return Frame((1.0,) * ndim, (-0.5,) * ndim)
 
     @staticmethod
     def make(ndim: int, pitch=None, origin=None) -> "Frame":
+        """Frame with ``pitch`` (default 1) and ``origin`` (default ``-0.5 * pitch``, so
+        pixel centres are at ``c * pitch``) per axis."""
         p = (1.0,) * ndim if pitch is None else tuple(float(v) for v in pitch)
-        o = (0.0,) * ndim if origin is None else tuple(float(v) for v in origin)
+        o = tuple(-0.5 * v for v in p) if origin is None else tuple(float(v) for v in origin)
         if len(p) != ndim or len(o) != ndim:
             raise ValueError("frame pitch/origin need %d entries" % ndim)
         if not all(math.isfinite(v) and v > 0 for v in p):
@@ -86,6 +94,20 @@ class Frame:
         if not all(math.isfinite(v) for v in o):
             raise ValueError("frame origin must be finite: %r" % (o,))
         return Frame(p, o)
+
+    def to_physical(self, u) -> np.ndarray:
+        """Run coordinates (last axis of length ``ndim``) -> physical coordinates."""
+        u = np.asarray(u, np.float64)
+        if u.shape[-1:] != (len(self.pitch),):
+            raise ValueError("coordinates need %d entries on the last axis" % len(self.pitch))
+        return np.asarray(self.origin) + np.asarray(self.pitch) * u
+
+    def to_run(self, x) -> np.ndarray:
+        """Physical coordinates -> run coordinates (the inverse of :meth:`to_physical`)."""
+        x = np.asarray(x, np.float64)
+        if x.shape[-1:] != (len(self.pitch),):
+            raise ValueError("coordinates need %d entries on the last axis" % len(self.pitch))
+        return (x - np.asarray(self.origin)) / np.asarray(self.pitch)
 
 
 def _check_quantum(q) -> float:
