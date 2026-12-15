@@ -25,7 +25,8 @@ taken on the solid, a single pixel has diameter ``sqrt(2)`` and not 0.
 
 In 3-D, :func:`convex_hull3` gives the exact hull of the solid (boxes ``[row0, row0 + 1) x
 [row1, row1 + 1) x [start, end)``) as outward triangles, :func:`hull_volume` its volume
-and :func:`convexity` the volume over it.  Exact on the quantum lattice; in NumPy.
+and :func:`convexity` the volume over it; :func:`diameter` takes 3-D regions too.
+Exact on the quantum lattice; in NumPy.
 
 Every function takes ``family="each"`` (one result per element) or ``family="union"``.
 """
@@ -234,7 +235,19 @@ def _pairs_max(P):
 
 def diameter(X, *, family=None):
     """``{"length", "p0", "p1"}``: the longest distance between two points of the region
-    (two hull vertices) and those points (row, x).  Empty: NaN."""
+    (two hull vertices) and those points (row, x; in 3-D (row0, row1, x), from the
+    vertices of :func:`convex_hull3`).  Empty: NaN."""
+    if getattr(X, "ndim", 2) == 3:
+        nan3 = {"length": float("nan"), "p0": np.full(3, np.nan),
+                "p1": np.full(3, np.nan)}
+        X, each = _dispatch(X, family, "diameter")
+        if each:
+            return [diameter(r) if len(r) else nan3 for r in X]
+        if not len(X):
+            return nan3
+        V, _ = convex_hull3(X)
+        d, i, j = _pairs_max(V)
+        return {"length": d, "p0": V[i].copy(), "p1": V[j].copy()}
     nan = {"length": float("nan"), "p0": np.full(2, np.nan), "p1": np.full(2, np.nan)}
 
     def fn(r):

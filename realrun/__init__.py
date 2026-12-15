@@ -47,6 +47,8 @@ Modules:
   opening and closing by reconstruction;
 * :mod:`realrun.grow` -- growing the elements of a family into the free space around them
   (expand_regions, influence_zones);
+* :mod:`realrun.nd` -- shadows along an axis, sections at a coordinate, and extrusion of
+  an n-D region into n+1 axes (project, slice_at, extrude);
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
 """
 from __future__ import annotations
@@ -81,6 +83,7 @@ from .granulo import (area_close, area_open, closing_by_reconstruction, granulom
                       morph_skeleton, morph_skeleton_reconstruct, opening_by_reconstruction,
                       pattern_spectrum)
 from .grow import expand_regions, influence_zones
+from .nd import extrude, project, slice_at
 from .thin import (GOLAY_LETTERS, golay_elements, skeleton, thickening, thickening_golay,
                    thickening_seq, thinning, thinning_golay, thinning_seq)
 
@@ -93,21 +96,22 @@ __all__ = [
     "contour_length", "contours", "convex_fill", "convex_hull", "convex_hull3",
     "convexity", "count", "crop_domain", "cross", "diameter", "difference", "dilate",
     "disc", "distance_transform", "drop_empty", "erode", "euler_number", "expand_regions",
-    "family_of", "features", "fill_up", "fill_up_shape", "from_footprint", "from_labels",
-    "from_rows", "full_domain", "geodesic_dilate", "geodesic_erode", "get_domain",
-    "golay_elements", "gradient", "granulometry", "grey_closing", "grey_dilate",
-    "grey_erode", "grey_opening", "hit_or_miss", "holes", "hu_moments", "hull_area",
-    "hull_volume", "influence_zones", "inner_circle", "inner_rectangle1", "intersection",
-    "intersection_all", "is_connected", "is_disjoint", "is_empty", "is_family",
-    "last_path", "line", "mirror", "moments", "moments_2nd_invar", "moments_2nd_rel_invar",
-    "moments_3rd_invar", "moments_central_invar", "morph_skeleton",
-    "morph_skeleton_reconstruct", "only", "opening", "opening_by_reconstruction",
-    "partition", "pattern_spectrum", "pixel_contour", "point_distance", "polygon_area",
-    "polygon_lengths", "rank_region", "reconstruct", "rectangle", "reduce_domain",
-    "region_thickness", "roundness", "run_stats", "select", "select_point", "select_runs",
-    "select_shape", "signed_distance", "skeleton", "skeleton_endpoints",
-    "skeleton_junctions", "smallest_circle", "smallest_rectangle2", "sort_by", "sphere",
-    "split_skeleton", "symmetric_difference", "thickening", "thickening_golay",
-    "thickening_seq", "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat",
-    "translate", "transpose", "union", "union_all", "zoom"
+    "extrude", "family_of", "features", "fill_up", "fill_up_shape", "from_footprint",
+    "from_labels", "from_rows", "full_domain", "geodesic_dilate", "geodesic_erode",
+    "get_domain", "golay_elements", "gradient", "granulometry", "grey_closing",
+    "grey_dilate", "grey_erode", "grey_opening", "hit_or_miss", "holes", "hu_moments",
+    "hull_area", "hull_volume", "influence_zones", "inner_circle", "inner_rectangle1",
+    "intersection", "intersection_all", "is_connected", "is_disjoint", "is_empty",
+    "is_family", "last_path", "line", "mirror", "moments", "moments_2nd_invar",
+    "moments_2nd_rel_invar", "moments_3rd_invar", "moments_central_invar",
+    "morph_skeleton", "morph_skeleton_reconstruct", "only", "opening",
+    "opening_by_reconstruction", "partition", "pattern_spectrum", "pixel_contour",
+    "point_distance", "polygon_area", "polygon_lengths", "project", "rank_region",
+    "reconstruct", "rectangle", "reduce_domain", "region_thickness", "roundness",
+    "run_stats", "select", "select_point", "select_runs", "select_shape",
+    "signed_distance", "skeleton", "skeleton_endpoints", "skeleton_junctions", "slice_at",
+    "smallest_circle", "smallest_rectangle2", "sort_by", "sphere", "split_skeleton",
+    "symmetric_difference", "thickening", "thickening_golay", "thickening_seq", "thinning",
+    "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate", "transpose",
+    "union", "union_all", "zoom"
 ]
