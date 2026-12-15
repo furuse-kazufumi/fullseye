@@ -19,6 +19,22 @@ from dataclasses import dataclass
 import numpy as np
 
 
+#: Largest number of rows (the product of the leading-axis spans) that a CSR row table may
+#: cover: the table holds one int64 per row of the key space, also where the rows are
+#: empty, so 2**28 rows take 2 GiB.  A larger table is refused with MemoryError before it
+#: is allocated; translate the region, or split it into parts that lie closer together.
+MAX_ROWS = 1 << 28
+
+
+def check_rows(nrows, what="a run set"):
+    """Refuse a row table of more than :data:`MAX_ROWS` rows (``MemoryError``)."""
+    if int(nrows) > MAX_ROWS:
+        raise MemoryError("%s spans %d rows; its row table would need %.1f GiB "
+                          "(limit MAX_ROWS=%d rows). Translate the region or split it "
+                          "into parts that lie closer together"
+                          % (what, int(nrows), (int(nrows) + 1) * 8 / 2 ** 30, MAX_ROWS))
+
+
 @dataclass(frozen=True)
 class KeySpace:
     """Box of leading-axis rows that keys are flattened over.

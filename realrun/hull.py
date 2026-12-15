@@ -31,6 +31,7 @@ import math
 
 import numpy as np
 
+from . import _keys as K
 from . import family as FM
 from .runset import RunSet, _units_per_pixel
 
@@ -136,6 +137,7 @@ def _fill_rows(X, rule):
     q = X.quantum
     upp = _units_per_pixel(q)
     r, a, b = _row_extremes(X)
+    K.check_rows(int(r[-1]) - int(r[0]) + 1, "the convex fill")
     rows = np.arange(int(r[0]), int(r[-1]) + 1, dtype=np.int64)
     if rule == "inner":
         L, Rc = _chains(X)

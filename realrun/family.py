@@ -342,6 +342,15 @@ def _build(meta, m, elem, coords, s, e, native="auto"):
     n = len(s)
     if (m + 1) * max(nl, 1) > np.iinfo(np.intp).max // 8:
         raise MemoryError("a family of %d elements does not fit in memory" % m)
+    if n:
+        ends = np.flatnonzero(np.r_[elem[1:] != elem[:-1], True])
+        starts = np.r_[0, ends[:-1] + 1]
+        span = coords.max(axis=0) - coords.min(axis=0) + 1 if nl else None
+        if nl and int(np.prod(span.astype(np.float64))) * len(starts) > K.MAX_ROWS:
+            sp = (np.maximum.reduceat(coords, starts, axis=0)
+                  - np.minimum.reduceat(coords, starts, axis=0) + 1)
+            K.check_rows(int(np.prod(sp.astype(np.float64), axis=1).sum()),
+                         "the element boxes of a family together")
     if native != "off" and _native.available() and n and _native.has_family(nl):
         out = _native.fam_build(m, nl, elem, coords, s, e)
         if out is not None:

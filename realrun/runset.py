@@ -215,6 +215,7 @@ def _sweep(parts, keep):
 # ------------------------------------------------------------------------ run set ---
 def _ptr_from_keys(keys, nrows):
     """CSR row index of sorted row keys over ``nrows`` rows."""
+    K.check_rows(nrows)
     ptr = np.zeros(int(nrows) + 1, np.int64)
     if len(keys):
         np.cumsum(np.bincount(keys, minlength=int(nrows)), out=ptr[1:])

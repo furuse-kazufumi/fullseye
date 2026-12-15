@@ -82,6 +82,55 @@ def _dual(ndim, connectivity):
     return ndim if k == 1 else 1
 
 
+def _squeeze_rows(X):
+    """``X`` with every gap of empty rows along each leading axis shortened to one row,
+    and the maps ``[(old, new), ...]`` of the occupied coordinates per axis (``None`` when
+    nothing moved).  An empty hyperplane of the box separates the same parts and touches
+    the box's border whether it is one row or many, and a 3 x 3 neighbourhood never sees
+    past it, so holes and the skeleton are the same on the squeezed set."""
+    R = X.rows()
+    newR = np.empty_like(R)
+    maps = []
+    moved = False
+    for a in range(R.shape[1]):
+        u = np.unique(R[:, a])
+        nu = u.copy()
+        if len(u) > 1:
+            nu[1:] = u[0] + np.cumsum(np.minimum(np.diff(u), 2))
+        moved |= not np.array_equal(u, nu)
+        newR[:, a] = nu[np.searchsorted(u, R[:, a])]
+        maps.append((u, nu))
+    if not moved:
+        return X, None
+    Y = RunSet.from_rows(newR, X.starts, X.ends, ndim=X.ndim, frame=X.frame,
+                         quantum=X.quantum)
+    return Y, maps
+
+
+def _unsqueeze_coords(C, maps):
+    """Leading coordinates on the squeezed set back to the original ones (they all lie
+    on occupied rows)."""
+    out = np.empty_like(C)
+    for a, (u, nu) in enumerate(maps):
+        k = np.searchsorted(nu, C[:, a])
+        out[:, a] = u[k]
+    return out
+
+
+def _unsqueeze(Z, maps, like):
+    """A RunSet or RunFamily on the squeezed set back on the original rows."""
+    if maps is None:
+        return Z
+    if FM.is_family(Z):
+        return FM._build(FM._Meta(like.ndim, like.frame, like.quantum, None),
+                         FM.count(Z), Z.elem, _unsqueeze_coords(Z.coords, maps),
+                         Z.ustarts, Z.uends)
+    if not len(Z):
+        return Z
+    return RunSet.from_rows(_unsqueeze_coords(Z.rows(), maps), Z.starts, Z.ends,
+                            ndim=Z.ndim, frame=Z.frame, quantum=Z.quantum)
+
+
 def _padded_box(X):
     """The bounding box grown by one pixel on every side (last axis to whole pixels)."""
     bb = X.bbox()
@@ -103,14 +152,37 @@ def holes(X, connectivity=None, native="auto"):
     if not len(X):
         return FM.RunFamily.empty(0, X.ndim, extent=X.extent, frame=X.frame,
                                   quantum=X.quantum)
-    box = _padded_box(X)
-    Y = X.with_extent(box)
-    bg = FM.connection(Y.complement(), _dual_conn(X.ndim, connectivity), native=native)
+    Xs, maps = _squeeze_rows(X.with_extent(None))
+    out = _holes_squeezed(Xs, connectivity, native)
+    return _unsqueeze(out, maps, X).with_extent(X.extent)
+
+
+def _holes_squeezed(Xs, connectivity, native):
+    """Holes of a non-empty region whose empty rows are already squeezed (no extent)."""
+    box = _padded_box(Xs)
+    Y = Xs.with_extent(box)
+    bg = FM.connection(Y.complement(), _dual_conn(Xs.ndim, connectivity), native=native)
     lo, hi = FM.bbox(bg, family="each")
     blo = np.array([b[0] for b in box], np.float64)
     bhi = np.array([b[1] for b in box], np.float64)
     outer = np.any((lo <= blo) | (hi >= bhi), axis=1)
-    return FM.select(bg, ~outer).with_extent(X.extent)
+    return FM.select(bg, ~outer).with_extent(None)
+
+
+def _fill_selected(X, connectivity, native, pick=None):
+    """``X`` with its holes filled, on the squeezed rows so that a region whose parts
+    lie far apart never needs a row table over the whole gap; ``pick`` maps the holes
+    (on the original rows) to the boolean mask of the ones to fill."""
+    if not len(X):
+        return X
+    Xs, maps = _squeeze_rows(X.with_extent(None))
+    H = _holes_squeezed(Xs, connectivity, native)
+    if pick is not None and FM.count(H):
+        H = FM.select(H, pick(_unsqueeze(H, maps, X)))
+    if not FM.count(H):
+        return X
+    Z = union(Xs, FM.union_all(H, native), native=native)
+    return _unsqueeze(Z, maps, X).with_extent(X.extent)
 
 
 def _dual_conn(ndim, connectivity):
@@ -127,10 +199,7 @@ def fill_up(X, connectivity=None, *, family=None, native="auto"):
         return FM.RunFamily.from_runsets([fill_up(r, connectivity, native=native)
                                           for r in X], ndim=X.ndim, extent=X.extent,
                                          frame=X.frame, quantum=X.quantum)
-    H = holes(X, connectivity, native)
-    if not FM.count(H):
-        return X
-    return union(X, FM.union_all(H, native), native=native)
+    return _fill_selected(X, connectivity, native)
 
 
 def fill_up_shape(X, feature, lo, hi, connectivity=None, *, family=None, native="auto"):
@@ -141,10 +210,13 @@ def fill_up_shape(X, feature, lo, hi, connectivity=None, *, family=None, native=
         return FM.RunFamily.from_runsets(
             [fill_up_shape(r, feature, lo, hi, connectivity, native=native) for r in X],
             ndim=X.ndim, extent=X.extent, frame=X.frame, quantum=X.quantum)
-    H = FM.select_shape(holes(X, connectivity, native), feature, lo, hi)
-    if not FM.count(H):
-        return X
-    return union(X, FM.union_all(H, native), native=native)
+    if lo > hi:
+        raise ValueError("select_shape: lo > hi (%r > %r)" % (lo, hi))
+
+    def pick(Hu):
+        v = FM._feature_values(Hu, feature)
+        return (v >= lo) & (v <= hi)
+    return _fill_selected(X, connectivity, native, pick)
 
 
 # ------------------------------------------------------------- clip and boxes ---

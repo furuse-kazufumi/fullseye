@@ -269,10 +269,12 @@ def _skeleton_one(X, max_iterations):
     _check2d(X, "skeleton")
     if not len(X):
         return X
-    r = X.rows()[:, 0]
+    from .region import _squeeze_rows, _unsqueeze
+    Xs, maps = _squeeze_rows(X.with_extent(None))
+    r = Xs.rows()[:, 0]
     box = ((int(r.min()) - 1, int(r.max()) + 2),
-           (float(np.floor(X.starts.min())) - 1.0, float(np.ceil(X.ends.max())) + 1.0))
-    Xp = X.with_extent(None).with_extent(box)
+           (float(np.floor(Xs.starts.min())) - 1.0, float(np.ceil(Xs.ends.max())) + 1.0))
+    Xp = Xs.with_extent(box)
     k = 0
     while max_iterations is None or k < max_iterations:
         Xp, c0 = _zs_step(Xp, 0)
@@ -280,7 +282,7 @@ def _skeleton_one(X, max_iterations):
         k += 1
         if not (c0 or c1):
             break
-    return Xp.with_extent(None).with_extent(X.extent)
+    return _unsqueeze(Xp.with_extent(None), maps, X).with_extent(X.extent)
 
 
 def skeleton(X, *, max_iterations=None, family=None):
