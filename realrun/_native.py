@@ -47,7 +47,7 @@ _REPO = os.path.dirname(_HERE)
 LIB_SUFFIX = ".dll" if os.name == "nt" else ".so"
 DEFAULT_LIB = os.path.join(_REPO, "build", "realrun_native", "librealrun_fast" + LIB_SUFFIX)
 SOURCE = os.path.join(_HERE, "csrc", "realrun_fast.c")
-EXPECTED_VERSION = 9
+EXPECTED_VERSION = 10
 
 ENGINE_RUNS, ENGINE_BITS, ENGINE_DIST = 0, 1, 2
 ENGINE_NAMES = {ENGINE_RUNS: "runs", ENGINE_BITS: "bits", ENGINE_DIST: "dist"}
@@ -170,6 +170,9 @@ def _declare(lib):
     lib.rr_morph.argtypes = [P, P, P, _INT, P, P, _INT, _I64, _I64, P, _I64, _INT, _INT,
                              _I64, _I64, _INT, P, P]
     lib.rr_morph.restype = _INT
+    lib.rr_morph_chain.argtypes = [P, P, P, _INT, P, P, _I64, _I64, P, _I64, _I64, P, _I64,
+                                   _INT, P, P]
+    lib.rr_morph_chain.restype = _INT
     lib.rr_setop.argtypes = [_I64, P, P, P, P, P, P, _INT, P]
     lib.rr_setop.restype = _INT
     lib.rr_from_dense.argtypes = [P, _I64, _I64, _I64, P]
@@ -509,6 +512,47 @@ def morph(A, se, erode, engine, ignore=False):
     from .runset import _keys_from_ptr
     return RunSet._finish(A.ndim, _keys_from_ptr(p), us, ue, space, A.frame, q, None,
                           normalized=True)
+
+
+def morph_chain(A, se, steps, ignore=True):
+    """Dilations / erosions by ``se`` one after another on the bitset of ``A``'s extent
+    (``steps``: True for an erosion), each clipped to the extent, without runs in between
+    -> ``(result, steps done)``, or ``None``.  The chain stops early when a step leaves
+    fewer runs than bitset words (the rest is cheaper on runs).  Same conditions as the
+    bitset engine (an extent, pixel-aligned data and element); ``ignore``: erosions use
+    the border rule ``"ignore"``.  ``A``'s key space must be its extent's."""
+    lib = _load()
+    if lib is None or A.nlead < 1 or A.nlead > 8 or A.extent is None:
+        return None
+    from .runset import RunSet, _extent_x_units, _units_per_pixel
+    q = A.quantum
+    upp = _units_per_pixel(q)
+    prog, _ = program(se, q, A.nlead)
+    lead_r, _ = se.reach()
+    pad = np.ascontiguousarray(lead_r, np.int64).reshape(A.nlead)
+    ishape = np.asarray(A.space.shape, np.int64)
+    x0, x1 = _extent_x_units(A.extent, q)
+    st = np.asarray([1 if v else 0 for v in steps], np.int64)
+    flags = 0
+    own = np.zeros(2 + 2 * A.nlead, np.int64)
+    own[:2] = -1
+    if ignore:
+        flags = BORDER_IGNORE
+        if se.contains_origin():
+            flags |= SE_ORIGIN
+            if se.x_centred():
+                flags |= SE_CENTRED
+            own[:] = own_reach(se, upp)
+    rp, s, e = _c64(A.row_ptr), _c64(A.ustarts), _c64(A.uends)
+    out = _Out()
+    rc = lib.rr_morph_chain(_p(rp), _p(s), _p(e), A.nlead, _p(ishape), _p(pad), int(x0),
+                            int(x1), _p(prog), len(prog), len(st), _p(st), int(upp),
+                            int(flags), _p(own), ct.byref(out))
+    if rc < 1:
+        _take(lib, out, 0)
+        return None
+    p, us, ue = _take(lib, out, A.space.size)
+    return RunSet(A.ndim, None, us, ue, A.space, A.frame, q, A.extent, ptr=p), int(rc)
 
 
 # --------------------------------------------------------------- set operations ---

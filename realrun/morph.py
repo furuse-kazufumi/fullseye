@@ -49,6 +49,9 @@ All engines give the same result (tested against each other and a brute-force re
   numpy dense engine.  Needs an extent, and endpoints, extent and element on pixel
   boundaries (so that the switch is lossless).
 
+An opening or closing whose first half takes the bitset engine runs both halves on one
+bitset (no runs in between), unless the first half leaves fewer runs than bitset words.
+
 Path choice (cost model)
 ------------------------
 At the entry of every operation (each half of an opening / closing separately):
@@ -914,6 +917,38 @@ def erode(A, se, *, path="auto", dense_threshold=None, native="auto", info=None,
     return _op(A, se, True, path, dense_threshold, native, info, "erode", family, border)
 
 
+def _pair_bits(A, se, first_erode, path, dense_threshold, native, info, name, border):
+    """Opening / closing on the bitset of the extent in one native call (no runs between
+    the halves), when the first half's choice is the bitset engine; ``None`` otherwise.
+    The result is that of the two halves one by one (each clipped to the extent, the
+    erosion with the same border rule).  When the first half leaves fewer runs than
+    bitset words, the second half runs as usual on those runs."""
+    if A.extent is None or native == "off" or not A.nlead:
+        return None
+    chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native,
+                                       first_erode)
+    if engine != "native-bits":
+        return None
+    B = A if A.space == _extent_space(A.extent) else A.with_extent(A.extent)
+    got = _native.morph_chain(B, se, (first_erode, not first_erode),
+                              ignore=border == "ignore")
+    if got is None:
+        return None
+    out, done = got
+    if A._pix and se.is_integer():
+        out._pix = True
+    if done == 1:
+        out, rec2, _ = _half(out, se, not first_erode, path, dense_threshold, native, name,
+                             border)
+        rec["second"] = {"path": rec2["path"], "engine": rec2["engine"],
+                         "reason": rec2["reason"]}
+    else:
+        rec["second"] = {"path": rec["path"], "engine": engine, "reason": "same bitset"}
+    rec["border"] = border
+    _record(rec, info, True)
+    return out
+
+
 def _pair(A, se, first_erode, path, dense_threshold, native, info, name, family=None,
           border="ignore"):
     _check_border(border)
@@ -923,6 +958,9 @@ def _pair(A, se, first_erode, path, dense_threshold, native, info, name, family=
         return FM.morph_each(A, se, seq, path=path, dense_threshold=dense_threshold,
                              native=native, info=info, border=border)
     _check(A, se)
+    out = _pair_bits(A, se, first_erode, path, dense_threshold, native, info, name, border)
+    if out is not None:
+        return out
     # each half is chosen on its own input (the intermediate result can be far sparser)
     mid, rec, u1 = _half(A, se, first_erode, path, dense_threshold, native, name, border)
     out, rec2, u2 = _half(mid, se, not first_erode, path, dense_threshold, native, name,

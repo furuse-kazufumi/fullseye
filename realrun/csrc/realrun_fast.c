@@ -160,7 +160,7 @@ typedef int64_t i64;
 typedef uint64_t u64;
 typedef uint16_t u16;
 
-#define RR_VERSION 9
+#define RR_VERSION 10
 #define MAXLEAD 8
 #define OP_UNION 0
 #define OP_INTER 1
@@ -4411,6 +4411,333 @@ static int rr_morph_body(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 	return 0;
 }
 
+/* ------------------------------------------------------------ chains on bits --- */
+/* One term of a program on a bitset (the line and row-set factors as in rr_morph_body's
+ * bitset engine).  The input is the bitset in, or, when runs is given, those runs (the
+ * term's x factor then runs on them before packing, as in rr_morph_body, which is cheaper
+ * when it merges runs); on a bitset the x factor is a bit shift. */
+static void bits_term(bits_t *res, const grid_t *g, const bits_t *in, const rs_t *runs,
+	i64 nw, i64 bx0, const term_t *tm, int nlead, int erode, int ignore, i64 upp)
+{
+	bits_t cur, nxt;
+	i64 xlo = 0, xhi = 0;
+	int anyx = 0;
+	i64 sg = 1;
+	if (erode)
+	{
+		sg = -1;
+	}
+	for (int f = 0; f < tm->nf; f++)
+	{
+		if (tm->f[f].type == 0)
+		{
+			xlo += tm->f[f].lo;
+			xhi += tm->f[f].hi;
+			anyx = 1;
+		}
+	}
+	if (runs)
+	{
+		rs_t xr_rs;
+		const rs_t *src = runs;
+		if (anyx)
+		{
+			rs_x(&xr_rs, g, runs, xlo, xhi, erode);
+			src = &xr_rs;
+		}
+		bits_pack(&cur, src, g->nrows, nw, bx0, upp);
+		if (anyx)
+		{
+			rs_free(&xr_rs);
+		}
+	}
+	else
+	{
+		bits_alloc(&cur, in->nrows, nw, 0);
+		if (anyx)
+		{
+			bits_x(&cur, in, xlo / upp, xhi / upp, erode, 1);
+		}
+		else
+		{
+			memcpy(cur.w, in->w, sizeof(u64) * (size_t)(in->nrows * nw));
+		}
+	}
+	bits_alloc(&nxt, g->nrows, nw, 0);
+	for (int f = 0; f < tm->nf; f++)
+	{
+		const factor_t *fc = &tm->f[f];
+		if (fc->type == 1)
+		{
+			i64 count = fc->nhi - fc->nlo + 1;
+			i64 o1[MAXLEAD], o2[MAXLEAD], L = 1, b = 0;
+			i64 vx = fc->vx / upp;
+			int op = erode ? OP_INTER : OP_UNION;
+			if (count == 1)
+			{
+				for (int d = 0; d < nlead; d++)
+				{
+					o1[d] = sg * fc->nlo * fc->v[d];
+				}
+				bits_pair(&nxt, g, &cur, o1, sg * fc->nlo * vx, &cur, o1, sg * fc->nlo * vx,
+					OP_UNION);
+				{
+					bits_t t2 = cur;
+					cur = nxt;
+					nxt = t2;
+				}
+			}
+			while (L < count)
+			{
+				i64 step = imin(L, count - L);
+				b = (ignore ? L + step == count : L == 1) ? fc->nlo : 0;
+				for (int d = 0; d < nlead; d++)
+				{
+					o1[d] = sg * b * fc->v[d];
+					o2[d] = sg * (b + step) * fc->v[d];
+				}
+				bits_pair(&nxt, g, &cur, o1, sg * b * vx, &cur, o2, sg * (b + step) * vx, op);
+				{
+					bits_t t2 = cur;
+					cur = nxt;
+					nxt = t2;
+				}
+				L += step;
+			}
+		}
+		else if (fc->type == 2)
+		{
+			bits_rows(&nxt, g, &cur, fc->m, fc->rows, upp, erode, ignore);
+			{
+				bits_t t2 = cur;
+				cur = nxt;
+				nxt = t2;
+			}
+		}
+	}
+	free(nxt.w);
+	*res = cur;
+}
+
+/* Bits of word k (columns 64k .. 64k + 63) inside [c0, c1). */
+static inline u64 bits_word_mask(i64 k, i64 c0, i64 c1)
+{
+	i64 a = k * 64;
+	i64 lo = c0 - a, hi = c1 - a;
+	u64 m;
+	if (lo <= 0 && hi >= 64)
+	{
+		return ~(u64)0;
+	}
+	if (hi <= 0 || lo >= 64 || hi <= lo)
+	{
+		return 0;
+	}
+	if (lo < 0)
+	{
+		lo = 0;
+	}
+	if (hi > 64)
+	{
+		hi = 64;
+	}
+	m = hi == 64 ? ~(u64)0 : (((u64)1 << hi) - 1);
+	return m & ~(((u64)1 << lo) - 1);
+}
+
+/* Every bit outside the extent (rows outside ishape within the padding, columns outside
+ * [c0, c1)) set to v. */
+static void bits_outside(bits_t *B, const grid_t *g, const i64 *ishape, const i64 *pad, i64 c0,
+	i64 c1, int v)
+{
+	i64 nw = B->nw;
+	i64 k0 = c0 >> 6, k1 = (c1 - 1) >> 6;
+	int nt = nthreads_for(B->nrows * (BITS_ROW + nw));
+	i64 r;
+#pragma omp parallel for schedule(static) num_threads(nt)
+	for (r = 0; r < B->nrows; r++)
+	{
+		i64 cc[MAXLEAD];
+		int in = 1;
+		u64 *w = B->w + r * nw;
+		grid_coords(g, r, cc);
+		for (int d = 0; d < g->nlead; d++)
+		{
+			if (cc[d] < pad[d] || cc[d] >= pad[d] + ishape[d])
+			{
+				in = 0;
+			}
+		}
+		if (!in)
+		{
+			memset(w, v ? 0xff : 0, sizeof(u64) * (size_t)nw);
+			continue;
+		}
+		for (i64 k = 0; k < nw; k++)
+		{
+			u64 m;
+			if (k > k0 && k < k1)
+			{
+				k = k1 - 1;
+				continue;
+			}
+			m = bits_word_mask(k, c0, c1);
+			if (v)
+			{
+				w[k] |= ~m;
+			}
+			else
+			{
+				w[k] &= m;
+			}
+		}
+	}
+}
+
+/* Estimated number of runs (0 -> 1 transitions) in a bitset, from at most 256 rows spread
+ * over it. */
+static i64 bits_estimate_runs(const bits_t *B)
+{
+	i64 n = 0, nw = B->nw;
+	i64 step = B->nrows > 256 ? B->nrows / 256 : 1;
+	for (i64 r = 0; r < B->nrows; r += step)
+	{
+		const u64 *w = B->w + r * nw;
+		u64 carry = 0;
+		for (i64 k = 0; k < nw; k++)
+		{
+			n += rr_popcount64(w[k] & ~((w[k] << 1) | carry));
+			carry = w[k] >> 63;
+		}
+	}
+	return n * step;
+}
+
+/* A chain of dilations / erosions by one program on the bitset of an extent, without
+ * runs in between: step i erodes when steps[i] != 0.  Every step's result is clipped to
+ * the extent; with flags & RR_BORDER_IGNORE an erosion reads the outside of the extent as
+ * foreground (the definition of the border rule "ignore"), else as background (flags and
+ * own: as rr_morph for that rule's first erosion).  Needs
+ * pixel-aligned data and element (as the bitset engine).  pad: the element's lead reach;
+ * the result is that of the steps one by one.  Returns the number of steps done (the
+ * chain stops early when a step leaves fewer runs than bitset words), < 0 on error. */
+static int rr_morph_chain_body(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
+	const i64 *ishape, const i64 *pad, i64 x0, i64 x1, const i64 *prog, i64 nprog,
+	i64 nsteps, const i64 *steps, i64 upp, int flags, const i64 *own, rr_out_t *out)
+{
+	int ign = (flags & RR_BORDER_IGNORE) != 0;
+	grid_t g;
+	i64 wshape[MAXLEAD];
+	prog_t p;
+	rs_t A;
+	bits_t acc;
+	i64 xr_all = 0, px0, px1, xpad, bx0, nw, done = 0;
+	memset(out, 0, sizeof(*out));
+	if (nlead < 1 || nlead > MAXLEAD || nsteps < 1)
+	{
+		return -1;
+	}
+	if (prog_parse(&p, prog, nprog, nlead) != 0)
+	{
+		return -2;
+	}
+	for (int d = 0; d < nlead; d++)
+	{
+		wshape[d] = ishape[d] + 2 * pad[d];
+	}
+	grid_init(&g, nlead, wshape);
+	rs_from_input(&A, &g, ptr, s, e, ishape, pad);
+	for (int t = 0; t < p.nt; t++)
+	{
+		i64 ld[MAXLEAD], xr;
+		term_reach(&p.t[t], nlead, ld, &xr);
+		xr_all = imax(xr_all, xr);
+	}
+	px0 = x0 / upp;
+	px1 = x1 / upp;
+	xpad = (xr_all + upp - 1) / upp;
+	bx0 = px0 - xpad;
+	nw = (px1 - px0 + 2 * xpad + 63) / 64 + 1;
+	/* the first step starts from the runs, as rr_morph_body's bitset engine (its x
+	 * factors on runs; an erosion under "ignore" with the outside within the reach added
+	 * as foreground runs, as there) */
+	if (steps[0] != 0 && ign)
+	{
+		rs_pad_ignore(&A, &g, ishape, pad, pad, x0, x1, ((xr_all + upp - 1) / upp) * upp,
+			xr_all, (flags & RR_SE_ORIGIN) != 0, (flags & RR_SE_CENTRED) != 0, p.nt > 0, own);
+	}
+	acc.w = NULL;
+	if (p.nt == 0)
+	{
+		bits_pack(&acc, &A, g.nrows, nw, bx0, upp);
+	}
+	for (i64 st = 0; st < nsteps; st++)
+	{
+		int erode = steps[st] != 0;
+		int ignore = erode && ign;
+		const rs_t *runs = st == 0 ? &A : NULL;
+		bits_t res;
+		int have = 0;
+		/* the input of a later step lies in the extent; an erosion under "ignore" reads
+		 * the outside as foreground */
+		if (ignore && st > 0)
+		{
+			bits_outside(&acc, &g, ishape, pad, px0 - bx0, px1 - bx0, 1);
+		}
+		for (int t = 0; t < p.nt; t++)
+		{
+			bits_t cur;
+			bits_term(&cur, &g, &acc, runs, nw, bx0, &p.t[t], nlead, erode, ignore, upp);
+			if (!have)
+			{
+				res = cur;
+				have = 1;
+			}
+			else
+			{
+				i64 tot = res.nrows * res.nw;
+				int nt = nthreads_for(tot);
+				i64 i;
+#pragma omp parallel for schedule(static) num_threads(nt)
+				for (i = 0; i < tot; i++)
+				{
+					if (erode)
+					{
+						res.w[i] &= cur.w[i];
+					}
+					else
+					{
+						res.w[i] |= cur.w[i];
+					}
+				}
+				free(cur.w);
+			}
+		}
+		if (have)
+		{
+			free(acc.w);
+			acc = res;
+		}
+		if (runs)
+		{
+			rs_free(&A);
+		}
+		bits_outside(&acc, &g, ishape, pad, px0 - bx0, px1 - bx0, 0);
+		done = st + 1;
+		/* a result with fewer runs than bitset words (estimated from a sample of rows)
+		 * goes on as runs: the run engine is then cheaper than the remaining passes over
+		 * every word */
+		if (done < nsteps && bits_estimate_runs(&acc) < g.nrows * nw)
+		{
+			break;
+		}
+	}
+	emit_bits(out, &g, &acc, ishape, pad, bx0, upp, px0, px1);
+	free(acc.w);
+	prog_free(&p);
+	return (int)done;
+}
+
 /* --------------------------------------------------------------- set operations --- */
 /* a op b for two run sets indexed by the same rows (row-parallel merges). */
 static int rr_setop_body(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, const i64 *bp,
@@ -6771,6 +7098,25 @@ RR_API int rr_morph(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 	}
 	g_oom_jmp = &jb;
 	rc = rr_morph_body(ptr, s, e, nlead, ishape, pad, clip, x0, x1, prog, nprog, erode, engine, upp, r2, flags, own, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_morph_chain(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
+	const i64 *ishape, const i64 *pad, i64 x0, i64 x1, const i64 *prog, i64 nprog,
+	i64 nsteps, const i64 *steps, i64 upp, int flags, const i64 *own, rr_out_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_morph_chain_body(ptr, s, e, nlead, ishape, pad, x0, x1, prog, nprog, nsteps, steps,
+		upp, flags, own, out);
 	g_oom_jmp = prev;
 	return rc;
 }
