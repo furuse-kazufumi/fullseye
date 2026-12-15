@@ -54,7 +54,8 @@ Modules:
 * :mod:`realrun.mapchain` -- several translate / mirror / zoom moves in one pass, same result
   as one call per move (exact moves are folded into one row map and one endpoint map);
 * :mod:`realrun.surface` -- 3-D surface area, enclosed volume and sphericity on the 0.5 iso-surface of
-  voxel-centre samples (marching cubes, real endpoints hit exactly along the last axis);
+  voxel-centre samples (marching cubes, real endpoints hit exactly along the last axis), and
+  the Cauchy-Crofton area on 13 lattice directions as a separate measure;
 * :mod:`realrun.medial` -- the medial axis (centres of the inscribed balls that cover the region)
   and its exact reconstruction, and the split of blobs that touch through narrow necks.
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
@@ -94,7 +95,8 @@ from .grow import expand_regions, influence_zones
 from .nd import extrude, project, slice_at
 from .scanfill import scan_fill
 from .mapchain import map_chain
-from .surface import iso_surface, mesh_volume, sphericity, surface_area
+from .surface import (iso_surface, mesh_volume, sphericity, sphericity_crofton, surface_area,
+                      surface_area_crofton)
 from .medial import medial_axis, medial_axis_reconstruct, split_touching
 from .thin import (GOLAY_LETTERS, golay_elements, skeleton, thickening, thickening_golay,
                    thickening_seq, thinning, thinning_golay, thinning_seq)
@@ -124,8 +126,9 @@ __all__ = [
     "roundness", "run_stats", "scan_fill", "select", "select_point", "select_runs",
     "select_shape", "select_shape_std", "signed_distance", "skeleton",
     "skeleton_endpoints", "skeleton_junctions", "slice_at", "smallest_circle",
-    "smallest_rectangle2", "sort_by", "sphere", "sphericity", "split_skeleton",
-    "split_touching", "surface_area", "symmetric_difference", "thickening",
-    "thickening_golay", "thickening_seq", "thinning", "thinning_golay", "thinning_seq",
-    "to_labels", "top_hat", "translate", "transpose", "union", "union_all", "zoom"
+    "smallest_rectangle2", "sort_by", "sphere", "sphericity", "sphericity_crofton",
+    "split_skeleton", "split_touching", "surface_area", "surface_area_crofton",
+    "symmetric_difference", "thickening", "thickening_golay", "thickening_seq", "thinning",
+    "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate", "transpose",
+    "union", "union_all", "zoom"
 ]

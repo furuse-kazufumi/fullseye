@@ -27,16 +27,22 @@ endpoints are whole pixels); a cube of side 16 gives 0.96 of ``6 a**2`` and one 
 64 gives 0.99.  The volume inside the surface does converge, and the region's own
 volume (the summed run lengths, ``area()``) is exact.  Compare these values between
 regions measured the same way, not with the smooth figures.
+
+:func:`surface_area_crofton` and :func:`sphericity_crofton` are a second, separate
+measure: the Cauchy-Crofton formula on 13 lattice directions, computed with set
+operations on the runs.  It is faster, uses real endpoints, and converges on balls
+(see its docstring); the defaults above stay the iso-surface.
 """
 from __future__ import annotations
 
+import itertools
 import math
 
 import numpy as np
 
 from . import _keys as K
 from . import family as FM
-from .runset import RunSet
+from .runset import RunSet, symmetric_difference, translate
 
 __all__ = ["surface_area", "mesh_volume", "sphericity", "iso_surface"]
 
@@ -210,3 +216,49 @@ def sphericity(X, *, family=None):
     """``pi**(1/3) * (6 V)**(2/3) / A`` on the iso-surface: at most 1, about 0.94 on
     digital balls (see the module text); NaN for an empty region."""
     return _each(X, family, "sphericity", _sph)
+
+
+# Cauchy-Crofton: for a direction ``u`` the volume swept between X and X moved by a short
+# step ``v`` along ``u`` is ``integral |n . v| dA``, and the mean of ``|n . u|`` over the
+# sphere is 1/2.  The 13 lattice directions of the 3x3x3 neighbourhood are averaged with
+# the areas of their Voronoi cells on the sphere (axes, face diagonals, body diagonals;
+# Ohser and Muecklich give the same values), so the mean over all plane orientations is
+# exact and a ball converges to its area.
+_CROFTON_W = (0.0915558, 0.0739612)
+_CROFTON_W = _CROFTON_W + ((1.0 - 3 * _CROFTON_W[0] - 6 * _CROFTON_W[1]) / 4,)
+_CROFTON_DIRS = [v for v in itertools.product((-1, 0, 1), repeat=3) if v > (0, 0, 0)]
+
+
+def _crofton(X):
+    Y = X.with_extent(None)
+    tot = 0.0
+    for v in _CROFTON_DIRS:
+        k = sum(map(abs, v))
+        swept = symmetric_difference(Y, translate(Y, v)).area()
+        tot += _CROFTON_W[k - 1] * swept / math.sqrt(k)
+    return 2.0 * tot
+
+
+def surface_area_crofton(X, *, family=None):
+    """Area by the Cauchy-Crofton formula on 13 lattice directions (run coordinates).
+
+    For each direction ``v`` the volume of ``X`` symmetric-difference ``X`` moved by ``v``
+    is measured exactly on the runs (so real endpoints count), divided by ``|v|`` and
+    averaged with fixed weights; the result is ``2 *`` that mean.  Same input, same
+    value.  Digital balls converge to ``4 pi r**2`` (within 0.2 % from radius 20); on a
+    plane of one orientation the error lies between -7.3 % and +2.3 % (mean 0), so
+    rotated cubes measure 1 % to 3 % low.  Parts thinner than two pixels are undercounted.
+    It is not the default: :func:`surface_area` stays the iso-surface."""
+    return _each(X, family, "surface_area_crofton", _crofton)
+
+
+def _sph_crofton(X):
+    A = _crofton(X)
+    return math.pi ** (1 / 3) * (6 * X.area()) ** (2 / 3) / A if A > 0 else float("nan")
+
+
+def sphericity_crofton(X, *, family=None):
+    """``pi**(1/3) * (6 V)**(2/3) / A`` with ``A`` from :func:`surface_area_crofton` and
+    ``V`` the exact volume of the runs: near 1 on digital balls, and it can exceed 1
+    slightly because both are estimates of different kinds.  NaN for an empty region."""
+    return _each(X, family, "sphericity_crofton", _sph_crofton)

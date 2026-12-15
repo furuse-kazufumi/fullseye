@@ -121,3 +121,73 @@ def test_empty_family_and_errors():
     assert got == pytest.approx([R.surface_area(a), R.surface_area(b)])
     with pytest.raises(ValueError, match="3-D"):
         R.sphericity(RunSet.from_rows([0], [0.0], [1.0], ndim=2))
+
+
+def _crofton_box(a, b, c):
+    """Closed form of the 13-direction Crofton estimate on an axis-aligned box."""
+    tot = 0.0
+    for v in S._CROFTON_DIRS:
+        k = sum(map(abs, v))
+        keep = (a - abs(v[0])) * (b - abs(v[1])) * (c - abs(v[2]))
+        tot += S._CROFTON_W[k - 1] * 2 * (a * b * c - keep) / math.sqrt(k)
+    return 2 * tot
+
+
+@pytest.mark.parametrize("a, b, c", [(1, 1, 1), (2, 3, 4), (7, 2, 9), (20, 20, 20)])
+def test_crofton_box_closed_form(a, b, c):
+    assert R.surface_area_crofton(_box(a, b, c, x0=1.5)) == pytest.approx(_crofton_box(a, b, c))
+
+
+def test_crofton_weights_average_planes_exactly():
+    assert sum(S._CROFTON_W[sum(map(abs, v)) - 1] for v in S._CROFTON_DIRS) == pytest.approx(1)
+    rng = np.random.default_rng(0)
+    N = rng.normal(size=(20000, 3))
+    N /= np.linalg.norm(N, axis=1)[:, None]
+    est = 0.0
+    for v in S._CROFTON_DIRS:
+        k = sum(map(abs, v))
+        est = est + 2 * S._CROFTON_W[k - 1] * np.abs(N @ np.array(v, float)) / math.sqrt(k)
+    assert est.mean() == pytest.approx(1, abs=5e-3)
+    assert est.min() > 0.92 and est.max() < 1.03
+
+
+def _ball_runs(r, c):
+    L = int(2 * r + 4)
+    rows, s, e = [], [], []
+    for i in range(L):
+        for j in range(L):
+            h = r * r - (i + .5 - c[0]) ** 2 - (j + .5 - c[1]) ** 2
+            if h > 0:
+                t = math.sqrt(h)
+                rows.append((i, j))
+                s.append(round((c[2] - t) * 256) / 256)
+                e.append(round((c[2] + t) * 256) / 256)
+    return RunSet.from_rows(np.array(rows), s, e, ndim=3)
+
+
+@pytest.mark.parametrize("r, tol", [(10, 1e-2), (20, 2e-3), (30, 1e-3)])
+def test_crofton_ball_converges(r, tol):
+    X = _ball_runs(r, (r + 2.3, r + 1.9, r + 2.1))
+    assert R.surface_area_crofton(X) / (4 * math.pi * r * r) == pytest.approx(1, abs=tol)
+    assert R.sphericity_crofton(X) == pytest.approx(1, abs=2 * tol)
+
+
+def test_crofton_is_rigid_under_lattice_moves_and_reproducible():
+    rng = np.random.default_rng(5)
+    X = _rand(rng, real=True)
+    a = R.surface_area_crofton(X)
+    assert R.surface_area_crofton(X) == a
+    assert R.surface_area_crofton(R.translate(X, (3, -2, 5.0))) == pytest.approx(a, rel=1e-12)
+    assert R.surface_area_crofton(R.mirror(X, 2)) == pytest.approx(a, rel=1e-12)
+
+
+def test_crofton_family_empty_and_refusals():
+    X = _box(2, 2, 3)
+    F = R.family_of(X, R.translate(X, (5, 0, 0.0)))
+    assert R.surface_area_crofton(F, family="each") == pytest.approx([_crofton_box(2, 2, 3)] * 2)
+    with pytest.raises(TypeError):
+        R.surface_area_crofton(F)
+    assert R.surface_area_crofton(RunSet.empty(3)) == 0
+    assert math.isnan(R.sphericity_crofton(RunSet.empty(3)))
+    with pytest.raises(ValueError):
+        R.surface_area_crofton(RunSet.empty(2))
