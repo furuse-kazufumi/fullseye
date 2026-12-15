@@ -372,6 +372,11 @@ fn run_inner(
     } else {
         unsafe { std::slice::from_raw_parts(inputs, n_in as usize) }
     };
+    // Reject invalid typed handles before route selection can initialize Python.
+    // 経路選択で Python を初期化する前に、不正な型付きハンドルを拒否する。
+    if ins.iter().any(|h| h.kind != FS_KIND_NONE && h.ptr.is_null()) {
+        return Err(fail(FS_E_INVALID_ARG, "入力ハンドルが NULL"));
+    }
 
     let use_native = match route_pref {
         FS_ROUTE_AUTO => has_native(&op_s),
