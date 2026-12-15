@@ -241,8 +241,16 @@ def _se_record(se):
 
 def _choose_path(A: RunSet, se: StructElem, path, threshold, op, native, erode=False):
     lossless = (A.extent is not None and se.is_integer() and A.on_pixel_boundaries())
-    native_ok = native != "off" and _native.available() and 1 <= A.nlead <= _native.MAX_LEAD
+    lead_ok = 1 <= A.nlead <= _native.MAX_LEAD
+    # the C engines read and write dense row tables over the grown key space; past
+    # MAX_ROWS rows the NumPy engine (which needs none) gives the same result
+    grown = float(np.prod(np.asarray(A.space.shape, np.float64)
+                          + 2 * np.abs(np.asarray(se.reach()[0], np.float64))))
+    native_ok = (native != "off" and _native.available() and lead_ok
+                 and K.fits(min(grown, 2.0 ** 62)))
     if native == "on" and not native_ok:
+        if _native.available() and lead_ok:
+            K.check_rows(min(grown, 2.0 ** 62), "the grown run set")
         if _native.available():
             raise ValueError("the native engines take 1 to %d leading axes" % _native.MAX_LEAD)
         raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])

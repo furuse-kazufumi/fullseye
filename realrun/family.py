@@ -779,7 +779,10 @@ def union_all(F, native="auto") -> RunSet:
     if not F.run_count():
         return RunSet.empty(F.ndim, extent=F.extent, frame=F.frame, quantum=F.quantum)
     space = _space_of(F)
-    if native != "off" and _native.available() and _native.has_family(F.nlead):
+    # the C union reads a dense row table over ``space``; past MAX_ROWS rows the NumPy
+    # sweep (which needs none) gives the same result
+    if native != "off" and _native.available() and _native.has_family(F.nlead) \
+            and K.fits(space.size):
         out = _native.fam_union_all(F, space)
         if out is not None:
             p, s, e = out
@@ -951,7 +954,8 @@ def connection(X, connectivity=None, native="auto", family=None) -> RunFamily:
     meta = _meta(X)
     if n == 0:
         return RunFamily.empty(0, X.ndim, extent=X.extent, frame=X.frame, quantum=X.quantum)
-    if native != "off" and _native.available() and _native.has_family(X.nlead):
+    if native != "off" and _native.available() and _native.has_family(X.nlead) \
+            and K.fits(X.space.size):
         out = _native.connection(X, k)
         if out is not None:
             return RunFamily(meta.ndim, meta.frame, meta.quantum, meta.extent, *out)

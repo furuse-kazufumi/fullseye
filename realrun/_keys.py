@@ -26,10 +26,15 @@ import numpy as np
 MAX_ROWS = 1 << 28
 
 
+def fits(nrows):
+    """Whether a row table of ``nrows`` rows is within :data:`MAX_ROWS`."""
+    return int(nrows) <= MAX_ROWS
+
+
 def check_rows(nrows, what="a run set"):
     """Refuse a row table of more than :data:`MAX_ROWS` rows (``MemoryError``)."""
-    if int(nrows) > MAX_ROWS:
-        raise MemoryError("%s spans %d rows; its row table would need %.1f GiB "
+    if not fits(nrows):
+        raise MemoryError("row table of %s: %d rows would need %.1f GiB "
                           "(limit MAX_ROWS=%d rows). Translate the region or split it "
                           "into parts that lie closer together"
                           % (what, int(nrows), (int(nrows) + 1) * 8 / 2 ** 30, MAX_ROWS))

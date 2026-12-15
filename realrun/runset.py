@@ -780,17 +780,23 @@ def _setop(a: RunSet, b: RunSet, op: int, keep, wb: int, native="auto") -> RunSe
         if ext is None:
             ext = b.extent
         if a.space == b.space:
-            space, pa, pb = a.space, a.row_ptr, b.row_ptr
+            space, ka = a.space, None
         else:
             _, space, ka, kb = _combine(a, b)
-            pa = _ptr_from_keys(ka, space.size)
-            pb = _ptr_from_keys(kb, space.size)
-        p, s, e = _native.setop(space.size, pa, a.ustarts, a.uends, pb, b.ustarts, b.uends,
-                                op)
-        if ext is not None and space == _extent_space(ext):
-            # both operands are clipped to the same extent, so the result is too
-            return RunSet(a.ndim, None, s, e, space, a.frame, a.quantum, ext, ptr=p)
-        return a._like(_keys_from_ptr(p), s, e, space, normalized=True, extent=ext)
+        # the C engine reads dense row tables over ``space``; past MAX_ROWS rows the NumPy
+        # sweep (which needs none) gives the same result, unless C was asked for by name
+        if K.fits(space.size) or native == "on":
+            if ka is None:
+                pa, pb = a.row_ptr, b.row_ptr
+            else:
+                pa = _ptr_from_keys(ka, space.size)
+                pb = _ptr_from_keys(kb, space.size)
+            p, s, e = _native.setop(space.size, pa, a.ustarts, a.uends, pb, b.ustarts,
+                                    b.uends, op)
+            if ext is not None and space == _extent_space(ext):
+                # both operands are clipped to the same extent, so the result is too
+                return RunSet(a.ndim, None, s, e, space, a.frame, a.quantum, ext, ptr=p)
+            return a._like(_keys_from_ptr(p), s, e, space, normalized=True, extent=ext)
     ext, space, ka, kb = _combine(a, b)
     if native == "on":
         raise RuntimeError("native layer unavailable: %s" % _native.status()["reason"])

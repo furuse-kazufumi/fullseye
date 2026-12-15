@@ -1,7 +1,8 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Regions whose rows lie far apart: holes, fill_up and the skeleton squeeze the empty
 rows and give the same result as on pixel masks; any other row table larger than
-``MAX_ROWS`` is refused with MemoryError before it is allocated."""
+``MAX_ROWS`` is refused with MemoryError before it is allocated; the C engines, which read
+dense row tables, hand such sets to the NumPy engines (the same result)."""
 from collections import deque
 
 import numpy as np
@@ -9,6 +10,7 @@ import pytest
 
 import realrun as R
 from realrun import _keys as K
+from realrun import _native
 from realrun.runset import RunSet
 
 BIG = 2 ** 31
@@ -149,17 +151,46 @@ def test_rows_at_the_ends_of_int32():
         ((-BIG, BIG), (0.0, 8.0))
 
 
+def _parts(Z):
+    if R.is_family(Z):
+        return [_parts(R.only(R.select(Z, [k]))) for k in range(R.count(Z))]
+    return (Z.rows().tolist(), Z.starts.tolist(), Z.ends.tolist())
+
+
+def test_far_rows_take_the_numpy_path_with_the_same_result():
+    # Past MAX_ROWS rows the C engines would need a dense row table; "auto" takes the
+    # NumPy path instead, so the result does not depend on whether C is present.
+    X = RunSet.from_rows([-BIG, -BIG + 1, BIG - 1], [0, 1.5, 0], [3, 4, 3])
+    Y = RunSet.from_rows([-BIG + 1, 5, BIG - 2], [2, 0, 1], [6, 2, 2])
+    for f in (lambda n: R.dilate(X, R.box((1, 1)), native=n),
+              lambda n: R.erode(R.dilate(X, R.box((1, 1)), native=n), R.box((1, 1)),
+                                native=n),
+              lambda n: R.connection(X, native=n),
+              lambda n: R.union(X, Y, native=n), lambda n: R.intersection(X, Y, native=n),
+              lambda n: R.difference(X, Y, native=n),
+              lambda n: R.symmetric_difference(X, Y, native=n)):
+        assert _parts(f("auto")) == _parts(f("off"))
+    assert _parts(R.dilate(X, R.box((1, 1)))) == (
+        [[-BIG - 1], [-BIG], [-BIG + 1], [-BIG + 2], [BIG - 2], [BIG - 1], [BIG]],
+        [-1.0, -1.0, -1.0, 0.5, -1.0, -1.0, -1.0], [4.0, 5.0, 5.0, 5.0, 4.0, 4.0, 4.0])
+    assert R.count(R.connection(X)) == 2
+    assert R.euler_number(X) == 2
+    assert R.boundary(X).equals(X)
+    assert len(R.contours(X)) == 2
+
+
+@pytest.mark.skipif(not _native.available(), reason="native layer unavailable")
+def test_native_on_names_the_limit():
+    X = RunSet.from_rows([-BIG, BIG - 1], [0, 0], [3, 3])
+    Y = RunSet.from_rows([0], [0], [1])
+    with pytest.raises(MemoryError, match="MAX_ROWS"):
+        R.dilate(X, R.box((1, 1)), native="on")
+    with pytest.raises(MemoryError, match="MAX_ROWS"):
+        R.union(X, Y, native="on")
+
+
 def test_row_tables_past_the_limit_are_refused(monkeypatch):
     X = RunSet.from_rows([-BIG, BIG - 1], [0, 0], [3, 3])
-    for f in (lambda: R.dilate(X, R.box((1, 1))), lambda: R.connection(X),
-              lambda: R.contours(X), lambda: R.euler_number(X),
-              lambda: R.boundary(X), lambda: R.convex_fill(X)):
-        # The NumPy paths need no row table and may finish; the C paths and the convex
-        # fill must refuse at once with the limit named, never run out of memory.
-        try:
-            f()
-        except MemoryError as e:
-            assert "MAX_ROWS" in str(e)
     with pytest.raises(MemoryError, match="MAX_ROWS"):
         R.convex_fill(X)
     monkeypatch.setattr(K, "MAX_ROWS", 100)
