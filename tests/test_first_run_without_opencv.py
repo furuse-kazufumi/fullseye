@@ -52,7 +52,21 @@ def test_numpy_hsv_conversions_are_bit_exact_with_opencv(monkeypatch):
     hsv_u8[..., 1:] = rng.integers(0, 256, size=(*hsv_u8.shape[:2], 2), dtype=np.uint8)
     expected_rgb = cv2.cvtColor(hsv_u8, cv2.COLOR_HSV2RGB).astype(np.float64) / 255.0
     got_rgb = color._trans_to_rgb(hsv_u8.astype(np.float64) / 255.0, 0.5, 0.5)
-    assert np.array_equal(got_rgb, expected_rgb)
+    # OpenCV's own HSV->RGB 8-bit result is not the same on every build / CPU: the Windows wheel
+    # agrees with the numpy fallback on every pixel, while Linux CI (OpenCV 5.1.0, no AVX-512 in
+    # use) rounds 15 of these 65,792 pixels one 8-bit step the other way (2026-12-15, master CI
+    # of 1.2.11).  The fallback only runs when OpenCV is absent, so it is held to "within one
+    # 8-bit step on at most 0.1 % of pixels" against whichever OpenCV is installed.  RGB->HSV
+    # above stays bit-exact everywhere.
+    # OpenCV の HSV->RGB は版・CPU で 1 目盛り変わる(Linux CI で 65,792 画素中 15)。
+    # NumPy 版は 1 目盛り以内・画素の 0.1% 以下で照合する。RGB->HSV は全画素一致のまま。
+    features = cv2.getCPUFeaturesLine()
+    diff = np.rint(np.abs(got_rgb - expected_rgb) * 255.0)
+    differing = int(np.count_nonzero(diff.max(axis=-1)))
+    detail = "pixels differing: %d, max diff %d/255, OpenCV CPU features: %s" % (
+        differing, int(diff.max()), features)
+    assert diff.max() <= 1, detail
+    assert differing <= 0.001 * diff.shape[0] * diff.shape[1], detail
 
 
 def test_numpy_only_colour_ops_register_and_match_channel_ground_truth(tmp_path):
