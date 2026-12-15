@@ -238,3 +238,34 @@ def test_granulometry_each_3d_and_modes():
     assert np.allclose(u, R.granulometry(R.union_all(F), [0, 2]))
     with pytest.raises(TypeError):
         R.granulometry(F, [0, 2])
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_size_map_matches_the_sieve(seed):
+    X = _rs(_blobs(seed))
+    sizes = [0, 1, 2, 3.5, 5, 8]
+    F = R.size_map(X, sizes)
+    assert R.count(F) == len(sizes)
+    a = R.area(F, family="each")
+    g = R.granulometry(X, sizes)
+    assert np.allclose(a[:-1], R.pattern_spectrum(X, sizes)) and np.isclose(a[-1], g[-1])
+    assert R.union_all(F).equals(X) and np.isclose(a.sum(), X.area())
+    for i in range(len(sizes)):              # disjoint, and the points at size >= r_i
+        for j in range(i + 1, len(sizes)):
+            assert len(R.intersection(F[i], F[j])) == 0
+        kept = R.union_all(R.select(F, list(range(i, len(sizes)))))
+        assert np.isclose(kept.area(), g[i])
+    # a point's class is the largest listed disc that fits around it
+    big = np.zeros((40, 60), bool)
+    big[5:35, 5:35] = True                 # a 30 x 30 square
+    big[18:22, 35:55] = True               # a 4-wide bar
+    S = R.size_map(_rs(big), [0, 1, 5])
+    assert R.contains(S[2], (20.5, 20.5)) and R.contains(S[1], (20.5, 45.5))
+
+
+def test_size_map_real_endpoints_and_start():
+    X = RunSet.from_rows(np.arange(10), np.full(10, 0.25), np.full(10, 9.75))
+    F = R.size_map(X, [0, 2])
+    assert R.union_all(F).equals(X)
+    G = R.size_map(X, [2])
+    assert R.count(G) == 1 and G[0].equals(R.opening(X, R.disc(2)))

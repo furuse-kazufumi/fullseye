@@ -91,7 +91,7 @@ from .invariants import (moments_2nd_invar, moments_2nd_rel_invar, moments_3rd_i
 from .skelgraph import skeleton_endpoints, skeleton_junctions, split_skeleton
 from .granulo import (area_close, area_open, closing_by_reconstruction, granulometry,
                       morph_skeleton, morph_skeleton_reconstruct, opening_by_reconstruction,
-                      pattern_spectrum)
+                      pattern_spectrum, size_map)
 from .grow import expand_regions, influence_zones
 from .nd import extrude, project, slice_at
 from .scanfill import scan_fill
@@ -126,7 +126,7 @@ __all__ = [
     "polygon_lengths", "project", "rank_region", "reconstruct", "rectangle",
     "reduce_domain", "region_thickness", "roundness", "run_lengths", "run_stats",
     "runlength_distribution", "scan_fill", "select", "select_point", "select_runs",
-    "select_shape", "select_shape_std", "signed_distance", "skeleton",
+    "select_shape", "select_shape_std", "signed_distance", "size_map", "skeleton",
     "skeleton_endpoints", "skeleton_junctions", "slice_at", "smallest_circle",
     "smallest_rectangle2", "sort_by", "sphere", "sphericity", "sphericity_crofton",
     "split_skeleton", "split_touching", "surface_area", "surface_area_crofton",

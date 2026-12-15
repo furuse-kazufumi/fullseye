@@ -28,8 +28,8 @@ from .morph import closing, dilate, erode, opening
 from .runset import RunSet, complement, difference, intersection, union
 
 __all__ = ["morph_skeleton", "morph_skeleton_reconstruct", "granulometry",
-           "pattern_spectrum", "area_open", "area_close", "opening_by_reconstruction",
-           "closing_by_reconstruction"]
+           "pattern_spectrum", "size_map", "area_open", "area_close",
+           "opening_by_reconstruction", "closing_by_reconstruction"]
 
 
 def _unit_box(ndim):
@@ -181,6 +181,31 @@ def pattern_spectrum(X, sizes, *, shape="round", kind="opening", sieve=True,
                      family=family, native=native)
     d = -np.diff(a, axis=-1) if kind == "opening" else np.diff(a, axis=-1)
     return d
+
+
+def size_map(X, sizes, *, shape="round", border="ignore", family=None, native="auto"):
+    """Split the region by size: element ``i`` of the returned family holds the points
+    that the sieve of :func:`granulometry` keeps at ``sizes[i]`` but not at
+    ``sizes[i + 1]`` (the last element: kept at the largest size).  A point's size is
+    the largest listed ``r`` such that it lies in an opening by ``B_r`` -- for round
+    elements the radius of the largest ball (disc) inside the region that covers it,
+    so ``2 r`` is the local thickness (Hildebrand and Ruegsegger) on the listed sizes.
+    Points that no opening at ``sizes[0]`` keeps belong to no element, so start with
+    size 0 to cover the whole region.  ``area(F, family="each")`` is the pattern
+    spectrum with the last area appended, and the elements are disjoint with real
+    endpoints kept.  ``shape``, ``border``: as in :func:`granulometry`."""
+    X = _single(X, family, "size_map")
+    v = _sizes(sizes, shape)
+    parts = [None] * len(v)
+    run = None
+    for i in range(len(v) - 1, -1, -1):
+        r = v[i]
+        Y = X if r == 0 else opening(X, _element(shape, X.ndim, r), border=border,
+                                     native=native)
+        nxt = run
+        run = Y if run is None else union(run, Y, native=native)
+        parts[i] = run if nxt is None else difference(run, nxt, native=native)
+    return FM.family_of(*[p.with_extent(X.extent) for p in parts])
 
 
 # ---------------------------------------------------------- area and reconstruction ---
