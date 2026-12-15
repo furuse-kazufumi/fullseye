@@ -80,8 +80,9 @@ from .runset import (DEFAULT_QUANTUM, Frame, RunSet, complement, difference, int
                      symmetric_difference, translate, union)
 from .region import (boundary, boundary_measure, clear_border, clip, contains, rank_region,
                      euler_number, fill_up, fill_up_shape, gradient, holes, mirror, moments,
-                     partition, partition_dynamic, rectangle, run_stats, select_point,
-                     select_runs, select_shape_std, transpose, zoom)
+                     partition, partition_dynamic, rectangle, run_lengths, run_stats,
+                     runlength_distribution, select_point, select_runs, select_shape_std,
+                     transpose, zoom)
 from .se import (StructElem, ball, box, cross, disc, from_footprint, from_rows, line,
                  polygon_lengths, sphere)
 from .shape import central_moments, circularity, hu_moments, roundness
@@ -123,12 +124,12 @@ __all__ = [
     "opening_by_reconstruction", "partition", "partition_dynamic", "pattern_spectrum",
     "pixel_contour", "point_distance", "polygon_area", "polygon_lengths", "project",
     "rank_region", "reconstruct", "rectangle", "reduce_domain", "region_thickness",
-    "roundness", "run_stats", "scan_fill", "select", "select_point", "select_runs",
-    "select_shape", "select_shape_std", "signed_distance", "skeleton",
-    "skeleton_endpoints", "skeleton_junctions", "slice_at", "smallest_circle",
-    "smallest_rectangle2", "sort_by", "sphere", "sphericity", "sphericity_crofton",
-    "split_skeleton", "split_touching", "surface_area", "surface_area_crofton",
-    "symmetric_difference", "thickening", "thickening_golay", "thickening_seq", "thinning",
-    "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate", "transpose",
-    "union", "union_all", "zoom"
+    "roundness", "run_lengths", "run_stats", "runlength_distribution", "scan_fill",
+    "select", "select_point", "select_runs", "select_shape", "select_shape_std",
+    "signed_distance", "skeleton", "skeleton_endpoints", "skeleton_junctions", "slice_at",
+    "smallest_circle", "smallest_rectangle2", "sort_by", "sphere", "sphericity",
+    "sphericity_crofton", "split_skeleton", "split_touching", "surface_area",
+    "surface_area_crofton", "symmetric_difference", "thickening", "thickening_golay",
+    "thickening_seq", "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat",
+    "translate", "transpose", "union", "union_all", "zoom"
 ]

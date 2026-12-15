@@ -502,3 +502,46 @@ def test_transpose():
     assert G.transpose(T).equals(X)
     with pytest.raises(ValueError):
         G.transpose(RunSet.from_rows([0], [0.5], [2.0]))
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_run_lengths_and_distribution(shape):
+    m = _mask(shape, 8)
+    X = _rs(m)
+    runs = _dense_runs(m)
+    ln = np.array([e - s for _, s, e in runs], float)
+    assert np.array_equal(np.sort(G.run_lengths(X)), np.sort(ln))
+    gaps = []
+    for (i1, s1, e1), (i2, s2, e2) in zip(runs, runs[1:]):
+        if i1 == i2:
+            gaps.append(s2 - e1)
+    assert np.array_equal(np.sort(G.run_lengths(X, gaps=True)), np.sort(gaps))
+    edges = np.arange(0, max(shape) + 2) + 0.5
+    assert np.array_equal(G.runlength_distribution(X, edges), np.histogram(ln, edges)[0])
+    assert np.array_equal(G.runlength_distribution(X, edges, gaps=True),
+                          np.histogram(np.array(gaps, float), edges)[0])
+
+
+def test_run_lengths_real_endpoints_and_family():
+    X = RunSet.from_rows([0, 0, 1], [0.25, 4.0, 1.5], [2.0, 9.75, 2.125])
+    assert np.allclose(G.run_lengths(X), [1.75, 5.75, 0.625])
+    assert np.allclose(G.run_lengths(X, gaps=True), [2.0])
+    assert np.array_equal(G.runlength_distribution(X, [0, 1, 2, 6]), [1, 1, 1])
+    m = _mask((20, 30), 7)
+    F = R.connection(_rs(m))
+    F = R.concat(F, R.RunFamily.empty(1, 2, extent=F.extent))
+    each = G.run_lengths(F, family="each")
+    assert len(each) == R.count(F) and len(each[-1]) == 0
+    edges = [0.5, 1.5, 2.5, 4.5, 30]
+    h = G.runlength_distribution(F, edges, family="each")
+    g = G.runlength_distribution(F, edges, gaps=True, family="each")
+    for i, x in enumerate(F):
+        assert np.array_equal(each[i], G.run_lengths(x))
+        assert np.array_equal(h[i], G.runlength_distribution(x, edges))
+        assert np.array_equal(g[i], G.runlength_distribution(x, edges, gaps=True))
+    assert np.array_equal(G.runlength_distribution(F, edges, family="union"),
+                          G.runlength_distribution(R.union_all(F), edges))
+    with pytest.raises(TypeError):
+        G.run_lengths(F)
+    with pytest.raises(ValueError):
+        G.runlength_distribution(m.any() and _rs(m), [2, 1])

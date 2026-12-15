@@ -14,7 +14,8 @@ Kinds (see the family module): :func:`boundary`, :func:`gradient`, :func:`fill_u
 family with ``family="each"``; :func:`holes`, :func:`partition` and :func:`partition_dynamic` split
 one region into a family; :func:`select_point`, :func:`select_shape_std` and
 :func:`clear_border` restructure a family;
-:func:`contains`, :func:`run_stats`, :func:`boundary_measure` and :func:`moments` are
+:func:`contains`, :func:`run_stats` (with :func:`run_lengths` and
+:func:`runlength_distribution`), :func:`boundary_measure` and :func:`moments` are
 features (one value, or one per element with ``family="each"``).
 """
 from __future__ import annotations
@@ -341,6 +342,52 @@ def run_stats(X, *, family=None):
     if each:
         return out
     return {k: float(v[0]) for k, v in out.items()}
+
+
+def _lengths(F, gaps):
+    """``(element, length)`` of every run (or of every gap between two runs of one row),
+    in run coordinates, from a family's sorted runs."""
+    el = F.elem
+    if not gaps:
+        return el, (F.uends - F.ustarts) * F.quantum
+    if len(el) < 2:
+        return el[:0], np.zeros(0)
+    same = (el[1:] == el[:-1]) & np.all(F.coords[1:] == F.coords[:-1], axis=1)
+    return el[1:][same], (F.ustarts[1:][same] - F.uends[:-1][same]) * F.quantum
+
+
+def run_lengths(X, *, gaps=False, family=None):
+    """Lengths of the runs along the last axis (``gaps=True``: of the gaps between two
+    runs of the same row; the space before the first and after the last run of a row is
+    not a gap), in run coordinates and in row order.  Real endpoints give real lengths.
+    ``family="each"``: a list with one array per element."""
+    X, each = _dispatch(X, family, "run_lengths")
+    F = X if each else FM.family_of(X)
+    el, ln = _lengths(F, gaps)
+    if not each:
+        return ln
+    cut = np.searchsorted(el, np.arange(1, F.count()))
+    return np.split(ln, cut)
+
+
+def runlength_distribution(X, edges, *, gaps=False, family=None):
+    """Histogram of :func:`run_lengths` over the increasing bin ``edges`` (as
+    :func:`numpy.histogram`: ``[e_i, e_{i+1})`` with the last bin closed; lengths outside
+    are not counted).  Real-endpoint lengths fall between whole-pixel edges, so pick the
+    edges for the lengths you expect, e.g. ``np.arange(0, 33) + 0.5``.
+    ``family="each"``: one row per element."""
+    e = np.asarray(edges, np.float64).reshape(-1)
+    if len(e) < 2 or not np.all(np.isfinite(e)) or np.any(np.diff(e) <= 0):
+        raise ValueError("edges must be at least two increasing finite numbers")
+    X, each = _dispatch(X, family, "runlength_distribution")
+    F = X if each else FM.family_of(X)
+    el, ln = _lengths(F, gaps)
+    nb = len(e) - 1
+    b = np.searchsorted(e, ln, side="right") - 1
+    b[ln == e[-1]] = nb - 1
+    ok = (b >= 0) & (b < nb)
+    h = np.bincount(el[ok] * nb + b[ok], minlength=F.count() * nb).reshape(F.count(), nb)
+    return h if each else h[0]
 
 
 # ------------------------------------------------------------- exact measures ---
