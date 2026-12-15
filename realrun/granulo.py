@@ -142,23 +142,32 @@ def granulometry(X, sizes, *, shape="round", kind="opening", sieve=True,
     closings at every listed size ``>= r``.  The areas are then non-increasing
     (openings) or non-decreasing (closings) for any element.  ``sieve=False`` gives the
     plain areas of ``opening(X, B_r)`` / ``closing(X, B_r)``; for boxes the two agree.
-    ``border`` as in :func:`realrun.morph.opening`."""
-    X = _single(X, family, "granulometry")
+    ``border`` as in :func:`realrun.morph.opening`.
+
+    A family with ``family="each"`` gives one row per element (shape ``(count,
+    len(sizes))``): each element is sieved on its own, so the size distribution of every
+    grain comes from one batched opening per size.  ``family="union"`` merges first."""
     if kind not in ("opening", "closing"):
         raise ValueError("kind must be 'opening' or 'closing', got %r" % (kind,))
+    each = FM.is_family(X) and family == "each"
+    if each:
+        FM.check_mode(family)
+    else:
+        X = _single(X, family, "granulometry")
     v = _sizes(sizes, shape)
     op = opening if kind == "opening" else closing
     acc = intersection if kind == "closing" else union
-    out = np.empty(len(v))
+    fam = {"family": "each"} if each else {}
+    out = np.empty((FM.count(X), len(v)) if each else len(v))
     run = None
     for i in range(len(v) - 1, -1, -1):
         r = v[i]
         Y = X if r == 0 else op(X, _element(shape, X.ndim, r), border=border,
-                                native=native)
+                                native=native, **fam)
         if sieve:
-            run = Y if run is None else acc(run, Y)
+            run = Y if run is None else acc(run, Y, native=native, **fam)
             Y = run
-        out[i] = Y.area()
+        out[..., i] = FM.area(Y, family="each", native=native) if each else Y.area()
     return out
 
 
@@ -166,10 +175,11 @@ def pattern_spectrum(X, sizes, *, shape="round", kind="opening", sieve=True,
                      border="ignore", family=None, native="auto"):
     """Area removed between consecutive sizes: ``A(r_i) - A(r_{i+1})`` for openings,
     ``A(r_{i+1}) - A(r_i)`` for closings (``len(sizes) - 1`` values, all ``>= 0`` with
-    ``sieve=True``), from :func:`granulometry`."""
+    ``sieve=True``), from :func:`granulometry`; one row per element with
+    ``family="each"``."""
     a = granulometry(X, sizes, shape=shape, kind=kind, sieve=sieve, border=border,
                      family=family, native=native)
-    d = -np.diff(a) if kind == "opening" else np.diff(a)
+    d = -np.diff(a, axis=-1) if kind == "opening" else np.diff(a, axis=-1)
     return d
 
 

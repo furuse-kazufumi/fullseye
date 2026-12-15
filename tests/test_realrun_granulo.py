@@ -200,3 +200,41 @@ def test_reconstruction_filters():
     assert np.array_equal(Cr.to_dense(), want)
     with pytest.raises(ValueError):
         R.closing_by_reconstruction(Y.with_extent(None), se)
+
+
+def _each_ref(F, sizes, **kw):
+    return np.array([R.granulometry(R.only(R.select(F, [i])), sizes, **kw)
+                     for i in range(R.count(F))])
+
+
+@pytest.mark.parametrize("seed", range(3))
+@pytest.mark.parametrize("native", ["auto", "off"])
+def test_granulometry_each_element(seed, native):
+    F = R.connection(_rs(_blobs(seed)))
+    sizes = [0, 1, 2, 3.5, 5]
+    a = R.granulometry(F, sizes, family="each", native=native)
+    assert a.shape == (R.count(F), len(sizes))
+    assert np.allclose(a, _each_ref(F, sizes))
+    assert np.allclose(a[:, 0], R.area(F, family="each"))
+    ps = R.pattern_spectrum(F, sizes, family="each", native=native)
+    assert ps.shape == (R.count(F), len(sizes) - 1) and np.all(ps >= 0)
+    c = R.granulometry(F, [0, 1, 2], kind="closing", shape="box", family="each",
+                       native=native)
+    assert np.allclose(c, _each_ref(F, [0, 1, 2], kind="closing", shape="box"))
+    plain = R.granulometry(F, sizes, sieve=False, family="each", native=native)
+    assert np.allclose(plain, _each_ref(F, sizes, sieve=False))
+
+
+def test_granulometry_each_3d_and_modes():
+    m = np.zeros((14, 16, 30), bool)
+    zz, yy, xx = np.mgrid[:14, :16, :30]
+    m |= (zz - 7) ** 2 + (yy - 8) ** 2 + (xx - 7) ** 2 <= 25
+    m |= (zz - 7) ** 2 + (yy - 8) ** 2 + (xx - 22) ** 2 <= 9
+    F = R.connection(_rs(m))
+    a = R.granulometry(F, [0, 2, 4, 5], family="each")
+    assert np.allclose(a, _each_ref(F, [0, 2, 4, 5]))
+    assert a[np.argmax(a[:, 0]), 3] > 0 and a[np.argmin(a[:, 0]), 2] == 0
+    u = R.granulometry(F, [0, 2], family="union")
+    assert np.allclose(u, R.granulometry(R.union_all(F), [0, 2]))
+    with pytest.raises(TypeError):
+        R.granulometry(F, [0, 2])
