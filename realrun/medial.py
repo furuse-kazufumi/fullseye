@@ -201,35 +201,46 @@ def _label(mk, offs):
 
 
 def _flood(D, inside, lab, offs):
-    """Flood ``inside`` from the labels in order of decreasing ``D``; pixels reached by
-    two labels become -1 and stop the flood."""
+    """Flood ``inside`` from the labels in order of decreasing ``D`` (ties: first queued
+    first); pixels reached by two labels become -1 and stop the flood.  Works on flat
+    indices of the arrays padded by one pixel, so no bounds are checked."""
     shape = D.shape
+    pad = tuple(n + 2 for n in shape)
+    ins = np.pad(inside, 1).reshape(-1)
+    lb = np.pad(lab, 1).reshape(-1)
+    dd = np.pad(D, 1).reshape(-1)
+    st = np.cumprod((1,) + pad[:0:-1])[::-1]
+    dl = [int(np.dot(o, st)) for o in offs]
+    queued = lb != 0
     heap = []
-    queued = lab != 0
     tick = itertools.count()
+    push, pop = heapq.heappush, heapq.heappop
 
-    def push(c):
-        for o in offs:
-            q = tuple(a + b for a, b in zip(c, o))
-            if all(0 <= v < s for v, s in zip(q, shape)) and inside[q] and not queued[q]:
+    def grow(c):
+        for d in dl:
+            q = c + d
+            if ins[q] and not queued[q]:
                 queued[q] = True
-                heapq.heappush(heap, (-D[q], next(tick), q))
+                push(heap, (-dd[q], next(tick), q))
 
-    for c in zip(*np.nonzero(lab > 0)):
-        push(c)
+    for c in np.flatnonzero(lb > 0).tolist():
+        grow(c)
     while heap:
-        _, _, c = heapq.heappop(heap)
-        seen = set()
-        for o in offs:
-            q = tuple(a + b for a, b in zip(c, o))
-            if all(0 <= v < s for v, s in zip(q, shape)) and lab[q] > 0:
-                seen.add(int(lab[q]))
-        if len(seen) == 1:
-            lab[c] = seen.pop()
-            push(c)
-        else:
-            lab[c] = -1
-    return lab
+        c = pop(heap)[2]
+        first = 0
+        for d in dl:
+            v = lb[c + d]
+            if v > 0:
+                if not first:
+                    first = v
+                elif v != first:
+                    first = -1
+                    break
+        lb[c] = first if first else -1
+        if first > 0:
+            grow(c)
+    core = tuple(slice(1, n + 1) for n in shape)
+    return lb.reshape(pad)[core]
 
 
 def split_touching(X, h=1.0, connectivity=None, *, border="ignore", box=None):
@@ -258,7 +269,20 @@ def split_touching(X, h=1.0, connectivity=None, *, border="ignore", box=None):
     if np.isinf(D).any():
         raise ValueError("no pixel of the box lies outside the region; use "
                          "border='background' or a larger box")
-    lab, n = _label(_hmax_markers(D, inside, float(h), offs), offs)
-    lab = _flood(D, inside, lab, offs)
-    return FM.family_of(*[intersection(X, _pixels(lab == k, box, X)) for k in range(1, n + 1)],
-                        ndim=X.ndim)
+    # The blobs do not touch one another, so each is done alone in its own box.
+    parts = []
+    for C in FM.connection(RunSet.from_dense(inside, extent=False), len(offs)):
+        (lo, hi) = zip(*C.bbox())
+        sl = tuple(slice(int(a), int(np.ceil(b))) for a, b in zip(lo, hi))
+        parts.append((sl, C.to_dense(tuple((t.start, t.stop) for t in sl))))
+    mk = np.zeros(D.shape, bool)
+    for sl, m in parts:
+        mk[sl] |= _hmax_markers(D[sl], m, float(h), offs)
+    lab, n = _label(mk, offs)
+    for sl, m in parts:
+        lab[sl] = np.where(m, _flood(D[sl], m, np.where(m, lab[sl], 0), offs), lab[sl])
+    lo = [int(b[0]) for b in box]
+    F = FM.from_labels(np.maximum(lab, 0), count=n, frame=X.frame, quantum=X.quantum,
+                       extent=False)
+    return FM.family_of(*[intersection(X, translate(P, lo).with_extent(X.extent))
+                          for P in F], ndim=X.ndim)

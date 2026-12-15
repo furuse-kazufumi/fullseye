@@ -135,6 +135,22 @@ def test_real_endpoints_kept_and_reproducible():
     assert right.ends[right.rows()[:, 0] == 25].max() == pytest.approx(64.75)
 
 
+def test_separate_blobs_split_as_if_alone():
+    # blobs that do not touch are cut on their own: the joint split is the union of the
+    # splits of each blob in the same box (the order follows the markers' scan order)
+    for shape, groups in (((60, 90), [[(15, 15, 9), (15, 30, 10)], [(40, 60, 11), (45, 75, 8)],
+                                      [(45, 15, 7)]]),
+                          ((20, 20, 40), [[(6, 6, 8, 5), (6, 6, 17, 6)], [(14, 14, 30, 5)]])):
+        X = RunSet.from_dense(_balls(shape, [c for g in groups for c in g]))
+        for conn in (None, 4 if len(shape) == 2 else 6):
+            F = list(R.split_touching(X, connectivity=conn))
+            alone = [p for g in groups for p in
+                     R.split_touching(RunSet.from_dense(_balls(shape, g)), connectivity=conn)]
+            assert len(F) == len(alone)
+            for p in alone:
+                assert sum(p.equals(q) for q in F) == 1
+
+
 def test_split_refusals():
     X = RunSet.from_dense(_balls((20, 20), [(10, 10, 6)]))
     with pytest.raises(ValueError):
