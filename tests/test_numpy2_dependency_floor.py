@@ -7,6 +7,7 @@ from pathlib import Path
 
 from packaging.markers import default_environment
 from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +35,27 @@ def test_runtime_and_both_build_systems_require_numpy_2():
         numpy = _named(requirements, "numpy")
         assert len(numpy) == 1
         assert str(numpy[0].specifier) == ">=2.0"
+
+
+def test_setup_fallback_requirements_match_pyproject_for_every_extra():
+    """Checkout fallbacks equal their declared requirements / 全 extra の下限と marker をそろえる。"""
+    from fullseye import setup_cmd
+
+    project = _toml(ROOT / "pyproject.toml")["project"]
+    extras = project["optional-dependencies"]
+    core = [Requirement(text) for text in project["dependencies"]]
+    assert set(setup_cmd._FALLBACK_REQ) <= set(extras)
+    for extra, fallback_texts in setup_cmd._FALLBACK_REQ.items():
+        fallback_requirements = [Requirement(text) for text in fallback_texts]
+        fallback = {canonicalize_name(req.name): req for req in fallback_requirements}
+        assert len(fallback) == len(fallback_requirements), extra
+        declared_texts = extras[extra]
+        declared = [Requirement(text) for text in declared_texts] if declared_texts else core
+        matching = {canonicalize_name(req.name): req for req in declared
+                    if canonicalize_name(req.name) in fallback}
+        assert matching == fallback, extra
+        if declared_texts:
+            assert len(declared) == len(fallback), extra
 
 
 def test_mediapipe_marker_resolves_for_four_platform_environments():

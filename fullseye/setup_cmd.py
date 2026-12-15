@@ -54,8 +54,8 @@ _FALLBACK_REQ = {
     # gui is an empty compatibility extra, but keep the standard requirement here
     # so checkout-side diagnostics and regression tests share one exact constraint.
     "gui": ["PySide6-Essentials>=6.5,!=6.12.0"],
-    "opencv": ["opencv-python>=4.8.1.78"],
-    "wavelets": ["PyWavelets>=1.4"],
+    "opencv": ["opencv-python>=4.10.0.84"],
+    "wavelets": ["PyWavelets>=1.6"],
     "gpu": ["torch>=2.13", "kornia>=0.9", "cupy-cuda12x>=14; platform_system != 'Darwin'"],
     "gi": ["mitsuba>=3.5"],
     "extra": ["mahotas>=1.4", "SimpleITK>=2.2"],
@@ -379,7 +379,7 @@ def format_report(info: Dict[str, object], lang: str) -> str:
 
 # --------------------------------------------------------------------------- pip
 def requirements_for(extras: Sequence[str]) -> List[str]:
-    """extras に対応する任意要件(``opencv-python>=4.8.1.78`` など)。fullseye 自身は入れ直さない。"""
+    """extras に対応する任意要件(``opencv-python>=4.10.0.84`` など)。fullseye 自身は入れ直さない。"""
     out: List[str] = []
     try:
         reqs = importlib.metadata.requires("fullseye") or []
