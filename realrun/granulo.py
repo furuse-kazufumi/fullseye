@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""Morphological skeleton by openings (Lantuejoul) and its reconstruction, on real runs
-in any dimension.
+"""Morphological skeleton by openings (Lantuejoul) and its reconstruction, size
+distributions (granulometry and pattern spectrum), area opening and closing, and
+opening and closing by reconstruction, on real runs in any dimension.
 
 With an element ``B`` and ``X (-) nB`` the erosion repeated ``n`` times::
 
@@ -13,16 +14,22 @@ plane is unbounded, so the identity holds at every edge), which makes both direc
 exact for any integer element and for real endpoints.  The usual element is the 3 x 3
 box (``n`` then counts chessboard steps); the unit cross counts city-block steps, and a
 disc or ball gives the skeleton of that element's multiples.
+
+The size distribution measures the area left by the opening (or added by the closing)
+with an element of growing size; with exact digital discs and balls on runs, the areas
+are exact for real endpoints too.
 """
 from __future__ import annotations
 
 import numpy as np
 
 from . import family as FM
-from .morph import dilate, erode, opening
-from .runset import RunSet, difference, union
+from .morph import closing, dilate, erode, opening
+from .runset import RunSet, complement, difference, intersection, union
 
-__all__ = ["morph_skeleton", "morph_skeleton_reconstruct"]
+__all__ = ["morph_skeleton", "morph_skeleton_reconstruct", "granulometry",
+           "pattern_spectrum", "area_open", "area_close", "opening_by_reconstruction",
+           "closing_by_reconstruction"]
 
 
 def _unit_box(ndim):
@@ -95,3 +102,124 @@ def morph_skeleton_reconstruct(S, se=None, *, n_min=0, native="auto"):
         if k >= n_min:
             R = union(R, parts[k], native=native)
     return R.with_extent(S.extent)
+
+
+# ------------------------------------------------------------- size distributions ---
+def _element(shape, ndim, r):
+    from .se import box, sphere
+    if callable(shape):
+        return shape(r)
+    if shape == "round":
+        return sphere(ndim, r)
+    if shape == "box":
+        return box((int(r),) * (ndim - 1) + (float(r),))
+    raise ValueError("shape must be 'round', 'box' or a callable size -> element, got %r"
+                     % (shape,))
+
+
+def _sizes(sizes, shape):
+    v = np.asarray(sizes, np.float64).reshape(-1)
+    if not len(v) or not np.all(np.isfinite(v)) or np.any(v < 0):
+        raise ValueError("sizes must be non-negative finite numbers")
+    if np.any(np.diff(v) <= 0):
+        raise ValueError("sizes must increase")
+    if shape == "box" and np.any(v != np.round(v)):
+        raise ValueError("box sizes must be whole numbers")
+    return v
+
+
+def granulometry(X, sizes, *, shape="round", kind="opening", sieve=True,
+                 border="ignore", family=None, native="auto"):
+    """Areas of the sieve by each ``r`` in the increasing ``sizes``.  ``shape``:
+    ``"round"`` (default; the exact digital disc in 2-D, ball in 3-D, radius ``r``),
+    ``"box"`` (half-width ``r`` on every axis) or a callable ``r -> element``.  Size 0 is
+    the region itself.
+
+    Exact digital discs are not nested in the sense openings need (``opening(X,
+    disc(5))`` can be larger than ``opening(X, disc(3.5))``), so with ``sieve=True``
+    (default) the opening at ``r`` is the union of the openings at every listed size
+    ``>= r`` -- itself an opening -- and the closing at ``r`` the intersection of the
+    closings at every listed size ``>= r``.  The areas are then non-increasing
+    (openings) or non-decreasing (closings) for any element.  ``sieve=False`` gives the
+    plain areas of ``opening(X, B_r)`` / ``closing(X, B_r)``; for boxes the two agree.
+    ``border`` as in :func:`realrun.morph.opening`."""
+    X = _single(X, family, "granulometry")
+    if kind not in ("opening", "closing"):
+        raise ValueError("kind must be 'opening' or 'closing', got %r" % (kind,))
+    v = _sizes(sizes, shape)
+    op = opening if kind == "opening" else closing
+    acc = intersection if kind == "closing" else union
+    out = np.empty(len(v))
+    run = None
+    for i in range(len(v) - 1, -1, -1):
+        r = v[i]
+        Y = X if r == 0 else op(X, _element(shape, X.ndim, r), border=border,
+                                native=native)
+        if sieve:
+            run = Y if run is None else acc(run, Y)
+            Y = run
+        out[i] = Y.area()
+    return out
+
+
+def pattern_spectrum(X, sizes, *, shape="round", kind="opening", sieve=True,
+                     border="ignore", family=None, native="auto"):
+    """Area removed between consecutive sizes: ``A(r_i) - A(r_{i+1})`` for openings,
+    ``A(r_{i+1}) - A(r_i)`` for closings (``len(sizes) - 1`` values, all ``>= 0`` with
+    ``sieve=True``), from :func:`granulometry`."""
+    a = granulometry(X, sizes, shape=shape, kind=kind, sieve=sieve, border=border,
+                     family=family, native=native)
+    d = -np.diff(a) if kind == "opening" else np.diff(a)
+    return d
+
+
+# ---------------------------------------------------------- area and reconstruction ---
+def area_open(X, min_area, connectivity=None, *, family=None, native="auto"):
+    """The connected components (``connectivity`` as in
+    :func:`realrun.family.connection`) whose area is at least ``min_area``."""
+    X = _single(X, family, "area_open")
+    if not len(X):
+        return X
+    F = FM.connection(X, connectivity, native=native)
+    a = FM.area(F, family="each")
+    keep = FM.select(F, a >= min_area)
+    if not FM.count(keep):
+        return difference(X, X)
+    return FM.union_all(keep).with_extent(X.extent)
+
+
+def area_close(X, min_area, connectivity=None, *, family=None, native="auto"):
+    """The region with every hole of area below ``min_area`` filled (holes as in
+    :func:`realrun.region.holes`, ``connectivity`` that of the region)."""
+    from .region import fill_up_shape
+    X = _single(X, family, "area_close")
+    if not len(X) or min_area <= 0:
+        return X
+    return fill_up_shape(X, "area", 0.0, float(np.nextafter(min_area, -np.inf)),
+                         connectivity, native=native)
+
+
+def opening_by_reconstruction(X, se, connectivity=None, *, border="ignore", family=None,
+                              native="auto"):
+    """The components of ``X`` (``connectivity``) that the erosion by ``se`` does not
+    remove whole: ``reconstruct(erode(X, se), X)``.  Unlike the opening, what is kept
+    keeps its exact shape."""
+    from .geodesic import reconstruct
+    X = _single(X, family, "opening_by_reconstruction")
+    m = erode(X, se, border=border, native=native)
+    return reconstruct(m, X, connectivity, native=native)
+
+
+def closing_by_reconstruction(X, se, connectivity=None, *, border="ignore", family=None,
+                              native="auto"):
+    """The dual inside the extent: the background components (``connectivity``) that the
+    dilation by ``se`` does not fill whole are kept as background, the others are filled:
+    ``complement(reconstruct(complement(dilate(X, se)), complement(X)))``.  Needs an
+    extent.  ``border`` is not used by the dilation; it is accepted for symmetry."""
+    from .geodesic import reconstruct
+    X = _single(X, family, "closing_by_reconstruction")
+    if X.extent is None:
+        raise ValueError("closing_by_reconstruction needs an extent for the background")
+    C = complement(X)
+    marker = complement(dilate(X, se, native=native))
+    return complement(reconstruct(marker, C, connectivity, native=native))

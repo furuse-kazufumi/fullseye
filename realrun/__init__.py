@@ -43,7 +43,8 @@ Modules:
 * :mod:`realrun.skelgraph` -- end points, junction points and branches of thin line
   sets (the post-processing of a skeleton);
 * :mod:`realrun.granulo` -- the morphological skeleton by openings (Lantuejoul) and its
-  exact reconstruction;
+  exact reconstruction, granulometry and pattern spectrum, area opening and closing,
+  opening and closing by reconstruction;
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
 """
 from __future__ import annotations
@@ -74,26 +75,30 @@ from .shape import central_moments, circularity, hu_moments, roundness
 from .invariants import (moments_2nd_invar, moments_2nd_rel_invar, moments_3rd_invar,
                          moments_central_invar, region_thickness)
 from .skelgraph import skeleton_endpoints, skeleton_junctions, split_skeleton
-from .granulo import morph_skeleton, morph_skeleton_reconstruct
+from .granulo import (area_close, area_open, closing_by_reconstruction, granulometry,
+                      morph_skeleton, morph_skeleton_reconstruct, opening_by_reconstruction,
+                      pattern_spectrum)
 from .thin import (GOLAY_LETTERS, golay_elements, skeleton, thickening, thickening_golay,
                    thickening_seq, thinning, thinning_golay, thinning_seq)
 
 __all__ = [
     "DEFAULT_QUANTUM", "DENSE_RUNS_PER_ROW", "DomainImage", "Frame", "GOLAY_LETTERS",
-    "RunFamily", "RunSet", "StructElem", "area", "ball", "bbox", "bottom_hat", "boundary",
-    "boundary_measure", "box", "central_moments", "centroid", "change_domain",
-    "circularity", "clear_border", "clip", "closing", "complement", "concat", "connection",
-    "contains", "contour_length", "contours", "convex_fill", "convex_hull", "convex_hull3",
+    "RunFamily", "RunSet", "StructElem", "area", "area_close", "area_open", "ball", "bbox",
+    "bottom_hat", "boundary", "boundary_measure", "box", "central_moments", "centroid",
+    "change_domain", "circularity", "clear_border", "clip", "closing",
+    "closing_by_reconstruction", "complement", "concat", "connection", "contains",
+    "contour_length", "contours", "convex_fill", "convex_hull", "convex_hull3",
     "convexity", "count", "crop_domain", "cross", "diameter", "difference", "dilate",
     "disc", "distance_transform", "drop_empty", "erode", "euler_number", "family_of",
     "features", "fill_up", "fill_up_shape", "from_footprint", "from_labels", "from_rows",
     "full_domain", "geodesic_dilate", "geodesic_erode", "get_domain", "golay_elements",
-    "gradient", "grey_closing", "grey_dilate", "grey_erode", "grey_opening", "hit_or_miss",
-    "holes", "hu_moments", "hull_area", "hull_volume", "inner_circle", "inner_rectangle1",
-    "intersection", "intersection_all", "is_connected", "is_disjoint", "is_empty",
-    "is_family", "last_path", "line", "mirror", "moments", "moments_2nd_invar",
-    "moments_2nd_rel_invar", "moments_3rd_invar", "moments_central_invar",
-    "morph_skeleton", "morph_skeleton_reconstruct", "only", "opening", "partition",
+    "gradient", "granulometry", "grey_closing", "grey_dilate", "grey_erode",
+    "grey_opening", "hit_or_miss", "holes", "hu_moments", "hull_area", "hull_volume",
+    "inner_circle", "inner_rectangle1", "intersection", "intersection_all", "is_connected",
+    "is_disjoint", "is_empty", "is_family", "last_path", "line", "mirror", "moments",
+    "moments_2nd_invar", "moments_2nd_rel_invar", "moments_3rd_invar",
+    "moments_central_invar", "morph_skeleton", "morph_skeleton_reconstruct", "only",
+    "opening", "opening_by_reconstruction", "partition", "pattern_spectrum",
     "pixel_contour", "point_distance", "polygon_area", "polygon_lengths", "rank_region",
     "reconstruct", "rectangle", "reduce_domain", "region_thickness", "roundness",
     "run_stats", "select", "select_point", "select_runs", "select_shape",
