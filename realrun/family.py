@@ -18,7 +18,9 @@ Operations fall into four kinds:
 * **restructure** (count or order change): :func:`select`, :func:`select_shape`,
   :func:`sort_by`, :func:`concat`, :func:`drop_empty`, :func:`only`, :func:`family_of`;
 * **predicates**: :func:`is_family`, :func:`count`, :func:`is_empty`,
-  :func:`is_connected`, :func:`is_disjoint`.
+  :func:`is_connected`, :func:`is_disjoint`;
+* **between elements**: :func:`element_adjacency` (which elements touch or overlap, the
+  measure of the faces between them and the volume they share).
 
 Type rules
 ----------
@@ -70,6 +72,7 @@ Storage (structure of arrays, one store for all elements)
 """
 from __future__ import annotations
 
+import itertools
 import math
 
 import numpy as np
@@ -921,6 +924,88 @@ def _offsets(nlead):
         if nz and nz[0] > 0:
             out.append(d)
     return out
+
+
+def element_adjacency(F, connectivity=None) -> dict:
+    """Which elements of a family touch, and how much.
+
+    Two elements are adjacent when a run of one and a run of the other are adjacent by
+    the rule of :func:`connection` (``connectivity``, default all neighbours), or when
+    they overlap.  Returns ``pairs`` (``(k, 2)``, ``i < j``, sorted), ``contact`` (the
+    measure of the faces between the two solids: overlap lengths of runs in rows one
+    step apart along a leading axis, plus 1 for each row where a run of one ends exactly
+    where a run of the other starts; 0 for elements that meet only at an edge or a
+    corner) and ``overlap`` (the volume of their intersection), in run coordinates.
+    Exact on the runs, so real endpoints count."""
+    if not is_family(F):
+        raise TypeError("element_adjacency takes a region family")
+    nl = F.nlead
+    k = _conn_k(nl, connectivity)
+    n = F.run_count()
+    empty = {"pairs": np.zeros((0, 2), np.int64), "contact": np.zeros(0),
+             "overlap": np.zeros(0)}
+    if n == 0 or F.count() < 2:
+        return empty
+    elem = F.elem
+    c = F.coords - F.coords.min(axis=0) + 1
+    span = c.max(axis=0) + 2
+    s = F.ustarts.astype(np.int64)
+    e = F.uends.astype(np.int64)
+    key = np.zeros(n, np.int64)
+    for a in range(nl):
+        key = key * int(span[a]) + c[:, a]
+    order = np.lexsort((s, key))
+    key, s, e, elem = key[order], s[order], e[order], elem[order]
+    ukey, gstart = np.unique(key, return_index=True)
+    gend = np.r_[gstart[1:], n]
+    rank = np.searchsorted(ukey, key)
+    lo_s = int(s.min())
+    width = int(e.max()) - lo_s + 2
+    pos = rank * width + (s - lo_s)          # sorted, so ranges are found by bisection
+    maxlen = int((e - s).max())
+    stride = np.array([int(np.prod(span[a + 1:])) for a in range(nl)], np.int64)
+    out_i, out_j, out_c, out_o = [], [], [], []
+    for off in itertools.product((-1, 0, 1), repeat=nl):
+        m = sum(1 for v in off if v)
+        nz = [v for v in off if v]
+        if m > k or (nz and nz[0] < 0):
+            continue
+        tk = key + int(np.dot(off, stride))
+        r = np.searchsorted(ukey, tk)
+        r = np.minimum(r, len(ukey) - 1)
+        ok = ukey[r] == tk
+        closed = m < k
+        lo = np.searchsorted(pos, r * width + (s - maxlen - lo_s), side="left")
+        hi = np.searchsorted(pos, r * width + (e - lo_s), side="right" if closed else "left")
+        lo = np.where(ok, np.maximum(lo, gstart[r]), 0)    # stay inside the target row
+        hi = np.where(ok, np.minimum(hi, gend[r]), 0)
+        if m == 0:
+            lo = np.maximum(lo, np.arange(n) + 1)
+        cnt = np.maximum(hi - lo, 0)
+        a = np.repeat(np.arange(n), cnt)
+        b = np.arange(cnt.sum()) - np.repeat(np.cumsum(cnt) - cnt, cnt) + np.repeat(lo, cnt)
+        meet = np.minimum(e[a], e[b]) - np.maximum(s[a], s[b])
+        keep = (meet >= 0 if closed else meet > 0) & (elem[a] != elem[b])
+        a, b, meet = a[keep], b[keep], meet[keep]
+        if m == 0:
+            con = ((e[a] == s[b]) | (e[b] == s[a])).astype(np.float64)
+            ov = np.maximum(meet, 0) * F.quantum
+        else:
+            con = np.maximum(meet, 0) * F.quantum if m == 1 else np.zeros(len(a))
+            ov = np.zeros(len(a))
+        out_i.append(elem[a])
+        out_j.append(elem[b])
+        out_c.append(con)
+        out_o.append(ov)
+    i, j = np.concatenate(out_i), np.concatenate(out_j)
+    if not len(i):
+        return empty
+    lo_e, hi_e = np.minimum(i, j), np.maximum(i, j)
+    pk = lo_e * F.count() + hi_e
+    up, inv = np.unique(pk, return_inverse=True)
+    return {"pairs": np.stack([up // F.count(), up % F.count()], axis=1),
+            "contact": np.bincount(inv, np.concatenate(out_c), len(up)),
+            "overlap": np.bincount(inv, np.concatenate(out_o), len(up))}
 
 
 def connection(X, connectivity=None, native="auto", family=None) -> RunFamily:

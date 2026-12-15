@@ -17,7 +17,8 @@ Modules:
 * :mod:`realrun.grey` -- image with a Domain and grey morphology (box or flat element) inside it;
 * :mod:`realrun.family` -- region families (several regions in one value, e.g. after
   labelling): batched per-element morphology, features, element-wise set operations,
-  merge (``union_all``), split (``connection``), label images and selection;
+  merge (``union_all``), split (``connection``), label images and selection, and which
+  elements touch with their contact and overlap (``element_adjacency``);
 * :mod:`realrun.region` -- region operations on runs: boundaries, holes / fill-up, clip,
   bounding rectangle, point tests, border clearing, run-length filtering and statistics,
   exact boundary measure and moments, partition into cells, Euler number, mirror,
@@ -68,9 +69,9 @@ from .contour import contour_length, contours, pixel_contour, polygon_area
 from .distance import (distance_transform, hausdorff_distance, min_distance, nearest_element,
                        point_distance, signed_distance)
 from .family import (RunFamily, area, bbox, centroid, concat, connection, count,
-                     drop_empty, family_of, features, from_labels, intersection_all,
-                     is_connected, is_disjoint, is_empty, is_family, only, select,
-                     select_shape, sort_by, to_labels, union_all)
+                     drop_empty, element_adjacency, family_of, features, from_labels,
+                     intersection_all, is_connected, is_disjoint, is_empty, is_family, only,
+                     select, select_shape, sort_by, to_labels, union_all)
 from .geodesic import geodesic_dilate, geodesic_erode, reconstruct
 from .grey import (DomainImage, change_domain, crop_domain, full_domain, get_domain,
                    grey_closing, grey_dilate, grey_erode, grey_opening, reduce_domain)
@@ -113,27 +114,28 @@ __all__ = [
     "closing_by_reconstruction", "complement", "concat", "connection", "contains",
     "contour_length", "contours", "convex_fill", "convex_hull", "convex_hull3",
     "convexity", "count", "crop_domain", "cross", "diameter", "difference", "dilate",
-    "disc", "distance_transform", "drop_empty", "erode", "euler_number", "expand_regions",
-    "extrude", "family_of", "features", "fill_up", "fill_up_shape", "from_footprint",
-    "from_labels", "from_rows", "full_domain", "geodesic_dilate", "geodesic_erode",
-    "get_domain", "golay_elements", "gradient", "granulometry", "grey_closing",
-    "grey_dilate", "grey_erode", "grey_opening", "hausdorff_distance", "hit_or_miss",
-    "holes", "hu_moments", "hull_area", "hull_volume", "influence_zones", "inner_circle",
-    "inner_rectangle1", "intersection", "intersection_all", "intrinsic_volumes",
-    "is_connected", "is_disjoint", "is_empty", "is_family", "iso_surface", "last_path",
-    "line", "map_chain", "mean_breadth", "medial_axis", "medial_axis_reconstruct",
-    "mesh_volume", "min_distance", "mirror", "moments", "moments_2nd_invar",
-    "moments_2nd_rel_invar", "moments_3rd_invar", "moments_central_invar",
-    "morph_skeleton", "morph_skeleton_reconstruct", "nearest_element", "only", "opening",
-    "opening_by_reconstruction", "partition", "partition_dynamic", "pattern_spectrum",
-    "pixel_contour", "point_distance", "polygon_area", "polygon_lengths", "project",
-    "rank_region", "reconstruct", "rectangle", "reduce_domain", "region_thickness",
-    "roundness", "run_lengths", "run_stats", "runlength_distribution", "scan_fill",
-    "select", "select_point", "select_runs", "select_shape", "select_shape_std",
-    "signed_distance", "size_map", "skeleton", "skeleton_endpoints", "skeleton_junctions",
-    "slice_at", "smallest_circle", "smallest_rectangle2", "sort_by", "sphere",
-    "sphericity", "sphericity_crofton", "split_skeleton", "split_touching", "surface_area",
-    "surface_area_crofton", "symmetric_difference", "thickening", "thickening_golay",
-    "thickening_seq", "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat",
-    "translate", "transpose", "union", "union_all", "zoom"
+    "disc", "distance_transform", "drop_empty", "element_adjacency", "erode",
+    "euler_number", "expand_regions", "extrude", "family_of", "features", "fill_up",
+    "fill_up_shape", "from_footprint", "from_labels", "from_rows", "full_domain",
+    "geodesic_dilate", "geodesic_erode", "get_domain", "golay_elements", "gradient",
+    "granulometry", "grey_closing", "grey_dilate", "grey_erode", "grey_opening",
+    "hausdorff_distance", "hit_or_miss", "holes", "hu_moments", "hull_area", "hull_volume",
+    "influence_zones", "inner_circle", "inner_rectangle1", "intersection",
+    "intersection_all", "intrinsic_volumes", "is_connected", "is_disjoint", "is_empty",
+    "is_family", "iso_surface", "last_path", "line", "map_chain", "mean_breadth",
+    "medial_axis", "medial_axis_reconstruct", "mesh_volume", "min_distance", "mirror",
+    "moments", "moments_2nd_invar", "moments_2nd_rel_invar", "moments_3rd_invar",
+    "moments_central_invar", "morph_skeleton", "morph_skeleton_reconstruct",
+    "nearest_element", "only", "opening", "opening_by_reconstruction", "partition",
+    "partition_dynamic", "pattern_spectrum", "pixel_contour", "point_distance",
+    "polygon_area", "polygon_lengths", "project", "rank_region", "reconstruct",
+    "rectangle", "reduce_domain", "region_thickness", "roundness", "run_lengths",
+    "run_stats", "runlength_distribution", "scan_fill", "select", "select_point",
+    "select_runs", "select_shape", "select_shape_std", "signed_distance", "size_map",
+    "skeleton", "skeleton_endpoints", "skeleton_junctions", "slice_at", "smallest_circle",
+    "smallest_rectangle2", "sort_by", "sphere", "sphericity", "sphericity_crofton",
+    "split_skeleton", "split_touching", "surface_area", "surface_area_crofton",
+    "symmetric_difference", "thickening", "thickening_golay", "thickening_seq", "thinning",
+    "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate", "transpose",
+    "union", "union_all", "zoom"
 ]

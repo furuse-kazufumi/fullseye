@@ -538,3 +538,71 @@ def test_predicates():
     assert list(R.is_empty(R.concat(F, R.RunFamily.empty(1, 2, extent=F.extent)),
                            family="each")) == [False, False, True]
     assert R.is_empty(RunSet.from_dense(np.zeros((2, 2), bool)))
+
+
+# ------------------------------------------------------------ element adjacency ---
+def _brute_adjacency(lab, conn):
+    """Pairs of labels with pixels adjacent by ``conn``; contact counts face neighbours."""
+    nd = lab.ndim
+    P = np.pad(lab, 1)
+    out = {}
+    for d in _neigh(nd, conn):
+        if [v for v in d if v][0] < 0:
+            continue
+        A = P[tuple(slice(1, -1) for _ in range(nd))]
+        B = P[tuple(slice(1 + o, P.shape[i] - 1 + o) for i, o in enumerate(d))]
+        msk = (A > 0) & (B > 0) & (A != B)
+        face = sum(map(abs, d)) == 1
+        for x, y in zip(A[msk].tolist(), B[msk].tolist()):
+            p = (min(x, y) - 1, max(x, y) - 1)
+            out[p] = out.get(p, 0.0) + (1.0 if face else 0.0)
+    return out
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_element_adjacency_against_label_image(seed):
+    rng = np.random.default_rng(seed)
+    for nd, conns in ((2, (4, 8)), (3, (6, 18, 26))):
+        shp = (12, 14) if nd == 2 else (6, 7, 8)
+        n = int(rng.integers(2, 7))
+        lab = rng.integers(0, n + 1, shp) * (rng.random(shp) < 0.6)
+        F = FM.from_labels(lab, count=n)
+        for conn in conns:
+            got = FM.element_adjacency(F, conn)
+            want = _brute_adjacency(lab, conn)
+            pairs = [tuple(p) for p in got["pairs"].tolist()]
+            assert pairs == sorted(want)
+            assert np.array_equal(got["contact"], [want[p] for p in pairs])
+            assert not got["overlap"].any()
+
+
+def _row(row, s, e):
+    return RunSet.from_rows([row], [s], [e], ndim=2)
+
+
+def test_element_adjacency_real_endpoints_and_overlap():
+    A = _row(0, 0.0, 2.5)
+    touch = FM.element_adjacency(FM.family_of(A, _row(0, 2.5, 4.0)))
+    assert touch["pairs"].tolist() == [[0, 1]] and touch["contact"].tolist() == [1.0]
+    gap = FM.element_adjacency(FM.family_of(A, _row(0, 2.75, 4.0)))
+    assert len(gap["pairs"]) == 0
+    over = FM.element_adjacency(FM.family_of(A, _row(0, 2.0, 4.0)))
+    assert over["overlap"].tolist() == [0.5] and over["contact"].tolist() == [0.0]
+    below = FM.element_adjacency(FM.family_of(A, _row(1, 1.25, 4.0)))
+    assert below["contact"].tolist() == [1.25]
+    corner = FM.family_of(A, _row(1, 2.5, 4.0))
+    assert FM.element_adjacency(corner, 8)["contact"].tolist() == [0.0]
+    assert len(FM.element_adjacency(corner, 4)["pairs"]) == 0
+    three = FM.element_adjacency(FM.family_of(A, _row(5, 0, 1), _row(1, 0, 1)), 4)
+    assert three["pairs"].tolist() == [[0, 2]]
+
+
+def test_element_adjacency_small_and_refusals():
+    A = _row(0, 0.0, 2.5)
+    for F in (FM.family_of(A), FM.family_of(A, RunSet.from_rows([], [], [], ndim=2))):
+        r = FM.element_adjacency(F)
+        assert r["pairs"].shape == (0, 2) and len(r["contact"]) == len(r["overlap"]) == 0
+    with pytest.raises(TypeError):
+        FM.element_adjacency(A)
+    with pytest.raises(ValueError):
+        FM.element_adjacency(FM.family_of(A, A), 6)
