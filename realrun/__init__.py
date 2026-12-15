@@ -27,7 +27,8 @@ Modules:
   distances;
 * :mod:`realrun.geodesic` -- geodesic dilation and erosion, and reconstruction;
 * :mod:`realrun.hull` -- exact convex hull of 2-D regions, convex fill, convexity,
-  diameter, smallest rotated rectangle and smallest circle;
+  diameter, smallest rotated rectangle and smallest circle; the exact 3-D hull and its
+  volume;
 * :mod:`realrun.contour` -- exact outlines of 2-D regions as rectilinear polygons
   (outer and hole contours), their signed areas and lengths, and the outer contour
   through border pixel centres;
@@ -52,8 +53,8 @@ from .family import (RunFamily, area, bbox, centroid, concat, connection, count,
 from .geodesic import geodesic_dilate, geodesic_erode, reconstruct
 from .grey import (DomainImage, change_domain, crop_domain, full_domain, get_domain,
                    grey_closing, grey_dilate, grey_erode, grey_opening, reduce_domain)
-from .hull import (convex_fill, convex_hull, convexity, diameter, hull_area,
-                   smallest_circle, smallest_rectangle2)
+from .hull import (convex_fill, convex_hull, convex_hull3, convexity, diameter, hull_area,
+                   hull_volume, smallest_circle, smallest_rectangle2)
 from .inner import inner_circle, inner_rectangle1
 from .morph import (DENSE_RUNS_PER_ROW, bottom_hat, closing, dilate, erode, hit_or_miss,
                     last_path, opening, top_hat)
@@ -76,21 +77,21 @@ __all__ = [
     "RunFamily", "RunSet", "StructElem", "area", "ball", "bbox", "bottom_hat", "boundary",
     "boundary_measure", "box", "central_moments", "centroid", "change_domain",
     "circularity", "clear_border", "clip", "closing", "complement", "concat", "connection",
-    "contains", "contour_length", "contours", "convex_fill", "convex_hull", "convexity",
-    "count", "crop_domain", "cross", "diameter", "difference", "dilate", "disc",
-    "distance_transform", "drop_empty", "erode", "euler_number", "family_of", "features",
-    "fill_up", "fill_up_shape", "from_footprint", "from_labels", "from_rows",
+    "contains", "contour_length", "contours", "convex_fill", "convex_hull", "convex_hull3",
+    "convexity", "count", "crop_domain", "cross", "diameter", "difference", "dilate",
+    "disc", "distance_transform", "drop_empty", "erode", "euler_number", "family_of",
+    "features", "fill_up", "fill_up_shape", "from_footprint", "from_labels", "from_rows",
     "full_domain", "geodesic_dilate", "geodesic_erode", "get_domain", "golay_elements",
     "gradient", "grey_closing", "grey_dilate", "grey_erode", "grey_opening", "hit_or_miss",
-    "holes", "hu_moments", "hull_area", "inner_circle", "inner_rectangle1", "intersection",
-    "intersection_all", "is_connected", "is_disjoint", "is_empty", "is_family",
-    "last_path", "line", "mirror", "moments", "moments_2nd_invar", "moments_2nd_rel_invar",
-    "moments_3rd_invar", "moments_central_invar", "only", "opening", "partition",
-    "pixel_contour", "point_distance", "polygon_area", "polygon_lengths", "rank_region",
-    "reconstruct", "rectangle", "reduce_domain", "region_thickness", "roundness",
-    "run_stats", "select", "select_point", "select_runs", "select_shape",
-    "signed_distance", "skeleton", "smallest_circle", "smallest_rectangle2", "sort_by",
-    "sphere", "symmetric_difference", "thickening", "thickening_golay", "thickening_seq",
-    "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate",
-    "transpose", "union", "union_all", "zoom"
+    "holes", "hu_moments", "hull_area", "hull_volume", "inner_circle", "inner_rectangle1",
+    "intersection", "intersection_all", "is_connected", "is_disjoint", "is_empty",
+    "is_family", "last_path", "line", "mirror", "moments", "moments_2nd_invar",
+    "moments_2nd_rel_invar", "moments_3rd_invar", "moments_central_invar", "only",
+    "opening", "partition", "pixel_contour", "point_distance", "polygon_area",
+    "polygon_lengths", "rank_region", "reconstruct", "rectangle", "reduce_domain",
+    "region_thickness", "roundness", "run_stats", "select", "select_point", "select_runs",
+    "select_shape", "signed_distance", "skeleton", "smallest_circle",
+    "smallest_rectangle2", "sort_by", "sphere", "symmetric_difference", "thickening",
+    "thickening_golay", "thickening_seq", "thinning", "thinning_golay", "thinning_seq",
+    "to_labels", "top_hat", "translate", "transpose", "union", "union_all", "zoom"
 ]

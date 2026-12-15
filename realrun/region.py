@@ -478,14 +478,72 @@ def partition(X, size):
 
 # ------------------------------------------------------------- topology / maps ---
 def euler_number(X, connectivity=None, native="auto"):
-    """2-D Euler number: components (``connectivity``, default 8) minus holes (background
-    with the dual connectivity)."""
+    """Euler number.  2-D: components (``connectivity``, default 8) minus holes
+    (background with the dual connectivity).  3-D: components minus tunnels plus
+    cavities, for 26 (default) or 6; 18 has no matching cell complex and is refused.
+
+    In 3-D the region is the solid of :func:`moments`: with 26 the union of the closed
+    boxes ``[row, row + 1] x [start, end]`` (touching corners join), with 6 its interior
+    (only shared faces join).  The count runs over the cells of the row grid, one sweep
+    per cell along the last axis, so it holds for any lattice endpoints."""
     if FM.is_family(X):
         raise TypeError("euler_number takes a single region")
+    if X.ndim == 3:
+        k = FM._conn_k(2, connectivity)
+        if k == 2:
+            raise ValueError("euler_number in 3-D takes connectivity 26 or 6")
+        return _euler_cells(X, closed=(k == 3))
     if X.ndim != 2:
-        raise ValueError("euler_number is defined here for 2-D regions only")
+        raise ValueError("euler_number is defined here for 2-D and 3-D regions only")
     return FM.count(FM.connection(X, connectivity, native=native)) - FM.count(
         holes(X, connectivity, native))
+
+
+def _euler_cells(X, closed):
+    """Euler characteristic of the solid of ``X`` (closed union of the run boxes, or its
+    interior) from the cells of the leading grid.  A leading cell of dimension ``d``
+    carries the fibre along the last axis: the union of the runs of the rows whose box
+    holds the cell (closed), or the interior of their intersection (open).  Then
+    ``chi = sum (-1)^d m`` with ``m`` the fibre's intervals (closed), and
+    ``chi = (-1)^(n+1) sum (-1)^d m`` (open, by duality on the open n-manifold)."""
+    import itertools
+    if not len(X):
+        return 0
+    L = X.nlead
+    rows = X.rows().astype(np.int64)
+    s = X.ustarts.astype(np.int64)
+    e = X.uends.astype(np.int64)
+    offs = np.array(list(itertools.product(range(3), repeat=L)), np.int64)   # (3^L, L)
+    sign = np.where((offs % 2 == 1).sum(axis=1) % 2 == 1, -1, 1).astype(np.int64)
+    c = 2 * (rows - rows.min(axis=0))[:, None, :] + offs[None, :, :]        # (n, 3^L, L)
+    span = 2 * (rows.max(axis=0) - rows.min(axis=0)) + 3
+    cell = np.zeros(c.shape[:2], np.int64)
+    for a in range(L):
+        cell = cell * int(span[a]) + c[:, :, a]
+    cell = cell.reshape(-1)
+    sg = np.broadcast_to(sign, c.shape[:2]).reshape(-1)
+    m = len(cell)
+    ecell = np.concatenate([cell, cell])
+    ex = np.concatenate([np.repeat(s, len(offs)), np.repeat(e, len(offs))])
+    ed = np.concatenate([np.ones(m, np.int64), -np.ones(m, np.int64)])
+    esg = np.concatenate([sg, sg])
+    order = np.lexsort((ex, ecell))
+    ecell, ex, ed, esg = ecell[order], ex[order], ed[order], esg[order]
+    last = np.r_[(ecell[1:] != ecell[:-1]) | (ex[1:] != ex[:-1]), True]
+    net = np.cumsum(ed)                       # every cell nets to 0: a per-cell count
+    after = net[last]
+    gstart = np.r_[0, np.flatnonzero(last)[:-1] + 1]
+    before = net[gstart] - ed[gstart]
+    gsg = esg[last]
+    if closed:
+        new = (before == 0) & (after > 0)
+        return int(np.sum(gsg[new]))
+    need = np.left_shift(1, L - (np.abs(offs) % 2 == 1).sum(axis=1))
+    gneed = np.broadcast_to(need, c.shape[:2]).reshape(-1)
+    gneed = np.concatenate([gneed, gneed])[order][last]
+    new = (before < gneed) & (after == gneed)
+    tot = int(np.sum(gsg[new]))
+    return tot if (X.ndim + 1) % 2 == 0 else -tot
 
 
 def mirror(X, axis, center=0.0, *, family=None):

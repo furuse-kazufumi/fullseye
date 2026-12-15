@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""Convex hull of 2-D real-run regions and the shape features built on it.
+"""Convex hull of 2-D (and 3-D) real-run regions and the shape features built on it.
 
 The region is taken as a solid, as in :func:`realrun.region.moments`: each run is the box
 ``[row, row + 1) x [start, end)`` in run coordinates.  :func:`convex_hull` is the exact
@@ -22,6 +22,10 @@ Features (run coordinates, rows down, like the moments): :func:`hull_area`,
 between two points of the region, with its end points), :func:`smallest_rectangle2`
 (the smallest rotated rectangle around it) and :func:`smallest_circle`.  Because they are
 taken on the solid, a single pixel has diameter ``sqrt(2)`` and not 0.
+
+In 3-D, :func:`convex_hull3` gives the exact hull of the solid (boxes ``[row0, row0 + 1) x
+[row1, row1 + 1) x [start, end)``) as outward triangles, :func:`hull_volume` its volume
+and :func:`convexity` the volume over it.  Exact on the quantum lattice; in NumPy.
 
 Every function takes ``family="each"`` (one result per element) or ``family="union"``.
 """
@@ -201,7 +205,16 @@ def hull_area(X, *, family=None):
 
 
 def convexity(X, *, family=None):
-    """Region area over hull area (1 for a convex region); NaN for an empty region."""
+    """Region area over hull area (volume over hull volume in 3-D; 1 for a convex
+    region); NaN for an empty region."""
+    if getattr(X, "ndim", 2) == 3:
+        X, each = _dispatch(X, family, "convexity")
+        if each:
+            return [convexity(r) if len(r) else float("nan") for r in X]
+        if not len(X):
+            return float("nan")
+        return int(np.sum(X.uends - X.ustarts)) * X.quantum / hull_volume(X)
+
     def fn(r):
         a = int(np.sum(r.uends - r.ustarts)) * r.quantum
         return a / _area(_polygon(r))
@@ -328,3 +341,168 @@ def smallest_circle(X, *, family=None):
         c, rad = _welzl(_polygon(r))
         return {"center": c, "radius": rad}
     return _feature(X, family, "smallest_circle", fn, nan)
+
+
+# ------------------------------------------------------------------------ 3-D hull ---
+def _corner_points3(X):
+    """Integer candidates ``(row0, row1, x units)`` for the 3-D hull of the solid: at each
+    corner of the row grid the smallest start and the largest end of the rows around it,
+    then only the points on the 2-D hull of their slice along each leading axis."""
+    rows = X.rows().astype(np.int64)
+    s, e = X.ustarts.astype(np.int64), X.uends.astype(np.int64)
+    first = np.r_[True, np.any(rows[1:] != rows[:-1], axis=1)]
+    rr = rows[first]
+    smin = np.minimum.reduceat(s, np.flatnonzero(first))
+    emax = np.maximum.reduceat(e, np.flatnonzero(first))
+    pts = []
+    for d0 in (0, 1):
+        for d1 in (0, 1):
+            c = rr + np.array([d0, d1])
+            pts.append(np.column_stack([c, smin]))
+            pts.append(np.column_stack([c, emax]))
+    P = np.unique(np.concatenate(pts), axis=0)
+    for ax in (0, 1):
+        P = _slice_hull_points(P, ax)
+    return P
+
+
+def _slice_hull_points(P, ax):
+    """Keep the points of ``P`` that are vertices of the 2-D hull of their slice
+    ``P[:, ax] == const`` (an extreme point of ``P`` is one of those)."""
+    other = 1 - ax
+    order = np.lexsort((P[:, 2], P[:, other], P[:, ax]))
+    P = P[order]
+    cut = np.flatnonzero(np.r_[True, P[1:, ax] != P[:-1, ax], True])
+    keep = []
+    for a, b in zip(cut[:-1], cut[1:]):
+        Q = [(int(u), int(x)) for u, x in zip(P[a:b, other], P[a:b, 2])]
+        h = _hull2_int(Q)
+        K3 = np.zeros((len(h), 3), np.int64)
+        K3[:, ax] = P[a, ax]
+        K3[:, other] = [u for u, _ in h]
+        K3[:, 2] = [x for _, x in h]
+        keep.append(K3)
+    return np.concatenate(keep)
+
+
+def _hull2_int(Q):
+    """Vertices of the 2-D hull of sorted integer points (monotone chain, collinear points
+    dropped)."""
+    if len(Q) <= 2:
+        return Q
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in Q:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(Q):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def _hull3_int(P):
+    """Incremental 3-D hull of integer points with exact orientation tests.  Returns
+    ``(vertex indices into P, triangles (m, 3) of those indices, outward)``.  Points in
+    the plane of a face are not added, so a flat face comes as coplanar triangles."""
+    n = len(P)
+    big = int(np.abs(P - P.min(axis=0)).max()) + 1
+    exact = big ** 3 * 8 < 2 ** 62
+    A = (P - P.min(axis=0)).astype(np.int64) if exact else \
+        (P - P.min(axis=0)).astype(object)
+
+    def plane(i, j, k):
+        u, v = A[j] - A[i], A[k] - A[i]
+        nrm = np.array([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
+                        u[0] * v[1] - u[1] * v[0]], dtype=A.dtype)
+        return nrm, np.dot(nrm, A[i])
+
+    i0 = int(np.lexsort(A.T[::-1].astype(np.float64))[0])
+    d = A - A[i0]
+    i1 = int(np.argmax(np.array([int(np.dot(t, t)) for t in d], dtype=object)))
+    u = A[i1] - A[i0]
+    cr = [np.array([u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2],
+                    u[0] * t[1] - u[1] * t[0]], dtype=object) for t in d]
+    i2 = int(np.argmax(np.array([int(np.dot(c, c)) for c in cr], dtype=object)))
+    nrm, off = plane(i0, i1, i2)
+    vol = np.array([int(np.dot(nrm, A[t]) - off) for t in range(n)], dtype=object)
+    i3 = int(np.argmax(np.abs(vol)))
+    if vol[i3] == 0:
+        raise ValueError("the points are coplanar")
+    if vol[i3] > 0:
+        i1, i2 = i2, i1
+    faces = [(i0, i1, i2), (i0, i3, i1), (i1, i3, i2), (i2, i3, i0)]
+    N, D = [], []
+    for f in faces:
+        a, b = plane(*f)
+        N.append(a)
+        D.append(b)
+    N = np.array(N, dtype=A.dtype)
+    D = np.array(D, dtype=A.dtype)
+    F = np.array(faces, np.int64)
+    rest = np.setdiff1d(np.arange(n), [i0, i1, i2, i3])
+    rest = rest[np.random.default_rng(0).permutation(len(rest))]
+    for p in rest:
+        vis = (N @ A[p] - D) > 0
+        if not vis.any():
+            continue
+        V = F[vis]
+        edges = set()
+        for a, b, c in V.tolist():
+            edges.update(((a, b), (b, c), (c, a)))
+        horizon = [(a, b) for a, b in edges if (b, a) not in edges]
+        newF = np.array([(a, b, int(p)) for a, b in horizon], np.int64)
+        nN, nD = [], []
+        for f in newF:
+            a, b = plane(*f)
+            nN.append(a)
+            nD.append(b)
+        F = np.concatenate([F[~vis], newF])
+        N = np.concatenate([N[~vis], np.array(nN, dtype=A.dtype)])
+        D = np.concatenate([D[~vis], np.array(nD, dtype=A.dtype)])
+    used = np.unique(F)
+    return used, F
+
+
+def convex_hull3(X, *, family=None):
+    """Exact convex hull of a 3-D region taken as a solid (the boxes ``[row0, row0 + 1) x
+    [row1, row1 + 1) x [start, end)``): ``(vertices (k, 3) as (row0, row1, x), triangles
+    (m, 3) indices into vertices, wound outward)``.  A flat face comes as several coplanar
+    triangles.  Exact (integer arithmetic on the quantum lattice).  Empty: ``(0, 3)`` and
+    ``(0, 3)``.  ``family="each"``: a list of pairs."""
+    X, each = _dispatch(X, family, "convex_hull3")
+    if X.ndim != 3:
+        raise ValueError("convex_hull3 takes a 3-D region (got %d-D)" % X.ndim)
+    if each:
+        return [convex_hull3(r) for r in X]
+    if not len(X):
+        return np.zeros((0, 3)), np.zeros((0, 3), np.int64)
+    P = _corner_points3(X)
+    used, F = _hull3_int(P)
+    remap = np.full(len(P), -1, np.int64)
+    remap[used] = np.arange(len(used))
+    V = P[used].astype(np.float64)
+    V[:, 2] *= X.quantum
+    return V, remap[F]
+
+
+def _volume3(V, F):
+    a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+    return float(np.sum(np.einsum("ij,ij->i", a, np.cross(b, c)))) / 6.0
+
+
+def hull_volume(X, *, family=None):
+    """Volume of the 3-D convex hull (run coordinates); 0 for an empty region."""
+    X, each = _dispatch(X, family, "hull_volume")
+    if X.ndim != 3:
+        raise ValueError("hull_volume takes a 3-D region (got %d-D)" % X.ndim)
+    if each:
+        return [hull_volume(r) for r in X]
+    if not len(X):
+        return 0.0
+    return _volume3(*convex_hull3(X))
