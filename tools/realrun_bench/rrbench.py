@@ -303,7 +303,7 @@ class Store:
                         if str(z["sha"]) == sha:
                             if case.family == "grey":
                                 return z["ref"]
-                            return np.unpackbits(z["ref"], count=int(np.prod(inp.shape))) \
+                            return np.unpackbits(z["ref"], count=int(np.prod(inp.shape, dtype=np.int64))) \
                                 .astype(bool).reshape(inp.shape)
                 except (OSError, KeyError, ValueError):
                     pass

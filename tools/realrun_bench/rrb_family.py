@@ -343,7 +343,7 @@ def build_ctx(R, name):
     G = R.from_labels(L2, count=m)
     ctx = {"L": L, "L2": L2, "F": F, "G": G, "m": m, "X": R.union_all(F),
            "large": n < 100, "boxes": _boxes(L, m),
-           "loop_bytes": m * (int(np.prod(shape[:-1])) + 1) * 8}
+           "loop_bytes": m * (int(np.prod(shape[:-1], dtype=np.int64)) + 1) * 8}
     ctx["elems"] = list(F)
     ctx["gelems"] = list(G)
     return ctx

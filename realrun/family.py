@@ -365,7 +365,7 @@ def _build(meta, m, elem, coords, s, e, native="auto"):
         idx = eptr[ne]
         lo[ne] = np.minimum.reduceat(coords, idx, axis=0)
         shape[ne] = np.maximum.reduceat(coords, idx, axis=0) + 1 - lo[ne]
-    nrows = np.prod(shape, axis=1) if nl else np.ones(m, np.int64)
+    nrows = np.prod(shape, axis=1, dtype=np.int64) if nl else np.ones(m, np.int64)
     nrows = np.where(eptr[1:] > eptr[:-1], nrows, 0).astype(np.int64)
     roff = np.zeros(m + 1, np.int64)
     np.cumsum(nrows + 1, out=roff[1:])

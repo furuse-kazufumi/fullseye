@@ -831,7 +831,7 @@ def atlas_build(F, ids, b0, xs, ml, ashape, shelf_ptr, fill=None):
     out = _Out()
     lib.rr_atlas_build(ct.byref(st), len(ids), _p(ids), _p(b0), _p(xs), _p(ml), _p(sh),
                        len(sp) - 1, _p(sp), fp, ct.byref(out))
-    return _take(lib, out, int(np.prod(sh)))
+    return _take(lib, out, int(np.prod(sh, dtype=np.int64)))
 
 
 def atlas_clip(ptr, s, e, ashape, ids, b0, xs, ml, blo, elo, ehi, x0, x1, shelf_ptr,
@@ -848,7 +848,7 @@ def atlas_clip(ptr, s, e, ashape, ids, b0, xs, ml, blo, elo, ehi, x0, x1, shelf_
     lib.rr_atlas_clip(_p(ptr), _p(s), _p(e), len(sh), _p(sh), _p(ids), _p(b0), _p(xs), _p(ml),
                       _p(blo), _p(elo), _p(ehi), int(x0), int(x1), len(sp) - 1, _p(sp),
                       _p(ss), _p(xa), fp, ct.byref(out))
-    return _take(lib, out, int(np.prod(sh)))
+    return _take(lib, out, int(np.prod(sh, dtype=np.int64)))
 
 
 def atlas_extract(atlases, nl, m, atl, b0, b1, xs, xa, xb, ml, blo, ext):
