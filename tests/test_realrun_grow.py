@@ -135,3 +135,23 @@ def test_points_outside_mask_and_errors():
     with pytest.raises(ValueError):
         R.expand_regions(F, M, connectivity=6)
     assert R.count(R.expand_regions(R.RunFamily.empty(0, 2), M)) == 0
+
+
+@pytest.mark.parametrize("native", ["auto", "off"])
+@pytest.mark.parametrize("connectivity", [4, 8])
+def test_long_corridors_against_brute_force(native, connectivity):
+    """Fronts that run for many steps along walls and meet late (the step only checks
+    the last two fronts and the shared points)."""
+    shape = (41, 45)
+    allowed = np.ones(shape, bool)
+    allowed[4:37:4, 2:43] = False         # walls with gaps at alternating ends
+    allowed[4:37:8, 2:5] = True
+    allowed[8:37:8, 40:43] = True
+    lab = np.zeros(shape, np.int64)
+    lab[0, 0], lab[40, 44], lab[20, 22], lab[2, 30] = 1, 2, 3, 4
+    F = R.from_labels(lab, count=4)
+    M = RunSet.from_dense(allowed)
+    for it in (5, 40, None):
+        G = R.expand_regions(F, M, it, connectivity, native=native)
+        assert np.array_equal(R.to_labels(G, box=_box(shape)),
+                              _ref(lab, allowed, it, connectivity))

@@ -11,9 +11,11 @@ space this splits the free points by which element reaches them first.
 
 from __future__ import annotations
 
+import numpy as np
+
 from . import family as FM
 from .morph import dilate
-from .runset import RunSet, complement, difference, intersection, union
+from .runset import _I64_SAFE, RunSet, _normalize, complement, difference, intersection, union
 
 __all__ = ["expand_regions", "influence_zones"]
 
@@ -46,8 +48,7 @@ def expand_regions(F, mask=None, iterations=None, connectivity=4, *, native="aut
     if iterations is not None and (int(iterations) != iterations or iterations < 0):
         raise ValueError("iterations must be a whole number >= 0 or None, got %r"
                          % (iterations,))
-    regs = list(F)
-    if not regs:
+    if not F.count():
         return F
     if mask is not None:
         if FM.is_family(mask):
@@ -63,42 +64,58 @@ def expand_regions(F, mask=None, iterations=None, connectivity=4, *, native="aut
     else:
         allowed = None
     se = _step_element(F.ndim, connectivity)
-    taken = regs[0]
-    for r in regs[1:]:
-        taken = union(taken, r, native=native)
-    front = list(regs)
+    each = {"family": "each", "native": native}
+    # A free point next to the front of step n can only have been taken in step n or
+    # n - 1 (or be a shared point, which never grows): a point taken earlier would have
+    # reached it before.  So only the last two fronts and the shared points are checked,
+    # and the cost of a step follows the size of the front, not of the regions.
+    shared = RunSet.empty(F.ndim, extent=F.extent, frame=F.frame, quantum=F.quantum)
+    prev = cur = FM.union_all(F, native)
+    front = F
+    parts = [F]
     n = 0
     while iterations is None or n < iterations:
-        reach = []
-        seen = multi = None
-        for fr in front:
-            if not len(fr):
-                reach.append(fr)
-                continue
-            d = dilate(fr, se, native=native)
-            if allowed is not None:
-                d = intersection(d, allowed, native=native)
-            d = difference(d, taken, native=native)
-            reach.append(d)
-            if not len(d):
-                continue
-            if seen is None:
-                seen = d
-            else:
-                both = intersection(seen, d, native=native)
-                if len(both):
-                    multi = both if multi is None else union(multi, both, native=native)
-                seen = union(seen, d, native=native)
-        if seen is None:
+        d = dilate(front, se, **each)
+        if allowed is not None:
+            d = intersection(d, allowed, **each)
+        near = union(union(prev, cur, native=native), shared, native=native)
+        d = difference(d, near, **each)
+        if not d.run_count():
             break
-        if multi is not None:
-            reach = [difference(d, multi, native=native) if len(d) else d for d in reach]
-        regs = [union(r, d, native=native) if len(d) else r for r, d in zip(regs, reach)]
-        taken = union(taken, seen, native=native)
-        front = reach
+        multi = _shared(d)
+        if len(multi):
+            d = difference(d, multi, **each)
+            shared = union(shared, multi, native=native)
+        prev, cur = cur, FM.union_all(d, native)
+        parts.append(d)
+        front = d
         n += 1
-    out = [r.with_extent(F.extent) for r in regs]
-    return FM.RunFamily.from_runsets(out, ndim=F.ndim)
+    return F if len(parts) == 1 else _merge(F, parts, native)
+
+
+def _shared(F):
+    """Points held by two or more elements of ``F``."""
+    space = FM._space_of(F)
+    keys = FM.K.encode(F.coords, space)
+    k, s, e = FM._sweep([(keys, F.ustarts, F.uends, 1)], lambda c: c >= 2)
+    return RunSet._finish(F.ndim, k, s, e, space, F.frame, F.quantum, F.extent,
+                          normalized=True)
+
+
+def _merge(F, parts, native):
+    """Element-wise union of families of equal length whose elements do not overlap,
+    in one sort instead of one union per step."""
+    space = FM._space_of(*parts)
+    S = max(space.size, 1)
+    if F.count() * S >= _I64_SAFE:     # pragma: no cover - astronomically large
+        raise ValueError("family too large for one composite key space")
+    elem = np.concatenate([P.elem for P in parts])
+    key = np.concatenate([FM.K.encode(P.coords, space) for P in parts])
+    s = np.concatenate([P.ustarts for P in parts])
+    e = np.concatenate([P.uends for P in parts])
+    k, s, e = _normalize(elem.astype(np.int64) * S + key, s, e)
+    return FM._build(FM._meta(F), F.count(), k // S, FM.K.decode(k % S, space), s, e,
+                     native)
 
 
 def influence_zones(F, mask=None, connectivity=4, *, native="auto"):
