@@ -71,8 +71,8 @@ from .runset import (DEFAULT_QUANTUM, Frame, RunSet, complement, difference, int
                      symmetric_difference, translate, union)
 from .region import (boundary, boundary_measure, clear_border, clip, contains, rank_region,
                      euler_number, fill_up, fill_up_shape, gradient, holes, mirror, moments,
-                     partition, rectangle, run_stats, select_point, select_runs, transpose,
-                     zoom)
+                     partition, partition_dynamic, rectangle, run_stats, select_point,
+                     select_runs, select_shape_std, transpose, zoom)
 from .se import (StructElem, ball, box, cross, disc, from_footprint, from_rows, line,
                  polygon_lengths, sphere)
 from .shape import central_moments, circularity, hu_moments, roundness
@@ -105,13 +105,13 @@ __all__ = [
     "is_family", "last_path", "line", "mirror", "moments", "moments_2nd_invar",
     "moments_2nd_rel_invar", "moments_3rd_invar", "moments_central_invar",
     "morph_skeleton", "morph_skeleton_reconstruct", "only", "opening",
-    "opening_by_reconstruction", "partition", "pattern_spectrum", "pixel_contour",
-    "point_distance", "polygon_area", "polygon_lengths", "project", "rank_region",
-    "reconstruct", "rectangle", "reduce_domain", "region_thickness", "roundness",
-    "run_stats", "select", "select_point", "select_runs", "select_shape",
-    "signed_distance", "skeleton", "skeleton_endpoints", "skeleton_junctions", "slice_at",
-    "smallest_circle", "smallest_rectangle2", "sort_by", "sphere", "split_skeleton",
-    "symmetric_difference", "thickening", "thickening_golay", "thickening_seq", "thinning",
-    "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate", "transpose",
-    "union", "union_all", "zoom"
+    "opening_by_reconstruction", "partition", "partition_dynamic", "pattern_spectrum",
+    "pixel_contour", "point_distance", "polygon_area", "polygon_lengths", "project",
+    "rank_region", "reconstruct", "rectangle", "reduce_domain", "region_thickness",
+    "roundness", "run_stats", "select", "select_point", "select_runs", "select_shape",
+    "select_shape_std", "signed_distance", "skeleton", "skeleton_endpoints",
+    "skeleton_junctions", "slice_at", "smallest_circle", "smallest_rectangle2", "sort_by",
+    "sphere", "split_skeleton", "symmetric_difference", "thickening", "thickening_golay",
+    "thickening_seq", "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat",
+    "translate", "transpose", "union", "union_all", "zoom"
 ]

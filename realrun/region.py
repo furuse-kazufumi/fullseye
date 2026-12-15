@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Region operations built on runs: boundaries, holes, clipping, selection by point or by
 border, run-length filtering and statistics, exact boundary measure and moments, and
-partition into cells.
+partition into cells (fixed or cut where the region is thinnest).
 
 Every operation takes a single region (:class:`~realrun.runset.RunSet`) or, where it says
 so, a family with ``family="each"`` / ``family="union"`` (the type rules of
@@ -11,8 +11,9 @@ axis is real), as for :func:`realrun.family.bbox` and :func:`realrun.family.cent
 
 Kinds (see the family module): :func:`boundary`, :func:`gradient`, :func:`fill_up`,
 :func:`fill_up_shape`, :func:`clip`, :func:`rectangle`, :func:`select_runs` keep the
-family with ``family="each"``; :func:`holes` and :func:`partition` split one region into
-a family; :func:`select_point` and :func:`clear_border` restructure a family;
+family with ``family="each"``; :func:`holes`, :func:`partition` and :func:`partition_dynamic` split
+one region into a family; :func:`select_point`, :func:`select_shape_std` and
+:func:`clear_border` restructure a family;
 :func:`contains`, :func:`run_stats`, :func:`boundary_measure` and :func:`moments` are
 features (one value, or one per element with ``family="each"``).
 """
@@ -474,6 +475,112 @@ def partition(X, size):
     order = np.lexsort(tuple(ps for _ in (0,)) + tuple(pc[:, a] for a in
                        reversed(range(X.nlead))) + (elem,))
     return FM._build(meta, len(uniq), elem[order], pc[order], ps[order], pe[order])
+
+
+def partition_dynamic(X, distance, percent):
+    """Region cut across the last axis into parts about ``distance`` wide, each cut put
+    where the region is thinnest.  The cut after a part starting at ``x`` lies in
+    ``[x + distance * (1 - percent / 100), x + distance * (1 + percent / 100)]`` on the
+    quantum lattice, at the position that cuts the fewest runs (ties: nearest ``x +
+    distance``, then left); the last part takes the rest once it is no wider than the
+    window's far end.  Cuts fall on real positions, so a cut through a run splits it
+    exactly.  Returns the non-empty parts as a family, left to right; they are disjoint
+    and their union is ``X``."""
+    if FM.is_family(X):
+        raise TypeError("partition_dynamic takes a single region (it splits it into a "
+                        "family)")
+    p = float(percent)
+    if not 0.0 <= p <= 100.0:
+        raise ValueError("percent must lie in [0, 100], got %r" % (percent,))
+    d = float(_to_units([distance], X.quantum, "distance")[0])
+    if not d > 0:
+        raise ValueError("distance must be positive, got %r" % (distance,))
+    meta = FM._meta(X)
+    if not len(X):
+        return FM.RunFamily.empty(0, X.ndim, extent=X.extent, frame=X.frame,
+                                  quantum=X.quantum)
+    s, e = X.ustarts, X.uends
+    x0, x1 = int(s.min()), int(e.max())
+    P, inv = np.unique(np.concatenate([s, e]), return_inverse=True)
+    n = len(s)
+    ns = np.bincount(inv[:n], minlength=len(P))
+    ne = np.bincount(inv[n:], minlength=len(P))
+    cov = np.cumsum(ns - ne)              # runs covering [P[i], P[i + 1])
+    at = cov - ns                         # runs cut at the event point P[i]
+    lo_off = distance * (1.0 - p / 100.0) / X.quantum
+    hi_off = distance * (1.0 + p / 100.0) / X.quantum
+    cuts = [x0]
+    cur = x0
+    while x1 - cur > hi_off:
+        wlo = max(int(np.ceil(cur + lo_off)), cur + 1)
+        whi = max(int(np.floor(cur + hi_off)), wlo)
+        target = cur + d
+        i0 = max(int(np.searchsorted(P, wlo, "right")) - 1, 0)
+        i1 = int(np.searchsorted(P, whi, "right"))
+        best = None
+        for i in range(i0, i1):
+            if wlo <= P[i] <= whi:
+                c = (int(at[i]), abs(P[i] - target), int(P[i]))
+                if best is None or c < best:
+                    best = c
+            a = max(int(P[i]) + 1, wlo)
+            b = min(int(P[i + 1]) - 1, whi) if i + 1 < len(P) else whi
+            if a <= b:
+                x = min(max(int(round(target)), a), b)
+                c = (int(cov[i]), abs(x - target), x)
+                if best is None or c < best:
+                    best = c
+        cur = best[2] if best is not None else wlo
+        cuts.append(cur)
+    cuts.append(x1)
+    cuts = np.asarray(cuts, np.int64)
+    k0 = np.searchsorted(cuts, s, "right") - 1
+    k1 = np.searchsorted(cuts, e, "left") - 1
+    cnt = (k1 - k0 + 1).astype(np.int64)
+    idx = np.repeat(np.arange(n), cnt)
+    k = np.repeat(k0, cnt) + FM._ranges(np.zeros(n, np.int64), cnt)
+    ps = np.maximum(s[idx], cuts[k])
+    pe = np.minimum(e[idx], cuts[k + 1])
+    pc = X.rows()[idx]
+    uniq, elem = np.unique(k, return_inverse=True)
+    elem = elem.reshape(-1)
+    order = np.lexsort((ps,) + tuple(pc[:, a] for a in reversed(range(X.nlead))) +
+                       (elem,))
+    return FM._build(meta, len(uniq), elem[order], pc[order], ps[order], pe[order])
+
+
+def select_shape_std(F, shape, percent=0.0):
+    """Elements of a family picked by a standard shape test (order kept).
+    ``"max_area"``: the element with the largest area (the first on a tie; ``percent``
+    unused).  ``"rectangle1"``: the elements whose area is at least ``percent`` % of
+    their bounding box.  ``"rectangle2"`` (2-D): the same against the smallest rotated
+    rectangle (:func:`realrun.hull.smallest_rectangle2`).  Empty elements are never
+    picked."""
+    if not FM.is_family(F):
+        raise TypeError("select_shape_std takes a region family")
+    p = float(percent)
+    if not 0.0 <= p <= 100.0:
+        raise ValueError("percent must lie in [0, 100], got %r" % (percent,))
+    a = np.asarray(FM.area(F, family="each"), np.float64)
+    if shape == "max_area":
+        if not len(a) or not np.any(a > 0):
+            return FM.select(F, np.zeros(0, np.int64))
+        return FM.select(F, [int(np.argmax(a))])
+    if shape == "rectangle1":
+        lo, hi = FM.bbox(F, family="each")
+        ref = np.prod(hi - lo, axis=1)
+    elif shape == "rectangle2":
+        from .hull import smallest_rectangle2
+        if F.ndim != 2:
+            raise ValueError("rectangle2 is defined for 2-D regions only")
+        ref = np.array([4.0 * r["half_lengths"][0] * r["half_lengths"][1] for r in
+                        smallest_rectangle2(F, family="each")])
+    else:
+        raise ValueError("shape must be 'max_area', 'rectangle1' or 'rectangle2', got %r"
+                         % (shape,))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ok = (a > 0) & (a * 100.0 >= p * ref * (1 - 1e-12))
+    return FM.select(F, ok)
 
 
 # ------------------------------------------------------------- topology / maps ---
