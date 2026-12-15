@@ -49,6 +49,8 @@ Modules:
   (expand_regions, influence_zones);
 * :mod:`realrun.nd` -- shadows along an axis, sections at a coordinate, and extrusion of
   an n-D region into n+1 axes (project, slice_at, extrude);
+* :mod:`realrun.scanfill` -- scan fill of polygons into runs at row centres (the paint entry;
+  nonzero or even-odd rule, nearest / inner / outer rounding);
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
 """
 from __future__ import annotations
@@ -84,6 +86,7 @@ from .granulo import (area_close, area_open, closing_by_reconstruction, granulom
                       pattern_spectrum)
 from .grow import expand_regions, influence_zones
 from .nd import extrude, project, slice_at
+from .scanfill import scan_fill
 from .thin import (GOLAY_LETTERS, golay_elements, skeleton, thickening, thickening_golay,
                    thickening_seq, thinning, thinning_golay, thinning_seq)
 
@@ -108,10 +111,11 @@ __all__ = [
     "opening_by_reconstruction", "partition", "partition_dynamic", "pattern_spectrum",
     "pixel_contour", "point_distance", "polygon_area", "polygon_lengths", "project",
     "rank_region", "reconstruct", "rectangle", "reduce_domain", "region_thickness",
-    "roundness", "run_stats", "select", "select_point", "select_runs", "select_shape",
-    "select_shape_std", "signed_distance", "skeleton", "skeleton_endpoints",
-    "skeleton_junctions", "slice_at", "smallest_circle", "smallest_rectangle2", "sort_by",
-    "sphere", "split_skeleton", "symmetric_difference", "thickening", "thickening_golay",
-    "thickening_seq", "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat",
-    "translate", "transpose", "union", "union_all", "zoom"
+    "roundness", "run_stats", "scan_fill", "select", "select_point", "select_runs",
+    "select_shape", "select_shape_std", "signed_distance", "skeleton",
+    "skeleton_endpoints", "skeleton_junctions", "slice_at", "smallest_circle",
+    "smallest_rectangle2", "sort_by", "sphere", "split_skeleton", "symmetric_difference",
+    "thickening", "thickening_golay", "thickening_seq", "thinning", "thinning_golay",
+    "thinning_seq", "to_labels", "top_hat", "translate", "transpose", "union", "union_all",
+    "zoom"
 ]

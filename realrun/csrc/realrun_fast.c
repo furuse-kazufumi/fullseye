@@ -4738,6 +4738,189 @@ static int rr_morph_chain_body(const i64 *ptr, const i64 *s, const i64 *e, int n
 	return (int)done;
 }
 
+/* --------------------------------------------------------------- scan fill --- */
+/* Polygon edges (ylo < yhi, dir +1 / -1) to runs at row centres y = k + 0.5: the same
+ * crossings and rules as realrun/scanfill.py (rule 0 nonzero, 1 even-odd; rounding 0
+ * nearest, 1 inner, 2 outer).  Output: out->ptr holds the row of every run (n entries,
+ * rows ascending), out->s / out->e the endpoints in lattice units; *ncross the
+ * crossings. */
+typedef struct
+{
+	double x;
+	i64 d;
+} sf_cross_t;
+
+static int sf_cmp(const void *a, const void *b)
+{
+	double u = ((const sf_cross_t *)a)->x, v = ((const sf_cross_t *)b)->x;
+	return (u > v) - (u < v);
+}
+
+static double sf_round(double v, int how)
+{
+	if (how == 0)
+	{
+		return nearbyint(v);
+	}
+	return how > 0 ? ceil(v) : floor(v);
+}
+
+static int rr_scan_fill_body(i64 ne, const double *ylo, const double *xlo, const double *yhi,
+	const double *xhi, const i64 *dir, double inv_q, int rule, int rounding, i64 *ncross,
+	rr_out_t *out)
+{
+	i64 kmin = 0, kmax = 0, nrows, tot = 0, n = 0;
+	i64 *k0, *k1, *rowoff, *fill, *nrun;
+	sf_cross_t *cr;
+	i64 *ok, *os, *oe;
+	int lo_how = 0, hi_how = 0;
+	memset(out, 0, sizeof(*out));
+	*ncross = 0;
+	if (ne <= 0)
+	{
+		return 0;
+	}
+	if (rounding == 1)
+	{
+		lo_how = 1;
+		hi_how = -1;
+	}
+	else if (rounding == 2)
+	{
+		lo_how = -1;
+		hi_how = 1;
+	}
+	k0 = (i64 *)xmalloc(sz_arr(sizeof(i64), ne));
+	k1 = (i64 *)xmalloc(sz_arr(sizeof(i64), ne));
+	for (i64 i = 0; i < ne; i++)
+	{
+		k0[i] = (i64)ceil(ylo[i] - 0.5);
+		k1[i] = (i64)ceil(yhi[i] - 0.5);
+		if (k1[i] > k0[i])
+		{
+			if (tot == 0)
+			{
+				kmin = k0[i];
+				kmax = k1[i];
+			}
+			kmin = imin(kmin, k0[i]);
+			kmax = imax(kmax, k1[i]);
+			tot += k1[i] - k0[i];
+		}
+	}
+	*ncross = tot;
+	if (tot == 0)
+	{
+		free(k0);
+		free(k1);
+		return 0;
+	}
+	nrows = kmax - kmin;
+	rowoff = (i64 *)xcalloc((size_t)(nrows + 1), sizeof(i64));
+	for (i64 i = 0; i < ne; i++)
+	{
+		for (i64 k = k0[i]; k < k1[i]; k++)
+		{
+			rowoff[k - kmin + 1]++;
+		}
+	}
+	for (i64 r = 0; r < nrows; r++)
+	{
+		rowoff[r + 1] += rowoff[r];
+	}
+	fill = (i64 *)xmalloc(sz_arr(sizeof(i64), nrows + 1));
+	memcpy(fill, rowoff, sizeof(i64) * (size_t)nrows);
+	cr = (sf_cross_t *)xmalloc(sz_arr(sizeof(sf_cross_t), tot));
+	for (i64 i = 0; i < ne; i++)
+	{
+		double dx = xhi[i] - xlo[i], dy = yhi[i] - ylo[i];
+		for (i64 k = k0[i]; k < k1[i]; k++)
+		{
+			double yc = (double)k + 0.5;
+			sf_cross_t *c = &cr[fill[k - kmin]++];
+			c->x = xlo[i] + ((yc - ylo[i]) * dx) / dy;
+			c->d = dir[i];
+		}
+	}
+	free(fill);
+	free(k0);
+	free(k1);
+	nrun = (i64 *)xcalloc((size_t)(nrows + 1), sizeof(i64));
+	/* a row writes at most half its crossings, at its crossing offset */
+	ok = (i64 *)xmalloc(sz_arr(sizeof(i64), tot));
+	os = (i64 *)xmalloc(sz_arr(sizeof(i64), tot));
+	oe = (i64 *)xmalloc(sz_arr(sizeof(i64), tot));
+	{
+		int nt = nthreads_for(tot * 8);
+		i64 r;
+#pragma omp parallel for schedule(dynamic, 64) num_threads(nt)
+		for (r = 0; r < nrows; r++)
+		{
+			i64 a = rowoff[r], b = rowoff[r + 1], m = 0, w = 0;
+			double cs = 0, ce = 0;
+			int open = 0;
+			if (b - a > 1)
+			{
+				qsort(cr + a, (size_t)(b - a), sizeof(sf_cross_t), sf_cmp);
+			}
+			for (i64 j = a; j < b; j++)
+			{
+				int inside;
+				w += rule == 0 ? cr[j].d : 1;
+				inside = rule == 0 ? w != 0 : (w & 1) != 0;
+				if (!inside || j + 1 >= b || !(cr[j + 1].x > cr[j].x))
+				{
+					continue;
+				}
+				if (open && cr[j].x == ce)
+				{
+					ce = cr[j + 1].x;
+					continue;
+				}
+				if (open)
+				{
+					os[a + m] = (i64)sf_round(cs * inv_q, lo_how);
+					oe[a + m] = (i64)sf_round(ce * inv_q, hi_how);
+					m += oe[a + m] > os[a + m];
+				}
+				cs = cr[j].x;
+				ce = cr[j + 1].x;
+				open = 1;
+			}
+			if (open)
+			{
+				os[a + m] = (i64)sf_round(cs * inv_q, lo_how);
+				oe[a + m] = (i64)sf_round(ce * inv_q, hi_how);
+				m += oe[a + m] > os[a + m];
+			}
+			for (i64 j = 0; j < m; j++)
+			{
+				ok[a + j] = kmin + r;
+			}
+			nrun[r] = m;
+		}
+	}
+	for (i64 r = 0; r < nrows; r++)
+	{
+		i64 a = rowoff[r];
+		if (n != a)
+		{
+			memmove(ok + n, ok + a, sizeof(i64) * (size_t)nrun[r]);
+			memmove(os + n, os + a, sizeof(i64) * (size_t)nrun[r]);
+			memmove(oe + n, oe + a, sizeof(i64) * (size_t)nrun[r]);
+		}
+		n += nrun[r];
+	}
+	free(nrun);
+	free(rowoff);
+	free(cr);
+	out->n = n;
+	out->ptr = ok;
+	out->s = os;
+	out->e = oe;
+	return 0;
+}
+
 /* --------------------------------------------------------------- set operations --- */
 /* a op b for two run sets indexed by the same rows (row-parallel merges). */
 static int rr_setop_body(i64 nrows, const i64 *ap, const i64 *as, const i64 *ae, const i64 *bp,
@@ -7117,6 +7300,24 @@ RR_API int rr_morph_chain(const i64 *ptr, const i64 *s, const i64 *e, int nlead,
 	g_oom_jmp = &jb;
 	rc = rr_morph_chain_body(ptr, s, e, nlead, ishape, pad, x0, x1, prog, nprog, nsteps, steps,
 		upp, flags, own, out);
+	g_oom_jmp = prev;
+	return rc;
+}
+
+RR_API int rr_scan_fill(i64 ne, const double *ylo, const double *xlo, const double *yhi,
+	const double *xhi, const i64 *dir, double inv_q, int rule, int rounding, i64 *ncross,
+	rr_out_t *out)
+{
+	jmp_buf jb;
+	jmp_buf *prev = g_oom_jmp;
+	int rc;
+	if (setjmp(jb))
+	{
+		g_oom_jmp = prev;
+		return RR_ENOMEM;
+	}
+	g_oom_jmp = &jb;
+	rc = rr_scan_fill_body(ne, ylo, xlo, yhi, xhi, dir, inv_q, rule, rounding, ncross, out);
 	g_oom_jmp = prev;
 	return rc;
 }

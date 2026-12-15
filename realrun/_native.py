@@ -173,6 +173,8 @@ def _declare(lib):
     lib.rr_morph_chain.argtypes = [P, P, P, _INT, P, P, _I64, _I64, P, _I64, _I64, P, _I64,
                                    _INT, P, P]
     lib.rr_morph_chain.restype = _INT
+    lib.rr_scan_fill.argtypes = [_I64, P, P, P, P, P, ct.c_double, _INT, _INT, P, P]
+    lib.rr_scan_fill.restype = _INT
     lib.rr_setop.argtypes = [_I64, P, P, P, P, P, P, _INT, P]
     lib.rr_setop.restype = _INT
     lib.rr_from_dense.argtypes = [P, _I64, _I64, _I64, P]
@@ -553,6 +555,27 @@ def morph_chain(A, se, steps, ignore=True):
         return None
     p, us, ue = _take(lib, out, A.space.size)
     return RunSet(A.ndim, None, us, ue, A.space, A.frame, q, A.extent, ptr=p), int(rc)
+
+
+def scan_fill(edges, inv_q, rule, rounding):
+    """Polygon edges ``(ylo, xlo, yhi, xhi, dir)`` to runs at row centres (see
+    ``realrun.scanfill``) -> ``(rows, starts, ends in lattice units, crossings)``, or
+    ``None``."""
+    lib = _load()
+    if lib is None:
+        return None
+    ylo, xlo, yhi, xhi = (np.ascontiguousarray(a, np.float64) for a in edges[:4])
+    d = _c64(edges[4])
+    ncross = np.zeros(1, np.int64)
+    out = _Out()
+    rc = lib.rr_scan_fill(len(ylo), _p(ylo), _p(xlo), _p(yhi), _p(xhi), _p(d), float(inv_q),
+                          int(rule), int(rounding), _p(ncross), ct.byref(out))
+    if rc != 0:
+        _take(lib, out, 0)
+        return None
+    n = int(out.n)
+    return (_wrap(lib, out.ptr, n), _wrap(lib, out.s, n), _wrap(lib, out.e, n),
+            int(ncross[0]))
 
 
 # --------------------------------------------------------------- set operations ---
