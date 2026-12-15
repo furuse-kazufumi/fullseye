@@ -191,3 +191,103 @@ def test_crofton_family_empty_and_refusals():
     assert math.isnan(R.sphericity_crofton(RunSet.empty(3)))
     with pytest.raises(ValueError):
         R.surface_area_crofton(RunSet.empty(2))
+
+
+def _brute_section_euler(m, v, square, a, b):
+    """Sum over the lattice planes ``v . p = c`` of components minus holes, by search."""
+    from collections import deque
+    P = np.pad(m, 2)
+    sh = P.shape
+    g = np.indices(sh).reshape(3, -1).T
+    lev = g @ np.array(v)
+    neg = [tuple(-x for x in t) for t in (a, b)]
+    base = [a, b] + neg
+    ab = tuple(x + y for x, y in zip(a, b))
+    amb = tuple(x - y for x, y in zip(a, b))
+    if square:
+        fg = base + [ab, amb, tuple(-x for x in ab), tuple(-x for x in amb)]
+        bg = base
+    else:
+        fg = bg = base + [ab, tuple(-x for x in ab)]
+    tot = 0
+    for c in np.unique(lev):
+        pts = [tuple(p) for p in g[lev == c]]
+        on = set(pts)
+
+        def comps(want, adj):
+            seen, out = set(), []
+            for p in pts:
+                if p in seen or bool(P[p]) != want:
+                    continue
+                q, outer = deque([p]), False
+                seen.add(p)
+                while q:
+                    u = q.popleft()
+                    outer |= any(x == 0 or x == n - 1 for x, n in zip(u, sh))
+                    for d in adj:
+                        w = tuple(x + y for x, y in zip(u, d))
+                        if w in on and w not in seen and bool(P[w]) == want:
+                            seen.add(w)
+                            q.append(w)
+                out.append(outer)
+            return out
+
+        tot += len(comps(True, fg)) - sum(not o for o in comps(False, bg))
+    return tot
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_section_euler_against_brute_force(seed):
+    rng = np.random.default_rng(seed)
+    m = rng.random(tuple(rng.integers(2, 7, 3))) < rng.uniform(0.2, 0.7)
+    X = RunSet.from_dense(m).with_extent(None)
+    for v, k, sq, a, b in S._BREADTH:
+        assert S._section_euler(X, sq, a, b) == pytest.approx(
+            _brute_section_euler(m, v, sq, a, b), abs=1e-9)
+
+
+def test_mean_breadth_box_counts_the_planes():
+    for a, b, c in ((1, 1, 1), (2, 3, 4), (5, 2, 7)):
+        g = np.indices((a, b, c)).reshape(3, -1).T
+        want = sum(S._CROFTON_W[k - 1] * len(np.unique(g @ np.array(v))) / math.sqrt(k)
+                   for v, k, *_ in S._BREADTH)
+        assert R.mean_breadth(_box(a, b, c)) == pytest.approx(want, rel=1e-12)
+
+
+@pytest.mark.parametrize("r, tol", [(10, 3e-3), (20, 1e-3), (30, 1e-3)])
+def test_mean_breadth_ball_converges(r, tol):
+    X = _ball_runs(r, (r + 2.3, r + 1.9, r + 2.1))
+    assert R.mean_breadth(X) / (2 * r) == pytest.approx(1, abs=tol)
+
+
+def test_mean_breadth_rigid_additive_and_smooth_in_real_endpoints():
+    rng = np.random.default_rng(7)
+    X = _rand(rng, real=True)
+    b = R.mean_breadth(X)
+    assert R.mean_breadth(X) == b
+    assert R.mean_breadth(R.translate(X, (3, -2, 5.375))) == pytest.approx(b, rel=1e-12)
+    assert R.mean_breadth(R.mirror(X, 2)) == pytest.approx(b, rel=1e-12)
+    # parts more than one voxel apart add up
+    Y = R.translate(X, (20, 0, 0.0))
+    assert R.mean_breadth(R.union(X, Y)) == pytest.approx(2 * b, rel=1e-12)
+    # the width grows linearly with a real length along the last axis
+    w = [R.mean_breadth(_box(3, 4, c)) for c in (6.0, 6.25, 6.5)]
+    assert w[2] - w[1] == pytest.approx(w[1] - w[0], rel=1e-9) and w[1] > w[0]
+
+
+def test_intrinsic_volumes_family_empty_and_refusals():
+    X = _rand(np.random.default_rng(2))
+    v0, v1, v2, v3 = R.intrinsic_volumes(X)
+    assert v0 == R.euler_number(X)
+    assert v1 == pytest.approx(2 * R.mean_breadth(X), rel=1e-12)
+    assert v2 == pytest.approx(R.surface_area_crofton(X) / 2, rel=1e-12)
+    assert v3 == X.area()
+    F = R.family_of(_box(2, 2, 3), _box(3, 1, 2))
+    assert R.mean_breadth(F, family="each") == pytest.approx(
+        [R.mean_breadth(_box(2, 2, 3)), R.mean_breadth(_box(3, 1, 2))])
+    with pytest.raises(TypeError):
+        R.mean_breadth(F)
+    assert R.mean_breadth(RunSet.empty(3)) == 0
+    assert R.intrinsic_volumes(RunSet.empty(3)) == (0.0, 0.0, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        R.mean_breadth(RunSet.empty(2))

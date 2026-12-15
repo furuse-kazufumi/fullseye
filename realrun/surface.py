@@ -31,7 +31,9 @@ regions measured the same way, not with the smooth figures.
 :func:`surface_area_crofton` and :func:`sphericity_crofton` are a second, separate
 measure: the Cauchy-Crofton formula on 13 lattice directions, computed with set
 operations on the runs.  It is faster, uses real endpoints, and converges on balls
-(see its docstring); the defaults above stay the iso-surface.
+(see its docstring); the defaults above stay the iso-surface.  :func:`mean_breadth`
+uses the same directions for the Euler numbers of planar sections, and
+:func:`intrinsic_volumes` gathers the four Minkowski functionals.
 """
 from __future__ import annotations
 
@@ -42,7 +44,7 @@ import numpy as np
 
 from . import _keys as K
 from . import family as FM
-from .runset import RunSet, symmetric_difference, translate
+from .runset import RunSet, intersection, symmetric_difference, translate, union
 
 __all__ = ["surface_area", "mesh_volume", "sphericity", "iso_surface"]
 
@@ -262,3 +264,85 @@ def sphericity_crofton(X, *, family=None):
     ``V`` the exact volume of the runs: near 1 on digital balls, and it can exceed 1
     slightly because both are estimates of different kinds.  NaN for an empty region."""
     return _each(X, family, "sphericity_crofton", _sph_crofton)
+
+
+# Mean breadth by the Crofton formula for planar sections: for a direction ``v`` the
+# width of a convex body is the integral over the planes normal to ``v`` of the Euler
+# number of the section, and the mean breadth is the mean width over all directions.
+# The planes are the lattice planes ``v . p = c`` (spacing ``1 / |v|``) on the same 13
+# directions and weights as above.  A section is taken with the adjacency that the
+# 26-neighbourhood leaves in its plane: the 8-neighbourhood of a rectangular lattice
+# (axis and face-diagonal normals; the solid is the union of closed cells) or the
+# 6-neighbourhood of a triangular lattice (body-diagonal normals; vertices, edges and
+# triangles).  Summed over all planes, each count is a volume of unions or intersections
+# of ``X`` with copies moved within the plane, so real endpoints count as in
+# ``surface_area_crofton``.
+def _plane_basis(v):
+    nb = [w for w in itertools.product((-1, 0, 1), repeat=3) if any(w) and np.dot(w, v) == 0]
+    s = set(nb)
+
+    def add(a, b, k=1):
+        return tuple(x + k * y for x, y in zip(a, b))
+
+    if len(nb) == 6:
+        a, b = next((a, b) for a in nb for b in nb if add(a, b) in s and add(a, b, 2) not in s
+                    and b != a and add(a, b) != (0, 0, 0))
+        return False, a, b
+    a, b = min(((a, b) for a in nb for b in nb if add(a, b) in s and add(a, b, -1) in s),
+               key=lambda ab: (np.dot(ab[0], ab[0]) + np.dot(ab[1], ab[1]), ab))
+    return True, a, b
+
+
+_BREADTH = [(v, sum(map(abs, v))) + _plane_basis(v) for v in _CROFTON_DIRS]
+
+
+def _section_euler(Y, square, a, b):
+    """Sum over the planes spanned by ``a`` and ``b`` of the Euler numbers of the sections."""
+    Ya, Yb, Yab = (translate(Y, tuple(-x for x in t))
+                   for t in (a, b, tuple(x + y for x, y in zip(a, b))))
+    if square:
+        return (union(union(Y, Ya), union(Yb, Yab)).area() - union(Y, Ya).area()
+                - union(Y, Yb).area() + Y.area())
+    edges = intersection(Y, Ya).area() + intersection(Y, Yb).area() + intersection(Y, Yab).area()
+    tris = (intersection(intersection(Y, Ya), Yab).area()
+            + intersection(intersection(Y, Yb), Yab).area())
+    return Y.area() - edges + tris
+
+
+def _breadth(X):
+    Y = X.with_extent(None)
+    return sum(_CROFTON_W[k - 1] * _section_euler(Y, sq, a, b) / math.sqrt(k)
+               for v, k, sq, a, b in _BREADTH)
+
+
+def mean_breadth(X, *, family=None):
+    """Mean breadth (the mean width over all directions) by the Crofton formula for
+    planar sections on 13 lattice directions (run coordinates).
+
+    For each direction the Euler numbers of the sections by the lattice planes are summed
+    (26-neighbourhood, as :func:`euler_number`) and multiplied by the plane spacing; the
+    13 widths are averaged with the weights of :func:`surface_area_crofton`.  Exact on
+    the runs (real endpoints count), same input, same value, 0 for an empty region.
+    Digital balls converge to ``2 r`` (within 0.6 % from radius 3, 0.3 % from radius 10).
+    The planes pass through voxel centres, so a box of ``n`` voxels counts ``n`` along an
+    axis and one plane spacing less along a diagonal; like the area, the error depends on
+    the direction of the edges: a large box with edges along the axes measures about 7 %
+    low, cubes of side 40 in random orientations from -4 % to +4 %.  Parts thinner than
+    one voxel are undercounted.  The integrated mean curvature is ``2 pi`` times the mean
+    breadth."""
+    return _each(X, family, "mean_breadth", _breadth)
+
+
+def _ivols(X):
+    from .region import euler_number
+    if not len(X):
+        return (0.0, 0.0, 0.0, 0.0)
+    return (float(euler_number(X)), 2.0 * _breadth(X), 0.5 * _crofton(X), float(X.area()))
+
+
+def intrinsic_volumes(X, *, family=None):
+    """``(V0, V1, V2, V3)``: Euler number (26-neighbourhood), twice the mean breadth, half
+    the Cauchy-Crofton area and the volume of the runs (run coordinates).  These are the
+    Minkowski functionals up to constants: the area is ``2 V2``, the integrated mean
+    curvature ``pi V1`` and the mean breadth ``V1 / 2``.  Zeros for an empty region."""
+    return _each(X, family, "intrinsic_volumes", _ivols)
