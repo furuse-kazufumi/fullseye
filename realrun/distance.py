@@ -160,7 +160,7 @@ def _samples(X, box):
     return X.to_dense(box, rule="center")
 
 
-def _transform(target, metric, pitch, want_idx):
+def _transform(target, metric, pitch, want_idx, root=True):
     """Exact separable transform of a boolean ``target`` array (distance to the nearest
     True), with ``inf`` where there is none."""
     nd = target.ndim
@@ -181,7 +181,7 @@ def _transform(target, metric, pitch, want_idx):
         for a in range(nd - 2, -1, -1):
             g, idx = _lead_pass(g, a, metric, pitch[a], idx)
         g = np.where(g >= big, np.inf, g)
-    if metric == "euclidean":
+    if metric == "euclidean" and root:
         g = np.sqrt(g)
     return g, idx
 
@@ -196,14 +196,14 @@ def _box_of(X, box):
     return box
 
 
-def _one(X, metric, side, border, box, squared, return_indices):
+def _one(X, metric, side, border, box, squared, return_indices, root=True):
     box = _box_of(X, box)
     inside = _samples(X, box)
     target = ~inside if side == "inside" else inside
     pad = border == "background" and side == "inside"
     if pad:
         target = np.pad(target, 1, constant_values=True)
-    d, idx = _transform(target, metric, X.frame.pitch, return_indices)
+    d, idx = _transform(target, metric, X.frame.pitch, return_indices, root)
     if pad:
         core = tuple(slice(1, -1) for _ in range(target.ndim))
         d = d[core]
