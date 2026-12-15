@@ -16,9 +16,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   VSPD2 leaves only the median filter on the automatic native route. SIFT and ORB remain
   available through explicit backend selection or `*_fast`; feature matching
   stays on Python. Absent or incompatible native code falls back automatically.
-- Integer image normalization is shared by both implementations, including
-  uint8 `[0, 255]` to `[0, 1]`. ORB batching, float64 matching, finite-value
-  checks, and fail-closed boundary validation are covered by tests.
+- SIFT and ORB use integer image values unchanged, as in 1.2.9–1.2.11:
+  values in `[0, 255]` remain in that range regardless of dtype. The Python
+  and native paths share this behavior. ORB batching, float64 matching,
+  finite-value checks, and fail-closed boundary validation are covered by tests.
 
 SPD6i used nine rotating samples in one process with
 `OMP_NUM_THREADS=MKL_NUM_THREADS=NUMBA_NUM_THREADS=OPENBLAS_NUM_THREADS=1`
