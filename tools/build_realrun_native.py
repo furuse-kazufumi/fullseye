@@ -142,7 +142,9 @@ def command(cc, src, out, native=False, openmp=True, defines=(), cflags=(), wind
     kind = compiler_kind(cc)
     defs = list(defines)
     if kind == "msvc":
-        cmd = [cc, "/nologo", "/O2", "/W3", "/LD", "/D_CRT_SECURE_NO_WARNINGS"]
+        # no contraction into FMA: the C and numpy engines must agree bit for bit
+        cmd = [cc, "/nologo", "/O2", "/fp:precise", "/W3", "/LD",
+               "/D_CRT_SECURE_NO_WARNINGS"]
         if native:
             cmd.append("/arch:AVX2")
         if openmp:
@@ -151,7 +153,7 @@ def command(cc, src, out, native=False, openmp=True, defines=(), cflags=(), wind
             cmd.append("/wd4068")          # unknown pragma
         cmd += ["/D" + d for d in defs] + list(cflags)
         return cmd + [src, "/Fe:" + out]
-    cmd = [cc, "-O3", "-std=c99", "-Wall", "-Wextra", "-shared"]
+    cmd = [cc, "-O3", "-std=c99", "-ffp-contract=off", "-Wall", "-Wextra", "-shared"]
     if not windows:
         cmd.append("-fPIC")
     if native:

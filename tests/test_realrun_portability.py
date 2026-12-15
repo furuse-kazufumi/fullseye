@@ -69,6 +69,13 @@ def test_command_lines():
     assert msvc[-1] == "/Fe:o.dll"
 
 
+def test_command_lines_keep_floating_point_uncontracted():
+    # the C and numpy engines must agree bit for bit (no FMA contraction)
+    assert "-ffp-contract=off" in B.command("gcc", "a.c", "o.so", windows=False)
+    assert "-ffp-contract=off" in B.command("gcc", "a.c", "o.dll", windows=True)
+    assert "/fp:precise" in B.command("cl", "a.c", "o.dll", windows=True)
+
+
 def test_mingw_gcc_identity_rejects_clang_and_non_mingw_targets():
     """The assembler workaround is limited to GNU GCC targeting MinGW.
 
