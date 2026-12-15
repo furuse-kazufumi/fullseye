@@ -20,9 +20,9 @@ Native auto-selection is allowed only when parity passes and the native/Python m
 
 This does not mean “1024² is always fast.” Use `ratios.by_bucket` and `usable_when` only when shape, dtype, and input construction match the measured conditions. Fill, channel count, other thread settings, and a 4096x4096 square were not measured by this gate.
 
-## Installing native
+## Routes in 1.3.0
 
-`fullseye[native]` is optional. Without it, Python is used and the ledger ratios must not be applied. After installation, the default still follows only the buckets marked `native` by the gate. `features_match` remains Python because signed output parity fails, even where a speed ratio such as 0.623x looks attractive.
+The 1.3.0 PyPI wheel does not ship the Rust/C core and uses the Python routes. The Rust/C core is planned to become a standard dependency in 1.3.1, so the ledger's native ratios do not apply to 1.3.0.
 
 ## Explicit and rejected routes
 

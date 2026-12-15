@@ -51,7 +51,7 @@ py -3.11 -m pip install -e .            # 표준: Python API + Studio + Pillow. 
 <!-- extras-table:start -->
 | extra | pyproject.toml이 추가하는 의존성 |
 |---|---|
-| `native` | `fullseye-native>=1.3,<1.4` |
+| `native` | — |
 | `opencv` | `opencv-python>=4.10.0.84` |
 | `skimage` | — |
 | `pil` | — |

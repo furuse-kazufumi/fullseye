@@ -11,12 +11,13 @@ from fullseye.install_components import INSTALL_COMPONENTS, SDK_LAYOUT
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_native_sdk_is_standard_and_pybind11_is_pinned_without_a_build_tool():
+def test_native_sdk_is_standard_and_the_compatibility_extra_stays_empty():
+    """1.3.0 keeps the published empty extra / 公開済みの空 extra を 1.3.0 でも保つ。"""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert "pybind11==2.13.6" in project["dependencies"]
     assert not any(item.startswith("cmake") for item in project["dependencies"])
     native = project["optional-dependencies"]["native"]
-    assert native == ["fullseye-native>=1.3,<1.4"]
+    assert native == []
 
 
 def test_sdk_is_a_standard_component_with_fixed_wheel_destinations():

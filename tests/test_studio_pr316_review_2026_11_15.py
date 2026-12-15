@@ -691,7 +691,7 @@ def test_the_table_count_follows_the_tables_own_limits():
 # --------------------------------------------------------------------------- #
 # 「実装を見る」: 選んだ op の枝                                                    #
 # --------------------------------------------------------------------------- #
-def test_show_the_implementation_is_the_selected_ops_own_branch():
+def test_show_the_implementation_is_the_selected_ops_own_branch(monkeypatch):
     """直す前: sobel_amp で押すと、族で共有する関数の全文(sobel_dir・prewitt・roberts・kirsch・frei の枝と内部の検証
     メモまで 1,738 字)、rotate_image・zoom_image_factor・mirror_image は 6,026 字が 1 段落で出た。"""
     sob = studio.op_impl_source("sobel_amp", None)
@@ -703,6 +703,14 @@ def test_show_the_implementation_is_the_selected_ops_own_branch():
     assert "ndimage.rotate" in rot and "affine_transform" not in rot and len(rot) < 300, rot
     # 族で共有していない関数は、従来どおり(最初の return の式)
     assert studio.op_impl_source("gaussian", None) == "ndimage.gaussian_filter(v, sigma=0.3 + 2.7 * a, mode=_border(b))"
+    # native の振り分けではなく Python 参照実装を見せる。Show the Python reference,
+    # not the optional native routing branch, with or without shortcut suppression.
+    native_ops = ("gaussian", "mean_box", "median", "gerode", "gdilate", "gopen",
+                  "gclose", "tophat", "bothat", "bilateral", "unsharp")
+    shown = {name: studio.op_impl_source(name, None) for name in native_ops}
+    assert all("native" not in source.lower() for source in shown.values()), shown
+    monkeypatch.setenv("FULLSEYE_NO_SHORTCUTS", "1")
+    assert {name: studio.op_impl_source(name, None) for name in native_ops} == shown
     assert studio.op_impl_source("no_such_op_xyz") == ""
     # 全部の op: 族で共有する関数のうち、枝を取り出せた割合(取り出せない物は従来の全文に戻る)
     names = [r["name"] for r in api.list_ops()]

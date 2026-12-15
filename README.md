@@ -191,35 +191,9 @@ Two more doors, both new since 0.1.11 and both honest about their limits:
 
 ```bash
 pip install fullseye         # portable Studio, image/video/scientific I/O, 3-D interchange, reports and device adapters
-pip install "fullseye[native]"  # optional Rust/abi3: median auto route; explicit SIFT/ORB fast routes
 fullseye setup --yes         # try every remaining backend independently + RAG; CUDA group only when CUDA is detected
 # from a checkout: pip install -e .   (compatibility extras remain available: .[opencv] .[gpu] ...)
 ```
-
-The native extra is optional. The corrected SPD6i measurement after VSPD2 used
-nine alternating samples with OMP/MKL/NUMBA/OPENBLAS and Rayon all fixed to one.
-Only the bit-exact median kernel passed the automatic gate. Combining the
-producer and matching independent direct-kernel verification, their two
-nine-round paired ranges are 0.30–0.82 times Python at 256² and 0.33–0.45 times
-at 1024². Both runs were bit-identical at both sizes, and the largest observed
-ratios, 0.82 and 0.45, are below the strict 0.9 cutoff. With every thread setting
-left at its default, the corresponding combined ranges are 0.02–0.16 and
-0.04–0.08; these parallel values do not decide the automatic route. SIFT and
-ORB remain explicit because their floating fields agree only within the declared
-absolute `1e-9` budget, not bit-for-bit. Feature matching remains on Python.
-Without the extra, the portable Python/NumPy/SciPy routes are used automatically.
-
-The native extra is optional. The corrected SPD6i measurement after VSPD2 used nine
-alternating runs with OMP/MKL/NUMBA/OPENBLAS and Rayon all fixed to one thread. Only
-bit-exact median passed the automatic-route gate. Combining the nine-run ranges from
-that producer and the independent direct-kernel verification gave native/Python time
-ratios of 0.30–0.82 at 256² and 0.33–0.45 at 1024². Both measurements were bit-exact
-at both sizes, and the worst ratios, 0.82 and 0.45, remained below the strict 0.9 gate.
-A separate comparison with default thread settings gave combined ranges of 0.02–0.16
-and 0.04–0.08, but those parallel results do not decide automatic routing. SIFT/ORB
-floating-point fields agree within the declared absolute `1e-9` tolerance rather than
-bit-for-bit, so they remain explicit routes. Feature matching stays on Python. Without
-the extra, Fullseye uses the Python/NumPy/SciPy routes.
 
 `gui` remains a compatibility alias, so `pip install "fullseye[gui]"` still works but adds no
 duplicate dependency. `PySide6-Essentials` provides Studio's required Qt modules; its optional 3-D

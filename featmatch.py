@@ -686,7 +686,7 @@ def features_sift_fast(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_th
     """明示的な native SIFT。Explicit native SIFT with the measured float64 parity contract."""
     compatible, reason = _native_compatibility()
     if not compatible:
-        raise RuntimeError("features_sift_fast requires a compatible fullseye-native wheel: %s" % reason)
+        raise RuntimeError("features_sift_fast requires a compatible native core wheel (planned for 1.3.1): %s" % reason)
     _record_native_route("features_sift_fast", "native", "explicit fast operation")
     return _features_sift_native(image, n_octaves, n_scales, sigma, contrast_threshold,
                                  edge_threshold, max_features, double_image)
@@ -908,7 +908,7 @@ def features_orb_fast(image, n_features=1000, n_levels=8, scale_factor=1.2, fast
     """明示的な native ORB。Explicit native ORB with the measured parity contract."""
     compatible, reason = _native_compatibility()
     if not compatible:
-        raise RuntimeError("features_orb_fast requires a compatible fullseye-native wheel: %s" % reason)
+        raise RuntimeError("features_orb_fast requires a compatible native core wheel (planned for 1.3.1): %s" % reason)
     _record_native_route("features_orb_fast", "native", "explicit fast operation")
     return _features_orb_native(image, n_features, n_levels, scale_factor, fast_threshold, harris_k)
 
@@ -1160,7 +1160,7 @@ def features_match_fast(features1, features2, ratio=0.8, mutual=True, max_distan
     """明示的な native L2/Hamming 照合。Explicit native matching; invalid values fail closed."""
     compatible, reason = _native_compatibility()
     if not compatible:
-        raise RuntimeError("features_match_fast requires a compatible fullseye-native wheel: %s" % reason)
+        raise RuntimeError("features_match_fast requires a compatible native core wheel (planned for 1.3.1): %s" % reason)
     _record_native_route("features_match_fast", "native", "explicit fast operation")
     return _features_match_native(features1, features2, ratio, mutual, max_distance)
 

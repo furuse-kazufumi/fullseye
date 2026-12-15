@@ -19,9 +19,9 @@ native の自動切替は、出力の parity が通り、native / Python の中�
 
 「1024²なら常に速い」という意味ではありません。台帳の `ratios.by_bucket` と `usable_when` を、形状・dtype・入力の作り方が実測条件と一致するときだけ使ってください。fill、channel 数、別スレッド設定、4,096x4,096 square はこの gate では未計測です。
 
-## native の導入
+## 1.3.0 の経路
 
-`fullseye[native]` は optional backend です。インストールされていない場合は Python 経路になり、台帳の速度比を適用してはいけません。インストール後も、デフォルトは native gate が `native` とした bucket に限られます。`features_match` は出力の signed parity が壊れるため、速度比が 0.623x などでも Python のままです。
+1.3.0 の PyPI wheel は Rust/C の核を同梱せず、Python 経路を使います。Rust/C の核は 1.3.1 で標準の依存として出す予定です。したがって 1.3.0 には台帳の native 速度比を適用しません。
 
 ## 明示候補と不採用
 

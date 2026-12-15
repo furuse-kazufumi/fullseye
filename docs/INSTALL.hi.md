@@ -56,7 +56,7 @@ py -3.11 -m pip install -e .            # standard: Python API + Studio + Pillow
 <!-- extras-table:start -->
 | Extra | pyproject.toml द्वारा जोड़ी गई dependencies |
 |---|---|
-| `native` | `fullseye-native>=1.3,<1.4` |
+| `native` | — |
 | `opencv` | `opencv-python>=4.10.0.84` |
 | `skimage` | — |
 | `pil` | — |

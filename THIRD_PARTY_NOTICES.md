@@ -84,7 +84,6 @@ The following direct dependencies are not copied into the Fullseye wheel. Their 
 - `astropy` — BSD-3-Clause (permissive)
 - `asyncua` — LGPL-3.0-or-later (weak-copyleft)
 - `cupy-cuda12x` — MIT (permissive)
-- `fullseye-native` — Apache-2.0 (permissive)
 - `hypothesis` — MPL-2.0 (weak-copyleft)
 - `imageio` — BSD-2-Clause (permissive)
 - `imageio-ffmpeg` — BSD-2-Clause (permissive)

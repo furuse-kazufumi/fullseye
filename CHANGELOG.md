@@ -7,39 +7,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.3.0 — 2026-12-08
 
-### Optional native core
+### Native core
 
-- Added the optional `fullseye-native` 1.3.0 Rust/abi3 package. Install it with
-  `pip install "fullseye[native]"`; the ordinary package remains portable.
-- The strict automatic gate requires bit equality and native/Python median
-  ratios below 0.9 at both 256² and 1024². Corrected SPD6i measurement after
-  VSPD2 leaves only the median filter on the automatic native route. SIFT and ORB remain
-  available through explicit backend selection or `*_fast`; feature matching
-  stays on Python. Absent or incompatible native code falls back automatically.
-- SIFT and ORB use integer image values unchanged, as in 1.2.9–1.2.11:
-  values in `[0, 255]` remain in that range regardless of dtype. The Python
-  and native paths share this behavior. ORB batching, float64 matching,
-  finite-value checks, and fail-closed boundary validation are covered by tests.
-
-SPD6i used nine rotating samples in one process with
-`OMP_NUM_THREADS=MKL_NUM_THREADS=NUMBA_NUM_THREADS=OPENBLAS_NUM_THREADS=1`
-and `RAYON_NUM_THREADS=1`. Ratios are native/Python; below one favours native.
-Combining the producer and matching independent direct-kernel verification,
-the bit-exact median filter's two nine-round paired ranges are 0.30–0.82 at
-256² and 0.33–0.45 at 1024². Both runs were bit-identical at both sizes, and
-the largest observed ratios, 0.82 and 0.45, are below the strict 0.9 cutoff.
-This is the evidence supporting its automatic classification.
-Tolerated-but-nonexact results cannot enter the automatic route.
-
-In a separate all-default parallel comparison, the producer and independent
-ranges combine to 0.02–0.16 at 256² and 0.04–0.08 at 1024²; those values do not
-participate in the automatic gate.
-
-The release workflow for native wheels is manual and produces abi3 wheels for
-Windows x86_64, Linux x86_64/aarch64 when available, and macOS x86_64/arm64,
-plus an sdist. Native artifacts include the Cargo-derived third-party notice
-and CycloneDX SBOM. Publishing uses Trusted Publishing OIDC in the dedicated
-native PyPI environment; the existing CI and release workflows are unchanged.
+- The Rust/C core is planned to ship as a standard dependency in 1.3.1.
 
 ### NumPy 2 baseline and compatibility audit
 
@@ -62,6 +32,16 @@ native PyPI environment; the existing CI and release workflows are unchanged.
   thinning/skeleton operations. Existing fullseye operators are unchanged.
   Its optional C/OpenMP accelerator improves supported paths when available;
   without it, the same package runs through its NumPy implementations.
+- Added thickness and moment invariants, pixel-centre contours, flat disc/ball
+  grey morphology, 3-D Euler/convex-hull measures, and skeleton graph operations.
+- Added morphological skeletons, granulometry and reconstruction morphology,
+  region growth, dimension transforms, dynamic partitioning and shape selection;
+  sparse-row and chained opening/closing paths reduce avoidable work.
+- Added polygon scan fill, transform chains, iso-surface and Crofton measures,
+  medial axes and touching splits, run-length/size distributions, Hausdorff and
+  nearest-region distances, mean breadth, intrinsic volumes and element adjacency.
+- Added the 8-direction `perimeter_crofton`; 2-D `intrinsic_volumes` returns the
+  Euler number, half-perimeter and area, while its 3-D form remains unchanged.
 
 ## 1.2.11 — 2026-12-14
 

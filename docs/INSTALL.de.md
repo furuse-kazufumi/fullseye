@@ -51,7 +51,7 @@ Zusätzliche Backends werden über **Extras** ausgewählt (definiert unter `[pro
 <!-- extras-table:start -->
 | Extra | Von pyproject.toml hinzugefügte Abhängigkeiten |
 |---|---|
-| `native` | `fullseye-native>=1.3,<1.4` |
+| `native` | — |
 | `opencv` | `opencv-python>=4.10.0.84` |
 | `skimage` | — |
 | `pil` | — |

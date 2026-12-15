@@ -4289,6 +4289,35 @@ def _impl_body(func):
     return body
 
 
+def _python_reference_body(func):
+    """Return the Python reference body after an optional native dispatch, or ``None``.
+
+    任意 native 経路の代わりに利用者へ見せる Python 参照実装を返す。The recognised
+    shape is deliberately narrow: ``native = _try_native_filter(...)`` followed by
+    ``if native is not None: return native``.  Other conditionals remain untouched.
+    """
+    import ast
+    body = _impl_body(func)
+    if len(body) < 3 or not isinstance(body[0], ast.Assign) or len(body[0].targets) != 1:
+        return None
+    target, call, gate = body[0].targets[0], body[0].value, body[1]
+    if not (isinstance(target, ast.Name) and isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Name) and call.func.id == "_try_native_filter"
+            and isinstance(gate, ast.If)):
+        return None
+    test = gate.test
+    if not (isinstance(test, ast.Compare) and isinstance(test.left, ast.Name)
+            and test.left.id == target.id and len(test.ops) == 1
+            and isinstance(test.ops[0], ast.IsNot) and len(test.comparators) == 1
+            and isinstance(test.comparators[0], ast.Constant)
+            and test.comparators[0].value is None and not gate.orelse
+            and len(gate.body) == 1 and isinstance(gate.body[0], ast.Return)
+            and isinstance(gate.body[0].value, ast.Name)
+            and gate.body[0].value.id == target.id):
+        return None
+    return body[2:]
+
+
 def _dispatch_vars(func, selectors):
     """The closure variables *func* switches on at its top level (``{"kind"}``; empty for a plain function)."""
     import ast
@@ -4387,6 +4416,8 @@ def op_impl_source(name, limit=220, mark_cut=False):
     text = ""
     parsed = _impl_function(name)
     stmts = _kind_branch(*parsed) if parsed is not None else None
+    if stmts is None and parsed is not None:
+        stmts = _python_reference_body(parsed[0])
     if stmts:                                               # 族で共有する関数の、この op の枝
         try:
             if len(stmts) == 1 and isinstance(stmts[0], ast.Return) and stmts[0].value is not None:
