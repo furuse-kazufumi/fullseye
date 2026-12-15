@@ -54,6 +54,15 @@ native PyPI environment; the existing CI and release workflows are unchanged.
   CSR endpoints and offsets, region runs, and volume indices now widen to
   int64 before arithmetic, with regression coverage at overflow boundaries.
 
+### Exact-endpoint run regions
+
+- Added the `realrun` package: `RunSet`/`RunFamily` construction and set
+  operations, binary and Domain grey morphology, boundary/topology and contour
+  operations, distance and geodesic transforms, hull/shape measurements, and
+  thinning/skeleton operations. Existing fullseye operators are unchanged.
+  Its optional C/OpenMP accelerator improves supported paths when available;
+  without it, the same package runs through its NumPy implementations.
+
 ## 1.2.11 — 2026-12-14
 
 ### 断層撮影・体積・MCP の境界値
