@@ -220,3 +220,71 @@ def test_large_image_is_reasonably_fast():
     d = R.distance_transform(X)
     assert time.perf_counter() - t0 < 30
     assert np.isfinite(d).all()
+
+
+# ------------------------------------------------------------------- hausdorff ---
+def _hd_brute(a, b, metric, pitch, directed=False, q=None):
+    p = np.asarray(pitch, np.float64)
+    pa, pb = np.argwhere(a) * p, np.argwhere(b) * p
+
+    def one(u, v):
+        if not len(u):
+            return None
+        if not len(v):
+            return np.full(len(u), np.inf)
+        d = np.abs(u[:, None, :] - v[None])
+        if metric == "euclidean":
+            return np.sqrt((d ** 2).sum(-1)).min(1)
+        return (d.sum(-1) if metric == "cityblock" else d.max(-1)).min(1)
+
+    out = 0.0
+    for v in ([one(pa, pb)] if directed else [one(pa, pb), one(pb, pa)]):
+        if v is not None and len(v):
+            out = max(out, v.max() if q is None else np.quantile(v, q, method="higher"))
+    return out
+
+
+@pytest.mark.parametrize("seed", range(4))
+@pytest.mark.parametrize("metric", METRICS)
+def test_hausdorff_against_brute_force(seed, metric):
+    rng = np.random.default_rng(seed)
+    for shape, pitch in (((13, 17), (1.0, 1.0)), ((9, 11), (2.0, 0.5)), ((5, 6, 7), (1, 1, 1))):
+        a = rng.random(shape) < 0.12
+        b = rng.random(shape) < 0.1
+        fr = Frame.make(len(shape), pitch=tuple(float(v) for v in pitch))
+        X, Y = RunSet.from_dense(a, frame=fr), RunSet.from_dense(b, frame=fr)
+        for directed in (False, True):
+            for q in (None, 0.5, 0.95):
+                got = D.hausdorff_distance(X, Y, metric, directed=directed, quantile=q)
+                assert got == pytest.approx(_hd_brute(a, b, metric, pitch, directed, q))
+
+
+def test_hausdorff_real_endpoints_boxes_and_families():
+    X = RunSet.from_rows([0, 3], [0.25, 6.4], [2.6, 9.0])
+    Y = RunSet.from_rows([0], [10.5], [11.5])
+    a = X.to_dense(((0, 4), (0, 12)), rule="center")
+    b = Y.to_dense(((0, 4), (0, 12)), rule="center")
+    for directed in (False, True):
+        for P, Q, p, q in ((X, Y, a, b), (Y, X, b, a)):
+            assert D.hausdorff_distance(P, Q, directed=directed) == pytest.approx(
+                _hd_brute(p, q, "euclidean", (1, 1), directed))
+    E = RunSet.from_rows([0], [0.1], [0.4])                   # no pixel centre
+    assert not E.to_dense(((0, 1), (0, 2)), rule="center").any()
+    assert D.hausdorff_distance(E, E) == 0.0
+    assert D.hausdorff_distance(X, E) == np.inf
+    assert D.hausdorff_distance(E, X, directed=True) == 0.0
+    F = R.family_of(X, Y)
+    G = R.family_of(Y, X)
+    each = D.hausdorff_distance(F, G, family="each")
+    assert np.allclose(each, [D.hausdorff_distance(X, Y), D.hausdorff_distance(Y, X)])
+    assert D.hausdorff_distance(F, X, family="union") == pytest.approx(
+        D.hausdorff_distance(R.union(X, Y), X))
+    with pytest.raises(TypeError):
+        D.hausdorff_distance(F, G)
+    with pytest.raises(ValueError):
+        D.hausdorff_distance(F, X, family="each")
+    with pytest.raises(ValueError):
+        D.hausdorff_distance(X, Y, quantile=1.5)
+    with pytest.raises(ValueError):
+        D.hausdorff_distance(X, RunSet.from_dense(np.ones((2, 2), bool),
+                                                  frame=Frame.make(2, pitch=(2.0, 1.0))))

@@ -11,7 +11,9 @@ its city-block and chessboard counterparts).  Distances are physical: the step a
 ``a`` is ``frame.pitch[a]``.
 
 :func:`signed_distance` puts both sides in one array, and ``return_indices=True`` also
-gives the nearest pixel itself (the closest-point transform).
+gives the nearest pixel itself (the closest-point transform).  :func:`hausdorff_distance` compares two
+regions by the same transform (the farthest, or a quantile, of the distances from the
+pixel centres of one region to the other).
 
 The transform is separable.  The last axis is done in one vectorised pass over all rows
 (the nearest target to the left and to the right of every pixel); each leading axis is a
@@ -346,3 +348,72 @@ def point_distance(X, point, *, rule="solid", family=None):
         return {"min": np.array([a for a, _ in res]), "max": np.array([b for _, b in res])}
     a, b = _point_one(X, p, rule)
     return {"min": a, "max": b}
+
+
+def _pixel_box(*xs):
+    """Smallest whole-pixel box holding every given non-empty region."""
+    bbs = [x.bbox() for x in xs if len(x)]
+    lo = [min(b[a][0] for b in bbs) for a in range(xs[0].ndim)]
+    hi = [max(b[a][1] for b in bbs) for a in range(xs[0].ndim)]
+    return tuple((int(math.floor(a)), int(math.ceil(b))) for a, b in zip(lo, hi))
+
+
+def _directed(X, Y, metric, box):
+    """Distances from the pixel centres of ``X`` to the nearest pixel centre of ``Y``."""
+    d = _one(Y, metric, "outside", "ignore", box, False, False)
+    return d[_samples(X, _box_of(X, box))]
+
+
+def _hd(X, Y, metric, directed, quantile, box):
+    if X.ndim != Y.ndim or X.quantum != Y.quantum or X.frame != Y.frame:
+        raise ValueError("hausdorff_distance needs two regions on the same frame and lattice")
+    if box is None:
+        if not (len(X) or len(Y)):
+            return 0.0
+        box = _pixel_box(X, Y)
+    parts = [_directed(X, Y, metric, box)]
+    if not directed:
+        parts.append(_directed(Y, X, metric, box))
+    out = 0.0
+    for v in parts:
+        if not len(v):
+            continue
+        out = max(out, float(v.max() if quantile is None
+                             else np.quantile(v, quantile, method="higher")))
+    return out
+
+
+def hausdorff_distance(X, Y, metric="euclidean", *, directed=False, quantile=None,
+                       box=None, family=None):
+    """Hausdorff distance between the pixel centres of two regions (a pixel belongs to a
+    region when its centre does, as in :func:`distance_transform`), in physical units.
+
+    ``directed=True`` gives ``max over x in X`` of the distance from ``x`` to ``Y`` only;
+    otherwise the larger of the two directions.  ``quantile`` (for example 0.95) takes that
+    quantile of each direction's distances instead of the maximum (the ``HD95`` of
+    segmentation checks; the value is one of the measured distances).  Pass the
+    boundaries (:func:`realrun.region.boundary`) to compare outlines instead of areas.
+    A region with no pixel centre adds nothing, so two such regions give 0; if only ``Y``
+    is empty the distance is ``inf``.  ``box`` (default: the smallest whole-pixel box
+    holding both regions) bounds the pixels measured.  Families: ``family="each"``
+    compares element ``i`` with element ``i`` (equal counts), ``"union"`` merges first."""
+    _check(metric, "outside", "ignore")
+    if quantile is not None and not (0.0 <= float(quantile) <= 1.0):
+        raise ValueError("quantile must be in [0, 1], got %r" % (quantile,))
+    fx, fy = FM.is_family(X), FM.is_family(Y)
+    if fx or fy:
+        FM.check_mode(family)
+        if family is None:
+            FM.refuse("hausdorff_distance")
+        if family == "union":
+            X = FM.union_all(X) if fx else X
+            Y = FM.union_all(Y) if fy else Y
+        else:
+            if not (fx and fy) or X.count() != Y.count():
+                raise ValueError("hausdorff_distance with family='each' needs two families "
+                                 "of equal counts")
+            return np.array([_hd(a, b, metric, directed, quantile, box)
+                             for a, b in zip(X, Y)])
+    if not (isinstance(X, RunSet) and isinstance(Y, RunSet)):
+        raise TypeError("hausdorff_distance takes two RunSets")
+    return _hd(X, Y, metric, directed, quantile, box)

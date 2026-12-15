@@ -63,7 +63,7 @@ Modules:
 from __future__ import annotations
 
 from .contour import contour_length, contours, pixel_contour, polygon_area
-from .distance import distance_transform, point_distance, signed_distance
+from .distance import distance_transform, hausdorff_distance, point_distance, signed_distance
 from .family import (RunFamily, area, bbox, centroid, concat, connection, count,
                      drop_empty, family_of, features, from_labels, intersection_all,
                      is_connected, is_disjoint, is_empty, is_family, only, select,
@@ -114,22 +114,23 @@ __all__ = [
     "extrude", "family_of", "features", "fill_up", "fill_up_shape", "from_footprint",
     "from_labels", "from_rows", "full_domain", "geodesic_dilate", "geodesic_erode",
     "get_domain", "golay_elements", "gradient", "granulometry", "grey_closing",
-    "grey_dilate", "grey_erode", "grey_opening", "hit_or_miss", "holes", "hu_moments",
-    "hull_area", "hull_volume", "influence_zones", "inner_circle", "inner_rectangle1",
-    "intersection", "intersection_all", "is_connected", "is_disjoint", "is_empty",
-    "is_family", "iso_surface", "last_path", "line", "map_chain", "medial_axis",
-    "medial_axis_reconstruct", "mesh_volume", "mirror", "moments", "moments_2nd_invar",
-    "moments_2nd_rel_invar", "moments_3rd_invar", "moments_central_invar",
-    "morph_skeleton", "morph_skeleton_reconstruct", "only", "opening",
-    "opening_by_reconstruction", "partition", "partition_dynamic", "pattern_spectrum",
-    "pixel_contour", "point_distance", "polygon_area", "polygon_lengths", "project",
-    "rank_region", "reconstruct", "rectangle", "reduce_domain", "region_thickness",
-    "roundness", "run_lengths", "run_stats", "runlength_distribution", "scan_fill",
-    "select", "select_point", "select_runs", "select_shape", "select_shape_std",
-    "signed_distance", "skeleton", "skeleton_endpoints", "skeleton_junctions", "slice_at",
-    "smallest_circle", "smallest_rectangle2", "sort_by", "sphere", "sphericity",
-    "sphericity_crofton", "split_skeleton", "split_touching", "surface_area",
-    "surface_area_crofton", "symmetric_difference", "thickening", "thickening_golay",
-    "thickening_seq", "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat",
-    "translate", "transpose", "union", "union_all", "zoom"
+    "grey_dilate", "grey_erode", "grey_opening", "hausdorff_distance", "hit_or_miss",
+    "holes", "hu_moments", "hull_area", "hull_volume", "influence_zones", "inner_circle",
+    "inner_rectangle1", "intersection", "intersection_all", "is_connected", "is_disjoint",
+    "is_empty", "is_family", "iso_surface", "last_path", "line", "map_chain",
+    "medial_axis", "medial_axis_reconstruct", "mesh_volume", "mirror", "moments",
+    "moments_2nd_invar", "moments_2nd_rel_invar", "moments_3rd_invar",
+    "moments_central_invar", "morph_skeleton", "morph_skeleton_reconstruct", "only",
+    "opening", "opening_by_reconstruction", "partition", "partition_dynamic",
+    "pattern_spectrum", "pixel_contour", "point_distance", "polygon_area",
+    "polygon_lengths", "project", "rank_region", "reconstruct", "rectangle",
+    "reduce_domain", "region_thickness", "roundness", "run_lengths", "run_stats",
+    "runlength_distribution", "scan_fill", "select", "select_point", "select_runs",
+    "select_shape", "select_shape_std", "signed_distance", "skeleton",
+    "skeleton_endpoints", "skeleton_junctions", "slice_at", "smallest_circle",
+    "smallest_rectangle2", "sort_by", "sphere", "sphericity", "sphericity_crofton",
+    "split_skeleton", "split_touching", "surface_area", "surface_area_crofton",
+    "symmetric_difference", "thickening", "thickening_golay", "thickening_seq", "thinning",
+    "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate", "transpose",
+    "union", "union_all", "zoom"
 ]
