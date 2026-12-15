@@ -74,7 +74,9 @@ def test_host_tuned_layout_dll_survives_fresh_processes_and_matches_numpy(tmp_pa
     assert native_record["kinds"] == {"access_violation": 0, "ok": 3,
                                       "other_failure": 0, "timeout": 0,
                                       "wrong_result": 0}
-    for record in native_record["records"]:
+    records = native_record["records"]
+    assert len(records) == 3
+    for record in records:
         child = json.loads(record["output"])
         assert child["checks"] == {operation: 10 for operation in
                                     ("union", "difference", "dilate", "erode", "opening", "closing")}

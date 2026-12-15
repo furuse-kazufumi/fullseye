@@ -501,6 +501,25 @@ _IMAGE_REASON = ("画像・動画の書き手。PNG/GIF のバイトは Pillow �
 _SPIKE_REASON = ("スパイク(実験)の記録。spikes/out_gallery/ の図は当時の証跡として凍結してあり、"
                  "再描画(matplotlib / GUI)はバイトが変わる。")
 EXCLUDED = {
+    # ---- 2026-12-15: realrun の機種依存ベンチ / machine-dependent realrun benches ----
+    "tools/bench_realrun.py": (
+        "Machine- and load-dependent benchmark; optional native and first-version builds are inputs, "
+        "and it writes only the user-selected --out file. Run it manually."),
+    "tools/calibrate_realrun_costs.py": (
+        "Machine-dependent timing calibration that prints candidate COSTS for human review; it does "
+        "not own a reproducible checked-in output."),
+    "tools/realrun_bench/rrb_family.py": (
+        "Machine- and load-dependent standalone family benchmark; JSONL and tables are manually named "
+        "measurements, not deterministic repository outputs."),
+    "tools/realrun_bench/rrbench.py": (
+        "Machine- and load-dependent standalone benchmark; its JSONL and table outputs are evidence "
+        "captured explicitly, not regen_all products."),
+    "tools/realrun_dense_breakdown.py": (
+        "Machine-dependent allocation, page-fault and kernel timing probe; its optional JSONL is a "
+        "manually named measurement."),
+    "tools/realrun_layout_report.py": (
+        "Report over manually captured, machine-dependent benchmark JSONL; there is no canonical input "
+        "or checked-in output for regen_all."),
     # ---- 2026-11-23: Studio 1.2.0 の共通の門の一方向の台帳(PR #340 の CI で未分類と出た) ----
     "tools/studio_interaction_ledger.py": ("Studio 1.2.0 の共通の門(tests/test_studio_interaction_gates_2026_11_13.py)が"
                                            "見つけた件数の一方向の台帳 tests/data/studio_interaction_ledger.json を書く道具。"
@@ -824,6 +843,15 @@ EXCLUDED = {
 #: だから**釣れたものは全部ここに名前と理由を書いて外す**(印は緩めない)。
 _OUT_REASON = "出力は out/(gitignore)で、コミット物を書かない。"
 NOT_A_GENERATOR = {
+    # ---- 2026-12-15: realrun のビルド・ベンチ補助 / realrun build and bench helpers ----
+    "tools/build_realrun_native.py": (
+        "Build helper for the optional native library; it writes only git-ignored platform binaries."),
+    "tools/realrun_bench/adapters/example_subprocess.py": (
+        "Benchmark adapter library that exchanges temporary files; it is not a repository generator."),
+    "tools/realrun_bench/examples/external_dense.py": (
+        "Example benchmark worker that reads and writes caller-selected temporary exchange files."),
+    "tools/realrun_bench/rrb_exchange.py": (
+        "Importable exchange-format library used by benchmarks and adapters, not a generator entry point."),
     "tools/bench_spd6d_features.py": ("SIFT/ORB の Python・Rust・OpenCV 経路を交互に実測するベンチ。"
                                        "書くのは必須の --output で指定した repo 外の生ログで、"
                                        "時間は機械と負荷で変わるため生成鎖には入れない。"),

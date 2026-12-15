@@ -62,6 +62,7 @@ def test_central_moments_exact(i):
     X = REGIONS[i]
     _, _, _, mu = _exact_central(X)
     got = S.central_moments(X)
+    assert got
     scale = max(1.0, max(abs(float(mu(p, q))) for p, q in
                          [(2, 0), (0, 2), (3, 0), (0, 3)]))
     for key in got:
@@ -171,7 +172,9 @@ def test_families_and_empty():
     assert S.circularity(F, family="union") == pytest.approx(S.circularity(u))
     E = RunSet.empty(2)
     assert math.isnan(S.circularity(E))
-    assert all(math.isnan(v) for v in S.central_moments(E).values())
+    empty_moments = S.central_moments(E)
+    assert empty_moments
+    assert all(math.isnan(v) for v in empty_moments.values())
     assert np.isnan(S.hu_moments(E)).all()
     assert math.isnan(S.roundness(E)["roundness"])
     with pytest.raises(ValueError):

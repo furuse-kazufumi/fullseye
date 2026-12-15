@@ -115,6 +115,7 @@ def test_nine_leading_axes_stay_in_numpy(nat):
     assert F.union_all(G, native=nat).equals(F.union_all(G, native="off"))
     a = F._moment_parts(G, nat)
     b = F._moment_parts(G, "off")
+    assert len(a) == len(b) > 0
     assert all(np.array_equal(u, v) for u, v in zip(a, b))
     el = R.se.box((1,) * 10)
     assert F.morph_each(G, el, ("dilate",), native=nat).equals(

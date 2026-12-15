@@ -102,6 +102,7 @@ def test_fill_area_length_and_counts(i):
                     - Fr(float(P[(k + 1) % len(P), 1])) * Fr(float(P[k, 0]))
                     for P in polys for k in range(len(P))) / 2
         assert exact == Fr(X.area())
+        assert polys
         for P in polys:
             assert np.sign(CT.polygon_area(P)) != 0
         assert sum(CT.contour_length(P) for P in polys) == pytest.approx(boundary_measure(X))

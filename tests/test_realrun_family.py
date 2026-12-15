@@ -185,6 +185,7 @@ def test_connection_order_is_first_run():
 @pytest.mark.parametrize("op", sorted(SEQS))
 def test_per_element_morphology_matches_dense(shape, seed, op):
     F = _family(shape, seed)
+    assert len(F) > 0
     for el in _elements(len(shape)):
         got = getattr(R, op)(F, el, family="each")
         assert R.count(got) == F.count()
@@ -210,6 +211,7 @@ def test_per_element_morphology_at_the_extent_edge(seed, op):
         F = R.connection(RunSet.from_dense(m), 4 if len(shape) == 2 else 6)
         F = R.concat(F, RunFamily_empty_like(F, 1),
                      R.family_of(RunSet.full(tuple((0, n) for n in shape))))
+        assert len(F) > 0
         nd = len(shape)
         els = _elements(nd) + [S.line((1,) * nd, 0, 2), S.line((1,) * nd, 1, 2),
                                S.from_rows([[0] * (nd - 1)], [1.0], [2.0], ndim=nd),
@@ -234,7 +236,9 @@ def test_per_element_morphology_native_matches_numpy(seed, op):
         X = R.union_all(F).with_extent(None)
         H = R.translate(R.connection(X), (-3,) * (len(shape) - 1) + (0.625,), family="each")
         for G in (F, H):
-            for el in _elements(len(shape)):
+            elements = _elements(len(shape))
+            assert elements
+            for el in elements:
                 a = getattr(R, op)(G, el, family="each", native="on")
                 b = getattr(R, op)(G, el, family="each", native="off")
                 assert _same_store(a, b), (op, el.name)
@@ -247,6 +251,7 @@ def test_per_element_morphology_large_elements_and_batches():
     m = _blobs((60, 80), 40, 7)
     m[5:55, 10:70] |= _blobs((50, 60), 5, 8)
     F = R.connection(RunSet.from_dense(m))
+    assert len(F) > 0
     info = {}
     got = R.dilate(F, S.disc(3), family="each", info=info)
     assert info["count"] == F.count() and info["batches"] >= 1
@@ -289,6 +294,7 @@ def test_morphology_on_empty_and_single_element_families():
 
 def test_tophat_bottomhat_hit_or_miss_each():
     F = _family((21, 26), 3)
+    assert len(F) > 0
     el = S.disc(2)
     for name in ("top_hat", "bottom_hat"):
         got = getattr(R, name)(F, el, family="each")
@@ -342,6 +348,7 @@ def test_set_ops_native_match_numpy_with_real_endpoints(seed):
 
 def test_complement_and_translate_each():
     F = _family((13, 17), 4)
+    assert len(F) > 0
     C = R.complement(F, family="each")
     assert np.array_equal(_dense_of(C), ~_dense_of(F))
     T = R.translate(F, (2, -3), family="each")

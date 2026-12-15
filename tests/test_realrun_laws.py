@@ -841,7 +841,9 @@ def test_G9_monotone_in_the_domain(seed):
         D2 = F.domain
         D1 = R.intersection(D2, RunSet.from_dense(rng.random(F.values.shape) < 0.6))
         small = DomainImage(F.values, D1)
-        for r in radii_for(F):
+        radii = radii_for(F)
+        assert radii
+        for r in radii:
             assert le(grey_dilate(small, r), DomainImage(grey_dilate(F, r).values, D1))
             assert le(DomainImage(grey_erode(F, r).values, D1), grey_erode(small, r))
 
@@ -993,6 +995,7 @@ def test_F5_connection_properties(seed):
         counts = []
         for c in conns:
             F = R.connection(X, c)
+            assert len(F) > 0
             counts.append(F.count())
             assert not R.is_empty(F, family="each").any()
             assert all(R.connection(r, c).count() == 1 for r in F)
@@ -1010,6 +1013,7 @@ def test_F5_connection_properties(seed):
                 assert same(T[i], R.translate(free(F[i]), v))
         assert counts == sorted(counts, reverse=True)
         fine = R.connection(X, conns[0])
+        assert len(fine) > 0
         coarse = R.to_labels(R.connection(X, conns[-1]), overlap="first") \
             if X.on_pixel_boundaries() else None
         if coarse is not None:

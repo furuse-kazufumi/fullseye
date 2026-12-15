@@ -103,10 +103,16 @@ def _inputs(nd, seed):
 
 def _check_all(nd, seed):
     rng = np.random.default_rng(100 + seed)
-    for A in _inputs(nd, seed):
-        for el in _elements(nd, rng):
+    inputs = list(_inputs(nd, seed))
+    assert inputs
+    for A in inputs:
+        elements = _elements(nd, rng)
+        assert elements
+        for el in elements:
             ref = _padded(A, el)
-            for eng in _engines(A, el):
+            engines = _engines(A, el)
+            assert engines
+            for eng in engines:
                 got = _native.morph(A, el, True, eng, ignore=True)
                 assert got is not None
                 assert got.extent == A.extent
@@ -153,7 +159,9 @@ def test_native_ignore_real_endpoints():
                    S.from_rows([[1], [-1]], [lo, 0.5], [hi, 1.0]),
                    S.box((1, 0.75))):
             ref = _padded(A, el)
-            for eng in _engines(A, el):
+            engines = _engines(A, el)
+            assert engines
+            for eng in engines:
                 got = _native.morph(A, el, True, eng, ignore=True)
                 assert got.equals(ref), (el, eng)
 
@@ -200,7 +208,9 @@ def test_families_native_matches_numpy(seed, op):
         F = R.connection(RunSet.from_dense(m), 4 if nd == 2 else 6)
         F = R.concat(F, R.family_of(RunSet.full(tuple((0, n) for n in shape))),
                      R.family_of(RunSet.from_dense(_masks(shape, rng).__next__())))
-        for el in _elements(nd, rng):
+        elements = _elements(nd, rng)
+        assert elements
+        for el in elements:
             a = getattr(R, op)(F, el, family="each", native="on")
             b = getattr(R, op)(F, el, family="each", native="off")
             assert R.count(a) == R.count(b)

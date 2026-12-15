@@ -133,6 +133,7 @@ def test_generic_pair_and_family():
     assert T.thinning(X, hit, miss).equals(R.difference(X, R.hit_or_miss(X, hit, miss)))
     assert T.thickening(X, miss, hit).equals(R.union(X, R.hit_or_miss(X, miss, hit)))
     F = R.connection(X)
+    assert len(F) > 0
     each = T.thinning_seq(F, "l", family="each")
     assert each.count() == F.count()
     for a, b in zip(each, F):
@@ -206,6 +207,7 @@ def test_skeleton_shapes_and_family():
     B = T.skeleton(RunSet.from_dense(bar))
     assert R.is_connected(B) and B.to_dense()[4, 5:25].all()
     F = R.connection(RunSet.from_dense(MASKS[2]))
+    assert len(F) > 0
     each = T.skeleton(F, family="each")
     assert each.count() == F.count()
     for a, b in zip(each, F):

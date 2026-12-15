@@ -67,6 +67,7 @@ def test_boundary_inner_and_outer_match_neighbour_tests(shape, seed):
 def test_boundary_family_each_matches_single_regions():
     m = _mask((20, 26), 3)
     F = R.connection(_rs(m))
+    assert len(F) > 0
     got = G.boundary(F, family="each")
     assert got.count() == F.count()
     for g, x in zip(got, F):
@@ -142,6 +143,7 @@ def test_fill_up_family_each():
     m[1:8, 10:20] = True
     m[3:5, 12:15] = False
     F = R.connection(_rs(m))
+    assert len(F) > 0
     got = G.fill_up(F, family="each")
     for g, x in zip(got, F):
         assert g.equals(G.fill_up(x))
@@ -258,6 +260,7 @@ def test_select_runs_and_run_stats_family_each():
     m = _mask((20, 30), 7)
     F = R.connection(_rs(m))
     F = R.concat(F, R.RunFamily.empty(1, 2, extent=F.extent))
+    assert len(F) > 0
     got = G.select_runs(F, 0, 3, family="each")
     for g, x in zip(got, F):
         assert g.equals(G.select_runs(x, 0, 3))
@@ -349,6 +352,7 @@ def test_moments_real_endpoints_family_and_angle():
     assert got["area"] == pytest.approx(area)
     assert np.allclose(got["center"], mu) and np.allclose(got["cov"], cov)
     F = R.concat(R.connection(X), R.RunFamily.empty(1, 2, quantum=q))
+    assert len(F) > 0
     ge = G.moments(F, family="each")
     for i, x in enumerate(F):
         if not len(x):
@@ -381,6 +385,7 @@ def test_partition_matches_dense_cells(shape, size):
     cells = {}
     for p in idx:
         cells.setdefault(tuple((p - lo) // np.asarray(size)), []).append(p)
+    assert cells
     assert R.count(P) == len(cells)
     for el, key in zip(P, sorted(cells)):
         w = np.zeros_like(m)
