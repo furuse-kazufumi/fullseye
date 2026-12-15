@@ -505,7 +505,7 @@ def test_type_rules():
         with pytest.raises(TypeError):
             getattr(F, op)(F)
     with pytest.raises(TypeError):
-        ~F
+        _ = ~F
     with pytest.raises(TypeError):
         bool(F)
     with pytest.raises(TypeError):

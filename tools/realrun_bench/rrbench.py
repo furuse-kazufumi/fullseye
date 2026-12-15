@@ -164,7 +164,7 @@ class Adapter:
             mod.configure(**opts)
         elif opts:
             raise SystemExit("adapter %s takes no options" % path)
-        self.name = getattr(mod, "name")
+        self.name = mod.name
         for fn in ("supports", "prepare", "run", "to_dense"):
             if not callable(getattr(mod, fn, None)):
                 raise SystemExit("adapter %s lacks %s()" % (path, fn))
