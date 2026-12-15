@@ -139,6 +139,20 @@ def _xor(data: bytes, mask: bytes) -> bytes:
     return (a ^ m).tobytes()
 
 
+def _devtools_port(path: Path) -> int | None:
+    """完成した DevTools port を読む / Read a complete DevTools port file.
+
+    Chrome writes this file itself.  On Windows the file can already exist
+    while Chrome still holds an exclusive handle, so an unreadable, empty, or
+    partial file means "not ready yet", not a permanent startup failure.
+    """
+    try:
+        fields = path.read_text(errors="replace").split()
+        return int(fields[0]) if fields else None
+    except (OSError, ValueError):
+        return None
+
+
 class HeadlessChrome:
     """1 つのタブを持つ headless Chrome。``with`` で使う(抜けると閉じ、プロファイルを消す)。"""
 
@@ -172,11 +186,12 @@ class HeadlessChrome:
         self.proc = subprocess.Popen(args, **kw)
         port_file = Path(self.prof) / "DevToolsActivePort"
         t0 = time.time()
-        while not (port_file.exists() and port_file.read_text(errors="replace").strip()):
+        port = _devtools_port(port_file)
+        while port is None:
             if time.time() - t0 > self.timeout:
                 raise TimeoutError("Chrome did not open its DevTools port")
             time.sleep(0.05)
-        port = int(port_file.read_text().split()[0])
+            port = _devtools_port(port_file)
         t0 = time.time()
         while True:
             try:
