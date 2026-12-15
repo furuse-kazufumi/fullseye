@@ -18,7 +18,8 @@ python3 rrbench.py --compare a.jsonl b.jsonl    # same cases on two machines / v
 Files: `rrbench.py` (harness), `rrb_cases.py` (inputs, elements, case list),
 `rrb_reference.py` (dense reference), `rrb_exchange.py` (run exchange format),
 `adapters/` (shipped adapters), `examples/` (an implementation behind a subprocess),
-`rrb_family.py` (region-family suite, below).
+`rrb_family.py` (region-family suite, below), `rrb_core.py` (core-structure scenes,
+below).
 
 ## Case set
 
@@ -270,3 +271,20 @@ How the bench hands runs to an implementation, and how one may hand them back
   pixel-aligned (everything the bench generates);
 * `row_ptr` int64 (`n_rows + 1`): CSR index, derived from `row`;
 * file form: `.npz` with `row`, `start`, `end`, `shape` (int64) and `quantum`.
+
+## Core-structure scenes (`rrb_core.py`)
+
+Scenes that show what a change of the core structure would buy, timed on the present
+core (design memo 0007): rows far apart (`sparse`, gaps of 0 to 1e9 rows), regions born
+from a polygon (`polyline`, painted at the row centres, with an affine change done on the
+runs and on the vertices), a chain of four transforms against the composed map applied
+once (`chain`), and a 3x3 dilation on runs against rows packed as bits (`bits`).
+
+```
+python3 rrb_core.py --repeat 3 --out core.jsonl
+python3 rrb_core.py --scenes sparse
+```
+
+One JSON line a measurement: `scene`, `case`, `op`, `seconds` and the sizes of the
+scene (runs, occupied rows, row span, bytes of each form).  Where two forms must agree,
+`same` (or the two areas) says whether they did.
