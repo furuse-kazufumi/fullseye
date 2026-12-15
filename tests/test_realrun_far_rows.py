@@ -2,7 +2,8 @@
 """Regions whose rows lie far apart: holes, fill_up and the skeleton squeeze the empty
 rows and give the same result as on pixel masks; any other row table larger than
 ``MAX_ROWS`` is refused with MemoryError before it is allocated; the C engines, which read
-dense row tables, hand such sets to the NumPy engines (the same result)."""
+dense row tables, hand such sets to the NumPy engines (the same result), except where they
+walk only the occupied rows (set operations, dilation, unbounded erosion)."""
 from collections import deque
 
 import numpy as np
@@ -181,12 +182,11 @@ def test_far_rows_take_the_numpy_path_with_the_same_result():
 
 @pytest.mark.skipif(not _native.available(), reason="native layer unavailable")
 def test_native_on_names_the_limit():
+    # set operations, dilation and unbounded erosion walk only the occupied rows (see
+    # test_realrun_sparse_rows); erosion in an extent still reads the extent's rows
     X = RunSet.from_rows([-BIG, BIG - 1], [0, 0], [3, 3])
-    Y = RunSet.from_rows([0], [0], [1])
     with pytest.raises(MemoryError, match="MAX_ROWS"):
-        R.dilate(X, R.box((1, 1)), native="on")
-    with pytest.raises(MemoryError, match="MAX_ROWS"):
-        R.union(X, Y, native="on")
+        R.erode(X.with_extent(((-BIG, BIG), (0.0, 5.0))), R.box((1, 1)), native="on")
 
 
 def test_row_tables_past_the_limit_are_refused(monkeypatch):

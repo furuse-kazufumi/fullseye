@@ -213,6 +213,19 @@ def _sweep(parts, keep):
 
 
 # ------------------------------------------------------------------------ run set ---
+#: A run set is "sparse" when its key space has more than SPARSE_FACTOR rows per run (and
+#: more than SPARSE_MIN_ROWS rows); the C engines then walk only the rows that hold runs
+#: (an index of those rows instead of a table over the whole box).
+SPARSE_FACTOR = 4
+SPARSE_MIN_ROWS = 4096
+
+
+def _sparse(nrows, nruns):
+    """Whether a row table over ``nrows`` rows for ``nruns`` runs is sparse (see
+    :data:`SPARSE_FACTOR`); ``nruns`` bounds the rows that hold runs."""
+    return nrows > SPARSE_MIN_ROWS and nrows > SPARSE_FACTOR * max(int(nruns), 1)
+
+
 def _ptr_from_keys(keys, nrows):
     """CSR row index of sorted row keys over ``nrows`` rows."""
     K.check_rows(nrows)
@@ -783,6 +796,17 @@ def _setop(a: RunSet, b: RunSet, op: int, keep, wb: int, native="auto") -> RunSe
             space, ka = a.space, None
         else:
             _, space, ka, kb = _combine(a, b)
+        # sparse rows: when the key space is far larger than the runs, the C engine walks
+        # only the rows that hold runs (the same result: rows never interact)
+        if _sparse(space.size, len(a) + len(b)):
+            ra, rb = (a.keys, b.keys) if ka is None else (ka, kb)
+            occ = np.union1d(ra, rb)
+            pa = _ptr_from_keys(np.searchsorted(occ, ra), len(occ))
+            pb = _ptr_from_keys(np.searchsorted(occ, rb), len(occ))
+            p, s, e = _native.setop(len(occ), pa, a.ustarts, a.uends, pb, b.ustarts,
+                                    b.uends, op)
+            return a._like(occ[_keys_from_ptr(p)], s, e, space, normalized=True,
+                           extent=ext)
         # the C engine reads dense row tables over ``space``; past MAX_ROWS rows the NumPy
         # sweep (which needs none) gives the same result, unless C was asked for by name
         if K.fits(space.size) or native == "on":

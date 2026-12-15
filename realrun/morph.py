@@ -79,7 +79,7 @@ from . import family as FM
 from . import _keys as K
 from . import _native
 from .runset import (RunSet, _extent_space, _extent_x_units, _merge_sorted, _normalize,
-                     _sweep, _to_units, _units_per_pixel, complement, difference,
+                     _sparse, _sweep, _to_units, _units_per_pixel, complement, difference,
                      intersection)
 from .se import StructElem
 
@@ -780,8 +780,64 @@ def _native_ignore(A, se, engine):
     return out
 
 
-def _half(A, se, erode, path, dense_threshold, native, name, border):
+def _squeeze_lead(A, reach):
+    """``A`` with every gap of empty rows along each leading axis shortened to at most
+    ``2 k + 1`` rows (``k``: the element's reach on that axis), and the maps
+    ``[(old, new, k), ...]`` per axis.  Two rows that far apart never meet under the
+    element, so the dilation (and the unbounded erosion) of the squeezed set is the same
+    set on rows mapped one to one (:func:`_unsqueeze_lead`)."""
+    R = A.rows()
+    newR = np.empty_like(R)
+    maps = []
+    for a in range(R.shape[1]):
+        k = int(reach[a])
+        u = np.unique(R[:, a])
+        nu = u.copy()
+        if len(u) > 1:
+            nu[1:] = u[0] + np.cumsum(np.minimum(np.diff(u), 2 * k + 1))
+        newR[:, a] = nu[np.searchsorted(u, R[:, a])]
+        maps.append((u, nu, k))
+    Y = RunSet.from_rows(newR, A.starts, A.ends, ndim=A.ndim, frame=A.frame,
+                         quantum=A.quantum)
+    return Y, maps
+
+
+def _unsqueeze_lead(Z, maps, extent):
+    """Rows of a result on the squeezed set back on the original rows: a row within
+    ``k`` of a squeezed occupied row keeps its offset from it (a gap of exactly
+    ``2 k + 1`` rows splits evenly: the first ``k`` rows after a row follow it, the rest
+    precede the next one)."""
+    if not len(Z):
+        return RunSet.empty(Z.ndim, extent=extent, frame=Z.frame, quantum=Z.quantum)
+    C = Z.rows()
+    out = np.empty_like(C)
+    for a, (u, nu, k) in enumerate(maps):
+        y = C[:, a]
+        i = np.searchsorted(nu, y, side="right") - 1
+        ic = np.clip(i, 0, len(u) - 1)
+        nx = np.minimum(ic + 1, len(u) - 1)
+        off = y - nu[ic]
+        near = (i >= 0) & ((off <= k) | (ic == len(u) - 1))
+        before = np.where(i < 0, 0, nx)
+        out[:, a] = np.where(near, u[ic] + off, u[before] - (nu[before] - y))
+    X = RunSet.from_rows(out, Z.starts, Z.ends, ndim=Z.ndim, frame=Z.frame,
+                         quantum=Z.quantum)
+    return X if extent is None else X.with_extent(extent)
+
+
+def _half(A, se, erode, path, dense_threshold, native, name, border, squeeze=True):
     """One dilation or erosion with its own engine choice -> (result, record, native)."""
+    # rows far apart: the engines (the C ones read row tables over the whole row box)
+    # run on the set with long empty gaps shortened, and the rows are mapped back; the
+    # result is the same (dilation clips to the extent afterwards; erosion needs no
+    # extent, whose edge rule reads the gaps)
+    if (squeeze and A.nlead and (not erode or A.extent is None)
+            and _sparse(A.space.size, len(A))):
+        Y, maps = _squeeze_lead(A.with_extent(None), se.reach()[0])
+        out, rec, used = _half(Y, se, erode, path, dense_threshold, native, name, border,
+                               squeeze=False)
+        rec["rows"] = "squeezed"
+        return _unsqueeze_lead(out, maps, A.extent), rec, used
     # the engine is chosen on the input itself: the few runs that the edge padding adds
     # would only blur the cost model's survivor estimate
     chosen, engine, rec = _choose_path(A, se, path, dense_threshold, name, native, erode)
