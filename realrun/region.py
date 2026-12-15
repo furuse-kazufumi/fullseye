@@ -360,7 +360,12 @@ def run_lengths(X, *, gaps=False, family=None):
     """Lengths of the runs along the last axis (``gaps=True``: of the gaps between two
     runs of the same row; the space before the first and after the last run of a row is
     not a gap), in run coordinates and in row order.  Real endpoints give real lengths.
-    ``family="each"``: a list with one array per element."""
+    ``family="each"``: a list with one array per element.
+
+    On 2-D pixel regions the mean and variance of these lengths are those of the old
+    ``r2_runlength_features`` and ``r3_runlength_distribution``.  In 3-D they differ: the
+    old operators flatten ``(z, y, x)`` to ``(z, y*x)`` and so join the runs of adjacent
+    rows, while these count each row on its own (a full 2x3x4 box: old mean 12, here 4)."""
     X, each = _dispatch(X, family, "run_lengths")
     F = X if each else FM.family_of(X)
     el, ln = _lengths(F, gaps)
