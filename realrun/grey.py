@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""Image with a Domain, and grey morphology inside the Domain (box element).
+"""Image with a Domain, and grey morphology inside the Domain (box or flat element).
 
 An image with a Domain is a numpy grey array plus a :class:`~realrun.runset.RunSet`
 region of the same run type.  The Domain's extent is the array box ``((0, n0), ...)`` and
@@ -296,11 +296,95 @@ def _grey(values, domain, radii, out_domain, erode, use_native="auto"):
     return out, O, info
 
 
+def _forward_max(g, k):
+    """``out[..., x] = max g[..., x : x + k]`` (``-inf`` past the end); van Herk / Gil-Werman
+    along the last axis of a dense array."""
+    W = g.shape[-1]
+    if k == 1:
+        return g.copy()
+    nb = -(-W // k)
+    pad = np.full(g.shape[:-1] + (nb * k + k,), -np.inf)
+    pad[..., :W] = g
+    blocks = pad[..., :nb * k].reshape(g.shape[:-1] + (nb, k))
+    pre = np.maximum.accumulate(blocks, axis=-1).reshape(g.shape[:-1] + (nb * k,))
+    suf = np.maximum.accumulate(blocks[..., ::-1], axis=-1)[..., ::-1].reshape(
+        g.shape[:-1] + (nb * k,))
+    pre = np.concatenate([pre, np.full(g.shape[:-1] + (k,), -np.inf)], axis=-1)
+    x = np.arange(W)
+    return np.maximum(suf[..., x], pre[..., x + k - 1])
+
+
+def _shift(a, off, fill):
+    """``out[p] = a[p + off]`` on the leading axes (``fill`` outside the array)."""
+    out = np.full(a.shape, fill)
+    src, dst = [], []
+    for o, n in zip(off, a.shape):
+        o = int(o)
+        if abs(o) >= n:
+            return out
+        src.append(slice(max(o, 0), n + min(o, 0)))
+        dst.append(slice(max(-o, 0), n - max(o, 0)))
+    out[tuple(dst)] = a[tuple(src)]
+    return out
+
+
+def _grey_flat(values, domain, se, out_domain, erode, use_native):
+    """Grey dilation (erosion) by a flat integer element in row form (numpy):
+    ``max_{b in B} f(p - b)`` (``min_{b in B} f(p + b)``) over the Domain."""
+    v = np.asarray(values)
+    _check_domain(domain, v.shape)
+    O = domain if out_domain is None else out_domain
+    _check_domain(O, v.shape)
+    if se.ndim != v.ndim:
+        raise ValueError("the element has %d axes, the image %d" % (se.ndim, v.ndim))
+    if not se.is_integer():
+        raise ValueError("grey morphology needs an integer element")
+    if use_native is True:
+        raise ValueError("the native grey engine takes boxes (radii); this element runs "
+                         "in numpy")
+    v = np.asarray(v, np.float64)
+    D = domain.to_dense(native="off")
+    if np.isnan(v[D]).any():
+        raise ValueError("values inside the Domain must not be NaN")
+    g = np.where(D, -v if erode else v, -np.inf)
+    off, lo, hi = se.rows()
+    if not erode:                       # dilation reads f(p - b): the reflected element
+        off, lo, hi = -off, -hi, -lo
+    lo = np.floor(lo).astype(np.int64)
+    hi = np.floor(hi).astype(np.int64)
+    W = v.shape[-1]
+    L = int(max(0, -lo.min())) if len(lo) else 0
+    gp = np.full(v.shape[:-1] + (W + L + (int(max(0, hi.max())) if len(hi) else 0),), -np.inf)
+    gp[..., L:L + W] = g                # -inf around the image: windows clipped at the edge
+    acc = np.full(v.shape, -np.inf)
+    cache = {}
+    for o, a, b in zip(off, lo, hi):
+        k = int(b - a + 1)
+        if k not in cache:
+            cache[k] = _forward_max(gp, k)
+        # M[..., x] = max g[..., x + a : x + b + 1] = S[..., L + x + a]
+        s0 = L + int(a)
+        M = cache[k][..., s0:s0 + W]
+        np.maximum(acc, _shift(M, o, -np.inf), out=acc)
+    out = v.copy()
+    Od = O.to_dense(native="off")
+    out[Od] = -acc[Od] if erode else acc[Od]
+    return out, O, {"native": False, "element": se.name}
+
+
+def _run(img, radii, out_domain, erode, native):
+    use = (native if native != "on" else True) if native != "off" else False
+    if isinstance(radii, S.StructElem):
+        return _grey_flat(img.values, img.domain, radii, out_domain, erode, use)
+    return _grey(img.values, img.domain, radii, out_domain, erode, use_native=use)
+
+
 def grey_dilate(img, radii, *, out_domain=None, native="auto", info=None) -> DomainImage:
-    """Grey dilation of a :class:`DomainImage` by a box with half-widths ``radii``."""
-    vals, O, rec = _grey(img.values, img.domain, radii, out_domain, False,
-                         use_native=(native if native != "on" else True)
-                         if native != "off" else False)
+    """Grey dilation of a :class:`DomainImage` by a box with half-widths ``radii``, or by a
+    flat integer element (a :class:`~realrun.se.StructElem` such as :func:`realrun.disc`
+    or :func:`realrun.ball`: ``out(p) = max over b of img(p - b)`` inside the Domain; the
+    numpy engine, also when C is present)."""
+    vals, O, rec = _run(img, radii, out_domain, False, native)
     if info is not None:
         info.clear()
         info.update(rec)
@@ -308,10 +392,9 @@ def grey_dilate(img, radii, *, out_domain=None, native="auto", info=None) -> Dom
 
 
 def grey_erode(img, radii, *, out_domain=None, native="auto", info=None) -> DomainImage:
-    """Grey erosion (min over the box inside the Domain)."""
-    vals, O, rec = _grey(img.values, img.domain, radii, out_domain, True,
-                         use_native=(native if native != "on" else True)
-                         if native != "off" else False)
+    """Grey erosion (min over the box, or over a flat element ``img(p + b)``, inside the
+    Domain)."""
+    vals, O, rec = _run(img, radii, out_domain, True, native)
     if info is not None:
         info.clear()
         info.update(rec)

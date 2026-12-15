@@ -14,7 +14,7 @@ Modules:
   ``exact=False``);
 * :mod:`realrun.morph` -- binary dilation/erosion/opening/closing/top-hat/hit-or-miss on
   runs, with the dense switch (H-2) and its path record;
-* :mod:`realrun.grey` -- image with a Domain and grey box morphology inside it;
+* :mod:`realrun.grey` -- image with a Domain and grey morphology (box or flat element) inside it;
 * :mod:`realrun.family` -- region families (several regions in one value, e.g. after
   labelling): batched per-element morphology, features, element-wise set operations,
   merge (``union_all``), split (``connection``), label images and selection;
