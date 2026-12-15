@@ -33,7 +33,8 @@ measure: the Cauchy-Crofton formula on 13 lattice directions, computed with set
 operations on the runs.  It is faster, uses real endpoints, and converges on balls
 (see its docstring); the defaults above stay the iso-surface.  :func:`mean_breadth`
 uses the same directions for the Euler numbers of planar sections, and
-:func:`intrinsic_volumes` gathers the four Minkowski functionals.
+:func:`intrinsic_volumes` gathers the four Minkowski functionals (the three of a 2-D
+region too).
 """
 from __future__ import annotations
 
@@ -184,7 +185,7 @@ def _area_volume(X):
     return A, V
 
 
-def _each(X, family, name, fn):
+def _each(X, family, name, fn, dims=(3,)):
     FM.check_mode(family)
     if FM.is_family(X):
         if family is None:
@@ -194,8 +195,9 @@ def _each(X, family, name, fn):
         X = FM.union_all(X)
     if not isinstance(X, RunSet):
         raise TypeError("%s takes a RunSet or a RunFamily" % name)
-    if X.ndim != 3:
-        raise ValueError("%s takes a 3-D region (got %d-D)" % (name, X.ndim))
+    if X.ndim not in dims:
+        raise ValueError("%s takes a %s region (got %d-D)"
+                         % (name, " or ".join("%d-D" % d for d in dims), X.ndim))
     return fn(X)
 
 
@@ -335,6 +337,11 @@ def mean_breadth(X, *, family=None):
 
 def _ivols(X):
     from .region import euler_number
+    from .shape import _perimeter_one
+    if X.ndim == 2:
+        if not len(X):
+            return (0.0, 0.0, 0.0)
+        return (float(euler_number(X)), 0.5 * _perimeter_one(X), float(X.area()))
     if not len(X):
         return (0.0, 0.0, 0.0, 0.0)
     return (float(euler_number(X)), 2.0 * _breadth(X), 0.5 * _crofton(X), float(X.area()))
@@ -344,5 +351,8 @@ def intrinsic_volumes(X, *, family=None):
     """``(V0, V1, V2, V3)``: Euler number (26-neighbourhood), twice the mean breadth, half
     the Cauchy-Crofton area and the volume of the runs (run coordinates).  These are the
     Minkowski functionals up to constants: the area is ``2 V2``, the integrated mean
-    curvature ``pi V1`` and the mean breadth ``V1 / 2``.  Zeros for an empty region."""
-    return _each(X, family, "intrinsic_volumes", _ivols)
+    curvature ``pi V1`` and the mean breadth ``V1 / 2``.  Zeros for an empty region.
+
+    A 2-D region gives ``(V0, V1, V2)``: Euler number (8-neighbourhood), half the
+    Cauchy-Crofton perimeter (:func:`realrun.shape.perimeter_crofton`) and the area."""
+    return _each(X, family, "intrinsic_volumes", _ivols, dims=(2, 3))

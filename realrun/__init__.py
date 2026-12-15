@@ -37,7 +37,8 @@ Modules:
 * :mod:`realrun.inner` -- largest shapes inside a 2-D region: the inner circle (pixel
   centres) and the largest axis-parallel rectangle (exact);
 * :mod:`realrun.shape` -- shape features of 2-D solid regions: circularity, roundness,
-  third-order central moments and Hu's invariants;
+  third-order central moments, Hu's invariants and the Cauchy-Crofton perimeter on 8 lattice
+  directions;
 * :mod:`realrun.invariants` -- moment invariants in HALCON's published forms (area or
   pixel-centre sampling) and the thickness along the main axis;
 * :mod:`realrun.thin` -- thinning and thickening by hit-or-miss pairs and Golay letters
@@ -58,7 +59,8 @@ Modules:
 * :mod:`realrun.surface` -- 3-D surface area, enclosed volume and sphericity on the 0.5 iso-surface of
   voxel-centre samples (marching cubes, real endpoints hit exactly along the last axis), and
   the Cauchy-Crofton area on 13 lattice directions as a separate measure, the mean breadth from
-  the Euler numbers of planar sections on the same directions, and the four intrinsic volumes;
+  the Euler numbers of planar sections on the same directions, and the four intrinsic volumes
+  (three for a 2-D region);
 * :mod:`realrun.medial` -- the medial axis (centres of the inscribed balls that cover the region)
   and its exact reconstruction, and the split of blobs that touch through narrow necks.
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
@@ -89,7 +91,7 @@ from .region import (boundary, boundary_measure, clear_border, clip, contains, r
                      transpose, zoom)
 from .se import (StructElem, ball, box, cross, disc, from_footprint, from_rows, line,
                  polygon_lengths, sphere)
-from .shape import central_moments, circularity, hu_moments, roundness
+from .shape import central_moments, circularity, hu_moments, perimeter_crofton, roundness
 from .invariants import (moments_2nd_invar, moments_2nd_rel_invar, moments_3rd_invar,
                          moments_central_invar, region_thickness)
 from .skelgraph import skeleton_endpoints, skeleton_junctions, split_skeleton
@@ -127,15 +129,15 @@ __all__ = [
     "moments", "moments_2nd_invar", "moments_2nd_rel_invar", "moments_3rd_invar",
     "moments_central_invar", "morph_skeleton", "morph_skeleton_reconstruct",
     "nearest_element", "only", "opening", "opening_by_reconstruction", "partition",
-    "partition_dynamic", "pattern_spectrum", "pixel_contour", "point_distance",
-    "polygon_area", "polygon_lengths", "project", "rank_region", "reconstruct",
-    "rectangle", "reduce_domain", "region_thickness", "roundness", "run_lengths",
-    "run_stats", "runlength_distribution", "scan_fill", "select", "select_point",
-    "select_runs", "select_shape", "select_shape_std", "signed_distance", "size_map",
-    "skeleton", "skeleton_endpoints", "skeleton_junctions", "slice_at", "smallest_circle",
-    "smallest_rectangle2", "sort_by", "sphere", "sphericity", "sphericity_crofton",
-    "split_skeleton", "split_touching", "surface_area", "surface_area_crofton",
-    "symmetric_difference", "thickening", "thickening_golay", "thickening_seq", "thinning",
-    "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate", "transpose",
-    "union", "union_all", "zoom"
+    "partition_dynamic", "pattern_spectrum", "perimeter_crofton", "pixel_contour",
+    "point_distance", "polygon_area", "polygon_lengths", "project", "rank_region",
+    "reconstruct", "rectangle", "reduce_domain", "region_thickness", "roundness",
+    "run_lengths", "run_stats", "runlength_distribution", "scan_fill", "select",
+    "select_point", "select_runs", "select_shape", "select_shape_std", "signed_distance",
+    "size_map", "skeleton", "skeleton_endpoints", "skeleton_junctions", "slice_at",
+    "smallest_circle", "smallest_rectangle2", "sort_by", "sphere", "sphericity",
+    "sphericity_crofton", "split_skeleton", "split_touching", "surface_area",
+    "surface_area_crofton", "symmetric_difference", "thickening", "thickening_golay",
+    "thickening_seq", "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat",
+    "translate", "transpose", "union", "union_all", "zoom"
 ]

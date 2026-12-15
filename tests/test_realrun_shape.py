@@ -181,3 +181,77 @@ def test_families_and_empty():
         S.circularity(RunSet.from_dense(np.ones((2, 2, 2), bool)))
     with pytest.raises(TypeError):
         S.hu_moments(np.ones((2, 2)))
+
+
+# ------------------------------------------------------- Cauchy-Crofton perimeter ---
+def _dense_crofton(m):
+    """The same sum on a pixel mask: pixels that change when the mask is moved by v."""
+    P = np.pad(m, 2)
+    tot = 0.0
+    for w, (dr, dc) in zip(S._CROFTON2_W, S._CROFTON2_DIRS):
+        moved = np.roll(np.roll(P, dr, axis=0), dc, axis=1)
+        tot += w * float(np.count_nonzero(P ^ moved)) / math.hypot(dr, dc)
+    return math.pi / 2 * tot
+
+
+def _disc(r, cy=0.21, cx=0.37):
+    rows, s, e = [], [], []
+    for y in range(-r - 2, r + 3):
+        h = r * r - (y + 0.5 - cy) ** 2
+        if h > 0:
+            rows.append(y)
+            s.append(cx - math.sqrt(h))
+            e.append(cx + math.sqrt(h))
+    return RunSet.from_rows(rows, s, e, ndim=2)
+
+
+def test_crofton_weights_and_edge_range():
+    assert sum(S._CROFTON2_W) == pytest.approx(1.0, abs=1e-15)
+    assert S._CROFTON2_W[0] == S._CROFTON2_W[4] and S._CROFTON2_W[2] == S._CROFTON2_W[6]
+    th = np.linspace(0, math.pi, 20001)
+    f = math.pi / 2 * sum(w * np.abs(np.cos(th - math.atan2(r, c)))
+                          for w, (r, c) in zip(S._CROFTON2_W, S._CROFTON2_DIRS))
+    assert 0.985 < f.min() < 0.986 and 1.013 < f.max() < 1.0131
+
+
+@pytest.mark.parametrize("i", range(1, len(REGIONS), 2))
+def test_perimeter_crofton_against_pixels(i):
+    X = REGIONS[i]                       # pixel masks, painted back without loss
+    assert S.perimeter_crofton(X) == pytest.approx(_dense_crofton(X.to_dense()), rel=1e-12)
+
+
+def test_perimeter_crofton_discs_converge():
+    for r, tol in ((5, 4e-3), (20, 5e-4), (50, 2e-4)):
+        assert S.perimeter_crofton(_disc(r)) / (2 * math.pi * r) == pytest.approx(1, abs=tol)
+
+
+def test_perimeter_crofton_invariance_and_additivity():
+    X = _disc(9)
+    p = S.perimeter_crofton(X)
+    assert S.perimeter_crofton(R.translate(X, (3, 0.625))) == pytest.approx(p, rel=1e-12)
+    assert S.perimeter_crofton(R.translate(X, (-7, 11))) == pytest.approx(p, rel=1e-12)
+    Y = R.translate(X, (0, 40))
+    assert S.perimeter_crofton(R.union(X, Y)) == pytest.approx(2 * p, rel=1e-12)
+    # longer runs, longer perimeter: only the ends along the last axis change
+    wide = RunSet.from_rows([0, 1, 2], [0, 0, 0], [10, 10, 10.5], ndim=2)
+    assert S.perimeter_crofton(wide) > S.perimeter_crofton(
+        RunSet.from_rows([0, 1, 2], [0, 0, 0], [10, 10, 10], ndim=2))
+
+
+def test_perimeter_crofton_families_empty_and_2d_intrinsic_volumes():
+    regs = [r.with_extent(None) for r in REGIONS[1:8:2]]
+    F = R.family_of(*regs)
+    with pytest.raises(TypeError):
+        S.perimeter_crofton(F)
+    assert np.allclose(S.perimeter_crofton(F, family="each"),
+                       [S.perimeter_crofton(r) for r in regs])
+    u = R.union(R.union(regs[0], regs[1]), R.union(regs[2], regs[3]))
+    assert S.perimeter_crofton(F, family="union") == pytest.approx(S.perimeter_crofton(u))
+    assert S.perimeter_crofton(RunSet.empty(2)) == 0
+    with pytest.raises(ValueError):
+        S.perimeter_crofton(RunSet.from_dense(np.ones((2, 2, 2), bool)))
+    X = _disc(12)
+    v0, v1, v2 = R.intrinsic_volumes(X)
+    assert (v0, v1, v2) == (R.euler_number(X), S.perimeter_crofton(X) / 2, X.area())
+    assert R.intrinsic_volumes(RunSet.empty(2)) == (0.0, 0.0, 0.0)
+    assert len(R.intrinsic_volumes(F, family="each")) == len(regs)
