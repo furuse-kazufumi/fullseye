@@ -53,6 +53,8 @@ Modules:
   nonzero or even-odd rule, nearest / inner / outer rounding);
 * :mod:`realrun.mapchain` -- several translate / mirror / zoom moves in one pass, same result
   as one call per move (exact moves are folded into one row map and one endpoint map);
+* :mod:`realrun.surface` -- 3-D surface area, enclosed volume and sphericity on the 0.5 iso-surface of
+  voxel-centre samples (marching cubes, real endpoints hit exactly along the last axis);
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
 """
 from __future__ import annotations
@@ -90,6 +92,7 @@ from .grow import expand_regions, influence_zones
 from .nd import extrude, project, slice_at
 from .scanfill import scan_fill
 from .mapchain import map_chain
+from .surface import iso_surface, mesh_volume, sphericity, surface_area
 from .thin import (GOLAY_LETTERS, golay_elements, skeleton, thickening, thickening_golay,
                    thickening_seq, thinning, thinning_golay, thinning_seq)
 
@@ -108,8 +111,8 @@ __all__ = [
     "grey_dilate", "grey_erode", "grey_opening", "hit_or_miss", "holes", "hu_moments",
     "hull_area", "hull_volume", "influence_zones", "inner_circle", "inner_rectangle1",
     "intersection", "intersection_all", "is_connected", "is_disjoint", "is_empty",
-    "is_family", "last_path", "line", "map_chain", "mirror", "moments",
-    "moments_2nd_invar", "moments_2nd_rel_invar", "moments_3rd_invar",
+    "is_family", "iso_surface", "last_path", "line", "map_chain", "mesh_volume", "mirror",
+    "moments", "moments_2nd_invar", "moments_2nd_rel_invar", "moments_3rd_invar",
     "moments_central_invar", "morph_skeleton", "morph_skeleton_reconstruct", "only",
     "opening", "opening_by_reconstruction", "partition", "partition_dynamic",
     "pattern_spectrum", "pixel_contour", "point_distance", "polygon_area",
@@ -117,8 +120,8 @@ __all__ = [
     "reduce_domain", "region_thickness", "roundness", "run_stats", "scan_fill", "select",
     "select_point", "select_runs", "select_shape", "select_shape_std", "signed_distance",
     "skeleton", "skeleton_endpoints", "skeleton_junctions", "slice_at", "smallest_circle",
-    "smallest_rectangle2", "sort_by", "sphere", "split_skeleton", "symmetric_difference",
-    "thickening", "thickening_golay", "thickening_seq", "thinning", "thinning_golay",
-    "thinning_seq", "to_labels", "top_hat", "translate", "transpose", "union", "union_all",
-    "zoom"
+    "smallest_rectangle2", "sort_by", "sphere", "sphericity", "split_skeleton",
+    "surface_area", "symmetric_difference", "thickening", "thickening_golay",
+    "thickening_seq", "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat",
+    "translate", "transpose", "union", "union_all", "zoom"
 ]
