@@ -17,6 +17,16 @@ The surface is closed and wound outward.  ``surface_area`` is the sum of the tri
 areas and ``mesh_volume`` the volume it encloses; ``sphericity`` is
 ``pi**(1/3) * (6 V)**(2/3) / A`` with both taken from that surface, so it is at most 1.
 Coordinates are run coordinates (rows and columns); the pitch is not applied.
+
+A real-run region is stored as runs, not as a mesh of triangles, so it has no surface
+of its own: the area is an approximation measured on a surface built from the runs, and
+it is biased.  The surface keeps the staircase of the voxels, so it does not converge
+to the smooth area.  On digital balls of radius 10 to 80 the area stays about 6 % above
+``4 pi r**2`` (1.057 to 1.062) and the sphericity levels off near 0.94 (0.934 when the
+endpoints are whole pixels); a cube of side 16 gives 0.96 of ``6 a**2`` and one of side
+64 gives 0.99.  The volume inside the surface does converge, and the region's own
+volume (the summed run lengths, ``area()``) is exact.  Compare these values between
+regions measured the same way, not with the smooth figures.
 """
 from __future__ import annotations
 
@@ -197,6 +207,6 @@ def _sph(X):
 
 
 def sphericity(X, *, family=None):
-    """``pi**(1/3) * (6 V)**(2/3) / A`` on the iso-surface (1 for a ball in the limit of
-    a smooth surface, at most 1); NaN for an empty region."""
+    """``pi**(1/3) * (6 V)**(2/3) / A`` on the iso-surface: at most 1, about 0.94 on
+    digital balls (see the module text); NaN for an empty region."""
     return _each(X, family, "sphericity", _sph)
