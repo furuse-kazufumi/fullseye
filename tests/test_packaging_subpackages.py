@@ -38,6 +38,23 @@ def _subpackages_on_disk(top: str) -> list[str]:
     return sorted(out)
 
 
+def _top_packages_on_disk() -> list[str]:
+    """List repository-root Python packages / repository 直下の package を実体から数える。"""
+    return sorted(name for name in os.listdir(ROOT)
+                  if os.path.isfile(os.path.join(ROOT, name, "__init__.py")))
+
+
+def test_every_top_level_package_is_declared_in_packages():
+    """A new root package must ship in the wheel / 新しい package を wheel から落とさない。"""
+    declared = set(_declared_packages())
+    on_disk = _top_packages_on_disk()
+    assert on_disk, "repository 直下に package が 1 つも無い(この門が空を通している)"
+    missing = [package for package in on_disk if package not in declared]
+    assert not missing, (
+        "wheel から落ちる top-level package: %s —— pyproject.toml の "
+        "[tool.setuptools] packages に足すこと" % missing)
+
+
 def test_every_subpackage_under_fullseye_is_declared_in_packages():
     declared = set(_declared_packages())
     on_disk = _subpackages_on_disk("fullseye")
