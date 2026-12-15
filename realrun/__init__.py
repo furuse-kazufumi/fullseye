@@ -29,7 +29,8 @@ Modules:
 * :mod:`realrun.hull` -- exact convex hull of 2-D regions, convex fill, convexity,
   diameter, smallest rotated rectangle and smallest circle;
 * :mod:`realrun.contour` -- exact outlines of 2-D regions as rectilinear polygons
-  (outer and hole contours), their signed areas and lengths;
+  (outer and hole contours), their signed areas and lengths, and the outer contour
+  through border pixel centres;
 * :mod:`realrun.inner` -- largest shapes inside a 2-D region: the inner circle (pixel
   centres) and the largest axis-parallel rectangle (exact);
 * :mod:`realrun.shape` -- shape features of 2-D solid regions: circularity, roundness,
@@ -42,7 +43,7 @@ Modules:
 """
 from __future__ import annotations
 
-from .contour import contour_length, contours, polygon_area
+from .contour import contour_length, contours, pixel_contour, polygon_area
 from .distance import distance_transform, point_distance, signed_distance
 from .family import (RunFamily, area, bbox, centroid, concat, connection, count,
                      drop_empty, family_of, features, from_labels, intersection_all,
@@ -85,11 +86,11 @@ __all__ = [
     "intersection_all", "is_connected", "is_disjoint", "is_empty", "is_family",
     "last_path", "line", "mirror", "moments", "moments_2nd_invar", "moments_2nd_rel_invar",
     "moments_3rd_invar", "moments_central_invar", "only", "opening", "partition",
-    "point_distance", "polygon_area", "polygon_lengths", "rank_region", "reconstruct",
-    "rectangle", "reduce_domain", "region_thickness", "roundness", "run_stats", "select",
-    "select_point", "select_runs", "select_shape", "signed_distance", "skeleton",
-    "smallest_circle", "smallest_rectangle2", "sort_by", "sphere", "symmetric_difference",
-    "thickening", "thickening_golay", "thickening_seq", "thinning", "thinning_golay",
-    "thinning_seq", "to_labels", "top_hat", "translate", "transpose", "union", "union_all",
-    "zoom"
+    "pixel_contour", "point_distance", "polygon_area", "polygon_lengths", "rank_region",
+    "reconstruct", "rectangle", "reduce_domain", "region_thickness", "roundness",
+    "run_stats", "select", "select_point", "select_runs", "select_shape",
+    "signed_distance", "skeleton", "smallest_circle", "smallest_rectangle2", "sort_by",
+    "sphere", "symmetric_difference", "thickening", "thickening_golay", "thickening_seq",
+    "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat", "translate",
+    "transpose", "union", "union_all", "zoom"
 ]

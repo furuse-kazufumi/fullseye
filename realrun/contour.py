@@ -27,7 +27,7 @@ import numpy as np
 from . import family as FM
 from .runset import RunSet, difference, translate
 
-__all__ = ["contours", "polygon_area", "contour_length"]
+__all__ = ["contours", "polygon_area", "contour_length", "pixel_contour"]
 
 # edge directions, counter-clockwise: +x, +row, -x, -row
 _DX = np.array([1, 0, -1, 0], np.int64)
@@ -200,3 +200,77 @@ def contour_length(P, pitch=None):
     if pitch is not None:
         dv = dv * np.asarray(pitch, np.float64)
     return float(np.sum(np.hypot(dv[:, 0], dv[:, 1])))
+
+
+# ------------------------------------------------------------ pixel centres ---
+# Moore neighbours clockwise on an image (rows down), starting east.
+_MR = (0, 1, 1, 1, 0, -1, -1, -1)
+_MC = (1, 1, 0, -1, -1, -1, 0, 1)
+
+
+def _pixel_one(X):
+    from .region import fill_up
+    if X.ndim != 2:
+        raise ValueError("pixel_contour is defined for 2-D regions, got ndim=%d" % X.ndim)
+    U = X.with_extent(None)
+    if not len(U):
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    if not U.on_pixel_boundaries():
+        raise ValueError("pixel_contour needs a region on pixel boundaries "
+                         "(snap the region first)")
+    if FM.count(FM.connection(U, 8)) != 1:
+        raise ValueError("pixel_contour takes one 8-connected region")
+    U = fill_up(U, 8)                     # holes are ignored
+    rows = U.rows()[:, 0].astype(np.int64)
+    s = np.rint(U.starts).astype(np.int64)
+    e = np.rint(U.ends).astype(np.int64)
+    br = np.flatnonzero(np.r_[True, rows[1:] != rows[:-1]])
+    bounds = {int(rows[i]): (s[i:j], e[i:j]) for i, j in zip(br, np.r_[br[1:], len(rows)])}
+
+    def inside(r, c):
+        b = bounds.get(r)
+        if b is None:
+            return False
+        k = int(np.searchsorted(b[0], c, side="right")) - 1
+        return k >= 0 and c < b[1][k]
+
+    r0 = int(rows[0])
+    c0 = int(e[br[1] - 1 if len(br) > 1 else len(rows) - 1]) - 1   # rightmost of top row
+    out_r, out_c = [r0], [c0]
+    first = None
+    r, c, d = r0, c0, 0                   # search starts east (background at the top-right)
+    while True:
+        for k in range(8):
+            dd = (d + k) % 8
+            nr, nc = r + _MR[dd], c + _MC[dd]
+            if inside(nr, nc):
+                break
+        else:
+            break                         # a single pixel
+        if first is None:
+            first = dd
+        elif r == r0 and c == c0 and dd == first:
+            break                         # back at the start, leaving the same way
+        r, c = nr, nc
+        out_r.append(r)
+        out_c.append(c)
+        d = (dd + 6) % 8 if dd % 2 == 0 else (dd + 5) % 8
+    if out_r[-1] != r0 or out_c[-1] != c0 or len(out_r) == 1:
+        out_r.append(r0)
+        out_c.append(c0)
+    return np.array(out_r, np.int64), np.array(out_c, np.int64)
+
+
+def pixel_contour(X, *, family=None):
+    """The outer contour of one 8-connected region through the centres of its border
+    pixels, as HALCON's ``get_region_contour`` gives it: ``(rows, columns)`` int64 pixel
+    indices (the pixel ``[c, c + 1)`` is column ``c``), clockwise on an image (rows going
+    down), starting at the rightmost pixel of the top row, and closed (the first pixel
+    is repeated at the end).  Neighbouring points are 8-neighbours.  Holes are ignored.
+    The region must lie on pixel boundaries and be one 8-connected component
+    (``ValueError`` otherwise).  Empty arrays for an empty region; ``family="each"``: a
+    list of pairs."""
+    X, each = _dispatch(X, family, "pixel_contour")
+    if each:
+        return [_pixel_one(e) for e in X]
+    return _pixel_one(X)
