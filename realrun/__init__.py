@@ -40,6 +40,8 @@ Modules:
   pixel-centre sampling) and the thickness along the main axis;
 * :mod:`realrun.thin` -- thinning and thickening by hit-or-miss pairs and Golay letters
   (one pass, or repeated until nothing changes), and the Zhang-Suen skeleton;
+* :mod:`realrun.skelgraph` -- end points, junction points and branches of thin line
+  sets (the post-processing of a skeleton);
 * :mod:`realrun._native` -- optional ctypes layer, used only when it matches numpy.
 """
 from __future__ import annotations
@@ -69,6 +71,7 @@ from .se import (StructElem, ball, box, cross, disc, from_footprint, from_rows, 
 from .shape import central_moments, circularity, hu_moments, roundness
 from .invariants import (moments_2nd_invar, moments_2nd_rel_invar, moments_3rd_invar,
                          moments_central_invar, region_thickness)
+from .skelgraph import skeleton_endpoints, skeleton_junctions, split_skeleton
 from .thin import (GOLAY_LETTERS, golay_elements, skeleton, thickening, thickening_golay,
                    thickening_seq, thinning, thinning_golay, thinning_seq)
 
@@ -90,8 +93,9 @@ __all__ = [
     "opening", "partition", "pixel_contour", "point_distance", "polygon_area",
     "polygon_lengths", "rank_region", "reconstruct", "rectangle", "reduce_domain",
     "region_thickness", "roundness", "run_stats", "select", "select_point", "select_runs",
-    "select_shape", "signed_distance", "skeleton", "smallest_circle",
-    "smallest_rectangle2", "sort_by", "sphere", "symmetric_difference", "thickening",
-    "thickening_golay", "thickening_seq", "thinning", "thinning_golay", "thinning_seq",
-    "to_labels", "top_hat", "translate", "transpose", "union", "union_all", "zoom"
+    "select_shape", "signed_distance", "skeleton", "skeleton_endpoints",
+    "skeleton_junctions", "smallest_circle", "smallest_rectangle2", "sort_by", "sphere",
+    "split_skeleton", "symmetric_difference", "thickening", "thickening_golay",
+    "thickening_seq", "thinning", "thinning_golay", "thinning_seq", "to_labels", "top_hat",
+    "translate", "transpose", "union", "union_all", "zoom"
 ]
