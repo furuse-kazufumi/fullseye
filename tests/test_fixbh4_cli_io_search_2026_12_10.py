@@ -8,6 +8,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
+import importlib.util
+
 import numpy as np
 import pytest
 
@@ -158,12 +160,15 @@ def test_catalog_sources_mark_only_the_contract_each_door_runs():
         "companding_mu_law": fullseye.ledger.companding_mu_law(signal),
         "fill_holes": fullseye.ledger.fill_holes(
             np.array([[1.0, 1.0, 1.0], [1.0, 0.0, 1.0], [1.0, 1.0, 1.0]]), 2.0),
-        "gaussians_to_voxel": fullseye.ledger.gaussians_to_voxel(
-            np.array([[0.0, 0.0, 0.0]]), np.array([[0.1, 0.1, 0.1]]),
-            np.array([1.0]), 4, ([-1.0] * 3, [1.0] * 3)),
     }
+    # gaussians_to_voxel runs on the optional torch backend: call it only where torch is installed
+    # (its ledger row above is checked everywhere). / torch が無い環境では呼ばない(台帳の行は常に検査)。
+    if importlib.util.find_spec("torch") is not None:
+        ledger_outputs["gaussians_to_voxel"] = fullseye.ledger.gaussians_to_voxel(
+            np.array([[0.0, 0.0, 0.0]]), np.array([[0.1, 0.1, 0.1]]),
+            np.array([1.0]), 4, ([-1.0] * 3, [1.0] * 3))
     assert all(np.asarray(ledger_outputs[name]).ndim == (3 if name == "gaussians_to_voxel" else 2 if name == "fill_holes" else 1)
-               for name in names)
+               for name in ledger_outputs)
 
     expected_facade = {
         "lowpass": ("signal", "signal"),

@@ -171,6 +171,10 @@ def _sh(volume):
 
 
 def test_sh_descriptor_handles_rectangular_padding_and_rotation_without_distortion():
+    # sh_descriptor and match_sh_descriptor run on the optional torch backend (fullseye[gpu]);
+    # input validation does not, so the rejection test below runs everywhere.
+    # sh_descriptor は任意の torch 経路の op。入力の検査は torch なしで動くので下の拒否の試験は常に回る。
+    pytest.importorskip("torch")
     cube = _ellipsoid_volume()
     padded = np.pad(cube, ((0, 0), (4, 4), (6, 6)))
     rotated = np.rot90(cube, axes=(1, 2))
