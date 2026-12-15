@@ -13,7 +13,9 @@ its city-block and chessboard counterparts).  Distances are physical: the step a
 :func:`signed_distance` puts both sides in one array, and ``return_indices=True`` also
 gives the nearest pixel itself (the closest-point transform).  :func:`hausdorff_distance` compares two
 regions by the same transform (the farthest, or a quantile, of the distances from the
-pixel centres of one region to the other).
+pixel centres of one region to the other); :func:`min_distance` gives the shortest distance
+between two regions and the two pixels, and :func:`nearest_element` the nearest other
+element of every element of a family, each transforming only a box as wide as the answer.
 
 The transform is separable.  The last axis is done in one vectorised pass over all rows
 (the nearest target to the left and to the right of every pixel); each leading axis is a
@@ -417,3 +419,176 @@ def hausdorff_distance(X, Y, metric="euclidean", *, directed=False, quantile=Non
     if not (isinstance(X, RunSet) and isinstance(Y, RunSet)):
         raise TypeError("hausdorff_distance takes two RunSets")
     return _hd(X, Y, metric, directed, quantile, box)
+
+
+def _lower(ga, pitch, metric):
+    """Least distance between pixel centres whose index gaps are at least ``ga``."""
+    v = ga * pitch
+    if metric == "euclidean":
+        return np.sum(v * v, axis=-1)            # squared, as the transform below
+    if metric == "cityblock":
+        return np.sum(v, axis=-1)
+    return np.max(v, axis=-1)
+
+
+def _gaps(lo, hi, LO, HI):
+    """Index gaps between the pixel box ``[lo, hi)`` and the boxes ``[LO, HI)``."""
+    return np.maximum(np.maximum(LO - (hi - 1), lo - (HI - 1)), 0)
+
+
+def _reach(R, pitch, metric):
+    """Pixels to go along each axis to cover every displacement of measure ``<= R``."""
+    r = math.sqrt(R) if metric == "euclidean" else R
+    return np.floor(r / pitch * (1.0 + 1e-12) + 1e-9).astype(np.int64)
+
+
+def _pair(X, Y, bx, by, R, metric, pitch):
+    """Smallest measure (squared for euclidean) from a pixel centre of ``X`` to one of ``Y``
+    when it is ``<= R``, with the two pixels; ``(inf, None, None)`` otherwise."""
+    k = _reach(R, pitch, metric)
+    lo1, hi1 = np.maximum(by[0] - k, bx[0]), np.minimum(by[1] + k, bx[1])   # X near Y
+    lo2, hi2 = np.maximum(bx[0] - k, by[0]), np.minimum(bx[1] + k, by[1])   # Y near X
+    if np.any(hi1 <= lo1) or np.any(hi2 <= lo2):
+        return math.inf, None, None
+    lo, hi = np.minimum(lo1, lo2), np.maximum(hi1, hi2)
+    box = tuple((int(a), int(b)) for a, b in zip(lo, hi))
+    d, coords = _one(Y, metric, "outside", "ignore", box, False, True, root=False)
+    mask = _samples(X, box)
+    if not mask.any():
+        return math.inf, None, None
+    flat = np.where(mask, d, np.inf).ravel()
+    at = int(np.argmin(flat))
+    best = float(flat[at])
+    if not best <= R * (1.0 + 1e-12):
+        return math.inf, None, None
+    pos = np.unravel_index(at, d.shape)
+    px = tuple(int(p + b[0]) for p, b in zip(pos, box))
+    py = tuple(int(c[pos]) for c in coords)
+    return best, px, py
+
+
+def _root(v, metric):
+    return math.sqrt(v) if metric == "euclidean" and math.isfinite(v) else v
+
+
+def _start(X, Y, metric, pitch):
+    """An upper bound of the measure between ``X`` and ``Y``: from one pixel centre of
+    ``X`` to the nearest pixel centre of ``Y``."""
+    first = np.ceil(X.starts - 0.5)
+    ok = first < np.ceil(X.ends - 0.5)
+    if not ok.any():
+        return None
+    j = int(np.argmax(ok))
+    p = np.empty(X.ndim)
+    p[:X.nlead] = X.rows().reshape(len(X), X.nlead)[j] + 0.5
+    p[X.nlead] = first[j] + 0.5
+    e, _ = _point_one(Y, p, "pixel")
+    if not math.isfinite(e):
+        return None
+    if metric == "euclidean":
+        return e * e * (1.0 + 1e-9) + 1e-12
+    return e * (math.sqrt(X.ndim) if metric == "cityblock" else 1.0) * (1.0 + 1e-9) + 1e-12
+
+
+def _min_one(X, Y, metric):
+    if X.ndim != Y.ndim or X.quantum != Y.quantum or X.frame != Y.frame:
+        raise ValueError("min_distance needs two regions on the same frame and lattice")
+    if not (len(X) and len(Y)):
+        return math.inf, None, None
+    pitch = np.asarray(X.frame.pitch, np.float64)
+    R = _start(X, Y, metric, pitch)
+    if R is None:
+        return math.inf, None, None
+    bx = np.array(_pixel_box(X), np.int64).T
+    by = np.array(_pixel_box(Y), np.int64).T
+    v, px, py = _pair(X, Y, bx, by, R, metric, pitch)
+    return _root(v, metric), px, py
+
+
+def min_distance(X, Y, metric="euclidean", *, return_points=False, family=None):
+    """Shortest distance between the pixel centres of two regions (a pixel belongs to a
+    region when its centre does, as in :func:`distance_transform`), in physical units:
+    HALCON's ``distance_rr_min``.  Regions that share a pixel give 0; a region with no
+    pixel centre gives ``inf``.
+
+    ``return_points=True`` also returns the two pixels, as pixel coordinates (row numbers
+    and the last-axis pixel number, as in ``to_dense``), or ``None`` when there are none;
+    of several closest pairs it gives the first pixel of ``X`` in row order.  Only the part
+    of the two regions' boxes within an upper bound of the answer of each other is
+    transformed (for two small regions far apart that is still the box holding both).
+    Families: ``family="each"`` pairs element ``i`` with element
+    ``i`` (equal counts) or every element with one region ``Y``; ``"union"`` merges first."""
+    _check(metric, "outside", "ignore")
+    fx, fy = FM.is_family(X), FM.is_family(Y)
+    if fx or fy:
+        FM.check_mode(family)
+        if family is None:
+            FM.refuse("min_distance")
+        if family == "union":
+            X = FM.union_all(X) if fx else X
+            Y = FM.union_all(Y) if fy else Y
+        else:
+            if not fx or (fy and X.count() != Y.count()):
+                raise ValueError("min_distance with family='each' needs a family and either "
+                                 "a family of equal count or one region")
+            res = [_min_one(a, b, metric) for a, b in zip(X, Y if fy else [Y] * X.count())]
+            d = np.array([r[0] for r in res], np.float64)
+            return (d, [(r[1], r[2]) for r in res]) if return_points else d
+    if not (isinstance(X, RunSet) and isinstance(Y, RunSet)):
+        raise TypeError("min_distance takes two RunSets")
+    d, px, py = _min_one(X, Y, metric)
+    return (d, px, py) if return_points else d
+
+
+def nearest_element(F, metric="euclidean"):
+    """For every element of a family, the shortest distance (as :func:`min_distance`) to
+    any other element and which one: ``{"distance": array, "index": array}``.  Of several
+    elements at the same distance the lowest index is given; an element with no pixel
+    centre, or with no other element to measure to, gets ``inf`` and ``-1``.
+
+    Each element is measured only against the elements whose boxes can still be closer
+    than the best found so far, nearest boxes first, each in a box no wider than that
+    best, so the cost follows the neighbourhood of each element rather than the family."""
+    _check(metric, "outside", "ignore")
+    if not FM.is_family(F):
+        raise TypeError("nearest_element takes a RunFamily")
+    els = list(F)
+    n = len(els)
+    dist = np.full(n, np.inf)
+    index = np.full(n, -1, np.int64)
+    if n < 2:
+        return {"distance": dist, "index": index}
+    pitch = np.asarray(F.frame.pitch, np.float64)
+    nd = F.ndim
+    has = np.array([bool(len(r)) and bool(np.any(np.ceil(r.starts - 0.5)
+                                                  < np.ceil(r.ends - 0.5))) for r in els])
+    LO = np.zeros((n, nd), np.int64)
+    HI = np.zeros((n, nd), np.int64)
+    for i, r in enumerate(els):
+        if has[i]:
+            b = np.array(_pixel_box(r), np.int64)
+            LO[i], HI[i] = b[:, 0], b[:, 1]
+    for i in range(n):
+        if not has[i]:
+            continue
+        lb = _lower(_gaps(LO[i], HI[i], LO, HI), pitch, metric)
+        lb[i] = np.inf
+        lb[~has] = np.inf
+        order = np.lexsort((np.arange(n), lb))
+        best, who = math.inf, -1
+        bx = np.stack([LO[i], HI[i]])
+        for j in order:
+            j = int(j)
+            if not math.isfinite(lb[j]):
+                break
+            if best < math.inf and lb[j] > best * (1.0 + 1e-9) + 1e-12:
+                break
+            R = best if best < math.inf else _start(els[i], els[j], metric, pitch)
+            if R is None:
+                continue
+            v, _, _ = _pair(els[i], els[j], bx, np.stack([LO[j], HI[j]]), R, metric, pitch)
+            if v < best or (v == best and j < who):
+                best, who = v, j
+        dist[i] = _root(best, metric)
+        index[i] = who
+    return {"distance": dist, "index": index}

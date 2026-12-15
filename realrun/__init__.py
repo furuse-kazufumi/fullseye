@@ -23,8 +23,9 @@ Modules:
   exact boundary measure and moments, partition into cells, Euler number, mirror,
   zoom, transpose and rank regions;
 * :mod:`realrun.distance` -- exact distance transforms (euclidean, city-block,
-  chessboard), signed distance, the closest-point transform and point-to-region
-  distances;
+  chessboard), signed distance, the closest-point transform, point-to-region
+  distances, the Hausdorff distance, the shortest distance between two regions and the
+  nearest other element of every element of a family;
 * :mod:`realrun.geodesic` -- geodesic dilation and erosion, and reconstruction;
 * :mod:`realrun.hull` -- exact convex hull of 2-D regions, convex fill, convexity,
   diameter, smallest rotated rectangle and smallest circle; the exact 3-D hull and its
@@ -63,7 +64,8 @@ Modules:
 from __future__ import annotations
 
 from .contour import contour_length, contours, pixel_contour, polygon_area
-from .distance import distance_transform, hausdorff_distance, point_distance, signed_distance
+from .distance import (distance_transform, hausdorff_distance, min_distance, nearest_element,
+                       point_distance, signed_distance)
 from .family import (RunFamily, area, bbox, centroid, concat, connection, count,
                      drop_empty, family_of, features, from_labels, intersection_all,
                      is_connected, is_disjoint, is_empty, is_family, only, select,
@@ -118,16 +120,16 @@ __all__ = [
     "holes", "hu_moments", "hull_area", "hull_volume", "influence_zones", "inner_circle",
     "inner_rectangle1", "intersection", "intersection_all", "is_connected", "is_disjoint",
     "is_empty", "is_family", "iso_surface", "last_path", "line", "map_chain",
-    "medial_axis", "medial_axis_reconstruct", "mesh_volume", "mirror", "moments",
-    "moments_2nd_invar", "moments_2nd_rel_invar", "moments_3rd_invar",
-    "moments_central_invar", "morph_skeleton", "morph_skeleton_reconstruct", "only",
-    "opening", "opening_by_reconstruction", "partition", "partition_dynamic",
-    "pattern_spectrum", "pixel_contour", "point_distance", "polygon_area",
-    "polygon_lengths", "project", "rank_region", "reconstruct", "rectangle",
-    "reduce_domain", "region_thickness", "roundness", "run_lengths", "run_stats",
-    "runlength_distribution", "scan_fill", "select", "select_point", "select_runs",
-    "select_shape", "select_shape_std", "signed_distance", "size_map", "skeleton",
-    "skeleton_endpoints", "skeleton_junctions", "slice_at", "smallest_circle",
+    "medial_axis", "medial_axis_reconstruct", "mesh_volume", "min_distance", "mirror",
+    "moments", "moments_2nd_invar", "moments_2nd_rel_invar", "moments_3rd_invar",
+    "moments_central_invar", "morph_skeleton", "morph_skeleton_reconstruct",
+    "nearest_element", "only", "opening", "opening_by_reconstruction", "partition",
+    "partition_dynamic", "pattern_spectrum", "pixel_contour", "point_distance",
+    "polygon_area", "polygon_lengths", "project", "rank_region", "reconstruct",
+    "rectangle", "reduce_domain", "region_thickness", "roundness", "run_lengths",
+    "run_stats", "runlength_distribution", "scan_fill", "select", "select_point",
+    "select_runs", "select_shape", "select_shape_std", "signed_distance", "size_map",
+    "skeleton", "skeleton_endpoints", "skeleton_junctions", "slice_at", "smallest_circle",
     "smallest_rectangle2", "sort_by", "sphere", "sphericity", "sphericity_crofton",
     "split_skeleton", "split_touching", "surface_area", "surface_area_crofton",
     "symmetric_difference", "thickening", "thickening_golay", "thickening_seq", "thinning",
