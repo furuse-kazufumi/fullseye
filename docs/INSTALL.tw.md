@@ -3,7 +3,7 @@ title: "安裝 / 環境建置完整指南"
 description: "本頁說明Fullseye的安裝方式、選用相依套件與驗證步驟。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: 8b1f5efb161d -->
+<!-- i18n-source-sha: 470b74767966 -->
 # 安裝 / 環境建置完整指南
 
 <!-- i18n-switcher -->

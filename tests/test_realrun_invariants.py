@@ -69,6 +69,7 @@ def test_psi_are_affine_invariants(seed):
     X = RunSet.from_dense(_mask(9, 13))
     mu = _central(X)[0]
     ref = _psi(mu)
+    assert ref
     for _ in range(5):
         A = rng.normal(size=(2, 2))
         if abs(np.linalg.det(A)) < 0.2:
@@ -139,6 +140,7 @@ def test_scaling_keeps_the_invariants_with_area_sampling():
 def test_mirroring_and_transposing_keep_psi():
     m = _mask(9, 11)
     ref = R.moments_central_invar(RunSet.from_dense(m))
+    assert ref
     for mm in (m[::-1], m[:, ::-1], m.T):
         got = R.moments_central_invar(RunSet.from_dense(np.ascontiguousarray(mm)))
         for k in ref:
@@ -147,7 +149,9 @@ def test_mirroring_and_transposing_keep_psi():
 
 def test_empty_and_family():
     E = RunSet.from_rows([], [], [])
-    assert all(math.isnan(v) for v in R.moments_central_invar(E).values())
+    empty_invariants = R.moments_central_invar(E)
+    assert empty_invariants
+    assert all(math.isnan(v) for v in empty_invariants.values())
     a = RunSet.from_dense(_mask(5, 6)).with_extent(None)
     b = RunSet.from_dense(_mask(7, 4)).with_extent(None)
     F = R.family_of(a, b)

@@ -535,7 +535,9 @@ def test_run_lengths_real_endpoints_and_family():
     edges = [0.5, 1.5, 2.5, 4.5, 30]
     h = G.runlength_distribution(F, edges, family="each")
     g = G.runlength_distribution(F, edges, gaps=True, family="each")
-    for i, x in enumerate(F):
+    elements = list(F)
+    assert elements
+    for i, x in enumerate(elements):
         assert np.array_equal(each[i], G.run_lengths(x))
         assert np.array_equal(h[i], G.runlength_distribution(x, edges))
         assert np.array_equal(g[i], G.runlength_distribution(x, edges, gaps=True))

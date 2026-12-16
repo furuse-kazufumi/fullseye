@@ -40,9 +40,11 @@ def _halves(fn, X, se, border):
 @pytest.mark.parametrize("border", ["ignore", "background"])
 @pytest.mark.parametrize("fn", [R.opening, R.closing])
 def test_chain_same_as_halves(ndim, border, fn):
+    ses = _ses(ndim)
+    assert ses
     for i, m in enumerate(_masks(7 + ndim, ndim, 40)):
         X = RunSet.from_dense(m)
-        for se in _ses(ndim):
+        for se in ses:
             info = {}
             got = fn(X, se, path="dense", border=border, info=info)
             assert got.equals(_halves(fn, X, se, border)), (i, se)

@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — Complete Guide"
 description: "Fullseye installation options, optional dependencies, and verification steps."
 lang: en
 ---
-<!-- i18n-source-sha: 8b1f5efb161d -->
+<!-- i18n-source-sha: 470b74767966 -->
 # Installation / Environment Setup — Complete Guide
 
 <!-- i18n-switcher -->

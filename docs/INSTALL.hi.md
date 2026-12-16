@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — पूरी गाइड"
 description: "Fullseye के installation विकल्प, optional dependencies और verification steps।"
 lang: hi
 ---
-<!-- i18n-source-sha: 8b1f5efb161d -->
+<!-- i18n-source-sha: 470b74767966 -->
 # Installation / Environment Setup — पूरी गाइड
 
 <!-- i18n-switcher -->

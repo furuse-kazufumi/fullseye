@@ -37,6 +37,7 @@ def test_2d_against_masks(seed, which):
     se = {"box": R.box((1, 1.0)), "cross": R.cross((1, 1.0)), "disc": R.disc(2)}[which]
     S = R.morph_skeleton(_rs(m), se)
     ref = _dense_skeleton(m, se, 12)
+    assert ref
     assert R.count(S) == len(ref)
     box = ((0, m.shape[0]), (0.0, float(m.shape[1])))
     for e, r in zip(S, ref):

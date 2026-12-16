@@ -511,6 +511,9 @@ EXCLUDED = {
     "tools/realrun_bench/rrb_family.py": (
         "Machine- and load-dependent standalone family benchmark; JSONL and tables are manually named "
         "measurements, not deterministic repository outputs."),
+    "tools/realrun_bench/rrb_core.py": (
+        "Machine- and load-dependent standalone core-structure benchmark; its caller-selected JSONL "
+        "is measured evidence, not a deterministic repository output."),
     "tools/realrun_bench/rrbench.py": (
         "Machine- and load-dependent standalone benchmark; its JSONL and table outputs are evidence "
         "captured explicitly, not regen_all products."),

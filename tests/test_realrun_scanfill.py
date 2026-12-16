@@ -72,7 +72,9 @@ def test_engines_agree_and_match_the_centre_lines(seed, rule):
             assert not bool(R.contains(X, (k, xs[-1] + 1.0)))
     # no runs where no edge crosses a centre line
     rows = X.rows()[:, 0] if len(X) else np.zeros(0, int)
-    for k in set(rows.tolist()):
+    occupied_rows = set(rows.tolist())
+    assert occupied_rows
+    for k in occupied_rows:
         assert _crossings(rings, k + 0.5)
 
 

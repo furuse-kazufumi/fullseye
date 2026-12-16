@@ -53,6 +53,7 @@ def test_surface_is_closed_and_outward(seed):
         for i in range(3):
             a, b = tuple(t[i]), tuple(t[(i + 1) % 3])
             edges[(a, b)] += 1
+    assert edges
     for (a, b), n in edges.items():
         assert n == edges[(b, a)]
     assert R.mesh_volume(X) > 0

@@ -247,8 +247,9 @@ def _choose_path(A: RunSet, se: StructElem, path, threshold, op, native, erode=F
     lead_ok = 1 <= A.nlead <= _native.MAX_LEAD
     # the C engines read and write dense row tables over the grown key space; past
     # MAX_ROWS rows the NumPy engine (which needs none) gives the same result
-    grown = float(np.prod(np.asarray(A.space.shape, np.float64)
-                          + 2 * np.abs(np.asarray(se.reach()[0], np.float64))))
+    grown_shape = (np.asarray(A.space.shape, np.float64)
+                   + 2 * np.abs(np.asarray(se.reach()[0], np.float64)))
+    grown = float(math.prod(grown_shape))
     native_ok = (native != "off" and _native.available() and lead_ok
                  and K.fits(min(grown, 2.0 ** 62)))
     if native == "on" and not native_ok:

@@ -83,6 +83,7 @@ def test_family_and_refusals():
 
 def _check_pieces(X, F):
     pieces = list(F)
+    assert pieces
     for i, a in enumerate(pieces):
         assert len(R.difference(a, X)) == 0
         for b in pieces[i + 1:]:
@@ -130,6 +131,8 @@ def test_real_endpoints_kept_and_reproducible():
     Y = RunSet.from_rows(rows, s, e, ndim=2, extent=X.extent)
     F = R.split_touching(Y)
     G = R.split_touching(Y)
+    assert len(F) > 0
+    assert len(G) > 0
     assert all(a.equals(b) for a, b in zip(F, G))
     right = max(F, key=lambda p: p.bbox()[-1][1])
     assert right.ends[right.rows()[:, 0] == 25].max() == pytest.approx(64.75)

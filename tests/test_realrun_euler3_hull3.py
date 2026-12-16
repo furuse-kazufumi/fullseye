@@ -126,7 +126,9 @@ def test_hull_is_exact(seed):
     n = np.cross(b - a, c - a)
     assert np.all(np.einsum("ij,kj->ik", n, C) - np.einsum("ij,ij->i", n, a)[:, None]
                   <= 1e-9)                               # every corner inside every face
-    for u in rng.normal(size=(200, 3)):
+    directions = rng.normal(size=(200, 3))
+    assert directions.size
+    for u in directions:
         assert np.isclose((V @ u).max(), (C @ u).max())  # same support: same hull
     ed = {}
     for f in F.tolist():
