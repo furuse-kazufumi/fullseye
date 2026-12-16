@@ -122,7 +122,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -163,7 +163,6 @@
     ],
     "external_source": null
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },
@@ -236,7 +235,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -277,7 +276,6 @@
     ],
     "external_source": null
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },
@@ -360,7 +358,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -384,7 +382,6 @@
     "issues": [],
     "external_source": null
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },
@@ -472,7 +469,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -496,7 +493,6 @@
     "issues": [],
     "external_source": null
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },
@@ -579,7 +575,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -603,7 +599,6 @@
     "issues": [],
     "external_source": null
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },
@@ -686,7 +681,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -710,7 +705,6 @@
     "issues": [],
     "external_source": null
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },
@@ -795,7 +789,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -819,7 +813,6 @@
     "issues": [],
     "external_source": null
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },
@@ -891,7 +884,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -914,7 +907,6 @@
      "reason": "seven-run timing output and a dedicated timing script were not committed"
     }
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },
@@ -928,9 +920,10 @@
    "operators": [
     "bilateral"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -960,12 +953,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": true,
     "mode": "auto_allow",
@@ -1125,8 +1116,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 0.459x, worst 1.374x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 0.459x、最悪 1.374x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -1134,9 +1125,10 @@
    "operators": [
     "bothat"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -1166,12 +1158,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": true,
     "mode": "auto_allow",
@@ -1331,8 +1321,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.486x, worst 2.619x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.486x、最悪 2.619x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -1340,9 +1330,10 @@
    "operators": [
     "features_match"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "not_adopted",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -1373,12 +1364,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": false
    },
@@ -1748,8 +1737,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "not_adopted: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 2.725x, worst 7.200x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "not_adopted: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 2.725x、最悪 7.200x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -1757,9 +1746,10 @@
    "operators": [
     "features_orb"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -1790,12 +1780,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": false
    },
@@ -2135,8 +2123,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 0.941x, worst 1.279x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 0.941x、最悪 1.279x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -2144,9 +2132,10 @@
    "operators": [
     "features_sift"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -2177,12 +2166,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": false
    },
@@ -2522,8 +2509,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 0.399x, worst 0.465x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 0.399x、最悪 0.465x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -2531,9 +2518,10 @@
    "operators": [
     "gauss_filter"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -2563,12 +2551,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": true,
     "mode": "auto_allow",
@@ -2728,8 +2714,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 5.602x, worst 8.121x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 5.602x、最悪 8.121x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -2737,9 +2723,10 @@
    "operators": [
     "gclose"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -2769,12 +2756,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": true,
     "mode": "auto_allow",
@@ -2934,8 +2919,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.591x, worst 2.031x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.591x、最悪 2.031x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -2943,9 +2928,10 @@
    "operators": [
     "gdilate"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -2975,12 +2961,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": false
    },
@@ -3136,8 +3120,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.594x, worst 3.143x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.594x、最悪 3.143x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -3145,9 +3129,10 @@
    "operators": [
     "gerode"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -3177,12 +3162,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": false
    },
@@ -3338,8 +3321,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.629x, worst 3.840x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.629x、最悪 3.840x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -3347,9 +3330,10 @@
    "operators": [
     "gopen"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -3379,12 +3363,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": true,
     "mode": "auto_allow",
@@ -3544,8 +3526,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.963x, worst 4.068x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.963x、最悪 4.068x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -3553,9 +3535,10 @@
    "operators": [
     "mean_box"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -3585,12 +3568,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": false
    },
@@ -3746,8 +3727,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 2.000x, worst 4.064x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 2.000x、最悪 4.064x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -3755,9 +3736,10 @@
    "operators": [
     "median"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "default_auto",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [
@@ -3787,12 +3769,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "automatic only in native_buckets",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": true,
     "mode": "auto_allow",
@@ -3952,8 +3932,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "default_auto: automatic native buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; Python/explicit buckets: none; median 0.380x, worst 0.478x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "default_auto: 自動 native bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64、Python/明示 bucket: none。中央値 0.380x、最悪 0.478x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -3961,9 +3941,10 @@
    "operators": [
     "tophat"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -3993,12 +3974,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": true,
     "mode": "auto_allow",
@@ -4158,8 +4137,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.526x, worst 3.615x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.526x、最悪 3.615x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -4167,9 +4146,10 @@
    "operators": [
     "unsharp"
    ],
-   "path": "fullseye[native] Rust core",
+   "path": "Rust core benchmark",
    "classification": "explicit",
-   "classification_reason": "classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes",
+   "available_in_release": false,
+   "classification_reason": "classification of the SPD6i benchmark build with one numerical-library thread and one Rayon thread",
    "conditions": {
     "size": {
      "native_buckets": [],
@@ -4199,12 +4179,10 @@
       "numerical_libraries": "default",
       "rayon": "default"
      }
-    },
-    "native_package": "fullseye[native]"
+    }
    },
-   "usable_when": "explicit FULLSEYE_*_BACKEND=native or *_fast request only",
-   "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-   "fullseye[native]": true,
+   "usable_when": "benchmark build only",
+   "unusable_when": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
    "gpu": {
     "available": true,
     "mode": "auto_allow",
@@ -4364,8 +4342,8 @@
     "external_source": null
    },
    "summary": {
-    "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 2.871x, worst 12.992x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-    "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 2.871x、最悪 12.992x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+    "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+    "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
    }
   },
   {
@@ -4384,8 +4362,7 @@
     "shape": "2-D",
     "fill": "not recorded",
     "channels": 1,
-    "threads": 1,
-    "native_package": "fullseye[native]"
+    "threads": 1
    },
    "ratios": {
     "orientation": "candidate/reference; lower is faster",
@@ -4449,7 +4426,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -4479,7 +4456,6 @@
      "source_revision": "c5a0cd96f5eb7c69588883121d0960bae579c187"
     }
    },
-   "fullseye[native]": true,
    "gpu": {
     "available": true,
     "mode": "auto_allow",
@@ -4508,8 +4484,7 @@
     "shape": "2-D",
     "fill": "not recorded",
     "channels": 1,
-    "threads": 1,
-    "native_package": "fullseye[native]"
+    "threads": 1
    },
    "ratios": {
     "orientation": "candidate/reference; lower is faster",
@@ -4573,7 +4548,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -4603,7 +4578,6 @@
      "source_revision": "c5a0cd96f5eb7c69588883121d0960bae579c187"
     }
    },
-   "fullseye[native]": true,
    "gpu": {
     "available": true,
     "mode": "auto_allow",
@@ -4710,7 +4684,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -4731,7 +4705,6 @@
      "status": "producer JSONL は測れず; VSPD1 の独立 JSON で訂正"
     }
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": true,
     "mode": "pipeline",
@@ -4838,7 +4811,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -4859,7 +4832,6 @@
      "status": "producer JSONL は測れず; VSPD1 の独立 JSON で訂正"
     }
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": true,
     "mode": "pipeline",
@@ -4965,7 +4937,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -4986,7 +4958,6 @@
      "status": "producer JSONL は測れず; VSPD1 の独立 JSON で訂正"
     }
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": true,
     "mode": "pipeline",
@@ -5093,7 +5064,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -5114,7 +5085,6 @@
      "status": "producer JSONL は測れず; VSPD1 の独立 JSON で訂正"
     }
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },
@@ -5217,7 +5187,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -5238,7 +5208,6 @@
      "status": "producer JSONL は測れず; VSPD1 の独立 JSON で訂正"
     }
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },
@@ -5340,7 +5309,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -5361,7 +5330,6 @@
      "status": "producer JSONL は測れず; VSPD1 の独立 JSON で訂正"
     }
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },
@@ -5463,7 +5431,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -5484,7 +5452,6 @@
      "status": "producer JSONL は測れず; VSPD1 の独立 JSON で訂正"
     }
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": true,
     "mode": "pipeline",
@@ -5591,7 +5558,7 @@
       "scope": "repository",
       "path": "docs/perf/speed_rules_evidence.json",
       "role": "generator input",
-      "sha256": "10e396a193eb25bb424264a8140fa1231b3a27a6f8437aca5f1d3ab0ca58bf58",
+      "sha256": "220d7a9a75a99ef4ec50799f7c4b2f9cf2e32a567bc714d7a6a1aa57bec748f5",
       "sha256_kind": "git-blob-lf"
      },
      {
@@ -5612,7 +5579,6 @@
      "status": "producer JSONL は測れず; VSPD1 の独立 JSON で訂正"
     }
    },
-   "fullseye[native]": false,
    "gpu": {
     "available": false
    },

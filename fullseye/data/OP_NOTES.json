@@ -5446,8 +5446,8 @@
       "id": "native-bothat",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.486x, worst 2.619x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.486x、最悪 2.619x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -5478,8 +5478,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -5711,8 +5710,8 @@
       "id": "native-gclose",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.591x, worst 2.031x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.591x、最悪 2.031x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -5743,8 +5742,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -5877,8 +5875,8 @@
       "id": "native-gdilate",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.594x, worst 3.143x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.594x、最悪 3.143x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -5909,8 +5907,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -6043,8 +6040,8 @@
       "id": "native-gerode",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.629x, worst 3.840x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.629x、最悪 3.840x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -6075,8 +6072,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -6209,8 +6205,8 @@
       "id": "native-gopen",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.963x, worst 4.068x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.963x、最悪 4.068x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -6241,8 +6237,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -6558,8 +6553,8 @@
       "id": "native-tophat",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 1.526x, worst 3.615x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 1.526x、最悪 3.615x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -6590,8 +6585,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -7373,8 +7367,8 @@
       "id": "native-median",
       "classification": "default_auto",
       "summary": {
-       "en": "default_auto: automatic native buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; Python/explicit buckets: none; median 0.380x, worst 0.478x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "default_auto: 自動 native bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64、Python/明示 bucket: none。中央値 0.380x、最悪 0.478x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -7405,8 +7399,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -7538,8 +7531,7 @@
        "shape": "2-D",
        "fill": "not recorded",
        "channels": 1,
-       "threads": 1,
-       "native_package": "fullseye[native]"
+       "threads": 1
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -9818,8 +9810,8 @@
       "id": "native-bilateral",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 0.459x, worst 1.374x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 0.459x、最悪 1.374x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -9850,8 +9842,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -9983,8 +9974,7 @@
        "shape": "2-D",
        "fill": "not recorded",
        "channels": 1,
-       "threads": 1,
-       "native_package": "fullseye[native]"
+       "threads": 1
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -10166,8 +10156,8 @@
       "id": "native-gauss_filter",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 5.602x, worst 8.121x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 5.602x、最悪 8.121x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -10198,8 +10188,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -10502,8 +10491,8 @@
       "id": "native-mean_box",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 2.000x, worst 4.064x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 2.000x、最悪 4.064x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -10534,8 +10523,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -10795,8 +10783,8 @@
       "id": "native-unsharp",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 2.871x, worst 12.992x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 2.871x、最悪 12.992x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -10827,8 +10815,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -29687,8 +29674,8 @@
       "id": "native-features_match",
       "classification": "not_adopted",
       "summary": {
-       "en": "not_adopted: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 2.725x, worst 7.200x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "not_adopted: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 2.725x、最悪 7.200x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -29720,8 +29707,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -30067,8 +30053,8 @@
       "id": "native-features_orb",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 0.941x, worst 1.279x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 0.941x、最悪 1.279x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -30100,8 +30086,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",
@@ -30417,8 +30402,8 @@
       "id": "native-features_sift",
       "classification": "explicit",
       "summary": {
-       "en": "explicit: automatic native buckets: none; Python/explicit buckets: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64; median 0.399x, worst 0.465x; classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes.",
-       "ja": "explicit: 自動 native bucket: none、Python/明示 bucket: 1024x1024, 128x128, 2048x2048, 256x256, 4096x64, 512x512, 64x4096, 64x64。中央値 0.399x、最悪 0.465x。classification retained after SPD6i remeasurement under numerical-library=1 and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 at both representative sizes。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -30450,8 +30435,7 @@
          "numerical_libraries": "default",
          "rayon": "default"
         }
-       },
-       "native_package": "fullseye[native]"
+       }
       },
       "ratios": {
        "orientation": "candidate/reference; lower is faster",

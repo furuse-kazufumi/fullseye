@@ -50,14 +50,18 @@ def _speed_by_operator() -> dict[str, list[dict]]:
     """Return compact measured speed evidence for search/cards / 実測速度証拠を返す。"""
     with open(SPEED_SOURCE, encoding="utf-8") as f:
         ledger = json.load(f)
-    by_id = {row["id"]: row for row in ledger.get("rules") or ()}
-    out = {}
-    for name, ids in (ledger.get("by_operator") or {}).items():
-        out[name] = [{"id": rid, "classification": by_id[rid].get("classification"),
-                      "summary": by_id[rid].get("summary"), "conditions": by_id[rid].get("conditions"),
-                      "ratios": by_id[rid].get("ratios"), "parity": by_id[rid].get("parity")}
-                     for rid in ids if rid in by_id]
-    return out
+    by_id = {}
+    for row in ledger.get("rules") or ():
+        rid = row["id"]
+        item = {"id": rid, "summary": row.get("summary")}
+        if row.get("available_in_release") is False:
+            # Keep benchmark ratios in the ledger / 実測比は台帳にだけ残す。
+            item["classification"] = "unavailable_in_release"
+        else:
+            item.update({key: row.get(key) for key in ("classification", "conditions", "ratios", "parity")})
+        by_id[rid] = item
+    return {name: [by_id[rid] for rid in ids if rid in by_id]
+            for name, ids in (ledger.get("by_operator") or {}).items()}
 
 
 def build_tuning(index: dict) -> dict:

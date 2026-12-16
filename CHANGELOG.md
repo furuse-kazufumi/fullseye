@@ -9,7 +9,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Native core
 
-- The Rust/C core is planned to ship as a standard dependency in 1.3.1.
+- The Rust/C core is planned to ship as the standard `fullseye-core` dependency in 1.3.1.
 
 ### NumPy 2 baseline and compatibility audit
 
@@ -40,6 +40,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Added polygon scan fill, transform chains, iso-surface and Crofton measures,
   medial axes and touching splits, run-length/size distributions, Hausdorff and
   nearest-region distances, mean breadth, intrinsic volumes and element adjacency.
+- Added `size_map` to split a region into a family by size.
 - Added the 8-direction `perimeter_crofton`; 2-D `intrinsic_volumes` returns the
   Euler number, half-perimeter and area, while its 3-D form remains unchanged.
 

@@ -20,7 +20,10 @@ def test_mcp_find_ops_exposes_speed_for_three_operators():
         response = call_tool("fullseye_find_ops", {"query": name, "limit": 8}, catalog)
         structured = response["structuredContent"]
         row = next(item for item in structured["ops"] if item["name"] == name)
-        assert row["speed_conditions"]
+        native = next(rule for rule in row["speed_conditions"] if rule["id"] == f"native-{name}")
+        assert native["classification"] == "unavailable_in_release"
+        assert "ratios" not in native
         text = "".join(block.get("text", "") for block in response["content"] if block.get("type") == "text")
         assert "speed" in text.lower()
-        assert "fullseye[native]" in text
+        assert "fullseye[native]" not in text
+        assert "Fullseye 1.3.0 ships without the Rust/C core" in text

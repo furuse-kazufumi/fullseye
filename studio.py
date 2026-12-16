@@ -4289,15 +4289,26 @@ def _impl_body(func):
     return body
 
 
-def _python_reference_body(func):
+def _python_reference_body(body):
     """Return the Python reference body after an optional native dispatch, or ``None``.
 
-    任意 native 経路の代わりに利用者へ見せる Python 参照実装を返す。The recognised
-    shape is deliberately narrow: ``native = _try_native_filter(...)`` followed by
-    ``if native is not None: return native``.  Other conditionals remain untouched.
+    任意 native 経路の代わりに利用者へ見せる Python 参照実装を返す。
+    Recognise the filter helper guard and the inline import guard used by a
+    shared filter branch. Keep its input preparation and Python fallback.
     """
     import ast
-    body = _impl_body(func)
+    for index, stmt in enumerate(body):
+        match stmt:
+            case ast.Try(
+                body=[
+                    ast.ImportFrom(module="native_filters", names=[ast.alias(name="_try_apply", asname=None)]),
+                    ast.Assign(value=ast.Call(func=ast.Name(id="_try_apply"))),
+                    ast.If(body=[ast.Return()], orelse=[]),
+                ],
+                handlers=[ast.ExceptHandler(type=ast.Name(id="ImportError"), body=[ast.Pass()])],
+                orelse=[], finalbody=[],
+            ):
+                return body[:index] + body[index + 1:]
     if len(body) < 3 or not isinstance(body[0], ast.Assign) or len(body[0].targets) != 1:
         return None
     target, call, gate = body[0].targets[0], body[0].value, body[1]
@@ -4416,8 +4427,11 @@ def op_impl_source(name, limit=220, mark_cut=False):
     text = ""
     parsed = _impl_function(name)
     stmts = _kind_branch(*parsed) if parsed is not None else None
-    if stmts is None and parsed is not None:
-        stmts = _python_reference_body(parsed[0])
+    if parsed is not None:
+        body = _impl_body(parsed[0]) if stmts is None else stmts
+        reference = _python_reference_body(body)
+        if reference is not None:
+            stmts = reference
     if stmts:                                               # 族で共有する関数の、この op の枝
         try:
             if len(stmts) == 1 and isinstance(stmts[0], ast.Return) and stmts[0].value is not None:

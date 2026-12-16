@@ -77,7 +77,8 @@ def test_native_rules_match_the_runtime_gate_and_public_tophat_key():
     )
     for name, buckets in gate["operators"].items():
         row = rules["native-" + name]
-        assert row["conditions"]["native_package"] == "fullseye[native]"
+        assert row["available_in_release"] is False
+        assert "Fullseye 1.3.0 ships without the Rust/C core" in row["summary"]["en"]
         assert row["conditions"]["threads"] == {
             "decisive": {"numerical_libraries": 1, "rayon": 1},
             "comparison": {"numerical_libraries": "default", "rayon": "default"},

@@ -28,6 +28,18 @@ GPU_ACCEL = ROOT / "fullseye" / "data" / "GPU_ACCEL_USE.json"
 GPU_AUTO = ROOT / "fullseye" / "data" / "gpu_auto_allow.json"
 OUTPUT = ROOT / "fullseye" / "data" / "SPEED_RULES.json"
 
+NATIVE_RELEASE_NOTE = {
+    "en": (
+        "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios "
+        "do not apply to this release. The core is planned as the standard "
+        "fullseye-core dependency in 1.3.1."
+    ),
+    "ja": (
+        "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。"
+        "核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+    ),
+}
+
 
 def _read(path: Path) -> dict:
     with path.open(encoding="utf-8") as stream:
@@ -275,12 +287,12 @@ def _native_rule(name: str, rows: dict, verified: dict, gate: dict,
     rule = {
         "id": "native-" + name,
         "operators": [name],
-        "path": "fullseye[native] Rust core",
+        "path": "Rust core benchmark",
         "classification": classification,
+        "available_in_release": False,
         "classification_reason": (
-            "classification retained after SPD6i remeasurement under numerical-library=1 "
-            "and Rayon=1; automatic selection still requires bit equality and ratio < 0.9 "
-            "at both representative sizes"
+            "classification of the SPD6i benchmark build with one numerical-library "
+            "thread and one Rayon thread"
         ),
         "conditions": {
             "size": {"native_buckets": native_buckets, "python_buckets": python_buckets},
@@ -292,15 +304,9 @@ def _native_rule(name: str, rows: dict, verified: dict, gate: dict,
                 "decisive": {"numerical_libraries": 1, "rayon": 1},
                 "comparison": {"numerical_libraries": "default", "rayon": "default"},
             },
-            "native_package": "fullseye[native]",
         },
-        "usable_when": (
-            "automatic only in native_buckets"
-            if classification == "default_auto"
-            else "explicit FULLSEYE_*_BACKEND=native or *_fast request only"
-        ),
-        "unusable_when": "automatic selection is not verified, or fullseye[native] is unavailable",
-        "fullseye[native]": True,
+        "usable_when": "benchmark build only",
+        "unusable_when": NATIVE_RELEASE_NOTE["en"],
         "gpu": _gpu_for(name, accel, auto),
         "ratios": _native_ratios(name, gate, all_default),
         "parity": {
@@ -335,7 +341,7 @@ def _native_rule(name: str, rows: dict, verified: dict, gate: dict,
             ],
         ),
     }
-    rule["summary"] = _summary(rule)
+    rule["summary"] = NATIVE_RELEASE_NOTE
     return rule
 
 
@@ -361,9 +367,6 @@ def _evidence_rule(entry: dict, verified: dict, accel: dict, auto: dict,
             issues=[] if artifact_source is not None else None,
         ),
     })
-    rule["fullseye[native]"] = "fullseye[native]" in str(
-        rule.get("conditions", {}).get("native_package", "")
-    )
     rule["gpu"] = _gpu_for(rule["operators"][0], accel, auto)
     rule["summary"] = _summary(rule)
     return rule
