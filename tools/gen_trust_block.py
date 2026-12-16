@@ -72,8 +72,7 @@ L10N = {
                "`tools/gen_trust_block.py` が描き、食い違えば `tests/test_trust_block.py` が落ちます。"
                "どの数にも、測った版と日付を添えています。"),
         tests=("**回帰テスト {n} 件** — {rel}、commit `{commit}`、{date} に `pytest --collect-only` で"
-               "数えた値(optional backend をすべて入れた環境。入れていない環境では、その backend を"
-               "使う試験が収集されず件数は減ります)。"),
+               "数えた値です。件数は環境に入っている optional backend によって変わります。"),
         after="{v} の後のツリー(未リリース分を含む)", inrel="{v} に含まれる",
         gates_h="### op を 1 本足すと、どんな門が確かめるか",
         gates_intro=("層ごとに、わざと壊した op を 1 本だけ足して全試験を走らせ、落ちた試験を"
@@ -110,8 +109,7 @@ L10N = {
                "measurement files in `docs/` ({files}), and `tests/test_trust_block.py` fails if this "
                "section drifts from them. Every number carries the version and date it was measured at."),
         tests=("**{n} regression tests** — {rel}, commit `{commit}`, counted with "
-               "`pytest --collect-only` on {date} with every optional backend installed (without them, "
-               "tests for the missing backends are not collected and the count is lower)."),
+               "`pytest --collect-only` on {date}. The count depends on which optional backends are installed."),
         after="the tree after {v} (includes unreleased changes)", inrel="included in {v}",
         gates_h="### If you add one operator, what checks it",
         gates_intro=("For each tier, one deliberately broken operator was injected and the whole suite "
@@ -157,7 +155,7 @@ L10N = {
                "生成本节,若本节与数据不一致,`tests/test_trust_block.py` 就会失败。每个数字都附有测量时的"
                "版本和日期。"),
         tests=("**回归测试 {n} 个** — {rel},commit `{commit}`,{date} 用 `pytest --collect-only` 统计"
-               "(安装了全部可选后端的环境。未安装时,依赖该后端的测试不会被收集,数量会更少)。"),
+               "。数量取决于环境中安装的可选后端。"),
         after="{v} 之后的代码树(含未发布的修改)", inrel="包含在 {v} 中",
         gates_h="### 新增一个算子时,有哪些检查会验证它",
         gates_intro=("对每一层,只注入一个故意弄坏的算子并运行全部测试,统计失败的测试(mutation probe)。"
@@ -193,7 +191,7 @@ L10N = {
                "產生本節,若本節與資料不一致,`tests/test_trust_block.py` 就會失敗。每個數字都附有量測時的"
                "版本與日期。"),
         tests=("**回歸測試 {n} 個** — {rel},commit `{commit}`,{date} 以 `pytest --collect-only` 計數"
-               "(安裝了全部選用後端的環境。未安裝時,依賴該後端的測試不會被收集,數量會較少)。"),
+               "。數量取決於環境中安裝的選用後端。"),
         after="{v} 之後的程式碼樹(含未發布的修改)", inrel="包含在 {v} 中",
         gates_h="### 新增一個運算子時,有哪些檢查會驗證它",
         gates_intro=("對每一層,只注入一個故意弄壞的運算子並執行全部測試,計算失敗的測試(mutation probe)。"
@@ -229,8 +227,7 @@ L10N = {
                "({files})로부터 이 절을 생성하며, 데이터와 어긋나면 `tests/test_trust_block.py`가 "
                "실패합니다. 모든 숫자에 측정한 버전과 날짜를 붙였습니다."),
         tests=("**회귀 테스트 {n}건** — {rel}, commit `{commit}`, {date}에 `pytest --collect-only`로 "
-               "센 값(선택적 백엔드를 모두 설치한 환경. 설치하지 않으면 해당 백엔드를 쓰는 테스트가 "
-               "수집되지 않아 건수가 줄어듭니다)."),
+               "센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다."),
         after="{v} 이후의 트리(미배포 변경 포함)", inrel="{v}에 포함",
         gates_h="### 연산자를 하나 추가하면 무엇이 확인하는가",
         gates_intro=("층마다 일부러 망가뜨린 연산자를 하나만 넣고 전체 테스트를 돌려, 실패한 테스트를 "
@@ -267,8 +264,7 @@ L10N = {
                "Abschnitt aus Messdateien in `docs/` ({files}), und `tests/test_trust_block.py` schlägt "
                "fehl, wenn er davon abweicht. Jede Zahl trägt Version und Datum ihrer Messung."),
         tests=("**{n} Regressionstests** — {rel}, Commit `{commit}`, am {date} mit "
-               "`pytest --collect-only` gezählt, mit allen optionalen Backends installiert (ohne sie "
-               "werden die Tests der fehlenden Backends nicht gesammelt und die Zahl ist kleiner)."),
+               "`pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab."),
         after="Stand nach {v} (mit unveröffentlichten Änderungen)", inrel="in {v} enthalten",
         gates_h="### Was einen neu hinzugefügten Operator prüft",
         gates_intro=("Pro Schicht wurde genau ein absichtlich defekter Operator eingefügt und die gesamte "
