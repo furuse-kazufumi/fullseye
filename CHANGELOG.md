@@ -5,7 +5,7 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.3.0 — 2026-12-08
+## 1.3.0 — 2026-12-17
 
 ### Native core
 
@@ -43,6 +43,40 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Added `size_map` to split a region into a family by size.
 - Added the 8-direction `perimeter_crofton`; 2-D `intrinsic_volumes` returns the
   Euler number, half-perimeter and area, while its 3-D form remains unchanged.
+
+### Public `realrun` API
+
+- Types `DomainImage`, `Frame`, `RunFamily`, `RunSet`, `StructElem`.
+- Constants `DEFAULT_QUANTUM`, `DENSE_RUNS_PER_ROW`, `GOLAY_LETTERS`.
+- Functions `area`, `area_close`, `area_open`, `ball`, `bbox`, `bottom_hat`, `boundary`,
+  `boundary_measure`, `box`, `central_moments`, `centroid`, `change_domain`,
+  `circularity`, `clear_border`, `clip`, `closing`, `closing_by_reconstruction`,
+  `complement`, `concat`, `connection`, `contains`, `contour_length`, `contours`,
+  `convex_fill`, `convex_hull`, `convex_hull3`, `convexity`, `count`, `crop_domain`,
+  `cross`, `diameter`, `difference`, `dilate`, `disc`, `distance_transform`, `drop_empty`,
+  `element_adjacency`, `erode`, `euler_number`, `expand_regions`, `extrude`, `family_of`,
+  `features`, `fill_up`, `fill_up_shape`, `from_footprint`, `from_labels`, `from_rows`,
+  `full_domain`, `geodesic_dilate`, `geodesic_erode`, `get_domain`, `golay_elements`,
+  `gradient`, `granulometry`, `grey_closing`, `grey_dilate`, `grey_erode`, `grey_opening`,
+  `hausdorff_distance`, `hit_or_miss`, `holes`, `hu_moments`, `hull_area`, `hull_volume`,
+  `influence_zones`, `inner_circle`, `inner_rectangle1`, `intersection`,
+  `intersection_all`, `intrinsic_volumes`, `is_connected`, `is_disjoint`, `is_empty`,
+  `is_family`, `iso_surface`, `last_path`, `line`, `map_chain`, `mean_breadth`,
+  `medial_axis`, `medial_axis_reconstruct`, `mesh_volume`, `min_distance`, `mirror`,
+  `moments`, `moments_2nd_invar`, `moments_2nd_rel_invar`, `moments_3rd_invar`,
+  `moments_central_invar`, `morph_skeleton`, `morph_skeleton_reconstruct`,
+  `nearest_element`, `only`, `opening`, `opening_by_reconstruction`, `partition`,
+  `partition_dynamic`, `pattern_spectrum`, `perimeter_crofton`, `pixel_contour`,
+  `point_distance`, `polygon_area`, `polygon_lengths`, `project`, `rank_region`,
+  `reconstruct`, `rectangle`, `reduce_domain`, `region_thickness`, `roundness`,
+  `run_lengths`, `run_stats`, `runlength_distribution`, `scan_fill`, `select`,
+  `select_point`, `select_runs`, `select_shape`, `select_shape_std`, `signed_distance`,
+  `size_map`, `skeleton`, `skeleton_endpoints`, `skeleton_junctions`, `slice_at`,
+  `smallest_circle`, `smallest_rectangle2`, `sort_by`, `sphere`, `sphericity`,
+  `sphericity_crofton`, `split_skeleton`, `split_touching`, `surface_area`,
+  `surface_area_crofton`, `symmetric_difference`, `thickening`, `thickening_golay`,
+  `thickening_seq`, `thinning`, `thinning_golay`, `thinning_seq`, `to_labels`, `top_hat`,
+  `translate`, `transpose`, `union`, `union_all`, `zoom`.
 
 ## 1.2.11 — 2026-12-14
 
