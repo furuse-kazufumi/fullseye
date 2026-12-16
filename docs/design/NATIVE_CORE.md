@@ -41,14 +41,14 @@ direct Rust candidate, including conversion to the public output type. A route
 is eligible for automatic use only when it is bit-for-bit equal and the median
 candidate/reference ratio is below `0.9` at both 256² and 1024². Each bucket
 is then used only when its own row is also exact and below `0.9`. The checked-in
-run uses nine samples in rotating order in one process, with one thread per
-numerical backend. Ratios are always candidate/reference; lower is faster.
+run uses nine samples in rotating order in one process. Ratios are always
+candidate/reference (lower is faster).
 
 両側を同じ核の境界で測る。すなわち、Python/NumPy/SciPy の核と Rust の核を
 直接呼び、公開出力型への変換までを両側に含める。自動経路に採用する条件は、
 bit 単位で一致し、かつ 256²・1024² の両方で候補/基準の中央値比が `0.9` 未満
 であること。そのうえで、実際の bucket の行も厳密一致かつ `0.9` 未満のときだけ
-使う。同一 process 内で順序を回転しながら 9 回、数値 backend は 1 thread で測る。
+使う。同一 process 内で順序を回転しながら 9 回測る。
 比は常に候補/基準で、小さいほど速い。
 
 VSPD1 independently measured the decisive rows below. Only `median` passes the
@@ -58,6 +58,16 @@ row because lazy import is already the committed default, not a native kernel.
 VSPD1 が独立に測り直した判定用の行を次に示す。native 核で自動 gate を通るのは
 `median` だけ。SPEED_RULES のもう 1 つの `default_auto` である
 `lazy-import-fullseye` は、既に既定の import 経路だからであり、native 核ではない。
+
+### VSPD1 timings with Rayon defaults / Rayon 既定設定での VSPD1 測定値
+
+For all rows below, OMP, MKL, Numba and OpenBLAS were each set to one thread.
+`RAYON_NUM_THREADS` was unset, so Rayon used its default pool on a host with
+24 logical CPUs. See the [VSPD1 measurement record](../perf/VERIFY_VSPD1.json).
+
+以下の全行で OMP・MKL・Numba・OpenBLAS はそれぞれ 1 スレッドに設定した。
+`RAYON_NUM_THREADS` は未設定で、論理 CPU が 24 個の測定機で Rayon の既定の
+スレッドプールを使った。[VSPD1 の測定記録](../perf/VERIFY_VSPD1.json)を参照。
 
 | Operator | Equality / 一致 | 256² | 1024² | Route / 経路 |
 |---|---|---:|---:|---|

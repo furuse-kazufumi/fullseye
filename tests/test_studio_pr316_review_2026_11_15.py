@@ -731,6 +731,7 @@ def test_show_the_implementation_is_the_selected_ops_own_branch():
     # Show the Python reference for each route / 全経路で Python 参照実装を表示する。
     names = [r["name"] for r in api.list_ops()]
     native_ops = _registered_native_filter_ops(names)
+    assert native_ops
     for name in sorted(native_ops):
         source = studio.op_impl_source(name, None)
         assert source and "native" not in source.lower() and "_try_apply" not in source, (name, source)
