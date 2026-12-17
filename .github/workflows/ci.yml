@@ -56,7 +56,6 @@ jobs:
       pull-requests: read
     outputs:
       docs-only: ${{ steps.classify.outputs.docs-only }}
-      skip-conv-regen: ${{ steps.label.outputs.skip-conv-regen }}
       # full | selected(PR で変更に関係するテストだけ。tools/ci_select_tests.py)
       mode: ${{ steps.select.outputs.mode }}
       shards: ${{ steps.select.outputs.shards }}
@@ -123,13 +122,12 @@ jobs:
       #   写しで、「Re-run all jobs」でも変わらない —— 後から付けたラベルを拾えるのは API だけ。
       #   読めなければ full(迷ったら全部)。
       - id: label
-        name: Read PR labels (live; unreadable = full suite and regen)
+        name: Read the ci:full label (live; unreadable = full suite)
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-          BASE_REF: ${{ github.base_ref }}
         run: |
           if names=$(gh api "repos/$REPO/pulls/$PR" --jq '.labels[].name'); then
             if grep -qxF 'ci:full' <<<"$names"; then
@@ -137,9 +135,6 @@ jobs:
               echo "reason=label ci:full" >> "$GITHUB_OUTPUT"
             else
               echo "full=false" >> "$GITHUB_OUTPUT"
-            fi
-            if [[ "$BASE_REF" == integ/2.0.0 ]] && grep -qxF 'conv-integ' <<<"$names"; then
-              echo "skip-conv-regen=true" >> "$GITHUB_OUTPUT"
             fi
           else
             echo "full=true" >> "$GITHUB_OUTPUT"
@@ -660,13 +655,12 @@ jobs:
   # ★2026-11-10: py3.11 の片 1 の**最後の step** から、片と並行する独立のジョブへ移した。片 1 の pytest が
   #   落ちると走らず(always() が無かった)、通っても 13〜20 分(green の 5 run で 761〜1,196 秒)が片 1 の
   #   後ろに付いていた。直近の失敗した 60 run のうち 7 run でこれが食い違いを見つけている。
-  #   docs だけの変更と conv-integ 付きの統合 PR を除いて走る。
-  #   Run for code changes except integration PRs carrying conv-integ.
+  #   条件は test と同じ: docs だけの変更以外は、PR・master への push・毎日・週次・手動の全部で走る。
   #   gates と同じ木で同時には回さない(regen は木を書き換える。木を読む門と並べない)。別の runner なら互いに見えない。
   regen:
     name: generated files are up to date (regen_all --check)
     needs: changes
-    if: needs.changes.outputs.docs-only != 'true' && needs.changes.outputs.skip-conv-regen != 'true'
+    if: needs.changes.outputs.docs-only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

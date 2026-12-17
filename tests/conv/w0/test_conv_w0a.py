@@ -4,11 +4,8 @@ from concurrent.futures import ProcessPoolExecutor
 import json
 import math
 from multiprocessing import get_context
-import os
 from pathlib import Path
 import pickle
-import shutil
-import subprocess
 from types import SimpleNamespace
 
 import numpy as np
@@ -464,7 +461,7 @@ def test_ownership_intersections_imports_and_site_assignments(tmp_path):
                             location="ops.py:4", waves=["X1", "X2"])
 
 
-def test_workflow_wires_gate_and_limits_regen_exemption(tmp_path):
+def test_workflow_wires_gate_with_the_registry_backends():
     import yaml
 
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
@@ -472,27 +469,6 @@ def test_workflow_wires_gate_and_limits_regen_exemption(tmp_path):
     assert all(target in commands for target in ("tools.conv_gate", "tools.conv_owners", "test_conv_w0a.py"))
     registry_backends = next(step["run"] for step in jobs["regen"]["steps"] if "import torch, kornia" in step.get("run", ""))
     assert registry_backends in commands
-    assert jobs["regen"]["if"] == (
-        "needs.changes.outputs.docs-only != 'true' && needs.changes.outputs.skip-conv-regen != 'true'"
-    )
-    changes = jobs["changes"]
-    assert changes["outputs"]["skip-conv-regen"] == "${{ steps.label.outputs.skip-conv-regen }}"
-    step = next(step for step in changes["steps"] if step.get("id") == "label")
-    assert step["if"] == "github.event_name == 'pull_request'"
-    assert step["env"]["BASE_REF"] == "${{ github.base_ref }}"
-
-    bash = shutil.which("bash")
-    if bash is None:
-        pytest.skip("Bash is required to exercise the GitHub Actions label step")
-    output = tmp_path / "github-output"
-    stub = 'gh() { printf "%s\\n" "$LABELS"; return "$API_STATUS"; }\n'
-    for branch, labels, status, expected in (
-        ("integ/2.0.0", "ci:full\nconv-integ", "0", True),
-        ("integ/2.0.0", "conv-integ-extra", "0", False),
-        ("master", "conv-integ", "0", False),
-        ("integ/2.0.0", "conv-integ", "1", False),
-    ):
-        output.write_text("", encoding="utf-8")
-        env = dict(os.environ, BASE_REF=branch, LABELS=labels, API_STATUS=status, GITHUB_OUTPUT=output.as_posix())
-        subprocess.run([bash, "--noprofile", "--norc", "-c", stub + step["run"]], env=env, check=True, timeout=5)
-        assert ("skip-conv-regen=true" in output.read_text(encoding="utf-8").splitlines()) is expected
+    assert jobs["conv-gate"]["env"]["FULLSEYE_REQUIRE_OPTIONAL"] == "1"
+    assert jobs["regen"]["if"] == jobs["test"]["if"] == "needs.changes.outputs.docs-only != 'true'"
+    assert "skip-conv-regen" not in jobs["changes"]["outputs"]
