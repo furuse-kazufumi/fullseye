@@ -708,8 +708,11 @@ jobs:
         run: python tools/regen_all.py --check
 
   conv-gate:
-    name: operator convention gates
+    name: Operator convention skeleton (population floor and ownership, fingerprint diff is manual)
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       FULLSEYE_REQUIRE_OPTIONAL: "1"
       FULLSEYE_NO_SHORTCUTS: "1"
@@ -720,6 +723,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
       - name: Upgrade pip and certifi
         run: python -m pip install --upgrade "pip>=26.2.2" "certifi>=2026.10.19"
       - name: Install gate dependencies
