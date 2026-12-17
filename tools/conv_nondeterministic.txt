@@ -1,0 +1,8 @@
+# Baseline nondeterminism or timeout / 基準での指紋の揺れ・時間切れ
+ledger:opsdrive:carla_scene_load	The result includes the generated temporary NPZ input path.
+ledger:opsdrive:carla_scene_save	The returned NPZ filename includes the randomly named input-builder temporary directory.
+ledger:opsfileio:archive_extract	The repeat call reports pre-existing extracted files and includes the temporary pathname in the exception.
+ledger:opsgenerative:sem_charging_series	The integer-input variant timed out under baseline worker load.
+ledger:opsgenerative:sem_image	The integer-input variant timed out under baseline worker load.
+ledger:opsimgmetrics:tid2013_evaluate	The output contains measured wall-clock seconds for the TID2013 evaluation.
+ledger:opsvideocube:video_write_gif	The returned GIF path contains the baseline worker PID in the input-builder temporary filename.

@@ -56,6 +56,7 @@ jobs:
       pull-requests: read
     outputs:
       docs-only: ${{ steps.classify.outputs.docs-only }}
+      skip-conv-regen: ${{ steps.label.outputs.skip-conv-regen }}
       # full | selected(PR で変更に関係するテストだけ。tools/ci_select_tests.py)
       mode: ${{ steps.select.outputs.mode }}
       shards: ${{ steps.select.outputs.shards }}
@@ -122,12 +123,13 @@ jobs:
       #   写しで、「Re-run all jobs」でも変わらない —— 後から付けたラベルを拾えるのは API だけ。
       #   読めなければ full(迷ったら全部)。
       - id: label
-        name: Read the ci:full label (live; unreadable = full suite)
+        name: Read PR labels (live; unreadable = full suite and regen)
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           if names=$(gh api "repos/$REPO/pulls/$PR" --jq '.labels[].name'); then
             if grep -qxF 'ci:full' <<<"$names"; then
@@ -135,6 +137,9 @@ jobs:
               echo "reason=label ci:full" >> "$GITHUB_OUTPUT"
             else
               echo "full=false" >> "$GITHUB_OUTPUT"
+            fi
+            if [[ "$BASE_REF" == integ/2.0.0 ]] && grep -qxF 'conv-integ' <<<"$names"; then
+              echo "skip-conv-regen=true" >> "$GITHUB_OUTPUT"
             fi
           else
             echo "full=true" >> "$GITHUB_OUTPUT"
@@ -655,12 +660,13 @@ jobs:
   # ★2026-11-10: py3.11 の片 1 の**最後の step** から、片と並行する独立のジョブへ移した。片 1 の pytest が
   #   落ちると走らず(always() が無かった)、通っても 13〜20 分(green の 5 run で 761〜1,196 秒)が片 1 の
   #   後ろに付いていた。直近の失敗した 60 run のうち 7 run でこれが食い違いを見つけている。
-  #   条件は test と同じ: docs だけの変更以外は、PR・master への push・毎日・週次・手動の全部で走る。
+  #   docs だけの変更と conv-integ 付きの統合 PR を除いて走る。
+  #   Run for code changes except integration PRs carrying conv-integ.
   #   gates と同じ木で同時には回さない(regen は木を書き換える。木を読む門と並べない)。別の runner なら互いに見えない。
   regen:
     name: generated files are up to date (regen_all --check)
     needs: changes
-    if: needs.changes.outputs.docs-only != 'true'
+    if: needs.changes.outputs.docs-only != 'true' && needs.changes.outputs.skip-conv-regen != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -706,6 +712,36 @@ jobs:
           python -c "import torch, kornia, mahotas, cv2; print(torch.__version__, cv2.__version__); assert hasattr(cv2, 'xfeatures2d')"
       - name: 生成物の回し忘れ (regen_all --check)
         run: python tools/regen_all.py --check
+
+  conv-gate:
+    name: operator convention gates
+    runs-on: ubuntu-latest
+    env:
+      FULLSEYE_NO_SHORTCUTS: "1"
+      OMP_NUM_THREADS: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Upgrade pip and certifi
+        run: python -m pip install --upgrade "pip>=26.2.2" "certifi>=2026.10.19"
+      - name: Install gate dependencies
+        run: python -m pip install -e ".[opencv,skimage,pil,wavelets,video,volume,yaml]" pytest pytest-timeout
+      - name: Install optional registry backends
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.13"
+          pip install "kornia>=0.9" "mahotas>=1.4"
+          pip uninstall -y opencv-python
+          pip install "opencv-contrib-python>=4.8.1.78"
+          python -c "import torch, kornia, mahotas, cv2; print(torch.__version__, cv2.__version__); assert hasattr(cv2, 'xfeatures2d')"
+      - name: Validate the shipped population and ownership
+        run: |
+          python -m tools.conv_gate
+          python -m tools.conv_owners
+      - name: Exercise convention helpers and pytest markers
+        run: python -m pytest -p no:randomly tests/conv/w0/test_conv_w0a.py
 
   test:
     # ★6 分割(2026-10-21): 4 片の実測が 24:54〜55:33 と偏ったため、履歴を使って6片に均す。

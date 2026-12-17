@@ -1,0 +1,354 @@
+"""W0a の規約と失敗条件。Behavioral contracts and failure conditions for W0a."""
+
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def test_data_kind_names_and_legacy_clipping():
+    import ops
+    from fullseye.data_kinds import ALIASES, DATA_KINDS, DEPRECATED_ALIASES, input_kind_names, resolve_kind
+
+    spellings = DATA_KINDS.keys() | ALIASES.keys() | DEPRECATED_ALIASES.keys()
+    assert {name for name in spellings if not resolve_kind(name, ndim=2).clip_between_stages} == ops._UNCLIPPED_SORTS
+    assert resolve_kind("feature").name == "number"
+    assert resolve_kind("color").name == resolve_kind("rgb").name == "colorimage"
+    assert resolve_kind("seq<image>").name == resolve_kind("images").name == "image_set"
+    assert resolve_kind("rle_region").name == "volregion"
+    assert input_kind_names("voxel") == ("volume", "fvolume")
+    assert resolve_kind("labels", ndim=1).name == "labels1d"
+    assert resolve_kind("labels", ndim=2).name == resolve_kind("labels2d").name == "labelimage"
+    assert resolve_kind("labels", ndim=3).name == "labelvolume"
+    with pytest.raises(ValueError, match="requires ndim"):
+        resolve_kind("labels")
+    assert resolve_kind("depthcode").provisional
+    assert resolve_kind("real").name == "fimage"
+    assert resolve_kind("complex").name == "cimage"
+    assert resolve_kind("depth").name == "depth"
+    for name in ("rgbimage", "fvolume", "image_set", "qimage"):
+        row = DATA_KINDS[name]
+        assert row.clip_between_stages and not row.clip_between_stages_2_0
+
+
+def test_border_translation_and_legacy_knob():
+    import ops
+    from scipy import ndimage
+    from fullseye.conventions.border import BORDER_MODES, border_from_knob, fs_border
+
+    edges = (0, 0.5, 2 / 3, 5 / 6, 1)
+    outside = [np.nextafter(edge, direction) for edge in edges for direction in (-np.inf, np.inf)]
+    for knob in [*np.linspace(0, 1, 1001), *edges, *outside]:
+        assert border_from_knob(knob) == ops._border(knob)
+    assert fs_border("reflect", "numpy") == "symmetric"
+    assert fs_border("mirror", "torch") == "reflect"
+    assert fs_border("nearest", "scipy") == "nearest"
+    assert {"background", "unbounded", "ignore"} <= BORDER_MODES
+    for mode in ("wrap", "constant"):
+        grid_mode = fs_border(mode, "scipy", interpolating=True)
+        assert grid_mode == f"grid-{mode}"
+        image = np.array([2.0, 4.0, 6.0])
+        assert ndimage.shift(image, 0.5, order=1, mode=grid_mode)[0] != ndimage.shift(
+            image, 0.5, order=1, mode=mode
+        )[0]
+    with pytest.raises(ValueError, match="does not support"):
+        fs_border("unbounded", "numpy")
+
+
+def test_geometry_signed_angles_and_roundtrip():
+    from fullseye.conventions.geometry import AXES, Geometry, anchor, angle_1x, ccw_angle
+
+    assert AXES == {"rc", "uv", "xyz"}
+    assert Geometry("uv", "screen_ccw").angle_ref == "screen_ccw"
+    assert anchor(4, 7) == (1.5, 3)
+    assert ccw_angle(-1, math.sqrt(3)) == pytest.approx(math.pi / 6)
+    assert ccw_angle(1, math.sqrt(3)) == pytest.approx(-math.pi / 6)
+    assert ccw_angle(0, -1) == math.pi
+    assert ccw_angle(1, 0, axial=True) == math.pi / 2
+    with pytest.raises(ValueError, match="nonzero"):
+        ccw_angle(0, 0)
+    value = np.float64(-12.1)
+    assert angle_1x(value, "fit_line") is value
+    with pytest.raises(ValueError, match="requires the legacy unit"):
+        angle_1x(value, "fit_line", major=2)
+    source = np.linspace(-180, 180, 1001)
+    recovered = [angle_1x(-math.radians(deg), "fit_line", major=2,
+                          legacy_unit="deg", legacy_clockwise=True) for deg in source]
+    max_error = max(abs(before - after) for before, after in zip(source, recovered))
+    print(f"angle round-trip max error in degrees: {max_error:.17g}")
+    assert max_error <= math.ulp(180)
+
+
+def test_named_results_and_legacy_tuple_identity():
+    from dataclasses import FrozenInstanceError
+    from fullseye.compat import as_tuple
+    from fullseye.conventions.results import MatchResult
+
+    result = MatchResult(found=True, row=-2.5, col=4.25, score=0.85)
+    original = (True, -2.5, 4.25, 0.85)
+    assert as_tuple(original) is original
+    assert as_tuple(result) == original
+    assert result.to_dict() == dict(found=True, row=-2.5, col=4.25, score=0.85)
+    with pytest.raises(TypeError):
+        tuple(result)
+    with pytest.raises(FrozenInstanceError):
+        result.row = 0
+    absent = MatchResult(found=False, row=math.nan, col=math.nan, score=math.nan)
+    assert absent.nan_fields == {"row", "col", "score"} and math.isnan(absent.score)
+    with pytest.raises(ValueError, match="NaN coordinates"):
+        MatchResult(found=False, row=0, col=-1, score=0)
+
+
+def test_parameter_contract():
+    from fullseye.conventions.errors import ParamError
+    from fullseye.conventions.params import UNIT_SUFFIXES, connectivity, deprecated_param, reject_unknown_kwargs
+
+    assert [UNIT_SUFFIXES[key] for key in ("pixel", "radian", "degree", "cycles_per_pixel", "count")] == [
+        "_px", "_rad", "_deg", "_cpx", "",
+    ]
+    with pytest.warns(FutureWarning, match="radius_px"):
+        assert deprecated_param("radius", "radius_px", old=2) == 2
+    assert deprecated_param("radius", "radius_px", new=None) is None
+    with pytest.raises(ParamError, match="both"):
+        deprecated_param("radius", "radius_px", old=None, new=None)
+    with pytest.raises(ParamError, match="typo"):
+        reject_unknown_kwargs({"typo": 1}, {"radius_px"})
+    assert connectivity(np.int64(4)) == 4 and connectivity(8) == 8
+    with pytest.raises(ParamError, match="4 or 8"):
+        connectivity(4.0)
+
+
+@pytest.mark.parametrize("error_type", [ValueError, np.linalg.LinAlgError])
+def test_wrapped_error_preserves_catch_and_cause(error_type):
+    from fullseye.conventions.errors import ContractError, FsInternalError, KindError, wrap_internal
+
+    assert issubclass(KindError, ContractError) and issubclass(KindError, TypeError)
+    original = error_type("singular")
+    with pytest.raises(error_type, match="solve: singular") as caught:
+        wrap_internal(original, "solve")
+    assert isinstance(caught.value, FsInternalError) and caught.value.__cause__ is original
+
+
+def test_exception_layout_conflict_uses_note():
+    from fullseye.conventions.errors import wrap_internal
+
+    original = OSError(2, "missing", "input")
+    with pytest.raises(OSError) as caught:
+        wrap_internal(original, "open_image")
+    assert caught.value is original and original.__notes__ == ["Fullseye operator: open_image"]
+
+
+def test_dtype_storage_and_source_type():
+    from fullseye.conventions.dtypes import SOURCE_TYPE, fimage_dtype, is_bool, is_float, is_integer
+
+    assert is_integer(np.uint8) and not is_integer(np.bool_)
+    assert is_bool(np.bool_) and is_float(np.float32) and not is_float(np.complex64)
+    assert fimage_dtype() == np.dtype("float64")
+    assert fimage_dtype("float32") == np.dtype("float32")
+    assert SOURCE_TYPE == "source_type"
+    with pytest.raises(TypeError, match="storage dtype"):
+        fimage_dtype(np.int32)
+
+
+def test_legacy_seed_range_and_warning_predicate():
+    from fullseye.conventions.rng import check_seed, make_rng, seed_issue
+
+    for seed in (0, np.int64(7), 2**128 + 7):
+        assert check_seed(seed) == seed and type(check_seed(seed)) is int
+        assert seed_issue(seed) is None
+        np.testing.assert_array_equal(make_rng(seed).integers(100, size=4),
+                                      np.random.default_rng(seed).integers(100, size=4))
+    for seed, reason in ((None, "explicit"), (-1, "non-negative"), (2.1, "integer"),
+                         (True, "boolean"), (np.bool_(False), "boolean")):
+        assert reason in seed_issue(seed)
+        with pytest.raises((TypeError, ValueError), match=reason):
+            check_seed(seed)
+
+
+def test_knob_table_maps_and_checks_input(tmp_path):
+    from fullseye.conventions.knobmap import KNOBMAP, load_knobmap
+
+    assert dict(KNOBMAP) == {}
+    file = tmp_path / "knobs.json"
+    row = dict(knob="a", parameter="radius_px", start=1, end=4, rounding="floor")
+    file.write_text(json.dumps({"registry:demo": [row]}), encoding="utf-8")
+    mapping, = load_knobmap(file)["registry:demo"]
+    assert [mapping.value(position) for position in (0, 0.5, 1)] == [1, 2, 4]
+    with pytest.raises(ValueError, match="between"):
+        mapping.value(float("nan"))
+    file.write_text(json.dumps({"registry:demo": [row, row]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate"):
+        load_knobmap(file)
+
+
+def test_declaration_preserves_identity_and_records_policy():
+    import inspect
+    from fullseye.conventions.decl import OP_ID_PREFIXES, check_op_id, conv
+
+    def original(values, *, sign=-1):
+        return values * sign
+
+    decorated = conv(in_kind="image", out_kind="fimage", border="ignore", color="grey_only",
+                     result_type=np.ndarray, domain_read="valid", out_domain="preserve",
+                     on_empty="raise")(original)
+    assert decorated is original and str(inspect.signature(decorated)) == "(values, *, sign=-1)"
+    assert decorated(3) == -3 and decorated.__conv__.on_empty == "raise"
+    assert decorated.__conv__.domain_read == "valid"
+    assert {check_op_id(prefix + "demo") for prefix in OP_ID_PREFIXES} == {
+        "registry:demo", "ledger:demo", "nary:demo", "algo:demo", "fslib:demo", "realrun:demo",
+    }
+    with pytest.raises(ValueError, match="unknown border"):
+        conv(in_kind="image", out_kind="image", border="misspelt")
+
+
+def _change(rule="R-T1"):
+    return dict(op_id="registry:w0a_demo", rule=rule, condition="old spelling", keep="use the new spelling",
+                behavior_2_0="raises on the retired spelling", integer_input="reject")
+
+
+def test_warn_aggregates_rules_and_deduplicates(tmp_path, monkeypatch):
+    import warnings
+    from fullseye.conventions import warn
+
+    assert warn.load_changes() == () and warn.load_applied() == frozenset()
+    assert warn.load_changes(FIXTURES / "changes_2_0") == ()
+    assert warn.load_applied(FIXTURES / "applied_2_0") == frozenset()
+    monkeypatch.setattr(warn, "_warned_ops", set())
+    file = tmp_path / "_entry.json"
+    file.write_text(json.dumps([_change(), _change("R-E")]), encoding="utf-8")
+    rows = warn.load_changes(tmp_path)
+    with pytest.warns(FutureWarning, match=r"R-E.*R-T1.*keep") as caught:
+        assert warn.warn_changes("registry:w0a_demo", rows)
+    assert len(caught) == 1
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        assert not warn.warn_changes("registry:w0a_demo", rows)
+    assert caught == []
+
+
+@pytest.mark.parametrize("bad_data", [
+    "[broken",
+    '[{"op_id":1,"op_id":2}]',
+    json.dumps([dict(_change(), typo=True)]),
+    json.dumps([_change(), _change()]),
+])
+def test_changes_fail_closed(tmp_path, bad_data):
+    from fullseye.conventions.warn import load_changes
+
+    (tmp_path / "_paths.json").write_text(bad_data, encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_changes(tmp_path)
+
+
+def test_gate_population_floor_and_exemptions():
+    from tools.conv_gate import OperatorRow, read_exemptions, shipped_rows, validate_population
+
+    rows = shipped_rows()
+    exemptions = read_exemptions(ROOT / "tools/conv_unbuildable.txt")
+    assert set(validate_population(rows, exemptions)) == {"registry", "nary", "ledger", "algo", "fslib"}
+    assert len(exemptions) == 74 and all(key.startswith("ledger:") for key in exemptions)
+    with pytest.raises(ValueError, match="below"):
+        validate_population((OperatorRow("registry:demo", abs),), {}, floor=2)
+    with pytest.raises(ValueError, match="not callable"):
+        validate_population((OperatorRow("registry:demo", None),), {}, floor=1)
+
+
+def test_gate_compares_value_status_and_not_elapsed_time():
+    from tools.conv_gate import VARIANTS, compare_fingerprints
+
+    before = dict.fromkeys(VARIANTS, {"status": "ok", "digest": "a", "elapsed_ms": 0})
+    after = dict.fromkeys(VARIANTS, {"status": "ok", "digest": "a", "elapsed_ms": 1})
+    after["repeat"] = dict(status="ok", digest="b")
+    after["nan"] = dict(status="exception", exc_type="ValueError")
+    known = {"registry:demo": before}
+    changed = {"registry:demo": after}
+    assert compare_fingerprints(known, changed, {}, floor=1)["differences"] == {"registry:demo": ["repeat", "nan"]}
+    result = compare_fingerprints(known, changed, {"registry:demo": "measured fluctuation"}, floor=1)
+    assert result["differences"] == {} and result["exemptions"] == 1
+    with pytest.raises(ValueError, match="populations differ"):
+        compare_fingerprints(known, {}, {}, floor=1)
+
+
+@pytest.mark.conv_change("registry:w0a_demo", "R-T1")
+def test_pytest_marker_applies_only_recorded_rows(tmp_path, monkeypatch, request):
+    import conftest
+    from fullseye.conventions import warn
+
+    assert any(entry.startswith("conv_change(") for entry in request.config.getini("markers"))
+    file = tmp_path / "ops.json"
+    file.write_text('[{"op_id":"registry:w0a_demo","rule":"R-T1"}]', encoding="utf-8")
+    ledger = warn.load_applied(tmp_path)
+    monkeypatch.setattr(warn, "load_applied", lambda: ledger)
+    added = []
+    item = SimpleNamespace(iter_markers=request.node.iter_markers,
+                           add_marker=lambda mark, **kwargs: added.append((mark, kwargs)))
+    other = SimpleNamespace(iter_markers=lambda _: [pytest.mark.conv_change("registry:w0a_demo", "R-E").mark],
+                            add_marker=item.add_marker)
+    conftest.pytest_apply_conv_changes([item, other])
+    [(mark, kwargs)] = added
+    assert mark.name == "xfail" and mark.kwargs["strict"] is True and kwargs == {"append": False}
+
+
+def test_ownership_intersections_imports_and_site_assignments(tmp_path):
+    from tools.conv_owners import (Owner, comparison_sites, describe_site, direct_example_imports, validate_owners)
+
+    (tmp_path / "ops.py").write_text(
+        "def _candidates(op):\n    return op.in_sort == 'image'\n"
+        "def move(op):\n    return op.out_sort in {'image'}\n", encoding="utf-8",
+    )
+    examples = tmp_path / "examples"
+    examples.mkdir()
+    (examples / "one.py").write_text("import numpy, ops as impl\n", encoding="utf-8")
+    (examples / "two.py").write_text("# from ops import move\n", encoding="utf-8")
+    owners = [Owner(1, "X1", "ops.py", "move"), Owner(2, "X2", "ops.py")]
+    validate_owners(owners)
+    with pytest.raises(ValueError, match="overlaps"):
+        validate_owners([*owners, Owner(1, "W0", "ops.py")])
+    assert direct_example_imports(tmp_path, {"ops"}) == (("examples/one.py",), 2)
+    excluded, assigned = [describe_site(site, owners, {}) for site in comparison_sites(tmp_path)]
+    assert "excluded" in excluded
+    assert assigned == dict(file="ops.py", line=4, column=12, function="move",
+                            location="ops.py:4", waves=["X1", "X2"])
+
+
+def test_workflow_wires_gate_and_limits_regen_exemption(tmp_path):
+    import yaml
+
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
+    commands = "\n".join(step.get("run", "") for step in jobs["conv-gate"]["steps"])
+    assert all(target in commands for target in ("tools.conv_gate", "tools.conv_owners", "test_conv_w0a.py"))
+    registry_backends = next(step["run"] for step in jobs["regen"]["steps"] if "import torch, kornia" in step.get("run", ""))
+    assert registry_backends in commands
+    assert jobs["regen"]["if"] == (
+        "needs.changes.outputs.docs-only != 'true' && needs.changes.outputs.skip-conv-regen != 'true'"
+    )
+    changes = jobs["changes"]
+    assert changes["outputs"]["skip-conv-regen"] == "${{ steps.label.outputs.skip-conv-regen }}"
+    step = next(step for step in changes["steps"] if step.get("id") == "label")
+    assert step["if"] == "github.event_name == 'pull_request'"
+    assert step["env"]["BASE_REF"] == "${{ github.base_ref }}"
+
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("Bash is required to exercise the GitHub Actions label step")
+    output = tmp_path / "github-output"
+    stub = 'gh() { printf "%s\\n" "$LABELS"; return "$API_STATUS"; }\n'
+    for branch, labels, status, expected in (
+        ("integ/2.0.0", "ci:full\nconv-integ", "0", True),
+        ("integ/2.0.0", "conv-integ-extra", "0", False),
+        ("master", "conv-integ", "0", False),
+        ("integ/2.0.0", "conv-integ", "1", False),
+    ):
+        output.write_text("", encoding="utf-8")
+        env = dict(os.environ, BASE_REF=branch, LABELS=labels, API_STATUS=status, GITHUB_OUTPUT=output.as_posix())
+        subprocess.run([bash, "--noprofile", "--norc", "-c", stub + step["run"]], env=env, check=True, timeout=5)
+        assert ("skip-conv-regen=true" in output.read_text(encoding="utf-8").splitlines()) is expected
