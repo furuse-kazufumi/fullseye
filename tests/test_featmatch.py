@@ -319,6 +319,7 @@ def test_warp_homography_identity_is_exact(scene):
     assert np.max(np.abs(out2 - ndimage.gaussian_filter(scene, 1.0))) < 1e-10
 
 
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
 def test_match_accepts_finite_values_whose_sum_overflows():
     """A sum fast-path must not reject finite descriptors / 合計が桁あふれする有限値を拒否しない。"""
     import featmatch as fm
