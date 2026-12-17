@@ -406,17 +406,78 @@ def test_gate_rejects_low_population_and_noncallable_rows():
 def test_gate_compares_value_status_and_not_elapsed_time():
     from tools.conv_gate import VARIANTS, compare_fingerprints
 
+    op = "registry:demo"
     before = dict.fromkeys(VARIANTS, {"status": "ok", "digest": "a", "elapsed_ms": 0})
     after = dict.fromkeys(VARIANTS, {"status": "ok", "digest": "a", "elapsed_ms": 1})
     after["repeat"] = dict(status="ok", digest="b")
     after["nan"] = dict(status="exception", exc_type="ValueError")
-    known = {"registry:demo": before}
-    changed = {"registry:demo": after}
-    assert compare_fingerprints(known, changed, {}, floor=1)["differences"] == {"registry:demo": ["repeat", "nan"]}
-    result = compare_fingerprints(known, changed, {"registry:demo": "measured fluctuation"}, floor=1)
-    assert result["differences"] == {} and result["exemptions"] == 1
+    known = {op: before}
+    changed = {op: after}
+    options = dict(unbuildable={}, floor=1, cell_floor=1)
+    assert compare_fingerprints(known, changed, {}, **options)["differences"] == {op: ["repeat", "nan"]}
+    result = compare_fingerprints(known, changed, {(op, "repeat"): "measured fluctuation"}, **options)
+    assert result["differences"] == {op: ["nan"]} and result["exemptions"] == 1
     with pytest.raises(ValueError, match="populations differ"):
-        compare_fingerprints(known, {}, {}, floor=1)
+        compare_fingerprints(known, {}, {}, **options)
+
+
+@pytest.mark.parametrize(("status", "digest", "error"), [
+    ("skipped", None, "skipped rows differ"),
+    ("harness_error", None, r"coverage.*ok: 0, with digest: 0"),
+    ("ok", "", r"coverage.*ok: 8, with digest: 0"),
+])
+def test_gate_rejects_missing_fingerprint_coverage(status, digest, error):
+    from tools.conv_gate import VARIANTS, compare_fingerprints
+
+    rows = {"registry:demo": dict.fromkeys(VARIANTS, {"status": status, "digest": digest})}
+    with pytest.raises(ValueError, match=error):
+        compare_fingerprints(rows, rows, {}, unbuildable={}, floor=1, cell_floor=1)
+
+
+def test_gate_requires_exact_unbuildable_rows_even_with_variant_exemptions():
+    from tools.conv_gate import VARIANTS, compare_fingerprints
+
+    op = "registry:unbuildable"
+    known = {"registry:demo": dict.fromkeys(VARIANTS, {"status": "ok", "digest": "a"})}
+    known[op] = dict.fromkeys(VARIANTS, {"status": "skipped"})
+    known["registry:demo"]["color"] = {"status": "skipped"}
+    options = dict(unbuildable={op: "no valid input"}, floor=2, cell_floor=1)
+    assert compare_fingerprints(known, known, {}, **options)["differences"] == {}
+    changed = known | {op: dict(known[op], repeat={"status": "ok", "digest": "a"})}
+    with pytest.raises(ValueError, match="unbuildable row has a non-skipped variant"):
+        compare_fingerprints(known, changed, {(op, "repeat"): "measured fluctuation"}, **options)
+
+
+def test_gate_caps_variant_exemptions():
+    from tools.conv_gate import MAX_VARIANT_EXEMPTIONS, VARIANTS, compare_fingerprints
+
+    rows = {
+        f"registry:demo_{i}": dict.fromkeys(VARIANTS, {"status": "ok", "digest": "a"})
+        for i in range(MAX_VARIANT_EXEMPTIONS + 1)
+    }
+    allowed = {(op, "repeat"): "measured fluctuation" for op in rows}
+    with pytest.raises(ValueError, match="exemptions exceed"):
+        compare_fingerprints(rows, rows, allowed, unbuildable={}, floor=1, cell_floor=1)
+    allowed.popitem()
+    assert compare_fingerprints(rows, rows, allowed, unbuildable={}, floor=1, cell_floor=1)["differences"] == {}
+
+
+@pytest.mark.parametrize("bad_line", [
+    "registry:demo\tmissing_variant",
+    "registry:demo\tunknown\treason",
+    "registry:demo\trepeat\t",
+    "registry:demo\trepeat\tduplicate",
+])
+def test_variant_exemption_ledger_rejects_invalid_entries(tmp_path, bad_line):
+    from tools.conv_gate import read_variant_exemptions
+
+    path = tmp_path / "exemptions.txt"
+    good_line = "registry:demo\trepeat\tmeasured fluctuation\n"
+    path.write_text(good_line, encoding="utf-8")
+    assert read_variant_exemptions(path) == {("registry:demo", "repeat"): "measured fluctuation"}
+    path.write_text(good_line + bad_line + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r":2:"):
+        read_variant_exemptions(path)
 
 
 @pytest.mark.conv_change("registry:w0a_demo", "R-T1")

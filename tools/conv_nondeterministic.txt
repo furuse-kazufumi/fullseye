@@ -1,8 +1,16 @@
-# Baseline nondeterminism or timeout / 基準での指紋の揺れ・時間切れ
-ledger:opsdrive:carla_scene_load	The result includes the generated temporary NPZ input path.
-ledger:opsdrive:carla_scene_save	The returned NPZ filename includes the randomly named input-builder temporary directory.
-ledger:opsfileio:archive_extract	The repeat call reports pre-existing extracted files and includes the temporary pathname in the exception.
-ledger:opsgenerative:sem_charging_series	The integer-input variant timed out under baseline worker load.
-ledger:opsgenerative:sem_image	The integer-input variant timed out under baseline worker load.
-ledger:opsimgmetrics:tid2013_evaluate	The output contains measured wall-clock seconds for the TID2013 evaluation.
-ledger:opsvideocube:video_write_gif	The returned GIF path contains the baseline worker PID in the input-builder temporary filename.
+# Operator ID, variant, reason / 演算子 ID・変種・基準での揺れや時間切れの理由
+ledger:opsdrive:carla_scene_load	base	The result includes the generated temporary NPZ input path.
+ledger:opsdrive:carla_scene_load	repeat	The result includes the generated temporary NPZ input path.
+ledger:opsdrive:carla_scene_load	threads4	The result includes the generated temporary NPZ input path.
+ledger:opsdrive:carla_scene_save	base	The returned NPZ filename includes the randomly named input-builder temporary directory.
+ledger:opsdrive:carla_scene_save	repeat	The returned NPZ filename includes the randomly named input-builder temporary directory.
+ledger:opsdrive:carla_scene_save	threads4	The returned NPZ filename includes the randomly named input-builder temporary directory.
+ledger:opsfileio:archive_extract	repeat	The repeat call reports pre-existing extracted files and includes the temporary pathname in the exception.
+ledger:opsgenerative:sem_charging_series	int_dtype	The integer-input variant timed out under baseline worker load.
+ledger:opsgenerative:sem_image	int_dtype	The integer-input variant timed out under baseline worker load.
+ledger:opsimgmetrics:tid2013_evaluate	base	The output contains measured wall-clock seconds for the TID2013 evaluation.
+ledger:opsimgmetrics:tid2013_evaluate	repeat	The output contains measured wall-clock seconds for the TID2013 evaluation.
+ledger:opsimgmetrics:tid2013_evaluate	threads4	The output contains measured wall-clock seconds for the TID2013 evaluation.
+ledger:opsvideocube:video_write_gif	base	The returned GIF path contains the baseline worker PID in the input-builder temporary filename.
+ledger:opsvideocube:video_write_gif	repeat	The returned GIF path contains the baseline worker PID in the input-builder temporary filename.
+ledger:opsvideocube:video_write_gif	threads4	The returned GIF path contains the baseline worker PID in the input-builder temporary filename.
