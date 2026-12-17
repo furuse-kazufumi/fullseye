@@ -253,7 +253,7 @@ def test_knob_table_maps_and_checks_input(tmp_path):
 
     assert dict(KNOBMAP) == {}
     file = tmp_path / "knobs.json"
-    row = dict(knob="a", parameter="radius_px", start=1, end=4, rounding="floor")
+    row = dict(knob="a", parameter="radius_px", start=1, span=3, rounding="floor", rounding_at="total")
     file.write_text(json.dumps({"registry:demo": [row]}), encoding="utf-8")
     mapping, = load_knobmap(file)["registry:demo"]
     assert [mapping.value(position) for position in (0, 0.5, 1)] == [1, 2, 4]
@@ -262,6 +262,31 @@ def test_knob_table_maps_and_checks_input(tmp_path):
     file.write_text(json.dumps({"registry:demo": [row, row]}), encoding="utf-8")
     with pytest.raises(ValueError, match="duplicate"):
         load_knobmap(file)
+
+
+@pytest.mark.parametrize("op,start,span,rounding,stage,legacy,boundary", [
+    ("gaussian", 0.3, 2.7, "float", "total", lambda a: 0.3 + 2.7 * a, None),
+    ("vol_wall_thickness", 1, 11, "int_round", "scaled", lambda a: 1 + int(round(11 * a)), 0.5),
+    ("kuwahara", 1, 9, "half_up", "scaled", lambda a: 1 + math.floor(9 * a + 0.5), 1 / 6),
+])
+def test_knob_table_reproduces_legacy_bits(op, start, span, rounding, stage, legacy, boundary):
+    from fullseye.conventions.knobmap import KnobMapping
+
+    if "span" in KnobMapping.__dataclass_fields__:
+        mapping = KnobMapping("a", op, start, span, rounding, stage)
+    else:
+        # レビュー時の表で同じ式を近似する。Approximate with the reviewed table for the negative control.
+        old_rounding = "float" if rounding == "float" else "round"
+        mapping = KnobMapping("a", op, start, start + span, old_rounding)
+    positions = [i / 100_000 for i in range(100_001)]
+    actual = np.array([mapping.value(p) for p in positions])
+    expected = np.array([legacy(p) for p in positions])
+    assert actual.dtype == expected.dtype
+    mismatches = np.count_nonzero(actual.view(np.uint64) != expected.view(np.uint64))
+    print(f"{op}: {mismatches} bit mismatches across {len(positions)} positions")
+    assert mismatches == 0
+    if boundary is not None:
+        assert mapping.value(boundary) == legacy(boundary)
 
 
 def test_declaration_preserves_identity_and_records_policy():
