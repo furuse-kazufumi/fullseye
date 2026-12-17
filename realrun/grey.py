@@ -402,8 +402,20 @@ def grey_erode(img, radii, *, out_domain=None, native="auto", info=None) -> Doma
 
 
 def grey_opening(img, radii, **kw) -> DomainImage:
+    """Grey erosion followed by grey dilation / グレイ侵食に続けてグレイ膨張する。
+
+    Both stages use the same box half-widths or flat integer element and the
+    same keyword arguments as :func:`grey_erode` and :func:`grey_dilate`.
+    両段で同じ半幅または平坦な整数構造要素を使い、キーワード引数も両段に渡す。
+    """
     return grey_dilate(grey_erode(img, radii, **kw), radii, **kw)
 
 
 def grey_closing(img, radii, **kw) -> DomainImage:
+    """Grey dilation followed by grey erosion / グレイ膨張に続けてグレイ侵食する。
+
+    Both stages use the same box half-widths or flat integer element and the
+    same keyword arguments as :func:`grey_dilate` and :func:`grey_erode`.
+    両段で同じ半幅または平坦な整数構造要素を使い、キーワード引数も両段に渡す。
+    """
     return grey_erode(grey_dilate(img, radii, **kw), radii, **kw)

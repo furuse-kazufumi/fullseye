@@ -8,58 +8,16 @@ so an optional backend cannot become a silent fallback.
 from __future__ import annotations
 
 import os
-from importlib import metadata
-from pathlib import Path
 
 import numpy as np
 
 import native_gate
-
-try:  # Optional wheel; importing Fullseye must not require Rust.
-    import fullseye_native as _native
-    _NATIVE_IMPORT_ERROR = None
-except Exception as _native_error:  # noqa: BLE001
-    _native = None
-    _NATIVE_IMPORT_ERROR = "%s: %s" % (type(_native_error).__name__, _native_error)
-
 
 _NATIVE_ROUTES: list[dict[str, str]] = []
 _SUPPORTED = (
     "median", "gdilate", "gerode", "gopen", "gclose", "bothat", "tophat",
     "mean_box", "gauss_filter", "bilateral", "unsharp",
 )
-
-_CONTRACT_VERSION = "1"
-
-
-def _package_version() -> str | None:
-    """Resolve the checkout/distribution version without importing the package."""
-    try:
-        return metadata.version("fullseye")
-    except metadata.PackageNotFoundError:
-        try:
-            import tomllib
-
-            with (Path(__file__).with_name("pyproject.toml")).open("rb") as stream:
-                return str(tomllib.load(stream)["project"]["version"])
-        except (OSError, KeyError, TypeError, tomllib.TOMLDecodeError):
-            return None
-
-
-def _native_compatibility() -> tuple[bool, str]:
-    """Check the native ABI contract and release version before routing."""
-    if _native is None:
-        return False, "native unavailable: %s" % _NATIVE_IMPORT_ERROR
-    expected = _package_version()
-    actual = getattr(_native, "__version__", None)
-    contract = getattr(_native, "CONTRACT_VERSION", None)
-    if expected is None or actual != expected or contract != _CONTRACT_VERSION:
-        return False, (
-            "version_mismatch: native package=%r contract=%r, fullseye=%r contract=%r"
-            % (actual, contract, expected, _CONTRACT_VERSION)
-        )
-    return True, "native package and contract versions match"
-
 
 def _record(op: str, route: str, reason: str) -> None:
     _NATIVE_ROUTES.append({"op": op, "route": route, "reason": str(reason)})
@@ -69,12 +27,7 @@ def _record(op: str, route: str, reason: str) -> None:
 def native_route_status() -> dict[str, object]:
     """Return backend availability and gate state / 可用性と gate 状態を返す。"""
     return {
-        "available": _native_compatibility()[0],
-        "import_error": _NATIVE_IMPORT_ERROR,
-        "version": _package_version(),
-        "native_version": getattr(_native, "__version__", None),
-        "contract_version": getattr(_native, "CONTRACT_VERSION", None),
-        "compatibility": _native_compatibility()[1],
+        **native_gate._native_status(),
         "operators": list(_SUPPORTED),
         "default": "Python unless the operator passes the measured speed gate",
         "auto_native_operators": native_gate.ledger_native_operators(),
@@ -123,6 +76,9 @@ def _try_apply(op: str, image, a: float, b: float):
     if mode == "python":
         _record(op, "python", "explicit Python backend")
         return False, None
+    if mode == "auto" and not native_gate._native_candidate():
+        _record(op, "python", native_gate._unavailable_reason())
+        return False, None
     image_array = np.asarray(image)
     if image_array.ndim != 2:
         reason = "native filters require a 2-D image, got shape %s" % (image_array.shape,)
@@ -135,9 +91,10 @@ def _try_apply(op: str, image, a: float, b: float):
         if not allowed:
             _record(op, "python", gate_reason)
             return False, None
-    compatible, compatibility_reason = _native_compatibility()
-    if not compatible:
-        reason = compatibility_reason
+        native, reason = native_gate._load_native()
+    else:
+        native, reason = native_gate._explicit_native()
+    if native is None:
         _record(op, "python", reason)
         if mode == "native":
             raise RuntimeError("native filter backend requested but %s" % reason)
@@ -166,7 +123,7 @@ def _try_apply(op: str, image, a: float, b: float):
         shape = _shape(b)
 
     try:
-        result = _native.filters_f64(
+        result = native.filters_f64(
             np.asarray(image, dtype=np.float64), native_op, size, border, shape,
             sigma, sigma_color, sigma_space,
         )
@@ -181,6 +138,12 @@ def _try_apply(op: str, image, a: float, b: float):
         route_reason = "bit-exact Rust filter; " + gate_reason
     _record(op, "native", route_reason)
     return True, np.asarray(result, dtype=np.float64)
+
+
+def _try_native_filter(op, image, a, b):
+    """Return the selected native result or None / 経路を使う場合だけ結果を返す。"""
+    used, output = _try_apply(op, image, a, b)
+    return output if used else None
 
 
 __all__ = ["native_route_status", "native_routes", "clear_native_routes"]

@@ -1,19 +1,20 @@
 # Fullseye native core / ネイティブコア
 
-Status: 1.3.0 release design, measured 2026-12-08 (JST).
+Fullseye 1.3.0 ships without the Rust/C core. The core is unpublished and is
+planned as the standard `fullseye-core` dependency in 1.3.1.
+
+Fullseye 1.3.0 では Rust/C コアを配布しません。コアは未公開で、1.3.1 で
+`fullseye-core` として標準の依存にする予定です。
 
 ## Purpose / 目的
 
-`fullseye-native` is an optional Rust extension for the feature-matching
-operators and the filter paths that have passed the route ledger. The normal
-Python package remains complete without it. Importing `fullseye` does not
-require the extension; `featmatch` and the filter adapters load it lazily and
-fall back to the documented Python implementation when it is absent or
+The extension implements feature matching and selected filter paths. In a
+source checkout the adapters load the extension only when a native route is
+selected. The Python implementation handles calls when the core is absent or
 incompatible.
 
-`fullseye-native` は特徴点処理と、ルート台帳で合格したフィルタ処理のための
-任意の Rust 拡張です。拡張なしでも通常の Python パッケージは利用できます。
-拡張がない場合や互換性がない場合は、公開されている Python 実装へ戻ります。
+拡張は特徴点処理と一部のフィルタ処理を実装します。ソースの作業木で native 経路が
+選ばれたときに拡張を読み込みます。拡張がない場合や互換性がない場合は Python 実装を使います。
 
 ## Public contract / 公開契約
 
@@ -22,17 +23,16 @@ incompatible.
   tolerated floating-point differences exclude them from the automatic route.
 - Feature matching uses Hamming for binary descriptors and L2 for floating
   descriptors. Float64 input stays float64 in the native path.
-- Integer images are normalized by their dtype maximum, including uint8
-  `[0, 255] -> [0, 1]`, before either implementation sees the image.
+- Both feature detector paths preserve integer sample values when converting
+  the input to float64.
 - Invalid sigma, radius, ORB pattern, descriptor dtype, non-finite value, or
   shape raises a documented exception. A native result is checked before it
   is returned to Python.
 - The Python adapter checks both the native package version (`1.3.x`) and the
   native contract identifier (`1`). A mismatch disables the optional route.
 
-公開関数は Python 実装と同じ入力契約を持ち、整数画像の正規化、符号付き座標、
-記述子の型、異常入力の fail-closed 動作を共有します。ネイティブ実装の結果は
-Python 側でも形状と有限性を検査します。
+両方の特徴点検出経路で、整数画像の値を保ったまま float64 に変換します。
+native の照合では、記述子の dtype と画像の形状に追加の条件があります。
 
 ## Routing policy / ルート選択
 The policy is stored in `rust/fullseye_native/auto_gate.json` and is measured
@@ -104,9 +104,10 @@ descriptor は厳密一致。VSPD1 では SIFT/ORB がこの範囲に収まっ�
 `features_orb_fast` で選べるが、許容差内という理由で `auto` には入れない。
 `features_match` は bit 不一致かつ両サイズで遅いため不採用。
 
-## Distribution / 配布
+## Planned distribution in 1.3.1 / 1.3.1 の配布予定
 
-The native package is version `1.3.0`, built as an abi3 wheel for Python 3.11
+The plan is for installing Fullseye 1.3.1 to install the Rust/C core as a
+standard dependency. The release design uses an abi3 wheel for Python 3.11
 and newer compatible CPython versions. The manual workflow covers Windows
 x86_64, Linux x86_64 and aarch64 when the hosted runner is available, and
 macOS x86_64 and arm64. It also produces an sdist. Publishing is a separate
@@ -118,14 +119,11 @@ CycloneDX `SBOM.cdx.json`, generated from Cargo metadata. The package license
 is Apache-2.0 and the dependency notices identify the Rust crates used by the
 extension.
 
-Install the optional route with:
+The `native` extra in 1.3.0 has an empty dependency list. The wheel uses the
+Python, SciPy and NumPy implementations for feature extraction, matching and filters.
 
-```bash
-pip install "fullseye[native]"
-```
-
-Without this extra, SIFT, ORB, and filters use their Python/scipy/NumPy
-implementations and preserve the same public contract.
+1.3.1 では Fullseye のインストール時に標準の依存としてコアを入れる予定です。
+1.3.0 の `native` extra の依存リストは空です。
 
 ## Verification / 検証
 

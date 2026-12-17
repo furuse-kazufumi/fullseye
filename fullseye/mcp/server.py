@@ -4655,7 +4655,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                     summary = str((row.get("summary") or {}).get("en", row.get("summary", "")))
                     package = str((row.get("conditions") or {}).get("native_package", ""))
                     speed_parts.append((package + ": " if package and package not in summary else "") + summary)
-                speed_text = " | speed: " + " / ".join(speed_parts)
+                speed_text = " | speed: " + " / ".join(speed_parts) if speed_parts else ""
                 aliases = op.get("same_as") or []
                 alias_text = (" = " + " = ".join(aliases)) if aliases else ""
                 lines.append("%s%s | %s → %s | %s | next: %s" %

@@ -83,6 +83,7 @@ def test_python_fallback_is_explicitly_recorded(image, monkeypatch):
 def test_auto_does_not_select_routes_that_failed_the_speed_gate(image, monkeypatch):
     """Auto mode follows the ledger for a measured-slower kernel."""
     native_filters.clear_native_routes()
+    monkeypatch.setattr(native_gate, "_native_candidate", lambda: True)
     monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
     fullseye.apply(image, "mean_box", 0.5, 0.5)
     row = native_filters.native_routes()[-1]
@@ -94,6 +95,7 @@ def test_auto_does_not_select_routes_that_failed_the_speed_gate(image, monkeypat
 def test_auto_keeps_gdilate_python_when_the_ledger_rejects_it(image, monkeypatch):
     """The shape-sensitive gdilate result follows its measured bucket row."""
     native_filters.clear_native_routes()
+    monkeypatch.setattr(native_gate, "_native_candidate", lambda: True)
     monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
     fullseye.apply(image, "gdilate", 0.5, 0.5)
     row = native_filters.native_routes()[-1]
@@ -117,6 +119,7 @@ def test_auto_route_matches_the_measured_bucket(image, monkeypatch):
 def test_auto_is_fail_closed_when_the_ledger_is_missing(image, monkeypatch, tmp_path):
     """A missing ledger records Python instead of selecting an unknown native path."""
     native_filters.clear_native_routes()
+    monkeypatch.setattr(native_gate, "_native_candidate", lambda: True)
     monkeypatch.setattr(native_gate, "LEDGER_PATH", tmp_path / "missing.json")
     monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
     fullseye.apply(image, "median", 0.5, 0.5)

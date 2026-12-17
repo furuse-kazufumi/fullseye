@@ -2,7 +2,7 @@
   "schema_version": 1,
   "verification": "VSPD1",
   "generated_at_utc": "2026-12-08T12:26:07.392812+00:00",
-  "source": "external/codex_briefs_1205/spd/VSPD1_work/VERIFY_VSPD1.json",
+  "source": "external/artifacts/VERIFY_VSPD1.json",
   "source_sha256": "48b78677fb1d71553f349c1d87b7a831b78e188c962d84dc9ec1cdfcc2c4abce",
   "policy": {
     "ratio_orientation": "candidate/reference everywhere; values below 1 are faster",
@@ -26,21 +26,21 @@
   "external_sources": {
     "SPD4": {
       "status": "repo 外・未追跡の出典",
-      "script": "external/clones/fs_spd4/experiments/spd4/survey_2d.py",
-      "raw_result": "external/clones/fs_spd4/experiments/spd4/results.jsonl",
+      "script": "external/artifacts/survey_2d.py",
+      "raw_result": "external/artifacts/results.jsonl",
       "source_revision": "c5a0cd96f5eb7c69588883121d0960bae579c187"
     },
     "SPD8": {
       "status": "測れず",
-      "report": "external/clones/fs_spd8/REPORT_SPD8.md",
+      "report": "external/artifacts/REPORT_SPD8.md",
       "reason": "seven-run timing output and a dedicated timing script were not committed"
     },
     "SPD9": {
       "status": "producer JSONL は測れず; VSPD1 の独立 JSON で訂正",
-      "report": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
+      "report": "external/artifacts/REPORT_SPD9.md",
       "independent_raw_results": [
-        "external/codex_briefs_1205/spd/VSPD1_work/rle_threads1.json",
-        "external/codex_briefs_1205/spd/VSPD1_work/rle_default.json"
+        "external/artifacts/rle_threads1.json",
+        "external/artifacts/rle_default.json"
       ]
     }
   },
@@ -74,7 +74,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd2/REPORT_SPD2.md",
+          "path": "external/artifacts/REPORT_SPD2.md",
           "role": "source report",
           "exists": true,
           "sha256": "1d901d1c8bcdecea59f9007f52e363030ce205d8b19a932ac595698f0e6d7486",
@@ -88,28 +88,28 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd2/experiments/spd2/bench_keypoint_preproc.py",
+          "path": "external/artifacts/bench_keypoint_preproc.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "bffe514f6b8f1dce8114a73e4e70dd94fc60e8c8fb09220672b61f3140a3bcf2",
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd2/experiments/spd2/sweep_robustness.py",
+          "path": "external/artifacts/sweep_robustness.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "81fed8eb749ec521b439f9fe79e242fe916ac8cf9a4cbbea77bb1cb1b7cb7cb1",
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd2/experiments/spd2/run_20261208.json",
+          "path": "external/artifacts/run_20261208.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "45e8b95980d52f72ceb54a7400297ae16e7c1e4368f3972b9fb63d0925e3d4ca",
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd2/experiments/spd2/sweep_20261208.jsonl",
+          "path": "external/artifacts/sweep_20261208.jsonl",
           "role": "source raw result",
           "exists": true,
           "sha256": "b9f8ad4099fff774e67e22f5fa993d4837a2d923ada25dec7042d32ab17c61a2",
@@ -150,7 +150,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd2/REPORT_SPD2.md",
+          "path": "external/artifacts/REPORT_SPD2.md",
           "role": "source report",
           "exists": true,
           "sha256": "1d901d1c8bcdecea59f9007f52e363030ce205d8b19a932ac595698f0e6d7486",
@@ -164,28 +164,28 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd2/experiments/spd2/bench_keypoint_preproc.py",
+          "path": "external/artifacts/bench_keypoint_preproc.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "bffe514f6b8f1dce8114a73e4e70dd94fc60e8c8fb09220672b61f3140a3bcf2",
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd2/experiments/spd2/sweep_robustness.py",
+          "path": "external/artifacts/sweep_robustness.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "81fed8eb749ec521b439f9fe79e242fe916ac8cf9a4cbbea77bb1cb1b7cb7cb1",
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd2/experiments/spd2/run_20261208.json",
+          "path": "external/artifacts/run_20261208.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "45e8b95980d52f72ceb54a7400297ae16e7c1e4368f3972b9fb63d0925e3d4ca",
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd2/experiments/spd2/sweep_20261208.jsonl",
+          "path": "external/artifacts/sweep_20261208.jsonl",
           "role": "source raw result",
           "exists": true,
           "sha256": "b9f8ad4099fff774e67e22f5fa993d4837a2d923ada25dec7042d32ab17c61a2",
@@ -231,7 +231,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd3/REPORT_SPD3.md",
+          "path": "external/artifacts/REPORT_SPD3.md",
           "role": "source report",
           "exists": true,
           "sha256": "bcae70d9a53e7fca8b2bddae28f4e3e984ad052cbdd18a41b98a038dbe95c06a",
@@ -245,14 +245,14 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd3/experiments/spd3/bench_fused.py",
+          "path": "external/artifacts/bench_fused.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "a75c48024a8dec6c312566a86d94288fcf95b588db3dd33368e4e5069ca6e6c9",
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd3/experiments/spd3/benchmarks.json",
+          "path": "external/artifacts/benchmarks.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "6721535332e3810c293a2bc1da197d24b2a67d7c1f96934586f018578bb945d5",
@@ -300,7 +300,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd3/REPORT_SPD3.md",
+          "path": "external/artifacts/REPORT_SPD3.md",
           "role": "source report",
           "exists": true,
           "sha256": "bcae70d9a53e7fca8b2bddae28f4e3e984ad052cbdd18a41b98a038dbe95c06a",
@@ -314,14 +314,14 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd3/experiments/spd3/bench_fused.py",
+          "path": "external/artifacts/bench_fused.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "a75c48024a8dec6c312566a86d94288fcf95b588db3dd33368e4e5069ca6e6c9",
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd3/experiments/spd3/benchmarks.json",
+          "path": "external/artifacts/benchmarks.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "6721535332e3810c293a2bc1da197d24b2a67d7c1f96934586f018578bb945d5",
@@ -365,7 +365,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd3/REPORT_SPD3.md",
+          "path": "external/artifacts/REPORT_SPD3.md",
           "role": "source report",
           "exists": true,
           "sha256": "bcae70d9a53e7fca8b2bddae28f4e3e984ad052cbdd18a41b98a038dbe95c06a",
@@ -379,14 +379,14 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd3/experiments/spd3/bench_fused.py",
+          "path": "external/artifacts/bench_fused.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "a75c48024a8dec6c312566a86d94288fcf95b588db3dd33368e4e5069ca6e6c9",
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd3/experiments/spd3/benchmarks.json",
+          "path": "external/artifacts/benchmarks.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "6721535332e3810c293a2bc1da197d24b2a67d7c1f96934586f018578bb945d5",
@@ -430,7 +430,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd3/REPORT_SPD3.md",
+          "path": "external/artifacts/REPORT_SPD3.md",
           "role": "source report",
           "exists": true,
           "sha256": "bcae70d9a53e7fca8b2bddae28f4e3e984ad052cbdd18a41b98a038dbe95c06a",
@@ -444,14 +444,14 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd3/experiments/spd3/bench_fused.py",
+          "path": "external/artifacts/bench_fused.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "a75c48024a8dec6c312566a86d94288fcf95b588db3dd33368e4e5069ca6e6c9",
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd3/experiments/spd3/benchmarks.json",
+          "path": "external/artifacts/benchmarks.json",
           "role": "source raw result",
           "exists": true,
           "sha256": "6721535332e3810c293a2bc1da197d24b2a67d7c1f96934586f018578bb945d5",
@@ -496,7 +496,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd3/REPORT_SPD3.md",
+          "path": "external/artifacts/REPORT_SPD3.md",
           "role": "source report",
           "exists": true,
           "sha256": "bcae70d9a53e7fca8b2bddae28f4e3e984ad052cbdd18a41b98a038dbe95c06a",
@@ -510,13 +510,13 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd3/experime…14322 tokens truncated…enerator input",
+          "path": "external/artifacts/experime…14322 tokens truncated…enerator input",
           "exists": true,
           "sha256": "fc4bed4387513e3dc0ab95233376486d6e3f6b0c9d48b330f8000ce057afb83c",
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
+          "path": "external/artifacts/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -555,7 +555,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd8/REPORT_SPD8.md",
+          "path": "external/artifacts/REPORT_SPD8.md",
           "role": "source report",
           "exists": true,
           "sha256": "4cf4adadbb3702003321b3808df9671149f8a2da080516b8f936abcc4f9aec7c",
@@ -569,7 +569,7 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd8/tests/test_lazy_import_spd8.py",
+          "path": "external/artifacts/test_lazy_import_spd8.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "a76b4afa4b88f39cede1178b85de3c57944489d15599df16e541ae2eb6c29158",
@@ -630,7 +630,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -711,7 +711,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -789,7 +789,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -872,7 +872,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -954,7 +954,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -1036,7 +1036,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -1117,7 +1117,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -1198,7 +1198,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -1279,7 +1279,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -1360,7 +1360,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -1442,7 +1442,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -1524,7 +1524,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -1605,7 +1605,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -1687,7 +1687,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd6/REPORT_SPD6.md",
+          "path": "external/artifacts/REPORT_SPD6.md",
           "role": "source report",
           "exists": true,
           "sha256": "fc4f06e0de2328dbff9358545896e2945bb540917c36d899f37b44d7849677bd",
@@ -1759,7 +1759,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd4/REPORT_SPD4.md",
+          "path": "external/artifacts/REPORT_SPD4.md",
           "role": "source report",
           "exists": true,
           "sha256": "510bcb6628031c782f01d6190053a42cc49a31d954f9f5e9872c7589e23e1476",
@@ -1773,14 +1773,14 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd4/experiments/spd4/survey_2d.py",
+          "path": "external/artifacts/survey_2d.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "031aeb68b109383d9fa14884f68f68e20bef35e13d798ef833d97bc6ff837c80",
           "tracked_at_source_revision": false
         },
         {
-          "path": "external/clones/fs_spd4/experiments/spd4/results.jsonl",
+          "path": "external/artifacts/results.jsonl",
           "role": "source raw result",
           "exists": true,
           "sha256": "e44dc030c0607616806a08f6883421f450a79778541af0d5072d5da54c2c80d2",
@@ -1831,7 +1831,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/clones/fs_spd4/REPORT_SPD4.md",
+          "path": "external/artifacts/REPORT_SPD4.md",
           "role": "source report",
           "exists": true,
           "sha256": "510bcb6628031c782f01d6190053a42cc49a31d954f9f5e9872c7589e23e1476",
@@ -1845,14 +1845,14 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/clones/fs_spd4/experiments/spd4/survey_2d.py",
+          "path": "external/artifacts/survey_2d.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "031aeb68b109383d9fa14884f68f68e20bef35e13d798ef833d97bc6ff837c80",
           "tracked_at_source_revision": false
         },
         {
-          "path": "external/clones/fs_spd4/experiments/spd4/results.jsonl",
+          "path": "external/artifacts/results.jsonl",
           "role": "source raw result",
           "exists": true,
           "sha256": "e44dc030c0607616806a08f6883421f450a79778541af0d5072d5da54c2c80d2",
@@ -1912,7 +1912,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
+          "path": "external/artifacts/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
@@ -1926,7 +1926,7 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
+          "path": "external/artifacts/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -1985,7 +1985,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
+          "path": "external/artifacts/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
@@ -1999,7 +1999,7 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
+          "path": "external/artifacts/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -2058,7 +2058,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
+          "path": "external/artifacts/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
@@ -2072,7 +2072,7 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
+          "path": "external/artifacts/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -2131,7 +2131,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
+          "path": "external/artifacts/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
@@ -2145,7 +2145,7 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
+          "path": "external/artifacts/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -2204,7 +2204,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
+          "path": "external/artifacts/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
@@ -2218,7 +2218,7 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
+          "path": "external/artifacts/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -2277,7 +2277,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
+          "path": "external/artifacts/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
@@ -2291,7 +2291,7 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
+          "path": "external/artifacts/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -2350,7 +2350,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
+          "path": "external/artifacts/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
@@ -2364,7 +2364,7 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
+          "path": "external/artifacts/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",
@@ -2423,7 +2423,7 @@
       ],
       "source_artifacts": [
         {
-          "path": "external/codex_briefs_1205/reports_spd/REPORT_SPD9.md",
+          "path": "external/artifacts/REPORT_SPD9.md",
           "role": "source report",
           "exists": true,
           "sha256": "61af302d06a7c3a124478caccfd2c446c93c4fd421a236004ac52e1c081dc9b4",
@@ -2437,7 +2437,7 @@
           "tracked_at_source_revision": true
         },
         {
-          "path": "external/codex_briefs_1205/spd/VSPD1_work/tree_spd9/experiments/spd9/rle_bench.py",
+          "path": "external/artifacts/rle_bench.py",
           "role": "source benchmark script",
           "exists": true,
           "sha256": "e6b8bce2327963ad9c561d940aa3db400113db652e1f655a757e9c1d0a8bf700",

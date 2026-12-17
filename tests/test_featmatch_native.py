@@ -7,7 +7,7 @@ import pytest
 import featmatch as fm
 
 
-pytestmark = pytest.mark.skipif(fm._native is None, reason="fullseye-native wheel is optional")
+pytest.importorskip("fullseye_native")
 
 
 def test_native_feature_shapes_and_signed_match_ground_truth():

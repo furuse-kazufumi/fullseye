@@ -7,16 +7,29 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.3.0 — 2026-12-17
 
-### Native core
+### Native routing (inactive in this release)
 
+- Added the top-level names `features_sift_fast`, `features_orb_fast`,
+  `features_match_fast`, `native_route_status`, `native_routes`, and
+  `clear_native_routes`.
+- `FULLSEYE_FEATURES_BACKEND` and `FULLSEYE_FILTERS_BACKEND` accept `auto`
+  (default), `python`, or `native`. In the 1.3.0 PyPI distribution the native
+  core is absent, the `native` extra has no dependencies, and the feature
+  `*_fast` functions always raise `RuntimeError`.
 - The Rust/C core is planned to ship as the standard `fullseye-core` dependency in 1.3.1.
 
-### NumPy 2 baseline and compatibility audit
+### Dependency floors and NumPy 2 compatibility
 
-- Raised the runtime and build floor to NumPy 2.0, with matching minimums for
-  SciPy 1.13, OpenCV 4.10.0.84, PyWavelets 1.6, and MediaPipe 0.10.30. Removed
+- Raised the NumPy runtime and build floor to 2.0. The previous and new
+  runtime minimums are NumPy 1.23 → 2.0, SciPy 1.10 → 1.13,
+  OpenCV 4.8.1.78 → 4.10.0.84, PyWavelets 1.4 → 1.6, and
+  MediaPipe 0.10 → 0.10.30. Removed
   the NumPy 1.x CI jobs and compatibility branches while retaining the public
   `numpy_compat` entry point.
+- Also raised these required dependency floors:
+  scikit-image 0.20 → 0.23.1, imageio 2.28 → 2.34.2,
+  tifffile 2023.1 → 2024.4.24, pandas 2.0 → 2.2.2, and
+  matplotlib 3.5 → 3.8.4.
 - The `all` and `all-cpu` extras omit MediaPipe on Intel macOS because
   MediaPipe 0.10.30 and newer do not publish Intel Mac wheels. The `handpose`
   extra remains explicit and unmarked so unsupported installs fail visibly.
@@ -24,19 +37,25 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   CSR endpoints and offsets, region runs, and volume indices now widen to
   int64 before arithmetic, with regression coverage at overflow boundaries.
 
+### MCP
+
+- `fullseye_find_ops` includes a speed field in compact results when an
+  operator has speed information.
+
 ### Exact-endpoint run regions
+
+Experimental: names, defaults and thresholds may change before 2.0.0.
 
 - Added the `realrun` package: `RunSet`/`RunFamily` construction and set
   operations, binary and Domain grey morphology, boundary/topology and contour
   operations, distance and geodesic transforms, hull/shape measurements, and
-  thinning/skeleton operations. Existing fullseye operators are unchanged.
-  Its optional C/OpenMP accelerator improves supported paths when available;
-  without it, the same package runs through its NumPy implementations.
+  thinning/skeleton operations. The C/OpenMP accelerator is available when
+  built manually from a Git checkout. The 1.3.0 PyPI distribution uses the
+  NumPy paths, which produce the same results.
 - Added thickness and moment invariants, pixel-centre contours, flat disc/ball
   grey morphology, 3-D Euler/convex-hull measures, and skeleton graph operations.
 - Added morphological skeletons, granulometry and reconstruction morphology,
-  region growth, dimension transforms, dynamic partitioning and shape selection;
-  sparse-row and chained opening/closing paths reduce avoidable work.
+  region growth, dimension transforms, dynamic partitioning and shape selection.
 - Added polygon scan fill, transform chains, iso-surface and Crofton measures,
   medial axes and touching splits, run-length/size distributions, Hausdorff and
   nearest-region distances, mean breadth, intrinsic volumes and element adjacency.
@@ -77,6 +96,34 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `surface_area_crofton`, `symmetric_difference`, `thickening`, `thickening_golay`,
   `thickening_seq`, `thinning`, `thinning_golay`, `thinning_seq`, `to_labels`, `top_hat`,
   `translate`, `transpose`, `union`, `union_all`, `zoom`.
+
+### Known issues
+
+- With pitches that have no exact binary representation, such as `0.1`,
+  `0.7`, or `1/3`, the realrun distance transform can return an incorrect
+  distance and nearest pixel. This was reproduced in `distance_transform`,
+  `signed_distance`, `hausdorff_distance`, `inner_circle`, and
+  `split_touching`. `min_distance`, `nearest_element`, and `medial_axis`
+  use the same transform. Checks at pitches `1`, `0.5`, `0.25`, and
+  `(1, 2)` found no errors. A fix is planned for 1.3.1.
+- The `medial_axis` to `medial_axis_reconstruct(squared=True)` round trip
+  can differ from the original region at pitches `0.7` and `1/3`. This
+  issue is under investigation.
+- Binary `erode` and `grey_dilate` can raise `ValueError` on 1-D regions.
+- `dilate` does not accept the `border=` keyword supported by `erode`,
+  `opening`, and `closing`.
+- Realrun's `perimeter_crofton` uses 8 directions and differs from scikit-image's
+  4-direction default.
+
+### Upcoming change in 1.3.1
+
+- Realrun plans to report the center of pixel `c` at integer `c` to align
+  with other Fullseye operators. In 1.3.0, it reports `c + 0.5` in run
+  coordinates in `centroid`, the `center<i>` fields from `features`,
+  and the `center` fields from `moments`, `inner_circle`,
+  `smallest_circle`, and `smallest_rectangle2`. The shift is `-0.5`
+  per axis in run coordinates, or `-0.5 * pitch` per axis when converted
+  through the same frame.
 
 ## 1.2.11 — 2026-12-14
 

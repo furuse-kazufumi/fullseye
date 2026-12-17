@@ -19,7 +19,7 @@
   },
   "counts": {
     "fail_closed": 16,
-    "documented_fallback": 13,
+    "documented_fallback": 12,
     "silent_fallback": 3,
     "legitimate_empty": 22,
     "undecided": 1
@@ -372,7 +372,7 @@
     {
       "module": "ops.py",
       "function": "_MatchCtx.__getitem__",
-      "line": 109,
+      "line": 110,
       "exception_types": [
         "AttributeError"
       ],
@@ -382,19 +382,8 @@
     },
     {
       "module": "ops.py",
-      "function": "_try_native_filter",
-      "line": 209,
-      "exception_types": [
-        "ImportError"
-      ],
-      "returned_or_assigned": "None",
-      "classification": "documented_fallback",
-      "reason": "docstringに代替経路が明記されている"
-    },
-    {
-      "module": "ops.py",
       "function": "_effective_bit_depth",
-      "line": 1337,
+      "line": 1324,
       "exception_types": [],
       "returned_or_assigned": "1.0 / 16.0",
       "classification": "legitimate_empty",
@@ -403,7 +392,7 @@
     {
       "module": "ops.py",
       "function": "_ncc_locate",
-      "line": 1985,
+      "line": 1972,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -412,7 +401,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2314,
+      "line": 2301,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -421,7 +410,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2321,
+      "line": 2308,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -430,7 +419,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2741,
+      "line": 2728,
       "exception_types": [
         "Exception"
       ],
@@ -441,7 +430,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2756,
+      "line": 2743,
       "exception_types": [
         "ValueError, TypeError, SyntaxError"
       ],
@@ -452,7 +441,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2835,
+      "line": 2822,
       "exception_types": [
         "Exception"
       ],
@@ -463,7 +452,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2843,
+      "line": 2830,
       "exception_types": [
         "Exception"
       ],
@@ -474,7 +463,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3131,
+      "line": 3118,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -485,7 +474,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3194,
+      "line": 3181,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -494,7 +483,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3254,
+      "line": 3241,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -505,7 +494,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3256,
+      "line": 3243,
       "exception_types": [
         "Exception"
       ],
@@ -516,7 +505,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3301,
+      "line": 3288,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -527,7 +516,7 @@
     {
       "module": "ops.py",
       "function": "decode",
-      "line": 3328,
+      "line": 3315,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -538,7 +527,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3407,
+      "line": 3394,
       "exception_types": [
         "Exception"
       ],

@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Real-endpoint runs (実数ラン), image Domains and run morphology -- first implementation.
 
-EXPERIMENTAL and not shipped in the wheel (pyproject lists packages explicitly and this
-package is not listed).  Names, defaults and thresholds are provisional; see the design
-memo ``docs/design/REALRUN_MORPHOLOGY_STRUCTURE.md`` (kept on its own design branch).
+EXPERIMENTAL. Included in the Fullseye wheel. Names, defaults and thresholds may
+change before 2.0.0.
+試験的な API。Fullseye の wheel に同梱され、名前、既定値、しきい値は 2.0.0 より前に変わる場合があります。
 
 Modules:
 

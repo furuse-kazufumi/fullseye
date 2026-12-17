@@ -9,7 +9,12 @@ from __future__ import annotations
 
 import json
 import math
+from copy import deepcopy
+from functools import cache, lru_cache
+from importlib import import_module, metadata
+from importlib.util import find_spec
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 
@@ -29,6 +34,97 @@ BUCKET_SPECS = (
     ("4096x4096", 4096, 4096),
 )
 _SQUARE_SIDES = tuple(spec[1] for spec in BUCKET_SPECS[:6])
+_CONTRACT_VERSION = "1"
+_NATIVE_LOCK = Lock()
+_LEDGER_LOCK = Lock()
+_native_result = None
+
+
+@cache
+def _package_version() -> str | None:
+    """Resolve the Fullseye release version / Fullseye のリリース版を調べる。"""
+    try:
+        return metadata.version("fullseye")
+    except metadata.PackageNotFoundError:
+        import tomllib
+
+        try:
+            with Path(__file__).with_name("pyproject.toml").open("rb") as stream:
+                return str(tomllib.load(stream)["project"]["version"])
+        except (OSError, KeyError, TypeError, tomllib.TOMLDecodeError):
+            return None
+
+
+@cache
+def _native_discoverable() -> bool:
+    """Find the optional module without executing it / 実行せずに拡張を探す。"""
+    try:
+        return find_spec("fullseye_native") is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def _native_candidate() -> bool:
+    """Skip the ledger when no usable core can be found / 核が使えなければ台帳を省く。"""
+    if _native_result is not None:
+        return _native_result[0] is not None
+    return _native_discoverable()
+
+
+def _load_native():
+    """Import a selected core once and verify its ABI / 選んだ核を一度だけ読み ABI を検査する。"""
+    global _native_result
+    with _NATIVE_LOCK:
+        if _native_result is None:
+            try:
+                module = import_module("fullseye_native")
+                version = getattr(module, "__version__", None)
+                contract = getattr(module, "CONTRACT_VERSION", None)
+                expected = _package_version()
+                if expected is None or version != expected or contract != _CONTRACT_VERSION:
+                    _native_result = (None, f"version_mismatch: native package={version!r} "
+                                      f"contract={contract!r}, fullseye={expected!r} "
+                                      f"contract={_CONTRACT_VERSION!r}")
+                else:
+                    _native_result = (module, "native package and contract versions match")
+            except Exception as error:  # noqa: BLE001 - optional core / オプションの核
+                _native_result = (None, f"native unavailable: {type(error).__name__}: {error}")
+        return _native_result
+
+
+def _unavailable_reason() -> str:
+    """Explain an absent or rejected core / 核が無いか使えない理由を返す。"""
+    return "native unavailable: fullseye_native was not found" if _native_result is None else _native_result[1]
+
+
+def _explicit_native():
+    """Allow explicit routes in a source checkout / ソースの木で明示経路を許す。"""
+    if not LEDGER_PATH.is_file():
+        return None, "auto gate ledger unavailable"
+    if not _native_candidate():
+        return None, _unavailable_reason()
+    return _load_native()
+
+
+def _native_status() -> dict[str, Any]:
+    """Describe the core without importing it / 核を import せずに状態を返す。"""
+    module = None
+    reason = "auto gate ledger unavailable"
+    if LEDGER_PATH.is_file():
+        if _native_result is not None:
+            module, reason = _native_result
+        elif _native_discoverable():
+            reason = "native core found; compatibility is checked when a native route is selected"
+        else:
+            reason = _unavailable_reason()
+    return {
+        "available": module is not None,
+        "import_error": reason if reason.startswith("native unavailable:") else None,
+        "version": _package_version(),
+        "native_version": getattr(module, "__version__", None),
+        "contract_version": getattr(module, "CONTRACT_VERSION", None),
+        "compatibility": reason,
+    }
 
 
 def bucket_for_shape(shape: tuple[int, int] | list[int]) -> str:
@@ -154,24 +250,50 @@ def validate_ledger(ledger: Any) -> tuple[bool, str]:
     return True, "valid"
 
 
-def load_ledger(path: Path | str | None = None) -> tuple[dict[str, Any] | None, str]:
-    """Read and validate the ledger, returning a fail-closed reason / 台帳を読む。"""
-    target = LEDGER_PATH if path is None else Path(path)
+@lru_cache(maxsize=16)
+def _read_ledger(target: Path, mtime_ns: int, size: int) -> tuple[dict[str, Any] | None, str]:
+    """Read and validate a file revision / 台帳の版を読み検証する。"""
     try:
         ledger = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        stat = target.stat()
+    except (OSError, UnicodeError, ValueError) as error:
         return None, f"auto gate ledger unavailable: {type(error).__name__}: {error}"
-    valid, reason = validate_ledger(ledger)
+    if (stat.st_mtime_ns, stat.st_size) != (mtime_ns, size):
+        return None, "auto gate ledger changed during read"
+    try:
+        valid, reason = validate_ledger(ledger)
+    except (TypeError, ValueError, OverflowError) as error:
+        return None, f"auto gate ledger invalid: {error}"
     if not valid:
         return None, f"auto gate ledger invalid: {reason}"
     return ledger, "measured auto gate ledger"
 
 
+def _cached_ledger(path: Path | str | None) -> tuple[dict[str, Any] | None, str]:
+    """Get the validated file revision / 検証済みの台帳を取得する。"""
+    target = LEDGER_PATH if path is None else Path(path).absolute()
+    try:
+        stat = target.stat()
+    except OSError as error:
+        return None, f"auto gate ledger unavailable: {type(error).__name__}: {error}"
+    with _LEDGER_LOCK:
+        return _read_ledger(target, stat.st_mtime_ns, stat.st_size)
+
+
+def load_ledger(path: Path | str | None = None) -> tuple[dict[str, Any] | None, str]:
+    """Return a caller-owned ledger or fail-closed reason / 台帳の複製か失敗理由を返す。"""
+    ledger, reason = _cached_ledger(path)
+    return deepcopy(ledger), reason
+
+
 def native_allowed(op: str, shape: tuple[int, int] | list[int],
                    path: Path | str | None = None) -> tuple[bool, str]:
     """Return the ledger decision for one operator and shape / 区分ごとの判定を返す。"""
-    bucket = bucket_for_shape(shape)
-    ledger, reason = load_ledger(path)
+    try:
+        bucket = bucket_for_shape(shape)
+    except (TypeError, ValueError, OverflowError, KeyError, IndexError) as error:
+        return False, f"invalid native image shape: {error}"
+    ledger, reason = _cached_ledger(path)
     if ledger is None:
         return False, f"{reason}; bucket={bucket}"
     row = ledger.get("operators", {}).get(op, {}).get(bucket)
@@ -188,7 +310,7 @@ def native_allowed(op: str, shape: tuple[int, int] | list[int],
 
 def ledger_native_operators(path: Path | str | None = None) -> list[str]:
     """List operators passing the fixed default gate / 固定既定 gate を通る op を返す。"""
-    ledger, _ = load_ledger(path)
+    ledger, _ = _cached_ledger(path)
     if ledger is None:
         return []
     return sorted(

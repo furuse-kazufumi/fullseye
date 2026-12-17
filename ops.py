@@ -29,6 +29,7 @@ from typing import Callable, Optional
 import numpy as np
 from lazy_scipy import ndimage
 import normalized_threshold as _normalized_threshold
+from native_filters import _try_native_filter
 
 from fslib import FsValueError
 
@@ -195,20 +196,6 @@ def _signed01(x):
 
 def _bin(v):
     return (np.asarray(v) > 0.5)
-
-
-def _try_native_filter(name, v, a, b):
-    """Run the optional exact-contract Rust route, or return ``None`` / Rust 経路を試す。
-
-    The adapter is deliberately lazy: importing the package without the
-    optional wheel keeps the established NumPy/SciPy route available.
-    """
-    try:
-        from native_filters import _try_apply
-        used, output = _try_apply(name, v, a, b)
-    except ImportError:
-        return None
-    return output if used else None
 
 
 # --- image -> image ---------------------------------------------------------- #

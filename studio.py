@@ -4293,40 +4293,20 @@ def _python_reference_body(body):
     """Return the Python reference body after an optional native dispatch, or ``None``.
 
     任意 native 経路の代わりに利用者へ見せる Python 参照実装を返す。
-    Recognise the filter helper guard and the inline import guard used by a
-    shared filter branch. Keep its input preparation and Python fallback.
+    Keep any input preparation before the filter guard and the Python fallback.
     """
     import ast
-    for index, stmt in enumerate(body):
-        match stmt:
-            case ast.Try(
-                body=[
-                    ast.ImportFrom(module="native_filters", names=[ast.alias(name="_try_apply", asname=None)]),
-                    ast.Assign(value=ast.Call(func=ast.Name(id="_try_apply"))),
-                    ast.If(body=[ast.Return()], orelse=[]),
-                ],
-                handlers=[ast.ExceptHandler(type=ast.Name(id="ImportError"), body=[ast.Pass()])],
-                orelse=[], finalbody=[],
-            ):
-                return body[:index] + body[index + 1:]
-    if len(body) < 3 or not isinstance(body[0], ast.Assign) or len(body[0].targets) != 1:
-        return None
-    target, call, gate = body[0].targets[0], body[0].value, body[1]
-    if not (isinstance(target, ast.Name) and isinstance(call, ast.Call)
-            and isinstance(call.func, ast.Name) and call.func.id == "_try_native_filter"
-            and isinstance(gate, ast.If)):
-        return None
-    test = gate.test
-    if not (isinstance(test, ast.Compare) and isinstance(test.left, ast.Name)
-            and test.left.id == target.id and len(test.ops) == 1
-            and isinstance(test.ops[0], ast.IsNot) and len(test.comparators) == 1
-            and isinstance(test.comparators[0], ast.Constant)
-            and test.comparators[0].value is None and not gate.orelse
-            and len(gate.body) == 1 and isinstance(gate.body[0], ast.Return)
-            and isinstance(gate.body[0].value, ast.Name)
-            and gate.body[0].value.id == target.id):
-        return None
-    return body[2:]
+    for index, (assign, gate) in enumerate(zip(body, body[1:])):
+        match assign, gate:
+            case (
+                ast.Assign(targets=[ast.Name(id=target)],
+                           value=ast.Call(func=ast.Name(id="_try_native_filter"))),
+                ast.If(test=ast.Compare(left=ast.Name(id=checked), ops=[ast.IsNot()],
+                                        comparators=[ast.Constant(value=None)]),
+                       body=[ast.Return(value=ast.Name(id=result))], orelse=[]),
+            ) if target == checked == result:
+                return body[:index] + body[index + 2:]
+    return None
 
 
 def _dispatch_vars(func, selectors):

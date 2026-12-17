@@ -1,6 +1,8 @@
 """Measured native ledger format and bucket boundaries / 台帳と区分境界のテスト。"""
 
 import json
+import os
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -102,6 +104,64 @@ def test_unknown_operator_is_fail_closed():
     allowed, reason = native_gate.native_allowed("not_an_operator", (64, 64))
     assert not allowed
     assert "no not_an_operator/64x64 measurement" in reason
+
+
+@pytest.mark.parametrize("shape", [(128, 128, 3), (0, 0), (64,), None, (np.inf, 16)])
+def test_invalid_bucket_shape_keeps_python(shape):
+    allowed, reason = native_gate.native_allowed("median", shape)
+    assert not allowed
+    assert "invalid native image shape" in reason
+
+
+def test_gate_reuses_validated_ledger_and_refreshes_after_edits(tmp_path, monkeypatch):
+    path = tmp_path / "gate.json"
+    original = native_gate.LEDGER_PATH.read_text(encoding="utf-8")
+    path.write_text(original, encoding="utf-8")
+    seen = []
+    read_text = Path.read_text
+
+    def tracked_read(target, *args, **kwargs):
+        if target == path:
+            seen.append(target.stat().st_size)
+        return read_text(target, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", tracked_read)
+    assert native_gate.native_allowed("median", (256, 256), path)[0]
+    ledger, _ = native_gate.load_ledger(path)
+    ledger["operators"].clear()
+    assert native_gate.native_allowed("median", (256, 256), path)[0]
+    assert seen == [path.stat().st_size]
+
+    old = path.stat()
+    changed = original.replace('"schema_version": 1', '"schema_version": 0')
+    assert changed != original
+    path.write_text(changed, encoding="utf-8")
+    os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns + 1_000_000))
+    assert not native_gate.native_allowed("median", (256, 256), path)[0]
+    assert seen == [old.st_size, old.st_size]
+
+    path.write_text(original + " ", encoding="utf-8")
+    os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns + 1_000_000))
+    assert native_gate.native_allowed("median", (256, 256), path)[0]
+    assert seen == [old.st_size, old.st_size, old.st_size + 1]
+
+
+def test_no_native_candidate_skips_ledger_for_filters_and_features(monkeypatch):
+    """Python fallback never needs the ledger / Python 経路では台帳を参照しない。"""
+    monkeypatch.setattr(native_gate, "_native_candidate", lambda: False)
+
+    def unexpected_gate(*args):
+        pytest.fail("called native gate without a native candidate")
+
+    monkeypatch.setattr(native_gate, "native_allowed", unexpected_gate)
+    monkeypatch.setenv("FULLSEYE_FILTERS_BACKEND", "auto")
+    monkeypatch.setenv("FULLSEYE_FEATURES_BACKEND", "auto")
+    image = fm.synthetic_scene((32, 32), seed=3)
+    ops.RT["median"](image, 0.6, 0.4)
+    sift = fm.features_sift(image)
+    orb = fm.features_orb(image)
+    assert sift["kind"] == orb["kind"] == "features"
+    assert fm.features_match(orb, orb)["kind"] == "feature_matches"
 
 
 def test_feature_and_match_routes_match_the_ledger(monkeypatch):

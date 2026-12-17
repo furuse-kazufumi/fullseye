@@ -38,6 +38,7 @@ from fslib import FsValueError
 from backend_safe import gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
 from lazy_scipy import ndimage
 from lazy_optional import lazy_module, module_available
+from native_filters import _try_native_filter
 
 # Keep lazy imports while making backend requirements explicit to the indexer.
 # 遅延 import を保ちつつ、索引生成器に backend の必要依存を明示する。
@@ -486,13 +487,9 @@ def _sh_linfilter(p):
     def fn(v, a, b):
         x = np.asarray(v, np.float64)
         if kind == "gauss":
-            try:
-                from native_filters import _try_apply
-                used, output = _try_apply("gauss_filter", x, a, 0.5)
-                if used:
-                    return output
-            except ImportError:
-                pass
+            output = _try_native_filter("gauss_filter", x, a, 0.5)
+            if output is not None:
+                return output
             return ndimage.gaussian_filter(x, 0.3 + 2.7 * a)
         if kind == "mean":
             return ndimage.uniform_filter(x, _k(a))
