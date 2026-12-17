@@ -50,9 +50,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   Other binary inputs raise `ValueError`, including integers in
   `-256..-129`, which wrapped in 1.2.11. In 1.2.11, values of 256 or higher
   could raise `IndexError` and floating-point binary tables raised `TypeError`.
-- The input checks above add a fixed cost of about 6 µs per call to
-  `features_match`: 1.2.11 → 1.3.0 measures 1.12x for a table of a few
-  descriptors, 1.04x at 93 and no difference at 1613.
+- The input checks above add a fixed cost of about 4 µs per call to
+  `features_match`: 1.2.11 → 1.3.0 measures about 1.07x for a table of a few
+  descriptors, and the ratio falls toward 1.0x as the tables grow.
 
 ### MCP
 
