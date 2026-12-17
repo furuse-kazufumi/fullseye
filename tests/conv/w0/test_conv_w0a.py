@@ -1,9 +1,12 @@
 """W0a の規約と失敗条件。Behavioral contracts and failure conditions for W0a."""
 
+from concurrent.futures import ProcessPoolExecutor
 import json
 import math
+from multiprocessing import get_context
 import os
 from pathlib import Path
+import pickle
 import shutil
 import subprocess
 from types import SimpleNamespace
@@ -133,9 +136,59 @@ def test_wrapped_error_preserves_catch_and_cause(error_type):
 
     assert issubclass(KindError, ContractError) and issubclass(KindError, TypeError)
     original = error_type("singular")
-    with pytest.raises(error_type, match="solve: singular") as caught:
+    with pytest.raises(error_type, match="singular") as caught:
         wrap_internal(original, "solve")
     assert isinstance(caught.value, FsInternalError) and caught.value.__cause__ is original
+    assert caught.value.__notes__ == ["Fullseye operator: solve"]
+
+
+def _raise_wrapped_builtin(exc_type, args, kwargs):
+    from fullseye.conventions.errors import wrap_internal
+
+    wrap_internal(exc_type(*args, **kwargs), "load")
+
+
+@pytest.fixture(scope="module")
+def exception_pool():
+    with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as pool:
+        yield pool
+
+
+@pytest.mark.parametrize("exc_type,args,kwargs,fields", [
+    (ImportError, ("missing",), {"name": "torch", "path": "backend"}, ("name", "path")),
+    (ModuleNotFoundError, ("missing",), {"name": "kornia"}, ("name", "path")),
+    (AttributeError, ("no field",), {"name": "shape", "obj": 3}, ("name", "obj")),
+    (NameError, ("undefined",), {"name": "image"}, ("name",)),
+    (StopIteration, (5,), {}, ("value",)),
+    (SystemExit, (3,), {}, ("code",)),
+    (KeyboardInterrupt, (), {}, ()),
+    (UnicodeDecodeError, ("utf-8", b"\xff", 0, 1, "invalid byte"), {},
+     ("encoding", "object", "start", "end", "reason")),
+    (SyntaxError, ("bad", ("input.py", 3, 4, "x=", 3, 5)), {},
+     ("msg", "filename", "lineno", "offset", "text", "end_lineno", "end_offset")),
+    (ValueError, ("invalid",), {}, ()),
+    (np.linalg.LinAlgError, ("singular",), {}, ()),
+])
+def test_wrapped_exception_fields_and_transport(exception_pool, exc_type, args, kwargs, fields):
+    original = exc_type(*args, **kwargs)
+
+    def check(exc):
+        assert exc.args == original.args
+        assert str(exc) == str(original)
+        assert exc.__notes__ == ["Fullseye operator: load"]
+        assert [getattr(exc, name) for name in fields] == [getattr(original, name) for name in fields]
+
+    with pytest.raises(exc_type) as local:
+        _raise_wrapped_builtin(exc_type, args, kwargs)
+    check(local.value)
+    assert isinstance(local.value, Exception) is isinstance(original, Exception)
+    restored = pickle.loads(pickle.dumps(local.value))
+    assert type(restored) is exc_type
+    check(restored)
+    with pytest.raises(exc_type) as remote:
+        exception_pool.submit(_raise_wrapped_builtin, exc_type, args, kwargs).result(timeout=20)
+    assert type(remote.value) is exc_type
+    check(remote.value)
 
 
 def test_exception_layout_conflict_uses_note():
