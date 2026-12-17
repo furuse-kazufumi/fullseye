@@ -23,10 +23,11 @@ Modules:
   bounding rectangle, point tests, border clearing, run-length filtering and statistics,
   exact boundary measure and moments, partition into cells, Euler number, mirror,
   zoom, transpose and rank regions;
-* :mod:`realrun.distance` -- exact distance transforms (euclidean, city-block,
+* :mod:`realrun.distance` -- distance transforms (euclidean, city-block,
   chessboard), signed distance, the closest-point transform, point-to-region
   distances, the Hausdorff distance, the shortest distance between two regions and the
-  nearest other element of every element of a family;
+  nearest other element of every element of a family. See Known issues in the
+  changelog for pitch-dependent errors / pitch による誤りは既知の問題を参照;
 * :mod:`realrun.geodesic` -- geodesic dilation and erosion, and reconstruction;
 * :mod:`realrun.hull` -- exact convex hull of 2-D regions, convex fill, convexity,
   diameter, smallest rotated rectangle and smallest circle; the exact 3-D hull and its

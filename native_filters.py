@@ -72,7 +72,9 @@ def _try_apply(op: str, image, a: float, b: float):
         return False, None
     mode = os.environ.get("FULLSEYE_FILTERS_BACKEND", "auto").strip().lower()
     if mode not in {"auto", "python", "native"}:
-        raise ValueError("FULLSEYE_FILTERS_BACKEND must be 'auto', 'python', or 'native'")
+        raise native_gate._configuration_error(
+            ValueError("FULLSEYE_FILTERS_BACKEND must be 'auto', 'python', or 'native'")
+        )
     if mode == "python":
         _record(op, "python", "explicit Python backend")
         return False, None
@@ -97,7 +99,9 @@ def _try_apply(op: str, image, a: float, b: float):
     if native is None:
         _record(op, "python", reason)
         if mode == "native":
-            raise RuntimeError("native filter backend requested but %s" % reason)
+            raise native_gate._configuration_error(
+                RuntimeError("native filter backend requested but %s" % reason)
+            )
         return False, None
 
     native_op = op

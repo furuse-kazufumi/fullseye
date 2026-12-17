@@ -6,7 +6,7 @@ to the nearest pixel centre on the other side of the region (``side="inside"``: 
 the region measure to the nearest pixel outside it; ``side="outside"``: pixels outside
 measure to the nearest pixel of the region).  A pixel belongs to the region when its
 centre does (``to_dense(rule="center")``), so on sets whose endpoints lie on pixel
-boundaries the result is the classical exact transform (``distance_transform_edt`` and
+boundaries this computes the classical transform (``distance_transform_edt`` and
 its city-block and chessboard counterparts).  Distances are physical: the step along axis
 ``a`` is ``frame.pitch[a]``.
 
@@ -21,7 +21,11 @@ The transform is separable.  The last axis is done in one vectorised pass over a
 (the nearest target to the left and to the right of every pixel); each leading axis is a
 lower-envelope scan (Meijster, Roerdink and Hesselink 2000) run in lock step over all
 columns for the euclidean and chessboard metrics, and a forward and backward running
-minimum for the city-block metric; all three are exact.  ``border`` says what lies outside the
+minimum for the city-block metric. Unit pitch and other dyadic pitches give
+exact results in the checked cases. Pitches such as 0.1 can give incorrect
+distances or nearest pixels (see Known issues in the changelog).
+単位 pitch と他の二進で割り切れる pitch では検証例で正確。0.1 などは既知の問題を参照。
+``border`` says what lies outside the
 box: ``"ignore"`` (nothing: only pixels in the box are measured to, the default, as for
 the other operations) or ``"background"`` (pixels outside the region, so ``side="inside"``
 distances never exceed the distance to the box's edge plus one step).  A pixel with

@@ -38,6 +38,13 @@ _CONTRACT_VERSION = "1"
 _NATIVE_LOCK = Lock()
 _LEDGER_LOCK = Lock()
 _native_result = None
+_CORE_NOT_FOUND = "native unavailable: fullseye_native was not found"
+
+
+def _configuration_error(error: RuntimeError | ValueError) -> RuntimeError | ValueError:
+    """Propagate backend configuration errors through fallback guards / 経路の設定エラーを伝播する。"""
+    error._fullseye_fail_closed = True
+    return error
 
 
 @cache
@@ -94,7 +101,7 @@ def _load_native():
 
 def _unavailable_reason() -> str:
     """Explain an absent or rejected core / 核が無いか使えない理由を返す。"""
-    return "native unavailable: fullseye_native was not found" if _native_result is None else _native_result[1]
+    return _CORE_NOT_FOUND if _native_result is None else _native_result[1]
 
 
 def _explicit_native():

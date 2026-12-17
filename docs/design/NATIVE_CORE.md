@@ -28,8 +28,8 @@ incompatible.
 - Invalid sigma, radius, ORB pattern, descriptor dtype, non-finite value, or
   shape raises a documented exception. A native result is checked before it
   is returned to Python.
-- The Python adapter checks both the native package version (`1.3.x`) and the
-  native contract identifier (`1`). A mismatch disables the optional route.
+- The Python adapter requires an exact version match with `fullseye` and
+  checks the native contract identifier (`1`). A mismatch disables the optional route.
 
 両方の特徴点検出経路で、整数画像の値を保ったまま float64 に変換します。
 native の照合では、記述子の dtype と画像の形状に追加の条件があります。
@@ -105,6 +105,9 @@ descriptor は厳密一致。VSPD1 では SIFT/ORB がこの範囲に収まっ�
 `features_match` は bit 不一致かつ両サイズで遅いため不採用。
 
 ## Planned distribution in 1.3.1 / 1.3.1 の配布予定
+
+The Rust build configuration and wheel workflow still use the distribution
+name `fullseye-native`. The rename to `fullseye-core` is planned for 1.3.1.
 
 The plan is for installing Fullseye 1.3.1 to install the Rust/C core as a
 standard dependency. The release design uses an abi3 wheel for Python 3.11

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Medial axis and the split of touching blobs, on real runs.
 
-Both start from the exact euclidean distance transform (:mod:`.distance`) of the pixel
+Both start from the euclidean distance transform (:mod:`.distance`) of the pixel
 centres of a box (``rule="center"``).  ``D2(p)`` is the squared distance from pixel
 ``p`` of the region to the nearest pixel outside it, so the open ball
 ``{q : |q - p|**2 < D2(p)}`` lies inside the region.
@@ -9,9 +9,12 @@ centres of a box (``rule="center"``).  ``D2(p)`` is the squared distance from pi
 :func:`medial_axis` keeps the centres of balls that are needed to cover the region:
 every pixel ``q`` of the region is given the pixel ``p`` that minimises
 ``|q - p|**2 - D2(p)`` (one lower-envelope scan per axis, the same scan as the distance
-transform, so it is exact and separable), and the axis is the set of pixels given to
-some ``q``.  The union of their balls is the region again, which
-:func:`medial_axis_reconstruct` computes the same way.  Ties are broken by the order of
+transform), and the axis is the set of pixels given to some ``q``.
+:func:`medial_axis_reconstruct` computes the union of their balls the same way.
+At pitches such as 0.1, floating-point errors can affect the transform and
+the reconstruction (see Known issues in the changelog).
+0.1 などの pitch では、丸め誤差が変換と復元に影響することがあります。
+Ties are broken by the order of
 the scan, so the result is reproducible but not the unique minimal axis.
 
 :func:`split_touching` cuts blobs that touch through a narrow neck (the binary
@@ -117,7 +120,9 @@ def medial_axis(X, *, border="ignore", box=None, return_distance=False, squared=
 def medial_axis_reconstruct(M, distance, *, box=None, squared=False):
     """The union of the balls centred on the pixels of ``M`` with the radii read from
     ``distance`` (the array :func:`medial_axis` returns, on the same ``box``).  With
-    ``squared=True`` the radii are squared distances and the round trip is exact."""
+    ``squared=True`` the radii are squared distances. The round trip can differ
+    from the original region at some pitches (see Known issues in the changelog).
+    pitch によっては元の領域と一致しないことがあります（既知の問題を参照）。"""
     if not isinstance(M, RunSet):
         raise TypeError("medial_axis_reconstruct takes a RunSet")
     box = _box(M, box)
