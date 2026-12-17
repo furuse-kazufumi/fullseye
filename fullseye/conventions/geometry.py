@@ -1,9 +1,12 @@
 """画面の角度と座標の共通規約。Common screen angle and coordinate conventions."""
 
 from dataclasses import dataclass
-from math import atan2, degrees, isfinite, pi
+from math import atan2, isfinite, pi, tau
 from numbers import Integral
+import re
 from typing import Literal
+
+import numpy as np
 
 Axes = Literal["rc", "uv", "xyz"]
 AXES = frozenset(("rc", "uv", "xyz"))
@@ -48,22 +51,65 @@ def anchor(h: int, w: int) -> tuple[float, float]:
     return (int(h) - 1) / 2, (int(w) - 1) / 2
 
 
-def angle_1x(value: float, op: str, *, major: int | None = None,
-             legacy_unit: Literal["rad", "deg"] | None = None,
-             legacy_clockwise: bool = False) -> float:
-    """1.x では恒等、2.x では明示の旧規約へ換算。Identity on 1.x; explicit inverse on 2.x.
+@dataclass(frozen=True)
+class LegacyAngle:
+    """旧の単位・向き・範囲と切替版。Legacy unit, direction, interval and switch release."""
 
-    演算子別の符号・単位は移行側の呼び出し元が渡す。
-    The migration caller supplies the operator's historical sign and unit.
+    changed_in: tuple[int, int, int]
+    unit: Literal["rad", "deg", "normalized"]
+    clockwise: bool
+    lower: float
+    upper: float
+    normalization_rad: float = tau
+    upper_closed: bool = False
+
+    def __post_init__(self):
+        if self.unit not in ("rad", "deg", "normalized"):
+            raise ValueError("unknown legacy angle unit")
+        if not isfinite(self.upper - self.lower) or self.upper <= self.lower:
+            raise ValueError("legacy angle interval must be finite and increasing")
+        if not isfinite(self.normalization_rad) or self.normalization_rad <= 0:
+            raise ValueError("legacy angle normalization must be finite and positive")
+
+
+_LEGACY_ANGLES: dict[str, LegacyAngle] = {}
+
+
+def angle_1x(value: float | np.ndarray, op: str) -> float | np.ndarray:
+    """演算子ごとの旧規約を復元する。Restore the operator's historical angle convention.
+
+    切替版以降は画面反時計回りラジアンから換算する。切替前は入力をそのまま返す。
+    On and after the switch release, convert from screen CCW radians. Earlier releases return the input.
     """
-    if major is None:
-        from fullseye import __version__
-        major = int(__version__.split(".", 1)[0])
-    if major == 1:
+    from fullseye import __version__
+
+    if op not in _LEGACY_ANGLES:
+        raise ValueError(f"{op}: no legacy angle convention is registered")
+    row = _LEGACY_ANGLES[op]
+    match = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:$|[a-z+.-])", __version__)
+    if match is None:
+        raise ValueError(f"unsupported Fullseye release: {__version__!r}")
+    release = tuple(map(int, match.groups()))
+    if release < row.changed_in:
         return value
-    if major != 2:
-        raise ValueError(f"{op}: unsupported angle version {major!r}")
-    if legacy_unit not in ("rad", "deg"):
-        raise ValueError(f"{op}: 2.x angle conversion requires the legacy unit")
-    signed = -value if legacy_clockwise else value
-    return degrees(signed) if legacy_unit == "deg" else signed
+    angle = np.asarray(value)
+    if angle.dtype.kind not in "iuf" or np.any(np.isinf(angle)):
+        raise ValueError("angle must contain real radians or NaN")
+    angle = angle.astype(np.result_type(angle.dtype, np.float64), copy=False)
+    if row.clockwise:
+        angle = -angle
+    if row.unit == "deg":
+        angle = np.rad2deg(angle)
+    elif row.unit == "normalized":
+        angle = angle / row.normalization_rad
+    period = row.upper - row.lower
+    if row.upper_closed:
+        wrapped = row.upper - np.remainder(row.upper - angle, period)
+        wrapped = np.maximum(wrapped, np.nextafter(row.lower, row.upper))
+        outside = (angle <= row.lower) | (angle > row.upper)
+    else:
+        wrapped = row.lower + np.remainder(angle - row.lower, period)
+        wrapped = np.minimum(wrapped, np.nextafter(row.upper, row.lower))
+        outside = (angle < row.lower) | (angle >= row.upper)
+    restored = np.where(outside, wrapped, angle)
+    return restored if isinstance(value, np.ndarray) else float(restored)

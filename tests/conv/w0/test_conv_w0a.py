@@ -67,8 +67,8 @@ def test_border_translation_and_legacy_knob():
         fs_border("unbounded", "numpy")
 
 
-def test_geometry_signed_angles_and_roundtrip():
-    from fullseye.conventions.geometry import AXES, Geometry, anchor, angle_1x, ccw_angle
+def test_geometry_signed_angles_and_anchor():
+    from fullseye.conventions.geometry import AXES, Geometry, anchor, ccw_angle
 
     assert AXES == {"rc", "uv", "xyz"}
     assert Geometry("uv", "screen_ccw").angle_ref == "screen_ccw"
@@ -79,16 +79,37 @@ def test_geometry_signed_angles_and_roundtrip():
     assert ccw_angle(1, 0, axial=True) == math.pi / 2
     with pytest.raises(ValueError, match="nonzero"):
         ccw_angle(0, 0)
-    value = np.float64(-12.1)
-    assert angle_1x(value, "fit_line") is value
-    with pytest.raises(ValueError, match="requires the legacy unit"):
-        angle_1x(value, "fit_line", major=2)
-    source = np.linspace(-180, 180, 1001)
-    recovered = [angle_1x(-math.radians(deg), "fit_line", major=2,
-                          legacy_unit="deg", legacy_clockwise=True) for deg in source]
-    max_error = max(abs(before - after) for before, after in zip(source, recovered))
-    print(f"angle round-trip max error in degrees: {max_error:.17g}")
-    assert max_error <= math.ulp(180)
+
+
+def test_angle_1x_restores_operator_intervals_and_version(monkeypatch):
+    import fullseye
+    from fullseye.conventions import angle_1x, geometry
+
+    row = getattr(geometry, "LegacyAngle", SimpleNamespace)
+    common = {"changed_in": (1, 3, 5), "clockwise": True}
+    monkeypatch.setattr(geometry, "_LEGACY_ANGLES", {
+        "axial": row(**common, unit="deg", lower=0, upper=180),
+        "direction": row(**common, unit="deg", lower=0, upper=360),
+        "normalized": row(**common, unit="normalized", lower=0, upper=1, normalization_rad=math.pi),
+        "signed": row(**common, unit="deg", lower=-90, upper=90, upper_closed=True),
+    }, raising=False)
+    values = np.array([0, math.pi / 2, -math.pi / 2, math.pi])
+    monkeypatch.setattr(fullseye, "__version__", "1.3.4")
+    assert angle_1x(values, "axial") is values
+    monkeypatch.setattr(fullseye, "__version__", "1.3.5")
+    assert angle_1x(math.pi / 6, "axial") == 150
+    np.testing.assert_array_equal(angle_1x(values, "axial"), [0, 90, 90, 0])
+    np.testing.assert_array_equal(angle_1x(values, "direction"), [0, 270, 90, 180])
+    np.testing.assert_array_equal(angle_1x(values, "normalized"), [0, 0.5, 0.5, 0])
+    assert angle_1x(math.pi / 2, "signed") == 90
+    assert 0 <= angle_1x(math.ulp(0.0), "direction") < 360
+
+
+def test_angle_1x_refuses_an_unregistered_operator():
+    from fullseye.conventions import angle_1x
+
+    with pytest.raises(ValueError, match="no legacy angle convention"):
+        angle_1x(0, "unregistered")
 
 
 def test_named_results_and_legacy_tuple_identity():
