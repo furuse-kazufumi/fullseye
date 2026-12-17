@@ -387,12 +387,19 @@ def test_changes_fail_closed(tmp_path, bad_data):
 
 
 def test_gate_population_floor_and_exemptions():
-    from tools.conv_gate import OperatorRow, read_exemptions, shipped_rows, validate_population
+    from conftest import requires_full_registry
+    from tools.conv_gate import read_exemptions, shipped_rows, validate_population
 
+    requires_full_registry()
     rows = shipped_rows()
     exemptions = read_exemptions(ROOT / "tools/conv_unbuildable.txt")
     assert set(validate_population(rows, exemptions)) == {"registry", "nary", "ledger", "algo", "fslib"}
     assert len(exemptions) == 74 and all(key.startswith("ledger:") for key in exemptions)
+
+
+def test_gate_rejects_low_population_and_noncallable_rows():
+    from tools.conv_gate import OperatorRow, validate_population
+
     with pytest.raises(ValueError, match="below"):
         validate_population((OperatorRow("registry:demo", abs),), {}, floor=2)
     with pytest.raises(ValueError, match="not callable"):

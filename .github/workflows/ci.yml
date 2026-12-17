@@ -717,6 +717,7 @@ jobs:
     name: operator convention gates
     runs-on: ubuntu-latest
     env:
+      FULLSEYE_REQUIRE_OPTIONAL: "1"
       FULLSEYE_NO_SHORTCUTS: "1"
       OMP_NUM_THREADS: "1"
       PYTHONUTF8: "1"
