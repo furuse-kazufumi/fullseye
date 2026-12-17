@@ -86,6 +86,27 @@ _MATCH_NO_CORE_ROUTE = {
     "op": "features_match", "route": "python", "reason": native_gate._CORE_NOT_FOUND,
 }
 _FEATURES_BACKEND_ENV = "FULLSEYE_FEATURES_BACKEND"
+
+# Fast read of the backend variable for the default path. It reads the live os.environ mapping, so a
+# later setenv/monkeypatch is seen; any other environ object falls back to os.environ.get.
+# 既定経路用の速い環境変数の読み取り。os.environ の実体を直接引くので、後からの設定も見える。
+# os.environ が差し替えられた時は os.environ.get に戻る。
+try:
+    _ENV_OBJ = os.environ
+    _ENV_DATA = _ENV_OBJ._data
+    _ENV_KEY = _ENV_OBJ.encodekey(_FEATURES_BACKEND_ENV)
+    _ENV_DECODE = _ENV_OBJ.decodevalue
+except AttributeError:  # pragma: no cover - a Python without the private mapping
+    _ENV_OBJ = None
+
+
+def _backend_env():
+    """Return the backend variable, "auto" when unset / 未設定なら "auto"。"""
+    if os.environ is _ENV_OBJ:
+        value = _ENV_DATA.get(_ENV_KEY)
+        return "auto" if value is None else _ENV_DECODE(value)
+    return os.environ.get(_FEATURES_BACKEND_ENV, "auto")
+
 _PYTHON_RELEASE_ROUTE = (
     "\n\n経路 / Route: 1.3.0 の PyPI 版ではコアを配布せず、Python で実行します。"
     " native 経路は 1.3.1 の予定です。 The 1.3.0 PyPI distribution uses Python."
@@ -1156,7 +1177,7 @@ def _features_match_native(features1, features2, ratio=0.8, mutual=True, max_dis
 
 def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=None):
     """記述子を照合する。Match descriptors using native when its contract gate is approved."""
-    requested = os.environ.get(_FEATURES_BACKEND_ENV, "auto")
+    requested = _backend_env()
     if requested == "auto" and _NATIVE_MATCH_DEFAULT_APPROVED and not native_gate._native_candidate():
         reason = native_gate._unavailable_reason()
         if reason == native_gate._CORE_NOT_FOUND:
