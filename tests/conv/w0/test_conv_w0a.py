@@ -321,7 +321,7 @@ def test_warn_aggregates_rules_and_deduplicates(tmp_path, monkeypatch):
     assert warn.load_changes() == () and warn.load_applied() == frozenset()
     assert warn.load_changes(FIXTURES / "changes_2_0") == ()
     assert warn.load_applied(FIXTURES / "applied_2_0") == frozenset()
-    monkeypatch.setattr(warn, "_warned_ops", set())
+    monkeypatch.setattr(warn, "_warned_rules", set())
     file = tmp_path / "_entry.json"
     file.write_text(json.dumps([_change(), _change("R-E")]), encoding="utf-8")
     rows = warn.load_changes(tmp_path)
@@ -332,6 +332,36 @@ def test_warn_aggregates_rules_and_deduplicates(tmp_path, monkeypatch):
         warnings.simplefilter("always")
         assert not warn.warn_changes("registry:w0a_demo", rows)
     assert caught == []
+
+
+def test_warn_reports_later_rules_for_the_same_operator(monkeypatch):
+    from fullseye.conventions import warn
+
+    monkeypatch.setattr(warn, "_warned_rules", set(), raising=False)
+    op = "registry:later_rule"
+    first = warn.Change(**dict(_change(), op_id=op))
+    later = warn.Change(**dict(_change("R-E"), op_id=op))
+    with pytest.warns(FutureWarning, match="R-T1"):
+        assert warn.warn_changes(op, [first])
+    with pytest.warns(FutureWarning, match="R-E") as caught:
+        assert warn.warn_changes(op, [first, later])
+    assert "R-T1" not in str(caught[0].message)
+
+
+def test_warn_ignore_does_not_consume_the_rule(monkeypatch):
+    import warnings
+    from fullseye.conventions import warn
+
+    monkeypatch.setattr(warn, "_warned_rules", set(), raising=False)
+    op = "registry:ignored_first"
+    row = warn.Change(**dict(_change(), op_id=op))
+    with warnings.catch_warnings(record=True) as ignored:
+        warnings.simplefilter("ignore", FutureWarning)
+        emitted = warn.warn_changes(op, [row])
+    assert not ignored
+    with pytest.warns(FutureWarning, match="R-T1"):
+        assert warn.warn_changes(op, [row])
+    assert emitted is False
 
 
 @pytest.mark.parametrize("bad_data", [

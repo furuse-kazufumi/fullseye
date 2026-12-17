@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 from threading import RLock
 from typing import Iterable
 import warnings
@@ -14,7 +15,7 @@ RULES = frozenset(f"R-{name}" for name in ("T1", "T2", *"ABCDEFGHIJKLMNOP"))
 INTEGER_INPUT = frozenset(("reject", "same_int", "fimage"))
 _ROOT = Path(__file__).parent
 _warn_lock = RLock()
-_warned_ops: set[str] = set()
+_warned_rules: set[tuple[str, str]] = set()
 
 
 @dataclass(frozen=True)
@@ -83,8 +84,19 @@ def load_applied(directory: Path | None = None) -> frozenset[tuple[str, str]]:
     return frozenset(key for key, _ in _read_rows(folder, {"op_id", "rule"}))
 
 
+def _is_ignored(message: str, module: str, lineno: int) -> bool:
+    # 最初に一致するフィルタが優先。The first matching warnings filter takes precedence.
+    for action, msg_pattern, category, mod_pattern, line in warnings.filters:
+        if (issubclass(FutureWarning, category)
+                and (msg_pattern is None or msg_pattern.match(message))
+                and (mod_pattern is None or mod_pattern.match(module))
+                and line in (0, lineno)):
+            return action == "ignore"
+    return warnings.defaultaction == "ignore"
+
+
 def warn_changes(op_id: str, changes: Iterable[Change], *, stacklevel: int = 2) -> bool:
-    """当たった全規則を一度に告知する。Warn once per operator with all applicable rules.
+    """未告知の規則をまとめて警告する。Warn together for applicable rules still unannounced.
 
     条件に当たる行を呼び出し元が選ぶ。The caller selects matching rows.
     """
@@ -94,18 +106,27 @@ def warn_changes(op_id: str, changes: Iterable[Change], *, stacklevel: int = 2) 
         return False
     if any(row.op_id != op_id for row in rows) or len({row.rule for row in rows}) != len(rows):
         raise ValueError(f"{op_id}: warning rows must belong to one operator with distinct rules")
-    parts = []
-    for row in sorted(rows, key=lambda row: row.rule):
-        detail = f"{row.rule} when {row.condition}: {row.behavior_2_0}"
-        if row.integer_input:
-            detail += f" (integer input: {row.integer_input})"
-        if row.keep:
-            detail += f" (keep the 1.x result with {row.keep})"
-        parts.append(detail.rstrip("."))
     with _warn_lock:
-        if op_id in _warned_ops:
+        pending = [row for row in rows if (op_id, row.rule) not in _warned_rules]
+        if not pending:
             return False
-        _warned_ops.add(op_id)
-    warnings.warn(f"{op_id} changes in 2.0.0 ({' | '.join(parts)}).",
-                  FutureWarning, stacklevel=stacklevel)
-    return True
+        parts = []
+        for row in sorted(pending, key=lambda row: row.rule):
+            detail = f"{row.rule} when {row.condition}: {row.behavior_2_0}"
+            if row.integer_input:
+                detail += f" (integer input: {row.integer_input})"
+            if row.keep:
+                detail += f" (keep the 1.x result with {row.keep})"
+            parts.append(detail.rstrip("."))
+        message = f"{op_id} changes in 2.0.0 ({' | '.join(parts)})."
+        try:
+            frame = sys._getframe(max(0, stacklevel - 1))
+        except ValueError:
+            module, lineno = "sys", 1
+        else:
+            module, lineno = frame.f_globals.get("__name__", "__main__"), frame.f_lineno
+        if _is_ignored(message, module, lineno):
+            return False
+        warnings.warn(message, FutureWarning, stacklevel=stacklevel)
+        _warned_rules.update((op_id, row.rule) for row in pending)
+        return True
