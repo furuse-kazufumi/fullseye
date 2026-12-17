@@ -317,3 +317,23 @@ def test_warp_homography_identity_is_exact(scene):
     # 3 次スプラインは格子点で元の値を通る(prefilter つき)
     out2, _ = fm.warp_homography(ndimage.gaussian_filter(scene, 1.0), np.eye(3), order=3)
     assert np.max(np.abs(out2 - ndimage.gaussian_filter(scene, 1.0))) < 1e-10
+
+
+def test_match_accepts_finite_values_whose_sum_overflows():
+    """A sum fast-path must not reject finite descriptors / 合計が桁あふれする有限値を拒否しない。"""
+    import featmatch as fm
+    import numpy as np
+
+    def tab(d):
+        n = d.shape[0]
+        return {"kind": "features", "xy": np.zeros((n, 2)), "descriptors": d, "descriptor_kind": "float",
+                "image_shape": (32, 32)}
+
+    big = np.full((3, 4), 1.5e308)
+    out = fm.features_match(tab(big), tab(big))
+    assert out["kind"] == "feature_matches"
+    bad = big.copy()
+    bad[0, 0] = np.inf
+    import pytest
+    with pytest.raises(ValueError):
+        fm.features_match(tab(bad), tab(big))

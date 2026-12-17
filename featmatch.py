@@ -1078,7 +1078,10 @@ def _features_match_python(features1, features2, ratio=0.8, mutual=True, max_dis
         if A.dtype.kind == "c" or B.dtype.kind == "c":
             A, B = _real_descriptor(A, op), _real_descriptor(B, op)
         A, B = A.astype(np.float64, copy=False), B.astype(np.float64, copy=False)
-        if not np.isfinite(A).all() or not np.isfinite(B).all():
+        # A finite sum means every element is finite; only otherwise run the exact check.
+        # 合計が有限なら全要素が有限。そうでない時だけ厳密に調べる(結果は同じ)。
+        if not math.isfinite(np.add.reduce(A, axis=None) + np.add.reduce(B, axis=None)) and (
+                not np.isfinite(A).all() or not np.isfinite(B).all()):
             raise ValueError(f"{op}: float descriptors must contain only finite values")
     best, dbest, dsecond, back = _nearest_two_chunked(A, B, kind, mutual)
     if metric == "l2":
@@ -1158,7 +1161,8 @@ def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=No
         reason = native_gate._unavailable_reason()
         if reason == native_gate._CORE_NOT_FOUND:
             _NATIVE_ROUTES.append(_MATCH_NO_CORE_ROUTE)
-            del _NATIVE_ROUTES[:-256]
+            if len(_NATIVE_ROUTES) > 256:
+                del _NATIVE_ROUTES[:-256]
         else:
             _record_native_route("features_match", "python", reason)
         return _features_match_python(features1, features2, ratio, mutual, max_distance)
