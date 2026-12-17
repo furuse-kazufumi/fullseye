@@ -163,6 +163,14 @@ def test_wrapped_error_preserves_catch_and_cause(error_type):
     assert caught.value.__notes__ == ["Fullseye operator: solve"]
 
 
+def test_convention_parameter_errors_use_the_public_catch_type():
+    import fullseye
+    from fullseye.conventions.params import reject_unknown_kwargs
+
+    with pytest.raises(fullseye.ParamError, match="unknown keyword"):
+        reject_unknown_kwargs({"radius": 2}, {"radius_px"})
+
+
 def _raise_wrapped_builtin(exc_type, args, kwargs):
     from fullseye.conventions.errors import wrap_internal
 

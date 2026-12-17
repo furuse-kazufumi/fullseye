@@ -4,6 +4,8 @@ from functools import cache
 from types import GetSetDescriptorType, MemberDescriptorType
 from typing import NoReturn
 
+from fullseye.parambundle import ParamError as PublicParamError
+
 
 class FullseyeError(Exception):
     """Fullseye の例外の根。Base exception for Fullseye errors."""
@@ -21,7 +23,7 @@ class ColorInputError(ContractError):
     """色入力の契約違反。Color input contract violation."""
 
 
-class ParamError(FullseyeError, TypeError, ValueError):
+class ParamError(FullseyeError, TypeError, PublicParamError):
     """引数の契約違反。Parameter contract violation."""
 
 
